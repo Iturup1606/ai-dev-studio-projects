@@ -2889,17 +2889,21 @@ function gracefulShutdown() {
 process.on('SIGINT',  gracefulShutdown);
 process.on('SIGTERM', gracefulShutdown);
 
-app.listen(PORT, () => {
-  console.log(`⚔️  Age of Blood — сервер запущен на порту ${PORT}`);
-  console.log(`📦  Хранилище: in-memory + автосохранение в game-data.json`);
-}).on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`\n❌  Порт ${PORT} уже занят — старый сервер всё ещё работает.`);
-    console.error('   Останови его: Ctrl+C в том терминале, или выполни:');
-    console.error(`   lsof -ti :${PORT} | xargs kill -9`);
-    console.error('   Затем снова: node server.js\n');
-  } else {
-    console.error('❌  Ошибка запуска сервера:', err.message);
-  }
-  process.exit(1);
-});
+if (process.env.VERCEL) {
+  module.exports = app;
+} else {
+  app.listen(PORT, () => {
+    console.log(`⚔️ Age of Blood - сервер запущен на порту ${PORT}`);
+    console.log(`💾 Хранилище: in-memory + автосохранение в game-data.json`);
+  }).on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`\n❌ Порт ${PORT} уже занят, старый сервер всё ещё работает.`);
+      console.error('Останови его: Ctrl+C в том терминале, или выполни:');
+      console.error(`lsof -ti :${PORT} | xargs kill -9`);
+      console.error('Затем снова: node server.js\n');
+    } else {
+      console.error('❌ Ошибка запуска сервера:', err.message);
+    }
+    process.exit(1);
+  });
+}
