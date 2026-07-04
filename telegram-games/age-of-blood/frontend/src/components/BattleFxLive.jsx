@@ -1,0 +1,188 @@
+import React from 'react';
+import { GROUND_FX_CLASS } from '../utils/battleEffects';
+
+/** Живые трещины земли — SVG + пыль */
+export function CrackLive() {
+  return (
+    <div className="battle-crack-live" aria-hidden>
+      <svg className="battle-crack-live__svg" viewBox="0 0 140 48" preserveAspectRatio="xMidYMax meet">
+        <path className="battle-crack-live__path battle-crack-live__path--a" d="M8,28 L32,26 L48,34 L68,24 L88,30 L108,22 L132,28" />
+        <path className="battle-crack-live__path battle-crack-live__path--b" d="M24,32 L42,30 L58,38 L78,28" />
+        <path className="battle-crack-live__path battle-crack-live__path--c" d="M52,20 L70,18 L90,24" />
+      </svg>
+      <span className="battle-crack-live__dust battle-crack-live__dust--1" />
+      <span className="battle-crack-live__dust battle-crack-live__dust--2" />
+      <span className="battle-crack-live__dust battle-crack-live__dust--3" />
+    </div>
+  );
+}
+
+/** Живое пятно способности под ногами */
+export function GroundFxLive({ type, crack }) {
+  const fxClass = GROUND_FX_CLASS[type] || '';
+  return (
+    <div className={`battle-ground-fx ${fxClass}${crack ? ' battle-ground-fx--crack' : ''}`} aria-hidden>
+      <span className="battle-ground-fx__ripple battle-ground-fx__ripple--1" />
+      <span className="battle-ground-fx__ripple battle-ground-fx__ripple--2" />
+      <span className="battle-ground-fx__glow" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className="battle-ground-fx__ember" style={{ '--i': i }} />
+      ))}
+      {crack && <CrackLive />}
+    </div>
+  );
+}
+
+function OrbBody({ type, uid = 0 }) {
+  const gid = `orb-glow-${type}-${uid}`;
+  const stops = {
+    fire: ['#fff', '#ff9030'],
+    ice: ['#fff', '#4ab8e8'],
+    lightning: ['#ffffc0', '#ffe040'],
+    arcane: ['#fff', '#9b7bff'],
+    dark: ['#c0a0e0', '#6030a0'],
+    holy: ['#fffff0', '#ffd040'],
+    poison: ['#e0ffe0', '#40c860'],
+    wind: ['#e8ffff', '#80d0ff'],
+  };
+  const [c0, c1] = stops[type] || stops.arcane;
+  return (
+    <svg className="battle-proj-live__orb-svg" viewBox="0 0 32 32" aria-hidden>
+      <defs>
+        <radialGradient id={gid} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={c0} stopOpacity="0.95" />
+          <stop offset="45%" stopColor={c1} stopOpacity="0.85" />
+          <stop offset="100%" stopColor="transparent" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle className={`battle-proj-live__orb-halo battle-proj-live__orb-halo--${type}`} cx="16" cy="16" r="14" />
+      <circle className={`battle-proj-live__orb-core battle-proj-live__orb-core--${type}`} cx="16" cy="16" r="8" fill={`url(#${gid})`} />
+      <circle className={`battle-proj-live__orb-spark battle-proj-live__orb-spark--${type}`} cx="16" cy="16" r="3" />
+    </svg>
+  );
+}
+
+function ArrowBody({ poison }) {
+  return (
+    <svg className="battle-proj-live__arrow-svg" viewBox="0 0 48 12" aria-hidden>
+      <line className={`battle-proj-live__arrow-shaft${poison ? ' battle-proj-live__arrow-shaft--poison' : ''}`} x1="4" y1="6" x2="38" y2="6" />
+      <polygon className={`battle-proj-live__arrow-head${poison ? ' battle-proj-live__arrow-head--poison' : ''}`} points="38,6 48,6 40,1 40,11" />
+      <polygon className="battle-proj-live__arrow-fletch" points="4,6 0,2 0,10" />
+    </svg>
+  );
+}
+
+function ProjectileBody({ type, variant, uid }) {
+  const orbTypes = new Set(['fire', 'ice', 'ice-bolt', 'lightning', 'arcane', 'dark', 'holy', 'poison', 'wind']);
+  if (type === 'arrow') return <ArrowBody poison={variant === 'poison'} />;
+  if (orbTypes.has(type)) return <OrbBody type={type === 'ice-bolt' ? 'ice' : type} uid={uid} />;
+  return <span className="battle-proj-live__core" />;
+}
+
+/** Летящий снаряд / оружие — CSS + SVG, без PNG */
+export function ProjectileLive({ type, weapon, fromSide, index = 0, total = 1, variant }) {
+  const t = type || 'physical';
+  const stagger = total > 1 ? index * 0.07 : 0;
+  const yOffset = total > 1 ? (index - (total - 1) / 2) * 14 : 0;
+  const poisonArrow = t === 'arrow' && variant === 'poison';
+  return (
+    <div
+      className={[
+        'battle-proj-live',
+        `battle-proj-live--${t}`,
+        `battle-proj-live--from-${fromSide}`,
+        weapon ? 'battle-proj-live--weapon' : '',
+        total > 1 ? 'battle-proj-live--multi' : '',
+        poisonArrow ? 'battle-proj-live--poison-arrow' : '',
+      ].filter(Boolean).join(' ')}
+      style={{ '--proj-i': index, '--proj-stagger': `${stagger}s`, '--proj-y': `${yOffset}px` }}
+      aria-hidden
+    >
+      <span className="battle-proj-live__trail" />
+      <span className="battle-proj-live__body">
+        <ProjectileBody type={t} variant={variant} uid={index} />
+      </span>
+      {(t === 'fire' || t === 'arcane') && (
+        <>
+          <span className="battle-proj-live__ember battle-proj-live__ember--1" />
+          <span className="battle-proj-live__ember battle-proj-live__ember--2" />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Вспышка удара — кольца и искры */
+export function ImpactLive({ type, slam }) {
+  const t = type || 'physical';
+  return (
+    <div
+      className={`battle-impact-live battle-impact-live--${t}${slam ? ' battle-impact-live--slam' : ''}`}
+      aria-hidden
+    >
+      <span className="battle-impact-live__flash" />
+      <span className="battle-impact-live__ring battle-impact-live__ring--1" />
+      <span className="battle-impact-live__ring battle-impact-live__ring--2" />
+      <span className="battle-impact-live__core" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <span key={i} className="battle-impact-live__spark" style={{ '--a': `${i * 45}deg` }} />
+      ))}
+    </div>
+  );
+}
+
+/** Живая дуга удара ближнего боя */
+export function SlashLive() {
+  return (
+    <div className="battle-slash-live" aria-hidden>
+      <span className="battle-slash-live__arc" />
+      <span className="battle-slash-live__dust" />
+    </div>
+  );
+}
+
+/** Индикатор атаки над героем */
+export function ActionBadgeLive({ kind }) {
+  return (
+    <div className={`battle-action-live battle-action-live--${kind || 'attack'}`} aria-hidden>
+      <span className="battle-action-live__pulse" />
+      <span className="battle-action-live__ring" />
+      <span className="battle-action-live__icon" />
+    </div>
+  );
+}
+
+const STATUS_LIVE_CLASS = {
+  slow: 'battle-status-live--slow',
+  burn: 'battle-status-live--burn',
+  poison: 'battle-status-live--poison',
+  stun: 'battle-status-live--stun',
+  shield: 'battle-status-live--shield',
+  regen: 'battle-status-live--regen',
+  buff: 'battle-status-live--buff',
+  blind: 'battle-status-live--blind',
+  silence: 'battle-status-live--silence',
+  freeze: 'battle-status-live--freeze',
+  curse: 'battle-status-live--curse',
+};
+
+/** Живой значок статуса — CSS/SVG, без PNG */
+export function StatusIconLive({ type, label, isDebuff, isNew }) {
+  const cls = STATUS_LIVE_CLASS[type] || 'battle-status-live--buff';
+  return (
+    <span
+      className={[
+        'battle-status-live',
+        cls,
+        isDebuff ? 'battle-status-live--debuff' : 'battle-status-live--buff',
+        isNew ? 'battle-status-live--new' : '',
+      ].filter(Boolean).join(' ')}
+      title={label}
+      aria-label={label}
+    >
+      <span className="battle-status-live__glow" />
+      <span className="battle-status-live__symbol" />
+      <span className="battle-status-live__ring" />
+    </span>
+  );
+}

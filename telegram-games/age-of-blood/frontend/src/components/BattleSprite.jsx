@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** Спрайт героя в бою — без вырезания фона (портреты цветные, cutout их ломает) */
+/** Спрайт героя в бою — PNG с прозрачным фоном (assets/heroes/battle/) */
 export default function BattleSprite({ src, alt = '', className = '', flip = false }) {
   if (!src) return null;
 

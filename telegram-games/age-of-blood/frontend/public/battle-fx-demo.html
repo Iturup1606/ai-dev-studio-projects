@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Battle FX Demo</title>
+  <link rel="stylesheet" href="/src/components/BattleScene.css" />
+  <style>
+    body { margin: 0; background: #0d1a0d; font-family: sans-serif; color: #e8d5a8; }
+    h1 { text-align: center; padding: 12px; font-size: 16px; }
+    .demo-grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 16px; }
+    .demo-cell { position: relative; width: 140px; height: 100px; background: #1a2818; border-radius: 8px; border: 1px solid #5a4424; }
+    .demo-cell span { position: absolute; top: 4px; left: 6px; font-size: 10px; z-index: 2; }
+    .demo-status { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 12px; }
+    .demo-status img { width: 32px; height: 32px; }
+    .demo-proj { display: flex; gap: 24px; justify-content: center; padding: 12px; }
+    .demo-proj img { width: 48px; filter: drop-shadow(0 0 6px rgba(255,255,255,.4)); }
+  </style>
+</head>
+<body>
+  <h1>Battle FX — ground patches, status icons, projectiles</h1>
+  <div class="demo-grid">
+    <div class="demo-cell"><span>ice</span><div class="battle-ground-fx battle-fx--ice" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/ice-patch.png" /></div></div>
+    <div class="demo-cell"><span>fire</span><div class="battle-ground-fx battle-fx--fire" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/fire-patch.png" /></div></div>
+    <div class="demo-cell"><span>lightning</span><div class="battle-ground-fx battle-fx--lightning" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/lightning-patch.png" /></div></div>
+    <div class="demo-cell"><span>shield</span><div class="battle-ground-fx battle-fx--shield" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/shield-patch.png" /></div></div>
+    <div class="demo-cell"><span>dark</span><div class="battle-ground-fx battle-fx--dark" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/dark-patch.png" /></div></div>
+    <div class="demo-cell"><span>arcane</span><div class="battle-ground-fx battle-fx--arcane" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/arcane-patch.png" /></div></div>
+    <div class="demo-cell"><span>physical</span><div class="battle-ground-fx battle-fx--physical" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/physical-patch.png" /></div></div>
+    <div class="demo-cell"><span>ultimate</span><div class="battle-ground-fx battle-fx--ultimate" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/ultimate-patch.png" /></div></div>
+    <div class="demo-cell"><span>holy</span><div class="battle-ground-fx battle-fx--holy" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/holy-patch.png" /></div></div>
+    <div class="demo-cell"><span>wind</span><div class="battle-ground-fx battle-fx--wind" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/wind-patch.png" /></div></div>
+    <div class="demo-cell"><span>earth</span><div class="battle-ground-fx battle-fx--earth" style="opacity:1;animation:none"><img class="battle-ground-fx__patch" src="/images/battle-fx/earth-patch.png" /></div></div>
+  </div>
+  <h1 style="font-size:14px">Status icons (64×64)</h1>
+  <div class="demo-status">
+    <img src="/images/battle-fx/status-slow.png" alt="slow" />
+    <img src="/images/battle-fx/status-burn.png" alt="burn" />
+    <img src="/images/battle-fx/status-poison.png" alt="poison" />
+    <img src="/images/battle-fx/status-stun.png" alt="stun" />
+    <img src="/images/battle-fx/status-shield.png" alt="shield" />
+    <img src="/images/battle-fx/status-regen.png" alt="regen" />
+    <img src="/images/battle-fx/status-buff.png" alt="buff" />
+    <img src="/images/battle-fx/status-blind.png" alt="blind" />
+    <img src="/images/battle-fx/status-freeze.png" alt="freeze" />
+    <img src="/images/battle-fx/status-curse.png" alt="curse" />
+  </div>
+  <h1 style="font-size:14px">Projectiles & impacts</h1>
+  <div class="demo-proj">
+    <img src="/images/battle-fx/proj-ice.png" alt="ice bolt" />
+    <img src="/images/battle-fx/proj-fire.png" alt="fireball" />
+    <img src="/images/battle-fx/proj-lightning.png" alt="lightning" />
+    <img src="/images/battle-fx/impact-fire.png" alt="impact" />
+    <img src="/images/battle-fx/slash-arc.png" alt="slash" />
+  </div>
+</body>
+</html>

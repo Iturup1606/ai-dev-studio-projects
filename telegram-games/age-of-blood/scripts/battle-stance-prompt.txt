@@ -1,0 +1,7 @@
+Side-view FULL BODY battle sprite for mobile fantasy RPG (Summoners War style).
+{visual}
+STRICT: character stands perfectly UPRIGHT, vertical posture, feet flat (or horse hooves flat), NO lean, NO tilt, NO lunge.
+Side profile facing RIGHT. Weapon held ready. Combat-ready guard stance.
+Head to toe visible (include full horse if mounted — rider ON horse, not separate).
+Stylized 2D game art, dark Slavic medieval fantasy.
+Isolated on solid flat pure WHITE background. No ground shadow. No text. No frame.

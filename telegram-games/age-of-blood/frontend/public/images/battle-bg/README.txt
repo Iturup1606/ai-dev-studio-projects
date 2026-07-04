@@ -1,12 +1,14 @@
-Фоны поля боя (стиль AFK Arena):
+Фоны поля боя (WebP + JPG fallback):
 
-PvE (лес, руины, лёд):
-- forest-clash.jpg
-- dark-ruins.jpg
-- ice-battlefield.jpg
+PvE:
+- forest-clash — лесная поляна
+- desert-storm — пустыня
+- ice-battlefield — лёд / зима
+- dark-ruins — руины
 
-PvP (пустыня, арена):
-- desert-storm.jpg
-- castle-siege.jpg
+PvP:
+- desert-storm — пустынная арена
+- castle-siege — двор замка
 
-Игра выбирает случайный фон из соответствующего пула при каждом бое.
+Установка: python3 scripts/process-battle-assets.py
+При каждом бое фронтенд случайно выбирает фон из пула темы.

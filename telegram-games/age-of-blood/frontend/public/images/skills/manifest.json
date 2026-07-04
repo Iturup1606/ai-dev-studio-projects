@@ -1,0 +1,950 @@
+{
+  "Аркановый Залп": {
+    "slug": "arkanovyy-zalp",
+    "theme": "arcane",
+    "slot": 2,
+    "icon": "✨"
+  },
+  "Армия Мертвецов": {
+    "slug": "armiya-mertvetsov",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "💀"
+  },
+  "Астральный Взрыв": {
+    "slug": "astralnyy-vzryv",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "✨"
+  },
+  "Аура Хаоса": {
+    "slug": "aura-haosa",
+    "theme": "dark",
+    "slot": 2,
+    "icon": "🔴"
+  },
+  "Аура Шторма": {
+    "slug": "aura-shtorma",
+    "theme": "lightning",
+    "slot": 1,
+    "icon": "⛈️"
+  },
+  "Безмолвный Клинок": {
+    "slug": "bezmolvnyy-klinok",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🗡️"
+  },
+  "Берсеркерская Ярость": {
+    "slug": "berserkerskaya-yarost",
+    "theme": "buff",
+    "slot": 1,
+    "icon": "💢"
+  },
+  "Благословение": {
+    "slug": "blagoslovenie",
+    "theme": "heal",
+    "slot": 3,
+    "icon": "💫"
+  },
+  "Боевой Клич": {
+    "slug": "boevoy-klich",
+    "theme": "buff",
+    "slot": 2,
+    "icon": "💢"
+  },
+  "Божественная Аура": {
+    "slug": "bozhestvennaya-aura",
+    "theme": "holy",
+    "slot": 1,
+    "icon": "✝️"
+  },
+  "Божественный Гнев": {
+    "slug": "bozhestvennyy-gnev",
+    "theme": "holy",
+    "slot": 4,
+    "icon": "🌋"
+  },
+  "Божественный Меч": {
+    "slug": "bozhestvennyy-mech",
+    "theme": "holy",
+    "slot": 2,
+    "icon": "🌟"
+  },
+  "Буря Войны": {
+    "slug": "burya-voyny",
+    "theme": "wind",
+    "slot": 4,
+    "icon": "🌩️"
+  },
+  "Быстрая Очередь": {
+    "slug": "bystraya-ochered",
+    "theme": "bow",
+    "slot": 2,
+    "icon": "💨"
+  },
+  "Валькирийский Натиск": {
+    "slug": "valkiriyskiy-natisk",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🐴"
+  },
+  "Ветер Войны": {
+    "slug": "veter-voyny",
+    "theme": "wind",
+    "slot": 3,
+    "icon": "🌪️"
+  },
+  "Ветер Охоты": {
+    "slug": "veter-ohoty",
+    "theme": "wind",
+    "slot": 3,
+    "icon": "💨"
+  },
+  "Вечная Мерзлота": {
+    "slug": "vechnaya-merzlota",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "⛄"
+  },
+  "Взрыв Горнила": {
+    "slug": "vzryv-gornila",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "💥"
+  },
+  "Вихревая Атака": {
+    "slug": "vihrevaya-ataka",
+    "theme": "wind",
+    "slot": 2,
+    "icon": "🌪️"
+  },
+  "Вихрь Ветров": {
+    "slug": "vihr-vetrov",
+    "theme": "wind",
+    "slot": 4,
+    "icon": "🌀"
+  },
+  "Вихрь Стрел": {
+    "slug": "vihr-strel",
+    "theme": "wind",
+    "slot": 4,
+    "icon": "🌪️"
+  },
+  "Вихрь Теней": {
+    "slug": "vihr-teney",
+    "theme": "wind",
+    "slot": 4,
+    "icon": "🌀"
+  },
+  "Вихрь Хаоса": {
+    "slug": "vihr-haosa",
+    "theme": "dark",
+    "slot": 2,
+    "icon": "💥"
+  },
+  "Власть Королевы": {
+    "slug": "vlast-korolevy",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "👑"
+  },
+  "Волна Исцеления": {
+    "slug": "volna-istseleniya",
+    "theme": "heal",
+    "slot": 4,
+    "icon": "🌀"
+  },
+  "Волна Смерти": {
+    "slug": "volna-smerti",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🦴"
+  },
+  "Волшебный Щит": {
+    "slug": "volshebnyy-schit",
+    "theme": "shield",
+    "slot": 3,
+    "icon": "🌀"
+  },
+  "Воля Небес": {
+    "slug": "volya-nebes",
+    "theme": "holy",
+    "slot": 4,
+    "icon": "👑"
+  },
+  "Восход Победы": {
+    "slug": "voshod-pobedy",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🌞"
+  },
+  "Врата Бездны": {
+    "slug": "vrata-bezdny",
+    "theme": "dark",
+    "slot": 1,
+    "icon": "🌀"
+  },
+  "Выстрел Сквозь": {
+    "slug": "vystrel-skvoz",
+    "theme": "bow",
+    "slot": 1,
+    "icon": "🏹"
+  },
+  "Вьюга": {
+    "slug": "vyuga",
+    "theme": "ice",
+    "slot": 3,
+    "icon": "🌨️"
+  },
+  "Гнев Бездны": {
+    "slug": "gnev-bezdny",
+    "theme": "dark",
+    "slot": 4,
+    "icon": "👹"
+  },
+  "Гнев Горы": {
+    "slug": "gnev-gory",
+    "theme": "ultimate",
+    "slot": 4,
+    "icon": "🌋"
+  },
+  "Гнев Громовержца": {
+    "slug": "gnev-gromoverzhtsa",
+    "theme": "lightning",
+    "slot": 4,
+    "icon": "🌩️"
+  },
+  "Гнев Кузнеца": {
+    "slug": "gnev-kuznetsa",
+    "theme": "ultimate",
+    "slot": 4,
+    "icon": "⚒️"
+  },
+  "Горнило Силы": {
+    "slug": "gornilo-sily",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🔥"
+  },
+  "Гранитная Кожа": {
+    "slug": "granitnaya-kozha",
+    "theme": "shield",
+    "slot": 3,
+    "icon": "🛡️"
+  },
+  "Гром и Молния": {
+    "slug": "grom-i-molniya",
+    "theme": "lightning",
+    "slot": 3,
+    "icon": "⚡"
+  },
+  "Громовой Раскол": {
+    "slug": "gromovoy-raskol",
+    "theme": "lightning",
+    "slot": 2,
+    "icon": "⚡"
+  },
+  "Девять Хвостов": {
+    "slug": "devyat-hvostov",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🌙"
+  },
+  "Демонический Рывок": {
+    "slug": "demonicheskiy-ryvok",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "😈"
+  },
+  "Доспехи Рассвета": {
+    "slug": "dospehi-rassveta",
+    "theme": "holy",
+    "slot": 1,
+    "icon": "☀️"
+  },
+  "Дух Пустоши": {
+    "slug": "duh-pustoshi",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌵"
+  },
+  "Дыхание Огня": {
+    "slug": "dyhanie-ognya",
+    "theme": "fire",
+    "slot": 2,
+    "icon": "🔥"
+  },
+  "Железные Цепи": {
+    "slug": "zheleznye-tsepi",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "⛓️"
+  },
+  "Железный Кулак": {
+    "slug": "zheleznyy-kulak",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🦾"
+  },
+  "Живая Вода": {
+    "slug": "zhivaya-voda",
+    "theme": "heal",
+    "slot": 1,
+    "icon": "💧"
+  },
+  "Засасывание в Бездну": {
+    "slug": "zasasyvanie-v-bezdnu",
+    "theme": "dark",
+    "slot": 4,
+    "icon": "💀"
+  },
+  "Звёздная Пыль": {
+    "slug": "zvezdnaya-pyl",
+    "theme": "arcane",
+    "slot": 1,
+    "icon": "🌙"
+  },
+  "Звёздный Ливень": {
+    "slug": "zvezdnyy-liven",
+    "theme": "arcane",
+    "slot": 3,
+    "icon": "💫"
+  },
+  "Зелье Слабости": {
+    "slug": "zele-slabosti",
+    "theme": "poison",
+    "slot": 1,
+    "icon": "🍄"
+  },
+  "Зелье Смерти": {
+    "slug": "zele-smerti",
+    "theme": "poison",
+    "slot": 4,
+    "icon": "💀"
+  },
+  "Зов Дракона": {
+    "slug": "zov-drakona",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🐉"
+  },
+  "Зов Странствий": {
+    "slug": "zov-stranstviy",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🧭"
+  },
+  "Извержение": {
+    "slug": "izverzhenie",
+    "theme": "fire",
+    "slot": 2,
+    "icon": "🌋"
+  },
+  "Кавалерийский Таран": {
+    "slug": "kavaleriyskiy-taran",
+    "theme": "cavalry",
+    "slot": 1,
+    "icon": "🐎"
+  },
+  "Казнь": {
+    "slug": "kazn",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "💀"
+  },
+  "Каменная Кожа": {
+    "slug": "kamennaya-kozha",
+    "theme": "shield",
+    "slot": 3,
+    "icon": "🪨"
+  },
+  "Клинок Солнца": {
+    "slug": "klinok-solntsa",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "☀️"
+  },
+  "Клинок Тысячи Теней": {
+    "slug": "klinok-tysyachi-teney",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌪️"
+  },
+  "Клятва Победы": {
+    "slug": "klyatva-pobedy",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "⚔️"
+  },
+  "Конец Порядка": {
+    "slug": "konets-poryadka",
+    "theme": "poison",
+    "slot": 4,
+    "icon": "🌌"
+  },
+  "Конец Света": {
+    "slug": "konets-sveta",
+    "theme": "holy",
+    "slot": 4,
+    "icon": "🌩️"
+  },
+  "Конец Эпохи": {
+    "slug": "konets-epohi",
+    "theme": "ultimate",
+    "slot": 4,
+    "icon": "☠️"
+  },
+  "Кровавая Жажда": {
+    "slug": "krovavaya-zhazhda",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🩸"
+  },
+  "Кровавый Вихрь": {
+    "slug": "krovavyy-vihr",
+    "theme": "wind",
+    "slot": 2,
+    "icon": "🔴"
+  },
+  "Крылья Валькирии": {
+    "slug": "krylya-valkirii",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🦅"
+  },
+  "Кулак Богини": {
+    "slug": "kulak-bogini",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "👊"
+  },
+  "Ледяной Укол": {
+    "slug": "ledyanoy-ukol",
+    "theme": "ice",
+    "slot": 1,
+    "icon": "❄️"
+  },
+  "Ледяные Путы": {
+    "slug": "ledyanye-puty",
+    "theme": "ice",
+    "slot": 2,
+    "icon": "🔵"
+  },
+  "Лисья Магия": {
+    "slug": "lisya-magiya",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🦊"
+  },
+  "Лунная Пелена": {
+    "slug": "lunnaya-pelena",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌙"
+  },
+  "Лунный Обман": {
+    "slug": "lunnyy-obman",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌕"
+  },
+  "Луч Света": {
+    "slug": "luch-sveta",
+    "theme": "holy",
+    "slot": 2,
+    "icon": "☀️"
+  },
+  "Марионетка": {
+    "slug": "marionetka",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌑"
+  },
+  "Маршал Бури": {
+    "slug": "marshal-buri",
+    "theme": "buff",
+    "slot": 4,
+    "icon": "👑"
+  },
+  "Меткий Выстрел": {
+    "slug": "metkiy-vystrel",
+    "theme": "bow",
+    "slot": 1,
+    "icon": "🏹"
+  },
+  "Молниеносный Наскок": {
+    "slug": "molnienosnyy-naskok",
+    "theme": "lightning",
+    "slot": 3,
+    "icon": "⚡"
+  },
+  "Молот Кузни": {
+    "slug": "molot-kuzni",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🔨"
+  },
+  "Морозная Пелена": {
+    "slug": "moroznaya-pelena",
+    "theme": "ice",
+    "slot": 2,
+    "icon": "🧊"
+  },
+  "Наковальня Щита": {
+    "slug": "nakovalnya-schita",
+    "theme": "shield",
+    "slot": 2,
+    "icon": "🛡️"
+  },
+  "Небесная Милость": {
+    "slug": "nebesnaya-milost",
+    "theme": "holy",
+    "slot": 3,
+    "icon": "🌌"
+  },
+  "Небесное Пламя": {
+    "slug": "nebesnoe-plamya",
+    "theme": "fire",
+    "slot": 3,
+    "icon": "✨"
+  },
+  "Некромантия": {
+    "slug": "nekromantiya",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🌑"
+  },
+  "Несгораемый Панцирь": {
+    "slug": "nesgoraemyy-pantsir",
+    "theme": "earth",
+    "slot": 3,
+    "icon": "🛡️"
+  },
+  "Несокрушимый": {
+    "slug": "nesokrushimyy",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🌋"
+  },
+  "Нити Судьбы": {
+    "slug": "niti-sudby",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🪆"
+  },
+  "Ночь Морганы": {
+    "slug": "noch-morgany",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🌌"
+  },
+  "Ночь Принцессы": {
+    "slug": "noch-printsessy",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "👸"
+  },
+  "Оборвать Нити": {
+    "slug": "oborvat-niti",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "💀"
+  },
+  "Огненная Стена": {
+    "slug": "ognennaya-stena",
+    "theme": "fire",
+    "slot": 2,
+    "icon": "🌋"
+  },
+  "Огненный Гнев": {
+    "slug": "ognennyy-gnev",
+    "theme": "fire",
+    "slot": 4,
+    "icon": "☄️"
+  },
+  "Ореол Защиты": {
+    "slug": "oreol-zaschity",
+    "theme": "shield",
+    "slot": 1,
+    "icon": "🌟"
+  },
+  "Ореол Света": {
+    "slug": "oreol-sveta",
+    "theme": "holy",
+    "slot": 2,
+    "icon": "🌟"
+  },
+  "Орлиный Взор": {
+    "slug": "orlinyy-vzor",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🦅"
+  },
+  "Откровение Мудрости": {
+    "slug": "otkrovenie-mudrosti",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "💫"
+  },
+  "Отравленный Клинок": {
+    "slug": "otravlennyy-klinok",
+    "theme": "poison",
+    "slot": 2,
+    "icon": "🌿"
+  },
+  "Падающие Звёзды": {
+    "slug": "padayuschie-zvezdy",
+    "theme": "arcane",
+    "slot": 2,
+    "icon": "💫"
+  },
+  "Паутина Хаоса": {
+    "slug": "pautina-haosa",
+    "theme": "dark",
+    "slot": 3,
+    "icon": "🕷️"
+  },
+  "Первый Луч": {
+    "slug": "pervyy-luch",
+    "theme": "holy",
+    "slot": 2,
+    "icon": "🌅"
+  },
+  "Пикирующий Удар": {
+    "slug": "pikiruyuschiy-udar",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🦅"
+  },
+  "Пламенный Копьё": {
+    "slug": "plamennyy-kope",
+    "theme": "fire",
+    "slot": 3,
+    "icon": "🔥"
+  },
+  "Пламенный Удар": {
+    "slug": "plamennyy-udar",
+    "theme": "fire",
+    "slot": 2,
+    "icon": "🔥"
+  },
+  "Пламя Зари": {
+    "slug": "plamya-zari",
+    "theme": "fire",
+    "slot": 3,
+    "icon": "🔥"
+  },
+  "Поглощение": {
+    "slug": "pogloschenie",
+    "theme": "dark",
+    "slot": 3,
+    "icon": "🌑"
+  },
+  "Покровительство": {
+    "slug": "pokrovitelstvo",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🛡️"
+  },
+  "Порыв Бури": {
+    "slug": "poryv-buri",
+    "theme": "wind",
+    "slot": 2,
+    "icon": "🌬️"
+  },
+  "Последняя Ярость": {
+    "slug": "poslednyaya-yarost",
+    "theme": "ice",
+    "slot": 4,
+    "icon": "💀"
+  },
+  "Приговор Пустоты": {
+    "slug": "prigovor-pustoty",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "💀"
+  },
+  "Прилив Сил": {
+    "slug": "priliv-sil",
+    "theme": "buff",
+    "slot": 3,
+    "icon": "🌊"
+  },
+  "Проклятие Чар": {
+    "slug": "proklyatie-char",
+    "theme": "dark",
+    "slot": 2,
+    "icon": "💜"
+  },
+  "Пылающий Щит": {
+    "slug": "pylayuschiy-schit",
+    "theme": "fire",
+    "slot": 1,
+    "icon": "🔥"
+  },
+  "Разрыв Реальности": {
+    "slug": "razryv-realnosti",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🌀"
+  },
+  "Раскалённый Оплот": {
+    "slug": "raskalennyy-oplot",
+    "theme": "fire",
+    "slot": 3,
+    "icon": "✨"
+  },
+  "Раскалённый Панцирь": {
+    "slug": "raskalennyy-pantsir",
+    "theme": "fire",
+    "slot": 3,
+    "icon": "🔥"
+  },
+  "Рассветный Разруб": {
+    "slug": "rassvetnyy-razrub",
+    "theme": "holy",
+    "slot": 1,
+    "icon": "⚔️"
+  },
+  "Рассветный Удар": {
+    "slug": "rassvetnyy-udar",
+    "theme": "holy",
+    "slot": 2,
+    "icon": "⚔️"
+  },
+  "Свет Исцеления": {
+    "slug": "svet-istseleniya",
+    "theme": "heal",
+    "slot": 3,
+    "icon": "🌅"
+  },
+  "Сглаз": {
+    "slug": "sglaz",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🕸️"
+  },
+  "Слава Небес": {
+    "slug": "slava-nebes",
+    "theme": "holy",
+    "slot": 4,
+    "icon": "👼"
+  },
+  "Слияние с Тьмой": {
+    "slug": "sliyanie-s-tmoy",
+    "theme": "dark",
+    "slot": 3,
+    "icon": "🌑"
+  },
+  "Смертельная Точность": {
+    "slug": "smertelnaya-tochnost",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "🎯"
+  },
+  "Смертельный Укол": {
+    "slug": "smertelnyy-ukol",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "💀"
+  },
+  "Соколиный Взор": {
+    "slug": "sokolinyy-vzor",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🏹"
+  },
+  "Стальной Блок": {
+    "slug": "stalnoy-blok",
+    "theme": "shield",
+    "slot": 1,
+    "icon": "🛡️"
+  },
+  "Стена Света": {
+    "slug": "stena-sveta",
+    "theme": "shield",
+    "slot": 3,
+    "icon": "🛡️"
+  },
+  "Стена из Стали": {
+    "slug": "stena-iz-stali",
+    "theme": "shield",
+    "slot": 2,
+    "icon": "🛡️"
+  },
+  "Стойкость Пустыни": {
+    "slug": "stoykost-pustyni",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "☀️"
+  },
+  "Суд Богини": {
+    "slug": "sud-bogini",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "👸"
+  },
+  "Суд Небес": {
+    "slug": "sud-nebes",
+    "theme": "holy",
+    "slot": 4,
+    "icon": "👼"
+  },
+  "Тайные Знания": {
+    "slug": "taynye-znaniya",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "📖"
+  },
+  "Тихая Жатва": {
+    "slug": "tihaya-zhatva",
+    "theme": "physical",
+    "slot": 4,
+    "icon": "⚰️"
+  },
+  "Торнадо": {
+    "slug": "tornado",
+    "theme": "lightning",
+    "slot": 2,
+    "icon": "🌪️"
+  },
+  "Тронный Щит": {
+    "slug": "tronnyy-schit",
+    "theme": "shield",
+    "slot": 3,
+    "icon": "🗡️"
+  },
+  "Тёмное Сердце": {
+    "slug": "temnoe-serdtse",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🌑"
+  },
+  "Тёмный Приговор": {
+    "slug": "temnyy-prigovor",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌑"
+  },
+  "Тёмный Шаг": {
+    "slug": "temnyy-shag",
+    "theme": "physical",
+    "slot": 2,
+    "icon": "🌑"
+  },
+  "Удар Грозы": {
+    "slug": "udar-grozy",
+    "theme": "lightning",
+    "slot": 1,
+    "icon": "🗡️"
+  },
+  "Удар Молнии": {
+    "slug": "udar-molnii",
+    "theme": "lightning",
+    "slot": 2,
+    "icon": "⚡"
+  },
+  "Удар Рассвета": {
+    "slug": "udar-rassveta",
+    "theme": "holy",
+    "slot": 1,
+    "icon": "⚡"
+  },
+  "Удар из Тени": {
+    "slug": "udar-iz-teni",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🗡️"
+  },
+  "Цепи Бездны": {
+    "slug": "tsepi-bezdny",
+    "theme": "dark",
+    "slot": 2,
+    "icon": "⛓️"
+  },
+  "Цепная Молния": {
+    "slug": "tsepnaya-molniya",
+    "theme": "lightning",
+    "slot": 3,
+    "icon": "⚡"
+  },
+  "Чары Лисы": {
+    "slug": "chary-lisy",
+    "theme": "arcane",
+    "slot": 3,
+    "icon": "💜"
+  },
+  "Чешуя Дракона": {
+    "slug": "cheshuya-drakona",
+    "theme": "physical",
+    "slot": 3,
+    "icon": "🌋"
+  },
+  "Шаг Странника": {
+    "slug": "shag-strannika",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "🥾"
+  },
+  "Шаг в Пустоту": {
+    "slug": "shag-v-pustotu",
+    "theme": "physical",
+    "slot": 1,
+    "icon": "👻"
+  },
+  "Шаг во Тьме": {
+    "slug": "shag-vo-tme",
+    "theme": "dark",
+    "slot": 2,
+    "icon": "🌑"
+  },
+  "Шаровая Молния": {
+    "slug": "sharovaya-molniya",
+    "theme": "lightning",
+    "slot": 1,
+    "icon": "🔮"
+  },
+  "Штормовой Разгон": {
+    "slug": "shtormovoy-razgon",
+    "theme": "lightning",
+    "slot": 1,
+    "icon": "🐎"
+  },
+  "Щит Веры": {
+    "slug": "schit-very",
+    "theme": "shield",
+    "slot": 2,
+    "icon": "🛡️"
+  },
+  "Щит Родины": {
+    "slug": "schit-rodiny",
+    "theme": "shield",
+    "slot": 2,
+    "icon": "⚔️"
+  },
+  "Ядовитая Стрела": {
+    "slug": "yadovitaya-strela",
+    "theme": "poison",
+    "slot": 3,
+    "icon": "🌿"
+  },
+  "Ярость Воина": {
+    "slug": "yarost-voina",
+    "theme": "buff",
+    "slot": 3,
+    "icon": "💥"
+  },
+  "Ярость Дракона": {
+    "slug": "yarost-drakona",
+    "theme": "buff",
+    "slot": 4,
+    "icon": "💥"
+  },
+  "Ярость Секиры": {
+    "slug": "yarost-sekiry",
+    "theme": "buff",
+    "slot": 1,
+    "icon": "🪓"
+  }
+}

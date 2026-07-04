@@ -1,0 +1,1108 @@
+{
+  "Безмолвный Клинок": {
+    "slug": "bezmolvnyy-klinok",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Безмолвный Клинок\" — Скрытный удар: 180% урона, +50% крит шанс.. hero class: ассасин, element: Тьма, role: Тень-Убийца. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Аура Хаоса": {
+    "slug": "aura-haosa",
+    "theme": "dark",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Аура Хаоса\" — -20% к ATK всех врагов на 3 хода.. hero class: танк, element: Хаос, role: Демон-Страж. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: chaotic crimson and void magenta. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Божественная Аура": {
+    "slug": "bozhestvennaya-aura",
+    "theme": "holy",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Божественная Аура\" — Пассивно: союзники рядом восстанавливают 5% HP каждый ход.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Аура Шторма": {
+    "slug": "aura-shtorma",
+    "theme": "lightning",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Аура Шторма\" — Пассивно: каждый ход враги получают урон молнией 8% от INT.. hero class: конница, element: Шторм, role: Маг/Конница. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: storm purple and thunder yellow. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Армия Мертвецов": {
+    "slug": "armiya-mertvetsov",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Армия Мертвецов\" — Пассивно: каждый павший враг на 5% усиливает атаку навсегда.. hero class: маг, element: Смерть, role: Маг/Контроль. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: bone white and necrotic green. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Благословение": {
+    "slug": "blagoslovenie",
+    "theme": "heal",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Благословение\" — Восстанавливает 30% HP + снимает все негативные эффекты отряда.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: golden healing light, restorative aura, soft green radiance. Element accent colors: radiant gold and holy white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Астральный Взрыв": {
+    "slug": "astralnyy-vzryv",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Астральный Взрыв\" — 300% урона одной цели с отбрасыванием.. hero class: маг, element: Луна, role: Маг. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: silver moonlight and midnight blue. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Аркановый Залп": {
+    "slug": "arkanovyy-zalp",
+    "theme": "arcane",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Аркановый Залп\" — Магический шторм: 130% урона всем врагам + -25% к INT врагов.. hero class: маг, element: Аркана, role: Маг/Поддержка. Visual theme: arcane runes, mystic violet energy, spell matrix. Element accent colors: arcane violet and mystic teal. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Берсеркерская Ярость": {
+    "slug": "berserkerskaya-yarost",
+    "theme": "buff",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Берсеркерская Ярость\" — Пассивно: при HP ниже 50% ATK удваивается.. hero class: атакер, element: Кровь, role: Атакер/Танк. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: blood crimson and dark rust. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Боевой Клич": {
+    "slug": "boevoy-klich",
+    "theme": "buff",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Боевой Клич\" — +35% к ATK всего отряда на 2 хода.. hero class: конница, element: Гроза, role: Воин-Всадник. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: electric violet and lightning gold. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вихрь Ветров": {
+    "slug": "vihr-vetrov",
+    "theme": "wind",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вихрь Ветров\" — Вихрь наносит урон всем врагам: 100% каждому.. hero class: конница, element: Гроза, role: Всадник Бури. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: electric violet and lightning gold. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вихревая Атака": {
+    "slug": "vihrevaya-ataka",
+    "theme": "wind",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вихревая Атака\" — Объезжает строй, атакуя 3 цели по 120%.. hero class: конница, element: Огонь, role: Конница. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: crimson and orange fire glow. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вихрь Стрел": {
+    "slug": "vihr-strel",
+    "theme": "wind",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вихрь Стрел\" — АОЕ: 5 стрел по случайным врагам по 90%.. hero class: лучник, element: Воздух, role: Лучник. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: pale sky blue and wind white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вихрь Теней": {
+    "slug": "vihr-teney",
+    "theme": "wind",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вихрь Теней\" — Атакует всех врагов сзади по 160%.. hero class: универсал, element: Тьма, role: Ассасин. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: void purple and shadow black. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ветер Охоты": {
+    "slug": "veter-ohoty",
+    "theme": "wind",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ветер Охоты\" — Ветер ускоряет: +25% скорости отряду.. hero class: лучник, element: Ветер, role: Лучник-Охотник. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: pale sky blue and wind white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Божественный Гнев": {
+    "slug": "bozhestvennyy-gnev",
+    "theme": "holy",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Божественный Гнев\" — Ультимейт: 520% урона одной цели + АОЕ 120%.. hero class: атакер, element: Пламя, role: Воительница. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: crimson and orange fire glow. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вечная Мерзлота": {
+    "slug": "vechnaya-merzlota",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вечная Мерзлота\" — Заморозка: враг пропускает следующий ход.. hero class: маг, element: Лёд, role: Ледяная Волшебница. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: cyan and frost-blue ice crystals. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Буря Войны": {
+    "slug": "burya-voyny",
+    "theme": "wind",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Буря Войны\" — Отряд получает +50% ATK и двойной удар на 2 хода.. hero class: конница, element: Гроза, role: Воин-Всадник. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: electric violet and lightning gold. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Божественный Меч": {
+    "slug": "bozhestvennyy-mech",
+    "theme": "holy",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Божественный Меч\" — Заряженный удар магией: 180% урона + снятие всех щитов.. hero class: маг, element: Свет, role: Маг/Атакер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Быстрая Очередь": {
+    "slug": "bystraya-ochered",
+    "theme": "bow",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Быстрая Очередь\" — 3 быстрых атаки по 70% урона каждая.. hero class: лучник, element: Воздух, role: Лучник. Visual theme: drawn bowstring, arrow in flight, fletching detail. Element accent colors: pale sky blue and wind white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ветер Войны": {
+    "slug": "veter-voyny",
+    "theme": "wind",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ветер Войны\" — +40% к AGI и STR отряда конницы на 3 хода.. hero class: конница, element: Молния, role: Атакер/Конница. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: electric violet and lightning gold. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Взрыв Горнила": {
+    "slug": "vzryv-gornila",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Взрыв Горнила\" — Ультимейт: 350% магического урона всем + -40% к ATK врагов 2 хода.. hero class: маг, element: Пламя, role: Маг/Поддержка. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: crimson and orange fire glow. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Валькирийский Натиск": {
+    "slug": "valkiriyskiy-natisk",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Валькирийский Натиск\" — Пассивно: первая атака в бою наносит 250% урона.. hero class: конница, element: Молния, role: Атакер/Конница. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: electric violet and lightning gold. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Воля Небес": {
+    "slug": "volya-nebes",
+    "theme": "holy",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Воля Небес\" — Воскрешает союзника с 50% HP (1 раз за бой).. hero class: маг, element: Свет, role: Маг-Крылья. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вьюга": {
+    "slug": "vyuga",
+    "theme": "ice",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вьюга\" — Метель по всем врагам: 85% каждому.. hero class: маг, element: Лёд, role: Ледяная Волшебница. Visual theme: crystalline frost shards, icy mist, frozen blue glow. Element accent colors: cyan and frost-blue ice crystals. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Волна Исцеления": {
+    "slug": "volna-istseleniya",
+    "theme": "heal",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Волна Исцеления\" — Лечит весь отряд на 20% HP.. hero class: универсал, element: Вода, role: Поддержка. Visual theme: golden healing light, restorative aura, soft green radiance. Element accent colors: aquamarine and deep blue water. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Вихрь Хаоса": {
+    "slug": "vihr-haosa",
+    "theme": "dark",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Вихрь Хаоса\" — Случайный урон от 100% до 300% по одной цели (непредсказуем).. hero class: маг, element: Хаос, role: Маг/Универсал. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: chaotic crimson and void magenta. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Врата Бездны": {
+    "slug": "vrata-bezdny",
+    "theme": "dark",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Врата Бездны\" — Пассивно: поглощает 20% любого урона по союзникам на себя.. hero class: танк, element: Бездна, role: Танк/Поддержка. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: abyssal purple and deep void. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Гнев Бездны": {
+    "slug": "gnev-bezdny",
+    "theme": "dark",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Гнев Бездны\" — Ревёт — все враги пропускают 1 ход (страх).. hero class: танк, element: Хаос, role: Демон-Страж. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: chaotic crimson and void magenta. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Волшебный Щит": {
+    "slug": "volshebnyy-schit",
+    "theme": "shield",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Волшебный Щит\" — Накрывает отряд щитом: иммунитет к дебаффам 2 хода.. hero class: маг, element: Аркана, role: Маг/Поддержка. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: arcane violet and mystic teal. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Гнев Кузнеца": {
+    "slug": "gnev-kuznetsa",
+    "theme": "ultimate",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Гнев Кузнеца\" — Мощный удар молотом по всем врагам: 90% каждому + оглушение.. hero class: танк, element: Огонь, role: Страж-Кузнец. Visual theme: cataclysmic ultimate power burst, epic scale energy. Element accent colors: crimson and orange fire glow. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Гнев Громовержца": {
+    "slug": "gnev-gromoverzhtsa",
+    "theme": "lightning",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Гнев Громовержца\" — Ультимейт: 400% урона одной цели + оглушение всех на 1 ход.. hero class: танк, element: Гроза, role: Танк/Атакер. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Власть Королевы": {
+    "slug": "vlast-korolevy",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Власть Королевы\" — Пассивно: +25% к INT и +15% к STA — постоянный бафф.. hero class: маг, element: Тьма, role: Маг/Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Гнев Горы": {
+    "slug": "gnev-gory",
+    "theme": "ultimate",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Гнев Горы\" — Отражает 40% урона атакующему.. hero class: танк, element: Земля, role: Танк. Visual theme: cataclysmic ultimate power burst, epic scale energy. Element accent colors: earthy brown and moss green. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Волна Смерти": {
+    "slug": "volna-smerti",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Волна Смерти\" — Некромантская волна: 160% урона всем + -30% к STA врагов 2 хода.. hero class: маг, element: Смерть, role: Маг/Контроль. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: bone white and necrotic green. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Выстрел Сквозь": {
+    "slug": "vystrel-skvoz",
+    "theme": "bow",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Выстрел Сквозь\" — Пробивает весь ряд: 140% урона каждому врагу в линии.. hero class: лучник, element: Природа, role: Снайпер. Visual theme: drawn bowstring, arrow in flight, fletching detail. Element accent colors: forest green and leaf gold. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Горнило Силы": {
+    "slug": "gornilo-sily",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Горнило Силы\" — Пассивно: +15% к INT всего отряда пока Печь жива.. hero class: маг, element: Пламя, role: Маг/Поддержка. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: crimson and orange fire glow. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Восход Победы": {
+    "slug": "voshod-pobedy",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Восход Победы\" — Ультимейт: 450% урона + весь отряд получает иммунитет к смерти 1 ход.. hero class: танк, element: Рассвет, role: Танк/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: radiant gold and holy white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Железный Кулак": {
+    "slug": "zheleznyy-kulak",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Железный Кулак\" — Пассивно: каждые 3 удара по Шону он отражает 50% урона обратно.. hero class: танк, element: Металл, role: Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: steel grey and iron silver. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Громовой Раскол": {
+    "slug": "gromovoy-raskol",
+    "theme": "lightning",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Громовой Раскол\" — Секира раскалывает землю — АОЕ удар: 160% урона всем врагам.. hero class: танк, element: Гроза, role: Танк/Атакер. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Гранитная Кожа": {
+    "slug": "granitnaya-kozha",
+    "theme": "shield",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Гранитная Кожа\" — Снижает весь входящий урон на 35% на 3 хода.. hero class: танк, element: Гроза, role: Танк/Атакер. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: electric violet and lightning gold. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Дух Пустоши": {
+    "slug": "duh-pustoshi",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Дух Пустоши\" — Стойкость к урону: -15% получаемого урона на 2 хода.. hero class: универсал, element: Пустошь, role: Странствующий Воин. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: desert tan and sun-bleached ochre. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Демонический Рывок": {
+    "slug": "demonicheskiy-ryvok",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Демонический Рывок\" — Таранит всех врагов в линии: 140% урона.. hero class: танк, element: Хаос, role: Демон-Страж. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: chaotic crimson and void magenta. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Гром и Молния": {
+    "slug": "grom-i-molniya",
+    "theme": "lightning",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Гром и Молния\" — 3 удара молнии по 130% разным врагам.. hero class: конница, element: Гроза, role: Воин-Всадник. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Железные Цепи": {
+    "slug": "zheleznye-tsepi",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Железные Цепи\" — Обездвиживает 2 случайных врагов на 2 хода.. hero class: танк, element: Металл, role: Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: steel grey and iron silver. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Девять Хвостов": {
+    "slug": "devyat-hvostov",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Девять Хвостов\" — Ультимейт: 9 ударов по 60% по случайным целям + лечение отряда 20%.. hero class: маг, element: Луна, role: Поддержка/Маг. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: silver moonlight and midnight blue. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Дыхание Огня": {
+    "slug": "dyhanie-ognya",
+    "theme": "fire",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Дыхание Огня\" — Огненный поток: 170% урона всем врагам + поджог 3 хода.. hero class: конница, element: Дракон, role: Маг/Конница. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: dragonfire orange and ember red. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Доспехи Рассвета": {
+    "slug": "dospehi-rassveta",
+    "theme": "holy",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Доспехи Рассвета\" — Пассивно: +25% к защите в начале каждого хода.. hero class: танк, element: Рассвет, role: Танк/Атакер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Зов Дракона": {
+    "slug": "zov-drakona",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Зов Дракона\" — Пассивно: в начале боя вызывает дракона — +20% к ATK отряда.. hero class: конница, element: Дракон, role: Маг/Конница. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: dragonfire orange and ember red. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Живая Вода": {
+    "slug": "zhivaya-voda",
+    "theme": "heal",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Живая Вода\" — Восстанавливает 25% HP союзника с наименьшим HP.. hero class: универсал, element: Вода, role: Поддержка. Visual theme: golden healing light, restorative aura, soft green radiance. Element accent colors: aquamarine and deep blue water. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Звёздный Ливень": {
+    "slug": "zvezdnyy-liven",
+    "theme": "arcane",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Звёздный Ливень\" — АОЕ магия: 110% по всем врагам.. hero class: маг, element: Луна, role: Маг. Visual theme: arcane runes, mystic violet energy, spell matrix. Element accent colors: silver moonlight and midnight blue. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Звёздная Пыль": {
+    "slug": "zvezdnaya-pyl",
+    "theme": "arcane",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Звёздная Пыль\" — Пассивно: атаки создают стаки звёздной пыли; на 5 стаках — дополнительная атака 100%.. hero class: маг, element: Звёзды, role: Маг/Поддержка. Visual theme: arcane runes, mystic violet energy, spell matrix. Element accent colors: cosmic indigo and starlight silver. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Засасывание в Бездну": {
+    "slug": "zasasyvanie-v-bezdnu",
+    "theme": "dark",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Засасывание в Бездну\" — Ультимейт: поглощает всех врагов — 300% АОЕ + неуязвимость 1 ход.. hero class: танк, element: Бездна, role: Танк/Поддержка. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: abyssal purple and deep void. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Извержение": {
+    "slug": "izverzhenie",
+    "theme": "fire",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Извержение\" — Выпускает поток огня — 145% урона всем врагам + поджог 2 хода.. hero class: маг, element: Пламя, role: Маг/Поддержка. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Кавалерийский Таран": {
+    "slug": "kavaleriyskiy-taran",
+    "theme": "cavalry",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Кавалерийский Таран\" — Атакует первую линию: 180% урона + отбрасывание.. hero class: конница, element: Огонь, role: Конница. Visual theme: warhorse charge, hoof sparks, mounted lance impact. Element accent colors: crimson and orange fire glow. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Зов Странствий": {
+    "slug": "zov-stranstviy",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Зов Странствий\" — Наносит урон и лечит союзника одновременно.. hero class: универсал, element: Пустошь, role: Странствующий Воин. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: desert tan and sun-bleached ochre. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Зелье Слабости": {
+    "slug": "zele-slabosti",
+    "theme": "poison",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Зелье Слабости\" — Пассивно: атаки Ведьмы накладывают яд (-15% HP за ход, 3 хода).. hero class: маг, element: Яд, role: Маг/Дебафф. Visual theme: toxic green vapor, dripping venom, corrupted flora. Element accent colors: toxic green and venom purple. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Зелье Смерти": {
+    "slug": "zele-smerti",
+    "theme": "poison",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Зелье Смерти\" — Ультимейт: 350% урона + яд удваивает весь урон цели 2 хода.. hero class: маг, element: Яд, role: Маг/Дебафф. Visual theme: toxic green vapor, dripping venom, corrupted flora. Element accent colors: toxic green and venom purple. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Клинок Тысячи Теней": {
+    "slug": "klinok-tysyachi-teney",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Клинок Тысячи Теней\" — Рассекает всех врагов серией призрачных ударов: 140% урона каждому, игнорирует часть брони.. hero class: ассасин, element: Тень, role: Ассасин/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Клятва Победы": {
+    "slug": "klyatva-pobedy",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Клятва Победы\" — Пассивно: при убийстве врага отряд получает +10% ATK (стак).. hero class: маг, element: Свет, role: Маг/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: radiant gold and holy white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Казнь": {
+    "slug": "kazn",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Казнь\" — Мгновенно уничтожает врага с HP ниже 20%.. hero class: лучник, element: Природа, role: Снайпер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: forest green and leaf gold. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Конец Эпохи": {
+    "slug": "konets-epohi",
+    "theme": "ultimate",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Конец Эпохи\" — Ультимейт: 500% урона всем врагам + блокирует все исцеления на 2 хода.. hero class: маг, element: Смерть, role: Маг/Контроль. Visual theme: cataclysmic ultimate power burst, epic scale energy. Element accent colors: bone white and necrotic green. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Каменная Кожа": {
+    "slug": "kamennaya-kozha",
+    "theme": "shield",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Каменная Кожа\" — Получает +50% к STA на 3 хода.. hero class: танк, element: Земля, role: Танк. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: earthy brown and moss green. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Конец Порядка": {
+    "slug": "konets-poryadka",
+    "theme": "poison",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Конец Порядка\" — Ультимейт: 600% урона по случайной цели. Шанс мгновенной гибели 20%.. hero class: маг, element: Хаос, role: Маг/Универсал. Visual theme: toxic green vapor, dripping venom, corrupted flora. Element accent colors: chaotic crimson and void magenta. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Клинок Солнца": {
+    "slug": "klinok-solntsa",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Клинок Солнца\" — Мощный удар клинка: 200% + бонус от солнца.. hero class: атакер, element: Рассвет, role: Мечник Зари. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: radiant gold and holy white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Кровавая Жажда": {
+    "slug": "krovavaya-zhazhda",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Кровавая Жажда\" — Восстанавливает 20% HP от нанесённого урона на 3 хода.. hero class: атакер, element: Кровь, role: Атакер/Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: blood crimson and dark rust. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Кровавый Вихрь": {
+    "slug": "krovavyy-vihr",
+    "theme": "wind",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Кровавый Вихрь\" — Атакует всех врагов трижды — 100% урона за удар.. hero class: атакер, element: Кровь, role: Атакер/Танк. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: blood crimson and dark rust. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Конец Света": {
+    "slug": "konets-sveta",
+    "theme": "holy",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Конец Света\" — Ультимейт: шторм уничтожает всё — 450% АОЕ + оглушение 2 хода.. hero class: конница, element: Шторм, role: Маг/Конница. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: storm purple and thunder yellow. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Марионетка": {
+    "slug": "marionetka",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Марионетка\" — Заставляет врага атаковать союзника 1 ход (контроль разума).. hero class: маг, element: Тьма, role: Маг/Контроль. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Луч Света": {
+    "slug": "luch-sveta",
+    "theme": "holy",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Луч Света\" — Исцеляет двух союзников с наим. HP на 25% каждого.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Крылья Валькирии": {
+    "slug": "krylya-valkirii",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Крылья Валькирии\" — Ультимейт: 500% урона одной цели, игнорирует защиту.. hero class: конница, element: Молния, role: Атакер/Конница. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: electric violet and lightning gold. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ледяные Путы": {
+    "slug": "ledyanye-puty",
+    "theme": "ice",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ледяные Путы\" — Замораживает одного врага на 1 ход.. hero class: универсал, element: Вода, role: Поддержка. Visual theme: crystalline frost shards, icy mist, frozen blue glow. Element accent colors: aquamarine and deep blue water. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ледяной Укол": {
+    "slug": "ledyanoy-ukol",
+    "theme": "ice",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ледяной Укол\" — Ледяной снаряд: 165% урона + замедление.. hero class: маг, element: Лёд, role: Ледяная Волшебница. Visual theme: crystalline frost shards, icy mist, frozen blue glow. Element accent colors: cyan and frost-blue ice crystals. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Лисья Магия": {
+    "slug": "lisya-magiya",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Лисья Магия\" — Пассивно: каждый ход исцеляет союзника с наим. HP на 8%.. hero class: маг, element: Луна, role: Поддержка/Маг. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: silver moonlight and midnight blue. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Лунная Пелена": {
+    "slug": "lunnaya-pelena",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Лунная Пелена\" — Снижает INT врагов на 25% на 2 хода.. hero class: маг, element: Луна, role: Маг. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: silver moonlight and midnight blue. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Лунный Обман": {
+    "slug": "lunnyy-obman",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Лунный Обман\" — Создаёт иллюзии: враги промахиваются с шансом 40% на 2 хода.. hero class: маг, element: Луна, role: Поддержка/Маг. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: silver moonlight and midnight blue. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Кулак Богини": {
+    "slug": "kulak-bogini",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Кулак Богини\" — Пассивно: +15% к ATK за каждого поверженного врага.. hero class: атакер, element: Пламя, role: Воительница. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: crimson and orange fire glow. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Маршал Бури": {
+    "slug": "marshal-buri",
+    "theme": "buff",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Маршал Бури\" — +40% к скорости и ATK конницы в отряде.. hero class: конница, element: Огонь, role: Конница. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: crimson and orange fire glow. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Молот Кузни": {
+    "slug": "molot-kuzni",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Молот Кузни\" — Удар молотом: 160% урона одной цели.. hero class: танк, element: Огонь, role: Страж-Кузнец. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: crimson and orange fire glow. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Некромантия": {
+    "slug": "nekromantiya",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Некромантия\" — Поднимает павшего союзника как нежить с 60% HP на 2 хода.. hero class: маг, element: Смерть, role: Маг/Контроль. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: bone white and necrotic green. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Наковальня Щита": {
+    "slug": "nakovalnya-schita",
+    "theme": "shield",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Наковальня Щита\" — +30% защиты отряда на 2 хода.. hero class: танк, element: Огонь, role: Страж-Кузнец. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: crimson and orange fire glow. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Молниеносный Наскок": {
+    "slug": "molnienosnyy-naskok",
+    "theme": "lightning",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Молниеносный Наскок\" — Молниеносный наскок бьёт первым в любом раунде.. hero class: конница, element: Гроза, role: Всадник Бури. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Небесная Милость": {
+    "slug": "nebesnaya-milost",
+    "theme": "holy",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Небесная Милость\" — Воскрешает пешего союзника с 50% HP и полными баффами.. hero class: маг, element: Звёзды, role: Маг/Поддержка. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: cosmic indigo and starlight silver. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Несгораемый Панцирь": {
+    "slug": "nesgoraemyy-pantsir",
+    "theme": "earth",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Несгораемый Панцирь\" — Несгораемая броня: иммунитет к крит-урону на 2 хода.. hero class: танк, element: Пламя, role: Огненный Страж. Visual theme: cracked stone, earthen shards, moss and rock dust. Element accent colors: crimson and orange fire glow. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Небесное Пламя": {
+    "slug": "nebesnoe-plamya",
+    "theme": "fire",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Небесное Пламя\" — АОЕ свет: 160% по всем врагам + ослепление 1 ход.. hero class: маг, element: Свет, role: Маг-Крылья. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: radiant gold and holy white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Меткий Выстрел": {
+    "slug": "metkiy-vystrel",
+    "theme": "bow",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Меткий Выстрел\" — 150% урона с шансом критического попадания.. hero class: лучник, element: Воздух, role: Лучник. Visual theme: drawn bowstring, arrow in flight, fletching detail. Element accent colors: pale sky blue and wind white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Морозная Пелена": {
+    "slug": "moroznaya-pelena",
+    "theme": "ice",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Морозная Пелена\" — Ледяной покров: -20% скорости всем врагам на 2 хода.. hero class: маг, element: Лёд, role: Ледяная Волшебница. Visual theme: crystalline frost shards, icy mist, frozen blue glow. Element accent colors: cyan and frost-blue ice crystals. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Несокрушимый": {
+    "slug": "nesokrushimyy",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Несокрушимый\" — Ультимейт: 3 хода неуязвимости + восстанавливает 40% своего HP.. hero class: танк, element: Металл, role: Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: steel grey and iron silver. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Огненный Гнев": {
+    "slug": "ognennyy-gnev",
+    "theme": "fire",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Огненный Гнев\" — Огненный взрыв по всем врагам: 95% каждому.. hero class: танк, element: Пламя, role: Огненный Страж. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Огненная Стена": {
+    "slug": "ognennaya-stena",
+    "theme": "fire",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Огненная Стена\" — Стена огня наносит урон атакующим его.. hero class: танк, element: Пламя, role: Огненный Страж. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ночь Принцессы": {
+    "slug": "noch-printsessy",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ночь Принцессы\" — Ультимейт: 480% урона главному врагу + 150% АОЕ по остальным.. hero class: маг, element: Звёзды, role: Маг/Поддержка. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: cosmic indigo and starlight silver. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ночь Морганы": {
+    "slug": "noch-morgany",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ночь Морганы\" — Ультимейт: погружает всех врагов во тьму — 400% урона + слепота 2 хода.. hero class: маг, element: Тьма, role: Маг/Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Орлиный Взор": {
+    "slug": "orlinyy-vzor",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Орлиный Взор\" — +50% к точности, игнорирует уклонение.. hero class: лучник, element: Природа, role: Снайпер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: forest green and leaf gold. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Откровение Мудрости": {
+    "slug": "otkrovenie-mudrosti",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Откровение Мудрости\" — Ультимейт: 380% урона + сбрасывает все баффы врагов.. hero class: маг, element: Аркана, role: Маг/Поддержка. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: arcane violet and mystic teal. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ореол Света": {
+    "slug": "oreol-sveta",
+    "theme": "holy",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ореол Света\" — Исцеляет союзника на 30% HP и снимает дебафф.. hero class: маг, element: Свет, role: Маг-Крылья. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Оборвать Нити": {
+    "slug": "oborvat-niti",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Оборвать Нити\" — Ультимейт: мгновенно уничтожает врага ниже 30% HP + 200% АОЕ.. hero class: маг, element: Тьма, role: Маг/Контроль. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Нити Судьбы": {
+    "slug": "niti-sudby",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Нити Судьбы\" — Пассивно: -10% к точности всех врагов в начале боя навсегда.. hero class: маг, element: Тьма, role: Маг/Контроль. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ореол Защиты": {
+    "slug": "oreol-zaschity",
+    "theme": "shield",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ореол Защиты\" — Пассивно: союзники рядом с ним получают +20% к STA.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: radiant gold and holy white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Поглощение": {
+    "slug": "pogloschenie",
+    "theme": "dark",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Поглощение\" — Восстанавливает 25% HP от нанесённого урона за 2 хода.. hero class: танк, element: Бездна, role: Танк/Поддержка. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: abyssal purple and deep void. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Паутина Хаоса": {
+    "slug": "pautina-haosa",
+    "theme": "dark",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Паутина Хаоса\" — Замедляет всех врагов: -50% AGI на 2 хода.. hero class: маг, element: Тьма, role: Маг/Контроль. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: void purple and shadow black. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Пламенный Копьё": {
+    "slug": "plamennyy-kope",
+    "theme": "fire",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Пламенный Копьё\" — Поджигает врага: 50% доп. урона огнём 3 хода.. hero class: конница, element: Огонь, role: Конница. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Пламенный Удар": {
+    "slug": "plamennyy-udar",
+    "theme": "fire",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Пламенный Удар\" — Удар огнём: 190% урона + поджог 2 хода.. hero class: атакер, element: Пламя, role: Воительница. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Первый Луч": {
+    "slug": "pervyy-luch",
+    "theme": "holy",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Первый Луч\" — Первый луч солнца ослепляет врага: -20% точности.. hero class: атакер, element: Рассвет, role: Мечник Зари. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Пламя Зари": {
+    "slug": "plamya-zari",
+    "theme": "fire",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Пламя Зари\" — Пламя зари наносит урон по времени 3 хода подряд.. hero class: атакер, element: Рассвет, role: Мечник Зари. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: radiant gold and holy white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Покровительство": {
+    "slug": "pokrovitelstvo",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Покровительство\" — Воскрешает союзника с наименьшим HP на 30% здоровья.. hero class: маг, element: Свет, role: Маг/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: radiant gold and holy white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Отравленный Клинок": {
+    "slug": "otravlennyy-klinok",
+    "theme": "poison",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Отравленный Клинок\". hero class: лучник, element: Природа, role: Снайпер. Visual theme: toxic green vapor, dripping venom, corrupted flora. Element accent colors: forest green and leaf gold. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Падающие Звёзды": {
+    "slug": "padayuschie-zvezdy",
+    "theme": "arcane",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Падающие Звёзды\" — Метеоритный дождь: 145% урона всем врагам + замедление -30% AGI.. hero class: маг, element: Звёзды, role: Маг/Поддержка. Visual theme: arcane runes, mystic violet energy, spell matrix. Element accent colors: cosmic indigo and starlight silver. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Пикирующий Удар": {
+    "slug": "pikiruyuschiy-udar",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Пикирующий Удар\" — Пикирующая атака сверху: 150% + игнор защиты.. hero class: лучник, element: Ветер, role: Лучник-Охотник. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: pale sky blue and wind white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Проклятие Чар": {
+    "slug": "proklyatie-char",
+    "theme": "dark",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Проклятие Чар\" — АОЕ: -30% к INT и ACC всех врагов на 2 хода.. hero class: маг, element: Яд, role: Маг/Дебафф. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: toxic green and venom purple. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Разрыв Реальности": {
+    "slug": "razryv-realnosti",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Разрыв Реальности\" — Все враги получают случайный дебафф на 3 хода.. hero class: маг, element: Хаос, role: Маг/Универсал. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: chaotic crimson and void magenta. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Раскалённый Оплот": {
+    "slug": "raskalennyy-oplot",
+    "theme": "fire",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Раскалённый Оплот\" — Создаёт щит на весь отряд: поглощает 25% урона 3 хода.. hero class: маг, element: Пламя, role: Маг/Поддержка. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Рассветный Разруб": {
+    "slug": "rassvetnyy-razrub",
+    "theme": "holy",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Рассветный Разруб\" — Разруб рассвета: 175% урона.. hero class: атакер, element: Рассвет, role: Мечник Зари. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Порыв Бури": {
+    "slug": "poryv-buri",
+    "theme": "wind",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Порыв Бури\" — Порыв ветра отталкивает врага, пропуская его ход.. hero class: конница, element: Гроза, role: Всадник Бури. Visual theme: swirling gale, airborne debris, sky-blue wind trails. Element accent colors: electric violet and lightning gold. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Приговор Пустоты": {
+    "slug": "prigovor-pustoty",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Приговор Пустоты\" — Ультимейт: разрыв грани миров — 260% урона, мгновенная казнь цели ниже 35% HP.. hero class: ассасин, element: Тень, role: Ассасин/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Последняя Ярость": {
+    "slug": "poslednyaya-yarost",
+    "theme": "ice",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Последняя Ярость\" — Ультимейт: 700% урона одной цели. Сам получает 30% потери HP.. hero class: атакер, element: Кровь, role: Атакер/Танк. Visual theme: crystalline frost shards, icy mist, frozen blue glow. Element accent colors: blood crimson and dark rust. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Прилив Сил": {
+    "slug": "priliv-sil",
+    "theme": "buff",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Прилив Сил\" — +30% к ATK всех союзников на 2 хода.. hero class: универсал, element: Вода, role: Поддержка. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: aquamarine and deep blue water. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Раскалённый Панцирь": {
+    "slug": "raskalennyy-pantsir",
+    "theme": "fire",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Раскалённый Панцирь\" — Раскалённая броня снижает входящий урон на 25% на 2 хода.. hero class: танк, element: Огонь, role: Страж-Кузнец. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Пылающий Щит": {
+    "slug": "pylayuschiy-schit",
+    "theme": "fire",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Пылающий Щит\" — Огненный щит блокирует часть урона.. hero class: танк, element: Пламя, role: Огненный Страж. Visual theme: roaring flames, ember sparks, heat distortion. Element accent colors: crimson and orange fire glow. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Удар Молнии": {
+    "slug": "udar-molnii",
+    "theme": "lightning",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Удар Молнии\" — Стремительный рейд сквозь строй: 140% всем врагам в линии.. hero class: конница, element: Молния, role: Атакер/Конница. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Цепная Молния": {
+    "slug": "tsepnaya-molniya",
+    "theme": "lightning",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Цепная Молния\" — Молния прыгает между всеми врагами: 120% каждому.. hero class: конница, element: Шторм, role: Маг/Конница. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: storm purple and thunder yellow. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Удар из Тени": {
+    "slug": "udar-iz-teni",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Удар из Тени\" — Внезапная атака: 200% урона, игнорирует броню.. hero class: универсал, element: Тьма, role: Ассасин. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Стойкость Пустыни": {
+    "slug": "stoykost-pustyni",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Стойкость Пустыни\" — Восстанавливает 10% HP себе и союзнику рядом.. hero class: универсал, element: Пустошь, role: Странствующий Воин. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: desert tan and sun-bleached ochre. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Сглаз": {
+    "slug": "sglaz",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Сглаз\" — Накладывает на врага проклятие: 50% шанс промаха 3 хода.. hero class: маг, element: Яд, role: Маг/Дебафф. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: toxic green and venom purple. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Рассветный Удар": {
+    "slug": "rassvetnyy-udar",
+    "theme": "holy",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Рассветный Удар\" — АОЕ атака светом: 150% урона всем врагам + снятие невидимости.. hero class: танк, element: Рассвет, role: Танк/Атакер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Шаг в Пустоту": {
+    "slug": "shag-v-pustotu",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Шаг в Пустоту\" — Пассивно: 30% шанс уклониться от любой атаки, при удачном уклонении на 1 ход становится неуязвим.. hero class: ассасин, element: Тень, role: Ассасин/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Шаг во Тьме": {
+    "slug": "shag-vo-tme",
+    "theme": "dark",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Шаг во Тьме\" — Растворяется в тени на 1 ход, уклонение 100%.. hero class: ассасин, element: Тьма, role: Тень-Убийца. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: void purple and shadow black. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Торнадо": {
+    "slug": "tornado",
+    "theme": "lightning",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Торнадо\" — Ураган сметает всех врагов: 150% урона + отбрасывание назад.. hero class: конница, element: Шторм, role: Маг/Конница. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: storm purple and thunder yellow. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Стена из Стали": {
+    "slug": "stena-iz-stali",
+    "theme": "shield",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Стена из Стали\" — Притягивает все атаки на себя на 2 хода (таунт).. hero class: танк, element: Металл, role: Танк. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: steel grey and iron silver. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Смертельная Точность": {
+    "slug": "smertelnaya-tochnost",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Смертельная Точность\" — Три выстрела подряд по разным врагам, 120% каждый.. hero class: лучник, element: Ветер, role: Лучник-Охотник. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: pale sky blue and wind white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Чары Лисы": {
+    "slug": "chary-lisy",
+    "theme": "arcane",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Чары Лисы\" — Очаровывает сильнейшего врага: он пропускает ход и теряет 20% HP.. hero class: маг, element: Луна, role: Поддержка/Маг. Visual theme: arcane runes, mystic violet energy, spell matrix. Element accent colors: silver moonlight and midnight blue. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Тёмный Шаг": {
+    "slug": "temnyy-shag",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Тёмный Шаг\" — Уклонение: 80% шанс избежать следующей атаки.. hero class: универсал, element: Тьма, role: Ассасин. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Тронный Щит": {
+    "slug": "tronnyy-schit",
+    "theme": "shield",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Тронный Щит\" — При HP ниже 40% активирует щит на 30% от макс. HP.. hero class: маг, element: Тьма, role: Маг/Танк. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: void purple and shadow black. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Тёмное Сердце": {
+    "slug": "temnoe-serdtse",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Тёмное Сердце\" — При получении урона поглощает 30% в здоровье.. hero class: танк, element: Хаос, role: Демон-Страж. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: chaotic crimson and void magenta. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Штормовой Разгон": {
+    "slug": "shtormovoy-razgon",
+    "theme": "lightning",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Штормовой Разгон\" — Разгон конницы: 170% урона + сбивает с ног.. hero class: конница, element: Гроза, role: Всадник Бури. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Чешуя Дракона": {
+    "slug": "cheshuya-drakona",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Чешуя Дракона\" — Накрывает отряд чешуёй: -40% к входящему урону на 2 хода.. hero class: конница, element: Дракон, role: Маг/Конница. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: dragonfire orange and ember red. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ярость Воина": {
+    "slug": "yarost-voina",
+    "theme": "buff",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ярость Воина\" — +35% к STR и AGI отряда на 3 хода.. hero class: атакер, element: Пламя, role: Воительница. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: crimson and orange fire glow. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Смертельный Укол": {
+    "slug": "smertelnyy-ukol",
+    "theme": "physical",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Смертельный Укол\" — Добивающий укол по врагу с наименьшим HP: 220%.. hero class: ассасин, element: Тьма, role: Тень-Убийца. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Стальной Блок": {
+    "slug": "stalnoy-blok",
+    "theme": "shield",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Стальной Блок\" — Поглощает следующую атаку полностью.. hero class: танк, element: Земля, role: Танк. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: earthy brown and moss green. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Тихая Жатва": {
+    "slug": "tihaya-zhatva",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Тихая Жатва\" — Мгновенно устраняет самого слабого врага.. hero class: ассасин, element: Тьма, role: Тень-Убийца. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Суд Небес": {
+    "slug": "sud-nebes",
+    "theme": "holy",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Суд Небес\" — Ультимейт: 300% света АОЕ + весь отряд получает 100% HP восстановление.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ярость Дракона": {
+    "slug": "yarost-drakona",
+    "theme": "buff",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ярость Дракона\" — Ультимейт: дракон атакует всех — 550% АОЕ + сжигает 20% HP.. hero class: конница, element: Дракон, role: Маг/Конница. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: dragonfire orange and ember red. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Свет Исцеления": {
+    "slug": "svet-istseleniya",
+    "theme": "heal",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Свет Исцеления\" — Восстанавливает 20% HP всему отряду.. hero class: танк, element: Рассвет, role: Танк/Атакер. Visual theme: golden healing light, restorative aura, soft green radiance. Element accent colors: radiant gold and holy white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Цепи Бездны": {
+    "slug": "tsepi-bezdny",
+    "theme": "dark",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Цепи Бездны\" — Обездвиживает сильнейшего врага на 2 хода.. hero class: танк, element: Бездна, role: Танк/Поддержка. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: abyssal purple and deep void. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ярость Секиры": {
+    "slug": "yarost-sekiry",
+    "theme": "buff",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ярость Секиры\" — Пассивно: +20% к ATK при каждом получении урона (стак до 5 раз).. hero class: танк, element: Гроза, role: Танк/Атакер. Visual theme: surging battle aura, empowering golden energy waves. Element accent colors: electric violet and lightning gold. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Удар Грозы": {
+    "slug": "udar-grozy",
+    "theme": "lightning",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Удар Грозы\" — Молниеносный удар: 170% + оглушение 1 ход.. hero class: конница, element: Гроза, role: Воин-Всадник. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: electric violet and lightning gold. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Тайные Знания": {
+    "slug": "taynye-znaniya",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Тайные Знания\" — Пассивно: +20% к INT и ACC всего отряда.. hero class: маг, element: Аркана, role: Маг/Поддержка. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: arcane violet and mystic teal. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Тёмный Приговор": {
+    "slug": "temnyy-prigovor",
+    "theme": "physical",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Тёмный Приговор\" — АОЕ проклятие: 140% урона всем + -20% к защите врагов 2 хода.. hero class: маг, element: Тьма, role: Маг/Танк. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: void purple and shadow black. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Стена Света": {
+    "slug": "stena-sveta",
+    "theme": "shield",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Стена Света\" — Создаёт барьер на весь отряд: +50% к защите на 2 хода.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: radiant gold and holy white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Ядовитая Стрела": {
+    "slug": "yadovitaya-strela",
+    "theme": "poison",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Ядовитая Стрела\" — Отравляет цель: -15% HP/ход на 3 хода.. hero class: лучник, element: Воздух, role: Лучник. Visual theme: toxic green vapor, dripping venom, corrupted flora. Element accent colors: pale sky blue and wind white. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Слияние с Тьмой": {
+    "slug": "sliyanie-s-tmoy",
+    "theme": "dark",
+    "slot": 3,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Слияние с Тьмой\" — Растворяется во тьме: восстанавливает 22% HP себе и ближайшему союзнику, 1 ход невидимости.. hero class: ассасин, element: Тень, role: Ассасин/Атакер. Visual theme: shadow tendrils, void energy, cursed purple darkness. Element accent colors: void purple and shadow black. Slot tier: powerful ability, intense magical energy. Icon depicts the ability visually, not a character portrait."
+  },
+  "Шаг Странника": {
+    "slug": "shag-strannika",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Шаг Странника\" — Универсальный удар: 160% урона.. hero class: универсал, element: Пустошь, role: Странствующий Воин. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: desert tan and sun-bleached ochre. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Слава Небес": {
+    "slug": "slava-nebes",
+    "theme": "holy",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Слава Небес\" — Ультимейт: восстанавливает 40% HP всему отряду + воскрешает 1 героя.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Щит Веры": {
+    "slug": "schit-very",
+    "theme": "shield",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Щит Веры\" — Блокирует следующую смертельную атаку по любому союзнику.. hero class: танк, element: Свет, role: Танк/Хилер. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: radiant gold and holy white. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Щит Родины": {
+    "slug": "schit-rodiny",
+    "theme": "shield",
+    "slot": 2,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Щит Родины\" — +20% к защите всего отряда на 2 хода.. hero class: танк, element: Земля, role: Танк. Visual theme: glowing magical barrier, reinforced steel and holy light. Element accent colors: earthy brown and moss green. Slot tier: advanced ability, richer detail and secondary effects. Icon depicts the ability visually, not a character portrait."
+  },
+  "Удар Рассвета": {
+    "slug": "udar-rassveta",
+    "theme": "holy",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Удар Рассвета\" — Наносит 220% магического урона одной цели.. hero class: маг, element: Свет, role: Маг-Крылья. Visual theme: divine golden rays, sacred symbols, radiant white light. Element accent colors: radiant gold and holy white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Суд Богини": {
+    "slug": "sud-bogini",
+    "theme": "physical",
+    "slot": 4,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Суд Богини\" — Ультимейт: 420% урона одной цели + АОЕ ослепление всех врагов.. hero class: маг, element: Свет, role: Маг/Атакер. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: radiant gold and holy white. Slot tier: ultimate ability, maximum epic scale and dramatic impact. Icon depicts the ability visually, not a character portrait."
+  },
+  "Шаровая Молния": {
+    "slug": "sharovaya-molniya",
+    "theme": "lightning",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Шаровая Молния\" — Прыгает между 3 врагами: 130% урона каждому.. hero class: маг, element: Луна, role: Маг. Visual theme: forked lightning arcs, electric plasma, storm energy. Element accent colors: silver moonlight and midnight blue. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  },
+  "Соколиный Взор": {
+    "slug": "sokolinyy-vzor",
+    "theme": "physical",
+    "slot": 1,
+    "provider": "builtin-cursor",
+    "prompt": "Photorealistic square fantasy game skill ability icon, cinematic lighting, dramatic rim light and volumetric glow, shallow depth of field, dark medieval Slavic epic fantasy Age of Blood aesthetic, centered single symbolic subject, hyper-detailed textures, NOT cartoon NOT flat vector NOT anime NOT procedural, strong silhouette readable at 48px, crisp at 256px, dark vignette background, subtle ornate frame hints, no text no letters no words no watermark no UI chrome. Ability \"Соколиный Взор\" — Точный выстрел: 175% урона по одной цели.. hero class: лучник, element: Ветер, role: Лучник-Охотник. Visual theme: steel weapon impact, martial force, battle-worn metal. Element accent colors: pale sky blue and wind white. Slot tier: basic ability, clean focused composition. Icon depicts the ability visually, not a character portrait."
+  }
+}

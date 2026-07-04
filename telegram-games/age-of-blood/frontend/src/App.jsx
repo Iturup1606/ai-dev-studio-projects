@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { getUserId, getTelegramProfile, getReferralFromStartParam, shareInviteLink } from './platform';
 import BattleScene from './components/BattleScene';
+import SkillIcon from './components/SkillIcon';
 import NavIcon from './components/NavIcon';
+import EquipSprite from './components/EquipSprite';
+import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid } from './utils/backpackItems';
 import bgForest from './assets/backgrounds/forest.jpg';
 import bgDesert from './assets/backgrounds/desert.jpg';
 import bgWinter from './assets/backgrounds/winter.jpg';
@@ -778,13 +782,18 @@ const HEROES_CATALOG = [
 ];
 
 // ── Быстрый поиск по templateId (используется в HeroCard и HeroesTab)
-// Портреты без фона для боя — кладёшь файл вида <templateId>.png в assets/heroes/battle/,
-// код сам его подхватит, ничего в коде менять не нужно. Если файла нет — бой просто
-// использует обычный портрет (ничего не ломается).
+// Портреты без фона для боя — assets/heroes/battle/
+// Боевые стойки (профиль, атака) — assets/heroes/battle-stance/
 const BATTLE_PORTRAITS = import.meta.glob('./assets/heroes/battle/*.png', { eager: true, import: 'default' });
+const BATTLE_STANCES = import.meta.glob('./assets/heroes/battle-stance/*.png', { eager: true, import: 'default' });
+
 function getBattlePortrait(templateId) {
   if (!templateId) return null;
   return BATTLE_PORTRAITS[`./assets/heroes/battle/${templateId}.png`] || null;
+}
+function getBattleStance(templateId) {
+  if (!templateId) return null;
+  return BATTLE_STANCES[`./assets/heroes/battle-stance/${templateId}.png`] || null;
 }
 
 const HERO_LOCAL = Object.fromEntries(
@@ -793,6 +802,7 @@ const HERO_LOCAL = Object.fromEntries(
     {
       portrait:       h.image,
       battlePortrait: getBattlePortrait(h.templateId),
+      battleStance:   getBattleStance(h.templateId),
       element:      h.element,
       elementLabel: h.elementLabel,
       role:         h.role,
@@ -804,7 +814,7 @@ const HERO_LOCAL = Object.fromEntries(
   ])
 );
 
-const API_URL = import.meta.env.VITE_API_URL || '/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 // ЗАМЕНИ на юзернейм своего бота в BotFather (без @), нужно для кнопки "Пригласи друга"
 const TELEGRAM_BOT_USERNAME = 'your_bot_username';
@@ -832,8 +842,56 @@ async function api(path, body) {
     throw new Error('Сервер не отвечает как ожидается — перезапусти backend (Ctrl+C и снова node server.js)');
   }
 
-  if (!res.ok) throw new Error(data.error || 'Ошибка запроса');
+  if (!res.ok) {
+    const err = new Error(data.error || 'Ошибка запроса');
+    err.meta = data;
+    throw err;
+  }
   return data;
+}
+
+function normalizeAppError(e) {
+  const meta = e?.meta;
+  if (meta?.action === 'castle_upgrade' || meta?.needCastleLevel) {
+    return { message: e.message, action: 'castle_upgrade', needCastleLevel: meta.needCastleLevel };
+  }
+  return e?.message || 'Ошибка';
+}
+
+const CASTLE_UPGRADE_BASE = 10000;
+const CASTLE_UPGRADE_GROWTH = 2.5;
+function castleUpgradeCostDisplay(level) {
+  return Math.round(CASTLE_UPGRADE_BASE * Math.pow(CASTLE_UPGRADE_GROWTH, (level || 1) - 1) / 1000) * 1000;
+}
+
+const BUILDING_UPGRADE_BASE = 2500;
+const BUILDING_UPGRADE_GROWTH = 2;
+function buildingUpgradeCostDisplay(level) {
+  return Math.round(BUILDING_UPGRADE_BASE * Math.pow(BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
+}
+
+const SPENDABLE_RESOURCE_LABELS = {
+  gold: 'золота', wood: 'дерева', stone: 'камня', crystals: 'алмазов', iron: 'железа',
+};
+function findMissingSpendableResource(resources, cost) {
+  for (const [k, need] of Object.entries(cost || {})) {
+    const have = resources?.[k] || 0;
+    if (have < need) return { key: k, need, have };
+  }
+  return null;
+}
+function insufficientResourcesMessage(resources, cost) {
+  const miss = findMissingSpendableResource(resources, cost);
+  if (!miss) return 'Недостаточно ресурсов';
+  const label = SPENDABLE_RESOURCE_LABELS[miss.key] || miss.key;
+  return `Недостаточно ${label} (нужно ${miss.need}, есть ${Math.floor(miss.have)})`;
+}
+
+function requiredCastleLevelForBuilding(buildingLevel) {
+  return Math.ceil((buildingLevel + 1) / 4);
+}
+function requiredCastleLevelForDisplaySlot(slotIndex) {
+  return Math.ceil((slotIndex + 1) / 2);
 }
 
 const EQUIP_IMG_VER = '5'; // bump when equipment icons are regenerated
@@ -917,13 +975,13 @@ function HeroCard({ hero, onClick, selected, compact, codex, picker }) {
         {skills.map(s => {
           const locked = hero.level < s.unlockLevel;
           return (
-            <span
+            <SkillIcon
               key={s.slot}
-              className={`hero-skill-icon ${locked ? 'hero-skill-locked' : ''}`}
-              title={locked ? `Откроется на ${s.unlockLevel} ур.` : s.name}
-            >
-              {locked ? '🔒' : s.icon}
-            </span>
+              skill={s}
+              locked={locked}
+              size="xs"
+              className="hero-card-skills__icon"
+            />
           );
         })}
       </div>
@@ -985,7 +1043,6 @@ const TAB_ICONS = {
   altar: '/images/ui/castle/castle-altar.png',
   battle: '/images/ui/hub/hub-arena.png',
   tower: '/images/ui/battle/tab-floors.png',
-  map: '/images/ui/nav/nav-map.png',
   mines: '/images/ui/nav/nav-map.png',
   shop: '/images/ui/nav/nav-chest.png',
   profile: '/images/ui/nav/nav-rating.png',
@@ -1003,7 +1060,7 @@ const TAB_ICONS = {
 const CASTLE_ROOMS = [
   { key: 'upgrades', label: 'Улучшения', img: '/images/ui/castle/castle-upgrades.png', bg: '/images/backgrounds/home-hub-bg.png' },
   { key: 'display', label: 'Витрина', img: '/images/ui/castle/castle-display.png', bg: '/images/backgrounds/home-hub-bg.png' },
-  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/winter.jpg' },
+  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/home-hub-bg.png' },
   { key: 'altar', label: 'Алтарь', img: '/images/ui/castle/castle-altar.png', bg: '/images/backgrounds/home-hub-bg.png' },
   { key: 'forge', label: 'Кузница', img: '/images/ui/castle/castle-forge.png', bg: '/images/backgrounds/forge-room-bg.png' },
   { key: 'shop', label: 'Магазин', img: '/images/ui/nav/nav-chest.png', navigate: 'shop' },
@@ -1019,11 +1076,12 @@ const SCENE_META = {
   rating:  { variant: 'mote',  count: 14 },
   events:  { variant: 'dust',  count: 10 },
   shop:    { variant: 'mote',  count: 12 },
-  equipment: { variant: 'dust', count: 10 },
-  forge:   { variant: 'dust',  count: 10 },
+  equipment: { variant: 'ember', count: 14 },
+  forge:   { variant: 'ember', count: 14 },
   mines:   { variant: 'dust',  count: 12 },
   guild:   { variant: 'mote',  count: 14 },
-  map:     { variant: 'mote',  count: 12 },
+  backpack: { variant: 'ember', count: 10 },
+  chest:   { variant: 'mote',  count: 12 },
 };
 
 // ============================================================
@@ -1188,6 +1246,18 @@ function heroThumbSrc(templateId) {
   return local?.battlePortrait || local?.portrait || `/images/heroes/${templateId}.png`;
 }
 
+function heroCodexPortraitSrc(hero) {
+  if (!hero) return null;
+  const local = HERO_LOCAL[hero.templateId] || {};
+  return local.portrait || hero.image;
+}
+
+function heroCodexFrameClass(hero) {
+  const local = HERO_LOCAL[hero.templateId] || {};
+  const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
+  return rarity === 'gold' ? 'gold' : rarity === 'legendary' || rarity === 'epic' ? 'red' : 'bronze';
+}
+
 function SoonModal({ title, onClose }) {
   return (
     <div className="sheet-overlay" onClick={onClose}>
@@ -1241,8 +1311,8 @@ const RES_META = {
   gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
   wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
   stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
-  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда' },
-  iron: { color: '#7a8a9a', emoji: '⚙️', label: 'Железо' },
+  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
+  iron: { color: '#7a8a9a', emoji: '⚙️', label: 'Железо (≈камень)' },
   crystals: { color: '#b57cff', emoji: '💎', label: 'Алмазы' },
   summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
 };
@@ -1269,13 +1339,15 @@ function buildResourceRows(resources, income = {}) {
   const food = Math.floor((res.wood || 0) * 0.12);
   const iron = Math.floor((res.stone || 0) * 0.1);
   const crystals = res.crystals || 0;
+  // Реальный кап есть только у золота (пассивный доход останавливается на нём).
+  // Остальные ресурсы капов не имеют — не рисуем выдуманные "/ max".
   return [
-    { id: 'gold', icon: RES_ICON_PATHS.gold, ...RES_META.gold, value: res.gold, inc: inc.gold, max: Math.max(Math.floor((res.gold || 0) * 2.5), 8000) },
-    { id: 'wood', icon: RES_ICON_PATHS.wood, ...RES_META.wood, value: res.wood, inc: inc.wood, max: Math.max(Math.floor((res.wood || 0) * 2.5), 5000) },
-    { id: 'stone', icon: RES_ICON_PATHS.stone, ...RES_META.stone, value: res.stone, inc: inc.stone, max: Math.max(Math.floor((res.stone || 0) * 2.5), 5000) },
-    { id: 'food', icon: RES_ICON_PATHS.food, ...RES_META.food, value: food, inc: (inc.wood || 0) * 0.12, max: Math.max(Math.floor(food * 2.5), 3000) },
-    { id: 'iron', icon: RES_ICON_PATHS.iron, ...RES_META.iron, value: iron, inc: (inc.stone || 0) * 0.1, max: Math.max(Math.floor(iron * 2.5), 3000) },
-    { id: 'crystals', icon: null, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0, max: Math.max(Math.floor(crystals * 2), 500) },
+    { id: 'gold', icon: RES_ICON_PATHS.gold, ...RES_META.gold, value: res.gold, inc: inc.gold, max: res.goldCap || 0 },
+    { id: 'wood', icon: RES_ICON_PATHS.wood, ...RES_META.wood, value: res.wood, inc: inc.wood },
+    { id: 'stone', icon: RES_ICON_PATHS.stone, ...RES_META.stone, value: res.stone, inc: inc.stone },
+    { id: 'food', icon: RES_ICON_PATHS.food, ...RES_META.food, value: food, inc: (inc.wood || 0) * 0.12, derived: true },
+    { id: 'iron', icon: RES_ICON_PATHS.iron, ...RES_META.iron, value: iron, inc: (inc.stone || 0) * 0.1, derived: true },
+    { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
   ];
 }
 
@@ -1284,23 +1356,19 @@ function ResourceBar({ resources, income, variant = 'panel' }) {
   return (
     <div className={`game-res-bar game-res-bar--${variant}`}>
       {rows.map((r) => (
-        <div key={r.id} className="game-res-chip" title={r.label}>
+        <div key={r.id} className="game-res-chip" title={r.derived ? `${r.label} — показатель, не тратится при улучшениях` : r.label}>
           <span className="game-res-chip__dot" style={{ '--res-color': r.color }} aria-hidden />
           {r.icon ? (
-            r.id === 'crystals' ? (
-              <span className="game-res-chip__icon-wrap">
-                <NavIcon src={r.icon} alt="" className="game-res-chip__icon-img" />
-              </span>
-            ) : (
-              <img className="game-res-chip__icon" src={r.icon} alt="" />
-            )
+            <span className="game-res-chip__icon-wrap">
+              <NavIcon src={r.icon} alt="" className="game-res-chip__icon-img" />
+            </span>
           ) : (
             <span className="game-res-chip__emoji">{r.emoji}</span>
           )}
           <div className="game-res-chip__body">
             <div className="game-res-chip__amount">
               {fmt(Math.floor(r.value))}
-              {r.id !== 'crystals' && (
+              {r.max > 0 && (
                 <span className="game-res-chip__max">/ {fmt(r.max)}</span>
               )}
             </div>
@@ -1537,10 +1605,23 @@ function InviteFriendSection({ userId, referralCount }) {
   );
 }
 
-function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equipSpecials, equipped, inventory, resources, buildings, onNavigateForge, onNavigateRating, wins, losses, referralCount, onLocalReward, onUserUpdate, vip }) {
+function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equipSpecials, equipped, inventory, resources, buildings, onNavigateForge, onNavigateRating, onNavigateGuild, wins, losses, referralCount, onLocalReward, onUserUpdate, vip }) {
   const equipPower   = Object.values(equipBonus).reduce((s,v)=>s+v,0)*3;
   const totalPower   = power + equipPower;
   const winRate      = wins + losses > 0 ? Math.round((wins/(wins+losses))*100) : 0;
+  const xpPercent    = Math.min(100, Math.round(lord.xp / lord.xpToNext * 100));
+
+  const profileMenu = [
+    { icon: '🥇', label: 'Рейтинг', sub: 'Таблица лидеров', action: onNavigateRating },
+    { icon: '⚒️', label: 'Кузница', sub: 'Крафт снаряжения', action: onNavigateForge },
+    { icon: '🛡️', label: 'Альянс', sub: 'Гильдии и босс', action: onNavigateGuild },
+    { icon: '🎁', label: 'Сундуки за мощь', sub: 'Награды за прогресс', anchor: 'profile-rank-chests' },
+    { icon: '👥', label: 'Друзья', sub: `Приглашено: ${referralCount}`, anchor: 'profile-friends' },
+  ];
+
+  function scrollToAnchor(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   // Реальные бонусы построек — те же формулы, что и в бэкенде/фронте, показываем честно
   const kazarmaLvl = buildings?.kazarma?.level || 1;
@@ -1565,53 +1646,110 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
         <p>Здесь видны реальные бонусы от зданий замка — они уже работают в бою и экономике.</p>
       </TabTitleRow>
 
-      {/* ── Hero-баннер ── */}
-      <div className="profile-hero-banner">
-        <div className="profile-hero-avatar">
-          <span>👑</span>
-          <div className="profile-hero-lvl-ring">{lordLevel}</div>
+      <div className="profile-rok-hero">
+        <div className="profile-rok-banner">
+          <div className="profile-rok-banner-vignette" />
         </div>
-        <div className="profile-hero-info">
-          <h2 className="profile-hero-nick">{lordNick || 'Лорд'}</h2>
-          <div className="profile-hero-xp">
-            <div className="profile-xp-bar">
-              <div className="profile-xp-fill" style={{ width:`${Math.min(100,Math.round(lord.xp/lord.xpToNext*100))}%` }} />
+
+        <div className="profile-rok-avatar-wrap">
+          <div className="profile-rok-avatar-frame">
+            <div className="profile-rok-avatar-inner">
+              <span className="profile-rok-avatar-icon">👑</span>
             </div>
-            <span className="profile-hero-xp-text">{lord.xp}/{lord.xpToNext} XP</span>
+            <span className="profile-rok-level-ring">{lordLevel}</span>
+          </div>
+        </div>
+
+        <h2 className="profile-rok-name">{lordNick || 'Лорд'}</h2>
+        <p className="profile-rok-kingdom">Королевство Крови · ID {userId.slice(0, 8)}</p>
+
+        <div className="profile-rok-power-row">
+          <span className="profile-rok-power-icon">⚡</span>
+          <span className="profile-rok-power-val">{fmt(totalPower)}</span>
+          <span className="profile-rok-power-label">Мощь</span>
+        </div>
+
+        {vip ? (
+          <div className="profile-rok-vip">
+            <span className="profile-rok-vip-badge">VIP {vip.level}</span>
+            <span className="profile-rok-vip-sub">
+              {vip.next
+                ? `${fmt(vip.spent)}/${fmt(vip.next.need)} 💎 до VIP ${vip.next.level}`
+                : 'Максимальный VIP'}
+            </span>
+          </div>
+        ) : (
+          <div className="profile-rok-vip profile-rok-vip--empty">
+            <span className="profile-rok-vip-badge profile-rok-vip-badge--dim">VIP 0</span>
+            <span className="profile-rok-vip-sub">Покупки в магазине повышают VIP</span>
+          </div>
+        )}
+
+        <div className="profile-rok-xp">
+          <div className="profile-rok-xp-header">
+            <span>Уровень {lordLevel}</span>
+            <span>{lord.xp}/{lord.xpToNext} XP</span>
+          </div>
+          <div className="profile-xp-bar profile-rok-xp-bar">
+            <div className="profile-xp-fill" style={{ width: `${xpPercent}%` }} />
           </div>
         </div>
       </div>
 
-      {/* ── VIP ── */}
-      {vip && (
-        <div className="vip-card">
-          <div className="vip-card-left">
-            <span className="vip-card-icon">👑</span>
-            <div>
-              <p className="vip-card-title">VIP {vip.level}</p>
-              <p className="vip-card-sub">
-                {vip.next
-                  ? `${fmt(vip.spent)}/${fmt(vip.next.need)} алмазов до VIP ${vip.next.level}`
-                  : 'Максимальный уровень'}
-              </p>
-            </div>
-          </div>
-          {vip.bonusIncome > 0 && (
-            <div className="vip-card-bonuses">
-              <span>+{Math.round(vip.bonusIncome*100)}% доход</span>
-              <span>+{Math.round(vip.bonusCombat*100)}% урон</span>
-            </div>
-          )}
+      <div className="profile-rok-stats">
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">🏆</span>
+          <b>{wins}</b>
+          <small>Побед</small>
         </div>
-      )}
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">💀</span>
+          <b>{losses}</b>
+          <small>Поражений</small>
+        </div>
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">📊</span>
+          <b>{winRate}%</b>
+          <small>Винрейт</small>
+        </div>
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">👥</span>
+          <b>{referralCount}</b>
+          <small>Друзья</small>
+        </div>
+      </div>
 
-      {/* ── Мощь: честная разбивка по источникам ── */}
-      <div className="power-breakdown-card">
+      <div className="profile-rok-res-strip">
+        <div className="profile-rok-res"><span>🪙</span><b>{fmt(resources.gold)}</b></div>
+        <div className="profile-rok-res"><span>🪵</span><b>{fmt(resources.wood)}</b></div>
+        <div className="profile-rok-res"><span>🪨</span><b>{fmt(resources.stone)}</b></div>
+        <div className="profile-rok-res"><span>💎</span><b>{fmt(resources.crystals)}</b></div>
+      </div>
+
+      <div className="profile-rok-menu">
+        {profileMenu.map(item => (
+          <button
+            key={item.label}
+            type="button"
+            className="profile-rok-menu-row"
+            onClick={() => (item.action ? item.action() : scrollToAnchor(item.anchor))}
+          >
+            <span className="profile-rok-menu-icon">{item.icon}</span>
+            <span className="profile-rok-menu-text">
+              <span className="profile-rok-menu-label">{item.label}</span>
+              <span className="profile-rok-menu-sub">{item.sub}</span>
+            </span>
+            <span className="profile-rok-menu-chevron">›</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="power-breakdown-card profile-rok-panel">
         <div className="power-breakdown-total">
           <span className="power-breakdown-icon">⚡</span>
           <div>
             <p className="power-breakdown-val">{fmt(totalPower)}</p>
-            <p className="power-breakdown-label">Общая мощь</p>
+            <p className="power-breakdown-label">Разбивка мощи</p>
           </div>
         </div>
         <div className="power-breakdown-bars">
@@ -1629,18 +1767,12 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
             </div>
           ))}
         </div>
-      </div>
-
-      {/* ── Быстрая статистика ── */}
-      <div className="profile-quick-stats">
-        <div className="profile-quick-stat"><span>🏆</span><b>{wins}</b><small>побед</small></div>
-        <div className="profile-quick-stat"><span>💀</span><b>{losses}</b><small>поражений</small></div>
-        <div className="profile-quick-stat"><span>📊</span><b>{winRate}%</b><small>винрейт</small></div>
-      </div>
-
-      <div className="profile-actions-row">
-        <button className="btn btn-ghost" onClick={onNavigateRating}>🥇 Рейтинг</button>
-        <button className="btn btn-ghost" onClick={onNavigateForge}>⚒️ Кузница</button>
+        {vip?.bonusIncome > 0 && (
+          <div className="profile-rok-vip-bonuses">
+            <span>+{Math.round(vip.bonusIncome * 100)}% доход</span>
+            <span>+{Math.round(vip.bonusCombat * 100)}% урон</span>
+          </div>
+        )}
       </div>
 
       {/* ── Слоты снаряжения ── */}
@@ -1702,15 +1834,6 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
         ))}
       </div>
 
-      {/* ── Ресурсы ── */}
-      <h3 className="section-title">💰 Ресурсы</h3>
-      <div className="profile-res-grid">
-        <div className="profile-res-item"><span>🪙</span><b>{fmt(resources.gold)}</b><small>Золото</small></div>
-        <div className="profile-res-item"><span>🪵</span><b>{fmt(resources.wood)}</b><small>Древесина</small></div>
-        <div className="profile-res-item"><span>🪨</span><b>{fmt(resources.stone)}</b><small>Камень</small></div>
-        <div className="profile-res-item"><span>💎</span><b>{fmt(resources.crystals)}</b><small>Алмазы</small></div>
-      </div>
-
       {/* 🔧 Временная кнопка для теста — потом можно удалить этот блок */}
       <button
         className="btn btn-ghost"
@@ -1725,9 +1848,11 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
         🔧 [Тест] +1 000 000 💎 алмазов
       </button>
 
-      <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
+      <div id="profile-rank-chests">
+        <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
+      </div>
 
-      <h3 className="section-title">👥 Друзья</h3>
+      <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
       <InviteFriendSection userId={userId} referralCount={referralCount} />
     </div>
   );
@@ -1753,12 +1878,17 @@ function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, o
 
   function canAfford(cost) {
     const dcost = discountedCost(cost);
-    return Object.entries(dcost).every(([k,v]) => (resources[k]||0) >= v);
+    return !findMissingSpendableResource(resources, dcost);
   }
 
   async function handleCraft(recipe) {
     if (maxHeroLevel < recipe.reqLevel) { setCraftMsg(`Нужен герой ${recipe.reqLevel} уровня!`); setTimeout(()=>setCraftMsg(''),2500); return; }
-    if (!canAfford(recipe.cost)) { setCraftMsg('Недостаточно ресурсов!'); setTimeout(()=>setCraftMsg(''),2000); return; }
+    const dcost = discountedCost(recipe.cost);
+    if (!canAfford(recipe.cost)) {
+      setCraftMsg(insufficientResourcesMessage(resources, dcost));
+      setTimeout(()=>setCraftMsg(''),2500);
+      return;
+    }
     try {
       await onCraft(recipe);
       setCraftMsg(`✅ Скрафтовано: ${recipe.name}`);
@@ -1831,8 +1961,11 @@ function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, o
           return (
             <div key={recipe.id} className={`forge-card forge-card-${recipe.rarity} ${levelLocked?'forge-card-level-locked':''}`}>
               <div className="forge-card-thumb">
-                <img src={imgSrc} alt="" className="forge-card-img" draggable={false}
-                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
+                <EquipSprite
+                  src={imgSrc}
+                  className="forge-card-img"
+                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
+                />
                 <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
               </div>
               <div className="forge-card-left">
@@ -1951,43 +2084,6 @@ function HubSquadCard({ hero, status, onClick }) {
   );
 }
 
-function CastleHubPedestal({ hero, index, onPress }) {
-  const transforms = ['translateX(-4px)', 'translateY(-6px)', 'translateX(4px)'];
-  const img = hero ? heroThumbSrc(hero.templateId) : null;
-
-  return (
-    <button
-      type="button"
-      className={`castle-hub__pedestal castle-hub__pedestal--${index}`}
-      style={{ transform: transforms[index] }}
-      onClick={onPress}
-    >
-      <div className="castle-hub__pedestal-base" />
-      <div className="castle-hub__pedestal-glow" />
-      {hero ? (
-        <img
-          className="castle-hub__pedestal-hero"
-          src={img}
-          alt={hero.name}
-          onError={(e) => {
-            const fallback = HERO_LOCAL[hero.templateId]?.portrait;
-            if (fallback && e.target.src !== fallback) e.target.src = fallback;
-            else e.target.style.display = 'none';
-          }}
-        />
-      ) : (
-        <span className="castle-hub__pedestal-empty">＋</span>
-      )}
-      {hero && (
-        <div className="castle-hub__pedestal-plate">
-          <span>{hero.name.split(' ')[0]}</span>
-          <span className="castle-hub__pedestal-lvl">Ур.{hero.level}</span>
-        </div>
-      )}
-    </button>
-  );
-}
-
 function CastleHubScreen({
   onNavigate,
   lordLevel,
@@ -1997,19 +2093,10 @@ function CastleHubScreen({
   income,
   heroes,
   activeSquad,
-  onSquadChange,
   onOpenMail,
 }) {
-  const [pickSlot, setPickSlot] = useState(null);
   const xpPercent = Math.min(100, Math.round((lord.xp / lord.xpToNext) * 100));
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
-
-  function pickHero(hero) {
-    const next = [...activeSquad];
-    next[pickSlot] = hero?.uid || null;
-    onSquadChange(next);
-    setPickSlot(null);
-  }
 
   function heroStatus(hero) {
     if (activeSquad.includes(hero.uid)) return HERO_STATUS_IN_SQUAD;
@@ -2069,19 +2156,6 @@ function CastleHubScreen({
         <span className="castle-hub__title-hint">Нажми — управление замком</span>
       </button>
 
-      <div className="castle-hub__stage">
-        <div className="castle-hub__pedestals">
-          {[0, 1, 2].map((i) => (
-            <CastleHubPedestal
-              key={i}
-              hero={squadHeroes[i]}
-              index={i}
-              onPress={() => setPickSlot(i)}
-            />
-          ))}
-        </div>
-      </div>
-
       <div className="castle-hub__float-actions">
         {HOME_FLOAT_ACTIONS.map((action) => (
           <div key={action.key} className="castle-hub__float-wrap">
@@ -2098,28 +2172,6 @@ function CastleHubScreen({
           </div>
         ))}
       </div>
-
-      {pickSlot !== null && (
-        <div className="sheet-overlay" onClick={() => setPickSlot(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px' }}>Выбери героя в отряд</h3>
-            <div className="heroes-grid heroes-grid--compact heroes-grid--picker" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
-              <button
-                type="button"
-                className="hero-card hero-card--compact hero-card--picker"
-                style={{ justifyContent: 'center', alignItems: 'center', minHeight: 56 }}
-                onClick={() => pickHero(null)}
-              >
-                <span style={{ fontSize: 13 }}>✕ Убрать</span>
-              </button>
-              {heroes.map((h) => (
-                <HeroCard key={h.uid} hero={h} compact picker selected={activeSquad.includes(h.uid)} onClick={() => pickHero(h)} />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -2128,12 +2180,11 @@ function CastleHubScreen({
 //  НИЖНЯЯ НАВИГАЦИЯ
 // ============================================================
 const NAV_TABS = [
-  { key: 'map', label: 'Карта', img: '/images/ui/nav/nav-map.png' },
-  { key: 'chest', label: 'Сундук', soon: true, img: '/images/ui/nav/nav-chest.png' },
+  { key: 'chest', label: 'Сундук', img: '/images/ui/nav/nav-chest.png' },
   { key: 'heroes', label: 'Герои', img: '/images/ui/nav/nav-heroes.png' },
-  { key: 'guild', label: 'Альянс', soon: true, img: '/images/ui/nav/nav-alliance.png' },
-  { key: 'backpack', label: 'Рюкзак', soon: true, img: '/images/ui/nav/nav-backpack.png' },
-  { key: 'rating', label: 'Рейтинг', soon: true, img: '/images/ui/nav/nav-rating.png' },
+  { key: 'guild', label: 'Альянс', img: '/images/ui/nav/nav-alliance.png' },
+  { key: 'backpack', label: 'Рюкзак', img: '/images/ui/nav/nav-backpack.png' },
+  { key: 'rating', label: 'Рейтинг', img: '/images/ui/nav/nav-rating.png' },
 ];
 
 function TabBackBar({ onBack, label = 'На главную' }) {
@@ -2333,31 +2384,27 @@ const CASTLE_UPGRADES = [
     desc: 'HP и атака героев в бою',
     bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
     resource: 'gold',
-    baseCost: 150,
     color: '#c0392b',
   },
   {
     id: 'kuznitsa', icon: '⚒️', name: 'Кузница',
     desc: 'Снижает стоимость крафта снаряжения',
     bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость крафта`,
-    resource: 'stone',
-    baseCost: 120,
+    resource: 'wood',
     color: '#e67e22',
   },
   {
     id: 'akademiya', icon: '📜', name: 'Академия',
     desc: 'Ускоряет получение опыта',
     bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
-    resource: 'wood',
-    baseCost: 130,
+    resource: 'gold',
     color: '#2980b9',
   },
   {
     id: 'sokrovischnitsa', icon: '💰', name: 'Сокровищница',
     desc: 'Увеличивает лимит золота и доход',
     bonus: (lvl) => `Лимит +${lvl * 500}🪙, доход +${lvl * 0.3}/с`,
-    resource: 'gold',
-    baseCost: 200,
+    resource: 'stone',
     color: '#f39c12',
   },
   {
@@ -2365,7 +2412,6 @@ const CASTLE_UPGRADES = [
     desc: 'Ускоряет прокачку навыков героев',
     bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
     resource: 'crystals',
-    baseCost: 80,
     color: '#8e44ad',
   },
   {
@@ -2373,7 +2419,6 @@ const CASTLE_UPGRADES = [
     desc: 'Бонус в PvP боях',
     bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
     resource: 'gold',
-    baseCost: 160,
     color: '#c0392b',
   },
 ];
@@ -2419,7 +2464,7 @@ function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   );
 }
 
-function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction }) {
+function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade }) {
   const RES_ICON = { gold:'🪙', wood:'🪵', stone:'🪨', crystals:'💎' };
   const castleCap = (castleLevel || 1) * 4;
 
@@ -2438,7 +2483,7 @@ function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, c
       )}
       {CASTLE_UPGRADES.map(upg => {
         const lvl  = buildings[upg.id]?.level || 1;
-        const rawCost = Math.round(upg.baseCost * Math.pow(1.42, lvl));
+        const rawCost = buildingUpgradeCostDisplay(lvl);
         const cost = Math.round(rawCost * (1 - (constructionDiscount || 0)));
         const maxed = lvl >= 20;
         const gated = lvl >= castleCap;
@@ -2466,7 +2511,13 @@ function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, c
               {maxed ? (
                 <span className="cu-maxed">МАКС</span>
               ) : gated ? (
-                <span className="cu-gated">🔒 Замок {Math.ceil((lvl+1)/4)} ур.</span>
+                <button
+                  type="button"
+                  className="cu-gated cu-gated-btn"
+                  onClick={() => onGoCastleUpgrade?.(requiredCastleLevelForBuilding(lvl))}
+                >
+                  🔒 Замок {requiredCastleLevelForBuilding(lvl)} ур. →
+                </button>
               ) : (
                 <button
                   className={`cu-btn ${canAfford ? 'cu-btn-active' : 'cu-btn-locked'}`}
@@ -2516,7 +2567,7 @@ function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLevel }) {
             return (
               <div key={slot.id} className="cds-slot cds-slot-locked">
                 <span className="cds-slot-lock-icon">🔒</span>
-                <p className="cds-slot-name">Замок {Math.ceil((idx+1)/2)} ур.</p>
+                <p className="cds-slot-name">Замок {requiredCastleLevelForDisplaySlot(idx)} ур.</p>
               </div>
             );
           }
@@ -2681,7 +2732,7 @@ function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
   );
 }
 
-function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSpeedupResearch }) {
+function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSpeedupResearch, onGoCastleUpgrade }) {
   const [data, setData] = useState(null);
   const [msg, setMsg] = useState('');
 
@@ -2712,6 +2763,12 @@ function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSp
       <div className="institute-locked">
         <span className="institute-locked-icon">🔬</span>
         <p>Институт откроется на {data.unlockCastleLevel} уровне Замка</p>
+        <p className="cds-hint">Улучшайте Замок на главном экране раздела «Замок»</p>
+        {onGoCastleUpgrade && (
+          <button type="button" className="btn btn-gold institute-locked-btn" onClick={onGoCastleUpgrade}>
+            🏰 Улучшить Замок
+          </button>
+        )}
       </div>
     );
   }
@@ -2796,7 +2853,7 @@ function CastleHubTab({
   onCastleUpgrade,
   constructionQueue,
 }) {
-  const castleUpgradeCost = Math.round(600 * Math.pow(1.8, (castleLevel || 1) - 1));
+  const castleUpgradeCost = castleUpgradeCostDisplay(castleLevel);
   const castleMaxed = (castleLevel || 1) >= 5;
 
   function openRoom(room) {
@@ -2830,11 +2887,11 @@ function CastleHubTab({
             <span className="cu-maxed">МАКС</span>
           ) : constructionQueue?.type === 'castle' ? null : (
             <button
-              className="btn-tiny"
+              className="btn-tiny castle-level-upgrade-btn"
               disabled={!!constructionQueue || (resources.gold || 0) < castleUpgradeCost}
               onClick={onCastleUpgrade}
             >
-              🪙 {fmt(castleUpgradeCost)}
+              Улучшить · 🪙 {fmt(castleUpgradeCost)}
             </button>
           )}
         </div>
@@ -3041,8 +3098,7 @@ function CodexDetail({ hero, onClose }) {
                 className={`cdx-skill-slot ${locked ? 'cdx-skill-locked' : ''}`}
                 style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.08}s` } : {}}
               >
-                <span className="cdx-skill-slot-icon">{locked ? '🔒' : s.icon}</span>
-                {!locked && <span className="cdx-skill-slot-lv">Ур.1</span>}
+                <SkillIcon skill={s} locked={locked} size="sm" showLevel={locked ? null : 1} />
               </div>
             );
           })}
@@ -3068,7 +3124,7 @@ function CodexDetail({ hero, onClose }) {
           <p className="cdx-section">Навыки</p>
           {(hero.skills || []).map((s,i) => (
             <div key={i} className={`cdx-sdesc-row ${s.unlockLevel>1?'cdx-sdesc-locked':''}`}>
-              <span className="cdx-sdesc-icon">{s.unlockLevel>1?'🔒':s.icon}</span>
+              <SkillIcon skill={s} locked={s.unlockLevel > 1} size="md" className="cdx-sdesc-icon-wrap" />
               <div>
                 <p className="cdx-sdesc-name">
                   {s.name}
@@ -3133,7 +3189,10 @@ function HeroCodex() {
       <div className="codex-grid">
         {list.map(h => <CodexCard key={h.id} hero={h} onClick={setSelected} />)}
       </div>
-      {selected && <CodexDetail hero={selected} onClose={() => setSelected(null)} />}
+      {selected && createPortal(
+        <CodexDetail hero={selected} onClose={() => setSelected(null)} />,
+        document.body
+      )}
     </div>
   );
 }
@@ -3310,7 +3369,7 @@ function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
         <div className="star-up-left">
           <span className="star-up-icon">🧩</span>
           <div>
-            <p className="star-up-title">Слияние: {haveCards}/{needCards} карт в рюкзаке</p>
+            <p className="star-up-title">Слияние: {haveCards}/{needCards} карт героя</p>
             <p className="star-up-sub">Следующая звезда: {hero.stars}★ → {hero.stars+1}★</p>
           </div>
         </div>
@@ -3321,8 +3380,8 @@ function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
 
       {/* Пыль — запасной путь только для обычных/редких героев */}
       {isCommonOrRare && (() => {
-        const rarityMult = hero.maxStars >= 4 ? 2 : 1;
-        const cost = 50 * hero.stars * rarityMult;
+        const rarityMult = hero.maxStars >= 5 ? 3 : hero.maxStars >= 4 ? 2 : 1;
+        const cost = 200 * hero.stars * rarityMult;
         const canAfford = heroDust >= cost;
         return (
           <div className="star-up-card">
@@ -3378,23 +3437,266 @@ function ExpertiseSection({ hero, onAllocate, onReset }) {
   );
 }
 
-function BackpackModal({ backpack, backpackSlots, onClose, onDestroy, onExpand, resources }) {
+function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onExpand, equipmentCatalog }) {
+  const [selected, setSelected] = useState(null);
+  const slots = filterBackpackGearGrid(backpackGrid);
+  const expandCost = Math.round(750 * Math.pow(1.18, Math.max(0, Math.round((backpackSlots - 40) / 10))));
+  const used = backpackUsed ?? slots.filter(Boolean).length;
+
+  const displayCtx = { heroesCatalog: HEROES_CATALOG, heroLocal: HERO_LOCAL, equipmentCatalog };
+  const selectedDisplay = selected && selected.type !== 'card' && selected.type !== 'summon'
+    ? resolveBackpackItemDisplay(selected, displayCtx)
+    : null;
+
+  return (
+    <div className="backpack-tab">
+      <div className="backpack-tab__stage">
+        <header className="backpack-tab__header">
+          <h1 className="backpack-tab__title">🎒 Рюкзак</h1>
+          <p className="backpack-tab__slots">Снаряжение: {used} / {backpackSlots}</p>
+          <button
+            type="button"
+            className="btn-tiny backpack-tab__expand"
+            disabled={(resources.crystals || 0) < expandCost}
+            onClick={onExpand}
+          >
+            ➕ +10 мест · {expandCost} 💎
+          </button>
+        </header>
+
+        <div className="backpack-tab__grid" role="list" aria-label="Слоты снаряжения">
+        {Array.from({ length: backpackSlots }, (_, i) => {
+          const item = slots[i] || null;
+          const display = item ? resolveBackpackItemDisplay(item, displayCtx) : null;
+          const slotClass = [
+            'backpack-slot',
+            item ? 'backpack-slot--filled' : 'backpack-slot--empty',
+            display?.isEquipment ? `backpack-slot--equip backpack-slot--rarity-${display.rarity || 'common'}` : '',
+            item?.type === 'chest' ? 'backpack-slot--chest' : '',
+            item?.type === 'material' ? 'backpack-slot--material' : '',
+          ].filter(Boolean).join(' ');
+          return (
+            <button
+              key={i}
+              type="button"
+              role="listitem"
+              className={slotClass}
+              style={display?.isEquipment ? { '--slot-rarity-color': display.rarityColor, '--slot-rarity-glow': display.rarityGlow } : undefined}
+              onClick={() => item && setSelected(item)}
+              aria-label={display ? `${display.name} ×${item.count}` : `Пустой слот ${i + 1}`}
+            >
+              {display ? (
+                <>
+                  {display.isEquipment && (
+                    <span className="backpack-slot__slot-badge" aria-hidden>{display.slotIcon}</span>
+                  )}
+                  <span className={`backpack-slot__icon ${display.isEquipment ? 'backpack-slot__icon--equip' : ''}`}>
+                    {display.isEquipment && display.image ? (
+                      <EquipSprite src={display.image} variant="backpack" className="backpack-slot__equip-img" />
+                    ) : display.image ? (
+                      <img src={display.image} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
+                    ) : null}
+                    <span className="backpack-slot__emoji" style={{ display: display.image ? 'none' : 'flex' }}>
+                      {display.emoji || display.icon || '📦'}
+                    </span>
+                  </span>
+                  {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
+                </>
+              ) : (
+                <span className="backpack-slot__empty-mark" aria-hidden />
+              )}
+            </button>
+          );
+        })}
+        </div>
+      </div>
+
+      {selectedDisplay && (
+        <div className="backpack-detail" onClick={() => setSelected(null)}>
+          <div
+            className={`backpack-detail__panel ${selectedDisplay.isEquipment ? `backpack-detail__panel--equip backpack-detail__panel--rarity-${selectedDisplay.rarity || 'common'}` : ''}`}
+            style={selectedDisplay.isEquipment ? { '--slot-rarity-color': selectedDisplay.rarityColor, '--slot-rarity-glow': selectedDisplay.rarityGlow } : undefined}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button type="button" className="backpack-detail__close" onClick={() => setSelected(null)}>✕</button>
+            <div className={`backpack-detail__icon ${selectedDisplay.isEquipment ? 'backpack-detail__icon--equip' : ''}`}>
+              {selectedDisplay.isEquipment && selectedDisplay.image ? (
+                <EquipSprite src={selectedDisplay.image} variant="backpack" className="backpack-detail__equip-img" />
+              ) : selectedDisplay.image ? (
+                <img src={selectedDisplay.image} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
+              ) : (
+                <span>{selectedDisplay.emoji || selectedDisplay.icon}</span>
+              )}
+              {selectedDisplay.isEquipment && (
+                <span className="backpack-detail__slot-badge">{selectedDisplay.slotIcon}</span>
+              )}
+            </div>
+            <h3 className="backpack-detail__name" style={selectedDisplay.isEquipment ? { color: selectedDisplay.rarityColor } : undefined}>
+              {selectedDisplay.name}
+            </h3>
+            <p className="backpack-detail__sub">
+              {selectedDisplay.isEquipment ? (
+                <>
+                  <span className="backpack-detail__rarity">{selectedDisplay.rarityLabel}</span>
+                  {' · '}{selectedDisplay.subtitle}
+                  {selectedDisplay.reqLevel ? ` · Ур.${selectedDisplay.reqLevel}+` : ''}
+                  {' · ×'}{selected.count}
+                </>
+              ) : (
+                <>{selectedDisplay.subtitle} · ×{selected.count}</>
+              )}
+            </p>
+            {selectedDisplay.bonusText && (
+              <p className="backpack-detail__bonus">{selectedDisplay.bonusText}</p>
+            )}
+            {selectedDisplay.specialText && (
+              <p className="backpack-detail__special">✦ {selectedDisplay.specialText}</p>
+            )}
+            {selectedDisplay.isEquipment && (
+              <p className="backpack-detail__hint">Надеть можно в Кузнице</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+//  СУНДУК — открытие сундуков, добытых в боях
+// ============================================================
+const CHEST_TAB_TYPES = [
+  { id: 'wood', icon: '🪵', desc: 'За победы на этажах и волны монстров' },
+  { id: 'iron', icon: '⚙️', desc: 'За первое прохождение каждого 5-го этажа' },
+  { id: 'gold', icon: '👑', desc: 'За победу над боссом (каждый 10-й этаж)' },
+];
+
+const CHEST_REWARD_META = [
+  { key: 'gold', icon: '🪙', label: 'Золото' },
+  { key: 'wood', icon: '🪵', label: 'Дерево' },
+  { key: 'stone', icon: '🪨', label: 'Камень' },
+  { key: 'crystals', icon: '💎', label: 'Алмазы' },
+  { key: 'heroDust', icon: '🧪', label: 'Пыль героев' },
+  { key: 'summonCards', icon: '🎴', label: 'Карты призыва' },
+];
+
+function ChestRewardModal({ result, onClose }) {
+  const rewards = CHEST_REWARD_META.filter((m) => (result.rewards[m.key] || 0) > 0);
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet chest-reward-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="chest-reward-burst" aria-hidden>🎁</div>
+        <h3 className="chest-reward-title">
+          {result.chestName}{result.opened > 1 ? ` ×${result.opened}` : ''}
+        </h3>
+        <div className="chest-reward-list">
+          {rewards.map((m, i) => (
+            <div key={m.key} className="chest-reward-row" style={{ '--reveal-delay': `${i * 0.12}s` }}>
+              <span className="chest-reward-row__icon">{m.icon}</span>
+              <span className="chest-reward-row__label">{m.label}</span>
+              <b className="chest-reward-row__val">+{fmt(result.rewards[m.key])}</b>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>
+          Забрать
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
+  const [openResult, setOpenResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const counts = {};
+  for (const t of CHEST_TAB_TYPES) counts[t.id] = backpackItems?.[`chest:${t.id}`] || 0;
+  const totalChests = Object.values(counts).reduce((s, v) => s + v, 0);
+
+  async function openChest(chestId, count) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await api('/api/chest/open', { userId, chestId, count });
+      onUserUpdate(data.user);
+      setOpenResult(data);
+    } catch (e) { onError(e); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="tab-content chest-tab">
+      <TabTitleRow titleImg={TAB_ICONS.shop} title="Сундук" helpTitle="Сундуки — откуда берутся">
+        <p>Сундуки выпадают за победы на этажах в разделе <b>Арена → Монстры</b>.</p>
+        <p>Первое прохождение этажа гарантирует сундук; боссы дают золотые.</p>
+        <p>Содержимое растёт вместе с твоим прогрессом — открывать поздно не страшно.</p>
+      </TabTitleRow>
+
+      {totalChests === 0 && (
+        <div className="chest-empty">
+          <span className="chest-empty__icon">🎁</span>
+          <p className="chest-empty__title">Пока пусто</p>
+          <p className="chest-empty__text">
+            Сундуки выпадают за победы на этажах Арены.<br />
+            Первое прохождение этажа — гарантированный сундук!
+          </p>
+        </div>
+      )}
+
+      <div className="chest-list">
+        {CHEST_TAB_TYPES.map((t) => {
+          const meta = CHEST_META[t.id] || {};
+          const count = counts[t.id];
+          return (
+            <div key={t.id} className={`chest-card chest-card--${t.id} ${count === 0 ? 'chest-card--empty' : ''}`}>
+              <span className="chest-card__icon">{t.icon}</span>
+              <div className="chest-card__info">
+                <p className="chest-card__name">{meta.name || t.id}</p>
+                <p className="chest-card__desc">{t.desc}</p>
+              </div>
+              <div className="chest-card__actions">
+                <span className="chest-card__count">×{count}</span>
+                <button
+                  type="button" className="btn-tiny chest-card__open"
+                  disabled={count === 0 || busy}
+                  onClick={() => openChest(t.id, 1)}
+                >
+                  Открыть
+                </button>
+                {count > 1 && (
+                  <button
+                    type="button" className="btn-tiny chest-card__open-all"
+                    disabled={busy}
+                    onClick={() => openChest(t.id, Math.min(count, 10))}
+                  >
+                    ×{Math.min(count, 10)}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {openResult && <ChestRewardModal result={openResult} onClose={() => setOpenResult(null)} />}
+    </div>
+  );
+}
+
+function BackpackModal({ backpack, onClose, onDestroy }) {
   const entries = Object.entries(backpack || {}).filter(([, count]) => count > 0);
   const slotsUsed = entries.length;
-  const expandCost = Math.round(250 * Math.pow(1.15, Math.max(0, Math.round((backpackSlots-40)/10))));
 
   return (
     <div className="help-modal-overlay" onClick={onClose}>
       <div className="help-modal" style={{maxWidth:380, maxHeight:'80vh', overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
         <button className="help-modal-close" onClick={onClose}>✕</button>
-        <h3 className="help-modal-title">🎒 Рюкзак</h3>
-        <p className="amulet-slots-count">Занято мест: {slotsUsed} / {backpackSlots}</p>
-        <button className="btn-tiny" style={{width:'100%',marginBottom:12}}
-          disabled={(resources.crystals||0) < expandCost} onClick={onExpand}>
-          ➕ +10 мест за {expandCost} 💎
-        </button>
+        <h3 className="help-modal-title">🃏 Карты героев</h3>
+        <p className="amulet-slots-count">Дубликаты для слияния: {slotsUsed}</p>
 
-        {entries.length === 0 && <p className="empty-text">Рюкзак пуст — дубликаты героев будут появляться здесь</p>}
+        {entries.length === 0 && <p className="empty-text">Нет карт — дубликаты героев появятся после призыва</p>}
 
         <div className="backpack-list">
           {entries.map(([tid, count]) => {
@@ -3424,14 +3726,23 @@ function BackpackModal({ backpack, backpackSlots, onClose, onDestroy, onExpand, 
   );
 }
 
-function CodexHeroSlot({ hero, onClick }) {
+function CodexHeroSlot({ hero, onClick, selected, disabled }) {
   const local = HERO_LOCAL[hero.templateId] || {};
-  const portrait = local.portrait || hero.image;
-  const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
-  const frameClass = rarity === 'gold' ? 'gold' : rarity === 'legendary' || rarity === 'epic' ? 'red' : 'bronze';
+  const portrait = heroCodexPortraitSrc(hero);
+  const frameClass = heroCodexFrameClass(hero);
 
   return (
-    <button type="button" className={`codex-hero-slot codex-hero-slot--${frameClass}`} onClick={onClick}>
+    <button
+      type="button"
+      className={[
+        'codex-hero-slot',
+        `codex-hero-slot--${frameClass}`,
+        selected ? 'codex-hero-slot--selected' : '',
+        disabled ? 'codex-hero-slot--disabled' : '',
+      ].filter(Boolean).join(' ')}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+    >
       <div className="codex-hero-slot__frame-wrap">
         <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
         <div className="codex-hero-slot__portrait">
@@ -3453,9 +3764,11 @@ function CodexHeroSlot({ hero, onClick }) {
   );
 }
 
-function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackSlots, onFuse, onDestroy, onExpandBackpack, resources }) {
+function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources }) {
   const [active, setActive] = useState(null);
   const [showBackpack, setShowBackpack] = useState(false);
+  const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
+  const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
   const hero = heroes.find(h => h.uid === active);
   const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
   const portrait = local.portrait || (hero ? hero.image : null);
@@ -3507,7 +3820,7 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
           {/* ── Звёзды за Пыль Героев (дубликаты больше не сливаются автоматически) ── */}
           <h4 className="section-title">⭐ Звёзды</h4>
           <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
-            backpackCount={(backpack && backpack[hero.templateId]) || 0} onFuse={onFuse} />
+            backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
 
           {/* ── Характеристики с полосками ── */}
           <h4 className="section-title">Характеристики</h4>
@@ -3530,7 +3843,7 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
               const locked = hero.level < s.unlockLevel;
               return (
                 <div key={s.slot} className={`skill-card ${locked ? 'skill-card-locked' : ''}`}>
-                  <div className="skill-card-icon">{locked ? '🔒' : s.icon}</div>
+                  <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
                   <div className="skill-card-info">
                     <p className="skill-name">{s.name}</p>
                     <p className="skill-sub">
@@ -3562,19 +3875,20 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
               <p><b>Звёзды</b> — слей карты из рюкзака.</p>
               <p><b>Экспертиза</b> — очки поверх уровня.</p>
             </HelpButton>
-            <button type="button" className="heroes-codex-screen__backpack" onClick={() => setShowBackpack(true)}>
-              🎒 {Object.values(backpack || {}).filter((c) => c > 0).length}/{backpackSlots}
+            <button
+              type="button"
+              className="heroes-codex-screen__backpack"
+              onClick={() => setShowBackpack(true)}
+            >
+              🃏 {cardSlotsUsed} карт
             </button>
           </div>
         </header>
         {showBackpack && (
           <BackpackModal
-            backpack={backpack}
-            backpackSlots={backpackSlots}
-            resources={resources}
+            backpack={cardBackpack}
             onClose={() => setShowBackpack(false)}
             onDestroy={onDestroy}
-            onExpand={onExpandBackpack}
           />
         )}
         <div className="heroes-codex-screen__grid">
@@ -3625,6 +3939,11 @@ function WavesResultView({ result, onDone }) {
           <p>🪙 {fmt(result.reward.gold)} 🪵 {fmt(result.reward.wood)} 🪨 {fmt(result.reward.stone)}
             {result.reward.crystals > 0 && <> 💎 {fmt(result.reward.crystals)}</>}
           </p>
+          {result.chestDrop && (
+            <p className="battle-chest-drop">
+              🎁 {result.chestDrop.name}{result.chestDrop.count > 1 ? ` ×${result.chestDrop.count}` : ''} — открой во вкладке «Сундук»
+            </p>
+          )}
         </div>
 
         <button className="btn btn-gold" style={{width:'100%',marginTop:14}} onClick={onDone}>Продолжить</button>
@@ -3633,77 +3952,112 @@ function WavesResultView({ result, onDone }) {
   );
 }
 
-function ArenaSquadStrip({ heroes, activeSquad, onSquadChange }) {
-  const [pickSlot, setPickSlot] = useState(null);
+function ArenaHeroPicker({ heroes, activeSquad, onSquadChange }) {
+  const [pickerSlot, setPickerSlot] = useState(null);
   const selected = activeSquad.filter(Boolean);
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
 
+  function closePicker() {
+    setPickerSlot(null);
+  }
+
+  function assignHero(heroUid) {
+    if (pickerSlot === null) return;
+    const next = [...activeSquad];
+    const prevIdx = next.indexOf(heroUid);
+    if (prevIdx >= 0 && prevIdx !== pickerSlot) next[prevIdx] = null;
+    next[pickerSlot] = heroUid;
+    onSquadChange(next);
+    closePicker();
+  }
+
+  function clearSlot() {
+    if (pickerSlot === null) return;
+    const next = [...activeSquad];
+    next[pickerSlot] = null;
+    onSquadChange(next);
+    closePicker();
+  }
+
+  const currentUid = pickerSlot !== null ? activeSquad[pickerSlot] : null;
+  const usedInOtherSlots = new Set(
+    activeSquad.filter((uid, i) => uid && i !== pickerSlot),
+  );
+
   return (
     <>
-      <div className="arena-squad-strip">
-        <div className="arena-squad-strip__head">
-          <span className="arena-squad-strip__label">Ваш отряд</span>
-          <span className="arena-squad-strip__count">{selected.length}/3</span>
+      <div className="arena-hero-picker">
+        <div className="arena-hero-picker__head">
+          <span className="arena-hero-picker__title">Выберите отряд</span>
+          <span className="arena-hero-picker__count">{selected.length}/3</span>
         </div>
-        <div className="arena-squad-strip__slots">
-          {[0, 1, 2].map((i) => {
-            const h = squadHeroes[i];
-            const img = h ? heroThumbSrc(h.templateId) : null;
-            return (
-              <button key={i} type="button" className={`arena-squad-slot ${h ? 'arena-squad-slot--filled' : ''}`} onClick={() => setPickSlot(i)}>
-                {h ? (
-                  <>
-                    <img src={img} alt="" onError={(e) => { const fb = HERO_LOCAL[h.templateId]?.portrait; if (fb) e.target.src = fb; }} />
-                    <span className="arena-squad-slot__lvl">Ур.{h.level}</span>
-                  </>
-                ) : (
-                  <span className="arena-squad-slot__empty">+</span>
-                )}
-              </button>
-            );
-          })}
+        <div className="arena-hero-picker__squad-frame">
+          <div className="arena-hero-picker__slots">
+            {[0, 1, 2].map((i) => {
+              const h = squadHeroes[i];
+              const local = h ? (HERO_LOCAL[h.templateId] || {}) : {};
+              const portrait = h ? heroCodexPortraitSrc(h) : null;
+              const frameClass = h ? heroCodexFrameClass(h) : null;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`arena-hero-picker__slot ${h ? `arena-hero-picker__slot--filled arena-hero-picker__slot--${frameClass || 'bronze'}` : ''}`}
+                  onClick={() => setPickerSlot(i)}
+                  aria-label={h ? `Сменить ${h.name}` : `Слот ${i + 1}, выбрать героя`}
+                >
+                  {h ? (
+                    <>
+                      <div className={`arena-hero-picker__portrait${frameClass ? ` arena-hero-picker__portrait--${frameClass}` : ''}`}>
+                        {local.element && (
+                          <span className="arena-hero-picker__element">{local.element}</span>
+                        )}
+                        <img
+                          src={portrait}
+                          alt={h.name}
+                          onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+                        />
+                      </div>
+                      <span className="arena-hero-picker__slot-lvl">Ур.{h.level}</span>
+                    </>
+                  ) : (
+                    <span className="arena-hero-picker__slot-empty">+</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <p className="arena-squad-strip__hint">Нажми на слот, чтобы изменить состав</p>
+        <p className="arena-hero-picker__hint">Нажми на слот, чтобы выбрать героя</p>
       </div>
 
-      {pickSlot !== null && (
-        <div className="sheet-overlay" onClick={() => setPickSlot(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+      {pickerSlot !== null && (
+        <div className="sheet-overlay" onClick={closePicker}>
+          <div className="sheet arena-hero-picker-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-handle" />
-            <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px' }}>
-              Слот {pickSlot + 1} — выбери героя
-            </h3>
-            <div className="heroes-grid heroes-grid--compact heroes-grid--picker" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
-              <button
-                type="button"
-                className="hero-card hero-card--compact hero-card--picker"
-                style={{ justifyContent: 'center', alignItems: 'center', minHeight: 56 }}
-                onClick={() => {
-                  const next = [...activeSquad];
-                  next[pickSlot] = null;
-                  onSquadChange(next);
-                  setPickSlot(null);
-                }}
-              >
-                <span>✕ Очистить</span>
+            <div className="sheet-header">
+              <h3>{squadHeroes[pickerSlot] ? 'Сменить героя' : 'Выбрать героя'}</h3>
+            </div>
+            {squadHeroes[pickerSlot] && (
+              <button type="button" className="btn btn-ghost arena-hero-picker-sheet__clear" onClick={clearSlot}>
+                Убрать из отряда
               </button>
+            )}
+            <div className="arena-hero-picker-sheet__grid">
+              {heroes.length === 0 && (
+                <p className="arena-hero-picker-sheet__empty">Призовите героев у Алтаря в Замке</p>
+              )}
               {heroes.map((h) => (
-                <HeroCard
+                <CodexHeroSlot
                   key={h.uid}
                   hero={h}
-                  compact
-                  picker
-                  selected={activeSquad.includes(h.uid)}
-                  onClick={() => {
-                    if (activeSquad.includes(h.uid) && activeSquad[pickSlot] !== h.uid) return;
-                    const next = [...activeSquad];
-                    next[pickSlot] = h.uid;
-                    onSquadChange(next);
-                    setPickSlot(null);
-                  }}
+                  selected={h.uid === currentUid}
+                  disabled={usedInOtherSlots.has(h.uid)}
+                  onClick={() => assignHero(h.uid)}
                 />
               ))}
             </div>
+            <button type="button" className="btn btn-ghost" onClick={closePicker}>Закрыть</button>
           </div>
         </div>
       )}
@@ -3711,22 +4065,120 @@ function ArenaSquadStrip({ heroes, activeSquad, onSquadChange }) {
   );
 }
 
-function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResult, battleMeta, wavesResult, opponentName, onResetResult, onResetWaves, arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, activeSquad, onSquadChange }) {
+// ============================================================
+//  АРЕНА — этажи монстров + выбор отряда
+// ============================================================
+const PVE_FLOOR_VISIBLE = 24;
+const BOSS_FLOOR_IMAGES = {
+  10: '/images/monsters/boss-floor-10.png',
+  20: '/images/monsters/boss-floor-20.png',
+  30: '/images/monsters/boss-floor-30.png',
+};
+
+function bossImageForFloor(floor) {
+  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
+  return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
+}
+
+function floorPreviewImage(floor) {
+  if (floor % 10 === 0) return bossImageForFloor(floor);
+  return '/images/ui/battle/tab-monsters.png';
+}
+
+function isLockedFloor(floor, maxUnlocked) {
+  return floor > maxUnlocked;
+}
+
+function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
+  const passedFloor = pveTier || 0;
+  const maxUnlocked = passedFloor + 1;
+  const listStart = Math.max(1, maxUnlocked - 8);
+  const listEnd = Math.max(listStart + PVE_FLOOR_VISIBLE - 1, maxUnlocked + 12);
+  const floors = Array.from({ length: listEnd - listStart + 1 }, (_, i) => listStart + i);
+
+  return (
+    <div className="monsters-floor-panel">
+      <div className="battle-floor-banner battle-floor-banner--monsters">
+        <span className="battle-floor-banner__icon-wrap">
+          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
+        </span>
+        <div className="battle-floor-banner__body">
+          <p className="battle-floor-banner__title">Пройдено: этаж {passedFloor}</p>
+          <p className="battle-floor-banner__sub">
+            Текущий: {maxUnlocked}{maxUnlocked % 10 === 0 ? ' 👹 Босс' : ''}
+          </p>
+        </div>
+      </div>
+
+      <div className="tower-floor-list monsters-floor-list">
+        {floors.map((floor) => {
+          const isDone = floor <= passedFloor;
+          const isCurrent = floor === maxUnlocked;
+          const isLocked = floor > maxUnlocked;
+          const isBoss = floor % 10 === 0;
+          const preview = floorPreviewImage(floor);
+          return (
+            <button
+              key={floor}
+              type="button"
+              className={[
+                'tower-floor-row',
+                'monsters-floor-row',
+                isDone ? 'tower-floor-done' : '',
+                isCurrent ? 'tower-floor-next' : '',
+                isLocked ? 'tower-floor-locked' : '',
+                isBoss ? 'tower-floor-boss' : '',
+                selectedFloor === floor ? 'tower-floor-selected' : '',
+              ].filter(Boolean).join(' ')}
+              disabled={isLocked}
+              onClick={() => onSelectFloor(floor)}
+            >
+              <span className="monsters-floor-row__left">
+                <span className="monsters-floor-row__thumb">
+                  <img src={preview} alt="" onError={(e) => { e.target.src = '/images/ui/battle/tab-monsters.png'; }} />
+                  {isBoss && <span className="monsters-floor-row__boss-badge">Босс</span>}
+                </span>
+                <span className="tower-floor-num">
+                  Этаж {floor}
+                </span>
+              </span>
+              <span className="monsters-floor-row__status">
+                {isDone && <span className="tower-floor-tag">✓ пройден</span>}
+                {isCurrent && <span className="tower-floor-tag tower-floor-tag-next">▶ текущий</span>}
+                {isLocked && <span className="tower-floor-tag">🔒</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResult, battleMeta, battleChestDrop, wavesResult, opponentName, onResetResult, onResetWaves, arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, activeSquad, onSquadChange }) {
   const selected = activeSquad.filter(Boolean);
   const [battleMode, setBattleMode] = useState('monsters');
   const [focusTarget, setFocusTarget] = useState(null);
   const [pvePreview, setPvePreview] = useState(null);
-
-  const currentFloor = (pveTier || 0) + 1;
+  const passedFloor = pveTier || 0;
+  const maxUnlocked = passedFloor + 1;
+  const [selectedFloor, setSelectedFloor] = useState(maxUnlocked);
 
   useEffect(() => {
-    if (!userId || battleResult || wavesResult || battleMode !== 'monsters') return;
-    api('/api/battle/pve-preview', { userId })
+    if (battleMode === 'monsters') {
+      setSelectedFloor((prev) => (prev > maxUnlocked ? maxUnlocked : prev || maxUnlocked));
+    }
+  }, [battleMode, maxUnlocked]);
+
+  useEffect(() => {
+    if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
+    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
       .then(setPvePreview)
       .catch(() => setPvePreview(null));
-  }, [userId, battleResult, wavesResult, battleMode, pveTier]);
+  }, [userId, battleResult, wavesResult, battleMode, selectedFloor]);
 
   const enemyPreview = pvePreview?.enemies || [];
+  const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
 
   return (
     <div className="tab-content">
@@ -3747,7 +4199,7 @@ function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResul
                 <NavIcon src="/images/ui/battle/tab-monsters.png" alt="" />
               </span>
               <span className="battle-mode-tab__label">Монстры</span>
-              <span className="battle-mode-tab__sub">Этаж {currentFloor}</span>
+              <span className="battle-mode-tab__sub">Этаж {maxUnlocked}</span>
             </button>
             <button
               type="button"
@@ -3762,47 +4214,63 @@ function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResul
             </button>
           </div>
 
-          <ArenaSquadStrip heroes={heroes} activeSquad={activeSquad} onSquadChange={onSquadChange} />
+          <ArenaHeroPicker heroes={heroes} activeSquad={activeSquad} onSquadChange={onSquadChange} />
 
           {battleMode === 'monsters' && (
             <>
-              <div className="battle-floor-banner">
-                <span className="battle-floor-banner__icon-wrap">
-                  <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
-                </span>
-                <div className="battle-floor-banner__body">
-                  <p className="battle-floor-banner__title">Этаж {currentFloor}</p>
-                  <p className="battle-floor-banner__sub">Сила монстров растёт с каждым этажом</p>
-                </div>
-              </div>
+              <MonstersFloorList
+                pveTier={pveTier}
+                selectedFloor={selectedFloor}
+                onSelectFloor={setSelectedFloor}
+              />
 
-              {selected.length > 0 && enemyPreview.length > 0 && (
-                <div className="focus-target-row">
-                  <span className="focus-target-label">🎯 Фокус-цель:</span>
-                  <div className="focus-target-chips">
-                    <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
-                    {enemyPreview.map((e) => (
-                      <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                        onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
-                    ))}
+              {selectedFloor && (
+                <div className="stage-card monsters-floor-detail" style={{ '--world-color': isBossFloor ? '#c0392b' : '#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
+                  <div className="stage-card-header">
+                    <h3 className="stage-card-name">
+                      Этаж {selectedFloor}{isBossFloor ? ' 👹 Супер-монстр' : ''}
+                    </h3>
+                    {isBossFloor && enemyPreview[0]?.image && (
+                      <div className="monsters-floor-detail__boss-preview">
+                        <img src={enemyPreview[0].image} alt={enemyPreview[0].name} />
+                      </div>
+                    )}
+                    <p className="stage-card-sub">
+                      {isLockedFloor(selectedFloor, maxUnlocked)
+                        ? 'Сначала пройди предыдущий этаж'
+                        : enemyPreview.length > 0
+                          ? `Противник: ${enemyPreview.map((e) => e.name).join(', ')}`
+                          : 'Выбери отряд и начни бой'}
+                    </p>
                   </div>
+
+                  {selected.length > 0 && enemyPreview.length > 0 && (
+                    <div className="focus-target-row">
+                      <span className="focus-target-label">🎯 Фокус-цель:</span>
+                      <div className="focus-target-chips">
+                        <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
+                        {enemyPreview.map((e) => (
+                          <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
+                            onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="summon-buttons">
+                    <button
+                      className="btn btn-gold"
+                      disabled={selected.length === 0 || selectedFloor > maxUnlocked}
+                      onClick={() => onPve(selected, focusTarget, selectedFloor)}
+                    >
+                      {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
+                    </button>
+                  </div>
+                  <button className="btn btn-ghost" style={{marginTop:8}} disabled={selected.length===0} onClick={() => onWaves(selected)}>
+                    🌊 Волны монстров — до поражения
+                  </button>
                 </div>
               )}
-
-              {enemyPreview.length > 0 && (
-                <p className="altar-desc" style={{ marginTop: 6 }}>
-                  Монстры: {enemyPreview.map(e => e.name).join(', ')}
-                </p>
-              )}
-
-              <div className="summon-buttons">
-                <button className="btn btn-gold" disabled={selected.length===0} onClick={() => onPve(selected, focusTarget)}>
-                  👹 Бой с монстрами — этаж {currentFloor}
-                </button>
-              </div>
-              <button className="btn btn-ghost" style={{marginTop:8}} disabled={selected.length===0} onClick={() => onWaves(selected)}>
-                🌊 Волны монстров — до поражения
-              </button>
             </>
           )}
 
@@ -3832,7 +4300,16 @@ function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResul
           battleMeta={battleMeta}
           opponentName={opponentName}
           onDone={onResetResult}
-          extraResultInfo={<p className="xp-gain-text">+25 опыта Лорда</p>}
+          extraResultInfo={
+            <>
+              <p className="xp-gain-text">+25 опыта Лорда</p>
+              {battleChestDrop && (
+                <p className="battle-chest-drop">
+                  🎁 {battleChestDrop.name}{battleChestDrop.count > 1 ? ` ×${battleChestDrop.count}` : ''} — открой во вкладке «Сундук»
+                </p>
+              )}
+            </>
+          }
         />
       )}
     </div>
@@ -4251,7 +4728,7 @@ function TerritoryTab({ territory, territorySlots, onAttack, onCollect, onReleas
         });
         const claimedCount = slots.filter(s => s.state.claimed).length;
         const canExpand = slotCount < TERRITORY_MAX_SLOTS_UI;
-        const expandCost = Math.round(800 * Math.pow(1.9, slotCount - 2));
+        const expandCost = Math.round(3500 * Math.pow(1.85, slotCount - 2));
 
         return (
           <div key={type.id} className="mine-section">
@@ -4336,7 +4813,7 @@ function WheelOfFortune({ userId, onUserUpdate }) {
     try {
       const data = await api(`/api/wheel/status/${userId}`);
       setStatus(data);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }, [userId]);
 
   useEffect(() => { loadStatus(); }, [loadStatus]);
@@ -4372,7 +4849,7 @@ function WheelOfFortune({ userId, onUserUpdate }) {
     } catch (e) {
       clearInterval(spinTimer);
       setSpinning(false);
-      setError(e.message);
+      setError(normalizeAppError(e));
     }
   }
 
@@ -4517,7 +4994,7 @@ function GlobalLeaderboard({ userId }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api('/api/leaderboard').then(d => setList(d.leaderboard)).catch(e => setError(e.message));
+    api('/api/leaderboard').then(d => setList(d.leaderboard)).catch(e => setError(normalizeAppError(e)));
   }, []);
 
   if (error) return <p className="sheet-error">{error}</p>;
@@ -4636,7 +5113,7 @@ function GuildBrowser({ userId, onGuildJoined }) {
     try {
       const data = await api('/api/guild/list');
       setList(data.guilds);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
     setLoading(false);
   }, []);
 
@@ -4646,7 +5123,7 @@ function GuildBrowser({ userId, onGuildJoined }) {
     try {
       const data = await api('/api/guild/join', { userId, guildId });
       onGuildJoined(data.guild);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleCreate() {
@@ -4654,7 +5131,7 @@ function GuildBrowser({ userId, onGuildJoined }) {
     try {
       const data = await api('/api/guild/create', { userId, name, icon });
       onGuildJoined(data.guild);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   return (
@@ -4736,7 +5213,7 @@ function GuildBossFight({ userId, heroes, guild, onAfterAttack }) {
         reward: data.reward,
       });
       onAfterAttack(data.guild);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
     setFighting(false);
   }
 
@@ -4851,7 +5328,7 @@ function GuildTab({ userId, heroes }) {
     try {
       const data = await api(`/api/guild/mine/${userId}`);
       setGuild(data.guild);
-    } catch (e) { setError(e.message); setGuild(null); }
+    } catch (e) { setError(normalizeAppError(e)); setGuild(null); }
   }, [userId]);
 
   useEffect(() => { loadGuild(); }, [loadGuild]);
@@ -4873,17 +5350,6 @@ function GuildTab({ userId, heroes }) {
   );
 }
 
-function ComingSoonTab({ title, icon }) {
-  return (
-    <div className="tab-content">
-      <h2 className="tab-title">{title}</h2>
-      <div className="coming-soon">
-        <span className="coming-soon-icon">{icon}</span>
-        <p>Этот раздел в разработке.<br />Загляните чуть позже!</p>
-      </div>
-    </div>
-  );
-}
 
 // ============================================================
 //  СОБЫТИЯ — ежедневные квесты
@@ -5229,6 +5695,7 @@ export default function App() {
   const [lastPulls, setLastPulls] = useState(null);
   const [battleResult, setBattleResult] = useState(null);
   const [battleMeta, setBattleMeta] = useState(null);
+  const [battleChestDrop, setBattleChestDrop] = useState(null);
   const [soonModal, setSoonModal] = useState(null);
   const [showMail, setShowMail] = useState(false);
   const [wavesResult,  setWavesResult]  = useState(null);
@@ -5291,6 +5758,10 @@ export default function App() {
 
   const userId = useMemo(() => getUserId(), []);
 
+  const reportError = useCallback((e) => setError(normalizeAppError(e)), []);
+  const navigate = useCallback((key) => { setActiveTab(key); setCastleSubView(null); }, []);
+  const goToCastleUpgrade = useCallback(() => { setActiveTab('castle'); setCastleSubView(null); }, []);
+
   const profile = getTelegramProfile();
 
   const loadUser = useCallback(async () => {
@@ -5306,7 +5777,7 @@ export default function App() {
         setShowDaily(true);
       }
     } catch (e) {
-      setError(e.message);
+      reportError(e);
     }
   }, [userId]);
 
@@ -5407,6 +5878,7 @@ export default function App() {
       ...res,
       gold: (res.gold || 0) + localBonus.gold,
       crystals: (res.crystals || 0) + localBonus.crystals,
+      goldCap: user.goldCap || 0,
     };
   }, [user, localBonus.gold, localBonus.crystals]);
 
@@ -5459,7 +5931,7 @@ export default function App() {
       setLastPulls(data.pulls);
       setQuests(prev => prev.map(q => q.id === 'altar' ? { ...q, completed: true } : q));
     } catch (e) {
-      setError(e.message);
+      setError(normalizeAppError(e));
     }
   }
 
@@ -5467,69 +5939,70 @@ export default function App() {
     try {
       const data = await api('/api/hero/levelup', { userId, heroUid });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleSkillUp(heroUid, slot) {
     try {
       const data = await api('/api/hero/skill/upgrade', { userId, heroUid, slot });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleAllocateExpertise(heroUid, stat) {
     try {
       const data = await api('/api/hero/expertise/allocate', { userId, heroUid, stat });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleResetExpertise(heroUid) {
     try {
       const data = await api('/api/hero/expertise/reset', { userId, heroUid });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleStarUp(heroUid) {
     try {
       const data = await api('/api/hero/star-up', { userId, heroUid });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleFuse(heroUid) {
     try {
       const data = await api('/api/hero/fuse', { userId, heroUid });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleDestroy(templateId, amount) {
     try {
       const data = await api('/api/backpack/destroy', { userId, templateId, amount });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleExpandBackpack() {
     try {
       const data = await api('/api/backpack/expand', { userId });
       setUser(data.user);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
-  async function handlePve(heroUids, focusTargetName) {
+  async function handlePve(heroUids, focusTargetName, floor) {
     try {
-      const data = await api('/api/battle/pve', { userId, heroUids, focusTargetName });
+      const data = await api('/api/battle/pve', { userId, heroUids, focusTargetName, floor });
       setUser(data.user);
       setBattleResult(data.result);
       setBattleMeta(data.battleMeta || null);
+      setBattleChestDrop(data.chestDrop || null);
       setOpponentName('');
       addLordXp(LORD_XP_PER_BATTLE);
       if (data.result.winner === 'A') setWins(w => w+1); else setLosses(l => l+1);
       setQuests(prev => prev.map(q => q.id === 'arena' ? { ...q, completed: true } : q));
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handlePvp(heroUids) {
@@ -5542,7 +6015,7 @@ export default function App() {
       addLordXp(LORD_XP_PER_BATTLE);
       if (data.result.winner === 'A') setWins(w => w+1); else setLosses(l => l+1);
       setQuests(prev => prev.map(q => q.id === 'arena' ? { ...q, completed: true } : q));
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleWaves(heroUids) {
@@ -5552,7 +6025,7 @@ export default function App() {
       setWavesResult(data);
       addLordXp(LORD_XP_PER_BATTLE * Math.max(1, data.wavesWon));
       if (data.wavesWon > 0) setWins(w => w+1); else setLosses(l => l+1);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleDailyClaim() {
@@ -5560,7 +6033,7 @@ export default function App() {
       const data = await api('/api/daily/claim', { userId });
       setUser(data.user);
       setShowDaily(false);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   function handleIntroEnter(nick, gender) {
@@ -5583,7 +6056,7 @@ export default function App() {
           <p className="ls-text">Загружаем замок, {lordNick || 'воин'}…</p>
           {error && (
             <>
-              <p className="loading-screen__error">{error}</p>
+              <p className="loading-screen__error">{typeof error === 'string' ? error : error?.message}</p>
               <p className="loading-screen__hint">Запустите бэкенд: <code>cd backend && node server.js</code></p>
               <button type="button" className="btn btn-gold loading-screen__retry" onClick={() => { setError(''); loadUser(); }}>
                 Повторить
@@ -5641,7 +6114,7 @@ export default function App() {
       } else {
         setLosses(l => l + 1);
       }
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
 
   function resetMapBattle() {
@@ -5658,7 +6131,7 @@ export default function App() {
       setTowerResult(data);
       addLordXp(LORD_XP_PER_BATTLE);
       if (data.result.winner === 'A') setWins(w => w+1); else setLosses(l => l+1);
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(normalizeAppError(e)); }
   }
   function resetTowerResult() { setTowerResult(null); }
 
@@ -5675,28 +6148,28 @@ export default function App() {
         setQuests(prev => prev.map(q => q.id==='mine' ? { ...q, completed:true } : q));
         addLordXp(20);
       }
-    } catch(e) { setError(e.message); }
+    } catch(e) { setError(normalizeAppError(e)); }
   }
 
   async function territoryCollect(slotKey) {
     try {
       const data = await api('/api/territory/collect', { userId, slotKey });
       setUser(data.user);
-    } catch(e) { setError(e.message); }
+    } catch(e) { setError(normalizeAppError(e)); }
   }
 
   async function territoryRelease(slotKey) {
     try {
       const data = await api('/api/territory/release', { userId, slotKey });
       setUser(data.user);
-    } catch(e) { setError(e.message); }
+    } catch(e) { setError(normalizeAppError(e)); }
   }
 
   async function territoryExpand(resType) {
     try {
       const data = await api('/api/territory/expand', { userId, resType });
       setUser(data.user);
-    } catch(e) { setError(e.message); }
+    } catch(e) { setError(normalizeAppError(e)); }
   }
 
   // ── Магазин ──
@@ -5730,7 +6203,7 @@ export default function App() {
       setUser(data.user);
       setError('');
     } catch (e) {
-      setError(e.message);
+      setError(normalizeAppError(e));
       throw e;
     }
   }
@@ -5741,7 +6214,7 @@ export default function App() {
       setUser(data.user);
       setError('');
     } catch (e) {
-      setError(e.message);
+      setError(normalizeAppError(e));
       throw e;
     }
   }
@@ -5752,12 +6225,10 @@ export default function App() {
       setUser(data.user);
       setError('');
     } catch (e) {
-      setError(e.message);
+      setError(normalizeAppError(e));
       throw e;
     }
   }
-
-  const navigate = (key) => { setActiveTab(key); setCastleSubView(null); };
 
   let content;
   if (activeTab === 'home') {
@@ -5771,7 +6242,6 @@ export default function App() {
         income={user.income}
         heroes={user.heroes}
         activeSquad={activeSquad}
-        onSquadChange={setActiveSquad}
         onOpenMail={() => setShowMail(true)}
       />
     );
@@ -5824,21 +6294,22 @@ export default function App() {
           <p className="castle-room__hint">Качай здания — каждое даёт постоянный бонус.</p>
           {user.constructionQueue?.type === 'castle' && (
             <QueueTimer finishAt={user.constructionQueue.finishAt} label="Прокачка Замка" onSpeedup={async () => {
-              try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { setError(e.message); }
+              try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
             }} resources={displayResources} />
           )}
           <CastleUpgradesSection
             buildings={user.buildings}
             resources={displayResources}
             onUpgrade={async (building) => {
-              try { const data = await api('/api/building/upgrade', { userId, building }); setUser(data.user); } catch (e) { setError(e.message); }
+              try { const data = await api('/api/building/upgrade', { userId, building }); setUser(data.user); } catch (e) { reportError(e); }
             }}
             castleLevel={user.castleLevel}
             constructionDiscount={constructionDiscount}
             constructionQueue={user.constructionQueue}
             onSpeedupConstruction={async () => {
-              try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { setError(e.message); }
+              try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
             }}
+            onGoCastleUpgrade={goToCastleUpgrade}
           />
         </CastleRoomShell>
       );
@@ -5852,8 +6323,8 @@ export default function App() {
       content = (
         <CastleRoomShell titleImg={TAB_ICONS.institute} title="Институт" bg={castleRoomBg('institute')} onBack={backToHub} helpTitle="Институт">
           <InstituteSection userId={userId} resources={displayResources} onUserUpdate={setUser} researchQueue={user.researchQueue} onSpeedupResearch={async () => {
-            try { const data = await api('/api/research/speedup', { userId }); setUser(data.user); } catch (e) { setError(e.message); }
-          }} />
+            try { const data = await api('/api/research/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
+          }} onGoCastleUpgrade={goToCastleUpgrade} />
         </CastleRoomShell>
       );
     } else {
@@ -5868,18 +6339,29 @@ export default function App() {
           castleLevel={user.castleLevel}
           resources={displayResources}
           onCastleUpgrade={async () => {
-            try { const data = await api('/api/castle/upgrade', { userId }); setUser(data.user); } catch (e) { setError(e.message); }
+            try { const data = await api('/api/castle/upgrade', { userId }); setUser(data.user); } catch (e) { reportError(e); }
           }}
           constructionQueue={user.constructionQueue}
         />
       );
     }
+  } else if (activeTab === 'backpack') {
+    content = (
+      <BackpackTab
+        backpackGrid={user.backpackGrid}
+        backpackSlots={user.backpackSlots || 40}
+        backpackUsed={user.backpackUsed}
+        resources={displayResources}
+        equipmentCatalog={activeEquipmentCatalog}
+        onExpand={handleExpandBackpack}
+      />
+    );
   } else if (activeTab === 'heroes') {
     content = <HeroesTab heroes={user.heroes} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp}
                 onAllocateExpertise={handleAllocateExpertise} onResetExpertise={handleResetExpertise}
                 heroDust={user.heroDust || 0} onStarUp={handleStarUp}
-                backpack={user.backpack} backpackSlots={user.backpackSlots || 40}
-                onFuse={handleFuse} onDestroy={handleDestroy} onExpandBackpack={handleExpandBackpack}
+                backpack={user.backpack} backpackItems={user.backpackItems}
+                onFuse={handleFuse} onDestroy={handleDestroy}
                 resources={displayResources} />;
   } else if (activeTab === 'battle') {
     content = (
@@ -5892,9 +6374,10 @@ export default function App() {
         onWaves={handleWaves}
         battleResult={battleResult}
         battleMeta={battleMeta}
+        battleChestDrop={battleChestDrop}
         wavesResult={wavesResult}
         opponentName={opponentName}
-        onResetResult={() => { setBattleResult(null); setBattleMeta(null); }}
+        onResetResult={() => { setBattleResult(null); setBattleMeta(null); setBattleChestDrop(null); }}
         onResetWaves={() => setWavesResult(null)}
         arenaEnergy={user.arenaEnergy}
         arenaEnergyMax={user.arenaEnergyMax}
@@ -5919,6 +6402,7 @@ export default function App() {
         buildings={user.buildings}
         onNavigateForge={() => setActiveTab('forge')}
         onNavigateRating={() => setActiveTab('rating')}
+        onNavigateGuild={() => setActiveTab('guild')}
         wins={wins}
         losses={losses}
         referralCount={user.referralCount || 0}
@@ -5957,13 +6441,13 @@ export default function App() {
                 onExpand={territoryExpand} resources={displayResources} />;
   } else if (activeTab === 'guild') {
     content = <GuildTab userId={userId} heroes={user.heroes} />;
+  } else if (activeTab === 'chest') {
+    content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
   } else if (activeTab === 'equipment') {
     content = <ForgeTab resources={displayResources} recipes={activeEquipmentCatalog} inventory={inventory} equipped={equipped}
                 onCraft={handleCraft} onEquip={handleEquip} onUnequip={handleUnequip}
                 kuznitsaLevel={user.buildings.kuznitsa.level}
                 userId={userId} onUserUpdate={setUser} lordLevel={lord.level} heroes={user.heroes} />;
-  } else if (activeTab === 'map') {
-    content = <ComingSoonTab title="Карта мира" icon="🗺️" />;
   }
 
   return (
@@ -6022,8 +6506,17 @@ export default function App() {
 
       <ResourceFloatLayer floats={resourceFloats} />
 
-      <div className={`content-area ${activeTab === 'home' ? 'content-area--home' : ''} ${activeTab === 'heroes' ? 'content-area--heroes' : ''} ${activeTab === 'castle' && castleSubView === 'altar' ? 'content-area--altar' : ''} ${inBattle ? 'content-area--battle' : ''}`}>
-        {error && !inBattle && <p className="global-error">{error}</p>}
+      <div className={`content-area ${activeTab === 'home' ? 'content-area--home' : ''} ${activeTab === 'heroes' ? 'content-area--heroes' : ''} ${activeTab === 'castle' && castleSubView === 'altar' ? 'content-area--altar' : ''} ${activeTab === 'backpack' ? 'content-area--backpack' : ''} ${inBattle ? 'content-area--battle' : ''}`}>
+        {error && !inBattle && (
+          <div className={`global-error-wrap${typeof error === 'object' && error.action ? ' global-error-wrap--actionable' : ''}`}>
+            <p className="global-error">{typeof error === 'string' ? error : error.message}</p>
+            {typeof error === 'object' && error.action === 'castle_upgrade' && (
+              <button type="button" className="btn btn-tiny global-error-action" onClick={() => { setError(''); goToCastleUpgrade(); }}>
+                🏰 Перейти к улучшению Замка
+              </button>
+            )}
+          </div>
+        )}
         <TabTransition tabKey={activeTab}>
           {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && (
             <TabBackBar
