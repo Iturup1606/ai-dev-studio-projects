@@ -1,0 +1,402 @@
+/* BattleScene — стили арены (импортируется в BattleScene.jsx) */
+
+.battle-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 480px;
+  margin: 0 auto;
+  width: 100%;
+}
+.battle-scene--immersive {
+  max-width: none;
+  margin: 0;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0 0;
+  overflow: hidden;
+}
+.battle-scene--immersive .battle-arena--immersive {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.battle-arena--immersive .battle-zone--enemies {
+  flex: 0 0 38%;
+  min-height: 120px;
+  align-items: flex-start;
+  padding-top: 48px;
+}
+.battle-arena--immersive .battle-zone--center {
+  flex: 1 1 auto;
+  min-height: 24px;
+}
+.battle-arena--immersive .battle-zone--allies {
+  flex: 0 0 38%;
+  min-height: 120px;
+  align-items: flex-end;
+  padding-bottom: 16px;
+}
+.battle-scene--immersive .battle-scene__controls {
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+
+.battle-scene__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.battle-scene__speed-label { font-size: 11px; color: #9aa3ad; }
+.battle-scene__speed-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(232,185,77,0.35);
+  background: rgba(0,0,0,0.4);
+  color: #e8d5a8;
+  cursor: pointer;
+}
+.battle-scene__speed-btn--active {
+  background: linear-gradient(180deg, #c9a227, #8a6a23);
+  color: #1a1008;
+  border-color: #f6cd5f;
+}
+
+/* Арена: фон + три зоны */
+.battle-arena {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 62vh;
+  min-height: 320px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(90, 68, 36, 0.5);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: linear-gradient(180deg, #1a2e1a 0%, #0d1a0d 45%, #1a2818 100%);
+}
+.battle-arena--immersive {
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: unset;
+  width: 100%;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: 1px solid rgba(241, 196, 15, 0.2);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+.battle-arena--immersive .battle-arena__bg {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.battle-arena--theme-desert {
+  background: linear-gradient(180deg, #3d2a14 0%, #1a1208 45%, #2a1e10 100%);
+}
+.battle-arena--theme-winter {
+  background: linear-gradient(180deg, #1a2a3d 0%, #0d1520 45%, #1a2838 100%);
+}
+.battle-arena--theme-ruins {
+  background: linear-gradient(180deg, #1a1828 0%, #0d0c14 45%, #181622 100%);
+}
+.battle-arena--theme-pvp-desert,
+.battle-arena--theme-pvp-castle {
+  background: linear-gradient(180deg, #3d2818 0%, #1a1008 45%, #281a10 100%);
+}
+.battle-arena--theme-ruins .battle-arena__bg {
+  filter: hue-rotate(200deg) brightness(0.45) saturate(0.7);
+}
+
+.battle-arena__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 50%;
+  z-index: 0;
+}
+
+.battle-arena__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 100% 80% at 50% 55%, transparent 40%, rgba(0,0,0,0.35) 100%),
+    linear-gradient(180deg, rgba(0,0,0,0.25) 0%, transparent 25%, transparent 75%, rgba(0,0,0,0.3) 100%);
+}
+
+/* Бейдж раунда */
+.battle-round-badge {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 5px 18px 5px 14px;
+  background: linear-gradient(180deg, #8b1a1a 0%, #5c1010 100%);
+  border: 2px solid #d4a84b;
+  border-radius: 8px;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.15);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f6e6b0;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.battle-round-badge__icon { font-size: 15px; }
+
+/* Командные HP сверху арены */
+.battle-team-bars {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  right: 0;
+  z-index: 9;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 8px;
+  pointer-events: none;
+}
+.battle-team-bar {
+  width: 42%;
+  height: 6px;
+  background: rgba(0,0,0,0.55);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.battle-team-bar__fill { height: 100%; transition: width 0.35s ease; }
+.battle-team-bar__fill--ally { background: linear-gradient(90deg, #3d8b3d, #6fcf97); }
+.battle-team-bar__fill--enemy { background: linear-gradient(90deg, #a83232, #ff6b6b); }
+
+/* Зоны врагов (верх) и игрока (низ) */
+.battle-zone {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 8px 6px;
+  min-height: 0;
+}
+.battle-zone--enemies {
+  align-items: flex-start;
+  padding-top: 52px;
+}
+.battle-zone--center {
+  z-index: 2;
+  pointer-events: none;
+}
+.battle-zone--allies {
+  padding-bottom: 10px;
+}
+
+/* Шахматный порядок — 3 слота */
+.battle-formation {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px 8px;
+  width: 100%;
+  max-width: 280px;
+  align-items: end;
+}
+.battle-zone--enemies .battle-formation { align-items: start; }
+
+.battle-unit-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+.battle-unit-slot--0 { margin-top: 10px; transform: scale(0.92); }
+.battle-unit-slot--1 { transform: scale(1.05); z-index: 2; }
+.battle-unit-slot--2 { margin-top: 10px; transform: scale(0.92); }
+
+.battle-zone--enemies .battle-unit-slot--0 { margin-top: 0; margin-bottom: 8px; }
+.battle-zone--enemies .battle-unit-slot--2 { margin-top: 0; margin-bottom: 8px; }
+
+/* Юнит */
+.battle-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 0.3s, filter 0.3s;
+}
+.battle-unit--dead {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.5);
+  transition: opacity 0.4s, transform 0.4s;
+}
+.battle-unit--attacking .battle-unit__sprite-wrap {
+  animation: battle-lunge 0.35s ease;
+}
+.battle-unit--hit .battle-unit__sprite-wrap {
+  animation: battle-hit-flash 0.28s ease;
+}
+.battle-zone--enemies .battle-unit--attacking .battle-unit__sprite-wrap {
+  animation-name: battle-lunge-down;
+}
+
+@keyframes battle-lunge {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-10px) scale(1.06); }
+}
+@keyframes battle-lunge-down {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(10px) scale(1.06); }
+}
+@keyframes battle-hit-flash {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(2.2) saturate(1.8); }
+}
+
+/* HP над героем */
+.battle-unit__hp-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  z-index: 3;
+}
+.battle-unit__hp-text {
+  font-size: 7px;
+  font-weight: 700;
+  color: #e8f5e8;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.95);
+  line-height: 1;
+  white-space: nowrap;
+}
+.battle-unit__hp-bar {
+  width: 52px;
+  height: 4px;
+  background: rgba(0,0,0,0.7);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.battle-unit__hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3a9e3a, #6fcf97);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* Спрайт героя в бою */
+.battle-unit__sprite-wrap {
+  position: relative;
+  width: 68px;
+  height: 80px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.battle-unit__shadow {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  height: 7px;
+  background: radial-gradient(ellipse, rgba(0,0,0,0.55) 0%, transparent 70%);
+  border-radius: 50%;
+}
+.battle-sprite-img {
+  position: relative;
+  z-index: 1;
+  max-width: 72px;
+  max-height: 84px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: bottom center;
+  image-rendering: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+.battle-sprite-img--flip {
+  transform: scaleX(-1);
+}
+.battle-zone--enemies .battle-sprite-img--flip {
+  transform: scaleX(-1);
+}
+
+.battle-unit__icon {
+  font-size: 28px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+}
+
+/* Всплывающий урон */
+.battle-damage-float {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 800;
+  font-size: 14px;
+  color: #ff4444;
+  text-shadow: 0 0 4px rgba(0,0,0,0.9), 0 1px 0 #000;
+  pointer-events: none;
+  animation: battle-dmg-rise 1s ease-out forwards;
+  white-space: nowrap;
+  z-index: 20;
+}
+.battle-damage-float--heal { color: #6fcf97; }
+.battle-damage-float--dodge { color: #9aa3ad; font-size: 11px; }
+
+@keyframes battle-dmg-rise {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -32px) scale(1); }
+}
+
+.battle-arena--shake {
+  animation: battle-arena-shake 0.22s ease;
+}
+@keyframes battle-arena-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.battle-skill-flash {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f6cd5f;
+  text-shadow: 0 0 8px rgba(246,205,95,0.6);
+  animation: skill-flash-anim 0.6s ease-out forwards;
+  margin: 4px 0;
+}
+
+@media (min-width: 400px) {
+  .battle-unit__sprite-wrap { width: 72px; height: 84px; }
+  .battle-sprite-img { max-width: 72px; max-height: 84px; }
+  .battle-unit__hp-bar { width: 58px; }
+  .battle-unit__hp-text { font-size: 8px; }
+}
