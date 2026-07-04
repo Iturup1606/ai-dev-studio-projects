@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getUserId, getTelegramProfile, getReferralFromStartParam, shareInviteLink } from './platform';
 import BattleScene from './components/BattleScene';
-import KingdomMap from './components/KingdomMap.jsx';
 import NavIcon from './components/NavIcon';
 import bgForest from './assets/backgrounds/forest.jpg';
 import bgDesert from './assets/backgrounds/desert.jpg';
 import bgWinter from './assets/backgrounds/winter.jpg';
+import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
 
 // ── Портреты героев — добавляй новые по мере появления ──
 import imgPugalo       from './assets/heroes/pugalo_strah.png';
@@ -804,7 +804,7 @@ const HERO_LOCAL = Object.fromEntries(
   ])
 );
 
-const API_URL = import.meta.env.VITE_API_URL || '';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 // ЗАМЕНИ на юзернейм своего бота в BotFather (без @), нужно для кнопки "Пригласи друга"
 const TELEGRAM_BOT_USERNAME = 'your_bot_username';
@@ -836,31 +836,12 @@ async function api(path, body) {
   return data;
 }
 
-async function kingdomApi(path, body) {
-  const res = await fetch(`${API_URL}${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const raw = await res.text();
-  let data;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    throw new Error('Карта недоступна — перезапусти backend: в терминале Ctrl+C, затем node server.js');
-  }
-  if (!res.ok) {
-    if (raw.includes('Cannot GET /api/kingdom')) {
-      throw new Error('Старый backend без карты — перезапусти: node server.js в папке backend');
-    }
-    throw new Error(data.error || 'Ошибка карты');
-  }
-  return data;
-}
+const EQUIP_IMG_VER = '5'; // bump when equipment icons are regenerated
 
-// ============================================================
-//  МЕЛКИЕ ОБЩИЕ КОМПОНЕНТЫ
-// ============================================================
+function equipImageSrc(recipe) {
+  const base = recipe.image || `/images/equipment/${recipe.id}.png`;
+  return `${base}?v=${EQUIP_IMG_VER}`;
+}
 
 function StarRow({ stars, maxStars }) {
   const goldFilled = Math.min(stars, 5);
@@ -1253,6 +1234,7 @@ const RES_ICON_PATHS = {
   food: '/images/ui/res/res-food.png',
   iron: '/images/ui/res/res-iron.png',
   crystals: '/images/ui/res/res-crystal.png',
+  summonCards: '/images/ui/res/res-summon-card.png',
 };
 
 const RES_META = {
@@ -1262,7 +1244,15 @@ const RES_META = {
   food: { color: '#6fcf97', emoji: '🌾', label: 'Еда' },
   iron: { color: '#7a8a9a', emoji: '⚙️', label: 'Железо' },
   crystals: { color: '#b57cff', emoji: '💎', label: 'Алмазы' },
+  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
 };
+
+const SUMMON_COST = {
+  single: { cards: 1, crystals: 100 },
+  multi: { cards: 10, crystals: 900 },
+};
+const SUMMON_PITY_MAX = 30;
+const ALTAR_PORTRAIT = '/images/ui/altar-summon-heroes.jpg';
 
 function fmtIncPerSec(n) {
   const v = Number(n) || 0;
@@ -1429,66 +1419,49 @@ const EQUIP_META  = {
 const RARITY_CRAFT = {
   common:    { label:'Обычное',    color:'#9aa3ad' },
   rare:      { label:'Редкое',     color:'#5aa7e0' },
-  epic:      { label:'Эпическое',  color:'#b27cff' },
+  epic:      { label:'Эпическое',  color:'#f6cd5f' },
   legendary: { label:'Легендарное',color:'#c0392b' },
 };
 
-// Рецепты крафта
-const CRAFT_RECIPES = [
-  // ══ Оружие ══
-  { id:'iron_sword',    slot:'weapon', name:'Железный Меч',     rarity:'common',    reqLevel:1,  cost:{ wood:650,  stone:340  }, bonus:{ str:20, acc:8  } },
-  { id:'rusty_axe',     slot:'weapon', name:'Ржавый Топор',     rarity:'common',    reqLevel:5,  cost:{ wood:820,  stone:420  }, bonus:{ str:26, acc:10 } },
-  { id:'steel_blade',   slot:'weapon', name:'Стальной Клинок',  rarity:'rare',      reqLevel:15, cost:{ wood:1400, stone:950,  gold:2400  }, bonus:{ str:45, acc:18 } },
-  { id:'silver_saber',  slot:'weapon', name:'Серебряная Сабля', rarity:'rare',      reqLevel:18, cost:{ wood:1650, stone:1100, gold:2800  }, bonus:{ str:52, acc:22 } },
-  { id:'chaos_axe',     slot:'weapon', name:'Секира Хаоса',     rarity:'epic',      reqLevel:25, cost:{ stone:2400, crystals:175 }, bonus:{ str:80, acc:30 } },
-  { id:'dragon_fang',   slot:'weapon', name:'Клык Дракона',     rarity:'epic',      reqLevel:28, cost:{ stone:2750, crystals:200 }, bonus:{ str:90, acc:34 } },
-  { id:'doom_blade',    slot:'weapon', name:'Клинок Рока',      rarity:'legendary', reqLevel:38, cost:{ stone:4750, crystals:450, gold:9500 }, bonus:{ str:130,acc:50 } },
-  { id:'godslayer',     slot:'weapon', name:'Губитель Богов',   rarity:'legendary', reqLevel:42, cost:{ stone:5500, crystals:520, gold:11000 }, bonus:{ str:148,acc:58 } },
-  // ══ Броня ══
-  { id:'leather_armor', slot:'armor',  name:'Кожаная Броня',    rarity:'common',    reqLevel:1,  cost:{ wood:600,  stone:250  }, bonus:{ sta:22, str:5  } },
-  { id:'iron_cuirass',  slot:'armor',  name:'Железная Кираса',  rarity:'common',    reqLevel:5,  cost:{ wood:750,  stone:320  }, bonus:{ sta:28, str:7  } },
-  { id:'chain_mail',    slot:'armor',  name:'Кольчуга',         rarity:'rare',      reqLevel:15, cost:{ stone:1200, gold:1800  }, bonus:{ sta:50, str:12 } },
-  { id:'scale_armor',   slot:'armor',  name:'Чешуйчатый Доспех',rarity:'rare',      reqLevel:18, cost:{ stone:1400, gold:2100  }, bonus:{ sta:58, str:15 } },
-  { id:'plate_armor',   slot:'armor',  name:'Латный Доспех',    rarity:'epic',      reqLevel:25, cost:{ stone:2600, crystals:140 }, bonus:{ sta:85, str:20 } },
-  { id:'demon_plate',   slot:'armor',  name:'Демонический Панцирь', rarity:'epic',  reqLevel:28, cost:{ stone:3000, crystals:160 }, bonus:{ sta:95, str:24 } },
-  { id:'void_armor',    slot:'armor',  name:'Доспех Бездны',    rarity:'legendary', reqLevel:38, cost:{ stone:5000, crystals:500, gold:10500 }, bonus:{ sta:140,str:35 } },
-  { id:'titan_plate',   slot:'armor',  name:'Титановая Броня',  rarity:'legendary', reqLevel:42, cost:{ stone:5800, crystals:580, gold:12000 }, bonus:{ sta:160,str:40 } },
-  // ══ Шлем ══
-  { id:'iron_helm',     slot:'helm',   name:'Железный Шлем',    rarity:'common',    reqLevel:1,  cost:{ wood:480,  stone:300  }, bonus:{ sta:15, int:5  } },
-  { id:'bone_helm',     slot:'helm',   name:'Костяной Шлем',    rarity:'common',    reqLevel:5,  cost:{ wood:600,  stone:380  }, bonus:{ sta:19, int:7  } },
-  { id:'battle_helm',   slot:'helm',   name:'Боевой Шлем',      rarity:'rare',      reqLevel:15, cost:{ stone:1050, gold:1450  }, bonus:{ sta:35, int:12 } },
-  { id:'horned_helm',   slot:'helm',   name:'Рогатый Шлем',     rarity:'rare',      reqLevel:18, cost:{ stone:1250, gold:1700  }, bonus:{ sta:41, int:15 } },
-  { id:'crown_shadows', slot:'helm',   name:'Корона Теней',     rarity:'epic',      reqLevel:25, cost:{ stone:2100, crystals:120 }, bonus:{ sta:60, int:25 } },
-  { id:'skull_crown',   slot:'helm',   name:'Венец Черепа',     rarity:'epic',      reqLevel:28, cost:{ stone:2400, crystals:138 }, bonus:{ sta:68, int:29 } },
-  { id:'divine_crown',  slot:'helm',   name:'Венец Богов',      rarity:'legendary', reqLevel:38, cost:{ stone:4500, crystals:440, gold:8750 }, bonus:{ sta:100,int:45 } },
-  { id:'crown_eternity',slot:'helm',   name:'Венец Вечности',   rarity:'legendary', reqLevel:42, cost:{ stone:5200, crystals:505, gold:10000 }, bonus:{ sta:115,int:52 } },
-  // ══ Сапоги ══
-  { id:'leather_boots', slot:'boots',  name:'Кожаные Сапоги',   rarity:'common',    reqLevel:1,  cost:{ wood:430,  stone:175  }, bonus:{ agi:18, acc:6  } },
-  { id:'runner_boots',  slot:'boots',  name:'Сапоги Бегуна',    rarity:'common',    reqLevel:5,  cost:{ wood:540,  stone:220  }, bonus:{ agi:23, acc:8  } },
-  { id:'swift_boots',   slot:'boots',  name:'Сапоги Ветра',     rarity:'rare',      reqLevel:15, cost:{ wood:950,  gold:1200  }, bonus:{ agi:40, acc:14 } },
-  { id:'hunter_boots',  slot:'boots',  name:'Сапоги Охотника',  rarity:'rare',      reqLevel:18, cost:{ wood:1100, gold:1400  }, bonus:{ agi:47, acc:17 } },
-  { id:'shadow_boots',  slot:'boots',  name:'Сапоги Тени',      rarity:'epic',      reqLevel:25, cost:{ wood:1750, crystals:100 }, bonus:{ agi:70, acc:25 } },
-  { id:'phantom_boots', slot:'boots',  name:'Сапоги Фантома',   rarity:'epic',      reqLevel:28, cost:{ wood:2000, crystals:115 }, bonus:{ agi:79, acc:29 } },
-  { id:'storm_boots',   slot:'boots',  name:'Сапоги Бури',      rarity:'legendary', reqLevel:38, cost:{ wood:3500, crystals:410, gold:8250 }, bonus:{ agi:115,acc:42 } },
-  { id:'boots_of_god',  slot:'boots',  name:'Сапоги Бога Скорости', rarity:'legendary', reqLevel:42, cost:{ wood:4000, crystals:470, gold:9500 }, bonus:{ agi:130,acc:48 } },
-  // ══ Кольцо ══
-  { id:'copper_ring',   slot:'ring',   name:'Медное Кольцо',    rarity:'common',    reqLevel:1,  cost:{ gold:950,  stone:250  }, bonus:{ int:20, acc:5  } },
-  { id:'silver_ring',   slot:'ring',   name:'Серебряное Кольцо',rarity:'common',    reqLevel:5,  cost:{ gold:1200, stone:320  }, bonus:{ int:25, acc:7  } },
-  { id:'mystic_ring',   slot:'ring',   name:'Мистическое Кольцо',rarity:'rare',     reqLevel:15, cost:{ gold:2350, crystals:70 }, bonus:{ int:44, acc:12 } },
-  { id:'sage_ring',     slot:'ring',   name:'Кольцо Мудреца',   rarity:'rare',      reqLevel:18, cost:{ gold:2700, crystals:82 }, bonus:{ int:51, acc:15 } },
-  { id:'arcane_ring',   slot:'ring',   name:'Кольцо Арканы',    rarity:'epic',      reqLevel:25, cost:{ gold:4600, crystals:170 }, bonus:{ int:78, acc:22 } },
-  { id:'ring_of_souls', slot:'ring',   name:'Кольцо Душ',       rarity:'epic',      reqLevel:28, cost:{ gold:5300, crystals:195 }, bonus:{ int:88, acc:26 } },
-  { id:'ring_of_power', slot:'ring',   name:'Кольцо Мощи',      rarity:'legendary', reqLevel:38, cost:{ gold:10500, crystals:475 }, bonus:{ int:125,acc:38 } },
-  { id:'ring_infinity', slot:'ring',   name:'Кольцо Бесконечности', rarity:'legendary', reqLevel:42, cost:{ gold:12000, crystals:545 }, bonus:{ int:140,acc:44 } },
-];
+const SPECIAL_LABELS = {
+  critDamage: 'Крит. урон',
+  attackSpeed: 'Скорость атаки',
+  finalDamage: 'Финальный урон',
+  damageAbsorb: 'Поглощение урона',
+};
+
+function formatEquipSpecial(special) {
+  if (!special?.type) return null;
+  const pct = Math.round((special.value || 0) * 100);
+  return `+${pct}% ${SPECIAL_LABELS[special.type] || special.type}`;
+}
+
+function resolveEquipmentFromUser(user, catalog) {
+  const byId = Object.fromEntries((catalog || []).map(r => [r.id, r]));
+  const equipped = {};
+  Object.entries(user?.equipped || {}).forEach(([slot, id]) => {
+    if (byId[id]) equipped[slot] = byId[id];
+  });
+  const inventory = (user?.equipmentInventory || []).map(id => byId[id]).filter(Boolean);
+  return { equipped, inventory };
+}
 
 function calcEquipBonus(equippedMap) {
-  const total = { str:0, int:0, sta:0, agi:0, acc:0 };
-  Object.values(equippedMap).forEach(item => {
-    if (!item) return;
-    Object.entries(item.bonus).forEach(([k,v]) => { if (total[k] !== undefined) total[k] += v; });
+  const total = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  Object.values(equippedMap || {}).forEach(item => {
+    if (!item?.bonus) return;
+    Object.entries(item.bonus).forEach(([k, v]) => { if (total[k] !== undefined) total[k] += v; });
   });
   return total;
+}
+
+function calcEquipSpecials(equippedMap) {
+  const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0 };
+  Object.values(equippedMap || {}).forEach(item => {
+    if (!item?.special?.type || out[item.special.type] === undefined) return;
+    out[item.special.type] += item.special.value || 0;
+  });
+  return out;
 }
 
 // ── Профиль ──────────────────────────────────────────────────
@@ -1564,7 +1537,7 @@ function InviteFriendSection({ userId, referralCount }) {
   );
 }
 
-function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equipped, inventory, resources, buildings, onNavigateForge, onNavigateRating, wins, losses, referralCount, onLocalReward, onUserUpdate, vip }) {
+function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equipSpecials, equipped, inventory, resources, buildings, onNavigateForge, onNavigateRating, wins, losses, referralCount, onLocalReward, onUserUpdate, vip }) {
   const equipPower   = Object.values(equipBonus).reduce((s,v)=>s+v,0)*3;
   const totalPower   = power + equipPower;
   const winRate      = wins + losses > 0 ? Math.round((wins/(wins+losses))*100) : 0;
@@ -1704,6 +1677,16 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
           </div>
         </div>
       )}
+      {Object.values(equipSpecials || {}).some(v => v > 0) && (
+        <div className="profile-equip-bonus profile-equip-bonus--special">
+          <p className="profile-equip-bonus-title">Особые бонусы легендарок (в бою)</p>
+          <div className="profile-bonus-row">
+            {Object.entries(equipSpecials).filter(([,v]) => v > 0).map(([k, v]) => (
+              <span key={k} className="profile-bonus-chip profile-bonus-chip--legend">+{Math.round(v * 100)}% {SPECIAL_LABELS[k]}</span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ── Реальные бонусы замка ── */}
       <h3 className="section-title">🏰 Бонусы замка</h3>
@@ -1751,7 +1734,7 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
 }
 
 // ── Кузница / крафт ──────────────────────────────────────────
-function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, embedded = false }) {
+function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, onUnequip, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, embedded = false }) {
   const [filterSlot, setFilterSlot] = useState('all');
   const [craftMsg,   setCraftMsg]   = useState('');
   const [subTab, setSubTab]         = useState('gear'); // 'gear' | 'amulets'
@@ -1759,7 +1742,8 @@ function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip,
 
   const maxHeroLevel = heroes && heroes.length ? Math.max(...heroes.map(h => h.level)) : 1;
   const discount = Math.min(0.6, (kuznitsaLevel || 1) * 0.04); // -4% за уровень, максимум -60%
-  const recipes = filterSlot === 'all' ? CRAFT_RECIPES : CRAFT_RECIPES.filter(r => r.slot === filterSlot);
+  const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
+  const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
 
   function discountedCost(cost) {
     const out = {};
@@ -1772,12 +1756,15 @@ function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip,
     return Object.entries(dcost).every(([k,v]) => (resources[k]||0) >= v);
   }
 
-  function handleCraft(recipe) {
+  async function handleCraft(recipe) {
     if (maxHeroLevel < recipe.reqLevel) { setCraftMsg(`Нужен герой ${recipe.reqLevel} уровня!`); setTimeout(()=>setCraftMsg(''),2500); return; }
-    const dcost = discountedCost(recipe.cost);
     if (!canAfford(recipe.cost)) { setCraftMsg('Недостаточно ресурсов!'); setTimeout(()=>setCraftMsg(''),2000); return; }
-    onCraft({ ...recipe, cost: dcost });
-    setCraftMsg(`✅ Скрафтовано: ${recipe.name}`);
+    try {
+      await onCraft(recipe);
+      setCraftMsg(`✅ Скрафтовано: ${recipe.name}`);
+    } catch (e) {
+      setCraftMsg(e.message || 'Ошибка крафта');
+    }
     setTimeout(()=>setCraftMsg(''),2500);
   }
 
@@ -1785,9 +1772,10 @@ function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip,
     <>
       {!embedded && (
         <TabTitleRow titleImg={TAB_ICONS.forge} title="Кузница" helpTitle="Кузница — как это работает">
-          <p>Крафт снаряжения из ресурсов — общее для профиля, не привязано к конкретному герою.</p>
-          <p>Чем выше уровень Кузницы в Замке — тем дешевле крафт (скидка видна на кнопке).</p>
-          <p><b>Амулеты</b> — отдельный раздел: не дают статы, а особые боевые способности.</p>
+          <p>Крафт снаряжения из ресурсов — бонусы действуют на весь отряд в бою.</p>
+          <p>Чем выше уровень Кузницы — тем дешевле крафт.</p>
+          <p><b>Легендарные</b> предметы дают уникальный боевой бонус (один на шмот): крит. урон, скорость атаки, финальный урон или поглощение.</p>
+          <p><b>Амулеты</b> — отдельный раздел: особые боевые способности.</p>
         </TabTitleRow>
       )}
 
@@ -1829,17 +1817,25 @@ function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip,
       )}
 
       <div className={`forge-list ${embedded ? 'forge-list--room' : ''}`}>
-        {recipes.map(recipe => {
+        {!recipesFiltered.length && (
+          <p className="forge-msg">Загрузка каталога снаряжения…</p>
+        )}
+        {recipesFiltered.map(recipe => {
           const owned      = inventory.find(i=>i.id===recipe.id);
           const levelLocked = maxHeroLevel < recipe.reqLevel;
-          const affordable = !levelLocked && canAfford(recipe.cost);
+          const affordable = canAfford(recipe.cost);
           const isEquipped = equipped[recipe.slot]?.id === recipe.id;
           const dcost      = discountedCost(recipe.cost);
+          const imgSrc = equipImageSrc(recipe);
 
           return (
             <div key={recipe.id} className={`forge-card forge-card-${recipe.rarity} ${levelLocked?'forge-card-level-locked':''}`}>
+              <div className="forge-card-thumb">
+                <img src={imgSrc} alt="" className="forge-card-img" draggable={false}
+                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
+                <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
+              </div>
               <div className="forge-card-left">
-                <span className="forge-card-icon">{EQUIP_META[recipe.slot].icon}</span>
                 <div>
                   <p className="forge-card-name">{recipe.name}</p>
                   <p className="forge-card-rarity" style={{color:RARITY_CRAFT[recipe.rarity].color}}>
@@ -1848,6 +1844,9 @@ function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip,
                   <p className="forge-card-bonus">
                     {Object.entries(recipe.bonus).map(([k,v])=>`+${v} ${k.toUpperCase()}`).join('  ')}
                   </p>
+                  {recipe.special && (
+                    <p className="forge-card-special">✦ {formatEquipSpecial(recipe.special)}</p>
+                  )}
                   {levelLocked ? (
                     <p className="forge-card-locked-msg">🔒 Нужен герой {recipe.reqLevel} уровня (сейчас макс. {maxHeroLevel})</p>
                   ) : (
@@ -1872,9 +1871,9 @@ function ForgeTab({ resources, inventory, equipped, onCraft, onEquip, onUnequip,
                 ) : owned ? (
                   <button className="btn-tiny" onClick={()=>onEquip(recipe)}>Надеть</button>
                 ) : (
-                  <button className={`btn-tiny ${affordable?'':'forge-btn-locked'}`}
-                    onClick={()=>handleCraft(recipe)} disabled={!affordable}>
-                    {levelLocked ? 'Закрыто' : 'Скрафтовать'}
+                  <button type="button" className={`btn-tiny ${affordable && !levelLocked ? '' : 'forge-btn-locked'}`}
+                    onClick={() => handleCraft(recipe)}>
+                    {levelLocked ? 'Закрыто' : affordable ? 'Скрафтовать' : 'Нет ресурсов'}
                   </button>
                 )}
               </div>
@@ -2885,11 +2884,11 @@ const CDX_STAT_NAME  = { str:'СИЛ', int:'ИНТ', sta:'ВЫН', agi:'ЛВК',
 // ============================================================
 //  СПРАВКА — кнопка "?" в углу каждой вкладки с контекстной подсказкой
 // ============================================================
-function HelpButton({ title, children }) {
+function HelpButton({ title, children, className = '' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="help-btn" onClick={() => setOpen(true)} aria-label="Помощь">?</button>
+      <button className={`help-btn ${className}`.trim()} onClick={() => setOpen(true)} aria-label="Помощь">?</button>
       {open && (
         <div className="help-modal-overlay" onClick={() => setOpen(false)}>
           <div className="help-modal" onClick={e => e.stopPropagation()}>
@@ -3139,43 +3138,139 @@ function HeroCodex() {
   );
 }
 
-function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls }) {
-  const [altarTab, setAltarTab] = useState('summon');
+function AltarSummonButton({ count, resources, onSummon, busy }) {
+  const costs = count === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
+  const cards = resources?.summonCards || 0;
+  const crystals = resources?.crystals || 0;
+  const useCards = cards >= costs.cards;
+  const canAfford = useCards ? true : crystals >= costs.crystals;
+  const label = count === 10 ? 'Призвать ×10' : 'Призвать';
+
   return (
-    <div className="tab-content altar-panel-bg-wrap">
-      <img className="altar-panel-bg" src="/images/rewards-bg/throne.jpg" alt=""
-        onError={(e) => { e.target.style.display = 'none'; }} />
-      <div className="tab-header-row">
-        <button className="back-btn" onClick={onBack}>‹ Назад в Замок</button>
-      </div>
-      <TabTitleRow titleImg={TAB_ICONS.altar} title="Алтарь" helpTitle="Алтарь — призыв героев">
-        <p>x10 выгоднее поштучного — 900 алмазов вместо 1000 за десять попыток.</p>
-        <p>Дубликат героя идёт в рюкзак — слей нужное число карт на странице героя, чтобы поднять звезду.</p>
-        <p><b>Шансы выпадения за один призыв:</b></p>
-        <p>🔴 Легендарный — 3%<br/>🟣 Эпический — 15%<br/>🔵 Редкий — 27%<br/>⚪ Обычный — 55%</p>
-      </TabTitleRow>
-      <div className="altar-tabs">
-        <button className={`altar-tab-btn ${altarTab==='summon'?'altar-tab-active':''}`}
-          onClick={() => setAltarTab('summon')}>🔮 Призыв</button>
-        <button className={`altar-tab-btn ${altarTab==='codex'?'altar-tab-active':''}`}
-          onClick={() => setAltarTab('codex')}>📖 Сборник</button>
-      </div>
-      {altarTab === 'summon' && (
-        !lastPulls || lastPulls.length === 0 ? (
+    <button
+      type="button"
+      className={`altar-summon-btn ${count === 10 ? 'altar-summon-btn--multi' : ''} ${!canAfford ? 'altar-summon-btn--disabled' : ''}`}
+      disabled={busy || !canAfford}
+      onClick={() => onSummon(count)}
+    >
+      <span className="altar-summon-btn__label">{label}</span>
+      <span className="altar-summon-btn__cost">
+        {useCards ? (
           <>
-            <p className="altar-desc">Призовите героев за Алмазы — редкий ресурс Эрадона.</p>
-            <div className="altar-glow">🔮</div>
-            <div className="summon-buttons">
-              <button className="btn btn-gold" onClick={() => onSummon(1)}>Призвать x1 — 100 💎 алм.</button>
-              <button className="btn btn-red"  onClick={() => onSummon(10)}>Призвать x10 — 900 💎 алм.</button>
+            <img src={RES_ICON_PATHS.summonCards} alt="" className="altar-summon-btn__icon" />
+            <span>{cards}/{costs.cards}</span>
+          </>
+        ) : (
+          <>
+            <span className="altar-summon-btn__gem">💎</span>
+            <span>{crystals}/{costs.crystals}</span>
+          </>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0 }) {
+  const [altarTab, setAltarTab] = useState('summon');
+  const [busy, setBusy] = useState(false);
+  const pityLeft = Math.max(0, SUMMON_PITY_MAX - (summonPity % SUMMON_PITY_MAX));
+  const pityPct = Math.min(100, Math.round(((summonPity % SUMMON_PITY_MAX) / SUMMON_PITY_MAX) * 100));
+
+  async function handleSummon(count) {
+    setBusy(true);
+    try {
+      await onSummon(count);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (lastPulls && lastPulls.length > 0) {
+    return (
+      <div className="altar-screen altar-screen--reveal">
+        <SummonReveal pulls={lastPulls} title="Результат призыва" onDone={onDismissPulls}
+          onAgain={() => handleSummon(lastPulls.length)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="altar-screen">
+      <div className="altar-screen__backdrop" aria-hidden="true" />
+
+      <div className="altar-screen__content">
+        <div className="altar-screen__header">
+          <button type="button" className="altar-screen__back" onClick={onBack}>‹</button>
+          <h2 className="altar-screen__title">Призыв</h2>
+          <div className="altar-screen__wallet">
+            <div className="altar-wallet-chip" title="Карты призыва">
+              <img src={RES_ICON_PATHS.summonCards} alt="" />
+              <span>{resources?.summonCards || 0}</span>
+            </div>
+            <div className="altar-wallet-chip" title="Алмазы">
+              <img src={RES_ICON_PATHS.crystals} alt="" onError={(e) => { e.target.outerHTML = '💎'; }} />
+              <span>{resources?.crystals || 0}</span>
+            </div>
+          </div>
+          <HelpButton title="Алтарь — призыв героев" className="help-btn--on-dark">
+            <p>Сначала тратятся <b>карты призыва</b>, если их хватит. Иначе — <b>алмазы</b>.</p>
+            <p>×10 выгоднее: 900 алмазов вместо 1000 за десять попыток.</p>
+            <p>Дубликат героя идёт в рюкзак — слей карты на странице героя, чтобы поднять звезду.</p>
+            <p><b>Шансы за один призыв:</b></p>
+            <p>🔴 Легендарный — 3%<br/>🟣 Эпический — 15%<br/>🔵 Редкий — 27%<br/>⚪ Обычный — 55%</p>
+            <p>Каждые <b>{SUMMON_PITY_MAX}</b> призывов — гарантированный легендарный герой.</p>
+          </HelpButton>
+        </div>
+
+        <div className="altar-tabs altar-tabs--compact">
+          <button type="button" className={`altar-tab-btn ${altarTab === 'summon' ? 'altar-tab-active' : ''}`}
+            onClick={() => setAltarTab('summon')}>🔮 Призыв</button>
+          <button type="button" className={`altar-tab-btn ${altarTab === 'codex' ? 'altar-tab-active' : ''}`}
+            onClick={() => setAltarTab('codex')}>📖 Сборник</button>
+        </div>
+
+        {altarTab === 'summon' ? (
+          <>
+            <div className="altar-portrait">
+              <div className="altar-portrait__frame">
+                <img src={ALTAR_PORTRAIT} alt="" className="altar-portrait__img" draggable={false} />
+                <div className="altar-portrait__shine" aria-hidden="true" />
+              </div>
+            </div>
+
+            <div className="altar-pity">
+              <div className="altar-pity__bar">
+                <div className="altar-pity__fill" style={{ width: `${Math.max(pityPct, pityPct > 0 ? 3 : 0)}%` }} />
+                <span className="altar-pity__chest">🎁</span>
+              </div>
+              <span className="altar-pity__label">{summonPity % SUMMON_PITY_MAX}/{SUMMON_PITY_MAX}</span>
+            </div>
+
+            <div className="altar-guarantee">
+              <p className="altar-guarantee__main">
+                {pityLeft <= 1
+                  ? 'Следующий призыв — гарантированный легендарный герой!'
+                  : <>Накоплено <b>{SUMMON_PITY_MAX}</b> призывов — гарантированный легендарный герой</>}
+              </p>
+              {pityLeft > 1 && (
+                <p className="altar-guarantee__sub">
+                  Ещё {pityLeft} {pityLeft < 5 ? 'призыва' : 'призывов'} до гарантии
+                </p>
+              )}
+            </div>
+
+            <div className="altar-summon-row">
+              <AltarSummonButton count={1} resources={resources} onSummon={handleSummon} busy={busy} />
+              <AltarSummonButton count={10} resources={resources} onSummon={handleSummon} busy={busy} />
             </div>
           </>
         ) : (
-          <SummonReveal pulls={lastPulls} title="Результат призыва" onDone={onDismissPulls}
-            onAgain={() => onSummon(lastPulls.length)} />
-        )
-      )}
-      {altarTab === 'codex' && <HeroCodex />}
+          <div className="altar-codex-wrap">
+            <HeroCodex />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -4226,7 +4321,7 @@ const SHOP_PACKAGES = [
   { id:'wood_pack',  icon:'🪵', name:'Вязанка дерева',      desc:'500 древесины',            price:{ gold:300  }, give:{ wood:500 } },
   { id:'stone_pack', icon:'🪨', name:'Партия камня',        desc:'400 камня',                price:{ gold:300  }, give:{ stone:400 } },
   { id:'resource_box',icon:'📦',name:'Ресурсный набор',     desc:'300 🪙 + 200 🪵 + 150 🪨', price:{ crystals:20 }, give:{ gold:300, wood:200, stone:150 } },
-  { id:'hero_shards', icon:'🌟',name:'Свиток призыва',      desc:'+1 призыв в Алтаре',       price:{ gold:800  }, give:{ crystals:100 } },
+  { id:'hero_shards', icon:'🃏', name:'Карта призыва',      desc:'+1 призыв в Алтаре',       price:{ gold:800  }, give:{ summonCards:1 } },
   { id:'xp_boost',  icon:'⚡', name:'Свиток опыта',        desc:'+50 опыта Лорда',          price:{ gold:400  }, give:{ xp:50 } },
 ];
 
@@ -4345,6 +4440,13 @@ function ShopTab({ userId, resources, onBuy, localBonus, onUserUpdate, vip }) {
         const data = await api('/api/shop/buy-crystals', { userId, crystalsAmount: pkg.give.crystals, goldCost: pkg.price.gold });
         onUserUpdate(data.user);
         if (pkg.give.gold) onBuy({ ...pkg, price: {} }); // бонусное золото из "Клада" — как раньше, локально
+        setBought(b => ({ ...b, [pkg.id]: (b[pkg.id]||0)+1 }));
+        setMsg(`✅ Куплено: ${pkg.name}`);
+      } catch (e) { setMsg(e.message); }
+    } else if (pkg.give.summonCards) {
+      try {
+        const data = await api('/api/shop/buy-pack', { userId, goldCost: price.gold, give: pkg.give });
+        onUserUpdate(data.user);
         setBought(b => ({ ...b, [pkg.id]: (b[pkg.id]||0)+1 }));
         setMsg(`✅ Куплено: ${pkg.name}`);
       } catch (e) { setMsg(e.message); }
@@ -5138,6 +5240,7 @@ export default function App() {
   // ---------- Снаряжение, профиль, отряд ----------
   const [equipped,    setEquipped]    = useState({ weapon:null, armor:null, helm:null, boots:null, ring:null, amulet:null });
   const [inventory,   setInventory]   = useState([]);
+  const [equipmentCatalog, setEquipmentCatalog] = useState([]);
   const [activeSquad, setActiveSquadRaw] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('eradon_squad'));
@@ -5195,6 +5298,7 @@ export default function App() {
       const ref = getReferralFromStartParam();
       const data = await api('/api/init', { userId, profile, ref });
       setUser(data.user);
+      if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
       if (data.starterPulls) setStarterPulls(data.starterPulls);
       if (data.offline) setOfflineIncome(data.offline);
       if (data.user && !data.user.dailyClaimedToday && !data.starterPulls) {
@@ -5207,6 +5311,20 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => { loadUser(); }, [loadUser]);
+
+  useEffect(() => {
+    api('/api/equipment/catalog').then(d => setEquipmentCatalog(d.recipes || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const catalog = equipmentCatalog.length ? equipmentCatalog : EQUIPMENT_CATALOG_LOCAL;
+    const resolved = resolveEquipmentFromUser(user, catalog);
+    setEquipped(resolved.equipped);
+    setInventory(resolved.inventory);
+  }, [user, equipmentCatalog]);
+
+  const activeEquipmentCatalog = equipmentCatalog.length ? equipmentCatalog : EQUIPMENT_CATALOG_LOCAL;
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -5459,6 +5577,7 @@ export default function App() {
   if (!user) {
     return (
       <div className="loading-screen">
+        <img className="loading-screen__bg" src="/images/ui/loading-background.jpg" alt="" />
         <div className="loading-screen__panel">
           <div className="ls-sword">⚔️</div>
           <p className="ls-text">Загружаем замок, {lordNick || 'воин'}…</p>
@@ -5582,6 +5701,7 @@ export default function App() {
 
   // ── Магазин ──
   function handleShopBuy(pkg) {
+    if (pkg.give.summonCards) setUser(prev => ({ ...prev, resources: { ...prev.resources, summonCards: (prev.resources.summonCards || 0) + pkg.give.summonCards } }));
     if (pkg.give.crystals) setLocalBonus(b => ({ ...b, crystals: b.crystals + pkg.give.crystals }));
     if (pkg.give.gold)     setLocalBonus(b => ({ ...b, gold:     b.gold     + pkg.give.gold }));
     if (pkg.give.wood)     setUser(prev => ({ ...prev, resources: { ...prev.resources, wood: prev.resources.wood + pkg.give.wood } }));
@@ -5598,38 +5718,43 @@ export default function App() {
   // (перенесено выше, до раннего return)
 
   const equipBonus = calcEquipBonus(equipped);
+  const equipSpecials = calcEquipSpecials(equipped);
   const power = user.heroes.reduce(
     (sum, h) => sum + h.stats.str + h.stats.int + h.stats.sta + h.stats.agi + h.stats.acc,
     0
   ) + Object.values(equipBonus).reduce((s,v)=>s+v,0)*3;
 
-  function handleCraft(recipe) {
-    const cost = recipe.cost;
-    setLocalBonus(prev => ({
-      gold:     prev.gold,
-      crystals: prev.crystals,
-    }));
-    // списываем ресурсы через localBonus (отрицательные) — простой способ без API
-    setUser(prev => ({
-      ...prev,
-      resources: {
-        gold:     (prev.resources.gold     || 0) - (cost.gold     || 0),
-        wood:     (prev.resources.wood     || 0) - (cost.wood     || 0),
-        stone:    (prev.resources.stone    || 0) - (cost.stone    || 0),
-        crystals: (prev.resources.crystals || 0) - (cost.crystals || 0),
-      }
-    }));
-    setInventory(prev => {
-      if (prev.find(i=>i.id===recipe.id)) return prev;
-      return [...prev, { ...recipe }];
-    });
+  async function handleCraft(recipe) {
+    try {
+      const data = await api('/api/equipment/craft', { userId, recipeId: recipe.id });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(e.message);
+      throw e;
+    }
   }
 
-  function handleEquip(item) {
-    setEquipped(prev => ({ ...prev, [item.slot]: item }));
+  async function handleEquip(item) {
+    try {
+      const data = await api('/api/equipment/equip', { userId, recipeId: item.id });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(e.message);
+      throw e;
+    }
   }
-  function handleUnequip(slot) {
-    setEquipped(prev => ({ ...prev, [slot]: null }));
+
+  async function handleUnequip(slot) {
+    try {
+      const data = await api('/api/equipment/unequip', { userId, slot });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(e.message);
+      throw e;
+    }
   }
 
   const navigate = (key) => { setActiveTab(key); setCastleSubView(null); };
@@ -5662,6 +5787,8 @@ export default function App() {
           onBack={backToHub}
           lastPulls={lastPulls}
           onDismissPulls={() => setLastPulls(null)}
+          resources={displayResources}
+          summonPity={user.summonPity || 0}
         />
       );
     } else if (castleSubView === 'forge') {
@@ -5676,6 +5803,7 @@ export default function App() {
           <p className="castle-room__hint">Выбери предмет на столе кузнеца — скрафтай или надень.</p>
           <ForgeTab
             embedded
+            recipes={activeEquipmentCatalog}
             resources={displayResources}
             inventory={inventory}
             equipped={equipped}
@@ -5784,6 +5912,7 @@ export default function App() {
         lord={lord}
         power={power}
         equipBonus={equipBonus}
+        equipSpecials={equipSpecials}
         equipped={equipped}
         inventory={inventory}
         resources={displayResources}
@@ -5802,6 +5931,7 @@ export default function App() {
     content = (
       <ForgeTab
         resources={displayResources}
+        recipes={activeEquipmentCatalog}
         inventory={inventory}
         equipped={equipped}
         onCraft={handleCraft}
@@ -5828,25 +5958,17 @@ export default function App() {
   } else if (activeTab === 'guild') {
     content = <GuildTab userId={userId} heroes={user.heroes} />;
   } else if (activeTab === 'equipment') {
-    content = <ForgeTab resources={displayResources} inventory={inventory} equipped={equipped}
+    content = <ForgeTab resources={displayResources} recipes={activeEquipmentCatalog} inventory={inventory} equipped={equipped}
                 onCraft={handleCraft} onEquip={handleEquip} onUnequip={handleUnequip}
                 kuznitsaLevel={user.buildings.kuznitsa.level}
                 userId={userId} onUserUpdate={setUser} lordLevel={lord.level} heroes={user.heroes} />;
   } else if (activeTab === 'map') {
-    content = (
-      <KingdomMap
-        userId={userId}
-        heroes={user.heroes}
-        api={kingdomApi}
-        onError={setError}
-        onUserUpdate={setUser}
-      />
-    );
+    content = <ComingSoonTab title="Карта мира" icon="🗺️" />;
   }
 
   return (
-    <div className={`app ${inBattle ? 'app--in-battle' : ''} ${activeTab === 'map' ? 'app--kingdom' : ''}`}>
-      <div className={`scene-bg scene-${sceneKey} ${activeTab === 'home' || activeTab === 'heroes' || activeTab === 'map' ? 'scene-bg--hidden' : ''}`}>
+    <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
+      <div className={`scene-bg scene-${sceneKey} ${activeTab === 'home' || activeTab === 'heroes' ? 'scene-bg--hidden' : ''}`}>
         <Embers key={sceneKey} variant={scene.variant} count={scene.count} />
       </div>
 
@@ -5883,7 +6005,7 @@ export default function App() {
       {soonModal && <SoonModal title={soonModal} onClose={() => setSoonModal(null)} />}
       {showMail && <MailModal onClose={() => setShowMail(false)} />}
 
-      {activeTab !== 'home' && displayResources && !inBattle && (
+      {activeTab !== 'home' && displayResources && !inBattle && !(activeTab === 'castle' && castleSubView === 'altar') && (
         <TopPanel
           resources={displayResources}
           income={user.income}
@@ -5900,11 +6022,14 @@ export default function App() {
 
       <ResourceFloatLayer floats={resourceFloats} />
 
-      <div className={`content-area ${activeTab === 'home' ? 'content-area--home' : ''} ${activeTab === 'heroes' ? 'content-area--heroes' : ''} ${activeTab === 'map' ? 'content-area--kingdom' : ''} ${inBattle ? 'content-area--battle' : ''}`}>
-        {error && !inBattle && activeTab !== 'map' && <p className="global-error">{error}</p>}
+      <div className={`content-area ${activeTab === 'home' ? 'content-area--home' : ''} ${activeTab === 'heroes' ? 'content-area--heroes' : ''} ${activeTab === 'castle' && castleSubView === 'altar' ? 'content-area--altar' : ''} ${inBattle ? 'content-area--battle' : ''}`}>
+        {error && !inBattle && <p className="global-error">{error}</p>}
         <TabTransition tabKey={activeTab}>
-          {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && activeTab !== 'map' && (
-            <TabBackBar onBack={() => navigate('home')} />
+          {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && (
+            <TabBackBar
+              onBack={() => navigate('home')}
+              label="На главную"
+            />
           )}
           {content}
         </TabTransition>

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './KingdomMap.css';
 
-const API_URL = import.meta.env.VITE_API_URL || '';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 const ASSETS = {
-  grass: '/images/kingdom/kingdom-iso-grass.png',
+  grass: '/images/kingdom/kingdom-tile-grass.png',
   decor: {
     forest: '/images/kingdom/kingdom-decor-forest.png',
     mountain: '/images/kingdom/kingdom-decor-mountain.png',
@@ -22,9 +22,9 @@ const ASSETS = {
   troop: '/images/kingdom/kingdom-troop.png',
 };
 
-const DECOR_SCALE = { forest: 1.35, mountain: 1.7, river: 1.05, bridge: 1.1, road: 1.0 };
-const MINE_SCALE = 1.15;
-const CASTLE_SCALE = 2.2;
+const DECOR_SCALE = { forest: 1.5, mountain: 2.0, river: 1.1, bridge: 1.15, road: 1.05 };
+const MINE_SCALE = 1.4;
+const CASTLE_SCALE = 1.8;
 
 const MINE_ICONS = { gold: '🪙', wood: '🪵', stone: '🪨', iron: '⚙️' };
 const MINE_NAMES = {
@@ -51,19 +51,6 @@ function interpolateMarch(m, now) {
   };
 }
 
-function isoPos(x, y, mapSize, tileW, tileH) {
-  const ox = mapSize * (tileW / 2);
-  return {
-    left: ox + (x - y) * (tileW / 2),
-    top: (x + y) * (tileH / 2),
-  };
-}
-
-function isoCenter(x, y, mapSize, tileW, tileH) {
-  const p = isoPos(x, y, mapSize, tileW, tileH);
-  return { x: p.left + tileW / 2, y: p.top + tileH / 2 };
-}
-
 function terrainFromWorld(world) {
   const m = new Map();
   (world?.terrain || []).forEach(t => m.set(`${t.x},${t.y}`, t.kind));
@@ -85,19 +72,15 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
   const [now, setNow] = useState(Date.now());
   const [localError, setLocalError] = useState('');
 
-  const mapSize = world?.size || 20;
+  const mapSize = world?.size || 22;
   const castle = world?.castle || world?.camp;
 
-  const tileW = useMemo(() => {
-    if (!viewSize.w || !mapSize) return 48;
-    const fitW = (viewSize.w - 12) / mapSize;
-    const fitH = ((viewSize.h - 100) / (mapSize + 0.5)) * 2;
-    return Math.floor(Math.min(fitW, fitH, 54));
+  const cell = useMemo(() => {
+    if (!viewSize.w || !mapSize) return 38;
+    const fitW = (viewSize.w - 16) / mapSize;
+    const fitH = (viewSize.h - 130) / mapSize;
+    return Math.floor(Math.min(fitW, fitH, 42));
   }, [viewSize.w, viewSize.h, mapSize]);
-
-  const tileH = tileW / 2;
-  const mapW = mapSize * tileW;
-  const mapH = (mapSize + 1) * tileH;
 
   const applyWorld = useCallback((data) => {
     setWorld(data);
@@ -106,11 +89,18 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
 
   const fitWholeMap = useCallback(() => {
     if (!viewSize.w || !mapSize) return;
+    const mw = mapSize * cell;
+    const mh = mapSize * cell;
     setPan({
-      x: (viewSize.w - mapW) / 2,
-      y: Math.max(4, (viewSize.h - mapH - 88) / 2),
+      x: (viewSize.w - mw) / 2,
+      y: Math.max(48, (viewSize.h - mh - 100) / 2),
     });
-  }, [viewSize.w, viewSize.h, mapW, mapH, mapSize]);
+  }, [viewSize.w, viewSize.h, mapSize, cell]);
+
+  const focusCastle = useCallback(() => {
+    fitWholeMap();
+    setSelected(null);
+  }, [fitWholeMap]);
 
   const streamUrl = useMemo(() => {
     if (!userId) return null;
@@ -157,39 +147,48 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
 
   useEffect(() => {
     if (world?.size) fitWholeMap();
-  }, [world?.size, tileW, viewSize.w, fitWholeMap]);
+  }, [world?.size, cell, viewSize.w, fitWholeMap]);
 
   const terrainMap = useMemo(() => terrainFromWorld(world), [world?.terrain]);
 
+  const visibleRange = useMemo(() => {
+    const pad = 5;
+    const x0 = Math.max(0, Math.floor(-pan.x / cell) - pad);
+    const y0 = Math.max(0, Math.floor(-pan.y / cell) - pad);
+    const x1 = Math.min(mapSize, Math.ceil((viewSize.w - pan.x) / cell) + pad);
+    const y1 = Math.min(mapSize, Math.ceil((viewSize.h - pan.y) / cell) + pad);
+    return { x0, y0, x1, y1 };
+  }, [pan.x, pan.y, viewSize.w, viewSize.h, mapSize, cell]);
+
   const grassTiles = useMemo(() => {
     const tiles = [];
-    for (let y = 0; y < mapSize; y += 1) {
-      for (let x = 0; x < mapSize; x += 1) {
-        tiles.push({ x, y, z: x + y });
+    for (let y = visibleRange.y0; y < visibleRange.y1; y += 1) {
+      for (let x = visibleRange.x0; x < visibleRange.x1; x += 1) {
+        tiles.push({ x, y });
       }
     }
-    return tiles.sort((a, b) => a.z - b.z);
-  }, [mapSize]);
+    return tiles;
+  }, [visibleRange]);
 
   const decorTiles = useMemo(() => {
     const tiles = [];
     terrainMap.forEach((kind, key) => {
       const [x, y] = key.split(',').map(Number);
-      tiles.push({ x, y, kind, z: x + y });
+      if (x >= visibleRange.x0 && x < visibleRange.x1 && y >= visibleRange.y0 && y < visibleRange.y1) {
+        tiles.push({ x, y, kind });
+      }
     });
-    return tiles.sort((a, b) => a.z - b.z);
-  }, [terrainMap]);
+    return tiles;
+  }, [terrainMap, visibleRange]);
 
   function cellFromEvent(e) {
     const rect = viewportRef.current.getBoundingClientRect();
     const clientX = e.clientX ?? e.changedTouches?.[0]?.clientX;
     const clientY = e.clientY ?? e.changedTouches?.[0]?.clientY;
-    const mx = clientX - rect.left - pan.x;
-    const my = clientY - rect.top - pan.y;
-    const ox = mapSize * (tileW / 2);
-    const gx = ((mx - ox) / (tileW / 2) + my / (tileH / 2)) / 2;
-    const gy = (my / (tileH / 2) - (mx - ox) / (tileW / 2)) / 2;
-    return { x: Math.floor(gx), y: Math.floor(gy) };
+    return {
+      x: Math.floor((clientX - rect.left - pan.x) / cell),
+      y: Math.floor((clientY - rect.top - pan.y) / cell),
+    };
   }
 
   function onPointerDown(e) {
@@ -218,14 +217,15 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
     dragRef.current = null;
   }
 
-  function focusCastle() {
-    if (!castle) { fitWholeMap(); return; }
-    setSelected(null);
-    const p = isoPos(castle.x, castle.y, mapSize, tileW, tileH);
-    setPan({
-      x: viewSize.w / 2 - p.left - tileW / 2,
-      y: viewSize.h / 2 - p.top - tileH,
-    });
+  function spriteStyle(x, y, scale = 1) {
+    const w = cell * scale;
+    const h = cell * scale;
+    return {
+      left: x * cell + (cell - w) / 2,
+      top: y * cell + cell - h + cell * 0.05,
+      width: w,
+      height: h,
+    };
   }
 
   async function sendMarch() {
@@ -272,23 +272,16 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
     }
   }
 
-  function spriteBox(x, y, scale = 1) {
-    const p = isoPos(x, y, mapSize, tileW, tileH);
-    const w = tileW * scale;
-    const h = tileW * scale * 0.9;
-    return {
-      left: p.left + (tileW - w) / 2,
-      top: p.top + tileH - h * 0.92,
-      width: w,
-      height: h,
-      zIndex: x + y,
-    };
-  }
-
+  const mapW = mapSize * cell;
+  const mapH = mapSize * cell;
   const nodes = world?.nodes || [];
   const garrisons = world?.garrisons || [];
   const marches = (world?.marches || []).map(m => interpolateMarch(m, now)).filter(Boolean);
   const myMarch = interpolateMarch(world?.myMarch, now);
+
+  const visibleNodes = nodes.filter(n =>
+    n.x >= visibleRange.x0 && n.x < visibleRange.x1 && n.y >= visibleRange.y0 && n.y < visibleRange.y1,
+  );
 
   const selectedNode = selected
     ? nodes.find(n => n.id === selected.nodeId || (n.x === selected.x && n.y === selected.y))
@@ -315,116 +308,106 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
 
       <div
         ref={viewportRef}
-        className="kingdom-viewport kingdom-viewport--iso"
+        className="kingdom-viewport"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="kingdom-fog" aria-hidden />
-        <div className="kingdom-sky-glow" aria-hidden />
-
         <div
-          className="kingdom-map-layer kingdom-map-layer--iso"
+          className="kingdom-map-layer"
           style={{ width: mapW, height: mapH, transform: `translate3d(${pan.x}px, ${pan.y}px, 0)` }}
         >
-          {grassTiles.map(t => {
-            const p = isoPos(t.x, t.y, mapSize, tileW, tileH);
-            return (
-              <div
-                key={`g-${t.x}-${t.y}`}
-                className="kingdom-iso-tile"
-                style={{ left: p.left, top: p.top, width: tileW, height: tileH, zIndex: t.z }}
-              >
-                <img src={ASSETS.grass} className="kingdom-iso-tile__img" alt="" draggable={false} />
-              </div>
-            );
-          })}
+          {grassTiles.map(t => (
+            <div
+              key={`g-${t.x}-${t.y}`}
+              className="kingdom-tile kingdom-tile--grass"
+              style={{ left: t.x * cell, top: t.y * cell, width: cell, height: cell }}
+            >
+              <img src={ASSETS.grass} className="kingdom-tile__img" alt="" draggable={false} />
+            </div>
+          ))}
 
-          {decorTiles.map(t => {
-            const scale = DECOR_SCALE[t.kind] || 1;
-            const box = spriteBox(t.x, t.y, scale);
-            return (
-              <div
-                key={`d-${t.x}-${t.y}`}
-                className={`kingdom-decor kingdom-decor--${t.kind} kingdom-decor--iso`}
-                style={box}
-              >
-                <img src={ASSETS.decor[t.kind]} className="kingdom-decor__img" alt="" draggable={false} />
-              </div>
-            );
-          })}
+          {decorTiles.map(t => (
+            <div
+              key={`d-${t.x}-${t.y}`}
+              className={`kingdom-decor kingdom-decor--${t.kind}`}
+              style={spriteStyle(t.x, t.y, DECOR_SCALE[t.kind] || 1)}
+            >
+              <img src={ASSETS.decor[t.kind]} className="kingdom-decor__img" alt="" draggable={false} />
+            </div>
+          ))}
 
-          {castle && (() => {
-            const box = spriteBox(castle.x, castle.y, CASTLE_SCALE);
-            return (
-              <div className="kingdom-castle" style={box} title="Ваш замок">
-                <img src={ASSETS.castle} className="kingdom-sprite kingdom-sprite--castle" alt="" draggable={false} />
-              </div>
-            );
-          })()}
+          {castle && (
+            <div className="kingdom-castle" style={spriteStyle(castle.x, castle.y, CASTLE_SCALE)} title="Ваш замок">
+              <img src={ASSETS.castle} className="kingdom-sprite kingdom-sprite--castle" alt="" draggable={false} />
+            </div>
+          )}
 
           <svg className="kingdom-paths" width={mapW} height={mapH}>
-            {marches.map(m => {
-              const a = isoCenter(m.fromX, m.fromY, mapSize, tileW, tileH);
-              const b = isoCenter(m.x, m.y, mapSize, tileW, tileH);
-              return <line key={m.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="kingdom-path-line" />;
-            })}
-            {myMarch && (() => {
-              const a = isoCenter(myMarch.fromX, myMarch.fromY, mapSize, tileW, tileH);
-              const b = isoCenter(myMarch.x, myMarch.y, mapSize, tileW, tileH);
-              return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="kingdom-path-line kingdom-path-line--mine" />;
-            })()}
+            {marches.map(m => (
+              <line
+                key={m.id}
+                x1={m.fromX * cell + cell / 2}
+                y1={m.fromY * cell + cell / 2}
+                x2={m.x * cell + cell / 2}
+                y2={m.y * cell + cell / 2}
+                className="kingdom-path-line"
+              />
+            ))}
+            {myMarch && (
+              <line
+                x1={myMarch.fromX * cell + cell / 2}
+                y1={myMarch.fromY * cell + cell / 2}
+                x2={myMarch.x * cell + cell / 2}
+                y2={myMarch.y * cell + cell / 2}
+                className="kingdom-path-line kingdom-path-line--mine"
+              />
+            )}
           </svg>
 
-          {selectedNode && (() => {
-            const p = isoPos(selectedNode.x, selectedNode.y, mapSize, tileW, tileH);
-            return (
-              <div
-                className="kingdom-cell--sel kingdom-cell--sel-iso"
-                style={{ left: p.left, top: p.top, width: tileW, height: tileH, zIndex: selectedNode.x + selectedNode.y + 1 }}
-              />
-            );
-          })()}
+          {selectedNode && (
+            <div
+              className="kingdom-cell--sel"
+              style={{ left: selectedNode.x * cell, top: selectedNode.y * cell, width: cell, height: cell }}
+            />
+          )}
 
-          {nodes.map(n => {
-            const box = spriteBox(n.x, n.y, MINE_SCALE);
-            return (
-              <div
-                key={n.id}
-                className={`kingdom-node ${n.isMine ? 'kingdom-node--owned' : ''} ${n.ownerId && !n.isMine ? 'kingdom-node--enemy' : ''} ${n.isMine && n.accumulated > 0 ? 'kingdom-node--ready' : ''}`}
-                style={box}
-              >
-                <img src={ASSETS.mine[n.resType] || ASSETS.mine.gold} className="kingdom-sprite kingdom-sprite--mine" alt="" draggable={false} />
-                <span className="kingdom-node__lvl">{n.level}</span>
-                {n.isMine && n.accumulated > 0 && <span className="kingdom-node__stock">+{n.accumulated}</span>}
-              </div>
-            );
-          })}
+          {visibleNodes.map(n => (
+            <div
+              key={n.id}
+              className={`kingdom-node ${n.isMine ? 'kingdom-node--owned' : ''} ${n.ownerId && !n.isMine ? 'kingdom-node--enemy' : ''} ${n.isMine && n.accumulated > 0 ? 'kingdom-node--ready' : ''}`}
+              style={spriteStyle(n.x, n.y, MINE_SCALE)}
+            >
+              <img src={ASSETS.mine[n.resType] || ASSETS.mine.gold} className="kingdom-sprite kingdom-sprite--mine" alt="" draggable={false} />
+              <span className="kingdom-node__lvl">{n.level}</span>
+              {n.isMine && n.accumulated > 0 && <span className="kingdom-node__stock">+{n.accumulated}</span>}
+            </div>
+          ))}
 
-          {garrisons.map((g, i) => {
-            const box = spriteBox(g.x, g.y, 1.0);
-            return (
-              <div key={`g-${i}`} className="kingdom-garrison" style={box}>
-                <img src={ASSETS.troop} className="kingdom-sprite kingdom-sprite--troop" alt="" draggable={false} />
-              </div>
-            );
-          })}
+          {garrisons.filter(g =>
+            g.x >= visibleRange.x0 && g.x < visibleRange.x1 && g.y >= visibleRange.y0 && g.y < visibleRange.y1,
+          ).map((g, i) => (
+            <div key={`gar-${i}`} className="kingdom-garrison" style={spriteStyle(g.x, g.y, 1.1)}>
+              <img src={ASSETS.troop} className="kingdom-sprite kingdom-sprite--troop" alt="" draggable={false} />
+            </div>
+          ))}
 
-          {marches.map(m => {
-            const c = isoCenter(m.x, m.y, mapSize, tileW, tileH);
-            const sz = tileW * 0.75;
-            return (
-              <div
-                key={`t-${m.id}`}
-                className="kingdom-troop"
-                style={{ left: c.x - sz / 2, top: c.y - sz / 2, width: sz, height: sz, zIndex: Math.round(m.x + m.y) + 50 }}
-              >
-                <img src={ASSETS.troop} className="kingdom-sprite kingdom-sprite--troop" alt="" draggable={false} />
-                <span className="kingdom-troop__timer">{fmtTime(m.msLeft)}</span>
-              </div>
-            );
-          })}
+          {marches.map(m => (
+            <div
+              key={`t-${m.id}`}
+              className="kingdom-troop"
+              style={{
+                left: m.x * cell + cell / 2 - cell * 0.45,
+                top: m.y * cell + cell / 2 - cell * 0.45,
+                width: cell * 0.9,
+                height: cell * 0.9,
+              }}
+            >
+              <img src={ASSETS.troop} className="kingdom-sprite kingdom-sprite--troop" alt="" draggable={false} />
+              <span className="kingdom-troop__timer">{fmtTime(m.msLeft)}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -444,7 +427,6 @@ export default function KingdomMap({ userId, heroes, api, onError, onUserUpdate 
         </div>
       )}
 
-      <button type="button" className="kingdom-hud-btn kingdom-hud-btn--fit" onClick={fitWholeMap} title="Вся карта">🗺️</button>
       <button type="button" className="kingdom-hud-btn kingdom-hud-btn--camp" onClick={focusCastle} title="К замку">🏰</button>
 
       {myMarch && (

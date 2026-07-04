@@ -8,10 +8,26 @@ const express = require('express');
 const cors    = require('cors');
 const fs      = require('fs');
 const path    = require('path');
+const {
+  CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
+  calcEquipStatBonus, aggregateEquipSpecials,
+} = require('./equipment-data');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Статика: иконки снаряжения и прочие /images/* (из public или из собранного dist)
+const imageDirs = [
+  path.join(__dirname, '../frontend/public/images'),
+  path.join(__dirname, '../frontend/dist/images'),
+];
+for (const dir of imageDirs) {
+  if (fs.existsSync(dir)) {
+    app.use('/images', express.static(dir));
+    break;
+  }
+}
 
 // ============================================================
 //  СПРАВОЧНИКИ
@@ -304,9 +320,12 @@ function pickTarget(attacker, enemies, focusTargetName) {
 // ── Крит и уклонение: Точность против Ловкости ──
 function resolveHit(attacker, baseDamage) {
   const acc = attacker.stats.acc || 0;
+  const specs = attacker.equipSpecials || {};
   const critChance = Math.max(0.05, Math.min(0.40, acc * 0.004));
   const isCrit = Math.random() < critChance;
-  const dmg = Math.round(baseDamage * (isCrit ? 1.8 : 1) * (0.9 + Math.random() * 0.2));
+  const critMult = 1.8 + (specs.critDamage || 0);
+  let dmg = Math.round(baseDamage * (isCrit ? critMult : 1) * (0.9 + Math.random() * 0.2));
+  if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
 }
 function checkDodge(attacker, defender) {
@@ -384,14 +403,7 @@ function loadDataFromDisk() {
     const parsed = JSON.parse(raw);
     if (parsed.users) Object.assign(users, parsed.users);
     if (parsed.guilds && guildsRef) Object.assign(guildsRef, parsed.guilds);
-    if (parsed.kingdom) {
-      kingdomWorld.nodes = parsed.kingdom.nodes || {};
-      kingdomWorld.marches = parsed.kingdom.marches || {};
-      kingdomWorld.nextMarchId = parsed.kingdom.nextMarchId || 1;
-      kingdomWorld.version = parsed.kingdom.version || 1;
-      kingdomWorld.terrain = parsed.kingdom.terrain || {};
-      kingdomWorld.garrisons = parsed.kingdom.garrisons || [];
-    }
+    // kingdom — отключено, данные карты не загружаем
 
     // ── миграция: доливаем новые поля игрокам, созданным до этого обновления ──
     Object.values(users).forEach(u => {
@@ -410,7 +422,10 @@ function loadDataFromDisk() {
       if (u.backpackSlots === undefined) u.backpackSlots = 40;
       if (u.arenaEnergy === undefined) { u.arenaEnergy = 12; u.arenaEnergyUpdatedAt = Date.now(); }
       if (u.resources.iron === undefined) u.resources.iron = 0;
-      if (!u.kingdomCity) u.kingdomCity = null;
+      if (u.resources.summonCards === undefined) u.resources.summonCards = 0;
+      if (u.summonPity === undefined) u.summonPity = 0;
+      delete u.kingdomCity;
+      normalizeEquipment(u);
 
       // Чистим "призрачные" записи героев со старых сохранений:
       // 1) дубли одного и того же героя (до появления защиты от дублирования)
@@ -452,7 +467,7 @@ function loadDataFromDisk() {
 
 function saveDataToDisk() {
   try {
-    const payload = JSON.stringify({ users, guilds: guildsRef || {}, kingdom: kingdomWorld });
+    const payload = JSON.stringify({ users, guilds: guildsRef || {} });
     fs.writeFileSync(DATA_FILE, payload, 'utf8');
   } catch (e) {
     console.error('⚠️  Не удалось сохранить game-data.json:', e.message);
@@ -609,7 +624,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
   users[userId] = {
     id: userId,
     firstName: profile.first_name || 'Герой',
-    resources: { gold:500, wood:300, stone:200, crystals:50 },
+    resources: { gold:500, wood:300, stone:200, crystals:50, summonCards:0 },
     buildings: newBuildings(),
     heroes: [],
     lastUpdate: Date.now(),
@@ -652,6 +667,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     // ── Лимит боёв на арене ──
     arenaEnergy: 12,
     arenaEnergyUpdatedAt: Date.now(),
+    summonPity: 0,
   };
   // засчитываем реферала (только у нового игрока, только один раз)
   if (refBy && users[refBy] && refBy !== userId) {
@@ -756,6 +772,7 @@ function publicState(user) {
       stone:    Math.floor(user.resources.stone),
       iron:     Math.floor(user.resources.iron || 0),
       crystals: Math.floor(user.resources.crystals),
+      summonCards: Math.floor(user.resources.summonCards || 0),
     },
     income:    calcIncome(user.buildings, user),
     buildings: user.buildings,
@@ -796,7 +813,11 @@ function publicState(user) {
     msUntilNextArenaEnergy: msUntilNextArenaEnergy(user),
     constructionQueue: user.constructionQueue || null,
     researchQueue: user.researchQueue || null,
-    kingdomCity: user.kingdomCity || null,
+    summonPity: user.summonPity || 0,
+    equipped: user.equipped || {},
+    equipmentInventory: user.equipmentInventory || [],
+    equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
+    equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
   };
 }
 
@@ -893,6 +914,7 @@ app.post('/api/init', (req, res) => {
     user: publicState(user),
     starterPulls,
     offline: showOfflinePopup ? { ...offlineGain, awaySeconds: Math.round(elapsedMs/1000) } : null,
+    equipmentCatalog: CRAFT_RECIPES.map(enrichRecipe),
   });
 });
 
@@ -959,21 +981,96 @@ app.post('/api/building/speedup', (req, res) => {
   res.json({ cost, claimed, user: publicState(user) });
 });
 
+const SUMMON_PITY_MAX = 30;
+const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
+
 app.post('/api/summon', (req, res) => {
   const { userId, count } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   applyPassiveIncome(user);
 
-  const n    = count === 10 ? 10 : 1;
-  const cost = n === 10 ? 900 : 100;
-  if (user.resources.crystals < cost) return res.status(400).json({ error: 'not enough crystals' });
+  const n = count === 10 ? 10 : 1;
+  const costs = n === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
+  const cards = user.resources.summonCards || 0;
+  let paidWith = null;
 
-  user.resources.crystals -= cost;
+  if (cards >= costs.cards) {
+    user.resources.summonCards -= costs.cards;
+    paidWith = 'card';
+  } else if (user.resources.crystals >= costs.crystals) {
+    user.resources.crystals -= costs.crystals;
+    paidWith = 'crystals';
+  } else if (cards > 0) {
+    return res.status(400).json({ error: `Нужно ${costs.cards} карт призыва или ${costs.crystals} алмазов` });
+  } else {
+    return res.status(400).json({ error: `Нужно ${costs.crystals} алмазов` });
+  }
+
   const pulls = [];
-  for (let i = 0; i < n; i++) pulls.push(addHeroToUser(user, rollHero(false)));
+  for (let i = 0; i < n; i += 1) {
+    user.summonPity = (user.summonPity || 0) + 1;
+    const forceLegendary = user.summonPity >= SUMMON_PITY_MAX;
+    const template = rollHero(false, forceLegendary ? 5 : null);
+    if (template.tier === 5) user.summonPity = 0;
+    pulls.push(addHeroToUser(user, template));
+  }
 
-  res.json({ user: publicState(user), pulls });
+  res.json({ user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 });
+});
+
+app.get('/api/equipment/catalog', (_req, res) => {
+  res.json({ recipes: CRAFT_RECIPES.map(enrichRecipe) });
+});
+
+app.post('/api/equipment/craft', (req, res) => {
+  const { userId, recipeId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  applyPassiveIncome(user);
+  normalizeEquipment(user);
+
+  const recipe = RECIPE_BY_ID[recipeId];
+  if (!recipe) return res.status(400).json({ error: 'unknown recipe' });
+
+  const maxHeroLevel = user.heroes.reduce((m, h) => Math.max(m, h.level || 1), 0);
+  if (maxHeroLevel < recipe.reqLevel) return res.status(400).json({ error: `Нужен герой ${recipe.reqLevel} уровня` });
+
+  const discount = kuznitsaDiscount(user);
+  const cost = applyCraftCost(recipe.cost, discount);
+  if (!canPayCost(user, cost)) return res.status(400).json({ error: 'not enough resources' });
+
+  payCost(user, cost);
+  if (!user.equipmentInventory.includes(recipeId)) user.equipmentInventory.push(recipeId);
+  saveDataToDisk();
+  res.json({ user: publicState(user), item: enrichRecipe(recipe), costPaid: cost });
+});
+
+app.post('/api/equipment/equip', (req, res) => {
+  const { userId, recipeId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  normalizeEquipment(user);
+
+  const recipe = RECIPE_BY_ID[recipeId];
+  if (!recipe) return res.status(400).json({ error: 'unknown recipe' });
+  if (!user.equipmentInventory.includes(recipeId)) return res.status(400).json({ error: 'item not owned' });
+
+  user.equipped[recipe.slot] = recipeId;
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
+});
+
+app.post('/api/equipment/unequip', (req, res) => {
+  const { userId, slot } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  normalizeEquipment(user);
+
+  if (!user.equipped[slot]) return res.status(400).json({ error: 'slot empty' });
+  delete user.equipped[slot];
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
 });
 
 app.post('/api/hero/levelup', (req, res) => {
@@ -1017,6 +1114,64 @@ app.post('/api/hero/skill/upgrade', (req, res) => {
   res.json({ user: publicState(user), costPaid: cost, labDiscountPct: Math.round(labDiscount*100) });
 });
 
+// ── Снаряжение лорда ──
+function normalizeEquipment(user) {
+  if (!user.equipped) user.equipped = {};
+  if (!Array.isArray(user.equipmentInventory)) user.equipmentInventory = [];
+}
+
+function getEquippedItems(user) {
+  normalizeEquipment(user);
+  const out = {};
+  Object.entries(user.equipped).forEach(([slot, id]) => {
+    if (!id) return;
+    const recipe = RECIPE_BY_ID[id];
+    if (recipe) out[slot] = enrichRecipe(recipe);
+  });
+  return out;
+}
+
+function applyEquipmentToTeam(team, user) {
+  const equipped = getEquippedItems(user);
+  const statBonus = calcEquipStatBonus(equipped);
+  const equipSpecials = aggregateEquipSpecials(equipped);
+  return team.map(f => ({
+    ...f,
+    stats: {
+      str: f.stats.str + statBonus.str,
+      int: f.stats.int + statBonus.int,
+      sta: f.stats.sta + statBonus.sta,
+      agi: f.stats.agi + statBonus.agi,
+      acc: f.stats.acc + statBonus.acc,
+    },
+    maxHp: f.maxHp + Math.round(statBonus.sta * 35),
+    equipSpecials,
+  }));
+}
+
+function kuznitsaDiscount(user) {
+  const lvl = user.buildings?.kuznitsa?.level || 1;
+  return Math.min(0.6, (lvl - 1) * 0.04);
+}
+
+function applyCraftCost(cost, discount) {
+  const out = {};
+  Object.entries(cost).forEach(([k, v]) => {
+    out[k] = Math.round(v * (1 - discount));
+  });
+  return out;
+}
+
+function canPayCost(user, cost) {
+  return Object.entries(cost).every(([k, v]) => (user.resources[k] || 0) >= v);
+}
+
+function payCost(user, cost) {
+  Object.entries(cost).forEach(([k, v]) => {
+    user.resources[k] = (user.resources[k] || 0) - v;
+  });
+}
+
 // ── Боевая симуляция ────────────────────────────────────────
 function simulateBattle(teamA, teamB, focusTargetName = null) {
   // Готовим бойцов: текущее HP, роль (по статам), кулдауны навыков, ярость
@@ -1047,7 +1202,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
     const roleMult = roleCounterMultiplier(attacker.role, target.role);
     const elemMult = elementCounterMultiplier(attacker.element, target.element);
     const counterMult = roleMult * elemMult;
-    const dmg = Math.max(1, Math.round(dmgRaw * counterMult));
+    let dmg = Math.max(1, Math.round(dmgRaw * counterMult));
+    const absorb = target.equipSpecials?.damageAbsorb || 0;
+    if (absorb > 0) dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.55, absorb))));
     target.curHp = Math.max(0, target.curHp - dmg);
 
     // Ярость: атакующий копит за собственное действие, цель — за полученный урон
@@ -1118,6 +1275,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
     const tgt = pickTarget(fighter, liveEnemies, focus);
     const { damage, isCrit } = resolveHit(fighter, base);
     pushHit(fighter, tgt, damage, isCrit, 'attack', null);
+
+    // Скорость атаки — шанс дополнительного удара
+    const atkSpd = fighter.equipSpecials?.attackSpeed || 0;
+    if (atkSpd > 0 && Math.random() < atkSpd && tgt.curHp > 0) {
+      const live2 = enemies.filter(e => e.curHp > 0);
+      if (live2.length) {
+        const tgt2 = pickTarget(fighter, live2, focus);
+        const extra = resolveHit(fighter, base * 0.75);
+        pushHit(fighter, tgt2, extra.damage, extra.isCrit, 'attack', 'Доп. удар');
+      }
+    }
   }
 
   while (aliveA().length > 0 && aliveB().length > 0 && round <= 20) {
@@ -1232,6 +1400,7 @@ app.post('/api/battle/pve', (req, res) => {
     .map(h => ({ ...h, stats:statsAtLevel(h), maxHp:heroMaxHp(h, user.buildings.kazarma.level) }));
   if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
   team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
+  team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
 
   const ctx = { worldIdx, stageIdx, isBoss: stageIdx === 9 };
@@ -1280,9 +1449,8 @@ app.post('/api/battle/pvp', (req, res) => {
     .map(h => ({ ...h, stats:statsAtLevel(h), maxHp:heroMaxHp(h, user.buildings.kazarma.level) }));
   if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
   team = applyBuildingCombatBonus(team, user.buildings, true, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
+  team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
-
-  const opponents = Object.values(users).filter(u => u.id !== userId && u.heroes.length > 0);
   let enemyTeam, opponentName;
 
   if (opponents.length > 0) {
@@ -1291,6 +1459,7 @@ app.post('/api/battle/pvp', (req, res) => {
       ...h, stats:statsAtLevel(h), maxHp:heroMaxHp(h, opp.buildings.kazarma.level),
     }));
     enemyTeam = applyBuildingCombatBonus(enemyTeam, opp.buildings, true, getResearchEffect(opp, 'combat_power'), getVipTier(opp).bonusCombat, { defense: getResearchEffect(opp,'defense'), precision: getResearchEffect(opp,'precision'), evasion: getResearchEffect(opp,'evasion') });
+    enemyTeam = applyEquipmentToTeam(enemyTeam, opp);
     opponentName = opp.firstName || 'Соперник';
   } else {
     enemyTeam    = team.map((h,i) => ({
@@ -1485,7 +1654,7 @@ app.post('/api/guild/boss/attack', (req, res) => {
     .map(h => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, user.buildings.kazarma.level) }));
   if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
   const buffedTeam = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  const buffedTeamSyn = applySquadSynergy(buffedTeam);
+  const buffedTeamSyn = applySquadSynergy(applyEquipmentToTeam(buffedTeam, user));
 
   const boss = guild.boss;
   const bossTeam = [{
@@ -1865,7 +2034,7 @@ app.post('/api/territory/attack', (req, res) => {
     .map(h => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, user.buildings.kazarma.level) }));
   if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
   const buffed = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  const buffedSyn = applySquadSynergy(buffed);
+  const buffedSyn = applySquadSynergy(applyEquipmentToTeam(buffed, user));
 
   const guardTier = slotIndex + 1;
   const type = TERRITORY_TYPES[resType];
@@ -1970,6 +2139,27 @@ app.post('/api/shop/buy-crystals', (req, res) => {
   res.json({ finalCost, user: publicState(user) });
 });
 
+app.post('/api/shop/buy-pack', (req, res) => {
+  const { userId, goldCost, give = {} } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  applyPassiveIncome(user);
+
+  const cost = Math.round(Number(goldCost) || 0);
+  if (cost <= 0) return res.status(400).json({ error: 'invalid cost' });
+  if (user.resources.gold < cost) return res.status(400).json({ error: 'not enough gold' });
+
+  user.resources.gold -= cost;
+  if (give.summonCards) user.resources.summonCards = (user.resources.summonCards || 0) + give.summonCards;
+  if (give.wood) user.resources.wood += give.wood;
+  if (give.stone) user.resources.stone += give.stone;
+  if (give.gold) user.resources.gold += give.gold;
+  if (give.crystals) user.resources.crystals += give.crystals;
+
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
+});
+
 app.get('/api/vip/status/:userId', (req, res) => {
   const user = users[req.params.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -2019,6 +2209,7 @@ app.post('/api/tower/fight', (req, res) => {
   if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
   team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
     { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
+  team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
 
   const ctx = { floor, isBoss: floor % 10 === 0 };
@@ -2262,6 +2453,7 @@ app.post('/api/battle/waves', (req, res) => {
   if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
   team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
     { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
+  team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
 
   const avg = team.reduce((s,h) => s+h.level, 0) / team.length;
@@ -2296,14 +2488,16 @@ app.post('/api/battle/waves', (req, res) => {
 });
 
 // ============================================================
-//  КОРОЛЕВСТВО — изометрическая карта, замок внизу-слева, 48 шахт
+//  КОРОЛЕВСТВО — временно отключено (в разработке)
 // ============================================================
-const KINGDOM_SIZE = 20;
-const KINGDOM_MAP_VERSION = 5;
-const MARCH_MS_PER_CELL = 1200;
+const KINGDOM_ENABLED = false;
+
+const KINGDOM_SIZE = 22;
+const KINGDOM_MAP_VERSION = 7;
+const MARCH_MS_PER_CELL = 1500;
 const KINGDOM_MINE_COUNT = 48;
-const CASTLE_X = 1;
-const CASTLE_Y = KINGDOM_SIZE - 2;
+const CASTLE_X = Math.floor(KINGDOM_SIZE / 2);
+const CASTLE_Y = KINGDOM_SIZE - 3;
 
 const KINGDOM_MINE_TYPES = ['gold', 'stone', 'wood', 'iron'];
 
@@ -2372,12 +2566,19 @@ function carveDiagonalRiver(grid) {
   }
 }
 
+function kingdomInBounds(x, y) {
+  return x >= 0 && x < KINGDOM_SIZE && y >= 0 && y < KINGDOM_SIZE;
+}
+
 function carveRoad(grid, x0, y0, x1, y1) {
   let x = x0;
   let y = y0;
+  x1 = Math.min(KINGDOM_SIZE - 1, Math.max(0, x1));
+  y1 = Math.min(KINGDOM_SIZE - 1, Math.max(0, y1));
   let guard = 0;
   while ((x !== x1 || y !== y1) && guard < KINGDOM_SIZE * 4) {
     guard += 1;
+    if (!kingdomInBounds(x, y)) break;
     if (grid[y][x] === 'river') grid[y][x] = 'bridge';
     else if (grid[y][x] === 'grass' || grid[y][x] === 'forest') grid[y][x] = 'road';
     if (x < x1) x += 1;
@@ -2385,8 +2586,10 @@ function carveRoad(grid, x0, y0, x1, y1) {
     else if (y < y1) y += 1;
     else if (y > y1) y -= 1;
   }
-  if (grid[y][x] === 'river') grid[y][x] = 'bridge';
-  else if (grid[y][x] !== 'mountain') grid[y][x] = 'road';
+  if (kingdomInBounds(x, y)) {
+    if (grid[y][x] === 'river') grid[y][x] = 'bridge';
+    else if (grid[y][x] !== 'mountain') grid[y][x] = 'road';
+  }
 }
 
 function generateKingdomTerrain() {
@@ -2394,19 +2597,29 @@ function generateKingdomTerrain() {
   kingdomWorld.garrisons = [];
   const grid = Array.from({ length: KINGDOM_SIZE }, () => Array(KINGDOM_SIZE).fill('grass'));
 
-  for (let x = 0; x < KINGDOM_SIZE; x += 1) {
-    growTerrainCluster(grid, 'mountain', x, 0, 2, 3 + Math.floor(kingdomRnd() * 3));
-    growTerrainCluster(grid, 'mountain', KINGDOM_SIZE - 1, x, 2, 3 + Math.floor(kingdomRnd() * 3));
+  for (let x = 2; x < KINGDOM_SIZE - 2; x += 4) {
+    growTerrainCluster(grid, 'mountain', x, 1, 2, 4 + Math.floor(kingdomRnd() * 3));
+    growTerrainCluster(grid, 'mountain', KINGDOM_SIZE - 2, x, 2, 4 + Math.floor(kingdomRnd() * 3));
   }
 
-  carveDiagonalRiver(grid);
+  let rx = 3;
+  let ry = 4;
+  for (let i = 0; i < KINGDOM_SIZE * 2; i += 1) {
+    if (rx < 2 || rx >= KINGDOM_SIZE - 2 || ry < 2 || ry >= KINGDOM_SIZE - 2) break;
+    setTerrain(grid, rx, ry, 'river');
+    rx += 1;
+    if (kingdomRnd() < 0.4) ry += 1;
+  }
 
-  const forestSpots = [[5, 8], [12, 5], [15, 12], [8, 14], [14, 8], [6, 12], [16, 6], [10, 16]];
+  const forestSpots = [
+    [5, 8], [10, 6], [16, 7], [18, 11], [7, 14], [13, 16], [19, 17],
+    [8, 11], [14, 10], [17, 14], [11, 18], [19, 8],
+  ];
   forestSpots.forEach(([fx, fy]) => {
-    if (grid[fy][fx] === 'grass') growTerrainCluster(grid, 'forest', fx, fy, 3, 4 + Math.floor(kingdomRnd() * 4));
+    if (grid[fy]?.[fx] === 'grass') growTerrainCluster(grid, 'forest', fx, fy, 3, 3 + Math.floor(kingdomRnd() * 3));
   });
 
-  const roadTargets = [[6, 14], [10, 10], [14, 6], [16, 12], [8, 8], [12, 15]];
+  const roadTargets = [[8, 17], [14, 13], [18, 10], [19, 15], [10, 7], [17, 18], [20, 12]];
   roadTargets.forEach(([tx, ty]) => carveRoad(grid, CASTLE_X, CASTLE_Y, tx, ty));
 
   for (let y = 0; y < KINGDOM_SIZE; y += 1) {
@@ -2416,9 +2629,7 @@ function generateKingdomTerrain() {
   }
 
   kingdomWorld.garrisons = [
-    { x: 8, y: 12 },
-    { x: 13, y: 9 },
-    { x: 16, y: 14 },
+    { x: 10, y: 15 }, { x: 16, y: 12 }, { x: 19, y: 16 }, { x: 12, y: 18 },
   ];
 }
 
@@ -2428,11 +2639,10 @@ function scatterKingdomMines() {
     for (let x = 0; x < KINGDOM_SIZE; x += 1) {
       if (Math.abs(x - CASTLE_X) + Math.abs(y - CASTLE_Y) < 2) continue;
       if (!kingdomTerrainWalkable(x, y)) continue;
-      const dist = Math.hypot(x - CASTLE_X, y - CASTLE_Y);
-      candidates.push({ x, y, weight: 1 / (1 + dist * 0.14) + kingdomRnd() * 0.25 });
+      candidates.push({ x, y });
     }
   }
-  candidates.sort((a, b) => b.weight - a.weight);
+  candidates.sort(() => kingdomRnd() - 0.5);
 
   const levels = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7];
   const placed = [];
@@ -2456,7 +2666,7 @@ function scatterKingdomMines() {
     mi += 1;
   }
 
-  for (let minDist = 2; minDist >= 1 && mi < KINGDOM_MINE_COUNT; minDist -= 1) {
+  for (let minDist = 3; minDist >= 2 && mi < KINGDOM_MINE_COUNT; minDist -= 1) {
     for (const c of candidates) {
       if (mi >= KINGDOM_MINE_COUNT) break;
       if (placed.some(p => p.x === c.x && p.y === c.y)) continue;
@@ -2545,6 +2755,7 @@ function runKingdomGuardBattle(user, heroUids, node) {
   if (!team.length) return { winner: 'B', captured: false };
   team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
     { defense: getResearchEffect(user, 'defense'), precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'), evasion: getResearchEffect(user, 'evasion') });
+  team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
 
   const guardTier = node.level || 1;
@@ -2605,13 +2816,13 @@ function resolveKingdomMarch(march) {
   if (!atkTeam.length) return { ok: true, message: 'no_heroes' };
   atkTeam = applyBuildingCombatBonus(atkTeam, user.buildings, true, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
     { defense: getResearchEffect(user, 'defense'), precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'), evasion: getResearchEffect(user, 'evasion') });
-  atkTeam = applySquadSynergy(atkTeam);
+  atkTeam = applySquadSynergy(applyEquipmentToTeam(atkTeam, user));
 
   const defHeroes = defender.heroes.slice(0, 3);
   let defTeam = defHeroes.map(h => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, defender.buildings.kazarma.level) }));
   defTeam = applyBuildingCombatBonus(defTeam, defender.buildings, true, getResearchEffect(defender, 'combat_power'), getVipTier(defender).bonusCombat,
     { defense: getResearchEffect(defender, 'defense'), precision: getResearchEffect(defender, 'precision') + getAmuletEffect(defender, 'seal_piercing'), evasion: getResearchEffect(defender, 'evasion') });
-  defTeam = applySquadSynergy(defTeam);
+  defTeam = applySquadSynergy(applyEquipmentToTeam(defTeam, defender));
 
   const result = simulateBattle(atkTeam, defTeam);
   applyBattleDmg(user, march.heroUids);
@@ -2720,6 +2931,7 @@ function buildKingdomViewPayload(userId) {
 }
 
 app.get('/api/kingdom/view', (req, res) => {
+  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
   processKingdomMarches();
   const { userId } = req.query;
   if (!users[userId]) return res.status(404).json({ error: 'not found' });
@@ -2728,6 +2940,7 @@ app.get('/api/kingdom/view', (req, res) => {
 });
 
 app.get('/api/kingdom/stream', (req, res) => {
+  if (!KINGDOM_ENABLED) return res.status(503).end();
   const { userId } = req.query;
   if (!users[userId]) return res.status(404).end();
 
@@ -2748,6 +2961,7 @@ app.get('/api/kingdom/stream', (req, res) => {
 });
 
 app.post('/api/kingdom/collect', (req, res) => {
+  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
   processKingdomMarches();
   const { userId, nodeId } = req.body;
   const user = users[userId];
@@ -2768,6 +2982,7 @@ app.post('/api/kingdom/collect', (req, res) => {
 });
 
 app.post('/api/kingdom/collect-all', (req, res) => {
+  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
   processKingdomMarches();
   const { userId } = req.body;
   const user = users[userId];
@@ -2789,6 +3004,7 @@ app.post('/api/kingdom/collect-all', (req, res) => {
 });
 
 app.post('/api/kingdom/march', (req, res) => {
+  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
   processKingdomMarches();
   const { userId, toX, toY, heroUids = [] } = req.body;
   const user = users[userId];
@@ -2857,6 +3073,7 @@ app.post('/api/kingdom/march', (req, res) => {
 });
 
 app.post('/api/kingdom/goto', (req, res) => {
+  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
   const { userId, x, y } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -2873,12 +3090,14 @@ const PORT = process.env.PORT || 3001;
 
 // ── Загружаем сохранённый прогресс перед стартом сервера ──
 loadDataFromDisk();
-rebuildKingdomMapIfNeeded();
-Object.values(users).forEach(u => ensureKingdomCamp(u));
+if (KINGDOM_ENABLED) {
+  rebuildKingdomMapIfNeeded();
+  Object.values(users).forEach(u => ensureKingdomCamp(u));
+}
 
 // ── Автосохранение каждые 15 секунд, пока сервер работает ──
 setInterval(saveDataToDisk, 15000);
-setInterval(processKingdomMarches, 2000);
+if (KINGDOM_ENABLED) setInterval(processKingdomMarches, 2000);
 
 // ── Сохраняем прогресс перед остановкой сервера (Ctrl+C, перезапуск и т.д.) ──
 function gracefulShutdown() {

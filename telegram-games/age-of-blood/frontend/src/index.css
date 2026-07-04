@@ -49,17 +49,7 @@ html, body, #root {
   background: transparent;
 }
 
-.loading-screen {
-  height: 100vh;
-  height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'Cinzel', serif;
-  color: var(--gold);
-  letter-spacing: 1px;
-  background: radial-gradient(ellipse at 50% 30%, #1e0808, #080404);
-}
+/* базовый .loading-screen — см. блок «Улучшенный загрузочный экран» ниже */
 
 /* ============================================================
    ВЕРХНЯЯ ПАНЕЛЬ: Лорд + опыт + ресурсы + поход
@@ -417,6 +407,17 @@ html, body, #root {
   padding-bottom: calc(86px + env(safe-area-inset-bottom));
   overflow: hidden;
   background: #0a0608;
+}
+.content-area--altar {
+  padding: 0;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  overflow: hidden;
+  background: #080404;
+}
+.content-area--altar .global-error {
+  position: relative;
+  z-index: 5;
+  margin: 8px 12px 0;
 }
 .content-area--battle {
   padding: 0 !important;
@@ -1862,8 +1863,249 @@ html, body, #root {
 
 
 /* ============================================================
-   Алтарь
+   Алтарь — экран призыва (RoK-style)
    ============================================================ */
+.altar-screen {
+  position: relative;
+  min-height: calc(100dvh - 72px - env(safe-area-inset-bottom));
+  margin: 0;
+  overflow: hidden;
+  border-radius: 0;
+}
+.altar-screen--reveal {
+  min-height: calc(100dvh - 80px);
+  margin: 0;
+}
+.altar-screen__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 90% 50% at 50% 28%, rgba(80, 20, 30, 0.35) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 40% at 50% 100%, rgba(20, 8, 12, 0.9) 0%, transparent 60%),
+    linear-gradient(180deg, #120808 0%, #080404 45%, #030202 100%);
+}
+.altar-portrait {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 18px 0;
+  min-height: 0;
+}
+.altar-portrait__frame {
+  position: relative;
+  width: min(100%, 320px);
+  max-height: min(52vh, 420px);
+  aspect-ratio: 3 / 4;
+  padding: 3px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #e8c860 0%, #8a5a18 35%, #c9a227 65%, #5a3a10 100%);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 220, 140, 0.15),
+    inset 0 1px 0 rgba(255, 240, 200, 0.25);
+}
+.altar-portrait__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 12%;
+  border-radius: 15px;
+  background: #1a0a10;
+}
+.altar-portrait__shine {
+  position: absolute;
+  inset: 3px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 42%, transparent 100%);
+  pointer-events: none;
+}
+.altar-screen__content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 72px - env(safe-area-inset-bottom));
+  padding: 8px 12px 24px;
+}
+.altar-screen__header {
+  display: grid;
+  grid-template-columns: 36px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 10px;
+}
+.altar-screen__back {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  background: rgba(8, 12, 24, 0.75);
+  color: var(--gold-bright);
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.altar-screen__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 17px;
+  color: #f5e6c8;
+  letter-spacing: 0.5px;
+}
+.altar-screen__wallet {
+  display: flex;
+  gap: 6px;
+}
+.altar-wallet-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: rgba(8, 12, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+.altar-wallet-chip img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.help-btn--on-dark {
+  background: rgba(8, 12, 24, 0.92) !important;
+  border: 1.5px solid rgba(246, 205, 95, 0.85) !important;
+  color: #f6cd5f !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.65), 0 0 10px rgba(246, 205, 95, 0.2) !important;
+}
+.altar-tabs--compact {
+  margin: 0 0 12px;
+  align-self: center;
+}
+.altar-pity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0 4px;
+}
+.altar-pity__bar {
+  flex: 1;
+  position: relative;
+  height: 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  overflow: visible;
+}
+.altar-pity__fill {
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #7a0a0a, #c0392b, #ff8a65);
+  box-shadow: 0 0 10px rgba(192, 57, 43, 0.6);
+  transition: width 0.35s ease;
+}
+.altar-pity__chest {
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  filter: drop-shadow(0 0 6px rgba(246, 205, 95, 0.5));
+}
+.altar-pity__label {
+  font-size: 12px;
+  color: var(--gold);
+  font-family: 'Cinzel', serif;
+  min-width: 36px;
+  text-align: right;
+}
+.altar-guarantee {
+  text-align: center;
+  margin: 14px 0 18px;
+  padding: 0 8px;
+}
+.altar-guarantee__main {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f5e6c8;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.altar-guarantee__main b { color: var(--gold-bright); }
+.altar-guarantee__sub {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(245, 230, 200, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+.altar-summon-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: auto;
+}
+.altar-summon-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: linear-gradient(165deg, rgba(32, 72, 88, 0.95), rgba(18, 40, 52, 0.98));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  color: #e8f4f8;
+  font-family: 'Cinzel', serif;
+}
+.altar-summon-btn--multi {
+  background: linear-gradient(165deg, rgba(92, 58, 18, 0.96), rgba(48, 28, 8, 0.98));
+  border-color: rgba(246, 205, 95, 0.45);
+  color: #ffe9b0;
+}
+.altar-summon-btn--disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.altar-summon-btn__label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.altar-summon-btn__cost {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  opacity: 0.92;
+}
+.altar-summon-btn__icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.altar-summon-btn__gem {
+  font-size: 16px;
+  line-height: 1;
+}
+.altar-codex-wrap {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding-bottom: 16px;
+  background: rgba(8, 6, 10, 0.72);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .altar-desc { color: var(--text-dim); font-size: 13px; text-align: center; margin: 6px 0 16px; }
 .altar-panel-bg-wrap { position: relative; overflow: hidden; }
 .altar-panel-bg {
@@ -2446,21 +2688,22 @@ html, body, #root {
 
 /* Фоновая фотография экрана загрузки */
 .intro-bg-photo {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   object-fit: cover;
-  object-position: center;
-  opacity: 0.55;
+  object-position: center center;
+  pointer-events: none;
 }
 .intro-screen::after {
   content: '';
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 0;
-  background: linear-gradient(180deg, rgba(8,4,4,0.35) 0%, rgba(8,4,4,0.55) 50%, rgba(8,4,4,0.85) 100%);
+  background: linear-gradient(180deg, rgba(8,4,4,0.2) 0%, rgba(8,4,4,0.4) 50%, rgba(8,4,4,0.78) 100%);
   pointer-events: none;
 }
 .intro-screen > * { position: relative; z-index: 1; }
@@ -2719,15 +2962,42 @@ html, body, #root {
   z-index: 9999;
   height: 100vh;
   height: 100dvh;
-  background: radial-gradient(ellipse at 50% 30%, #1e0808, #080404);
+  background: #080404;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 16px;
   padding: 20px;
+  overflow: hidden;
+}
+.loading-screen__bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+}
+.loading-screen::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 4, 4, 0.25) 0%,
+    rgba(8, 4, 4, 0.45) 55%,
+    rgba(8, 4, 4, 0.82) 100%
+  );
+  pointer-events: none;
 }
 .loading-screen__panel {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3061,8 +3331,59 @@ html, body, #root {
   border-radius:12px;
   padding:10px 12px;
 }
+.forge-card-thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.35);
+}
+.forge-card-legendary .forge-card-thumb {
+  border-color: rgba(192, 57, 43, 0.75);
+  box-shadow: 0 0 14px rgba(192, 57, 43, 0.35), inset 0 0 8px rgba(255, 120, 80, 0.15);
+}
+.forge-card-epic .forge-card-thumb {
+  border-color: rgba(246, 205, 95, 0.75);
+  box-shadow: 0 0 10px rgba(246, 205, 95, 0.35);
+}
+.forge-card-rare .forge-card-thumb {
+  border-color: rgba(90, 167, 224, 0.55);
+}
+.forge-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: radial-gradient(circle at center, rgba(40, 48, 72, 0.55), rgba(6, 8, 14, 0.85));
+}
+.forge-card-icon-fallback {
+  display: none;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+}
+.forge-card-special {
+  margin: 4px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ff9a65;
+  text-shadow: 0 0 8px rgba(192, 57, 43, 0.35);
+}
+.profile-equip-bonus--special {
+  border-color: rgba(192, 57, 43, 0.45);
+  background: rgba(192, 57, 43, 0.08);
+}
+.profile-bonus-chip--legend {
+  border-color: rgba(192, 57, 43, 0.55);
+  color: #ffb08a;
+}
 .forge-card-legendary { border-color:#c0392b; }
-.forge-card-epic      { border-color:#b27cff; }
+.forge-card-epic      { border-color:#f6cd5f; }
 .forge-card-rare      { border-color:#5aa7e0; }
 .forge-card-common    { border-color:var(--border-gold); }
 
@@ -4642,8 +4963,8 @@ html, body, #root {
 .help-btn:active { transform: scale(0.92); }
 
 .help-modal-overlay {
-  position: fixed; inset: 0; z-index: 200;
-  background: rgba(0,0,0,0.65);
+  position: fixed; inset: 0; z-index: 3000;
+  background: rgba(0,0,0,0.78);
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
   animation: form-rise .2s ease-out;
@@ -4651,11 +4972,11 @@ html, body, #root {
 .help-modal {
   position: relative;
   width: 100%; max-width: 340px;
-  background: linear-gradient(160deg, #1d140d, #120c08);
+  background: linear-gradient(160deg, #1a1210, #0c0806);
   border: 1px solid var(--gold-bright);
   border-radius: 16px;
   padding: 20px 18px 18px;
-  box-shadow: 0 0 30px rgba(0,0,0,0.6);
+  box-shadow: 0 0 40px rgba(0,0,0,0.85), 0 0 0 1px rgba(246,205,95,0.15);
 }
 .help-modal-close {
   position: absolute; top: 10px; right: 12px;

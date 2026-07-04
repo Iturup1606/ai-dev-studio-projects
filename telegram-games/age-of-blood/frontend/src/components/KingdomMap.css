@@ -1,103 +1,18 @@
 .kingdom-map-screen {
-  position: relative;
   flex: 1 1 0%;
   min-height: 0;
+}
+
+.kingdom-viewport {
+  flex: 1 1 0%;
+  min-height: 200px;
   width: 100%;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(180deg, #7eb8e8 0%, #5a9a4a 38%, #4a8838 100%);
-}
-
-.kingdom-viewport--iso {
-  background: transparent;
-}
-
-.kingdom-sky-glow {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 210, 140, 0.22) 0%, transparent 35%);
-}
-
-.kingdom-fog {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 85% 70% at 50% 45%, transparent 42%, rgba(18, 28, 38, 0.55) 100%),
-    linear-gradient(180deg, rgba(20, 30, 40, 0.15) 0%, transparent 18%, transparent 78%, rgba(20, 30, 40, 0.35) 100%);
-}
-
-.kingdom-map-layer--iso {
-  filter: saturate(1.12) brightness(1.04) contrast(1.02);
-}
-
-.kingdom-iso-tile {
-  position: absolute;
-  pointer-events: none;
-}
-
-.kingdom-iso-tile__img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: fill;
-  pointer-events: none;
-}
-
-.kingdom-cell--sel-iso {
-  position: absolute;
-  pointer-events: none;
-  box-sizing: border-box;
-  border: 2px solid rgba(255, 220, 100, 0.9);
-  background: rgba(255, 220, 100, 0.15);
-  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
-}
-
-.kingdom-decor--iso,
-.kingdom-node,
-.kingdom-castle,
-.kingdom-garrison,
-.kingdom-troop {
-  position: absolute;
-}
-
-.kingdom-castle {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.kingdom-sprite--castle {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: bottom center;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
-}
-
-.kingdom-garrison {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  pointer-events: none;
-  opacity: 0.92;
-}
-
-.kingdom-decor--bridge {
-  z-index: 4;
-}
-
-.kingdom-decor--road {
-  z-index: 1;
-}
-
-.kingdom-decor--river {
-  z-index: 2;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  position: relative;
+  background: #5a9a4a url('/images/kingdom/kingdom-tile-grass.png') center / 128px 128px repeat;
 }
 
 .kingdom-loading {
@@ -141,18 +56,6 @@
   background: linear-gradient(180deg, #e8b94d, #b9892b);
   color: #2a1c08;
   font-weight: 700;
-}
-
-.kingdom-viewport {
-  flex: 1 1 0%;
-  min-height: 200px;
-  width: 100%;
-  overflow: hidden;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-  position: relative;
-  background: #5a9a4a url('/images/kingdom/kingdom-tile-grass.png') center / 128px 128px repeat;
 }
 
 .kingdom-viewport:active {
@@ -355,6 +258,42 @@
 .kingdom-troop__timer {
   bottom: -18px;
   color: #6fcf97;
+}
+
+.kingdom-camp,
+.kingdom-castle {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.kingdom-garrison {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.kingdom-sprite--castle {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.45));
+}
+
+.kingdom-decor--bridge {
+  z-index: 4;
+}
+
+.kingdom-decor--road {
+  z-index: 1;
 }
 
 .kingdom-node--enemy .kingdom-sprite {
@@ -673,11 +612,15 @@
   display: flex !important;
   flex-direction: column !important;
   min-height: 0;
-  background: linear-gradient(180deg, #7eb8e8 0%, #5a9a4a 40%) !important;
+  background: #5a9a4a !important;
 }
 
 .content-area--kingdom .tab-back-bar {
-  display: none;
+  display: flex;
+  flex-shrink: 0;
+  padding: 6px 12px 0;
+  position: relative;
+  z-index: 12;
 }
 
 .app--kingdom .scene-bg {
