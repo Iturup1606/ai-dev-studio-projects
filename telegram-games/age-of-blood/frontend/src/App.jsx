@@ -804,7 +804,7 @@ const HERO_LOCAL = Object.fromEntries(
   ])
 );
 
-const API_URL = import.meta.env.VITE_API_URL || '';
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 // ЗАМЕНИ на юзернейм своего бота в BotFather (без @), нужно для кнопки "Пригласи друга"
 const TELEGRAM_BOT_USERNAME = 'your_bot_username';
