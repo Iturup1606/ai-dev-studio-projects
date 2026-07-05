@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+/**
+ * Smoke-тест API после деплоя (этап 1).
+ * Использование:
+ *   npm run smoke:api
+ *   API_URL=https://your-app.vercel.app npm run smoke:api
+ */
+import { createRequire } from 'module';
+
+const require = createRequire(import.meta.url);
+const { CRITICAL_API_ROUTES } = require('../backend/api-routes-manifest.js');
+
+const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
+const smokeUserId = `smoke_${Date.now()}`;
+
+async function request(route) {
+  const path = route.path.replace(/__SMOKE_USER__/g, smokeUserId);
+  const url = `${BASE}${path}`;
+  const opts = { method: route.method, headers: { 'Content-Type': 'application/json' } };
+  if (route.body) {
+    opts.body = JSON.stringify(
+      JSON.parse(JSON.stringify(route.body).replace(/__SMOKE_USER__/g, smokeUserId)),
+    );
+  }
+  const res = await fetch(url, opts);
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* ignore */ }
+  return { status: res.status, json, text: text.slice(0, 200) };
+}
+
+async function main() {
+  console.log(`\n🔍 Smoke API: ${BASE}\n`);
+
+  const health = await fetch(`${BASE}/api/health`).then((r) => r.json());
+  console.log('Health:', health.ok ? '✅' : '❌', JSON.stringify(health.storage || {}, null, 0));
+  if (!health.ok && process.env.REQUIRE_HEALTH_OK === '1') {
+    console.error('Health check failed — на Vercel подключите KV (см. DEPLOY.md)');
+    process.exit(1);
+  }
+
+  let failed = 0;
+  for (const route of CRITICAL_API_ROUTES) {
+    if (route.path === '/api/health' || route.path === '/api/health/routes') continue;
+    try {
+      const { status } = await request(route);
+      const expect = route.expectStatus || [200];
+      const pass = expect.includes(status) && status !== 404;
+      console.log(`${pass ? '✅' : '❌'} ${route.method} ${route.path} → ${status}`);
+      if (!pass) failed += 1;
+    } catch (e) {
+      console.log(`❌ ${route.method} ${route.path} → ERROR: ${e.message}`);
+      failed += 1;
+    }
+  }
+
+  console.log(failed === 0 ? '\n✅ Все маршруты прошли smoke-тест\n' : `\n❌ Ошибок: ${failed}\n`);
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -1,0 +1,202 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { api } from '../utils/api';
+import { shortenAddress, explorerTxUrl, explorerAddressUrl } from '../utils/solanaWallet';
+import { useSolanaWallet } from '../hooks/useSolanaWallet';
+import './Web3TokenPanel.css';
+
+/**
+ * Web3 / SPL-token block in player profile.
+ */
+export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
+  const {
+    config,
+    loading,
+    busy,
+    error,
+    wallet,
+    connected,
+    symbol,
+    handleClaim,
+    refreshBalance,
+  } = useSolanaWallet(userId, solana, onUserUpdate);
+
+  const [history, setHistory] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const data = await api(`/api/token/history?userId=${encodeURIComponent(userId)}`);
+      setHistory(data);
+    } catch (e) {
+      /* ignore */
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (showHistory && !history) loadHistory();
+  }, [showHistory, history, loadHistory]);
+
+  if (loading) {
+    return (
+      <section className="web3-panel web3-panel--loading">
+        <p className="web3-panel__hint">Загрузка Web3…</p>
+      </section>
+    );
+  }
+
+  if (!config?.enabled) {
+    return (
+      <section className="web3-panel">
+        <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+        <p className="web3-panel__hint">
+          Solana-токен ещё не настроен на сервере. Добавьте <code>SOLANA_TOKEN_MINT</code> в переменные окружения (devnet для тестов).
+        </p>
+      </section>
+    );
+  }
+
+  const network = config.network || 'devnet';
+  const isMainnet = config.isMainnet || network === 'mainnet-beta';
+
+  const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {
+    const cat = r.category || 'other';
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(r);
+    return acc;
+  }, {});
+
+  const categoryLabels = {
+    season: '🏆 Сезон арены',
+    pvp: '⚔️ PvP',
+    daily: '📅 Ежедневно',
+    pve: '👹 PvE',
+    guild: '🛡️ Гильдия',
+    achievement: '✨ Достижения',
+    leaderboard: '🥇 Рейтинг',
+    other: '🎁 Прочее',
+  };
+
+  return (
+    <section className="web3-panel" id="profile-web3">
+      <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+      <p className="web3-panel__sub">
+        {config.tokenName || 'Age of Blood'} ·{' '}
+        <span className={`web3-panel__network${isMainnet ? ' web3-panel__network--mainnet' : ''}`}>
+          {network}
+        </span>
+      </p>
+
+      {isMainnet && (
+        <p className="web3-panel__mainnet-banner">
+          Mainnet — реальные токены. Проверяйте адрес кошелька перед claim.
+        </p>
+      )}
+
+      {config.productionReady === false && config.enabled && (
+        <p className="web3-panel__warn">
+          Production не готов: проверьте treasury и env на сервере.
+        </p>
+      )}
+
+      {!connected ? (
+        <p className="web3-panel__hint">
+          Подключите кошелёк кнопкой <strong>«Кошелёк»</strong> в правом верхнем углу главной страницы.
+        </p>
+      ) : (
+        <div className="web3-panel__connected">
+          <div className="web3-panel__balance-card">
+            <span className="web3-panel__balance-label">Баланс {symbol}</span>
+            <span className="web3-panel__balance-val">{wallet.tokenBalanceCached ?? '0'}</span>
+            <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={refreshBalance}>
+              ↻ Обновить
+            </button>
+          </div>
+          <div className="web3-panel__wallet-row">
+            <span className="web3-panel__wallet-label">Кошелёк</span>
+            <a
+              className="web3-panel__wallet-addr"
+              href={explorerAddressUrl(wallet.walletAddress, network)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {shortenAddress(wallet.walletAddress, 6)}
+            </a>
+          </div>
+          <p className="web3-panel__cap">
+            Лимит на сегодня: {wallet.dailyClaimedTotal ?? 0} / {wallet.dailyClaimCap ?? 200} {symbol}
+          </p>
+        </div>
+      )}
+
+      {connected && (wallet.rewards || []).length > 0 && (
+        <div className="web3-panel__rewards">
+          <h4 className="web3-panel__rewards-title">Награды токеном</h4>
+          {Object.entries(rewardsByCategory).map(([cat, items]) => (
+            <div key={cat} className="web3-panel__reward-group">
+              <p className="web3-panel__reward-group-title">{categoryLabels[cat] || cat}</p>
+              <ul className="web3-panel__reward-list">
+                {items.map((r) => (
+                  <li key={r.id} className={`web3-panel__reward${r.claimable ? ' web3-panel__reward--ready' : ''}`}>
+                    <div className="web3-panel__reward-info">
+                      <strong>{r.title}</strong>
+                      <span className="web3-panel__reward-desc">{r.description}</span>
+                      {!r.claimable && r.reason && (
+                        <span className="web3-panel__reward-reason">{r.reason}</span>
+                      )}
+                    </div>
+                    <div className="web3-panel__reward-action">
+                      <span className="web3-panel__reward-amount">+{r.amount} {symbol}</span>
+                      <button
+                        type="button"
+                        className="web3-panel__btn web3-panel__btn--claim"
+                        disabled={busy || !r.claimable}
+                        onClick={() => handleClaim(r.id)}
+                      >
+                        {(r.once || r.perSeason) && r.claimedCount > 0 ? 'Получено' : 'Claim'}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button
+        type="button"
+        className="web3-panel__btn web3-panel__btn--ghost web3-panel__history-toggle"
+        onClick={() => setShowHistory((v) => !v)}
+      >
+        {showHistory ? 'Скрыть историю' : 'История наград и транзакций'}
+      </button>
+
+      {showHistory && history && (
+        <div className="web3-panel__history">
+          {(history.rewardHistory || []).length === 0 ? (
+            <p className="web3-panel__hint">Пока нет начислений</p>
+          ) : (
+            <ul>
+              {history.rewardHistory.map((h) => (
+                <li key={h.id}>
+                  +{h.amount} {symbol} · {new Date(h.at).toLocaleString()}
+                  {h.txSignature && (
+                    <a href={explorerTxUrl(h.txSignature, network)} target="_blank" rel="noreferrer"> tx</a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {!config.payoutsEnabled && connected && (
+        <p className="web3-panel__warn">
+          Выплаты отключены: на сервере не задан treasury wallet.
+        </p>
+      )}
+
+      {error && <p className="web3-panel__error" role="alert">{error}</p>}
+    </section>
+  );
+}

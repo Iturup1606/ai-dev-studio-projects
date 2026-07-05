@@ -1,0 +1,364 @@
+/* Компактная панель прогресса под профилем на главном экране */
+
+/* Ширина как у кнопок «Замок» / «Арена» на главном экране */
+.progress-goals-panel--narrow {
+  width: 104px;
+  max-width: 104px;
+}
+
+.progress-goals-panel--narrow .progress-goals-panel__toolbar {
+  position: relative;
+  gap: 0;
+}
+
+.progress-goals-panel--narrow .progress-goals-panel__collapse {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  z-index: 1;
+  border-radius: 4px;
+}
+
+.progress-goals-panel--narrow .campaign-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 4px;
+  padding: 3px 18px 3px 4px;
+  width: 100%;
+}
+
+.progress-goals-panel--narrow .campaign-stats__chip {
+  font-size: 8px;
+  justify-self: center;
+}
+
+.progress-goals-panel--narrow .goal-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px 5px;
+  text-align: center;
+}
+
+.progress-goals-panel--narrow .goal-card__icon {
+  align-self: center;
+  font-size: 15px;
+  width: auto;
+}
+
+.progress-goals-panel--narrow .goal-card__title {
+  font-size: 8px;
+  white-space: normal;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.progress-goals-panel--narrow .goal-card__progress-row {
+  gap: 3px;
+}
+
+.progress-goals-panel--narrow .goal-card__cta {
+  width: 100%;
+  text-align: center;
+  padding: 3px 4px;
+  font-size: 8px;
+}
+
+.progress-goals-panel--narrow .progress-goals-panel__fab {
+  width: 32px;
+  height: 32px;
+}
+
+.progress-goals-panel--narrow .progress-goals-panel__fab-icon {
+  font-size: 15px;
+}
+
+.progress-goals-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.progress-goals-panel--collapsed {
+  width: auto;
+  align-self: flex-start;
+}
+
+.progress-goals-panel--compact {
+  gap: 3px;
+}
+
+/* ── Toolbar: статы + кнопка сворачивания в одну строку ── */
+.progress-goals-panel__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.progress-goals-panel__collapse {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(232, 185, 77, 0.3);
+  border-radius: 6px;
+  background: rgba(16, 12, 28, 0.88);
+  color: #f6cd5f;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.progress-goals-panel__collapse:active {
+  transform: scale(0.9);
+}
+
+.progress-goals-panel__collapse-arrow {
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* ── Свёрнутая иконка ── */
+.progress-goals-panel__fab {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(232, 185, 77, 0.38);
+  border-radius: 9px;
+  background: linear-gradient(160deg, rgba(32, 26, 48, 0.94), rgba(12, 10, 22, 0.98));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.progress-goals-panel__fab:active {
+  transform: scale(0.94);
+}
+
+.progress-goals-panel__fab-icon {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.progress-goals-panel__fab-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e74c3c;
+  border: 1.5px solid rgba(12, 10, 22, 0.95);
+}
+
+/* ── Статы — одна строка чипов ── */
+.campaign-stats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(10, 8, 18, 0.72);
+  border: 1px solid rgba(232, 185, 77, 0.18);
+  position: relative;
+}
+
+.campaign-stats--compact {
+  padding: 3px 6px;
+  gap: 4px;
+}
+
+.campaign-stats__chip {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(248, 237, 208, 0.92);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.campaign-stats--compact .campaign-stats__chip {
+  font-size: 9px;
+}
+
+.campaign-stats__badge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Карточка цели ── */
+.goal-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid rgba(232, 185, 77, 0.22);
+  border-radius: 10px;
+  background: rgba(18, 14, 30, 0.88);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+  color: inherit;
+  font: inherit;
+}
+
+.goal-card:active {
+  transform: scale(0.99);
+}
+
+.goal-card:disabled {
+  opacity: 0.65;
+  cursor: wait;
+  transform: none;
+}
+
+.goal-card--compact {
+  padding: 5px 7px;
+  gap: 5px;
+  border-radius: 8px;
+}
+
+.goal-card--pulse {
+  animation: goal-card-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes goal-card-glow {
+  0%, 100% { border-color: rgba(232, 185, 77, 0.22); }
+  50% { border-color: rgba(246, 205, 95, 0.5); }
+}
+
+.goal-card__icon {
+  flex-shrink: 0;
+  font-size: 18px;
+  width: 22px;
+  text-align: center;
+  line-height: 1;
+}
+
+.goal-card--compact .goal-card__icon {
+  font-size: 16px;
+  width: 20px;
+}
+
+.goal-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.goal-card__label {
+  display: none;
+}
+
+.goal-card__title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8edd0;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.goal-card--compact .goal-card__title {
+  font-size: 10px;
+}
+
+.goal-card__hint {
+  display: none;
+}
+
+.goal-card__progress-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+}
+
+.goal-progress__track {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.goal-progress__track--compact {
+  height: 2px;
+}
+
+.goal-progress__fill {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #9a6b1a, #f6cd5f);
+  transition: width 0.4s ease;
+}
+
+.goal-card__progress-text {
+  flex-shrink: 0;
+  font-size: 8px;
+  color: rgba(246, 205, 95, 0.75);
+  line-height: 1;
+}
+
+.goal-card__cta {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #e8b94d, #b8860b);
+  color: #1a1208;
+  line-height: 1.1;
+}
+
+.goal-card--compact .goal-card__cta {
+  padding: 3px 6px;
+  font-size: 8px;
+}
+
+@media (max-width: 380px) {
+  .campaign-stats__chip {
+    font-size: 8px;
+  }
+  .goal-card__title {
+    font-size: 9px;
+  }
+  .progress-goals-panel__fab {
+    width: 32px;
+    height: 32px;
+  }
+  .progress-goals-panel__fab-icon {
+    font-size: 15px;
+  }
+}

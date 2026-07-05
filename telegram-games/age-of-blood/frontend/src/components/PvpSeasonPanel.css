@@ -1,0 +1,271 @@
+.pvp-season-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 185, 77, 0.28);
+  background: linear-gradient(165deg, rgba(24, 20, 14, 0.95), rgba(10, 10, 12, 0.92));
+}
+
+.pvp-season-panel--compact {
+  padding: 10px;
+  margin: 8px 0;
+}
+
+.pvp-season-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pvp-season-panel__title {
+  margin: 0;
+  font-size: 14px;
+  color: var(--gold-bright, #f6cd5f);
+}
+
+.pvp-season-panel__timer {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-dim, #9aa3ad);
+}
+
+.pvp-season-panel__rating {
+  text-align: right;
+}
+
+.pvp-season-panel__rating-label {
+  display: block;
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.pvp-season-panel__rating-val {
+  font-size: 20px;
+  color: #7b7bff;
+}
+
+.pvp-season-panel__tier-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.pvp-season-panel__tier-icon {
+  font-size: 26px;
+}
+
+.pvp-season-panel__tier-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pvp-season-panel__tier-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pvp-season-panel__tier-points {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.pvp-season-panel__wl {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.pvp-season-panel__progress {
+  margin-bottom: 10px;
+}
+
+.pvp-season-panel__progress-track {
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.pvp-season-panel__progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #5a6fd6, #9b7bff);
+  transition: width 0.35s ease;
+}
+
+.pvp-season-panel__progress-text {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.pvp-season-panel__tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pvp-season-tier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pvp-season-tier--claimable {
+  border-color: rgba(232, 185, 77, 0.45);
+  animation: pvp-tier-glow 2s ease-in-out infinite;
+}
+
+.pvp-season-tier--claimed {
+  opacity: 0.65;
+}
+
+@keyframes pvp-tier-glow {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 10px rgba(232, 185, 77, 0.15); }
+}
+
+.pvp-season-tier__icon {
+  font-size: 18px;
+  width: 24px;
+  text-align: center;
+}
+
+.pvp-season-tier__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pvp-season-tier__name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pvp-season-tier__req {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.pvp-season-tier__reward {
+  font-size: 10px;
+  color: #6fcf97;
+}
+
+.pvp-season-tier__status {
+  font-size: 14px;
+  width: 52px;
+  text-align: center;
+}
+
+.pvp-season-panel__error {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #e05555;
+  text-align: center;
+}
+
+.pvp-season-panel__web3-hint {
+  margin: 10px 0 0;
+  font-size: 10px;
+  text-align: center;
+  color: var(--text-dim, #9aa3ad);
+}
+
+.pvp-match-badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(123, 123, 255, 0.15);
+  border: 1px solid rgba(123, 123, 255, 0.35);
+  color: #a8b0ff;
+}
+
+.pvp-rating-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(123, 123, 255, 0.3);
+}
+
+.pvp-rating-chip__delta {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pvp-rating-chip__delta--up {
+  color: #6fcf97;
+}
+
+.pvp-rating-chip__delta--down {
+  color: #e05555;
+}
+
+.pvp-opponent-card__ratings {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 11px;
+}
+
+.pvp-opponent-card__rating-block {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  text-align: center;
+}
+
+.pvp-opponent-card__rating-block b {
+  display: block;
+  font-size: 15px;
+  color: #7b7bff;
+  margin-top: 2px;
+}
+
+.leaderboard-mode-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.leaderboard-mode-tab {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.leaderboard-mode-tab--active {
+  border-color: rgba(232, 185, 77, 0.5);
+  color: var(--gold-bright);
+  background: rgba(232, 185, 77, 0.1);
+}
+
+.leaderboard-rating-val {
+  color: #7b7bff;
+  font-weight: 700;
+}

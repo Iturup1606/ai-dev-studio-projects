@@ -1,13 +1,13 @@
 // ============================================================
 //  ЭПОХА КРОВИ — Backend (Node.js + Express, in-memory + автосохранение)
 //  Зависимости: только express и cors — ничего лишнего!
-//  Прогресс сохраняется в файл game-data.json рядом с server.js,
-//  поэтому перезапуск сервера больше не стирает героев и ресурсы.
+//  Прогресс: Vercel KV (production) или game-data.json (локально). См. storage.js, DEPLOY.md
 // ============================================================
 const express = require('express');
 const cors    = require('cors');
 const fs      = require('fs');
 const path    = require('path');
+const storage = require('./storage');
 const {
   CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
   calcEquipStatBonus, aggregateEquipSpecials,
@@ -45,14 +45,49 @@ const {
   starUpCost,
   speedupCost,
 } = require('./economy');
+const { registerSolanaRoutes } = require('./solana-routes');
+const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
+const { getTreasuryStatus } = require('./solana-service');
+const { getSolanaProductionReadiness } = require('./solana-config');
+const {
+  ensurePvpSeasonUser,
+  publicSeasonState,
+  pickPvpOpponent: pickPvpOpponentSeason,
+  applyPvpSeasonOutcome,
+  buildPvpLeaderboard,
+  getSeasonTier,
+  formatSeasonCountdown,
+  currentSeasonInfo,
+} = require('./pvp-season');
+const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
+const { ensureSecurityProfile, appendBattleLog } = require('./anti-cheat/security-profile');
+const { CRITICAL_API_ROUTES } = require('./api-routes-manifest');
 
-// На Vercel (serverless) файловая система read-only (кроме /tmp),
-// нет долгоживущего процесса — отключаем listen/интервалы, пишем в /tmp.
-const IS_VERCEL = !!process.env.VERCEL;
+// На Vercel (serverless) нет долгоживущего процесса — данные в KV/Redis (см. storage.js).
+const IS_VERCEL = storage.IS_VERCEL;
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
+app.use((req, res, next) => {
+  ensureDataLoaded().then(() => next()).catch(next);
+});
+
+// На Vercel дожидаемся записи в KV перед отправкой ответа
+if (IS_VERCEL) {
+  app.use((req, res, next) => {
+    const wrap = (fn) => async (...args) => {
+      const out = fn(...args);
+      await flushPendingSave();
+      return out;
+    };
+    res.json = wrap(res.json.bind(res));
+    res.send = wrap(res.send.bind(res));
+    next();
+  });
+}
 
 // Статика: иконки снаряжения и прочие /images/* (из public или из собранного dist)
 const imageDirs = [
@@ -67,9 +102,79 @@ for (const dir of imageDirs) {
 }
 
 // Проверка живости API (диагностика деплоя и мониторинга)
-const healthPayload = { ok: true, service: 'age-of-blood-api' };
-app.get('/api/health', (_req, res) => res.json(healthPayload));
-app.get('/health', (_req, res) => res.json(healthPayload));
+async function buildHealthPayload() {
+  const info = storage.getStorageInfo();
+  let ping = { ok: false };
+  try {
+    ping = await storage.pingStorage();
+  } catch (e) {
+    ping = { ok: false, error: e.message };
+  }
+
+  const storageReady = info.persistent && ping.ok;
+  const ok = IS_VERCEL ? storageReady : true;
+
+  let solana = { enabled: false };
+  try {
+    const readiness = getSolanaProductionReadiness();
+    const treasury = await getTreasuryStatus();
+    solana = {
+      enabled: readiness.checks.tokenMintConfigured,
+      productionReady: readiness.ready,
+      network: readiness.network,
+      payoutsEnabled: readiness.checks.payoutsEnabled,
+      treasuryOk: treasury.ok,
+      treasuryTokenBalance: treasury.tokenBalance ?? null,
+      solLow: treasury.solLow ?? false,
+      tokenLow: treasury.tokenLow ?? false,
+    };
+  } catch (e) {
+    solana = { enabled: false, error: e.message };
+  }
+
+  return {
+    ok,
+    service: 'age-of-blood-api',
+    version: '1.0.0',
+    stage: 'web3-production',
+    storage: { ...info, ping },
+    solana,
+    data: {
+      users: Object.keys(users).length,
+      guilds: Object.keys(guildsRef || {}).length,
+    },
+    timestamp: Date.now(),
+  };
+}
+
+app.get('/api/health', async (req, res) => {
+  try {
+    const payload = await buildHealthPayload();
+    res.status(payload.ok ? 200 : 503).json(payload);
+  } catch (e) {
+    res.status(503).json({ ok: false, service: 'age-of-blood-api', error: e.message });
+  }
+});
+
+app.get('/health', async (req, res) => {
+  try {
+    const payload = await buildHealthPayload();
+    res.status(payload.ok ? 200 : 503).json(payload);
+  } catch (e) {
+    res.status(503).json({ ok: false, service: 'age-of-blood-api', error: e.message });
+  }
+});
+
+/** Список критичных маршрутов для smoke-теста (проверка: npm run smoke:api) */
+app.get('/api/health/routes', (_req, res) => {
+  res.json({
+    ok: true,
+    count: CRITICAL_API_ROUTES.length,
+    routes: CRITICAL_API_ROUTES.map((r) => ({ method: r.method, path: r.path })),
+    hint: 'npm run smoke:api — проверка после деплоя',
+    timestamp: Date.now(),
+  });
+});
 
 // ============================================================
 //  СПРАВОЧНИКИ
@@ -136,8 +241,8 @@ const HERO_TEMPLATES = [
   { id: 'mlada', name: 'Млада Пламень', maxStars: 5, tier: 3, element: 'ice', base: { str:8,int:20,sta:10,agi:13,acc:15 }, skills: [{ slot:1, icon:'🔮', name:'Шаровая Молния', unlockLevel:1 }, { slot:2, icon:'🌙', name:'Лунная Пелена', unlockLevel:1 }, { slot:3, icon:'💫', name:'Звёздный Ливень', unlockLevel:30 }, { slot:4, icon:'✨', name:'Астральный Взрыв', unlockLevel:40 }] },
   { id: 'zvenislava', name: 'Звенислава Стрела', maxStars: 5, tier: 3, element: 'neutral', base: { str:9,int:11,sta:10,agi:19,acc:20 }, skills: [{ slot:1, icon:'🏹', name:'Выстрел Сквозь', unlockLevel:1 }, { slot:2, icon:'🌿', name:'Отравленный Клинок', unlockLevel:1 }, { slot:3, icon:'🦅', name:'Орлиный Взор', unlockLevel:30 }, { slot:4, icon:'💀', name:'Казнь', unlockLevel:40 }] },
   { id: 'vseslav', name: 'Всеслав Тень', maxStars: 5, tier: 3, element: 'neutral', base: { str:15,int:13,sta:11,agi:18,acc:16 }, skills: [{ slot:1, icon:'🗡️', name:'Удар из Тени', unlockLevel:1 }, { slot:2, icon:'🌑', name:'Тёмный Шаг', unlockLevel:1 }, { slot:3, icon:'💀', name:'Отравленный Клинок', unlockLevel:30 }, { slot:4, icon:'🌀', name:'Вихрь Теней', unlockLevel:40 }] },
-  { id: 'svetozar', name: 'Серафина Свет', maxStars: 10, tier: 4, element: 'fire', base: { str:10,int:25,sta:14,agi:16,acc:19 }, skills: [{ slot:1, icon:'⚡', name:'Удар Рассвета', unlockLevel:1 }, { slot:2, icon:'🌟', name:'Ореол Света', unlockLevel:1 }, { slot:3, icon:'✨', name:'Небесное Пламя', unlockLevel:30 }, { slot:4, icon:'👑', name:'Воля Небес', unlockLevel:40 }] },
-  { id: 'yaroslav', name: 'Ярослав Гром', maxStars: 10, tier: 4, element: 'lightning', base: { str:24,int:10,sta:20,agi:23,acc:15 }, skills: [{ slot:1, icon:'🗡️', name:'Удар Грозы', unlockLevel:1 }, { slot:2, icon:'💢', name:'Боевой Клич', unlockLevel:1 }, { slot:3, icon:'⚡', name:'Гром и Молния', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Буря Войны', unlockLevel:40 }] },
+  { id: 'svetozar', name: 'Радослава Небесная', maxStars: 10, tier: 4, element: 'fire', base: { str:10,int:25,sta:14,agi:16,acc:19 }, skills: [{ slot:1, icon:'⚡', name:'Удар Рассвета', unlockLevel:1 }, { slot:2, icon:'🌟', name:'Ореол Света', unlockLevel:1 }, { slot:3, icon:'✨', name:'Небесное Пламя', unlockLevel:30 }, { slot:4, icon:'👑', name:'Воля Небес', unlockLevel:40 }] },
+  { id: 'yaroslav', name: 'Громислав Буревой', maxStars: 10, tier: 4, element: 'lightning', base: { str:24,int:10,sta:20,agi:23,acc:15 }, skills: [{ slot:1, icon:'🗡️', name:'Удар Грозы', unlockLevel:1 }, { slot:2, icon:'💢', name:'Боевой Клич', unlockLevel:1 }, { slot:3, icon:'⚡', name:'Гром и Молния', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Буря Войны', unlockLevel:40 }] },
   { id: 'miroslava', name: 'Малазар Демон', maxStars: 10, tier: 4, element: 'neutral', base: { str:23,int:11,sta:26,agi:9,acc:11 }, skills: [{ slot:1, icon:'😈', name:'Демонический Рывок', unlockLevel:1 }, { slot:2, icon:'🔴', name:'Аура Хаоса', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Тёмное Сердце', unlockLevel:30 }, { slot:4, icon:'👹', name:'Гнев Бездны', unlockLevel:40 }] },
   { id: 'bog_yarosti', name: 'Бог Ярости Секиры', maxStars: 10, tier: 5, element: 'lightning', base: { str:29,int:12,sta:28,agi:16,acc:14 }, skills: [{ slot:1, icon:'🪓', name:'Ярость Секиры', unlockLevel:1 }, { slot:2, icon:'⚡', name:'Громовой Раскол', unlockLevel:1 }, { slot:3, icon:'🛡️', name:'Гранитная Кожа', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Гнев Громовержца', unlockLevel:40 }] },
   { id: 'gromovaya_pech', name: 'Громовая Печь', maxStars: 10, tier: 5, element: 'fire', base: { str:10,int:32,sta:19,agi:16,acc:21 }, skills: [{ slot:1, icon:'🔥', name:'Горнило Силы', unlockLevel:1 }, { slot:2, icon:'🌋', name:'Извержение', unlockLevel:1 }, { slot:3, icon:'✨', name:'Раскалённый Оплот', unlockLevel:30 }, { slot:4, icon:'💥', name:'Взрыв Горнила', unlockLevel:40 }] },
@@ -195,7 +300,7 @@ function pveDifficulty(user, ctx = {}) {
 function enemyCountForDifficulty(d, ctx = {}) {
   if (ctx.forceCount != null) return ctx.forceCount;
   if (ctx.isBoss) return 3;
-  if (d <= 3) return 1;
+  if (d <= 1) return 1;
   if (d <= 10) return 2;
   return 3;
 }
@@ -542,19 +647,16 @@ function tickCooldowns(fighter) {
 }
 
 // ============================================================
-//  ХРАНИЛИЩЕ  (объект в памяти + автосохранение на диск)
-//  Раньше все данные жили только в оперативной памяти и стирались
-//  при каждом перезапуске node server.js. Теперь при старте сервер
-//  подгружает game-data.json, а во время работы периодически
-//  сохраняет в него users и guilds — прогресс больше не теряется.
+//  ХРАНИЛИЩЕ  (объект в памяти + автосохранение)
+//  Локально — game-data.json; на Vercel — Upstash Redis / Vercel KV.
 // ============================================================
-// На Vercel диск read-only — пишем в /tmp (данные эфемерны между инвокациями).
-const DATA_FILE = IS_VERCEL
-  ? path.join('/tmp', 'game-data.json')
-  : path.join(__dirname, 'game-data.json');
 
 const users = {};
 let guildsRef = null; // заполнится ниже, после объявления guilds
+let pendingSave = null;
+let gameSecurity = createGameSecurityState();
+/** @type {ReturnType<typeof registerAntiCheat> | null} */
+let ac = null;
 
 const kingdomWorld = {
   nodes: {},
@@ -565,82 +667,125 @@ const kingdomWorld = {
   version: 0,
 };
 
-function loadDataFromDisk() {
-  try {
-    if (!fs.existsSync(DATA_FILE)) {
-      console.log('💾  game-data.json не найден — начинаем с чистого состояния');
-      return;
-    }
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed.users) Object.assign(users, parsed.users);
-    if (parsed.guilds && guildsRef) Object.assign(guildsRef, parsed.guilds);
-    // kingdom — отключено, данные карты не загружаем
+function applyPersistedState(parsed) {
+  if (!parsed) return;
+  if (parsed.users) Object.assign(users, parsed.users);
+  if (parsed.guilds && guildsRef) Object.assign(guildsRef, parsed.guilds);
+  if (parsed.gameSecurity) {
+    gameSecurity = { ...createGameSecurityState(), ...parsed.gameSecurity };
+  }
+  // kingdom — отключено, данные карты не загружаем
 
-    // ── миграция: доливаем новые поля игрокам, созданным до этого обновления ──
-    Object.values(users).forEach(u => {
-      if (u.castleLevel === undefined)    u.castleLevel = 1;
-      if (!u.research)                    u.research = {};
-      if (!u.territory)                   u.territory = {};
-      if (!u.territorySlots)              u.territorySlots = { gold: 2, wood: 2, stone: 2 };
-      if (!u.heroShards)                  u.heroShards = {};
-      if (u.lifetimeCrystalsPurchased === undefined) u.lifetimeCrystalsPurchased = 0;
-      if (u.towerFloor === undefined) u.towerFloor = 0;
-      if (u.constructionQueue === undefined) u.constructionQueue = null;
-      if (u.researchQueue === undefined) u.researchQueue = null;
-      if (u.heroDust === undefined) u.heroDust = 0;
-      if (!u.amulets) u.amulets = {};
-      migrateUserBackpack(u);
-      if (u.arenaEnergy === undefined) { u.arenaEnergy = 12; u.arenaEnergyUpdatedAt = Date.now(); }
-      normalizeUserResources(u);
-      if (u.summonPity === undefined) u.summonPity = 0;
-      delete u.kingdomCity;
-      normalizeEquipment(u);
+  // ── миграция: доливаем новые поля игрокам, созданным до этого обновления ──
+  Object.values(users).forEach(u => {
+    ensureSecurityProfile(u);
+    ensureSolanaUser(u);
+    if (u.castleLevel === undefined)    u.castleLevel = 1;
+    if (!u.research)                    u.research = {};
+    if (!u.territory)                   u.territory = {};
+    if (!u.territorySlots)              u.territorySlots = { gold: 2, wood: 2, stone: 2 };
+    if (!u.heroShards)                  u.heroShards = {};
+    if (u.lifetimeCrystalsPurchased === undefined) u.lifetimeCrystalsPurchased = 0;
+    if (u.towerFloor === undefined) u.towerFloor = 0;
+    if (u.constructionQueue === undefined) u.constructionQueue = null;
+    if (u.researchQueue === undefined) u.researchQueue = null;
+    if (u.heroDust === undefined) u.heroDust = 0;
+    if (!u.amulets) u.amulets = {};
+    migrateUserBackpack(u);
+    if (u.arenaEnergy === undefined) { u.arenaEnergy = 12; u.arenaEnergyUpdatedAt = Date.now(); }
+    normalizeUserResources(u);
+    if (u.summonPity === undefined) u.summonPity = 0;
+    if (u.lordLevel === undefined) u.lordLevel = 1;
+    if (u.lordXp === undefined) u.lordXp = 0;
+    delete u.kingdomCity;
+    normalizeEquipment(u);
 
-      // Чистим "призрачные" записи героев со старых сохранений:
-      // 1) дубли одного и того же героя (до появления защиты от дублирования)
-      // 2) героев с templateId, которого больше нет в актуальном каталоге (старые версии игры)
-      const validIds = new Set(HERO_TEMPLATES.map(t => t.id));
-      const seen = {};
-      const cleaned = [];
-      u.heroes.forEach(h => {
-        if (!validIds.has(h.templateId)) {
-          // герой из давно удалённой/переименованной версии каталога — не может нормально отображаться, убираем
-          return;
-        }
-        if (!seen[h.templateId]) {
+    // Чистим "призрачные" записи героев со старых сохранений:
+    const validIds = new Set(HERO_TEMPLATES.map(t => t.id));
+    const seen = {};
+    const cleaned = [];
+    u.heroes.forEach(h => {
+      if (!validIds.has(h.templateId)) {
+        return;
+      }
+      if (!seen[h.templateId]) {
+        seen[h.templateId] = h;
+        cleaned.push(h);
+      } else {
+        const kept = seen[h.templateId];
+        if (h.stars > kept.stars || (h.stars === kept.stars && h.level > kept.level)) {
+          const idx = cleaned.indexOf(kept);
+          cleaned[idx] = h;
           seen[h.templateId] = h;
-          cleaned.push(h);
-        } else {
-          const kept = seen[h.templateId];
-          if (h.stars > kept.stars || (h.stars === kept.stars && h.level > kept.level)) {
-            // новая запись лучше — меняем местами, старую отправляем в рюкзак как карту
-            const idx = cleaned.indexOf(kept);
-            cleaned[idx] = h;
-            seen[h.templateId] = h;
-          }
-          backpackAddItem(u, 'card', h.templateId, 1);
         }
-      });
-      if (cleaned.length !== u.heroes.length) {
-        console.log(`🧹 Игрок ${u.id}: убрано ${u.heroes.length - cleaned.length} "призрачных"/дублирующихся записей героев`);
-        u.heroes = cleaned;
+        backpackAddItem(u, 'card', h.templateId, 1);
       }
     });
+    if (cleaned.length !== u.heroes.length) {
+      console.log(`🧹 Игрок ${u.id}: убрано ${u.heroes.length - cleaned.length} "призрачных"/дублирующихся записей героев`);
+      u.heroes = cleaned;
+    }
+  });
+}
 
-    console.log(`💾  Прогресс загружен: ${Object.keys(users).length} игрок(ов)`);
+async function loadDataFromDisk() {
+  try {
+    const parsed = await storage.loadGameData();
+    applyPersistedState(parsed);
+    console.log(`💾  Прогресс загружен (${storage.getStorageMode()}): ${Object.keys(users).length} игрок(ов)`);
   } catch (e) {
-    console.error('⚠️  Не удалось загрузить game-data.json:', e.message);
+    console.error('⚠️  Не удалось загрузить сохранение:', e.message);
   }
 }
 
+let loadPromise = null;
+function ensureDataLoaded() {
+  if (!loadPromise) loadPromise = loadDataFromDisk();
+  return loadPromise;
+}
+
 function saveDataToDisk() {
+  const current = storage.saveGameData({ users, guilds: guildsRef || {}, gameSecurity })
+    .catch(e => {
+      console.error('⚠️  Не удалось сохранить прогресс:', e.message);
+    })
+    .finally(() => {
+      if (pendingSave === current) pendingSave = null;
+    });
+  pendingSave = current;
+  return current;
+}
+
+async function flushPendingSave() {
+  if (pendingSave) await pendingSave;
+}
+
+/** Повторная загрузка из KV, если игрок не в памяти (race между serverless-инвокациями). */
+async function findUser(userId) {
+  if (users[userId]) return users[userId];
+  if (!storage.useKv) return null;
   try {
-    const payload = JSON.stringify({ users, guilds: guildsRef || {} });
-    fs.writeFileSync(DATA_FILE, payload, 'utf8');
+    const parsed = await storage.loadGameData();
+    const fresh = parsed?.users?.[userId];
+    if (fresh) {
+      users[userId] = fresh;
+      return users[userId];
+    }
   } catch (e) {
-    console.error('⚠️  Не удалось сохранить game-data.json:', e.message);
+    console.error('⚠️  findUser KV reload:', e.message);
   }
+  return null;
+}
+
+const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000;
+
+function publicExpedition(user) {
+  const exp = user?.expedition;
+  if (!exp?.readyAt) {
+    return { active: false, readyAt: null, ready: false };
+  }
+  const now = Date.now();
+  return { active: true, readyAt: exp.readyAt, ready: now >= exp.readyAt };
 }
 
 function newBuildings() {
@@ -795,6 +940,32 @@ function heroMaxHp(hero, kazarmaLvl) {
   return Math.round((s.sta * 40 + 600) * (1 + kazarmaLvl * 0.05));
 }
 
+function lordXpToNext(level) {
+  return Math.max(100, (level || 1) * 100);
+}
+
+function publicLordState(user) {
+  const level = user.lordLevel || 1;
+  return { level, xp: user.lordXp || 0, xpToNext: lordXpToNext(level) };
+}
+
+function addLordXpServer(user, rawAmount) {
+  const akademiyaLevel = user.buildings?.akademiya?.level || 1;
+  const bonus = 1 + akademiyaLevel * 0.06;
+  const amount = Math.round(Math.max(0, rawAmount) * bonus);
+  let level = user.lordLevel || 1;
+  let xp = (user.lordXp || 0) + amount;
+  let xpToNext = lordXpToNext(level);
+  while (xp >= xpToNext) {
+    xp -= xpToNext;
+    level += 1;
+    xpToNext = lordXpToNext(level);
+  }
+  user.lordLevel = level;
+  user.lordXp = xp;
+  return publicLordState(user);
+}
+
 function ensureUser(userId, profile = {}, refBy = null) {
   if (users[userId]) return users[userId];
   users[userId] = {
@@ -846,7 +1017,19 @@ function ensureUser(userId, profile = {}, refBy = null) {
     summonPity: 0,
     tutorialStep: 0,
     lordAvatarTemplateId: null,
+    expedition: null, // { readyAt } — поход героев (Маяк)
+    solana: null, // wallet, token balance, claims — см. token-economy.js
+    lordLevel: 1,
+    lordXp: 0,
+    arenaRating: 1000,
+    seasonId: null,
+    seasonPoints: 0,
+    seasonRewardsClaimed: [],
+    seasonPvpWins: 0,
+    seasonPvpLosses: 0,
   };
+  ensureSolanaUser(users[userId]);
+  ensureSecurityProfile(users[userId]);
   normalizeUserResources(users[userId]);
   // засчитываем реферала (только у нового игрока, только один раз)
   if (refBy && users[refBy] && refBy !== userId) {
@@ -922,10 +1105,19 @@ function publicDailyQuests(user) {
   });
 }
 
+// ============================================================
+//  Anti-cheat middleware + Solana routes (до всех защищённых handlers)
+// ============================================================
+ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
+registerSolanaRoutes(app, { users, saveDataToDisk, publicState, antiCheat: ac });
+
 app.post('/api/quests/claim', (req, res) => {
   const { userId, questId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
   applyPassiveIncome(user);
 
   const def = DAILY_QUEST_DEFS.find((q) => q.id === questId);
@@ -934,11 +1126,19 @@ app.post('/api/quests/claim', (req, res) => {
   if (dq.claimed.includes(questId)) return res.status(400).json({ error: 'Награда уже получена' });
   if ((dq.progress[def.metric] || 0) < def.target) return res.status(400).json({ error: 'Задание ещё не выполнено' });
 
+  const claimId = `quest_${questId}_${dq.dayKey || 'today'}`;
+  const dup = ac.assertNotClaimed(user, 'quest', claimId);
+  if (!dup.ok) return res.status(400).json(dup);
+
   dq.claimed.push(questId);
-  normalizeUserResources(user);
-  for (const [k, v] of Object.entries(def.reward)) {
-    user.resources[k] = (user.resources[k] || 0) + v;
-  }
+  const requestId = req.securityContext?.requestId;
+  ac.applyResourceChange(user, def.reward, {
+    actionType: 'quest_claim',
+    requestId,
+    meta: { questId, claimId },
+  });
+  ac.recordClaim(user, 'quest', claimId, { requestId });
+  ac.runAntiAbuseChecks(user, 'reward', req, { questId });
   saveDataToDisk();
   res.json({ questId, reward: def.reward, user: publicState(user) });
 });
@@ -1014,6 +1214,7 @@ function publicState(user) {
   applyPassiveIncome(user);
   autoClaimConstruction(user);
   autoClaimResearch(user);
+  ensurePvpSeasonUser(user);
   return {
     id:        user.id,
     firstName: user.firstName,
@@ -1049,7 +1250,8 @@ function publicState(user) {
     territory: user.territory || {},
     territorySlots: user.territorySlots || { gold:2, wood:2, stone:2 },
     heroShards: user.heroShards || {},
-    expeditionBonus: getResearchEffect(user, 'expedition'), // отдаём фронту, экспедиция считается там
+    expeditionBonus: getResearchEffect(user, 'expedition'),
+    expedition: publicExpedition(user),
     vip: getVipProgress(user),
     towerFloor: user.towerFloor || 0,
     pveTier: user.pveTier || 0,
@@ -1076,34 +1278,15 @@ function publicState(user) {
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
     lordAvatarTemplateId: user.lordAvatarTemplateId || null,
+    lord: publicLordState(user),
+    solana: publicSolanaState(user),
+    arenaRating: user.arenaRating ?? 1000,
+    season: publicSeasonState(user),
   };
 }
 
 function pickPvpOpponent(userId) {
-  const opponents = Object.values(users).filter((u) => u.id !== userId && (u.heroes || []).length > 0);
-  if (opponents.length > 0) {
-    const opp = opponents[Math.floor(Math.random() * opponents.length)];
-    return {
-      opponentId: opp.id,
-      opponentName: opp.firstName || 'Соперник',
-      power: heroPower(opp),
-      heroes: opp.heroes.slice(0, 3).map((h) => ({
-        name: h.name,
-        templateId: h.templateId,
-        level: h.level,
-        stars: h.stars,
-      })),
-    };
-  }
-  return {
-    opponentId: null,
-    opponentName: 'Тренировочный манекен',
-    power: 1200 + Math.floor(Math.random() * 800),
-    heroes: [
-      { name: 'Страж арены', templateId: null, level: 12, stars: 3 },
-      { name: 'Наёмник', templateId: null, level: 10, stars: 2 },
-    ],
-  };
+  return pickPvpOpponentSeason(userId, users, heroPower);
 }
 
 function addHeroToUser(user, template) {
@@ -1173,6 +1356,7 @@ app.post('/api/init', (req, res) => {
 
   // ── Дневной вход ──
   touchDailyLogin(user);
+  ensurePvpSeasonUser(user);
 
   let starterPulls = null;
   if (user.firstLogin && user.heroes.length === 0) {
@@ -1185,6 +1369,7 @@ app.post('/api/init', (req, res) => {
     user.firstLogin = false;
   }
 
+  saveDataToDisk();
   res.json({
     user: publicState(user),
     starterPulls,
@@ -1193,10 +1378,59 @@ app.post('/api/init', (req, res) => {
   });
 });
 
-app.get('/api/user/:userId', (req, res) => {
-  const user = users[req.params.userId];
+app.get('/api/user/:userId', async (req, res) => {
+  const user = await findUser(req.params.userId);
   if (!user) return res.status(404).json({ error: 'not found' });
   res.json({ user: publicState(user) });
+});
+
+app.post('/api/lord/add-xp', (req, res) => {
+  const { userId, amount } = req.body;
+  if (!userId) return res.status(400).json({ error: 'userId required' });
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const raw = Math.max(0, Math.min(500, Math.round(Number(amount) || 0)));
+  if (raw <= 0) return res.status(400).json({ error: 'invalid amount' });
+  const lord = addLordXpServer(user, raw);
+  saveDataToDisk();
+  res.json({ lord, user: publicState(user) });
+});
+
+// ── Поход героев (Маяк в Замке) ──
+app.get('/api/expedition/status/:userId', async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  res.json({ expedition: publicExpedition(user) });
+});
+
+app.post('/api/expedition/start', async (req, res) => {
+  const { userId } = req.body;
+  const user = await findUser(userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  applyPassiveIncome(user);
+  const current = publicExpedition(user);
+  if (current.active && !current.ready) {
+    return res.status(400).json({ error: 'Отряд уже в походе' });
+  }
+  user.expedition = { readyAt: Date.now() + EXPEDITION_DURATION_MS };
+  saveDataToDisk();
+  res.json({ expedition: publicExpedition(user), user: publicState(user) });
+});
+
+app.post('/api/expedition/claim', async (req, res) => {
+  const { userId } = req.body;
+  const user = await findUser(userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  applyPassiveIncome(user);
+  const current = publicExpedition(user);
+  if (!current.active) return res.status(400).json({ error: 'Нет активного похода' });
+  if (!current.ready) return res.status(400).json({ error: 'Поход ещё не завершён' });
+  const bonus = 1 + getResearchEffect(user, 'expedition');
+  const goldReward = Math.round(100 * bonus);
+  user.resources.gold += goldReward;
+  user.expedition = null;
+  saveDataToDisk();
+  res.json({ goldReward, expedition: publicExpedition(user), user: publicState(user) });
 });
 
 app.post('/api/profile/avatar', (req, res) => {
@@ -1218,7 +1452,14 @@ app.post('/api/profile/avatar', (req, res) => {
 app.get('/api/battle/pvp-preview/:userId', (req, res) => {
   const user = users[req.params.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
-  res.json(pickPvpOpponent(req.params.userId));
+  const lock = ac.assertActionAllowed(user, 'pvp');
+  if (!lock.ok) return res.status(403).json(lock);
+  ensurePvpSeasonUser(user);
+  const preview = pickPvpOpponent(req.params.userId);
+  preview.userRating = user.arenaRating ?? 1000;
+  const session = ac.createPvpSession(user, preview);
+  saveDataToDisk();
+  res.json({ ...preview, pvpSessionId: session.pvpSessionId, pvpExpiresAt: session.expiresAt });
 });
 
 app.post('/api/building/upgrade', (req, res) => {
@@ -1704,6 +1945,10 @@ app.post('/api/battle/pve-preview', (req, res) => {
   const { userId, worldIdx, stageIdx, floor, waveNum } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'battles');
+  if (!lock.ok) return res.status(403).json(lock);
+
   const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
   const ctx = {
     worldIdx, stageIdx, floor: resolvedFloor, waveNum,
@@ -1716,7 +1961,21 @@ app.post('/api/battle/pve-preview', (req, res) => {
   const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
   const isNewFloorPreview = resolvedFloor === (user.pveTier || 0) + 1;
   const chestPreviewId = isNewFloorPreview ? chestDropForFloor(resolvedFloor, ctx.isBoss, true) : null;
+
+  const session = ac.createPveBattleSession(user, {
+    type: worldIdx != null ? 'map' : 'pve',
+    floor: resolvedFloor,
+    worldIdx,
+    stageIdx,
+    waveNum,
+    isBoss: ctx.isBoss,
+    difficulty,
+  });
+  saveDataToDisk();
+
   res.json({
+    battleId: session.battleId,
+    battleExpiresAt: session.expiresAt,
     difficulty,
     floor: resolvedFloor,
     pveTier: user.pveTier || 0,
@@ -1793,11 +2052,20 @@ app.post('/api/chest/open', (req, res) => {
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   if (!CHEST_TYPES[chestId]) return res.status(400).json({ error: 'Неизвестный тип сундука' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+
   applyPassiveIncome(user);
 
   const have = backpackCount(user, 'chest', chestId);
   const toOpen = Math.max(1, Math.min(count || 1, have, 10));
   if (have < 1) return res.status(400).json({ error: 'Нет такого сундука в рюкзаке' });
+
+  const requestId = req.securityContext?.requestId;
+  const openClaimId = `chest_open_${requestId}`;
+  const dup = ac.assertNotClaimed(user, 'chest_open', openClaimId);
+  if (!dup.ok) return res.status(400).json(dup);
 
   const total = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
   const opened = [];
@@ -1807,18 +2075,43 @@ app.post('/api/chest/open', (req, res) => {
     for (const k of Object.keys(total)) total[k] += r[k];
   }
   backpackRemoveItem(user, 'chest', chestId, toOpen);
-  applyChestRewards(user, total);
+  ac.applyResourceChange(user, {
+    gold: total.gold,
+    wood: total.wood,
+    stone: total.stone,
+    crystals: total.crystals,
+    summonCards: total.summonCards,
+    heroDust: total.heroDust,
+  }, {
+    actionType: 'chest_open',
+    requestId,
+    meta: { chestId, count: toOpen, openClaimId },
+  });
+  ac.recordClaim(user, 'chest_open', openClaimId, { requestId, chestId, count: toOpen });
   questProgress(user, 'chestsOpened', toOpen);
+  ac.runAntiAbuseChecks(user, 'reward', req, { chestId, count: toOpen });
   saveDataToDisk();
 
   res.json({ chestId, chestName: CHEST_TYPES[chestId].name, opened: toOpen, rewards: total, perChest: opened, user: publicState(user) });
 });
 
 app.post('/api/battle/pve', (req, res) => {
-  const { userId, heroUids, focusTargetName, worldIdx, stageIdx, floor } = req.body;
+  const { userId, heroUids, focusTargetName, worldIdx, stageIdx, floor, battleId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'battles');
+  if (!lock.ok) return res.status(403).json(lock);
+  if (!battleId) return res.status(400).json({ error: 'battleId required — обновите превью этажа', code: 'BATTLE_ID_REQUIRED' });
+  if (!Array.isArray(heroUids) || heroUids.length === 0) {
+    return res.status(400).json({ error: 'no heroes selected' });
+  }
+
+  const sessionResult = ac.consumePveBattleSession(user, battleId);
+  if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
   applyPassiveIncome(user);
+  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve', battleId });
 
   let team = user.heroes
     .filter(h => heroUids.includes(h.uid))
@@ -1834,6 +2127,9 @@ app.post('/api/battle/pve', (req, res) => {
   if (!isMap) {
     if (resolvedFloor < 1) return res.status(400).json({ error: 'invalid floor' });
     if (resolvedFloor > currentTier + 1) return res.status(400).json({ error: 'floor locked' });
+    if (sessionResult.session.floor != null && sessionResult.session.floor !== resolvedFloor) {
+      return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
+    }
   }
 
   const ctx = isMap
@@ -1847,6 +2143,7 @@ app.post('/api/battle/pve', (req, res) => {
   applyBattleDmg(user, heroUids);
   questProgress(user, 'battles');
   let isNewFloor = false;
+  const requestId = req.securityContext?.requestId;
   if (result.winner === 'A') {
     user.wins = (user.wins||0) + 1;
     user.heroDust = (user.heroDust||0) + 2;
@@ -1866,9 +2163,12 @@ app.post('/api/battle/pve', (req, res) => {
     };
   let chestDrop = null;
   if (result.winner === 'A') {
-    user.resources.gold     += reward.gold;
-    user.resources.wood     += reward.wood;
-    user.resources.crystals += reward.crystals;
+    ac.applyResourceChange(user, reward, {
+      actionType: 'battle_pve_win',
+      requestId,
+      meta: { battleId, floor: resolvedFloor, isMap },
+    });
+    ac.recordClaim(user, 'battle', battleId, { requestId, won: true });
 
     if (!isMap) {
       const chestId = chestDropForFloor(resolvedFloor, ctx.isBoss, isNewFloor);
@@ -1877,7 +2177,18 @@ app.post('/api/battle/pve', (req, res) => {
         if (add.ok) chestDrop = { id: chestId, name: CHEST_TYPES[chestId].name };
       }
     }
+  } else {
+    ac.recordClaim(user, 'battle', battleId, { requestId, won: false });
   }
+
+  appendBattleLog(user, {
+    battleId,
+    type: isMap ? 'map' : 'pve',
+    floor: resolvedFloor,
+    won: result.winner === 'A',
+    reward: result.winner === 'A' ? reward : null,
+    requestId,
+  });
 
   const battleMeta = {
     backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
@@ -1888,19 +2199,176 @@ app.post('/api/battle/pve', (req, res) => {
   };
 
   saveDataToDisk();
-  res.json({ result, reward, battleMeta, isNewFloor, chestDrop, user: publicState(user) });
+  res.json({ result, reward, battleMeta, isNewFloor, chestDrop, battleId, user: publicState(user) });
+});
+
+const PVE_AUTO_MAX_BATTLES = 25;
+
+function prepareUserPveTeam(user, heroUids) {
+  let team = user.heroes
+    .filter((h) => heroUids.includes(h.uid))
+    .map((h) => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, user.buildings.kazarma.level) }));
+  if (!team.length) return null;
+  team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
+    { defense: getResearchEffect(user, 'defense'), precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'), evasion: getResearchEffect(user, 'evasion') });
+  team = applyEquipmentToTeam(team, user);
+  return applySquadSynergy(team);
+}
+
+app.post('/api/battle/pve-auto', (req, res) => {
+  const { userId, heroUids, focusTargetName, floor, battleId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'battles');
+  if (!lock.ok) return res.status(403).json(lock);
+  if (!battleId) return res.status(400).json({ error: 'battleId required — обновите превью этажа', code: 'BATTLE_ID_REQUIRED' });
+  if (!Array.isArray(heroUids) || heroUids.length === 0) {
+    return res.status(400).json({ error: 'no heroes selected' });
+  }
+
+  const sessionResult = ac.consumePveBattleSession(user, battleId);
+  if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
+  applyPassiveIncome(user);
+  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve-auto', battleId });
+
+  const currentTier = user.pveTier || 0;
+  const resolvedFloor = floor ?? currentTier + 1;
+  if (resolvedFloor < 1) return res.status(400).json({ error: 'invalid floor' });
+  if (resolvedFloor > currentTier + 1) return res.status(400).json({ error: 'floor locked' });
+  if (sessionResult.session.floor != null && sessionResult.session.floor !== resolvedFloor) {
+    return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
+  }
+
+  const baseTeam = prepareUserPveTeam(user, heroUids);
+  if (!baseTeam) return res.status(400).json({ error: 'no heroes selected' });
+
+  const ctx = { floor: resolvedFloor, isBoss: resolvedFloor % 10 === 0 };
+  const difficulty = pveDifficulty(user, ctx);
+  const avg = baseTeam.reduce((s, h) => s + h.level, 0) / baseTeam.length;
+  const requestId = req.securityContext?.requestId;
+
+  const battles = [];
+  let battlesWon = 0;
+  const totalReward = { gold: 0, wood: 0, crystals: 0 };
+  const chestDrops = [];
+  let lastResult = null;
+  let lastBattleMeta = null;
+
+  for (let battleNum = 1; battleNum <= PVE_AUTO_MAX_BATTLES; battleNum += 1) {
+    const team = prepareUserPveTeam(user, heroUids);
+    if (!team?.length) break;
+
+    const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
+    const result = simulateBattle(team, enemies, focusTargetName || null);
+    applyBattleDmg(user, heroUids);
+
+    battles.push({ battleNum, winner: result.winner, floor: resolvedFloor });
+    lastResult = result;
+    lastBattleMeta = {
+      backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
+      difficulty,
+      floor: resolvedFloor,
+      isBoss: ctx.isBoss,
+      enemies: enemyPreviewFromTeam(enemies),
+    };
+
+    if (result.winner !== 'A') break;
+
+    battlesWon = battleNum;
+    user.wins = (user.wins || 0) + 1;
+    user.heroDust = (user.heroDust || 0) + 2;
+
+    const isNewFloor = resolvedFloor === (user.pveTier || 0) + 1;
+    if (isNewFloor) {
+      user.pveTier = resolvedFloor;
+      questProgress(user, 'pveWins');
+    }
+
+    const reward = {
+      gold: 70 + resolvedFloor * 10 + Math.round(avg * 4),
+      wood: 25 + Math.floor(resolvedFloor * 2.5),
+      crystals: isNewFloor ? (ctx.isBoss ? 12 : 4) : 2,
+    };
+    totalReward.gold += reward.gold;
+    totalReward.wood += reward.wood;
+    totalReward.crystals += reward.crystals;
+    ac.applyResourceChange(user, reward, {
+      actionType: 'battle_pve_auto_win',
+      requestId,
+      meta: { battleId, floor: resolvedFloor, battleNum },
+    });
+
+    const chestId = chestDropForFloor(resolvedFloor, ctx.isBoss, isNewFloor);
+    if (chestId) {
+      const add = backpackAddItem(user, 'chest', chestId, 1);
+      if (add.ok) {
+        const existing = chestDrops.find((c) => c.id === chestId);
+        if (existing) existing.count += 1;
+        else chestDrops.push({ id: chestId, name: CHEST_TYPES[chestId].name, count: 1 });
+      }
+    }
+  }
+
+  questProgress(user, 'battles');
+  if (battlesWon === 0 && battles.length > 0) user.losses = (user.losses || 0) + 1;
+
+  ac.recordClaim(user, 'battle', battleId, { requestId, auto: true, battlesWon });
+  appendBattleLog(user, {
+    battleId,
+    type: 'pve-auto',
+    floor: resolvedFloor,
+    won: battlesWon > 0,
+    battlesWon,
+    reward: totalReward,
+    requestId,
+  });
+
+  saveDataToDisk();
+  res.json({
+    battlesWon,
+    floor: resolvedFloor,
+    maxBattles: PVE_AUTO_MAX_BATTLES,
+    battles,
+    reward: totalReward,
+    chestDrops,
+    lastResult,
+    lastBattleMeta,
+    battleId,
+    user: publicState(user),
+  });
 });
 
 app.post('/api/battle/pvp', (req, res) => {
-  const { userId, heroUids, focusTargetName } = req.body;
+  const { userId, heroUids, focusTargetName, pvpSessionId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'pvp');
+  if (!lock.ok) return res.status(403).json(lock);
+  if (!pvpSessionId) {
+    return res.status(400).json({ error: 'pvpSessionId required — обновите превью арены', code: 'PVP_SESSION_REQUIRED' });
+  }
+  if (!Array.isArray(heroUids) || heroUids.length === 0) {
+    return res.status(400).json({ error: 'no heroes selected' });
+  }
+
+  const sessionResult = ac.consumePvpSession(user, pvpSessionId);
+  if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
   applyPassiveIncome(user);
 
   if (getArenaEnergy(user) <= 0) {
     return res.status(400).json({ error: 'Закончилась энергия арены', msUntilNext: msUntilNextArenaEnergy(user) });
   }
+
+  const opponentId = sessionResult.session.opponentId;
+  const pvpCheck = ac.canStartPvp(user, opponentId);
+  if (!pvpCheck.ok) return res.status(400).json(pvpCheck);
+
   user.arenaEnergy -= 1;
+  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pvp', pvpSessionId, opponentId });
 
   let team = user.heroes
     .filter(h => heroUids.includes(h.uid))
@@ -1909,11 +2377,10 @@ app.post('/api/battle/pvp', (req, res) => {
   team = applyBuildingCombatBonus(team, user.buildings, true, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
   team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
-  let enemyTeam, opponentName;
 
-  const preview = pickPvpOpponent(userId);
-  opponentName = preview.opponentName;
-  const oppUser = preview.opponentId ? users[preview.opponentId] : null;
+  let enemyTeam;
+  const opponentName = sessionResult.session.opponentName;
+  const oppUser = opponentId ? users[opponentId] : null;
   if (oppUser) {
     enemyTeam = oppUser.heroes.slice(0, 3).map(h => ({
       ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, oppUser.buildings.kazarma.level),
@@ -1922,7 +2389,7 @@ app.post('/api/battle/pvp', (req, res) => {
     enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
   } else {
     enemyTeam = team.map((h, i) => ({
-      name: preview.heroes[i]?.name || `Соперник ${i + 1}`,
+      name: sessionResult.session.opponentName || `Соперник ${i + 1}`,
       stats: { str: h.stats.str * 0.9, int: h.stats.int * 0.9, sta: h.stats.sta, agi: h.stats.agi * 0.9, acc: h.stats.acc * 0.9 },
       maxHp: h.maxHp, role: 'melee',
     }));
@@ -1931,19 +2398,53 @@ app.post('/api/battle/pvp', (req, res) => {
   const result = simulateBattle(team, enemyTeam, focusTargetName || null);
   applyBattleDmg(user, heroUids);
   questProgress(user, 'battles');
-  if (result.winner === 'A') { user.wins = (user.wins||0) + 1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0) + 1;
+  const requestId = req.securityContext?.requestId;
+  const won = result.winner === 'A';
+  if (won) { user.wins = (user.wins||0) + 1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0) + 1;
 
-  const reward = result.winner==='A' ? {gold:150,crystals:20} : {gold:40,crystals:5};
-  user.resources.gold     += reward.gold;
-  user.resources.crystals += reward.crystals;
+  const reward = won ? {gold:150,crystals:20} : {gold:40,crystals:5};
+  ac.applyResourceChange(user, reward, {
+    actionType: won ? 'battle_pvp_win' : 'battle_pvp_loss',
+    requestId,
+    meta: { pvpSessionId, opponentId, opponentName },
+  });
+
+  const pvpBattleId = `pvp_${pvpSessionId}`;
+  ac.recordPvpBattle(user, {
+    battleId: pvpBattleId,
+    opponentId,
+    opponentName,
+    won,
+    reward,
+    requestId,
+  });
+
+  const userRatingAtStart = sessionResult.session.userRating ?? user.arenaRating ?? 1000;
+  const oppRatingAtStart = sessionResult.session.opponentRating ?? userRatingAtStart;
+  const pvpOutcome = applyPvpSeasonOutcome(user, {
+    won,
+    opponentId,
+    opponentRating: oppRatingAtStart,
+    userRating: userRatingAtStart,
+  });
+
+  if (oppUser) {
+    applyPvpSeasonOutcome(oppUser, {
+      won: !won,
+      opponentId: userId,
+      opponentRating: userRatingAtStart,
+      userRating: oppRatingAtStart,
+    });
+  }
 
   const battleMeta = {
     backgroundTheme: battleBackgroundTheme({ isPvp: true, difficulty: user.wins || 0 }),
     enemies: enemyPreviewFromTeam(enemyTeam),
+    isPvp: true,
   };
 
   saveDataToDisk();
-  res.json({ result, reward, opponentName, battleMeta, user: publicState(user) });
+  res.json({ result, reward, opponentName, battleMeta, pvpSessionId, pvpOutcome, user: publicState(user) });
 });
 
 // ============================================================
@@ -2181,24 +2682,100 @@ app.post('/api/daily/claim', (req, res) => {
   const { userId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
   if (user.dailyClaimedToday) return res.status(400).json({ error: 'already claimed today' });
+
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const claimId = `daily_${dayKey}`;
+  const dup = ac.assertNotClaimed(user, 'daily', claimId);
+  if (!dup.ok) return res.status(400).json(dup);
 
   const dayIdx = ((user.loginStreak || 1) - 1) % 7;
   const reward = DAILY_REWARDS[dayIdx];
   const fortuneBonus = getResearchEffect(user, 'fortune');
   const bonusCrystals = Math.round(reward.crystals * (1 + fortuneBonus));
+  const requestId = req.securityContext?.requestId;
 
-  user.resources.gold     += reward.gold;
-  user.resources.wood     += reward.wood;
-  user.resources.stone    += reward.stone;
-  user.resources.crystals += bonusCrystals;
+  ac.applyResourceChange(user, {
+    gold: reward.gold,
+    wood: reward.wood,
+    stone: reward.stone,
+    crystals: bonusCrystals,
+  }, {
+    actionType: 'daily_claim',
+    requestId,
+    meta: { dayKey, dayIdx, claimId },
+  });
+
   user.dailyClaimedToday = true;
+  ac.recordClaim(user, 'daily', claimId, { requestId });
+  ac.runAntiAbuseChecks(user, 'reward', req, { claimId });
 
-  res.json({ reward: { ...reward, crystals: bonusCrystals }, user: publicState(user) });
+  saveDataToDisk();
+  res.json({ reward: { ...reward, crystals: bonusCrystals }, claimId, user: publicState(user) });
 });
 
 // ============================================================
-//  ГЛОБАЛЬНЫЙ РЕЙТИНГ ИГРОКОВ (PvP)
+//  PvP СЕЗОН И РЕЙТИНГ АРЕНЫ
+// ============================================================
+app.get('/api/pvp/season/:userId', (req, res) => {
+  const user = users[req.params.userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  ensurePvpSeasonUser(user);
+  res.json({
+    season: publicSeasonState(user),
+    countdownLabel: formatSeasonCountdown(publicSeasonState(user).msRemaining),
+  });
+});
+
+app.get('/api/pvp/leaderboard', (req, res) => {
+  const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+  const leaderboard = buildPvpLeaderboard(users, heroPower, limit);
+  res.json({ leaderboard, season: currentSeasonInfo() });
+});
+
+app.post('/api/pvp/season/claim', (req, res) => {
+  const { userId, tierId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+  ensurePvpSeasonUser(user);
+
+  const tier = getSeasonTier(tierId);
+  if (!tier) return res.status(400).json({ error: 'Неизвестный тир сезона' });
+
+  const points = user.seasonPoints || 0;
+  if (points < tier.minPoints) {
+    return res.status(400).json({ error: 'Тир ещё не достигнут' });
+  }
+  if ((user.seasonRewardsClaimed || []).includes(tierId)) {
+    return res.status(400).json({ error: 'Награда уже получена' });
+  }
+
+  const claimId = `season_${user.seasonId}_${tierId}`;
+  const dup = ac.assertNotClaimed(user, 'season_tier', claimId);
+  if (!dup.ok) return res.status(400).json(dup);
+
+  user.seasonRewardsClaimed.push(tierId);
+  const requestId = req.securityContext?.requestId;
+  ac.applyResourceChange(user, tier.reward, {
+    actionType: 'season_tier_claim',
+    requestId,
+    meta: { tierId, seasonId: user.seasonId, claimId },
+  });
+  ac.recordClaim(user, 'season_tier', claimId, { requestId, tierId });
+  ac.runAntiAbuseChecks(user, 'reward', req, { tierId });
+  saveDataToDisk();
+
+  res.json({ tierId, reward: tier.reward, season: publicSeasonState(user), user: publicState(user) });
+});
+
+// ============================================================
+//  ГЛОБАЛЬНЫЙ РЕЙТИНГ ИГРОКОВ (мощь)
 // ============================================================
 app.get('/api/leaderboard', (req, res) => {
   const list = Object.values(users)
@@ -2237,6 +2814,9 @@ app.post('/api/rank/claim', (req, res) => {
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
 
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+
   const tier = RANK_TIERS.find(t => t.id === tierId);
   if (!tier) return res.status(400).json({ error: 'unknown tier' });
 
@@ -2244,10 +2824,20 @@ app.post('/api/rank/claim', (req, res) => {
   if (power < tier.minPower) return res.status(400).json({ error: 'power too low' });
   if ((user.claimedRankTiers || []).includes(tierId)) return res.status(400).json({ error: 'already claimed' });
 
-  user.claimedRankTiers = [...(user.claimedRankTiers || []), tierId];
-  user.resources.gold     += tier.gold;
-  user.resources.crystals += tier.crystals;
+  const dup = ac.assertNotClaimed(user, 'rank', tierId);
+  if (!dup.ok) return res.status(400).json(dup);
 
+  const requestId = req.securityContext?.requestId;
+  user.claimedRankTiers = [...(user.claimedRankTiers || []), tierId];
+  ac.applyResourceChange(user, { gold: tier.gold, crystals: tier.crystals }, {
+    actionType: 'rank_claim',
+    requestId,
+    meta: { tierId },
+  });
+  ac.recordClaim(user, 'rank', tierId, { requestId });
+  ac.runAntiAbuseChecks(user, 'reward', req, { tierId });
+
+  saveDataToDisk();
   res.json({ tier, user: publicState(user) });
 });
 
@@ -2591,42 +3181,69 @@ app.post('/api/shards/claim-boss', (req, res) => {
 // ============================================================
 //  ПОКУПКА АЛМАЗОВ (только этот путь копит VIP-прогресс)
 // ============================================================
+const SHOP_CATALOG = {
+  crystals_s: { price: { gold: 500 }, give: { crystals: 100 }, isCrystalPurchase: true },
+  crystals_m: { price: { gold: 1200 }, give: { crystals: 300 }, isCrystalPurchase: true },
+  crystals_l: { price: { gold: 2500 }, give: { crystals: 700, gold: 100 }, isCrystalPurchase: true },
+  wood_pack: { price: { gold: 300 }, give: { wood: 500 } },
+  stone_pack: { price: { gold: 300 }, give: { stone: 400 } },
+  resource_box: { price: { crystals: 20 }, give: { gold: 300, wood: 200, stone: 150 } },
+  hero_shards: { price: { gold: 800 }, give: { summonCards: 1 } },
+};
+
 app.post('/api/shop/buy-crystals', (req, res) => {
-  const { userId, crystalsAmount, goldCost } = req.body;
+  const { userId, packId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+  const pkg = SHOP_CATALOG[packId];
+  if (!pkg?.isCrystalPurchase) return res.status(400).json({ error: 'unknown crystal pack' });
   applyPassiveIncome(user);
 
   const vipDiscount = getVipTier(user).shopDiscount;
-  const finalCost = Math.round(goldCost * (1 - vipDiscount));
-  if (getResourceAmount(user, 'gold') < finalCost) return res.status(400).json({ error: notEnoughRes('gold', finalCost, getResourceAmount(user, 'gold')) });
+  const finalCost = Math.round(pkg.price.gold * (1 - vipDiscount));
+  if (getResourceAmount(user, 'gold') < finalCost) {
+    return res.status(400).json({ error: notEnoughRes('gold', finalCost, getResourceAmount(user, 'gold')) });
+  }
 
-  user.resources.gold -= finalCost;
-  user.resources.crystals += crystalsAmount;
+  const crystalsAmount = pkg.give.crystals;
+  const requestId = req.securityContext?.requestId;
+  ac.chargeResources(user, { gold: finalCost }, { actionType: 'shop_buy_crystals', requestId, meta: { packId } });
+  ac.applyResourceChange(user, { ...pkg.give }, {
+    actionType: 'shop_buy_crystals_grant',
+    requestId,
+    meta: { packId },
+  });
   user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + crystalsAmount;
 
-  res.json({ finalCost, user: publicState(user) });
+  saveDataToDisk();
+  res.json({ finalCost, packId, user: publicState(user) });
 });
 
 app.post('/api/shop/buy-pack', (req, res) => {
-  const { userId, goldCost, give = {} } = req.body;
+  const { userId, packId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+  const pkg = SHOP_CATALOG[packId];
+  if (!pkg || pkg.isCrystalPurchase) return res.status(400).json({ error: 'unknown pack' });
   applyPassiveIncome(user);
 
-  const cost = Math.round(Number(goldCost) || 0);
-  if (cost <= 0) return res.status(400).json({ error: 'invalid cost' });
-  if (getResourceAmount(user, 'gold') < cost) return res.status(400).json({ error: notEnoughRes('gold', cost, getResourceAmount(user, 'gold')) });
+  const cost = pkg.price;
+  for (const [k, v] of Object.entries(cost)) {
+    if (getResourceAmount(user, k) < v) {
+      return res.status(400).json({ error: notEnoughRes(k, v, getResourceAmount(user, k)) });
+    }
+  }
 
-  user.resources.gold -= cost;
-  if (give.summonCards) user.resources.summonCards = (user.resources.summonCards || 0) + give.summonCards;
-  if (give.wood) user.resources.wood += give.wood;
-  if (give.stone) user.resources.stone += give.stone;
-  if (give.gold) user.resources.gold += give.gold;
-  if (give.crystals) user.resources.crystals += give.crystals;
+  const requestId = req.securityContext?.requestId;
+  ac.chargeResources(user, cost, { actionType: 'shop_buy_pack', requestId, meta: { packId } });
+  ac.applyResourceChange(user, pkg.give, {
+    actionType: 'shop_buy_pack_grant',
+    requestId,
+    meta: { packId },
+  });
 
   saveDataToDisk();
-  res.json({ user: publicState(user) });
+  res.json({ packId, user: publicState(user) });
 });
 
 app.get('/api/vip/status/:userId', (req, res) => {
@@ -2663,14 +3280,29 @@ app.get('/api/tower/status/:userId', (req, res) => {
 });
 
 app.post('/api/tower/fight', (req, res) => {
-  const { userId, floor, heroUids, focusTargetName } = req.body;
+  const { userId, floor, heroUids, focusTargetName, battleId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'battles');
+  if (!lock.ok) return res.status(403).json(lock);
+  if (!battleId) return res.status(400).json({ error: 'battleId required', code: 'BATTLE_ID_REQUIRED' });
+  if (!Array.isArray(heroUids) || heroUids.length === 0) {
+    return res.status(400).json({ error: 'no heroes selected' });
+  }
+
+  const sessionResult = ac.consumePveBattleSession(user, battleId);
+  if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
   applyPassiveIncome(user);
+  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'tower', battleId, floor });
 
   const currentFloor = user.towerFloor || 0;
   if (floor > currentFloor + 1) return res.status(400).json({ error: 'floor locked' });
   if (floor < 1) return res.status(400).json({ error: 'invalid floor' });
+  if (sessionResult.session.floor != null && sessionResult.session.floor !== floor) {
+    return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
+  }
 
   let team = user.heroes
     .filter(h => heroUids.includes(h.uid))
@@ -2683,10 +3315,12 @@ app.post('/api/tower/fight', (req, res) => {
 
   const ctx = { floor, isBoss: floor % 10 === 0 };
   const difficulty = pveDifficulty(user, ctx);
-  const enemies = buildEnemyHeroTeam(user, { ...ctx, difficulty, forceCount: ctx.isBoss ? 1 : undefined });
+  const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
+  const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
   const result = simulateBattle(team, enemies, focusTargetName || null);
   applyBattleDmg(user, heroUids);
+  const requestId = req.securityContext?.requestId;
   if (result.winner === 'A') { user.wins = (user.wins||0)+1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0)+1;
 
   const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
@@ -2697,16 +3331,29 @@ app.post('/api/tower/fight', (req, res) => {
     crystals: 0,
   };
   if (isNewFloor) {
-    reward.crystals = ctx.isBoss ? 8 : 2; // алмазы — только за новый этаж, боссы дают больше
+    reward.crystals = ctx.isBoss ? 8 : 2;
     user.towerFloor = floor;
   }
 
   if (result.winner === 'A') {
-    user.resources.gold  += reward.gold;
-    user.resources.wood  += reward.wood;
-    user.resources.stone += reward.stone;
-    user.resources.crystals += reward.crystals;
+    ac.applyResourceChange(user, reward, {
+      actionType: 'battle_tower_win',
+      requestId,
+      meta: { battleId, floor, isNewFloor },
+    });
+    ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: true });
+  } else {
+    ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: false });
   }
+
+  appendBattleLog(user, {
+    battleId,
+    type: 'tower',
+    floor,
+    won: result.winner === 'A',
+    reward: result.winner === 'A' ? reward : null,
+    requestId,
+  });
 
   const battleMeta = {
     backgroundTheme: battleBackgroundTheme({ difficulty, floor }),
@@ -3577,42 +4224,54 @@ app.use('/api', (req, res) => {
 const PORT = process.env.PORT || 3001;
 
 // ── Загружаем сохранённый прогресс перед стартом сервера ──
-loadDataFromDisk();
-if (KINGDOM_ENABLED) {
-  rebuildKingdomMapIfNeeded();
-  Object.values(users).forEach(u => ensureKingdomCamp(u));
+const storageLabel = {
+  kv: 'Upstash Redis / Vercel KV',
+  file: 'game-data.json',
+  'memory-only': 'только память (KV не настроен!)',
+}[storage.getStorageMode()] || storage.getStorageMode();
+
+function afterStorageReady() {
+  Object.values(users).forEach((u) => ensureSolanaUser(u));
+  if (KINGDOM_ENABLED) {
+    rebuildKingdomMapIfNeeded();
+    Object.values(users).forEach(u => ensureKingdomCamp(u));
+  }
 }
 
 if (IS_VERCEL) {
   // Vercel serverless: без listen и без фоновых интервалов —
   // приложение экспортируется и вызывается функцией api/[...path].js.
+  ensureDataLoaded().then(afterStorageReady);
   module.exports = app;
 } else {
   // ── Автосохранение каждые 15 секунд, пока сервер работает ──
-  setInterval(saveDataToDisk, 15000);
+  setInterval(() => { saveDataToDisk(); }, 15000);
   if (KINGDOM_ENABLED) setInterval(processKingdomMarches, 2000);
 
   // ── Сохраняем прогресс перед остановкой сервера (Ctrl+C, перезапуск и т.д.) ──
   function gracefulShutdown() {
     console.log('\n💾  Сохраняем прогресс перед выходом…');
-    saveDataToDisk();
-    process.exit(0);
+    saveDataToDisk()
+      .finally(() => process.exit(0));
   }
   process.on('SIGINT',  gracefulShutdown);
   process.on('SIGTERM', gracefulShutdown);
 
-  app.listen(PORT, () => {
-    console.log(`⚔️  Age of Blood — сервер запущен на порту ${PORT}`);
-    console.log(`📦  Хранилище: in-memory + автосохранение в game-data.json`);
-  }).on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(`\n❌  Порт ${PORT} уже занят — старый сервер всё ещё работает.`);
-      console.error('   Останови его: Ctrl+C в том терминале, или выполни:');
-      console.error(`   lsof -ti :${PORT} | xargs kill -9`);
-      console.error('   Затем снова: node server.js\n');
-    } else {
-      console.error('❌  Ошибка запуска сервера:', err.message);
-    }
-    process.exit(1);
+  ensureDataLoaded().then(() => {
+    afterStorageReady();
+    app.listen(PORT, () => {
+      console.log(`⚔️  Age of Blood — сервер запущен на порту ${PORT}`);
+      console.log(`📦  Хранилище: in-memory + автосохранение в ${storageLabel}`);
+    }).on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(`\n❌  Порт ${PORT} уже занят — старый сервер всё ещё работает.`);
+        console.error('   Останови его: Ctrl+C в том терминале, или выполни:');
+        console.error(`   lsof -ti :${PORT} | xargs kill -9`);
+        console.error('   Затем снова: node server.js\n');
+      } else {
+        console.error('❌  Ошибка запуска сервера:', err.message);
+      }
+      process.exit(1);
+    });
   });
 }

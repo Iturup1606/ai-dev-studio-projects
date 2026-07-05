@@ -46,6 +46,8 @@ export async function api(path, body) {
     const msg =
       res.status === 404 && data?.error === 'API route not found'
         ? `API 404: ${data.path || endpoint}`
+        : res.status === 404 && data?.error === 'not found'
+        ? `Игрок не найден — обновите страницу (${endpoint})`
         : (data.error || `Ошибка запроса (${res.status}) — ${endpoint}`);
     const err = new Error(msg);
     err.meta = data;

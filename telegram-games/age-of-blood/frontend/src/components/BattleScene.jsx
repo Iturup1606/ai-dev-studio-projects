@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import BattleSprite from './BattleSprite';
 import {
   resolveEntryFx,
@@ -17,23 +18,31 @@ import {
   ActionBadgeLive,
   StatusIconLive,
 } from './BattleFxLive';
-import {
-  formatBattleLogEntry,
-  battleLogRowClass,
-  battleLogDamageText,
-} from '../utils/battleLog';
+import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
+import BattleOutcomePanel from './BattleOutcomePanel';
 import './BattleScene.css';
+import BattleArenaAmbience from './BattleArenaAmbience';
 
-const BATTLE_BG_VER = '14';
+const BOSS_BATTLE_STANCES = import.meta.glob('../assets/monsters/battle-stance/*.png', {
+  eager: true,
+  import: 'default',
+});
+
+function getBossBattleStance(templateId) {
+  if (!templateId?.startsWith('boss_')) return null;
+  return BOSS_BATTLE_STANCES[`../assets/monsters/battle-stance/${templateId}.png`] || null;
+}
+
+const BATTLE_BG_VER = '16';
 
 /** Пул фонов — только arena-стиль (плоская арена + дальний декор) */
 const BATTLE_BG_POOLS = {
-  forest: ['forest-arena-dark', 'forest-arena'],
-  desert: ['desert-arena-dark', 'desert-arena'],
-  winter: ['winter-arena-dark', 'winter-arena'],
-  ruins: ['ruins-arena'],
-  'pvp-desert': ['desert-arena-dark', 'desert-arena'],
-  'pvp-castle': ['castle-arena'],
+  forest: ['forest-arena-dark', 'forest-arena', 'forest-clash'],
+  desert: ['desert-arena-dark', 'desert-arena', 'desert-storm'],
+  winter: ['winter-arena-dark', 'winter-arena', 'ice-battlefield'],
+  ruins: ['ruins-arena', 'dark-ruins'],
+  'pvp-desert': ['desert-arena-dark', 'desert-storm'],
+  'pvp-castle': ['castle-arena', 'castle-siege'],
 };
 
 const DEFAULT_BATTLE_BG = '/images/battle-bg/forest-arena-dark.jpg';
@@ -52,6 +61,7 @@ function pickBattleBg(theme) {
   const slug = pool[Math.floor(Math.random() * pool.length)];
   const q = `?v=${BATTLE_BG_VER}`;
   return {
+    slug,
     webp: `/images/battle-bg/${slug}.webp${q}`,
     jpg: `/images/battle-bg/${slug}.jpg${q}`,
   };
@@ -83,13 +93,17 @@ function portraitForName(name, heroesCatalog, heroAssets) {
   const cat = heroesCatalog.find((h) => h.name === name);
   if (!cat) return null;
   const local = heroAssets[cat.templateId] || {};
-  return local.battlePortrait || local.portrait || cat.image || null;
+  return local.battleStance || local.battlePortrait || local.portrait || cat.image || null;
 }
 
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
-  if (unit.image) return unit.image;
   const meta = enemyMeta?.find((e) => e.name === unit.name);
-  if (meta?.image) return meta.image;
+
+  if (unit.templateId?.startsWith('boss_')) {
+    const bossStance = getBossBattleStance(unit.templateId);
+    if (bossStance) return bossStance;
+  }
+
   if (unit.templateId) {
     const local = heroAssets[unit.templateId] || {};
     if (local.battleStance) return local.battleStance;
@@ -98,6 +112,10 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     const cat = heroesCatalog.find((h) => h.templateId === unit.templateId);
     if (cat?.image) return cat.image;
   }
+
+  if (unit.image) return unit.image;
+  if (meta?.image) return meta.image;
+
   const byName = portraitForName(unit.name, heroesCatalog, heroAssets);
   return byName || '/images/heroes/placeholder.png';
 }
@@ -125,17 +143,31 @@ function BattleUnit({
   impactSlam,
   showSlash,
   isDead,
+  usesBattleSprite,
+  usesBattleStance,
+  isMonsterSprite,
+  isBossSprite,
 }) {
-  const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
+  const slotClass = [
+    'battle-unit-slot',
+    `battle-unit-slot--${slotIndex}`,
+    isMounted ? 'battle-unit-slot--mounted' : '',
+    isBossSprite ? 'battle-unit-slot--boss' : '',
+  ].filter(Boolean).join(' ');
 
   if (isDead) {
-    return <div className={`${slotClass} battle-unit-slot--empty`} aria-hidden data-slot={slotIndex} />;
+    return <div className={`${slotClass} battle-unit-slot--dead`} aria-hidden data-slot={slotIndex} />;
   }
 
   const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+  const isAlive = !isAttacking && !isHit && !isHealing && !showSlash;
 
   return (
-    <div className={slotClass} data-combatant={name}>
+    <div
+      className={slotClass}
+      data-combatant={name}
+      style={{ '--idle-delay': `${slotIndex * 0.38 + (side === 'B' ? 0.15 : 0)}s` }}
+    >
       {groundFx && <GroundFxLive type={groundFx} crack={groundCrack} />}
       <div
         className={[
@@ -145,6 +177,7 @@ function BattleUnit({
           isHit ? 'battle-unit--hit' : '',
           isHealing ? 'battle-unit--healing' : '',
           showSlash ? 'battle-unit--slash' : '',
+          isAlive ? 'battle-unit--alive' : '',
         ].filter(Boolean).join(' ')}
       >
         {isAttacking && attackKind && <ActionBadgeLive kind={attackKind} />}
@@ -173,11 +206,20 @@ function BattleUnit({
         <div className={`battle-unit__sprite-wrap${isMounted ? ' battle-unit__sprite-wrap--mounted' : ''}`}>
           <div className="battle-unit__shadow" />
           <div className="battle-unit__ground-contact" aria-hidden />
+          <div className="battle-unit__sprite-body">
           {image ? (
-            <BattleSprite src={image} flip={flipSprite} />
+            <BattleSprite
+              src={image}
+              flip={flipSprite}
+              isBattleAsset={usesBattleSprite !== false}
+              isStance={usesBattleStance}
+              isMonster={isMonsterSprite}
+              isBoss={isBossSprite}
+            />
           ) : (
             <span className="battle-unit__icon">{icon}</span>
           )}
+          </div>
           {damages.map((d) => (
             <span
               key={d.id}
@@ -197,21 +239,39 @@ function BattleUnit({
 
 const TEAM_SLOTS = 3;
 
+/** Расстановка врагов: 1 — центр, 2 — фланги, без «призраков» в пустых слотах */
+function arrangeTeamInSlots(team, side) {
+  if (side === 'B') {
+    if (team.length === 1) return [null, team[0], null];
+    if (team.length === 2) return [team[0], null, team[1]];
+  }
+  return Array.from({ length: TEAM_SLOTS }, (_, i) => team[i] ?? null);
+}
+
 function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enemyMeta) {
-  return Array.from({ length: TEAM_SLOTS }, (_, slotIndex) => {
-    const h = team[slotIndex];
+  return arrangeTeamInSlots(team, side).map((h, slotIndex) => {
     if (!h) {
       return (
         <div
           key={`${side}-empty-${slotIndex}`}
           className={`battle-unit-slot battle-unit-slot--${slotIndex} battle-unit-slot--empty`}
           aria-hidden
-        />
+        >
+          <div className="battle-unit-slot__ghost" />
+        </div>
       );
     }
     const curHp = hpMap[h.name] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
+    const local = heroAssets[h.templateId] || {};
+    const bossStance = getBossBattleStance(h.templateId);
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
+    const isBossSprite = !!(bossStance && img === bossStance);
+    const usesBattleStance = !!(local.battleStance && img === local.battleStance) || isBossSprite;
+    const usesBattleSprite = usesBattleStance
+      || !!(local.battlePortrait && img === local.battlePortrait)
+      || isBossSprite;
+    const isMonsterSprite = isBossSprite || !!(img && String(img).includes('/monsters/') && !usesBattleStance);
     return (
       <BattleUnit
         key={h.name}
@@ -220,6 +280,10 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         hp={curHp}
         maxHp={h.maxHp}
         image={img}
+        usesBattleSprite={usesBattleSprite}
+        usesBattleStance={usesBattleStance}
+        isMonsterSprite={isMonsterSprite}
+        isBossSprite={isBossSprite}
         icon={side === 'B' ? ENEMY_ICONS[slotIndex % ENEMY_ICONS.length] : undefined}
         slotIndex={slotIndex}
         side={side}
@@ -245,7 +309,7 @@ export default function BattleScene({
   battleResult,
   opponentName,
   onDone,
-  extraResultInfo,
+  outcomeContext,
   heroesCatalog,
   heroAssets,
   fmt,
@@ -262,7 +326,6 @@ export default function BattleScene({
   const [healing, setHealing] = useState(null);
   const [shake, setShake] = useState(false);
   const [skipped, setSkipped] = useState(false);
-  const [showLog, setShowLog] = useState(true);
   const [skillFlash, setSkillFlash] = useState(null);
   const [unitStatuses, setUnitStatuses] = useState({});
   const [groundFxMap, setGroundFxMap] = useState({});
@@ -272,6 +335,7 @@ export default function BattleScene({
   const [ultimateGlow, setUltimateGlow] = useState(false);
   const [bg, setBg] = useState(() => pickBattleBg('forest').webp);
   const [bgJpg, setBgJpg] = useState(() => pickBattleBg('forest').jpg);
+  const [bgSlug, setBgSlug] = useState('forest-arena-dark');
   const [bgTheme, setBgTheme] = useState('forest');
   const [bgFallback, setBgFallback] = useState(null);
   const dmgIdRef = useRef(0);
@@ -294,7 +358,6 @@ export default function BattleScene({
     setHit(null);
     setHealing(null);
     setSkipped(false);
-    setShowLog(false);
     setSkillFlash(null);
     setUnitStatuses({});
     setGroundFxMap({});
@@ -312,6 +375,7 @@ export default function BattleScene({
     }
     setBgTheme(theme);
     const picked = pickBattleBg(theme);
+    setBgSlug(picked.slug);
     setBg(picked.webp);
     setBgJpg(picked.jpg);
   }, [battleResult, isPvp, battleMeta]);
@@ -545,8 +609,10 @@ export default function BattleScene({
   if (!battleResult) return null;
 
   const playbackDone = skipped || animIndex >= (battleResult.log?.length || 0);
-  const visibleLog = battleResult.log?.slice(0, playbackDone ? battleResult.log.length : animIndex) || [];
-  const logEntries = visibleLog.slice(-80);
+  const isWin = battleResult.winner === 'A';
+  const isDraw = battleResult.winner === 'draw';
+  const outcomeTitle = isWin ? '🏆 Победа!' : isDraw ? '⚖️ Ничья' : '💀 Поражение';
+  const outcomeClass = isWin ? 'battle-outcome-card--win' : isDraw ? 'battle-outcome-card--draw' : 'battle-outcome-card--lose';
 
   const teamAHpTotal = battleResult.teamAResult.reduce((s, h) => s + (hpA[h.name] ?? h.maxHp), 0);
   const teamAMaxTotal = battleResult.teamAResult.reduce((s, h) => s + h.maxHp, 0);
@@ -588,11 +654,11 @@ export default function BattleScene({
     return !!slashMap[key];
   }
 
-  return (
+  return createPortal(
     <div className="battle-result battle-result--immersive">
-      {opponentName && <p className="battle-result__opponent">Соперник: {opponentName}</p>}
+      {opponentName && !playbackDone && <p className="battle-result__opponent">Соперник: {opponentName}</p>}
 
-      {battleResult.powerA !== undefined && (
+      {battleResult.powerA !== undefined && !playbackDone && (
         <div className="power-vs-row">
           <div className="power-vs-side">
             <span className="power-vs-label">Твоя сила</span>
@@ -608,7 +674,8 @@ export default function BattleScene({
         </div>
       )}
 
-      <div className="battle-scene battle-scene--immersive">
+      <div className={`battle-scene battle-scene--immersive${playbackDone ? ' battle-scene--ended' : ''}`}>
+        {!playbackDone && (
         <div className="battle-scene__controls">
           <span className="battle-scene__speed-label">Скорость:</span>
           {[1, 2, 3].map((s) => (
@@ -621,12 +688,11 @@ export default function BattleScene({
               x{s}
             </button>
           ))}
-          {!playbackDone && (
-            <button type="button" className="battle-scene__speed-btn" onClick={handleSkip} style={{ marginLeft: 'auto' }}>
-              ⏭ Пропустить
-            </button>
-          )}
+          <button type="button" className="battle-scene__speed-btn" onClick={handleSkip} style={{ marginLeft: 'auto' }}>
+            ⏭ Пропустить
+          </button>
         </div>
+        )}
 
         {skillFlash && (
           <div className={`battle-skill-flash battle-skill-flash--${skillFlash.side === 'A' ? 'ally' : 'enemy'}`}>
@@ -634,7 +700,11 @@ export default function BattleScene({
           </div>
         )}
 
-        <div className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive`}>
+        <div
+          className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive`}
+          data-bg-slug={bgSlug}
+          style={arenaLayoutStyle(bgSlug)}
+        >
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}`}>
               <img
@@ -646,6 +716,7 @@ export default function BattleScene({
                 else if (!bgFallback) setBgFallback(BATTLE_BG_FALLBACK[bgTheme] || DEFAULT_BATTLE_BG);
               }}
             />
+            <BattleArenaAmbience theme={bgTheme} slug={bgSlug} />
             <div className="battle-arena__vignette" />
             <div className="battle-arena__ground" aria-hidden />
 
@@ -706,39 +777,39 @@ export default function BattleScene({
             </div>
           </div>
         </div>
-      </div>
 
-      {showLog && logEntries.length > 0 && (
-        <div className={`battle-log ${!playbackDone ? 'battle-log--live' : ''}`}>
-          {logEntries.map((e, i) => {
-            const hi = classifyHit(e);
-            return (
-              <div key={`${i}-${e.round}-${e.attacker}-${e.target}-${e.damage}`} className={`battle-log-row ${battleLogRowClass(e)}`}>
-                <span className="battle-log-row__text">{formatBattleLogEntry(e)}</span>
-                <span className="battle-log-row__dmg" style={{ color: hi.color }}>
-                  {battleLogDamageText(e)}
-                </span>
+        {playbackDone && (
+          <div className="battle-outcome-overlay" role="dialog" aria-label={outcomeTitle}>
+            <div className={`battle-outcome-card ${outcomeClass}`}>
+              <div className="battle-outcome-card__header">
+                <h3 className={`battle-outcome-card__title ${isWin ? 'win-text' : isDraw ? '' : 'lose-text'}`}>
+                  {outcomeTitle}
+                </h3>
+                {opponentName && (
+                  <p className="battle-outcome-card__opponent">Соперник: {opponentName}</p>
+                )}
               </div>
-            );
-          })}
-        </div>
-      )}
 
-      <button type="button" className="btn btn-small btn-log-toggle" onClick={() => setShowLog((v) => !v)}>
-        {showLog ? 'Скрыть лог' : '📋 Журнал боя'}
-      </button>
+              {outcomeContext && (
+                <div className="battle-outcome-card__rewards">
+                  <BattleOutcomePanel
+                    battleResult={battleResult}
+                    context={outcomeContext}
+                    fmt={fmt}
+                  />
+                </div>
+              )}
 
-      {playbackDone && (
-        <>
-          <div className="battle-banner-wrap">
-            <h3 className={`battle-banner ${battleResult.winner === 'A' ? 'win-text' : 'lose-text'}`}>
-              {battleResult.winner === 'A' ? '🏆 Победа!' : battleResult.winner === 'draw' ? '⚖️ Ничья' : '💀 Поражение'}
-            </h3>
-            {extraResultInfo}
+              <div className="battle-outcome-card__actions">
+                <button type="button" className="btn btn-gold battle-outcome-card__btn" onClick={onDone}>
+                  ⚔️ Продолжить
+                </button>
+              </div>
+            </div>
           </div>
-          <button type="button" className="btn btn-gold" onClick={onDone}>⚔️ Продолжить</button>
-        </>
-      )}
-    </div>
+        )}
+      </div>
+    </div>,
+    document.body,
   );
 }

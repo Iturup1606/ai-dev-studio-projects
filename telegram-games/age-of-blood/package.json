@@ -8,7 +8,11 @@
     "dev:backend": "npm run dev --prefix backend",
     "dev:all": "npm run dev:backend & npm run dev:frontend",
     "build": "npm run build --prefix frontend",
-    "start:backend": "npm run start --prefix backend"
+    "start:backend": "npm run start --prefix backend",
+    "smoke:api": "node scripts/smoke-api.mjs",
+    "test:persistence": "node scripts/verify-persistence.mjs",
+    "verify:solana": "node scripts/verify-solana.mjs",
+    "check:deploy": "npm run smoke:api && npm run test:persistence"
   },
   "dependencies": {
     "express": "^4.19.2",

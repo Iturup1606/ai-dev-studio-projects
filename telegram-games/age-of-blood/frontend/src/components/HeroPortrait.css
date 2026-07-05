@@ -1,0 +1,114 @@
+/* Общий кроп: голова + плечи/верх туловища (из полного роста) */
+.hero-bust-crop,
+.hero-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 8%;
+  transform: scale(1.32);
+  transform-origin: center 22%;
+  display: block;
+}
+
+.hero-portrait {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #2a1810 0%, #1a1008 100%);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.35);
+}
+
+.hero-portrait--bronze {
+  border: 2px solid #6a4a28;
+  box-shadow: inset 0 0 0 1px #b88850, 0 2px 6px rgba(60, 40, 20, 0.35);
+}
+
+.hero-portrait--gold {
+  border: 2px solid #a07818;
+  box-shadow: inset 0 0 0 1px #f6cd5f, 0 3px 8px rgba(100, 70, 20, 0.45);
+}
+
+.hero-portrait--red {
+  border: 2px solid #7a1528;
+  box-shadow: inset 0 0 0 1px #c43a52, 0 3px 8px rgba(80, 20, 30, 0.4);
+}
+
+.hero-portrait--xs { width: 28px; height: 28px; border-radius: 50%; }
+.hero-portrait--sm { width: 40px; height: 40px; }
+.hero-portrait--md { width: 48px; height: 48px; }
+.hero-portrait--lg { width: 56px; height: 56px; }
+
+.hero-portrait--picker {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.hero-portrait--codex {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.hero-portrait--avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.hero-portrait__ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 1.1em;
+  color: rgba(246, 205, 95, 0.45);
+  background: linear-gradient(160deg, #1a2848, #0c1224);
+}
+
+.hero-portrait__element {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 2;
+  font-size: 9px;
+  line-height: 1;
+  background: rgba(255, 248, 230, 0.88);
+  border-radius: 3px;
+  padding: 1px 3px;
+  border: 1px solid rgba(122, 24, 40, 0.25);
+}
+
+.hero-portrait--xs .hero-portrait__element { font-size: 7px; padding: 0 2px; }
+
+.hero-portrait__lvl {
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  z-index: 2;
+  font-size: 8px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  line-height: 1;
+}
+
+.hero-portrait--picker .hero-portrait__lvl {
+  display: block;
+  font-size: 9px;
+  bottom: 2px;
+  right: 4px;
+}
+
+.hero-portrait--codex .hero-portrait__lvl {
+  display: none;
+}

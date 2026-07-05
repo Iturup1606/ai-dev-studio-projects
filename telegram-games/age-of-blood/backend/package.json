@@ -8,7 +8,12 @@
     "dev": "node server.js"
   },
   "dependencies": {
+    "@upstash/redis": "^1.34.3",
+    "@solana/spl-token": "^0.4.9",
+    "@solana/web3.js": "^1.98.0",
+    "bs58": "^6.0.0",
+    "cors": "^2.8.5",
     "express": "^4.19.2",
-    "cors": "^2.8.5"
+    "tweetnacl": "^1.0.3"
   }
 }

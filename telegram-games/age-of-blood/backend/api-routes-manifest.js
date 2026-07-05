@@ -1,0 +1,26 @@
+/**
+ * Критичные API-маршруты для smoke-теста после деплоя (этап 1).
+ * Параметры :userId заменяются на тестовый id.
+ */
+
+const CRITICAL_API_ROUTES = [
+  { method: 'GET', path: '/api/health', expectStatus: [200, 503] },
+  { method: 'GET', path: '/api/health/routes', expectStatus: [200] },
+  { method: 'POST', path: '/api/init', body: { userId: '__SMOKE_USER__', profile: { first_name: 'Smoke' } }, expectStatus: [200] },
+  { method: 'GET', path: '/api/user/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/equipment/catalog', expectStatus: [200] },
+  { method: 'GET', path: '/api/leaderboard', expectStatus: [200] },
+  { method: 'GET', path: '/api/pvp/leaderboard', expectStatus: [200] },
+  { method: 'GET', path: '/api/pvp/season/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/solana/config', expectStatus: [200] },
+  { method: 'GET', path: '/api/solana/health', expectStatus: [200, 503] },
+  { method: 'GET', path: '/api/tower/status/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/wheel/status/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/rank/tiers/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/backpack/status/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/guild/list', expectStatus: [200] },
+  { method: 'POST', path: '/api/lord/add-xp', body: { userId: '__SMOKE_USER__', amount: 10 }, expectStatus: [200, 404] },
+  { method: 'POST', path: '/api/battle/pve-preview', body: { userId: '__SMOKE_USER__', floor: 1 }, expectStatus: [200, 404, 403] },
+];
+
+module.exports = { CRITICAL_API_ROUTES };

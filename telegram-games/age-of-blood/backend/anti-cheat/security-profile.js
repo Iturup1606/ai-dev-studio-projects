@@ -1,0 +1,136 @@
+/**
+ * Per-user security profile: soft locks, cooldowns, claim registry, battle/PvP sessions.
+ */
+
+const MAX_RESOURCE_LOG = 200;
+const MAX_PVP_LOG = 100;
+const MAX_BATTLE_LOG = 80;
+
+function defaultSoftLocks() {
+  return {
+    rewards: false,
+    pvp: false,
+    tokenClaim: false,
+    battles: false,
+    wallet: false,
+  };
+}
+
+function ensureSecurityProfile(user) {
+  if (!user.security) {
+    user.security = {
+      softLocks: defaultSoftLocks(),
+      suspicious: false,
+      suspiciousScore: 0,
+      walletBanned: false,
+      claims: {},
+      cooldowns: {},
+      dailyCounters: {},
+      dailyDayKey: null,
+      pvpLog: [],
+      battleLog: [],
+      resourcesLog: [],
+      battleSessions: {},
+      pvpSessions: {},
+      lastWalletChangeAt: null,
+      walletChangeCount24h: 0,
+      walletChangeWindowStart: null,
+      progressSnapshot: null,
+    };
+  }
+  const s = user.security;
+  if (!s.softLocks) s.softLocks = defaultSoftLocks();
+  if (!s.claims) s.claims = {};
+  if (!s.cooldowns) s.cooldowns = {};
+  if (!s.dailyCounters) s.dailyCounters = {};
+  if (!s.pvpLog) s.pvpLog = [];
+  if (!s.battleLog) s.battleLog = [];
+  if (!s.resourcesLog) s.resourcesLog = [];
+  if (!s.battleSessions) s.battleSessions = {};
+  if (!s.pvpSessions) s.pvpSessions = {};
+  return s;
+}
+
+function resetDailyCountersIfNeeded(user) {
+  const s = ensureSecurityProfile(user);
+  const dayKey = new Date().toISOString().slice(0, 10);
+  if (s.dailyDayKey !== dayKey) {
+    s.dailyDayKey = dayKey;
+    s.dailyCounters = {};
+    s.walletChangeCount24h = 0;
+    s.walletChangeWindowStart = Date.now();
+  }
+}
+
+function bumpDailyCounter(user, key, amount = 1) {
+  resetDailyCountersIfNeeded(user);
+  const s = ensureSecurityProfile(user);
+  s.dailyCounters[key] = (s.dailyCounters[key] || 0) + amount;
+  return s.dailyCounters[key];
+}
+
+function getDailyCounter(user, key) {
+  resetDailyCountersIfNeeded(user);
+  return ensureSecurityProfile(user).dailyCounters[key] || 0;
+}
+
+function isSoftLocked(user, area) {
+  const s = ensureSecurityProfile(user);
+  if (s.suspicious && area !== 'wallet') return true;
+  if (s.walletBanned && (area === 'tokenClaim' || area === 'wallet')) return true;
+  return !!s.softLocks[area];
+}
+
+function setSoftLock(user, area, value) {
+  ensureSecurityProfile(user).softLocks[area] = !!value;
+}
+
+function markSuspicious(user, score = 1) {
+  const s = ensureSecurityProfile(user);
+  s.suspiciousScore = (s.suspiciousScore || 0) + score;
+  if (s.suspiciousScore >= 5) s.suspicious = true;
+}
+
+function appendBattleLog(user, entry) {
+  const s = ensureSecurityProfile(user);
+  s.battleLog.unshift({ ...entry, createdAt: Date.now() });
+  if (s.battleLog.length > MAX_BATTLE_LOG) s.battleLog.length = MAX_BATTLE_LOG;
+}
+
+function appendPvpLog(user, entry) {
+  const s = ensureSecurityProfile(user);
+  s.pvpLog.unshift({ ...entry, createdAt: Date.now() });
+  if (s.pvpLog.length > MAX_PVP_LOG) s.pvpLog.length = MAX_PVP_LOG;
+}
+
+function appendResourceLogEntry(user, entry) {
+  const s = ensureSecurityProfile(user);
+  s.resourcesLog.unshift(entry);
+  if (s.resourcesLog.length > MAX_RESOURCE_LOG) s.resourcesLog.length = MAX_RESOURCE_LOG;
+}
+
+function pruneExpiredSessions(user, now = Date.now()) {
+  const s = ensureSecurityProfile(user);
+  const TTL = 10 * 60 * 1000;
+  for (const [id, sess] of Object.entries(s.battleSessions)) {
+    if (sess.expiresAt < now || sess.consumed) delete s.battleSessions[id];
+  }
+  for (const [id, sess] of Object.entries(s.pvpSessions)) {
+    if (sess.expiresAt < now || sess.consumed) delete s.pvpSessions[id];
+  }
+}
+
+module.exports = {
+  ensureSecurityProfile,
+  resetDailyCountersIfNeeded,
+  bumpDailyCounter,
+  getDailyCounter,
+  isSoftLocked,
+  setSoftLock,
+  markSuspicious,
+  appendBattleLog,
+  appendPvpLog,
+  appendResourceLogEntry,
+  pruneExpiredSessions,
+  MAX_RESOURCE_LOG,
+};

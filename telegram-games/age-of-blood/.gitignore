@@ -9,6 +9,7 @@ dist/
 # Локальные данные и окружение
 .env
 .env.local
+.solana-devnet/
 game-data.json
 
 # Системное и логи

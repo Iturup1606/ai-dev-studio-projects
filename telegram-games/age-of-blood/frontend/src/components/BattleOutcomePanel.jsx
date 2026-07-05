@@ -1,0 +1,207 @@
+import React, { useState } from 'react';
+import {
+  rewardEntries,
+  computeBattleStats,
+  outcomeModeLabel,
+} from '../utils/battleOutcome';
+import {
+  formatBattleLogEntry,
+  battleLogRowClass,
+  battleLogDamageText,
+} from '../utils/battleLog';
+import './BattleOutcomePanel.css';
+
+function classifyHitColor(entry) {
+  if (entry.isCounter && entry.kind !== 'dodge' && entry.kind !== 'heal') return '#ff9d3d';
+  switch (entry.kind) {
+    case 'dodge': return '#9aa3ad';
+    case 'crit': return '#ff6b1a';
+    case 'heal': return '#6fcf97';
+    case 'aoe': return '#7b7bff';
+    case 'ultimate': return '#ff3355';
+    case 'power': return '#e0b040';
+    default: return '#ff4444';
+  }
+}
+
+export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
+  const entries = rewardEntries(rewards);
+  if (!entries.length) return null;
+
+  return (
+    <div className={`battle-reward-list battle-reward-list--${variant}`}>
+      {title && <p className="battle-reward-list__title">{title}</p>}
+      <div className="battle-reward-list__grid">
+        {entries.map((row, i) => (
+          <div
+            key={row.key}
+            className="battle-reward-row"
+            style={{ '--reveal-delay': `${i * 0.07}s` }}
+          >
+            <span className="battle-reward-row__icon" aria-hidden>{row.icon}</span>
+            <span className="battle-reward-row__label">{row.label}</span>
+            <b className="battle-reward-row__val">+{fmt(row.amount)}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BattleStatsStrip({ stats, fmt, isWin }) {
+  if (!stats || stats.rounds < 1) return null;
+
+  return (
+    <div className="battle-stats-strip" aria-label="Статистика боя">
+      <span className="battle-stats-strip__chip">🛡️ {stats.rounds} раунд{stats.rounds === 1 ? '' : stats.rounds < 5 ? 'а' : 'ов'}</span>
+      {isWin && stats.damageDealt > 0 && (
+        <span className="battle-stats-strip__chip">⚔️ {fmt(stats.damageDealt)} урона</span>
+      )}
+      {stats.crits > 0 && (
+        <span className="battle-stats-strip__chip">💥 {stats.crits} крит.</span>
+      )}
+      <span className="battle-stats-strip__chip">
+        ❤️ {stats.alliesAlive}/{stats.alliesTotal}
+      </span>
+    </div>
+  );
+}
+
+function VictorySparkles({ show }) {
+  if (!show) return null;
+  return (
+    <div className="battle-victory-sparkles" aria-hidden>
+      {Array.from({ length: 12 }, (_, i) => (
+        <span key={i} className="battle-victory-sparkles__dot" style={{ '--i': i }} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {object} props.battleResult
+ * @param {object} [props.context] — rewards, lordXp, chestDrop, mode, floor, isBoss, isNewFloor
+ * @param {(n: number) => string} props.fmt
+ */
+export default function BattleOutcomePanel({ battleResult, context, fmt }) {
+  const [logOpen, setLogOpen] = useState(false);
+
+  const isWin = battleResult?.winner === 'A';
+  const isDraw = battleResult?.winner === 'draw';
+  const stats = computeBattleStats(battleResult);
+  const ctx = context || {};
+  const rewards = ctx.rewards;
+  const showRewards = rewards && rewardEntries(rewards).length > 0;
+  const rewardTitle = isWin
+    ? 'Награда'
+    : ctx.mode === 'pvp'
+      ? 'Утешительная награда'
+      : null;
+
+  const fullLog = battleResult?.log || [];
+  const modeLabel = outcomeModeLabel(ctx.mode, ctx.floor, ctx.isBoss);
+
+  return (
+    <>
+      <VictorySparkles show={isWin} />
+
+      <p className="battle-outcome-panel__mode">{modeLabel}</p>
+
+      <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} />
+
+      {showRewards && (
+        <BattleRewardList
+          rewards={rewards}
+          fmt={fmt}
+          title={rewardTitle}
+          variant={isWin ? 'win' : 'loss'}
+        />
+      )}
+
+      {ctx.pvpOutcome && (
+        <div className="battle-outcome-panel__pvp">
+          <p className="battle-outcome-panel__pvp-rating">
+            🏅 Рейтинг: {ctx.pvpOutcome.ratingBefore}
+            {' → '}
+            <b>{ctx.pvpOutcome.ratingAfter}</b>
+            <span className={`battle-outcome-panel__pvp-delta ${ctx.pvpOutcome.ratingDelta >= 0 ? 'battle-outcome-panel__pvp-delta--up' : 'battle-outcome-panel__pvp-delta--down'}`}>
+              {ctx.pvpOutcome.ratingDelta > 0 ? `+${ctx.pvpOutcome.ratingDelta}` : ctx.pvpOutcome.ratingDelta}
+            </span>
+          </p>
+          <p className="battle-outcome-panel__pvp-points">
+            Сезон: +{ctx.pvpOutcome.seasonPointsDelta} очк.
+            {ctx.pvpOutcome.tierPromoted && (
+              <span className="battle-outcome-panel__badge battle-outcome-panel__badge--new-floor">
+                {' '}Новый тир сезона!
+              </span>
+            )}
+          </p>
+        </div>
+      )}
+
+      {(ctx.lordXp > 0 || ctx.heroDust > 0) && (
+        <div className="battle-outcome-panel__extras">
+          {ctx.lordXp > 0 && (
+            <p className="battle-outcome-panel__extra">📜 +{ctx.lordXp} опыта Лорда</p>
+          )}
+          {ctx.heroDust > 0 && (
+            <p className="battle-outcome-panel__extra">✨ +{ctx.heroDust} пыли героя</p>
+          )}
+        </div>
+      )}
+
+      {ctx.isNewFloor && (
+        <p className="battle-outcome-panel__badge battle-outcome-panel__badge--new-floor">
+          ✨ Новый этаж покорён!
+        </p>
+      )}
+
+      {ctx.chestDrop && (
+        <p className="battle-outcome-panel__chest">
+          🎁 {ctx.chestDrop.name}
+          {ctx.chestDrop.count > 1 ? ` ×${ctx.chestDrop.count}` : ''}
+          <span className="battle-outcome-panel__chest-hint"> — во вкладке «Сундук»</span>
+        </p>
+      )}
+
+      {!isWin && !isDraw && !showRewards && ctx.mode !== 'pvp' && (
+        <p className="battle-outcome-panel__loss-hint">
+          Укрепи отряд и попробуй снова — награда только за победу.
+        </p>
+      )}
+
+      {fullLog.length > 0 && (
+        <div className="battle-outcome-panel__log">
+          <button
+            type="button"
+            className="battle-outcome-panel__log-toggle"
+            onClick={() => setLogOpen((v) => !v)}
+            aria-expanded={logOpen}
+          >
+            📋 Журнал боя ({fullLog.length})
+            <span className="battle-outcome-panel__log-chevron" aria-hidden>{logOpen ? '▲' : '▼'}</span>
+          </button>
+          {logOpen && (
+            <div className="battle-outcome-panel__log-body battle-log">
+              {fullLog.slice(-80).map((e, i) => {
+                const hi = classifyHitColor(e);
+                return (
+                  <div
+                    key={`${i}-${e.round}-${e.attacker}-${e.target}`}
+                    className={`battle-log-row ${battleLogRowClass(e)}`}
+                  >
+                    <span className="battle-log-row__text">{formatBattleLogEntry(e)}</span>
+                    <span className="battle-log-row__dmg" style={{ color: hi }}>
+                      {battleLogDamageText(e)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
