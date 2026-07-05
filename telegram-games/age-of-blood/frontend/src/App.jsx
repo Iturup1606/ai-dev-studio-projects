@@ -827,7 +827,7 @@ function fmt(n) {
 
 async function api(path, body) {
   const res = await fetch(`${API_URL}${path}`, {
-    method: body ? 'POST' : 'GET',
+    method: path === 'init' ? 'POST' : (body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
