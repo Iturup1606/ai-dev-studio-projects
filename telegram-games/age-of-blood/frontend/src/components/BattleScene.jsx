@@ -31,7 +31,7 @@ const BATTLE_BG_VER = '12';
 
 /** Пул фонов — только arena-стиль (плоская арена + дальний декор) */
 const BATTLE_BG_POOLS = {
-  forest: ['forest-arena'],
+  forest: ['forest-arena-dark', 'forest-arena'],
   desert: ['desert-arena'],
   winter: ['winter-arena'],
   ruins: ['ruins-arena'],
@@ -40,10 +40,10 @@ const BATTLE_BG_POOLS = {
 };
 
 const BATTLE_BG_FALLBACK = {
-  forest: bgForest,
+  forest: '/images/battle-bg/forest-arena-dark.jpg',
   desert: bgDesert,
   winter: bgWinter,
-  ruins: bgForest,
+  ruins: '/images/battle-bg/forest-arena-dark.jpg',
   'pvp-desert': bgDesert,
   'pvp-castle': bgDesert,
 };

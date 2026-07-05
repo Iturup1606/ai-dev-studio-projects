@@ -7,6 +7,7 @@
   --bg-panel-glass: rgba(12, 18, 36, 0.88);
   --gold: #e8b94d;
   --gold-bright: #f6cd5f;
+  --content-pad-bottom: calc(104px + env(safe-area-inset-bottom));
   --gold-dim: #a07828;
   --silver: #c8d4e8;
   --silver-bright: #e8f0ff;
@@ -116,6 +117,17 @@ html, body, #root {
   border-radius: 50%;
   background: linear-gradient(160deg, #243458 0%, #121a30 100%);
   font-size: 22px;
+  box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.12);
+}
+.lord-strip__avatar-img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top center;
+  background: linear-gradient(160deg, #243458 0%, #121a30 100%);
   box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.12);
 }
 .lord-strip__avatar-lvl {
@@ -390,7 +402,7 @@ html, body, #root {
   position: relative;
   z-index: 1;
   flex: 1;
-  padding: 14px 14px calc(96px + env(safe-area-inset-bottom));
+  padding: 14px 14px var(--content-pad-bottom);
   overflow-y: auto;
   background: transparent;
 }
@@ -1190,9 +1202,9 @@ html, body, #root {
 }
 .scene-battle {
   background:
-    linear-gradient(180deg, rgba(8, 14, 10, 0.72) 0%, rgba(4, 8, 6, 0.88) 100%),
-    url('/images/battle-bg/forest-arena.webp') center / cover no-repeat,
-    url('/images/battle-bg/forest-arena.jpg') center / cover no-repeat;
+    linear-gradient(180deg, rgba(4, 8, 6, 0.82) 0%, rgba(2, 4, 3, 0.92) 100%),
+    url('/images/battle-bg/forest-arena-dark.webp') center / cover no-repeat,
+    url('/images/battle-bg/forest-arena-dark.jpg') center / cover no-repeat;
 }
 .scene-profile {
   background:
@@ -1213,7 +1225,7 @@ html, body, #root {
 .scene-shop {
   background:
     linear-gradient(180deg, rgba(22, 14, 8, 0.68) 0%, rgba(12, 8, 6, 0.88) 100%),
-    url('/images/backgrounds/desert.jpg') center / cover no-repeat;
+    url('/images/backgrounds/home-hub-bg.png') center / cover no-repeat;
 }
 .scene-home {
   background:
@@ -1229,7 +1241,7 @@ html, body, #root {
 .scene-mines {
   background:
     linear-gradient(180deg, rgba(18, 14, 8, 0.68) 0%, rgba(10, 8, 6, 0.88) 100%),
-    url('/images/backgrounds/desert.jpg') center / cover no-repeat;
+    url('/images/backgrounds/home-hub-bg.png') center / cover no-repeat;
 }
 .scene-guild {
   background:
@@ -1272,7 +1284,7 @@ html, body, #root {
   --backpack-grid-top: 18.8%;
   --backpack-grid-left: 9.8%;
   --backpack-grid-width: 80.4%;
-  --backpack-grid-height: 58.5%;
+  --backpack-grid-height: 62%;
   --equip-harmonize: sepia(0.32) saturate(1.06) brightness(0.9) hue-rotate(-6deg) contrast(1.05);
   --equip-shadow:
     drop-shadow(1px 3px 2px rgba(28, 14, 4, 0.62))
@@ -2785,10 +2797,113 @@ html, body, #root {
   padding: 12px 14px;
 }
 .quest-done {
-  border-color: var(--gold);
+  opacity: 0.72;
+  border-color: rgba(246, 205, 95, 0.35);
 }
-.quest-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
-.quest-reward { margin: 0; font-size: 11px; color: var(--gold); }
+.quest-claimable {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(246, 205, 95, 0.15);
+}
+.quest-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+  width: 28px;
+  text-align: center;
+}
+.quest-info {
+  flex: 1;
+  min-width: 0;
+}
+.quest-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.quest-reward { margin: 4px 0 0; font-size: 11px; color: var(--gold); }
+.quest-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quest-progress__track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.quest-progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8a6a23, var(--gold-bright));
+  transition: width 0.35s ease;
+}
+.quest-progress__text {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.monsters-floor-reward {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--gold-bright);
+}
+
+/* ---------- Tutorial overlay (FTUE) ---------- */
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+.tutorial-spotlight {
+  position: fixed;
+  border: 2px solid var(--gold-bright);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 9999px rgba(0, 0, 0, 0.62),
+    0 0 18px rgba(246, 205, 95, 0.45);
+  pointer-events: none;
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+.tutorial-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(92vw, 360px);
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 205, 95, 0.45);
+  background: linear-gradient(180deg, rgba(36, 24, 14, 0.96) 0%, rgba(16, 10, 6, 0.98) 100%);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.tutorial-card__step {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tutorial-card__title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+.tutorial-card__hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.tutorial-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+[data-tutorial] {
+  position: relative;
+  z-index: 121;
+}
 
 /* ============================================================
    СБОРНИК ГЕРОЕВ (Codex)
@@ -7151,3 +7266,81 @@ html, body, #root {
   border: 1px solid rgba(246, 205, 95, 0.45);
   animation: chestBurst 0.5s ease-out both;
 }
+
+@media (max-width: 380px) {
+  .castle-hub__title-block {
+    margin-top: 4px;
+    padding: 8px 52px 8px 12px;
+    max-width: calc(100% - 72px);
+  }
+  .castle-hub__float-actions { bottom: calc(98px + env(safe-area-inset-bottom)); }
+}
+
+.cu-btn__res-icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px; }
+.forge-filter-btn { display: inline-flex; align-items: center; gap: 4px; }
+.forge-filter-btn__icon { font-size: 14px; line-height: 1; }
+.altar-tab-btn--img { display: inline-flex; align-items: center; gap: 6px; }
+.altar-tab-btn__icon { width: 18px; height: 18px; }
+.cdx-card--locked { opacity: 0.72; cursor: default; }
+.cdx-card-locked {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%;
+  font-family: 'Cinzel', serif; font-size: 28px; font-weight: 900;
+  color: rgba(154, 168, 196, 0.45);
+  background: linear-gradient(180deg, rgba(12, 10, 8, 0.92), rgba(6, 5, 4, 0.98));
+}
+.codex-hero-slot--locked { pointer-events: none; opacity: 0.82; }
+.codex-hero-slot__portrait--silhouette {
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, rgba(10, 8, 6, 0.95), rgba(4, 3, 2, 0.98)) !important;
+}
+.codex-hero-slot__unknown {
+  font-family: 'Cinzel', serif; font-size: 22px; font-weight: 900;
+  color: rgba(154, 168, 196, 0.42);
+}
+.chest-card__icon-img, .chest-empty__icon-img { width: 40px; height: 40px; }
+.chest-empty__icon-wrap { display: block; margin: 0 auto 8px; }
+.monsters-floor-collapsed {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; margin-bottom: 6px; border-radius: 12px;
+  border: 1px dashed rgba(111, 207, 151, 0.35);
+  background: rgba(16, 28, 20, 0.55); color: #b8e8c8; cursor: pointer;
+}
+.monsters-floor-collapsed--open {
+  border-style: solid; border-color: rgba(154, 168, 196, 0.25);
+  background: rgba(12, 14, 18, 0.45); color: var(--text-dim);
+}
+.monsters-floor-collapsed__label { font-size: 12px; font-weight: 800; }
+.monsters-floor-collapsed__hint { font-size: 10px; opacity: 0.75; }
+.pvp-opponent-card {
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(196, 120, 60, 0.35);
+  background: linear-gradient(180deg, rgba(26, 14, 20, 0.92), rgba(12, 8, 10, 0.95));
+}
+.pvp-opponent-card__name { margin: 0; font-family: 'Cinzel', serif; font-size: 15px; color: var(--gold-bright); }
+.pvp-opponent-card__badge { display: inline-block; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #c4a882; margin-bottom: 4px; }
+.pvp-opponent-card__power { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; font-size: 13px; }
+.pvp-opponent-card__power b { font-size: 16px; color: #ffe9b0; }
+.pvp-opponent-card__power small { font-size: 10px; color: var(--text-dim); }
+.pvp-opponent-card__roster { display: flex; gap: 8px; flex-wrap: wrap; }
+.pvp-opponent-card__hero { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; }
+.pvp-opponent-card__hero img, .pvp-opponent-card__hero-ph {
+  width: 48px; height: 48px; border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.25);
+  object-fit: cover; object-position: top center; background: rgba(0, 0, 0, 0.35);
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+}
+.pvp-opponent-card__hero-name { font-size: 9px; text-align: center; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-opponent-card__hero-lvl { font-size: 9px; color: #c4a882; }
+.profile-rok-avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: 50%; }
+.profile-avatar-picker { margin: 16px 0; }
+.profile-avatar-picker__hint { margin: 0 0 10px; font-size: 11px; color: var(--text-dim); }
+.profile-avatar-picker__grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-avatar-picker__slot {
+  width: 52px; height: 52px; padding: 0; border-radius: 12px;
+  border: 2px solid rgba(154, 168, 196, 0.25); background: rgba(8, 12, 24, 0.65); overflow: hidden; cursor: pointer;
+}
+.profile-avatar-picker__slot img, .profile-avatar-picker__slot .nav-btn__icon-img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.profile-avatar-picker__slot--active { border-color: var(--gold-bright); box-shadow: 0 0 12px rgba(246, 205, 95, 0.35); }
+.profile-rok-res__icon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
+.profile-tab, .chest-tab, .castle-tab-new, .codex-wrap, .cds-wrap, .guild-boss-wrap { padding-bottom: var(--content-pad-bottom); }

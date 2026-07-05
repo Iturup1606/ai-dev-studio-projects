@@ -1,0 +1,17 @@
+# Зависимости
+node_modules/
+
+# Сборка
+dist/
+.vite/
+.cache/
+
+# Локальные данные и окружение
+.env
+.env.local
+game-data.json
+
+# Системное и логи
+.DS_Store
+*.log
+.vercel

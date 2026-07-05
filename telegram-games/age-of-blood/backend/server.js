@@ -46,6 +46,10 @@ const {
   speedupCost,
 } = require('./economy');
 
+// На Vercel (serverless) файловая система read-only (кроме /tmp),
+// нет долгоживущего процесса — отключаем listen/интервалы, пишем в /tmp.
+const IS_VERCEL = !!process.env.VERCEL;
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -61,6 +65,11 @@ for (const dir of imageDirs) {
     break;
   }
 }
+
+// Проверка живости API (используется для диагностики деплоя)
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'age-of-blood-api' });
+});
 
 // ============================================================
 //  СПРАВОЧНИКИ
@@ -539,7 +548,10 @@ function tickCooldowns(fighter) {
 //  подгружает game-data.json, а во время работы периодически
 //  сохраняет в него users и guilds — прогресс больше не теряется.
 // ============================================================
-const DATA_FILE = path.join(__dirname, 'game-data.json');
+// На Vercel диск read-only — пишем в /tmp (данные эфемерны между инвокациями).
+const DATA_FILE = IS_VERCEL
+  ? path.join('/tmp', 'game-data.json')
+  : path.join(__dirname, 'game-data.json');
 
 const users = {};
 let guildsRef = null; // заполнится ниже, после объявления guilds
@@ -832,6 +844,8 @@ function ensureUser(userId, profile = {}, refBy = null) {
     arenaEnergy: 12,
     arenaEnergyUpdatedAt: Date.now(),
     summonPity: 0,
+    tutorialStep: 0,
+    lordAvatarTemplateId: null,
   };
   normalizeUserResources(users[userId]);
   // засчитываем реферала (только у нового игрока, только один раз)
@@ -925,7 +939,27 @@ app.post('/api/quests/claim', (req, res) => {
   for (const [k, v] of Object.entries(def.reward)) {
     user.resources[k] = (user.resources[k] || 0) + v;
   }
+  saveDataToDisk();
   res.json({ questId, reward: def.reward, user: publicState(user) });
+});
+
+app.post('/api/tutorial/advance', (req, res) => {
+  const { userId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  if (user.tutorialStep == null) user.tutorialStep = 0;
+  if (user.tutorialStep >= 0 && user.tutorialStep < 5) user.tutorialStep += 1;
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
+});
+
+app.post('/api/tutorial/skip', (req, res) => {
+  const { userId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  user.tutorialStep = -1;
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
 });
 
 // ── Общая мощь игрока (герои) — используется в рейтинге и тирах наград ──
@@ -1030,6 +1064,7 @@ function publicState(user) {
     backpackSlots: user.backpackSlots || 40,
     goldCap: goldCapFor(user),
     dailyQuests: publicDailyQuests(user),
+    tutorialStep: user.tutorialStep ?? -1,
     arenaEnergy: getArenaEnergy(user),
     arenaEnergyMax: ARENA_ENERGY_MAX,
     msUntilNextArenaEnergy: msUntilNextArenaEnergy(user),
@@ -1040,6 +1075,34 @@ function publicState(user) {
     equipmentInventory: user.equipmentInventory || [],
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
+    lordAvatarTemplateId: user.lordAvatarTemplateId || null,
+  };
+}
+
+function pickPvpOpponent(userId) {
+  const opponents = Object.values(users).filter((u) => u.id !== userId && (u.heroes || []).length > 0);
+  if (opponents.length > 0) {
+    const opp = opponents[Math.floor(Math.random() * opponents.length)];
+    return {
+      opponentId: opp.id,
+      opponentName: opp.firstName || 'Соперник',
+      power: heroPower(opp),
+      heroes: opp.heroes.slice(0, 3).map((h) => ({
+        name: h.name,
+        templateId: h.templateId,
+        level: h.level,
+        stars: h.stars,
+      })),
+    };
+  }
+  return {
+    opponentId: null,
+    opponentName: 'Тренировочный манекен',
+    power: 1200 + Math.floor(Math.random() * 800),
+    heroes: [
+      { name: 'Страж арены', templateId: null, level: 12, stars: 3 },
+      { name: 'Наёмник', templateId: null, level: 10, stars: 2 },
+    ],
   };
 }
 
@@ -1136,6 +1199,28 @@ app.get('/api/user/:userId', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
+app.post('/api/profile/avatar', (req, res) => {
+  const { userId, templateId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  if (templateId == null || templateId === '') {
+    user.lordAvatarTemplateId = null;
+    saveDataToDisk();
+    return res.json({ user: publicState(user) });
+  }
+  const owned = (user.heroes || []).some((h) => h.templateId === templateId);
+  if (!owned) return res.status(400).json({ error: 'Герой не в коллекции' });
+  user.lordAvatarTemplateId = templateId;
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
+});
+
+app.get('/api/battle/pvp-preview/:userId', (req, res) => {
+  const user = users[req.params.userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  res.json(pickPvpOpponent(req.params.userId));
+});
+
 app.post('/api/building/upgrade', (req, res) => {
   const { userId, building } = req.body;
   const user = users[userId];
@@ -1230,6 +1315,8 @@ app.post('/api/summon', (req, res) => {
     pulls.push(addHeroToUser(user, template));
   }
 
+  questProgress(user, 'summons', n);
+  saveDataToDisk();
   res.json({ user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 });
 });
 
@@ -1260,6 +1347,7 @@ app.post('/api/equipment/craft', (req, res) => {
     if (!add.ok) return res.status(400).json({ error: 'Рюкзак полон — освободите место' });
     user.equipmentInventory.push(recipeId);
   }
+  questProgress(user, 'crafts');
   saveDataToDisk();
   res.json({ user: publicState(user), item: enrichRecipe(recipe), costPaid: cost });
 });
@@ -1307,6 +1395,8 @@ app.post('/api/hero/levelup', (req, res) => {
 
   user.resources.gold -= cost;
   hero.level += 1;
+  questProgress(user, 'heroLevelUps');
+  saveDataToDisk();
   res.json({ user: publicState(user) });
 });
 
@@ -1624,6 +1714,8 @@ app.post('/api/battle/pve-preview', (req, res) => {
     ? user.heroes.reduce((s, h) => s + (h.level || 1), 0) / user.heroes.length
     : 5;
   const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
+  const isNewFloorPreview = resolvedFloor === (user.pveTier || 0) + 1;
+  const chestPreviewId = isNewFloorPreview ? chestDropForFloor(resolvedFloor, ctx.isBoss, true) : null;
   res.json({
     difficulty,
     floor: resolvedFloor,
@@ -1632,6 +1724,7 @@ app.post('/api/battle/pve-preview', (req, res) => {
     isBoss: ctx.isBoss,
     enemies: enemyPreviewFromTeam(enemies),
     backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
+    floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name } : null,
   });
 });
 
@@ -1715,6 +1808,8 @@ app.post('/api/chest/open', (req, res) => {
   }
   backpackRemoveItem(user, 'chest', chestId, toOpen);
   applyChestRewards(user, total);
+  questProgress(user, 'chestsOpened', toOpen);
+  saveDataToDisk();
 
   res.json({ chestId, chestName: CHEST_TYPES[chestId].name, opened: toOpen, rewards: total, perChest: opened, user: publicState(user) });
 });
@@ -1750,6 +1845,7 @@ app.post('/api/battle/pve', (req, res) => {
 
   const result  = simulateBattle(team, enemies, focusTargetName || null);
   applyBattleDmg(user, heroUids);
+  questProgress(user, 'battles');
   let isNewFloor = false;
   if (result.winner === 'A') {
     user.wins = (user.wins||0) + 1;
@@ -1757,6 +1853,7 @@ app.post('/api/battle/pve', (req, res) => {
     if (!isMap) {
       isNewFloor = resolvedFloor === currentTier + 1;
       if (isNewFloor) user.pveTier = resolvedFloor;
+      questProgress(user, 'pveWins');
     }
   } else user.losses = (user.losses||0) + 1;
 
@@ -1790,6 +1887,7 @@ app.post('/api/battle/pve', (req, res) => {
     enemies: enemyPreviewFromTeam(enemies),
   };
 
+  saveDataToDisk();
   res.json({ result, reward, battleMeta, isNewFloor, chestDrop, user: publicState(user) });
 });
 
@@ -1813,26 +1911,26 @@ app.post('/api/battle/pvp', (req, res) => {
   team = applySquadSynergy(team);
   let enemyTeam, opponentName;
 
-  const opponents = Object.values(users).filter((u) => u.id !== userId && (u.heroes || []).length > 0);
-  if (opponents.length > 0) {
-    const opp = opponents[Math.floor(Math.random()*opponents.length)];
-    enemyTeam    = opp.heroes.slice(0,3).map(h => ({
-      ...h, stats:statsAtLevel(h), maxHp:heroMaxHp(h, opp.buildings.kazarma.level),
+  const preview = pickPvpOpponent(userId);
+  opponentName = preview.opponentName;
+  const oppUser = preview.opponentId ? users[preview.opponentId] : null;
+  if (oppUser) {
+    enemyTeam = oppUser.heroes.slice(0, 3).map(h => ({
+      ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, oppUser.buildings.kazarma.level),
     }));
-    enemyTeam = applyBuildingCombatBonus(enemyTeam, opp.buildings, true, getResearchEffect(opp, 'combat_power'), getVipTier(opp).bonusCombat, { defense: getResearchEffect(opp,'defense'), precision: getResearchEffect(opp,'precision'), evasion: getResearchEffect(opp,'evasion') });
-    enemyTeam = applyEquipmentToTeam(enemyTeam, opp);
-    opponentName = opp.firstName || 'Соперник';
+    enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser,'defense'), precision: getResearchEffect(oppUser,'precision'), evasion: getResearchEffect(oppUser,'evasion') });
+    enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
   } else {
-    enemyTeam    = team.map((h,i) => ({
-      name:`Соперник ${i+1}`,
-      stats:{ str:h.stats.str*0.9, int:h.stats.int*0.9, sta:h.stats.sta, agi:h.stats.agi*0.9, acc:h.stats.acc*0.9 },
-      maxHp:h.maxHp, role:'melee',
+    enemyTeam = team.map((h, i) => ({
+      name: preview.heroes[i]?.name || `Соперник ${i + 1}`,
+      stats: { str: h.stats.str * 0.9, int: h.stats.int * 0.9, sta: h.stats.sta, agi: h.stats.agi * 0.9, acc: h.stats.acc * 0.9 },
+      maxHp: h.maxHp, role: 'melee',
     }));
-    opponentName = 'Тренировочный манекен';
   }
 
   const result = simulateBattle(team, enemyTeam, focusTargetName || null);
   applyBattleDmg(user, heroUids);
+  questProgress(user, 'battles');
   if (result.winner === 'A') { user.wins = (user.wins||0) + 1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0) + 1;
 
   const reward = result.winner==='A' ? {gold:150,crystals:20} : {gold:40,crystals:5};
@@ -1844,6 +1942,7 @@ app.post('/api/battle/pvp', (req, res) => {
     enemies: enemyPreviewFromTeam(enemyTeam),
   };
 
+  saveDataToDisk();
   res.json({ result, reward, opponentName, battleMeta, user: publicState(user) });
 });
 
@@ -2442,6 +2541,8 @@ app.post('/api/territory/collect', (req, res) => {
   user.resources[resType] += amount;
   slot.claimedAt = Date.now();
   slot.resType = resType;
+  questProgress(user, 'territoryCollects');
+  saveDataToDisk();
 
   res.json({ amount, user: publicState(user) });
 });
@@ -2839,6 +2940,7 @@ app.post('/api/battle/waves', (req, res) => {
   }
 
   applyBattleDmg(user, heroUids);
+  questProgress(user, 'battles');
   if (wavesWon > 0) user.wins = (user.wins||0) + 1; else user.losses = (user.losses||0) + 1;
 
   const reward = {
@@ -2860,6 +2962,7 @@ app.post('/api/battle/waves', (req, res) => {
     if (add.ok) chestDrop = { id: 'wood', name: CHEST_TYPES.wood.name, count: wavesChests };
   }
 
+  saveDataToDisk();
   res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
 });
 
@@ -3471,33 +3574,35 @@ if (KINGDOM_ENABLED) {
   Object.values(users).forEach(u => ensureKingdomCamp(u));
 }
 
-// ── Автосохранение каждые 15 секунд, пока сервер работает ──
-setInterval(saveDataToDisk, 15000);
-if (KINGDOM_ENABLED) setInterval(processKingdomMarches, 2000);
-
-// ── Сохраняем прогресс перед остановкой сервера (Ctrl+C, перезапуск и т.д.) ──
-function gracefulShutdown() {
-  console.log('\n💾  Сохраняем прогресс перед выходом…');
-  saveDataToDisk();
-  process.exit(0);
-}
-process.on('SIGINT',  gracefulShutdown);
-process.on('SIGTERM', gracefulShutdown);
-
-if (process.env.VERCEL) {
+if (IS_VERCEL) {
+  // Vercel serverless: без listen и без фоновых интервалов —
+  // приложение экспортируется и вызывается функцией api/[...path].js.
   module.exports = app;
 } else {
+  // ── Автосохранение каждые 15 секунд, пока сервер работает ──
+  setInterval(saveDataToDisk, 15000);
+  if (KINGDOM_ENABLED) setInterval(processKingdomMarches, 2000);
+
+  // ── Сохраняем прогресс перед остановкой сервера (Ctrl+C, перезапуск и т.д.) ──
+  function gracefulShutdown() {
+    console.log('\n💾  Сохраняем прогресс перед выходом…');
+    saveDataToDisk();
+    process.exit(0);
+  }
+  process.on('SIGINT',  gracefulShutdown);
+  process.on('SIGTERM', gracefulShutdown);
+
   app.listen(PORT, () => {
-    console.log(`⚔️ Age of Blood - сервер запущен на порту ${PORT}`);
-    console.log(`📦 Хранилище: in-memory + автосохранение в game-data.json`);
+    console.log(`⚔️  Age of Blood — сервер запущен на порту ${PORT}`);
+    console.log(`📦  Хранилище: in-memory + автосохранение в game-data.json`);
   }).on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
-      console.error(`\n❌ Порт ${PORT} уже занят`);
-      console.error(`Останови старый сервер: Ctrl+C`);
-      console.error(`Или освободи порт: npx kill-port ${PORT}`);
-      console.error(`Затем снова: node server.js`);
+      console.error(`\n❌  Порт ${PORT} уже занят — старый сервер всё ещё работает.`);
+      console.error('   Останови его: Ctrl+C в том терминале, или выполни:');
+      console.error(`   lsof -ti :${PORT} | xargs kill -9`);
+      console.error('   Затем снова: node server.js\n');
     } else {
-      console.error('❌ Ошибка запуска сервера:', err.message);
+      console.error('❌  Ошибка запуска сервера:', err.message);
     }
     process.exit(1);
   });

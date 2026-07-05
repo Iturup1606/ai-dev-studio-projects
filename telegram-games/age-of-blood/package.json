@@ -9,5 +9,9 @@
     "dev:all": "npm run dev:backend & npm run dev:frontend",
     "build": "npm run build --prefix frontend",
     "start:backend": "npm run start --prefix backend"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5"
   }
 }
