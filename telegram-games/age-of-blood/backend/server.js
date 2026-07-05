@@ -66,10 +66,10 @@ for (const dir of imageDirs) {
   }
 }
 
-// Проверка живости API (используется для диагностики деплоя)
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'age-of-blood-api' });
-});
+// Проверка живости API (диагностика деплоя и мониторинга)
+const healthPayload = { ok: true, service: 'age-of-blood-api' };
+app.get('/api/health', (_req, res) => res.json(healthPayload));
+app.get('/health', (_req, res) => res.json(healthPayload));
 
 // ============================================================
 //  СПРАВОЧНИКИ
@@ -3563,6 +3563,15 @@ app.post('/api/kingdom/goto', (req, res) => {
     return res.status(400).json({ error: 'Клетка вне карты' });
   }
   res.json({ x: tx, y: ty, camp: user.kingdomCity });
+});
+
+// JSON fallback для неизвестных /api/* — не отдаём HTML Express 404 на Vercel
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    ok: false,
+    error: 'API route not found',
+    path: req.originalUrl || req.url,
+  });
 });
 
 const PORT = process.env.PORT || 3001;

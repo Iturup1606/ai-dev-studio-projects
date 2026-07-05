@@ -2,10 +2,13 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom';
 import { getUserId, getTelegramProfile, getReferralFromStartParam, shareInviteLink } from './platform';
 import BattleScene from './components/BattleScene';
+import TorchFlames from './components/TorchFlames';
+import HomeHubAtmosphere from './components/HomeHubAtmosphere';
 import SkillIcon from './components/SkillIcon';
 import NavIcon from './components/NavIcon';
 import EquipSprite from './components/EquipSprite';
-import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid } from './utils/backpackItems';
+import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META } from './utils/backpackItems';
+import { api } from './utils/api.js';
 import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
 
 // ── Портреты героев — добавляй новые по мере появления ──
@@ -811,12 +814,6 @@ const HERO_LOCAL = Object.fromEntries(
   ])
 );
 
-// В production (Vercel) ходим на тот же домен по относительному пути /api.
-// Локально — на backend (VITE_API_URL или дефолтный http://localhost:3001).
-const API_URL = import.meta.env.PROD
-  ? ''
-  : (import.meta.env.VITE_API_URL || 'http://localhost:3001');
-
 // ЗАМЕНИ на юзернейм своего бота в BotFather (без @), нужно для кнопки "Пригласи друга"
 const TELEGRAM_BOT_USERNAME = 'your_bot_username';
 
@@ -824,40 +821,6 @@ function fmt(n) {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'М';
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'К';
   return Math.floor(n).toString();
-}
-
-async function api(path, body) {
-  let res;
-  try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new Error(import.meta.env.PROD
-      ? 'Нет соединения с сервером — проверьте интернет и попробуйте ещё раз'
-      : 'Backend недоступен — запустите его: cd backend && node server.js');
-  }
-
-  const raw = await res.text();
-  let data;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    // Сервер вернул не-JSON (HTML-страница ошибки, 404 и т.п.).
-    // Даём понятную ошибку вместо сырого текста ошибки парсинга.
-    throw new Error(import.meta.env.PROD
-      ? `Сервер временно недоступен (${res.status}) — попробуйте обновить страницу`
-      : 'Сервер не отвечает как ожидается — перезапусти backend (Ctrl+C и снова node server.js)');
-  }
-
-  if (!res.ok) {
-    const err = new Error(data.error || 'Ошибка запроса');
-    err.meta = data;
-    throw err;
-  }
-  return data;
 }
 
 function normalizeAppError(e) {
@@ -1068,11 +1031,11 @@ const TAB_ICONS = {
 };
 
 const CASTLE_ROOMS = [
-  { key: 'upgrades', label: 'Улучшения', img: '/images/ui/castle/castle-upgrades.png', bg: '/images/backgrounds/home-hub-bg.png' },
-  { key: 'display', label: 'Витрина', img: '/images/ui/castle/castle-display.png', bg: '/images/backgrounds/home-hub-bg.png' },
-  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/home-hub-bg.png' },
-  { key: 'altar', label: 'Алтарь', img: '/images/ui/castle/castle-altar.png', bg: '/images/backgrounds/home-hub-bg.png' },
-  { key: 'forge', label: 'Кузница', img: '/images/ui/castle/castle-forge.png', bg: '/images/backgrounds/forge-room-bg.png' },
+  { key: 'upgrades', label: 'Улучшения', img: '/images/ui/castle/castle-upgrades.png', bg: '/images/backgrounds/upgrades-war-room-bg.png' },
+  { key: 'display', label: 'Витрина', img: '/images/ui/castle/castle-display.png', bg: '/images/backgrounds/display-throne-room-bg.png' },
+  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/institute-library-bg.png' },
+  { key: 'altar', label: 'Алтарь', img: '/images/ui/castle/castle-altar.png', bg: '/images/backgrounds/altar-summoning-bg.png' },
+  { key: 'forge', label: 'Кузница', img: '/images/ui/castle/castle-forge.png', bg: '/images/backgrounds/forge-room-bg-v2.png' },
   { key: 'shop', label: 'Магазин', img: '/images/ui/nav/nav-chest.png', navigate: 'shop' },
 ];
 
@@ -1088,6 +1051,10 @@ const SCENE_META = {
   shop:    { variant: 'mote',  count: 12 },
   equipment: { variant: 'ember', count: 14 },
   forge:   { variant: 'ember', count: 14 },
+  upgrades: { variant: 'dust', count: 12 },
+  display: { variant: 'mote',  count: 12 },
+  institute: { variant: 'mote', count: 14 },
+  'battle-lobby': { variant: 'ember', count: 12 },
   mines:   { variant: 'dust',  count: 12 },
   guild:   { variant: 'mote',  count: 14 },
   backpack: { variant: 'ember', count: 10 },
@@ -2188,6 +2155,7 @@ function CastleHubScreen({
   return (
     <div className="castle-hub">
       <div className="castle-hub__bg" aria-hidden />
+      <HomeHubAtmosphere />
       <div className="castle-hub__bg-city" aria-hidden />
       <div className="castle-hub__vignette" aria-hidden />
 
@@ -2908,10 +2876,11 @@ function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSp
   );
 }
 
-function CastleRoomShell({ titleImg, title, bg, onBack, helpTitle, helpChildren, children }) {
+function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpTitle, helpChildren, children }) {
   return (
-    <div className="castle-room">
+    <div className={`castle-room${roomKey ? ` castle-room--${roomKey}` : ''}`}>
       <div className="castle-room__bg" style={{ backgroundImage: `url(${bg})` }} aria-hidden />
+      {roomKey && <TorchFlames preset={roomKey} className="torch-flames--room" />}
       <div className="castle-room__overlay" aria-hidden />
       <div className="castle-room__content">
         <button type="button" className="castle-room__back" onClick={onBack}>‹ Назад в замок</button>
@@ -2952,6 +2921,7 @@ function CastleHubTab({
   return (
     <div className="castle-hub-tab">
       <div className="castle-hub-tab__bg" aria-hidden />
+      <HomeHubAtmosphere className="home-hub-atmosphere--tab" />
       <div className="castle-hub-tab__overlay" aria-hidden />
       <div className="castle-hub-tab__content">
         <TabTitleRow titleImg={TAB_ICONS.castle} title="Замок" helpTitle="Замок — комнаты">
@@ -3361,7 +3331,9 @@ function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, su
 
   return (
     <div className="altar-screen">
-      <div className="altar-screen__backdrop" aria-hidden="true" />
+      <div className="altar-screen__backdrop" aria-hidden="true">
+        <TorchFlames preset="altar" />
+      </div>
 
       <div className="altar-screen__content">
         <div className="altar-screen__header">
@@ -5252,14 +5224,14 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
   const winRate     = wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0;
 
   const stats = [
-    { icon:'⚡', label:'Мощь армии',     value: fmt(power),          color:'#f6cd5f' },
-    { icon:'🏆', label:'Побед',          value: wins,                 color:'#6fcf97' },
-    { icon:'💀', label:'Поражений',      value: losses,               color:'#e05555' },
-    { icon:'📊', label:'Винрейт',        value: winRate + '%',        color:'#7b7bff' },
-    { icon:'🦸', label:'Героев',         value: heroes.length,        color:'#b27cff' },
-    { icon:'🌍', label:'Этапов пройдено',value: totalStages,          color:'#5aa7e0' },
-    { icon:'👑', label:'Уровень Лорда',  value: lord.level,           color:'#e8b94d' },
-    { icon:'⭐', label:'Легендарных',    value: heroes.filter(h=>h.maxStars===5).length, color:'#c0392b' },
+    { img: TAB_ICONS.battle, label:'Мощь армии',     value: fmt(power),          color:'#f6cd5f' },
+    { glyph:'W',              label:'Побед',          value: wins,                 color:'#6fcf97' },
+    { glyph:'L',              label:'Поражений',      value: losses,               color:'#e05555' },
+    { glyph:'%',              label:'Винрейт',        value: winRate + '%',        color:'#7b7bff' },
+    { img: TAB_ICONS.heroes,  label:'Героев',         value: heroes.length,        color:'#b27cff' },
+    { img: TAB_ICONS.mines,   label:'Этапов пройдено',value: totalStages,          color:'#5aa7e0' },
+    { img: LORD_EMBLEM,       label:'Уровень Лорда',  value: lord.level,           color:'#e8b94d' },
+    { img: TAB_ICONS.altar,   label:'Легендарных',    value: heroes.filter(h=>h.maxStars===5).length, color:'#c0392b' },
   ];
 
   return (
@@ -5270,7 +5242,7 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
       </TabTitleRow>
 
       <div className="rating-hero-banner">
-        <div className="rating-avatar">👑</div>
+        <div className="rating-avatar"><NavIcon src={LORD_EMBLEM} alt="" className="rating-avatar__icon" /></div>
         <div>
           <h3 className="rating-nick">{lordNick || 'Лорд'}</h3>
           <p className="rating-sub">Лорд {lord.level} уровня · Age of Blood</p>
@@ -5280,7 +5252,9 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
       <div className="rating-stats-grid">
         {stats.map(s => (
           <div key={s.label} className="rating-stat-card">
-            <span className="rating-stat-icon">{s.icon}</span>
+            {s.img
+              ? <NavIcon src={s.img} alt="" className="rating-stat-icon-img" />
+              : <span className="rating-stat-glyph">{s.glyph}</span>}
             <b className="rating-stat-val" style={{ color: s.color }}>{s.value}</b>
             <span className="rating-stat-label">{s.label}</span>
           </div>
@@ -5309,7 +5283,7 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
       </div>
 
       <div className="rating-top-heroes">
-        <h3 className="section-title">🦸 Топ герои</h3>
+        <h3 className="section-title"><NavIcon src={TAB_ICONS.heroes} alt="" className="section-title__icon" /> Топ герои</h3>
         {heroes.length === 0
           ? <p className="empty-text">Призови героев в Алтаре</p>
           : (
@@ -6420,9 +6394,16 @@ export default function App() {
     );
   }
 
-  const sceneKey = (activeTab === 'castle' && castleSubView === 'altar') ? 'altar' : activeTab;
-  const scene = SCENE_META[sceneKey] || SCENE_META.castle;
   const inBattle = !!(battleResult || wavesResult || towerResult || mapBattleResult);
+  const sceneKey = (() => {
+    if (activeTab === 'castle' && castleSubView) {
+      const castleScenes = { altar: 'altar', forge: 'forge', upgrades: 'upgrades', display: 'display', institute: 'institute' };
+      return castleScenes[castleSubView] || 'castle';
+    }
+    if (activeTab === 'battle' && !inBattle) return 'battle-lobby';
+    return activeTab;
+  })();
+  const scene = SCENE_META[sceneKey] || SCENE_META.castle;
 
   async function handleMapBattle(worldIdx, stageIdx) {
     const squad = activeSquad.filter(Boolean);
@@ -6618,6 +6599,7 @@ export default function App() {
           titleImg={TAB_ICONS.forge}
           title="Кузница"
           bg={castleRoomBg('forge')}
+          roomKey="forge"
           onBack={backToHub}
           helpTitle="Кузница — снаряжение"
         >
@@ -6641,7 +6623,7 @@ export default function App() {
       );
     } else if (castleSubView === 'upgrades') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title="Улучшения" bg={castleRoomBg('upgrades')} onBack={backToHub} helpTitle="Улучшения">
+        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title="Улучшения" bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpTitle="Улучшения">
           <p className="castle-room__hint">Качай здания — каждое даёт постоянный бонус.</p>
           {user.constructionQueue?.type === 'castle' && (
             <QueueTimer finishAt={user.constructionQueue.finishAt} label="Прокачка Замка" onSpeedup={async () => {
@@ -6666,13 +6648,13 @@ export default function App() {
       );
     } else if (castleSubView === 'display') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.display} title="Витрина" bg={castleRoomBg('display')} onBack={backToHub} helpTitle="Витрина героев">
+        <CastleRoomShell titleImg={TAB_ICONS.display} title="Витрина" bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} helpTitle="Витрина героев">
           <CastleDisplaySection heroes={user.heroes} displaySlots={displaySlots} onAssign={(slotId, heroUid) => setDisplaySlots(prev => ({ ...prev, [slotId]: heroUid }))} castleLevel={user.castleLevel} />
         </CastleRoomShell>
       );
     } else if (castleSubView === 'institute') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.institute} title="Институт" bg={castleRoomBg('institute')} onBack={backToHub} helpTitle="Институт">
+        <CastleRoomShell titleImg={TAB_ICONS.institute} title="Институт" bg={castleRoomBg('institute')} roomKey="institute" onBack={backToHub} helpTitle="Институт">
           <InstituteSection userId={userId} resources={displayResources} onUserUpdate={setUser} researchQueue={user.researchQueue} onSpeedupResearch={async () => {
             try { const data = await api('/api/research/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
           }} onGoCastleUpgrade={goToCastleUpgrade} />
@@ -6807,6 +6789,7 @@ export default function App() {
     <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
       <div className={`scene-bg scene-${sceneKey} ${activeTab === 'home' || activeTab === 'heroes' ? 'scene-bg--hidden' : ''}`}>
         <Embers key={sceneKey} variant={scene.variant} count={scene.count} />
+        <TorchFlames preset={sceneKey} />
       </div>
 
       {starterPulls && (

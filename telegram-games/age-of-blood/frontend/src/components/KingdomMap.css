@@ -1,11 +1,17 @@
 .kingdom-map-screen {
   flex: 1 1 0%;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .kingdom-viewport {
-  flex: 1 1 0%;
-  min-height: 200px;
+  flex: 1 1 auto;
+  min-height: 180px;
   width: 100%;
   overflow: hidden;
   touch-action: none;
@@ -607,7 +613,7 @@
 
 .content-area--kingdom {
   padding: 0 !important;
-  padding-bottom: calc(72px + env(safe-area-inset-bottom)) !important;
+  padding-bottom: calc(var(--shell-nav-h, 72px) + env(safe-area-inset-bottom)) !important;
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
@@ -626,4 +632,17 @@
 .app--kingdom .scene-bg {
   opacity: 0;
   pointer-events: none;
+}
+
+/* ── Mobile kingdom map shell ── */
+.kingdom-panel__march,
+.kingdom-panel__collect,
+.kingdom-error-overlay button {
+  min-height: 44px;
+}
+
+@media (min-width: 600px) {
+  .kingdom-viewport {
+    min-height: 280px;
+  }
 }

@@ -1,8 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BattleSprite from './BattleSprite';
-import bgForest from '../assets/backgrounds/forest.jpg';
-import bgDesert from '../assets/backgrounds/desert.jpg';
-import bgWinter from '../assets/backgrounds/winter.jpg';
 import {
   resolveEntryFx,
   isOffensiveEntry,
@@ -27,25 +24,27 @@ import {
 } from '../utils/battleLog';
 import './BattleScene.css';
 
-const BATTLE_BG_VER = '12';
+const BATTLE_BG_VER = '14';
 
 /** Пул фонов — только arena-стиль (плоская арена + дальний декор) */
 const BATTLE_BG_POOLS = {
   forest: ['forest-arena-dark', 'forest-arena'],
-  desert: ['desert-arena'],
-  winter: ['winter-arena'],
+  desert: ['desert-arena-dark', 'desert-arena'],
+  winter: ['winter-arena-dark', 'winter-arena'],
   ruins: ['ruins-arena'],
-  'pvp-desert': ['desert-arena'],
+  'pvp-desert': ['desert-arena-dark', 'desert-arena'],
   'pvp-castle': ['castle-arena'],
 };
 
+const DEFAULT_BATTLE_BG = '/images/battle-bg/forest-arena-dark.jpg';
+
 const BATTLE_BG_FALLBACK = {
-  forest: '/images/battle-bg/forest-arena-dark.jpg',
-  desert: bgDesert,
-  winter: bgWinter,
-  ruins: '/images/battle-bg/forest-arena-dark.jpg',
-  'pvp-desert': bgDesert,
-  'pvp-castle': bgDesert,
+  forest: DEFAULT_BATTLE_BG,
+  desert: '/images/battle-bg/desert-arena-dark.jpg',
+  winter: '/images/battle-bg/winter-arena-dark.jpg',
+  ruins: DEFAULT_BATTLE_BG,
+  'pvp-desert': '/images/battle-bg/desert-arena-dark.jpg',
+  'pvp-castle': '/images/battle-bg/castle-arena.jpg',
 };
 
 function pickBattleBg(theme) {
@@ -644,7 +643,7 @@ export default function BattleScene({
               alt=""
               onError={() => {
                 if (!bgFallback && bg.includes('.webp')) setBg(bgJpg);
-                else if (!bgFallback) setBgFallback(BATTLE_BG_FALLBACK[bgTheme] || bgForest);
+                else if (!bgFallback) setBgFallback(BATTLE_BG_FALLBACK[bgTheme] || DEFAULT_BATTLE_BG);
               }}
             />
             <div className="battle-arena__vignette" />

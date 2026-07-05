@@ -15,3 +15,9 @@ game-data.json
 .DS_Store
 *.log
 .vercel
+
+# Nested build outputs
+frontend/dist/
+backend/dist/
+*.tmp
+*.temp

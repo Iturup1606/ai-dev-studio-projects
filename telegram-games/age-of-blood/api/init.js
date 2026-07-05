@@ -1,2 +1,2 @@
-// Явный маршрут POST /api/init — дублирует catch-all для надёжности.
-module.exports = require('./[...path].js');
+// Явный маршрут POST /api/init — дублирует catch-all для cold-start надёжности.
+module.exports = require('./_bridge.js')('/api/init');

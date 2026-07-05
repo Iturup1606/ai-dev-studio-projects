@@ -1,2 +1,2 @@
-// Явный маршрут GET /api/health — дублирует catch-all для надёжности.
-module.exports = require('./[...path].js');
+// Явный маршрут GET /api/health (и rewrite GET /health → сюда).
+module.exports = require('./_bridge.js')('/api/health');

@@ -1,13 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Manrope:wght@400;500;600;700&display=swap');
 
 :root {
+  --app-height: 100vh;
+  --app-height: 100dvh;
+  --app-height: 100svh;
+  --shell-nav-h: 72px;
+  --touch-target-min: 44px;
   --bg-deep: #060a14;
   --bg-panel: #0e1528;
   --bg-panel-2: #141e36;
   --bg-panel-glass: rgba(12, 18, 36, 0.88);
   --gold: #e8b94d;
   --gold-bright: #f6cd5f;
-  --content-pad-bottom: calc(104px + env(safe-area-inset-bottom));
+  --content-pad-bottom: calc(var(--shell-nav-h) + 32px + env(safe-area-inset-bottom));
   --gold-dim: #a07828;
   --silver: #c8d4e8;
   --silver-bright: #e8f0ff;
@@ -32,7 +37,11 @@
 
 html, body, #root {
   height: 100%;
+  min-height: var(--app-height);
+  max-width: 100%;
   margin: 0;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
   background:
     radial-gradient(ellipse 120% 80% at 50% -10%, rgba(58, 108, 184, 0.22) 0%, transparent 55%),
     radial-gradient(ellipse 80% 50% at 80% 100%, rgba(139, 26, 42, 0.12) 0%, transparent 50%),
@@ -43,11 +52,18 @@ html, body, #root {
 }
 
 .app {
-  min-height: 100vh;
-  min-height: 100dvh;
+  position: relative;
+  width: 100%;
+  max-width: 100vw;
+  min-height: var(--app-height);
+  height: var(--app-height);
+  max-height: var(--app-height);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: transparent;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* базовый .loading-screen — см. блок «Улучшенный загрузочный экран» ниже */
@@ -401,9 +417,15 @@ html, body, #root {
 .content-area {
   position: relative;
   z-index: 1;
-  flex: 1;
-  padding: 14px 14px var(--content-pad-bottom);
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 12px 12px var(--content-pad-bottom);
+  overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: transparent;
 }
 .content-area--home {
@@ -442,7 +464,7 @@ html, body, #root {
   overflow: hidden;
 }
 .content-area--battle .tab-content {
-  background: linear-gradient(165deg, rgba(14, 22, 40, 0.82) 0%, rgba(8, 12, 24, 0.88) 100%);
+  background: linear-gradient(165deg, rgba(24, 14, 6, 0.35) 0%, rgba(12, 8, 4, 0.48) 100%);
 }
 
 .app--in-battle .scene-bg {
@@ -605,8 +627,9 @@ html, body, #root {
   display: flex;
   align-items: flex-end;
   justify-content: space-around;
-  gap: 15px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  gap: 8px;
+  min-height: var(--shell-nav-h);
+  padding: 8px max(10px, env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-right));
   background: rgba(0, 0, 0, 0.7);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -724,7 +747,8 @@ html, body, #root {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px 8px 10px;
+  min-height: var(--touch-target-min);
+  padding: 10px 16px 10px 12px;
   border: 1px solid rgba(241, 196, 15, 0.45);
   border-radius: 20px;
   background: linear-gradient(165deg, rgba(18, 28, 52, 0.92), rgba(8, 12, 24, 0.95));
@@ -1172,95 +1196,213 @@ html, body, #root {
 .scene-bg {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  height: 100svh;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   transition: background 0.6s ease;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
 }
 .scene-bg::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: radial-gradient(120% 90% at 50% 38%, transparent 45%, rgba(0,0,0,0.55) 100%);
+}
+
+/* ---------- Мерцание факелов / ламп на фонах ---------- */
+.torch-flames {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.torch-flames--room {
+  z-index: 1;
+}
+.torch-flames--hub {
+  z-index: 1;
+}
+.torch-glow {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(circle at 50% 55%, rgba(255, 210, 120, 0.78) 0%, rgba(255, 150, 60, 0.42) 28%, rgba(255, 90, 20, 0.14) 52%, transparent 72%);
+  mix-blend-mode: screen;
+  filter: blur(1.5px);
+  animation: torch-flicker ease-in-out infinite;
+  will-change: opacity, transform;
+  box-shadow: 0 0 28px rgba(255, 160, 60, 0.35);
+}
+.torch-glow::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 26%;
+  height: 36%;
+  transform: translate(-50%, -50%);
+  border-radius: 50% 50% 42% 42%;
+  background: radial-gradient(ellipse at 50% 80%, rgba(255, 245, 200, 0.98) 0%, rgba(255, 170, 55, 0.9) 32%, rgba(255, 80, 10, 0.45) 62%, transparent 100%);
+  filter: drop-shadow(0 0 6px rgba(255, 140, 40, 0.8));
+  animation: flame-dance 1.6s ease-in-out infinite;
+}
+.torch-glow::after {
+  content: '';
+  position: absolute;
+  inset: -15%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 180, 80, 0.25) 0%, transparent 70%);
+  animation: torch-pulse 3.2s ease-in-out infinite;
+}
+.torch-glow--forge {
+  background:
+    radial-gradient(circle at 50% 55%, rgba(255, 160, 60, 0.85) 0%, rgba(255, 90, 20, 0.5) 30%, rgba(200, 40, 10, 0.15) 55%, transparent 75%);
+}
+.torch-glow--forge::before {
+  background: radial-gradient(ellipse at 50% 80%, rgba(255, 220, 140, 1) 0%, rgba(255, 120, 30, 0.9) 40%, rgba(220, 50, 10, 0.5) 70%, transparent 100%);
+  width: 28%;
+  height: 38%;
+}
+.torch-glow--arcane {
+  background:
+    radial-gradient(circle at 50% 55%, rgba(200, 140, 255, 0.55) 0%, rgba(255, 180, 90, 0.35) 35%, rgba(120, 60, 180, 0.1) 58%, transparent 75%);
+}
+.torch-glow--arcane::before {
+  background: radial-gradient(ellipse at 50% 80%, rgba(230, 200, 255, 0.9) 0%, rgba(180, 100, 255, 0.7) 35%, rgba(255, 160, 60, 0.45) 65%, transparent 100%);
+}
+
+@keyframes torch-flicker {
+  0%, 100% { opacity: 0.58; transform: translate(-50%, -50%) scale(1); }
+  18% { opacity: 0.78; transform: translate(-50%, -52%) scale(1.05); }
+  42% { opacity: 0.92; transform: translate(-50%, -50%) scale(1.1); }
+  61% { opacity: 0.68; transform: translate(-50%, -48%) scale(1.03); }
+  83% { opacity: 0.85; transform: translate(-50%, -51%) scale(1.07); }
+}
+@keyframes flame-dance {
+  0%, 100% { transform: translate(-50%, -50%) scale(1) rotate(-2deg); opacity: 0.9; }
+  33% { transform: translate(-48%, -54%) scale(1.12) rotate(3deg); opacity: 1; }
+  66% { transform: translate(-52%, -50%) scale(0.95) rotate(-1deg); opacity: 0.82; }
+}
+@keyframes torch-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .torch-glow,
+  .torch-glow::before,
+  .torch-glow::after {
+    animation: none !important;
+    opacity: 0.65;
+  }
 }
 
 .scene-castle {
   background:
-    linear-gradient(180deg, rgba(6, 10, 20, 0.62) 0%, rgba(6, 10, 20, 0.82) 100%),
+    linear-gradient(180deg, rgba(24, 14, 6, 0.48) 0%, rgba(18, 10, 6, 0.62) 100%),
     url('/images/backgrounds/home-hub-bg.png') center top / cover no-repeat;
-}
-.scene-altar {
-  background:
-    linear-gradient(180deg, rgba(21, 11, 26, 0.72) 0%, rgba(12, 8, 16, 0.88) 100%),
-    radial-gradient(55% 45% at 50% 28%, rgba(178, 118, 255, 0.22), transparent 65%),
-    url('/images/backgrounds/home-hub-bg.png') center / cover no-repeat;
 }
 .scene-heroes {
   background:
     linear-gradient(180deg, rgba(32, 20, 12, 0.55) 0%, rgba(18, 10, 6, 0.82) 100%),
     url('/images/ui/heroes-codex-spread.png') center / cover no-repeat;
 }
+.scene-battle-lobby {
+  background:
+    linear-gradient(180deg, rgba(24, 14, 6, 0.22) 0%, rgba(18, 10, 6, 0.38) 100%),
+    url('/images/backgrounds/arena-lobby-bg.png') center / cover no-repeat;
+}
 .scene-battle {
   background:
-    linear-gradient(180deg, rgba(4, 8, 6, 0.82) 0%, rgba(2, 4, 3, 0.92) 100%),
+    linear-gradient(180deg, rgba(24, 14, 6, 0.45) 0%, rgba(12, 8, 6, 0.55) 100%),
     url('/images/battle-bg/forest-arena-dark.webp') center / cover no-repeat,
     url('/images/battle-bg/forest-arena-dark.jpg') center / cover no-repeat;
 }
 .scene-profile {
   background:
-    linear-gradient(180deg, rgba(10, 14, 24, 0.65) 0%, rgba(6, 10, 20, 0.85) 100%),
-    url('/images/backgrounds/home-hub-bg.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(24, 14, 6, 0.45) 0%, rgba(18, 10, 6, 0.65) 100%),
+    url('/images/backgrounds/profile-lord-chamber-bg.png') center / cover no-repeat;
 }
 .scene-rating {
   background:
-    linear-gradient(180deg, rgba(20, 16, 10, 0.68) 0%, rgba(12, 10, 8, 0.88) 100%),
-    url('/images/backgrounds/home-hub-bg.png') center 20% / cover no-repeat;
+    linear-gradient(180deg, rgba(20, 16, 10, 0.52) 0%, rgba(12, 10, 8, 0.78) 100%),
+    url('/images/backgrounds/rating-hall-of-fame-bg.png') center 20% / cover no-repeat;
 }
 .scene-events {
   background:
-    linear-gradient(180deg, rgba(28, 16, 8, 0.62) 0%, rgba(10, 8, 6, 0.86) 100%),
+    linear-gradient(180deg, rgba(28, 16, 8, 0.55) 0%, rgba(10, 8, 6, 0.80) 100%),
     radial-gradient(55% 45% at 50% 28%, rgba(255, 140, 60, 0.12), transparent 65%),
-    url('/images/backgrounds/home-hub-bg.png') center top / cover no-repeat;
+    url('/images/backgrounds/events-notice-board-bg.png') center top / cover no-repeat;
 }
 .scene-shop {
   background:
-    linear-gradient(180deg, rgba(22, 14, 8, 0.68) 0%, rgba(12, 8, 6, 0.88) 100%),
-    url('/images/backgrounds/home-hub-bg.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(22, 14, 8, 0.42) 0%, rgba(12, 8, 6, 0.62) 100%),
+    radial-gradient(52% 44% at 50% 30%, rgba(246, 205, 95, 0.14), transparent 66%),
+    url('/images/backgrounds/shop-bazaar-bg.png') center / cover no-repeat;
+}
+.scene-upgrades {
+  background:
+    linear-gradient(180deg, rgba(28, 16, 8, 0.38) 0%, rgba(14, 8, 4, 0.52) 100%),
+    url('/images/backgrounds/upgrades-war-room-bg.png') center / cover no-repeat;
+}
+.scene-display {
+  background:
+    linear-gradient(180deg, rgba(26, 14, 8, 0.36) 0%, rgba(12, 8, 4, 0.5) 100%),
+    url('/images/backgrounds/display-throne-room-bg.png') center / cover no-repeat;
+}
+.scene-institute {
+  background:
+    linear-gradient(180deg, rgba(18, 14, 28, 0.42) 0%, rgba(10, 8, 18, 0.58) 100%),
+    url('/images/backgrounds/institute-library-bg.png') center / cover no-repeat;
+}
+.scene-altar {
+  background:
+    linear-gradient(180deg, rgba(21, 11, 26, 0.48) 0%, rgba(12, 8, 16, 0.62) 100%),
+    radial-gradient(55% 45% at 50% 28%, rgba(178, 118, 255, 0.18), transparent 65%),
+    url('/images/backgrounds/altar-summoning-bg.png') center / cover no-repeat;
 }
 .scene-home {
   background:
-    linear-gradient(180deg, rgba(6, 10, 20, 0.55) 0%, rgba(6, 10, 20, 0.75) 100%),
+    linear-gradient(180deg, rgba(24, 14, 6, 0.42) 0%, rgba(18, 10, 6, 0.58) 100%),
     url('/images/backgrounds/home-hub-bg.png') center top / cover no-repeat;
 }
 .scene-equipment,
 .scene-forge {
   background:
-    linear-gradient(180deg, rgba(24, 10, 4, 0.58) 0%, rgba(8, 4, 2, 0.82) 100%),
-    url('/images/backgrounds/forge-room-bg.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(24, 14, 6, 0.32) 0%, rgba(12, 8, 4, 0.45) 100%),
+    url('/images/backgrounds/forge-room-bg-v2.png') center / cover no-repeat;
 }
 .scene-mines {
   background:
-    linear-gradient(180deg, rgba(18, 14, 8, 0.68) 0%, rgba(10, 8, 6, 0.88) 100%),
-    url('/images/backgrounds/home-hub-bg.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(24, 18, 10, 0.42) 0%, rgba(14, 10, 6, 0.58) 100%),
+    url('/images/backgrounds/territory-map-bg.png') center / cover no-repeat;
 }
 .scene-guild {
   background:
-    linear-gradient(180deg, rgba(24, 14, 10, 0.64) 0%, rgba(8, 6, 5, 0.88) 100%),
-    radial-gradient(50% 42% at 50% 22%, rgba(246, 205, 95, 0.14), transparent 68%),
-    url('/images/backgrounds/home-hub-bg.png') center top / cover no-repeat;
+    linear-gradient(180deg, rgba(24, 14, 10, 0.42) 0%, rgba(8, 6, 5, 0.58) 100%),
+    radial-gradient(50% 42% at 50% 22%, rgba(246, 205, 95, 0.12), transparent 68%),
+    url('/images/backgrounds/guild-hall-bg.png') center top / cover no-repeat;
 }
 .scene-chest {
   background:
-    linear-gradient(180deg, rgba(26, 16, 8, 0.62) 0%, rgba(10, 7, 4, 0.88) 100%),
-    radial-gradient(52% 44% at 50% 30%, rgba(246, 205, 95, 0.16), transparent 66%),
-    url('/images/backgrounds/home-hub-bg.png') center top / cover no-repeat;
+    linear-gradient(180deg, rgba(26, 16, 8, 0.42) 0%, rgba(10, 7, 4, 0.62) 100%),
+    radial-gradient(52% 44% at 50% 30%, rgba(246, 205, 95, 0.14), transparent 66%),
+    url('/images/backgrounds/chest-vault-bg.png') center / cover no-repeat;
 }
 .scene-backpack {
   background-color: #120a06;
   background-image:
-    radial-gradient(ellipse 85% 70% at 50% 38%, rgba(255, 145, 55, 0.14) 0%, transparent 62%),
-    linear-gradient(180deg, rgba(32, 18, 8, 0.28) 0%, rgba(10, 6, 3, 0.52) 100%),
-    url('/images/backgrounds/backpack-interior.png');
+    radial-gradient(ellipse 85% 70% at 50% 38%, rgba(255, 145, 55, 0.1) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(32, 18, 8, 0.18) 0%, rgba(10, 6, 3, 0.38) 100%),
+    url('/images/backgrounds/backpack-interior-v2.png');
   background-position: center top, center top, center top;
   background-size: 100% 100%, 100% 100%, 100% auto;
   background-repeat: no-repeat;
@@ -1281,10 +1423,10 @@ html, body, #root {
 /* ---------- Рюкзак (полный экран) ---------- */
 .backpack-tab {
   --backpack-bg-height: 66.67vw;
-  --backpack-grid-top: 18.8%;
-  --backpack-grid-left: 9.8%;
-  --backpack-grid-width: 80.4%;
-  --backpack-grid-height: 62%;
+  --backpack-grid-top: 8.2%;
+  --backpack-grid-left: 9.1%;
+  --backpack-grid-width: 81.8%;
+  --backpack-grid-height: 72.6%;
   --equip-harmonize: sepia(0.32) saturate(1.06) brightness(0.9) hue-rotate(-6deg) contrast(1.05);
   --equip-shadow:
     drop-shadow(1px 3px 2px rgba(28, 14, 4, 0.62))
@@ -1381,7 +1523,10 @@ html, body, #root {
   cursor: default;
   opacity: 1;
   background: transparent;
-  box-shadow: none;
+  box-shadow:
+    inset 0 2px 8px rgba(20, 10, 4, 0.55),
+    inset 0 -1px 4px rgba(255, 180, 90, 0.08);
+  border-radius: 6px;
 }
 .backpack-slot--filled:hover,
 .backpack-slot--filled:focus-visible {
@@ -1607,6 +1752,7 @@ html, body, #root {
 .embers {
   position: absolute;
   inset: 0;
+  z-index: 0;
   overflow: hidden;
 }
 .ember-particle {
@@ -1956,12 +2102,13 @@ html, body, #root {
   border: none;
 }
 .btn-tiny {
-  padding: 7px 12px;
-  border-radius: 8px;
+  min-height: var(--touch-target-min);
+  padding: 10px 14px;
+  border-radius: 10px;
   background: linear-gradient(180deg, var(--gold-bright), #b9892b);
   color: #2a1c08;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12px;
   border: none;
   flex-shrink: 0;
 }
@@ -2359,7 +2506,11 @@ html, body, #root {
   color: var(--gold);
   font-size: 14px;
   margin: 16px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
+.section-title__icon { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
 
 
 
@@ -2382,9 +2533,9 @@ html, body, #root {
   inset: 0;
   z-index: 0;
   background:
-    radial-gradient(ellipse 90% 50% at 50% 28%, rgba(80, 20, 30, 0.35) 0%, transparent 55%),
-    radial-gradient(ellipse 70% 40% at 50% 100%, rgba(20, 8, 12, 0.9) 0%, transparent 60%),
-    linear-gradient(180deg, #120808 0%, #080404 45%, #030202 100%);
+    linear-gradient(180deg, rgba(12, 4, 8, 0.35) 0%, rgba(4, 2, 4, 0.55) 100%),
+    url('/images/backgrounds/altar-summoning-bg.png') center / cover no-repeat;
+  overflow: hidden;
 }
 .altar-portrait {
   flex: 1;
@@ -2615,7 +2766,7 @@ html, body, #root {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.28;
+  opacity: 0.45;
   z-index: 0;
   pointer-events: none;
 }
@@ -2637,14 +2788,19 @@ html, body, #root {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #050508;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 40%, rgba(32, 18, 8, 0.35), transparent 70%),
+    #050508;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 0;
-  width: 100vw;
+  width: 100%;
+  max-width: 100vw;
+  height: 100vh;
   height: 100dvh;
-  max-height: 100dvh;
+  height: 100svh;
+  max-height: 100svh;
 }
 .battle-result--immersive {
   padding-top: env(safe-area-inset-top);
@@ -2791,10 +2947,14 @@ html, body, #root {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-panel-2) 100%);
-  border: 1px solid var(--border-gold);
+  background:
+    linear-gradient(180deg, rgba(48, 32, 18, 0.92) 0%, rgba(28, 18, 10, 0.95) 100%),
+    url('/images/ui/heroes-codex-spread.png') center / 200% auto;
+  background-blend-mode: overlay;
+  border: 1px solid rgba(196, 120, 60, 0.45);
   border-radius: 12px;
   padding: 12px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.06);
 }
 .quest-done {
   opacity: 0.72;
@@ -4302,6 +4462,7 @@ html, body, #root {
   font-size:24px; flex-shrink:0;
   box-shadow:0 0 12px rgba(246,205,95,0.4);
 }
+.rating-avatar__icon { width:28px; height:28px; object-fit:contain; filter:drop-shadow(0 1px 4px rgba(0,0,0,0.5)); }
 .rating-nick { margin:0 0 3px; font-family:'Cinzel',serif; color:var(--gold-bright); font-size:18px; }
 .rating-sub  { margin:0; font-size:11px; color:var(--text-dim); }
 
@@ -4314,6 +4475,11 @@ html, body, #root {
   display:flex; flex-direction:column; align-items:center; gap:3px;
 }
 .rating-stat-icon  { font-size:18px; }
+.rating-stat-icon-img { width:22px; height:22px; object-fit:contain; filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5)); }
+.rating-stat-glyph {
+  font-family:'Cinzel',serif; font-size:13px; font-weight:900; color:var(--gold-bright);
+  line-height:1; text-shadow:0 1px 4px rgba(0,0,0,0.55);
+}
 .rating-stat-val   { font-size:18px; font-weight:800; line-height:1; }
 .rating-stat-label { font-size:8px; color:var(--text-dim); }
 
@@ -4399,10 +4565,10 @@ html, body, #root {
 .castle-map-wrap {
   position: fixed;
   inset: 0;
-  top: 92px;          /* под TopPanel */
-  bottom: 56px;       /* над BottomNav */
+  top: calc(88px + env(safe-area-inset-top));
+  bottom: calc(var(--shell-nav-h) + env(safe-area-inset-bottom));
   overflow: hidden;
-  touch-action: none; /* блокируем дефолтный скролл */
+  touch-action: none;
   z-index: 1;
   background: #0e1a0a;
 }
@@ -4595,8 +4761,8 @@ html, body, #root {
 .castle-hub-tab__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(6, 10, 20, 0.55) 0%, rgba(6, 10, 20, 0.88) 100%);
-  z-index: 1;
+  background: linear-gradient(180deg, rgba(24, 14, 6, 0.38) 0%, rgba(18, 10, 6, 0.52) 100%);
+  z-index: 2;
 }
 .castle-hub-tab__content {
   position: relative;
@@ -4617,9 +4783,9 @@ html, body, #root {
   gap: 8px;
   padding: 12px 8px 10px;
   border-radius: 16px;
-  border: 1px solid rgba(241, 196, 15, 0.35);
-  background: linear-gradient(165deg, rgba(18, 28, 52, 0.92), rgba(8, 12, 24, 0.95));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(196, 120, 60, 0.38);
+  background: linear-gradient(165deg, rgba(32, 18, 8, 0.92), rgba(16, 10, 6, 0.95));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 220, 160, 0.08);
   cursor: pointer;
   transition: transform 0.2s var(--ease-premium), box-shadow 0.2s ease;
 }
@@ -4675,8 +4841,24 @@ html, body, #root {
 .castle-room__overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(6, 10, 20, 0.72) 0%, rgba(6, 10, 20, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(24, 14, 6, 0.45) 0%, rgba(18, 10, 6, 0.55) 100%);
   z-index: 1;
+}
+.castle-room--forge .castle-room__overlay {
+  background: linear-gradient(180deg, rgba(24, 14, 6, 0.28) 0%, rgba(18, 10, 6, 0.38) 100%);
+}
+.castle-room--display .castle-room__overlay {
+  background: linear-gradient(180deg, rgba(24, 14, 6, 0.38) 0%, rgba(18, 10, 6, 0.48) 100%);
+}
+.castle-room__panel {
+  flex: 1;
+  background: linear-gradient(165deg, rgba(32, 18, 8, 0.88), rgba(18, 10, 6, 0.92));
+  border: 1px solid rgba(196, 120, 60, 0.28);
+  border-radius: 16px;
+  padding: 12px;
+  backdrop-filter: blur(8px);
+  overflow-y: auto;
+  max-height: calc(100dvh - 260px);
 }
 .castle-room__content {
   position: relative;
@@ -4693,24 +4875,14 @@ html, body, #root {
   gap: 6px;
   padding: 8px 14px 8px 10px;
   margin-bottom: 10px;
-  border: 1px solid rgba(241, 196, 15, 0.45);
+  border: 1px solid rgba(196, 120, 60, 0.45);
   border-radius: 20px;
-  background: linear-gradient(165deg, rgba(18, 28, 52, 0.92), rgba(8, 12, 24, 0.95));
+  background: linear-gradient(165deg, rgba(32, 18, 8, 0.92), rgba(18, 10, 6, 0.95));
   color: var(--gold-bright);
   font-family: 'Manrope', sans-serif;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-}
-.castle-room__panel {
-  flex: 1;
-  background: linear-gradient(165deg, rgba(14, 22, 40, 0.88), rgba(8, 12, 24, 0.92));
-  border: 1px solid rgba(241, 196, 15, 0.14);
-  border-radius: 16px;
-  padding: 12px;
-  backdrop-filter: blur(8px);
-  overflow-y: auto;
-  max-height: calc(100dvh - 260px);
 }
 .castle-room__hint {
   font-size: 12px;
@@ -4724,10 +4896,14 @@ html, body, #root {
   gap: 10px;
 }
 .forge-list--room .forge-card {
-  background: linear-gradient(165deg, rgba(22, 34, 60, 0.95), rgba(10, 14, 28, 0.98));
-  border: 1px solid rgba(241, 196, 15, 0.2);
+  background: linear-gradient(165deg, rgba(28, 16, 8, 0.92), rgba(14, 8, 4, 0.96));
+  border: 1px solid rgba(196, 120, 60, 0.28);
   border-radius: 14px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.forge-list--room .forge-card-thumb img,
+.forge-list--room .forge-card-img {
+  filter: sepia(0.32) saturate(1.06) brightness(0.9) hue-rotate(-6deg) contrast(1.05);
 }
 
 /* Экспедиция вверху */
@@ -4888,11 +5064,17 @@ html, body, #root {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;
 }
 .cds-slot {
-  background: linear-gradient(180deg, #1e1509, #120c07);
+  background: linear-gradient(180deg, rgba(32, 18, 8, 0.55), rgba(16, 10, 6, 0.72));
   border: 2px dashed rgba(232,185,77,0.25);
   border-radius: 14px; padding: 10px 6px; text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   transition: border-color .15s, transform .1s;
+  box-shadow:
+    inset 0 3px 12px rgba(0, 0, 0, 0.45),
+    inset 0 -2px 6px rgba(255, 180, 90, 0.06);
+}
+.cds-slot-empty {
+  border-style: dashed;
 }
 .cds-slot-filled {
   border-style: solid;
@@ -5300,6 +5482,7 @@ html, body, #root {
   width: 72px;
   height: 72px;
   border-radius: 50%;
+  overflow: hidden;
   background:
     radial-gradient(circle at 35% 28%, #3a2412 0%, #120c07 72%);
   border: 2px solid rgba(246, 205, 95, 0.35);
@@ -6169,7 +6352,7 @@ html, body, #root {
 .castle-hub__bg-city {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
   opacity: 0.35;
   background:
     radial-gradient(ellipse 50% 35% at 50% 45%, rgba(58, 108, 184, 0.25) 0%, transparent 70%),
@@ -6179,11 +6362,87 @@ html, body, #root {
 .castle-hub__vignette {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   pointer-events: none;
   background:
     radial-gradient(ellipse 95% 75% at 50% 42%, transparent 30%, rgba(0, 0, 0, 0.5) 100%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, transparent 16%, transparent 52%, rgba(6, 10, 20, 0.65) 85%, rgba(6, 10, 20, 0.9) 100%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 16%, transparent 52%, rgba(24, 14, 6, 0.62) 85%, rgba(12, 8, 4, 0.88) 100%);
+}
+
+/* ── Home hub atmosphere (foreground braziers only) ── */
+.home-hub-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-hub-atmosphere--tab {
+  z-index: 1;
+}
+.torch-flames--home-hub {
+  z-index: 2;
+}
+.torch-flames--home-hub .torch-glow {
+  background:
+    radial-gradient(circle at 50% 58%, rgba(255, 210, 120, 0.82) 0%, rgba(255, 150, 60, 0.48) 26%, rgba(255, 90, 20, 0.16) 50%, transparent 70%);
+  filter: blur(2px);
+  box-shadow: 0 0 32px rgba(255, 150, 50, 0.42);
+}
+.torch-flames--home-hub .torch-glow::after {
+  inset: -20%;
+  background: radial-gradient(ellipse 80% 55% at 50% 65%, rgba(255, 160, 60, 0.32) 0%, transparent 72%);
+}
+
+/* Subtle ground light pools beneath the two foreground braziers */
+.castle-hub__ambient-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 22% 12% at 20% 81%, rgba(255, 130, 45, 0.3) 0%, transparent 72%),
+    radial-gradient(ellipse 22% 12% at 80% 85%, rgba(255, 130, 45, 0.3) 0%, transparent 72%);
+  animation: ambient-glow-flicker 5s ease-in-out infinite;
+}
+
+.castle-hub__hub-embers {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.castle-hub__hub-ember {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 190, 90, 0.95) 0%, rgba(255, 100, 30, 0.4) 70%);
+  box-shadow: 0 0 5px rgba(255, 130, 50, 0.75);
+  opacity: 0;
+  animation-name: hub-ember-rise;
+  animation-timing-function: ease-in;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ambient-glow-flicker {
+  0%, 100% { opacity: 0.82; }
+  35% { opacity: 1; }
+  62% { opacity: 0.74; }
+  80% { opacity: 0.9; }
+}
+@keyframes hub-ember-rise {
+  0% { transform: translateY(0) translateX(0); opacity: 0; }
+  10% { opacity: 0.9; }
+  80% { opacity: 0.5; }
+  100% { transform: translateY(-16vh) translateX(8px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .castle-hub__ambient-glow,
+  .castle-hub__hub-ember {
+    animation: none !important;
+  }
+  .castle-hub__ambient-glow { opacity: 0.88; }
+  .castle-hub__hub-ember { opacity: 0.35; }
 }
 
 .castle-hub__top {
@@ -6209,7 +6468,7 @@ html, body, #root {
   top: calc(72px + env(safe-area-inset-top));
   right: 10px;
   z-index: 8;
-  background: linear-gradient(165deg, rgba(18, 28, 52, 0.92) 0%, rgba(10, 14, 28, 0.95) 100%);
+  background: linear-gradient(165deg, rgba(32, 18, 8, 0.9) 0%, rgba(18, 10, 6, 0.94) 100%);
   border: 1px solid var(--border-gold);
   border-radius: var(--radius-panel);
   padding: 8px 10px 10px;
@@ -6490,7 +6749,7 @@ html, body, #root {
 .heroes-codex-screen {
   position: relative;
   width: 100%;
-  min-height: calc(100vh - 120px - env(safe-area-inset-bottom));
+  min-height: calc(100svh - 120px - env(safe-area-inset-bottom));
   display: flex;
   justify-content: center;
   background: transparent;
@@ -6499,12 +6758,15 @@ html, body, #root {
   position: relative;
   width: 100%;
   max-width: 480px;
-  min-height: calc(100vh - 120px - env(safe-area-inset-bottom));
+  min-height: calc(100svh - 120px - env(safe-area-inset-bottom));
   background: url('/images/ui/heroes-codex-spread.png') center center / cover no-repeat;
   padding: 10% 9% 18%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.35),
+    0 0 80px rgba(0, 0, 0, 0.45);
 }
 .heroes-codex-screen__header {
   display: flex;
@@ -7292,13 +7554,20 @@ html, body, #root {
 .codex-hero-slot--locked { pointer-events: none; opacity: 0.82; }
 .codex-hero-slot__portrait--silhouette {
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(180deg, rgba(10, 8, 6, 0.95), rgba(4, 3, 2, 0.98)) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 230, 0.35), rgba(220, 190, 150, 0.22)),
+    radial-gradient(ellipse 80% 70% at 50% 40%, rgba(180, 140, 90, 0.25), transparent 70%) !important;
 }
 .codex-hero-slot__unknown {
   font-family: 'Cinzel', serif; font-size: 22px; font-weight: 900;
-  color: rgba(154, 168, 196, 0.42);
+  color: rgba(92, 64, 48, 0.55);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.chest-card__icon-img, .chest-empty__icon-img { width: 40px; height: 40px; }
+.chest-card__icon-img, .chest-empty__icon-img {
+  width: 40px;
+  height: 40px;
+  filter: sepia(0.32) saturate(1.06) brightness(0.9) hue-rotate(-6deg) contrast(1.05) drop-shadow(1px 3px 4px rgba(28, 14, 4, 0.55));
+}
 .chest-empty__icon-wrap { display: block; margin: 0 auto 8px; }
 .monsters-floor-collapsed {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -7332,7 +7601,7 @@ html, body, #root {
 }
 .pvp-opponent-card__hero-name { font-size: 9px; text-align: center; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pvp-opponent-card__hero-lvl { font-size: 9px; color: #c4a882; }
-.profile-rok-avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: 50%; }
+.profile-rok-avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; background: #120c07; }
 .profile-avatar-picker { margin: 16px 0; }
 .profile-avatar-picker__hint { margin: 0 0 10px; font-size: 11px; color: var(--text-dim); }
 .profile-avatar-picker__grid { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -7344,3 +7613,273 @@ html, body, #root {
 .profile-avatar-picker__slot--active { border-color: var(--gold-bright); box-shadow: 0 0 12px rgba(246, 205, 95, 0.35); }
 .profile-rok-res__icon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
 .profile-tab, .chest-tab, .castle-tab-new, .codex-wrap, .cds-wrap, .guild-boss-wrap { padding-bottom: var(--content-pad-bottom); }
+
+/* ============================================================
+   MOBILE-FIRST RESPONSIVE (default = phone; md/lg = tablet/desktop)
+   ============================================================ */
+
+/* ── Touch-friendly controls (mobile default) ── */
+.nav-btn {
+  min-height: var(--touch-target-min);
+  padding: 4px 2px 2px;
+}
+.nav-btn__icon-wrap {
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+}
+.btn-small {
+  min-height: var(--touch-target-min);
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.cu-gated-btn,
+.castle-level-upgrade-btn,
+.heroes-codex-screen__backpack,
+.battle-scene__speed-btn {
+  min-height: var(--touch-target-min);
+}
+.expedition-strip {
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+.expedition-strip .btn-tiny {
+  margin-left: auto;
+}
+
+/* ── Resource bar: horizontal scroll, no page overflow ── */
+.top-panel {
+  flex-shrink: 0;
+  min-width: 0;
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+}
+.top-panel__row {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.game-res-bar {
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  scroll-snap-type: x proximity;
+  padding-bottom: 4px;
+  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%);
+}
+.game-res-chip {
+  min-width: 84px;
+  scroll-snap-align: start;
+}
+.game-res-chip__amount {
+  font-size: 12px;
+}
+.game-res-chip__inc {
+  font-size: 10px;
+}
+
+/* ── Content shell: internal scroll only ── */
+.content-area--home {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  padding-bottom: calc(var(--shell-nav-h) + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.content-area--heroes,
+.content-area--altar,
+.content-area--backpack,
+.content-area--battle {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+}
+.tab-transition {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.tab-content {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* ── Home hub: fit portrait viewport ── */
+.castle-hub {
+  max-width: 100%;
+  overflow: hidden;
+}
+.castle-hub__resources-wrap .game-res-bar {
+  mask-image: none;
+}
+.castle-hub__float-btn {
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+}
+.castle-hub__float-caption {
+  font-size: 9px;
+  max-width: 56px;
+  text-align: center;
+  line-height: 1.15;
+}
+.castle-hub__title-hint {
+  font-size: 10px;
+}
+
+/* ── Scene backgrounds: full-bleed cover on tall phones ── */
+.scene-castle,
+.scene-home {
+  background-position: center top;
+}
+.scene-rating {
+  background-position: center 18%;
+}
+.scene-events,
+.scene-guild {
+  background-position: center top;
+}
+.scene-backpack {
+  background-size: cover, cover, cover;
+  background-position: center center, center center, center top;
+}
+
+/* ── Heroes codex book ── */
+.heroes-codex-screen {
+  min-height: calc(100svh - 120px - env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+.heroes-codex-screen__book {
+  min-height: calc(100svh - 120px - env(safe-area-inset-bottom));
+  max-height: calc(100svh - env(safe-area-inset-bottom) - var(--shell-nav-h));
+  padding: 9% 8% 20%;
+}
+.heroes-codex-screen__title {
+  font-size: clamp(18px, 5vw, 22px);
+}
+.heroes-codex-screen__grid {
+  gap: 8px 6px;
+}
+
+/* ── Altar / castle rooms ── */
+.altar-screen,
+.altar-screen__content {
+  min-height: calc(100svh - var(--shell-nav-h) - env(safe-area-inset-bottom));
+}
+.castle-hub-tab,
+.castle-room {
+  min-height: calc(100svh - 200px - env(safe-area-inset-bottom));
+}
+.castle-rooms-grid {
+  gap: 10px;
+}
+.castle-room-card {
+  min-height: var(--touch-target-min);
+}
+
+/* ── Tab screens: grids & cards ── */
+.heroes-grid {
+  gap: 8px;
+}
+.codex-grid {
+  gap: 8px;
+}
+.chest-tab,
+.profile-tab,
+.guild-boss-wrap {
+  overflow-x: hidden;
+}
+.pvp-opponent-card__hero-name,
+.pvp-opponent-card__hero-lvl {
+  font-size: 10px;
+}
+
+/* ── Sheets / modals ── */
+.sheet-overlay {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.sheet {
+  max-height: calc(100svh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+/* ── Very narrow phones ── */
+@media (max-width: 360px) {
+  .content-area {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .tab-content {
+    padding: 12px;
+    border-radius: 14px;
+  }
+  .game-res-chip {
+    min-width: 76px;
+    padding: 5px 8px;
+  }
+  .lord-strip__avatar {
+    width: 42px;
+    height: 42px;
+  }
+  .squad-widget-slot {
+    width: 32px;
+    height: 32px;
+  }
+  .nav-label {
+    font-size: 9px;
+  }
+  .heroes-codex-screen__book {
+    padding: 8% 7% 22%;
+  }
+}
+
+/* ── Tablet (md): slightly roomier layout ── */
+@media (min-width: 600px) {
+  :root {
+    --shell-nav-h: 76px;
+  }
+  .content-area {
+    padding: 14px 16px var(--content-pad-bottom);
+  }
+  .game-res-chip {
+    min-width: 96px;
+  }
+  .bottom-nav {
+    gap: 12px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .nav-btn__icon-img {
+    width: 42px;
+    height: 42px;
+  }
+  .tab-content {
+    padding: 16px;
+  }
+  .heroes-codex-screen__book {
+    max-width: 520px;
+    padding: 10% 9% 16%;
+  }
+}
+
+/* ── Desktop (lg): preserve wide layout, centered phone-like column optional ── */
+@media (min-width: 900px) {
+  .content-area {
+    padding: 16px 20px var(--content-pad-bottom);
+  }
+  .game-res-bar {
+    mask-image: none;
+  }
+  .bottom-nav {
+    gap: 16px;
+  }
+  .nav-btn {
+    max-width: 80px;
+  }
+  .heroes-codex-screen__book {
+    max-width: 560px;
+  }
+  .battle-scene {
+    max-width: 520px;
+  }
+}

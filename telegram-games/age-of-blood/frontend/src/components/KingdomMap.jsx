@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { API_URL } from '../utils/api.js';
 import './KingdomMap.css';
-
-// В production (Vercel) — относительный /api на том же домене; локально — backend на 3001.
-const API_URL = import.meta.env.PROD
-  ? ''
-  : (import.meta.env.VITE_API_URL || 'http://localhost:3001');
 
 const ASSETS = {
   grass: '/images/kingdom/kingdom-tile-grass.png',

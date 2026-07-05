@@ -133,6 +133,7 @@
   transform: scale(1.08);
   transform-origin: center 55%;
   z-index: 0;
+  filter: brightness(0.78) sepia(0.12) saturate(0.95);
 }
 .battle-arena__vignette {
   position: absolute;
@@ -1455,5 +1456,46 @@
 
 .battle-field__vfx--skill {
   background: radial-gradient(ellipse at center, rgba(246, 205, 95, 0.28) 0%, transparent 68%);
+}
+
+/* ── Mobile battle layout ── */
+.battle-scene {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.battle-scene--immersive {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 4px 0 0;
+}
+.battle-scene--immersive .battle-scene__controls {
+  padding: 0 10px;
+  gap: 8px;
+}
+.battle-scene__speed-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.battle-scene--immersive .battle-arena--immersive {
+  min-height: 240px;
+  flex: 1 1 auto;
+}
+.battle-arena {
+  max-height: min(62svh, 62dvh, 62vh);
+}
+.battle-scene--immersive .battle-arena--immersive {
+  max-height: none;
+}
+
+@media (min-width: 600px) {
+  .battle-scene {
+    max-width: 480px;
+  }
+  .battle-scene--immersive {
+    max-width: none;
+  }
 }
 

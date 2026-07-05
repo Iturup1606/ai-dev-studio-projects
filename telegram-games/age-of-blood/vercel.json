@@ -4,6 +4,8 @@
   "outputDirectory": "frontend/dist",
   "installCommand": "npm install && npm install --prefix frontend && npm install --prefix backend",
   "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/api/(.*)", "destination": "/api/[...path]" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
