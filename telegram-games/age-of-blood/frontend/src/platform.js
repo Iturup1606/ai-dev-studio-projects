@@ -1,4 +1,10 @@
+/**
+ * Telegram Mini App platform helpers + @twa-dev/sdk integration.
+ */
+import WebApp from '@twa-dev/sdk';
+
 const GUEST_ID_KEY = 'eradon_guest_id';
+let webAppReady = false;
 
 function getOrCreateGuestId() {
   try {
@@ -12,23 +18,75 @@ function getOrCreateGuestId() {
   }
 }
 
-/** ID игрока (пока без Telegram Mini App — стабильный гостевой). */
+function initWebApp() {
+  if (webAppReady) return;
+  try {
+    WebApp.ready();
+    WebApp.expand();
+    if (WebApp.setHeaderColor) WebApp.setHeaderColor('#060a14');
+    if (WebApp.setBackgroundColor) WebApp.setBackgroundColor('#060a14');
+    webAppReady = true;
+  } catch {
+    /* outside Telegram — ignore */
+  }
+}
+
+initWebApp();
+
+/** Stable player id: Telegram user id in Mini App, guest id in browser dev. */
 export function getUserId() {
+  try {
+    const tgId = WebApp.initDataUnsafe?.user?.id;
+    if (tgId) return String(tgId);
+  } catch { /* ignore */ }
   return getOrCreateGuestId();
 }
 
-/** Профиль из Telegram — пустой, пока Mini App не подключён. */
-export function getTelegramProfile() {
-  return {};
+/** Raw initData for server HMAC validation (empty outside Telegram). */
+export function getTelegramInitData() {
+  try {
+    return WebApp.initData || '';
+  } catch {
+    return '';
+  }
 }
 
-/** Реферальный start_param — пока не используется. */
+/** Profile from Telegram WebApp or empty in guest mode. */
+export function getTelegramProfile() {
+  try {
+    const u = WebApp.initDataUnsafe?.user;
+    if (!u) return {};
+    return {
+      id: u.id,
+      first_name: u.first_name,
+      last_name: u.last_name,
+      username: u.username,
+      language_code: u.language_code,
+      photo_url: u.photo_url,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** Referral from Telegram start_param (ref_XXXX). */
 export function getReferralFromStartParam() {
+  try {
+    const param = WebApp.initDataUnsafe?.start_param;
+    if (param?.startsWith('ref_')) return param.slice(4);
+  } catch { /* ignore */ }
   return null;
 }
 
-/** Приглашение друга — копирует ссылку в буфер. */
+/** Share invite link via Telegram or clipboard fallback. */
 export function shareInviteLink(link) {
+  try {
+    if (WebApp.openTelegramLink && link.includes('t.me')) {
+      WebApp.openTelegramLink(link);
+      return;
+    }
+  } catch { /* fall through */ }
+
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(link).then(() => {
       window.alert('Ссылка скопирована:\n' + link);
@@ -39,3 +97,5 @@ export function shareInviteLink(link) {
   }
   window.prompt('Скопируйте ссылку:', link);
 }
+
+export { WebApp };

@@ -1,0 +1,101 @@
+/**
+ * Auth middleware — Telegram initData on /api/init, session tokens elsewhere.
+ */
+const { validateTelegramInitData } = require('./telegram');
+const { signSession, verifySession } = require('./session');
+
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const ALLOW_GUEST = process.env.AUTH_ALLOW_GUEST === '1' || !BOT_TOKEN;
+
+const PUBLIC_API_PATHS = new Set([
+  '/api/health',
+  '/health',
+  '/api/init',
+  '/api/solana/config',
+  '/api/solana/health',
+]);
+
+function resolveAuthUserId(req) {
+  const authHeader = req.headers.authorization || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  const token = bearer || req.body?.sessionToken || req.query?.sessionToken;
+
+  if (token) {
+    const uid = verifySession(token);
+    if (uid) return { userId: uid, source: 'session' };
+  }
+
+  if (ALLOW_GUEST && req.body?.userId) {
+    return { userId: String(req.body.userId), source: 'guest' };
+  }
+
+  return null;
+}
+
+function createAuthFromInit(initData) {
+  if (!BOT_TOKEN) {
+    return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
+  }
+  const result = validateTelegramInitData(initData, BOT_TOKEN);
+  if (!result.ok) return result;
+  if (!result.user?.id) return { ok: false, error: 'no telegram user in initData' };
+
+  const userId = String(result.user.id);
+  return {
+    ok: true,
+    userId,
+    profile: {
+      id: result.user.id,
+      first_name: result.user.first_name,
+      last_name: result.user.last_name,
+      username: result.user.username,
+      language_code: result.user.language_code,
+      photo_url: result.user.photo_url,
+    },
+    startParam: result.startParam,
+    sessionToken: signSession(userId),
+  };
+}
+
+function bindAuthenticatedUserId(req, userId) {
+  req.authenticatedUserId = userId;
+  if (req.body && typeof req.body === 'object' && 'userId' in req.body) {
+    req.body.userId = userId;
+  }
+  if (req.query && 'userId' in req.query) {
+    req.query.userId = userId;
+  }
+  if (req.params && 'userId' in req.params) {
+    req.params.userId = userId;
+  }
+}
+
+function authMiddleware(req, res, next) {
+  const path = req.path || req.url?.split('?')[0] || '';
+  if (!path.startsWith('/api/')) return next();
+  if (PUBLIC_API_PATHS.has(path)) return next();
+  if (path.startsWith('/api/admin/')) return next();
+
+  const auth = resolveAuthUserId(req);
+  if (!auth) {
+    return res.status(401).json({
+      error: 'Требуется авторизация — обновите страницу',
+      code: 'AUTH_REQUIRED',
+    });
+  }
+
+  bindAuthenticatedUserId(req, auth.userId);
+  req.authSource = auth.source;
+  return next();
+}
+
+module.exports = {
+  authMiddleware,
+  resolveAuthUserId,
+  createAuthFromInit,
+  bindAuthenticatedUserId,
+  signSession,
+  ALLOW_GUEST,
+  BOT_TOKEN,
+  PUBLIC_API_PATHS,
+};

@@ -1,0 +1,155 @@
+/**
+ * SPL token rewards must be tied to verified server events.
+ */
+const { getRewardDef } = require('./token-economy');
+
+const WORLD_IDS = ['forest', 'desert', 'winter'];
+
+function defaultMapProgress() {
+  return { forest: 0, desert: -1, winter: -1 };
+}
+
+function ensureMapProgress(user) {
+  if (!user.mapProgress) user.mapProgress = defaultMapProgress();
+  return user.mapProgress;
+}
+
+function updateMapProgressOnWin(user, worldIdx, stageIdx) {
+  const mp = ensureMapProgress(user);
+  const worldId = WORLD_IDS[worldIdx];
+  if (!worldId) return mp;
+
+  const cur = mp[worldId] ?? (worldIdx === 0 ? 0 : -1);
+  if (cur < 0 && worldIdx > 0) return mp; // world locked
+
+  mp[worldId] = Math.max(cur, stageIdx + 1);
+
+  if (stageIdx === 9 && worldIdx < WORLD_IDS.length - 1) {
+    const nextWorld = WORLD_IDS[worldIdx + 1];
+    if ((mp[nextWorld] ?? -1) < 0) mp[nextWorld] = 0;
+  }
+
+  return mp;
+}
+
+function recordTokenEvent(user, eventType, eventId, meta = {}) {
+  const sol = user.solana || (user.solana = {});
+  if (!sol.tokenEvents) sol.tokenEvents = {};
+  const key = `${eventType}:${eventId}`;
+  sol.tokenEvents[key] = { eventType, eventId, at: Date.now(), ...meta };
+  if (Object.keys(sol.tokenEvents).length > 200) {
+    const sorted = Object.entries(sol.tokenEvents).sort((a, b) => b[1].at - a[1].at);
+    sol.tokenEvents = Object.fromEntries(sorted.slice(0, 150));
+  }
+}
+
+function consumeTokenEvent(user, eventType, eventId) {
+  const sol = user.solana;
+  if (!sol?.tokenEvents) return { ok: false, error: 'Событие не найдено — выполните действие в игре' };
+  const key = `${eventType}:${eventId}`;
+  const ev = sol.tokenEvents[key];
+  if (!ev) return { ok: false, error: 'Событие не найдено или уже использовано' };
+  if (ev.used) return { ok: false, error: 'Награда за это событие уже получена' };
+  ev.used = true;
+  ev.usedAt = Date.now();
+  return { ok: true, event: ev };
+}
+
+function buildClaimIdempotencyKey(rewardId, user, context = {}) {
+  const def = getRewardDef(rewardId);
+  const day = new Date().toISOString().slice(0, 10);
+
+  if (def?.once) return `token_once_${rewardId}_${user.id}`;
+  if (def?.perSeason) return `token_season_${rewardId}_${user.seasonId || 'none'}_${user.id}`;
+
+  if (rewardId === 'pvp_win_bonus' && context.battleId) {
+    return `token_pvp_${context.battleId}`;
+  }
+  if (rewardId === 'season_daily_login') {
+    return `token_daily_login_${day}_${user.id}`;
+  }
+  if (rewardId === 'tower_floor_milestone' && context.floor != null) {
+    return `token_tower_floor_${context.floor}_${user.id}`;
+  }
+  if (rewardId === 'guild_boss_contribution' && context.bossAttackId) {
+    return `token_guild_boss_${context.bossAttackId}`;
+  }
+  if (rewardId === 'rare_achievement_first_boss' && context.battleId) {
+    return `token_first_boss_${context.battleId}`;
+  }
+
+  return `token_${rewardId}_${day}_${user.id}_${context.eventId || 'generic'}`;
+}
+
+/**
+ * Verify reward claim has valid server-side proof.
+ * @param {object} context — { battleId, floor, bossAttackId, dailyLogin }
+ */
+function verifyRewardEvent(user, rewardId, context = {}) {
+  const def = getRewardDef(rewardId);
+  if (!def) return { ok: false, error: 'Unknown reward' };
+
+  switch (rewardId) {
+    case 'season_daily_login': {
+      const today = new Date().toISOString().slice(0, 10);
+      if (user.lastLoginDay !== today) {
+        return { ok: false, error: 'Сначала зайдите в игру сегодня' };
+      }
+      return { ok: true, eventId: today };
+    }
+
+    case 'pvp_win_bonus': {
+      const { battleId } = context;
+      if (!battleId) return { ok: false, error: 'Укажите battleId победного PvP-боя' };
+      const consumed = consumeTokenEvent(user, 'pvp_win', battleId);
+      if (!consumed.ok) return consumed;
+      return { ok: true, eventId: battleId };
+    }
+
+    case 'tower_floor_milestone': {
+      const floor = context.floor ?? user.towerFloor;
+      if (!floor || floor < 10 || floor % 10 !== 0) {
+        return { ok: false, error: 'Нет подходящего этажа башни для награды' };
+      }
+      const milestones = user.solana?.claimedTowerMilestones || {};
+      if (milestones[floor]) return { ok: false, error: `Награда за этаж ${floor} уже получена` };
+      if (!user.solana) user.solana = {};
+      if (!user.solana.claimedTowerMilestones) user.solana.claimedTowerMilestones = {};
+      user.solana.claimedTowerMilestones[floor] = Date.now();
+      return { ok: true, eventId: String(floor), floor };
+    }
+
+    case 'guild_boss_contribution': {
+      const { bossAttackId } = context;
+      if (!bossAttackId) return { ok: false, error: 'Нет ID атаки на босса' };
+      const consumed = consumeTokenEvent(user, 'guild_boss', bossAttackId);
+      if (!consumed.ok) return consumed;
+      return { ok: true, eventId: bossAttackId };
+    }
+
+    case 'rare_achievement_first_boss': {
+      const { battleId } = context;
+      if (!battleId) return { ok: false, error: 'Укажите battleId победы над боссом' };
+      const consumed = consumeTokenEvent(user, 'pve_boss_win', battleId);
+      if (!consumed.ok) return consumed;
+      return { ok: true, eventId: battleId };
+    }
+
+    default:
+      if (def.manualReview) {
+        return { ok: false, error: 'Эта награда выдаётся вручную администрацией сезона' };
+      }
+      return { ok: true, eventId: null };
+  }
+}
+
+module.exports = {
+  defaultMapProgress,
+  ensureMapProgress,
+  updateMapProgressOnWin,
+  recordTokenEvent,
+  consumeTokenEvent,
+  buildClaimIdempotencyKey,
+  verifyRewardEvent,
+  WORLD_IDS,
+};

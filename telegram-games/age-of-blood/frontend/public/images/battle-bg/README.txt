@@ -1,7 +1,8 @@
 Фоны поля боя (WebP + JPG fallback):
 
 PvE:
-- forest-clash — лесная поляна
+- forest-arena-dark — тёмная лесная арена (факелы, каменная дорожка)
+- forest-clash — светлая поляна (лес и горы на фоне)
 - desert-storm — пустыня
 - ice-battlefield — лёд / зима
 - dark-ruins — руины

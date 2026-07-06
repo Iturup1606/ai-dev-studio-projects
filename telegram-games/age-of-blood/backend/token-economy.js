@@ -237,6 +237,7 @@ function evaluateClaimEligibility(user, rewardId) {
 }
 
 function recordSuccessfulClaim(user, rewardId, amount, txSignature) {
+  const def = getRewardDef(rewardId);
   const sol = ensureSolanaUser(user);
   const now = Date.now();
   const prev = sol.claimedRewards[rewardId] || { count: 0, totalAmount: 0 };
@@ -244,7 +245,7 @@ function recordSuccessfulClaim(user, rewardId, amount, txSignature) {
     count: prev.count + 1,
     totalAmount: prev.totalAmount + amount,
     lastAt: now,
-    seasonId: def.perSeason ? user.seasonId : prev.seasonId,
+    seasonId: def?.perSeason ? user.seasonId : prev.seasonId,
   };
   recordDailyClaim(user, rewardId, amount);
 

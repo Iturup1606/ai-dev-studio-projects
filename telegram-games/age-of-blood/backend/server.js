@@ -45,9 +45,13 @@ const {
   starUpCost,
   speedupCost,
 } = require('./economy');
-const { registerSolanaRoutes } = require('./solana-routes');
+const {
+  isSolanaRuntimeLoaded,
+  publicSolanaConfigSafe,
+  getTreasuryStatusSafe,
+  registerSolanaRoutesSafe,
+} = require('./solana-loader');
 const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
-const { getTreasuryStatus } = require('./solana-service');
 const { getSolanaProductionReadiness } = require('./solana-config');
 const {
   ensurePvpSeasonUser,
@@ -62,13 +66,28 @@ const {
 const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
 const { ensureSecurityProfile, appendBattleLog } = require('./anti-cheat/security-profile');
 const { CRITICAL_API_ROUTES } = require('./api-routes-manifest');
+const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN } = require('./auth/middleware');
+const { initMonitoring, monitoringMiddleware } = require('./monitoring');
+const {
+  updateMapProgressOnWin,
+  recordTokenEvent,
+  defaultMapProgress,
+} = require('./token-events');
+const { parseTerritorySlotKey } = require('./validation/schemas');
+
+const LORD_XP_PER_BATTLE = 25;
 
 // На Vercel (serverless) нет долгоживущего процесса — данные в KV/Redis (см. storage.js).
 const IS_VERCEL = storage.IS_VERCEL;
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+initMonitoring();
+
+const corsOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim())
+  : null;
+app.use(cors(corsOrigins ? { origin: corsOrigins, credentials: true } : undefined));
+app.use(express.json({ limit: '256kb' }));
 
 // Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
 app.use((req, res, next) => {
@@ -111,15 +130,18 @@ async function buildHealthPayload() {
     ping = { ok: false, error: e.message };
   }
 
-  const storageReady = info.persistent && ping.ok;
-  const ok = IS_VERCEL ? storageReady : true;
+  const storageReady = !!(info.persistent && ping.ok);
+  const storageWarning = IS_VERCEL && !storageReady
+    ? 'KV не настроен — прогресс не сохраняется между инвокациями'
+    : null;
 
-  let solana = { enabled: false };
+  let solana = { enabled: false, runtimeLoaded: isSolanaRuntimeLoaded() };
   try {
     const readiness = getSolanaProductionReadiness();
-    const treasury = await getTreasuryStatus();
+    const treasury = await getTreasuryStatusSafe();
     solana = {
       enabled: readiness.checks.tokenMintConfigured,
+      runtimeLoaded: isSolanaRuntimeLoaded(),
       productionReady: readiness.ready,
       network: readiness.network,
       payoutsEnabled: readiness.checks.payoutsEnabled,
@@ -127,17 +149,23 @@ async function buildHealthPayload() {
       treasuryTokenBalance: treasury.tokenBalance ?? null,
       solLow: treasury.solLow ?? false,
       tokenLow: treasury.tokenLow ?? false,
+      optional: !readiness.checks.tokenMintConfigured,
     };
   } catch (e) {
-    solana = { enabled: false, error: e.message };
+    solana = { enabled: false, runtimeLoaded: isSolanaRuntimeLoaded(), error: e.message, optional: true };
   }
 
   return {
-    ok,
+    ok: true,
     service: 'age-of-blood-api',
     version: '1.0.0',
     stage: 'web3-production',
-    storage: { ...info, ping },
+    storage: {
+      ...info,
+      ping,
+      ready: storageReady,
+      warning: storageWarning,
+    },
     solana,
     data: {
       users: Object.keys(users).length,
@@ -150,18 +178,18 @@ async function buildHealthPayload() {
 app.get('/api/health', async (req, res) => {
   try {
     const payload = await buildHealthPayload();
-    res.status(payload.ok ? 200 : 503).json(payload);
+    res.status(200).json(payload);
   } catch (e) {
-    res.status(503).json({ ok: false, service: 'age-of-blood-api', error: e.message });
+    res.status(500).json({ ok: false, service: 'age-of-blood-api', error: e.message });
   }
 });
 
 app.get('/health', async (req, res) => {
   try {
     const payload = await buildHealthPayload();
-    res.status(payload.ok ? 200 : 503).json(payload);
+    res.status(200).json(payload);
   } catch (e) {
-    res.status(503).json({ ok: false, service: 'age-of-blood-api', error: e.message });
+    res.status(500).json({ ok: false, service: 'age-of-blood-api', error: e.message });
   }
 });
 
@@ -234,38 +262,38 @@ function autoClaimResearch(user) {
 }
 
 const HERO_TEMPLATES = [
-  { id: 'bronislav', name: 'Бронислав Щит', maxStars: 5, tier: 2, element: 'neutral', base: { str:11,int:6,sta:17,agi:7,acc:8 }, skills: [{ slot:1, icon:'🛡️', name:'Стальной Блок', unlockLevel:1 }, { slot:2, icon:'⚔️', name:'Щит Родины', unlockLevel:1 }, { slot:3, icon:'🪨', name:'Каменная Кожа', unlockLevel:30 }, { slot:4, icon:'🌋', name:'Гнев Горы', unlockLevel:40 }] },
-  { id: 'zhdan', name: 'Ждан Лучник', maxStars: 5, tier: 2, element: 'lightning', base: { str:7,int:7,sta:8,agi:14,acc:15 }, skills: [{ slot:1, icon:'🏹', name:'Меткий Выстрел', unlockLevel:1 }, { slot:2, icon:'💨', name:'Быстрая Очередь', unlockLevel:1 }, { slot:3, icon:'🌿', name:'Ядовитая Стрела', unlockLevel:30 }, { slot:4, icon:'🌪️', name:'Вихрь Стрел', unlockLevel:40 }] },
-  { id: 'istoma', name: 'Истома Целитель', maxStars: 5, tier: 2, element: 'ice', base: { str:7,int:14,sta:11,agi:9,acc:10 }, skills: [{ slot:1, icon:'💧', name:'Живая Вода', unlockLevel:1 }, { slot:2, icon:'🔵', name:'Ледяные Путы', unlockLevel:1 }, { slot:3, icon:'🌊', name:'Прилив Сил', unlockLevel:30 }, { slot:4, icon:'🌀', name:'Волна Исцеления', unlockLevel:40 }] },
-  { id: 'ogneslav', name: 'Огнеслав Всадник', maxStars: 5, tier: 3, element: 'fire', base: { str:18,int:7,sta:14,agi:17,acc:13 }, skills: [{ slot:1, icon:'🐎', name:'Кавалерийский Таран', unlockLevel:1 }, { slot:2, icon:'🌪️', name:'Вихревая Атака', unlockLevel:1 }, { slot:3, icon:'🔥', name:'Пламенный Копьё', unlockLevel:30 }, { slot:4, icon:'👑', name:'Маршал Бури', unlockLevel:40 }] },
-  { id: 'mlada', name: 'Млада Пламень', maxStars: 5, tier: 3, element: 'ice', base: { str:8,int:20,sta:10,agi:13,acc:15 }, skills: [{ slot:1, icon:'🔮', name:'Шаровая Молния', unlockLevel:1 }, { slot:2, icon:'🌙', name:'Лунная Пелена', unlockLevel:1 }, { slot:3, icon:'💫', name:'Звёздный Ливень', unlockLevel:30 }, { slot:4, icon:'✨', name:'Астральный Взрыв', unlockLevel:40 }] },
-  { id: 'zvenislava', name: 'Звенислава Стрела', maxStars: 5, tier: 3, element: 'neutral', base: { str:9,int:11,sta:10,agi:19,acc:20 }, skills: [{ slot:1, icon:'🏹', name:'Выстрел Сквозь', unlockLevel:1 }, { slot:2, icon:'🌿', name:'Отравленный Клинок', unlockLevel:1 }, { slot:3, icon:'🦅', name:'Орлиный Взор', unlockLevel:30 }, { slot:4, icon:'💀', name:'Казнь', unlockLevel:40 }] },
-  { id: 'vseslav', name: 'Всеслав Тень', maxStars: 5, tier: 3, element: 'neutral', base: { str:15,int:13,sta:11,agi:18,acc:16 }, skills: [{ slot:1, icon:'🗡️', name:'Удар из Тени', unlockLevel:1 }, { slot:2, icon:'🌑', name:'Тёмный Шаг', unlockLevel:1 }, { slot:3, icon:'💀', name:'Отравленный Клинок', unlockLevel:30 }, { slot:4, icon:'🌀', name:'Вихрь Теней', unlockLevel:40 }] },
-  { id: 'svetozar', name: 'Радослава Небесная', maxStars: 10, tier: 4, element: 'fire', base: { str:10,int:25,sta:14,agi:16,acc:19 }, skills: [{ slot:1, icon:'⚡', name:'Удар Рассвета', unlockLevel:1 }, { slot:2, icon:'🌟', name:'Ореол Света', unlockLevel:1 }, { slot:3, icon:'✨', name:'Небесное Пламя', unlockLevel:30 }, { slot:4, icon:'👑', name:'Воля Небес', unlockLevel:40 }] },
-  { id: 'yaroslav', name: 'Громислав Буревой', maxStars: 10, tier: 4, element: 'lightning', base: { str:24,int:10,sta:20,agi:23,acc:15 }, skills: [{ slot:1, icon:'🗡️', name:'Удар Грозы', unlockLevel:1 }, { slot:2, icon:'💢', name:'Боевой Клич', unlockLevel:1 }, { slot:3, icon:'⚡', name:'Гром и Молния', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Буря Войны', unlockLevel:40 }] },
-  { id: 'miroslava', name: 'Малазар Демон', maxStars: 10, tier: 4, element: 'neutral', base: { str:23,int:11,sta:26,agi:9,acc:11 }, skills: [{ slot:1, icon:'😈', name:'Демонический Рывок', unlockLevel:1 }, { slot:2, icon:'🔴', name:'Аура Хаоса', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Тёмное Сердце', unlockLevel:30 }, { slot:4, icon:'👹', name:'Гнев Бездны', unlockLevel:40 }] },
-  { id: 'bog_yarosti', name: 'Бог Ярости Секиры', maxStars: 10, tier: 5, element: 'lightning', base: { str:29,int:12,sta:28,agi:16,acc:14 }, skills: [{ slot:1, icon:'🪓', name:'Ярость Секиры', unlockLevel:1 }, { slot:2, icon:'⚡', name:'Громовой Раскол', unlockLevel:1 }, { slot:3, icon:'🛡️', name:'Гранитная Кожа', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Гнев Громовержца', unlockLevel:40 }] },
-  { id: 'gromovaya_pech', name: 'Громовая Печь', maxStars: 10, tier: 5, element: 'fire', base: { str:10,int:32,sta:19,agi:16,acc:21 }, skills: [{ slot:1, icon:'🔥', name:'Горнило Силы', unlockLevel:1 }, { slot:2, icon:'🌋', name:'Извержение', unlockLevel:1 }, { slot:3, icon:'✨', name:'Раскалённый Оплот', unlockLevel:30 }, { slot:4, icon:'💥', name:'Взрыв Горнила', unlockLevel:40 }] },
-  { id: 'brynhilda', name: 'Брюнхильда', maxStars: 10, tier: 5, element: 'lightning', base: { str:28,int:11,sta:18,agi:27,acc:17 }, skills: [{ slot:1, icon:'🐴', name:'Валькирийский Натиск', unlockLevel:1 }, { slot:2, icon:'⚡', name:'Удар Молнии', unlockLevel:1 }, { slot:3, icon:'🌪️', name:'Ветер Войны', unlockLevel:30 }, { slot:4, icon:'🦅', name:'Крылья Валькирии', unlockLevel:40 }] },
+  { id: 'bronislav', name: 'Грим Щитоносец', maxStars: 5, tier: 2, element: 'neutral', base: { str:11,int:6,sta:17,agi:7,acc:8 }, skills: [{ slot:1, icon:'🛡️', name:'Стальной Блок', unlockLevel:1 }, { slot:2, icon:'⚔️', name:'Щит Родины', unlockLevel:1 }, { slot:3, icon:'🪨', name:'Каменная Кожа', unlockLevel:30 }, { slot:4, icon:'🌋', name:'Гнев Горы', unlockLevel:40 }] },
+  { id: 'zhdan', name: 'Эйрон Лучник', maxStars: 5, tier: 2, element: 'lightning', base: { str:7,int:7,sta:8,agi:14,acc:15 }, skills: [{ slot:1, icon:'🏹', name:'Меткий Выстрел', unlockLevel:1 }, { slot:2, icon:'💨', name:'Быстрая Очередь', unlockLevel:1 }, { slot:3, icon:'🌿', name:'Ядовитая Стрела', unlockLevel:30 }, { slot:4, icon:'🌪️', name:'Вихрь Стрел', unlockLevel:40 }] },
+  { id: 'istoma', name: 'Сестра Эйра', maxStars: 5, tier: 2, element: 'ice', base: { str:7,int:14,sta:11,agi:9,acc:10 }, skills: [{ slot:1, icon:'💧', name:'Живая Вода', unlockLevel:1 }, { slot:2, icon:'🔵', name:'Ледяные Путы', unlockLevel:1 }, { slot:3, icon:'🌊', name:'Прилив Сил', unlockLevel:30 }, { slot:4, icon:'🌀', name:'Волна Исцеления', unlockLevel:40 }] },
+  { id: 'ogneslav', name: 'Пламенный Всадник', maxStars: 5, tier: 3, element: 'fire', base: { str:18,int:7,sta:14,agi:17,acc:13 }, skills: [{ slot:1, icon:'🐎', name:'Кавалерийский Таран', unlockLevel:1 }, { slot:2, icon:'🌪️', name:'Вихревая Атака', unlockLevel:1 }, { slot:3, icon:'🔥', name:'Пламенный Копьё', unlockLevel:30 }, { slot:4, icon:'👑', name:'Маршал Бури', unlockLevel:40 }] },
+  { id: 'mlada', name: 'Астра Пламя', maxStars: 5, tier: 3, element: 'ice', base: { str:8,int:20,sta:10,agi:13,acc:15 }, skills: [{ slot:1, icon:'🔮', name:'Шаровая Молния', unlockLevel:1 }, { slot:2, icon:'🌙', name:'Лунная Пелена', unlockLevel:1 }, { slot:3, icon:'💫', name:'Звёздный Ливень', unlockLevel:30 }, { slot:4, icon:'✨', name:'Астральный Взрыв', unlockLevel:40 }] },
+  { id: 'zvenislava', name: 'Вендетта', maxStars: 5, tier: 3, element: 'neutral', base: { str:9,int:11,sta:10,agi:19,acc:20 }, skills: [{ slot:1, icon:'🏹', name:'Выстрел Сквозь', unlockLevel:1 }, { slot:2, icon:'🌿', name:'Отравленный Клинок', unlockLevel:1 }, { slot:3, icon:'🦅', name:'Орлиный Взор', unlockLevel:30 }, { slot:4, icon:'💀', name:'Казнь', unlockLevel:40 }] },
+  { id: 'vseslav', name: 'Ноктис Тень', maxStars: 5, tier: 3, element: 'neutral', base: { str:15,int:13,sta:11,agi:18,acc:16 }, skills: [{ slot:1, icon:'🗡️', name:'Удар из Тени', unlockLevel:1 }, { slot:2, icon:'🌑', name:'Тёмный Шаг', unlockLevel:1 }, { slot:3, icon:'💀', name:'Отравленный Клинок', unlockLevel:30 }, { slot:4, icon:'🌀', name:'Вихрь Теней', unlockLevel:40 }] },
+  { id: 'svetozar', name: 'Аэлиана', maxStars: 10, tier: 4, element: 'fire', base: { str:10,int:25,sta:14,agi:16,acc:19 }, skills: [{ slot:1, icon:'⚡', name:'Удар Рассвета', unlockLevel:1 }, { slot:2, icon:'🌟', name:'Ореол Света', unlockLevel:1 }, { slot:3, icon:'✨', name:'Небесное Пламя', unlockLevel:30 }, { slot:4, icon:'👑', name:'Воля Небес', unlockLevel:40 }] },
+  { id: 'yaroslav', name: 'Торвуд Буревой', maxStars: 10, tier: 4, element: 'lightning', base: { str:24,int:10,sta:20,agi:23,acc:15 }, skills: [{ slot:1, icon:'🗡️', name:'Удар Грозы', unlockLevel:1 }, { slot:2, icon:'💢', name:'Боевой Клич', unlockLevel:1 }, { slot:3, icon:'⚡', name:'Гром и Молния', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Буря Войны', unlockLevel:40 }] },
+  { id: 'miroslava', name: 'Малазар', maxStars: 10, tier: 4, element: 'neutral', base: { str:23,int:11,sta:26,agi:9,acc:11 }, skills: [{ slot:1, icon:'😈', name:'Демонический Рывок', unlockLevel:1 }, { slot:2, icon:'🔴', name:'Аура Хаоса', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Тёмное Сердце', unlockLevel:30 }, { slot:4, icon:'👹', name:'Гнев Бездны', unlockLevel:40 }] },
+  { id: 'bog_yarosti', name: 'Секирник Ярости', maxStars: 10, tier: 5, element: 'lightning', base: { str:29,int:12,sta:28,agi:16,acc:14 }, skills: [{ slot:1, icon:'🪓', name:'Ярость Секиры', unlockLevel:1 }, { slot:2, icon:'⚡', name:'Громовой Раскол', unlockLevel:1 }, { slot:3, icon:'🛡️', name:'Гранитная Кожа', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Гнев Громовержца', unlockLevel:40 }] },
+  { id: 'gromovaya_pech', name: 'Печь Грома', maxStars: 10, tier: 5, element: 'fire', base: { str:10,int:32,sta:19,agi:16,acc:21 }, skills: [{ slot:1, icon:'🔥', name:'Горнило Силы', unlockLevel:1 }, { slot:2, icon:'🌋', name:'Извержение', unlockLevel:1 }, { slot:3, icon:'✨', name:'Раскалённый Оплот', unlockLevel:30 }, { slot:4, icon:'💥', name:'Взрыв Горнила', unlockLevel:40 }] },
+  { id: 'brynhilda', name: 'Бринхильда', maxStars: 10, tier: 5, element: 'lightning', base: { str:28,int:11,sta:18,agi:27,acc:17 }, skills: [{ slot:1, icon:'🐴', name:'Валькирийский Натиск', unlockLevel:1 }, { slot:2, icon:'⚡', name:'Удар Молнии', unlockLevel:1 }, { slot:3, icon:'🌪️', name:'Ветер Войны', unlockLevel:30 }, { slot:4, icon:'🦅', name:'Крылья Валькирии', unlockLevel:40 }] },
   { id: 'boginia_voiny', name: 'Богиня Войны', maxStars: 10, tier: 5, element: 'fire', base: { str:21,int:27,sta:15,agi:19,acc:21 }, skills: [{ slot:1, icon:'⚔️', name:'Клятва Победы', unlockLevel:1 }, { slot:2, icon:'🌟', name:'Божественный Меч', unlockLevel:1 }, { slot:3, icon:'🛡️', name:'Покровительство', unlockLevel:30 }, { slot:4, icon:'👸', name:'Суд Богини', unlockLevel:40 }] },
   { id: 'kuklovod', name: 'Кукловод Бездны', maxStars: 10, tier: 5, element: 'neutral', base: { str:8,int:31,sta:13,agi:18,acc:27 }, skills: [{ slot:1, icon:'🪆', name:'Нити Судьбы', unlockLevel:1 }, { slot:2, icon:'🌑', name:'Марионетка', unlockLevel:1 }, { slot:3, icon:'🕷️', name:'Паутина Хаоса', unlockLevel:30 }, { slot:4, icon:'💀', name:'Оборвать Нити', unlockLevel:40 }] },
-  { id: 'zhelezny_shon', name: 'Железный Шон', maxStars: 10, tier: 5, element: 'neutral', base: { str:23,int:13,sta:41,agi:9,acc:13 }, skills: [{ slot:1, icon:'🦾', name:'Железный Кулак', unlockLevel:1 }, { slot:2, icon:'🛡️', name:'Стена из Стали', unlockLevel:1 }, { slot:3, icon:'⛓️', name:'Железные Цепи', unlockLevel:30 }, { slot:4, icon:'🌋', name:'Несокрушимый', unlockLevel:40 }] },
-  { id: 'mudry_mag', name: 'Мудрый Маг', maxStars: 10, tier: 5, element: 'neutral', base: { str:9,int:33,sta:17,agi:16,acc:22 }, skills: [{ slot:1, icon:'📖', name:'Тайные Знания', unlockLevel:1 }, { slot:2, icon:'✨', name:'Аркановый Залп', unlockLevel:1 }, { slot:3, icon:'🌀', name:'Волшебный Щит', unlockLevel:30 }, { slot:4, icon:'💫', name:'Откровение Мудрости', unlockLevel:40 }] },
-  { id: 'devyatihvostaya', name: 'Девятихвостая Лиса', maxStars: 10, tier: 5, element: 'ice', base: { str:10,int:27,sta:15,agi:24,acc:22 }, skills: [{ slot:1, icon:'🦊', name:'Лисья Магия', unlockLevel:1 }, { slot:2, icon:'🌕', name:'Лунный Обман', unlockLevel:1 }, { slot:3, icon:'💜', name:'Чары Лисы', unlockLevel:30 }, { slot:4, icon:'🌙', name:'Девять Хвостов', unlockLevel:40 }] },
-  { id: 'rytsar_zari', name: 'Рыцарь Зари', maxStars: 10, tier: 5, element: 'fire', base: { str:25,int:14,sta:29,agi:16,acc:15 }, skills: [{ slot:1, icon:'☀️', name:'Доспехи Рассвета', unlockLevel:1 }, { slot:2, icon:'⚔️', name:'Рассветный Удар', unlockLevel:1 }, { slot:3, icon:'🌅', name:'Свет Исцеления', unlockLevel:30 }, { slot:4, icon:'🌞', name:'Восход Победы', unlockLevel:40 }] },
+  { id: 'zhelezny_shon', name: 'Железная Рука', maxStars: 10, tier: 5, element: 'neutral', base: { str:23,int:13,sta:41,agi:9,acc:13 }, skills: [{ slot:1, icon:'🦾', name:'Железный Кулак', unlockLevel:1 }, { slot:2, icon:'🛡️', name:'Стена из Стали', unlockLevel:1 }, { slot:3, icon:'⛓️', name:'Железные Цепи', unlockLevel:30 }, { slot:4, icon:'🌋', name:'Несокрушимый', unlockLevel:40 }] },
+  { id: 'mudry_mag', name: 'Арканный Мудрец', maxStars: 10, tier: 5, element: 'neutral', base: { str:9,int:33,sta:17,agi:16,acc:22 }, skills: [{ slot:1, icon:'📖', name:'Тайные Знания', unlockLevel:1 }, { slot:2, icon:'✨', name:'Аркановый Залп', unlockLevel:1 }, { slot:3, icon:'🌀', name:'Волшебный Щит', unlockLevel:30 }, { slot:4, icon:'💫', name:'Откровение Мудрости', unlockLevel:40 }] },
+  { id: 'devyatihvostaya', name: 'Лиса Девяти Хвостов', maxStars: 10, tier: 5, element: 'ice', base: { str:10,int:27,sta:15,agi:24,acc:22 }, skills: [{ slot:1, icon:'🦊', name:'Лисья Магия', unlockLevel:1 }, { slot:2, icon:'🌕', name:'Лунный Обман', unlockLevel:1 }, { slot:3, icon:'💜', name:'Чары Лисы', unlockLevel:30 }, { slot:4, icon:'🌙', name:'Девять Хвостов', unlockLevel:40 }] },
+  { id: 'rytsar_zari', name: 'Рыцарь Рассвета', maxStars: 10, tier: 5, element: 'fire', base: { str:25,int:14,sta:29,agi:16,acc:15 }, skills: [{ slot:1, icon:'☀️', name:'Доспехи Рассвета', unlockLevel:1 }, { slot:2, icon:'⚔️', name:'Рассветный Удар', unlockLevel:1 }, { slot:3, icon:'🌅', name:'Свет Исцеления', unlockLevel:30 }, { slot:4, icon:'🌞', name:'Восход Победы', unlockLevel:40 }] },
   { id: 'povelitel_haosa', name: 'Повелитель Хаоса', maxStars: 10, tier: 5, element: 'neutral', base: { str:16,int:30,sta:17,agi:17,acc:20 }, skills: [{ slot:1, icon:'🔴', name:'Аура Хаоса', unlockLevel:1 }, { slot:2, icon:'💥', name:'Вихрь Хаоса', unlockLevel:1 }, { slot:3, icon:'🌀', name:'Разрыв Реальности', unlockLevel:30 }, { slot:4, icon:'🌌', name:'Конец Порядка', unlockLevel:40 }] },
-  { id: 'vedma_char', name: 'Ведьма Чар', maxStars: 10, tier: 5, element: 'neutral', base: { str:8,int:29,sta:12,agi:21,acc:28 }, skills: [{ slot:1, icon:'🍄', name:'Зелье Слабости', unlockLevel:1 }, { slot:2, icon:'💜', name:'Проклятие Чар', unlockLevel:1 }, { slot:3, icon:'🕸️', name:'Сглаз', unlockLevel:30 }, { slot:4, icon:'💀', name:'Зелье Смерти', unlockLevel:40 }] },
+  { id: 'vedma_char', name: 'Ведьма Зелий', maxStars: 10, tier: 5, element: 'neutral', base: { str:8,int:29,sta:12,agi:21,acc:28 }, skills: [{ slot:1, icon:'🍄', name:'Зелье Слабости', unlockLevel:1 }, { slot:2, icon:'💜', name:'Проклятие Чар', unlockLevel:1 }, { slot:3, icon:'🕸️', name:'Сглаз', unlockLevel:30 }, { slot:4, icon:'💀', name:'Зелье Смерти', unlockLevel:40 }] },
   { id: 'svet_slavy', name: 'Свет Славы', maxStars: 10, tier: 5, element: 'fire', base: { str:15,int:22,sta:32,agi:12,acc:16 }, skills: [{ slot:1, icon:'🌟', name:'Ореол Защиты', unlockLevel:1 }, { slot:2, icon:'☀️', name:'Луч Света', unlockLevel:1 }, { slot:3, icon:'🛡️', name:'Стена Света', unlockLevel:30 }, { slot:4, icon:'👼', name:'Слава Небес', unlockLevel:40 }] },
   { id: 'koroleva_morgana', name: 'Королева Моргана', maxStars: 10, tier: 5, element: 'neutral', base: { str:14,int:28,sta:25,agi:13,acc:18 }, skills: [{ slot:1, icon:'👑', name:'Власть Королевы', unlockLevel:1 }, { slot:2, icon:'🌑', name:'Тёмный Приговор', unlockLevel:1 }, { slot:3, icon:'🗡️', name:'Тронный Щит', unlockLevel:30 }, { slot:4, icon:'🌌', name:'Ночь Морганы', unlockLevel:40 }] },
-  { id: 'prizrachny_klinok', name: 'Призрачный Клинок', maxStars: 10, tier: 5, element: 'neutral', base: { str:28,int:13,sta:12,agi:30,acc:25 }, skills: [{ slot:1, icon:'👻', name:'Призрачный Шаг', unlockLevel:1 }, { slot:2, icon:'🗡️', name:'Удар из Ниоткуда', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Тень Смерти', unlockLevel:30 }, { slot:4, icon:'💀', name:'Финальная Тень', unlockLevel:40 }] },
-  { id: 'hranitel_bezdny', name: 'Хранитель Бездны', maxStars: 10, tier: 5, element: 'neutral', base: { str:16,int:22,sta:35,agi:10,acc:15 }, skills: [{ slot:1, icon:'🌀', name:'Врата Бездны', unlockLevel:1 }, { slot:2, icon:'⛓️', name:'Цепи Бездны', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Поглощение', unlockLevel:30 }, { slot:4, icon:'💀', name:'Засасывание в Бездну', unlockLevel:40 }] },
+  { id: 'prizrachny_klinok', name: 'Святой Клинка', maxStars: 10, tier: 5, element: 'neutral', base: { str:28,int:13,sta:12,agi:30,acc:25 }, skills: [{ slot:1, icon:'👻', name:'Призрачный Шаг', unlockLevel:1 }, { slot:2, icon:'🗡️', name:'Удар из Ниоткуда', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Тень Смерти', unlockLevel:30 }, { slot:4, icon:'💀', name:'Финальная Тень', unlockLevel:40 }] },
+  { id: 'hranitel_bezdny', name: 'Страж Нежити', maxStars: 10, tier: 5, element: 'neutral', base: { str:16,int:22,sta:35,agi:10,acc:15 }, skills: [{ slot:1, icon:'🌀', name:'Врата Бездны', unlockLevel:1 }, { slot:2, icon:'⛓️', name:'Цепи Бездны', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Поглощение', unlockLevel:30 }, { slot:4, icon:'💀', name:'Засасывание в Бездну', unlockLevel:40 }] },
   { id: 'povelitel_drakonov', name: 'Повелитель Драконов', maxStars: 10, tier: 5, element: 'fire', base: { str:23,int:27,sta:16,agi:24,acc:19 }, skills: [{ slot:1, icon:'🐉', name:'Зов Дракона', unlockLevel:1 }, { slot:2, icon:'🔥', name:'Дыхание Огня', unlockLevel:1 }, { slot:3, icon:'🌋', name:'Чешуя Дракона', unlockLevel:30 }, { slot:4, icon:'💥', name:'Ярость Дракона', unlockLevel:40 }] },
   { id: 'bozhestvenny_strazh', name: 'Божественный Страж', maxStars: 10, tier: 5, element: 'fire', base: { str:16,int:24,sta:32,agi:10,acc:15 }, skills: [{ slot:1, icon:'✝️', name:'Божественная Аура', unlockLevel:1 }, { slot:2, icon:'🛡️', name:'Щит Веры', unlockLevel:1 }, { slot:3, icon:'💫', name:'Благословение', unlockLevel:30 }, { slot:4, icon:'👼', name:'Суд Небес', unlockLevel:40 }] },
   { id: 'pavshaya_princessa', name: 'Падшая Принцесса', maxStars: 10, tier: 5, element: 'ice', base: { str:10,int:30,sta:16,agi:20,acc:22 }, skills: [{ slot:1, icon:'🌙', name:'Звёздная Пыль', unlockLevel:1 }, { slot:2, icon:'💫', name:'Падающие Звёзды', unlockLevel:1 }, { slot:3, icon:'🌌', name:'Небесная Милость', unlockLevel:30 }, { slot:4, icon:'👸', name:'Ночь Принцессы', unlockLevel:40 }] },
   { id: 'krovavyy_berserk', name: 'Кровавый Берсерк', maxStars: 10, tier: 5, element: 'fire', base: { str:31,int:8,sta:25,agi:21,acc:13 }, skills: [{ slot:1, icon:'💢', name:'Берсеркерская Ярость', unlockLevel:1 }, { slot:2, icon:'🔴', name:'Кровавый Вихрь', unlockLevel:1 }, { slot:3, icon:'🩸', name:'Кровавая Жажда', unlockLevel:30 }, { slot:4, icon:'💀', name:'Последняя Ярость', unlockLevel:40 }] },
   { id: 'korol_mertvyh', name: 'Король Мёртвых', maxStars: 10, tier: 5, element: 'neutral', base: { str:11,int:31,sta:15,agi:15,acc:26 }, skills: [{ slot:1, icon:'💀', name:'Армия Мертвецов', unlockLevel:1 }, { slot:2, icon:'🦴', name:'Волна Смерти', unlockLevel:1 }, { slot:3, icon:'🌑', name:'Некромантия', unlockLevel:30 }, { slot:4, icon:'☠️', name:'Конец Эпохи', unlockLevel:40 }] },
   { id: 'vladyka_shtormov', name: 'Владыка Штормов', maxStars: 10, tier: 5, element: 'lightning', base: { str:20,int:28,sta:15,agi:26,acc:21 }, skills: [{ slot:1, icon:'⛈️', name:'Аура Шторма', unlockLevel:1 }, { slot:2, icon:'🌪️', name:'Торнадо', unlockLevel:1 }, { slot:3, icon:'⚡', name:'Цепная Молния', unlockLevel:30 }, { slot:4, icon:'🌩️', name:'Конец Света', unlockLevel:40 }] },
-  { id: 'kuznechny_grom', name: 'Кузнечный Гром', maxStars: 10, tier: 4, element: 'fire', base: { str:16,int:8,sta:35,agi:12,acc:13 }, skills: [{ slot:1, icon:'🔨', name:'Молот Кузни', unlockLevel:1 }, { slot:2, icon:'🛡️', name:'Наковальня Щита', unlockLevel:1 }, { slot:3, icon:'🔥', name:'Раскалённый Панцирь', unlockLevel:30 }, { slot:4, icon:'⚒️', name:'Гнев Кузнеца', unlockLevel:40 }] },
+  { id: 'kuznechny_grom', name: 'Кузнец Грома', maxStars: 10, tier: 4, element: 'fire', base: { str:16,int:8,sta:35,agi:12,acc:13 }, skills: [{ slot:1, icon:'🔨', name:'Молот Кузни', unlockLevel:1 }, { slot:2, icon:'🛡️', name:'Наковальня Щита', unlockLevel:1 }, { slot:3, icon:'🔥', name:'Раскалённый Панцирь', unlockLevel:30 }, { slot:4, icon:'⚒️', name:'Гнев Кузнеца', unlockLevel:40 }] },
   { id: 'ledyanaya_strazha', name: 'Ледяная Стража', maxStars: 10, tier: 4, element: 'ice', base: { str:8,int:34,sta:14,agi:14,acc:16 }, skills: [{ slot:1, icon:'❄️', name:'Ледяной Укол', unlockLevel:1 }, { slot:2, icon:'🧊', name:'Морозная Пелена', unlockLevel:1 }, { slot:3, icon:'🌨️', name:'Вьюга', unlockLevel:30 }, { slot:4, icon:'⛄', name:'Вечная Мерзлота', unlockLevel:40 }] },
   { id: 'sokoliny_glaz', name: 'Соколиный Глаз', maxStars: 10, tier: 4, element: 'lightning', base: { str:10,int:12,sta:14,agi:26,acc:26 }, skills: [{ slot:1, icon:'🏹', name:'Соколиный Взор', unlockLevel:1 }, { slot:2, icon:'🦅', name:'Пикирующий Удар', unlockLevel:1 }, { slot:3, icon:'💨', name:'Ветер Охоты', unlockLevel:30 }, { slot:4, icon:'🎯', name:'Смертельная Точность', unlockLevel:40 }] },
   { id: 'burevoy_veter', name: 'Буревой Ветер', maxStars: 10, tier: 4, element: 'lightning', base: { str:24,int:10,sta:16,agi:24,acc:14 }, skills: [{ slot:1, icon:'🐎', name:'Штормовой Разгон', unlockLevel:1 }, { slot:2, icon:'🌬️', name:'Порыв Бури', unlockLevel:1 }, { slot:3, icon:'⚡', name:'Молниеносный Наскок', unlockLevel:30 }, { slot:4, icon:'🌀', name:'Вихрь Ветров', unlockLevel:40 }] },
@@ -273,7 +301,7 @@ const HERO_TEMPLATES = [
   { id: 'strannik_pustoshei', name: 'Странник Пустошей', maxStars: 10, tier: 4, element: 'neutral', base: { str:17,int:17,sta:17,agi:17,acc:17 }, skills: [{ slot:1, icon:'🥾', name:'Шаг Странника', unlockLevel:1 }, { slot:2, icon:'🌵', name:'Дух Пустоши', unlockLevel:1 }, { slot:3, icon:'☀️', name:'Стойкость Пустыни', unlockLevel:30 }, { slot:4, icon:'🧭', name:'Зов Странствий', unlockLevel:40 }] },
   { id: 'klinok_rassveta', name: 'Клинок Рассвета', maxStars: 10, tier: 4, element: 'fire', base: { str:28,int:8,sta:18,agi:16,acc:12 }, skills: [{ slot:1, icon:'⚔️', name:'Рассветный Разруб', unlockLevel:1 }, { slot:2, icon:'🌅', name:'Первый Луч', unlockLevel:1 }, { slot:3, icon:'🔥', name:'Пламя Зари', unlockLevel:30 }, { slot:4, icon:'☀️', name:'Клинок Солнца', unlockLevel:40 }] },
   { id: 'ognenny_strazh', name: 'Огненный Страж', maxStars: 10, tier: 4, element: 'fire', base: { str:18,int:10,sta:34,agi:9,acc:11 }, skills: [{ slot:1, icon:'🔥', name:'Пылающий Щит', unlockLevel:1 }, { slot:2, icon:'🌋', name:'Огненная Стена', unlockLevel:1 }, { slot:3, icon:'🛡️', name:'Несгораемый Панцирь', unlockLevel:30 }, { slot:4, icon:'☄️', name:'Огненный Гнев', unlockLevel:40 }] },
-  { id: 'boginya_boya', name: 'Богиня Боя', maxStars: 10, tier: 5, element: 'fire', base: { str:31,int:13,sta:18,agi:23,acc:17 }, skills: [{ slot:1, icon:'👊', name:'Кулак Богини', unlockLevel:1 }, { slot:2, icon:'🔥', name:'Пламенный Удар', unlockLevel:1 }, { slot:3, icon:'💥', name:'Ярость Воина', unlockLevel:30 }, { slot:4, icon:'🌋', name:'Божественный Гнев', unlockLevel:40 }] },
+  { id: 'boginya_boya', name: 'Воительница Пламени', maxStars: 10, tier: 5, element: 'fire', base: { str:31,int:13,sta:18,agi:23,acc:17 }, skills: [{ slot:1, icon:'👊', name:'Кулак Богини', unlockLevel:1 }, { slot:2, icon:'🔥', name:'Пламенный Удар', unlockLevel:1 }, { slot:3, icon:'💥', name:'Ярость Воина', unlockLevel:30 }, { slot:4, icon:'🌋', name:'Божественный Гнев', unlockLevel:40 }] },
 ];
 
 // ── Отряды врагов: те же герои каталога, сборка меняется с уровнем сложности ──
@@ -672,7 +700,7 @@ function applyPersistedState(parsed) {
   if (parsed.users) Object.assign(users, parsed.users);
   if (parsed.guilds && guildsRef) Object.assign(guildsRef, parsed.guilds);
   if (parsed.gameSecurity) {
-    gameSecurity = { ...createGameSecurityState(), ...parsed.gameSecurity };
+    Object.assign(gameSecurity, createGameSecurityState(), parsed.gameSecurity);
   }
   // kingdom — отключено, данные карты не загружаем
 
@@ -697,6 +725,7 @@ function applyPersistedState(parsed) {
     if (u.summonPity === undefined) u.summonPity = 0;
     if (u.lordLevel === undefined) u.lordLevel = 1;
     if (u.lordXp === undefined) u.lordXp = 0;
+    if (!u.mapProgress) u.mapProgress = defaultMapProgress();
     delete u.kingdomCity;
     normalizeEquipment(u);
 
@@ -730,7 +759,7 @@ function applyPersistedState(parsed) {
 
 async function loadDataFromDisk() {
   try {
-    const parsed = await storage.loadGameData();
+    const parsed = await storage.loadAllUsersForStartup();
     applyPersistedState(parsed);
     console.log(`💾  Прогресс загружен (${storage.getStorageMode()}): ${Object.keys(users).length} игрок(ов)`);
   } catch (e) {
@@ -765,10 +794,12 @@ async function findUser(userId) {
   if (users[userId]) return users[userId];
   if (!storage.useKv) return null;
   try {
-    const parsed = await storage.loadGameData();
-    const fresh = parsed?.users?.[userId];
+    const fresh = await storage.loadUser(userId);
     if (fresh) {
       users[userId] = fresh;
+      ensureSecurityProfile(users[userId]);
+      ensureSolanaUser(users[userId]);
+      normalizeUserResources(users[userId]);
       return users[userId];
     }
   } catch (e) {
@@ -1027,6 +1058,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     seasonRewardsClaimed: [],
     seasonPvpWins: 0,
     seasonPvpLosses: 0,
+    mapProgress: defaultMapProgress(),
   };
   ensureSolanaUser(users[userId]);
   ensureSecurityProfile(users[userId]);
@@ -1109,7 +1141,8 @@ function publicDailyQuests(user) {
 //  Anti-cheat middleware + Solana routes (до всех защищённых handlers)
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
-registerSolanaRoutes(app, { users, saveDataToDisk, publicState, antiCheat: ac });
+registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
+app.use(authMiddleware);
 
 app.post('/api/quests/claim', (req, res) => {
   const { userId, questId } = req.body;
@@ -1279,6 +1312,7 @@ function publicState(user) {
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
     lordAvatarTemplateId: user.lordAvatarTemplateId || null,
     lord: publicLordState(user),
+    mapProgress: user.mapProgress || defaultMapProgress(),
     solana: publicSolanaState(user),
     arenaRating: user.arenaRating ?? 1000,
     season: publicSeasonState(user),
@@ -1333,8 +1367,28 @@ function fusionCardsNeeded(currentStars) {
 // ============================================================
 
 app.post('/api/init', (req, res) => {
-  const { userId, profile, ref } = req.body;
-  if (!userId) return res.status(400).json({ error: 'userId required' });
+  let userId;
+  let profile = {};
+  let ref = req.body.ref;
+  let sessionToken = null;
+
+  if (req.body.initData && BOT_TOKEN) {
+    const auth = createAuthFromInit(req.body.initData);
+    if (!auth.ok) return res.status(401).json({ error: auth.error, code: 'INIT_DATA_INVALID' });
+    userId = auth.userId;
+    profile = auth.profile || {};
+    sessionToken = auth.sessionToken;
+    if (auth.startParam?.startsWith('ref_')) ref = auth.startParam.slice(4);
+  } else if (ALLOW_GUEST && req.body.userId) {
+    userId = String(req.body.userId);
+    profile = req.body.profile || {};
+    sessionToken = signSession(userId);
+  } else {
+    return res.status(401).json({
+      error: 'Откройте игру через Telegram или включите AUTH_ALLOW_GUEST=1 для локальной разработки',
+      code: 'AUTH_REQUIRED',
+    });
+  }
 
   const isNewUser = !users[userId];
   const user = ensureUser(userId, profile, ref);
@@ -1372,9 +1426,11 @@ app.post('/api/init', (req, res) => {
   saveDataToDisk();
   res.json({
     user: publicState(user),
+    sessionToken,
     starterPulls,
     offline: showOfflinePopup ? { ...offlineGain, awaySeconds: Math.round(elapsedMs/1000) } : null,
     equipmentCatalog: CRAFT_RECIPES.map(enrichRecipe),
+    authMode: BOT_TOKEN ? 'telegram' : 'guest',
   });
 });
 
@@ -1384,16 +1440,12 @@ app.get('/api/user/:userId', async (req, res) => {
   res.json({ user: publicState(user) });
 });
 
-app.post('/api/lord/add-xp', (req, res) => {
-  const { userId, amount } = req.body;
-  if (!userId) return res.status(400).json({ error: 'userId required' });
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const raw = Math.max(0, Math.min(500, Math.round(Number(amount) || 0)));
-  if (raw <= 0) return res.status(400).json({ error: 'invalid amount' });
-  const lord = addLordXpServer(user, raw);
-  saveDataToDisk();
-  res.json({ lord, user: publicState(user) });
+// Lord XP is granted server-side after battles — client cannot add XP directly.
+app.post('/api/lord/add-xp', (_req, res) => {
+  res.status(403).json({
+    error: 'Опыт лорда начисляется автоматически после боёв',
+    code: 'LORD_XP_SERVER_ONLY',
+  });
 });
 
 // ── Поход героев (Маяк в Замке) ──
@@ -2147,10 +2199,20 @@ app.post('/api/battle/pve', (req, res) => {
   if (result.winner === 'A') {
     user.wins = (user.wins||0) + 1;
     user.heroDust = (user.heroDust||0) + 2;
+    addLordXpServer(user, LORD_XP_PER_BATTLE);
+    if (isMap && worldIdx != null && stageIdx != null) {
+      updateMapProgressOnWin(user, worldIdx, stageIdx);
+      if (stageIdx === 9) {
+        recordTokenEvent(user, 'shard_boss', battleId, { worldIdx, stageIdx });
+      }
+    }
     if (!isMap) {
       isNewFloor = resolvedFloor === currentTier + 1;
       if (isNewFloor) user.pveTier = resolvedFloor;
       questProgress(user, 'pveWins');
+      if (ctx.isBoss && isNewFloor) {
+        recordTokenEvent(user, 'pve_boss_win', battleId, { floor: resolvedFloor });
+      }
     }
   } else user.losses = (user.losses||0) + 1;
 
@@ -2400,7 +2462,12 @@ app.post('/api/battle/pvp', (req, res) => {
   questProgress(user, 'battles');
   const requestId = req.securityContext?.requestId;
   const won = result.winner === 'A';
-  if (won) { user.wins = (user.wins||0) + 1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0) + 1;
+  if (won) {
+    user.wins = (user.wins||0) + 1;
+    user.heroDust = (user.heroDust||0) + 2;
+    addLordXpServer(user, LORD_XP_PER_BATTLE);
+    recordTokenEvent(user, 'pvp_win', pvpBattleId);
+  } else user.losses = (user.losses||0) + 1;
 
   const reward = won ? {gold:150,crystals:20} : {gold:40,crystals:5};
   ac.applyResourceChange(user, reward, {
@@ -2601,12 +2668,30 @@ app.post('/api/guild/leave', (req, res) => {
 });
 
 // Атаковать гильд-босса подземелья
+const GUILD_BOSS_COOLDOWN_MS = 5 * 60 * 1000;
+const GUILD_BOSS_DAILY_MAX = 10;
+
 app.post('/api/guild/boss/attack', (req, res) => {
   const { userId, heroUids } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   const guild = guilds[user.guildId];
   if (!guild) return res.status(400).json({ error: 'not in a guild' });
+
+  const now = Date.now();
+  user.guildBossStats = user.guildBossStats || { lastAt: 0, dailyCount: 0, dailyDate: '' };
+  const today = new Date().toISOString().slice(0, 10);
+  if (user.guildBossStats.dailyDate !== today) {
+    user.guildBossStats.dailyCount = 0;
+    user.guildBossStats.dailyDate = today;
+  }
+  if (user.guildBossStats.dailyCount >= GUILD_BOSS_DAILY_MAX) {
+    return res.status(429).json({ error: 'Дневной лимит ударов по боссу исчерпан', code: 'GUILD_BOSS_DAILY_LIMIT' });
+  }
+  if (now - (user.guildBossStats.lastAt || 0) < GUILD_BOSS_COOLDOWN_MS) {
+    const waitSec = Math.ceil((GUILD_BOSS_COOLDOWN_MS - (now - user.guildBossStats.lastAt)) / 1000);
+    return res.status(429).json({ error: `Подождите ${waitSec} сек перед следующим ударом`, code: 'GUILD_BOSS_COOLDOWN' });
+  }
 
   applyPassiveIncome(user);
 
@@ -2664,10 +2749,16 @@ app.post('/api/guild/boss/attack', (req, res) => {
   user.resources.gold     += reward.gold;
   user.resources.crystals += reward.crystals;
 
+  const bossAttackId = `guild_boss_${userId}_${now}`;
+  user.guildBossStats.lastAt = now;
+  user.guildBossStats.dailyCount += 1;
+  recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
+
   res.json({
     result,
     reward,
     damageDealt: actualDmg,
+    bossAttackId,
     defeated,
     rewardAll,
     guild: publicGuild(guild),
@@ -3079,6 +3170,21 @@ app.post('/api/territory/attack', (req, res) => {
     return res.status(400).json({ error: unknownResourceTypeError(rawResType || resource) });
   }
 
+  const maxSlots = user.territorySlots?.[resType] || 2;
+  const parsedSlot = parseTerritorySlotKey(slotKey, resType, maxSlots);
+  if (!parsedSlot.ok) return res.status(400).json({ error: parsedSlot.error });
+  if (parsedSlot.value.index !== slotIndex) {
+    return res.status(400).json({ error: 'slotIndex does not match slotKey' });
+  }
+
+  const ownedCount = Object.values(user.territory || {}).filter(
+    (s) => s?.claimed && s.resType === resType,
+  ).length;
+  const slotAlreadyOwned = user.territory?.[slotKey]?.claimed;
+  if (!slotAlreadyOwned && ownedCount >= maxSlots) {
+    return res.status(400).json({ error: 'Достигнут лимит участков для этого ресурса' });
+  }
+
   applyPassiveIncome(user);
   const team = user.heroes
     .filter(h => heroUids.includes(h.uid))
@@ -3104,6 +3210,7 @@ app.post('/api/territory/attack', (req, res) => {
     captured = true;
     user.territory = user.territory || {};
     user.territory[slotKey] = { claimed: true, claimedAt: Date.now(), resType };
+    addLordXpServer(user, 20);
   }
 
   res.json({ result, captured, user: publicState(user) });
@@ -3155,14 +3262,22 @@ const SHARD_HEROES = {
 };
 
 app.post('/api/shards/claim-boss', (req, res) => {
-  const { userId, worldIdx } = req.body;
+  const { userId, worldIdx, battleId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+  if (!battleId) return res.status(400).json({ error: 'battleId required — победите босса на карте', code: 'BATTLE_ID_REQUIRED' });
 
   const cfg = SHARD_HEROES[worldIdx];
   if (!cfg) return res.status(400).json({ error: 'unknown world' });
 
-  const gained = 4 + Math.floor(Math.random() * 5); // 4-8 осколков за победу
+  const { consumeTokenEvent } = require('./token-events');
+  const ev = consumeTokenEvent(user, 'shard_boss', battleId);
+  if (!ev.ok) return res.status(400).json({ error: ev.error });
+  if (ev.event?.worldIdx != null && ev.event.worldIdx !== worldIdx) {
+    return res.status(400).json({ error: 'worldIdx не совпадает с боем' });
+  }
+
+  const gained = 4 + Math.floor(Math.random() * 5);
   user.heroShards = user.heroShards || {};
   user.heroShards[cfg.templateId] = (user.heroShards[cfg.templateId] || 0) + gained;
 
@@ -3189,6 +3304,7 @@ const SHOP_CATALOG = {
   stone_pack: { price: { gold: 300 }, give: { stone: 400 } },
   resource_box: { price: { crystals: 20 }, give: { gold: 300, wood: 200, stone: 150 } },
   hero_shards: { price: { gold: 800 }, give: { summonCards: 1 } },
+  xp_boost: { price: { gold: 400 }, give: { lordXp: 50 } },
 };
 
 app.post('/api/shop/buy-crystals', (req, res) => {
@@ -3236,11 +3352,13 @@ app.post('/api/shop/buy-pack', (req, res) => {
 
   const requestId = req.securityContext?.requestId;
   ac.chargeResources(user, cost, { actionType: 'shop_buy_pack', requestId, meta: { packId } });
-  ac.applyResourceChange(user, pkg.give, {
+  const { lordXp, ...resourceGive } = pkg.give;
+  ac.applyResourceChange(user, resourceGive, {
     actionType: 'shop_buy_pack_grant',
     requestId,
     meta: { packId },
   });
+  if (lordXp) addLordXpServer(user, lordXp);
 
   saveDataToDisk();
   res.json({ packId, user: publicState(user) });
@@ -3321,7 +3439,11 @@ app.post('/api/tower/fight', (req, res) => {
   const result = simulateBattle(team, enemies, focusTargetName || null);
   applyBattleDmg(user, heroUids);
   const requestId = req.securityContext?.requestId;
-  if (result.winner === 'A') { user.wins = (user.wins||0)+1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0)+1;
+  if (result.winner === 'A') {
+    user.wins = (user.wins||0)+1;
+    user.heroDust = (user.heroDust||0) + 2;
+    addLordXpServer(user, LORD_XP_PER_BATTLE);
+  } else user.losses = (user.losses||0)+1;
 
   const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
   const reward = {
@@ -3333,6 +3455,9 @@ app.post('/api/tower/fight', (req, res) => {
   if (isNewFloor) {
     reward.crystals = ctx.isBoss ? 8 : 2;
     user.towerFloor = floor;
+    if (floor >= 10 && floor % 10 === 0) {
+      recordTokenEvent(user, 'tower_milestone', `tower_${floor}`, { floor });
+    }
   }
 
   if (result.winner === 'A') {
@@ -4211,6 +4336,8 @@ app.post('/api/kingdom/goto', (req, res) => {
   }
   res.json({ x: tx, y: ty, camp: user.kingdomCity });
 });
+
+app.use(monitoringMiddleware());
 
 // JSON fallback для неизвестных /api/* — не отдаём HTML Express 404 на Vercel
 app.use('/api', (req, res) => {

@@ -1,8 +1,24 @@
 /**
- * In-memory per-user rate limits (per serverless instance on Vercel).
+ * Rate limits — Redis-backed when KV available, in-memory fallback locally.
  */
 
+const storage = require('../storage');
+
 const buckets = new Map();
+let redisClient = null;
+
+function getRedis() {
+  if (!storage.useKv) return null;
+  if (!redisClient) {
+    try {
+      const { Redis } = require('@upstash/redis');
+      const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+      const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+      if (url && token) redisClient = new Redis({ url, token });
+    } catch { /* ignore */ }
+  }
+  return redisClient;
+}
 
 const DEFAULT_LIMITS = {
   '/api/battle/pve': { windowMs: 60_000, max: 30 },
@@ -24,17 +40,20 @@ const DEFAULT_LIMITS = {
   '/api/quests/claim': { windowMs: 60_000, max: 15 },
   '/api/wheel/spin': { windowMs: 60_000, max: 5 },
   '/api/expedition/claim': { windowMs: 60_000, max: 5 },
+  '/api/guild/boss/attack': { windowMs: 60_000, max: 15 },
+  '/api/shards/claim-boss': { windowMs: 60_000, max: 5 },
+  '/api/territory/attack': { windowMs: 60_000, max: 20 },
 };
 
-function bucketKey(userId, path) {
-  return `${userId || 'anon'}:${path}`;
+function bucketKey(userId, path, ip) {
+  return `rl:${userId || 'anon'}:${ip || 'noip'}:${path}`;
 }
 
-function checkRateLimit(userId, path, limits = DEFAULT_LIMITS) {
+function checkRateLimitMemory(userId, path, limits = DEFAULT_LIMITS) {
   const rule = limits[path];
   if (!rule || !userId) return { ok: true };
 
-  const key = bucketKey(userId, path);
+  const key = `${userId}:${path}`;
   const now = Date.now();
   let entry = buckets.get(key);
   if (!entry || now - entry.windowStart > rule.windowMs) {
@@ -43,24 +62,47 @@ function checkRateLimit(userId, path, limits = DEFAULT_LIMITS) {
   }
   entry.count += 1;
   if (entry.count > rule.max) {
-    const retryAfterMs = rule.windowMs - (now - entry.windowStart);
     return {
       ok: false,
-      retryAfterMs: Math.max(1000, retryAfterMs),
+      retryAfterMs: Math.max(1000, rule.windowMs - (now - entry.windowStart)),
       limit: rule.max,
-      windowMs: rule.windowMs,
     };
   }
   return { ok: true, remaining: rule.max - entry.count };
 }
 
+async function checkRateLimitRedis(userId, path, ip, limits = DEFAULT_LIMITS) {
+  const rule = limits[path];
+  if (!rule || !userId) return { ok: true };
+
+  const redis = getRedis();
+  if (!redis) return checkRateLimitMemory(userId, path, limits);
+
+  const key = bucketKey(userId, path, ip);
+  const windowSec = Math.ceil(rule.windowMs / 1000);
+
+  try {
+    const count = await redis.incr(key);
+    if (count === 1) await redis.expire(key, windowSec);
+    if (count > rule.max) {
+      const ttl = await redis.ttl(key);
+      return { ok: false, retryAfterMs: Math.max(1000, ttl * 1000), limit: rule.max };
+    }
+    return { ok: true, remaining: rule.max - count };
+  } catch {
+    return checkRateLimitMemory(userId, path, limits);
+  }
+}
+
 function rateLimitMiddleware(limits = DEFAULT_LIMITS) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const path = req.path || req.url?.split('?')[0] || '';
     if (!limits[path]) return next();
 
-    const userId = req.body?.userId || req.query?.userId || req.params?.userId;
-    const result = checkRateLimit(userId, path, limits);
+    const userId = req.authenticatedUserId || req.body?.userId || req.query?.userId;
+    const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || '';
+
+    const result = await checkRateLimitRedis(userId, path, ip, limits);
     if (!result.ok) {
       return res.status(429).json({
         error: 'Слишком много запросов — подождите',
@@ -74,6 +116,6 @@ function rateLimitMiddleware(limits = DEFAULT_LIMITS) {
 
 module.exports = {
   DEFAULT_LIMITS,
-  checkRateLimit,
+  checkRateLimit: checkRateLimitRedis,
   rateLimitMiddleware,
 };

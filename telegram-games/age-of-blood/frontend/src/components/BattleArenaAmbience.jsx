@@ -20,6 +20,10 @@ const FIRE_SPOTS = {
     { left: '12%', bottom: '40%', w: 60, h: 85 },
     { left: '80%', bottom: '38%', w: 58, h: 82 },
   ],
+  forestDark: [
+    { left: '4%', bottom: '14%', w: 76, h: 102 },
+    { left: '90%', bottom: '14%', w: 76, h: 102 },
+  ],
 };
 
 function resolveAmbience(theme, slug = '') {
@@ -77,11 +81,19 @@ function resolveAmbience(theme, slug = '') {
     };
   }
   // forest
+  if (s.includes('dark')) {
+    return {
+      ...base,
+      embers: true,
+      mist: true,
+      fires: FIRE_SPOTS.forestDark,
+    };
+  }
   return {
     ...base,
     rays: true,
     fireflies: 6,
-    mist: s.includes('dark'),
+    mist: false,
   };
 }
 

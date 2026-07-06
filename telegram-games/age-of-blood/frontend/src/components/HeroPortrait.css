@@ -1,12 +1,11 @@
-/* Общий кроп: голова + плечи/верх туловища (из полного роста) */
+/* Портрет в рамке: весь герой целиком */
 .hero-bust-crop,
 .hero-portrait img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 8%;
-  transform: scale(1.32);
-  transform-origin: center 22%;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: none;
   display: block;
 }
 
@@ -28,6 +27,11 @@
 .hero-portrait--gold {
   border: 2px solid #a07818;
   box-shadow: inset 0 0 0 1px #f6cd5f, 0 3px 8px rgba(100, 70, 20, 0.45);
+}
+
+.hero-portrait--purple {
+  border: 2px solid #6a3a9a;
+  box-shadow: inset 0 0 0 1px #b27cff, 0 3px 8px rgba(90, 50, 140, 0.4);
 }
 
 .hero-portrait--red {

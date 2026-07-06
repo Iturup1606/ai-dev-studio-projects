@@ -1,13 +1,23 @@
 // ============================================================
 //  Единый клиент API для Age of Blood
-//  Production (Vercel): относительный /api на том же домене.
-//  Локальная разработка: VITE_API_URL или http://localhost:3001.
-//  Всегда ожидает JSON; при 404 показывает путь эндпоинта.
 // ============================================================
 
 export const API_URL = import.meta.env.PROD
   ? ''
-  : (import.meta.env.VITE_API_URL || 'http://localhost:3001');
+  : (import.meta.env.VITE_API_URL || '');
+
+const SESSION_KEY = 'aob_session';
+
+export function getSessionToken() {
+  try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
+}
+
+export function setSessionToken(token) {
+  try {
+    if (token) localStorage.setItem(SESSION_KEY, token);
+    else localStorage.removeItem(SESSION_KEY);
+  } catch { /* ignore */ }
+}
 
 /**
  * @param {string} path — путь с префиксом /api/...
@@ -15,12 +25,15 @@ export const API_URL = import.meta.env.PROD
  */
 export async function api(path, body) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
+  const headers = { 'Content-Type': 'application/json' };
+  const session = getSessionToken();
+  if (session) headers.Authorization = `Bearer ${session}`;
 
   let res;
   try {
     res = await fetch(`${API_URL}${endpoint}`, {
       method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

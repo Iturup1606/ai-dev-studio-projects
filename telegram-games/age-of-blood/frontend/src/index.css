@@ -485,10 +485,8 @@ html, body, #root {
   transform: none !important;
   animation: none !important;
 }
-.app--in-battle .content-area {
-  visibility: hidden;
-  pointer-events: none;
-}
+/* Не скрываем content-area через visibility — иначе чёрный экран:
+   visibility:hidden на предке прячет и position:fixed внутри (фон арены в BattleScene). */
 .app--in-battle .top-panel {
   display: none;
 }
@@ -1355,8 +1353,9 @@ html, body, #root {
 }
 .scene-heroes {
   background:
-    linear-gradient(180deg, rgba(32, 20, 12, 0.55) 0%, rgba(18, 10, 6, 0.82) 100%),
-    url('/images/ui/heroes-codex-spread.png') center / cover no-repeat;
+    linear-gradient(180deg, rgba(21, 11, 26, 0.48) 0%, rgba(12, 8, 16, 0.62) 100%),
+    radial-gradient(55% 45% at 50% 28%, rgba(178, 118, 255, 0.18), transparent 65%),
+    url('/images/backgrounds/altar-summoning-bg.png') center / cover no-repeat;
 }
 .scene-battle-lobby {
   background:
@@ -1916,7 +1915,16 @@ html, body, #root {
   border-radius: 6px;
   overflow: hidden;
 }
-.summon-card-img img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.summon-card-img img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.summon-card-img img.hero-bust-crop {
+  object-fit: contain;
+  object-position: center bottom;
+  transform: none;
+}
 .summon-card-name {
   font-size: 7px;
   text-align: center;
@@ -2808,17 +2816,12 @@ html, body, #root {
 }
 .altar-codex-wrap {
   flex: 1;
-  min-height: 0;
   overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
   margin-top: 8px;
-  padding: 10px 10px 20px;
-  background: rgba(8, 6, 10, 0.82);
+  padding-bottom: 16px;
+  background: rgba(8, 6, 10, 0.72);
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .codex-wrap {
   padding-bottom: 24px;
@@ -2872,16 +2875,56 @@ html, body, #root {
   padding: 0;
   padding-bottom: env(safe-area-inset-bottom);
   overflow: hidden;
+  background: #0a0e0a;
+  position: fixed;
+  inset: 0;
 }
-.battle-result--immersive .battle-scene--immersive {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-  display: block;
-  position: relative;
-  overflow: hidden;
+.battle-result--immersive > .battle-scene--immersive {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   width: 100%;
   max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Лог и кнопки — поверх полноэкранного боя (внутри battle-result) */
+.battle-result--immersive .battle-log {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 52px;
+  z-index: 15;
+  margin: 0;
+  max-height: 28vh;
+}
+.battle-result--immersive .btn-log-toggle {
+  position: absolute;
+  left: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 16;
+  margin: 0;
+}
+.battle-result--immersive .battle-banner-wrap {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  z-index: 16;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(8, 10, 12, 0.72);
+  backdrop-filter: blur(6px);
+}
+.battle-result--immersive > .btn-gold {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 17;
+  width: auto;
   margin: 0;
 }
 .battle-result--immersive .battle-scene__controls {
@@ -2896,8 +2939,26 @@ html, body, #root {
   border-left: none;
   border-right: none;
   border-top: none;
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 14;
+  background: linear-gradient(180deg, rgba(8, 10, 12, 0.72) 0%, rgba(8, 10, 12, 0.35) 70%, transparent 100%);
+  pointer-events: none;
+}
+.battle-result--immersive .power-vs-row > * {
+  pointer-events: auto;
+}
+.battle-result--immersive .battle-result__opponent {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+  left: 0;
+  right: 0;
+  z-index: 14;
+  margin: 0;
+  padding: 4px 12px;
+  background: linear-gradient(180deg, rgba(8, 10, 12, 0.65), transparent);
 }
 @media (min-width: 1024px) {
   .battle-result--immersive .battle-scene--immersive {
@@ -3222,8 +3283,10 @@ html, body, #root {
 .codex-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   padding-bottom: 8px;
+  max-width: 420px;
+  margin: 0 auto;
 }
 
 /* ── Мини-карточка ── */
@@ -3238,6 +3301,14 @@ html, body, #root {
   position: relative;
   transition: transform 0.12s ease, box-shadow 0.2s ease;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
 }
 .cdx-card::after {
   content: '';
@@ -3261,7 +3332,8 @@ html, body, #root {
 
 .cdx-card-img {
   width: 100%;
-  aspect-ratio: 3/4;
+  aspect-ratio: 5/6;
+  flex-shrink: 0;
   overflow: hidden;
   background: #1a1208;
   display: flex;
@@ -3311,10 +3383,25 @@ html, body, #root {
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
 }
 .cdx-card-ph { font-size: 28px; }
+.cdx-card-lvl {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f6e7c1;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(246, 205, 95, 0.4);
+  border-radius: 8px;
+  padding: 3px 5px;
+}
 
 .cdx-card-foot {
-  padding: 6px 5px 8px;
+  padding: 5px 4px 6px;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.35));
+  flex-shrink: 0;
 }
 .cdx-card-name {
   font-size: 10px;
@@ -3385,22 +3472,29 @@ html, body, #root {
 /* портрет + бейджи */
 .codex-portrait-row { display: flex; gap: 12px; align-items: stretch; margin-bottom: 12px; }
 .codex-portrait {
-  width: 110px;
-  min-height: 150px;
+  width: 120px;
+  aspect-ratio: 2 / 3;
   flex-shrink: 0;
   border-radius: 12px;
   overflow: hidden;
   border: 2px solid var(--border-gold);
   background: #1a1208;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
 }
 .codex-portrait-legendary { border-color: #c0392b; box-shadow: 0 0 18px rgba(192,57,43,0.8), 0 0 36px rgba(192,57,43,0.4); }
 .codex-portrait-gold      { border-color: var(--gold-bright); box-shadow: 0 0 12px rgba(246,205,95,0.4); }
 .codex-portrait-purple    { border-color: #b27cff;            box-shadow: 0 0 12px rgba(178,124,255,0.4); }
 .codex-portrait-blue      { border-color: #5aa7e0;            box-shadow: 0 0 10px rgba(90,167,224,0.35); }
-.codex-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.codex-portrait img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: top center;
+  transform: none;
+}
 .codex-portrait-ph { font-size: 36px; }
 
 .codex-badges { display: flex; flex-direction: column; gap: 5px; justify-content: center; flex: 1; }
@@ -6622,8 +6716,13 @@ html, body, #root {
   min-width: 0;
 }
 
-.castle-hub__top--wallet {
-  padding-right: 118px;
+/* Wallet chip живёт в колонке плавающих кнопок справа */
+.castle-hub__float-wrap--wallet .wallet-chip {
+  position: static;
+}
+.castle-hub__float-wrap--wallet .wallet-chip__menu {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 .castle-hub__resources-wrap {
@@ -6940,15 +7039,29 @@ html, body, #root {
   flex: 1;
   min-height: 0;
   max-height: 100%;
-  background: url('/images/ui/heroes-codex-spread.png') center center / cover no-repeat;
-  padding: 10% 9% 14%;
+  background: rgba(8, 6, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 10px 14px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow:
-    inset 0 0 60px rgba(0, 0, 0, 0.35),
-    0 0 80px rgba(0, 0, 0, 0.45);
+}
+.heroes-codex-screen__catalog {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 16px;
+  margin: 0;
+}
+.heroes-codex-screen__catalog .codex-grid {
+  padding-bottom: 12px;
+}
+.heroes-codex-screen__catalog .codex-count {
+  text-align: right;
+  margin: 0 0 10px;
 }
 .heroes-codex-screen__header {
   display: flex;
@@ -6964,8 +7077,8 @@ html, body, #root {
   font-family: 'Cinzel', serif;
   font-size: 22px;
   font-weight: 700;
-  color: #3d2818;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: var(--gold-bright, #f6cd5f);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
   letter-spacing: 0.04em;
 }
 .heroes-codex-screen__actions {
@@ -6982,30 +7095,16 @@ html, body, #root {
   font-weight: 700;
   padding: 4px 8px;
   border-radius: 8px;
-  border: 1px solid rgba(92, 48, 32, 0.5);
-  background: rgba(255, 248, 230, 0.85);
-  color: #4a3020;
+  border: 1px solid var(--border-gold);
+  background: var(--bg-panel);
+  color: var(--text-dim);
   cursor: pointer;
   white-space: nowrap;
-}
-.heroes-codex-screen__grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 8px;
-  align-content: start;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 2px 4px 16px;
-  scrollbar-width: thin;
 }
 .heroes-codex-screen__empty {
   grid-column: 1 / -1;
   text-align: center;
-  color: #5c4030;
+  color: var(--text-dim);
   font-size: 12px;
   padding: 40px 12px;
 }
@@ -7038,12 +7137,14 @@ html, body, #root {
   clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%);
 }
 .codex-hero-slot--gold .codex-hero-slot__tab { background: #a07818; }
+.codex-hero-slot--purple .codex-hero-slot__tab { background: #6a3a9a; }
+.codex-hero-slot--red .codex-hero-slot__tab { background: #9a1828; }
 .codex-hero-slot__tab--top { margin-bottom: -2px; z-index: 2; }
 .codex-hero-slot__tab--bottom { margin-top: -2px; z-index: 2; }
 
 .codex-hero-slot__portrait {
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
   border: 3px solid #7a1528;
   border-radius: 2px;
@@ -7058,10 +7159,20 @@ html, body, #root {
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
+  object-position: top center;
 }
 .codex-hero-slot--gold .codex-hero-slot__portrait {
   border-color: #a07818;
   box-shadow: inset 0 0 0 2px #f6cd5f, 0 3px 8px rgba(100, 70, 20, 0.45);
+}
+.codex-hero-slot--purple .codex-hero-slot__portrait {
+  border-color: #6a3a9a;
+  box-shadow: inset 0 0 0 2px #b27cff, 0 3px 8px rgba(90, 50, 140, 0.4);
+}
+.codex-hero-slot--red .codex-hero-slot__portrait {
+  border-color: #9a1828;
+  box-shadow: inset 0 0 0 2px #e04558, 0 3px 10px rgba(120, 20, 35, 0.5);
 }
 .codex-hero-slot--bronze .codex-hero-slot__portrait {
   border-color: #6a4a28;
@@ -7093,6 +7204,8 @@ html, body, #root {
   box-shadow: 0 2px 4px rgba(60, 30, 20, 0.25);
 }
 .codex-hero-slot--gold .codex-hero-slot__footer { border-color: #a07818; }
+.codex-hero-slot--purple .codex-hero-slot__footer { border-color: #6a3a9a; }
+.codex-hero-slot--red .codex-hero-slot__footer { border-color: #9a1828; }
 .codex-hero-slot__lvl {
   grid-row: 1 / 3;
   font-size: 18px;
@@ -7334,6 +7447,61 @@ html, body, #root {
     inset 0 0 0 2px #f6cd5f,
     0 0 0 2px var(--gold-bright),
     0 0 14px rgba(246, 205, 95, 0.55);
+}
+.codex-hero-slot--selected.codex-hero-slot--purple .codex-hero-slot__portrait {
+  box-shadow:
+    inset 0 0 0 2px #b27cff,
+    0 0 0 2px #d4a8ff,
+    0 0 14px rgba(178, 124, 255, 0.55);
+}
+.codex-hero-slot--selected.codex-hero-slot--red .codex-hero-slot__portrait {
+  box-shadow:
+    inset 0 0 0 2px #e04558,
+    0 0 0 2px #ff6b7a,
+    0 0 16px rgba(192, 57, 43, 0.6);
+}
+
+/* Сборник на алтаре — карточки каталога */
+.codex-hero-slot--catalog {
+  width: 100%;
+}
+.codex-hero-slot__footer--catalog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 4px 6px;
+}
+.codex-hero-slot__footer--catalog .star-row {
+  grid-column: auto;
+  justify-content: center;
+}
+.codex-hero-slot__name--catalog {
+  width: 100%;
+  text-align: center;
+  font-size: 8px;
+  -webkit-line-clamp: 2;
+}
+.codex-hero-slot__role {
+  font-size: 7px;
+  color: #5c4030;
+  line-height: 1.1;
+  text-align: center;
+}
+.altar-codex-wrap .codex-count {
+  color: #4a3020;
+}
+.altar-codex-wrap .cdx-filter-btn,
+.codex-filter-row--book .cdx-filter-btn {
+  color: #4a3020;
+  border-color: rgba(92, 48, 32, 0.35);
+  background: rgba(255, 248, 230, 0.75);
+}
+.altar-codex-wrap .cdx-filter-active,
+.codex-filter-row--book .cdx-filter-active {
+  background: linear-gradient(180deg, #a07818, #7a5a10);
+  color: #fff8e8;
+  border-color: #a07818;
 }
 
 /* legacy arena strip (unused) */
@@ -8034,13 +8202,10 @@ html, body, #root {
 .heroes-codex-screen__book {
   min-height: 0;
   max-height: 100%;
-  padding: 9% 8% 12%;
+  padding: 12px 10px 14px;
 }
 .heroes-codex-screen__title {
   font-size: clamp(18px, 5vw, 22px);
-}
-.heroes-codex-screen__grid {
-  gap: 8px 6px;
 }
 
 /* ── Altar / castle rooms ── */
@@ -8111,7 +8276,7 @@ html, body, #root {
     font-size: 9px;
   }
   .heroes-codex-screen__book {
-    padding: 8% 7% 22%;
+    padding: 10px 8px 14px;
   }
 }
 
@@ -8140,7 +8305,7 @@ html, body, #root {
   }
   .heroes-codex-screen__book {
     max-width: 520px;
-    padding: 10% 9% 16%;
+    padding: 14px 12px 16px;
   }
 }
 

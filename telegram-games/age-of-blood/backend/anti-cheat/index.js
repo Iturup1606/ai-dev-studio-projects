@@ -32,8 +32,17 @@ function adminAuth(req, res, next) {
   if (!ADMIN_KEY) {
     return res.status(503).json({ error: 'Admin API disabled — set ADMIN_API_KEY' });
   }
-  const key = req.headers['x-admin-key'] || req.query.adminKey;
-  if (key !== ADMIN_KEY) {
+  const key = req.headers['x-admin-key'];
+  if (!key || typeof key !== 'string') {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  try {
+    const a = Buffer.from(key);
+    const b = Buffer.from(ADMIN_KEY);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+  } catch {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   return next();
