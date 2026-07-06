@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { InfoTip } from './InfoTooltip';
 import './ProgressGoalsPanel.css';
 
 const COLLAPSE_STORAGE_KEY = 'hub_progress_collapsed';
@@ -36,6 +37,15 @@ function GoalCard({ goal, onAction, compact, disabled }) {
   );
 }
 
+function StatChip({ icon, value, helpId, title }) {
+  return (
+    <span className="campaign-stats__chip-wrap">
+      <span className="campaign-stats__chip">{icon} {value}</span>
+      <InfoTip helpId={helpId} title={title} />
+    </span>
+  );
+}
+
 /** Компактная строка статов — без подписей, только иконка + число */
 export function CampaignStatsStrip({ stats, compact }) {
   if (!stats) return null;
@@ -44,10 +54,10 @@ export function CampaignStatsStrip({ stats, compact }) {
 
   return (
     <div className={`campaign-stats ${compact ? 'campaign-stats--compact' : ''}`} aria-label="Прогресс кампании">
-      <span className="campaign-stats__chip" title="Подземелье">👹 {stats.pveFloor}</span>
-      <span className="campaign-stats__chip" title="Башня">🗼 {stats.towerFloor}</span>
-      <span className="campaign-stats__chip" title="Мощь">⚡ {power}</span>
-      <span className="campaign-stats__chip" title="Задания">📋 {stats.questsDone}/{stats.questsTotal}</span>
+      <StatChip icon="👹" value={stats.pveFloor} helpId="progress.pve" title="Этаж подземелья" />
+      <StatChip icon="🗼" value={stats.towerFloor} helpId="progress.tower" title="Башня" />
+      <StatChip icon="⚡" value={power} helpId="account.power" title="Мощь" />
+      <StatChip icon="📋" value={`${stats.questsDone}/${stats.questsTotal}`} helpId="progress.quests" title="Задания" />
       {stats.questsClaimable > 0 && (
         <span className="campaign-stats__badge">{stats.questsClaimable}</span>
       )}
@@ -119,7 +129,6 @@ export default function ProgressGoalsPanel({
           className="progress-goals-panel__fab"
           onClick={toggleCollapsed}
           aria-label="Открыть панель прогресса"
-          title={primary?.title || 'Прогресс'}
         >
           <span className="progress-goals-panel__fab-icon" aria-hidden>{fabIcon}</span>
           {hasBadge && <span className="progress-goals-panel__fab-badge" aria-hidden />}
@@ -132,13 +141,13 @@ export default function ProgressGoalsPanel({
     <div className={`progress-goals-panel progress-goals-panel--expanded ${compact ? 'progress-goals-panel--compact' : ''} ${narrow ? 'progress-goals-panel--narrow' : ''}`}>
       <div className="progress-goals-panel__toolbar">
         <CampaignStatsStrip stats={stats} compact={compact || narrow} />
+        <InfoTip helpId="goals.panel" title="Что делать дальше" className="progress-goals-panel__help" />
         {collapsible && (
           <button
             type="button"
             className="progress-goals-panel__collapse"
             onClick={toggleCollapsed}
             aria-label="Свернуть"
-            title="Свернуть"
           >
             <span className="progress-goals-panel__collapse-arrow" aria-hidden>▲</span>
           </button>

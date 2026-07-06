@@ -82,7 +82,7 @@ export function computeProgressGoals({ user, activeSquad, tutorialStep, showTuto
     };
   }
 
-  if (!user.dailyClaimedToday) {
+  if (!user.dailyClaimedToday && (user.loginStreak || 0) >= 2) {
     goals.push({
       id: 'daily_login',
       kind: 'daily',
@@ -97,6 +97,21 @@ export function computeProgressGoals({ user, activeSquad, tutorialStep, showTuto
       cta: 'Забрать',
       action: 'daily_claim',
       pulse: true,
+    });
+  } else if ((user.loginStreak || 0) === 1 && !user.dailyClaimedToday) {
+    goals.push({
+      id: 'daily_login_tomorrow',
+      kind: 'daily',
+      priority: 40,
+      title: 'Ежедневный вход',
+      hint: 'Награда откроется завтра — со 2-го дня',
+      icon: '📅',
+      progress: 0,
+      progressLabel: 'День 1',
+      tab: null,
+      subView: null,
+      cta: null,
+      action: null,
     });
   }
 

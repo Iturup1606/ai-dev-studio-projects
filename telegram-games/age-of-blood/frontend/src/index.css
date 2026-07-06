@@ -186,6 +186,9 @@ html, body, #root {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 .lord-strip__level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: 'Cinzel', serif;
   font-size: 10px;
   font-weight: 700;
@@ -307,6 +310,20 @@ html, body, #root {
   transition: transform 0.2s var(--ease-premium);
 }
 .game-res-chip:active { transform: scale(0.97); }
+.game-res-chip--info {
+  cursor: pointer;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.game-res-chip--info:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
 .game-res-chip__dot {
   width: 8px;
   height: 8px;
@@ -398,6 +415,8 @@ html, body, #root {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   background: linear-gradient(90deg, rgba(139, 26, 42, 0.28), rgba(58, 108, 184, 0.18));
   border: 1px solid rgba(196, 40, 60, 0.45);
   border-radius: var(--radius-btn);
@@ -3350,15 +3369,14 @@ html, body, #root {
   pointer-events: none;
 }
 .cdx-card-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
+  width: 93%;
+  height: 93%;
+  object-fit: contain;
+  object-position: center bottom;
   display: block;
 }
 .cdx-card-img__photo--locked {
   filter: brightness(0.35) saturate(0.4) blur(1px);
-  transform: scale(1.05);
 }
 .cdx-card-locked-overlay {
   position: absolute;
@@ -7280,51 +7298,54 @@ html, body, #root {
 .arena-hero-picker {
   background: linear-gradient(180deg, rgba(26, 14, 20, 0.78), rgba(12, 8, 10, 0.88));
   border: 1px solid rgba(196, 120, 60, 0.35);
-  border-radius: 14px;
-  padding: 12px 14px 14px;
-  margin-bottom: 14px;
+  border-radius: 12px;
+  padding: 8px 10px 10px;
+  margin-bottom: 10px;
 }
 .arena-hero-picker__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .arena-hero-picker__title {
   font-family: 'Cinzel', serif;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--gold-bright);
 }
 .arena-hero-picker__count {
-  font-size: 11px;
+  font-size: 10px;
   color: #c4a882;
   background: rgba(0, 0, 0, 0.35);
-  padding: 2px 8px;
+  padding: 2px 6px;
   border-radius: 8px;
 }
 .arena-hero-picker__squad-frame {
-  border: 2px solid rgba(196, 120, 60, 0.45);
-  border-radius: 12px;
+  border: 1px solid rgba(196, 120, 60, 0.45);
+  border-radius: 10px;
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.42) 100%);
   box-shadow:
     inset 0 0 0 1px rgba(246, 205, 95, 0.1),
-    0 4px 14px rgba(0, 0, 0, 0.25);
-  padding: 8px;
-  margin-bottom: 6px;
+    0 2px 8px rgba(0, 0, 0, 0.2);
+  padding: 6px 8px;
+  margin-bottom: 4px;
 }
 .arena-hero-picker__slots {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   margin: 0 auto;
 }
 .arena-hero-picker__slot {
   position: relative;
-  aspect-ratio: 1;
-  border-radius: 10px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 8px;
   border: 2px dashed rgba(196, 120, 60, 0.45);
   background: rgba(0, 0, 0, 0.35);
   display: block;
@@ -7388,9 +7409,9 @@ html, body, #root {
 }
 .arena-hero-picker__slot-lvl {
   position: absolute;
-  bottom: 2px;
-  right: 4px;
-  font-size: 9px;
+  bottom: 1px;
+  right: 3px;
+  font-size: 8px;
   font-weight: 700;
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
@@ -7401,13 +7422,13 @@ html, body, #root {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  font-size: 18px;
   color: rgba(196, 120, 60, 0.55);
 }
 .arena-hero-picker__hint {
   margin: 0;
   text-align: center;
-  font-size: 10px;
+  font-size: 9px;
   color: var(--text-dim);
 }
 .arena-hero-picker-sheet__clear {
@@ -7918,7 +7939,7 @@ html, body, #root {
 
 .chest-card__icon { font-size: 34px; flex-shrink: 0; }
 .chest-card__info { flex: 1; min-width: 0; }
-.chest-card__name { margin: 0 0 2px; font-size: 13px; font-weight: 800; color: var(--text-main, #f4ede0); }
+.chest-card__name { margin: 0 0 2px; font-size: 13px; font-weight: 800; color: var(--text-main, #f4ede0); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .chest-card__desc { margin: 0; font-size: 10.5px; color: var(--text-dim, #9aa3ad); line-height: 1.35; }
 
 .chest-card__actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
@@ -7991,7 +8012,22 @@ html, body, #root {
 .forge-filter-btn__icon { font-size: 14px; line-height: 1; }
 .altar-tab-btn--img { display: inline-flex; align-items: center; gap: 6px; }
 .altar-tab-btn__icon { width: 18px; height: 18px; }
-.cdx-card--locked { opacity: 0.72; cursor: default; }
+.daily-title--with-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.cdx-card--locked { opacity: 0.88; cursor: pointer; }
+.codex-unowned-hint {
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #c4a882;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(196, 120, 60, 0.35);
+}
 .cdx-card-locked {
   display: flex; align-items: center; justify-content: center;
   width: 100%; height: 100%;

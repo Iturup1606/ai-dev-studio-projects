@@ -191,6 +191,17 @@
   line-height: 1.2;
 }
 
+.campaign-stats__chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.progress-goals-panel__help {
+  flex-shrink: 0;
+}
+
 .campaign-stats--compact .campaign-stats__chip {
   font-size: 9px;
 }

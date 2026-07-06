@@ -10,6 +10,8 @@ const CRITICAL_API_ROUTES = [
   { method: 'GET', path: '/api/user/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/equipment/catalog', expectStatus: [200] },
   { method: 'GET', path: '/api/leaderboard', expectStatus: [200] },
+  { method: 'GET', path: '/api/leaderboard/floors', expectStatus: [200] },
+  { method: 'GET', path: '/api/leaderboard/guilds', expectStatus: [200] },
   { method: 'GET', path: '/api/pvp/leaderboard', expectStatus: [200] },
   { method: 'GET', path: '/api/pvp/season/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/solana/config', expectStatus: [200] },

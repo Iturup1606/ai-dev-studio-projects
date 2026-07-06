@@ -63,6 +63,11 @@ const {
   formatSeasonCountdown,
   currentSeasonInfo,
 } = require('./pvp-season');
+const {
+  buildPowerLeaderboard,
+  buildFloorLeaderboard,
+  buildGuildLeaderboard,
+} = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
 const { ensureSecurityProfile, appendBattleLog } = require('./anti-cheat/security-profile');
 const { CRITICAL_API_ROUTES } = require('./api-routes-manifest');
@@ -2777,6 +2782,9 @@ app.post('/api/daily/claim', (req, res) => {
   const lock = ac.assertActionAllowed(user, 'rewards');
   if (!lock.ok) return res.status(403).json(lock);
   if (user.dailyClaimedToday) return res.status(400).json({ error: 'already claimed today' });
+  if ((user.loginStreak || 0) < 2) {
+    return res.status(400).json({ error: 'daily_claim_from_day_2', message: 'Награда за вход доступна со 2-го дня' });
+  }
 
   const dayKey = new Date().toISOString().slice(0, 10);
   const claimId = `daily_${dayKey}`;
@@ -2866,23 +2874,24 @@ app.post('/api/pvp/season/claim', (req, res) => {
 });
 
 // ============================================================
-//  ГЛОБАЛЬНЫЙ РЕЙТИНГ ИГРОКОВ (мощь)
+//  ГЛОБАЛЬНЫЕ РЕЙТИНГИ
 // ============================================================
 app.get('/api/leaderboard', (req, res) => {
-  const list = Object.values(users)
-    .map(u => ({
-      id: u.id,
-      firstName: u.firstName,
-      power: heroPower(u),
-      wins: u.wins || 0,
-      losses: u.losses || 0,
-      heroCount: u.heroes.length,
-    }))
-    .sort((a, b) => b.power - a.power)
-    .slice(0, 50)
-    .map((entry, i) => ({ ...entry, rank: i + 1 }));
+  const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+  const leaderboard = buildPowerLeaderboard(users, heroPower, limit);
+  res.json({ leaderboard, mode: 'power' });
+});
 
-  res.json({ leaderboard: list });
+app.get('/api/leaderboard/floors', (req, res) => {
+  const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+  const leaderboard = buildFloorLeaderboard(users, limit);
+  res.json({ leaderboard, mode: 'floors' });
+});
+
+app.get('/api/leaderboard/guilds', (req, res) => {
+  const limit = Math.min(50, Math.max(10, parseInt(req.query.limit, 10) || 30));
+  const leaderboard = buildGuildLeaderboard(guilds, users, heroPower, limit);
+  res.json({ leaderboard, mode: 'guilds' });
 });
 
 // ============================================================

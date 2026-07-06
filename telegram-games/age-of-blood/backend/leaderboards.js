@@ -1,0 +1,88 @@
+/**
+ * Сборка таблиц лидеров (мощь, этажи, PvP, гильдии).
+ */
+
+function defaultMapProgress() {
+  return { forest: 0, desert: -1, winter: -1 };
+}
+
+function mapStagesCleared(mapProgress) {
+  const mp = mapProgress || defaultMapProgress();
+  return Object.values(mp).reduce((sum, v) => sum + Math.max(0, (v ?? -1) + 1), 0);
+}
+
+function floorSortScore(user) {
+  const tower = user.towerFloor || 0;
+  const pve = user.pveTier || 0;
+  const map = mapStagesCleared(user.mapProgress);
+  return tower * 10000 + pve * 100 + map;
+}
+
+function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
+  return Object.values(users)
+    .filter((u) => (u.heroes || []).length > 0)
+    .map((u) => ({
+      id: u.id,
+      firstName: u.firstName || 'Лорд',
+      power: heroPowerFn(u),
+      heroCount: (u.heroes || []).length,
+      wins: u.wins || 0,
+      losses: u.losses || 0,
+    }))
+    .sort((a, b) => b.power - a.power)
+    .slice(0, limit)
+    .map((entry, i) => ({ ...entry, rank: i + 1 }));
+}
+
+function buildFloorLeaderboard(users, limit = 50) {
+  return Object.values(users)
+    .filter((u) => (u.heroes || []).length > 0)
+    .map((u) => {
+      const towerFloor = u.towerFloor || 0;
+      const pveTier = u.pveTier || 0;
+      const mapStages = mapStagesCleared(u.mapProgress);
+      return {
+        id: u.id,
+        firstName: u.firstName || 'Лорд',
+        towerFloor,
+        pveTier,
+        mapStages,
+        score: floorSortScore(u),
+      };
+    })
+    .sort((a, b) => b.score - a.score || b.towerFloor - a.towerFloor)
+    .slice(0, limit)
+    .map((entry, i) => ({ ...entry, rank: i + 1 }));
+}
+
+function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
+  return Object.values(guilds || {})
+    .map((g) => {
+      const memberUsers = (g.members || []).map((id) => users[id]).filter(Boolean);
+      const totalPower = memberUsers.reduce((sum, u) => sum + heroPowerFn(u), 0);
+      const totalDamage = Object.values(g.boss?.damageLog || {}).reduce((s, v) => s + (v || 0), 0);
+      return {
+        id: g.id,
+        name: g.name,
+        icon: g.icon || '🛡️',
+        memberCount: g.members?.length || 0,
+        maxMembers: g.maxMembers || 20,
+        totalPower,
+        avgPower: memberUsers.length ? Math.round(totalPower / memberUsers.length) : 0,
+        bossLevel: g.boss?.level || 1,
+        bossDefeated: g.boss?.defeatedCount || 0,
+        raidDamage: totalDamage,
+      };
+    })
+    .filter((g) => g.memberCount > 0)
+    .sort((a, b) => b.totalPower - a.totalPower || b.bossDefeated - a.bossDefeated || b.memberCount - a.memberCount)
+    .slice(0, limit)
+    .map((entry, i) => ({ ...entry, rank: i + 1 }));
+}
+
+module.exports = {
+  buildPowerLeaderboard,
+  buildFloorLeaderboard,
+  buildGuildLeaderboard,
+  mapStagesCleared,
+};

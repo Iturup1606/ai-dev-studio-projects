@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import { shortenAddress, explorerTxUrl, explorerAddressUrl } from '../utils/solanaWallet';
 import { useSolanaWallet } from '../hooks/useSolanaWallet';
+import { HelpButton, InfoTip } from './InfoTooltip';
 import './Web3TokenPanel.css';
 
 /**
@@ -78,7 +79,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
 
   return (
     <section className="web3-panel" id="profile-web3">
-      <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+      <div className="web3-panel__title-row">
+        <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+        <HelpButton helpId="web3.token" title="Токен BLOOD" />
+      </div>
       <p className="web3-panel__sub">
         {config.tokenName || 'Age of Blood'} ·{' '}
         <span className={`web3-panel__network${isMainnet ? ' web3-panel__network--mainnet' : ''}`}>
@@ -112,7 +116,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
             </button>
           </div>
           <div className="web3-panel__wallet-row">
-            <span className="web3-panel__wallet-label">Кошелёк</span>
+            <span className="web3-panel__wallet-label">
+              Кошелёк
+              <InfoTip helpId="web3.wallet" title="Кошелёк" />
+            </span>
             <a
               className="web3-panel__wallet-addr"
               href={explorerAddressUrl(wallet.walletAddress, network)}

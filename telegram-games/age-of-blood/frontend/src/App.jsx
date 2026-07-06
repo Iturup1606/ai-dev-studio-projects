@@ -11,6 +11,8 @@ import WalletConnectChip from './components/WalletConnectChip';
 import Web3TokenPanel from './components/Web3TokenPanel';
 import PvpSeasonPanel from './components/PvpSeasonPanel';
 import ProgressGoalsPanel from './components/ProgressGoalsPanel';
+import LeaderboardsPanel from './components/LeaderboardsPanel';
+import { HelpButton, InfoTip, useInfo } from './components/InfoTooltip';
 import { computeProgressGoals } from './utils/progressGoals';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META } from './utils/backpackItems';
 import { api, setSessionToken } from './utils/api.js';
@@ -1280,7 +1282,10 @@ function MailModal({ onClose }) {
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px' }}>📬 Почта</h3>
+        <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
+          📬 Почта
+          <InfoTip helpId="tabs.mail" title="Почта" />
+        </h3>
         <div className="mail-list">
           {messages.map((m) => (
             <div key={m.id} className="mail-item">
@@ -1361,11 +1366,17 @@ function buildResourceRows(resources, income = {}, variant = 'panel') {
 }
 
 function ResourceBar({ resources, income, variant = 'panel' }) {
+  const { openInfo } = useInfo();
   const rows = buildResourceRows(resources, income, variant);
   return (
     <div className={`game-res-bar game-res-bar--${variant}`}>
       {rows.map((r) => (
-        <div key={r.id} className="game-res-chip" title={r.derived ? `${r.label} — показатель, не тратится при улучшениях` : r.label}>
+        <button
+          key={r.id}
+          type="button"
+          className="game-res-chip game-res-chip--info"
+          onClick={() => openInfo({ helpId: `resources.${r.id}` })}
+        >
           <span className="game-res-chip__dot" style={{ '--res-color': r.color }} aria-hidden />
           {r.icon ? (
             <span className="game-res-chip__icon-wrap">
@@ -1385,7 +1396,7 @@ function ResourceBar({ resources, income, variant = 'panel' }) {
               <div className="game-res-chip__inc">{fmtIncPerSec(r.inc)}/сек</div>
             )}
           </div>
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -1405,7 +1416,10 @@ function LordStrip({ lord, lordNick, xpPercent, onAvatarClick, compact = false, 
       </button>
       <div className="lord-strip__info">
         <span className="lord-strip__name">{lordNick || 'Лорд'}</span>
-        <span className="lord-strip__level">Уровень {lord.level}</span>
+        <span className="lord-strip__level">
+          Уровень {lord.level}
+          <InfoTip helpId="account.xp" title="Опыт лорда" />
+        </span>
         <div className="lord-strip__xp-track">
           <div className="lord-strip__xp-fill" style={{ width: `${xpPercent}%` }} />
         </div>
@@ -1475,6 +1489,7 @@ function TopPanel({ resources, income, lord, lordNick, expedition, onClaimExpedi
       {expedition.active && (
         <div className={`expedition-strip ${expedition.ready ? 'expedition-ready' : ''}`}>
           <span>🚩 Поход героев</span>
+          <InfoTip helpId="actions.expedition" title="Поход героев" />
           {expedition.ready ? (
             <button className="btn-tiny" onClick={onClaimExpedition}>Забрать награду</button>
           ) : (
@@ -1668,9 +1683,7 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
 
   return (
     <div className="tab-content profile-tab">
-      <TabTitleRow titleImg={TAB_ICONS.profile} title="Профиль Лорда" helpTitle="Профиль — ваш прогресс">
-        <p>Здесь видны реальные бонусы от зданий замка — они уже работают в бою и экономике.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.profile} title="Профиль Лорда" helpId="tabs.profile" />
 
       <div className="profile-rok-hero">
         <div className="profile-rok-banner">
@@ -1694,6 +1707,7 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
           <span className="profile-rok-power-icon">⚡</span>
           <span className="profile-rok-power-val">{fmt(totalPower)}</span>
           <span className="profile-rok-power-label">Мощь</span>
+          <InfoTip helpId="account.power" title="Мощь" />
         </div>
 
         {vip ? (
@@ -1960,12 +1974,7 @@ function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, o
   const body = (
     <>
       {!embedded && (
-        <TabTitleRow titleImg={TAB_ICONS.forge} title="Кузница" helpTitle="Кузница — как это работает">
-          <p>Крафт снаряжения из ресурсов — бонусы действуют на весь отряд в бою.</p>
-          <p>Чем выше уровень Кузницы — тем дешевле крафт.</p>
-          <p><b>Легендарные</b> предметы дают уникальный боевой бонус (один на шмот): крит. урон, скорость атаки, финальный урон или поглощение.</p>
-          <p><b>Амулеты</b> — отдельный раздел: особые боевые способности.</p>
-        </TabTitleRow>
+        <TabTitleRow titleImg={TAB_ICONS.forge} title="Кузница" helpId="tabs.forge" />
       )}
 
       <div className="castle-inner-tabs" style={{ marginBottom: 12 }}>
@@ -2922,7 +2931,7 @@ function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSp
   );
 }
 
-function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpTitle, helpChildren, children }) {
+function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, helpTitle, helpChildren, children }) {
   return (
     <div className={`castle-room${roomKey ? ` castle-room--${roomKey}` : ''}`}>
       <div className="castle-room__bg" style={{ backgroundImage: `url(${bg})` }} aria-hidden />
@@ -2931,7 +2940,7 @@ function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpTitle, help
       <div className="castle-room__content">
         <button type="button" className="castle-room__back" onClick={onBack}>‹ Назад в замок</button>
         {title && (
-          <TabTitleRow titleImg={titleImg} title={title} helpTitle={helpTitle || title}>
+          <TabTitleRow titleImg={titleImg} title={title} helpId={helpId} helpTitle={helpTitle || title}>
             {helpChildren}
           </TabTitleRow>
         )}
@@ -2970,9 +2979,7 @@ function CastleHubTab({
       <HomeHubAtmosphere className="home-hub-atmosphere--tab" />
       <div className="castle-hub-tab__overlay" aria-hidden />
       <div className="castle-hub-tab__content">
-        <TabTitleRow titleImg={TAB_ICONS.castle} title="Замок" helpTitle="Замок — комнаты">
-          <p>Нажми на комнату — откроется отдельный экран с нужным разделом.</p>
-        </TabTitleRow>
+        <TabTitleRow titleImg={TAB_ICONS.castle} title="Замок" helpId="tabs.castle" />
 
         <div className="castle-level-card">
           <div className="castle-level-left">
@@ -3000,6 +3007,7 @@ function CastleHubTab({
         {expedition.active ? (
           <div className={`castle-expedition-bar ${expedition.ready ? 'ced-ready' : ''}`}>
             <span>🚩 Поход героев</span>
+            <InfoTip helpId="actions.expedition" title="Поход героев" />
             {expedition.ready
               ? <button className="btn-tiny" type="button" onClick={onClaimExpedition}>Забрать награду</button>
               : <span className="ced-timer">⏱ {expeditionTimeLeft}</span>}
@@ -3040,28 +3048,11 @@ const CDX_STAT_ICON  = { str:'💪', int:'🧠', sta:'❤️', agi:'🦵', acc:'
 const CDX_STAT_NAME  = { str:'СИЛ', int:'ИНТ', sta:'ВЫН', agi:'ЛВК', acc:'ТЧН' };
 
 // ============================================================
-//  СПРАВКА — кнопка "?" в углу каждой вкладки с контекстной подсказкой
+//  СПРАВКА — единая система подсказок (InfoProvider + tooltips.js)
 // ============================================================
-function HelpButton({ title, children, className = '' }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className={`help-btn ${className}`.trim()} onClick={() => setOpen(true)} aria-label="Помощь">?</button>
-      {open && (
-        <div className="help-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="help-modal" onClick={e => e.stopPropagation()}>
-            <button className="help-modal-close" onClick={() => setOpen(false)}>✕</button>
-            <h3 className="help-modal-title">{title}</h3>
-            <div className="help-modal-body">{children}</div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
 
 // Заголовок вкладки + кнопка справки в одной строке — переиспользуем везде
-function TabTitleRow({ icon, titleImg, title, helpTitle, children }) {
+function TabTitleRow({ icon, titleImg, title, helpId, helpTitle, children }) {
   return (
     <div className="tab-title-row">
       <h2 className="tab-title" style={{ margin: 0 }}>
@@ -3074,7 +3065,7 @@ function TabTitleRow({ icon, titleImg, title, helpTitle, children }) {
         ) : null}
         <span className="tab-title__text">{title}</span>
       </h2>
-      <HelpButton title={helpTitle || title}>{children}</HelpButton>
+      <HelpButton helpId={helpId} title={helpTitle || title}>{children}</HelpButton>
     </div>
   );
 }
@@ -3090,7 +3081,7 @@ const CLASS_SYNERGY = {
   'атакер':    { strength: 'Высокий урон в прямом столкновении',                 pairsWith: ['танк'],                   tip: 'Нуждается в прикрытии, чтобы успеть реализовать урон' },
 };
 
-function CodexDetail({ hero, onClose }) {
+function CodexDetail({ hero, onClose, owned = true }) {
   const rarity     = hero.rarity || 'common';
   const starCount  = RARITY_STARS[rarity] || 3;
   const isLegendary = rarity === 'legendary';
@@ -3164,6 +3155,9 @@ function CodexDetail({ hero, onClose }) {
 
         <div className={`codex-dheader ${isLegendary && phase < 3 ? 'opacity-0' : ''}`}>
           <h3 className="codex-dname">{hero.name}</h3>
+          {!owned && phase >= 3 && (
+            <p className="codex-unowned-hint">Герой не получен — призовите на Алтаре</p>
+          )}
           <div className="codex-dstars">
             {[1,2,3,4,5].map(i => (
               <span
@@ -3254,26 +3248,30 @@ function CodexCard({ hero, onClick, locked = false }) {
   const starCount = RARITY_STARS[rarity] || 3;
   const portrait  = heroCodexPortraitSrc(hero);
   return (
-    <button className={`cdx-card cdx-card-${rarity} ${locked ? 'cdx-card--locked' : ''}`} onClick={() => !locked && onClick(hero)} disabled={locked}>
+    <button
+      type="button"
+      className={`cdx-card cdx-card-${rarity} ${locked ? 'cdx-card--locked' : ''}`}
+      onClick={() => onClick?.(hero)}
+    >
       <div className="cdx-card-img">
-        {locked ? (
-          <span className="cdx-card-locked">???</span>
-        ) : portrait ? (
-          <img src={portrait} alt={hero.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+        {portrait ? (
+          <img
+            className={locked ? 'cdx-card-img__photo--locked' : ''}
+            src={portrait}
+            alt={hero.name}
+            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+          />
         ) : (
           <span className="cdx-card-ph">{hero.element || '⚔️'}</span>
         )}
+        {locked && <span className="cdx-card-locked-overlay" aria-hidden>🔒</span>}
       </div>
       <div className="cdx-card-foot">
-        <p className="cdx-card-name">{locked ? 'Не открыт' : hero.name}</p>
-        {!locked && (
-          <>
-            <div className="cdx-card-stars">
-              {[1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)}
-            </div>
-            {hero.role && <p className="cdx-card-role">{hero.role}</p>}
-          </>
-        )}
+        <p className="cdx-card-name">{hero.name}</p>
+        <div className="cdx-card-stars">
+          {[1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)}
+        </div>
+        {hero.role && <p className="cdx-card-role">{hero.role}</p>}
       </div>
     </button>
   );
@@ -3296,10 +3294,7 @@ function HeroCodex({ ownedTemplateIds = new Set() }) {
     <div className="codex-wrap">
       <div className="codex-title-row">
         <p className="codex-count" style={{margin:0}}>{ownedCount} / {HEROES_CATALOG.length} героев</p>
-        <HelpButton title="Сборник героев">
-          <p>Нажми на карточку героя, чтобы открыть его страницу.</p>
-          <p>Там, рядом с крестиком закрытия — своя кнопка «?» с сильными сторонами героя и подсказкой, с кем ставить его в отряд.</p>
-        </HelpButton>
+        <HelpButton helpId="tabs.codex" title="Сборник героев" />
       </div>
       <div className="codex-filter-row">
         {CODEX_FILTERS.map(f => (
@@ -3317,8 +3312,12 @@ function HeroCodex({ ownedTemplateIds = new Set() }) {
           />
         ))}
       </div>
-      {selected && ownedTemplateIds.has(selected.templateId) && createPortal(
-        <CodexDetail hero={selected} onClose={() => setSelected(null)} />,
+      {selected && createPortal(
+        <CodexDetail
+          hero={selected}
+          owned={ownedTemplateIds.has(selected.templateId)}
+          onClose={() => setSelected(null)}
+        />,
         document.body
       )}
     </div>
@@ -3404,14 +3403,7 @@ function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, su
               <span>{resources?.crystals || 0}</span>
             </div>
           </div>
-          <HelpButton title="Алтарь — призыв героев" className="help-btn--on-dark">
-            <p>Сначала тратятся <b>карты призыва</b>, если их хватит. Иначе — <b>алмазы</b>.</p>
-            <p>×10 выгоднее: 900 алмазов вместо 1000 за десять попыток.</p>
-            <p>Дубликат героя идёт в рюкзак — слей карты на странице героя, чтобы поднять звезду.</p>
-            <p><b>Шансы за один призыв:</b></p>
-            <p>🔴 Легендарный — 3%<br/>🟣 Эпический — 15%<br/>🔵 Редкий — 27%<br/>⚪ Обычный — 55%</p>
-            <p>Каждые <b>{SUMMON_PITY_MAX}</b> призывов — гарантированный легендарный герой.</p>
-          </HelpButton>
+          <HelpButton helpId="tabs.altar" title="Алтарь — призыв героев" className="help-btn--on-dark" />
         </div>
 
         <div className="altar-tabs altar-tabs--compact">
@@ -3478,11 +3470,12 @@ function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, su
 const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };
 const STAT_COLOR = { str: '#e05555', int: '#7b7bff', sta: '#55b855', agi: '#e0b040', acc: '#40c0e0' };
 
-function StatBar({ label, value, max, color }) {
+function StatBar({ label, value, max, color, statKey }) {
   const pct = Math.min(100, Math.round((value / max) * 100));
   return (
     <div className="stat-bar-row">
       <span className="stat-bar-label">{label}</span>
+      {statKey && <InfoTip helpId={`hero.stat.${statKey}`} title={label} />}
       <div className="stat-bar-track">
         <div className="stat-bar-fill" style={{ width: `${pct}%`, background: color }} />
       </div>
@@ -3766,11 +3759,7 @@ function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
 
   return (
     <div className="tab-content chest-tab">
-      <TabTitleRow titleImg={TAB_ICONS.shop} title="Сундук" helpTitle="Сундуки — откуда берутся">
-        <p>Сундуки выпадают за победы на этажах в разделе <b>Арена → Монстры</b>.</p>
-        <p>Первое прохождение этажа гарантирует сундук; боссы дают золотые.</p>
-        <p>Содержимое растёт вместе с твоим прогрессом — открывать поздно не страшно.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.shop} title="Сундук" helpId="tabs.chest" />
 
       {totalChests === 0 && (
         <div className="chest-empty">
@@ -3799,7 +3788,10 @@ function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
                 )}
               </span>
               <div className="chest-card__info">
-                <p className="chest-card__name">{meta.name || t.id}</p>
+                <p className="chest-card__name">
+                  {meta.name || t.id}
+                  <InfoTip helpId={`chest.${t.id}`} title={meta.name || t.id} />
+                </p>
                 <p className="chest-card__desc">{t.desc}</p>
               </div>
               <div className="chest-card__actions">
@@ -3839,7 +3831,10 @@ function BackpackModal({ backpack, onClose, onDestroy }) {
     <div className="help-modal-overlay" onClick={onClose}>
       <div className="help-modal" style={{maxWidth:380, maxHeight:'80vh', overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
         <button className="help-modal-close" onClick={onClose}>✕</button>
-        <h3 className="help-modal-title">🃏 Карты героев</h3>
+        <h3 className="help-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          🃏 Карты героев
+          <InfoTip helpId="hero.cards" title="Карты героев" />
+        </h3>
         <p className="amulet-slots-count">Дубликаты для слияния: {slotsUsed}</p>
 
         {entries.length === 0 && <p className="empty-text">Нет карт — дубликаты героев появятся после призыва</p>}
@@ -3928,14 +3923,15 @@ function CodexHeroSlot({ hero, onClick, selected, disabled }) {
   );
 }
 
-// Карточка героя во вкладке «Герои» — тот же CodexCard, что в сборнике у Алтаря
-function RosterCodexCard({ hero, onClick }) {
-  return <CodexCard hero={ownedHeroForCodex(hero)} onClick={() => onClick?.()} />;
-}
-
 function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources, tutorialPickHero = false }) {
   const [active, setActive] = useState(null);
+  const [previewHero, setPreviewHero] = useState(null);
   const [showBackpack, setShowBackpack] = useState(false);
+  const ownedByTemplate = useMemo(() => {
+    const map = new Map();
+    (heroes || []).forEach((h) => map.set(h.templateId, h));
+    return map;
+  }, [heroes]);
   const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
   const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
   const hero = heroes.find(h => h.uid === active);
@@ -4006,11 +4002,11 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
           {/* ── Характеристики с полосками ── */}
           <h4 className="section-title">Характеристики</h4>
           <div className="stats-bars">
-            <StatBar label="СИЛ" value={hero.stats?.str ?? (baseStats?.str ?? 0)} max={STAT_MAX.str} color={STAT_COLOR.str} />
-            <StatBar label="ИНТ" value={hero.stats?.int ?? (baseStats?.int ?? 0)} max={STAT_MAX.int} color={STAT_COLOR.int} />
-            <StatBar label="ВЫН" value={hero.stats?.sta ?? (baseStats?.sta ?? 0)} max={STAT_MAX.sta} color={STAT_COLOR.sta} />
-            <StatBar label="ЛВК" value={hero.stats?.agi ?? (baseStats?.agi ?? 0)} max={STAT_MAX.agi} color={STAT_COLOR.agi} />
-            <StatBar label="ТЧН" value={hero.stats?.acc ?? (baseStats?.acc ?? 0)} max={STAT_MAX.acc} color={STAT_COLOR.acc} />
+            <StatBar label="СИЛ" statKey="str" value={hero.stats?.str ?? (baseStats?.str ?? 0)} max={STAT_MAX.str} color={STAT_COLOR.str} />
+            <StatBar label="ИНТ" statKey="int" value={hero.stats?.int ?? (baseStats?.int ?? 0)} max={STAT_MAX.int} color={STAT_COLOR.int} />
+            <StatBar label="ВЫН" statKey="sta" value={hero.stats?.sta ?? (baseStats?.sta ?? 0)} max={STAT_MAX.sta} color={STAT_COLOR.sta} />
+            <StatBar label="ЛВК" statKey="agi" value={hero.stats?.agi ?? (baseStats?.agi ?? 0)} max={STAT_MAX.agi} color={STAT_COLOR.agi} />
+            <StatBar label="ТЧН" statKey="acc" value={hero.stats?.acc ?? (baseStats?.acc ?? 0)} max={STAT_MAX.acc} color={STAT_COLOR.acc} />
           </div>
 
           {/* ── Экспертиза: очки поверх уровня, распределяются вручную ── */}
@@ -4051,11 +4047,7 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
         <header className="heroes-codex-screen__header">
           <h1 className="heroes-codex-screen__title">Герои</h1>
           <div className="heroes-codex-screen__actions">
-            <HelpButton title="Прокачка героя">
-              <p><b>Уровень</b> — за золото, до 50.</p>
-              <p><b>Звёзды</b> — слей карты из рюкзака.</p>
-              <p><b>Экспертиза</b> — очки поверх уровня.</p>
-            </HelpButton>
+            <HelpButton helpId="tabs.heroes" title="Прокачка героя" />
             <button
               type="button"
               className="heroes-codex-screen__backpack"
@@ -4073,16 +4065,28 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
           />
         )}
         <div className="codex-wrap heroes-codex-screen__catalog">
-          <p className="codex-count">{heroes.length} {heroes.length === 1 ? 'герой' : heroes.length < 5 ? 'героя' : 'героев'}</p>
+          <p className="codex-count">{heroes.length} / {HEROES_CATALOG.length} героев</p>
           <div className="codex-grid">
-          {heroes.length === 0 && (
-            <p className="heroes-codex-screen__empty">Призовите героев у Алтаря в Замке</p>
-          )}
-          {heroes.map((h) => (
-            <RosterCodexCard key={h.uid} hero={h} onClick={() => setActive(h.uid)} />
-          ))}
+          {HEROES_CATALOG.map((catalogHero) => {
+            const owned = ownedByTemplate.get(catalogHero.templateId);
+            return (
+              <CodexCard
+                key={catalogHero.id}
+                hero={owned ? ownedHeroForCodex(owned) : catalogHero}
+                locked={!owned}
+                onClick={() => {
+                  if (owned) setActive(owned.uid);
+                  else setPreviewHero(catalogHero);
+                }}
+              />
+            );
+          })}
           </div>
         </div>
+        {previewHero && createPortal(
+          <CodexDetail hero={previewHero} owned={false} onClose={() => setPreviewHero(null)} />,
+          document.body
+        )}
       </div>
     </div>
   );
@@ -4406,10 +4410,7 @@ function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResul
 
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.battle} title="Арена" helpTitle="Монстры и PvP">
-        <p><b>Монстры</b> — сражайся на этажах подземелья. Чем выше этаж, тем сильнее враги.</p>
-        <p><b>Арена PvP</b> — лимит 12 попыток, восстанавливается по 1 за 5 минут.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.battle} title="Арена" helpId="tabs.arena" />
 
       {!battleResult && !wavesResult ? (
         <>
@@ -4538,6 +4539,7 @@ function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResul
               {arenaEnergy !== undefined && (
                 <div className="arena-energy-row">
                   <span className="arena-energy-label">⚡ Энергия арены: {arenaEnergy}/{arenaEnergyMax}</span>
+                  <InfoTip helpId="resources.energy" title="Энергия арены" />
                   {arenaEnergy < arenaEnergyMax && msUntilNextArenaEnergy > 0 && (
                     <span className="arena-energy-timer">+1 через {Math.ceil(msUntilNextArenaEnergy/60000)} мин</span>
                   )}
@@ -4767,10 +4769,7 @@ function TowerTab({ heroes, userId, towerFloor, onFight, towerResult, onResetRes
 
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.tower} title="Этажи" helpTitle="Этажи — как это работает">
-        <p>Бесконечная лестница монстров — чем выше этаж, тем сильнее враги.</p>
-        <p>Новый этаж даёт алмазы (боссы на каждом 10-м — больше). Старые этажи можно перепроходить на ресурсы.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.tower} title="Этажи" helpId="tabs.tower" />
 
       <div className="battle-floor-banner battle-floor-banner--tower">
         <span className="battle-floor-banner__icon-wrap">
@@ -4893,10 +4892,7 @@ function WorldMapTab({ mapProgress, onEnterWorld, onBattle, mapBattleResult, map
 
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.map} title="Карта мира" helpTitle="Карта мира — как это работает">
-        <p>3 мира по 10 этажей, боссы на 10-м этаже каждого мира.</p>
-        <p>Победа над боссом мира даёт осколки конкретного героя — собери нужное количество и получи его бесплатно, без доната.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.map} title="Карта мира" helpId="tabs.map" />
       <p className="altar-desc">Сразись с врагами и открой новые земли Эрадона</p>
       <div className="world-cards">
         {WORLDS.map((w, i) => {
@@ -4971,10 +4967,7 @@ function TerritoryTimer({ claimedAt, rate }) {
 function TerritoryTab({ territory, territorySlots, onAttack, onCollect, onRelease, onExpand, resources }) {
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.mines} title="Территория" helpTitle="Территория — как это работает">
-        <p>Захвати участок победой над Стражем — он начинает приносить ресурс каждый час (до 8 часов накопления).</p>
-        <p>Алмазы тут не фармятся — только золото, дерево, камень. Расширяй территорию за золото, до 6 участков на тип.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.mines} title="Территория" helpId="tabs.territory" />
       <p className="altar-desc">Захвати участки — они приносят ресурсы каждый час. Алмазы здесь не фармятся.</p>
 
       {TERRITORY_TYPES_UI.map(type => {
@@ -5173,10 +5166,7 @@ function ShopTab({ userId, resources, onBuy, localBonus, onUserUpdate, vip }) {
 
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.shop} title="Магазин" helpTitle="Магазин — как это работает">
-        <p>Покупка алмазов увеличивает VIP-прогресс — постоянный бонус к доходу и урону, не разовый.</p>
-        <p>Колесо Фортуны — 1 бесплатный спин раз в 20 часов, платный за алмазы без лимита.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.shop} title="Магазин" helpId="tabs.shop" />
       <div className="shop-balance">
         <span>🪙 {fmt(displayRes.gold)}</span>
         <span>💎 {fmt(displayRes.crystals)}</span>
@@ -5225,35 +5215,7 @@ function ShopTab({ userId, resources, onBuy, localBonus, onUserUpdate, vip }) {
 // ============================================================
 //  РЕЙТИНГ
 // ============================================================
-function GlobalLeaderboard({ userId }) {
-  const [list, setList] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    api('/api/leaderboard').then(d => setList(d.leaderboard)).catch(e => setError(normalizeAppError(e)));
-  }, []);
-
-  if (error) return <p className="sheet-error">{error}</p>;
-  if (!list) return <p className="empty-text">Загрузка…</p>;
-
-  return (
-    <div className="leaderboard-list">
-      {list.length === 0 && <p className="empty-text">Пока нет игроков в рейтинге</p>}
-      {list.map(p => (
-        <div key={p.id} className={`leaderboard-row ${p.id === userId ? 'leaderboard-row-me' : ''}`}>
-          <span className={`leaderboard-rank ${p.rank<=3?'leaderboard-rank-top':''}`}>
-            {p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : p.rank === 3 ? '🥉' : `#${p.rank}`}
-          </span>
-          <span className="leaderboard-name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-          <span className="leaderboard-power">⚡ {fmt(p.power)}</span>
-          <span className="leaderboard-wl">{p.wins}П / {p.losses}Пор</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapProgress, season, onUserUpdate }) {
+function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapProgress, season, guildId, towerFloor, pveTier, onUserUpdate }) {
   const totalStages = Object.values(mapProgress).reduce((s, v) => s + Math.max(0, v + 1), 0);
   const winRate     = wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0;
 
@@ -5270,10 +5232,7 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
 
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.rating} title="Рейтинг" helpTitle="Рейтинг — что означают цифры">
-        <p>Мощь считается из статов героев + бонус от надетого снаряжения.</p>
-        <p>Проценты в «Бонусах замка» — реальные, они уже применяются в бою и экономике, не просто для вида.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.rating} title="Рейтинг" helpId="tabs.rating" />
 
       <div className="rating-hero-banner">
         <div className="rating-avatar"><NavIcon src={LORD_EMBLEM} alt="" className="rating-avatar__icon" /></div>
@@ -5297,8 +5256,15 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
 
       <PvpSeasonPanel season={season} userId={userId} fmt={fmt} onUserUpdate={onUserUpdate} />
 
-      <h3 className="section-title">🥇 Глобальный рейтинг</h3>
-      <GlobalLeaderboard userId={userId} />
+      <LeaderboardsPanel
+        userId={userId}
+        fmt={fmt}
+        myPower={power}
+        myTower={towerFloor ?? 0}
+        myPve={pveTier ?? 0}
+        myArenaRating={season?.arenaRating}
+        myGuildId={guildId}
+      />
 
       <div className="rating-progress-section" style={{marginTop:16}}>
         <h3 className="section-title">📈 Прогресс мира</h3>
@@ -5376,10 +5342,7 @@ function GuildBrowser({ userId, onGuildJoined }) {
 
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.guild} title="Гильдии" helpTitle="Гильдии — как это работает">
-        <p>Гильд-босс — один общий пул HP на всю гильдию, а не у каждого свой.</p>
-        <p>Победа даёт награду сразу всем участникам, независимо от того, кто нанёс больше урона.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.guild} title="Гильдии" helpId="tabs.guild" />
       <p className="altar-desc">Объединяйся с другими Лордами и бей общего босса подземелья</p>
 
       {error && <p className="sheet-error">{error}</p>}
@@ -5605,9 +5568,7 @@ function formatDailyQuestReward(reward) {
 function EventsTab({ quests, onClaim, claimingId }) {
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.events} title="Ежедневные задания" helpTitle="Задания">
-        <p>Список обновляется каждый день. Выполняй условия и забирай награду — золото и алмазы.</p>
-      </TabTitleRow>
+      <TabTitleRow titleImg={TAB_ICONS.events} title="Ежедневные задания" helpId="tabs.events" />
       <div className="quest-list">
         {quests.map((q, idx) => (
           <div
@@ -5960,12 +5921,20 @@ const DAILY_REWARDS_UI = [
 ];
 
 function DailyLoginModal({ streak, onClaim, onClose }) {
+  const canClaim = streak >= 2;
   return (
-    <div className="sheet-overlay" onClick={onClose}>
+    <div className="sheet-overlay daily-login-overlay" onClick={onClose}>
       <div className="sheet daily-modal" onClick={e => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <h3 className="daily-title">🎁 Ежедневный вход</h3>
-        <p className="sheet-desc" style={{textAlign:'center'}}>Заходи каждый день — награда растёт всю неделю!</p>
+        <h3 className="daily-title daily-title--with-tip">
+          <span>🎁 Ежедневный вход</span>
+          <InfoTip helpId="actions.daily_login" title="Ежедневный вход" />
+        </h3>
+        <p className="sheet-desc" style={{textAlign:'center'}}>
+          {canClaim
+            ? 'Заходи каждый день — награда растёт всю неделю!'
+            : 'Сегодня первый день — награда откроется завтра.'}
+        </p>
         <div className="daily-grid">
           {DAILY_REWARDS_UI.map(d => {
             const isToday = d.day === streak;
@@ -5980,7 +5949,11 @@ function DailyLoginModal({ streak, onClaim, onClose }) {
             );
           })}
         </div>
-        <button className="btn btn-gold" onClick={onClaim}>Забрать награду за день {streak}</button>
+        {canClaim ? (
+          <button type="button" className="btn btn-gold" onClick={onClaim}>Забрать награду за день {streak}</button>
+        ) : (
+          <button type="button" className="btn btn-gold" onClick={onClose}>Понятно</button>
+        )}
       </div>
     </div>
   );
@@ -6013,6 +5986,13 @@ function OfflineIncomeModal({ offline, onClose }) {
 }
 
 const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
+
+function canShowDailyLogin(user, showTutorial) {
+  if (!user || user.dailyClaimedToday) return false;
+  if (showTutorial) return false;
+  if ((user.loginStreak || 0) < 2) return false;
+  return true;
+}
 
 export default function App() {
   const [user, setUser]             = useState(null);
@@ -6106,8 +6086,7 @@ export default function App() {
       if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
       if (data.starterPulls) setStarterPulls(data.starterPulls);
       if (data.offline) setOfflineIncome(data.offline);
-      if (data.user && !data.user.dailyClaimedToday && !data.starterPulls) {
-        // не показываем дневной вход поверх стартовых героев — подождём пока их закроют
+      if (data.user && canShowDailyLogin(data.user, (data.user.tutorialStep ?? -1) >= 0 && (data.user.tutorialStep ?? -1) < TUTORIAL_STEPS.length) && !data.starterPulls) {
         setShowDaily(true);
       }
     } catch (e) {
@@ -6116,6 +6095,18 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => { loadUser(); }, [loadUser]);
+
+  useEffect(() => {
+    if (showTutorial) setShowDaily(false);
+  }, [showTutorial]);
+
+  const prevShowTutorialRef = useRef(false);
+  useEffect(() => {
+    if (prevShowTutorialRef.current && !showTutorial && user && canShowDailyLogin(user, false) && !starterPulls && !offlineIncome) {
+      setShowDaily(true);
+    }
+    prevShowTutorialRef.current = !!showTutorial;
+  }, [showTutorial, user, starterPulls, offlineIncome]);
 
   useEffect(() => {
     if (!showTutorial) return;
@@ -6576,7 +6567,7 @@ export default function App() {
         onNavigate={navigate}
         onNavigateTo={navigateTo}
         progressGoals={progressGoals}
-        onDailyClaimOpen={() => setShowDaily(true)}
+        onDailyClaimOpen={() => { if (canShowDailyLogin(user, showTutorial)) setShowDaily(true); }}
         lordLevel={lord.level}
         lordNick={lordNick}
         lord={lord}
@@ -6616,7 +6607,7 @@ export default function App() {
           bg={castleRoomBg('forge')}
           roomKey="forge"
           onBack={backToHub}
-          helpTitle="Кузница — снаряжение"
+          helpId="tabs.forge"
         >
           <p className="castle-room__hint">Выбери предмет на столе кузнеца — скрафтай или надень.</p>
           <ForgeTab
@@ -6638,7 +6629,7 @@ export default function App() {
       );
     } else if (castleSubView === 'upgrades') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title="Улучшения" bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpTitle="Улучшения">
+        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title="Улучшения" bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpId="tabs.upgrades">
           <p className="castle-room__hint">Качай здания — каждое даёт постоянный бонус.</p>
           {user.constructionQueue?.type === 'castle' && (
             <QueueTimer finishAt={user.constructionQueue.finishAt} label="Прокачка Замка" onSpeedup={async () => {
@@ -6663,13 +6654,13 @@ export default function App() {
       );
     } else if (castleSubView === 'display') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.display} title="Витрина" bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} helpTitle="Витрина героев">
+        <CastleRoomShell titleImg={TAB_ICONS.display} title="Витрина" bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} helpId="tabs.display">
           <CastleDisplaySection heroes={user.heroes} displaySlots={displaySlots} onAssign={(slotId, heroUid) => setDisplaySlots(prev => ({ ...prev, [slotId]: heroUid }))} castleLevel={user.castleLevel} />
         </CastleRoomShell>
       );
     } else if (castleSubView === 'institute') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.institute} title="Институт" bg={castleRoomBg('institute')} roomKey="institute" onBack={backToHub} helpTitle="Институт">
+        <CastleRoomShell titleImg={TAB_ICONS.institute} title="Институт" bg={castleRoomBg('institute')} roomKey="institute" onBack={backToHub} helpId="tabs.institute">
           <InstituteSection userId={userId} resources={displayResources} onUserUpdate={setUser} researchQueue={user.researchQueue} onSpeedupResearch={async () => {
             try { const data = await api('/api/research/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
           }} onGoCastleUpgrade={goToCastleUpgrade} />
@@ -6788,7 +6779,8 @@ export default function App() {
   } else if (activeTab === 'rating') {
     content = <RatingTab userId={userId} lordNick={lordNick} lord={lord} wins={winsDisplay} losses={lossesDisplay}
                 power={power} heroes={user.heroes} mapProgress={mapProgress}
-                season={user.season} onUserUpdate={setUser} />;
+                season={user.season} guildId={user.guildId} towerFloor={user.towerFloor} pveTier={user.pveTier}
+                onUserUpdate={setUser} />;
   } else if (activeTab === 'mines') {
     content = <TerritoryTab territory={user.territory} territorySlots={user.territorySlots}
                 onAttack={territoryAttack} onCollect={territoryCollect} onRelease={territoryRelease}
@@ -6812,14 +6804,14 @@ export default function App() {
       </div>
 
       {starterPulls && (
-        <WelcomeTicketsModal pulls={starterPulls} onDone={() => { setStarterPulls(null); if (!user.dailyClaimedToday) setShowDaily(true); }} />
+        <WelcomeTicketsModal pulls={starterPulls} onDone={() => { setStarterPulls(null); }} />
       )}
 
       {!starterPulls && offlineIncome && (
         <OfflineIncomeModal offline={offlineIncome} onClose={() => setOfflineIncome(null)} />
       )}
 
-      {!starterPulls && !offlineIncome && showDaily && user && !user.dailyClaimedToday && (
+      {!starterPulls && !offlineIncome && showDaily && user && canShowDailyLogin(user, showTutorial) && (
         <DailyLoginModal streak={user.loginStreak || 1} onClaim={handleDailyClaim} onClose={() => setShowDaily(false)} />
       )}
 
