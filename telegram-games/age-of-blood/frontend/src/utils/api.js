@@ -8,6 +8,13 @@ export const API_URL = import.meta.env.PROD
 
 const SESSION_KEY = 'aob_session';
 
+let initHandler = null;
+
+/** Регистрирует колбэк для повторной инициализации при USER_NOT_INITIALIZED. */
+export function setApiInitHandler(fn) {
+  initHandler = typeof fn === 'function' ? fn : null;
+}
+
 export function getSessionToken() {
   try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
 }
@@ -22,8 +29,9 @@ export function setSessionToken(token) {
 /**
  * @param {string} path — путь с префиксом /api/...
  * @param {object} [body] — если передан, отправляется POST с JSON-телом
+ * @param {{ _initRetried?: boolean }} [opts]
  */
-export async function api(path, body) {
+export async function api(path, body, opts = {}) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
   const headers = { 'Content-Type': 'application/json' };
   const session = getSessionToken();
@@ -56,9 +64,22 @@ export async function api(path, body) {
   }
 
   if (!res.ok) {
+    const needsInit =
+      data?.code === 'USER_NOT_INITIALIZED' &&
+      initHandler &&
+      !opts._initRetried &&
+      endpoint !== '/api/init';
+
+    if (needsInit) {
+      await initHandler();
+      return api(path, body, { ...opts, _initRetried: true });
+    }
+
     const msg =
       res.status === 404 && data?.error === 'API route not found'
         ? `API 404: ${data.path || endpoint}`
+        : res.status === 404 && data?.code === 'USER_NOT_INITIALIZED'
+        ? `Профиль не загружен — подождите инициализацию (${endpoint})`
         : res.status === 404 && data?.error === 'not found'
         ? `Игрок не найден — обновите страницу (${endpoint})`
         : (data.error || `Ошибка запроса (${res.status}) — ${endpoint}`);
@@ -66,6 +87,7 @@ export async function api(path, body) {
     err.meta = data;
     err.status = res.status;
     err.endpoint = endpoint;
+    err.code = data?.code;
     throw err;
   }
 

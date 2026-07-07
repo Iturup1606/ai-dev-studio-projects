@@ -1,0 +1,246 @@
+/**
+ * Crafting materials, boss chests, loot tables, and material recipes.
+ * Single source of truth for server; exposed via GET /api/craft/config.
+ */
+
+const MATERIALS = {
+  iron_ore: {
+    id: 'iron_ore',
+    name: 'Железная руда',
+    rarity: 'common',
+    icon: '⛏️',
+    description: 'Сырая руда из шахт. Основа кузнечного дела.',
+    stackable: true,
+  },
+  wood: {
+    id: 'wood_mat',
+    name: 'Древесина',
+    rarity: 'common',
+    icon: '🪵',
+    description: 'Прочная древесина для рукояти и обвязки.',
+    stackable: true,
+  },
+  stone_dust: {
+    id: 'stone_dust',
+    name: 'Каменная пыль',
+    rarity: 'common',
+    icon: '🪨',
+    description: 'Измельчённый камень для заточки и укрепления.',
+    stackable: true,
+  },
+  beast_leather: {
+    id: 'beast_leather',
+    name: 'Кожа зверя',
+    rarity: 'common',
+    icon: '🦴',
+    description: 'Шкура поверженного зверя. Гибкая и прочная.',
+    stackable: true,
+  },
+  silver_shard: {
+    id: 'silver_shard',
+    name: 'Серебряный осколок',
+    rarity: 'rare',
+    icon: '🪙',
+    description: 'Осколок серебра, пропитанный лунным светом.',
+    stackable: true,
+  },
+  blood_crystal: {
+    id: 'blood_crystal',
+    name: 'Кровавый кристалл',
+    rarity: 'rare',
+    icon: '🔴',
+    description: 'Кристалл, выросший в сердце побеждённого врага.',
+    stackable: true,
+  },
+  rune_shard: {
+    id: 'rune_shard',
+    name: 'Осколок руны',
+    rarity: 'rare',
+    icon: '📜',
+    description: 'Фрагмент древней руны с остаточной магией.',
+    stackable: true,
+  },
+  magic_essence: {
+    id: 'magic_essence',
+    name: 'Магическая эссенция',
+    rarity: 'rare',
+    icon: '✨',
+    description: 'Концентрированная магическая субстанция.',
+    stackable: true,
+  },
+  boss_heart: {
+    id: 'boss_heart',
+    name: 'Сердце босса',
+    rarity: 'epic',
+    icon: '❤️‍🔥',
+    description: 'Пульсирующее сердце поверженного повелителя.',
+    stackable: true,
+  },
+  ancient_seal: {
+    id: 'ancient_seal',
+    name: 'Древняя печать',
+    rarity: 'epic',
+    icon: '🔏',
+    description: 'Печать забытой эпохи, хранящая силу предков.',
+    stackable: true,
+  },
+  dragon_shard: {
+    id: 'dragon_shard',
+    name: 'Осколок дракона',
+    rarity: 'epic',
+    icon: '🐉',
+    description: 'Осколок чешуи древнего дракона.',
+    stackable: true,
+  },
+  dark_relic: {
+    id: 'dark_relic',
+    name: 'Тёмная реликвия',
+    rarity: 'epic',
+    icon: '🗝️',
+    description: 'Артефакт из теней, пропитанный тёмной силой.',
+    stackable: true,
+  },
+};
+
+// Fix wood id - user spec says id: wood but we have wood as resource. Use wood_mat as key... 
+// User said id: wood for material. I'll use 'wood' as material key but it's separate from resource wood.
+// Rename material key to match user spec exactly.
+const MATERIAL_KEYS = [
+  'iron_ore', 'wood', 'stone_dust', 'beast_leather',
+  'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
+  'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
+];
+
+// Fix wood material id field
+MATERIALS.wood = {
+  id: 'wood',
+  name: 'Древесина',
+  rarity: 'common',
+  icon: '🪵',
+  description: 'Прочная древесина для рукояти и обвязки.',
+  stackable: true,
+};
+delete MATERIALS.wood_mat;
+
+const MATERIALS_BY_RARITY = {
+  common: ['iron_ore', 'wood', 'stone_dust', 'beast_leather'],
+  rare: ['silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence'],
+  epic: ['boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic'],
+};
+
+const BOSS_CHEST_TYPES = {
+  boss_common_chest: {
+    id: 'boss_common_chest',
+    name: 'Обычный сундук босса',
+    icon: '📦',
+    dropCount: { min: 2, max: 4 },
+    rarityWeights: { common: 0.85, rare: 0.13, epic: 0.02 },
+  },
+  boss_rare_chest: {
+    id: 'boss_rare_chest',
+    name: 'Редкий сундук босса',
+    icon: '💎',
+    dropCount: { min: 3, max: 5 },
+    rarityWeights: { common: 0.45, rare: 0.48, epic: 0.07 },
+  },
+  boss_epic_chest: {
+    id: 'boss_epic_chest',
+    name: 'Эпический сундук босса',
+    icon: '👑',
+    dropCount: { min: 4, max: 7 },
+    rarityWeights: { common: 0.10, rare: 0.55, epic: 0.35 },
+  },
+};
+
+/** Which boss chest type drops after victory (configurable per boss tier). */
+const BOSS_DROP_RATES = {
+  normal: { boss_common_chest: 0.70, boss_rare_chest: 0.25, boss_epic_chest: 0.05 },
+  enhanced: { boss_common_chest: 0.40, boss_rare_chest: 0.45, boss_epic_chest: 0.15 },
+  world: { boss_common_chest: 0.20, boss_rare_chest: 0.50, boss_epic_chest: 0.30 },
+};
+
+const MATERIAL_CRAFT_RECIPES = [
+  {
+    id: 'iron_sword',
+    name: 'Железный меч',
+    icon: '⚔️',
+    rarity: 'common',
+    description: 'Простой, но надёжный клинок кузнеца.',
+    outputType: 'equip',
+    outputId: 'iron_sword',
+    cost: { iron_ore: 10, wood: 5 },
+  },
+  {
+    id: 'blood_amulet',
+    name: 'Амулет крови',
+    icon: '🩸',
+    rarity: 'rare',
+    description: 'Амулет, питающийся кровью врагов.',
+    outputType: 'crafted',
+    outputId: 'blood_amulet',
+    cost: { blood_crystal: 3, magic_essence: 5, silver_shard: 2 },
+  },
+  {
+    id: 'hero_seal',
+    name: 'Печать героя',
+    icon: '🏅',
+    rarity: 'epic',
+    description: 'Древняя печать, усиливающая дух воина.',
+    outputType: 'crafted',
+    outputId: 'hero_seal',
+    cost: { rune_shard: 5, ancient_seal: 1, magic_essence: 3 },
+  },
+];
+
+const CRAFTED_ITEMS = {
+  blood_amulet: {
+    id: 'blood_amulet',
+    name: 'Амулет крови',
+    icon: '🩸',
+    rarity: 'rare',
+    description: 'Усиливает жизненную силу героя.',
+  },
+  hero_seal: {
+    id: 'hero_seal',
+    name: 'Печать героя',
+    icon: '🏅',
+    rarity: 'epic',
+    description: 'Символ великих подвигов.',
+  },
+};
+
+const RARITY_COLORS = {
+  common: '#9aa3ad',
+  rare: '#5aa7e0',
+  epic: '#f6cd5f',
+};
+
+function defaultMaterialsMap() {
+  const out = {};
+  for (const k of MATERIAL_KEYS) out[k] = 0;
+  return out;
+}
+
+function publicCraftConfig() {
+  return {
+    materials: MATERIALS,
+    bossChests: BOSS_CHEST_TYPES,
+    bossDropRates: BOSS_DROP_RATES,
+    recipes: MATERIAL_CRAFT_RECIPES,
+    craftedItems: CRAFTED_ITEMS,
+    rarityColors: RARITY_COLORS,
+  };
+}
+
+module.exports = {
+  MATERIALS,
+  MATERIAL_KEYS,
+  MATERIALS_BY_RARITY,
+  BOSS_CHEST_TYPES,
+  BOSS_DROP_RATES,
+  MATERIAL_CRAFT_RECIPES,
+  CRAFTED_ITEMS,
+  RARITY_COLORS,
+  defaultMaterialsMap,
+  publicCraftConfig,
+};

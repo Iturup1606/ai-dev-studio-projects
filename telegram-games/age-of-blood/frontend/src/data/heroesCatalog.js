@@ -46,7 +46,7 @@ export const HEROES_CATALOG = [
   {
     id: 1,
     templateId: 'bronislav',
-    name: 'Бронислав Щит',
+    name: 'Грим Щитоносец',
     rarity: 'blue',
     class: 'танк',
     element: '⛰️', elementLabel: 'Земля',
@@ -64,7 +64,7 @@ export const HEROES_CATALOG = [
   {
     id: 2,
     templateId: 'zhdan',
-    name: 'Ждан Лучник',
+    name: 'Эйрон Лучник',
     rarity: 'blue',
     class: 'лучник',
     element: '🍃', elementLabel: 'Воздух',
@@ -82,7 +82,7 @@ export const HEROES_CATALOG = [
   {
     id: 3,
     templateId: 'istoma',
-    name: 'Истома Целитель',
+    name: 'Сестра Эйра',
     rarity: 'blue',
     class: 'универсал',
     element: '💧', elementLabel: 'Вода',
@@ -101,7 +101,7 @@ export const HEROES_CATALOG = [
   {
     id: 4,
     templateId: 'ogneslav',
-    name: 'Огнеслав Всадник',
+    name: 'Пламенный Всадник',
     rarity: 'purple',
     class: 'конница',
     element: '🔥', elementLabel: 'Огонь',
@@ -119,7 +119,7 @@ export const HEROES_CATALOG = [
   {
     id: 5,
     templateId: 'mlada',
-    name: 'Млада Пламень',
+    name: 'Астра Пламя',
     rarity: 'purple',
     class: 'маг',
     element: '🌙', elementLabel: 'Луна',
@@ -137,7 +137,7 @@ export const HEROES_CATALOG = [
   {
     id: 6,
     templateId: 'zvenislava',
-    name: 'Звенислава Стрела',
+    name: 'Элира Стрела',
     rarity: 'purple',
     class: 'лучник',
     element: '🍃', elementLabel: 'Природа',
@@ -155,7 +155,7 @@ export const HEROES_CATALOG = [
   {
     id: 7,
     templateId: 'vseslav',
-    name: 'Всеслав Тень',
+    name: 'Ноктис Тень',
     rarity: 'purple',
     class: 'универсал',
     element: '🌑', elementLabel: 'Тьма',
@@ -174,7 +174,7 @@ export const HEROES_CATALOG = [
   {
     id: 8,
     templateId: 'svetozar',
-    name: 'Серафина Свет',
+    name: 'Аэлиана',
     rarity: 'gold',
     class: 'маг',
     element: '✨', elementLabel: 'Свет',
@@ -192,7 +192,7 @@ export const HEROES_CATALOG = [
   {
     id: 9,
     templateId: 'yaroslav',
-    name: 'Ярослав Гром',
+    name: 'Торвуд Буревой',
     rarity: 'gold',
     class: 'конница',
     element: '⚡', elementLabel: 'Гроза',
@@ -210,7 +210,7 @@ export const HEROES_CATALOG = [
   {
     id: 10,
     templateId: 'miroslava',
-    name: 'Малазар Демон',
+    name: 'Малазар',
     rarity: 'gold',
     class: 'танк',
     element: '🔴', elementLabel: 'Хаос',
@@ -230,7 +230,7 @@ export const HEROES_CATALOG = [
   {
     id: 11,
     templateId: 'bog_yarosti',
-    name: 'Бог Ярости Секиры',
+    name: 'Секирник Ярости',
     rarity: 'legendary',
     class: 'танк',
     role: 'Танк/Атакер',
@@ -248,7 +248,7 @@ export const HEROES_CATALOG = [
   {
     id: 12,
     templateId: 'gromovaya_pech',
-    name: 'Громовая Печь',
+    name: 'Печь Грома',
     rarity: 'legendary',
     class: 'маг',
     role: 'Маг/Поддержка',
@@ -266,7 +266,7 @@ export const HEROES_CATALOG = [
   {
     id: 13,
     templateId: 'brynhilda',
-    name: 'Брюнхильда',
+    name: 'Бринхильда',
     rarity: 'legendary',
     class: 'конница',
     role: 'Атакер/Конница',
@@ -320,7 +320,7 @@ export const HEROES_CATALOG = [
   {
     id: 16,
     templateId: 'zhelezny_shon',
-    name: 'Железный Шон',
+    name: 'Железная Рука',
     rarity: 'legendary',
     class: 'танк',
     role: 'Танк',
@@ -338,7 +338,7 @@ export const HEROES_CATALOG = [
   {
     id: 17,
     templateId: 'mudry_mag',
-    name: 'Мудрый Маг',
+    name: 'Арканный Мудрец',
     rarity: 'legendary',
     class: 'маг',
     role: 'Маг/Поддержка',
@@ -356,7 +356,7 @@ export const HEROES_CATALOG = [
   {
     id: 18,
     templateId: 'devyatihvostaya',
-    name: 'Девятихвостая Лиса',
+    name: 'Лиса Девяти Хвостов',
     rarity: 'legendary',
     class: 'маг',
     role: 'Поддержка/Маг',
@@ -374,7 +374,7 @@ export const HEROES_CATALOG = [
   {
     id: 19,
     templateId: 'rytsar_zari',
-    name: 'Рыцарь Зари',
+    name: 'Рыцарь Рассвета',
     rarity: 'legendary',
     class: 'танк',
     role: 'Танк/Атакер',
@@ -410,7 +410,7 @@ export const HEROES_CATALOG = [
   {
     id: 21,
     templateId: 'vedma_char',
-    name: 'Ведьма Чар',
+    name: 'Ведьма Зелий',
     rarity: 'legendary',
     class: 'маг',
     role: 'Маг/Дебафф',
@@ -464,7 +464,7 @@ export const HEROES_CATALOG = [
   {
     id: 24,
     templateId: 'prizrachny_klinok',
-    name: 'Призрачный Клинок',
+    name: 'Святой Клинок',
     rarity: 'legendary',
     class: 'ассасин',
     role: 'Ассасин/Атакер',
@@ -482,7 +482,7 @@ export const HEROES_CATALOG = [
   {
     id: 25,
     templateId: 'hranitel_bezdny',
-    name: 'Хранитель Бездны',
+    name: 'Страж Нежити',
     rarity: 'legendary',
     class: 'танк',
     role: 'Танк/Поддержка',

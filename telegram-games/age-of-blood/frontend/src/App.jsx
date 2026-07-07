@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { getUserId, getTelegramProfile, getReferralFromStartParam, getTelegramInitData, shareInviteLink } from './platform';
+import { getUserId, setCanonicalUserId, getTelegramProfile, getReferralFromStartParam, getTelegramInitData, shareInviteLink } from './platform';
 import { useI18n, LOCALES } from './i18n';
-import { api, setSessionToken } from './utils/api.js';
+import { api, setSessionToken, setApiInitHandler } from './utils/api.js';
 import { computeProgressGoals } from './utils/progressGoals';
-import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META } from './utils/backpackItems';
+import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META, CRAFT_MATERIALS, MATERIAL_RARITY_META, MATERIAL_CRAFT_RECIPES, BOSS_CHEST_IDS } from './utils/backpackItems';
 import { SHOP_PACKAGES } from './data/shopPackages';
 import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
 import {
@@ -27,6 +27,8 @@ import { HelpButton, InfoTip, useInfo } from './components/InfoTooltip';
 // ============================================================
 //  AGE OF BLOOD — monolithic App (merged from split modules)
 // ============================================================
+
+const IS_DEV = import.meta.env.DEV || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dev'));
 
 // ── app/constants.js ──
 const TELEGRAM_BOT_USERNAME = 'your_bot_username';
@@ -120,14 +122,32 @@ const RES_META = {
   wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
   stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
   food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
-  iron: { color: '#7a8a9a', emoji: '⚙️', label: 'Железо' },
-  crystals: { color: '#b57cff', emoji: '💎', label: 'Алмазы' },
+  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда' },
+  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы' },
   summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
 };
 
 const SUMMON_COST = {
   single: { cards: 1, crystals: 100 },
   multi: { cards: 10, crystals: 900 },
+};
+
+const HERO_STAT_UI = {
+  attack: { name: 'Атака', icon: '⚔️' },
+  health: { name: 'Здоровье', icon: '❤️' },
+  defense: { name: 'Защита', icon: '🛡️' },
+  attackSpeed: { name: 'Скорость атаки', icon: '⚡' },
+  critChance: { name: 'Крит шанс', icon: '🎯' },
+  critDamage: { name: 'Крит урон', icon: '💥' },
+  resourceBoost: { name: 'Добыча ресурсов', icon: '⛏️' },
+};
+
+const RES_COST_LABELS = {
+  gold: 'золота',
+  wood: 'дерева',
+  stone: 'камня',
+  iron: 'руды',
+  crystals: 'кристаллов',
 };
 const SUMMON_PITY_MAX = 30;
 const ALTAR_PORTRAIT = '/images/ui/altar-summon-heroes.jpg';
@@ -515,7 +535,7 @@ function buildingUpgradeCostDisplay(level) {
 }
 
 const SPENDABLE_RESOURCE_LABELS = {
-  gold: 'золота', wood: 'дерева', stone: 'камня', crystals: 'алмазов', iron: 'железа',
+  gold: 'золота', wood: 'дерева', stone: 'камня', crystals: 'кристаллов', iron: 'руды',
 };
 function findMissingSpendableResource(resources, cost) {
   for (const [k, need] of Object.entries(cost || {})) {
@@ -1458,6 +1478,47 @@ function WelcomeTicketsModal({ pulls, onDone }) {
 
 
 // ── modals/ChestRewardModal.jsx ──
+function BossChestOpenModal({ result, onClose }) {
+  const drops = result?.drops || [];
+  return (
+    <div className="sheet-overlay sheet-overlay--chest sheet-overlay--boss-chest" onClick={onClose}>
+      <div className="sheet chest-reward-sheet boss-chest-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="chest-reward-burst boss-chest-burst" aria-hidden>
+          <span className="boss-chest-burst__glow" />
+          <span className="boss-chest-burst__flash" />
+          <span className="boss-chest-burst__icon">🎁</span>
+        </div>
+        <h3 className="chest-reward-title">Сундук открыт</h3>
+        <p className="boss-chest-subtitle">{result?.chestName}</p>
+        <div className="boss-chest-drops">
+          {drops.map((d, i) => {
+            const meta = CRAFT_MATERIALS[d.materialId] || { name: d.materialId, icon: '🧪', rarity: 'common' };
+            const rarityMeta = MATERIAL_RARITY_META[meta.rarity] || MATERIAL_RARITY_META.common;
+            return (
+              <div
+                key={`${d.materialId}-${i}`}
+                className={`boss-chest-drop-card boss-chest-drop-card--${meta.rarity}`}
+                style={{ '--drop-rarity-color': rarityMeta.color, '--drop-rarity-glow': rarityMeta.glow, '--reveal-delay': `${i * 0.1}s` }}
+              >
+                <span className="boss-chest-drop-card__icon">{meta.icon}</span>
+                <div className="boss-chest-drop-card__info">
+                  <span className="boss-chest-drop-card__name">{meta.name}</span>
+                  <span className="boss-chest-drop-card__rarity">{rarityMeta.label}</span>
+                </div>
+                <b className="boss-chest-drop-card__count">+{d.count}</b>
+              </div>
+            );
+          })}
+        </div>
+        <button type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>
+          Забрать
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ChestRewardModal({ result, onClose, chestImg }) {
   const rewards = CHEST_REWARD_META.filter((m) => (result.rewards[m.key] || 0) > 0);
   return (
@@ -2217,7 +2278,7 @@ function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate, onErro
   return (
     <div className="castle-treasury-card">
       <div className="castle-treasury-card__head">
-        <h3 className="castle-treasury-card__title">🏛️ Казна замка</h3>
+        <h3 className="castle-treasury-card__title">🏛️ Казна альянса</h3>
         <span className="castle-treasury-card__pts">{treasury.points} очк. / нед.</span>
       </div>
       <p className="castle-treasury-card__hint">
@@ -2277,10 +2338,6 @@ function CastleHubTab({
   resources,
   onCastleUpgrade,
   constructionQueue,
-  castleTreasury,
-  userId,
-  onUserUpdate,
-  onError,
 }) {
   const castleUpgradeCost = castleUpgradeCostDisplay(castleLevel);
   const castleMaxed = (castleLevel || 1) >= 5;
@@ -2337,14 +2394,6 @@ function CastleHubTab({
             🚩 Отправить героев в поход
           </button>
         )}
-
-        <CastleTreasuryPanel
-          treasury={castleTreasury}
-          resources={resources}
-          userId={userId}
-          onUserUpdate={onUserUpdate}
-          onError={onError}
-        />
 
         <div className="castle-rooms-grid">
           {CASTLE_ROOMS.map((room) => (
@@ -2797,7 +2846,7 @@ function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, compact = fa
 
 function BattleTab({
   heroes, userId, pveTier, onPve, onPvp, onWaves,
-  battleResult, battleMeta, battleChestDrop, wavesResult, opponentName,
+  battleResult, battleMeta, battleChestDrop, battleBossChestDrop, wavesResult, opponentName,
   onResetResult, onResetWaves,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy,
   activeSquad, onSquadChange, season, onUserUpdate,
@@ -3002,6 +3051,11 @@ function BattleTab({
               {battleChestDrop && (
                 <p className="battle-chest-drop">
                   🎁 {battleChestDrop.name}{battleChestDrop.count > 1 ? ` ×${battleChestDrop.count}` : ''} — открой во вкладке «Сундук»
+                </p>
+              )}
+              {battleBossChestDrop && (
+                <p className="battle-chest-drop battle-chest-drop--boss">
+                  📦 {battleBossChestDrop.name} — открой в Рюкзаке → Сундуки
                 </p>
               )}
             </>
@@ -3579,6 +3633,103 @@ function StatBar({ label, value, max, color, statKey }) {
   );
 }
 
+function formatStatCost(cost) {
+  if (!cost) return '';
+  return Object.entries(cost)
+    .map(([k, v]) => `${v} ${RES_COST_LABELS[k] || k}`)
+    .join(', ');
+}
+
+function HeroStatUpgradesSection({ hero, resources, onUpgrade }) {
+  const upgrades = hero.statUpgrades || {};
+  const [msg, setMsg] = useState('');
+  const [flashStat, setFlashStat] = useState(null);
+  const [busy, setBusy] = useState(null);
+
+  async function handleUpgrade(stat) {
+    setBusy(stat);
+    try {
+      await onUpgrade(hero.uid, stat);
+      setFlashStat(stat);
+      setTimeout(() => setFlashStat(null), 700);
+    } catch (e) {
+      const missing = e.meta?.missing;
+      if (missing) {
+        const parts = Object.entries(missing).map(([k, v]) => `${v} ${RES_COST_LABELS[k] || k}`);
+        setMsg(`Не хватает: ${parts.join(', ')}`);
+      } else {
+        setMsg(e.message || 'Не удалось улучшить');
+      }
+      setTimeout(() => setMsg(''), 2800);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const statKeys = Object.keys(HERO_STAT_UI);
+
+  return (
+    <div className="hero-stat-upgrades">
+      <h4 className="section-title">⚡ Прокачка характеристик</h4>
+      {msg && <p className="hero-stat-upgrades__warn">{msg}</p>}
+      <div className="hero-stat-upgrades__grid">
+        {statKeys.map((key) => {
+          const info = upgrades[key];
+          if (!info) return null;
+          const ui = HERO_STAT_UI[key];
+          const cost = info.upgradeCost;
+          const missing = cost ? findMissingSpendableResource(resources, cost) : null;
+          const canAfford = cost && !missing;
+          return (
+            <div
+              key={key}
+              className={`hero-stat-card ${flashStat === key ? 'hero-stat-card--flash' : ''} ${info.maxed ? 'hero-stat-card--maxed' : ''}`}
+            >
+              <div className="hero-stat-card__head">
+                <span className="hero-stat-card__icon">{ui.icon}</span>
+                <div>
+                  <p className="hero-stat-card__name">{ui.name}</p>
+                  <p className="hero-stat-card__level">Уровень: {info.level}</p>
+                </div>
+              </div>
+              <p className="hero-stat-card__bonus">Бонус: {info.bonusLabel}</p>
+              {!info.maxed && info.nextBonusLabel && (
+                <p className="hero-stat-card__next">Следующий уровень: {info.nextBonusLabel}</p>
+              )}
+              {!info.maxed && cost && (
+                <div className="hero-stat-card__costs">
+                  {Object.entries(cost).map(([res, need]) => {
+                    const have = resources?.[res] || 0;
+                    const ok = have >= need;
+                    return (
+                      <span key={res} className={`hero-stat-cost ${ok ? 'hero-stat-cost--ok' : 'hero-stat-cost--low'}`}>
+                        {RES_META[res]?.emoji || '•'} {Math.floor(have)} / {need}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {missing && !info.maxed && (
+                <p className="hero-stat-card__missing">
+                  Не хватает: {missing.need - missing.have} {RES_COST_LABELS[missing.key] || missing.key}
+                </p>
+              )}
+              <button
+                type="button"
+                className="btn btn-small hero-stat-card__btn"
+                disabled={info.maxed || !canAfford || busy === key}
+                onClick={() => handleUpgrade(key)}
+              >
+                {info.maxed ? 'Максимум' : busy === key ? '…' : 'Улучшить'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>⭐ Максимум звёзд достигнут</p>;
@@ -3722,7 +3873,7 @@ function CodexHeroSlot({ hero, onClick, selected, disabled }) {
   );
 }
 
-function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources }) {
+function HeroesTab({ heroes, onLevelUp, onSkillUp, onStatUpgrade, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources }) {
   const [active, setActive] = useState(null);
   const [previewHero, setPreviewHero] = useState(null);
   const [showBackpack, setShowBackpack] = useState(false);
@@ -3800,6 +3951,8 @@ function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetE
             <StatBar label="ЛВК" statKey="agi" value={hero.stats?.agi ?? (baseStats?.agi ?? 0)} max={STAT_MAX.agi} color={STAT_COLOR.agi} />
             <StatBar label="ТЧН" statKey="acc" value={hero.stats?.acc ?? (baseStats?.acc ?? 0)} max={STAT_MAX.acc} color={STAT_COLOR.acc} />
           </div>
+
+          <HeroStatUpgradesSection hero={hero} resources={resources} onUpgrade={onStatUpgrade} />
 
           {/* ── Экспертиза: очки поверх уровня, распределяются вручную ── */}
           <h4 className="section-title">🎓 Экспертиза</h4>
@@ -4346,10 +4499,66 @@ function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equi
 }
 
 // ── Кузница / крафт ──────────────────────────────────────────
-function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, onUnequip, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, embedded = false }) {
+function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig }) {
+  const recipes = craftConfig?.recipes?.length ? craftConfig.recipes : MATERIAL_CRAFT_RECIPES;
+  const materialsCatalog = craftConfig?.materials || CRAFT_MATERIALS;
+  const rarityColors = craftConfig?.rarityColors || Object.fromEntries(
+    Object.entries(MATERIAL_RARITY_META).map(([k, v]) => [k, v.color]),
+  );
+
+  function canAfford(cost) {
+    return !Object.entries(cost).some(([k, v]) => (materials?.[k] || 0) < v);
+  }
+
+  return (
+    <div className="material-craft-section">
+      {craftMsg && <p className="forge-msg">{craftMsg}</p>}
+      <div className="material-craft-list">
+        {recipes.map((recipe) => {
+          const rarityMeta = MATERIAL_RARITY_META[recipe.rarity] || MATERIAL_RARITY_META.common;
+          const rarityColor = rarityColors[recipe.rarity] || rarityMeta.color;
+          const affordable = canAfford(recipe.cost);
+          return (
+            <div
+              key={recipe.id}
+              className={`material-craft-card material-craft-card--${recipe.rarity}`}
+              style={{ '--craft-rarity-color': rarityColor }}
+            >
+              <div className="material-craft-card__icon">{recipe.icon}</div>
+              <div className="material-craft-card__body">
+                <p className="material-craft-card__name">{recipe.name}</p>
+                <p className="material-craft-card__rarity" style={{ color: rarityColor }}>{rarityMeta.label}</p>
+                <div className="material-craft-card__cost">
+                  {Object.entries(recipe.cost).map(([matId, need]) => {
+                    const meta = materialsCatalog[matId] || { icon: '🧪', name: matId };
+                    const have = materials?.[matId] || 0;
+                    return (
+                      <span key={matId} className="material-craft-cost" style={{ color: have >= need ? '#6fcf97' : '#e05555' }}>
+                        {meta.icon} {have}/{need}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`btn-tiny ${affordable ? '' : 'forge-btn-locked'}`}
+                onClick={() => affordable && onCraft(recipe)}
+              >
+                {affordable ? 'Создать' : 'Нет материалов'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onMaterialCraft, materials, craftConfig, onEquip, onUnequip, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, embedded = false }) {
   const [filterSlot, setFilterSlot] = useState('all');
   const [craftMsg,   setCraftMsg]   = useState('');
-  const [subTab, setSubTab]         = useState('gear'); // 'gear' | 'amulets'
+  const [subTab, setSubTab]         = useState('gear'); // 'gear' | 'amulets' | 'materials'
   const slots = ['all', ...EQUIP_SLOTS];
 
   const maxHeroLevel = heroes && heroes.length ? Math.max(...heroes.map(h => h.level)) : 1;
@@ -4385,6 +4594,16 @@ function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, o
     setTimeout(()=>setCraftMsg(''),2500);
   }
 
+  async function handleMaterialCraft(recipe) {
+    try {
+      await onMaterialCraft(recipe);
+      setCraftMsg(`✅ Создано: ${recipe.name}`);
+    } catch (e) {
+      setCraftMsg(e.message || 'Ошибка крафта');
+    }
+    setTimeout(()=>setCraftMsg(''),2500);
+  }
+
   const body = (
     <>
       {!embedded && (
@@ -4393,11 +4612,14 @@ function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, o
 
       <div className="castle-inner-tabs" style={{ marginBottom: 12 }}>
         <button type="button" className={`cit-btn ${subTab === 'gear' ? 'cit-active' : ''}`} onClick={() => setSubTab('gear')}>⚔️ Снаряжение</button>
+        <button type="button" className={`cit-btn ${subTab === 'materials' ? 'cit-active' : ''}`} onClick={() => setSubTab('materials')}>🧪 Материалы</button>
         <button type="button" className={`cit-btn ${subTab === 'amulets' ? 'cit-active' : ''}`} onClick={() => setSubTab('amulets')}>🔺 Амулеты</button>
       </div>
 
       {subTab === 'amulets' ? (
         <AmuletsSection userId={userId} resources={resources} onUserUpdate={onUserUpdate} lordLevel={lordLevel} />
+      ) : subTab === 'materials' ? (
+        <MaterialCraftSection materials={materials} onCraft={handleMaterialCraft} craftMsg={craftMsg} craftConfig={craftConfig} />
       ) : (
       <>
       {discount > 0 && (
@@ -4509,16 +4731,43 @@ function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, o
   if (embedded) return body;
   return <div className="tab-content">{body}</div>;
 }
-function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onExpand, equipmentCatalog }) {
+function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, craftConfig, resources, onExpand, onOpenBossChest, equipmentCatalog, userId, onUserUpdate, onError }) {
+  const [bpTab, setBpTab] = useState('items'); // items | materials | chests
   const [selected, setSelected] = useState(null);
-  const slots = filterBackpackGearGrid(backpackGrid);
-  const expandCost = Math.round(750 * Math.pow(1.18, Math.max(0, Math.round((backpackSlots - 40) / 10))));
-  const used = backpackUsed ?? slots.filter(Boolean).length;
+  const [bossOpenResult, setBossOpenResult] = useState(null);
+  const [openingChestId, setOpeningChestId] = useState(null);
 
-  const displayCtx = { heroesCatalog: HEROES_CATALOG, heroLocal: HERO_LOCAL, equipmentCatalog };
+  const allSlots = filterBackpackGearGrid(backpackGrid);
+  const itemEntries = allSlots.filter((s) => s && (s.type === 'equip' || s.type === 'crafted'));
+  const itemSlots = Array.from({ length: backpackSlots }, (_, i) => itemEntries[i] || null);
+  const chestSlots = allSlots.filter((s) => s && s.type === 'chest' && BOSS_CHEST_IDS.includes(s.id));
+
+  const expandCost = Math.round(750 * Math.pow(1.18, Math.max(0, Math.round((backpackSlots - 40) / 10))));
+  const used = backpackUsed ?? allSlots.filter(Boolean).length;
+
+  const displayCtx = { heroesCatalog: HEROES_CATALOG, heroLocal: HERO_LOCAL, equipmentCatalog, craftConfig };
   const selectedDisplay = selected && selected.type !== 'card' && selected.type !== 'summon'
     ? resolveBackpackItemDisplay(selected, displayCtx)
     : null;
+
+  const materialsCatalog = craftConfig?.materials || CRAFT_MATERIALS;
+
+  const allMaterialEntries = Object.entries(materialsCatalog)
+    .map(([id, meta]) => ({ id, ...meta, count: materials?.[id] || 0 }))
+    .sort((a, b) => (a.rarity || '').localeCompare(b.rarity || '') || a.name.localeCompare(b.name));
+
+  async function handleOpenBossChest(chestId) {
+    if (openingChestId) return;
+    setOpeningChestId(chestId);
+    await new Promise((r) => setTimeout(r, 680));
+    try {
+      const data = await onOpenBossChest(chestId);
+      setBossOpenResult(data);
+    } catch (e) {
+      onError?.(e);
+    }
+    setOpeningChestId(null);
+  }
 
   return (
     <div className="backpack-tab">
@@ -4536,66 +4785,148 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onE
           </button>
         </header>
 
-        <div className="backpack-tab__grid" role="list" aria-label="Слоты снаряжения">
-        {Array.from({ length: backpackSlots }, (_, i) => {
-          const item = slots[i] || null;
-          const display = item ? resolveBackpackItemDisplay(item, displayCtx) : null;
-          const slotClass = [
-            'backpack-slot',
-            item ? 'backpack-slot--filled' : 'backpack-slot--empty',
-            display?.isEquipment ? `backpack-slot--equip backpack-slot--rarity-${display.rarity || 'common'}` : '',
-            item?.type === 'chest' ? 'backpack-slot--chest' : '',
-            item?.type === 'material' ? 'backpack-slot--material' : '',
-          ].filter(Boolean).join(' ');
-          return (
-            <button
-              key={i}
-              type="button"
-              role="listitem"
-              className={slotClass}
-              style={display?.isEquipment ? { '--slot-rarity-color': display.rarityColor, '--slot-rarity-glow': display.rarityGlow } : undefined}
-              onClick={() => item && setSelected(item)}
-              aria-label={display ? `${display.name} ×${item.count}` : `Пустой слот ${i + 1}`}
-            >
-              {display ? (
-                <>
-                  {display.isEquipment && (
-                    <span className="backpack-slot__slot-badge" aria-hidden>{display.slotIcon}</span>
-                  )}
-                  <span className={`backpack-slot__icon ${display.isEquipment ? 'backpack-slot__icon--equip' : ''}`}>
-                    {display.isEquipment && display.image ? (
-                      <EquipSprite src={display.image} variant="backpack" className="backpack-slot__equip-img" />
-                    ) : display.image ? (
-                      <img src={display.image} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
-                    ) : null}
-                    <span className="backpack-slot__emoji" style={{ display: display.image ? 'none' : 'flex' }}>
-                      {display.emoji || display.icon || '📦'}
-                    </span>
-                  </span>
-                  {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
-                </>
-              ) : (
-                <span className="backpack-slot__empty-mark" aria-hidden />
-              )}
-            </button>
-          );
-        })}
+        <div className="backpack-inner-tabs">
+          <button type="button" className={`cit-btn ${bpTab === 'items' ? 'cit-active' : ''}`} onClick={() => setBpTab('items')}>Предметы</button>
+          <button type="button" className={`cit-btn ${bpTab === 'materials' ? 'cit-active' : ''}`} onClick={() => setBpTab('materials')}>Материалы</button>
+          <button type="button" className={`cit-btn ${bpTab === 'chests' ? 'cit-active' : ''}`} onClick={() => setBpTab('chests')}>Сундуки</button>
         </div>
+
+        {bpTab === 'items' && (
+          <div className="backpack-tab__grid" role="list" aria-label="Слоты снаряжения">
+            {Array.from({ length: backpackSlots }, (_, i) => {
+              const item = itemSlots[i] || null;
+              const display = item ? resolveBackpackItemDisplay(item, displayCtx) : null;
+              const slotClass = [
+                'backpack-slot',
+                item ? 'backpack-slot--filled' : 'backpack-slot--empty',
+                display?.isEquipment ? `backpack-slot--equip backpack-slot--rarity-${display.rarity || 'common'}` : '',
+                item?.type === 'crafted' ? `backpack-slot--crafted backpack-slot--rarity-${display?.rarity || 'common'}` : '',
+              ].filter(Boolean).join(' ');
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  role="listitem"
+                  className={slotClass}
+                  style={display?.rarityColor ? { '--slot-rarity-color': display.rarityColor, '--slot-rarity-glow': display.rarityGlow } : undefined}
+                  onClick={() => item && setSelected(item)}
+                  aria-label={display ? `${display.name} ×${item.count}` : `Пустой слот ${i + 1}`}
+                >
+                  {display ? (
+                    <>
+                      {display.isEquipment && (
+                        <span className="backpack-slot__slot-badge" aria-hidden>{display.slotIcon}</span>
+                      )}
+                      <span className={`backpack-slot__icon ${display.isEquipment ? 'backpack-slot__icon--equip' : ''}`}>
+                        {display.isEquipment && display.image ? (
+                          <EquipSprite src={display.image} variant="backpack" className="backpack-slot__equip-img" />
+                        ) : (
+                          <span className="backpack-slot__emoji">{display.emoji || display.icon || '📦'}</span>
+                        )}
+                      </span>
+                      {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
+                    </>
+                  ) : (
+                    <span className="backpack-slot__empty-mark" aria-hidden />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {bpTab === 'materials' && (
+          <div className="backpack-materials-grid">
+            {allMaterialEntries.map((m) => {
+              const rarityMeta = MATERIAL_RARITY_META[m.rarity] || MATERIAL_RARITY_META.common;
+              return (
+                <div
+                  key={m.id}
+                  className={`backpack-material-card backpack-material-card--${m.rarity} ${m.count > 0 ? '' : 'backpack-material-card--empty'}`}
+                  style={{ '--mat-rarity-color': rarityMeta.color, '--mat-rarity-glow': rarityMeta.glow }}
+                >
+                  <span className="backpack-material-card__icon">{m.icon}</span>
+                  <div className="backpack-material-card__info">
+                    <span className="backpack-material-card__name">{m.name}</span>
+                    <span className="backpack-material-card__rarity">{rarityMeta.label}</span>
+                  </div>
+                  <b className="backpack-material-card__count">×{m.count}</b>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {bpTab === 'chests' && (
+          <div className="backpack-chests-grid">
+            {BOSS_CHEST_IDS.map((chestId) => {
+              const count = backpackItems?.[`chest:${chestId}`] || 0;
+              const meta = CHEST_META[chestId] || { name: chestId, icon: '🎁' };
+              const rarityMeta = MATERIAL_RARITY_META[meta.rarity] || MATERIAL_RARITY_META.common;
+              const isOpening = openingChestId === chestId;
+              return (
+                <div
+                  key={chestId}
+                  className={`backpack-boss-chest backpack-boss-chest--${meta.rarity || 'common'} ${count > 0 ? 'backpack-boss-chest--ready' : ''} ${isOpening ? 'backpack-boss-chest--opening' : ''}`}
+                  style={{ '--chest-rarity-color': rarityMeta.color, '--chest-rarity-glow': rarityMeta.glow }}
+                >
+                  <span className="backpack-boss-chest__glow" aria-hidden />
+                  <span className="backpack-boss-chest__icon">{meta.icon}</span>
+                  <p className="backpack-boss-chest__name">{meta.name}</p>
+                  <p className="backpack-boss-chest__count">{count > 0 ? `×${count}` : 'Нет'}</p>
+                  <button
+                    type="button"
+                    className="btn-tiny"
+                    disabled={count < 1 || isOpening}
+                    onClick={() => handleOpenBossChest(chestId)}
+                  >
+                    {isOpening ? '…' : 'Открыть'}
+                  </button>
+                </div>
+              );
+            })}
+            {chestSlots.length === 0 && (
+              <p className="backpack-chests-hint">Сундуки боссов выпадают за победу над боссами на Арене</p>
+            )}
+          </div>
+        )}
+
+        {IS_DEV && userId && (
+          <div className="dev-craft-panel">
+            <p className="dev-craft-panel__title">🛠 Dev: боссы</p>
+            <div className="dev-craft-panel__btns">
+              {['normal', 'enhanced', 'world'].map((tier) => (
+                <button key={tier} type="button" className="btn-tiny" onClick={async () => {
+                  try {
+                    const data = await api('/api/dev/boss-victory', { userId, tier });
+                    onUserUpdate(data.user);
+                  } catch (e) { onError?.(e); }
+                }}>Босс {tier}</button>
+              ))}
+              {BOSS_CHEST_IDS.map((id) => (
+                <button key={id} type="button" className="btn-tiny" onClick={async () => {
+                  try {
+                    const data = await api('/api/dev/boss-victory', { userId, chestId: id });
+                    onUserUpdate(data.user);
+                  } catch (e) { onError?.(e); }
+                }}>+{CHEST_META[id]?.icon}</button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {selectedDisplay && (
         <div className="backpack-detail" onClick={() => setSelected(null)}>
           <div
             className={`backpack-detail__panel ${selectedDisplay.isEquipment ? `backpack-detail__panel--equip backpack-detail__panel--rarity-${selectedDisplay.rarity || 'common'}` : ''}`}
-            style={selectedDisplay.isEquipment ? { '--slot-rarity-color': selectedDisplay.rarityColor, '--slot-rarity-glow': selectedDisplay.rarityGlow } : undefined}
+            style={selectedDisplay.rarityColor ? { '--slot-rarity-color': selectedDisplay.rarityColor, '--slot-rarity-glow': selectedDisplay.rarityGlow } : undefined}
             onClick={(e) => e.stopPropagation()}
           >
             <button type="button" className="backpack-detail__close" onClick={() => setSelected(null)}>✕</button>
             <div className={`backpack-detail__icon ${selectedDisplay.isEquipment ? 'backpack-detail__icon--equip' : ''}`}>
               {selectedDisplay.isEquipment && selectedDisplay.image ? (
                 <EquipSprite src={selectedDisplay.image} variant="backpack" className="backpack-detail__equip-img" />
-              ) : selectedDisplay.image ? (
-                <img src={selectedDisplay.image} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
               ) : (
                 <span>{selectedDisplay.emoji || selectedDisplay.icon}</span>
               )}
@@ -4603,7 +4934,7 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onE
                 <span className="backpack-detail__slot-badge">{selectedDisplay.slotIcon}</span>
               )}
             </div>
-            <h3 className="backpack-detail__name" style={selectedDisplay.isEquipment ? { color: selectedDisplay.rarityColor } : undefined}>
+            <h3 className="backpack-detail__name" style={selectedDisplay.rarityColor ? { color: selectedDisplay.rarityColor } : undefined}>
               {selectedDisplay.name}
             </h3>
             <p className="backpack-detail__sub">
@@ -4615,9 +4946,12 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onE
                   {' · ×'}{selected.count}
                 </>
               ) : (
-                <>{selectedDisplay.subtitle} · ×{selected.count}</>
+                <>{selectedDisplay.subtitle}{selectedDisplay.rarityLabel ? ` · ${selectedDisplay.rarityLabel}` : ''} · ×{selected.count}</>
               )}
             </p>
+            {selectedDisplay.description && (
+              <p className="backpack-detail__hint">{selectedDisplay.description}</p>
+            )}
             {selectedDisplay.bonusText && (
               <p className="backpack-detail__bonus">{selectedDisplay.bonusText}</p>
             )}
@@ -4629,6 +4963,13 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onE
             )}
           </div>
         </div>
+      )}
+
+      {bossOpenResult && (
+        <BossChestOpenModal
+          result={bossOpenResult}
+          onClose={() => setBossOpenResult(null)}
+        />
       )}
     </div>
   );
@@ -5108,7 +5449,7 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
 //  ГИЛЬДИЯ — браузер гильдий, создание, рейд-босс подземелья
 // ============================================================
 
-function GuildBrowser({ userId, onGuildJoined }) {
+function GuildBrowser({ userId, onGuildJoined, treasury, resources, onUserUpdate, onError }) {
   const [list, setList]       = useState(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -5146,6 +5487,14 @@ function GuildBrowser({ userId, onGuildJoined }) {
     <div className="tab-content">
       <TabTitleRow titleImg={TAB_ICONS.guild} title="Гильдии" helpId="tabs.guild" />
       <p className="altar-desc">Объединяйся с другими Лордами и бей общего босса подземелья</p>
+
+      <CastleTreasuryPanel
+        treasury={treasury}
+        resources={resources}
+        userId={userId}
+        onUserUpdate={onUserUpdate}
+        onError={onError}
+      />
 
       {error && <p className="sheet-error">{error}</p>}
 
@@ -5216,8 +5565,10 @@ function GuildBossFight({ userId, heroes, guild, onAfterAttack }) {
         defeated: data.defeated,
         rewardAll: data.rewardAll,
         reward: data.reward,
+        bossChestDrop: data.bossChestDrop,
       });
-      onAfterAttack(data.guild);
+      if (data.user) onAfterAttack(data.guild, data.user);
+      else onAfterAttack(data.guild);
     } catch (e) { setError(normalizeAppError(e)); }
     setFighting(false);
   }
@@ -5247,6 +5598,9 @@ function GuildBossFight({ userId, heroes, guild, onAfterAttack }) {
           {lastResult.defeated && (
             <p className="guild-attack-defeat-msg">
               💥 БОСС ПОВЕРЖЕН! Вся гильдия получила +{lastResult.rewardAll.gold} 🪙 +{lastResult.rewardAll.crystals} 💎
+              {lastResult.bossChestDrop && (
+                <><br />🎁 Сундук: {lastResult.bossChestDrop.name}</>
+              )}
             </p>
           )}
         </div>
@@ -5267,8 +5621,8 @@ function GuildBossFight({ userId, heroes, guild, onAfterAttack }) {
   );
 }
 
-function GuildScreen({ userId, guild, heroes, onGuildUpdate, onLeave }) {
-  const [tab, setTab] = useState('boss'); // 'boss' | 'members'
+function GuildScreen({ userId, guild, heroes, onGuildUpdate, onLeave, onUserUpdate, treasury, resources, onError }) {
+  const [tab, setTab] = useState('boss'); // 'boss' | 'members' | 'treasury'
 
   async function handleLeave() {
     if (!window.confirm('Точно покинуть гильдию?')) return;
@@ -5290,11 +5644,30 @@ function GuildScreen({ userId, guild, heroes, onGuildUpdate, onLeave }) {
 
       <div className="castle-inner-tabs">
         <button className={`cit-btn ${tab==='boss'?'cit-active':''}`} onClick={()=>setTab('boss')}>👹 Подземелье</button>
+        <button className={`cit-btn ${tab==='treasury'?'cit-active':''}`} onClick={()=>setTab('treasury')}>🏛️ Казна</button>
         <button className={`cit-btn ${tab==='members'?'cit-active':''}`} onClick={()=>setTab('members')}>👥 Участники</button>
       </div>
 
+      {tab === 'treasury' && (
+        <CastleTreasuryPanel
+          treasury={treasury}
+          resources={resources}
+          userId={userId}
+          onUserUpdate={onUserUpdate}
+          onError={onError}
+        />
+      )}
+
       {tab === 'boss' && (
-        <GuildBossFight userId={userId} heroes={heroes} guild={guild} onAfterAttack={onGuildUpdate} />
+        <GuildBossFight
+          userId={userId}
+          heroes={heroes}
+          guild={guild}
+          onAfterAttack={(g, u) => {
+            onGuildUpdate(g);
+            if (u) onUserUpdate?.(u);
+          }}
+        />
       )}
 
       {tab === 'members' && (
@@ -5325,7 +5698,7 @@ function GuildScreen({ userId, guild, heroes, onGuildUpdate, onLeave }) {
   );
 }
 
-function GuildTab({ userId, heroes }) {
+function GuildTab({ userId, heroes, onUserUpdate, treasury, resources, onError }) {
   const [guild, setGuild]     = useState(undefined); // undefined=loading, null=no guild, object=has guild
   const [error, setError]     = useState('');
 
@@ -5342,7 +5715,16 @@ function GuildTab({ userId, heroes }) {
     return <div className="tab-content"><p className="empty-text">Загрузка…</p></div>;
   }
   if (!guild) {
-    return <GuildBrowser userId={userId} onGuildJoined={setGuild} />;
+    return (
+      <GuildBrowser
+        userId={userId}
+        onGuildJoined={setGuild}
+        treasury={treasury}
+        resources={resources}
+        onUserUpdate={onUserUpdate}
+        onError={onError}
+      />
+    );
   }
   return (
     <GuildScreen
@@ -5351,6 +5733,10 @@ function GuildTab({ userId, heroes }) {
       heroes={heroes}
       onGuildUpdate={setGuild}
       onLeave={() => setGuild(null)}
+      onUserUpdate={onUserUpdate}
+      treasury={treasury}
+      resources={resources}
+      onError={onError}
     />
   );
 }
@@ -5412,6 +5798,7 @@ function App() {
   const [battleResult, setBattleResult] = useState(null);
   const [battleMeta, setBattleMeta] = useState(null);
   const [battleChestDrop, setBattleChestDrop] = useState(null);
+  const [battleBossChestDrop, setBattleBossChestDrop] = useState(null);
   const [soonModal, setSoonModal] = useState(null);
   const [showMail, setShowMail] = useState(false);
   const [wavesResult,  setWavesResult]  = useState(null);
@@ -5425,6 +5812,7 @@ function App() {
   const [equipped,    setEquipped]    = useState({ weapon:null, armor:null, helm:null, boots:null, ring:null, amulet:null });
   const [inventory,   setInventory]   = useState([]);
   const [equipmentCatalog, setEquipmentCatalog] = useState([]);
+  const [craftConfig, setCraftConfig] = useState(null);
   const [activeSquad, setActiveSquadRaw] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('eradon_squad'));
@@ -5459,7 +5847,8 @@ function App() {
   const [resourceFloats, setResourceFloats] = useState([]);
   const prevResourcesRef = useRef(null);
 
-  const userId = useMemo(() => getUserId(), []);
+  const clientUserId = useMemo(() => getUserId(), []);
+  const userId = user?.id ?? clientUserId;
   const { setLocale } = useI18n();
 
   useEffect(() => {
@@ -5484,14 +5873,14 @@ function App() {
     return computeProgressGoals({ user, activeSquad });
   }, [user, activeSquad]);
 
-  const profile = getTelegramProfile();
-
   const loadUser = useCallback(async () => {
     try {
       const ref = getReferralFromStartParam();
       const initData = getTelegramInitData();
-      const data = await api('/api/init', { userId, profile, ref, initData });
+      const tgProfile = getTelegramProfile();
+      const data = await api('/api/init', { userId: clientUserId, profile: tgProfile, ref, initData });
       if (data.sessionToken) setSessionToken(data.sessionToken);
+      if (data.user?.id) setCanonicalUserId(data.user.id);
       setUser(data.user);
       if (data.user?.expedition) {
         const exp = data.user.expedition;
@@ -5502,6 +5891,7 @@ function App() {
         });
       }
       if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
+      if (data.craftConfig) setCraftConfig(data.craftConfig);
       if (data.starterPulls) setStarterPulls(data.starterPulls);
       if (data.offline) setOfflineIncome(data.offline);
       if (data.user && canShowDailyLogin(data.user) && !data.starterPulls) {
@@ -5510,12 +5900,30 @@ function App() {
     } catch (e) {
       reportError(e);
     }
-  }, [userId]);
+  }, [clientUserId, reportError]);
+
+  const withUserRetry = useCallback(async (fn) => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e.code === 'USER_NOT_INITIALIZED' || e.meta?.code === 'USER_NOT_INITIALIZED') {
+        await loadUser();
+        return await fn();
+      }
+      throw e;
+    }
+  }, [loadUser]);
+
+  useEffect(() => {
+    setApiInitHandler(loadUser);
+    return () => setApiInitHandler(null);
+  }, [loadUser]);
 
   useEffect(() => { loadUser(); }, [loadUser]);
 
   useEffect(() => {
     api('/api/equipment/catalog').then(d => setEquipmentCatalog(d.recipes || [])).catch(() => {});
+    api('/api/craft/config').then(setCraftConfig).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -5529,11 +5937,15 @@ function App() {
   const activeEquipmentCatalog = equipmentCatalog.length ? equipmentCatalog : EQUIPMENT_CATALOG_LOCAL;
 
   useEffect(() => {
+    if (!user?.id) return;
+    const pollId = user.id;
     const t = setInterval(() => {
-      api(`/api/user/${userId}`).then(d => setUser(d.user)).catch(() => {});
+      api(`/api/user/${pollId}`)
+        .then(d => setUser(d.user))
+        .catch(() => {});
     }, 5000);
     return () => clearInterval(t);
-  }, [userId]);
+  }, [user?.id]);
 
   // ---------- Таймер похода (Маяк героев) ----------
   useEffect(() => {
@@ -5657,6 +6069,12 @@ function App() {
     } catch (e) { setError(normalizeAppError(e)); }
   }
 
+  async function handleStatUpgrade(heroUid, stat) {
+    const data = await api('/api/hero/stats/upgrade', { userId, heroUid, stat });
+    if (data.user) setUser(data.user);
+    return data;
+  }
+
   async function handleSkillUp(heroUid, slot) {
     try {
       const data = await api('/api/hero/skill/upgrade', { userId, heroUid, slot });
@@ -5714,6 +6132,7 @@ function App() {
       setBattleResult(data.result);
       setBattleMeta(data.battleMeta || null);
       setBattleChestDrop(data.chestDrop || null);
+      setBattleBossChestDrop(data.bossChestDrop || null);
       setOpponentName('');
     } catch (e) { setError(normalizeAppError(e)); }
   }
@@ -5730,16 +6149,18 @@ function App() {
   }
 
   async function handleWaves(heroUids) {
+    if (!user) return;
     try {
-      const data = await api('/api/battle/waves', { userId, heroUids });
+      const data = await withUserRetry(() => api('/api/battle/waves', { userId, heroUids }));
       setUser(data.user);
       setWavesResult(data);
     } catch (e) { setError(normalizeAppError(e)); }
   }
 
   async function handleDailyClaim() {
+    if (!user) return;
     try {
-      const data = await api('/api/daily/claim', { userId });
+      const data = await withUserRetry(() => api('/api/daily/claim', { userId }));
       setUser(data.user);
       setShowDaily(false);
     } catch (e) { setError(normalizeAppError(e)); }
@@ -5915,6 +6336,23 @@ function App() {
   ) + Object.values(equipBonus).reduce((s,v)=>s+v,0)*3;
   const lordAvatarSrc = resolveLordAvatar(user, user.heroes);
 
+  async function handleMaterialCraft(recipe) {
+    try {
+      const data = await api('/api/craft/material', { userId, recipeId: recipe.id });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e));
+      throw e;
+    }
+  }
+
+  async function handleOpenBossChest(chestId) {
+    const data = await api('/api/chest/open', { userId, chestId, count: 1 });
+    setUser(data.user);
+    return data;
+  }
+
   async function handleCraft(recipe) {
     try {
       const data = await api('/api/equipment/craft', { userId, recipeId: recipe.id });
@@ -6004,9 +6442,12 @@ function App() {
             embedded
             recipes={activeEquipmentCatalog}
             resources={displayResources}
+            materials={user.materials}
+            craftConfig={craftConfig}
             inventory={inventory}
             equipped={equipped}
             onCraft={handleCraft}
+            onMaterialCraft={handleMaterialCraft}
             onEquip={handleEquip}
             onUnequip={handleUnequip}
             kuznitsaLevel={user.buildings.kuznitsa.level}
@@ -6071,10 +6512,6 @@ function App() {
             try { const data = await api('/api/castle/upgrade', { userId }); setUser(data.user); } catch (e) { reportError(e); }
           }}
           constructionQueue={user.constructionQueue}
-          castleTreasury={user.castleTreasury}
-          userId={userId}
-          onUserUpdate={setUser}
-          onError={reportError}
         />
       );
     }
@@ -6084,13 +6521,20 @@ function App() {
         backpackGrid={user.backpackGrid}
         backpackSlots={user.backpackSlots || 40}
         backpackUsed={user.backpackUsed}
+        backpackItems={user.backpackItems}
+        materials={user.materials}
+        craftConfig={craftConfig}
         resources={displayResources}
         equipmentCatalog={activeEquipmentCatalog}
+        userId={userId}
+        onUserUpdate={setUser}
+        onError={reportError}
         onExpand={handleExpandBackpack}
+        onOpenBossChest={handleOpenBossChest}
       />
     );
   } else if (activeTab === 'heroes') {
-    content = <HeroesTab heroes={user.heroes} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp}
+    content = <HeroesTab heroes={user.heroes} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp} onStatUpgrade={handleStatUpgrade}
                 onAllocateExpertise={handleAllocateExpertise} onResetExpertise={handleResetExpertise}
                 heroDust={user.heroDust || 0} onStarUp={handleStarUp}
                 backpack={user.backpack} backpackItems={user.backpackItems}
@@ -6108,9 +6552,10 @@ function App() {
         battleResult={battleResult}
         battleMeta={battleMeta}
         battleChestDrop={battleChestDrop}
+        battleBossChestDrop={battleBossChestDrop}
         wavesResult={wavesResult}
         opponentName={opponentName}
-        onResetResult={() => { setBattleResult(null); setBattleMeta(null); setBattleChestDrop(null); }}
+        onResetResult={() => { setBattleResult(null); setBattleMeta(null); setBattleChestDrop(null); setBattleBossChestDrop(null); }}
         onResetWaves={() => setWavesResult(null)}
         arenaEnergy={user.arenaEnergy}
         arenaEnergyMax={user.arenaEnergyMax}
@@ -6194,12 +6639,21 @@ function App() {
                 onAttack={territoryAttack} onCollect={territoryCollect} onRelease={territoryRelease}
                 onExpand={territoryExpand} resources={displayResources} />;
   } else if (activeTab === 'guild') {
-    content = <GuildTab userId={userId} heroes={user.heroes} />;
+    content = (
+      <GuildTab
+        userId={userId}
+        heroes={user.heroes}
+        onUserUpdate={setUser}
+        treasury={user.castleTreasury}
+        resources={displayResources}
+        onError={reportError}
+      />
+    );
   } else if (activeTab === 'chest') {
     content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
   } else if (activeTab === 'equipment') {
-    content = <ForgeTab resources={displayResources} recipes={activeEquipmentCatalog} inventory={inventory} equipped={equipped}
-                onCraft={handleCraft} onEquip={handleEquip} onUnequip={handleUnequip}
+    content = <ForgeTab resources={displayResources} materials={user.materials} craftConfig={craftConfig} recipes={activeEquipmentCatalog} inventory={inventory} equipped={equipped}
+                onCraft={handleCraft} onMaterialCraft={handleMaterialCraft} onEquip={handleEquip} onUnequip={handleUnequip}
                 kuznitsaLevel={user.buildings.kuznitsa.level}
                 userId={userId} onUserUpdate={setUser} lordLevel={lord.level} heroes={user.heroes} />;
   }

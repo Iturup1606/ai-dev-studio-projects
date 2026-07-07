@@ -13,7 +13,28 @@ const PUBLIC_API_PATHS = new Set([
   '/api/init',
   '/api/solana/config',
   '/api/solana/health',
+  '/api/equipment/catalog',
 ]);
+
+function isGuestUserId(userId) {
+  return String(userId || '').startsWith('guest_');
+}
+
+/** guest_* из path — глобальный middleware выполняется до req.params. */
+function extractGuestIdFromPath(path) {
+  const m = String(path || '').match(/\/(guest_[^/?]+)/);
+  return m ? m[1] : null;
+}
+
+function guestIdFromRequest(req) {
+  if (!ALLOW_GUEST) return null;
+  for (const c of [req.params?.userId, req.query?.userId]) {
+    const id = String(c || '');
+    if (isGuestUserId(id)) return id;
+  }
+  const path = req.path || req.url?.split('?')[0] || '';
+  return extractGuestIdFromPath(path);
+}
 
 function resolveAuthUserId(req) {
   const authHeader = req.headers.authorization || '';
@@ -27,6 +48,11 @@ function resolveAuthUserId(req) {
 
   if (ALLOW_GUEST && req.body?.userId) {
     return { userId: String(req.body.userId), source: 'guest' };
+  }
+
+  const guestParam = guestIdFromRequest(req);
+  if (guestParam) {
+    return { userId: guestParam, source: 'guest' };
   }
 
   return null;
@@ -98,4 +124,6 @@ module.exports = {
   ALLOW_GUEST,
   BOT_TOKEN,
   PUBLIC_API_PATHS,
+  isGuestUserId,
+  extractGuestIdFromPath,
 };

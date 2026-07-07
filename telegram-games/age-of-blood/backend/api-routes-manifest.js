@@ -9,6 +9,7 @@ const CRITICAL_API_ROUTES = [
   { method: 'POST', path: '/api/init', body: { userId: '__SMOKE_USER__', profile: { first_name: 'Smoke' } }, expectStatus: [200] },
   { method: 'GET', path: '/api/user/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/equipment/catalog', expectStatus: [200] },
+  { method: 'GET', path: '/api/craft/config', expectStatus: [200] },
   { method: 'GET', path: '/api/leaderboard', expectStatus: [200] },
   { method: 'GET', path: '/api/leaderboard/floors', expectStatus: [200] },
   { method: 'GET', path: '/api/leaderboard/guilds', expectStatus: [200] },

@@ -5,6 +5,7 @@ export const BACKPACK_ITEM_META = {
   equip: { label: 'Снаряжение', icon: '⚔️', color: '#c9a227' },
   chest: { label: 'Сундук', icon: '🎁', color: '#e8b94d' },
   material: { label: 'Материал', icon: '🧪', color: '#6fcf97' },
+  crafted: { label: 'Созданное', icon: '✨', color: '#d4a5ff' },
   summon: { label: 'Призыв', icon: '✨', color: '#7b7bff' },
 };
 
@@ -37,17 +38,72 @@ export const CHEST_META = {
   iron: { name: 'Железный сундук', icon: '⚙️' },
   crystal: { name: 'Хрустальный сундук', icon: '💎' },
   hero: { name: 'Сундук героя', icon: '🎴' },
+  boss_common_chest: { name: 'Обычный сундук босса', icon: '📦', rarity: 'common' },
+  boss_rare_chest: { name: 'Редкий сундук босса', icon: '💎', rarity: 'rare' },
+  boss_epic_chest: { name: 'Эпический сундук босса', icon: '👑', rarity: 'epic' },
 };
 
-export const MATERIAL_META = {
-  iron: { name: 'Железный слиток', icon: '⚙️' },
-  dust: { name: 'Пыль героев', icon: '🧪' },
-  shard: { name: 'Осколок души', icon: '💠' },
-  essence: { name: 'Эссенция', icon: '🔮' },
+export const BOSS_CHEST_IDS = ['boss_common_chest', 'boss_rare_chest', 'boss_epic_chest'];
+
+export const MATERIAL_RARITY_META = {
+  common: { label: 'Обычный', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
+  rare: { label: 'Редкий', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
+  epic: { label: 'Эпический', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
 };
+
+/** Crafting materials catalog (display). Server is source of truth for counts. */
+export const CRAFT_MATERIALS = {
+  iron_ore: { name: 'Железная руда', icon: '⛏️', rarity: 'common', description: 'Сырая руда из шахт.' },
+  wood: { name: 'Древесина', icon: '🪵', rarity: 'common', description: 'Прочная древесина.' },
+  stone_dust: { name: 'Каменная пыль', icon: '🪨', rarity: 'common', description: 'Измельчённый камень.' },
+  beast_leather: { name: 'Кожа зверя', icon: '🦴', rarity: 'common', description: 'Шкура поверженного зверя.' },
+  silver_shard: { name: 'Серебряный осколок', icon: '🪙', rarity: 'rare', description: 'Осколок серебра.' },
+  blood_crystal: { name: 'Кровавый кристалл', icon: '🔴', rarity: 'rare', description: 'Кристалл из сердца врага.' },
+  rune_shard: { name: 'Осколок руны', icon: '📜', rarity: 'rare', description: 'Фрагмент древней руны.' },
+  magic_essence: { name: 'Магическая эссенция', icon: '✨', rarity: 'rare', description: 'Концентрированная магия.' },
+  boss_heart: { name: 'Сердце босса', icon: '❤️‍🔥', rarity: 'epic', description: 'Сердце поверженного повелителя.' },
+  ancient_seal: { name: 'Древняя печать', icon: '🔏', rarity: 'epic', description: 'Печать забытой эпохи.' },
+  dragon_shard: { name: 'Осколок дракона', icon: '🐉', rarity: 'epic', description: 'Осколок чешуи дракона.' },
+  dark_relic: { name: 'Тёмная реликвия', icon: '🗝️', rarity: 'epic', description: 'Артефакт из теней.' },
+};
+
+export const CRAFTED_ITEM_META = {
+  blood_amulet: { name: 'Амулет крови', icon: '🩸', rarity: 'rare', description: 'Усиливает жизненную силу.' },
+  hero_seal: { name: 'Печать героя', icon: '🏅', rarity: 'epic', description: 'Символ великих подвигов.' },
+};
+
+export const MATERIAL_CRAFT_RECIPES = [
+  {
+    id: 'iron_sword',
+    name: 'Железный меч',
+    icon: '⚔️',
+    rarity: 'common',
+    outputType: 'equip',
+    outputId: 'iron_sword',
+    cost: { iron_ore: 10, wood: 5 },
+  },
+  {
+    id: 'blood_amulet',
+    name: 'Амулет крови',
+    icon: '🩸',
+    rarity: 'rare',
+    outputType: 'crafted',
+    outputId: 'blood_amulet',
+    cost: { blood_crystal: 3, magic_essence: 5, silver_shard: 2 },
+  },
+  {
+    id: 'hero_seal',
+    name: 'Печать героя',
+    icon: '🏅',
+    rarity: 'epic',
+    outputType: 'crafted',
+    outputId: 'hero_seal',
+    cost: { rune_shard: 5, ancient_seal: 1, magic_essence: 3 },
+  },
+];
 
 /** Types shown in the gear backpack grid (no hero cards / summons). */
-export const BACKPACK_GEAR_TYPES = new Set(['equip', 'chest', 'material']);
+export const BACKPACK_GEAR_TYPES = new Set(['equip', 'chest', 'material', 'crafted']);
 
 export function isBackpackGearItem(item) {
   return item && BACKPACK_GEAR_TYPES.has(item.type);
@@ -99,10 +155,12 @@ export function legacyBackpackFromItems(backpackItems) {
   return out;
 }
 
-export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equipmentCatalog }) {
+export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equipmentCatalog, craftConfig } = {}) {
   if (!item) return null;
   const { type, id, count } = item;
   const base = BACKPACK_ITEM_META[type] || { label: 'Предмет', icon: '📦', color: '#9aa3ad' };
+  const materialsCatalog = craftConfig?.materials;
+  const craftedCatalog = craftConfig?.craftedItems;
 
   if (type === 'card') {
     const cat = heroesCatalog?.find((h) => h.templateId === id);
@@ -143,6 +201,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
 
   if (type === 'chest') {
     const cm = CHEST_META[id] || { name: id, icon: '🎁' };
+    const rarityMeta = cm.rarity ? MATERIAL_RARITY_META[cm.rarity] : null;
     return {
       ...base,
       name: cm.name,
@@ -150,11 +209,35 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       image: null,
       emoji: cm.icon,
       canDestroy: false,
+      isBossChest: BOSS_CHEST_IDS.includes(id),
+      rarity: cm.rarity,
+      rarityLabel: rarityMeta?.label,
+      rarityColor: rarityMeta?.color,
+      rarityGlow: rarityMeta?.glow,
+    };
+  }
+
+  if (type === 'crafted') {
+    const ci = craftedCatalog?.[id] || CRAFTED_ITEM_META[id] || { name: id, icon: '✨', rarity: 'common' };
+    const rarityMeta = MATERIAL_RARITY_META[ci.rarity] || MATERIAL_RARITY_META.common;
+    return {
+      ...base,
+      name: ci.name,
+      subtitle: 'Созданный предмет',
+      image: null,
+      emoji: ci.icon,
+      canDestroy: false,
+      rarity: ci.rarity,
+      rarityLabel: rarityMeta.label,
+      rarityColor: rarityMeta.color,
+      rarityGlow: rarityMeta.glow,
+      description: ci.description,
     };
   }
 
   if (type === 'material') {
-    const mm = MATERIAL_META[id] || { name: id, icon: '🧪' };
+    const mm = materialsCatalog?.[id] || CRAFT_MATERIALS[id] || { name: id, icon: '🧪', rarity: 'common' };
+    const rarityMeta = MATERIAL_RARITY_META[mm.rarity] || MATERIAL_RARITY_META.common;
     return {
       ...base,
       name: mm.name,
@@ -162,6 +245,10 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       image: null,
       emoji: mm.icon,
       canDestroy: false,
+      rarity: mm.rarity,
+      rarityLabel: rarityMeta.label,
+      rarityColor: rarityMeta.color,
+      rarityGlow: rarityMeta.glow,
     };
   }
 

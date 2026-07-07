@@ -4,6 +4,8 @@
 import WebApp from '@twa-dev/sdk';
 
 const GUEST_ID_KEY = 'eradon_guest_id';
+const TG_USER_KEY = 'eradon_tg_user_id';
+const CANONICAL_USER_KEY = 'eradon_canonical_user_id';
 let webAppReady = false;
 
 function getOrCreateGuestId() {
@@ -50,11 +52,37 @@ export function initViewportHeight() {
 initWebApp();
 initViewportHeight();
 
-/** Stable player id: Telegram user id in Mini App, guest id in browser dev. */
+/** После /api/init — единый id для всех запросов (перекрывает временный guest). */
+export function setCanonicalUserId(id) {
+  if (!id) return;
+  const sid = String(id);
+  try {
+    localStorage.setItem(CANONICAL_USER_KEY, sid);
+    if (sid.startsWith('guest_')) {
+      localStorage.setItem(GUEST_ID_KEY, sid);
+    } else {
+      localStorage.setItem(TG_USER_KEY, sid);
+    }
+  } catch { /* ignore */ }
+}
+
+/** Stable player id: canonical (post-init) → Telegram → cached guest. */
 export function getUserId() {
   try {
+    const canonical = localStorage.getItem(CANONICAL_USER_KEY);
+    if (canonical) return canonical;
+  } catch { /* ignore */ }
+  try {
     const tgId = WebApp.initDataUnsafe?.user?.id;
-    if (tgId) return String(tgId);
+    if (tgId) {
+      const id = String(tgId);
+      try { localStorage.setItem(TG_USER_KEY, id); } catch { /* ignore */ }
+      return id;
+    }
+  } catch { /* ignore */ }
+  try {
+    const cachedTg = localStorage.getItem(TG_USER_KEY);
+    if (cachedTg) return cachedTg;
   } catch { /* ignore */ }
   return getOrCreateGuestId();
 }

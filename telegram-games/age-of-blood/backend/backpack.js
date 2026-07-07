@@ -33,7 +33,7 @@ function ensureBackpackItems(user) {
   }
 }
 
-const BACKPACK_GEAR_TYPES = new Set(['equip', 'chest', 'material']);
+const BACKPACK_GEAR_TYPES = new Set(['equip', 'chest', 'material', 'crafted']);
 
 function isGearBackpackType(type) {
   return BACKPACK_GEAR_TYPES.has(type);

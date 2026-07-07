@@ -44,11 +44,27 @@ function parseTerritorySlotKey(slotKey, resType, maxSlots) {
   return { ok: true, value: { resType: m[1], index: idx } };
 }
 
+function parseRecipeId(body) {
+  if (!isNonEmptyString(body?.recipeId)) return { ok: false, error: 'recipeId required' };
+  return { ok: true, value: String(body.recipeId) };
+}
+
+function parseBossTier(body) {
+  const tier = body?.tier ?? body?.bossType;
+  if (!tier) return { ok: true, value: 'normal' };
+  if (!['normal', 'enhanced', 'world'].includes(tier)) {
+    return { ok: false, error: 'tier must be normal, enhanced, or world' };
+  }
+  return { ok: true, value: tier };
+}
+
 module.exports = {
   requireFields,
   parseUserId,
   parseHeroUids,
   parsePositiveInt,
   parseTerritorySlotKey,
+  parseRecipeId,
+  parseBossTier,
   isNonEmptyString,
 };

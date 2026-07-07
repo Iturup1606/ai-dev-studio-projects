@@ -71,6 +71,9 @@
 ```bash
 # Devnet токен
 node scripts/solana-create-devnet-token.js
+# если faucet 429 — пополните payer вручную, затем:
+node scripts/solana-create-devnet-token.js --skip-airdrop
+npm run solana:payer-balance
 
 # Проверка Solana после деплоя
 npm run verify:solana https://your-domain.vercel.app

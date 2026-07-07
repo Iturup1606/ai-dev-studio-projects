@@ -7131,15 +7131,15 @@ html, body, #root {
 .mail-item-time { display: block; margin-top: 6px; font-size: 9px; color: #6a5a4a; }
 
 @media (max-width: 360px) {
-  .castle-hub__squad-panel { width: 104px; right: 6px; }
+  .castle-hub__squad-panel { right: 4px; padding: 5px 6px 6px; }
   .castle-hub__float-btn { width: 46px; height: 46px; }
   .castle-hub__float-label { font-size: 6px; }
-  .castle-hub__side-left { left: 6px; }
-  .castle-hub__side-btn { width: 84px; }
-  .castle-hub__side-icon-wrap { width: 76px; height: 76px; }
-  .castle-hub__side-label { font-size: 10px; }
+  .castle-hub__side-left { left: 4px; }
+  .castle-hub__side-btn { width: 60px; }
+  .castle-hub__side-icon-wrap { width: 52px; height: 52px; }
+  .castle-hub__side-label { font-size: 8px; }
   .nav-btn__icon-wrap { width: 40px; height: 40px; }
-  .nav-label { font-size: 9px; }
+  .nav-label { font-size: 8px; }
 }
 
 /* ============================================================
@@ -8323,3 +8323,707 @@ html, body, #root {
 .profile-avatar-picker__slot--active { border-color: var(--gold-bright); box-shadow: 0 0 12px rgba(246, 205, 95, 0.35); }
 .profile-rok-res__icon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
 .profile-tab, .chest-tab, .castle-tab-new, .codex-wrap, .cds-wrap, .guild-boss-wrap { padding-bottom: var(--content-pad-bottom); }
+
+/* ── Crafting materials & boss chests ── */
+.backpack-inner-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+}
+.backpack-materials-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+.backpack-material-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(18, 10, 4, 0.72);
+  border: 1px solid var(--mat-rarity-color, #9aa3ad);
+  box-shadow: 0 0 8px var(--mat-rarity-glow, transparent);
+}
+.backpack-material-card--empty { opacity: 0.45; }
+.backpack-material-card__icon { font-size: 22px; flex-shrink: 0; }
+.backpack-material-card__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.backpack-material-card__name { font-size: 11px; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.backpack-material-card__rarity { font-size: 9px; color: var(--mat-rarity-color, #9aa3ad); }
+.backpack-material-card__count { font-size: 13px; color: #6fcf97; }
+
+.backpack-chests-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.backpack-boss-chest {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  background: rgba(18, 10, 4, 0.75);
+  border: 1px solid rgba(120, 90, 50, 0.35);
+  text-align: center;
+}
+.backpack-boss-chest--ready {
+  border-color: var(--chest-rarity-color, var(--gold));
+  box-shadow: 0 0 14px var(--chest-rarity-glow, rgba(246, 205, 95, 0.25));
+}
+.backpack-boss-chest--opening { animation: chestOpenPulse 0.68s ease-in-out; }
+.backpack-boss-chest__glow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 10px;
+  background: radial-gradient(circle, var(--chest-rarity-glow, transparent) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.backpack-boss-chest--opening .backpack-boss-chest__glow { animation: bossChestGlow 0.68s ease-out; }
+.backpack-boss-chest__icon { font-size: 36px; }
+.backpack-boss-chest__name { margin: 0; font-size: 11px; font-weight: 700; color: var(--text-main); }
+.backpack-boss-chest__count { margin: 0; font-size: 10px; color: var(--text-dim); }
+.backpack-chests-hint { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--text-dim); padding: 16px; }
+
+.sheet-overlay--boss-chest { background: rgba(4, 2, 1, 0.82); }
+.boss-chest-sheet { max-width: 360px; }
+.boss-chest-burst {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.boss-chest-burst__glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(246, 205, 95, 0.55) 0%, transparent 70%);
+  animation: chestBurst 0.6s ease-out both;
+}
+.boss-chest-burst__flash {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, transparent 60%);
+  animation: bossChestFlash 0.45s ease-out both;
+}
+.boss-chest-burst__icon { font-size: 48px; z-index: 1; animation: chestBurst 0.5s ease-out both; }
+.boss-chest-subtitle { margin: -4px 0 12px; font-size: 12px; color: var(--text-dim); }
+.boss-chest-drops { display: flex; flex-direction: column; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.boss-chest-drop-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(22, 12, 6, 0.85);
+  border: 1px solid var(--drop-rarity-color, #9aa3ad);
+  box-shadow: 0 0 10px var(--drop-rarity-glow, transparent);
+  animation: chestRowReveal 0.4s ease-out both;
+  animation-delay: var(--reveal-delay, 0s);
+}
+.boss-chest-drop-card__icon { font-size: 24px; }
+.boss-chest-drop-card__info { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.boss-chest-drop-card__name { font-size: 12px; font-weight: 700; color: var(--text-main); }
+.boss-chest-drop-card__rarity { font-size: 10px; color: var(--drop-rarity-color); }
+.boss-chest-drop-card__count { font-size: 14px; color: #6fcf97; }
+
+.material-craft-section { margin-top: 4px; }
+.material-craft-list { display: flex; flex-direction: column; gap: 8px; }
+.material-craft-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(18, 10, 4, 0.72);
+  border: 1px solid var(--craft-rarity-color, var(--border-gold));
+}
+.material-craft-card__icon { font-size: 28px; flex-shrink: 0; }
+.material-craft-card__body { flex: 1; min-width: 0; }
+.material-craft-card__name { margin: 0 0 2px; font-size: 13px; font-weight: 700; }
+.material-craft-card__rarity { margin: 0 0 4px; font-size: 10px; font-weight: 700; }
+.material-craft-card__cost { display: flex; flex-wrap: wrap; gap: 6px; }
+.material-craft-cost { font-size: 10px; font-weight: 700; }
+
+.dev-craft-panel {
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(246, 205, 95, 0.35);
+  background: rgba(246, 205, 95, 0.06);
+}
+.dev-craft-panel__title { margin: 0 0 8px; font-size: 11px; color: var(--gold); }
+.dev-craft-panel__btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.battle-chest-drop--boss {
+  background: rgba(90, 167, 224, 0.12);
+  border-color: rgba(90, 167, 224, 0.45);
+  color: #b8dcff;
+}
+
+@keyframes bossChestGlow {
+  0% { opacity: 0; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+@keyframes bossChestFlash {
+  0% { opacity: 0.8; transform: scale(0.5); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+/* ── Hero stat upgrades ── */
+.hero-stat-upgrades { margin: 16px 0 20px; }
+.hero-stat-upgrades__warn {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(220, 80, 80, 0.15);
+  border: 1px solid rgba(220, 80, 80, 0.35);
+  color: #ffb4b4;
+  font-size: 13px;
+}
+.hero-stat-upgrades__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+}
+.hero-stat-card {
+  background: linear-gradient(160deg, rgba(18, 22, 34, 0.95), rgba(10, 12, 20, 0.98));
+  border: 1px solid rgba(246, 205, 95, 0.28);
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.hero-stat-card--flash {
+  border-color: rgba(246, 205, 95, 0.85);
+  box-shadow: 0 0 18px rgba(246, 205, 95, 0.35);
+  animation: heroStatFlash 0.65s ease;
+}
+.hero-stat-card--maxed { opacity: 0.72; }
+.hero-stat-card__head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.hero-stat-card__icon { font-size: 22px; line-height: 1; }
+.hero-stat-card__name { margin: 0; font-size: 14px; font-weight: 600; color: var(--gold); }
+.hero-stat-card__level { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); }
+.hero-stat-card__bonus,
+.hero-stat-card__next { margin: 0 0 6px; font-size: 12px; color: #c8d0dc; }
+.hero-stat-card__next { color: #9aa8b8; }
+.hero-stat-card__costs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.hero-stat-cost {
+  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hero-stat-cost--ok { border-color: rgba(111, 207, 151, 0.35); color: #9ee6b8; }
+.hero-stat-cost--low { border-color: rgba(220, 80, 80, 0.4); color: #ffb4b4; }
+.hero-stat-card__missing { margin: 0 0 8px; font-size: 11px; color: #ffb4b4; }
+.hero-stat-card__btn { width: 100%; margin-top: 4px; }
+.hero-stat-card__btn:disabled { opacity: 0.45; }
+@keyframes heroStatFlash {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+@media (max-width: 480px) {
+  .hero-stat-upgrades__grid { grid-template-columns: 1fr; }
+}
+@keyframes chestOpenPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); filter: brightness(1.2); }
+}
+
+/* ============================================================
+   MOBILE / TABLET — max-width 768px (desktop >=769px unchanged)
+   ============================================================ */
+@media (max-width: 768px) {
+  :root {
+    --content-pad-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  /* ── Top resource bar ── */
+  .top-panel {
+    padding: 8px 8px 6px;
+    padding-top: calc(6px + env(safe-area-inset-top));
+    gap: 6px;
+  }
+  .top-panel__main-row { gap: 6px; }
+  .top-panel__profile-col { max-width: 76px; }
+  .top-panel__profile-col .lord-strip__avatar {
+    width: 42px;
+    height: 42px;
+  }
+  .top-panel__profile-col .lord-strip__avatar-icon { font-size: 18px; }
+  .game-res-chip {
+    min-width: 76px;
+    padding: 5px 8px 5px 6px;
+    gap: 4px;
+  }
+  .game-res-chip__icon,
+  .game-res-chip__icon-wrap {
+    width: 24px;
+    height: 24px;
+  }
+  .game-res-chip__icon-wrap .game-res-chip__icon-img {
+    width: 22px;
+    height: 22px;
+  }
+  .game-res-bar--hub .game-res-chip__icon-wrap {
+    width: 22px;
+    height: 22px;
+  }
+  .game-res-bar--hub .game-res-chip__icon-wrap .game-res-chip__icon-img {
+    width: 20px;
+    height: 20px;
+  }
+  .game-res-chip__amount { font-size: 10px; }
+  .game-res-chip__max,
+  .game-res-chip__inc { font-size: 8px; }
+
+  /* ── Bottom navigation ── */
+  .bottom-nav {
+    gap: 4px;
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+  }
+  .nav-btn {
+    max-width: none;
+    min-width: 0;
+    gap: 3px;
+    padding: 4px 2px 0;
+    min-height: 48px;
+  }
+  .nav-btn__icon-wrap {
+    width: 44px;
+    height: 44px;
+  }
+  .nav-label {
+    font-size: 9px;
+    letter-spacing: 0;
+    line-height: 1.15;
+  }
+
+  /* ── Content areas — bottom nav clearance ── */
+  .content-area {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .content-area--home {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .content-area--scene {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .content-area--scene .tab-content,
+  .content-area--scene .profile-tab {
+    margin: 6px 8px 0;
+    padding-bottom: 8px;
+  }
+  .content-area--arena-lobby {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .content-area--castle-room {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .content-area--heroes {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  /* ── Castle hub ── */
+  .castle-hub__top {
+    padding: 6px 8px 6px;
+    padding-top: calc(6px + env(safe-area-inset-top));
+    padding-right: 60px;
+    gap: 4px 6px;
+  }
+  .castle-hub__profile-col { max-width: 72px; }
+  .castle-hub__profile-col .lord-strip__avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .castle-hub__wallet {
+    top: calc(6px + env(safe-area-inset-top));
+    right: 6px;
+  }
+  .castle-hub__squad-panel {
+    top: calc(88px + env(safe-area-inset-top));
+    right: 6px;
+    padding: 6px 8px 8px;
+  }
+  .castle-hub__squad-slots { gap: 6px; }
+  .hub-squad-card { width: 50px; }
+  .hub-squad-card__frame {
+    width: 46px;
+    height: 46px;
+  }
+  .castle-hub__title-block {
+    margin-top: 8px;
+    padding: 8px 56px 8px 56px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .castle-hub__title {
+    font-size: clamp(20px, 6.5vw, 28px);
+    letter-spacing: 0.06em;
+  }
+  .castle-hub__subtitle { letter-spacing: 0.2em; }
+  .castle-hub__side-left {
+    left: 4px;
+    gap: 10px;
+    transform: translateY(-42%);
+  }
+  .castle-hub__side-btn { width: 72px; gap: 4px; }
+  .castle-hub__side-icon-wrap {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+  }
+  .castle-hub__side-label { font-size: 9px; }
+  .castle-hub__float-actions {
+    right: 6px;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .castle-hub__float-btn {
+    width: 50px;
+    height: 50px;
+  }
+  .castle-hub__float-caption {
+    font-size: 7px;
+    max-width: 52px;
+  }
+
+  /* ── Inner tabs (castle, guild, forge, backpack) ── */
+  .castle-inner-tabs,
+  .backpack-inner-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin-left: -2px;
+    margin-right: -2px;
+    padding: 0 2px 4px;
+    gap: 5px;
+  }
+  .castle-inner-tabs::-webkit-scrollbar,
+  .backpack-inner-tabs::-webkit-scrollbar { display: none; }
+  .cit-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .castle-inner-tabs--img {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .castle-inner-tabs--img .cit-btn--img {
+    flex: 0 0 auto;
+    min-width: 72px;
+    padding: 8px 10px;
+  }
+
+  /* ── Guild / alliance treasury ── */
+  .guild-header {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .guild-header-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+  .guild-header-name { font-size: 15px; }
+  .castle-treasury-card {
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .castle-treasury-card__head {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .castle-treasury-card__title { font-size: 13px; }
+  .castle-treasury-card__batch {
+    flex-wrap: wrap;
+  }
+  .castle-treasury-card__batch input {
+    min-width: 0;
+    width: 100%;
+  }
+  .castle-treasury-card__actions {
+    flex-wrap: wrap;
+  }
+  .castle-treasury-card__actions .btn-tiny {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 40px;
+  }
+  .castle-treasury-milestone {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 8px;
+  }
+  .castle-treasury-milestone__reward {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .castle-treasury-milestone__claim,
+  .castle-treasury-milestone__done {
+    margin-left: auto;
+  }
+  .guild-member-row {
+    padding: 10px;
+    min-height: 44px;
+  }
+
+  /* ── Forge ── */
+  .forge-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin-left: -2px;
+    margin-right: -2px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .forge-filter::-webkit-scrollbar { display: none; }
+  .forge-filter .cdx-filter-btn,
+  .forge-filter .forge-filter-btn {
+    flex: 0 0 auto;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .forge-equipped-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .forge-equipped-bar::-webkit-scrollbar { display: none; }
+  .forge-equipped-chip {
+    flex: 0 0 auto;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .forge-list--room {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .forge-list--room .forge-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .forge-list--room .forge-card-left {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .forge-list--room .forge-card-actions {
+    width: 100%;
+  }
+  .forge-list--room .forge-card-actions .btn-tiny,
+  .forge-list--room .forge-card-actions .btn-small {
+    width: 100%;
+    min-height: 40px;
+  }
+  .forge-card {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .forge-card-actions {
+    width: 100%;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .forge-card-actions .btn-tiny,
+  .forge-card-actions .btn-small {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+
+  /* ── Backpack ── */
+  .backpack-tab__header {
+    padding: 6px 10px 8px;
+    top: calc(3vw + env(safe-area-inset-top));
+  }
+  .backpack-tab__title { font-size: 14px; }
+  .backpack-tab__expand {
+    max-width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+  .backpack-inner-tabs .cit-btn {
+    flex: 1 1 auto;
+    min-width: 88px;
+  }
+  .backpack-materials-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    max-height: 48vh;
+  }
+  .backpack-chests-grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 8px;
+  }
+  .backpack-detail__panel {
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+
+  /* ── Hero stat upgrades ── */
+  .hero-stat-upgrades__grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .hero-stat-card {
+    padding: 10px;
+  }
+  .hero-stat-card__btn {
+    min-height: 44px;
+    padding: 10px;
+  }
+
+  /* ── Castle room panels ── */
+  .castle-room__content {
+    padding: 10px 10px calc(16px + env(safe-area-inset-bottom));
+  }
+  .castle-room__panel {
+    max-height: calc(100dvh - 220px - env(safe-area-inset-bottom));
+    padding: 10px;
+  }
+  .castle-rooms-grid {
+    gap: 8px;
+  }
+  .castle-room-card {
+    padding: 10px 6px 8px;
+    min-height: 44px;
+  }
+  .castle-room-card__icon-wrap {
+    width: 56px;
+    height: 56px;
+  }
+  .castle-room-card__icon {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  /* ── Upgrade cards ── */
+  .cu-card {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+  .cu-right {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cu-btn {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  /* ── Modals & sheets ── */
+  .sheet {
+    max-height: min(88dvh, 90vh);
+    padding: 12px 14px calc(20px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  .sheet-header h3 { font-size: 15px; }
+  .help-modal-overlay {
+    padding: 16px;
+    padding-top: calc(16px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    align-items: flex-end;
+  }
+  .help-modal {
+    max-height: min(85dvh, 90vh);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .daily-modal {
+    max-height: min(85dvh, 90vh);
+    -webkit-overflow-scrolling: touch;
+  }
+  .daily-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .boss-chest-sheet {
+    max-width: 100%;
+    margin: 0 8px;
+  }
+  .chest-vault-screen {
+    padding: 6px 8px calc(16px + env(safe-area-inset-bottom));
+  }
+  .chest-vault-screen__stage {
+    gap: 2px 4px;
+    min-height: 46vh;
+  }
+
+  /* ── Heroes codex ── */
+  .heroes-codex-screen__book {
+    padding: 10px 8px calc(16px + env(safe-area-inset-bottom));
+  }
+  .heroes-codex-screen__grid {
+    gap: 8px 6px;
+  }
+  .heroes-codex-screen__title { font-size: 18px; }
+
+  /* ── Touch targets for small buttons ── */
+  .btn-tiny {
+    min-height: 36px;
+    padding: 8px 12px;
+  }
+  .tab-back-bar .btn-ghost,
+  .castle-room__back {
+    min-height: 44px;
+    padding: 10px 14px 10px 10px;
+  }
+}
+
+/* Small phones — extra tightening */
+@media (max-width: 480px) {
+  .top-panel__profile-col { max-width: 68px; }
+  .game-res-chip { min-width: 68px; }
+  .castle-hub__side-btn { width: 64px; }
+  .castle-hub__side-icon-wrap {
+    width: 56px;
+    height: 56px;
+  }
+  .castle-hub__title-block {
+    padding: 6px 48px 6px 48px;
+  }
+  .hub-squad-card { width: 44px; }
+  .hub-squad-card__frame {
+    width: 40px;
+    height: 40px;
+  }
+  .castle-inner-tabs .cit-btn,
+  .backpack-inner-tabs .cit-btn {
+    padding: 9px 10px;
+    font-size: 10px;
+  }
+  .backpack-materials-grid {
+    grid-template-columns: 1fr;
+  }
+  .daily-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .daily-cell:nth-child(7) { grid-column: span 3; }
+}
