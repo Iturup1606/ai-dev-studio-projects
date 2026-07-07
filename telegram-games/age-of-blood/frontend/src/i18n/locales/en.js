@@ -65,6 +65,7 @@ export default {
       friendsSub: 'Invited: {count}',
     },
     powerBreakdown: 'Power breakdown',
+    combatRating: 'Combat rating',
     heroes: 'Heroes',
     equipment: 'Equipment',
     equipSection: '🛡️ Equipment',

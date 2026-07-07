@@ -40,15 +40,25 @@
 
 .info-modal__close {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   background: none;
   border: none;
   color: var(--text-dim);
   font-size: 18px;
   line-height: 1;
-  padding: 4px;
+  padding: 0;
   z-index: 2;
+  cursor: pointer;
+}
+
+.info-modal__close:active:not(:disabled) {
+  color: var(--gold-bright);
 }
 
 .info-modal__title {
@@ -105,6 +115,21 @@
   padding: 0;
   line-height: 1;
   vertical-align: middle;
+}
+
+.info-tip-btn.game-btn--icon-hit {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.info-tip-btn.game-btn--icon-hit .game-btn__inner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 205, 95, 0.55);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .info-tip-btn--md {

@@ -65,6 +65,7 @@ export default {
       friendsSub: '已邀请：{count}',
     },
     powerBreakdown: '战力构成',
+    combatRating: '战斗评分',
     heroes: '英雄',
     equipment: '装备',
     equipSection: '🛡️ 装备',

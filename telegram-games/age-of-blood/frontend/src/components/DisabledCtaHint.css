@@ -1,0 +1,12 @@
+.disabled-cta-hint {
+  margin: 6px 0 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c9a227;
+  text-align: center;
+}
+
+.disabled-cta-hint--left {
+  text-align: left;
+}

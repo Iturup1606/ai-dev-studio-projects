@@ -1,0 +1,122 @@
+/**
+ * Unified hero / account power — used for leaderboards, rank chests, and UI.
+ * Includes combat stats, stat-level upgrades, and lord equipment.
+ */
+const { ensureHeroStatLevels } = require('./hero-stats');
+const { calcEquipStatBonus, aggregateEquipSpecials } = require('./equipment-data');
+
+/** Power from statLevels not fully reflected in str/int/sta/agi/acc. */
+const STAT_LEVEL_POWER = {
+  defense: 8,
+  critChance: 12,
+  critDamage: 6,
+  attackSpeed: 10,
+  health: 4,
+};
+
+/** Equipment special effects → power points (values are 0–1 fractions). */
+const SPECIAL_POWER_MULT = {
+  critDamage: 50,
+  attackSpeed: 40,
+  finalDamage: 60,
+  damageAbsorb: 45,
+};
+
+function sumStats(stats) {
+  if (!stats) return 0;
+  return (stats.str || 0) + (stats.int || 0) + (stats.sta || 0) + (stats.agi || 0) + (stats.acc || 0);
+}
+
+/** Weighted combat stats — STA and STR matter more for rating display. */
+function weightedStatsPower(stats) {
+  if (!stats) return 0;
+  return (stats.str || 0) * 2
+    + (stats.int || 0) * 1
+    + (stats.sta || 0) * 8
+    + (stats.agi || 0) * 1
+    + (stats.acc || 0) * 1.5;
+}
+
+function statLevelsPower(statLevels) {
+  const lv = statLevels || {};
+  let total = 0;
+  for (const [key, mult] of Object.entries(STAT_LEVEL_POWER)) {
+    const level = Math.max(1, lv[key] || 1);
+    total += (level - 1) * mult;
+  }
+  return total;
+}
+
+function equipmentStatPower(equipBonus) {
+  return Object.values(equipBonus || {}).reduce((s, v) => s + (v || 0), 0) * 3;
+}
+
+function equipmentSpecialPower(equipSpecials) {
+  let total = 0;
+  for (const [key, mult] of Object.entries(SPECIAL_POWER_MULT)) {
+    total += (equipSpecials?.[key] || 0) * mult;
+  }
+  return Math.round(total);
+}
+
+function heroCombatPower(hero, stats) {
+  ensureHeroStatLevels(hero);
+  return sumStats(stats) + statLevelsPower(hero.statLevels);
+}
+
+function heroCombatRating(hero, stats) {
+  ensureHeroStatLevels(hero);
+  return weightedStatsPower(stats) + statLevelsPower(hero.statLevels);
+}
+
+/**
+ * @param {object} user
+ * @param {(hero: object) => object} statsAtLevelFn — server statsAtLevel
+ * @param {(user: object) => object} getEquippedItemsFn
+ */
+function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
+  const heroes = user?.heroes || [];
+  const heroesPower = heroes.reduce((sum, h) => {
+    const stats = statsAtLevelFn(h);
+    return sum + heroCombatPower(h, stats);
+  }, 0);
+  const heroesCombatRating = heroes.reduce((sum, h) => {
+    const stats = statsAtLevelFn(h);
+    return sum + heroCombatRating(h, stats);
+  }, 0);
+
+  const equipped = getEquippedItemsFn ? getEquippedItemsFn(user) : {};
+  const equipBonus = calcEquipStatBonus(equipped);
+  const equipSpecials = aggregateEquipSpecials(equipped);
+  const equipStatPow = equipmentStatPower(equipBonus);
+  const equipSpecPow = equipmentSpecialPower(equipSpecials);
+  const equipmentPower = equipStatPow + equipSpecPow;
+
+  return {
+    total: heroesPower + equipmentPower,
+    combatRating: heroesCombatRating + equipmentPower,
+    heroes: heroesPower,
+    heroesCombatRating,
+    equipment: equipmentPower,
+    equipmentStats: equipStatPow,
+    equipmentSpecials: equipSpecPow,
+  };
+}
+
+/** Backward-compatible total power number. */
+function heroPower(user, statsAtLevelFn, getEquippedItemsFn) {
+  return computeUserPower(user, statsAtLevelFn, getEquippedItemsFn).total;
+}
+
+module.exports = {
+  STAT_LEVEL_POWER,
+  sumStats,
+  weightedStatsPower,
+  statLevelsPower,
+  equipmentStatPower,
+  equipmentSpecialPower,
+  heroCombatPower,
+  heroCombatRating,
+  computeUserPower,
+  heroPower,
+};

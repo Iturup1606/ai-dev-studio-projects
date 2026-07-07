@@ -3,6 +3,10 @@ import {
   rewardEntries,
   computeBattleStats,
   outcomeModeLabel,
+  computeHeroDamageStats,
+  buildLossHint,
+  damageDealtPct,
+  enemyHpLeftPct,
 } from '../utils/battleOutcome';
 import {
   formatBattleLogEntry,
@@ -48,7 +52,31 @@ export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
   );
 }
 
-function BattleStatsStrip({ stats, fmt, isWin }) {
+function BattleHeroDamageTable({ rows, fmt }) {
+  if (!rows?.length || rows.every((r) => r.damage <= 0)) return null;
+
+  return (
+    <div className="battle-damage-table" aria-label="Урон по героям">
+      <p className="battle-damage-table__title">Урон отряда</p>
+      <div className="battle-damage-table__rows">
+        {rows.map((row) => (
+          <div key={row.name} className={`battle-damage-row ${row.isMvp ? 'battle-damage-row--mvp' : ''}`}>
+            <span className="battle-damage-row__name">
+              {row.isMvp && <span className="battle-damage-row__mvp" aria-label="MVP">⭐</span>}
+              {row.name}
+            </span>
+            <span className="battle-damage-row__dmg">{fmt(row.damage)}</span>
+            {row.crits > 0 && (
+              <span className="battle-damage-row__crits">💥{row.crits}</span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BattleStatsStrip({ stats, fmt, isWin, battleResult }) {
   if (!stats || stats.rounds < 1) return null;
 
   return (
@@ -56,6 +84,12 @@ function BattleStatsStrip({ stats, fmt, isWin }) {
       <span className="battle-stats-strip__chip">🛡️ {stats.rounds} раунд{stats.rounds === 1 ? '' : stats.rounds < 5 ? 'а' : 'ов'}</span>
       {isWin && stats.damageDealt > 0 && (
         <span className="battle-stats-strip__chip">⚔️ {fmt(stats.damageDealt)} урона</span>
+      )}
+      {!isWin && battleResult && stats.damageDealt > 0 && (
+        <span className="battle-stats-strip__chip">📉 {damageDealtPct(battleResult)}% по врагам</span>
+      )}
+      {!isWin && battleResult && enemyHpLeftPct(battleResult) > 0 && (
+        <span className="battle-stats-strip__chip">🛡️ {enemyHpLeftPct(battleResult)}% HP врагов</span>
       )}
       {stats.crits > 0 && (
         <span className="battle-stats-strip__chip">💥 {stats.crits} крит.</span>
@@ -89,8 +123,10 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
 
   const isWin = battleResult?.winner === 'A';
   const isDraw = battleResult?.winner === 'draw';
-  const stats = computeBattleStats(battleResult);
   const ctx = context || {};
+  const stats = computeBattleStats(battleResult);
+  const heroDamage = computeHeroDamageStats(battleResult);
+  const lossHint = buildLossHint(battleResult, ctx);
   const rewards = ctx.rewards;
   const showRewards = rewards && rewardEntries(rewards).length > 0;
   const rewardTitle = isWin
@@ -108,7 +144,9 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
 
       <p className="battle-outcome-panel__mode">{modeLabel}</p>
 
-      <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} />
+      <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} battleResult={battleResult} />
+
+      <BattleHeroDamageTable rows={heroDamage} fmt={fmt} />
 
       {showRewards && (
         <BattleRewardList
@@ -165,9 +203,9 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
         </p>
       )}
 
-      {!isWin && !isDraw && !showRewards && ctx.mode !== 'pvp' && (
+      {!isWin && !isDraw && lossHint && (
         <p className="battle-outcome-panel__loss-hint">
-          Укрепи отряд и попробуй снова — награда только за победу.
+          {lossHint}
         </p>
       )}
 

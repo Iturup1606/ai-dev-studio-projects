@@ -261,3 +261,60 @@
     animation: none !important;
   }
 }
+
+.battle-damage-table {
+  margin: 0 0 10px;
+  padding: 0 6px;
+}
+
+.battle-damage-table__title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim, #9aa3ad);
+  text-align: center;
+}
+
+.battle-damage-table__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.battle-damage-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+}
+
+.battle-damage-row--mvp {
+  border-color: rgba(232, 185, 77, 0.35);
+  background: rgba(232, 185, 77, 0.08);
+}
+
+.battle-damage-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.battle-damage-row__mvp {
+  margin-right: 4px;
+}
+
+.battle-damage-row__dmg {
+  font-weight: 700;
+  color: #e8b94d;
+}
+
+.battle-damage-row__crits {
+  font-size: 10px;
+  color: #ff9d3d;
+}

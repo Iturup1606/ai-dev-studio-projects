@@ -13,11 +13,11 @@ const MAX_RATING = 3000;
 const MATCH_RATING_WINDOW = 250;
 
 const SEASON_TIERS = [
-  { id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉', reward: { gold: 500, crystals: 15 } },
-  { id: 'silver', minPoints: 120, name: 'Серебро', icon: '🥈', reward: { gold: 1200, crystals: 35 } },
-  { id: 'gold', minPoints: 280, name: 'Золото', icon: '🥇', reward: { gold: 2500, crystals: 70 } },
-  { id: 'platinum', minPoints: 520, name: 'Платина', icon: '💎', reward: { gold: 4000, crystals: 120 } },
-  { id: 'legend', minPoints: 900, name: 'Легенда', icon: '👑', reward: { gold: 7000, crystals: 200 } },
+  { id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉', reward: { gold: 500, crystals: 15 }, cosmeticTitle: 'Страж арены' },
+  { id: 'silver', minPoints: 120, name: 'Серебро', icon: '🥈', reward: { gold: 1200, crystals: 35 }, cosmeticTitle: 'Ветеран дуэлей' },
+  { id: 'gold', minPoints: 280, name: 'Золото', icon: '🥇', reward: { gold: 2500, crystals: 70 }, cosmeticTitle: 'Покоритель арены' },
+  { id: 'platinum', minPoints: 520, name: 'Платина', icon: '💎', reward: { gold: 4000, crystals: 120 }, cosmeticTitle: 'Мастер клинка' },
+  { id: 'legend', minPoints: 900, name: 'Легенда', icon: '👑', reward: { gold: 7000, crystals: 200 }, cosmeticTitle: 'Легенда сезона' },
 ];
 
 function currentSeasonInfo(now = Date.now()) {

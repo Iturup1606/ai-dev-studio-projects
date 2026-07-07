@@ -14,8 +14,9 @@ const { backpackCount, backpackRemoveItem, backpackAddItem } = require('./backpa
 function ensureUserMaterials(user) {
   if (!user.materials || typeof user.materials !== 'object') {
     user.materials = defaultMaterialsMap();
-    return;
   }
+  const { migrateMaterialKeys } = require('./economy-features');
+  migrateMaterialKeys(user);
   for (const k of MATERIAL_KEYS) {
     if (user.materials[k] == null) user.materials[k] = 0;
     user.materials[k] = Math.max(0, Math.floor(user.materials[k]));

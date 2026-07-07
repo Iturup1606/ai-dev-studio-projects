@@ -123,6 +123,36 @@ export function getReferralFromStartParam() {
   return null;
 }
 
+/** Fixed Telegram group invite for Friends block. */
+export const TELEGRAM_FRIENDS_INVITE_LINK = 'https://t.me/+lVYdGwsccNdkOWNi';
+
+/** Open Telegram invite — WebView, mobile, or desktop new tab. Returns false if fallback needed. */
+export function openTelegramGroupInviteLink(link = TELEGRAM_FRIENDS_INVITE_LINK) {
+  try {
+    if (WebApp.openTelegramLink && link.includes('t.me')) {
+      WebApp.openTelegramLink(link);
+      return true;
+    }
+  } catch { /* fall through */ }
+
+  try {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    if (isMobile) {
+      window.location.assign(link);
+      return true;
+    }
+    const win = window.open(link, '_blank', 'noopener,noreferrer');
+    if (win) return true;
+  } catch { /* fall through */ }
+
+  try {
+    window.location.assign(link);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Share invite link via Telegram or clipboard fallback. */
 export function shareInviteLink(link) {
   try {

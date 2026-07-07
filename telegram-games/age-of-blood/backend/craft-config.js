@@ -6,18 +6,18 @@
 const MATERIALS = {
   iron_ore: {
     id: 'iron_ore',
-    name: 'Железная руда',
+    name: 'Руда',
     rarity: 'common',
     icon: '⛏️',
     description: 'Сырая руда из шахт. Основа кузнечного дела.',
     stackable: true,
   },
-  wood: {
+  wood_mat: {
     id: 'wood_mat',
-    name: 'Древесина',
+    name: 'Древесина (мат.)',
     rarity: 'common',
     icon: '🪵',
-    description: 'Прочная древесина для рукояти и обвязки.',
+    description: 'Материал для кузницы. Не путать с ресурсом дерева замка.',
     stackable: true,
   },
   stone_dust: {
@@ -102,28 +102,14 @@ const MATERIALS = {
   },
 };
 
-// Fix wood id - user spec says id: wood but we have wood as resource. Use wood_mat as key... 
-// User said id: wood for material. I'll use 'wood' as material key but it's separate from resource wood.
-// Rename material key to match user spec exactly.
 const MATERIAL_KEYS = [
-  'iron_ore', 'wood', 'stone_dust', 'beast_leather',
+  'iron_ore', 'wood_mat', 'stone_dust', 'beast_leather',
   'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
 ];
 
-// Fix wood material id field
-MATERIALS.wood = {
-  id: 'wood',
-  name: 'Древесина',
-  rarity: 'common',
-  icon: '🪵',
-  description: 'Прочная древесина для рукояти и обвязки.',
-  stackable: true,
-};
-delete MATERIALS.wood_mat;
-
 const MATERIALS_BY_RARITY = {
-  common: ['iron_ore', 'wood', 'stone_dust', 'beast_leather'],
+  common: ['iron_ore', 'wood_mat', 'stone_dust', 'beast_leather'],
   rare: ['silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence'],
   epic: ['boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic'],
 };
@@ -152,7 +138,6 @@ const BOSS_CHEST_TYPES = {
   },
 };
 
-/** Which boss chest type drops after victory (configurable per boss tier). */
 const BOSS_DROP_RATES = {
   normal: { boss_common_chest: 0.70, boss_rare_chest: 0.25, boss_epic_chest: 0.05 },
   enhanced: { boss_common_chest: 0.40, boss_rare_chest: 0.45, boss_epic_chest: 0.15 },
@@ -168,7 +153,27 @@ const MATERIAL_CRAFT_RECIPES = [
     description: 'Простой, но надёжный клинок кузнеца.',
     outputType: 'equip',
     outputId: 'iron_sword',
-    cost: { iron_ore: 10, wood: 5 },
+    cost: { iron_ore: 10, wood_mat: 5 },
+  },
+  {
+    id: 'leather_armor',
+    name: 'Кожаная броня',
+    icon: '🦴',
+    rarity: 'common',
+    description: 'Лёгкая броня из шкуры зверя.',
+    outputType: 'crafted',
+    outputId: 'leather_armor',
+    cost: { beast_leather: 8, wood_mat: 4 },
+  },
+  {
+    id: 'sharpening_stone',
+    name: 'Точильный камень',
+    icon: '🪨',
+    rarity: 'common',
+    description: 'Временно усиливает атаку героя.',
+    outputType: 'crafted',
+    outputId: 'sharpening_stone',
+    cost: { stone_dust: 6, iron_ore: 4 },
   },
   {
     id: 'blood_amulet',
@@ -181,6 +186,16 @@ const MATERIAL_CRAFT_RECIPES = [
     cost: { blood_crystal: 3, magic_essence: 5, silver_shard: 2 },
   },
   {
+    id: 'rune_elixir',
+    name: 'Рунический эликсир',
+    icon: '✨',
+    rarity: 'rare',
+    description: 'Усиливает крит и скорость на одну сессию фарма.',
+    outputType: 'crafted',
+    outputId: 'rune_elixir',
+    cost: { rune_shard: 4, magic_essence: 3, blood_crystal: 2 },
+  },
+  {
     id: 'hero_seal',
     name: 'Печать героя',
     icon: '🏅',
@@ -190,9 +205,33 @@ const MATERIAL_CRAFT_RECIPES = [
     outputId: 'hero_seal',
     cost: { rune_shard: 5, ancient_seal: 1, magic_essence: 3 },
   },
+  {
+    id: 'dragon_bulwark',
+    name: 'Драконий оплот',
+    icon: '🐉',
+    rarity: 'epic',
+    description: 'Мощный защитный артефакт из осколков дракона.',
+    outputType: 'crafted',
+    outputId: 'dragon_bulwark',
+    cost: { dragon_shard: 2, boss_heart: 1, dark_relic: 1 },
+  },
 ];
 
 const CRAFTED_ITEMS = {
+  leather_armor: {
+    id: 'leather_armor',
+    name: 'Кожаная броня',
+    icon: '🦴',
+    rarity: 'common',
+    description: 'Немного укрепляет выносливость.',
+  },
+  sharpening_stone: {
+    id: 'sharpening_stone',
+    name: 'Точильный камень',
+    icon: '🪨',
+    rarity: 'common',
+    description: 'Расходник для усиления атаки.',
+  },
   blood_amulet: {
     id: 'blood_amulet',
     name: 'Амулет крови',
@@ -200,12 +239,26 @@ const CRAFTED_ITEMS = {
     rarity: 'rare',
     description: 'Усиливает жизненную силу героя.',
   },
+  rune_elixir: {
+    id: 'rune_elixir',
+    name: 'Рунический эликсир',
+    icon: '✨',
+    rarity: 'rare',
+    description: 'Временный боевой буст.',
+  },
   hero_seal: {
     id: 'hero_seal',
     name: 'Печать героя',
     icon: '🏅',
     rarity: 'epic',
     description: 'Символ великих подвигов.',
+  },
+  dragon_bulwark: {
+    id: 'dragon_bulwark',
+    name: 'Драконий оплот',
+    icon: '🐉',
+    rarity: 'epic',
+    description: 'Защита древних драконов.',
   },
 };
 

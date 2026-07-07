@@ -112,11 +112,11 @@ describe('crafting materials', () => {
     const recipe = getRecipeById('iron_sword');
     assert.ok(recipe);
     addMaterial(user, 'iron_ore', 10);
-    addMaterial(user, 'wood', 5);
+    addMaterial(user, 'wood_mat', 5);
     assert.equal(canPayMaterials(user, recipe.cost), true);
     payMaterials(user, recipe.cost);
     assert.equal(user.materials.iron_ore, 0);
-    assert.equal(user.materials.wood, 0);
+    assert.equal(user.materials.wood_mat, 0);
   });
 
   it('rollBossChestType returns valid chest id', () => {
@@ -188,5 +188,174 @@ describe('hero stat upgrades', () => {
     payCost(user, cost);
     assert.equal(user.resources.gold, 100);
     assert.equal(user.resources.iron, 10);
+  });
+});
+describe('economy features', () => {
+  const {
+    migrateMaterialKeys,
+    reforgeCommonMaterials,
+    sellMaterials,
+    dustExchange,
+    simulateEconomyDays,
+    dustPerCard,
+  } = require('../economy-features');
+
+  it('migrates wood material key to wood_mat', () => {
+    const user = { materials: { wood: 12, iron_ore: 1 } };
+    migrateMaterialKeys(user);
+    assert.equal(user.materials.wood_mat, 12);
+    assert.equal(user.materials.wood, undefined);
+  });
+
+  it('reforge consumes 4 common materials', () => {
+    const user = { materials: { iron_ore: 10 } };
+    const r = reforgeCommonMaterials(user, 'iron_ore', 1);
+    assert.equal(r.ok, true);
+    assert.equal(user.materials.iron_ore, 6);
+  });
+
+  it('simulateEconomyDays returns projection', () => {
+    const r = simulateEconomyDays(7);
+    assert.ok(r.passiveGold > 0);
+    assert.ok(r.bottlenecks.includes('crystals'));
+  });
+
+  it('dustPerCard scales by tier', () => {
+    assert.equal(dustPerCard({ maxStars: 5, tier: 2 }), 15);
+    assert.equal(dustPerCard({ maxStars: 5, tier: 4 }), 25);
+  });
+});
+
+describe('hero power', () => {
+  const { computeUserPower, heroCombatPower, heroCombatRating, weightedStatsPower, statLevelsPower } = require('../hero-power');
+  const { defaultStatLevels } = require('../hero-stats');
+
+  const statsAtLevel = (h) => h.stats || h.base;
+
+  it('includes stat level upgrades in hero power', () => {
+    const hero = {
+      level: 1,
+      stars: 1,
+      base: { str: 20, int: 10, sta: 10, agi: 10, acc: 10 },
+      statLevels: { ...defaultStatLevels(), defense: 5, critChance: 4 },
+    };
+    const basePow = heroCombatPower(hero, statsAtLevel(hero));
+    assert.ok(statLevelsPower(hero.statLevels) > 0);
+    assert.ok(basePow > 60);
+  });
+
+  it('weighted combat rating favors STA over raw sum', () => {
+    const tankStats = { str: 10, int: 10, sta: 30, agi: 10, acc: 10 };
+    const glassStats = { str: 30, int: 10, sta: 10, agi: 10, acc: 10 };
+    assert.ok(weightedStatsPower(tankStats) > weightedStatsPower(glassStats));
+  });
+
+  it('computeUserPower adds equipment to heroes', () => {
+    const user = {
+      heroes: [{
+        level: 1, stars: 1,
+        base: { str: 20, int: 10, sta: 10, agi: 10, acc: 10 },
+        statLevels: defaultStatLevels(),
+        stats: { str: 20, int: 10, sta: 10, agi: 10, acc: 10 },
+      }],
+    };
+    const empty = computeUserPower(user, statsAtLevel, () => ({}));
+    const withGear = computeUserPower(user, statsAtLevel, () => ({
+      weapon: { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
+    }));
+    assert.ok(withGear.total > empty.total);
+    assert.equal(withGear.equipment, 30);
+    assert.ok(withGear.combatRating > empty.combatRating);
+    assert.ok(heroCombatRating(user.heroes[0], statsAtLevel(user.heroes[0])) > heroCombatPower(user.heroes[0], statsAtLevel(user.heroes[0])));
+  });
+});
+
+describe('starter heroes', () => {
+  const { ensureStarterHeroes, ensureActiveHero, ensureActiveSquad } = require('../starter-heroes');
+
+  function mockDeps() {
+    let counter = 0;
+    const templates = [
+      { id: 'bronislav', name: 'A', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'zhdan', name: 'B', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'istoma', name: 'C', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+    ];
+    return {
+      rollHero: () => templates[counter++ % templates.length],
+      addHeroToUser: (user, template) => {
+        const hero = {
+          uid: `${template.id}_test`,
+          templateId: template.id,
+          name: template.name,
+          maxStars: template.maxStars,
+          stars: 1,
+          level: 1,
+          base: template.base,
+          statLevels: { str: 0, int: 0, sta: 0, agi: 0, acc: 0 },
+        };
+        user.heroes.push(hero);
+        return hero;
+      },
+    };
+  }
+
+  it('grants 3 starters when heroes empty', () => {
+    const user = { heroes: [] };
+    const pulls = ensureStarterHeroes(user, mockDeps());
+    assert.equal(user.heroes.length, 3);
+    assert.ok(pulls);
+    assert.equal(user.starterGranted, true);
+  });
+
+  it('does not duplicate starters on second call', () => {
+    const user = { heroes: [] };
+    const deps = mockDeps();
+    ensureStarterHeroes(user, deps);
+    const second = ensureStarterHeroes(user, deps);
+    assert.equal(user.heroes.length, 3);
+    assert.equal(second, null);
+  });
+
+  it('sets activeHeroId and activeSquad', () => {
+    const user = { heroes: [] };
+    ensureStarterHeroes(user, mockDeps());
+    ensureActiveHero(user);
+    ensureActiveSquad(user);
+    assert.ok(user.activeHeroId);
+    assert.equal(user.activeSquad.filter(Boolean).length, 3);
+  });
+});
+
+describe('tower win-rate simulator', () => {
+  const { runTowerWinRateSim, buildReferencePlayerTeam } = require('../tower-winrate-sim');
+  const { buildSuperMonsterTeam } = require('../pve-bosses');
+  const { simulateBattle } = require('../combat-engine');
+
+  it('reference team has positive HP and damage', () => {
+    const team = buildReferencePlayerTeam(10);
+    assert.equal(team.length, 3);
+    assert.ok(team.every((h) => h.maxHp > 500));
+  });
+
+  it('F10 boss HP is in softened target band (~6k–12k)', () => {
+    const boss = buildSuperMonsterTeam(10, 10)[0];
+    assert.ok(boss.maxHp >= 6000, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 12000, `boss HP too high: ${boss.maxHp}`);
+  });
+
+  it('simulateBattle returns winner and team results', () => {
+    const team = buildReferencePlayerTeam(10);
+    const enemies = buildSuperMonsterTeam(10, 10);
+    const result = simulateBattle(team, enemies);
+    assert.ok(['A', 'B', 'draw'].includes(result.winner));
+    assert.ok(result.teamAResult.length === 3);
+    assert.ok(result.log.length > 0);
+  });
+
+  it('monte-carlo F10 win rate is neither trivial nor impossible', () => {
+    const report = runTowerWinRateSim({ floors: [10], runs: 120, playerLevel: 10 });
+    const row = report.byFloor[10];
+    assert.ok(row.winRate >= 5, `win rate too low: ${row.winRate}%`);
+    assert.ok(row.winRate <= 95, `win rate too high: ${row.winRate}%`);
   });
 });

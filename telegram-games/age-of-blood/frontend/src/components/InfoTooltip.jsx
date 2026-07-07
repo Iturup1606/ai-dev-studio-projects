@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { FALLBACK_LINES, getTooltip, getTooltipOrFallback } from '../data/tooltips';
+import GameButton from './GameButton';
 import './InfoTooltip.css';
 
 const InfoContext = createContext(null);
@@ -46,16 +47,19 @@ function InfoModal({ state, onClose }) {
         aria-labelledby="info-modal-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" className="info-modal__close" onClick={onClose} aria-label="Закрыть">
+        <GameButton
+          type="button"
+          variant="close"
+          className="info-modal__close game-btn--icon-hit"
+          onClick={onClose}
+          aria-label="Закрыть справку"
+        >
           ✕
-        </button>
+        </GameButton>
         <h3 id="info-modal-title" className="info-modal__title">
           {state.title}
         </h3>
         <div className="info-modal__body">{body}</div>
-        <button type="button" className="btn btn-gold info-modal__done" onClick={onClose}>
-          Закрыть
-        </button>
       </div>
     </div>,
     document.body,
@@ -114,14 +118,14 @@ export function HelpButton({ helpId, title, children, className = '' }) {
   );
 
   return (
-    <button
+    <GameButton
       type="button"
-      className={`help-btn info-help-btn ${className}`.trim()}
+      className={`help-btn info-help-btn game-btn--icon-hit ${className}`.trim()}
       onClick={handleClick}
       aria-label={title ? `Справка: ${title}` : 'Справка'}
     >
       ?
-    </button>
+    </GameButton>
   );
 }
 
@@ -138,14 +142,14 @@ export function InfoTip({ helpId, title, className = '', size = 'sm' }) {
   };
 
   return (
-    <button
+    <GameButton
       type="button"
-      className={`info-tip-btn info-tip-btn--${size} ${className}`.trim()}
+      className={`info-tip-btn info-tip-btn--${size} game-btn--icon-hit ${className}`.trim()}
       onClick={handleClick}
       aria-label={title || 'Подсказка'}
     >
       ?
-    </button>
+    </GameButton>
   );
 }
 
@@ -161,9 +165,9 @@ export function InfoTrigger({ helpId, title, className = '', children, as = 'but
 
   if (as === 'button') {
     return (
-      <button type="button" className={className} onClick={handleClick}>
+      <GameButton type="button" className={className} onClick={handleClick}>
         {children}
-      </button>
+      </GameButton>
     );
   }
 

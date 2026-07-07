@@ -50,3 +50,85 @@ export function outcomeModeLabel(mode, floor, isBoss) {
   if (floor) return isBoss ? `Босс · этаж ${floor}` : `Подземелье · этаж ${floor}`;
   return 'Бой';
 }
+
+/** Урон по героям команды A из лога боя */
+export function computeHeroDamageStats(battleResult) {
+  if (!battleResult?.log?.length) return [];
+
+  const allies = battleResult.teamAResult || [];
+  const byName = Object.fromEntries(allies.map((h) => [h.name, {
+    name: h.name,
+    templateId: h.templateId,
+    damage: 0,
+    crits: 0,
+    hits: 0,
+    hpLeft: h.hpLeft ?? 0,
+    maxHp: h.maxHp ?? 1,
+  }]));
+
+  for (const e of battleResult.log) {
+    if (!byName[e.attacker]) continue;
+    if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip') continue;
+    if ((e.damage || 0) <= 0) continue;
+    byName[e.attacker].damage += e.damage;
+    byName[e.attacker].hits += 1;
+    if (e.kind === 'crit') byName[e.attacker].crits += 1;
+  }
+
+  const rows = Object.values(byName).sort((a, b) => b.damage - a.damage);
+  if (rows.length && rows[0].damage > 0) rows[0].isMvp = true;
+  return rows;
+}
+
+/** Сколько % HP осталось у врагов */
+export function enemyHpLeftPct(battleResult) {
+  const enemies = battleResult?.teamBResult || [];
+  const left = enemies.reduce((s, h) => s + (h.hpLeft ?? 0), 0);
+  const max = enemies.reduce((s, h) => s + (h.maxHp ?? 0), 0);
+  if (max <= 0) return 0;
+  return Math.round((left / max) * 100);
+}
+
+/** Сколько % урона нанесли врагам за бой */
+export function damageDealtPct(battleResult) {
+  const enemies = battleResult?.teamBResult || [];
+  const max = enemies.reduce((s, h) => s + (h.maxHp ?? 0), 0);
+  const left = enemies.reduce((s, h) => s + (h.hpLeft ?? 0), 0);
+  if (max <= 0) return 0;
+  return Math.round(((max - left) / max) * 100);
+}
+
+/** Контекстная подсказка при поражении */
+export function buildLossHint(battleResult, context = {}) {
+  if (!battleResult || battleResult.winner === 'A' || battleResult.winner === 'draw') return null;
+
+  const dealtPct = damageDealtPct(battleResult);
+  const enemyLeft = enemyHpLeftPct(battleResult);
+  const stats = computeBattleStats(battleResult);
+  const mode = context.mode;
+  const floor = context.floor;
+
+  if (mode === 'tower' && floor) {
+    if (dealtPct >= 70) {
+      return `Босс этажа ${floor} почти повержен (${enemyLeft}% HP осталось) — прокачай уровень или экипировку.`;
+    }
+    if (dealtPct >= 40) {
+      return `На этаже ${floor} не хватило урона (${dealtPct}% по боссу) — усиль отряд или добавь синергию классов.`;
+    }
+    return `Этаж ${floor} слишком силён — повысь уровень героев, казарму или исследования боя.`;
+  }
+
+  if (mode === 'pvp') {
+    return 'Соперник оказался сильнее — улучши экипировку и подбери синергию отряда.';
+  }
+
+  if (dealtPct >= 60) {
+    return `Почти победа (${enemyLeft}% HP у врагов) — усиль защиту или добавь лечение в отряд.`;
+  }
+
+  if (stats.alliesAlive === 0 && stats.rounds <= 5) {
+    return 'Враги слишком быстро разбили отряд — добавь танка или подними выносливость.';
+  }
+
+  return 'Укрепи отряд и попробуй снова — награда только за победу.';
+}

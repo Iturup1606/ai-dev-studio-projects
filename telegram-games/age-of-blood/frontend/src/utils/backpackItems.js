@@ -54,7 +54,7 @@ export const MATERIAL_RARITY_META = {
 /** Crafting materials catalog (display). Server is source of truth for counts. */
 export const CRAFT_MATERIALS = {
   iron_ore: { name: 'Железная руда', icon: '⛏️', rarity: 'common', description: 'Сырая руда из шахт.' },
-  wood: { name: 'Древесина', icon: '🪵', rarity: 'common', description: 'Прочная древесина.' },
+  wood_mat: { name: 'Древесина (мат.)', icon: '🪵', rarity: 'common', description: 'Материал кузницы, не ресурс замка.' },
   stone_dust: { name: 'Каменная пыль', icon: '🪨', rarity: 'common', description: 'Измельчённый камень.' },
   beast_leather: { name: 'Кожа зверя', icon: '🦴', rarity: 'common', description: 'Шкура поверженного зверя.' },
   silver_shard: { name: 'Серебряный осколок', icon: '🪙', rarity: 'rare', description: 'Осколок серебра.' },
@@ -80,7 +80,7 @@ export const MATERIAL_CRAFT_RECIPES = [
     rarity: 'common',
     outputType: 'equip',
     outputId: 'iron_sword',
-    cost: { iron_ore: 10, wood: 5 },
+    cost: { iron_ore: 10, wood_mat: 5 },
   },
   {
     id: 'blood_amulet',

@@ -9,6 +9,8 @@
   --gold: #e8b94d;
   --gold-bright: #f6cd5f;
   --content-pad-bottom: calc(104px + env(safe-area-inset-bottom));
+  --shell-nav-h: 84px;
+  --shell-top-h: 58px;
   --gold-dim: #a07828;
   --silver: #c8d4e8;
   --silver-bright: #e8f0ff;
@@ -163,6 +165,7 @@ html, body, #root {
   border-radius: 50%;
   background: linear-gradient(145deg, var(--gold-bright), var(--gold-dim), var(--silver));
   z-index: 0;
+  pointer-events: none;
 }
 .lord-strip__avatar-icon {
   position: relative;
@@ -176,6 +179,7 @@ html, body, #root {
   background: linear-gradient(160deg, #243458 0%, #121a30 100%);
   font-size: 22px;
   box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.12);
+  pointer-events: none;
 }
 .lord-strip__avatar-img {
   position: relative;
@@ -187,6 +191,7 @@ html, body, #root {
   object-position: top center;
   background: linear-gradient(160deg, #243458 0%, #121a30 100%);
   box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.12);
+  pointer-events: none;
 }
 .lord-strip__avatar-lvl {
   position: absolute;
@@ -196,6 +201,7 @@ html, body, #root {
   min-width: 20px;
   height: 20px;
   border-radius: 8px;
+  pointer-events: none;
   background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim));
   color: #1a1008;
   font-size: 10px;
@@ -333,6 +339,7 @@ html, body, #root {
   align-items: center;
   gap: 6px;
   min-width: 92px;
+  min-height: 44px;
   padding: 6px 10px 6px 8px;
   border-radius: var(--radius-panel);
   background: linear-gradient(160deg, rgba(28, 40, 68, 0.95) 0%, rgba(14, 20, 38, 0.98) 100%);
@@ -343,6 +350,9 @@ html, body, #root {
   transition: transform 0.2s var(--ease-premium);
 }
 .game-res-chip:active { transform: scale(0.97); }
+.game-res-chip > * {
+  pointer-events: none;
+}
 .game-res-chip__dot {
   width: 8px;
   height: 8px;
@@ -534,9 +544,16 @@ html, body, #root {
   overflow-x: hidden;
 }
 .content-area--scene .tab-back-bar {
-  position: relative;
-  z-index: 3;
-  padding: 10px 12px 0;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  padding: 10px 12px 8px;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 10, 6, 0.98) 0%,
+    rgba(18, 10, 6, 0.92) 72%,
+    rgba(18, 10, 6, 0) 100%
+  );
 }
 .content-area--scene .tab-content,
 .content-area--scene .profile-tab {
@@ -571,8 +588,8 @@ html, body, #root {
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
-  margin-bottom: calc(var(--shell-nav-h) + 8px);
+  padding-bottom: calc(var(--shell-nav-h) + 20px + env(safe-area-inset-bottom));
+  margin-bottom: 0;
 }
 .content-area--arena-lobby .tab-title-row h2,
 .content-area--arena-lobby .arena-hero-picker__title,
@@ -770,6 +787,7 @@ html, body, #root {
   justify-content: flex-end;
   gap: 4px;
   min-width: 0;
+  min-height: 48px;
   max-width: 72px;
   padding: 2px 0 0;
   background: transparent !important;
@@ -799,6 +817,7 @@ html, body, #root {
   box-shadow: none !important;
   border-radius: 0 !important;
   transition: transform 0.25s var(--ease-premium);
+  pointer-events: none;
 }
 
 .nav-btn__icon-img {
@@ -828,6 +847,7 @@ html, body, #root {
   text-overflow: ellipsis;
   max-width: 100%;
   transition: color 0.25s ease, transform 0.25s var(--ease-premium);
+  pointer-events: none;
 }
 
 .nav-btn-active {
@@ -865,6 +885,9 @@ html, body, #root {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
   padding: 8px 14px 8px 10px;
   border: 1px solid rgba(241, 196, 15, 0.45);
   border-radius: 20px;
@@ -886,9 +909,11 @@ html, body, #root {
   margin-top: -2px;
   color: #f1c40f;
   text-shadow: 0 0 10px rgba(241, 196, 15, 0.5);
+  pointer-events: none;
 }
 .tab-back-btn__text {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
 }
 
 .back-btn {
@@ -2217,6 +2242,7 @@ html, body, #root {
    ============================================================ */
 .btn {
   width: 100%;
+  min-height: 44px;
   padding: 14px;
   border-radius: var(--radius-btn);
   font-weight: 700;
@@ -2226,8 +2252,17 @@ html, body, #root {
   font-family: 'Manrope', sans-serif;
   transition: transform 0.2s var(--ease-premium), box-shadow 0.2s ease, opacity 0.2s ease;
   box-shadow: var(--shadow-soft);
+  cursor: pointer;
 }
 .btn:active:not(:disabled) { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-gold:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-red:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: rgba(241, 196, 15, 0.45);
+    color: var(--gold-bright);
+  }
+}
 .btn-gold {
   background: linear-gradient(180deg, var(--gold-bright) 0%, #c9a227 55%, #8a6018 100%);
   color: #1a1008;
@@ -2244,7 +2279,11 @@ html, body, #root {
   color: var(--text-dim);
   border-color: var(--border-silver);
 }
-.btn:disabled { opacity: 0.45; }
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
 .btn-small {
   width: auto;
   padding: 8px 14px;
@@ -2884,6 +2923,13 @@ html, body, #root {
 }
 .altar-summon-btn--disabled {
   opacity: 0.45;
+}
+.altar-summon-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+.altar-summon-btn > * {
   pointer-events: none;
 }
 .altar-summon-btn__label {
@@ -3336,6 +3382,7 @@ html, body, #root {
 .cstar-on  { color: var(--gold-bright); }
 .cstar-off { color: #3a3530; }
 .cdx-card-role { font-size: 8px; color: var(--text-dim); margin: 0; }
+.cdx-card-role--locked { color: #8a7a5a; font-style: italic; }
 
 /* ── Полноэкранный оверлей ── */
 .codex-overlay {
@@ -4505,12 +4552,19 @@ html, body, #root {
 .stage-boss-reward { color: #ff6b6b !important; font-size:11px !important; }
 .stage-fight-btn {
   width:100%; padding:13px; border-radius:12px;
+  min-height: 44px;
   background:linear-gradient(180deg,var(--world-color,var(--crimson-bright)),rgba(0,0,0,0.5));
   border:1px solid var(--world-color,var(--gold));
   color:#fff; font-family:'Cinzel',serif; font-weight:700; font-size:15px;
   box-shadow:0 4px 16px var(--world-glow, rgba(0,0,0,0.4));
+  cursor: pointer;
 }
-.stage-fight-btn:active { transform: scale(0.97); }
+.stage-fight-btn:active:not(:disabled) { transform: scale(0.97); }
+.stage-fight-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
 
 /* ── Результат боя на карте ── */
 .stage-result {
@@ -6243,12 +6297,29 @@ html, body, #root {
 .tower-progress-title { margin: 0 0 2px; font-family:'Cinzel',serif; color: var(--gold-bright); font-size: 13px; }
 .tower-progress-sub { margin: 0; font-size: 10px; color: var(--text-dim); }
 
-.tower-floor-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; max-height: 45vh; overflow-y: auto; }
+.tower-floor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  max-height: 45vh;
+  overflow-y: auto;
+  scroll-padding-bottom: calc(var(--shell-nav-h) + 16px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--shell-nav-h) + 12px + env(safe-area-inset-bottom));
+}
 .tower-floor-row {
   display: flex; align-items: center; justify-content: space-between;
   background: var(--bg-panel); border: 1px solid var(--border-gold);
   border-radius: 10px; padding: 10px 14px;
   font-size: 12px; color: var(--text-main);
+  position: relative;
+  z-index: 1;
+  min-height: 48px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tower-floor-row > * {
+  pointer-events: none;
 }
 .tower-floor-num { font-weight: 700; }
 .tower-floor-tag { font-size: 9px; color: var(--text-dim); }
@@ -6422,6 +6493,19 @@ html, body, #root {
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 0 8px rgba(246,205,95,0.25);
 }
+.help-btn.game-btn--icon-hit {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.help-btn.game-btn--icon-hit .game-btn__inner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-bright);
+  background: linear-gradient(180deg, #3a2412, #1d130b);
+}
 .help-btn:active { transform: scale(0.92); }
 
 .help-modal-overlay {
@@ -6441,9 +6525,18 @@ html, body, #root {
   box-shadow: 0 0 40px rgba(0,0,0,0.85), 0 0 0 1px rgba(246,205,95,0.15);
 }
 .help-modal-close {
-  position: absolute; top: 10px; right: 12px;
+  position: absolute; top: 0; right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   background: none; border: none;
   color: var(--text-dim); font-size: 16px;
+  cursor: pointer;
+}
+.help-modal-close:active:not(:disabled) {
+  color: var(--gold-bright);
 }
 .help-modal-title {
   margin: 0 0 12px;
@@ -7091,6 +7184,7 @@ html, body, #root {
     0 8px 22px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   overflow: hidden;
+  pointer-events: none;
 }
 .castle-hub__side-icon-wrap .nav-btn__icon-img {
   width: 100%;
@@ -7104,6 +7198,7 @@ html, body, #root {
   font-weight: 700;
   color: var(--silver);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
 }
 
 .sheet--soon { text-align: center; }
@@ -7777,12 +7872,21 @@ html, body, #root {
 /* Монстры — список этажей в арене */
 .monsters-floor-panel { margin-bottom: 12px; }
 .monsters-floor-list {
-  max-height: 42vh;
+  max-height: min(42vh, calc(100dvh - var(--shell-nav-h) - var(--shell-top-h) - 240px));
   scroll-behavior: smooth;
+  scroll-padding-bottom: calc(var(--shell-nav-h) + 16px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--shell-nav-h) + 12px + env(safe-area-inset-bottom));
 }
 .monsters-floor-row {
   gap: 10px;
   text-align: left;
+}
+.monsters-floor-collapsed > * {
+  pointer-events: none;
+}
+.monsters-floor-collapsed {
+  position: relative;
+  z-index: 1;
 }
 .monsters-floor-row__left {
   display: flex;
@@ -8550,6 +8654,8 @@ html, body, #root {
 @media (max-width: 768px) {
   :root {
     --content-pad-bottom: calc(92px + env(safe-area-inset-bottom));
+    --shell-nav-h: 88px;
+    --shell-top-h: 64px;
   }
 
   /* ── Top resource bar ── */
@@ -8630,7 +8736,13 @@ html, body, #root {
     padding-bottom: 8px;
   }
   .content-area--arena-lobby {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--shell-nav-h) + 16px + env(safe-area-inset-bottom));
+  }
+  .content-area--arena-lobby .tab-content--arena {
+    padding-bottom: calc(var(--shell-nav-h) + 24px + env(safe-area-inset-bottom));
+  }
+  .monsters-floor-list {
+    max-height: min(38vh, calc(100dvh - var(--shell-nav-h) - var(--shell-top-h) - 220px));
   }
   .content-area--castle-room {
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
@@ -9027,3 +9139,13 @@ html, body, #root {
   }
   .daily-cell:nth-child(7) { grid-column: span 3; }
 }
+
+.material-economy-extras { margin-bottom: 12px; }
+.material-economy-extras__row,
+.material-economy-extras__sell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.shop-card--deal { border-color: rgba(246, 205, 95, 0.45); }

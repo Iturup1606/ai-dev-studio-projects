@@ -65,6 +65,7 @@ export default {
       friendsSub: 'Приглашено: {count}',
     },
     powerBreakdown: 'Разбивка мощи',
+    combatRating: 'Боевая сила',
     heroes: 'Герои',
     equipment: 'Снаряжение',
     equipSection: '🛡️ Снаряжение',

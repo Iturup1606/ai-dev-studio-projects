@@ -164,6 +164,8 @@ const EXPEDITION_BASE = {
   gold: 650,
   iron: 80,
   heroDust: 8,
+  heroDustMin: 12,
+  heroDustMax: 20,
   summonCardChance: 0.15,
 };
 
@@ -172,7 +174,7 @@ function expeditionRewards(bonusMultiplier = 1) {
   const reward = {
     gold: roundNice(EXPEDITION_BASE.gold * mult, 50),
     iron: roundNice(EXPEDITION_BASE.iron * mult, 10),
-    heroDust: Math.max(1, Math.round(EXPEDITION_BASE.heroDust * mult)),
+    heroDust: Math.max(EXPEDITION_BASE.heroDustMin, Math.round((EXPEDITION_BASE.heroDustMin + EXPEDITION_BASE.heroDustMax) / 2 * mult)),
     summonCards: Math.random() < EXPEDITION_BASE.summonCardChance ? 1 : 0,
   };
   return reward;
@@ -186,6 +188,7 @@ const CASTLE_TREASURY_MILESTONES = [
   { id: 'w250',  points: 250,  reward: { gold: 500, crystals: 15, iron: 40 } },
   { id: 'w500',  points: 500,  reward: { gold: 1000, crystals: 25, iron: 80 } },
   { id: 'w1000', points: 1000, reward: { gold: 2000, crystals: 40, heroDust: 25 } },
+  { id: 'w1800', points: 1800, reward: { gold: 4000, crystals: 50, heroDust: 50, iron: 120, summonCards: 1 } },
 ];
 
 function treasuryWeekKey(now = Date.now()) {
@@ -244,9 +247,9 @@ function publicCastleTreasury(user) {
 
 /** Целевые ориентиры баланса (F2P, ~1 ч активной игры в день). */
 const BALANCE_TARGETS = {
-  day1:  { passiveGoldPerHour: 10000, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
-  day7:  { passiveGoldPerHour: 25000, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
-  day30: { passiveGoldPerHour: 60000, freeCrystalsPerDay: 100, summonsPerDay: 1.0,  buildingUpgrades: '8–12' },
+  day1:  { passiveGoldPerHour: 10000, passiveIronPerHour: 500, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
+  day7:  { passiveGoldPerHour: 25000, passiveIronPerHour: 1200, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
+  day30: { passiveGoldPerHour: 60000, passiveIronPerHour: 3000, freeCrystalsPerDay: 100, summonsPerDay: 1.0,  buildingUpgrades: '8–12' },
 };
 
 module.exports = {

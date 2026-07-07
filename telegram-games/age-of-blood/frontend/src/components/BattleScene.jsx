@@ -23,6 +23,7 @@ import {
   battleLogRowClass,
   battleLogDamageText,
 } from '../utils/battleLog';
+import BattleOutcomePanel from './BattleOutcomePanel';
 import './BattleScene.css';
 
 const BATTLE_BG_VER = '15';
@@ -246,6 +247,7 @@ export default function BattleScene({
   opponentName,
   onDone,
   extraResultInfo,
+  outcomeContext,
   heroesCatalog,
   heroAssets,
   fmt,
@@ -779,7 +781,13 @@ export default function BattleScene({
             <h3 className={`battle-banner ${battleResult.winner === 'A' ? 'win-text' : 'lose-text'}`}>
               {battleResult.winner === 'A' ? '🏆 Победа!' : battleResult.winner === 'draw' ? '⚖️ Ничья' : '💀 Поражение'}
             </h3>
-            {extraResultInfo}
+            {outcomeContext ? (
+              <BattleOutcomePanel
+                battleResult={battleResult}
+                context={outcomeContext}
+                fmt={fmt}
+              />
+            ) : extraResultInfo}
           </div>
           <button type="button" className="btn btn-gold" onClick={onDone}>⚔️ Продолжить</button>
         </>
