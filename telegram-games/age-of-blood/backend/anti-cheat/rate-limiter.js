@@ -22,7 +22,6 @@ function getRedis() {
 
 const DEFAULT_LIMITS = {
   '/api/battle/pve': { windowMs: 60_000, max: 30 },
-  '/api/battle/pve-auto': { windowMs: 60_000, max: 8 },
   '/api/battle/pvp': { windowMs: 60_000, max: 20 },
   '/api/tower/fight': { windowMs: 60_000, max: 30 },
   '/api/token/claim': { windowMs: 60_000, max: 5 },

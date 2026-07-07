@@ -3,14 +3,6 @@
  * Только отображение — награды и проверки остаются на backend.
  */
 
-const TUTORIAL_GOALS = [
-  { title: 'Призови героя', hint: 'Алтарь → кнопка «Призвать»', tab: 'castle', subView: 'altar', icon: '✨' },
-  { title: 'Собери отряд', hint: 'Арена → выбери героя в слот', tab: 'battle', subView: null, icon: '⚔️' },
-  { title: 'Сразись с монстрами', hint: 'Победи на текущем этаже', tab: 'battle', subView: null, icon: '👹' },
-  { title: 'Прокачай героя', hint: 'Герои → повысь уровень', tab: 'heroes', subView: null, icon: '📈' },
-  { title: 'Забери награду', hint: 'Задания → «Забрать»', tab: 'events', subView: null, icon: '🎁' },
-];
-
 export function computeCampaignStats(user) {
   if (!user) return null;
   const quests = user.dailyQuests || [];
@@ -52,7 +44,7 @@ function bestActiveQuest(quests) {
 /**
  * @returns {{ primary: object|null, secondary: object[], stats: object|null }}
  */
-export function computeProgressGoals({ user, activeSquad, tutorialStep, showTutorial }) {
+export function computeProgressGoals({ user, activeSquad }) {
   const stats = computeCampaignStats(user);
   if (!user) return { primary: null, secondary: [], stats };
 
@@ -60,27 +52,6 @@ export function computeProgressGoals({ user, activeSquad, tutorialStep, showTuto
   const squad = squadFilled(activeSquad);
   const heroes = user.heroes || [];
   const quests = user.dailyQuests || [];
-
-  if (showTutorial && tutorialStep >= 0 && tutorialStep < TUTORIAL_GOALS.length) {
-    const t = TUTORIAL_GOALS[tutorialStep];
-    return {
-      primary: {
-        id: `tutorial_${tutorialStep}`,
-        kind: 'tutorial',
-        title: t.title,
-        hint: t.hint,
-        icon: t.icon,
-        progress: Math.round(((tutorialStep) / TUTORIAL_GOALS.length) * 100),
-        progressLabel: `Обучение ${tutorialStep + 1}/${TUTORIAL_GOALS.length}`,
-        tab: t.tab,
-        subView: t.subView,
-        cta: 'Перейти',
-        pulse: true,
-      },
-      secondary: [],
-      stats,
-    };
-  }
 
   if (!user.dailyClaimedToday && (user.loginStreak || 0) >= 2) {
     goals.push({

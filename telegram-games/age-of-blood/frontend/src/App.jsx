@@ -1,833 +1,497 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { getUserId, getTelegramProfile, getReferralFromStartParam, shareInviteLink, getTelegramInitData } from './platform';
-import BattleScene from './components/BattleScene';
-import TorchFlames from './components/TorchFlames';
-import HomeHubAtmosphere from './components/HomeHubAtmosphere';
-import SkillIcon from './components/SkillIcon';
-import NavIcon from './components/NavIcon';
-import EquipSprite from './components/EquipSprite';
-import WalletConnectChip from './components/WalletConnectChip';
-import Web3TokenPanel from './components/Web3TokenPanel';
-import PvpSeasonPanel from './components/PvpSeasonPanel';
-import ProgressGoalsPanel from './components/ProgressGoalsPanel';
-import LeaderboardsPanel from './components/LeaderboardsPanel';
-import { HelpButton, InfoTip, useInfo } from './components/InfoTooltip';
+import { getUserId, getTelegramProfile, getReferralFromStartParam, getTelegramInitData, shareInviteLink } from './platform';
+import { useI18n, LOCALES } from './i18n';
+import { api, setSessionToken } from './utils/api.js';
 import { computeProgressGoals } from './utils/progressGoals';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META } from './utils/backpackItems';
-import { api, setSessionToken } from './utils/api.js';
+import { SHOP_PACKAGES } from './data/shopPackages';
 import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
+import {
+  HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCodexPortraitStyle, heroCodexFrameClass,
+  catalogCodexFrameClass, CLASS_SYNERGY, resolveLordAvatar, resolveLordAvatarTemplateId, DEFAULT_LORD_AVATAR_TEMPLATE_ID,
+} from './data/heroesCatalog';
+import NavIcon from './components/NavIcon';
+import SkillIcon from './components/SkillIcon';
+import EquipSprite from './components/EquipSprite';
+import BattleScene from './components/BattleScene';
+import PvpSeasonPanel from './components/PvpSeasonPanel';
+import LeaderboardsPanel from './components/LeaderboardsPanel';
+import Web3TokenPanel from './components/Web3TokenPanel';
+import HomeHubAtmosphere from './components/HomeHubAtmosphere';
+import WalletConnectChip from './components/WalletConnectChip';
+import ProgressGoalsPanel from './components/ProgressGoalsPanel';
+import TorchFlames from './components/TorchFlames';
+import { HelpButton, InfoTip, useInfo } from './components/InfoTooltip';
 
-// ── Портреты героев — добавляй новые по мере появления ──
-import imgYaroslav      from './assets/heroes/yaroslav.png';
-import imgBronislav     from './assets/heroes/bronislav.png';
-import imgZhdan         from './assets/heroes/zhdan.png';
-import imgIstoma        from './assets/heroes/istoma.png';
-import imgOgneslav      from './assets/heroes/ogneslav.png';
-import imgMlada         from './assets/heroes/mlada.png';
-import imgZvenislava    from './assets/heroes/zvenislava.png';
-import imgVseslav       from './assets/heroes/vseslav.png';
-import imgLedyanayaStrazha from './assets/heroes/ledyanaya_strazha.png';
-import imgSokolinyGlaz  from './assets/heroes/sokoliny_glaz.png';
-import imgBurevoyVeter  from './assets/heroes/burevoy_veter.png';
-import imgStrannikPustoshei from './assets/heroes/strannik_pustoshei.png';
-import imgKlinokRassveta from './assets/heroes/klinok_rassveta.png';
-import imgOgnennyStrazh from './assets/heroes/ognenny_strazh.png';
-import imgPrizrachnyKlinok from './assets/heroes/prizrachny_klinok.png';
-import imgBrynhilda     from './assets/heroes/brynhilda.png';
-import imgBoginiaVoiny  from './assets/heroes/boginia_voiny.png';
-import imgBoginyaBoya   from './assets/heroes/boginya_boya.png';
-import imgKuklovod      from './assets/heroes/kuklovod.png';
-import imgGromovayaPech from './assets/heroes/gromovaya_pech.png';
-import imgZheleznyShon  from './assets/heroes/zhelezny_shon.png';
-import imgMudryMag      from './assets/heroes/mudry_mag.png';
-import imgDevyatihvostaya from './assets/heroes/devyatihvostaya.png';
-import imgRytsarZari    from './assets/heroes/rytsar_zari.png';
-import imgPovelitelHaosa from './assets/heroes/povelitel_haosa.png';
-import imgVedmaChar     from './assets/heroes/vedma_char.png';
-import imgSvetSlavy     from './assets/heroes/svet_slavy.png';
-import imgKorolevaMorgana from './assets/heroes/koroleva_morgana.png';
-import imgKrovavyyBerserk from './assets/heroes/krovavyy_berserk.png';
-import imgBozhestvennyStrazh from './assets/heroes/bozhestvenny_strazh.png';
-import imgPovelitelDrakonov from './assets/heroes/povelitel_drakonov.png';
-import imgHranitelBezdny from './assets/heroes/hranitel_bezdny.png';
-import imgKorolMertvyh  from './assets/heroes/korol_mertvyh.png';
-import imgVladykaShtormov from './assets/heroes/vladyka_shtormov.png';
-import imgKuznechnyGrom from './assets/heroes/kuznechny_grom.png';
-import imgSvetozar        from './assets/heroes/svetozar.png';
-import imgPavshayaPrincessa from './assets/heroes/pavshaya_princessa.png';
-import imgMiroslava       from './assets/heroes/miroslava.png';
-import imgBogYarosti      from './assets/heroes/bog_yarosti.png';
-import imgTihayaSmert     from './assets/heroes/tihaya_smert.png';
+// ============================================================
+//  AGE OF BLOOD — monolithic App (merged from split modules)
+// ============================================================
 
-const HEROES_CATALOG = [
+// ── app/constants.js ──
+const TELEGRAM_BOT_USERNAME = 'your_bot_username';
+const TAB_ICONS = {
+  castle: '/images/ui/hub/hub-castle.png',
+  altar: '/images/ui/castle/castle-altar.png',
+  battle: '/images/ui/hub/hub-arena.png',
+  tower: '/images/ui/battle/tab-floors.png',
+  mines: '/images/ui/nav/nav-map.png',
+  shop: '/images/ui/nav/nav-chest.png',
+  profile: '/images/ui/nav/nav-rating.png',
+  rating: '/images/ui/nav/nav-rating.png',
+  guild: '/images/ui/nav/nav-alliance.png',
+  events: '/images/ui/nav/nav-events.png',
+  forge: '/images/ui/castle/castle-forge.png',
+  heroes: '/images/ui/nav/nav-heroes.png',
+  monsters: '/images/ui/battle/tab-monsters.png',
+  upgrades: '/images/ui/castle/castle-upgrades.png',
+  display: '/images/ui/castle/castle-display.png',
+  institute: '/images/ui/castle/castle-institute.png',
+  map: '/images/ui/nav/nav-map.png',
+};
 
-  // ══════════════════ СИНИЕ (обычные) ══════════════════
+const CASTLE_ROOMS = [
+  { key: 'upgrades', label: 'Улучшения', img: '/images/ui/castle/castle-upgrades.png', bg: '/images/backgrounds/upgrades-war-room-bg.png' },
+  { key: 'display', label: 'Витрина', img: '/images/ui/castle/castle-display.png', bg: '/images/backgrounds/display-throne-room-bg.png' },
+  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/institute-library-bg.png' },
+  { key: 'altar', label: 'Алтарь', img: '/images/ui/castle/castle-altar.png', bg: '/images/backgrounds/altar-summoning-bg.png' },
+  { key: 'forge', label: 'Кузница', img: '/images/ui/castle/castle-forge.png', bg: '/images/backgrounds/forge-room-bg-v2.png' },
+  { key: 'shop', label: 'Магазин', img: '/images/ui/nav/nav-chest.png', navigate: 'shop' },
+];
+
+const SCENE_META = {
+  home:    { variant: 'dust',  count: 12 },
+  castle:  { variant: 'dust',  count: 14 },
+  altar:   { variant: 'mote',  count: 18 },
+  heroes:  { variant: 'dust',  count: 10 },
+  battle:  { variant: 'ember', count: 16 },
+  profile: { variant: 'mote',  count: 12 },
+  rating:  { variant: 'mote',  count: 14 },
+  events:  { variant: 'dust',  count: 10 },
+  shop:    { variant: 'mote',  count: 12 },
+  equipment: { variant: 'ember', count: 14 },
+  forge:   { variant: 'ember', count: 14 },
+  upgrades: { variant: 'dust', count: 12 },
+  display: { variant: 'mote',  count: 12 },
+  institute: { variant: 'mote', count: 14 },
+  'battle-lobby': { variant: 'ember', count: 12 },
+  map:     { variant: 'dust',  count: 12 },
+  tower:   { variant: 'mote',  count: 14 },
+  mines:   { variant: 'dust',  count: 12 },
+  guild:   { variant: 'mote',  count: 14 },
+  backpack: { variant: 'ember', count: 10 },
+  chest:   { variant: 'mote',  count: 12 },
+};
+const RARITY_STYLES = {
+  legendary: { key: 'legendary', color: '#c0392b', glow: 'rgba(192,57,43,0.85)' },
+  epic:      { key: 'epic',      color: '#f6cd5f', glow: 'rgba(246,205,95,0.75)' },
+  rare:      { key: 'rare',      color: '#b27cff', glow: 'rgba(178,124,255,0.65)' },
+  common:    { key: 'common',    color: '#5aa7e0', glow: 'rgba(90,167,224,0.5)' },
+};
+const CATALOG_RARITY_TO_KEY = { blue:'common', purple:'rare', gold:'epic', legendary:'legendary' };
+// Фоны экрана Rewards — положи картинки в public/images/rewards-bg/
+const REWARDS_BACKGROUNDS = [
+  '/images/rewards-bg/hall.jpg',
+  '/images/rewards-bg/throne.jpg',
+];
+const RES_ICON_PATHS = {
+  gold: '/images/ui/res/res-gold.png',
+  wood: '/images/ui/res/res-wood.png',
+  stone: '/images/ui/res/res-stone.png',
+  food: '/images/ui/res/res-food.png',
+  iron: '/images/ui/res/res-iron.png',
+  crystals: '/images/ui/res/res-crystal.png',
+  summonCards: '/images/ui/res/res-summon-card.png',
+};
+
+const CHEST_ICON_PATHS = {
+  wood: '/images/ui/chest/chest-wood.png',
+  iron: '/images/ui/chest/chest-iron.png',
+  gold: '/images/ui/chest/chest-gold.png',
+  woodOpen: '/images/ui/chest/chest-wood-open.png',
+  ironOpen: '/images/ui/chest/chest-iron-open.png',
+  goldOpen: '/images/ui/chest/chest-gold-open.png',
+};
+
+const LORD_EMBLEM = '/images/ui/hub/hub-castle.png';
+
+const RES_META = {
+  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
+  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
+  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
+  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
+  iron: { color: '#7a8a9a', emoji: '⚙️', label: 'Железо' },
+  crystals: { color: '#b57cff', emoji: '💎', label: 'Алмазы' },
+  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
+};
+
+const SUMMON_COST = {
+  single: { cards: 1, crystals: 100 },
+  multi: { cards: 10, crystals: 900 },
+};
+const SUMMON_PITY_MAX = 30;
+const ALTAR_PORTRAIT = '/images/ui/altar-summon-heroes.jpg';
+const EQUIP_SLOTS = ['weapon','armor','helm','boots','ring'];
+const EQUIP_META  = {
+  weapon:  { icon:'⚔️',  name:'Оружие',    stat:'str' },
+  armor:   { icon:'🛡️',  name:'Броня',     stat:'sta' },
+  helm:    { icon:'⛑️',  name:'Шлем',      stat:'sta' },
+  boots:   { icon:'👢',  name:'Сапоги',    stat:'agi' },
+  ring:    { icon:'💍',  name:'Кольцо',    stat:'int' },
+  amulet:  { icon:'📿',  name:'Амулет',    stat:'acc' },
+};
+const RARITY_CRAFT = {
+  common:    { label:'Обычное',    color:'#9aa3ad' },
+  rare:      { label:'Редкое',     color:'#5aa7e0' },
+  epic:      { label:'Эпическое',  color:'#f6cd5f' },
+  legendary: { label:'Легендарное',color:'#c0392b' },
+};
+
+const SPECIAL_LABELS = {
+  critDamage: 'Крит. урон',
+  attackSpeed: 'Скорость атаки',
+  finalDamage: 'Финальный урон',
+  damageAbsorb: 'Поглощение урона',
+};
+
+const HOME_BACKGROUNDS = {
+  forest: { src: '/images/battle-bg/forest-arena-dark.webp', icon: '🌲', label: 'Лес' },
+  desert: { src: '/images/battle-bg/desert-arena-dark.webp', icon: '🏜️', label: 'Пустыня' },
+  winter: { src: '/images/battle-bg/winter-arena-dark.webp', icon: '❄️', label: 'Лёд' },
+};
+
+const HOME_LEFT_NAV = [
+  { key: 'castle', label: 'Замок', img: '/images/ui/hub/hub-castle.png' },
+  { key: 'battle', label: 'Арена', img: '/images/ui/hub/hub-arena.png' },
+];
+
+const HOME_FLOAT_ACTIONS = [
+  { key: 'mines', img: '/images/ui/hub/hub-map.png', label: 'Территории' },
+  { key: 'events', img: '/images/ui/hub/hub-events.png', label: 'События' },
+  { key: 'mail', img: '/images/ui/hub/hub-mail.png', label: 'Почта' },
+];
+
+const HERO_STATUS_IN_SQUAD = 'В отряде';
+const HERO_STATUS_CASTLE = 'В замке';
+const NAV_TABS = [
+  { key: 'chest', label: 'Сундук', img: '/images/ui/nav/nav-chest.png' },
+  { key: 'heroes', label: 'Герои', img: '/images/ui/nav/nav-heroes.png' },
+  { key: 'guild', label: 'Альянс', img: '/images/ui/nav/nav-alliance.png' },
+  { key: 'backpack', label: 'Рюкзак', img: '/images/ui/nav/nav-backpack.png' },
+  { key: 'rating', label: 'Рейтинг', img: '/images/ui/nav/nav-rating.png' },
+];
+
+const CASTLE_INFO = {
+  kuznitsa: { name: 'Кузница', icon: '🔨', text: 'Скоро здесь появится экипировка героев.' },
+  laboratoriya: { name: 'Лаборатория', icon: '🧪', text: 'Исследовательский центр. Скоро здесь будут улучшаться скиллы.' },
+  sokrovischnitsa: { name: 'Сокровищница', icon: '💰', text: 'Ваш резервный фонд. Хранилище ресурсов.' },
+};
+
+// ============================================================
+//  ИНТЕРАКТИВНАЯ КАРТА ЗАМКА
+// ============================================================
+const MAP_W = 900;  // ширина виртуальной карты
+const MAP_H = 680;  // высота виртуальной карты
+
+// Здания на карте: позиции, размеры, действия
+const CASTLE_BUILDINGS = [
   {
-    id: 1,
-    templateId: 'bronislav',
-    name: 'Бронислав Щит',
-    rarity: 'blue',
-    class: 'танк',
-    element: '⛰️', elementLabel: 'Земля',
-    role: 'Танк',
-    image: imgBronislav, // './assets/heroes/bronislav.png'
-    stats: { str: 62, int: 30, sta: 95, agi: 38, acc: 45 },
-    skills: [
-      { slot: 1, icon: '🛡️', name: 'Стальной Блок',    desc: 'Поглощает следующую атаку полностью.',      unlockLevel: 1 },
-      { slot: 2, icon: '⚔️', name: 'Щит Родины',        desc: '+20% к защите всего отряда на 2 хода.',     unlockLevel: 1 },
-      { slot: 3, icon: '🪨', name: 'Каменная Кожа',     desc: 'Получает +50% к STA на 3 хода.',            unlockLevel: 30 },
-      { slot: 4, icon: '🌋', name: 'Гнев Горы',         desc: 'Отражает 40% урона атакующему.',             unlockLevel: 40 },
-    ],
+    id: 'castle_main',
+    name: 'Замок',
+    sub: 'Твоя крепость',
+    icon: '🏰',
+    img: '/images/buildings/castle.png',
+    x: 330, y: 160, w: 200, h: 180,
+    action: null,   // нет отдельного экрана — просто инфо
+    glow: 'rgba(246,205,95,0.5)',
+    badge: null,
   },
-
   {
-    id: 2,
-    templateId: 'zhdan',
-    name: 'Ждан Лучник',
-    rarity: 'blue',
-    class: 'лучник',
-    element: '🍃', elementLabel: 'Воздух',
-    role: 'Лучник',
-    image: imgZhdan,
-    stats: { str: 42, int: 38, sta: 48, agi: 82, acc: 88 },
-    skills: [
-      { slot: 1, icon: '🏹', name: 'Меткий Выстрел',    desc: '150% урона с шансом критического попадания.',  unlockLevel: 1 },
-      { slot: 2, icon: '💨', name: 'Быстрая Очередь',   desc: '3 быстрых атаки по 70% урона каждая.',         unlockLevel: 1 },
-      { slot: 3, icon: '🌿', name: 'Ядовитая Стрела',   desc: 'Отравляет цель: -15% HP/ход на 3 хода.',       unlockLevel: 30 },
-      { slot: 4, icon: '🌪️', name: 'Вихрь Стрел',       desc: 'АОЕ: 5 стрел по случайным врагам по 90%.',    unlockLevel: 40 },
-    ],
+    id: 'altar',
+    name: 'Алтарь',
+    sub: 'Призыв героев',
+    icon: '⚜️',
+    img: '/images/buildings/altar.png',
+    x: 80, y: 140, w: 150, h: 135,
+    action: 'altar',
+    glow: 'rgba(178,124,255,0.6)',
+    badge: '🔮',
   },
-
   {
-    id: 3,
-    templateId: 'istoma',
-    name: 'Истома Целитель',
-    rarity: 'blue',
-    class: 'универсал',
-    element: '💧', elementLabel: 'Вода',
-    role: 'Поддержка',
-    image: imgIstoma,
-    stats: { str: 38, int: 78, sta: 60, agi: 52, acc: 55 },
-    skills: [
-      { slot: 1, icon: '💧', name: 'Живая Вода',        desc: 'Восстанавливает 25% HP союзника с наименьшим HP.', unlockLevel: 1 },
-      { slot: 2, icon: '🔵', name: 'Ледяные Путы',      desc: 'Замораживает одного врага на 1 ход.',              unlockLevel: 1 },
-      { slot: 3, icon: '🌊', name: 'Прилив Сил',        desc: '+30% к ATK всех союзников на 2 хода.',             unlockLevel: 30 },
-      { slot: 4, icon: '🌀', name: 'Волна Исцеления',   desc: 'Лечит весь отряд на 20% HP.',                      unlockLevel: 40 },
-    ],
+    id: 'market',
+    name: 'Рынок',
+    sub: 'Торговля ресурсами',
+    icon: '🏪',
+    img: '/images/buildings/market.png',
+    x: 560, y: 130, w: 160, h: 145,
+    action: 'shop',
+    glow: 'rgba(246,205,95,0.45)',
+    badge: '📦',
   },
-
-  // ══════════════════ ФИОЛЕТОВЫЕ (редкие) ══════════════════
   {
-    id: 4,
-    templateId: 'ogneslav',
-    name: 'Огнеслав Всадник',
-    rarity: 'purple',
-    class: 'конница',
-    element: '🔥', elementLabel: 'Огонь',
-    role: 'Конница',
-    image: imgOgneslav,
-    stats: { str: 105, int: 42, sta: 78, agi: 98, acc: 72 },
-    skills: [
-      { slot: 1, icon: '🐎', name: 'Кавалерийский Таран', desc: 'Атакует первую линию: 180% урона + отбрасывание.', unlockLevel: 1 },
-      { slot: 2, icon: '🌪️', name: 'Вихревая Атака',      desc: 'Объезжает строй, атакуя 3 цели по 120%.',          unlockLevel: 1 },
-      { slot: 3, icon: '🔥', name: 'Пламенный Копьё',     desc: 'Поджигает врага: 50% доп. урона огнём 3 хода.',    unlockLevel: 30 },
-      { slot: 4, icon: '👑', name: 'Маршал Бури',         desc: '+40% к скорости и ATK конницы в отряде.',          unlockLevel: 40 },
-    ],
+    id: 'forge',
+    name: 'Кузница',
+    sub: 'Крафт снаряжения',
+    icon: '⚒️',
+    img: '/images/buildings/forge.png',
+    x: 100, y: 360, w: 155, h: 140,
+    action: 'forge',
+    glow: 'rgba(255,130,50,0.5)',
+    badge: '🔥',
   },
-
   {
-    id: 5,
-    templateId: 'mlada',
-    name: 'Млада Пламень',
-    rarity: 'purple',
-    class: 'маг',
-    element: '🌙', elementLabel: 'Луна',
-    role: 'Маг',
-    image: imgMlada,
-    stats: { str: 44, int: 112, sta: 58, agi: 74, acc: 86 },
-    skills: [
-      { slot: 1, icon: '🔮', name: 'Шаровая Молния',    desc: 'Прыгает между 3 врагами: 130% урона каждому.',  unlockLevel: 1 },
-      { slot: 2, icon: '🌙', name: 'Лунная Пелена',     desc: 'Снижает INT врагов на 25% на 2 хода.',          unlockLevel: 1 },
-      { slot: 3, icon: '💫', name: 'Звёздный Ливень',   desc: 'АОЕ магия: 110% по всем врагам.',               unlockLevel: 30 },
-      { slot: 4, icon: '✨', name: 'Астральный Взрыв',  desc: '300% урона одной цели с отбрасыванием.',        unlockLevel: 40 },
-    ],
+    id: 'academy',
+    name: 'Академия',
+    sub: 'Ежедневные задания',
+    icon: '📜',
+    img: '/images/buildings/academy.png',
+    x: 570, y: 330, w: 150, h: 135,
+    action: 'events',
+    glow: 'rgba(90,167,224,0.5)',
+    badge: '📜',
   },
-
   {
-    id: 6,
-    templateId: 'zvenislava',
-    name: 'Звенислава Стрела',
-    rarity: 'purple',
-    class: 'лучник',
-    element: '🍃', elementLabel: 'Природа',
-    role: 'Снайпер',
-    image: imgZvenislava,
-    stats: { str: 52, int: 60, sta: 55, agi: 108, acc: 115 },
-    skills: [
-      { slot: 1, icon: '🏹', name: 'Выстрел Сквозь',    desc: 'Пробивает весь ряд: 140% урона каждому врагу в линии.', unlockLevel: 1 },
-      { slot: 2, icon: '🌿', name: 'Отравленный Клинок','desc': 'Яд: -20% HP в ход на 4 хода.',                        unlockLevel: 1 },
-      { slot: 3, icon: '🦅', name: 'Орлиный Взор',      desc: '+50% к точности, игнорирует уклонение.',               unlockLevel: 30 },
-      { slot: 4, icon: '💀', name: 'Казнь',              desc: 'Мгновенно уничтожает врага с HP ниже 20%.',             unlockLevel: 40 },
-    ],
+    id: 'barracks',
+    name: 'Казарма',
+    sub: 'Тренировка войск',
+    icon: '⚔️',
+    img: '/images/buildings/barracks.png',
+    x: 340, y: 380, w: 155, h: 140,
+    action: 'battle',
+    glow: 'rgba(192,57,43,0.5)',
+    badge: '⚔️',
   },
-
   {
-    id: 7,
-    templateId: 'vseslav',
-    name: 'Всеслав Тень',
-    rarity: 'purple',
-    class: 'универсал',
-    element: '🌑', elementLabel: 'Тьма',
-    role: 'Ассасин',
-    image: imgVseslav,
-    stats: { str: 88, int: 72, sta: 62, agi: 105, acc: 90 },
-    skills: [
-      { slot: 1, icon: '🗡️', name: 'Удар из Тени',      desc: 'Внезапная атака: 200% урона, игнорирует броню.',  unlockLevel: 1 },
-      { slot: 2, icon: '🌑', name: 'Тёмный Шаг',        desc: 'Уклонение: 80% шанс избежать следующей атаки.',   unlockLevel: 1 },
-      { slot: 3, icon: '💀', name: 'Отравленный Клинок', desc: 'Накладывает яд: 30% HP потери за 3 хода.',        unlockLevel: 30 },
-      { slot: 4, icon: '🌀', name: 'Вихрь Теней',        desc: 'Атакует всех врагов сзади по 160%.',              unlockLevel: 40 },
-    ],
-  },
-
-  // ══════════════════ ЗОЛОТЫЕ (эпические) ══════════════════
-  {
-    id: 8,
-    templateId: 'svetozar',
-    name: 'Серафина Свет',
-    rarity: 'gold',
-    class: 'маг',
-    element: '✨', elementLabel: 'Свет',
-    role: 'Маг-Крылья',
-    image: imgSvetozar,
-    stats: { str: 55, int: 145, sta: 78, agi: 92, acc: 108 },
-    skills: [
-      { slot: 1, icon: '⚡', name: 'Удар Рассвета',      desc: 'Наносит 220% магического урона одной цели.',       unlockLevel: 1 },
-      { slot: 2, icon: '🌟', name: 'Ореол Света',        desc: 'Исцеляет союзника на 30% HP и снимает дебафф.',    unlockLevel: 1 },
-      { slot: 3, icon: '✨', name: 'Небесное Пламя',      desc: 'АОЕ свет: 160% по всем врагам + ослепление 1 ход.', unlockLevel: 30 },
-      { slot: 4, icon: '👑', name: 'Воля Небес',          desc: 'Воскрешает союзника с 50% HP (1 раз за бой).',     unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 9,
-    templateId: 'yaroslav',
-    name: 'Ярослав Гром',
-    rarity: 'gold',
-    class: 'конница',
-    element: '⚡', elementLabel: 'Гроза',
-    role: 'Воин-Всадник',
-    image: imgYaroslav,
-    stats: { str: 135, int: 57, sta: 113, agi: 129, acc: 86 },
-    skills: [
-      { slot: 1, icon: '🗡️', name: 'Удар Грозы',        desc: 'Молниеносный удар: 170% + оглушение 1 ход.',       unlockLevel: 1 },
-      { slot: 2, icon: '💢', name: 'Боевой Клич',        desc: '+35% к ATK всего отряда на 2 хода.',               unlockLevel: 1 },
-      { slot: 3, icon: '⚡', name: 'Гром и Молния',       desc: '3 удара молнии по 130% разным врагам.',            unlockLevel: 30 },
-      { slot: 4, icon: '🌩️', name: 'Буря Войны',         desc: 'Отряд получает +50% ATK и двойной удар на 2 хода.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 10,
-    templateId: 'miroslava',
-    name: 'Малазар Демон',
-    rarity: 'gold',
-    class: 'танк',
-    element: '🔴', elementLabel: 'Хаос',
-    role: 'Демон-Страж',
-    image: imgMiroslava,
-    stats: { str: 132, int: 65, sta: 148, agi: 52, acc: 60 },
-    skills: [
-      { slot: 1, icon: '😈', name: 'Демонический Рывок',  desc: 'Таранит всех врагов в линии: 140% урона.',           unlockLevel: 1 },
-      { slot: 2, icon: '🔴', name: 'Аура Хаоса',          desc: '-20% к ATK всех врагов на 3 хода.',                  unlockLevel: 1 },
-      { slot: 3, icon: '🌑', name: 'Тёмное Сердце',       desc: 'При получении урона поглощает 30% в здоровье.',      unlockLevel: 30 },
-      { slot: 4, icon: '👹', name: 'Гнев Бездны',         desc: 'Ревёт — все враги пропускают 1 ход (страх).',        unlockLevel: 40 },
-    ],
-  },
-
-  // ══════════════════ ЛЕГЕНДАРНЫЕ (21 герой) ══════════════════
-
-  {
-    id: 11,
-    templateId: 'bog_yarosti',
-    name: 'Бог Ярости Секиры',
-    rarity: 'legendary',
-    class: 'танк',
-    role: 'Танк/Атакер',
-    element: '⚡', elementLabel: 'Гроза',
-    image: imgBogYarosti,
-    stats: { str: 165, int: 70, sta: 158, agi: 90, acc: 80 },
-    skills: [
-      { slot: 1, icon: '🪓', name: 'Ярость Секиры',    desc: 'Пассивно: +20% к ATK при каждом получении урона (стак до 5 раз).',  unlockLevel: 1 },
-      { slot: 2, icon: '⚡', name: 'Громовой Раскол',  desc: 'Секира раскалывает землю — АОЕ удар: 160% урона всем врагам.',       unlockLevel: 1 },
-      { slot: 3, icon: '🛡️', name: 'Гранитная Кожа',  desc: 'Снижает весь входящий урон на 35% на 3 хода.',                       unlockLevel: 30 },
-      { slot: 4, icon: '🌩️', name: 'Гнев Громовержца', desc: 'Ультимейт: 400% урона одной цели + оглушение всех на 1 ход.',       unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 12,
-    templateId: 'gromovaya_pech',
-    name: 'Громовая Печь',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Поддержка',
-    element: '🔥', elementLabel: 'Пламя',
-    image: imgGromovayaPech,
-    stats: { str: 58, int: 181, sta: 110, agi: 90, acc: 121 },
-    skills: [
-      { slot: 1, icon: '🔥', name: 'Горнило Силы',     desc: 'Пассивно: +15% к INT всего отряда пока Печь жива.',                 unlockLevel: 1 },
-      { slot: 2, icon: '🌋', name: 'Извержение',        desc: 'Выпускает поток огня — 145% урона всем врагам + поджог 2 хода.',    unlockLevel: 1 },
-      { slot: 3, icon: '✨', name: 'Раскалённый Оплот', desc: 'Создаёт щит на весь отряд: поглощает 25% урона 3 хода.',            unlockLevel: 30 },
-      { slot: 4, icon: '💥', name: 'Взрыв Горнила',    desc: 'Ультимейт: 350% магического урона всем + -40% к ATK врагов 2 хода.',unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 13,
-    templateId: 'brynhilda',
-    name: 'Брюнхильда',
-    rarity: 'legendary',
-    class: 'конница',
-    role: 'Атакер/Конница',
-    element: '⚡', elementLabel: 'Молния',
-    image: imgBrynhilda,
-    stats: { str: 158, int: 65, sta: 102, agi: 155, acc: 98 },
-    skills: [
-      { slot: 1, icon: '🐴', name: 'Валькирийский Натиск', desc: 'Пассивно: первая атака в бою наносит 250% урона.',              unlockLevel: 1 },
-      { slot: 2, icon: '⚡', name: 'Удар Молнии',          desc: 'Стремительный рейд сквозь строй: 140% всем врагам в линии.',   unlockLevel: 1 },
-      { slot: 3, icon: '🌪️', name: 'Ветер Войны',          desc: '+40% к AGI и STR отряда конницы на 3 хода.',                  unlockLevel: 30 },
-      { slot: 4, icon: '🦅', name: 'Крылья Валькирии',     desc: 'Ультимейт: 500% урона одной цели, игнорирует защиту.',        unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 14,
-    templateId: 'boginia_voiny',
-    name: 'Богиня Войны',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Атакер',
-    element: '🌟', elementLabel: 'Свет',
-    image: imgBoginiaVoiny,
-    stats: { str: 122, int: 155, sta: 88, agi: 110, acc: 120 },
-    skills: [
-      { slot: 1, icon: '⚔️', name: 'Клятва Победы',    desc: 'Пассивно: при убийстве врага отряд получает +10% ATK (стак).',   unlockLevel: 1 },
-      { slot: 2, icon: '🌟', name: 'Божественный Меч', desc: 'Заряженный удар магией: 180% урона + снятие всех щитов.',         unlockLevel: 1 },
-      { slot: 3, icon: '🛡️', name: 'Покровительство',  desc: 'Воскрешает союзника с наименьшим HP на 30% здоровья.',           unlockLevel: 30 },
-      { slot: 4, icon: '👸', name: 'Суд Богини',        desc: 'Ультимейт: 420% урона одной цели + АОЕ ослепление всех врагов.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 15,
-    templateId: 'kuklovod',
-    name: 'Кукловод Бездны',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Контроль',
-    element: '🌑', elementLabel: 'Тьма',
-    image: imgKuklovod,
-    stats: { str: 47, int: 177, sta: 76, agi: 103, acc: 156 },
-    skills: [
-      { slot: 1, icon: '🪆', name: 'Нити Судьбы',      desc: 'Пассивно: -10% к точности всех врагов в начале боя навсегда.',   unlockLevel: 1 },
-      { slot: 2, icon: '🌑', name: 'Марионетка',        desc: 'Заставляет врага атаковать союзника 1 ход (контроль разума).',   unlockLevel: 1 },
-      { slot: 3, icon: '🕷️', name: 'Паутина Хаоса',    desc: 'Замедляет всех врагов: -50% AGI на 2 хода.',                    unlockLevel: 30 },
-      { slot: 4, icon: '💀', name: 'Оборвать Нити',     desc: 'Ультимейт: мгновенно уничтожает врага ниже 30% HP + 200% АОЕ.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 16,
-    templateId: 'zhelezny_shon',
-    name: 'Железный Шон',
-    rarity: 'legendary',
-    class: 'танк',
-    role: 'Танк',
-    element: '⛰️', elementLabel: 'Металл',
-    image: imgZheleznyShon,
-    stats: { str: 129, int: 73, sta: 235, agi: 50, acc: 73 },
-    skills: [
-      { slot: 1, icon: '🦾', name: 'Железный Кулак',   desc: 'Пассивно: каждые 3 удара по Шону он отражает 50% урона обратно.', unlockLevel: 1 },
-      { slot: 2, icon: '🛡️', name: 'Стена из Стали',   desc: 'Притягивает все атаки на себя на 2 хода (таунт).',               unlockLevel: 1 },
-      { slot: 3, icon: '⛓️', name: 'Железные Цепи',    desc: 'Обездвиживает 2 случайных врагов на 2 хода.',                    unlockLevel: 30 },
-      { slot: 4, icon: '🌋', name: 'Несокрушимый',      desc: 'Ультимейт: 3 хода неуязвимости + восстанавливает 40% своего HP.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 17,
-    templateId: 'mudry_mag',
-    name: 'Мудрый Маг',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Поддержка',
-    element: '✨', elementLabel: 'Аркана',
-    image: imgMudryMag,
-    stats: { str: 53, int: 187, sta: 99, agi: 94, acc: 127 },
-    skills: [
-      { slot: 1, icon: '📖', name: 'Тайные Знания',     desc: 'Пассивно: +20% к INT и ACC всего отряда.',                       unlockLevel: 1 },
-      { slot: 2, icon: '✨', name: 'Аркановый Залп',    desc: 'Магический шторм: 130% урона всем врагам + -25% к INT врагов.',  unlockLevel: 1 },
-      { slot: 3, icon: '🌀', name: 'Волшебный Щит',     desc: 'Накрывает отряд щитом: иммунитет к дебаффам 2 хода.',            unlockLevel: 30 },
-      { slot: 4, icon: '💫', name: 'Откровение Мудрости', desc: 'Ультимейт: 380% урона + сбрасывает все баффы врагов.',         unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 18,
-    templateId: 'devyatihvostaya',
-    name: 'Девятихвостая Лиса',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Поддержка/Маг',
-    element: '🌙', elementLabel: 'Луна',
-    image: imgDevyatihvostaya,
-    stats: { str: 57, int: 156, sta: 83, agi: 138, acc: 125 },
-    skills: [
-      { slot: 1, icon: '🦊', name: 'Лисья Магия',       desc: 'Пассивно: каждый ход исцеляет союзника с наим. HP на 8%.',       unlockLevel: 1 },
-      { slot: 2, icon: '🌕', name: 'Лунный Обман',       desc: 'Создаёт иллюзии: враги промахиваются с шансом 40% на 2 хода.',  unlockLevel: 1 },
-      { slot: 3, icon: '💜', name: 'Чары Лисы',          desc: 'Очаровывает сильнейшего врага: он пропускает ход и теряет 20% HP.', unlockLevel: 30 },
-      { slot: 4, icon: '🌙', name: 'Девять Хвостов',     desc: 'Ультимейт: 9 ударов по 60% по случайным целям + лечение отряда 20%.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 19,
-    templateId: 'rytsar_zari',
-    name: 'Рыцарь Зари',
-    rarity: 'legendary',
-    class: 'танк',
-    role: 'Танк/Атакер',
-    element: '☀️', elementLabel: 'Рассвет',
-    image: imgRytsarZari,
-    stats: { str: 143, int: 79, sta: 165, agi: 90, acc: 83 },
-    skills: [
-      { slot: 1, icon: '☀️', name: 'Доспехи Рассвета',  desc: 'Пассивно: +25% к защите в начале каждого хода.',                unlockLevel: 1 },
-      { slot: 2, icon: '⚔️', name: 'Рассветный Удар',   desc: 'АОЕ атака светом: 150% урона всем врагам + снятие невидимости.', unlockLevel: 1 },
-      { slot: 3, icon: '🌅', name: 'Свет Исцеления',    desc: 'Восстанавливает 20% HP всему отряду.',                           unlockLevel: 30 },
-      { slot: 4, icon: '🌞', name: 'Восход Победы',      desc: 'Ультимейт: 450% урона + весь отряд получает иммунитет к смерти 1 ход.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 20,
-    templateId: 'povelitel_haosa',
-    name: 'Повелитель Хаоса',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Универсал',
-    element: '🔴', elementLabel: 'Хаос',
-    image: imgPovelitelHaosa,
-    stats: { str: 90, int: 172, sta: 95, agi: 98, acc: 112 },
-    skills: [
-      { slot: 1, icon: '🔴', name: 'Аура Хаоса',        desc: 'Пассивно: каждые 2 хода случайный враг получает -30% к ATK.',   unlockLevel: 1 },
-      { slot: 2, icon: '💥', name: 'Вихрь Хаоса',       desc: 'Случайный урон от 100% до 300% по одной цели (непредсказуем).', unlockLevel: 1 },
-      { slot: 3, icon: '🌀', name: 'Разрыв Реальности', desc: 'Все враги получают случайный дебафф на 3 хода.',                unlockLevel: 30 },
-      { slot: 4, icon: '🌌', name: 'Конец Порядка',      desc: 'Ультимейт: 600% урона по случайной цели. Шанс мгновенной гибели 20%.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 21,
-    templateId: 'vedma_char',
-    name: 'Ведьма Чар',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Дебафф',
-    element: '💜', elementLabel: 'Яд',
-    image: imgVedmaChar,
-    stats: { str: 43, int: 166, sta: 70, agi: 121, acc: 159 },
-    skills: [
-      { slot: 1, icon: '🍄', name: 'Зелье Слабости',    desc: 'Пассивно: атаки Ведьмы накладывают яд (-15% HP за ход, 3 хода).', unlockLevel: 1 },
-      { slot: 2, icon: '💜', name: 'Проклятие Чар',      desc: 'АОЕ: -30% к INT и ACC всех врагов на 2 хода.',                  unlockLevel: 1 },
-      { slot: 3, icon: '🕸️', name: 'Сглаз',             desc: 'Накладывает на врага проклятие: 50% шанс промаха 3 хода.',       unlockLevel: 30 },
-      { slot: 4, icon: '💀', name: 'Зелье Смерти',       desc: 'Ультимейт: 350% урона + яд удваивает весь урон цели 2 хода.',   unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 22,
-    templateId: 'svet_slavy',
-    name: 'Свет Славы',
-    rarity: 'legendary',
-    class: 'танк',
-    role: 'Танк/Хилер',
-    element: '✨', elementLabel: 'Свет',
-    image: imgSvetSlavy,
-    stats: { str: 88, int: 128, sta: 180, agi: 70, acc: 94 },
-    skills: [
-      { slot: 1, icon: '🌟', name: 'Ореол Защиты',      desc: 'Пассивно: союзники рядом с ним получают +20% к STA.',            unlockLevel: 1 },
-      { slot: 2, icon: '☀️', name: 'Луч Света',          desc: 'Исцеляет двух союзников с наим. HP на 25% каждого.',            unlockLevel: 1 },
-      { slot: 3, icon: '🛡️', name: 'Стена Света',        desc: 'Создаёт барьер на весь отряд: +50% к защите на 2 хода.',        unlockLevel: 30 },
-      { slot: 4, icon: '👼', name: 'Слава Небес',         desc: 'Ультимейт: восстанавливает 40% HP всему отряду + воскрешает 1 героя.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 23,
-    templateId: 'koroleva_morgana',
-    name: 'Королева Моргана',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Танк',
-    element: '🌑', elementLabel: 'Тьма',
-    image: imgKorolevaMorgana,
-    stats: { str: 80, int: 162, sta: 144, agi: 74, acc: 101 },
-    skills: [
-      { slot: 1, icon: '👑', name: 'Власть Королевы',   desc: 'Пассивно: +25% к INT и +15% к STA — постоянный бафф.',           unlockLevel: 1 },
-      { slot: 2, icon: '🌑', name: 'Тёмный Приговор',   desc: 'АОЕ проклятие: 140% урона всем + -20% к защите врагов 2 хода.', unlockLevel: 1 },
-      { slot: 3, icon: '🗡️', name: 'Тронный Щит',       desc: 'При HP ниже 40% активирует щит на 30% от макс. HP.',             unlockLevel: 30 },
-      { slot: 4, icon: '🌌', name: 'Ночь Морганы',       desc: 'Ультимейт: погружает всех врагов во тьму — 400% урона + слепота 2 хода.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 24,
-    templateId: 'prizrachny_klinok',
-    name: 'Призрачный Клинок',
-    rarity: 'legendary',
-    class: 'ассасин',
-    role: 'Ассасин/Атакер',
-    element: '🌑', elementLabel: 'Тень',
-    image: imgPrizrachnyKlinok,
-    stats: { str: 158, int: 72, sta: 68, agi: 170, acc: 145 },
-    skills: [
-      { slot: 1, icon: '👻', name: 'Шаг в Пустоту',       desc: 'Пассивно: 30% шанс уклониться от любой атаки, при удачном уклонении на 1 ход становится неуязвим.', unlockLevel: 1 },
-      { slot: 2, icon: '🌪️', name: 'Клинок Тысячи Теней', desc: 'Рассекает всех врагов серией призрачных ударов: 140% урона каждому, игнорирует часть брони.',      unlockLevel: 1 },
-      { slot: 3, icon: '🌑', name: 'Слияние с Тьмой',      desc: 'Растворяется во тьме: восстанавливает 22% HP себе и ближайшему союзнику, 1 ход невидимости.',      unlockLevel: 30 },
-      { slot: 4, icon: '💀', name: 'Приговор Пустоты',      desc: 'Ультимейт: разрыв грани миров — 260% урона, мгновенная казнь цели ниже 35% HP.',                  unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 25,
-    templateId: 'hranitel_bezdny',
-    name: 'Хранитель Бездны',
-    rarity: 'legendary',
-    class: 'танк',
-    role: 'Танк/Поддержка',
-    element: '🌑', elementLabel: 'Бездна',
-    image: imgHranitelBezdny,
-    stats: { str: 92, int: 127, sta: 202, agi: 55, acc: 83 },
-    skills: [
-      { slot: 1, icon: '🌀', name: 'Врата Бездны',       desc: 'Пассивно: поглощает 20% любого урона по союзникам на себя.',    unlockLevel: 1 },
-      { slot: 2, icon: '⛓️', name: 'Цепи Бездны',        desc: 'Обездвиживает сильнейшего врага на 2 хода.',                   unlockLevel: 1 },
-      { slot: 3, icon: '🌑', name: 'Поглощение',          desc: 'Восстанавливает 25% HP от нанесённого урона за 2 хода.',       unlockLevel: 30 },
-      { slot: 4, icon: '💀', name: 'Засасывание в Бездну', desc: 'Ультимейт: поглощает всех врагов — 300% АОЕ + неуязвимость 1 ход.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 26,
-    templateId: 'povelitel_drakonov',
-    name: 'Повелитель Драконов',
-    rarity: 'legendary',
-    class: 'конница',
-    role: 'Маг/Конница',
-    element: '🔥', elementLabel: 'Дракон',
-    image: imgPovelitelDrakonov,
-    stats: { str: 130, int: 152, sta: 90, agi: 135, acc: 110 },
-    skills: [
-      { slot: 1, icon: '🐉', name: 'Зов Дракона',        desc: 'Пассивно: в начале боя вызывает дракона — +20% к ATK отряда.', unlockLevel: 1 },
-      { slot: 2, icon: '🔥', name: 'Дыхание Огня',        desc: 'Огненный поток: 170% урона всем врагам + поджог 3 хода.',     unlockLevel: 1 },
-      { slot: 3, icon: '🌋', name: 'Чешуя Дракона',       desc: 'Накрывает отряд чешуёй: -40% к входящему урону на 2 хода.',   unlockLevel: 30 },
-      { slot: 4, icon: '💥', name: 'Ярость Дракона',       desc: 'Ультимейт: дракон атакует всех — 550% АОЕ + сжигает 20% HP.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 27,
-    templateId: 'bozhestvenny_strazh',
-    name: 'Божественный Страж',
-    rarity: 'legendary',
-    class: 'танк',
-    role: 'Танк/Хилер',
-    element: '✨', elementLabel: 'Свет',
-    image: imgBozhestvennyStrazh,
-    stats: { str: 94, int: 138, sta: 183, agi: 58, acc: 87 },
-    skills: [
-      { slot: 1, icon: '✝️', name: 'Божественная Аура',  desc: 'Пассивно: союзники рядом восстанавливают 5% HP каждый ход.',    unlockLevel: 1 },
-      { slot: 2, icon: '🛡️', name: 'Щит Веры',           desc: 'Блокирует следующую смертельную атаку по любому союзнику.',      unlockLevel: 1 },
-      { slot: 3, icon: '💫', name: 'Благословение',       desc: 'Восстанавливает 30% HP + снимает все негативные эффекты отряда.', unlockLevel: 30 },
-      { slot: 4, icon: '👼', name: 'Суд Небес',           desc: 'Ультимейт: 300% света АОЕ + весь отряд получает 100% HP восстановление.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 28,
-    templateId: 'pavshaya_princessa',
-    name: 'Падшая Принцесса',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Поддержка',
-    element: '🌙', elementLabel: 'Звёзды',
-    image: imgPavshayaPrincessa,
-    stats: { str: 55, int: 173, sta: 89, agi: 115, acc: 128 },
-    skills: [
-      { slot: 1, icon: '🌙', name: 'Звёздная Пыль',      desc: 'Пассивно: атаки создают стаки звёздной пыли; на 5 стаках — дополнительная атака 100%.', unlockLevel: 1 },
-      { slot: 2, icon: '💫', name: 'Падающие Звёзды',    desc: 'Метеоритный дождь: 145% урона всем врагам + замедление -30% AGI.', unlockLevel: 1 },
-      { slot: 3, icon: '🌌', name: 'Небесная Милость',   desc: 'Воскрешает пешего союзника с 50% HP и полными баффами.',          unlockLevel: 30 },
-      { slot: 4, icon: '👸', name: 'Ночь Принцессы',      desc: 'Ультимейт: 480% урона главному врагу + 150% АОЕ по остальным.',  unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 29,
-    templateId: 'krovavyy_berserk',
-    name: 'Кровавый Берсерк',
-    rarity: 'legendary',
-    class: 'атакер',
-    role: 'Атакер/Танк',
-    element: '🔴', elementLabel: 'Кровь',
-    image: imgKrovavyyBerserk,
-    stats: { str: 175, int: 48, sta: 145, agi: 120, acc: 75 },
-    skills: [
-      { slot: 1, icon: '💢', name: 'Берсеркерская Ярость', desc: 'Пассивно: при HP ниже 50% ATK удваивается.',                  unlockLevel: 1 },
-      { slot: 2, icon: '🔴', name: 'Кровавый Вихрь',       desc: 'Атакует всех врагов трижды — 100% урона за удар.',            unlockLevel: 1 },
-      { slot: 3, icon: '🩸', name: 'Кровавая Жажда',       desc: 'Восстанавливает 20% HP от нанесённого урона на 3 хода.',      unlockLevel: 30 },
-      { slot: 4, icon: '💀', name: 'Последняя Ярость',      desc: 'Ультимейт: 700% урона одной цели. Сам получает 30% потери HP.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 30,
-    templateId: 'korol_mertvyh',
-    name: 'Король Мёртвых',
-    rarity: 'legendary',
-    class: 'маг',
-    role: 'Маг/Контроль',
-    element: '💀', elementLabel: 'Смерть',
-    image: imgKorolMertvyh,
-    stats: { str: 60, int: 178, sta: 85, agi: 88, acc: 150 },
-    skills: [
-      { slot: 1, icon: '💀', name: 'Армия Мертвецов',    desc: 'Пассивно: каждый павший враг на 5% усиливает атаку навсегда.',  unlockLevel: 1 },
-      { slot: 2, icon: '🦴', name: 'Волна Смерти',        desc: 'Некромантская волна: 160% урона всем + -30% к STA врагов 2 хода.', unlockLevel: 1 },
-      { slot: 3, icon: '🌑', name: 'Некромантия',         desc: 'Поднимает павшего союзника как нежить с 60% HP на 2 хода.',    unlockLevel: 30 },
-      { slot: 4, icon: '☠️', name: 'Конец Эпохи',         desc: 'Ультимейт: 500% урона всем врагам + блокирует все исцеления на 2 хода.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 31,
-    templateId: 'vladyka_shtormov',
-    name: 'Владыка Штормов',
-    rarity: 'legendary',
-    class: 'конница',
-    role: 'Маг/Конница',
-    element: '⚡', elementLabel: 'Шторм',
-    image: imgVladykaShtormov,
-    stats: { str: 115, int: 162, sta: 88, agi: 148, acc: 118 },
-    skills: [
-      { slot: 1, icon: '⛈️', name: 'Аура Шторма',         desc: 'Пассивно: каждый ход враги получают урон молнией 8% от INT.', unlockLevel: 1 },
-      { slot: 2, icon: '🌪️', name: 'Торнадо',              desc: 'Ураган сметает всех врагов: 150% урона + отбрасывание назад.', unlockLevel: 1 },
-      { slot: 3, icon: '⚡', name: 'Цепная Молния',         desc: 'Молния прыгает между всеми врагами: 120% каждому.',           unlockLevel: 30 },
-      { slot: 4, icon: '🌩️', name: 'Конец Света',           desc: 'Ультимейт: шторм уничтожает всё — 450% АОЕ + оглушение 2 хода.', unlockLevel: 40 },
-    ],
-  },
-
-  {
-    id: 32,
-    templateId: 'kuznechny_grom',
-    name: 'Кузнечный Гром',
-    rarity: 'gold',
-    class: 'танк',
-    element: '🔥', elementLabel: 'Огонь',
-    role: 'Страж-Кузнец',
-    image: imgKuznechnyGrom,
-    stats: { str: 91, int: 46, sta: 200, agi: 68, acc: 74 },
-    skills: [
-      { slot: 1, icon: '🔨', name: 'Молот Кузни', desc: 'Удар молотом: 160% урона одной цели.', unlockLevel: 1 },
-      { slot: 2, icon: '🛡️', name: 'Наковальня Щита', desc: '+30% защиты отряда на 2 хода.', unlockLevel: 1 },
-      { slot: 3, icon: '🔥', name: 'Раскалённый Панцирь', desc: 'Раскалённая броня снижает входящий урон на 25% на 2 хода.', unlockLevel: 30 },
-      { slot: 4, icon: '⚒️', name: 'Гнев Кузнеца', desc: 'Мощный удар молотом по всем врагам: 90% каждому + оглушение.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 33,
-    templateId: 'ledyanaya_strazha',
-    name: 'Ледяная Стража',
-    rarity: 'gold',
-    class: 'маг',
-    element: '❄️', elementLabel: 'Лёд',
-    role: 'Ледяная Волшебница',
-    image: imgLedyanayaStrazha,
-    stats: { str: 46, int: 194, sta: 80, agi: 80, acc: 91 },
-    skills: [
-      { slot: 1, icon: '❄️', name: 'Ледяной Укол', desc: 'Ледяной снаряд: 165% урона + замедление.', unlockLevel: 1 },
-      { slot: 2, icon: '🧊', name: 'Морозная Пелена', desc: 'Ледяной покров: -20% скорости всем врагам на 2 хода.', unlockLevel: 1 },
-      { slot: 3, icon: '🌨️', name: 'Вьюга', desc: 'Метель по всем врагам: 85% каждому.', unlockLevel: 30 },
-      { slot: 4, icon: '⛄', name: 'Вечная Мерзлота', desc: 'Заморозка: враг пропускает следующий ход.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 34,
-    templateId: 'sokoliny_glaz',
-    name: 'Соколиный Глаз',
-    rarity: 'gold',
-    class: 'лучник',
-    element: '🌪️', elementLabel: 'Ветер',
-    role: 'Лучник-Охотник',
-    image: imgSokolinyGlaz,
-    stats: { str: 57, int: 68, sta: 80, agi: 148, acc: 148 },
-    skills: [
-      { slot: 1, icon: '🏹', name: 'Соколиный Взор', desc: 'Точный выстрел: 175% урона по одной цели.', unlockLevel: 1 },
-      { slot: 2, icon: '🦅', name: 'Пикирующий Удар', desc: 'Пикирующая атака сверху: 150% + игнор защиты.', unlockLevel: 1 },
-      { slot: 3, icon: '💨', name: 'Ветер Охоты', desc: 'Ветер ускоряет: +25% скорости отряду.', unlockLevel: 30 },
-      { slot: 4, icon: '🎯', name: 'Смертельная Точность', desc: 'Три выстрела подряд по разным врагам, 120% каждый.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 35,
-    templateId: 'burevoy_veter',
-    name: 'Буревой Ветер',
-    rarity: 'gold',
-    class: 'конница',
-    element: '⚡', elementLabel: 'Гроза',
-    role: 'Всадник Бури',
-    image: imgBurevoyVeter,
-    stats: { str: 137, int: 57, sta: 91, agi: 137, acc: 80 },
-    skills: [
-      { slot: 1, icon: '🐎', name: 'Штормовой Разгон', desc: 'Разгон конницы: 170% урона + сбивает с ног.', unlockLevel: 1 },
-      { slot: 2, icon: '🌬️', name: 'Порыв Бури', desc: 'Порыв ветра отталкивает врага, пропуская его ход.', unlockLevel: 1 },
-      { slot: 3, icon: '⚡', name: 'Молниеносный Наскок', desc: 'Молниеносный наскок бьёт первым в любом раунде.', unlockLevel: 30 },
-      { slot: 4, icon: '🌀', name: 'Вихрь Ветров', desc: 'Вихрь наносит урон всем врагам: 100% каждому.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 36,
-    templateId: 'tihaya_smert',
-    name: 'Тихая Смерть',
-    rarity: 'gold',
-    class: 'ассасин',
-    element: '🌑', elementLabel: 'Тьма',
-    role: 'Тень-Убийца',
-    image: imgTihayaSmert,
-    stats: { str: 125, int: 57, sta: 74, agi: 125, acc: 120 },
-    skills: [
-      { slot: 1, icon: '🗡️', name: 'Безмолвный Клинок', desc: 'Скрытный удар: 180% урона, +50% крит шанс.', unlockLevel: 1 },
-      { slot: 2, icon: '🌑', name: 'Шаг во Тьме', desc: 'Растворяется в тени на 1 ход, уклонение 100%.', unlockLevel: 1 },
-      { slot: 3, icon: '💀', name: 'Смертельный Укол', desc: 'Добивающий укол по врагу с наименьшим HP: 220%.', unlockLevel: 30 },
-      { slot: 4, icon: '⚰️', name: 'Тихая Жатва', desc: 'Мгновенно устраняет самого слабого врага.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 37,
-    templateId: 'strannik_pustoshei',
-    name: 'Странник Пустошей',
-    rarity: 'gold',
-    class: 'универсал',
-    element: '🏜️', elementLabel: 'Пустошь',
-    role: 'Странствующий Воин',
-    image: imgStrannikPustoshei,
-    stats: { str: 97, int: 97, sta: 97, agi: 97, acc: 97 },
-    skills: [
-      { slot: 1, icon: '🥾', name: 'Шаг Странника', desc: 'Универсальный удар: 160% урона.', unlockLevel: 1 },
-      { slot: 2, icon: '🌵', name: 'Дух Пустоши', desc: 'Стойкость к урону: -15% получаемого урона на 2 хода.', unlockLevel: 1 },
-      { slot: 3, icon: '☀️', name: 'Стойкость Пустыни', desc: 'Восстанавливает 10% HP себе и союзнику рядом.', unlockLevel: 30 },
-      { slot: 4, icon: '🧭', name: 'Зов Странствий', desc: 'Наносит урон и лечит союзника одновременно.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 38,
-    templateId: 'klinok_rassveta',
-    name: 'Клинок Рассвета',
-    rarity: 'gold',
-    class: 'атакер',
-    element: '☀️', elementLabel: 'Рассвет',
-    role: 'Мечник Зари',
-    image: imgKlinokRassveta,
-    stats: { str: 160, int: 46, sta: 103, agi: 91, acc: 68 },
-    skills: [
-      { slot: 1, icon: '⚔️', name: 'Рассветный Разруб', desc: 'Разруб рассвета: 175% урона.', unlockLevel: 1 },
-      { slot: 2, icon: '🌅', name: 'Первый Луч', desc: 'Первый луч солнца ослепляет врага: -20% точности.', unlockLevel: 1 },
-      { slot: 3, icon: '🔥', name: 'Пламя Зари', desc: 'Пламя зари наносит урон по времени 3 хода подряд.', unlockLevel: 30 },
-      { slot: 4, icon: '☀️', name: 'Клинок Солнца', desc: 'Мощный удар клинка: 200% + бонус от солнца.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 39,
-    templateId: 'ognenny_strazh',
-    name: 'Огненный Страж',
-    rarity: 'gold',
-    class: 'танк',
-    element: '🔥', elementLabel: 'Пламя',
-    role: 'Огненный Страж',
-    image: imgOgnennyStrazh,
-    stats: { str: 103, int: 57, sta: 194, agi: 51, acc: 63 },
-    skills: [
-      { slot: 1, icon: '🔥', name: 'Пылающий Щит', desc: 'Огненный щит блокирует часть урона.', unlockLevel: 1 },
-      { slot: 2, icon: '🌋', name: 'Огненная Стена', desc: 'Стена огня наносит урон атакующим его.', unlockLevel: 1 },
-      { slot: 3, icon: '🛡️', name: 'Несгораемый Панцирь', desc: 'Несгораемая броня: иммунитет к крит-урону на 2 хода.', unlockLevel: 30 },
-      { slot: 4, icon: '☄️', name: 'Огненный Гнев', desc: 'Огненный взрыв по всем врагам: 95% каждому.', unlockLevel: 40 }
-    ],
-  },
-
-  {
-    id: 40,
-    templateId: 'boginya_boya',
-    name: 'Богиня Боя',
-    rarity: 'legendary',
-    class: 'атакер',
-    element: '🔥', elementLabel: 'Пламя',
-    role: 'Воительница',
-    image: imgBoginyaBoya,
-    stats: { str: 168, int: 72, sta: 98, agi: 125, acc: 95 },
-    skills: [
-      { slot: 1, icon: '👊', name: 'Кулак Богини',     desc: 'Пассивно: +15% к ATK за каждого поверженного врага.', unlockLevel: 1 },
-      { slot: 2, icon: '🔥', name: 'Пламенный Удар',   desc: 'Удар огнём: 190% урона + поджог 2 хода.',            unlockLevel: 1 },
-      { slot: 3, icon: '💥', name: 'Ярость Воина',     desc: '+35% к STR и AGI отряда на 3 хода.',               unlockLevel: 30 },
-      { slot: 4, icon: '🌋', name: 'Божественный Гнев', desc: 'Ультимейт: 520% урона одной цели + АОЕ 120%.',     unlockLevel: 40 },
-    ],
+    id: 'beacon',
+    name: 'Маяк',
+    sub: 'Поход героев',
+    icon: '🔥',
+    img: '/images/buildings/beacon.png',
+    x: 730, y: 220, w: 100, h: 100,
+    action: 'beacon',
+    glow: 'rgba(255,170,50,0.55)',
+    badge: null,
   },
 ];
 
-// ── Быстрый поиск по templateId (используется в HeroCard и HeroesTab)
-// Портреты без фона для боя — assets/heroes/battle/
-// Боевые стойки (профиль, атака) — assets/heroes/battle-stance/
-const BATTLE_PORTRAITS = import.meta.glob('./assets/heroes/battle/*.png', { eager: true, import: 'default' });
-const BATTLE_STANCES = import.meta.glob('./assets/heroes/battle-stance/*.png', { eager: true, import: 'default' });
+// Деревья (декорация по периметру)
+const TREE_POSITIONS = [
+  {x:10,y:50},{x:50,y:20},{x:120,y:10},{x:220,y:5},{x:380,y:0},{x:520,y:8},{x:650,y:15},{x:760,y:10},{x:840,y:30},{x:880,y:80},
+  {x:870,y:160},{x:860,y:280},{x:855,y:430},{x:840,y:530},{x:800,y:610},{x:700,y:640},{x:570,y:650},{x:420,y:655},{x:280,y:648},{x:150,y:638},
+  {x:40,y:610},{x:10,y:520},{x:5,y:400},{x:8,y:280},{x:12,y:170},
+  {x:60,y:80},{x:770,y:60},{x:820,y:350},{x:30,y:460},
+];
+const CASTLE_UPGRADES = [
+  {
+    id: 'kazarma', icon: '⚔️', name: 'Казарма',
+    desc: 'HP и атака героев в бою',
+    bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
+    resource: 'gold',
+    color: '#c0392b',
+  },
+  {
+    id: 'kuznitsa', icon: '⚒️', name: 'Кузница',
+    desc: 'Снижает стоимость крафта снаряжения',
+    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость крафта`,
+    resource: 'wood',
+    color: '#e67e22',
+  },
+  {
+    id: 'akademiya', icon: '📜', name: 'Академия',
+    desc: 'Ускоряет получение опыта',
+    bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
+    resource: 'gold',
+    color: '#2980b9',
+  },
+  {
+    id: 'sokrovischnitsa', icon: '💰', name: 'Сокровищница',
+    desc: 'Увеличивает лимит золота и доход',
+    bonus: (lvl) => `Лимит +${lvl * 500}🪙, доход +${lvl * 0.3}/с`,
+    resource: 'stone',
+    color: '#f39c12',
+  },
+  {
+    id: 'laboratoriya', icon: '🧪', name: 'Лаборатория',
+    desc: 'Ускоряет прокачку навыков героев',
+    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
+    resource: 'crystals',
+    color: '#8e44ad',
+  },
+  {
+    id: 'arena', icon: '🏟️', name: 'Арена',
+    desc: 'Бонус в PvP боях',
+    bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
+    resource: 'gold',
+    color: '#c0392b',
+  },
+];
 
-function getBattlePortrait(templateId) {
-  if (!templateId) return null;
-  return BATTLE_PORTRAITS[`./assets/heroes/battle/${templateId}.png`] || null;
-}
-function getBattleStance(templateId) {
-  if (!templateId) return null;
-  return BATTLE_STANCES[`./assets/heroes/battle-stance/${templateId}.png`] || null;
-}
+// Слоты витрины: тип → какой стат героя усиливает буст
+const DISPLAY_SLOTS = [
+  { id: 'slot_str',  icon: '💪', name: 'Сила воинов',   boost: 'str', desc: 'Увеличивает ATK отряда',      color: '#e05555' },
+  { id: 'slot_int',  icon: '🧠', name: 'Мудрость магов', boost: 'int', desc: 'Увеличивает магический урон', color: '#7b7bff' },
+  { id: 'slot_sta',  icon: '❤️', name: 'Железная воля', boost: 'sta', desc: 'Увеличивает HP отряда',        color: '#55b855' },
+  { id: 'slot_agi',  icon: '🦵', name: 'Скорость',       boost: 'agi', desc: 'Ускоряет экспедиции',         color: '#e0b040' },
+  { id: 'slot_prod', icon: '⚙️', name: 'Производство',   boost: 'acc', desc: 'Бонус к добыче ресурсов',     color: '#40c0e0' },
+  { id: 'slot_def',  icon: '🛡️', name: 'Страж',          boost: 'sta', desc: 'Снижает урон в бою на %',     color: '#9aa3ad' },
+];
 
-const HERO_LOCAL = Object.fromEntries(
-  HEROES_CATALOG.map(h => [
-    h.templateId,
-    {
-      portrait:       h.image,
-      battlePortrait: getBattlePortrait(h.templateId),
-      battleStance:   getBattleStance(h.templateId),
-      element:      h.element,
-      elementLabel: h.elementLabel,
-      role:         h.role,
-      rarity:       h.rarity,
-      class:        h.class,
-      baseStats:    h.stats,
-      skills:       h.skills,
-    },
-  ])
-);
+const RARITY_LABEL   = { legendary:'Легенд.', gold:'Золотой', purple:'Фиолет.', blue:'Синий', epic:'Эпик', rare:'Редкий', common:'Обычный' };
+const RARITY_STARS   = { legendary:5, gold:5, epic:4, purple:4, rare:3, blue:3, common:2 };
+const STAT_GROWTH    = { str:2.7, int:3.6, sta:2.43, agi:1.5, acc:1.8 };
+const CDX_STAT_MAX   = { str:180, int:180, sta:180, agi:180, acc:180 };
+const CDX_STAT_CLR   = { str:'#e05555', int:'#7b7bff', sta:'#55b855', agi:'#e0b040', acc:'#40c0e0' };
+const CDX_STAT_ICON  = { str:'💪', int:'🧠', sta:'❤️', agi:'🦵', acc:'🎯' };
+const CDX_STAT_NAME  = { str:'СИЛ', int:'ИНТ', sta:'ВЫН', agi:'ЛВК', acc:'ТЧН' };
+const CODEX_FILTERS = [
+  { key:'all', label:'Все' },
+  { key:'legendary', label:'⭐ Легенд.' },
+  { key:'gold', label:'🟡 Золот.' },
+  { key:'purple', label:'🟣 Фиол.' },
+  { key:'blue', label:'🔵 Синие' },
+];
+const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };
+const STAT_COLOR = { str: '#e05555', int: '#7b7bff', sta: '#55b855', agi: '#e0b040', acc: '#40c0e0' };
+const CHEST_TAB_TYPES = [
+  { id: 'wood', icon: '🪵', img: CHEST_ICON_PATHS.wood, imgOpen: CHEST_ICON_PATHS.woodOpen, desc: 'За победы на этажах и волны монстров' },
+  { id: 'iron', icon: '⚙️', img: CHEST_ICON_PATHS.iron, imgOpen: CHEST_ICON_PATHS.ironOpen, desc: 'За первое прохождение каждого 5-го этажа' },
+  { id: 'gold', icon: '👑', img: CHEST_ICON_PATHS.gold, imgOpen: CHEST_ICON_PATHS.goldOpen, desc: 'За победу над боссом (каждый 10-й этаж)' },
+];
 
-// ЗАМЕНИ на юзернейм своего бота в BotFather (без @), нужно для кнопки "Пригласи друга"
-const TELEGRAM_BOT_USERNAME = 'your_bot_username';
+const CHEST_REWARD_META = [
+  { key: 'gold', icon: '🪙', label: 'Золото' },
+  { key: 'wood', icon: '🪵', label: 'Дерево' },
+  { key: 'stone', icon: '🪨', label: 'Камень' },
+  { key: 'crystals', icon: '💎', label: 'Алмазы' },
+  { key: 'heroDust', icon: '🧪', label: 'Пыль героев' },
+  { key: 'summonCards', icon: '🎴', label: 'Карты призыва' },
+];
 
+const PVE_FLOOR_VISIBLE = 24;
+const BOSS_FLOOR_IMAGES = {
+  10: '/images/monsters/boss-floor-10.png',
+  20: '/images/monsters/boss-floor-20.png',
+  30: '/images/monsters/boss-floor-30.png',
+};
+const WORLDS = [
+  {
+    id: 'forest', name: 'Зачарованный Лес', subtitle: 'Этажи 1–10',
+    bg: '/images/battle-bg/forest-arena-dark.webp', icon: '🌲', color: '#3a8c4a', glow: 'rgba(45,150,60,0.7)',
+    bossName: 'Лесной Страж', bossIcon: '🐉',
+    stageNames: ['Лесная тропа','Дубовая роща','Грибная топь','Логово волков','Руины храма','Туманный перевал','Гнездо гарпий','Логово троллей','Чёрный бурелом','👹 Лесной Страж'],
+  },
+  {
+    id: 'desert', name: 'Пески Эрадона', subtitle: 'Этажи 11–20',
+    bg: '/images/battle-bg/desert-arena-dark.webp', icon: '🏜️', color: '#c4872a', glow: 'rgba(196,135,42,0.7)',
+    bossName: 'Владыка Песков', bossIcon: '🦂',
+    stageNames: ['Пустынный тракт','Дюны скорпионов','Оазис теней','Пирамиды смерти','Гробница фараона','Песчаный шторм','Лагерь мародёров','Арена Пустоши','Башня проклятых','🦂 Владыка Песков'],
+  },
+  {
+    id: 'winter', name: 'Ледяная Пещера', subtitle: 'Этажи 21–30',
+    bg: '/images/battle-bg/winter-arena-dark.webp', icon: '❄️', color: '#4ab0d4', glow: 'rgba(74,176,212,0.7)',
+    bossName: 'Ледяной Тиран', bossIcon: '🧊',
+    stageNames: ['Снежный перевал','Ледяные пещеры','Логово снежных волков','Замёрзшее озеро','Цитадель холода','Ледяная тюрьма','Дворец бурь','Гора Вечной Ночи','Трон Льда','🧊 Ледяной Тиран'],
+  },
+];
+
+// Позиции ступенек на пути (снизу вверх, зигзагом, как в референсе)
+const PATH_POSITIONS = [
+  { left: '50%', bottom: '8%' },
+  { left: '28%', bottom: '17%' },
+  { left: '68%', bottom: '26%' },
+  { left: '38%', bottom: '35%' },
+  { left: '62%', bottom: '43%' },
+  { left: '30%', bottom: '51%' },
+  { left: '58%', bottom: '59%' },
+  { left: '34%', bottom: '67%' },
+  { left: '64%', bottom: '74%' },
+  { left: '50%', bottom: '83%' },
+];
+const TOWER_VISIBLE_RANGE = 15; // сколько этажей показываем за раз в ленте
+
+const TERRITORY_TYPES_UI = [
+  { id:'gold',  name:'Золотые Прииски', icon:'⛏️', resIcon:'🪙', color:'#e8b94d', rate:90 },
+  { id:'wood',  name:'Лесопилки',       icon:'🪵', resIcon:'🪵', color:'#4a8c4a', rate:70 },
+  { id:'stone', name:'Каменоломни',     icon:'🪨', resIcon:'🪨', color:'#9aa3ad', rate:55 },
+];
+const TERRITORY_MAX_SLOTS_UI = 6;
+
+const TERRITORY_GUARDS = [
+  'Полевой Страж','Горный Страж','Рудничный Голем','Теневой Хранитель','Лесной Дух','Каменный Титан',
+];
+const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
+const TUTORIAL_STEPS = [
+  { title: 'Призови героя', hint: 'Нажми «Призвать» на Алтаре — так ты получишь нового бойца.', target: 'summon' },
+  { title: 'Собери отряд', hint: 'На арене выбери героя в первый слот отряда.', target: 'squad-slot' },
+  { title: 'Сразись с монстрами', hint: 'Начни бой на текущем этаже подземелья.', target: 'pve-fight' },
+  { title: 'Прокачай героя', hint: 'Повысь уровень любого героя во вкладке «Герои».', target: 'hero-levelup' },
+  { title: 'Забери награду', hint: 'Выполни задание и нажми «Забрать».', target: 'quest-claim' },
+];
+
+const LOADING_PHRASES = [
+  'Пробуждаем древних героев…',
+  'Куём мечи в горниле войны…',
+  'Собираем армии Эрадона…',
+  'Открываем врата Алтаря…',
+  'Считаем золото в сокровищнице…',
+  'Вызываем духов павших воинов…',
+  'Точим клинки перед битвой…',
+  'Читаем пророчество о Лорде…',
+];
+
+const LORE_LINES = [
+  'Эрадон пал во тьму.',
+  'Тысячи воинов погибли.',
+  'Но пророчество говорит об одном Лорде…',
+  'Том, кто объединит героев.',
+  'Том, кто вернёт Свет.',
+  'Это — ты.',
+  '⚔️ Собирай героев и веди их в бой.',
+  '🏰 Отстраивай Замок и открывай новые силы.',
+  '🗺️ Захватывай территории и покоряй Башню.',
+  'Твой путь начинается здесь.',
+];
+
+const DAILY_REWARDS_UI = [
+  { day:1, icon:'🪙', text:'100 🪙' },
+  { day:2, icon:'🪵', text:'150🪙+100🪵' },
+  { day:3, icon:'💎', text:'200🪙+5💎' },
+  { day:4, icon:'🪨', text:'250🪙+150🪵+100🪨' },
+  { day:5, icon:'💎', text:'300🪙+10💎' },
+  { day:6, icon:'💎', text:'400🪙+10💎' },
+  { day:7, icon:'👑', text:'600🪙+40💎' },
+];
+
+const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
+
+
+// ── app/gameUtils.js ──
 function fmt(n) {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'М';
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'К';
   return Math.floor(n).toString();
+}
+
+
+/** WebP-first CSS background-image value with PNG fallback (for inline styles). */
+function layeredSceneBgImage(url) {
+  if (!url || typeof url !== 'string') return undefined;
+  if (!url.endsWith('.png')) return `url('${url}')`;
+  const webp = url.replace(/\.png$/, '.webp');
+  return `url('${webp}'), url('${url}')`;
+}
+
+/** Inline style object for full-bleed scene backgrounds (castle rooms, etc.). */
+function layeredSceneBgStyle(url) {
+  const backgroundImage = layeredSceneBgImage(url);
+  if (!backgroundImage) return undefined;
+  return {
+    backgroundColor: '#120c08',
+    backgroundImage: `linear-gradient(180deg, rgba(24, 14, 6, 0.32) 0%, rgba(12, 8, 4, 0.45) 100%), ${backgroundImage}`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
+  };
 }
 
 function normalizeAppError(e) {
@@ -880,30 +544,445 @@ function equipImageSrc(recipe) {
   const base = recipe.image || `/images/equipment/${recipe.id}.png`;
   return `${base}?v=${EQUIP_IMG_VER}`;
 }
+function rarityOf(hero) {
+  const catalogHero = HEROES_CATALOG.find(c => c.templateId === hero.templateId);
+  const key = catalogHero
+    ? (CATALOG_RARITY_TO_KEY[catalogHero.rarity] || 'common')
+    : (hero.maxStars > 5 ? 'epic' : 'common');
+  return RARITY_STYLES[key];
+}
+function fmtIncPerSec(n) {
+  const v = Number(n) || 0;
+  if (v >= 1000000) return `+${(v / 1000000).toFixed(1)}M`;
+  if (v >= 1000) return `+${(v / 1000).toFixed(1)}k`;
+  if (v >= 100) return `+${Math.round(v)}`;
+  if (v <= 0) return '';
+  return `+${v.toFixed(1)}`;
+}
 
+function buildResourceRows(resources, income = {}, variant = 'panel') {
+  const res = resources || {};
+  const inc = income || {};
+  const food = Math.floor((res.wood || 0) * 0.12);
+  const iron = Math.floor(res.iron || 0);
+  const crystals = res.crystals || 0;
+  const rows = [
+    { id: 'gold', icon: RES_ICON_PATHS.gold, ...RES_META.gold, value: res.gold, inc: inc.gold, max: res.goldCap || 0 },
+    { id: 'wood', icon: RES_ICON_PATHS.wood, ...RES_META.wood, value: res.wood, inc: inc.wood },
+    { id: 'stone', icon: RES_ICON_PATHS.stone, ...RES_META.stone, value: res.stone, inc: inc.stone },
+    { id: 'food', icon: RES_ICON_PATHS.food, ...RES_META.food, value: food, inc: (inc.wood || 0) * 0.12, derived: true },
+    { id: 'iron', icon: RES_ICON_PATHS.iron, ...RES_META.iron, value: iron, inc: 0 },
+    { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
+  ];
+  if (variant === 'hub') {
+    return rows.filter((r) => ['gold', 'wood', 'stone', 'crystals'].includes(r.id));
+  }
+  return rows;
+}
+function formatEquipSpecial(special) {
+  if (!special?.type) return null;
+  const pct = Math.round((special.value || 0) * 100);
+  return `+${pct}% ${SPECIAL_LABELS[special.type] || special.type}`;
+}
+
+function resolveEquipmentFromUser(user, catalog) {
+  const byId = Object.fromEntries((catalog || []).map(r => [r.id, r]));
+  const equipped = {};
+  Object.entries(user?.equipped || {}).forEach(([slot, id]) => {
+    if (byId[id]) equipped[slot] = byId[id];
+  });
+  const inventory = (user?.equipmentInventory || []).map(id => byId[id]).filter(Boolean);
+  return { equipped, inventory };
+}
+
+function calcEquipBonus(equippedMap) {
+  const total = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  Object.values(equippedMap || {}).forEach(item => {
+    if (!item?.bonus) return;
+    Object.entries(item.bonus).forEach(([k, v]) => { if (total[k] !== undefined) total[k] += v; });
+  });
+  return total;
+}
+
+function calcEquipSpecials(equippedMap) {
+  const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0 };
+  Object.values(equippedMap || {}).forEach(item => {
+    if (!item?.special?.type || out[item.special.type] === undefined) return;
+    out[item.special.type] += item.special.value || 0;
+  });
+  return out;
+}
+
+// ── Профиль ──────────────────────────────────────────────────
+function bossImageForFloor(floor) {
+  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
+  return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
+}
+
+function floorPreviewImage(floor) {
+  if (floor % 10 === 0) return bossImageForFloor(floor);
+  return '/images/ui/battle/tab-monsters.png';
+}
+
+function isLockedFloor(floor, maxUnlocked) {
+  return floor > maxUnlocked;
+}
+function getStageEnemies(worldIdx, stageIdx) {
+  const base  = (worldIdx * 10 + stageIdx) * 1.6;
+  const isBoss = stageIdx === 9;
+  const mult  = isBoss ? 2.8 : 1;
+  const count = isBoss ? 3 : (stageIdx < 4 ? 1 : stageIdx < 7 ? 2 : 3);
+  return Array.from({ length: count }, (_, i) => ({
+    name: isBoss ? WORLDS[worldIdx].bossName : `Враг ${i+1}`,
+    stats: {
+      str: Math.round((12 + base * 2.5) * mult),
+      int: Math.round((8  + base * 1.8) * mult),
+      sta: Math.round((14 + base * 2.2) * mult),
+    },
+    maxHp: Math.round((600 + base * 120) * mult),
+  }));
+}
+
+function formatDailyQuestReward(reward) {
+  if (!reward) return '';
+  return Object.entries(reward).map(([k, v]) => {
+    const meta = RES_META[k];
+    return `${fmt(v)} ${meta?.emoji || (k === 'crystals' ? '💎' : k)}`;
+  }).join(' · ');
+}
+function canShowDailyLogin(user) {
+  if (!user || user.dailyClaimedToday) return false;
+  if ((user.loginStreak || 0) < 2) return false;
+  return true;
+}
+
+
+// ── components/shared/Embers.jsx ──
+function Embers({ variant = 'dust', count = 14 }) {
+  const particles = useMemo(() => Array.from({ length: count }, (_, i) => ({
+    id: i,
+    left: Math.random() * 100,
+    delay: Math.random() * 8,
+    duration: 6 + Math.random() * 7,
+    size: 2 + Math.random() * 3,
+    drift: Math.round(Math.random() * 50 - 25),
+  })), [count]);
+
+  return (
+    <div className={`embers embers-${variant}`} aria-hidden="true">
+      {particles.map(p => (
+        <span
+          key={p.id}
+          className="ember-particle"
+          style={{
+            left: `${p.left}%`,
+            width: `${p.size}px`,
+            height: `${p.size}px`,
+            animationDelay: `${p.delay}s`,
+            animationDuration: `${p.duration}s`,
+            '--drift': `${p.drift}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+
+// ── components/shared/StarRow.jsx ──
 function StarRow({ stars, maxStars }) {
-  const goldFilled = Math.min(stars, 5);
-  const canBlue    = maxStars > 5;
-  const blueFilled = Math.max(0, stars - 5);
+  const blueFilled = stars > 5 ? stars - 5 : 0;
+  const goldFilled = stars > 5 ? 5 - blueFilled : Math.min(stars, 5);
   return (
     <div className="star-row-wrap">
       <div className="star-row">
-        {[1,2,3,4,5].map(i => (
-          <span key={i} className={`star ${i<=goldFilled?'star-filled':'star-empty'}`}>★</span>
-        ))}
+        {[1, 2, 3, 4, 5].map((i) => {
+          if (i <= blueFilled) {
+            return <span key={i} className="star star-blue star-filled">★</span>;
+          }
+          if (i <= blueFilled + goldFilled) {
+            return <span key={i} className="star star-filled">★</span>;
+          }
+          return <span key={i} className="star star-empty">★</span>;
+        })}
       </div>
-      {canBlue && (
-        <div className="star-row star-row-blue">
-          {[1,2,3,4,5].map(i => (
-            <span key={i} className={`star star-blue ${i<=blueFilled?'star-filled':'star-empty'}`}>★</span>
+    </div>
+  );
+}
+
+
+// ── components/shared/ResourceFloatLayer.jsx ──
+function ResourceFloatLayer({ floats }) {
+  if (!floats.length) return null;
+  return (
+    <div className="resource-float-layer" aria-hidden>
+      {floats.map((f) => (
+        <span
+          key={f.id}
+          className="resource-float"
+          style={{ left: `${f.x}%`, top: `${f.y}%`, '--float-color': RES_META[f.key]?.color || '#6fcf97' }}
+        >
+          +{fmt(Math.floor(f.amount))}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+
+// ── components/shared/TabTransition.jsx ──
+function TabTransition({ tabKey, children }) {
+  return (
+    <div key={tabKey} className="tab-transition">
+      {children}
+    </div>
+  );
+}
+
+
+// ── components/shared/TabBackBar.jsx ──
+function TabBackBar({ onBack, label }) {
+  const { t } = useI18n();
+  const text = label ?? t('common.backHome');
+  return (
+    <div className="tab-back-bar">
+      <button type="button" className="tab-back-btn" onClick={onBack}>
+        <span className="tab-back-btn__chevron" aria-hidden>‹</span>
+        <span className="tab-back-btn__text">{text}</span>
+      </button>
+    </div>
+  );
+}
+
+
+// ── components/shared/TabTitleRow.jsx ──
+function TabTitleRow({ icon, titleImg, title, helpId, helpTitle, children }) {
+  return (
+    <div className="tab-title-row">
+      <h2 className="tab-title" style={{ margin: 0 }}>
+        {titleImg ? (
+          <span className="tab-title__icon-wrap">
+            <NavIcon src={titleImg} alt="" className="tab-title__icon" />
+          </span>
+        ) : icon ? (
+          <span className="tab-title__emoji">{icon}</span>
+        ) : null}
+        <span className="tab-title__text">{title}</span>
+      </h2>
+      <HelpButton helpId={helpId} title={helpTitle || title}>{children}</HelpButton>
+    </div>
+  );
+}
+
+
+// ── components/shared/SoonModal.jsx ──
+function SoonModal({ title, onClose }) {
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet sheet--soon" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <h3 className="soon-modal-title">{title}</h3>
+        <p className="soon-modal-text">Скоро</p>
+        <button type="button" className="btn btn-gold" onClick={onClose}>Понятно</button>
+      </div>
+    </div>
+  );
+}
+
+
+// ── components/shared/ModalSheet.jsx ──
+function ModalSheet({ title, icon, onClose, children }) {
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet" onClick={e => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="sheet-header">
+          {icon && <span className="sheet-icon">{icon}</span>}
+          <h3>{title}</h3>
+        </div>
+        {children}
+        <button className="btn btn-ghost" onClick={onClose}>Закрыть</button>
+      </div>
+    </div>
+  );
+}
+
+
+// ── components/shared/MailModal.jsx ──
+function MailModal({ onClose }) {
+  const messages = [
+    { id: 1, title: 'Добро пожаловать в Эрадон!', text: 'Собери отряд из трёх героев и отправляйся в бой.', time: 'Сегодня' },
+    { id: 2, title: 'Ежедневная награда', text: 'Заходи каждый день — награды растут с серией входов.', time: 'Вчера' },
+    { id: 3, title: 'Система', text: 'Новые территории и альянсы появятся в следующих обновлениях.', time: '2 дня назад' },
+  ];
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
+          📬 Почта
+          <InfoTip helpId="tabs.mail" title="Почта" />
+        </h3>
+        <div className="mail-list">
+          {messages.map((m) => (
+            <div key={m.id} className="mail-item">
+              <p className="mail-item-title">{m.title}</p>
+              <p className="mail-item-text">{m.text}</p>
+              <span className="mail-item-time">{m.time}</span>
+            </div>
           ))}
+        </div>
+        <button type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>Закрыть</button>
+      </div>
+    </div>
+  );
+}
+
+
+// ── components/shared/ResourceBar.jsx ──
+function ResourceBar({ resources, income, variant = 'panel' }) {
+  const { openInfo } = useInfo();
+  const rows = buildResourceRows(resources, income, variant);
+  return (
+    <div className={`game-res-bar game-res-bar--${variant}`}>
+      {rows.map((r) => (
+        <button
+          key={r.id}
+          type="button"
+          className="game-res-chip game-res-chip--info"
+          onClick={() => openInfo({ helpId: `resources.${r.id}` })}
+        >
+          <span className="game-res-chip__dot" style={{ '--res-color': r.color }} aria-hidden />
+          {r.icon ? (
+            <span className="game-res-chip__icon-wrap">
+              <NavIcon src={r.icon} alt="" className="game-res-chip__icon-img" />
+            </span>
+          ) : (
+            <span className="game-res-chip__emoji">{r.emoji}</span>
+          )}
+          <div className="game-res-chip__body">
+            <div className="game-res-chip__amount">
+              {fmt(Math.floor(r.value))}
+              {r.max > 0 && (
+                <span className="game-res-chip__max">/ {fmt(r.max)}</span>
+              )}
+            </div>
+            {fmtIncPerSec(r.inc) && (
+              <div className="game-res-chip__inc">{fmtIncPerSec(r.inc)}/сек</div>
+            )}
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
+// ── components/shared/LordStrip.jsx ──
+function LordStrip({ lord, lordNick, xpPercent, onAvatarClick, compact = false, avatarSrc }) {
+  const src = avatarSrc || heroCodexPortraitSrc(DEFAULT_LORD_AVATAR_TEMPLATE_ID);
+  return (
+    <div className={`lord-strip ${compact ? 'lord-strip--compact' : ''}`}>
+      <button type="button" className="lord-strip__avatar" onClick={onAvatarClick} aria-label="Профиль лорда">
+        <span className="lord-strip__avatar-ring" />
+        {src ? (
+          <img className="lord-strip__avatar-img" src={src} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
+        ) : null}
+        <span className="lord-strip__avatar-icon" style={{ display: src ? 'none' : 'flex' }}>👑</span>
+        <span className="lord-strip__avatar-lvl">{lord.level}</span>
+      </button>
+      <div className="lord-strip__info">
+        <span className="lord-strip__name">{lordNick || 'Лорд'}</span>
+        <span className="lord-strip__level">
+          Уровень {lord.level}
+          <InfoTip helpId="account.xp" title="Опыт лорда" />
+        </span>
+        <div className="lord-strip__xp-track">
+          <div className="lord-strip__xp-fill" style={{ width: `${xpPercent}%` }} />
+        </div>
+        {!compact && (
+          <span className="lord-strip__xp-text">{lord.xp} / {lord.xpToNext} опыта</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// ── components/shared/BottomNav.jsx ──
+function BottomNav({ active, onChange, onSoon, hidden = false }) {
+  const { t } = useI18n();
+  return (
+    <nav className={`bottom-nav ${hidden ? 'bottom-nav--hidden' : ''}`} aria-label="Main menu">
+      {NAV_TABS.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          className={`nav-btn ${active === tab.key ? 'nav-btn-active' : ''}`}
+          onClick={() => (tab.soon ? onSoon(t(`nav.${tab.key}`)) : onChange(tab.key))}
+          aria-current={active === tab.key ? 'page' : undefined}
+        >
+          <span className="nav-btn__icon-wrap">
+            <NavIcon src={tab.img} alt="" />
+          </span>
+          <span className="nav-label">{t(`nav.${tab.key}`)}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+
+// ── components/shared/TopPanel.jsx ──
+function TopPanel({
+  resources,
+  income,
+  lord,
+  lordNick,
+  expedition,
+  onClaimExpedition,
+  expeditionTimeLeft,
+  lordAvatarSrc,
+  onProfile,
+}) {
+  const xpPercent = Math.min(100, Math.round((lord.xp / lord.xpToNext) * 100));
+  return (
+    <div className="top-panel">
+      <div className="top-panel__main-row">
+        <div className="top-panel__profile-col">
+          <LordStrip
+            lord={lord}
+            lordNick={lordNick}
+            xpPercent={xpPercent}
+            onAvatarClick={onProfile}
+            compact
+            avatarSrc={lordAvatarSrc}
+          />
+        </div>
+
+        <div className="top-panel__resources">
+          <ResourceBar resources={resources} income={income} variant="hub" />
+        </div>
+      </div>
+
+      {expedition.active && (
+        <div className={`expedition-strip ${expedition.ready ? 'expedition-ready' : ''}`}>
+          <span>🚩 Поход героев</span>
+          <InfoTip helpId="actions.expedition" title="Поход героев" />
+          {expedition.ready ? (
+            <button className="btn-tiny" onClick={onClaimExpedition}>Забрать награду</button>
+          ) : (
+            <span className="expedition-timer">{expeditionTimeLeft}</span>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function HeroCard({ hero, onClick, selected, compact, codex, picker }) {
+
+// ── components/shared/HeroCard.jsx ──
+function HeroCard({ hero, onClick, selected, compact, codex, picker, disabled }) {
   const local = HERO_LOCAL[hero.templateId] || {};
   const portrait = local.portrait || null;
   const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
@@ -918,8 +997,9 @@ function HeroCard({ hero, onClick, selected, compact, codex, picker }) {
         picker ? 'hero-card--picker' : '',
         codex ? 'hero-card--codex' : '',
         selected ? 'hero-card-selected' : '',
+        disabled ? 'hero-card--disabled' : '',
       ].filter(Boolean).join(' ')}
-      onClick={() => onClick && onClick(hero)}
+      onClick={() => !disabled && onClick && onClick(hero)}
     >
       {/* Портрет */}
       <div className="hero-card-img">
@@ -970,125 +1050,8 @@ function HeroCard({ hero, onClick, selected, compact, codex, picker }) {
   );
 }
 
-function ModalSheet({ title, icon, onClose, children }) {
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet" onClick={e => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <div className="sheet-header">
-          {icon && <span className="sheet-icon">{icon}</span>}
-          <h3>{title}</h3>
-        </div>
-        {children}
-        <button className="btn btn-ghost" onClick={onClose}>Закрыть</button>
-      </div>
-    </div>
-  );
-}
 
-// ---------- Парящие частицы для атмосферы экрана (пыль / искры / магические искорки) ----------
-function Embers({ variant = 'dust', count = 14 }) {
-  const particles = useMemo(() => Array.from({ length: count }, (_, i) => ({
-    id: i,
-    left: Math.random() * 100,
-    delay: Math.random() * 8,
-    duration: 6 + Math.random() * 7,
-    size: 2 + Math.random() * 3,
-    drift: Math.round(Math.random() * 50 - 25),
-  })), [count]);
-
-  return (
-    <div className={`embers embers-${variant}`} aria-hidden="true">
-      {particles.map(p => (
-        <span
-          key={p.id}
-          className="ember-particle"
-          style={{
-            left: `${p.left}%`,
-            width: `${p.size}px`,
-            height: `${p.size}px`,
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.duration}s`,
-            '--drift': `${p.drift}px`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ---------- Какая атмосфера у какого экрана ----------
-const TAB_ICONS = {
-  castle: '/images/ui/hub/hub-castle.png',
-  altar: '/images/ui/castle/castle-altar.png',
-  battle: '/images/ui/hub/hub-arena.png',
-  tower: '/images/ui/battle/tab-floors.png',
-  mines: '/images/ui/nav/nav-map.png',
-  shop: '/images/ui/nav/nav-chest.png',
-  profile: '/images/ui/nav/nav-rating.png',
-  rating: '/images/ui/nav/nav-rating.png',
-  guild: '/images/ui/nav/nav-alliance.png',
-  events: '/images/ui/nav/nav-events.png',
-  forge: '/images/ui/castle/castle-forge.png',
-  heroes: '/images/ui/nav/nav-heroes.png',
-  monsters: '/images/ui/battle/tab-monsters.png',
-  upgrades: '/images/ui/castle/castle-upgrades.png',
-  display: '/images/ui/castle/castle-display.png',
-  institute: '/images/ui/castle/castle-institute.png',
-};
-
-const CASTLE_ROOMS = [
-  { key: 'upgrades', label: 'Улучшения', img: '/images/ui/castle/castle-upgrades.png', bg: '/images/backgrounds/upgrades-war-room-bg.png' },
-  { key: 'display', label: 'Витрина', img: '/images/ui/castle/castle-display.png', bg: '/images/backgrounds/display-throne-room-bg.png' },
-  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/institute-library-bg.png' },
-  { key: 'altar', label: 'Алтарь', img: '/images/ui/castle/castle-altar.png', bg: '/images/backgrounds/altar-summoning-bg.png' },
-  { key: 'forge', label: 'Кузница', img: '/images/ui/castle/castle-forge.png', bg: '/images/backgrounds/forge-room-bg-v2.png' },
-  { key: 'shop', label: 'Магазин', img: '/images/ui/nav/nav-chest.png', navigate: 'shop' },
-];
-
-const SCENE_META = {
-  home:    { variant: 'dust',  count: 12 },
-  castle:  { variant: 'dust',  count: 14 },
-  altar:   { variant: 'mote',  count: 18 },
-  heroes:  { variant: 'dust',  count: 10 },
-  battle:  { variant: 'ember', count: 16 },
-  profile: { variant: 'mote',  count: 12 },
-  rating:  { variant: 'mote',  count: 14 },
-  events:  { variant: 'dust',  count: 10 },
-  shop:    { variant: 'mote',  count: 12 },
-  equipment: { variant: 'ember', count: 14 },
-  forge:   { variant: 'ember', count: 14 },
-  upgrades: { variant: 'dust', count: 12 },
-  display: { variant: 'mote',  count: 12 },
-  institute: { variant: 'mote', count: 14 },
-  'battle-lobby': { variant: 'ember', count: 12 },
-  mines:   { variant: 'dust',  count: 12 },
-  guild:   { variant: 'mote',  count: 14 },
-  backpack: { variant: 'ember', count: 10 },
-  chest:   { variant: 'mote',  count: 12 },
-};
-
-// ============================================================
-//  ПРИЗЫВ ГЕРОЕВ: переворачивающиеся карты + полноэкранный Rewards
-// ============================================================
-const RARITY_STYLES = {
-  legendary: { key: 'legendary', color: '#c0392b', glow: 'rgba(192,57,43,0.85)' },
-  epic:      { key: 'epic',      color: '#f6cd5f', glow: 'rgba(246,205,95,0.75)' },
-  rare:      { key: 'rare',      color: '#b27cff', glow: 'rgba(178,124,255,0.65)' },
-  common:    { key: 'common',    color: '#5aa7e0', glow: 'rgba(90,167,224,0.5)' },
-};
-const CATALOG_RARITY_TO_KEY = { blue:'common', purple:'rare', gold:'epic', legendary:'legendary' };
-// Принимает целого героя (не просто число) — ищет его реальную редкость в каталоге по templateId.
-// Раньше угадывали по maxStars напрямую, но maxStars теперь только 5 или 10 (потолок звёзд слияния),
-// а не индикатор редкости — потому обычные светились как легендарки и наоборот.
-function rarityOf(hero) {
-  const catalogHero = HEROES_CATALOG.find(c => c.templateId === hero.templateId);
-  const key = catalogHero
-    ? (CATALOG_RARITY_TO_KEY[catalogHero.rarity] || 'common')
-    : (hero.maxStars > 5 ? 'epic' : 'common');
-  return RARITY_STYLES[key];
-}
-
+// ── tabs/castle/summon.jsx ──
 function SummonCard({ hero, revealed, onClick }) {
   const rarity = rarityOf(hero);
   const portrait = HERO_LOCAL[hero.templateId]?.portrait || hero.image;
@@ -1111,12 +1074,6 @@ function SummonCard({ hero, revealed, onClick }) {
     </button>
   );
 }
-
-// Фоны экрана Rewards — положи картинки в public/images/rewards-bg/
-const REWARDS_BACKGROUNDS = [
-  '/images/rewards-bg/hall.jpg',
-  '/images/rewards-bg/throne.jpg',
-];
 
 function RewardsSplash({ hero, index, total, onNext, onSkipAll }) {
   const rarity = rarityOf(hero);
@@ -1221,904 +1178,367 @@ function SummonReveal({ pulls, title, onDone, onAgain }) {
   );
 }
 
-// ============================================================
-//  ВЕРХНЯЯ ПАНЕЛЬ: уровень Лорда + опыт + ресурсы + таймер похода
-// ============================================================
-function heroThumbSrc(templateId) {
-  if (!templateId) return null;
-  const local = HERO_LOCAL[templateId];
-  return local?.battlePortrait || local?.portrait || `/images/heroes/${templateId}.png`;
-}
 
-function resolveLordAvatar(user, heroes) {
-  const tid = user?.lordAvatarTemplateId;
-  if (tid) return heroThumbSrc(tid);
-  const first = heroes?.[0];
-  if (first?.templateId) return heroThumbSrc(first.templateId);
-  return LORD_EMBLEM;
-}
-
-function heroCodexPortraitSrc(templateIdOrHero) {
-  const templateId = typeof templateIdOrHero === 'string' ? templateIdOrHero : templateIdOrHero?.templateId;
-  const heroObj = typeof templateIdOrHero === 'object' && templateIdOrHero ? templateIdOrHero : null;
-  if (!templateId) return heroObj?.image || null;
-  const local = HERO_LOCAL[templateId] || {};
-  return local.portrait || heroObj?.image || `/images/heroes/${templateId}.png`;
-}
-
-function catalogCodexFrameClass(hero) {
-  const rarity = hero?.rarity || 'common';
-  if (rarity === 'gold') return 'gold';
-  if (rarity === 'legendary' || rarity === 'purple' || rarity === 'epic') return 'red';
-  return 'bronze';
-}
-
-function heroCodexFrameClass(hero) {
-  const local = HERO_LOCAL[hero.templateId] || {};
-  const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
-  return rarity === 'gold' ? 'gold' : rarity === 'legendary' || rarity === 'epic' ? 'red' : 'bronze';
-}
-
-function SoonModal({ title, onClose }) {
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet sheet--soon" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <h3 className="soon-modal-title">{title}</h3>
-        <p className="soon-modal-text">Скоро</p>
-        <button type="button" className="btn btn-gold" onClick={onClose}>Понятно</button>
-      </div>
-    </div>
-  );
-}
-
-function MailModal({ onClose }) {
-  const messages = [
-    { id: 1, title: 'Добро пожаловать в Эрадон!', text: 'Собери отряд из трёх героев и отправляйся в бой.', time: 'Сегодня' },
-    { id: 2, title: 'Ежедневная награда', text: 'Заходи каждый день — награды растут с серией входов.', time: 'Вчера' },
-    { id: 3, title: 'Система', text: 'Новые территории и альянсы появятся в следующих обновлениях.', time: '2 дня назад' },
-  ];
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          📬 Почта
-          <InfoTip helpId="tabs.mail" title="Почта" />
-        </h3>
-        <div className="mail-list">
-          {messages.map((m) => (
-            <div key={m.id} className="mail-item">
-              <p className="mail-item-title">{m.title}</p>
-              <p className="mail-item-text">{m.text}</p>
-              <span className="mail-item-time">{m.time}</span>
-            </div>
-          ))}
-        </div>
-        <button type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>Закрыть</button>
-      </div>
-    </div>
-  );
-}
-
-const RES_ICON_PATHS = {
-  gold: '/images/ui/res/res-gold.png',
-  wood: '/images/ui/res/res-wood.png',
-  stone: '/images/ui/res/res-stone.png',
-  food: '/images/ui/res/res-food.png',
-  iron: '/images/ui/res/res-iron.png',
-  crystals: '/images/ui/res/res-crystal.png',
-  summonCards: '/images/ui/res/res-summon-card.png',
-};
-
-const CHEST_ICON_PATHS = {
-  wood: '/images/ui/chest/chest-wood.png',
-  iron: '/images/ui/chest/chest-iron.png',
-  gold: '/images/ui/chest/chest-gold.png',
-};
-
-const LORD_EMBLEM = '/images/ui/hub/hub-castle.png';
-
-const RES_META = {
-  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
-  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
-  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
-  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
-  iron: { color: '#7a8a9a', emoji: '⚙️', label: 'Железо (≈камень)' },
-  crystals: { color: '#b57cff', emoji: '💎', label: 'Алмазы' },
-  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
-};
-
-const SUMMON_COST = {
-  single: { cards: 1, crystals: 100 },
-  multi: { cards: 10, crystals: 900 },
-};
-const SUMMON_PITY_MAX = 30;
-const ALTAR_PORTRAIT = '/images/ui/altar-summon-heroes.jpg';
-
-function fmtIncPerSec(n) {
-  const v = Number(n) || 0;
-  if (v >= 1000000) return `+${(v / 1000000).toFixed(1)}M`;
-  if (v >= 1000) return `+${(v / 1000).toFixed(1)}k`;
-  if (v >= 100) return `+${Math.round(v)}`;
-  if (v <= 0) return '';
-  return `+${v.toFixed(1)}`;
-}
-
-function buildResourceRows(resources, income = {}, variant = 'panel') {
-  const res = resources || {};
-  const inc = income || {};
-  const food = Math.floor((res.wood || 0) * 0.12);
-  const iron = Math.floor((res.stone || 0) * 0.1);
-  const crystals = res.crystals || 0;
-  const rows = [
-    { id: 'gold', icon: RES_ICON_PATHS.gold, ...RES_META.gold, value: res.gold, inc: inc.gold, max: res.goldCap || 0 },
-    { id: 'wood', icon: RES_ICON_PATHS.wood, ...RES_META.wood, value: res.wood, inc: inc.wood },
-    { id: 'stone', icon: RES_ICON_PATHS.stone, ...RES_META.stone, value: res.stone, inc: inc.stone },
-    { id: 'food', icon: RES_ICON_PATHS.food, ...RES_META.food, value: food, inc: (inc.wood || 0) * 0.12, derived: true },
-    { id: 'iron', icon: RES_ICON_PATHS.iron, ...RES_META.iron, value: iron, inc: (inc.stone || 0) * 0.1, derived: true },
-    { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
-  ];
-  if (variant === 'hub') {
-    return rows.filter((r) => ['gold', 'wood', 'stone', 'crystals'].includes(r.id));
-  }
-  return rows;
-}
-
-function ResourceBar({ resources, income, variant = 'panel' }) {
-  const { openInfo } = useInfo();
-  const rows = buildResourceRows(resources, income, variant);
-  return (
-    <div className={`game-res-bar game-res-bar--${variant}`}>
-      {rows.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          className="game-res-chip game-res-chip--info"
-          onClick={() => openInfo({ helpId: `resources.${r.id}` })}
-        >
-          <span className="game-res-chip__dot" style={{ '--res-color': r.color }} aria-hidden />
-          {r.icon ? (
-            <span className="game-res-chip__icon-wrap">
-              <NavIcon src={r.icon} alt="" className="game-res-chip__icon-img" />
-            </span>
-          ) : (
-            <span className="game-res-chip__emoji">{r.emoji}</span>
-          )}
-          <div className="game-res-chip__body">
-            <div className="game-res-chip__amount">
-              {fmt(Math.floor(r.value))}
-              {r.max > 0 && (
-                <span className="game-res-chip__max">/ {fmt(r.max)}</span>
-              )}
-            </div>
-            {fmtIncPerSec(r.inc) && (
-              <div className="game-res-chip__inc">{fmtIncPerSec(r.inc)}/сек</div>
-            )}
-          </div>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function LordStrip({ lord, lordNick, xpPercent, onAvatarClick, compact = false, avatarSrc }) {
-  const src = avatarSrc || LORD_EMBLEM;
-  return (
-    <div className={`lord-strip ${compact ? 'lord-strip--compact' : ''}`}>
-      <button type="button" className="lord-strip__avatar" onClick={onAvatarClick} aria-label="Профиль лорда">
-        <span className="lord-strip__avatar-ring" />
-        {src ? (
-          <img className="lord-strip__avatar-img" src={src} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
-        ) : null}
-        <span className="lord-strip__avatar-icon" style={{ display: src ? 'none' : 'flex' }}>👑</span>
-        <span className="lord-strip__avatar-lvl">{lord.level}</span>
-      </button>
-      <div className="lord-strip__info">
-        <span className="lord-strip__name">{lordNick || 'Лорд'}</span>
-        <span className="lord-strip__level">
-          Уровень {lord.level}
-          <InfoTip helpId="account.xp" title="Опыт лорда" />
-        </span>
-        <div className="lord-strip__xp-track">
-          <div className="lord-strip__xp-fill" style={{ width: `${xpPercent}%` }} />
-        </div>
-        {!compact && (
-          <span className="lord-strip__xp-text">{lord.xp} / {lord.xpToNext} опыта</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TabTransition({ tabKey, children }) {
-  return (
-    <div key={tabKey} className="tab-transition">
-      {children}
-    </div>
-  );
-}
-
-function ResourceFloatLayer({ floats }) {
-  if (!floats.length) return null;
-  return (
-    <div className="resource-float-layer" aria-hidden>
-      {floats.map((f) => (
-        <span
-          key={f.id}
-          className="resource-float"
-          style={{ left: `${f.x}%`, top: `${f.y}%`, '--float-color': RES_META[f.key]?.color || '#6fcf97' }}
-        >
-          +{fmt(Math.floor(f.amount))}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function TopPanel({ resources, income, lord, lordNick, expedition, onClaimExpedition, expeditionTimeLeft, heroes, activeSquad, onGoHome, lordAvatarSrc }) {
-  const xpPercent = Math.min(100, Math.round((lord.xp / lord.xpToNext) * 100));
-  return (
-    <div className="top-panel">
-      <div className="top-panel__row">
-        <LordStrip
-          lord={lord}
-          lordNick={lordNick}
-          xpPercent={xpPercent}
-          onAvatarClick={onGoHome}
-          compact
-          avatarSrc={lordAvatarSrc}
-        />
-        {heroes && activeSquad && (
-          <div className="squad-widget" title="Текущий отряд">
-            {activeSquad.map((uid, i) => {
-              const hero = uid ? heroes.find(h => h.uid === uid) : null;
-              const portrait = hero ? HERO_LOCAL[hero.templateId]?.portrait : null;
-              return (
-                <div key={i} className={`squad-widget-slot ${hero ? 'squad-widget-filled' : ''}`}>
-                  {portrait ? <img src={portrait} alt="" /> : <span>{hero ? '⚔️' : '➕'}</span>}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <ResourceBar resources={resources} income={income} variant="panel" />
-
-      {expedition.active && (
-        <div className={`expedition-strip ${expedition.ready ? 'expedition-ready' : ''}`}>
-          <span>🚩 Поход героев</span>
-          <InfoTip helpId="actions.expedition" title="Поход героев" />
-          {expedition.ready ? (
-            <button className="btn-tiny" onClick={onClaimExpedition}>Забрать награду</button>
-          ) : (
-            <span className="expedition-timer">{expeditionTimeLeft}</span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ============================================================
-//  СИСТЕМА СНАРЯЖЕНИЯ (общая для профиля игрока)
-// ============================================================
-const EQUIP_SLOTS = ['weapon','armor','helm','boots','ring'];
-const EQUIP_META  = {
-  weapon:  { icon:'⚔️',  name:'Оружие',    stat:'str' },
-  armor:   { icon:'🛡️',  name:'Броня',     stat:'sta' },
-  helm:    { icon:'⛑️',  name:'Шлем',      stat:'sta' },
-  boots:   { icon:'👢',  name:'Сапоги',    stat:'agi' },
-  ring:    { icon:'💍',  name:'Кольцо',    stat:'int' },
-  amulet:  { icon:'📿',  name:'Амулет',    stat:'acc' },
-};
-const RARITY_CRAFT = {
-  common:    { label:'Обычное',    color:'#9aa3ad' },
-  rare:      { label:'Редкое',     color:'#5aa7e0' },
-  epic:      { label:'Эпическое',  color:'#f6cd5f' },
-  legendary: { label:'Легендарное',color:'#c0392b' },
-};
-
-const SPECIAL_LABELS = {
-  critDamage: 'Крит. урон',
-  attackSpeed: 'Скорость атаки',
-  finalDamage: 'Финальный урон',
-  damageAbsorb: 'Поглощение урона',
-};
-
-function formatEquipSpecial(special) {
-  if (!special?.type) return null;
-  const pct = Math.round((special.value || 0) * 100);
-  return `+${pct}% ${SPECIAL_LABELS[special.type] || special.type}`;
-}
-
-function resolveEquipmentFromUser(user, catalog) {
-  const byId = Object.fromEntries((catalog || []).map(r => [r.id, r]));
-  const equipped = {};
-  Object.entries(user?.equipped || {}).forEach(([slot, id]) => {
-    if (byId[id]) equipped[slot] = byId[id];
-  });
-  const inventory = (user?.equipmentInventory || []).map(id => byId[id]).filter(Boolean);
-  return { equipped, inventory };
-}
-
-function calcEquipBonus(equippedMap) {
-  const total = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
-  Object.values(equippedMap || {}).forEach(item => {
-    if (!item?.bonus) return;
-    Object.entries(item.bonus).forEach(([k, v]) => { if (total[k] !== undefined) total[k] += v; });
-  });
-  return total;
-}
-
-function calcEquipSpecials(equippedMap) {
-  const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0 };
-  Object.values(equippedMap || {}).forEach(item => {
-    if (!item?.special?.type || out[item.special.type] === undefined) return;
-    out[item.special.type] += item.special.value || 0;
-  });
-  return out;
-}
-
-// ── Профиль ──────────────────────────────────────────────────
-function RankChestsSection({ userId, power, onClaimed }) {
-  const [tiers, setTiers] = useState(null);
-  const [msg, setMsg]     = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const data = await api(`/api/rank/tiers/${userId}`);
-      setTiers(data.tiers);
-    } catch {}
-  }, [userId]);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function handleClaim(tierId) {
-    try {
-      const data = await api('/api/rank/claim', { userId, tierId });
-      setMsg(`✅ Получен ${data.tier.name}!`);
-      setTimeout(() => setMsg(''), 2000);
-      onClaimed(data.tier);
-      load();
-    } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2000); }
-  }
-
-  if (!tiers) return null;
-
-  return (
-    <div className="rank-chests">
-      <h3 className="section-title">🎁 Сундуки за мощь</h3>
-      {msg && <p className="forge-msg">{msg}</p>}
-      <div className="rank-chest-list">
-        {tiers.map(t => (
-          <div key={t.id} className={`rank-chest-card ${!t.unlocked ? 'rank-chest-locked' : ''} ${t.claimed ? 'rank-chest-claimed' : ''}`}>
-            <span className="rank-chest-icon">{t.icon}</span>
-            <div className="rank-chest-info">
-              <p className="rank-chest-name">{t.name}</p>
-              <p className="rank-chest-req">Мощь {fmt(t.minPower)}+</p>
-              <p className="rank-chest-reward">🪙 {fmt(t.gold)} · 💎 {fmt(t.crystals)}</p>
-            </div>
-            {t.claimed ? (
-              <span className="rank-chest-done">✓</span>
-            ) : t.unlocked ? (
-              <button className="btn-tiny" onClick={() => handleClaim(t.id)}>Забрать</button>
-            ) : (
-              <span className="rank-chest-lock">🔒</span>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function InviteFriendSection({ userId, referralCount }) {
-  function handleInvite() {
-    const link = `https://t.me/${TELEGRAM_BOT_USERNAME}?startapp=ref_${userId}`;
-    shareInviteLink(link);
-  }
-
-  return (
-    <div className="invite-card">
-      <div className="invite-card-left">
-        <span className="invite-icon">👥</span>
-        <div>
-          <p className="invite-title">Пригласи друга</p>
-          <p className="invite-sub">+300 🪙 и +50 💎 за каждого · Приглашено: {referralCount}</p>
-        </div>
-      </div>
-      <button className="btn-tiny" onClick={handleInvite}>Пригласить</button>
-    </div>
-  );
-}
-
-function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, wins, losses, referralCount, onLocalReward, onUserUpdate, vip, solana }) {
-  const equipPower   = Object.values(equipBonus).reduce((s,v)=>s+v,0)*3;
-  const totalPower   = power + equipPower;
-  const winRate      = wins + losses > 0 ? Math.round((wins/(wins+losses))*100) : 0;
-  const xpPercent    = Math.min(100, Math.round(lord.xp / lord.xpToNext * 100));
-  const [avatarBusy, setAvatarBusy] = useState(false);
-  const profileAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
-
-  async function pickAvatar(templateId) {
-    if (avatarBusy) return;
-    setAvatarBusy(true);
-    try {
-      const data = await api('/api/profile/avatar', { userId, templateId });
-      onUserUpdate(data.user);
-    } catch (e) { /* ignore */ }
-    setAvatarBusy(false);
-  }
-
-  const profileMenu = [
-    { icon: '🥇', label: 'Рейтинг', sub: 'Таблица лидеров', action: onNavigateRating },
-    { icon: '⚒️', label: 'Кузница', sub: 'Крафт снаряжения', action: onNavigateForge },
-    { icon: '🛡️', label: 'Альянс', sub: 'Гильдии и босс', action: onNavigateGuild },
-    { icon: '🎁', label: 'Сундуки за мощь', sub: 'Награды за прогресс', anchor: 'profile-rank-chests' },
-    { icon: '👥', label: 'Друзья', sub: `Приглашено: ${referralCount}`, anchor: 'profile-friends' },
-  ];
-
-  function scrollToAnchor(id) {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  // Реальные бонусы построек — те же формулы, что и в бэкенде/фронте, показываем честно
-  const kazarmaLvl = buildings?.kazarma?.level || 1;
-  const kuznitsaLvl = buildings?.kuznitsa?.level || 1;
-  const akademiyaLvl = buildings?.akademiya?.level || 1;
-  const laboratoriyaLvl = buildings?.laboratoriya?.level || 1;
-  const arenaLvl = buildings?.arena?.level || 1;
-  const sokrovLvl = buildings?.sokrovischnitsa?.level || 1;
-
-  const castleBonuses = [
-    { icon:'⚔️', name:'Казарма',       text:`+${kazarmaLvl*3}% урон в бою, +${kazarmaLvl*5}% HP героев`, lvl:kazarmaLvl },
-    { icon:'⚒️', name:'Кузница',       text:`−${Math.min(kuznitsaLvl*4,60)}% стоимость крафта`,          lvl:kuznitsaLvl },
-    { icon:'📜', name:'Академия',      text:`+${akademiyaLvl*6}% опыта Лорда`,                            lvl:akademiyaLvl },
-    { icon:'🧪', name:'Лаборатория',   text:`−${Math.min(laboratoriyaLvl*4,60)}% стоимость навыков`,      lvl:laboratoriyaLvl },
-    { icon:'🏟️', name:'Арена',         text:`+${arenaLvl*4}% урон в PvP`,                                 lvl:arenaLvl },
-    { icon:'💰', name:'Сокровищница',  text:`Лимит золота +${sokrovLvl*500}`,                              lvl:sokrovLvl },
-  ];
-
-  return (
-    <div className="tab-content profile-tab">
-      <TabTitleRow titleImg={TAB_ICONS.profile} title="Профиль Лорда" helpId="tabs.profile" />
-
-      <div className="profile-rok-hero">
-        <div className="profile-rok-banner">
-          <div className="profile-rok-banner-vignette" />
-        </div>
-
-        <div className="profile-rok-avatar-wrap">
-          <div className="profile-rok-avatar-frame">
-            <div className="profile-rok-avatar-inner">
-              <img className="profile-rok-avatar-img" src={profileAvatarSrc} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
-              <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
-            </div>
-            <span className="profile-rok-level-ring">{lordLevel}</span>
-          </div>
-        </div>
-
-        <h2 className="profile-rok-name">{lordNick || 'Лорд'}</h2>
-        <p className="profile-rok-kingdom">Королевство Крови · ID {userId.slice(0, 8)}</p>
-
-        <div className="profile-rok-power-row">
-          <span className="profile-rok-power-icon">⚡</span>
-          <span className="profile-rok-power-val">{fmt(totalPower)}</span>
-          <span className="profile-rok-power-label">Мощь</span>
-          <InfoTip helpId="account.power" title="Мощь" />
-        </div>
-
-        {vip ? (
-          <div className="profile-rok-vip">
-            <span className="profile-rok-vip-badge">VIP {vip.level}</span>
-            <span className="profile-rok-vip-sub">
-              {vip.next
-                ? `${fmt(vip.spent)}/${fmt(vip.next.need)} 💎 до VIP ${vip.next.level}`
-                : 'Максимальный VIP'}
-            </span>
-          </div>
-        ) : (
-          <div className="profile-rok-vip profile-rok-vip--empty">
-            <span className="profile-rok-vip-badge profile-rok-vip-badge--dim">VIP 0</span>
-            <span className="profile-rok-vip-sub">Покупки в магазине повышают VIP</span>
-          </div>
-        )}
-
-        <div className="profile-rok-xp">
-          <div className="profile-rok-xp-header">
-            <span>Уровень {lordLevel}</span>
-            <span>{lord.xp}/{lord.xpToNext} XP</span>
-          </div>
-          <div className="profile-xp-bar profile-rok-xp-bar">
-            <div className="profile-xp-fill" style={{ width: `${xpPercent}%` }} />
-          </div>
-        </div>
-      </div>
-
-      <div className="profile-rok-stats">
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">🏆</span>
-          <b>{wins}</b>
-          <small>Побед</small>
-        </div>
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">💀</span>
-          <b>{losses}</b>
-          <small>Поражений</small>
-        </div>
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">📊</span>
-          <b>{winRate}%</b>
-          <small>Винрейт</small>
-        </div>
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">👥</span>
-          <b>{referralCount}</b>
-          <small>Друзья</small>
-        </div>
-      </div>
-
-      <div className="profile-rok-res-strip">
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.gold} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.gold)}</b></div>
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.wood} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.wood)}</b></div>
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.stone} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.stone)}</b></div>
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.crystals} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.crystals)}</b></div>
-      </div>
-
-      {heroes?.length > 0 && (
-        <div className="profile-avatar-picker">
-          <h3 className="section-title">Аватар Лорда</h3>
-          <p className="profile-avatar-picker__hint">Выберите портрет из своих героев</p>
-          <div className="profile-avatar-picker__grid">
-            <button
-              type="button"
-              className={`profile-avatar-picker__slot ${!lordAvatarTemplateId ? 'profile-avatar-picker__slot--active' : ''}`}
-              disabled={avatarBusy}
-              onClick={() => pickAvatar(null)}
-              title="Эмблема замка"
-            >
-              <NavIcon src={LORD_EMBLEM} alt="" />
-            </button>
-            {heroes.map((h) => (
-              <button
-                key={h.uid}
-                type="button"
-                className={`profile-avatar-picker__slot ${lordAvatarTemplateId === h.templateId ? 'profile-avatar-picker__slot--active' : ''}`}
-                disabled={avatarBusy}
-                onClick={() => pickAvatar(h.templateId)}
-                title={h.name}
-              >
-                <img src={heroThumbSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="profile-rok-menu">
-        {profileMenu.map(item => (
-          <button
-            key={item.label}
-            type="button"
-            className="profile-rok-menu-row"
-            onClick={() => (item.action ? item.action() : scrollToAnchor(item.anchor))}
-          >
-            <span className="profile-rok-menu-icon">{item.icon}</span>
-            <span className="profile-rok-menu-text">
-              <span className="profile-rok-menu-label">{item.label}</span>
-              <span className="profile-rok-menu-sub">{item.sub}</span>
-            </span>
-            <span className="profile-rok-menu-chevron">›</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="power-breakdown-card profile-rok-panel">
-        <div className="power-breakdown-total">
-          <span className="power-breakdown-icon">⚡</span>
-          <div>
-            <p className="power-breakdown-val">{fmt(totalPower)}</p>
-            <p className="power-breakdown-label">Разбивка мощи</p>
-          </div>
-        </div>
-        <div className="power-breakdown-bars">
-          {[
-            { label:'Герои',     val: power,      max: totalPower, color:'#e8b94d' },
-            { label:'Снаряжение',val: equipPower,  max: totalPower, color:'#5aa7e0' },
-          ].map(row => (
-            <div key={row.label} className="power-breakdown-row">
-              <span className="power-breakdown-row-label">{row.label}</span>
-              <div className="power-breakdown-row-track">
-                <div className="power-breakdown-row-fill"
-                  style={{ width:`${row.max>0?Math.round(row.val/row.max*100):0}%`, background:row.color }} />
-              </div>
-              <span className="power-breakdown-row-val">{fmt(row.val)}</span>
-            </div>
-          ))}
-        </div>
-        {vip?.bonusIncome > 0 && (
-          <div className="profile-rok-vip-bonuses">
-            <span>+{Math.round(vip.bonusIncome * 100)}% доход</span>
-            <span>+{Math.round(vip.bonusCombat * 100)}% урон</span>
-          </div>
-        )}
-      </div>
-
-      {/* ── Слоты снаряжения ── */}
-      <h3 className="section-title">🛡️ Снаряжение</h3>
-      <div className="profile-equip-grid">
-        {EQUIP_SLOTS.map(slot => {
-          const item = equipped[slot];
-          const meta = EQUIP_META[slot];
-          return (
-            <div key={slot} className={`profile-slot ${item ? 'profile-slot-filled profile-slot-'+item.rarity : 'profile-slot-empty'}`}>
-              <span className="profile-slot-icon">{item ? meta.icon : '➕'}</span>
-              {item ? (
-                <>
-                  <p className="profile-slot-name">{item.name}</p>
-                  <p className="profile-slot-bonus">
-                    {Object.entries(item.bonus).map(([k,v])=>`+${v} ${k.toUpperCase()}`).join(' ')}
-                  </p>
-                </>
-              ) : (
-                <p className="profile-slot-empty-label">{meta.name}</p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {Object.values(equipBonus).some(v=>v>0) && (
-        <div className="profile-equip-bonus">
-          <p className="profile-equip-bonus-title">Бонус снаряжения к характеристикам</p>
-          <div className="profile-bonus-row">
-            {Object.entries(equipBonus).filter(([,v])=>v>0).map(([k,v])=>(
-              <span key={k} className="profile-bonus-chip">+{v} {k.toUpperCase()}</span>
-            ))}
-          </div>
-        </div>
-      )}
-      {Object.values(equipSpecials || {}).some(v => v > 0) && (
-        <div className="profile-equip-bonus profile-equip-bonus--special">
-          <p className="profile-equip-bonus-title">Особые бонусы легендарок (в бою)</p>
-          <div className="profile-bonus-row">
-            {Object.entries(equipSpecials).filter(([,v]) => v > 0).map(([k, v]) => (
-              <span key={k} className="profile-bonus-chip profile-bonus-chip--legend">+{Math.round(v * 100)}% {SPECIAL_LABELS[k]}</span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Реальные бонусы замка ── */}
-      <h3 className="section-title">🏰 Бонусы замка</h3>
-      <div className="castle-bonus-list">
-        {castleBonuses.map(b => (
-          <div key={b.name} className="castle-bonus-row">
-            <span className="castle-bonus-icon">{b.icon}</span>
-            <div className="castle-bonus-info">
-              <p className="castle-bonus-name">{b.name} <span className="castle-bonus-lvl">ур.{b.lvl}</span></p>
-              <p className="castle-bonus-text">{b.text}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* 🔧 Временная кнопка для теста — потом можно удалить этот блок */}
-      <button
-        className="btn btn-ghost"
-        style={{ marginTop: 10, fontSize: 11, opacity: 0.6 }}
-        onClick={async () => {
-          try {
-            const data = await api('/api/debug/give-resources', { userId, crystals: 1000000 });
-            onUserUpdate(data.user);
-          } catch (e) { window.alert('Ошибка: ' + e.message); }
-        }}
-      >
-        🔧 [Тест] +1 000 000 💎 алмазов
-      </button>
-
-      <Web3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} />
-
-      <div id="profile-rank-chests">
-        <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
-      </div>
-
-      <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
-      <InviteFriendSection userId={userId} referralCount={referralCount} />
-    </div>
-  );
-}
-
-// ── Кузница / крафт ──────────────────────────────────────────
-function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, onUnequip, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, embedded = false }) {
-  const [filterSlot, setFilterSlot] = useState('all');
-  const [craftMsg,   setCraftMsg]   = useState('');
-  const [subTab, setSubTab]         = useState('gear'); // 'gear' | 'amulets'
-  const slots = ['all', ...EQUIP_SLOTS];
-
-  const maxHeroLevel = heroes && heroes.length ? Math.max(...heroes.map(h => h.level)) : 1;
-  const discount = Math.min(0.6, (kuznitsaLevel || 1) * 0.04); // -4% за уровень, максимум -60%
-  const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
-  const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
-
-  function discountedCost(cost) {
-    const out = {};
-    Object.entries(cost).forEach(([k, v]) => { out[k] = Math.round(v * (1 - discount)); });
-    return out;
-  }
-
-  function canAfford(cost) {
-    const dcost = discountedCost(cost);
-    return !findMissingSpendableResource(resources, dcost);
-  }
-
-  async function handleCraft(recipe) {
-    if (maxHeroLevel < recipe.reqLevel) { setCraftMsg(`Нужен герой ${recipe.reqLevel} уровня!`); setTimeout(()=>setCraftMsg(''),2500); return; }
-    const dcost = discountedCost(recipe.cost);
-    if (!canAfford(recipe.cost)) {
-      setCraftMsg(insufficientResourcesMessage(resources, dcost));
-      setTimeout(()=>setCraftMsg(''),2500);
-      return;
+// ── modals/IntroScreen.jsx ──
+function IntroScreen({ onEnter }) {
+  const [phase, setPhase]       = useState('lore');    // lore | form | loading | done
+  const [loreIdx, setLoreIdx]   = useState(0);
+  const [nick, setNick]         = useState('');
+  const [nickErr, setNickErr]   = useState('');
+  const [gender, setGender]     = useState('male');
+  const [loadMsg, setLoadMsg]   = useState(LOADING_PHRASES[0]);
+  const [loadPct, setLoadPct]   = useState(0);
+  const [msgIdx, setMsgIdx]     = useState(0);
+
+  // Лоровые фразы — листаются автоматически
+  useEffect(() => {
+    if (phase !== 'lore') return;
+    if (loreIdx >= LORE_LINES.length) { setPhase('form'); return; }
+    const t = setTimeout(() => setLoreIdx(i => i + 1), loreIdx === 0 ? 600 : 1200);
+    return () => clearTimeout(t);
+  }, [loreIdx, phase]);
+
+  // Прогресс-бар и сообщения при загрузке
+  useEffect(() => {
+    if (phase !== 'loading') return;
+    const msgTimer = setInterval(() => {
+      setMsgIdx(i => {
+        const next = (i + 1) % LOADING_PHRASES.length;
+        setLoadMsg(LOADING_PHRASES[next]);
+        return next;
+      });
+    }, 700);
+    const pctTimer = setInterval(() => {
+      setLoadPct(p => {
+        if (p >= 100) { clearInterval(pctTimer); return 100; }
+        return p + Math.random() * 18;
+      });
+    }, 400);
+    return () => { clearInterval(msgTimer); clearInterval(pctTimer); };
+  }, [phase]);
+
+  // Когда бар дошёл до 100 — вызываем onEnter
+  useEffect(() => {
+    if (loadPct >= 100 && phase === 'loading') {
+      setTimeout(() => { setPhase('done'); onEnter(nick.trim(), gender); }, 400);
     }
-    try {
-      await onCraft(recipe);
-      setCraftMsg(`✅ Скрафтовано: ${recipe.name}`);
-    } catch (e) {
-      setCraftMsg(e.message || 'Ошибка крафта');
-    }
-    setTimeout(()=>setCraftMsg(''),2500);
+  }, [loadPct, phase, nick, onEnter]);
+
+  function handleSubmit() {
+    const n = nick.trim();
+    if (!n) { setNickErr('Введи имя Лорда!'); return; }
+    if (n.length < 2) { setNickErr('Слишком короткое имя'); return; }
+    if (n.length > 18) { setNickErr('Не более 18 символов'); return; }
+    setNickErr('');
+    if (navigator.vibrate) navigator.vibrate([60, 30, 60]);
+    setPhase('loading');
+    setLoadPct(0);
   }
 
-  const body = (
-    <>
-      {!embedded && (
-        <TabTitleRow titleImg={TAB_ICONS.forge} title="Кузница" helpId="tabs.forge" />
-      )}
+  return (
+    <div className="intro-screen">
+      {/* Фоновая фотография (положи файл в public/images/ui/loading-background.jpg) */}
+      <img
+        className="intro-bg-photo"
+        src="/images/ui/loading-background.jpg"
+        alt=""
+        onError={e => { e.target.style.display = 'none'; }}
+      />
 
-      <div className="castle-inner-tabs" style={{ marginBottom: 12 }}>
-        <button type="button" className={`cit-btn ${subTab === 'gear' ? 'cit-active' : ''}`} onClick={() => setSubTab('gear')}>⚔️ Снаряжение</button>
-        <button type="button" className={`cit-btn ${subTab === 'amulets' ? 'cit-active' : ''}`} onClick={() => setSubTab('amulets')}>🔺 Амулеты</button>
-      </div>
-
-      {subTab === 'amulets' ? (
-        <AmuletsSection userId={userId} resources={resources} onUserUpdate={onUserUpdate} lordLevel={lordLevel} />
-      ) : (
-      <>
-      {discount > 0 && (
-        <div className="forge-discount-banner">
-          🏗️ Кузница ур.{kuznitsaLevel}: скидка на крафт −{Math.round(discount * 100)}%
-        </div>
-      )}
-
-      <div className="forge-filter">
-        {slots.map(s => (
-          <button key={s} type="button" className={`cdx-filter-btn forge-filter-btn ${filterSlot === s ? 'cdx-filter-active' : ''}`}
-            onClick={() => setFilterSlot(s)}>
-            {s === 'all' ? 'Все' : (
-              <>
-                <span className="forge-filter-btn__icon">{EQUIP_META[s].icon}</span>
-                <span>{EQUIP_META[s].name}</span>
-              </>
-            )}
-          </button>
+      {/* Фоновые частицы */}
+      <div className="intro-embers">
+        {Array.from({ length: 20 }, (_, i) => (
+          <span key={i} className="intro-ember"
+            style={{ left:`${Math.random()*100}%`, animationDelay:`${i*0.4}s`, animationDuration:`${5+Math.random()*5}s` }} />
         ))}
       </div>
 
-      {craftMsg && <p className="forge-msg">{craftMsg}</p>}
+      {/* Логотип */}
+      <div className={`intro-logo ${phase !== 'lore' ? 'intro-logo-small' : ''}`}>
+        <h1 className="intro-game-title">Age of<br/>Blood</h1>
+        <p className="intro-game-sub">⚔ Battle for Eradon ⚔</p>
+      </div>
 
-      {Object.values(equipped).some(Boolean) && (
-        <div className="forge-equipped-bar">
-          <span className="forge-eq-label">📦 Одето:</span>
-          {EQUIP_SLOTS.map(slot => equipped[slot] && (
-            <button key={slot} type="button" className="forge-equipped-chip" onClick={() => onUnequip(slot)}>
-              {EQUIP_META[slot].icon} {equipped[slot].name} ✕
-            </button>
+      {/* Лоровые фразы */}
+      {phase === 'lore' && (
+        <div className="intro-lore">
+          {LORE_LINES.slice(0, loreIdx).map((line, i) => (
+            <p key={i} className={`intro-lore-line ${i === loreIdx - 1 ? 'intro-lore-new' : 'intro-lore-old'}`}>
+              {line}
+            </p>
           ))}
+          <button className="intro-skip-btn" onClick={() => { setLoreIdx(LORE_LINES.length); }}>
+            Пропустить ›
+          </button>
         </div>
       )}
 
-      <div className={`forge-list ${embedded ? 'forge-list--room' : ''}`}>
-        {!recipesFiltered.length && (
-          <p className="forge-msg">Загрузка каталога снаряжения…</p>
-        )}
-        {recipesFiltered.map(recipe => {
-          const owned      = inventory.find(i=>i.id===recipe.id);
-          const levelLocked = maxHeroLevel < recipe.reqLevel;
-          const affordable = canAfford(recipe.cost);
-          const isEquipped = equipped[recipe.slot]?.id === recipe.id;
-          const dcost      = discountedCost(recipe.cost);
-          const imgSrc = equipImageSrc(recipe);
+      {/* Форма ввода ника */}
+      {phase === 'form' && (
+        <div className="intro-form">
+          <div className="intro-scroll-wrap">
+            <div className="intro-scroll">
+              <p className="intro-scroll-title">⚜ Пророчество исполняется ⚜</p>
+              <p className="intro-scroll-desc">
+                Великий воин, назови себя.<br/>
+                Имя твоё будет высечено в камне Эрадона.
+              </p>
 
-          return (
-            <div key={recipe.id} className={`forge-card forge-card-${recipe.rarity} ${levelLocked?'forge-card-level-locked':''}`}>
-              <div className="forge-card-thumb">
-                <EquipSprite
-                  src={imgSrc}
-                  className="forge-card-img"
-                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
+              <div className="intro-input-wrap">
+                <span className="intro-input-crown">👑</span>
+                <input
+                  className={`intro-input ${nickErr ? 'intro-input-error' : ''}`}
+                  type="text"
+                  placeholder="Имя Лорда…"
+                  maxLength={18}
+                  value={nick}
+                  onChange={e => { setNick(e.target.value); setNickErr(''); }}
+                  onKeyDown={e => e.key === 'Enter' && handleSubmit()}
+                  autoFocus
                 />
-                <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
               </div>
-              <div className="forge-card-left">
-                <div>
-                  <p className="forge-card-name">{recipe.name}</p>
-                  <p className="forge-card-rarity" style={{color:RARITY_CRAFT[recipe.rarity].color}}>
-                    {RARITY_CRAFT[recipe.rarity].label} · Ур.{recipe.reqLevel}+
-                  </p>
-                  <p className="forge-card-bonus">
-                    {Object.entries(recipe.bonus).map(([k,v])=>`+${v} ${k.toUpperCase()}`).join('  ')}
-                  </p>
-                  {recipe.special && (
-                    <p className="forge-card-special">✦ {formatEquipSpecial(recipe.special)}</p>
-                  )}
-                  {levelLocked ? (
-                    <p className="forge-card-locked-msg">🔒 Нужен герой {recipe.reqLevel} уровня (сейчас макс. {maxHeroLevel})</p>
-                  ) : (
-                    <p className="forge-card-cost">
-                      {Object.entries(dcost).map(([k,v])=>{
-                        const icons={wood:'🪵',stone:'🪨',gold:'🪙',crystals:'💎 Алм.'};
-                        const has = (resources[k]||0) >= v;
-                        const orig = recipe.cost[k];
-                        return (
-                          <span key={k} style={{color:has?'#6fcf97':'#e05555'}}>
-                            {icons[k]}{v}{discount>0 && orig!==v ? <s style={{opacity:0.5,marginLeft:2}}>{orig}</s> : null}{' '}
-                          </span>
-                        );
-                      })}
-                    </p>
-                  )}
-                </div>
+              {nickErr && <p className="intro-nick-err">{nickErr}</p>}
+              <p className="intro-input-hint">{nick.length}/18</p>
+
+              <div className="intro-gender-row">
+                <button type="button"
+                  className={`intro-gender-btn ${gender==='male'?'intro-gender-active':''}`}
+                  onClick={() => setGender('male')}>♂ Мужской</button>
+                <button type="button"
+                  className={`intro-gender-btn ${gender==='female'?'intro-gender-active':''}`}
+                  onClick={() => setGender('female')}>♀ Женский</button>
               </div>
-              <div className="forge-card-actions">
-                {isEquipped ? (
-                  <button className="btn-tiny forge-btn-unequip" onClick={()=>onUnequip(recipe.slot)}>Снять</button>
-                ) : owned ? (
-                  <button className="btn-tiny" onClick={()=>onEquip(recipe)}>Надеть</button>
+
+              <button className="intro-enter-btn" onClick={handleSubmit}>
+                <span>Войти в Эрадон</span>
+                <span className="intro-enter-arrow">⚔</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Загрузка */}
+      {phase === 'loading' && (
+        <div className="intro-loading">
+          <div className="intro-loading-sword">⚔️</div>
+          <p className="intro-loading-msg">{loadMsg}</p>
+          <div className="intro-bar-wrap">
+            <div className="intro-bar-fill" style={{ width: `${Math.min(100, loadPct)}%` }} />
+          </div>
+          <p className="intro-loading-pct">{Math.min(100, Math.floor(loadPct))}%</p>
+          <p className="intro-loading-lord">Лорд {nick} входит в Эрадон…</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ── modals/DailyLoginModal.jsx ──
+function DailyLoginModal({ streak, onClaim, onClose }) {
+  const canClaim = streak >= 2;
+  return (
+    <div className="sheet-overlay daily-login-overlay" onClick={onClose}>
+      <div className="sheet daily-modal" onClick={e => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <h3 className="daily-title daily-title--with-tip">
+          <span>🎁 Ежедневный вход</span>
+          <InfoTip helpId="actions.daily_login" title="Ежедневный вход" />
+        </h3>
+        <p className="sheet-desc" style={{textAlign:'center'}}>
+          {canClaim
+            ? 'Заходи каждый день — награда растёт всю неделю!'
+            : 'Сегодня первый день — награда откроется завтра.'}
+        </p>
+        <div className="daily-grid">
+          {DAILY_REWARDS_UI.map(d => {
+            const isToday = d.day === streak;
+            const past    = d.day < streak;
+            return (
+              <div key={d.day} className={`daily-cell ${past?'daily-cell-past':''} ${isToday?'daily-cell-today':''}`}>
+                <span className="daily-cell-icon">{d.icon}</span>
+                <span className="daily-cell-day">День {d.day}</span>
+                <span className="daily-cell-reward">{d.text}</span>
+                {past && <span className="daily-cell-check">✓</span>}
+              </div>
+            );
+          })}
+        </div>
+        {canClaim ? (
+          <button type="button" className="btn btn-gold" onClick={onClaim}>Забрать награду за день {streak}</button>
+        ) : (
+          <button type="button" className="btn btn-gold" onClick={onClose}>Понятно</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// ── modals/OfflineIncomeModal.jsx ──
+function OfflineIncomeModal({ offline, onClose }) {
+  const hrs = Math.floor(offline.awaySeconds / 3600);
+  const mins = Math.floor((offline.awaySeconds % 3600) / 60);
+  const timeLabel = hrs > 0 ? `${hrs} ч ${mins} мин` : `${mins} мин`;
+
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet" onClick={e => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <h3 className="daily-title">💤 Пока тебя не было…</h3>
+        <p className="sheet-desc" style={{textAlign:'center'}}>Ты отсутствовал {timeLabel}. Твои владения продолжали работать:</p>
+        <div className="offline-rewards">
+          {offline.gold > 0     && <div className="offline-reward-row"><span>🪙</span><b>+{fmt(offline.gold)}</b></div>}
+          {offline.wood > 0     && <div className="offline-reward-row"><span>🪵</span><b>+{fmt(offline.wood)}</b></div>}
+          {offline.stone > 0    && <div className="offline-reward-row"><span>🪨</span><b>+{fmt(offline.stone)}</b></div>}
+          {offline.crystals > 0 && <div className="offline-reward-row"><span>💎</span><b>+{fmt(offline.crystals)}</b></div>}
+        </div>
+        <button className="btn btn-gold" onClick={onClose}>Забрать</button>
+      </div>
+    </div>
+  );
+}
+
+
+// ── modals/WelcomeTicketsModal.jsx ──
+function WelcomeTicketsModal({ pulls, onDone }) {
+  const [opened, setOpened] = useState([false, false, false]);
+  const allOpened = opened.every(Boolean);
+
+  function openTicket(i) {
+    if (opened[i]) return;
+    setOpened(prev => { const next = [...prev]; next[i] = true; return next; });
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+
+  return (
+    <div className="help-modal-overlay">
+      <div className="welcome-tickets-sheet">
+        <h2 className="welcome-tickets-title">🎁 Дары Алтаря</h2>
+        <p className="sheet-desc">Тебе даровано три билета — открой каждый, чтобы узнать, кто откликнется на твой зов</p>
+
+        <div className="welcome-tickets-row">
+          {pulls.map((hero, i) => {
+            const rarity = rarityOf(hero);
+            const portrait = HERO_LOCAL[hero.templateId]?.portrait || hero.image;
+            return (
+              <button
+                key={i}
+                className={`welcome-ticket ${opened[i] ? 'welcome-ticket-opened' : ''}`}
+                style={{ '--rarity-color': rarity.color, '--rarity-glow': rarity.glow }}
+                onClick={() => openTicket(i)}
+                disabled={opened[i]}
+              >
+                {!opened[i] ? (
+                  <>
+                    <span className="welcome-ticket-icon">⚜️</span>
+                    <span className="welcome-ticket-label">Открыть</span>
+                  </>
                 ) : (
-                  <button type="button" className={`btn-tiny ${affordable && !levelLocked ? '' : 'forge-btn-locked'}`}
-                    onClick={() => handleCraft(recipe)}>
-                    {levelLocked ? 'Закрыто' : affordable ? 'Скрафтовать' : 'Нет ресурсов'}
-                  </button>
+                  <>
+                    <div className="welcome-ticket-portrait">
+                      <img src={portrait} alt={hero.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+                    </div>
+                    <p className="welcome-ticket-name">{hero.name}</p>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {allOpened && (
+          <button className="btn btn-gold" style={{marginTop:16}} onClick={onDone}>Начать путь ⚔️</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// ── modals/ChestRewardModal.jsx ──
+function ChestRewardModal({ result, onClose, chestImg }) {
+  const rewards = CHEST_REWARD_META.filter((m) => (result.rewards[m.key] || 0) > 0);
+  return (
+    <div className="sheet-overlay sheet-overlay--chest" onClick={onClose}>
+      <div className="sheet chest-reward-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="chest-reward-burst" aria-hidden>
+          {chestImg ? (
+            <img src={chestImg} alt="" className="chest-reward-burst__img" />
+          ) : (
+            '🎁'
+          )}
+        </div>
+        <h3 className="chest-reward-title">
+          {result.chestName}{result.opened > 1 ? ` ×${result.opened}` : ''}
+        </h3>
+        <div className="chest-reward-list">
+          {rewards.map((m, i) => (
+            <div key={m.key} className="chest-reward-row" style={{ '--reveal-delay': `${i * 0.12}s` }}>
+              <span className="chest-reward-row__icon">{m.icon}</span>
+              <span className="chest-reward-row__label">{m.label}</span>
+              <b className="chest-reward-row__val">+{fmt(result.rewards[m.key])}</b>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>
+          Забрать
+        </button>
+      </div>
+    </div>
+  );
+}
+
+
+// ── modals/BackpackModal.jsx ──
+function BackpackModal({ backpack, onClose, onDestroy }) {
+  const entries = Object.entries(backpack || {}).filter(([, count]) => count > 0);
+  const slotsUsed = entries.length;
+
+  return (
+    <div className="help-modal-overlay" onClick={onClose}>
+      <div className="help-modal" style={{maxWidth:380, maxHeight:'80vh', overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
+        <button className="help-modal-close" onClick={onClose}>✕</button>
+        <h3 className="help-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          🃏 Карты героев
+          <InfoTip helpId="hero.cards" title="Карты героев" />
+        </h3>
+        <p className="amulet-slots-count">Дубликаты для слияния: {slotsUsed}</p>
+
+        {entries.length === 0 && <p className="empty-text">Нет карт — дубликаты героев появятся после призыва</p>}
+
+        <div className="backpack-list">
+          {entries.map(([tid, count]) => {
+            const catalogHero = HEROES_CATALOG.find(c => c.templateId === tid);
+            const local = HERO_LOCAL[tid] || {};
+            const canDestroy = catalogHero && catalogHero.rarity !== 'gold' && catalogHero.rarity !== 'legendary';
+            return (
+              <div key={tid} className="backpack-row">
+                <div className="backpack-row-img">
+                  {local.portrait ? <img src={local.portrait} alt="" /> : <span>⚔️</span>}
+                </div>
+                <div className="backpack-row-info">
+                  <p className="backpack-row-name">{catalogHero?.name || tid}</p>
+                  <p className="backpack-row-count">×{count} карт</p>
+                </div>
+                {canDestroy ? (
+                  <button className="btn-tiny" onClick={() => onDestroy(tid, 1)}>Разрушить (+15🧪)</button>
+                ) : (
+                  <span className="backpack-locked-tag">только слияние</span>
                 )}
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
-      </>
-      )}
-    </>
+    </div>
   );
-
-  if (embedded) return body;
-  return <div className="tab-content">{body}</div>;
 }
 
-// ============================================================
-//  ГЛАВНАЯ — иммерсивная сцена с тремя героями
-// ============================================================
-const HOME_BACKGROUNDS = {
-  forest: { src: '/images/battle-bg/forest-arena-dark.jpg', icon: '🌲', label: 'Лес' },
-  desert: { src: '/images/battle-bg/desert-arena.jpg', icon: '🏜️', label: 'Пустыня' },
-  winter: { src: '/images/battle-bg/winter-arena.jpg', icon: '❄️', label: 'Лёд' },
-};
 
-const HOME_LEFT_NAV = [
-  { key: 'castle', label: 'Замок', img: '/images/ui/hub/hub-castle.png' },
-  { key: 'battle', label: 'Арена', img: '/images/ui/hub/hub-arena.png' },
-];
-
-const HOME_FLOAT_ACTIONS = [
-  { key: 'mines', img: '/images/ui/hub/hub-map.png', label: 'Территории' },
-  { key: 'events', img: '/images/ui/hub/hub-events.png', label: 'События' },
-  { key: 'mail', img: '/images/ui/hub/hub-mail.png', label: 'Почта' },
-];
-
-const HERO_STATUS_IN_SQUAD = 'В отряде';
-const HERO_STATUS_CASTLE = 'В замке';
-
+// ── tabs/castle/index.jsx ──
 function HubSquadCard({ hero, status, onClick }) {
   const img = hero ? heroThumbSrc(hero.templateId) : null;
   return (
@@ -2162,6 +1582,8 @@ function CastleHubScreen({
   onNavigateTo,
   progressGoals,
   onDailyClaimOpen,
+  onQuestClaim,
+  claimingQuestId,
   lordLevel,
   lordNick,
   lord,
@@ -2175,34 +1597,53 @@ function CastleHubScreen({
   solana,
   onUserUpdate,
 }) {
+  const { t } = useI18n();
   const xpPercent = Math.min(100, Math.round((lord.xp / lord.xpToNext) * 100));
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
 
   function heroStatus(hero) {
-    if (activeSquad.includes(hero.uid)) return HERO_STATUS_IN_SQUAD;
-    return HERO_STATUS_CASTLE;
+    if (activeSquad.includes(hero.uid)) return t('hub.heroInSquad');
+    return t('hub.heroInCastle');
   }
 
   return (
     <div className="castle-hub">
-      <div className="castle-hub__bg" aria-hidden />
+      <div className="castle-hub__bg" aria-hidden>
+        <img
+          className="castle-hub__bg-img"
+          src="/images/backgrounds/home-hub-bg.webp"
+          alt=""
+          draggable={false}
+          decoding="async"
+        />
+      </div>
       <HomeHubAtmosphere />
       <div className="castle-hub__bg-city" aria-hidden />
       <div className="castle-hub__vignette" aria-hidden />
 
       <header className="castle-hub__top">
-        <div className="castle-hub__top-row">
+        <div className="castle-hub__profile-col">
           <LordStrip
             lord={lord}
             lordNick={lordNick}
             xpPercent={xpPercent}
             onAvatarClick={() => onNavigate('profile')}
+            compact
             avatarSrc={lordAvatarSrc}
           />
+        </div>
 
-          <div className="castle-hub__resources-wrap">
-            <ResourceBar resources={resources} income={income} variant="hub" />
-          </div>
+        <div className="castle-hub__resources-wrap">
+          <ResourceBar resources={resources} income={income} variant="hub" />
+        </div>
+
+        <div className="castle-hub__wallet">
+          <WalletConnectChip
+            userId={userId}
+            solana={solana}
+            onUserUpdate={onUserUpdate}
+            onOpenProfile={() => onNavigate('profile')}
+          />
         </div>
 
         {progressGoals && (
@@ -2212,6 +1653,8 @@ function CastleHubScreen({
               stats={progressGoals.stats}
               onNavigate={(tab, subView) => onNavigateTo(tab, subView)}
               onDailyClaim={onDailyClaimOpen}
+              onQuestClaim={onQuestClaim}
+              claimingQuestId={claimingQuestId}
               collapsible
               compact
               narrow
@@ -2221,7 +1664,7 @@ function CastleHubScreen({
       </header>
 
       <aside className="castle-hub__squad-panel">
-        <p className="castle-hub__squad-title">Отряд</p>
+        <p className="castle-hub__squad-title">{t('hub.squad')}</p>
         <div className="castle-hub__squad-slots">
           {[0, 1, 2].map((i) => {
             const hero = squadHeroes[i];
@@ -2243,26 +1686,18 @@ function CastleHubScreen({
             <span className="castle-hub__side-icon-wrap">
               <NavIcon src={b.img} alt="" />
             </span>
-            <span className="castle-hub__side-label">{b.label}</span>
+            <span className="castle-hub__side-label">{t(`hub.${b.key}`)}</span>
           </button>
         ))}
       </nav>
 
       <button type="button" className="castle-hub__title-block" onClick={() => onNavigate('castle')}>
-        <h1 className="castle-hub__title">ЭПОХА КРОВИ</h1>
-        <p className="castle-hub__subtitle">БИТВА ЗА ЭРАДОРН</p>
-        <span className="castle-hub__title-hint">Нажми — управление замком</span>
+        <h1 className="castle-hub__title">{t('hub.title')}</h1>
+        <p className="castle-hub__subtitle">{t('hub.subtitle')}</p>
+        <span className="castle-hub__title-hint">{t('hub.titleHint')}</span>
       </button>
 
       <div className="castle-hub__float-actions">
-        <div className="castle-hub__float-wrap castle-hub__float-wrap--wallet">
-          <WalletConnectChip
-            userId={userId}
-            solana={solana}
-            onUserUpdate={onUserUpdate}
-            onOpenProfile={() => onNavigate('profile')}
-          />
-        </div>
         {HOME_FLOAT_ACTIONS.map((action) => (
           <div key={action.key} className="castle-hub__float-wrap">
             <button
@@ -2276,161 +1711,13 @@ function CastleHubScreen({
                 {action.img ? <NavIcon src={action.img} alt="" /> : action.icon}
               </span>
             </button>
-            <span className="castle-hub__float-caption">{action.label}</span>
+            <span className="castle-hub__float-caption">{t(`hub.${action.key}`)}</span>
           </div>
         ))}
       </div>
     </div>
   );
 }
-
-// ============================================================
-//  НИЖНЯЯ НАВИГАЦИЯ
-// ============================================================
-const NAV_TABS = [
-  { key: 'chest', label: 'Сундук', img: '/images/ui/nav/nav-chest.png' },
-  { key: 'heroes', label: 'Герои', img: '/images/ui/nav/nav-heroes.png' },
-  { key: 'guild', label: 'Альянс', img: '/images/ui/nav/nav-alliance.png' },
-  { key: 'backpack', label: 'Рюкзак', img: '/images/ui/nav/nav-backpack.png' },
-  { key: 'rating', label: 'Рейтинг', img: '/images/ui/nav/nav-rating.png' },
-];
-
-function TabBackBar({ onBack, label = 'На главную' }) {
-  return (
-    <div className="tab-back-bar">
-      <button type="button" className="tab-back-btn" onClick={onBack}>
-        <span className="tab-back-btn__chevron" aria-hidden>‹</span>
-        <span className="tab-back-btn__text">{label}</span>
-      </button>
-    </div>
-  );
-}
-
-function BottomNav({ active, onChange, onSoon, hidden = false }) {
-  return (
-    <nav className={`bottom-nav ${hidden ? 'bottom-nav--hidden' : ''}`} aria-label="Главное меню">
-      {NAV_TABS.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          className={`nav-btn ${active === tab.key ? 'nav-btn-active' : ''}`}
-          onClick={() => (tab.soon ? onSoon(tab.label) : onChange(tab.key))}
-          aria-current={active === tab.key ? 'page' : undefined}
-        >
-          <span className="nav-btn__icon-wrap">
-            <NavIcon src={tab.img} alt="" />
-          </span>
-          <span className="nav-label">{tab.label}</span>
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-// ============================================================
-//  ЗАМОК — 2x2 сетка без апгрейдов + Маяк героев
-// ============================================================
-const CASTLE_INFO = {
-  kuznitsa: { name: 'Кузница', icon: '🔨', text: 'Скоро здесь появится экипировка героев.' },
-  laboratoriya: { name: 'Лаборатория', icon: '🧪', text: 'Исследовательский центр. Скоро здесь будут улучшаться скиллы.' },
-  sokrovischnitsa: { name: 'Сокровищница', icon: '💰', text: 'Ваш резервный фонд. Хранилище ресурсов.' },
-};
-
-// ============================================================
-//  ИНТЕРАКТИВНАЯ КАРТА ЗАМКА
-// ============================================================
-const MAP_W = 900;  // ширина виртуальной карты
-const MAP_H = 680;  // высота виртуальной карты
-
-// Здания на карте: позиции, размеры, действия
-const CASTLE_BUILDINGS = [
-  {
-    id: 'castle_main',
-    name: 'Замок',
-    sub: 'Твоя крепость',
-    icon: '🏰',
-    img: '/images/buildings/castle.png',
-    x: 330, y: 160, w: 200, h: 180,
-    action: null,   // нет отдельного экрана — просто инфо
-    glow: 'rgba(246,205,95,0.5)',
-    badge: null,
-  },
-  {
-    id: 'altar',
-    name: 'Алтарь',
-    sub: 'Призыв героев',
-    icon: '⚜️',
-    img: '/images/buildings/altar.png',
-    x: 80, y: 140, w: 150, h: 135,
-    action: 'altar',
-    glow: 'rgba(178,124,255,0.6)',
-    badge: '🔮',
-  },
-  {
-    id: 'market',
-    name: 'Рынок',
-    sub: 'Торговля ресурсами',
-    icon: '🏪',
-    img: '/images/buildings/market.png',
-    x: 560, y: 130, w: 160, h: 145,
-    action: 'shop',
-    glow: 'rgba(246,205,95,0.45)',
-    badge: '📦',
-  },
-  {
-    id: 'forge',
-    name: 'Кузница',
-    sub: 'Крафт снаряжения',
-    icon: '⚒️',
-    img: '/images/buildings/forge.png',
-    x: 100, y: 360, w: 155, h: 140,
-    action: 'forge',
-    glow: 'rgba(255,130,50,0.5)',
-    badge: '🔥',
-  },
-  {
-    id: 'academy',
-    name: 'Академия',
-    sub: 'Ежедневные задания',
-    icon: '📜',
-    img: '/images/buildings/academy.png',
-    x: 570, y: 330, w: 150, h: 135,
-    action: 'events',
-    glow: 'rgba(90,167,224,0.5)',
-    badge: '📜',
-  },
-  {
-    id: 'barracks',
-    name: 'Казарма',
-    sub: 'Тренировка войск',
-    icon: '⚔️',
-    img: '/images/buildings/barracks.png',
-    x: 340, y: 380, w: 155, h: 140,
-    action: 'battle',
-    glow: 'rgba(192,57,43,0.5)',
-    badge: '⚔️',
-  },
-  {
-    id: 'beacon',
-    name: 'Маяк',
-    sub: 'Поход героев',
-    icon: '🔥',
-    img: '/images/buildings/beacon.png',
-    x: 730, y: 220, w: 100, h: 100,
-    action: 'beacon',
-    glow: 'rgba(255,170,50,0.55)',
-    badge: null,
-  },
-];
-
-// Деревья (декорация по периметру)
-const TREE_POSITIONS = [
-  {x:10,y:50},{x:50,y:20},{x:120,y:10},{x:220,y:5},{x:380,y:0},{x:520,y:8},{x:650,y:15},{x:760,y:10},{x:840,y:30},{x:880,y:80},
-  {x:870,y:160},{x:860,y:280},{x:855,y:430},{x:840,y:530},{x:800,y:610},{x:700,y:640},{x:570,y:650},{x:420,y:655},{x:280,y:648},{x:150,y:638},
-  {x:40,y:610},{x:10,y:520},{x:5,y:400},{x:8,y:280},{x:12,y:170},
-  {x:60,y:80},{x:770,y:60},{x:820,y:350},{x:30,y:460},
-];
-
 function CastleMapBuilding({ building, onClick, expeditionReady }) {
   const [pressed, setPressed] = useState(false);
   const isBeacon = building.id === 'beacon';
@@ -2484,62 +1771,6 @@ function CastleMapBuilding({ building, onClick, expeditionReady }) {
 // ============================================================
 //  ЗАМОК — Улучшения зданий + Витрина существ
 // ============================================================
-
-// Здания которые можно прокачивать в замке
-const CASTLE_UPGRADES = [
-  {
-    id: 'kazarma', icon: '⚔️', name: 'Казарма',
-    desc: 'HP и атака героев в бою',
-    bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
-    resource: 'gold',
-    color: '#c0392b',
-  },
-  {
-    id: 'kuznitsa', icon: '⚒️', name: 'Кузница',
-    desc: 'Снижает стоимость крафта снаряжения',
-    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость крафта`,
-    resource: 'wood',
-    color: '#e67e22',
-  },
-  {
-    id: 'akademiya', icon: '📜', name: 'Академия',
-    desc: 'Ускоряет получение опыта',
-    bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
-    resource: 'gold',
-    color: '#2980b9',
-  },
-  {
-    id: 'sokrovischnitsa', icon: '💰', name: 'Сокровищница',
-    desc: 'Увеличивает лимит золота и доход',
-    bonus: (lvl) => `Лимит +${lvl * 500}🪙, доход +${lvl * 0.3}/с`,
-    resource: 'stone',
-    color: '#f39c12',
-  },
-  {
-    id: 'laboratoriya', icon: '🧪', name: 'Лаборатория',
-    desc: 'Ускоряет прокачку навыков героев',
-    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
-    resource: 'crystals',
-    color: '#8e44ad',
-  },
-  {
-    id: 'arena', icon: '🏟️', name: 'Арена',
-    desc: 'Бонус в PvP боях',
-    bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
-    resource: 'gold',
-    color: '#c0392b',
-  },
-];
-
-// Слоты витрины: тип → какой стат героя усиливает буст
-const DISPLAY_SLOTS = [
-  { id: 'slot_str',  icon: '💪', name: 'Сила воинов',   boost: 'str', desc: 'Увеличивает ATK отряда',      color: '#e05555' },
-  { id: 'slot_int',  icon: '🧠', name: 'Мудрость магов', boost: 'int', desc: 'Увеличивает магический урон', color: '#7b7bff' },
-  { id: 'slot_sta',  icon: '❤️', name: 'Железная воля', boost: 'sta', desc: 'Увеличивает HP отряда',        color: '#55b855' },
-  { id: 'slot_agi',  icon: '🦵', name: 'Скорость',       boost: 'agi', desc: 'Ускоряет экспедиции',         color: '#e0b040' },
-  { id: 'slot_prod', icon: '⚙️', name: 'Производство',   boost: 'acc', desc: 'Бонус к добыче ресурсов',     color: '#40c0e0' },
-  { id: 'slot_def',  icon: '🛡️', name: 'Страж',          boost: 'sta', desc: 'Снижает урон в бою на %',     color: '#9aa3ad' },
-];
 
 function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   const [secLeft, setSecLeft] = useState(Math.max(0, Math.round((finishAt - Date.now())/1000)));
@@ -2934,7 +2165,7 @@ function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSp
 function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, helpTitle, helpChildren, children }) {
   return (
     <div className={`castle-room${roomKey ? ` castle-room--${roomKey}` : ''}`}>
-      <div className="castle-room__bg" style={{ backgroundImage: `url(${bg})` }} aria-hidden />
+      <div className="castle-room__bg" style={layeredSceneBgStyle(bg)} aria-hidden />
       {roomKey && <TorchFlames preset={roomKey} className="torch-flames--room" />}
       <div className="castle-room__overlay" aria-hidden />
       <div className="castle-room__content">
@@ -2945,6 +2176,91 @@ function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, helpTit
           </TabTitleRow>
         )}
         <div className="castle-room__panel">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate, onError }) {
+  const [busy, setBusy] = useState(false);
+  const [batch, setBatch] = useState(2000);
+
+  if (!treasury) return null;
+
+  async function donate(resType) {
+    if (busy) return;
+    const amount = Math.floor(batch);
+    const have = resources?.[resType] || 0;
+    if (amount < treasury.minBatch || have < amount) return;
+    setBusy(true);
+    try {
+      const data = await api('/api/castle/donate', { userId, resType, amount });
+      onUserUpdate(data.user);
+    } catch (e) {
+      onError?.(e);
+    }
+    setBusy(false);
+  }
+
+  async function claimMilestone(milestoneId) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await api('/api/castle/treasury/claim', { userId, milestoneId });
+      onUserUpdate(data.user);
+    } catch (e) {
+      onError?.(e);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="castle-treasury-card">
+      <div className="castle-treasury-card__head">
+        <h3 className="castle-treasury-card__title">🏛️ Казна замка</h3>
+        <span className="castle-treasury-card__pts">{treasury.points} очк. / нед.</span>
+      </div>
+      <p className="castle-treasury-card__hint">
+        Пожертвуй излишки дерева и камня — очки казны, опыт лорда и недельные награды. Лимит {fmt(treasury.dailyCap)} в день на ресурс.
+      </p>
+      <div className="castle-treasury-card__batch">
+        <label className="castle-treasury-card__batch-label">Партия</label>
+        <input
+          type="range"
+          min={treasury.minBatch}
+          max={10000}
+          step={500}
+          value={Math.min(batch, 10000)}
+          onChange={(e) => setBatch(Number(e.target.value))}
+        />
+        <span>{fmt(batch)}</span>
+      </div>
+      <div className="castle-treasury-card__actions">
+        <button type="button" className="btn-tiny" disabled={busy || (resources?.wood || 0) < batch} onClick={() => donate('wood')}>
+          🪵 {fmt(batch)}
+        </button>
+        <button type="button" className="btn-tiny" disabled={busy || (resources?.stone || 0) < batch} onClick={() => donate('stone')}>
+          🪨 {fmt(batch)}
+        </button>
+      </div>
+      <div className="castle-treasury-card__milestones">
+        {treasury.milestones?.map((m) => (
+          <div key={m.id} className={`castle-treasury-milestone ${m.claimed ? 'castle-treasury-milestone--claimed' : ''}`}>
+            <span className="castle-treasury-milestone__pts">{m.points} очк.</span>
+            <span className="castle-treasury-milestone__reward">
+              {m.reward.gold ? `${fmt(m.reward.gold)}🪙 ` : ''}
+              {m.reward.crystals ? `${m.reward.crystals}💎 ` : ''}
+              {m.reward.iron ? `${m.reward.iron}⚙️ ` : ''}
+              {m.reward.heroDust ? `${m.reward.heroDust} пыли` : ''}
+            </span>
+            {m.claimable && (
+              <button type="button" className="btn-tiny castle-treasury-milestone__claim" disabled={busy} onClick={() => claimMilestone(m.id)}>
+                Забрать
+              </button>
+            )}
+            {m.claimed && <span className="castle-treasury-milestone__done">✓</span>}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -2961,6 +2277,10 @@ function CastleHubTab({
   resources,
   onCastleUpgrade,
   constructionQueue,
+  castleTreasury,
+  userId,
+  onUserUpdate,
+  onError,
 }) {
   const castleUpgradeCost = castleUpgradeCostDisplay(castleLevel);
   const castleMaxed = (castleLevel || 1) >= 5;
@@ -3018,6 +2338,14 @@ function CastleHubTab({
           </button>
         )}
 
+        <CastleTreasuryPanel
+          treasury={castleTreasury}
+          resources={resources}
+          userId={userId}
+          onUserUpdate={onUserUpdate}
+          onError={onError}
+        />
+
         <div className="castle-rooms-grid">
           {CASTLE_ROOMS.map((room) => (
             <button key={room.key} type="button" className="castle-room-card" onClick={() => openRoom(room)}>
@@ -3033,297 +2361,6 @@ function CastleHubTab({
   );
 }
 
-// ============================================================
-//  АЛТАРЬ (внутри Замка, открывается отдельной подвкладкой)
-// ============================================================
-// ============================================================
-//  СБОРНИК ГЕРОЕВ
-// ============================================================
-const RARITY_LABEL   = { legendary:'Легенд.', gold:'Золотой', purple:'Фиолет.', blue:'Синий', epic:'Эпик', rare:'Редкий', common:'Обычный' };
-const RARITY_STARS   = { legendary:5, gold:5, epic:4, purple:4, rare:3, blue:3, common:2 };
-const STAT_GROWTH    = { str:2.7, int:3.6, sta:2.43, agi:1.5, acc:1.8 };
-const CDX_STAT_MAX   = { str:180, int:180, sta:180, agi:180, acc:180 };
-const CDX_STAT_CLR   = { str:'#e05555', int:'#7b7bff', sta:'#55b855', agi:'#e0b040', acc:'#40c0e0' };
-const CDX_STAT_ICON  = { str:'💪', int:'🧠', sta:'❤️', agi:'🦵', acc:'🎯' };
-const CDX_STAT_NAME  = { str:'СИЛ', int:'ИНТ', sta:'ВЫН', agi:'ЛВК', acc:'ТЧН' };
-
-// ============================================================
-//  СПРАВКА — единая система подсказок (InfoProvider + tooltips.js)
-// ============================================================
-
-// Заголовок вкладки + кнопка справки в одной строке — переиспользуем везде
-function TabTitleRow({ icon, titleImg, title, helpId, helpTitle, children }) {
-  return (
-    <div className="tab-title-row">
-      <h2 className="tab-title" style={{ margin: 0 }}>
-        {titleImg ? (
-          <span className="tab-title__icon-wrap">
-            <NavIcon src={titleImg} alt="" className="tab-title__icon" />
-          </span>
-        ) : icon ? (
-          <span className="tab-title__emoji">{icon}</span>
-        ) : null}
-        <span className="tab-title__text">{title}</span>
-      </h2>
-      <HelpButton helpId={helpId} title={helpTitle || title}>{children}</HelpButton>
-    </div>
-  );
-}
-
-// Сильные стороны и с кем в отряд по классу героя — для подсказки в Сборнике
-const CLASS_SYNERGY = {
-  'танк':      { strength: 'Огромный запас HP, тянет удары противников на себя', pairsWith: ['маг','лучник','ассасин'], tip: 'Ставь первым в отряд — прикроет хрупких союзников от урона' },
-  'маг':       { strength: 'Бьёт по самым незащищённым целям противника',        pairsWith: ['танк'],                   tip: 'Без прикрытия гибнет быстро — держи рядом Танка' },
-  'лучник':    { strength: 'Добивает противников с наименьшим остатком HP',      pairsWith: ['танк','маг'],             tip: 'Раскрывается во второй половине боя, когда враги уже ослаблены' },
-  'ассасин':   { strength: 'Высокий шанс крита, фокусит ослабленных врагов',     pairsWith: ['танк','маг'],             tip: 'Лучший напарник — Танк, отвлекающий на себя внимание' },
-  'конница':   { strength: 'Высокая Ловкость — часто бьёт первым в раунде',      pairsWith: ['маг','лучник'],           tip: 'Открывает бой раньше остальных, задаёт темп' },
-  'универсал': { strength: 'Сбалансированные статы без явных слабостей',        pairsWith: ['любой класс'],            tip: 'Хорошо закрывает любую недостающую роль в отряде' },
-  'атакер':    { strength: 'Высокий урон в прямом столкновении',                 pairsWith: ['танк'],                   tip: 'Нуждается в прикрытии, чтобы успеть реализовать урон' },
-};
-
-function CodexDetail({ hero, onClose, owned = true }) {
-  const rarity     = hero.rarity || 'common';
-  const starCount  = RARITY_STARS[rarity] || 3;
-  const isLegendary = rarity === 'legendary';
-
-  // Фазы анимации для легендарных:
-  // 0=shake  1=flash  2=reveal  3=done
-  const [phase, setPhase] = useState(isLegendary ? 0 : 3);
-
-  useEffect(() => {
-    if (!isLegendary) return;
-    // вибрация устройства
-    if (navigator.vibrate) navigator.vibrate([80, 40, 80, 40, 120]);
-
-    const t1 = setTimeout(() => setPhase(1), 600);   // shake → flash
-    const t2 = setTimeout(() => setPhase(2), 1100);  // flash → reveal
-    const t3 = setTimeout(() => setPhase(3), 1650);  // reveal → done
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
-  }, [isLegendary]);
-
-  return (
-    <div
-      className={`codex-overlay ${isLegendary && phase < 3 ? 'codex-overlay-anim' : ''}`}
-      onClick={phase >= 3 ? onClose : undefined}
-    >
-      {/* ── Легендарная анимация: вспышка / частицы ── */}
-      {isLegendary && phase === 1 && <div className="legend-flash" />}
-      {isLegendary && phase >= 1 && phase < 3 && (
-        <div className="legend-particles">
-          {Array.from({ length: 18 }, (_, i) => (
-            <span key={i} className="legend-particle"
-              style={{ '--angle': `${i * 20}deg`, '--delay': `${(i % 6) * 0.06}s` }} />
-          ))}
-        </div>
-      )}
-
-      <div
-        className={[
-          `codex-detail codex-detail-${rarity}`,
-          isLegendary && phase === 0 ? 'codex-shake' : '',
-          isLegendary && phase === 1 ? 'codex-whitein' : '',
-          isLegendary && phase === 2 ? 'codex-emerge' : '',
-        ].filter(Boolean).join(' ')}
-        onClick={e => e.stopPropagation()}
-      >
-        <button className="codex-close" onClick={onClose}>✕</button>
-        {phase >= 3 && (
-          <div className="codex-help-anchor">
-            <HelpButton title={`${hero.name} — сильные стороны`}>
-              {(() => {
-                const syn = CLASS_SYNERGY[hero.class] || null;
-                if (!syn) return <p>Информация о синергии для этого класса пока не заполнена.</p>;
-                return (
-                  <>
-                    <p><b>Класс:</b> {hero.class}{hero.role ? ` (${hero.role})` : ''}</p>
-                    <p><b>Сильная сторона:</b> {syn.strength}</p>
-                    <p><b>Хорошо в отряде с:</b> {syn.pairsWith.join(', ')}</p>
-                    <p><b>Совет:</b> {syn.tip}</p>
-                  </>
-                );
-              })()}
-            </HelpButton>
-          </div>
-        )}
-
-        {/* Красная полоса "ЛЕГЕНДАРНЫЙ" для легендарных */}
-        {isLegendary && phase >= 2 && (
-          <div className="legend-tag">
-            <span>⚡</span> ЛЕГЕНДАРНЫЙ <span>⚡</span>
-          </div>
-        )}
-
-        <div className={`codex-dheader ${isLegendary && phase < 3 ? 'opacity-0' : ''}`}>
-          <h3 className="codex-dname">{hero.name}</h3>
-          {!owned && phase >= 3 && (
-            <p className="codex-unowned-hint">Герой не получен — призовите на Алтаре</p>
-          )}
-          <div className="codex-dstars">
-            {[1,2,3,4,5].map(i => (
-              <span
-                key={i}
-                className={i <= starCount ? 'cdx-star cdx-star-on' : 'cdx-star cdx-star-off'}
-                style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.1}s` } : {}}
-              >★</span>
-            ))}
-          </div>
-        </div>
-
-        <div className="codex-portrait-row">
-          <div className={`codex-portrait codex-portrait-${rarity} ${isLegendary && phase === 2 ? 'portrait-emerge' : ''}`}>
-            {(() => {
-              const portrait = heroCodexPortraitSrc(hero);
-              return portrait
-                ? <img src={portrait} alt={hero.name} />
-                : <span className="codex-portrait-ph">{hero.element || '⚔️'}</span>;
-            })()}
-            {isLegendary && <div className="portrait-glow-ring" />}
-          </div>
-          <div className="codex-badges">
-            {hero.element && <span className="cdx-badge cdx-badge-elem">{hero.element} {hero.elementLabel}</span>}
-            {hero.class   && <span className="cdx-badge cdx-badge-class">⚔️ {hero.class}</span>}
-            {hero.role    && <span className="cdx-badge cdx-badge-role">🛡️ {hero.role}</span>}
-            <span className={`cdx-badge cdx-rarity-${rarity}`}>✦ {RARITY_LABEL[rarity]}</span>
-          </div>
-        </div>
-
-        <div className="codex-skill-icons">
-          {(hero.skills || []).map((s,i) => {
-            const locked = s.unlockLevel > 1;
-            return (
-              <div key={i}
-                className={`cdx-skill-slot ${locked ? 'cdx-skill-locked' : ''}`}
-                style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.08}s` } : {}}
-              >
-                <SkillIcon skill={s} locked={locked} size="sm" showLevel={locked ? null : 1} />
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="codex-stats">
-          {Object.entries(hero.stats || {}).map(([k,v]) => (
-            <div key={k} className="cdx-stat-row">
-              <span className="cdx-stat-icon">{CDX_STAT_ICON[k]}</span>
-              <span className="cdx-stat-name">{CDX_STAT_NAME[k] || k}</span>
-              <div className="cdx-stat-track">
-                <div className="cdx-stat-fill"
-                  style={{ width:`${Math.min(100,Math.round(v/CDX_STAT_MAX[k]*100))}%`, background:CDX_STAT_CLR[k] }} />
-              </div>
-              <span className="cdx-stat-val" style={{ color:CDX_STAT_CLR[k] }}>
-                {v}<span className="cdx-stat-growth"> +{STAT_GROWTH[k]||1.5}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="codex-skill-desc">
-          <p className="cdx-section">Навыки</p>
-          {(hero.skills || []).map((s,i) => (
-            <div key={i} className={`cdx-sdesc-row ${s.unlockLevel>1?'cdx-sdesc-locked':''}`}>
-              <SkillIcon skill={s} locked={s.unlockLevel > 1} size="md" className="cdx-sdesc-icon-wrap" />
-              <div>
-                <p className="cdx-sdesc-name">
-                  {s.name}
-                  {s.unlockLevel>1 && <span className="cdx-unlock"> (ур. {s.unlockLevel})</span>}
-                </p>
-                <p className="cdx-sdesc-text">{s.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ownedHeroForCodex(owned) {
-  const catalog = HEROES_CATALOG.find((c) => c.templateId === owned.templateId);
-  if (!catalog) return owned;
-  return { ...catalog, level: owned.level, stars: owned.stars, maxStars: owned.maxStars, uid: owned.uid };
-}
-
-function CodexCard({ hero, onClick, locked = false }) {
-  const rarity    = hero.rarity || 'common';
-  const starCount = RARITY_STARS[rarity] || 3;
-  const portrait  = heroCodexPortraitSrc(hero);
-  return (
-    <button
-      type="button"
-      className={`cdx-card cdx-card-${rarity} ${locked ? 'cdx-card--locked' : ''}`}
-      onClick={() => onClick?.(hero)}
-    >
-      <div className="cdx-card-img">
-        {portrait ? (
-          <img
-            className={locked ? 'cdx-card-img__photo--locked' : ''}
-            src={portrait}
-            alt={hero.name}
-            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-          />
-        ) : (
-          <span className="cdx-card-ph">{hero.element || '⚔️'}</span>
-        )}
-        {locked && <span className="cdx-card-locked-overlay" aria-hidden>🔒</span>}
-      </div>
-      <div className="cdx-card-foot">
-        <p className="cdx-card-name">{hero.name}</p>
-        <div className="cdx-card-stars">
-          {[1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)}
-        </div>
-        {hero.role && <p className="cdx-card-role">{hero.role}</p>}
-      </div>
-    </button>
-  );
-}
-
-const CODEX_FILTERS = [
-  { key:'all', label:'Все' },
-  { key:'legendary', label:'⭐ Легенд.' },
-  { key:'gold', label:'🟡 Золот.' },
-  { key:'purple', label:'🟣 Фиол.' },
-  { key:'blue', label:'🔵 Синие' },
-];
-
-function HeroCodex({ ownedTemplateIds = new Set() }) {
-  const [filter, setFilter]     = useState('all');
-  const [selected, setSelected] = useState(null);
-  const list = filter === 'all' ? HEROES_CATALOG : HEROES_CATALOG.filter(h => h.rarity === filter);
-  const ownedCount = HEROES_CATALOG.filter((h) => ownedTemplateIds.has(h.templateId)).length;
-  return (
-    <div className="codex-wrap">
-      <div className="codex-title-row">
-        <p className="codex-count" style={{margin:0}}>{ownedCount} / {HEROES_CATALOG.length} героев</p>
-        <HelpButton helpId="tabs.codex" title="Сборник героев" />
-      </div>
-      <div className="codex-filter-row">
-        {CODEX_FILTERS.map(f => (
-          <button key={f.key} className={`cdx-filter-btn ${filter===f.key?'cdx-filter-active':''}`}
-            onClick={() => setFilter(f.key)}>{f.label}</button>
-        ))}
-      </div>
-      <div className="codex-grid">
-        {list.map(h => (
-          <CodexCard
-            key={h.id}
-            hero={h}
-            locked={!ownedTemplateIds.has(h.templateId)}
-            onClick={setSelected}
-          />
-        ))}
-      </div>
-      {selected && createPortal(
-        <CodexDetail
-          hero={selected}
-          owned={ownedTemplateIds.has(selected.templateId)}
-          onClose={() => setSelected(null)}
-        />,
-        document.body
-      )}
-    </div>
-  );
-}
-
 function AltarSummonButton({ count, resources, onSummon, busy }) {
   const costs = count === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
   const cards = resources?.summonCards || 0;
@@ -3335,7 +2372,6 @@ function AltarSummonButton({ count, resources, onSummon, busy }) {
   return (
     <button
       type="button"
-      data-tutorial={count === 1 ? 'summon' : undefined}
       className={`altar-summon-btn ${count === 10 ? 'altar-summon-btn--multi' : ''} ${!canAfford ? 'altar-summon-btn--disabled' : ''}`}
       disabled={busy || !canAfford}
       onClick={() => onSummon(count)}
@@ -3464,12 +2500,1071 @@ function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, su
   );
 }
 
-// ============================================================
-//  ГЕРОИ
-// ============================================================
-const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };
-const STAT_COLOR = { str: '#e05555', int: '#7b7bff', sta: '#55b855', agi: '#e0b040', acc: '#40c0e0' };
 
+// ── tabs/battle/index.jsx ──
+function BattleAnimationView(props) {
+  return (
+    <BattleScene
+      {...props}
+      heroesCatalog={HEROES_CATALOG}
+      heroAssets={HERO_LOCAL}
+      fmt={fmt}
+    />
+  );
+}
+
+function WavesResultView({ result, onDone }) {
+  return (
+    <div className="battle-result battle-result--immersive">
+      <div className="waves-result-sheet">
+        <h2 className="waves-result-title">🌊 Волны боя</h2>
+        <p className="waves-result-count">Пройдено волн: <b>{result.wavesWon}</b> / {result.maxWaves}</p>
+
+        <div className="waves-result-list">
+          {result.waves.map(w => (
+            <div key={w.waveNum} className={`waves-result-row ${w.winner==='A' ? 'waves-row-win' : 'waves-row-lose'}`}>
+              <span>Волна {w.waveNum}</span>
+              <span>{w.winner==='A' ? '✅ Пройдена' : '❌ Провалена'}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="waves-result-reward">
+          <p className="waves-result-reward-title">Награда:</p>
+          <p>🪙 {fmt(result.reward.gold)} 🪵 {fmt(result.reward.wood)} 🪨 {fmt(result.reward.stone)}
+            {result.reward.crystals > 0 && <> 💎 {fmt(result.reward.crystals)}</>}
+          </p>
+          {result.chestDrop && (
+            <p className="battle-chest-drop">
+              🎁 {result.chestDrop.name}{result.chestDrop.count > 1 ? ` ×${result.chestDrop.count}` : ''} — открой во вкладке «Сундук»
+            </p>
+          )}
+        </div>
+
+        <button className="btn btn-gold" style={{width:'100%',marginTop:14}} onClick={onDone}>Продолжить</button>
+      </div>
+    </div>
+  );
+}
+
+function ownedHeroForCodex(owned) {
+  const catalog = HEROES_CATALOG.find((c) => c.templateId === owned.templateId);
+  if (!catalog) return owned;
+  return { ...catalog, level: owned.level, stars: owned.stars, maxStars: owned.maxStars, uid: owned.uid };
+}
+
+function ArenaHeroPicker({ heroes, activeSquad, onSquadChange }) {
+  const [pickerSlot, setPickerSlot] = useState(null);
+  const selected = activeSquad.filter(Boolean);
+  const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
+
+  function closePicker() {
+    setPickerSlot(null);
+  }
+
+  function assignHero(heroUid) {
+    if (pickerSlot === null) return;
+    const next = [...activeSquad];
+    const prevIdx = next.indexOf(heroUid);
+    if (prevIdx >= 0 && prevIdx !== pickerSlot) next[prevIdx] = null;
+    next[pickerSlot] = heroUid;
+    onSquadChange(next);
+    closePicker();
+  }
+
+  function clearSlot() {
+    if (pickerSlot === null) return;
+    const next = [...activeSquad];
+    next[pickerSlot] = null;
+    onSquadChange(next);
+    closePicker();
+  }
+
+  const currentUid = pickerSlot !== null ? activeSquad[pickerSlot] : null;
+  const usedInOtherSlots = new Set(
+    activeSquad.filter((uid, i) => uid && i !== pickerSlot),
+  );
+
+  return (
+    <>
+      <div className="arena-hero-picker">
+        <div className="arena-hero-picker__head">
+          <span className="arena-hero-picker__title">Выберите отряд</span>
+          <span className="arena-hero-picker__count">{selected.length}/3</span>
+        </div>
+        <div className="arena-hero-picker__squad-frame">
+          <div className="arena-hero-picker__slots">
+            {[0, 1, 2].map((i) => {
+              const h = squadHeroes[i];
+              const local = h ? (HERO_LOCAL[h.templateId] || {}) : {};
+              const portrait = h ? heroCodexPortraitSrc(h) : null;
+              const portraitStyle = h ? heroCodexPortraitStyle(h.templateId) : undefined;
+              const frameClass = h ? heroCodexFrameClass(h) : null;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`arena-hero-picker__slot ${h ? `arena-hero-picker__slot--filled arena-hero-picker__slot--${frameClass || 'bronze'}` : ''}`}
+                  onClick={() => setPickerSlot(i)}
+                  aria-label={h ? `Сменить ${h.name}` : `Слот ${i + 1}, выбрать героя`}
+                >
+                  {h ? (
+                    <>
+                      <div className={`arena-hero-picker__portrait${frameClass ? ` arena-hero-picker__portrait--${frameClass}` : ''}`}>
+                        {local.element && (
+                          <span className="arena-hero-picker__element">{local.element}</span>
+                        )}
+                        <img
+                          src={portrait}
+                          alt={h.name}
+                          style={portraitStyle}
+                          onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+                        />
+                      </div>
+                      <span className="arena-hero-picker__slot-lvl">Ур.{h.level}</span>
+                    </>
+                  ) : (
+                    <span className="arena-hero-picker__slot-empty">+</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="arena-hero-picker__hint">Нажми на слот, чтобы выбрать героя</p>
+      </div>
+
+      {pickerSlot !== null && (
+        <div className="sheet-overlay sheet-overlay--codex" onClick={closePicker}>
+          <div className="sheet arena-hero-picker-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
+            <div className="sheet-header">
+              <h3>{squadHeroes[pickerSlot] ? 'Сменить героя' : 'Выбрать героя'}</h3>
+            </div>
+            {squadHeroes[pickerSlot] && (
+              <button type="button" className="btn btn-ghost arena-hero-picker-sheet__clear" onClick={clearSlot}>
+                Убрать из отряда
+              </button>
+            )}
+            <div className="arena-hero-picker-sheet__catalog">
+              <div className="heroes-grid arena-hero-picker-sheet__grid">
+              {heroes.length === 0 && (
+                <p className="arena-hero-picker-sheet__empty">Призовите героев у Алтаря в Замке</p>
+              )}
+              {heroes.map((h) => (
+                <HeroCard
+                  key={h.uid}
+                  hero={h}
+                  selected={h.uid === currentUid}
+                  disabled={usedInOtherSlots.has(h.uid)}
+                  onClick={() => assignHero(h.uid)}
+                />
+              ))}
+              </div>
+            </div>
+            <button type="button" className="btn btn-ghost" onClick={closePicker}>Закрыть</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ============================================================
+//  АРЕНА — этажи монстров + выбор отряда
+// ============================================================
+
+function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
+  const listRef = useRef(null);
+  const [passedExpanded, setPassedExpanded] = useState(false);
+  const passedFloor = pveTier || 0;
+  const maxUnlocked = passedFloor + 1;
+  const listStart = passedExpanded ? 1 : Math.max(1, maxUnlocked - 8);
+  const listEnd = Math.max(listStart + PVE_FLOOR_VISIBLE - 1, maxUnlocked + 12);
+  const floors = Array.from({ length: listEnd - listStart + 1 }, (_, i) => listStart + i);
+  const hasPassedBlock = passedFloor > 0 && !passedExpanded && listStart > 1;
+
+  useEffect(() => {
+    const root = listRef.current;
+    if (!root) return;
+    const targetFloor = selectedFloor || maxUnlocked;
+    const row = root.querySelector(`[data-floor="${targetFloor}"]`);
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [selectedFloor, maxUnlocked]);
+
+  return (
+    <div className="monsters-floor-panel">
+      <div className="battle-floor-banner battle-floor-banner--monsters">
+        <span className="battle-floor-banner__icon-wrap">
+          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
+        </span>
+        <div className="battle-floor-banner__body">
+          <p className="battle-floor-banner__title">Пройдено: этаж {passedFloor}</p>
+          <p className="battle-floor-banner__sub">
+            Текущий: {maxUnlocked}{maxUnlocked % 10 === 0 ? ' 👹 Босс' : ''}
+          </p>
+        </div>
+      </div>
+
+      <div className="tower-floor-list monsters-floor-list" ref={listRef}>
+        {hasPassedBlock && (
+          <button
+            type="button"
+            className="monsters-floor-collapsed"
+            onClick={() => setPassedExpanded(true)}
+          >
+            <span className="monsters-floor-collapsed__label">Этажи 1–{passedFloor} ✓</span>
+            <span className="monsters-floor-collapsed__hint">Показать пройденные</span>
+          </button>
+        )}
+        {passedExpanded && passedFloor > 0 && (
+          <button
+            type="button"
+            className="monsters-floor-collapsed monsters-floor-collapsed--open"
+            onClick={() => setPassedExpanded(false)}
+          >
+            <span className="monsters-floor-collapsed__label">Свернуть этажи 1–{passedFloor}</span>
+          </button>
+        )}
+        {floors.map((floor) => {
+          const isDone = floor <= passedFloor;
+          const isCurrent = floor === maxUnlocked;
+          const isLocked = floor > maxUnlocked;
+          const isBoss = floor % 10 === 0;
+          const preview = floorPreviewImage(floor);
+          return (
+            <button
+              key={floor}
+              type="button"
+              data-floor={floor}
+              className={[
+                'tower-floor-row',
+                'monsters-floor-row',
+                isDone ? 'tower-floor-done' : '',
+                isCurrent ? 'tower-floor-next' : '',
+                isLocked ? 'tower-floor-locked' : '',
+                isBoss ? 'tower-floor-boss' : '',
+                selectedFloor === floor ? 'tower-floor-selected' : '',
+              ].filter(Boolean).join(' ')}
+              disabled={isLocked}
+              onClick={() => onSelectFloor(floor)}
+            >
+              <span className="monsters-floor-row__left">
+                <span className="monsters-floor-row__thumb">
+                  <img src={preview} alt="" onError={(e) => { e.target.src = '/images/ui/battle/tab-monsters.png'; }} />
+                  {isBoss && <span className="monsters-floor-row__boss-badge">Босс</span>}
+                </span>
+                <span className="tower-floor-num">
+                  Этаж {floor}
+                </span>
+              </span>
+              <span className="monsters-floor-row__status">
+                {isDone && <span className="tower-floor-tag">✓ пройден</span>}
+                {isCurrent && <span className="tower-floor-tag tower-floor-tag-next">▶ текущий</span>}
+                {isLocked && <span className="tower-floor-tag">🔒</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, compact = false }) {
+  return (
+    <div className={`battle-mode-tabs battle-mode-tabs--scroll${compact ? ' battle-mode-tabs--compact' : ''}`}>
+      <button type="button" className={`battle-mode-tab ${battleMode === 'monsters' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('monsters')}>
+        <span className="battle-mode-tab__icon-wrap"><NavIcon src="/images/ui/battle/tab-monsters.png" alt="" /></span>
+        <span className="battle-mode-tab__label">Монстры</span>
+      </button>
+      <button type="button" className={`battle-mode-tab ${battleMode === 'pvp' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('pvp')}>
+        <span className="battle-mode-tab__icon-wrap"><NavIcon src="/images/ui/hub/hub-arena.png" alt="" /></span>
+        <span className="battle-mode-tab__label">PvP</span>
+      </button>
+      <button type="button" className={`battle-mode-tab ${battleMode === 'world' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('world')}>
+        <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.map} alt="" /></span>
+        <span className="battle-mode-tab__label">Карта</span>
+      </button>
+      <button type="button" className={`battle-mode-tab ${battleMode === 'tower' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('tower')}>
+        <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.tower} alt="" /></span>
+        <span className="battle-mode-tab__label">Башня</span>
+        {!compact && <span className="battle-mode-tab__sub">Эт. {towerFloor + 1}</span>}
+      </button>
+    </div>
+  );
+}
+
+function BattleTab({
+  heroes, userId, pveTier, onPve, onPvp, onWaves,
+  battleResult, battleMeta, battleChestDrop, wavesResult, opponentName,
+  onResetResult, onResetWaves,
+  arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy,
+  activeSquad, onSquadChange, season, onUserUpdate,
+  mapProgress, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
+  towerFloor, onTowerFight, towerResult, onResetTowerResult,
+  battleMode, onBattleModeChange,
+}) {
+  const selected = activeSquad.filter(Boolean);
+  const setBattleMode = onBattleModeChange;
+  const [focusTarget, setFocusTarget] = useState(null);
+  const [pvePreview, setPvePreview] = useState(null);
+  const [pvpPreview, setPvpPreview] = useState(null);
+  const passedFloor = pveTier || 0;
+  const maxUnlocked = passedFloor + 1;
+  const [selectedFloor, setSelectedFloor] = useState(null);
+
+  useEffect(() => {
+    if (battleMode === 'monsters') {
+      setSelectedFloor((prev) => (prev != null && prev > maxUnlocked ? maxUnlocked : prev));
+    }
+  }, [battleMode, maxUnlocked]);
+
+  useEffect(() => {
+    if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
+    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
+      .then(setPvePreview)
+      .catch(() => setPvePreview(null));
+  }, [userId, battleResult, wavesResult, battleMode, selectedFloor]);
+
+  useEffect(() => {
+    if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
+    api(`/api/battle/pvp-preview/${userId}`)
+      .then(setPvpPreview)
+      .catch(() => setPvpPreview(null));
+  }, [userId, battleResult, wavesResult, battleMode]);
+
+  const enemyPreview = pvePreview?.enemies || [];
+  const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
+
+  if (battleMode === 'world') {
+    return (
+      <WorldMapTab
+        mapProgress={mapProgress}
+        onBattle={onMapBattle}
+        mapBattleResult={mapBattleResult}
+        mapBattleMeta={mapBattleMeta}
+        onResetMapBattle={onResetMapBattle}
+        battleMode={battleMode}
+        onBattleModeChange={setBattleMode}
+        towerFloor={towerFloor}
+      />
+    );
+  }
+
+  if (battleMode === 'tower') {
+    return (
+      <TowerTab
+        heroes={heroes}
+        userId={userId}
+        towerFloor={towerFloor}
+        onFight={onTowerFight}
+        towerResult={towerResult}
+        onResetResult={onResetTowerResult}
+        battleMode={battleMode}
+        onBattleModeChange={setBattleMode}
+      />
+    );
+  }
+
+  return (
+    <div className="tab-content tab-content--arena">
+      <TabTitleRow titleImg={TAB_ICONS.battle} title="Арена" helpId="tabs.arena" />
+
+      {!battleResult && !wavesResult ? (
+        <>
+          <BattleModeSwitcher battleMode={battleMode} onChange={setBattleMode} towerFloor={towerFloor} />
+
+          <ArenaHeroPicker heroes={heroes} activeSquad={activeSquad} onSquadChange={onSquadChange} />
+
+          {battleMode === 'monsters' && (
+            <>
+              <MonstersFloorList
+                pveTier={pveTier}
+                selectedFloor={selectedFloor}
+                onSelectFloor={setSelectedFloor}
+              />
+
+              {selectedFloor && (
+                <div className="stage-card monsters-floor-detail" style={{ '--world-color': isBossFloor ? '#c0392b' : '#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
+                  <div className="stage-card-header">
+                    <h3 className="stage-card-name">
+                      Этаж {selectedFloor}{isBossFloor ? ' 👹 Супер-монстр' : ''}
+                    </h3>
+                    {isBossFloor && enemyPreview[0]?.image && (
+                      <div className="monsters-floor-detail__boss-preview">
+                        <img src={enemyPreview[0].image} alt={enemyPreview[0].name} />
+                      </div>
+                    )}
+                    <p className="stage-card-sub">
+                      {isLockedFloor(selectedFloor, maxUnlocked)
+                        ? 'Сначала пройди предыдущий этаж'
+                        : enemyPreview.length > 0
+                          ? `Противник: ${enemyPreview.map((e) => e.name).join(', ')}`
+                          : 'Выбери отряд и начни бой'}
+                    </p>
+                    {pvePreview?.floorReward && selectedFloor === maxUnlocked && (
+                      <p className="monsters-floor-reward">
+                        🎁 За первое прохождение: {pvePreview.floorReward.name}
+                      </p>
+                    )}
+                  </div>
+
+                  {selected.length > 0 && enemyPreview.length > 0 && (
+                    <div className="focus-target-row">
+                      <span className="focus-target-label">🎯 Фокус-цель:</span>
+                      <div className="focus-target-chips">
+                        <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
+                        {enemyPreview.map((e) => (
+                          <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
+                            onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="summon-buttons">
+                    <button
+                      type="button"
+                      className="btn btn-gold"
+                      disabled={selected.length === 0 || selectedFloor > maxUnlocked || !pvePreview?.battleId}
+                      onClick={() => onPve(selected, focusTarget, selectedFloor, pvePreview.battleId)}
+                    >
+                      {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
+                    </button>
+                  </div>
+                  <button className="btn btn-ghost" style={{marginTop:8}} disabled={selected.length===0} onClick={() => onWaves(selected)}>
+                    🌊 Волны монстров — до поражения
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+
+          {battleMode === 'pvp' && (
+            <>
+              <PvpSeasonPanel season={season} userId={userId} fmt={fmt} onUserUpdate={onUserUpdate} compact />
+
+              {pvpPreview && (
+                <div className="pvp-opponent-card">
+                  <div className="pvp-opponent-card__head">
+                    <span className="pvp-opponent-card__badge">Соперник</span>
+                    <h3 className="pvp-opponent-card__name">{pvpPreview.opponentName}</h3>
+                  </div>
+                  <div className="pvp-opponent-card__power">
+                    <span>⚡</span>
+                    <b>{fmt(pvpPreview.power || 0)}</b>
+                    <small>мощь</small>
+                  </div>
+                  <div className="pvp-opponent-card__roster">
+                    {(pvpPreview.heroes || []).map((h, i) => (
+                      <div key={i} className="pvp-opponent-card__hero">
+                        {h.templateId ? (
+                          <img src={heroThumbSrc(h.templateId)} alt="" onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+                        ) : (
+                          <span className="pvp-opponent-card__hero-ph">⚔️</span>
+                        )}
+                        <span className="pvp-opponent-card__hero-name">{h.name}</span>
+                        <span className="pvp-opponent-card__hero-lvl">Ур.{h.level || '?'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {arenaEnergy !== undefined && (
+                <div className="arena-energy-row">
+                  <span className="arena-energy-label">⚡ Энергия арены: {arenaEnergy}/{arenaEnergyMax}</span>
+                  <InfoTip helpId="resources.energy" title="Энергия арены" />
+                  {arenaEnergy < arenaEnergyMax && msUntilNextArenaEnergy > 0 && (
+                    <span className="arena-energy-timer">+1 через {Math.ceil(msUntilNextArenaEnergy/60000)} мин</span>
+                  )}
+                </div>
+              )}
+              <div className="summon-buttons">
+                <button className="btn btn-red" disabled={selected.length===0 || arenaEnergy===0 || !pvpPreview?.pvpSessionId} onClick={() => onPvp(selected, pvpPreview.pvpSessionId)}>
+                  🏆 PvP: Арена {arenaEnergy===0 ? '(нет энергии)' : ''}
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      ) : wavesResult ? (
+        <WavesResultView result={wavesResult} onDone={onResetWaves} />
+      ) : (
+        <BattleAnimationView
+          battleResult={battleResult}
+          battleMeta={battleMeta}
+          opponentName={opponentName}
+          onDone={onResetResult}
+          extraResultInfo={
+            <>
+              <p className="xp-gain-text">+25 опыта Лорда</p>
+              {battleChestDrop && (
+                <p className="battle-chest-drop">
+                  🎁 {battleChestDrop.name}{battleChestDrop.count > 1 ? ` ×${battleChestDrop.count}` : ''} — открой во вкладке «Сундук»
+                </p>
+              )}
+            </>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+//  КАРТА МИРА
+// ============================================================
+
+function WorldDetail({ world, worldIdx, progress, onBattle, onBack, battleResult, battleMeta, onResetBattle }) {
+  const [selected, setSelected] = useState(null);
+
+  const unlocked = progress[world.id] ?? (worldIdx === 0 ? 0 : -1);
+  // unlocked = индекс последнего ОТКРЫТОГО уровня (-1 = мир закрыт, 0 = только 1й открыт, 9 = все)
+
+  const stageLabel = (i) => {
+    if (i === 9) return 'БОСС';
+    return `${worldIdx*10 + i + 1}`;
+  };
+
+  return (
+    <div className="world-screen" style={{ backgroundImage: `url(${world.bg})` }}>
+      <div className="world-overlay" />
+
+      {/* Кнопка назад */}
+      <button className="world-back-btn" onClick={onBack}>‹</button>
+
+      {/* Заголовок мира */}
+      <div className="world-title-banner">
+        <p className="world-title-sub">— Карта мира —</p>
+        <h2 className="world-title-name">{world.name}</h2>
+        <p className="world-title-sub">{world.subtitle}</p>
+      </div>
+
+      {/* Путь со ступеньками */}
+      <div className="world-path">
+        {PATH_POSITIONS.map((pos, i) => {
+          const isOpen   = i <= unlocked;
+          const isDone   = i < unlocked;
+          const isBoss   = i === 9;
+          const isActive = i === unlocked;
+          const isSel    = selected === i;
+
+          return (
+            <button
+              key={i}
+              className={[
+                'stage-node',
+                isBoss   ? 'stage-node-boss'   : '',
+                isOpen   ? 'stage-node-open'   : 'stage-node-locked',
+                isDone   ? 'stage-node-done'   : '',
+                isActive ? 'stage-node-active' : '',
+                isSel    ? 'stage-node-sel'    : '',
+              ].filter(Boolean).join(' ')}
+              style={{ left: pos.left, bottom: pos.bottom }}
+              disabled={!isOpen}
+              onClick={() => setSelected(isSel ? null : i)}
+            >
+              {isDone ? '✓' : isBoss ? world.bossIcon : stageLabel(i)}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Карточка выбранного уровня */}
+      {selected !== null && !battleResult && (
+        <div className="stage-card" style={{ '--world-color': world.color, '--world-glow': world.glow }}>
+          <div className="stage-card-header">
+            <h3 className="stage-card-name">{world.stageNames[selected]}</h3>
+            <p className="stage-card-sub">
+              {selected === 9 ? '⚠️ Босс-битва' : `Этаж ${worldIdx*10+selected+1}`}
+            </p>
+          </div>
+          <div className="stage-card-rewards">
+            <span>🪙 {120 + worldIdx*80 + selected*40}</span>
+            <span>💎 {selected === 9 ? 30 : 5 + worldIdx*3 + selected*2}</span>
+            {selected === 9 && <span className="stage-boss-reward">✨ Легендарная награда!</span>}
+          </div>
+          <button className="stage-fight-btn" onClick={() => onBattle(worldIdx, selected)}>
+            ⚔️ Сразиться
+          </button>
+        </div>
+      )}
+
+      {/* Результат боя */}
+      {battleResult && (
+        <div className="stage-result stage-result--battle">
+          <BattleAnimationView
+            battleResult={battleResult}
+            battleMeta={battleMeta}
+            onDone={onResetBattle}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+//  БАШНЯ — бесконечные этажи ПвЕ, отдельно от карты мира
+// ============================================================
+
+function TowerTab({ heroes, userId, towerFloor, onFight, towerResult, onResetResult, battleMode, onBattleModeChange }) {
+  const [selectedFloor, setSelectedFloor] = useState(null);
+  const [selectedHeroes, setSelectedHeroes] = useState([]);
+  const [focusTarget, setFocusTarget] = useState(null);
+  const [floorPreview, setFloorPreview] = useState(null);
+
+  useEffect(() => {
+    if (!userId || !selectedFloor || towerResult) {
+      setFloorPreview(null);
+      return;
+    }
+    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
+      .then(setFloorPreview)
+      .catch(() => setFloorPreview(null));
+  }, [userId, selectedFloor, towerResult]);
+
+  const enemyPreview = floorPreview?.enemies || [];
+
+  const maxUnlocked = towerFloor + 1; // следующий доступный этаж
+  const floors = Array.from({ length: Math.max(TOWER_VISIBLE_RANGE, maxUnlocked + 5) }, (_, i) => i + 1)
+    .slice(Math.max(0, maxUnlocked - 5), Math.max(0, maxUnlocked - 5) + TOWER_VISIBLE_RANGE);
+
+  function toggleHero(uid) {
+    setSelectedHeroes(prev => {
+      if (prev.includes(uid)) return prev.filter(u => u !== uid);
+      if (prev.length >= 3) return prev;
+      return [...prev, uid];
+    });
+  }
+
+  function openFloor(floor) {
+    if (floor > maxUnlocked) return;
+    setSelectedFloor(floor);
+    setSelectedHeroes([]);
+    setFocusTarget(null);
+  }
+
+  const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
+
+  return (
+    <div className="tab-content">
+      {!towerResult && onBattleModeChange && (
+        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} compact />
+      )}
+      <TabTitleRow titleImg={TAB_ICONS.tower} title="Этажи" helpId="tabs.tower" />
+
+      <div className="battle-floor-banner battle-floor-banner--tower">
+        <span className="battle-floor-banner__icon-wrap">
+          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
+        </span>
+        <div className="battle-floor-banner__body">
+          <p className="battle-floor-banner__title">Рекорд: этаж {towerFloor}</p>
+          <p className="battle-floor-banner__sub">Следующий: {maxUnlocked} {maxUnlocked % 10 === 0 ? '(👹 Босс!)' : ''}</p>
+        </div>
+      </div>
+
+      {!towerResult ? (
+        <>
+          <div className="tower-floor-list">
+            {floors.map(floor => {
+              const isDone   = floor <= towerFloor;
+              const isNext   = floor === maxUnlocked;
+              const isLocked = floor > maxUnlocked;
+              const isBoss   = floor % 10 === 0;
+              return (
+                <button
+                  key={floor}
+                  className={[
+                    'tower-floor-row',
+                    isDone ? 'tower-floor-done' : '',
+                    isNext ? 'tower-floor-next' : '',
+                    isLocked ? 'tower-floor-locked' : '',
+                    isBoss ? 'tower-floor-boss' : '',
+                    selectedFloor===floor ? 'tower-floor-selected' : '',
+                  ].filter(Boolean).join(' ')}
+                  disabled={isLocked}
+                  onClick={() => openFloor(floor)}
+                >
+                  <span className="tower-floor-num">
+                    <span className="tower-floor-num__icon">
+                      <NavIcon className="nav-btn__icon-img--tiny" src={isBoss ? '/images/ui/battle/tab-monsters.png' : '/images/ui/battle/tab-floors.png'} alt="" />
+                    </span>
+                    Этаж {floor}
+                  </span>
+                  {isDone && <span className="tower-floor-tag">✓ пройден</span>}
+                  {isNext && <span className="tower-floor-tag tower-floor-tag-next">+💎 новый</span>}
+                  {isLocked && <span className="tower-floor-tag">🔒</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedFloor && (
+            <div className="stage-card" style={{ '--world-color': isBossFloor?'#c0392b':'#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
+              <div className="stage-card-header">
+                <h3 className="stage-card-name">Этаж {selectedFloor} {isBossFloor ? '👹 Босс' : ''}</h3>
+                <p className="stage-card-sub">Выбери до 3 героев</p>
+              </div>
+              <div className="heroes-grid heroes-grid--compact heroes-grid--picker" style={{maxHeight:'40vh',overflowY:'auto',marginBottom:10}}>
+                {heroes.map(h => (
+                  <HeroCard key={h.uid} hero={h} compact picker selected={selectedHeroes.includes(h.uid)} onClick={() => toggleHero(h.uid)} />
+                ))}
+              </div>
+              {selectedHeroes.length > 0 && enemyPreview.length > 0 && (
+                <div className="focus-target-row">
+                  <span className="focus-target-label">🎯 Фокус-цель:</span>
+                  <div className="focus-target-chips">
+                    <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
+                    {enemyPreview.map((e) => (
+                      <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
+                        onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {enemyPreview.length > 0 && (
+                <p className="altar-desc" style={{ marginBottom: 8 }}>
+                  Противник: {enemyPreview.map(e => e.name).join(', ')}
+                </p>
+              )}
+              <button className="stage-fight-btn" disabled={!selectedHeroes.length || !floorPreview?.battleId}
+                onClick={() => onFight(selectedFloor, selectedHeroes, focusTarget, floorPreview.battleId)}>
+                ⚔️ Сразиться
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <BattleAnimationView
+          battleResult={towerResult.result}
+          battleMeta={towerResult.battleMeta}
+          onDone={() => { onResetResult(); setSelectedFloor(null); }}
+          extraResultInfo={
+            towerResult.result.winner==='A' ? (
+              <p className="xp-gain-text">
+                +{towerResult.reward.gold} 🪙 +{towerResult.reward.wood} 🪵 +{towerResult.reward.stone} 🪨
+                {towerResult.reward.crystals > 0 && <> +{towerResult.reward.crystals} 💎</>}
+                {towerResult.isNewFloor && <span style={{color:'#ff9d3d',display:'block',marginTop:4}}>✨ Новый этаж покорён!</span>}
+              </p>
+            ) : null
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function WorldMapTab({ mapProgress, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor }) {
+  const [openWorld, setOpenWorld] = useState(null);
+
+  if (openWorld !== null) {
+    return (
+      <WorldDetail
+        world={WORLDS[openWorld]}
+        worldIdx={openWorld}
+        progress={mapProgress}
+        onBattle={onBattle}
+        onBack={() => setOpenWorld(null)}
+        battleResult={mapBattleResult}
+        battleMeta={mapBattleMeta}
+        onResetBattle={onResetMapBattle}
+      />
+    );
+  }
+
+  return (
+    <div className="tab-content">
+      {!mapBattleResult && onBattleModeChange && (
+        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} compact />
+      )}
+      <TabTitleRow titleImg={TAB_ICONS.map} title="Карта мира" helpId="tabs.map" />
+      <p className="altar-desc">Сразись с врагами и открой новые земли Эрадона</p>
+      <div className="world-cards">
+        {WORLDS.map((w, i) => {
+          const unlocked = mapProgress[w.id] ?? (i === 0 ? 0 : -1);
+          const isLocked = unlocked < 0;
+          const done     = unlocked >= 9;
+          const pct      = isLocked ? 0 : Math.round(((unlocked+1)/10)*100);
+          return (
+            <button key={w.id}
+              className={`world-card ${isLocked ? 'world-card-locked' : ''}`}
+              style={{ backgroundImage:`url(${w.bg})`, '--world-color': w.color, '--world-glow': w.glow }}
+              onClick={() => !isLocked && setOpenWorld(i)}
+              disabled={isLocked}
+            >
+              <div className="world-card-overlay" />
+              <div className="world-card-content">
+                {isLocked ? (
+                  <>
+                    <span className="world-lock-icon">🔒</span>
+                    <p className="world-card-locked-hint">Пройди предыдущий мир</p>
+                  </>
+                ) : (
+                  <>
+                    <span className="world-card-icon">{w.icon}</span>
+                    <h3 className="world-card-name">{w.name}</h3>
+                    <p className="world-card-sub">{w.subtitle}</p>
+                    <div className="world-progress-bar">
+                      <div className="world-progress-fill" style={{ width:`${pct}%`, background: w.color }} />
+                    </div>
+                    <p className="world-progress-label">
+                      {done ? '✅ Завершён' : `${unlocked+1}/10 уровней`}
+                    </p>
+                  </>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+
+// ── tabs/heroes/index.jsx ──
+function CodexDetail({ hero, onClose, owned = true }) {
+  const rarity     = hero.rarity || 'common';
+  const starCount  = RARITY_STARS[rarity] || 3;
+  const isLegendary = rarity === 'legendary';
+
+  // Фазы анимации для легендарных:
+  // 0=shake  1=flash  2=reveal  3=done
+  const [phase, setPhase] = useState(isLegendary ? 0 : 3);
+
+  useEffect(() => {
+    if (!isLegendary) return;
+    // вибрация устройства
+    if (navigator.vibrate) navigator.vibrate([80, 40, 80, 40, 120]);
+
+    const t1 = setTimeout(() => setPhase(1), 600);   // shake → flash
+    const t2 = setTimeout(() => setPhase(2), 1100);  // flash → reveal
+    const t3 = setTimeout(() => setPhase(3), 1650);  // reveal → done
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [isLegendary]);
+
+  return (
+    <div
+      className={`codex-overlay ${isLegendary && phase < 3 ? 'codex-overlay-anim' : ''}`}
+      onClick={phase >= 3 ? onClose : undefined}
+    >
+      {/* ── Легендарная анимация: вспышка / частицы ── */}
+      {isLegendary && phase === 1 && <div className="legend-flash" />}
+      {isLegendary && phase >= 1 && phase < 3 && (
+        <div className="legend-particles">
+          {Array.from({ length: 18 }, (_, i) => (
+            <span key={i} className="legend-particle"
+              style={{ '--angle': `${i * 20}deg`, '--delay': `${(i % 6) * 0.06}s` }} />
+          ))}
+        </div>
+      )}
+
+      <div
+        className={[
+          `codex-detail codex-detail-${rarity}`,
+          isLegendary && phase === 0 ? 'codex-shake' : '',
+          isLegendary && phase === 1 ? 'codex-whitein' : '',
+          isLegendary && phase === 2 ? 'codex-emerge' : '',
+        ].filter(Boolean).join(' ')}
+        onClick={e => e.stopPropagation()}
+      >
+        <button className="codex-close" onClick={onClose}>✕</button>
+        {phase >= 3 && (
+          <div className="codex-help-anchor">
+            <HelpButton helpId="hero.class_synergy" title={`${hero.name} — сильные стороны`}>
+              {(() => {
+                const syn = CLASS_SYNERGY[hero.class] || null;
+                if (!syn) return <p>Информация о синергии для этого класса пока не заполнена.</p>;
+                return (
+                  <>
+                    <p><b>Класс:</b> {hero.class}{hero.role ? ` (${hero.role})` : ''}</p>
+                    <p><b>Сильная сторона:</b> {syn.strength}</p>
+                    <p><b>Хорошо в отряде с:</b> {syn.pairsWith.join(', ')}</p>
+                    <p><b>Совет:</b> {syn.tip}</p>
+                  </>
+                );
+              })()}
+            </HelpButton>
+          </div>
+        )}
+
+        {/* Красная полоса "ЛЕГЕНДАРНЫЙ" для легендарных */}
+        {isLegendary && phase >= 2 && (
+          <div className="legend-tag">
+            <span>⚡</span> ЛЕГЕНДАРНЫЙ <span>⚡</span>
+          </div>
+        )}
+
+        <div className={`codex-dheader ${isLegendary && phase < 3 ? 'opacity-0' : ''}`}>
+          <h3 className="codex-dname">{hero.name}</h3>
+          {!owned && phase >= 3 && (
+            <p className="codex-unowned-hint">Герой не получен — призовите на Алтаре</p>
+          )}
+          <div className="codex-dstars">
+            {[1,2,3,4,5].map(i => (
+              <span
+                key={i}
+                className={i <= starCount ? 'cdx-star cdx-star-on' : 'cdx-star cdx-star-off'}
+                style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.1}s` } : {}}
+              >★</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="codex-portrait-row">
+          <div className={`codex-portrait codex-portrait-${rarity} ${isLegendary && phase === 2 ? 'portrait-emerge' : ''}`}>
+            {(() => {
+              const portrait = heroCodexPortraitSrc(hero);
+              return portrait
+                ? <img src={portrait} alt={hero.name} />
+                : <span className="codex-portrait-ph">{hero.element || '⚔️'}</span>;
+            })()}
+            {isLegendary && <div className="portrait-glow-ring" />}
+          </div>
+          <div className="codex-badges">
+            {hero.element && <span className="cdx-badge cdx-badge-elem">{hero.element} {hero.elementLabel}</span>}
+            {hero.class   && <span className="cdx-badge cdx-badge-class">⚔️ {hero.class}</span>}
+            {hero.role    && <span className="cdx-badge cdx-badge-role">🛡️ {hero.role}</span>}
+            <span className={`cdx-badge cdx-rarity-${rarity}`}>✦ {RARITY_LABEL[rarity]}</span>
+          </div>
+        </div>
+
+        <div className="codex-skill-icons">
+          {(hero.skills || []).map((s,i) => {
+            const locked = s.unlockLevel > 1;
+            return (
+              <div key={i}
+                className={`cdx-skill-slot ${locked ? 'cdx-skill-locked' : ''}`}
+                style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.08}s` } : {}}
+              >
+                <SkillIcon skill={s} locked={locked} size="sm" showLevel={locked ? null : 1} />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="codex-stats">
+          {Object.entries(hero.stats || {}).map(([k,v]) => (
+            <div key={k} className="cdx-stat-row">
+              <span className="cdx-stat-icon">{CDX_STAT_ICON[k]}</span>
+              <span className="cdx-stat-name">{CDX_STAT_NAME[k] || k}</span>
+              <div className="cdx-stat-track">
+                <div className="cdx-stat-fill"
+                  style={{ width:`${Math.min(100,Math.round(v/CDX_STAT_MAX[k]*100))}%`, background:CDX_STAT_CLR[k] }} />
+              </div>
+              <span className="cdx-stat-val" style={{ color:CDX_STAT_CLR[k] }}>
+                {v}<span className="cdx-stat-growth"> +{STAT_GROWTH[k]||1.5}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="codex-skill-desc">
+          <p className="cdx-section">Навыки</p>
+          {(hero.skills || []).map((s,i) => (
+            <div key={i} className={`cdx-sdesc-row ${s.unlockLevel>1?'cdx-sdesc-locked':''}`}>
+              <SkillIcon skill={s} locked={s.unlockLevel > 1} size="md" className="cdx-sdesc-icon-wrap" />
+              <div>
+                <p className="cdx-sdesc-name">
+                  {s.name}
+                  {s.unlockLevel>1 && <span className="cdx-unlock"> (ур. {s.unlockLevel})</span>}
+                </p>
+                <p className="cdx-sdesc-text">{s.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CodexCard({ hero, onClick, locked = false, selected = false, disabled = false, level }) {
+  const rarity    = hero.rarity || 'common';
+  const starCount = RARITY_STARS[rarity] || 3;
+  const portrait  = heroCodexPortraitSrc(hero);
+  const portraitStyle = heroCodexPortraitStyle(hero.templateId);
+  return (
+    <button
+      type="button"
+      className={[
+        `cdx-card cdx-card-${rarity} cdx-card--${hero.templateId}`,
+        locked ? 'cdx-card--locked' : '',
+        selected ? 'cdx-card--selected' : '',
+        disabled ? 'cdx-card--disabled' : '',
+      ].filter(Boolean).join(' ')}
+      onClick={disabled || locked ? undefined : () => onClick?.(hero)}
+      disabled={disabled}
+    >
+      <div className="cdx-card-img">
+        {portrait ? (
+          <img
+            className={locked ? 'cdx-card-img__photo--locked' : ''}
+            src={portrait}
+            alt={hero.name}
+            style={portraitStyle}
+            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+          />
+        ) : (
+          <span className="cdx-card-ph">{hero.element || '⚔️'}</span>
+        )}
+        {locked && <span className="cdx-card-locked-overlay" aria-hidden>🔒</span>}
+      </div>
+      <div className="cdx-card-foot">
+        <p className="cdx-card-name">{hero.name}</p>
+        <div className="cdx-card-stars">
+          {[1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)}
+        </div>
+        {level != null ? (
+          <p className="cdx-card-role">Ур. {level}</p>
+        ) : hero.role ? (
+          <p className="cdx-card-role">{hero.role}</p>
+        ) : null}
+      </div>
+    </button>
+  );
+}
+
+function HeroCodex({ ownedTemplateIds = new Set() }) {
+  const [filter, setFilter]     = useState('all');
+  const [selected, setSelected] = useState(null);
+  const list = filter === 'all' ? HEROES_CATALOG : HEROES_CATALOG.filter(h => h.rarity === filter);
+  const ownedCount = HEROES_CATALOG.filter((h) => ownedTemplateIds.has(h.templateId)).length;
+  return (
+    <div className="codex-wrap">
+      <div className="codex-title-row">
+        <p className="codex-count" style={{margin:0}}>{ownedCount} / {HEROES_CATALOG.length} героев</p>
+        <HelpButton helpId="tabs.codex" title="Сборник героев" />
+      </div>
+      <div className="codex-filter-row">
+        {CODEX_FILTERS.map(f => (
+          <button key={f.key} className={`cdx-filter-btn ${filter===f.key?'cdx-filter-active':''}`}
+            onClick={() => setFilter(f.key)}>{f.label}</button>
+        ))}
+      </div>
+      <div className="codex-grid">
+        {list.map(h => (
+          <CodexCard
+            key={h.id}
+            hero={h}
+            locked={!ownedTemplateIds.has(h.templateId)}
+            onClick={setSelected}
+          />
+        ))}
+      </div>
+      {selected && createPortal(
+        <CodexDetail
+          hero={selected}
+          owned={ownedTemplateIds.has(selected.templateId)}
+          onClose={() => setSelected(null)}
+        />,
+        document.body
+      )}
+    </div>
+  );
+}
 function StatBar({ label, value, max, color, statKey }) {
   const pct = Math.min(100, Math.round((value / max) * 100));
   return (
@@ -3568,6 +3663,852 @@ function ExpertiseSection({ hero, onAllocate, onReset }) {
   );
 }
 
+function CodexHeroSlotLocked({ hero }) {
+  const frameClass = catalogCodexFrameClass(hero);
+  return (
+    <div className={`codex-hero-slot codex-hero-slot--locked codex-hero-slot--${frameClass}`} aria-hidden>
+      <div className="codex-hero-slot__frame-wrap">
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
+        <div className="codex-hero-slot__portrait codex-hero-slot__portrait--silhouette">
+          <span className="codex-hero-slot__unknown">???</span>
+        </div>
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
+      </div>
+      <div className="codex-hero-slot__footer">
+        <span className="codex-hero-slot__name">Не открыт</span>
+      </div>
+    </div>
+  );
+}
+
+function CodexHeroSlot({ hero, onClick, selected, disabled }) {
+  const local = HERO_LOCAL[hero.templateId] || {};
+  const portrait = heroCodexPortraitSrc(hero);
+  const frameClass = heroCodexFrameClass(hero);
+  const portraitStyle = heroCodexPortraitStyle(hero.templateId);
+
+  return (
+    <button
+      type="button"
+      className={[
+        'codex-hero-slot',
+        `codex-hero-slot--${frameClass}`,
+        `codex-hero-slot--${hero.templateId}`,
+        selected ? 'codex-hero-slot--selected' : '',
+        disabled ? 'codex-hero-slot--disabled' : '',
+      ].filter(Boolean).join(' ')}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+    >
+      <div className="codex-hero-slot__frame-wrap">
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
+        <div className="codex-hero-slot__portrait">
+          {local.element && <span className="codex-hero-slot__element">{local.element}</span>}
+          <img
+            src={portrait}
+            alt={hero.name}
+            style={portraitStyle}
+            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+          />
+        </div>
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
+      </div>
+      <div className="codex-hero-slot__footer">
+        <span className="codex-hero-slot__lvl">{hero.level}</span>
+        <span className="codex-hero-slot__name">{hero.name}</span>
+        <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+      </div>
+    </button>
+  );
+}
+
+function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources }) {
+  const [active, setActive] = useState(null);
+  const [previewHero, setPreviewHero] = useState(null);
+  const [showBackpack, setShowBackpack] = useState(false);
+  const ownedByTemplate = useMemo(() => {
+    const map = new Map();
+    (heroes || []).forEach((h) => map.set(h.templateId, h));
+    return map;
+  }, [heroes]);
+  const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
+  const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
+  const hero = heroes.find(h => h.uid === active);
+  const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
+  const portrait = hero ? heroCodexPortraitSrc(hero) : null;
+  const skills = local.skills || (hero ? hero.skills : []);
+  const starRarity2 = { 5:'legendary', 4:'epic', 3:'rare', 2:'common' };
+  const rarity = hero ? (local.rarity || starRarity2[hero.maxStars] || 'common') : 'common';
+
+  if (hero) {
+    return (
+      <div className="tab-content tab-content--hero-detail">
+        <div className="hero-detail">
+          <button className="back-btn" onClick={() => setActive(null)}>‹ К кодексу</button>
+
+          {/* ── Большой портрет + базовая инфо ── */}
+          <div className={`hero-detail-banner hero-detail-${rarity}`}>
+            <div className="hero-detail-portrait">
+              <img
+                src={portrait}
+                alt={hero.name}
+                onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+              />
+            </div>
+            <div className="hero-detail-meta">
+              <div className="hero-detail-badges">
+                {local.element && (
+                  <span className="hero-badge hero-badge-element">{local.element} {local.elementLabel}</span>
+                )}
+                {local.role && (
+                  <span className="hero-badge hero-badge-role">{local.role}</span>
+                )}
+              </div>
+              <h3 className="hero-detail-name">{hero.name}</h3>
+              <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+              <p className="hero-detail-lvl">Уровень {hero.level} / 50</p>
+              <div className="hero-hp-bar-row">
+                <span>HP</span>
+                <div className="hp-bar-track">
+                  <div className="hp-bar-fill" style={{ width: `${Math.max(0,(hero.hp ?? hero.maxHp)/hero.maxHp*100)}%` }} />
+                </div>
+                <span>{hero.hp ?? hero.maxHp}/{hero.maxHp}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-gold"
+            onClick={() => onLevelUp(hero.uid)}
+            disabled={hero.level >= 50}
+          >
+            {hero.level >= 50 ? 'Максимальный уровень' : `Повысить уровень (Ур. ${hero.level} → ${hero.level + 1})`}
+          </button>
+
+          {/* ── Звёзды за Пыль Героев (дубликаты больше не сливаются автоматически) ── */}
+          <h4 className="section-title">⭐ Звёзды</h4>
+          <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
+            backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
+
+          {/* ── Характеристики с полосками ── */}
+          <h4 className="section-title">Характеристики</h4>
+          <div className="stats-bars">
+            <StatBar label="СИЛ" statKey="str" value={hero.stats?.str ?? (baseStats?.str ?? 0)} max={STAT_MAX.str} color={STAT_COLOR.str} />
+            <StatBar label="ИНТ" statKey="int" value={hero.stats?.int ?? (baseStats?.int ?? 0)} max={STAT_MAX.int} color={STAT_COLOR.int} />
+            <StatBar label="ВЫН" statKey="sta" value={hero.stats?.sta ?? (baseStats?.sta ?? 0)} max={STAT_MAX.sta} color={STAT_COLOR.sta} />
+            <StatBar label="ЛВК" statKey="agi" value={hero.stats?.agi ?? (baseStats?.agi ?? 0)} max={STAT_MAX.agi} color={STAT_COLOR.agi} />
+            <StatBar label="ТЧН" statKey="acc" value={hero.stats?.acc ?? (baseStats?.acc ?? 0)} max={STAT_MAX.acc} color={STAT_COLOR.acc} />
+          </div>
+
+          {/* ── Экспертиза: очки поверх уровня, распределяются вручную ── */}
+          <h4 className="section-title">🎓 Экспертиза</h4>
+          <ExpertiseSection hero={hero} onAllocate={onAllocateExpertise} onReset={onResetExpertise} />
+
+          {/* ── Навыки ── */}
+          <h4 className="section-title">Навыки</h4>
+          <div className="skills-list">
+            {skills.map(s => {
+              const locked = hero.level < s.unlockLevel;
+              return (
+                <div key={s.slot} className={`skill-card ${locked ? 'skill-card-locked' : ''}`}>
+                  <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
+                  <div className="skill-card-info">
+                    <p className="skill-name">{s.name}</p>
+                    <p className="skill-sub">
+                      {locked ? `🔒 Откроется на ${s.unlockLevel} уровне` : s.desc}
+                    </p>
+                  </div>
+                  {!locked && (
+                    <button className="btn btn-small" onClick={() => onSkillUp(hero.uid, s.slot)}>
+                      Ур.{s.level ?? 0}+
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="heroes-codex-screen">
+      <div className="heroes-codex-screen__book">
+        <header className="heroes-codex-screen__header">
+          <h1 className="heroes-codex-screen__title">Герои</h1>
+          <div className="heroes-codex-screen__actions">
+            <HelpButton helpId="tabs.heroes" title="Прокачка героя" />
+            <button
+              type="button"
+              className="heroes-codex-screen__backpack"
+              onClick={() => setShowBackpack(true)}
+            >
+              🃏 {cardSlotsUsed} карт
+            </button>
+          </div>
+        </header>
+        {showBackpack && (
+          <BackpackModal
+            backpack={cardBackpack}
+            onClose={() => setShowBackpack(false)}
+            onDestroy={onDestroy}
+          />
+        )}
+        <div className="codex-wrap heroes-codex-screen__catalog">
+          <p className="codex-count">{heroes.length} / {HEROES_CATALOG.length} героев</p>
+          <div className="codex-grid">
+          {HEROES_CATALOG.map((catalogHero) => {
+            const owned = ownedByTemplate.get(catalogHero.templateId);
+            return (
+              <CodexCard
+                key={catalogHero.id}
+                hero={owned ? ownedHeroForCodex(owned) : catalogHero}
+                locked={!owned}
+                onClick={() => {
+                  if (owned) setActive(owned.uid);
+                  else setPreviewHero(catalogHero);
+                }}
+              />
+            );
+          })}
+          </div>
+        </div>
+        {previewHero && createPortal(
+          <CodexDetail hero={previewHero} owned={false} onClose={() => setPreviewHero(null)} />,
+          document.body
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// ── tabs/misc.jsx ──
+function RankChestsSection({ userId, power, onClaimed }) {
+  const [tiers, setTiers] = useState(null);
+  const [msg, setMsg]     = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api(`/api/rank/tiers/${userId}`);
+      setTiers(data.tiers);
+    } catch {}
+  }, [userId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function handleClaim(tierId) {
+    try {
+      const data = await api('/api/rank/claim', { userId, tierId });
+      setMsg(`✅ Получен ${data.tier.name}!`);
+      setTimeout(() => setMsg(''), 2000);
+      onClaimed(data.tier);
+      load();
+    } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2000); }
+  }
+
+  if (!tiers) return null;
+
+  return (
+    <div className="rank-chests">
+      <h3 className="section-title">🎁 Сундуки за мощь</h3>
+      {msg && <p className="forge-msg">{msg}</p>}
+      <div className="rank-chest-list">
+        {tiers.map(t => (
+          <div key={t.id} className={`rank-chest-card ${!t.unlocked ? 'rank-chest-locked' : ''} ${t.claimed ? 'rank-chest-claimed' : ''}`}>
+            <span className="rank-chest-icon">{t.icon}</span>
+            <div className="rank-chest-info">
+              <p className="rank-chest-name">{t.name}</p>
+              <p className="rank-chest-req">Мощь {fmt(t.minPower)}+</p>
+              <p className="rank-chest-reward">🪙 {fmt(t.gold)} · 💎 {fmt(t.crystals)}</p>
+            </div>
+            {t.claimed ? (
+              <span className="rank-chest-done">✓</span>
+            ) : t.unlocked ? (
+              <button className="btn-tiny" onClick={() => handleClaim(t.id)}>Забрать</button>
+            ) : (
+              <span className="rank-chest-lock">🔒</span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InviteFriendSection({ userId, referralCount }) {
+  function handleInvite() {
+    const link = `https://t.me/${TELEGRAM_BOT_USERNAME}?startapp=ref_${userId}`;
+    shareInviteLink(link);
+  }
+
+  return (
+    <div className="invite-card">
+      <div className="invite-card-left">
+        <span className="invite-icon">👥</span>
+        <div>
+          <p className="invite-title">Пригласи друга</p>
+          <p className="invite-sub">+300 🪙 и +50 💎 за каждого · Приглашено: {referralCount}</p>
+        </div>
+      </div>
+      <button className="btn-tiny" onClick={handleInvite}>Пригласить</button>
+    </div>
+  );
+}
+
+function formatVipPerks(tier) {
+  const perks = [];
+  if (tier.bonusIncome > 0) perks.push(`+${Math.round(tier.bonusIncome * 100)}% к доходу зданий`);
+  if (tier.bonusCombat > 0) perks.push(`+${Math.round(tier.bonusCombat * 100)}% к урону в бою`);
+  if (tier.shopDiscount > 0) perks.push(`−${Math.round(tier.shopDiscount * 100)}% на покупку алмазов за золото`);
+  return perks;
+}
+
+function VipPrivilegesBody({ levels, vip }) {
+  const tiers = (levels || []).filter((t) => t.level > 0);
+  return (
+    <div className="vip-privileges">
+      <p className="vip-privileges__intro">
+        VIP повышается от покупок алмазов в магазине. Бонусы действуют постоянно.
+      </p>
+      {tiers.map((tier) => {
+        const active = (vip?.level || 0) >= tier.level;
+        return (
+          <div key={tier.level} className={`vip-privileges__row ${active ? 'vip-privileges__row--active' : ''}`}>
+            <div className="vip-privileges__head">
+              <b>VIP {tier.level}</b>
+              <span className="vip-privileges__need">{fmt(tier.need)} 💎 потрачено</span>
+            </div>
+            <ul className="vip-privileges__list">
+              {formatVipPerks(tier).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProfileTab({ userId, lordNick, lordLevel, lord, power, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana }) {
+  const { t, locale, setLocale } = useI18n();
+  const { openInfo } = useInfo();
+  const equipPower   = Object.values(equipBonus).reduce((s,v)=>s+v,0)*3;
+  const totalPower   = power + equipPower;
+  const winRate      = wins + losses > 0 ? Math.round((wins/(wins+losses))*100) : 0;
+  const xpPercent    = Math.min(100, Math.round(lord.xp / lord.xpToNext * 100));
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [localeBusy, setLocaleBusy] = useState(false);
+  const [vipLevels, setVipLevels] = useState(null);
+  const profileAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
+  const activeAvatarId = resolveLordAvatarTemplateId({ lordAvatarTemplateId }, heroes);
+  const profileUsesHeroPortrait = true;
+
+  useEffect(() => {
+    api(`/api/vip/status/${userId}`)
+      .then((data) => setVipLevels(data.levels || []))
+      .catch(() => setVipLevels([]));
+  }, [userId]);
+
+  function showVipPrivileges() {
+    openInfo({
+      title: t('profile.vipPrivileges'),
+      reactContent: <VipPrivilegesBody levels={vipLevels} vip={vip} />,
+    });
+  }
+
+  async function changeLocale(next) {
+    if (localeBusy || next === locale) return;
+    setLocaleBusy(true);
+    setLocale(next);
+    try {
+      const data = await api('/api/profile/locale', { userId, locale: next });
+      onUserUpdate(data.user);
+    } catch { /* локально уже применено */ }
+    setLocaleBusy(false);
+  }
+
+  async function pickAvatar(templateId) {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
+    onUserUpdate((prev) => (prev ? { ...prev, lordAvatarTemplateId: templateId } : prev));
+    onAvatarChanged?.();
+    try {
+      const data = await api('/api/profile/avatar', { userId, templateId });
+      onUserUpdate(data.user);
+      onAvatarChanged?.();
+    } catch (e) {
+      onUserUpdate((prev) => (prev ? { ...prev, lordAvatarTemplateId } : prev));
+      onAvatarChanged?.();
+    }
+    setAvatarBusy(false);
+  }
+
+  const profileMenu = [
+    { id: 'rating', icon: '🥇', action: onNavigateRating },
+    { id: 'forge', icon: '⚒️', action: onNavigateForge },
+    { id: 'guild', icon: '🛡️', action: onNavigateGuild },
+    { id: 'chests', icon: '🎁', anchor: 'profile-rank-chests' },
+    { id: 'friends', icon: '👥', anchor: 'profile-friends' },
+  ];
+
+  function scrollToAnchor(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // Реальные бонусы построек — те же формулы, что и в бэкенде/фронте, показываем честно
+  const kazarmaLvl = buildings?.kazarma?.level || 1;
+  const kuznitsaLvl = buildings?.kuznitsa?.level || 1;
+  const akademiyaLvl = buildings?.akademiya?.level || 1;
+  const laboratoriyaLvl = buildings?.laboratoriya?.level || 1;
+  const arenaLvl = buildings?.arena?.level || 1;
+  const sokrovLvl = buildings?.sokrovischnitsa?.level || 1;
+
+  const castleBonuses = [
+    { icon:'⚔️', key:'kazarma', lvl:kazarmaLvl, params:{ dmg:kazarmaLvl*3, hp:kazarmaLvl*5 } },
+    { icon:'⚒️', key:'kuznitsa', lvl:kuznitsaLvl, params:{ pct:Math.min(kuznitsaLvl*4,60) } },
+    { icon:'📜', key:'akademiya', lvl:akademiyaLvl, params:{ xp:akademiyaLvl*6 } },
+    { icon:'🧪', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
+    { icon:'🏟️', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },
+    { icon:'💰', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ cap:sokrovLvl*500 } },
+  ];
+
+  return (
+    <div className="tab-content profile-tab">
+      <TabTitleRow titleImg={TAB_ICONS.profile} title={t('profile.title')} helpId="tabs.profile" />
+
+      <div className="profile-rok-hero">
+        <div className="profile-rok-banner">
+          <div className="profile-rok-banner-vignette" />
+        </div>
+
+        <div className="profile-rok-avatar-wrap">
+          <div className="profile-rok-avatar-frame">
+            <div className="profile-rok-avatar-inner">
+              <img
+                className={`profile-rok-avatar-img${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
+                src={profileAvatarSrc}
+                alt=""
+                onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
+              />
+              <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
+            </div>
+            <span className="profile-rok-level-ring">{lordLevel}</span>
+          </div>
+        </div>
+
+        <h2 className="profile-rok-name">{lordNick || t('common.lord')}</h2>
+        <p className="profile-rok-kingdom">{t('profile.kingdom', { id: userId.slice(0, 8) })}</p>
+
+        <div className="profile-rok-power-row">
+          <span className="profile-rok-power-icon">⚡</span>
+          <span className="profile-rok-power-val">{fmt(totalPower)}</span>
+          <span className="profile-rok-power-label">{t('common.power')}</span>
+          <InfoTip helpId="account.power" title={t('common.power')} />
+        </div>
+
+        {vip ? (
+          <button type="button" className="profile-rok-vip" onClick={showVipPrivileges} aria-label={t('profile.vipPrivileges')}>
+            <span className="profile-rok-vip-badge">VIP {vip.level}</span>
+            <span className="profile-rok-vip-sub">
+              {vip.next
+                ? t('profile.vipUntil', { spent: fmt(vip.spent), need: fmt(vip.next.need), level: vip.next.level })
+                : t('profile.vipMax')}
+            </span>
+            <span className="profile-rok-vip-hint">{t('profile.vipHint')}</span>
+          </button>
+        ) : (
+          <button type="button" className="profile-rok-vip profile-rok-vip--empty" onClick={showVipPrivileges} aria-label={t('profile.vipPrivileges')}>
+            <span className="profile-rok-vip-badge profile-rok-vip-badge--dim">VIP 0</span>
+            <span className="profile-rok-vip-sub">{t('profile.vipShopHint')}</span>
+            <span className="profile-rok-vip-hint">{t('profile.vipHint')}</span>
+          </button>
+        )}
+
+        <div className="profile-rok-xp">
+          <div className="profile-rok-xp-header">
+            <span>{t('common.level')} {lordLevel}</span>
+            <span>{lord.xp}/{lord.xpToNext} XP</span>
+          </div>
+          <div className="profile-xp-bar profile-rok-xp-bar">
+            <div className="profile-xp-fill" style={{ width: `${xpPercent}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="profile-rok-stats">
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">🏆</span>
+          <b>{wins}</b>
+          <small>{t('profile.wins')}</small>
+        </div>
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">💀</span>
+          <b>{losses}</b>
+          <small>{t('profile.losses')}</small>
+        </div>
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">📊</span>
+          <b>{winRate}%</b>
+          <small>{t('profile.winRate')}</small>
+        </div>
+        <div className="profile-rok-stat">
+          <span className="profile-rok-stat-icon">👥</span>
+          <b>{referralCount}</b>
+          <small>{t('profile.friends')}</small>
+        </div>
+      </div>
+
+      <div className="profile-rok-res-strip">
+        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.gold} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.gold)}</b></div>
+        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.wood} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.wood)}</b></div>
+        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.stone} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.stone)}</b></div>
+        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.crystals} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.crystals)}</b></div>
+      </div>
+
+      <div className="profile-language-picker">
+        <h3 className="section-title">{t('profile.language')}</h3>
+        <p className="profile-language-picker__hint">{t('profile.languageHint')}</p>
+        <div className="profile-language-picker__grid">
+          {Object.values(LOCALES).map((loc) => (
+            <button
+              key={loc.id}
+              type="button"
+              className={`profile-language-picker__btn ${locale === loc.id ? 'profile-language-picker__btn--active' : ''}`}
+              disabled={localeBusy}
+              onClick={() => changeLocale(loc.id)}
+            >
+              <span className="profile-language-picker__flag">{loc.flag}</span>
+              <span className="profile-language-picker__label">{loc.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {heroes?.length > 0 && (
+        <div className="profile-avatar-picker">
+          <h3 className="section-title">{t('profile.avatarTitle')}</h3>
+          <p className="profile-avatar-picker__hint">{t('profile.avatarHint')}</p>
+          <div className="profile-avatar-picker__grid">
+            {heroes.map((h) => (
+              <button
+                key={h.uid}
+                type="button"
+              className={`profile-avatar-picker__slot ${activeAvatarId === h.templateId ? 'profile-avatar-picker__slot--active' : ''}`}
+              disabled={avatarBusy}
+              onClick={() => pickAvatar(h.templateId)}
+              title={h.name}
+            >
+              <img src={heroCodexPortraitSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="profile-rok-menu">
+        {profileMenu.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            className="profile-rok-menu-row"
+            onClick={() => (item.action ? item.action() : scrollToAnchor(item.anchor))}
+          >
+            <span className="profile-rok-menu-icon">{item.icon}</span>
+            <span className="profile-rok-menu-text">
+              <span className="profile-rok-menu-label">{t(`profile.menu.${item.id}`)}</span>
+              <span className="profile-rok-menu-sub">
+                {t(`profile.menu.${item.id}Sub`, item.id === 'friends' ? { count: referralCount } : undefined)}
+              </span>
+            </span>
+            <span className="profile-rok-menu-chevron">›</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="power-breakdown-card profile-rok-panel">
+        <div className="power-breakdown-total">
+          <span className="power-breakdown-icon">⚡</span>
+          <div>
+            <p className="power-breakdown-val">{fmt(totalPower)}</p>
+            <p className="power-breakdown-label">{t('profile.powerBreakdown')}</p>
+          </div>
+        </div>
+        <div className="power-breakdown-bars">
+          {[
+            { key:'heroes', val: power, max: totalPower, color:'#e8b94d' },
+            { key:'equipment', val: equipPower, max: totalPower, color:'#5aa7e0' },
+          ].map(row => (
+            <div key={row.key} className="power-breakdown-row">
+              <span className="power-breakdown-row-label">{t(`profile.${row.key}`)}</span>
+              <div className="power-breakdown-row-track">
+                <div className="power-breakdown-row-fill"
+                  style={{ width:`${row.max>0?Math.round(row.val/row.max*100):0}%`, background:row.color }} />
+              </div>
+              <span className="power-breakdown-row-val">{fmt(row.val)}</span>
+            </div>
+          ))}
+        </div>
+        {vip?.bonusIncome > 0 && (
+          <div className="profile-rok-vip-bonuses">
+            <span>{t('profile.incomeBonus', { pct: Math.round(vip.bonusIncome * 100) })}</span>
+            <span>{t('profile.combatBonus', { pct: Math.round(vip.bonusCombat * 100) })}</span>
+          </div>
+        )}
+      </div>
+
+      <h3 className="section-title">{t('profile.equipSection')}</h3>
+      <div className="profile-equip-grid">
+        {EQUIP_SLOTS.map(slot => {
+          const item = equipped[slot];
+          const meta = EQUIP_META[slot];
+          return (
+            <div key={slot} className={`profile-slot ${item ? 'profile-slot-filled profile-slot-'+item.rarity : 'profile-slot-empty'}`}>
+              <span className="profile-slot-icon">{item ? meta.icon : '➕'}</span>
+              {item ? (
+                <>
+                  <p className="profile-slot-name">{item.name}</p>
+                  <p className="profile-slot-bonus">
+                    {Object.entries(item.bonus).map(([k,v])=>`+${v} ${k.toUpperCase()}`).join(' ')}
+                  </p>
+                </>
+              ) : (
+                <p className="profile-slot-empty-label">{meta.name}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {Object.values(equipBonus).some(v=>v>0) && (
+        <div className="profile-equip-bonus">
+          <p className="profile-equip-bonus-title">{t('profile.equipBonusTitle')}</p>
+          <div className="profile-bonus-row">
+            {Object.entries(equipBonus).filter(([,v])=>v>0).map(([k,v])=>(
+              <span key={k} className="profile-bonus-chip">+{v} {k.toUpperCase()}</span>
+            ))}
+          </div>
+        </div>
+      )}
+      {Object.values(equipSpecials || {}).some(v => v > 0) && (
+        <div className="profile-equip-bonus profile-equip-bonus--special">
+          <p className="profile-equip-bonus-title">{t('profile.equipSpecialTitle')}</p>
+          <div className="profile-bonus-row">
+            {Object.entries(equipSpecials).filter(([,v]) => v > 0).map(([k, v]) => (
+              <span key={k} className="profile-bonus-chip profile-bonus-chip--legend">+{Math.round(v * 100)}% {SPECIAL_LABELS[k]}</span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <h3 className="section-title">{t('profile.castleBonuses')}</h3>
+      <div className="castle-bonus-list">
+        {castleBonuses.map(b => (
+          <div key={b.key} className="castle-bonus-row">
+            <span className="castle-bonus-icon">{b.icon}</span>
+            <div className="castle-bonus-info">
+              <p className="castle-bonus-name">
+                {t(`profile.buildings.${b.key}`)} <span className="castle-bonus-lvl">ур.{b.lvl}</span>
+              </p>
+              <p className="castle-bonus-text">{t(`profile.buildingBonus.${b.key}`, b.params)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* 🔧 Временная кнопка для теста — потом можно удалить этот блок */}
+      <button
+        className="btn btn-ghost"
+        style={{ marginTop: 10, fontSize: 11, opacity: 0.6 }}
+        onClick={async () => {
+          try {
+            const data = await api('/api/debug/give-resources', { userId, crystals: 1000000 });
+            onUserUpdate(data.user);
+          } catch (e) { window.alert('Ошибка: ' + e.message); }
+        }}
+      >
+        🔧 [Тест] +1 000 000 💎 алмазов
+      </button>
+
+      <Web3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} />
+
+      <div id="profile-rank-chests">
+        <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
+      </div>
+
+      <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
+      <InviteFriendSection userId={userId} referralCount={referralCount} />
+    </div>
+  );
+}
+
+// ── Кузница / крафт ──────────────────────────────────────────
+function ForgeTab({ resources, inventory, equipped, recipes, onCraft, onEquip, onUnequip, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, embedded = false }) {
+  const [filterSlot, setFilterSlot] = useState('all');
+  const [craftMsg,   setCraftMsg]   = useState('');
+  const [subTab, setSubTab]         = useState('gear'); // 'gear' | 'amulets'
+  const slots = ['all', ...EQUIP_SLOTS];
+
+  const maxHeroLevel = heroes && heroes.length ? Math.max(...heroes.map(h => h.level)) : 1;
+  const discount = Math.min(0.6, (kuznitsaLevel || 1) * 0.04); // -4% за уровень, максимум -60%
+  const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
+  const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
+
+  function discountedCost(cost) {
+    const out = {};
+    Object.entries(cost).forEach(([k, v]) => { out[k] = Math.round(v * (1 - discount)); });
+    return out;
+  }
+
+  function canAfford(cost) {
+    const dcost = discountedCost(cost);
+    return !findMissingSpendableResource(resources, dcost);
+  }
+
+  async function handleCraft(recipe) {
+    if (maxHeroLevel < recipe.reqLevel) { setCraftMsg(`Нужен герой ${recipe.reqLevel} уровня!`); setTimeout(()=>setCraftMsg(''),2500); return; }
+    const dcost = discountedCost(recipe.cost);
+    if (!canAfford(recipe.cost)) {
+      setCraftMsg(insufficientResourcesMessage(resources, dcost));
+      setTimeout(()=>setCraftMsg(''),2500);
+      return;
+    }
+    try {
+      await onCraft(recipe);
+      setCraftMsg(`✅ Скрафтовано: ${recipe.name}`);
+    } catch (e) {
+      setCraftMsg(e.message || 'Ошибка крафта');
+    }
+    setTimeout(()=>setCraftMsg(''),2500);
+  }
+
+  const body = (
+    <>
+      {!embedded && (
+        <TabTitleRow titleImg={TAB_ICONS.forge} title="Кузница" helpId="tabs.forge" />
+      )}
+
+      <div className="castle-inner-tabs" style={{ marginBottom: 12 }}>
+        <button type="button" className={`cit-btn ${subTab === 'gear' ? 'cit-active' : ''}`} onClick={() => setSubTab('gear')}>⚔️ Снаряжение</button>
+        <button type="button" className={`cit-btn ${subTab === 'amulets' ? 'cit-active' : ''}`} onClick={() => setSubTab('amulets')}>🔺 Амулеты</button>
+      </div>
+
+      {subTab === 'amulets' ? (
+        <AmuletsSection userId={userId} resources={resources} onUserUpdate={onUserUpdate} lordLevel={lordLevel} />
+      ) : (
+      <>
+      {discount > 0 && (
+        <div className="forge-discount-banner">
+          🏗️ Кузница ур.{kuznitsaLevel}: скидка на крафт −{Math.round(discount * 100)}%
+        </div>
+      )}
+
+      <div className="forge-filter">
+        {slots.map(s => (
+          <button key={s} type="button" className={`cdx-filter-btn forge-filter-btn ${filterSlot === s ? 'cdx-filter-active' : ''}`}
+            onClick={() => setFilterSlot(s)}>
+            {s === 'all' ? 'Все' : (
+              <>
+                <span className="forge-filter-btn__icon">{EQUIP_META[s].icon}</span>
+                <span>{EQUIP_META[s].name}</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {craftMsg && <p className="forge-msg">{craftMsg}</p>}
+
+      {Object.values(equipped).some(Boolean) && (
+        <div className="forge-equipped-bar">
+          <span className="forge-eq-label">📦 Одето:</span>
+          {EQUIP_SLOTS.map(slot => equipped[slot] && (
+            <button key={slot} type="button" className="forge-equipped-chip" onClick={() => onUnequip(slot)}>
+              {EQUIP_META[slot].icon} {equipped[slot].name} ✕
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={`forge-list ${embedded ? 'forge-list--room' : ''}`}>
+        {!recipesFiltered.length && (
+          <p className="forge-msg">Загрузка каталога снаряжения…</p>
+        )}
+        {recipesFiltered.map(recipe => {
+          const owned      = inventory.find(i=>i.id===recipe.id);
+          const levelLocked = maxHeroLevel < recipe.reqLevel;
+          const affordable = canAfford(recipe.cost);
+          const isEquipped = equipped[recipe.slot]?.id === recipe.id;
+          const dcost      = discountedCost(recipe.cost);
+          const imgSrc = equipImageSrc(recipe);
+
+          return (
+            <div key={recipe.id} className={`forge-card forge-card-${recipe.rarity} ${levelLocked?'forge-card-level-locked':''}`}>
+              <div className="forge-card-thumb">
+                <EquipSprite
+                  src={imgSrc}
+                  className="forge-card-img"
+                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
+                />
+                <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
+              </div>
+              <div className="forge-card-left">
+                <div>
+                  <p className="forge-card-name">{recipe.name}</p>
+                  <p className="forge-card-rarity" style={{color:RARITY_CRAFT[recipe.rarity].color}}>
+                    {RARITY_CRAFT[recipe.rarity].label} · Ур.{recipe.reqLevel}+
+                  </p>
+                  <p className="forge-card-bonus">
+                    {Object.entries(recipe.bonus).map(([k,v])=>`+${v} ${k.toUpperCase()}`).join('  ')}
+                  </p>
+                  {recipe.special && (
+                    <p className="forge-card-special">✦ {formatEquipSpecial(recipe.special)}</p>
+                  )}
+                  {levelLocked ? (
+                    <p className="forge-card-locked-msg">🔒 Нужен герой {recipe.reqLevel} уровня (сейчас макс. {maxHeroLevel})</p>
+                  ) : (
+                    <p className="forge-card-cost">
+                      {Object.entries(dcost).map(([k,v])=>{
+                        const icons={wood:'🪵',stone:'🪨',gold:'🪙',crystals:'💎 Алм.'};
+                        const has = (resources[k]||0) >= v;
+                        const orig = recipe.cost[k];
+                        return (
+                          <span key={k} style={{color:has?'#6fcf97':'#e05555'}}>
+                            {icons[k]}{v}{discount>0 && orig!==v ? <s style={{opacity:0.5,marginLeft:2}}>{orig}</s> : null}{' '}
+                          </span>
+                        );
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="forge-card-actions">
+                {isEquipped ? (
+                  <button className="btn-tiny forge-btn-unequip" onClick={()=>onUnequip(recipe.slot)}>Снять</button>
+                ) : owned ? (
+                  <button className="btn-tiny" onClick={()=>onEquip(recipe)}>Надеть</button>
+                ) : (
+                  <button type="button" className={`btn-tiny ${affordable && !levelLocked ? '' : 'forge-btn-locked'}`}
+                    onClick={() => handleCraft(recipe)}>
+                    {levelLocked ? 'Закрыто' : affordable ? 'Скрафтовать' : 'Нет ресурсов'}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      </>
+      )}
+    </>
+  );
+
+  if (embedded) return body;
+  return <div className="tab-content">{body}</div>;
+}
 function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onExpand, equipmentCatalog }) {
   const [selected, setSelected] = useState(null);
   const slots = filterBackpackGearGrid(backpackGrid);
@@ -3696,1260 +4637,118 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, resources, onE
 // ============================================================
 //  СУНДУК — открытие сундуков, добытых в боях
 // ============================================================
-const CHEST_TAB_TYPES = [
-  { id: 'wood', icon: '🪵', img: CHEST_ICON_PATHS.wood, desc: 'За победы на этажах и волны монстров' },
-  { id: 'iron', icon: '⚙️', img: CHEST_ICON_PATHS.iron, desc: 'За первое прохождение каждого 5-го этажа' },
-  { id: 'gold', icon: '👑', img: CHEST_ICON_PATHS.gold, desc: 'За победу над боссом (каждый 10-й этаж)' },
-];
 
-const CHEST_REWARD_META = [
-  { key: 'gold', icon: '🪙', label: 'Золото' },
-  { key: 'wood', icon: '🪵', label: 'Дерево' },
-  { key: 'stone', icon: '🪨', label: 'Камень' },
-  { key: 'crystals', icon: '💎', label: 'Алмазы' },
-  { key: 'heroDust', icon: '🧪', label: 'Пыль героев' },
-  { key: 'summonCards', icon: '🎴', label: 'Карты призыва' },
-];
-
-function ChestRewardModal({ result, onClose }) {
-  const rewards = CHEST_REWARD_META.filter((m) => (result.rewards[m.key] || 0) > 0);
+function ChestVaultItem({ type, meta, count, busy, isOpening, onOpen, onOpenAll }) {
+  const canOpen = count > 0 && !busy;
   return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet chest-reward-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <div className="chest-reward-burst" aria-hidden>🎁</div>
-        <h3 className="chest-reward-title">
-          {result.chestName}{result.opened > 1 ? ` ×${result.opened}` : ''}
-        </h3>
-        <div className="chest-reward-list">
-          {rewards.map((m, i) => (
-            <div key={m.key} className="chest-reward-row" style={{ '--reveal-delay': `${i * 0.12}s` }}>
-              <span className="chest-reward-row__icon">{m.icon}</span>
-              <span className="chest-reward-row__label">{m.label}</span>
-              <b className="chest-reward-row__val">+{fmt(result.rewards[m.key])}</b>
-            </div>
-          ))}
-        </div>
-        <button type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>
-          Забрать
+    <div className={`chest-vault-item chest-vault-item--${type.id} ${count > 0 ? 'chest-vault-item--ready' : 'chest-vault-item--empty'} ${isOpening ? 'chest-vault-item--opening' : ''}`}>
+      <button
+        type="button"
+        className="chest-vault-item__hit"
+        onClick={canOpen && !isOpening ? onOpen : undefined}
+        disabled={!canOpen || isOpening}
+        aria-label={`${meta.name || type.id}, ${count} шт.`}
+      >
+        <span className="chest-vault-item__glow" aria-hidden />
+        <span className="chest-vault-item__coins" aria-hidden />
+        <span className="chest-vault-item__sprite">
+          <img src={type.img} alt="" className="chest-vault-item__img chest-vault-item__img--closed" />
+          <img src={type.imgOpen || type.img} alt="" className="chest-vault-item__img chest-vault-item__img--open" />
+          <span className="chest-vault-item__sparkles" aria-hidden />
+        </span>
+        {count > 0 && <span className="chest-vault-item__count">×{count}</span>}
+      </button>
+      <p className="chest-vault-item__name">
+        {meta.name || type.id}
+        <InfoTip helpId={`chest.${type.id}`} title={meta.name || type.id} />
+      </p>
+      <p className="chest-vault-item__desc">{type.desc}</p>
+      {count > 1 && (
+        <button
+          type="button"
+          className="chest-vault-item__open-all"
+          disabled={busy || isOpening}
+          onClick={onOpenAll}
+        >
+          Открыть ×{Math.min(count, 10)}
         </button>
-      </div>
+      )}
     </div>
   );
 }
 
 function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
   const [openResult, setOpenResult] = useState(null);
+  const [openedChestImg, setOpenedChestImg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [openingId, setOpeningId] = useState(null);
 
   const counts = {};
   for (const t of CHEST_TAB_TYPES) counts[t.id] = backpackItems?.[`chest:${t.id}`] || 0;
   const totalChests = Object.values(counts).reduce((s, v) => s + v, 0);
 
-  async function openChest(chestId, count) {
+  async function openChest(chestId, count, chestImg) {
     if (busy) return;
+    setOpeningId(chestId);
     setBusy(true);
+    await new Promise((r) => setTimeout(r, 720));
     try {
       const data = await api('/api/chest/open', { userId, chestId, count });
       onUserUpdate(data.user);
+      setOpenedChestImg(chestImg || CHEST_ICON_PATHS[chestId] || null);
       setOpenResult(data);
     } catch (e) { onError(e); }
+    setOpeningId(null);
     setBusy(false);
   }
 
   return (
     <div className="tab-content chest-tab">
-      <TabTitleRow titleImg={TAB_ICONS.shop} title="Сундук" helpId="tabs.chest" />
+      <div className="chest-vault-screen">
+        <header className="chest-vault-screen__head">
+          <TabTitleRow titleImg={TAB_ICONS.shop} title="Сокровищница" helpId="tabs.chest" />
+          <p className="chest-vault-screen__total">
+            {totalChests > 0 ? `Сундуков: ${totalChests}` : 'Пока пусто — побеждай на Арене'}
+          </p>
+        </header>
 
-      {totalChests === 0 && (
-        <div className="chest-empty">
-          <span className="chest-empty__icon-wrap">
-            <NavIcon src={CHEST_ICON_PATHS.wood} alt="" className="chest-empty__icon-img" />
-          </span>
-          <p className="chest-empty__title">Пока пусто</p>
-          <p className="chest-empty__text">
+        <div className="chest-vault-screen__stage">
+          {CHEST_TAB_TYPES.map((t) => {
+            const meta = CHEST_META[t.id] || {};
+            const count = counts[t.id];
+            return (
+              <ChestVaultItem
+                key={t.id}
+                type={t}
+                meta={meta}
+                count={count}
+                busy={busy}
+                isOpening={openingId === t.id}
+                onOpen={() => openChest(t.id, 1, t.imgOpen || t.img)}
+                onOpenAll={() => openChest(t.id, Math.min(count, 10), t.imgOpen || t.img)}
+              />
+            );
+          })}
+        </div>
+
+        {totalChests === 0 && (
+          <p className="chest-vault-screen__hint">
             Сундуки выпадают за победы на этажах Арены.<br />
             Первое прохождение этажа — гарантированный сундук!
           </p>
-        </div>
-      )}
-
-      <div className="chest-list">
-        {CHEST_TAB_TYPES.map((t) => {
-          const meta = CHEST_META[t.id] || {};
-          const count = counts[t.id];
-          return (
-            <div key={t.id} className={`chest-card chest-card--${t.id} ${count === 0 ? 'chest-card--empty' : ''}`}>
-              <span className="chest-card__icon">
-                {t.img ? (
-                  <NavIcon src={t.img} alt="" className="chest-card__icon-img" />
-                ) : (
-                  t.icon
-                )}
-              </span>
-              <div className="chest-card__info">
-                <p className="chest-card__name">
-                  {meta.name || t.id}
-                  <InfoTip helpId={`chest.${t.id}`} title={meta.name || t.id} />
-                </p>
-                <p className="chest-card__desc">{t.desc}</p>
-              </div>
-              <div className="chest-card__actions">
-                <span className="chest-card__count">×{count}</span>
-                <button
-                  type="button" className="btn-tiny chest-card__open"
-                  disabled={count === 0 || busy}
-                  onClick={() => openChest(t.id, 1)}
-                >
-                  Открыть
-                </button>
-                {count > 1 && (
-                  <button
-                    type="button" className="btn-tiny chest-card__open-all"
-                    disabled={busy}
-                    onClick={() => openChest(t.id, Math.min(count, 10))}
-                  >
-                    ×{Math.min(count, 10)}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {openResult && <ChestRewardModal result={openResult} onClose={() => setOpenResult(null)} />}
-    </div>
-  );
-}
-
-function BackpackModal({ backpack, onClose, onDestroy }) {
-  const entries = Object.entries(backpack || {}).filter(([, count]) => count > 0);
-  const slotsUsed = entries.length;
-
-  return (
-    <div className="help-modal-overlay" onClick={onClose}>
-      <div className="help-modal" style={{maxWidth:380, maxHeight:'80vh', overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
-        <button className="help-modal-close" onClick={onClose}>✕</button>
-        <h3 className="help-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          🃏 Карты героев
-          <InfoTip helpId="hero.cards" title="Карты героев" />
-        </h3>
-        <p className="amulet-slots-count">Дубликаты для слияния: {slotsUsed}</p>
-
-        {entries.length === 0 && <p className="empty-text">Нет карт — дубликаты героев появятся после призыва</p>}
-
-        <div className="backpack-list">
-          {entries.map(([tid, count]) => {
-            const catalogHero = HEROES_CATALOG.find(c => c.templateId === tid);
-            const local = HERO_LOCAL[tid] || {};
-            const canDestroy = catalogHero && catalogHero.rarity !== 'gold' && catalogHero.rarity !== 'legendary';
-            return (
-              <div key={tid} className="backpack-row">
-                <div className="backpack-row-img">
-                  {local.portrait ? <img src={local.portrait} alt="" /> : <span>⚔️</span>}
-                </div>
-                <div className="backpack-row-info">
-                  <p className="backpack-row-name">{catalogHero?.name || tid}</p>
-                  <p className="backpack-row-count">×{count} карт</p>
-                </div>
-                {canDestroy ? (
-                  <button className="btn-tiny" onClick={() => onDestroy(tid, 1)}>Разрушить (+15🧪)</button>
-                ) : (
-                  <span className="backpack-locked-tag">только слияние</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CodexHeroSlotLocked({ hero }) {
-  const frameClass = catalogCodexFrameClass(hero);
-  return (
-    <div className={`codex-hero-slot codex-hero-slot--locked codex-hero-slot--${frameClass}`} aria-hidden>
-      <div className="codex-hero-slot__frame-wrap">
-        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
-        <div className="codex-hero-slot__portrait codex-hero-slot__portrait--silhouette">
-          <span className="codex-hero-slot__unknown">???</span>
-        </div>
-        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
-      </div>
-      <div className="codex-hero-slot__footer">
-        <span className="codex-hero-slot__name">Не открыт</span>
-      </div>
-    </div>
-  );
-}
-
-function CodexHeroSlot({ hero, onClick, selected, disabled }) {
-  const local = HERO_LOCAL[hero.templateId] || {};
-  const portrait = heroCodexPortraitSrc(hero);
-  const frameClass = heroCodexFrameClass(hero);
-
-  return (
-    <button
-      type="button"
-      className={[
-        'codex-hero-slot',
-        `codex-hero-slot--${frameClass}`,
-        selected ? 'codex-hero-slot--selected' : '',
-        disabled ? 'codex-hero-slot--disabled' : '',
-      ].filter(Boolean).join(' ')}
-      onClick={disabled ? undefined : onClick}
-      disabled={disabled}
-    >
-      <div className="codex-hero-slot__frame-wrap">
-        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
-        <div className="codex-hero-slot__portrait">
-          {local.element && <span className="codex-hero-slot__element">{local.element}</span>}
-          <img
-            src={portrait}
-            alt={hero.name}
-            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-          />
-        </div>
-        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
-      </div>
-      <div className="codex-hero-slot__footer">
-        <span className="codex-hero-slot__lvl">{hero.level}</span>
-        <span className="codex-hero-slot__name">{hero.name}</span>
-        <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-      </div>
-    </button>
-  );
-}
-
-function HeroesTab({ heroes, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources, tutorialPickHero = false }) {
-  const [active, setActive] = useState(null);
-  const [previewHero, setPreviewHero] = useState(null);
-  const [showBackpack, setShowBackpack] = useState(false);
-  const ownedByTemplate = useMemo(() => {
-    const map = new Map();
-    (heroes || []).forEach((h) => map.set(h.templateId, h));
-    return map;
-  }, [heroes]);
-  const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
-  const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
-  const hero = heroes.find(h => h.uid === active);
-  const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
-  const portrait = hero ? heroCodexPortraitSrc(hero) : null;
-  const skills = local.skills || (hero ? hero.skills : []);
-  const starRarity2 = { 5:'legendary', 4:'epic', 3:'rare', 2:'common' };
-  const rarity = hero ? (local.rarity || starRarity2[hero.maxStars] || 'common') : 'common';
-
-  useEffect(() => {
-    if (tutorialPickHero && heroes.length && !active) {
-      setActive(heroes[0].uid);
-    }
-  }, [tutorialPickHero, heroes, active]);
-
-  if (hero) {
-    return (
-      <div className="tab-content tab-content--hero-detail">
-        <div className="hero-detail">
-          <button className="back-btn" onClick={() => setActive(null)}>‹ К кодексу</button>
-
-          {/* ── Большой портрет + базовая инфо ── */}
-          <div className={`hero-detail-banner hero-detail-${rarity}`}>
-            <div className="hero-detail-portrait">
-              <img
-                src={portrait}
-                alt={hero.name}
-                onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-              />
-            </div>
-            <div className="hero-detail-meta">
-              <div className="hero-detail-badges">
-                {local.element && (
-                  <span className="hero-badge hero-badge-element">{local.element} {local.elementLabel}</span>
-                )}
-                {local.role && (
-                  <span className="hero-badge hero-badge-role">{local.role}</span>
-                )}
-              </div>
-              <h3 className="hero-detail-name">{hero.name}</h3>
-              <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-              <p className="hero-detail-lvl">Уровень {hero.level} / 50</p>
-              <div className="hero-hp-bar-row">
-                <span>HP</span>
-                <div className="hp-bar-track">
-                  <div className="hp-bar-fill" style={{ width: `${Math.max(0,(hero.hp ?? hero.maxHp)/hero.maxHp*100)}%` }} />
-                </div>
-                <span>{hero.hp ?? hero.maxHp}/{hero.maxHp}</span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-gold"
-            data-tutorial="hero-levelup"
-            onClick={() => onLevelUp(hero.uid)}
-            disabled={hero.level >= 50}
-          >
-            {hero.level >= 50 ? 'Максимальный уровень' : `Повысить уровень (Ур. ${hero.level} → ${hero.level + 1})`}
-          </button>
-
-          {/* ── Звёзды за Пыль Героев (дубликаты больше не сливаются автоматически) ── */}
-          <h4 className="section-title">⭐ Звёзды</h4>
-          <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
-            backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
-
-          {/* ── Характеристики с полосками ── */}
-          <h4 className="section-title">Характеристики</h4>
-          <div className="stats-bars">
-            <StatBar label="СИЛ" statKey="str" value={hero.stats?.str ?? (baseStats?.str ?? 0)} max={STAT_MAX.str} color={STAT_COLOR.str} />
-            <StatBar label="ИНТ" statKey="int" value={hero.stats?.int ?? (baseStats?.int ?? 0)} max={STAT_MAX.int} color={STAT_COLOR.int} />
-            <StatBar label="ВЫН" statKey="sta" value={hero.stats?.sta ?? (baseStats?.sta ?? 0)} max={STAT_MAX.sta} color={STAT_COLOR.sta} />
-            <StatBar label="ЛВК" statKey="agi" value={hero.stats?.agi ?? (baseStats?.agi ?? 0)} max={STAT_MAX.agi} color={STAT_COLOR.agi} />
-            <StatBar label="ТЧН" statKey="acc" value={hero.stats?.acc ?? (baseStats?.acc ?? 0)} max={STAT_MAX.acc} color={STAT_COLOR.acc} />
-          </div>
-
-          {/* ── Экспертиза: очки поверх уровня, распределяются вручную ── */}
-          <h4 className="section-title">🎓 Экспертиза</h4>
-          <ExpertiseSection hero={hero} onAllocate={onAllocateExpertise} onReset={onResetExpertise} />
-
-          {/* ── Навыки ── */}
-          <h4 className="section-title">Навыки</h4>
-          <div className="skills-list">
-            {skills.map(s => {
-              const locked = hero.level < s.unlockLevel;
-              return (
-                <div key={s.slot} className={`skill-card ${locked ? 'skill-card-locked' : ''}`}>
-                  <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
-                  <div className="skill-card-info">
-                    <p className="skill-name">{s.name}</p>
-                    <p className="skill-sub">
-                      {locked ? `🔒 Откроется на ${s.unlockLevel} уровне` : s.desc}
-                    </p>
-                  </div>
-                  {!locked && (
-                    <button className="btn btn-small" onClick={() => onSkillUp(hero.uid, s.slot)}>
-                      Ур.{s.level ?? 0}+
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="heroes-codex-screen">
-      <div className="heroes-codex-screen__book">
-        <header className="heroes-codex-screen__header">
-          <h1 className="heroes-codex-screen__title">Герои</h1>
-          <div className="heroes-codex-screen__actions">
-            <HelpButton helpId="tabs.heroes" title="Прокачка героя" />
-            <button
-              type="button"
-              className="heroes-codex-screen__backpack"
-              onClick={() => setShowBackpack(true)}
-            >
-              🃏 {cardSlotsUsed} карт
-            </button>
-          </div>
-        </header>
-        {showBackpack && (
-          <BackpackModal
-            backpack={cardBackpack}
-            onClose={() => setShowBackpack(false)}
-            onDestroy={onDestroy}
-          />
-        )}
-        <div className="codex-wrap heroes-codex-screen__catalog">
-          <p className="codex-count">{heroes.length} / {HEROES_CATALOG.length} героев</p>
-          <div className="codex-grid">
-          {HEROES_CATALOG.map((catalogHero) => {
-            const owned = ownedByTemplate.get(catalogHero.templateId);
-            return (
-              <CodexCard
-                key={catalogHero.id}
-                hero={owned ? ownedHeroForCodex(owned) : catalogHero}
-                locked={!owned}
-                onClick={() => {
-                  if (owned) setActive(owned.uid);
-                  else setPreviewHero(catalogHero);
-                }}
-              />
-            );
-          })}
-          </div>
-        </div>
-        {previewHero && createPortal(
-          <CodexDetail hero={previewHero} owned={false} onClose={() => setPreviewHero(null)} />,
-          document.body
         )}
       </div>
-    </div>
-  );
-}
 
-// ============================================================
-//  АРЕНА — BattleScene (3×3, спрайты без чёрного фона)
-// ============================================================
-function BattleAnimationView(props) {
-  return (
-    <BattleScene
-      {...props}
-      heroesCatalog={HEROES_CATALOG}
-      heroAssets={HERO_LOCAL}
-      fmt={fmt}
-    />
-  );
-}
-
-function WavesResultView({ result, onDone }) {
-  return (
-    <div className="battle-result battle-result--immersive">
-      <div className="waves-result-sheet">
-        <h2 className="waves-result-title">🌊 Волны боя</h2>
-        <p className="waves-result-count">Пройдено волн: <b>{result.wavesWon}</b> / {result.maxWaves}</p>
-
-        <div className="waves-result-list">
-          {result.waves.map(w => (
-            <div key={w.waveNum} className={`waves-result-row ${w.winner==='A' ? 'waves-row-win' : 'waves-row-lose'}`}>
-              <span>Волна {w.waveNum}</span>
-              <span>{w.winner==='A' ? '✅ Пройдена' : '❌ Провалена'}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="waves-result-reward">
-          <p className="waves-result-reward-title">Награда:</p>
-          <p>🪙 {fmt(result.reward.gold)} 🪵 {fmt(result.reward.wood)} 🪨 {fmt(result.reward.stone)}
-            {result.reward.crystals > 0 && <> 💎 {fmt(result.reward.crystals)}</>}
-          </p>
-          {result.chestDrop && (
-            <p className="battle-chest-drop">
-              🎁 {result.chestDrop.name}{result.chestDrop.count > 1 ? ` ×${result.chestDrop.count}` : ''} — открой во вкладке «Сундук»
-            </p>
-          )}
-        </div>
-
-        <button className="btn btn-gold" style={{width:'100%',marginTop:14}} onClick={onDone}>Продолжить</button>
-      </div>
-    </div>
-  );
-}
-
-function ArenaHeroPicker({ heroes, activeSquad, onSquadChange }) {
-  const [pickerSlot, setPickerSlot] = useState(null);
-  const selected = activeSquad.filter(Boolean);
-  const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
-
-  function closePicker() {
-    setPickerSlot(null);
-  }
-
-  function assignHero(heroUid) {
-    if (pickerSlot === null) return;
-    const next = [...activeSquad];
-    const prevIdx = next.indexOf(heroUid);
-    if (prevIdx >= 0 && prevIdx !== pickerSlot) next[prevIdx] = null;
-    next[pickerSlot] = heroUid;
-    onSquadChange(next);
-    closePicker();
-  }
-
-  function clearSlot() {
-    if (pickerSlot === null) return;
-    const next = [...activeSquad];
-    next[pickerSlot] = null;
-    onSquadChange(next);
-    closePicker();
-  }
-
-  const currentUid = pickerSlot !== null ? activeSquad[pickerSlot] : null;
-  const usedInOtherSlots = new Set(
-    activeSquad.filter((uid, i) => uid && i !== pickerSlot),
-  );
-
-  return (
-    <>
-      <div className="arena-hero-picker">
-        <div className="arena-hero-picker__head">
-          <span className="arena-hero-picker__title">Выберите отряд</span>
-          <span className="arena-hero-picker__count">{selected.length}/3</span>
-        </div>
-        <div className="arena-hero-picker__squad-frame">
-          <div className="arena-hero-picker__slots">
-            {[0, 1, 2].map((i) => {
-              const h = squadHeroes[i];
-              const local = h ? (HERO_LOCAL[h.templateId] || {}) : {};
-              const portrait = h ? heroCodexPortraitSrc(h) : null;
-              const frameClass = h ? heroCodexFrameClass(h) : null;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  data-tutorial={i === 0 ? 'squad-slot' : undefined}
-                  className={`arena-hero-picker__slot ${h ? `arena-hero-picker__slot--filled arena-hero-picker__slot--${frameClass || 'bronze'}` : ''}`}
-                  onClick={() => setPickerSlot(i)}
-                  aria-label={h ? `Сменить ${h.name}` : `Слот ${i + 1}, выбрать героя`}
-                >
-                  {h ? (
-                    <>
-                      <div className={`arena-hero-picker__portrait${frameClass ? ` arena-hero-picker__portrait--${frameClass}` : ''}`}>
-                        {local.element && (
-                          <span className="arena-hero-picker__element">{local.element}</span>
-                        )}
-                        <img
-                          src={portrait}
-                          alt={h.name}
-                          onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-                        />
-                      </div>
-                      <span className="arena-hero-picker__slot-lvl">Ур.{h.level}</span>
-                    </>
-                  ) : (
-                    <span className="arena-hero-picker__slot-empty">+</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <p className="arena-hero-picker__hint">Нажми на слот, чтобы выбрать героя</p>
-      </div>
-
-      {pickerSlot !== null && (
-        <div className="sheet-overlay" onClick={closePicker}>
-          <div className="sheet arena-hero-picker-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <div className="sheet-header">
-              <h3>{squadHeroes[pickerSlot] ? 'Сменить героя' : 'Выбрать героя'}</h3>
-            </div>
-            {squadHeroes[pickerSlot] && (
-              <button type="button" className="btn btn-ghost arena-hero-picker-sheet__clear" onClick={clearSlot}>
-                Убрать из отряда
-              </button>
-            )}
-            <div className="arena-hero-picker-sheet__grid">
-              {heroes.length === 0 && (
-                <p className="arena-hero-picker-sheet__empty">Призовите героев у Алтаря в Замке</p>
-              )}
-              {heroes.map((h) => (
-                <CodexHeroSlot
-                  key={h.uid}
-                  hero={h}
-                  selected={h.uid === currentUid}
-                  disabled={usedInOtherSlots.has(h.uid)}
-                  onClick={() => assignHero(h.uid)}
-                />
-              ))}
-            </div>
-            <button type="button" className="btn btn-ghost" onClick={closePicker}>Закрыть</button>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-// ============================================================
-//  АРЕНА — этажи монстров + выбор отряда
-// ============================================================
-const PVE_FLOOR_VISIBLE = 24;
-const BOSS_FLOOR_IMAGES = {
-  10: '/images/monsters/boss-floor-10.png',
-  20: '/images/monsters/boss-floor-20.png',
-  30: '/images/monsters/boss-floor-30.png',
-};
-
-function bossImageForFloor(floor) {
-  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
-  return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
-}
-
-function floorPreviewImage(floor) {
-  if (floor % 10 === 0) return bossImageForFloor(floor);
-  return '/images/ui/battle/tab-monsters.png';
-}
-
-function isLockedFloor(floor, maxUnlocked) {
-  return floor > maxUnlocked;
-}
-
-function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
-  const listRef = useRef(null);
-  const [passedExpanded, setPassedExpanded] = useState(false);
-  const passedFloor = pveTier || 0;
-  const maxUnlocked = passedFloor + 1;
-  const listStart = passedExpanded ? 1 : Math.max(1, maxUnlocked - 8);
-  const listEnd = Math.max(listStart + PVE_FLOOR_VISIBLE - 1, maxUnlocked + 12);
-  const floors = Array.from({ length: listEnd - listStart + 1 }, (_, i) => listStart + i);
-  const hasPassedBlock = passedFloor > 0 && !passedExpanded && listStart > 1;
-
-  useEffect(() => {
-    const root = listRef.current;
-    if (!root) return;
-    const targetFloor = selectedFloor || maxUnlocked;
-    const row = root.querySelector(`[data-floor="${targetFloor}"]`);
-    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedFloor, maxUnlocked]);
-
-  return (
-    <div className="monsters-floor-panel">
-      <div className="battle-floor-banner battle-floor-banner--monsters">
-        <span className="battle-floor-banner__icon-wrap">
-          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
-        </span>
-        <div className="battle-floor-banner__body">
-          <p className="battle-floor-banner__title">Пройдено: этаж {passedFloor}</p>
-          <p className="battle-floor-banner__sub">
-            Текущий: {maxUnlocked}{maxUnlocked % 10 === 0 ? ' 👹 Босс' : ''}
-          </p>
-        </div>
-      </div>
-
-      <div className="tower-floor-list monsters-floor-list" ref={listRef}>
-        {hasPassedBlock && (
-          <button
-            type="button"
-            className="monsters-floor-collapsed"
-            onClick={() => setPassedExpanded(true)}
-          >
-            <span className="monsters-floor-collapsed__label">Этажи 1–{passedFloor} ✓</span>
-            <span className="monsters-floor-collapsed__hint">Показать пройденные</span>
-          </button>
-        )}
-        {passedExpanded && passedFloor > 0 && (
-          <button
-            type="button"
-            className="monsters-floor-collapsed monsters-floor-collapsed--open"
-            onClick={() => setPassedExpanded(false)}
-          >
-            <span className="monsters-floor-collapsed__label">Свернуть этажи 1–{passedFloor}</span>
-          </button>
-        )}
-        {floors.map((floor) => {
-          const isDone = floor <= passedFloor;
-          const isCurrent = floor === maxUnlocked;
-          const isLocked = floor > maxUnlocked;
-          const isBoss = floor % 10 === 0;
-          const preview = floorPreviewImage(floor);
-          return (
-            <button
-              key={floor}
-              type="button"
-              data-floor={floor}
-              className={[
-                'tower-floor-row',
-                'monsters-floor-row',
-                isDone ? 'tower-floor-done' : '',
-                isCurrent ? 'tower-floor-next' : '',
-                isLocked ? 'tower-floor-locked' : '',
-                isBoss ? 'tower-floor-boss' : '',
-                selectedFloor === floor ? 'tower-floor-selected' : '',
-              ].filter(Boolean).join(' ')}
-              disabled={isLocked}
-              onClick={() => onSelectFloor(floor)}
-            >
-              <span className="monsters-floor-row__left">
-                <span className="monsters-floor-row__thumb">
-                  <img src={preview} alt="" onError={(e) => { e.target.src = '/images/ui/battle/tab-monsters.png'; }} />
-                  {isBoss && <span className="monsters-floor-row__boss-badge">Босс</span>}
-                </span>
-                <span className="tower-floor-num">
-                  Этаж {floor}
-                </span>
-              </span>
-              <span className="monsters-floor-row__status">
-                {isDone && <span className="tower-floor-tag">✓ пройден</span>}
-                {isCurrent && <span className="tower-floor-tag tower-floor-tag-next">▶ текущий</span>}
-                {isLocked && <span className="tower-floor-tag">🔒</span>}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function BattleTab({ heroes, userId, pveTier, onPve, onPvp, onWaves, battleResult, battleMeta, battleChestDrop, wavesResult, opponentName, onResetResult, onResetWaves, arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, activeSquad, onSquadChange, season, onUserUpdate }) {
-  const selected = activeSquad.filter(Boolean);
-  const [battleMode, setBattleMode] = useState('monsters');
-  const [focusTarget, setFocusTarget] = useState(null);
-  const [pvePreview, setPvePreview] = useState(null);
-  const [pvpPreview, setPvpPreview] = useState(null);
-  const passedFloor = pveTier || 0;
-  const maxUnlocked = passedFloor + 1;
-  const [selectedFloor, setSelectedFloor] = useState(maxUnlocked);
-
-  useEffect(() => {
-    if (battleMode === 'monsters') {
-      setSelectedFloor((prev) => (prev > maxUnlocked ? maxUnlocked : prev || maxUnlocked));
-    }
-  }, [battleMode, maxUnlocked]);
-
-  useEffect(() => {
-    if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
-    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
-      .then(setPvePreview)
-      .catch(() => setPvePreview(null));
-  }, [userId, battleResult, wavesResult, battleMode, selectedFloor]);
-
-  useEffect(() => {
-    if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
-    api(`/api/battle/pvp-preview/${userId}`)
-      .then(setPvpPreview)
-      .catch(() => setPvpPreview(null));
-  }, [userId, battleResult, wavesResult, battleMode]);
-
-  const enemyPreview = pvePreview?.enemies || [];
-  const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-
-  return (
-    <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.battle} title="Арена" helpId="tabs.arena" />
-
-      {!battleResult && !wavesResult ? (
-        <>
-          <div className="battle-mode-tabs">
-            <button
-              type="button"
-              className={`battle-mode-tab ${battleMode === 'monsters' ? 'battle-mode-tab--active' : ''}`}
-              onClick={() => setBattleMode('monsters')}
-            >
-              <span className="battle-mode-tab__icon-wrap">
-                <NavIcon src="/images/ui/battle/tab-monsters.png" alt="" />
-              </span>
-              <span className="battle-mode-tab__label">Монстры</span>
-              <span className="battle-mode-tab__sub">Этаж {maxUnlocked}</span>
-            </button>
-            <button
-              type="button"
-              className={`battle-mode-tab ${battleMode === 'pvp' ? 'battle-mode-tab--active' : ''}`}
-              onClick={() => setBattleMode('pvp')}
-            >
-              <span className="battle-mode-tab__icon-wrap">
-                <NavIcon src="/images/ui/hub/hub-arena.png" alt="" />
-              </span>
-              <span className="battle-mode-tab__label">Арена PvP</span>
-              <span className="battle-mode-tab__sub">Игроки</span>
-            </button>
-          </div>
-
-          <ArenaHeroPicker heroes={heroes} activeSquad={activeSquad} onSquadChange={onSquadChange} />
-
-          {battleMode === 'monsters' && (
-            <>
-              <MonstersFloorList
-                pveTier={pveTier}
-                selectedFloor={selectedFloor}
-                onSelectFloor={setSelectedFloor}
-              />
-
-              {selectedFloor && (
-                <div className="stage-card monsters-floor-detail" style={{ '--world-color': isBossFloor ? '#c0392b' : '#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
-                  <div className="stage-card-header">
-                    <h3 className="stage-card-name">
-                      Этаж {selectedFloor}{isBossFloor ? ' 👹 Супер-монстр' : ''}
-                    </h3>
-                    {isBossFloor && enemyPreview[0]?.image && (
-                      <div className="monsters-floor-detail__boss-preview">
-                        <img src={enemyPreview[0].image} alt={enemyPreview[0].name} />
-                      </div>
-                    )}
-                    <p className="stage-card-sub">
-                      {isLockedFloor(selectedFloor, maxUnlocked)
-                        ? 'Сначала пройди предыдущий этаж'
-                        : enemyPreview.length > 0
-                          ? `Противник: ${enemyPreview.map((e) => e.name).join(', ')}`
-                          : 'Выбери отряд и начни бой'}
-                    </p>
-                    {pvePreview?.floorReward && selectedFloor === maxUnlocked && (
-                      <p className="monsters-floor-reward">
-                        🎁 За первое прохождение: {pvePreview.floorReward.name}
-                      </p>
-                    )}
-                  </div>
-
-                  {selected.length > 0 && enemyPreview.length > 0 && (
-                    <div className="focus-target-row">
-                      <span className="focus-target-label">🎯 Фокус-цель:</span>
-                      <div className="focus-target-chips">
-                        <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
-                        {enemyPreview.map((e) => (
-                          <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                            onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="summon-buttons">
-                    <button
-                      type="button"
-                      className="btn btn-gold"
-                      data-tutorial="pve-fight"
-                      disabled={selected.length === 0 || selectedFloor > maxUnlocked || !pvePreview?.battleId}
-                      onClick={() => onPve(selected, focusTarget, selectedFloor, pvePreview.battleId)}
-                    >
-                      {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
-                    </button>
-                  </div>
-                  <button className="btn btn-ghost" style={{marginTop:8}} disabled={selected.length===0} onClick={() => onWaves(selected)}>
-                    🌊 Волны монстров — до поражения
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-
-          {battleMode === 'pvp' && (
-            <>
-              <PvpSeasonPanel season={season} userId={userId} fmt={fmt} onUserUpdate={onUserUpdate} compact />
-
-              {pvpPreview && (
-                <div className="pvp-opponent-card">
-                  <div className="pvp-opponent-card__head">
-                    <span className="pvp-opponent-card__badge">Соперник</span>
-                    <h3 className="pvp-opponent-card__name">{pvpPreview.opponentName}</h3>
-                  </div>
-                  <div className="pvp-opponent-card__power">
-                    <span>⚡</span>
-                    <b>{fmt(pvpPreview.power || 0)}</b>
-                    <small>мощь</small>
-                  </div>
-                  <div className="pvp-opponent-card__roster">
-                    {(pvpPreview.heroes || []).map((h, i) => (
-                      <div key={i} className="pvp-opponent-card__hero">
-                        {h.templateId ? (
-                          <img src={heroThumbSrc(h.templateId)} alt="" onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
-                        ) : (
-                          <span className="pvp-opponent-card__hero-ph">⚔️</span>
-                        )}
-                        <span className="pvp-opponent-card__hero-name">{h.name}</span>
-                        <span className="pvp-opponent-card__hero-lvl">Ур.{h.level || '?'}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {arenaEnergy !== undefined && (
-                <div className="arena-energy-row">
-                  <span className="arena-energy-label">⚡ Энергия арены: {arenaEnergy}/{arenaEnergyMax}</span>
-                  <InfoTip helpId="resources.energy" title="Энергия арены" />
-                  {arenaEnergy < arenaEnergyMax && msUntilNextArenaEnergy > 0 && (
-                    <span className="arena-energy-timer">+1 через {Math.ceil(msUntilNextArenaEnergy/60000)} мин</span>
-                  )}
-                </div>
-              )}
-              <div className="summon-buttons">
-                <button className="btn btn-red" disabled={selected.length===0 || arenaEnergy===0 || !pvpPreview?.pvpSessionId} onClick={() => onPvp(selected, pvpPreview.pvpSessionId)}>
-                  🏆 PvP: Арена {arenaEnergy===0 ? '(нет энергии)' : ''}
-                </button>
-              </div>
-            </>
-          )}
-        </>
-      ) : wavesResult ? (
-        <WavesResultView result={wavesResult} onDone={onResetWaves} />
-      ) : (
-        <BattleAnimationView
-          battleResult={battleResult}
-          battleMeta={battleMeta}
-          opponentName={opponentName}
-          onDone={onResetResult}
-          extraResultInfo={
-            <>
-              <p className="xp-gain-text">+25 опыта Лорда</p>
-              {battleChestDrop && (
-                <p className="battle-chest-drop">
-                  🎁 {battleChestDrop.name}{battleChestDrop.count > 1 ? ` ×${battleChestDrop.count}` : ''} — открой во вкладке «Сундук»
-                </p>
-              )}
-            </>
-          }
+      {openResult && (
+        <ChestRewardModal
+          result={openResult}
+          chestImg={openedChestImg}
+          onClose={() => { setOpenResult(null); setOpenedChestImg(null); }}
         />
       )}
     </div>
   );
 }
-
-// ============================================================
-//  РЕЙТИНГ И МАГАЗИН — заглушки
-// ============================================================
-// ============================================================
-//  КАРТА МИРА
-// ============================================================
-const WORLDS = [
-  {
-    id: 'forest', name: 'Зачарованный Лес', subtitle: 'Этажи 1–10',
-    bg: '/images/battle-bg/forest-arena-dark.jpg', icon: '🌲', color: '#3a8c4a', glow: 'rgba(45,150,60,0.7)',
-    bossName: 'Лесной Страж', bossIcon: '🐉',
-    stageNames: ['Лесная тропа','Дубовая роща','Грибная топь','Логово волков','Руины храма','Туманный перевал','Гнездо гарпий','Логово троллей','Чёрный бурелом','👹 Лесной Страж'],
-  },
-  {
-    id: 'desert', name: 'Пески Эрадона', subtitle: 'Этажи 11–20',
-    bg: '/images/battle-bg/desert-arena.jpg', icon: '🏜️', color: '#c4872a', glow: 'rgba(196,135,42,0.7)',
-    bossName: 'Владыка Песков', bossIcon: '🦂',
-    stageNames: ['Пустынный тракт','Дюны скорпионов','Оазис теней','Пирамиды смерти','Гробница фараона','Песчаный шторм','Лагерь мародёров','Арена Пустоши','Башня проклятых','🦂 Владыка Песков'],
-  },
-  {
-    id: 'winter', name: 'Ледяная Пещера', subtitle: 'Этажи 21–30',
-    bg: '/images/battle-bg/winter-arena.jpg', icon: '❄️', color: '#4ab0d4', glow: 'rgba(74,176,212,0.7)',
-    bossName: 'Ледяной Тиран', bossIcon: '🧊',
-    stageNames: ['Снежный перевал','Ледяные пещеры','Логово снежных волков','Замёрзшее озеро','Цитадель холода','Ледяная тюрьма','Дворец бурь','Гора Вечной Ночи','Трон Льда','🧊 Ледяной Тиран'],
-  },
-];
-
-function getStageEnemies(worldIdx, stageIdx) {
-  const base  = (worldIdx * 10 + stageIdx) * 1.6;
-  const isBoss = stageIdx === 9;
-  const mult  = isBoss ? 2.8 : 1;
-  const count = isBoss ? 3 : (stageIdx < 4 ? 1 : stageIdx < 7 ? 2 : 3);
-  return Array.from({ length: count }, (_, i) => ({
-    name: isBoss ? WORLDS[worldIdx].bossName : `Враг ${i+1}`,
-    stats: {
-      str: Math.round((12 + base * 2.5) * mult),
-      int: Math.round((8  + base * 1.8) * mult),
-      sta: Math.round((14 + base * 2.2) * mult),
-    },
-    maxHp: Math.round((600 + base * 120) * mult),
-  }));
-}
-
-// Позиции ступенек на пути (снизу вверх, зигзагом, как в референсе)
-const PATH_POSITIONS = [
-  { left: '50%', bottom: '8%' },
-  { left: '28%', bottom: '17%' },
-  { left: '68%', bottom: '26%' },
-  { left: '38%', bottom: '35%' },
-  { left: '62%', bottom: '43%' },
-  { left: '30%', bottom: '51%' },
-  { left: '58%', bottom: '59%' },
-  { left: '34%', bottom: '67%' },
-  { left: '64%', bottom: '74%' },
-  { left: '50%', bottom: '83%' },
-];
-
-function WorldDetail({ world, worldIdx, progress, onBattle, onBack, battleResult, battleMeta, onResetBattle }) {
-  const [selected, setSelected] = useState(null);
-
-  const unlocked = progress[world.id] ?? (worldIdx === 0 ? 0 : -1);
-  // unlocked = индекс последнего ОТКРЫТОГО уровня (-1 = мир закрыт, 0 = только 1й открыт, 9 = все)
-
-  const stageLabel = (i) => {
-    if (i === 9) return 'БОСС';
-    return `${worldIdx*10 + i + 1}`;
-  };
-
-  return (
-    <div className="world-screen" style={{ backgroundImage: `url(${world.bg})` }}>
-      <div className="world-overlay" />
-
-      {/* Кнопка назад */}
-      <button className="world-back-btn" onClick={onBack}>‹</button>
-
-      {/* Заголовок мира */}
-      <div className="world-title-banner">
-        <p className="world-title-sub">— Карта мира —</p>
-        <h2 className="world-title-name">{world.name}</h2>
-        <p className="world-title-sub">{world.subtitle}</p>
-      </div>
-
-      {/* Путь со ступеньками */}
-      <div className="world-path">
-        {PATH_POSITIONS.map((pos, i) => {
-          const isOpen   = i <= unlocked;
-          const isDone   = i < unlocked;
-          const isBoss   = i === 9;
-          const isActive = i === unlocked;
-          const isSel    = selected === i;
-
-          return (
-            <button
-              key={i}
-              className={[
-                'stage-node',
-                isBoss   ? 'stage-node-boss'   : '',
-                isOpen   ? 'stage-node-open'   : 'stage-node-locked',
-                isDone   ? 'stage-node-done'   : '',
-                isActive ? 'stage-node-active' : '',
-                isSel    ? 'stage-node-sel'    : '',
-              ].filter(Boolean).join(' ')}
-              style={{ left: pos.left, bottom: pos.bottom }}
-              disabled={!isOpen}
-              onClick={() => setSelected(isSel ? null : i)}
-            >
-              {isDone ? '✓' : isBoss ? world.bossIcon : stageLabel(i)}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Карточка выбранного уровня */}
-      {selected !== null && !battleResult && (
-        <div className="stage-card" style={{ '--world-color': world.color, '--world-glow': world.glow }}>
-          <div className="stage-card-header">
-            <h3 className="stage-card-name">{world.stageNames[selected]}</h3>
-            <p className="stage-card-sub">
-              {selected === 9 ? '⚠️ Босс-битва' : `Этаж ${worldIdx*10+selected+1}`}
-            </p>
-          </div>
-          <div className="stage-card-rewards">
-            <span>🪙 {120 + worldIdx*80 + selected*40}</span>
-            <span>💎 {selected === 9 ? 30 : 5 + worldIdx*3 + selected*2}</span>
-            {selected === 9 && <span className="stage-boss-reward">✨ Легендарная награда!</span>}
-          </div>
-          <button className="stage-fight-btn" onClick={() => onBattle(worldIdx, selected)}>
-            ⚔️ Сразиться
-          </button>
-        </div>
-      )}
-
-      {/* Результат боя */}
-      {battleResult && (
-        <div className="stage-result stage-result--battle">
-          <BattleAnimationView
-            battleResult={battleResult}
-            battleMeta={battleMeta}
-            onDone={onResetBattle}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ============================================================
-//  БАШНЯ — бесконечные этажи ПвЕ, отдельно от карты мира
-// ============================================================
-const TOWER_VISIBLE_RANGE = 15; // сколько этажей показываем за раз в ленте
-
-function TowerTab({ heroes, userId, towerFloor, onFight, towerResult, onResetResult }) {
-  const [selectedFloor, setSelectedFloor] = useState(null);
-  const [selectedHeroes, setSelectedHeroes] = useState([]);
-  const [focusTarget, setFocusTarget] = useState(null);
-  const [floorPreview, setFloorPreview] = useState(null);
-
-  useEffect(() => {
-    if (!userId || !selectedFloor || towerResult) {
-      setFloorPreview(null);
-      return;
-    }
-    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
-      .then(setFloorPreview)
-      .catch(() => setFloorPreview(null));
-  }, [userId, selectedFloor, towerResult]);
-
-  const enemyPreview = floorPreview?.enemies || [];
-
-  const maxUnlocked = towerFloor + 1; // следующий доступный этаж
-  const floors = Array.from({ length: Math.max(TOWER_VISIBLE_RANGE, maxUnlocked + 5) }, (_, i) => i + 1)
-    .slice(Math.max(0, maxUnlocked - 5), Math.max(0, maxUnlocked - 5) + TOWER_VISIBLE_RANGE);
-
-  function toggleHero(uid) {
-    setSelectedHeroes(prev => {
-      if (prev.includes(uid)) return prev.filter(u => u !== uid);
-      if (prev.length >= 3) return prev;
-      return [...prev, uid];
-    });
-  }
-
-  function openFloor(floor) {
-    if (floor > maxUnlocked) return;
-    setSelectedFloor(floor);
-    setSelectedHeroes([]);
-    setFocusTarget(null);
-  }
-
-  const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-
-  return (
-    <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.tower} title="Этажи" helpId="tabs.tower" />
-
-      <div className="battle-floor-banner battle-floor-banner--tower">
-        <span className="battle-floor-banner__icon-wrap">
-          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
-        </span>
-        <div className="battle-floor-banner__body">
-          <p className="battle-floor-banner__title">Рекорд: этаж {towerFloor}</p>
-          <p className="battle-floor-banner__sub">Следующий: {maxUnlocked} {maxUnlocked % 10 === 0 ? '(👹 Босс!)' : ''}</p>
-        </div>
-      </div>
-
-      {!towerResult ? (
-        <>
-          <div className="tower-floor-list">
-            {floors.map(floor => {
-              const isDone   = floor <= towerFloor;
-              const isNext   = floor === maxUnlocked;
-              const isLocked = floor > maxUnlocked;
-              const isBoss   = floor % 10 === 0;
-              return (
-                <button
-                  key={floor}
-                  className={[
-                    'tower-floor-row',
-                    isDone ? 'tower-floor-done' : '',
-                    isNext ? 'tower-floor-next' : '',
-                    isLocked ? 'tower-floor-locked' : '',
-                    isBoss ? 'tower-floor-boss' : '',
-                    selectedFloor===floor ? 'tower-floor-selected' : '',
-                  ].filter(Boolean).join(' ')}
-                  disabled={isLocked}
-                  onClick={() => openFloor(floor)}
-                >
-                  <span className="tower-floor-num">
-                    <span className="tower-floor-num__icon">
-                      <NavIcon className="nav-btn__icon-img--tiny" src={isBoss ? '/images/ui/battle/tab-monsters.png' : '/images/ui/battle/tab-floors.png'} alt="" />
-                    </span>
-                    Этаж {floor}
-                  </span>
-                  {isDone && <span className="tower-floor-tag">✓ пройден</span>}
-                  {isNext && <span className="tower-floor-tag tower-floor-tag-next">+💎 новый</span>}
-                  {isLocked && <span className="tower-floor-tag">🔒</span>}
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedFloor && (
-            <div className="stage-card" style={{ '--world-color': isBossFloor?'#c0392b':'#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
-              <div className="stage-card-header">
-                <h3 className="stage-card-name">Этаж {selectedFloor} {isBossFloor ? '👹 Босс' : ''}</h3>
-                <p className="stage-card-sub">Выбери до 3 героев</p>
-              </div>
-              <div className="heroes-grid heroes-grid--compact heroes-grid--picker" style={{maxHeight:'40vh',overflowY:'auto',marginBottom:10}}>
-                {heroes.map(h => (
-                  <HeroCard key={h.uid} hero={h} compact picker selected={selectedHeroes.includes(h.uid)} onClick={() => toggleHero(h.uid)} />
-                ))}
-              </div>
-              {selectedHeroes.length > 0 && enemyPreview.length > 0 && (
-                <div className="focus-target-row">
-                  <span className="focus-target-label">🎯 Фокус-цель:</span>
-                  <div className="focus-target-chips">
-                    <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
-                    {enemyPreview.map((e) => (
-                      <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                        onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {enemyPreview.length > 0 && (
-                <p className="altar-desc" style={{ marginBottom: 8 }}>
-                  Противник: {enemyPreview.map(e => e.name).join(', ')}
-                </p>
-              )}
-              <button className="stage-fight-btn" disabled={!selectedHeroes.length || !floorPreview?.battleId}
-                onClick={() => onFight(selectedFloor, selectedHeroes, focusTarget, floorPreview.battleId)}>
-                ⚔️ Сразиться
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        <BattleAnimationView
-          battleResult={towerResult.result}
-          battleMeta={towerResult.battleMeta}
-          onDone={() => { onResetResult(); setSelectedFloor(null); }}
-          extraResultInfo={
-            towerResult.result.winner==='A' ? (
-              <p className="xp-gain-text">
-                +{towerResult.reward.gold} 🪙 +{towerResult.reward.wood} 🪵 +{towerResult.reward.stone} 🪨
-                {towerResult.reward.crystals > 0 && <> +{towerResult.reward.crystals} 💎</>}
-                {towerResult.isNewFloor && <span style={{color:'#ff9d3d',display:'block',marginTop:4}}>✨ Новый этаж покорён!</span>}
-              </p>
-            ) : null
-          }
-        />
-      )}
-    </div>
-  );
-}
-
-function WorldMapTab({ mapProgress, onEnterWorld, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle }) {
-  const [openWorld, setOpenWorld] = useState(null);
-
-  if (openWorld !== null) {
-    return (
-      <WorldDetail
-        world={WORLDS[openWorld]}
-        worldIdx={openWorld}
-        progress={mapProgress}
-        onBattle={onBattle}
-        onBack={() => setOpenWorld(null)}
-        battleResult={mapBattleResult}
-        battleMeta={mapBattleMeta}
-        onResetBattle={onResetMapBattle}
-      />
-    );
-  }
-
-  return (
-    <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.map} title="Карта мира" helpId="tabs.map" />
-      <p className="altar-desc">Сразись с врагами и открой новые земли Эрадона</p>
-      <div className="world-cards">
-        {WORLDS.map((w, i) => {
-          const unlocked = mapProgress[w.id] ?? (i === 0 ? 0 : -1);
-          const isLocked = unlocked < 0;
-          const done     = unlocked >= 9;
-          const pct      = isLocked ? 0 : Math.round(((unlocked+1)/10)*100);
-          return (
-            <button key={w.id}
-              className={`world-card ${isLocked ? 'world-card-locked' : ''}`}
-              style={{ backgroundImage:`url(${w.bg})`, '--world-color': w.color, '--world-glow': w.glow }}
-              onClick={() => !isLocked && setOpenWorld(i)}
-              disabled={isLocked}
-            >
-              <div className="world-card-overlay" />
-              <div className="world-card-content">
-                {isLocked ? (
-                  <>
-                    <span className="world-lock-icon">🔒</span>
-                    <p className="world-card-locked-hint">Пройди предыдущий мир</p>
-                  </>
-                ) : (
-                  <>
-                    <span className="world-card-icon">{w.icon}</span>
-                    <h3 className="world-card-name">{w.name}</h3>
-                    <p className="world-card-sub">{w.subtitle}</p>
-                    <div className="world-progress-bar">
-                      <div className="world-progress-fill" style={{ width:`${pct}%`, background: w.color }} />
-                    </div>
-                    <p className="world-progress-label">
-                      {done ? '✅ Завершён' : `${unlocked+1}/10 уровней`}
-                    </p>
-                  </>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-//  ТЕРРИТОРИЯ — захват участков и добыча ресурсов (без алмазов)
-// ============================================================
-const TERRITORY_TYPES_UI = [
-  { id:'gold',  name:'Золотые Прииски', icon:'⛏️', resIcon:'🪙', color:'#e8b94d', rate:90 },
-  { id:'wood',  name:'Лесопилки',       icon:'🪵', resIcon:'🪵', color:'#4a8c4a', rate:70 },
-  { id:'stone', name:'Каменоломни',     icon:'🪨', resIcon:'🪨', color:'#9aa3ad', rate:55 },
-];
-const TERRITORY_MAX_SLOTS_UI = 6;
-
-const TERRITORY_GUARDS = [
-  'Полевой Страж','Горный Страж','Рудничный Голем','Теневой Хранитель','Лесной Дух','Каменный Титан',
-];
-
 function TerritoryTimer({ claimedAt, rate }) {
   const [collected, setCollected] = useState(0);
   useEffect(() => {
@@ -5043,7 +4842,6 @@ function TerritoryTab({ territory, territorySlots, onAttack, onCollect, onReleas
 // ============================================================
 //  МАГАЗИН + КОЛЕСО ФОРТУНЫ
 // ============================================================
-import { SHOP_PACKAGES } from './data/shopPackages';
 
 function WheelOfFortune({ userId, onUserUpdate }) {
   const [status, setStatus]   = useState(null); // { segments, freeReady, msLeft, spinCostCrystals }
@@ -5215,9 +5013,10 @@ function ShopTab({ userId, resources, onBuy, localBonus, onUserUpdate, vip }) {
 // ============================================================
 //  РЕЙТИНГ
 // ============================================================
-function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapProgress, season, guildId, towerFloor, pveTier, onUserUpdate }) {
+function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapProgress, season, guildId, towerFloor, pveTier, lordAvatarTemplateId, avatarRevision, onUserUpdate }) {
   const totalStages = Object.values(mapProgress).reduce((s, v) => s + Math.max(0, v + 1), 0);
   const winRate     = wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0;
+  const ratingAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
 
   const stats = [
     { img: TAB_ICONS.battle, label:'Мощь армии',     value: fmt(power),          color:'#f6cd5f' },
@@ -5226,7 +5025,7 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
     { glyph:'%',              label:'Винрейт',        value: winRate + '%',        color:'#7b7bff' },
     { img: TAB_ICONS.heroes,  label:'Героев',         value: heroes.length,        color:'#b27cff' },
     { img: TAB_ICONS.mines,   label:'Этапов пройдено',value: totalStages,          color:'#5aa7e0' },
-    { img: LORD_EMBLEM,       label:'Уровень Лорда',  value: lord.level,           color:'#e8b94d' },
+    { glyph:'👑',             label:'Уровень Лорда',  value: lord.level,           color:'#e8b94d' },
     { img: TAB_ICONS.altar,   label:'Легендарных',    value: heroes.filter(h=>h.maxStars===5).length, color:'#c0392b' },
   ];
 
@@ -5235,7 +5034,9 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
       <TabTitleRow titleImg={TAB_ICONS.rating} title="Рейтинг" helpId="tabs.rating" />
 
       <div className="rating-hero-banner">
-        <div className="rating-avatar"><NavIcon src={LORD_EMBLEM} alt="" className="rating-avatar__icon" /></div>
+        <div className="rating-avatar">
+          <img key={lordAvatarTemplateId || ratingAvatarSrc} className="rating-avatar__img" src={ratingAvatarSrc} alt="" />
+        </div>
         <div>
           <h3 className="rating-nick">{lordNick || 'Лорд'}</h3>
           <p className="rating-sub">Лорд {lord.level} уровня · Age of Blood</p>
@@ -5264,6 +5065,8 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
         myPve={pveTier ?? 0}
         myArenaRating={season?.arenaRating}
         myGuildId={guildId}
+        lordAvatarTemplateId={lordAvatarTemplateId}
+        avatarRevision={avatarRevision}
       />
 
       <div className="rating-progress-section" style={{marginTop:16}}>
@@ -5304,7 +5107,6 @@ function RatingTab({ userId, lordNick, lord, wins, losses, power, heroes, mapPro
 // ============================================================
 //  ГИЛЬДИЯ — браузер гильдий, создание, рейд-босс подземелья
 // ============================================================
-const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
 
 function GuildBrowser({ userId, onGuildJoined }) {
   const [list, setList]       = useState(null);
@@ -5557,13 +5359,6 @@ function GuildTab({ userId, heroes }) {
 // ============================================================
 //  СОБЫТИЯ — ежедневные квесты (с сервера)
 // ============================================================
-function formatDailyQuestReward(reward) {
-  if (!reward) return '';
-  return Object.entries(reward).map(([k, v]) => {
-    const meta = RES_META[k];
-    return `${fmt(v)} ${meta?.emoji || (k === 'crystals' ? '💎' : k)}`;
-  }).join(' · ');
-}
 
 function EventsTab({ quests, onClaim, claimingId }) {
   return (
@@ -5592,7 +5387,6 @@ function EventsTab({ quests, onClaim, claimingId }) {
             <button
               type="button"
               className={`btn-tiny ${q.claimable ? 'btn-gold' : ''}`}
-              data-tutorial={idx === 0 ? 'quest-claim' : undefined}
               disabled={!q.claimable || q.claimed || claimingId === q.id}
               onClick={() => onClaim(q.id)}
             >
@@ -5605,397 +5399,10 @@ function EventsTab({ quests, onClaim, claimingId }) {
   );
 }
 
-const TUTORIAL_STEPS = [
-  { title: 'Призови героя', hint: 'Нажми «Призвать» на Алтаре — так ты получишь нового бойца.', target: 'summon' },
-  { title: 'Собери отряд', hint: 'На арене выбери героя в первый слот отряда.', target: 'squad-slot' },
-  { title: 'Сразись с монстрами', hint: 'Начни бой на текущем этаже подземелья.', target: 'pve-fight' },
-  { title: 'Прокачай героя', hint: 'Повысь уровень любого героя во вкладке «Герои».', target: 'hero-levelup' },
-  { title: 'Забери награду', hint: 'Выполни задание и нажми «Забрать».', target: 'quest-claim' },
-];
-
-function TutorialOverlay({ step, onNext, onSkip }) {
-  const cfg = TUTORIAL_STEPS[step];
-  const [spot, setSpot] = useState(null);
-
-  useEffect(() => {
-    if (!cfg) return undefined;
-    function updateSpot() {
-      const el = document.querySelector(`[data-tutorial="${cfg.target}"]`);
-      if (!el) {
-        setSpot(null);
-        return;
-      }
-      const r = el.getBoundingClientRect();
-      setSpot({
-        top: r.top - 6,
-        left: r.left - 6,
-        width: r.width + 12,
-        height: r.height + 12,
-      });
-    }
-    updateSpot();
-    const timer = setInterval(updateSpot, 350);
-    window.addEventListener('resize', updateSpot);
-    window.addEventListener('scroll', updateSpot, true);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('resize', updateSpot);
-      window.removeEventListener('scroll', updateSpot, true);
-    };
-  }, [step, cfg]);
-
-  if (!cfg) return null;
-
-  return (
-    <div className="tutorial-overlay" role="dialog" aria-label="Обучение">
-      {spot && (
-        <div
-          className="tutorial-spotlight"
-          style={{
-            top: spot.top,
-            left: spot.left,
-            width: spot.width,
-            height: spot.height,
-          }}
-        />
-      )}
-      <div className="tutorial-card">
-        <p className="tutorial-card__step">Шаг {step + 1} / {TUTORIAL_STEPS.length}</p>
-        <h3 className="tutorial-card__title">{cfg.title}</h3>
-        <p className="tutorial-card__hint">{cfg.hint}</p>
-        <div className="tutorial-card__actions">
-          <button type="button" className="btn btn-ghost btn-tiny" onClick={onSkip}>Пропустить</button>
-          <button type="button" className="btn btn-gold btn-tiny" onClick={onNext}>Далее</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-//  ЭКРАН ЗАГРУЗКИ — ввод ника + кинематографика
-// ============================================================
-const LOADING_PHRASES = [
-  'Пробуждаем древних героев…',
-  'Куём мечи в горниле войны…',
-  'Собираем армии Эрадона…',
-  'Открываем врата Алтаря…',
-  'Считаем золото в сокровищнице…',
-  'Вызываем духов павших воинов…',
-  'Точим клинки перед битвой…',
-  'Читаем пророчество о Лорде…',
-];
-
-const LORE_LINES = [
-  'Эрадон пал во тьму.',
-  'Тысячи воинов погибли.',
-  'Но пророчество говорит об одном Лорде…',
-  'Том, кто объединит героев.',
-  'Том, кто вернёт Свет.',
-  'Это — ты.',
-  '⚔️ Собирай героев и веди их в бой.',
-  '🏰 Отстраивай Замок и открывай новые силы.',
-  '🗺️ Захватывай территории и покоряй Башню.',
-  'Твой путь начинается здесь.',
-];
-
-function WelcomeTicketsModal({ pulls, onDone }) {
-  const [opened, setOpened] = useState([false, false, false]);
-  const allOpened = opened.every(Boolean);
-
-  function openTicket(i) {
-    if (opened[i]) return;
-    setOpened(prev => { const next = [...prev]; next[i] = true; return next; });
-    if (navigator.vibrate) navigator.vibrate(40);
-  }
-
-  return (
-    <div className="help-modal-overlay">
-      <div className="welcome-tickets-sheet">
-        <h2 className="welcome-tickets-title">🎁 Дары Алтаря</h2>
-        <p className="sheet-desc">Тебе даровано три билета — открой каждый, чтобы узнать, кто откликнется на твой зов</p>
-
-        <div className="welcome-tickets-row">
-          {pulls.map((hero, i) => {
-            const rarity = rarityOf(hero);
-            const portrait = HERO_LOCAL[hero.templateId]?.portrait || hero.image;
-            return (
-              <button
-                key={i}
-                className={`welcome-ticket ${opened[i] ? 'welcome-ticket-opened' : ''}`}
-                style={{ '--rarity-color': rarity.color, '--rarity-glow': rarity.glow }}
-                onClick={() => openTicket(i)}
-                disabled={opened[i]}
-              >
-                {!opened[i] ? (
-                  <>
-                    <span className="welcome-ticket-icon">⚜️</span>
-                    <span className="welcome-ticket-label">Открыть</span>
-                  </>
-                ) : (
-                  <>
-                    <div className="welcome-ticket-portrait">
-                      <img src={portrait} alt={hero.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
-                    </div>
-                    <p className="welcome-ticket-name">{hero.name}</p>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {allOpened && (
-          <button className="btn btn-gold" style={{marginTop:16}} onClick={onDone}>Начать путь ⚔️</button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function IntroScreen({ onEnter }) {
-  const [phase, setPhase]       = useState('lore');    // lore | form | loading | done
-  const [loreIdx, setLoreIdx]   = useState(0);
-  const [nick, setNick]         = useState('');
-  const [nickErr, setNickErr]   = useState('');
-  const [gender, setGender]     = useState('male');
-  const [loadMsg, setLoadMsg]   = useState(LOADING_PHRASES[0]);
-  const [loadPct, setLoadPct]   = useState(0);
-  const [msgIdx, setMsgIdx]     = useState(0);
-
-  // Лоровые фразы — листаются автоматически
-  useEffect(() => {
-    if (phase !== 'lore') return;
-    if (loreIdx >= LORE_LINES.length) { setPhase('form'); return; }
-    const t = setTimeout(() => setLoreIdx(i => i + 1), loreIdx === 0 ? 600 : 1200);
-    return () => clearTimeout(t);
-  }, [loreIdx, phase]);
-
-  // Прогресс-бар и сообщения при загрузке
-  useEffect(() => {
-    if (phase !== 'loading') return;
-    const msgTimer = setInterval(() => {
-      setMsgIdx(i => {
-        const next = (i + 1) % LOADING_PHRASES.length;
-        setLoadMsg(LOADING_PHRASES[next]);
-        return next;
-      });
-    }, 700);
-    const pctTimer = setInterval(() => {
-      setLoadPct(p => {
-        if (p >= 100) { clearInterval(pctTimer); return 100; }
-        return p + Math.random() * 18;
-      });
-    }, 400);
-    return () => { clearInterval(msgTimer); clearInterval(pctTimer); };
-  }, [phase]);
-
-  // Когда бар дошёл до 100 — вызываем onEnter
-  useEffect(() => {
-    if (loadPct >= 100 && phase === 'loading') {
-      setTimeout(() => { setPhase('done'); onEnter(nick.trim(), gender); }, 400);
-    }
-  }, [loadPct, phase, nick, onEnter]);
-
-  function handleSubmit() {
-    const n = nick.trim();
-    if (!n) { setNickErr('Введи имя Лорда!'); return; }
-    if (n.length < 2) { setNickErr('Слишком короткое имя'); return; }
-    if (n.length > 18) { setNickErr('Не более 18 символов'); return; }
-    setNickErr('');
-    if (navigator.vibrate) navigator.vibrate([60, 30, 60]);
-    setPhase('loading');
-    setLoadPct(0);
-  }
-
-  return (
-    <div className="intro-screen">
-      {/* Фоновая фотография (положи файл в public/images/ui/loading-background.jpg) */}
-      <img
-        className="intro-bg-photo"
-        src="/images/ui/loading-background.jpg"
-        alt=""
-        onError={e => { e.target.style.display = 'none'; }}
-      />
-
-      {/* Фоновые частицы */}
-      <div className="intro-embers">
-        {Array.from({ length: 20 }, (_, i) => (
-          <span key={i} className="intro-ember"
-            style={{ left:`${Math.random()*100}%`, animationDelay:`${i*0.4}s`, animationDuration:`${5+Math.random()*5}s` }} />
-        ))}
-      </div>
-
-      {/* Логотип */}
-      <div className={`intro-logo ${phase !== 'lore' ? 'intro-logo-small' : ''}`}>
-        <h1 className="intro-game-title">Age of<br/>Blood</h1>
-        <p className="intro-game-sub">⚔ Battle for Eradon ⚔</p>
-      </div>
-
-      {/* Лоровые фразы */}
-      {phase === 'lore' && (
-        <div className="intro-lore">
-          {LORE_LINES.slice(0, loreIdx).map((line, i) => (
-            <p key={i} className={`intro-lore-line ${i === loreIdx - 1 ? 'intro-lore-new' : 'intro-lore-old'}`}>
-              {line}
-            </p>
-          ))}
-          <button className="intro-skip-btn" onClick={() => { setLoreIdx(LORE_LINES.length); }}>
-            Пропустить ›
-          </button>
-        </div>
-      )}
-
-      {/* Форма ввода ника */}
-      {phase === 'form' && (
-        <div className="intro-form">
-          <div className="intro-scroll-wrap">
-            <div className="intro-scroll">
-              <p className="intro-scroll-title">⚜ Пророчество исполняется ⚜</p>
-              <p className="intro-scroll-desc">
-                Великий воин, назови себя.<br/>
-                Имя твоё будет высечено в камне Эрадона.
-              </p>
-
-              <div className="intro-input-wrap">
-                <span className="intro-input-crown">👑</span>
-                <input
-                  className={`intro-input ${nickErr ? 'intro-input-error' : ''}`}
-                  type="text"
-                  placeholder="Имя Лорда…"
-                  maxLength={18}
-                  value={nick}
-                  onChange={e => { setNick(e.target.value); setNickErr(''); }}
-                  onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-                  autoFocus
-                />
-              </div>
-              {nickErr && <p className="intro-nick-err">{nickErr}</p>}
-              <p className="intro-input-hint">{nick.length}/18</p>
-
-              <div className="intro-gender-row">
-                <button type="button"
-                  className={`intro-gender-btn ${gender==='male'?'intro-gender-active':''}`}
-                  onClick={() => setGender('male')}>♂ Мужской</button>
-                <button type="button"
-                  className={`intro-gender-btn ${gender==='female'?'intro-gender-active':''}`}
-                  onClick={() => setGender('female')}>♀ Женский</button>
-              </div>
-
-              <button className="intro-enter-btn" onClick={handleSubmit}>
-                <span>Войти в Эрадон</span>
-                <span className="intro-enter-arrow">⚔</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Загрузка */}
-      {phase === 'loading' && (
-        <div className="intro-loading">
-          <div className="intro-loading-sword">⚔️</div>
-          <p className="intro-loading-msg">{loadMsg}</p>
-          <div className="intro-bar-wrap">
-            <div className="intro-bar-fill" style={{ width: `${Math.min(100, loadPct)}%` }} />
-          </div>
-          <p className="intro-loading-pct">{Math.min(100, Math.floor(loadPct))}%</p>
-          <p className="intro-loading-lord">Лорд {nick} входит в Эрадон…</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ============================================================
-//  ЕЖЕДНЕВНЫЙ ВХОД — модалка с календарём 7 дней
-// ============================================================
-const DAILY_REWARDS_UI = [
-  { day:1, icon:'🪙', text:'100 🪙' },
-  { day:2, icon:'🪵', text:'150🪙+100🪵' },
-  { day:3, icon:'💎', text:'200🪙+5💎' },
-  { day:4, icon:'🪨', text:'250🪙+150🪵+100🪨' },
-  { day:5, icon:'💎', text:'300🪙+10💎' },
-  { day:6, icon:'💎', text:'400🪙+10💎' },
-  { day:7, icon:'👑', text:'600🪙+40💎' },
-];
-
-function DailyLoginModal({ streak, onClaim, onClose }) {
-  const canClaim = streak >= 2;
-  return (
-    <div className="sheet-overlay daily-login-overlay" onClick={onClose}>
-      <div className="sheet daily-modal" onClick={e => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <h3 className="daily-title daily-title--with-tip">
-          <span>🎁 Ежедневный вход</span>
-          <InfoTip helpId="actions.daily_login" title="Ежедневный вход" />
-        </h3>
-        <p className="sheet-desc" style={{textAlign:'center'}}>
-          {canClaim
-            ? 'Заходи каждый день — награда растёт всю неделю!'
-            : 'Сегодня первый день — награда откроется завтра.'}
-        </p>
-        <div className="daily-grid">
-          {DAILY_REWARDS_UI.map(d => {
-            const isToday = d.day === streak;
-            const past    = d.day < streak;
-            return (
-              <div key={d.day} className={`daily-cell ${past?'daily-cell-past':''} ${isToday?'daily-cell-today':''}`}>
-                <span className="daily-cell-icon">{d.icon}</span>
-                <span className="daily-cell-day">День {d.day}</span>
-                <span className="daily-cell-reward">{d.text}</span>
-                {past && <span className="daily-cell-check">✓</span>}
-              </div>
-            );
-          })}
-        </div>
-        {canClaim ? (
-          <button type="button" className="btn btn-gold" onClick={onClaim}>Забрать награду за день {streak}</button>
-        ) : (
-          <button type="button" className="btn btn-gold" onClick={onClose}>Понятно</button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-//  ЭКРАН ОФЛАЙН-ДОХОДА
-// ============================================================
-function OfflineIncomeModal({ offline, onClose }) {
-  const hrs = Math.floor(offline.awaySeconds / 3600);
-  const mins = Math.floor((offline.awaySeconds % 3600) / 60);
-  const timeLabel = hrs > 0 ? `${hrs} ч ${mins} мин` : `${mins} мин`;
-
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet" onClick={e => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <h3 className="daily-title">💤 Пока тебя не было…</h3>
-        <p className="sheet-desc" style={{textAlign:'center'}}>Ты отсутствовал {timeLabel}. Твои владения продолжали работать:</p>
-        <div className="offline-rewards">
-          {offline.gold > 0     && <div className="offline-reward-row"><span>🪙</span><b>+{fmt(offline.gold)}</b></div>}
-          {offline.wood > 0     && <div className="offline-reward-row"><span>🪵</span><b>+{fmt(offline.wood)}</b></div>}
-          {offline.stone > 0    && <div className="offline-reward-row"><span>🪨</span><b>+{fmt(offline.stone)}</b></div>}
-          {offline.crystals > 0 && <div className="offline-reward-row"><span>💎</span><b>+{fmt(offline.crystals)}</b></div>}
-        </div>
-        <button className="btn btn-gold" onClick={onClose}>Забрать</button>
-      </div>
-    </div>
-  );
-}
-
-const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
-
-function canShowDailyLogin(user, showTutorial) {
-  if (!user || user.dailyClaimedToday) return false;
-  if (showTutorial) return false;
-  if ((user.loginStreak || 0) < 2) return false;
-  return true;
-}
-
-export default function App() {
+function App() {
   const [user, setUser]             = useState(null);
+  const [avatarRevision, setAvatarRevision] = useState(0);
+  const bumpAvatarRevision = useCallback(() => setAvatarRevision((n) => n + 1), []);
   const [lordNick, setLordNick]     = useState(() => localStorage.getItem('eradon_nick') || '');
   const [introShown, setIntroShown] = useState(() => !!localStorage.getItem('eradon_nick'));
   const [activeTab, setActiveTab]   = useState('home');
@@ -6036,7 +5443,7 @@ export default function App() {
   const [mapBattleMeta, setMapBattleMeta] = useState(null);
   const [mapContext,      setMapContext]       = useState(null); // { worldIdx, stageIdx }
   const [shardResult,     setShardResult]      = useState(null);
-  const [mapMode,         setMapMode]          = useState('world'); // 'world' | 'tower'
+  const [battleMode,      setBattleMode]       = useState('monsters');
   const [towerResult,     setTowerResult]      = useState(null);
   // ---------- Витрина замка ----------
   const [displaySlots, setDisplaySlots] = useState({});
@@ -6053,12 +5460,15 @@ export default function App() {
   const prevResourcesRef = useRef(null);
 
   const userId = useMemo(() => getUserId(), []);
+  const { setLocale } = useI18n();
+
+  useEffect(() => {
+    if (user?.locale) setLocale(user.locale);
+  }, [user?.locale, setLocale]);
   const mapProgress = user?.mapProgress ?? { forest: 0, desert: -1, winter: -1 };
   const lord = user?.lord ?? { level: 1, xp: 0, xpToNext: 100 };
   const winsDisplay = user?.wins ?? 0;
   const lossesDisplay = user?.losses ?? 0;
-  const tutorialStep = user?.tutorialStep ?? -1;
-  const showTutorial = user && !starterPulls && tutorialStep >= 0 && tutorialStep < TUTORIAL_STEPS.length;
   const dailyQuests = user?.dailyQuests || [];
 
   const reportError = useCallback((e) => setError(normalizeAppError(e)), []);
@@ -6071,8 +5481,8 @@ export default function App() {
 
   const progressGoals = useMemo(() => {
     if (!user) return null;
-    return computeProgressGoals({ user, activeSquad, tutorialStep, showTutorial });
-  }, [user, activeSquad, tutorialStep, showTutorial]);
+    return computeProgressGoals({ user, activeSquad });
+  }, [user, activeSquad]);
 
   const profile = getTelegramProfile();
 
@@ -6083,10 +5493,18 @@ export default function App() {
       const data = await api('/api/init', { userId, profile, ref, initData });
       if (data.sessionToken) setSessionToken(data.sessionToken);
       setUser(data.user);
+      if (data.user?.expedition) {
+        const exp = data.user.expedition;
+        setExpedition({
+          active: !!exp.active,
+          readyAt: exp.readyAt || null,
+          ready: !!exp.ready,
+        });
+      }
       if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
       if (data.starterPulls) setStarterPulls(data.starterPulls);
       if (data.offline) setOfflineIncome(data.offline);
-      if (data.user && canShowDailyLogin(data.user, (data.user.tutorialStep ?? -1) >= 0 && (data.user.tutorialStep ?? -1) < TUTORIAL_STEPS.length) && !data.starterPulls) {
+      if (data.user && canShowDailyLogin(data.user) && !data.starterPulls) {
         setShowDaily(true);
       }
     } catch (e) {
@@ -6095,40 +5513,6 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => { loadUser(); }, [loadUser]);
-
-  useEffect(() => {
-    if (showTutorial) setShowDaily(false);
-  }, [showTutorial]);
-
-  const prevShowTutorialRef = useRef(false);
-  useEffect(() => {
-    if (prevShowTutorialRef.current && !showTutorial && user && canShowDailyLogin(user, false) && !starterPulls && !offlineIncome) {
-      setShowDaily(true);
-    }
-    prevShowTutorialRef.current = !!showTutorial;
-  }, [showTutorial, user, starterPulls, offlineIncome]);
-
-  useEffect(() => {
-    if (!showTutorial) return;
-    const nav = [
-      { tab: 'castle', subView: 'altar' },
-      { tab: 'battle', subView: null },
-      { tab: 'battle', subView: null },
-      { tab: 'heroes', subView: null },
-      { tab: 'events', subView: null },
-    ];
-    const cfg = nav[tutorialStep];
-    if (!cfg) return;
-    setActiveTab(cfg.tab);
-    setCastleSubView(cfg.subView);
-  }, [showTutorial, tutorialStep]);
-
-  useEffect(() => {
-    if (tutorialStep !== 1) return;
-    if (activeSquad.filter(Boolean).length >= 1) {
-      api('/api/tutorial/advance', { userId }).then((d) => setUser(d.user)).catch(() => {});
-    }
-  }, [tutorialStep, activeSquad, userId]);
 
   useEffect(() => {
     api('/api/equipment/catalog').then(d => setEquipmentCatalog(d.recipes || [])).catch(() => {});
@@ -6171,14 +5555,25 @@ export default function App() {
   }, [expedition.active, expedition.ready, expedition.readyAt]);
 
   function startExpedition() {
-    setExpedition({ active: true, readyAt: Date.now() + EXPEDITION_DURATION_MS, ready: false });
+    api('/api/expedition/start', { userId })
+      .then((data) => {
+        setUser(data.user);
+        setExpedition({
+          active: !!data.expedition?.active,
+          readyAt: data.expedition?.readyAt || null,
+          ready: !!data.expedition?.ready,
+        });
+      })
+      .catch(reportError);
   }
 
   function claimExpedition() {
-    const bonus = 1 + (user?.expeditionBonus || 0);
-    const goldReward = Math.round(100 * bonus);
-    setLocalBonus(prev => ({ ...prev, gold: prev.gold + goldReward }));
-    setExpedition({ active: false, readyAt: null, ready: false });
+    api('/api/expedition/claim', { userId })
+      .then((data) => {
+        setUser(data.user);
+        setExpedition({ active: false, readyAt: null, ready: false });
+      })
+      .catch(reportError);
   }
 
   // ---------- Опыт Лорда начисляется на сервере после боёв ----------
@@ -6231,34 +5626,11 @@ export default function App() {
     prevResourcesRef.current = displayResources;
   }, [displayResources]);
 
-  async function maybeAdvanceTutorial(expectedStep) {
-    if ((user?.tutorialStep ?? -1) !== expectedStep) return;
-    try {
-      const data = await api('/api/tutorial/advance', { userId });
-      setUser(data.user);
-    } catch { /* ignore */ }
-  }
-
-  async function skipTutorial() {
-    try {
-      const data = await api('/api/tutorial/skip', { userId });
-      setUser(data.user);
-    } catch { /* ignore */ }
-  }
-
-  async function advanceTutorialManual() {
-    try {
-      const data = await api('/api/tutorial/advance', { userId });
-      setUser(data.user);
-    } catch { /* ignore */ }
-  }
-
   async function claimQuest(questId) {
     setClaimingQuestId(questId);
     try {
       const data = await api('/api/quests/claim', { userId, questId });
       setUser(data.user);
-      await maybeAdvanceTutorial(4);
     } catch (e) {
       setError(normalizeAppError(e));
     } finally {
@@ -6273,7 +5645,6 @@ export default function App() {
       const data = await api('/api/summon', { userId, count });
       setUser(data.user);
       setLastPulls(data.pulls);
-      await maybeAdvanceTutorial(0);
     } catch (e) {
       setError(normalizeAppError(e));
     }
@@ -6283,7 +5654,6 @@ export default function App() {
     try {
       const data = await api('/api/hero/levelup', { userId, heroUid });
       setUser(data.user);
-      await maybeAdvanceTutorial(3);
     } catch (e) { setError(normalizeAppError(e)); }
   }
 
@@ -6345,7 +5715,6 @@ export default function App() {
       setBattleMeta(data.battleMeta || null);
       setBattleChestDrop(data.chestDrop || null);
       setOpponentName('');
-      await maybeAdvanceTutorial(2);
     } catch (e) { setError(normalizeAppError(e)); }
   }
 
@@ -6417,10 +5786,29 @@ export default function App() {
       const castleScenes = { altar: 'altar', forge: 'forge', upgrades: 'upgrades', display: 'display', institute: 'institute' };
       return castleScenes[castleSubView] || 'castle';
     }
-    if (activeTab === 'battle' && !inBattle) return 'battle-lobby';
+    if (activeTab === 'battle' && !inBattle) {
+      if (battleMode === 'world') return 'map';
+      if (battleMode === 'tower') return 'tower';
+      return 'battle-lobby';
+    }
     return activeTab;
   })();
   const scene = SCENE_META[sceneKey] || SCENE_META.castle;
+
+  const contentAreaClass = [
+    'content-area',
+    sceneKey && `scene-${sceneKey}`,
+    activeTab === 'home' && 'content-area--home',
+    activeTab === 'heroes' && 'content-area--heroes',
+    activeTab === 'castle' && castleSubView === 'altar' && 'content-area--altar',
+    activeTab === 'backpack' && 'content-area--backpack',
+    activeTab === 'chest' && 'content-area--chest',
+    inBattle && 'content-area--battle',
+    activeTab === 'battle' && !inBattle && 'content-area--arena-lobby',
+    activeTab === 'castle' && castleSubView && 'content-area--castle-room',
+    activeTab !== 'home' && activeTab !== 'heroes' && !inBattle && 'content-area--scene',
+    sceneKey && `content-area--scene-${sceneKey}`,
+  ].filter(Boolean).join(' ');
 
   async function handleMapBattle(worldIdx, stageIdx) {
     const squad = activeSquad.filter(Boolean);
@@ -6567,7 +5955,9 @@ export default function App() {
         onNavigate={navigate}
         onNavigateTo={navigateTo}
         progressGoals={progressGoals}
-        onDailyClaimOpen={() => { if (canShowDailyLogin(user, showTutorial)) setShowDaily(true); }}
+        onDailyClaimOpen={() => { if (canShowDailyLogin(user)) setShowDaily(true); }}
+        onQuestClaim={claimQuest}
+        claimingQuestId={claimingQuestId}
         lordLevel={lord.level}
         lordNick={lordNick}
         lord={lord}
@@ -6681,6 +6071,10 @@ export default function App() {
             try { const data = await api('/api/castle/upgrade', { userId }); setUser(data.user); } catch (e) { reportError(e); }
           }}
           constructionQueue={user.constructionQueue}
+          castleTreasury={user.castleTreasury}
+          userId={userId}
+          onUserUpdate={setUser}
+          onError={reportError}
         />
       );
     }
@@ -6701,7 +6095,7 @@ export default function App() {
                 heroDust={user.heroDust || 0} onStarUp={handleStarUp}
                 backpack={user.backpack} backpackItems={user.backpackItems}
                 onFuse={handleFuse} onDestroy={handleDestroy}
-                resources={displayResources} tutorialPickHero={tutorialStep === 3} />;
+                resources={displayResources} />;
   } else if (activeTab === 'battle') {
     content = (
       <BattleTab
@@ -6725,6 +6119,17 @@ export default function App() {
         onSquadChange={setActiveSquad}
         season={user.season}
         onUserUpdate={setUser}
+        mapProgress={mapProgress}
+        onMapBattle={handleMapBattle}
+        mapBattleResult={mapBattleResult}
+        mapBattleMeta={mapBattleMeta}
+        onResetMapBattle={resetMapBattle}
+        towerFloor={user.towerFloor || 0}
+        onTowerFight={handleTowerFight}
+        towerResult={towerResult}
+        onResetTowerResult={resetTowerResult}
+        battleMode={battleMode}
+        onBattleModeChange={setBattleMode}
       />
     );
   } else if (activeTab === 'profile') {
@@ -6751,6 +6156,7 @@ export default function App() {
         referralCount={user.referralCount || 0}
         onLocalReward={(tier) => setLocalBonus(b => ({ gold: b.gold + tier.gold, crystals: b.crystals + tier.crystals }))}
         onUserUpdate={setUser}
+        onAvatarChanged={bumpAvatarRevision}
         vip={user.vip}
         solana={user.solana}
       />
@@ -6780,6 +6186,8 @@ export default function App() {
     content = <RatingTab userId={userId} lordNick={lordNick} lord={lord} wins={winsDisplay} losses={lossesDisplay}
                 power={power} heroes={user.heroes} mapProgress={mapProgress}
                 season={user.season} guildId={user.guildId} towerFloor={user.towerFloor} pveTier={user.pveTier}
+                lordAvatarTemplateId={user.lordAvatarTemplateId}
+                avatarRevision={avatarRevision}
                 onUserUpdate={setUser} />;
   } else if (activeTab === 'mines') {
     content = <TerritoryTab territory={user.territory} territorySlots={user.territorySlots}
@@ -6811,7 +6219,7 @@ export default function App() {
         <OfflineIncomeModal offline={offlineIncome} onClose={() => setOfflineIncome(null)} />
       )}
 
-      {!starterPulls && !offlineIncome && showDaily && user && canShowDailyLogin(user, showTutorial) && (
+      {!starterPulls && !offlineIncome && showDaily && user && canShowDailyLogin(user) && (
         <DailyLoginModal streak={user.loginStreak || 1} onClaim={handleDailyClaim} onClose={() => setShowDaily(false)} />
       )}
 
@@ -6846,15 +6254,13 @@ export default function App() {
           expedition={expedition}
           expeditionTimeLeft={expeditionTimeLeft}
           onClaimExpedition={claimExpedition}
-          heroes={user.heroes}
-          activeSquad={activeSquad}
-          onGoHome={() => navigate('home')}
+          onProfile={() => navigate('profile')}
         />
       )}
 
       <ResourceFloatLayer floats={resourceFloats} />
 
-      <div className={`content-area ${activeTab === 'home' ? 'content-area--home' : ''} ${activeTab === 'heroes' ? 'content-area--heroes' : ''} ${activeTab === 'castle' && castleSubView === 'altar' ? 'content-area--altar' : ''} ${activeTab === 'backpack' ? 'content-area--backpack' : ''} ${inBattle ? 'content-area--battle' : ''}`}>
+      <div className={contentAreaClass}>
         {error && !inBattle && (
           <div className={`global-error-wrap${typeof error === 'object' && error.action ? ' global-error-wrap--actionable' : ''}`}>
             <p className="global-error">{typeof error === 'string' ? error : error.message}</p>
@@ -6882,14 +6288,8 @@ export default function App() {
         onChange={(key) => { setActiveTab(key); setCastleSubView(null); }}
         onSoon={(label) => setSoonModal(label)}
       />
-
-      {showTutorial && (
-        <TutorialOverlay
-          step={tutorialStep}
-          onNext={advanceTutorialManual}
-          onSkip={skipTutorial}
-        />
-      )}
     </div>
   );
 }
+
+export default App;

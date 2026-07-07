@@ -131,13 +131,17 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
           </div>
           <p className="web3-panel__cap">
             Лимит на сегодня: {wallet.dailyClaimedTotal ?? 0} / {wallet.dailyClaimCap ?? 200} {symbol}
+            <InfoTip helpId="web3.claim_cap" title="Лимит выплат" />
           </p>
         </div>
       )}
 
       {connected && (wallet.rewards || []).length > 0 && (
         <div className="web3-panel__rewards">
-          <h4 className="web3-panel__rewards-title">Награды токеном</h4>
+          <h4 className="web3-panel__rewards-title">
+            Награды токеном
+            <InfoTip helpId="web3.rewards" title="Награды токеном" />
+          </h4>
           {Object.entries(rewardsByCategory).map(([cat, items]) => (
             <div key={cat} className="web3-panel__reward-group">
               <p className="web3-panel__reward-group-title">{categoryLabels[cat] || cat}</p>

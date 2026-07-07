@@ -31,7 +31,24 @@ function initWebApp() {
   }
 }
 
+/** Синхронизация --app-vh для мобильных (адресная строка, Telegram WebView). */
+export function syncViewportHeight() {
+  const h = window.visualViewport?.height ?? window.innerHeight;
+  document.documentElement.style.setProperty('--app-vh', `${h * 0.01}px`);
+}
+
+export function initViewportHeight() {
+  syncViewportHeight();
+  window.addEventListener('resize', syncViewportHeight);
+  window.visualViewport?.addEventListener('resize', syncViewportHeight);
+  window.visualViewport?.addEventListener('scroll', syncViewportHeight);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(syncViewportHeight, 120);
+  });
+}
+
 initWebApp();
+initViewportHeight();
 
 /** Stable player id: Telegram user id in Mini App, guest id in browser dev. */
 export function getUserId() {

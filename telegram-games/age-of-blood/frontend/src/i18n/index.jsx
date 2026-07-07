@@ -1,0 +1,79 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import ru from './locales/ru';
+import en from './locales/en';
+import zh from './locales/zh';
+
+export const LANG_STORAGE_KEY = 'eradon_locale';
+
+export const LOCALES = {
+  ru: { id: 'ru', label: 'Русский', flag: '🇷🇺', messages: ru },
+  en: { id: 'en', label: 'English', flag: '🇬🇧', messages: en },
+  zh: { id: 'zh', label: '中文', flag: '🇨🇳', messages: zh },
+};
+
+export const SUPPORTED_LOCALE_IDS = Object.keys(LOCALES);
+
+const I18nContext = createContext({
+  locale: 'ru',
+  setLocale: () => {},
+  t: (key) => key,
+});
+
+function getNested(obj, path) {
+  return path.split('.').reduce((acc, part) => (acc && acc[part] != null ? acc[part] : undefined), obj);
+}
+
+function interpolate(str, params) {
+  if (!params || typeof str !== 'string') return str;
+  return str.replace(/\{(\w+)\}/g, (_, key) => (params[key] != null ? String(params[key]) : `{${key}}`));
+}
+
+function readStoredLocale() {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved && LOCALES[saved]) return saved;
+  } catch { /* ignore */ }
+  return null;
+}
+
+export function detectDefaultLocale(telegramLanguageCode) {
+  const stored = readStoredLocale();
+  if (stored) return stored;
+  const code = (telegramLanguageCode || '').toLowerCase();
+  if (code.startsWith('zh')) return 'zh';
+  if (code === 'en' || code.startsWith('en-')) return 'en';
+  return 'ru';
+}
+
+export function I18nProvider({ children, initialLocale }) {
+  const [locale, setLocaleState] = useState(() => {
+    if (initialLocale && LOCALES[initialLocale]) return initialLocale;
+    return readStoredLocale() || 'ru';
+  });
+
+  const setLocale = useCallback((next) => {
+    if (LOCALES[next]) setLocaleState(next);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, locale);
+    } catch { /* ignore */ }
+  }, [locale]);
+
+  const t = useCallback((key, params) => {
+    const raw = getNested(LOCALES[locale]?.messages, key)
+      ?? getNested(ru, key)
+      ?? key;
+    return interpolate(raw, params);
+  }, [locale]);
+
+  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  return useContext(I18nContext);
+}

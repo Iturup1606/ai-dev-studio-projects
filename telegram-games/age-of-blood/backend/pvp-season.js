@@ -3,6 +3,8 @@
  * Server-authoritative — рейтинг и очки сезона только на backend.
  */
 
+const { effectiveLordAvatarId } = require('./leaderboards');
+
 const SEASON_LENGTH_MS = 7 * 24 * 60 * 60 * 1000;
 const SEASON_EPOCH = Date.parse('2026-01-01T00:00:00Z');
 const DEFAULT_RATING = 1000;
@@ -223,6 +225,7 @@ function buildPvpLeaderboard(users, heroPowerFn, limit = 50) {
       return {
         id: u.id,
         firstName: u.firstName || 'Герой',
+        lordAvatarTemplateId: effectiveLordAvatarId(u),
         arenaRating: u.arenaRating || DEFAULT_RATING,
         seasonPoints: u.seasonPoints || 0,
         power: heroPowerFn(u),

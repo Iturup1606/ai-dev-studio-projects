@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../utils/api';
+import { heroLordCircleSrc, heroLordFullSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
 import './LeaderboardsPanel.css';
 
 const MODES = [
@@ -8,6 +9,8 @@ const MODES = [
   { id: 'pvp', label: 'PvP', icon: '🏆', endpoint: '/api/pvp/leaderboard' },
   { id: 'guilds', label: 'Гильдии', icon: '🛡️', endpoint: '/api/leaderboard/guilds' },
 ];
+
+const PODIUM_ORDER = [2, 1, 3];
 
 function rankMedal(rank) {
   if (rank === 1) return '🥇';
@@ -23,56 +26,79 @@ function podiumClass(rank) {
   return '';
 }
 
-function PowerPodium({ entries, userId, fmt }) {
+function podiumHeroClass(rank) {
+  if (rank === 1) return 'lb-podium-hero--gold';
+  if (rank === 2) return 'lb-podium-hero--silver';
+  if (rank === 3) return 'lb-podium-hero--bronze';
+  return '';
+}
+
+function orderPodium(entries) {
+  return PODIUM_ORDER.map((rank) => entries.find((e) => e.rank === rank)).filter(Boolean);
+}
+
+function patchMyAvatar(rows, userId, lordAvatarTemplateId) {
+  if (!lordAvatarTemplateId || !rows?.length) return rows;
+  return rows.map((e) => (e.id === userId ? { ...e, lordAvatarTemplateId } : e));
+}
+
+function LordCircleAvatar({ templateId, className = '' }) {
+  const tid = resolveLordAvatarTemplateId({ lordAvatarTemplateId: templateId });
   return (
-    <div className="lb-podium">
-      {entries.map((p) => (
-        <div
-          key={p.id}
-          className={`lb-podium-card ${podiumClass(p.rank)} ${p.id === userId ? 'lb-podium-card--me' : ''}`}
-        >
-          <span className="lb-podium-card__medal">{rankMedal(p.rank)}</span>
-          <span className="lb-podium-card__name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-          <span className="lb-podium-card__value">⚡ {fmt(p.power)}</span>
-          <span className="lb-podium-card__sub">{p.wins}П · {p.losses}Пор</span>
-        </div>
-      ))}
+    <div className={`lb-avatar-circle ${className}`}>
+      <img key={tid} src={heroLordCircleSrc(tid)} alt="" loading="lazy" />
     </div>
   );
 }
 
-function FloorsPodium({ entries, userId }) {
+function PlayerPodium({ entries, userId, renderValue, renderSub }) {
+  const ordered = orderPodium(entries);
+  if (!ordered.length) return null;
+
   return (
-    <div className="lb-podium">
-      {entries.map((p) => (
-        <div
-          key={p.id}
-          className={`lb-podium-card ${podiumClass(p.rank)} ${p.id === userId ? 'lb-podium-card--me' : ''}`}
-        >
-          <span className="lb-podium-card__medal">{rankMedal(p.rank)}</span>
-          <span className="lb-podium-card__name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-          <span className="lb-podium-card__value">🗼 {p.towerFloor}</span>
-          <span className="lb-podium-card__sub">👹 {p.pveTier} · 🗺 {p.mapStages}</span>
-        </div>
-      ))}
+    <div className="lb-podium-stage">
+      <div className="lb-podium-stage__floor" aria-hidden />
+      <div className="lb-podium-heroes">
+        {ordered.map((p) => (
+          <div
+            key={p.id}
+            className={`lb-podium-hero lb-podium-hero--rank${p.rank} ${podiumHeroClass(p.rank)} ${p.id === userId ? 'lb-podium-hero--me' : ''}`}
+          >
+            <span className="lb-podium-hero__medal">{rankMedal(p.rank)}</span>
+            <div className="lb-podium-hero__figure-wrap">
+              <img
+                key={resolveLordAvatarTemplateId({ lordAvatarTemplateId: p.lordAvatarTemplateId })}
+                className="lb-podium-hero__figure"
+                src={heroLordFullSrc(resolveLordAvatarTemplateId({ lordAvatarTemplateId: p.lordAvatarTemplateId }))}
+                alt=""
+                loading="lazy"
+              />
+            </div>
+            <div className="lb-podium-hero__plinth" />
+            <span className="lb-podium-hero__name">
+              {p.firstName}
+              {p.id === userId ? ' (ты)' : ''}
+            </span>
+            <span className="lb-podium-hero__value">{renderValue(p)}</span>
+            {renderSub && <span className="lb-podium-hero__sub">{renderSub(p)}</span>}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function PvpPodium({ entries, userId, fmt }) {
+function PlayerRow({ p, userId, metric, extra, metricClass = '' }) {
   return (
-    <div className="lb-podium">
-      {entries.map((p) => (
-        <div
-          key={p.id}
-          className={`lb-podium-card ${podiumClass(p.rank)} ${p.id === userId ? 'lb-podium-card--me' : ''}`}
-        >
-          <span className="lb-podium-card__medal">{rankMedal(p.rank)}</span>
-          <span className="lb-podium-card__name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-          <span className="lb-podium-card__value lb-podium-card__value--pvp">🏅 {p.arenaRating}</span>
-          <span className="lb-podium-card__sub">{p.wins}П · {p.seasonPoints} очк.</span>
-        </div>
-      ))}
+    <div className={`lb-row ${p.id === userId ? 'lb-row--me' : ''}`}>
+      <span className="lb-row__rank">{rankMedal(p.rank)}</span>
+      <LordCircleAvatar templateId={p.lordAvatarTemplateId} className="lb-row__avatar" />
+      <span className="lb-row__name">
+        {p.firstName}
+        {p.id === userId ? ' (ты)' : ''}
+      </span>
+      <span className={`lb-row__metric ${metricClass}`}>{metric}</span>
+      {extra && <span className="lb-row__extra">{extra}</span>}
     </div>
   );
 }
@@ -80,7 +106,7 @@ function PvpPodium({ entries, userId, fmt }) {
 function GuildPodium({ entries }) {
   return (
     <div className="lb-podium lb-podium--guilds">
-      {entries.map((g) => (
+      {orderPodium(entries).map((g) => (
         <div key={g.id} className={`lb-podium-card lb-podium-card--guild ${podiumClass(g.rank)}`}>
           <span className="lb-podium-card__emblem">{g.icon}</span>
           <span className="lb-podium-card__medal">{rankMedal(g.rank)}</span>
@@ -89,39 +115,6 @@ function GuildPodium({ entries }) {
           <span className="lb-podium-card__sub">{g.memberCount} чел. · босс ур.{g.bossLevel}</span>
         </div>
       ))}
-    </div>
-  );
-}
-
-function PowerRow({ p, userId, fmt }) {
-  return (
-    <div className={`lb-row ${p.id === userId ? 'lb-row--me' : ''}`}>
-      <span className="lb-row__rank">{rankMedal(p.rank)}</span>
-      <span className="lb-row__name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-      <span className="lb-row__metric lb-row__metric--gold">⚡ {fmt(p.power)}</span>
-      <span className="lb-row__extra">{p.wins}П/{p.losses}П</span>
-    </div>
-  );
-}
-
-function FloorsRow({ p, userId }) {
-  return (
-    <div className={`lb-row ${p.id === userId ? 'lb-row--me' : ''}`}>
-      <span className="lb-row__rank">{rankMedal(p.rank)}</span>
-      <span className="lb-row__name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-      <span className="lb-row__metric">🗼 {p.towerFloor}</span>
-      <span className="lb-row__extra">👹{p.pveTier} · 🗺{p.mapStages}</span>
-    </div>
-  );
-}
-
-function PvpRow({ p, userId }) {
-  return (
-    <div className={`lb-row ${p.id === userId ? 'lb-row--me' : ''}`}>
-      <span className="lb-row__rank">{rankMedal(p.rank)}</span>
-      <span className="lb-row__name">{p.firstName}{p.id === userId ? ' (ты)' : ''}</span>
-      <span className="lb-row__metric lb-row__metric--pvp">🏅 {p.arenaRating}</span>
-      <span className="lb-row__extra">{p.wins}П · {p.seasonPoints}оч</span>
     </div>
   );
 }
@@ -138,7 +131,17 @@ function GuildRow({ g }) {
   );
 }
 
-export default function LeaderboardsPanel({ userId, fmt, myPower, myTower, myPve, myArenaRating, myGuildId }) {
+export default function LeaderboardsPanel({
+  userId,
+  fmt,
+  myPower,
+  myTower,
+  myPve,
+  myArenaRating,
+  myGuildId,
+  lordAvatarTemplateId,
+  avatarRevision = 0,
+}) {
   const [mode, setMode] = useState('power');
   const [cache, setCache] = useState({});
   const [loading, setLoading] = useState(false);
@@ -160,10 +163,17 @@ export default function LeaderboardsPanel({ userId, fmt, myPower, myTower, myPve
   }, []);
 
   useEffect(() => {
+    if (avatarRevision > 0) setCache({});
+  }, [avatarRevision]);
+
+  useEffect(() => {
     if (!cache[mode]) loadMode(mode);
   }, [mode, cache, loadMode]);
 
-  const list = cache[mode] || [];
+  const list = useMemo(
+    () => patchMyAvatar(cache[mode] || [], userId, lordAvatarTemplateId),
+    [cache, mode, userId, lordAvatarTemplateId],
+  );
   const podium = list.filter((e) => e.rank <= 3);
   const rest = list.filter((e) => e.rank > 3);
 
@@ -226,13 +236,28 @@ export default function LeaderboardsPanel({ userId, fmt, myPower, myTower, myPve
       )}
 
       {podium.length > 0 && mode === 'power' && (
-        <PowerPodium entries={podium} userId={userId} fmt={fmt} />
+        <PlayerPodium
+          entries={podium}
+          userId={userId}
+          renderValue={(p) => <>⚡ {fmt(p.power)}</>}
+          renderSub={(p) => <>{p.wins}П · {p.losses}Пор</>}
+        />
       )}
       {podium.length > 0 && mode === 'floors' && (
-        <FloorsPodium entries={podium} userId={userId} />
+        <PlayerPodium
+          entries={podium}
+          userId={userId}
+          renderValue={(p) => <>🗼 {p.towerFloor}</>}
+          renderSub={(p) => <>👹 {p.pveTier} · 🗼 {p.mapStages}</>}
+        />
       )}
       {podium.length > 0 && mode === 'pvp' && (
-        <PvpPodium entries={podium} userId={userId} fmt={fmt} />
+        <PlayerPodium
+          entries={podium}
+          userId={userId}
+          renderValue={(p) => <span className="lb-podium-hero__value--pvp">🏅 {p.arenaRating}</span>}
+          renderSub={(p) => <>{p.wins}П · {p.seasonPoints} очк.</>}
+        />
       )}
       {podium.length > 0 && mode === 'guilds' && (
         <GuildPodium entries={podium} />
@@ -241,9 +266,41 @@ export default function LeaderboardsPanel({ userId, fmt, myPower, myTower, myPve
       {rest.length > 0 && (
         <div className="lb-list">
           {rest.map((entry) => {
-            if (mode === 'power') return <PowerRow key={entry.id} p={entry} userId={userId} fmt={fmt} />;
-            if (mode === 'floors') return <FloorsRow key={entry.id} p={entry} userId={userId} />;
-            if (mode === 'pvp') return <PvpRow key={entry.id} p={entry} userId={userId} />;
+            if (mode === 'power') {
+              return (
+                <PlayerRow
+                  key={entry.id}
+                  p={entry}
+                  userId={userId}
+                  metric={<>⚡ {fmt(entry.power)}</>}
+                  extra={`${entry.wins}П/${entry.losses}П`}
+                  metricClass="lb-row__metric--gold"
+                />
+              );
+            }
+            if (mode === 'floors') {
+              return (
+                <PlayerRow
+                  key={entry.id}
+                  p={entry}
+                  userId={userId}
+                  metric={<>🗼 {entry.towerFloor}</>}
+                  extra={`👹${entry.pveTier} · 🗼${entry.mapStages}`}
+                />
+              );
+            }
+            if (mode === 'pvp') {
+              return (
+                <PlayerRow
+                  key={entry.id}
+                  p={entry}
+                  userId={userId}
+                  metric={<>🏅 {entry.arenaRating}</>}
+                  extra={`${entry.wins}П · ${entry.seasonPoints}оч`}
+                  metricClass="lb-row__metric--pvp"
+                />
+              );
+            }
             return <GuildRow key={entry.id} g={entry} />;
           })}
         </div>

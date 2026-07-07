@@ -18,12 +18,19 @@ function floorSortScore(user) {
   return tower * 10000 + pve * 100 + map;
 }
 
+const DEFAULT_LORD_AVATAR = 'bronislav';
+
+function effectiveLordAvatarId(user) {
+  return user.lordAvatarTemplateId || user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;
+}
+
 function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
   return Object.values(users)
     .filter((u) => (u.heroes || []).length > 0)
     .map((u) => ({
       id: u.id,
       firstName: u.firstName || 'Лорд',
+      lordAvatarTemplateId: effectiveLordAvatarId(u),
       power: heroPowerFn(u),
       heroCount: (u.heroes || []).length,
       wins: u.wins || 0,
@@ -44,6 +51,7 @@ function buildFloorLeaderboard(users, limit = 50) {
       return {
         id: u.id,
         firstName: u.firstName || 'Лорд',
+        lordAvatarTemplateId: effectiveLordAvatarId(u),
         towerFloor,
         pveTier,
         mapStages,
@@ -81,6 +89,8 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
 }
 
 module.exports = {
+  DEFAULT_LORD_AVATAR,
+  effectiveLordAvatarId,
   buildPowerLeaderboard,
   buildFloorLeaderboard,
   buildGuildLeaderboard,

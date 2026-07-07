@@ -44,6 +44,13 @@ const {
   backpackExpandCost,
   starUpCost,
   speedupCost,
+  expeditionRewards,
+  CASTLE_DONATE_MIN,
+  CASTLE_DONATE_DAILY_CAP,
+  CASTLE_TREASURY_MILESTONES,
+  donateTreasuryPoints,
+  ensureCastleTreasury,
+  publicCastleTreasury,
 } = require('./economy');
 const {
   isSolanaRuntimeLoaded,
@@ -67,6 +74,8 @@ const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
   buildGuildLeaderboard,
+  DEFAULT_LORD_AVATAR,
+  effectiveLordAvatarId,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
 const { ensureSecurityProfile, appendBattleLog } = require('./anti-cheat/security-profile');
@@ -690,16 +699,6 @@ let pendingSave = null;
 let gameSecurity = createGameSecurityState();
 /** @type {ReturnType<typeof registerAntiCheat> | null} */
 let ac = null;
-
-const kingdomWorld = {
-  nodes: {},
-  marches: {},
-  terrain: {},
-  garrisons: [],
-  nextMarchId: 1,
-  version: 0,
-};
-
 function applyPersistedState(parsed) {
   if (!parsed) return;
   if (parsed.users) Object.assign(users, parsed.users);
@@ -707,8 +706,6 @@ function applyPersistedState(parsed) {
   if (parsed.gameSecurity) {
     Object.assign(gameSecurity, createGameSecurityState(), parsed.gameSecurity);
   }
-  // kingdom — отключено, данные карты не загружаем
-
   // ── миграция: доливаем новые поля игрокам, созданным до этого обновления ──
   Object.values(users).forEach(u => {
     ensureSecurityProfile(u);
@@ -731,7 +728,6 @@ function applyPersistedState(parsed) {
     if (u.lordLevel === undefined) u.lordLevel = 1;
     if (u.lordXp === undefined) u.lordXp = 0;
     if (!u.mapProgress) u.mapProgress = defaultMapProgress();
-    delete u.kingdomCity;
     normalizeEquipment(u);
 
     // Чистим "призрачные" записи героев со старых сохранений:
@@ -898,12 +894,12 @@ function usedAmuletSlots(user) {
 }
 
 const VIP_LEVELS = [
-  { level:0, need:0,    bonusIncome:0,    bonusCombat:0,    shopDiscount:0    },
-  { level:1, need:100,  bonusIncome:0.03, bonusCombat:0.02, shopDiscount:0.03 },
-  { level:2, need:300,  bonusIncome:0.06, bonusCombat:0.04, shopDiscount:0.05 },
-  { level:3, need:700,  bonusIncome:0.10, bonusCombat:0.07, shopDiscount:0.08 },
-  { level:4, need:1500, bonusIncome:0.15, bonusCombat:0.10, shopDiscount:0.12 },
-  { level:5, need:3000, bonusIncome:0.20, bonusCombat:0.15, shopDiscount:0.15 },
+  { level:0, need:0,     bonusIncome:0,    bonusCombat:0,    shopDiscount:0    },
+  { level:1, need:2000,  bonusIncome:0.03, bonusCombat:0.02, shopDiscount:0.03 },
+  { level:2, need:5000,  bonusIncome:0.06, bonusCombat:0.04, shopDiscount:0.05 },
+  { level:3, need:12000, bonusIncome:0.10, bonusCombat:0.07, shopDiscount:0.08 },
+  { level:4, need:25000, bonusIncome:0.15, bonusCombat:0.10, shopDiscount:0.12 },
+  { level:5, need:50000, bonusIncome:0.20, bonusCombat:0.15, shopDiscount:0.15 },
 ];
 function getVipTier(user) {
   const spent = user.lifetimeCrystalsPurchased || 0;
@@ -1052,7 +1048,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     arenaEnergyUpdatedAt: Date.now(),
     summonPity: 0,
     tutorialStep: 0,
-    lordAvatarTemplateId: null,
+    lordAvatarTemplateId: DEFAULT_LORD_AVATAR,
     expedition: null, // { readyAt } — поход героев (Маяк)
     solana: null, // wallet, token balance, claims — см. token-economy.js
     lordLevel: 1,
@@ -1111,13 +1107,13 @@ const DAILY_REWARDS = [
 //  ЕЖЕДНЕВНЫЕ ЗАДАНИЯ — серверные, сброс раз в день
 // ============================================================
 const DAILY_QUEST_DEFS = [
-  { id: 'battles3',  icon: '⚔️', title: 'Проведи 3 боя',            metric: 'battles',           target: 3, reward: { gold: 800,  crystals: 30 } },
-  { id: 'pveWin1',   icon: '👹', title: 'Победи на этаже монстров',  metric: 'pveWins',           target: 1, reward: { crystals: 40 } },
-  { id: 'summon1',   icon: '✨', title: 'Призови героя на Алтаре',   metric: 'summons',           target: 1, reward: { gold: 500,  crystals: 20 } },
-  { id: 'craft1',    icon: '⚒️', title: 'Скрафтуй снаряжение',       metric: 'crafts',            target: 1, reward: { crystals: 30 } },
-  { id: 'chest1',    icon: '🎁', title: 'Открой сундук',             metric: 'chestsOpened',      target: 1, reward: { gold: 600,  crystals: 15 } },
+  { id: 'battles3',  icon: '⚔️', title: 'Проведи 3 боя',            metric: 'battles',           target: 3, reward: { gold: 800,  crystals: 18 } },
+  { id: 'pveWin1',   icon: '👹', title: 'Победи на этаже монстров',  metric: 'pveWins',           target: 1, reward: { crystals: 22 } },
+  { id: 'summon1',   icon: '✨', title: 'Призови героя на Алтаре',   metric: 'summons',           target: 1, reward: { gold: 500,  crystals: 12 } },
+  { id: 'craft1',    icon: '⚒️', title: 'Скрафтуй снаряжение',       metric: 'crafts',            target: 1, reward: { crystals: 15 } },
+  { id: 'chest1',    icon: '🎁', title: 'Открой сундук',             metric: 'chestsOpened',      target: 1, reward: { gold: 600,  crystals: 10 } },
   { id: 'collect1',  icon: '⛏️', title: 'Собери ресурсы с шахты',    metric: 'territoryCollects', target: 1, reward: { gold: 400,  wood: 300 } },
-  { id: 'levelup2',  icon: '📈', title: 'Прокачай героев 2 раза',    metric: 'heroLevelUps',      target: 2, reward: { gold: 500,  crystals: 15 } },
+  { id: 'levelup2',  icon: '📈', title: 'Прокачай героев 2 раза',    metric: 'heroLevelUps',      target: 2, reward: { gold: 500,  crystals: 8 } },
 ];
 
 function ensureDailyQuests(user) {
@@ -1248,11 +1244,18 @@ function getResearchEffect(user, nodeId) {
   return node ? tier * node.effectPerTier : 0;
 }
 
+function ensureLordAvatar(user) {
+  if (!user.lordAvatarTemplateId) {
+    user.lordAvatarTemplateId = user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;
+  }
+}
+
 function publicState(user) {
   applyPassiveIncome(user);
   autoClaimConstruction(user);
   autoClaimResearch(user);
   ensurePvpSeasonUser(user);
+  ensureLordAvatar(user);
   return {
     id:        user.id,
     firstName: user.firstName,
@@ -1315,7 +1318,9 @@ function publicState(user) {
     equipmentInventory: user.equipmentInventory || [],
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
-    lordAvatarTemplateId: user.lordAvatarTemplateId || null,
+    lordAvatarTemplateId: effectiveLordAvatarId(user),
+    locale: user.locale || 'ru',
+    castleTreasury: publicCastleTreasury(user),
     lord: publicLordState(user),
     mapProgress: user.mapProgress || defaultMapProgress(),
     solana: publicSolanaState(user),
@@ -1482,12 +1487,17 @@ app.post('/api/expedition/claim', async (req, res) => {
   const current = publicExpedition(user);
   if (!current.active) return res.status(400).json({ error: 'Нет активного похода' });
   if (!current.ready) return res.status(400).json({ error: 'Поход ещё не завершён' });
-  const bonus = 1 + getResearchEffect(user, 'expedition');
-  const goldReward = Math.round(100 * bonus);
-  user.resources.gold += goldReward;
+  const bonus = getResearchEffect(user, 'expedition');
+  const reward = expeditionRewards(bonus);
+  user.resources.gold += reward.gold;
+  user.resources.iron = (user.resources.iron || 0) + reward.iron;
+  user.heroDust = (user.heroDust || 0) + reward.heroDust;
+  if (reward.summonCards) {
+    user.resources.summonCards = (user.resources.summonCards || 0) + reward.summonCards;
+  }
   user.expedition = null;
   saveDataToDisk();
-  res.json({ goldReward, expedition: publicExpedition(user), user: publicState(user) });
+  res.json({ reward, expedition: publicExpedition(user), user: publicState(user) });
 });
 
 app.post('/api/profile/avatar', (req, res) => {
@@ -1495,7 +1505,7 @@ app.post('/api/profile/avatar', (req, res) => {
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   if (templateId == null || templateId === '') {
-    user.lordAvatarTemplateId = null;
+    user.lordAvatarTemplateId = user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;
     saveDataToDisk();
     return res.json({ user: publicState(user) });
   }
@@ -1504,6 +1514,20 @@ app.post('/api/profile/avatar', (req, res) => {
   user.lordAvatarTemplateId = templateId;
   saveDataToDisk();
   res.json({ user: publicState(user) });
+});
+
+const SUPPORTED_LOCALES = new Set(['ru', 'en', 'zh']);
+
+app.post('/api/profile/locale', (req, res) => {
+  const { userId, locale } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  if (!SUPPORTED_LOCALES.has(locale)) {
+    return res.status(400).json({ error: 'Unsupported locale' });
+  }
+  user.locale = locale;
+  saveDataToDisk();
+  res.json({ locale, user: publicState(user) });
 });
 
 app.get('/api/battle/pvp-preview/:userId', (req, res) => {
@@ -2269,144 +2293,6 @@ app.post('/api/battle/pve', (req, res) => {
   res.json({ result, reward, battleMeta, isNewFloor, chestDrop, battleId, user: publicState(user) });
 });
 
-const PVE_AUTO_MAX_BATTLES = 25;
-
-function prepareUserPveTeam(user, heroUids) {
-  let team = user.heroes
-    .filter((h) => heroUids.includes(h.uid))
-    .map((h) => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, user.buildings.kazarma.level) }));
-  if (!team.length) return null;
-  team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
-    { defense: getResearchEffect(user, 'defense'), precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'), evasion: getResearchEffect(user, 'evasion') });
-  team = applyEquipmentToTeam(team, user);
-  return applySquadSynergy(team);
-}
-
-app.post('/api/battle/pve-auto', (req, res) => {
-  const { userId, heroUids, focusTargetName, floor, battleId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const lock = ac.assertActionAllowed(user, 'battles');
-  if (!lock.ok) return res.status(403).json(lock);
-  if (!battleId) return res.status(400).json({ error: 'battleId required — обновите превью этажа', code: 'BATTLE_ID_REQUIRED' });
-  if (!Array.isArray(heroUids) || heroUids.length === 0) {
-    return res.status(400).json({ error: 'no heroes selected' });
-  }
-
-  const sessionResult = ac.consumePveBattleSession(user, battleId);
-  if (!sessionResult.ok) return res.status(400).json(sessionResult);
-
-  applyPassiveIncome(user);
-  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve-auto', battleId });
-
-  const currentTier = user.pveTier || 0;
-  const resolvedFloor = floor ?? currentTier + 1;
-  if (resolvedFloor < 1) return res.status(400).json({ error: 'invalid floor' });
-  if (resolvedFloor > currentTier + 1) return res.status(400).json({ error: 'floor locked' });
-  if (sessionResult.session.floor != null && sessionResult.session.floor !== resolvedFloor) {
-    return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
-  }
-
-  const baseTeam = prepareUserPveTeam(user, heroUids);
-  if (!baseTeam) return res.status(400).json({ error: 'no heroes selected' });
-
-  const ctx = { floor: resolvedFloor, isBoss: resolvedFloor % 10 === 0 };
-  const difficulty = pveDifficulty(user, ctx);
-  const avg = baseTeam.reduce((s, h) => s + h.level, 0) / baseTeam.length;
-  const requestId = req.securityContext?.requestId;
-
-  const battles = [];
-  let battlesWon = 0;
-  const totalReward = { gold: 0, wood: 0, crystals: 0 };
-  const chestDrops = [];
-  let lastResult = null;
-  let lastBattleMeta = null;
-
-  for (let battleNum = 1; battleNum <= PVE_AUTO_MAX_BATTLES; battleNum += 1) {
-    const team = prepareUserPveTeam(user, heroUids);
-    if (!team?.length) break;
-
-    const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
-    const result = simulateBattle(team, enemies, focusTargetName || null);
-    applyBattleDmg(user, heroUids);
-
-    battles.push({ battleNum, winner: result.winner, floor: resolvedFloor });
-    lastResult = result;
-    lastBattleMeta = {
-      backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
-      difficulty,
-      floor: resolvedFloor,
-      isBoss: ctx.isBoss,
-      enemies: enemyPreviewFromTeam(enemies),
-    };
-
-    if (result.winner !== 'A') break;
-
-    battlesWon = battleNum;
-    user.wins = (user.wins || 0) + 1;
-    user.heroDust = (user.heroDust || 0) + 2;
-
-    const isNewFloor = resolvedFloor === (user.pveTier || 0) + 1;
-    if (isNewFloor) {
-      user.pveTier = resolvedFloor;
-      questProgress(user, 'pveWins');
-    }
-
-    const reward = {
-      gold: 70 + resolvedFloor * 10 + Math.round(avg * 4),
-      wood: 25 + Math.floor(resolvedFloor * 2.5),
-      crystals: isNewFloor ? (ctx.isBoss ? 12 : 4) : 2,
-    };
-    totalReward.gold += reward.gold;
-    totalReward.wood += reward.wood;
-    totalReward.crystals += reward.crystals;
-    ac.applyResourceChange(user, reward, {
-      actionType: 'battle_pve_auto_win',
-      requestId,
-      meta: { battleId, floor: resolvedFloor, battleNum },
-    });
-
-    const chestId = chestDropForFloor(resolvedFloor, ctx.isBoss, isNewFloor);
-    if (chestId) {
-      const add = backpackAddItem(user, 'chest', chestId, 1);
-      if (add.ok) {
-        const existing = chestDrops.find((c) => c.id === chestId);
-        if (existing) existing.count += 1;
-        else chestDrops.push({ id: chestId, name: CHEST_TYPES[chestId].name, count: 1 });
-      }
-    }
-  }
-
-  questProgress(user, 'battles');
-  if (battlesWon === 0 && battles.length > 0) user.losses = (user.losses || 0) + 1;
-
-  ac.recordClaim(user, 'battle', battleId, { requestId, auto: true, battlesWon });
-  appendBattleLog(user, {
-    battleId,
-    type: 'pve-auto',
-    floor: resolvedFloor,
-    won: battlesWon > 0,
-    battlesWon,
-    reward: totalReward,
-    requestId,
-  });
-
-  saveDataToDisk();
-  res.json({
-    battlesWon,
-    floor: resolvedFloor,
-    maxBattles: PVE_AUTO_MAX_BATTLES,
-    battles,
-    reward: totalReward,
-    chestDrops,
-    lastResult,
-    lastBattleMeta,
-    battleId,
-    user: publicState(user),
-  });
-});
-
 app.post('/api/battle/pvp', (req, res) => {
   const { userId, heroUids, focusTargetName, pvpSessionId } = req.body;
   const user = users[userId];
@@ -3048,6 +2934,85 @@ app.post('/api/castle/upgrade', (req, res) => {
   const duration = castleUpgradeDuration(lvl);
   user.constructionQueue = { type:'castle', key:'castle', targetLevel: lvl+1, finishAt: Date.now() + duration*1000 };
   res.json({ user: publicState(user) });
+});
+
+app.post('/api/castle/donate', (req, res) => {
+  const { userId, resType: rawResType, amount } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const resType = normalizeResourceKey(rawResType);
+  if (resType !== 'wood' && resType !== 'stone') {
+    return res.status(400).json({ error: 'Можно пожертвовать только дерево или камень' });
+  }
+
+  const batch = Math.floor(Number(amount) || 0);
+  if (batch < CASTLE_DONATE_MIN) {
+    return res.status(400).json({ error: `Минимум ${CASTLE_DONATE_MIN} за раз` });
+  }
+
+  applyPassiveIncome(user);
+  const treasury = ensureCastleTreasury(user);
+  const donatedToday = resType === 'wood' ? treasury.woodToday : treasury.stoneToday;
+  if (donatedToday + batch > CASTLE_DONATE_DAILY_CAP) {
+    return res.status(400).json({ error: `Дневной лимит ${CASTLE_DONATE_DAILY_CAP}` });
+  }
+
+  const have = getResourceAmount(user, resType);
+  if (have < batch) return res.status(400).json({ error: notEnoughRes(resType, batch, have) });
+
+  user.resources[resType] -= batch;
+  const points = donateTreasuryPoints(resType, batch);
+  treasury.points += points;
+  if (resType === 'wood') treasury.woodToday += batch;
+  else treasury.stoneToday += batch;
+
+  const lordXp = Math.max(1, Math.floor(batch / 200));
+  addLordXpServer(user, lordXp);
+
+  saveDataToDisk();
+  res.json({
+    donated: batch,
+    resType,
+    pointsGained: points,
+    lordXp,
+    treasury: publicCastleTreasury(user),
+    user: publicState(user),
+  });
+});
+
+app.post('/api/castle/treasury/claim', (req, res) => {
+  const { userId, milestoneId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+
+  const treasury = ensureCastleTreasury(user);
+  const milestone = CASTLE_TREASURY_MILESTONES.find((m) => m.id === milestoneId);
+  if (!milestone) return res.status(400).json({ error: 'Неизвестная награда казны' });
+  if (treasury.points < milestone.points) {
+    return res.status(400).json({ error: 'Недостаточно очков казны за неделю' });
+  }
+  if ((treasury.claimedMilestones || []).includes(milestoneId)) {
+    return res.status(400).json({ error: 'Награда уже получена' });
+  }
+
+  const claimId = `castle_treasury_${treasury.weekKey}_${milestoneId}`;
+  const dup = ac.assertNotClaimed(user, 'castle_treasury', claimId);
+  if (!dup.ok) return res.status(400).json(dup);
+
+  treasury.claimedMilestones.push(milestoneId);
+  const requestId = req.securityContext?.requestId;
+  ac.applyResourceChange(user, milestone.reward, {
+    actionType: 'castle_treasury_claim',
+    requestId,
+    meta: { milestoneId, claimId },
+  });
+  ac.recordClaim(user, 'castle_treasury', claimId, { requestId, milestoneId });
+  saveDataToDisk();
+  res.json({ milestoneId, reward: milestone.reward, treasury: publicCastleTreasury(user), user: publicState(user) });
 });
 
 // ============================================================
@@ -3747,605 +3712,6 @@ app.post('/api/battle/waves', (req, res) => {
   res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
 });
 
-// ============================================================
-//  КОРОЛЕВСТВО — временно отключено (в разработке)
-// ============================================================
-const KINGDOM_ENABLED = false;
-
-const KINGDOM_SIZE = 22;
-const KINGDOM_MAP_VERSION = 7;
-const MARCH_MS_PER_CELL = 1500;
-const KINGDOM_MINE_COUNT = 48;
-const CASTLE_X = Math.floor(KINGDOM_SIZE / 2);
-const CASTLE_Y = KINGDOM_SIZE - 3;
-
-const KINGDOM_MINE_TYPES = ['gold', 'stone', 'wood', 'iron'];
-
-let kingdomRngState = 4242;
-function kingdomRnd() {
-  kingdomRngState = (kingdomRngState * 1103515245 + 12345) & 0x7fffffff;
-  return kingdomRngState / 0x7fffffff;
-}
-
-function kingdomTerrainKind(x, y) {
-  return kingdomWorld.terrain?.[`${x},${y}`] || 'grass';
-}
-
-function kingdomTerrainBlocked(x, y) {
-  const k = kingdomTerrainKind(x, y);
-  return k === 'river' || k === 'mountain';
-}
-
-function kingdomTerrainWalkable(x, y) {
-  const k = kingdomTerrainKind(x, y);
-  return k === 'grass' || k === 'road' || k === 'bridge' || k === 'forest';
-}
-
-function setTerrain(grid, x, y, kind) {
-  if (x < 0 || y < 0 || x >= KINGDOM_SIZE || y >= KINGDOM_SIZE) return;
-  if (kind === 'grass') return;
-  if (grid[y][x] === 'mountain' && kind !== 'mountain') return;
-  grid[y][x] = kind;
-}
-
-function growTerrainCluster(grid, kind, cx, cy, radius, count) {
-  if (cx < 0 || cy < 0 || cx >= KINGDOM_SIZE || cy >= KINGDOM_SIZE) return;
-  if (grid[cy][cx] === 'river' && kind !== 'bridge') return;
-  setTerrain(grid, cx, cy, kind);
-  const cells = [[cx, cy]];
-  let placed = 1;
-  let guard = 0;
-  while (placed < count && cells.length && guard < count * 14) {
-    guard += 1;
-    const [px, py] = cells[Math.floor(kingdomRnd() * cells.length)];
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    const [dx, dy] = dirs[Math.floor(kingdomRnd() * dirs.length)];
-    const nx = px + dx;
-    const ny = py + dy;
-    if (nx < 0 || nx >= KINGDOM_SIZE || ny < 0 || ny >= KINGDOM_SIZE) continue;
-    if (grid[ny][nx] !== 'grass') continue;
-    if (Math.abs(nx - cx) + Math.abs(ny - cy) > radius) continue;
-    if (Math.abs(nx - CASTLE_X) + Math.abs(ny - CASTLE_Y) < 2) continue;
-    setTerrain(grid, nx, ny, kind);
-    cells.push([nx, ny]);
-    placed += 1;
-  }
-}
-
-function carveDiagonalRiver(grid) {
-  let x = 2;
-  let y = 2;
-  for (let i = 0; i < KINGDOM_SIZE * 2; i += 1) {
-    if (x < 1 || x >= KINGDOM_SIZE - 1 || y < 1 || y >= KINGDOM_SIZE - 1) break;
-    setTerrain(grid, x, y, 'river');
-    if (x + 1 < KINGDOM_SIZE - 1) setTerrain(grid, x + 1, y, 'river');
-    if (y + 1 < KINGDOM_SIZE - 1) setTerrain(grid, x, y + 1, 'river');
-    x += 1;
-    y += kingdomRnd() < 0.35 ? 0 : 1;
-    if (kingdomRnd() < 0.18) x += kingdomRnd() < 0.5 ? -1 : 1;
-  }
-}
-
-function kingdomInBounds(x, y) {
-  return x >= 0 && x < KINGDOM_SIZE && y >= 0 && y < KINGDOM_SIZE;
-}
-
-function carveRoad(grid, x0, y0, x1, y1) {
-  let x = x0;
-  let y = y0;
-  x1 = Math.min(KINGDOM_SIZE - 1, Math.max(0, x1));
-  y1 = Math.min(KINGDOM_SIZE - 1, Math.max(0, y1));
-  let guard = 0;
-  while ((x !== x1 || y !== y1) && guard < KINGDOM_SIZE * 4) {
-    guard += 1;
-    if (!kingdomInBounds(x, y)) break;
-    if (grid[y][x] === 'river') grid[y][x] = 'bridge';
-    else if (grid[y][x] === 'grass' || grid[y][x] === 'forest') grid[y][x] = 'road';
-    if (x < x1) x += 1;
-    else if (x > x1) x -= 1;
-    else if (y < y1) y += 1;
-    else if (y > y1) y -= 1;
-  }
-  if (kingdomInBounds(x, y)) {
-    if (grid[y][x] === 'river') grid[y][x] = 'bridge';
-    else if (grid[y][x] !== 'mountain') grid[y][x] = 'road';
-  }
-}
-
-function generateKingdomTerrain() {
-  kingdomWorld.terrain = {};
-  kingdomWorld.garrisons = [];
-  const grid = Array.from({ length: KINGDOM_SIZE }, () => Array(KINGDOM_SIZE).fill('grass'));
-
-  for (let x = 2; x < KINGDOM_SIZE - 2; x += 4) {
-    growTerrainCluster(grid, 'mountain', x, 1, 2, 4 + Math.floor(kingdomRnd() * 3));
-    growTerrainCluster(grid, 'mountain', KINGDOM_SIZE - 2, x, 2, 4 + Math.floor(kingdomRnd() * 3));
-  }
-
-  let rx = 3;
-  let ry = 4;
-  for (let i = 0; i < KINGDOM_SIZE * 2; i += 1) {
-    if (rx < 2 || rx >= KINGDOM_SIZE - 2 || ry < 2 || ry >= KINGDOM_SIZE - 2) break;
-    setTerrain(grid, rx, ry, 'river');
-    rx += 1;
-    if (kingdomRnd() < 0.4) ry += 1;
-  }
-
-  const forestSpots = [
-    [5, 8], [10, 6], [16, 7], [18, 11], [7, 14], [13, 16], [19, 17],
-    [8, 11], [14, 10], [17, 14], [11, 18], [19, 8],
-  ];
-  forestSpots.forEach(([fx, fy]) => {
-    if (grid[fy]?.[fx] === 'grass') growTerrainCluster(grid, 'forest', fx, fy, 3, 3 + Math.floor(kingdomRnd() * 3));
-  });
-
-  const roadTargets = [[8, 17], [14, 13], [18, 10], [19, 15], [10, 7], [17, 18], [20, 12]];
-  roadTargets.forEach(([tx, ty]) => carveRoad(grid, CASTLE_X, CASTLE_Y, tx, ty));
-
-  for (let y = 0; y < KINGDOM_SIZE; y += 1) {
-    for (let x = 0; x < KINGDOM_SIZE; x += 1) {
-      if (grid[y][x] !== 'grass') kingdomWorld.terrain[`${x},${y}`] = grid[y][x];
-    }
-  }
-
-  kingdomWorld.garrisons = [
-    { x: 10, y: 15 }, { x: 16, y: 12 }, { x: 19, y: 16 }, { x: 12, y: 18 },
-  ];
-}
-
-function scatterKingdomMines() {
-  const candidates = [];
-  for (let y = 0; y < KINGDOM_SIZE; y += 1) {
-    for (let x = 0; x < KINGDOM_SIZE; x += 1) {
-      if (Math.abs(x - CASTLE_X) + Math.abs(y - CASTLE_Y) < 2) continue;
-      if (!kingdomTerrainWalkable(x, y)) continue;
-      candidates.push({ x, y });
-    }
-  }
-  candidates.sort(() => kingdomRnd() - 0.5);
-
-  const levels = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7];
-  const placed = [];
-  let mi = 0;
-
-  function placeAt(c) {
-    const resType = KINGDOM_MINE_TYPES[mi % KINGDOM_MINE_TYPES.length];
-    const level = levels[mi % levels.length];
-    kingdomWorld.nodes[`mine_${mi}`] = {
-      id: `mine_${mi}`,
-      type: 'mine',
-      x: c.x,
-      y: c.y,
-      resType,
-      level,
-      ownerId: null,
-      ownerName: null,
-      guildTag: null,
-    };
-    placed.push(c);
-    mi += 1;
-  }
-
-  for (let minDist = 3; minDist >= 2 && mi < KINGDOM_MINE_COUNT; minDist -= 1) {
-    for (const c of candidates) {
-      if (mi >= KINGDOM_MINE_COUNT) break;
-      if (placed.some(p => p.x === c.x && p.y === c.y)) continue;
-      if (placed.some(p => Math.abs(p.x - c.x) + Math.abs(p.y - c.y) < minDist)) continue;
-      placeAt(c);
-    }
-  }
-  for (const c of candidates) {
-    if (mi >= KINGDOM_MINE_COUNT) break;
-    if (placed.some(p => p.x === c.x && p.y === c.y)) continue;
-    placeAt(c);
-  }
-  console.log(`  ⛏️  Размещено шахт: ${mi} / ${KINGDOM_MINE_COUNT}`);
-}
-
-function rebuildKingdomMapIfNeeded() {
-  if (kingdomWorld.version === KINGDOM_MAP_VERSION) return;
-  Object.keys(kingdomWorld.nodes).forEach(k => delete kingdomWorld.nodes[k]);
-  kingdomWorld.marches = {};
-  kingdomWorld.nextMarchId = 1;
-  kingdomWorld.version = KINGDOM_MAP_VERSION;
-  kingdomRngState = 4242;
-  generateKingdomTerrain();
-  scatterKingdomMines();
-  console.log(`🗺️  Карта v${KINGDOM_MAP_VERSION}: ${KINGDOM_SIZE}×${KINGDOM_SIZE}, ${KINGDOM_MINE_COUNT} шахт`);
-}
-
-function ensureKingdomCamp(user) {
-  if (!user.kingdomCity || user.kingdomCity.x >= KINGDOM_SIZE || user.kingdomCity.y >= KINGDOM_SIZE) {
-    user.kingdomCity = { x: CASTLE_X, y: CASTLE_Y };
-  }
-  return user.kingdomCity;
-}
-
-function kingdomGuildTag(userId) {
-  const u = users[userId];
-  if (!u?.guildId || !guilds[u.guildId]) return null;
-  return guilds[u.guildId].name.slice(0, 10);
-}
-
-function findKingdomNodeAt(x, y) {
-  return Object.values(kingdomWorld.nodes).find(n => n.type === 'mine' && n.x === x && n.y === y);
-}
-
-function kingdomMarchDist(x1, y1, x2, y2) {
-  return Math.abs(x2 - x1) + Math.abs(y2 - y1);
-}
-
-function kingdomTravelMs(fromX, fromY, toX, toY) {
-  const cells = kingdomMarchDist(fromX, fromY, toX, toY);
-  return Math.max(5000, cells * MARCH_MS_PER_CELL);
-}
-
-function getUserActiveMarch(userId) {
-  const now = Date.now();
-  return Object.values(kingdomWorld.marches).find(m => m.userId === userId && now < m.arriveAt) || null;
-}
-
-function publicKingdomMarch(march, now = Date.now()) {
-  const span = march.arriveAt - march.departAt;
-  const t = span <= 0 ? 1 : Math.min(1, Math.max(0, (now - march.departAt) / span));
-  return {
-    id: march.id,
-    userId: march.userId,
-    userName: march.userName,
-    guildTag: march.guildTag,
-    fromX: march.fromX,
-    fromY: march.fromY,
-    toX: march.toX,
-    toY: march.toY,
-    x: march.fromX + (march.toX - march.fromX) * t,
-    y: march.fromY + (march.toY - march.fromY) * t,
-    progress: t,
-    departAt: march.departAt,
-    arriveAt: march.arriveAt,
-    msLeft: Math.max(0, march.arriveAt - now),
-    purpose: march.purpose,
-  };
-}
-
-function runKingdomGuardBattle(user, heroUids, node) {
-  applyPassiveIncome(user);
-  let team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, user.buildings.kazarma.level) }));
-  if (!team.length) return { winner: 'B', captured: false };
-  team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
-    { defense: getResearchEffect(user, 'defense'), precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'), evasion: getResearchEffect(user, 'evasion') });
-  team = applyEquipmentToTeam(team, user);
-  team = applySquadSynergy(team);
-
-  const guardTier = node.level || 1;
-  const type = TERRITORY_TYPES[node.resType] || TERRITORY_TYPES.gold;
-  const guard = [{
-    name: `Страж шахты (${node.resType})`,
-    stats: { str: 30 + guardTier * 18, int: 15 + guardTier * 10, sta: 40 + guardTier * 22, agi: 15 + guardTier * 8, acc: 15 + guardTier * 8 },
-    maxHp: type.guardBaseHp + guardTier * 500,
-  }];
-  const result = simulateBattle(team, guard);
-  applyBattleDmg(user, heroUids);
-  if (result.winner === 'A') {
-    user.wins = (user.wins || 0) + 1;
-    user.heroDust = (user.heroDust || 0) + 2;
-  } else {
-    user.losses = (user.losses || 0) + 1;
-  }
-  return { winner: result.winner, captured: result.winner === 'A', result };
-}
-
-function resolveKingdomMarch(march) {
-  const user = users[march.userId];
-  if (!user) return { ok: false };
-  const node = findKingdomNodeAt(march.toX, march.toY);
-  if (!node || node.type !== 'mine') {
-    return { ok: true, message: 'arrived' };
-  }
-  if (node.ownerId === march.userId) {
-    return { ok: true, message: 'already_owned' };
-  }
-  if (!march.heroUids?.length) {
-    return { ok: true, message: 'no_heroes' };
-  }
-
-  if (!node.ownerId) {
-    const battle = runKingdomGuardBattle(user, march.heroUids, node);
-    if (battle.captured) {
-      node.ownerId = march.userId;
-      node.ownerName = user.firstName;
-      node.guildTag = kingdomGuildTag(march.userId);
-      node.claimedAt = Date.now();
-    }
-    return { ok: true, captured: battle.captured, battle: battle.result };
-  }
-
-  const defender = users[node.ownerId];
-  if (!defender) {
-    node.ownerId = march.userId;
-    node.ownerName = user.firstName;
-    node.guildTag = kingdomGuildTag(march.userId);
-    node.claimedAt = Date.now();
-    return { ok: true, captured: true };
-  }
-
-  let atkTeam = user.heroes
-    .filter(h => march.heroUids.includes(h.uid))
-    .map(h => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, user.buildings.kazarma.level) }));
-  if (!atkTeam.length) return { ok: true, message: 'no_heroes' };
-  atkTeam = applyBuildingCombatBonus(atkTeam, user.buildings, true, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
-    { defense: getResearchEffect(user, 'defense'), precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'), evasion: getResearchEffect(user, 'evasion') });
-  atkTeam = applySquadSynergy(applyEquipmentToTeam(atkTeam, user));
-
-  const defHeroes = defender.heroes.slice(0, 3);
-  let defTeam = defHeroes.map(h => ({ ...h, stats: statsAtLevel(h), maxHp: heroMaxHp(h, defender.buildings.kazarma.level) }));
-  defTeam = applyBuildingCombatBonus(defTeam, defender.buildings, true, getResearchEffect(defender, 'combat_power'), getVipTier(defender).bonusCombat,
-    { defense: getResearchEffect(defender, 'defense'), precision: getResearchEffect(defender, 'precision') + getAmuletEffect(defender, 'seal_piercing'), evasion: getResearchEffect(defender, 'evasion') });
-  defTeam = applySquadSynergy(applyEquipmentToTeam(defTeam, defender));
-
-  const result = simulateBattle(atkTeam, defTeam);
-  applyBattleDmg(user, march.heroUids);
-  if (result.winner === 'A') {
-    user.wins = (user.wins || 0) + 1;
-    node.ownerId = march.userId;
-    node.ownerName = user.firstName;
-    node.guildTag = kingdomGuildTag(march.userId);
-    node.claimedAt = Date.now();
-    defender.losses = (defender.losses || 0) + 1;
-  } else {
-    user.losses = (user.losses || 0) + 1;
-    defender.wins = (defender.wins || 0) + 1;
-  }
-  return { ok: true, captured: result.winner === 'A', battle: result };
-}
-
-function processKingdomMarches() {
-  const now = Date.now();
-  const done = [];
-  Object.entries(kingdomWorld.marches).forEach(([id, march]) => {
-    if (now >= march.arriveAt) {
-      resolveKingdomMarch(march);
-      done.push(id);
-    }
-  });
-  done.forEach(id => delete kingdomWorld.marches[id]);
-}
-
-function publicKingdomNode(n, viewerId) {
-  const rate = n.type === 'mine' && n.resType ? kingdomMineRate(n) : 0;
-  const accumulated = n.type === 'mine' ? kingdomMineAccumulated(n) : 0;
-  return {
-    id: n.id,
-    type: n.type,
-    x: n.x,
-    y: n.y,
-    resType: n.resType || null,
-    level: n.level || 1,
-    ownerId: n.ownerId || null,
-    ownerName: n.ownerName || null,
-    guildTag: n.guildTag || null,
-    isMine: n.ownerId === viewerId,
-    rate,
-    accumulated: n.ownerId === viewerId ? accumulated : 0,
-    claimedAt: n.claimedAt || null,
-  };
-}
-
-function kingdomMineRate(node) {
-  const type = TERRITORY_TYPES[node.resType];
-  if (!type) return 40;
-  return Math.round(type.rate * (1 + ((node.level || 1) - 1) * 0.12));
-}
-
-function kingdomMineAccumulated(node) {
-  if (!node.ownerId || !node.claimedAt) return 0;
-  const hours = Math.min(TERRITORY_CAP_HOURS, (Date.now() - node.claimedAt) / 3600000);
-  return Math.floor(hours * kingdomMineRate(node));
-}
-
-function buildKingdomViewPayload(userId) {
-  const user = users[userId];
-  if (!user) return null;
-  const camp = ensureKingdomCamp(user);
-  const now = Date.now();
-
-  const nodes = Object.values(kingdomWorld.nodes)
-    .filter(n => n.type === 'mine')
-    .map(n => publicKingdomNode(n, userId));
-
-  const marches = Object.values(kingdomWorld.marches)
-    .map(m => publicKingdomMarch(m, now));
-
-  const myMarch = getUserActiveMarch(userId);
-  const mineTotal = nodes.length;
-
-  const terrain = Object.entries(kingdomWorld.terrain || {}).map(([key, kind]) => {
-    const [x, y] = key.split(',').map(Number);
-    return { x, y, kind };
-  });
-
-  const ownedMines = Object.values(kingdomWorld.nodes).filter(n => n.type === 'mine' && n.ownerId === userId);
-  const passiveRates = { gold: 0, wood: 0, stone: 0, iron: 0 };
-  let totalAccumulated = 0;
-  ownedMines.forEach(n => {
-    passiveRates[n.resType] = (passiveRates[n.resType] || 0) + kingdomMineRate(n);
-    totalAccumulated += kingdomMineAccumulated(n);
-  });
-
-  return {
-    size: KINGDOM_SIZE,
-    mineTotal,
-    msPerCell: MARCH_MS_PER_CELL,
-    castle: camp,
-    camp,
-    garrisons: kingdomWorld.garrisons || [],
-    terrain,
-    passiveRates,
-    totalAccumulated,
-    nodes,
-    marches,
-    myMarch: myMarch ? publicKingdomMarch(myMarch, now) : null,
-    ts: now,
-  };
-}
-
-app.get('/api/kingdom/view', (req, res) => {
-  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
-  processKingdomMarches();
-  const { userId } = req.query;
-  if (!users[userId]) return res.status(404).json({ error: 'not found' });
-  const payload = buildKingdomViewPayload(userId);
-  res.json(payload);
-});
-
-app.get('/api/kingdom/stream', (req, res) => {
-  if (!KINGDOM_ENABLED) return res.status(503).end();
-  const { userId } = req.query;
-  if (!users[userId]) return res.status(404).end();
-
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders?.();
-
-  const push = () => {
-    processKingdomMarches();
-    const payload = buildKingdomViewPayload(userId);
-    if (payload) res.write(`data: ${JSON.stringify(payload)}\n\n`);
-  };
-
-  push();
-  const timer = setInterval(push, 1500);
-  req.on('close', () => clearInterval(timer));
-});
-
-app.post('/api/kingdom/collect', (req, res) => {
-  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
-  processKingdomMarches();
-  const { userId, nodeId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const node = kingdomWorld.nodes[nodeId];
-  if (!node || node.type !== 'mine') return res.status(400).json({ error: 'not a mine' });
-  if (node.ownerId !== userId) return res.status(400).json({ error: 'not your mine' });
-
-  const amount = kingdomMineAccumulated(node);
-  if (amount <= 0) return res.json({ amount: 0, user: publicState(user) });
-
-  user.resources[node.resType] = (user.resources[node.resType] || 0) + amount;
-  node.claimedAt = Date.now();
-  saveDataToDisk();
-
-  res.json({ amount, resType: node.resType, user: publicState(user) });
-});
-
-app.post('/api/kingdom/collect-all', (req, res) => {
-  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
-  processKingdomMarches();
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const collected = { gold: 0, wood: 0, stone: 0, iron: 0 };
-  Object.values(kingdomWorld.nodes).forEach(node => {
-    if (node.type !== 'mine' || node.ownerId !== userId) return;
-    const amount = kingdomMineAccumulated(node);
-    if (amount <= 0) return;
-    user.resources[node.resType] = (user.resources[node.resType] || 0) + amount;
-    collected[node.resType] = (collected[node.resType] || 0) + amount;
-    node.claimedAt = Date.now();
-  });
-
-  const total = collected.gold + collected.wood + collected.stone + (collected.iron || 0);
-  if (total > 0) saveDataToDisk();
-  res.json({ collected, total, user: publicState(user) });
-});
-
-app.post('/api/kingdom/march', (req, res) => {
-  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
-  processKingdomMarches();
-  const { userId, toX, toY, heroUids = [] } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  ensureKingdomCamp(user);
-
-  if (getUserActiveMarch(userId)) {
-    return res.status(400).json({ error: 'Отряд уже в походе' });
-  }
-
-  const tx = Math.round(Number(toX));
-  const ty = Math.round(Number(toY));
-  if (!Number.isFinite(tx) || !Number.isFinite(ty) || tx < 0 || ty < 0 || tx >= KINGDOM_SIZE || ty >= KINGDOM_SIZE) {
-    return res.status(400).json({ error: 'Клетка вне карты' });
-  }
-
-  if (kingdomTerrainBlocked(tx, ty)) {
-    return res.status(400).json({ error: 'Нельзя идти на гору или реку' });
-  }
-
-  const fromX = user.kingdomCity.x;
-  const fromY = user.kingdomCity.y;
-  if (fromX === tx && fromY === ty) {
-    return res.status(400).json({ error: 'Это ваш лагерь' });
-  }
-
-  const targetNode = findKingdomNodeAt(tx, ty);
-  const uids = Array.isArray(heroUids) ? heroUids.slice(0, 3) : [];
-
-  if (!targetNode) {
-    return res.status(400).json({ error: 'Здесь нет шахты — выбери рудник' });
-  }
-
-  let purpose = 'move';
-  if (targetNode.ownerId !== userId) {
-    purpose = 'attack';
-    if (!uids.length) return res.status(400).json({ error: 'Выбери героев для похода' });
-    const team = user.heroes.filter(h => uids.includes(h.uid));
-    if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  } else {
-    return res.status(400).json({ error: 'Эта шахта уже ваша' });
-  }
-
-  const now = Date.now();
-  const id = `m_${kingdomWorld.nextMarchId++}`;
-  const travelMs = kingdomTravelMs(fromX, fromY, tx, ty);
-
-  kingdomWorld.marches[id] = {
-    id,
-    userId,
-    userName: user.firstName,
-    guildTag: kingdomGuildTag(userId),
-    fromX, fromY,
-    toX: tx, toY: ty,
-    heroUids: uids,
-    purpose,
-    departAt: now,
-    arriveAt: now + travelMs,
-  };
-
-  res.json({
-    march: publicKingdomMarch(kingdomWorld.marches[id], now),
-    travelSec: Math.ceil(travelMs / 1000),
-    user: publicState(user),
-  });
-});
-
-app.post('/api/kingdom/goto', (req, res) => {
-  if (!KINGDOM_ENABLED) return res.status(503).json({ error: 'В разработке' });
-  const { userId, x, y } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  ensureKingdomCamp(user);
-  const tx = Math.round(Number(x));
-  const ty = Math.round(Number(y));
-  if (!Number.isFinite(tx) || !Number.isFinite(ty) || tx < 0 || ty < 0 || tx >= KINGDOM_SIZE || ty >= KINGDOM_SIZE) {
-    return res.status(400).json({ error: 'Клетка вне карты' });
-  }
-  res.json({ x: tx, y: ty, camp: user.kingdomCity });
-});
-
 app.use(monitoringMiddleware());
 
 // JSON fallback для неизвестных /api/* — не отдаём HTML Express 404 на Vercel
@@ -4368,10 +3734,6 @@ const storageLabel = {
 
 function afterStorageReady() {
   Object.values(users).forEach((u) => ensureSolanaUser(u));
-  if (KINGDOM_ENABLED) {
-    rebuildKingdomMapIfNeeded();
-    Object.values(users).forEach(u => ensureKingdomCamp(u));
-  }
 }
 
 if (IS_VERCEL) {
@@ -4382,8 +3744,6 @@ if (IS_VERCEL) {
 } else {
   // ── Автосохранение каждые 15 секунд, пока сервер работает ──
   setInterval(() => { saveDataToDisk(); }, 15000);
-  if (KINGDOM_ENABLED) setInterval(processKingdomMarches, 2000);
-
   // ── Сохраняем прогресс перед остановкой сервера (Ctrl+C, перезапуск и т.д.) ──
   function gracefulShutdown() {
     console.log('\n💾  Сохраняем прогресс перед выходом…');

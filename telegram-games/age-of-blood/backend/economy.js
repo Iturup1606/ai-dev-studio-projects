@@ -50,6 +50,8 @@ const GEAR_BASE_TOTAL = 25000;
 const GEAR_RARITY_MULT = { common: 1, rare: 2.5, epic: 5, legendary: 10 };
 const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
 const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.05, epic: 0.10, legendary: 0.15 };
+/** Доля железа в стоимости эпика/легенды (остальное — дерево/камень/золото). */
+const GEAR_IRON_SHARE = { common: 0, rare: 0, epic: 0.10, legendary: 0.14 };
 
 const GEAR_SLOT_SPLITS = {
   weapon: { wood: 0.40, stone: 0.40, gold: 0.20 },
@@ -71,8 +73,10 @@ function gearCraftCost(recipe, tierIndex = 0) {
   const rarityMult = GEAR_RARITY_MULT[recipe.rarity] || 1;
   const total = roundNice(GEAR_BASE_TOTAL * rarityMult * (1 + tierIndex * GEAR_TIER_STEP), 1000);
   const crystalShare = GEAR_CRYSTAL_SHARE[recipe.rarity] || 0;
+  const ironShare = GEAR_IRON_SHARE[recipe.rarity] || 0;
   const crystals = crystalShare > 0 ? roundNice(total * crystalShare, 10) : 0;
-  const materialPool = total - crystals;
+  const iron = ironShare > 0 ? roundNice(total * ironShare, 50) : 0;
+  const materialPool = total - crystals - iron;
   const splits = GEAR_SLOT_SPLITS[recipe.slot] || GEAR_SLOT_SPLITS.weapon;
   const splitSum = Object.values(splits).reduce((a, b) => a + b, 0);
   const cost = {};
@@ -80,6 +84,7 @@ function gearCraftCost(recipe, tierIndex = 0) {
     cost[res] = roundNice(materialPool * (share / splitSum), res === 'crystals' ? 10 : 500);
   });
   if (crystals > 0) cost.crystals = crystals;
+  if (iron > 0) cost.iron = iron;
   return cost;
 }
 
@@ -154,6 +159,96 @@ function speedupCost(secondsRemaining) {
   return Math.max(5, Math.ceil(secondsRemaining / 60) * 2);
 }
 
+// ── Поход героев (Маяк) ─────────────────────────────────────
+const EXPEDITION_BASE = {
+  gold: 650,
+  iron: 80,
+  heroDust: 8,
+  summonCardChance: 0.15,
+};
+
+function expeditionRewards(bonusMultiplier = 1) {
+  const mult = 1 + (bonusMultiplier || 0);
+  const reward = {
+    gold: roundNice(EXPEDITION_BASE.gold * mult, 50),
+    iron: roundNice(EXPEDITION_BASE.iron * mult, 10),
+    heroDust: Math.max(1, Math.round(EXPEDITION_BASE.heroDust * mult)),
+    summonCards: Math.random() < EXPEDITION_BASE.summonCardChance ? 1 : 0,
+  };
+  return reward;
+}
+
+// ── Казна замка: слив излишков дерева/камня ───────────────────
+const CASTLE_DONATE_MIN = 500;
+const CASTLE_DONATE_DAILY_CAP = 30000;
+const CASTLE_TREASURY_MILESTONES = [
+  { id: 'w100',  points: 100,  reward: { gold: 200, crystals: 8 } },
+  { id: 'w250',  points: 250,  reward: { gold: 500, crystals: 15, iron: 40 } },
+  { id: 'w500',  points: 500,  reward: { gold: 1000, crystals: 25, iron: 80 } },
+  { id: 'w1000', points: 1000, reward: { gold: 2000, crystals: 40, heroDust: 25 } },
+];
+
+function treasuryWeekKey(now = Date.now()) {
+  const d = new Date(now);
+  const day = d.getUTCDay();
+  const diff = d.getUTCDate() - day + (day === 0 ? -6 : 1);
+  const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), diff));
+  return monday.toISOString().slice(0, 10);
+}
+
+function donateTreasuryPoints(resType, amount) {
+  if (resType === 'wood') return Math.floor(amount / 50);
+  if (resType === 'stone') return Math.floor(amount / 40);
+  return 0;
+}
+
+function ensureCastleTreasury(user) {
+  const weekKey = treasuryWeekKey();
+  const dayKey = new Date().toISOString().slice(0, 10);
+  if (!user.castleTreasury || user.castleTreasury.weekKey !== weekKey) {
+    user.castleTreasury = {
+      weekKey,
+      points: 0,
+      dayKey,
+      woodToday: 0,
+      stoneToday: 0,
+      claimedMilestones: [],
+    };
+  }
+  if (user.castleTreasury.dayKey !== dayKey) {
+    user.castleTreasury.dayKey = dayKey;
+    user.castleTreasury.woodToday = 0;
+    user.castleTreasury.stoneToday = 0;
+  }
+  return user.castleTreasury;
+}
+
+function publicCastleTreasury(user) {
+  const t = ensureCastleTreasury(user);
+  const claimed = t.claimedMilestones || [];
+  return {
+    weekKey: t.weekKey,
+    points: t.points,
+    woodToday: t.woodToday,
+    stoneToday: t.stoneToday,
+    dailyCap: CASTLE_DONATE_DAILY_CAP,
+    minBatch: CASTLE_DONATE_MIN,
+    milestones: CASTLE_TREASURY_MILESTONES.map((m) => ({
+      ...m,
+      unlocked: t.points >= m.points,
+      claimed: claimed.includes(m.id),
+      claimable: t.points >= m.points && !claimed.includes(m.id),
+    })),
+  };
+}
+
+/** Целевые ориентиры баланса (F2P, ~1 ч активной игры в день). */
+const BALANCE_TARGETS = {
+  day1:  { passiveGoldPerHour: 10000, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
+  day7:  { passiveGoldPerHour: 25000, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
+  day30: { passiveGoldPerHour: 60000, freeCrystalsPerDay: 100, summonsPerDay: 1.0,  buildingUpgrades: '8–12' },
+};
+
 module.exports = {
   roundNice,
   RESEARCH_BASE,
@@ -177,4 +272,15 @@ module.exports = {
   backpackExpandCost,
   starUpCost,
   speedupCost,
+  EXPEDITION_BASE,
+  expeditionRewards,
+  CASTLE_DONATE_MIN,
+  CASTLE_DONATE_DAILY_CAP,
+  CASTLE_TREASURY_MILESTONES,
+  donateTreasuryPoints,
+  ensureCastleTreasury,
+  publicCastleTreasury,
+  treasuryWeekKey,
+  BALANCE_TARGETS,
+  GEAR_IRON_SHARE,
 };

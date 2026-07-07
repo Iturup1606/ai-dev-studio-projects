@@ -80,7 +80,169 @@
   line-height: 1.4;
 }
 
-/* Пьедестал топ-3 */
+/* Пьедестал топ-3 — герои в полный рост */
+.lb-podium-stage {
+  position: relative;
+  margin: 0 -4px 14px;
+  padding: 8px 4px 0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.lb-podium-stage__floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 42%;
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 100%, rgba(246, 205, 95, 0.14), transparent 70%),
+    linear-gradient(180deg, transparent, rgba(20, 12, 6, 0.55));
+  pointer-events: none;
+}
+
+.lb-podium-heroes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.12fr 1fr;
+  align-items: end;
+  gap: 4px;
+  min-height: 210px;
+}
+
+.lb-podium-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.lb-podium-hero--rank1 { order: 2; }
+.lb-podium-hero--rank2 { order: 1; }
+.lb-podium-hero--rank3 { order: 3; }
+
+.lb-podium-hero__medal {
+  font-size: 20px;
+  line-height: 1;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+}
+
+.lb-podium-hero__figure-wrap {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+}
+
+.lb-podium-hero__figure {
+  width: auto;
+  max-width: 100%;
+  height: 108px;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7));
+  pointer-events: none;
+  user-select: none;
+}
+
+.lb-podium-hero--rank1 .lb-podium-hero__figure { height: 138px; }
+.lb-podium-hero--rank2 .lb-podium-hero__figure { height: 100px; }
+.lb-podium-hero--rank3 .lb-podium-hero__figure { height: 94px; }
+
+.lb-podium-hero__plinth {
+  width: 88%;
+  margin-top: -4px;
+  border-radius: 8px 8px 4px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(80, 55, 28, 0.9), rgba(28, 18, 10, 0.95));
+  box-shadow:
+    inset 0 1px 0 rgba(246, 205, 95, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.lb-podium-hero--rank1 .lb-podium-hero__plinth { height: 36px; }
+.lb-podium-hero--rank2 .lb-podium-hero__plinth { height: 26px; }
+.lb-podium-hero--rank3 .lb-podium-hero__plinth { height: 22px; }
+
+.lb-podium-hero--gold .lb-podium-hero__plinth {
+  border-color: rgba(246, 205, 95, 0.55);
+  background: linear-gradient(180deg, rgba(180, 130, 40, 0.95), rgba(50, 32, 8, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 230, 150, 0.35),
+    0 0 18px rgba(246, 205, 95, 0.25);
+}
+
+.lb-podium-hero--silver .lb-podium-hero__plinth {
+  border-color: rgba(192, 200, 220, 0.4);
+  background: linear-gradient(180deg, rgba(120, 125, 140, 0.9), rgba(30, 32, 38, 0.95));
+}
+
+.lb-podium-hero--bronze .lb-podium-hero__plinth {
+  border-color: rgba(180, 120, 60, 0.45);
+  background: linear-gradient(180deg, rgba(120, 72, 32, 0.92), rgba(36, 22, 10, 0.96));
+}
+
+.lb-podium-hero--me .lb-podium-hero__name {
+  color: var(--gold-bright);
+}
+
+.lb-podium-hero__name {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-main);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+}
+
+.lb-podium-hero__value {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.lb-podium-hero__value--pvp {
+  color: #9b8cff;
+}
+
+.lb-podium-hero__sub {
+  margin-top: 1px;
+  font-size: 8px;
+  color: var(--text-dim);
+}
+
+/* Круглый аватар в списке */
+.lb-avatar-circle {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid rgba(246, 205, 95, 0.35);
+  background: transparent;
+}
+
+.lb-avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  background: transparent;
+}
+
+.lb-row__avatar {
+  margin-right: -2px;
+}
+
+/* Пьедестал гильдий (карточки) */
 .lb-podium {
   display: grid;
   grid-template-columns: 1fr 1.08fr 1fr;
@@ -105,9 +267,7 @@
   min-height: 88px;
 }
 
-.lb-podium-card:nth-child(1) { order: 2; min-height: 102px; }
-.lb-podium-card:nth-child(2) { order: 1; }
-.lb-podium-card:nth-child(3) { order: 3; }
+.lb-podium--guilds .lb-podium-card:nth-child(2) { min-height: 102px; }
 
 .lb-podium-card--gold {
   border-color: rgba(246, 205, 95, 0.65);
