@@ -16,35 +16,22 @@ const DEFAULT = {
   groundWarmth: '0.1',
 };
 
-/** slug → переопределения (замеры по композиции JPG 768×1024 / 1536×1024) */
+/** slug → переопределения под композицию фона */
 const BY_SLUG = {
-  'forest-clash': {
-    bgPos: 'center 42%',
-    bgScale: 1,
-    bgOrigin: 'center 78%',
-    sideBottom: '6%',
-    sideWidth: '22%',
-    alliesLeft: '14%',
-    enemiesRight: '14%',
+  'blood-arena': {
+    bgPos: 'center 52%',
+    bgScale: 1.02,
+    bgOrigin: 'center 70%',
+    sideBottom: '5%',
+    sideWidth: '23%',
+    alliesLeft: '13%',
+    enemiesRight: '13%',
     sideHeight: '56%',
-    groundH: '22%',
+    groundH: '26%',
     slot0: '54%',
     slot1: '27%',
     slot2: '3%',
-    groundWarmth: '0.06',
-  },
-  'desert-storm': {
-    bgPos: 'center 74%',
-    bgScale: 1.06,
-    sideBottom: '1%',
-    sideHeight: '50%',
-    groundH: '36%',
-    slot0: '48%',
-    slot1: '23%',
-    slot2: '0%',
-    alliesLeft: '12%',
-    enemiesRight: '12%',
-    groundWarmth: '0.26',
+    groundWarmth: '0.18',
   },
 };
 

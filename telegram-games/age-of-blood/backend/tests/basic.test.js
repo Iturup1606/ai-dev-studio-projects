@@ -190,6 +190,88 @@ describe('hero stat upgrades', () => {
     assert.equal(user.resources.iron, 10);
   });
 });
+describe('hero expertise (resource costs)', () => {
+  const {
+    expertiseCostFor,
+    scaleExpertiseCost,
+    expertiseResetCrystalCost,
+    EXPERTISE_MAX_PER_STAT,
+  } = require('../expertise-config');
+
+  it('expertiseCostFor grows per point', () => {
+    const c0 = expertiseCostFor('str', 0);
+    const c3 = expertiseCostFor('str', 3);
+    assert.equal(c0.gold, 120);
+    assert.equal(c0.iron, 10);
+    assert.ok(c3.gold > c0.gold);
+    assert.ok(c3.iron > c0.iron);
+  });
+
+  it('int uses crystals, sta uses wood', () => {
+    assert.ok(expertiseCostFor('int', 0).crystals >= 2);
+    assert.ok(expertiseCostFor('sta', 0).wood >= 12);
+    assert.equal(expertiseCostFor('agi', 0).stone, 10);
+  });
+
+  it('training discount reduces gold cost', () => {
+    const raw = expertiseCostFor('acc', 2);
+    const discounted = scaleExpertiseCost(raw, 0.1);
+    assert.ok(discounted.gold < raw.gold);
+  });
+
+  it('reset cost scales with spent points', () => {
+    assert.equal(expertiseResetCrystalCost(0), 20);
+    assert.ok(expertiseResetCrystalCost(5) > expertiseResetCrystalCost(2));
+    assert.equal(EXPERTISE_MAX_PER_STAT, 10);
+  });
+});
+describe('load-env', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { loadEnvFile } = require('../load-env');
+
+  it('loads SOLANA_TOKEN_MINT from env file without overriding existing env', () => {
+    const tmp = path.join(__dirname, '.tmp-test.env');
+    fs.writeFileSync(tmp, 'SOLANA_TOKEN_MINT=test_mint_from_file\nSOLANA_TOKEN_SYMBOL=TEST\n');
+    const prevMint = process.env.SOLANA_TOKEN_MINT;
+    const prevSym = process.env.SOLANA_TOKEN_SYMBOL;
+    delete process.env.SOLANA_TOKEN_MINT;
+    delete process.env.SOLANA_TOKEN_SYMBOL;
+    try {
+      const n = loadEnvFile(tmp);
+      assert.ok(n >= 2);
+      assert.equal(process.env.SOLANA_TOKEN_MINT, 'test_mint_from_file');
+      process.env.SOLANA_TOKEN_MINT = 'preset';
+      loadEnvFile(tmp);
+      assert.equal(process.env.SOLANA_TOKEN_MINT, 'preset');
+    } finally {
+      fs.unlinkSync(tmp);
+      if (prevMint === undefined) delete process.env.SOLANA_TOKEN_MINT;
+      else process.env.SOLANA_TOKEN_MINT = prevMint;
+      if (prevSym === undefined) delete process.env.SOLANA_TOKEN_SYMBOL;
+      else process.env.SOLANA_TOKEN_SYMBOL = prevSym;
+    }
+  });
+});
+
+describe('solana config', () => {
+  const { getSolanaConfig } = require('../solana-config');
+
+  it('enabled when SOLANA_TOKEN_MINT is set', () => {
+    const prev = process.env.SOLANA_TOKEN_MINT;
+    process.env.SOLANA_TOKEN_MINT = '8s8zKRRZnSi6o7PGh9SYhQ1LB5u9FkJqCBjDM8S5i4p9';
+    try {
+      const cfg = getSolanaConfig();
+      assert.equal(cfg.enabled, true);
+      assert.equal(cfg.tokenSymbol, 'BLOOD');
+      assert.equal(cfg.network, 'devnet');
+    } finally {
+      if (prev === undefined) delete process.env.SOLANA_TOKEN_MINT;
+      else process.env.SOLANA_TOKEN_MINT = prev;
+    }
+  });
+});
+
 describe('economy features', () => {
   const {
     migrateMaterialKeys,
@@ -281,14 +363,15 @@ describe('starter heroes', () => {
   } = require('../starter-heroes');
 
   function mockDeps() {
-    let counter = 0;
     const templates = [
-      { id: 'bronislav', name: 'A', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
-      { id: 'zhdan', name: 'B', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
-      { id: 'istoma', name: 'C', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'bloodline_militia_spearman', name: 'A', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'ash_village_archer', name: 'B', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'candle_acolyte', name: 'C', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
     ];
+    const byId = Object.fromEntries(templates.map((t) => [t.id, t]));
     return {
-      rollHero: () => templates[counter++ % templates.length],
+      getTemplateById: (id) => byId[id] || null,
+      starterTemplateIds: templates.map((t) => t.id),
       addHeroToUser: (user, template) => {
         const hero = {
           uid: `${template.id}_test`,
@@ -426,6 +509,108 @@ describe('tower win-rate simulator', () => {
     const row = report.byFloor[10];
     assert.ok(row.winRate >= 5, `win rate too low: ${row.winRate}%`);
     assert.ok(row.winRate <= 95, `win rate too high: ${row.winRate}%`);
+  });
+});
+
+describe('hero catalog migration', () => {
+  const { migrateUserHeroData } = require('../hero-migration');
+
+  it('maps legacy templateIds to 2D catalog heroes', () => {
+    const heroesConfig = require('../../shared/heroes-config.json');
+    const validIds = new Set(heroesConfig.heroes.map((h) => h.heroId));
+    const heroNameById = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.name]));
+    const portraitById = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.portrait]));
+    const user = {
+      heroMigrationVersion: 0,
+      heroes: [{ uid: 'old_1', templateId: 'bronislav', name: 'Old', image: '/images/heroes/bronislav.webp' }],
+      heroShards: { bronislav: 5, zhdan: 2 },
+      backpackItems: { 'card:istoma': 1 },
+      lordAvatarTemplateId: 'ledyanaya_strazha',
+      battleTeam: ['old_1'],
+      activeHeroId: 'old_1',
+    };
+    migrateUserHeroData(user, { validIds, heroNameById, portraitById });
+    assert.equal(user.heroes[0].templateId, 'bloodline_militia_spearman');
+    assert.equal(user.heroShards.bloodline_militia_spearman, 5);
+    assert.equal(user.heroShards.ash_village_archer, 2);
+    assert.equal(user.backpackItems['card:candle_acolyte'], 1);
+    assert.equal(user.lordAvatarTemplateId, 'grave_mist_adept');
+    assert.equal(user.heroMigrationVersion, 2);
+  });
+});
+
+describe('account talents (blood rubies)', () => {
+  const {
+    ensureAccountExpertise,
+    defaultAccountExpertise,
+    talentUpgradeCost,
+    upgradeAccountTalent,
+    applyAccountTalentsToStats,
+    accountTalentBattleExtras,
+    scaleRewardsByAccountTalents,
+    rollBloodRubyDrop,
+    publicAccountTalentsState,
+    TALENT_MAX_LEVEL,
+  } = require('../account-talents');
+
+  it('ensureAccountExpertise migrates missing fields', () => {
+    const user = { id: 'u1', heroes: [] };
+    ensureAccountExpertise(user);
+    assert.equal(user.bloodRubies, 0);
+    assert.deepEqual(user.expertise, defaultAccountExpertise());
+  });
+
+  it('talentUpgradeCost grows from 100', () => {
+    assert.equal(talentUpgradeCost(0), 100);
+    assert.ok(talentUpgradeCost(5) > talentUpgradeCost(0));
+  });
+
+  it('upgradeAccountTalent spends rubies and levels up', () => {
+    const user = { id: 'u2', heroes: [], bloodRubies: 500, expertise: defaultAccountExpertise() };
+    const r = upgradeAccountTalent(user, 'power');
+    assert.equal(r.ok, true);
+    assert.equal(user.expertise.power, 1);
+    assert.equal(user.bloodRubies, 400);
+  });
+
+  it('upgradeAccountTalent rejects when not enough rubies', () => {
+    const user = { id: 'u3', heroes: [], bloodRubies: 10, expertise: defaultAccountExpertise() };
+    const r = upgradeAccountTalent(user, 'power');
+    assert.equal(r.ok, false);
+    assert.match(r.error, /Недостаточно/);
+  });
+
+  it('applyAccountTalentsToStats boosts str and sta', () => {
+    const stats = { str: 100, int: 50, sta: 80, agi: 40, acc: 30 };
+    const boosted = applyAccountTalentsToStats(stats, { ...defaultAccountExpertise(), power: 10, vitality: 5 });
+    assert.equal(boosted.str, 110);
+    assert.equal(boosted.sta, 84);
+  });
+
+  it('accountTalentBattleExtras adds crit and defense', () => {
+    const extras = accountTalentBattleExtras({ ...defaultAccountExpertise(), defense: 10, critChance: 5, agility: 4, critDamage: 8 });
+    assert.equal(extras.statBonuses.defensePct, 0.1);
+    assert.equal(extras.critChanceBonus, 0.01);
+    assert.equal(extras.equipSpecials.attackSpeed, 0.012);
+    assert.equal(extras.equipSpecials.critDamage, 0.08);
+  });
+
+  it('scaleRewardsByAccountTalents applies resourceGain', () => {
+    const scaled = scaleRewardsByAccountTalents({ gold: 100, wood: 50 }, { ...defaultAccountExpertise(), resourceGain: 10 });
+    assert.equal(scaled.gold, 110);
+    assert.equal(scaled.wood, 55);
+  });
+
+  it('rollBloodRubyDrop returns value for guaranteed contexts', () => {
+    const amount = rollBloodRubyDrop('daily_quest', defaultAccountExpertise(), () => 0);
+    assert.ok(amount >= 20 && amount <= 50);
+  });
+
+  it('publicAccountTalentsState includes upgrade costs', () => {
+    const user = { id: 'u4', heroes: [], bloodRubies: 0, expertise: defaultAccountExpertise() };
+    const state = publicAccountTalentsState(user);
+    assert.equal(state.talents.power.upgradeCost, 100);
+    assert.equal(state.talents.power.maxLevel, TALENT_MAX_LEVEL);
   });
 });
 

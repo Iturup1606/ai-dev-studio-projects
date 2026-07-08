@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import {
+  buildWalletLinkMessage,
   connectWallet,
   detectWalletProviders,
   signWalletMessage,
@@ -15,6 +16,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [claimStatus, setClaimStatus] = useState(null);
   const [providers, setProviders] = useState([]);
 
   const wallet = solana || {};
@@ -35,14 +37,21 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const refreshBalance = useCallback(async () => {
     if (!userId) return;
     try {
-      const data = await api(`/api/wallet/balance?userId=${encodeURIComponent(userId)}`);
+      if (!wallet.walletAddress) return;
+      const data = await api(`/api/solana/balance/${encodeURIComponent(wallet.walletAddress)}?userId=${encodeURIComponent(userId)}`);
       if (data.solana && onUserUpdate) {
         onUserUpdate((prev) => (prev ? { ...prev, solana: data.solana } : prev));
+      } else if (onUserUpdate && data.balance != null) {
+        onUserUpdate((prev) => (
+          prev
+            ? { ...prev, solana: { ...(prev.solana || {}), tokenBalanceCached: data.balance, lastTokenSyncAt: Date.now() } }
+            : prev
+        ));
       }
     } catch (e) {
       setError(e.message);
     }
-  }, [userId, onUserUpdate]);
+  }, [userId, onUserUpdate, wallet.walletAddress]);
 
   useEffect(() => {
     loadConfig();
@@ -59,13 +68,14 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     setError('');
     try {
       const { provider, publicKey } = await connectWallet(providerId);
-      const connectData = await api('/api/wallet/connect', { userId });
-      const signature = await signWalletMessage(provider, connectData.message);
-      const verified = await api('/api/wallet/verify-signature', {
+      const timestamp = Date.now();
+      const message = buildWalletLinkMessage(userId, timestamp);
+      const signature = await signWalletMessage(provider, message);
+      const verified = await api('/api/solana/wallet/link', {
         userId,
         walletAddress: publicKey,
         signature,
-        message: connectData.message,
+        timestamp,
       });
       if (verified.user && onUserUpdate) onUserUpdate(verified.user);
     } catch (e) {
@@ -101,6 +111,22 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     }
   }, [userId, onUserUpdate]);
 
+  const handleDailyClaim = useCallback(async () => {
+    setBusy(true);
+    setError('');
+    setClaimStatus(null);
+    try {
+      const data = await api('/api/solana/claim', { userId });
+      setClaimStatus(data);
+      if (data.user && onUserUpdate) onUserUpdate(data.user);
+    } catch (e) {
+      if (e?.meta) setClaimStatus(e.meta);
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }, [userId, onUserUpdate]);
+
   return {
     config,
     loading,
@@ -108,6 +134,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     error,
     setError,
     providers,
+    claimStatus,
     wallet,
     connected,
     symbol,
@@ -115,6 +142,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     handleConnect,
     handleDisconnect,
     handleClaim,
+    handleDailyClaim,
     refreshBalance,
   };
 }

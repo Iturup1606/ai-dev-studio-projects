@@ -14,7 +14,9 @@
     "verify:solana": "node scripts/verify-solana.mjs",
     "solana:create-devnet-token": "node scripts/solana-create-devnet-token.js",
     "solana:payer-balance": "node scripts/solana-devnet-payer-balance.js",
-    "check:deploy": "npm run smoke:api && npm run test:persistence"
+    "check:deploy": "npm run smoke:api && npm run test:persistence",
+    "assets:audit": "node scripts/audit-hero-assets.mjs",
+    "heroes:prune-assets": "node frontend/scripts/prune-hero-assets.js"
   },
   "dependencies": {
     "express": "^4.19.2",

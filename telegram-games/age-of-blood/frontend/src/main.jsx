@@ -4,6 +4,10 @@ import App from './App.jsx';
 import { InfoProvider } from './components/InfoTooltip.jsx';
 import { I18nProvider, detectDefaultLocale } from './i18n';
 import { getTelegramProfile } from './platform';
+import '@fontsource-variable/manrope';
+import '@fontsource/cinzel/500.css';
+import '@fontsource/cinzel/700.css';
+import '@fontsource/cinzel/900.css';
 import './index.css';
 import './components/HeroPortrait.css';
 

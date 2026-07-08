@@ -28,13 +28,13 @@ function publicSolanaConfigSafe() {
   const cfg = getSolanaConfig();
   const { ready, checks } = getSolanaProductionReadiness();
   return {
-    enabled: false,
-    payoutsEnabled: false,
+    enabled: cfg.enabled,
+    payoutsEnabled: cfg.payoutsEnabled,
     network: cfg.network,
     isMainnet: cfg.isMainnet,
     productionReady: ready,
     productionChecks: checks,
-    tokenMint: null,
+    tokenMint: cfg.enabled ? cfg.tokenMint : null,
     tokenSymbol: cfg.tokenSymbol,
     tokenName: cfg.tokenName,
     tokenDecimals: cfg.tokenDecimals,
@@ -75,17 +75,36 @@ function registerSolanaRoutesSafe(app, deps) {
       res.json({ config: publicSolanaConfigSafe(), runtimeLoaded: false });
     });
     app.get('/api/solana/health', async (_req, res) => {
+      const cfg = getSolanaConfig();
+      if (!cfg.tokenMint) {
+        return res.status(503).json({
+          ok: false,
+          configured: false,
+          runtimeLoaded: false,
+          error: 'SOLANA_TOKEN_MINT не задан',
+          hint: 'Локально: backend/.env из .env.example',
+          network: cfg.network,
+          tokenMint: null,
+        });
+      }
       const readiness = getSolanaProductionReadiness();
       res.status(200).json({
-        ok: true,
-        enabled: false,
+        ok: cfg.enabled,
+        configured: true,
+        enabled: cfg.enabled,
         runtimeLoaded: false,
         readiness,
-        note: 'Solana optional — модуль не загружен (env не задан или ESM deps)',
+        network: cfg.network,
+        tokenMint: cfg.tokenMint,
+        symbol: cfg.tokenSymbol,
+        hint: 'Solana SDK не загружен — проверьте зависимости backend',
         timestamp: Date.now(),
       });
     });
     app.post('/api/wallet/connect', (_req, res) => {
+      res.status(503).json({ error: 'Solana integration not available on this deployment' });
+    });
+    app.post('/api/solana/wallet/link', (_req, res) => {
       res.status(503).json({ error: 'Solana integration not available on this deployment' });
     });
     app.post('/api/wallet/verify-signature', (_req, res) => {
@@ -94,7 +113,13 @@ function registerSolanaRoutesSafe(app, deps) {
     app.get('/api/wallet/balance', (_req, res) => {
       res.status(503).json({ error: 'Solana integration not available on this deployment' });
     });
+    app.get('/api/solana/balance/:wallet', (_req, res) => {
+      res.status(503).json({ error: 'Solana integration not available on this deployment' });
+    });
     app.post('/api/token/claim', (_req, res) => {
+      res.status(503).json({ error: 'Solana integration not available on this deployment' });
+    });
+    app.post('/api/solana/claim', (_req, res) => {
       res.status(503).json({ error: 'Solana integration not available on this deployment' });
     });
     app.get('/api/token/history', (_req, res) => {

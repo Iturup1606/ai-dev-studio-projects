@@ -1,0 +1,71 @@
+/** Отображаемое максимальное HP героя (с сервера, combatProfile или оценка по выносливости). */
+export function heroMaxHpDisplay(hero) {
+  if (!hero) return 0;
+  const fromServer = Number(hero.maxHp);
+  if (Number.isFinite(fromServer) && fromServer > 0) return Math.round(fromServer);
+  const fromProfile = Number(hero.combatProfile?.hp);
+  if (Number.isFinite(fromProfile) && fromProfile > 0) return Math.round(fromProfile);
+  const sta = Number(hero.stats?.sta ?? hero.base?.sta ?? 10);
+  return Math.round(sta * 40 + 600);
+}
+
+export function formatHeroHp(value) {
+  const n = Math.max(0, Math.round(Number(value) || 0));
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}K`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
+  return String(n);
+}
+
+/** Display combat stats: HP / ATK / DEF / SPD / CRIT */
+export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit'];
+
+export const COMBAT_STAT_META = {
+  hp:   { label: 'HP',   icon: '❤️', color: '#3dcf7a', max: 4000 },
+  atk:  { label: 'ATK',  icon: '⚔️', color: '#e88855', max: 650 },
+  def:  { label: 'DEF',  icon: '🛡️', color: '#6aa8e0', max: 260 },
+  spd:  { label: 'SPD',  icon: '💨', color: '#e0b040', max: 160 },
+  crit: { label: 'CRIT', icon: '💥', color: '#c86bff', max: 30 },
+};
+
+/**
+ * Resolve HP/ATK/DEF/SPD/CRIT for UI.
+ * Prefer combatProfile from catalog; fall back from legacy str/int/sta/agi/acc.
+ */
+export function resolveCombatProfile(hero) {
+  if (!hero) {
+    return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 };
+  }
+  const cp = hero.combatProfile || {};
+  const stats = hero.stats || {};
+  const hasCp = cp.hp != null || cp.atk != null || cp.def != null || cp.spd != null;
+
+  if (hasCp) {
+    return {
+      hp: Math.round(Number(hero.maxHp ?? cp.hp) || 0),
+      atk: Math.round(Number(cp.atk) || 0),
+      def: Math.round(Number(cp.def) || 0),
+      spd: Math.round(Number(cp.spd) || 0),
+      crit: Math.round(Number(cp.crit) || 0),
+    };
+  }
+
+  const str = Number(stats.str) || 0;
+  const int_ = Number(stats.int) || 0;
+  const sta = Number(stats.sta) || 0;
+  const agi = Number(stats.agi) || 0;
+  const acc = Number(stats.acc) || 0;
+  return {
+    hp: heroMaxHpDisplay(hero),
+    atk: Math.round(Math.max(str, int_)),
+    def: Math.round(sta * 0.55),
+    spd: Math.round(agi),
+    crit: Math.max(4, Math.round(acc / 4)),
+  };
+}
+
+export function formatCombatStat(key, value) {
+  if (key === 'hp') return formatHeroHp(value);
+  if (key === 'crit') return `${Math.round(Number(value) || 0)}%`;
+  return String(Math.round(Number(value) || 0));
+}

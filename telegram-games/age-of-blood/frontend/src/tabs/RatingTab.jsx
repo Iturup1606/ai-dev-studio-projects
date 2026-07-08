@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import NavIcon from '../components/NavIcon';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
-import LeaderboardsPanel from '../components/LeaderboardsPanel';
+const LazyLeaderboardsPanel = lazy(() => import('../components/LeaderboardsPanel'));
 import HeroCard from '../components/HeroCard';
 import TabTitleRow from '../components/TabTitleRow';
 import { heroLordCircleSrc } from '../data/heroesCatalog';
@@ -34,7 +34,7 @@ export default function RatingTab({
 
       <div className="rating-hero-banner">
         <div className="rating-avatar">
-          <img key={lordAvatarTemplateId || ratingAvatarCircleSrc} className="rating-avatar__img hero-bust-crop" src={ratingAvatarCircleSrc} alt="" />
+          <img key={lordAvatarTemplateId || ratingAvatarCircleSrc} className="rating-avatar__img hero-bust-crop" src={ratingAvatarCircleSrc} alt="" loading="lazy" decoding="async" />
         </div>
         <div>
           <h3 className="rating-nick">{lordNick || 'Лорд'}</h3>
@@ -56,17 +56,19 @@ export default function RatingTab({
 
       <PvpSeasonPanel season={season} userId={userId} fmt={fmt} onUserUpdate={onUserUpdate} />
 
-      <LeaderboardsPanel
-        userId={userId}
-        fmt={fmt}
-        myPower={power}
-        myTower={towerFloor ?? 0}
-        myPve={pveTier ?? 0}
-        myArenaRating={season?.arenaRating}
-        myGuildId={guildId}
-        lordAvatarTemplateId={lordAvatarTemplateId}
-        avatarRevision={avatarRevision}
-      />
+      <Suspense fallback={<p className="altar-desc">Загрузка рейтингов…</p>}>
+        <LazyLeaderboardsPanel
+          userId={userId}
+          fmt={fmt}
+          myPower={power}
+          myTower={towerFloor ?? 0}
+          myPve={pveTier ?? 0}
+          myArenaRating={season?.arenaRating}
+          myGuildId={guildId}
+          lordAvatarTemplateId={lordAvatarTemplateId}
+          avatarRevision={avatarRevision}
+        />
+      </Suspense>
 
       <div className="rating-progress-section" style={{ marginTop: 16 }}>
         <h3 className="section-title">📈 Прогресс мира</h3>

@@ -27,47 +27,22 @@ import BattleOutcomePanel from './BattleOutcomePanel';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import './BattleScene.css';
 
-const BATTLE_BG_VER = '19';
+const BATTLE_BG_VER = '20';
 
-/** Vertical object-position per background slug (grass/ground line alignment). */
+/** Единый фон арены — Blood Arena (везде). */
+const BATTLE_BG_SLUG = 'blood-arena';
 const BATTLE_BG_GROUND_LINE = {
-  'forest-clash': '48%',
-  'desert-storm': '45%',
+  'blood-arena': '52%',
 };
 
-/** Пул фонов — только forest-clash и desert-storm */
-const BATTLE_BG_POOLS = {
-  forest: ['forest-clash'],
-  desert: ['desert-storm'],
-};
+const DEFAULT_BATTLE_BG = `/images/battle-bg/${BATTLE_BG_SLUG}.webp`;
 
-const DEFAULT_BATTLE_BG = '/images/battle-bg/forest-clash.webp';
-
-const BATTLE_BG_FALLBACK = {
-  forest: '/images/battle-bg/forest-clash.webp',
-  desert: '/images/battle-bg/desert-storm.webp',
-};
-
-function hashBgSeed(seedKey) {
-  let h = 2166136261;
-  const s = String(seedKey ?? '');
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
-function pickBattleBg(theme, seedKey) {
-  const pool = BATTLE_BG_POOLS[theme] || BATTLE_BG_POOLS.desert;
-  const idx = seedKey != null && String(seedKey) !== ''
-    ? hashBgSeed(seedKey) % pool.length
-    : Math.floor(Math.random() * pool.length);
-  const slug = pool[idx];
+function pickBattleBg(_theme, _seedKey) {
   const q = `?v=${BATTLE_BG_VER}`;
-  const jpg = `/images/battle-bg/${slug}.jpg${q}`;
+  const slug = BATTLE_BG_SLUG;
+  const png = `/images/battle-bg/${slug}.png${q}`;
   const webp = `/images/battle-bg/${slug}.webp${q}`;
-  return { slug, jpg, webp, src: webp };
+  return { slug, jpg: png, png, webp, src: webp };
 }
 const ENEMY_ICONS = ['👹', '🐺', '💀'];
 
@@ -303,9 +278,9 @@ export default function BattleScene({
   const [slashMap, setSlashMap] = useState({});
   const [projectile, setProjectile] = useState(null);
   const [ultimateGlow, setUltimateGlow] = useState(false);
-  const [bgPack, setBgPack] = useState(() => pickBattleBg('forest'));
-  const [bgTheme, setBgTheme] = useState('forest');
-  const [bgSrc, setBgSrc] = useState(() => pickBattleBg('forest').src);
+  const [bgPack, setBgPack] = useState(() => pickBattleBg());
+  const [bgTheme, setBgTheme] = useState('blood-arena');
+  const [bgSrc, setBgSrc] = useState(() => pickBattleBg().src);
   const dmgIdRef = useRef(0);
   const fxIdRef = useRef(0);
   const lastRoundRef = useRef(1);
@@ -361,20 +336,8 @@ export default function BattleScene({
     setUltimateGlow(false);
     setCurrentRound(1);
     lastRoundRef.current = 1;
-    let theme = battleMeta?.backgroundTheme;
-    if (!theme) {
-      theme = 'forest';
-    }
-    const seedKey = [
-      battleMeta?.battleId,
-      battleMeta?.floor,
-      battleMeta?.worldIdx,
-      battleMeta?.stageIdx,
-      theme,
-      opponentName,
-    ].filter((v) => v != null && v !== '').join('|');
-    const pack = pickBattleBg(theme, seedKey);
-    setBgTheme(theme);
+    const pack = pickBattleBg();
+    setBgTheme('blood-arena');
     setBgPack(pack);
     setBgSrc(pack.src);
   }, [battleResult, isPvp, battleMeta]);
@@ -382,12 +345,12 @@ export default function BattleScene({
   const onBgError = useCallback(() => {
     setBgSrc((current) => {
       if (current.includes('.webp')) {
-        return current.replace('.webp', '.jpg');
+        return current.replace('.webp', '.png');
       }
-      const fallback = (BATTLE_BG_FALLBACK[bgTheme] || DEFAULT_BATTLE_BG).replace('.webp', '.jpg');
+      const fallback = DEFAULT_BATTLE_BG.replace('.webp', '.png');
       return current === fallback ? current : fallback;
     });
-  }, [bgTheme]);
+  }, []);
 
   useEffect(() => {
     if (!battleResult || skipped) return;

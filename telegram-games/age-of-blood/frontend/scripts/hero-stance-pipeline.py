@@ -12,8 +12,7 @@ from PIL import Image
 os.environ.setdefault('ORT_DISABLE_COREML', '1')
 
 ROOT = Path(__file__).resolve().parents[1]
-STANCE = ROOT / 'src/assets/heroes/battle-stance'
-PUBLIC_STANCE = ROOT / 'public/images/heroes/battle-stance'
+STANCE = ROOT / 'public/images/heroes/battle-stance'
 TARGET_H = 1024
 BOTTOM_MARGIN = 28
 TOP_MARGIN = 36
@@ -78,9 +77,6 @@ def normalize(src: Path, dst: Path, use_rembg: bool, session=None) -> None:
     im = normalize_baseline(im)
     dst.parent.mkdir(parents=True, exist_ok=True)
     im.save(dst, format='PNG', optimize=True)
-    public_dst = PUBLIC_STANCE / dst.name
-    public_dst.parent.mkdir(parents=True, exist_ok=True)
-    im.save(public_dst, format='PNG', optimize=True)
     print(f'OK {dst.name} -> {im.size[0]}x{im.size[1]} RGBA')
 
 
@@ -106,9 +102,9 @@ def main(argv: list[str]) -> int:
         for src in sorted(STANCE.glob('*.png')):
             im = Image.open(src).convert('RGBA')
             im = normalize_baseline(im)
-            for dst in (STANCE / src.name, PUBLIC_STANCE / src.name):
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                im.save(dst, format='PNG', optimize=True)
+            dst = STANCE / src.name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            im.save(dst, format='PNG', optimize=True)
             print(f'baseline {src.name} -> {im.size[0]}x{im.size[1]}')
         return 0
 

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { InfoTip } from './InfoTooltip';
 import './ProgressGoalsPanel.css';
 
 const COLLAPSE_STORAGE_KEY = 'hub_progress_collapsed';
@@ -37,11 +36,10 @@ function GoalCard({ goal, onAction, compact, disabled }) {
   );
 }
 
-function StatChip({ icon, value, helpId, title }) {
+function StatChip({ icon, value }) {
   return (
     <span className="campaign-stats__chip-wrap">
       <span className="campaign-stats__chip">{icon} {value}</span>
-      <InfoTip helpId={helpId} title={title} />
     </span>
   );
 }
@@ -54,10 +52,10 @@ export function CampaignStatsStrip({ stats, compact }) {
 
   return (
     <div className={`campaign-stats ${compact ? 'campaign-stats--compact' : ''}`} aria-label="Прогресс кампании">
-      <StatChip icon="👹" value={stats.pveFloor} helpId="progress.pve" title="Этаж подземелья" />
-      <StatChip icon="🗼" value={stats.towerFloor} helpId="progress.tower" title="Башня" />
-      <StatChip icon="⚡" value={power} helpId="account.power" title="Мощь" />
-      <StatChip icon="📋" value={`${stats.questsDone}/${stats.questsTotal}`} helpId="progress.quests" title="Задания" />
+      <StatChip icon="👹" value={stats.pveFloor} />
+      <StatChip icon="🗼" value={stats.towerFloor} />
+      <StatChip icon="⚡" value={power} />
+      <StatChip icon="📋" value={`${stats.questsDone}/${stats.questsTotal}`} />
       {stats.questsClaimable > 0 && (
         <span className="campaign-stats__badge">{stats.questsClaimable}</span>
       )}
@@ -141,7 +139,6 @@ export default function ProgressGoalsPanel({
     <div className={`progress-goals-panel progress-goals-panel--expanded ${compact ? 'progress-goals-panel--compact' : ''} ${narrow ? 'progress-goals-panel--narrow' : ''}`}>
       <div className="progress-goals-panel__toolbar">
         <CampaignStatsStrip stats={stats} compact={compact || narrow} />
-        <InfoTip helpId="goals.panel" title="Что делать дальше" className="progress-goals-panel__help" />
         {collapsible && (
           <button
             type="button"

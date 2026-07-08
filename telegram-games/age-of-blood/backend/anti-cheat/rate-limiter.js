@@ -38,6 +38,8 @@ const DEFAULT_LIMITS = {
   '/api/building/upgrade': { windowMs: 60_000, max: 20 },
   '/api/wallet/connect': { windowMs: 60_000, max: 10 },
   '/api/wallet/verify-signature': { windowMs: 60_000, max: 10 },
+  '/api/solana/wallet/link': { windowMs: 60_000, max: 10 },
+  '/api/solana/claim': { windowMs: 60_000, max: 3 },
   '/api/quests/claim': { windowMs: 60_000, max: 15 },
   '/api/wheel/spin': { windowMs: 60_000, max: 5 },
   '/api/expedition/claim': { windowMs: 60_000, max: 5 },

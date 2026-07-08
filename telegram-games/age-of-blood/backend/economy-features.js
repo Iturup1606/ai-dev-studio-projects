@@ -91,6 +91,8 @@ function migrateMaterialKeys(user) {
 function dustPerCard(template) {
   if (!template) return 15;
   if (template.maxStars > 5) return 0;
+  if (template.tier >= 6) return 40;
+  if (template.tier >= 5) return 30;
   if (template.tier >= 4) return 25;
   if (template.tier >= 3) return 20;
   return 15;

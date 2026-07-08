@@ -68,6 +68,14 @@ function verifyWalletSignature(message, signatureBase58, walletAddress) {
   }
 }
 
+function buildWalletLinkMessage({ userId, timestamp }) {
+  return [
+    'Age of Blood wallet link',
+    `userId: ${userId}`,
+    `timestamp: ${timestamp}`,
+  ].join('\n');
+}
+
 function rawToUiAmount(raw, decimals) {
   const n = BigInt(raw);
   const base = BigInt(10) ** BigInt(decimals);
@@ -140,10 +148,6 @@ async function transferTokensToWallet(walletAddress, uiAmount) {
   const maxRaw = uiToRawAmount(cfg.maxClaimUi, cfg.tokenDecimals);
   if (amountRaw > maxRaw) {
     return { ok: false, error: `Превышен лимит одной выплаты (${cfg.maxClaimUi} ${cfg.tokenSymbol})` };
-  }
-
-  if (cfg.isMainnet && process.env.SOLANA_MAINNET_ENABLED !== '1') {
-    return { ok: false, error: 'Mainnet payouts disabled — set SOLANA_MAINNET_ENABLED=1' };
   }
 
   try {
@@ -290,6 +294,7 @@ module.exports = {
   transferTokensToWallet,
   getTreasuryStatus,
   buildWalletAuthMessage,
+  buildWalletLinkMessage,
   publicSolanaConfig,
   isValidSolanaAddress,
   rawToUiAmount,

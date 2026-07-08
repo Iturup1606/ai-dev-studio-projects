@@ -169,5 +169,50 @@
       1024
     ],
     "prompt": "3D rendered epic fantasy RPG boss monster, Unreal Engine 5 CGI, photorealistic terrifying scale, cinematic rim light, strict SIDE PROFILE facing RIGHT, menacing battle stance, full creature visible, solid pure black background only, no scenery no floor no text. undead frost lich king in ice crown and rotting royal robes, blue necromantic aura, skeletal hands. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "harpy": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      622,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. ferocious winged harpy huntress with hooked talons, ragged feathers and bone ornaments. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "minotaur": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      589,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. massive horned minotaur warlord with obsidian axe, scarred hide and bronze armor scraps. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "gargoyle": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      623,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. stone gargoyle demon with cracked granite skin, bat wings and glowing runic eyes. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "swamp_hag": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      589,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. twisted swamp hag witch with rotten robes, bone staff and toxic green vapors. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "frostfang": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      612,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. ice-furred dire beast with crystal fangs, frozen mane and blizzard breath. Photorealistic NOT cartoon NOT flat vector NOT anime."
   }
 }

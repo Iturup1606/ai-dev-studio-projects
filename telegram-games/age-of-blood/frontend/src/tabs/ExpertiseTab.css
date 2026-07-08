@@ -1,0 +1,210 @@
+.tab-content--expertise {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.expertise-tab__loading {
+  margin: 16px 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.expertise-tab__header {
+  margin-bottom: 12px;
+}
+
+.expertise-tab__rubies {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(192, 57, 43, 0.45);
+  background: linear-gradient(135deg, rgba(48, 12, 18, 0.92) 0%, rgba(22, 8, 12, 0.96) 100%);
+  box-shadow: 0 0 18px rgba(192, 57, 43, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.expertise-tab__rubies-icon {
+  font-size: 28px;
+  filter: drop-shadow(0 0 8px rgba(255, 80, 80, 0.5));
+}
+
+.expertise-tab__rubies-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.expertise-tab__rubies-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #e8a0a0;
+}
+
+.expertise-tab__rubies-val {
+  font-size: 22px;
+  font-weight: 800;
+  color: #ff6b6b;
+  text-shadow: 0 0 12px rgba(255, 80, 80, 0.35);
+}
+
+.expertise-tab__lead {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.expertise-tab__error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(180, 40, 40, 0.2);
+  border: 1px solid rgba(255, 100, 100, 0.25);
+  font-size: 11px;
+  color: #ffb0b0;
+}
+
+.expertise-tab__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.expertise-talent-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  background: linear-gradient(165deg, rgba(28, 18, 12, 0.94) 0%, rgba(14, 10, 8, 0.98) 100%);
+  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.35s, box-shadow 0.35s;
+}
+
+.expertise-talent-card--flash {
+  border-color: rgba(255, 100, 80, 0.65);
+  box-shadow: 0 0 20px rgba(192, 57, 43, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.expertise-talent-card--maxed {
+  opacity: 0.78;
+}
+
+.expertise-talent-card__top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 10px;
+}
+
+.expertise-talent-card__icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.expertise-talent-card__name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.expertise-talent-card__desc {
+  margin: 3px 0 0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.expertise-talent-card__level {
+  font-size: 10px;
+  font-weight: 700;
+  color: #c9a227;
+  white-space: nowrap;
+}
+
+.expertise-talent-card__stats {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.expertise-talent-card__stat {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.expertise-talent-card__stat--next {
+  border-color: rgba(111, 207, 151, 0.2);
+}
+
+.expertise-talent-card__stat-label {
+  display: block;
+  font-size: 9px;
+  color: #8a939c;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.expertise-talent-card__stat-val {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f6e6b0;
+}
+
+.expertise-talent-card__stat--next .expertise-talent-card__stat-val {
+  color: #6fcf97;
+}
+
+.expertise-talent-card__btn {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(192, 57, 43, 0.45);
+  background: linear-gradient(180deg, rgba(120, 28, 36, 0.9) 0%, rgba(72, 14, 22, 0.95) 100%);
+  color: #ffe8e8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.expertise-talent-card__btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(201, 162, 39, 0.5);
+}
+
+.expertise-talent-card__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: rgba(40, 30, 30, 0.8);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #9aa3ad;
+}
+
+.expertise-talent-card__maxed {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6fcf97;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 360px) {
+  .expertise-talent-card__top {
+    grid-template-columns: auto 1fr;
+  }
+  .expertise-talent-card__level {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

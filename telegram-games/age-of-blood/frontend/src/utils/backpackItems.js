@@ -170,7 +170,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       name: cat?.name || id,
       subtitle: 'Карта героя',
       image: local.portrait || cat?.image || `/images/heroes/${id}.png`,
-      canDestroy: cat && cat.rarity !== 'gold' && cat.rarity !== 'legendary',
+      canDestroy: cat && !['gold', 'legendary', 'mythic', 'epic'].includes(cat.rarity),
       destroyType: 'card',
       destroyId: id,
     };

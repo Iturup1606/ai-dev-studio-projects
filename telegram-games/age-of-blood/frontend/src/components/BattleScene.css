@@ -232,6 +232,10 @@
   height: 100%;
 }
 
+.battle-arena--theme-blood-arena .battle-arena__bg {
+  object-position: center 52%;
+  filter: brightness(0.94) saturate(1.08) contrast(1.04);
+}
 .battle-arena--theme-forest .battle-arena__bg,
 .battle-arena--theme-ruins .battle-arena__bg {
   object-position: center 48%;

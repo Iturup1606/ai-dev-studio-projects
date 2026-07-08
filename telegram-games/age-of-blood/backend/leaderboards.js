@@ -18,7 +18,7 @@ function floorSortScore(user) {
   return tower * 10000 + pve * 100 + map;
 }
 
-const DEFAULT_LORD_AVATAR = 'bronislav';
+const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
 
 function effectiveLordAvatarId(user) {
   return user.lordAvatarTemplateId || user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;

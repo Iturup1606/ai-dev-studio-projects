@@ -3,6 +3,7 @@
  * Private keys never touch the frontend.
  */
 import bs58 from 'bs58';
+import { WebApp } from '../platform';
 
 export const WALLET_PROVIDERS = [
   { id: 'phantom', label: 'Phantom', icon: '👻' },
@@ -53,17 +54,56 @@ export async function signWalletMessage(provider, message) {
   return bs58.encode(sigBytes);
 }
 
+export function buildWalletLinkMessage(userId, timestamp) {
+  return [
+    'Age of Blood wallet link',
+    `userId: ${userId}`,
+    `timestamp: ${timestamp}`,
+  ].join('\n');
+}
+
+export function isTelegramWebView() {
+  try {
+    return !!WebApp?.initData;
+  } catch {
+    return false;
+  }
+}
+
+export function openInExternalBrowser(url) {
+  try {
+    if (WebApp?.openLink) {
+      WebApp.openLink(url, { try_instant_view: false, try_browser: true });
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (win) return true;
+  } catch {
+    // fallback below
+  }
+  try {
+    window.location.assign(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function shortenAddress(addr, chars = 4) {
   if (!addr || addr.length < chars * 2 + 3) return addr || '';
   return `${addr.slice(0, chars)}…${addr.slice(-chars)}`;
 }
 
 export function explorerTxUrl(signature, network = 'devnet') {
-  const cluster = network === 'mainnet-beta' ? '' : `?cluster=${network}`;
-  return `https://explorer.solana.com/tx/${signature}${cluster}`;
+  const safeNetwork = network === 'devnet' ? 'devnet' : 'devnet';
+  return `https://explorer.solana.com/tx/${signature}?cluster=${safeNetwork}`;
 }
 
 export function explorerAddressUrl(address, network = 'devnet') {
-  const cluster = network === 'mainnet-beta' ? '' : `?cluster=${network}`;
-  return `https://explorer.solana.com/address/${address}${cluster}`;
+  const safeNetwork = network === 'devnet' ? 'devnet' : 'devnet';
+  return `https://explorer.solana.com/address/${address}?cluster=${safeNetwork}`;
 }

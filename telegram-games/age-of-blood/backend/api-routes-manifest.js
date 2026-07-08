@@ -17,6 +17,7 @@ const CRITICAL_API_ROUTES = [
   { method: 'GET', path: '/api/pvp/season/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/solana/config', expectStatus: [200] },
   { method: 'GET', path: '/api/solana/health', expectStatus: [200, 503] },
+  { method: 'GET', path: '/api/solana/balance/11111111111111111111111111111111', expectStatus: [200, 400, 401, 403, 404] },
   { method: 'GET', path: '/api/tower/status/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/wheel/status/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/rank/tiers/__SMOKE_USER__', expectStatus: [200, 404] },

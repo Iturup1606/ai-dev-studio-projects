@@ -4,7 +4,7 @@ const PLACEHOLDER = '/images/heroes/placeholder.png';
 
 export default function HeroPortrait({
   src,
-  frame = 'bronze',
+  frame = 'common',
   size = 'md',
   alt = '',
   element,

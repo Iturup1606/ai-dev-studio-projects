@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** Спрайт героя в бою — боковая стойка (battle-stance/) или полный рост (battle/) */
+/** Спрайт героя в бою — боковая стойка (battle-stance/). */
 export default function BattleSprite({
   src,
   alt = '',
@@ -27,7 +27,18 @@ export default function BattleSprite({
       src={src}
       alt={alt}
       draggable={false}
-      onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+      onError={(e) => {
+        const img = e.target;
+        if (img.dataset.fallback) return;
+        img.dataset.fallback = '1';
+        if (src?.includes('/battle-stance/') && src.includes('.webp')) {
+          img.src = src.replace('.webp', '.png').replace(/\?v=\d+/, '');
+        } else if (src?.includes('/monsters/') && src.includes('.webp')) {
+          img.src = src.replace('.webp', '.png').replace(/\?v=\d+/, '');
+        } else {
+          img.src = '/images/heroes/placeholder.png';
+        }
+      }}
     />
   );
 }

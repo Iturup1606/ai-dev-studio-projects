@@ -1,0 +1,13 @@
+{
+  "version": 4,
+  "thumbWidth": 384,
+  "battleMaxH": 768,
+  "heroes": {
+    "note": "cleared for re-import",
+    "files": []
+  },
+  "battleBg": {
+    "note": "cleared",
+    "files": []
+  }
+}

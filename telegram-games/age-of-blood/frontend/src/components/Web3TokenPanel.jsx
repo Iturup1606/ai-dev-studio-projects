@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
-import { shortenAddress, explorerTxUrl, explorerAddressUrl } from '../utils/solanaWallet';
+import { shortenAddress, explorerTxUrl, explorerAddressUrl, isTelegramWebView, openInExternalBrowser } from '../utils/solanaWallet';
 import { useSolanaWallet } from '../hooks/useSolanaWallet';
 import { HelpButton, InfoTip } from './InfoTooltip';
 import './Web3TokenPanel.css';
@@ -8,16 +8,22 @@ import './Web3TokenPanel.css';
 /**
  * Web3 / SPL-token block in player profile.
  */
-export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
+export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded = false }) {
   const {
     config,
     loading,
     busy,
     error,
+    claimStatus,
     wallet,
     connected,
     symbol,
+    providers,
+    walletProviders,
+    handleConnect,
+    handleDisconnect,
     handleClaim,
+    handleDailyClaim,
     refreshBalance,
   } = useSolanaWallet(userId, solana, onUserUpdate);
 
@@ -50,14 +56,19 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
       <section className="web3-panel">
         <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
         <p className="web3-panel__hint">
-          Solana-токен ещё не настроен на сервере. Добавьте <code>SOLANA_TOKEN_MINT</code> в переменные окружения (devnet для тестов).
+          Solana-токен ещё не настроен на сервере.
+        </p>
+        <p className="web3-panel__hint web3-panel__hint--setup">
+          Локально: скопируйте <code>.env.example</code> в <code>backend/.env</code>,
+          задайте <code>SOLANA_TOKEN_MINT</code> и перезапустите backend.
         </p>
       </section>
     );
   }
 
   const network = config.network || 'devnet';
-  const isMainnet = config.isMainnet || network === 'mainnet-beta';
+  const isMainnet = false;
+  const mintDisplay = config.tokenMint || '—';
 
   const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {
     const cat = r.category || 'other';
@@ -78,17 +89,34 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
   };
 
   return (
-    <section className="web3-panel" id="profile-web3">
-      <div className="web3-panel__title-row">
-        <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
-        <HelpButton helpId="web3.token" title="Токен BLOOD" />
-      </div>
+    <section className={`web3-panel${embedded ? ' web3-panel--embedded' : ''}`} id="profile-web3">
+      {!embedded && (
+        <div className="web3-panel__title-row">
+          <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+          <HelpButton helpId="web3.token" title="Токен BLOOD" />
+        </div>
+      )}
       <p className="web3-panel__sub">
         {config.tokenName || 'Age of Blood'} ·{' '}
         <span className={`web3-panel__network${isMainnet ? ' web3-panel__network--mainnet' : ''}`}>
           {network}
         </span>
       </p>
+
+      <dl className="web3-panel__token-meta">
+        <div className="web3-panel__token-row">
+          <dt>Network</dt>
+          <dd>{network}</dd>
+        </div>
+        <div className="web3-panel__token-row">
+          <dt>Token</dt>
+          <dd>{symbol}</dd>
+        </div>
+        <div className="web3-panel__token-row">
+          <dt>Mint</dt>
+          <dd className="web3-panel__mint" title={mintDisplay}>{mintDisplay}</dd>
+        </div>
+      </dl>
 
       {isMainnet && (
         <p className="web3-panel__mainnet-banner">
@@ -103,9 +131,40 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
       )}
 
       {!connected ? (
-        <p className="web3-panel__hint">
-          Подключите кошелёк кнопкой <strong>«Кошелёк»</strong> в правом верхнем углу главной страницы.
-        </p>
+        <div className="web3-panel__wallet-btns">
+          {providers.length === 0 ? (
+            <>
+              <p className="web3-panel__hint">
+                {isTelegramWebView()
+                  ? 'Phantom недоступен внутри Telegram WebView. Откройте игру во внешнем браузере.'
+                  : 'Установите Phantom/Backpack/Solflare и подключите кошелёк.'}
+              </p>
+              {isTelegramWebView() && (
+                <button
+                  type="button"
+                  className="web3-panel__btn web3-panel__btn--primary"
+                  onClick={() => openInExternalBrowser(window.location.href)}
+                >
+                  Открыть во внешнем браузере
+                </button>
+              )}
+            </>
+          ) : (
+            walletProviders
+              .filter((p) => providers.some((x) => x.id === p.id))
+              .map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="web3-panel__btn web3-panel__btn--primary"
+                  disabled={busy}
+                  onClick={() => handleConnect(p.id)}
+                >
+                  Подключить {p.label}
+                </button>
+              ))
+          )}
+        </div>
       ) : (
         <div className="web3-panel__connected">
           <div className="web3-panel__balance-card">
@@ -133,7 +192,21 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate }) {
             Лимит на сегодня: {wallet.dailyClaimedTotal ?? 0} / {wallet.dailyClaimCap ?? 200} {symbol}
             <InfoTip helpId="web3.claim_cap" title="Лимит выплат" />
           </p>
+          <div className="web3-panel__wallet-btns">
+            <button type="button" className="web3-panel__btn web3-panel__btn--claim" disabled={busy} onClick={handleDailyClaim}>
+              Claim {symbol}
+            </button>
+            <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={handleDisconnect}>
+              Отвязать
+            </button>
+          </div>
         </div>
+      )}
+
+      {claimStatus?.message && (
+        <p className={claimStatus.ok ? 'web3-panel__hint' : 'web3-panel__warn'}>
+          {claimStatus.message}
+        </p>
       )}
 
       {connected && (wallet.rewards || []).length > 0 && (

@@ -53,6 +53,8 @@ export default {
     language: 'Язык',
     languageHint: 'Интерфейс игры. Сохраняется в профиле.',
     menu: {
+      expertise: 'Экспертиза',
+      expertiseSub: 'Рубинов: {count} · пассивные таланты',
       rating: 'Рейтинг',
       ratingSub: 'Таблица лидеров',
       forge: 'Кузница',

@@ -6,9 +6,9 @@ const { simulateBattle } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 
 const REFERENCE_HEROES = [
-  { id: 'bronislav', name: 'Бронислав', base: { str: 11, int: 6, sta: 17, agi: 8, acc: 9 }, element: 'neutral' },
-  { id: 'ogneslav', name: 'Огнеслав', base: { str: 14, int: 8, sta: 14, agi: 10, acc: 10 }, element: 'fire' },
-  { id: 'istoma', name: 'Истома', base: { str: 8, int: 12, sta: 16, agi: 9, acc: 11 }, element: 'ice' },
+  { id: 'bloodline_militia_spearman', name: 'Bloodline Militia Spearman', base: { str: 11, int: 6, sta: 17, agi: 8, acc: 9 }, element: 'neutral' },
+  { id: 'graveyard_brawler', name: 'Graveyard Brawler', base: { str: 14, int: 8, sta: 14, agi: 10, acc: 10 }, element: 'fire' },
+  { id: 'candle_acolyte', name: 'Candle Acolyte', base: { str: 8, int: 12, sta: 16, agi: 9, acc: 11 }, element: 'ice' },
 ];
 
 function statsAtLevel(hero, level, stars = 1) {

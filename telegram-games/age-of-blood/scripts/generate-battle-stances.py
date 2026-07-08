@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Генерирует боевые спрайты для арены: профиль, в полный рост, вертикально, с оружием.
-Без наклонов. Raw PNG → assets/battle-stance-raw/, итог → assets/heroes/battle-stance/.
+Без наклонов. Raw PNG → assets/battle-stance-raw/, итог → public/images/heroes/battle-stance/.
 """
 import json
 import os
@@ -16,7 +16,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = Path(__file__).resolve().parent / 'heroes-battle-manifest.json'
-HERO_SRC = ROOT / 'frontend' / 'src' / 'assets' / 'heroes'
+HERO_SRC = ROOT / 'frontend' / 'public' / 'images' / 'heroes'
 BATTLE_CUT = HERO_SRC / 'battle'
 RAW_IN = ROOT / 'assets' / 'battle-stance-raw'
 OUT = HERO_SRC / 'battle-stance'

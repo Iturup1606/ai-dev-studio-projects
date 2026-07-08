@@ -22,7 +22,7 @@ function formatDailyQuestReward(reward) {
 export default function EventsTab({ quests, onClaim, claimingId }) {
   return (
     <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.events} title="Ежедневные задания" helpId="tabs.events" />
+      <TabTitleRow titleImg={TAB_ICONS.events} title="Ежедневные задания" />
       <div className="quest-list">
         {quests.map((q) => (
           <div

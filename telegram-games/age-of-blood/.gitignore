@@ -9,13 +9,18 @@ dist/
 # Локальные данные и окружение
 .env
 .env.local
+backend/.env
+backend/.env.local
 .solana-devnet/
 game-data.json
 
-# Synced hero art (prebuild copies from src/assets/heroes)
+# Hero art (single source: frontend/public/images/heroes/)
 frontend/public/images/heroes/**
 !frontend/public/images/heroes/README.txt
 !frontend/public/images/heroes/placeholder.png
+
+# Legacy 3D reference copies (optional, large)
+frontend/references/heroes-3d/
 
 # Системное и логи
 .DS_Store

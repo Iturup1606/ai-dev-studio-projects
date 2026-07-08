@@ -10,8 +10,8 @@ from PIL import Image
 from rembg import remove
 
 ROOT = Path(__file__).resolve().parents[1]
-BATTLE = ROOT / 'src/assets/heroes/battle'
-HEROES = ROOT / 'src/assets/heroes'
+BATTLE = ROOT / 'public/images/heroes/battle'
+HEROES = ROOT / 'public/images/heroes'
 TARGET_H = 1024
 
 

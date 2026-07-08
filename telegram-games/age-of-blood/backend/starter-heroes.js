@@ -2,6 +2,8 @@
  * Стартовые герои и боевой отряд — единая логика для init, миграций и /api/user.
  */
 
+const { STARTER_HERO_IDS } = require('./hero-migration');
+
 const MAX_BATTLE_TEAM = 3;
 
 function squadToBattleTeam(squad) {
@@ -29,12 +31,15 @@ function ensureStarterHeroes(user, deps) {
     return null;
   }
 
-  const { rollHero, addHeroToUser } = deps;
-  const pulls = [
-    addHeroToUser(user, rollHero(false, 4)),
-    addHeroToUser(user, rollHero(false, 3)),
-    addHeroToUser(user, rollHero(false, 2)),
-  ];
+  const { addHeroToUser, getTemplateById, starterTemplateIds = STARTER_HERO_IDS } = deps;
+  if (!getTemplateById) {
+    throw new Error('ensureStarterHeroes requires getTemplateById');
+  }
+  const pulls = starterTemplateIds.map((id) => {
+    const template = getTemplateById(id);
+    if (!template) throw new Error(`Starter hero missing from catalog: ${id}`);
+    return addHeroToUser(user, template);
+  });
 
   user.firstLogin = false;
   user.starterGranted = true;
@@ -115,6 +120,7 @@ function assertOwnedHero(user, heroUid) {
 }
 
 module.exports = {
+  STARTER_HERO_IDS,
   ensureStarterHeroes,
   ensureActiveHero,
   ensureActiveSquad,

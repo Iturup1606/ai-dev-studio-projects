@@ -53,6 +53,8 @@ export default {
     language: '语言',
     languageHint: '游戏界面语言，将保存到资料。',
     menu: {
+      expertise: '专精',
+      expertiseSub: '血红宝石：{count}',
       rating: '排行榜',
       ratingSub: '战力榜单',
       forge: '铁匠铺',

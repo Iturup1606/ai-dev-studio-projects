@@ -1,1 +1,4 @@
-Сюда положи PNG-картинки героев: yaroslav.png, svetozar.png и т.д. (имена файлов = id героя из server.js)
+Единая папка арта героев.
+Положи сюда портреты: {heroId}.png / .webp
+Боевые стойки: battle-stance/{heroId}.png / .webp
+Миниатюры (опционально): thumbs/{heroId}.webp

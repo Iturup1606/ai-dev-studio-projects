@@ -53,6 +53,8 @@ export default {
     language: 'Language',
     languageHint: 'Game interface. Saved to your profile.',
     menu: {
+      expertise: 'Expertise',
+      expertiseSub: 'Rubies: {count} · account talents',
       rating: 'Rating',
       ratingSub: 'Leaderboard',
       forge: 'Forge',

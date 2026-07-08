@@ -15,7 +15,9 @@ export default function TabTitleRow({ icon, titleImg, title, helpId, helpTitle, 
         ) : null}
         <span className="tab-title__text">{title}</span>
       </h2>
-      <HelpButton helpId={helpId} title={helpTitle || title}>{children}</HelpButton>
+      {helpId ? (
+        <HelpButton helpId={helpId} title={helpTitle || title}>{children}</HelpButton>
+      ) : null}
     </div>
   );
 }

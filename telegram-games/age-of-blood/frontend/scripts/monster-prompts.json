@@ -17,7 +17,12 @@
     "bandit": "rugged human highway bandit in hood and leather, curved saber, muddy boots",
     "lizardman": "scaled lizardman warrior with spear and bone trophies, reptile snout, amber eyes",
     "mushroom": "walking fungal mushroom creature, red cap with white spots, thick stem legs, spore mist",
-    "ghost": "pale translucent ghost spirit with flowing shroud and sorrowful hollow face"
+    "ghost": "pale translucent ghost spirit with flowing shroud and sorrowful hollow face",
+    "harpy": "ferocious winged harpy huntress with hooked talons, ragged feathers and bone ornaments",
+    "minotaur": "massive horned minotaur warlord with obsidian axe, scarred hide and bronze armor scraps",
+    "gargoyle": "stone gargoyle demon with cracked granite skin, bat wings and glowing runic eyes",
+    "swamp_hag": "twisted swamp hag witch with rotten robes, bone staff and toxic green vapors",
+    "frostfang": "ice-furred dire beast with crystal fangs, frozen mane and blizzard breath"
   },
   "bosses": {
     "boss_swamp_hydra": "three-headed swamp hydra rising from murky scales, dripping jaws, toxic green mist",

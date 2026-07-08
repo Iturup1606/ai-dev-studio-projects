@@ -1,6 +1,6 @@
 import React from 'react';
-import SkillIcon from './SkillIcon';
 import { HERO_LOCAL, heroPortraitUrl } from '../data/heroesCatalog';
+import { formatHeroHp, heroMaxHpDisplay } from '../utils/heroDisplay';
 
 function StarRow({ stars, maxStars }) {
   const blueFilled = stars > 5 ? stars - 5 : 0;
@@ -26,7 +26,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
   const local = HERO_LOCAL[hero.templateId] || {};
   const portrait = local.portrait || null;
   const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
-  const skills = local.skills || hero.skills || [];
+  const maxHp = heroMaxHpDisplay(hero);
 
   return (
     <div
@@ -57,30 +57,14 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
           <span className="hero-card-element" title={local.elementLabel}>{local.element}</span>
         )}
         <span className="hero-level-badge">Ур.{hero.level}</span>
+        {!picker && !codex && (
+          <span className="hero-hp-badge" title="Здоровье">❤️ {formatHeroHp(maxHp)}</span>
+        )}
       </div>
 
       <div className="hero-card-name">{hero.name}</div>
 
-      {local.role && <div className="hero-card-role">{local.role}</div>}
-
       {!picker && <StarRow stars={hero.stars} maxStars={hero.maxStars} />}
-
-      {!compact && !codex && (
-        <div className="hero-card-skills">
-          {skills.map((s) => {
-            const locked = hero.level < s.unlockLevel;
-            return (
-              <SkillIcon
-                key={s.slot}
-                skill={s}
-                locked={locked}
-                size="xs"
-                className="hero-card-skills__icon"
-              />
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
