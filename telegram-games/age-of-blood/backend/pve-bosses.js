@@ -2,6 +2,8 @@
  * Super-boss builders for tower / monster floors — shared with balance sim.
  */
 
+const { bossStanceImage } = require('./pve-monsters');
+
 const SUPER_MONSTER_TEMPLATES = {
   10: {
     templateId: 'boss_swamp_hydra',
@@ -52,10 +54,10 @@ function superMonsterTemplateForFloor(floor) {
 function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
   const def = superMonsterTemplateForFloor(floor);
   const bossTier = Math.floor(floor / 10);
-  const scale = Math.pow(1.04, floor);
+  const scale = Math.pow(1.038, floor);
   const heroCurve = 1 + teamAvgLevel * 0.02;
   const lvl = Math.max(1, Math.floor(3 + floor * 0.6));
-  const statMult = (1 + (lvl - 1) * 0.06) * (1 + floor * 0.032) * heroCurve * 1.35;
+  const statMult = (1 + (lvl - 1) * 0.06) * (1 + floor * 0.03) * heroCurve * 1.28;
   const stats = {
     str: Math.round(def.base.str * statMult),
     int: Math.round(def.base.int * statMult),
@@ -63,8 +65,8 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
     agi: Math.round(def.base.agi * statMult),
     acc: Math.round(def.base.acc * statMult),
   };
-  const maxHp = Math.round((stats.sta * 52 + 200 * bossTier) * scale);
-  const damageMult = 1 + floor * 0.02;
+  const maxHp = Math.round((stats.sta * 50 + 180 * bossTier) * scale);
+  const damageMult = 1 + floor * 0.018;
   const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
   return [{
     templateId: def.templateId,
@@ -76,6 +78,7 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
     damageMult,
     role: def.role,
     isBoss: true,
+    image: bossStanceImage(def.templateId),
     skills: def.skills.map(s => ({
       ...s,
       level: s.unlockLevel <= skillLvl ? skillLvl : 0,

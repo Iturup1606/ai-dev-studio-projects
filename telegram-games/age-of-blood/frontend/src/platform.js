@@ -1,5 +1,6 @@
 /**
- * Telegram Mini App platform helpers + @twa-dev/sdk integration.
+ * Browser game platform helpers (desktop + mobile web).
+ * Telegram WebApp SDK is optional — outside Telegram runs as guest in localStorage.
  */
 import WebApp from '@twa-dev/sdk';
 

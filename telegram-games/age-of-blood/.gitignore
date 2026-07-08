@@ -12,6 +12,11 @@ dist/
 .solana-devnet/
 game-data.json
 
+# Synced hero art (prebuild copies from src/assets/heroes)
+frontend/public/images/heroes/**
+!frontend/public/images/heroes/README.txt
+!frontend/public/images/heroes/placeholder.png
+
 # Системное и логи
 .DS_Store
 *.log

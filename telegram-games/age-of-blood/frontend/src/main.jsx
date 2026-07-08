@@ -5,6 +5,7 @@ import { InfoProvider } from './components/InfoTooltip.jsx';
 import { I18nProvider, detectDefaultLocale } from './i18n';
 import { getTelegramProfile } from './platform';
 import './index.css';
+import './components/HeroPortrait.css';
 
 const tgProfile = getTelegramProfile();
 

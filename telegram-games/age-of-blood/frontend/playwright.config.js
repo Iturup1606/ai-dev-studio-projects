@@ -20,6 +20,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:3001/api/health',
       reuseExistingServer: true,
       cwd: '../backend',
+      env: { AUTH_ALLOW_GUEST: '1' },
     },
   ],
   projects: [

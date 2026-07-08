@@ -46,10 +46,11 @@ function getStorageMode() {
 
 function getStorageInfo() {
   const mode = getStorageMode();
+  const vercel = !!process.env.VERCEL;
   return {
     mode,
     persistent: mode === 'kv' || mode === 'file',
-    vercel: IS_VERCEL,
+    vercel,
     kvConfigured: useKv,
     perPlayerKeys: useKv,
     gameDataKey: GAME_DATA_KEY,

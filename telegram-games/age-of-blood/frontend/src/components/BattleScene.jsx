@@ -24,38 +24,50 @@ import {
   battleLogDamageText,
 } from '../utils/battleLog';
 import BattleOutcomePanel from './BattleOutcomePanel';
+import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import './BattleScene.css';
 
-const BATTLE_BG_VER = '15';
+const BATTLE_BG_VER = '19';
 
-/** Пул фонов — только arena-стиль (плоская арена + дальний декор) */
-const BATTLE_BG_POOLS = {
-  forest: ['forest-arena-dark', 'forest-clash'],
-  desert: ['desert-arena-dark', 'desert-arena'],
-  winter: ['winter-arena-dark', 'winter-arena'],
-  ruins: ['ruins-arena'],
-  'pvp-desert': ['desert-arena-dark', 'desert-arena'],
-  'pvp-castle': ['castle-arena'],
+/** Vertical object-position per background slug (grass/ground line alignment). */
+const BATTLE_BG_GROUND_LINE = {
+  'forest-clash': '48%',
+  'desert-storm': '45%',
 };
 
-const DEFAULT_BATTLE_BG = '/images/battle-bg/forest-arena-dark.jpg';
+/** Пул фонов — только forest-clash и desert-storm */
+const BATTLE_BG_POOLS = {
+  forest: ['forest-clash'],
+  desert: ['desert-storm'],
+};
+
+const DEFAULT_BATTLE_BG = '/images/battle-bg/forest-clash.webp';
 
 const BATTLE_BG_FALLBACK = {
-  forest: DEFAULT_BATTLE_BG,
-  desert: '/images/battle-bg/desert-arena-dark.jpg',
-  winter: '/images/battle-bg/winter-arena-dark.jpg',
-  ruins: DEFAULT_BATTLE_BG,
-  'pvp-desert': '/images/battle-bg/desert-arena-dark.jpg',
-  'pvp-castle': '/images/battle-bg/castle-arena.jpg',
+  forest: '/images/battle-bg/forest-clash.webp',
+  desert: '/images/battle-bg/desert-storm.webp',
 };
 
-function pickBattleBg(theme) {
-  const pool = BATTLE_BG_POOLS[theme] || BATTLE_BG_POOLS.forest;
-  const slug = pool[Math.floor(Math.random() * pool.length)];
+function hashBgSeed(seedKey) {
+  let h = 2166136261;
+  const s = String(seedKey ?? '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function pickBattleBg(theme, seedKey) {
+  const pool = BATTLE_BG_POOLS[theme] || BATTLE_BG_POOLS.desert;
+  const idx = seedKey != null && String(seedKey) !== ''
+    ? hashBgSeed(seedKey) % pool.length
+    : Math.floor(Math.random() * pool.length);
+  const slug = pool[idx];
   const q = `?v=${BATTLE_BG_VER}`;
   const jpg = `/images/battle-bg/${slug}.jpg${q}`;
   const webp = `/images/battle-bg/${slug}.webp${q}`;
-  return { slug, jpg, webp, src: jpg };
+  return { slug, jpg, webp, src: webp };
 }
 const ENEMY_ICONS = ['👹', '🐺', '💀'];
 
@@ -82,25 +94,28 @@ function isMountedHero(unit, heroesCatalog) {
 
 function portraitForName(name, heroesCatalog, heroAssets) {
   const cat = heroesCatalog.find((h) => h.name === name);
-  if (!cat) return null;
-  const local = heroAssets[cat.templateId] || {};
-  return local.battlePortrait || local.portrait || cat.image || null;
+  if (!cat?.templateId) return null;
+  return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
-  if (unit.image) return unit.image;
+  if (isBattleArtUrl(unit.image)) return unit.image;
   const meta = enemyMeta?.find((e) => e.name === unit.name);
-  if (meta?.image) return meta.image;
+  if (isBattleArtUrl(meta?.image)) return meta.image;
   if (unit.templateId) {
-    const local = heroAssets[unit.templateId] || {};
-    if (local.battleStance) return local.battleStance;
-    if (local.battlePortrait) return local.battlePortrait;
-    if (local.portrait) return local.portrait;
-    const cat = heroesCatalog.find((h) => h.templateId === unit.templateId);
-    if (cat?.image) return cat.image;
+    return heroBattleSpriteUrl(unit.templateId, heroAssets);
   }
-  const byName = portraitForName(unit.name, heroesCatalog, heroAssets);
-  return byName || '/images/heroes/placeholder.png';
+  return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
+}
+
+function battleRoleScaleClass(unit, heroesCatalog) {
+  const cat = unit?.templateId
+    ? heroesCatalog.find((h) => h.templateId === unit.templateId)
+    : null;
+  const cls = String(cat?.class || unit?.role || '').toLowerCase();
+  if (cls.includes('танк') || cls === 'tank') return 'tank';
+  if (cls.includes('ассасин') || cls.includes('убий') || cls === 'assassin') return 'assassin';
+  return null;
 }
 
 function BattleUnit({
@@ -119,6 +134,8 @@ function BattleUnit({
   damages,
   flipSprite,
   isMounted,
+  roleScale,
+  isBossUnit,
   groundFx,
   groundCrack,
   statuses,
@@ -171,11 +188,22 @@ function BattleUnit({
             <div className="battle-unit__hp-fill" style={{ width: `${pct}%` }} />
           </div>
         </div>
-        <div className={`battle-unit__sprite-wrap${isMounted ? ' battle-unit__sprite-wrap--mounted' : ''}`}>
+        <div className={[
+          'battle-unit__sprite-wrap',
+          isMounted ? 'battle-unit__sprite-wrap--mounted' : '',
+          roleScale === 'tank' ? 'battle-unit__sprite-wrap--role-tank' : '',
+          roleScale === 'assassin' ? 'battle-unit__sprite-wrap--role-assassin' : '',
+        ].filter(Boolean).join(' ')}>
           <div className="battle-unit__shadow" />
           <div className="battle-unit__ground-contact" aria-hidden />
           {image ? (
-            <BattleSprite src={image} flip={flipSprite} />
+            <BattleSprite
+              src={image}
+              flip={flipSprite}
+              isStance={image.includes('/battle-stance/')}
+              isMonster={image.includes('/monsters/')}
+              isBoss={isBossUnit}
+            />
           ) : (
             <span className="battle-unit__icon">{icon}</span>
           )}
@@ -213,6 +241,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const curHp = hpMap[h.name] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
+    const roleScale = battleRoleScaleClass(h, heroesCatalog);
     return (
       <BattleUnit
         key={h.name}
@@ -231,6 +260,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         isHealing={ctx.healing?.side === side && ctx.healing.name === h.name}
         damages={ctx.damagesFor(side, h.name)}
         flipSprite={side === 'B'}
+        roleScale={roleScale}
+        isBossUnit={!!h.isBoss}
         groundFx={ctx.groundFxFor(side, h.name)}
         groundCrack={ctx.groundCrackFor(side, h.name)}
         impactFx={ctx.impactFxFor(side, h.name)}
@@ -332,9 +363,17 @@ export default function BattleScene({
     lastRoundRef.current = 1;
     let theme = battleMeta?.backgroundTheme;
     if (!theme) {
-      theme = isPvp ? 'pvp-desert' : 'forest';
+      theme = 'forest';
     }
-    const pack = pickBattleBg(theme);
+    const seedKey = [
+      battleMeta?.battleId,
+      battleMeta?.floor,
+      battleMeta?.worldIdx,
+      battleMeta?.stageIdx,
+      theme,
+      opponentName,
+    ].filter((v) => v != null && v !== '').join('|');
+    const pack = pickBattleBg(theme, seedKey);
     setBgTheme(theme);
     setBgPack(pack);
     setBgSrc(pack.src);
@@ -345,7 +384,7 @@ export default function BattleScene({
       if (current.includes('.webp')) {
         return current.replace('.webp', '.jpg');
       }
-      const fallback = BATTLE_BG_FALLBACK[bgTheme] || DEFAULT_BATTLE_BG;
+      const fallback = (BATTLE_BG_FALLBACK[bgTheme] || DEFAULT_BATTLE_BG).replace('.webp', '.jpg');
       return current === fallback ? current : fallback;
     });
   }, [bgTheme]);
@@ -393,8 +432,8 @@ export default function BattleScene({
 
       const offensive = isOffensiveEntry(entry);
       if (offensive) {
-        const kind = entry.skillName ? 'skill' : 'attack';
-        setActive({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, kind });
+        const atkKind = entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack');
+        setActive({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, kind: atkKind });
         setHit({ side: targetSide, name: entry.target });
         setHealing(null);
       } else if (entry.kind === 'heal') {
@@ -678,6 +717,7 @@ export default function BattleScene({
                   src={bgSrc}
                   alt=""
                   decoding="async"
+                  style={{ objectPosition: `center ${BATTLE_BG_GROUND_LINE[bgPack.slug] || '42%'}` }}
                   onError={onBgError}
                 />
               </picture>
@@ -689,6 +729,7 @@ export default function BattleScene({
               ))}
             </div>
             <div className="battle-arena__vignette" />
+            <div className={`battle-arena__foreground battle-arena__foreground--${bgTheme}`} aria-hidden />
             <div className="battle-arena__ground battle-arena__ground--3d" />
           </div>
 

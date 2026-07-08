@@ -5,7 +5,7 @@
   border-radius: 16px;
   border: 1px solid rgba(232, 185, 77, 0.35);
   background:
-    linear-gradient(165deg, rgba(28, 18, 12, 0.92) 0%, rgba(10, 8, 6, 0.96) 100%);
+    linear-gradient(165deg, rgba(28, 18, 12, 0.72) 0%, rgba(10, 8, 6, 0.78) 100%);
   box-shadow:
     inset 0 1px 0 rgba(246, 205, 95, 0.12),
     0 8px 28px rgba(0, 0, 0, 0.45);

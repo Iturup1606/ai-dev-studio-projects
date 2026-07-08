@@ -24,7 +24,7 @@ def trim_alpha(im: Image.Image) -> Image.Image:
     return im.crop(bbox)
 
 
-def normalize(src: Path, battle_dst: Path, heroes_dst: Path) -> None:
+def normalize(src: Path, battle_dst: Path, portrait_dst: Path) -> None:
     raw = remove(src.read_bytes())
     im = Image.open(BytesIO(raw)).convert('RGBA')
     im = trim_alpha(im)
@@ -33,10 +33,12 @@ def normalize(src: Path, battle_dst: Path, heroes_dst: Path) -> None:
         scale = TARGET_H / h
         im = im.resize((max(1, int(w * scale)), TARGET_H), Image.Resampling.LANCZOS)
     battle_dst.parent.mkdir(parents=True, exist_ok=True)
-    heroes_dst.parent.mkdir(parents=True, exist_ok=True)
+    portrait_dst.parent.mkdir(parents=True, exist_ok=True)
     im.save(battle_dst, format='PNG', optimize=True)
-    im.save(heroes_dst, format='PNG', optimize=True)
-    print(f'OK {battle_dst.name} -> {im.size[0]}x{im.size[1]} RGBA')
+    # Codex/UI portraits: keep source art when available (do not overwrite with battle cutout).
+    if not portrait_dst.exists():
+        src.convert('RGBA').save(portrait_dst, format='PNG', optimize=True)
+    print(f'OK {battle_dst.name} -> battle {im.size[0]}x{im.size[1]} RGBA')
 
 
 def main(argv: list[str]) -> int:

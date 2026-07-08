@@ -26,6 +26,23 @@ const RAGE_MAX = 100;
 const CC_SKIP_TURN = new Set(['stun', 'freeze']);
 const CC_BLOCK_SKILLS = new Set(['silence', 'blind', 'curse']);
 
+/** Deterministic PRNG from session seed (hex string). Falls back to Math.random. */
+function createSeededRng(seedStr) {
+  if (seedStr == null || seedStr === '') return Math.random;
+  let h = 2166136261;
+  const s = String(seedStr);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6D2B79F5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function roleCounterMultiplier(attackerRole, defenderRole) {
   return ROLE_COUNTER[attackerRole] === defenderRole ? ROLE_COUNTER_BONUS : 1;
 }
@@ -34,7 +51,7 @@ function elementCounterMultiplier(attackerElement, defenderElement) {
   return ELEMENT_COUNTER[attackerElement] === defenderElement ? ELEMENT_COUNTER_BONUS : 1;
 }
 
-function pickTarget(attacker, enemies, focusTargetName) {
+function pickTarget(attacker, enemies, focusTargetName, rng = Math.random) {
   if (!enemies.length) return null;
   if (focusTargetName && attacker.side === 'A') {
     const focused = enemies.find(e => e.name === focusTargetName);
@@ -48,7 +65,7 @@ function pickTarget(attacker, enemies, focusTargetName) {
   }
   const weights = enemies.map(e => THREAT_WEIGHT[e.role] || 1);
   const total = weights.reduce((s, w) => s + w, 0);
-  let roll = Math.random() * total;
+  let roll = rng() * total;
   for (let i = 0; i < enemies.length; i++) {
     roll -= weights[i];
     if (roll <= 0) return enemies[i];
@@ -56,21 +73,21 @@ function pickTarget(attacker, enemies, focusTargetName) {
   return enemies[enemies.length - 1];
 }
 
-function resolveHit(attacker, baseDamage) {
+function resolveHit(attacker, baseDamage, rng = Math.random) {
   const acc = attacker.stats.acc || 0;
   const specs = attacker.equipSpecials || {};
   const critBonus = attacker.critChanceBonus || 0;
   const critChance = Math.max(0.05, Math.min(0.50, acc * 0.004 + critBonus));
-  const isCrit = Math.random() < critChance;
+  const isCrit = rng() < critChance;
   const critMult = 1.8 + (specs.critDamage || 0);
-  let dmg = Math.round(baseDamage * (isCrit ? critMult : 1) * (0.9 + Math.random() * 0.2));
+  let dmg = Math.round(baseDamage * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
 }
 
-function checkDodge(attacker, defender) {
+function checkDodge(attacker, defender, rng = Math.random) {
   const chance = Math.max(0, Math.min(0.35, (defender.stats.agi - attacker.stats.acc) * 0.004));
-  return Math.random() < chance;
+  return rng() < chance;
 }
 
 function hasActiveStatus(fighter, types, currentRound) {
@@ -90,7 +107,7 @@ function expireStatuses(fighters, currentRound) {
   });
 }
 
-function chooseAction(attacker, options = {}) {
+function chooseAction(attacker, options = {}, rng = Math.random) {
   const { skillsBlocked = false } = options;
   if (skillsBlocked) return { type: 'attack', skill: null };
 
@@ -105,13 +122,13 @@ function chooseAction(attacker, options = {}) {
     attacker.rage = 0;
     return { type: 'ultimate', skill: s4 };
   }
-  if (s3 && lvl >= (s3.unlockLevel || 30) && (attacker.cds[3] || 0) === 0 && Math.random() < 0.4) {
+  if (s3 && lvl >= (s3.unlockLevel || 30) && (attacker.cds[3] || 0) === 0 && rng() < 0.4) {
     attacker.cds[3] = 5; return { type: 'support', skill: s3 };
   }
-  if (s2 && (attacker.cds[2] || 0) === 0 && Math.random() < 0.35) {
+  if (s2 && (attacker.cds[2] || 0) === 0 && rng() < 0.35) {
     attacker.cds[2] = 4; return { type: 'aoe', skill: s2 };
   }
-  if (s1 && (attacker.cds[1] || 0) === 0 && Math.random() < 0.3) {
+  if (s1 && (attacker.cds[1] || 0) === 0 && rng() < 0.3) {
     attacker.cds[1] = 3; return { type: 'power', skill: s1 };
   }
   return { type: 'attack', skill: null };
@@ -123,7 +140,8 @@ function tickCooldowns(fighter) {
   }
 }
 
-function simulateBattle(teamA, teamB, focusTargetName = null) {
+function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
+  const rng = createSeededRng(options.seed);
   const prep = (list, side) => list.map(h => ({
     ...h,
     curHp: h.maxHp,
@@ -146,7 +164,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
 
   function pushHit(attacker, target, dmgRaw, isCrit, kind, skillName, actionType) {
     const fx = resolveSkillFx(skillName, kind, actionType);
-    if (checkDodge(attacker, target)) {
+    if (checkDodge(attacker, target, rng)) {
       log.push({
         round, attacker: attacker.name, target: target.name, damage: 0, targetHpLeft: target.curHp,
         kind: 'dodge', skillName: skillName || null, actionType: actionType || kind,
@@ -203,12 +221,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
 
     const focus = fighter.side === 'A' ? focusTargetName : null;
     const skillsBlocked = hasActiveStatus(fighter, CC_BLOCK_SKILLS, round);
-    const action = chooseAction(fighter, { skillsBlocked });
+    const action = chooseAction(fighter, { skillsBlocked }, rng);
     const base = baseDamage(fighter);
 
     if (action.type === 'aoe') {
       liveEnemies.forEach(tgt => {
-        const { damage, isCrit } = resolveHit(fighter, base * 0.65);
+        const { damage, isCrit } = resolveHit(fighter, base * 0.65, rng);
         pushHit(fighter, tgt, damage, isCrit, 'aoe', action.skill.name, 'aoe');
       });
       return;
@@ -233,29 +251,29 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
     }
 
     if (action.type === 'ultimate') {
-      const tgt = pickTarget(fighter, liveEnemies, focus);
-      const { damage, isCrit } = resolveHit(fighter, base * 2.2);
+      const tgt = pickTarget(fighter, liveEnemies, focus, rng);
+      const { damage, isCrit } = resolveHit(fighter, base * 2.2, rng);
       pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate');
       return;
     }
 
     if (action.type === 'power') {
-      const tgt = pickTarget(fighter, liveEnemies, focus);
-      const { damage, isCrit } = resolveHit(fighter, base * 1.4);
+      const tgt = pickTarget(fighter, liveEnemies, focus, rng);
+      const { damage, isCrit } = resolveHit(fighter, base * 1.4, rng);
       pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'power');
       return;
     }
 
-    const tgt = pickTarget(fighter, liveEnemies, focus);
-    const { damage, isCrit } = resolveHit(fighter, base);
+    const tgt = pickTarget(fighter, liveEnemies, focus, rng);
+    const { damage, isCrit } = resolveHit(fighter, base, rng);
     pushHit(fighter, tgt, damage, isCrit, 'attack', null, 'attack');
 
     const atkSpd = fighter.equipSpecials?.attackSpeed || 0;
-    if (atkSpd > 0 && Math.random() < atkSpd && tgt.curHp > 0) {
+    if (atkSpd > 0 && rng() < atkSpd && tgt.curHp > 0) {
       const live2 = enemies.filter(e => e.curHp > 0);
       if (live2.length) {
-        const tgt2 = pickTarget(fighter, live2, focus);
-        const extra = resolveHit(fighter, base * 0.75);
+        const tgt2 = pickTarget(fighter, live2, focus, rng);
+        const extra = resolveHit(fighter, base * 0.75, rng);
         pushHit(fighter, tgt2, extra.damage, extra.isCrit, 'attack', 'Доп. удар', 'attack');
       }
     }
@@ -264,7 +282,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
   while (aliveA().length > 0 && aliveB().length > 0 && round <= 20) {
     expireStatuses([...a, ...b], round);
     const order = [...aliveA(), ...aliveB()]
-      .map(f => ({ f, roll: f.stats.agi * (0.85 + Math.random() * 0.3) }))
+      .map(f => ({ f, roll: f.stats.agi * (0.85 + rng() * 0.3) }))
       .sort((x, y) => y.roll - x.roll)
       .map(x => x.f);
 
@@ -284,9 +302,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
     const maxSum = (list) => list.reduce((s, h) => s + h.maxHp, 0);
     const pctA = maxSum(a) > 0 ? hpSum(a) / maxSum(a) : 0;
     const pctB = maxSum(b) > 0 ? hpSum(b) / maxSum(b) : 0;
-    const adjPctA = pctA * 1.05;
-    if (adjPctA > pctB + 0.001) winner = 'A';
-    else if (pctB > adjPctA + 0.001) winner = 'B';
+    if (pctA > pctB + 0.001) winner = 'A';
+    else if (pctB > pctA + 0.001) winner = 'B';
   }
 
   const powerOf = (f) => f.stats.str + f.stats.int + f.stats.sta + f.stats.agi + f.stats.acc;
@@ -302,4 +319,5 @@ function simulateBattle(teamA, teamB, focusTargetName = null) {
 module.exports = {
   inferRole,
   simulateBattle,
+  createSeededRng,
 };

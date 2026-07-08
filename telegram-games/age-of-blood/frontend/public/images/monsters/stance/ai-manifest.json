@@ -1,0 +1,173 @@
+{
+  "goblin": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      593,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. wretched green-skinned goblin warrior with rusty dagger and leather scraps, hunched and snarling. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "wolf": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      612,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. feral dire wolf with matted grey fur, bared fangs, muscular haunches ready to pounce. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "skeleton": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      637,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. ancient armored skeleton knight with cracked bone, tattered cloak, notched sword. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "slime": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      610,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. translucent green toxic slime blob monster with glowing core and dripping acid tendrils. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "spider": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      637,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. giant cave spider with hairy black legs, crimson eyes, venom dripping fangs. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "orc": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      618,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. brutal green orc berserker with war axe, scarred face, heavy leather armor. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "bat": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      628,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. monstrous vampire bat with leathery wings spread, red eyes, sharp claws. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "zombie": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      612,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. rotting undead peasant zombie, torn clothes, exposed bone, reaching claws. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "wraith": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      556,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. spectral wraith of swirling blue mist with hollow glowing eyes and tattered ghost robes. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "troll": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      595,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. massive stone-skinned troll with club, moss on shoulders, drooling fangs. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "imp": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      591,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. small red horned demon imp with forked tail, wicked grin, tiny fire in hand. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "bear": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      564,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. enraged brown cave bear standing on hind legs, scarred muzzle, massive claws. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "bandit": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      616,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. rugged human highway bandit in hood and leather, curved saber, muddy boots. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "lizardman": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      637,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. scaled lizardman warrior with spear and bone trophies, reptile snout, amber eyes. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "mushroom": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      570,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. walking fungal mushroom creature, red cap with white spots, thick stem legs, spore mist. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "ghost": {
+    "kind": "monster",
+    "provider": "pollinations",
+    "size": [
+      518,
+      1024
+    ],
+    "prompt": "3D rendered fantasy RPG monster, Unreal Engine 5 CGI, photorealistic PBR skin fur scales and cloth, cinematic studio rim light matching epic battle game, strict SIDE PROFILE facing RIGHT, combat-ready aggressive stance, full creature visible head to feet, centered, solid pure black background only, no scenery no floor no text no watermark. pale translucent ghost spirit with flowing shroud and sorrowful hollow face. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "boss_swamp_hydra": {
+    "kind": "boss",
+    "provider": "pollinations",
+    "size": [
+      607,
+      1024
+    ],
+    "prompt": "3D rendered epic fantasy RPG boss monster, Unreal Engine 5 CGI, photorealistic terrifying scale, cinematic rim light, strict SIDE PROFILE facing RIGHT, menacing battle stance, full creature visible, solid pure black background only, no scenery no floor no text. three-headed swamp hydra rising from murky scales, dripping jaws, toxic green mist. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "boss_sand_colossus": {
+    "kind": "boss",
+    "provider": "pollinations",
+    "size": [
+      626,
+      1024
+    ],
+    "prompt": "3D rendered epic fantasy RPG boss monster, Unreal Engine 5 CGI, photorealistic terrifying scale, cinematic rim light, strict SIDE PROFILE facing RIGHT, menacing battle stance, full creature visible, solid pure black background only, no scenery no floor no text. colossal sand dragon golem with cracked sandstone armor, glowing amber eyes, desert storm dust. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  },
+  "boss_frost_lich": {
+    "kind": "boss",
+    "provider": "pollinations",
+    "size": [
+      637,
+      1024
+    ],
+    "prompt": "3D rendered epic fantasy RPG boss monster, Unreal Engine 5 CGI, photorealistic terrifying scale, cinematic rim light, strict SIDE PROFILE facing RIGHT, menacing battle stance, full creature visible, solid pure black background only, no scenery no floor no text. undead frost lich king in ice crown and rotting royal robes, blue necromantic aura, skeletal hands. Photorealistic NOT cartoon NOT flat vector NOT anime."
+  }
+}

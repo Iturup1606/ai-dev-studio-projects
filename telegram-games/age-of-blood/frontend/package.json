@@ -4,9 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/sync-hero-assets.js",
     "dev": "vite",
+    "prebuild": "node scripts/sync-hero-assets.js",
     "build": "vite build",
     "preview": "vite preview",
+    "pretest:e2e": "node scripts/sync-hero-assets.js",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },

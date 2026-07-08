@@ -1,44 +1,43 @@
-// ── Портреты героев — добавляй новые по мере появления ──
-import imgYaroslav      from '../assets/heroes/yaroslav.png';
-import imgBronislav     from '../assets/heroes/bronislav.png';
-import imgZhdan         from '../assets/heroes/zhdan.png';
-import imgIstoma        from '../assets/heroes/istoma.png';
-import imgOgneslav      from '../assets/heroes/ogneslav.png';
-import imgMlada         from '../assets/heroes/mlada.png';
-import imgZvenislava    from '../assets/heroes/zvenislava.png';
-import imgVseslav       from '../assets/heroes/vseslav.png';
-import imgLedyanayaStrazha from '../assets/heroes/ledyanaya_strazha.png';
-import imgSokolinyGlaz  from '../assets/heroes/sokoliny_glaz.png';
-import imgBurevoyVeter  from '../assets/heroes/burevoy_veter.png';
-import imgStrannikPustoshei from '../assets/heroes/strannik_pustoshei.png';
-import imgKlinokRassveta from '../assets/heroes/klinok_rassveta.png';
-import imgOgnennyStrazh from '../assets/heroes/ognenny_strazh.png';
-import imgPrizrachnyKlinok from '../assets/heroes/prizrachny_klinok.png';
-import imgBrynhilda     from '../assets/heroes/brynhilda.png';
-import imgBoginiaVoiny  from '../assets/heroes/boginia_voiny.png';
-import imgBoginyaBoya   from '../assets/heroes/boginya_boya.png';
-import imgKuklovod      from '../assets/heroes/kuklovod.png';
-import imgGromovayaPech from '../assets/heroes/gromovaya_pech.png';
-import imgZheleznyShon  from '../assets/heroes/zhelezny_shon.png';
-import imgMudryMag      from '../assets/heroes/mudry_mag.png';
-import imgDevyatihvostaya from '../assets/heroes/devyatihvostaya.png';
-import imgRytsarZari    from '../assets/heroes/rytsar_zari.png';
-import imgPovelitelHaosa from '../assets/heroes/povelitel_haosa.png';
-import imgVedmaChar     from '../assets/heroes/vedma_char.png';
-import imgSvetSlavy     from '../assets/heroes/svet_slavy.png';
-import imgKorolevaMorgana from '../assets/heroes/koroleva_morgana.png';
-import imgKrovavyyBerserk from '../assets/heroes/krovavyy_berserk.png';
-import imgBozhestvennyStrazh from '../assets/heroes/bozhestvenny_strazh.png';
-import imgPovelitelDrakonov from '../assets/heroes/povelitel_drakonov.png';
-import imgHranitelBezdny from '../assets/heroes/hranitel_bezdny.png';
-import imgKorolMertvyh  from '../assets/heroes/korol_mertvyh.png';
-import imgVladykaShtormov from '../assets/heroes/vladyka_shtormov.png';
-import imgKuznechnyGrom from '../assets/heroes/kuznechny_grom.png';
-import imgSvetozar        from '../assets/heroes/svetozar.png';
-import imgPavshayaPrincessa from '../assets/heroes/pavshaya_princessa.png';
-import imgMiroslava       from '../assets/heroes/miroslava.png';
-import imgBogYarosti      from '../assets/heroes/bog_yarosti.png';
-import imgTihayaSmert     from '../assets/heroes/tihaya_smert.png';
+// Hero portraits & battle art served from /images/heroes/ (see scripts/sync-hero-assets.js)
+
+export function heroPortraitUrl(templateId) {
+  if (!templateId) return '/images/heroes/placeholder.png';
+  return `/images/heroes/${templateId}.png`;
+}
+
+export function heroBattlePortraitUrl(templateId) {
+  if (!templateId) return null;
+  return `/images/heroes/battle/${templateId}.png`;
+}
+
+export function heroBattleStanceUrl(templateId) {
+  if (!templateId) return null;
+  return `/images/heroes/battle-stance/${templateId}.png`;
+}
+
+/** Side-view / full-body art for battle arena — never frontal codex portrait. */
+export function heroBattleSpriteUrl(templateId, heroAssets = {}) {
+  if (!templateId) return '/images/heroes/placeholder.png';
+  const local = heroAssets[templateId] || HERO_LOCAL[templateId] || {};
+  return local.battleStance
+    || heroBattleStanceUrl(templateId)
+    || local.battlePortrait
+    || heroBattlePortraitUrl(templateId)
+    || '/images/heroes/placeholder.png';
+}
+
+export function isBattleArtUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  return /\/(battle-stance|battle|monsters)\//.test(url);
+}
+
+export function getBattlePortrait(templateId) {
+  return heroBattlePortraitUrl(templateId);
+}
+
+export function getBattleStance(templateId) {
+  return heroBattleStanceUrl(templateId);
+}
 
 export const HEROES_CATALOG = [
 
@@ -51,7 +50,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     element: '⛰️', elementLabel: 'Земля',
     role: 'Танк',
-    image: imgBronislav, // './assets/heroes/bronislav.png'
     stats: { str: 62, int: 30, sta: 95, agi: 38, acc: 45 },
     skills: [
       { slot: 1, icon: '🛡️', name: 'Стальной Блок',    desc: 'Поглощает следующую атаку полностью.',      unlockLevel: 1 },
@@ -69,7 +67,6 @@ export const HEROES_CATALOG = [
     class: 'лучник',
     element: '🍃', elementLabel: 'Воздух',
     role: 'Лучник',
-    image: imgZhdan,
     stats: { str: 42, int: 38, sta: 48, agi: 82, acc: 88 },
     skills: [
       { slot: 1, icon: '🏹', name: 'Меткий Выстрел',    desc: '150% урона с шансом критического попадания.',  unlockLevel: 1 },
@@ -87,7 +84,6 @@ export const HEROES_CATALOG = [
     class: 'универсал',
     element: '💧', elementLabel: 'Вода',
     role: 'Поддержка',
-    image: imgIstoma,
     stats: { str: 38, int: 78, sta: 60, agi: 52, acc: 55 },
     skills: [
       { slot: 1, icon: '💧', name: 'Живая Вода',        desc: 'Восстанавливает 25% HP союзника с наименьшим HP.', unlockLevel: 1 },
@@ -106,7 +102,6 @@ export const HEROES_CATALOG = [
     class: 'конница',
     element: '🔥', elementLabel: 'Огонь',
     role: 'Конница',
-    image: imgOgneslav,
     stats: { str: 105, int: 42, sta: 78, agi: 98, acc: 72 },
     skills: [
       { slot: 1, icon: '🐎', name: 'Кавалерийский Таран', desc: 'Атакует первую линию: 180% урона + отбрасывание.', unlockLevel: 1 },
@@ -124,7 +119,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     element: '🌙', elementLabel: 'Луна',
     role: 'Маг',
-    image: imgMlada,
     stats: { str: 44, int: 112, sta: 58, agi: 74, acc: 86 },
     skills: [
       { slot: 1, icon: '🔮', name: 'Шаровая Молния',    desc: 'Прыгает между 3 врагами: 130% урона каждому.',  unlockLevel: 1 },
@@ -142,7 +136,6 @@ export const HEROES_CATALOG = [
     class: 'лучник',
     element: '🍃', elementLabel: 'Природа',
     role: 'Снайпер',
-    image: imgZvenislava,
     stats: { str: 52, int: 60, sta: 55, agi: 108, acc: 115 },
     skills: [
       { slot: 1, icon: '🏹', name: 'Выстрел Сквозь',    desc: 'Пробивает весь ряд: 140% урона каждому врагу в линии.', unlockLevel: 1 },
@@ -160,7 +153,6 @@ export const HEROES_CATALOG = [
     class: 'универсал',
     element: '🌑', elementLabel: 'Тьма',
     role: 'Ассасин',
-    image: imgVseslav,
     stats: { str: 88, int: 72, sta: 62, agi: 105, acc: 90 },
     skills: [
       { slot: 1, icon: '🗡️', name: 'Удар из Тени',      desc: 'Внезапная атака: 200% урона, игнорирует броню.',  unlockLevel: 1 },
@@ -179,7 +171,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     element: '✨', elementLabel: 'Свет',
     role: 'Маг-Крылья',
-    image: imgSvetozar,
     stats: { str: 55, int: 145, sta: 78, agi: 92, acc: 108 },
     skills: [
       { slot: 1, icon: '⚡', name: 'Удар Рассвета',      desc: 'Наносит 220% магического урона одной цели.',       unlockLevel: 1 },
@@ -197,7 +188,6 @@ export const HEROES_CATALOG = [
     class: 'конница',
     element: '⚡', elementLabel: 'Гроза',
     role: 'Воин-Всадник',
-    image: imgYaroslav,
     stats: { str: 135, int: 57, sta: 113, agi: 129, acc: 86 },
     skills: [
       { slot: 1, icon: '🗡️', name: 'Удар Грозы',        desc: 'Молниеносный удар: 170% + оглушение 1 ход.',       unlockLevel: 1 },
@@ -215,7 +205,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     element: '🔴', elementLabel: 'Хаос',
     role: 'Демон-Страж',
-    image: imgMiroslava,
     stats: { str: 132, int: 65, sta: 148, agi: 52, acc: 60 },
     skills: [
       { slot: 1, icon: '😈', name: 'Демонический Рывок',  desc: 'Таранит всех врагов в линии: 140% урона.',           unlockLevel: 1 },
@@ -235,7 +224,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     role: 'Танк/Атакер',
     element: '⚡', elementLabel: 'Гроза',
-    image: imgBogYarosti,
     stats: { str: 165, int: 70, sta: 158, agi: 90, acc: 80 },
     skills: [
       { slot: 1, icon: '🪓', name: 'Ярость Секиры',    desc: 'Пассивно: +20% к ATK при каждом получении урона (стак до 5 раз).',  unlockLevel: 1 },
@@ -253,7 +241,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Поддержка',
     element: '🔥', elementLabel: 'Пламя',
-    image: imgGromovayaPech,
     stats: { str: 58, int: 181, sta: 110, agi: 90, acc: 121 },
     skills: [
       { slot: 1, icon: '🔥', name: 'Горнило Силы',     desc: 'Пассивно: +15% к INT всего отряда пока Печь жива.',                 unlockLevel: 1 },
@@ -271,7 +258,6 @@ export const HEROES_CATALOG = [
     class: 'конница',
     role: 'Атакер/Конница',
     element: '⚡', elementLabel: 'Молния',
-    image: imgBrynhilda,
     stats: { str: 158, int: 65, sta: 102, agi: 155, acc: 98 },
     skills: [
       { slot: 1, icon: '🐴', name: 'Валькирийский Натиск', desc: 'Пассивно: первая атака в бою наносит 250% урона.',              unlockLevel: 1 },
@@ -289,7 +275,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Атакер',
     element: '🌟', elementLabel: 'Свет',
-    image: imgBoginiaVoiny,
     stats: { str: 122, int: 155, sta: 88, agi: 110, acc: 120 },
     skills: [
       { slot: 1, icon: '⚔️', name: 'Клятва Победы',    desc: 'Пассивно: при убийстве врага отряд получает +10% ATK (стак).',   unlockLevel: 1 },
@@ -307,7 +292,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Контроль',
     element: '🌑', elementLabel: 'Тьма',
-    image: imgKuklovod,
     stats: { str: 47, int: 177, sta: 76, agi: 103, acc: 156 },
     skills: [
       { slot: 1, icon: '🪆', name: 'Нити Судьбы',      desc: 'Пассивно: -10% к точности всех врагов в начале боя навсегда.',   unlockLevel: 1 },
@@ -325,7 +309,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     role: 'Танк',
     element: '⛰️', elementLabel: 'Металл',
-    image: imgZheleznyShon,
     stats: { str: 129, int: 73, sta: 235, agi: 50, acc: 73 },
     skills: [
       { slot: 1, icon: '🦾', name: 'Железный Кулак',   desc: 'Пассивно: каждые 3 удара по Шону он отражает 50% урона обратно.', unlockLevel: 1 },
@@ -343,7 +326,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Поддержка',
     element: '✨', elementLabel: 'Аркана',
-    image: imgMudryMag,
     stats: { str: 53, int: 187, sta: 99, agi: 94, acc: 127 },
     skills: [
       { slot: 1, icon: '📖', name: 'Тайные Знания',     desc: 'Пассивно: +20% к INT и ACC всего отряда.',                       unlockLevel: 1 },
@@ -361,7 +343,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Поддержка/Маг',
     element: '🌙', elementLabel: 'Луна',
-    image: imgDevyatihvostaya,
     stats: { str: 57, int: 156, sta: 83, agi: 138, acc: 125 },
     skills: [
       { slot: 1, icon: '🦊', name: 'Лисья Магия',       desc: 'Пассивно: каждый ход исцеляет союзника с наим. HP на 8%.',       unlockLevel: 1 },
@@ -379,7 +360,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     role: 'Танк/Атакер',
     element: '☀️', elementLabel: 'Рассвет',
-    image: imgRytsarZari,
     stats: { str: 143, int: 79, sta: 165, agi: 90, acc: 83 },
     skills: [
       { slot: 1, icon: '☀️', name: 'Доспехи Рассвета',  desc: 'Пассивно: +25% к защите в начале каждого хода.',                unlockLevel: 1 },
@@ -397,7 +377,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Универсал',
     element: '🔴', elementLabel: 'Хаос',
-    image: imgPovelitelHaosa,
     stats: { str: 90, int: 172, sta: 95, agi: 98, acc: 112 },
     skills: [
       { slot: 1, icon: '🔴', name: 'Аура Хаоса',        desc: 'Пассивно: каждые 2 хода случайный враг получает -30% к ATK.',   unlockLevel: 1 },
@@ -415,7 +394,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Дебафф',
     element: '💜', elementLabel: 'Яд',
-    image: imgVedmaChar,
     stats: { str: 43, int: 166, sta: 70, agi: 121, acc: 159 },
     skills: [
       { slot: 1, icon: '🍄', name: 'Зелье Слабости',    desc: 'Пассивно: атаки Ведьмы накладывают яд (-15% HP за ход, 3 хода).', unlockLevel: 1 },
@@ -433,7 +411,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     role: 'Танк/Хилер',
     element: '✨', elementLabel: 'Свет',
-    image: imgSvetSlavy,
     stats: { str: 88, int: 128, sta: 180, agi: 70, acc: 94 },
     skills: [
       { slot: 1, icon: '🌟', name: 'Ореол Защиты',      desc: 'Пассивно: союзники рядом с ним получают +20% к STA.',            unlockLevel: 1 },
@@ -451,7 +428,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Танк',
     element: '🌑', elementLabel: 'Тьма',
-    image: imgKorolevaMorgana,
     stats: { str: 80, int: 162, sta: 144, agi: 74, acc: 101 },
     skills: [
       { slot: 1, icon: '👑', name: 'Власть Королевы',   desc: 'Пассивно: +25% к INT и +15% к STA — постоянный бафф.',           unlockLevel: 1 },
@@ -469,7 +445,6 @@ export const HEROES_CATALOG = [
     class: 'ассасин',
     role: 'Ассасин/Атакер',
     element: '🌑', elementLabel: 'Тень',
-    image: imgPrizrachnyKlinok,
     stats: { str: 158, int: 72, sta: 68, agi: 170, acc: 145 },
     skills: [
       { slot: 1, icon: '👻', name: 'Шаг в Пустоту',       desc: 'Пассивно: 30% шанс уклониться от любой атаки, при удачном уклонении на 1 ход становится неуязвим.', unlockLevel: 1 },
@@ -487,7 +462,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     role: 'Танк/Поддержка',
     element: '🌑', elementLabel: 'Бездна',
-    image: imgHranitelBezdny,
     stats: { str: 92, int: 127, sta: 202, agi: 55, acc: 83 },
     skills: [
       { slot: 1, icon: '🌀', name: 'Врата Бездны',       desc: 'Пассивно: поглощает 20% любого урона по союзникам на себя.',    unlockLevel: 1 },
@@ -505,7 +479,6 @@ export const HEROES_CATALOG = [
     class: 'конница',
     role: 'Маг/Конница',
     element: '🔥', elementLabel: 'Дракон',
-    image: imgPovelitelDrakonov,
     stats: { str: 130, int: 152, sta: 90, agi: 135, acc: 110 },
     skills: [
       { slot: 1, icon: '🐉', name: 'Зов Дракона',        desc: 'Пассивно: в начале боя вызывает дракона — +20% к ATK отряда.', unlockLevel: 1 },
@@ -523,7 +496,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     role: 'Танк/Хилер',
     element: '✨', elementLabel: 'Свет',
-    image: imgBozhestvennyStrazh,
     stats: { str: 94, int: 138, sta: 183, agi: 58, acc: 87 },
     skills: [
       { slot: 1, icon: '✝️', name: 'Божественная Аура',  desc: 'Пассивно: союзники рядом восстанавливают 5% HP каждый ход.',    unlockLevel: 1 },
@@ -541,7 +513,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Поддержка',
     element: '🌙', elementLabel: 'Звёзды',
-    image: imgPavshayaPrincessa,
     stats: { str: 55, int: 173, sta: 89, agi: 115, acc: 128 },
     skills: [
       { slot: 1, icon: '🌙', name: 'Звёздная Пыль',      desc: 'Пассивно: атаки создают стаки звёздной пыли; на 5 стаках — дополнительная атака 100%.', unlockLevel: 1 },
@@ -559,7 +530,6 @@ export const HEROES_CATALOG = [
     class: 'атакер',
     role: 'Атакер/Танк',
     element: '🔴', elementLabel: 'Кровь',
-    image: imgKrovavyyBerserk,
     stats: { str: 175, int: 48, sta: 145, agi: 120, acc: 75 },
     skills: [
       { slot: 1, icon: '💢', name: 'Берсеркерская Ярость', desc: 'Пассивно: при HP ниже 50% ATK удваивается.',                  unlockLevel: 1 },
@@ -577,7 +547,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     role: 'Маг/Контроль',
     element: '💀', elementLabel: 'Смерть',
-    image: imgKorolMertvyh,
     stats: { str: 60, int: 178, sta: 85, agi: 88, acc: 150 },
     skills: [
       { slot: 1, icon: '💀', name: 'Армия Мертвецов',    desc: 'Пассивно: каждый павший враг на 5% усиливает атаку навсегда.',  unlockLevel: 1 },
@@ -595,7 +564,6 @@ export const HEROES_CATALOG = [
     class: 'конница',
     role: 'Маг/Конница',
     element: '⚡', elementLabel: 'Шторм',
-    image: imgVladykaShtormov,
     stats: { str: 115, int: 162, sta: 88, agi: 148, acc: 118 },
     skills: [
       { slot: 1, icon: '⛈️', name: 'Аура Шторма',         desc: 'Пассивно: каждый ход враги получают урон молнией 8% от INT.', unlockLevel: 1 },
@@ -613,7 +581,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     element: '🔥', elementLabel: 'Огонь',
     role: 'Страж-Кузнец',
-    image: imgKuznechnyGrom,
     stats: { str: 91, int: 46, sta: 200, agi: 68, acc: 74 },
     skills: [
       { slot: 1, icon: '🔨', name: 'Молот Кузни', desc: 'Удар молотом: 160% урона одной цели.', unlockLevel: 1 },
@@ -631,7 +598,6 @@ export const HEROES_CATALOG = [
     class: 'маг',
     element: '❄️', elementLabel: 'Лёд',
     role: 'Ледяная Волшебница',
-    image: imgLedyanayaStrazha,
     stats: { str: 46, int: 194, sta: 80, agi: 80, acc: 91 },
     skills: [
       { slot: 1, icon: '❄️', name: 'Ледяной Укол', desc: 'Ледяной снаряд: 165% урона + замедление.', unlockLevel: 1 },
@@ -649,7 +615,6 @@ export const HEROES_CATALOG = [
     class: 'лучник',
     element: '🌪️', elementLabel: 'Ветер',
     role: 'Лучник-Охотник',
-    image: imgSokolinyGlaz,
     stats: { str: 57, int: 68, sta: 80, agi: 148, acc: 148 },
     skills: [
       { slot: 1, icon: '🏹', name: 'Соколиный Взор', desc: 'Точный выстрел: 175% урона по одной цели.', unlockLevel: 1 },
@@ -667,7 +632,6 @@ export const HEROES_CATALOG = [
     class: 'конница',
     element: '⚡', elementLabel: 'Гроза',
     role: 'Всадник Бури',
-    image: imgBurevoyVeter,
     stats: { str: 137, int: 57, sta: 91, agi: 137, acc: 80 },
     skills: [
       { slot: 1, icon: '🐎', name: 'Штормовой Разгон', desc: 'Разгон конницы: 170% урона + сбивает с ног.', unlockLevel: 1 },
@@ -685,7 +649,6 @@ export const HEROES_CATALOG = [
     class: 'ассасин',
     element: '🌑', elementLabel: 'Тьма',
     role: 'Тень-Убийца',
-    image: imgTihayaSmert,
     stats: { str: 125, int: 57, sta: 74, agi: 125, acc: 120 },
     skills: [
       { slot: 1, icon: '🗡️', name: 'Безмолвный Клинок', desc: 'Скрытный удар: 180% урона, +50% крит шанс.', unlockLevel: 1 },
@@ -703,7 +666,6 @@ export const HEROES_CATALOG = [
     class: 'универсал',
     element: '🏜️', elementLabel: 'Пустошь',
     role: 'Странствующий Воин',
-    image: imgStrannikPustoshei,
     stats: { str: 97, int: 97, sta: 97, agi: 97, acc: 97 },
     skills: [
       { slot: 1, icon: '🥾', name: 'Шаг Странника', desc: 'Универсальный удар: 160% урона.', unlockLevel: 1 },
@@ -721,7 +683,6 @@ export const HEROES_CATALOG = [
     class: 'атакер',
     element: '☀️', elementLabel: 'Рассвет',
     role: 'Мечник Зари',
-    image: imgKlinokRassveta,
     stats: { str: 160, int: 46, sta: 103, agi: 91, acc: 68 },
     skills: [
       { slot: 1, icon: '⚔️', name: 'Рассветный Разруб', desc: 'Разруб рассвета: 175% урона.', unlockLevel: 1 },
@@ -739,7 +700,6 @@ export const HEROES_CATALOG = [
     class: 'танк',
     element: '🔥', elementLabel: 'Пламя',
     role: 'Огненный Страж',
-    image: imgOgnennyStrazh,
     stats: { str: 103, int: 57, sta: 194, agi: 51, acc: 63 },
     skills: [
       { slot: 1, icon: '🔥', name: 'Пылающий Щит', desc: 'Огненный щит блокирует часть урона.', unlockLevel: 1 },
@@ -757,7 +717,6 @@ export const HEROES_CATALOG = [
     class: 'атакер',
     element: '🔥', elementLabel: 'Пламя',
     role: 'Воительница',
-    image: imgBoginyaBoya,
     stats: { str: 168, int: 72, sta: 98, agi: 125, acc: 95 },
     skills: [
       { slot: 1, icon: '👊', name: 'Кулак Богини',     desc: 'Пассивно: +15% к ATK за каждого поверженного врага.', unlockLevel: 1 },
@@ -768,26 +727,11 @@ export const HEROES_CATALOG = [
   },
 ];
 
-// ── Быстрый поиск по templateId (используется в HeroCard и HeroesTab)
-// Портреты без фона для боя — assets/heroes/battle/
-// Боевые стойки (профиль, атака) — assets/heroes/battle-stance/
-export const BATTLE_PORTRAITS = import.meta.glob('../assets/heroes/battle/*.png', { eager: true, import: 'default' });
-export const BATTLE_STANCES = import.meta.glob('../assets/heroes/battle-stance/*.png', { eager: true, import: 'default' });
-
-export function getBattlePortrait(templateId) {
-  if (!templateId) return null;
-  return BATTLE_PORTRAITS[`../assets/heroes/battle/${templateId}.png`] || null;
-}
-export function getBattleStance(templateId) {
-  if (!templateId) return null;
-  return BATTLE_STANCES[`../assets/heroes/battle-stance/${templateId}.png`] || null;
-}
-
 export const HERO_LOCAL = Object.fromEntries(
   HEROES_CATALOG.map(h => [
     h.templateId,
     {
-      portrait:       h.image,
+      portrait:       heroPortraitUrl(h.templateId),
       battlePortrait: getBattlePortrait(h.templateId),
       battleStance:   getBattleStance(h.templateId),
       element:      h.element,

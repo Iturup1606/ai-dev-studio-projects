@@ -1,41 +1,80 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('smoke UI', () => {
-  test('loads hub and shows battle tab', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('.loading-screen, .app-shell, .hub-screen').first()).toBeVisible({ timeout: 20000 });
+async function dismissWelcomeTicketsIfPresent(page) {
+  const welcome = page.locator('.welcome-tickets-sheet');
+  if (!(await welcome.isVisible({ timeout: 5000 }).catch(() => false))) return;
 
-    const battleNav = page.getByRole('button', { name: /арена|бой|battle/i }).first();
-    if (await battleNav.isVisible().catch(() => false)) {
-      await battleNav.click();
-      await expect(page.locator('.tab-content, .battle-mode-switcher').first()).toBeVisible({ timeout: 10000 });
-    }
+  const tickets = page.locator('.welcome-ticket:not(.welcome-ticket-opened)');
+  while ((await tickets.count()) > 0) {
+    await tickets.first().click();
+    await page.waitForTimeout(150);
+  }
+
+  await page.getByRole('button', { name: /начать путь/i }).click();
+  await expect(welcome).toBeHidden({ timeout: 10000 });
+}
+
+async function dismissOnboardingIfPresent(page) {
+  const guide = page.getByTestId('onboarding-guide');
+  if (await guide.isVisible({ timeout: 2000 }).catch(() => false)) {
+    await guide.getByRole('button', { name: /пропустить/i }).click();
+    await expect(guide).toBeHidden({ timeout: 5000 });
+  }
+}
+
+async function prepareReturningPlayer(page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('eradon_nick', 'E2E Tester');
+    localStorage.setItem('eradon_guest_id', 'guest_e2e_smoke');
+    localStorage.removeItem('eradon_canonical_user_id');
+    localStorage.setItem('eradon_onboarding_v1', 'done');
+  });
+  await page.goto('/');
+  await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 });
+  await dismissWelcomeTicketsIfPresent(page);
+  await dismissOnboardingIfPresent(page);
+  await expect(page.locator('.castle-hub')).toBeVisible({ timeout: 30000 });
+}
+
+test.describe('smoke UI', () => {
+  test.beforeEach(async ({ page }) => {
+    await prepareReturningPlayer(page);
   });
 
-  test('disabled fight CTA shows hint when no heroes selected', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2500);
+  test('shows home hub and bottom navigation', async ({ page }) => {
+    await expect(page.locator('.bottom-nav')).toBeVisible();
+    await expect(page.getByTestId('nav-heroes')).toBeVisible();
+    await expect(page.getByTestId('hub-squad-panel')).toBeVisible();
+  });
 
-    const battleNav = page.locator('.shell-nav button, .bottom-nav button').filter({ hasText: /арена|бой/i }).first();
-    if (!(await battleNav.isVisible().catch(() => false))) {
-      test.skip();
-      return;
-    }
-    await battleNav.click();
+  test('navigates to heroes tab', async ({ page }) => {
+    await page.getByTestId('nav-heroes').click();
+    await expect(page.locator('.heroes-codex-screen')).toBeVisible({ timeout: 10000 });
+  });
 
-    const monstersTab = page.getByRole('button', { name: /монстр|подзем/i }).first();
+  test('navigates to arena from home hub', async ({ page }) => {
+    await page.getByTestId('hub-arena-btn').click();
+    await expect(page.locator('.battle-mode-tabs')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('starts PvE battle and shows battle scene', async ({ page }) => {
+    await page.getByTestId('hub-arena-btn').click();
+    await expect(page.locator('.battle-mode-tabs')).toBeVisible({ timeout: 10000 });
+
+    const monstersTab = page.getByRole('button', { name: /монстр/i }).first();
     if (await monstersTab.isVisible().catch(() => false)) {
       await monstersTab.click();
     }
 
-    const floorBtn = page.locator('.arena-floor-row, .battle-floor-chip, button').filter({ hasText: /^1$|этаж 1/i }).first();
-    if (await floorBtn.isVisible().catch(() => false)) {
+    const floorBtn = page.locator('button[data-floor="1"]').first();
+    if (await floorBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await floorBtn.click();
     }
 
-    const hint = page.locator('.disabled-cta-hint').first();
-    if (await hint.isVisible().catch(() => false)) {
-      await expect(hint).toContainText(/герой|противник|этаж/i);
-    }
+    const fightBtn = page.getByRole('button', { name: /бой.*этаж\s*1/i });
+    await expect(fightBtn).toBeEnabled({ timeout: 20000 });
+    await fightBtn.click();
+
+    await expect(page.locator('.battle-scene--immersive')).toBeVisible({ timeout: 45000 });
   });
 });

@@ -32,6 +32,7 @@ const DEFAULT_LIMITS = {
   '/api/hero/levelup': { windowMs: 60_000, max: 40 },
   '/api/hero/skill/upgrade': { windowMs: 60_000, max: 40 },
   '/api/hero/stats/upgrade': { windowMs: 60_000, max: 40 },
+  '/api/hero/team/update': { windowMs: 60_000, max: 40 },
   '/api/hero/star-up': { windowMs: 60_000, max: 20 },
   '/api/upgrade': { windowMs: 60_000, max: 30 },
   '/api/building/upgrade': { windowMs: 60_000, max: 20 },

@@ -271,7 +271,14 @@ describe('hero power', () => {
 });
 
 describe('starter heroes', () => {
-  const { ensureStarterHeroes, ensureActiveHero, ensureActiveSquad } = require('../starter-heroes');
+  const {
+    ensureStarterHeroes,
+    ensureActiveHero,
+    ensureActiveSquad,
+    ensureBattleTeam,
+    updateBattleTeam,
+    resolveBattleTeamUids,
+  } = require('../starter-heroes');
 
   function mockDeps() {
     let counter = 0;
@@ -320,9 +327,59 @@ describe('starter heroes', () => {
     const user = { heroes: [] };
     ensureStarterHeroes(user, mockDeps());
     ensureActiveHero(user);
-    ensureActiveSquad(user);
+    ensureBattleTeam(user);
     assert.ok(user.activeHeroId);
     assert.equal(user.activeSquad.filter(Boolean).length, 3);
+    assert.equal(user.battleTeam.length, 3);
+  });
+
+  it('migrates activeSquad into battleTeam', () => {
+    const user = {
+      heroes: [
+        { uid: 'a', templateId: 'a' },
+        { uid: 'b', templateId: 'b' },
+        { uid: 'c', templateId: 'c' },
+      ],
+      activeSquad: ['a', 'b', null],
+    };
+    ensureBattleTeam(user);
+    assert.deepEqual(user.battleTeam, ['a', 'b']);
+    assert.deepEqual(user.activeSquad, ['a', 'b', null]);
+  });
+
+  it('updateBattleTeam enforces max 3 and ownership', () => {
+    const user = {
+      heroes: [
+        { uid: 'a', templateId: 'a' },
+        { uid: 'b', templateId: 'b' },
+        { uid: 'c', templateId: 'c' },
+        { uid: 'd', templateId: 'd' },
+      ],
+      battleTeam: [],
+    };
+    const ok = updateBattleTeam(user, ['a', 'b', 'c']);
+    assert.equal(ok.ok, true);
+    assert.deepEqual(ok.battleTeam, ['a', 'b', 'c']);
+
+    const tooMany = updateBattleTeam(user, ['a', 'b', 'c', 'd']);
+    assert.equal(tooMany.ok, false);
+    assert.equal(tooMany.code, 'MAX_TEAM_SIZE_3');
+
+    const locked = updateBattleTeam(user, ['ghost']);
+    assert.equal(locked.ok, false);
+    assert.equal(locked.code, 'HERO_NOT_UNLOCKED');
+  });
+
+  it('resolveBattleTeamUids fills from owned heroes', () => {
+    const user = {
+      heroes: [
+        { uid: 'a', templateId: 'a' },
+        { uid: 'b', templateId: 'b' },
+      ],
+      battleTeam: [],
+    };
+    const team = resolveBattleTeamUids(user);
+    assert.deepEqual(team, ['a', 'b']);
   });
 });
 
@@ -352,10 +409,40 @@ describe('tower win-rate simulator', () => {
     assert.ok(result.log.length > 0);
   });
 
+  it('seeded battle simulation is reproducible', () => {
+    const { simulateBattle } = require('../combat-engine');
+    const { buildSuperMonsterTeam } = require('../pve-bosses');
+    const { buildReferencePlayerTeam } = require('../tower-winrate-sim');
+    const team = buildReferencePlayerTeam(10);
+    const enemies = buildSuperMonsterTeam(10, 10);
+    const a = simulateBattle(team, enemies, null, { seed: 'audit-seed-1' });
+    const b = simulateBattle(team, enemies, null, { seed: 'audit-seed-1' });
+    assert.equal(a.winner, b.winner);
+    assert.equal(a.log.length, b.log.length);
+  });
+
   it('monte-carlo F10 win rate is neither trivial nor impossible', () => {
-    const report = runTowerWinRateSim({ floors: [10], runs: 120, playerLevel: 10 });
+    const report = runTowerWinRateSim({ floors: [10], runs: 200, playerLevel: 10 });
     const row = report.byFloor[10];
     assert.ok(row.winRate >= 5, `win rate too low: ${row.winRate}%`);
     assert.ok(row.winRate <= 95, `win rate too high: ${row.winRate}%`);
+  });
+});
+
+describe('health payload', () => {
+  const { buildHealthPayload, healthStatusCode } = require('../routes/health');
+
+  it('returns 503 when Vercel storage is not ready', () => {
+    const code = healthStatusCode({
+      ok: false,
+      storage: { requiresKvOnVercel: true, ready: false },
+    });
+    assert.equal(code, 503);
+  });
+
+  it('buildHealthPayload exposes storage warning text', async () => {
+    const payload = await buildHealthPayload({ users: {}, guildsRef: {}, IS_VERCEL: false });
+    assert.equal(typeof payload.storage.warning, 'object'); // null or string
+    assert.ok(payload.service === 'age-of-blood-api');
   });
 });

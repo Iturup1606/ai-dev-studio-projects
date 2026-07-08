@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Конвертирует фоны боя в WebP и вырезает тёмный фон у портретов для боя."""
 import os
-import shutil
 from pathlib import Path
 
 # rembg/pymatting ломается в sandbox без locator — отключаем JIT numba
@@ -13,31 +12,12 @@ except ImportError:
     raise SystemExit('pip install pillow')
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS_CURSOR = Path('/Users/azamat/.cursor/projects/Users-azamat-Desktop-age-of-blood-full/assets')
 BG_SRC = ROOT / 'frontend' / 'public' / 'images' / 'battle-bg'
 BG_OUT = BG_SRC
 HERO_SRC = ROOT / 'frontend' / 'src' / 'assets' / 'heroes'
 BATTLE_HERO_OUT = HERO_SRC / 'battle'
 
-NEW_BG_MAP = {
-    'battle-dark-ruins.jpg': 'dark-ruins',
-    'battle-ice-battlefield.jpg': 'ice-battlefield',
-    'battle-castle-siege.jpg': 'castle-siege',
-}
-
-EXISTING_BG = ['forest-clash.jpg', 'desert-storm.jpg']
-
-
-def install_new_backgrounds():
-    BG_OUT.mkdir(parents=True, exist_ok=True)
-    for src_name, slug in NEW_BG_MAP.items():
-        src = ASSETS_CURSOR / src_name
-        if not src.exists():
-            print(f'  skip missing {src_name}')
-            continue
-        dst = BG_OUT / f'{slug}.jpg'
-        shutil.copy2(src, dst)
-        print(f'  installed {dst.name}')
+BATTLE_BG_SLUGS = ['forest-clash', 'desert-storm']
 
 
 def to_webp(jpg_path: Path, quality: int = 82) -> Path:
@@ -50,11 +30,25 @@ def to_webp(jpg_path: Path, quality: int = 82) -> Path:
 
 
 def convert_all_backgrounds():
-    install_new_backgrounds()
-    for name in EXISTING_BG + [f'{v}.jpg' for v in NEW_BG_MAP.values()]:
-        p = BG_OUT / name
-        if p.exists():
-            to_webp(p)
+    BG_OUT.mkdir(parents=True, exist_ok=True)
+    for slug in BATTLE_BG_SLUGS:
+        jpg = BG_OUT / f'{slug}.jpg'
+        if not jpg.exists():
+            print(f'  skip missing {jpg.name}')
+            continue
+        to_webp(jpg)
+
+
+def reconvert_low_quality_webp(threshold_kb: int = 50, quality: int = 82) -> None:
+    """Re-encode tiny WebP files from JPG sources (lossy first-pass artifacts)."""
+    for webp in sorted(BG_OUT.glob('*.webp')):
+        jpg = webp.with_suffix('.jpg')
+        if not jpg.exists():
+            continue
+        size_kb = webp.stat().st_size // 1024
+        if size_kb < threshold_kb:
+            print(f'  reconvert {webp.name} ({size_kb} KB)')
+            to_webp(jpg, quality=quality)
 
 
 def is_background_pixel(r, g, b, threshold: int = 58) -> bool:
@@ -190,6 +184,8 @@ def process_battle_portraits():
 def main():
     print('Battle backgrounds → WebP…')
     convert_all_backgrounds()
+    print('Reconvert low-quality WebP…')
+    reconvert_low_quality_webp()
     print('Battle hero cutouts…')
     process_battle_portraits()
     print('Done.')
