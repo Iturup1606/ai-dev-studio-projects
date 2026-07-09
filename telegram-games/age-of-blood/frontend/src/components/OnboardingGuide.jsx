@@ -1,8 +1,7 @@
 import React, { useState, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { ONBOARDING_STORAGE_KEY } from '../constants/onboarding';
 import './OnboardingGuide.css';
-
-export const ONBOARDING_STORAGE_KEY = 'eradon_onboarding_v1';
 
 const ONBOARDING_STEPS = [
   {

@@ -58,15 +58,15 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
   const heroCurve = 1 + teamAvgLevel * 0.02;
   const lvl = Math.max(1, Math.floor(3 + floor * 0.6));
   const statMult = (1 + (lvl - 1) * 0.06) * (1 + floor * 0.03) * heroCurve * 1.28;
+  const dmgMult = 1 + floor * 0.018;
   const stats = {
-    str: Math.round(def.base.str * statMult),
-    int: Math.round(def.base.int * statMult),
+    str: Math.round(def.base.str * statMult * dmgMult),
+    int: Math.round(def.base.int * statMult * dmgMult),
     sta: Math.round(def.base.sta * statMult * 1.1),
     agi: Math.round(def.base.agi * statMult),
     acc: Math.round(def.base.acc * statMult),
   };
   const maxHp = Math.round((stats.sta * 50 + 180 * bossTier) * scale);
-  const damageMult = 1 + floor * 0.018;
   const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
   return [{
     templateId: def.templateId,
@@ -75,7 +75,6 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
     level: lvl,
     stats,
     maxHp,
-    damageMult,
     role: def.role,
     isBoss: true,
     image: bossStanceImage(def.templateId),

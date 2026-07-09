@@ -12,11 +12,36 @@ const { CRITICAL_API_ROUTES } = require('../backend/api-routes-manifest.js');
 
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
 const smokeUserId = `smoke_${Date.now()}`;
+let sessionToken = null;
+let guestSecret = null;
+
+async function ensureSession() {
+  if (sessionToken) return sessionToken;
+  const body = { userId: smokeUserId, profile: { first_name: 'Smoke' } };
+  if (guestSecret) body.guestSecret = guestSecret;
+  const res = await fetch(`${BASE}/api/init`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.sessionToken) {
+    throw new Error(`init failed: ${res.status} ${JSON.stringify(data).slice(0, 120)}`);
+  }
+  sessionToken = data.sessionToken;
+  if (data.guestSecret) guestSecret = data.guestSecret;
+  return sessionToken;
+}
 
 async function request(route) {
   const path = route.path.replace(/__SMOKE_USER__/g, smokeUserId);
   const url = `${BASE}${path}`;
-  const opts = { method: route.method, headers: { 'Content-Type': 'application/json' } };
+  const headers = { 'Content-Type': 'application/json' };
+  if (route.path !== '/api/init') {
+    const token = await ensureSession();
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const opts = { method: route.method, headers };
   if (route.body) {
     opts.body = JSON.stringify(
       JSON.parse(JSON.stringify(route.body).replace(/__SMOKE_USER__/g, smokeUserId)),

@@ -70,6 +70,11 @@ export function heroPortraitUrl(templateId) {
   return PLACEHOLDER;
 }
 
+/** Lightweight card thumbnail — same portrait webp as codex (single source in /images/heroes/). */
+export function heroCardThumbSrc(templateIdOrHero) {
+  return heroCodexPortraitSrc(templateIdOrHero);
+}
+
 /** Side-view art for battle arena — never frontal codex portrait. */
 export function heroBattleSpriteUrl(templateId, heroAssets = {}) {
   if (!templateId) return PLACEHOLDER;
@@ -132,6 +137,10 @@ export function heroCodexPortraitSrc(templateIdOrHero) {
   if (local.portrait) return local.portrait;
   warnMissingAsset(templateId, 'portrait');
   return PLACEHOLDER;
+}
+
+export function heroMissingAssetWarning(templateId, kind = 'portrait') {
+  warnMissingAsset(templateId, kind);
 }
 
 /** @deprecated use heroCodexPortraitSrc — kept for legacy imports */

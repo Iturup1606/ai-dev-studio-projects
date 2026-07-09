@@ -44,9 +44,14 @@ export function computeBattleStats(battleResult) {
   return { rounds, damageDealt, crits, alliesAlive, alliesTotal };
 }
 
-export function outcomeModeLabel(mode, floor, isBoss) {
+export function outcomeModeLabel(mode, floor, isBoss, extra) {
   if (mode === 'pvp') return 'Арена PvP';
   if (mode === 'tower') return floor ? `Башня · этаж ${floor}` : 'Башня';
+  if (mode === 'territory') {
+    const resNames = { gold: 'золото', wood: 'дерево', stone: 'камень', iron: 'руда' };
+    const res = resNames[extra?.resType] || 'ресурсы';
+    return extra?.guardName ? `Территория · ${extra.guardName}` : `Территория · ${res}`;
+  }
   if (floor) return isBoss ? `Босс · этаж ${floor}` : `Подземелье · этаж ${floor}`;
   return 'Бой';
 }
@@ -131,4 +136,35 @@ export function buildLossHint(battleResult, context = {}) {
   }
 
   return 'Укрепи отряд и попробуй снова — награда только за победу.';
+}
+
+/** Строки вкладов мощи отряда (до боя) */
+export function teamPowerLayerRows(snapshot) {
+  if (!snapshot?.power) return [];
+  const { power, deltas = {} } = snapshot;
+  return [
+    { key: 'base', label: 'База героев', value: power.base, delta: null },
+    { key: 'buildings', label: 'Здания и исследования', value: power.afterBuildings, delta: deltas.buildings },
+    { key: 'equipment', label: 'Экипировка лорда', value: power.afterEquipment, delta: deltas.equipment },
+    { key: 'synergy', label: 'Синергия отряда', value: power.final, delta: deltas.synergy },
+  ];
+}
+
+/** Краткие метрики вклада стороны в бой */
+export function combatSideMetricRows(sideStats, fmt) {
+  if (!sideStats) return [];
+  const rows = [
+    { key: 'direct', label: 'Прямой урон', value: sideStats.directDamage, icon: '⚔️' },
+    { key: 'dot', label: 'Урон от статусов', value: sideStats.dotDamage, icon: '🔥' },
+    { key: 'heal', label: 'Исцеление', value: sideStats.healing, icon: '💚' },
+    { key: 'crits', label: 'Криты', value: sideStats.crits, icon: '💥', format: 'count' },
+    { key: 'dodges', label: 'Уклонения', value: sideStats.dodges, icon: '💨', format: 'count' },
+    { key: 'statusTicks', label: 'Тики статусов', value: sideStats.statusTicks, icon: '✨', format: 'count' },
+  ];
+  return rows
+    .filter((r) => (r.format === 'count' ? r.value > 0 : r.value > 0))
+    .map((r) => ({
+      ...r,
+      display: r.format === 'count' ? String(r.value) : fmt(r.value),
+    }));
 }

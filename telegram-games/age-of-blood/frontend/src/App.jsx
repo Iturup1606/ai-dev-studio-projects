@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { getUserId, setCanonicalUserId, getTelegramProfile, getReferralFromStartParam, getTelegramInitData, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from './platform';
+import { getUserId, setCanonicalUserId, getGuestSecret, setGuestSecret, getTelegramProfile, getReferralFromStartParam, getTelegramInitData, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from './platform';
 import { useI18n, LOCALES } from './i18n';
 import { api, setSessionToken, setApiInitHandler } from './utils/api.js';
 import { computeProgressGoals } from './utils/progressGoals';
@@ -26,12 +26,42 @@ import { isMobileClient, userPollIntervalMs } from './utils/clientDevice';
 import { sceneBackgroundStyle } from './constants/sceneBackgrounds';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META, CRAFT_MATERIALS, MATERIAL_RARITY_META, MATERIAL_CRAFT_RECIPES, BOSS_CHEST_IDS } from './utils/backpackItems';
 import { SHOP_PACKAGES } from './data/shopPackages';
+import { assetUrl, toWebp, uiAsset } from './utils/imageAssets';
+import { TAB_ICONS } from './constants/tabIcons';
+
+const LEGACY_SQUAD_KEY = 'eradon_squad';
+function squadStorageKey(userId) {
+  return userId ? `aob_squad_${userId}` : LEGACY_SQUAD_KEY;
+}
+function loadSquadFromStorage(userId) {
+  try {
+    const key = squadStorageKey(userId);
+    let saved = localStorage.getItem(key);
+    if (!saved && userId) {
+      const legacy = localStorage.getItem(LEGACY_SQUAD_KEY);
+      if (legacy) {
+        localStorage.setItem(key, legacy);
+        saved = legacy;
+      }
+    }
+    const parsed = JSON.parse(saved);
+    if (Array.isArray(parsed) && parsed.length === 3) return parsed;
+  } catch { /* ignore */ }
+  return [null, null, null];
+}
+function saveSquadToStorage(userId, squad) {
+  try {
+    localStorage.setItem(squadStorageKey(userId), JSON.stringify(squad));
+  } catch { /* ignore */ }
+}
+
 import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
 import {
-  HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCodexPortraitStyle, heroCodexFrameClass,
+  HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroMissingAssetWarning, heroCodexPortraitStyle, heroCodexFrameClass,
   catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass, CLASS_SYNERGY, resolveLordAvatar, resolveLordAvatarTemplateId, DEFAULT_LORD_AVATAR_TEMPLATE_ID,
 } from './data/heroesCatalog';
 import NavIcon from './components/NavIcon';
+import HubProfileCard from './components/HubProfileCard';
 import SkillIcon from './components/SkillIcon';
 import EquipSprite from './components/EquipSprite';
 const BattleScene = lazy(() => import('./components/BattleScene'));
@@ -43,16 +73,19 @@ import DisabledCtaHint, {
   altarSummonDisabledReason,
 } from './components/DisabledCtaHint';
 import PvpSeasonPanel from './components/PvpSeasonPanel';
-const LazyWeb3TokenPanel = lazy(() => import('./components/Web3TokenPanel'));
-import HomeHubAtmosphere from './components/HomeHubAtmosphere';
 import WalletConnectChip from './components/WalletConnectChip';
-import WalletTab from './tabs/WalletTab';
-import ExpertiseTab from './tabs/ExpertiseTab';
+const LazyWeb3TokenPanel = lazy(() => import('./components/Web3TokenPanel'));
+const LazyHomeHubAtmosphere = lazy(() => import('./components/HomeHubAtmosphere'));
+const LazyOnboardingGuide = lazy(() => import('./components/OnboardingGuide'));
+const LazyWalletTab = lazy(() => import('./tabs/WalletTab'));
+const LazyExpertiseTab = lazy(() => import('./tabs/ExpertiseTab'));
 import ProgressGoalsPanel from './components/ProgressGoalsPanel';
 import TorchFlames from './components/TorchFlames';
 import { HelpButton, InfoTip, useInfo } from './components/InfoTooltip';
 import GameButton, { useBodyScrollLock } from './components/GameButton';
-import OnboardingGuide, { ONBOARDING_STORAGE_KEY } from './components/OnboardingGuide';
+import BattleTeamPowerPanel from './components/BattleTeamPowerPanel';
+import LazyImg from './components/LazyImg';
+import { ONBOARDING_STORAGE_KEY } from './constants/onboarding';
 
 const LazyShopTab = lazy(() => import('./tabs/ShopTab'));
 const LazyRatingTab = lazy(() => import('./tabs/RatingTab'));
@@ -70,33 +103,14 @@ const IS_DEV = import.meta.env.DEV || (typeof window !== 'undefined' && new URLS
 
 // ── app/constants.js ──
 const TELEGRAM_BOT_USERNAME = 'your_bot_username';
-const TAB_ICONS = {
-  castle: '/images/ui/hub/hub-castle.png',
-  altar: '/images/ui/castle/castle-altar.png',
-  battle: '/images/ui/hub/hub-arena.png',
-  tower: '/images/ui/battle/tab-floors.png',
-  mines: '/images/ui/nav/nav-map.png',
-  shop: '/images/ui/nav/nav-chest.png',
-  profile: '/images/ui/nav/nav-rating.png',
-  rating: '/images/ui/nav/nav-rating.png',
-  guild: '/images/ui/nav/nav-alliance.png',
-  events: '/images/ui/nav/nav-events.png',
-  forge: '/images/ui/castle/castle-forge.png',
-  heroes: '/images/ui/nav/nav-heroes.png',
-  monsters: '/images/ui/battle/tab-monsters.png',
-  upgrades: '/images/ui/castle/castle-upgrades.png',
-  display: '/images/ui/castle/castle-display.png',
-  institute: '/images/ui/castle/castle-institute.png',
-  map: '/images/ui/nav/nav-map.png',
-};
 
 const CASTLE_ROOMS = [
-  { key: 'upgrades', label: 'Улучшения', img: '/images/ui/castle/castle-upgrades.png', bg: '/images/backgrounds/upgrades-war-room-bg.png' },
-  { key: 'display', label: 'Витрина', img: '/images/ui/castle/castle-display.png', bg: '/images/backgrounds/display-throne-room-bg.png' },
-  { key: 'institute', label: 'Институт', img: '/images/ui/castle/castle-institute.png', bg: '/images/backgrounds/institute-library-bg.png' },
-  { key: 'altar', label: 'Алтарь', img: '/images/ui/castle/castle-altar.png', bg: '/images/backgrounds/altar-summoning-bg.png' },
-  { key: 'forge', label: 'Кузница', img: '/images/ui/castle/castle-forge.png', bg: '/images/backgrounds/forge-room-bg-v2.png' },
-  { key: 'shop', label: 'Магазин', img: '/images/ui/nav/nav-chest.png', navigate: 'shop' },
+  { key: 'upgrades', label: 'Улучшения', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
+  { key: 'display', label: 'Витрина', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png') },
+  { key: 'institute', label: 'Институт', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png') },
+  { key: 'altar', label: 'Алтарь', img: TAB_ICONS.altar, bg: uiAsset('/images/backgrounds/altar-summoning-bg.png') },
+  { key: 'forge', label: 'Кузница', img: TAB_ICONS.forge, bg: uiAsset('/images/backgrounds/forge-room-bg-v2.png') },
+  { key: 'shop', label: 'Магазин', img: TAB_ICONS.shop, navigate: 'shop' },
 ];
 
 const SCENE_META = {
@@ -109,7 +123,7 @@ const SCENE_META = {
   wallet:  { variant: 'mote',  count: 12 },
   expertise: { variant: 'mote', count: 12 },
   rating:  { variant: 'mote',  count: 14 },
-  events:  { variant: 'dust',  count: 10 },
+  events:  { variant: 'dust',  count: 4 },
   shop:    { variant: 'mote',  count: 12 },
   equipment: { variant: 'ember', count: 14 },
   forge:   { variant: 'ember', count: 14 },
@@ -146,25 +160,25 @@ const REWARDS_BACKGROUNDS = [
   '/images/rewards-bg/throne.jpg',
 ];
 const RES_ICON_PATHS = {
-  gold: '/images/ui/res/res-gold.png',
-  wood: '/images/ui/res/res-wood.png',
-  stone: '/images/ui/res/res-stone.png',
-  food: '/images/ui/res/res-food.png',
-  iron: '/images/ui/res/res-iron.png',
-  crystals: '/images/ui/res/res-crystal.png',
-  summonCards: '/images/ui/res/res-summon-card.png',
+  gold: uiAsset('/images/ui/res/res-gold.png'),
+  wood: uiAsset('/images/ui/res/res-wood.png'),
+  stone: uiAsset('/images/ui/res/res-stone.png'),
+  food: uiAsset('/images/ui/res/res-food.png'),
+  iron: uiAsset('/images/ui/res/res-iron.png'),
+  crystals: uiAsset('/images/ui/res/res-crystal.png'),
+  summonCards: uiAsset('/images/ui/res/res-summon-card.png'),
 };
 
 const CHEST_ICON_PATHS = {
-  wood: '/images/ui/chest/chest-wood.png',
-  iron: '/images/ui/chest/chest-iron.png',
-  gold: '/images/ui/chest/chest-gold.png',
-  woodOpen: '/images/ui/chest/chest-wood-open.png',
-  ironOpen: '/images/ui/chest/chest-iron-open.png',
-  goldOpen: '/images/ui/chest/chest-gold-open.png',
+  wood: uiAsset('/images/ui/chest/chest-wood.png'),
+  iron: uiAsset('/images/ui/chest/chest-iron.png'),
+  gold: uiAsset('/images/ui/chest/chest-gold.png'),
+  woodOpen: uiAsset('/images/ui/chest/chest-wood-open.png'),
+  ironOpen: uiAsset('/images/ui/chest/chest-iron-open.png'),
+  goldOpen: uiAsset('/images/ui/chest/chest-gold-open.png'),
 };
 
-const LORD_EMBLEM = '/images/ui/hub/hub-castle.png';
+const LORD_EMBLEM = TAB_ICONS.castle;
 
 const RES_META = {
   gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
@@ -189,7 +203,7 @@ const RES_COST_LABELS = {
   crystals: 'кристаллов',
 };
 const SUMMON_PITY_MAX = 30;
-const ALTAR_PORTRAIT = '/images/ui/altar-summon-heroes.jpg';
+const ALTAR_PORTRAIT = uiAsset('/images/ui/altar-summon-heroes.jpg');
 const EQUIP_SLOTS = ['weapon','armor','helm','boots','ring'];
 const EQUIP_META  = {
   weapon:  { icon:'⚔️',  name:'Оружие',    stat:'str' },
@@ -220,24 +234,24 @@ const HOME_BACKGROUNDS = {
 };
 
 const HOME_LEFT_NAV = [
-  { key: 'castle', label: 'Замок', img: '/images/ui/hub/hub-castle.png' },
-  { key: 'battle', label: 'Арена', img: '/images/ui/hub/hub-arena.png' },
+  { key: 'castle', label: 'Замок', img: TAB_ICONS.castle },
+  { key: 'battle', label: 'Арена', img: TAB_ICONS.battle },
 ];
 
 const HOME_FLOAT_ACTIONS = [
-  { key: 'mines', img: '/images/ui/hub/hub-map.png', label: 'Территории' },
-  { key: 'events', img: '/images/ui/hub/hub-events.png', label: 'События' },
-  { key: 'mail', img: '/images/ui/hub/hub-mail.png', label: 'Почта' },
+  { key: 'mines', img: uiAsset('/images/ui/hub/hub-map.png'), label: 'Территории' },
+  { key: 'events', img: uiAsset('/images/ui/hub/hub-events.png'), label: 'События' },
+  { key: 'mail', img: uiAsset('/images/ui/hub/hub-mail.png'), label: 'Почта' },
 ];
 
 const HERO_STATUS_IN_SQUAD = 'В отряде';
 const HERO_STATUS_CASTLE = 'В замке';
 const NAV_TABS = [
-  { key: 'chest', label: 'Сундук', img: '/images/ui/nav/nav-chest.png' },
-  { key: 'heroes', label: 'Герои', img: '/images/ui/nav/nav-heroes.png' },
-  { key: 'guild', label: 'Альянс', img: '/images/ui/nav/nav-alliance.png' },
-  { key: 'backpack', label: 'Рюкзак', img: '/images/ui/nav/nav-backpack.png' },
-  { key: 'rating', label: 'Рейтинг', img: '/images/ui/nav/nav-rating.png' },
+  { key: 'chest', label: 'Сундук', img: TAB_ICONS.shop },
+  { key: 'heroes', label: 'Герои', img: TAB_ICONS.heroes },
+  { key: 'guild', label: 'Альянс', img: TAB_ICONS.guild },
+  { key: 'backpack', label: 'Рюкзак', img: uiAsset('/images/ui/nav/nav-backpack.png') },
+  { key: 'rating', label: 'Рейтинг', img: TAB_ICONS.rating },
 ];
 
 const CASTLE_INFO = {
@@ -479,15 +493,55 @@ const PATH_POSITIONS = [
 const TOWER_VISIBLE_RANGE = 15; // сколько этажей показываем за раз в ленте
 
 const TERRITORY_TYPES_UI = [
-  { id:'gold',  name:'Золотые Прииски', icon:'⛏️', resIcon:'🪙', color:'#e8b94d', rate:90 },
-  { id:'wood',  name:'Лесопилки',       icon:'🪵', resIcon:'🪵', color:'#4a8c4a', rate:70 },
-  { id:'stone', name:'Каменоломни',     icon:'🪨', resIcon:'🪨', color:'#9aa3ad', rate:55 },
+  { id: 'gold',  name: 'Золотые прииски', short: 'Прииск', icon: '⛏️', resIcon: '🪙', color: '#e8b94d', rate: 90, guardBaseHp: 1600 },
+  { id: 'wood',  name: 'Лесопилки',       short: 'Лес',    icon: '🪵', resIcon: '🪵', color: '#4a8c4a', rate: 70, guardBaseHp: 1400 },
+  { id: 'stone', name: 'Каменоломни',     short: 'Камень', icon: '🪨', resIcon: '🪨', color: '#9aa3ad', rate: 55, guardBaseHp: 1300 },
+  { id: 'iron',  name: 'Железные рудники', short: 'Руда',  icon: '⚙️', resIcon: '⚙️', color: '#7a8a9a', rate: 62, guardBaseHp: 1420 },
 ];
 const TERRITORY_MAX_SLOTS_UI = 6;
+const TERRITORY_CAP_HOURS_UI = 8;
+const TERRITORY_MANUAL_BONUS_UI = 1.15;
+const TERRITORY_EXPAND_BASE_UI = 10000;
+const TERRITORY_EXPAND_GROWTH_UI = 2.5;
 
 const TERRITORY_GUARDS = [
-  'Полевой Страж','Горный Страж','Рудничный Голем','Теневой Хранитель','Лесной Дух','Каменный Титан',
+  'Полевой Страж', 'Горный Страж', 'Рудничный Голем', 'Теневой Хранитель', 'Лесной Дух', 'Каменный Титан',
 ];
+
+function territoryExpandCostDisplay(currentSlots) {
+  return Math.round(TERRITORY_EXPAND_BASE_UI * Math.pow(TERRITORY_EXPAND_GROWTH_UI, currentSlots - 2) / 1000) * 1000;
+}
+
+function territoryGuardHp(type, slotIndex, lordLevel = 1) {
+  const guardTier = slotIndex + 1;
+  const lordScale = 1 + (lordLevel || 1) * 0.02;
+  return Math.round((type.guardBaseHp + guardTier * 500) * lordScale);
+}
+
+function territoryPendingAmount(slot, rate, bonusMult = 1) {
+  if (!slot?.claimed || !slot.claimedAt) return 0;
+  const hours = Math.min(TERRITORY_CAP_HOURS_UI, (Date.now() - slot.claimedAt) / 3600000);
+  return Math.floor(hours * rate * bonusMult * TERRITORY_MANUAL_BONUS_UI);
+}
+
+function territoryFillPct(slot) {
+  if (!slot?.claimed || !slot.claimedAt) return 0;
+  const hours = Math.min(TERRITORY_CAP_HOURS_UI, (Date.now() - slot.claimedAt) / 3600000);
+  return Math.round((hours / TERRITORY_CAP_HOURS_UI) * 100);
+}
+
+function territoryBonusMultClient(user) {
+  if (!user) return 1;
+  const buildings = user.buildings || {};
+  const resources = user.resources || {};
+  const woodCap = 8000 + (buildings.kuznitsa?.level || 1) * 15000;
+  const stoneCap = 6000 + (buildings.sokrovischnitsa?.level || 1) * 12000;
+  const woodPct = woodCap > 0 ? (resources.wood || 0) / woodCap : 1;
+  const stonePct = stoneCap > 0 ? (resources.stone || 0) / stoneCap : 1;
+  const collectMult = (woodPct + stonePct) / 2 < 0.5 ? 1.1 : 1;
+  const excavationTier = user.research?.excavation || 0;
+  return collectMult * (1 + excavationTier * 0.07);
+}
 const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
 const TUTORIAL_STEPS = [
   { title: 'Призови героя', hint: 'Нажми «Призвать» на Алтаре — так ты получишь нового бойца.', target: 'summon' },
@@ -688,7 +742,7 @@ function bossImageForFloor(floor) {
 
 function floorPreviewImage(floor) {
   if (floor % 10 === 0) return bossImageForFloor(floor);
-  return '/images/ui/battle/tab-monsters.png';
+  return TAB_ICONS.monsters;
 }
 
 function isLockedFloor(floor, maxUnlocked) {
@@ -753,21 +807,27 @@ function Embers({ variant = 'dust', count = 14 }) {
 
 // ── components/shared/StarRow.jsx ──
 function StarRow({ stars, maxStars }) {
-  const blueFilled = stars > 5 ? stars - 5 : 0;
-  const goldFilled = stars > 5 ? 5 - blueFilled : Math.min(stars, 5);
+  const progress = Math.max(0, (stars || 1) - 1); // 1★ = 0 заполнений (базовый ранг)
+  const goldFilled = Math.min(progress, 5);
+  const blueFilled = Math.min(Math.max(0, progress - 5), 5);
+  const hasBlueTier = (maxStars || 5) > 5;
   return (
     <div className="star-row-wrap">
       <div className="star-row">
         {[1, 2, 3, 4, 5].map((i) => {
-          if (i <= blueFilled) {
-            return <span key={i} className="star star-blue star-filled">★</span>;
-          }
-          if (i <= blueFilled + goldFilled) {
+          if (i <= goldFilled) {
             return <span key={i} className="star star-filled">★</span>;
           }
           return <span key={i} className="star star-empty">★</span>;
         })}
       </div>
+      {hasBlueTier && (
+        <div className="star-row star-row-blue">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`star star-blue ${i <= blueFilled ? 'star-filled' : 'star-empty'}`}>★</span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1441,6 +1501,7 @@ function OfflineIncomeModal({ offline, onClose }) {
           {offline.gold > 0     && <div className="offline-reward-row"><span>🪙</span><b>+{fmt(offline.gold)}</b></div>}
           {offline.wood > 0     && <div className="offline-reward-row"><span>🪵</span><b>+{fmt(offline.wood)}</b></div>}
           {offline.stone > 0    && <div className="offline-reward-row"><span>🪨</span><b>+{fmt(offline.stone)}</b></div>}
+          {offline.iron > 0     && <div className="offline-reward-row"><span>⚙️</span><b>+{fmt(offline.iron)}</b></div>}
           {offline.crystals > 0 && <div className="offline-reward-row"><span>💎</span><b>+{fmt(offline.crystals)}</b></div>}
         </div>
         <GameButton type="button" className="btn btn-gold" onClick={onClose}>Забрать</GameButton>
@@ -1688,9 +1749,11 @@ function CastleHubScreen({
   userId,
   solana,
   onUserUpdate,
+  power = 0,
+  vip,
+  vipNotify = false,
 }) {
   const { t } = useI18n();
-  const xpPercent = Math.min(100, Math.round((lord.xp / lord.xpToNext) * 100));
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
 
   function heroStatus(hero) {
@@ -1709,19 +1772,22 @@ function CastleHubScreen({
           decoding="async"
         />
       </div>
-      <HomeHubAtmosphere />
+      <Suspense fallback={null}>
+        <LazyHomeHubAtmosphere />
+      </Suspense>
       <div className="castle-hub__bg-city" aria-hidden />
       <div className="castle-hub__vignette" aria-hidden />
 
       <header className="castle-hub__top">
         <div className="castle-hub__profile-col">
-          <LordStrip
+          <HubProfileCard
             lord={lord}
             lordNick={lordNick}
-            xpPercent={xpPercent}
-            onAvatarClick={() => onNavigate('profile')}
-            compact
-            avatarSrc={lordAvatarSrc}
+            lordAvatarSrc={lordAvatarSrc}
+            power={power}
+            vip={vip}
+            vipNotify={vipNotify}
+            onProfileClick={() => onNavigate('profile')}
           />
         </div>
 
@@ -2409,7 +2475,9 @@ function CastleHubTab({
   return (
     <div className="castle-hub-tab">
       <div className="castle-hub-tab__bg" aria-hidden />
-      <HomeHubAtmosphere className="home-hub-atmosphere--tab" />
+      <Suspense fallback={null}>
+        <LazyHomeHubAtmosphere className="home-hub-atmosphere--tab" />
+      </Suspense>
       <div className="castle-hub-tab__overlay" aria-hidden />
       <div className="castle-hub-tab__content">
         <TabTitleRow titleImg={TAB_ICONS.castle} title="Замок" helpId="tabs.castle" />
@@ -2561,7 +2629,7 @@ function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, su
           </button>
           <button type="button" className={`altar-tab-btn altar-tab-btn--img ${altarTab === 'codex' ? 'altar-tab-active' : ''}`}
             onClick={() => setAltarTab('codex')}>
-            <NavIcon src="/images/ui/heroes-codex-book.png" alt="" className="altar-tab-btn__icon" />
+            <NavIcon src={uiAsset('/images/ui/heroes-codex-book.png')} alt="" className="altar-tab-btn__icon" />
             <span>Сборник</span>
           </button>
         </div>
@@ -2658,7 +2726,7 @@ function WavesResultView({ result, onDone }) {
           )}
         </div>
 
-        <button className="btn btn-gold" style={{width:'100%',marginTop:14}} onClick={onDone}>Продолжить</button>
+        <button className="btn btn-ghost waves-result-back" style={{width:'100%',marginTop:10}} onClick={onDone}>🏟 Вернуться на арену</button>
       </div>
     </div>
   );
@@ -2741,7 +2809,7 @@ function BattleTeamPanel({ heroes, battleTeam }) {
 //  АРЕНА — этажи монстров + выбор отряда
 // ============================================================
 
-function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
+function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor, renderFloorDetail }) {
   const listRef = useRef(null);
   const [passedExpanded, setPassedExpanded] = useState(false);
   const passedFloor = pveTier || 0;
@@ -2752,18 +2820,59 @@ function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
   const hasPassedBlock = passedFloor > 0 && !passedExpanded && listStart > 1;
 
   useEffect(() => {
+    if (selectedFloor) return;
     const root = listRef.current;
     if (!root) return;
-    const targetFloor = selectedFloor || maxUnlocked;
-    const row = root.querySelector(`[data-floor="${targetFloor}"]`);
-    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedFloor, maxUnlocked]);
+    const row = root.querySelector(`[data-floor="${maxUnlocked}"]`);
+    row?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }, [maxUnlocked, passedExpanded, listStart, selectedFloor]);
+
+  function renderFloorRow(floor) {
+    const isDone = floor <= passedFloor;
+    const isCurrent = floor === maxUnlocked;
+    const isLocked = floor > maxUnlocked;
+    const isBoss = floor % 10 === 0;
+    const preview = floorPreviewImage(floor);
+    return (
+      <button
+        key={floor}
+        type="button"
+        data-floor={floor}
+        className={[
+          'tower-floor-row',
+          'monsters-floor-row',
+          isDone ? 'tower-floor-done' : '',
+          isCurrent ? 'tower-floor-next' : '',
+          isLocked ? 'tower-floor-locked' : '',
+          isBoss ? 'tower-floor-boss' : '',
+          selectedFloor === floor ? 'tower-floor-selected' : '',
+        ].filter(Boolean).join(' ')}
+        disabled={isLocked}
+        onClick={() => onSelectFloor(floor)}
+      >
+        <span className="monsters-floor-row__left">
+          <span className="monsters-floor-row__thumb">
+            <img src={preview} alt="" onError={(e) => { e.target.src = TAB_ICONS.monsters; }} />
+            {isBoss && <span className="monsters-floor-row__boss-badge">Босс</span>}
+          </span>
+          <span className="tower-floor-num">
+            Этаж {floor}
+          </span>
+        </span>
+        <span className="monsters-floor-row__status">
+          {isDone && <span className="tower-floor-tag">✓ пройден</span>}
+          {isCurrent && <span className="tower-floor-tag tower-floor-tag-next">▶ текущий</span>}
+          {isLocked && <span className="tower-floor-tag">🔒</span>}
+        </span>
+      </button>
+    );
+  }
 
   return (
-    <div className="monsters-floor-panel">
+    <div className={`monsters-floor-panel${selectedFloor ? ' monsters-floor-panel--fight-open' : ''}`}>
       <div className="battle-floor-banner battle-floor-banner--monsters">
         <span className="battle-floor-banner__icon-wrap">
-          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
+          <NavIcon src={TAB_ICONS.tower} alt="" />
         </span>
         <div className="battle-floor-banner__body">
           <p className="battle-floor-banner__title">Пройдено: этаж {passedFloor}</p>
@@ -2773,7 +2882,10 @@ function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
         </div>
       </div>
 
-      <div className="tower-floor-list monsters-floor-list" ref={listRef}>
+      <div
+        className={`tower-floor-list monsters-floor-list${selectedFloor ? ' tower-floor-list--docked' : ''}`}
+        ref={listRef}
+      >
         {hasPassedBlock && (
           <button
             type="button"
@@ -2793,47 +2905,15 @@ function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor }) {
             <span className="monsters-floor-collapsed__label">Свернуть этажи 1–{passedFloor}</span>
           </button>
         )}
-        {floors.map((floor) => {
-          const isDone = floor <= passedFloor;
-          const isCurrent = floor === maxUnlocked;
-          const isLocked = floor > maxUnlocked;
-          const isBoss = floor % 10 === 0;
-          const preview = floorPreviewImage(floor);
-          return (
-            <button
-              key={floor}
-              type="button"
-              data-floor={floor}
-              className={[
-                'tower-floor-row',
-                'monsters-floor-row',
-                isDone ? 'tower-floor-done' : '',
-                isCurrent ? 'tower-floor-next' : '',
-                isLocked ? 'tower-floor-locked' : '',
-                isBoss ? 'tower-floor-boss' : '',
-                selectedFloor === floor ? 'tower-floor-selected' : '',
-              ].filter(Boolean).join(' ')}
-              disabled={isLocked}
-              onClick={() => onSelectFloor(floor)}
-            >
-              <span className="monsters-floor-row__left">
-                <span className="monsters-floor-row__thumb">
-                  <img src={preview} alt="" onError={(e) => { e.target.src = '/images/ui/battle/tab-monsters.png'; }} />
-                  {isBoss && <span className="monsters-floor-row__boss-badge">Босс</span>}
-                </span>
-                <span className="tower-floor-num">
-                  Этаж {floor}
-                </span>
-              </span>
-              <span className="monsters-floor-row__status">
-                {isDone && <span className="tower-floor-tag">✓ пройден</span>}
-                {isCurrent && <span className="tower-floor-tag tower-floor-tag-next">▶ текущий</span>}
-                {isLocked && <span className="tower-floor-tag">🔒</span>}
-              </span>
-            </button>
-          );
-        })}
+        {floors.map(renderFloorRow)}
       </div>
+
+      {selectedFloor && typeof document !== 'undefined' && createPortal(
+        <div className="floor-fight-dock" role="region" aria-label={`Бой — этаж ${selectedFloor}`}>
+          {renderFloorDetail?.(selectedFloor)}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -2842,11 +2922,11 @@ function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, compact = fa
   return (
     <div className={`battle-mode-tabs battle-mode-tabs--scroll${compact ? ' battle-mode-tabs--compact' : ''}`}>
       <button type="button" className={`battle-mode-tab ${battleMode === 'monsters' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('monsters')}>
-        <span className="battle-mode-tab__icon-wrap"><NavIcon src="/images/ui/battle/tab-monsters.png" alt="" /></span>
+        <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.monsters} alt="" /></span>
         <span className="battle-mode-tab__label">Монстры</span>
       </button>
       <button type="button" className={`battle-mode-tab ${battleMode === 'pvp' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('pvp')}>
-        <span className="battle-mode-tab__icon-wrap"><NavIcon src="/images/ui/hub/hub-arena.png" alt="" /></span>
+        <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.battle} alt="" /></span>
         <span className="battle-mode-tab__label">PvP</span>
       </button>
       <button type="button" className={`battle-mode-tab ${battleMode === 'world' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('world')}>
@@ -2864,12 +2944,15 @@ function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, compact = fa
 
 function BattleTab({
   heroes, userId, pveTier, onPve, onPvp, onWaves,
-  battleResult, battleMeta, battleChestDrop, battleBossChestDrop, battleReward, battleIsNewFloor, pvpOutcome, wavesResult, opponentName,
+  battleResult, battleMeta, battleChestDrop, battleBossChestDrop, battleReward, battleIsNewFloor, pvpOutcome,
+  battleCombatReport, battleTeamSnapshot,
+  wavesResult, opponentName,
   onResetResult, onResetWaves,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy,
   battleTeam, season, onUserUpdate,
   mapProgress, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
+  towerFightError, onClearTowerFightError,
   battleMode, onBattleModeChange,
   fightBusy = false,
 }) {
@@ -2889,7 +2972,7 @@ function BattleTab({
   }, [battleMode]);
 
   const handleSelectFloor = useCallback((floor) => {
-    setSelectedFloor((prev) => (prev === floor ? null : floor));
+    setSelectedFloor(floor);
   }, []);
 
   useEffect(() => {
@@ -2905,6 +2988,17 @@ function BattleTab({
       .then(setPvpPreview)
       .catch(() => setPvpPreview(null));
   }, [userId, battleResult, wavesResult, battleMode]);
+
+  const handleBackToArena = useCallback(() => {
+    onResetResult();
+    setSelectedFloor(null);
+  }, [onResetResult]);
+
+  const handleNextFloor = useCallback(() => {
+    const floor = battleMeta?.floor;
+    onResetResult();
+    if (floor) setSelectedFloor(floor + 1);
+  }, [battleMeta, onResetResult]);
 
   const enemyPreview = pvePreview?.enemies || [];
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
@@ -2953,6 +3047,8 @@ function BattleTab({
         onFight={onTowerFight}
         towerResult={towerResult}
         onResetResult={onResetTowerResult}
+        fightError={towerFightError}
+        onClearFightError={onClearTowerFightError}
         battleMode={battleMode}
         onBattleModeChange={setBattleMode}
         fightBusy={fightBusy}
@@ -2970,87 +3066,93 @@ function BattleTab({
 
           <BattleTeamPanel heroes={heroes} battleTeam={selected} />
 
+          <BattleTeamPowerPanel
+            userId={userId}
+            battleMode={battleMode}
+            battleTeam={selected}
+            fmt={fmt}
+          />
+
           {battleMode === 'monsters' && (
             <>
               <MonstersFloorList
                 pveTier={pveTier}
                 selectedFloor={selectedFloor}
                 onSelectFloor={handleSelectFloor}
-              />
-
-              {selectedFloor && (
-                <div className="stage-card monsters-floor-detail" style={{ '--world-color': isBossFloor ? '#c0392b' : '#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
-                  <button
-                    type="button"
-                    className="monsters-floor-detail__close"
-                    onClick={() => setSelectedFloor(null)}
-                    aria-label="Закрыть"
-                  >
-                    ✕
-                  </button>
-                  <div className="stage-card-header">
-                    <h3 className="stage-card-name">
-                      Этаж {selectedFloor}{isBossFloor ? ' 👹 Супер-монстр' : ''}
-                    </h3>
-                    {isBossFloor && enemyPreview[0]?.image && (
-                      <div className="monsters-floor-detail__boss-preview">
-                        <img src={enemyPreview[0].image} alt={enemyPreview[0].name} />
-                      </div>
-                    )}
-                    <p className="stage-card-sub">
-                      {isLockedFloor(selectedFloor, maxUnlocked)
-                        ? 'Сначала пройди предыдущий этаж'
-                        : enemyPreview.length > 0
-                          ? `Противник: ${enemyPreview.map((e) => e.name).join(', ')}`
-                          : 'Выбери отряд и начни бой'}
-                    </p>
-                    {pvePreview?.floorReward && selectedFloor === maxUnlocked && (
-                      <p className="monsters-floor-reward">
-                        🎁 За первое прохождение: {pvePreview.floorReward.name}
+                renderFloorDetail={() => (
+                  <div className="monsters-floor-detail monsters-floor-detail--dock" style={{ '--world-color': isBossFloor ? '#c0392b' : '#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
+                    <button
+                      type="button"
+                      className="monsters-floor-detail__close"
+                      onClick={() => setSelectedFloor(null)}
+                      aria-label="Закрыть"
+                    >
+                      ✕
+                    </button>
+                    <div className="stage-card-header">
+                      <h3 className="stage-card-name">
+                        Этаж {selectedFloor}{isBossFloor ? ' 👹 Супер-монстр' : ''}
+                      </h3>
+                      {isBossFloor && enemyPreview[0]?.image && (
+                        <div className="monsters-floor-detail__boss-preview">
+                          <img src={enemyPreview[0].image} alt={enemyPreview[0].name} />
+                        </div>
+                      )}
+                      <p className="stage-card-sub">
+                        {isLockedFloor(selectedFloor, maxUnlocked)
+                          ? 'Сначала пройди предыдущий этаж'
+                          : enemyPreview.length > 0
+                            ? `Противник: ${enemyPreview.map((e) => e.name).join(', ')}`
+                            : 'Выбери отряд и начни бой'}
                       </p>
-                    )}
-                  </div>
-
-                  {selected.length > 0 && enemyPreview.length > 0 && (
-                    <div className="focus-target-row">
-                      <span className="focus-target-label">🎯 Фокус-цель:</span>
-                      <div className="focus-target-chips">
-                        <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
-                        {enemyPreview.map((e) => (
-                          <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                            onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
-                        ))}
-                      </div>
+                      {pvePreview?.floorReward && selectedFloor === maxUnlocked && (
+                        <p className="monsters-floor-reward">
+                          🎁 За первое прохождение: {pvePreview.floorReward.name}
+                        </p>
+                      )}
                     </div>
-                  )}
 
-                  <div className="summon-buttons">
+                    {selected.length > 0 && enemyPreview.length > 0 && (
+                      <div className="focus-target-row">
+                        <span className="focus-target-label">🎯 Фокус-цель:</span>
+                        <div className="focus-target-chips">
+                          <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
+                          {enemyPreview.map((e) => (
+                            <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
+                              onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="summon-buttons">
+                      <GameButton
+                        type="button"
+                        className="btn btn-gold"
+                        disabled={pveFightDisabled}
+                        loading={fightBusy}
+                        debounceMs={800}
+                        onClick={() => onPve(focusTarget, selectedFloor, pvePreview.battleId)}
+                      >
+                        {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
+                      </GameButton>
+                      <DisabledCtaHint reason={pveFightHint} />
+                    </div>
                     <GameButton
                       type="button"
-                      className="btn btn-gold"
-                      disabled={pveFightDisabled}
+                      className="btn btn-ghost"
+                      style={{marginTop:8}}
+                      disabled={selected.length===0 || fightBusy}
                       loading={fightBusy}
                       debounceMs={800}
-                      onClick={() => onPve(focusTarget, selectedFloor, pvePreview.battleId)}
+                      onClick={() => onWaves()}
                     >
-                      {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
+                      🌊 Волны монстров — до поражения
                     </GameButton>
-                    <DisabledCtaHint reason={pveFightHint} />
+                    <DisabledCtaHint reason={wavesHint} />
                   </div>
-                  <GameButton
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{marginTop:8}}
-                    disabled={selected.length===0 || fightBusy}
-                    loading={fightBusy}
-                    debounceMs={800}
-                    onClick={() => onWaves()}
-                  >
-                    🌊 Волны монстров — до поражения
-                  </GameButton>
-                  <DisabledCtaHint reason={wavesHint} />
-                </div>
-              )}
+                )}
+              />
             </>
           )}
 
@@ -3116,7 +3218,9 @@ function BattleTab({
           battleResult={battleResult}
           battleMeta={battleMeta}
           opponentName={opponentName}
-          onDone={onResetResult}
+          onDone={handleBackToArena}
+          onBackToArena={handleBackToArena}
+          onNext={battleResult?.winner === 'A' && !opponentName ? handleNextFloor : undefined}
           outcomeContext={{
             mode: opponentName ? 'pvp' : 'pve',
             floor: battleMeta?.floor,
@@ -3126,6 +3230,8 @@ function BattleTab({
             chestDrop: battleBossChestDrop || battleChestDrop,
             pvpOutcome,
             lordXp: battleResult?.winner === 'A' ? 25 : 0,
+            combatReport: battleCombatReport,
+            teamSnapshot: battleTeamSnapshot,
           }}
         />
       )}
@@ -3254,10 +3360,24 @@ function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBack, batt
 //  БАШНЯ — бесконечные этажи ПвЕ, отдельно от карты мира
 // ============================================================
 
-function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult, onResetResult, battleMode, onBattleModeChange, fightBusy = false }) {
+function TowerTab({
+  heroes,
+  userId,
+  towerFloor,
+  battleTeam,
+  onFight,
+  towerResult,
+  onResetResult,
+  battleMode,
+  onBattleModeChange,
+  fightBusy = false,
+  fightError = null,
+  onClearFightError,
+}) {
   const [selectedFloor, setSelectedFloor] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
   const [floorPreview, setFloorPreview] = useState(null);
+  const [towerRetryBusy, setTowerRetryBusy] = useState(false);
   const selectedHeroes = battleTeam || [];
 
   useEffect(() => {
@@ -3278,6 +3398,7 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
 
   function openFloor(floor) {
     if (floor > maxUnlocked) return;
+    onClearFightError?.();
     setSelectedFloor(floor);
     setFocusTarget(null);
   }
@@ -3291,6 +3412,22 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
     })
     : null;
 
+  async function retryTowerBattle() {
+    if (!selectedFloor || !userId) return;
+    if (fightBusy || towerRetryBusy) return;
+    setTowerRetryBusy(true);
+    try {
+      const preview = await api('/api/battle/pve-preview', { userId, floor: selectedFloor });
+      setFloorPreview(preview);
+      onClearFightError?.();
+      onFight(selectedFloor, focusTarget, preview.battleId);
+    } catch {
+      // Оставляем fightError наверху до следующей успешной попытки.
+    } finally {
+      setTowerRetryBusy(false);
+    }
+  }
+
   return (
     <div className="tab-content">
       {!towerResult && onBattleModeChange && (
@@ -3300,7 +3437,7 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
 
       <div className="battle-floor-banner battle-floor-banner--tower">
         <span className="battle-floor-banner__icon-wrap">
-          <NavIcon src="/images/ui/battle/tab-floors.png" alt="" />
+          <NavIcon src={TAB_ICONS.tower} alt="" />
         </span>
         <div className="battle-floor-banner__body">
           <p className="battle-floor-banner__title">Рекорд: этаж {towerFloor}</p>
@@ -3309,8 +3446,8 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
       </div>
 
       {!towerResult ? (
-        <>
-          <div className="tower-floor-list">
+        <div className={`monsters-floor-panel${selectedFloor ? ' monsters-floor-panel--fight-open' : ''}`}>
+          <div className={`tower-floor-list${selectedFloor ? ' tower-floor-list--docked' : ''}`}>
             {floors.map(floor => {
               const isDone   = floor <= towerFloor;
               const isNext   = floor === maxUnlocked;
@@ -3319,6 +3456,8 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
               return (
                 <button
                   key={floor}
+                  type="button"
+                  data-floor={floor}
                   className={[
                     'tower-floor-row',
                     isDone ? 'tower-floor-done' : '',
@@ -3332,7 +3471,7 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
                 >
                   <span className="tower-floor-num">
                     <span className="tower-floor-num__icon">
-                      <NavIcon className="nav-btn__icon-img--tiny" src={isBoss ? '/images/ui/battle/tab-monsters.png' : '/images/ui/battle/tab-floors.png'} alt="" />
+                      <NavIcon className="nav-btn__icon-img--tiny" src={isBoss ? TAB_ICONS.monsters : TAB_ICONS.tower} alt="" />
                     </span>
                     Этаж {floor}
                   </span>
@@ -3344,60 +3483,97 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
             })}
           </div>
 
-          {selectedFloor && (
-            <div className="stage-card monsters-floor-detail" style={{ '--world-color': isBossFloor?'#c0392b':'#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
-              <button
-                type="button"
-                className="monsters-floor-detail__close"
-                onClick={() => setSelectedFloor(null)}
-                aria-label="Закрыть"
-              >
-                ✕
-              </button>
-              <div className="stage-card-header">
-                <h3 className="stage-card-name">Этаж {selectedFloor} {isBossFloor ? '👹 Босс' : ''}</h3>
-                <p className="stage-card-sub">Боевой отряд: {selectedHeroes.length}/3</p>
-              </div>
-              <BattleTeamPanel heroes={heroes} battleTeam={selectedHeroes} />
-              {selectedHeroes.length === 0 && (
-                <p className="arena-hero-picker__hint">Собери отряд во вкладке «Герои»</p>
-              )}
-              {selectedHeroes.length > 0 && enemyPreview.length > 0 && (
-                <div className="focus-target-row">
-                  <span className="focus-target-label">🎯 Фокус-цель:</span>
-                  <div className="focus-target-chips">
-                    <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
-                    {enemyPreview.map((e) => (
-                      <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                        onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
-                    ))}
-                  </div>
+          {selectedFloor && typeof document !== 'undefined' && createPortal(
+            <div className="floor-fight-dock" role="region" aria-label={`Бой — этаж ${selectedFloor}`}>
+              <div className="monsters-floor-detail monsters-floor-detail--dock" style={{ '--world-color': isBossFloor?'#c0392b':'#e8b94d', '--world-glow': 'rgba(232,185,77,0.3)' }}>
+                <button
+                  type="button"
+                  className="monsters-floor-detail__close"
+                  onClick={() => { onClearFightError?.(); setSelectedFloor(null); }}
+                  aria-label="Закрыть"
+                >
+                  ✕
+                </button>
+                <div className="stage-card-header">
+                  <h3 className="stage-card-name">Этаж {selectedFloor} {isBossFloor ? '👹 Босс' : ''}</h3>
+                  <p className="stage-card-sub">Боевой отряд: {selectedHeroes.length}/3</p>
                 </div>
-              )}
-              {enemyPreview.length > 0 && (
-                <p className="altar-desc" style={{ marginBottom: 8 }}>
-                  Противник: {enemyPreview.map(e => e.name).join(', ')}
-                </p>
-              )}
-              <GameButton
-                type="button"
-                className="stage-fight-btn"
-                disabled={towerFightDisabled}
-                loading={fightBusy}
-                debounceMs={800}
-                onClick={() => onFight(selectedFloor, focusTarget, floorPreview.battleId)}
-              >
-                ⚔️ Сразиться
-              </GameButton>
-              <DisabledCtaHint reason={towerFightHint} />
-            </div>
+                <BattleTeamPanel heroes={heroes} battleTeam={selectedHeroes} />
+                {selectedHeroes.length === 0 && (
+                  <p className="arena-hero-picker__hint">Собери отряд во вкладке «Герои»</p>
+                )}
+                {selectedHeroes.length > 0 && enemyPreview.length > 0 && (
+                  <div className="focus-target-row">
+                    <span className="focus-target-label">🎯 Фокус-цель:</span>
+                    <div className="focus-target-chips">
+                      <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>Без фокуса</button>
+                      {enemyPreview.map((e) => (
+                        <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
+                          onClick={()=>setFocusTarget(e.name)}>{e.name}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {enemyPreview.length > 0 && (
+                  <p className="altar-desc" style={{ marginBottom: 8 }}>
+                    Противник: {enemyPreview.map(e => e.name).join(', ')}
+                  </p>
+                )}
+                {fightError && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      border: '1px solid rgba(192,57,43,0.35)',
+                      background: 'rgba(192,57,43,0.10)',
+                    }}
+                    role="status"
+                  >
+                    <p style={{ margin: 0, color: 'var(--text-bright)' }}>
+                      ⚠️ {fightError.message || 'Сессия боя не найдена'}
+                    </p>
+                    <div style={{ marginTop: 10 }}>
+                      <GameButton
+                        type="button"
+                        className="btn btn-red"
+                        disabled={fightBusy || towerRetryBusy}
+                        loading={fightBusy || towerRetryBusy}
+                        debounceMs={400}
+                        onClick={retryTowerBattle}
+                      >
+                        🔁 Начать бой заново
+                      </GameButton>
+                    </div>
+                  </div>
+                )}
+                <GameButton
+                  type="button"
+                  className="stage-fight-btn"
+                  disabled={towerFightDisabled || !!fightError}
+                  loading={fightBusy}
+                  debounceMs={800}
+                  onClick={() => onFight(selectedFloor, focusTarget, floorPreview.battleId)}
+                >
+                  ⚔️ Сразиться
+                </GameButton>
+                <DisabledCtaHint reason={fightError ? null : towerFightHint} />
+              </div>
+            </div>,
+            document.body,
           )}
-        </>
+        </div>
       ) : (
         <BattleAnimationView
           battleResult={towerResult.result}
           battleMeta={towerResult.battleMeta}
           onDone={() => { onResetResult(); setSelectedFloor(null); }}
+          onBackToArena={() => { onResetResult(); setSelectedFloor(null); }}
+          onNext={towerResult.result?.winner === 'A' ? () => {
+            const f = selectedFloor || (towerFloor + 1);
+            onResetResult();
+            setSelectedFloor(f + 1);
+          } : undefined}
           outcomeContext={{
             mode: 'tower',
             floor: selectedFloor,
@@ -3406,6 +3582,8 @@ function TowerTab({ heroes, userId, towerFloor, battleTeam, onFight, towerResult
             isNewFloor: towerResult.isNewFloor,
             chestDrop: towerResult.bossChestDrop || null,
             lordXp: towerResult.result?.winner === 'A' ? 25 : 0,
+            combatReport: towerResult.combatReport,
+            teamSnapshot: towerResult.teamSnapshot,
           }}
         />
       )}
@@ -3642,15 +3820,20 @@ function CodexDetail({ hero, onClose, owned = true }) {
               </div>
             </div>
           ))}
-          {hero.mythicTrait && (
+          {(() => {
+            const mythicTrait = hero.mythicTrait
+              || HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.mythicTrait;
+            if (!mythicTrait) return null;
+            return (
             <div className="cdx-sdesc-row cdx-sdesc-row--mythic-trait">
               <span className="cdx-sdesc-icon-wrap" aria-hidden>💎</span>
               <div>
-                <p className="cdx-sdesc-name">Мифическая черта: {hero.mythicTrait.name}</p>
-                <p className="cdx-sdesc-text">{hero.mythicTrait.desc}</p>
+                <p className="cdx-sdesc-name">Мифическая черта: {mythicTrait.name}</p>
+                <p className="cdx-sdesc-text">{mythicTrait.desc}</p>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       </div>
     </div>
@@ -3662,6 +3845,7 @@ function CodexCard({ hero, onClick, locked = false, selected = false, disabled =
   const starCount = RARITY_STARS[rarity] || RARITY_STARS[normalizeHeroRarity(hero.rarity)] || 3;
   const portrait  = heroCodexPortraitSrc(hero);
   const portraitStyle = heroCodexPortraitStyle(hero.templateId);
+  const isOwned = !locked && level != null;
   return (
     <button
       type="button"
@@ -3677,23 +3861,18 @@ function CodexCard({ hero, onClick, locked = false, selected = false, disabled =
     >
       <div className="cdx-card-img">
         {portrait ? (
-          <img
+          <LazyImg
             className={locked ? 'cdx-card-img__photo--locked' : ''}
-            src={portrait}
+            src={heroCardThumbSrc(hero)}
             alt={hero.name}
             style={portraitStyle}
-            loading="lazy"
-            decoding="async"
+            rootMargin="320px"
             onError={(e) => {
               const img = e.target;
               if (img.dataset.fallback) return;
               img.dataset.fallback = '1';
-              const tid = hero.templateId;
-              if (portrait?.includes('.webp') && tid) {
-                img.src = `/images/heroes/${tid}.png`;
-              } else {
-                img.src = '/images/heroes/placeholder.png';
-              }
+              heroMissingAssetWarning(hero.templateId, 'thumb');
+              img.src = portrait || '/images/heroes/placeholder.png';
             }}
           />
         ) : (
@@ -3704,7 +3883,11 @@ function CodexCard({ hero, onClick, locked = false, selected = false, disabled =
       <div className="cdx-card-foot">
         <p className="cdx-card-name">{hero.name}</p>
         <div className="cdx-card-stars">
-          {[1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)}
+          {isOwned ? (
+            <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+          ) : (
+            [1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)
+          )}
         </div>
         {level != null ? (
           <p className="cdx-card-role">Ур. {level} · ❤️ {formatHeroHp(heroMaxHpDisplay(hero))}</p>
@@ -3777,6 +3960,9 @@ function StatBar({ label, value, max, color, statKey, showHelp = true, displayVa
 }
 
 function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
+  const [fusionOpen, setFusionOpen] = useState(false);
+  const [selectedCards, setSelectedCards] = useState(0);
+
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>⭐ Максимум звёзд достигнут</p>;
   }
@@ -3784,6 +3970,22 @@ function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
   const needCards = hero.stars + 1;
   const haveCards = backpackCount || 0;
   const canFuse   = haveCards >= needCards;
+  const canInsertCard = selectedCards < needCards && selectedCards < haveCards;
+  const canRemoveCard = selectedCards > 0;
+  const canCombine = selectedCards === needCards && canFuse;
+
+  useEffect(() => {
+    // При смене героя/звезды/количества карт синхронизируем сессию слияния.
+    setFusionOpen(false);
+    setSelectedCards(0);
+  }, [hero.uid, hero.stars, haveCards, needCards]);
+
+  async function handleCombine() {
+    if (!canCombine) return;
+    await onFuse(hero.uid);
+    setFusionOpen(false);
+    setSelectedCards(0);
+  }
 
   return (
     <div className="star-up-wrap">
@@ -3796,10 +3998,40 @@ function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
             <p className="star-up-sub">Следующая звезда: {hero.stars}★ → {hero.stars+1}★</p>
           </div>
         </div>
-        <button className="btn-tiny" disabled={!canFuse} onClick={() => onFuse(hero.uid)}>
-          Слить ({needCards})
+        <button className="btn-tiny" disabled={!canFuse} onClick={() => setFusionOpen((v) => !v)}>
+          {fusionOpen ? 'Скрыть' : '🧩 Слияние'}
         </button>
       </div>
+      {fusionOpen && (
+        <div className="fusion-panel">
+          <div className="fusion-panel__slots" aria-label="Слоты слияния">
+            {Array.from({ length: needCards }, (_, idx) => {
+              const filled = idx < selectedCards;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className={`fusion-slot ${filled ? 'fusion-slot--filled' : ''}`}
+                  onClick={() => {
+                    if (filled && canRemoveCard) setSelectedCards((v) => Math.max(0, v - 1));
+                    else if (!filled && canInsertCard) setSelectedCards((v) => Math.min(needCards, v + 1));
+                  }}
+                  aria-label={filled ? 'Убрать карту' : 'Добавить карту'}
+                >
+                  {filled ? '🃏' : '＋'}
+                </button>
+              );
+            })}
+          </div>
+          <div className="fusion-panel__meta">
+            <span>Выбрано: {selectedCards}/{needCards}</span>
+            <span>Дубликатов: {haveCards}</span>
+          </div>
+          <button className="btn btn-gold fusion-panel__combine" disabled={!canCombine} onClick={handleCombine}>
+            Объединить
+          </button>
+        </div>
+      )}
 
       {/* Пыль — запасной путь только для обычных/редких героев */}
       {isCommonOrRare && (() => {
@@ -5048,9 +5280,12 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems,
   const [bossOpenResult, setBossOpenResult] = useState(null);
   const [openingChestId, setOpeningChestId] = useState(null);
 
+  useEffect(() => {
+    setSelected(null);
+  }, [bpTab]);
+
   const allSlots = filterBackpackGearGrid(backpackGrid);
-  const itemEntries = allSlots.filter((s) => s && (s.type === 'equip' || s.type === 'crafted'));
-  const itemSlots = Array.from({ length: backpackSlots }, (_, i) => itemEntries[i] || null);
+  const itemSlots = Array.from({ length: backpackSlots }, (_, i) => allSlots[i] || null);
   const chestSlots = allSlots.filter((s) => s && s.type === 'chest' && BOSS_CHEST_IDS.includes(s.id));
 
   const expandCost = Math.round(750 * Math.pow(1.18, Math.max(0, Math.round((backpackSlots - 40) / 10))));
@@ -5082,125 +5317,134 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems,
 
   return (
     <div className="backpack-tab">
-      <div className="backpack-tab__stage">
+      <div className="backpack-tab__vault">
         <header className="backpack-tab__header">
-          <h1 className="backpack-tab__title">🎒 Рюкзак</h1>
-          <p className="backpack-tab__slots">Снаряжение: {used} / {backpackSlots}</p>
+          <div className="backpack-tab__title-row">
+            <h1 className="backpack-tab__title">🎒 Рюкзак</h1>
+            <span className="backpack-tab__capacity">{used} / {backpackSlots}</span>
+          </div>
+          <div className="backpack-tab__capacity-bar" aria-hidden>
+            <span style={{ width: `${Math.min(100, Math.round((used / Math.max(1, backpackSlots)) * 100))}%` }} />
+          </div>
           <button
             type="button"
             className="btn-tiny backpack-tab__expand"
             disabled={(resources.crystals || 0) < expandCost}
             onClick={onExpand}
           >
-            ➕ +10 мест · {expandCost} 💎
+            ➕ Расширить +10 · {expandCost} 💎
           </button>
         </header>
 
-        <div className="backpack-inner-tabs">
-          <button type="button" className={`cit-btn ${bpTab === 'items' ? 'cit-active' : ''}`} onClick={() => setBpTab('items')}>Предметы</button>
-          <button type="button" className={`cit-btn ${bpTab === 'materials' ? 'cit-active' : ''}`} onClick={() => setBpTab('materials')}>Материалы</button>
-          <button type="button" className={`cit-btn ${bpTab === 'chests' ? 'cit-active' : ''}`} onClick={() => setBpTab('chests')}>Сундуки</button>
+        <div className="backpack-inner-tabs" role="tablist" aria-label="Разделы рюкзака">
+          <button type="button" role="tab" aria-selected={bpTab === 'items'} className={`backpack-tab-btn ${bpTab === 'items' ? 'backpack-tab-btn--active' : ''}`} onClick={() => setBpTab('items')}>Снаряжение</button>
+          <button type="button" role="tab" aria-selected={bpTab === 'materials'} className={`backpack-tab-btn ${bpTab === 'materials' ? 'backpack-tab-btn--active' : ''}`} onClick={() => setBpTab('materials')}>Материалы</button>
+          <button type="button" role="tab" aria-selected={bpTab === 'chests'} className={`backpack-tab-btn ${bpTab === 'chests' ? 'backpack-tab-btn--active' : ''}`} onClick={() => setBpTab('chests')}>Сундуки</button>
         </div>
 
-        {bpTab === 'items' && (
-          <div className="backpack-tab__grid" role="list" aria-label="Слоты снаряжения">
-            {Array.from({ length: backpackSlots }, (_, i) => {
-              const item = itemSlots[i] || null;
-              const display = item ? resolveBackpackItemDisplay(item, displayCtx) : null;
-              const slotClass = [
-                'backpack-slot',
-                item ? 'backpack-slot--filled' : 'backpack-slot--empty',
-                display?.isEquipment ? `backpack-slot--equip backpack-slot--rarity-${display.rarity || 'common'}` : '',
-                item?.type === 'crafted' ? `backpack-slot--crafted backpack-slot--rarity-${display?.rarity || 'common'}` : '',
-              ].filter(Boolean).join(' ');
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  role="listitem"
-                  className={slotClass}
-                  style={display?.rarityColor ? { '--slot-rarity-color': display.rarityColor, '--slot-rarity-glow': display.rarityGlow } : undefined}
-                  onClick={() => item && setSelected(item)}
-                  aria-label={display ? `${display.name} ×${item.count}` : `Пустой слот ${i + 1}`}
-                >
-                  {display ? (
-                    <>
-                      {display.isEquipment && (
-                        <span className="backpack-slot__slot-badge" aria-hidden>{display.slotIcon}</span>
-                      )}
-                      <span className={`backpack-slot__icon ${display.isEquipment ? 'backpack-slot__icon--equip' : ''}`}>
-                        {display.isEquipment && display.image ? (
-                          <EquipSprite src={display.image} variant="backpack" className="backpack-slot__equip-img" />
-                        ) : (
-                          <span className="backpack-slot__emoji">{display.emoji || display.icon || '📦'}</span>
-                        )}
-                      </span>
-                      {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
-                    </>
-                  ) : (
-                    <span className="backpack-slot__empty-mark" aria-hidden />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {bpTab === 'materials' && (
-          <div className="backpack-materials-grid">
-            {allMaterialEntries.map((m) => {
-              const rarityMeta = MATERIAL_RARITY_META[m.rarity] || MATERIAL_RARITY_META.common;
-              return (
-                <div
-                  key={m.id}
-                  className={`backpack-material-card backpack-material-card--${m.rarity} ${m.count > 0 ? '' : 'backpack-material-card--empty'}`}
-                  style={{ '--mat-rarity-color': rarityMeta.color, '--mat-rarity-glow': rarityMeta.glow }}
-                >
-                  <span className="backpack-material-card__icon">{m.icon}</span>
-                  <div className="backpack-material-card__info">
-                    <span className="backpack-material-card__name">{m.name}</span>
-                    <span className="backpack-material-card__rarity">{rarityMeta.label}</span>
-                  </div>
-                  <b className="backpack-material-card__count">×{m.count}</b>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {bpTab === 'chests' && (
-          <div className="backpack-chests-grid">
-            {BOSS_CHEST_IDS.map((chestId) => {
-              const count = backpackItems?.[`chest:${chestId}`] || 0;
-              const meta = CHEST_META[chestId] || { name: chestId, icon: '🎁' };
-              const rarityMeta = MATERIAL_RARITY_META[meta.rarity] || MATERIAL_RARITY_META.common;
-              const isOpening = openingChestId === chestId;
-              return (
-                <div
-                  key={chestId}
-                  className={`backpack-boss-chest backpack-boss-chest--${meta.rarity || 'common'} ${count > 0 ? 'backpack-boss-chest--ready' : ''} ${isOpening ? 'backpack-boss-chest--opening' : ''}`}
-                  style={{ '--chest-rarity-color': rarityMeta.color, '--chest-rarity-glow': rarityMeta.glow }}
-                >
-                  <span className="backpack-boss-chest__glow" aria-hidden />
-                  <span className="backpack-boss-chest__icon">{meta.icon}</span>
-                  <p className="backpack-boss-chest__name">{meta.name}</p>
-                  <p className="backpack-boss-chest__count">{count > 0 ? `×${count}` : 'Нет'}</p>
+        <div className="backpack-tab__content">
+          {bpTab === 'items' && (
+            <div className="backpack-tab__grid" role="list" aria-label="Слоты снаряжения">
+              {Array.from({ length: backpackSlots }, (_, i) => {
+                const item = itemSlots[i] || null;
+                const display = item ? resolveBackpackItemDisplay(item, displayCtx) : null;
+                const slotClass = [
+                  'backpack-slot',
+                  item ? 'backpack-slot--filled' : 'backpack-slot--empty',
+                  display?.isEquipment ? `backpack-slot--equip backpack-slot--rarity-${display.rarity || 'common'}` : '',
+                  item?.type === 'crafted' ? `backpack-slot--crafted backpack-slot--rarity-${display?.rarity || 'common'}` : '',
+                  item?.type === 'chest' ? 'backpack-slot--chest' : '',
+                  item?.type === 'material' ? 'backpack-slot--material' : '',
+                ].filter(Boolean).join(' ');
+                return (
                   <button
+                    key={i}
                     type="button"
-                    className="btn-tiny"
-                    disabled={count < 1 || isOpening}
-                    onClick={() => handleOpenBossChest(chestId)}
+                    role="listitem"
+                    className={slotClass}
+                    style={display?.rarityColor ? { '--slot-rarity-color': display.rarityColor, '--slot-rarity-glow': display.rarityGlow } : undefined}
+                    onClick={() => item && setSelected(item)}
+                    aria-label={display ? `${display.name} ×${item.count}` : `Пустой слот ${i + 1}`}
                   >
-                    {isOpening ? '…' : 'Открыть'}
+                    {display ? (
+                      <>
+                        {display.isEquipment && (
+                          <span className="backpack-slot__slot-badge" aria-hidden>{display.slotIcon}</span>
+                        )}
+                        <span className={`backpack-slot__icon ${display.isEquipment ? 'backpack-slot__icon--equip' : ''}`}>
+                          {display.isEquipment && display.image ? (
+                            <EquipSprite src={display.image} variant="backpack" className="backpack-slot__equip-img" />
+                          ) : (
+                            <span className="backpack-slot__emoji">{display.emoji || display.icon || '📦'}</span>
+                          )}
+                        </span>
+                        {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
+                      </>
+                    ) : (
+                      <span className="backpack-slot__empty-mark" aria-hidden />
+                    )}
                   </button>
-                </div>
-              );
-            })}
-            {chestSlots.length === 0 && (
-              <p className="backpack-chests-hint">Сундуки боссов выпадают за победу над боссами на Арене</p>
-            )}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+
+          {bpTab === 'materials' && (
+            <div className="backpack-materials-grid">
+              {allMaterialEntries.map((m) => {
+                const rarityMeta = MATERIAL_RARITY_META[m.rarity] || MATERIAL_RARITY_META.common;
+                return (
+                  <div
+                    key={m.id}
+                    className={`backpack-material-card backpack-material-card--${m.rarity} ${m.count > 0 ? '' : 'backpack-material-card--empty'}`}
+                    style={{ '--mat-rarity-color': rarityMeta.color, '--mat-rarity-glow': rarityMeta.glow }}
+                  >
+                    <span className="backpack-material-card__icon">{m.icon}</span>
+                    <div className="backpack-material-card__info">
+                      <span className="backpack-material-card__name">{m.name}</span>
+                      <span className="backpack-material-card__rarity">{rarityMeta.label}</span>
+                    </div>
+                    <b className="backpack-material-card__count">×{m.count}</b>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {bpTab === 'chests' && (
+            <div className="backpack-chests-grid">
+              {BOSS_CHEST_IDS.map((chestId) => {
+                const count = backpackItems?.[`chest:${chestId}`] || 0;
+                const meta = CHEST_META[chestId] || { name: chestId, icon: '🎁' };
+                const rarityMeta = MATERIAL_RARITY_META[meta.rarity] || MATERIAL_RARITY_META.common;
+                const isOpening = openingChestId === chestId;
+                return (
+                  <div
+                    key={chestId}
+                    className={`backpack-boss-chest backpack-boss-chest--${meta.rarity || 'common'} ${count > 0 ? 'backpack-boss-chest--ready' : ''} ${isOpening ? 'backpack-boss-chest--opening' : ''}`}
+                    style={{ '--chest-rarity-color': rarityMeta.color, '--chest-rarity-glow': rarityMeta.glow }}
+                  >
+                    <span className="backpack-boss-chest__glow" aria-hidden />
+                    <span className="backpack-boss-chest__icon">{meta.icon}</span>
+                    <p className="backpack-boss-chest__name">{meta.name}</p>
+                    <p className="backpack-boss-chest__count">{count > 0 ? `×${count}` : 'Нет'}</p>
+                    <button
+                      type="button"
+                      className="btn-tiny"
+                      disabled={count < 1 || isOpening}
+                      onClick={() => handleOpenBossChest(chestId)}
+                    >
+                      {isOpening ? '…' : 'Открыть'}
+                    </button>
+                  </div>
+                );
+              })}
+              {chestSlots.length === 0 && (
+                <p className="backpack-chests-hint">Сундуки боссов выпадают за победу над боссами на Арене</p>
+              )}
+            </div>
+          )}
+        </div>
 
         {IS_DEV && userId && (
           <div className="dev-craft-panel">
@@ -5401,92 +5645,307 @@ function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
     </div>
   );
 }
-function TerritoryTimer({ claimedAt, rate }) {
-  const [collected, setCollected] = useState(0);
+function TerritoryTimer({ claimedAt, rate, bonusMult = 1 }) {
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    const update = () => {
-      const elapsed = (Date.now() - claimedAt) / 3600000;
-      setCollected(Math.floor(elapsed * rate));
-    };
-    update();
-    const t = setInterval(update, 10000);
+    const t = setInterval(() => setTick((n) => n + 1), 10000);
     return () => clearInterval(t);
-  }, [claimedAt, rate]);
-  return <span className="mine-acc">{fmt(Math.min(collected, rate * 8))} накоплено</span>;
+  }, []);
+  const pending = territoryPendingAmount({ claimed: true, claimedAt }, rate, bonusMult);
+  const fill = territoryFillPct({ claimed: true, claimedAt });
+  const capped = fill >= 100;
+  return (
+    <div className="territory-timer">
+      <div className="territory-timer__bar" aria-hidden>
+        <span className={capped ? 'territory-timer__fill territory-timer__fill--full' : 'territory-timer__fill'} style={{ width: `${fill}%` }} />
+      </div>
+      <span className={`territory-timer__amt ${capped ? 'territory-timer__amt--full' : ''}`}>
+        {fmt(pending)} {capped ? '· полный склад' : 'накоплено'}
+      </span>
+    </div>
+  );
 }
 
-function TerritoryTab({ territory, territorySlots, onAttack, onCollect, onRelease, onExpand, resources }) {
+function TerritoryTab({
+  territory,
+  territorySlots,
+  territoryStats,
+  castleLevel,
+  onAttack,
+  onCollect,
+  onCollectAll,
+  onRelease,
+  onExpand,
+  resources,
+  lordLevel,
+  bonusMult = 1,
+  attackBusy = false,
+}) {
+  const [resFilter, setResFilter] = useState('gold');
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [collectAllBusy, setCollectAllBusy] = useState(false);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  const allSlots = TERRITORY_TYPES_UI.flatMap((type) => {
+    const slotCount = territorySlots?.[type.id] || 2;
+    return Array.from({ length: slotCount }, (_, i) => {
+      const key = `${type.id}_${i}`;
+      const state = territory?.[key] || { claimed: false };
+      return { key, type, state, guardName: TERRITORY_GUARDS[i % TERRITORY_GUARDS.length], index: i };
+    });
+  });
+
+  const stats = territoryStats || {};
+  const autoPct = stats.autoCollectPct ?? 0;
+  const manualBonusPct = stats.manualBonusPct ?? 15;
+  const passivePerHour = stats.passivePerHour || {};
+  const passiveTotalHour = Object.values(passivePerHour).reduce((s, v) => s + (v || 0), 0);
+  const fullSlots = stats.fullSlots ?? 0;
+  const nextUnlock = stats.nextAutoUnlock;
+
+  const ownedSlots = allSlots.filter((s) => s.state.claimed);
+  const grossHourly = stats.grossPerHour ?? ownedSlots.reduce((sum, s) => sum + s.type.rate, 0);
+  const hourlyIncome = grossHourly;
+  const pendingTotal = stats.pendingManual ?? ownedSlots.reduce(
+    (sum, s) => sum + territoryPendingAmount(s.state, s.type.rate, bonusMult),
+    0,
+  );
+  const hasCollectable = pendingTotal > 0;
+
+  const activeType = TERRITORY_TYPES_UI.find((t) => t.id === resFilter) || TERRITORY_TYPES_UI[0];
+  const slotCount = territorySlots?.[activeType.id] || 2;
+  const typeSlots = Array.from({ length: slotCount }, (_, i) => {
+    const key = `${activeType.id}_${i}`;
+    const state = territory?.[key] || { claimed: false };
+    return {
+      key,
+      state,
+      guardName: TERRITORY_GUARDS[i % TERRITORY_GUARDS.length],
+      index: i,
+      guardHp: territoryGuardHp(activeType, i, lordLevel),
+    };
+  });
+  const claimedCount = typeSlots.filter((s) => s.state.claimed).length;
+  const canExpand = slotCount < TERRITORY_MAX_SLOTS_UI;
+  const expandCost = territoryExpandCostDisplay(slotCount);
+  const selected = selectedKey ? typeSlots.find((s) => s.key === selectedKey) : null;
+
+  async function handleCollectAll() {
+    if (!hasCollectable || collectAllBusy) return;
+    setCollectAllBusy(true);
+    try {
+      await onCollectAll?.();
+    } finally {
+      setCollectAllBusy(false);
+    }
+  }
+
   return (
-    <div className="tab-content">
-      <TabTitleRow titleImg={TAB_ICONS.mines} title="Территория" helpId="tabs.territory" />
-      <p className="altar-desc">Захвати участки — они приносят ресурсы каждый час. Алмазы здесь не фармятся.</p>
+    <div className="territory-tab">
+      <div className="territory-tab__vault">
+        <header className="territory-tab__header">
+          <TabTitleRow titleImg={TAB_ICONS.mines} title="Территория" helpId="tabs.territory" />
+          <p className="territory-tab__desc">
+            Захватывай участки, получай пассивный автосбор и бонус +{manualBonusPct}% за ручной сбор.
+          </p>
+        </header>
 
-      {TERRITORY_TYPES_UI.map(type => {
-        const slotCount = territorySlots?.[type.id] || 2;
-        const slots = Array.from({ length: slotCount }, (_, i) => {
-          const key   = `${type.id}_${i}`;
-          const state = territory?.[key] || { claimed: false };
-          const guardName = TERRITORY_GUARDS[i % TERRITORY_GUARDS.length];
-          return { key, state, guardName, i };
-        });
-        const claimedCount = slots.filter(s => s.state.claimed).length;
-        const canExpand = slotCount < TERRITORY_MAX_SLOTS_UI;
-        const expandCost = Math.round(3500 * Math.pow(1.85, slotCount - 2));
-
-        return (
-          <div key={type.id} className="mine-section">
-            <div className="mine-section-header">
-              <span style={{ fontSize:20 }}>{type.resIcon}</span>
-              <h3 className="mine-section-title" style={{ color: type.color }}>{type.name}</h3>
-              <span className="mine-section-count">{claimedCount}/{slotCount} захвачено</span>
-            </div>
-
-            <div className="mine-slots">
-              {slots.map(({ key, state, guardName, i }) => (
-                <div key={key} className={`mine-slot ${state.claimed ? 'mine-slot-owned' : 'mine-slot-free'}`}
-                  style={{ '--mine-color': type.color }}>
-                  <div className="mine-slot-top">
-                    <span className="mine-slot-icon">{state.claimed ? type.resIcon : '⚔️'}</span>
-                    <div className="mine-slot-info">
-                      <p className="mine-slot-name">{type.name.split(' ')[0]} #{i+1}</p>
-                      {state.claimed ? (
-                        <>
-                          <p className="mine-slot-rate">+{type.rate}/ч</p>
-                          <TerritoryTimer claimedAt={state.claimedAt} rate={type.rate} />
-                        </>
-                      ) : (
-                        <p className="mine-slot-guard">Страж: {guardName}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="mine-slot-actions">
-                    {state.claimed ? (
-                      <>
-                        <button className="btn-tiny mine-collect-btn"
-                          onClick={() => onCollect(key)}>Собрать</button>
-                        <button className="btn-tiny mine-release-btn"
-                          onClick={() => onRelease(key)}>Оставить</button>
-                      </>
-                    ) : (
-                      <button className="btn-tiny mine-attack-btn"
-                        onClick={() => onAttack(key, type.id, i)}>
-                        ⚔️ Атаковать
-                      </button>
-                    )}
-                  </div>
+        <div className={`territory-auto-card ${autoPct > 0 ? 'territory-auto-card--active' : 'territory-auto-card--locked'}`}>
+          <div className="territory-auto-card__ring" style={{ '--auto-pct': autoPct }}>
+            <span className="territory-auto-card__pct">{autoPct}%</span>
+          </div>
+          <div className="territory-auto-card__info">
+            <h3 className="territory-auto-card__title">
+              {autoPct > 0 ? '⚙️ Автосбор активен' : '🔒 Автосбор закрыт'}
+            </h3>
+            {autoPct > 0 ? (
+              <>
+                <p className="territory-auto-card__sub">
+                  Пассивно: <b>+{fmt(passiveTotalHour)}/ч</b> с участков · видно в панели ресурсов
+                </p>
+                <div className="territory-auto-card__chips">
+                  {TERRITORY_TYPES_UI.map((t) => (passivePerHour[t.id] > 0 ? (
+                    <span key={t.id} className="territory-auto-chip" style={{ '--ter-color': t.color }}>
+                      {t.resIcon}+{fmt(passivePerHour[t.id])}/ч
+                    </span>
+                  ) : null))}
                 </div>
-              ))}
-            </div>
-
-            {canExpand && (
-              <button className="territory-expand-btn" disabled={(resources.gold||0) < expandCost}
-                onClick={() => onExpand(type.id)}>
-                ➕ Новый участок — 🪙 {fmt(expandCost)}
-              </button>
+              </>
+            ) : (
+              <p className="territory-auto-card__sub">
+                Улучши Замок до <b>2 ур.</b> — тогда {nextUnlock ? `${nextUnlock.pct}%` : '22%'} добычи пойдёт в ресурсы автоматически.
+                {castleLevel != null && <span> Сейчас: ур. {castleLevel}.</span>}
+              </p>
+            )}
+            {autoPct > 0 && nextUnlock && (
+              <p className="territory-auto-card__next">
+                След. бонус: Замок {nextUnlock.castleLevel} ур. → {nextUnlock.pct}% автосбора
+              </p>
             )}
           </div>
-        );
-      })}
+        </div>
+
+        {fullSlots > 0 && (
+          <div className="territory-alert territory-alert--full" role="status">
+            ⚠️ {fullSlots} участок(ов) заполнены ({TERRITORY_CAP_HOURS_UI} ч). Собери вручную — бонус +{manualBonusPct}%!
+          </div>
+        )}
+
+        <div className="territory-dashboard">
+          <div className="territory-dashboard__stat">
+            <span className="territory-dashboard__label">Потенциал / ч</span>
+            <b className="territory-dashboard__val">+{fmt(hourlyIncome)}</b>
+          </div>
+          <div className="territory-dashboard__stat">
+            <span className="territory-dashboard__label">Участков</span>
+            <b className="territory-dashboard__val">{ownedSlots.length}</b>
+          </div>
+          <div className="territory-dashboard__stat territory-dashboard__stat--pending">
+            <span className="territory-dashboard__label">Ручной сбор</span>
+            <b className="territory-dashboard__val">{fmt(pendingTotal)}</b>
+          </div>
+          <button
+            type="button"
+            className="btn-tiny territory-dashboard__collect-all"
+            disabled={!hasCollectable || collectAllBusy}
+            onClick={handleCollectAll}
+          >
+            {collectAllBusy ? '…' : `⛏️ Собрать (+${manualBonusPct}%)`}
+          </button>
+        </div>
+
+        <div className="territory-res-tabs" role="tablist" aria-label="Тип ресурса">
+          {TERRITORY_TYPES_UI.map((type) => {
+            const count = territorySlots?.[type.id] || 2;
+            const owned = Object.entries(territory || {}).filter(
+              ([k, s]) => s?.claimed && k.startsWith(`${type.id}_`),
+            ).length;
+            return (
+              <button
+                key={type.id}
+                type="button"
+                role="tab"
+                aria-selected={resFilter === type.id}
+                className={`territory-res-tab ${resFilter === type.id ? 'territory-res-tab--active' : ''}`}
+                style={{ '--ter-color': type.color }}
+                onClick={() => { setResFilter(type.id); setSelectedKey(null); }}
+              >
+                <span className="territory-res-tab__icon">{type.resIcon}</span>
+                <span className="territory-res-tab__name">{type.short}</span>
+                <span className="territory-res-tab__count">{owned}/{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="territory-zone">
+          <div className="territory-zone__head">
+            <h3 className="territory-zone__title" style={{ color: activeType.color }}>
+              {activeType.icon} {activeType.name}
+            </h3>
+            <span className="territory-zone__meta">+{activeType.rate}/ч · {claimedCount}/{slotCount}</span>
+          </div>
+
+          <div className="territory-map-grid" role="list" aria-label={`Участки: ${activeType.name}`}>
+            {typeSlots.map(({ key, state, guardName, index, guardHp }) => {
+              const isSel = selectedKey === key;
+              const fill = state.claimed ? territoryFillPct(state) : 0;
+              const pending = state.claimed ? territoryPendingAmount(state, activeType.rate, bonusMult) : 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="listitem"
+                  className={[
+                    'territory-node',
+                    state.claimed ? 'territory-node--owned' : 'territory-node--free',
+                    fill >= 100 ? 'territory-node--full' : '',
+                    autoPct > 0 && state.claimed ? 'territory-node--auto' : '',
+                    isSel ? 'territory-node--sel' : '',
+                  ].filter(Boolean).join(' ')}
+                  style={{ '--ter-color': activeType.color }}
+                  onClick={() => setSelectedKey(isSel ? null : key)}
+                  aria-label={state.claimed ? `Участок ${index + 1}, накоплено ${pending}` : `Свободный участок ${index + 1}, страж ${guardName}`}
+                >
+                  <span className="territory-node__pin" aria-hidden />
+                  <span className="territory-node__icon">{state.claimed ? activeType.resIcon : '⚔️'}</span>
+                  <span className="territory-node__num">#{index + 1}</span>
+                  {state.claimed && (
+                    <span className="territory-node__fill" style={{ height: `${fill}%` }} aria-hidden />
+                  )}
+                  {state.claimed && pending > 0 && (
+                    <span className="territory-node__badge">{fmt(pending)}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {selected && (
+            <div className="territory-slot-panel" style={{ '--ter-color': activeType.color }}>
+              <div className="territory-slot-panel__head">
+                <h4 className="territory-slot-panel__title">
+                  {activeType.short} #{selected.index + 1}
+                </h4>
+                <button type="button" className="territory-slot-panel__close" onClick={() => setSelectedKey(null)} aria-label="Закрыть">×</button>
+              </div>
+              {selected.state.claimed ? (
+                <>
+                  <p className="territory-slot-panel__rate">
+                    Доход: <b>+{activeType.rate}/ч</b>
+                    {autoPct > 0 && <span className="territory-slot-panel__auto"> · автосбор {autoPct}%</span>}
+                  </p>
+                  <TerritoryTimer claimedAt={selected.state.claimedAt} rate={activeType.rate} bonusMult={bonusMult} />
+                  <p className="territory-slot-panel__bonus-hint">Ручной сбор: +{manualBonusPct}% к накопленному</p>
+                  <div className="territory-slot-panel__actions">
+                    <button
+                      type="button"
+                      className="btn-tiny territory-slot-panel__collect"
+                      disabled={territoryPendingAmount(selected.state, activeType.rate, bonusMult) <= 0}
+                      onClick={() => onCollect(selected.key)}
+                    >
+                      ⛏️ Собрать +{manualBonusPct}%
+                    </button>
+                    <button type="button" className="btn-tiny territory-slot-panel__release" onClick={() => { onRelease(selected.key); setSelectedKey(null); }}>
+                      Покинуть
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="territory-slot-panel__guard">Страж: <b>{selected.guardName}</b></p>
+                  <p className="territory-slot-panel__hp">HP стража: ~{fmt(selected.guardHp)}</p>
+                  <p className="territory-slot-panel__hint">Победи стража отрядом из вкладки «Герои»</p>
+                  <button
+                    type="button"
+                    className="btn-tiny territory-slot-panel__attack"
+                    disabled={attackBusy}
+                    onClick={() => onAttack(selected.key, activeType.id, selected.index)}
+                  >
+                    {attackBusy ? '⚔️ Бой…' : '⚔️ Атаковать'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {canExpand && (
+            <button
+              type="button"
+              className="territory-expand-btn"
+              disabled={(resources.gold || 0) < expandCost}
+              onClick={() => onExpand(activeType.id)}
+            >
+              ➕ Открыть участок #{slotCount + 1} — 🪙 {fmt(expandCost)}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -5793,6 +6252,22 @@ function GuildTab({ userId, heroes, battleTeam, onUserUpdate, treasury, resource
 }
 
 
+function preloadImage(src) {
+  if (!src || typeof src !== 'string') return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+}
+
+function extractBackgroundUrls(style) {
+  const raw = style?.backgroundImage || '';
+  if (!raw || typeof raw !== 'string') return [];
+  const matches = raw.match(/url\(['"]?([^'")]+)['"]?\)/g) || [];
+  return matches
+    .map((m) => m.replace(/^url\(['"]?/, '').replace(/['"]?\)$/, ''))
+    .filter(Boolean);
+}
+
 function App() {
   const [user, setUser]             = useState(null);
   const [avatarRevision, setAvatarRevision] = useState(0);
@@ -5810,6 +6285,8 @@ function App() {
   const [battleReward, setBattleReward] = useState(null);
   const [battleIsNewFloor, setBattleIsNewFloor] = useState(false);
   const [pvpOutcome, setPvpOutcome] = useState(null);
+  const [battleCombatReport, setBattleCombatReport] = useState(null);
+  const [battleTeamSnapshot, setBattleTeamSnapshot] = useState(null);
   const [soonModal, setSoonModal] = useState(null);
   const [showMail, setShowMail] = useState(false);
   const [wavesResult,  setWavesResult]  = useState(null);
@@ -5834,13 +6311,7 @@ function App() {
       return cached ? JSON.parse(cached) : null;
     } catch { return null; }
   });
-  const [activeSquad, setActiveSquadRaw] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('eradon_squad'));
-      if (Array.isArray(saved) && saved.length === 3) return saved;
-    } catch {}
-    return [null, null, null];
-  });
+  const [activeSquad, setActiveSquadRaw] = useState(() => loadSquadFromStorage(getUserId()));
   const clientUserId = useMemo(() => getUserId(), []);
   const teamSaveBusyRef = useRef(false);
 
@@ -5883,7 +6354,7 @@ function App() {
         nextTeam = [...current, heroUid];
       }
       const squad = squadFromBattleTeam(nextTeam);
-      localStorage.setItem('eradon_squad', JSON.stringify(squad));
+      saveSquadToStorage(user?.id ?? clientUserId, squad);
       persistBattleTeam(nextTeam).then((ok) => {
         if (!ok) {
           setActiveSquadRaw((latest) => {
@@ -5902,9 +6373,13 @@ function App() {
   const [mapBattleResult, setMapBattleResult] = useState(null);
   const [mapBattleMeta, setMapBattleMeta] = useState(null);
   const [mapContext,      setMapContext]       = useState(null); // { worldIdx, stageIdx }
+  const [territoryBattleResult, setTerritoryBattleResult] = useState(null);
+  const [territoryBattleMeta, setTerritoryBattleMeta] = useState(null);
+  const [territoryAttackBusy, setTerritoryAttackBusy] = useState(false);
   const [shardResult,     setShardResult]      = useState(null);
   const [battleMode,      setBattleMode]       = useState('monsters');
   const [towerResult,     setTowerResult]      = useState(null);
+  const [towerFightError, setTowerFightError]  = useState(null);
   // ---------- Витрина замка ----------
   const [displaySlots, setDisplaySlots] = useState({});
   const [expedition, setExpedition] = useState({ active: false, readyAt: null, ready: false });
@@ -5959,6 +6434,30 @@ function App() {
     setOnboardingStep(next);
   }, [onboardingStep, finishOnboarding, navigateTo, navigate, activeTab]);
 
+  useEffect(() => {
+    const critical = [];
+    const avatarTid = resolveLordAvatarTemplateId(user, user?.heroes || []);
+    if (avatarTid) {
+      critical.push(heroCardThumbSrc(avatarTid));
+      critical.push(heroCodexPortraitSrc(avatarTid));
+    }
+    const teamHeroes = (user?.heroes || []).filter((h) => battleTeam.includes(h.uid)).slice(0, 3);
+    for (const hero of teamHeroes) {
+      critical.push(heroCardThumbSrc(hero.templateId));
+      critical.push(HERO_LOCAL[hero.templateId]?.battleStance || null);
+    }
+    const tabStyle = sceneBackgroundStyle(activeTab);
+    critical.push(...extractBackgroundUrls(tabStyle));
+    critical.push(
+      '/images/ui/res/res-gold.webp',
+      '/images/ui/res/res-wood.webp',
+      '/images/ui/res/res-stone.webp',
+      '/images/ui/res/res-crystal.webp',
+    );
+    const unique = [...new Set(critical.filter(Boolean))];
+    unique.slice(0, 16).forEach(preloadImage);
+  }, [activeTab, battleTeam, user]);
+
   const handleOnboardingSkip = useCallback(() => {
     finishOnboarding();
   }, [finishOnboarding]);
@@ -5974,13 +6473,37 @@ function App() {
     return computeProgressGoals({ user, activeSquad });
   }, [user, activeSquad]);
 
+  const loadGameConfig = useCallback(async (configVersion) => {
+    try {
+      const cachedVer = configVersion || sessionStorage.getItem('aob_config_version');
+      const q = cachedVer ? `?v=${encodeURIComponent(cachedVer)}` : '';
+      const data = await api(`/api/game-config${q}`);
+      if (data.notModified) return;
+      if (data.craftConfig) {
+        setCraftConfig(data.craftConfig);
+        try { sessionStorage.setItem('aob_craft_config', JSON.stringify(data.craftConfig)); } catch { /* ignore */ }
+      }
+      if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
+      if (data.version) {
+        try { sessionStorage.setItem('aob_config_version', data.version); } catch { /* ignore */ }
+      }
+    } catch { /* ignore — local fallbacks remain */ }
+  }, []);
+
   const loadUser = useCallback(async () => {
     try {
       const ref = getReferralFromStartParam();
       const initData = getTelegramInitData();
       const tgProfile = getTelegramProfile();
-      const data = await api('/api/init', { userId: clientUserId, profile: tgProfile, ref, initData });
+      const data = await api('/api/init', {
+        userId: clientUserId,
+        profile: tgProfile,
+        ref,
+        initData,
+        guestSecret: getGuestSecret(),
+      });
       if (data.sessionToken) setSessionToken(data.sessionToken);
+      if (data.guestSecret) setGuestSecret(data.guestSecret);
       if (data.user?.id) setCanonicalUserId(data.user.id);
       setUser(data.user);
       if (data.user?.expedition) {
@@ -5991,20 +6514,21 @@ function App() {
           ready: !!exp.ready,
         });
       }
-      if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
-      if (data.craftConfig) {
-        setCraftConfig(data.craftConfig);
-        try { sessionStorage.setItem('aob_craft_config', JSON.stringify(data.craftConfig)); } catch { /* ignore */ }
-      }
       if (data.starterPulls) setStarterPulls(data.starterPulls);
       if (data.offline) setOfflineIncome(data.offline);
       if (data.user && canShowDailyLogin(data.user) && !data.starterPulls) {
         setShowDaily(true);
       }
+      const scheduleConfig = () => loadGameConfig(data.configVersion);
+      if (typeof requestIdleCallback !== 'undefined') {
+        requestIdleCallback(scheduleConfig, { timeout: 3000 });
+      } else {
+        setTimeout(scheduleConfig, 200);
+      }
     } catch (e) {
       reportError(e);
     }
-  }, [clientUserId, reportError]);
+  }, [clientUserId, reportError, loadGameConfig]);
 
   const withUserRetry = useCallback(async (fn) => {
     try {
@@ -6031,7 +6555,7 @@ function App() {
       return;
     }
     if (starterPulls || offlineIncome || showDaily) return;
-    if (battleResult || wavesResult || towerResult || mapBattleResult) return;
+    if (battleResult || wavesResult || towerResult || mapBattleResult || territoryBattleResult) return;
 
     if (!onboardingStartedRef.current) {
       onboardingStartedRef.current = true;
@@ -6049,6 +6573,7 @@ function App() {
     wavesResult,
     towerResult,
     mapBattleResult,
+    territoryBattleResult,
   ]);
 
   const heroSquadKey = useMemo(() => {
@@ -6080,7 +6605,7 @@ function App() {
       const next = squadFromBattleTeam(nextTeam);
       const same = prev.length === 3 && prev.every((uid, i) => uid === next[i]);
       if (same) return prev;
-      localStorage.setItem('eradon_squad', JSON.stringify(next));
+      saveSquadToStorage(user.id, next);
       return next;
     });
   }, [heroSquadKey]);
@@ -6251,12 +6776,44 @@ function App() {
   }, [displayResources]);
 
   async function claimQuest(questId) {
+    if (claimingQuestId) return;
     setClaimingQuestId(questId);
     try {
       const data = await api('/api/quests/claim', { userId, questId });
       setUser(data.user);
+      setError('');
     } catch (e) {
-      setError(normalizeAppError(e));
+      const msg = normalizeAppError(e);
+      if (msg.toLowerCase().includes('награда уже получена')) {
+        // Сервер уже засчитал награду — сразу отражаем это в UI.
+        setUser((prev) => {
+          if (!prev?.dailyQuests) return prev;
+          return {
+            ...prev,
+            dailyQuests: prev.dailyQuests.map((q) => (
+              q.id === questId ? { ...q, claimed: true, claimable: false } : q
+            )),
+          };
+        });
+        // Если ответ пришёл после повторного клика/задержки сети, просто синхронизируем локальный state.
+        try {
+          const fresh = await api(`/api/user/${userId}`);
+          if (fresh?.user) {
+            setUser(fresh.user);
+            setError('');
+            return;
+          }
+        } catch {
+          // Если синхронизация не удалась — покажем исходную ошибку.
+        }
+        setError('');
+        return;
+      }
+      if (msg.toLowerCase().includes('слишком много запросов') || msg.toLowerCase().includes('too many')) {
+        setError('Слишком много запросов. Подожди 2-3 секунды и попробуй снова.');
+        return;
+      }
+      setError(msg);
     } finally {
       setClaimingQuestId(null);
     }
@@ -6343,6 +6900,8 @@ function App() {
       setBattleReward(data.reward || null);
       setBattleIsNewFloor(!!data.isNewFloor);
       setPvpOutcome(null);
+      setBattleCombatReport(data.combatReport || null);
+      setBattleTeamSnapshot(data.teamSnapshot || null);
       setOpponentName('');
     } catch (e) { setError(normalizeAppError(e)); }
     finally { setFightBusy(false); }
@@ -6363,6 +6922,8 @@ function App() {
       setBattleIsNewFloor(false);
       setBattleChestDrop(null);
       setBattleBossChestDrop(null);
+      setBattleCombatReport(data.combatReport || null);
+      setBattleTeamSnapshot(data.teamSnapshot || null);
       setOpponentName(data.opponentName);
     } catch (e) { setError(normalizeAppError(e)); }
     finally { setFightBusy(false); }
@@ -6426,7 +6987,7 @@ function App() {
     );
   }
 
-  const inBattle = !!(battleResult || wavesResult || towerResult || mapBattleResult);
+  const inBattle = !!(battleResult || wavesResult || towerResult || mapBattleResult || territoryBattleResult);
   const sceneKey = (() => {
     if (activeTab === 'castle' && castleSubView) {
       const castleScenes = { altar: 'altar', forge: 'forge', upgrades: 'upgrades', display: 'display', institute: 'institute' };
@@ -6448,6 +7009,7 @@ function App() {
     activeTab === 'heroes' && 'content-area--heroes',
     activeTab === 'castle' && castleSubView === 'altar' && 'content-area--altar',
     activeTab === 'backpack' && 'content-area--backpack',
+    activeTab === 'mines' && 'content-area--mines',
     activeTab === 'chest' && 'content-area--chest',
     inBattle && 'content-area--battle',
     activeTab === 'battle' && !inBattle && 'content-area--arena-lobby',
@@ -6492,30 +7054,78 @@ function App() {
     if (fightBusy) return;
     if (!battleTeam.length) { setError('Собери боевой отряд во вкладке «Герои»'); return; }
     if (!battleId) { setError('Подождите загрузку противника и попробуйте снова'); return; }
+    setTowerFightError(null);
     setFightBusy(true);
     try {
       const data = await api('/api/tower/fight', { userId, floor, focusTargetName, battleId });
       setUser(data.user);
       setTowerResult(data);
-    } catch (e) { setError(normalizeAppError(e)); }
+      setTowerFightError(null);
+    } catch (e) {
+      if (e?.code === 'BATTLE_SESSION_INVALID' || e?.code === 'BATTLE_SESSION_EXPIRED') {
+        setTowerFightError({ code: e.code, message: e.message, meta: e.meta || null });
+        return;
+      }
+      setError(normalizeAppError(e));
+    }
     finally { setFightBusy(false); }
   }
-  function resetTowerResult() { setTowerResult(null); }
+  function resetTowerResult() {
+    setTowerResult(null);
+    setTowerFightError(null);
+  }
 
-  // ── Шахты ──
+  // ── Территория ──
   async function territoryAttack(slotKey, resType, slotIndex) {
+    if (territoryAttackBusy) return;
     if (!battleTeam.length) { setError('Собери боевой отряд во вкладке «Герои»'); return; }
+    setTerritoryAttackBusy(true);
+    setError('');
     try {
       const data = await api('/api/territory/attack', { userId, slotKey, resType, slotIndex });
       setUser(data.user);
-    } catch(e) { setError(normalizeAppError(e)); }
+      setTerritoryBattleResult(data.result);
+      setTerritoryBattleMeta(data.battleMeta || { mode: 'territory', resType, slotIndex, captured: data.captured });
+    } catch (e) { setError(normalizeAppError(e)); }
+    finally { setTerritoryAttackBusy(false); }
+  }
+
+  function resetTerritoryBattle() {
+    setTerritoryBattleResult(null);
+    setTerritoryBattleMeta(null);
   }
 
   async function territoryCollect(slotKey) {
     try {
       const data = await api('/api/territory/collect', { userId, slotKey });
       setUser(data.user);
-    } catch(e) { setError(normalizeAppError(e)); }
+    } catch (e) { setError(normalizeAppError(e)); }
+  }
+
+  async function territoryCollectAll() {
+    try {
+      const data = await api('/api/territory/collect-all', { userId });
+      setUser(data.user);
+    } catch (e) {
+      const isMissingRoute = e?.status === 404
+        && (e?.message?.includes('collect-all') || e?.meta?.error === 'API route not found');
+      if (isMissingRoute && user?.territory) {
+        const keys = Object.entries(user.territory)
+          .filter(([, slot]) => slot?.claimed)
+          .map(([key]) => key);
+        for (const key of keys) {
+          try {
+            const data = await api('/api/territory/collect', { userId, slotKey: key });
+            setUser(data.user);
+          } catch (inner) {
+            setError(normalizeAppError(inner));
+            return;
+          }
+        }
+        return;
+      }
+      setError(normalizeAppError(e));
+    }
   }
 
   async function territoryRelease(slotKey) {
@@ -6631,11 +7241,14 @@ function App() {
         userId={userId}
         solana={user.solana}
         onUserUpdate={setUser}
+        power={user.power}
+        vip={user.vip}
+        vipNotify={canShowDailyLogin(user) && !user.dailyClaimedToday}
       />
     );
   } else if (activeTab === 'castle') {
     const constructionDiscount = user.research?.construction ? user.research.construction * 0.05 : 0;
-    const castleRoomBg = (key) => CASTLE_ROOMS.find((r) => r.key === key)?.bg || '/images/backgrounds/home-hub-bg.png';
+    const castleRoomBg = (key) => CASTLE_ROOMS.find((r) => r.key === key)?.bg || uiAsset('/images/backgrounds/home-hub-bg.png');
     const backToHub = () => setCastleSubView(null);
 
     if (castleSubView === 'altar') {
@@ -6782,6 +7395,8 @@ function App() {
         battleReward={battleReward}
         battleIsNewFloor={battleIsNewFloor}
         pvpOutcome={pvpOutcome}
+        battleCombatReport={battleCombatReport}
+        battleTeamSnapshot={battleTeamSnapshot}
         wavesResult={wavesResult}
         opponentName={opponentName}
         onResetResult={() => {
@@ -6792,6 +7407,8 @@ function App() {
           setBattleReward(null);
           setBattleIsNewFloor(false);
           setPvpOutcome(null);
+          setBattleCombatReport(null);
+          setBattleTeamSnapshot(null);
         }}
         onResetWaves={() => setWavesResult(null)}
         arenaEnergy={user.arenaEnergy}
@@ -6810,6 +7427,8 @@ function App() {
         onTowerFight={handleTowerFight}
         towerResult={towerResult}
         onResetTowerResult={resetTowerResult}
+        towerFightError={towerFightError}
+        onClearTowerFightError={() => setTowerFightError(null)}
         battleMode={battleMode}
         onBattleModeChange={setBattleMode}
         fightBusy={fightBusy}
@@ -6817,18 +7436,22 @@ function App() {
     );
   } else if (activeTab === 'expertise') {
     content = (
-      <ExpertiseTab
-        userId={userId}
-        onUserUpdate={setUser}
-      />
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyExpertiseTab
+          userId={userId}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
     );
   } else if (activeTab === 'wallet') {
     content = (
-      <WalletTab
-        userId={userId}
-        solana={user.solana}
-        onUserUpdate={setUser}
-      />
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyWalletTab
+          userId={userId}
+          solana={user.solana}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
     );
   } else if (activeTab === 'profile') {
     content = (
@@ -6918,9 +7541,39 @@ function App() {
       </Suspense>
     );
   } else if (activeTab === 'mines') {
-    content = <TerritoryTab territory={user.territory} territorySlots={user.territorySlots}
-                onAttack={territoryAttack} onCollect={territoryCollect} onRelease={territoryRelease}
-                onExpand={territoryExpand} resources={displayResources} />;
+    content = territoryBattleResult ? (
+      <BattleAnimationView
+        battleResult={territoryBattleResult}
+        battleMeta={territoryBattleMeta}
+        onDone={resetTerritoryBattle}
+        onBackToArena={resetTerritoryBattle}
+        backLabel="Вернуться к территории"
+        outcomeContext={{
+          mode: 'territory',
+          resType: territoryBattleMeta?.resType,
+          guardName: territoryBattleMeta?.guardName,
+          captured: territoryBattleMeta?.captured,
+          lordXp: territoryBattleResult?.winner === 'A' ? 20 : 0,
+          heroDust: territoryBattleResult?.winner === 'A' ? 2 : 0,
+        }}
+      />
+    ) : (
+      <TerritoryTab
+        territory={user.territory}
+        territorySlots={user.territorySlots}
+        territoryStats={user.territoryStats}
+        castleLevel={user.castleLevel}
+        onAttack={territoryAttack}
+        onCollect={territoryCollect}
+        onCollectAll={territoryCollectAll}
+        onRelease={territoryRelease}
+        onExpand={territoryExpand}
+        resources={displayResources}
+        lordLevel={lord.level}
+        bonusMult={territoryBonusMultClient(user)}
+        attackBusy={territoryAttackBusy}
+      />
+    );
   } else if (activeTab === 'guild') {
     content = (
       <GuildTab
@@ -6946,7 +7599,7 @@ function App() {
   return (
     <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
       <div
-        className={`scene-bg ${activeTab === 'home' ? 'scene-bg--hidden' : ''}`}
+        className={`scene-bg scene-${sceneKey} ${activeTab === 'home' ? 'scene-bg--hidden' : ''}`}
         style={activeTab === 'home' ? undefined : sceneBackgroundStyle(sceneKey)}
       >
         <Embers key={sceneKey} variant={scene.variant} count={isMobileClient() ? Math.min(scene.count, 8) : scene.count} />
@@ -7032,11 +7685,13 @@ function App() {
       />
 
       {showOnboarding && (
-        <OnboardingGuide
-          step={onboardingStep}
-          onNext={handleOnboardingNext}
-          onSkip={handleOnboardingSkip}
-        />
+        <Suspense fallback={null}>
+          <LazyOnboardingGuide
+            step={onboardingStep}
+            onNext={handleOnboardingNext}
+            onSkip={handleOnboardingSkip}
+          />
+        </Suspense>
       )}
     </div>
   );

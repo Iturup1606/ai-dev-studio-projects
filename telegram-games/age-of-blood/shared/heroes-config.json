@@ -1,11 +1,11 @@
 {
-  "version": 8,
+  "version": 11,
   "heroes": [
     {
       "heroId": "bloodline_militia_spearman",
       "name": "Bloodline Militia Spearman",
-      "portrait": "/images/heroes/bloodline_militia_spearman.png",
-      "battleSide": "/images/heroes/bloodline_militia_spearman.png",
+      "portrait": "/images/heroes/bloodline_militia_spearman.webp",
+      "battleSide": "/images/heroes/battle-stance/bloodline_militia_spearman.webp",
       "class": "танк",
       "rarity": "common",
       "stats": {
@@ -75,8 +75,8 @@
     {
       "heroId": "ash_village_archer",
       "name": "Ash Village Archer",
-      "portrait": "/images/heroes/ash_village_archer.png",
-      "battleSide": "/images/heroes/ash_village_archer.png",
+      "portrait": "/images/heroes/ash_village_archer.webp",
+      "battleSide": "/images/heroes/battle-stance/ash_village_archer.webp",
       "class": "лучник",
       "rarity": "common",
       "stats": {
@@ -146,8 +146,8 @@
     {
       "heroId": "candle_acolyte",
       "name": "Candle Acolyte",
-      "portrait": "/images/heroes/candle_acolyte.png",
-      "battleSide": "/images/heroes/candle_acolyte.png",
+      "portrait": "/images/heroes/candle_acolyte.webp",
+      "battleSide": "/images/heroes/battle-stance/candle_acolyte.webp",
       "class": "универсал",
       "rarity": "common",
       "stats": {
@@ -217,8 +217,8 @@
     {
       "heroId": "graveyard_brawler",
       "name": "Graveyard Brawler",
-      "portrait": "/images/heroes/graveyard_brawler.png",
-      "battleSide": "/images/heroes/graveyard_brawler.png",
+      "portrait": "/images/heroes/graveyard_brawler.webp",
+      "battleSide": "/images/heroes/battle-stance/graveyard_brawler.webp",
       "class": "атакер",
       "rarity": "common",
       "stats": {
@@ -288,8 +288,8 @@
     {
       "heroId": "rust_guard_recruit",
       "name": "Rust Guard Recruit",
-      "portrait": "/images/heroes/rust_guard_recruit.png",
-      "battleSide": "/images/heroes/rust_guard_recruit.png",
+      "portrait": "/images/heroes/rust_guard_recruit.webp",
+      "battleSide": "/images/heroes/battle-stance/rust_guard_recruit.webp",
       "class": "танк",
       "rarity": "common",
       "stats": {
@@ -359,8 +359,8 @@
     {
       "heroId": "iron_chapel_guard",
       "name": "Iron Chapel Guard",
-      "portrait": "/images/heroes/iron_chapel_guard.png",
-      "battleSide": "/images/heroes/iron_chapel_guard.png",
+      "portrait": "/images/heroes/iron_chapel_guard.webp",
+      "battleSide": "/images/heroes/battle-stance/iron_chapel_guard.webp",
       "class": "танк",
       "rarity": "uncommon",
       "stats": {
@@ -430,8 +430,8 @@
     {
       "heroId": "blackwood_crossbowman",
       "name": "Blackwood Crossbowman",
-      "portrait": "/images/heroes/blackwood_crossbowman.png",
-      "battleSide": "/images/heroes/blackwood_crossbowman.png",
+      "portrait": "/images/heroes/blackwood_crossbowman.webp",
+      "battleSide": "/images/heroes/battle-stance/blackwood_crossbowman.webp",
       "class": "лучник",
       "rarity": "uncommon",
       "stats": {
@@ -501,8 +501,8 @@
     {
       "heroId": "blood_candle_sister",
       "name": "Blood Candle Sister",
-      "portrait": "/images/heroes/blood_candle_sister.png",
-      "battleSide": "/images/heroes/blood_candle_sister.png",
+      "portrait": "/images/heroes/blood_candle_sister.webp",
+      "battleSide": "/images/heroes/battle-stance/blood_candle_sister.webp",
       "class": "универсал",
       "rarity": "uncommon",
       "stats": {
@@ -572,8 +572,8 @@
     {
       "heroId": "grave_mist_adept",
       "name": "Grave Mist Adept",
-      "portrait": "/images/heroes/grave_mist_adept.png",
-      "battleSide": "/images/heroes/grave_mist_adept.png",
+      "portrait": "/images/heroes/grave_mist_adept.webp",
+      "battleSide": "/images/heroes/battle-stance/grave_mist_adept.webp",
       "class": "маг",
       "rarity": "uncommon",
       "stats": {
@@ -643,8 +643,8 @@
     {
       "heroId": "alley_bloodknife",
       "name": "Alley Bloodknife",
-      "portrait": "/images/heroes/alley_bloodknife.png",
-      "battleSide": "/images/heroes/alley_bloodknife.png",
+      "portrait": "/images/heroes/alley_bloodknife.webp",
+      "battleSide": "/images/heroes/battle-stance/alley_bloodknife.webp",
       "class": "ассасин",
       "rarity": "uncommon",
       "stats": {
@@ -714,8 +714,8 @@
     {
       "heroId": "red_anvil_veteran",
       "name": "Red Anvil Veteran",
-      "portrait": "/images/heroes/red_anvil_veteran.png",
-      "battleSide": "/images/heroes/red_anvil_veteran.png",
+      "portrait": "/images/heroes/red_anvil_veteran.webp",
+      "battleSide": "/images/heroes/battle-stance/red_anvil_veteran.webp",
       "class": "атакер",
       "rarity": "uncommon",
       "stats": {
@@ -785,8 +785,8 @@
     {
       "heroId": "frost_guard_knight",
       "name": "Frost Guard Knight",
-      "portrait": "/images/heroes/frost_guard_knight.png",
-      "battleSide": "/images/heroes/frost_guard_knight.png",
+      "portrait": "/images/heroes/frost_guard_knight.webp",
+      "battleSide": "/images/heroes/battle-stance/frost_guard_knight.webp",
       "class": "танк",
       "rarity": "rare",
       "stats": {
@@ -867,8 +867,8 @@
     {
       "heroId": "ember_battle_priest",
       "name": "Ember Battle Priest",
-      "portrait": "/images/heroes/ember_battle_priest.png",
-      "battleSide": "/images/heroes/ember_battle_priest.png",
+      "portrait": "/images/heroes/ember_battle_priest.webp",
+      "battleSide": "/images/heroes/battle-stance/ember_battle_priest.webp",
       "class": "универсал",
       "rarity": "rare",
       "stats": {
@@ -949,8 +949,8 @@
     {
       "heroId": "crimson_rune_seer",
       "name": "Crimson Rune Seer",
-      "portrait": "/images/heroes/crimson_rune_seer.png",
-      "battleSide": "/images/heroes/crimson_rune_seer.png",
+      "portrait": "/images/heroes/crimson_rune_seer.webp",
+      "battleSide": "/images/heroes/battle-stance/crimson_rune_seer.webp",
       "class": "маг",
       "rarity": "rare",
       "stats": {
@@ -1031,8 +1031,8 @@
     {
       "heroId": "silver_fang_ranger",
       "name": "Silver Fang Ranger",
-      "portrait": "/images/heroes/silver_fang_ranger.png",
-      "battleSide": "/images/heroes/silver_fang_ranger.png",
+      "portrait": "/images/heroes/silver_fang_ranger.webp",
+      "battleSide": "/images/heroes/battle-stance/silver_fang_ranger.webp",
       "class": "лучник",
       "rarity": "rare",
       "stats": {
@@ -1113,8 +1113,8 @@
     {
       "heroId": "veilblade_duelist",
       "name": "Veilblade Duelist",
-      "portrait": "/images/heroes/veilblade_duelist.png",
-      "battleSide": "/images/heroes/veilblade_duelist.png",
+      "portrait": "/images/heroes/veilblade_duelist.webp",
+      "battleSide": "/images/heroes/battle-stance/veilblade_duelist.webp",
       "class": "ассасин",
       "rarity": "rare",
       "stats": {
@@ -1195,8 +1195,8 @@
     {
       "heroId": "dusk_lancer",
       "name": "Dusk Lancer",
-      "portrait": "/images/heroes/dusk_lancer.png",
-      "battleSide": "/images/heroes/dusk_lancer.png",
+      "portrait": "/images/heroes/dusk_lancer.webp",
+      "battleSide": "/images/heroes/battle-stance/dusk_lancer.webp",
       "class": "конница",
       "rarity": "rare",
       "stats": {
@@ -1277,8 +1277,8 @@
     {
       "heroId": "bone_choir_necromancer",
       "name": "Bone Choir Necromancer",
-      "portrait": "/images/heroes/bone_choir_necromancer.png",
-      "battleSide": "/images/heroes/bone_choir_necromancer.png",
+      "portrait": "/images/heroes/bone_choir_necromancer.webp",
+      "battleSide": "/images/heroes/battle-stance/bone_choir_necromancer.webp",
       "class": "маг",
       "rarity": "rare",
       "stats": {
@@ -1359,8 +1359,8 @@
     {
       "heroId": "cinder_axe_marauder",
       "name": "Cinder Axe Marauder",
-      "portrait": "/images/heroes/cinder_axe_marauder.png",
-      "battleSide": "/images/heroes/cinder_axe_marauder.png",
+      "portrait": "/images/heroes/cinder_axe_marauder.webp",
+      "battleSide": "/images/heroes/battle-stance/cinder_axe_marauder.webp",
       "class": "атакер",
       "rarity": "rare",
       "stats": {
@@ -1441,8 +1441,8 @@
     {
       "heroId": "pale_frost_shaman",
       "name": "Pale Frost Shaman",
-      "portrait": "/images/heroes/pale_frost_shaman.png",
-      "battleSide": "/images/heroes/pale_frost_shaman.png",
+      "portrait": "/images/heroes/pale_frost_shaman.webp",
+      "battleSide": "/images/heroes/battle-stance/pale_frost_shaman.webp",
       "class": "маг",
       "rarity": "rare",
       "stats": {
@@ -1523,8 +1523,8 @@
     {
       "heroId": "plague_hex_witch",
       "name": "Plague Hex Witch",
-      "portrait": "/images/heroes/plague_hex_witch.png",
-      "battleSide": "/images/heroes/plague_hex_witch.png",
+      "portrait": "/images/heroes/plague_hex_witch.webp",
+      "battleSide": "/images/heroes/battle-stance/plague_hex_witch.webp",
       "class": "маг",
       "rarity": "epic",
       "stats": {
@@ -1590,7 +1590,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -1605,8 +1605,8 @@
     {
       "heroId": "thunder_oath_rider",
       "name": "Thunder Oath Rider",
-      "portrait": "/images/heroes/thunder_oath_rider.png",
-      "battleSide": "/images/heroes/thunder_oath_rider.png",
+      "portrait": "/images/heroes/thunder_oath_rider.webp",
+      "battleSide": "/images/heroes/battle-stance/thunder_oath_rider.webp",
       "class": "конница",
       "rarity": "epic",
       "stats": {
@@ -1672,7 +1672,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "lightning",
       "base": {
@@ -1687,8 +1687,8 @@
     {
       "heroId": "sanguine_bulwark",
       "name": "Sanguine Bulwark",
-      "portrait": "/images/heroes/sanguine_bulwark.png",
-      "battleSide": "/images/heroes/sanguine_bulwark.png",
+      "portrait": "/images/heroes/sanguine_bulwark.webp",
+      "battleSide": "/images/heroes/battle-stance/sanguine_bulwark.webp",
       "class": "танк",
       "rarity": "epic",
       "stats": {
@@ -1754,7 +1754,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -1769,8 +1769,8 @@
     {
       "heroId": "crimson_veil_assassin",
       "name": "Crimson Veil Assassin",
-      "portrait": "/images/heroes/crimson_veil_assassin.png",
-      "battleSide": "/images/heroes/crimson_veil_assassin.png",
+      "portrait": "/images/heroes/crimson_veil_assassin.webp",
+      "battleSide": "/images/heroes/battle-stance/crimson_veil_assassin.webp",
       "class": "ассасин",
       "rarity": "epic",
       "stats": {
@@ -1836,7 +1836,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -1851,8 +1851,8 @@
     {
       "heroId": "bone_crown_herald",
       "name": "Bone Crown Herald",
-      "portrait": "/images/heroes/bone_crown_herald.png",
-      "battleSide": "/images/heroes/bone_crown_herald.png",
+      "portrait": "/images/heroes/bone_crown_herald.webp",
+      "battleSide": "/images/heroes/battle-stance/bone_crown_herald.webp",
       "class": "маг",
       "rarity": "epic",
       "stats": {
@@ -1918,7 +1918,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -1933,8 +1933,8 @@
     {
       "heroId": "red_grail_saint",
       "name": "Red Grail Saint",
-      "portrait": "/images/heroes/red_grail_saint.png",
-      "battleSide": "/images/heroes/red_grail_saint.png",
+      "portrait": "/images/heroes/red_grail_saint.webp",
+      "battleSide": "/images/heroes/battle-stance/red_grail_saint.webp",
       "class": "универсал",
       "rarity": "epic",
       "stats": {
@@ -2000,7 +2000,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2015,8 +2015,8 @@
     {
       "heroId": "ashchain_pyromancer",
       "name": "Ashchain Pyromancer",
-      "portrait": "/images/heroes/ashchain_pyromancer.png",
-      "battleSide": "/images/heroes/ashchain_pyromancer.png",
+      "portrait": "/images/heroes/ashchain_pyromancer.webp",
+      "battleSide": "/images/heroes/battle-stance/ashchain_pyromancer.webp",
       "class": "маг",
       "rarity": "epic",
       "stats": {
@@ -2082,7 +2082,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2097,8 +2097,8 @@
     {
       "heroId": "bloodtide_corsair",
       "name": "Bloodtide Corsair",
-      "portrait": "/images/heroes/bloodtide_corsair.png",
-      "battleSide": "/images/heroes/bloodtide_corsair.png",
+      "portrait": "/images/heroes/bloodtide_corsair.webp",
+      "battleSide": "/images/heroes/battle-stance/bloodtide_corsair.webp",
       "class": "атакер",
       "rarity": "epic",
       "stats": {
@@ -2164,7 +2164,7 @@
           "cooldown": 3
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2179,8 +2179,8 @@
     {
       "heroId": "crimson_totem_shaman",
       "name": "Crimson Totem Shaman",
-      "portrait": "/images/heroes/crimson_totem_shaman.png",
-      "battleSide": "/images/heroes/crimson_totem_shaman.png",
+      "portrait": "/images/heroes/crimson_totem_shaman.webp",
+      "battleSide": "/images/heroes/battle-stance/crimson_totem_shaman.webp",
       "class": "маг",
       "rarity": "epic",
       "stats": {
@@ -2246,7 +2246,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2261,8 +2261,8 @@
     {
       "heroId": "velvet_blood_oracle",
       "name": "Velvet Blood Oracle",
-      "portrait": "/images/heroes/velvet_blood_oracle.png",
-      "battleSide": "/images/heroes/velvet_blood_oracle.png",
+      "portrait": "/images/heroes/velvet_blood_oracle.webp",
+      "battleSide": "/images/heroes/battle-stance/velvet_blood_oracle.webp",
       "class": "маг",
       "rarity": "epic",
       "stats": {
@@ -2328,7 +2328,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2343,8 +2343,8 @@
     {
       "heroId": "mawborn_executioner",
       "name": "Mawborn Executioner",
-      "portrait": "/images/heroes/mawborn_executioner.png",
-      "battleSide": "/images/heroes/mawborn_executioner.png",
+      "portrait": "/images/heroes/mawborn_executioner.webp",
+      "battleSide": "/images/heroes/battle-stance/mawborn_executioner.webp",
       "class": "атакер",
       "rarity": "epic",
       "stats": {
@@ -2410,7 +2410,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2425,8 +2425,8 @@
     {
       "heroId": "icebound_siren",
       "name": "Icebound Siren",
-      "portrait": "/images/heroes/icebound_siren.png",
-      "battleSide": "/images/heroes/icebound_siren.png",
+      "portrait": "/images/heroes/icebound_siren.webp",
+      "battleSide": "/images/heroes/battle-stance/icebound_siren.webp",
       "class": "маг",
       "rarity": "epic",
       "stats": {
@@ -2492,7 +2492,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "ice",
       "base": {
@@ -2507,8 +2507,8 @@
     {
       "heroId": "infernal_war_god",
       "name": "Infernal War God",
-      "portrait": "/images/heroes/infernal_war_god.png",
-      "battleSide": "/images/heroes/infernal_war_god.png",
+      "portrait": "/images/heroes/infernal_war_god.webp",
+      "battleSide": "/images/heroes/battle-stance/infernal_war_god.webp",
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
@@ -2574,7 +2574,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2589,8 +2589,8 @@
     {
       "heroId": "moon_crown_valkyrie",
       "name": "Moon Crown Valkyrie",
-      "portrait": "/images/heroes/moon_crown_valkyrie.png",
-      "battleSide": "/images/heroes/moon_crown_valkyrie.png",
+      "portrait": "/images/heroes/moon_crown_valkyrie.webp",
+      "battleSide": "/images/heroes/battle-stance/moon_crown_valkyrie.webp",
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
@@ -2656,7 +2656,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -2671,8 +2671,8 @@
     {
       "heroId": "crimson_throne_queen",
       "name": "Crimson Throne Queen",
-      "portrait": "/images/heroes/crimson_throne_queen.png",
-      "battleSide": "/images/heroes/crimson_throne_queen.png",
+      "portrait": "/images/heroes/crimson_throne_queen.webp",
+      "battleSide": "/images/heroes/battle-stance/crimson_throne_queen.webp",
       "class": "маг",
       "rarity": "legendary",
       "stats": {
@@ -2738,7 +2738,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2753,8 +2753,8 @@
     {
       "heroId": "dragonblood_warden",
       "name": "Dragonblood Warden",
-      "portrait": "/images/heroes/dragonblood_warden.png",
-      "battleSide": "/images/heroes/dragonblood_warden.png",
+      "portrait": "/images/heroes/dragonblood_warden.webp",
+      "battleSide": "/images/heroes/battle-stance/dragonblood_warden.webp",
       "class": "танк",
       "rarity": "legendary",
       "stats": {
@@ -2820,7 +2820,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -2835,8 +2835,8 @@
     {
       "heroId": "grave_king_malachar",
       "name": "Grave King Malachar",
-      "portrait": "/images/heroes/grave_king_malachar.png",
-      "battleSide": "/images/heroes/grave_king_malachar.png",
+      "portrait": "/images/heroes/grave_king_malachar.webp",
+      "battleSide": "/images/heroes/battle-stance/grave_king_malachar.webp",
       "class": "маг",
       "rarity": "legendary",
       "stats": {
@@ -2902,7 +2902,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -2917,8 +2917,8 @@
     {
       "heroId": "seraph_of_judgment",
       "name": "Seraph of Judgment",
-      "portrait": "/images/heroes/seraph_of_judgment.png",
-      "battleSide": "/images/heroes/seraph_of_judgment.png",
+      "portrait": "/images/heroes/seraph_of_judgment.webp",
+      "battleSide": "/images/heroes/battle-stance/seraph_of_judgment.webp",
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
@@ -2984,7 +2984,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "lightning",
       "base": {
@@ -2999,8 +2999,8 @@
     {
       "heroId": "velvet_hellblade",
       "name": "Velvet Hellblade",
-      "portrait": "/images/heroes/velvet_hellblade.png",
-      "battleSide": "/images/heroes/velvet_hellblade.png",
+      "portrait": "/images/heroes/velvet_hellblade.webp",
+      "battleSide": "/images/heroes/battle-stance/velvet_hellblade.webp",
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
@@ -3066,7 +3066,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -3081,8 +3081,8 @@
     {
       "heroId": "blood_titan_arvok",
       "name": "Blood Titan Arvok",
-      "portrait": "/images/heroes/blood_titan_arvok.png",
-      "battleSide": "/images/heroes/blood_titan_arvok.png",
+      "portrait": "/images/heroes/blood_titan_arvok.webp",
+      "battleSide": "/images/heroes/battle-stance/blood_titan_arvok.webp",
       "class": "танк",
       "rarity": "legendary",
       "stats": {
@@ -3148,7 +3148,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -3163,8 +3163,8 @@
     {
       "heroId": "lord_veyr_the_crimson",
       "name": "Lord Veyr the Crimson",
-      "portrait": "/images/heroes/lord_veyr_the_crimson.png",
-      "battleSide": "/images/heroes/lord_veyr_the_crimson.png",
+      "portrait": "/images/heroes/lord_veyr_the_crimson.webp",
+      "battleSide": "/images/heroes/battle-stance/lord_veyr_the_crimson.webp",
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
@@ -3230,7 +3230,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -3245,8 +3245,8 @@
     {
       "heroId": "frostmourne_empress",
       "name": "Frostmourne Empress",
-      "portrait": "/images/heroes/frostmourne_empress.png",
-      "battleSide": "/images/heroes/frostmourne_empress.png",
+      "portrait": "/images/heroes/frostmourne_empress.webp",
+      "battleSide": "/images/heroes/battle-stance/frostmourne_empress.webp",
       "class": "маг",
       "rarity": "legendary",
       "stats": {
@@ -3312,7 +3312,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "ice",
       "base": {
@@ -3327,8 +3327,8 @@
     {
       "heroId": "bloodglass_chronomancer",
       "name": "Bloodglass Chronomancer",
-      "portrait": "/images/heroes/bloodglass_chronomancer.png",
-      "battleSide": "/images/heroes/bloodglass_chronomancer.png",
+      "portrait": "/images/heroes/bloodglass_chronomancer.webp",
+      "battleSide": "/images/heroes/battle-stance/bloodglass_chronomancer.webp",
       "class": "маг",
       "rarity": "legendary",
       "stats": {
@@ -3394,7 +3394,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -3409,8 +3409,8 @@
     {
       "heroId": "ashen_dragon_hunter",
       "name": "Ashen Dragon Hunter",
-      "portrait": "/images/heroes/ashen_dragon_hunter.png",
-      "battleSide": "/images/heroes/ashen_dragon_hunter.png",
+      "portrait": "/images/heroes/ashen_dragon_hunter.webp",
+      "battleSide": "/images/heroes/battle-stance/ashen_dragon_hunter.webp",
       "class": "лучник",
       "rarity": "legendary",
       "stats": {
@@ -3476,7 +3476,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -3491,8 +3491,8 @@
     {
       "heroId": "widow_matriarch",
       "name": "Widow Matriarch",
-      "portrait": "/images/heroes/widow_matriarch.png",
-      "battleSide": "/images/heroes/widow_matriarch.png",
+      "portrait": "/images/heroes/widow_matriarch.webp",
+      "battleSide": "/images/heroes/battle-stance/widow_matriarch.webp",
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
@@ -3558,7 +3558,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -3573,8 +3573,8 @@
     {
       "heroId": "ironblood_marshal",
       "name": "Ironblood Marshal",
-      "portrait": "/images/heroes/ironblood_marshal.png",
-      "battleSide": "/images/heroes/ironblood_marshal.png",
+      "portrait": "/images/heroes/ironblood_marshal.webp",
+      "battleSide": "/images/heroes/battle-stance/ironblood_marshal.webp",
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
@@ -3640,7 +3640,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "neutral",
       "base": {
@@ -3655,8 +3655,8 @@
     {
       "heroId": "ravager_king_tharn",
       "name": "Ravager King Tharn",
-      "portrait": "/images/heroes/ravager_king_tharn.png",
-      "battleSide": "/images/heroes/ravager_king_tharn.png",
+      "portrait": "/images/heroes/ravager_king_tharn.webp",
+      "battleSide": "/images/heroes/battle-stance/ravager_king_tharn.webp",
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
@@ -3722,7 +3722,7 @@
           "cooldown": 4
         }
       ],
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 5,
       "backendElement": "fire",
       "base": {
@@ -3737,8 +3737,8 @@
     {
       "heroId": "chronarch_of_the_void",
       "name": "Chronarch of the Void",
-      "portrait": "/images/heroes/chronarch_of_the_void.png",
-      "battleSide": "/images/heroes/chronarch_of_the_void.png",
+      "portrait": "/images/heroes/chronarch_of_the_void.webp",
+      "battleSide": "/images/heroes/battle-stance/chronarch_of_the_void.webp",
       "class": "маг",
       "rarity": "mythic",
       "stats": {
@@ -3808,7 +3808,7 @@
         "name": "Void Clock",
         "desc": "Once per battle, prevents one ally from dying and delays their next turn."
       },
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 6,
       "backendElement": "neutral",
       "base": {
@@ -3823,8 +3823,8 @@
     {
       "heroId": "first_blood_matriarch",
       "name": "First Blood Matriarch",
-      "portrait": "/images/heroes/first_blood_matriarch.png",
-      "battleSide": "/images/heroes/first_blood_matriarch.png",
+      "portrait": "/images/heroes/first_blood_matriarch.webp",
+      "battleSide": "/images/heroes/battle-stance/first_blood_matriarch.webp",
       "class": "маг",
       "rarity": "mythic",
       "stats": {
@@ -3894,7 +3894,7 @@
         "name": "First Vein",
         "desc": "Every marked enemy increases her ATK slightly, but the bonus resets when she is controlled."
       },
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 6,
       "backendElement": "fire",
       "base": {
@@ -3909,8 +3909,8 @@
     {
       "heroId": "abyssal_crown_leviathan",
       "name": "Abyssal Crown Leviathan",
-      "portrait": "/images/heroes/abyssal_crown_leviathan.png",
-      "battleSide": "/images/heroes/abyssal_crown_leviathan.png",
+      "portrait": "/images/heroes/abyssal_crown_leviathan.webp",
+      "battleSide": "/images/heroes/battle-stance/abyssal_crown_leviathan.webp",
       "class": "танк",
       "rarity": "mythic",
       "stats": {
@@ -3980,7 +3980,7 @@
         "name": "Abyssal Dominion",
         "desc": "When he drops below 50% HP, he gains a large shield and taunts enemies for 1 turn."
       },
-      "maxStars": 5,
+      "maxStars": 10,
       "tier": 6,
       "backendElement": "ice",
       "base": {

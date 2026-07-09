@@ -11,6 +11,7 @@ const PUBLIC_API_PATHS = new Set([
   '/api/health',
   '/health',
   '/api/init',
+  '/api/game-config',
   '/api/solana/config',
   '/api/solana/health',
   '/api/equipment/catalog',
@@ -48,17 +49,12 @@ function resolveAuthUserId(req) {
   if (token) {
     const uid = verifySession(token);
     if (uid) return { userId: uid, source: 'session' };
+    // Токен передан, но невалиден / истёк — не доверяем userId из body
+    return null;
   }
 
-  if (ALLOW_GUEST && req.body?.userId) {
-    return { userId: String(req.body.userId), source: 'guest' };
-  }
-
-  const guestParam = guestIdFromRequest(req);
-  if (guestParam) {
-    return { userId: guestParam, source: 'guest' };
-  }
-
+  // Без сессии доступ только к PUBLIC_API_PATHS (см. authMiddleware).
+  // /api/init выдаёт sessionToken; подмена userId без токена запрещена.
   return null;
 }
 

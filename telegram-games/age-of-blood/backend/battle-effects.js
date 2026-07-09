@@ -78,21 +78,21 @@ const SKILL_OVERRIDES = {
   'Молния Смерти': { groundFx: 'lightning', status: 'stun', duration: 1 },
 };
 
-const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод/i;
-const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла/i;
-const POISON_RE = /яд|отрав|зелье/i;
-const LIGHTNING_RE = /молн|гром|шторм|торнадо|гроз|элект/i;
-const HEAL_RE = /исцел|живая вода|лечит|восстан|благослов/i;
-const HOLY_RE = /свет|луч|ореол|небесн|священ|божеств/i;
-const SHIELD_RE = /щит|барьер|стena|панцир|оплот|наковальн/i;
-const STUN_RE = /оглуш|обездвиж|сбивает|замороз.*ход|пропуск/i;
-const SILENCE_RE = /молчан|немот|запрет.*маг|блок.*скил/i;
-const DARK_RE = /тьм|проклят|бездн|сглаз|ночь|тенев|поглощ/i;
-const BUFF_RE = /клич|ярость|прилив|усил|бафф|\+.*%/i;
-const WIND_RE = /ветер|ураган|вихр|порыв/i;
-const EARTH_RE = /камен|земл|скал|обвал/i;
-const ARCANE_RE = /аркан|магич|чар|звёзд|звезд/i;
-const PHYSICAL_RE = /удар|клинок|меч|рассеч|кровав|молот|копь/i;
+const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод|ice|frost|glaci|tundra|winter|hail|chill|shatter/i;
+const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла|fire|ember|cinder|infernal|molten|pyre|scorch|hell/i;
+const POISON_RE = /яд|отрав|зелье|poison|venom|plague|rot|toxic|miasma|hex/i;
+const LIGHTNING_RE = /молн|гром|шторм|торнадо|гроз|элект|storm|thunder|lightning|volt|spark|chain/i;
+const HEAL_RE = /исцел|живая вода|лечит|восстан|благослов|heal|blessing|gift|ward|saint|restor/i;
+const HOLY_RE = /свет|луч|ореол|небесн|священ|божеств|holy|seraph|celestial|judgment|saint|lunar|moon/i;
+const SHIELD_RE = /щит|барьер|стena|панцир|оплот|наковальн|guard|wall|armor|barrier|bulwark|bastion/i;
+const STUN_RE = /оглуш|обездвиж|сбивает|замороз.*ход|пропуск|bind|snare|stun|collapse|fracture/i;
+const SILENCE_RE = /молчан|немот|запрет.*маг|блок.*скил|silence|hex|curse/i;
+const DARK_RE = /тьм|проклят|бездн|сглаз|ночь|тенев|поглощ|void|abyss|blood|grave|crypt|widow|hellblade/i;
+const BUFF_RE = /клич|ярость|прилив|усил|бафф|\+.*%|focus|tempo|fury|surge|march|banner/i;
+const WIND_RE = /ветер|ураган|вихр|порыв|wind|gale|gust|volley/i;
+const EARTH_RE = /камен|земл|скал|обвал|quake|stone|titan|crush|rupture/i;
+const ARCANE_RE = /аркан|магич|чар|звёзд|звезд|arcane|rune|oracle|chrono|time|glass/i;
+const PHYSICAL_RE = /удар|клинок|меч|рассеч|кровав|молот|копь|strike|slash|cleaver|blade|thrust|charge|duel|execution/i;
 
 function inferFromName(skillName) {
   if (!skillName) return null;

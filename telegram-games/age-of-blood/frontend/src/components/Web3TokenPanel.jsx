@@ -11,6 +11,7 @@ import './Web3TokenPanel.css';
 export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded = false }) {
   const {
     config,
+    health,
     loading,
     busy,
     error,
@@ -52,12 +53,20 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   }
 
   if (!config?.enabled) {
+    const reason = config?.availability?.reason || health?.reason;
+    const hint = config?.availability?.hint || health?.hint;
     return (
       <section className="web3-panel">
         <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
         <p className="web3-panel__hint">
           Solana-токен ещё не настроен на сервере.
         </p>
+        {reason && (
+          <p className="web3-panel__warn">
+            Причина: <code>{reason}</code>
+          </p>
+        )}
+        {hint && <p className="web3-panel__hint">{hint}</p>}
         <p className="web3-panel__hint web3-panel__hint--setup">
           Локально: скопируйте <code>.env.example</code> в <code>backend/.env</code>,
           задайте <code>SOLANA_TOKEN_MINT</code> и перезапустите backend.
@@ -69,6 +78,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   const network = config.network || 'devnet';
   const isMainnet = false;
   const mintDisplay = config.tokenMint || '—';
+  const availability = health || config?.availability || null;
+  const runtimeUnavailable = config?.runtimeLoaded === false || availability?.runtimeLoaded === false;
 
   const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {
     const cat = r.category || 'other';
@@ -130,6 +141,13 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </p>
       )}
 
+      {runtimeUnavailable && (
+        <p className="web3-panel__warn">
+          Solana runtime недоступен: <code>{availability?.reason || 'solana_runtime_unavailable'}</code>
+          {availability?.hint ? ` — ${availability.hint}` : ''}
+        </p>
+      )}
+
       {!connected ? (
         <div className="web3-panel__wallet-btns">
           {providers.length === 0 ? (
@@ -157,7 +175,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                   key={p.id}
                   type="button"
                   className="web3-panel__btn web3-panel__btn--primary"
-                  disabled={busy}
+                  disabled={busy || runtimeUnavailable}
                   onClick={() => handleConnect(p.id)}
                 >
                   Подключить {p.label}
@@ -193,7 +211,12 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <InfoTip helpId="web3.claim_cap" title="Лимит выплат" />
           </p>
           <div className="web3-panel__wallet-btns">
-            <button type="button" className="web3-panel__btn web3-panel__btn--claim" disabled={busy} onClick={handleDailyClaim}>
+            <button
+              type="button"
+              className="web3-panel__btn web3-panel__btn--claim"
+              disabled={busy || runtimeUnavailable}
+              onClick={handleDailyClaim}
+            >
               Claim {symbol}
             </button>
             <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={handleDisconnect}>

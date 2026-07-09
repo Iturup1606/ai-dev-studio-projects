@@ -112,7 +112,7 @@ function heroLevelUpCost(heroLevel) {
 // ── Hero skill (crystals, before lab discount) ───────────────
 // Skill level L cost = 500 × 2^L
 const SKILL_UPGRADE_BASE = 500;
-const SKILL_UPGRADE_GROWTH = 2;
+const SKILL_UPGRADE_GROWTH = 1.7;
 
 function skillUpgradeCost(skillLevel) {
   return roundNice(SKILL_UPGRADE_BASE * Math.pow(SKILL_UPGRADE_GROWTH, skillLevel), 50);
@@ -150,8 +150,20 @@ function backpackExpandCost(currentSlots) {
 const STAR_UP_BASE = 500;
 
 function starUpCost(hero) {
-  const rarityMult = hero.maxStars >= 5 ? 3 : hero.maxStars >= 4 ? 2 : 1;
-  return STAR_UP_BASE * hero.stars * rarityMult;
+  const rarity = String(hero?.rarity || '').toLowerCase();
+  const tier = hero?.tier || 2;
+  let rarityMult = 1.0;
+  if (rarity === 'rare') rarityMult = 1.35;
+  else if (rarity === 'epic') rarityMult = 1.9;
+  else if (rarity === 'legendary') rarityMult = 2.6;
+  else if (rarity === 'mythic') rarityMult = 3.4;
+  else if (!rarity) {
+    if (tier >= 6) rarityMult = 3.4;
+    else if (tier >= 5) rarityMult = 2.6;
+    else if (tier >= 4) rarityMult = 1.9;
+    else if (tier >= 3) rarityMult = 1.35;
+  }
+  return Math.round(STAR_UP_BASE * Math.max(1, hero.stars) * rarityMult);
 }
 
 // ── Timers / speedup ─────────────────────────────────────────
@@ -161,12 +173,12 @@ function speedupCost(secondsRemaining) {
 
 // ── Поход героев (Маяк) ─────────────────────────────────────
 const EXPEDITION_BASE = {
-  gold: 650,
-  iron: 80,
-  heroDust: 8,
-  heroDustMin: 12,
-  heroDustMax: 20,
-  summonCardChance: 0.15,
+  gold: 900,
+  iron: 120,
+  heroDust: 10,
+  heroDustMin: 14,
+  heroDustMax: 24,
+  summonCardChance: 0.06,
 };
 
 function expeditionRewards(bonusMultiplier = 1) {

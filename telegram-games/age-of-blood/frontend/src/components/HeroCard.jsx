@@ -1,23 +1,30 @@
 import React from 'react';
-import { HERO_LOCAL, heroPortraitUrl } from '../data/heroesCatalog';
+import LazyImg from './LazyImg';
+import { HERO_LOCAL, heroPortraitUrl, heroCardThumbSrc, heroMissingAssetWarning } from '../data/heroesCatalog';
 import { formatHeroHp, heroMaxHpDisplay } from '../utils/heroDisplay';
 
 function StarRow({ stars, maxStars }) {
-  const blueFilled = stars > 5 ? stars - 5 : 0;
-  const goldFilled = stars > 5 ? 5 - blueFilled : Math.min(stars, 5);
+  const progress = Math.max(0, (stars || 1) - 1);
+  const goldFilled = Math.min(progress, 5);
+  const blueFilled = Math.min(Math.max(0, progress - 5), 5);
+  const hasBlueTier = (maxStars || 5) > 5;
   return (
     <div className="star-row-wrap">
       <div className="star-row">
         {[1, 2, 3, 4, 5].map((i) => {
-          if (i <= blueFilled) {
-            return <span key={i} className="star star-blue star-filled">★</span>;
-          }
-          if (i <= blueFilled + goldFilled) {
+          if (i <= goldFilled) {
             return <span key={i} className="star star-filled">★</span>;
           }
           return <span key={i} className="star star-empty">★</span>;
         })}
       </div>
+      {hasBlueTier && (
+        <div className="star-row star-row-blue">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`star star-blue ${i <= blueFilled ? 'star-filled' : 'star-empty'}`}>★</span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -42,17 +49,18 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
       onClick={() => !disabled && onClick && onClick(hero)}
     >
       <div className="hero-card-img">
-        {portrait ? (
-          <img src={portrait} alt={hero.name} loading="lazy" decoding="async" />
-        ) : (
-          <img
-            src={hero.image || heroPortraitUrl(hero.templateId)}
-            alt={hero.name}
-            loading="lazy"
-            decoding="async"
-            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-          />
-        )}
+        <LazyImg
+          src={heroCardThumbSrc(hero)}
+          alt={hero.name}
+          rootMargin="280px"
+          onError={(e) => {
+            const img = e.target;
+            if (img.dataset.fallback) return;
+            img.dataset.fallback = '1';
+            heroMissingAssetWarning(hero.templateId, 'thumb');
+            img.src = portrait || hero.image || heroPortraitUrl(hero.templateId);
+          }}
+        />
         {local.element && (
           <span className="hero-card-element" title={local.elementLabel}>{local.element}</span>
         )}

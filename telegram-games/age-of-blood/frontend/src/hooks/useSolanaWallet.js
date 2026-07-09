@@ -13,6 +13,7 @@ import {
  */
 export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [config, setConfig] = useState(null);
+  const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -25,10 +26,19 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
 
   const loadConfig = useCallback(async () => {
     try {
-      const data = await api('/api/solana/config');
-      setConfig(data.config);
+      const [configData, healthData] = await Promise.all([
+        api('/api/solana/config'),
+        api('/api/solana/health').catch((e) => e?.meta || null),
+      ]);
+      const cfg = configData?.config || { enabled: false };
+      setConfig({
+        ...cfg,
+        availability: configData?.availability || null,
+      });
+      setHealth(healthData);
     } catch {
       setConfig({ enabled: false });
+      setHealth(null);
     } finally {
       setLoading(false);
     }
@@ -129,6 +139,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
 
   return {
     config,
+    health,
     loading,
     busy,
     error,

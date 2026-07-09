@@ -1,76 +1,171 @@
 #!/usr/bin/env node
 /**
- * Проверка персистентности прогресса (этап 1).
- * 1. Создаёт тестового игрока
- * 2. Начисляет золото (debug, только локально) или через lord xp
- * 3. Повторный /api/init — данные должны совпасть
+ * Full account persistence smoke-test.
  *
+ * Checks:
+ * - stable userId across repeated /api/init
+ * - profile is not recreated by /api/init
+ * - resources, heroes, battleTeam, expertise are persisted
+ * - debug endpoints expose storage/KV diagnostics
+ *
+ * Usage:
  *   npm run test:persistence
  *   API_URL=https://your-app.vercel.app npm run test:persistence
+ *   REQUIRE_KV=1 npm run test:persistence
  */
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
-const userId = `persist_${Date.now()}`;
+const userId = `guest_persist_${Date.now()}`;
+const REQUIRE_KV = process.env.REQUIRE_KV === '1';
 
-async function api(path, body) {
-  const res = await fetch(`${BASE}${path}`, {
+let sessionToken = null;
+
+function maskErr(err) {
+  return err?.message || String(err);
+}
+
+async function api(path, body, opts = {}) {
+  const endpoint = path.startsWith('/') ? path : `/${path}`;
+  const headers = { 'Content-Type': 'application/json' };
+  if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
+  if (opts.adminKey) headers['x-admin-key'] = opts.adminKey;
+  const res = await fetch(`${BASE}${endpoint}`, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || res.statusText);
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* ignore */ }
+  if (!res.ok) {
+    const err = new Error(data?.error || `${res.status} ${endpoint}`);
+    err.status = res.status;
+    err.meta = data;
+    throw err;
+  }
   return data;
 }
 
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+function heroKey(h) {
+  return `${h.uid}:${h.templateId}:${h.level}:${h.stars}`;
+}
+
 async function main() {
-  console.log(`\n💾 Persistence test: ${BASE}`);
+  console.log(`\n🔎 Account persistence audit: ${BASE}`);
   console.log(`   userId: ${userId}\n`);
 
   const health = await api('/api/health');
-  console.log('Storage:', health.storage?.mode, health.storage?.ping?.ok ? '✅' : '⚠️');
+  console.log(`Health: ${health.ok ? '✅' : '⚠️'} storage=${health.storage?.mode} ready=${health.storage?.ready}`);
+  if (REQUIRE_KV) {
+    assert(health.storage?.mode === 'kv', `KV required, got storage.mode=${health.storage?.mode}`);
+    assert(health.storage?.ready === true, 'KV required, but storage is not ready');
+  }
 
+  // 1) Initial init (profile creation)
   const init1 = await api('/api/init', { userId, profile: { first_name: 'Persist' } });
-  const goldBefore = init1.user.resources.gold;
-  const heroesBefore = init1.user.heroes.length;
-  console.log(`Init: gold=${goldBefore}, heroes=${heroesBefore}, lord Lv${init1.user.lord?.level}`);
+  sessionToken = init1.sessionToken || sessionToken;
+  const u1 = init1.user;
+  assert(u1?.id, 'init1: missing user.id');
+  assert(u1.id === userId, `init1: expected user.id=${userId}, got ${u1.id}`);
+  assert(Array.isArray(u1.heroes) && u1.heroes.length > 0, 'init1: no starter heroes');
+  assert(Array.isArray(u1.battleTeam), 'init1: battleTeam missing');
 
-  // Начисление XP лорда (работает везде, без debug)
-  const xpRes = await api('/api/lord/add-xp', { userId, amount: 50 });
-  const lordXp = xpRes.lord.xp;
-  console.log(`Lord XP after battle sim: ${lordXp}`);
-
-  // Повторный init — как после перезагрузки страницы
-  const init2 = await api('/api/init', { userId, profile: { first_name: 'Persist' } });
-  const goldAfter = init2.user.resources.gold;
-  const lordAfter = init2.user.lord;
-
-  let ok = true;
-  if (goldAfter !== goldBefore) {
-    console.error(`❌ Gold changed unexpectedly: ${goldBefore} → ${goldAfter}`);
-    ok = false;
-  }
-  if (lordAfter.xp !== lordXp) {
-    console.error(`❌ Lord XP not persisted: expected ${lordXp}, got ${lordAfter.xp}`);
-    ok = false;
-  }
-  if (init2.user.heroes.length < heroesBefore) {
-    console.error(`❌ Heroes lost: ${heroesBefore} → ${init2.user.heroes.length}`);
-    ok = false;
-  }
-
-  if (ok) {
-    console.log('\n✅ Прогресс сохранился после повторного init (reload simulation)\n');
-    console.log('   gold:', goldAfter, '| lord:', `Lv${lordAfter.level} XP${lordAfter.xp}`, '| heroes:', init2.user.heroes.length);
-  } else {
-    console.error('\n❌ Persistence test FAILED\n');
-    if (health.storage?.mode === 'memory-only') {
-      console.error('   → На Vercel подключите KV: DEPLOY.md');
+  // 2) Mutations that must survive re-init/reload (production-safe only)
+  const team = (u1.heroes || []).slice(0, 3).map((h) => h.uid).reverse();
+  if (team.length) {
+    try {
+      await api('/api/hero/team/update', { userId, heroIds: team });
+    } catch (e) {
+      console.warn(`⚠️ Team update skipped: ${maskErr(e)}`);
     }
-    process.exit(1);
   }
+  try {
+    await api('/api/profile/locale', { userId, locale: 'en' });
+  } catch (e) {
+    console.warn(`⚠️ Locale mutation skipped: ${maskErr(e)}`);
+  }
+  try {
+    await api('/api/daily/claim', { userId });
+  } catch (e) {
+    console.warn(`⚠️ Daily claim skipped: ${maskErr(e)}`);
+  }
+  let upgradedTalent = false;
+  try {
+    await api('/api/expertise/upgrade', { userId, talentId: 'power' });
+    upgradedTalent = true;
+  } catch (e) {
+    console.warn(`⚠️ Expertise upgrade skipped: ${maskErr(e)}`);
+  }
+
+  // 3) Snapshot after mutation
+  const s1 = await api(`/api/user/${encodeURIComponent(userId)}`);
+  const afterMut = s1.user;
+  assert(afterMut?.id === userId, 'user snapshot: wrong user id');
+
+  // 4) Simulate refresh/login => second init
+  const init2 = await api('/api/init', { userId, profile: { first_name: 'Persist' } });
+  const u2 = init2.user;
+
+  // 5) Invariants
+  assert(u2.id === userId, 'userId changed after second init');
+  assert((u2.heroes || []).length === (afterMut.heroes || []).length, 'heroes count changed after re-init');
+  assert(
+    JSON.stringify((u2.heroes || []).map(heroKey).sort()) === JSON.stringify((afterMut.heroes || []).map(heroKey).sort()),
+    'heroes payload changed after re-init',
+  );
+  assert(
+    JSON.stringify(u2.battleTeam || []) === JSON.stringify(afterMut.battleTeam || []),
+    'battleTeam changed after re-init',
+  );
+  assert(typeof (u2.resources?.gold || 0) === 'number', 'resources.gold missing after re-init');
+  assert(
+    (u2.bloodRubies || 0) <= (afterMut.bloodRubies || 0),
+    'bloodRubies unexpectedly increased after re-init',
+  );
+  if (upgradedTalent) {
+    assert((u2.accountTalents?.levels?.power || 0) >= 1, 'expertise power level not persisted');
+  }
+  assert(typeof (u2.towerFloor ?? 0) === 'number', 'towerFloor missing');
+  assert(typeof (u2.solana || {}) === 'object', 'solana state missing');
+
+  // 6) Debug endpoints
+  let debugUser = null;
+  try {
+    debugUser = await api(`/api/debug/user/${encodeURIComponent(userId)}`);
+  } catch (e) {
+    console.warn(`⚠️ /api/debug/user unavailable: ${maskErr(e)}`);
+  }
+  if (debugUser) {
+    assert(debugUser.userId === userId, 'debug/user: wrong user id');
+    if (REQUIRE_KV) assert(debugUser.existsInKV === true, 'debug/user: existsInKV=false but KV required');
+    assert(Array.isArray(debugUser.battleTeam), 'debug/user: battleTeam missing');
+  }
+
+  let debugStorage = null;
+  try {
+    debugStorage = await api('/api/debug/storage');
+  } catch (e) {
+    console.warn(`⚠️ /api/debug/storage unavailable: ${maskErr(e)}`);
+  }
+  if (debugStorage && REQUIRE_KV) {
+    assert(debugStorage.storageProvider === 'kv', 'debug/storage: storageProvider is not kv');
+    assert(debugStorage.fallbackMemoryEnabled === false, 'debug/storage: memory fallback enabled');
+  }
+
+  console.log('\n✅ Account persistence smoke-test passed');
+  console.log(`   id=${u2.id} heroes=${u2.heroes?.length || 0} team=${(u2.battleTeam || []).join(',') || '—'}`);
+  console.log(`   gold=${u2.resources?.gold || 0} bloodRubies=${u2.bloodRubies || 0} tower=${u2.towerFloor || 0}`);
+  if (debugUser) {
+    console.log(`   debug.existsInKV=${debugUser.existsInKV} storage=${debugUser.storageProvider}`);
+  }
+  console.log('');
 }
 
 main().catch((e) => {
-  console.error('❌', e.message);
+  console.error('\n❌ Account persistence smoke-test FAILED');
+  console.error(`   ${maskErr(e)}\n`);
   process.exit(1);
 });

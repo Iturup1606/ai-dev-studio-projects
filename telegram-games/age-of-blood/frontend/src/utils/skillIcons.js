@@ -1,6 +1,8 @@
-/** Иконки навыков — /public/images/skills/{slug}.png */
+/** Иконки навыков — WebP с PNG fallback + алиасы для английских имён из heroes-config */
 
-export const SKILL_ICON_VER = '15';
+import SKILL_ICON_ALIASES from '../data/skillIconAliases.json';
+
+export const SKILL_ICON_VER = '17';
 
 const TRANSLIT = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e',
@@ -20,7 +22,21 @@ export function skillSlug(name = '') {
   return out.join('').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'skill';
 }
 
-export function skillIconSrc(skillName) {
+/** Resolve icon file slug: explicit alias → transliterated skill name. */
+export function resolveSkillIconSlug(skillName) {
   if (!skillName) return null;
-  return `/images/skills/${skillSlug(skillName)}.png?v=${SKILL_ICON_VER}`;
+  return SKILL_ICON_ALIASES[skillName] || skillSlug(skillName);
+}
+
+export function skillIconSrc(skillName, preferWebp = true) {
+  const slug = resolveSkillIconSlug(skillName);
+  if (!slug) return null;
+  const ext = preferWebp ? 'webp' : 'png';
+  return `/images/skills/${slug}.${ext}?v=${SKILL_ICON_VER}`;
+}
+
+export function skillIconFallback(skillName) {
+  const slug = resolveSkillIconSlug(skillName);
+  if (!slug) return null;
+  return `/images/skills/${slug}.png?v=${SKILL_ICON_VER}`;
 }

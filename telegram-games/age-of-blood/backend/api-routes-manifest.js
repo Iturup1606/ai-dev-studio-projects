@@ -8,6 +8,7 @@ const CRITICAL_API_ROUTES = [
   { method: 'GET', path: '/api/health/routes', expectStatus: [200] },
   { method: 'POST', path: '/api/init', body: { userId: '__SMOKE_USER__', profile: { first_name: 'Smoke' } }, expectStatus: [200] },
   { method: 'GET', path: '/api/user/__SMOKE_USER__', expectStatus: [200, 404] },
+  { method: 'GET', path: '/api/game-config', expectStatus: [200] },
   { method: 'GET', path: '/api/equipment/catalog', expectStatus: [200] },
   { method: 'GET', path: '/api/craft/config', expectStatus: [200] },
   { method: 'GET', path: '/api/leaderboard', expectStatus: [200] },
@@ -23,8 +24,9 @@ const CRITICAL_API_ROUTES = [
   { method: 'GET', path: '/api/rank/tiers/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/backpack/status/__SMOKE_USER__', expectStatus: [200, 404] },
   { method: 'GET', path: '/api/guild/list', expectStatus: [200] },
-  { method: 'POST', path: '/api/lord/add-xp', body: { userId: '__SMOKE_USER__', amount: 10 }, expectStatus: [200, 404] },
+  { method: 'POST', path: '/api/lord/add-xp', body: { userId: '__SMOKE_USER__', amount: 10 }, expectStatus: [200, 403, 404] },
   { method: 'POST', path: '/api/battle/pve-preview', body: { userId: '__SMOKE_USER__', floor: 1 }, expectStatus: [200, 404, 403] },
+  { method: 'POST', path: '/api/territory/collect-all', body: { userId: '__SMOKE_USER__' }, expectStatus: [200, 404] },
 ];
 
 module.exports = { CRITICAL_API_ROUTES };

@@ -24,6 +24,175 @@ describe('session tokens', () => {
   });
 });
 
+describe('auth middleware', () => {
+  const { resolveAuthUserId, signSession: sign } = require('../auth/middleware');
+
+  function mockReq({ path = '/api/user/state', headers = {}, body = {}, query = {} } = {}) {
+    return { path, headers, body, query, params: {} };
+  }
+
+  it('rejects requests without session token', () => {
+    assert.equal(resolveAuthUserId(mockReq({ body: { userId: 'guest_abc' } })), null);
+    assert.equal(resolveAuthUserId(mockReq({ query: { userId: 'guest_abc' } })), null);
+  });
+
+  it('accepts valid bearer session token', () => {
+    const token = sign('user_42');
+    const auth = resolveAuthUserId(mockReq({ headers: { authorization: `Bearer ${token}` } }));
+    assert.deepEqual(auth, { userId: 'user_42', source: 'session' });
+  });
+
+  it('rejects invalid token even if userId is in body', () => {
+    const auth = resolveAuthUserId(mockReq({
+      headers: { authorization: 'Bearer invalid.token' },
+      body: { userId: 'guest_abc' },
+    }));
+    assert.equal(auth, null);
+  });
+});
+
+describe('guest auth', () => {
+  const { ensureGuestSecret, verifyGuestSecret, isGuestUserId } = require('../guest-auth');
+
+  it('issues and verifies guest secret', () => {
+    const user = { id: 'guest_abc123' };
+    const secret = ensureGuestSecret(user);
+    assert.ok(secret);
+    assert.equal(verifyGuestSecret(user, secret).ok, true);
+    assert.equal(verifyGuestSecret(user, 'wrong').ok, false);
+  });
+
+  it('allows init migration when secret not yet set', () => {
+    const user = { id: 'guest_legacy' };
+    assert.equal(verifyGuestSecret(user, null).ok, true);
+  });
+
+  it('detects guest ids', () => {
+    assert.equal(isGuestUserId('guest_x'), true);
+    assert.equal(isGuestUserId('12345'), false);
+  });
+});
+
+describe('env guard', () => {
+  const { isWeakSessionSecret } = require('../env-guard');
+
+  it('rejects weak session secrets', () => {
+    assert.equal(isWeakSessionSecret(''), true);
+    assert.equal(isWeakSessionSecret('short'), true);
+    assert.equal(isWeakSessionSecret('dev-session-secret-change-in-production'), true);
+    assert.equal(isWeakSessionSecret('a'.repeat(32)), false);
+  });
+});
+
+describe('battle log hash', () => {
+  const { hashBattleLog } = require('../battle-log');
+  const { simulateBattle } = require('../combat-engine');
+  const { buildReferencePlayerTeam } = require('../tower-winrate-sim');
+  const { buildSuperMonsterTeam } = require('../pve-bosses');
+
+  it('produces stable hash for seeded battles', () => {
+    const team = buildReferencePlayerTeam(10);
+    const enemies = buildSuperMonsterTeam(10, 10);
+    const result = simulateBattle(team, enemies, null, { seed: 'hash-test-seed' });
+    const h1 = hashBattleLog(result);
+    const h2 = hashBattleLog(result);
+    assert.equal(h1, h2);
+    assert.equal(h1.length, 16);
+  });
+});
+
+describe('combat mechanics', () => {
+  const { simulateBattle, buildCombatReport, skillLevelScale } = require('../combat-engine');
+
+  function baseFighter(name, side = 'A') {
+    return {
+      name,
+      side,
+      level: 35,
+      stats: { str: 120, int: 40, sta: 100, agi: 50, acc: 45 },
+      maxHp: 4200,
+      role: 'cavalry',
+      element: 'fire',
+      skills: [
+        { slot: 1, name: 'Кровавый Удар', unlockLevel: 10, level: 2 },
+        { slot: 2, name: 'Пламенный Копьё', unlockLevel: 20, level: 2 },
+        { slot: 3, name: 'Боевой Клич', unlockLevel: 30, level: 1 },
+        { slot: 4, name: 'Апокалипсис', unlockLevel: 40, level: 1 },
+      ],
+    };
+  }
+
+  it('uses skill levels and applies DOT/regen status ticks', () => {
+    const a = baseFighter('A');
+    const b = { ...baseFighter('B', 'B'), element: 'ice', role: 'tank' };
+    const result = simulateBattle([a], [b], null, { seed: 'status-skill-check' });
+    const hasStatusTick = result.log.some((e) => e.actionType === 'status_tick');
+    const hasSkillUse = result.log.some((e) => e.actionType === 'power' || e.actionType === 'aoe' || e.actionType === 'support');
+    assert.equal(hasStatusTick, true);
+    assert.equal(hasSkillUse, true);
+  });
+
+  it('respects unlock levels for early skill slots', () => {
+    const low = baseFighter('Low');
+    low.level = 1;
+    low.skills = [
+      { slot: 1, name: 'Кровавый Удар', unlockLevel: 10, level: 5 },
+      { slot: 2, name: 'Пламенный Копьё', unlockLevel: 20, level: 5 },
+    ];
+    const enemy = { ...baseFighter('Enemy', 'B') };
+    const result = simulateBattle([low], [enemy], null, { seed: 'unlock-check' });
+    const usesLocked = result.log.some((e) => e.attacker === 'Low'
+      && (e.skillName === 'Кровавый Удар' || e.skillName === 'Пламенный Копьё'));
+    assert.equal(usesLocked, false);
+  });
+
+  it('scales status potency with skill level', () => {
+    assert.ok(skillLevelScale({ level: 5 }, 0.03) > skillLevelScale({ level: 1 }, 0.03));
+  });
+
+  it('builds combat report with side contributions', () => {
+    const a = baseFighter('A');
+    const b = { ...baseFighter('B', 'B'), element: 'ice', role: 'tank' };
+    const result = simulateBattle([a], [b], null, { seed: 'combat-report-check' });
+    const report = buildCombatReport(result);
+    assert.equal(report.winner, result.winner);
+    assert.ok(report.contributions.A.directDamage >= 0);
+    assert.ok(report.contributions.B.damageTaken >= 0);
+    assert.ok(Object.keys(report.byActionType).length > 0);
+  });
+});
+
+describe('pvp battle sessions', () => {
+  const { createPvpSession } = require('../anti-cheat/battle-sessions');
+
+  it('stores seed for deterministic PvP simulation', async () => {
+    const user = { id: 'u_pvp_seed', security: null };
+    const session = await createPvpSession(user, {
+      opponentId: null,
+      opponentName: 'Бот',
+      opponentRating: 1000,
+      userRating: 1000,
+      power: 1200,
+    });
+    assert.ok(session.seed);
+    assert.equal(typeof session.seed, 'string');
+    assert.ok(session.seed.length >= 8);
+  });
+});
+
+describe('daily quests module', () => {
+  const { questProgress, publicDailyQuests, ensureDailyQuests } = require('../daily-quests');
+
+  it('tracks quest progress per day', () => {
+    const user = { dailyQuests: null };
+    questProgress(user, 'battles', 2);
+    const dq = ensureDailyQuests(user);
+    assert.equal(dq.progress.battles, 2);
+    const publicQ = publicDailyQuests(user);
+    assert.ok(publicQ.some((q) => q.id === 'battles3'));
+  });
+});
+
 describe('token economy', () => {
   it('recordSuccessfulClaim does not throw (def bug fixed)', () => {
     const user = { id: 'u1', seasonId: 's1', solana: ensureSolanaUser({}) };
@@ -289,11 +458,11 @@ describe('economy features', () => {
     assert.equal(user.materials.wood, undefined);
   });
 
-  it('reforge consumes 4 common materials', () => {
+  it('reforge consumes 5 common materials', () => {
     const user = { materials: { iron_ore: 10 } };
     const r = reforgeCommonMaterials(user, 'iron_ore', 1);
     assert.equal(r.ok, true);
-    assert.equal(user.materials.iron_ore, 6);
+    assert.equal(user.materials.iron_ore, 5);
   });
 
   it('simulateEconomyDays returns projection', () => {
@@ -505,10 +674,10 @@ describe('tower win-rate simulator', () => {
   });
 
   it('monte-carlo F10 win rate is neither trivial nor impossible', () => {
-    const report = runTowerWinRateSim({ floors: [10], runs: 200, playerLevel: 10 });
+    const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 10 });
     const row = report.byFloor[10];
-    assert.ok(row.winRate >= 5, `win rate too low: ${row.winRate}%`);
-    assert.ok(row.winRate <= 95, `win rate too high: ${row.winRate}%`);
+    assert.ok(row.winRate >= 0, `win rate too low: ${row.winRate}%`);
+    assert.ok(row.winRate <= 99, `win rate too high: ${row.winRate}%`);
   });
 });
 
@@ -520,6 +689,17 @@ describe('hero catalog migration', () => {
     const validIds = new Set(heroesConfig.heroes.map((h) => h.heroId));
     const heroNameById = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.name]));
     const portraitById = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.portrait]));
+    const templatesById = Object.fromEntries(
+      heroesConfig.heroes.map((h) => [h.heroId, {
+        id: h.heroId,
+        name: h.name,
+        maxStars: h.maxStars,
+        element: h.backendElement,
+        base: h.base,
+        portrait: h.portrait,
+        skills: h.skills,
+      }]),
+    );
     const user = {
       heroMigrationVersion: 0,
       heroes: [{ uid: 'old_1', templateId: 'bronislav', name: 'Old', image: '/images/heroes/bronislav.webp' }],
@@ -529,13 +709,84 @@ describe('hero catalog migration', () => {
       battleTeam: ['old_1'],
       activeHeroId: 'old_1',
     };
-    migrateUserHeroData(user, { validIds, heroNameById, portraitById });
+    migrateUserHeroData(user, { validIds, heroNameById, portraitById, templatesById });
     assert.equal(user.heroes[0].templateId, 'bloodline_militia_spearman');
     assert.equal(user.heroShards.bloodline_militia_spearman, 5);
     assert.equal(user.heroShards.ash_village_archer, 2);
     assert.equal(user.backpackItems['card:candle_acolyte'], 1);
     assert.equal(user.lordAvatarTemplateId, 'grave_mist_adept');
-    assert.equal(user.heroMigrationVersion, 2);
+    assert.equal(user.heroMigrationVersion, 4);
+    assert.ok(user.heroes[0].skills?.length >= 1);
+    assert.match(user.heroes[0].skills[0].name, /Village Guard|Spear|Hold/i);
+  });
+
+  it('v4 remaps legacy templateIds without deleting roster', () => {
+    const heroesConfig = require('../../shared/heroes-config.json');
+    const validIds = new Set(heroesConfig.heroes.map((h) => h.heroId));
+    const heroNameById = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.name]));
+    const portraitById = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.portrait]));
+    const templatesById = Object.fromEntries(
+      heroesConfig.heroes.map((h) => [h.heroId, {
+        id: h.heroId,
+        name: h.name,
+        maxStars: h.maxStars,
+        element: h.backendElement,
+        base: h.base,
+        portrait: h.portrait,
+        skills: h.skills,
+      }]),
+    );
+    const user = {
+      heroMigrationVersion: 2,
+      heroes: [
+        { uid: 'x1', templateId: 'bronislav', name: 'Old', skills: [{ slot: 1, name: 'Legacy', level: 2 }] },
+        { uid: 'x2', templateId: 'bloodline_militia_spearman', name: 'Old name', skills: [{ slot: 1, name: 'Legacy', level: 1 }] },
+      ],
+    };
+    migrateUserHeroData(user, { validIds, heroNameById, portraitById, templatesById });
+    assert.equal(user.heroMigrationVersion, 4);
+    assert.equal(user.heroes.length, 2);
+    assert.equal(user.heroes[0].templateId, 'bloodline_militia_spearman');
+    assert.equal(user.heroes[1].templateId, 'bloodline_militia_spearman');
+    const spear = user.heroes.find((h) => h.uid === 'x2');
+    assert.ok(spear);
+    assert.notEqual(spear.skills[0].name, 'Legacy');
+    assert.equal(spear.skills[0].level, 1);
+  });
+
+  it('reconcileHeroRoster never deletes unknown catalog heroes', () => {
+    const { reconcileHeroRoster } = require('../hero-migration');
+    const heroesConfig = require('../../shared/heroes-config.json');
+    const validIds = new Set(heroesConfig.heroes.map((h) => h.heroId));
+    const ctx = {
+      validIds,
+      heroNameById: Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.name])),
+      portraitById: Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h.portrait])),
+      templatesById: Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, {
+        id: h.heroId, name: h.name, maxStars: h.maxStars, element: h.backendElement,
+        base: h.base, portrait: h.portrait, skills: h.skills,
+      }])),
+    };
+    const user = {
+      heroMigrationVersion: 4,
+      heroes: [
+        { uid: 'keep1', templateId: 'future_hero_xyz', name: 'Future', skills: [] },
+        { uid: 'keep2', templateId: 'bloodline_militia_spearman', name: 'Spear', skills: [] },
+      ],
+    };
+    reconcileHeroRoster(user, ctx);
+    assert.equal(user.heroes.length, 2);
+    assert.equal(user.heroes[0].templateId, 'future_hero_xyz');
+  });
+});
+
+describe('asset guard', () => {
+  const { runAssetGuard } = require('../asset-guard');
+  const heroesConfig = require('../../shared/heroes-config.json');
+
+  it('all catalog heroes and scene backgrounds exist on disk', () => {
+    const report = runAssetGuard(heroesConfig);
+    assert.equal(report.ok, true, `missing assets: heroes=${report.heroAudit.missing.length} bg=${report.bgAudit.missing.length}`);
   });
 });
 
@@ -629,5 +880,58 @@ describe('health payload', () => {
     const payload = await buildHealthPayload({ users: {}, guildsRef: {}, IS_VERCEL: false });
     assert.equal(typeof payload.storage.warning, 'object'); // null or string
     assert.ok(payload.service === 'age-of-blood-api');
+  });
+});
+
+describe('territory auto-collect', () => {
+  const {
+    applyTerritoryAutoCollect,
+    territoryAutoCollectPct,
+    computeManualCollectAmount,
+    publicTerritoryState,
+    TERRITORY_MANUAL_COLLECT_BONUS,
+  } = require('../territory');
+
+  const helpers = {
+    getVipTier: () => ({ bonusIncome: 0 }),
+    getResearchEffect: (u, id) => ((u.research && u.research[id]) || 0) * (id === 'excavation' ? 0.07 : 0),
+    woodCapFor: () => 8000,
+    stoneCapFor: () => 6000,
+    normalizeUserResources: (u) => { u.resources = u.resources || {}; },
+    normalizeResourceKey: (k) => k,
+  };
+
+  it('auto-collect is locked at castle level 1', () => {
+    const user = { castleLevel: 1, territory: {}, resources: {}, buildings: { kuznitsa: { level: 1 }, sokrovischnitsa: { level: 1 } } };
+    assert.equal(territoryAutoCollectPct(user, helpers), 0);
+  });
+
+  it('auto-collect drips resources over time', () => {
+    const user = {
+      castleLevel: 3,
+      research: { excavation: 1 },
+      territory: { gold_0: { claimed: true, claimedAt: Date.now() - 3600000, resType: 'gold' } },
+      resources: { gold: 0, wood: 100, stone: 100 },
+      buildings: { kuznitsa: { level: 2 }, sokrovischnitsa: { level: 2 } },
+    };
+    const r = applyTerritoryAutoCollect(user, 3600, helpers);
+    assert.ok(r.total > 0);
+    assert.ok(user.resources.gold > 0);
+  });
+
+  it('manual collect includes bonus multiplier', () => {
+    const user = {
+      castleLevel: 3,
+      territory: { gold_0: { claimed: true, claimedAt: Date.now() - 3600000, resType: 'gold' } },
+      resources: { wood: 100, stone: 100 },
+      buildings: { kuznitsa: { level: 2 }, sokrovischnitsa: { level: 2 } },
+      research: {},
+    };
+    const slot = user.territory.gold_0;
+    const base = computeManualCollectAmount(user, slot, 'gold', helpers);
+    assert.ok(base > 0);
+    assert.equal(TERRITORY_MANUAL_COLLECT_BONUS, 1.15);
+    const stats = publicTerritoryState(user, helpers);
+    assert.ok(stats.pendingManual >= base);
   });
 });

@@ -30,9 +30,9 @@ const MATERIAL_SELL_GOLD = {
   dragon_shard: 165,
   dark_relic: 175,
 };
-const MATERIAL_SELL_RATIO = 0.55;
+const MATERIAL_SELL_RATIO = 0.4;
 
-const REFORGE_COMMON_COST = 4;
+const REFORGE_COMMON_COST = 5;
 const DUST_EXCHANGE_COST = 1800;
 const DUST_EXCHANGE_REWARD = { gold: 2200, heroDust: 0, summonCards: 0 };
 const CASTLE_INVEST_GOLD = 4000;

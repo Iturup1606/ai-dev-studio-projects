@@ -4,12 +4,14 @@
 //  Прогресс: Vercel KV (production) или game-data.json (локально). См. storage.js, DEPLOY.md
 // ============================================================
 require('./load-env').loadLocalEnv();
+require('./env-guard').assertProductionEnv();
 
 const express = require('express');
 const cors    = require('cors');
 const fs      = require('fs');
 const path    = require('path');
 const crypto  = require('crypto');
+const { runAssetGuard } = require('./asset-guard');
 const storage = require('./storage');
 const {
   CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
@@ -49,7 +51,7 @@ const {
   publicAccountTalentsState,
   upgradeAccountTalent,
 } = require('./account-talents');
-const { inferRole, simulateBattle } = require('./combat-engine');
+const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 const { pveMonsterStanceImage, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills } = require('./pve-monsters');
 const {
@@ -111,10 +113,16 @@ const {
   effectiveLordAvatarId,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
-const { ensureSecurityProfile, appendBattleLog } = require('./anti-cheat/security-profile');
+const { ensureSecurityProfile, appendBattleLog, bumpDailyCounter, getDailyCounter } = require('./anti-cheat/security-profile');
 const { registerHealthRoutes } = require('./routes/health');
 const { registerLeaderboardRoutes } = require('./routes/leaderboard');
+const { registerQuestRoutes } = require('./routes/quests');
+const { registerBuildingRoutes } = require('./routes/buildings');
+const { registerBattleRoutes } = require('./routes/battle');
+const { questProgress, publicDailyQuests } = require('./daily-quests');
+const { persistMiddleware, enqueueSave } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
+const { ensureGuestSecret, verifyGuestSecret } = require('./guest-auth');
 const { initMonitoring, monitoringMiddleware } = require('./monitoring');
 const {
   updateMapProgressOnWin,
@@ -123,6 +131,7 @@ const {
 } = require('./token-events');
 const { parseTerritorySlotKey } = require('./validation/schemas');
 const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES } = require('./craft-config');
+const GAME_CONFIG_VERSION = 'cfg-v2';
 const {
   ensureUserMaterials,
   canPayMaterials,
@@ -164,6 +173,17 @@ const {
   DUST_EXCHANGE_REWARD,
 } = require('./economy-features');
 const {
+  TERRITORY_TYPES,
+  TERRITORY_MAX_SLOTS,
+  TERRITORY_CAP_HOURS,
+  TERRITORY_GUARD_NAMES,
+  applyTerritoryAutoCollect,
+  calcTerritoryPassivePerSec,
+  computeManualCollectAmount,
+  publicTerritoryState,
+  mergeIncomeWithTerritory,
+} = require('./territory');
+const {
   STAT_KEYS,
   MAX_STAT_LEVEL,
   HERO_STAT_DEFS,
@@ -181,6 +201,17 @@ const {
 } = require('./hero-stats');
 
 const LORD_XP_PER_BATTLE = 25;
+const TERRITORY_COLLECT_ALL_DAILY_MAX = 24;
+const ECON_DAY_CRYSTAL_CAP_TOTAL = 200;
+const ECON_DAY_CRYSTAL_CAPS = {
+  wheel: 30,
+  pve: 50,
+  pvp: 30,
+  chest: 35,
+  quests: 35,
+  daily: 10,
+  guild: 10,
+};
 
 // На Vercel (serverless) нет долгоживущего процесса — данные в KV/Redis (см. storage.js).
 const IS_VERCEL = storage.IS_VERCEL;
@@ -193,25 +224,12 @@ const corsOrigins = process.env.CORS_ORIGINS
   : null;
 app.use(cors(corsOrigins ? { origin: corsOrigins, credentials: true } : undefined));
 app.use(express.json({ limit: '256kb' }));
+app.use(persistMiddleware);
 
 // Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
 app.use((req, res, next) => {
   ensureDataLoaded().then(() => next()).catch(next);
 });
-
-// На Vercel дожидаемся записи в KV перед отправкой ответа
-if (IS_VERCEL) {
-  app.use((req, res, next) => {
-    const wrap = (fn) => async (...args) => {
-      const out = fn(...args);
-      await flushPendingSave();
-      return out;
-    };
-    res.json = wrap(res.json.bind(res));
-    res.send = wrap(res.send.bind(res));
-    next();
-  });
-}
 
 // Статика: иконки снаряжения и прочие /images/* (из public или из собранного dist)
 const imageDirs = [
@@ -229,6 +247,7 @@ for (const dir of imageDirs) {
 //  СПРАВОЧНИКИ
 // ============================================================
 const MAX_BUILDING_LEVEL = 20;
+const MAX_CASTLE_LEVEL = 5;
 function requiredCastleLevelForBuilding(buildingLevel) {
   return Math.ceil((buildingLevel + 1) / 4);
 }
@@ -291,6 +310,7 @@ const heroesConfig = JSON.parse(
 );
 const {
   migrateUserHeroData,
+  reconcileHeroRoster,
   STARTER_HERO_IDS,
 } = require('./hero-migration');
 
@@ -318,6 +338,9 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   mythicTrait: h.mythicTrait || null,
 }));
 
+const HERO_TIER_BY_ID = Object.fromEntries(
+  HERO_TEMPLATES.map((t) => [t.id, t.tier || 2]),
+);
 const HERO_COMBAT_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.filter((t) => t.combatProfile).map((t) => [t.id, t.combatProfile]),
 );
@@ -414,16 +437,16 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   return templates.map((template, i) => {
     const lvl = level + i;
     const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
+    const dmgMult = 1 + difficulty * 0.02;
     const base = template.base;
     const stats = {
-      str: Math.round(base.str * statMult),
-      int: Math.round(base.int * statMult),
+      str: Math.round(base.str * statMult * dmgMult),
+      int: Math.round(base.int * statMult * dmgMult),
       sta: Math.round(base.sta * statMult),
       agi: Math.round(base.agi * statMult),
       acc: Math.round(base.acc * statMult),
     };
     const maxHp = Math.round((stats.sta * 40 + 600) * waveMult);
-    const damageMult = 1 + difficulty * 0.02;
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
     const monsterId = ctx.useMonsterArt ? pveMonsterId(i, difficulty) : null;
     const monsterSkills = monsterId ? pveMonsterSkills(monsterId) : null;
@@ -434,7 +457,6 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       level: lvl,
       stats,
       maxHp,
-      damageMult,
       role: inferRole(stats),
       image: monsterId ? pveMonsterStanceImage(i, difficulty) : undefined,
       skills: (monsterSkills || template.skills || []).map(s => ({
@@ -516,6 +538,76 @@ let pendingSave = null;
 let gameSecurity = createGameSecurityState();
 /** @type {ReturnType<typeof registerAntiCheat> | null} */
 let ac = null;
+
+function migratePlayerProfile(u) {
+  if (!u || typeof u !== 'object') return;
+  ensureSecurityProfile(u);
+  ensureSolanaUser(u);
+  if (u.castleLevel === undefined) u.castleLevel = 1;
+  if (!u.research) u.research = {};
+  if (!u.territory) u.territory = {};
+  if (!u.territorySlots) u.territorySlots = { gold: 2, wood: 2, stone: 2, iron: 2 };
+  if (!u.heroShards) u.heroShards = {};
+  if (u.lifetimeCrystalsPurchased === undefined) u.lifetimeCrystalsPurchased = 0;
+  if (u.towerFloor === undefined) u.towerFloor = 0;
+  if (u.constructionQueue === undefined) u.constructionQueue = null;
+  if (u.researchQueue === undefined) u.researchQueue = null;
+  if (u.heroDust === undefined) u.heroDust = 0;
+  if (!u.amulets) u.amulets = {};
+  if (!u.mapProgress) u.mapProgress = defaultMapProgress();
+  if (u.lastUpdate == null) u.lastUpdate = Date.now();
+  if (u.updatedAt == null) u.updatedAt = u.lastUpdate;
+
+  migrateUserBackpack(u);
+  ensureUserMaterials(u);
+  if (u.arenaEnergy === undefined) { u.arenaEnergy = 12; u.arenaEnergyUpdatedAt = Date.now(); }
+  ensureEconomyExtras(u);
+  if (u.territorySlots.iron == null) u.territorySlots.iron = 2;
+  normalizeUserResources(u);
+  if (u.summonPity === undefined) u.summonPity = 0;
+  if (u.lordLevel === undefined) u.lordLevel = 1;
+  if (u.lordXp === undefined) u.lordXp = 0;
+  normalizeEquipment(u);
+
+  const validIds = new Set(HERO_TEMPLATES.map(t => t.id));
+  const heroNameById = Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t.name]));
+  const templatesById = Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t]));
+  const migrationCtx = { validIds, heroNameById, portraitById: HERO_PORTRAIT_BY_ID, templatesById };
+  if (migrateUserHeroData(u, migrationCtx)) {
+    console.log(`🔄 Игрок ${u.id}: миграция героев на каталог v${require('./hero-migration').HERO_MIGRATION_VERSION}`);
+  }
+  reconcileHeroRoster(u, migrationCtx);
+
+  const seen = {};
+  const cleaned = [];
+  (u.heroes || []).forEach(h => {
+    if (!h?.templateId) return;
+    if (!seen[h.templateId]) {
+      seen[h.templateId] = h;
+      cleaned.push(h);
+      return;
+    }
+    const kept = seen[h.templateId];
+    if (h.stars > kept.stars || (h.stars === kept.stars && h.level > kept.level)) {
+      const idx = cleaned.indexOf(kept);
+      cleaned[idx] = h;
+      seen[h.templateId] = h;
+    }
+    backpackAddItem(u, 'card', h.templateId, 1);
+  });
+  if (cleaned.length !== (u.heroes || []).length) {
+    console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
+    u.heroes = cleaned;
+  }
+  (u.heroes || []).forEach((h) => ensureHeroStatLevels(h));
+  if ((u.heroes?.length || 0) > (u._heroesPeakCount || 0)) {
+    u._heroesPeakCount = u.heroes.length;
+  }
+  ensureCatalogSync(u);
+  ensureStarterHeroes(u, starterHeroDeps());
+  ensureAccountExpertise(u);
+}
+
 function applyPersistedState(parsed) {
   if (!parsed) return;
   if (parsed.users) Object.assign(users, parsed.users);
@@ -523,71 +615,11 @@ function applyPersistedState(parsed) {
   if (parsed.gameSecurity) {
     Object.assign(gameSecurity, createGameSecurityState(), parsed.gameSecurity);
   }
-  // ── миграция: доливаем новые поля игрокам, созданным до этого обновления ──
-  Object.values(users).forEach(u => {
-    ensureSecurityProfile(u);
-    ensureSolanaUser(u);
-    if (u.castleLevel === undefined)    u.castleLevel = 1;
-    if (!u.research)                    u.research = {};
-    if (!u.territory)                   u.territory = {};
-    if (!u.territorySlots)              u.territorySlots = { gold: 2, wood: 2, stone: 2, iron: 2 };
-    if (!u.heroShards)                  u.heroShards = {};
-    if (u.lifetimeCrystalsPurchased === undefined) u.lifetimeCrystalsPurchased = 0;
-    if (u.towerFloor === undefined) u.towerFloor = 0;
-    if (u.constructionQueue === undefined) u.constructionQueue = null;
-    if (u.researchQueue === undefined) u.researchQueue = null;
-    if (u.heroDust === undefined) u.heroDust = 0;
-    if (!u.amulets) u.amulets = {};
-    migrateUserBackpack(u);
-    ensureUserMaterials(u);
-    if (u.arenaEnergy === undefined) { u.arenaEnergy = 12; u.arenaEnergyUpdatedAt = Date.now(); }
-    ensureEconomyExtras(u);
-    if (u.territorySlots.iron == null) u.territorySlots.iron = 2;
-    normalizeUserResources(u);
-    if (u.summonPity === undefined) u.summonPity = 0;
-    if (u.lordLevel === undefined) u.lordLevel = 1;
-    if (u.lordXp === undefined) u.lordXp = 0;
-    if (!u.mapProgress) u.mapProgress = defaultMapProgress();
-    normalizeEquipment(u);
-
-    const validIds = new Set(HERO_TEMPLATES.map(t => t.id));
-    const heroNameById = Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t.name]));
-    if (migrateUserHeroData(u, { validIds, heroNameById, portraitById: HERO_PORTRAIT_BY_ID })) {
-      console.log(`🔄 Игрок ${u.id}: миграция героев на 2D-каталог (v2)`);
-    }
-
-    // Чистим дублирующиеся записи героев:
-    const seen = {};
-    const cleaned = [];
-    u.heroes.forEach(h => {
-      if (!validIds.has(h.templateId)) {
-        return;
-      }
-      if (!seen[h.templateId]) {
-        seen[h.templateId] = h;
-        cleaned.push(h);
-      } else {
-        const kept = seen[h.templateId];
-        if (h.stars > kept.stars || (h.stars === kept.stars && h.level > kept.level)) {
-          const idx = cleaned.indexOf(kept);
-          cleaned[idx] = h;
-          seen[h.templateId] = h;
-        }
-        backpackAddItem(u, 'card', h.templateId, 1);
-      }
-    });
-    if (cleaned.length !== u.heroes.length) {
-      console.log(`🧹 Игрок ${u.id}: убрано ${u.heroes.length - cleaned.length} "призрачных"/дублирующихся записей героев`);
-      u.heroes = cleaned;
-    }
-    u.heroes.forEach((h) => ensureHeroStatLevels(h));
-    u.heroes.forEach((h) => {
-      if (heroNameById[h.templateId]) h.name = heroNameById[h.templateId];
-      if (HERO_PORTRAIT_BY_ID[h.templateId]) h.image = HERO_PORTRAIT_BY_ID[h.templateId];
-    });
-    ensureStarterHeroes(u, starterHeroDeps());
-    ensureAccountExpertise(u);
-  });
+  Object.values(users).forEach((u) => migratePlayerProfile(u));
+  // Сразу сохраняем миграции (catalogSyncVersion, snapshots) — иначе при краше до autosave всё сбросится
+  if (Object.keys(users).length > 0 && !storage.IS_VERCEL) {
+    saveDataToDisk();
+  }
 }
 
 async function loadDataFromDisk() {
@@ -606,15 +638,36 @@ function ensureDataLoaded() {
   return loadPromise;
 }
 
-function saveDataToDisk() {
-  const current = storage.saveGameData({ users, guilds: guildsRef || {}, gameSecurity })
-    .catch(e => {
+let _activeRequestUserId = null;
+
+function saveDataToDisk(...explicitUserIds) {
+  const ids = explicitUserIds.filter(Boolean);
+  let usersPayload;
+  if (ids.length > 0) {
+    usersPayload = Object.fromEntries(
+      [...new Set(ids)].filter((id) => users[id]).map((id) => [id, users[id]]),
+    );
+  } else if (_activeRequestUserId && users[_activeRequestUserId]) {
+    usersPayload = { [_activeRequestUserId]: users[_activeRequestUserId] };
+  } else {
+    usersPayload = users;
+  }
+
+  const includeGuilds = ids.length === 0 && !_activeRequestUserId;
+  const current = storage.saveGameData({
+    users: usersPayload,
+    guilds: includeGuilds ? (guildsRef || {}) : undefined,
+    gameSecurity,
+  })
+    .catch((e) => {
+      if (e.code === 'STORAGE_CONFLICT') throw e;
       console.error('⚠️  Не удалось сохранить прогресс:', e.message);
     })
     .finally(() => {
       if (pendingSave === current) pendingSave = null;
     });
   pendingSave = current;
+  enqueueSave(current);
   return current;
 }
 
@@ -622,22 +675,45 @@ async function flushPendingSave() {
   if (pendingSave) await pendingSave;
 }
 
-/** Повторная загрузка из KV, если игрок не в памяти (race между serverless-инвокациями). */
+/** Повторная загрузка из KV/файла, если игрок не в памяти. */
 async function findUser(userId) {
   if (!userId) return null;
   if (users[userId]) return users[userId];
-  if (!storage.useKv) return null;
+
+  if (storage.useKv) {
+    try {
+      const fresh = await storage.loadUser(userId);
+      if (fresh) {
+        users[userId] = fresh;
+        migratePlayerProfile(users[userId]);
+        console.log(`[storage] loadUser ok user=${userId} mode=${storage.getStorageMode()}`);
+        return users[userId];
+      }
+    } catch (e) {
+      console.error('⚠️  findUser KV reload:', e.message);
+      const err = new Error('STORAGE_LOAD_FAILED');
+      err.cause = e;
+      throw err;
+    }
+    return null;
+  }
+
   try {
-    const fresh = await storage.loadUser(userId);
+    await ensureDataLoaded();
+    if (users[userId]) return users[userId];
+    const parsed = await storage.loadGameData();
+    const fresh = parsed?.users?.[userId];
     if (fresh) {
       users[userId] = fresh;
-      ensureSecurityProfile(users[userId]);
-      ensureSolanaUser(users[userId]);
-      normalizeUserResources(users[userId]);
+      migratePlayerProfile(users[userId]);
+      console.log(`[storage] loadUser ok user=${userId} mode=file-reload`);
       return users[userId];
     }
   } catch (e) {
-    console.error('⚠️  findUser KV reload:', e.message);
+    console.error('⚠️  findUser file reload:', e.message);
+    const err = new Error('STORAGE_LOAD_FAILED');
+    err.cause = e;
+    throw err;
   }
   return null;
 }
@@ -645,7 +721,13 @@ async function findUser(userId) {
 /** Найти игрока в памяти/KV или создать guest (и авторизованного через сессию). */
 async function getOrCreateUser(userId, profile = {}) {
   if (!userId) return null;
-  let gameUser = await findUser(userId);
+  let gameUser;
+  try {
+    gameUser = await findUser(userId);
+  } catch (e) {
+    if (e.message === 'STORAGE_LOAD_FAILED') throw e;
+    throw e;
+  }
   if (gameUser) return gameUser;
   if (isGuestUserId(userId)) {
     gameUser = ensureUser(userId, profile);
@@ -691,8 +773,21 @@ async function preloadUserMiddleware(req, res, next) {
       });
     }
     req.gameUser = gameUser;
+    _activeRequestUserId = gameUser.id;
+    res.on('finish', () => {
+      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
+    });
+    res.on('close', () => {
+      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
+    });
     return next();
   } catch (e) {
+    if (e.message === 'STORAGE_LOAD_FAILED') {
+      return res.status(503).json({
+        error: 'Не удалось загрузить сохранение. Повторите через несколько секунд.',
+        code: 'STORAGE_LOAD_FAILED',
+      });
+    }
     return next(e);
   }
 }
@@ -838,6 +933,16 @@ function ironCapFor(user) {
   return 4000 + user.buildings.kuznitsa.level * 8000;
 }
 
+const territoryHelpers = () => ({
+  getVipTier,
+  getResearchEffect,
+  woodCapFor,
+  stoneCapFor,
+  ironCapFor,
+  normalizeUserResources,
+  normalizeResourceKey,
+});
+
 function applyPassiveIncome(user) {
   normalizeUserResources(user);
   const now = Date.now();
@@ -861,13 +966,58 @@ function applyPassiveIncome(user) {
   if ((user.resources.iron || 0) < ironCap) {
     user.resources.iron = Math.min(ironCap, (user.resources.iron || 0) + (income.iron || 0) * sec);
   }
+  applyTerritoryAutoCollect(user, sec, territoryHelpers());
   tryAutoTreasuryOverflow(user, { wood: woodCap, stone: stoneCap }, income, sec);
   user.resources.crystals+= income.crystals* sec;
   user.lastUpdate = now;
+  user.updatedAt = now;
+}
+
+function economyDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function ensureCrystalEconomyDay(user) {
+  const day = economyDayKey();
+  if (!user.econCrystalDay || user.econCrystalDay.day !== day) {
+    user.econCrystalDay = {
+      day,
+      total: 0,
+      wheel: 0,
+      pve: 0,
+      pvp: 0,
+      chest: 0,
+      quests: 0,
+      daily: 0,
+      guild: 0,
+    };
+  }
+  return user.econCrystalDay;
+}
+
+function capRewardCrystals(user, requested, bucket = 'pve') {
+  const amount = Math.max(0, Math.floor(requested || 0));
+  if (amount <= 0) return 0;
+  const caps = ECON_DAY_CRYSTAL_CAPS;
+  const day = ensureCrystalEconomyDay(user);
+  const bucketCap = caps[bucket] ?? 0;
+  const leftBucket = Math.max(0, bucketCap - (day[bucket] || 0));
+  const leftTotal = Math.max(0, ECON_DAY_CRYSTAL_CAP_TOTAL - (day.total || 0));
+  const grant = Math.max(0, Math.min(amount, leftBucket, leftTotal));
+  if (grant > 0) {
+    day[bucket] = (day[bucket] || 0) + grant;
+    day.total += grant;
+  }
+  return grant;
+}
+
+function tierCombatMult(hero) {
+  const tier = hero.tier ?? HERO_TIER_BY_ID[hero.templateId] ?? 2;
+  return 1 + Math.max(0, tier - 2) * 0.06;
 }
 
 function baseStatsAtLevel(hero) {
-  const mult = (1 + (hero.level-1)*0.06) * (1 + (hero.stars-1)*0.12);
+  const mult = (1 + (hero.level-1)*0.06) * (1 + (hero.stars-1)*0.12) * tierCombatMult(hero);
   const b = hero.base;
   const exp = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
   const base = {
@@ -895,16 +1045,27 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const extras = mergeBattleExtras(levelExtras, talentExtras);
   const stats = statsAtLevel(h, user);
   const maxHp = heroMaxHp(h, kazarmaLvl, user);
+  const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
     stats,
     maxHp,
+    hp,
     statBonuses: extras.statBonuses,
     critChanceBonus: extras.critChanceBonus,
     equipSpecials: {
       ...(h.equipSpecials || {}),
       ...extras.equipSpecials,
     },
+  };
+}
+
+function sumEquipSpecials(base = {}, add = {}) {
+  return {
+    critDamage: (base.critDamage || 0) + (add.critDamage || 0),
+    attackSpeed: (base.attackSpeed || 0) + (add.attackSpeed || 0),
+    finalDamage: (base.finalDamage || 0) + (add.finalDamage || 0),
+    damageAbsorb: (base.damageAbsorb || 0) + (add.damageAbsorb || 0),
   };
 }
 
@@ -919,6 +1080,23 @@ function heroMaxHp(hero, kazarmaLvl, user = null) {
   const s = statsAtLevel(hero, user);
   const base = Math.round((s.sta * 40 + 600) * (1 + kazarmaLvl * 0.05));
   return base + healthBonusFromLevels(hero.statLevels);
+}
+
+function resolveHeroCurrentHp(hero, maxHp, now = Date.now()) {
+  const safeMaxHp = Math.max(1, Math.round(maxHp || 1));
+  if (!Number.isFinite(hero.hp)) {
+    hero.hp = safeMaxHp;
+    hero.healAt = 0;
+    return safeMaxHp;
+  }
+  let hp = Math.max(1, Math.min(safeMaxHp, Math.round(hero.hp)));
+  const healAt = Number(hero.healAt || 0);
+  if (healAt > 0 && now >= healAt) {
+    hp = safeMaxHp;
+    hero.healAt = 0;
+  }
+  hero.hp = hp;
+  return hp;
 }
 
 function lordXpToNext(level) {
@@ -956,6 +1134,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     buildings: newBuildings(),
     heroes: [],
     lastUpdate: Date.now(),
+    updatedAt: Date.now(),
     firstLogin: true,
     guildId: null,
     // ── новая статистика ──
@@ -1052,51 +1231,6 @@ function touchDailyLogin(user) {
   user.dailyClaimedToday = false;
 }
 
-const DAILY_REWARDS = [
-  { day:1, gold:100,  wood:0,   stone:0,   crystals:0  },
-  { day:2, gold:150,  wood:100, stone:0,   crystals:0  },
-  { day:3, gold:200,  wood:0,   stone:100, crystals:5  },
-  { day:4, gold:250,  wood:150, stone:100, crystals:0  },
-  { day:5, gold:300,  wood:0,   stone:0,   crystals:10 },
-  { day:6, gold:400,  wood:200, stone:150, crystals:10 },
-  { day:7, gold:600,  wood:300, stone:250, crystals:40 }, // финал недели — жирная награда
-];
-
-// ============================================================
-//  ЕЖЕДНЕВНЫЕ ЗАДАНИЯ — серверные, сброс раз в день
-// ============================================================
-const DAILY_QUEST_DEFS = [
-  { id: 'battles3',  icon: '⚔️', title: 'Проведи 3 боя',            metric: 'battles',           target: 3, reward: { gold: 800,  crystals: 18 } },
-  { id: 'pveWin1',   icon: '👹', title: 'Победи на этаже монстров',  metric: 'pveWins',           target: 1, reward: { crystals: 22 } },
-  { id: 'summon1',   icon: '✨', title: 'Призови героя на Алтаре',   metric: 'summons',           target: 1, reward: { gold: 500,  crystals: 12 } },
-  { id: 'craft1',    icon: '⚒️', title: 'Скрафтуй снаряжение',       metric: 'crafts',            target: 1, reward: { crystals: 15 } },
-  { id: 'chest1',    icon: '🎁', title: 'Открой сундук',             metric: 'chestsOpened',      target: 1, reward: { gold: 600,  crystals: 10 } },
-  { id: 'collect1',  icon: '⛏️', title: 'Собери ресурсы с шахты',    metric: 'territoryCollects', target: 1, reward: { gold: 400,  wood: 300 } },
-  { id: 'levelup2',  icon: '📈', title: 'Прокачай героев 2 раза',    metric: 'heroLevelUps',      target: 2, reward: { gold: 500,  crystals: 8 } },
-];
-
-function ensureDailyQuests(user) {
-  const today = new Date().toISOString().slice(0, 10);
-  if (!user.dailyQuests || user.dailyQuests.date !== today) {
-    user.dailyQuests = { date: today, progress: {}, claimed: [] };
-  }
-  return user.dailyQuests;
-}
-
-function questProgress(user, metric, amount = 1) {
-  const dq = ensureDailyQuests(user);
-  dq.progress[metric] = (dq.progress[metric] || 0) + amount;
-}
-
-function publicDailyQuests(user) {
-  const dq = ensureDailyQuests(user);
-  return DAILY_QUEST_DEFS.map((q) => {
-    const progress = Math.min(dq.progress[q.metric] || 0, q.target);
-    const claimed = dq.claimed.includes(q.id);
-    return { id: q.id, icon: q.icon, title: q.title, target: q.target, progress, claimed, claimable: progress >= q.target && !claimed, reward: q.reward };
-  });
-}
-
 // ============================================================
 //  Anti-cheat middleware + Solana routes (до всех защищённых handlers)
 // ============================================================
@@ -1105,64 +1239,65 @@ registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: a
 app.use(authMiddleware);
 app.use(preloadUserMiddleware);
 
-app.post('/api/quests/claim', (req, res) => {
-  const { userId, questId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
-  applyPassiveIncome(user);
-
-  const def = DAILY_QUEST_DEFS.find((q) => q.id === questId);
-  if (!def) return res.status(400).json({ error: 'Неизвестное задание' });
-  const dq = ensureDailyQuests(user);
-  if (dq.claimed.includes(questId)) return res.status(400).json({ error: 'Награда уже получена' });
-  if ((dq.progress[def.metric] || 0) < def.target) return res.status(400).json({ error: 'Задание ещё не выполнено' });
-
-  const claimId = `quest_${questId}_${dq.dayKey || 'today'}`;
-  const dup = ac.assertNotClaimed(user, 'quest', claimId);
-  if (!dup.ok) return res.status(400).json(dup);
-
-  dq.claimed.push(questId);
-  const requestId = req.securityContext?.requestId;
-  ensureAccountExpertise(user);
-  const scaledReward = scaleRewardsByAccountTalents(def.reward, user.expertise);
-  ac.applyResourceChange(user, scaledReward, {
-    actionType: 'quest_claim',
-    requestId,
-    meta: { questId, claimId },
-  });
-  const bloodRubiesDrop = rollBloodRubyDrop('daily_quest', user.expertise);
-  if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'daily_quest');
-  ac.recordClaim(user, 'quest', claimId, { requestId });
-  ac.runAntiAbuseChecks(user, 'reward', req, { questId });
-  saveDataToDisk();
-  res.json({ questId, reward: scaledReward, bloodRubiesDrop, user: publicState(user) });
+registerQuestRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  applyPassiveIncome,
+  scaleRewardsByAccountTalents,
+  rollBloodRubyDrop,
+  addBloodRubies,
+  ensureAccountExpertise,
+  getResearchEffect,
+  capRewardCrystals,
 });
 
-app.post('/api/tutorial/advance', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  if (user.tutorialStep == null) user.tutorialStep = 0;
-  if (user.tutorialStep >= 0 && user.tutorialStep < 5) user.tutorialStep += 1;
-  saveDataToDisk();
-  res.json({ user: publicState(user) });
-});
-
-app.post('/api/tutorial/skip', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  user.tutorialStep = -1;
-  saveDataToDisk();
-  res.json({ user: publicState(user) });
+registerBuildingRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  applyPassiveIncome,
+  BUILDINGS_META,
+  MAX_BUILDING_LEVEL,
+  MAX_CASTLE_LEVEL,
+  getResourceAmount,
+  notEnoughRes,
+  upgradeCost,
+  buildingUpgradeDuration,
+  castleUpgradeCost,
+  castleUpgradeDuration,
+  getResearchEffect,
+  freeConstructionSlot,
+  activeConstructionQueues,
+  autoClaimConstruction,
+  autoClaimResearch,
+  requiredCastleLevelForBuilding,
+  castleGateError,
+  speedupCost,
+  ensureCastleTreasury,
+  donateTreasuryPoints,
+  CASTLE_DONATE_MIN,
+  CASTLE_DONATE_DAILY_CAP,
+  normalizeResourceKey,
+  addLordXpServer,
+  publicCastleTreasury,
 });
 
 // ── Общая мощь игрока — герои + прокачка статов + снаряжение лорда ──
 function heroPower(user) {
   return calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems);
+}
+
+function battleTeamPower(user) {
+  const uids = resolveBattleTeamUids(user);
+  if (!uids.length) return heroPower(user);
+  const teamUser = {
+    ...user,
+    heroes: (user.heroes || []).filter((h) => uids.includes(h.uid)),
+  };
+  return calcHeroPower(teamUser, (h) => statsAtLevel(h, user), getEquippedItems);
 }
 
 function userPowerBreakdown(user) {
@@ -1231,11 +1366,27 @@ function avgBattleTeamLevel(user) {
   return team.reduce((s, h) => s + (h.level || 1), 0) / team.length;
 }
 
-function battleSimOpts(session) {
-  return session?.seed ? { seed: session.seed } : {};
+function mapHeroForPublic(h, user, { lite = false } = {}) {
+  ensureHeroStatLevels(h);
+  const maxHp = heroMaxHp(h, user.buildings.kazarma.level, user);
+  const hp = resolveHeroCurrentHp(h, maxHp);
+  const row = {
+    ...h,
+    skills: syncHeroSkillCombatStats(h),
+    stats: statsAtLevel(h, user),
+    maxHp,
+    hp,
+    statLevels: { ...h.statLevels },
+  };
+  if (!lite) {
+    row.combatProfile = HERO_COMBAT_BY_ID[h.templateId] || null;
+    row.mythicTrait = HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null;
+    row.statUpgrades = publicStatLevels(h);
+  }
+  return row;
 }
 
-function publicState(user) {
+function publicState(user, { lite = false } = {}) {
   applyPassiveIncome(user);
   ensureAccountExpertise(user);
   autoClaimConstruction(user);
@@ -1255,21 +1406,12 @@ function publicState(user) {
       crystals: Math.floor(user.resources.crystals),
       summonCards: Math.floor(user.resources.summonCards || 0),
     },
-    income:    calcIncome(user.buildings, user),
+    income: mergeIncomeWithTerritory(
+      calcIncome(user.buildings, user),
+      calcTerritoryPassivePerSec(user, territoryHelpers()),
+    ),
     buildings: user.buildings,
-    heroes:    user.heroes.map(h => {
-      ensureHeroStatLevels(h);
-      return {
-        ...h,
-        skills: syncHeroSkillCombatStats(h),
-        stats: statsAtLevel(h, user),
-        maxHp: heroMaxHp(h, user.buildings.kazarma.level, user),
-        combatProfile: HERO_COMBAT_BY_ID[h.templateId] || null,
-        mythicTrait: HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null,
-        statLevels: { ...h.statLevels },
-        statUpgrades: publicStatLevels(h),
-      };
-    }),
+    heroes: user.heroes.map((h) => mapHeroForPublic(h, user, { lite })),
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
     battleTeam: user.battleTeam || [],
     activeSquad: user.activeSquad || [null, null, null],
@@ -1278,7 +1420,9 @@ function publicState(user) {
     // ── новое ──
     wins: user.wins || 0,
     losses: user.losses || 0,
-    power: heroPower(user),
+    power: battleTeamPower(user),
+    rosterPower: heroPower(user),
+    battleTeamPower: battleTeamPower(user),
     powerBreakdown: userPowerBreakdown(user),
     referralCount: user.referralCount || 0,
     loginStreak: user.loginStreak || 0,
@@ -1289,7 +1433,8 @@ function publicState(user) {
     castleLevel: user.castleLevel || 1,
     research: user.research || {},
     territory: user.territory || {},
-    territorySlots: user.territorySlots || { gold:2, wood:2, stone:2 },
+    territorySlots: user.territorySlots || { gold: 2, wood: 2, stone: 2, iron: 2 },
+    territoryStats: publicTerritoryState(user, territoryHelpers()),
     heroShards: user.heroShards || {},
     expeditionBonus: getResearchEffect(user, 'expedition'),
     expedition: publicExpedition(user),
@@ -1333,11 +1478,12 @@ function publicState(user) {
     season: publicSeasonState(user),
     bloodRubies: user.bloodRubies || 0,
     accountTalents: publicAccountTalentsState(user),
+    updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
   };
 }
 
 function pickPvpOpponent(userId) {
-  return pickPvpOpponentSeason(userId, users, heroPower);
+  return pickPvpOpponentSeason(userId, users, battleTeamPower);
 }
 
 function addHeroToUser(user, template) {
@@ -1357,6 +1503,8 @@ function addHeroToUser(user, template) {
     templateId: template.id,
     name:       template.name,
     maxStars:   template.maxStars,
+    tier:       template.tier || 2,
+    rarity:     template.rarity || 'common',
     stars:      1,
     level:      1,
     hp:         1000,
@@ -1384,7 +1532,7 @@ function fusionCardsNeeded(currentStars) {
 //  РОУТЫ
 // ============================================================
 
-app.post('/api/init', (req, res) => {
+app.post('/api/init', async (req, res) => {
   let userId;
   let profile = {};
   let ref = req.body.ref;
@@ -1400,7 +1548,6 @@ app.post('/api/init', (req, res) => {
   } else if (ALLOW_GUEST && req.body.userId) {
     userId = String(req.body.userId);
     profile = req.body.profile || {};
-    sessionToken = signSession(userId);
   } else {
     return res.status(401).json({
       error: 'Откройте игру через Telegram или включите AUTH_ALLOW_GUEST=1 для локальной разработки',
@@ -1408,12 +1555,48 @@ app.post('/api/init', (req, res) => {
     });
   }
 
-  const isNewUser = !users[userId];
-  const user = ensureUser(userId, profile, ref);
+  let user;
+  try {
+    user = await findUser(userId);
+  } catch (e) {
+    if (e.message === 'STORAGE_LOAD_FAILED') {
+      return res.status(503).json({
+        error: 'Не удалось загрузить сохранение. Повторите через несколько секунд.',
+        code: 'STORAGE_LOAD_FAILED',
+      });
+    }
+    throw e;
+  }
+  const isNewUser = !user;
+
+  if (!isNewUser && isGuestUserId(userId)) {
+    const guestCheck = verifyGuestSecret(user, req.body.guestSecret || req.headers['x-guest-secret']);
+    if (!guestCheck.ok) {
+      return res.status(403).json({ error: guestCheck.error, code: guestCheck.code });
+    }
+  }
+
+  if (!user) {
+    user = ensureUser(userId, profile, ref);
+  } else {
+    // Не пересоздаём существующего игрока; только мягко обновляем профиль.
+    if (profile?.first_name && !user.firstName) user.firstName = profile.first_name;
+    migratePlayerProfile(user);
+  }
+
+  if (isGuestUserId(userId)) {
+    ensureGuestSecret(user);
+    sessionToken = signSession(userId);
+  } else if (!sessionToken) {
+    sessionToken = signSession(userId);
+  }
+
+  console.log(`[init] ${isNewUser ? 'new' : 'existing'} user=${userId} storage=${storage.getStorageMode()} heroes=${user.heroes?.length || 0}`);
 
   // ── Офлайн-доход: сколько ресурсов накопилось, пока игрока не было ──
   const beforeGold = user.resources.gold, beforeWood = user.resources.wood;
   const beforeStone = user.resources.stone, beforeCrystals = user.resources.crystals;
+  const beforeIron = user.resources.iron || 0;
   const elapsedMs = Date.now() - user.lastUpdate;
   applyPassiveIncome(user);
   const offlineGain = {
@@ -1421,26 +1604,65 @@ app.post('/api/init', (req, res) => {
     wood:     Math.floor(user.resources.wood     - beforeWood),
     stone:    Math.floor(user.resources.stone    - beforeStone),
     crystals: Math.floor(user.resources.crystals - beforeCrystals),
+    iron:     Math.floor((user.resources.iron || 0) - beforeIron),
   };
-  // Показываем попап офлайн-дохода только если отсутствовал больше 2 минут и это не первый вход
   const showOfflinePopup = !isNewUser && elapsedMs > 2 * 60 * 1000 &&
-    (offlineGain.gold > 0 || offlineGain.wood > 0 || offlineGain.stone > 0 || offlineGain.crystals > 0);
+    (offlineGain.gold > 0 || offlineGain.wood > 0 || offlineGain.stone > 0
+      || offlineGain.crystals > 0 || offlineGain.iron > 0);
 
   // ── Дневной вход ──
   touchDailyLogin(user);
   ensurePvpSeasonUser(user);
 
   let starterPulls = ensureStarterHeroes(user, starterHeroDeps());
+  migratePlayerProfile(user);
+  ensureCatalogSync(user);
 
-  saveDataToDisk();
+  saveDataToDisk(user.id, user.referredBy || null);
   res.json({
-    user: publicState(user),
+    user: publicState(user, { lite: true }),
     sessionToken,
+    guestSecret: isGuestUserId(userId) ? user.guestSecret : undefined,
     starterPulls,
     offline: showOfflinePopup ? { ...offlineGain, awaySeconds: Math.round(elapsedMs/1000) } : null,
+    configVersion: GAME_CONFIG_VERSION,
+    authMode: BOT_TOKEN ? 'telegram' : 'guest',
+  });
+});
+
+app.get('/api/game-config', (req, res) => {
+  const clientVer = req.query.v;
+  if (clientVer === GAME_CONFIG_VERSION) {
+    return res.json({ version: GAME_CONFIG_VERSION, notModified: true });
+  }
+  res.json({
+    version: GAME_CONFIG_VERSION,
     equipmentCatalog: CRAFT_RECIPES.map(enrichRecipe),
     craftConfig: publicCraftConfig(),
-    authMode: BOT_TOKEN ? 'telegram' : 'guest',
+  });
+});
+
+app.get('/api/economy/telemetry/:userId', async (req, res) => {
+  const user = req.gameUser || await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  applyPassiveIncome(user);
+  const day = ensureCrystalEconomyDay(user);
+  res.json({
+    crystalCaps: {
+      total: ECON_DAY_CRYSTAL_CAP_TOTAL,
+      buckets: ECON_DAY_CRYSTAL_CAPS,
+    },
+    crystalToday: day,
+    resources: {
+      gold: Math.floor(user.resources.gold || 0),
+      wood: Math.floor(user.resources.wood || 0),
+      stone: Math.floor(user.resources.stone || 0),
+      iron: Math.floor(user.resources.iron || 0),
+      crystals: Math.floor(user.resources.crystals || 0),
+      summonCards: Math.floor(user.resources.summonCards || 0),
+      heroDust: Math.floor(user.heroDust || 0),
+    },
+    incomePerSec: calcIncome(user.buildings, user),
   });
 });
 
@@ -1457,7 +1679,7 @@ app.get('/api/user/:userId', async (req, res) => {
   ensureStarterHeroes(user, starterHeroDeps());
   applyPassiveIncome(user);
   saveDataToDisk();
-  res.json({ user: publicState(user) });
+  res.json({ user: publicState(user, { lite: true }) });
 });
 
 app.post('/api/hero/select', (req, res) => {
@@ -1540,12 +1762,16 @@ app.post('/api/expedition/claim', async (req, res) => {
   if (!current.ready) return res.status(400).json({ error: 'Поход ещё не завершён' });
   const bonus = getResearchEffect(user, 'expedition');
   const reward = expeditionRewards(bonus);
-  user.resources.gold += reward.gold;
-  user.resources.iron = (user.resources.iron || 0) + reward.iron;
-  user.heroDust = (user.heroDust || 0) + reward.heroDust;
-  if (reward.summonCards) {
-    user.resources.summonCards = (user.resources.summonCards || 0) + reward.summonCards;
-  }
+  const requestId = req.securityContext?.requestId;
+  ac.applyResourceChange(user, {
+    gold: reward.gold,
+    iron: reward.iron,
+    summonCards: reward.summonCards || 0,
+    heroDust: reward.heroDust,
+  }, {
+    actionType: 'expedition_claim',
+    requestId,
+  });
   user.expedition = null;
   saveDataToDisk();
   res.json({ reward, expedition: publicExpedition(user), user: publicState(user) });
@@ -1581,80 +1807,6 @@ app.post('/api/profile/locale', (req, res) => {
   res.json({ locale, user: publicState(user) });
 });
 
-app.get('/api/battle/pvp-preview/:userId', (req, res) => {
-  const user = users[req.params.userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const lock = ac.assertActionAllowed(user, 'pvp');
-  if (!lock.ok) return res.status(403).json(lock);
-  ensurePvpSeasonUser(user);
-  const preview = pickPvpOpponent(req.params.userId);
-  preview.userRating = user.arenaRating ?? 1000;
-  const session = ac.createPvpSession(user, preview);
-  saveDataToDisk();
-  res.json({ ...preview, pvpSessionId: session.pvpSessionId, pvpExpiresAt: session.expiresAt });
-});
-
-app.post('/api/building/upgrade', (req, res) => {
-  const { userId, building } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  if (!BUILDINGS_META[building]) return res.status(400).json({ error: 'unknown building' });
-
-  applyPassiveIncome(user);
-  autoClaimConstruction(user);
-  const slotKey = freeConstructionSlot(user);
-  if (!slotKey) return res.status(400).json({ error: 'Все строительные слоты заняты', queues: activeConstructionQueues(user) });
-
-  const lvl = user.buildings[building].level;
-  if (lvl >= MAX_BUILDING_LEVEL) return res.status(400).json({ error: 'max level' });
-
-  // ── Замок-шлюз: здание не может обогнать уровень Замка более чем на фиксированный запас ──
-  const castleCap = (user.castleLevel || 1) * 4;
-  if (lvl >= castleCap) {
-    const needLvl = requiredCastleLevelForBuilding(lvl);
-    return res.status(400).json(castleGateError(needLvl));
-  }
-
-  const discount = getResearchEffect(user, 'construction');
-  const cost   = Math.round(upgradeCost(building, lvl) * (1 - discount));
-  const resKey = BUILDINGS_META[building].resource;
-  const have = getResourceAmount(user, resKey);
-  if (have < cost) return res.status(400).json({ error: notEnoughRes(resKey, cost, have), missingResource: resKey });
-
-  user.resources[resKey] -= cost;
-  const duration = Math.round(buildingUpgradeDuration(lvl) * (1 - discount));
-  user[slotKey] = { type:'building', key:building, targetLevel: lvl+1, finishAt: Date.now() + duration*1000 };
-  res.json({ user: publicState(user) });
-});
-
-app.post('/api/building/claim', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const claimed = autoClaimConstruction(user);
-  if (!claimed) return res.status(400).json({ error: 'not ready' });
-  res.json({ claimed, user: publicState(user) });
-});
-
-app.post('/api/building/speedup', (req, res) => {
-  const { userId, slot } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  autoClaimConstruction(user);
-  const queueKey = slot === 2 ? 'constructionQueue2' : 'constructionQueue';
-  const q = user[queueKey];
-  if (!q) return res.status(400).json({ error: 'nothing to speed up' });
-
-  const secondsLeft = Math.max(0, Math.round((q.finishAt - Date.now())/1000));
-  const cost = speedupCost(secondsLeft);
-  if (getResourceAmount(user, 'crystals') < cost) return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
-
-  user.resources.crystals -= cost;
-  q.finishAt = Date.now();
-  const claimed = autoClaimConstruction(user);
-  res.json({ cost, claimed, user: publicState(user) });
-});
-
 const SUMMON_PITY_MAX = 30;
 const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
 
@@ -1668,12 +1820,23 @@ app.post('/api/summon', (req, res) => {
   const costs = n === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
   const cards = user.resources.summonCards || 0;
   let paidWith = null;
+  const requestId = req.securityContext?.requestId;
 
   if (cards >= costs.cards) {
-    user.resources.summonCards -= costs.cards;
+    const charge = ac.chargeResources(user, { summonCards: costs.cards }, {
+      actionType: 'summon_pay_cards',
+      requestId,
+      meta: { count: n },
+    });
+    if (!charge.ok) return res.status(400).json({ error: charge.error });
     paidWith = 'card';
   } else if (user.resources.crystals >= costs.crystals) {
-    user.resources.crystals -= costs.crystals;
+    const charge = ac.chargeResources(user, { crystals: costs.crystals }, {
+      actionType: 'summon_pay_crystals',
+      requestId,
+      meta: { count: n },
+    });
+    if (!charge.ok) return res.status(400).json({ error: charge.error });
     paidWith = 'crystals';
   } else if (cards > 0) {
     return res.status(400).json({ error: `Нужно ${costs.cards} карт призыва или ${costs.crystals} алмазов` });
@@ -1766,9 +1929,13 @@ app.post('/api/hero/levelup', (req, res) => {
 
   const trainingDiscount = getResearchEffect(user, 'training');
   const cost = Math.round(heroLevelUpCost(hero.level) * (1 - trainingDiscount));
-  if (getResourceAmount(user, 'gold') < cost) return res.status(400).json({ error: notEnoughRes('gold', cost, getResourceAmount(user, 'gold')) });
+  const charge = ac.chargeResources(user, { gold: cost }, {
+    actionType: 'hero_levelup',
+    requestId: req.securityContext?.requestId,
+    meta: { heroUid },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
 
-  user.resources.gold -= cost;
   hero.level += 1;
   questProgress(user, 'heroLevelUps');
   saveDataToDisk();
@@ -1790,9 +1957,13 @@ app.post('/api/hero/skill/upgrade', (req, res) => {
   const labLevel = user.buildings.laboratoriya?.level || 1;
   const labDiscount = Math.min(0.6, labLevel * 0.04); // -4% за уровень, максимум -60%
   const cost = Math.round(skillUpgradeCost(skill.level) * (1 - labDiscount));
-  if (getResourceAmount(user, 'crystals') < cost) return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
+  const charge = ac.chargeResources(user, { crystals: cost }, {
+    actionType: 'hero_skill_upgrade',
+    requestId: req.securityContext?.requestId,
+    meta: { heroUid, slot },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
 
-  user.resources.crystals -= cost;
   skill.level += 1;
   res.json({ user: publicState(user), costPaid: cost, labDiscountPct: Math.round(labDiscount*100) });
 });
@@ -1913,7 +2084,7 @@ function applyEquipmentToTeam(team, user) {
       acc: f.stats.acc + statBonus.acc,
     },
     maxHp: f.maxHp + Math.round(statBonus.sta * 35),
-    equipSpecials,
+    equipSpecials: sumEquipSpecials(f.equipSpecials || {}, equipSpecials),
   }));
 }
 
@@ -1939,7 +2110,9 @@ function applyBattleDmg(user, heroUids, severity = 1, outcome = {}) {
   heroUids.forEach(uid => {
     const h = user.heroes.find(h => h.uid === uid);
     if (!h) return;
-    h.hp = Math.max(1, (h.hp || 1000) - dmgPer);
+    const maxHp = heroMaxHp(h, user.buildings?.kazarma?.level || 1, user);
+    const curHp = resolveHeroCurrentHp(h, maxHp);
+    h.hp = Math.max(1, curHp - dmgPer);
     h.healAt = Date.now() + 5*60*1000;
   });
 }
@@ -1989,49 +2162,106 @@ function applySquadSynergy(team) {
   }));
 }
 
-app.post('/api/battle/pve-preview', (req, res) => {
-  const { userId, worldIdx, stageIdx, floor, waveNum } = req.body;
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+function teamPowerSum(team) {
+  return (team || []).reduce((s, h) => s + estimateBattlerPower(h), 0);
+}
 
-  const lock = ac.assertActionAllowed(user, 'battles');
-  if (!lock.ok) return res.status(403).json(lock);
+function buildPlayerBattleTeam(user, { isPvp = false } = {}) {
+  const teamCheck = requireServerBattleTeam(user);
+  if (!teamCheck.ok) {
+    return { ok: false, error: teamCheck.error, code: teamCheck.code, status: teamCheck.status };
+  }
+  const heroUids = teamCheck.heroUids;
+  let team = user.heroes
+    .filter((h) => heroUids.includes(h.uid))
+    .map((h) => heroToBattler(h, user.buildings.kazarma.level, user));
+  if (!team.length) return { ok: false, error: 'no heroes selected', status: 400 };
+  team = applyBuildingCombatBonus(team, user.buildings, isPvp, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, {
+    defense: getResearchEffect(user, 'defense'),
+    precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'),
+    evasion: getResearchEffect(user, 'evasion'),
+  });
+  team = applyEquipmentToTeam(team, user);
+  team = applySquadSynergy(team);
+  return { ok: true, team, heroUids };
+}
 
-  const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
-  const ctx = {
-    worldIdx, stageIdx, floor: resolvedFloor, waveNum,
-    isBoss: stageIdx === 9 || (resolvedFloor % 10 === 0),
+function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
+  const teamCheck = requireServerBattleTeam(user);
+  if (!teamCheck.ok) {
+    return { ok: false, error: teamCheck.error, code: teamCheck.code, status: teamCheck.status };
+  }
+  const heroUids = teamCheck.heroUids;
+  const base = user.heroes
+    .filter((h) => heroUids.includes(h.uid))
+    .map((h) => heroToBattler(h, user.buildings.kazarma.level, user));
+  if (!base.length) return { ok: false, error: 'no heroes selected', status: 400 };
+
+  const buildingOpts = {
+    defense: getResearchEffect(user, 'defense'),
+    precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'),
+    evasion: getResearchEffect(user, 'evasion'),
   };
-  const difficulty = pveDifficulty(user, ctx);
-  const avgLevel = avgBattleTeamLevel(user);
-  const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
-  const isNewFloorPreview = resolvedFloor === (user.pveTier || 0) + 1;
-  const chestPreviewId = isNewFloorPreview ? chestDropForFloor(resolvedFloor, ctx.isBoss, true) : null;
+  const afterBuildings = applyBuildingCombatBonus(base, user.buildings, isPvp, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, buildingOpts);
+  const afterEquipment = applyEquipmentToTeam(afterBuildings, user);
+  const final = applySquadSynergy(afterEquipment);
+  const equipped = getEquippedItems(user);
+  const kazarmaLvl = user.buildings?.kazarma?.level || 1;
+  const arenaLvl = user.buildings?.arena?.level || 1;
 
-  const session = ac.createPveBattleSession(user, {
-    type: worldIdx != null ? 'map' : 'pve',
-    floor: resolvedFloor,
-    worldIdx,
-    stageIdx,
-    waveNum,
-    isBoss: ctx.isBoss,
-    difficulty,
-  });
-  saveDataToDisk();
-
-  res.json({
-    battleId: session.battleId,
-    battleExpiresAt: session.expiresAt,
-    difficulty,
-    floor: resolvedFloor,
-    pveTier: user.pveTier || 0,
-    maxUnlocked: (user.pveTier || 0) + 1,
-    isBoss: ctx.isBoss,
-    enemies: enemyPreviewFromTeam(enemies),
-    backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
-    floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name } : null,
-  });
-});
+  return {
+    ok: true,
+    heroUids,
+    isPvp,
+    power: {
+      base: teamPowerSum(base),
+      afterBuildings: teamPowerSum(afterBuildings),
+      afterEquipment: teamPowerSum(afterEquipment),
+      final: teamPowerSum(final),
+      accountBattleTeam: battleTeamPower(user),
+      deltas: {
+        buildings: teamPowerSum(afterBuildings) - teamPowerSum(base),
+        equipment: teamPowerSum(afterEquipment) - teamPowerSum(afterBuildings),
+        synergy: teamPowerSum(final) - teamPowerSum(afterEquipment),
+      },
+    },
+    bonuses: {
+      buildings: {
+        kazarmaLevel: kazarmaLvl,
+        arenaLevel: arenaLvl,
+        kazarmaAtkPct: Math.round(kazarmaLvl * 3),
+        arenaAtkPct: isPvp ? Math.round(arenaLvl * 4) : 0,
+      },
+      research: {
+        combat_power: getResearchEffect(user, 'combat_power'),
+        defense: getResearchEffect(user, 'defense'),
+        precision: getResearchEffect(user, 'precision'),
+        evasion: getResearchEffect(user, 'evasion'),
+      },
+      vip: getVipTier(user).bonusCombat,
+      equipment: {
+        statBonus: calcEquipStatBonus(equipped),
+        specials: aggregateEquipSpecials(equipped),
+      },
+      synergyPct: final[0]?.synergyBonus || 0,
+    },
+    heroes: final.map((h) => ({
+      name: h.name,
+      templateId: h.templateId,
+      level: h.level,
+      stars: h.stars,
+      role: h.role,
+      element: h.element,
+      stats: h.stats,
+      maxHp: h.maxHp,
+      power: estimateBattlerPower(h),
+      equipSpecials: h.equipSpecials || {},
+      statBonuses: h.statBonuses || {},
+      critChanceBonus: h.critChanceBonus || 0,
+      synergyBonus: h.synergyBonus || 0,
+    })),
+  };
+}
 
 // ============================================================
 //  СУНДУКИ — дроп из боёв, открытие через вкладку «Сундук»
@@ -2062,26 +2292,27 @@ function chestDropForFloor(floor, isBoss, isNewFloor) {
 function rollChestRewards(user, chestId) {
   const tier = Math.max(1, user.pveTier || 1);
   const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+  const tierBand = tier < 15 ? 1 : tier < 35 ? 1.2 : 1.4;
   const rewards = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
 
   if (chestId === 'wood') {
-    rewards.gold = rand(300, 600) + tier * 60;
-    rewards.wood = rand(100, 200) + tier * 25;
-    rewards.stone = rand(80, 160) + tier * 20;
+    rewards.gold = Math.round((rand(280, 520) + tier * 45) * tierBand);
+    rewards.wood = Math.round((rand(100, 180) + tier * 20) * tierBand);
+    rewards.stone = Math.round((rand(80, 140) + tier * 15) * tierBand);
     rewards.heroDust = rand(4, 10);
-    if (Math.random() < 0.25) rewards.crystals = rand(8, 20);
+    if (Math.random() < 0.18) rewards.crystals = rand(3, 8);
   } else if (chestId === 'iron') {
-    rewards.gold = rand(900, 1600) + tier * 150;
-    rewards.wood = rand(300, 500) + tier * 60;
-    rewards.stone = rand(250, 400) + tier * 50;
-    rewards.crystals = rand(25, 60);
+    rewards.gold = Math.round((rand(820, 1450) + tier * 115) * tierBand);
+    rewards.wood = Math.round((rand(260, 420) + tier * 45) * tierBand);
+    rewards.stone = Math.round((rand(220, 340) + tier * 38) * tierBand);
+    rewards.crystals = rand(8, 18);
     rewards.heroDust = rand(12, 25);
     if (Math.random() < 0.3) rewards.summonCards = 1;
   } else if (chestId === 'gold') {
-    rewards.gold = rand(2500, 4500) + tier * 350;
-    rewards.wood = rand(700, 1200) + tier * 120;
-    rewards.stone = rand(600, 1000) + tier * 100;
-    rewards.crystals = rand(80, 160);
+    rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand);
+    rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand);
+    rewards.stone = Math.round((rand(520, 880) + tier * 85) * tierBand);
+    rewards.crystals = rand(20, 45);
     rewards.heroDust = rand(30, 55);
     rewards.summonCards = rand(1, 2);
   }
@@ -2090,10 +2321,12 @@ function rollChestRewards(user, chestId) {
 
 function applyChestRewards(user, rewards) {
   normalizeUserResources(user);
+  const grantedCrystals = capRewardCrystals(user, rewards.crystals || 0, 'chest');
+  rewards.crystals = grantedCrystals;
   user.resources.gold += rewards.gold;
   user.resources.wood += rewards.wood;
   user.resources.stone += rewards.stone;
-  user.resources.crystals += rewards.crystals;
+  user.resources.crystals += grantedCrystals;
   user.resources.summonCards = (user.resources.summonCards || 0) + rewards.summonCards;
   user.heroDust = (user.heroDust || 0) + rewards.heroDust;
 }
@@ -2202,6 +2435,58 @@ function grantBossChestDrop(user, bossTier) {
   const chestDef = publicCraftConfig().bossChests[chestId];
   return { id: chestId, name: chestDef?.name || chestId, bossTier };
 }
+
+registerBattleRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  applyPassiveIncome,
+  pickPvpOpponent,
+  ensurePvpSeasonUser,
+  pveDifficulty,
+  avgBattleTeamLevel,
+  buildPveEnemies,
+  enemyPreviewFromTeam,
+  battleBackgroundTheme,
+  chestDropForFloor,
+  CHEST_TYPES,
+  requireServerBattleTeam,
+  heroToBattler,
+  applyBuildingCombatBonus,
+  applyEquipmentToTeam,
+  applySquadSynergy,
+  getResearchEffect,
+  getVipTier,
+  getAmuletEffect,
+  simulateBattle,
+  applyBattleDmg,
+  questProgress,
+  addLordXpServer,
+  LORD_XP_PER_BATTLE,
+  updateMapProgressOnWin,
+  recordTokenEvent,
+  scaleRewardsByAccountTalents,
+  ensureAccountExpertise,
+  rollBloodRubyDrop,
+  addBloodRubies,
+  resolvePveRubyContext,
+  backpackAddItem,
+  grantBossChestDrop,
+  resolveBossTier,
+  appendBattleLog,
+  findUser,
+  resolveBattleTeamUids,
+  getArenaEnergy,
+  msUntilNextArenaEnergy,
+  applyPvpSeasonOutcome,
+  buildEnemyHeroTeam,
+  ensureUserMaterials,
+  capRewardCrystals,
+  buildPlayerBattleTeam,
+  buildBattleTeamSnapshot,
+  buildCombatReport,
+});
 
 app.get('/api/craft/config', (_req, res) => {
   res.json({
@@ -2398,8 +2683,7 @@ app.post('/api/craft/material', (req, res) => {
 });
 
 const IS_DEV_SERVER = process.env.NODE_ENV !== 'production'
-  || process.env.AUTH_ALLOW_GUEST === '1'
-  || process.env.DEV_TOOLS === '1';
+  && process.env.DEV_TOOLS !== '0';
 
 app.post('/api/dev/boss-victory', (req, res) => {
   if (!IS_DEV_SERVER) return res.status(403).json({ error: 'Dev only' });
@@ -2427,260 +2711,6 @@ app.post('/api/dev/boss-victory', (req, res) => {
 
   saveDataToDisk();
   res.json({ tier: tier || bossType || 'normal', chestDrop: drop, user: publicState(user) });
-});
-
-app.post('/api/battle/pve', (req, res) => {
-  const { userId, focusTargetName, worldIdx, stageIdx, floor, battleId } = req.body;
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const lock = ac.assertActionAllowed(user, 'battles');
-  if (!lock.ok) return res.status(403).json(lock);
-  if (!battleId) return res.status(400).json({ error: 'battleId required — обновите превью этажа', code: 'BATTLE_ID_REQUIRED' });
-
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-  const heroUids = teamCheck.heroUids;
-
-  const sessionResult = ac.consumePveBattleSession(user, battleId);
-  if (!sessionResult.ok) return res.status(400).json(sessionResult);
-
-  applyPassiveIncome(user);
-  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve', battleId });
-
-  let team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => heroToBattler(h, user.buildings.kazarma.level, user));
-  if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  team = applyEquipmentToTeam(team, user);
-  team = applySquadSynergy(team);
-
-  const isMap = worldIdx != null && stageIdx != null;
-  const currentTier = user.pveTier || 0;
-  const resolvedFloor = isMap ? null : (floor ?? currentTier + 1);
-  if (!isMap) {
-    if (resolvedFloor < 1) return res.status(400).json({ error: 'invalid floor' });
-    if (resolvedFloor > currentTier + 1) return res.status(400).json({ error: 'floor locked' });
-    if (sessionResult.session.floor != null && sessionResult.session.floor !== resolvedFloor) {
-      return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
-    }
-  }
-
-  const ctx = isMap
-    ? { worldIdx, stageIdx, isBoss: stageIdx === 9 }
-    : { floor: resolvedFloor, isBoss: resolvedFloor % 10 === 0 };
-  const difficulty = pveDifficulty(user, ctx);
-  const avg = team.reduce((s,h) => s+h.level, 0) / team.length;
-  const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
-
-  const result  = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
-  applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
-  questProgress(user, 'battles');
-  let isNewFloor = false;
-  const requestId = req.securityContext?.requestId;
-  if (result.winner === 'A') {
-    user.wins = (user.wins||0) + 1;
-    user.heroDust = (user.heroDust||0) + 2;
-    addLordXpServer(user, LORD_XP_PER_BATTLE);
-    if (isMap && worldIdx != null && stageIdx != null) {
-      updateMapProgressOnWin(user, worldIdx, stageIdx);
-      if (stageIdx === 9) {
-        recordTokenEvent(user, 'shard_boss', battleId, { worldIdx, stageIdx });
-      }
-    }
-    if (!isMap) {
-      isNewFloor = resolvedFloor === currentTier + 1;
-      if (isNewFloor) user.pveTier = resolvedFloor;
-      questProgress(user, 'pveWins');
-      if (ctx.isBoss && isNewFloor) {
-        recordTokenEvent(user, 'pve_boss_win', battleId, { floor: resolvedFloor });
-      }
-    }
-  } else user.losses = (user.losses||0) + 1;
-
-  const reward = isMap
-    ? { gold: 80 + worldIdx * 80 + stageIdx * 40, wood: 20 + stageIdx * 5, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
-    : {
-      gold: 70 + resolvedFloor * 15 + Math.round(avg * 4),
-      wood: 25 + Math.floor(resolvedFloor * 2.5),
-      iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) : 0,
-      crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
-    };
-  let chestDrop = null;
-  let bossChestDrop = null;
-  let bloodRubiesDrop = 0;
-  if (result.winner === 'A') {
-    ensureAccountExpertise(user);
-    const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
-    ac.applyResourceChange(user, scaledReward, {
-      actionType: 'battle_pve_win',
-      requestId,
-      meta: { battleId, floor: resolvedFloor, isMap },
-    });
-    reward = scaledReward;
-
-    const rubyCtx = isMap
-      ? (ctx.isBoss || stageIdx === 9 ? 'map_boss' : 'map_stage')
-      : resolvePveRubyContext(ctx, difficulty);
-    bloodRubiesDrop = rollBloodRubyDrop(rubyCtx, user.expertise);
-    if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, rubyCtx);
-
-    ac.recordClaim(user, 'battle', battleId, { requestId, won: true });
-
-    if (!isMap) {
-      const chestId = chestDropForFloor(resolvedFloor, ctx.isBoss, isNewFloor);
-      if (chestId) {
-        const add = backpackAddItem(user, 'chest', chestId, 1);
-        if (add.ok) chestDrop = { id: chestId, name: CHEST_TYPES[chestId].name };
-      }
-    }
-
-    if (ctx.isBoss) {
-      const bossTier = resolveBossTier({ ...ctx, worldIdx, stageIdx });
-      bossChestDrop = grantBossChestDrop(user, bossTier);
-    }
-  } else {
-    ac.recordClaim(user, 'battle', battleId, { requestId, won: false });
-  }
-
-  appendBattleLog(user, {
-    battleId,
-    type: isMap ? 'map' : 'pve',
-    floor: resolvedFloor,
-    won: result.winner === 'A',
-    reward: result.winner === 'A' ? reward : null,
-    requestId,
-  });
-
-  const battleMeta = {
-    battleId,
-    backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
-    difficulty,
-    floor: resolvedFloor,
-    isBoss: ctx.isBoss,
-    enemies: enemyPreviewFromTeam(enemies),
-  };
-
-  saveDataToDisk();
-  res.json({ result, reward, bloodRubiesDrop, battleMeta, isNewFloor, chestDrop, bossChestDrop, battleId, user: publicState(user) });
-});
-
-app.post('/api/battle/pvp', (req, res) => {
-  const { userId, focusTargetName, pvpSessionId } = req.body;
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const lock = ac.assertActionAllowed(user, 'pvp');
-  if (!lock.ok) return res.status(403).json(lock);
-  if (!pvpSessionId) {
-    return res.status(400).json({ error: 'pvpSessionId required — обновите превью арены', code: 'PVP_SESSION_REQUIRED' });
-  }
-
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-  const heroUids = teamCheck.heroUids;
-
-  const sessionResult = ac.consumePvpSession(user, pvpSessionId);
-  if (!sessionResult.ok) return res.status(400).json(sessionResult);
-
-  applyPassiveIncome(user);
-
-  if (getArenaEnergy(user) <= 0) {
-    return res.status(400).json({ error: 'Закончилась энергия арены', msUntilNext: msUntilNextArenaEnergy(user) });
-  }
-
-  const opponentId = sessionResult.session.opponentId;
-  const pvpCheck = ac.canStartPvp(user, opponentId);
-  if (!pvpCheck.ok) return res.status(400).json(pvpCheck);
-
-  user.arenaEnergy -= 1;
-  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pvp', pvpSessionId, opponentId });
-
-  let team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => heroToBattler(h, user.buildings.kazarma.level, user));
-  if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  team = applyBuildingCombatBonus(team, user.buildings, true, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  team = applyEquipmentToTeam(team, user);
-  team = applySquadSynergy(team);
-
-  let enemyTeam;
-  const opponentName = sessionResult.session.opponentName;
-  const oppUser = opponentId ? users[opponentId] : null;
-  if (oppUser) {
-    const oppUids = resolveBattleTeamUids(oppUser);
-    const oppHeroes = oppUids.length
-      ? oppUser.heroes.filter((h) => oppUids.includes(h.uid))
-      : oppUser.heroes.slice(0, 3);
-    enemyTeam = oppHeroes.map(h => heroToBattler(h, oppUser.buildings.kazarma.level, oppUser));
-    enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser,'defense'), precision: getResearchEffect(oppUser,'precision'), evasion: getResearchEffect(oppUser,'evasion') });
-    enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
-    enemyTeam = applySquadSynergy(enemyTeam);
-  } else {
-    enemyTeam = team.map((h, i) => ({
-      name: sessionResult.session.opponentName || `Соперник ${i + 1}`,
-      stats: { str: h.stats.str * 0.9, int: h.stats.int * 0.9, sta: h.stats.sta, agi: h.stats.agi * 0.9, acc: h.stats.acc * 0.9 },
-      maxHp: h.maxHp, role: 'melee',
-    }));
-  }
-
-  const result = simulateBattle(team, enemyTeam, focusTargetName || null);
-  const pvpBattleId = `pvp_${pvpSessionId}`;
-  const won = result.winner === 'A';
-  applyBattleDmg(user, heroUids, 1, { won });
-  questProgress(user, 'battles');
-  const requestId = req.securityContext?.requestId;
-  if (won) {
-    user.wins = (user.wins||0) + 1;
-    user.heroDust = (user.heroDust||0) + 2;
-    addLordXpServer(user, LORD_XP_PER_BATTLE);
-    recordTokenEvent(user, 'pvp_win', pvpBattleId);
-  } else user.losses = (user.losses||0) + 1;
-
-  const reward = won ? {gold:150,crystals:25} : {gold:40,crystals:8};
-  ac.applyResourceChange(user, reward, {
-    actionType: won ? 'battle_pvp_win' : 'battle_pvp_loss',
-    requestId,
-    meta: { pvpSessionId, opponentId, opponentName },
-  });
-
-  ac.recordPvpBattle(user, {
-    battleId: pvpBattleId,
-    opponentId,
-    opponentName,
-    won,
-    reward,
-    requestId,
-  });
-
-  const userRatingAtStart = sessionResult.session.userRating ?? user.arenaRating ?? 1000;
-  const oppRatingAtStart = sessionResult.session.opponentRating ?? userRatingAtStart;
-  const pvpOutcome = applyPvpSeasonOutcome(user, {
-    won,
-    opponentId,
-    opponentRating: oppRatingAtStart,
-    userRating: userRatingAtStart,
-  });
-
-  if (oppUser) {
-    applyPvpSeasonOutcome(oppUser, {
-      won: !won,
-      opponentId: userId,
-      opponentRating: userRatingAtStart,
-      userRating: oppRatingAtStart,
-    });
-  }
-
-  const battleMeta = {
-    battleId: pvpBattleId,
-    backgroundTheme: battleBackgroundTheme({ isPvp: true, difficulty: user.wins || 0 }),
-    enemies: enemyPreviewFromTeam(enemyTeam),
-    isPvp: true,
-  };
-
-  saveDataToDisk();
-  res.json({ result, reward, opponentName, battleMeta, pvpSessionId, pvpOutcome, user: publicState(user) });
 });
 
 // ============================================================
@@ -2849,7 +2879,6 @@ app.post('/api/guild/boss/attack', (req, res) => {
 
   const teamCheck = requireServerBattleTeam(user);
   if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-  const heroUids = teamCheck.heroUids;
 
   const now = Date.now();
   user.guildBossStats = user.guildBossStats || { lastAt: 0, dailyCount: 0, dailyDate: '' };
@@ -2868,12 +2897,9 @@ app.post('/api/guild/boss/attack', (req, res) => {
 
   applyPassiveIncome(user);
 
-  const team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => heroToBattler(h, user.buildings.kazarma.level, user));
-  if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  const buffedTeam = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  const buffedTeamSyn = applySquadSynergy(applyEquipmentToTeam(buffedTeam, user));
+  const built = buildPlayerBattleTeam(user, { isPvp: false });
+  if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+  const { team: buffedTeamSyn, heroUids } = built;
 
   const boss = guild.boss;
   const bossTeam = [{
@@ -2908,12 +2934,12 @@ app.post('/api/guild/boss/attack', (req, res) => {
     defeated = true;
     boss.defeatedCount += 1;
     // награда всем участникам гильдии пропорционально факту участия (плюс базовая доля)
-    rewardAll = { gold: 300 + boss.level * 100, crystals: 15 + boss.level * 5 };
+    rewardAll = { gold: 300 + boss.level * 100, crystals: 6 + boss.level * 2 };
     guild.members.forEach(uid => {
       const m = users[uid];
       if (!m) return;
       m.resources.gold     += rewardAll.gold;
-      m.resources.crystals += rewardAll.crystals;
+      m.resources.crystals += capRewardCrystals(m, rewardAll.crystals, 'guild');
     });
     ensureUserMaterials(user);
     bossChestDrop = grantBossChestDrop(user, 'enhanced');
@@ -2921,7 +2947,7 @@ app.post('/api/guild/boss/attack', (req, res) => {
     guild.boss = newRaidBoss(boss.level + 1);
   }
 
-  const reward = { gold: Math.round(actualDmg / 8), crystals: Math.round(actualDmg / 200) };
+  const reward = { gold: Math.round(actualDmg / 8), crystals: capRewardCrystals(user, Math.round(actualDmg / 300), 'guild') };
   user.resources.gold     += reward.gold;
   user.resources.crystals += reward.crystals;
 
@@ -2941,55 +2967,6 @@ app.post('/api/guild/boss/attack', (req, res) => {
     guild: publicGuild(guild),
     user: publicState(user),
   });
-});
-
-// ============================================================
-//  ЕЖЕДНЕВНЫЙ ВХОД
-// ============================================================
-app.post('/api/daily/claim', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
-  if (user.dailyClaimedToday) return res.status(400).json({ error: 'already claimed today' });
-  if ((user.loginStreak || 0) < 2) {
-    return res.status(400).json({ error: 'daily_claim_from_day_2', message: 'Награда за вход доступна со 2-го дня' });
-  }
-
-  const dayKey = new Date().toISOString().slice(0, 10);
-  const claimId = `daily_${dayKey}`;
-  const dup = ac.assertNotClaimed(user, 'daily', claimId);
-  if (!dup.ok) return res.status(400).json(dup);
-
-  const dayIdx = ((user.loginStreak || 1) - 1) % 7;
-  const reward = DAILY_REWARDS[dayIdx];
-  const fortuneBonus = getResearchEffect(user, 'fortune');
-  const bonusCrystals = Math.round(reward.crystals * (1 + fortuneBonus));
-  const requestId = req.securityContext?.requestId;
-  ensureAccountExpertise(user);
-
-  ac.applyResourceChange(user, scaleRewardsByAccountTalents({
-    gold: reward.gold,
-    wood: reward.wood,
-    stone: reward.stone,
-    crystals: bonusCrystals,
-  }, user.expertise), {
-    actionType: 'daily_claim',
-    requestId,
-    meta: { dayKey, dayIdx, claimId },
-  });
-
-  const bloodRubiesDrop = rollBloodRubyDrop('daily_login', user.expertise);
-  if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'daily_login');
-
-  user.dailyClaimedToday = true;
-  ac.recordClaim(user, 'daily', claimId, { requestId });
-  ac.runAntiAbuseChecks(user, 'reward', req, { claimId });
-
-  saveDataToDisk();
-  res.json({ reward: { ...reward, crystals: bonusCrystals }, bloodRubiesDrop, claimId, user: publicState(user) });
 });
 
 // ============================================================
@@ -3062,17 +3039,17 @@ registerLeaderboardRoutes(app, {
 //  КОЛЕСО ФОРТУНЫ
 // ============================================================
 const WHEEL_SEGMENTS = [
-  { id:'gold_s',  label:'100 🪙',   weight:24, reward:{ gold:100 } },
-  { id:'gold_m',  label:'400 🪙',   weight:14, reward:{ gold:400 } },
-  { id:'wood',    label:'250 🪵',   weight:16, reward:{ wood:250 } },
-  { id:'stone',   label:'200 🪨',   weight:16, reward:{ stone:200 } },
-  { id:'cryst_s', label:'10 💎',    weight:16, reward:{ crystals:10 } },
-  { id:'cryst_m', label:'30 💎',    weight:8,  reward:{ crystals:30 } },
-  { id:'cryst_l', label:'80 💎',    weight:3,  reward:{ crystals:80 } },
-  { id:'jackpot', label:'💥 ДЖЕКПОТ 300💎', weight:1, reward:{ crystals:300, gold:1000 } },
+  { id:'gold_s',  label:'200 🪙',   weight:28, reward:{ gold:200 } },
+  { id:'gold_m',  label:'650 🪙',   weight:16, reward:{ gold:650 } },
+  { id:'wood',    label:'300 🪵',   weight:18, reward:{ wood:300 } },
+  { id:'stone',   label:'250 🪨',   weight:18, reward:{ stone:250 } },
+  { id:'cryst_s', label:'3 💎',     weight:10, reward:{ crystals:3 } },
+  { id:'cryst_m', label:'8 💎',     weight:7,  reward:{ crystals:8 } },
+  { id:'cryst_l', label:'15 💎',    weight:2,  reward:{ crystals:15 } },
+  { id:'jackpot', label:'💥 ДЖЕКПОТ 30💎', weight:1, reward:{ crystals:30, gold:1200 } },
 ];
 const WHEEL_COOLDOWN_MS = 20 * 60 * 60 * 1000; // 20 часов на бесплатный спин (чуть меньше суток — прощает опоздание)
-const WHEEL_SPIN_COST_CRYSTALS = 30; // платный спин, если бесплатный ещё не готов
+const WHEEL_SPIN_COST_CRYSTALS = 999999; // платный спин отключён, оставлен для совместимости статуса API
 
 function rollWheelSegment() {
   const total = WHEEL_SEGMENTS.reduce((s, seg) => s + seg.weight, 0);
@@ -3103,23 +3080,31 @@ app.post('/api/wheel/spin', (req, res) => {
 
   const msLeft = (user.lastSpinAt || 0) + WHEEL_COOLDOWN_MS - Date.now();
   const isFree = msLeft <= 0;
+  const requestId = req.securityContext?.requestId;
 
   if (!isFree) {
-    if (user.resources.crystals < WHEEL_SPIN_COST_CRYSTALS) {
-      return res.status(400).json({ error: notEnoughRes('crystals', WHEEL_SPIN_COST_CRYSTALS, getResourceAmount(user, 'crystals')), msLeft });
-    }
-    user.resources.crystals -= WHEEL_SPIN_COST_CRYSTALS;
+    return res.status(400).json({ error: 'Платный спин отключён. Дождитесь бесплатного.' });
   }
   user.lastSpinAt = Date.now();
 
   const segment = rollWheelSegment();
   const r = { ...segment.reward };
   if (r.crystals) r.crystals = Math.round(r.crystals * (1 + getResearchEffect(user, 'fortune')));
-  if (r.gold)     user.resources.gold     += r.gold;
-  if (r.wood)      user.resources.wood     += r.wood;
-  if (r.stone)      user.resources.stone    += r.stone;
-  if (r.crystals) user.resources.crystals += r.crystals;
+  if (r.crystals) r.crystals = capRewardCrystals(user, r.crystals, 'wheel');
+  const rewardDeltas = {};
+  if (r.gold) rewardDeltas.gold = r.gold;
+  if (r.wood) rewardDeltas.wood = r.wood;
+  if (r.stone) rewardDeltas.stone = r.stone;
+  if (r.crystals) rewardDeltas.crystals = r.crystals;
+  if (Object.keys(rewardDeltas).length > 0) {
+    ac.applyResourceChange(user, rewardDeltas, {
+      actionType: 'wheel_spin_reward',
+      requestId,
+      meta: { segmentId: segment.id, wasFree: isFree },
+    });
+  }
 
+  saveDataToDisk();
   res.json({
     segmentId: segment.id,
     reward: r,
@@ -3132,6 +3117,9 @@ app.post('/api/wheel/spin', (req, res) => {
 //  DEBUG — только для тестирования, потом можно убрать
 // ============================================================
 app.post('/api/debug/give-resources', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ error: 'not found' });
+  }
   const { userId, gold=0, wood=0, stone=0, crystals=0, bloodRubies=0 } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -3143,92 +3131,151 @@ app.post('/api/debug/give-resources', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
-app.get('/api/debug/user/:userId', (req, res) => {
-  const user = users[req.params.userId];
+app.get('/api/debug/user/:userId', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ error: 'not found' });
+  }
+  const userId = String(req.params.userId || '');
+  const user = users[userId] || await findUser(userId);
   if (!user) return res.status(404).json({ error: 'not found' });
   ensureAccountExpertise(user);
+  ensureSolanaUser(user);
+  const kvUser = storage.useKv ? await storage.loadUser(userId) : null;
+  const wallet = user.solana?.walletAddress || null;
+  const claimHistoryCount = (user.solana?.rewardHistory || []).length + (user.solana?.txHistory || []).length;
   res.json({
     userId: user.id,
-    bloodRubies: user.bloodRubies,
-    expertise: user.expertise,
-    lordLevel: user.lordLevel || 1,
-    heroesCount: user.heroes?.length || 0,
-    battleTeam: user.battleTeam || [],
-    updatedAt: user.lastUpdate,
+    existsInKV: storage.useKv ? !!kvUser : false,
     storageProvider: storage.getStorageMode(),
+    level: user.lordLevel || 1,
+    exp: user.lordXp || 0,
+    resources: {
+      ...(user.resources || {}),
+      diamonds: user.resources?.crystals || 0,
+      bloodRubies: user.bloodRubies || 0,
+    },
+    diamonds: user.resources?.crystals || 0,
+    bloodRubies: user.bloodRubies || 0,
+    heroesCount: user.heroes?.length || 0,
+    heroes: (user.heroes || []).map((h) => ({ uid: h.uid, templateId: h.templateId, level: h.level, stars: h.stars })),
+    activeHero: user.activeHeroId || null,
+    battleTeam: user.battleTeam || [],
+    expertise: user.expertise || {},
+    towerProgress: {
+      towerFloor: user.towerFloor || 0,
+      pveTier: user.pveTier || 0,
+    },
+    walletAddress: wallet ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : null,
+    claimHistoryCount,
+    claimHistoryRawCount: Object.keys(user.solana?.claimedRewards || {}).length,
+    updatedAt: user.updatedAt || user.lastUpdate || null,
+  });
+});
+
+app.get('/api/debug/storage', async (_req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ error: 'not found' });
+  }
+  let ping = { ok: false, error: 'ping_failed' };
+  try {
+    ping = await storage.pingStorage();
+  } catch (e) {
+    ping = { ok: false, error: e.message };
+  }
+  const mode = storage.getStorageMode();
+  res.json({
+    ok: true,
+    storageProvider: mode,
+    useKv: storage.useKv,
+    vercel: storage.IS_VERCEL,
+    fallbackMemoryEnabled: mode === 'memory-only',
+    kvConfigured: !!storage.useKv,
+    storageInfo: storage.getStorageInfo(),
+    ping,
+    env: {
+      KV_REST_API_URL: !!process.env.KV_REST_API_URL || !!process.env.UPSTASH_REDIS_REST_URL,
+      KV_REST_API_TOKEN: !!process.env.KV_REST_API_TOKEN || !!process.env.UPSTASH_REDIS_REST_TOKEN,
+      VERCEL: !!process.env.VERCEL,
+      NODE_ENV: process.env.NODE_ENV || 'development',
+    },
+  });
+});
+
+function restoreCatalogHeroes(user) {
+  const { purgeInvalidHeroes, syncHeroFromTemplate } = require('./hero-migration');
+  const validIds = new Set(HERO_TEMPLATES.map((t) => t.id));
+  const byId = Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t]));
+
+  const removed = purgeInvalidHeroes(user, validIds);
+  for (const hero of user.heroes || []) {
+    syncHeroFromTemplate(hero, byId[hero.templateId]);
+  }
+
+  let added = 0;
+  const addedIds = [];
+  for (const tpl of HERO_TEMPLATES) {
+    const already = (user.heroes || []).some((h) => h.templateId === tpl.id);
+    if (already) continue;
+    addHeroToUser(user, tpl);
+    added += 1;
+    addedIds.push(tpl.id);
+  }
+  ensureBattleTeam(user);
+  return {
+    removed,
+    added,
+    addedIds,
+    heroesCount: user.heroes?.length || 0,
+  };
+}
+
+/** Синхронизация каталога после обновления — только навыки/имена, без удаления героев. */
+function ensureCatalogSync(user) {
+  const catalogVersion = heroesConfig.version || 1;
+  const migrationCtx = {
+    validIds: new Set(HERO_TEMPLATES.map((t) => t.id)),
+    heroNameById: Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t.name])),
+    portraitById: HERO_PORTRAIT_BY_ID,
+    templatesById: Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t])),
+  };
+
+  const { snapshotHeroRoster, reconcileHeroRoster, recoverHeroRosterIfNeeded } = require('./hero-migration');
+  snapshotHeroRoster(user);
+  reconcileHeroRoster(user, migrationCtx);
+  const recovered = recoverHeroRosterIfNeeded(user, migrationCtx);
+
+  if ((user.catalogSyncVersion || 0) >= catalogVersion) return recovered;
+
+  user.catalogSyncVersion = catalogVersion;
+  if (recovered) {
+    console.log(`♻️  Игрок ${user.id}: восстановлен ростер после обновления каталога v${catalogVersion}`);
+  }
+  return recovered;
+}
+
+app.post('/api/debug/restore-new-heroes', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ error: 'not found' });
+  }
+  const { userId } = req.body || {};
+  const user = users[String(userId || '')];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const result = restoreCatalogHeroes(user);
+  user.heroMigrationVersion = require('./hero-migration').HERO_MIGRATION_VERSION;
+  saveDataToDisk();
+  res.json({
+    ok: true,
+    userId: user.id,
+    catalogVersion: heroesConfig.version,
+    ...result,
+    user: publicState(user),
   });
 });
 
 // ============================================================
 //  УРОВЕНЬ ЗАМКА (шлюз для остального)
 // ============================================================
-const MAX_CASTLE_LEVEL = 5;
-
-app.post('/api/castle/upgrade', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  applyPassiveIncome(user);
-  autoClaimConstruction(user);
-  const slotKey = freeConstructionSlot(user);
-  if (!slotKey) return res.status(400).json({ error: 'Все строительные слоты заняты', queues: activeConstructionQueues(user) });
-
-  const lvl = user.castleLevel || 1;
-  if (lvl >= MAX_CASTLE_LEVEL) return res.status(400).json({ error: 'max level' });
-
-  const cost = castleUpgradeCost(lvl);
-  if (getResourceAmount(user, 'gold') < cost) return res.status(400).json({ error: notEnoughRes('gold', cost, getResourceAmount(user, 'gold')) });
-
-  user.resources.gold -= cost;
-  const duration = castleUpgradeDuration(lvl);
-  user[slotKey] = { type:'castle', key:'castle', targetLevel: lvl+1, finishAt: Date.now() + duration*1000 };
-  res.json({ user: publicState(user) });
-});
-
-app.post('/api/castle/donate', (req, res) => {
-  const { userId, resType: rawResType, amount } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const resType = normalizeResourceKey(rawResType);
-  if (resType !== 'wood' && resType !== 'stone') {
-    return res.status(400).json({ error: 'Можно пожертвовать только дерево или камень' });
-  }
-
-  const batch = Math.floor(Number(amount) || 0);
-  if (batch < CASTLE_DONATE_MIN) {
-    return res.status(400).json({ error: `Минимум ${CASTLE_DONATE_MIN} за раз` });
-  }
-
-  applyPassiveIncome(user);
-  const treasury = ensureCastleTreasury(user);
-  const donatedToday = resType === 'wood' ? treasury.woodToday : treasury.stoneToday;
-  if (donatedToday + batch > CASTLE_DONATE_DAILY_CAP) {
-    return res.status(400).json({ error: `Дневной лимит ${CASTLE_DONATE_DAILY_CAP}` });
-  }
-
-  const have = getResourceAmount(user, resType);
-  if (have < batch) return res.status(400).json({ error: notEnoughRes(resType, batch, have) });
-
-  user.resources[resType] -= batch;
-  const points = donateTreasuryPoints(resType, batch);
-  treasury.points += points;
-  if (resType === 'wood') treasury.woodToday += batch;
-  else treasury.stoneToday += batch;
-
-  const lordXp = Math.max(1, Math.floor(batch / 200));
-  addLordXpServer(user, lordXp);
-
-  saveDataToDisk();
-  res.json({
-    donated: batch,
-    resType,
-    pointsGained: points,
-    lordXp,
-    treasury: publicCastleTreasury(user),
-    user: publicState(user),
-  });
-});
 
 app.post('/api/castle/treasury/claim', (req, res) => {
   const { userId, milestoneId } = req.body;
@@ -3323,47 +3370,23 @@ app.post('/api/research/claim', (req, res) => {
   res.json({ claimed, user: publicState(user) });
 });
 
-app.post('/api/research/speedup', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  autoClaimResearch(user);
-  const q = user.researchQueue;
-  if (!q) return res.status(400).json({ error: 'nothing to speed up' });
-
-  const secondsLeft = Math.max(0, Math.round((q.finishAt - Date.now())/1000));
-  const cost = speedupCost(secondsLeft);
-  if (getResourceAmount(user, 'crystals') < cost) return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
-
-  user.resources.crystals -= cost;
-  q.finishAt = Date.now();
-  const claimed = autoClaimResearch(user);
-  res.json({ cost, claimed, user: publicState(user) });
-});
-
 // ============================================================
-//  ТЕРРИТОРИЯ (шахты без алмазов + расширение)
+//  ТЕРРИТОРИЯ (шахты без алмазов + расширение + автосбор)
 // ============================================================
-const TERRITORY_TYPES = {
-  gold:  { rate: 90,  guardBaseHp: 1600, resIcon: '🪙' },
-  wood:  { rate: 70,  guardBaseHp: 1400, resIcon: '🪵' },
-  stone: { rate: 55,  guardBaseHp: 1300, resIcon: '🪨' },
-  iron:  { rate: 62,  guardBaseHp: 1420, resIcon: '⚙️' },
-};
-const TERRITORY_MAX_SLOTS = 6;         // максимум участков на ресурс
-const TERRITORY_CAP_HOURS = 8;         // сколько часов можно копить без сбора
 
 app.get('/api/territory/status/:userId', (req, res) => {
   const user = users[req.params.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   applyPassiveIncome(user);
   const caps = { wood: woodCapFor(user), stone: stoneCapFor(user) };
+  const helpers = territoryHelpers();
   res.json({
     territory: user.territory || {},
     territorySlots: user.territorySlots || { gold: 2, wood: 2, stone: 2, iron: 2 },
     maxSlots: TERRITORY_MAX_SLOTS,
     incomeComparison: territoryIncomeComparison(user.buildings, user.territorySlots),
     collectBonus: territoryCollectBonus(user, caps),
+    territoryStats: publicTerritoryState(user, helpers),
     warehouseFillPct: {
       wood: caps.wood > 0 ? Math.round((user.resources.wood || 0) / caps.wood * 100) : 0,
       stone: caps.stone > 0 ? Math.round((user.resources.stone || 0) / caps.stone * 100) : 0,
@@ -3384,9 +3407,13 @@ app.post('/api/territory/expand', (req, res) => {
   if (slots >= TERRITORY_MAX_SLOTS) return res.status(400).json({ error: 'max slots' });
 
   const cost = territoryExpandCost(slots);
-  if (getResourceAmount(user, 'gold') < cost) return res.status(400).json({ error: notEnoughRes('gold', cost, getResourceAmount(user, 'gold')) });
+  const charge = ac.chargeResources(user, { gold: cost }, {
+    actionType: 'territory_expand',
+    requestId: req.securityContext?.requestId,
+    meta: { resType },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
 
-  user.resources.gold -= cost;
   user.territorySlots[resType] = slots + 1;
   res.json({ user: publicState(user) });
 });
@@ -3419,19 +3446,16 @@ app.post('/api/territory/attack', (req, res) => {
   applyPassiveIncome(user);
   const teamCheck = requireServerBattleTeam(user);
   if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-  const heroUids = teamCheck.heroUids;
-  const team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => heroToBattler(h, user.buildings.kazarma.level, user));
-  if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  const buffed = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  const buffedSyn = applySquadSynergy(applyEquipmentToTeam(buffed, user));
+  const built = buildPlayerBattleTeam(user, { isPvp: false });
+  if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+  const { team: buffedSyn, heroUids } = built;
 
   const guardTier = slotIndex + 1;
   const type = TERRITORY_TYPES[resType];
   const lordScale = 1 + (user.lordLevel || 1) * 0.02;
+  const guardName = TERRITORY_GUARD_NAMES[slotIndex % TERRITORY_GUARD_NAMES.length];
   const guard = [{
-    name: `Страж (${resType})`, role: 'tank',
+    name: guardName, role: 'tank',
     stats: { str: 30 + guardTier*18, int: 15 + guardTier*10, sta: 40 + guardTier*22, agi: 15 + guardTier*8, acc: 15 + guardTier*8 },
     maxHp: Math.round((type.guardBaseHp + guardTier * 500) * lordScale),
   }];
@@ -3448,7 +3472,60 @@ app.post('/api/territory/attack', (req, res) => {
     addLordXpServer(user, 20);
   }
 
-  res.json({ result, captured, user: publicState(user) });
+  res.json({
+    result,
+    captured,
+    battleMeta: { mode: 'territory', resType, slotIndex, guardName, captured },
+    user: publicState(user),
+  });
+});
+
+app.post('/api/territory/collect-all', (req, res) => {
+  const { userId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const collectAllToday = getDailyCounter(user, 'territoryCollectAll');
+  if (collectAllToday >= TERRITORY_COLLECT_ALL_DAILY_MAX) {
+    return res.status(429).json({
+      error: 'Дневной лимит сбора со всех участков исчерпан',
+      code: 'TERRITORY_COLLECT_ALL_DAILY_LIMIT',
+      dailyCap: TERRITORY_COLLECT_ALL_DAILY_MAX,
+    });
+  }
+
+  applyPassiveIncome(user);
+  const helpers = territoryHelpers();
+  const collected = {};
+  let slotsCollected = 0;
+  const requestId = req.securityContext?.requestId;
+
+  for (const [slotKey, slot] of Object.entries(user.territory || {})) {
+    if (!slot?.claimed) continue;
+    const resType = normalizeResourceKey(slot.resType);
+    if (!resType || !TERRITORY_TYPES[resType]) continue;
+    const amount = computeManualCollectAmount(user, slot, resType, helpers);
+    if (amount <= 0) continue;
+    collected[resType] = (collected[resType] || 0) + amount;
+    slot.claimedAt = Date.now();
+    slotsCollected += 1;
+  }
+
+  if (Object.keys(collected).length > 0) {
+    ac.applyResourceChange(user, collected, {
+      actionType: 'territory_collect_all',
+      requestId,
+      meta: { slotsCollected },
+    });
+  }
+
+  if (slotsCollected > 0) {
+    bumpDailyCounter(user, 'territoryCollectAll');
+    questProgress(user, 'territoryCollects');
+  }
+  saveDataToDisk();
+
+  res.json({ collected, slotsCollected, user: publicState(user) });
 });
 
 app.post('/api/territory/collect', (req, res) => {
@@ -3463,16 +3540,16 @@ app.post('/api/territory/collect', (req, res) => {
   if (!resType || !TERRITORY_TYPES[resType]) {
     return res.status(400).json({ error: unknownResourceTypeError(slot.resType) });
   }
-  const type = TERRITORY_TYPES[resType];
-  const hoursElapsed = Math.min(TERRITORY_CAP_HOURS, (Date.now() - slot.claimedAt) / 3600000);
-  const excavationBonus = getResearchEffect(user, 'excavation');
-  const caps = { wood: woodCapFor(user), stone: stoneCapFor(user) };
-  const collectMult = territoryCollectBonus(user, caps);
-  const amount = Math.floor(hoursElapsed * type.rate * (1 + excavationBonus) * collectMult);
+
+  applyPassiveIncome(user);
+  const amount = computeManualCollectAmount(user, slot, resType, territoryHelpers());
   if (amount <= 0) return res.json({ amount: 0, user: publicState(user) });
 
-  normalizeUserResources(user);
-  user.resources[resType] += amount;
+  ac.applyResourceChange(user, { [resType]: amount }, {
+    actionType: 'territory_collect',
+    requestId: req.securityContext?.requestId,
+    meta: { slotKey, resType },
+  });
   slot.claimedAt = Date.now();
   slot.resType = resType;
   questProgress(user, 'territoryCollects');
@@ -3540,38 +3617,17 @@ const SHOP_CATALOG = {
   wood_pack: { price: { gold: 300 }, give: { wood: 500 } },
   stone_pack: { price: { gold: 300 }, give: { stone: 400 } },
   iron_pack: { price: { gold: 400 }, give: { iron: 350 } },
-  resource_box: { price: { crystals: 20 }, give: { gold: 300, wood: 200, stone: 150 } },
+  resource_box: { price: { crystals: 20 }, give: { wood: 220, stone: 180 } },
   material_starter: { price: { crystals: 35 }, give: { materials: { iron_ore: 8, wood_mat: 6, stone_dust: 6 } }, cooldownDays: 3 },
   hero_shards: { price: { gold: 800 }, give: { summonCards: 1 } },
   xp_boost: { price: { gold: 400 }, give: { lordXp: 50 } },
 };
 
 app.post('/api/shop/buy-crystals', (req, res) => {
-  const { userId, packId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const pkg = SHOP_CATALOG[packId];
-  if (!pkg?.isCrystalPurchase) return res.status(400).json({ error: 'unknown crystal pack' });
-  applyPassiveIncome(user);
-
-  const vipDiscount = getVipTier(user).shopDiscount;
-  const finalCost = Math.round(pkg.price.gold * (1 - vipDiscount));
-  if (getResourceAmount(user, 'gold') < finalCost) {
-    return res.status(400).json({ error: notEnoughRes('gold', finalCost, getResourceAmount(user, 'gold')) });
-  }
-
-  const crystalsAmount = pkg.give.crystals;
-  const requestId = req.securityContext?.requestId;
-  ac.chargeResources(user, { gold: finalCost }, { actionType: 'shop_buy_crystals', requestId, meta: { packId } });
-  ac.applyResourceChange(user, { ...pkg.give }, {
-    actionType: 'shop_buy_crystals_grant',
-    requestId,
-    meta: { packId },
+  res.status(403).json({
+    error: 'Покупка кристаллов за золото отключена. Основной путь — токены и ограниченные награды.',
+    code: 'CRYSTALS_GOLD_DISABLED',
   });
-  user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + crystalsAmount;
-
-  saveDataToDisk();
-  res.json({ finalCost, packId, user: publicState(user) });
 });
 
 app.post('/api/shop/buy-pack', (req, res) => {
@@ -3634,123 +3690,6 @@ app.get('/api/vip/status/:userId', (req, res) => {
 //  БАШНЯ — много этажей ПвЕ, отдельно от карты мира.
 //  Новый этаж даёт алмазы (мало, но честно), старые можно фармить на золото/дерево/камень.
 // ============================================================
-const TOWER_BOSS_EVERY = 10;
-
-app.get('/api/tower/status/:userId', (req, res) => {
-  const user = users[req.params.userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  res.json({ towerFloor: user.towerFloor || 0, bossEvery: TOWER_BOSS_EVERY });
-});
-
-app.post('/api/tower/fight', (req, res) => {
-  const { userId, floor, focusTargetName, battleId } = req.body;
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-
-  const lock = ac.assertActionAllowed(user, 'battles');
-  if (!lock.ok) return res.status(403).json(lock);
-  if (!battleId) return res.status(400).json({ error: 'battleId required', code: 'BATTLE_ID_REQUIRED' });
-
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-  const heroUids = teamCheck.heroUids;
-
-  const sessionResult = ac.consumePveBattleSession(user, battleId);
-  if (!sessionResult.ok) return res.status(400).json(sessionResult);
-
-  applyPassiveIncome(user);
-  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'tower', battleId, floor });
-
-  const currentFloor = user.towerFloor || 0;
-  if (floor > currentFloor + 1) return res.status(400).json({ error: 'floor locked' });
-  if (floor < 1) return res.status(400).json({ error: 'invalid floor' });
-  if (sessionResult.session.floor != null && sessionResult.session.floor !== floor) {
-    return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
-  }
-
-  let team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => heroToBattler(h, user.buildings.kazarma.level, user));
-  if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
-    { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  team = applyEquipmentToTeam(team, user);
-  team = applySquadSynergy(team);
-
-  const ctx = { floor, isBoss: floor % 10 === 0 };
-  const difficulty = pveDifficulty(user, ctx);
-  const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
-  const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
-
-  const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
-  applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
-  const requestId = req.securityContext?.requestId;
-  if (result.winner === 'A') {
-    user.wins = (user.wins||0)+1;
-    user.heroDust = (user.heroDust||0) + 2;
-    addLordXpServer(user, LORD_XP_PER_BATTLE);
-  } else user.losses = (user.losses||0)+1;
-
-  const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
-  const reward = {
-    gold: 60 + floor * 12,
-    wood: 20 + Math.floor(floor * 3),
-    stone: 15 + Math.floor(floor * 2),
-    crystals: 0,
-  };
-  let bossChestDrop = null;
-  let bloodRubiesDrop = 0;
-  if (isNewFloor) {
-    reward.crystals = ctx.isBoss ? 8 : 2;
-    user.towerFloor = floor;
-    if (floor >= 10 && floor % 10 === 0) {
-      recordTokenEvent(user, 'tower_milestone', `tower_${floor}`, { floor });
-    }
-  }
-
-  if (result.winner === 'A') {
-    ensureAccountExpertise(user);
-    const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
-    ac.applyResourceChange(user, scaledReward, {
-      actionType: 'battle_tower_win',
-      requestId,
-      meta: { battleId, floor, isNewFloor },
-    });
-    reward = scaledReward;
-    const rubyCtx = ctx.isBoss ? 'boss' : 'mob_normal';
-    bloodRubiesDrop = rollBloodRubyDrop(rubyCtx, user.expertise);
-    if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, rubyCtx);
-    ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: true });
-    if (ctx.isBoss) {
-      ensureUserMaterials(user);
-      const bossTier = floor % 30 === 0 ? 'world' : 'normal';
-      bossChestDrop = grantBossChestDrop(user, bossTier);
-    }
-  } else {
-    ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: false });
-  }
-
-  appendBattleLog(user, {
-    battleId,
-    type: 'tower',
-    floor,
-    won: result.winner === 'A',
-    reward: result.winner === 'A' ? reward : null,
-    requestId,
-  });
-
-  const battleMeta = {
-    battleId,
-    backgroundTheme: battleBackgroundTheme({ difficulty, floor }),
-    difficulty,
-    floor,
-    isBoss: ctx.isBoss,
-    enemies: enemyPreviewFromTeam(enemies),
-  };
-
-  res.json({ result, reward, bloodRubiesDrop, isNewFloor, isBoss: ctx.isBoss, bossChestDrop, battleMeta, user: publicState(user) });
-});
-
 // ============================================================
 //  ЭКСПЕРТИЗА АККАУНТА — таланты за Кровавые рубины
 // ============================================================
@@ -3846,11 +3785,15 @@ app.post('/api/hero/expertise/reset', (req, res) => {
   if (spent === 0) return res.status(400).json({ error: 'nothing to reset' });
 
   const cost = expertiseResetCrystalCost(spent);
-  if (getResourceAmount(user, 'crystals') < cost) {
+  const charge = ac.chargeResources(user, { crystals: cost }, {
+    actionType: 'expertise_reset',
+    requestId: req.securityContext?.requestId,
+    meta: { heroUid },
+  });
+  if (!charge.ok) {
     return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
   }
 
-  user.resources.crystals -= cost;
   hero.expertise = { str:0, int:0, sta:0, agi:0, acc:0 };
   saveDataToDisk();
   res.json({ cost, user: publicState(user) });
@@ -4006,77 +3949,6 @@ app.post('/api/amulets/upgrade', (req, res) => {
 //  Между волнами отряд восстанавливается (каждая волна — отдельный честный бой),
 //  но противники с каждой волной сильнее. Награда растёт с числом пройденных волн.
 // ============================================================
-const WAVES_MAX = 10;
-const WAVES_SCALE_PER_WAVE = 0.15; // +15% силы врага за каждую волну
-
-app.post('/api/battle/waves', (req, res) => {
-  const { userId } = req.body;
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  applyPassiveIncome(user);
-
-  const lock = ac.assertActionAllowed(user, 'battles');
-  if (!lock.ok) return res.status(403).json(lock);
-
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-  const heroUids = teamCheck.heroUids;
-
-  let team = user.heroes
-    .filter(h => heroUids.includes(h.uid))
-    .map(h => heroToBattler(h, user.buildings.kazarma.level, user));
-  if (!team.length) return res.status(400).json({ error: 'no heroes selected' });
-  team = applyBuildingCombatBonus(team, user.buildings, false, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat,
-    { defense: getResearchEffect(user,'defense'), precision: getResearchEffect(user,'precision') + getAmuletEffect(user,'seal_piercing'), evasion: getResearchEffect(user,'evasion') });
-  team = applyEquipmentToTeam(team, user);
-  team = applySquadSynergy(team);
-
-  const avg = team.reduce((s,h) => s+h.level, 0) / team.length;
-  const waves = [];
-  let wavesWon = 0;
-  const wavesSeed = crypto.randomBytes(8).toString('hex');
-  const requestId = req.securityContext?.requestId;
-
-  for (let waveNum = 1; waveNum <= WAVES_MAX; waveNum++) {
-    const waveScale = 1 + (waveNum - 1) * WAVES_SCALE_PER_WAVE;
-    const enemies = buildEnemyHeroTeam(user, { waveNum, waveScale, difficulty: pveDifficulty(user, { waveNum }) });
-
-    const result = simulateBattle(team, enemies, null, { seed: `${wavesSeed}:w${waveNum}` });
-    waves.push({ waveNum, winner: result.winner, log: waveNum === 1 ? result.log : undefined });
-    if (result.winner !== 'A') break;
-    wavesWon = waveNum;
-  }
-
-  applyBattleDmg(user, heroUids, 0.5, { won: wavesWon > 0 });
-  questProgress(user, 'battles');
-  if (wavesWon > 0) user.wins = (user.wins||0) + 1; else user.losses = (user.losses||0) + 1;
-
-  const reward = {
-    gold: 60 * wavesWon + Math.round(avg * 4 * wavesWon),
-    wood: 20 * wavesWon,
-    stone: 15 * wavesWon,
-    crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
-  };
-  if (wavesWon > 0) {
-    ac.applyResourceChange(user, reward, {
-      actionType: 'battle_waves_win',
-      requestId,
-      meta: { wavesWon, wavesSeed },
-    });
-  }
-
-  // Каждые 3 пройденные волны — деревянный сундук
-  let chestDrop = null;
-  const wavesChests = Math.floor(wavesWon / 3);
-  if (wavesChests > 0) {
-    const add = backpackAddItem(user, 'chest', 'wood', wavesChests);
-    if (add.ok) chestDrop = { id: 'wood', name: CHEST_TYPES.wood.name, count: wavesChests };
-  }
-
-  saveDataToDisk();
-  res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
-});
-
 app.use(monitoringMiddleware());
 
 // JSON fallback для неизвестных /api/* — не отдаём HTML Express 404 на Vercel
@@ -4099,6 +3971,7 @@ const storageLabel = {
 
 function afterStorageReady() {
   Object.values(users).forEach((u) => ensureSolanaUser(u));
+  runAssetGuard(heroesConfig);
 }
 
 if (IS_VERCEL) {

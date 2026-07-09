@@ -8,7 +8,7 @@ Outputs:
 
 Usage:
   python3 scripts/generate-heroes-2d-ai.py --dry-run
-  python3 scripts/generate-heroes-2d-ai.py --hero bronislav
+  python3 scripts/generate-heroes-2d-ai.py --hero bloodline_militia_spearman
   python3 scripts/generate-heroes-2d-ai.py --limit 3 --continue-on-error
   python3 scripts/generate-heroes-2d-ai.py --portraits-only
   python3 scripts/generate-heroes-2d-ai.py --stances-only --force

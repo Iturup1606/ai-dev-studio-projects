@@ -77,4 +77,26 @@ test.describe('smoke UI', () => {
 
     await expect(page.locator('.battle-scene--immersive')).toBeVisible({ timeout: 45000 });
   });
+
+  test('completes PvE battle and shows post-battle controls', async ({ page }) => {
+    test.setTimeout(120000);
+
+    await page.getByTestId('hub-arena-btn').click();
+    await expect(page.locator('.battle-mode-tabs')).toBeVisible({ timeout: 10000 });
+
+    const monstersTab = page.getByRole('button', { name: /монстр/i }).first();
+    if (await monstersTab.isVisible().catch(() => false)) {
+      await monstersTab.click();
+    }
+
+    const fightBtn = page.getByRole('button', { name: /бой.*этаж\s*1/i });
+    await expect(fightBtn).toBeEnabled({ timeout: 20000 });
+    await fightBtn.click();
+
+    await expect(page.locator('.battle-scene--immersive')).toBeVisible({ timeout: 45000 });
+
+    const returnBtn = page.getByRole('button', { name: /вернуться на арену/i });
+    const nextBtn = page.getByRole('button', { name: /следующий/i });
+    await expect(returnBtn.or(nextBtn)).toBeVisible({ timeout: 90000 });
+  });
 });

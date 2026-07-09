@@ -19,19 +19,21 @@ const DEFAULT = {
 /** slug → переопределения под композицию фона */
 const BY_SLUG = {
   'blood-arena': {
-    bgPos: 'center 52%',
-    bgScale: 1.02,
-    bgOrigin: 'center 70%',
-    sideBottom: '5%',
-    sideWidth: '23%',
-    alliesLeft: '13%',
-    enemiesRight: '13%',
-    sideHeight: '56%',
-    groundH: '26%',
-    slot0: '54%',
-    slot1: '27%',
-    slot2: '3%',
-    groundWarmth: '0.18',
+    // Tuned for the new 16:9 blood arena backdrop.
+    bgPos: 'center 62%',
+    bgScale: 1.16,
+    bgOrigin: 'center 74%',
+    sideBottom: '10%',
+    sideWidth: '27%',
+    alliesLeft: '7%',
+    enemiesRight: '7%',
+    sideHeight: '54%',
+    fieldTop: '6%',
+    groundH: '34%',
+    slot0: '6%',
+    slot1: '36%',
+    slot2: '66%',
+    groundWarmth: '0.24',
   },
 };
 

@@ -1,24 +1,38 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { InfoProvider } from './components/InfoTooltip.jsx';
 import { I18nProvider, detectDefaultLocale } from './i18n';
 import { getTelegramProfile } from './platform';
 import '@fontsource-variable/manrope';
-import '@fontsource/cinzel/500.css';
-import '@fontsource/cinzel/700.css';
-import '@fontsource/cinzel/900.css';
 import './index.css';
 import './components/HeroPortrait.css';
+
+// Cinzel — display font only; load after first paint to shorten critical path.
+if (typeof window !== 'undefined') {
+  const loadCinzel = () => {
+    import('@fontsource/cinzel/500.css');
+    import('@fontsource/cinzel/700.css');
+    import('@fontsource/cinzel/900.css');
+  };
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(loadCinzel, { timeout: 2500 });
+  } else {
+    setTimeout(loadCinzel, 120);
+  }
+}
 
 const tgProfile = getTelegramProfile();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <I18nProvider initialLocale={detectDefaultLocale(tgProfile.language_code)}>
-      <InfoProvider>
-        <App />
-      </InfoProvider>
-    </I18nProvider>
+    <ErrorBoundary>
+      <I18nProvider initialLocale={detectDefaultLocale(tgProfile.language_code)}>
+        <InfoProvider>
+          <App />
+        </InfoProvider>
+      </I18nProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

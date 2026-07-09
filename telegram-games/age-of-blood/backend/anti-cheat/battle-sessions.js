@@ -4,8 +4,55 @@
 
 const crypto = require('crypto');
 const { ensureSecurityProfile, pruneExpiredSessions } = require('./security-profile');
+const storage = require('../storage');
 
-const SESSION_TTL_MS = 10 * 60 * 1000;
+const SESSION_TTL_MS = 45 * 60 * 1000; // 30–60 минут, как просили
+const CONSUMED_TTL_MS = 45 * 60 * 1000; // держим достаточно долго, чтобы избежать "двойного клика" как invalid
+
+let redisClient = null;
+function getRedis() {
+  if (!storage.useKv) return null;
+  if (redisClient) return redisClient;
+  try {
+    const { Redis } = require('@upstash/redis');
+    const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (!url || !token) return null;
+    redisClient = new Redis({ url, token });
+  } catch {
+    redisClient = null;
+  }
+  return redisClient;
+}
+
+function pveKvKey(userId, battleId) {
+  return `aob:battleSession:pve:${userId}:${battleId}`;
+}
+
+function pvpKvKey(userId, pvpSessionId) {
+  return `aob:battleSession:pvp:${userId}:${pvpSessionId}`;
+}
+
+async function kvGet(key) {
+  const redis = getRedis();
+  if (!redis) return null;
+  const data = await redis.get(key);
+  if (!data) return null;
+  return typeof data === 'string' ? JSON.parse(data) : data;
+}
+
+async function kvSet(key, value, ttlMs) {
+  const redis = getRedis();
+  if (!redis) return;
+  const ex = Math.ceil(ttlMs / 1000);
+  await redis.set(key, value, { ex });
+}
+
+async function kvDel(key) {
+  const redis = getRedis();
+  if (!redis) return;
+  await redis.del(key);
+}
 
 function makeBattleId() {
   return `btl_${crypto.randomBytes(10).toString('hex')}`;
@@ -15,7 +62,7 @@ function makePvpSessionId() {
   return `pvp_${crypto.randomBytes(10).toString('hex')}`;
 }
 
-function createPveBattleSession(user, ctx) {
+async function createPveBattleSession(user, ctx) {
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
   const battleId = makeBattleId();
@@ -35,34 +82,57 @@ function createPveBattleSession(user, ctx) {
     consumed: false,
   };
   s.battleSessions[battleId] = session;
+  // В KV, чтобы серверless-инстансы не теряли сессию между preview и fight.
+  await kvSet(pveKvKey(user.id, battleId), session, SESSION_TTL_MS);
   return session;
 }
 
-function getPveBattleSession(user, battleId) {
+async function getPveBattleSession(user, battleId) {
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
-  return s.battleSessions[battleId] || null;
+  const inMemory = s.battleSessions[battleId] || null;
+  if (inMemory) return inMemory;
+
+  // KV fallback
+  const session = await kvGet(pveKvKey(user.id, battleId));
+  if (!session) return null;
+  if (Date.now() > session.expiresAt) {
+    await kvDel(pveKvKey(user.id, battleId));
+    return null;
+  }
+  return session;
 }
 
-function consumePveBattleSession(user, battleId) {
-  const session = getPveBattleSession(user, battleId);
+async function consumePveBattleSession(user, battleId) {
+  const session = await getPveBattleSession(user, battleId);
   if (!session) return { ok: false, error: 'Сессия боя не найдена или истекла — обновите превью', code: 'BATTLE_SESSION_INVALID' };
   if (session.consumed) return { ok: false, error: 'Этот бой уже завершён', code: 'BATTLE_ALREADY_PLAYED' };
   if (Date.now() > session.expiresAt) {
-    delete ensureSecurityProfile(user).battleSessions[battleId];
+    const s = ensureSecurityProfile(user);
+    delete s.battleSessions[battleId];
+    await kvDel(pveKvKey(user.id, battleId));
     return { ok: false, error: 'Сессия боя истекла', code: 'BATTLE_SESSION_EXPIRED' };
   }
+
   session.consumed = true;
   session.consumedAt = Date.now();
+
+  // Подкладываем в память (если доступно), чтобы anti-cheat логика и прочие проверки не ломались.
+  const s = ensureSecurityProfile(user);
+  s.battleSessions[battleId] = session;
+
+  await kvSet(pveKvKey(user.id, battleId), session, CONSUMED_TTL_MS);
   return { ok: true, session };
 }
 
-function createPvpSession(user, opponentPreview) {
+async function createPvpSession(user, opponentPreview) {
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
   const pvpSessionId = makePvpSessionId();
+  const seed = crypto.randomBytes(8).toString('hex');
   const session = {
     pvpSessionId,
+    seed,
     opponentId: opponentPreview.opponentId || null,
     opponentName: opponentPreview.opponentName,
     opponentRating: opponentPreview.opponentRating ?? null,
@@ -73,21 +143,29 @@ function createPvpSession(user, opponentPreview) {
     consumed: false,
   };
   s.pvpSessions[pvpSessionId] = session;
+  await kvSet(pvpKvKey(user.id, pvpSessionId), session, SESSION_TTL_MS);
   return session;
 }
 
-function consumePvpSession(user, pvpSessionId) {
+async function consumePvpSession(user, pvpSessionId) {
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
-  const session = s.pvpSessions[pvpSessionId];
+  let session = s.pvpSessions[pvpSessionId];
+  if (!session) {
+    session = await kvGet(pvpKvKey(user.id, pvpSessionId));
+  }
+
   if (!session) return { ok: false, error: 'PvP-сессия не найдена — обновите превью арены', code: 'PVP_SESSION_INVALID' };
   if (session.consumed) return { ok: false, error: 'Этот PvP-бой уже проведён', code: 'PVP_ALREADY_PLAYED' };
   if (Date.now() > session.expiresAt) {
     delete s.pvpSessions[pvpSessionId];
+    await kvDel(pvpKvKey(user.id, pvpSessionId));
     return { ok: false, error: 'PvP-сессия истекла', code: 'PVP_SESSION_EXPIRED' };
   }
   session.consumed = true;
   session.consumedAt = Date.now();
+  s.pvpSessions[pvpSessionId] = session;
+  await kvSet(pvpKvKey(user.id, pvpSessionId), session, CONSUMED_TTL_MS);
   return { ok: true, session };
 }
 

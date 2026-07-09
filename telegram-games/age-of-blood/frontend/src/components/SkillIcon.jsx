@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { skillIconSrc } from '../utils/skillIcons';
+import { skillIconSrc, skillIconFallback } from '../utils/skillIcons';
 
 /**
  * Иконка навыка с «живой» анимацией и fallback на emoji.
@@ -13,8 +13,9 @@ export default function SkillIcon({
   showLevel,
 }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const src = skill?.name ? skillIconSrc(skill.name) : null;
-  const useImg = !locked && src && !imgFailed;
+  const [usePng, setUsePng] = useState(false);
+  const src = skill?.name ? (usePng ? skillIconFallback(skill.name) : skillIconSrc(skill.name)) : null;
+  const useImg = src && !imgFailed;
 
   return (
     <span
@@ -27,19 +28,23 @@ export default function SkillIcon({
       ].filter(Boolean).join(' ')}
       title={skill?.name || ''}
     >
-      {locked ? (
-        <span className="skill-icon__lock" aria-hidden>🔒</span>
-      ) : useImg ? (
+      {useImg ? (
         <img
           className="skill-icon__img"
           src={src}
           alt={skill.name}
           draggable={false}
-          onError={() => setImgFailed(true)}
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (!usePng) setUsePng(true);
+            else setImgFailed(true);
+          }}
         />
       ) : (
         <span className="skill-icon__emoji" aria-hidden>{skill?.icon || '✦'}</span>
       )}
+      {locked && <span className="skill-icon__lock" aria-hidden>🔒</span>}
       {showLevel != null && !locked && (
         <span className="skill-icon__level">Ур.{showLevel}</span>
       )}

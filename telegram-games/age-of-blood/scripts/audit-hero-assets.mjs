@@ -58,11 +58,8 @@ for (const hero of heroes) {
     if (!fileExists(value)) {
       errors.push(`${id}: ${field} file not found: ${value}`);
     }
-    if (/\/(battle-stance|thumbs)\//.test(value)) {
-      warnings.push(`${id}: ${field} uses legacy subfolder path: ${value}`);
-    }
-    if (/\.webp$/i.test(value)) {
-      warnings.push(`${id}: ${field} still references .webp (expected .png for 2D catalog): ${value}`);
+    if (!/\.(png|webp)$/i.test(value)) {
+      warnings.push(`${id}: ${field} has unusual extension: ${value}`);
     }
   }
 }

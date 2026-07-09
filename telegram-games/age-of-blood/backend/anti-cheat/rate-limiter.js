@@ -46,6 +46,8 @@ const DEFAULT_LIMITS = {
   '/api/guild/boss/attack': { windowMs: 60_000, max: 15 },
   '/api/shards/claim-boss': { windowMs: 60_000, max: 5 },
   '/api/territory/attack': { windowMs: 60_000, max: 20 },
+  '/api/territory/collect': { windowMs: 60_000, max: 40 },
+  '/api/territory/collect-all': { windowMs: 60_000, max: 15 },
 };
 
 function bucketKey(userId, path, ip) {

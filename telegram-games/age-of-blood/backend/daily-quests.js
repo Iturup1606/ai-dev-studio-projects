@@ -1,0 +1,62 @@
+/**
+ * Ежедневные задания и награды за вход.
+ */
+
+const DAILY_REWARDS = [
+  { day: 1, gold: 100, wood: 0, stone: 0, crystals: 0 },
+  { day: 2, gold: 150, wood: 100, stone: 0, crystals: 0 },
+  { day: 3, gold: 200, wood: 0, stone: 100, crystals: 1 },
+  { day: 4, gold: 250, wood: 150, stone: 100, crystals: 0 },
+  { day: 5, gold: 300, wood: 0, stone: 0, crystals: 2 },
+  { day: 6, gold: 400, wood: 200, stone: 150, crystals: 2 },
+  { day: 7, gold: 600, wood: 300, stone: 250, crystals: 6 },
+];
+
+const DAILY_QUEST_DEFS = [
+  { id: 'battles3', icon: '⚔️', title: 'Проведи 3 боя', metric: 'battles', target: 3, reward: { gold: 900, crystals: 2 } },
+  { id: 'pveWin1', icon: '👹', title: 'Победи на этаже монстров', metric: 'pveWins', target: 1, reward: { crystals: 2, gold: 300 } },
+  { id: 'summon1', icon: '✨', title: 'Призови героя на Алтаре', metric: 'summons', target: 1, reward: { gold: 600, crystals: 1 } },
+  { id: 'craft1', icon: '⚒️', title: 'Скрафтуй снаряжение', metric: 'crafts', target: 1, reward: { crystals: 1, gold: 350 } },
+  { id: 'chest1', icon: '🎁', title: 'Открой сундук', metric: 'chestsOpened', target: 1, reward: { gold: 700, crystals: 1 } },
+  { id: 'collect1', icon: '⛏️', title: 'Собери ресурсы с шахты', metric: 'territoryCollects', target: 1, reward: { gold: 400, wood: 300 } },
+  { id: 'levelup2', icon: '📈', title: 'Прокачай героев 2 раза', metric: 'heroLevelUps', target: 2, reward: { gold: 650, crystals: 1 } },
+];
+
+function ensureDailyQuests(user) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!user.dailyQuests || user.dailyQuests.date !== today) {
+    user.dailyQuests = { date: today, progress: {}, claimed: [] };
+  }
+  return user.dailyQuests;
+}
+
+function questProgress(user, metric, amount = 1) {
+  const dq = ensureDailyQuests(user);
+  dq.progress[metric] = (dq.progress[metric] || 0) + amount;
+}
+
+function publicDailyQuests(user) {
+  const dq = ensureDailyQuests(user);
+  return DAILY_QUEST_DEFS.map((q) => {
+    const progress = Math.min(dq.progress[q.metric] || 0, q.target);
+    const claimed = dq.claimed.includes(q.id);
+    return {
+      id: q.id,
+      icon: q.icon,
+      title: q.title,
+      target: q.target,
+      progress,
+      claimed,
+      claimable: progress >= q.target && !claimed,
+      reward: q.reward,
+    };
+  });
+}
+
+module.exports = {
+  DAILY_REWARDS,
+  DAILY_QUEST_DEFS,
+  ensureDailyQuests,
+  questProgress,
+  publicDailyQuests,
+};

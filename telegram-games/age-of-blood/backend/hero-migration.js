@@ -1,9 +1,12 @@
 /**
- * Hero catalog v2 migration — maps legacy hero templateIds to the 2D catalog.
+ * Hero catalog migration — maps legacy hero templateIds to the 2D catalog.
  * Single source of truth: shared/heroes-config.json
+ *
+ * IMPORTANT: migration must NEVER delete owned heroes — only remap legacy IDs
+ * and sync names/skills from the current catalog.
  */
 
-const HERO_MIGRATION_VERSION = 2;
+const HERO_MIGRATION_VERSION = 4;
 
 const STARTER_HERO_IDS = [
   'bloodline_militia_spearman',
@@ -12,6 +15,16 @@ const STARTER_HERO_IDS = [
 ];
 
 const DEFAULT_LORD_AVATAR = STARTER_HERO_IDS[0];
+
+const LEGACY_HERO_IDS = new Set([
+  'bronislav', 'zhdan', 'istoma', 'ogneslav', 'mlada', 'zvenislava', 'vseslav', 'svetozar', 'yaroslav',
+  'miroslava', 'bog_yarosti', 'gromovaya_pech', 'brynhilda', 'boginia_voiny', 'kuklovod', 'zhelezny_shon',
+  'mudry_mag', 'devyatihvostaya', 'rytsar_zari', 'povelitel_haosa', 'vedma_char', 'svet_slavy',
+  'koroleva_morgana', 'prizrachny_klinok', 'hranitel_bezdny', 'povelitel_drakonov', 'bozhestvenny_strazh',
+  'pavshaya_princessa', 'krovavyy_berserk', 'korol_mertvyh', 'vladyka_shtormov', 'kuznechny_grom',
+  'ledyanaya_strazha', 'sokoliny_glaz', 'burevoy_veter', 'tihaya_smert', 'strannik_pustoshei',
+  'klinok_rassveta', 'ognenny_strazh', 'boginya_boya',
+]);
 
 /** @type {Record<string, string>} */
 const OLD_TO_NEW = {
@@ -62,7 +75,7 @@ function resolveHeroTemplateId(templateId, validIds) {
   if (validIds.has(templateId)) return templateId;
   const mapped = OLD_TO_NEW[templateId];
   if (mapped && validIds.has(mapped)) return mapped;
-  return DEFAULT_LORD_AVATAR;
+  return templateId;
 }
 
 function remapCountMap(map, validIds) {
@@ -79,15 +92,116 @@ function remapCountMap(map, validIds) {
   return { next, changed };
 }
 
-/**
- * @param {object} user
- * @param {{ validIds: Set<string>, heroNameById: Record<string,string>, portraitById: Record<string,string> }} ctx
- */
-function migrateUserHeroData(user, ctx) {
-  if (!user) return false;
-  const { validIds, heroNameById, portraitById } = ctx;
-  if (user.heroMigrationVersion >= HERO_MIGRATION_VERSION) return false;
+function syncHeroFromTemplate(hero, template) {
+  if (!hero || !template) return false;
+  let changed = false;
 
+  const existingBySlot = Object.fromEntries((hero.skills || []).map((s) => [s.slot, s]));
+  const catalogSkills = (template.skills || []).map((s) => ({
+    ...s,
+    level: existingBySlot[s.slot]?.level ?? 0,
+  }));
+  if (JSON.stringify(hero.skills) !== JSON.stringify(catalogSkills)) {
+    hero.skills = catalogSkills;
+    changed = true;
+  }
+
+  if (template.name && hero.name !== template.name) {
+    hero.name = template.name;
+    changed = true;
+  }
+  if (template.maxStars && hero.maxStars !== template.maxStars) {
+    hero.maxStars = template.maxStars;
+    changed = true;
+  }
+  if (template.tier && hero.tier !== template.tier) {
+    hero.tier = template.tier;
+    changed = true;
+  }
+  if (template.rarity && hero.rarity !== template.rarity) {
+    hero.rarity = template.rarity;
+    changed = true;
+  }
+  if (template.element && hero.element !== template.element) {
+    hero.element = template.element;
+    changed = true;
+  }
+  if (template.base) {
+    const nextBase = { ...template.base };
+    if (JSON.stringify(hero.base) !== JSON.stringify(nextBase)) {
+      hero.base = nextBase;
+      changed = true;
+    }
+  }
+  const portrait = template.portrait;
+  if (portrait && hero.image !== portrait) {
+    hero.image = portrait;
+    changed = true;
+  }
+  return changed;
+}
+
+/** Snapshot roster before migration so we can recover from accidental loss. */
+function snapshotHeroRoster(user) {
+  if (!user || !Array.isArray(user.heroes) || !user.heroes.length) return;
+  const count = user.heroes.length;
+  if (count > (user._heroesPeakCount || 0)) user._heroesPeakCount = count;
+  if (!user._heroesSnapshot || user._heroesSnapshot.length < count) {
+    user._heroesSnapshot = JSON.parse(JSON.stringify(user.heroes));
+    user._heroesSnapshotAt = Date.now();
+  }
+}
+
+/**
+ * If migration accidentally dropped heroes, restore the last snapshot and remap.
+ * @returns {boolean} true if roster was recovered
+ */
+function recoverHeroRosterIfNeeded(user, ctx) {
+  if (!user?._heroesSnapshot?.length) return false;
+  const peak = user._heroesPeakCount || user._heroesSnapshot.length;
+  const current = user.heroes?.length || 0;
+  if (peak < 4 || current >= peak * 0.75) return false;
+
+  console.warn(
+    `♻️  Игрок ${user.id}: восстановление героев из снимка (${current} → ${user._heroesSnapshot.length})`,
+  );
+  user.heroes = JSON.parse(JSON.stringify(user._heroesSnapshot));
+  remapHeroRoster(user, ctx);
+  return true;
+}
+
+function remapHeroRoster(user, ctx) {
+  const { validIds, heroNameById, portraitById, templatesById } = ctx;
+  if (!Array.isArray(user.heroes)) user.heroes = [];
+
+  for (const hero of user.heroes) {
+    const newId = resolveHeroTemplateId(hero.templateId, validIds);
+    if (newId !== hero.templateId) hero.templateId = newId;
+    if (heroNameById[hero.templateId]) hero.name = heroNameById[hero.templateId];
+    const portrait = portraitById[hero.templateId];
+    if (portrait) hero.image = portrait;
+    const template = templatesById?.[hero.templateId];
+    if (template) syncHeroFromTemplate(hero, template);
+  }
+}
+
+/** Debug/admin only — removes heroes outside the catalog. */
+function purgeInvalidHeroes(user, validIds) {
+  if (!Array.isArray(user.heroes)) {
+    user.heroes = [];
+    return 0;
+  }
+  const before = user.heroes.length;
+  user.heroes = user.heroes.filter((h) => {
+    if (!h?.templateId) return false;
+    if (LEGACY_HERO_IDS.has(h.templateId)) return false;
+    return validIds.has(h.templateId);
+  });
+  return before - user.heroes.length;
+}
+
+function migrateV2(user, ctx) {
+  const { validIds, heroNameById, portraitById } = ctx;
   let changed = false;
 
   if (!Array.isArray(user.heroes)) user.heroes = [];
@@ -123,6 +237,7 @@ function migrateUserHeroData(user, ctx) {
 
   if (user.backpackItems && typeof user.backpackItems === 'object') {
     const nextItems = { ...user.backpackItems };
+    let itemsChanged = false;
     for (const [key, count] of Object.entries(user.backpackItems)) {
       if (!key.startsWith('card:')) continue;
       const tid = key.slice(5);
@@ -132,19 +247,81 @@ function migrateUserHeroData(user, ctx) {
       delete nextItems[key];
       const newKey = `card:${newId}`;
       nextItems[newKey] = (nextItems[newKey] || 0) + n;
+      itemsChanged = true;
+    }
+    if (itemsChanged) {
+      user.backpackItems = nextItems;
       changed = true;
     }
-    if (changed) user.backpackItems = nextItems;
   }
 
   const lordId = resolveHeroTemplateId(user.lordAvatarTemplateId, validIds);
-  if (user.lordAvatarTemplateId !== lordId) {
-    user.lordAvatarTemplateId = lordId;
+  const nextLord = validIds.has(lordId) ? lordId : DEFAULT_LORD_AVATAR;
+  if (user.lordAvatarTemplateId !== nextLord) {
+    user.lordAvatarTemplateId = nextLord;
     changed = true;
   }
 
-  user.heroMigrationVersion = HERO_MIGRATION_VERSION;
   return changed;
+}
+
+function migrateV3(user, ctx) {
+  let changed = false;
+  for (const hero of user.heroes || []) {
+    const template = ctx.templatesById?.[hero.templateId];
+    if (syncHeroFromTemplate(hero, template)) changed = true;
+  }
+  return changed;
+}
+
+function migrateV4(user, ctx) {
+  snapshotHeroRoster(user);
+  const before = user.heroes?.length || 0;
+  remapHeroRoster(user, ctx);
+  const recovered = recoverHeroRosterIfNeeded(user, ctx);
+  const after = user.heroes?.length || 0;
+  return recovered || before !== after;
+}
+
+/**
+ * @param {object} user
+ * @param {{ validIds: Set<string>, heroNameById: Record<string,string>, portraitById: Record<string,string>, templatesById?: Record<string,object> }} ctx
+ */
+function migrateUserHeroData(user, ctx) {
+  if (!user) return false;
+  const version = user.heroMigrationVersion || 0;
+  if (version >= HERO_MIGRATION_VERSION) return false;
+
+  let changed = false;
+
+  if (version < 2) {
+    if (migrateV2(user, ctx)) changed = true;
+    user.heroMigrationVersion = 2;
+  }
+
+  if (user.heroMigrationVersion < 3) {
+    if (migrateV3(user, ctx)) changed = true;
+    user.heroMigrationVersion = 3;
+  }
+
+  if (user.heroMigrationVersion < 4) {
+    if (migrateV4(user, ctx)) changed = true;
+    user.heroMigrationVersion = 4;
+  }
+
+  return changed;
+}
+
+/** Sync catalog fields on every profile load (safe, no deletions). */
+function reconcileHeroRoster(user, ctx) {
+  if (!user) return false;
+  snapshotHeroRoster(user);
+  const before = user.heroes?.length || 0;
+  remapHeroRoster(user, ctx);
+  recoverHeroRosterIfNeeded(user, ctx);
+  const after = user.heroes?.length || 0;
+  if (after > (user._heroesPeakCount || 0)) user._heroesPeakCount = after;
+  return before !== after;
 }
 
 module.exports = {
@@ -152,6 +329,13 @@ module.exports = {
   STARTER_HERO_IDS,
   DEFAULT_LORD_AVATAR,
   OLD_TO_NEW,
+  LEGACY_HERO_IDS,
   resolveHeroTemplateId,
+  syncHeroFromTemplate,
+  snapshotHeroRoster,
+  recoverHeroRosterIfNeeded,
+  remapHeroRoster,
+  purgeInvalidHeroes,
+  reconcileHeroRoster,
   migrateUserHeroData,
 };

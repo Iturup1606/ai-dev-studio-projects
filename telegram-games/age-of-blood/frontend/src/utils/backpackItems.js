@@ -1,4 +1,5 @@
 /** Display metadata for unified backpack item types. */
+import { uiAsset } from './imageAssets';
 
 export const BACKPACK_ITEM_META = {
   card: { label: 'Карта героя', icon: '🃏', color: '#b27cff' },
@@ -169,7 +170,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       ...base,
       name: cat?.name || id,
       subtitle: 'Карта героя',
-      image: local.portrait || cat?.image || `/images/heroes/${id}.png`,
+      image: local.portrait || cat?.image || '/images/heroes/placeholder.png',
       canDestroy: cat && !['gold', 'legendary', 'mythic', 'epic'].includes(cat.rarity),
       destroyType: 'card',
       destroyId: id,
@@ -257,7 +258,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       ...base,
       name: 'Карта призыва',
       subtitle: 'Призыв',
-      image: '/images/ui/res/res-summon-card.png',
+      image: uiAsset('/images/ui/res/res-summon-card.png'),
       canDestroy: false,
     };
   }

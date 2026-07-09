@@ -59,11 +59,7 @@ const TORCH_PRESETS = {
     { left: 20, top: 35, size: 80, delay: 1.3 },
     { left: 80, top: 35, size: 80, delay: 0.7 },
   ],
-  events: [
-    { left: 22, top: 28, size: 100, delay: 0 },
-    { left: 78, top: 28, size: 100, delay: 1.2 },
-    { left: 50, top: 20, size: 85, delay: 0.5 },
-  ],
+  events: [],
   guild: [
     { left: 12, top: 28, size: 110, delay: 0 },
     { left: 88, top: 28, size: 110, delay: 1.3 },

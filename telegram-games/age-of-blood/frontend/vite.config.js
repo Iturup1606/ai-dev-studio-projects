@@ -4,6 +4,30 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const API_TARGET = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:3001';
 
+/** Shell-only precache — scene/UI art loads on demand via runtime cache. */
+const PWA_PRECACHE = [
+  'index.html',
+  'assets/index-*.js',
+  'assets/vendor-react-*.js',
+  'assets/vendor-*.js',
+  'assets/index-*.css',
+  'assets/vendor-fonts-*.css',
+  'images/ui/loading-background.webp',
+  'images/ui/nav/nav-heroes.webp',
+  'images/ui/nav/nav-map.webp',
+  'images/ui/nav/nav-chest.webp',
+  'images/ui/nav/nav-rating.webp',
+  'images/ui/nav/nav-events.webp',
+  'images/ui/nav/nav-alliance.webp',
+  'images/ui/nav/nav-backpack.webp',
+  'images/ui/hub/hub-castle.webp',
+  'images/ui/hub/hub-arena.webp',
+  'images/ui/res/res-gold.webp',
+  'images/ui/res/res-wood.webp',
+  'images/ui/res/res-stone.webp',
+  'images/ui/res/res-crystal.webp',
+];
+
 export default defineConfig({
   plugins: [
     react(),
@@ -19,23 +43,22 @@ export default defineConfig({
         icons: [],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,webp}'],
+        mode: 'production',
+        globPatterns: PWA_PRECACHE,
+        globIgnores: ['**/battle-*.js', '**/battle-*.css', '**/web3-*.js'],
+        navigateFallbackDenylist: [/^\/api/, /^\/health/],
         runtimeCaching: [
+          {
+            urlPattern: /\/assets\/battle-.+\.(js|css)$/i,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'aob-battle-chunks' },
+          },
           {
             urlPattern: /\/images\/.+\.(webp|png|jpg|jpeg)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'aob-images',
-              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30 },
-            },
-          },
-          {
-            urlPattern: /\/api\//,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'aob-api',
-              networkTimeoutSeconds: 8,
-              expiration: { maxEntries: 32, maxAgeSeconds: 300 },
+              expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
         ],
@@ -56,6 +79,8 @@ export default defineConfig({
           if (id.includes('/components/Web3TokenPanel') || id.includes('/components/LeaderboardsPanel')) {
             return 'web3-rating';
           }
+          if (id.includes('/tabs/WalletTab') || id.includes('/tabs/ExpertiseTab')) return 'tabs-secondary';
+          if (id.includes('/components/OnboardingGuide')) return 'onboarding';
         },
       },
     },

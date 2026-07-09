@@ -5,19 +5,24 @@
 import WebApp from '@twa-dev/sdk';
 
 const GUEST_ID_KEY = 'eradon_guest_id';
+const GUEST_SECRET_KEY = 'aob_guest_secret';
 const TG_USER_KEY = 'eradon_tg_user_id';
 const CANONICAL_USER_KEY = 'eradon_canonical_user_id';
+const CANONICAL_USER_KEY_V2 = 'age_of_blood_user_id';
 let webAppReady = false;
 
 function getOrCreateGuestId() {
   try {
     const saved = localStorage.getItem(GUEST_ID_KEY);
     if (saved) return saved;
-    const id = `guest_${Math.random().toString(36).slice(2, 11)}`;
+    const rand = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+      : Math.random().toString(36).slice(2, 11) + Math.random().toString(36).slice(2, 7);
+    const id = `guest_${rand}`;
     localStorage.setItem(GUEST_ID_KEY, id);
     return id;
   } catch {
-    return `guest_${Math.random().toString(36).slice(2, 11)}`;
+    return `guest_${Date.now().toString(36)}`;
   }
 }
 
@@ -58,6 +63,7 @@ export function setCanonicalUserId(id) {
   if (!id) return;
   const sid = String(id);
   try {
+    localStorage.setItem(CANONICAL_USER_KEY_V2, sid);
     localStorage.setItem(CANONICAL_USER_KEY, sid);
     if (sid.startsWith('guest_')) {
       localStorage.setItem(GUEST_ID_KEY, sid);
@@ -70,8 +76,14 @@ export function setCanonicalUserId(id) {
 /** Stable player id: canonical (post-init) → Telegram → cached guest. */
 export function getUserId() {
   try {
+    const canonicalV2 = localStorage.getItem(CANONICAL_USER_KEY_V2);
+    if (canonicalV2) return canonicalV2;
     const canonical = localStorage.getItem(CANONICAL_USER_KEY);
-    if (canonical) return canonical;
+    if (canonical) {
+      // One-time migration to unified key requested by backend audit.
+      localStorage.setItem(CANONICAL_USER_KEY_V2, canonical);
+      return canonical;
+    }
   } catch { /* ignore */ }
   try {
     const tgId = WebApp.initDataUnsafe?.user?.id;
@@ -86,6 +98,17 @@ export function getUserId() {
     if (cachedTg) return cachedTg;
   } catch { /* ignore */ }
   return getOrCreateGuestId();
+}
+
+export function getGuestSecret() {
+  try { return localStorage.getItem(GUEST_SECRET_KEY); } catch { return null; }
+}
+
+export function setGuestSecret(secret) {
+  try {
+    if (secret) localStorage.setItem(GUEST_SECRET_KEY, secret);
+    else localStorage.removeItem(GUEST_SECRET_KEY);
+  } catch { /* ignore */ }
 }
 
 /** Raw initData for server HMAC validation (empty outside Telegram). */

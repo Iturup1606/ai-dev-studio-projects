@@ -25,7 +25,7 @@ export function GroundFxLive({ type, crack }) {
       <span className="battle-ground-fx__ripple battle-ground-fx__ripple--1" />
       <span className="battle-ground-fx__ripple battle-ground-fx__ripple--2" />
       <span className="battle-ground-fx__glow" />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
+      {[0, 1, 2].map((i) => (
         <span key={i} className="battle-ground-fx__ember" style={{ '--i': i }} />
       ))}
       {crack && <CrackLive />}
@@ -80,7 +80,18 @@ function ProjectileBody({ type, variant, uid }) {
 }
 
 /** Летящий снаряд / оружие — CSS + SVG, без PNG */
-export function ProjectileLive({ type, weapon, fromSide, index = 0, total = 1, variant }) {
+export function ProjectileLive({
+  type,
+  weapon,
+  fromSide,
+  index = 0,
+  total = 1,
+  variant,
+  pattern = 'hit',
+  hueShift = 0,
+  intensity = 1,
+  scale = 1,
+}) {
   const t = type || 'physical';
   const stagger = total > 1 ? index * 0.07 : 0;
   const yOffset = total > 1 ? (index - (total - 1) / 2) * 14 : 0;
@@ -91,11 +102,19 @@ export function ProjectileLive({ type, weapon, fromSide, index = 0, total = 1, v
         'battle-proj-live',
         `battle-proj-live--${t}`,
         `battle-proj-live--from-${fromSide}`,
+        pattern ? `battle-proj-live--pattern-${pattern}` : '',
         weapon ? 'battle-proj-live--weapon' : '',
         total > 1 ? 'battle-proj-live--multi' : '',
         poisonArrow ? 'battle-proj-live--poison-arrow' : '',
       ].filter(Boolean).join(' ')}
-      style={{ '--proj-i': index, '--proj-stagger': `${stagger}s`, '--proj-y': `${yOffset}px` }}
+      style={{
+        '--proj-i': index,
+        '--proj-stagger': `${stagger}s`,
+        '--proj-y': `${yOffset}px`,
+        '--proj-hue': `${hueShift}deg`,
+        '--proj-intensity': intensity,
+        '--proj-scale': scale,
+      }}
       aria-hidden
     >
       <span className="battle-proj-live__trail" />
@@ -108,6 +127,42 @@ export function ProjectileLive({ type, weapon, fromSide, index = 0, total = 1, v
           <span className="battle-proj-live__ember battle-proj-live__ember--2" />
         </>
       )}
+    </div>
+  );
+}
+
+/** Полосовой эффект по земле до цели (ледяные шипы и т.п.) */
+export function GroundLineLive({ type = 'ice' }) {
+  return (
+    <div className={`battle-line-live battle-line-live--${type}`} aria-hidden>
+      <span className="battle-line-live__trail" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <span key={i} className="battle-line-live__spike" style={{ '--i': i }} />
+      ))}
+    </div>
+  );
+}
+
+/** Дождь снарядов (огненный/ледяной) по вражеской половине */
+export function RainStrikeLive({ type = 'fire', count = 5 }) {
+  return (
+    <div className={`battle-rain-live battle-rain-live--${type}`} aria-hidden>
+      {Array.from({ length: Math.max(1, count) }, (_, i) => (
+        <span key={i} className="battle-rain-live__drop" style={{ '--i': i }} />
+      ))}
+    </div>
+  );
+}
+
+/** 2D-слой удара по половине поля (вспышка + кольцо + частицы) */
+export function ImpactBurst2DLive({ side = 'right', tone = 'physical' }) {
+  return (
+    <div className={`battle-burst2d battle-burst2d--${side} battle-burst2d--${tone}`} aria-hidden>
+      <span className="battle-burst2d__flash" />
+      <span className="battle-burst2d__ring" />
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className="battle-burst2d__particle" style={{ '--i': i }} />
+      ))}
     </div>
   );
 }

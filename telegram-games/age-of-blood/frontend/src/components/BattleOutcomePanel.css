@@ -318,3 +318,85 @@
   font-size: 10px;
   color: #ff9d3d;
 }
+
+.battle-combat-report {
+  margin: 8px 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+}
+
+.battle-combat-report__toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: #d8dce2;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.battle-combat-report__chevron {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.battle-combat-report__body {
+  padding: 0 10px 10px;
+}
+
+.battle-combat-report__power-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.battle-combat-report__vs {
+  opacity: 0.5;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.battle-combat-report__section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.battle-combat-report__section-title {
+  margin: 0 0 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim, #9aa3ad);
+}
+
+.battle-combat-report__metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  margin-bottom: 4px;
+  color: #c8cdd4;
+}
+
+.battle-combat-report__metric b {
+  color: #eef1f5;
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-combat-report__metric--total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  color: #e8b94d;
+}

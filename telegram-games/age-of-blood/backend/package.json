@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/basic.test.js"
+    "test": "node --test tests/basic.test.js",
+    "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.9",

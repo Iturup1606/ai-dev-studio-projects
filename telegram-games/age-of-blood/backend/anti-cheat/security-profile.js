@@ -111,12 +111,27 @@ function appendResourceLogEntry(user, entry) {
 
 function pruneExpiredSessions(user, now = Date.now()) {
   const s = ensureSecurityProfile(user);
-  const TTL = 10 * 60 * 1000;
   for (const [id, sess] of Object.entries(s.battleSessions)) {
-    if (sess.expiresAt < now || sess.consumed) delete s.battleSessions[id];
+    if (sess.expiresAt < now) {
+      delete s.battleSessions[id];
+      continue;
+    }
+    // Не выкидываем "consumed" сразу — это помогает избежать ситуации,
+    // когда второй быстрый запрос превращается в "invalid".
+    if (sess.consumed) {
+      const consumedAge = now - (sess.consumedAt || 0);
+      if (!sess.consumedAt || consumedAge > 3 * 60 * 1000) delete s.battleSessions[id];
+    }
   }
   for (const [id, sess] of Object.entries(s.pvpSessions)) {
-    if (sess.expiresAt < now || sess.consumed) delete s.pvpSessions[id];
+    if (sess.expiresAt < now) {
+      delete s.pvpSessions[id];
+      continue;
+    }
+    if (sess.consumed) {
+      const consumedAge = now - (sess.consumedAt || 0);
+      if (!sess.consumedAt || consumedAge > 3 * 60 * 1000) delete s.pvpSessions[id];
+    }
   }
 }
 

@@ -1,0 +1,81 @@
+.battle-team-power {
+  margin: 10px 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.battle-team-power__toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-bright, #eef1f5);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.battle-team-power__chevron {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.battle-team-power__body {
+  padding: 0 12px 12px;
+}
+
+.battle-team-power__hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim, #9aa3ad);
+}
+
+.battle-team-power__layers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.battle-team-power__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.battle-team-power__label {
+  color: var(--text-dim, #9aa3ad);
+}
+
+.battle-team-power__value {
+  color: var(--text-bright, #eef1f5);
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-team-power__delta {
+  margin-left: 6px;
+  color: #6fcf97;
+  font-size: 11px;
+}
+
+.battle-team-power__heroes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.battle-team-power__hero {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #d8dce2;
+}

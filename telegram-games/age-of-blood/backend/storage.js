@@ -87,6 +87,36 @@ function userKey(userId) {
   return `${USER_KEY_PREFIX}${userId}`;
 }
 
+function userVersionKey(userId) {
+  return `${USER_KEY_PREFIX}${userId}:ver`;
+}
+
+class StorageConflictError extends Error {
+  constructor(userId, expected, actual) {
+    super(`Storage conflict for ${userId}: expected v${expected}, got v${actual}`);
+    this.code = 'STORAGE_CONFLICT';
+    this.userId = userId;
+    this.expectedVersion = expected;
+    this.actualVersion = actual;
+  }
+}
+
+function parseStorageVersion(value) {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+async function readUserVersion(userId) {
+  if (!useKv || !userId) return 0;
+  try {
+    const redis = getRedis();
+    const ver = await redis.get(userVersionKey(userId));
+    return parseStorageVersion(ver);
+  } catch {
+    return 0;
+  }
+}
+
 /** Legacy monolith load — used for migration and local file mode */
 async function loadGameData() {
   if (useKv) {
@@ -117,19 +147,69 @@ async function loadUser(userId) {
     const redis = getRedis();
     const data = await redis.get(userKey(userId));
     if (!data) return null;
-    return typeof data === 'string' ? JSON.parse(data) : data;
+    const user = typeof data === 'string' ? JSON.parse(data) : data;
+    const ver = await redis.get(userVersionKey(userId));
+    user._storageVersion = parseStorageVersion(ver ?? user._storageVersion);
+    return user;
   } catch (e) {
     console.error(`⚠️  loadUser ${userId}:`, e.message);
     return null;
   }
 }
 
+async function saveUserCas(userId, userData, { maxRetries = 2 } = {}) {
+  if (!useKv || !userId) return { ok: false, mode: 'skip' };
+
+  const redis = getRedis();
+  let expected = userData._storageVersion ?? 0;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const currentVer = await readUserVersion(userId);
+    if (attempt > 0) expected = currentVer;
+
+    const nextVersion = expected + 1;
+    const payload = { ...userData, _storageVersion: nextVersion, _savedAt: Date.now() };
+    const payloadStr = JSON.stringify(payload);
+
+    try {
+      const saved = await redis.eval(
+        `local verKey = KEYS[2]
+local dataKey = KEYS[1]
+local expected = tonumber(ARGV[1])
+local payload = ARGV[2]
+local current = tonumber(redis.call('GET', verKey) or '0')
+if current ~= expected then return 0 end
+redis.call('SET', dataKey, payload)
+redis.call('SET', verKey, tostring(expected + 1))
+return 1`,
+        [userKey(userId), userVersionKey(userId)],
+        [String(expected), payloadStr],
+      );
+
+      if (saved === 1) {
+        userData._storageVersion = nextVersion;
+        userData._savedAt = payload._savedAt;
+        return { ok: true, mode: 'kv-per-player', version: nextVersion };
+      }
+
+      if (attempt === maxRetries) {
+        throw new StorageConflictError(userId, expected, currentVer);
+      }
+    } catch (e) {
+      if (e.code === 'STORAGE_CONFLICT' || attempt === maxRetries) throw e;
+    }
+  }
+
+  throw new StorageConflictError(userId, expected, await readUserVersion(userId));
+}
+
 async function saveUser(userId, userData) {
   if (!useKv || !userId) return { ok: false, mode: 'skip' };
   try {
-    const redis = getRedis();
-    await redis.set(userKey(userId), { ...userData, _savedAt: Date.now() });
-    return { ok: true, mode: 'kv-per-user' };
+    if (userData._storageVersion == null) {
+      userData._storageVersion = await readUserVersion(userId);
+    }
+    return await saveUserCas(userId, userData);
   } catch (e) {
     console.error(`⚠️  saveUser ${userId}:`, e.message);
     throw e;
@@ -222,7 +302,30 @@ async function saveGameData(payload) {
   }
 
   try {
-    fs.writeFileSync(LOCAL_DATA_FILE, JSON.stringify(body), 'utf8');
+    let existing = null;
+    if (fs.existsSync(LOCAL_DATA_FILE)) {
+      existing = JSON.parse(fs.readFileSync(LOCAL_DATA_FILE, 'utf8'));
+    }
+
+    const mergedUsers = {
+      ...(existing?.users || {}),
+      ...(body.users || {}),
+    };
+    for (const u of Object.values(mergedUsers)) {
+      if (u && typeof u === 'object') {
+        u._storageVersion = (u._storageVersion || 0) + 1;
+        u._savedAt = Date.now();
+      }
+    }
+
+    const fileBody = {
+      users: mergedUsers,
+      guilds: body.guilds ?? existing?.guilds ?? {},
+      gameSecurity: body.gameSecurity ?? existing?.gameSecurity ?? null,
+      savedAt: Date.now(),
+      storageVersion: 2,
+    };
+    fs.writeFileSync(LOCAL_DATA_FILE, JSON.stringify(fileBody), 'utf8');
     return { ok: true, mode: 'file', path: LOCAL_DATA_FILE };
   } catch (e) {
     console.error('⚠️  saveGameData file:', e.message);
@@ -257,6 +360,9 @@ module.exports = {
   saveGameData,
   loadUser,
   saveUser,
+  saveUserCas,
+  readUserVersion,
+  StorageConflictError,
   loadAllUsersForStartup,
   migrateMonolithToPerPlayer,
   pingStorage,
@@ -266,4 +372,6 @@ module.exports = {
   IS_VERCEL,
   GAME_DATA_KEY,
   LOCAL_DATA_FILE,
+  userKey,
+  userVersionKey,
 };

@@ -11,6 +11,8 @@ const DEFAULT_RATING = 1000;
 const MIN_RATING = 800;
 const MAX_RATING = 3000;
 const MATCH_RATING_WINDOW = 250;
+const MATCH_POWER_RATIO_MIN = 0.55;
+const MATCH_POWER_RATIO_MAX = 1.85;
 
 const SEASON_TIERS = [
   { id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉', reward: { gold: 500, crystals: 15 }, cosmeticTitle: 'Страж арены' },
@@ -161,28 +163,36 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
   if (!user) return null;
   ensurePvpSeasonUser(user);
   const myRating = user.arenaRating || DEFAULT_RATING;
+  const myPower = Math.max(1, heroPowerFn(user));
 
   const candidates = Object.values(users)
     .filter((u) => u.id !== userId && (u.heroes || []).length > 0)
     .map((u) => {
       ensurePvpSeasonUser(u);
       const rating = u.arenaRating || DEFAULT_RATING;
+      const power = heroPowerFn(u);
+      const powerRatio = power / myPower;
       return {
         user: u,
         rating,
-        power: heroPowerFn(u),
+        power,
+        powerRatio,
         dist: Math.abs(rating - myRating),
       };
     })
     .sort((a, b) => a.dist - b.dist);
 
-  const inWindow = candidates.filter((c) => c.dist <= MATCH_RATING_WINDOW);
-  const pool = (inWindow.length ? inWindow : candidates).slice(0, 6);
+  const inRatingWindow = candidates.filter((c) => c.dist <= MATCH_RATING_WINDOW);
+  const ratingPool = inRatingWindow.length ? inRatingWindow : candidates;
+  const inPowerBracket = ratingPool.filter(
+    (c) => c.powerRatio >= MATCH_POWER_RATIO_MIN && c.powerRatio <= MATCH_POWER_RATIO_MAX,
+  );
+  const pool = (inPowerBracket.length ? inPowerBracket : ratingPool).slice(0, 6);
 
   if (pool.length > 0) {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const opp = pick.user;
-    const matchQuality = inWindow.length
+    const matchQuality = inRatingWindow.length
       ? (pick.dist <= 80 ? 'fair' : 'good')
       : 'wide';
     return {

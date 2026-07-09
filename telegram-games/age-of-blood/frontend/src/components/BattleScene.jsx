@@ -7,6 +7,8 @@ import {
   STATUS_META,
   resolveBattleVfx,
   heroClassForAttacker,
+  heroClassForUnit,
+  resolveImpactMaterial,
   projectileDuration,
   isMeleeFx,
 } from '../utils/battleEffects';
@@ -17,17 +19,18 @@ import {
   SlashLive,
   ActionBadgeLive,
   StatusIconLive,
+  GroundLineLive,
+  RainStrikeLive,
+  ImpactBurst2DLive,
 } from './BattleFxLive';
-import {
-  formatBattleLogEntry,
-  battleLogRowClass,
-  battleLogDamageText,
-} from '../utils/battleLog';
 import BattleOutcomePanel from './BattleOutcomePanel';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
+import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import './BattleScene.css';
 
-const BATTLE_BG_VER = '20';
+const BATTLE_BG_VER = '22';
+const MAX_GROUND_FX = 3;
+const MAX_IMPACT_FX = 4;
 
 /** Единый фон арены — Blood Arena (везде). */
 const BATTLE_BG_SLUG = 'blood-arena';
@@ -116,8 +119,14 @@ function BattleUnit({
   statuses,
   impactFx,
   impactSlam,
+  impactTier,
+  impactBoss,
+  attackPhase,
+  hitMaterial,
   showSlash,
+  isApproaching,
   isDead,
+  hpPulse,
 }) {
   const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
 
@@ -134,7 +143,9 @@ function BattleUnit({
         className={[
           'battle-unit',
           `battle-unit--${side === 'A' ? 'ally' : 'enemy'}`,
-          isAttacking ? 'battle-unit--attacking' : '',
+          (isAttacking && !isApproaching) ? 'battle-unit--attacking' : '',
+          attackPhase ? `battle-unit--phase-${attackPhase}` : '',
+          isApproaching ? 'battle-unit--approach' : '',
           isHit ? 'battle-unit--hit' : '',
           isHealing ? 'battle-unit--healing' : '',
           showSlash ? 'battle-unit--slash' : '',
@@ -142,33 +153,45 @@ function BattleUnit({
       >
         {isAttacking && attackKind && <ActionBadgeLive kind={attackKind} />}
         {statuses.length > 0 && (
-          <div className="battle-status-row" aria-label="Статусы">
-            {statuses.map((s) => {
-              const meta = STATUS_META[s.type] || { icon: '✦', label: 'Статус', color: '#fff', isDebuff: true };
-              return (
-                <StatusIconLive
-                  key={`${s.type}-${s.appliedAt || 0}`}
-                  type={s.type}
-                  label={meta.label}
-                  isDebuff={meta.isDebuff}
-                  isNew={s.isNew}
-                />
-              );
-            })}
-          </div>
+          <div
+            className={`battle-status-aura battle-status-aura--${statuses[0]?.type || 'buff'}`}
+            aria-hidden
+          />
         )}
-        <div className="battle-unit__hp-wrap">
-          <span className="battle-unit__hp-text">{Math.max(0, Math.floor(hp))}/{maxHp}</span>
-          <div className="battle-unit__hp-bar">
-            <div className="battle-unit__hp-fill" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
         <div className={[
           'battle-unit__sprite-wrap',
           isMounted ? 'battle-unit__sprite-wrap--mounted' : '',
           roleScale === 'tank' ? 'battle-unit__sprite-wrap--role-tank' : '',
           roleScale === 'assassin' ? 'battle-unit__sprite-wrap--role-assassin' : '',
         ].filter(Boolean).join(' ')}>
+          <div className={[
+            'battle-unit__hp-wrap',
+            hpPulse ? 'battle-unit__hp-wrap--pulse' : '',
+            pct < 100 ? 'battle-unit__hp-wrap--damaged' : '',
+          ].filter(Boolean).join(' ')}>
+            {statuses.length > 0 && (
+              <div className="battle-status-row battle-unit__hp-statuses" aria-label="Бафы и дебафы">
+                {statuses.map((s) => {
+                  const meta = STATUS_META[s.type] || { icon: '✦', label: 'Статус', color: '#fff', isDebuff: true };
+                  return (
+                    <StatusIconLive
+                      key={`${s.type}-${s.appliedAt || 0}`}
+                      type={s.type}
+                      label={meta.label}
+                      isDebuff={meta.isDebuff}
+                      isNew={s.isNew}
+                    />
+                  );
+                })}
+              </div>
+            )}
+            <div className="battle-unit__hp-bar">
+              <div
+                className={`battle-unit__hp-fill battle-unit__hp-fill--${side === 'A' ? 'ally' : 'enemy'}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
           <div className="battle-unit__shadow" />
           <div className="battle-unit__ground-contact" aria-hidden />
           {image ? (
@@ -191,7 +214,14 @@ function BattleUnit({
               {d.text}
             </span>
           ))}
-          {impactFx && <ImpactLive type={impactFx} slam={impactSlam} />}
+          {impactFx && (
+            <div className={[
+              impactTier ? `battle-impact-wrap--${impactTier}` : '',
+              impactBoss ? 'battle-impact-wrap--boss' : '',
+            ].filter(Boolean).join(' ')}>
+              <ImpactLive type={hitMaterial || impactFx} slam={impactSlam} />
+            </div>
+          )}
           {showSlash && <SlashLive />}
         </div>
       </div>
@@ -217,6 +247,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const meta = side === 'B' ? enemyMeta : null;
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
+    const heroClass = heroClassForUnit(h.name, ctx.teamA, ctx.teamB, heroesCatalog);
+    const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, h.name));
     return (
       <BattleUnit
         key={h.name}
@@ -241,8 +273,14 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         groundCrack={ctx.groundCrackFor(side, h.name)}
         impactFx={ctx.impactFxFor(side, h.name)}
         impactSlam={ctx.impactSlamFor(side, h.name)}
+        impactTier={ctx.impactTierFor(side, h.name)}
+        impactBoss={ctx.impactBossFor(side, h.name)}
+        attackPhase={ctx.attackPhaseFor(side, h.name)}
+        hitMaterial={hitMaterial}
         showSlash={ctx.slashFor(side, h.name)}
+        isApproaching={ctx.approachFor(side, h.name)}
         statuses={ctx.statusesFor(side, h.name)}
+        hpPulse={!!ctx.hpPulseFor?.(side, h.name)}
         isMounted={isMountedHero(h, heroesCatalog)}
       />
     );
@@ -252,6 +290,9 @@ export default function BattleScene({
   battleResult,
   opponentName,
   onDone,
+  onBackToArena,
+  onNext,
+  backLabel,
   extraResultInfo,
   outcomeContext,
   heroesCatalog,
@@ -259,6 +300,7 @@ export default function BattleScene({
   fmt,
   battleMeta,
 }) {
+  const BATTLE_SPEED_BASE = 0.72;
   const [speed, setSpeed] = useState(1);
   const [animIndex, setAnimIndex] = useState(0);
   const [hpA, setHpA] = useState({});
@@ -269,24 +311,60 @@ export default function BattleScene({
   const [hit, setHit] = useState(null);
   const [healing, setHealing] = useState(null);
   const [shake, setShake] = useState(false);
-  const [skipped, setSkipped] = useState(false);
-  const [showLog, setShowLog] = useState(true);
   const [skillFlash, setSkillFlash] = useState(null);
   const [unitStatuses, setUnitStatuses] = useState({});
   const [groundFxMap, setGroundFxMap] = useState({});
   const [impactFxMap, setImpactFxMap] = useState({});
   const [slashMap, setSlashMap] = useState({});
   const [projectile, setProjectile] = useState(null);
+  const [lineFx, setLineFx] = useState(null);
+  const [rainFx, setRainFx] = useState(null);
+  const [telegraphFx, setTelegraphFx] = useState(null);
+  const [burst2dFx, setBurst2dFx] = useState(null);
+  const [cameraZoom, setCameraZoom] = useState(false);
+  const [hitStop, setHitStop] = useState(false);
+  const [comboFx, setComboFx] = useState(null);
+  const [fxQuality, setFxQuality] = useState(() => localStorage.getItem('aob_fx_quality') || 'high');
+  const [ultimateSceneClass, setUltimateSceneClass] = useState(null);
+  const [attackPhase, setAttackPhase] = useState({ side: null, name: null, phase: null });
+  const [approachMotion, setApproachMotion] = useState({ side: null, name: null });
+  const [bossCameraSide, setBossCameraSide] = useState(null);
+  const [hpPulseKeys, setHpPulseKeys] = useState({});
   const [ultimateGlow, setUltimateGlow] = useState(false);
   const [bgPack, setBgPack] = useState(() => pickBattleBg());
   const [bgTheme, setBgTheme] = useState('blood-arena');
   const [bgSrc, setBgSrc] = useState(() => pickBattleBg().src);
   const dmgIdRef = useRef(0);
   const fxIdRef = useRef(0);
+  const comboRef = useRef({ target: null, count: 0, round: 0 });
   const lastRoundRef = useRef(1);
   const arenaRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const sfxGainRef = useRef(null);
+  const sfxBusFilterRef = useRef(null);
+  const sfxReverbRef = useRef(null);
+  const sfxReverbGainRef = useRef(null);
+  const noiseBufferRef = useRef(null);
+  const duckedAudioRef = useRef(new Map());
+  const duckDepthRef = useRef(0);
+  const duckRestoreTimerRef = useRef(null);
+  const timerHandlesRef = useRef(new Set());
 
   const isPvp = !!opponentName;
+
+  const clearScheduled = useCallback(() => {
+    timerHandlesRef.current.forEach((id) => clearTimeout(id));
+    timerHandlesRef.current.clear();
+  }, []);
+
+  const schedule = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      timerHandlesRef.current.delete(id);
+      fn();
+    }, ms);
+    timerHandlesRef.current.add(id);
+    return id;
+  }, []);
 
   // Единый масштаб 470×625 для фона и героев — фиксируется при старте боя
   useEffect(() => {
@@ -314,6 +392,7 @@ export default function BattleScene({
 
   useEffect(() => {
     if (!battleResult) return;
+    clearScheduled();
     const initA = {};
     const initB = {};
     battleResult.teamAResult.forEach((h) => { initA[h.name] = h.maxHp; });
@@ -325,22 +404,239 @@ export default function BattleScene({
     setActive(null);
     setHit(null);
     setHealing(null);
-    setSkipped(false);
-    setShowLog(false);
     setSkillFlash(null);
     setUnitStatuses({});
     setGroundFxMap({});
     setImpactFxMap({});
     setSlashMap({});
     setProjectile(null);
+    setLineFx(null);
+    setRainFx(null);
+    setTelegraphFx(null);
+    setBurst2dFx(null);
+    setCameraZoom(false);
+    setHitStop(false);
+    setComboFx(null);
+    setUltimateSceneClass(null);
+    setAttackPhase({ side: null, name: null, phase: null });
+    setApproachMotion({ side: null, name: null });
+    setBossCameraSide(null);
     setUltimateGlow(false);
+    setHpPulseKeys({});
     setCurrentRound(1);
     lastRoundRef.current = 1;
     const pack = pickBattleBg();
     setBgTheme('blood-arena');
     setBgPack(pack);
     setBgSrc(pack.src);
-  }, [battleResult, isPvp, battleMeta]);
+  }, [battleResult, isPvp, battleMeta, clearScheduled]);
+
+  useEffect(() => () => clearScheduled(), [clearScheduled]);
+
+  useEffect(() => {
+    localStorage.setItem('aob_fx_quality', fxQuality);
+  }, [fxQuality]);
+
+  const ensureAudio = useCallback(() => {
+    if (typeof window === 'undefined') return null;
+    if (!audioCtxRef.current) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtxRef.current = new Ctx();
+      const gain = audioCtxRef.current.createGain();
+      const busFilter = audioCtxRef.current.createBiquadFilter();
+      const reverb = audioCtxRef.current.createConvolver();
+      const reverbGain = audioCtxRef.current.createGain();
+
+      const irLen = Math.floor(audioCtxRef.current.sampleRate * 0.22);
+      const ir = audioCtxRef.current.createBuffer(2, irLen, audioCtxRef.current.sampleRate);
+      for (let ch = 0; ch < 2; ch += 1) {
+        const chan = ir.getChannelData(ch);
+        for (let i = 0; i < irLen; i += 1) {
+          const decay = Math.pow(1 - (i / irLen), 2.2);
+          chan[i] = (Math.random() * 2 - 1) * decay * 0.55;
+        }
+      }
+      reverb.buffer = ir;
+      const noiseLen = Math.max(1, Math.floor(audioCtxRef.current.sampleRate * 0.06));
+      const noiseBuffer = audioCtxRef.current.createBuffer(1, noiseLen, audioCtxRef.current.sampleRate);
+      const noiseData = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseData.length; i += 1) {
+        noiseData[i] = (Math.random() * 2 - 1) * (1 - (i / noiseData.length));
+      }
+      busFilter.type = 'lowpass';
+      busFilter.frequency.value = 16000;
+      busFilter.Q.value = 0.7;
+      gain.gain.value = 0.16;
+      reverbGain.gain.value = 0.18;
+
+      gain.connect(busFilter);
+      gain.connect(reverbGain);
+      reverbGain.connect(reverb);
+      reverb.connect(busFilter);
+      busFilter.connect(audioCtxRef.current.destination);
+      sfxGainRef.current = gain;
+      sfxBusFilterRef.current = busFilter;
+      sfxReverbRef.current = reverb;
+      sfxReverbGainRef.current = reverbGain;
+      noiseBufferRef.current = noiseBuffer;
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  }, []);
+
+  const playHitSfx = useCallback((material = 'flesh', isBoss = false) => {
+    if (fxQuality === 'low') return;
+    const ctx = ensureAudio();
+    if (!ctx || !sfxGainRef.current || !noiseBufferRef.current) return;
+    const now = ctx.currentTime;
+    const profile = (
+      material === 'armor' ? { ring: 980, body: 140, noise: 0.18, ringQ: 10, tone: 'square' } :
+      material === 'shielded' ? { ring: 760, body: 120, noise: 0.16, ringQ: 8, tone: 'sawtooth' } :
+      material === 'frozen' ? { ring: 540, body: 110, noise: 0.15, ringQ: 7, tone: 'triangle' } :
+      material === 'arcane' ? { ring: 430, body: 100, noise: 0.14, ringQ: 6, tone: 'triangle' } :
+      { ring: 280, body: 90, noise: 0.12, ringQ: 4, tone: 'triangle' }
+    );
+    const hitGain = isBoss ? 1.25 : 1;
+
+    // Low-end body "thump"
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    const bodyFilter = ctx.createBiquadFilter();
+    bodyFilter.type = 'lowpass';
+    bodyFilter.frequency.setValueAtTime(220, now);
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(profile.body, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(Math.max(48, profile.body * 0.6), now + 0.11);
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.11 * hitGain, now + 0.006);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+    bodyOsc.connect(bodyFilter);
+    bodyFilter.connect(bodyGain);
+    bodyGain.connect(sfxGainRef.current);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.17);
+
+    // Material transient ring
+    const ringOsc = ctx.createOscillator();
+    const ringGain = ctx.createGain();
+    const ringFilter = ctx.createBiquadFilter();
+    ringFilter.type = 'bandpass';
+    ringFilter.frequency.setValueAtTime(profile.ring, now);
+    ringFilter.Q.setValueAtTime(profile.ringQ, now);
+    ringOsc.type = profile.tone;
+    ringOsc.frequency.setValueAtTime(profile.ring, now);
+    ringOsc.frequency.exponentialRampToValueAtTime(Math.max(120, profile.ring * 0.56), now + 0.09);
+    ringGain.gain.setValueAtTime(0.0001, now);
+    ringGain.gain.exponentialRampToValueAtTime((material === 'flesh' ? 0.045 : 0.08) * hitGain, now + 0.004);
+    ringGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    ringOsc.connect(ringFilter);
+    ringFilter.connect(ringGain);
+    ringGain.connect(sfxGainRef.current);
+    ringOsc.start(now);
+    ringOsc.stop(now + 0.14);
+
+    // Short broadband attack (less "toy", more contact texture)
+    const noise = ctx.createBufferSource();
+    const noiseGain = ctx.createGain();
+    const noiseFilter = ctx.createBiquadFilter();
+    noise.buffer = noiseBufferRef.current;
+    noiseFilter.type = material === 'flesh' ? 'lowpass' : 'highpass';
+    noiseFilter.frequency.setValueAtTime(material === 'flesh' ? 950 : 1500, now);
+    noiseGain.gain.setValueAtTime(0.0001, now);
+    noiseGain.gain.exponentialRampToValueAtTime(profile.noise * hitGain, now + 0.002);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(sfxGainRef.current);
+    noise.start(now);
+    noise.stop(now + 0.065);
+  }, [ensureAudio, fxQuality]);
+
+  const duckExternalAudio = useCallback((amount = 0.45, ms = 340) => {
+    if (typeof document === 'undefined') return;
+    const audios = Array.from(document.querySelectorAll('audio')).filter((el) => el && !el.paused);
+    if (!audios.length) return;
+    if (duckDepthRef.current === 0) {
+      duckedAudioRef.current.clear();
+      audios.forEach((el) => {
+        duckedAudioRef.current.set(el, Number.isFinite(el.volume) ? el.volume : 1);
+      });
+    }
+    duckDepthRef.current += 1;
+    audios.forEach((el) => {
+      const base = duckedAudioRef.current.get(el);
+      if (!Number.isFinite(base)) return;
+      el.volume = Math.max(0.02, base * amount);
+    });
+    if (duckRestoreTimerRef.current) clearTimeout(duckRestoreTimerRef.current);
+    duckRestoreTimerRef.current = schedule(() => {
+      duckDepthRef.current = Math.max(0, duckDepthRef.current - 1);
+      if (duckDepthRef.current > 0) return;
+      duckedAudioRef.current.forEach((before, el) => {
+        if (!el) return;
+        el.volume = before;
+      });
+      duckedAudioRef.current.clear();
+      duckRestoreTimerRef.current = null;
+    }, ms);
+  }, [schedule]);
+
+  const playUltimateWhoosh = useCallback((isBoss = false) => {
+    if (fxQuality === 'low') return;
+    const ctx = ensureAudio();
+    if (!ctx || !sfxGainRef.current) return;
+    const now = ctx.currentTime;
+    const whoosh = ctx.createBufferSource();
+    const whooshLen = Math.max(1, Math.floor(ctx.sampleRate * 0.35));
+    const whooshBuf = ctx.createBuffer(1, whooshLen, ctx.sampleRate);
+    const data = whooshBuf.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) {
+      const rise = i / data.length;
+      data[i] = (Math.random() * 2 - 1) * (0.18 + rise * 0.82);
+    }
+    const hp = ctx.createBiquadFilter();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(220, now);
+    hp.frequency.exponentialRampToValueAtTime(1200, now + 0.3);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(6800, now);
+    lp.frequency.exponentialRampToValueAtTime(2400, now + 0.3);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(isBoss ? 0.14 : 0.1, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    whoosh.buffer = whooshBuf;
+    whoosh.connect(hp);
+    hp.connect(lp);
+    lp.connect(gain);
+    gain.connect(sfxGainRef.current);
+    whoosh.start(now);
+    whoosh.stop(now + 0.35);
+  }, [ensureAudio, fxQuality]);
+
+  const applyHitStopTone = useCallback((ms = 80, isHeavy = false) => {
+    const ctx = ensureAudio();
+    if (!ctx || !sfxBusFilterRef.current) return;
+    const now = ctx.currentTime;
+    const end = now + (ms / 1000);
+    const cut = isHeavy ? 2200 : 3000;
+    const reset = 16000;
+    sfxBusFilterRef.current.frequency.cancelScheduledValues(now);
+    sfxBusFilterRef.current.frequency.setValueAtTime(Math.max(1000, sfxBusFilterRef.current.frequency.value || reset), now);
+    sfxBusFilterRef.current.frequency.exponentialRampToValueAtTime(cut, now + 0.015);
+    sfxBusFilterRef.current.frequency.exponentialRampToValueAtTime(reset, end + 0.04);
+  }, [ensureAudio]);
+
+  useEffect(() => {
+    const href = bgSrc || DEFAULT_BATTLE_BG;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = href;
+  }, [bgSrc]);
 
   const onBgError = useCallback(() => {
     setBgSrc((current) => {
@@ -353,7 +649,7 @@ export default function BattleScene({
   }, []);
 
   useEffect(() => {
-    if (!battleResult || skipped) return;
+    if (!battleResult) return;
     const log = battleResult.log || [];
     if (animIndex >= log.length) {
       setActive(null);
@@ -362,10 +658,11 @@ export default function BattleScene({
       return undefined;
     }
 
+    const playbackSpeed = speed === 1 ? BATTLE_SPEED_BASE : speed;
     const baseDelay = Math.max(280, Math.min(1800, 12000 / Math.max(1, log.length)));
-    const delay = baseDelay / speed;
+    const delay = (baseDelay + (hitStop ? 70 : 0)) / playbackSpeed;
 
-    const timer = setTimeout(() => {
+    const timer = schedule(() => {
       const entry = log[animIndex];
       const attackerIsA = battleResult.teamAResult.some((h) => h.name === entry.attacker);
       const targetSide = attackerIsA ? 'B' : 'A';
@@ -394,11 +691,38 @@ export default function BattleScene({
       }
 
       const offensive = isOffensiveEntry(entry);
+      const isSkillAction = !!(entry.skillName && entry.skillName !== 'Доп. удар');
+      const isBasicAttack = offensive && !isSkillAction;
+      if (offensive || entry.kind === 'heal') {
+        setHpPulseKeys((prev) => ({ ...prev, [targetKey]: Date.now() }));
+        schedule(() => {
+          setHpPulseKeys((prev) => {
+            const next = { ...prev };
+            delete next[targetKey];
+            return next;
+          });
+        }, 900 / playbackSpeed);
+      }
+
       if (offensive) {
         const atkKind = entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack');
         setActive({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, kind: atkKind });
+        setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'windup' });
+        setApproachMotion(isBasicAttack ? { side: attackerIsA ? 'A' : 'B', name: entry.attacker } : { side: null, name: null });
+        schedule(() => setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'strike' }), 90 / playbackSpeed);
+        schedule(() => setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'recover' }), 190 / playbackSpeed);
+        schedule(() => setAttackPhase({ side: null, name: null, phase: null }), 320 / playbackSpeed);
+        if (isBasicAttack) schedule(() => setApproachMotion({ side: null, name: null }), 300 / playbackSpeed);
         setHit({ side: targetSide, name: entry.target });
         setHealing(null);
+        const prevCombo = comboRef.current;
+        const sameChain = prevCombo.target === targetKey && prevCombo.round === (entry.round || 0);
+        const nextCombo = sameChain ? prevCombo.count + 1 : 1;
+        comboRef.current = { target: targetKey, count: nextCombo, round: entry.round || 0 };
+        if (nextCombo >= 3) {
+          setComboFx({ targetKey, count: nextCombo, ts: Date.now() });
+          schedule(() => setComboFx(null), 700 / playbackSpeed);
+        }
       } else if (entry.kind === 'heal') {
         setActive({ side: targetSide, name: entry.target, kind: 'heal' });
         setHit(null);
@@ -426,13 +750,13 @@ export default function BattleScene({
         kind,
       };
       setDamageNumbers((prev) => [...prev, float]);
-      setTimeout(() => {
+      schedule(() => {
         setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
-      }, 1000 / speed);
+      }, 1000 / playbackSpeed);
 
       if (entry.skillName) {
         setSkillFlash({ name: entry.skillName, side: attackerIsA ? 'A' : 'B' });
-        setTimeout(() => setSkillFlash(null), 700 / speed);
+        schedule(() => setSkillFlash(null), 700 / playbackSpeed);
       }
 
       const fx = resolveEntryFx(entry);
@@ -444,74 +768,108 @@ export default function BattleScene({
         heroesCatalog,
       );
       const vfx = resolveBattleVfx(entry, heroClass);
-      const projDuration = projectileDuration(vfx, speed);
+      const projDuration = projectileDuration(vfx, playbackSpeed);
       const impactDelay = vfx.live ? projDuration : 0;
 
-      if (vfx.live) {
+      if (isSkillAction && vfx.live && fxQuality !== 'low') {
         setProjectile({
           type: vfx.projectile || fxType,
           weapon: vfx.weapon,
           fromSide: attackerSide,
           multi: vfx.multi || 1,
           variant: vfx.impact,
+          pattern: vfx.pattern || 'hit',
+          hueShift: vfx.hueShift || 0,
+          intensity: vfx.intensity || 1,
+          scale: vfx.scale || 1,
         });
-        setTimeout(() => setProjectile(null), projDuration + 80);
+        schedule(() => setProjectile(null), projDuration + 80);
       } else {
         setProjectile(null);
       }
 
-      if (fxType && isMeleeFx(fxType) && offensive && !vfx.live) {
+      if (isSkillAction && vfx.line && fxQuality !== 'low') {
+        setLineFx({ type: vfx.line, side: targetSide, id: Date.now() + Math.random() });
+        schedule(() => setLineFx(null), 520 / playbackSpeed);
+      }
+
+      if (isSkillAction && vfx.rain && fxQuality === 'high') {
+        setTelegraphFx({ side: targetSide, type: vfx.rain, id: Date.now() + Math.random() });
+        schedule(() => setTelegraphFx(null), 220 / playbackSpeed);
+        setRainFx({ type: vfx.rain, side: targetSide, count: vfx.multi || 4, id: Date.now() + Math.random() });
+        schedule(() => setRainFx(null), 920 / playbackSpeed);
+      }
+
+      if (isSkillAction && fxType && isMeleeFx(fxType) && offensive && !vfx.live) {
         const slashId = ++fxIdRef.current;
         setSlashMap((prev) => ({ ...prev, [targetKey]: slashId }));
-        setTimeout(() => {
+        schedule(() => {
           setSlashMap((prev) => {
             if (prev[targetKey] !== slashId) return prev;
             const next = { ...prev };
             delete next[targetKey];
             return next;
           });
-        }, 500 / speed);
+        }, 500 / playbackSpeed);
       }
 
-      if (fx.groundFx || vfx.crack) {
+      if (isSkillAction && (fx.groundFx || vfx.crack)) {
         const fxId = ++fxIdRef.current;
         const gType = fx.groundFx || (vfx.crack ? 'physical' : null);
         const showGround = () => {
-          setGroundFxMap((prev) => ({
-            ...prev,
-            [targetKey]: { type: gType, id: fxId, crack: vfx.crack },
-          }));
-          setTimeout(() => {
+          setGroundFxMap((prev) => {
+            if (Object.keys(prev).length >= MAX_GROUND_FX) return prev;
+            return {
+              ...prev,
+              [targetKey]: { type: gType, id: fxId, crack: vfx.crack },
+            };
+          });
+          schedule(() => {
             setGroundFxMap((prev) => {
               if (prev[targetKey]?.id !== fxId) return prev;
               const next = { ...prev };
               delete next[targetKey];
               return next;
             });
-          }, (vfx.crack ? 1800 : 1400) / speed);
+          }, (vfx.crack ? 1400 : 1100) / playbackSpeed);
         };
-        if (impactDelay > 0) setTimeout(showGround, impactDelay);
+        if (impactDelay > 0) schedule(showGround, impactDelay);
         else showGround();
       }
 
-      if (offensive && (fxType || vfx.impact)) {
+      const rawDamage = Math.max(0, Number(entry.damage || 0));
+      const damageTier = rawDamage >= 1200 ? 'heavy' : rawDamage >= 450 ? 'mid' : 'light';
+      const targetIsBoss = battleResult.teamAResult.concat(battleResult.teamBResult).some((h) => h.name === entry.target && h.isBoss);
+      const targetHeroClass = heroClassForUnit(entry.target, battleResult.teamAResult, battleResult.teamBResult, heroesCatalog);
+      const targetMaterial = resolveImpactMaterial(targetHeroClass, statusesFor(targetSide, entry.target));
+
+      if (isSkillAction && offensive && (fxType || vfx.impact)) {
         const impactId = ++fxIdRef.current;
         const impactType = vfx.impact === 'slam' ? 'physical' : (vfx.impact || fxType || 'physical');
         const showImpact = () => {
-          setImpactFxMap((prev) => ({
-            ...prev,
-            [targetKey]: { type: impactType, id: impactId, slam: vfx.impact === 'slam' },
-          }));
-          setTimeout(() => {
+          setImpactFxMap((prev) => {
+            if (Object.keys(prev).length >= MAX_IMPACT_FX) return prev;
+            return {
+              ...prev,
+              [targetKey]: {
+                type: impactType,
+                id: impactId,
+                slam: vfx.impact === 'slam',
+                tier: damageTier,
+                boss: targetIsBoss,
+              },
+            };
+          });
+          schedule(() => {
             setImpactFxMap((prev) => {
               if (prev[targetKey]?.id !== impactId) return prev;
               const next = { ...prev };
               delete next[targetKey];
               return next;
             });
-          }, (vfx.impact === 'slam' ? 750 : 600) / speed);
+          }, (targetIsBoss ? 760 : (vfx.impact === 'slam' ? 620 : 480)) / playbackSpeed);
         };
-        if (impactDelay > 0) setTimeout(showImpact, impactDelay);
+        if (impactDelay > 0) schedule(showImpact, impactDelay);
         else showImpact();
       }
 
@@ -525,7 +883,7 @@ export default function BattleScene({
             [targetKey]: [...existing, { type: fx.status, expiresRound, appliedAt, isNew: true }],
           };
         });
-        setTimeout(() => {
+        schedule(() => {
           setUnitStatuses((prev) => {
             const list = prev[targetKey];
             if (!list) return prev;
@@ -534,61 +892,73 @@ export default function BattleScene({
               [targetKey]: list.map((s) => (s.appliedAt === appliedAt ? { ...s, isNew: false } : s)),
             };
           });
-        }, 800 / speed);
+        }, 800 / playbackSpeed);
       }
 
       if (kind === 'ultimate') {
         setUltimateGlow(true);
-        setTimeout(() => setUltimateGlow(false), 600 / speed);
+        schedule(() => setUltimateGlow(false), 600 / playbackSpeed);
+        duckExternalAudio(0.38, Math.round(560 / playbackSpeed));
+        playUltimateWhoosh(targetIsBoss);
+        const uClass = String(heroClass || '').toLowerCase();
+        const sceneClass = uClass.includes('tank') || uClass.includes('конница')
+          ? 'battle-arena__board--ult-iron'
+          : uClass.includes('mage') || uClass.includes('маг')
+            ? 'battle-arena__board--ult-arcane'
+            : uClass.includes('archer') || uClass.includes('лучник')
+              ? 'battle-arena__board--ult-hunt'
+              : 'battle-arena__board--ult-blood';
+        setUltimateSceneClass(sceneClass);
+        schedule(() => setUltimateSceneClass(null), 620 / playbackSpeed);
+        if (fxQuality !== 'low') {
+          setCameraZoom(true);
+          schedule(() => setCameraZoom(false), 420 / playbackSpeed);
+        }
+      }
+
+      if (isSkillAction && offensive && kind !== 'dodge') {
+        playHitSfx(targetMaterial, targetIsBoss);
+      }
+      if (isSkillAction && offensive && fxQuality !== 'low') {
+        const strongHit = kind === 'crit' || kind === 'ultimate' || damageTier === 'heavy' || targetIsBoss;
+        if (strongHit) {
+          const burstTone = kind === 'ultimate'
+            ? 'ultimate'
+            : (targetMaterial || vfx.impact || 'physical');
+          setBurst2dFx({ side: targetSide === 'A' ? 'left' : 'right', tone: burstTone, id: Date.now() + Math.random() });
+          schedule(() => setBurst2dFx(null), Math.round((strongHit ? 260 : 190) / playbackSpeed));
+        }
+      }
+
+      if (offensive && targetIsBoss && fxQuality !== 'low') {
+        setBossCameraSide(targetSide);
+        schedule(() => setBossCameraSide(null), Math.round(520 / playbackSpeed));
       }
 
       if (kind === 'crit' || kind === 'ultimate' || entry.damage > 500 || vfx.crack) {
         setShake(true);
-        setTimeout(() => setShake(false), kind === 'ultimate' || vfx.crack ? 380 : 220);
+        const shakeMs = targetIsBoss ? 460 : (kind === 'ultimate' || vfx.crack ? 380 : 220);
+        schedule(() => setShake(false), shakeMs);
+        if (fxQuality !== 'low') {
+          setHitStop(true);
+          const hitStopMs = targetIsBoss ? 110 : (kind === 'ultimate' ? 90 : 55);
+          applyHitStopTone(hitStopMs, targetIsBoss || damageTier === 'heavy' || kind === 'ultimate');
+          schedule(() => setHitStop(false), hitStopMs / playbackSpeed);
+        }
       }
 
       setAnimIndex((i) => i + 1);
     }, delay);
 
-    return () => clearTimeout(timer);
-  }, [animIndex, battleResult, skipped, speed, currentRound]);
-
-  function handleSkip() {
-    if (!battleResult) return;
-    setSkipped(true);
-    const fA = {};
-    const fB = {};
-    battleResult.teamAResult.forEach((h) => { fA[h.name] = h.hpLeft; });
-    battleResult.teamBResult.forEach((h) => { fB[h.name] = h.hpLeft; });
-    setHpA(fA);
-    setHpB(fB);
-    setAnimIndex(battleResult.log.length);
-    setDamageNumbers([]);
-    setActive(null);
-    setHit(null);
-    setHealing(null);
-    setGroundFxMap({});
-    setImpactFxMap({});
-    setSlashMap({});
-    setProjectile(null);
-    setUltimateGlow(false);
-    const lastRound = battleResult.log?.length
-      ? battleResult.log[battleResult.log.length - 1].round
-      : 1;
-    setCurrentRound(lastRound || 1);
-  }
+    return () => {
+      clearTimeout(timer);
+      timerHandlesRef.current.delete(timer);
+    };
+  }, [animIndex, battleResult, speed, currentRound, hitStop, fxQuality, heroesCatalog, playHitSfx, duckExternalAudio, playUltimateWhoosh, applyHitStopTone, schedule]);
 
   if (!battleResult) return null;
 
-  const playbackDone = skipped || animIndex >= (battleResult.log?.length || 0);
-  const visibleLog = battleResult.log?.slice(0, playbackDone ? battleResult.log.length : animIndex) || [];
-  const logEntries = visibleLog.slice(-80);
-
-  const teamAHpTotal = battleResult.teamAResult.reduce((s, h) => s + (hpA[h.name] ?? h.maxHp), 0);
-  const teamAMaxTotal = battleResult.teamAResult.reduce((s, h) => s + h.maxHp, 0);
-  const teamBHpTotal = battleResult.teamBResult.reduce((s, h) => s + (hpB[h.name] ?? h.maxHp), 0);
-  const teamBMaxTotal = battleResult.teamBResult.reduce((s, h) => s + h.maxHp, 0);
-
+  const playbackDone = animIndex >= (battleResult.log?.length || 0);
   function damagesFor(side, name) {
     const key = `${side}-${name}`;
     return damageNumbers.filter((d) => d.unitKey === key);
@@ -619,16 +989,39 @@ export default function BattleScene({
     return !!impactFxMap[key]?.slam;
   }
 
+  function impactTierFor(side, name) {
+    const key = `${side}-${name}`;
+    return impactFxMap[key]?.tier || null;
+  }
+
+  function impactBossFor(side, name) {
+    const key = `${side}-${name}`;
+    return !!impactFxMap[key]?.boss;
+  }
+
   function slashFor(side, name) {
     const key = `${side}-${name}`;
     return !!slashMap[key];
+  }
+
+  function hpPulseFor(side, name) {
+    return !!hpPulseKeys[`${side}-${name}`];
+  }
+
+  function approachFor(side, name) {
+    return approachMotion.side === side && approachMotion.name === name;
+  }
+
+  function attackPhaseFor(side, name) {
+    if (!attackPhase?.phase) return null;
+    return attackPhase.side === side && attackPhase.name === name ? attackPhase.phase : null;
   }
 
   const overlay = (
     <div className="battle-result battle-result--immersive">
       {opponentName && <p className="battle-result__opponent">Соперник: {opponentName}</p>}
 
-      {battleResult.powerA !== undefined && (
+      {battleResult.powerA !== undefined && playbackDone && (
         <div className="power-vs-row">
           <div className="power-vs-side">
             <span className="power-vs-label">Твоя сила</span>
@@ -657,11 +1050,20 @@ export default function BattleScene({
               x{s}
             </button>
           ))}
-          {!playbackDone && (
-            <button type="button" className="battle-scene__speed-btn" onClick={handleSkip} style={{ marginLeft: 'auto' }}>
-              ⏭ Пропустить
+          <span className="battle-scene__speed-label">FX:</span>
+          {['low', 'medium', 'high'].map((q) => (
+            <button
+              key={q}
+              type="button"
+              className={`battle-scene__speed-btn ${fxQuality === q ? 'battle-scene__speed-btn--active' : ''}`}
+              onClick={() => setFxQuality(q)}
+            >
+              {q === 'low' ? 'L' : q === 'medium' ? 'M' : 'H'}
             </button>
-          )}
+          ))}
+        </div>
+        <div className="battle-scene__round-top" aria-live="polite">
+          Раунд {currentRound}
         </div>
 
         {skillFlash && (
@@ -670,7 +1072,11 @@ export default function BattleScene({
           </div>
         )}
 
-        <div ref={arenaRef} className="battle-scene__viewport">
+        <div
+          ref={arenaRef}
+          className="battle-scene__viewport battle-scene__viewport--cinematic"
+          style={arenaLayoutStyle(bgPack.slug)}
+        >
           <div className="battle-scene__backdrop" aria-hidden>
             <div className="battle-scene__bg-parallax">
               <picture className="battle-arena__bg-wrap">
@@ -680,43 +1086,26 @@ export default function BattleScene({
                   src={bgSrc}
                   alt=""
                   decoding="async"
-                  style={{ objectPosition: `center ${BATTLE_BG_GROUND_LINE[bgPack.slug] || '42%'}` }}
+                  fetchPriority="high"
+                  style={{
+                    objectPosition: arenaLayoutStyle(bgPack.slug)['--arena-bg-pos'] || `center ${BATTLE_BG_GROUND_LINE[bgPack.slug] || '42%'}`,
+                  }}
                   onError={onBgError}
                 />
               </picture>
             </div>
-            <div className="battle-scene__bg-fog" />
-            <div className="battle-scene__dust-3d">
-              {Array.from({ length: 14 }, (_, i) => (
-                <span key={i} className="battle-scene__dust-mote" style={{ '--di': i }} />
-              ))}
-            </div>
+            <div className="battle-scene__bg-fog battle-scene__bg-fog--blood" />
             <div className="battle-arena__vignette" />
             <div className={`battle-arena__foreground battle-arena__foreground--${bgTheme}`} aria-hidden />
-            <div className="battle-arena__ground battle-arena__ground--3d" />
+            <div className="battle-arena__ground battle-arena__ground--3d battle-arena__ground--blood" />
           </div>
 
-          <div className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d`} data-bg-slug={bgPack.slug}>
+          <div className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`} data-bg-slug={bgPack.slug}>
           <div className="battle-arena__stage">
-            <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}`}>
-            <div className="battle-round-badge">
-              <span className="battle-round-badge__icon">🛡️</span>
-              <span>Раунд {currentRound}</span>
-            </div>
-
-            <div className="battle-team-bars">
-              <div className="battle-team-bar">
-                <div
-                  className="battle-team-bar__fill battle-team-bar__fill--ally"
-                  style={{ width: `${teamAMaxTotal ? Math.round(teamAHpTotal / teamAMaxTotal * 100) : 0}%` }}
-                />
-              </div>
-              <div className="battle-team-bar">
-                <div
-                  className="battle-team-bar__fill battle-team-bar__fill--enemy"
-                  style={{ width: `${teamBMaxTotal ? Math.round(teamBHpTotal / teamBMaxTotal * 100) : 0}%` }}
-                />
-              </div>
+            <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
+            <div className="battle-round-badge battle-round-badge--compact">
+              <span className="battle-round-badge__icon">⚔️</span>
+              <span>{currentRound}</span>
             </div>
 
             <div className="battle-field">
@@ -730,25 +1119,50 @@ export default function BattleScene({
                     index={i}
                     total={projectile.multi || 1}
                     variant={projectile.variant}
+                    pattern={projectile.pattern}
+                    hueShift={projectile.hueShift}
+                    intensity={projectile.intensity}
+                    scale={projectile.scale}
                   />
                 ))
+              )}
+              {lineFx && (
+                <div className={`battle-field__line-slot battle-field__line-slot--${lineFx.side === 'A' ? 'left' : 'right'}`}>
+                  <GroundLineLive type={lineFx.type} />
+                </div>
+              )}
+              {telegraphFx && (
+                <div className={`battle-field__telegraph battle-field__telegraph--${telegraphFx.side === 'A' ? 'left' : 'right'}`} />
+              )}
+              {burst2dFx && (
+                <ImpactBurst2DLive side={burst2dFx.side} tone={burst2dFx.tone} />
+              )}
+              {rainFx && (
+                <div className={`battle-field__rain-slot battle-field__rain-slot--${rainFx.side === 'A' ? 'left' : 'right'}`}>
+                  <RainStrikeLive type={rainFx.type} count={rainFx.count} />
+                </div>
+              )}
+              {comboFx && (
+                <div className={`battle-field__combo battle-field__combo--${comboFx.targetKey.startsWith('A-') ? 'left' : 'right'}`}>
+                  COMBO x{comboFx.count}
+                </div>
               )}
               <div className="battle-side battle-side--allies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamAResult, 'A', hpA, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, slashFor, statusesFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, attackPhaseFor, approachFor,
+                    teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                   })}
                 </div>
               </div>
 
-              <div className="battle-field__center" aria-hidden>
-                {skillFlash && <div className={`battle-field__vfx battle-field__vfx--skill`} />}
-              </div>
+              <div className="battle-field__center" aria-hidden />
 
               <div className="battle-side battle-side--enemies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamBResult, 'B', hpB, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, slashFor, statusesFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, attackPhaseFor, approachFor,
+                    teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                   }, battleMeta?.enemies)}
                 </div>
               </div>
@@ -758,26 +1172,6 @@ export default function BattleScene({
         </div>
         </div>
       </div>
-
-      {showLog && logEntries.length > 0 && (
-        <div className={`battle-log ${!playbackDone ? 'battle-log--live' : ''}`}>
-          {logEntries.map((e, i) => {
-            const hi = classifyHit(e);
-            return (
-              <div key={`${i}-${e.round}-${e.attacker}-${e.target}-${e.damage}`} className={`battle-log-row ${battleLogRowClass(e)}`}>
-                <span className="battle-log-row__text">{formatBattleLogEntry(e)}</span>
-                <span className="battle-log-row__dmg" style={{ color: hi.color }}>
-                  {battleLogDamageText(e)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <button type="button" className="btn btn-small btn-log-toggle" onClick={() => setShowLog((v) => !v)}>
-        {showLog ? 'Скрыть лог' : '📋 Журнал боя'}
-      </button>
 
       {playbackDone && (
         <>
@@ -793,7 +1187,16 @@ export default function BattleScene({
               />
             ) : extraResultInfo}
           </div>
-          <button type="button" className="btn btn-gold" onClick={onDone}>⚔️ Продолжить</button>
+          <div className="battle-result-actions">
+            <button type="button" className="btn btn-ghost battle-result-actions__back" onClick={onBackToArena || onDone}>
+              {backLabel ? '🗺️' : '🏟'} {backLabel || 'Вернуться на арену'}
+            </button>
+            {battleResult.winner === 'A' && onNext && outcomeContext && (outcomeContext.mode === 'pve' || outcomeContext.mode === 'tower') && (
+              <button type="button" className="btn btn-gold battle-result-actions__next" onClick={onNext}>
+                ➡️ Следующий{outcomeContext.floor ? ` — этаж ${outcomeContext.floor + 1}` : ''}
+              </button>
+            )}
+          </div>
         </>
       )}
     </div>

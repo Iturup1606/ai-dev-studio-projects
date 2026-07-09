@@ -1,0 +1,616 @@
+const crypto = require('crypto');
+const { hashBattleLog } = require('../battle-log');
+const { battleSimOpts } = require('../battle-utils');
+
+function registerBattleRoutes(app, deps) {
+  const {
+    users,
+    ac,
+    publicState,
+    saveDataToDisk,
+    applyPassiveIncome,
+    pickPvpOpponent,
+    ensurePvpSeasonUser,
+    pveDifficulty,
+    avgBattleTeamLevel,
+    buildPveEnemies,
+    enemyPreviewFromTeam,
+    battleBackgroundTheme,
+    chestDropForFloor,
+    CHEST_TYPES,
+    requireServerBattleTeam,
+    heroToBattler,
+    applyBuildingCombatBonus,
+    applyEquipmentToTeam,
+    applySquadSynergy,
+    getResearchEffect,
+    getVipTier,
+    getAmuletEffect,
+    simulateBattle,
+    applyBattleDmg,
+    questProgress,
+    addLordXpServer,
+    LORD_XP_PER_BATTLE,
+    updateMapProgressOnWin,
+    recordTokenEvent,
+    scaleRewardsByAccountTalents,
+    ensureAccountExpertise,
+    rollBloodRubyDrop,
+    addBloodRubies,
+    resolvePveRubyContext,
+    backpackAddItem,
+    grantBossChestDrop,
+    resolveBossTier,
+    appendBattleLog,
+    findUser,
+    resolveBattleTeamUids,
+    getArenaEnergy,
+    msUntilNextArenaEnergy,
+    applyPvpSeasonOutcome,
+    buildEnemyHeroTeam,
+    ensureUserMaterials,
+    capRewardCrystals,
+    buildPlayerBattleTeam,
+    buildBattleTeamSnapshot,
+    buildCombatReport,
+  } = deps;
+  const WAVES_MAX = 10;
+  const WAVES_SCALE_PER_WAVE = 0.15;
+  const TOWER_BOSS_EVERY = 10;
+
+  app.get('/api/tower/status/:userId', (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    res.json({ towerFloor: user.towerFloor || 0, bossEvery: TOWER_BOSS_EVERY });
+  });
+
+  app.get('/api/battle/combat-report/:userId', (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const isPvp = req.query.mode === 'pvp';
+    const snapshot = buildBattleTeamSnapshot(user, { isPvp });
+    if (!snapshot.ok) return res.status(snapshot.status || 400).json({ error: snapshot.error, code: snapshot.code });
+    res.json(snapshot);
+  });
+
+  app.post('/api/battle/combat-report/simulate', (req, res) => {
+    const { userId, seed, isPvp } = req.body || {};
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const built = buildPlayerBattleTeam(user, { isPvp: !!isPvp });
+    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+    const enemyTeam = built.team.map((h, i) => ({
+      name: `Манекен ${i + 1}`,
+      stats: {
+        str: Math.round(h.stats.str * 0.85),
+        int: Math.round(h.stats.int * 0.85),
+        sta: h.stats.sta,
+        agi: Math.round(h.stats.agi * 0.85),
+        acc: Math.round(h.stats.acc * 0.85),
+      },
+      maxHp: Math.round(h.maxHp * 0.9),
+      role: 'dummy',
+      element: h.element,
+    }));
+    const result = simulateBattle(built.team, enemyTeam, null, battleSimOpts(seed || `combat-report-${userId}`));
+    res.json({
+      snapshot: buildBattleTeamSnapshot(user, { isPvp: !!isPvp }),
+      combatReport: buildCombatReport(result),
+      result: { winner: result.winner, powerA: result.powerA, powerB: result.powerB, teamAResult: result.teamAResult, teamBResult: result.teamBResult },
+    });
+  });
+
+  app.get('/api/battle/pvp-preview/:userId', async (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const lock = ac.assertActionAllowed(user, 'pvp');
+    if (!lock.ok) return res.status(403).json(lock);
+    ensurePvpSeasonUser(user);
+    const preview = pickPvpOpponent(req.params.userId);
+    preview.userRating = user.arenaRating ?? 1000;
+    const session = await ac.createPvpSession(user, preview);
+    saveDataToDisk();
+    res.json({ ...preview, pvpSessionId: session.pvpSessionId, pvpExpiresAt: session.expiresAt });
+  });
+
+  app.post('/api/battle/pve-preview', async (req, res) => {
+    const { userId, worldIdx, stageIdx, floor, waveNum } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+
+    const lock = ac.assertActionAllowed(user, 'battles');
+    if (!lock.ok) return res.status(403).json(lock);
+
+    const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
+    const ctx = {
+      worldIdx, stageIdx, floor: resolvedFloor, waveNum,
+      isBoss: stageIdx === 9 || (resolvedFloor % 10 === 0),
+    };
+    const difficulty = pveDifficulty(user, ctx);
+    const avgLevel = avgBattleTeamLevel(user);
+    const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
+    const isNewFloorPreview = resolvedFloor === (user.pveTier || 0) + 1;
+    const chestPreviewId = isNewFloorPreview ? chestDropForFloor(resolvedFloor, ctx.isBoss, true) : null;
+
+    const session = await ac.createPveBattleSession(user, {
+      type: worldIdx != null ? 'map' : 'pve',
+      floor: resolvedFloor,
+      worldIdx,
+      stageIdx,
+      waveNum,
+      isBoss: ctx.isBoss,
+      difficulty,
+    });
+    saveDataToDisk();
+
+    res.json({
+      battleId: session.battleId,
+      battleExpiresAt: session.expiresAt,
+      difficulty,
+      floor: resolvedFloor,
+      pveTier: user.pveTier || 0,
+      maxUnlocked: (user.pveTier || 0) + 1,
+      isBoss: ctx.isBoss,
+      enemies: enemyPreviewFromTeam(enemies),
+      backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
+      floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name } : null,
+    });
+  });
+
+  app.post('/api/battle/pve', async (req, res) => {
+    const { userId, focusTargetName, worldIdx, stageIdx, floor, battleId } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+
+    const lock = ac.assertActionAllowed(user, 'battles');
+    if (!lock.ok) return res.status(403).json(lock);
+    if (!battleId) return res.status(400).json({ error: 'battleId required — обновите превью этажа', code: 'BATTLE_ID_REQUIRED' });
+
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+    const sessionResult = await ac.consumePveBattleSession(user, battleId);
+    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
+    applyPassiveIncome(user);
+    ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve', battleId });
+
+    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+    const { team, heroUids } = built;
+
+    const isMap = worldIdx != null && stageIdx != null;
+    const currentTier = user.pveTier || 0;
+    const resolvedFloor = isMap ? null : (floor ?? currentTier + 1);
+    if (!isMap) {
+      if (resolvedFloor < 1) return res.status(400).json({ error: 'invalid floor' });
+      if (resolvedFloor > currentTier + 1) return res.status(400).json({ error: 'floor locked' });
+      if (sessionResult.session.floor != null && sessionResult.session.floor !== resolvedFloor) {
+        return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
+      }
+    }
+
+    const ctx = isMap
+      ? { worldIdx, stageIdx, isBoss: stageIdx === 9 }
+      : { floor: resolvedFloor, isBoss: resolvedFloor % 10 === 0 };
+    const difficulty = pveDifficulty(user, ctx);
+    const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
+    const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
+
+    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
+    applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
+    questProgress(user, 'battles');
+    let isNewFloor = false;
+    const requestId = req.securityContext?.requestId;
+    if (result.winner === 'A') {
+      user.wins = (user.wins || 0) + 1;
+      user.heroDust = (user.heroDust || 0) + 2;
+      addLordXpServer(user, LORD_XP_PER_BATTLE);
+      if (isMap && worldIdx != null && stageIdx != null) {
+        updateMapProgressOnWin(user, worldIdx, stageIdx);
+        if (stageIdx === 9) {
+          recordTokenEvent(user, 'shard_boss', battleId, { worldIdx, stageIdx });
+        }
+      }
+      if (!isMap) {
+        isNewFloor = resolvedFloor === currentTier + 1;
+        if (isNewFloor) user.pveTier = resolvedFloor;
+        questProgress(user, 'pveWins');
+        if (ctx.isBoss && isNewFloor) {
+          recordTokenEvent(user, 'pve_boss_win', battleId, { floor: resolvedFloor });
+        }
+      }
+    } else user.losses = (user.losses || 0) + 1;
+
+    let reward = isMap
+      ? { gold: 80 + worldIdx * 80 + stageIdx * 40, wood: 20 + stageIdx * 5, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
+      : {
+        gold: 70 + resolvedFloor * 15 + Math.round(avg * 4),
+        wood: 25 + Math.floor(resolvedFloor * 2.5),
+        iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) : 0,
+        crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
+      };
+    let chestDrop = null;
+    let bossChestDrop = null;
+    let bloodRubiesDrop = 0;
+    if (result.winner === 'A') {
+      ensureAccountExpertise(user);
+      const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
+      if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
+      ac.applyResourceChange(user, scaledReward, {
+        actionType: 'battle_pve_win',
+        requestId,
+        meta: { battleId, floor: resolvedFloor, isMap },
+      });
+      reward = scaledReward;
+
+      const rubyCtx = isMap
+        ? (ctx.isBoss || stageIdx === 9 ? 'map_boss' : 'map_stage')
+        : resolvePveRubyContext(ctx, difficulty);
+      bloodRubiesDrop = rollBloodRubyDrop(rubyCtx, user.expertise);
+      if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, rubyCtx);
+
+      ac.recordClaim(user, 'battle', battleId, { requestId, won: true });
+
+      if (!isMap) {
+        const chestId = chestDropForFloor(resolvedFloor, ctx.isBoss, isNewFloor);
+        if (chestId) {
+          const add = backpackAddItem(user, 'chest', chestId, 1);
+          if (add.ok) chestDrop = { id: chestId, name: CHEST_TYPES[chestId].name };
+        }
+      }
+
+      if (ctx.isBoss) {
+        const bossTier = resolveBossTier({ ...ctx, worldIdx, stageIdx });
+        bossChestDrop = grantBossChestDrop(user, bossTier);
+      }
+    } else {
+      ac.recordClaim(user, 'battle', battleId, { requestId, won: false });
+    }
+
+    appendBattleLog(user, {
+      battleId,
+      type: isMap ? 'map' : 'pve',
+      floor: resolvedFloor,
+      won: result.winner === 'A',
+      reward: result.winner === 'A' ? reward : null,
+      requestId,
+    });
+
+    const battleMeta = {
+      battleId,
+      backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
+      difficulty,
+      floor: resolvedFloor,
+      isBoss: ctx.isBoss,
+      enemies: enemyPreviewFromTeam(enemies),
+    };
+
+    saveDataToDisk();
+    res.json({
+      result,
+      reward,
+      bloodRubiesDrop,
+      battleMeta,
+      isNewFloor,
+      chestDrop,
+      bossChestDrop,
+      battleId,
+      battleLogHash: hashBattleLog(result),
+      combatReport: buildCombatReport(result),
+      teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: false }),
+      user: publicState(user),
+    });
+  });
+
+  app.post('/api/battle/pvp', async (req, res) => {
+    const { userId, focusTargetName, pvpSessionId } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+
+    const lock = ac.assertActionAllowed(user, 'pvp');
+    if (!lock.ok) return res.status(403).json(lock);
+    if (!pvpSessionId) {
+      return res.status(400).json({ error: 'pvpSessionId required — обновите превью арены', code: 'PVP_SESSION_REQUIRED' });
+    }
+
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+    const sessionResult = await ac.consumePvpSession(user, pvpSessionId);
+    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
+    applyPassiveIncome(user);
+
+    if (getArenaEnergy(user) <= 0) {
+      return res.status(400).json({ error: 'Закончилась энергия арены', msUntilNext: msUntilNextArenaEnergy(user) });
+    }
+
+    const opponentId = sessionResult.session.opponentId;
+    const pvpCheck = ac.canStartPvp(user, opponentId);
+    if (!pvpCheck.ok) return res.status(400).json(pvpCheck);
+
+    user.arenaEnergy -= 1;
+    ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pvp', pvpSessionId, opponentId });
+
+    const built = buildPlayerBattleTeam(user, { isPvp: true });
+    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+    const { team, heroUids } = built;
+
+    let enemyTeam;
+    const opponentName = sessionResult.session.opponentName;
+    const oppUser = opponentId ? (users[opponentId] || await findUser(opponentId)) : null;
+    if (oppUser) {
+      const oppBuilt = buildPlayerBattleTeam(oppUser, { isPvp: true });
+      if (oppBuilt.ok) {
+        enemyTeam = oppBuilt.team;
+      } else {
+        const oppUids = resolveBattleTeamUids(oppUser);
+        const oppHeroes = oppUids.length
+          ? oppUser.heroes.filter((h) => oppUids.includes(h.uid))
+          : oppUser.heroes.slice(0, 3);
+        enemyTeam = oppHeroes.map((h) => heroToBattler(h, oppUser.buildings.kazarma.level, oppUser));
+        enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser, 'defense'), precision: getResearchEffect(oppUser, 'precision'), evasion: getResearchEffect(oppUser, 'evasion') });
+        enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
+        enemyTeam = applySquadSynergy(enemyTeam);
+      }
+    } else {
+      enemyTeam = team.map((h, i) => ({
+        name: sessionResult.session.opponentName || `Соперник ${i + 1}`,
+        stats: { str: h.stats.str * 0.9, int: h.stats.int * 0.9, sta: h.stats.sta, agi: h.stats.agi * 0.9, acc: h.stats.acc * 0.9 },
+        maxHp: h.maxHp,
+        role: 'melee',
+      }));
+    }
+
+    const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session));
+    const pvpBattleId = `pvp_${pvpSessionId}`;
+    const won = result.winner === 'A';
+    applyBattleDmg(user, heroUids, 1, { won });
+    questProgress(user, 'battles');
+    const requestId = req.securityContext?.requestId;
+    if (won) {
+      user.wins = (user.wins || 0) + 1;
+      user.heroDust = (user.heroDust || 0) + 2;
+      addLordXpServer(user, LORD_XP_PER_BATTLE);
+      recordTokenEvent(user, 'pvp_win', pvpBattleId);
+    } else user.losses = (user.losses || 0) + 1;
+
+    const reward = won ? { gold: 150, crystals: 8 } : { gold: 40, crystals: 1 };
+    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pvp');
+    ac.applyResourceChange(user, reward, {
+      actionType: won ? 'battle_pvp_win' : 'battle_pvp_loss',
+      requestId,
+      meta: { pvpSessionId, opponentId, opponentName },
+    });
+
+    ac.recordPvpBattle(user, {
+      battleId: pvpBattleId,
+      opponentId,
+      opponentName,
+      won,
+      reward,
+      requestId,
+    });
+
+    const userRatingAtStart = sessionResult.session.userRating ?? user.arenaRating ?? 1000;
+    const oppRatingAtStart = sessionResult.session.opponentRating ?? userRatingAtStart;
+    const pvpOutcome = applyPvpSeasonOutcome(user, {
+      won,
+      opponentId,
+      opponentRating: oppRatingAtStart,
+      userRating: userRatingAtStart,
+    });
+
+    if (oppUser) {
+      applyPvpSeasonOutcome(oppUser, {
+        won: !won,
+        opponentId: userId,
+        opponentRating: userRatingAtStart,
+        userRating: oppRatingAtStart,
+      });
+    }
+
+    const battleMeta = {
+      battleId: pvpBattleId,
+      backgroundTheme: battleBackgroundTheme({ isPvp: true, difficulty: user.wins || 0 }),
+      enemies: enemyPreviewFromTeam(enemyTeam),
+      isPvp: true,
+    };
+
+    saveDataToDisk();
+    res.json({
+      result,
+      reward,
+      opponentName,
+      battleMeta,
+      pvpSessionId,
+      pvpOutcome,
+      battleLogHash: hashBattleLog(result),
+      combatReport: buildCombatReport(result),
+      teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: true }),
+      user: publicState(user),
+    });
+  });
+
+  app.post('/api/tower/fight', async (req, res) => {
+    const { userId, floor, focusTargetName, battleId } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+
+    const lock = ac.assertActionAllowed(user, 'battles');
+    if (!lock.ok) return res.status(403).json(lock);
+    if (!battleId) return res.status(400).json({ error: 'battleId required', code: 'BATTLE_ID_REQUIRED' });
+
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+    const sessionResult = await ac.consumePveBattleSession(user, battleId);
+    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
+    applyPassiveIncome(user);
+    ac.runAntiAbuseChecks(user, 'battle', req, { route: 'tower', battleId, floor });
+
+    const currentFloor = user.towerFloor || 0;
+    if (floor > currentFloor + 1) return res.status(400).json({ error: 'floor locked' });
+    if (floor < 1) return res.status(400).json({ error: 'invalid floor' });
+    if (sessionResult.session.floor != null && sessionResult.session.floor !== floor) {
+      return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
+    }
+
+    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+    const { team, heroUids } = built;
+
+    const ctx = { floor, isBoss: floor % 10 === 0 };
+    const difficulty = pveDifficulty(user, ctx);
+    const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
+    const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
+
+    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
+    applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
+    const requestId = req.securityContext?.requestId;
+    if (result.winner === 'A') {
+      user.wins = (user.wins || 0) + 1;
+      user.heroDust = (user.heroDust || 0) + 2;
+      addLordXpServer(user, LORD_XP_PER_BATTLE);
+    } else user.losses = (user.losses || 0) + 1;
+
+    const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
+    let reward = {
+      gold: 60 + floor * 12,
+      wood: 20 + Math.floor(floor * 3),
+      stone: 15 + Math.floor(floor * 2),
+      crystals: 0,
+    };
+    let bossChestDrop = null;
+    let bloodRubiesDrop = 0;
+    if (isNewFloor) {
+      reward.crystals = ctx.isBoss ? 8 : 2;
+      user.towerFloor = floor;
+      if (floor >= 10 && floor % 10 === 0) {
+        recordTokenEvent(user, 'tower_milestone', `tower_${floor}`, { floor });
+      }
+    }
+
+    if (result.winner === 'A') {
+      ensureAccountExpertise(user);
+      const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
+      if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
+      ac.applyResourceChange(user, scaledReward, {
+        actionType: 'battle_tower_win',
+        requestId,
+        meta: { battleId, floor, isNewFloor },
+      });
+      reward = scaledReward;
+      const rubyCtx = ctx.isBoss ? 'boss' : 'mob_normal';
+      bloodRubiesDrop = rollBloodRubyDrop(rubyCtx, user.expertise);
+      if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, rubyCtx);
+      ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: true });
+      if (ctx.isBoss) {
+        ensureUserMaterials(user);
+        const bossTier = floor % 30 === 0 ? 'world' : 'normal';
+        bossChestDrop = grantBossChestDrop(user, bossTier);
+      }
+    } else {
+      ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: false });
+    }
+
+    appendBattleLog(user, {
+      battleId,
+      type: 'tower',
+      floor,
+      won: result.winner === 'A',
+      reward: result.winner === 'A' ? reward : null,
+      requestId,
+    });
+
+    const battleMeta = {
+      battleId,
+      backgroundTheme: battleBackgroundTheme({ difficulty, floor }),
+      difficulty,
+      floor,
+      isBoss: ctx.isBoss,
+      enemies: enemyPreviewFromTeam(enemies),
+    };
+
+    res.json({
+      result,
+      reward,
+      bloodRubiesDrop,
+      isNewFloor,
+      isBoss: ctx.isBoss,
+      bossChestDrop,
+      battleMeta,
+      battleLogHash: hashBattleLog(result),
+      combatReport: buildCombatReport(result),
+      teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: false }),
+      user: publicState(user),
+    });
+  });
+
+  app.post('/api/battle/waves', (req, res) => {
+    const { userId } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    applyPassiveIncome(user);
+
+    const lock = ac.assertActionAllowed(user, 'battles');
+    if (!lock.ok) return res.status(403).json(lock);
+
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+    const { team, heroUids } = built;
+
+    const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
+    const waves = [];
+    let wavesWon = 0;
+    const wavesSeed = crypto.randomBytes(8).toString('hex');
+    const requestId = req.securityContext?.requestId;
+
+    for (let waveNum = 1; waveNum <= WAVES_MAX; waveNum += 1) {
+      const waveScale = 1 + (waveNum - 1) * WAVES_SCALE_PER_WAVE;
+      const enemies = buildEnemyHeroTeam(user, { waveNum, waveScale, difficulty: pveDifficulty(user, { waveNum }) });
+
+      const result = simulateBattle(team, enemies, null, { seed: `${wavesSeed}:w${waveNum}` });
+      waves.push({ waveNum, winner: result.winner, log: waveNum === 1 ? result.log : undefined });
+      if (result.winner !== 'A') break;
+      wavesWon = waveNum;
+    }
+
+    applyBattleDmg(user, heroUids, 0.5, { won: wavesWon > 0 });
+    questProgress(user, 'battles');
+    if (wavesWon > 0) user.wins = (user.wins || 0) + 1;
+    else user.losses = (user.losses || 0) + 1;
+
+    const reward = {
+      gold: 60 * wavesWon + Math.round(avg * 4 * wavesWon),
+      wood: 20 * wavesWon,
+      stone: 15 * wavesWon,
+      crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
+    };
+    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pve');
+    if (wavesWon > 0) {
+      ac.applyResourceChange(user, reward, {
+        actionType: 'battle_waves_win',
+        requestId,
+        meta: { wavesWon, wavesSeed },
+      });
+    }
+
+    let chestDrop = null;
+    const wavesChests = Math.floor(wavesWon / 3);
+    if (wavesChests > 0) {
+      const add = backpackAddItem(user, 'chest', 'wood', wavesChests);
+      if (add.ok) chestDrop = { id: 'wood', name: CHEST_TYPES.wood.name, count: wavesChests };
+    }
+
+    saveDataToDisk();
+    res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
+  });
+}
+
+module.exports = { registerBattleRoutes };
