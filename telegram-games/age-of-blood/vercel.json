@@ -19,7 +19,8 @@
   ],
   "rewrites": [
     { "source": "/health", "destination": "/api/health" },
+    { "source": "/landing", "destination": "/landing.html" },
     { "source": "/api/(.*)", "destination": "/api/[...path]" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|landing\\.html).*)", "destination": "/index.html" }
   ]
 }

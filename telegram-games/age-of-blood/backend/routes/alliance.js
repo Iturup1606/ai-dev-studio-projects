@@ -154,7 +154,7 @@ function registerAllianceRoutes(app, deps) {
     const user = users[userId];
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    const result = alliance.clickHelp(user, guild);
+    const result = alliance.clickHelp(user, guild, users);
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
     res.json({ ...result, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower) });
@@ -277,6 +277,28 @@ function registerAllianceRoutes(app, deps) {
       user: publicState(user),
       alliance: alliance.publicAlliance(guild, users, heroPower),
     });
+  });
+
+  app.get('/api/alliance/war/leaderboard', (_req, res) => {
+    res.json({ wars: alliance.buildWarLeaderboard(guilds) });
+  });
+
+  app.get('/api/alliance/chat/:userId', (req, res) => {
+    const user = users[req.params.userId];
+    const guild = guildOf(user);
+    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+    res.json({ messages: alliance.publicChat(guild, users) });
+  });
+
+  app.post('/api/alliance/chat/send', (req, res) => {
+    const { userId, text } = req.body;
+    const user = users[userId];
+    const guild = guildOf(user);
+    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+    const result = alliance.addChatMessage(guild, userId, text, users);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    saveDataToDisk();
+    res.json({ message: result.message, messages: alliance.publicChat(guild, users) });
   });
 
   app.get('/api/alliance/war/targets/:userId', (req, res) => {

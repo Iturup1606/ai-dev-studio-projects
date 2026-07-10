@@ -19,6 +19,7 @@ const PUBLIC_API_PATHS = new Set([
   '/api/leaderboard/floors',
   '/api/leaderboard/guilds',
   '/api/pvp/leaderboard',
+  '/api/preregister',
 ]);
 
 function isGuestUserId(userId) {

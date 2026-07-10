@@ -77,12 +77,13 @@ function portraitForName(name, heroesCatalog, heroAssets) {
 }
 
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
+  if (unit.templateId) {
+    const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
+    if (stance && stance !== '/images/heroes/placeholder.png') return stance;
+  }
   if (isBattleArtUrl(unit.image)) return unit.image;
   const meta = enemyMeta?.find((e) => e.name === unit.name);
   if (isBattleArtUrl(meta?.image)) return meta.image;
-  if (unit.templateId) {
-    return heroBattleSpriteUrl(unit.templateId, heroAssets);
-  }
   return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
 }
 

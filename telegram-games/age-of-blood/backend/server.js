@@ -118,6 +118,7 @@ const {
 const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
 const { ensureSecurityProfile, appendBattleLog, bumpDailyCounter, getDailyCounter } = require('./anti-cheat/security-profile');
 const { registerHealthRoutes } = require('./routes/health');
+const { registerPreregisterRoutes } = require('./routes/preregister');
 const { registerLeaderboardRoutes } = require('./routes/leaderboard');
 const { registerQuestRoutes } = require('./routes/quests');
 const { registerBuildingRoutes } = require('./routes/buildings');
@@ -129,7 +130,7 @@ const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
 const { ensureGuestSecret, verifyGuestSecret } = require('./guest-auth');
-const { initMonitoring, monitoringMiddleware } = require('./monitoring');
+const { initMonitoring, monitoringMiddleware, registerAnalyticsRoutes } = require('./monitoring');
 const {
   updateMapProgressOnWin,
   recordTokenEvent,
@@ -547,6 +548,7 @@ const users = {};
 let guildsRef = null; // заполнится ниже, после объявления guilds
 
 registerHealthRoutes(app, { users, guildsRef, IS_VERCEL });
+registerPreregisterRoutes(app);
 let pendingSave = null;
 let gameSecurity = createGameSecurityState();
 /** @type {ReturnType<typeof registerAntiCheat> | null} */
@@ -993,6 +995,9 @@ function applyPassiveIncome(user) {
   }
   applyTerritoryAutoCollect(user, sec, territoryHelpers());
   tryAutoTreasuryOverflow(user, { wood: woodCap, stone: stoneCap }, income, sec);
+  if (user.guildId && guildsRef?.[user.guildId]) {
+    alliance.tickFortIncome(alliance.ensureAllianceGuild(guildsRef[user.guildId]));
+  }
   user.resources.crystals+= income.crystals* sec;
   user.lastUpdate = now;
   user.updatedAt = now;
@@ -1295,6 +1300,7 @@ ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState }
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 app.use(authMiddleware);
 app.use(preloadUserMiddleware);
+registerAnalyticsRoutes(app);
 
 registerQuestRoutes(app, {
   users,
@@ -1308,40 +1314,10 @@ registerQuestRoutes(app, {
   ensureAccountExpertise,
   getResearchEffect,
   capRewardCrystals,
-  awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
+  awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guildsRef, user?.guildId),
 });
 
-registerBuildingRoutes(app, {
-  users,
-  ac,
-  publicState,
-  saveDataToDisk,
-  applyPassiveIncome,
-  BUILDINGS_META,
-  MAX_BUILDING_LEVEL,
-  MAX_CASTLE_LEVEL,
-  getResourceAmount,
-  notEnoughRes,
-  upgradeCost,
-  buildingUpgradeDuration,
-  castleUpgradeCost,
-  castleUpgradeDuration,
-  getResearchEffect,
-  freeConstructionSlot,
-  activeConstructionQueues,
-  autoClaimConstruction,
-  autoClaimResearch,
-  requiredCastleLevelForBuilding,
-  castleGateError,
-  speedupCost,
-  ensureCastleTreasury,
-  donateTreasuryPoints,
-  CASTLE_DONATE_MIN,
-  CASTLE_DONATE_DAILY_CAP,
-  normalizeResourceKey,
-  addLordXpServer,
-  publicCastleTreasury,
-});
+// registerBuildingRoutes — после объявления guilds (см. ниже)
 
 // ── Общая мощь игрока — герои + прокачка статов + снаряжение лорда ──
 function heroPower(user) {
@@ -2202,10 +2178,17 @@ function applyBattleDmg(user, heroUids, severity = 1, outcome = {}) {
 
 // Казарма даёт +ATK в любом бою, Арена даёт дополнительный бонус только в PvP,
 // Институт добавляет Защиту (HP), Точность (крит) и Уклонение (AGI)
+function allianceCombatBonusForUser(user) {
+  if (!user?.guildId || !guilds[user.guildId]) return 0;
+  const g = alliance.ensureAllianceGuild(guilds[user.guildId]);
+  return (alliance.allianceCombatBonus(g) || 0) / 100;
+}
+
 function applyBuildingCombatBonus(team, buildings, isPvp, researchBonus = 0, vipBonus = 0, extra = {}) {
   const kazarmaBonus = 1 + ((buildings.kazarma?.level || 1) * 0.03);
   const arenaBonus   = isPvp ? 1 + ((buildings.arena?.level || 1) * 0.04) : 1;
-  const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + vipBonus);
+  const allianceBonus = extra.allianceBonus || 0;
+  const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + vipBonus + allianceBonus);
   const defMult = 1 + (extra.defense || 0);
   const accMult = 1 + (extra.precision || 0);
   const agiMult = 1 + (extra.evasion || 0);
@@ -2263,6 +2246,7 @@ function buildPlayerBattleTeam(user, { isPvp = false } = {}) {
     defense: getResearchEffect(user, 'defense'),
     precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'),
     evasion: getResearchEffect(user, 'evasion'),
+    allianceBonus: allianceCombatBonusForUser(user),
   });
   team = applyEquipmentToTeam(team, user);
   team = applySquadSynergy(team);
@@ -2285,7 +2269,10 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
     precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'),
     evasion: getResearchEffect(user, 'evasion'),
   };
-  const afterBuildings = applyBuildingCombatBonus(base, user.buildings, isPvp, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, buildingOpts);
+  const afterBuildings = applyBuildingCombatBonus(base, user.buildings, isPvp, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, {
+    ...buildingOpts,
+    allianceBonus: allianceCombatBonusForUser(user),
+  });
   const afterEquipment = applyEquipmentToTeam(afterBuildings, user);
   const final = applySquadSynergy(afterEquipment);
   const equipped = getEquippedItems(user);
@@ -2572,6 +2559,7 @@ registerBattleRoutes(app, {
   buildCombatReport,
   awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
   spawnAllianceChest: (guild, reason, rewards) => alliance.spawnAllianceChest(guild, reason, rewards),
+  allianceCombatBonusForUser: (u) => allianceCombatBonusForUser(u),
 });
 
 app.get('/api/craft/config', (_req, res) => {
@@ -2803,6 +2791,40 @@ app.post('/api/dev/boss-victory', (req, res) => {
 // ============================================================
 const guilds = {};        // guildId -> guild object
 guildsRef = guilds;        // связываем с автосохранением, объявленным выше
+
+registerBuildingRoutes(app, {
+  users,
+  guilds,
+  ac,
+  publicState,
+  saveDataToDisk,
+  applyPassiveIncome,
+  BUILDINGS_META,
+  MAX_BUILDING_LEVEL,
+  MAX_CASTLE_LEVEL,
+  getResourceAmount,
+  notEnoughRes,
+  upgradeCost,
+  buildingUpgradeDuration,
+  castleUpgradeCost,
+  castleUpgradeDuration,
+  getResearchEffect,
+  freeConstructionSlot,
+  activeConstructionQueues,
+  autoClaimConstruction,
+  autoClaimResearch,
+  requiredCastleLevelForBuilding,
+  castleGateError,
+  speedupCost,
+  ensureCastleTreasury,
+  donateTreasuryPoints,
+  CASTLE_DONATE_MIN,
+  CASTLE_DONATE_DAILY_CAP,
+  normalizeResourceKey,
+  addLordXpServer,
+  publicCastleTreasury,
+});
+
 const GUILD_MAX_MEMBERS = 20;
 const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
 
@@ -3487,6 +3509,9 @@ app.post('/api/research/upgrade', (req, res) => {
   user.resources[node.costRes] -= cost;
   const duration = researchUpgradeDuration(tier);
   user.researchQueue = { nodeId, targetTier: tier+1, finishAt: Date.now() + duration*1000 };
+  if (user.guildId && guilds[user.guildId]) {
+    alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'research', nodeId);
+  }
 
   res.json({ user: publicState(user) });
 });

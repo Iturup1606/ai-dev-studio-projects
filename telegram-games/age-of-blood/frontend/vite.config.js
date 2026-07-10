@@ -33,6 +33,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      minify: false,
       includeAssets: ['images/ui/loading-background.webp'],
       manifest: {
         name: 'Age of Blood',

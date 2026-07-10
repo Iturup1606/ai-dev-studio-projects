@@ -1,6 +1,7 @@
 function registerBuildingRoutes(app, deps) {
   const {
     users,
+    guilds,
     ac,
     publicState,
     saveDataToDisk,
@@ -65,6 +66,10 @@ function registerBuildingRoutes(app, deps) {
 
     const duration = Math.round(buildingUpgradeDuration(lvl) * (1 - discount));
     user[slotKey] = { type: 'building', key: building, targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };
+    if (user.guildId && guilds?.[user.guildId]) {
+      const alliance = require('../alliance');
+      alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'building', slotKey);
+    }
     saveDataToDisk();
     res.json({ user: publicState(user) });
   });

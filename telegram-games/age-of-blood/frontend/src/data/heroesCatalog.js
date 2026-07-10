@@ -89,7 +89,7 @@ export function heroBattleSpriteUrl(templateId, heroAssets = {}) {
 
 export function isBattleArtUrl(url) {
   if (!url || typeof url !== 'string') return false;
-  return /\/(heroes|monsters)\//.test(url);
+  return /\/battle-stance\//.test(url);
 }
 
 export function getBattleStance(templateId) {

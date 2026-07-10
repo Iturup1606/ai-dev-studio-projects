@@ -10,7 +10,12 @@ from pathlib import Path
 try:
     from PIL import Image, ImageDraw, ImageFilter
 except ImportError:
-    raise SystemExit('pip install pillow')
+    raise SystemExit(
+        'Pillow is required for asset generation.\n'
+        '  Local:  python3 -m pip install Pillow\n'
+        '  Then:   npm run assets:generate   (from telegram-games/age-of-blood)\n'
+        'Vercel builds use committed WebP assets only — do not run this script in prebuild.'
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 PUB = ROOT / 'frontend' / 'public' / 'images'

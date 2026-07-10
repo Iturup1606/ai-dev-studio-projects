@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TabTitleRow from '../components/TabTitleRow';
 import HeroCard from '../components/HeroCard';
+import AllianceOnboarding from '../components/AllianceOnboarding';
+import AllianceChatPanel from '../components/AllianceChatPanel';
+import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
@@ -79,6 +82,7 @@ function EmblemBuilder({ emblem, onChange }) {
 }
 
 function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
+  const { t } = useI18n();
   const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -150,17 +154,15 @@ function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
 
   return (
     <div className="tab-content alliance-tab">
-      <TabTitleRow titleImg={TAB_ICONS.guild} title="Альянсы" helpId="tabs.guild" />
-      <p className="altar-desc">
-        Объединяйся с Лордами: штаб, войны за крепости, общий босс и технологии альянса.
-      </p>
+      <TabTitleRow titleImg={TAB_ICONS.guild} title={t('alliance.title')} helpId="tabs.guild" />
+      <p className="altar-desc">{t('alliance.subtitle')}</p>
 
       {error && <p className="sheet-error">{error}</p>}
       {info && <p className="alliance-info-msg">{info}</p>}
 
       {!creating ? (
         <button type="button" className="btn btn-gold" onClick={() => setCreating(true)}>
-          ➕ Создать альянс
+          ➕ {t('alliance.create')}
           {!canFreeCreate && <span className="alliance-create-cost"> · {createCost}💎</span>}
           {canFreeCreate && <span className="alliance-create-cost"> · бесплатно (ур. {freeLevel}+)</span>}
         </button>
@@ -223,7 +225,7 @@ function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
                 disabled={g.memberCount >= g.maxMembers}
                 onClick={() => handleJoin(g.id)}
               >
-                {g.memberCount >= g.maxMembers ? 'Полная' : g.joinMode === 'application' ? 'Заявка' : 'Вступить'}
+                {g.memberCount >= g.maxMembers ? t('alliance.full') : g.joinMode === 'application' ? t('alliance.apply') : t('alliance.join')}
               </button>
             </div>
           ))}
@@ -566,7 +568,7 @@ function AllianceChestRow({ chest, userId, onClaim }) {
   );
 }
 
-function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList }) {
+function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList, warBoard = [], t }) {
   const [forts, setForts] = useState([]);
   const [targetWar, setTargetWar] = useState('');
   const [raidTarget, setRaidTarget] = useState('');
@@ -656,7 +658,17 @@ function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList }) {
         ))}
       </div>
 
-      <h4 className="section-title">⚔️ Война альянсов (48ч)</h4>
+      <h4 className="section-title">⚔️ {t?.('alliance.tabs.war') || 'Война'}</h4>
+      {warBoard.length > 0 && (
+        <div className="alliance-war-board">
+          {warBoard.slice(0, 5).map((w) => (
+            <div key={w.warId} className="alliance-war-board-row">
+              <span>[{w.tag}] {w.name}</span>
+              <span>{fmt(w.points)} pts</span>
+            </div>
+          ))}
+        </div>
+      )}
       {war ? (
         <div className="alliance-war-active">
           <p>Противник: {war.attackerId === guild.id ? war.defenderId : war.attackerId}</p>
@@ -776,14 +788,17 @@ function AllianceScreen({
   onLeave,
   onUserUpdate,
 }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState('hq');
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
+  const [warBoard, setWarBoard] = useState([]);
 
   useEffect(() => { setGuild(initialGuild); }, [initialGuild]);
 
   useEffect(() => {
     api('/api/guild/list').then((d) => setGuildList(d.guilds || [])).catch(() => {});
+    api('/api/alliance/war/leaderboard').then((d) => setWarBoard(d.wars || [])).catch(() => {});
   }, []);
 
   const myMember = guild.members?.find((m) => m.id === userId);
@@ -797,6 +812,7 @@ function AllianceScreen({
 
   return (
     <div className="tab-content alliance-tab">
+      <AllianceOnboarding userId={userId} />
       <div className="alliance-header">
         <AllianceEmblem emblem={guild.emblem} size={52} />
         <div className="alliance-header-info">
@@ -811,10 +827,11 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        <button type="button" className={`cit-btn ${tab === 'hq' ? 'cit-active' : ''}`} onClick={() => setTab('hq')}>🏛️ Штаб</button>
-        <button type="button" className={`cit-btn ${tab === 'war' ? 'cit-active' : ''}`} onClick={() => setTab('war')}>⚔️ Война</button>
-        <button type="button" className={`cit-btn ${tab === 'boss' ? 'cit-active' : ''}`} onClick={() => setTab('boss')}>🐉 Босс</button>
-        <button type="button" className={`cit-btn ${tab === 'members' ? 'cit-active' : ''}`} onClick={() => setTab('members')}>👥 Состав</button>
+        <button type="button" className={`cit-btn ${tab === 'hq' ? 'cit-active' : ''}`} onClick={() => setTab('hq')}>🏛️ {t('alliance.tabs.hq')}</button>
+        <button type="button" className={`cit-btn ${tab === 'war' ? 'cit-active' : ''}`} onClick={() => setTab('war')}>⚔️ {t('alliance.tabs.war')}</button>
+        <button type="button" className={`cit-btn ${tab === 'boss' ? 'cit-active' : ''}`} onClick={() => setTab('boss')}>🐉 {t('alliance.tabs.boss')}</button>
+        <button type="button" className={`cit-btn ${tab === 'chat' ? 'cit-active' : ''}`} onClick={() => setTab('chat')}>💬 {t('alliance.tabs.chat')}</button>
+        <button type="button" className={`cit-btn ${tab === 'members' ? 'cit-active' : ''}`} onClick={() => setTab('members')}>👥 {t('alliance.tabs.members')}</button>
       </div>
 
       {tab === 'hq' && (
@@ -835,7 +852,12 @@ function AllianceScreen({
           canManage={canManage}
           onUpdate={updateGuild}
           guildList={guildList}
+          warBoard={warBoard}
+          t={t}
         />
+      )}
+      {tab === 'chat' && (
+        <AllianceChatPanel userId={userId} />
       )}
       {tab === 'boss' && (
         <AllianceBossPanel

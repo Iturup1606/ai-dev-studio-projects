@@ -15,8 +15,8 @@
     "solana:create-devnet-token": "node scripts/solana-create-devnet-token.js",
     "solana:payer-balance": "node scripts/solana-devnet-payer-balance.js",
     "check:deploy": "npm run smoke:api && npm run test:persistence",
-    "assets:audit": "node scripts/audit-hero-assets.mjs",
-    "heroes:prune-assets": "node frontend/scripts/prune-hero-assets.js"
+    "assets:audit": "node scripts/audit-hero-assets.mjs && node scripts/audit-hero-battle-stances.mjs && node scripts/audit-equipment-assets.mjs && node scripts/audit-misc-assets.mjs && node scripts/audit-scene-assets.mjs",
+    "assets:generate": "python3 scripts/generate-misc-game-assets.py && node scripts/sync-monster-battle-stance.mjs && node frontend/scripts/prune-hero-assets.js && node frontend/scripts/prune-png-duplicates.js"
   },
   "dependencies": {
     "express": "^4.19.2",

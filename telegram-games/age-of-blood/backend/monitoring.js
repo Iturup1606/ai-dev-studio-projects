@@ -41,4 +41,39 @@ function monitoringMiddleware() {
   };
 }
 
-module.exports = { initMonitoring, captureError, monitoringMiddleware };
+const analyticsBuffer = [];
+const ANALYTICS_MAX = 5000;
+
+function recordGameEvent(userId, event, meta = {}) {
+  analyticsBuffer.push({
+    userId: userId || null,
+    event: String(event || '').slice(0, 64),
+    meta: meta && typeof meta === 'object' ? meta : {},
+    at: Date.now(),
+  });
+  if (analyticsBuffer.length > ANALYTICS_MAX) analyticsBuffer.splice(0, analyticsBuffer.length - ANALYTICS_MAX);
+}
+
+function registerAnalyticsRoutes(app, deps = {}) {
+  const { adminAuth } = deps;
+  app.post('/api/analytics/event', (req, res) => {
+    const { userId, event, meta } = req.body || {};
+    if (!event) return res.status(400).json({ error: 'event required' });
+    recordGameEvent(userId || req.authenticatedUserId, event, meta);
+    res.json({ ok: true });
+  });
+  if (adminAuth) {
+    app.get('/api/admin/analytics/recent', adminAuth, (req, res) => {
+      const limit = Math.min(200, parseInt(req.query.limit || '50', 10));
+      res.json({ events: analyticsBuffer.slice(-limit).reverse() });
+    });
+  }
+}
+
+module.exports = {
+  initMonitoring,
+  captureError,
+  monitoringMiddleware,
+  recordGameEvent,
+  registerAnalyticsRoutes,
+};

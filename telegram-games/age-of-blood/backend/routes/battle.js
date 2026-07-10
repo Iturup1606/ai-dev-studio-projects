@@ -55,6 +55,7 @@ function registerBattleRoutes(app, deps) {
     buildCombatReport,
     awardAllianceGlory,
     spawnAllianceChest,
+    allianceCombatBonusForUser,
     currentSeasonCombatModifier,
   } = deps;
   const WAVES_MAX = 10;
@@ -354,7 +355,7 @@ function registerBattleRoutes(app, deps) {
           ? oppUser.heroes.filter((h) => oppUids.includes(h.uid))
           : oppUser.heroes.slice(0, 3);
         enemyTeam = oppHeroes.map((h) => heroToBattler(h, oppUser.buildings.kazarma.level, oppUser));
-        enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser, 'defense'), precision: getResearchEffect(oppUser, 'precision'), evasion: getResearchEffect(oppUser, 'evasion') });
+        enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser, 'defense'), precision: getResearchEffect(oppUser, 'precision'), evasion: getResearchEffect(oppUser, 'evasion'), allianceBonus: allianceCombatBonusForUser?.(oppUser) || 0 });
         enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
         enemyTeam = applySquadSynergy(enemyTeam);
       }

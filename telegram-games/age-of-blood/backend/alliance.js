@@ -90,6 +90,7 @@ function ensureAllianceGuild(guild) {
   guild.treasury = guild.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
   guild.helpRequests = guild.helpRequests || [];
   guild.chests = guild.chests || [];
+  guild.chat = guild.chat || [];
   guild.activeWar = guild.activeWar || null;
   guild.warHistory = guild.warHistory || [];
 
@@ -266,7 +267,32 @@ function createHelpRequest(user, kind, targetId) {
   };
 }
 
-function clickHelp(user, guild) {
+function pushHelpRequest(user, guild, kind, targetId) {
+  if (!user?.id || !guild) return null;
+  ensureAllianceGuild(guild);
+  guild.helpRequests = (guild.helpRequests || []).filter(
+    (r) => !(r.userId === user.id && r.kind === kind),
+  );
+  const req = createHelpRequest(user, kind, targetId);
+  guild.helpRequests.push(req);
+  return req;
+}
+
+function applyHelpToOwner(owner, req) {
+  if (!owner || !req) return false;
+  const sec = (req.secPerClick || HELP_CLICK_SEC) * 1000;
+  if (req.kind === 'building' && req.targetId && owner[req.targetId]?.finishAt) {
+    owner[req.targetId].finishAt = Math.max(Date.now(), owner[req.targetId].finishAt - sec);
+    return true;
+  }
+  if (req.kind === 'research' && owner.researchQueue?.finishAt) {
+    owner.researchQueue.finishAt = Math.max(Date.now(), owner.researchQueue.finishAt - sec);
+    return true;
+  }
+  return false;
+}
+
+function clickHelp(user, guild, users = {}) {
   ensureUserAllianceFields(user);
   const today = new Date().toISOString().slice(0, 10);
   if (user.allianceHelpStats.dailyDate !== today) {
@@ -279,13 +305,84 @@ function clickHelp(user, guild) {
   for (const req of guild.helpRequests || []) {
     if (req.userId === user.id) continue;
     if (req.clicks >= req.maxClicks) continue;
-    req.clicks += 1;
-    helped += 1;
-    user.allianceHelpStats.clicks += 1;
+    const owner = users[req.userId];
+    if (applyHelpToOwner(owner, req)) {
+      req.clicks += 1;
+      helped += 1;
+      user.allianceHelpStats.clicks += 1;
+    }
     if (user.allianceHelpStats.clicks >= HELP_DAILY_MAX) break;
   }
   guild.helpRequests = (guild.helpRequests || []).filter((r) => r.clicks < r.maxClicks);
   return { ok: true, helped, secReduced: helped * HELP_CLICK_SEC };
+}
+
+function tickFortIncome(guild) {
+  if (!guild?.id) return;
+  ensureAllianceGuild(guild);
+  const now = Date.now();
+  const last = guild._fortIncomeLastTick || now;
+  const msPerHour = 60 * 60 * 1000;
+  const hours = Math.floor((now - last) / msPerHour);
+  if (hours < 1) return;
+  guild._fortIncomeLastTick = last + hours * msPerHour;
+  const owned = allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id);
+  const cap = 50000 + (guild.buildings?.treasury || 1) * 15000;
+  for (const fort of owned) {
+    for (const [key, val] of Object.entries(fort.bonus || {})) {
+      if (key === 'combatPct' || key === 'incomePct') continue;
+      if (guild.treasury[key] == null) guild.treasury[key] = 0;
+      guild.treasury[key] = Math.min(cap, (guild.treasury[key] || 0) + Math.round(val * hours));
+    }
+  }
+}
+
+const MAX_CHAT_MESSAGES = 100;
+
+function addChatMessage(guild, userId, text, users) {
+  ensureAllianceGuild(guild);
+  const msg = {
+    id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    userId,
+    userName: users[userId]?.firstName || 'Лорд',
+    text: String(text || '').trim().slice(0, 280),
+    at: Date.now(),
+  };
+  if (!msg.text) return { ok: false, error: 'empty message' };
+  guild.chat = [...(guild.chat || []), msg].slice(-MAX_CHAT_MESSAGES);
+  return { ok: true, message: msg };
+}
+
+function publicChat(guild, users) {
+  return (guild.chat || []).slice(-50).map((m) => ({
+    ...m,
+    userName: users[m.userId]?.firstName || m.userName || 'Лорд',
+  }));
+}
+
+function buildWarLeaderboard(guildsMap) {
+  const entries = [];
+  for (const g of Object.values(guildsMap || {})) {
+    if (!g?.activeWar) continue;
+    const war = g.activeWar;
+    if (Date.now() > war.endsAt) continue;
+    entries.push({
+      warId: war.id,
+      allianceId: g.id,
+      tag: g.tag,
+      name: g.name,
+      points: war.points?.[g.id] || 0,
+      opponentId: war.attackerId === g.id ? war.defenderId : war.attackerId,
+      endsAt: war.endsAt,
+    });
+  }
+  const seen = new Set();
+  return entries.filter((e) => {
+    const key = e.warId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).sort((a, b) => b.points - a.points);
 }
 
 function startFortAttack(guild, fortId, userId) {
@@ -484,7 +581,12 @@ module.exports = {
   spawnAllianceChest,
   claimAllianceChest,
   createHelpRequest,
+  pushHelpRequest,
   clickHelp,
+  tickFortIncome,
+  addChatMessage,
+  publicChat,
+  buildWarLeaderboard,
   startFortAttack,
   applyFortDamage,
   declareWar,
