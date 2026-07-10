@@ -22,6 +22,8 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [walletStatus, setWalletStatus] = useState(null);
   const [rewardClaimStates, setRewardClaimStates] = useState({});
   const [claimingRewardId, setClaimingRewardId] = useState(null);
+  const [connectingProviderId, setConnectingProviderId] = useState(null);
+  const [refreshingBalance, setRefreshingBalance] = useState(false);
   const [providers, setProviders] = useState([]);
 
   const wallet = solana || {};
@@ -50,6 +52,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
 
   const refreshBalance = useCallback(async () => {
     if (!userId) return;
+    setRefreshingBalance(true);
     try {
       if (!wallet.walletAddress) return;
       const data = await api(`/api/solana/balance/${encodeURIComponent(wallet.walletAddress)}?userId=${encodeURIComponent(userId)}`);
@@ -64,13 +67,32 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       }
     } catch (e) {
       setError(e.message);
+    } finally {
+      setRefreshingBalance(false);
     }
   }, [userId, onUserUpdate, wallet.walletAddress]);
 
+  const refreshProviders = useCallback(() => {
+    setProviders(detectWalletProviders());
+  }, []);
+
   useEffect(() => {
     loadConfig();
-    setProviders(detectWalletProviders());
-  }, [loadConfig]);
+    refreshProviders();
+    const delayedCheck = window.setTimeout(refreshProviders, 900);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refreshProviders();
+    };
+    window.addEventListener('focus', refreshProviders);
+    window.addEventListener('pageshow', refreshProviders);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearTimeout(delayedCheck);
+      window.removeEventListener('focus', refreshProviders);
+      window.removeEventListener('pageshow', refreshProviders);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [loadConfig, refreshProviders]);
 
   useEffect(() => {
     if (connected) refreshBalance();
@@ -79,8 +101,9 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const handleConnect = useCallback(async (providerId) => {
     if (!config?.enabled) return;
     setBusy(true);
+    setConnectingProviderId(providerId);
     setError('');
-    setWalletStatus(null);
+    setWalletStatus({ ok: true, pending: true, message: 'Подключение...' });
     try {
       const { provider, publicKey } = await connectWallet(providerId);
       const timestamp = Date.now();
@@ -95,8 +118,11 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       if (verified.user && onUserUpdate) onUserUpdate(verified.user);
       setWalletStatus({ ok: true, message: 'Кошелёк подключён.' });
     } catch (e) {
-      setError(e.message || 'Ошибка подключения кошелька');
+      const message = e.message || 'Ошибка подключения кошелька';
+      setError(message);
+      setWalletStatus({ ok: false, message: 'Ошибка подключения, повторите.' });
     } finally {
+      setConnectingProviderId(null);
       setBusy(false);
     }
   }, [config?.enabled, userId, onUserUpdate]);
@@ -189,6 +215,8 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     walletStatus,
     rewardClaimStates,
     claimingRewardId,
+    connectingProviderId,
+    refreshingBalance,
     wallet,
     connected,
     symbol,

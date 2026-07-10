@@ -696,7 +696,7 @@ function buildResourceRows(resources, income = {}, variant = 'panel') {
     { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
   ];
   if (variant === 'hub') {
-    return rows.filter((r) => ['gold', 'wood', 'stone', 'crystals'].includes(r.id));
+    return rows;
   }
   return rows;
 }
@@ -976,7 +976,7 @@ function ResourceBar({ resources, income, variant = 'panel' }) {
         <button
           key={r.id}
           type="button"
-          className="game-res-chip game-res-chip--info"
+          className={`game-res-chip game-res-chip--info game-res-chip--${r.id}`}
           onClick={() => openInfo({ helpId: `resources.${r.id}` })}
         >
           <span className="game-res-chip__dot" style={{ '--res-color': r.color }} aria-hidden />

@@ -269,6 +269,7 @@ html, body, #root {
 .game-res-bar::-webkit-scrollbar { display: none; }
 .game-res-bar--panel { width: 100%; }
 .game-res-bar--hub { width: 100%; }
+.game-res-bar--hub .game-res-chip--iron { display: none; }
 
 .game-res-chip {
   flex: 0 0 auto;
@@ -9495,4 +9496,242 @@ html, body, #root {
   margin: 0 0 20px;
   opacity: 0.85;
   line-height: 1.5;
+}
+
+/* Mobile-only hub density and safe-area corrections. Desktop values above remain unchanged. */
+@media (max-width: 600px) {
+  html,
+  body,
+  #root,
+  .app {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .content-area {
+    max-width: 100%;
+    padding-bottom: var(--content-pad-bottom);
+  }
+
+  .top-panel {
+    padding-inline: 8px;
+  }
+
+  .top-panel__main-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .top-panel__profile-col,
+  .top-panel__resources {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .castle-hub__top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "profile"
+      "resources"
+      "quests";
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+  }
+
+  .castle-hub__profile-col {
+    width: min(46vw, 178px);
+    min-width: 132px;
+    max-width: 178px;
+  }
+
+  .castle-hub__wallet {
+    top: calc(4px + env(safe-area-inset-top));
+    right: 8px;
+  }
+
+  .castle-hub__resources-wrap {
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+    padding-top: 0;
+  }
+
+  .game-res-bar--hub {
+    width: 100%;
+    max-width: 100%;
+    gap: 4px;
+    padding: 2px 4px 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-padding-inline: 4px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+  }
+
+  .game-res-bar--hub::-webkit-scrollbar {
+    display: none;
+  }
+
+  .game-res-bar--hub .game-res-chip,
+  .game-res-bar--hub .game-res-chip--iron {
+    display: flex;
+    flex: 0 0 auto;
+    min-width: 76px;
+    min-height: 38px;
+    gap: 3px;
+    padding: 4px 6px 4px 4px;
+    border-radius: 8px;
+  }
+
+  .game-res-bar--hub .game-res-chip__dot {
+    width: 5px;
+    height: 5px;
+  }
+
+  .game-res-bar--hub .game-res-chip__icon-wrap {
+    width: 20px;
+    height: 20px;
+  }
+
+  .game-res-bar--hub .game-res-chip__icon-wrap .game-res-chip__icon-img {
+    width: 19px;
+    height: 19px;
+  }
+
+  .game-res-bar--hub .game-res-chip__amount {
+    font-size: 9.5px;
+  }
+
+  .game-res-bar--hub .game-res-chip__max,
+  .game-res-bar--hub .game-res-chip__inc {
+    font-size: 7.5px;
+  }
+
+  .castle-hub__squad-panel {
+    top: calc(124px + env(safe-area-inset-top));
+    right: 8px;
+    width: auto;
+    padding: 5px 6px 6px;
+    border-radius: 10px;
+  }
+
+  .castle-hub__squad-title {
+    margin-bottom: 4px;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .castle-hub__squad-slots {
+    gap: 4px;
+  }
+
+  .hub-squad-card {
+    width: 42px;
+    gap: 2px;
+  }
+
+  .hub-squad-card__frame {
+    width: 38px;
+    height: 38px;
+    padding: 1px;
+  }
+
+  .hub-squad-card__avatar,
+  .hub-squad-card__empty {
+    border-width: 1px;
+  }
+
+  .hub-squad-card__empty {
+    font-size: 17px;
+  }
+
+  .hub-squad-card__lvl {
+    font-size: 8px;
+  }
+
+  .hub-squad-card__status {
+    display: none;
+  }
+
+  .hub-squad-card__placeholder {
+    font-size: 7px;
+  }
+
+  .castle-hub__side-left {
+    left: 8px;
+    top: 54%;
+    gap: 10px;
+    transform: translateY(-34%);
+  }
+
+  .castle-hub__side-btn {
+    width: 70px;
+    gap: 4px;
+  }
+
+  .castle-hub__side-icon-wrap {
+    width: 64px;
+    height: 64px;
+    border-width: 1px;
+    border-radius: 12px;
+  }
+
+  .castle-hub__side-icon-wrap .nav-btn__icon-img {
+    padding: 5px;
+  }
+
+  .castle-hub__side-label {
+    font-size: 10px;
+  }
+
+  .castle-hub__title-block {
+    max-width: min(64vw, 260px);
+    padding-inline: 10px;
+  }
+
+  .bottom-nav {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 360px) {
+  .castle-hub__profile-col {
+    width: 43vw;
+    min-width: 124px;
+  }
+
+  .game-res-bar--hub .game-res-chip,
+  .game-res-bar--hub .game-res-chip--iron {
+    min-width: 72px;
+  }
+
+  .castle-hub__squad-panel {
+    top: calc(120px + env(safe-area-inset-top));
+    right: 6px;
+  }
+
+  .hub-squad-card {
+    width: 38px;
+  }
+
+  .hub-squad-card__frame {
+    width: 34px;
+    height: 34px;
+  }
+
+  .castle-hub__side-btn {
+    width: 62px;
+  }
+
+  .castle-hub__side-icon-wrap {
+    width: 56px;
+    height: 56px;
+  }
 }

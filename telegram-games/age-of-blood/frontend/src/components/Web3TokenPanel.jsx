@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
-import { shortenAddress, explorerTxUrl, explorerAddressUrl, isTelegramWebView, openInExternalBrowser } from '../utils/solanaWallet';
+import {
+  shortenAddress,
+  explorerTxUrl,
+  explorerAddressUrl,
+  isMobileBrowser,
+  isTelegramWebView,
+  openInExternalBrowser,
+  openInPhantom,
+} from '../utils/solanaWallet';
 import { useSolanaWallet } from '../hooks/useSolanaWallet';
 import { HelpButton, InfoTip } from './InfoTooltip';
 import './Web3TokenPanel.css';
@@ -28,6 +36,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     walletStatus,
     rewardClaimStates,
     claimingRewardId,
+    connectingProviderId,
+    refreshingBalance,
     wallet,
     connected,
     symbol,
@@ -98,6 +108,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   const mintDisplay = config.tokenMint || '—';
   const availability = health || config?.availability || null;
   const runtimeUnavailable = config?.runtimeLoaded === false || availability?.runtimeLoaded === false;
+  const mobileBrowser = isMobileBrowser();
+  const telegramWebView = isTelegramWebView();
 
   const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {
     const cat = r.category || 'other';
@@ -171,14 +183,25 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
           {providers.length === 0 ? (
             <>
               <p className="web3-panel__hint">
-                {isTelegramWebView()
-                  ? 'Phantom недоступен внутри Telegram WebView. Откройте игру во внешнем браузере.'
+                {mobileBrowser
+                  ? 'Phantom не найден в этом браузере. Откройте игру внутри Phantom, чтобы подключить кошелёк.'
                   : 'Установите Phantom/Backpack/Solflare и подключите кошелёк.'}
               </p>
-              {isTelegramWebView() && (
+              {mobileBrowser && (
                 <button
                   type="button"
                   className="web3-panel__btn web3-panel__btn--primary"
+                  disabled={busy || runtimeUnavailable}
+                  onClick={() => openInPhantom(window.location.href)}
+                >
+                  Открыть в Phantom
+                </button>
+              )}
+              {telegramWebView && (
+                <button
+                  type="button"
+                  className="web3-panel__btn web3-panel__btn--ghost"
+                  disabled={busy}
                   onClick={() => openInExternalBrowser(window.location.href)}
                 >
                   Открыть во внешнем браузере
@@ -196,7 +219,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                   disabled={busy || runtimeUnavailable}
                   onClick={() => handleConnect(p.id)}
                 >
-                  Подключить {p.label}
+                  {connectingProviderId === p.id ? 'Подключение...' : `Подключить ${p.label}`}
                 </button>
               ))
           )}
@@ -207,7 +230,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <span className="web3-panel__balance-label">Баланс {symbol}</span>
             <span className="web3-panel__balance-val">{wallet.tokenBalanceCached ?? '0'}</span>
             <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={refreshBalance}>
-              ↻ Обновить
+              {refreshingBalance ? 'Обновляем баланс...' : '↻ Обновить'}
             </button>
           </div>
           <div className="web3-panel__wallet-row">

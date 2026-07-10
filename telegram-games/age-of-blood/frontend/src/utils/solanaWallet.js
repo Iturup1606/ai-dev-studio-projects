@@ -27,6 +27,31 @@ export function detectWalletProviders() {
   return WALLET_PROVIDERS.filter((p) => !!getProviderWindow(p.id));
 }
 
+export function isMobileBrowser() {
+  if (typeof window === 'undefined') return false;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(window.navigator?.userAgent || '');
+  const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches;
+  return mobileUa || !!coarsePointer;
+}
+
+export function phantomBrowseUrl(url) {
+  if (typeof window === 'undefined') return '';
+  const target = String(url || window.location.href).split('#')[0];
+  const ref = window.location.origin;
+  return `https://phantom.app/ul/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(ref)}`;
+}
+
+export function openInPhantom(url) {
+  const deeplink = phantomBrowseUrl(url);
+  if (!deeplink) return false;
+  try {
+    window.location.assign(deeplink);
+    return true;
+  } catch {
+    return openInExternalBrowser(deeplink);
+  }
+}
+
 /**
  * Connect wallet extension and return base58 public key.
  */

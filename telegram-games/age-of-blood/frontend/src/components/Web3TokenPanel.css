@@ -376,3 +376,68 @@
   color: #9945ff;
   margin-left: 4px;
 }
+
+@media (max-width: 600px) {
+  .web3-panel {
+    max-width: 100%;
+    margin: 8px 0 14px;
+    padding: 12px 10px;
+    overflow: visible;
+  }
+
+  .web3-panel__wallet-btns {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .web3-panel__wallet-btns .web3-panel__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 11px 12px;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .web3-panel__balance-card {
+    align-items: center;
+  }
+
+  .web3-panel__balance-card .web3-panel__btn {
+    min-height: 44px;
+    margin-left: auto;
+  }
+
+  .web3-panel__wallet-addr {
+    overflow-wrap: anywhere;
+  }
+
+  .web3-panel__reward {
+    min-width: 0;
+  }
+
+  .web3-panel__reward-action .web3-panel__btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .web3-panel__reward {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .web3-panel__reward-action {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .web3-panel__reward-action .web3-panel__btn {
+    width: 100%;
+  }
+}
