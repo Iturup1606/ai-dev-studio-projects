@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
+import { audioManager } from '../audio/AudioManager';
 import {
   buildWalletLinkMessage,
   connectWallet,
@@ -222,6 +223,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
           signature: data.signature || null,
         },
       }));
+      audioManager.playSfx('claim');
       return data;
     } catch (e) {
       if (e?.meta?.solana && onUserUpdate) {
@@ -251,6 +253,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       setClaimStatus(data);
       if (data.user && onUserUpdate) onUserUpdate(data.user);
       await refreshBalance();
+      audioManager.playSfx('claim');
     } catch (e) {
       if (e?.meta) setClaimStatus(e.meta);
       setError(e.message);

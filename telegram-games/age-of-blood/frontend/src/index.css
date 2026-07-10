@@ -10018,6 +10018,142 @@ html, body, #root {
   }
 }
 
+/* Audio controls: independent of the hub layout and safe above mobile navigation. */
+.audio-settings {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.app--in-battle .audio-settings {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.audio-settings__button,
+.audio-settings__close {
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(231, 196, 116, 0.72);
+  color: #ffe8a9;
+  background: rgba(12, 15, 25, 0.9);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.42), inset 0 0 12px rgba(190, 139, 57, 0.12);
+  cursor: pointer;
+}
+
+.audio-settings__button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font: 700 22px/1 Cinzel, serif;
+  backdrop-filter: blur(8px);
+}
+
+.audio-settings__button:hover {
+  border-color: #ffe082;
+  background: rgba(29, 31, 45, 0.96);
+}
+
+.audio-settings__button i {
+  position: absolute;
+  width: 24px;
+  height: 2px;
+  background: #e36b62;
+  transform: rotate(-42deg);
+  box-shadow: 0 0 4px rgba(227, 107, 98, 0.6);
+}
+
+.audio-settings__panel {
+  width: min(286px, calc(100vw - 28px));
+  padding: 14px;
+  border: 1px solid rgba(210, 174, 94, 0.68);
+  border-radius: 8px;
+  color: #f4ead4;
+  background: rgba(10, 13, 22, 0.96);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56), inset 0 0 24px rgba(98, 113, 153, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+.audio-settings__head,
+.audio-settings__toggle,
+.audio-settings__range {
+  display: grid;
+  align-items: center;
+}
+
+.audio-settings__head {
+  grid-template-columns: 1fr auto;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(220, 188, 112, 0.22);
+  color: #f5d47d;
+  font-size: 14px;
+}
+
+.audio-settings__close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 20px;
+}
+
+.audio-settings__toggle {
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.audio-settings__toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: #d5aa4f;
+}
+
+.audio-settings__range {
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  padding: 7px 0 11px;
+  color: #bfc6d8;
+  font-size: 11px;
+}
+
+.audio-settings__range output {
+  color: #e8c66e;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-settings__range input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #d5aa4f;
+}
+
+@media (min-width: 1024px) {
+  .audio-settings {
+    right: max(22px, calc((100vw - 1540px) / 2 + 18px));
+    bottom: 22px;
+  }
+}
+
+@media (max-width: 480px) {
+  .audio-settings {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .audio-settings__button {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+  }
+}
+
 @media (min-width: 1024px) and (max-width: 1439px) {
   .castle-hub__layout {
     --hub-side: clamp(210px, 17vw, 248px);

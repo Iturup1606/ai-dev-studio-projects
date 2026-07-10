@@ -28,6 +28,8 @@ import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGear
 import { SHOP_PACKAGES } from './data/shopPackages';
 import { assetUrl, toWebp, uiAsset, buildingAsset, materialAsset, amuletAsset } from './utils/imageAssets';
 import { TAB_ICONS } from './constants/tabIcons';
+import { audioManager } from './audio/AudioManager';
+import AudioSettings from './components/AudioSettings';
 
 const LEGACY_SQUAD_KEY = 'eradon_squad';
 function squadStorageKey(userId) {
@@ -5685,6 +5687,7 @@ function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
       onUserUpdate(data.user);
       setOpenedChestImg(chestImg || CHEST_ICON_PATHS[chestId] || null);
       setOpenResult(data);
+      audioManager.playSfx('chest');
     } catch (e) { onError(e); }
     setOpeningId(null);
     setBusy(false);
@@ -6174,6 +6177,42 @@ function App() {
   const [battleMode,      setBattleMode]       = useState('monsters');
   const [towerResult,     setTowerResult]      = useState(null);
   const [towerFightError, setTowerFightError]  = useState(null);
+  const audioOutcomeRef = useRef('');
+  const audioErrorRef = useRef('');
+
+  useEffect(() => {
+    const fighting = Boolean(battleResult || wavesResult || towerResult || mapBattleResult || territoryBattleResult);
+    let musicScene = 'main';
+    if (fighting) musicScene = battleMode === 'pvp' ? 'arena' : 'battle';
+    else if (activeTab === 'battle' && battleMode === 'world') musicScene = 'world';
+    else if (activeTab === 'battle' && battleMode === 'tower') musicScene = 'tower';
+    else if (activeTab === 'battle') musicScene = battleMode === 'pvp' ? 'arena' : 'battle';
+    else if (activeTab === 'mines') musicScene = 'world';
+    audioManager.setScene(musicScene);
+  }, [activeTab, battleMode, battleResult, wavesResult, towerResult, mapBattleResult, territoryBattleResult]);
+
+  useEffect(() => {
+    const result = battleResult || towerResult?.result || mapBattleResult || territoryBattleResult || wavesResult?.result;
+    if (!result) {
+      audioOutcomeRef.current = '';
+      return;
+    }
+    const signature = `${result.winner || ''}:${result.battleId || result.id || ''}:${opponentName || ''}`;
+    if (signature === audioOutcomeRef.current) return;
+    audioOutcomeRef.current = signature;
+    audioManager.playSfx(result.winner === 'A' ? 'victory' : 'defeat');
+  }, [battleResult, towerResult, mapBattleResult, territoryBattleResult, wavesResult, opponentName]);
+
+  useEffect(() => {
+    const message = typeof error === 'string' ? error : error?.message;
+    if (!message) {
+      audioErrorRef.current = '';
+      return;
+    }
+    if (message === audioErrorRef.current) return;
+    audioErrorRef.current = message;
+    audioManager.playSfx('error', { volumeScale: 0.72 });
+  }, [error]);
   // ---------- Витрина замка ----------
   const [displaySlots, setDisplaySlots] = useState({});
   const [expedition, setExpedition] = useState({ active: false, readyAt: null, ready: false });
@@ -6515,6 +6554,7 @@ function App() {
       .then((data) => {
         setUser(data.user);
         setExpedition({ active: false, readyAt: null, ready: false });
+        audioManager.playSfx('reward');
       })
       .catch(reportError);
   }
@@ -6576,6 +6616,7 @@ function App() {
       const data = await api('/api/quests/claim', { userId, questId });
       setUser(data.user);
       setError('');
+      audioManager.playSfx('reward');
     } catch (e) {
       const msg = normalizeAppError(e);
       if (msg.toLowerCase().includes('награда уже получена')) {
@@ -6629,6 +6670,7 @@ function App() {
     try {
       const data = await api('/api/hero/levelup', { userId, heroUid });
       setUser(data.user);
+      audioManager.playSfx('levelUp');
     } catch (e) { setError(normalizeAppError(e)); }
   }
 
@@ -6684,6 +6726,7 @@ function App() {
     if (!battleTeam.length) { setError('Собери боевой отряд во вкладке «Герои»'); return; }
     if (!battleId) { setError('Подождите загрузку противника и попробуйте снова'); return; }
     setFightBusy(true);
+    audioManager.playSfx('battleStart');
     try {
       const data = await api('/api/battle/pve', { userId, focusTargetName, floor, battleId });
       setUser(data.user);
@@ -6706,6 +6749,7 @@ function App() {
     if (!battleTeam.length) { setError('Собери боевой отряд во вкладке «Герои»'); return; }
     if (!pvpSessionId) { setError('Подождите загрузку соперника и попробуйте снова'); return; }
     setFightBusy(true);
+    audioManager.playSfx('battleStart');
     try {
       const data = await api('/api/battle/pvp', { userId, pvpSessionId });
       setUser(data.user);
@@ -6742,6 +6786,7 @@ function App() {
       const data = await withUserRetry(() => api('/api/daily/claim', { userId }));
       setUser(data.user);
       setShowDaily(false);
+      audioManager.playSfx('reward');
     } catch (e) { setError(normalizeAppError(e)); }
     finally { setDailyClaimBusy(false); }
   }
@@ -6816,6 +6861,7 @@ function App() {
     if (!battleTeam.length) { setError('Собери боевой отряд во вкладке «Герои»'); return; }
 
     setMapContext({ worldIdx, stageIdx });
+    audioManager.playSfx('battleStart');
     try {
       const preview = await api('/api/battle/pve-preview', { userId, worldIdx, stageIdx });
       const data = await api('/api/battle/pve', { userId, worldIdx, stageIdx, battleId: preview.battleId });
@@ -6850,6 +6896,7 @@ function App() {
     if (!battleId) { setError('Подождите загрузку противника и попробуйте снова'); return; }
     setTowerFightError(null);
     setFightBusy(true);
+    audioManager.playSfx('battleStart');
     try {
       const data = await api('/api/tower/fight', { userId, floor, focusTargetName, battleId });
       setUser(data.user);
@@ -6875,6 +6922,7 @@ function App() {
     if (!battleTeam.length) { setError('Собери боевой отряд во вкладке «Герои»'); return; }
     setTerritoryAttackBusy(true);
     setError('');
+    audioManager.playSfx('battleStart');
     try {
       const data = await api('/api/territory/attack', { userId, slotKey, resType, slotIndex });
       setUser(data.user);
@@ -7392,6 +7440,7 @@ function App() {
 
   return (
     <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
+      <AudioSettings />
       <div
         className={`scene-bg scene-${sceneKey} ${activeTab === 'home' ? 'scene-bg--hidden' : ''}`}
         style={activeTab === 'home' ? undefined : sceneBackgroundStyle(sceneKey)}
