@@ -17,6 +17,53 @@ const { getSolanaConfig, getSolanaProductionReadiness } = require('./solana-conf
 
 let treasuryKeypair = null;
 
+function normalizeTreasurySecret(raw) {
+  let value = String(raw || '').trim();
+  if (!value) return '';
+
+  if (value.startsWith('"') && value.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(value);
+      if (typeof parsed === 'string') value = parsed.trim();
+    } catch {
+      value = value.slice(1, -1).trim();
+    }
+  } else if (value.startsWith("'") && value.endsWith("'")) {
+    value = value.slice(1, -1).trim();
+  }
+  return value.replace(/\\n/g, '').trim();
+}
+
+function decodeTreasurySecret(raw) {
+  const value = normalizeTreasurySecret(raw);
+  if (!value) throw new Error('treasury secret is empty');
+
+  if (value.startsWith('[')) {
+    const bytes = Uint8Array.from(JSON.parse(value));
+    if (bytes.length !== 64) throw new Error('treasury secret must contain 64 bytes');
+    return bytes;
+  }
+
+  if (/^\d+(?:\s*,\s*\d+){63}$/.test(value)) {
+    const bytes = Uint8Array.from(value.split(',').map((part) => Number(part.trim())));
+    if (bytes.length === 64) return bytes;
+  }
+
+  try {
+    const bytes = bs58.decode(value);
+    if (bytes.length === 64) return bytes;
+  } catch {
+    // Try base64 below.
+  }
+
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    const bytes = Uint8Array.from(Buffer.from(value, 'base64'));
+    if (bytes.length === 64) return bytes;
+  }
+
+  throw new Error('unsupported treasury secret encoding or invalid key length');
+}
+
 function getConnection() {
   const cfg = getSolanaConfig();
   return new Connection(cfg.rpcUrl, 'confirmed');
@@ -27,11 +74,7 @@ function getTreasuryKeypair() {
   if (!cfg.treasurySecret) return null;
   if (treasuryKeypair) return treasuryKeypair;
   try {
-    if (cfg.treasurySecret.startsWith('[')) {
-      treasuryKeypair = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(cfg.treasurySecret)));
-    } else {
-      treasuryKeypair = Keypair.fromSecretKey(bs58.decode(cfg.treasurySecret));
-    }
+    treasuryKeypair = Keypair.fromSecretKey(decodeTreasurySecret(cfg.treasurySecret));
     return treasuryKeypair;
   } catch (e) {
     console.error('⚠️  Invalid SOLANA_TREASURY_SECRET_KEY:', e.message);
@@ -300,4 +343,5 @@ module.exports = {
   rawToUiAmount,
   uiToRawAmount,
   getTreasuryKeypair,
+  decodeTreasurySecret,
 };

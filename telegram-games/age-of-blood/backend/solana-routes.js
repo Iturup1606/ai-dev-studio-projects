@@ -74,6 +74,7 @@ function registerSolanaRoutes(app, deps) {
           tokenMint: null,
           symbol: cfg.tokenSymbol,
           decimals: cfg.tokenDecimals,
+          runtimeReady: true,
           treasuryReady: false,
           error: 'SOLANA_TOKEN_MINT не задан на сервере',
           hint: 'Локально: скопируйте .env.example в backend/.env и перезапустите backend',
@@ -85,6 +86,7 @@ function registerSolanaRoutes(app, deps) {
       const payload = {
         ok: cfg.enabled,
         configured: true,
+        runtimeReady: true,
         payoutsEnabled: cfg.payoutsEnabled,
         network: cfg.network,
         rpc: cfg.rpcUrl,
@@ -104,6 +106,7 @@ function registerSolanaRoutes(app, deps) {
     } catch (e) {
       return res.status(200).json({
         ok: false,
+        runtimeReady: true,
         network: 'devnet',
         rpc: process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com',
         tokenMint: process.env.SOLANA_TOKEN_MINT || null,

@@ -537,6 +537,34 @@ describe('solana config', () => {
   });
 });
 
+describe('solana runtime dependencies', () => {
+  it('loads CommonJS Solana modules', () => {
+    assert.equal(typeof require('@solana/web3.js').Connection, 'function');
+    assert.equal(typeof require('@solana/spl-token').getAccount, 'function');
+    assert.equal(typeof require('bs58').decode, 'function');
+  });
+
+  it('decodes existing treasury secret formats without exposing the key', () => {
+    const { Keypair } = require('@solana/web3.js');
+    const bs58 = require('bs58');
+    const { decodeTreasurySecret } = require('../solana-service');
+    const secret = Keypair.generate().secretKey;
+    const json = JSON.stringify(Array.from(secret));
+    const formats = [
+      json,
+      JSON.stringify(json),
+      Array.from(secret).join(','),
+      bs58.encode(secret),
+      Buffer.from(secret).toString('base64'),
+    ];
+
+    for (const value of formats) {
+      assert.deepEqual(Buffer.from(decodeTreasurySecret(value)), Buffer.from(secret));
+    }
+    assert.throws(() => decodeTreasurySecret('not-a-valid-key'));
+  });
+});
+
 describe('economy features', () => {
   const {
     migrateMaterialKeys,
