@@ -20,6 +20,8 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [error, setError] = useState('');
   const [claimStatus, setClaimStatus] = useState(null);
   const [walletStatus, setWalletStatus] = useState(null);
+  const [rewardClaimStates, setRewardClaimStates] = useState({});
+  const [claimingRewardId, setClaimingRewardId] = useState(null);
   const [providers, setProviders] = useState([]);
 
   const wallet = solana || {};
@@ -121,16 +123,42 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const handleClaim = useCallback(async (rewardId) => {
     setBusy(true);
     setError('');
+    setClaimingRewardId(rewardId);
+    setRewardClaimStates((prev) => ({
+      ...prev,
+      [rewardId]: { status: 'loading', message: 'Отправляем...' },
+    }));
     try {
-      const data = await api('/api/token/claim', { userId, rewardId });
+      const data = await api('/api/solana/rewards/claim', { userId, rewardId });
       if (data.user && onUserUpdate) onUserUpdate(data.user);
       await refreshBalance();
+      setRewardClaimStates((prev) => ({
+        ...prev,
+        [rewardId]: {
+          status: 'success',
+          message: `Получено +${data.amount} ${data.solana?.tokenSymbol || symbol}`,
+          signature: data.signature || null,
+        },
+      }));
+      return data;
     } catch (e) {
-      setError(e.message);
+      if (e?.meta?.solana && onUserUpdate) {
+        onUserUpdate((prev) => (prev ? { ...prev, solana: e.meta.solana } : prev));
+      }
+      setRewardClaimStates((prev) => ({
+        ...prev,
+        [rewardId]: {
+          status: 'error',
+          message: e.message || 'Не удалось получить награду',
+          code: e.code || e?.meta?.code || null,
+        },
+      }));
+      return null;
     } finally {
+      setClaimingRewardId(null);
       setBusy(false);
     }
-  }, [userId, onUserUpdate, refreshBalance]);
+  }, [userId, onUserUpdate, refreshBalance, symbol]);
 
   const handleDailyClaim = useCallback(async () => {
     setBusy(true);
@@ -159,6 +187,8 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     providers,
     claimStatus,
     walletStatus,
+    rewardClaimStates,
+    claimingRewardId,
     wallet,
     connected,
     symbol,

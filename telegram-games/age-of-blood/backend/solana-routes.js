@@ -20,8 +20,9 @@ const {
   evaluateClaimEligibility,
   recordSuccessfulClaim,
   publicSolanaState,
+  totalClaimedToday,
 } = require('./token-economy');
-const { buildClaimIdempotencyKey, verifyRewardEvent } = require('./token-events');
+const { buildClaimIdempotencyKey, verifyRewardEvent, commitRewardEvent } = require('./token-events');
 
 const AUTH_TTL_MS = 10 * 60 * 1000;
 const WALLET_LINK_MAX_SKEW_MS = 10 * 60 * 1000;
@@ -40,6 +41,27 @@ function msUntilNextUtcDay() {
   const next = new Date(now);
   next.setUTCHours(24, 0, 0, 0);
   return Math.max(1000, next.getTime() - now.getTime());
+}
+
+function shortWallet(address) {
+  const value = String(address || '');
+  return value.length > 12 ? `${value.slice(0, 6)}...${value.slice(-4)}` : value || null;
+}
+
+function logRewardClaim(stage, details = {}) {
+  const safe = {
+    stage,
+    rewardId: details.rewardId || null,
+    userId: details.userId || null,
+    walletAddress: shortWallet(details.walletAddress),
+    eligibility: details.eligibility ?? null,
+    alreadyClaimed: !!details.alreadyClaimed,
+    dailyCap: details.dailyCap ?? SOLANA_DAILY_CLAIM_CAP,
+    dailyClaimed: details.dailyClaimed ?? null,
+    signature: details.signature || null,
+    errorCode: details.errorCode || null,
+  };
+  console.info('[reward-claim]', JSON.stringify(safe));
 }
 
 function registerSolanaRoutes(app, deps) {
@@ -350,51 +372,116 @@ function registerSolanaRoutes(app, deps) {
     });
   });
 
-  app.post('/api/token/claim', async (req, res) => {
-    const { userId, rewardId, battleId, floor, bossAttackId } = req.body;
+  async function handleTokenRewardClaim(req, res) {
+    const userId = getAuthUserId(req);
+    const { rewardId, battleId, floor, bossAttackId } = req.body || {};
     if (!userId || !rewardId) {
-      return res.status(400).json({ error: 'userId and rewardId required' });
+      return res.status(400).json({ error: 'userId and rewardId required', code: 'INVALID_REWARD_REQUEST' });
     }
 
     const user = getUser(userId, res);
     if (!user) return undefined;
+    const sol = ensureSolanaUser(user);
+    logRewardClaim('attempt', {
+      rewardId,
+      userId,
+      walletAddress: sol.walletAddress,
+      dailyClaimed: totalClaimedToday(user),
+    });
 
     if (antiCheat) {
       const lock = antiCheat.assertActionAllowed(user, 'tokenClaim');
-      if (!lock.ok) return res.status(403).json(lock);
+      if (!lock.ok) {
+        logRewardClaim('rejected', {
+          rewardId, userId, walletAddress: sol.walletAddress, eligibility: false, errorCode: lock.code,
+        });
+        return res.status(403).json(lock);
+      }
     }
 
     const eligibility = evaluateClaimEligibility(user, rewardId);
     if (!eligibility.ok) {
-      return res.status(400).json({ error: eligibility.error });
+      logRewardClaim('ineligible', {
+        rewardId,
+        userId,
+        walletAddress: sol.walletAddress,
+        eligibility: false,
+        alreadyClaimed: eligibility.code === 'ALREADY_CLAIMED',
+        dailyClaimed: totalClaimedToday(user),
+        errorCode: eligibility.code || 'REWARD_NOT_ELIGIBLE',
+      });
+      return res.status(400).json({
+        error: eligibility.error,
+        code: eligibility.code || 'REWARD_NOT_ELIGIBLE',
+        rewardId,
+        solana: publicSolanaState(user),
+      });
     }
 
     const eventContext = { battleId, floor, bossAttackId };
     const eventCheck = verifyRewardEvent(user, rewardId, eventContext);
     if (!eventCheck.ok) {
-      return res.status(400).json({ error: eventCheck.error });
+      logRewardClaim('event_ineligible', {
+        rewardId,
+        userId,
+        walletAddress: sol.walletAddress,
+        eligibility: false,
+        dailyClaimed: totalClaimedToday(user),
+        errorCode: eventCheck.code || 'REWARD_EVENT_REQUIRED',
+      });
+      return res.status(400).json({
+        error: eventCheck.error,
+        code: eventCheck.code || 'REWARD_EVENT_REQUIRED',
+        rewardId,
+        solana: publicSolanaState(user),
+      });
     }
 
     const claimId = buildClaimIdempotencyKey(rewardId, user, {
       ...eventContext,
       eventId: eventCheck.eventId,
+      floor: eventCheck.floor ?? floor,
     });
+
+    if (!sol.pendingClaims) sol.pendingClaims = {};
+    const previous = sol.pendingClaims[claimId];
+    if (previous?.status === 'confirmed') {
+      logRewardClaim('duplicate', {
+        rewardId, userId, walletAddress: sol.walletAddress, eligibility: false, alreadyClaimed: true,
+        dailyClaimed: totalClaimedToday(user), errorCode: 'ALREADY_CLAIMED',
+      });
+      return res.status(409).json({ error: 'Награда уже получена', code: 'ALREADY_CLAIMED', rewardId });
+    }
+    const reservationFresh = previous?.status === 'pending' && Date.now() - (previous.at || 0) < 120_000;
+    if (reservationFresh) {
+      return res.status(409).json({ error: 'Награда уже отправляется', code: 'CLAIM_IN_PROGRESS', rewardId });
+    }
+    if (previous?.status === 'failed' || previous?.status === 'pending') {
+      antiCheat?.releaseClaim(user, 'token_claim', claimId);
+    }
 
     if (antiCheat) {
       const dup = antiCheat.assertNotClaimed(user, 'token_claim', claimId);
-      if (!dup.ok) return res.status(400).json(dup);
+      if (!dup.ok) {
+        logRewardClaim('duplicate', {
+          rewardId, userId, walletAddress: sol.walletAddress, eligibility: false, alreadyClaimed: true,
+          dailyClaimed: totalClaimedToday(user), errorCode: dup.code || 'ALREADY_CLAIMED',
+        });
+        return res.status(409).json({ ...dup, rewardId });
+      }
     }
 
-    const sol = ensureSolanaUser(user);
     const { amount, def } = eligibility;
     const cfg = getSolanaConfig();
 
-    // Reserve claim BEFORE on-chain transfer (prevents treasury drain on retry)
-    if (!sol.pendingClaims) sol.pendingClaims = {};
-    if (sol.pendingClaims[claimId]?.status === 'confirmed') {
-      return res.status(400).json({ error: 'Награда уже получена' });
-    }
-    sol.pendingClaims[claimId] = { status: 'pending', rewardId, amount, at: Date.now() };
+    // Persist the reservation before the transfer so concurrent serverless calls cannot pay twice.
+    sol.pendingClaims[claimId] = {
+      status: 'pending',
+      rewardId,
+      amount,
+      eventId: eventCheck.eventId || null,
+      at: Date.now(),
+    };
 
     if (antiCheat) {
       antiCheat.recordClaim(user, 'token_claim', claimId, {
@@ -403,14 +490,30 @@ function registerSolanaRoutes(app, deps) {
         status: 'pending',
       });
     }
-    saveDataToDisk();
+    try {
+      await saveDataToDisk(userId);
+    } catch (e) {
+      delete sol.pendingClaims[claimId];
+      antiCheat?.releaseClaim(user, 'token_claim', claimId);
+      logRewardClaim('reservation_failed', {
+        rewardId, userId, walletAddress: sol.walletAddress, eligibility: true, errorCode: e.code || 'STORAGE_ERROR',
+      });
+      return res.status(503).json({ error: 'Не удалось сохранить заявку на награду. Повторите ещё раз.', code: e.code || 'STORAGE_ERROR' });
+    }
 
     const transfer = await transferTokensToWallet(sol.walletAddress, amount);
     if (!transfer.ok) {
       sol.pendingClaims[claimId] = { status: 'failed', rewardId, at: Date.now(), error: transfer.error };
-      saveDataToDisk();
+      antiCheat?.releaseClaim(user, 'token_claim', claimId);
+      await saveDataToDisk(userId);
+      logRewardClaim('transfer_failed', {
+        rewardId, userId, walletAddress: sol.walletAddress, eligibility: true,
+        dailyClaimed: totalClaimedToday(user), errorCode: 'TRANSFER_FAILED',
+      });
       return res.status(502).json({
         error: transfer.error || 'Не удалось отправить токены',
+        code: 'TRANSFER_FAILED',
+        rewardId,
         hint: cfg.isMainnet
           ? 'Проверьте treasury, SOL для комиссий и SOLANA_MAINNET_ENABLED=1'
           : 'Проверьте treasury wallet и devnet SOL для комиссий',
@@ -420,6 +523,7 @@ function registerSolanaRoutes(app, deps) {
     let entry;
     try {
       entry = recordSuccessfulClaim(user, rewardId, amount, transfer.signature);
+      const eventCommit = commitRewardEvent(user, rewardId, eventCheck, transfer.signature);
       sol.pendingClaims[claimId] = {
         status: 'confirmed',
         rewardId,
@@ -427,6 +531,15 @@ function registerSolanaRoutes(app, deps) {
         signature: transfer.signature,
         at: Date.now(),
       };
+      antiCheat?.recordClaim(user, 'token_claim', claimId, {
+        rewardId,
+        amount,
+        status: 'confirmed',
+        transactionId: transfer.signature,
+      });
+      if (!eventCommit.ok) {
+        console.warn('[reward-claim] event commit warning', eventCommit.code || 'REWARD_EVENT_COMMIT_FAILED');
+      }
     } catch (err) {
       sol.pendingClaims[claimId] = {
         status: 'record_failed',
@@ -435,7 +548,11 @@ function registerSolanaRoutes(app, deps) {
         error: err.message,
         at: Date.now(),
       };
-      saveDataToDisk();
+      await saveDataToDisk(userId);
+      logRewardClaim('record_failed', {
+        rewardId, userId, walletAddress: sol.walletAddress, eligibility: true,
+        signature: transfer.signature, errorCode: 'CLAIM_RECORD_FAILED',
+      });
       return res.status(500).json({
         error: 'Токены отправлены, но запись награды не удалась — обратитесь в поддержку',
         signature: transfer.signature,
@@ -453,7 +570,16 @@ function registerSolanaRoutes(app, deps) {
       sol.lastTokenSyncAt = Date.now();
     }
 
-    saveDataToDisk();
+    await saveDataToDisk(userId);
+    const solanaState = publicSolanaState(user);
+    logRewardClaim('confirmed', {
+      rewardId,
+      userId,
+      walletAddress: sol.walletAddress,
+      eligibility: true,
+      dailyClaimed: totalClaimedToday(user),
+      signature: transfer.signature,
+    });
     return res.json({
       ok: true,
       rewardId,
@@ -463,9 +589,13 @@ function registerSolanaRoutes(app, deps) {
       historyEntry: entry,
       balance: sol.tokenBalanceCached,
       user: publicState(user),
-      solana: publicSolanaState(user),
+      solana: solanaState,
+      reward: solanaState.rewards.find((reward) => reward.id === rewardId) || null,
     });
-  });
+  }
+
+  app.post('/api/token/claim', handleTokenRewardClaim);
+  app.post('/api/solana/rewards/claim', handleTokenRewardClaim);
 
   app.post('/api/solana/claim', async (req, res) => {
     const userId = getAuthUserId(req);

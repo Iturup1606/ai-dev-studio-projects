@@ -5,6 +5,15 @@ import { useSolanaWallet } from '../hooks/useSolanaWallet';
 import { HelpButton, InfoTip } from './InfoTooltip';
 import './Web3TokenPanel.css';
 
+function formatRewardWait(nextClaimAt, now) {
+  const remaining = Math.max(0, Number(nextClaimAt || 0) - now);
+  if (!remaining) return null;
+  const totalMinutes = Math.ceil(remaining / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours} ч ${minutes} мин` : `${minutes} мин`;
+}
+
 /**
  * Web3 / SPL-token block in player profile.
  */
@@ -17,6 +26,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     error,
     claimStatus,
     walletStatus,
+    rewardClaimStates,
+    claimingRewardId,
     wallet,
     connected,
     symbol,
@@ -31,6 +42,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
 
   const [history, setHistory] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [clockNow, setClockNow] = useState(Date.now());
 
   const loadHistory = useCallback(async () => {
     try {
@@ -44,6 +56,11 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   useEffect(() => {
     if (showHistory && !history) loadHistory();
   }, [showHistory, history, loadHistory]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   if (loading) {
     return (
@@ -254,7 +271,24 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <div key={cat} className="web3-panel__reward-group">
               <p className="web3-panel__reward-group-title">{categoryLabels[cat] || cat}</p>
               <ul className="web3-panel__reward-list">
-                {items.map((r) => (
+                {items.map((r) => {
+                  const claimState = rewardClaimStates[r.id] || null;
+                  const sending = claimState?.status === 'loading';
+                  const received = claimState?.status === 'success' || r.status === 'claimed' || r.alreadyClaimed;
+                  const waitText = formatRewardWait(r.nextClaimAt, clockNow);
+                  const disabled = busy
+                    || runtimeUnavailable
+                    || !r.claimable
+                    || received
+                    || claimingRewardId !== null;
+                  const buttonText = sending
+                    ? 'Отправляем...'
+                    : received
+                      ? 'Получено'
+                      : r.claimable
+                        ? 'Claim'
+                        : 'Недоступно';
+                  return (
                   <li key={r.id} className={`web3-panel__reward${r.claimable ? ' web3-panel__reward--ready' : ''}`}>
                     <div className="web3-panel__reward-info">
                       <strong>{r.title}</strong>
@@ -262,20 +296,41 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                       {!r.claimable && r.reason && (
                         <span className="web3-panel__reward-reason">{r.reason}</span>
                       )}
+                      {waitText && (
+                        <span className="web3-panel__reward-wait">Следующее получение через {waitText}</span>
+                      )}
+                      {claimState?.message && claimState.status !== 'loading' && (
+                        <span
+                          className={claimState.status === 'success'
+                            ? 'web3-panel__reward-result web3-panel__reward-result--success'
+                            : 'web3-panel__reward-result web3-panel__reward-result--error'}
+                          role={claimState.status === 'error' ? 'alert' : 'status'}
+                        >
+                          {claimState.message}
+                        </span>
+                      )}
                     </div>
                     <div className="web3-panel__reward-action">
                       <span className="web3-panel__reward-amount">+{r.amount} {symbol}</span>
                       <button
                         type="button"
                         className="web3-panel__btn web3-panel__btn--claim"
-                        disabled={busy || !r.claimable}
-                        onClick={() => handleClaim(r.id)}
+                        disabled={disabled}
+                        aria-busy={sending}
+                        onClick={async () => {
+                          const data = await handleClaim(r.id);
+                          if (data) {
+                            setHistory(null);
+                            if (showHistory) loadHistory();
+                          }
+                        }}
                       >
-                        {(r.once || r.perSeason) && r.claimedCount > 0 ? 'Получено' : 'Claim'}
+                        {buttonText}
                       </button>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           ))}

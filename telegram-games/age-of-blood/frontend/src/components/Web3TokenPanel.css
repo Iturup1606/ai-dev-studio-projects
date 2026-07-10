@@ -318,12 +318,34 @@
   color: #e8b040;
 }
 
+.web3-panel__reward-wait {
+  font-size: 10px;
+  color: #9aa3ad;
+}
+
+.web3-panel__reward-result {
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.web3-panel__reward-result--success {
+  color: #6fcf97;
+}
+
+.web3-panel__reward-result--error {
+  color: #ff8f8f;
+}
+
 .web3-panel__reward-action {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.web3-panel__reward-action .web3-panel__btn {
+  min-width: 104px;
 }
 
 .web3-panel__reward-amount {

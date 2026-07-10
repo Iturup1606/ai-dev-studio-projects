@@ -8,7 +8,7 @@ const { rateLimitMiddleware } = require('./rate-limiter');
 const { ensureGameSecurity, logSuspiciousEvent, extractRequestMeta } = require('./suspicious-log');
 const { ensureSecurityProfile, setSoftLock, isSoftLocked } = require('./security-profile');
 const { applyResourceChange, chargeResources, snapshotResources } = require('./resource-ledger');
-const { makeRequestId, assertNotClaimed, recordClaim, wasClaimed } = require('./idempotency');
+const { makeRequestId, assertNotClaimed, recordClaim, releaseClaim, wasClaimed } = require('./idempotency');
 const { runAntiAbuseChecks, assertActionAllowed } = require('./anti-abuse');
 const {
   createPveBattleSession,
@@ -137,6 +137,7 @@ function registerAntiCheat(app, deps) {
     makeRequestId,
     assertNotClaimed,
     recordClaim,
+    releaseClaim,
     wasClaimed,
     runAntiAbuseChecks: (user, action, req, meta) => runAntiAbuseChecks(deps, user, action, req, meta),
     assertActionAllowed,

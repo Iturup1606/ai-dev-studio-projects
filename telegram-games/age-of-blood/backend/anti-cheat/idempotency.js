@@ -57,10 +57,19 @@ function wasClaimed(user, type, id) {
   return !!s.claims[claimKey(type, id)];
 }
 
+function releaseClaim(user, type, id) {
+  const s = ensureSecurityProfile(user);
+  const key = claimKey(type, id);
+  if (!s.claims[key]) return false;
+  delete s.claims[key];
+  return true;
+}
+
 module.exports = {
   makeRequestId,
   claimKey,
   assertNotClaimed,
   recordClaim,
+  releaseClaim,
   wasClaimed,
 };

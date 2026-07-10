@@ -25,6 +25,7 @@ const DEFAULT_LIMITS = {
   '/api/battle/pvp': { windowMs: 60_000, max: 20 },
   '/api/tower/fight': { windowMs: 60_000, max: 30 },
   '/api/token/claim': { windowMs: 60_000, max: 5 },
+  '/api/solana/rewards/claim': { windowMs: 60_000, max: 5 },
   '/api/reward/claim': { windowMs: 60_000, max: 10 },
   '/api/daily/claim': { windowMs: 60_000, max: 3 },
   '/api/rank/claim': { windowMs: 60_000, max: 10 },

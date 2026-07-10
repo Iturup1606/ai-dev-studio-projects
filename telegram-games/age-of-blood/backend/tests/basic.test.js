@@ -6,8 +6,20 @@ const assert = require('node:assert/strict');
 
 const { validateTelegramInitData } = require('../auth/telegram');
 const { signSession, verifySession } = require('../auth/session');
-const { buildClaimIdempotencyKey, verifyRewardEvent, defaultMapProgress } = require('../token-events');
-const { recordSuccessfulClaim, ensureSolanaUser } = require('../token-economy');
+const {
+  buildClaimIdempotencyKey,
+  verifyRewardEvent,
+  commitRewardEvent,
+  recordTokenEvent,
+  defaultMapProgress,
+} = require('../token-events');
+const {
+  recordSuccessfulClaim,
+  ensureSolanaUser,
+  evaluateClaimEligibility,
+  publicTokenRewards,
+  totalClaimedToday,
+} = require('../token-economy');
 
 describe('telegram initData validation', () => {
   it('rejects empty initData', () => {
@@ -320,6 +332,23 @@ describe('map progress', () => {
 });
 
 describe('reward event verification', () => {
+  function rewardUser(overrides = {}) {
+    const user = {
+      id: 'reward-user',
+      seasonId: 'season-1',
+      seasonPoints: 600,
+      arenaRating: 1300,
+      towerFloor: 20,
+      pveTier: 10,
+      lastLoginDay: new Date().toISOString().slice(0, 10),
+      ...overrides,
+    };
+    const sol = ensureSolanaUser(user);
+    sol.walletAddress = 'wallet-address';
+    sol.walletVerifiedAt = Date.now();
+    return user;
+  }
+
   it('daily login requires today login', () => {
     const user = {
       id: 'u1',
@@ -328,6 +357,70 @@ describe('reward event verification', () => {
     };
     const r = verifyRewardEvent(user, 'season_daily_login', {});
     assert.equal(r.ok, false);
+  });
+
+  it('daily login is claimable once per UTC day and exposes next claim time', () => {
+    const user = rewardUser();
+    let reward = publicTokenRewards(user).find((item) => item.id === 'season_daily_login');
+    assert.equal(reward.claimable, true);
+
+    recordSuccessfulClaim(user, 'season_daily_login', 5, 'daily-signature');
+    reward = publicTokenRewards(user).find((item) => item.id === 'season_daily_login');
+    assert.equal(reward.claimable, false);
+    assert.equal(reward.status, 'claimed');
+    assert.ok(reward.nextClaimAt > Date.now());
+    assert.ok(user.solana.dailyClaimAt > 0);
+  });
+
+  it('counts BLOOD amounts without adding claim counters twice', () => {
+    const user = rewardUser();
+    const day = new Date().toISOString().slice(0, 10);
+    user.solana.dailyDevnetClaims = { [day]: { count: 1, total: 20 } };
+    recordSuccessfulClaim(user, 'season_daily_login', 5, 'daily-signature');
+    assert.equal(totalClaimedToday(user), 25);
+  });
+
+  it('selects a server-recorded PvP win and consumes it only after commit', () => {
+    const user = rewardUser();
+    recordTokenEvent(user, 'pvp_win', 'pvp_battle_1');
+    const verification = verifyRewardEvent(user, 'pvp_win_bonus');
+    assert.equal(verification.ok, true);
+    assert.equal(user.solana.tokenEvents[verification.eventKey].used, undefined);
+    assert.equal(commitRewardEvent(user, 'pvp_win_bonus', verification, 'pvp-signature').ok, true);
+    assert.equal(user.solana.tokenEvents[verification.eventKey].used, true);
+    assert.equal(verifyRewardEvent(user, 'pvp_win_bonus').ok, false);
+  });
+
+  it('finds tower milestones individually and blocks a committed floor', () => {
+    const user = rewardUser();
+    recordTokenEvent(user, 'tower_milestone', 'tower_10', { floor: 10 });
+    recordTokenEvent(user, 'tower_milestone', 'tower_20', { floor: 20 });
+    const first = verifyRewardEvent(user, 'tower_floor_milestone');
+    assert.equal(first.ok, true);
+    assert.equal(first.floor, 20);
+    commitRewardEvent(user, 'tower_floor_milestone', first, 'tower-signature');
+    const second = verifyRewardEvent(user, 'tower_floor_milestone');
+    assert.equal(second.ok, true);
+    assert.equal(second.floor, 10);
+  });
+
+  it('requires and consumes a guild boss attack event', () => {
+    const user = rewardUser();
+    assert.equal(verifyRewardEvent(user, 'guild_boss_contribution').code, 'GUILD_BOSS_ATTACK_REQUIRED');
+    recordTokenEvent(user, 'guild_boss', 'guild_attack_1', { damage: 500 });
+    const verification = verifyRewardEvent(user, 'guild_boss_contribution');
+    assert.equal(verification.ok, true);
+    commitRewardEvent(user, 'guild_boss_contribution', verification, 'guild-signature');
+    assert.equal(verifyRewardEvent(user, 'guild_boss_contribution').ok, false);
+  });
+
+  it('checks season points, arena rating and first-boss achievement server-side', () => {
+    const user = rewardUser({ seasonPoints: 100, arenaRating: 1100 });
+    assert.equal(evaluateClaimEligibility(user, 'season_tier_silver').code, 'SEASON_POINTS_REQUIRED');
+    assert.equal(evaluateClaimEligibility(user, 'arena_rating_1200').code, 'ARENA_RATING_REQUIRED');
+    assert.equal(verifyRewardEvent(user, 'rare_achievement_first_boss').code, 'FIRST_BOSS_WIN_REQUIRED');
+    recordTokenEvent(user, 'pve_boss_win', 'boss_battle_10', { floor: 10 });
+    assert.equal(verifyRewardEvent(user, 'rare_achievement_first_boss').ok, true);
   });
 });
 

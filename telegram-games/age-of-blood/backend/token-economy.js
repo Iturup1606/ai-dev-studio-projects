@@ -16,7 +16,7 @@ const TOKEN_REWARD_CATALOG = [
     amount: 5,
     category: 'daily',
     maxPerDay: 1,
-    cooldownHours: 20,
+    cooldownHours: 0,
   },
   {
     id: 'pvp_win_bonus',
@@ -113,7 +113,7 @@ const TOKEN_REWARD_CATALOG = [
 ];
 
 const DAILY_TOKEN_CAP = parseInt(process.env.SOLANA_DAILY_CLAIM_CAP || '200', 10);
-const GLOBAL_DAILY_CLAIMS_KEY = 'daily';
+const GLOBAL_DAILY_CLAIMS_KEY = '__totalAmount';
 
 function ensureSolanaUser(user) {
   if (!user.solana) {
@@ -159,26 +159,41 @@ function totalClaimedToday(user) {
   const sol = ensureSolanaUser(user);
   const day = todayKey();
   const bucket = sol.dailyClaimTotals[day] || {};
-  return Object.values(bucket).reduce((s, n) => s + n, 0);
+  const rewardTotal = Number(bucket[GLOBAL_DAILY_CLAIMS_KEY] ?? bucket.daily ?? 0) || 0;
+  const generalClaimTotal = Number(sol.dailyDevnetClaims?.[day]?.total || 0) || 0;
+  return rewardTotal + generalClaimTotal;
 }
 
 function recordDailyClaim(user, rewardId, amount) {
   const sol = ensureSolanaUser(user);
   const day = todayKey();
   if (!sol.dailyClaimTotals[day]) sol.dailyClaimTotals[day] = {};
+  if (sol.dailyClaimTotals[day][GLOBAL_DAILY_CLAIMS_KEY] == null) {
+    sol.dailyClaimTotals[day][GLOBAL_DAILY_CLAIMS_KEY] = Number(sol.dailyClaimTotals[day].daily || 0) || 0;
+  }
   sol.dailyClaimTotals[day][rewardId] = (sol.dailyClaimTotals[day][rewardId] || 0) + 1;
   sol.dailyClaimTotals[day][GLOBAL_DAILY_CLAIMS_KEY] =
     (sol.dailyClaimTotals[day][GLOBAL_DAILY_CLAIMS_KEY] || 0) + amount;
 }
 
-function meetsRequirements(user, def) {
+function checkRequirements(user, def) {
   const req = def.requires || {};
-  if (req.minTowerFloor != null && (user.towerFloor || 0) < req.minTowerFloor) return false;
-  if (req.minPveTier != null && (user.pveTier || 0) < req.minPveTier) return false;
-  if (req.minWins != null && (user.wins || 0) < req.minWins) return false;
-  if (req.minSeasonPoints != null && (user.seasonPoints || 0) < req.minSeasonPoints) return false;
-  if (req.minArenaRating != null && (user.arenaRating || 0) < req.minArenaRating) return false;
-  return true;
+  if (req.minTowerFloor != null && (user.towerFloor || 0) < req.minTowerFloor) {
+    return { ok: false, error: `Нужно пройти этаж башни ${req.minTowerFloor} (сейчас ${user.towerFloor || 0})`, code: 'TOWER_LEVEL_REQUIRED' };
+  }
+  if (req.minPveTier != null && (user.pveTier || 0) < req.minPveTier) {
+    return { ok: false, error: `Нужно победить босса уровня ${req.minPveTier}`, code: 'PVE_TIER_REQUIRED' };
+  }
+  if (req.minWins != null && (user.wins || 0) < req.minWins) {
+    return { ok: false, error: `Нужно побед: ${req.minWins} (сейчас ${user.wins || 0})`, code: 'WINS_REQUIRED' };
+  }
+  if (req.minSeasonPoints != null && (user.seasonPoints || 0) < req.minSeasonPoints) {
+    return { ok: false, error: `Нужно ${req.minSeasonPoints} очков сезона (сейчас ${user.seasonPoints || 0})`, code: 'SEASON_POINTS_REQUIRED' };
+  }
+  if (req.minArenaRating != null && (user.arenaRating || 0) < req.minArenaRating) {
+    return { ok: false, error: `Нужен рейтинг арены ${req.minArenaRating} (сейчас ${user.arenaRating || 0})`, code: 'ARENA_RATING_REQUIRED' };
+  }
+  return { ok: true };
 }
 
 function lastClaimAt(user, rewardId) {
@@ -193,44 +208,49 @@ function lastClaimAt(user, rewardId) {
 function evaluateClaimEligibility(user, rewardId) {
   ensurePvpSeasonUser(user);
   const def = getRewardDef(rewardId);
-  if (!def) return { ok: false, error: 'Unknown reward' };
+  if (!def) return { ok: false, error: 'Неизвестная награда', code: 'UNKNOWN_REWARD' };
 
   const sol = ensureSolanaUser(user);
   if (!sol.walletAddress || !sol.walletVerifiedAt) {
-    return { ok: false, error: 'Подключите и подтвердите Solana-кошелёк' };
+    return { ok: false, error: 'Подключите и подтвердите Solana-кошелёк', code: 'WALLET_NOT_LINKED' };
   }
 
   if (def.manualReview) {
-    return { ok: false, error: 'Эта награда выдаётся вручную администрацией сезона' };
+    return { ok: false, error: 'Эта награда выдаётся вручную администрацией сезона', code: 'MANUAL_REVIEW' };
   }
 
   if (def.once && sol.claimedRewards[rewardId]?.count > 0) {
-    return { ok: false, error: 'Награда уже получена' };
+    return { ok: false, error: 'Награда уже получена', code: 'ALREADY_CLAIMED' };
   }
 
   if (def.perSeason && sol.claimedRewards[rewardId]?.seasonId === user.seasonId) {
-    return { ok: false, error: 'Награда сезона уже получена' };
+    return { ok: false, error: 'Награда сезона уже получена', code: 'ALREADY_CLAIMED' };
   }
 
-  if (!meetsRequirements(user, def)) {
-    return { ok: false, error: 'Условия награды ещё не выполнены' };
-  }
+  const requirements = checkRequirements(user, def);
+  if (!requirements.ok) return requirements;
 
   const maxPerDay = def.maxPerDay ?? 999;
   if (countClaimsToday(user, rewardId) >= maxPerDay) {
-    return { ok: false, error: 'Дневной лимит этой награды исчерпан' };
+    return { ok: false, error: 'Дневной лимит этой награды исчерпан', code: 'REWARD_DAILY_LIMIT' };
   }
 
   const cooldownMs = (def.cooldownHours || 0) * 3600 * 1000;
   const lastAt = lastClaimAt(user, rewardId);
   if (cooldownMs > 0 && Date.now() - lastAt < cooldownMs) {
     const waitMin = Math.ceil((cooldownMs - (Date.now() - lastAt)) / 60000);
-    return { ok: false, error: `Подождите ещё ~${waitMin} мин` };
+    return {
+      ok: false,
+      error: `Подождите ещё ~${waitMin} мин`,
+      code: 'REWARD_COOLDOWN',
+      nextClaimAt: lastAt + cooldownMs,
+      waitMs: cooldownMs - (Date.now() - lastAt),
+    };
   }
 
   const projectedDaily = totalClaimedToday(user) + def.amount;
   if (projectedDaily > DAILY_TOKEN_CAP) {
-    return { ok: false, error: `Дневной лимит токенов (${DAILY_TOKEN_CAP}) исчерпан` };
+    return { ok: false, error: `Дневной лимит токенов (${DAILY_TOKEN_CAP}) исчерпан`, code: 'TOKEN_DAILY_CAP' };
   }
 
   return { ok: true, def, amount: def.amount };
@@ -247,6 +267,7 @@ function recordSuccessfulClaim(user, rewardId, amount, txSignature) {
     lastAt: now,
     seasonId: def?.perSeason ? user.seasonId : prev.seasonId,
   };
+  if (rewardId === 'season_daily_login') sol.dailyClaimAt = now;
   recordDailyClaim(user, rewardId, amount);
 
   const historyEntry = {
@@ -275,19 +296,46 @@ function recordSuccessfulClaim(user, rewardId, amount, txSignature) {
 }
 
 function publicTokenRewards(user) {
+  // Lazy import avoids a token-economy <-> token-events initialization cycle.
+  const { verifyRewardEvent } = require('./token-events');
   return TOKEN_REWARD_CATALOG.map((def) => {
     const eligibility = evaluateClaimEligibility(user, def.id);
+    const eventEligibility = eligibility.ok ? verifyRewardEvent(user, def.id, {}) : null;
+    const claimable = !!(eligibility.ok && eventEligibility?.ok);
+    const failure = eligibility.ok ? eventEligibility : eligibility;
     const sol = ensureSolanaUser(user);
     const claimed = sol.claimedRewards[def.id];
+    const alreadyClaimed = !!(
+      (def.once && claimed?.count > 0)
+      || (def.perSeason && claimed?.seasonId === user.seasonId)
+      || (def.id === 'season_daily_login' && countClaimsToday(user, def.id) >= 1)
+    );
+    const status = claimable
+      ? 'available'
+      : alreadyClaimed
+        ? 'claimed'
+        : def.manualReview
+          ? 'manual'
+          : 'locked';
+    const nextClaimAt = failure?.nextClaimAt || (
+      def.id === 'season_daily_login' && alreadyClaimed
+        ? Date.parse(`${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}T00:00:00.000Z`)
+        : null
+    );
     return {
       id: def.id,
       title: def.title,
       description: def.description,
       amount: def.amount,
       category: def.category,
-      claimable: eligibility.ok,
-      reason: eligibility.ok ? null : eligibility.error,
+      claimable,
+      status,
+      reason: claimable ? null : failure?.error || 'Награда недоступна',
+      reasonCode: claimable ? null : failure?.code || 'REWARD_NOT_ELIGIBLE',
       claimedCount: claimed?.count || 0,
+      alreadyClaimed,
+      nextClaimAt,
+      waitMs: nextClaimAt ? Math.max(0, nextClaimAt - Date.now()) : null,
       once: !!def.once,
       perSeason: !!def.perSeason,
       manualReview: !!def.manualReview,
@@ -311,6 +359,7 @@ function publicSolanaState(user) {
     rewards: publicTokenRewards(user),
     dailyClaimedTotal: totalClaimedToday(user),
     dailyClaimCap: DAILY_TOKEN_CAP,
+    dailyClaimAt: sol.dailyClaimAt || null,
     nft: { heroCount: (sol.nft?.heroes || []).length, itemCount: (sol.nft?.items || []).length },
     stakingActive: !!sol.staking,
   };
@@ -325,4 +374,5 @@ module.exports = {
   publicSolanaState,
   publicTokenRewards,
   getRewardDef,
+  totalClaimedToday,
 };

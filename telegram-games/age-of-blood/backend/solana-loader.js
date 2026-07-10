@@ -198,6 +198,9 @@ function registerSolanaRoutesSafe(app, deps) {
     app.post('/api/token/claim', (_req, res) => {
       res.status(503).json(buildUnavailablePayload('/api/token/claim'));
     });
+    app.post('/api/solana/rewards/claim', (_req, res) => {
+      res.status(503).json(buildUnavailablePayload('/api/solana/rewards/claim'));
+    });
     app.post('/api/solana/claim', (_req, res) => {
       res.status(503).json(buildUnavailablePayload('/api/solana/claim'));
     });
