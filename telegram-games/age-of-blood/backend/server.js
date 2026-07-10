@@ -1582,9 +1582,14 @@ app.post('/api/init', async (req, res) => {
   let ref = req.body.ref;
   let sessionToken = null;
 
-  if (req.body.initData && BOT_TOKEN) {
+  if (req.body.initData) {
     const auth = createAuthFromInit(req.body.initData);
-    if (!auth.ok) return res.status(401).json({ error: auth.error, code: 'INIT_DATA_INVALID' });
+    if (!auth.ok) {
+      return res.status(auth.status || 401).json({
+        error: auth.error,
+        code: auth.code || 'INIT_DATA_INVALID',
+      });
+    }
     userId = auth.userId;
     profile = auth.profile || {};
     sessionToken = auth.sessionToken;

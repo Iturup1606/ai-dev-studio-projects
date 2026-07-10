@@ -14,6 +14,17 @@ describe('telegram initData validation', () => {
     const r = validateTelegramInitData('', 'bot-token');
     assert.equal(r.ok, false);
   });
+
+  it('returns a service-unavailable result when Telegram is disabled', () => {
+    const { createAuthFromInit, BOT_TOKEN } = require('../auth/middleware');
+    if (BOT_TOKEN) return;
+
+    const r = createAuthFromInit('query_id=test');
+    assert.equal(r.ok, false);
+    assert.equal(r.status, 503);
+    assert.equal(r.code, 'TELEGRAM_INTEGRATION_DISABLED');
+    assert.match(r.error, /TELEGRAM_BOT_TOKEN is missing/);
+  });
 });
 
 describe('session tokens', () => {
@@ -74,13 +85,51 @@ describe('guest auth', () => {
 });
 
 describe('env guard', () => {
-  const { isWeakSessionSecret } = require('../env-guard');
+  const { assertProductionEnv, isWeakSessionSecret } = require('../env-guard');
 
   it('rejects weak session secrets', () => {
     assert.equal(isWeakSessionSecret(''), true);
     assert.equal(isWeakSessionSecret('short'), true);
     assert.equal(isWeakSessionSecret('dev-session-secret-change-in-production'), true);
     assert.equal(isWeakSessionSecret('a'.repeat(32)), false);
+  });
+
+  it('keeps production running without TELEGRAM_BOT_TOKEN', () => {
+    const previous = {
+      nodeEnv: process.env.NODE_ENV,
+      sessionSecret: process.env.SESSION_SECRET,
+      telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
+      vercel: process.env.VERCEL,
+      authAllowGuest: process.env.AUTH_ALLOW_GUEST,
+    };
+    const warnings = [];
+    const originalWarn = console.warn;
+
+    process.env.NODE_ENV = 'production';
+    process.env.SESSION_SECRET = 'a'.repeat(32);
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.VERCEL;
+    process.env.AUTH_ALLOW_GUEST = '1';
+    console.warn = (message) => warnings.push(message);
+
+    try {
+      assert.deepEqual(assertProductionEnv(), { ok: true, mode: 'production' });
+      assert.deepEqual(warnings, [
+        'Telegram integration disabled: TELEGRAM_BOT_TOKEN is missing.',
+      ]);
+    } finally {
+      console.warn = originalWarn;
+      for (const [key, value] of Object.entries({
+        NODE_ENV: previous.nodeEnv,
+        SESSION_SECRET: previous.sessionSecret,
+        TELEGRAM_BOT_TOKEN: previous.telegramBotToken,
+        VERCEL: previous.vercel,
+        AUTH_ALLOW_GUEST: previous.authAllowGuest,
+      })) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });
 

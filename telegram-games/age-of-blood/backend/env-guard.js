@@ -38,13 +38,10 @@ function assertProductionEnv() {
   }
 
   if (!process.env.TELEGRAM_BOT_TOKEN) {
-    console.error(
-      '❌ FATAL: В production задайте TELEGRAM_BOT_TOKEN. См. DEPLOY.md',
-    );
-    process.exit(1);
+    console.warn('Telegram integration disabled: TELEGRAM_BOT_TOKEN is missing.');
   }
 
-  if (process.env.AUTH_ALLOW_GUEST === '1') {
+  if (process.env.TELEGRAM_BOT_TOKEN && process.env.AUTH_ALLOW_GUEST === '1') {
     console.error(
       '❌ FATAL: AUTH_ALLOW_GUEST=1 запрещён в production — отключите гостевой режим',
     );

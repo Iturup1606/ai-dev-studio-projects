@@ -61,7 +61,12 @@ function resolveAuthUserId(req) {
 
 function createAuthFromInit(initData) {
   if (!BOT_TOKEN) {
-    return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
+    return {
+      ok: false,
+      status: 503,
+      code: 'TELEGRAM_INTEGRATION_DISABLED',
+      error: 'Telegram integration is disabled: TELEGRAM_BOT_TOKEN is missing.',
+    };
   }
   const result = validateTelegramInitData(initData, BOT_TOKEN);
   if (!result.ok) return result;
