@@ -34,7 +34,7 @@ const MATERIAL_SELL_RATIO = 0.4;
 
 const REFORGE_COMMON_COST = 5;
 const DUST_EXCHANGE_COST = 1800;
-const DUST_EXCHANGE_REWARD = { gold: 2200, heroDust: 0, summonCards: 0 };
+const DUST_EXCHANGE_REWARD = { gold: 3500, crystals: 25, summonCards: 1 };
 const CASTLE_INVEST_GOLD = 4000;
 const CASTLE_INVEST_DURATION_MS = 24 * 60 * 60 * 1000;
 const CASTLE_INVEST_INCOME_BONUS = 0.0125;
@@ -208,7 +208,10 @@ function dustExchange(user) {
   }
   user.heroDust -= DUST_EXCHANGE_COST;
   user.dustExchangeWeek = wk;
-  return { ok: true, reward: { gold: DUST_EXCHANGE_REWARD.gold } };
+  user.resources.gold = (user.resources.gold || 0) + (DUST_EXCHANGE_REWARD.gold || 0);
+  user.resources.crystals = (user.resources.crystals || 0) + (DUST_EXCHANGE_REWARD.crystals || 0);
+  user.resources.summonCards = (user.resources.summonCards || 0) + (DUST_EXCHANGE_REWARD.summonCards || 0);
+  return { ok: true, reward: { ...DUST_EXCHANGE_REWARD } };
 }
 
 function startCastleInvestment(user) {
@@ -331,6 +334,7 @@ module.exports = {
   MATERIAL_SELL_RATIO,
   REFORGE_COMMON_COST,
   DUST_EXCHANGE_COST,
+  DUST_EXCHANGE_REWARD,
   CASTLE_INVEST_GOLD,
   TREASURY_OVERFLOW_RATE,
   REFERRAL_MILESTONES,

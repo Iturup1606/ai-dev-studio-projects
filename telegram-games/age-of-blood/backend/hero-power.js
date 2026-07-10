@@ -30,11 +30,11 @@ function sumStats(stats) {
 /** Weighted combat stats — STA and STR matter more for rating display. */
 function weightedStatsPower(stats) {
   if (!stats) return 0;
-  return (stats.str || 0) * 2
-    + (stats.int || 0) * 1
-    + (stats.sta || 0) * 8
-    + (stats.agi || 0) * 1
-    + (stats.acc || 0) * 1.5;
+  return (stats.str || 0) * 2.2
+    + (stats.int || 0) * 1.4
+    + (stats.sta || 0) * 1.0
+    + (stats.agi || 0) * 0.9
+    + (stats.acc || 0) * 1.0;
 }
 
 function statLevelsPower(statLevels) {
@@ -61,7 +61,7 @@ function equipmentSpecialPower(equipSpecials) {
 
 function heroCombatPower(hero, stats) {
   ensureHeroStatLevels(hero);
-  return sumStats(stats) + statLevelsPower(hero.statLevels);
+  return Math.round(weightedStatsPower(stats) + statLevelsPower(hero.statLevels));
 }
 
 function heroCombatRating(hero, stats) {

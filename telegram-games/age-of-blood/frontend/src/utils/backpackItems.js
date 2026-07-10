@@ -1,5 +1,12 @@
 /** Display metadata for unified backpack item types. */
-import { uiAsset } from './imageAssets';
+import { uiAsset, equipAsset, materialAsset, craftedAsset } from './imageAssets';
+
+const EQUIP_IMG_VER = '6';
+
+export function equipImageSrc(recipe) {
+  if (!recipe) return '';
+  return equipAsset(recipe).replace(/\?v=[^&]+/, `?v=${EQUIP_IMG_VER}`);
+}
 
 export const BACKPACK_ITEM_META = {
   card: { label: 'Карта героя', icon: '🃏', color: '#b27cff' },
@@ -39,9 +46,9 @@ export const CHEST_META = {
   iron: { name: 'Железный сундук', icon: '⚙️' },
   crystal: { name: 'Хрустальный сундук', icon: '💎' },
   hero: { name: 'Сундук героя', icon: '🎴' },
-  boss_common_chest: { name: 'Обычный сундук босса', icon: '📦', rarity: 'common' },
-  boss_rare_chest: { name: 'Редкий сундук босса', icon: '💎', rarity: 'rare' },
-  boss_epic_chest: { name: 'Эпический сундук босса', icon: '👑', rarity: 'epic' },
+  boss_common_chest: { name: 'Обычный сундук босса', icon: '📦', rarity: 'common', img: uiAsset('/images/ui/chest/boss_common_chest.webp') },
+  boss_rare_chest: { name: 'Редкий сундук босса', icon: '💎', rarity: 'rare', img: uiAsset('/images/ui/chest/boss_rare_chest.webp') },
+  boss_epic_chest: { name: 'Эпический сундук босса', icon: '👑', rarity: 'epic', img: uiAsset('/images/ui/chest/boss_epic_chest.webp') },
 };
 
 export const BOSS_CHEST_IDS = ['boss_common_chest', 'boss_rare_chest', 'boss_epic_chest'];
@@ -69,8 +76,12 @@ export const CRAFT_MATERIALS = {
 };
 
 export const CRAFTED_ITEM_META = {
+  leather_armor: { name: 'Кожаная броня', icon: '🦴', rarity: 'common', description: 'Немного укрепляет выносливость.' },
+  sharpening_stone: { name: 'Точильный камень', icon: '🪨', rarity: 'common', description: 'Расходник для усиления атаки.' },
   blood_amulet: { name: 'Амулет крови', icon: '🩸', rarity: 'rare', description: 'Усиливает жизненную силу.' },
+  rune_elixir: { name: 'Рунический эликсир', icon: '✨', rarity: 'rare', description: 'Временный боевой буст.' },
   hero_seal: { name: 'Печать героя', icon: '🏅', rarity: 'epic', description: 'Символ великих подвигов.' },
+  dragon_bulwark: { name: 'Драконий оплот', icon: '🐉', rarity: 'epic', description: 'Защита древних драконов.' },
 };
 
 export const MATERIAL_CRAFT_RECIPES = [
@@ -79,27 +90,70 @@ export const MATERIAL_CRAFT_RECIPES = [
     name: 'Железный меч',
     icon: '⚔️',
     rarity: 'common',
+    description: 'Простой, но надёжный клинок кузнеца.',
     outputType: 'equip',
     outputId: 'iron_sword',
     cost: { iron_ore: 10, wood_mat: 5 },
+  },
+  {
+    id: 'leather_armor',
+    name: 'Кожаная броня',
+    icon: '🦴',
+    rarity: 'common',
+    description: 'Лёгкая броня из шкуры зверя.',
+    outputType: 'crafted',
+    outputId: 'leather_armor',
+    cost: { beast_leather: 8, wood_mat: 4 },
+  },
+  {
+    id: 'sharpening_stone',
+    name: 'Точильный камень',
+    icon: '🪨',
+    rarity: 'common',
+    description: 'Временно усиливает атаку героя.',
+    outputType: 'crafted',
+    outputId: 'sharpening_stone',
+    cost: { stone_dust: 6, iron_ore: 4 },
   },
   {
     id: 'blood_amulet',
     name: 'Амулет крови',
     icon: '🩸',
     rarity: 'rare',
+    description: 'Амулет, питающийся кровью врагов.',
     outputType: 'crafted',
     outputId: 'blood_amulet',
     cost: { blood_crystal: 3, magic_essence: 5, silver_shard: 2 },
+  },
+  {
+    id: 'rune_elixir',
+    name: 'Рунический эликсир',
+    icon: '✨',
+    rarity: 'rare',
+    description: 'Усиливает крит и скорость на одну сессию фарма.',
+    outputType: 'crafted',
+    outputId: 'rune_elixir',
+    cost: { rune_shard: 4, magic_essence: 3, blood_crystal: 2 },
   },
   {
     id: 'hero_seal',
     name: 'Печать героя',
     icon: '🏅',
     rarity: 'epic',
+    description: 'Древняя печать, усиливающая дух воина.',
     outputType: 'crafted',
     outputId: 'hero_seal',
     cost: { rune_shard: 5, ancient_seal: 1, magic_essence: 3 },
+  },
+  {
+    id: 'dragon_bulwark',
+    name: 'Драконий оплот',
+    icon: '🐉',
+    rarity: 'epic',
+    description: 'Мощный защитный артефакт из осколков дракона.',
+    outputType: 'crafted',
+    outputId: 'dragon_bulwark',
+    cost: { dragon_shard: 2, boss_heart: 1, dark_relic: 1 },
   },
 ];
 
@@ -113,14 +167,6 @@ export function isBackpackGearItem(item) {
 export function filterBackpackGearGrid(slots) {
   if (!Array.isArray(slots)) return [];
   return slots.map((item) => (isBackpackGearItem(item) ? item : null));
-}
-
-const EQUIP_IMG_VER = '5';
-
-export function equipImageSrc(recipe) {
-  if (!recipe) return '';
-  const base = recipe.image || `/images/equipment/${recipe.id}.png`;
-  return `${base}?v=${EQUIP_IMG_VER}`;
 }
 
 export function formatEquipBonus(bonus) {
@@ -187,7 +233,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       name: recipe?.name || id,
       subtitle: slotMeta.name,
       slotIcon: slotMeta.icon,
-      image: recipe ? equipImageSrc(recipe) : `/images/equipment/${id}.png`,
+      image: recipe ? equipImageSrc(recipe) : equipAsset(id),
       rarity,
       rarityLabel: rarityMeta.label,
       rarityColor: rarityMeta.color,
@@ -207,10 +253,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       ...base,
       name: cm.name,
       subtitle: 'Сундук',
-      image: null,
-      emoji: cm.icon,
-      canDestroy: false,
-      isBossChest: BOSS_CHEST_IDS.includes(id),
+      image: cm.img || (BOSS_CHEST_IDS.includes(id) ? uiAsset(`/images/ui/chest/${id}.webp`) : null),
       rarity: cm.rarity,
       rarityLabel: rarityMeta?.label,
       rarityColor: rarityMeta?.color,
@@ -225,7 +268,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       ...base,
       name: ci.name,
       subtitle: 'Созданный предмет',
-      image: null,
+      image: ci.image ? uiAsset(ci.image) : craftedAsset(id),
       emoji: ci.icon,
       canDestroy: false,
       rarity: ci.rarity,
@@ -243,7 +286,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       ...base,
       name: mm.name,
       subtitle: 'Материал',
-      image: null,
+      image: mm.image ? uiAsset(mm.image) : materialAsset(id),
       emoji: mm.icon,
       canDestroy: false,
       rarity: mm.rarity,

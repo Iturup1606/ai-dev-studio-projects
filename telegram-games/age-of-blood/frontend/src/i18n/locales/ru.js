@@ -70,6 +70,8 @@ export default {
     combatRating: 'Боевая сила',
     heroes: 'Герои',
     equipment: 'Снаряжение',
+    equipStats: 'Статы снаряжения',
+    equipSpecials: 'Эффекты легендарок',
     equipSection: '🛡️ Снаряжение',
     equipBonusTitle: 'Бонус снаряжения к характеристикам',
     equipSpecialTitle: 'Особые бонусы легендарок (в бою)',

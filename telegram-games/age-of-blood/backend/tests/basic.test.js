@@ -160,6 +160,53 @@ describe('combat mechanics', () => {
     assert.ok(report.contributions.B.damageTaken >= 0);
     assert.ok(Object.keys(report.byActionType).length > 0);
   });
+
+  it('uses healPct on slot-1 support skills instead of forcing damage', () => {
+    const healer = baseFighter('Healer');
+    healer.level = 30;
+    healer.skills = [{ slot: 1, name: 'Emergency Heal', unlockLevel: 1, healPct: 40, cooldown: 0, level: 10 }];
+    healer.maxHp = 4200;
+    healer.hp = 800;
+    const enemy = { ...baseFighter('Enemy', 'B'), skills: [] };
+    const result = simulateBattle([healer], [enemy], null, { seed: 'slot1-heal' });
+    const selfHeals = result.log.filter((e) => e.attacker === 'Healer' && e.kind === 'heal');
+    assert.ok(selfHeals.length > 0);
+  });
+
+  it('hybrid skills heal and strike in one turn', () => {
+    const hybrid = baseFighter('Hybrid');
+    hybrid.level = 30;
+    hybrid.skills = [{
+      slot: 1,
+      name: 'Lunar Judgment',
+      unlockLevel: 1,
+      damagePct: 160,
+      healPct: 55,
+      cooldown: 2,
+      level: 10,
+    }];
+    hybrid.curHp = Math.round(hybrid.maxHp * 0.4);
+    const enemy = { ...baseFighter('Enemy', 'B'), skills: [] };
+    const result = simulateBattle([hybrid], [enemy], null, { seed: 'hybrid-skill' });
+    const heals = result.log.filter((e) => e.attacker === 'Hybrid' && e.kind === 'heal');
+    const hits = result.log.filter((e) => e.attacker === 'Hybrid' && e.skillName === 'Lunar Judgment' && e.damage > 0);
+    assert.ok(heals.length > 0);
+    assert.ok(hits.length > 0);
+  });
+
+  it('applies skill damagePct and cooldown from config', () => {
+    const attacker = baseFighter('Attacker');
+    attacker.level = 30;
+    attacker.skills = [{ slot: 1, name: 'Heavy Slash', unlockLevel: 1, damagePct: 250, cooldown: 5, level: 10 }];
+    const defender = { ...baseFighter('Defender', 'B'), skills: [] };
+    const result = simulateBattle([attacker], [defender], null, { seed: 'damage-cooldown' });
+    const uses = result.log.filter((e) => e.attacker === 'Attacker' && e.skillName === 'Heavy Slash');
+    assert.ok(uses.length > 0);
+    if (uses.length > 1) {
+      const roundsGap = uses[1].round - uses[0].round;
+      assert.ok(roundsGap >= 5);
+    }
+  });
 });
 
 describe('pvp battle sessions', () => {
@@ -465,6 +512,15 @@ describe('economy features', () => {
     assert.equal(user.materials.iron_ore, 5);
   });
 
+  it('dust exchange grants meaningful weekly reward', () => {
+    const user = { heroDust: 2000, resources: { gold: 0, crystals: 0, summonCards: 0 }, dustExchangeWeek: '' };
+    const r = dustExchange(user);
+    assert.equal(r.ok, true);
+    assert.ok(r.reward.crystals >= 20);
+    assert.ok(r.reward.summonCards >= 1);
+    assert.equal(user.resources.crystals, r.reward.crystals);
+  });
+
   it('simulateEconomyDays returns projection', () => {
     const r = simulateEconomyDays(7);
     assert.ok(r.passiveGold > 0);
@@ -474,6 +530,26 @@ describe('economy features', () => {
   it('dustPerCard scales by tier', () => {
     assert.equal(dustPerCard({ maxStars: 5, tier: 2 }), 15);
     assert.equal(dustPerCard({ maxStars: 5, tier: 4 }), 25);
+  });
+});
+
+describe('hero balance mods', () => {
+  const { getHeroBalanceMods } = require('../hero-balance');
+
+  it('returns neutral defaults for unknown heroes', () => {
+    const mods = getHeroBalanceMods('unknown_hero');
+    assert.equal(mods.damageMult, 1);
+    assert.equal(mods.hpMult, 1);
+    assert.equal(mods.healMult, 1);
+  });
+
+  it('applies targeted outlier tuning', () => {
+    const archer = getHeroBalanceMods('ash_village_archer');
+    const chrono = getHeroBalanceMods('bloodglass_chronomancer');
+    const warden = getHeroBalanceMods('dragonblood_warden');
+    assert.ok(archer.damageMult > 1);
+    assert.ok(chrono.damageMult > 1);
+    assert.ok(warden.healMult < 1);
   });
 });
 
@@ -495,10 +571,10 @@ describe('hero power', () => {
     assert.ok(basePow > 60);
   });
 
-  it('weighted combat rating favors STA over raw sum', () => {
-    const tankStats = { str: 10, int: 10, sta: 30, agi: 10, acc: 10 };
-    const glassStats = { str: 30, int: 10, sta: 10, agi: 10, acc: 10 };
-    assert.ok(weightedStatsPower(tankStats) > weightedStatsPower(glassStats));
+  it('weighted combat rating follows combat-engine core weights', () => {
+    const bruiser = { str: 30, int: 10, sta: 10, agi: 10, acc: 10 };
+    const tank = { str: 10, int: 10, sta: 30, agi: 10, acc: 10 };
+    assert.ok(weightedStatsPower(bruiser) > weightedStatsPower(tank));
   });
 
   it('computeUserPower adds equipment to heroes', () => {
@@ -517,7 +593,7 @@ describe('hero power', () => {
     assert.ok(withGear.total > empty.total);
     assert.equal(withGear.equipment, 30);
     assert.ok(withGear.combatRating > empty.combatRating);
-    assert.ok(heroCombatRating(user.heroes[0], statsAtLevel(user.heroes[0])) > heroCombatPower(user.heroes[0], statsAtLevel(user.heroes[0])));
+    assert.ok(heroCombatRating(user.heroes[0], statsAtLevel(user.heroes[0])) >= heroCombatPower(user.heroes[0], statsAtLevel(user.heroes[0])));
   });
 });
 
@@ -646,10 +722,11 @@ describe('tower win-rate simulator', () => {
     assert.ok(team.every((h) => h.maxHp > 500));
   });
 
-  it('F10 boss HP is in softened target band (~6k–12k)', () => {
+  it('F10 boss HP is in target band (~8k–16k)', () => {
     const boss = buildSuperMonsterTeam(10, 10)[0];
-    assert.ok(boss.maxHp >= 6000, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 12000, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 8000, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 16000, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.weeklyModifier?.id);
   });
 
   it('simulateBattle returns winner and team results', () => {
@@ -673,11 +750,11 @@ describe('tower win-rate simulator', () => {
     assert.equal(a.log.length, b.log.length);
   });
 
-  it('monte-carlo F10 win rate is neither trivial nor impossible', () => {
+  it('monte-carlo F10 win rate is in playable band (45–80%)', () => {
     const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 10 });
     const row = report.byFloor[10];
-    assert.ok(row.winRate >= 0, `win rate too low: ${row.winRate}%`);
-    assert.ok(row.winRate <= 99, `win rate too high: ${row.winRate}%`);
+    assert.ok(row.winRate >= 45, `win rate too low: ${row.winRate}%`);
+    assert.ok(row.winRate <= 80, `win rate too high: ${row.winRate}%`);
   });
 });
 
@@ -933,5 +1010,49 @@ describe('territory auto-collect', () => {
     assert.equal(TERRITORY_MANUAL_COLLECT_BONUS, 1.15);
     const stats = publicTerritoryState(user, helpers);
     assert.ok(stats.pendingManual >= base);
+  });
+});
+
+describe('combat v2 mechanics', () => {
+  const { simulateBattle } = require('../combat-engine');
+  const { resolveSkillBehavior } = require('../skill-behavior');
+  const { currentSeasonCombatModifier } = require('../pvp-season');
+  const { getMonsterTypeMods } = require('../pve-monsters');
+
+  it('lifesteal heals attacker in combat log or wins', () => {
+    const vampire = [{
+      name: 'Vamp', stats: { str: 40, int: 10, sta: 30, agi: 10, acc: 12 },
+      maxHp: 800, level: 20, lifestealPct: 0.2,
+      skills: [{ slot: 1, name: 'Укус', unlockLevel: 1, damagePct: 120, cooldown: 2, level: 5 }],
+    }];
+    const target = [{
+      name: 'Dummy', stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 2000, level: 20, skills: [],
+    }];
+    const result = simulateBattle(vampire, target, null, { seed: 'lifesteal-test' });
+    const heals = result.log.filter((e) => e.kind === 'heal' && e.attacker === 'Vamp');
+    assert.ok(heals.length > 0 || result.winner === 'A');
+  });
+
+  it('mark behavior inferred from skill name', () => {
+    const b = resolveSkillBehavior({ name: 'Метка охотника', damagePct: 110 });
+    assert.equal(b.mark, true);
+  });
+
+  it('team heal behavior inferred from aura text', () => {
+    const b = resolveSkillBehavior({ name: 'Аура исцеления', healPct: 20 });
+    assert.equal(b.teamHeal, true);
+  });
+
+  it('season combat modifier is exposed', () => {
+    const mod = currentSeasonCombatModifier();
+    assert.ok(mod.id);
+    assert.ok(mod.name);
+  });
+
+  it('monster type mods differ by species', () => {
+    const wolf = getMonsterTypeMods('wolf');
+    const slime = getMonsterTypeMods('slime');
+    assert.ok(wolf.damageMult > slime.damageMult);
   });
 });

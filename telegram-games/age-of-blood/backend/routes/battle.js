@@ -53,6 +53,9 @@ function registerBattleRoutes(app, deps) {
     buildPlayerBattleTeam,
     buildBattleTeamSnapshot,
     buildCombatReport,
+    awardAllianceGlory,
+    spawnAllianceChest,
+    currentSeasonCombatModifier,
   } = deps;
   const WAVES_MAX = 10;
   const WAVES_SCALE_PER_WAVE = 0.15;
@@ -206,6 +209,7 @@ function registerBattleRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       user.heroDust = (user.heroDust || 0) + 2;
       addLordXpServer(user, LORD_XP_PER_BATTLE);
+      awardAllianceGlory?.(user, 'pve_win');
       if (isMap && worldIdx != null && stageIdx != null) {
         updateMapProgressOnWin(user, worldIdx, stageIdx);
         if (stageIdx === 9) {
@@ -363,7 +367,9 @@ function registerBattleRoutes(app, deps) {
       }));
     }
 
-    const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session));
+    const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
+      seasonModifier: currentSeasonCombatModifier(),
+    }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';
     applyBattleDmg(user, heroUids, 1, { won });
@@ -373,6 +379,7 @@ function registerBattleRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       user.heroDust = (user.heroDust || 0) + 2;
       addLordXpServer(user, LORD_XP_PER_BATTLE);
+      awardAllianceGlory?.(user, 'pvp_win');
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
 
@@ -474,6 +481,7 @@ function registerBattleRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       user.heroDust = (user.heroDust || 0) + 2;
       addLordXpServer(user, LORD_XP_PER_BATTLE);
+      awardAllianceGlory?.(user, 'tower_floor');
     } else user.losses = (user.losses || 0) + 1;
 
     const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;

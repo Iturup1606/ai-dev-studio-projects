@@ -112,10 +112,25 @@ function heroLevelUpCost(heroLevel) {
 // ── Hero skill (crystals, before lab discount) ───────────────
 // Skill level L cost = 500 × 2^L
 const SKILL_UPGRADE_BASE = 500;
-const SKILL_UPGRADE_GROWTH = 1.7;
+const SKILL_UPGRADE_GROWTH = 1.5;
+const SKILL_GOLD_ALT_MAX_LEVEL = 3;
+const SKILL_GOLD_ALT_MULT = 12;
 
-function skillUpgradeCost(skillLevel) {
-  return roundNice(SKILL_UPGRADE_BASE * Math.pow(SKILL_UPGRADE_GROWTH, skillLevel), 50);
+function skillUpgradeCost(skillLevel, currency = 'crystals') {
+  const crystalCost = SKILL_UPGRADE_BASE * Math.pow(SKILL_UPGRADE_GROWTH, skillLevel);
+  if (currency === 'gold' && skillLevel < SKILL_GOLD_ALT_MAX_LEVEL) {
+    return roundNice(crystalCost * SKILL_GOLD_ALT_MULT, 500);
+  }
+  return roundNice(crystalCost, 50);
+}
+
+function skillUpgradeCostOptions(skillLevel) {
+  const crystals = skillUpgradeCost(skillLevel, 'crystals');
+  const opts = { crystals };
+  if (skillLevel < SKILL_GOLD_ALT_MAX_LEVEL) {
+    opts.gold = skillUpgradeCost(skillLevel, 'gold');
+  }
+  return opts;
 }
 
 // ── Amulets (gold) ───────────────────────────────────────────
@@ -282,6 +297,8 @@ module.exports = {
   attachGearCosts,
   heroLevelUpCost,
   skillUpgradeCost,
+  skillUpgradeCostOptions,
+  SKILL_GOLD_ALT_MAX_LEVEL,
   amuletUpgradeCost,
   territoryExpandCost,
   backpackExpandCost,

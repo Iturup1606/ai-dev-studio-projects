@@ -70,6 +70,8 @@ export default {
     combatRating: '战斗评分',
     heroes: '英雄',
     equipment: '装备',
+    equipStats: '装备属性',
+    equipSpecials: '传说特效',
     equipSection: '🛡️ 装备',
     equipBonusTitle: '装备属性加成',
     equipSpecialTitle: '传说特殊加成（战斗中）',

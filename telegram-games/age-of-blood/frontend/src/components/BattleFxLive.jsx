@@ -1,10 +1,22 @@
 import React from 'react';
-import { GROUND_FX_CLASS } from '../utils/battleEffects';
+import {
+  GROUND_FX_CLASS,
+  GROUND_FX_PATCH,
+  IMPACT_FX,
+  IMPACT_SLAM_IMG,
+  SLASH_ARC_IMG,
+  GROUND_CRACK_IMG,
+  ACTION_ICONS,
+  WEAPON_PROJECTILES,
+  PROJECTILE_FX,
+  statusIconSrc,
+} from '../utils/battleEffects';
 
-/** Живые трещины земли — SVG + пыль */
-export function CrackLive() {
+/** Живые трещины земли — SVG + спрайт + пыль */
+export function CrackLive({ crackSrc }) {
   return (
     <div className="battle-crack-live" aria-hidden>
+      {crackSrc && <img className="battle-crack-live__img" src={crackSrc} alt="" draggable={false} />}
       <svg className="battle-crack-live__svg" viewBox="0 0 140 48" preserveAspectRatio="xMidYMax meet">
         <path className="battle-crack-live__path battle-crack-live__path--a" d="M8,28 L32,26 L48,34 L68,24 L88,30 L108,22 L132,28" />
         <path className="battle-crack-live__path battle-crack-live__path--b" d="M24,32 L42,30 L58,38 L78,28" />
@@ -20,15 +32,19 @@ export function CrackLive() {
 /** Живое пятно способности под ногами */
 export function GroundFxLive({ type, crack }) {
   const fxClass = GROUND_FX_CLASS[type] || '';
+  const patchSrc = GROUND_FX_PATCH[type];
   return (
     <div className={`battle-ground-fx ${fxClass}${crack ? ' battle-ground-fx--crack' : ''}`} aria-hidden>
+      {patchSrc && (
+        <img className="battle-ground-fx__patch" src={patchSrc} alt="" draggable={false} />
+      )}
       <span className="battle-ground-fx__ripple battle-ground-fx__ripple--1" />
       <span className="battle-ground-fx__ripple battle-ground-fx__ripple--2" />
       <span className="battle-ground-fx__glow" />
       {[0, 1, 2].map((i) => (
         <span key={i} className="battle-ground-fx__ember" style={{ '--i': i }} />
       ))}
-      {crack && <CrackLive />}
+      {crack && <CrackLive crackSrc={GROUND_CRACK_IMG} />}
     </div>
   );
 }
@@ -72,9 +88,24 @@ function ArrowBody({ poison }) {
   );
 }
 
-function ProjectileBody({ type, variant, uid }) {
+function ProjectileBody({ type, variant, uid, weapon }) {
   const orbTypes = new Set(['fire', 'ice', 'ice-bolt', 'lightning', 'arcane', 'dark', 'holy', 'poison', 'wind']);
+  if (weapon === 'axe' && WEAPON_PROJECTILES.axe) {
+    return <img className="battle-proj-live__sprite" src={WEAPON_PROJECTILES.axe} alt="" draggable={false} />;
+  }
+  if (weapon === 'hammer' && WEAPON_PROJECTILES.hammer) {
+    return <img className="battle-proj-live__sprite" src={WEAPON_PROJECTILES.hammer} alt="" draggable={false} />;
+  }
   if (type === 'arrow') return <ArrowBody poison={variant === 'poison'} />;
+  if (type === 'fire' && PROJECTILE_FX.fire) {
+    return <img className="battle-proj-live__sprite" src={PROJECTILE_FX.fire} alt="" draggable={false} />;
+  }
+  if ((type === 'ice' || type === 'ice-bolt') && PROJECTILE_FX.ice) {
+    return <img className="battle-proj-live__sprite" src={PROJECTILE_FX['ice-bolt'] || PROJECTILE_FX.ice} alt="" draggable={false} />;
+  }
+  if (type === 'lightning' && PROJECTILE_FX.lightning) {
+    return <img className="battle-proj-live__sprite" src={PROJECTILE_FX.lightning} alt="" draggable={false} />;
+  }
   if (orbTypes.has(type)) return <OrbBody type={type === 'ice-bolt' ? 'ice' : type} uid={uid} />;
   return <span className="battle-proj-live__core" />;
 }
@@ -119,7 +150,7 @@ export function ProjectileLive({
     >
       <span className="battle-proj-live__trail" />
       <span className="battle-proj-live__body">
-        <ProjectileBody type={t} variant={variant} uid={index} />
+        <ProjectileBody type={t} variant={variant} uid={index} weapon={weapon} />
       </span>
       {(t === 'fire' || t === 'arcane') && (
         <>
@@ -167,14 +198,24 @@ export function ImpactBurst2DLive({ side = 'right', tone = 'physical' }) {
   );
 }
 
-/** Вспышка удара — кольца и искры */
+/** Вспышка удара — кольца, искры и спрайт */
 export function ImpactLive({ type, slam }) {
   const t = type || 'physical';
+  const texSrc = IMPACT_FX[t] || IMPACT_FX.physical;
+  const slamSrc = slam ? IMPACT_SLAM_IMG : null;
   return (
     <div
       className={`battle-impact-live battle-impact-live--${t}${slam ? ' battle-impact-live--slam' : ''}`}
       aria-hidden
     >
+      {(slamSrc || texSrc) && (
+        <img
+          className="battle-impact-live__tex"
+          src={slamSrc || texSrc}
+          alt=""
+          draggable={false}
+        />
+      )}
       <span className="battle-impact-live__flash" />
       <span className="battle-impact-live__ring battle-impact-live__ring--1" />
       <span className="battle-impact-live__ring battle-impact-live__ring--2" />
@@ -190,6 +231,9 @@ export function ImpactLive({ type, slam }) {
 export function SlashLive() {
   return (
     <div className="battle-slash-live" aria-hidden>
+      {SLASH_ARC_IMG && (
+        <img className="battle-slash-live__tex" src={SLASH_ARC_IMG} alt="" draggable={false} />
+      )}
       <span className="battle-slash-live__arc" />
       <span className="battle-slash-live__dust" />
     </div>
@@ -198,8 +242,11 @@ export function SlashLive() {
 
 /** Индикатор атаки над героем */
 export function ActionBadgeLive({ kind }) {
+  const k = kind || 'attack';
+  const iconSrc = ACTION_ICONS[k];
   return (
-    <div className={`battle-action-live battle-action-live--${kind || 'attack'}`} aria-hidden>
+    <div className={`battle-action-live battle-action-live--${k}`} aria-hidden>
+      {iconSrc && <img className="battle-action-live__tex" src={iconSrc} alt="" draggable={false} />}
       <span className="battle-action-live__pulse" />
       <span className="battle-action-live__ring" />
       <span className="battle-action-live__icon" />
@@ -221,9 +268,10 @@ const STATUS_LIVE_CLASS = {
   curse: 'battle-status-live--curse',
 };
 
-/** Живой значок статуса — CSS/SVG, без PNG */
+/** Живой значок статуса — спрайт + CSS свечение */
 export function StatusIconLive({ type, label, isDebuff, isNew }) {
   const cls = STATUS_LIVE_CLASS[type] || 'battle-status-live--buff';
+  const iconSrc = statusIconSrc(type);
   return (
     <span
       className={[
@@ -235,6 +283,7 @@ export function StatusIconLive({ type, label, isDebuff, isNew }) {
       title={label}
       aria-label={label}
     >
+      {iconSrc && <img className="battle-status-live__tex" src={iconSrc} alt="" draggable={false} />}
       <span className="battle-status-live__glow" />
       <span className="battle-status-live__symbol" />
       <span className="battle-status-live__ring" />

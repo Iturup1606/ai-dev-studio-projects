@@ -70,6 +70,8 @@ export default {
     combatRating: 'Combat rating',
     heroes: 'Heroes',
     equipment: 'Equipment',
+    equipStats: 'Gear stats',
+    equipSpecials: 'Legendary effects',
     equipSection: '🛡️ Equipment',
     equipBonusTitle: 'Gear stat bonuses',
     equipSpecialTitle: 'Legendary special bonuses (in battle)',

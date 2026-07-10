@@ -204,6 +204,75 @@ export function computeProgressGoals({ user, activeSquad }) {
     });
   }
 
+  if (user.season?.combatModifier?.name) {
+    goals.push({
+      id: 'season_modifier',
+      kind: 'pvp',
+      priority: 32,
+      title: `Сезон: ${user.season.combatModifier.name}`,
+      hint: user.season.combatModifier.icon
+        ? `${user.season.combatModifier.icon} Модификатор арены активен`
+        : 'Бонус сезона влияет на PvP-бои',
+      icon: user.season.combatModifier.icon || '🏆',
+      progress: 100,
+      progressLabel: 'Активно',
+      tab: 'battle',
+      subView: null,
+      cta: 'Арена',
+    });
+  }
+
+  const crystals = user.resources?.crystals ?? 0;
+  const upgradeableHero = (user.heroes || []).find((h) =>
+    (h.skills || []).some((s) => s.unlockLevel <= (h.level || 1) && (s.level || 0) < 5));
+  if (upgradeableHero && crystals >= 400) {
+    goals.push({
+      id: 'upgrade_skill',
+      kind: 'hero',
+      priority: 42,
+      title: 'Улучши навык героя',
+      hint: `${crystals}💎 · можно за золото до 3 ур.`,
+      icon: '📘',
+      progress: Math.min(100, Math.round((crystals / 500) * 100)),
+      progressLabel: `${crystals}💎`,
+      tab: 'battle',
+      subView: null,
+      cta: 'Герои',
+    });
+  }
+
+  if ((user.heroDust || 0) >= 1500) {
+    goals.push({
+      id: 'dust_exchange',
+      kind: 'economy',
+      priority: 38,
+      title: 'Обмен пыли героев',
+      hint: 'Раз в неделю: золото, кристаллы и карта призыва',
+      icon: '✨',
+      progress: Math.min(100, Math.round(((user.heroDust || 0) / 1800) * 100)),
+      progressLabel: `${user.heroDust || 0} пыли`,
+      tab: 'castle',
+      subView: 'forge',
+      cta: 'Кузница',
+    });
+  }
+
+  if (user.guildId) {
+    goals.push({
+      id: 'guild_boss',
+      kind: 'guild',
+      priority: 36,
+      title: 'Удар по боссу гильдии',
+      hint: 'Совместный рейд — награда всей гильдии',
+      icon: '👹',
+      progress: 50,
+      progressLabel: 'Рейд',
+      tab: 'profile',
+      subView: null,
+      cta: 'Гильдия',
+    });
+  }
+
   goals.push({
     id: 'castle_grow',
     kind: 'castle',

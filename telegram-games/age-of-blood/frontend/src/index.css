@@ -4611,6 +4611,51 @@ html, body, #root {
 .forge-card-locked-msg { margin: 4px 0 0; font-size: 10px; color: #e05555; font-weight: 700; }
 .forge-btn-unequip { background:linear-gradient(180deg,var(--crimson-bright),#5c1717) !important; color:#fbe8c8 !important; border-color:#8e2828 !important; }
 
+/* ── Кузница: материалы ── */
+.material-craft-section { display: flex; flex-direction: column; gap: 4px; }
+.material-inventory { margin-bottom: 8px; }
+.material-inventory__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.material-inventory__total { font-size: 11px; color: var(--gold); font-weight: 700; }
+.material-inventory__group { margin-bottom: 10px; }
+.material-inventory__group-title { margin: 0 0 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.material-inventory__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.material-inventory__cell {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 6px; border-radius: 10px;
+  border: 1px solid rgba(201, 162, 39, 0.25);
+  background: rgba(12, 8, 4, 0.72);
+  text-align: center;
+}
+.material-inventory__cell--empty { opacity: 0.42; }
+.material-inventory__icon { font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
+.material-inventory__img { width: 36px; height: 36px; object-fit: contain; }
+.relic-icon__img { width: 40px; height: 40px; object-fit: contain; }
+.material-inventory__name { font-size: 9px; color: var(--text-dim); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.material-inventory__count { font-size: 12px; font-weight: 700; color: var(--mat-rarity-color, var(--gold)); }
+
+.material-economy-extras { margin: 4px 0 8px; }
+.material-economy-extras__hint { margin: 0 0 8px; font-size: 10px; color: var(--text-dim); }
+.material-economy-extras__row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.material-economy-extras__sell { display: flex; flex-wrap: wrap; gap: 6px; }
+.material-economy-btn { font-size: 10px !important; line-height: 1.3; white-space: normal; text-align: left; max-width: 100%; }
+
+.material-craft-list { display: flex; flex-direction: column; gap: 8px; }
+.material-craft-card {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--craft-rarity-color, var(--border-gold));
+  background: rgba(12, 8, 4, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 200, 120, 0.05);
+}
+.material-craft-card__icon { font-size: 28px; flex-shrink: 0; }
+.material-craft-card__body { flex: 1; min-width: 0; }
+.material-craft-card__name { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--text-bright); }
+.material-craft-card__rarity { margin: 0 0 2px; font-size: 10px; font-weight: 700; }
+.material-craft-card__desc { margin: 0 0 4px; font-size: 10px; color: var(--text-dim); line-height: 1.3; }
+.material-craft-card__cost { display: flex; flex-wrap: wrap; gap: 6px; }
+.material-craft-cost { font-size: 10px; font-weight: 700; }
+.material-craft-card__btn { flex-shrink: 0; align-self: center; }
+
 /* ============================================================
    КАРТА МИРА
    ============================================================ */
@@ -6121,6 +6166,102 @@ html, body, #root {
 .guild-member-rank { color: var(--gold); font-weight: 700; width: 26px; flex-shrink: 0; }
 .guild-member-name { flex: 1; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guild-member-power { color: var(--gold-bright); font-weight: 700; flex-shrink: 0; }
+
+/* ── Alliance v2 ── */
+.alliance-tab { padding-bottom: var(--content-pad-bottom); }
+.alliance-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; margin-bottom: 10px;
+  background: linear-gradient(135deg, rgba(40,20,20,0.85), rgba(20,15,30,0.9));
+  border: 1px solid rgba(200,160,80,0.25); border-radius: 10px;
+}
+.alliance-header-info { flex: 1; min-width: 0; }
+.alliance-lvl-badge { font-size: 11px; color: var(--gold); font-weight: 600; margin-left: 6px; }
+.alliance-emblem {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid rgba(255,220,140,0.5); flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.alliance-emblem--kite { clip-path: polygon(50% 0%, 100% 15%, 100% 85%, 50% 100%, 0% 85%, 0% 15%); border-radius: 4px; }
+.alliance-emblem--heater { border-radius: 4px 4px 50% 50%; }
+.alliance-emblem--round { border-radius: 50%; }
+.alliance-emblem--wing { border-radius: 8px 8px 40% 40%; transform: perspective(40px) rotateX(8deg); }
+.alliance-emblem__symbol { font-size: 1.4em; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
+.alliance-emblem-builder { margin-top: 8px; }
+.alliance-emblem-preview { display: flex; justify-content: center; margin-bottom: 8px; }
+.alliance-picker-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.alliance-picker-btn, .alliance-color-btn {
+  width: 36px; height: 36px; padding: 0; border: 2px solid transparent;
+  border-radius: 8px; background: rgba(0,0,0,0.3); cursor: pointer;
+}
+.alliance-picker-active { border-color: var(--gold-bright); box-shadow: 0 0 8px rgba(255,200,80,0.4); }
+.alliance-color-btn { width: 28px; height: 28px; border-radius: 50%; }
+.alliance-create-cost { font-size: 11px; opacity: 0.85; }
+.alliance-info-msg { color: #6fcf97; font-size: 12px; margin: 8px 0; }
+.alliance-tabs { margin-bottom: 12px; }
+.alliance-hq-art {
+  min-height: 100px; margin: 10px 0 14px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(60,30,20,0.6) 0%, rgba(20,15,25,0.8) 100%);
+  border: 1px solid rgba(180,120,60,0.2);
+  display: flex; align-items: center; justify-content: center;
+}
+.alliance-hq-flags { text-align: center; }
+.alliance-hq-caption { margin: 8px 0 0; font-size: 11px; color: var(--text-dim); }
+.alliance-xp-bar {
+  position: relative; height: 22px; background: rgba(0,0,0,0.4); border-radius: 11px;
+  overflow: hidden; margin-bottom: 12px; font-size: 10px; display: flex; align-items: center; justify-content: center;
+}
+.alliance-xp-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: linear-gradient(90deg, #8b1a1a, #c9a227); opacity: 0.7;
+}
+.alliance-contrib-row {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; font-size: 12px;
+}
+.alliance-donate-input { width: 80px; padding: 6px 8px; }
+.alliance-buildings-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px;
+}
+.alliance-building-card {
+  padding: 10px; border-radius: 10px; background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,255,255,0.08); text-align: center;
+}
+.alliance-building-icon { font-size: 24px; }
+.alliance-building-name { margin: 4px 0 0; font-size: 11px; font-weight: 700; }
+.alliance-building-lvl { margin: 2px 0 6px; font-size: 10px; color: var(--text-dim); }
+.alliance-tech-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.alliance-tech-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  background: rgba(0,0,0,0.3); border-radius: 8px; font-size: 12px;
+}
+.alliance-tech-row span:first-child { flex: 1; }
+.alliance-treasury-donate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.alliance-treasury-donate .intro-input { width: 70px; padding: 6px; }
+.alliance-chest-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px; margin-bottom: 6px;
+  background: rgba(80,60,20,0.25); border-radius: 8px; font-size: 12px;
+}
+.alliance-forts-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px;
+}
+.alliance-fort-card {
+  padding: 10px; border-radius: 10px; background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,255,255,0.08); text-align: center;
+}
+.alliance-fort-yours { border-color: rgba(111,207,151,0.4); }
+.alliance-fort-icon { font-size: 22px; }
+.alliance-fort-name { margin: 4px 0; font-size: 10px; font-weight: 600; }
+.alliance-war-active, .alliance-war-declare { display: flex; flex-direction: column; gap: 8px; }
+.alliance-member-avatar {
+  width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: rgba(80,60,40,0.5); font-size: 12px; font-weight: 700; flex-shrink: 0;
+  border: 2px solid transparent;
+}
+.alliance-role--magister .alliance-member-avatar,
+.alliance-role--magister { border-color: #d4af37; box-shadow: 0 0 6px rgba(212,175,55,0.35); }
+.alliance-role--officer .alliance-member-avatar { border-color: #c0c0c0; }
+.guild-member-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.alliance-role-select { font-size: 10px; max-width: 90px; }
 
 /* ============================================================
    ЕЖЕДНЕВНЫЙ ВХОД

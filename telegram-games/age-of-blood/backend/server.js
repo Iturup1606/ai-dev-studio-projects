@@ -53,7 +53,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterStanceImage, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills } = require('./pve-monsters');
+const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -79,6 +79,8 @@ const {
   castleUpgradeCost,
   heroLevelUpCost,
   skillUpgradeCost,
+  skillUpgradeCostOptions,
+  SKILL_GOLD_ALT_MAX_LEVEL,
   amuletUpgradeCost,
   territoryExpandCost,
   backpackExpandCost,
@@ -103,6 +105,7 @@ const {
   publicSeasonState,
   pickPvpOpponent: pickPvpOpponentSeason,
   applyPvpSeasonOutcome,
+  currentSeasonCombatModifier,
   buildPvpLeaderboard,
   getSeasonTier,
   formatSeasonCountdown,
@@ -119,6 +122,9 @@ const { registerLeaderboardRoutes } = require('./routes/leaderboard');
 const { registerQuestRoutes } = require('./routes/quests');
 const { registerBuildingRoutes } = require('./routes/buildings');
 const { registerBattleRoutes } = require('./routes/battle');
+const { registerAllianceRoutes } = require('./routes/alliance');
+const alliance = require('./alliance');
+const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
@@ -446,19 +452,26 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       agi: Math.round(base.agi * statMult),
       acc: Math.round(base.acc * statMult),
     };
-    const maxHp = Math.round((stats.sta * 40 + 600) * waveMult);
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
     const monsterId = ctx.useMonsterArt ? pveMonsterId(i, difficulty) : null;
     const monsterSkills = monsterId ? pveMonsterSkills(monsterId) : null;
+    const typeMods = monsterId ? getMonsterTypeMods(monsterId) : null;
+    const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
     return {
       templateId: template.id,
       name: monsterId ? pveMonsterDisplayName(monsterId) : template.name,
       element: template.element,
       level: lvl,
-      stats,
+      stats: {
+        ...stats,
+        agi: Math.round(stats.agi * (typeMods?.agiMult || 1)),
+      },
       maxHp,
+      damageMult: (typeMods?.damageMult || 1),
+      critChanceBonus: typeMods?.critBonus || 0,
+      statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
       role: inferRole(stats),
-      image: monsterId ? pveMonsterStanceImage(i, difficulty) : undefined,
+      image: monsterId ? pveMonsterBattleImage(i, difficulty) : undefined,
       skills: (monsterSkills || template.skills || []).map(s => ({
         ...s,
         level: s.unlockLevel <= skillLvl ? skillLvl : 0,
@@ -611,7 +624,16 @@ function migratePlayerProfile(u) {
 function applyPersistedState(parsed) {
   if (!parsed) return;
   if (parsed.users) Object.assign(users, parsed.users);
-  if (parsed.guilds && guildsRef) Object.assign(guildsRef, parsed.guilds);
+  if (parsed.guilds && guildsRef) {
+    if (parsed.guilds._allianceWorld) {
+      alliance.loadAllianceWorld(parsed.guilds._allianceWorld);
+      delete parsed.guilds._allianceWorld;
+    }
+    Object.assign(guildsRef, parsed.guilds);
+    Object.values(guildsRef).forEach((g) => {
+      if (g && g.id) alliance.ensureAllianceGuild(g);
+    });
+  }
   if (parsed.gameSecurity) {
     Object.assign(gameSecurity, createGameSecurityState(), parsed.gameSecurity);
   }
@@ -654,9 +676,12 @@ function saveDataToDisk(...explicitUserIds) {
   }
 
   const includeGuilds = ids.length === 0 && !_activeRequestUserId;
+  const guildsPayload = includeGuilds
+    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld() }
+    : undefined;
   const current = storage.saveGameData({
     users: usersPayload,
-    guilds: includeGuilds ? (guildsRef || {}) : undefined,
+    guilds: guildsPayload,
     gameSecurity,
   })
     .catch((e) => {
@@ -1038,25 +1063,57 @@ function statsAtLevel(hero, user = null) {
   return stats;
 }
 
+const { getHeroBalanceMods } = require('./hero-balance');
+
+function mythicTraitBattleBonus(hero) {
+  if (!hero?.mythicTrait) return { maxHpMult: 1, damageMult: 1 };
+  // Lightweight generic bonus so mythic traits impact combat without hardcoding each trait.
+  return { maxHpMult: 1.05, damageMult: 1.03 };
+}
+
+function amuletCombatBonuses(user) {
+  if (!user) {
+    return { lifestealPct: 0, thornsPct: 0, cheatDeath: false };
+  }
+  const enduranceLvl = (user.amulets && user.amulets.seal_endurance) || 0;
+  return {
+    lifestealPct: getAmuletEffect(user, 'seal_vampire'),
+    thornsPct: getAmuletEffect(user, 'seal_thorns'),
+    cheatDeath: enduranceLvl >= 10,
+  };
+}
+
 function heroToBattler(h, kazarmaLvl, user = null) {
   ensureHeroStatLevels(h);
   const levelExtras = battleExtrasFromStatLevels(h.statLevels);
   const talentExtras = user ? accountTalentBattleExtras(user.expertise) : { statBonuses: {}, critChanceBonus: 0, equipSpecials: {} };
   const extras = mergeBattleExtras(levelExtras, talentExtras);
+  const amuletBonuses = amuletCombatBonuses(user);
   const stats = statsAtLevel(h, user);
-  const maxHp = heroMaxHp(h, kazarmaLvl, user);
+  const traitBonus = mythicTraitBattleBonus(h);
+  const balanceMods = getHeroBalanceMods(h.templateId);
+  const enduranceDef = user ? getAmuletEffect(user, 'seal_endurance') : 0;
+  const maxHp = Math.round(heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult);
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
     stats,
     maxHp,
     hp,
-    statBonuses: extras.statBonuses,
+    statBonuses: {
+      ...(extras.statBonuses || {}),
+      defensePct: (extras.statBonuses?.defensePct || 0) + enduranceDef,
+    },
     critChanceBonus: extras.critChanceBonus,
     equipSpecials: {
       ...(h.equipSpecials || {}),
       ...extras.equipSpecials,
     },
+    damageMult: traitBonus.damageMult * balanceMods.damageMult,
+    healMult: balanceMods.healMult,
+    lifestealPct: amuletBonuses.lifestealPct,
+    thornsPct: amuletBonuses.thornsPct,
+    cheatDeath: amuletBonuses.cheatDeath,
   };
 }
 
@@ -1251,6 +1308,7 @@ registerQuestRoutes(app, {
   ensureAccountExpertise,
   getResearchEffect,
   capRewardCrystals,
+  awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
 });
 
 registerBuildingRoutes(app, {
@@ -1368,18 +1426,26 @@ function avgBattleTeamLevel(user) {
 
 function mapHeroForPublic(h, user, { lite = false } = {}) {
   ensureHeroStatLevels(h);
+  const computedStats = statsAtLevel(h, user);
   const maxHp = heroMaxHp(h, user.buildings.kazarma.level, user);
   const hp = resolveHeroCurrentHp(h, maxHp);
   const row = {
     ...h,
     skills: syncHeroSkillCombatStats(h),
-    stats: statsAtLevel(h, user),
+    stats: computedStats,
     maxHp,
     hp,
     statLevels: { ...h.statLevels },
   };
   if (!lite) {
-    row.combatProfile = HERO_COMBAT_BY_ID[h.templateId] || null;
+    row.combatProfile = {
+      ...(HERO_COMBAT_BY_ID[h.templateId] || {}),
+      hp: maxHp,
+      atk: Math.round((computedStats.str || 0) * 1.8 + (computedStats.int || 0) * 1.1),
+      def: Math.round((computedStats.acc || 0) * 0.6 + (computedStats.sta || 0) * 0.4),
+      spd: computedStats.agi || 0,
+      crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * 0.4))),
+    };
     row.mythicTrait = HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null;
     row.statUpgrades = publicStatLevels(h);
   }
@@ -1477,6 +1543,8 @@ function publicState(user, { lite = false } = {}) {
     arenaRating: user.arenaRating ?? 1000,
     season: publicSeasonState(user),
     bloodRubies: user.bloodRubies || 0,
+    allianceGlory: user.allianceGlory || 0,
+    allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
   };
@@ -1851,6 +1919,10 @@ app.post('/api/summon', (req, res) => {
     const template = rollHero(false, forceLegendary ? 5 : null);
     if (template.tier === 5) user.summonPity = 0;
     pulls.push(addHeroToUser(user, template));
+    if (template.tier === 5 && user.guildId && guilds[user.guildId]) {
+      const ag = alliance.ensureAllianceGuild(guilds[user.guildId]);
+      alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800, wood: 300, stone: 300, crystals: 5 });
+    }
   }
 
   questProgress(user, 'summons', n);
@@ -1943,7 +2015,7 @@ app.post('/api/hero/levelup', (req, res) => {
 });
 
 app.post('/api/hero/skill/upgrade', (req, res) => {
-  const { userId, heroUid, slot } = req.body;
+  const { userId, heroUid, slot, currency = 'crystals' } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   applyPassiveIncome(user);
@@ -1955,17 +2027,28 @@ app.post('/api/hero/skill/upgrade', (req, res) => {
   if (hero.level < skill.unlockLevel) return res.status(400).json({ error: 'skill locked' });
 
   const labLevel = user.buildings.laboratoriya?.level || 1;
-  const labDiscount = Math.min(0.6, labLevel * 0.04); // -4% за уровень, максимум -60%
-  const cost = Math.round(skillUpgradeCost(skill.level) * (1 - labDiscount));
-  const charge = ac.chargeResources(user, { crystals: cost }, {
+  const labDiscount = Math.min(0.6, labLevel * 0.04);
+  const payCurrency = currency === 'gold' ? 'gold' : 'crystals';
+  if (payCurrency === 'gold' && skill.level >= SKILL_GOLD_ALT_MAX_LEVEL) {
+    return res.status(400).json({ error: 'Золотом можно улучшать только навыки до 3 уровня' });
+  }
+  const baseCost = skillUpgradeCost(skill.level, payCurrency);
+  const cost = Math.round(baseCost * (1 - labDiscount));
+  const charge = ac.chargeResources(user, { [payCurrency]: cost }, {
     actionType: 'hero_skill_upgrade',
     requestId: req.securityContext?.requestId,
-    meta: { heroUid, slot },
+    meta: { heroUid, slot, currency: payCurrency },
   });
-  if (!charge.ok) return res.status(400).json({ error: charge.error });
+  if (!charge.ok) return res.status(400).json({ error: charge.error, costOptions: skillUpgradeCostOptions(skill.level) });
 
   skill.level += 1;
-  res.json({ user: publicState(user), costPaid: cost, labDiscountPct: Math.round(labDiscount*100) });
+  res.json({
+    user: publicState(user),
+    costPaid: cost,
+    currency: payCurrency,
+    labDiscountPct: Math.round(labDiscount * 100),
+    nextCost: skillUpgradeCostOptions(skill.level),
+  });
 });
 
 app.get('/api/hero/stats/config', (req, res) => {
@@ -2480,12 +2563,15 @@ registerBattleRoutes(app, {
   getArenaEnergy,
   msUntilNextArenaEnergy,
   applyPvpSeasonOutcome,
+  currentSeasonCombatModifier,
   buildEnemyHeroTeam,
   ensureUserMaterials,
   capRewardCrystals,
   buildPlayerBattleTeam,
   buildBattleTeamSnapshot,
   buildCombatReport,
+  awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
+  spawnAllianceChest: (guild, reason, rewards) => alliance.spawnAllianceChest(guild, reason, rewards),
 });
 
 app.get('/api/craft/config', (_req, res) => {
@@ -2545,7 +2631,6 @@ app.post('/api/dust/exchange', (req, res) => {
   if (!user) return res.status(404).json({ error: 'not found' });
   const result = dustExchange(user);
   if (!result.ok) return res.status(400).json({ error: result.error });
-  user.resources.gold += result.reward.gold;
   saveDataToDisk();
   res.json({ reward: result.reward, user: publicState(user) });
 });
@@ -2743,67 +2828,63 @@ function newRaidBoss(level) {
   };
 }
 
-function createGuild(name, icon, ownerId) {
+function createGuild(name, icon, ownerId, opts = {}) {
   const id = 'g_' + Math.random().toString(36).slice(2, 9);
+  const emblem = opts.emblem || alliance.defaultEmblem(icon);
   guilds[id] = {
     id,
-    name: (name || 'Безымянная Гильдия').slice(0, 24),
-    icon: icon || GUILD_EMBLEMS[Math.floor(Math.random() * GUILD_EMBLEMS.length)],
+    name: (name || 'Безымянный Альянс').slice(0, 24),
+    icon: emblem.symbol || icon || GUILD_EMBLEMS[0],
+    tag: alliance.validateTag(opts.tag) || alliance.validateTag(name) || 'AOB',
+    emblem,
+    joinMode: opts.joinMode || alliance.JOIN_MODES.OPEN,
+    minLordLevel: opts.minLordLevel ?? 1,
     ownerId,
     members: [ownerId],
     createdAt: Date.now(),
+    level: 1,
+    gloryXp: 0,
+    buildings: { council_hall: 1, barracks: 1, treasury: 1, academy: 1 },
+    tech: {},
+    memberRoles: { [ownerId]: alliance.ALLIANCE_ROLES.MAGISTER },
+    memberStats: { [ownerId]: { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() } },
+    applications: [],
+    treasury: { gold: 0, wood: 0, stone: 0, iron: 0 },
+    helpRequests: [],
+    chests: [],
+    activeWar: null,
+    warHistory: [],
     boss: newRaidBoss(1),
+    _allianceV2: true,
   };
   return guilds[id];
 }
 
 function publicGuild(guild) {
-  const memberInfos = guild.members
-    .map(uid => users[uid])
-    .filter(Boolean)
-    .map(u => ({
-      id: u.id,
-      firstName: u.firstName,
-      power: heroPower(u),
-      isOwner: u.id === guild.ownerId,
-      damageDealt: guild.boss.damageLog[u.id] || 0,
-    }))
-    .sort((a, b) => b.power - a.power);
-
-  const totalPower = memberInfos.reduce((s, m) => s + m.power, 0);
-  const leaderboard = [...memberInfos].sort((a, b) => b.damageDealt - a.damageDealt);
-
-  return {
-    id: guild.id,
-    name: guild.name,
-    icon: guild.icon,
-    ownerId: guild.ownerId,
-    memberCount: guild.members.length,
-    maxMembers: GUILD_MAX_MEMBERS,
-    totalPower,
-    members: memberInfos,
-    leaderboard,
-    boss: {
-      level: guild.boss.level,
-      name: guild.boss.name,
-      icon: guild.boss.icon,
-      hp: Math.max(0, Math.round(guild.boss.hp)),
-      maxHp: guild.boss.maxHp,
-      defeatedCount: guild.boss.defeatedCount,
-    },
-  };
+  return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), users, heroPower);
 }
 
 // Список гильдий для просмотра/вступления
 app.get('/api/guild/list', (req, res) => {
-  const list = Object.values(guilds).map(g => ({
-    id: g.id,
-    name: g.name,
-    icon: g.icon,
-    memberCount: g.members.length,
-    maxMembers: GUILD_MAX_MEMBERS,
-    bossLevel: g.boss.level,
-  })).sort((a, b) => b.memberCount - a.memberCount);
+  const list = Object.values(guilds)
+    .filter((g) => g.id)
+    .map((g) => {
+      const ag = alliance.ensureAllianceGuild(g);
+      return {
+        id: g.id,
+        name: g.name,
+        tag: ag.tag,
+        icon: ag.emblem?.symbol || g.icon,
+        emblem: ag.emblem,
+        memberCount: g.members.length,
+        maxMembers: alliance.maxMembersForAlliance(ag),
+        bossLevel: g.boss.level,
+        level: ag.level,
+        joinMode: ag.joinMode,
+        minLordLevel: ag.minLordLevel,
+      };
+    })
+    .sort((a, b) => b.memberCount - a.memberCount);
   res.json({ guilds: list });
 });
 
@@ -2815,31 +2896,65 @@ app.get('/api/guild/mine/:userId', (req, res) => {
   res.json({ guild: publicGuild(guilds[user.guildId]) });
 });
 
-// Создать гильдию
+// Создать альянс
 app.post('/api/guild/create', (req, res) => {
-  const { userId, name, icon } = req.body;
+  const { userId, name, icon, tag, emblem, joinMode } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   if (user.guildId) return res.status(400).json({ error: 'already in guild' });
   if (!name || !name.trim()) return res.status(400).json({ error: 'name required' });
 
-  const guild = createGuild(name.trim(), icon, userId);
+  alliance.ensureUserAllianceFields(user);
+  const lordLevel = user.lordLevel || 1;
+  const freeCreate = lordLevel >= alliance.CREATE_FREE_LORD_LEVEL;
+  if (!freeCreate) {
+    const crystals = user.resources?.crystals || 0;
+    if (crystals < alliance.CREATE_COST_CRYSTALS) {
+      return res.status(400).json({
+        error: `Нужно ${alliance.CREATE_COST_CRYSTALS}💎 или уровень Лорда ${alliance.CREATE_FREE_LORD_LEVEL}+`,
+        code: 'ALLIANCE_CREATE_COST',
+      });
+    }
+    user.resources.crystals -= alliance.CREATE_COST_CRYSTALS;
+  }
+
+  const guild = createGuild(name.trim(), icon, userId, { tag, emblem, joinMode });
   user.guildId = guild.id;
-  res.json({ guild: publicGuild(guild) });
+  saveDataToDisk();
+  res.json({ guild: publicGuild(guild), user: publicState(user) });
 });
 
-// Вступить в гильдию
+// Вступить в альянс
 app.post('/api/guild/join', (req, res) => {
   const { userId, guildId } = req.body;
   const user = users[userId];
   const guild = guilds[guildId];
-  if (!user)  return res.status(404).json({ error: 'user not found' });
+  if (!user) return res.status(404).json({ error: 'user not found' });
   if (!guild) return res.status(404).json({ error: 'guild not found' });
   if (user.guildId) return res.status(400).json({ error: 'already in guild' });
-  if (guild.members.length >= GUILD_MAX_MEMBERS) return res.status(400).json({ error: 'guild full' });
+
+  const ag = alliance.ensureAllianceGuild(guild);
+  if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
+    return res.status(400).json({ error: `Минимальный уровень Лорда: ${ag.minLordLevel}` });
+  }
+  if (guild.members.length >= alliance.maxMembersForAlliance(ag)) {
+    return res.status(400).json({ error: 'guild full' });
+  }
+
+  if (ag.joinMode === alliance.JOIN_MODES.APPLICATION) {
+    if ((ag.applications || []).some((a) => a.userId === userId)) {
+      return res.status(400).json({ error: 'Заявка уже отправлена' });
+    }
+    ag.applications.push({ userId, at: Date.now() });
+    saveDataToDisk();
+    return res.json({ pending: true, message: 'Заявка отправлена' });
+  }
 
   guild.members.push(userId);
   user.guildId = guild.id;
+  ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
+  ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+  saveDataToDisk();
   res.json({ guild: publicGuild(guild) });
 });
 
@@ -2954,6 +3069,7 @@ app.post('/api/guild/boss/attack', (req, res) => {
   const bossAttackId = `guild_boss_${userId}_${now}`;
   user.guildBossStats.lastAt = now;
   user.guildBossStats.dailyCount += 1;
+  alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
   recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
 
   res.json({
@@ -2967,6 +3083,20 @@ app.post('/api/guild/boss/attack', (req, res) => {
     guild: publicGuild(guild),
     user: publicState(user),
   });
+});
+
+registerAllianceRoutes(app, {
+  users,
+  guilds,
+  heroPower,
+  publicState,
+  saveDataToDisk,
+  requireServerBattleTeam,
+  buildPlayerBattleTeam,
+  simulateBattle,
+  applyBattleDmg,
+  BUILDINGS: ALLIANCE_BUILDINGS,
+  TECH_TREE: ALLIANCE_TECH_TREE,
 });
 
 // ============================================================
@@ -3902,6 +4032,7 @@ app.get('/api/amulets/list/:userId', (req, res) => {
     const level = (user.amulets && user.amulets[a.id]) || 0;
     return {
       ...a,
+      image: `/images/amulets/${a.id}.webp`,
       desc: a.desc(level),
       level,
       maxed: level >= a.maxLevel,

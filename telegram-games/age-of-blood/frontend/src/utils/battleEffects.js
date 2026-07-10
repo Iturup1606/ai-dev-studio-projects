@@ -3,12 +3,16 @@
  */
 
 const FX_BASE = '/images/battle-fx';
-export const FX_VER = '4';
+export const FX_VER = '6';
+
+function fxImg(name) {
+  return `${FX_BASE}/${name}.webp?v=${FX_VER}`;
+}
 
 export const ACTION_ICONS = {
-  attack: `${FX_BASE}/action-attack.png?v=${FX_VER}`,
-  skill: `${FX_BASE}/action-skill.png?v=${FX_VER}`,
-  heal: `${FX_BASE}/action-heal.png?v=${FX_VER}`,
+  attack: fxImg('action-attack'),
+  skill: fxImg('action-skill'),
+  heal: fxImg('action-heal'),
 };
 
 export const STATUS_META = {
@@ -43,58 +47,58 @@ export const GROUND_FX_CLASS = {
 };
 
 export const GROUND_FX_PATCH = {
-  ice: `${FX_BASE}/ice-patch.png?v=${FX_VER}`,
-  fire: `${FX_BASE}/fire-patch.png?v=${FX_VER}`,
-  poison: `${FX_BASE}/poison-patch.png?v=${FX_VER}`,
-  lightning: `${FX_BASE}/lightning-patch.png?v=${FX_VER}`,
-  heal: `${FX_BASE}/heal-patch.png?v=${FX_VER}`,
-  shield: `${FX_BASE}/shield-patch.png?v=${FX_VER}`,
-  dark: `${FX_BASE}/dark-patch.png?v=${FX_VER}`,
-  arcane: `${FX_BASE}/arcane-patch.png?v=${FX_VER}`,
-  physical: `${FX_BASE}/physical-patch.png?v=${FX_VER}`,
-  buff: `${FX_BASE}/buff-patch.png?v=${FX_VER}`,
-  ultimate: `${FX_BASE}/ultimate-patch.png?v=${FX_VER}`,
-  holy: `${FX_BASE}/holy-patch.png?v=${FX_VER}`,
-  wind: `${FX_BASE}/wind-patch.png?v=${FX_VER}`,
-  earth: `${FX_BASE}/earth-patch.png?v=${FX_VER}`,
+  ice: fxImg('ice-patch'),
+  fire: fxImg('fire-patch'),
+  poison: fxImg('poison-patch'),
+  lightning: fxImg('lightning-patch'),
+  heal: fxImg('heal-patch'),
+  shield: fxImg('shield-patch'),
+  dark: fxImg('dark-patch'),
+  arcane: fxImg('arcane-patch'),
+  physical: fxImg('physical-patch'),
+  buff: fxImg('buff-patch'),
+  ultimate: fxImg('ultimate-patch'),
+  holy: fxImg('holy-patch'),
+  wind: fxImg('wind-patch'),
+  earth: fxImg('earth-patch'),
 };
 
 export const PROJECTILE_FX = {
-  ice: `${FX_BASE}/proj-ice-bolt.png?v=${FX_VER}`,
-  fire: `${FX_BASE}/proj-fire.png?v=${FX_VER}`,
-  lightning: `${FX_BASE}/proj-lightning.png?v=${FX_VER}`,
+  ice: fxImg('proj-ice-bolt'),
+  fire: fxImg('proj-fire'),
+  lightning: fxImg('proj-lightning'),
 };
 
 export const WEAPON_PROJECTILES = {
-  axe: `${FX_BASE}/proj-axe.png?v=${FX_VER}`,
-  hammer: `${FX_BASE}/proj-hammer.png?v=${FX_VER}`,
-  'ice-bolt': `${FX_BASE}/proj-ice-bolt.png?v=${FX_VER}`,
+  axe: fxImg('proj-axe'),
+  hammer: fxImg('proj-hammer'),
+  'ice-bolt': fxImg('proj-ice-bolt'),
 };
 
-export const GROUND_CRACK_IMG = `${FX_BASE}/ground-crack.png?v=${FX_VER}`;
-export const IMPACT_SLAM_IMG = `${FX_BASE}/impact-slam.png?v=${FX_VER}`;
+export const GROUND_CRACK_IMG = fxImg('ground-crack');
+export const IMPACT_SLAM_IMG = fxImg('impact-slam');
 
 export const IMPACT_FX = {
-  ice: `${FX_BASE}/impact-ice.png?v=${FX_VER}`,
-  fire: `${FX_BASE}/impact-fire.png?v=${FX_VER}`,
-  lightning: `${FX_BASE}/impact-lightning.png?v=${FX_VER}`,
-  physical: `${FX_BASE}/impact-physical.png?v=${FX_VER}`,
-  arcane: `${FX_BASE}/impact-arcane.png?v=${FX_VER}`,
-  ultimate: `${FX_BASE}/impact-ultimate.png?v=${FX_VER}`,
-  dark: `${FX_BASE}/impact-arcane.png?v=${FX_VER}`,
-  poison: `${FX_BASE}/impact-physical.png?v=${FX_VER}`,
-  heal: `${FX_BASE}/impact-ice.png?v=${FX_VER}`,
-  shield: `${FX_BASE}/impact-arcane.png?v=${FX_VER}`,
-  buff: `${FX_BASE}/impact-fire.png?v=${FX_VER}`,
-  holy: `${FX_BASE}/impact-ice.png?v=${FX_VER}`,
-  wind: `${FX_BASE}/impact-lightning.png?v=${FX_VER}`,
-  earth: `${FX_BASE}/impact-physical.png?v=${FX_VER}`,
+  ice: fxImg('impact-ice'),
+  fire: fxImg('impact-fire'),
+  lightning: fxImg('impact-lightning'),
+  physical: fxImg('impact-physical'),
+  arcane: fxImg('impact-arcane'),
+  ultimate: fxImg('impact-ultimate'),
+  dark: fxImg('impact-arcane'),
+  poison: fxImg('impact-physical'),
+  heal: fxImg('impact-ice'),
+  shield: fxImg('impact-arcane'),
+  buff: fxImg('impact-fire'),
+  holy: fxImg('impact-ice'),
+  wind: fxImg('impact-lightning'),
+  earth: fxImg('impact-physical'),
 };
 
-export const SLASH_ARC_IMG = `${FX_BASE}/slash-arc.png?v=${FX_VER}`;
+export const SLASH_ARC_IMG = fxImg('slash-arc');
 
 export function statusIconSrc(type) {
-  return `${FX_BASE}/status-${type}.png?v=${FX_VER}`;
+  return fxImg(`status-${type}`);
 }
 
 export function fxAssetSrc(path) {

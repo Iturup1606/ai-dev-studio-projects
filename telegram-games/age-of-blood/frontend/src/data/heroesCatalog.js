@@ -80,13 +80,16 @@ export function heroBattleSpriteUrl(templateId, heroAssets = {}) {
   if (!templateId) return PLACEHOLDER;
   const local = heroAssets[templateId] || HERO_LOCAL[templateId] || {};
   if (local.battleStance) return local.battleStance;
-  warnMissingAsset(templateId, 'battleSide');
-  return PLACEHOLDER;
+  const direct = assetUrl(`/images/heroes/battle-stance/${templateId}.webp`);
+  if (HERO_LOCAL[templateId]) {
+    warnMissingAsset(templateId, 'battleSide');
+  }
+  return direct;
 }
 
 export function isBattleArtUrl(url) {
   if (!url || typeof url !== 'string') return false;
-  return /\/heroes\//.test(url);
+  return /\/(heroes|monsters)\//.test(url);
 }
 
 export function getBattleStance(templateId) {

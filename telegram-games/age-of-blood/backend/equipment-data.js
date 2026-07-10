@@ -738,7 +738,7 @@ const CRAFT_RECIPES = attachGearCosts(CRAFT_RECIPES_RAW);
 const RECIPE_BY_ID = Object.fromEntries(CRAFT_RECIPES.map(r => [r.id, r]));
 
 function recipeImage(id) {
-  return `/images/equipment/${id}.png`;
+  return `/images/equipment/${id}.webp`;
 }
 
 function enrichRecipe(recipe) {

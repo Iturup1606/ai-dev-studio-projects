@@ -4,6 +4,14 @@
 
 const { bossStanceImage } = require('./pve-monsters');
 
+const WEEKLY_BOSS_MODIFIERS = [
+  { id: 'poison_miasma', name: 'Ядовитая аура', icon: '☠️', onHitStatus: 'poison', duration: 2 },
+  { id: 'armor_break', name: 'Пробитие брони', icon: '🪓', damageTakenMult: 1.08 },
+  { id: 'frost_slow', name: 'Ледяной оцепенение', icon: '❄️', onHitStatus: 'freeze', duration: 1 },
+  { id: 'rage_surge', name: 'Прилив ярости', icon: '🔥', bossDamageMult: 1.1 },
+  { id: 'regen_shell', name: 'Регенеративная чешуя', icon: '💚', bossHpMult: 1.12 },
+];
+
 const SUPER_MONSTER_TEMPLATES = {
   10: {
     templateId: 'boss_swamp_hydra',
@@ -13,8 +21,8 @@ const SUPER_MONSTER_TEMPLATES = {
     base: { str: 24, int: 9, sta: 32, agi: 8, acc: 11 },
     skills: [
       { slot: 1, icon: '🐊', name: 'Топейное Сокрушение', unlockLevel: 1 },
-      { slot: 2, icon: '☠️', name: 'Ядовитая Миазма', unlockLevel: 1 },
-      { slot: 3, icon: '🛡️', name: 'Чешуя Болота', unlockLevel: 1 },
+      { slot: 2, icon: '☠️', name: 'Ядовитая Миазма', unlockLevel: 1, behavior: { mark: true, antiHeal: true } },
+      { slot: 3, icon: '🛡️', name: 'Чешуя Болота', unlockLevel: 1, behavior: { taunt: true } },
       { slot: 4, icon: '🌊', name: 'Прилив Тьмы', unlockLevel: 1 },
     ],
   },
@@ -27,7 +35,7 @@ const SUPER_MONSTER_TEMPLATES = {
     skills: [
       { slot: 1, icon: '🦂', name: 'Удар Песков', unlockLevel: 1 },
       { slot: 2, icon: '🔥', name: 'Огненная Буря', unlockLevel: 1 },
-      { slot: 3, icon: '🪨', name: 'Каменная Броня', unlockLevel: 1 },
+      { slot: 3, icon: '🪨', name: 'Каменная Броня', unlockLevel: 1, behavior: { taunt: true } },
       { slot: 4, icon: '🌪️', name: 'Песчаный Вихрь', unlockLevel: 1 },
     ],
   },
@@ -38,27 +46,44 @@ const SUPER_MONSTER_TEMPLATES = {
     role: 'mage',
     base: { str: 11, int: 30, sta: 18, agi: 14, acc: 20 },
     skills: [
-      { slot: 1, icon: '❄️', name: 'Ледяной Шип', unlockLevel: 1 },
+      { slot: 1, icon: '❄️', name: 'Ледяной Шип', unlockLevel: 1, behavior: { mark: true } },
       { slot: 2, icon: '🌀', name: 'Метель', unlockLevel: 1 },
-      { slot: 3, icon: '💀', name: 'Проклятие Холода', unlockLevel: 1 },
+      { slot: 3, icon: '💀', name: 'Проклятие Холода', unlockLevel: 1, behavior: { antiHeal: true } },
       { slot: 4, icon: '🧊', name: 'Вечная Зима', unlockLevel: 1 },
     ],
   },
 };
 
-function superMonsterTemplateForFloor(floor) {
-  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
-  return SUPER_MONSTER_TEMPLATES[key] || SUPER_MONSTER_TEMPLATES[10];
+function weeklyBossModifier(now = Date.now()) {
+  const week = Math.floor(now / (7 * 24 * 60 * 60 * 1000));
+  return WEEKLY_BOSS_MODIFIERS[week % WEEKLY_BOSS_MODIFIERS.length];
 }
 
-function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
-  const def = superMonsterTemplateForFloor(floor);
+function superMonsterTemplateForFloor(floor, now = Date.now()) {
+  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
+  const template = SUPER_MONSTER_TEMPLATES[key] || SUPER_MONSTER_TEMPLATES[10];
+  return { ...template, weeklyModifier: weeklyBossModifier(now) };
+}
+
+function bossDifficultyMult(floor) {
+  if (floor <= 10) return 1.12;
+  if (floor <= 20) return 1.05;
+  return 1.22;
+}
+
+function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
+  const def = superMonsterTemplateForFloor(floor, now);
+  const weekly = def.weeklyModifier || weeklyBossModifier(now);
   const bossTier = Math.floor(floor / 10);
-  const scale = Math.pow(1.038, floor);
-  const heroCurve = 1 + teamAvgLevel * 0.02;
-  const lvl = Math.max(1, Math.floor(3 + floor * 0.6));
-  const statMult = (1 + (lvl - 1) * 0.06) * (1 + floor * 0.03) * heroCurve * 1.28;
-  const dmgMult = 1 + floor * 0.018;
+  const scale = Math.pow(1.03, floor);
+  const heroCurve = 1 + teamAvgLevel * 0.014;
+  const diffMult = bossDifficultyMult(floor) * (weekly.bossHpMult || 1);
+  const lvl = Math.max(1, Math.floor(4 + floor * 0.52));
+  const floorCurve = floor <= 10
+    ? 1 + floor * 0.022
+    : 1 + 10 * 0.022 + (floor - 10) * 0.014;
+  const statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
+  const dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
   const stats = {
     str: Math.round(def.base.str * statMult * dmgMult),
     int: Math.round(def.base.int * statMult * dmgMult),
@@ -66,8 +91,10 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
     agi: Math.round(def.base.agi * statMult),
     acc: Math.round(def.base.acc * statMult),
   };
-  const maxHp = Math.round((stats.sta * 50 + 180 * bossTier) * scale);
+  const maxHp = Math.round((stats.sta * 48 + 620 + 260 * bossTier) * scale * diffMult);
   const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
+  const skillDamagePctBySlot = { 1: 150, 2: 85, 3: 180, 4: 255 };
+  const skillCdBySlot = { 1: 3, 2: 4, 3: 5, 4: 0 };
   return [{
     templateId: def.templateId,
     name: def.name,
@@ -77,9 +104,13 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
     maxHp,
     role: def.role,
     isBoss: true,
+    weeklyModifier: weekly,
     image: bossStanceImage(def.templateId),
     skills: def.skills.map(s => ({
       ...s,
+      damagePct: s.damagePct ?? skillDamagePctBySlot[s.slot] ?? 140,
+      healPct: s.healPct ?? 0,
+      cooldown: s.cooldown ?? skillCdBySlot[s.slot] ?? 3,
       level: s.unlockLevel <= skillLvl ? skillLvl : 0,
     })),
   }];
@@ -87,6 +118,8 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5) {
 
 module.exports = {
   SUPER_MONSTER_TEMPLATES,
+  WEEKLY_BOSS_MODIFIERS,
+  weeklyBossModifier,
   superMonsterTemplateForFloor,
   buildSuperMonsterTeam,
 };

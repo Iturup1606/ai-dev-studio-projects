@@ -101,6 +101,7 @@ function publicSeasonState(user) {
     arenaRating: user.arenaRating || DEFAULT_RATING,
     seasonWins: user.seasonPvpWins || 0,
     seasonLosses: user.seasonPvpLosses || 0,
+    combatModifier: currentSeasonCombatModifier(),
   };
 }
 
@@ -252,6 +253,19 @@ function getSeasonTier(tierId) {
   return SEASON_TIERS.find((t) => t.id === tierId) || null;
 }
 
+const SEASON_COMBAT_MODIFIERS = [
+  { id: 'fire_surge', name: 'Всплеск пламени', icon: '🔥', element: 'fire', elementDamageBonus: 1.12 },
+  { id: 'ice_age', name: 'Ледниковый период', icon: '❄️', element: 'ice', elementDamageBonus: 1.12 },
+  { id: 'storm_front', name: 'Грозовой фронт', icon: '⚡', element: 'lightning', elementDamageBonus: 1.12 },
+  { id: 'healers_bane', name: 'Подавление лечения', icon: '🚫', healFactor: 0.85 },
+  { id: 'tank_fortress', name: 'Крепость танков', icon: '🛡️', role: 'tank', damageTakenMult: 0.92 },
+];
+
+function currentSeasonCombatModifier(now = Date.now()) {
+  const { seasonIndex } = currentSeasonInfo(now);
+  return SEASON_COMBAT_MODIFIERS[seasonIndex % SEASON_COMBAT_MODIFIERS.length];
+}
+
 function formatSeasonCountdown(ms) {
   const totalMin = Math.ceil(ms / 60000);
   const days = Math.floor(totalMin / (60 * 24));
@@ -263,8 +277,10 @@ function formatSeasonCountdown(ms) {
 
 module.exports = {
   SEASON_TIERS,
+  SEASON_COMBAT_MODIFIERS,
   DEFAULT_RATING,
   currentSeasonInfo,
+  currentSeasonCombatModifier,
   ensurePvpSeasonUser,
   publicSeasonState,
   publicSeasonTiers,

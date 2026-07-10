@@ -15,14 +15,20 @@ const MIN_WEBP_BYTES = 4096;
 const PRUNE_DIRS = [
   'backgrounds',
   'battle-bg',
+  'battle-fx',
   'ui',
   'equipment',
+  'materials',
+  'crafted',
+  'amulets',
+  'buildings',
   'rewards-bg',
   'heroes',
   'heroes/battle-stance',
   'heroes/thumbs',
   'monsters/stance',
   'monsters/battle-stance',
+  'monsters',
   'skills',
 ];
 

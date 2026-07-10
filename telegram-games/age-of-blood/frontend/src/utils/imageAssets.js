@@ -1,5 +1,31 @@
 /** Cache-bust + WebP-first paths for mobile-optimized images. */
-export const ASSET_VER = '14';
+export const ASSET_VER = '15';
+
+/** Battle FX / status sprites — WebP in /images/battle-fx/ */
+export function fxAsset(name) {
+  const base = `/images/battle-fx/${name}.webp`;
+  return assetUrl(base);
+}
+
+/** Craft material icon */
+export function materialAsset(id) {
+  return assetUrl(`/images/materials/${id}.webp`);
+}
+
+/** Crafted consumable / buff item */
+export function craftedAsset(id) {
+  return assetUrl(`/images/crafted/${id}.webp`);
+}
+
+/** Lord amulet seal */
+export function amuletAsset(id) {
+  return assetUrl(`/images/amulets/${id}.webp`);
+}
+
+/** Castle map building */
+export function buildingAsset(id) {
+  return assetUrl(`/images/buildings/${id}.webp`);
+}
 
 /** Optional CDN origin, e.g. https://cdn.example.com — set VITE_CDN_URL at build time. */
 export const CDN_BASE = (import.meta.env.VITE_CDN_URL || '').replace(/\/$/, '');
@@ -45,4 +71,15 @@ export function monsterStanceWebp(id) {
 
 export function monsterBossWebp(id) {
   return assetUrl(`/images/monsters/battle-stance/${id}.webp`);
+}
+
+/** Equipment icon — WebP in /images/equipment/{id}.webp */
+export function equipAsset(recipeOrId) {
+  if (!recipeOrId) return assetUrl('/images/equipment/iron_sword.webp');
+  if (typeof recipeOrId === 'string') {
+    const raw = recipeOrId.includes('/') ? recipeOrId.split('?')[0] : `/images/equipment/${recipeOrId}.webp`;
+    return assetUrl(/\.webp$/i.test(raw) ? raw : toWebp(raw));
+  }
+  const base = recipeOrId.image || `/images/equipment/${recipeOrId.id}.webp`;
+  return assetUrl(/\.webp$/i.test(base) ? base : toWebp(base));
 }

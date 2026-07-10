@@ -14,10 +14,14 @@ backend/.env.local
 .solana-devnet/
 game-data.json
 
-# Hero art (single source: frontend/public/images/heroes/)
-frontend/public/images/heroes/**
+# Hero art (catalog-aligned WebP is tracked in git for Vercel deploy)
+frontend/public/images/heroes/*
+!frontend/public/images/heroes/*.webp
 !frontend/public/images/heroes/README.txt
 !frontend/public/images/heroes/placeholder.png
+!frontend/public/images/heroes/battle-stance/
+frontend/public/images/heroes/battle-stance/*
+!frontend/public/images/heroes/battle-stance/*.webp
 
 # Legacy 3D reference copies (optional, large)
 frontend/references/heroes-3d/

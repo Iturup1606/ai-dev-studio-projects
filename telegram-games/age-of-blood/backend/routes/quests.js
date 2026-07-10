@@ -52,6 +52,7 @@ function registerQuestRoutes(app, deps) {
     if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'daily_quest');
     ac.recordClaim(user, 'quest', claimId, { requestId });
     ac.runAntiAbuseChecks(user, 'reward', req, { questId });
+    if (deps.awardAllianceGlory) deps.awardAllianceGlory(user, 'daily_quest');
     saveDataToDisk();
     res.json({ questId, reward: scaledReward, bloodRubiesDrop, user: publicState(user) });
   });

@@ -103,10 +103,10 @@
           "name": "Marked Shot",
           "desc": "Attacks the enemy with the lowest HP.",
           "unlockLevel": 1,
-          "damagePct": 140,
+          "damagePct": 155,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 0
+          "cooldown": 1
         },
         {
           "slot": 2,
@@ -125,7 +125,7 @@
           "name": "Hunter Focus",
           "desc": "Next attack deals bonus damage to the lowest-HP enemy.",
           "unlockLevel": 20,
-          "damagePct": 184,
+          "damagePct": 192,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3
@@ -135,11 +135,11 @@
       "tier": 2,
       "backendElement": "lightning",
       "base": {
-        "str": 12,
+        "str": 13,
         "int": 6,
         "sta": 8,
         "agi": 12,
-        "acc": 6
+        "acc": 8
       },
       "catalogId": 2
     },
@@ -2568,7 +2568,7 @@
           "name": "Cataclysm Roar",
           "desc": "Team-wide fire ATK buff; self DEF down briefly.",
           "unlockLevel": 40,
-          "damagePct": 0,
+          "damagePct": 168,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4
@@ -2863,10 +2863,10 @@
           "name": "Legion of the Crypt",
           "desc": "Summons undead warriors and buffs all allied summons. Excellent in long fights; slow start before summons appear.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 118,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4
+          "cooldown": 3
         },
         {
           "slot": 2,
@@ -2885,7 +2885,7 @@
           "name": "Crypt Aura",
           "desc": "Buffs all summons' ATK and HP.",
           "unlockLevel": 25,
-          "damagePct": 0,
+          "damagePct": 152,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3
@@ -3273,10 +3273,10 @@
           "name": "Imperial Frost",
           "desc": "Damages all enemies and has a chance to freeze them. Strong freeze and speed control; weaker vs control resistance.",
           "unlockLevel": 1,
-          "damagePct": 200,
+          "damagePct": 215,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 4
+          "cooldown": 3
         },
         {
           "slot": 2,
@@ -3284,7 +3284,7 @@
           "name": "Empress Hail",
           "desc": "AoE frost with freeze chance.",
           "unlockLevel": 10,
-          "damagePct": 109,
+          "damagePct": 128,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2
@@ -3295,7 +3295,7 @@
           "name": "Throne of Ice",
           "desc": "Freezes the fastest enemy.",
           "unlockLevel": 25,
-          "damagePct": 0,
+          "damagePct": 158,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3
@@ -3355,7 +3355,7 @@
           "name": "Bloodglass Reversal",
           "desc": "Delays enemy turns and grants SPD to allies. Manipulates turn order; lower raw damage than other legendary mages.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 115,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4
@@ -3366,7 +3366,7 @@
           "name": "Time Fracture",
           "desc": "Delays one enemy's next action.",
           "unlockLevel": 10,
-          "damagePct": 0,
+          "damagePct": 140,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2
@@ -3377,7 +3377,7 @@
           "name": "Glass Mirror",
           "desc": "Copies a buff from an ally or strips one from a foe.",
           "unlockLevel": 25,
-          "damagePct": 0,
+          "damagePct": 132,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3
@@ -3388,7 +3388,7 @@
           "name": "Chrono Gift",
           "desc": "Grants SPD to all allies.",
           "unlockLevel": 40,
-          "damagePct": 0,
+          "damagePct": 176,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4
@@ -3399,7 +3399,7 @@
       "backendElement": "neutral",
       "base": {
         "str": 7,
-        "int": 16,
+        "int": 18,
         "sta": 40,
         "agi": 16,
         "acc": 10
@@ -3601,7 +3601,7 @@
           "name": "War Banner of Blood",
           "desc": "Increases ally ATK and DEF for 2 turns. Makes the whole team stronger; personal damage lower than pure attackers.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 96,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3
@@ -3612,7 +3612,7 @@
           "name": "Iron Signal",
           "desc": "ATK buff for the whole squad.",
           "unlockLevel": 10,
-          "damagePct": 0,
+          "damagePct": 90,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2
@@ -3623,7 +3623,7 @@
           "name": "Lockstep March",
           "desc": "DEF and ACC buff for allies.",
           "unlockLevel": 25,
-          "damagePct": 0,
+          "damagePct": 108,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3

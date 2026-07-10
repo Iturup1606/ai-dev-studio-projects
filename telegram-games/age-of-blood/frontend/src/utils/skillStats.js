@@ -1,5 +1,27 @@
 /** Форматирование числовых параметров навыков для UI. */
 
+const TEAM_HEAL_RE = /аур|команд|всех|союзник|team|party|отряд/i;
+const MARK_RE = /метк|печат|mark|охот|слабост/i;
+const LIFESTEAL_RE = /вампир|похищ|lifesteal|кровопий|высасыв/i;
+const TAUNT_RE = /провок|taunt|агро|защит.*команд|прикрыт/i;
+const ANTI_HEAL_RE = /anti.?heal|запрет.*леч|проклят.*исцел/i;
+
+export function inferSkillBehavior(skill) {
+  if (!skill) return {};
+  const explicit = skill.behavior || skill.skillBehavior;
+  if (typeof explicit === 'string') return { actionType: explicit };
+  if (explicit && typeof explicit === 'object') return { ...explicit };
+
+  const text = `${skill.name || ''} ${skill.desc || ''}`;
+  return {
+    teamHeal: TEAM_HEAL_RE.test(text),
+    mark: MARK_RE.test(text),
+    lifesteal: LIFESTEAL_RE.test(text),
+    taunt: TAUNT_RE.test(text),
+    antiHeal: ANTI_HEAL_RE.test(text),
+  };
+}
+
 export function skillCombatStats(skill) {
   if (!skill) {
     return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0 };
@@ -12,7 +34,19 @@ export function skillCombatStats(skill) {
   };
 }
 
-/** Чипы для карточки навыка: урон / хил / ходы / КД */
+export function skillBehaviorChips(skill) {
+  const b = inferSkillBehavior(skill);
+  const chips = [];
+  if (b.teamHeal) chips.push({ key: 'teamHeal', icon: '👥', label: 'Командный хил' });
+  if (b.mark) chips.push({ key: 'mark', icon: '🎯', label: 'Метка' });
+  if (b.lifesteal) chips.push({ key: 'lifesteal', icon: '🩸', label: 'Вампиризм' });
+  if (b.taunt) chips.push({ key: 'taunt', icon: '🛡️', label: 'Провокация' });
+  if (b.antiHeal) chips.push({ key: 'antiHeal', icon: '🚫', label: 'Анти-хил' });
+  if (b.actionType === 'aoe') chips.push({ key: 'aoe', icon: '🌀', label: 'По площади' });
+  return chips;
+}
+
+/** Чипы для карточки навыка: урон / хил / поведение / ходы / КД */
 export function skillStatChips(skill) {
   const s = skillCombatStats(skill);
   const chips = [];
@@ -22,6 +56,7 @@ export function skillStatChips(skill) {
   if (s.healPct > 0) {
     chips.push({ key: 'heal', icon: '💚', label: `Исцел. ${s.healPct}%`, value: s.healPct });
   }
+  skillBehaviorChips(skill).forEach((chip) => chips.push(chip));
   if (s.durationTurns > 0) {
     chips.push({
       key: 'dur',

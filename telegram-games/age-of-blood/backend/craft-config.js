@@ -275,12 +275,20 @@ function defaultMaterialsMap() {
 }
 
 function publicCraftConfig() {
+  const materials = {};
+  for (const [k, v] of Object.entries(MATERIALS)) {
+    materials[k] = { ...v, image: `/images/materials/${k}.webp` };
+  }
+  const craftedItems = {};
+  for (const [k, v] of Object.entries(CRAFTED_ITEMS)) {
+    craftedItems[k] = { ...v, image: `/images/crafted/${k}.webp` };
+  }
   return {
-    materials: MATERIALS,
+    materials,
     bossChests: BOSS_CHEST_TYPES,
     bossDropRates: BOSS_DROP_RATES,
     recipes: MATERIAL_CRAFT_RECIPES,
-    craftedItems: CRAFTED_ITEMS,
+    craftedItems,
     rarityColors: RARITY_COLORS,
   };
 }

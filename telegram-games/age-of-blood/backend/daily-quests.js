@@ -13,13 +13,13 @@ const DAILY_REWARDS = [
 ];
 
 const DAILY_QUEST_DEFS = [
-  { id: 'battles3', icon: '⚔️', title: 'Проведи 3 боя', metric: 'battles', target: 3, reward: { gold: 900, crystals: 2 } },
-  { id: 'pveWin1', icon: '👹', title: 'Победи на этаже монстров', metric: 'pveWins', target: 1, reward: { crystals: 2, gold: 300 } },
-  { id: 'summon1', icon: '✨', title: 'Призови героя на Алтаре', metric: 'summons', target: 1, reward: { gold: 600, crystals: 1 } },
-  { id: 'craft1', icon: '⚒️', title: 'Скрафтуй снаряжение', metric: 'crafts', target: 1, reward: { crystals: 1, gold: 350 } },
-  { id: 'chest1', icon: '🎁', title: 'Открой сундук', metric: 'chestsOpened', target: 1, reward: { gold: 700, crystals: 1 } },
+  { id: 'battles3', icon: '⚔️', title: 'Проведи 3 боя', metric: 'battles', target: 3, reward: { gold: 800, crystals: 18 } },
+  { id: 'pveWin1', icon: '👹', title: 'Победи на этаже монстров', metric: 'pveWins', target: 1, reward: { crystals: 22, gold: 300 } },
+  { id: 'summon1', icon: '✨', title: 'Призови героя на Алтаре', metric: 'summons', target: 1, reward: { gold: 500, crystals: 12 } },
+  { id: 'craft1', icon: '⚒️', title: 'Скрафтуй снаряжение', metric: 'crafts', target: 1, reward: { crystals: 15, gold: 350 } },
+  { id: 'chest1', icon: '🎁', title: 'Открой сундук', metric: 'chestsOpened', target: 1, reward: { gold: 600, crystals: 10 } },
   { id: 'collect1', icon: '⛏️', title: 'Собери ресурсы с шахты', metric: 'territoryCollects', target: 1, reward: { gold: 400, wood: 300 } },
-  { id: 'levelup2', icon: '📈', title: 'Прокачай героев 2 раза', metric: 'heroLevelUps', target: 2, reward: { gold: 650, crystals: 1 } },
+  { id: 'levelup2', icon: '📈', title: 'Прокачай героев 2 раза', metric: 'heroLevelUps', target: 2, reward: { gold: 500, crystals: 8 } },
 ];
 
 function ensureDailyQuests(user) {

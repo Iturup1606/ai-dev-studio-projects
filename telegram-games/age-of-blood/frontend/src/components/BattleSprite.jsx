@@ -29,15 +29,22 @@ export default function BattleSprite({
       draggable={false}
       onError={(e) => {
         const img = e.target;
-        if (img.dataset.fallback) return;
-        img.dataset.fallback = '1';
-        if (src?.includes('/battle-stance/') && src.includes('.webp')) {
-          img.src = src.replace('.webp', '.png').replace(/\?v=\d+/, '');
-        } else if (src?.includes('/monsters/') && src.includes('.webp')) {
-          img.src = src.replace('.webp', '.png').replace(/\?v=\d+/, '');
-        } else {
+        if (img.dataset.fallback === '2') return;
+        if (img.dataset.fallback === '1') {
+          img.dataset.fallback = '2';
           img.src = '/images/heroes/placeholder.png';
+          return;
         }
+        img.dataset.fallback = '1';
+        if (src?.includes('.webp')) {
+          const png = src.replace('.webp', '.png').replace(/\?v=[^&]+/, '');
+          if (png !== src) {
+            img.src = png;
+            return;
+          }
+        }
+        img.dataset.fallback = '2';
+        img.src = '/images/heroes/placeholder.png';
       }}
     />
   );

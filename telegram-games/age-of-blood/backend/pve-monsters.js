@@ -207,6 +207,30 @@ const MONSTER_DEFS = {
 
 const PVE_MONSTER_STANCES = Object.keys(MONSTER_DEFS);
 
+/** Per-monster combat modifiers applied when scaling PvE enemies. */
+const MONSTER_TYPE_MODS = {
+  goblin: { damageMult: 0.9, hpMult: 0.92 },
+  wolf: { damageMult: 1.08, hpMult: 0.95, agiMult: 1.1 },
+  skeleton: { damageMult: 1.0, hpMult: 1.0, defPct: 0.04 },
+  slime: { hpMult: 1.15, damageMult: 0.88 },
+  spider: { damageMult: 1.05, critBonus: 0.03 },
+  orc: { damageMult: 1.12, hpMult: 1.05 },
+  bat: { damageMult: 0.95, agiMult: 1.15 },
+  zombie: { hpMult: 1.12, damageMult: 0.92 },
+  wraith: { damageMult: 1.1, defPct: 0.02 },
+  troll: { hpMult: 1.2, damageMult: 0.9 },
+  ghost: { damageMult: 1.06, agiMult: 1.08 },
+  harpy: { damageMult: 1.07, agiMult: 1.12 },
+  minotaur: { damageMult: 1.14, hpMult: 1.08 },
+  gargoyle: { hpMult: 1.18, defPct: 0.06 },
+  swamp_hag: { damageMult: 1.05, healMult: 1.1 },
+  frostfang: { damageMult: 1.1, defPct: 0.03 },
+};
+
+function getMonsterTypeMods(monsterId) {
+  return MONSTER_TYPE_MODS[monsterId] || { damageMult: 1, hpMult: 1 };
+}
+
 function pveMonsterId(index, difficulty = 0) {
   return PVE_MONSTER_STANCES[(index + difficulty) % PVE_MONSTER_STANCES.length];
 }
@@ -217,12 +241,26 @@ function pveMonsterDisplayName(id) {
 
 function pveMonsterSkills(id) {
   const skills = MONSTER_DEFS[id]?.skills || DEFAULT_MONSTER_SKILLS;
-  return skills.map((s) => ({ ...s }));
+  const slotUnlock = { 1: 1, 2: 10, 3: 20, 4: 30 };
+  const slotDamage = { 1: 132, 2: 72, 3: 156, 4: 236 };
+  const slotCd = { 1: 3, 2: 4, 3: 5, 4: 0 };
+  return skills.map((s) => ({
+    ...s,
+    unlockLevel: slotUnlock[s.slot] || s.unlockLevel || 1,
+    damagePct: s.damagePct ?? slotDamage[s.slot] ?? 120,
+    healPct: s.healPct ?? 0,
+    cooldown: s.cooldown ?? slotCd[s.slot] ?? 3,
+  }));
 }
 
 function pveMonsterStanceImage(index, difficulty = 0) {
   const id = pveMonsterId(index, difficulty);
-  return `/images/monsters/stance/${id}.png?v=${MONSTER_ART_VER}`;
+  return `/images/monsters/stance/${id}.webp?v=${MONSTER_ART_VER}`;
+}
+
+function pveMonsterBattleImage(index, difficulty = 0) {
+  const id = pveMonsterId(index, difficulty);
+  return `/images/monsters/battle-stance/${id}.webp?v=${MONSTER_ART_VER}`;
 }
 
 function bossStanceImage(templateId) {
@@ -231,9 +269,12 @@ function bossStanceImage(templateId) {
 
 module.exports = {
   PVE_MONSTER_STANCES,
+  MONSTER_TYPE_MODS,
+  getMonsterTypeMods,
   pveMonsterId,
   pveMonsterDisplayName,
   pveMonsterSkills,
   pveMonsterStanceImage,
+  pveMonsterBattleImage,
   bossStanceImage,
 };

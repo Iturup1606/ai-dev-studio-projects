@@ -6,9 +6,39 @@ const { simulateBattle } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 
 const REFERENCE_HEROES = [
-  { id: 'bloodline_militia_spearman', name: 'Bloodline Militia Spearman', base: { str: 11, int: 6, sta: 17, agi: 8, acc: 9 }, element: 'neutral' },
-  { id: 'graveyard_brawler', name: 'Graveyard Brawler', base: { str: 14, int: 8, sta: 14, agi: 10, acc: 10 }, element: 'fire' },
-  { id: 'candle_acolyte', name: 'Candle Acolyte', base: { str: 8, int: 12, sta: 16, agi: 9, acc: 11 }, element: 'ice' },
+  {
+    id: 'bloodline_militia_spearman',
+    name: 'Bloodline Militia Spearman',
+    base: { str: 11, int: 6, sta: 17, agi: 8, acc: 9 },
+    element: 'neutral',
+    skills: [
+      { slot: 1, name: 'Village Guard', unlockLevel: 1, healPct: 17, cooldown: 2 },
+      { slot: 2, name: 'Spear Thrust', unlockLevel: 10, damagePct: 119, cooldown: 2 },
+      { slot: 3, name: 'Hold the Line', unlockLevel: 20, healPct: 22, cooldown: 3 },
+    ],
+  },
+  {
+    id: 'graveyard_brawler',
+    name: 'Graveyard Brawler',
+    base: { str: 14, int: 8, sta: 14, agi: 10, acc: 10 },
+    element: 'fire',
+    skills: [
+      { slot: 1, name: 'Кровавый Удар', unlockLevel: 1, damagePct: 130, cooldown: 2 },
+      { slot: 2, name: 'Пламенный Копьё', unlockLevel: 10, damagePct: 120, cooldown: 2 },
+      { slot: 3, name: 'Боевой Клич', unlockLevel: 20, healPct: 18, cooldown: 3 },
+    ],
+  },
+  {
+    id: 'candle_acolyte',
+    name: 'Candle Acolyte',
+    base: { str: 8, int: 12, sta: 16, agi: 9, acc: 11 },
+    element: 'ice',
+    skills: [
+      { slot: 1, name: 'Candle Blessing', unlockLevel: 1, healPct: 54, cooldown: 0 },
+      { slot: 2, name: 'Warm Light', unlockLevel: 10, healPct: 58, cooldown: 2 },
+      { slot: 3, name: 'Purifying Glow', unlockLevel: 20, healPct: 30, cooldown: 3 },
+    ],
+  },
 ];
 
 function statsAtLevel(hero, level, stars = 1) {
@@ -46,7 +76,10 @@ function buildReferencePlayerTeam(level = 10, options = {}) {
       level,
       stats: buffed,
       maxHp,
-      skills: [],
+      skills: (tpl.skills || []).map((s) => ({
+        ...s,
+        level: level >= (s.unlockLevel || 1) ? Math.min(40, Math.max(1, Math.floor(level / 2))) : 0,
+      })),
     };
   });
 }

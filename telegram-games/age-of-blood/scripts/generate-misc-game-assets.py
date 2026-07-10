@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Procedural icons: buildings, materials, crafted items, amulets, boss chests, extra resources."""
+from __future__ import annotations
+
+import hashlib
+import math
+import random
+from pathlib import Path
+
+try:
+    from PIL import Image, ImageDraw, ImageFilter
+except ImportError:
+    raise SystemExit('pip install pillow')
+
+ROOT = Path(__file__).resolve().parents[1]
+PUB = ROOT / 'frontend' / 'public' / 'images'
+
+ICON = 128
+BUILDING = 256
+
+RARITY_STYLE = {
+    'common': {'bg': ((22, 20, 26), (14, 12, 18)), 'frame': (90, 95, 105), 'glow': 0},
+    'rare': {'bg': ((18, 28, 42), (10, 16, 28)), 'frame': (55, 120, 195), 'glow': 28},
+    'epic': {'bg': ((32, 26, 12), (18, 14, 8)), 'frame': (230, 185, 60), 'glow': 42},
+}
+
+
+def rng_for(seed: str) -> random.Random:
+    h = hashlib.md5(seed.encode()).hexdigest()
+    return random.Random(int(h[:8], 16))
+
+
+def radial_bg(style, size: int) -> Image.Image:
+    img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    c1, c2 = style['bg']
+    for r in range(size // 2, 0, -1):
+        t = r / (size // 2)
+        col = tuple(int(c1[i] * t + c2[i] * (1 - t)) for i in range(3))
+        draw.ellipse((size // 2 - r, size // 2 - r, size // 2 + r, size // 2 + r), fill=(*col, 255))
+    return img
+
+
+def draw_icon_frame(img: Image.Image, rarity: str) -> Image.Image:
+    style = RARITY_STYLE.get(rarity, RARITY_STYLE['common'])
+    draw = ImageDraw.Draw(img)
+    pad = 6
+    s = img.width
+    draw.rounded_rectangle((pad, pad, s - pad, s - pad), radius=14, fill=(12, 10, 16, 235))
+    draw.rounded_rectangle((pad, pad, s - pad, s - pad), radius=14, outline=(*style['frame'], 255), width=3)
+    if style['glow']:
+        glow = img.copy()
+        g = ImageDraw.Draw(glow)
+        g.rounded_rectangle((pad - 2, pad - 2, s - pad + 2, s - pad + 2), radius=16, outline=(*style['frame'], style['glow']), width=4)
+        glow = glow.filter(ImageFilter.GaussianBlur(4))
+        img = Image.alpha_composite(glow, img)
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle((pad, pad, s - pad, s - pad), radius=14, outline=(*style['frame'], 255), width=3)
+    return img
+
+
+def save_webp(img: Image.Image, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path, 'WEBP', quality=88, method=6)
+    print('wrote', path.relative_to(ROOT))
+
+
+def icon_canvas(rarity: str) -> Image.Image:
+    base = radial_bg(RARITY_STYLE.get(rarity, RARITY_STYLE['common']), ICON)
+    return draw_icon_frame(base, rarity)
+
+
+# ── Resource icons (match ui/res style) ───────────────────────
+
+def draw_resource_icon(kind: str) -> Image.Image:
+    img = icon_canvas('common')
+    d = ImageDraw.Draw(img)
+    cx, cy = ICON // 2, ICON // 2 + 4
+    if kind == 'hero_dust':
+        d.ellipse((cx - 28, cy - 32, cx + 28, cy + 8), fill=(80, 50, 120, 220))
+        d.rectangle((cx - 10, cy - 38, cx + 10, cy - 28), fill=(140, 110, 180))
+        for i in range(6):
+            ang = i * math.pi / 3
+            x = cx + int(math.cos(ang) * 22)
+            y = cy - 8 + int(math.sin(ang) * 14)
+            d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(200, 170, 255, 200))
+    elif kind == 'blood_ruby':
+        d.polygon([(cx, cy - 34), (cx + 26, cy - 8), (cx + 18, cy + 28), (cx - 18, cy + 28), (cx - 26, cy - 8)], fill=(180, 25, 45))
+        d.polygon([(cx, cy - 22), (cx + 12, cy - 6), (cx + 8, cy + 14), (cx - 8, cy + 14), (cx - 12, cy - 6)], fill=(255, 70, 90))
+        d.ellipse((cx - 8, cy - 18, cx + 4, cy - 6), fill=(255, 180, 190, 120))
+    return img
+
+
+# ── Material / crafted / amulet item glyphs ───────────────────
+
+def draw_material_glyph(d: ImageDraw.ImageDraw, mat_id: str, cx: int, cy: int) -> None:
+    glyphs = {
+        'iron_ore': lambda: (
+            d.polygon([(cx - 24, cy + 18), (cx - 8, cy - 22), (cx + 20, cy - 8), (cx + 12, cy + 24)], fill=(110, 105, 115)),
+            d.polygon([(cx - 6, cy - 10), (cx + 14, cy - 2), (cx + 6, cy + 14)], fill=(150, 145, 155)),
+        ),
+        'wood_mat': lambda: (
+            d.rectangle((cx - 26, cy - 6, cx + 26, cy + 6), fill=(120, 82, 48)),
+            d.rectangle((cx - 26, cy + 8, cx + 26, cy + 20), fill=(100, 68, 38)),
+            d.line((cx - 20, cy - 2, cx + 20, cy - 2), fill=(160, 120, 70), width=2),
+        ),
+        'stone_dust': lambda: (
+            d.rounded_rectangle((cx - 22, cy - 18, cx + 22, cy + 22), radius=6, fill=(90, 85, 80)),
+            d.ellipse((cx - 14, cy - 4, cx - 4, cy + 6), fill=(140, 135, 125)),
+            d.ellipse((cx + 2, cy + 2, cx + 16, cy + 14), fill=(130, 125, 115)),
+        ),
+        'beast_leather': lambda: (
+            d.pieslice((cx - 28, cy - 20, cx + 28, cy + 28), 200, 340, fill=(130, 85, 55)),
+            d.arc((cx - 28, cy - 20, cx + 28, cy + 28), 200, 340, fill=(90, 55, 35), width=3),
+        ),
+        'silver_shard': lambda: (
+            d.polygon([(cx, cy - 26), (cx + 20, cy), (cx, cy + 26), (cx - 20, cy)], fill=(190, 195, 210)),
+            d.polygon([(cx, cy - 14), (cx + 10, cy), (cx, cy + 14), (cx - 10, cy)], fill=(230, 235, 245)),
+        ),
+        'blood_crystal': lambda: (
+            d.polygon([(cx, cy - 28), (cx + 16, cy - 4), (cx + 10, cy + 24), (cx - 10, cy + 24), (cx - 16, cy - 4)], fill=(160, 30, 45)),
+            d.polygon([(cx, cy - 16), (cx + 8, cy), (cx, cy + 14), (cx - 8, cy)], fill=(220, 50, 70)),
+        ),
+        'rune_shard': lambda: (
+            d.polygon([(cx - 18, cy + 20), (cx - 8, cy - 24), (cx + 18, cy - 16), (cx + 10, cy + 22)], fill=(70, 55, 120)),
+            d.line((cx - 6, cy - 10, cx + 8, cy + 4), fill=(140, 200, 255), width=3),
+            d.line((cx + 2, cy - 14, cx + 12, cy + 8), fill=(180, 140, 255), width=2),
+        ),
+        'magic_essence': lambda: (
+            d.rounded_rectangle((cx - 14, cy - 28, cx + 14, cy + 20), radius=8, fill=(60, 40, 100, 200)),
+            d.ellipse((cx - 10, cy - 8, cx + 10, cy + 12), fill=(160, 100, 255, 180)),
+            d.rectangle((cx - 4, cy - 32, cx + 4, cy - 26), fill=(120, 90, 160)),
+        ),
+        'boss_heart': lambda: (
+            d.pieslice((cx - 22, cy - 18, cx, cy + 20), 90, 270, fill=(140, 25, 35)),
+            d.pieslice((cx, cy - 18, cx + 22, cy + 20), 270, 90, fill=(140, 25, 35)),
+            d.ellipse((cx - 6, cy - 8, cx + 6, cy + 4), fill=(255, 80, 90, 100)),
+        ),
+        'ancient_seal': lambda: (
+            d.ellipse((cx - 24, cy - 16, cx + 24, cy + 20), fill=(120, 90, 50)),
+            d.ellipse((cx - 16, cy - 8, cx + 16, cy + 12), fill=(180, 140, 70)),
+            d.polygon([(cx, cy - 4), (cx + 8, cy + 6), (cx - 8, cy + 6)], fill=(90, 60, 30)),
+        ),
+        'dragon_shard': lambda: (
+            d.polygon([(cx - 20, cy + 16), (cx - 4, cy - 24), (cx + 22, cy + 8)], fill=(100, 45, 35)),
+            d.line((cx - 8, cy - 8, cx + 12, cy + 4), fill=(180, 120, 60), width=2),
+            d.line((cx - 2, cy - 16, cx + 8, cy + 10), fill=(200, 150, 80), width=2),
+        ),
+        'dark_relic': lambda: (
+            d.polygon([(cx, cy - 26), (cx + 18, cy - 6), (cx + 10, cy + 24), (cx - 10, cy + 24), (cx - 18, cy - 6)], fill=(50, 35, 70)),
+            d.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=(120, 60, 180)),
+        ),
+    }
+    fn = glyphs.get(mat_id)
+    if fn:
+        fn()
+
+
+def draw_item_icon(item_id: str, rarity: str) -> Image.Image:
+    img = icon_canvas(rarity)
+    d = ImageDraw.Draw(img)
+    cx, cy = ICON // 2, ICON // 2 + 2
+    crafted = {
+        'leather_armor': lambda: d.rounded_rectangle((cx - 22, cy - 18, cx + 22, cy + 22), radius=8, fill=(110, 75, 48)),
+        'sharpening_stone': lambda: d.polygon([(cx - 20, cy + 16), (cx - 8, cy - 20), (cx + 20, cy + 12)], fill=(100, 95, 105)),
+        'blood_amulet': lambda: (d.ellipse((cx - 16, cy - 20, cx + 16, cy + 4), fill=(120, 30, 40)), d.pieslice((cx - 10, cy, cx, cy + 18), 90, 270, fill=(180, 40, 55)), d.pieslice((cx, cy, cx + 10, cy + 18), 270, 90, fill=(180, 40, 55))),
+        'rune_elixir': lambda: (d.rounded_rectangle((cx - 12, cy - 26, cx + 12, cy + 18), radius=6, fill=(50, 40, 90)), d.ellipse((cx - 8, cy - 6, cx + 8, cy + 10), fill=(140, 100, 255))),
+        'hero_seal': lambda: (
+            d.polygon([(cx, cy - 22), (cx + 19, cy - 11), (cx + 19, cy + 11), (cx, cy + 22), (cx - 19, cy + 11), (cx - 19, cy - 11)], fill=(200, 170, 60)),
+            d.ellipse((cx - 8, cy - 8, cx + 8, cy + 8), fill=(255, 220, 120)),
+        ),
+        'dragon_bulwark': lambda: (d.polygon([(cx, cy - 24), (cx + 24, cy), (cx, cy + 24), (cx - 24, cy)], fill=(90, 50, 40)), d.polygon([(cx, cy - 12), (cx + 12, cy), (cx, cy + 12), (cx - 12, cy)], fill=(160, 90, 50))),
+    }
+    amulets = {
+        'seal_piercing': lambda: (d.polygon([(cx, cy - 22), (cx + 20, cy + 18), (cx - 20, cy + 18)], fill=(180, 50, 50)), d.polygon([(cx, cy - 10), (cx + 8, cy + 8), (cx - 8, cy + 8)], fill=(255, 120, 80))),
+        'seal_thorns': lambda: (d.ellipse((cx - 20, cy - 16, cx + 20, cy + 20), fill=(60, 100, 55)), *[d.line((cx, cy, cx + int(math.cos(a) * 22), cy + int(math.sin(a) * 22)), fill=(100, 160, 70), width=2) for a in [i * math.pi / 4 for i in range(8)]]),
+        'seal_vampire': lambda: (d.ellipse((cx - 18, cy - 18, cx + 18, cy + 18), fill=(80, 25, 35)), d.pieslice((cx - 10, cy - 4, cx, cy + 14), 90, 270, fill=(200, 40, 55)), d.pieslice((cx, cy - 4, cx + 10, cy + 14), 270, 90, fill=(200, 40, 55))),
+        'seal_endurance': lambda: (d.polygon([(cx, cy - 22), (cx + 22, cy - 6), (cx + 14, cy + 20), (cx - 14, cy + 20), (cx - 22, cy - 6)], fill=(90, 120, 180)), d.polygon([(cx, cy - 12), (cx + 12, cy), (cx, cy + 12), (cx - 12, cy)], fill=(140, 180, 230))),
+    }
+    chests = {
+        'boss_common_chest': lambda: (d.rounded_rectangle((cx - 24, cy - 12, cx + 24, cy + 20), radius=6, fill=(100, 70, 45)), d.rectangle((cx - 24, cy - 4, cx + 24, cy + 2), fill=(70, 48, 30))),
+        'boss_rare_chest': lambda: (d.rounded_rectangle((cx - 24, cy - 12, cx + 24, cy + 20), radius=6, fill=(55, 100, 160)), d.ellipse((cx - 8, cy - 18, cx + 8, cy - 2), fill=(120, 200, 255))),
+        'boss_epic_chest': lambda: (d.rounded_rectangle((cx - 26, cy - 14, cx + 26, cy + 22), radius=8, fill=(120, 90, 30)), d.polygon([(cx - 14, cy - 24), (cx, cy - 36), (cx + 14, cy - 24)], fill=(220, 180, 60))),
+    }
+    if item_id in crafted:
+        crafted[item_id]()
+    elif item_id in amulets:
+        amulets[item_id]()
+    elif item_id in chests:
+        chests[item_id]()
+    else:
+        draw_material_glyph(d, item_id, cx, cy)
+    return img
+
+
+# ── Isometric buildings ───────────────────────────────────────
+
+def draw_building(kind: str) -> Image.Image:
+    img = Image.new('RGBA', (BUILDING, BUILDING), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = BUILDING // 2
+
+    def iso_block(x, y, w, h, depth, top, left, right):
+        d.polygon([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], fill=left)
+        d.polygon([(x + w, y), (x + w + depth, y - depth // 2), (x + w + depth, y + h - depth // 2), (x + w, y + h)], fill=right)
+        d.polygon([(x, y), (x + depth, y - depth // 2), (x + w + depth, y - depth // 2), (x + w, y)], fill=top)
+
+    if kind == 'castle':
+        iso_block(cx - 70, 120, 140, 90, 36, (140, 130, 120), (90, 80, 75), (110, 100, 95))
+        iso_block(cx - 40, 70, 35, 50, 20, (150, 140, 130), (95, 85, 80), (115, 105, 100))
+        iso_block(cx + 5, 70, 35, 50, 20, (150, 140, 130), (95, 85, 80), (115, 105, 100))
+        d.polygon([(cx - 20, 70), (cx, 40), (cx + 20, 70)], fill=(190, 50, 45))
+    elif kind == 'altar':
+        iso_block(cx - 50, 130, 100, 40, 28, (100, 80, 140), (60, 45, 95), (75, 58, 115))
+        cy = 100
+        d.ellipse((cx - 30, cy, cx + 30, cy + 40), fill=(180, 140, 255, 180))
+        d.polygon([(cx, 60), (cx + 20, 100), (cx - 20, 100)], fill=(220, 200, 255))
+    elif kind == 'market':
+        iso_block(cx - 65, 125, 130, 55, 30, (130, 100, 70), (85, 65, 45), (100, 78, 55))
+        d.polygon([(cx - 65, 125), (cx, 95), (cx + 65, 125)], fill=(160, 120, 80))
+        d.rectangle((cx - 8, 108, cx + 8, 140), fill=(90, 60, 35))
+    elif kind == 'forge':
+        iso_block(cx - 55, 130, 110, 50, 32, (90, 85, 80), (55, 50, 48), (68, 62, 58))
+        d.ellipse((cx - 20, 108, cx + 20, 138), fill=(255, 140, 40, 200))
+        d.rectangle((cx + 30, 100, cx + 50, 150), fill=(70, 65, 60))
+    elif kind == 'academy':
+        iso_block(cx - 60, 125, 120, 60, 30, (110, 120, 140), (70, 78, 95), (85, 92, 110))
+        d.polygon([(cx - 30, 125), (cx, 85), (cx + 30, 125)], fill=(140, 155, 180))
+        d.ellipse((cx - 12, 95, cx + 12, 115), fill=(200, 220, 255))
+    elif kind == 'barracks':
+        iso_block(cx - 70, 128, 140, 58, 34, (120, 105, 85), (78, 68, 55), (92, 80, 65))
+        d.rectangle((cx - 15, 108, cx + 15, 140), fill=(50, 40, 32))
+        d.polygon([(cx - 40, 128), (cx - 20, 100), (cx, 128)], fill=(140, 50, 45))
+    elif kind == 'beacon':
+        iso_block(cx - 25, 140, 50, 70, 18, (110, 105, 100), (72, 68, 64), (88, 82, 78))
+        d.polygon([(cx - 8, 80), (cx + 8, 80), (cx + 12, 140), (cx - 12, 140)], fill=(90, 85, 80))
+        d.ellipse((cx - 18, 50, cx + 18, 86), fill=(255, 200, 80, 220))
+    return img
+
+
+def main() -> None:
+    # Resources
+    save_webp(draw_resource_icon('hero_dust'), PUB / 'ui/res/res-hero-dust.webp')
+    save_webp(draw_resource_icon('blood_ruby'), PUB / 'ui/res/res-blood-ruby.webp')
+
+    materials = [
+        'iron_ore', 'wood_mat', 'stone_dust', 'beast_leather',
+        'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
+        'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
+    ]
+    mat_rarity = {
+        'iron_ore': 'common', 'wood_mat': 'common', 'stone_dust': 'common', 'beast_leather': 'common',
+        'silver_shard': 'rare', 'blood_crystal': 'rare', 'rune_shard': 'rare', 'magic_essence': 'rare',
+        'boss_heart': 'epic', 'ancient_seal': 'epic', 'dragon_shard': 'epic', 'dark_relic': 'epic',
+    }
+    for mid in materials:
+        img = icon_canvas(mat_rarity[mid])
+        draw_material_glyph(ImageDraw.Draw(img), mid, ICON // 2, ICON // 2 + 2)
+        save_webp(img, PUB / 'materials' / f'{mid}.webp')
+
+    crafted = {
+        'leather_armor': 'common', 'sharpening_stone': 'common',
+        'blood_amulet': 'rare', 'rune_elixir': 'rare',
+        'hero_seal': 'epic', 'dragon_bulwark': 'epic',
+    }
+    for cid, rar in crafted.items():
+        save_webp(draw_item_icon(cid, rar), PUB / 'crafted' / f'{cid}.webp')
+
+    for aid in ('seal_piercing', 'seal_thorns', 'seal_vampire', 'seal_endurance'):
+        save_webp(draw_item_icon(aid, 'rare'), PUB / 'amulets' / f'{aid}.webp')
+
+    for cid in ('boss_common_chest', 'boss_rare_chest', 'boss_epic_chest'):
+        save_webp(draw_item_icon(cid, 'common' if 'common' in cid else 'rare' if 'rare' in cid else 'epic'), PUB / 'ui/chest' / f'{cid}.webp')
+
+    for b in ('castle', 'altar', 'market', 'forge', 'academy', 'barracks', 'beacon'):
+        save_webp(draw_building(b), PUB / 'buildings' / f'{b}.webp')
+
+    print('Done — misc game assets generated.')
+
+
+if __name__ == '__main__':
+    main()

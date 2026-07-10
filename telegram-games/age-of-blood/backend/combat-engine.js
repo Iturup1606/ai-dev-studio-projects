@@ -2,6 +2,7 @@
  * Core PvE/PvP battle simulation — shared by server and balance tools.
  */
 const { resolveSkillFx } = require('./battle-effects');
+const { classifySkillAction, resolveSkillBehavior } = require('./skill-behavior');
 
 function inferRole(base) {
   const { str, int, sta, agi, acc } = base;
@@ -25,6 +26,27 @@ const RAGE_PER_CRIT_TAKEN = 20;
 const RAGE_MAX = 100;
 const CC_SKIP_TURN = new Set(['stun', 'freeze']);
 const CC_BLOCK_SKILLS = new Set(['silence', 'blind', 'curse']);
+
+function hasTaunt(fighter, currentRound) {
+  return hasActiveStatus(fighter, new Set(['taunt']), currentRound);
+}
+
+function seasonDamageMult(fighter, seasonModifier) {
+  if (!seasonModifier) return 1;
+  let mult = 1;
+  if (seasonModifier.element && fighter.element === seasonModifier.element && seasonModifier.elementDamageBonus) {
+    mult *= seasonModifier.elementDamageBonus;
+  }
+  if (seasonModifier.role && fighter.role === seasonModifier.role && seasonModifier.roleDamageBonus) {
+    mult *= seasonModifier.roleDamageBonus;
+  }
+  return mult;
+}
+
+function seasonHealMult(seasonModifier) {
+  if (!seasonModifier?.healFactor) return 1;
+  return seasonModifier.healFactor;
+}
 
 /** Deterministic PRNG from session seed (hex string). Falls back to Math.random. */
 function createSeededRng(seedStr) {
@@ -51,26 +73,32 @@ function elementCounterMultiplier(attackerElement, defenderElement) {
   return ELEMENT_COUNTER[attackerElement] === defenderElement ? ELEMENT_COUNTER_BONUS : 1;
 }
 
-function pickTarget(attacker, enemies, focusTargetName, rng = Math.random) {
-  if (!enemies.length) return null;
+function pickTarget(attacker, enemies, focusTargetName, rng = Math.random, currentRound = 1) {
+  const live = enemies.filter((e) => e.curHp > 0);
+  if (!live.length) return null;
+  const taunted = live.filter((e) => hasTaunt(e, currentRound));
+  if (taunted.length) {
+    return taunted.reduce((best, e) =>
+      ((THREAT_WEIGHT[e.role] || 1) > (THREAT_WEIGHT[best.role] || 1) ? e : best), taunted[0]);
+  }
   if (focusTargetName && attacker.side === 'A') {
-    const focused = enemies.find(e => e.name === focusTargetName);
+    const focused = live.find((e) => e.name === focusTargetName);
     if (focused) return focused;
   }
   if (attacker.role === 'assassin' || attacker.role === 'archer') {
-    return enemies.reduce((min, e) => (e.curHp < min.curHp ? e : min), enemies[0]);
+    return live.reduce((min, e) => (e.curHp < min.curHp ? e : min), live[0]);
   }
   if (attacker.role === 'mage') {
-    return enemies.reduce((min, e) => (e.stats.sta < min.stats.sta ? e : min), enemies[0]);
+    return live.reduce((min, e) => (e.stats.sta < min.stats.sta ? e : min), live[0]);
   }
-  const weights = enemies.map(e => THREAT_WEIGHT[e.role] || 1);
+  const weights = live.map((e) => THREAT_WEIGHT[e.role] || 1);
   const total = weights.reduce((s, w) => s + w, 0);
   let roll = rng() * total;
-  for (let i = 0; i < enemies.length; i++) {
+  for (let i = 0; i < live.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return enemies[i];
+    if (roll <= 0) return live[i];
   }
-  return enemies[enemies.length - 1];
+  return live[live.length - 1];
 }
 
 function resolveHit(attacker, baseDamage, rng = Math.random) {
@@ -225,16 +253,47 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     attacker.rage = 0;
     return { type: 'ultimate', skill: s4 };
   }
+  if (!s4 && (attacker.rage || 0) >= RAGE_MAX) {
+    attacker.rage = 0;
+    return { type: 'rage_power', skill: null };
+  }
   if (s3 && lvl >= (s3.unlockLevel || 30) && (attacker.cds[3] || 0) === 0 && rng() < 0.4) {
-    attacker.cds[3] = 5; return { type: 'support', skill: s3 };
+    attacker.cds[3] = skillCooldownRounds(s3, 5);
+    return { type: classifySkillAction(s3, 'support'), skill: s3 };
   }
   if (s2 && lvl >= (s2.unlockLevel || 20) && (attacker.cds[2] || 0) === 0 && rng() < 0.35) {
-    attacker.cds[2] = 4; return { type: 'aoe', skill: s2 };
+    attacker.cds[2] = skillCooldownRounds(s2, 4);
+    return { type: classifySkillAction(s2, 'aoe'), skill: s2 };
   }
   if (s1 && lvl >= (s1.unlockLevel || 10) && (attacker.cds[1] || 0) === 0 && rng() < 0.3) {
-    attacker.cds[1] = 3; return { type: 'power', skill: s1 };
+    attacker.cds[1] = skillCooldownRounds(s1, 3);
+    return { type: classifySkillAction(s1, 'power'), skill: s1 };
   }
   return { type: 'attack', skill: null };
+}
+
+function skillCooldownRounds(skill, fallback = 0) {
+  const raw = Number(skill?.cooldown);
+  if (!Number.isFinite(raw) || raw < 0) return fallback;
+  return Math.max(0, Math.round(raw));
+}
+
+function skillDamageMultiplier(skill, fallback) {
+  const rawPct = Number(skill?.damagePct);
+  if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback;
+  return Math.max(0.1, Math.min(4.5, rawPct / 100));
+}
+
+function skillHealMultiplier(skill, fallback) {
+  const rawPct = Number(skill?.healPct);
+  if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback;
+  return Math.max(0.02, Math.min(0.7, rawPct / 100));
+}
+
+function supportHealFactor(fighter, allies) {
+  const live = allies.filter((f) => f.curHp > 0).length;
+  const teamScale = Math.min(1, 0.52 + live * 0.16);
+  return teamScale * (fighter.healMult || 1);
 }
 
 function skillLevelScale(skill, perLevel = 0.03, cap = 2.5) {
@@ -251,9 +310,9 @@ function tickCooldowns(fighter) {
 function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const rng = createSeededRng(options.seed);
   const useCurrentHp = options.useCurrentHp === true;
+  const seasonModifier = options.seasonModifier || null;
   const prep = (list, side) => list.map(h => ({
     ...h,
-    // By default battles start at full HP; persistent HP can be enabled explicitly.
     curHp: useCurrentHp
       ? Math.max(1, Math.min(h.maxHp, Number.isFinite(h.hp) ? Math.round(h.hp) : h.maxHp))
       : Math.max(1, Math.round(h.maxHp || 1)),
@@ -264,6 +323,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     cds: { 1: 0, 2: 0, 3: 0, 4: 0 },
     rage: 0,
     statuses: [],
+    cheatDeathUsed: false,
   }));
   const a = prep(teamA, 'A');
   const b = prep(teamB, 'B');
@@ -272,10 +332,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
   const aliveA = () => a.filter(f => f.curHp > 0);
   const aliveB = () => b.filter(f => f.curHp > 0);
-  const baseDamage = (f) => (f.stats.str * 1.8 + f.stats.int * 1.1) * (f.damageMult || 1);
+  const baseDamage = (f) =>
+    (f.stats.str * 1.8 + f.stats.int * 1.1) * (f.damageMult || 1) * seasonDamageMult(f, seasonModifier);
 
   function pushHit(attacker, target, dmgRaw, isCrit, kind, skillName, actionType, skill = null) {
     const fx = resolveSkillFx(skillName, kind, actionType);
+    const skillBehavior = skill ? resolveSkillBehavior(skill) : {};
     if (checkDodge(attacker, target, rng)) {
       log.push({
         round, attacker: attacker.name, target: target.name, damage: 0, targetHpLeft: target.curHp,
@@ -290,7 +352,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const counterMult = roleMult * elemMult;
     const buffPow = statusPower(attacker, 'buff', round);
     const buffMult = buffPow > 0 ? 1 + buffPow * 0.08 : 1;
-    let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult));
+    const markPow = statusPower(target, 'mark', round);
+    const markMult = markPow > 0 ? 1 + Math.min(0.35, 0.12 * markPow) : 1;
+    let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult));
     const absorb = target.equipSpecials?.damageAbsorb || 0;
     const shieldPow = statusPower(target, 'shield', round);
     const shieldAbsorb = shieldPow > 0 ? Math.min(0.35, 0.15 * shieldPow) : 0;
@@ -299,7 +363,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
     const defPct = target.statBonuses?.defensePct || 0;
     if (defPct > 0) dmg = Math.max(1, Math.round(dmg * (1 - defPct)));
-    // Soft-cap single-hit spikes to avoid unhealthy one-shots.
+    if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
+      dmg = Math.max(1, Math.round(dmg * seasonModifier.damageTakenMult));
+    }
     const maxHitPct = kind === 'ultimate'
       ? 0.75
       : kind === 'power'
@@ -309,10 +375,34 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           : 0.35;
     const maxHit = Math.max(1, Math.round(target.maxHp * maxHitPct));
     dmg = Math.min(dmg, maxHit);
-    target.curHp = Math.max(0, target.curHp - dmg);
+
+    const wouldDie = target.curHp - dmg <= 0;
+    if (wouldDie && target.cheatDeath && !target.cheatDeathUsed) {
+      const before = target.curHp;
+      dmg = Math.max(0, before - 1);
+      target.curHp = 1;
+      target.cheatDeathUsed = true;
+    } else {
+      target.curHp = Math.max(0, target.curHp - dmg);
+    }
 
     attacker.rage = Math.min(RAGE_MAX, (attacker.rage || 0) + RAGE_PER_ACTION);
     target.rage = Math.min(RAGE_MAX, (target.rage || 0) + (isCrit ? RAGE_PER_CRIT_TAKEN : RAGE_PER_HIT_TAKEN));
+
+    const lifestealPct = (attacker.lifestealPct || 0)
+      + (skillBehavior.lifesteal ? 0.08 : 0);
+    if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
+      const heal = Math.round(dmg * Math.min(0.45, lifestealPct));
+      if (heal > 0) {
+        attacker.curHp = Math.min(attacker.maxHp, attacker.curHp + heal);
+      }
+    }
+
+    const thornsPct = target.thornsPct || 0;
+    if (thornsPct > 0 && dmg > 0 && attacker.curHp > 0) {
+      const reflect = Math.max(1, Math.round(dmg * Math.min(0.35, thornsPct)));
+      attacker.curHp = Math.max(0, attacker.curHp - reflect);
+    }
 
     log.push({
       round, attacker: attacker.name, target: target.name,
@@ -327,6 +417,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const statusPow = skill ? skillLevelScale(skill, 0.03) : 1;
       const duration = Math.max(1, Math.round(fx.statusDuration * skillLevelScale(skill, 0.02, 1.8)));
       applyStatusToTarget(target, fx.statusApply, duration, round, statusPow);
+    }
+    if (skillBehavior.mark) {
+      applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, 0.03));
+    }
+    if (skillBehavior.antiHeal) {
+      applyStatusToTarget(target, 'anti_heal', 2, round, 1);
     }
   }
 
@@ -383,51 +479,114 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const base = baseDamage(fighter);
 
     if (action.type === 'aoe') {
+      const actionMult = skillDamageMultiplier(action.skill, 0.65) * skillLevelScale(action.skill, 0.025);
       liveEnemies.forEach(tgt => {
-        const { damage, isCrit } = resolveHit(fighter, base * 0.65 * skillLevelScale(action.skill, 0.025), rng);
+        const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng);
         pushHit(fighter, tgt, damage, isCrit, 'aoe', action.skill.name, 'aoe', action.skill);
       });
       return;
     }
 
-    if (action.type === 'support') {
-      const liveAllies = allies.filter(f => f.curHp > 0);
-      const target = liveAllies.reduce((min, f) =>
-        (f.curHp / f.maxHp) < (min.curHp / min.maxHp) ? f : min, fighter);
-      const heal = Math.round(target.maxHp * Math.min(0.45, 0.18 * skillLevelScale(action.skill, 0.02)));
-      target.curHp = Math.min(target.maxHp, target.curHp + heal);
-      fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
-      const fx = resolveSkillFx(action.skill.name, 'heal', 'support');
+    function applyHealToTarget(target, skill, healAmount) {
+      if (healAmount <= 0) return;
+      const antiHeal = hasActiveStatus(target, new Set(['anti_heal']), round);
+      const effectiveHeal = antiHeal ? Math.round(healAmount * 0.45) : healAmount;
+      if (effectiveHeal <= 0) return;
+      target.curHp = Math.min(target.maxHp, target.curHp + effectiveHeal);
+      const fx = resolveSkillFx(skill.name, 'heal', 'support');
       log.push({
         round, attacker: fighter.name, target: target.name,
-        damage: -heal, targetHpLeft: target.curHp, kind: 'heal', skillName: action.skill.name,
+        damage: -effectiveHeal, targetHpLeft: target.curHp, kind: 'heal', skillName: skill.name,
         actionType: 'support',
         attackerRage: fighter.rage, targetRage: target.rage,
         fxType: fx.groundFx, statusApply: fx.statusApply, statusDuration: fx.statusDuration,
       });
       if (fx.statusApply && fx.statusDuration > 0) {
-        const statusPow = skillLevelScale(action.skill, 0.03);
-        const duration = Math.max(1, Math.round(fx.statusDuration * skillLevelScale(action.skill, 0.02, 1.8)));
+        const statusPow = skillLevelScale(skill, 0.03);
+        const duration = Math.max(1, Math.round(fx.statusDuration * skillLevelScale(skill, 0.02, 1.8)));
         applyStatusToTarget(target, fx.statusApply, duration, round, statusPow);
+      }
+    }
+
+    function applySupportHeal(skill, healFallback = 0.18) {
+      const behavior = resolveSkillBehavior(skill);
+      const liveAllies = allies.filter((f) => f.curHp > 0);
+      const rawHealPct = Number(skill?.healPct || 0);
+      const healMult = (rawHealPct > 0
+        ? skillHealMultiplier(skill, healFallback)
+        : healFallback * 0.45) * skillLevelScale(skill, 0.02) * supportHealFactor(fighter, allies) * seasonHealMult(seasonModifier);
+      const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1));
+
+      if (behavior.teamHeal && liveAllies.length > 1) {
+        liveAllies.forEach((ally) => applyHealToTarget(ally, skill, healEach));
+      } else {
+        const target = liveAllies.reduce((min, f) =>
+          (f.curHp / f.maxHp) < (min.curHp / min.maxHp) ? f : min, fighter);
+        applyHealToTarget(target, skill, healEach);
+        if (healEach <= 0 && rawHealPct <= 0) {
+          applyStatusToTarget(fighter, 'buff', 2, round, skillLevelScale(skill, 0.03));
+        }
+      }
+
+      if (behavior.taunt) {
+        applyStatusToTarget(fighter, 'taunt', 2, round, 1);
+      }
+      fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
+    }
+
+    if (action.type === 'support') {
+      applySupportHeal(action.skill, 0.18);
+      const buffDamage = Number(action.skill?.damagePct || 0) <= 0
+        ? Math.round(base * 0.35 * skillLevelScale(action.skill, 0.02))
+        : 0;
+      if (buffDamage > 0) {
+        const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
+        const hit = resolveHit(fighter, buffDamage, rng);
+        pushHit(fighter, tgt, hit.damage, hit.isCrit, 'power', action.skill.name, 'support', action.skill);
       }
       return;
     }
 
+    if (action.type === 'hybrid') {
+      applySupportHeal(action.skill, 0.14);
+      const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
+      const actionMult = skillDamageMultiplier(action.skill, 1.25) * skillLevelScale(action.skill, 0.03);
+      const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng);
+      pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'hybrid', action.skill);
+      return;
+    }
+
     if (action.type === 'ultimate') {
-      const tgt = pickTarget(fighter, liveEnemies, focus, rng);
-      const { damage, isCrit } = resolveHit(fighter, base * 2.2 * skillLevelScale(action.skill, 0.04), rng);
+      const ultHeal = Number(action.skill?.healPct || 0);
+      const ultDamage = Number(action.skill?.damagePct || 0);
+      if (ultHeal > 0 && ultDamage <= 0) {
+        applySupportHeal(action.skill, ultHeal / 100);
+        return;
+      }
+      const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
+      const actionMult = skillDamageMultiplier(action.skill, 2.2) * skillLevelScale(action.skill, 0.04);
+      const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng);
       pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate', action.skill);
+      if (ultHeal > 0) applySupportHeal(action.skill, ultHeal / 100);
+      return;
+    }
+
+    if (action.type === 'rage_power') {
+      const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
+      const { damage, isCrit } = resolveHit(fighter, base * 1.85, rng);
+      pushHit(fighter, tgt, damage, isCrit, 'power', 'Прорыв ярости', 'ultimate', null);
       return;
     }
 
     if (action.type === 'power') {
-      const tgt = pickTarget(fighter, liveEnemies, focus, rng);
-      const { damage, isCrit } = resolveHit(fighter, base * 1.4 * skillLevelScale(action.skill, 0.03), rng);
+      const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
+      const actionMult = skillDamageMultiplier(action.skill, 1.4) * skillLevelScale(action.skill, 0.03);
+      const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng);
       pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'power', action.skill);
       return;
     }
 
-    const tgt = pickTarget(fighter, liveEnemies, focus, rng);
+    const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
     const { damage, isCrit } = resolveHit(fighter, base, rng);
     pushHit(fighter, tgt, damage, isCrit, 'attack', null, 'attack');
 
@@ -435,7 +594,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (atkSpd > 0 && rng() < atkSpd && tgt.curHp > 0) {
       const live2 = enemies.filter(e => e.curHp > 0);
       if (live2.length) {
-        const tgt2 = pickTarget(fighter, live2, focus, rng);
+        const tgt2 = pickTarget(fighter, live2, focus, rng, round);
         const extra = resolveHit(fighter, base * 0.75, rng);
         pushHit(fighter, tgt2, extra.damage, extra.isCrit, 'attack', 'Доп. удар', 'attack', null);
       }
@@ -487,4 +646,6 @@ module.exports = {
   estimateBattlerPower,
   buildCombatReport,
   skillLevelScale,
+  classifySkillAction,
+  supportHealFactor,
 };
