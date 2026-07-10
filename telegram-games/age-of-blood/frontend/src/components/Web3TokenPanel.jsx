@@ -39,6 +39,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     connectingProviderId,
     refreshingBalance,
     betaAccess,
+    betaRequired,
     inviteVerified,
     inviteCode,
     setInviteCode,
@@ -150,9 +151,11 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </span>
       </p>
 
-      <p className={`web3-panel__beta-state${betaAccess ? ' web3-panel__beta-state--active' : ''}`}>
-        {betaAccess ? 'Закрытая пред-бета активна' : inviteVerified ? 'Код принят: подтвердите Phantom Devnet' : 'Требуется одноразовый invite code'}
-      </p>
+      {betaRequired && (
+        <p className={`web3-panel__beta-state${betaAccess ? ' web3-panel__beta-state--active' : ''}`}>
+          {betaAccess ? 'Закрытая пред-бета активна' : inviteVerified ? 'Код принят: подтвердите Phantom Devnet' : 'Требуется одноразовый invite code'}
+        </p>
+      )}
 
       <dl className="web3-panel__token-meta">
         <div className="web3-panel__token-row">
@@ -188,7 +191,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </p>
       )}
 
-      {!inviteVerified ? (
+      {betaRequired && !inviteVerified ? (
         <div className="web3-panel__invite-gate">
           <label className="web3-panel__invite-label" htmlFor="beta-invite-code">Код закрытой пред-беты</label>
           <input

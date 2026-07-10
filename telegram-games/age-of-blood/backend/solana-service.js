@@ -373,6 +373,7 @@ function publicSolanaConfig() {
     tokenDecimals: cfg.tokenDecimals,
     maxClaimUi: cfg.maxClaimUi,
     rpcUrl: cfg.rpcUrl,
+    closedBetaEnabled: process.env.CLOSED_BETA_ENABLED === '1',
   };
 }
 

@@ -114,6 +114,7 @@ const TOKEN_REWARD_CATALOG = [
 
 const DAILY_TOKEN_CAP = parseInt(process.env.SOLANA_DAILY_CLAIM_CAP || '200', 10);
 const GLOBAL_DAILY_CLAIMS_KEY = '__totalAmount';
+const { isClosedBetaEnabled } = require('./beta-access');
 
 function ensureSolanaUser(user) {
   if (!user.solana) {
@@ -210,7 +211,7 @@ function evaluateClaimEligibility(user, rewardId) {
   const def = getRewardDef(rewardId);
   if (!def) return { ok: false, error: 'Неизвестная награда', code: 'UNKNOWN_REWARD' };
 
-  if (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet') {
+  if (isClosedBetaEnabled() && (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet')) {
     return { ok: false, error: 'Требуется одобренный доступ к закрытой пред-бете', code: 'BETA_ACCESS_REQUIRED' };
   }
 
@@ -354,7 +355,9 @@ function publicSolanaState(user) {
     betaAccess: !!user.betaAccess,
     inviteCodeId: user.inviteCodeId || null,
     walletAddress: sol.walletAddress,
-    walletVerified: !!(user.walletVerified && sol.walletVerifiedAt),
+    walletVerified: isClosedBetaEnabled()
+      ? !!(user.walletVerified && sol.walletVerifiedAt)
+      : !!sol.walletVerifiedAt,
     walletNetwork: user.walletNetwork || 'devnet',
     approvedAt: user.approvedAt || null,
     approvedBy: user.approvedBy || null,

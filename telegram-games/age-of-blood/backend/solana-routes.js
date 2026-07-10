@@ -23,6 +23,7 @@ const {
   totalClaimedToday,
 } = require('./token-economy');
 const { buildClaimIdempotencyKey, verifyRewardEvent, commitRewardEvent } = require('./token-events');
+const { isClosedBetaEnabled } = require('./beta-access');
 
 const AUTH_TTL_MS = 10 * 60 * 1000;
 const WALLET_LINK_MAX_SKEW_MS = 10 * 60 * 1000;
@@ -157,7 +158,7 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
-    if (!user.betaAccess) {
+    if (isClosedBetaEnabled() && !user.betaAccess) {
       return res.status(403).json({ error: 'Используйте закрытый пред-бета flow', code: 'BETA_ACCESS_REQUIRED' });
     }
     if (!isValidSolanaAddress(walletAddress)) {
@@ -209,7 +210,7 @@ function registerSolanaRoutes(app, deps) {
     const user = getUser(userId, res);
     if (!user) return undefined;
 
-    if (!user.inviteCodeId) {
+    if (isClosedBetaEnabled() && !user.inviteCodeId) {
       return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'INVITE_REQUIRED' });
     }
 
@@ -388,10 +389,10 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
-    if (!user.inviteCodeId) {
+    if (isClosedBetaEnabled() && !user.inviteCodeId) {
       return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'INVITE_REQUIRED' });
     }
-    if (!user.betaAccess) {
+    if (isClosedBetaEnabled() && !user.betaAccess) {
       return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'BETA_ACCESS_REQUIRED' });
     }
     const sol = ensureSolanaUser(user);
@@ -615,7 +616,7 @@ function registerSolanaRoutes(app, deps) {
     if (!userId) return res.status(400).json({ error: 'userId required' });
     const user = getUser(userId, res);
     if (!user) return undefined;
-    if (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet') {
+    if (isClosedBetaEnabled() && (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet')) {
       return res.status(403).json({
         error: 'Требуется одобренный доступ к закрытой пред-бете и подтверждённый Phantom Devnet',
         code: 'BETA_ACCESS_REQUIRED',
@@ -749,7 +750,7 @@ function registerSolanaRoutes(app, deps) {
     const user = getUser(userId, res);
     if (!user) return undefined;
 
-    if (user.betaAccess && user.walletVerified) {
+    if (isClosedBetaEnabled() && user.betaAccess && user.walletVerified) {
       return res.json({
         ok: true,
         bindingPreserved: true,

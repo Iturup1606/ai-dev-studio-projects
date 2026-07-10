@@ -153,26 +153,21 @@ async function loadUser(userId) {
     return user;
   } catch (e) {
     console.error(`⚠️  loadUser ${userId}:`, e.message);
-    return null;
+    throw e;
   }
 }
 
-async function saveUserCas(userId, userData, { maxRetries = 2 } = {}) {
+async function saveUserCas(userId, userData) {
   if (!useKv || !userId) return { ok: false, mode: 'skip' };
 
   const redis = getRedis();
-  let expected = userData._storageVersion ?? 0;
+  const expected = userData._storageVersion ?? 0;
+  const nextVersion = expected + 1;
+  const savedAt = Date.now();
+  const payload = { ...userData, _storageVersion: nextVersion, _savedAt: savedAt, updatedAt: savedAt };
+  const payloadStr = JSON.stringify(payload);
 
-  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-    const currentVer = await readUserVersion(userId);
-    if (attempt > 0) expected = currentVer;
-
-    const nextVersion = expected + 1;
-    const payload = { ...userData, _storageVersion: nextVersion, _savedAt: Date.now() };
-    const payloadStr = JSON.stringify(payload);
-
-    try {
-      const saved = await redis.eval(
+  const saved = await redis.eval(
         `local verKey = KEYS[2]
 local dataKey = KEYS[1]
 local expected = tonumber(ARGV[1])
@@ -184,23 +179,15 @@ redis.call('SET', verKey, tostring(expected + 1))
 return 1`,
         [userKey(userId), userVersionKey(userId)],
         [String(expected), payloadStr],
-      );
+  );
 
-      if (saved === 1) {
-        userData._storageVersion = nextVersion;
-        userData._savedAt = payload._savedAt;
-        return { ok: true, mode: 'kv-per-player', version: nextVersion };
-      }
-
-      if (attempt === maxRetries) {
-        throw new StorageConflictError(userId, expected, currentVer);
-      }
-    } catch (e) {
-      if (e.code === 'STORAGE_CONFLICT' || attempt === maxRetries) throw e;
-    }
+  if (Number(saved) !== 1) {
+    throw new StorageConflictError(userId, expected, await readUserVersion(userId));
   }
-
-  throw new StorageConflictError(userId, expected, await readUserVersion(userId));
+  userData._storageVersion = nextVersion;
+  userData._savedAt = savedAt;
+  userData.updatedAt = savedAt;
+  return { ok: true, mode: 'kv-per-player', version: nextVersion };
 }
 
 async function saveUser(userId, userData) {
@@ -307,16 +294,19 @@ async function saveGameData(payload) {
       existing = JSON.parse(fs.readFileSync(LOCAL_DATA_FILE, 'utf8'));
     }
 
-    const mergedUsers = {
-      ...(existing?.users || {}),
-      ...(body.users || {}),
-    };
-    for (const u of Object.values(mergedUsers)) {
+    const changedUsers = body.users || {};
+    const now = Date.now();
+    for (const u of Object.values(changedUsers)) {
       if (u && typeof u === 'object') {
         u._storageVersion = (u._storageVersion || 0) + 1;
-        u._savedAt = Date.now();
+        u._savedAt = now;
+        u.updatedAt = now;
       }
     }
+    const mergedUsers = {
+      ...(existing?.users || {}),
+      ...changedUsers,
+    };
 
     const fileBody = {
       users: mergedUsers,

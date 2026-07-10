@@ -11,7 +11,7 @@ function persistMiddleware(req, res, next) {
   }
 
   req._saveQueue = [];
-  requestStore.run({ req }, () => {
+  requestStore.run({ req, userId: null }, () => {
     const origJson = res.json.bind(res);
     res.json = function jsonWithPersist(body) {
       Promise.all(req._saveQueue)
@@ -32,6 +32,15 @@ function persistMiddleware(req, res, next) {
   });
 }
 
+function setRequestUserId(userId) {
+  const store = requestStore.getStore();
+  if (store) store.userId = userId ? String(userId) : null;
+}
+
+function getRequestUserId() {
+  return requestStore.getStore()?.userId || null;
+}
+
 function enqueueSave(promise) {
   const store = requestStore.getStore();
   if (store?.req?._saveQueue && promise) {
@@ -39,4 +48,4 @@ function enqueueSave(promise) {
   }
 }
 
-module.exports = { persistMiddleware, enqueueSave };
+module.exports = { persistMiddleware, enqueueSave, setRequestUserId, getRequestUserId };

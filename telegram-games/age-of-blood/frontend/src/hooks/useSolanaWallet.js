@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import {
+  buildWalletLinkMessage,
   connectWallet,
   detectWalletProviders,
   disconnectWalletProviders,
@@ -31,9 +32,10 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [verifyingInvite, setVerifyingInvite] = useState(false);
 
   const wallet = solana || {};
+  const betaRequired = !!config?.closedBetaEnabled;
   const betaAccess = !!(wallet.betaAccess || betaStatus?.betaAccess);
   const inviteVerified = !!(wallet.inviteCodeId || betaStatus?.inviteVerified);
-  const connected = !!(betaAccess && wallet.walletAddress && wallet.walletVerified);
+  const connected = !!(wallet.walletAddress && wallet.walletVerified && (!betaRequired || betaAccess));
   const symbol = config?.tokenSymbol || wallet.tokenSymbol || 'BLOOD';
 
   const loadConfig = useCallback(async () => {
@@ -143,18 +145,31 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     setWalletStatus({ ok: true, pending: true, message: 'Подключение...' });
     try {
       const { provider, publicKey } = await connectWallet(providerId);
-      const challenge = await api('/api/solana/wallet/challenge', { userId, walletAddress: publicKey });
-      if (challenge.network !== 'devnet') {
-        throw new Error('Переключите Phantom на Solana Devnet');
+      let verified;
+      if (betaRequired) {
+        const challenge = await api('/api/solana/wallet/challenge', { userId, walletAddress: publicKey });
+        if (challenge.network !== 'devnet') {
+          throw new Error('Переключите Phantom на Solana Devnet');
+        }
+        const message = challenge.message;
+        const signature = await signWalletMessage(provider, message);
+        verified = await api('/api/solana/wallet/verify', {
+          userId,
+          walletAddress: publicKey,
+          signature,
+          message,
+        });
+      } else {
+        const timestamp = Date.now();
+        const message = buildWalletLinkMessage(userId, timestamp);
+        const signature = await signWalletMessage(provider, message);
+        verified = await api('/api/solana/wallet/link', {
+          userId,
+          walletAddress: publicKey,
+          signature,
+          timestamp,
+        });
       }
-      const message = challenge.message;
-      const signature = await signWalletMessage(provider, message);
-      const verified = await api('/api/solana/wallet/verify', {
-        userId,
-        walletAddress: publicKey,
-        signature,
-        message,
-      });
       if (verified.user && onUserUpdate) onUserUpdate(verified.user);
       setBetaStatus(verified);
       setWalletStatus({ ok: true, message: 'Кошелёк подключён.' });
@@ -166,7 +181,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       setConnectingProviderId(null);
       setBusy(false);
     }
-  }, [config?.enabled, userId, onUserUpdate]);
+  }, [betaRequired, config?.enabled, userId, onUserUpdate]);
 
   const handleDisconnect = useCallback(async () => {
     setBusy(true);
@@ -259,6 +274,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     connectingProviderId,
     refreshingBalance,
     betaStatus,
+    betaRequired,
     betaAccess,
     inviteVerified,
     inviteCode,

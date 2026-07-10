@@ -8,6 +8,10 @@ const WALLET_PREFIX = 'aob:beta:wallet:';
 const LOCAL_FILE = path.join(__dirname, 'beta-access-data.json');
 const INVITE_RE = /^AOB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
+function isClosedBetaEnabled() {
+  return process.env.CLOSED_BETA_ENABLED === '1';
+}
+
 function getRedis() {
   if (!storage.useKv) return null;
   const { Redis } = require('@upstash/redis');
@@ -190,4 +194,5 @@ module.exports = {
   claimWallet,
   publicBetaStatus,
   normalizeInviteCode,
+  isClosedBetaEnabled,
 };

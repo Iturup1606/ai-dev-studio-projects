@@ -1778,7 +1778,8 @@ function CastleHubScreen({
       <div className="castle-hub__bg-city" aria-hidden />
       <div className="castle-hub__vignette" aria-hidden />
 
-      <header className="castle-hub__top">
+      <div className="castle-hub__layout">
+        <header className="castle-hub__top">
         <div className="castle-hub__profile-col">
           <HubProfileCard
             lord={lord}
@@ -1819,9 +1820,9 @@ function CastleHubScreen({
             />
           </div>
         )}
-      </header>
+        </header>
 
-      <aside className="castle-hub__squad-panel" data-testid="hub-squad-panel">
+        <aside className="castle-hub__squad-panel" data-testid="hub-squad-panel">
         <p className="castle-hub__squad-title">{t('hub.squad')}</p>
         <div className="castle-hub__squad-slots">
           {[0, 1, 2].map((i) => {
@@ -1836,9 +1837,9 @@ function CastleHubScreen({
             );
           })}
         </div>
-      </aside>
+        </aside>
 
-      <nav className="castle-hub__side-left">
+        <nav className="castle-hub__side-left">
         {HOME_LEFT_NAV.map((b) => (
           <button
             key={b.key}
@@ -1853,15 +1854,15 @@ function CastleHubScreen({
             <span className="castle-hub__side-label">{t(`hub.${b.key}`)}</span>
           </button>
         ))}
-      </nav>
+        </nav>
 
-      <button type="button" className="castle-hub__title-block" onClick={() => onNavigate('castle')}>
+        <button type="button" className="castle-hub__title-block" onClick={() => onNavigate('castle')}>
         <h1 className="castle-hub__title">{t('hub.title')}</h1>
         <p className="castle-hub__subtitle">{t('hub.subtitle')}</p>
         <span className="castle-hub__title-hint">{t('hub.titleHint')}</span>
-      </button>
+        </button>
 
-      <div className="castle-hub__float-actions">
+        <div className="castle-hub__float-actions">
         {HOME_FLOAT_ACTIONS.map((action) => (
           <div key={action.key} className="castle-hub__float-wrap">
             <button
@@ -1878,6 +1879,7 @@ function CastleHubScreen({
             <span className="castle-hub__float-caption">{t(`hub.${action.key}`)}</span>
           </div>
         ))}
+        </div>
       </div>
     </div>
   );

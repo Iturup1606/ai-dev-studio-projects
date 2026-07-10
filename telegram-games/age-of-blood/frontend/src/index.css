@@ -9498,6 +9498,10 @@ html, body, #root {
   line-height: 1.5;
 }
 
+.castle-hub__layout {
+  display: contents;
+}
+
 /* Mobile-only hub density and safe-area corrections. Desktop values above remain unchanged. */
 @media (max-width: 600px) {
   html,
@@ -9733,5 +9737,285 @@ html, body, #root {
   .castle-hub__side-icon-wrap {
     width: 56px;
     height: 56px;
+  }
+}
+
+/* Desktop hub: one centered three-column composition. Mobile rules remain independent above. */
+@media (min-width: 1024px) {
+  .castle-hub__layout {
+    --hub-side: clamp(230px, 18vw, 300px);
+    --hub-gap: clamp(18px, 2vw, 34px);
+    position: relative;
+    z-index: 5;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    grid-template-columns: var(--hub-side) minmax(460px, 1fr) var(--hub-side);
+    grid-template-rows: minmax(112px, auto) minmax(0, 1fr);
+    grid-template-areas:
+      "top top top"
+      "left center right";
+    column-gap: var(--hub-gap);
+    width: min(calc(100% - 48px), 1680px);
+    height: calc(100% - 94px);
+    min-height: 0;
+    margin: 0 auto;
+    padding-top: 18px;
+    box-sizing: border-box;
+  }
+
+  .castle-hub__top {
+    grid-area: top;
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--hub-side) minmax(460px, 1fr) var(--hub-side);
+    grid-template-areas:
+      "profile resources wallet"
+      "quests resources wallet";
+    align-items: start;
+    gap: 8px var(--hub-gap);
+    width: 100%;
+    padding: 0;
+  }
+
+  .castle-hub__profile-col {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .hub-profile-card {
+    min-height: 62px;
+    padding: 6px 9px 6px 6px;
+  }
+
+  .hub-profile-card__avatar {
+    width: 50px;
+    height: 50px;
+  }
+
+  .hub-profile-card__name { font-size: 14px; }
+  .hub-profile-card__level { font-size: 12px; }
+
+  .castle-hub__resources-wrap {
+    align-self: start;
+    width: 100%;
+    overflow: visible;
+    padding-top: 0;
+  }
+
+  .game-res-bar--hub {
+    justify-content: center;
+    gap: clamp(6px, 0.8vw, 12px);
+    width: 100%;
+    padding: 0;
+  }
+
+  .game-res-bar--hub .game-res-chip {
+    flex: 1 1 0;
+    min-width: 104px;
+    max-width: 170px;
+    min-height: 56px;
+    padding: 7px 10px;
+  }
+
+  .game-res-bar--hub .game-res-chip__icon-wrap {
+    width: 30px;
+    height: 30px;
+  }
+
+  .game-res-bar--hub .game-res-chip__icon-wrap .game-res-chip__icon-img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .game-res-bar--hub .game-res-chip__amount { font-size: 13px; }
+  .game-res-bar--hub .game-res-chip__max,
+  .game-res-bar--hub .game-res-chip__inc { font-size: 9px; }
+
+  .castle-hub__wallet {
+    grid-area: wallet;
+    position: static;
+    justify-self: stretch;
+    pointer-events: auto;
+  }
+
+  .castle-hub__wallet .wallet-chip__btn,
+  .castle-hub__wallet .wallet-chip--loading {
+    width: 100%;
+    min-height: 56px;
+    justify-content: center;
+  }
+
+  .castle-hub__progress-panel {
+    width: 100%;
+    max-height: 66px;
+    overflow: hidden;
+  }
+
+  .castle-hub__side-left {
+    grid-area: left;
+    position: static;
+    align-self: center;
+    justify-self: center;
+    transform: none;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(18px, 2.8vh, 30px);
+    width: 100%;
+  }
+
+  .castle-hub__side-btn {
+    width: min(100%, 190px);
+    margin-inline: auto;
+    gap: 7px;
+  }
+
+  .castle-hub__side-icon-wrap {
+    width: clamp(94px, 8vw, 126px);
+    height: clamp(94px, 8vw, 126px);
+    border-radius: 14px;
+  }
+
+  .castle-hub__side-label {
+    font-size: 13px;
+  }
+
+  .castle-hub__title-block {
+    grid-area: center;
+    position: static;
+    align-self: end;
+    justify-self: center;
+    width: min(76%, 720px);
+    max-width: none;
+    margin: 0 0 clamp(28px, 6vh, 74px);
+    padding: 18px 28px;
+    transform: none;
+  }
+
+  .castle-hub__title-block:active { transform: scale(0.985); }
+  .castle-hub__title { font-size: clamp(28px, 2.5vw, 44px); }
+  .castle-hub__subtitle { font-size: clamp(12px, 1vw, 16px); }
+
+  .castle-hub__squad-panel {
+    grid-area: right;
+    position: static;
+    align-self: start;
+    justify-self: stretch;
+    width: 100%;
+    margin-top: clamp(18px, 4vh, 44px);
+    padding: 12px 14px 14px;
+    box-sizing: border-box;
+  }
+
+  .castle-hub__squad-title {
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+
+  .castle-hub__squad-slots {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hub-squad-card {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .hub-squad-card__frame {
+    width: clamp(58px, 5vw, 76px);
+    height: clamp(58px, 5vw, 76px);
+  }
+
+  .hub-squad-card__lvl { font-size: 10px; }
+  .hub-squad-card__status { max-width: 88px; font-size: 8px; }
+
+  .castle-hub__float-actions {
+    grid-area: right;
+    position: static;
+    align-self: end;
+    justify-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+    width: 100%;
+    margin-bottom: clamp(28px, 5vh, 62px);
+    transform: none;
+  }
+
+  .castle-hub__float-wrap {
+    width: 100%;
+  }
+
+  .castle-hub__float-btn {
+    width: clamp(58px, 4.5vw, 72px);
+    height: clamp(58px, 4.5vw, 72px);
+    margin-inline: auto;
+  }
+
+  .castle-hub__float-caption {
+    font-size: 10px;
+  }
+
+  .bottom-nav {
+    left: 50%;
+    right: auto;
+    width: min(calc(100% - 48px), 1040px);
+    padding-inline: 28px;
+    transform: translateX(-50%);
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px 14px 0 0;
+    box-sizing: border-box;
+  }
+
+  .bottom-nav--hidden {
+    transform: translate(-50%, 110%);
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .castle-hub__layout {
+    --hub-side: clamp(210px, 17vw, 248px);
+    --hub-gap: 16px;
+    width: calc(100% - 32px);
+    height: calc(100% - 84px);
+    padding-top: 12px;
+  }
+
+  .castle-hub__top {
+    grid-template-columns: var(--hub-side) minmax(420px, 1fr) var(--hub-side);
+  }
+
+  .game-res-bar--hub .game-res-chip {
+    min-width: 88px;
+    min-height: 50px;
+    padding-inline: 7px;
+  }
+
+  .castle-hub__side-icon-wrap {
+    width: 88px;
+    height: 88px;
+  }
+
+  .hub-squad-card__frame {
+    width: 54px;
+    height: 54px;
+  }
+
+  .castle-hub__title-block {
+    margin-bottom: 24px;
+  }
+
+  .castle-hub__float-actions {
+    margin-bottom: 22px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .castle-hub__layout {
+    width: min(calc(100% - 96px), 1780px);
   }
 }

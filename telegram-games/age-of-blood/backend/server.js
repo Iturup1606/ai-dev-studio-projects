@@ -129,7 +129,7 @@ const { registerAllianceRoutes } = require('./routes/alliance');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
-const { persistMiddleware, enqueueSave } = require('./request-persist');
+const { persistMiddleware, enqueueSave, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
 const { ensureGuestSecret, verifyGuestSecret } = require('./guest-auth');
 const { initMonitoring, monitoringMiddleware, registerAnalyticsRoutes } = require('./monitoring');
@@ -619,7 +619,10 @@ function migratePlayerProfile(u) {
     console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
     u.heroes = cleaned;
   }
-  (u.heroes || []).forEach((h) => ensureHeroStatLevels(h));
+  (u.heroes || []).forEach((h) => {
+    if (h.exp == null) h.exp = 0;
+    ensureHeroStatLevels(h);
+  });
   if ((u.heroes?.length || 0) > (u._heroesPeakCount || 0)) {
     u._heroesPeakCount = u.heroes.length;
   }
@@ -667,22 +670,21 @@ function ensureDataLoaded() {
   return loadPromise;
 }
 
-let _activeRequestUserId = null;
-
 function saveDataToDisk(...explicitUserIds) {
   const ids = explicitUserIds.filter(Boolean);
+  const requestUserId = getRequestUserId();
   let usersPayload;
   if (ids.length > 0) {
     usersPayload = Object.fromEntries(
       [...new Set(ids)].filter((id) => users[id]).map((id) => [id, users[id]]),
     );
-  } else if (_activeRequestUserId && users[_activeRequestUserId]) {
-    usersPayload = { [_activeRequestUserId]: users[_activeRequestUserId] };
+  } else if (requestUserId && users[requestUserId]) {
+    usersPayload = { [requestUserId]: users[requestUserId] };
   } else {
     usersPayload = users;
   }
 
-  const includeGuilds = ids.length === 0 && !_activeRequestUserId;
+  const includeGuilds = ids.length === 0 && !requestUserId;
   const guildsPayload = includeGuilds
     ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld() }
     : undefined;
@@ -708,17 +710,23 @@ async function flushPendingSave() {
 }
 
 /** Повторная загрузка из KV/файла, если игрок не в памяти. */
-async function findUser(userId) {
+async function findUser(userId, { fresh = false } = {}) {
   if (!userId) return null;
-  if (users[userId]) return users[userId];
+  if (users[userId] && !(fresh && storage.useKv)) return users[userId];
 
   if (storage.useKv) {
     try {
-      const fresh = await storage.loadUser(userId);
-      if (fresh) {
-        users[userId] = fresh;
+      const storedUser = await storage.loadUser(userId);
+      if (storedUser) {
+        users[userId] = storedUser;
         migratePlayerProfile(users[userId]);
-        console.log(`[storage] loadUser ok user=${userId} mode=${storage.getStorageMode()}`);
+        console.info('[profile-load]', JSON.stringify({
+          userId,
+          profileVersion: users[userId]._storageVersion || 0,
+          storageMode: storage.getStorageMode(),
+          updatedAt: users[userId].updatedAt || users[userId]._savedAt || null,
+          heroes: (users[userId].heroes || []).map((hero) => ({ heroId: hero.uid, level: hero.level, exp: hero.exp || 0 })),
+        }));
         return users[userId];
       }
     } catch (e) {
@@ -787,13 +795,15 @@ async function preloadUserMiddleware(req, res, next) {
   if (!uid) return next();
 
   try {
-    let gameUser = await findUser(uid);
+    const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    let gameUser = await findUser(uid, { fresh: mutating });
     if (!gameUser && (req.authenticatedUserId || isGuestUserId(uid))) {
       gameUser = ensureUser(uid, {});
       ensureStarterHeroes(gameUser, starterHeroDeps());
       saveDataToDisk();
     }
     if (gameUser) {
+      setRequestUserId(gameUser.id);
       ensureActiveHero(gameUser);
       ensureBattleTeam(gameUser);
     }
@@ -805,13 +815,6 @@ async function preloadUserMiddleware(req, res, next) {
       });
     }
     req.gameUser = gameUser;
-    _activeRequestUserId = gameUser.id;
-    res.on('finish', () => {
-      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
-    });
-    res.on('close', () => {
-      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
-    });
     return next();
   } catch (e) {
     if (e.message === 'STORAGE_LOAD_FAILED') {
@@ -1530,6 +1533,7 @@ function publicState(user, { lite = false } = {}) {
     allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
+    profileVersion: user._storageVersion || 0,
   };
 }
 
@@ -1558,6 +1562,7 @@ function addHeroToUser(user, template) {
     rarity:     template.rarity || 'common',
     stars:      1,
     level:      1,
+    exp:        0,
     hp:         1000,
     healAt:     0,
     image:      HERO_PORTRAIT_BY_ID[template.id] || `/images/heroes/${template.id}.png`,
@@ -1613,7 +1618,7 @@ app.post('/api/init', async (req, res) => {
 
   let user;
   try {
-    user = await findUser(userId);
+    user = await findUser(userId, { fresh: true });
   } catch (e) {
     if (e.message === 'STORAGE_LOAD_FAILED') {
       return res.status(503).json({
@@ -1996,9 +2001,34 @@ app.post('/api/hero/levelup', (req, res) => {
   });
   if (!charge.ok) return res.status(400).json({ error: charge.error });
 
+  const oldLevel = hero.level;
   hero.level += 1;
   questProgress(user, 'heroLevelUps');
-  saveDataToDisk();
+  const savePromise = saveDataToDisk(user.id);
+  savePromise.then((result) => {
+    console.info('[hero-persistence]', JSON.stringify({
+      userId: user.id,
+      heroId: hero.uid,
+      oldLevel,
+      newLevel: hero.level,
+      saveSuccess: !!result?.ok,
+      loadedLevel: hero.level,
+      profileVersion: user._storageVersion || 0,
+      storageMode: storage.getStorageMode(),
+      updatedAt: user.updatedAt || user._savedAt || null,
+    }));
+  }).catch((error) => {
+    console.warn('[hero-persistence]', JSON.stringify({
+      userId: user.id,
+      heroId: hero.uid,
+      oldLevel,
+      newLevel: hero.level,
+      saveSuccess: false,
+      profileVersion: user._storageVersion || 0,
+      storageMode: storage.getStorageMode(),
+      errorCode: error.code || 'SAVE_FAILED',
+    }));
+  });
   res.json({ user: publicState(user) });
 });
 
