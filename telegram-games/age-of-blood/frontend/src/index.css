@@ -9742,6 +9742,10 @@ html, body, #root {
 
 /* Desktop hub: one centered three-column composition. Mobile rules remain independent above. */
 @media (min-width: 1024px) {
+  .castle-hub__bg-img {
+    display: none;
+  }
+
   .castle-hub__layout {
     --hub-side: clamp(230px, 18vw, 300px);
     --hub-gap: clamp(18px, 2vw, 34px);
