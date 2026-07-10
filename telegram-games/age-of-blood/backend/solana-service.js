@@ -8,6 +8,7 @@ const {
   createAssociatedTokenAccountInstruction,
   createTransferInstruction,
   getAccount,
+  getMint,
   TOKEN_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
 } = require('@solana/spl-token');
@@ -204,6 +205,14 @@ async function transferTokensToWallet(walletAddress, uiAmount) {
       mint, recipient, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID,
     );
 
+    const treasuryAccount = await getAccount(connection, treasuryAta, 'confirmed', TOKEN_PROGRAM_ID);
+    if (treasuryAccount.amount < amountRaw) {
+      return {
+        ok: false,
+        error: `Treasury token balance is insufficient (${rawToUiAmount(treasuryAccount.amount, cfg.tokenDecimals)} ${cfg.tokenSymbol})`,
+      };
+    }
+
     const tx = new Transaction();
     const recipientAtaInfo = await connection.getAccountInfo(recipientAta);
     if (!recipientAtaInfo) {
@@ -234,7 +243,13 @@ async function transferTokensToWallet(walletAddress, uiAmount) {
       commitment: 'confirmed',
     });
 
-    return { ok: true, signature, amount: String(uiAmount), amountRaw: amountRaw.toString() };
+    return {
+      ok: true,
+      signature,
+      amount: String(uiAmount),
+      amountRaw: amountRaw.toString(),
+      recipientAta: recipientAta.toBase58(),
+    };
   } catch (e) {
     console.error('SPL transfer failed:', e.message);
     return { ok: false, error: e.message };
@@ -258,49 +273,72 @@ function buildWalletAuthMessage({ userId, nonce, network }) {
 async function getTreasuryStatus() {
   const cfg = getSolanaConfig();
   if (!cfg.enabled) {
-    return { ok: false, configured: false, error: 'Token not configured' };
+    return { ok: false, configured: false, mintReady: false, error: 'Token not configured' };
   }
 
-  const treasury = getTreasuryKeypair();
-  if (!treasury) {
-    return {
-      ok: false,
-      configured: true,
-      payoutsEnabled: false,
-      error: 'Treasury key not configured',
-      network: cfg.network,
-      tokenMint: cfg.tokenMint,
-    };
-  }
-
+  let mintReady = false;
   try {
     const connection = getConnection();
     const mint = new PublicKey(cfg.tokenMint);
+    const mintAccount = await getMint(connection, mint, 'confirmed', TOKEN_PROGRAM_ID);
+    mintReady = true;
+    if (mintAccount.decimals !== cfg.tokenDecimals) {
+      return {
+        ok: false,
+        configured: true,
+        mintReady: true,
+        mintDecimals: mintAccount.decimals,
+        error: `Configured decimals (${cfg.tokenDecimals}) do not match mint decimals (${mintAccount.decimals})`,
+        network: cfg.network,
+        tokenMint: cfg.tokenMint,
+      };
+    }
+    const treasury = getTreasuryKeypair();
+    if (!treasury) {
+      return {
+        ok: false,
+        configured: true,
+        payoutsEnabled: false,
+        mintReady: true,
+        mintDecimals: mintAccount.decimals,
+        error: 'Treasury key not configured or invalid',
+        network: cfg.network,
+        tokenMint: cfg.tokenMint,
+      };
+    }
+
     const treasuryAta = await getAssociatedTokenAddress(
       mint, treasury.publicKey, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID,
     );
 
     let tokenBalance = '0';
     let tokenBalanceRaw = '0';
+    let treasuryAtaReady = false;
     try {
       const account = await getAccount(connection, treasuryAta, 'confirmed', TOKEN_PROGRAM_ID);
       tokenBalance = rawToUiAmount(account.amount, cfg.tokenDecimals);
       tokenBalanceRaw = account.amount.toString();
+      treasuryAtaReady = true;
     } catch { /* empty ATA */ }
 
     const solLamports = await connection.getBalance(treasury.publicKey, 'confirmed');
     const solBalance = (solLamports / 1e9).toFixed(4);
+    const ready = treasuryAtaReady && BigInt(tokenBalanceRaw) > 0n && solLamports > 0;
 
     return {
       ok: true,
+      ready,
       configured: true,
       payoutsEnabled: cfg.payoutsEnabled,
+      mintReady: true,
+      mintDecimals: mintAccount.decimals,
       network: cfg.network,
       isMainnet: cfg.isMainnet,
       tokenMint: cfg.tokenMint,
       tokenSymbol: cfg.tokenSymbol,
       treasuryAddress: treasury.publicKey.toBase58(),
       treasuryAta: treasuryAta.toBase58(),
+      treasuryAtaReady,
       tokenBalance,
       tokenBalanceRaw,
       solBalance,
@@ -308,7 +346,14 @@ async function getTreasuryStatus() {
       tokenLow: BigInt(tokenBalanceRaw || '0') < BigInt(10) ** BigInt(cfg.tokenDecimals),
     };
   } catch (e) {
-    return { ok: false, configured: true, error: e.message, network: cfg.network };
+    return {
+      ok: false,
+      configured: true,
+      mintReady,
+      error: e.message,
+      network: cfg.network,
+      tokenMint: cfg.tokenMint,
+    };
   }
 }
 

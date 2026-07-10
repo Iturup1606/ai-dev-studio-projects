@@ -75,14 +75,16 @@ function registerSolanaRoutes(app, deps) {
           symbol: cfg.tokenSymbol,
           decimals: cfg.tokenDecimals,
           runtimeReady: true,
+          mintReady: false,
           treasuryReady: false,
+          treasuryTokenBalance: '0',
           error: 'SOLANA_TOKEN_MINT не задан на сервере',
           hint: 'Локально: скопируйте .env.example в backend/.env и перезапустите backend',
         });
       }
 
       const treasury = await getTreasuryStatus();
-      const treasuryReady = !!(treasury.ok && cfg.payoutsEnabled);
+      const treasuryReady = !!(treasury.ok && treasury.ready && cfg.payoutsEnabled);
       const payload = {
         ok: cfg.enabled,
         configured: true,
@@ -94,7 +96,9 @@ function registerSolanaRoutes(app, deps) {
         symbol: cfg.tokenSymbol,
         tokenName: cfg.tokenName,
         decimals: cfg.tokenDecimals,
+        mintReady: !!treasury.mintReady,
         treasuryReady,
+        treasuryTokenBalance: treasury.tokenBalance || '0',
         treasuryBalance: treasury.tokenBalance || '0',
         solBalance: treasury.solBalance || '0',
       };
@@ -112,7 +116,9 @@ function registerSolanaRoutes(app, deps) {
         tokenMint: process.env.SOLANA_TOKEN_MINT || null,
         symbol: process.env.SOLANA_TOKEN_SYMBOL || 'BLOOD',
         decimals: parseInt(process.env.SOLANA_TOKEN_DECIMALS || '9', 10),
+        mintReady: false,
         treasuryReady: false,
+        treasuryTokenBalance: '0',
         treasuryBalance: '0',
         solBalance: '0',
         error: e.message,
@@ -273,6 +279,7 @@ function registerSolanaRoutes(app, deps) {
     if (!walletAddress) return res.status(400).json({ error: 'wallet required' });
     if (!isValidSolanaAddress(walletAddress)) return res.status(400).json({ error: 'Invalid wallet address' });
 
+    let linkedUser = null;
     if (userId) {
       const user = getUser(userId, res);
       if (!user) return undefined;
@@ -283,9 +290,16 @@ function registerSolanaRoutes(app, deps) {
       if (sol.walletAddress !== walletAddress) {
         return res.status(403).json({ error: 'Wallet mismatch for authenticated user' });
       }
+      linkedUser = user;
     }
 
     const bal = await fetchTokenBalance(walletAddress);
+    if (bal.ok && linkedUser) {
+      const sol = ensureSolanaUser(linkedUser);
+      sol.tokenBalanceCached = bal.balance;
+      sol.lastTokenSyncAt = Date.now();
+      saveDataToDisk();
+    }
     return res.json({
       ok: !!bal.ok,
       wallet: walletAddress,
@@ -295,6 +309,7 @@ function registerSolanaRoutes(app, deps) {
       tokenSymbol: publicSolanaConfig().tokenSymbol,
       tokenMint: publicSolanaConfig().tokenMint,
       error: bal.ok ? null : bal.error,
+      solana: linkedUser ? publicSolanaState(linkedUser) : undefined,
     });
   });
 

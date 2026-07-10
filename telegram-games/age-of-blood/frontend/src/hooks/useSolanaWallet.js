@@ -124,12 +124,13 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     try {
       const data = await api('/api/token/claim', { userId, rewardId });
       if (data.user && onUserUpdate) onUserUpdate(data.user);
+      await refreshBalance();
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
-  }, [userId, onUserUpdate]);
+  }, [userId, onUserUpdate, refreshBalance]);
 
   const handleDailyClaim = useCallback(async () => {
     setBusy(true);
@@ -139,13 +140,14 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       const data = await api('/api/solana/claim', { userId });
       setClaimStatus(data);
       if (data.user && onUserUpdate) onUserUpdate(data.user);
+      await refreshBalance();
     } catch (e) {
       if (e?.meta) setClaimStatus(e.meta);
       setError(e.message);
     } finally {
       setBusy(false);
     }
-  }, [userId, onUserUpdate]);
+  }, [userId, onUserUpdate, refreshBalance]);
 
   return {
     config,
