@@ -341,6 +341,9 @@ describe('reward event verification', () => {
       towerFloor: 20,
       pveTier: 10,
       lastLoginDay: new Date().toISOString().slice(0, 10),
+      betaAccess: true,
+      walletVerified: true,
+      walletNetwork: 'devnet',
       ...overrides,
     };
     const sol = ensureSolanaUser(user);

@@ -157,6 +157,9 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
+    if (!user.betaAccess) {
+      return res.status(403).json({ error: 'Используйте закрытый пред-бета flow', code: 'BETA_ACCESS_REQUIRED' });
+    }
     if (!isValidSolanaAddress(walletAddress)) {
       return res.status(400).json({ error: 'Invalid Solana wallet address' });
     }
@@ -205,6 +208,10 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
+
+    if (!user.inviteCodeId) {
+      return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'INVITE_REQUIRED' });
+    }
 
     const cfg = publicSolanaConfig();
     if (!cfg.enabled) {
@@ -381,6 +388,12 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
+    if (!user.inviteCodeId) {
+      return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'INVITE_REQUIRED' });
+    }
+    if (!user.betaAccess) {
+      return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'BETA_ACCESS_REQUIRED' });
+    }
     const sol = ensureSolanaUser(user);
     logRewardClaim('attempt', {
       rewardId,
@@ -602,6 +615,12 @@ function registerSolanaRoutes(app, deps) {
     if (!userId) return res.status(400).json({ error: 'userId required' });
     const user = getUser(userId, res);
     if (!user) return undefined;
+    if (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet') {
+      return res.status(403).json({
+        error: 'Требуется одобренный доступ к закрытой пред-бете и подтверждённый Phantom Devnet',
+        code: 'BETA_ACCESS_REQUIRED',
+      });
+    }
     const sol = ensureSolanaUser(user);
     const cfg = getSolanaConfig();
     const cap = Number.isFinite(SOLANA_DAILY_CLAIM_CAP) ? SOLANA_DAILY_CLAIM_CAP : 200;
@@ -729,6 +748,16 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
+
+    if (user.betaAccess && user.walletVerified) {
+      return res.json({
+        ok: true,
+        bindingPreserved: true,
+        message: 'Сессия Phantom отключена. Привязка тестового кошелька сохранена; смена требует подтверждения.',
+        user: publicState(user),
+        solana: publicSolanaState(user),
+      });
+    }
 
     const sol = ensureSolanaUser(user);
     sol.walletAddress = null;

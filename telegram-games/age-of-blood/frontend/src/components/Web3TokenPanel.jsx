@@ -38,12 +38,18 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     claimingRewardId,
     connectingProviderId,
     refreshingBalance,
+    betaAccess,
+    inviteVerified,
+    inviteCode,
+    setInviteCode,
+    verifyingInvite,
     wallet,
     connected,
     symbol,
     providers,
     walletProviders,
     handleConnect,
+    handleVerifyInvite,
     handleDisconnect,
     handleClaim,
     handleDailyClaim,
@@ -144,6 +150,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </span>
       </p>
 
+      <p className={`web3-panel__beta-state${betaAccess ? ' web3-panel__beta-state--active' : ''}`}>
+        {betaAccess ? 'Закрытая пред-бета активна' : inviteVerified ? 'Код принят: подтвердите Phantom Devnet' : 'Требуется одноразовый invite code'}
+      </p>
+
       <dl className="web3-panel__token-meta">
         <div className="web3-panel__token-row">
           <dt>Network</dt>
@@ -178,7 +188,31 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </p>
       )}
 
-      {!connected ? (
+      {!inviteVerified ? (
+        <div className="web3-panel__invite-gate">
+          <label className="web3-panel__invite-label" htmlFor="beta-invite-code">Код закрытой пред-беты</label>
+          <input
+            id="beta-invite-code"
+            className="web3-panel__invite-input"
+            type="text"
+            value={inviteCode}
+            onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
+            placeholder="AOB-XXXX-XXXX-XXXX"
+            autoComplete="one-time-code"
+            maxLength={21}
+            disabled={verifyingInvite}
+          />
+          <button
+            type="button"
+            className="web3-panel__btn web3-panel__btn--primary"
+            onClick={handleVerifyInvite}
+            disabled={verifyingInvite}
+          >
+            {verifyingInvite ? 'Проверяем код...' : 'Подтвердить код'}
+          </button>
+          <p className="web3-panel__hint">Доступ выдаётся только после ручного одобрения заявки.</p>
+        </div>
+      ) : !connected ? (
         <div className="web3-panel__wallet-btns">
           {providers.length === 0 ? (
             <>

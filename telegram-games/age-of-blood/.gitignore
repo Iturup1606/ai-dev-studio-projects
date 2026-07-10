@@ -14,6 +14,7 @@ backend/.env.local
 .solana-devnet/
 game-data.json
 backend/prereg-data.json
+backend/beta-access-data.json
 
 # Hero art (catalog-aligned WebP is tracked in git for Vercel deploy)
 frontend/public/images/heroes/*

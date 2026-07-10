@@ -210,6 +210,10 @@ function evaluateClaimEligibility(user, rewardId) {
   const def = getRewardDef(rewardId);
   if (!def) return { ok: false, error: 'Неизвестная награда', code: 'UNKNOWN_REWARD' };
 
+  if (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet') {
+    return { ok: false, error: 'Требуется одобренный доступ к закрытой пред-бете', code: 'BETA_ACCESS_REQUIRED' };
+  }
+
   const sol = ensureSolanaUser(user);
   if (!sol.walletAddress || !sol.walletVerifiedAt) {
     return { ok: false, error: 'Подключите и подтвердите Solana-кошелёк', code: 'WALLET_NOT_LINKED' };
@@ -347,8 +351,14 @@ function publicSolanaState(user) {
   const sol = ensureSolanaUser(user);
   const cfg = getSolanaConfig();
   return {
+    betaAccess: !!user.betaAccess,
+    inviteCodeId: user.inviteCodeId || null,
     walletAddress: sol.walletAddress,
-    walletVerified: !!sol.walletVerifiedAt,
+    walletVerified: !!(user.walletVerified && sol.walletVerifiedAt),
+    walletNetwork: user.walletNetwork || 'devnet',
+    approvedAt: user.approvedAt || null,
+    approvedBy: user.approvedBy || null,
+    linkedAt: user.linkedAt || null,
     walletVerifiedAt: sol.walletVerifiedAt,
     tokenBalanceCached: sol.tokenBalanceCached,
     lastTokenSyncAt: sol.lastTokenSyncAt,

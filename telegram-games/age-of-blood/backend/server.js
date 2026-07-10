@@ -119,6 +119,8 @@ const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
 const { ensureSecurityProfile, appendBattleLog, bumpDailyCounter, getDailyCounter } = require('./anti-cheat/security-profile');
 const { registerHealthRoutes } = require('./routes/health');
 const { registerPreregisterRoutes } = require('./routes/preregister');
+const { registerBetaRoutes } = require('./beta-routes');
+const { publicBetaStatus } = require('./beta-access');
 const { registerLeaderboardRoutes } = require('./routes/leaderboard');
 const { registerQuestRoutes } = require('./routes/quests');
 const { registerBuildingRoutes } = require('./routes/buildings');
@@ -558,6 +560,9 @@ function migratePlayerProfile(u) {
   if (!u || typeof u !== 'object') return;
   ensureSecurityProfile(u);
   ensureSolanaUser(u);
+  if (u.betaAccess === undefined) u.betaAccess = false;
+  if (u.walletVerified === undefined) u.walletVerified = false;
+  if (!u.walletNetwork) u.walletNetwork = 'devnet';
   if (u.castleLevel === undefined) u.castleLevel = 1;
   if (!u.research) u.research = {};
   if (!u.territory) u.territory = {};
@@ -1299,6 +1304,7 @@ function touchDailyLogin(user) {
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 app.use(authMiddleware);
 app.use(preloadUserMiddleware);
+registerBetaRoutes(app, { users, saveDataToDisk, publicState });
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 registerAnalyticsRoutes(app);
 
@@ -1515,6 +1521,7 @@ function publicState(user, { lite = false } = {}) {
     dailyShopDeals: getDailyDeals(),
     lord: publicLordState(user),
     mapProgress: user.mapProgress || defaultMapProgress(),
+    ...publicBetaStatus(user),
     solana: publicSolanaState(user),
     arenaRating: user.arenaRating ?? 1000,
     season: publicSeasonState(user),

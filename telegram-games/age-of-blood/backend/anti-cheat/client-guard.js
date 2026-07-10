@@ -15,6 +15,8 @@ const FORBIDDEN_BODY_FIELDS = [
 const ROUTE_FIELD_ALLOWLIST = {
   '/api/wallet/verify-signature': ['walletAddress'],
   '/api/solana/wallet/link': ['walletAddress'],
+  '/api/solana/wallet/challenge': ['walletAddress'],
+  '/api/solana/wallet/verify': ['walletAddress'],
   '/api/rank/claim': [], // tierId only
 };
 
