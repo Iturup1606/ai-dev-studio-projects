@@ -183,6 +183,26 @@
   background: transparent;
 }
 
+.web3-panel__btn--disconnect {
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #ffc2c2;
+  background: rgba(130, 34, 34, 0.2);
+  border-color: rgba(220, 82, 82, 0.45);
+}
+
+.web3-panel__btn--disconnect:hover:not(:disabled) {
+  background: rgba(160, 42, 42, 0.3);
+  border-color: rgba(242, 105, 105, 0.7);
+}
+
+.web3-panel__success {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #79d7a0;
+}
+
 .web3-panel__balance-card {
   display: flex;
   flex-wrap: wrap;

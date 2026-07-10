@@ -16,6 +16,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     busy,
     error,
     claimStatus,
+    walletStatus,
     wallet,
     connected,
     symbol,
@@ -219,8 +220,13 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             >
               Claim {symbol}
             </button>
-            <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={handleDisconnect}>
-              Отвязать
+            <button
+              type="button"
+              className="web3-panel__btn web3-panel__btn--disconnect"
+              disabled={busy}
+              onClick={handleDisconnect}
+            >
+              {busy ? 'Выходим…' : 'Выйти из кошелька'}
             </button>
           </div>
         </div>
@@ -229,6 +235,12 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       {claimStatus?.message && (
         <p className={claimStatus.ok ? 'web3-panel__hint' : 'web3-panel__warn'}>
           {claimStatus.message}
+        </p>
+      )}
+
+      {walletStatus?.message && (
+        <p className={walletStatus.ok ? 'web3-panel__success' : 'web3-panel__error'} role="status">
+          {walletStatus.message}
         </p>
       )}
 

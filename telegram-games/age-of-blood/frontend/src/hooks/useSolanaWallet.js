@@ -4,6 +4,7 @@ import {
   buildWalletLinkMessage,
   connectWallet,
   detectWalletProviders,
+  disconnectWalletProviders,
   signWalletMessage,
   WALLET_PROVIDERS,
 } from '../utils/solanaWallet';
@@ -18,6 +19,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [claimStatus, setClaimStatus] = useState(null);
+  const [walletStatus, setWalletStatus] = useState(null);
   const [providers, setProviders] = useState([]);
 
   const wallet = solana || {};
@@ -76,6 +78,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     if (!config?.enabled) return;
     setBusy(true);
     setError('');
+    setWalletStatus(null);
     try {
       const { provider, publicKey } = await connectWallet(providerId);
       const timestamp = Date.now();
@@ -88,6 +91,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
         timestamp,
       });
       if (verified.user && onUserUpdate) onUserUpdate(verified.user);
+      setWalletStatus({ ok: true, message: 'Кошелёк подключён.' });
     } catch (e) {
       setError(e.message || 'Ошибка подключения кошелька');
     } finally {
@@ -98,9 +102,15 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const handleDisconnect = useCallback(async () => {
     setBusy(true);
     setError('');
+    setWalletStatus(null);
     try {
       const data = await api('/api/wallet/disconnect', { userId });
+      await disconnectWalletProviders();
       if (data.user && onUserUpdate) onUserUpdate(data.user);
+      setWalletStatus({
+        ok: true,
+        message: 'Вы вышли из кошелька. Теперь можно подключить другой аккаунт.',
+      });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -146,6 +156,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     setError,
     providers,
     claimStatus,
+    walletStatus,
     wallet,
     connected,
     symbol,

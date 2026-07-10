@@ -41,6 +41,19 @@ export async function connectWallet(providerId = 'phantom') {
   return { provider, providerId, publicKey: pubkey };
 }
 
+/** Disconnect browser wallet sessions so another account can be selected. */
+export async function disconnectWalletProviders() {
+  const activeProviders = WALLET_PROVIDERS
+    .map((walletProvider) => getProviderWindow(walletProvider.id))
+    .filter(Boolean);
+
+  await Promise.allSettled(
+    activeProviders.map((provider) => (
+      typeof provider.disconnect === 'function' ? provider.disconnect() : Promise.resolve()
+    )),
+  );
+}
+
 /**
  * Sign UTF-8 message; returns base58 signature for backend verification.
  */
