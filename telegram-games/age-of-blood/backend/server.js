@@ -1297,9 +1297,9 @@ function touchDailyLogin(user) {
 //  Anti-cheat middleware + Solana routes (до всех защищённых handlers)
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
-registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 app.use(authMiddleware);
 app.use(preloadUserMiddleware);
+registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 registerAnalyticsRoutes(app);
 
 registerQuestRoutes(app, {
