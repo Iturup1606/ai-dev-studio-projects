@@ -1900,7 +1900,8 @@ app.get('/api/user/:userId', async (req, res) => {
   }
   ensureStarterHeroes(user, starterHeroDeps());
   applyPassiveIncome(user);
-  saveDataToDisk();
+  // This endpoint is polled frequently. Persisting from a read causes KV lock
+  // contention with battle previews; passive income is replayed on mutation.
   res.json({ user: publicState(user, { lite: true }) });
 });
 

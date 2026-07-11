@@ -38,16 +38,24 @@ export async function api(path, body, opts = {}) {
   if (session) headers.Authorization = `Bearer ${session}`;
 
   let res;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
   try {
     res = await fetch(`${API_URL}${endpoint}`, {
       method: body ? 'POST' : 'GET',
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      signal: controller?.signal,
     });
-  } catch {
+  } catch (e) {
+    if (e?.name === 'AbortError') {
+      throw new Error('Сервер слишком долго отвечает. Попробуйте ещё раз.');
+    }
     throw new Error(import.meta.env.PROD
       ? 'Нет соединения с сервером — проверьте интернет и попробуйте ещё раз'
       : 'Backend недоступен — запустите его: cd backend && node server.js');
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 
   const raw = await res.text();

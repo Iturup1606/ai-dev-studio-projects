@@ -356,6 +356,8 @@ export default function BattleTab({
   const setBattleMode = onBattleModeChange;
   const [focusTarget, setFocusTarget] = useState(null);
   const [pvePreview, setPvePreview] = useState(null);
+  const [pvePreviewError, setPvePreviewError] = useState('');
+  const [pvePreviewRetry, setPvePreviewRetry] = useState(0);
   const [pvpPreview, setPvpPreview] = useState(null);
   const passedFloor = pveTier || 0;
   const maxUnlocked = passedFloor + 1;
@@ -373,10 +375,15 @@ export default function BattleTab({
 
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
+    setPvePreview(null);
+    setPvePreviewError('');
     api('/api/battle/pve-preview', { userId, floor: selectedFloor })
-      .then(setPvePreview)
-      .catch(() => setPvePreview(null));
-  }, [userId, battleResult, wavesResult, battleMode, selectedFloor]);
+      .then((preview) => setPvePreview(preview))
+      .catch((error) => {
+        setPvePreview(null);
+        setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
+      });
+  }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry]);
 
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
@@ -534,7 +541,18 @@ export default function BattleTab({
                       >
                         {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
                       </GameButton>
-                      <DisabledCtaHint reason={pveFightHint} />
+                      <DisabledCtaHint reason={pvePreviewError || pveFightHint} />
+                      {pvePreviewError && (
+                        <GameButton
+                          type="button"
+                          className="btn btn-ghost"
+                          style={{ marginTop: 8 }}
+                          disabled={fightBusy}
+                          onClick={() => setPvePreviewRetry((value) => value + 1)}
+                        >
+                          Повторить загрузку
+                        </GameButton>
+                      )}
                     </div>
                     <GameButton
                       type="button"
@@ -776,18 +794,26 @@ export function TowerTab({
   const [selectedFloor, setSelectedFloor] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
   const [floorPreview, setFloorPreview] = useState(null);
+  const [floorPreviewError, setFloorPreviewError] = useState('');
+  const [floorPreviewRetry, setFloorPreviewRetry] = useState(0);
   const [towerRetryBusy, setTowerRetryBusy] = useState(false);
   const selectedHeroes = battleTeam || [];
 
   useEffect(() => {
     if (!userId || !selectedFloor || towerResult) {
       setFloorPreview(null);
+      setFloorPreviewError('');
       return;
     }
+    setFloorPreview(null);
+    setFloorPreviewError('');
     api('/api/battle/pve-preview', { userId, floor: selectedFloor, mode: 'tower' })
-      .then(setFloorPreview)
-      .catch(() => setFloorPreview(null));
-  }, [userId, selectedFloor, towerResult]);
+      .then((preview) => setFloorPreview(preview))
+      .catch((error) => {
+        setFloorPreview(null);
+        setFloorPreviewError(error?.message || 'Не удалось загрузить этаж.');
+      });
+  }, [userId, selectedFloor, towerResult, floorPreviewRetry]);
 
   const enemyPreview = floorPreview?.enemies || [];
 
@@ -956,7 +982,18 @@ export function TowerTab({
                 >
                   ⚔️ Сразиться
                 </GameButton>
-                <DisabledCtaHint reason={fightError ? null : towerFightHint} />
+                <DisabledCtaHint reason={fightError ? null : (floorPreviewError || towerFightHint)} />
+                {floorPreviewError && !fightError && (
+                  <GameButton
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ marginTop: 8 }}
+                    disabled={fightBusy}
+                    onClick={() => setFloorPreviewRetry((value) => value + 1)}
+                  >
+                    Повторить загрузку
+                  </GameButton>
+                )}
               </div>
             </div>,
             document.body,
