@@ -1,6 +1,7 @@
 import { uiAsset, buildingAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { HEROES_CATALOG, normalizeHeroRarity } from '../data/heroesCatalog';
+import VISUAL_CATALOG from '../data/visual-catalog.json';
 
 export const CASTLE_ROOMS = [
   { key: 'upgrades', label: 'Улучшения', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
@@ -37,6 +38,9 @@ const RES_ICON_PATHS = {
   heroDust: uiAsset('/images/ui/res/res-hero-dust.webp'),
   bloodRubies: uiAsset('/images/ui/res/res-blood-ruby.webp'),
 };
+for (const [id, entry] of Object.entries(VISUAL_CATALOG.resources || {})) {
+  if (entry.iconPath) RES_ICON_PATHS[id] = uiAsset(entry.iconPath);
+}
 export { RES_ICON_PATHS };
 
 export const UI_ICON_PATHS = {

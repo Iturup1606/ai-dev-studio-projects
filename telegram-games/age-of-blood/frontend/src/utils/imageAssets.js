@@ -71,11 +71,15 @@ export function heroStanceWebp(templateId) {
 }
 
 export function monsterStanceWebp(id) {
-  return assetUrl(`/images/monsters/stance/${id}.webp`);
+  const pngIds = new Set(['infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast', 'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw']);
+  const ext = pngIds.has(id) ? 'png' : 'webp';
+  const folder = 'stance';
+  return assetUrl(`/images/monsters/${folder}/${id}.${ext}`);
 }
 
 export function monsterBossWebp(id) {
-  return assetUrl(`/images/monsters/battle-stance/${id}.webp`);
+  const pngIds = new Set(['infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast', 'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw']);
+  return assetUrl(`/images/monsters/battle-stance/${id}.${pngIds.has(id) ? 'png' : 'webp'}`);
 }
 
 /** Equipment icon — WebP in /images/equipment/{id}.webp */

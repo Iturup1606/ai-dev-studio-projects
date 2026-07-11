@@ -4,7 +4,7 @@
  */
 
 /** Bump when monster PNGs are regenerated (cache bust). */
-const MONSTER_ART_VER = '5';
+const MONSTER_ART_VER = '6';
 
 const DEFAULT_MONSTER_SKILLS = [
   { slot: 1, icon: '🗡️', name: 'Дикий Удар', unlockLevel: 1 },
@@ -356,7 +356,7 @@ function pveMonsterSkills(id) {
 function pveMonsterStanceImage(index, difficulty = 0) {
   const id = pveMonsterId(index, difficulty);
   const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
-  const folder = MONSTER_PNG_ART.has(id) ? 'battle-stance' : 'stance';
+  const folder = 'stance';
   return `/images/monsters/${folder}/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
 

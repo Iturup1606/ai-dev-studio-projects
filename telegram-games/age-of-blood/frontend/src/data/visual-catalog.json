@@ -1,0 +1,51 @@
+{
+  "resources": {
+    "gold": { "name": "Gold", "rarity": "common", "iconPath": "/images/ui/res/res-gold.webp", "sources": ["castle", "quests", "battles"], "uses": ["upgrades", "shop", "crafting"] },
+    "wood": { "name": "Wood", "rarity": "common", "iconPath": "/images/ui/res/res-wood.webp", "sources": ["territories", "quests"], "uses": ["castle", "crafting"] },
+    "stone": { "name": "Stone", "rarity": "common", "iconPath": "/images/ui/res/res-stone.webp", "sources": ["territories", "quests"], "uses": ["castle", "crafting"] },
+    "iron": { "name": "Ore", "rarity": "common", "iconPath": "/images/ui/res/res-iron.webp", "sources": ["territories", "battles"], "uses": ["crafting", "equipment"] },
+    "crystals": { "name": "Crystals", "rarity": "rare", "iconPath": "/images/ui/res/res-crystal.webp", "sources": ["chests", "events", "shop"], "uses": ["summoning", "upgrades", "shop"] },
+    "summonCards": { "name": "Summon Cards", "rarity": "rare", "iconPath": "/images/ui/res/res-summon-card.webp", "sources": ["events", "shop"], "uses": ["summoning"] },
+    "heroDust": { "name": "Hero Dust", "rarity": "rare", "iconPath": "/images/ui/res/res-hero-dust.webp", "sources": ["heroes", "chests"], "uses": ["hero upgrades"] },
+    "bloodRubies": { "name": "Blood Rubies", "rarity": "epic", "iconPath": "/images/ui/res/res-blood-ruby.webp", "sources": ["chests", "achievements"], "uses": ["talents", "special shop"] },
+    "BLOOD": { "name": "BLOOD", "rarity": "mythic", "iconPath": "/images/ui/res/res-blood-ruby.webp", "sources": ["devnet claim", "token rewards"], "uses": ["Web3 rewards"] }
+  },
+  "materials": {
+    "iron_ore": { "name": "Iron Ore", "rarity": "common", "iconPath": "/images/materials/iron_ore.webp", "sources": ["battles", "chests"], "uses": ["crafting"] },
+    "wood_mat": { "name": "Craft Wood", "rarity": "common", "iconPath": "/images/materials/wood_mat.webp", "sources": ["battles", "chests"], "uses": ["crafting"] },
+    "stone_dust": { "name": "Stone Dust", "rarity": "common", "iconPath": "/images/materials/stone_dust.webp", "sources": ["battles", "crafting conversion"], "uses": ["crafting"] },
+    "beast_leather": { "name": "Beast Leather", "rarity": "common", "iconPath": "/images/materials/beast_leather.webp", "sources": ["monsters", "chests"], "uses": ["crafting"] },
+    "silver_shard": { "name": "Silver Shard", "rarity": "rare", "iconPath": "/images/materials/silver_shard.webp", "sources": ["rare chests", "bosses"], "uses": ["crafting"] },
+    "blood_crystal": { "name": "Blood Crystal", "rarity": "rare", "iconPath": "/images/materials/blood_crystal.webp", "sources": ["rare chests", "bosses"], "uses": ["crafting"] },
+    "rune_shard": { "name": "Rune Shard", "rarity": "rare", "iconPath": "/images/materials/rune_shard.webp", "sources": ["tower", "events"], "uses": ["crafting"] },
+    "magic_essence": { "name": "Magic Essence", "rarity": "rare", "iconPath": "/images/materials/magic_essence.webp", "sources": ["tower", "events"], "uses": ["crafting"] },
+    "boss_heart": { "name": "Boss Heart", "rarity": "epic", "iconPath": "/images/materials/boss_heart.webp", "sources": ["bosses"], "uses": ["crafting", "talents"] },
+    "ancient_seal": { "name": "Ancient Seal", "rarity": "epic", "iconPath": "/images/materials/ancient_seal.webp", "sources": ["bosses", "tower"], "uses": ["crafting"] },
+    "dragon_shard": { "name": "Dragon Shard", "rarity": "epic", "iconPath": "/images/materials/dragon_shard.webp", "sources": ["bosses"], "uses": ["crafting"] },
+    "dark_relic": { "name": "Dark Relic", "rarity": "epic", "iconPath": "/images/materials/dark_relic.webp", "sources": ["bosses", "tower"], "uses": ["crafting"] }
+  },
+  "shopItems": {
+    "wood_pack": { "name": "Wood Bundle", "imagePath": "/images/materials/wood_mat.webp", "status": "test" },
+    "stone_pack": { "name": "Stone Cache", "imagePath": "/images/materials/stone_dust.webp", "status": "test" },
+    "iron_pack": { "name": "Iron Cache", "imagePath": "/images/materials/iron_ore.webp", "status": "test" },
+    "resource_box": { "name": "Resource Box", "imagePath": "/images/ui/chest/chest-wood.webp", "status": "test" },
+    "material_starter": { "name": "Material Starter", "imagePath": "/images/materials/magic_essence.webp", "status": "test" },
+    "hero_shards": { "name": "Summon Card", "imagePath": "/images/ui/res/res-summon-card.webp", "status": "test" },
+    "xp_boost": { "name": "Lord XP Scroll", "imagePath": "/images/ui/res/res-hero-dust.webp", "status": "test" }
+  },
+  "monsters": {
+    "infernal_rift_demon": { "name": "Infernal Rift Demon", "rarity": "epic", "role": "attacker", "biome": "rift", "portrait": "/images/monsters/stance/infernal_rift_demon.png", "battleSprite": "/images/monsters/battle-stance/infernal_rift_demon.png" },
+    "shadow_wolf": { "name": "Shadow Wolf", "rarity": "rare", "role": "assassin", "biome": "nightwood", "portrait": "/images/monsters/stance/shadow_wolf.png", "battleSprite": "/images/monsters/battle-stance/shadow_wolf.png" },
+    "bloodwing_spider": { "name": "Bloodwing Spider", "rarity": "rare", "role": "assassin", "biome": "bloodmarsh", "portrait": "/images/monsters/stance/bloodwing_spider.png", "battleSprite": "/images/monsters/battle-stance/bloodwing_spider.png" },
+    "blood_beast": { "name": "Blood Beast", "rarity": "epic", "role": "tank", "biome": "bloodmarsh", "portrait": "/images/monsters/stance/blood_beast.png", "battleSprite": "/images/monsters/battle-stance/blood_beast.png" },
+    "mire_hydra": { "name": "Mire Hydra", "rarity": "legendary", "role": "tank", "biome": "bloodmarsh", "portrait": "/images/monsters/stance/mire_hydra.png", "battleSprite": "/images/monsters/battle-stance/mire_hydra.png" },
+    "bone_scorpion": { "name": "Bone Scorpion", "rarity": "rare", "role": "attacker", "biome": "bonefield", "portrait": "/images/monsters/stance/bone_scorpion.png", "battleSprite": "/images/monsters/battle-stance/bone_scorpion.png" },
+    "void_jelly": { "name": "Void Jelly", "rarity": "epic", "role": "mage", "biome": "void", "portrait": "/images/monsters/stance/void_jelly.png", "battleSprite": "/images/monsters/battle-stance/void_jelly.png" },
+    "cavern_maw": { "name": "Cavern Maw", "rarity": "legendary", "role": "tank", "biome": "cavern", "portrait": "/images/monsters/stance/cavern_maw.png", "battleSprite": "/images/monsters/battle-stance/cavern_maw.png" }
+  },
+  "bossFloors": {
+    "10": "/images/monsters/battle-stance/boss_swamp_hydra.webp",
+    "20": "/images/monsters/battle-stance/boss_sand_colossus.webp",
+    "30": "/images/monsters/battle-stance/boss_frost_lich.webp"
+  }
+}

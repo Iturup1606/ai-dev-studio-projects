@@ -89,7 +89,7 @@ function portraitForName(name, heroesCatalog, heroAssets) {
   return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
-const MONSTER_BATTLE_ART_VERSION = '5';
+const MONSTER_BATTLE_ART_VERSION = '6';
 const MONSTER_PNG_IDS = new Set([
   'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
   'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
