@@ -236,6 +236,7 @@ function BattleUnit({
           {image ? (
             <BattleSprite
               src={image}
+              alt={name}
               flip={flipSprite}
               isStance={image.includes('/battle-stance/')}
               isMonster={image.includes('/monsters/')}
