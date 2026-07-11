@@ -203,9 +203,61 @@ const MONSTER_DEFS = {
       { slot: 4, icon: '🌨️', name: 'Вьюга Клыков', unlockLevel: 40 },
     ],
   },
+  infernal_rift_demon: { name: 'Infernal Rift Demon', skills: [
+    { slot: 1, icon: '🔥', name: 'Ember Claw', unlockLevel: 1 },
+    { slot: 2, icon: '💥', name: 'Rift Roar', unlockLevel: 1 },
+    { slot: 3, icon: '🌋', name: 'Molten Hide', unlockLevel: 20 },
+    { slot: 4, icon: '☄️', name: 'Infernal Collapse', unlockLevel: 30 },
+  ] },
+  shadow_wolf: { name: 'Shadow Wolf', skills: [
+    { slot: 1, icon: '🐺', name: 'Spectral Bite', unlockLevel: 1 },
+    { slot: 2, icon: '🌑', name: 'Night Pounce', unlockLevel: 1 },
+    { slot: 3, icon: '💨', name: 'Umbral Dash', unlockLevel: 20 },
+    { slot: 4, icon: '🌀', name: 'Pack of Echoes', unlockLevel: 30 },
+  ] },
+  bloodwing_spider: { name: 'Bloodwing Spider', skills: [
+    { slot: 1, icon: '🕷️', name: 'Crimson Fang', unlockLevel: 1 },
+    { slot: 2, icon: '🕸️', name: 'Binding Web', unlockLevel: 1 },
+    { slot: 3, icon: '🩸', name: 'Hemorrhage Venom', unlockLevel: 20 },
+    { slot: 4, icon: '☠️', name: 'Broodfall', unlockLevel: 30 },
+  ] },
+  blood_beast: { name: 'Blood Beast', skills: [
+    { slot: 1, icon: '🐾', name: 'Rending Claws', unlockLevel: 1 },
+    { slot: 2, icon: '🩸', name: 'Blood Howl', unlockLevel: 1 },
+    { slot: 3, icon: '🛡️', name: 'Crimson Carapace', unlockLevel: 20 },
+    { slot: 4, icon: '💥', name: 'Abyssal Maul', unlockLevel: 30 },
+  ] },
+  mire_hydra: { name: 'Mire Hydra', skills: [
+    { slot: 1, icon: '🐍', name: 'Threefold Bite', unlockLevel: 1 },
+    { slot: 2, icon: '☣️', name: 'Toxic Spit', unlockLevel: 1 },
+    { slot: 3, icon: '🌫️', name: 'Mire Coil', unlockLevel: 20 },
+    { slot: 4, icon: '🌊', name: 'Hydra Surge', unlockLevel: 30 },
+  ] },
+  bone_scorpion: { name: 'Bone Scorpion', skills: [
+    { slot: 1, icon: '🦂', name: 'Razor Pincer', unlockLevel: 1 },
+    { slot: 2, icon: '☠️', name: 'Bone Venom', unlockLevel: 1 },
+    { slot: 3, icon: '🦴', name: 'Ossified Shell', unlockLevel: 20 },
+    { slot: 4, icon: '⚔️', name: 'Execution Sting', unlockLevel: 30 },
+  ] },
+  void_jelly: { name: 'Void Jelly', skills: [
+    { slot: 1, icon: '🌀', name: 'Abyssal Pulse', unlockLevel: 1 },
+    { slot: 2, icon: '🔮', name: 'Void Tendrils', unlockLevel: 1 },
+    { slot: 3, icon: '✨', name: 'Shatterfield', unlockLevel: 20 },
+    { slot: 4, icon: '🌌', name: 'Event Horizon', unlockLevel: 30 },
+  ] },
+  cavern_maw: { name: 'Cavern Maw', skills: [
+    { slot: 1, icon: '🦷', name: 'Maw Crush', unlockLevel: 1 },
+    { slot: 2, icon: '🪨', name: 'Burrow Shock', unlockLevel: 1 },
+    { slot: 3, icon: '🌋', name: 'Deep Tremor', unlockLevel: 20 },
+    { slot: 4, icon: '💥', name: 'Cavern Collapse', unlockLevel: 30 },
+  ] },
 };
 
 const PVE_MONSTER_STANCES = Object.keys(MONSTER_DEFS);
+const MONSTER_PNG_ART = new Set([
+  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+]);
 
 /** Per-monster combat modifiers applied when scaling PvE enemies. */
 const MONSTER_TYPE_MODS = {
@@ -255,12 +307,15 @@ function pveMonsterSkills(id) {
 
 function pveMonsterStanceImage(index, difficulty = 0) {
   const id = pveMonsterId(index, difficulty);
-  return `/images/monsters/stance/${id}.webp?v=${MONSTER_ART_VER}`;
+  const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
+  const folder = MONSTER_PNG_ART.has(id) ? 'battle-stance' : 'stance';
+  return `/images/monsters/${folder}/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
 
 function pveMonsterBattleImage(index, difficulty = 0) {
   const id = pveMonsterId(index, difficulty);
-  return `/images/monsters/battle-stance/${id}.webp?v=${MONSTER_ART_VER}`;
+  const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
+  return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
 
 function bossStanceImage(templateId) {
