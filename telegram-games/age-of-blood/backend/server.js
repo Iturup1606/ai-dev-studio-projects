@@ -139,7 +139,7 @@ const { registerAllianceRoutes } = require('./routes/alliance');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
-const { persistMiddleware, enqueueSave } = require('./request-persist');
+const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
 const { ensureGuestSecret, verifyGuestInitAccess, isValidGuestUserId } = require('./guest-auth');
 const { initMonitoring, monitoringMiddleware, registerAnalyticsRoutes } = require('./monitoring');
@@ -739,17 +739,16 @@ function ensureDataLoaded() {
   return loadPromise;
 }
 
-let _activeRequestUserId = null;
-
 function saveDataToDisk(...explicitUserIds) {
   const ids = explicitUserIds.filter(Boolean);
+  const requestUserId = getRequestUserId();
   let usersPayload;
   if (ids.length > 0) {
     usersPayload = Object.fromEntries(
       [...new Set(ids)].filter((id) => users[id]).map((id) => [id, users[id]]),
     );
-  } else if (_activeRequestUserId && users[_activeRequestUserId]) {
-    usersPayload = { [_activeRequestUserId]: users[_activeRequestUserId] };
+  } else if (requestUserId && users[requestUserId]) {
+    usersPayload = { [requestUserId]: users[requestUserId] };
   } else {
     usersPayload = users;
   }
@@ -786,9 +785,9 @@ async function flushPendingSave() {
 }
 
 /** Повторная загрузка из KV/файла, если игрок не в памяти. */
-async function findUser(userId) {
+async function findUser(userId, { fresh = false } = {}) {
   if (!userId) return null;
-  if (users[userId]) return users[userId];
+  if (users[userId] && !(fresh && storage.useKv)) return users[userId];
 
   if (storage.useKv) {
     try {
@@ -852,7 +851,7 @@ async function getOrCreateUser(userId, profile = {}) {
 async function preloadUserMiddleware(req, res, next) {
   const path = req.path || req.url?.split('?')[0] || '';
   if (!path.startsWith('/api/')) return next();
-  if (path === '/api/init' || path === '/api/health' || path === '/health') return next();
+  if (path === '/api/health' || path === '/health') return next();
   if (path.startsWith('/api/solana/config') || path.startsWith('/api/solana/health')) return next();
   if (path === '/api/equipment/catalog') return next();
   if (path.startsWith('/api/admin/')) return next();
@@ -865,13 +864,31 @@ async function preloadUserMiddleware(req, res, next) {
   if (!uid) return next();
 
   try {
-    let gameUser = await findUser(uid);
+    const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if (mutating && storage.useKv) {
+      const lockToken = require('crypto').randomUUID();
+      const lock = await storage.acquireUserLock(uid, lockToken);
+      if (!lock.ok) {
+        return res.status(409).json({
+          error: 'The previous action is still saving. Please retry in a moment.',
+          code: 'USER_BUSY',
+        });
+      }
+      enqueueSaveFinalizer(() => storage.releaseUserLock(uid, lockToken));
+    }
+
+    if (path === '/api/init') {
+      setRequestUserId(uid);
+      return next();
+    }
+    let gameUser = await findUser(uid, { fresh: mutating });
     if (!gameUser && (req.authenticatedUserId || isGuestUserId(uid))) {
       gameUser = ensureUser(uid, {});
       ensureStarterHeroes(gameUser, starterHeroDeps());
       saveDataToDisk();
     }
     if (gameUser) {
+      setRequestUserId(gameUser.id);
       ensureActiveHero(gameUser);
       ensureBattleTeam(gameUser);
     }
@@ -883,13 +900,6 @@ async function preloadUserMiddleware(req, res, next) {
       });
     }
     req.gameUser = gameUser;
-    _activeRequestUserId = gameUser.id;
-    res.on('finish', () => {
-      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
-    });
-    res.on('close', () => {
-      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
-    });
     return next();
   } catch (e) {
     if (e.message === 'STORAGE_LOAD_FAILED') {

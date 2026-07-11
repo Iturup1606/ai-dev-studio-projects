@@ -7,6 +7,7 @@ const path = require('path');
 const IS_VERCEL = !!process.env.VERCEL;
 const GAME_DATA_KEY = 'age-of-blood:game-data';
 const USER_KEY_PREFIX = 'aob:user:';
+const USER_LOCK_PREFIX = 'aob:lock:user:';
 const GUILDS_KEY = 'aob:guilds';
 const SECURITY_KEY = 'aob:security';
 const HEALTH_PING_KEY = 'age-of-blood:health-ping';
@@ -91,6 +92,37 @@ function userVersionKey(userId) {
   return `${USER_KEY_PREFIX}${userId}:ver`;
 }
 
+function userLockKey(userId) {
+  return `${USER_LOCK_PREFIX}${userId}`;
+}
+
+async function acquireUserLock(userId, token, { ttlMs = 30000, waitMs = 5000 } = {}) {
+  if (!useKv || !userId || !token) return { ok: true, mode: 'local' };
+  const redis = getRedis();
+  const deadline = Date.now() + waitMs;
+  do {
+    const result = await redis.set(userLockKey(userId), token, { nx: true, px: ttlMs });
+    if (result === 'OK') return { ok: true, mode: 'kv-lock' };
+    if (Date.now() >= deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, 60 + Math.floor(Math.random() * 40)));
+  } while (Date.now() < deadline);
+  return { ok: false, mode: 'kv-lock', code: 'USER_BUSY' };
+}
+
+async function releaseUserLock(userId, token) {
+  if (!useKv || !userId || !token) return true;
+  const redis = getRedis();
+  const released = await redis.eval(
+    `if redis.call('GET', KEYS[1]) == ARGV[1] then
+       return redis.call('DEL', KEYS[1])
+     end
+     return 0`,
+    [userLockKey(userId)],
+    [token],
+  );
+  return Number(released) === 1;
+}
+
 class StorageConflictError extends Error {
   constructor(userId, expected, actual) {
     super(`Storage conflict for ${userId}: expected v${expected}, got v${actual}`);
@@ -153,7 +185,7 @@ async function loadUser(userId) {
     return user;
   } catch (e) {
     console.error(`⚠️  loadUser ${userId}:`, e.message);
-    return null;
+    throw e;
   }
 }
 
@@ -163,7 +195,8 @@ async function saveUserCas(userId, userData) {
   const redis = getRedis();
   const expected = userData._storageVersion ?? 0;
   const nextVersion = expected + 1;
-  const payload = { ...userData, _storageVersion: nextVersion, _savedAt: Date.now() };
+  const savedAt = Date.now();
+  const payload = { ...userData, _storageVersion: nextVersion, _savedAt: savedAt, updatedAt: savedAt };
   const payloadStr = JSON.stringify(payload);
 
   const saved = await redis.eval(
@@ -183,6 +216,7 @@ return 1`,
   if (Number(saved) === 1) {
     userData._storageVersion = nextVersion;
     userData._savedAt = payload._savedAt;
+    userData.updatedAt = savedAt;
     return { ok: true, mode: 'kv-per-player', version: nextVersion };
   }
 
@@ -362,4 +396,7 @@ module.exports = {
   LOCAL_DATA_FILE,
   userKey,
   userVersionKey,
+  userLockKey,
+  acquireUserLock,
+  releaseUserLock,
 };

@@ -1,46 +1,57 @@
-/**
- * Ожидание сохранения перед res.json + проброс STORAGE_CONFLICT клиенту.
- */
+/** Wait for persistence before res.json and always run request finalizers. */
 const { AsyncLocalStorage } = require('async_hooks');
 
 const requestStore = new AsyncLocalStorage();
 
 function persistMiddleware(req, res, next) {
-  if (!req.path?.startsWith('/api/') && !req.url?.startsWith('/api/')) {
-    return next();
-  }
+  if (!req.path?.startsWith('/api/') && !req.url?.startsWith('/api/')) return next();
 
   req._saveQueue = [];
-  requestStore.run({ req }, () => {
+  req._saveFinalizers = [];
+  requestStore.run({ req, userId: null }, () => {
     const origJson = res.json.bind(res);
     res.json = function jsonWithPersist(body) {
+      let responseBody = body;
+      let responseStatus = null;
+
       Promise.all(req._saveQueue)
-        .then(() => origJson(body))
-        .catch((e) => {
-          if (e?.code === 'STORAGE_CONFLICT') {
-            if (!res.headersSent) res.status(503);
-            return origJson({
-              error: 'Конфликт сохранения — повторите действие',
-              code: 'STORAGE_CONFLICT',
-            });
+        .catch((error) => {
+          responseStatus = 503;
+          if (error?.code === 'STORAGE_CONFLICT') {
+            responseBody = { error: 'Save conflict. Please retry the action.', code: 'STORAGE_CONFLICT' };
+            return;
           }
-          console.error('⚠️  Ошибка сохранения перед ответом:', e.message);
-          if (!res.headersSent) res.status(503);
-          return origJson({
-            error: 'Не удалось сохранить прогресс — повторите действие',
-            code: 'PERSISTENCE_FAILED',
-          });
+          console.error('Save failed before response:', error.message);
+          responseBody = { error: 'Progress could not be saved. Please retry the action.', code: 'PERSISTENCE_FAILED' };
+        })
+        .then(() => Promise.allSettled(req._saveFinalizers.map((finalize) => finalize())))
+        .then(() => {
+          if (responseStatus && !res.headersSent) res.status(responseStatus);
+          return origJson(responseBody);
         });
+      return res;
     };
     next();
   });
 }
 
-function enqueueSave(promise) {
+function setRequestUserId(userId) {
   const store = requestStore.getStore();
-  if (store?.req?._saveQueue && promise) {
-    store.req._saveQueue.push(promise);
-  }
+  if (store) store.userId = userId ? String(userId) : null;
 }
 
-module.exports = { persistMiddleware, enqueueSave };
+function getRequestUserId() {
+  return requestStore.getStore()?.userId || null;
+}
+
+function enqueueSave(promise) {
+  const store = requestStore.getStore();
+  if (store?.req?._saveQueue && promise) store.req._saveQueue.push(promise);
+}
+
+function enqueueSaveFinalizer(finalize) {
+  const store = requestStore.getStore();
+  if (store?.req?._saveFinalizers && typeof finalize === 'function') store.req._saveFinalizers.push(finalize);
+}
+
+module.exports = { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId };

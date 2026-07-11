@@ -90,7 +90,7 @@ for (const dir of scanDirs) {
         continue;
       }
       if (!/\.(js|jsx|json|mjs|ts|tsx)$/i.test(name)) continue;
-      const rel = path.relative(ROOT, full);
+      const rel = path.relative(ROOT, full).split(path.sep).join('/');
       if (rel === 'scripts/audit-hero-assets.mjs' || rel === 'backend/hero-migration.js') continue;
       const text = fs.readFileSync(full, 'utf8');
       for (const legacyId of LEGACY_HERO_IDS) {

@@ -29,7 +29,7 @@ export function setSessionToken(token) {
 /**
  * @param {string} path — путь с префиксом /api/...
  * @param {object} [body] — если передан, отправляется POST с JSON-телом
- * @param {{ _initRetried?: boolean }} [opts]
+ * @param {{ _initRetried?: boolean, _authRetried?: boolean, _storageRetried?: boolean }} [opts]
  */
 export async function api(path, body, opts = {}) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
@@ -85,6 +85,17 @@ export async function api(path, body, opts = {}) {
       setSessionToken(null);
       await initHandler();
       return api(path, body, { ...opts, _authRetried: true });
+    }
+
+    const needsStorageRetry =
+      ((res.status === 503 && data?.code === 'STORAGE_CONFLICT') ||
+       (res.status === 503 && data?.code === 'PERSISTENCE_FAILED') ||
+       (res.status === 409 && data?.code === 'USER_BUSY')) &&
+      !opts._storageRetried;
+
+    if (needsStorageRetry) {
+      await new Promise((r) => setTimeout(r, 350));
+      return api(path, body, { ...opts, _storageRetried: true });
     }
 
     const msg =
