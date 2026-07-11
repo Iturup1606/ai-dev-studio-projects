@@ -15,9 +15,11 @@
  */
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
 const userId = `guest_persist_${Date.now()}`;
+const deviceId = `persist-device-${Date.now()}`;
 const REQUIRE_KV = process.env.REQUIRE_KV === '1';
 
 let sessionToken = null;
+let guestSecret = null;
 
 function maskErr(err) {
   return err?.message || String(err);
@@ -65,8 +67,9 @@ async function main() {
   }
 
   // 1) Initial init (profile creation)
-  const init1 = await api('/api/init', { userId, profile: { first_name: 'Persist' } });
+  const init1 = await api('/api/init', { userId, profile: { first_name: 'Persist' }, deviceId });
   sessionToken = init1.sessionToken || sessionToken;
+  guestSecret = init1.guestSecret || guestSecret;
   const u1 = init1.user;
   assert(u1?.id, 'init1: missing user.id');
   assert(u1.id === userId, `init1: expected user.id=${userId}, got ${u1.id}`);
@@ -106,7 +109,12 @@ async function main() {
   assert(afterMut?.id === userId, 'user snapshot: wrong user id');
 
   // 4) Simulate refresh/login => second init
-  const init2 = await api('/api/init', { userId, profile: { first_name: 'Persist' } });
+  const init2 = await api('/api/init', {
+    userId,
+    profile: { first_name: 'Persist' },
+    deviceId,
+    guestSecret,
+  });
   const u2 = init2.user;
 
   // 5) Invariants
