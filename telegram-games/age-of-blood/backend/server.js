@@ -522,6 +522,8 @@ function enemyPreviewFromTeam(team) {
   return team.map(e => ({
     name: e.name,
     templateId: e.templateId,
+    monsterId: e.monsterId || null,
+    unitType: e.unitType || (e.monsterId ? 'monster' : null),
     rarity: e.rarity || null,
     level: e.level,
     image: e.image || null,

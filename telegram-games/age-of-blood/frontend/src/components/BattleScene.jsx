@@ -90,12 +90,21 @@ function portraitForName(name, heroesCatalog, heroAssets) {
 }
 
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
+  const meta = enemyMeta?.find((e) => (
+    (unit.monsterId && e.monsterId === unit.monsterId)
+    || (unit.templateId && e.templateId === unit.templateId)
+    || e.name === unit.name
+  ));
+  if (unit.unitType === 'monster' || unit.monsterId) {
+    if (isBattleArtUrl(unit.image)) return unit.image;
+    if (isBattleArtUrl(meta?.image)) return meta.image;
+    return '/images/heroes/placeholder.png';
+  }
   if (unit.templateId) {
     const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
     if (stance && stance !== '/images/heroes/placeholder.png') return stance;
   }
   if (isBattleArtUrl(unit.image)) return unit.image;
-  const meta = enemyMeta?.find((e) => e.name === unit.name);
   if (isBattleArtUrl(meta?.image)) return meta.image;
   return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
 }
