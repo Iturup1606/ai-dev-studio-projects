@@ -99,6 +99,8 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
   const skillCdBySlot = { 1: 3, 2: 4, 3: 5, 4: 0 };
   return [{
     templateId: def.templateId,
+    monsterId: def.templateId,
+    unitType: 'monster',
     name: def.name,
     element: def.element,
     level: lvl,

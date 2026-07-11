@@ -3,6 +3,8 @@
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { validateTelegramInitData } = require('../auth/telegram');
 const { signSession, verifySession } = require('../auth/session');
@@ -13,6 +15,24 @@ describe('telegram initData validation', () => {
   it('rejects empty initData', () => {
     const r = validateTelegramInitData('', 'bot-token');
     assert.equal(r.ok, false);
+  });
+});
+
+describe('PvE monster catalog', () => {
+  const { PVE_MONSTER_STANCES, MONSTER_BASE_STATS, pveMonsterBattleImage, pveMonsterSkills } = require('../pve-monsters');
+
+  it('uses only the eight non-humanoid production monsters', () => {
+    assert.deepEqual(PVE_MONSTER_STANCES, [
+      'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+      'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+    ]);
+    for (const id of PVE_MONSTER_STANCES) {
+      assert.ok(MONSTER_BASE_STATS[id]);
+      assert.ok(pveMonsterSkills(id).length >= 4);
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', `${id}.png`);
+      assert.equal(fs.existsSync(asset), true, `${id} battle sprite missing`);
+      assert.match(pveMonsterBattleImage(PVE_MONSTER_STANCES.indexOf(id), 0), new RegExp(`/monsters/battle-stance/${id}\\.png`));
+    }
   });
 });
 

@@ -65,7 +65,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods } = require('./pve-monsters');
+const { PVE_MONSTER_STANCES, pveMonsterStanceImage, pveMonsterBattleImage, monsterBattleImageForId, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, MONSTER_BASE_STATS } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -443,28 +443,17 @@ function pickWeightedRarity(weights, seed) {
 function buildEnemyHeroTeam(user, ctx = {}) {
   const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
   const count = enemyCountForDifficulty(difficulty, ctx);
-  const weights = enemyRarityWeights(difficulty);
-  const allowed = new Set(Object.keys(weights));
-  const pool = HERO_TEMPLATES.filter((t) => allowed.has(t.rarity));
-  const byRarity = {};
-  for (const t of pool) {
-    (byRarity[t.rarity] ||= []).push(t);
-  }
   const used = new Set();
-  const templates = [];
+  const monsterIds = [];
 
   for (let i = 0; i < count; i++) {
     const seed = difficulty * 17 + i * 31 + (Number(ctx.floor) || 0) * 7 + (Number(ctx.worldIdx) || 0) * 13;
-    let rarity = pickWeightedRarity(weights, seed);
-    let candidates = (byRarity[rarity] || []).filter((t) => !used.has(t.id));
-    if (!candidates.length) {
-      // если редкость выбрана, но все уже заняты — берём любую доступную из пула
-      candidates = pool.filter((t) => !used.has(t.id));
-    }
+    const candidates = PVE_MONSTER_STANCES.filter((id) => !used.has(id));
     if (!candidates.length) break;
-    const t = candidates[Math.abs(seed) % candidates.length];
-    templates.push(t);
-    used.add(t.id);
+      // если редкость выбрана, но все уже заняты — берём любую доступную из пула
+    const id = candidates[Math.abs(seed) % candidates.length];
+    monsterIds.push(id);
+    used.add(id);
   }
 
   const level = Math.max(1, Math.floor(2 + difficulty * 0.55));
@@ -472,11 +461,11 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   const bossMult = ctx.isBoss ? 1.4 : 1;
   const waveMult = ctx.waveScale || 1;
 
-  return templates.map((template, i) => {
+  return monsterIds.map((monsterId, i) => {
     const lvl = level + i;
     const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
     const dmgMult = 1 + difficulty * 0.02;
-    const base = template.base;
+    const base = MONSTER_BASE_STATS[monsterId];
     const stats = {
       str: Math.round(base.str * statMult * dmgMult),
       int: Math.round(base.int * statMult * dmgMult),
@@ -485,15 +474,16 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       acc: Math.round(base.acc * statMult),
     };
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
-    const monsterId = ctx.useMonsterArt ? pveMonsterId(i, difficulty) : null;
-    const monsterSkills = monsterId ? pveMonsterSkills(monsterId) : null;
-    const typeMods = monsterId ? getMonsterTypeMods(monsterId) : null;
+    const monsterSkills = pveMonsterSkills(monsterId);
+    const typeMods = getMonsterTypeMods(monsterId);
     const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
     return {
-      templateId: template.id,
-      name: monsterId ? pveMonsterDisplayName(monsterId) : template.name,
-      element: template.element,
-      rarity: template.rarity,
+      templateId: monsterId,
+      monsterId,
+      unitType: 'monster',
+      name: pveMonsterDisplayName(monsterId),
+      element: base.element,
+      rarity: base.rarity,
       level: lvl,
       stats: {
         ...stats,
@@ -503,9 +493,9 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       damageMult: (typeMods?.damageMult || 1),
       critChanceBonus: typeMods?.critBonus || 0,
       statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
-      role: inferRole(stats),
-      image: monsterId ? pveMonsterBattleImage(i, difficulty) : undefined,
-      skills: (monsterSkills || template.skills || []).map(s => ({
+      role: base.role || inferRole(stats),
+      image: monsterBattleImageForId(monsterId),
+      skills: monsterSkills.map(s => ({
         ...s,
         level: s.unlockLevel <= skillLvl ? skillLvl : 0,
       })),
