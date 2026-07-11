@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import {
   buildWalletLinkMessage,
@@ -19,6 +19,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [error, setError] = useState('');
   const [claimStatus, setClaimStatus] = useState(null);
   const [providers, setProviders] = useState([]);
+  const providerRef = useRef(null);
 
   const wallet = solana || {};
   const connected = !!(wallet.walletAddress && wallet.walletVerified);
@@ -78,6 +79,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     setError('');
     try {
       const { provider, publicKey } = await connectWallet(providerId);
+      providerRef.current = provider;
       const timestamp = Date.now();
       const message = buildWalletLinkMessage(userId, timestamp);
       const signature = await signWalletMessage(provider, message);
@@ -99,27 +101,34 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     setBusy(true);
     setError('');
     try {
+      if (providerRef.current?.disconnect) {
+        await providerRef.current.disconnect();
+      }
       const data = await api('/api/wallet/disconnect', { userId });
       if (data.user && onUserUpdate) onUserUpdate(data.user);
     } catch (e) {
       setError(e.message);
     } finally {
+      providerRef.current = null;
       setBusy(false);
     }
   }, [userId, onUserUpdate]);
 
-  const handleClaim = useCallback(async (rewardId) => {
+  const handleClaim = useCallback(async (rewardId, claimContext = {}) => {
     setBusy(true);
     setError('');
+    setClaimStatus(null);
     try {
-      const data = await api('/api/token/claim', { userId, rewardId });
+      const data = await api('/api/token/claim', { userId, rewardId, ...claimContext });
+      setClaimStatus({ ok: true, message: `${data.title || 'Награда'} получена: +${data.amount} ${symbol}`, signature: data.signature });
       if (data.user && onUserUpdate) onUserUpdate(data.user);
     } catch (e) {
+      if (e?.meta) setClaimStatus({ ...e.meta, ok: false, message: e.meta.error || e.message });
       setError(e.message);
     } finally {
       setBusy(false);
     }
-  }, [userId, onUserUpdate]);
+  }, [userId, onUserUpdate, symbol]);
 
   const handleDailyClaim = useCallback(async () => {
     setBusy(true);

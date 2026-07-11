@@ -66,18 +66,19 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
 }
 
 function bossDifficultyMult(floor) {
-  // Slightly higher early-floor pressure after shield/hybrid skills deal real damage again
-  if (floor <= 10) return 1.22;
-  // Avoid the former difficulty cliff between the first and second milestone.
-  if (floor <= 20) return 0.80;
-  return 1.22;
+  // Boss kits have different roles, so normalize their raw stat budgets
+  // before applying the shared floor progression.
+  if (floor <= 10) return 1.18;
+  if (floor <= 20) return 0.82;
+  return 0.78;
 }
 
 function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
   const def = superMonsterTemplateForFloor(floor, now);
   const weekly = def.weeklyModifier || weeklyBossModifier(now);
   const bossTier = Math.floor(floor / 10);
-  const scale = Math.pow(1.03, floor);
+  // A gentle growth curve leaves room for hero upgrades between milestones.
+  const scale = Math.pow(1.02, Math.max(0, floor - 10));
   const heroCurve = 1 + teamAvgLevel * 0.014;
   const diffMult = bossDifficultyMult(floor) * (weekly.bossHpMult || 1);
   const lvl = Math.max(1, Math.floor(4 + floor * 0.52));
@@ -86,9 +87,12 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
     : 1 + 10 * 0.022 + (floor - 10) * 0.014;
   const statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
   const dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
+  // The lich is a control mage with several anti-heal effects; lower its raw
+  // damage budget so the mechanics add pressure without creating a wipe wall.
+  const offenseMult = def.templateId === 'boss_frost_lich' ? 0.5 : 1;
   const stats = {
-    str: Math.round(def.base.str * statMult * dmgMult),
-    int: Math.round(def.base.int * statMult * dmgMult),
+    str: Math.round(def.base.str * statMult * dmgMult * offenseMult),
+    int: Math.round(def.base.int * statMult * dmgMult * offenseMult),
     sta: Math.round(def.base.sta * statMult * 1.1),
     agi: Math.round(def.base.agi * statMult),
     acc: Math.round(def.base.acc * statMult),
@@ -99,6 +103,8 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
   const skillCdBySlot = { 1: 3, 2: 4, 3: 5, 4: 0 };
   return [{
     templateId: def.templateId,
+    monsterId: def.templateId,
+    unitType: 'monster',
     name: def.name,
     element: def.element,
     level: lvl,

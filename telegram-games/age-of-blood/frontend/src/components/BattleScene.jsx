@@ -89,14 +89,47 @@ function portraitForName(name, heroesCatalog, heroAssets) {
   return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
+const MONSTER_BATTLE_ART_VERSION = '5';
+const MONSTER_PNG_IDS = new Set([
+  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+]);
+
+function directMonsterBattleSprite(unit, meta) {
+  const id = unit?.monsterId || meta?.monsterId || unit?.templateId || meta?.templateId;
+  if (!id) return null;
+  const ext = MONSTER_PNG_IDS.has(id) ? 'png' : 'webp';
+  return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_BATTLE_ART_VERSION}`;
+}
+
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
+<<<<<<< HEAD
   const meta = enemyMeta?.find((e) => e.name === unit.name);
   if (meta?.image && isBattleArtUrl(meta.image)) return meta.image;
   if (unit.image && isBattleArtUrl(unit.image)) return unit.image;
+=======
+  const meta = enemyMeta?.find((e) => (
+    (unit.monsterId && e.monsterId === unit.monsterId)
+    || (unit.templateId && e.templateId === unit.templateId)
+    || e.name === unit.name
+  ));
+  if (unit.unitType === 'monster' || unit.monsterId) {
+    const direct = directMonsterBattleSprite(unit, meta);
+    if (direct) return direct;
+    if (isBattleArtUrl(unit.image)) return unit.image;
+    if (isBattleArtUrl(meta?.image)) return meta.image;
+    return '/images/heroes/placeholder.png';
+  }
+>>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   if (unit.templateId) {
     const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
     if (stance && stance !== '/images/heroes/placeholder.png') return stance;
   }
+<<<<<<< HEAD
+=======
+  if (isBattleArtUrl(unit.image)) return unit.image;
+  if (isBattleArtUrl(meta?.image)) return meta.image;
+>>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
 }
 
@@ -212,6 +245,7 @@ function BattleUnit({
           {image ? (
             <BattleSprite
               src={image}
+              alt={name}
               flip={flipSprite}
               isStance={image.includes('/battle-stance/')}
               isMonster={image.includes('/monsters/')}

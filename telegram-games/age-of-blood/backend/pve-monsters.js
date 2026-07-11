@@ -4,7 +4,7 @@
  */
 
 /** Bump when monster PNGs are regenerated (cache bust). */
-const MONSTER_ART_VER = '4';
+const MONSTER_ART_VER = '5';
 
 const DEFAULT_MONSTER_SKILLS = [
   { slot: 1, icon: '🗡️', name: 'Дикий Удар', unlockLevel: 1 },
@@ -253,6 +253,7 @@ const MONSTER_DEFS = {
   ] },
 };
 
+<<<<<<< HEAD
 const PVE_MONSTER_STANCES = Object.keys(MONSTER_DEFS);
 
 /** Нежить для режима «Карта». */
@@ -260,10 +261,27 @@ const UNDEAD_MONSTER_IDS = [
   'skeleton', 'zombie', 'wraith', 'ghost', 'bone_scorpion', 'blood_beast',
 ];
 
+=======
+const PVE_MONSTER_STANCES = [
+  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+];
+>>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
 const MONSTER_PNG_ART = new Set([
   'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
   'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
 ]);
+
+const MONSTER_BASE_STATS = {
+  infernal_rift_demon: { str: 34, int: 20, sta: 34, agi: 12, acc: 14, element: 'fire', role: 'attacker', rarity: 'epic' },
+  shadow_wolf: { str: 28, int: 10, sta: 22, agi: 32, acc: 24, element: 'dark', role: 'assassin', rarity: 'rare' },
+  bloodwing_spider: { str: 24, int: 18, sta: 24, agi: 28, acc: 26, element: 'poison', role: 'assassin', rarity: 'rare' },
+  blood_beast: { str: 36, int: 8, sta: 38, agi: 16, acc: 16, element: 'blood', role: 'tank', rarity: 'epic' },
+  mire_hydra: { str: 30, int: 24, sta: 40, agi: 10, acc: 18, element: 'poison', role: 'tank', rarity: 'legendary' },
+  bone_scorpion: { str: 30, int: 12, sta: 30, agi: 20, acc: 22, element: 'dark', role: 'attacker', rarity: 'rare' },
+  void_jelly: { str: 14, int: 38, sta: 26, agi: 18, acc: 30, element: 'arcane', role: 'mage', rarity: 'epic' },
+  cavern_maw: { str: 40, int: 8, sta: 44, agi: 8, acc: 15, element: 'earth', role: 'tank', rarity: 'legendary' },
+};
 
 /** Per-monster combat modifiers applied when scaling PvE enemies. */
 const MONSTER_TYPE_MODS = {
@@ -342,7 +360,16 @@ function pveMonsterStanceImage(index, difficulty = 0) {
   return `/images/monsters/${folder}/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
 
+<<<<<<< HEAD
 function pveMonsterBattleImageById(id) {
+=======
+function pveMonsterBattleImage(index, difficulty = 0) {
+  const id = pveMonsterId(index, difficulty);
+  return monsterBattleImageForId(id);
+}
+
+function monsterBattleImageForId(id) {
+>>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
   return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
@@ -360,6 +387,7 @@ module.exports = {
   PVE_MONSTER_STANCES,
   UNDEAD_MONSTER_IDS,
   MONSTER_TYPE_MODS,
+  MONSTER_BASE_STATS,
   getMonsterTypeMods,
   resolvePveEnemyArt,
   pickMonsterIdForArt,
@@ -370,6 +398,10 @@ module.exports = {
   pveMonsterSkills,
   pveMonsterStanceImage,
   pveMonsterBattleImage,
+<<<<<<< HEAD
   pveMonsterBattleImageById,
+=======
+  monsterBattleImageForId,
+>>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   bossStanceImage,
 };

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 /** Спрайт героя в бою — боковая стойка (battle-stance/). */
 export default function BattleSprite({
@@ -11,7 +11,16 @@ export default function BattleSprite({
   isMonster = false,
   isBoss = false,
 }) {
+  const [failed, setFailed] = useState(false);
   if (!src) return null;
+
+  if (failed && isMonster) {
+    return (
+      <span className={`battle-sprite-fallback${isBoss ? ' battle-sprite-fallback--boss' : ''}`} aria-label={alt}>
+        {isBoss ? '☠' : '👹'}
+      </span>
+    );
+  }
 
   return (
     <img
@@ -27,15 +36,20 @@ export default function BattleSprite({
       src={src}
       alt={alt}
       draggable={false}
+      onLoad={(e) => {
+        e.currentTarget.style.display = 'block';
+        e.currentTarget.style.visibility = 'visible';
+        e.currentTarget.style.opacity = '1';
+        setFailed(false);
+      }}
       onError={(e) => {
         const img = e.target;
-        if (img.dataset.fallback === '2') return;
-        if (img.dataset.fallback === '1') {
-          img.dataset.fallback = '2';
-          img.src = '/images/heroes/placeholder.png';
+        if (img.dataset.fallback === '2') {
+          if (isMonster) setFailed(true);
+          else img.style.display = 'none';
           return;
         }
-        img.dataset.fallback = '1';
+        img.dataset.fallback = '2';
         if (src?.includes('.webp')) {
           const png = src.replace('.webp', '.png').replace(/\?v=[^&]+/, '');
           if (png !== src) {
@@ -43,8 +57,12 @@ export default function BattleSprite({
             return;
           }
         }
-        img.dataset.fallback = '2';
-        img.src = '/images/heroes/placeholder.png';
+        if (!isMonster) {
+          img.src = '/images/heroes/placeholder.png';
+          img.dataset.fallback = '1';
+          return;
+        }
+        setFailed(true);
       }}
     />
   );

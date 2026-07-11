@@ -3,16 +3,36 @@
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { validateTelegramInitData } = require('../auth/telegram');
 const { signSession, verifySession } = require('../auth/session');
 const { buildClaimIdempotencyKey, verifyRewardEvent, defaultMapProgress } = require('../token-events');
-const { recordSuccessfulClaim, ensureSolanaUser } = require('../token-economy');
+const { recordSuccessfulClaim, ensureSolanaUser, publicTokenRewards, pendingRewardContext } = require('../token-economy');
 
 describe('telegram initData validation', () => {
   it('rejects empty initData', () => {
     const r = validateTelegramInitData('', 'bot-token');
     assert.equal(r.ok, false);
+  });
+});
+
+describe('PvE monster catalog', () => {
+  const { PVE_MONSTER_STANCES, MONSTER_BASE_STATS, pveMonsterBattleImage, pveMonsterSkills } = require('../pve-monsters');
+
+  it('uses only the eight non-humanoid production monsters', () => {
+    assert.deepEqual(PVE_MONSTER_STANCES, [
+      'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+      'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+    ]);
+    for (const id of PVE_MONSTER_STANCES) {
+      assert.ok(MONSTER_BASE_STATS[id]);
+      assert.ok(pveMonsterSkills(id).length >= 4);
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', `${id}.png`);
+      assert.equal(fs.existsSync(asset), true, `${id} battle sprite missing`);
+      assert.match(pveMonsterBattleImage(PVE_MONSTER_STANCES.indexOf(id), 0), new RegExp(`/monsters/battle-stance/${id}\\.png`));
+    }
   });
 });
 
@@ -365,6 +385,20 @@ describe('token economy', () => {
     const a = buildClaimIdempotencyKey('season_daily_login', user, {});
     const b = buildClaimIdempotencyKey('season_daily_login', user, {});
     assert.equal(a, b);
+  });
+
+  it('exposes verified event context for claim buttons', () => {
+    const user = {
+      id: 'u1',
+      seasonId: 's1',
+      solana: { walletAddress: 'addr', walletVerifiedAt: Date.now(), tokenEvents: {} },
+      towerFloor: 10,
+    };
+    user.solana.tokenEvents['pvp_win:battle_1'] = { eventType: 'pvp_win', eventId: 'battle_1', at: Date.now() };
+    assert.deepEqual(pendingRewardContext(user, 'pvp_win_bonus'), { battleId: 'battle_1' });
+    const reward = publicTokenRewards(user).find((item) => item.id === 'pvp_win_bonus');
+    assert.equal(reward.claimable, true);
+    assert.deepEqual(reward.claimContext, { battleId: 'battle_1' });
   });
 });
 
@@ -890,6 +924,16 @@ describe('tower win-rate simulator', () => {
     assert.ok(boss.weeklyModifier?.id);
   });
 
+  it('milestone bosses expose real battle sprites', () => {
+    for (const [floor, file] of [[10, 'boss_swamp_hydra.webp'], [20, 'boss_sand_colossus.webp'], [30, 'boss_frost_lich.webp']]) {
+      const boss = buildSuperMonsterTeam(floor, 10)[0];
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', file);
+      assert.equal(fs.existsSync(asset), true, `F${floor} boss sprite missing`);
+      assert.match(boss.image, new RegExp(`/monsters/battle-stance/${file}`));
+      assert.equal(boss.unitType, 'monster');
+    }
+  });
+
   it('simulateBattle returns winner and team results', () => {
     const team = buildReferencePlayerTeam(10);
     const enemies = buildSuperMonsterTeam(10, 10);
@@ -922,6 +966,16 @@ describe('tower win-rate simulator', () => {
     const report = runTowerWinRateSim({ floors: [20], runs: 200, playerLevel: 10 });
     assert.ok(report.byFloor[20].winRate >= 35 && report.byFloor[20].winRate <= 75,
       `F20 win rate ${report.byFloor[20].winRate}% is outside 35–75%`);
+  });
+});
+
+describe('tower balance curve', () => {
+  const { runTowerWinRateSim } = require('../tower-winrate-sim');
+
+  it('keeps the F30 milestone difficult but playable', () => {
+    const report = runTowerWinRateSim({ floors: [30], runs: 200, playerLevel: 10 });
+    assert.ok(report.byFloor[30].winRate >= 20 && report.byFloor[30].winRate <= 60,
+      `F30 win rate ${report.byFloor[30].winRate}% is outside 20-60%`);
   });
 });
 
