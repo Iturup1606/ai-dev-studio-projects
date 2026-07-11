@@ -359,6 +359,7 @@ export default function BattleTab({
   const [pvePreviewError, setPvePreviewError] = useState('');
   const [pvePreviewRetry, setPvePreviewRetry] = useState(0);
   const [pvePreviewBusy, setPvePreviewBusy] = useState(false);
+  const pvePreviewRequestRef = useRef(null);
   const [pvpPreview, setPvpPreview] = useState(null);
   const passedFloor = pveTier || 0;
   const maxUnlocked = passedFloor + 1;
@@ -374,35 +375,46 @@ export default function BattleTab({
     setSelectedFloor(floor);
   }, []);
 
+  const requestPvePreview = useCallback(() => {
+    const key = `${userId}:${selectedFloor}`;
+    if (pvePreviewRequestRef.current?.key === key) return pvePreviewRequestRef.current.promise;
+    setPvePreviewBusy(true);
+    const promise = api('/api/battle/pve-preview', { userId, floor: selectedFloor })
+      .then((preview) => {
+        setPvePreview(preview);
+        setPvePreviewError('');
+        return preview;
+      })
+      .catch((error) => {
+        setPvePreview(null);
+        setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
+        throw error;
+      })
+      .finally(() => {
+        setPvePreviewBusy(false);
+        if (pvePreviewRequestRef.current?.key === key) pvePreviewRequestRef.current = null;
+      });
+    pvePreviewRequestRef.current = { key, promise };
+    return promise;
+  }, [userId, selectedFloor]);
+
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
     setPvePreview(null);
     setPvePreviewError('');
-    setPvePreviewBusy(true);
-    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
-      .then((preview) => setPvePreview(preview))
-      .catch((error) => {
-        setPvePreview(null);
-        setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
-      })
-      .finally(() => setPvePreviewBusy(false));
-  }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry]);
+    requestPvePreview().catch(() => {});
+  }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry, requestPvePreview]);
 
   async function startPveBattle() {
-    if (!selectedFloor || pvePreviewBusy || fightBusy) return;
+    if (!selectedFloor || fightBusy) return;
     let preview = pvePreview;
     try {
       if (!preview?.battleId || preview.floor !== selectedFloor) {
-        setPvePreviewBusy(true);
-        setPvePreviewError('');
-        preview = await api('/api/battle/pve-preview', { userId, floor: selectedFloor });
-        setPvePreview(preview);
+        preview = await requestPvePreview();
       }
       await onPve(focusTarget, selectedFloor, preview.battleId);
     } catch (error) {
       setPvePreviewError(error?.message || 'Не удалось начать бой. Попробуйте ещё раз.');
-    } finally {
-      setPvePreviewBusy(false);
     }
   }
 
@@ -555,8 +567,8 @@ export default function BattleTab({
                       <GameButton
                         type="button"
                         className="btn btn-gold"
-                        disabled={pveFightDisabled || pvePreviewBusy}
-                        loading={fightBusy || pvePreviewBusy}
+                        disabled={pveFightDisabled}
+                        loading={fightBusy}
                         debounceMs={800}
                         onClick={startPveBattle}
                       >
