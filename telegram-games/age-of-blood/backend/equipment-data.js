@@ -1,6 +1,14 @@
 /** Каталог кузницы — один источник правды для сервера и клиента (через /api/equipment/catalog) */
 
 const { attachGearCosts } = require('./economy');
+const {
+  enrichRecipeCombat,
+  calcCombatEquipBonus,
+  normalizeItemBonus,
+  compactCombatBonus,
+  formatCombatBonus,
+  formatBonusRange,
+} = require('./equipment-roll');
 
 const SPECIAL_LABELS = {
   critDamage: 'Крит. урон',
@@ -742,18 +750,12 @@ function recipeImage(id) {
 }
 
 function enrichRecipe(recipe) {
-  return { ...recipe, image: recipeImage(recipe.id) };
+  return enrichRecipeCombat({ ...recipe, image: recipeImage(recipe.id) });
 }
 
+/** Сумма боевых бонусов (HP/ATK/DEF/SPD/CRIT/INT) с экипированных предметов. */
 function calcEquipStatBonus(equippedMap = {}) {
-  const total = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
-  Object.values(equippedMap || {}).forEach(item => {
-    if (!item?.bonus) return;
-    Object.entries(item.bonus).forEach(([k, v]) => {
-      if (total[k] !== undefined) total[k] += v;
-    });
-  });
-  return total;
+  return compactCombatBonus(calcCombatEquipBonus(equippedMap));
 }
 
 /** Суммирует особые бонусы легендарок (по одному типу на предмет, стакаются между слотами) */
@@ -783,4 +785,8 @@ module.exports = {
   aggregateEquipSpecials,
   formatSpecial,
   recipeImage,
+  normalizeItemBonus,
+  compactCombatBonus,
+  formatCombatBonus,
+  formatBonusRange,
 };

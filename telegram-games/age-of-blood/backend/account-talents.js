@@ -16,7 +16,8 @@ const TALENT_IDS = [
 
 const TALENT_MAX_LEVEL = 50;
 const COST_BASE = 100;
-const COST_GROWTH_BETA = 1.15;
+/** Softer mid/late curve than 1.15 — talent 20/30 reachable in months, not years. */
+const COST_GROWTH_BETA = 1.12;
 
 const TALENT_DEFS = {
   power: {
@@ -265,7 +266,7 @@ function rollBloodRubyDrop(context, expertise, rng = Math.random) {
     chest_iron: { chance: 0.35, min: 12, max: 25 },
     chest_gold: { chance: 0.5, min: 25, max: 50 },
     boss_chest: { chance: 0.4, min: 8, max: 20 },
-    daily_quest: { chance: 1, min: 20, max: 50 },
+    daily_quest: { chance: 1, min: 8, max: 18 },
     daily_login: { chance: 1, min: 10, max: 25 },
   };
   const table = tables[context];

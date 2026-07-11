@@ -4,6 +4,7 @@
  */
 
 const { effectiveLordAvatarId } = require('./leaderboards');
+const { displayLordName } = require('./lord-name');
 
 const SEASON_LENGTH_MS = 7 * 24 * 60 * 60 * 1000;
 const SEASON_EPOCH = Date.parse('2026-01-01T00:00:00Z');
@@ -198,7 +199,7 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
       : 'wide';
     return {
       opponentId: opp.id,
-      opponentName: opp.firstName || 'Соперник',
+      opponentName: displayLordName(opp),
       opponentRating: pick.rating,
       power: pick.power,
       matchQuality,
@@ -235,7 +236,7 @@ function buildPvpLeaderboard(users, heroPowerFn, limit = 50) {
       ensurePvpSeasonUser(u);
       return {
         id: u.id,
-        firstName: u.firstName || 'Герой',
+        firstName: displayLordName(u),
         lordAvatarTemplateId: effectiveLordAvatarId(u),
         arenaRating: u.arenaRating || DEFAULT_RATING,
         seasonPoints: u.seasonPoints || 0,

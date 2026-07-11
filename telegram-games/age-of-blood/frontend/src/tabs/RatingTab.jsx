@@ -9,6 +9,7 @@ import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { WORLDS } from '../constants/worlds';
 
+
 export default function RatingTab({
   userId, lordNick, lord, wins, losses, power, heroes, mapProgress, season,
   guildId, towerFloor, pveTier, lordAvatarTemplateId, avatarRevision, onUserUpdate,

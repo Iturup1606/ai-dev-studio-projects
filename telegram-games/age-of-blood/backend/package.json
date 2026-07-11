@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/basic.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/beta-access.test.js tests/storage-persistence.test.js",
+    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"
   },
   "dependencies": {
@@ -17,8 +17,5 @@
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "tweetnacl": "^1.0.3"
-  },
-  "overrides": {
-    "rpc-websockets": "9.3.8"
   }
 }

@@ -41,6 +41,8 @@ export function GroundFxLive({ type, crack }) {
       <span className="battle-ground-fx__ripple battle-ground-fx__ripple--1" />
       <span className="battle-ground-fx__ripple battle-ground-fx__ripple--2" />
       <span className="battle-ground-fx__glow" />
+      <span className="battle-ground-fx__haze battle-ground-fx__haze--1" />
+      <span className="battle-ground-fx__haze battle-ground-fx__haze--2" />
       {[0, 1, 2].map((i) => (
         <span key={i} className="battle-ground-fx__ember" style={{ '--i': i }} />
       ))}
@@ -179,7 +181,12 @@ export function RainStrikeLive({ type = 'fire', count = 5 }) {
   return (
     <div className={`battle-rain-live battle-rain-live--${type}`} aria-hidden>
       {Array.from({ length: Math.max(1, count) }, (_, i) => (
-        <span key={i} className="battle-rain-live__drop" style={{ '--i': i }} />
+        <span key={i} className="battle-rain-live__drop" style={{ '--i': i }}>
+          <span className="battle-rain-live__trail" />
+          <span className="battle-rain-live__core" />
+          <span className="battle-rain-live__fragment battle-rain-live__fragment--1" />
+          <span className="battle-rain-live__fragment battle-rain-live__fragment--2" />
+        </span>
       ))}
     </div>
   );
@@ -220,8 +227,15 @@ export function ImpactLive({ type, slam }) {
       <span className="battle-impact-live__ring battle-impact-live__ring--1" />
       <span className="battle-impact-live__ring battle-impact-live__ring--2" />
       <span className="battle-impact-live__core" />
+      <span className="battle-impact-live__pressure" />
+      <span className="battle-impact-live__smoke battle-impact-live__smoke--1" />
+      <span className="battle-impact-live__smoke battle-impact-live__smoke--2" />
+      <span className="battle-impact-live__smoke battle-impact-live__smoke--3" />
       {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
         <span key={i} className="battle-impact-live__spark" style={{ '--a': `${i * 45}deg` }} />
+      ))}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <span key={`debris-${i}`} className="battle-impact-live__debris" style={{ '--a': `${i * 60 + 18}deg`, '--i': i }} />
       ))}
     </div>
   );

@@ -166,7 +166,7 @@ function formatReport(report) {
 }
 
 if (require.main === module) {
-  const report = runTowerWinRateSim({ floors: [10, 12, 15, 20, 25], runs: 400 });
+  const report = runTowerWinRateSim({ floors: [10, 20, 30], runs: 400 });
   console.log(formatReport(report));
 }
 

@@ -16,6 +16,7 @@ describe('economy balance', () => {
   it('F2P daily budget supports ~1 summon per day', () => {
     const budget = f2pDailyCrystalBudget();
     assert.ok(budget.total >= 100, `expected >=100, got ${budget.total}`);
+    assert.equal(budget.quests, 85);
     const summon = f2pSummonAffordability();
     assert.equal(summon.affordable, true);
     assert.ok(summon.summonsPerDay >= 0.75);

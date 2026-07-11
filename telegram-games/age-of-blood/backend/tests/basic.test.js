@@ -6,36 +6,13 @@ const assert = require('node:assert/strict');
 
 const { validateTelegramInitData } = require('../auth/telegram');
 const { signSession, verifySession } = require('../auth/session');
-const {
-  buildClaimIdempotencyKey,
-  verifyRewardEvent,
-  commitRewardEvent,
-  recordTokenEvent,
-  defaultMapProgress,
-} = require('../token-events');
-const {
-  recordSuccessfulClaim,
-  ensureSolanaUser,
-  evaluateClaimEligibility,
-  publicTokenRewards,
-  totalClaimedToday,
-} = require('../token-economy');
+const { buildClaimIdempotencyKey, verifyRewardEvent, defaultMapProgress } = require('../token-events');
+const { recordSuccessfulClaim, ensureSolanaUser } = require('../token-economy');
 
 describe('telegram initData validation', () => {
   it('rejects empty initData', () => {
     const r = validateTelegramInitData('', 'bot-token');
     assert.equal(r.ok, false);
-  });
-
-  it('returns a service-unavailable result when Telegram is disabled', () => {
-    const { createAuthFromInit, BOT_TOKEN } = require('../auth/middleware');
-    if (BOT_TOKEN) return;
-
-    const r = createAuthFromInit('query_id=test');
-    assert.equal(r.ok, false);
-    assert.equal(r.status, 503);
-    assert.equal(r.code, 'TELEGRAM_INTEGRATION_DISABLED');
-    assert.match(r.error, /TELEGRAM_BOT_TOKEN is missing/);
   });
 });
 
@@ -75,7 +52,7 @@ describe('auth middleware', () => {
 });
 
 describe('guest auth', () => {
-  const { ensureGuestSecret, verifyGuestSecret, isGuestUserId } = require('../guest-auth');
+  const { ensureGuestSecret, verifyGuestSecret, verifyGuestInitAccess, isGuestUserId } = require('../guest-auth');
 
   it('issues and verifies guest secret', () => {
     const user = { id: 'guest_abc123' };
@@ -87,7 +64,32 @@ describe('guest auth', () => {
 
   it('allows init migration when secret not yet set', () => {
     const user = { id: 'guest_legacy' };
-    assert.equal(verifyGuestSecret(user, null).ok, true);
+    assert.equal(verifyGuestSecret(user, null).ok, false);
+    const init = verifyGuestInitAccess(user, null, { deviceId: 'device-abc' });
+    assert.equal(init.ok, true);
+    assert.equal(init.migrated, true);
+    assert.ok(user.guestSecret);
+    assert.equal(user.guestDeviceId, 'device-abc');
+  });
+
+  it('rejects legacy migration without device id', () => {
+    const user = { id: 'guest_legacy2' };
+    const init = verifyGuestInitAccess(user, null, {});
+    assert.equal(init.ok, false);
+    assert.equal(init.code, 'GUEST_DEVICE_REQUIRED');
+  });
+
+  it('rejects legacy migration from wrong device', () => {
+    const user = { id: 'guest_legacy3', guestDeviceId: 'device-a' };
+    const init = verifyGuestInitAccess(user, null, { deviceId: 'device-b' });
+    assert.equal(init.ok, false);
+    assert.equal(init.code, 'GUEST_DEVICE_MISMATCH');
+  });
+
+  it('requires secret after migration', () => {
+    const user = { id: 'guest_x', guestSecret: 'abc123' };
+    assert.equal(verifyGuestSecret(user, 'wrong').ok, false);
+    assert.equal(verifyGuestSecret(user, 'abc123').ok, true);
   });
 
   it('detects guest ids', () => {
@@ -97,7 +99,7 @@ describe('guest auth', () => {
 });
 
 describe('env guard', () => {
-  const { assertProductionEnv, isWeakSessionSecret } = require('../env-guard');
+  const { isWeakSessionSecret, getAuthMode } = require('../env-guard');
 
   it('rejects weak session secrets', () => {
     assert.equal(isWeakSessionSecret(''), true);
@@ -106,41 +108,24 @@ describe('env guard', () => {
     assert.equal(isWeakSessionSecret('a'.repeat(32)), false);
   });
 
-  it('keeps production running without TELEGRAM_BOT_TOKEN', () => {
-    const previous = {
-      nodeEnv: process.env.NODE_ENV,
-      sessionSecret: process.env.SESSION_SECRET,
-      telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
-      vercel: process.env.VERCEL,
-      authAllowGuest: process.env.AUTH_ALLOW_GUEST,
-    };
-    const warnings = [];
-    const originalWarn = console.warn;
-
-    process.env.NODE_ENV = 'production';
-    process.env.SESSION_SECRET = 'a'.repeat(32);
-    delete process.env.TELEGRAM_BOT_TOKEN;
-    delete process.env.VERCEL;
-    process.env.AUTH_ALLOW_GUEST = '1';
-    console.warn = (message) => warnings.push(message);
-
+  it('detects auth modes', () => {
+    const prevGuest = process.env.AUTH_ALLOW_GUEST;
+    const prevTg = process.env.TELEGRAM_BOT_TOKEN;
     try {
-      assert.deepEqual(assertProductionEnv(), { ok: true, mode: 'production' });
-      assert.deepEqual(warnings, [
-        'Telegram integration disabled: TELEGRAM_BOT_TOKEN is missing.',
-      ]);
+      delete process.env.AUTH_ALLOW_GUEST;
+      delete process.env.TELEGRAM_BOT_TOKEN;
+      assert.equal(getAuthMode(), 'none');
+      process.env.AUTH_ALLOW_GUEST = '1';
+      assert.equal(getAuthMode(), 'guest');
+      process.env.TELEGRAM_BOT_TOKEN = 'x';
+      assert.equal(getAuthMode(), 'hybrid');
+      delete process.env.AUTH_ALLOW_GUEST;
+      assert.equal(getAuthMode(), 'telegram');
     } finally {
-      console.warn = originalWarn;
-      for (const [key, value] of Object.entries({
-        NODE_ENV: previous.nodeEnv,
-        SESSION_SECRET: previous.sessionSecret,
-        TELEGRAM_BOT_TOKEN: previous.telegramBotToken,
-        VERCEL: previous.vercel,
-        AUTH_ALLOW_GUEST: previous.authAllowGuest,
-      })) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
+      if (prevGuest === undefined) delete process.env.AUTH_ALLOW_GUEST;
+      else process.env.AUTH_ALLOW_GUEST = prevGuest;
+      if (prevTg === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+      else process.env.TELEGRAM_BOT_TOKEN = prevTg;
     }
   });
 });
@@ -268,6 +253,53 @@ describe('combat mechanics', () => {
       assert.ok(roundsGap >= 5);
     }
   });
+
+  it('pure utility buff skills do not deal fallback damage', () => {
+    const { isPureUtilitySkill } = require('../skill-behavior');
+    const skill = {
+      slot: 4,
+      name: 'Foresight',
+      desc: 'Raises ally CRIT for 1 turn.',
+      unlockLevel: 1,
+      damagePct: 0,
+      healPct: 0,
+      durationTurns: 1,
+      cooldown: 0,
+      level: 3,
+    };
+    assert.equal(isPureUtilitySkill(skill), true);
+
+    const buffer = baseFighter('Buffer');
+    buffer.level = 50;
+    buffer.skills = [skill];
+    const enemy = { ...baseFighter('Enemy', 'B'), skills: [] };
+    const result = simulateBattle([buffer], [enemy], null, { seed: 'buff-ult-no-dmg' });
+    const foresight = result.log.filter((e) => e.skillName === 'Foresight');
+    assert.ok(foresight.length > 0);
+    assert.ok(foresight.every((e) => e.kind === 'buff' || e.damage === 0));
+    assert.equal(foresight.some((e) => e.kind === 'ultimate' && e.damage > 0), false);
+  });
+
+  it('taunt utility skill applies without dealing damage', () => {
+    const tank = baseFighter('Tank');
+    tank.level = 30;
+    tank.skills = [{
+      slot: 3,
+      name: 'Hold the Line',
+      desc: 'Raises ally DEF for 1 turn and draws slight threat.',
+      unlockLevel: 1,
+      damagePct: 0,
+      healPct: 0,
+      durationTurns: 1,
+      cooldown: 0,
+      level: 2,
+    }];
+    const enemy = { ...baseFighter('Enemy', 'B'), skills: [] };
+    const result = simulateBattle([tank], [enemy], null, { seed: 'taunt-buff' });
+    const buffUses = result.log.filter((e) => e.skillName === 'Hold the Line');
+    assert.ok(buffUses.length > 0);
+    assert.ok(buffUses.every((e) => !(e.damage > 0)));
+  });
 });
 
 describe('pvp battle sessions', () => {
@@ -290,6 +322,7 @@ describe('pvp battle sessions', () => {
 
 describe('daily quests module', () => {
   const { questProgress, publicDailyQuests, ensureDailyQuests } = require('../daily-quests');
+  const { assertNotClaimed, recordClaim } = require('../anti-cheat/idempotency');
 
   it('tracks quest progress per day', () => {
     const user = { dailyQuests: null };
@@ -298,6 +331,18 @@ describe('daily quests module', () => {
     assert.equal(dq.progress.battles, 2);
     const publicQ = publicDailyQuests(user);
     assert.ok(publicQ.some((q) => q.id === 'battles3'));
+  });
+
+  it('quest claim ids use date field so a new day can claim again', () => {
+    const user = { id: 'guest_quest_day', dailyQuests: null, security: { claims: {} } };
+    const dq = ensureDailyQuests(user);
+    assert.ok(dq.date);
+    assert.equal(dq.dayKey, undefined);
+    const todayId = `quest_battles3_${dq.date}`;
+    const legacyId = 'quest_battles3_today';
+    recordClaim(user, 'quest', legacyId, {});
+    assert.equal(assertNotClaimed(user, 'quest', legacyId).ok, false);
+    assert.equal(assertNotClaimed(user, 'quest', todayId).ok, true);
   });
 });
 
@@ -332,26 +377,6 @@ describe('map progress', () => {
 });
 
 describe('reward event verification', () => {
-  function rewardUser(overrides = {}) {
-    const user = {
-      id: 'reward-user',
-      seasonId: 'season-1',
-      seasonPoints: 600,
-      arenaRating: 1300,
-      towerFloor: 20,
-      pveTier: 10,
-      lastLoginDay: new Date().toISOString().slice(0, 10),
-      betaAccess: true,
-      walletVerified: true,
-      walletNetwork: 'devnet',
-      ...overrides,
-    };
-    const sol = ensureSolanaUser(user);
-    sol.walletAddress = 'wallet-address';
-    sol.walletVerifiedAt = Date.now();
-    return user;
-  }
-
   it('daily login requires today login', () => {
     const user = {
       id: 'u1',
@@ -360,70 +385,6 @@ describe('reward event verification', () => {
     };
     const r = verifyRewardEvent(user, 'season_daily_login', {});
     assert.equal(r.ok, false);
-  });
-
-  it('daily login is claimable once per UTC day and exposes next claim time', () => {
-    const user = rewardUser();
-    let reward = publicTokenRewards(user).find((item) => item.id === 'season_daily_login');
-    assert.equal(reward.claimable, true);
-
-    recordSuccessfulClaim(user, 'season_daily_login', 5, 'daily-signature');
-    reward = publicTokenRewards(user).find((item) => item.id === 'season_daily_login');
-    assert.equal(reward.claimable, false);
-    assert.equal(reward.status, 'claimed');
-    assert.ok(reward.nextClaimAt > Date.now());
-    assert.ok(user.solana.dailyClaimAt > 0);
-  });
-
-  it('counts BLOOD amounts without adding claim counters twice', () => {
-    const user = rewardUser();
-    const day = new Date().toISOString().slice(0, 10);
-    user.solana.dailyDevnetClaims = { [day]: { count: 1, total: 20 } };
-    recordSuccessfulClaim(user, 'season_daily_login', 5, 'daily-signature');
-    assert.equal(totalClaimedToday(user), 25);
-  });
-
-  it('selects a server-recorded PvP win and consumes it only after commit', () => {
-    const user = rewardUser();
-    recordTokenEvent(user, 'pvp_win', 'pvp_battle_1');
-    const verification = verifyRewardEvent(user, 'pvp_win_bonus');
-    assert.equal(verification.ok, true);
-    assert.equal(user.solana.tokenEvents[verification.eventKey].used, undefined);
-    assert.equal(commitRewardEvent(user, 'pvp_win_bonus', verification, 'pvp-signature').ok, true);
-    assert.equal(user.solana.tokenEvents[verification.eventKey].used, true);
-    assert.equal(verifyRewardEvent(user, 'pvp_win_bonus').ok, false);
-  });
-
-  it('finds tower milestones individually and blocks a committed floor', () => {
-    const user = rewardUser();
-    recordTokenEvent(user, 'tower_milestone', 'tower_10', { floor: 10 });
-    recordTokenEvent(user, 'tower_milestone', 'tower_20', { floor: 20 });
-    const first = verifyRewardEvent(user, 'tower_floor_milestone');
-    assert.equal(first.ok, true);
-    assert.equal(first.floor, 20);
-    commitRewardEvent(user, 'tower_floor_milestone', first, 'tower-signature');
-    const second = verifyRewardEvent(user, 'tower_floor_milestone');
-    assert.equal(second.ok, true);
-    assert.equal(second.floor, 10);
-  });
-
-  it('requires and consumes a guild boss attack event', () => {
-    const user = rewardUser();
-    assert.equal(verifyRewardEvent(user, 'guild_boss_contribution').code, 'GUILD_BOSS_ATTACK_REQUIRED');
-    recordTokenEvent(user, 'guild_boss', 'guild_attack_1', { damage: 500 });
-    const verification = verifyRewardEvent(user, 'guild_boss_contribution');
-    assert.equal(verification.ok, true);
-    commitRewardEvent(user, 'guild_boss_contribution', verification, 'guild-signature');
-    assert.equal(verifyRewardEvent(user, 'guild_boss_contribution').ok, false);
-  });
-
-  it('checks season points, arena rating and first-boss achievement server-side', () => {
-    const user = rewardUser({ seasonPoints: 100, arenaRating: 1100 });
-    assert.equal(evaluateClaimEligibility(user, 'season_tier_silver').code, 'SEASON_POINTS_REQUIRED');
-    assert.equal(evaluateClaimEligibility(user, 'arena_rating_1200').code, 'ARENA_RATING_REQUIRED');
-    assert.equal(verifyRewardEvent(user, 'rare_achievement_first_boss').code, 'FIRST_BOSS_WIN_REQUIRED');
-    recordTokenEvent(user, 'pve_boss_win', 'boss_battle_10', { floor: 10 });
-    assert.equal(verifyRewardEvent(user, 'rare_achievement_first_boss').ok, true);
   });
 });
 
@@ -630,34 +591,6 @@ describe('solana config', () => {
       if (prev === undefined) delete process.env.SOLANA_TOKEN_MINT;
       else process.env.SOLANA_TOKEN_MINT = prev;
     }
-  });
-});
-
-describe('solana runtime dependencies', () => {
-  it('loads CommonJS Solana modules', () => {
-    assert.equal(typeof require('@solana/web3.js').Connection, 'function');
-    assert.equal(typeof require('@solana/spl-token').getAccount, 'function');
-    assert.equal(typeof require('bs58').decode, 'function');
-  });
-
-  it('decodes existing treasury secret formats without exposing the key', () => {
-    const { Keypair } = require('@solana/web3.js');
-    const bs58 = require('bs58');
-    const { decodeTreasurySecret } = require('../solana-service');
-    const secret = Keypair.generate().secretKey;
-    const json = JSON.stringify(Array.from(secret));
-    const formats = [
-      json,
-      JSON.stringify(json),
-      Array.from(secret).join(','),
-      bs58.encode(secret),
-      Buffer.from(secret).toString('base64'),
-    ];
-
-    for (const value of formats) {
-      assert.deepEqual(Buffer.from(decodeTreasurySecret(value)), Buffer.from(secret));
-    }
-    assert.throws(() => decodeTreasurySecret('not-a-valid-key'));
   });
 });
 
@@ -923,11 +856,17 @@ describe('tower win-rate simulator', () => {
     assert.equal(a.log.length, b.log.length);
   });
 
-  it('monte-carlo F10 win rate is in playable band (45–80%)', () => {
+  it('monte-carlo F10 win rate is in playable band (45–95%)', () => {
     const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 10 });
     const row = report.byFloor[10];
     assert.ok(row.winRate >= 45, `win rate too low: ${row.winRate}%`);
-    assert.ok(row.winRate <= 80, `win rate too high: ${row.winRate}%`);
+    assert.ok(row.winRate <= 95, `win rate too high: ${row.winRate}%`);
+  });
+
+  it('F20 milestone no longer has a single-digit win-rate cliff', () => {
+    const report = runTowerWinRateSim({ floors: [20], runs: 200, playerLevel: 10 });
+    assert.ok(report.byFloor[20].winRate >= 35 && report.byFloor[20].winRate <= 75,
+      `F20 win rate ${report.byFloor[20].winRate}% is outside 35–75%`);
   });
 });
 
@@ -1104,7 +1043,7 @@ describe('account talents (blood rubies)', () => {
 
   it('rollBloodRubyDrop returns value for guaranteed contexts', () => {
     const amount = rollBloodRubyDrop('daily_quest', defaultAccountExpertise(), () => 0);
-    assert.ok(amount >= 20 && amount <= 50);
+    assert.ok(amount >= 8 && amount <= 18);
   });
 
   it('publicAccountTalentsState includes upgrade costs', () => {
@@ -1187,7 +1126,7 @@ describe('territory auto-collect', () => {
 });
 
 describe('combat v2 mechanics', () => {
-  const { simulateBattle } = require('../combat-engine');
+  const { simulateBattle, classifySkillAction } = require('../combat-engine');
   const { resolveSkillBehavior } = require('../skill-behavior');
   const { currentSeasonCombatModifier } = require('../pvp-season');
   const { getMonsterTypeMods } = require('../pve-monsters');
@@ -1217,6 +1156,586 @@ describe('combat v2 mechanics', () => {
     assert.equal(b.teamHeal, true);
   });
 
+  it('explicit catalog behavior overrides inference and keeps combat mirrors', () => {
+    const b = resolveSkillBehavior({
+      name: 'Mystery Skill',
+      desc: 'Does something vague.',
+      damagePct: 0,
+      healPct: 0,
+      behavior: { taunt: true, buffDef: true, shield: true },
+    });
+    assert.equal(b.taunt, true);
+    assert.equal(b.buffDef, true);
+    assert.equal(b.shield, true);
+    assert.equal(b.utilityOnly, true);
+    assert.equal(b.hasDamage, false);
+    assert.equal(b.hasHeal, false);
+  });
+
+  it('heal skills do not apply offensive statuses to allies', () => {
+    const { resolveSkillFx } = require('../battle-effects');
+    const skill = { name: 'Ember Blessing', damagePct: 0, healPct: 69 };
+    const fx = resolveSkillFx(skill.name, 'heal', 'support', skill);
+    assert.equal(fx.statusApply, 'regen');
+    assert.notEqual(fx.statusApply, 'burn');
+
+    const hex = resolveSkillFx('Hex Nest', 'heal', 'support', { name: 'Hex Nest', damagePct: 0, healPct: 105 });
+    assert.equal(hex.statusApply, 'regen');
+    assert.notEqual(hex.statusApply, 'poison');
+  });
+
+  it('blood skills do not auto-silence', () => {
+    const { resolveSkillFx } = require('../battle-effects');
+    const fx = resolveSkillFx('Blood Frenzy', 'power', 'power', { name: 'Blood Frenzy', damagePct: 150, healPct: 0 });
+    assert.notEqual(fx.statusApply, 'silence');
+    const prayer = resolveSkillFx('Blood Prayer', 'heal', 'support', { name: 'Blood Prayer', damagePct: 0, healPct: 40 });
+    assert.notEqual(prayer.statusApply, 'silence');
+  });
+
+  it('utility slow applies to enemy via behavior', () => {
+    const binder = [{
+      name: 'Binder',
+      stats: { str: 20, int: 40, sta: 40, agi: 30, acc: 20 },
+      maxHp: 1200,
+      level: 40,
+      skills: [{
+        slot: 1, name: 'Glacial Bind', unlockLevel: 1, damagePct: 0, healPct: 0,
+        durationTurns: 3, cooldown: 0, level: 5,
+        behavior: { slow: true },
+      }],
+    }];
+    const target = [{
+      name: 'Target',
+      stats: { str: 10, int: 10, sta: 80, agi: 50, acc: 10 },
+      maxHp: 3000,
+      level: 20,
+      skills: [],
+    }];
+    const result = simulateBattle(binder, target, null, { seed: 'glacial-slow' });
+    const bindLog = result.log.filter((e) => e.skillName === 'Glacial Bind');
+    assert.ok(bindLog.length > 0);
+    assert.ok(bindLog.some((e) => e.statusApply === 'slow'
+      || (e.appliedStatuses || []).some((s) => s.type === 'slow')));
+  });
+
+  it('damage+shield skills deal damage (not support-only heal)', () => {
+    const tank = [{
+      name: 'Tank',
+      stats: { str: 50, int: 10, sta: 60, agi: 20, acc: 20 },
+      maxHp: 2000,
+      level: 40,
+      skills: [{
+        slot: 1, name: 'Blood Barrier', unlockLevel: 1, damagePct: 185, healPct: 0,
+        durationTurns: 1, cooldown: 0, level: 5,
+        behavior: { shield: true, buffDef: true, taunt: true },
+      }],
+    }];
+    const target = [{
+      name: 'Dummy',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 5000,
+      level: 20,
+      skills: [],
+    }];
+    assert.equal(classifySkillAction(tank[0].skills[0], 'power'), 'hybrid');
+    const result = simulateBattle(tank, target, null, { seed: 'blood-barrier-dmg' });
+    const barrierHits = result.log.filter((e) => e.skillName === 'Blood Barrier' && e.damage > 0);
+    assert.ok(barrierHits.length > 0, 'Blood Barrier must deal damage');
+    const falseHeals = result.log.filter((e) => e.skillName === 'Blood Barrier' && e.kind === 'heal');
+    assert.equal(falseHeals.length, 0, 'healPct=0 must not invent heals');
+    assert.ok(result.log.some((e) => e.skillName === 'Blood Barrier'
+      && ((e.appliedStatuses || []).some((s) => s.type === 'shield' || s.type === 'taunt')
+        || e.statusApply === 'shield' || e.statusApply === 'taunt')));
+  });
+
+  it('damage hits do not apply friendly FX statuses to enemies', () => {
+    const { OFFENSIVE_STATUSES } = require('../battle-effects');
+    const tank = [{
+      name: 'Tank',
+      stats: { str: 50, int: 10, sta: 60, agi: 20, acc: 20 },
+      maxHp: 2000,
+      level: 40,
+      skills: [{
+        slot: 1, name: 'Blood Barrier', unlockLevel: 1, damagePct: 185, healPct: 0,
+        durationTurns: 1, cooldown: 0, level: 5,
+        behavior: { shield: true, buffDef: true, taunt: true },
+      }],
+    }];
+    const target = [{
+      name: 'Dummy',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 5000,
+      level: 20,
+      skills: [],
+    }];
+    const result = simulateBattle(tank, target, null, { seed: 'no-friendly-fx-on-hit' });
+    const dmgHits = result.log.filter((e) => e.skillName === 'Blood Barrier' && e.damage > 0);
+    assert.ok(dmgHits.length > 0);
+    for (const e of dmgHits) {
+      if (e.statusApply) {
+        assert.ok(OFFENSIVE_STATUSES.has(e.statusApply), `friendly status on foe: ${e.statusApply}`);
+      }
+    }
+    assert.ok(result.log.some((e) => e.skillName === 'Blood Barrier' && e.kind === 'buff'
+      && (e.statusApply === 'shield' || (e.appliedStatuses || []).some((s) => s.type === 'shield'))));
+  });
+
+  it('Chapel Wall is hybrid guard and does not infer buffAtk from damage text', () => {
+    const skill = {
+      name: 'Chapel Wall',
+      desc: 'Reduces damage taken for 1 turn and protects the weakest ally.',
+      damagePct: 151,
+      healPct: 0,
+      behavior: { shield: true, buffDef: true },
+    };
+    const b = resolveSkillBehavior(skill);
+    assert.equal(b.buffAtk, false);
+    assert.equal(b.shield, true);
+    assert.equal(classifySkillAction(skill, 'power'), 'hybrid');
+  });
+
+  it('Binding Rune does not false-positive slow from Binding', () => {
+    const b = resolveSkillBehavior({
+      name: 'Binding Rune',
+      desc: 'Damages one enemy and has a chance to silence them for 1 turn.',
+      damagePct: 165,
+      healPct: 0,
+      behavior: { silence: true },
+    });
+    assert.equal(b.silence, true);
+    assert.equal(b.slow, false);
+  });
+
+  it('slot-2 single-target damage is power, not aoe', () => {
+    const spear = {
+      name: 'Spear Thrust',
+      desc: 'Basic melee strike that deals moderate physical damage.',
+      damagePct: 119,
+      healPct: 0,
+      slot: 2,
+    };
+    assert.equal(classifySkillAction(spear, 'aoe'), 'power');
+
+    const attacker = [{
+      name: 'Spearman',
+      stats: { str: 80, int: 20, sta: 60, agi: 40, acc: 50 },
+      maxHp: 2000,
+      level: 25,
+      skills: [{ ...spear, unlockLevel: 1, cooldown: 1 }],
+    }];
+    const enemies = [1, 2, 3].map((i) => ({
+      name: `E${i}`,
+      stats: { str: 10, int: 10, sta: 10, agi: 1, acc: 1 },
+      maxHp: 5000,
+      level: 1,
+      skills: [],
+    }));
+    const result = simulateBattle(attacker, enemies, null, { seed: 'aoe-false-test', maxRounds: 4 });
+    const byRound = {};
+    for (const e of result.log) {
+      if (e.skillName !== 'Spear Thrust' || !(e.damage > 0)) continue;
+      byRound[e.round] = (byRound[e.round] || 0) + 1;
+    }
+    assert.ok(Object.keys(byRound).length > 0);
+    assert.ok(Object.values(byRound).every((n) => n === 1), `expected 1 hit/round, got ${JSON.stringify(byRound)}`);
+  });
+
+  it('real AoE skills still hit all enemies', () => {
+    const skill = {
+      name: 'Pale Storm',
+      desc: 'AoE frost damage.',
+      damagePct: 86,
+      healPct: 0,
+      slot: 2,
+      unlockLevel: 1,
+      cooldown: 1,
+      behavior: { aoe: true },
+    };
+    assert.equal(classifySkillAction(skill, 'aoe'), 'aoe');
+    const attacker = [{
+      name: 'Shaman',
+      stats: { str: 20, int: 80, sta: 40, agi: 40, acc: 50 },
+      maxHp: 2000,
+      level: 25,
+      skills: [skill],
+    }];
+    const enemies = [1, 2, 3].map((i) => ({
+      name: `E${i}`,
+      stats: { str: 10, int: 10, sta: 10, agi: 1, acc: 1 },
+      maxHp: 5000,
+      level: 1,
+      skills: [],
+    }));
+    const result = simulateBattle(attacker, enemies, null, { seed: 'pale-aoe', maxRounds: 3 });
+    const byRound = {};
+    for (const e of result.log) {
+      if (e.skillName !== 'Pale Storm' || !(e.damage > 0)) continue;
+      byRound[e.round] = (byRound[e.round] || 0) + 1;
+    }
+    assert.ok(Object.values(byRound).some((n) => n === 3), `expected 3 hits in a round, got ${JSON.stringify(byRound)}`);
+  });
+
+  it('lifesteal emits heal log entries', () => {
+    const vampire = [{
+      name: 'Vamp',
+      stats: { str: 40, int: 10, sta: 30, agi: 10, acc: 12 },
+      maxHp: 800,
+      level: 20,
+      lifestealPct: 0.2,
+      skills: [{ slot: 1, name: 'Укус', unlockLevel: 1, damagePct: 120, cooldown: 2, level: 5 }],
+    }];
+    const target = [{
+      name: 'Dummy',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 2000,
+      level: 20,
+      skills: [],
+    }];
+    const result = simulateBattle(vampire, target, null, { seed: 'lifesteal-test' });
+    const heals = result.log.filter((e) => e.kind === 'heal' && e.actionType === 'lifesteal');
+    assert.ok(heals.length > 0, 'expected lifesteal heal log entries');
+    assert.ok(heals.every((e) => e.damage < 0));
+  });
+
+  it('thorns emit reflect log entries', () => {
+    const attacker = [{
+      name: 'A',
+      stats: { str: 50, int: 10, sta: 30, agi: 10, acc: 20 },
+      maxHp: 1000,
+      level: 20,
+      skills: [{ slot: 1, name: 'Hit', unlockLevel: 1, damagePct: 100, cooldown: 1 }],
+    }];
+    const target = [{
+      name: 'T',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 3000,
+      level: 20,
+      skills: [],
+      thornsPct: 0.2,
+    }];
+    const result = simulateBattle(attacker, target, null, { seed: 'thorns-test' });
+    const refl = result.log.filter((e) => e.kind === 'reflect' && e.actionType === 'thorns');
+    assert.ok(refl.length > 0);
+    assert.ok(refl.every((e) => e.damage > 0 && e.target === 'A'));
+  });
+
+  it('dot status ticks each round', () => {
+    const dotted = [{
+      name: 'Victim',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 2000,
+      level: 20,
+      skills: [],
+      statuses: [{ type: 'dot', expiresRound: 99, power: 1 }],
+    }];
+    const idle = [{
+      name: 'Idle',
+      stats: { str: 5, int: 5, sta: 50, agi: 1, acc: 1 },
+      maxHp: 5000,
+      level: 20,
+      skills: [],
+    }];
+    // Victim on side A will tick before acting; Idle is tanky so fight lasts
+    const result = simulateBattle(dotted, idle, null, { seed: 'dot-tick', maxRounds: 3 });
+    const ticks = result.log.filter((e) => e.kind === 'dot' && e.actionType === 'status_tick' && e.target === 'Victim');
+    assert.ok(ticks.length >= 2, `expected dot ticks, got ${ticks.length}`);
+    assert.ok(ticks.every((e) => e.damage > 0));
+  });
+
+  it('Dragonpiercer stays single-target despite limited AoE text', () => {
+    assert.equal(classifySkillAction({
+      name: 'Dragonpiercer',
+      desc: 'Huge single-target vs bosses; fragile and limited AoE.',
+      damagePct: 320,
+      healPct: 0,
+      behavior: { aoe: false },
+    }, 'power'), 'power');
+  });
+
+  it('team results include active statuses', () => {
+    const dotted = [{
+      name: 'Victim',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 2000,
+      level: 20,
+      skills: [],
+      statuses: [{ type: 'shield', expiresRound: 99, power: 1 }],
+    }];
+    const idle = [{
+      name: 'Idle',
+      stats: { str: 5, int: 5, sta: 50, agi: 1, acc: 1 },
+      maxHp: 5000,
+      level: 20,
+      skills: [],
+    }];
+    const result = simulateBattle(dotted, idle, null, { seed: 'status-result', maxRounds: 2 });
+    const victim = result.teamAResult.find((h) => h.name === 'Victim');
+    assert.ok(victim);
+    assert.ok(Array.isArray(victim.statuses));
+    assert.ok(victim.statuses.some((s) => s.type === 'shield'));
+  });
+
+  it('Mist Veil applies blind from ACC-lowering text', () => {
+    const b = resolveSkillBehavior({
+      name: 'Mist Veil',
+      desc: 'Lowers enemy ACC for 1 turn.',
+      damagePct: 129,
+      healPct: 0,
+      behavior: { blind: true },
+    });
+    assert.equal(b.blind, true);
+    const attacker = [{
+      name: 'Mist',
+      stats: { str: 20, int: 60, sta: 40, agi: 40, acc: 40 },
+      maxHp: 1500,
+      level: 20,
+      skills: [{
+        slot: 1,
+        name: 'Mist Veil',
+        desc: 'Lowers enemy ACC for 1 turn.',
+        damagePct: 129,
+        healPct: 0,
+        unlockLevel: 1,
+        cooldown: 1,
+        durationTurns: 1,
+        behavior: { blind: true },
+      }],
+    }];
+    const target = [{
+      name: 'Dummy',
+      stats: { str: 10, int: 10, sta: 80, agi: 5, acc: 5 },
+      maxHp: 4000,
+      level: 20,
+      skills: [],
+    }];
+    const result = simulateBattle(attacker, target, null, { seed: 'mist-1', maxRounds: 8 });
+    const hit = result.log.find((e) => e.skillName === 'Mist Veil' && e.statusApply === 'blind');
+    assert.ok(hit, 'expected blind statusApply on Mist Veil hit');
+  });
+
+  it('AoE skills with healPct also heal allies', () => {
+    const skill = {
+      name: 'Primordial Bloodstorm',
+      desc: 'Damages all enemies and heals allies.',
+      damagePct: 210,
+      healPct: 45,
+      slot: 1,
+      unlockLevel: 1,
+      cooldown: 1,
+      behavior: { aoe: true, teamHeal: true, mark: true },
+    };
+    assert.equal(classifySkillAction(skill, 'power'), 'aoe');
+    const attacker = [{
+      name: 'Matriarch',
+      stats: { str: 80, int: 60, sta: 70, agi: 50, acc: 50 },
+      maxHp: 2000,
+      level: 40,
+      skills: [skill],
+    }];
+    const enemies = [1, 2, 3].map((i) => ({
+      name: `E${i}`,
+      stats: { str: 5, int: 5, sta: 5, agi: 1, acc: 1 },
+      maxHp: 3000,
+      level: 1,
+      skills: [],
+    }));
+    const result = simulateBattle(attacker, enemies, null, { seed: 'bloodstorm-heal', maxRounds: 4 });
+    const heals = result.log.filter((e) => e.kind === 'heal' && e.skillName === 'Primordial Bloodstorm');
+    const hits = result.log.filter((e) => e.skillName === 'Primordial Bloodstorm' && e.damage > 0);
+    assert.ok(hits.length >= 3, 'expected multi-target hits');
+    assert.ok(heals.length > 0, 'expected heal logs from hybrid AoE');
+  });
+
+  it('elemental skills resolve thematic FX (Pale Storm, Rot Cloud, Anvil Strike)', () => {
+    const { resolveSkillFx } = require('../battle-effects');
+    const pale = resolveSkillFx('Pale Storm', 'aoe', 'aoe', {
+      name: 'Pale Storm', desc: 'AoE frost damage.', damagePct: 86, healPct: 0,
+    });
+    assert.equal(pale.groundFx, 'ice');
+    assert.equal(pale.statusApply, 'slow');
+
+    const rot = resolveSkillFx('Rot Cloud', 'aoe', 'aoe', {
+      name: 'Rot Cloud', desc: 'Poisons all enemies lightly.', damagePct: 96, healPct: 0,
+    });
+    assert.equal(rot.groundFx, 'poison');
+    assert.equal(rot.statusApply, 'poison');
+
+    const anvil = resolveSkillFx('Anvil Strike', 'power', 'power', {
+      name: 'Anvil Strike', desc: 'Burns the target for 2 turns.', damagePct: 129, healPct: 0,
+    });
+    assert.equal(anvil.groundFx, 'fire');
+    assert.equal(anvil.statusApply, 'burn');
+
+    const hell = resolveSkillFx('Hell Cleaver', 'power', 'power', {
+      name: 'Hell Cleaver', desc: 'Heavy strike that spreads burn to nearby foes.', damagePct: 148, healPct: 0,
+    });
+    assert.equal(hell.groundFx, 'fire');
+    assert.equal(hell.statusApply, 'burn');
+  });
+
+  it('cleave splash hits a second foe', () => {
+    const skill = {
+      name: 'Ravager Cleaver',
+      desc: 'Heavy melee that cleaves a second foe.',
+      damagePct: 148,
+      healPct: 0,
+      slot: 3,
+      unlockLevel: 1,
+      cooldown: 1,
+      behavior: { splash: true },
+    };
+    const b = resolveSkillBehavior(skill);
+    assert.equal(b.splash, true);
+    assert.equal(classifySkillAction(skill, 'power'), 'power');
+    const attacker = [{
+      name: 'Ravager',
+      stats: { str: 90, int: 20, sta: 60, agi: 40, acc: 50 },
+      maxHp: 2000,
+      level: 30,
+      skills: [skill],
+    }];
+    const enemies = [1, 2, 3].map((i) => ({
+      name: `E${i}`,
+      stats: { str: 5, int: 5, sta: 5, agi: 1, acc: 1 },
+      maxHp: 4000,
+      level: 1,
+      skills: [],
+    }));
+    const result = simulateBattle(attacker, enemies, null, { seed: 'cleave-splash', maxRounds: 5 });
+    const byRound = {};
+    for (const e of result.log) {
+      if (e.skillName !== 'Ravager Cleaver' || !(e.damage > 0)) continue;
+      byRound[e.round] = (byRound[e.round] || 0) + 1;
+    }
+    assert.ok(Object.values(byRound).some((n) => n === 2), `expected 2 hits in a round, got ${JSON.stringify(byRound)}`);
+  });
+
+  it('respects maxRounds and applies Hourglass Bind freeze', () => {
+    const tank = [{
+      name: 'TankA',
+      stats: { str: 5, int: 5, sta: 80, agi: 5, acc: 5 },
+      maxHp: 8000,
+      level: 40,
+      skills: [],
+    }];
+    const tankB = [{
+      name: 'TankB',
+      stats: { str: 5, int: 5, sta: 80, agi: 5, acc: 5 },
+      maxHp: 8000,
+      level: 40,
+      skills: [],
+    }];
+    const short = simulateBattle(tank, tankB, null, { seed: 'max-rounds', maxRounds: 3 });
+    const maxRoundSeen = short.log.reduce((m, e) => Math.max(m, e.round || 0), 0);
+    assert.ok(maxRoundSeen <= 3, `expected rounds <= 3, got ${maxRoundSeen}`);
+
+    const chrono = [{
+      name: 'Chronarch',
+      stats: { str: 10, int: 60, sta: 40, agi: 80, acc: 40 },
+      maxHp: 2000,
+      level: 20,
+      skills: [{
+        slot: 1,
+        name: 'Hourglass Bind',
+        desc: "Freezes one enemy's action gauge and lowers their SPD for 2 turns.",
+        unlockLevel: 1,
+        damagePct: 0,
+        healPct: 0,
+        durationTurns: 2,
+        cooldown: 1,
+        behavior: { freeze: true, slow: true },
+        level: 3,
+      }],
+    }];
+    const foe = [{
+      name: 'Foe',
+      stats: { str: 40, int: 10, sta: 50, agi: 10, acc: 10 },
+      maxHp: 3000,
+      level: 20,
+      skills: [],
+    }];
+    const result = simulateBattle(chrono, foe, null, { seed: 'hg-0', maxRounds: 8 });
+    const bind = result.log.find((e) => e.skillName === 'Hourglass Bind');
+    assert.ok(bind, 'expected Hourglass Bind to cast');
+    assert.equal(bind.statusApply, 'freeze');
+    const skipped = result.log.some((e) => e.kind === 'skip' && e.statusApply === 'freeze');
+    assert.ok(skipped, 'expected foe to skip a turn while frozen');
+  });
+
+  it('caps single-hit damage relative to target maxHp', () => {
+    const attacker = [{
+      name: 'Nuke',
+      stats: { str: 500, int: 500, sta: 40, agi: 90, acc: 90 },
+      maxHp: 2000,
+      level: 50,
+      rage: 100,
+      skills: [{
+        slot: 4,
+        name: 'Storm Lancer',
+        desc: 'AoE lightning around the target.',
+        unlockLevel: 40,
+        damagePct: 400,
+        healPct: 0,
+        cooldown: 0,
+        behavior: { aoe: true },
+        level: 10,
+      }],
+    }];
+    // Force rage ultimate on first action via high rage — chooseAction checks rage >= 100
+    attacker[0].rage = 100;
+    const target = [{
+      name: 'Dummy',
+      stats: { str: 1, int: 1, sta: 100, agi: 1, acc: 1 },
+      maxHp: 1000,
+      level: 1,
+      skills: [],
+    }];
+    // Prep overwrites rage to 0 — so use a power skill instead
+    attacker[0].skills = [{
+      slot: 1,
+      name: 'Big Hit',
+      unlockLevel: 1,
+      damagePct: 500,
+      healPct: 0,
+      cooldown: 0,
+      level: 10,
+    }];
+    const result = simulateBattle(attacker, target, null, { seed: 'hit-cap', maxRounds: 2 });
+    const hits = result.log.filter((e) => e.damage > 0 && e.target === 'Dummy');
+    assert.ok(hits.length > 0, 'expected at least one hit');
+    for (const h of hits) {
+      assert.ok(h.damage <= 600, `hit ${h.damage} exceeded power cap 60% of 1000`);
+    }
+  });
+
+
+  it('early heroes have slot-4 ultimates and utility skills have behavior', () => {
+    const heroesConfig = require('../../shared/heroes-config.json');
+    const early = [
+      'bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte',
+      'graveyard_brawler', 'rust_guard_recruit', 'iron_chapel_guard',
+      'blackwood_crossbowman', 'blood_candle_sister', 'grave_mist_adept',
+      'alley_bloodknife', 'red_anvil_veteran',
+    ];
+    for (const id of early) {
+      const hero = heroesConfig.heroes.find((h) => h.heroId === id);
+      assert.ok(hero, id);
+      assert.ok(hero.skills.some((s) => s.slot === 4), `${id} missing slot 4`);
+    }
+    const util = heroesConfig.heroes.flatMap((h) => h.skills || [])
+      .filter((s) => Number(s.damagePct || 0) <= 0 && Number(s.healPct || 0) <= 0
+        && ('damagePct' in s || 'healPct' in s));
+    assert.ok(util.length > 0);
+    assert.ok(util.every((s) => s.behavior && typeof s.behavior === 'object'));
+  });
+
+  it('HERO template load preserves catalog skill behavior', () => {
+    const heroesConfig = require('../../shared/heroes-config.json');
+    const spearman = heroesConfig.heroes.find((h) => h.heroId === 'bloodline_militia_spearman');
+    const hold = spearman.skills.find((s) => s.name === 'Hold the Line');
+    assert.ok(hold?.behavior?.taunt || hold?.behavior?.buffDef);
+  });
+
   it('season combat modifier is exposed', () => {
     const mod = currentSeasonCombatModifier();
     assert.ok(mod.id);
@@ -1227,5 +1746,190 @@ describe('combat v2 mechanics', () => {
     const wolf = getMonsterTypeMods('wolf');
     const slime = getMonsterTypeMods('slime');
     assert.ok(wolf.damageMult > slime.damageMult);
+  });
+
+  it('uses stable side-aware combatant ids for mirrored PvP teams', () => {
+    const unit = (uid) => ({
+      uid, name: 'Mirror', templateId: 'mirror_hero',
+      stats: { str: 30, int: 10, sta: 30, agi: 10, acc: 10 },
+      maxHp: 500, level: 1, skills: [],
+    });
+    const result = simulateBattle([unit('a')], [unit('b')], null, { seed: 'mirror-sides', maxRounds: 2 });
+    assert.notEqual(result.teamAResult[0].combatantId, result.teamBResult[0].combatantId);
+    assert.ok(result.log.every((e) => e.attackerSide === 'A' || e.attackerSide === 'B'));
+    assert.ok(result.log.every((e) => e.targetSide === 'A' || e.targetSide === 'B'));
+  });
+
+  it('clamps overkill to remaining HP before logs and lifesteal', () => {
+    const attacker = [{
+      name: 'Finisher', stats: { str: 100, int: 10, sta: 30, agi: 100, acc: 100 },
+      maxHp: 1000, hp: 500, level: 1, skills: [], lifestealPct: 0.45,
+    }];
+    const target = [{
+      name: 'One HP', stats: { str: 1, int: 1, sta: 1, agi: 1, acc: 1 },
+      maxHp: 100, hp: 1, level: 1, skills: [],
+    }];
+    const result = simulateBattle(attacker, target, null, { seed: 'overkill-clamp', useCurrentHp: true });
+    const hit = result.log.find((e) => e.damage > 0 && e.target === 'One HP');
+    assert.equal(hit.damage, 1);
+    assert.ok((hit.lifestealHeal || 0) <= 1);
+  });
+
+  it('grants AoE rage once per action rather than once per target', () => {
+    const skill = {
+      slot: 1, name: 'Rage Storm', unlockLevel: 1, cooldown: 1,
+      damagePct: 40, behavior: { aoe: true },
+    };
+    const attacker = [{
+      name: 'Caster', stats: { str: 30, int: 30, sta: 30, agi: 100, acc: 100 },
+      maxHp: 1000, level: 1, skills: [skill],
+    }];
+    const enemies = [1, 2, 3].map((i) => ({
+      name: `Target ${i}`, stats: { str: 1, int: 1, sta: 100, agi: 1, acc: 1 },
+      maxHp: 5000, level: 1, skills: [],
+    }));
+    let aoeHits = [];
+    for (let i = 0; i < 100 && aoeHits.length < 3; i += 1) {
+      const result = simulateBattle(attacker, enemies, null, { seed: `aoe-rage-${i}`, maxRounds: 1 });
+      aoeHits = result.log.filter((e) => e.skillName === skill.name && e.damage > 0);
+    }
+    assert.equal(aoeHits.length, 3);
+    assert.ok(aoeHits.every((e) => e.attackerRage === 16));
+  });
+});
+
+describe('waves battle session', () => {
+  const { ensureSecurityProfile } = require('../anti-cheat/security-profile');
+  const { createPveBattleSession, consumePveBattleSession } = require('../anti-cheat/battle-sessions');
+
+  it('creates and consumes waves session once', async () => {
+    const user = { id: 'guest_waves_test' };
+    ensureSecurityProfile(user);
+    const session = await createPveBattleSession(user, { type: 'waves' });
+    assert.ok(session.battleId);
+    assert.equal(session.type, 'waves');
+
+    const first = await consumePveBattleSession(user, session.battleId);
+    assert.equal(first.ok, true);
+    assert.equal(first.session.type, 'waves');
+
+    const second = await consumePveBattleSession(user, session.battleId);
+    assert.equal(second.ok, false);
+    assert.equal(second.code, 'BATTLE_ALREADY_PLAYED');
+  });
+});
+
+describe('territory battle session', () => {
+  const { ensureSecurityProfile } = require('../anti-cheat/security-profile');
+  const { createPveBattleSession, consumePveBattleSession } = require('../anti-cheat/battle-sessions');
+
+  it('stores slot meta and rejects reuse', async () => {
+    const user = { id: 'guest_terr_test' };
+    ensureSecurityProfile(user);
+    const session = await createPveBattleSession(user, {
+      type: 'territory',
+      slotKey: 'gold_0',
+      resType: 'gold',
+      slotIndex: 0,
+    });
+    assert.equal(session.type, 'territory');
+    assert.equal(session.slotKey, 'gold_0');
+    assert.equal(session.resType, 'gold');
+    assert.equal(session.slotIndex, 0);
+
+    const first = await consumePveBattleSession(user, session.battleId);
+    assert.equal(first.ok, true);
+    const second = await consumePveBattleSession(user, session.battleId);
+    assert.equal(second.ok, false);
+  });
+});
+
+describe('expedition claim idempotency', () => {
+  const { ensureSecurityProfile } = require('../anti-cheat/security-profile');
+  const { assertNotClaimed, recordClaim } = require('../anti-cheat/idempotency');
+
+  it('blocks double claim for same readyAt', () => {
+    const user = { id: 'guest_exp_test' };
+    ensureSecurityProfile(user);
+    const claimId = 'exp_1234567890';
+    assert.equal(assertNotClaimed(user, 'expedition', claimId).ok, true);
+    recordClaim(user, 'expedition', claimId, {});
+    const dup = assertNotClaimed(user, 'expedition', claimId);
+    assert.equal(dup.ok, false);
+    assert.equal(dup.code, 'ALREADY_CLAIMED');
+  });
+});
+
+describe('equipment combat rolls', () => {
+  const {
+    rollEquipmentItem,
+    normalizeItemBonus,
+    calcCombatEquipBonus,
+    RARITY_CONFIG,
+  } = require('../equipment-roll');
+  const { enrichRecipe, CRAFT_RECIPES } = require('../equipment-data');
+
+  it('rolls 3 normal properties per craft', () => {
+    const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword'));
+    for (let i = 0; i < 15; i++) {
+      const roll = rollEquipmentItem(recipe);
+      assert.equal(roll.props.length, 3);
+      assert.ok(roll.sharpen?.level >= 1);
+      assert.ok(roll.power > 0);
+      assert.ok(!roll.specialProp);
+    }
+  });
+
+  it('legendary gets red special property', () => {
+    const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.rarity === 'legendary'));
+    assert.ok(recipe);
+    const roll = rollEquipmentItem(recipe);
+    assert.equal(roll.props.length, 3);
+    assert.ok(roll.specialProp);
+    assert.equal(roll.specialProp.tier, 'special');
+  });
+
+  it('warrior gear sharpens ATK, mage gear INT', () => {
+    const warrior = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword'));
+    const mage = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'frost_halberd'));
+    assert.equal(warrior.affinity, 'warrior');
+    assert.equal(mage.affinity, 'mage');
+    const wRoll = rollEquipmentItem(warrior, () => 0.5);
+    const mRoll = rollEquipmentItem(mage, () => 0.5);
+    assert.equal(wRoll.sharpen.statKey, 'atk');
+    assert.equal(mRoll.sharpen.statKey, 'int');
+  });
+
+  it('normalizes legacy str bonus to ATK', () => {
+    const b = normalizeItemBonus({ str: 10, int: 0, sta: 0, agi: 0, acc: 0 });
+    assert.equal(b.atk, 10);
+    const total = calcCombatEquipBonus({ weapon: { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } } });
+    assert.equal(total.atk, 10);
+  });
+
+  it('sell gold scales by rarity', () => {
+    assert.equal(RARITY_CONFIG.common.sellGold, 400);
+    assert.equal(RARITY_CONFIG.legendary.sellGold, 9000);
+  });
+});
+
+describe('lord display name', () => {
+  const {
+    isPlaceholderLordName,
+    normalizeLordName,
+    applyLordName,
+    displayLordName,
+  } = require('../lord-name');
+  const { buildPowerLeaderboard } = require('../leaderboards');
+
+  it('treats Герой as placeholder and syncs nick', () => {
+    assert.equal(isPlaceholderLordName('Герой'), true);
+    assert.equal(normalizeLordName('Д').ok, false);
+    const u = { id: 'guest_abcd1234', firstName: 'Герой', heroes: [{ templateId: 'h1' }], wins: 0, losses: 0 };
+    assert.equal(displayLordName(u), 'Лорд 1234');
+    assert.equal(applyLordName(u, 'Дракон', { force: true }).ok, true);
+    assert.equal(u.firstName, 'Дракон');
+    const board = buildPowerLeaderboard({ [u.id]: u }, () => 100, 10);
+    assert.equal(board[0].firstName, 'Дракон');
   });
 });

@@ -183,72 +183,6 @@
   background: transparent;
 }
 
-.web3-panel__beta-state {
-  margin: 10px 0;
-  padding: 8px 10px;
-  border: 1px solid rgba(210, 161, 62, 0.45);
-  background: rgba(45, 28, 16, 0.7);
-  color: #e4c476;
-  font-size: 12px;
-  text-align: center;
-}
-
-.web3-panel__beta-state--active {
-  border-color: rgba(78, 191, 125, 0.5);
-  color: #9de0b5;
-  background: rgba(16, 48, 31, 0.6);
-}
-
-.web3-panel__invite-gate {
-  display: grid;
-  gap: 9px;
-  margin: 12px 0;
-}
-
-.web3-panel__invite-label {
-  color: var(--text-main, #f1dfbb);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.web3-panel__invite-input {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid rgba(210, 161, 62, 0.55);
-  background: rgba(8, 7, 9, 0.85);
-  color: #f6e4b5;
-  padding: 9px 11px;
-  font: 700 14px/1.2 monospace;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  box-sizing: border-box;
-}
-
-.web3-panel__invite-input:focus {
-  outline: 2px solid rgba(223, 171, 68, 0.35);
-  outline-offset: 1px;
-}
-
-.web3-panel__btn--disconnect {
-  padding: 8px 12px;
-  font-size: 11px;
-  color: #ffc2c2;
-  background: rgba(130, 34, 34, 0.2);
-  border-color: rgba(220, 82, 82, 0.45);
-}
-
-.web3-panel__btn--disconnect:hover:not(:disabled) {
-  background: rgba(160, 42, 42, 0.3);
-  border-color: rgba(242, 105, 105, 0.7);
-}
-
-.web3-panel__success {
-  margin: 10px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #79d7a0;
-}
-
 .web3-panel__balance-card {
   display: flex;
   flex-wrap: wrap;
@@ -364,34 +298,12 @@
   color: #e8b040;
 }
 
-.web3-panel__reward-wait {
-  font-size: 10px;
-  color: #9aa3ad;
-}
-
-.web3-panel__reward-result {
-  font-size: 10px;
-  line-height: 1.35;
-}
-
-.web3-panel__reward-result--success {
-  color: #6fcf97;
-}
-
-.web3-panel__reward-result--error {
-  color: #ff8f8f;
-}
-
 .web3-panel__reward-action {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   flex-shrink: 0;
-}
-
-.web3-panel__reward-action .web3-panel__btn {
-  min-width: 104px;
 }
 
 .web3-panel__reward-amount {
@@ -421,69 +333,4 @@
 .web3-panel__history a {
   color: #9945ff;
   margin-left: 4px;
-}
-
-@media (max-width: 600px) {
-  .web3-panel {
-    max-width: 100%;
-    margin: 8px 0 14px;
-    padding: 12px 10px;
-    overflow: visible;
-  }
-
-  .web3-panel__wallet-btns {
-    position: relative;
-    z-index: 2;
-    width: 100%;
-    visibility: visible;
-    pointer-events: auto;
-  }
-
-  .web3-panel__wallet-btns .web3-panel__btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 48px;
-    padding: 11px 12px;
-    visibility: visible;
-    pointer-events: auto;
-  }
-
-  .web3-panel__balance-card {
-    align-items: center;
-  }
-
-  .web3-panel__balance-card .web3-panel__btn {
-    min-height: 44px;
-    margin-left: auto;
-  }
-
-  .web3-panel__wallet-addr {
-    overflow-wrap: anywhere;
-  }
-
-  .web3-panel__reward {
-    min-width: 0;
-  }
-
-  .web3-panel__reward-action .web3-panel__btn {
-    min-height: 44px;
-  }
-}
-
-@media (max-width: 360px) {
-  .web3-panel__reward {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .web3-panel__reward-action {
-    width: 100%;
-    align-items: stretch;
-  }
-
-  .web3-panel__reward-action .web3-panel__btn {
-    width: 100%;
-  }
 }

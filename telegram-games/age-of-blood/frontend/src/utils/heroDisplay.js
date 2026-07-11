@@ -17,8 +17,8 @@ export function formatHeroHp(value) {
   return String(n);
 }
 
-/** Display combat stats: HP / ATK / DEF / SPD / CRIT */
-export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit'];
+/** Display combat stats: HP / ATK / DEF / SPD / CRIT / INT */
+export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit', 'int'];
 
 export const COMBAT_STAT_META = {
   hp:   { label: 'HP',   icon: '❤️', color: '#3dcf7a', max: 4000 },
@@ -26,18 +26,24 @@ export const COMBAT_STAT_META = {
   def:  { label: 'DEF',  icon: '🛡️', color: '#6aa8e0', max: 260 },
   spd:  { label: 'SPD',  icon: '💨', color: '#e0b040', max: 160 },
   crit: { label: 'CRIT', icon: '💥', color: '#c86bff', max: 30 },
+  int:  { label: 'INT',  icon: '🔮', color: '#7ec8ff', max: 220 },
 };
 
 /**
- * Resolve HP/ATK/DEF/SPD/CRIT for UI.
+ * Resolve HP/ATK/DEF/SPD/CRIT/INT for UI.
  * Prefer combatProfile from catalog; fall back from legacy str/int/sta/agi/acc.
  */
 export function resolveCombatProfile(hero) {
   if (!hero) {
-    return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 };
+    return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
   }
   const cp = hero.combatProfile || {};
-  const stats = hero.stats || {};
+  const stats = hero.stats || hero.base || {};
+  const str = Number(stats.str) || 0;
+  const intFromStats = Number(stats.int) || 0;
+  const sta = Number(stats.sta) || 0;
+  const agi = Number(stats.agi) || 0;
+  const acc = Number(stats.acc) || 0;
   const hasCp = cp.hp != null || cp.atk != null || cp.def != null || cp.spd != null;
 
   if (hasCp) {
@@ -47,20 +53,19 @@ export function resolveCombatProfile(hero) {
       def: Math.round(Number(cp.def) || 0),
       spd: Math.round(Number(cp.spd) || 0),
       crit: Math.round(Number(cp.crit) || 0),
+      // INT всегда из профиля или базовых статов — даже если старый combatProfile без int.
+      int: Math.round(Number(cp.int != null ? cp.int : intFromStats) || 0),
     };
   }
 
-  const str = Number(stats.str) || 0;
-  const int_ = Number(stats.int) || 0;
-  const sta = Number(stats.sta) || 0;
-  const agi = Number(stats.agi) || 0;
-  const acc = Number(stats.acc) || 0;
+  const magePrimary = intFromStats > str * 1.05;
   return {
     hp: heroMaxHpDisplay(hero),
-    atk: Math.round(Math.max(str, int_)),
+    atk: Math.round(magePrimary ? intFromStats * 1.8 + str * 1.1 : str * 1.8 + intFromStats * 1.1),
     def: Math.round(sta * 0.55),
     spd: Math.round(agi),
     crit: Math.max(4, Math.round(acc / 4)),
+    int: Math.round(intFromStats),
   };
 }
 

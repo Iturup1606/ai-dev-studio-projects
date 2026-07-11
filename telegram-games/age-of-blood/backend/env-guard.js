@@ -18,6 +18,15 @@ function isWeakSessionSecret(secret) {
   return false;
 }
 
+function getAuthMode() {
+  const allowGuest = process.env.AUTH_ALLOW_GUEST === '1';
+  const hasTelegram = !!process.env.TELEGRAM_BOT_TOKEN;
+  if (hasTelegram && allowGuest) return 'hybrid';
+  if (hasTelegram) return 'telegram';
+  if (allowGuest) return 'guest';
+  return 'none';
+}
+
 function assertProductionEnv() {
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) return { ok: true, mode: 'development' };
@@ -37,22 +46,32 @@ function assertProductionEnv() {
     process.exit(1);
   }
 
-  if (!process.env.TELEGRAM_BOT_TOKEN) {
-    console.warn('Telegram integration disabled: TELEGRAM_BOT_TOKEN is missing.');
-  }
-
-  if (process.env.TELEGRAM_BOT_TOKEN && process.env.AUTH_ALLOW_GUEST === '1') {
+  const authMode = getAuthMode();
+  if (authMode === 'none') {
     console.error(
-      '❌ FATAL: AUTH_ALLOW_GUEST=1 запрещён в production — отключите гостевой режим',
+      '❌ FATAL: В production нужен TELEGRAM_BOT_TOKEN и/или AUTH_ALLOW_GUEST=1. См. DEPLOY.md',
     );
     process.exit(1);
   }
 
-  return { ok: true, mode: 'production' };
+  if (authMode === 'guest') {
+    console.warn(
+      '⚠️  Production auth=guest only (AUTH_ALLOW_GUEST=1, без TELEGRAM_BOT_TOKEN). Ок для браузерного релиза.',
+    );
+  }
+
+  if (authMode === 'hybrid') {
+    console.warn(
+      '⚠️  AUTH_ALLOW_GUEST=1 и TELEGRAM_BOT_TOKEN заданы одновременно — доступны оба режима входа',
+    );
+  }
+
+  return { ok: true, mode: 'production', authMode };
 }
 
 module.exports = {
   assertProductionEnv,
   isWeakSessionSecret,
   getSessionSecret,
+  getAuthMode,
 };

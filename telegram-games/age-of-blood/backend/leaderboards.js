@@ -25,11 +25,12 @@ function effectiveLordAvatarId(user) {
 }
 
 function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
+  const { displayLordName } = require('./lord-name');
   return Object.values(users)
     .filter((u) => (u.heroes || []).length > 0)
     .map((u) => ({
       id: u.id,
-      firstName: u.firstName || 'Лорд',
+      firstName: displayLordName(u),
       lordAvatarTemplateId: effectiveLordAvatarId(u),
       power: heroPowerFn(u),
       heroCount: (u.heroes || []).length,
@@ -42,6 +43,7 @@ function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
 }
 
 function buildFloorLeaderboard(users, limit = 50) {
+  const { displayLordName } = require('./lord-name');
   return Object.values(users)
     .filter((u) => (u.heroes || []).length > 0)
     .map((u) => {
@@ -50,7 +52,7 @@ function buildFloorLeaderboard(users, limit = 50) {
       const mapStages = mapStagesCleared(u.mapProgress);
       return {
         id: u.id,
-        firstName: u.firstName || 'Лорд',
+        firstName: displayLordName(u),
         lordAvatarTemplateId: effectiveLordAvatarId(u),
         towerFloor,
         pveTier,

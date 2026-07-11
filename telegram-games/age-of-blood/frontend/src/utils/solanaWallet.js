@@ -27,31 +27,6 @@ export function detectWalletProviders() {
   return WALLET_PROVIDERS.filter((p) => !!getProviderWindow(p.id));
 }
 
-export function isMobileBrowser() {
-  if (typeof window === 'undefined') return false;
-  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(window.navigator?.userAgent || '');
-  const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches;
-  return mobileUa || !!coarsePointer;
-}
-
-export function phantomBrowseUrl(url) {
-  if (typeof window === 'undefined') return '';
-  const target = String(url || window.location.href).split('#')[0];
-  const ref = window.location.origin;
-  return `https://phantom.app/ul/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(ref)}`;
-}
-
-export function openInPhantom(url) {
-  const deeplink = phantomBrowseUrl(url);
-  if (!deeplink) return false;
-  try {
-    window.location.assign(deeplink);
-    return true;
-  } catch {
-    return openInExternalBrowser(deeplink);
-  }
-}
-
 /**
  * Connect wallet extension and return base58 public key.
  */
@@ -64,19 +39,6 @@ export async function connectWallet(providerId = 'phantom') {
   const pubkey = resp?.publicKey?.toString?.() || provider.publicKey?.toString?.();
   if (!pubkey) throw new Error('Не удалось получить адрес кошелька');
   return { provider, providerId, publicKey: pubkey };
-}
-
-/** Disconnect browser wallet sessions so another account can be selected. */
-export async function disconnectWalletProviders() {
-  const activeProviders = WALLET_PROVIDERS
-    .map((walletProvider) => getProviderWindow(walletProvider.id))
-    .filter(Boolean);
-
-  await Promise.allSettled(
-    activeProviders.map((provider) => (
-      typeof provider.disconnect === 'function' ? provider.disconnect() : Promise.resolve()
-    )),
-  );
 }
 
 /**

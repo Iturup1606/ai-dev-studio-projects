@@ -23,7 +23,9 @@ function f2pDailyCrystalBudget() {
   };
 }
 
-/** Can F2P afford one summon per day after completing all quests? */
+/** Can F2P afford one summon per day after completing all quests?
+ * Assumes quests bucket cap >= quest crystal total (see ECON_DAY_CRYSTAL_CAPS.quests).
+ */
 function f2pSummonAffordability() {
   const budget = f2pDailyCrystalBudget();
   return {

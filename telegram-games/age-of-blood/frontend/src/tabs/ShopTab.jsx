@@ -5,6 +5,7 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
 import TabTitleRow from '../components/TabTitleRow';
 
+
 function WheelOfFortune({ userId, onUserUpdate }) {
   const [status, setStatus] = useState(null);
   const [spinning, setSpinning] = useState(false);

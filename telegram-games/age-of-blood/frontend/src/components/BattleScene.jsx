@@ -28,24 +28,37 @@ import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import './BattleScene.css';
 
-const BATTLE_BG_VER = '22';
+/** Фон арены: отдельный webp на биом, иначе blood-arena + CSS-грейд темы. */
+const BATTLE_BG_VER = '26';
+const BATTLE_BG_FALLBACK = 'blood-arena';
+const BATTLE_BG_THEMES = new Set([
+  'blood-arena', 'forest', 'desert', 'winter', 'ruins', 'pvp-castle', 'pvp-desert',
+]);
+/** Themes that ship a dedicated webp (graded from blood-arena plate). */
+const BATTLE_BG_DEDICATED = new Set([
+  'blood-arena', 'forest', 'desert', 'winter', 'ruins', 'pvp-castle', 'pvp-desert',
+]);
+const BATTLE_BG_GROUND_LINE = {
+  'blood-arena': '52%',
+  forest: '48%',
+  desert: '50%',
+  winter: '48%',
+  ruins: '50%',
+  'pvp-castle': '50%',
+  'pvp-desert': '50%',
+};
+
+const DEFAULT_BATTLE_BG = `/images/battle-bg/${BATTLE_BG_FALLBACK}.webp`;
 const MAX_GROUND_FX = 3;
 const MAX_IMPACT_FX = 4;
 
-/** Единый фон арены — Blood Arena (везде). */
-const BATTLE_BG_SLUG = 'blood-arena';
-const BATTLE_BG_GROUND_LINE = {
-  'blood-arena': '52%',
-};
-
-const DEFAULT_BATTLE_BG = `/images/battle-bg/${BATTLE_BG_SLUG}.webp`;
-
-function pickBattleBg(_theme, _seedKey) {
+function pickBattleBg(theme, _seedKey) {
   const q = `?v=${BATTLE_BG_VER}`;
-  const slug = BATTLE_BG_SLUG;
-  const png = `/images/battle-bg/${slug}.png${q}`;
-  const webp = `/images/battle-bg/${slug}.webp${q}`;
-  return { slug, jpg: png, png, webp, src: webp };
+  const raw = String(theme || BATTLE_BG_FALLBACK);
+  const slug = BATTLE_BG_THEMES.has(raw) ? raw : BATTLE_BG_FALLBACK;
+  const fileSlug = BATTLE_BG_DEDICATED.has(slug) ? slug : BATTLE_BG_FALLBACK;
+  const webp = `/images/battle-bg/${fileSlug}.webp${q}`;
+  return { slug, theme: slug, jpg: webp, png: webp, webp, src: webp };
 }
 const ENEMY_ICONS = ['👹', '🐺', '💀'];
 
@@ -169,6 +182,7 @@ function BattleUnit({
             'battle-unit__hp-wrap',
             hpPulse ? 'battle-unit__hp-wrap--pulse' : '',
             pct < 100 ? 'battle-unit__hp-wrap--damaged' : '',
+            statuses.length > 0 ? 'battle-unit__hp-wrap--statuses' : '',
           ].filter(Boolean).join(' ')}>
             {statuses.length > 0 && (
               <div className="battle-status-row battle-unit__hp-statuses" aria-label="Бафы и дебафы">
@@ -304,6 +318,7 @@ export default function BattleScene({
   const BATTLE_SPEED_BASE = 0.72;
   const [speed, setSpeed] = useState(1);
   const [animIndex, setAnimIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const [hpA, setHpA] = useState({});
   const [hpB, setHpB] = useState({});
   const [currentRound, setCurrentRound] = useState(1);
@@ -325,7 +340,24 @@ export default function BattleScene({
   const [cameraZoom, setCameraZoom] = useState(false);
   const [hitStop, setHitStop] = useState(false);
   const [comboFx, setComboFx] = useState(null);
-  const [fxQuality, setFxQuality] = useState(() => localStorage.getItem('aob_fx_quality') || 'high');
+  const [fxQuality, setFxQuality] = useState(() => {
+    try {
+      const raw = localStorage.getItem('aob_fx_quality');
+      const migrated = localStorage.getItem('aob_fx_quality_v2');
+      if (!migrated) {
+        localStorage.setItem('aob_fx_quality_v2', '1');
+        // One-time bump: users stuck on Low missed most ground FX / SFX
+        if (!raw || raw === 'low') {
+          localStorage.setItem('aob_fx_quality', 'high');
+          return 'high';
+        }
+      }
+      if (raw === 'low' || raw === 'medium' || raw === 'high') return raw;
+    } catch {
+      /* ignore */
+    }
+    return 'high';
+  });
   const [ultimateSceneClass, setUltimateSceneClass] = useState(null);
   const [attackPhase, setAttackPhase] = useState({ side: null, name: null, phase: null });
   const [approachMotion, setApproachMotion] = useState({ side: null, name: null });
@@ -339,6 +371,7 @@ export default function BattleScene({
   const fxIdRef = useRef(0);
   const comboRef = useRef({ target: null, count: 0, round: 0 });
   const lastRoundRef = useRef(1);
+  const lastAreaFxRef = useRef('');
   const arenaRef = useRef(null);
   const audioCtxRef = useRef(null);
   const sfxGainRef = useRef(null);
@@ -401,6 +434,8 @@ export default function BattleScene({
     setHpA(initA);
     setHpB(initB);
     setAnimIndex(0);
+    lastAreaFxRef.current = '';
+    setIsPaused(false);
     setDamageNumbers([]);
     setActive(null);
     setHit(null);
@@ -426,8 +461,10 @@ export default function BattleScene({
     setHpPulseKeys({});
     setCurrentRound(1);
     lastRoundRef.current = 1;
-    const pack = pickBattleBg();
-    setBgTheme('blood-arena');
+    const theme = battleMeta?.backgroundTheme
+      || (isPvp ? 'pvp-castle' : 'blood-arena');
+    const pack = pickBattleBg(theme);
+    setBgTheme(theme);
     setBgPack(pack);
     setBgSrc(pack.src);
   }, [battleResult, isPvp, battleMeta, clearScheduled]);
@@ -641,16 +678,14 @@ export default function BattleScene({
 
   const onBgError = useCallback(() => {
     setBgSrc((current) => {
-      if (current.includes('.webp')) {
-        return current.replace('.webp', '.png');
-      }
-      const fallback = DEFAULT_BATTLE_BG.replace('.webp', '.png');
-      return current === fallback ? current : fallback;
+      if (current === DEFAULT_BATTLE_BG) return current;
+      return DEFAULT_BATTLE_BG;
     });
   }, []);
 
   useEffect(() => {
     if (!battleResult) return;
+    if (isPaused) return undefined;
     const log = battleResult.log || [];
     if (animIndex >= log.length) {
       setActive(null);
@@ -665,9 +700,10 @@ export default function BattleScene({
 
     const timer = schedule(() => {
       const entry = log[animIndex];
-      const attackerIsA = battleResult.teamAResult.some((h) => h.name === entry.attacker);
-      const targetSide = attackerIsA ? 'B' : 'A';
-      const attackerSide = attackerIsA ? 'A' : 'B';
+      const attackerSide = entry.attackerSide
+        || (battleResult.teamAResult.some((h) => h.name === entry.attacker) ? 'A' : 'B');
+      const attackerIsA = attackerSide === 'A';
+      const targetSide = entry.targetSide || (attackerIsA ? 'B' : 'A');
       const targetKey = `${targetSide}-${entry.target}`;
 
       if (entry.round) {
@@ -740,6 +776,7 @@ export default function BattleScene({
       let kind = entry.kind || 'hit';
       if (kind === 'dodge') text = 'Промах!';
       else if (kind === 'heal') text = `+${Math.abs(entry.damage)}`;
+      else if (kind === 'reflect') text = `↺ -${entry.damage}`;
       else text = hitInfo.icon ? `${hitInfo.icon} -${entry.damage}` : `-${entry.damage}`;
 
       const float = {
@@ -794,10 +831,17 @@ export default function BattleScene({
         schedule(() => setLineFx(null), 520 / playbackSpeed);
       }
 
-      if (isSkillAction && vfx.rain && fxQuality === 'high') {
+      const areaFxKey = `${entry.round}:${entry.attackerId || entry.attacker}:${entry.skillName}`;
+      if (isSkillAction && vfx.rain && fxQuality !== 'low' && lastAreaFxRef.current !== areaFxKey) {
+        lastAreaFxRef.current = areaFxKey;
         setTelegraphFx({ side: targetSide, type: vfx.rain, id: Date.now() + Math.random() });
         schedule(() => setTelegraphFx(null), 220 / playbackSpeed);
-        setRainFx({ type: vfx.rain, side: targetSide, count: vfx.multi || 4, id: Date.now() + Math.random() });
+        setRainFx({
+          type: vfx.rain,
+          side: targetSide,
+          count: fxQuality === 'high' ? (vfx.multi || 4) : Math.min(3, vfx.multi || 3),
+          id: Date.now() + Math.random(),
+        });
         schedule(() => setRainFx(null), 920 / playbackSpeed);
       }
 
@@ -875,23 +919,36 @@ export default function BattleScene({
       }
 
       if (fx.status && fx.duration > 0) {
-        const expiresRound = (entry.round || currentRound) + fx.duration;
         const appliedAt = Date.now();
+        const statusTargets = (entry.appliedStatuses && entry.appliedStatuses.length)
+          ? entry.appliedStatuses.filter((s) => s.type && s.type !== 'cleanse')
+          : [{ type: fx.status, target: entry.target, duration: fx.duration }];
         setUnitStatuses((prev) => {
-          const existing = (prev[targetKey] || []).filter((s) => s.type !== fx.status);
-          return {
-            ...prev,
-            [targetKey]: [...existing, { type: fx.status, expiresRound, appliedAt, isNew: true }],
-          };
+          let next = { ...prev };
+          statusTargets.forEach((st) => {
+            const onA = battleResult.teamAResult.some((h) => h.name === st.target);
+            const onB = battleResult.teamBResult.some((h) => h.name === st.target);
+            const stSide = st.side || entry.targetSide
+              || (onA && !onB ? 'A' : (onB && !onA ? 'B' : targetSide));
+            const key = `${stSide}-${st.target}`;
+            const dur = st.duration || fx.duration;
+            const exp = (entry.round || currentRound) + dur;
+            const existing = (next[key] || []).filter((s) => s.type !== st.type);
+            next = {
+              ...next,
+              [key]: [...existing, { type: st.type, expiresRound: exp, appliedAt, isNew: true }],
+            };
+          });
+          return next;
         });
         schedule(() => {
           setUnitStatuses((prev) => {
-            const list = prev[targetKey];
-            if (!list) return prev;
-            return {
-              ...prev,
-              [targetKey]: list.map((s) => (s.appliedAt === appliedAt ? { ...s, isNew: false } : s)),
-            };
+            const next = { ...prev };
+            Object.keys(next).forEach((key) => {
+              next[key] = (next[key] || []).map((s) =>
+                (s.appliedAt === appliedAt ? { ...s, isNew: false } : s));
+            });
+            return next;
           });
         }, 800 / playbackSpeed);
       }
@@ -955,7 +1012,7 @@ export default function BattleScene({
       clearTimeout(timer);
       timerHandlesRef.current.delete(timer);
     };
-  }, [animIndex, battleResult, speed, currentRound, hitStop, fxQuality, heroesCatalog, playHitSfx, duckExternalAudio, playUltimateWhoosh, applyHitStopTone, schedule]);
+  }, [animIndex, battleResult, speed, currentRound, hitStop, fxQuality, heroesCatalog, playHitSfx, duckExternalAudio, playUltimateWhoosh, applyHitStopTone, schedule, isPaused]);
 
   if (!battleResult) return null;
 
@@ -1051,6 +1108,32 @@ export default function BattleScene({
               x{s}
             </button>
           ))}
+          <button
+            type="button"
+            className={`battle-scene__speed-btn ${isPaused ? 'battle-scene__speed-btn--active' : ''}`}
+            onClick={() => setIsPaused((value) => !value)}
+            aria-pressed={isPaused}
+          >
+            {isPaused ? '▶' : 'Ⅱ'}
+          </button>
+          <button
+            type="button"
+            className="battle-scene__speed-btn"
+            onClick={() => {
+              const finalA = {};
+              const finalB = {};
+              battleResult.teamAResult.forEach((h) => { finalA[h.name] = h.hpLeft; });
+              battleResult.teamBResult.forEach((h) => { finalB[h.name] = h.hpLeft; });
+              clearScheduled();
+              setHpA(finalA);
+              setHpB(finalB);
+              setIsPaused(false);
+              setAnimIndex(battleResult.log?.length || 0);
+            }}
+            aria-label="Пропустить анимацию боя"
+          >
+            Пропустить
+          </button>
           <span className="battle-scene__speed-label">FX:</span>
           {['low', 'medium', 'high'].map((q) => (
             <button
@@ -1078,7 +1161,7 @@ export default function BattleScene({
           className="battle-scene__viewport battle-scene__viewport--cinematic"
           style={arenaLayoutStyle(bgPack.slug)}
         >
-          <div className="battle-scene__backdrop" aria-hidden>
+          <div className={`battle-scene__backdrop battle-scene__backdrop--theme-${bgTheme}`} aria-hidden>
             <div className="battle-scene__bg-parallax">
               <picture className="battle-arena__bg-wrap">
                 <source type="image/webp" srcSet={bgPack.webp} />
@@ -1095,10 +1178,10 @@ export default function BattleScene({
                 />
               </picture>
             </div>
-            <div className="battle-scene__bg-fog battle-scene__bg-fog--blood" />
+            <div className={`battle-scene__bg-fog battle-scene__bg-fog--${bgTheme === 'blood-arena' ? 'blood' : bgTheme}`} />
             <div className="battle-arena__vignette" />
             <div className={`battle-arena__foreground battle-arena__foreground--${bgTheme}`} aria-hidden />
-            <div className="battle-arena__ground battle-arena__ground--3d battle-arena__ground--blood" />
+            <div className={`battle-arena__ground battle-arena__ground--3d battle-arena__ground--${bgTheme === 'blood-arena' ? 'blood' : bgTheme}`} />
           </div>
 
           <div className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`} data-bg-slug={bgPack.slug}>

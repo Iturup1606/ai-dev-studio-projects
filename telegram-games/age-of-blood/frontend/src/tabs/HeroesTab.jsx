@@ -1,0 +1,885 @@
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
+import { useI18n } from '../i18n';
+import { api } from '../utils/api.js';
+import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
+import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
+import { TAB_ICONS } from '../constants/tabIcons';
+import NavIcon from '../components/NavIcon';
+import SkillIcon from '../components/SkillIcon';
+import EquipSprite from '../components/EquipSprite';
+import GameButton from '../components/GameButton';
+import LazyImg from '../components/LazyImg';
+import StarRow from '../components/StarRow';
+import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
+import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
+import PvpSeasonPanel from '../components/PvpSeasonPanel';
+import DisabledCtaHint, {
+  pveFightDisabledReason,
+  wavesDisabledReason,
+  pvpFightDisabledReason,
+  towerFightDisabledReason,
+} from '../components/DisabledCtaHint';
+import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
+import {
+  HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
+  heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
+  resolveLordAvatar, resolveLordAvatarTemplateId, heroMissingAssetWarning, CLASS_SYNERGY,
+} from '../data/heroesCatalog';
+import {
+  formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
+} from '../utils/heroDisplay';
+import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
+import {
+  EXPERTISE_MAX_PER_STAT, EXPERTISE_BONUS_PCT, EXPERTISE_STAT_ORDER, expertiseCostFor,
+  expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
+} from '../utils/expertiseConfig';
+import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
+import WalletConnectChip from '../components/WalletConnectChip';
+import BackpackModal from '../components/BackpackModal';
+import {
+  fmt,
+  fmtIncPerSec,
+  buildResourceRows,
+  castleUpgradeCostDisplay,
+  buildingUpgradeCostDisplay,
+  bossImageForFloor,
+  floorPreviewImage,
+  isLockedFloor,
+  heroMatchesCodexFilter,
+  WORLDS,
+  PATH_POSITIONS,
+  TOWER_VISIBLE_RANGE,
+  PVE_FLOOR_VISIBLE,
+  BOSS_FLOOR_IMAGES,
+  CASTLE_BUILDINGS,
+  MAP_W,
+  MAP_H,
+  CASTLE_ROOMS,
+  SUMMON_COST,
+  SUMMON_PITY_MAX,
+  ALTAR_PORTRAIT,
+  STAT_MAX,
+  STAT_COLOR,
+  HERO_CODEX_FILTERS,
+  RARITY_STYLES,
+  RARITY_LABEL,
+  CDX_STAT_MAX,
+  CDX_STAT_CLR,
+  CDX_STAT_ICON,
+  CDX_STAT_NAME,
+  CASTLE_UPGRADES,
+  DISPLAY_SLOTS,
+  TREE_POSITIONS,
+  layeredSceneBgStyle,
+  RES_COST_LABELS,
+  CODEX_FILTERS,
+  findMissingSpendableResource,
+  ownedHeroForCodex,
+  RARITY_STARS,
+} from '../app/gameUiShared';
+
+const BattleScene = lazy(() => import('../components/BattleScene'));
+
+export function CodexDetail({ hero, onClose, owned = true }) {
+  const rarity     = rarityFrameClass(hero.rarity || 'common');
+  const starCount  = RARITY_STARS[rarity] || 3;
+  const isMythic = rarity === 'mythic';
+  const isLegendary = rarity === 'legendary' || isMythic;
+
+  // Фазы анимации для легендарных / мифических:
+  // 0=shake  1=flash  2=reveal  3=done
+  const [phase, setPhase] = useState(isLegendary ? 0 : 3);
+
+  useEffect(() => {
+    if (!isLegendary) return;
+    // вибрация устройства
+    if (navigator.vibrate) navigator.vibrate(isMythic ? [100, 40, 100, 40, 160] : [80, 40, 80, 40, 120]);
+
+    const t1 = setTimeout(() => setPhase(1), 600);   // shake → flash
+    const t2 = setTimeout(() => setPhase(2), 1100);  // flash → reveal
+    const t3 = setTimeout(() => setPhase(3), 1650);  // reveal → done
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [isLegendary, isMythic]);
+
+  return (
+    <div
+      className={`codex-overlay ${isLegendary && phase < 3 ? 'codex-overlay-anim' : ''}`}
+      onClick={phase >= 3 ? onClose : undefined}
+    >
+      {/* ── Легендарная / мифическая анимация: вспышка / частицы ── */}
+      {isLegendary && phase === 1 && <div className={`legend-flash${isMythic ? ' legend-flash--mythic' : ''}`} />}
+      {isLegendary && phase >= 1 && phase < 3 && (
+        <div className={`legend-particles${isMythic ? ' legend-particles--mythic' : ''}`}>
+          {Array.from({ length: isMythic ? 24 : 18 }, (_, i) => (
+            <span key={i} className="legend-particle"
+              style={{ '--angle': `${i * (360 / (isMythic ? 24 : 18))}deg`, '--delay': `${(i % 6) * 0.06}s` }} />
+          ))}
+        </div>
+      )}
+
+      <div
+        className={[
+          `codex-detail codex-detail-${rarity}`,
+          isLegendary && phase === 0 ? 'codex-shake' : '',
+          isLegendary && phase === 1 ? 'codex-whitein' : '',
+          isLegendary && phase === 2 ? 'codex-emerge' : '',
+        ].filter(Boolean).join(' ')}
+        onClick={e => e.stopPropagation()}
+      >
+        <button className="codex-close" onClick={onClose}>✕</button>
+        {phase >= 3 && (
+          <div className="codex-help-anchor">
+            <HelpButton helpId="hero.class_synergy" title={`${hero.name} — сильные стороны`}>
+              {(() => {
+                const syn = CLASS_SYNERGY[hero.class] || null;
+                if (!syn) return <p>Информация о синергии для этого класса пока не заполнена.</p>;
+                return (
+                  <>
+                    <p><b>Класс:</b> {hero.class}{hero.role ? ` (${hero.role})` : ''}</p>
+                    <p><b>Сильная сторона:</b> {syn.strength}</p>
+                    <p><b>Хорошо в отряде с:</b> {syn.pairsWith.join(', ')}</p>
+                    <p><b>Совет:</b> {syn.tip}</p>
+                  </>
+                );
+              })()}
+            </HelpButton>
+          </div>
+        )}
+
+        {/* Полоса редкости */}
+        {isLegendary && phase >= 2 && (
+          <div className={`legend-tag${isMythic ? ' legend-tag--mythic' : ''}`}>
+            <span>{isMythic ? '💎' : '⚡'}</span> {isMythic ? 'МИФИЧЕСКИЙ' : 'ЛЕГЕНДАРНЫЙ'} <span>{isMythic ? '💎' : '⚡'}</span>
+          </div>
+        )}
+
+        <div className={`codex-dheader ${isLegendary && phase < 3 ? 'opacity-0' : ''}`}>
+          <h3 className="codex-dname">{hero.name}</h3>
+          {!owned && phase >= 3 && (
+            <p className="codex-unowned-hint">Герой не получен — этого героя можно будет получить позже на Алтаре</p>
+          )}
+          <div className="codex-dstars">
+            {[1,2,3,4,5].map(i => (
+              <span
+                key={i}
+                className={i <= starCount ? 'cdx-star cdx-star-on' : 'cdx-star cdx-star-off'}
+                style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.1}s` } : {}}
+              >★</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="codex-portrait-row">
+          <div className={`codex-portrait codex-portrait-${rarity} ${isLegendary && phase === 2 ? 'portrait-emerge' : ''}`}>
+            {(() => {
+              const portrait = heroCodexPortraitSrc(hero);
+              return portrait
+                ? <img src={portrait} alt={hero.name} />
+                : <span className="codex-portrait-ph">{hero.element || '⚔️'}</span>;
+            })()}
+            {isLegendary && <div className="portrait-glow-ring" />}
+          </div>
+          <div className="codex-badges">
+            {hero.element && <span className="cdx-badge cdx-badge-elem">{hero.element} {hero.elementLabel}</span>}
+            {hero.class   && <span className="cdx-badge cdx-badge-class">⚔️ {hero.class}</span>}
+            {hero.role    && <span className="cdx-badge cdx-badge-role">🛡️ {hero.role}</span>}
+            <span className={`cdx-badge cdx-rarity-${rarity}`}>✦ {RARITY_LABEL[rarity]}</span>
+          </div>
+        </div>
+
+        <div className="codex-stats">
+          {(() => {
+            const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
+            const combat = resolveCombatProfile({ ...hero, combatProfile: { ...catalogCp, ...hero.combatProfile } });
+            return COMBAT_STAT_ORDER.map((k) => {
+              const meta = COMBAT_STAT_META[k];
+              const v = combat[k] || 0;
+              return (
+                <div key={k} className={`cdx-stat-row${k === 'hp' ? ' cdx-stat-row--hp' : ''}`}>
+                  <span className="cdx-stat-icon">{meta.icon}</span>
+                  <span className="cdx-stat-name">{meta.label}</span>
+                  <div className="cdx-stat-track">
+                    <div
+                      className="cdx-stat-fill"
+                      style={{
+                        width: `${Math.min(100, Math.round((v / meta.max) * 100))}%`,
+                        background: meta.color,
+                      }}
+                    />
+                  </div>
+                  <span className="cdx-stat-val" style={{ color: meta.color }}>
+                    {formatCombatStat(k, v)}
+                  </span>
+                </div>
+              );
+            });
+          })()}
+        </div>
+
+        <div className="codex-skill-desc">
+          <p className="cdx-section">Навыки</p>
+          {(hero.skills || []).map((s,i) => (
+            <div key={i} className={`cdx-sdesc-row ${s.unlockLevel>1?'cdx-sdesc-locked':''}`}>
+              <SkillIcon skill={s} locked={s.unlockLevel > 1} size="md" className="cdx-sdesc-icon-wrap" />
+              <div>
+                <p className="cdx-sdesc-name">
+                  {s.name}
+                  {s.unlockLevel>1 && <span className="cdx-unlock"> (ур. {s.unlockLevel})</span>}
+                </p>
+                <p className="cdx-sdesc-text">{s.desc}</p>
+                <div className="skill-stat-chips" aria-label="Параметры навыка">
+                  {skillStatChips(s).map((chip) => (
+                    <span
+                      key={chip.key}
+                      className={`skill-stat-chip skill-stat-chip--${chip.key}${chip.dim ? ' skill-stat-chip--dim' : ''}`}
+                    >
+                      <span aria-hidden>{chip.icon}</span> {chip.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
+          {(() => {
+            const mythicTrait = hero.mythicTrait
+              || HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.mythicTrait;
+            if (!mythicTrait) return null;
+            return (
+            <div className="cdx-sdesc-row cdx-sdesc-row--mythic-trait">
+              <span className="cdx-sdesc-icon-wrap" aria-hidden>💎</span>
+              <div>
+                <p className="cdx-sdesc-name">Мифическая черта: {mythicTrait.name}</p>
+                <p className="cdx-sdesc-text">{mythicTrait.desc}</p>
+              </div>
+            </div>
+            );
+          })()}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CodexCard({ hero, onClick, locked = false, selected = false, disabled = false, level }) {
+  const rarity    = rarityFrameClass(hero.rarity || 'common');
+  const starCount = RARITY_STARS[rarity] || RARITY_STARS[normalizeHeroRarity(hero.rarity)] || 3;
+  const portrait  = heroCodexPortraitSrc(hero);
+  const portraitStyle = heroCodexPortraitStyle(hero.templateId);
+  const isOwned = !locked && level != null;
+  return (
+    <button
+      type="button"
+      className={[
+        `cdx-card cdx-card-${rarity} cdx-card--${hero.templateId}`,
+        locked ? 'cdx-card--locked' : '',
+        selected ? 'cdx-card--selected' : '',
+        disabled ? 'cdx-card--disabled' : '',
+      ].filter(Boolean).join(' ')}
+      onClick={() => { if (!disabled) onClick?.(hero); }}
+      disabled={disabled}
+      aria-label={locked ? `${hero.name} — не открыт` : hero.name}
+    >
+      <div className="cdx-card-img">
+        {portrait ? (
+          <LazyImg
+            className={locked ? 'cdx-card-img__photo--locked' : ''}
+            src={heroCardThumbSrc(hero)}
+            alt={hero.name}
+            style={portraitStyle}
+            rootMargin="320px"
+            onError={(e) => {
+              const img = e.target;
+              if (img.dataset.fallback) return;
+              img.dataset.fallback = '1';
+              heroMissingAssetWarning(hero.templateId, 'thumb');
+              img.src = portrait || '/images/heroes/placeholder.png';
+            }}
+          />
+        ) : (
+          <span className="cdx-card-ph">{hero.element || '⚔️'}</span>
+        )}
+        {locked && <span className="cdx-card-locked-overlay" aria-hidden>🔒</span>}
+      </div>
+      <div className="cdx-card-foot">
+        <p className="cdx-card-name">{hero.name}</p>
+        <div className="cdx-card-stars">
+          {isOwned ? (
+            <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+          ) : (
+            [1,2,3,4,5].map(i => <span key={i} className={i<=starCount?'cstar cstar-on':'cstar cstar-off'}>★</span>)
+          )}
+        </div>
+        {level != null ? (
+          <p className="cdx-card-role">Ур. {level} · ❤️ {formatHeroHp(heroMaxHpDisplay(hero))}</p>
+        ) : locked ? (
+          <p className="cdx-card-role cdx-card-role--locked">Не открыт</p>
+        ) : (() => {
+          const combat = resolveCombatProfile(hero);
+          return (
+            <p className="cdx-card-role">
+              ❤️{formatCombatStat('hp', combat.hp)} · ⚔️{combat.atk} · 💥{combat.crit}%
+            </p>
+          );
+        })()}
+      </div>
+    </button>
+  );
+}
+
+export function HeroCodex({ ownedTemplateIds = new Set() }) {
+  const [filter, setFilter]     = useState('all');
+  const [selected, setSelected] = useState(null);
+  const list = HEROES_CATALOG.filter((h) => heroMatchesCodexFilter(h, filter));
+  const ownedCount = HEROES_CATALOG.filter((h) => ownedTemplateIds.has(h.templateId)).length;
+  return (
+    <div className="codex-wrap">
+      <div className="codex-title-row">
+        <p className="codex-count" style={{margin:0}}>{ownedCount} / {HEROES_CATALOG.length} героев</p>
+        <HelpButton helpId="tabs.codex" title="Сборник героев" />
+      </div>
+      <div className="codex-filter-row">
+        {CODEX_FILTERS.map(f => (
+          <button key={f.key} className={`cdx-filter-btn ${filter===f.key?'cdx-filter-active':''}`}
+            onClick={() => setFilter(f.key)}>{f.label}</button>
+        ))}
+      </div>
+      <div className="codex-grid">
+        {list.map(h => (
+          <CodexCard
+            key={h.id}
+            hero={h}
+            locked={!ownedTemplateIds.has(h.templateId)}
+            onClick={setSelected}
+          />
+        ))}
+      </div>
+      {selected && createPortal(
+        <CodexDetail
+          hero={selected}
+          owned={ownedTemplateIds.has(selected.templateId)}
+          onClose={() => setSelected(null)}
+        />,
+        document.body
+      )}
+    </div>
+  );
+}
+export function StatBar({ label, value, max, color, statKey, showHelp = true, displayValue }) {
+  const num = typeof value === 'number' ? value : parseFloat(value) || 0;
+  const pct = Math.min(100, Math.round((num / max) * 100));
+  return (
+    <div className="stat-bar-row">
+      <span className="stat-bar-label">{label}</span>
+      {showHelp && statKey && <InfoTip helpId={`hero.stat.${statKey}`} title={label} />}
+      <div className="stat-bar-track">
+        <div className="stat-bar-fill" style={{ width: `${pct}%`, background: color }} />
+      </div>
+      <span className="stat-bar-value" style={{ color }}>{displayValue != null ? displayValue : value}</span>
+    </div>
+  );
+}
+
+export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
+  const [fusionOpen, setFusionOpen] = useState(false);
+  const [selectedCards, setSelectedCards] = useState(0);
+
+  if (hero.stars >= hero.maxStars) {
+    return <p className="empty-text" style={{margin:'0 0 14px'}}>⭐ Максимум звёзд достигнут</p>;
+  }
+  const isCommonOrRare = hero.maxStars <= 5;
+  const needCards = hero.stars + 1;
+  const haveCards = backpackCount || 0;
+  const canFuse   = haveCards >= needCards;
+  const canInsertCard = selectedCards < needCards && selectedCards < haveCards;
+  const canRemoveCard = selectedCards > 0;
+  const canCombine = selectedCards === needCards && canFuse;
+
+  useEffect(() => {
+    // При смене героя/звезды/количества карт синхронизируем сессию слияния.
+    setFusionOpen(false);
+    setSelectedCards(0);
+  }, [hero.uid, hero.stars, haveCards, needCards]);
+
+  async function handleCombine() {
+    if (!canCombine) return;
+    await onFuse(hero.uid);
+    setFusionOpen(false);
+    setSelectedCards(0);
+  }
+
+  return (
+    <div className="star-up-wrap">
+      {/* Слияние — основной путь для всех героев */}
+      <div className="star-up-card">
+        <div className="star-up-left">
+          <span className="star-up-icon">🧩</span>
+          <div>
+            <p className="star-up-title">Слияние: {haveCards}/{needCards} карт героя</p>
+            <p className="star-up-sub">Следующая звезда: {hero.stars}★ → {hero.stars+1}★</p>
+          </div>
+        </div>
+        <button className="btn-tiny" disabled={!canFuse} onClick={() => setFusionOpen((v) => !v)}>
+          {fusionOpen ? 'Скрыть' : '🧩 Слияние'}
+        </button>
+      </div>
+      {fusionOpen && (
+        <div className="fusion-panel">
+          <div className="fusion-panel__slots" aria-label="Слоты слияния">
+            {Array.from({ length: needCards }, (_, idx) => {
+              const filled = idx < selectedCards;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className={`fusion-slot ${filled ? 'fusion-slot--filled' : ''}`}
+                  onClick={() => {
+                    if (filled && canRemoveCard) setSelectedCards((v) => Math.max(0, v - 1));
+                    else if (!filled && canInsertCard) setSelectedCards((v) => Math.min(needCards, v + 1));
+                  }}
+                  aria-label={filled ? 'Убрать карту' : 'Добавить карту'}
+                >
+                  {filled ? '🃏' : '＋'}
+                </button>
+              );
+            })}
+          </div>
+          <div className="fusion-panel__meta">
+            <span>Выбрано: {selectedCards}/{needCards}</span>
+            <span>Дубликатов: {haveCards}</span>
+          </div>
+          <button className="btn btn-gold fusion-panel__combine" disabled={!canCombine} onClick={handleCombine}>
+            Объединить
+          </button>
+        </div>
+      )}
+
+      {/* Пыль — запасной путь только для обычных/редких героев */}
+      {isCommonOrRare && (() => {
+        const rarityMult = hero.maxStars >= 5 ? 3 : hero.maxStars >= 4 ? 2 : 1;
+        const cost = 200 * hero.stars * rarityMult;
+        const canAfford = heroDust >= cost;
+        return (
+          <div className="star-up-card">
+            <div className="star-up-left">
+              <span className="star-up-icon">🧪</span>
+              <div>
+                <p className="star-up-title">Или Пыль Героев: {fmt(heroDust)}</p>
+                <p className="star-up-sub">Запасной путь — только для обычных и редких</p>
+              </div>
+            </div>
+            <button className="btn-tiny" disabled={!canAfford} onClick={() => onStarUp(hero.uid)}>
+              Улучшить за {cost}
+            </button>
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
+export function HeroSkillsSection({ hero, skills, onSkillUp }) {
+  const [expandedSlot, setExpandedSlot] = useState(null);
+
+  return (
+    <div className="skills-list">
+      {skills.map((s) => {
+        const locked = hero.level < s.unlockLevel;
+        const expanded = expandedSlot === s.slot;
+        const chips = skillStatChips(s);
+        const preview = locked
+          ? `🔒 Откроется на ${s.unlockLevel} уровне`
+          : (s.desc || '').length > 72 && !expanded
+            ? `${(s.desc || '').slice(0, 72)}…`
+            : (s.desc || '');
+
+        return (
+          <div
+            key={s.slot}
+            className={`skill-card ${locked ? 'skill-card-locked' : ''} ${expanded ? 'skill-card--expanded' : ''}`}
+          >
+            <button
+              type="button"
+              className="skill-card__main"
+              onClick={() => setExpandedSlot((prev) => (prev === s.slot ? null : s.slot))}
+              aria-expanded={expanded}
+            >
+              <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
+              <div className="skill-card-info">
+                <p className="skill-name">{s.name}</p>
+                <p className={`skill-sub ${expanded ? 'skill-sub--full' : ''}`}>
+                  {expanded && !locked ? (s.desc || '') : preview}
+                </p>
+                {!locked && (
+                  <div className="skill-stat-chips skill-stat-chips--compact" aria-label="Параметры навыка">
+                    {chips.map((chip) => (
+                      <span
+                        key={chip.key}
+                        className={`skill-stat-chip skill-stat-chip--${chip.key}${chip.dim ? ' skill-stat-chip--dim' : ''}`}
+                      >
+                        <span aria-hidden>{chip.icon}</span> {chip.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {!locked && (s.desc || '').length > 72 && (
+                  <span className="skill-card__hint">{expanded ? 'Свернуть' : 'Нажми — полное описание'}</span>
+                )}
+              </div>
+            </button>
+            {!locked && (
+              <button
+                type="button"
+                className="btn btn-small skill-card__upgrade"
+                onClick={(e) => { e.stopPropagation(); onSkillUp(hero.uid, s.slot); }}
+              >
+                Ур.{s.level ?? 0}+
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(null);
+  const expertise = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
+  const spent = Object.values(expertise).reduce((s, v) => s + v, 0);
+  const resetCost = expertiseResetCrystalCost(spent);
+
+  async function handleAllocate(stat) {
+    setBusy(stat);
+    setMsg('');
+    try {
+      await onAllocate(hero.uid, stat);
+    } catch (e) {
+      const missing = e.meta?.missing;
+      if (missing) {
+        const parts = Object.entries(missing).map(([k, v]) => `${v} ${RES_COST_LABELS[k] || k}`);
+        setMsg(`Не хватает: ${parts.join(', ')}`);
+      } else {
+        setMsg(e.message || 'Не удалось улучшить');
+      }
+      setTimeout(() => setMsg(''), 2800);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="expertise-wrap">
+      <p className="expertise-intro">
+        Каждое очко даёт +{EXPERTISE_BONUS_PCT}% к стату. Максимум {EXPERTISE_MAX_PER_STAT} очков на характеристику.
+      </p>
+      {msg && <p className="expertise-wrap__warn">{msg}</p>}
+      <div className="expertise-grid">
+        {EXPERTISE_STAT_ORDER.map((key) => {
+          const meta = expertiseStatMeta(key);
+          const points = expertise[key] || 0;
+          const maxed = points >= EXPERTISE_MAX_PER_STAT;
+          const cost = maxed ? null : expertiseCostFor(key, points);
+          const missing = cost ? findMissingSpendableResource(resources, cost) : null;
+          const canAfford = cost && !missing;
+          return (
+            <div key={key} className={`expertise-row ${maxed ? 'expertise-row--maxed' : ''}`}>
+              <span className="expertise-icon">{meta?.icon}</span>
+              <div className="expertise-row__body">
+                <span className="expertise-label">{meta?.label}</span>
+                <span className="expertise-points">
+                  {points}/{EXPERTISE_MAX_PER_STAT} · +{points * EXPERTISE_BONUS_PCT}%
+                </span>
+                {!maxed && cost && (
+                  <span className={`expertise-cost ${canAfford ? '' : 'expertise-cost--low'}`}>
+                    {formatExpertiseCost(cost)}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="expertise-plus"
+                disabled={maxed || !canAfford || busy === key}
+                onClick={() => handleAllocate(key)}
+              >
+                {maxed ? 'MAX' : busy === key ? '…' : '＋'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {spent > 0 && (
+        <button type="button" className="btn-tiny expertise-reset" onClick={() => onReset(hero.uid)}>
+          Сбросить экспертизу ({resetCost} 💎)
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function CodexHeroSlotLocked({ hero }) {
+  const frameClass = catalogCodexFrameClass(hero);
+  return (
+    <div className={`codex-hero-slot codex-hero-slot--locked codex-hero-slot--${frameClass}`} aria-hidden>
+      <div className="codex-hero-slot__frame-wrap">
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
+        <div className="codex-hero-slot__portrait codex-hero-slot__portrait--silhouette">
+          <span className="codex-hero-slot__unknown">???</span>
+        </div>
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
+      </div>
+      <div className="codex-hero-slot__footer">
+        <span className="codex-hero-slot__name">Не открыт</span>
+      </div>
+    </div>
+  );
+}
+
+export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
+  const local = HERO_LOCAL[hero.templateId] || {};
+  const portrait = heroCodexPortraitSrc(hero);
+  const frameClass = heroCodexFrameClass(hero);
+  const portraitStyle = heroCodexPortraitStyle(hero.templateId);
+
+  return (
+    <button
+      type="button"
+      className={[
+        'codex-hero-slot',
+        `codex-hero-slot--${frameClass}`,
+        `codex-hero-slot--${hero.templateId}`,
+        selected ? 'codex-hero-slot--selected' : '',
+        disabled ? 'codex-hero-slot--disabled' : '',
+      ].filter(Boolean).join(' ')}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+    >
+      <div className="codex-hero-slot__frame-wrap">
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
+        <div className="codex-hero-slot__portrait">
+          {local.element && <span className="codex-hero-slot__element">{local.element}</span>}
+          <img
+            src={portrait}
+            alt={hero.name}
+            style={portraitStyle}
+            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+          />
+        </div>
+        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
+      </div>
+      <div className="codex-hero-slot__footer">
+        <span className="codex-hero-slot__lvl">{hero.level}</span>
+        <span className="codex-hero-slot__name">{hero.name}</span>
+        <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+      </div>
+    </button>
+  );
+}
+
+export default function HeroesTab({
+  heroes: heroesProp, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise,
+  heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
+  battleTeam, onTeamToggle,
+}) {
+  const heroes = heroesProp || [];
+  const teamSet = useMemo(() => new Set(battleTeam || []), [battleTeam]);
+  const teamFull = (battleTeam || []).length >= 3;
+  const [active, setActive] = useState(null);
+  const [previewHero, setPreviewHero] = useState(null);
+  const [showBackpack, setShowBackpack] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const ownedByTemplate = useMemo(() => {
+    const map = new Map();
+    (heroes || []).forEach((h) => map.set(h.templateId, h));
+    return map;
+  }, [heroes]);
+  const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
+  const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
+  const catalogList = HEROES_CATALOG.filter((h) => heroMatchesCodexFilter(h, filter));
+  const hero = heroes.find(h => h.uid === active);
+  const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
+  const portrait = hero ? heroCodexPortraitSrc(hero) : null;
+  const skills = local.skills || (hero ? hero.skills : []);
+  const starRarity2 = { 5:'legendary', 4:'epic', 3:'rare', 2:'common' };
+  const rarity = hero ? (local.rarity || starRarity2[hero.maxStars] || 'common') : 'common';
+  const heroHp = hero ? heroMaxHpDisplay(hero) : 0;
+
+  if (hero) {
+    return (
+      <div className="tab-content tab-content--hero-detail">
+        <div className="hero-detail">
+          <button className="back-btn" onClick={() => setActive(null)}>‹ К кодексу</button>
+
+          <div className={`hero-detail-banner hero-detail-${rarity}`}>
+            <div className="hero-detail-portrait">
+              <img
+                src={portrait}
+                alt={hero.name}
+                onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+              />
+            </div>
+            <div className="hero-detail-meta">
+              <div className="hero-detail-badges">
+                {local.element && (
+                  <span className="hero-badge hero-badge-element">{local.element} {local.elementLabel}</span>
+                )}
+                {local.role && (
+                  <span className="hero-badge hero-badge-role">{local.role}</span>
+                )}
+              </div>
+              <h3 className="hero-detail-name">{hero.name}</h3>
+              <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+              <p className="hero-detail-lvl">Уровень {hero.level} / 50</p>
+              <div className="hero-hp-bar-row hero-hp-bar-row--detail">
+                <span className="hero-hp-bar-row__label">❤️ HP</span>
+                <div className="hp-bar-track">
+                  <div className="hp-bar-fill" style={{ width: '100%' }} />
+                </div>
+                <span className="hero-hp-bar-row__value">{formatHeroHp(heroHp)}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-gold"
+            onClick={() => onLevelUp(hero.uid)}
+            disabled={hero.level >= 50}
+          >
+            {hero.level >= 50 ? 'Максимальный уровень' : `Повысить уровень (Ур. ${hero.level} → ${hero.level + 1})`}
+          </button>
+
+          <h4 className="section-title">⭐ Звёзды</h4>
+          <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
+            backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
+
+          <h4 className="section-title">Характеристики</h4>
+          <div className="stats-bars">
+            {(() => {
+              const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
+              const combat = resolveCombatProfile({
+                ...hero,
+                combatProfile: { ...catalogCp, ...hero.combatProfile },
+              });
+              return COMBAT_STAT_ORDER.map((k) => {
+                const meta = COMBAT_STAT_META[k];
+                return (
+                  <StatBar
+                    key={k}
+                    label={meta.label}
+                    value={combat[k]}
+                    displayValue={formatCombatStat(k, combat[k])}
+                    max={meta.max}
+                    color={meta.color}
+                    statKey={k}
+                    showHelp
+                  />
+                );
+              });
+            })()}
+          </div>
+
+          <h4 className="section-title">Навыки</h4>
+          <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} />
+
+          <h4 className="section-title">🎓 Экспертиза</h4>
+          <ExpertiseSection
+            hero={hero}
+            resources={resources}
+            onAllocate={onAllocateExpertise}
+            onReset={onResetExpertise}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="heroes-codex-screen codex-wrap">
+      <div className="codex-title-row">
+        <p className="codex-count" style={{ margin: 0 }}>
+          {heroes.length} / {HEROES_CATALOG.length} героев · отряд {battleTeam?.length || 0}/3
+        </p>
+        <div className="heroes-codex-screen__actions">
+          <button
+            type="button"
+            className="heroes-codex-screen__backpack"
+            onClick={() => setShowBackpack(true)}
+          >
+            🃏 {cardSlotsUsed}
+          </button>
+          <HelpButton helpId="tabs.heroes" title="Прокачка героя" />
+        </div>
+      </div>
+      {showBackpack && (
+        <BackpackModal
+          backpack={cardBackpack}
+          onClose={() => setShowBackpack(false)}
+          onDestroy={onDestroy}
+        />
+      )}
+      <div className="codex-filter-row">
+        {CODEX_FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className={`cdx-filter-btn ${filter === f.key ? 'cdx-filter-active' : ''}`}
+            onClick={() => setFilter(f.key)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div className="codex-grid heroes-codex-screen__grid">
+        {heroes.length === 0 && (
+          <p className="heroes-codex-screen__empty">Призовите героев у Алтаря в Замке</p>
+        )}
+        {catalogList.map((catalogHero) => {
+          const owned = ownedByTemplate.get(catalogHero.templateId);
+          const inTeam = owned ? teamSet.has(owned.uid) : false;
+          const displayHero = owned ? ownedHeroForCodex(owned) : catalogHero;
+          return (
+            <div
+              key={catalogHero.templateId}
+              className={[
+                'heroes-codex-card-wrap',
+                inTeam ? 'heroes-codex-card-wrap--in-team' : '',
+              ].filter(Boolean).join(' ')}
+            >
+              {inTeam && (
+                <span className="heroes-team-badge">В отряде</span>
+              )}
+              <CodexCard
+                hero={displayHero}
+                locked={!owned}
+                selected={inTeam}
+                level={owned?.level}
+                onClick={() => {
+                  if (owned) setActive(owned.uid);
+                  else setPreviewHero(catalogHero);
+                }}
+              />
+              {owned && (
+                <GameButton
+                  type="button"
+                  className={`btn btn-small heroes-team-btn${inTeam ? ' heroes-team-btn--active' : ''}`}
+                  disabled={!inTeam && teamFull}
+                  debounceMs={400}
+                  data-testid={inTeam ? `hero-team-remove-${owned.uid}` : `hero-team-add-${owned.uid}`}
+                  onClick={() => onTeamToggle(owned.uid)}
+                >
+                  {inTeam ? 'Убрать из отряда' : 'В отряд'}
+                </GameButton>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {previewHero && createPortal(
+        <CodexDetail hero={previewHero} owned={false} onClose={() => setPreviewHero(null)} />,
+        document.body
+      )}
+    </div>
+  );
+}

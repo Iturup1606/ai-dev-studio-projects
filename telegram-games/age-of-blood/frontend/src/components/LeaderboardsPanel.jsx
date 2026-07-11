@@ -247,8 +247,8 @@ export default function LeaderboardsPanel({
         <PlayerPodium
           entries={podium}
           userId={userId}
-          renderValue={(p) => <>🗼 {p.towerFloor}</>}
-          renderSub={(p) => <>👹 {p.pveTier} · 🗼 {p.mapStages}</>}
+          renderValue={(p) => <>🗼 Башня {p.towerFloor}</>}
+          renderSub={(p) => <>🕳 Подз. {p.pveTier} · 🗺 {p.mapStages}</>}
         />
       )}
       {podium.length > 0 && mode === 'pvp' && (
@@ -284,8 +284,8 @@ export default function LeaderboardsPanel({
                   key={entry.id}
                   p={entry}
                   userId={userId}
-                  metric={<>🗼 {entry.towerFloor}</>}
-                  extra={`👹${entry.pveTier} · 🗼${entry.mapStages}`}
+                  metric={<>🗼 Башня {entry.towerFloor}</>}
+                  extra={`🕳${entry.pveTier} · 🗺${entry.mapStages}`}
                 />
               );
             }

@@ -32,7 +32,8 @@ function registerQuestRoutes(app, deps) {
       return res.status(400).json({ error: 'Задание ещё не выполнено' });
     }
 
-    const claimId = `quest_${questId}_${dq.dayKey || 'today'}`;
+    const dayKey = dq.date || new Date().toISOString().slice(0, 10);
+    const claimId = `quest_${questId}_${dayKey}`;
     const dup = ac.assertNotClaimed(user, 'quest', claimId);
     if (!dup.ok) return res.status(400).json(dup);
 

@@ -13,10 +13,22 @@ const path    = require('path');
 const crypto  = require('crypto');
 const { runAssetGuard } = require('./asset-guard');
 const storage = require('./storage');
+const { applyLordName, isPlaceholderLordName, displayLordName } = require('./lord-name');
 const {
   CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
   calcEquipStatBonus, aggregateEquipSpecials,
 } = require('./equipment-data');
+const {
+  rollEquipmentItem,
+  midpointBonus,
+  normalizeItemBonus,
+  compactCombatBonus,
+  normalizeRoll,
+  combatBonusToFighterMods,
+  formatCombatBonus,
+  aggregateRollMeta,
+  sellGoldForRecipe,
+} = require('./equipment-roll');
 const {
   normalizeResourceKey,
   normalizeUserResources,
@@ -119,8 +131,6 @@ const { registerAntiCheat, createGameSecurityState } = require('./anti-cheat');
 const { ensureSecurityProfile, appendBattleLog, bumpDailyCounter, getDailyCounter } = require('./anti-cheat/security-profile');
 const { registerHealthRoutes } = require('./routes/health');
 const { registerPreregisterRoutes } = require('./routes/preregister');
-const { registerBetaRoutes } = require('./beta-routes');
-const { publicBetaStatus } = require('./beta-access');
 const { registerLeaderboardRoutes } = require('./routes/leaderboard');
 const { registerQuestRoutes } = require('./routes/quests');
 const { registerBuildingRoutes } = require('./routes/buildings');
@@ -129,9 +139,9 @@ const { registerAllianceRoutes } = require('./routes/alliance');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
-const { persistMiddleware, enqueueSave, setRequestUserId, getRequestUserId } = require('./request-persist');
+const { persistMiddleware, enqueueSave } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
-const { ensureGuestSecret, verifyGuestSecret } = require('./guest-auth');
+const { ensureGuestSecret, verifyGuestInitAccess, isValidGuestUserId } = require('./guest-auth');
 const { initMonitoring, monitoringMiddleware, registerAnalyticsRoutes } = require('./monitoring');
 const {
   updateMapProgressOnWin,
@@ -217,7 +227,8 @@ const ECON_DAY_CRYSTAL_CAPS = {
   pve: 50,
   pvp: 30,
   chest: 35,
-  quests: 35,
+  // Daily quests sum to 85 crystals — bucket must cover the full design payout.
+  quests: 100,
   daily: 10,
   guild: 10,
 };
@@ -328,6 +339,7 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   name: h.name,
   maxStars: h.maxStars,
   tier: h.tier,
+  rarity: h.rarity || 'common',
   element: h.backendElement,
   base: h.base,
   portrait: h.portrait,
@@ -343,6 +355,7 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     healPct: s.healPct ?? 0,
     durationTurns: s.durationTurns ?? 0,
     cooldown: s.cooldown ?? 0,
+    ...(s.behavior ? { behavior: s.behavior } : {}),
   })),
   mythicTrait: h.mythicTrait || null,
 }));
@@ -377,6 +390,7 @@ function syncHeroSkillCombatStats(hero) {
       icon: s.icon || cat.icon,
       name: s.name || cat.name,
       unlockLevel: s.unlockLevel ?? cat.unlockLevel,
+      behavior: cat.behavior || s.behavior,
     };
   });
 }
@@ -389,14 +403,7 @@ const starterHeroDeps = () => ({
   starterTemplateIds: STARTER_HERO_IDS,
 });
 
-// ── Отряды врагов: те же герои каталога, сборка меняется с уровнем сложности ──
-const ENEMY_SQUAD_ROTATIONS = [
-  ['bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte'],
-  ['graveyard_brawler', 'rust_guard_recruit', 'iron_chapel_guard'],
-  ['blackwood_crossbowman', 'blood_candle_sister', 'grave_mist_adept'],
-  ['alley_bloodknife', 'red_anvil_veteran', 'bloodline_militia_spearman'],
-];
-
+// ── Враги этажей/карты: герои каталога, редкость растёт со сложностью ──
 function pveDifficulty(user, ctx = {}) {
   if (ctx.worldIdx != null && ctx.stageIdx != null) return ctx.worldIdx * 10 + ctx.stageIdx + 1;
   if (ctx.floor != null) return ctx.floor;
@@ -412,30 +419,52 @@ function enemyCountForDifficulty(d, ctx = {}) {
   return 3;
 }
 
-function maxHeroTierForDifficulty(d) {
-  if (d < 8) return 2;
-  if (d < 18) return 3;
-  if (d < 30) return 4;
-  return 5;
+/** Веса редкости врагов по сложности (этаж / карта). Mythic не в пуле. */
+function enemyRarityWeights(d) {
+  if (d < 8) return { common: 70, uncommon: 30 };
+  if (d < 15) return { common: 35, uncommon: 45, rare: 20 };
+  if (d < 25) return { uncommon: 25, rare: 45, epic: 30 };
+  if (d < 40) return { rare: 20, epic: 50, legendary: 30 };
+  return { rare: 10, epic: 40, legendary: 50 };
+}
+
+function pickWeightedRarity(weights, seed) {
+  const entries = Object.entries(weights).filter(([, w]) => w > 0);
+  if (!entries.length) return 'common';
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let roll = Math.abs(seed * 1103515245 + 12345) % total;
+  for (const [rarity, w] of entries) {
+    if (roll < w) return rarity;
+    roll -= w;
+  }
+  return entries[entries.length - 1][0];
 }
 
 function buildEnemyHeroTeam(user, ctx = {}) {
   const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
   const count = enemyCountForDifficulty(difficulty, ctx);
-  const squadIdx = Math.floor(difficulty / 3) % ENEMY_SQUAD_ROTATIONS.length;
-  const squad = ENEMY_SQUAD_ROTATIONS[squadIdx];
-  const maxTier = maxHeroTierForDifficulty(difficulty);
-  const pool = HERO_TEMPLATES.filter(t => t.tier <= maxTier);
+  const weights = enemyRarityWeights(difficulty);
+  const allowed = new Set(Object.keys(weights));
+  const pool = HERO_TEMPLATES.filter((t) => allowed.has(t.rarity));
+  const byRarity = {};
+  for (const t of pool) {
+    (byRarity[t.rarity] ||= []).push(t);
+  }
   const used = new Set();
   const templates = [];
 
   for (let i = 0; i < count; i++) {
-    let t = HERO_TEMPLATES.find(x => x.id === squad[i % squad.length]);
-    if (!t || t.tier > maxTier || used.has(t.id)) {
-      const avail = pool.filter(p => !used.has(p.id));
-      t = avail[(squadIdx + i + difficulty) % Math.max(1, avail.length)] || pool[i % pool.length];
+    const seed = difficulty * 17 + i * 31 + (Number(ctx.floor) || 0) * 7 + (Number(ctx.worldIdx) || 0) * 13;
+    let rarity = pickWeightedRarity(weights, seed);
+    let candidates = (byRarity[rarity] || []).filter((t) => !used.has(t.id));
+    if (!candidates.length) {
+      // если редкость выбрана, но все уже заняты — берём любую доступную из пула
+      candidates = pool.filter((t) => !used.has(t.id));
     }
-    if (t) { templates.push(t); used.add(t.id); }
+    if (!candidates.length) break;
+    const t = candidates[Math.abs(seed) % candidates.length];
+    templates.push(t);
+    used.add(t.id);
   }
 
   const level = Math.max(1, Math.floor(2 + difficulty * 0.55));
@@ -464,6 +493,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       templateId: template.id,
       name: monsterId ? pveMonsterDisplayName(monsterId) : template.name,
       element: template.element,
+      rarity: template.rarity,
       level: lvl,
       stats: {
         ...stats,
@@ -483,7 +513,18 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   });
 }
 
-function battleBackgroundTheme(_ctx = {}) {
+function battleBackgroundTheme(ctx = {}) {
+  if (ctx.isPvp) return 'pvp-castle';
+  if (ctx.worldIdx === 0) return 'forest';
+  if (ctx.worldIdx === 1) return 'desert';
+  if (ctx.worldIdx === 2) return 'winter';
+  const floor = Number(ctx.floor ?? ctx.difficulty);
+  if (Number.isFinite(floor) && floor > 0) {
+    if (floor <= 10) return 'forest';
+    if (floor <= 20) return 'desert';
+    if (floor <= 30) return 'winter';
+    return 'blood-arena';
+  }
   return 'blood-arena';
 }
 
@@ -491,6 +532,7 @@ function enemyPreviewFromTeam(team) {
   return team.map(e => ({
     name: e.name,
     templateId: e.templateId,
+    rarity: e.rarity || null,
     level: e.level,
     image: e.image || null,
     isBoss: !!e.isBoss,
@@ -510,32 +552,58 @@ function buildPveEnemies(user, ctx, teamAvgLevel) {
   });
 }
 
-const STAR_POOLS = { 6:[], 5:[], 4:[], 3:[], 2:[] };
-HERO_TEMPLATES.forEach(h => STAR_POOLS[h.tier]?.push(h));
+const TIER_POOLS = { 6:[], 5:[], 4:[], 3:[], 2:[] };
+const RARITY_POOLS = {};
+HERO_TEMPLATES.forEach((h) => {
+  TIER_POOLS[h.tier]?.push(h);
+  const r = h.rarity || 'common';
+  if (!RARITY_POOLS[r]) RARITY_POOLS[r] = [];
+  RARITY_POOLS[r].push(h);
+});
+/** @deprecated alias — gacha pools are by catalog tier, not hero star count */
+const STAR_POOLS = TIER_POOLS;
 
 const GACHA_RATES = [
-  { stars:6, chance:0.4 }, { stars:5, chance:2.6 }, { stars:4, chance:15 },
-  { stars:3, chance:27 }, { stars:2, chance:55 },
+  { tier: 6, chance: 0.4 },
+  { tier: 5, chance: 2.6 },
+  { tier: 4, chance: 15 },
+  { tier: 3, chance: 27 },
+  { tier: 2, chance: 55 },
 ];
 
-function pickFromStarPool(stars) {
-  let pool = STAR_POOLS[stars];
+function pickFromTierPool(tier) {
+  let pool = TIER_POOLS[tier];
   if (!pool || !pool.length) {
-    pool = STAR_POOLS[6]?.length ? STAR_POOLS[6]
-      : STAR_POOLS[5]?.length ? STAR_POOLS[5]
-        : STAR_POOLS[4]?.length ? STAR_POOLS[4]
-          : STAR_POOLS[3]?.length ? STAR_POOLS[3] : STAR_POOLS[2];
+    pool = TIER_POOLS[6]?.length ? TIER_POOLS[6]
+      : TIER_POOLS[5]?.length ? TIER_POOLS[5]
+        : TIER_POOLS[4]?.length ? TIER_POOLS[4]
+          : TIER_POOLS[3]?.length ? TIER_POOLS[3] : TIER_POOLS[2];
   }
   if (!pool || !pool.length) return HERO_TEMPLATES[0];
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function rollHero(forceMin4 = false, forceStars = null) {
-  if (forceStars) return pickFromStarPool(forceStars);
-  let roll = Math.random() * 100, acc = 0, stars = 2;
-  for (const t of GACHA_RATES) { acc += t.chance; if (roll <= acc) { stars = t.stars; break; } }
-  if (forceMin4 && stars < 4) stars = 4;
-  return pickFromStarPool(stars);
+function pickFromRarityPool(rarity) {
+  const pool = RARITY_POOLS[rarity];
+  if (pool?.length) return pool[Math.floor(Math.random() * pool.length)];
+  // Legendary pity fallback: any tier-5 if rarity pool empty
+  return pickFromTierPool(5);
+}
+
+function pickFromStarPool(stars) {
+  return pickFromTierPool(stars);
+}
+
+function rollHero(forceMin4 = false, forceTier = null, forceRarity = null) {
+  if (forceRarity) return pickFromRarityPool(forceRarity);
+  if (forceTier) return pickFromTierPool(forceTier);
+  let roll = Math.random() * 100, acc = 0, tier = 2;
+  for (const t of GACHA_RATES) {
+    acc += t.chance;
+    if (roll <= acc) { tier = t.tier; break; }
+  }
+  if (forceMin4 && tier < 4) tier = 4;
+  return pickFromTierPool(tier);
 }
 
 const SKILL_NAMES  = ['Удар клинка','Боевой клич','Защитная стойка','Разрушительный шторм'];
@@ -560,9 +628,6 @@ function migratePlayerProfile(u) {
   if (!u || typeof u !== 'object') return;
   ensureSecurityProfile(u);
   ensureSolanaUser(u);
-  if (u.betaAccess === undefined) u.betaAccess = false;
-  if (u.walletVerified === undefined) u.walletVerified = false;
-  if (!u.walletNetwork) u.walletNetwork = 'devnet';
   if (u.castleLevel === undefined) u.castleLevel = 1;
   if (!u.research) u.research = {};
   if (!u.territory) u.territory = {};
@@ -577,6 +642,7 @@ function migratePlayerProfile(u) {
   if (!u.mapProgress) u.mapProgress = defaultMapProgress();
   if (u.lastUpdate == null) u.lastUpdate = Date.now();
   if (u.updatedAt == null) u.updatedAt = u.lastUpdate;
+  if (!u.createdAt) u.createdAt = u.lastUpdate;
 
   migrateUserBackpack(u);
   ensureUserMaterials(u);
@@ -597,6 +663,12 @@ function migratePlayerProfile(u) {
     console.log(`🔄 Игрок ${u.id}: миграция героев на каталог v${require('./hero-migration').HERO_MIGRATION_VERSION}`);
   }
   reconcileHeroRoster(u, migrationCtx);
+
+  (u.heroes || []).forEach((h) => {
+    if (!h) return;
+    h.skills = syncHeroSkillCombatStats(h);
+    ensureHeroStatLevels(h);
+  });
 
   const seen = {};
   const cleaned = [];
@@ -619,10 +691,7 @@ function migratePlayerProfile(u) {
     console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
     u.heroes = cleaned;
   }
-  (u.heroes || []).forEach((h) => {
-    if (h.exp == null) h.exp = 0;
-    ensureHeroStatLevels(h);
-  });
+  (u.heroes || []).forEach((h) => ensureHeroStatLevels(h));
   if ((u.heroes?.length || 0) > (u._heroesPeakCount || 0)) {
     u._heroesPeakCount = u.heroes.length;
   }
@@ -670,22 +739,22 @@ function ensureDataLoaded() {
   return loadPromise;
 }
 
+let _activeRequestUserId = null;
+
 function saveDataToDisk(...explicitUserIds) {
   const ids = explicitUserIds.filter(Boolean);
-  const requestUserId = getRequestUserId();
   let usersPayload;
   if (ids.length > 0) {
     usersPayload = Object.fromEntries(
       [...new Set(ids)].filter((id) => users[id]).map((id) => [id, users[id]]),
     );
-  } else if (requestUserId && users[requestUserId]) {
-    usersPayload = { [requestUserId]: users[requestUserId] };
+  } else if (_activeRequestUserId && users[_activeRequestUserId]) {
+    usersPayload = { [_activeRequestUserId]: users[_activeRequestUserId] };
   } else {
     usersPayload = users;
   }
 
-  const includeGuilds = ids.length === 0 && !requestUserId;
-  const guildsPayload = includeGuilds
+  const guildsPayload = guildsRef
     ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld() }
     : undefined;
   const current = storage.saveGameData({
@@ -693,9 +762,16 @@ function saveDataToDisk(...explicitUserIds) {
     guilds: guildsPayload,
     gameSecurity,
   })
-    .catch((e) => {
-      if (e.code === 'STORAGE_CONFLICT') throw e;
+    .catch(async (e) => {
       console.error('⚠️  Не удалось сохранить прогресс:', e.message);
+      if (e.code === 'STORAGE_CONFLICT' && e.userId && storage.useKv) {
+        const fresh = await storage.loadUser(e.userId);
+        if (fresh) {
+          users[e.userId] = fresh;
+          migratePlayerProfile(users[e.userId]);
+        }
+      }
+      throw e;
     })
     .finally(() => {
       if (pendingSave === current) pendingSave = null;
@@ -710,23 +786,17 @@ async function flushPendingSave() {
 }
 
 /** Повторная загрузка из KV/файла, если игрок не в памяти. */
-async function findUser(userId, { fresh = false } = {}) {
+async function findUser(userId) {
   if (!userId) return null;
-  if (users[userId] && !(fresh && storage.useKv)) return users[userId];
+  if (users[userId]) return users[userId];
 
   if (storage.useKv) {
     try {
-      const storedUser = await storage.loadUser(userId);
-      if (storedUser) {
-        users[userId] = storedUser;
+      const fresh = await storage.loadUser(userId);
+      if (fresh) {
+        users[userId] = fresh;
         migratePlayerProfile(users[userId]);
-        console.info('[profile-load]', JSON.stringify({
-          userId,
-          profileVersion: users[userId]._storageVersion || 0,
-          storageMode: storage.getStorageMode(),
-          updatedAt: users[userId].updatedAt || users[userId]._savedAt || null,
-          heroes: (users[userId].heroes || []).map((hero) => ({ heroId: hero.uid, level: hero.level, exp: hero.exp || 0 })),
-        }));
+        console.log(`[storage] loadUser ok user=${userId} mode=${storage.getStorageMode()}`);
         return users[userId];
       }
     } catch (e) {
@@ -795,15 +865,13 @@ async function preloadUserMiddleware(req, res, next) {
   if (!uid) return next();
 
   try {
-    const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-    let gameUser = await findUser(uid, { fresh: mutating });
+    let gameUser = await findUser(uid);
     if (!gameUser && (req.authenticatedUserId || isGuestUserId(uid))) {
       gameUser = ensureUser(uid, {});
       ensureStarterHeroes(gameUser, starterHeroDeps());
       saveDataToDisk();
     }
     if (gameUser) {
-      setRequestUserId(gameUser.id);
       ensureActiveHero(gameUser);
       ensureBattleTeam(gameUser);
     }
@@ -815,6 +883,13 @@ async function preloadUserMiddleware(req, res, next) {
       });
     }
     req.gameUser = gameUser;
+    _activeRequestUserId = gameUser.id;
+    res.on('finish', () => {
+      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
+    });
+    res.on('close', () => {
+      if (_activeRequestUserId === gameUser.id) _activeRequestUserId = null;
+    });
     return next();
   } catch (e) {
     if (e.message === 'STORAGE_LOAD_FAILED') {
@@ -1078,10 +1153,28 @@ function statsAtLevel(hero, user = null) {
 
 const { getHeroBalanceMods } = require('./hero-balance');
 
+const MYTHIC_TRAIT_KEY_BY_TEMPLATE = {
+  chronarch_of_the_void: 'void_clock',
+  first_blood_matriarch: 'first_vein',
+  abyssal_crown_leviathan: 'abyssal_dominion',
+};
+
+function resolveMythicTraitKey(hero) {
+  if (!hero) return null;
+  const fromId = MYTHIC_TRAIT_KEY_BY_TEMPLATE[hero.templateId];
+  if (fromId) return fromId;
+  if (hero.mythicTrait || HERO_MYTHIC_TRAIT_BY_ID[hero.templateId]) {
+    return 'generic_mythic';
+  }
+  return null;
+}
+
 function mythicTraitBattleBonus(hero) {
-  if (!hero?.mythicTrait) return { maxHpMult: 1, damageMult: 1 };
-  // Lightweight generic bonus so mythic traits impact combat without hardcoding each trait.
-  return { maxHpMult: 1.05, damageMult: 1.03 };
+  const key = resolveMythicTraitKey(hero);
+  if (!key) return { maxHpMult: 1, damageMult: 1 };
+  // Small baseline; unique effects are applied in combat-engine via mythicTraitKey.
+  if (key === 'generic_mythic') return { maxHpMult: 1.05, damageMult: 1.03 };
+  return { maxHpMult: 1.04, damageMult: 1.04 };
 }
 
 function amuletCombatBonuses(user) {
@@ -1104,15 +1197,19 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const amuletBonuses = amuletCombatBonuses(user);
   const stats = statsAtLevel(h, user);
   const traitBonus = mythicTraitBattleBonus(h);
+  const mythicTraitKey = resolveMythicTraitKey(h);
   const balanceMods = getHeroBalanceMods(h.templateId);
   const enduranceDef = user ? getAmuletEffect(user, 'seal_endurance') : 0;
   const maxHp = Math.round(heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult);
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
+    skills: syncHeroSkillCombatStats(h),
     stats,
     maxHp,
     hp,
+    mythicTraitKey,
+    mythicTrait: h.mythicTrait || HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null,
     statBonuses: {
       ...(extras.statBonuses || {}),
       defensePct: (extras.statBonuses?.defensePct || 0) + enduranceDef,
@@ -1203,6 +1300,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     resources: { gold:1200, wood:600, stone:450, crystals:80, iron:0, summonCards:0 },
     buildings: newBuildings(),
     heroes: [],
+    createdAt: Date.now(),
     lastUpdate: Date.now(),
     updatedAt: Date.now(),
     firstLogin: true,
@@ -1307,7 +1405,6 @@ function touchDailyLogin(user) {
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 app.use(authMiddleware);
 app.use(preloadUserMiddleware);
-registerBetaRoutes(app, { users, saveDataToDisk, publicState });
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 registerAnalyticsRoutes(app);
 
@@ -1414,23 +1511,32 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
   const computedStats = statsAtLevel(h, user);
   const maxHp = heroMaxHp(h, user.buildings.kazarma.level, user);
   const hp = resolveHeroCurrentHp(h, maxHp);
+  const role = String(h.role || inferRole(computedStats) || '').toLowerCase();
+  const magePrimary = role === 'mage' || role === 'support'
+    || (computedStats.int || 0) > (computedStats.str || 0) * 1.05;
+  const combatProfile = {
+    ...(HERO_COMBAT_BY_ID[h.templateId] || {}),
+    hp: maxHp,
+    atk: Math.round(
+      magePrimary
+        ? (computedStats.int || 0) * 1.8 + (computedStats.str || 0) * 1.1
+        : (computedStats.str || 0) * 1.8 + (computedStats.int || 0) * 1.1
+    ),
+    def: Math.round((computedStats.acc || 0) * 0.6 + (computedStats.sta || 0) * 0.4),
+    spd: computedStats.agi || 0,
+    crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * 0.4))),
+    int: Math.round(computedStats.int || 0),
+  };
   const row = {
     ...h,
     skills: syncHeroSkillCombatStats(h),
     stats: computedStats,
     maxHp,
     hp,
+    combatProfile,
     statLevels: { ...h.statLevels },
   };
   if (!lite) {
-    row.combatProfile = {
-      ...(HERO_COMBAT_BY_ID[h.templateId] || {}),
-      hp: maxHp,
-      atk: Math.round((computedStats.str || 0) * 1.8 + (computedStats.int || 0) * 1.1),
-      def: Math.round((computedStats.acc || 0) * 0.6 + (computedStats.sta || 0) * 0.4),
-      spd: computedStats.agi || 0,
-      crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * 0.4))),
-    };
     row.mythicTrait = HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null;
     row.statUpgrades = publicStatLevels(h);
   }
@@ -1448,7 +1554,7 @@ function publicState(user, { lite = false } = {}) {
   ensureBattleTeam(user);
   return {
     id:        user.id,
-    firstName: user.firstName,
+    firstName: displayLordName(user),
     resources: {
       gold:     Math.floor(user.resources.gold),
       wood:     Math.floor(user.resources.wood),
@@ -1515,6 +1621,7 @@ function publicState(user, { lite = false } = {}) {
     summonPity: user.summonPity || 0,
     equipped: user.equipped || {},
     equipmentInventory: user.equipmentInventory || [],
+    equipmentRolls: user.equipmentRolls || {},
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
     lordAvatarTemplateId: effectiveLordAvatarId(user),
@@ -1524,7 +1631,6 @@ function publicState(user, { lite = false } = {}) {
     dailyShopDeals: getDailyDeals(),
     lord: publicLordState(user),
     mapProgress: user.mapProgress || defaultMapProgress(),
-    ...publicBetaStatus(user),
     solana: publicSolanaState(user),
     arenaRating: user.arenaRating ?? 1000,
     season: publicSeasonState(user),
@@ -1533,7 +1639,6 @@ function publicState(user, { lite = false } = {}) {
     allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
-    profileVersion: user._storageVersion || 0,
   };
 }
 
@@ -1562,7 +1667,6 @@ function addHeroToUser(user, template) {
     rarity:     template.rarity || 'common',
     stars:      1,
     level:      1,
-    exp:        0,
     hp:         1000,
     healAt:     0,
     image:      HERO_PORTRAIT_BY_ID[template.id] || `/images/heroes/${template.id}.png`,
@@ -1594,20 +1698,21 @@ app.post('/api/init', async (req, res) => {
   let ref = req.body.ref;
   let sessionToken = null;
 
-  if (req.body.initData) {
+  if (req.body.initData && BOT_TOKEN) {
     const auth = createAuthFromInit(req.body.initData);
-    if (!auth.ok) {
-      return res.status(auth.status || 401).json({
-        error: auth.error,
-        code: auth.code || 'INIT_DATA_INVALID',
-      });
-    }
+    if (!auth.ok) return res.status(401).json({ error: auth.error, code: 'INIT_DATA_INVALID' });
     userId = auth.userId;
     profile = auth.profile || {};
     sessionToken = auth.sessionToken;
     if (auth.startParam?.startsWith('ref_')) ref = auth.startParam.slice(4);
   } else if (ALLOW_GUEST && req.body.userId) {
     userId = String(req.body.userId);
+    if (!isValidGuestUserId(userId)) {
+      return res.status(400).json({
+        error: 'Некорректный идентификатор гостя',
+        code: 'GUEST_ID_INVALID',
+      });
+    }
     profile = req.body.profile || {};
   } else {
     return res.status(401).json({
@@ -1618,7 +1723,7 @@ app.post('/api/init', async (req, res) => {
 
   let user;
   try {
-    user = await findUser(userId, { fresh: true });
+    user = await findUser(userId);
   } catch (e) {
     if (e.message === 'STORAGE_LOAD_FAILED') {
       return res.status(503).json({
@@ -1631,9 +1736,24 @@ app.post('/api/init', async (req, res) => {
   const isNewUser = !user;
 
   if (!isNewUser && isGuestUserId(userId)) {
-    const guestCheck = verifyGuestSecret(user, req.body.guestSecret || req.headers['x-guest-secret']);
+    const guestCheck = verifyGuestInitAccess(user, req.body.guestSecret || req.headers['x-guest-secret'], {
+      deviceId: req.body.deviceId,
+    });
     if (!guestCheck.ok) {
       return res.status(403).json({ error: guestCheck.error, code: guestCheck.code });
+    }
+    if (guestCheck.migrated) {
+      try {
+        await saveDataToDisk(userId);
+      } catch (e) {
+        if (e.code === 'STORAGE_CONFLICT') {
+          return res.status(503).json({
+            error: 'Конфликт сохранения — повторите вход',
+            code: 'STORAGE_CONFLICT',
+          });
+        }
+        throw e;
+      }
     }
   }
 
@@ -1641,12 +1761,21 @@ app.post('/api/init', async (req, res) => {
     user = ensureUser(userId, profile, ref);
   } else {
     // Не пересоздаём существующего игрока; только мягко обновляем профиль.
-    if (profile?.first_name && !user.firstName) user.firstName = profile.first_name;
+    if (profile?.first_name && isPlaceholderLordName(user.firstName)) {
+      applyLordName(user, profile.first_name, { force: true });
+    }
     migratePlayerProfile(user);
+  }
+
+  // Ник из интро / localStorage — иначе рейтинг показывает «Герой».
+  const clientNick = req.body.nick || req.body.firstName;
+  if (clientNick) {
+    applyLordName(user, clientNick, { force: isPlaceholderLordName(user.firstName) });
   }
 
   if (isGuestUserId(userId)) {
     ensureGuestSecret(user);
+    if (req.body.deviceId) user.guestDeviceId = String(req.body.deviceId).trim();
     sessionToken = signSession(userId);
   } else if (!sessionToken) {
     sessionToken = signSession(userId);
@@ -1821,6 +1950,11 @@ app.post('/api/expedition/claim', async (req, res) => {
   const current = publicExpedition(user);
   if (!current.active) return res.status(400).json({ error: 'Нет активного похода' });
   if (!current.ready) return res.status(400).json({ error: 'Поход ещё не завершён' });
+
+  const claimId = `exp_${user.expedition.readyAt}`;
+  const dup = ac.assertNotClaimed(user, 'expedition', claimId);
+  if (!dup.ok) return res.status(409).json(dup);
+
   const bonus = getResearchEffect(user, 'expedition');
   const reward = expeditionRewards(bonus);
   const requestId = req.securityContext?.requestId;
@@ -1832,7 +1966,9 @@ app.post('/api/expedition/claim', async (req, res) => {
   }, {
     actionType: 'expedition_claim',
     requestId,
+    meta: { claimId },
   });
+  ac.recordClaim(user, 'expedition', claimId, { requestId });
   user.expedition = null;
   saveDataToDisk();
   res.json({ reward, expedition: publicExpedition(user), user: publicState(user) });
@@ -1852,6 +1988,16 @@ app.post('/api/profile/avatar', (req, res) => {
   user.lordAvatarTemplateId = templateId;
   saveDataToDisk();
   res.json({ user: publicState(user) });
+});
+
+app.post('/api/profile/nick', (req, res) => {
+  const { userId, nick, firstName } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = applyLordName(user, nick || firstName, { force: true });
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ firstName: user.firstName, displayName: displayLordName(user), user: publicState(user) });
 });
 
 const SUPPORTED_LOCALES = new Set(['ru', 'en', 'zh']);
@@ -1909,8 +2055,9 @@ app.post('/api/summon', (req, res) => {
   for (let i = 0; i < n; i += 1) {
     user.summonPity = (user.summonPity || 0) + 1;
     const forceLegendary = user.summonPity >= SUMMON_PITY_MAX;
-    const template = rollHero(false, forceLegendary ? 5 : null);
-    if (template.tier === 5) user.summonPity = 0;
+    // Pity guarantees legendary rarity (not any tier-5 epic).
+    const template = rollHero(false, null, forceLegendary ? 'legendary' : null);
+    if (template.rarity === 'legendary') user.summonPity = 0;
     pulls.push(addHeroToUser(user, template));
     if (template.tier === 5 && user.guildId && guilds[user.guildId]) {
       const ag = alliance.ensureAllianceGuild(guilds[user.guildId]);
@@ -1944,15 +2091,38 @@ app.post('/api/equipment/craft', (req, res) => {
   const cost = applyCraftCost(recipe.cost, discount);
   if (!canPayCost(user, cost)) return res.status(400).json({ error: insufficientCostError(user, cost) });
 
+  const alreadyOwned = user.equipmentInventory.includes(recipeId);
   payCost(user, cost);
-  if (!user.equipmentInventory.includes(recipeId)) {
+
+  const roll = rollEquipmentItem(enrichRecipe(recipe));
+  user.equipmentRolls[recipeId] = roll;
+
+  if (!alreadyOwned) {
     const add = backpackAddItem(user, 'equip', recipeId, 1);
-    if (!add.ok) return res.status(400).json({ error: 'Рюкзак полон — освободите место' });
+    if (!add.ok) {
+      Object.entries(cost).forEach(([k, v]) => { user.resources[k] = (user.resources[k] || 0) + v; });
+      delete user.equipmentRolls[recipeId];
+      return res.status(400).json({ error: 'Рюкзак полон — освободите место' });
+    }
     user.equipmentInventory.push(recipeId);
+  } else {
+    backpackAddItem(user, 'equip', recipeId, 1);
   }
   questProgress(user, 'crafts');
   saveDataToDisk();
-  res.json({ user: publicState(user), item: enrichRecipe(recipe), costPaid: cost });
+  const item = {
+    ...enrichRecipe(recipe),
+    roll,
+    bonus: roll.bonus,
+    bonusText: formatCombatBonus(roll.bonus),
+    power: roll.power,
+    rolled: true,
+  };
+  res.json({
+    user: publicState(user),
+    item,
+    costPaid: cost,
+  });
 });
 
 app.post('/api/equipment/equip', (req, res) => {
@@ -1982,6 +2152,29 @@ app.post('/api/equipment/unequip', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
+app.post('/api/equipment/sell', (req, res) => {
+  const { userId, recipeId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  normalizeEquipment(user);
+
+  const recipe = RECIPE_BY_ID[recipeId];
+  if (!recipe) return res.status(400).json({ error: 'unknown recipe' });
+  if (!user.equipmentInventory.includes(recipeId)) {
+    return res.status(400).json({ error: 'Предмет не найден' });
+  }
+  if (user.equipped[recipe.slot] === recipeId) {
+    delete user.equipped[recipe.slot];
+  }
+  user.equipmentInventory = user.equipmentInventory.filter((id) => id !== recipeId);
+  delete user.equipmentRolls[recipeId];
+  backpackRemoveItem(user, 'equip', recipeId, 1);
+  const gold = sellGoldForRecipe(recipe);
+  user.resources.gold = (user.resources.gold || 0) + gold;
+  saveDataToDisk();
+  res.json({ user: publicState(user), gold, recipeId });
+});
+
 app.post('/api/hero/levelup', (req, res) => {
   const { userId, heroUid } = req.body;
   const user = users[userId];
@@ -2001,34 +2194,9 @@ app.post('/api/hero/levelup', (req, res) => {
   });
   if (!charge.ok) return res.status(400).json({ error: charge.error });
 
-  const oldLevel = hero.level;
   hero.level += 1;
   questProgress(user, 'heroLevelUps');
-  const savePromise = saveDataToDisk(user.id);
-  savePromise.then((result) => {
-    console.info('[hero-persistence]', JSON.stringify({
-      userId: user.id,
-      heroId: hero.uid,
-      oldLevel,
-      newLevel: hero.level,
-      saveSuccess: !!result?.ok,
-      loadedLevel: hero.level,
-      profileVersion: user._storageVersion || 0,
-      storageMode: storage.getStorageMode(),
-      updatedAt: user.updatedAt || user._savedAt || null,
-    }));
-  }).catch((error) => {
-    console.warn('[hero-persistence]', JSON.stringify({
-      userId: user.id,
-      heroId: hero.uid,
-      oldLevel,
-      newLevel: hero.level,
-      saveSuccess: false,
-      profileVersion: user._storageVersion || 0,
-      storageMode: storage.getStorageMode(),
-      errorCode: error.code || 'SAVE_FAILED',
-    }));
-  });
+  saveDataToDisk();
   res.json({ user: publicState(user) });
 });
 
@@ -2060,6 +2228,7 @@ app.post('/api/hero/skill/upgrade', (req, res) => {
   if (!charge.ok) return res.status(400).json({ error: charge.error, costOptions: skillUpgradeCostOptions(skill.level) });
 
   skill.level += 1;
+  saveDataToDisk(userId);
   res.json({
     user: publicState(user),
     costPaid: cost,
@@ -2158,6 +2327,37 @@ app.post('/api/hero/stats/upgrade', (req, res) => {
 function normalizeEquipment(user) {
   if (!user.equipped) user.equipped = {};
   if (!Array.isArray(user.equipmentInventory)) user.equipmentInventory = [];
+  if (!user.equipmentRolls || typeof user.equipmentRolls !== 'object') user.equipmentRolls = {};
+  // Миграция: старые фиксированные шмотки → mid-roll, чтобы UI/бой видели combat-статы.
+  for (const recipeId of user.equipmentInventory) {
+    if (user.equipmentRolls[recipeId]?.sharpen) continue;
+    const recipe = RECIPE_BY_ID[recipeId];
+    if (!recipe) continue;
+    if (user.equipmentRolls[recipeId]?.bonus) {
+      user.equipmentRolls[recipeId] = normalizeRoll(user.equipmentRolls[recipeId], recipe);
+    } else {
+      user.equipmentRolls[recipeId] = normalizeRoll({ bonus: midpointBonus(enrichRecipe(recipe)) }, recipe);
+    }
+  }
+}
+
+function getRolledEquipBonus(user, recipeId) {
+  normalizeEquipment(user);
+  const recipe = RECIPE_BY_ID[recipeId];
+  const roll = normalizeRoll(user.equipmentRolls?.[recipeId], recipe);
+  if (roll) {
+    user.equipmentRolls[recipeId] = roll;
+    return roll.bonus || compactCombatBonus({});
+  }
+  return recipe ? midpointBonus(enrichRecipe(recipe)) : null;
+}
+
+function getRollData(user, recipeId) {
+  normalizeEquipment(user);
+  const recipe = RECIPE_BY_ID[recipeId];
+  const roll = normalizeRoll(user.equipmentRolls?.[recipeId], recipe);
+  if (roll) user.equipmentRolls[recipeId] = roll;
+  return roll;
 }
 
 function getEquippedItems(user) {
@@ -2166,26 +2366,41 @@ function getEquippedItems(user) {
   Object.entries(user.equipped).forEach(([slot, id]) => {
     if (!id) return;
     const recipe = RECIPE_BY_ID[id];
-    if (recipe) out[slot] = enrichRecipe(recipe);
+    if (!recipe) return;
+    const base = enrichRecipe(recipe);
+    const roll = getRollData(user, id);
+    const bonus = roll?.bonus || base.bonus;
+    out[slot] = {
+      ...base,
+      bonus,
+      meta: roll?.meta || {},
+      roll,
+      bonusText: formatCombatBonus(bonus),
+      rolled: true,
+      power: roll?.power || 0,
+    };
   });
   return out;
 }
 
 function applyEquipmentToTeam(team, user) {
   const equipped = getEquippedItems(user);
-  const statBonus = calcEquipStatBonus(equipped);
+  const combatBonus = calcEquipStatBonus(equipped);
+  const mods = combatBonusToFighterMods(combatBonus);
   const equipSpecials = aggregateEquipSpecials(equipped);
+  const rollMeta = aggregateRollMeta(equipped);
   return team.map(f => ({
     ...f,
     stats: {
-      str: f.stats.str + statBonus.str,
-      int: f.stats.int + statBonus.int,
-      sta: f.stats.sta + statBonus.sta,
-      agi: f.stats.agi + statBonus.agi,
-      acc: f.stats.acc + statBonus.acc,
+      str: f.stats.str + mods.stats.str,
+      int: f.stats.int + mods.stats.int,
+      sta: f.stats.sta + mods.stats.sta,
+      agi: f.stats.agi + mods.stats.agi,
+      acc: f.stats.acc + mods.stats.acc,
     },
-    maxHp: f.maxHp + Math.round(statBonus.sta * 35),
-    equipSpecials: sumEquipSpecials(f.equipSpecials || {}, equipSpecials),
+    maxHp: f.maxHp + mods.flatHp,
+    critChanceBonus: (f.critChanceBonus || 0) + mods.critChanceBonus,
+    equipSpecials: sumEquipSpecials(sumEquipSpecials(f.equipSpecials || {}, equipSpecials), rollMeta),
   }));
 }
 
@@ -2203,18 +2418,14 @@ function applyCraftCost(cost, discount) {
 }
 
 function applyBattleDmg(user, heroUids, severity = 1, outcome = {}) {
-  const { won } = outcome;
-  let outcomeMult = 0.55;
-  if (won === true) outcomeMult = 0.3;
-  else if (won === false) outcomeMult = 1;
-  const dmgPer = Math.round((5000 / Math.max(1, heroUids.length)) * severity * outcomeMult);
+  // Every battle starts at full health. Clear legacy injury state rather than
+  // applying synthetic damage unrelated to the actual combat result.
   heroUids.forEach(uid => {
     const h = user.heroes.find(h => h.uid === uid);
     if (!h) return;
     const maxHp = heroMaxHp(h, user.buildings?.kazarma?.level || 1, user);
-    const curHp = resolveHeroCurrentHp(h, maxHp);
-    h.hp = Math.max(1, curHp - dmgPer);
-    h.healAt = Date.now() + 5*60*1000;
+    h.hp = maxHp;
+    delete h.healAt;
   });
 }
 
@@ -2746,9 +2957,28 @@ function executeMaterialCraft(user, recipeId) {
     if (!equipRecipe) return { ok: false, status: 400, error: 'Снаряжение не найдено' };
     const add = backpackAddItem(user, 'equip', recipe.outputId, 1);
     if (!add.ok) return { ok: false, status: 400, error: 'Рюкзак полон — освободите место' };
+    const roll = rollEquipmentItem(enrichRecipe(equipRecipe));
+    user.equipmentRolls[recipe.outputId] = roll;
     if (!user.equipmentInventory.includes(recipe.outputId)) {
       user.equipmentInventory.push(recipe.outputId);
     }
+    questProgress(user, 'crafts');
+    return {
+      ok: true,
+      recipeId,
+      itemName: recipe.name,
+      outputType: recipe.outputType,
+      outputId: recipe.outputId,
+      item: {
+        ...enrichRecipe(equipRecipe),
+        roll,
+        bonus: roll.bonus,
+        bonusText: formatCombatBonus(roll.bonus),
+        power: roll.power,
+        rolled: true,
+      },
+      costPaid: recipe.cost,
+    };
   } else if (recipe.outputType === 'crafted') {
     const add = backpackAddItem(user, 'crafted', recipe.outputId, 1);
     if (!add.ok) return { ok: false, status: 400, error: 'Рюкзак полон — освободите место' };
@@ -3088,12 +3318,14 @@ app.post('/api/guild/boss/attack', (req, res) => {
     role: 'boss',
     level: 99,
     skills: [
-      { slot:1, name:'Сокрушающий Удар', icon:'💥', unlockLevel:1 },
-      { slot:2, name:'Волна Тьмы',       icon:'🌑', unlockLevel:1 },
+      { slot: 1, name: 'Сокрушающий Удар', icon: '💥', unlockLevel: 1, damagePct: 160, healPct: 0, cooldown: 2, level: Math.min(20, boss.level) },
+      { slot: 2, name: 'Волна Тьмы', icon: '🌑', unlockLevel: 1, damagePct: 110, healPct: 0, cooldown: 3, level: Math.min(20, boss.level) },
     ],
   }];
 
-  const result = simulateBattle(buffedTeamSyn, bossTeam);
+  const result = simulateBattle(buffedTeamSyn, bossTeam, null, {
+    seed: crypto.randomBytes(8).toString('hex'),
+  });
   applyBattleDmg(user, heroUids, 0.7, { won: true });
 
   // Считаем реальный урон, нанесённый боссу в этом бою (по логу — все удары от игрока по цели-боссу)
@@ -3135,6 +3367,8 @@ app.post('/api/guild/boss/attack', (req, res) => {
   user.guildBossStats.dailyCount += 1;
   alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
   recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
+  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'guild_boss', damage: actualDmg, defeated });
+  saveDataToDisk();
 
   res.json({
     result,
@@ -3562,8 +3796,21 @@ app.post('/api/research/claim', (req, res) => {
   const { userId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+  const q = user.researchQueue;
+  if (!q || Date.now() < q.finishAt) return res.status(400).json({ error: 'not ready' });
+
+  const claimId = `research_${q.nodeId}_${q.targetTier}_${q.finishAt}`;
+  const dup = ac.assertNotClaimed(user, 'research', claimId);
+  if (!dup.ok) return res.status(409).json(dup);
+
   const claimed = autoClaimResearch(user);
   if (!claimed) return res.status(400).json({ error: 'not ready' });
+
+  ac.recordClaim(user, 'research', claimId, {
+    requestId: req.securityContext?.requestId,
+    nodeId: claimed.nodeId,
+    targetTier: claimed.targetTier,
+  });
   res.json({ claimed, user: publicState(user) });
 });
 
@@ -3615,8 +3862,8 @@ app.post('/api/territory/expand', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
-// Атака на участок (побеждаем "стража", захватываем)
-app.post('/api/territory/attack', (req, res) => {
+// Превью атаки на участок — создаёт battle session (как waves/pve)
+app.post('/api/territory/attack-preview', async (req, res) => {
   const { userId, slotKey, resType: rawResType, resource, slotIndex } = req.body;
   const user = req.gameUser || users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -3640,9 +3887,73 @@ app.post('/api/territory/attack', (req, res) => {
     return res.status(400).json({ error: 'Достигнут лимит участков для этого ресурса' });
   }
 
-  applyPassiveIncome(user);
   const teamCheck = requireServerBattleTeam(user);
   if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+  const session = await ac.createPveBattleSession(user, {
+    type: 'territory',
+    slotKey,
+    resType,
+    slotIndex,
+  });
+  saveDataToDisk();
+  res.json({
+    battleId: session.battleId,
+    battleExpiresAt: session.expiresAt,
+    slotKey,
+    resType,
+    slotIndex,
+  });
+});
+
+// Атака на участок (побеждаем "стража", захватываем)
+app.post('/api/territory/attack', async (req, res) => {
+  const { userId, slotKey, resType: rawResType, resource, slotIndex, battleId } = req.body;
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  if (!battleId) {
+    return res.status(400).json({ error: 'battleId required — обновите превью атаки', code: 'BATTLE_ID_REQUIRED' });
+  }
+
+  const resType = normalizeResourceKey(rawResType || resource);
+  if (!resType || !TERRITORY_TYPES[resType]) {
+    return res.status(400).json({ error: unknownResourceTypeError(rawResType || resource) });
+  }
+
+  const maxSlots = user.territorySlots?.[resType] || 2;
+  const parsedSlot = parseTerritorySlotKey(slotKey, resType, maxSlots);
+  if (!parsedSlot.ok) return res.status(400).json({ error: parsedSlot.error });
+  if (parsedSlot.value.index !== slotIndex) {
+    return res.status(400).json({ error: 'slotIndex does not match slotKey' });
+  }
+
+  const ownedCount = Object.values(user.territory || {}).filter(
+    (s) => s?.claimed && s.resType === resType,
+  ).length;
+  const slotAlreadyOwned = user.territory?.[slotKey]?.claimed;
+  if (!slotAlreadyOwned && ownedCount >= maxSlots) {
+    return res.status(400).json({ error: 'Достигнут лимит участков для этого ресурса' });
+  }
+
+  const teamCheck = requireServerBattleTeam(user);
+  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+  const sessionResult = await ac.consumePveBattleSession(user, battleId);
+  if (!sessionResult.ok) return res.status(400).json(sessionResult);
+  if (sessionResult.session.type !== 'territory') {
+    return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
+  }
+  if (
+    sessionResult.session.slotKey !== slotKey
+    || sessionResult.session.resType !== resType
+    || sessionResult.session.slotIndex !== slotIndex
+  ) {
+    return res.status(400).json({ error: 'Участок не совпадает с сессией боя', code: 'BATTLE_SLOT_MISMATCH' });
+  }
+
+  applyPassiveIncome(user);
+  ac.runAntiAbuseChecks(user, 'battle', req, { route: 'territory', battleId, slotKey });
+
   const built = buildPlayerBattleTeam(user, { isPvp: false });
   if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
   const { team: buffedSyn, heroUids } = built;
@@ -3653,11 +3964,16 @@ app.post('/api/territory/attack', (req, res) => {
   const guardName = TERRITORY_GUARD_NAMES[slotIndex % TERRITORY_GUARD_NAMES.length];
   const guard = [{
     name: guardName, role: 'tank',
+    level: Math.max(5, guardTier * 5),
     stats: { str: 30 + guardTier*18, int: 15 + guardTier*10, sta: 40 + guardTier*22, agi: 15 + guardTier*8, acc: 15 + guardTier*8 },
     maxHp: Math.round((type.guardBaseHp + guardTier * 500) * lordScale),
+    skills: [
+      { slot: 1, name: 'Удар стража', unlockLevel: 1, damagePct: 130, healPct: 0, cooldown: 2, level: Math.min(15, guardTier * 2) },
+      { slot: 3, name: 'Стойка', desc: 'Raises own DEF', unlockLevel: 1, damagePct: 0, healPct: 0, durationTurns: 2, cooldown: 3, level: Math.min(10, guardTier) },
+    ],
   }];
 
-  const result = simulateBattle(buffedSyn, guard);
+  const result = simulateBattle(buffedSyn, guard, null, { seed: sessionResult.session.seed });
   applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
   if (result.winner === 'A') { user.wins = (user.wins||0)+1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0)+1;
 
@@ -3669,10 +3985,12 @@ app.post('/api/territory/attack', (req, res) => {
     addLordXpServer(user, 20);
   }
 
+  ac.recordClaim(user, 'battle', battleId, { requestId: req.securityContext?.requestId, territory: true, captured });
+  saveDataToDisk();
   res.json({
     result,
     captured,
-    battleMeta: { mode: 'territory', resType, slotIndex, guardName, captured },
+    battleMeta: { mode: 'territory', resType, slotIndex, guardName, captured, battleId },
     user: publicState(user),
   });
 });
@@ -3801,6 +4119,7 @@ app.post('/api/shards/claim-boss', (req, res) => {
     }
   }
 
+  saveDataToDisk(userId);
   res.json({ gained, totalShards: user.heroShards[cfg.templateId] || 0, need: cfg.need, unlockedHero, user: publicState(user) });
 });
 
@@ -4110,7 +4429,7 @@ app.get('/api/amulets/list/:userId', (req, res) => {
 });
 
 app.post('/api/amulets/upgrade', (req, res) => {
-  const { userId, amuletId, lordLevel } = req.body;
+  const { userId, amuletId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
 
@@ -4118,7 +4437,7 @@ app.post('/api/amulets/upgrade', (req, res) => {
   if (!amulet) return res.status(400).json({ error: 'unknown amulet' });
 
   const level = (user.amulets && user.amulets[amuletId]) || 0;
-  if (level === 0 && (lordLevel || 1) < amulet.unlockLordLevel) {
+  if (level === 0 && (user.lordLevel || 1) < amulet.unlockLordLevel) {
     return res.status(400).json({ error: `Нужен Лорд ${amulet.unlockLordLevel} уровня` });
   }
   // При первой покупке (level 0 → 1) проверяем, хватает ли свободных слотов
@@ -4135,10 +4454,16 @@ app.post('/api/amulets/upgrade', (req, res) => {
   const have = getResourceAmount(user, resKey);
   if (have < cost) return res.status(400).json({ error: notEnoughRes(resKey, cost, have), missingResource: resKey });
 
-  user.resources[amulet.costRes] -= cost;
+  const charge = ac.chargeResources(user, { [amulet.costRes]: cost }, {
+    actionType: 'amulet_upgrade',
+    requestId: req.securityContext?.requestId,
+    meta: { amuletId, level: level + 1 },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
   user.amulets = user.amulets || {};
   user.amulets[amuletId] = level + 1;
 
+  saveDataToDisk(userId);
   res.json({ user: publicState(user) });
 });
 

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import ru from './locales/ru';
 import en from './locales/en';
 import zh from './locales/zh';
+import { LOCALE_OPTIONS } from './localeOptions';
 
 export const LANG_STORAGE_KEY = 'eradon_locale';
 
@@ -17,6 +18,7 @@ const I18nContext = createContext({
   locale: 'ru',
   setLocale: () => {},
   t: (key) => key,
+  locales: LOCALE_OPTIONS,
 });
 
 function getNested(obj, path) {
@@ -69,7 +71,12 @@ export function I18nProvider({ children, initialLocale }) {
     return interpolate(raw, params);
   }, [locale]);
 
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo(() => ({
+    locale,
+    setLocale,
+    t,
+    locales: LOCALE_OPTIONS,
+  }), [locale, setLocale, t]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

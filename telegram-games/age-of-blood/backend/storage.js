@@ -153,7 +153,7 @@ async function loadUser(userId) {
     return user;
   } catch (e) {
     console.error(`⚠️  loadUser ${userId}:`, e.message);
-    throw e;
+    return null;
   }
 }
 
@@ -163,12 +163,11 @@ async function saveUserCas(userId, userData) {
   const redis = getRedis();
   const expected = userData._storageVersion ?? 0;
   const nextVersion = expected + 1;
-  const savedAt = Date.now();
-  const payload = { ...userData, _storageVersion: nextVersion, _savedAt: savedAt, updatedAt: savedAt };
+  const payload = { ...userData, _storageVersion: nextVersion, _savedAt: Date.now() };
   const payloadStr = JSON.stringify(payload);
 
   const saved = await redis.eval(
-        `local verKey = KEYS[2]
+    `local verKey = KEYS[2]
 local dataKey = KEYS[1]
 local expected = tonumber(ARGV[1])
 local payload = ARGV[2]
@@ -177,17 +176,19 @@ if current ~= expected then return 0 end
 redis.call('SET', dataKey, payload)
 redis.call('SET', verKey, tostring(expected + 1))
 return 1`,
-        [userKey(userId), userVersionKey(userId)],
-        [String(expected), payloadStr],
+    [userKey(userId), userVersionKey(userId)],
+    [String(expected), payloadStr],
   );
 
-  if (Number(saved) !== 1) {
-    throw new StorageConflictError(userId, expected, await readUserVersion(userId));
+  if (Number(saved) === 1) {
+    userData._storageVersion = nextVersion;
+    userData._savedAt = payload._savedAt;
+    return { ok: true, mode: 'kv-per-player', version: nextVersion };
   }
-  userData._storageVersion = nextVersion;
-  userData._savedAt = savedAt;
-  userData.updatedAt = savedAt;
-  return { ok: true, mode: 'kv-per-player', version: nextVersion };
+
+  // Never retry by merely adopting the newer version: that would overwrite
+  // concurrent progress with this stale snapshot. The caller must reload/replay.
+  throw new StorageConflictError(userId, expected, await readUserVersion(userId));
 }
 
 async function saveUser(userId, userData) {
@@ -294,19 +295,16 @@ async function saveGameData(payload) {
       existing = JSON.parse(fs.readFileSync(LOCAL_DATA_FILE, 'utf8'));
     }
 
-    const changedUsers = body.users || {};
-    const now = Date.now();
-    for (const u of Object.values(changedUsers)) {
-      if (u && typeof u === 'object') {
-        u._storageVersion = (u._storageVersion || 0) + 1;
-        u._savedAt = now;
-        u.updatedAt = now;
-      }
-    }
     const mergedUsers = {
       ...(existing?.users || {}),
-      ...changedUsers,
+      ...(body.users || {}),
     };
+    for (const u of Object.values(mergedUsers)) {
+      if (u && typeof u === 'object') {
+        u._storageVersion = (u._storageVersion || 0) + 1;
+        u._savedAt = Date.now();
+      }
+    }
 
     const fileBody = {
       users: mergedUsers,

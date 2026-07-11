@@ -78,20 +78,3 @@
   padding-left: 4px;
   border-left: 1px solid rgba(255, 255, 255, 0.12);
 }
-
-@media (max-width: 600px) {
-  .wallet-chip__btn,
-  .wallet-chip--loading {
-    position: relative;
-    z-index: 1;
-    min-width: 44px;
-    min-height: 44px;
-    visibility: visible;
-    pointer-events: auto;
-  }
-
-  .wallet-chip__btn {
-    max-width: min(46vw, 164px);
-    padding: 8px 10px;
-  }
-}

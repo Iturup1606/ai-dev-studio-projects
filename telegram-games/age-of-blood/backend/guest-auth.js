@@ -4,9 +4,14 @@
 const crypto = require('crypto');
 
 const GUEST_PREFIX = 'guest_';
+const GUEST_ID_PATTERN = /^guest_[a-zA-Z0-9_-]{8,80}$/;
 
 function isGuestUserId(userId) {
   return String(userId || '').startsWith(GUEST_PREFIX);
+}
+
+function isValidGuestUserId(userId) {
+  return GUEST_ID_PATTERN.test(String(userId || ''));
 }
 
 function makeGuestSecret() {
@@ -21,7 +26,13 @@ function ensureGuestSecret(user) {
 
 function verifyGuestSecret(user, provided) {
   if (!user || !isGuestUserId(user.id)) return { ok: true };
-  if (!user.guestSecret) return { ok: true };
+  if (!user.guestSecret) {
+    return {
+      ok: false,
+      code: 'GUEST_SECRET_REQUIRED',
+      error: 'Требуется ключ гостевого аккаунта — обновите страницу',
+    };
+  }
   const token = String(provided || '').trim();
   if (!token) {
     return {
@@ -42,9 +53,37 @@ function verifyGuestSecret(user, provided) {
   return { ok: true };
 }
 
+/** Init-only: migrate legacy guests without secret, then require secret on next init. */
+function verifyGuestInitAccess(user, provided, { deviceId } = {}) {
+  if (!user || !isGuestUserId(user.id)) return { ok: true };
+  if (!user.guestSecret) {
+    const device = String(deviceId || '').trim();
+    if (!device) {
+      return {
+        ok: false,
+        code: 'GUEST_DEVICE_REQUIRED',
+        error: 'Требуется идентификатор устройства — обновите страницу',
+      };
+    }
+    if (user.guestDeviceId && user.guestDeviceId !== device) {
+      return {
+        ok: false,
+        code: 'GUEST_DEVICE_MISMATCH',
+        error: 'Аккаунт привязан к другому устройству',
+      };
+    }
+    user.guestDeviceId = device;
+    ensureGuestSecret(user);
+    return { ok: true, migrated: true };
+  }
+  return verifyGuestSecret(user, provided);
+}
+
 module.exports = {
   isGuestUserId,
+  isValidGuestUserId,
   makeGuestSecret,
   ensureGuestSecret,
   verifyGuestSecret,
+  verifyGuestInitAccess,
 };

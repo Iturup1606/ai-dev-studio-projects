@@ -248,10 +248,8 @@ function claimAllianceChest(user, guild, chestId) {
   if (chest.expiresAt < Date.now()) return { ok: false, error: 'Сундук истёк' };
   if (chest.claimedBy.includes(user.id)) return { ok: false, error: 'Уже получено' };
   chest.claimedBy.push(user.id);
-  for (const [k, v] of Object.entries(chest.rewards || {})) {
-    if (user.resources[k] != null) user.resources[k] = (user.resources[k] || 0) + v;
-  }
-  return { ok: true, rewards: chest.rewards };
+  // Rewards are applied by the route via resource ledger (anti double-grant).
+  return { ok: true, rewards: { ...(chest.rewards || {}) }, chestId: chest.id };
 }
 
 function createHelpRequest(user, kind, targetId) {
@@ -468,11 +466,12 @@ function resolveWarIfEnded(guild, guilds) {
 }
 
 function publicAllianceMember(u, guild, heroPowerFn) {
+  const { displayLordName } = require('./lord-name');
   const role = getMemberRole(guild, u.id);
   const stats = guild.memberStats?.[u.id] || {};
   return {
     id: u.id,
-    firstName: u.firstName,
+    firstName: displayLordName(u),
     lordLevel: u.lordLevel || 1,
     power: heroPowerFn(u),
     role,

@@ -43,57 +43,22 @@ function recordTokenEvent(user, eventType, eventId, meta = {}) {
   }
 }
 
-function findUnusedTokenEvent(user, eventType, eventId = null, predicate = null) {
-  const events = user.solana?.tokenEvents || {};
-  return Object.entries(events)
-    .filter(([key, event]) => (
-      key.startsWith(`${eventType}:`)
-      && !event.used
-      && (!eventId || event.eventId === eventId)
-      && (!predicate || predicate(event))
-    ))
-    .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
-    .map(([eventKey, event]) => ({ eventKey, event }))
-    [0] || null;
-}
-
-// Legacy immediate-consume flow used by non-BLOOD shard rewards.
 function consumeTokenEvent(user, eventType, eventId) {
-  const found = findUnusedTokenEvent(user, eventType, eventId);
-  if (!found) return { ok: false, error: 'Событие не найдено или уже использовано' };
+  const found = getTokenEvent(user, eventType, eventId);
+  if (!found.ok) return found;
   found.event.used = true;
   found.event.usedAt = Date.now();
-  return { ok: true, event: found.event };
+  return found;
 }
 
-function nextUtcDayAt() {
-  const next = new Date();
-  next.setUTCHours(24, 0, 0, 0);
-  return next.getTime();
-}
-
-function commitRewardEvent(user, rewardId, verification, txSignature = null) {
-  const sol = user.solana || (user.solana = {});
-  if (verification?.eventKey) {
-    const event = sol.tokenEvents?.[verification.eventKey];
-    if (!event || event.used) {
-      return { ok: false, error: 'Событие уже использовано или больше недоступно', code: 'REWARD_EVENT_USED' };
-    }
-    event.used = true;
-    event.usedAt = Date.now();
-    event.rewardId = rewardId;
-    event.txSignature = txSignature;
-  }
-
-  if (rewardId === 'tower_floor_milestone' && verification?.floor) {
-    if (!sol.claimedTowerMilestones) sol.claimedTowerMilestones = {};
-    sol.claimedTowerMilestones[verification.floor] = Date.now();
-  }
-
-  if (rewardId === 'season_daily_login') {
-    sol.dailyClaimAt = Date.now();
-  }
-  return { ok: true };
+function getTokenEvent(user, eventType, eventId) {
+  const sol = user.solana;
+  if (!sol?.tokenEvents) return { ok: false, error: 'Событие не найдено — выполните действие в игре' };
+  const key = `${eventType}:${eventId}`;
+  const ev = sol.tokenEvents[key];
+  if (!ev) return { ok: false, error: 'Событие не найдено или уже использовано' };
+  if (ev.used) return { ok: false, error: 'Награда за это событие уже получена' };
+  return { ok: true, event: ev };
 }
 
 function buildClaimIdempotencyKey(rewardId, user, context = {}) {
@@ -103,8 +68,8 @@ function buildClaimIdempotencyKey(rewardId, user, context = {}) {
   if (def?.once) return `token_once_${rewardId}_${user.id}`;
   if (def?.perSeason) return `token_season_${rewardId}_${user.seasonId || 'none'}_${user.id}`;
 
-  if (rewardId === 'pvp_win_bonus' && (context.battleId || context.eventId)) {
-    return `token_pvp_${context.battleId || context.eventId}`;
+  if (rewardId === 'pvp_win_bonus' && context.battleId) {
+    return `token_pvp_${context.battleId}`;
   }
   if (rewardId === 'season_daily_login') {
     return `token_daily_login_${day}_${user.id}`;
@@ -112,11 +77,11 @@ function buildClaimIdempotencyKey(rewardId, user, context = {}) {
   if (rewardId === 'tower_floor_milestone' && context.floor != null) {
     return `token_tower_floor_${context.floor}_${user.id}`;
   }
-  if (rewardId === 'guild_boss_contribution' && (context.bossAttackId || context.eventId)) {
-    return `token_guild_boss_${context.bossAttackId || context.eventId}`;
+  if (rewardId === 'guild_boss_contribution' && context.bossAttackId) {
+    return `token_guild_boss_${context.bossAttackId}`;
   }
-  if (rewardId === 'rare_achievement_first_boss' && (context.battleId || context.eventId)) {
-    return `token_first_boss_${context.battleId || context.eventId}`;
+  if (rewardId === 'rare_achievement_first_boss' && context.battleId) {
+    return `token_first_boss_${context.battleId}`;
   }
 
   return `token_${rewardId}_${day}_${user.id}_${context.eventId || 'generic'}`;
@@ -128,81 +93,70 @@ function buildClaimIdempotencyKey(rewardId, user, context = {}) {
  */
 function verifyRewardEvent(user, rewardId, context = {}) {
   const def = getRewardDef(rewardId);
-  if (!def) return { ok: false, error: 'Неизвестная награда', code: 'UNKNOWN_REWARD' };
+  if (!def) return { ok: false, error: 'Unknown reward' };
 
   switch (rewardId) {
     case 'season_daily_login': {
       const today = new Date().toISOString().slice(0, 10);
       if (user.lastLoginDay !== today) {
-        return { ok: false, error: 'Сначала зайдите в игру сегодня', code: 'DAILY_LOGIN_REQUIRED' };
+        return { ok: false, error: 'Сначала зайдите в игру сегодня' };
       }
-      return { ok: true, eventId: today, nextClaimAt: nextUtcDayAt() };
+      return { ok: true, eventId: today };
     }
 
     case 'pvp_win_bonus': {
       const { battleId } = context;
-      const found = findUnusedTokenEvent(user, 'pvp_win', battleId || null);
-      if (!found) {
-        return { ok: false, error: 'Сначала одержите новую победу в PvP', code: 'PVP_WIN_REQUIRED' };
-      }
-      return { ok: true, eventId: found.event.eventId, eventKey: found.eventKey };
+      if (!battleId) return { ok: false, error: 'Укажите battleId победного PvP-боя' };
+      const found = getTokenEvent(user, 'pvp_win', battleId);
+      if (!found.ok) return found;
+      return { ok: true, eventId: battleId };
     }
 
     case 'tower_floor_milestone': {
+      const floor = context.floor ?? user.towerFloor;
+      if (!floor || floor < 10 || floor % 10 !== 0) {
+        return { ok: false, error: 'Нет подходящего этажа башни для награды' };
+      }
       const milestones = user.solana?.claimedTowerMilestones || {};
-      const requestedFloor = Number(context.floor) || null;
-      const predicate = (event) => event.floor >= 10 && event.floor % 10 === 0 && !milestones[event.floor];
-      const found = requestedFloor
-        ? findUnusedTokenEvent(user, 'tower_milestone', `tower_${requestedFloor}`, predicate)
-        : Object.entries(user.solana?.tokenEvents || {})
-          .filter(([key, event]) => key.startsWith('tower_milestone:') && !event.used && predicate(event))
-          .sort((a, b) => (b[1].floor || 0) - (a[1].floor || 0))
-          .map(([eventKey, event]) => ({ eventKey, event }))[0] || null;
-      if (found) {
-        return {
-          ok: true,
-          eventId: found.event.eventId,
-          eventKey: found.eventKey,
-          floor: found.event.floor,
-        };
-      }
-
-      const maxFloor = requestedFloor || Math.floor((user.towerFloor || 0) / 10) * 10;
-      for (let floor = maxFloor; floor >= 10; floor -= 10) {
-        if (!milestones[floor]) return { ok: true, eventId: `tower_${floor}`, floor };
-      }
-      return { ok: false, error: 'Пройдите новый 10-й этаж башни', code: 'TOWER_MILESTONE_REQUIRED' };
+      if (milestones[floor]) return { ok: false, error: `Награда за этаж ${floor} уже получена` };
+      return { ok: true, eventId: String(floor), floor };
     }
 
     case 'guild_boss_contribution': {
       const { bossAttackId } = context;
-      const found = findUnusedTokenEvent(user, 'guild_boss', bossAttackId || null);
-      if (!found) {
-        return { ok: false, error: 'Сначала нанесите урон боссу гильдии', code: 'GUILD_BOSS_ATTACK_REQUIRED' };
-      }
-      return { ok: true, eventId: found.event.eventId, eventKey: found.eventKey };
+      if (!bossAttackId) return { ok: false, error: 'Нет ID атаки на босса' };
+      const found = getTokenEvent(user, 'guild_boss', bossAttackId);
+      if (!found.ok) return found;
+      return { ok: true, eventId: bossAttackId };
     }
 
     case 'rare_achievement_first_boss': {
       const { battleId } = context;
-      const found = findUnusedTokenEvent(
-        user,
-        'pve_boss_win',
-        battleId || null,
-        (event) => (event.floor || 0) >= 10,
-      );
-      if (!found) {
-        return { ok: false, error: 'Сначала победите босса 10-го этажа', code: 'FIRST_BOSS_WIN_REQUIRED' };
-      }
-      return { ok: true, eventId: found.event.eventId, eventKey: found.eventKey };
+      if (!battleId) return { ok: false, error: 'Укажите battleId победы над боссом' };
+      const found = getTokenEvent(user, 'pve_boss_win', battleId);
+      if (!found.ok) return found;
+      return { ok: true, eventId: battleId };
     }
 
     default:
       if (def.manualReview) {
-        return { ok: false, error: 'Эта награда выдаётся вручную администрацией сезона', code: 'MANUAL_REVIEW' };
+        return { ok: false, error: 'Эта награда выдаётся вручную администрацией сезона' };
       }
       return { ok: true, eventId: null };
   }
+}
+
+function commitRewardEvent(user, rewardId, context = {}) {
+  if (rewardId === 'pvp_win_bonus') return consumeTokenEvent(user, 'pvp_win', context.battleId);
+  if (rewardId === 'guild_boss_contribution') return consumeTokenEvent(user, 'guild_boss', context.bossAttackId);
+  if (rewardId === 'rare_achievement_first_boss') return consumeTokenEvent(user, 'pve_boss_win', context.battleId);
+  if (rewardId === 'tower_floor_milestone') {
+    const floor = context.floor ?? user.towerFloor;
+    if (!user.solana) user.solana = {};
+    if (!user.solana.claimedTowerMilestones) user.solana.claimedTowerMilestones = {};
+    user.solana.claimedTowerMilestones[floor] = Date.now();
+  }
+  return { ok: true };
 }
 
 module.exports = {
@@ -210,10 +164,10 @@ module.exports = {
   ensureMapProgress,
   updateMapProgressOnWin,
   recordTokenEvent,
-  findUnusedTokenEvent,
   consumeTokenEvent,
-  commitRewardEvent,
+  getTokenEvent,
   buildClaimIdempotencyKey,
   verifyRewardEvent,
+  commitRewardEvent,
   WORLD_IDS,
 };

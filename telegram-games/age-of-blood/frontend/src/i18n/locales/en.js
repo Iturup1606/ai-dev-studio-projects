@@ -28,15 +28,6 @@ export default {
     level: 'Level',
     lord: 'Lord',
   },
-  audio: {
-    settings: 'Sound settings',
-    music: 'Music',
-    musicVolume: 'Music volume',
-    effects: 'Sound effects',
-    effectsVolume: 'Effects volume',
-    mute: 'Mute music',
-    enable: 'Enable music',
-  },
   resources: {
     gold: 'Gold',
     wood: 'Wood',

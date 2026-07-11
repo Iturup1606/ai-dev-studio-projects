@@ -1,0 +1,446 @@
+/**
+ * Equipment rolls — заточка + 3 свойства (+ 1 красное у легендарок).
+ * Каждый крафт = уникальный набор характеристик по редкости.
+ */
+
+const COMBAT_STAT_KEYS = ['hp', 'atk', 'def', 'spd', 'crit', 'int'];
+
+const COMBAT_STAT_LABELS = {
+  hp: 'HP',
+  atk: 'ATK',
+  def: 'DEF',
+  spd: 'SPD',
+  crit: 'CRIT',
+  int: 'INT',
+};
+
+const MAGE_AFFINITY_IDS = new Set([
+  'frost_halberd', 'soul_reaper', 'arcane_visage', 'mystic_ring', 'star_ring',
+  'ring_of_souls', 'ember_ring', 'crown_shadows', 'crown_eternity',
+  'bone_helm', 'iron_helm', 'battle_helm', 'horned_helm', 'mage_circlet',
+  'arcane_ring', 'ring_of_power', 'ring_infinity', 'copper_ring', 'silver_ring',
+  'signet_ring', 'sage_ring',
+]);
+
+const ROLL_VARIANCE = 0.12;
+
+/** Обычные свойства (зелёные). */
+const NORMAL_PROPS = [
+  { key: 'atk', label: 'Атака', combat: true, percent: false, weight: 22 },
+  { key: 'hp', label: 'Здоровье', combat: true, percent: false, weight: 18 },
+  { key: 'def', label: 'Защита', combat: true, percent: false, weight: 16 },
+  { key: 'spd', label: 'Скорость', combat: true, percent: false, weight: 14 },
+  { key: 'int', label: 'Интеллект', combat: true, percent: false, weight: 14 },
+  { key: 'crit', label: 'Крит шанс', combat: true, percent: true, weight: 10 },
+  { key: 'critDamage', label: 'Урон крита', combat: false, percent: true, weight: 6 },
+];
+
+/** Красные свойства — только легендарки. */
+const SPECIAL_PROPS = [
+  { key: 'critDamage', label: 'Урон крита', percent: true, weight: 25 },
+  { key: 'goldFind', label: 'Жадность', percent: true, weight: 25 },
+  { key: 'xpBoost', label: 'Бонус опыта', percent: true, weight: 25 },
+  { key: 'lifesteal', label: 'Вампиризм', percent: true, weight: 15 },
+  { key: 'finalDamage', label: 'Финальный урон', percent: true, weight: 10 },
+];
+
+const RARITY_CONFIG = {
+  common:    { sharpenMax: 3, mult: 1.0,  sellGold: 400,  grade: 'C' },
+  rare:      { sharpenMax: 4, mult: 1.35, sellGold: 1200, grade: 'B' },
+  epic:      { sharpenMax: 5, mult: 1.7,  sellGold: 3200, grade: 'A' },
+  legendary: { sharpenMax: 5, mult: 2.2,  sellGold: 9000, grade: 'S' },
+};
+
+const AFFINITY_LABELS = { warrior: 'Воин', mage: 'Маг', hybrid: 'Универсал' };
+
+function emptyCombatBonus() {
+  return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
+}
+
+function legacyToCombatMid(legacy = {}) {
+  const str = Number(legacy.str) || 0;
+  const int_ = Number(legacy.int) || 0;
+  const sta = Number(legacy.sta) || 0;
+  const agi = Number(legacy.agi) || 0;
+  const acc = Number(legacy.acc) || 0;
+  return {
+    hp: Math.round(sta * 35),
+    atk: str,
+    def: Math.round(sta * 0.35 + acc * 0.25),
+    spd: agi,
+    crit: Math.max(0, Math.round(acc * 0.2)),
+    int: int_,
+  };
+}
+
+function inferAffinity(recipe, mid) {
+  if (MAGE_AFFINITY_IDS.has(recipe.id)) return 'mage';
+  if (recipe.affinity === 'mage' || recipe.affinity === 'warrior' || recipe.affinity === 'hybrid') {
+    return recipe.affinity;
+  }
+  const atk = mid.atk || 0;
+  const int_ = mid.int || 0;
+  if (int_ > 0 && int_ >= atk * 0.55) return 'mage';
+  if (atk > 0 && atk >= int_ * 1.2) return 'warrior';
+  return atk >= int_ ? 'warrior' : 'mage';
+}
+
+function resolveAffinity(recipe) {
+  const mid = legacyToCombatMid(recipe.bonus || {});
+  return inferAffinity(recipe, mid);
+}
+
+function randInt(min, max, rng = Math.random) {
+  const lo = Math.min(min, max);
+  const hi = Math.max(min, max);
+  return lo + Math.floor(rng() * (hi - lo + 1));
+}
+
+function randFloat(min, max, rng = Math.random) {
+  return min + rng() * (max - min);
+}
+
+function pickWeighted(pool, rng = Math.random) {
+  const total = pool.reduce((s, p) => s + (p.weight || 1), 0);
+  let r = rng() * total;
+  for (const p of pool) {
+    r -= p.weight || 1;
+    if (r <= 0) return p;
+  }
+  return pool[pool.length - 1];
+}
+
+function pickUniqueProps(pool, count, rng = Math.random) {
+  const available = [...pool];
+  const out = [];
+  for (let i = 0; i < count && available.length; i++) {
+    const pick = pickWeighted(available, rng);
+    out.push(pick);
+    const idx = available.indexOf(pick);
+    if (idx >= 0) available.splice(idx, 1);
+  }
+  return out;
+}
+
+function basePowerForRecipe(recipe) {
+  const mid = legacyToCombatMid(recipe.bonus || {});
+  return Math.max(20, Math.round(
+    (mid.atk + mid.int) * 2
+    + mid.hp / 35
+    + mid.def + mid.spd
+    + (recipe.reqLevel || 1) * 8
+  ));
+}
+
+function rollPropValue(def, cfg, rng = Math.random) {
+  const base = basePowerForRecipe({ bonus: {}, reqLevel: def.baseReq || 10 });
+  if (def.percent) {
+    const lo = (def.minPct || 4) * cfg.mult;
+    const hi = (def.maxPct || 18) * cfg.mult;
+    return Math.round(randFloat(lo, hi, rng) * 10) / 10;
+  }
+  const scale = (def.scale || 1) * cfg.mult;
+  const lo = Math.max(1, Math.round(base * scale * 0.35));
+  const hi = Math.max(lo, Math.round(base * scale * 0.85));
+  return randInt(lo, hi, rng);
+}
+
+function formatPropValue(prop) {
+  if (prop.isPercent) return `+${prop.value}%`;
+  return `+${Math.round(prop.value)}`;
+}
+
+function rollSharpen(recipe, affinity, cfg, rng = Math.random) {
+  const level = randInt(1, cfg.sharpenMax, rng);
+  const primaryKey = affinity === 'mage' ? 'int' : 'atk';
+  const primaryLabel = affinity === 'mage' ? 'Интеллект' : 'Атака';
+  const base = basePowerForRecipe(recipe);
+  const value = Math.max(5, Math.round(base * cfg.mult * (0.45 + level * 0.12)));
+  return {
+    level,
+    statKey: primaryKey,
+    label: primaryLabel,
+    value,
+  };
+}
+
+function rollNormalProps(recipe, cfg, affinity, rng = Math.random) {
+  const pool = NORMAL_PROPS.filter((p) => {
+    if (affinity === 'warrior' && p.key === 'int') return false;
+    if (affinity === 'mage' && p.key === 'atk') return false;
+    return true;
+  }).map((p) => ({
+    ...p,
+    minPct: p.key === 'crit' ? 2 : 5,
+    maxPct: p.key === 'crit' ? 8 : 16,
+    scale: p.key === 'hp' ? 1.2 : 1,
+    baseReq: recipe.reqLevel,
+  }));
+  const picks = pickUniqueProps(pool, 3, rng);
+  return picks.map((def) => {
+    const value = rollPropValue(def, cfg, rng);
+    return {
+      key: def.key,
+      label: def.label,
+      value,
+      isPercent: !!def.percent,
+      tier: 'normal',
+      display: formatPropValue({ value, isPercent: def.percent }),
+    };
+  });
+}
+
+function rollSpecialProp(cfg, rng = Math.random) {
+  const def = pickWeighted(SPECIAL_PROPS.map((p) => ({
+    ...p,
+    minPct: 8,
+    maxPct: 22,
+    scale: 1,
+    baseReq: 30,
+  })), rng);
+  const value = rollPropValue(def, cfg, rng);
+  return {
+    key: def.key,
+    label: def.label,
+    value,
+    isPercent: true,
+    tier: 'special',
+    display: formatPropValue({ value, isPercent: true }),
+  };
+}
+
+function propsToBonus(sharpen, props, specialProp) {
+  const bonus = emptyCombatBonus();
+  const meta = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 };
+
+  if (sharpen?.statKey && COMBAT_STAT_KEYS.includes(sharpen.statKey)) {
+    bonus[sharpen.statKey] += sharpen.value || 0;
+  }
+
+  for (const p of [...(props || []), specialProp].filter(Boolean)) {
+    if (p.isPercent) {
+      if (p.key === 'critDamage') meta.critDamage += (p.value || 0) / 100;
+      else if (p.key === 'finalDamage') meta.finalDamage += (p.value || 0) / 100;
+      else if (p.key === 'goldFind') meta.goldFind += (p.value || 0) / 100;
+      else if (p.key === 'xpBoost') meta.xpBoost += (p.value || 0) / 100;
+      else if (p.key === 'lifesteal') meta.lifesteal += (p.value || 0) / 100;
+      else if (p.key === 'crit' && COMBAT_STAT_KEYS.includes('crit')) bonus.crit += p.value || 0;
+    } else if (COMBAT_STAT_KEYS.includes(p.key)) {
+      bonus[p.key] += Math.round(p.value || 0);
+    }
+  }
+
+  return { bonus: compactCombatBonus(bonus), meta };
+}
+
+function calcItemPower(sharpen, props, specialProp) {
+  let p = (sharpen?.value || 0) * 3 + (sharpen?.level || 1) * 50;
+  for (const prop of [...(props || []), specialProp].filter(Boolean)) {
+    if (prop.isPercent) p += (prop.value || 0) * 120;
+    else p += (prop.value || 0) * 4;
+  }
+  return Math.round(p);
+}
+
+/** Полный ролл предмета при крафте. */
+function rollEquipmentItem(recipe, rng = Math.random) {
+  const rarity = recipe.rarity || 'common';
+  const cfg = RARITY_CONFIG[rarity] || RARITY_CONFIG.common;
+  const affinity = resolveAffinity(recipe);
+  const sharpen = rollSharpen(recipe, affinity, cfg, rng);
+  const props = rollNormalProps(recipe, cfg, affinity, rng);
+  const specialProp = rarity === 'legendary' ? rollSpecialProp(cfg, rng) : null;
+  const { bonus, meta } = propsToBonus(sharpen, props, specialProp);
+  const power = calcItemPower(sharpen, props, specialProp);
+
+  return {
+    sharpen,
+    props,
+    specialProp,
+    bonus,
+    meta,
+    power,
+    affinity,
+    affinityLabel: AFFINITY_LABELS[affinity] || affinity,
+    grade: cfg.grade,
+    craftedAt: Date.now(),
+  };
+}
+
+/** Миграция старых flat-bonus роллов. */
+function migrateLegacyRoll(roll, recipe) {
+  if (roll?.sharpen && roll?.props) return roll;
+  const bonus = normalizeItemBonus(roll?.bonus || {});
+  const affinity = resolveAffinity(recipe || {});
+  const cfg = RARITY_CONFIG[recipe?.rarity || 'common'] || RARITY_CONFIG.common;
+  const primaryKey = affinity === 'mage' ? 'int' : 'atk';
+  const sharpen = {
+    level: 1,
+    statKey: primaryKey,
+    label: primaryKey === 'int' ? 'Интеллект' : 'Атака',
+    value: bonus[primaryKey] || bonus.atk || bonus.int || 10,
+  };
+  const props = COMBAT_STAT_KEYS
+    .filter((k) => k !== primaryKey && bonus[k] > 0)
+    .slice(0, 3)
+    .map((k) => ({
+      key: k,
+      label: COMBAT_STAT_LABELS[k],
+      value: bonus[k],
+      isPercent: k === 'crit',
+      tier: 'normal',
+      display: formatPropValue({ value: bonus[k], isPercent: k === 'crit' }),
+    }));
+  while (props.length < 3) {
+    props.push({
+      key: 'def',
+      label: 'Защита',
+      value: Math.max(1, Math.round((sharpen.value || 10) * 0.15)),
+      isPercent: false,
+      tier: 'normal',
+      display: `+${Math.max(1, Math.round((sharpen.value || 10) * 0.15))}`,
+    });
+  }
+  const { bonus: b2, meta } = propsToBonus(sharpen, props, null);
+  return {
+    sharpen,
+    props: props.slice(0, 3),
+    specialProp: null,
+    bonus: b2,
+    meta,
+    power: calcItemPower(sharpen, props, null),
+    affinity,
+    affinityLabel: AFFINITY_LABELS[affinity],
+    grade: cfg.grade,
+    migrated: true,
+    craftedAt: roll?.craftedAt || Date.now(),
+  };
+}
+
+function normalizeRoll(roll, recipe) {
+  if (!roll) return null;
+  if (roll.sharpen && roll.props) return roll;
+  return migrateLegacyRoll(roll, recipe);
+}
+
+function compactCombatBonus(bonus) {
+  const full = normalizeItemBonus(bonus);
+  const out = {};
+  for (const key of COMBAT_STAT_KEYS) {
+    if (full[key] > 0) out[key] = full[key];
+  }
+  return out;
+}
+
+function normalizeItemBonus(bonus) {
+  if (!bonus) return emptyCombatBonus();
+  if (bonus.str != null || bonus.sta != null) return legacyToCombatMid(bonus);
+  const out = emptyCombatBonus();
+  for (const key of COMBAT_STAT_KEYS) {
+    out[key] = Math.max(0, Math.round(Number(bonus[key]) || 0));
+  }
+  return out;
+}
+
+function calcCombatEquipBonus(equippedMap = {}) {
+  const total = emptyCombatBonus();
+  Object.values(equippedMap || {}).forEach((item) => {
+    const b = normalizeItemBonus(item?.bonus);
+    for (const key of COMBAT_STAT_KEYS) total[key] += b[key] || 0;
+  });
+  return total;
+}
+
+function aggregateRollMeta(equippedMap = {}) {
+  const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 };
+  Object.values(equippedMap || {}).forEach((item) => {
+    const m = item?.meta || {};
+    for (const k of Object.keys(out)) out[k] += m[k] || 0;
+    if (item?.special?.type && out[item.special.type] !== undefined) {
+      out[item.special.type] += item.special.value || 0;
+    }
+  });
+  return out;
+}
+
+function combatBonusToFighterMods(combatBonus = {}) {
+  const b = normalizeItemBonus(combatBonus);
+  return {
+    stats: {
+      str: b.atk,
+      int: b.int,
+      sta: Math.round(b.hp / 35) + Math.round(b.def * 0.4),
+      agi: b.spd,
+      acc: Math.round(b.crit * 2.5) + Math.round(b.def * 0.5),
+    },
+    flatHp: b.hp,
+    critChanceBonus: b.crit * 0.01,
+  };
+}
+
+function formatCombatBonus(bonus) {
+  const b = normalizeItemBonus(bonus);
+  return COMBAT_STAT_KEYS
+    .filter((k) => b[k] > 0)
+    .map((k) => `+${b[k]}${k === 'crit' ? '%' : ''} ${COMBAT_STAT_LABELS[k]}`)
+    .join(' · ');
+}
+
+function formatBonusRange() {
+  return '';
+}
+
+function enrichRecipeCombat(recipe) {
+  const affinity = resolveAffinity(recipe);
+  const cfg = RARITY_CONFIG[recipe.rarity || 'common'] || RARITY_CONFIG.common;
+  return {
+    ...recipe,
+    affinity,
+    affinityLabel: AFFINITY_LABELS[affinity] || affinity,
+    grade: cfg.grade,
+    // Каталог без статов — только превью для крафта.
+    bonus: {},
+    bonusRange: null,
+    bonusMid: {},
+    bonusText: '',
+  };
+}
+
+function sellGoldForRecipe(recipe) {
+  const cfg = RARITY_CONFIG[recipe?.rarity || 'common'] || RARITY_CONFIG.common;
+  return cfg.sellGold;
+}
+
+// Legacy aliases
+function rollEquipmentBonus(recipe, rng) {
+  return rollEquipmentItem(recipe, rng).bonus;
+}
+
+function midpointBonus(recipe) {
+  return rollEquipmentItem(recipe, () => 0.5).bonus;
+}
+
+module.exports = {
+  COMBAT_STAT_KEYS,
+  COMBAT_STAT_LABELS,
+  AFFINITY_LABELS,
+  RARITY_CONFIG,
+  emptyCombatBonus,
+  compactCombatBonus,
+  legacyToCombatMid,
+  rollEquipmentItem,
+  rollEquipmentBonus,
+  midpointBonus,
+  migrateLegacyRoll,
+  normalizeRoll,
+  normalizeItemBonus,
+  calcCombatEquipBonus,
+  aggregateRollMeta,
+  combatBonusToFighterMods,
+  formatCombatBonus,
+  formatBonusRange,
+  enrichRecipeCombat,
+  resolveAffinity,
+  sellGoldForRecipe,
+  calcItemPower,
+};

@@ -28,15 +28,6 @@ export default {
     level: '等级',
     lord: '领主',
   },
-  audio: {
-    settings: '声音设置',
-    music: '音乐',
-    musicVolume: '音乐音量',
-    effects: '音效',
-    effectsVolume: '音效音量',
-    mute: '关闭音乐',
-    enable: '开启音乐',
-  },
   resources: {
     gold: '金币',
     wood: '木材',

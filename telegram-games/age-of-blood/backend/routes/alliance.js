@@ -19,6 +19,7 @@ function registerAllianceRoutes(app, deps) {
   } = deps;
 
   const alliance = require('../alliance');
+  const ac = require('../anti-cheat');
 
   function guildOf(user) {
     if (!user?.guildId || !guilds[user.guildId]) return null;
@@ -165,10 +166,34 @@ function registerAllianceRoutes(app, deps) {
     const user = users[userId];
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+    if (!chestId) return res.status(400).json({ error: 'chestId required' });
+
+    const claimId = `alliance_chest_${guild.id}_${chestId}`;
+    const dup = ac.assertNotClaimed(user, 'alliance_chest', claimId);
+    if (!dup.ok) return res.status(409).json(dup);
+
     const result = alliance.claimAllianceChest(user, guild, chestId);
     if (!result.ok) return res.status(400).json({ error: result.error });
+
+    const requestId = req.securityContext?.requestId;
+    const rewards = result.rewards || {};
+    ac.applyResourceChange(user, {
+      gold: rewards.gold || 0,
+      wood: rewards.wood || 0,
+      stone: rewards.stone || 0,
+      iron: rewards.iron || 0,
+      crystals: rewards.crystals || 0,
+      summonCards: rewards.summonCards || 0,
+      heroDust: rewards.heroDust || 0,
+    }, {
+      actionType: 'alliance_chest_claim',
+      requestId,
+      meta: { claimId, chestId, guildId: guild.id },
+    });
+    ac.recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
+
     saveDataToDisk();
-    res.json({ rewards: result.rewards, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ rewards, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower) });
   });
 
   // ── Forts ──
@@ -201,10 +226,12 @@ function registerAllianceRoutes(app, deps) {
       stats: { str: 30, int: 20, sta: 40, agi: 15, acc: 15 },
       role: 'tank',
       level: 20,
-      skills: [{ slot: 1, name: 'Удар', icon: '⚔️', unlockLevel: 1 }],
+      skills: [{ slot: 1, name: 'Удар', icon: '⚔️', unlockLevel: 1, damagePct: 120, healPct: 0, cooldown: 2, level: 5 }],
     }];
 
-    const result = simulateBattle(built.team, garrison);
+    const result = simulateBattle(built.team, garrison, null, {
+      seed: `fort_${fortId}_${userId}_${Date.now()}`,
+    });
     const dmg = result.log
       .filter((e) => e.target === 'Гарнизон')
       .reduce((s, e) => s + Math.max(0, e.damage), 0);
@@ -312,12 +339,15 @@ function registerAllianceRoutes(app, deps) {
     const targets = (enemy.members || [])
       .map((uid) => users[uid])
       .filter(Boolean)
-      .map((u) => ({
-        id: u.id,
-        firstName: u.firstName,
-        lordLevel: u.lordLevel || 1,
-        power: heroPower(u),
-      }))
+      .map((u) => {
+        const { displayLordName } = require('../lord-name');
+        return {
+          id: u.id,
+          firstName: displayLordName(u),
+          lordLevel: u.lordLevel || 1,
+          power: heroPower(u),
+        };
+      })
       .sort((a, b) => b.power - a.power);
     res.json({ targets, enemyGuildId, war });
   });

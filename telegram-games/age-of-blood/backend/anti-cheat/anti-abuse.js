@@ -70,7 +70,8 @@ function checkProgressVelocity(user, action, meta = {}) {
   const avgHeroLevel = user.heroes?.length
     ? user.heroes.reduce((sum, h) => sum + (h.level || 1), 0) / user.heroes.length
     : 1;
-  const accountAgeHours = (Date.now() - (user.lastUpdate || Date.now())) / (3600 * 1000);
+  const accountCreatedAt = user.createdAt || user.firstLoginAt || user.lastUpdate || Date.now();
+  const accountAgeHours = (Date.now() - accountCreatedAt) / (3600 * 1000);
   if (avgHeroLevel > 40 && (user.pveTier || 0) < 15 && accountAgeHours < 2) {
     flags.push({ reason: 'Прогресс быстрее ожидаемого для нового аккаунта', severity: 'high' });
   }

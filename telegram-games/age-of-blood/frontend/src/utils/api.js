@@ -87,16 +87,6 @@ export async function api(path, body, opts = {}) {
       return api(path, body, { ...opts, _authRetried: true });
     }
 
-    const needsStorageRetry =
-      res.status === 503 &&
-      data?.code === 'STORAGE_CONFLICT' &&
-      !opts._storageRetried;
-
-    if (needsStorageRetry) {
-      await new Promise((r) => setTimeout(r, 350));
-      return api(path, body, { ...opts, _storageRetried: true });
-    }
-
     const msg =
       res.status === 404 && data?.error === 'API route not found'
         ? `API 404: ${data.path || endpoint}`

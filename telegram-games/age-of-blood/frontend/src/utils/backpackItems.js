@@ -1,5 +1,6 @@
 /** Display metadata for unified backpack item types. */
 import { uiAsset, equipAsset, materialAsset, craftedAsset } from './imageAssets';
+import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 
 const EQUIP_IMG_VER = '6';
 
@@ -23,6 +24,13 @@ export const EQUIP_SLOT_META = {
   helm: { icon: '⛑️', name: 'Шлем' },
   boots: { icon: '👢', name: 'Сапоги' },
   ring: { icon: '💍', name: 'Кольцо' },
+};
+
+export const EQUIP_SELL_GOLD = {
+  common: 400,
+  rare: 1200,
+  epic: 3200,
+  legendary: 9000,
 };
 
 export const EQUIP_RARITY_META = {
@@ -171,7 +179,33 @@ export function filterBackpackGearGrid(slots) {
 
 export function formatEquipBonus(bonus) {
   if (!bonus) return '';
-  return Object.entries(bonus).map(([k, v]) => `+${v} ${k.toUpperCase()}`).join(' · ');
+  const labels = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', int: 'INT', str: 'ATK', sta: 'HP', agi: 'SPD', acc: 'CRIT' };
+  const order = ['hp', 'atk', 'def', 'spd', 'crit', 'int', 'str', 'sta', 'agi', 'acc'];
+  const seen = new Set();
+  const parts = [];
+  for (const k of order) {
+    const v = Number(bonus[k]) || 0;
+    if (v <= 0) continue;
+    const label = labels[k] || k.toUpperCase();
+    if (seen.has(label)) continue;
+    seen.add(label);
+    parts.push(`+${v}${k === 'crit' ? '%' : ''} ${label}`);
+  }
+  return parts.join(' · ');
+}
+
+export function formatEquipBonusRange(range) {
+  if (!range) return '';
+  const labels = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', int: 'INT' };
+  return Object.entries(range)
+    .filter(([, pair]) => Array.isArray(pair) && (Number(pair[0]) > 0 || Number(pair[1]) > 0))
+    .map(([k, [lo, hi]]) => {
+      const suffix = k === 'crit' ? '%' : '';
+      return lo === hi
+        ? `+${lo}${suffix} ${labels[k] || k}`
+        : `+${lo}–${hi}${suffix} ${labels[k] || k}`;
+    })
+    .join(' · ');
 }
 
 export function formatEquipSpecial(special) {
@@ -202,7 +236,7 @@ export function legacyBackpackFromItems(backpackItems) {
   return out;
 }
 
-export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equipmentCatalog, craftConfig } = {}) {
+export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equipmentCatalog, equipmentRolls, craftConfig } = {}) {
   if (!item) return null;
   const { type, id, count } = item;
   const base = BACKPACK_ITEM_META[type] || { label: 'Предмет', icon: '📦', color: '#9aa3ad' };
@@ -224,12 +258,18 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
   }
 
   if (type === 'equip') {
-    const recipe = equipmentCatalog?.find((r) => r.id === id);
+    const recipe = equipmentCatalog?.find((r) => r.id === id)
+      || EQUIPMENT_CATALOG_LOCAL.find((r) => r.id === id);
+    const roll = equipmentRolls?.[id] || null;
     const rarity = recipe?.rarity || 'common';
     const rarityMeta = EQUIP_RARITY_META[rarity] || EQUIP_RARITY_META.common;
     const slotMeta = EQUIP_SLOT_META[recipe?.slot] || { icon: '⚔️', name: 'Снаряжение' };
+    const bonusFromRoll = roll?.bonus;
     return {
       ...base,
+      id,
+      recipe,
+      roll,
       name: recipe?.name || id,
       subtitle: slotMeta.name,
       slotIcon: slotMeta.icon,
@@ -239,8 +279,9 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       rarityColor: rarityMeta.color,
       rarityGlow: rarityMeta.glow,
       reqLevel: recipe?.reqLevel,
-      bonusText: formatEquipBonus(recipe?.bonus),
-      specialText: formatEquipSpecial(recipe?.special),
+      bonusText: bonusFromRoll ? formatEquipBonus(bonusFromRoll) : '',
+      specialText: roll?.specialProp ? `${roll.specialProp.display} ${roll.specialProp.label}` : formatEquipSpecial(recipe?.special),
+      power: roll?.power || 0,
       canDestroy: false,
       isEquipment: true,
     };

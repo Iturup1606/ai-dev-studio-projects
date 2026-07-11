@@ -139,6 +139,22 @@ describe('alliance chat', () => {
   });
 });
 
+describe('alliance chest claim', () => {
+  it('marks claimedBy and returns rewards without mutating resources', () => {
+    const user = mockUser();
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const chest = alliance.spawnAllianceChest(guild, 'test', { gold: 100, wood: 50 });
+    const beforeGold = user.resources.gold;
+    const result = alliance.claimAllianceChest(user, guild, chest.id);
+    assert.equal(result.ok, true);
+    assert.equal(result.rewards.gold, 100);
+    assert.equal(user.resources.gold, beforeGold);
+    assert.ok(chest.claimedBy.includes(user.id));
+    const again = alliance.claimAllianceChest(user, guild, chest.id);
+    assert.equal(again.ok, false);
+  });
+});
+
 describe('alliance tag', () => {
   it('validates tags', () => {
     assert.equal(alliance.validateTag('AB'), 'AB');

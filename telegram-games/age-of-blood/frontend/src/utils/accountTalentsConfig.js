@@ -2,7 +2,7 @@
 
 export const TALENT_MAX_LEVEL = 50;
 export const COST_BASE = 100;
-export const COST_GROWTH_BETA = 1.15;
+export const COST_GROWTH_BETA = 1.12;
 
 export const TALENT_ORDER = [
   'power',

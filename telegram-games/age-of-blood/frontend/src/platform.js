@@ -6,6 +6,7 @@ import WebApp from '@twa-dev/sdk';
 
 const GUEST_ID_KEY = 'eradon_guest_id';
 const GUEST_SECRET_KEY = 'aob_guest_secret';
+const GUEST_DEVICE_KEY = 'aob_guest_device';
 const TG_USER_KEY = 'eradon_tg_user_id';
 const CANONICAL_USER_KEY = 'eradon_canonical_user_id';
 const CANONICAL_USER_KEY_V2 = 'age_of_blood_user_id';
@@ -102,6 +103,24 @@ export function getUserId() {
 
 export function getGuestSecret() {
   try { return localStorage.getItem(GUEST_SECRET_KEY); } catch { return null; }
+}
+
+function getOrCreateGuestDeviceId() {
+  try {
+    const saved = localStorage.getItem(GUEST_DEVICE_KEY);
+    if (saved) return saved;
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(GUEST_DEVICE_KEY, id);
+    return id;
+  } catch {
+    return `dev_${Date.now().toString(36)}`;
+  }
+}
+
+export function getGuestDeviceId() {
+  return getOrCreateGuestDeviceId();
 }
 
 export function setGuestSecret(secret) {

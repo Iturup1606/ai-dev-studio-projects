@@ -23,10 +23,25 @@ export const STATUS_META = {
   shield: { icon: '🛡️', label: 'Щит', color: '#6eb5ff', isDebuff: false },
   regen:  { icon: '💚', label: 'Исцеление', color: '#6fcf97', isDebuff: false },
   buff:   { icon: '⚡', label: 'Усиление', color: '#f6cd5f', isDebuff: false },
+  buff_crit: { icon: '💥', label: 'Крит. фокус', color: '#ff9d3d', isDebuff: false },
   blind:  { icon: '🌑', label: 'Ослепление', color: '#9aa3ad', isDebuff: true },
   silence:{ icon: '🚫', label: 'Молчание', color: '#e85d5d', isDebuff: true },
   freeze: { icon: '🧊', label: 'Заморозка', color: '#a8d8ff', isDebuff: true },
   curse:  { icon: '💜', label: 'Проклятие', color: '#b57bff', isDebuff: true },
+  mark:   { icon: '🎯', label: 'Метка', color: '#ff6b6b', isDebuff: true },
+  taunt:  { icon: '📢', label: 'Провокация', color: '#f6cd5f', isDebuff: false },
+  anti_heal: { icon: '💔', label: 'Антихил', color: '#c0392b', isDebuff: true },
+  evasion:{ icon: '💨', label: 'Уклонение', color: '#7ec8e8', isDebuff: false },
+  dot:    { icon: '🔥', label: 'DoT', color: '#ff6b35', isDebuff: true },
+};
+
+const STATUS_ICON_ALIAS = {
+  mark: 'curse',
+  taunt: 'shield',
+  anti_heal: 'silence',
+  evasion: 'buff',
+  buff_crit: 'buff',
+  dot: 'burn',
 };
 
 export const GROUND_FX_CLASS = {
@@ -98,7 +113,8 @@ export const IMPACT_FX = {
 export const SLASH_ARC_IMG = fxImg('slash-arc');
 
 export function statusIconSrc(type) {
-  return fxImg(`status-${type}`);
+  const file = STATUS_ICON_ALIAS[type] || type;
+  return fxImg(`status-${file}`);
 }
 
 export function fxAssetSrc(path) {
@@ -285,6 +301,19 @@ export function resolveWeaponVfx(skillName, fxType, kind, heroClass) {
 export function resolveBattleVfx(entry, heroClass) {
   const fx = resolveEntryFx(entry);
   const vfx = resolveWeaponVfx(entry.skillName, fx.groundFx, entry.kind, heroClass);
+  const isAreaDamage = entry.actionType === 'aoe' || entry.kind === 'aoe';
+  if (isAreaDamage && Number(entry.damage || 0) > 0) {
+    const areaType = ['fire', 'ice', 'lightning', 'poison', 'dark', 'arcane', 'holy', 'wind', 'earth', 'physical']
+      .includes(fx.groundFx) ? fx.groundFx : 'physical';
+    return {
+      ...vfx,
+      projectile: null,
+      live: false,
+      rain: areaType,
+      multi: Math.max(3, vfx.multi || 1),
+      pattern: `area-${areaType}`,
+    };
+  }
   if (!vfx.live && heroClass && entry.kind !== 'heal' && entry.kind !== 'dodge') {
     const classVfx = resolveClassVfx(heroClass, fx.groundFx, entry.kind);
     if (classVfx.live && !entry.skillName) return classVfx;
@@ -362,43 +391,125 @@ const SKILL_OVERRIDES = {
   'Ураган': { groundFx: 'wind', status: 'slow', duration: 2 },
   'Каменный Удар': { groundFx: 'earth', status: 'stun', duration: 1 },
   'Землетрясение': { groundFx: 'earth', status: 'stun', duration: 2 },
+  // Synced from backend/battle-effects.js
+  'Кровавый Удар': { groundFx: 'physical', status: null, duration: 0 },
+  'Ember Blessing': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Ember Mending': { groundFx: 'heal', status: 'regen', duration: 2 },
+  'Candle Blessing': { groundFx: 'heal', status: 'regen', duration: 2 },
+  'Candle Benediction': { groundFx: 'heal', status: 'regen', duration: 2 },
+  'Warm Light': { groundFx: 'holy', status: 'regen', duration: 2 },
+  'Purifying Glow': { groundFx: 'holy', status: 'regen', duration: 1 },
+  'Hex Nest': { groundFx: 'heal', status: 'regen', duration: 2 },
+  'Velvet Hex': { groundFx: 'heal', status: 'regen', duration: 2 },
+  'Crown of the Deep Void': { groundFx: 'dark', status: 'regen', duration: 2 },
+  'Hold the Line': { groundFx: 'shield', status: 'shield', duration: 1 },
+  'Chapel Wall': { groundFx: 'shield', status: 'shield', duration: 1 },
+  'Infernal Pact': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Widow\'s Lull': { groundFx: 'dark', status: 'silence', duration: 2 },
+  'Glacial Bind': { groundFx: 'ice', status: 'slow', duration: 2 },
+  'Silk Snare': { groundFx: 'wind', status: 'slow', duration: 2 },
+  'Royal Bloodbind': { groundFx: 'dark', status: 'slow', duration: 2 },
+  'Blood Frenzy': { groundFx: 'physical', status: null, duration: 0 },
+  'Blood Prayer': { groundFx: 'holy', status: 'regen', duration: 2 },
+  'Blood Litany': { groundFx: 'holy', status: 'regen', duration: 2 },
+  'Blood Totem': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Blood Mirror': { groundFx: 'shield', status: 'shield', duration: 2 },
+  'Blood Prophecy': { groundFx: 'arcane', status: null, duration: 0 },
+  'Blood Mark Brand': { groundFx: 'dark', status: 'mark', duration: 3 },
+  'War Banner of Blood': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Rain of Embers': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Marked Shot': { groundFx: 'physical', status: 'mark', duration: 2 },
+  'Hunter Focus': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Woodland Aim': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Mist Apocalypse': { groundFx: 'dark', status: null, duration: 0 },
+  'Mist Veil': { groundFx: 'wind', status: 'blind', duration: 1 },
+  'Militia Stand': { groundFx: 'shield', status: 'taunt', duration: 2 },
+  'Chapel Oath': { groundFx: 'shield', status: 'taunt', duration: 1 },
+  'Chapel Bastion': { groundFx: 'shield', status: 'taunt', duration: 2 },
+  'Crimson Bastion': { groundFx: 'shield', status: 'taunt', duration: 2 },
+  "Keeper's Roar": { groundFx: 'buff', status: 'taunt', duration: 2 },
+  'Beast Roar': { groundFx: 'buff', status: 'taunt', duration: 2 },
+  'Rift Maw': { groundFx: 'dark', status: 'taunt', duration: 1 },
+  'Night Veil': { groundFx: 'wind', status: 'evasion', duration: 1 },
+  'Forest Camouflage': { groundFx: 'wind', status: 'evasion', duration: 1 },
+  'Silk Mirage': { groundFx: 'wind', status: 'evasion', duration: 1 },
+  'Crimson Smoke': { groundFx: 'dark', status: 'evasion', duration: 1 },
+  "Herald's Curse": { groundFx: 'dark', status: 'mark', duration: 3 },
+  'Rattle Hex': { groundFx: 'dark', status: 'curse', duration: 2 },
+  'Tide Slash': { groundFx: 'physical', status: null, duration: 0 },
+  "Widow's Web": { groundFx: 'dark', status: 'slow', duration: 1 },
+  'Pale Storm': { groundFx: 'ice', status: 'slow', duration: 2 },
+  'Frost Chant': { groundFx: 'ice', status: 'slow', duration: 2 },
+  'Frozen Lure': { groundFx: 'ice', status: 'freeze', duration: 1 },
+  'Frozen Aria': { groundFx: 'ice', status: 'buff', duration: 2 },
+  'Empress Hail': { groundFx: 'ice', status: 'freeze', duration: 1 },
+  'Imperial Frost': { groundFx: 'ice', status: 'freeze', duration: 1 },
+  'Icebound Guard': { groundFx: 'ice', status: 'shield', duration: 2 },
+  'Frost Guard': { groundFx: 'ice', status: 'shield', duration: 2 },
+  'Anvil Strike': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Anvil Judgment': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Ash Chains': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Ash Brand': { groundFx: 'fire', status: 'mark', duration: 2 },
+  'Burning Chains': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Pyre Surge': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Hellsplitter': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Hell Cleaver': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Cataclysm Roar': { groundFx: 'fire', status: 'buff', duration: 2 },
+  'Cinder Cleaver': { groundFx: 'fire', status: 'burn', duration: 2 },
+  'Rotten Hex': { groundFx: 'poison', status: 'poison', duration: 3 },
+  'Rot Cloud': { groundFx: 'poison', status: 'poison', duration: 2 },
+  'Grave Whisper': { groundFx: 'poison', status: 'poison', duration: 3 },
+  'Brood Bite': { groundFx: 'poison', status: 'poison', duration: 2 },
+  "King's Miasma": { groundFx: 'poison', status: 'poison', duration: 3 },
+  // Lightning / thunder
+  'Storm Charge': { groundFx: 'lightning', status: null, duration: 0 },
+  'Thunder Charge': { groundFx: 'lightning', status: 'stun', duration: 1 },
+  'Storm Lancer': { groundFx: 'lightning', status: null, duration: 0 },
+  'Oath Gallop': { groundFx: 'buff', status: 'buff', duration: 2 },
+  // Stun / turn-delay CC
+  'Time Fracture': { groundFx: 'arcane', status: 'stun', duration: 1 },
+  'Time Collapse': { groundFx: 'arcane', status: 'stun', duration: 1 },
+  'Bloodglass Reversal': { groundFx: 'arcane', status: 'stun', duration: 1 },
+  'Hourglass Bind': { groundFx: 'arcane', status: 'freeze', duration: 1 },
 };
 
-const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод|ice|frost|glaci|tundra|winter|hail|chill|shatter/i;
-const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла|fire|ember|cinder|infernal|molten|pyre|scorch|hell/i;
-const POISON_RE = /яд|отрав|зелье|poison|venom|plague|rot|toxic|miasma|hex/i;
-const LIGHTNING_RE = /молн|гром|шторм|торнадо|гроз|элект|storm|thunder|lightning|volt|spark|chain/i;
-const HEAL_RE = /исцел|живая вода|лечит|восстан|благослов|heal|blessing|gift|ward|saint|restor/i;
+const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод|ice|frost|frozen|glaci|tundra|winter|hail|chill|shatter|pale\s+storm/i;
+const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла|fire|ember|cinder|infernal|molten|pyre|scorch|blaze|burn|hell|ash\b|anvil/i;
+const POISON_RE = /яд|отрав|зелье смерти|poison|venom|plague|toxic|miasma|rotten|rot\s+cloud|brood/i;
+const LIGHTNING_RE = /молн|гром|торнадо|гроз|элект|thunder|lightning|volt|spark|chain\s+lightning|(?<!pale\s)\bstorm\b/i;
+const HEAL_RE = /исцел|живая вода|лечит|восстан|благослов|heal|blessing|benediction|litany|prayer|restor|purif/i;
 const HOLY_RE = /свет|луч|ореол|небесн|holy|seraph|celestial|judgment|saint|lunar|moon/i;
-const SHIELD_RE = /щит|барьер|панцир|оплот|наковальн|guard|wall|armor|barrier|bulwark|bastion|ward/i;
-const STUN_RE = /оглуш|обездвиж|сбивает|пропуск|bind|snare|stun|collapse|fracture/i;
-const SILENCE_RE = /молчан|немот|запрет.*маг|блок.*скил|silence|hex|curse/i;
-const DARK_RE = /тьм|проклят|бездн|сглаз|ночь|тенев|поглощ|void|abyss|blood|grave|crypt|widow|hellblade/i;
-const BUFF_RE = /клич|ярость|прилив|усил|бафф|\+.*%|focus|tempo|fury|surge|march|banner/i;
-const WIND_RE = /ветер|ураган|вихр|порыв|wind|gale|gust|volley/i;
-const EARTH_RE = /камен|земл|скал|обвал|quake|stone|titan|crush|rupture/i;
-const PHYSICAL_RE = /удар|клинок|меч|рассеч|кровав|молот|копь|топор|strike|slash|cleaver|blade|thrust|charge|duel|execution/i;
+const SHIELD_RE = /щит|барьер|панцир|оплот|наковальн|guard|wall|armor|barrier|bulwark|bastion|stand|oath/i;
+const STUN_RE = /оглуш|обездвиж|сбивает|пропуск|stun|delays?\s+(?:one\s+)?enem|delays?\s+all\s+enem|time\s+collapse|time\s+fracture/i;
+const SILENCE_RE = /молчан|немот|запрет.*маг|блок.*скил|silence|lull|mute/i;
+const DARK_RE = /тьм|проклят|бездн|сглаз|ночь|тенев|поглощ|void|abyss|crypt|widow|hellblade|grave.?mist|dark/i;
+const BUFF_RE = /клич|ярость|прилив|усил|бафф|\+.*%|focus|tempo|fury|surge|march|banner|frenzy|pact|aim/i;
+const WIND_RE = /ветер|ураган|вихр|порыв|wind|gale|gust|volley|veil|silk|web|snare/i;
+const EARTH_RE = /камен|земл|скал|обвал|quake|stone|titan|crush|rupture|bone/i;
+const PHYSICAL_RE = /удар|клинок|меч|рассеч|кровав|молот|копь|топор|strike|slash|cleaver|blade|thrust|charge|duel|execution|swing|shot|bolt|barrage/i;
+const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|пут|сковыв/i;
 
 const STATUS_DURATIONS = {
-  slow: 2, burn: 3, poison: 3, stun: 2, shield: 2, regen: 2, buff: 3, blind: 2, freeze: 1, curse: 2, silence: 2,
+  slow: 2, burn: 3, poison: 3, stun: 2, shield: 2, regen: 2, buff: 3, blind: 2, freeze: 1, curse: 2, silence: 2, mark: 2,
 };
 
-function inferFromName(skillName) {
-  if (!skillName) return null;
-  if (ICE_RE.test(skillName)) return { groundFx: 'ice', status: STUN_RE.test(skillName) ? 'freeze' : 'slow', duration: STUN_RE.test(skillName) ? 1 : 2 };
-  if (FIRE_RE.test(skillName)) return { groundFx: 'fire', status: 'burn', duration: 2 };
-  if (POISON_RE.test(skillName)) return { groundFx: 'poison', status: 'poison', duration: 3 };
-  if (LIGHTNING_RE.test(skillName)) return { groundFx: 'lightning', status: STUN_RE.test(skillName) ? 'stun' : null, duration: STUN_RE.test(skillName) ? 2 : 0 };
-  if (HOLY_RE.test(skillName)) return { groundFx: 'holy', status: 'regen', duration: 2 };
-  if (HEAL_RE.test(skillName)) return { groundFx: 'heal', status: 'regen', duration: 2 };
-  if (SHIELD_RE.test(skillName)) return { groundFx: 'shield', status: 'shield', duration: 2 };
-  if (WIND_RE.test(skillName)) return { groundFx: 'wind', status: 'slow', duration: 2 };
-  if (EARTH_RE.test(skillName)) return { groundFx: 'earth', status: STUN_RE.test(skillName) ? 'stun' : null, duration: STUN_RE.test(skillName) ? 2 : 0 };
-  if (PHYSICAL_RE.test(skillName)) return { groundFx: 'physical', status: null, duration: 0 };
-  if (STUN_RE.test(skillName)) return { groundFx: 'arcane', status: 'stun', duration: 2 };
-  if (SILENCE_RE.test(skillName)) return { groundFx: 'dark', status: 'silence', duration: 2 };
-  if (DARK_RE.test(skillName)) return { groundFx: 'dark', status: 'silence', duration: 2 };
-  if (BUFF_RE.test(skillName)) return { groundFx: 'buff', status: 'buff', duration: 2 };
+function inferFromName(skillName, skillDesc = '') {
+  if (!skillName && !skillDesc) return null;
+  const n = `${skillName || ''} ${skillDesc || ''}`;
+  if (HEAL_RE.test(n) && !/burn|poison|frost damage|fire damage/i.test(n)) return { groundFx: 'heal', status: 'regen', duration: 2 };
+  if (SHIELD_RE.test(n) && !FIRE_RE.test(n)) return { groundFx: 'shield', status: 'shield', duration: 2 };
+  if (ICE_RE.test(n)) return { groundFx: 'ice', status: /freeze|мерзлот/i.test(n) ? 'freeze' : 'slow', duration: /freeze|мерзлот/i.test(n) ? 1 : 2 };
+  if (FIRE_RE.test(n)) return { groundFx: 'fire', status: 'burn', duration: 2 };
+  if (POISON_RE.test(n)) return { groundFx: 'poison', status: 'poison', duration: 3 };
+  if (LIGHTNING_RE.test(n)) return { groundFx: 'lightning', status: STUN_RE.test(n) ? 'stun' : null, duration: STUN_RE.test(n) ? 2 : 0 };
+  if (HOLY_RE.test(n)) return { groundFx: 'holy', status: 'regen', duration: 2 };
+  if (WIND_RE.test(n)) return { groundFx: 'wind', status: SLOW_RE.test(n) ? 'slow' : null, duration: SLOW_RE.test(n) ? 2 : 0 };
+  if (EARTH_RE.test(n)) return { groundFx: 'earth', status: STUN_RE.test(n) ? 'stun' : null, duration: STUN_RE.test(n) ? 2 : 0 };
+  if (PHYSICAL_RE.test(n)) return { groundFx: 'physical', status: null, duration: 0 };
+  if (STUN_RE.test(n)) return { groundFx: 'arcane', status: 'stun', duration: 2 };
+  if (SILENCE_RE.test(n)) return { groundFx: 'dark', status: 'silence', duration: 2 };
+  if (DARK_RE.test(n)) return { groundFx: 'dark', status: SILENCE_RE.test(n) ? 'silence' : null, duration: SILENCE_RE.test(n) ? 2 : 0 };
+  if (BUFF_RE.test(n)) return { groundFx: 'buff', status: 'buff', duration: 2 };
   return null;
 }
 
@@ -429,7 +540,11 @@ export function resolveEntryFx(entry) {
 }
 
 export function isOffensiveEntry(entry) {
-  return entry.kind !== 'heal' && entry.kind !== 'dodge';
+  return entry.kind !== 'heal'
+    && entry.kind !== 'dodge'
+    && entry.kind !== 'buff'
+    && entry.kind !== 'skip'
+    && entry.kind !== 'regen';
 }
 
 export function hasProjectile(fxType) {

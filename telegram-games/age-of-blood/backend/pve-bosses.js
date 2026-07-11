@@ -66,8 +66,10 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
 }
 
 function bossDifficultyMult(floor) {
-  if (floor <= 10) return 1.12;
-  if (floor <= 20) return 1.05;
+  // Slightly higher early-floor pressure after shield/hybrid skills deal real damage again
+  if (floor <= 10) return 1.22;
+  // Avoid the former difficulty cliff between the first and second milestone.
+  if (floor <= 20) return 0.80;
   return 1.22;
 }
 

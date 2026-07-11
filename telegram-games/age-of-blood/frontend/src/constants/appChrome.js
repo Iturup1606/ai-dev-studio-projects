@@ -1,0 +1,27 @@
+/** Shared UI chrome constants extracted from App.jsx. */
+import { TAB_ICONS } from './tabIcons';
+import { uiAsset } from '../utils/imageAssets';
+
+export const RARITY_CRAFT = {
+  common: { label: 'Обычное', color: '#9aa3ad' },
+  rare: { label: 'Редкое', color: '#5aa7e0' },
+  epic: { label: 'Эпическое', color: '#f6cd5f' },
+  legendary: { label: 'Легендарное', color: '#c0392b' },
+};
+
+export const HERO_STATUS_IN_SQUAD = 'В отряде';
+export const HERO_STATUS_CASTLE = 'В замке';
+
+export const NAV_TABS = [
+  { key: 'chest', label: 'Сундук', img: TAB_ICONS.shop },
+  { key: 'heroes', label: 'Герои', img: TAB_ICONS.heroes },
+  { key: 'guild', label: 'Альянс', img: TAB_ICONS.guild },
+  { key: 'backpack', label: 'Рюкзак', img: uiAsset('/images/ui/nav/nav-backpack.png') },
+  { key: 'rating', label: 'Рейтинг', img: TAB_ICONS.rating },
+];
+
+export const CASTLE_INFO = {
+  kuznitsa: { name: 'Кузница', icon: '🔨', text: 'Скоро здесь появится экипировка героев.' },
+  laboratoriya: { name: 'Лаборатория', icon: '🧪', text: 'Исследовательский центр. Скоро здесь будут улучшаться скиллы.' },
+  sokrovischnitsa: { name: 'Сокровищница', icon: '💰', text: 'Ваш резервный фонд. Хранилище ресурсов.' },
+};

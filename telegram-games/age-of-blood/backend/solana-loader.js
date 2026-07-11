@@ -7,47 +7,14 @@ const { getSolanaConfig, getSolanaProductionReadiness } = require('./solana-conf
 let serviceMod = undefined; // undefined = not tried, null = failed
 let serviceLoadError = null;
 
-function safeImportError(moduleName, err) {
-  const detail = {
-    module: moduleName,
-    code: err?.code || 'UNKNOWN',
-    message: String(err?.message || err || 'Unknown import error').replace(/\s+/g, ' ').slice(0, 1000),
-  };
-  console.error(
-    `[solana-loader] import failed module=${detail.module} code=${detail.code} message=${detail.message}`,
-  );
-  return detail;
-}
-
-function loadRuntimeDependencies() {
-  const dependencies = [
-    ['@solana/web3.js', () => require('@solana/web3.js')],
-    ['@solana/spl-token', () => require('@solana/spl-token')],
-    ['bs58', () => require('bs58')],
-  ];
-
-  for (const [moduleName, load] of dependencies) {
-    try {
-      load();
-    } catch (err) {
-      serviceLoadError = safeImportError(moduleName, err);
-      return false;
-    }
-  }
-  return true;
-}
-
 function getSolanaService() {
   if (serviceMod === undefined) {
-    if (!loadRuntimeDependencies()) {
-      serviceMod = null;
-      return serviceMod;
-    }
     try {
       serviceMod = require('./solana-service');
       serviceLoadError = null;
     } catch (err) {
-      serviceLoadError = safeImportError('./solana-service', err);
+      console.warn('[solana-loader] Solana service unavailable:', err.message);
+      serviceLoadError = err?.message || String(err);
       serviceMod = null;
     }
   }
@@ -77,7 +44,6 @@ function publicSolanaConfigSafe() {
     maxClaimUi: cfg.maxClaimUi,
     rpcUrl: cfg.rpcUrl,
     runtimeLoaded: false,
-    runtimeReady: false,
   };
 }
 
@@ -88,7 +54,6 @@ async function getTreasuryStatusSafe() {
       ok: false,
       configured: false,
       runtimeLoaded: false,
-      runtimeReady: false,
       reason: 'solana_runtime_unavailable',
     };
   }
@@ -123,9 +88,7 @@ function registerSolanaRoutesSafe(app, deps) {
     } else if (!cfg.rpcUrl) {
       reason = 'missing_SOLANA_RPC_URL';
       hint = 'Добавьте SOLANA_RPC_URL в Vercel Environment Variables и сделайте redeploy.';
-    } else if (serviceLoadError && /Cannot find module|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/i.test(
-      `${serviceLoadError.code} ${serviceLoadError.message}`,
-    )) {
+    } else if (serviceLoadError && /Cannot find module|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/i.test(serviceLoadError)) {
       reason = 'solana_dependency_missing';
       hint = 'Backend не смог загрузить Solana SDK. Проверьте package.json/package-lock и redeploy.';
     }
@@ -138,7 +101,6 @@ function registerSolanaRoutesSafe(app, deps) {
       hint,
       endpoint,
       runtimeLoaded: false,
-      runtimeReady: false,
       runtimeError: serviceLoadError || null,
       network: cfg.network,
       tokenMint: cfg.tokenMint || null,
@@ -154,7 +116,6 @@ function registerSolanaRoutesSafe(app, deps) {
       res.json({
         config: publicSolanaConfigSafe(),
         runtimeLoaded: false,
-        runtimeReady: false,
         availability: buildUnavailablePayload('/api/solana/config'),
       });
     });
@@ -165,7 +126,6 @@ function registerSolanaRoutesSafe(app, deps) {
           ok: false,
           configured: false,
           runtimeLoaded: false,
-          runtimeReady: false,
           error: 'SOLANA_TOKEN_MINT не задан',
           hint: 'Локально: backend/.env из .env.example',
           network: cfg.network,
@@ -198,9 +158,6 @@ function registerSolanaRoutesSafe(app, deps) {
     app.post('/api/token/claim', (_req, res) => {
       res.status(503).json(buildUnavailablePayload('/api/token/claim'));
     });
-    app.post('/api/solana/rewards/claim', (_req, res) => {
-      res.status(503).json(buildUnavailablePayload('/api/solana/rewards/claim'));
-    });
     app.post('/api/solana/claim', (_req, res) => {
       res.status(503).json(buildUnavailablePayload('/api/solana/claim'));
     });
@@ -225,5 +182,4 @@ module.exports = {
   getTreasuryStatusSafe,
   callSolana,
   registerSolanaRoutesSafe,
-  loadRuntimeDependencies,
 };

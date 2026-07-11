@@ -163,17 +163,6 @@ async function saveEntry(entry) {
   return { ok: true, mode: 'file' };
 }
 
-async function getEntryById(id) {
-  const safeId = String(id || '').trim();
-  if (!safeId) return null;
-  const redis = getRedis();
-  if (redis) {
-    const entry = await redis.get(PREREG_ENTRY_PREFIX + safeId);
-    return entry ? (typeof entry === 'string' ? JSON.parse(entry) : entry) : null;
-  }
-  return loadLocalStore().entries[safeId] || null;
-}
-
 function newEntryId() {
   return `prereg_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 }
@@ -311,7 +300,6 @@ module.exports = {
   formatAdminEmail,
   sendAdminNotification,
   findExisting,
-  getEntryById,
   saveEntry,
   checkIpRateLimit,
 };

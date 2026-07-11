@@ -48,7 +48,19 @@ function statLevelsPower(statLevels) {
 }
 
 function equipmentStatPower(equipBonus) {
-  return Object.values(equipBonus || {}).reduce((s, v) => s + (v || 0), 0) * 3;
+  const b = equipBonus || {};
+  // Combat gear: HP is large flat — scale like former STA.
+  if (b.hp != null || b.atk != null || b.def != null) {
+    return Math.round(
+      (b.atk || 0) * 3
+      + (b.int || 0) * 3
+      + (b.def || 0) * 2.5
+      + (b.spd || 0) * 2.5
+      + (b.crit || 0) * 4
+      + ((b.hp || 0) / 35) * 3
+    );
+  }
+  return Object.values(b).reduce((s, v) => s + (v || 0), 0) * 3;
 }
 
 function equipmentSpecialPower(equipSpecials) {

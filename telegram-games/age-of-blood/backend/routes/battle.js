@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { hashBattleLog } = require('../battle-log');
 const { battleSimOpts } = require('../battle-utils');
+const { strictInteger, validateMapSelection, resolveBattleContextFromSession } = require('../battle-context');
 
 function registerBattleRoutes(app, deps) {
   const {
@@ -125,22 +126,42 @@ function registerBattleRoutes(app, deps) {
     const lock = ac.assertActionAllowed(user, 'battles');
     if (!lock.ok) return res.status(403).json(lock);
 
-    const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
-    const ctx = {
-      worldIdx, stageIdx, floor: resolvedFloor, waveNum,
-      isBoss: stageIdx === 9 || (resolvedFloor % 10 === 0),
-    };
-    const difficulty = pveDifficulty(user, ctx);
+    const hasWorld = worldIdx != null;
+    const hasStage = stageIdx != null;
+    if (hasWorld !== hasStage) {
+      return res.status(400).json({ error: 'worldIdx and stageIdx must be provided together', code: 'MAP_CONTEXT_INCOMPLETE' });
+    }
+
+    let ctx;
+    if (hasWorld) {
+      const selection = validateMapSelection(user, worldIdx, stageIdx);
+      if (!selection.ok) return res.status(400).json(selection);
+      ctx = selection.value;
+    } else {
+      const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
+      const parsedFloor = strictInteger(resolvedFloor);
+      if (parsedFloor == null || parsedFloor < 1 || parsedFloor > (user.pveTier || 0) + 1) {
+        return res.status(400).json({ error: 'invalid or locked floor', code: 'PVE_FLOOR_INVALID' });
+      }
+      ctx = {
+        type: 'pve',
+        floor: parsedFloor,
+        waveNum,
+        isBoss: parsedFloor % 10 === 0,
+        difficulty: pveDifficulty(user, { floor: parsedFloor }),
+      };
+    }
+    const difficulty = ctx.difficulty;
     const avgLevel = avgBattleTeamLevel(user);
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
-    const isNewFloorPreview = resolvedFloor === (user.pveTier || 0) + 1;
-    const chestPreviewId = isNewFloorPreview ? chestDropForFloor(resolvedFloor, ctx.isBoss, true) : null;
+    const isNewFloorPreview = ctx.type !== 'map' && ctx.floor === (user.pveTier || 0) + 1;
+    const chestPreviewId = isNewFloorPreview ? chestDropForFloor(ctx.floor, ctx.isBoss, true) : null;
 
     const session = await ac.createPveBattleSession(user, {
-      type: worldIdx != null ? 'map' : 'pve',
-      floor: resolvedFloor,
-      worldIdx,
-      stageIdx,
+      type: ctx.type,
+      floor: ctx.floor,
+      worldIdx: ctx.worldIdx,
+      stageIdx: ctx.stageIdx,
       waveNum,
       isBoss: ctx.isBoss,
       difficulty,
@@ -151,7 +172,7 @@ function registerBattleRoutes(app, deps) {
       battleId: session.battleId,
       battleExpiresAt: session.expiresAt,
       difficulty,
-      floor: resolvedFloor,
+      floor: ctx.floor ?? null,
       pveTier: user.pveTier || 0,
       maxUnlocked: (user.pveTier || 0) + 1,
       isBoss: ctx.isBoss,
@@ -162,7 +183,7 @@ function registerBattleRoutes(app, deps) {
   });
 
   app.post('/api/battle/pve', async (req, res) => {
-    const { userId, focusTargetName, worldIdx, stageIdx, floor, battleId } = req.body;
+    const { userId, focusTargetName, battleId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
 
@@ -176,6 +197,10 @@ function registerBattleRoutes(app, deps) {
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
     if (!sessionResult.ok) return res.status(400).json(sessionResult);
 
+    const contextResult = resolveBattleContextFromSession(sessionResult.session, req.body);
+    if (!contextResult.ok) return res.status(400).json(contextResult);
+    const ctx = contextResult.value;
+
     applyPassiveIncome(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve', battleId });
 
@@ -183,21 +208,12 @@ function registerBattleRoutes(app, deps) {
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
     const { team, heroUids } = built;
 
-    const isMap = worldIdx != null && stageIdx != null;
+    const isMap = ctx.type === 'map';
     const currentTier = user.pveTier || 0;
-    const resolvedFloor = isMap ? null : (floor ?? currentTier + 1);
-    if (!isMap) {
-      if (resolvedFloor < 1) return res.status(400).json({ error: 'invalid floor' });
-      if (resolvedFloor > currentTier + 1) return res.status(400).json({ error: 'floor locked' });
-      if (sessionResult.session.floor != null && sessionResult.session.floor !== resolvedFloor) {
-        return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
-      }
-    }
-
-    const ctx = isMap
-      ? { worldIdx, stageIdx, isBoss: stageIdx === 9 }
-      : { floor: resolvedFloor, isBoss: resolvedFloor % 10 === 0 };
-    const difficulty = pveDifficulty(user, ctx);
+    const resolvedFloor = isMap ? null : ctx.floor;
+    const worldIdx = ctx.worldIdx;
+    const stageIdx = ctx.stageIdx;
+    const difficulty = ctx.difficulty;
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
@@ -426,7 +442,7 @@ function registerBattleRoutes(app, deps) {
       isPvp: true,
     };
 
-    saveDataToDisk();
+    saveDataToDisk(userId, oppUser?.id || opponentId);
     res.json({
       result,
       reward,
@@ -543,6 +559,7 @@ function registerBattleRoutes(app, deps) {
       enemies: enemyPreviewFromTeam(enemies),
     };
 
+    saveDataToDisk(userId);
     res.json({
       result,
       reward,
@@ -558,17 +575,48 @@ function registerBattleRoutes(app, deps) {
     });
   });
 
-  app.post('/api/battle/waves', (req, res) => {
+  app.post('/api/battle/waves-preview', async (req, res) => {
     const { userId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
-    applyPassiveIncome(user);
 
     const lock = ac.assertActionAllowed(user, 'battles');
     if (!lock.ok) return res.status(403).json(lock);
 
     const teamCheck = requireServerBattleTeam(user);
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+    const session = await ac.createPveBattleSession(user, { type: 'waves' });
+    saveDataToDisk(userId);
+    res.json({
+      battleId: session.battleId,
+      battleExpiresAt: session.expiresAt,
+      maxWaves: WAVES_MAX,
+    });
+  });
+
+  app.post('/api/battle/waves', async (req, res) => {
+    const { userId, battleId } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    if (!battleId) {
+      return res.status(400).json({ error: 'battleId required — обновите превью волн', code: 'BATTLE_ID_REQUIRED' });
+    }
+
+    const lock = ac.assertActionAllowed(user, 'battles');
+    if (!lock.ok) return res.status(403).json(lock);
+
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+
+    const sessionResult = await ac.consumePveBattleSession(user, battleId);
+    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+    if (sessionResult.session.type !== 'waves') {
+      return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
+    }
+
+    applyPassiveIncome(user);
+    ac.runAntiAbuseChecks(user, 'battle', req, { route: 'waves', battleId });
 
     const built = buildPlayerBattleTeam(user, { isPvp: false });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
@@ -577,14 +625,14 @@ function registerBattleRoutes(app, deps) {
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const waves = [];
     let wavesWon = 0;
-    const wavesSeed = crypto.randomBytes(8).toString('hex');
+    const wavesSeed = sessionResult.session.seed;
     const requestId = req.securityContext?.requestId;
 
     for (let waveNum = 1; waveNum <= WAVES_MAX; waveNum += 1) {
       const waveScale = 1 + (waveNum - 1) * WAVES_SCALE_PER_WAVE;
       const enemies = buildEnemyHeroTeam(user, { waveNum, waveScale, difficulty: pveDifficulty(user, { waveNum }) });
 
-      const result = simulateBattle(team, enemies, null, { seed: `${wavesSeed}:w${waveNum}` });
+      const result = simulateBattle(team, enemies, null, battleSimOpts(sessionResult.session, { seed: `${wavesSeed}:w${waveNum}` }));
       waves.push({ waveNum, winner: result.winner, log: waveNum === 1 ? result.log : undefined });
       if (result.winner !== 'A') break;
       wavesWon = waveNum;
@@ -606,7 +654,7 @@ function registerBattleRoutes(app, deps) {
       ac.applyResourceChange(user, reward, {
         actionType: 'battle_waves_win',
         requestId,
-        meta: { wavesWon, wavesSeed },
+        meta: { wavesWon, wavesSeed, battleId },
       });
     }
 
@@ -617,7 +665,8 @@ function registerBattleRoutes(app, deps) {
       if (add.ok) chestDrop = { id: 'wood', name: CHEST_TYPES.wood.name, count: wavesChests };
     }
 
-    saveDataToDisk();
+    ac.recordClaim(user, 'battle', battleId, { requestId, waves: true, wavesWon });
+    saveDataToDisk(userId);
     res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
   });
 }

@@ -2,6 +2,7 @@ const storage = require('../storage');
 const { isSolanaRuntimeLoaded, getTreasuryStatusSafe } = require('../solana-loader');
 const { getSolanaProductionReadiness } = require('../solana-config');
 const { CRITICAL_API_ROUTES } = require('../api-routes-manifest');
+const { getAuthMode } = require('../env-guard');
 
 async function buildHealthPayload(deps) {
   const { users, guildsRef, IS_VERCEL } = deps;
@@ -39,6 +40,14 @@ async function buildHealthPayload(deps) {
     solana = { enabled: false, runtimeLoaded: isSolanaRuntimeLoaded(), error: e.message, optional: true };
   }
 
+  const authMode = getAuthMode();
+  const auth = {
+    mode: authMode,
+    telegramConfigured: !!process.env.TELEGRAM_BOT_TOKEN,
+    guestAllowed: authMode === 'guest' || authMode === 'hybrid',
+    productionReady: authMode !== 'none',
+  };
+
   return {
     ok: !storageBlocked,
     service: 'age-of-blood-api',
@@ -50,6 +59,7 @@ async function buildHealthPayload(deps) {
       ready: storageReady,
       warning: storageWarning,
     },
+    auth,
     solana,
     data: {
       users: Object.keys(users).length,

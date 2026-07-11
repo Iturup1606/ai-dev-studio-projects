@@ -11,7 +11,7 @@ function persistMiddleware(req, res, next) {
   }
 
   req._saveQueue = [];
-  requestStore.run({ req, userId: null }, () => {
+  requestStore.run({ req }, () => {
     const origJson = res.json.bind(res);
     res.json = function jsonWithPersist(body) {
       Promise.all(req._saveQueue)
@@ -25,20 +25,15 @@ function persistMiddleware(req, res, next) {
             });
           }
           console.error('⚠️  Ошибка сохранения перед ответом:', e.message);
-          return origJson(body);
+          if (!res.headersSent) res.status(503);
+          return origJson({
+            error: 'Не удалось сохранить прогресс — повторите действие',
+            code: 'PERSISTENCE_FAILED',
+          });
         });
     };
     next();
   });
-}
-
-function setRequestUserId(userId) {
-  const store = requestStore.getStore();
-  if (store) store.userId = userId ? String(userId) : null;
-}
-
-function getRequestUserId() {
-  return requestStore.getStore()?.userId || null;
 }
 
 function enqueueSave(promise) {
@@ -48,4 +43,4 @@ function enqueueSave(promise) {
   }
 }
 
-module.exports = { persistMiddleware, enqueueSave, setRequestUserId, getRequestUserId };
+module.exports = { persistMiddleware, enqueueSave };

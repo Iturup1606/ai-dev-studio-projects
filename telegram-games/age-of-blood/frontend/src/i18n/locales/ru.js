@@ -28,15 +28,6 @@ export default {
     level: 'Уровень',
     lord: 'Лорд',
   },
-  audio: {
-    settings: 'Настройки звука',
-    music: 'Музыка',
-    musicVolume: 'Громкость музыки',
-    effects: 'Звуки',
-    effectsVolume: 'Громкость звуков',
-    mute: 'Выключить музыку',
-    enable: 'Включить музыку',
-  },
   resources: {
     gold: 'Золото',
     wood: 'Дерево',

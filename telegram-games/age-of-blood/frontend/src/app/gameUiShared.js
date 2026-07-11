@@ -1,0 +1,518 @@
+import { uiAsset, buildingAsset } from '../utils/imageAssets';
+import { TAB_ICONS } from '../constants/tabIcons';
+import { HEROES_CATALOG, normalizeHeroRarity } from '../data/heroesCatalog';
+
+export const CASTLE_ROOMS = [
+  { key: 'upgrades', label: 'Улучшения', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
+  { key: 'display', label: 'Витрина', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png') },
+  { key: 'institute', label: 'Институт', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png') },
+  { key: 'altar', label: 'Алтарь', img: TAB_ICONS.altar, bg: uiAsset('/images/backgrounds/altar-summoning-bg.png') },
+  { key: 'forge', label: 'Кузница', img: TAB_ICONS.forge, bg: uiAsset('/images/backgrounds/forge-room-bg-v2.png') },
+  { key: 'shop', label: 'Магазин', img: TAB_ICONS.shop, navigate: 'shop' },
+];
+export const RARITY_STYLES = {
+  mythic:    { key: 'mythic',    color: '#b8f0ff', glow: 'rgba(180,240,255,0.9)' },
+  legendary: { key: 'legendary', color: '#c0392b', glow: 'rgba(192,57,43,0.85)' },
+  epic:      { key: 'epic',      color: '#f6cd5f', glow: 'rgba(246,205,95,0.75)' },
+  rare:      { key: 'rare',      color: '#b27cff', glow: 'rgba(178,124,255,0.65)' },
+  uncommon:  { key: 'uncommon',  color: '#5aa7e0', glow: 'rgba(90,167,224,0.5)' },
+  common:    { key: 'common',    color: '#8a939c', glow: 'rgba(138,147,156,0.45)' },
+};
+export const CATALOG_RARITY_TO_KEY = {
+  common: 'common', blue: 'common',
+  uncommon: 'uncommon', purple: 'uncommon',
+  rare: 'rare',
+  epic: 'epic', gold: 'epic',
+  legendary: 'legendary',
+  mythic: 'mythic', diamond: 'mythic',
+};
+const RES_ICON_PATHS = {
+  gold: uiAsset('/images/ui/res/res-gold.png'),
+  wood: uiAsset('/images/ui/res/res-wood.png'),
+  stone: uiAsset('/images/ui/res/res-stone.png'),
+  food: uiAsset('/images/ui/res/res-food.png'),
+  iron: uiAsset('/images/ui/res/res-iron.png'),
+  crystals: uiAsset('/images/ui/res/res-crystal.png'),
+  summonCards: uiAsset('/images/ui/res/res-summon-card.png'),
+  heroDust: uiAsset('/images/ui/res/res-hero-dust.webp'),
+  bloodRubies: uiAsset('/images/ui/res/res-blood-ruby.webp'),
+};
+export { RES_ICON_PATHS };
+
+export const HOME_LEFT_NAV = [
+  { key: 'castle', label: 'Замок', img: TAB_ICONS.castle },
+  { key: 'battle', label: 'Арена', img: TAB_ICONS.battle },
+];
+
+export const HOME_FLOAT_ACTIONS = [
+  { key: 'mines', img: uiAsset('/images/ui/hub/hub-map.png'), label: 'Территории' },
+  { key: 'events', img: uiAsset('/images/ui/hub/hub-events.png'), label: 'События' },
+  { key: 'mail', img: uiAsset('/images/ui/hub/hub-mail.png'), label: 'Почта' },
+];
+
+const CHEST_ICON_PATHS = {
+  wood: uiAsset('/images/ui/chest/chest-wood.png'),
+  iron: uiAsset('/images/ui/chest/chest-iron.png'),
+  gold: uiAsset('/images/ui/chest/chest-gold.png'),
+  woodOpen: uiAsset('/images/ui/chest/chest-wood-open.png'),
+  ironOpen: uiAsset('/images/ui/chest/chest-iron-open.png'),
+  goldOpen: uiAsset('/images/ui/chest/chest-gold-open.png'),
+  boss_common_chest: uiAsset('/images/ui/chest/boss_common_chest.webp'),
+  boss_rare_chest: uiAsset('/images/ui/chest/boss_rare_chest.webp'),
+  boss_epic_chest: uiAsset('/images/ui/chest/boss_epic_chest.webp'),
+};
+const RES_META = {
+  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
+  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
+  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
+  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
+  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда' },
+  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы' },
+  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
+  heroDust: { color: '#b57cff', emoji: '🧪', label: 'Пыль героев', icon: RES_ICON_PATHS.heroDust },
+};
+const SPECIAL_LABELS = {
+  critDamage: 'Крит. урон',
+  attackSpeed: 'Скорость атаки',
+  finalDamage: 'Финальный урон',
+  damageAbsorb: 'Поглощение урона',
+};
+export { SPECIAL_LABELS };
+
+export const EQUIP_META = {
+  weapon: { icon: '⚔️', name: 'Оружие', stat: 'str' },
+  armor: { icon: '🛡️', name: 'Броня', stat: 'sta' },
+  helm: { icon: '⛑️', name: 'Шлем', stat: 'sta' },
+  boots: { icon: '👢', name: 'Сапоги', stat: 'agi' },
+  ring: { icon: '💍', name: 'Кольцо', stat: 'int' },
+  amulet: { icon: '📿', name: 'Амулет', stat: 'acc' },
+};
+export const RARITY_LABEL = { mythic: 'Мифик', legendary: 'Легенд.', epic: 'Эпик', rare: 'Редкий', uncommon: 'Необычн.', common: 'Обычный', gold: 'Золотой', purple: 'Фиолет.', blue: 'Синий', diamond: 'Мифик' };
+export const RARITY_STARS = { mythic: 5, legendary: 5, epic: 4, rare: 3, uncommon: 3, common: 2, gold: 5, purple: 4, blue: 3 };
+export const CDX_STAT_MAX = { str: 180, int: 180, sta: 180, agi: 180, acc: 180 };
+export const CDX_STAT_CLR = { str: '#e05555', int: '#7b7bff', sta: '#55b855', agi: '#e0b040', acc: '#40c0e0' };
+export const CDX_STAT_ICON = { str: '💪', int: '🧠', sta: '❤️', agi: '🦵', acc: '🎯' };
+export const CDX_STAT_NAME = { str: 'СИЛ', int: 'ИНТ', sta: 'ВЫН', agi: 'ЛВК', acc: 'ТЧН' };
+export const SUMMON_COST = {
+  single: { cards: 1, crystals: 100 },
+  multi: { cards: 10, crystals: 900 },
+};
+
+export const RES_COST_LABELS = {
+  gold: 'золота',
+  wood: 'дерева',
+  stone: 'камня',
+  iron: 'руды',
+  crystals: 'кристаллов',
+};
+export const SUMMON_PITY_MAX = 30;
+export const ALTAR_PORTRAIT = uiAsset('/images/ui/altar-summon-heroes.jpg');
+export const EQUIP_SLOTS = ['weapon','armor','helm','boots','ring'];
+export const MAP_W = 900;  // ширина виртуальной карты
+export const MAP_H = 680;  // высота виртуальной карты
+
+// Здания на карте: позиции, размеры, действия
+export const CASTLE_BUILDINGS = [
+  {
+    id: 'castle_main',
+    name: 'Замок',
+    sub: 'Твоя крепость',
+    icon: '🏰',
+    img: buildingAsset('castle'),
+    x: 330, y: 160, w: 200, h: 180,
+    action: null,   // нет отдельного экрана — просто инфо
+    glow: 'rgba(246,205,95,0.5)',
+    badge: null,
+  },
+  {
+    id: 'altar',
+    name: 'Алтарь',
+    sub: 'Призыв героев',
+    icon: '⚜️',
+    img: buildingAsset('altar'),
+    x: 80, y: 140, w: 150, h: 135,
+    action: 'altar',
+    glow: 'rgba(178,124,255,0.6)',
+    badge: '🔮',
+  },
+  {
+    id: 'market',
+    name: 'Рынок',
+    sub: 'Торговля ресурсами',
+    icon: '🏪',
+    img: buildingAsset('market'),
+    x: 560, y: 130, w: 160, h: 145,
+    action: 'shop',
+    glow: 'rgba(246,205,95,0.45)',
+    badge: '📦',
+  },
+  {
+    id: 'forge',
+    name: 'Кузница',
+    sub: 'Крафт снаряжения',
+    icon: '⚒️',
+    img: buildingAsset('forge'),
+    x: 100, y: 360, w: 155, h: 140,
+    action: 'forge',
+    glow: 'rgba(255,130,50,0.5)',
+    badge: '🔥',
+  },
+  {
+    id: 'academy',
+    name: 'Академия',
+    sub: 'Ежедневные задания',
+    icon: '📜',
+    img: buildingAsset('academy'),
+    x: 570, y: 330, w: 150, h: 135,
+    action: 'events',
+    glow: 'rgba(90,167,224,0.5)',
+    badge: '📜',
+  },
+  {
+    id: 'barracks',
+    name: 'Казарма',
+    sub: 'Тренировка войск',
+    icon: '⚔️',
+    img: buildingAsset('barracks'),
+    x: 340, y: 380, w: 155, h: 140,
+    action: 'battle',
+    glow: 'rgba(192,57,43,0.5)',
+    badge: '⚔️',
+  },
+  {
+    id: 'beacon',
+    name: 'Маяк',
+    sub: 'Поход героев',
+    icon: '🔥',
+    img: buildingAsset('beacon'),
+    x: 730, y: 220, w: 100, h: 100,
+    action: 'beacon',
+    glow: 'rgba(255,170,50,0.55)',
+    badge: null,
+  },
+];
+
+// Деревья (декорация по периметру)
+export const TREE_POSITIONS = [
+  {x:10,y:50},{x:50,y:20},{x:120,y:10},{x:220,y:5},{x:380,y:0},{x:520,y:8},{x:650,y:15},{x:760,y:10},{x:840,y:30},{x:880,y:80},
+  {x:870,y:160},{x:860,y:280},{x:855,y:430},{x:840,y:530},{x:800,y:610},{x:700,y:640},{x:570,y:650},{x:420,y:655},{x:280,y:648},{x:150,y:638},
+  {x:40,y:610},{x:10,y:520},{x:5,y:400},{x:8,y:280},{x:12,y:170},
+  {x:60,y:80},{x:770,y:60},{x:820,y:350},{x:30,y:460},
+];
+export const CASTLE_UPGRADES = [
+  {
+    id: 'kazarma', icon: '⚔️', name: 'Казарма',
+    desc: 'HP и атака героев в бою',
+    bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
+    resource: 'gold',
+    color: '#c0392b',
+  },
+  {
+    id: 'kuznitsa', icon: '⚒️', name: 'Кузница',
+    desc: 'Снижает стоимость крафта снаряжения',
+    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость крафта`,
+    resource: 'wood',
+    color: '#e67e22',
+  },
+  {
+    id: 'akademiya', icon: '📜', name: 'Академия',
+    desc: 'Ускоряет получение опыта',
+    bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
+    resource: 'gold',
+    color: '#2980b9',
+  },
+  {
+    id: 'sokrovischnitsa', icon: '💰', name: 'Сокровищница',
+    desc: 'Увеличивает лимит золота и доход',
+    bonus: (lvl) => `Лимит +${lvl * 500}🪙, доход +${lvl * 0.3}/с`,
+    resource: 'stone',
+    color: '#f39c12',
+  },
+  {
+    id: 'laboratoriya', icon: '🧪', name: 'Лаборатория',
+    desc: 'Ускоряет прокачку навыков героев',
+    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
+    resource: 'crystals',
+    color: '#8e44ad',
+  },
+  {
+    id: 'arena', icon: '🏟️', name: 'Арена',
+    desc: 'Бонус в PvP боях',
+    bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
+    resource: 'gold',
+    color: '#c0392b',
+  },
+];
+
+// Слоты витрины: тип → какой стат героя усиливает буст
+export const DISPLAY_SLOTS = [
+  { id: 'slot_str',  icon: '💪', name: 'Сила воинов',   boost: 'str', desc: 'Увеличивает ATK отряда',      color: '#e05555' },
+  { id: 'slot_int',  icon: '🧠', name: 'Мудрость магов', boost: 'int', desc: 'Увеличивает магический урон', color: '#7b7bff' },
+  { id: 'slot_sta',  icon: '❤️', name: 'Железная воля', boost: 'sta', desc: 'Увеличивает HP отряда',        color: '#55b855' },
+  { id: 'slot_agi',  icon: '🦵', name: 'Скорость',       boost: 'agi', desc: 'Ускоряет экспедиции',         color: '#e0b040' },
+  { id: 'slot_prod', icon: '⚙️', name: 'Производство',   boost: 'acc', desc: 'Бонус к добыче ресурсов',     color: '#40c0e0' },
+  { id: 'slot_def',  icon: '🛡️', name: 'Страж',          boost: 'sta', desc: 'Снижает урон в бою на %',     color: '#9aa3ad' },
+];
+export const CODEX_FILTERS = [
+  { key:'all', label:'Все' },
+  { key:'mythic', label:'💎 Мифик' },
+  { key:'legendary', label:'🔴 Легенд.' },
+  { key:'epic', label:'🟡 Эпик' },
+  { key:'rare', label:'🟣 Редкие' },
+  { key:'uncommon', label:'🔵 Необычн.' },
+  { key:'common', label:'⚪ Обычн.' },
+  { key:'race:human', label:'⚔️ Люди' },
+  { key:'race:mage', label:'🔮 Маги' },
+];
+
+export function heroMatchesCodexFilter(hero, filter) {
+  if (!hero || !filter || filter === 'all') return true;
+  if (filter.startsWith('race:')) return hero.race === filter.slice(5);
+  return normalizeHeroRarity(hero.rarity) === filter;
+}
+export const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };
+export const STAT_COLOR = { str: '#e05555', int: '#7b7bff', sta: '#55b855', agi: '#e0b040', acc: '#40c0e0' };
+export const CHEST_TAB_TYPES = [
+  { id: 'wood', icon: '🪵', img: CHEST_ICON_PATHS.wood, imgOpen: CHEST_ICON_PATHS.woodOpen, desc: 'За победы на этажах и волны монстров' },
+  { id: 'iron', icon: '⚙️', img: CHEST_ICON_PATHS.iron, imgOpen: CHEST_ICON_PATHS.ironOpen, desc: 'За первое прохождение каждого 5-го этажа' },
+  { id: 'gold', icon: '👑', img: CHEST_ICON_PATHS.gold, imgOpen: CHEST_ICON_PATHS.goldOpen, desc: 'За победу над боссом (каждый 10-й этаж)' },
+];
+
+export const CHEST_REWARD_META = [
+  { key: 'gold', icon: '🪙', label: 'Золото', img: RES_ICON_PATHS.gold },
+  { key: 'wood', icon: '🪵', label: 'Дерево', img: RES_ICON_PATHS.wood },
+  { key: 'stone', icon: '🪨', label: 'Камень', img: RES_ICON_PATHS.stone },
+  { key: 'crystals', icon: '💎', label: 'Алмазы', img: RES_ICON_PATHS.crystals },
+  { key: 'heroDust', icon: '🧪', label: 'Пыль героев', img: RES_ICON_PATHS.heroDust },
+  { key: 'summonCards', icon: '🎴', label: 'Карты призыва', img: RES_ICON_PATHS.summonCards },
+];
+
+export const PVE_FLOOR_VISIBLE = 24;
+export const BOSS_FLOOR_IMAGES = {
+  10: '/images/monsters/boss-floor-10.webp',
+  20: '/images/monsters/boss-floor-20.webp',
+  30: '/images/monsters/boss-floor-30.webp',
+};
+export { WORLDS, HOME_BACKGROUNDS } from '../constants/worlds';
+
+// Позиции ступенек на пути (снизу вверх, зигзагом, как в референсе)
+export const PATH_POSITIONS = [
+  { left: '50%', bottom: '8%' },
+  { left: '28%', bottom: '17%' },
+  { left: '68%', bottom: '26%' },
+  { left: '38%', bottom: '35%' },
+  { left: '62%', bottom: '43%' },
+  { left: '30%', bottom: '51%' },
+  { left: '58%', bottom: '59%' },
+  { left: '34%', bottom: '67%' },
+  { left: '64%', bottom: '74%' },
+  { left: '50%', bottom: '83%' },
+];
+export const TOWER_VISIBLE_RANGE = 15; // сколько этажей показываем за раз в ленте
+export function fmt(n) {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'М';
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'К';
+  return Math.floor(n).toString();
+}
+
+
+/** WebP-first CSS background-image value with PNG fallback (for inline styles). */
+export function layeredSceneBgImage(url) {
+  if (!url || typeof url !== 'string') return undefined;
+  if (!url.endsWith('.png')) return `url('${url}')`;
+  const webp = url.replace(/\.png$/, '.webp');
+  return `url('${webp}'), url('${url}')`;
+}
+
+/** Inline style object for full-bleed scene backgrounds (castle rooms, etc.). */
+export function layeredSceneBgStyle(url) {
+  const backgroundImage = layeredSceneBgImage(url);
+  if (!backgroundImage) return undefined;
+  return {
+    backgroundColor: '#120c08',
+    backgroundImage: `linear-gradient(180deg, rgba(24, 14, 6, 0.32) 0%, rgba(12, 8, 4, 0.45) 100%), ${backgroundImage}`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
+  };
+}
+
+export function normalizeAppError(e) {
+  const meta = e?.meta;
+  if (meta?.action === 'castle_upgrade' || meta?.needCastleLevel) {
+    return { message: e.message, action: 'castle_upgrade', needCastleLevel: meta.needCastleLevel };
+  }
+  return e?.message || 'Ошибка';
+}
+
+export const CASTLE_UPGRADE_BASE = 10000;
+export const CASTLE_UPGRADE_GROWTH = 2.5;
+export function castleUpgradeCostDisplay(level) {
+  return Math.round(CASTLE_UPGRADE_BASE * Math.pow(CASTLE_UPGRADE_GROWTH, (level || 1) - 1) / 1000) * 1000;
+}
+
+export const BUILDING_UPGRADE_BASE = 2500;
+export const BUILDING_UPGRADE_GROWTH = 2;
+export function buildingUpgradeCostDisplay(level) {
+  return Math.round(BUILDING_UPGRADE_BASE * Math.pow(BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
+}
+
+export const SPENDABLE_RESOURCE_LABELS = {
+  gold: 'золота', wood: 'дерева', stone: 'камня', crystals: 'кристаллов', iron: 'руды',
+};
+export function findMissingSpendableResource(resources, cost) {
+  for (const [k, need] of Object.entries(cost || {})) {
+    const have = resources?.[k] || 0;
+    if (have < need) return { key: k, need, have };
+  }
+  return null;
+}
+export function insufficientResourcesMessage(resources, cost) {
+  const miss = findMissingSpendableResource(resources, cost);
+  if (!miss) return 'Недостаточно ресурсов';
+  const label = SPENDABLE_RESOURCE_LABELS[miss.key] || miss.key;
+  return `Недостаточно ${label} (нужно ${miss.need}, есть ${Math.floor(miss.have)})`;
+}
+
+export function requiredCastleLevelForBuilding(buildingLevel) {
+  return Math.ceil((buildingLevel + 1) / 4);
+}
+export function requiredCastleLevelForDisplaySlot(slotIndex) {
+  return Math.ceil((slotIndex + 1) / 2);
+}
+
+export function rarityOf(hero) {
+  const catalogHero = HEROES_CATALOG.find(c => c.templateId === hero.templateId);
+  const key = catalogHero
+    ? (CATALOG_RARITY_TO_KEY[catalogHero.rarity] || 'common')
+    : (hero.maxStars > 5 ? 'epic' : 'common');
+  return RARITY_STYLES[key];
+}
+export function fmtIncPerSec(n) {
+  const v = Number(n) || 0;
+  if (v >= 1000000) return `+${(v / 1000000).toFixed(1)}M`;
+  if (v >= 1000) return `+${(v / 1000).toFixed(1)}k`;
+  if (v >= 100) return `+${Math.round(v)}`;
+  if (v <= 0) return '';
+  return `+${v.toFixed(1)}`;
+}
+
+export function buildResourceRows(resources, income = {}, variant = 'panel') {
+  const res = resources || {};
+  const inc = income || {};
+  const iron = Math.floor(res.iron || 0);
+  const crystals = res.crystals || 0;
+  const rows = [
+    { id: 'gold', icon: RES_ICON_PATHS.gold, ...RES_META.gold, value: res.gold, inc: inc.gold, max: res.goldCap || 0 },
+    { id: 'wood', icon: RES_ICON_PATHS.wood, ...RES_META.wood, value: res.wood, inc: inc.wood },
+    { id: 'stone', icon: RES_ICON_PATHS.stone, ...RES_META.stone, value: res.stone, inc: inc.stone },
+    { id: 'iron', icon: RES_ICON_PATHS.iron, ...RES_META.iron, value: iron, inc: inc.iron || 0 },
+    { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
+  ];
+  if (variant === 'hub') {
+    return rows.filter((r) => ['gold', 'wood', 'stone', 'crystals'].includes(r.id));
+  }
+  return rows;
+}
+export function formatEquipSpecial(special) {
+  if (!special?.type) return null;
+  const pct = Math.round((special.value || 0) * 100);
+  return `+${pct}% ${SPECIAL_LABELS[special.type] || special.type}`;
+}
+
+export function resolveEquipmentFromUser(user, catalog) {
+  const byId = Object.fromEntries((catalog || []).map(r => [r.id, r]));
+  const rolls = user?.equipmentRolls || {};
+  const formatBonus = (bonus) => {
+    if (!bonus) return '';
+    return ['hp', 'atk', 'def', 'spd', 'crit', 'int']
+      .filter((k) => Number(bonus[k]) > 0)
+      .map((k) => `+${bonus[k]}${k === 'crit' ? '%' : ''} ${k.toUpperCase()}`)
+      .join(' · ');
+  };
+  const equipped = {};
+  Object.entries(user?.equipped || {}).forEach(([slot, id]) => {
+    if (!byId[id]) return;
+    const rolled = rolls[id]?.bonus;
+    equipped[slot] = rolled
+      ? { ...byId[id], bonus: rolled, bonusText: formatBonus(rolled), rolled: true }
+      : byId[id];
+  });
+  const inventory = (user?.equipmentInventory || []).map((id) => {
+    const base = byId[id];
+    if (!base) return null;
+    const rolled = rolls[id]?.bonus;
+    return rolled
+      ? { ...base, bonus: rolled, bonusText: formatBonus(rolled), rolled: true }
+      : base;
+  }).filter(Boolean);
+  return { equipped, inventory };
+}
+
+export function calcEquipBonus(equippedMap) {
+  const total = { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
+  Object.values(equippedMap || {}).forEach(item => {
+    if (!item?.bonus) return;
+    Object.entries(item.bonus).forEach(([k, v]) => {
+      if (total[k] !== undefined) total[k] += Number(v) || 0;
+      // legacy str/sta/agi/acc → combat
+      if (k === 'str') total.atk += Number(v) || 0;
+      if (k === 'sta') { total.hp += (Number(v) || 0) * 35; total.def += Math.round((Number(v) || 0) * 0.35); }
+      if (k === 'agi') total.spd += Number(v) || 0;
+      if (k === 'acc') { total.crit += Math.round((Number(v) || 0) * 0.2); total.def += Math.round((Number(v) || 0) * 0.25); }
+    });
+  });
+  return total;
+}
+
+export function calcEquipSpecials(equippedMap) {
+  const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0 };
+  Object.values(equippedMap || {}).forEach(item => {
+    if (!item?.special?.type || out[item.special.type] === undefined) return;
+    out[item.special.type] += item.special.value || 0;
+  });
+  return out;
+}
+
+// ── Профиль ──────────────────────────────────────────────────
+export function bossImageForFloor(floor) {
+  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
+  return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
+}
+
+export function floorPreviewImage(floor) {
+  if (floor % 10 === 0) return bossImageForFloor(floor);
+  return TAB_ICONS.monsters;
+}
+
+export function isLockedFloor(floor, maxUnlocked) {
+  return floor > maxUnlocked;
+}
+
+export function squadFromBattleTeam(battleTeam) {
+  const squad = [...(Array.isArray(battleTeam) ? battleTeam : [])].filter(Boolean).slice(0, 3);
+  while (squad.length < 3) squad.push(null);
+  return squad;
+}
+
+export function battleTeamFromSquad(activeSquad) {
+  return (Array.isArray(activeSquad) ? activeSquad : []).filter(Boolean).slice(0, 3);
+}
+
+export function ownedHeroForCodex(owned) {
+  if (!owned) return owned;
+  const catalog = HEROES_CATALOG.find((c) => c.templateId === owned.templateId);
+  if (!catalog) return owned;
+  return {
+    ...catalog,
+    level: owned.level,
+    stars: owned.stars,
+    maxStars: owned.maxStars,
+    uid: owned.uid,
+    stats: owned.stats,
+    maxHp: owned.maxHp,
+    combatProfile: owned.combatProfile || catalog.combatProfile,
+  };
+}
+
+export { CODEX_FILTERS as HERO_CODEX_FILTERS };

@@ -20,10 +20,9 @@ const {
   evaluateClaimEligibility,
   recordSuccessfulClaim,
   publicSolanaState,
-  totalClaimedToday,
 } = require('./token-economy');
 const { buildClaimIdempotencyKey, verifyRewardEvent, commitRewardEvent } = require('./token-events');
-const { isClosedBetaEnabled } = require('./beta-access');
+const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
 
 const AUTH_TTL_MS = 10 * 60 * 1000;
 const WALLET_LINK_MAX_SKEW_MS = 10 * 60 * 1000;
@@ -32,6 +31,10 @@ const SOLANA_DAILY_CLAIM_AMOUNT = Math.min(
   parseInt(process.env.SOLANA_DAILY_CLAIM_AMOUNT || '20', 10),
   SOLANA_DAILY_CLAIM_CAP,
 );
+
+function authenticatedUserId(req) {
+  return String(req.authenticatedUserId || '').trim();
+}
 
 function todayUtcKey() {
   return new Date().toISOString().slice(0, 10);
@@ -44,32 +47,11 @@ function msUntilNextUtcDay() {
   return Math.max(1000, next.getTime() - now.getTime());
 }
 
-function shortWallet(address) {
-  const value = String(address || '');
-  return value.length > 12 ? `${value.slice(0, 6)}...${value.slice(-4)}` : value || null;
-}
-
-function logRewardClaim(stage, details = {}) {
-  const safe = {
-    stage,
-    rewardId: details.rewardId || null,
-    userId: details.userId || null,
-    walletAddress: shortWallet(details.walletAddress),
-    eligibility: details.eligibility ?? null,
-    alreadyClaimed: !!details.alreadyClaimed,
-    dailyCap: details.dailyCap ?? SOLANA_DAILY_CLAIM_CAP,
-    dailyClaimed: details.dailyClaimed ?? null,
-    signature: details.signature || null,
-    errorCode: details.errorCode || null,
-  };
-  console.info('[reward-claim]', JSON.stringify(safe));
-}
-
 function registerSolanaRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat } = deps;
 
   function getAuthUserId(req) {
-    return String(req.authenticatedUserId || req.body?.userId || req.query?.userId || '').trim();
+    return authenticatedUserId(req);
   }
 
   function getUser(userId, res) {
@@ -97,21 +79,17 @@ function registerSolanaRoutes(app, deps) {
           tokenMint: null,
           symbol: cfg.tokenSymbol,
           decimals: cfg.tokenDecimals,
-          runtimeReady: true,
-          mintReady: false,
           treasuryReady: false,
-          treasuryTokenBalance: '0',
           error: 'SOLANA_TOKEN_MINT не задан на сервере',
           hint: 'Локально: скопируйте .env.example в backend/.env и перезапустите backend',
         });
       }
 
       const treasury = await getTreasuryStatus();
-      const treasuryReady = !!(treasury.ok && treasury.ready && cfg.payoutsEnabled);
+      const treasuryReady = !!(treasury.ok && cfg.payoutsEnabled);
       const payload = {
         ok: cfg.enabled,
         configured: true,
-        runtimeReady: true,
         payoutsEnabled: cfg.payoutsEnabled,
         network: cfg.network,
         rpc: cfg.rpcUrl,
@@ -119,9 +97,7 @@ function registerSolanaRoutes(app, deps) {
         symbol: cfg.tokenSymbol,
         tokenName: cfg.tokenName,
         decimals: cfg.tokenDecimals,
-        mintReady: !!treasury.mintReady,
         treasuryReady,
-        treasuryTokenBalance: treasury.tokenBalance || '0',
         treasuryBalance: treasury.tokenBalance || '0',
         solBalance: treasury.solBalance || '0',
       };
@@ -133,15 +109,12 @@ function registerSolanaRoutes(app, deps) {
     } catch (e) {
       return res.status(200).json({
         ok: false,
-        runtimeReady: true,
         network: 'devnet',
         rpc: process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com',
         tokenMint: process.env.SOLANA_TOKEN_MINT || null,
         symbol: process.env.SOLANA_TOKEN_SYMBOL || 'BLOOD',
         decimals: parseInt(process.env.SOLANA_TOKEN_DECIMALS || '9', 10),
-        mintReady: false,
         treasuryReady: false,
-        treasuryTokenBalance: '0',
         treasuryBalance: '0',
         solBalance: '0',
         error: e.message,
@@ -158,9 +131,6 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
-    if (isClosedBetaEnabled() && !user.betaAccess) {
-      return res.status(403).json({ error: 'Используйте закрытый пред-бета flow', code: 'BETA_ACCESS_REQUIRED' });
-    }
     if (!isValidSolanaAddress(walletAddress)) {
       return res.status(400).json({ error: 'Invalid Solana wallet address' });
     }
@@ -209,10 +179,6 @@ function registerSolanaRoutes(app, deps) {
 
     const user = getUser(userId, res);
     if (!user) return undefined;
-
-    if (isClosedBetaEnabled() && !user.inviteCodeId) {
-      return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'INVITE_REQUIRED' });
-    }
 
     const cfg = publicSolanaConfig();
     if (!cfg.enabled) {
@@ -309,7 +275,6 @@ function registerSolanaRoutes(app, deps) {
     if (!walletAddress) return res.status(400).json({ error: 'wallet required' });
     if (!isValidSolanaAddress(walletAddress)) return res.status(400).json({ error: 'Invalid wallet address' });
 
-    let linkedUser = null;
     if (userId) {
       const user = getUser(userId, res);
       if (!user) return undefined;
@@ -320,16 +285,9 @@ function registerSolanaRoutes(app, deps) {
       if (sol.walletAddress !== walletAddress) {
         return res.status(403).json({ error: 'Wallet mismatch for authenticated user' });
       }
-      linkedUser = user;
     }
 
     const bal = await fetchTokenBalance(walletAddress);
-    if (bal.ok && linkedUser) {
-      const sol = ensureSolanaUser(linkedUser);
-      sol.tokenBalanceCached = bal.balance;
-      sol.lastTokenSyncAt = Date.now();
-      saveDataToDisk();
-    }
     return res.json({
       ok: !!bal.ok,
       wallet: walletAddress,
@@ -339,7 +297,6 @@ function registerSolanaRoutes(app, deps) {
       tokenSymbol: publicSolanaConfig().tokenSymbol,
       tokenMint: publicSolanaConfig().tokenMint,
       error: bal.ok ? null : bal.error,
-      solana: linkedUser ? publicSolanaState(linkedUser) : undefined,
     });
   });
 
@@ -380,154 +337,75 @@ function registerSolanaRoutes(app, deps) {
     });
   });
 
-  async function handleTokenRewardClaim(req, res) {
-    const userId = getAuthUserId(req);
-    const { rewardId, battleId, floor, bossAttackId } = req.body || {};
+  app.post('/api/token/claim', async (req, res) => {
+    const { userId, rewardId, battleId, floor, bossAttackId } = req.body;
     if (!userId || !rewardId) {
-      return res.status(400).json({ error: 'userId and rewardId required', code: 'INVALID_REWARD_REQUEST' });
+      return res.status(400).json({ error: 'userId and rewardId required' });
     }
 
     const user = getUser(userId, res);
     if (!user) return undefined;
-    if (isClosedBetaEnabled() && !user.inviteCodeId) {
-      return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'INVITE_REQUIRED' });
-    }
-    if (isClosedBetaEnabled() && !user.betaAccess) {
-      return res.status(403).json({ error: 'Сначала подтвердите invite code', code: 'BETA_ACCESS_REQUIRED' });
-    }
-    const sol = ensureSolanaUser(user);
-    logRewardClaim('attempt', {
-      rewardId,
-      userId,
-      walletAddress: sol.walletAddress,
-      dailyClaimed: totalClaimedToday(user),
-    });
 
     if (antiCheat) {
       const lock = antiCheat.assertActionAllowed(user, 'tokenClaim');
-      if (!lock.ok) {
-        logRewardClaim('rejected', {
-          rewardId, userId, walletAddress: sol.walletAddress, eligibility: false, errorCode: lock.code,
-        });
-        return res.status(403).json(lock);
-      }
+      if (!lock.ok) return res.status(403).json(lock);
     }
 
     const eligibility = evaluateClaimEligibility(user, rewardId);
     if (!eligibility.ok) {
-      logRewardClaim('ineligible', {
-        rewardId,
-        userId,
-        walletAddress: sol.walletAddress,
-        eligibility: false,
-        alreadyClaimed: eligibility.code === 'ALREADY_CLAIMED',
-        dailyClaimed: totalClaimedToday(user),
-        errorCode: eligibility.code || 'REWARD_NOT_ELIGIBLE',
-      });
-      return res.status(400).json({
-        error: eligibility.error,
-        code: eligibility.code || 'REWARD_NOT_ELIGIBLE',
-        rewardId,
-        solana: publicSolanaState(user),
-      });
+      return res.status(400).json({ error: eligibility.error });
     }
 
     const eventContext = { battleId, floor, bossAttackId };
     const eventCheck = verifyRewardEvent(user, rewardId, eventContext);
     if (!eventCheck.ok) {
-      logRewardClaim('event_ineligible', {
-        rewardId,
-        userId,
-        walletAddress: sol.walletAddress,
-        eligibility: false,
-        dailyClaimed: totalClaimedToday(user),
-        errorCode: eventCheck.code || 'REWARD_EVENT_REQUIRED',
-      });
-      return res.status(400).json({
-        error: eventCheck.error,
-        code: eventCheck.code || 'REWARD_EVENT_REQUIRED',
-        rewardId,
-        solana: publicSolanaState(user),
-      });
+      return res.status(400).json({ error: eventCheck.error });
     }
 
     const claimId = buildClaimIdempotencyKey(rewardId, user, {
       ...eventContext,
       eventId: eventCheck.eventId,
-      floor: eventCheck.floor ?? floor,
     });
-
-    if (!sol.pendingClaims) sol.pendingClaims = {};
-    const previous = sol.pendingClaims[claimId];
-    if (previous?.status === 'confirmed') {
-      logRewardClaim('duplicate', {
-        rewardId, userId, walletAddress: sol.walletAddress, eligibility: false, alreadyClaimed: true,
-        dailyClaimed: totalClaimedToday(user), errorCode: 'ALREADY_CLAIMED',
-      });
-      return res.status(409).json({ error: 'Награда уже получена', code: 'ALREADY_CLAIMED', rewardId });
-    }
-    const reservationFresh = previous?.status === 'pending' && Date.now() - (previous.at || 0) < 120_000;
-    if (reservationFresh) {
-      return res.status(409).json({ error: 'Награда уже отправляется', code: 'CLAIM_IN_PROGRESS', rewardId });
-    }
-    if (previous?.status === 'failed' || previous?.status === 'pending') {
-      antiCheat?.releaseClaim(user, 'token_claim', claimId);
-    }
 
     if (antiCheat) {
       const dup = antiCheat.assertNotClaimed(user, 'token_claim', claimId);
-      if (!dup.ok) {
-        logRewardClaim('duplicate', {
-          rewardId, userId, walletAddress: sol.walletAddress, eligibility: false, alreadyClaimed: true,
-          dailyClaimed: totalClaimedToday(user), errorCode: dup.code || 'ALREADY_CLAIMED',
-        });
-        return res.status(409).json({ ...dup, rewardId });
-      }
+      if (!dup.ok) return res.status(400).json(dup);
     }
 
+    let reservation;
+    try {
+      reservation = await reserveDistributedClaim('token_reward', userId, claimId);
+    } catch (e) {
+      return res.status(503).json({ error: 'Хранилище резервирования выплат недоступно', code: 'CLAIM_STORAGE_UNAVAILABLE' });
+    }
+    if (!reservation.ok) return res.status(409).json(reservation);
+
+    const sol = ensureSolanaUser(user);
     const { amount, def } = eligibility;
     const cfg = getSolanaConfig();
 
-    // Persist the reservation before the transfer so concurrent serverless calls cannot pay twice.
-    sol.pendingClaims[claimId] = {
-      status: 'pending',
-      rewardId,
-      amount,
-      eventId: eventCheck.eventId || null,
-      at: Date.now(),
-    };
-
-    if (antiCheat) {
-      antiCheat.recordClaim(user, 'token_claim', claimId, {
-        rewardId,
-        amount,
-        status: 'pending',
-      });
+    // Reserve claim BEFORE on-chain transfer (prevents treasury drain on retry)
+    if (!sol.pendingClaims) sol.pendingClaims = {};
+    if (sol.pendingClaims[claimId]?.status === 'confirmed') {
+      return res.status(400).json({ error: 'Награда уже получена' });
     }
+    sol.pendingClaims[claimId] = { status: 'pending', rewardId, amount, at: Date.now() };
+
     try {
       await saveDataToDisk(userId);
     } catch (e) {
       delete sol.pendingClaims[claimId];
-      antiCheat?.releaseClaim(user, 'token_claim', claimId);
-      logRewardClaim('reservation_failed', {
-        rewardId, userId, walletAddress: sol.walletAddress, eligibility: true, errorCode: e.code || 'STORAGE_ERROR',
-      });
-      return res.status(503).json({ error: 'Не удалось сохранить заявку на награду. Повторите ещё раз.', code: e.code || 'STORAGE_ERROR' });
+      await releaseDistributedClaim(reservation).catch(() => {});
+      return res.status(503).json({ error: 'Не удалось зарезервировать выплату', code: 'PERSISTENCE_FAILED' });
     }
 
     const transfer = await transferTokensToWallet(sol.walletAddress, amount);
     if (!transfer.ok) {
-      sol.pendingClaims[claimId] = { status: 'failed', rewardId, at: Date.now(), error: transfer.error };
-      antiCheat?.releaseClaim(user, 'token_claim', claimId);
-      await saveDataToDisk(userId);
-      logRewardClaim('transfer_failed', {
-        rewardId, userId, walletAddress: sol.walletAddress, eligibility: true,
-        dailyClaimed: totalClaimedToday(user), errorCode: 'TRANSFER_FAILED',
-      });
+      delete sol.pendingClaims[claimId];
+      await releaseDistributedClaim(reservation).catch(() => {});
+      try { await saveDataToDisk(userId); } catch { /* response below remains a failed transfer */ }
       return res.status(502).json({
         error: transfer.error || 'Не удалось отправить токены',
-        code: 'TRANSFER_FAILED',
-        rewardId,
         hint: cfg.isMainnet
           ? 'Проверьте treasury, SOL для комиссий и SOLANA_MAINNET_ENABLED=1'
           : 'Проверьте treasury wallet и devnet SOL для комиссий',
@@ -536,8 +414,9 @@ function registerSolanaRoutes(app, deps) {
 
     let entry;
     try {
+      const committedEvent = commitRewardEvent(user, rewardId, eventContext);
+      if (!committedEvent.ok) throw new Error(committedEvent.error || 'Reward event commit failed');
       entry = recordSuccessfulClaim(user, rewardId, amount, transfer.signature);
-      const eventCommit = commitRewardEvent(user, rewardId, eventCheck, transfer.signature);
       sol.pendingClaims[claimId] = {
         status: 'confirmed',
         rewardId,
@@ -545,14 +424,13 @@ function registerSolanaRoutes(app, deps) {
         signature: transfer.signature,
         at: Date.now(),
       };
-      antiCheat?.recordClaim(user, 'token_claim', claimId, {
-        rewardId,
-        amount,
-        status: 'confirmed',
-        transactionId: transfer.signature,
-      });
-      if (!eventCommit.ok) {
-        console.warn('[reward-claim] event commit warning', eventCommit.code || 'REWARD_EVENT_COMMIT_FAILED');
+      if (antiCheat) {
+        antiCheat.recordClaim(user, 'token_claim', claimId, {
+          rewardId,
+          amount,
+          status: 'confirmed',
+          transactionId: transfer.signature,
+        });
       }
     } catch (err) {
       sol.pendingClaims[claimId] = {
@@ -562,11 +440,7 @@ function registerSolanaRoutes(app, deps) {
         error: err.message,
         at: Date.now(),
       };
-      await saveDataToDisk(userId);
-      logRewardClaim('record_failed', {
-        rewardId, userId, walletAddress: sol.walletAddress, eligibility: true,
-        signature: transfer.signature, errorCode: 'CLAIM_RECORD_FAILED',
-      });
+      try { await saveDataToDisk(userId); } catch { /* reservation remains locked; support can reconcile by signature */ }
       return res.status(500).json({
         error: 'Токены отправлены, но запись награды не удалась — обратитесь в поддержку',
         signature: transfer.signature,
@@ -584,16 +458,15 @@ function registerSolanaRoutes(app, deps) {
       sol.lastTokenSyncAt = Date.now();
     }
 
-    await saveDataToDisk(userId);
-    const solanaState = publicSolanaState(user);
-    logRewardClaim('confirmed', {
-      rewardId,
-      userId,
-      walletAddress: sol.walletAddress,
-      eligibility: true,
-      dailyClaimed: totalClaimedToday(user),
-      signature: transfer.signature,
-    });
+    try {
+      await saveDataToDisk(userId);
+    } catch (e) {
+      return res.status(500).json({
+        error: 'Токены отправлены, но подтверждение не сохранено — обратитесь в поддержку',
+        signature: transfer.signature,
+        code: 'CLAIM_RECORD_FAILED',
+      });
+    }
     return res.json({
       ok: true,
       rewardId,
@@ -603,25 +476,15 @@ function registerSolanaRoutes(app, deps) {
       historyEntry: entry,
       balance: sol.tokenBalanceCached,
       user: publicState(user),
-      solana: solanaState,
-      reward: solanaState.rewards.find((reward) => reward.id === rewardId) || null,
+      solana: publicSolanaState(user),
     });
-  }
-
-  app.post('/api/token/claim', handleTokenRewardClaim);
-  app.post('/api/solana/rewards/claim', handleTokenRewardClaim);
+  });
 
   app.post('/api/solana/claim', async (req, res) => {
     const userId = getAuthUserId(req);
     if (!userId) return res.status(400).json({ error: 'userId required' });
     const user = getUser(userId, res);
     if (!user) return undefined;
-    if (isClosedBetaEnabled() && (!user.betaAccess || !user.walletVerified || user.walletNetwork !== 'devnet')) {
-      return res.status(403).json({
-        error: 'Требуется одобренный доступ к закрытой пред-бете и подтверждённый Phantom Devnet',
-        code: 'BETA_ACCESS_REQUIRED',
-      });
-    }
     const sol = ensureSolanaUser(user);
     const cfg = getSolanaConfig();
     const cap = Number.isFinite(SOLANA_DAILY_CLAIM_CAP) ? SOLANA_DAILY_CLAIM_CAP : 200;
@@ -683,8 +546,19 @@ function registerSolanaRoutes(app, deps) {
       return res.status(503).json({ error: 'Treasury key is not configured' });
     }
 
+    let reservation;
+    try {
+      reservation = await reserveDistributedClaim('solana_daily', userId, day, { ttlSec: Math.ceil(msUntilNextUtcDay() / 1000) + 60 });
+    } catch (e) {
+      return res.status(503).json({ error: 'Хранилище резервирования выплат недоступно', code: 'CLAIM_STORAGE_UNAVAILABLE' });
+    }
+    if (!reservation.ok) {
+      return res.status(409).json({ ...reservation, claimedToday: true, waitMs: msUntilNextUtcDay() });
+    }
+
     const transfer = await transferTokensToWallet(sol.walletAddress, claimAmount);
     if (!transfer.ok) {
+      await releaseDistributedClaim(reservation).catch(() => {});
       return res.status(502).json({ error: transfer.error || 'Failed to transfer devnet tokens' });
     }
 
@@ -707,7 +581,15 @@ function registerSolanaRoutes(app, deps) {
       sol.tokenBalanceCached = bal.balance;
       sol.lastTokenSyncAt = Date.now();
     }
-    saveDataToDisk();
+    try {
+      await saveDataToDisk(userId);
+    } catch (e) {
+      return res.status(500).json({
+        error: 'Токены отправлены, но подтверждение не сохранено — обратитесь в поддержку',
+        signature: transfer.signature,
+        code: 'CLAIM_RECORD_FAILED',
+      });
+    }
 
     return res.json({
       ok: true,
@@ -750,16 +632,6 @@ function registerSolanaRoutes(app, deps) {
     const user = getUser(userId, res);
     if (!user) return undefined;
 
-    if (isClosedBetaEnabled() && user.betaAccess && user.walletVerified) {
-      return res.json({
-        ok: true,
-        bindingPreserved: true,
-        message: 'Сессия Phantom отключена. Привязка тестового кошелька сохранена; смена требует подтверждения.',
-        user: publicState(user),
-        solana: publicSolanaState(user),
-      });
-    }
-
     const sol = ensureSolanaUser(user);
     sol.walletAddress = null;
     sol.walletVerifiedAt = null;
@@ -772,4 +644,4 @@ function registerSolanaRoutes(app, deps) {
   });
 }
 
-module.exports = { registerSolanaRoutes };
+module.exports = { registerSolanaRoutes, authenticatedUserId };

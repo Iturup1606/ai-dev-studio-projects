@@ -5,7 +5,10 @@ const { validateTelegramInitData } = require('./telegram');
 const { signSession, verifySession } = require('./session');
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
-const ALLOW_GUEST = process.env.AUTH_ALLOW_GUEST === '1' || !BOT_TOKEN;
+const IS_PROD = process.env.NODE_ENV === 'production';
+/** In production guest login must be explicit (AUTH_ALLOW_GUEST=1). Locally allow guests without bot token. */
+const ALLOW_GUEST = process.env.AUTH_ALLOW_GUEST === '1'
+  || (!IS_PROD && !BOT_TOKEN);
 
 const PUBLIC_API_PATHS = new Set([
   '/api/health',
@@ -61,12 +64,7 @@ function resolveAuthUserId(req) {
 
 function createAuthFromInit(initData) {
   if (!BOT_TOKEN) {
-    return {
-      ok: false,
-      status: 503,
-      code: 'TELEGRAM_INTEGRATION_DISABLED',
-      error: 'Telegram integration is disabled: TELEGRAM_BOT_TOKEN is missing.',
-    };
+    return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
   }
   const result = validateTelegramInitData(initData, BOT_TOKEN);
   if (!result.ok) return result;

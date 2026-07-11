@@ -54,6 +54,33 @@ async function kvDel(key) {
   await redis.del(key);
 }
 
+async function kvConsume(key, consumedTtlMs) {
+  const redis = getRedis();
+  if (!redis) return null;
+  const result = await redis.eval(
+    `local raw = redis.call('GET', KEYS[1])
+     if not raw then return {0, 'missing'} end
+     local session = cjson.decode(raw)
+     if session.consumed then return {0, 'consumed'} end
+     local now = tonumber(ARGV[1])
+     if tonumber(session.expiresAt or 0) < now then
+       redis.call('DEL', KEYS[1])
+       return {0, 'expired'}
+     end
+     session.consumed = true
+     session.consumedAt = now
+     local encoded = cjson.encode(session)
+     redis.call('SET', KEYS[1], encoded, 'EX', ARGV[2])
+     return {1, encoded}`,
+    [key],
+    [String(Date.now()), String(Math.ceil(consumedTtlMs / 1000))],
+  );
+  const ok = Array.isArray(result) && Number(result[0]) === 1;
+  if (!ok) return { ok: false, reason: Array.isArray(result) ? String(result[1]) : 'missing' };
+  const payload = result[1];
+  return { ok: true, session: typeof payload === 'string' ? JSON.parse(payload) : payload };
+}
+
 function makeBattleId() {
   return `btl_${crypto.randomBytes(10).toString('hex')}`;
 }
@@ -77,6 +104,9 @@ async function createPveBattleSession(user, ctx) {
     waveNum: ctx.waveNum ?? null,
     isBoss: !!ctx.isBoss,
     difficulty: ctx.difficulty,
+    slotKey: ctx.slotKey ?? null,
+    resType: ctx.resType ?? null,
+    slotIndex: ctx.slotIndex ?? null,
     createdAt: Date.now(),
     expiresAt: Date.now() + SESSION_TTL_MS,
     consumed: false,
@@ -104,6 +134,18 @@ async function getPveBattleSession(user, battleId) {
 }
 
 async function consumePveBattleSession(user, battleId) {
+  const atomic = await kvConsume(pveKvKey(user.id, battleId), CONSUMED_TTL_MS);
+  if (atomic) {
+    if (!atomic.ok) {
+      if (atomic.reason === 'consumed') return { ok: false, error: 'Этот бой уже завершён', code: 'BATTLE_ALREADY_PLAYED' };
+      if (atomic.reason === 'expired') return { ok: false, error: 'Сессия боя истекла', code: 'BATTLE_SESSION_EXPIRED' };
+      return { ok: false, error: 'Сессия боя не найдена или истекла — обновите превью', code: 'BATTLE_SESSION_INVALID' };
+    }
+    const s = ensureSecurityProfile(user);
+    s.battleSessions[battleId] = atomic.session;
+    return { ok: true, session: atomic.session };
+  }
+
   const session = await getPveBattleSession(user, battleId);
   if (!session) return { ok: false, error: 'Сессия боя не найдена или истекла — обновите превью', code: 'BATTLE_SESSION_INVALID' };
   if (session.consumed) return { ok: false, error: 'Этот бой уже завершён', code: 'BATTLE_ALREADY_PLAYED' };
@@ -148,6 +190,18 @@ async function createPvpSession(user, opponentPreview) {
 }
 
 async function consumePvpSession(user, pvpSessionId) {
+  const atomic = await kvConsume(pvpKvKey(user.id, pvpSessionId), CONSUMED_TTL_MS);
+  if (atomic) {
+    if (!atomic.ok) {
+      if (atomic.reason === 'consumed') return { ok: false, error: 'Этот PvP-бой уже проведён', code: 'PVP_ALREADY_PLAYED' };
+      if (atomic.reason === 'expired') return { ok: false, error: 'PvP-сессия истекла', code: 'PVP_SESSION_EXPIRED' };
+      return { ok: false, error: 'PvP-сессия не найдена — обновите превью арены', code: 'PVP_SESSION_INVALID' };
+    }
+    const s = ensureSecurityProfile(user);
+    s.pvpSessions[pvpSessionId] = atomic.session;
+    return { ok: true, session: atomic.session };
+  }
+
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
   let session = s.pvpSessions[pvpSessionId];

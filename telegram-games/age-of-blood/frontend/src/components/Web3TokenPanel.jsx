@@ -1,26 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
-import {
-  shortenAddress,
-  explorerTxUrl,
-  explorerAddressUrl,
-  isMobileBrowser,
-  isTelegramWebView,
-  openInExternalBrowser,
-  openInPhantom,
-} from '../utils/solanaWallet';
+import { shortenAddress, explorerTxUrl, explorerAddressUrl, isTelegramWebView, openInExternalBrowser } from '../utils/solanaWallet';
 import { useSolanaWallet } from '../hooks/useSolanaWallet';
 import { HelpButton, InfoTip } from './InfoTooltip';
 import './Web3TokenPanel.css';
-
-function formatRewardWait(nextClaimAt, now) {
-  const remaining = Math.max(0, Number(nextClaimAt || 0) - now);
-  if (!remaining) return null;
-  const totalMinutes = Math.ceil(remaining / 60000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return hours > 0 ? `${hours} ч ${minutes} мин` : `${minutes} мин`;
-}
 
 /**
  * Web3 / SPL-token block in player profile.
@@ -33,24 +16,12 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     busy,
     error,
     claimStatus,
-    walletStatus,
-    rewardClaimStates,
-    claimingRewardId,
-    connectingProviderId,
-    refreshingBalance,
-    betaAccess,
-    betaRequired,
-    inviteVerified,
-    inviteCode,
-    setInviteCode,
-    verifyingInvite,
     wallet,
     connected,
     symbol,
     providers,
     walletProviders,
     handleConnect,
-    handleVerifyInvite,
     handleDisconnect,
     handleClaim,
     handleDailyClaim,
@@ -59,7 +30,6 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
 
   const [history, setHistory] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [clockNow, setClockNow] = useState(Date.now());
 
   const loadHistory = useCallback(async () => {
     try {
@@ -73,11 +43,6 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   useEffect(() => {
     if (showHistory && !history) loadHistory();
   }, [showHistory, history, loadHistory]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   if (loading) {
     return (
@@ -110,13 +75,31 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     );
   }
 
+  const availability = health || config?.availability || null;
+  const runtimeUnavailable = config?.runtimeLoaded === false || availability?.runtimeLoaded === false;
+
+  if (runtimeUnavailable) {
+    return (
+      <section className="web3-panel">
+        <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+        <p className="web3-panel__hint">
+          Mint настроен, но Solana runtime на сервере не загрузился.
+        </p>
+        <p className="web3-panel__warn">
+          Причина: <code>{availability?.reason || 'solana_runtime_unavailable'}</code>
+        </p>
+        {availability?.hint && <p className="web3-panel__hint">{availability.hint}</p>}
+        <p className="web3-panel__hint web3-panel__hint--setup">
+          Проверьте backend-зависимости (<code>@solana/web3.js</code>, <code>@solana/spl-token</code>)
+          и сделайте redeploy.
+        </p>
+      </section>
+    );
+  }
+
   const network = config.network || 'devnet';
   const isMainnet = false;
   const mintDisplay = config.tokenMint || '—';
-  const availability = health || config?.availability || null;
-  const runtimeUnavailable = config?.runtimeLoaded === false || availability?.runtimeLoaded === false;
-  const mobileBrowser = isMobileBrowser();
-  const telegramWebView = isTelegramWebView();
 
   const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {
     const cat = r.category || 'other';
@@ -151,12 +134,6 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </span>
       </p>
 
-      {betaRequired && (
-        <p className={`web3-panel__beta-state${betaAccess ? ' web3-panel__beta-state--active' : ''}`}>
-          {betaAccess ? 'Закрытая пред-бета активна' : inviteVerified ? 'Код принят: подтвердите Phantom Devnet' : 'Требуется одноразовый invite code'}
-        </p>
-      )}
-
       <dl className="web3-panel__token-meta">
         <div className="web3-panel__token-row">
           <dt>Network</dt>
@@ -184,61 +161,19 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </p>
       )}
 
-      {runtimeUnavailable && (
-        <p className="web3-panel__warn">
-          Solana runtime недоступен: <code>{availability?.reason || 'solana_runtime_unavailable'}</code>
-          {availability?.hint ? ` — ${availability.hint}` : ''}
-        </p>
-      )}
-
-      {betaRequired && !inviteVerified ? (
-        <div className="web3-panel__invite-gate">
-          <label className="web3-panel__invite-label" htmlFor="beta-invite-code">Код закрытой пред-беты</label>
-          <input
-            id="beta-invite-code"
-            className="web3-panel__invite-input"
-            type="text"
-            value={inviteCode}
-            onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
-            placeholder="AOB-XXXX-XXXX-XXXX"
-            autoComplete="one-time-code"
-            maxLength={21}
-            disabled={verifyingInvite}
-          />
-          <button
-            type="button"
-            className="web3-panel__btn web3-panel__btn--primary"
-            onClick={handleVerifyInvite}
-            disabled={verifyingInvite}
-          >
-            {verifyingInvite ? 'Проверяем код...' : 'Подтвердить код'}
-          </button>
-          <p className="web3-panel__hint">Доступ выдаётся только после ручного одобрения заявки.</p>
-        </div>
-      ) : !connected ? (
+      {!connected ? (
         <div className="web3-panel__wallet-btns">
           {providers.length === 0 ? (
             <>
               <p className="web3-panel__hint">
-                {mobileBrowser
-                  ? 'Phantom не найден в этом браузере. Откройте игру внутри Phantom, чтобы подключить кошелёк.'
+                {isTelegramWebView()
+                  ? 'Phantom недоступен внутри Telegram WebView. Откройте игру во внешнем браузере.'
                   : 'Установите Phantom/Backpack/Solflare и подключите кошелёк.'}
               </p>
-              {mobileBrowser && (
+              {isTelegramWebView() && (
                 <button
                   type="button"
                   className="web3-panel__btn web3-panel__btn--primary"
-                  disabled={busy || runtimeUnavailable}
-                  onClick={() => openInPhantom(window.location.href)}
-                >
-                  Открыть в Phantom
-                </button>
-              )}
-              {telegramWebView && (
-                <button
-                  type="button"
-                  className="web3-panel__btn web3-panel__btn--ghost"
-                  disabled={busy}
                   onClick={() => openInExternalBrowser(window.location.href)}
                 >
                   Открыть во внешнем браузере
@@ -253,10 +188,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                   key={p.id}
                   type="button"
                   className="web3-panel__btn web3-panel__btn--primary"
-                  disabled={busy || runtimeUnavailable}
+                  disabled={busy}
                   onClick={() => handleConnect(p.id)}
                 >
-                  {connectingProviderId === p.id ? 'Подключение...' : `Подключить ${p.label}`}
+                  Подключить {p.label}
                 </button>
               ))
           )}
@@ -267,7 +202,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <span className="web3-panel__balance-label">Баланс {symbol}</span>
             <span className="web3-panel__balance-val">{wallet.tokenBalanceCached ?? '0'}</span>
             <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={refreshBalance}>
-              {refreshingBalance ? 'Обновляем баланс...' : '↻ Обновить'}
+              ↻ Обновить
             </button>
           </div>
           <div className="web3-panel__wallet-row">
@@ -292,18 +227,13 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <button
               type="button"
               className="web3-panel__btn web3-panel__btn--claim"
-              disabled={busy || runtimeUnavailable}
+              disabled={busy}
               onClick={handleDailyClaim}
             >
               Claim {symbol}
             </button>
-            <button
-              type="button"
-              className="web3-panel__btn web3-panel__btn--disconnect"
-              disabled={busy}
-              onClick={handleDisconnect}
-            >
-              {busy ? 'Выходим…' : 'Выйти из кошелька'}
+            <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={handleDisconnect}>
+              Отвязать
             </button>
           </div>
         </div>
@@ -312,12 +242,6 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       {claimStatus?.message && (
         <p className={claimStatus.ok ? 'web3-panel__hint' : 'web3-panel__warn'}>
           {claimStatus.message}
-        </p>
-      )}
-
-      {walletStatus?.message && (
-        <p className={walletStatus.ok ? 'web3-panel__success' : 'web3-panel__error'} role="status">
-          {walletStatus.message}
         </p>
       )}
 
@@ -331,24 +255,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <div key={cat} className="web3-panel__reward-group">
               <p className="web3-panel__reward-group-title">{categoryLabels[cat] || cat}</p>
               <ul className="web3-panel__reward-list">
-                {items.map((r) => {
-                  const claimState = rewardClaimStates[r.id] || null;
-                  const sending = claimState?.status === 'loading';
-                  const received = claimState?.status === 'success' || r.status === 'claimed' || r.alreadyClaimed;
-                  const waitText = formatRewardWait(r.nextClaimAt, clockNow);
-                  const disabled = busy
-                    || runtimeUnavailable
-                    || !r.claimable
-                    || received
-                    || claimingRewardId !== null;
-                  const buttonText = sending
-                    ? 'Отправляем...'
-                    : received
-                      ? 'Получено'
-                      : r.claimable
-                        ? 'Claim'
-                        : 'Недоступно';
-                  return (
+                {items.map((r) => (
                   <li key={r.id} className={`web3-panel__reward${r.claimable ? ' web3-panel__reward--ready' : ''}`}>
                     <div className="web3-panel__reward-info">
                       <strong>{r.title}</strong>
@@ -356,41 +263,20 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                       {!r.claimable && r.reason && (
                         <span className="web3-panel__reward-reason">{r.reason}</span>
                       )}
-                      {waitText && (
-                        <span className="web3-panel__reward-wait">Следующее получение через {waitText}</span>
-                      )}
-                      {claimState?.message && claimState.status !== 'loading' && (
-                        <span
-                          className={claimState.status === 'success'
-                            ? 'web3-panel__reward-result web3-panel__reward-result--success'
-                            : 'web3-panel__reward-result web3-panel__reward-result--error'}
-                          role={claimState.status === 'error' ? 'alert' : 'status'}
-                        >
-                          {claimState.message}
-                        </span>
-                      )}
                     </div>
                     <div className="web3-panel__reward-action">
                       <span className="web3-panel__reward-amount">+{r.amount} {symbol}</span>
                       <button
                         type="button"
                         className="web3-panel__btn web3-panel__btn--claim"
-                        disabled={disabled}
-                        aria-busy={sending}
-                        onClick={async () => {
-                          const data = await handleClaim(r.id);
-                          if (data) {
-                            setHistory(null);
-                            if (showHistory) loadHistory();
-                          }
-                        }}
+                        disabled={busy || !r.claimable}
+                        onClick={() => handleClaim(r.id)}
                       >
-                        {buttonText}
+                        {(r.once || r.perSeason) && r.claimedCount > 0 ? 'Получено' : 'Claim'}
                       </button>
                     </div>
                   </li>
-                  );
-                })}
+                ))}
               </ul>
             </div>
           ))}
