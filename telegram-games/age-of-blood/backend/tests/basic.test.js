@@ -855,6 +855,16 @@ describe('tower win-rate simulator', () => {
     assert.ok(boss.weeklyModifier?.id);
   });
 
+  it('milestone bosses expose real battle sprites', () => {
+    for (const [floor, file] of [[10, 'boss_swamp_hydra.webp'], [20, 'boss_sand_colossus.webp'], [30, 'boss_frost_lich.webp']]) {
+      const boss = buildSuperMonsterTeam(floor, 10)[0];
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', file);
+      assert.equal(fs.existsSync(asset), true, `F${floor} boss sprite missing`);
+      assert.match(boss.image, new RegExp(`/monsters/battle-stance/${file}`));
+      assert.equal(boss.unitType, 'monster');
+    }
+  });
+
   it('simulateBattle returns winner and team results', () => {
     const team = buildReferencePlayerTeam(10);
     const enemies = buildSuperMonsterTeam(10, 10);
@@ -887,6 +897,16 @@ describe('tower win-rate simulator', () => {
     const report = runTowerWinRateSim({ floors: [20], runs: 200, playerLevel: 10 });
     assert.ok(report.byFloor[20].winRate >= 35 && report.byFloor[20].winRate <= 75,
       `F20 win rate ${report.byFloor[20].winRate}% is outside 35–75%`);
+  });
+});
+
+describe('tower balance curve', () => {
+  const { runTowerWinRateSim } = require('../tower-winrate-sim');
+
+  it('keeps the F30 milestone difficult but playable', () => {
+    const report = runTowerWinRateSim({ floors: [30], runs: 200, playerLevel: 10 });
+    assert.ok(report.byFloor[30].winRate >= 20 && report.byFloor[30].winRate <= 60,
+      `F30 win rate ${report.byFloor[30].winRate}% is outside 20-60%`);
   });
 });
 
