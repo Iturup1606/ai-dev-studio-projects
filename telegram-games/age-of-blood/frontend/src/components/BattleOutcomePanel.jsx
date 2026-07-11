@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ResourceIcon from './ResourceIcon';
 import {
   rewardEntries,
   computeBattleStats,
@@ -44,7 +45,9 @@ export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
             className="battle-reward-row"
             style={{ '--reveal-delay': `${i * 0.07}s` }}
           >
-            <span className="battle-reward-row__icon" aria-hidden>{row.icon}</span>
+            <span className="battle-reward-row__icon" aria-hidden>
+              <ResourceIcon type={row.key} size="md" />
+            </span>
             <span className="battle-reward-row__label">{row.label}</span>
             <b className="battle-reward-row__val">+{fmt(row.amount)}</b>
           </div>

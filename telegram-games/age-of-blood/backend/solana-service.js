@@ -288,6 +288,67 @@ function publicSolanaConfig() {
   };
 }
 
+function solToLamports(sol) {
+  const n = Number(sol);
+  if (!Number.isFinite(n) || n <= 0) return 0n;
+  return BigInt(Math.round(n * 1e9));
+}
+
+/**
+ * Verify a confirmed SOL transfer to treasury (shop crystal purchases).
+ */
+async function verifySolTransfer({
+  signature,
+  expectedFrom,
+  expectedTo,
+  minLamports,
+  maxAgeSec = 15 * 60,
+}) {
+  if (!signature || !expectedFrom || !expectedTo || !minLamports) {
+    return { ok: false, error: 'Invalid verification params' };
+  }
+  if (!isValidSolanaAddress(expectedFrom) || !isValidSolanaAddress(expectedTo)) {
+    return { ok: false, error: 'Invalid wallet address' };
+  }
+
+  try {
+    const connection = getConnection();
+    const tx = await connection.getParsedTransaction(signature, {
+      maxSupportedTransactionVersion: 0,
+      commitment: 'confirmed',
+    });
+    if (!tx) return { ok: false, error: 'Транзакция не найдена — подождите подтверждения сети' };
+    if (tx.meta?.err) return { ok: false, error: 'Транзакция отклонена сетью' };
+
+    const blockTime = tx.blockTime ? tx.blockTime * 1000 : Date.now();
+    if (Date.now() - blockTime > maxAgeSec * 1000) {
+      return { ok: false, error: 'Транзакция слишком старая' };
+    }
+
+    const fromKey = new PublicKey(expectedFrom).toBase58();
+    const toKey = new PublicKey(expectedTo).toBase58();
+    const minRaw = BigInt(minLamports);
+    let matched = 0n;
+
+    const instructions = tx.transaction.message.instructions || [];
+    for (const ix of instructions) {
+      if (ix.program !== 'system' || ix.parsed?.type !== 'transfer') continue;
+      const info = ix.parsed?.info;
+      if (!info) continue;
+      if (info.source !== fromKey || info.destination !== toKey) continue;
+      matched += BigInt(info.lamports || 0);
+    }
+
+    if (matched < minRaw) {
+      return { ok: false, error: 'Сумма перевода не совпадает с ценой набора' };
+    }
+
+    return { ok: true, lamports: matched.toString() };
+  } catch (e) {
+    return { ok: false, error: e.message || 'Не удалось проверить транзакцию' };
+  }
+}
+
 module.exports = {
   verifyWalletSignature,
   fetchTokenBalance,
@@ -300,4 +361,6 @@ module.exports = {
   rawToUiAmount,
   uiToRawAmount,
   getTreasuryKeypair,
+  solToLamports,
+  verifySolTransfer,
 };

@@ -13,6 +13,7 @@ const RESOURCE_MATERIAL_CONVERTERS = {
   wood: { materialId: 'wood_mat', resourceCost: 90, materialGain: 5, feePct: 0.10 },
   stone: { materialId: 'stone_dust', resourceCost: 70, materialGain: 4, feePct: 0.10 },
   iron: { materialId: 'iron_ore', resourceCost: 50, materialGain: 3, feePct: 0.10 },
+  gold: { materialId: 'beast_leather', resourceCost: 800, materialGain: 2, feePct: 0.15 },
 };
 
 /** Базовая цена продажи за 1 шт. (игрок получает × MATERIAL_SELL_RATIO). */

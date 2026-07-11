@@ -41,7 +41,7 @@ export default {
     kingdom: '血之王国 · ID {id}',
     vipPrivileges: 'VIP特权',
     vipMax: '最高VIP',
-    vipUntil: '{spent}/{need} 💎 至 VIP {level}',
+    vipUntil: '{spent}/{need} 水晶至 VIP {level}',
     vipHint: '点击查看特权',
     vipShopHint: '商店消费提升VIP',
     wins: '胜场',

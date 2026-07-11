@@ -243,6 +243,68 @@ def draw_building(kind: str) -> Image.Image:
     return img
 
 
+def draw_ui_misc_icon(kind: str) -> Image.Image:
+    """Shop packs, power/crown badges, territory UI — matches ui/res dark-framed style."""
+    img = icon_canvas('common')
+    d = ImageDraw.Draw(img)
+    cx, cy = ICON // 2, ICON // 2 + 2
+
+    if kind == 'resource_box':
+        d.rounded_rectangle((cx - 28, cy - 16, cx + 28, cy + 24), radius=5, fill=(108, 72, 42))
+        d.rectangle((cx - 28, cy - 2, cx + 28, cy + 4), fill=(78, 52, 30))
+        d.rectangle((cx - 3, cy - 16, cx + 3, cy + 24), fill=(62, 42, 24))
+        d.ellipse((cx - 10, cy - 22, cx + 10, cy - 10), fill=(140, 95, 55))
+    elif kind == 'material_pack':
+        d.rounded_rectangle((cx - 14, cy - 28, cx + 14, cy + 16), radius=7, fill=(55, 42, 95, 230))
+        d.ellipse((cx - 10, cy - 4, cx + 10, cy + 12), fill=(150, 95, 255, 210))
+        d.rectangle((cx - 5, cy - 34, cx + 5, cy - 26), fill=(120, 90, 160))
+        for ox in (-14, 0, 12):
+            d.ellipse((cx + ox - 3, cy + 18, cx + ox + 3, cy + 24), fill=(100, 220, 180, 200))
+    elif kind == 'xp_scroll':
+        d.rounded_rectangle((cx - 22, cy - 20, cx + 22, cy + 22), radius=4, fill=(210, 190, 140))
+        d.line((cx - 16, cy - 8, cx + 16, cy - 8), fill=(160, 130, 80), width=2)
+        d.line((cx - 12, cy + 2, cx + 10, cy + 2), fill=(160, 130, 80), width=2)
+        d.polygon([(cx + 4, cy - 24), (cx + 18, cy - 6), (cx + 6, cy + 8), (cx - 2, cy - 4)], fill=(255, 210, 60))
+        d.polygon([(cx + 10, cy - 20), (cx + 16, cy - 8), (cx + 8, cy - 2)], fill=(255, 240, 160))
+    elif kind == 'crown':
+        d.rectangle((cx - 22, cy + 8, cx + 22, cy + 22), fill=(190, 150, 45))
+        d.polygon([(cx - 22, cy + 8), (cx - 14, cy - 18), (cx - 4, cy + 2), (cx + 4, cy - 22), (cx + 14, cy + 2), (cx + 22, cy - 16), (cx + 22, cy + 8)], fill=(240, 200, 70))
+        d.ellipse((cx - 4, cy - 8, cx + 4, cy), fill=(255, 90, 110))
+    elif kind == 'vip':
+        d.rectangle((cx - 24, cy + 10, cx + 24, cy + 24), fill=(160, 50, 120))
+        d.polygon([(cx - 24, cy + 10), (cx - 16, cy - 20), (cx - 4, cy + 4), (cx, cy - 24), (cx + 4, cy + 4), (cx + 16, cy - 18), (cx + 24, cy + 10)], fill=(255, 210, 80))
+        d.polygon([(cx - 6, cy - 6), (cx, cy - 16), (cx + 6, cy - 6), (cx, cy + 2)], fill=(180, 100, 255))
+    elif kind == 'power':
+        d.polygon([(cx, cy - 28), (cx + 10, cy - 2), (cx + 2, cy - 2), (cx + 14, cy + 24), (cx - 4, cy + 2), (cx + 4, cy + 2)], fill=(255, 210, 70))
+        d.polygon([(cx, cy - 20), (cx + 6, cy - 2), (cx + 1, cy - 2), (cx + 10, cy + 16), (cx - 2, cy + 2), (cx + 4, cy + 2)], fill=(255, 240, 180))
+    elif kind == 'gears':
+        for gx, gy, r in ((cx - 14, cy + 4, 14), (cx + 14, cy - 6, 12)):
+            d.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(110, 115, 125))
+            d.ellipse((gx - 5, gy - 5, gx + 5, gy + 5), fill=(60, 62, 70))
+            for a in range(0, 360, 45):
+                rad = math.radians(a)
+                x1 = gx + int(math.cos(rad) * (r - 2))
+                y1 = gy + int(math.sin(rad) * (r - 2))
+                x2 = gx + int(math.cos(rad) * (r + 4))
+                y2 = gy + int(math.sin(rad) * (r + 4))
+                d.line((x1, y1, x2, y2), fill=(130, 135, 145), width=3)
+    elif kind == 'pickaxe':
+        d.rectangle((cx - 3, cy - 20, cx + 3, cy + 22), fill=(120, 85, 50))
+        d.polygon([(cx - 22, cy - 16), (cx - 6, cy - 8), (cx - 2, cy - 18)], fill=(170, 175, 185))
+        d.polygon([(cx + 22, cy - 16), (cx + 6, cy - 8), (cx + 2, cy - 18)], fill=(170, 175, 185))
+    elif kind == 'locked':
+        d.rounded_rectangle((cx - 16, cy - 2, cx + 16, cy + 24), radius=5, fill=(150, 130, 70))
+        d.arc((cx - 14, cy - 28, cx + 14, cy + 4), 180, 0, fill=(190, 170, 90), width=6)
+        d.ellipse((cx - 3, cy + 10, cx + 3, cy + 16), fill=(50, 40, 25))
+    elif kind == 'sword':
+        d.polygon([(cx - 4, cy - 24), (cx + 4, cy - 24), (cx + 3, cy + 10), (cx - 3, cy + 10)], fill=(200, 205, 215))
+        d.rectangle((cx - 12, cy + 8, cx + 12, cy + 14), fill=(180, 140, 60))
+        d.rectangle((cx - 2, cy + 14, cx + 2, cy + 24), fill=(120, 85, 50))
+    else:
+        d.ellipse((cx - 20, cy - 20, cx + 20, cy + 20), fill=(100, 100, 110))
+    return img
+
+
 def main() -> None:
     # Resources
     save_webp(draw_resource_icon('hero_dust'), PUB / 'ui/res/res-hero-dust.webp')
@@ -279,6 +341,13 @@ def main() -> None:
 
     for b in ('castle', 'altar', 'market', 'forge', 'academy', 'barracks', 'beacon'):
         save_webp(draw_building(b), PUB / 'buildings' / f'{b}.webp')
+
+    ui_misc = [
+        'resource_box', 'material_pack', 'xp_scroll', 'crown', 'power',
+        'vip', 'gears', 'pickaxe', 'locked', 'sword',
+    ]
+    for kind in ui_misc:
+        save_webp(draw_ui_misc_icon(kind), PUB / 'ui' / 'misc' / f'icon-{kind.replace("_", "-")}.webp')
 
     print('Done — misc game assets generated.')
 

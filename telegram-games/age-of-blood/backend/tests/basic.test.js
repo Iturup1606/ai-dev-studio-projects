@@ -452,6 +452,61 @@ describe('crafting materials', () => {
   });
 });
 
+describe('crafted consumables', () => {
+  const {
+    useCraftedItem,
+    consumeCraftBuffBattle,
+    applyCraftedBuffsToTeam,
+    rollBeastLeatherFromBoss,
+  } = require('../crafted-items');
+  const { backpackAddItem } = require('../backpack');
+
+  it('useCraftedItem consumes backpack item and sets battle buff', () => {
+    const user = { backpackItems: {}, craftBuffs: [] };
+    backpackAddItem(user, 'crafted', 'sharpening_stone', 1);
+    const result = useCraftedItem(user, 'sharpening_stone');
+    assert.equal(result.ok, true);
+    assert.equal(user.craftBuffs.length, 1);
+    assert.equal(user.craftBuffs[0].battlesLeft, 5);
+  });
+
+  it('consumeCraftBuffBattle decrements battles remaining', () => {
+    const user = { craftBuffs: [{ id: 'blood_amulet', battlesLeft: 2 }] };
+    consumeCraftBuffBattle(user);
+    assert.equal(user.craftBuffs[0].battlesLeft, 1);
+    consumeCraftBuffBattle(user);
+    assert.equal(user.craftBuffs.length, 0);
+  });
+
+  it('applyCraftedBuffsToTeam boosts fighter damageMult', () => {
+    const user = { craftBuffs: [{ id: 'sharpening_stone', battlesLeft: 3 }] };
+    const team = [{ name: 'Hero', maxHp: 1000, hp: 1000, stats: { str: 10 }, damageMult: 1 }];
+    const buffed = applyCraftedBuffsToTeam(team, user);
+    assert.ok(buffed[0].damageMult > 1);
+  });
+
+  it('rollBeastLeatherFromBoss only drops on normal tier', () => {
+    let normalHits = 0;
+    for (let i = 0; i < 200; i++) {
+      if (rollBeastLeatherFromBoss('normal') > 0) normalHits += 1;
+    }
+    assert.ok(normalHits > 0);
+    assert.equal(rollBeastLeatherFromBoss('world'), 0);
+  });
+});
+
+describe('beast leather converter', () => {
+  const { convertResourceToMaterial, RESOURCE_MATERIAL_CONVERTERS } = require('../economy-features');
+
+  it('gold converter targets beast_leather', () => {
+    assert.equal(RESOURCE_MATERIAL_CONVERTERS.gold.materialId, 'beast_leather');
+    const plan = convertResourceToMaterial({}, 'gold', 1);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.materialId, 'beast_leather');
+    assert.equal(plan.totalRes, 800);
+  });
+});
+
 describe('hero stat upgrades', () => {
   const {
     defaultStatLevels,
@@ -1931,5 +1986,16 @@ describe('lord display name', () => {
     assert.equal(u.firstName, 'Дракон');
     const board = buildPowerLeaderboard({ [u.id]: u }, () => 100, 10);
     assert.equal(board[0].firstName, 'Дракон');
+  });
+});
+
+describe('PvE enemy art by mode', () => {
+  const { resolvePveEnemyArt } = require('../pve-monsters');
+
+  it('maps battle contexts to enemy art modes', () => {
+    assert.equal(resolvePveEnemyArt({ type: 'pve' }), 'monsters');
+    assert.equal(resolvePveEnemyArt({ type: 'map' }), 'undead');
+    assert.equal(resolvePveEnemyArt({ type: 'tower' }), 'heroes');
+    assert.equal(resolvePveEnemyArt({ type: 'waves' }), 'heroes');
   });
 });

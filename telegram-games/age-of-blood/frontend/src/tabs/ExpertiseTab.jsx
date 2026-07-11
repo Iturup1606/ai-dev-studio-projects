@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import TabTitleRow from '../components/TabTitleRow';
+import ResourceIcon from '../components/ResourceIcon';
 import { api } from '../utils/api';
 import { TALENT_ORDER } from '../utils/accountTalentsConfig';
 import './ExpertiseTab.css';
@@ -59,7 +60,7 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
 
       <div className="expertise-tab__header">
         <div className="expertise-tab__rubies">
-          <span className="expertise-tab__rubies-icon" aria-hidden>💎</span>
+          <ResourceIcon type="bloodRubies" size="md" className="expertise-tab__rubies-icon" />
           <div className="expertise-tab__rubies-body">
             <span className="expertise-tab__rubies-label">Кровавые рубины</span>
             <span className="expertise-tab__rubies-val">{rubies}</span>
@@ -117,7 +118,12 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
                   disabled={!canAfford || busy}
                   onClick={() => handleUpgrade(id)}
                 >
-                  {busy ? '…' : canAfford ? `Улучшить · 💎 ${cost}` : 'Недостаточно рубинов'}
+                  {busy ? '…' : canAfford ? (
+                    <>
+                      Улучшить · {cost}
+                      <ResourceIcon type="bloodRubies" size="xs" />
+                    </>
+                  ) : 'Недостаточно рубинов'}
                 </button>
               )}
             </article>

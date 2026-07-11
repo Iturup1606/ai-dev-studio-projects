@@ -254,6 +254,12 @@ const MONSTER_DEFS = {
 };
 
 const PVE_MONSTER_STANCES = Object.keys(MONSTER_DEFS);
+
+/** Нежить для режима «Карта». */
+const UNDEAD_MONSTER_IDS = [
+  'skeleton', 'zombie', 'wraith', 'ghost', 'bone_scorpion', 'blood_beast',
+];
+
 const MONSTER_PNG_ART = new Set([
   'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
   'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
@@ -283,8 +289,32 @@ function getMonsterTypeMods(monsterId) {
   return MONSTER_TYPE_MODS[monsterId] || { damageMult: 1, hpMult: 1 };
 }
 
+function pveMonsterIdFromPool(pool, index, difficulty = 0) {
+  if (!pool?.length) return PVE_MONSTER_STANCES[0];
+  return pool[(index + difficulty) % pool.length];
+}
+
 function pveMonsterId(index, difficulty = 0) {
-  return PVE_MONSTER_STANCES[(index + difficulty) % PVE_MONSTER_STANCES.length];
+  return pveMonsterIdFromPool(PVE_MONSTER_STANCES, index, difficulty);
+}
+
+function pveUndeadMonsterId(index, difficulty = 0) {
+  return pveMonsterIdFromPool(UNDEAD_MONSTER_IDS, index, difficulty);
+}
+
+/** Режим врагов: monsters (подземелье), undead (карта), heroes (башня / волны). */
+function resolvePveEnemyArt(ctx = {}) {
+  if (ctx.enemyArt) return ctx.enemyArt;
+  if (ctx.type === 'map') return 'undead';
+  if (ctx.type === 'tower') return 'heroes';
+  if (ctx.type === 'pve') return 'monsters';
+  return 'heroes';
+}
+
+function pickMonsterIdForArt(enemyArt, index, difficulty) {
+  if (enemyArt === 'undead') return pveUndeadMonsterId(index, difficulty);
+  if (enemyArt === 'monsters') return pveMonsterId(index, difficulty);
+  return null;
 }
 
 function pveMonsterDisplayName(id) {
@@ -312,10 +342,14 @@ function pveMonsterStanceImage(index, difficulty = 0) {
   return `/images/monsters/${folder}/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
 
-function pveMonsterBattleImage(index, difficulty = 0) {
-  const id = pveMonsterId(index, difficulty);
+function pveMonsterBattleImageById(id) {
   const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
   return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_ART_VER}`;
+}
+
+function pveMonsterBattleImage(index, difficulty = 0, pool = PVE_MONSTER_STANCES) {
+  const id = pveMonsterIdFromPool(pool, index, difficulty);
+  return pveMonsterBattleImageById(id);
 }
 
 function bossStanceImage(templateId) {
@@ -324,12 +358,18 @@ function bossStanceImage(templateId) {
 
 module.exports = {
   PVE_MONSTER_STANCES,
+  UNDEAD_MONSTER_IDS,
   MONSTER_TYPE_MODS,
   getMonsterTypeMods,
+  resolvePveEnemyArt,
+  pickMonsterIdForArt,
+  pveMonsterIdFromPool,
   pveMonsterId,
+  pveUndeadMonsterId,
   pveMonsterDisplayName,
   pveMonsterSkills,
   pveMonsterStanceImage,
   pveMonsterBattleImage,
+  pveMonsterBattleImageById,
   bossStanceImage,
 };

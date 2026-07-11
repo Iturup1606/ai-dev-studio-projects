@@ -41,7 +41,7 @@ export default {
     kingdom: 'Королевство Крови · ID {id}',
     vipPrivileges: 'VIP привилегии',
     vipMax: 'Максимальный VIP',
-    vipUntil: '{spent}/{need} 💎 до VIP {level}',
+    vipUntil: '{spent}/{need} крист. до VIP {level}',
     vipHint: 'Нажми — привилегии',
     vipShopHint: 'Покупки в магазине повышают VIP',
     wins: 'Побед',

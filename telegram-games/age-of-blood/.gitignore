@@ -13,6 +13,7 @@ backend/.env
 backend/.env.local
 .solana-devnet/
 game-data.json
+backend/shop-orders-data.json
 backend/prereg-data.json
 
 # Hero art (catalog-aligned WebP is tracked in git for Vercel deploy)

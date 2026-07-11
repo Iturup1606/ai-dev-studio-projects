@@ -1,24 +1,9 @@
 import React from 'react';
 import TabTitleRow from '../components/TabTitleRow';
+import ResourceIcon from '../components/ResourceIcon';
+import ResourceRewardLine from '../components/ResourceRewardLine';
 import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
-
-
-const RES_META = {
-  gold: { emoji: '🪙' },
-  wood: { emoji: '🪵' },
-  stone: { emoji: '🪨' },
-  crystals: { emoji: '💎' },
-  heroDust: { emoji: '🧪' },
-};
-
-function formatDailyQuestReward(reward) {
-  if (!reward) return '';
-  return Object.entries(reward).map(([k, v]) => {
-    const meta = RES_META[k];
-    return `${fmt(v)} ${meta?.emoji || (k === 'crystals' ? '💎' : k)}`;
-  }).join(' · ');
-}
 
 export default function EventsTab({ quests, onClaim, claimingId }) {
   return (
@@ -42,7 +27,10 @@ export default function EventsTab({ quests, onClaim, claimingId }) {
                 </div>
                 <span className="quest-progress__text">{q.progress}/{q.target}</span>
               </div>
-              <p className="quest-reward">Награда: {formatDailyQuestReward(q.reward)}</p>
+              <p className="quest-reward">
+                Награда:{' '}
+                <ResourceRewardLine reward={q.reward} fmt={fmt} iconSize="sm" />
+              </p>
             </div>
             <button
               type="button"

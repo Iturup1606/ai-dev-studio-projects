@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/request-persist.test.js",
+    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/request-persist.test.js tests/real-shop.test.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"
   },
   "dependencies": {

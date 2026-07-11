@@ -1,0 +1,155 @@
+/**
+ * Build and send Mainnet payments for Real Shop (USDC / SOL + memo with orderId).
+ * Separate from BLOOD devnet wallet flow.
+ */
+import { connectWallet, detectWalletProviders } from './solanaWallet';
+
+const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
+
+function findActiveWalletProvider() {
+  for (const p of detectWalletProviders()) {
+    if (getConnectedProvider(p.id)) return p.id;
+  }
+  return detectWalletProviders()[0]?.id || 'phantom';
+}
+
+function getConnectedProvider(providerId) {
+  if (typeof window === 'undefined') return null;
+  if (providerId === 'phantom') {
+    if (window.phantom?.solana?.isPhantom && window.phantom.solana.publicKey) return window.phantom.solana;
+    if (window.solana?.isPhantom && window.solana.publicKey) return window.solana;
+    return null;
+  }
+  if (providerId === 'backpack' && window.backpack?.publicKey) return window.backpack;
+  if (providerId === 'solflare' && window.solflare?.isSolflare && window.solflare.publicKey) return window.solflare;
+  return null;
+}
+
+async function ensureProvider(providerId) {
+  let provider = getConnectedProvider(providerId);
+  if (!provider) {
+    const connected = await connectWallet(providerId || findActiveWalletProvider());
+    provider = connected.provider;
+  }
+  const fromAddress = provider.publicKey?.toString?.();
+  if (!fromAddress) throw new Error('Кошелёk не подключён. Переключите Phantom на Solana Mainnet.');
+  return { provider, fromAddress };
+}
+
+export async function sendRealShopPayment(payment, { providerId } = {}) {
+  const {
+    recipientAddress,
+    amountRaw,
+    currency,
+    memo,
+    rpcUrl,
+    usdcMint,
+  } = payment;
+
+  if (!recipientAddress || !amountRaw || !memo) {
+    throw new Error('Неполные данные оплаты');
+  }
+
+  const { provider, fromAddress } = await ensureProvider(providerId);
+  const { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } = await import('@solana/web3.js');
+
+  const connection = new Connection(rpcUrl || 'https://api.mainnet-beta.solana.com', 'confirmed');
+  const fromPubkey = new PublicKey(fromAddress);
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+
+  const transaction = new Transaction({
+    feePayer: fromPubkey,
+    blockhash,
+    lastValidBlockHeight,
+  });
+
+  const rawAmount = BigInt(amountRaw);
+
+  if (currency === 'SOL') {
+    transaction.add(
+      SystemProgram.transfer({
+        fromPubkey,
+        toPubkey: new PublicKey(recipientAddress),
+        lamports: rawAmount,
+      }),
+    );
+  } else if (currency === 'USDC') {
+    const {
+      getAssociatedTokenAddress,
+      createAssociatedTokenAccountInstruction,
+      createTransferCheckedInstruction,
+      TOKEN_PROGRAM_ID,
+      ASSOCIATED_TOKEN_PROGRAM_ID,
+    } = await import('@solana/spl-token');
+
+    const mint = new PublicKey(usdcMint);
+    const treasuryOwner = new PublicKey(recipientAddress);
+    const sourceAta = await getAssociatedTokenAddress(mint, fromPubkey, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
+    const destAta = await getAssociatedTokenAddress(mint, treasuryOwner, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
+
+    const destInfo = await connection.getAccountInfo(destAta);
+    if (!destInfo) {
+      transaction.add(
+        createAssociatedTokenAccountInstruction(
+          fromPubkey,
+          destAta,
+          treasuryOwner,
+          mint,
+          TOKEN_PROGRAM_ID,
+          ASSOCIATED_TOKEN_PROGRAM_ID,
+        ),
+      );
+    }
+
+    transaction.add(
+      createTransferCheckedInstruction(
+        sourceAta,
+        mint,
+        destAta,
+        fromPubkey,
+        rawAmount,
+        6,
+        [],
+        TOKEN_PROGRAM_ID,
+      ),
+    );
+  } else {
+    throw new Error(`Валюта ${currency} не поддерживается`);
+  }
+
+  transaction.add(
+    new TransactionInstruction({
+      keys: [],
+      programId: new PublicKey(MEMO_PROGRAM_ID),
+      data: Buffer.from(memo, 'utf8'),
+    }),
+  );
+
+  let signature;
+  if (typeof provider.signAndSendTransaction === 'function') {
+    const result = await provider.signAndSendTransaction(transaction);
+    signature = result?.signature?.toString?.() || String(result?.signature || result);
+  } else if (typeof provider.sendTransaction === 'function') {
+    signature = await provider.sendTransaction(transaction, connection);
+  } else if (typeof provider.signTransaction === 'function') {
+    const signed = await provider.signTransaction(transaction);
+    signature = await connection.sendRawTransaction(signed.serialize());
+  } else {
+    throw new Error('Кошелёk не поддерживает отправку транзакций');
+  }
+
+  await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
+  return { signature, fromAddress };
+}
+
+export function formatShopPrice(amount, currency) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return '—';
+  if (currency === 'USDC') return `$${n.toFixed(n >= 1 ? 2 : 2)} USDC`;
+  if (currency === 'SOL') return `${n >= 0.1 ? n.toFixed(3) : n.toFixed(4)} SOL`;
+  return String(amount);
+}
+
+export function explorerMainnetTxUrl(signature) {
+  return `https://explorer.solana.com/tx/${signature}`;
+}

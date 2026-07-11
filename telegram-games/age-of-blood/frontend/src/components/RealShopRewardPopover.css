@@ -1,0 +1,122 @@
+.shop-reward-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: shop-reward-pop-in 0.18s ease-out;
+}
+
+@keyframes shop-reward-pop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.shop-reward-pop__card {
+  width: min(100%, 340px);
+  padding: 16px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-gold);
+  background: linear-gradient(165deg, rgba(20, 30, 54, 0.98) 0%, rgba(10, 14, 28, 0.98) 100%);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), var(--shadow-gold);
+}
+
+.shop-reward-pop__title {
+  margin: 0 0 6px;
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 14px;
+  color: var(--gold-bright);
+}
+
+.shop-reward-pop__lead {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.shop-reward-pop__list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.shop-reward-pop__desc {
+  margin: 0 0 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+.shop-reward-pop__close {
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim));
+  color: #2a1c08;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.shop-reward-pop__chests {
+  margin-bottom: 10px;
+}
+
+.shop-reward-pop__line {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+.shop-reward-pop__chest-block {
+  margin-bottom: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.22);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.shop-reward-pop__chest-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.shop-reward-pop__loot-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.shop-reward-pop__loot-table th {
+  width: 34%;
+  padding: 3px 6px 3px 0;
+  text-align: left;
+  vertical-align: top;
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.shop-reward-pop__loot-table td {
+  padding: 3px 0;
+  color: var(--text-main);
+}
+
+.shop-reward-pop__chest-hint {
+  margin: 8px 0 0;
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}

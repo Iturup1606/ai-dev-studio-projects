@@ -10,13 +10,11 @@ export function normalizeAppError(e) {
   return e.message || e.error || JSON.stringify(e);
 }
 
+/** @deprecated Use ResourceRewardLine component in UI instead of emoji strings. */
 export function formatDailyQuestReward(reward) {
   if (!reward) return '';
-  const parts = [];
-  if (reward.gold) parts.push(`${reward.gold}🪙`);
-  if (reward.crystals) parts.push(`${reward.crystals}💎`);
-  if (reward.wood) parts.push(`${reward.wood}🪵`);
-  if (reward.stone) parts.push(`${reward.stone}🪨`);
-  if (reward.heroDust) parts.push(`${reward.heroDust} пыли`);
-  return parts.join(' + ') || '—';
+  return Object.entries(reward)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${v} ${k}`)
+    .join(' + ') || '—';
 }

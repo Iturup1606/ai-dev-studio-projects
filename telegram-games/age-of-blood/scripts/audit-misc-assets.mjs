@@ -18,6 +18,10 @@ const CRAFTED = ['leather_armor', 'sharpening_stone', 'blood_amulet', 'rune_elix
 const AMULETS = ['seal_piercing', 'seal_thorns', 'seal_vampire', 'seal_endurance'];
 const BUILDINGS = ['castle', 'altar', 'market', 'forge', 'academy', 'barracks', 'beacon'];
 const EXTRA_RES = ['res-hero-dust', 'res-blood-ruby'];
+const UI_MISC_ICONS = [
+  'resource-box', 'material-pack', 'xp-scroll', 'crown', 'power',
+  'vip', 'gears', 'pickaxe', 'locked', 'sword',
+];
 const BOSS_CHESTS = ['boss_common_chest', 'boss_rare_chest', 'boss_epic_chest'];
 
 function check(dir, ids, ext = 'webp') {
@@ -42,6 +46,10 @@ const errors = [
     const p = path.join(PUB, 'ui/chest', `${id}.webp`);
     return fs.existsSync(p) ? null : `ui/chest/${id}.webp`;
   }).filter(Boolean),
+  ...UI_MISC_ICONS.map((id) => {
+    const p = path.join(PUB, 'ui/misc', `icon-${id}.webp`);
+    return fs.existsSync(p) ? null : `ui/misc/icon-${id}.webp`;
+  }).filter(Boolean),
 ];
 
 if (errors.length) {
@@ -49,4 +57,4 @@ if (errors.length) {
   errors.forEach((e) => console.error('  -', e));
   process.exit(1);
 }
-console.log(`[audit-misc-assets] OK — ${MATERIALS.length + CRAFTED.length + AMULETS.length + BUILDINGS.length + EXTRA_RES.length + BOSS_CHESTS.length} assets`);
+console.log(`[audit-misc-assets] OK — ${MATERIALS.length + CRAFTED.length + AMULETS.length + BUILDINGS.length + EXTRA_RES.length + BOSS_CHESTS.length + UI_MISC_ICONS.length} assets`);

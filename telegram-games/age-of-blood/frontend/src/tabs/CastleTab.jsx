@@ -6,6 +6,8 @@ import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
+import ResourceIcon from '../components/ResourceIcon';
+import ResourceRewardLine from '../components/ResourceRewardLine';
 import SkillIcon from '../components/SkillIcon';
 import EquipSprite from '../components/EquipSprite';
 import GameButton from '../components/GameButton';
@@ -322,7 +324,7 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
       </div>
       {secLeft > 0 && (
         <button className="queue-speedup-btn" disabled={(resources.crystals||0) < speedupCost} onClick={onSpeedup}>
-          ⚡ Ускорить за {speedupCost} 💎
+          ⚡ Ускорить за {speedupCost} <ResourceIcon type="crystals" size="xs" />
         </button>
       )}
     </div>
@@ -478,7 +480,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
       {/* Итоговые бонусы */}
       {Object.values(displaySlots).some(Boolean) && (
         <div className="cds-total">
-          <p className="cds-total-title">⚡ Активные бонусы замка</p>
+          <p className="cds-total-title"><ResourceIcon type="power" size="sm" /> Активные бонусы замка</p>
           {DISPLAY_SLOTS.map(slot => {
             const val = getBoostValue(slot, displaySlots[slot.id]);
             if (!val) return null;
@@ -557,8 +559,6 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
 
   if (!data) return <p className="empty-text">Загрузка…</p>;
 
-  const RES_ICON = { gold:'🪙', wood:'🪵', stone:'🪨', crystals:'💎' };
-
   return (
     <div className="relics-wrap">
       <p className="cds-hint">Амулеты не дают статы — только боевые способности. Занимают общий пул из {data.maxSlots} мест.</p>
@@ -588,7 +588,7 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
               ) : (
                 <button className="btn-tiny" disabled={locked || noSlots || (resources[a.costRes]||0) < a.nextCost}
                   onClick={() => handleUpgrade(a.id)}>
-                  {RES_ICON[a.costRes]} {fmt(a.nextCost)}
+                  <ResourceIcon type={a.costRes} size="xs" /> {fmt(a.nextCost)}
                 </button>
               )}
             </div>
@@ -640,7 +640,6 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
     );
   }
 
-  const RES_ICON = { gold:'🪙', wood:'🪵', stone:'🪨' };
 
   return (
     <div className="institute-wrap">
@@ -677,7 +676,7 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
                       disabled={!!researchQueue || (resources[node.costRes]||0) < node.nextCost}
                       onClick={() => handleUpgrade(node.id)}
                     >
-                      {RES_ICON[node.costRes]} {fmt(node.nextCost)}
+                      <ResourceIcon type={node.costRes} size="xs" /> {fmt(node.nextCost)}
                     </button>
                   )}
                 </div>
@@ -765,10 +764,10 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
       </div>
       <div className="castle-treasury-card__actions">
         <button type="button" className="btn-tiny" disabled={busy || (resources?.wood || 0) < batch} onClick={() => donate('wood')}>
-          🪵 {fmt(batch)}
+          <ResourceIcon type="wood" size="xs" /> {fmt(batch)}
         </button>
         <button type="button" className="btn-tiny" disabled={busy || (resources?.stone || 0) < batch} onClick={() => donate('stone')}>
-          🪨 {fmt(batch)}
+          <ResourceIcon type="stone" size="xs" /> {fmt(batch)}
         </button>
       </div>
       {castleInvestment && (
@@ -785,7 +784,7 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
                 } catch (e) { onError?.(e); }
                 setBusy(false);
               }}>
-              Инвестировать {fmt(castleInvestment.costGold || 4000)}🪙 → +{Math.round((castleInvestment.bonus || 0.0125) * 1000) / 10}% дохода на 24ч
+              Инвестировать {fmt(castleInvestment.costGold || 4000)}<ResourceIcon type="gold" size="xs" /> → +{Math.round((castleInvestment.bonus || 0.0125) * 1000) / 10}% дохода на 24ч
             </button>
           )}
         </div>
@@ -795,9 +794,7 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
           <div key={m.id} className={`castle-treasury-milestone ${m.claimed ? 'castle-treasury-milestone--claimed' : ''}`}>
             <span className="castle-treasury-milestone__pts">{m.points} очк.</span>
             <span className="castle-treasury-milestone__reward">
-              {m.reward.gold ? `${fmt(m.reward.gold)}🪙 ` : ''}
-              {m.reward.crystals ? `${m.reward.crystals}💎 ` : ''}
-              {m.reward.iron ? `${m.reward.iron}⚙️ ` : ''}
+              <ResourceRewardLine reward={m.reward} fmt={fmt} iconSize="xs" />
               {m.reward.heroDust ? `${m.reward.heroDust} пыли` : ''}
             </span>
             {m.claimable && (
@@ -864,7 +861,7 @@ export function CastleHubTab({
               disabled={!!constructionQueue || (resources.gold || 0) < castleUpgradeCost}
               onClick={onCastleUpgrade}
             >
-              Улучшить · 🪙 {fmt(castleUpgradeCost)}
+              Улучшить · <ResourceIcon type="gold" size="xs" /> {fmt(castleUpgradeCost)}
             </button>
           )}
         </div>
@@ -926,7 +923,7 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
             </>
           ) : (
             <>
-              <span className="altar-summon-btn__gem">💎</span>
+              <ResourceIcon type="crystals" size="sm" className="altar-summon-btn__gem" />
               <span>{crystals}/{costs.crystals}</span>
             </>
           )}

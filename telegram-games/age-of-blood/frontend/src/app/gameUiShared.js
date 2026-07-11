@@ -39,6 +39,19 @@ const RES_ICON_PATHS = {
 };
 export { RES_ICON_PATHS };
 
+export const UI_ICON_PATHS = {
+  resourceBox: uiAsset('/images/ui/misc/icon-resource-box.webp'),
+  materialPack: uiAsset('/images/ui/misc/icon-material-pack.webp'),
+  xpScroll: uiAsset('/images/ui/misc/icon-xp-scroll.webp'),
+  crown: uiAsset('/images/ui/misc/icon-crown.webp'),
+  power: uiAsset('/images/ui/misc/icon-power.webp'),
+  vip: uiAsset('/images/ui/misc/icon-vip.webp'),
+  gears: uiAsset('/images/ui/misc/icon-gears.webp'),
+  pickaxe: uiAsset('/images/ui/misc/icon-pickaxe.webp'),
+  locked: uiAsset('/images/ui/misc/icon-locked.webp'),
+  sword: uiAsset('/images/ui/misc/icon-sword.webp'),
+};
+
 export const HOME_LEFT_NAV = [
   { key: 'castle', label: 'Замок', img: TAB_ICONS.castle },
   { key: 'battle', label: 'Арена', img: TAB_ICONS.battle },
@@ -61,16 +74,36 @@ const CHEST_ICON_PATHS = {
   boss_rare_chest: uiAsset('/images/ui/chest/boss_rare_chest.webp'),
   boss_epic_chest: uiAsset('/images/ui/chest/boss_epic_chest.webp'),
 };
-const RES_META = {
-  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
-  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
-  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
-  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
-  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда' },
-  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы' },
-  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
+export const RESOURCE_DISPLAY_ORDER = [
+  'gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust', 'bloodRubies', 'food',
+];
+
+export const RES_META = {
+  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото', icon: RES_ICON_PATHS.gold },
+  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево', icon: RES_ICON_PATHS.wood },
+  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень', icon: RES_ICON_PATHS.stone },
+  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)', icon: RES_ICON_PATHS.food },
+  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда', icon: RES_ICON_PATHS.iron },
+  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы', icon: RES_ICON_PATHS.crystals },
+  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва', icon: RES_ICON_PATHS.summonCards },
   heroDust: { color: '#b57cff', emoji: '🧪', label: 'Пыль героев', icon: RES_ICON_PATHS.heroDust },
+  bloodRubies: { color: '#c0392b', emoji: '♦️', label: 'Кровавые рубины', icon: RES_ICON_PATHS.bloodRubies },
 };
+
+export function sortedResourceEntries(reward) {
+  if (!reward || typeof reward !== 'object') return [];
+  return Object.entries(reward)
+    .filter(([, amount]) => Number(amount) > 0)
+    .sort(([a], [b]) => {
+      const ia = RESOURCE_DISPLAY_ORDER.indexOf(a);
+      const ib = RESOURCE_DISPLAY_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+}
+
+export function resourceIconPath(type) {
+  return RES_ICON_PATHS[type] || UI_ICON_PATHS[type] || RES_META[type]?.icon || null;
+}
 const SPECIAL_LABELS = {
   critDamage: 'Крит. урон',
   attackSpeed: 'Скорость атаки',

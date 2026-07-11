@@ -271,6 +271,75 @@ html, body, #root {
 .game-res-bar--panel { width: 100%; }
 .game-res-bar--hub { width: 100%; }
 
+/* Shared resource sprites (hub, shop, quests, rewards) */
+.resource-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.resource-icon-wrap .resource-icon__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+}
+.resource-icon--xs { width: 14px; height: 14px; }
+.resource-icon--sm { width: 18px; height: 18px; }
+.resource-icon--md { width: 22px; height: 22px; }
+.resource-icon--lg { width: 28px; height: 28px; }
+.resource-icon--emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.resource-icon--emoji.resource-icon--xs { font-size: 12px; }
+.resource-icon--emoji.resource-icon--sm { font-size: 16px; }
+.resource-icon--emoji.resource-icon--md { font-size: 20px; }
+.resource-icon--emoji.resource-icon--lg { font-size: 28px; }
+.resource-reward-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+}
+.resource-reward-line__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.resource-reward-line__sep {
+  opacity: 0.55;
+  margin: 0 1px;
+}
+
+.territory-auto-card__title-row,
+.territory-collect-btn,
+.territory-zone__title,
+.territory-auto-chip,
+.alliance-treasury-balance,
+.alliance-create-cost,
+.guild-member-power {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.territory-res-tab__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.territory-node__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .game-res-chip {
   flex: 0 0 auto;
   display: flex;
@@ -3262,6 +3331,22 @@ html, body, #root {
   background-blend-mode: normal;
 }
 
+/* Вкладка «Магазин» — базар + крипто-казна */
+.scene-shop.scene-bg::after {
+  background:
+    radial-gradient(100% 80% at 50% 15%, rgba(153, 69, 255, 0.1) 0%, transparent 55%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.48) 100%);
+}
+
+.content-area--scene-shop .tab-content,
+.content-area--scene-shop .shop-tab {
+  background: linear-gradient(165deg, rgba(20, 12, 8, 0.88) 0%, rgba(10, 6, 4, 0.94) 100%);
+  border-color: rgba(153, 69, 255, 0.22);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 220, 160, 0.05);
+}
+
 .monsters-floor-reward {
   margin: 8px 0 0;
   font-size: 12px;
@@ -4827,6 +4912,30 @@ html, body, #root {
 
 /* ── Кузница: материалы ── */
 .material-craft-section { display: flex; flex-direction: column; gap: 4px; }
+.craft-buffs-banner {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(111, 207, 151, 0.35);
+  background: rgba(20, 40, 28, 0.55);
+}
+.craft-buffs-banner--backpack { margin: 0 12px 10px; }
+.craft-buffs-banner__title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #6fcf97;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.craft-buffs-banner__item {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+.craft-buffs-banner__item:last-child { margin-bottom: 0; }
+.backpack-detail__use-btn { width: 100%; margin-top: 10px; }
 .material-inventory { margin-bottom: 8px; }
 .material-inventory__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .material-inventory__total { font-size: 11px; color: var(--gold); font-weight: 700; }
@@ -5527,6 +5636,23 @@ html, body, #root {
   display:flex; gap:16px; justify-content:flex-end;
   margin-bottom:14px; font-size:14px; font-weight:700; color:var(--gold-bright);
 }
+.shop-balance__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shop-buy-btn__price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.shop-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  font-size: 28px;
+}
 .shop-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -5543,7 +5669,6 @@ html, body, #root {
   transition: border-color .15s;
 }
 .shop-card-locked { opacity: 0.6; }
-.shop-card-icon { font-size: 28px; }
 .shop-card-name { margin:0; font-size:12px; font-weight:700; color:var(--text-main); }
 .shop-card-desc { margin:0; font-size:10px; color:var(--text-dim); line-height:1.3; }
 .shop-buy-btn {
@@ -6547,7 +6672,12 @@ html, body, #root {
   box-shadow: 0 0 12px rgba(246,205,95,0.4);
   animation: stage-pulse 1.6s ease-in-out infinite;
 }
-.daily-cell-icon { font-size: 20px; }
+.daily-cell-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+}
 .daily-cell-day { font-size: 9px; color: var(--text-dim); font-weight: 700; }
 .daily-cell-reward { font-size: 8px; color: var(--gold); line-height: 1.2; }
 .daily-cell-check {
@@ -6574,7 +6704,6 @@ html, body, #root {
   padding: 10px 14px;
   font-size: 15px;
 }
-.offline-reward-row span { font-size: 20px; }
 .offline-reward-row b { color: var(--gold-bright); margin-left: auto; }
 
 /* ============================================================
@@ -9721,7 +9850,12 @@ html, body, #root {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.chest-reward-row__icon { font-size: 20px; }
+.chest-reward-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+}
 .chest-reward-row__label { flex: 1; text-align: left; font-size: 12px; color: var(--text-dim, #cfc4ae); }
 .chest-reward-row__val { font-size: 14px; color: #6fcf97; }
 

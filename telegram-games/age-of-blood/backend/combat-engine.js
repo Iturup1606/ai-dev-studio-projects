@@ -1124,6 +1124,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     combatantId: h.combatantId,
     name: h.name,
     templateId: h.templateId,
+    image: h.image || null,
     hpLeft: h.curHp,
     maxHp: h.maxHp,
     role: h.role,

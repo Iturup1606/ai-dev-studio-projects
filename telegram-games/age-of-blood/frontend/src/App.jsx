@@ -72,6 +72,8 @@ import {
 import NavIcon from './components/NavIcon';
 import HubProfileCard from './components/HubProfileCard';
 import ResourceBar from './components/ResourceBar';
+import ResourceIcon from './components/ResourceIcon';
+import ResourceRewardLine from './components/ResourceRewardLine';
 import SkillIcon from './components/SkillIcon';
 import EquipSprite from './components/EquipSprite';
 const BattleScene = lazy(() => import('./components/BattleScene'));
@@ -168,6 +170,8 @@ import {
   squadFromBattleTeam,
   battleTeamFromSquad,
   RES_ICON_PATHS,
+  RES_META,
+  sortedResourceEntries,
   EQUIP_META,
   SPECIAL_LABELS,
   RARITY_STARS,
@@ -233,20 +237,6 @@ const CHEST_ICON_PATHS = {
 
 const LORD_EMBLEM = TAB_ICONS.castle;
 
-const RES_META = {
-  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото' },
-  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево' },
-  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень' },
-  food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)' },
-  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда' },
-  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы' },
-  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва' },
-  heroDust: { color: '#b57cff', emoji: '🧪', label: 'Пыль героев', icon: RES_ICON_PATHS.heroDust },
-};
-
-
-
-
 // ============================================================
 //  ИНТЕРАКТИВНАЯ КАРТА ЗАМКА
 // ============================================================
@@ -269,10 +259,10 @@ const STAT_GROWTH    = { str:2.7, int:3.6, sta:2.43, agi:1.5, acc:1.8 };
  // сколько этажей показываем за раз в ленте
 
 const TERRITORY_TYPES_UI = [
-  { id: 'gold',  name: 'Золотые прииски', short: 'Прииск', icon: '⛏️', resIcon: '🪙', color: '#e8b94d', rate: 90, guardBaseHp: 1600 },
-  { id: 'wood',  name: 'Лесопилки',       short: 'Лес',    icon: '🪵', resIcon: '🪵', color: '#4a8c4a', rate: 70, guardBaseHp: 1400 },
-  { id: 'stone', name: 'Каменоломни',     short: 'Камень', icon: '🪨', resIcon: '🪨', color: '#9aa3ad', rate: 55, guardBaseHp: 1300 },
-  { id: 'iron',  name: 'Железные рудники', short: 'Руда',  icon: '⚙️', resIcon: '⚙️', color: '#7a8a9a', rate: 62, guardBaseHp: 1420 },
+  { id: 'gold', name: 'Золотые прииски', short: 'Прииск', facilityIcon: 'pickaxe', color: '#e8b94d', rate: 90, guardBaseHp: 1600 },
+  { id: 'wood', name: 'Лесопилки', short: 'Лес', color: '#4a8c4a', rate: 70, guardBaseHp: 1400 },
+  { id: 'stone', name: 'Каменоломни', short: 'Камень', color: '#9aa3ad', rate: 55, guardBaseHp: 1300 },
+  { id: 'iron', name: 'Железные рудники', short: 'Руда', facilityIcon: 'gears', color: '#7a8a9a', rate: 62, guardBaseHp: 1420 },
 ];
 const TERRITORY_MAX_SLOTS_UI = 6;
 const TERRITORY_CAP_HOURS_UI = 8;
@@ -351,13 +341,13 @@ const LORE_LINES = [
 ];
 
 const DAILY_REWARDS_UI = [
-  { day:1, icon:'🪙', text:'100 🪙' },
-  { day:2, icon:'🪵', text:'150🪙+100🪵' },
-  { day:3, icon:'💎', text:'200🪙+5💎' },
-  { day:4, icon:'🪨', text:'250🪙+150🪵+100🪨' },
-  { day:5, icon:'💎', text:'300🪙+10💎' },
-  { day:6, icon:'💎', text:'400🪙+10💎' },
-  { day:7, icon:'👑', text:'600🪙+40💎' },
+  { day: 1, iconType: 'gold', reward: { gold: 100 } },
+  { day: 2, iconType: 'wood', reward: { gold: 150, wood: 100 } },
+  { day: 3, iconType: 'crystals', reward: { gold: 200, crystals: 5 } },
+  { day: 4, iconType: 'stone', reward: { gold: 250, wood: 150, stone: 100 } },
+  { day: 5, iconType: 'crystals', reward: { gold: 300, crystals: 10 } },
+  { day: 6, iconType: 'crystals', reward: { gold: 400, crystals: 10 } },
+  { day: 7, crown: true, reward: { gold: 600, crystals: 40 } },
 ];
 
 const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
@@ -374,13 +364,6 @@ const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
 
 
 
-function formatDailyQuestReward(reward) {
-  if (!reward) return '';
-  return Object.entries(reward).map(([k, v]) => {
-    const meta = RES_META[k];
-    return `${fmt(v)} ${meta?.emoji || (k === 'crystals' ? '💎' : k)}`;
-  }).join(' · ');
-}
 function canShowDailyLogin(user) {
   if (!user || user.dailyClaimedToday) return false;
   if ((user.loginStreak || 0) < 2) return false;
@@ -907,9 +890,13 @@ function DailyLoginModal({ streak, onClaim, onClose, claiming = false }) {
             const past    = d.day < streak;
             return (
               <div key={d.day} className={`daily-cell ${past?'daily-cell-past':''} ${isToday?'daily-cell-today':''}`}>
-                <span className="daily-cell-icon">{d.icon}</span>
+                <span className="daily-cell-icon">
+                  {d.crown ? '👑' : <ResourceIcon type={d.iconType} size="lg" />}
+                </span>
                 <span className="daily-cell-day">День {d.day}</span>
-                <span className="daily-cell-reward">{d.text}</span>
+                <span className="daily-cell-reward">
+                  <ResourceRewardLine reward={d.reward} fmt={fmt} iconSize="xs" />
+                </span>
                 {past && <span className="daily-cell-check">✓</span>}
               </div>
             );
@@ -948,11 +935,12 @@ function OfflineIncomeModal({ offline, onClose }) {
         <h3 className="daily-title">💤 Пока тебя не было…</h3>
         <p className="sheet-desc" style={{textAlign:'center'}}>Ты отсутствовал {timeLabel}. Твои владения продолжали работать:</p>
         <div className="offline-rewards">
-          {offline.gold > 0     && <div className="offline-reward-row"><span>🪙</span><b>+{fmt(offline.gold)}</b></div>}
-          {offline.wood > 0     && <div className="offline-reward-row"><span>🪵</span><b>+{fmt(offline.wood)}</b></div>}
-          {offline.stone > 0    && <div className="offline-reward-row"><span>🪨</span><b>+{fmt(offline.stone)}</b></div>}
-          {offline.iron > 0     && <div className="offline-reward-row"><span>⚙️</span><b>+{fmt(offline.iron)}</b></div>}
-          {offline.crystals > 0 && <div className="offline-reward-row"><span>💎</span><b>+{fmt(offline.crystals)}</b></div>}
+          {sortedResourceEntries(offline).map(([type, amount]) => (
+            <div key={type} className="offline-reward-row">
+              <ResourceIcon type={type} size="md" />
+              <b>+{fmt(amount)}</b>
+            </div>
+          ))}
         </div>
         <GameButton type="button" className="btn btn-gold" onClick={onClose}>Забрать</GameButton>
       </div>
@@ -1078,7 +1066,9 @@ function ChestRewardModal({ result, onClose, chestImg }) {
         <div className="chest-reward-list">
           {rewards.map((m, i) => (
             <div key={m.key} className="chest-reward-row" style={{ '--reveal-delay': `${i * 0.12}s` }}>
-              <span className="chest-reward-row__icon">{m.icon}</span>
+              <span className="chest-reward-row__icon">
+                <ResourceIcon type={m.key} size="md" />
+              </span>
               <span className="chest-reward-row__label">{m.label}</span>
               <b className="chest-reward-row__val">+{fmt(result.rewards[m.key])}</b>
             </div>
@@ -1215,7 +1205,12 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
           onClick={() => run('/api/craft/convert-resource', { resourceType: 'iron', batches: 1 })}>
           {converterLabel('iron', '⚙️', 'железо') || 'Железо → руда'}
         </button>
+        <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.gold || 0) < (converters.gold?.resourceCost || 800)}
+          onClick={() => run('/api/craft/convert-resource', { resourceType: 'gold', batches: 1 })}>
+          {converterLabel('gold', '🪙', 'золото') || 'Золото → кожа зверя'}
+        </button>
       </div>
+      <p className="material-economy-extras__hint" style={{ marginTop: 6 }}>Кожа зверя также падает с обычных PvE-боссов (~22%)</p>
 
       <h4 className="section-title" style={{ marginTop: 14 }}>🔥 Переплавка и обмен</h4>
       <div className="material-economy-extras__row">
@@ -1250,7 +1245,7 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
   );
 }
 
-function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userId, resources, heroDust, onUserUpdate }) {
+function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userId, resources, heroDust, onUserUpdate, craftBuffs }) {
   const recipes = craftConfig?.recipes?.length ? craftConfig.recipes : MATERIAL_CRAFT_RECIPES;
   const materialsCatalog = craftConfig?.materials || CRAFT_MATERIALS;
   const rarityColors = craftConfig?.rarityColors || Object.fromEntries(
@@ -1266,6 +1261,16 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
 
   return (
     <div className="material-craft-section">
+      {craftBuffs?.length > 0 && (
+        <div className="craft-buffs-banner">
+          <p className="craft-buffs-banner__title">⚡ Активные бусты</p>
+          {craftBuffs.map((b) => (
+            <p key={b.id} className="craft-buffs-banner__item">
+              {b.icon || '✨'} {b.name} — {b.battlesLeft} боя(ев) · {b.description}
+            </p>
+          ))}
+        </div>
+      )}
       <MaterialInventoryGrid
         materials={materials}
         materialsCatalog={materialsCatalog}
@@ -1327,7 +1332,7 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
   );
 }
 
-function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, heroDust, embedded = false }) {
+function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroes, heroDust, craftBuffs, embedded = false }) {
   const [filterSlot, setFilterSlot] = useState('all');
   const [craftMsg,   setCraftMsg]   = useState('');
   const [craftBusy, setCraftBusy] = useState(false);
@@ -1406,6 +1411,7 @@ function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, cra
           resources={resources}
           heroDust={heroDust}
           onUserUpdate={onUserUpdate}
+          craftBuffs={craftBuffs}
         />
       ) : (
       <>
@@ -1471,7 +1477,7 @@ function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, cra
   if (embedded) return body;
   return <div className="tab-content">{body}</div>;
 }
-function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, craftConfig, resources, equipmentCatalog, equipmentRolls, equipped, onExpand, onOpenBossChest, onEquip, onSell, userId, onUserUpdate, onError }) {
+function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, craftConfig, resources, equipmentCatalog, equipmentRolls, equipped, onExpand, onOpenBossChest, onUseCrafted, onEquip, onSell, craftBuffs, userId, onUserUpdate, onError }) {
   const [bpTab, setBpTab] = useState('items');
   const [selected, setSelected] = useState(null);
   const [bossOpenResult, setBossOpenResult] = useState(null);
@@ -1541,8 +1547,29 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems,
     setOpeningChestId(null);
   }
 
+  async function handleUseCraftedFromBackpack() {
+    if (!selected?.id || selected.type !== 'crafted' || actionBusy || !onUseCrafted) return;
+    setActionBusy(true);
+    try {
+      await onUseCrafted(selected.id);
+      setSelected(null);
+    } catch (e) {
+      onError?.(e);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   return (
     <div className="backpack-tab">
+      {craftBuffs?.length > 0 && (
+        <div className="craft-buffs-banner craft-buffs-banner--backpack">
+          <p className="craft-buffs-banner__title">⚡ Активные бусты</p>
+          {craftBuffs.map((b) => (
+            <p key={b.id} className="craft-buffs-banner__item">{b.icon || '✨'} {b.name} — {b.battlesLeft} боя(ев)</p>
+          ))}
+        </div>
+      )}
       <div className="backpack-tab__vault">
         <header className="backpack-tab__header">
           <div className="backpack-tab__title-row">
@@ -1756,6 +1783,19 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems,
             )}
             {selectedDisplay.isEquipment && (
               <p className="backpack-detail__hint">Надеть можно в Кузнице</p>
+            )}
+            {selected?.type === 'crafted' && (
+              <>
+                <p className="backpack-detail__hint">Расходник: эффект действует несколько боёв</p>
+                <button
+                  type="button"
+                  className="btn-primary backpack-detail__use-btn"
+                  disabled={actionBusy}
+                  onClick={handleUseCraftedFromBackpack}
+                >
+                  {actionBusy ? '…' : 'Применить'}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -2002,7 +2042,15 @@ function TerritoryTab({
           </div>
           <div className="territory-auto-card__info">
             <h3 className="territory-auto-card__title">
-              {autoPct > 0 ? '⚙️ Автосбор активен' : '🔒 Автосбор закрыт'}
+              {autoPct > 0 ? (
+                <span className="territory-auto-card__title-row">
+                  <ResourceIcon type="gears" size="sm" /> Автосбор активен
+                </span>
+              ) : (
+                <span className="territory-auto-card__title-row">
+                  <ResourceIcon type="locked" size="sm" /> Автосбор закрыт
+                </span>
+              )}
             </h3>
             {autoPct > 0 ? (
               <>
@@ -2012,7 +2060,8 @@ function TerritoryTab({
                 <div className="territory-auto-card__chips">
                   {TERRITORY_TYPES_UI.map((t) => (passivePerHour[t.id] > 0 ? (
                     <span key={t.id} className="territory-auto-chip" style={{ '--ter-color': t.color }}>
-                      {t.resIcon}+{fmt(passivePerHour[t.id])}/ч
+                      <ResourceIcon type={t.id} size="xs" />
+                      +{fmt(passivePerHour[t.id])}/ч
                     </span>
                   ) : null))}
                 </div>
@@ -2056,7 +2105,11 @@ function TerritoryTab({
             disabled={!hasCollectable || collectAllBusy}
             onClick={handleCollectAll}
           >
-            {collectAllBusy ? '…' : `⛏️ Собрать (+${manualBonusPct}%)`}
+            {collectAllBusy ? '…' : (
+              <span className="territory-collect-btn">
+                <ResourceIcon type="pickaxe" size="sm" /> Собрать (+{manualBonusPct}%)
+              </span>
+            )}
           </button>
         </div>
 
@@ -2076,7 +2129,9 @@ function TerritoryTab({
                 style={{ '--ter-color': type.color }}
                 onClick={() => { setResFilter(type.id); setSelectedKey(null); }}
               >
-                <span className="territory-res-tab__icon">{type.resIcon}</span>
+                <span className="territory-res-tab__icon">
+                  <ResourceIcon type={type.id} size="sm" />
+                </span>
                 <span className="territory-res-tab__name">{type.short}</span>
                 <span className="territory-res-tab__count">{owned}/{count}</span>
               </button>
@@ -2087,7 +2142,8 @@ function TerritoryTab({
         <div className="territory-zone">
           <div className="territory-zone__head">
             <h3 className="territory-zone__title" style={{ color: activeType.color }}>
-              {activeType.icon} {activeType.name}
+              <ResourceIcon type={activeType.facilityIcon || activeType.id} size="sm" />
+              {activeType.name}
             </h3>
             <span className="territory-zone__meta">+{activeType.rate}/ч · {claimedCount}/{slotCount}</span>
           </div>
@@ -2114,7 +2170,11 @@ function TerritoryTab({
                   aria-label={state.claimed ? `Участок ${index + 1}, накоплено ${pending}` : `Свободный участок ${index + 1}, страж ${guardName}`}
                 >
                   <span className="territory-node__pin" aria-hidden />
-                  <span className="territory-node__icon">{state.claimed ? activeType.resIcon : '⚔️'}</span>
+                  <span className="territory-node__icon">
+                    {state.claimed
+                      ? <ResourceIcon type={activeType.id} size="sm" />
+                      : <ResourceIcon type="sword" size="sm" />}
+                  </span>
                   <span className="territory-node__num">#{index + 1}</span>
                   {state.claimed && (
                     <span className="territory-node__fill" style={{ height: `${fill}%` }} aria-hidden />
@@ -2150,7 +2210,9 @@ function TerritoryTab({
                       disabled={territoryPendingAmount(selected.state, activeType.rate, bonusMult) <= 0}
                       onClick={() => onCollect(selected.key)}
                     >
-                      ⛏️ Собрать +{manualBonusPct}%
+                      <span className="territory-collect-btn">
+                        <ResourceIcon type="pickaxe" size="xs" /> Собрать +{manualBonusPct}%
+                      </span>
                     </button>
                     <button type="button" className="btn-tiny territory-slot-panel__release" onClick={() => { onRelease(selected.key); setSelectedKey(null); }}>
                       Покинуть
@@ -2182,7 +2244,7 @@ function TerritoryTab({
               disabled={(resources.gold || 0) < expandCost}
               onClick={() => onExpand(activeType.id)}
             >
-              ➕ Открыть участок #{slotCount + 1} — 🪙 {fmt(expandCost)}
+              ➕ Открыть участок #{slotCount + 1} — <ResourceIcon type="gold" size="xs" /> {fmt(expandCost)}
             </button>
           )}
         </div>
@@ -3140,6 +3202,17 @@ function App() {
     return data;
   }
 
+  async function handleUseCrafted(itemId) {
+    try {
+      const data = await api('/api/crafted/use', { userId, itemId });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e));
+      throw e;
+    }
+  }
+
   async function handleCraft(recipe) {
     try {
       const data = await api('/api/equipment/craft', { userId, recipeId: recipe.id });
@@ -3255,10 +3328,8 @@ function App() {
             lordLevel={lord.level}
             heroes={user.heroes}
             heroDust={user.heroDust || 0}
+            craftBuffs={user.craftBuffs || []}
           />
-        </CastleRoomShell>
-      );
-    } else if (castleSubView === 'upgrades') {
       content = (
         <CastleRoomShell titleImg={TAB_ICONS.upgrades} title="Улучшения" bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpId="tabs.upgrades">
           <p className="castle-room__hint">Качай здания — каждое даёт постоянный бонус.</p>
@@ -3333,6 +3404,8 @@ function App() {
         onError={reportError}
         onExpand={handleExpandBackpack}
         onOpenBossChest={handleOpenBossChest}
+        onUseCrafted={handleUseCrafted}
+        craftBuffs={user.craftBuffs || []}
         onEquip={handleEquip}
         onSell={handleSellEquip}
       />
@@ -3474,6 +3547,7 @@ function App() {
         lordLevel={lord.level}
         heroes={user.heroes}
         heroDust={user.heroDust || 0}
+        craftBuffs={user.craftBuffs || []}
       />
     );
   } else if (activeTab === 'events') {
@@ -3485,7 +3559,7 @@ function App() {
   } else if (activeTab === 'shop') {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyShopTab userId={userId} resources={user.resources} onBuy={handleShopBuy} localBonus={localBonus} onUserUpdate={setUser} vip={user.vip} />
+        <LazyShopTab userId={userId} resources={user.resources} onBuy={handleShopBuy} localBonus={localBonus} onUserUpdate={setUser} vip={user.vip} user={user} />
       </Suspense>
     );
   } else if (activeTab === 'rating') {
@@ -3563,7 +3637,8 @@ function App() {
     content = <ForgeTab resources={displayResources} materials={user.materials} craftConfig={craftConfig} recipes={activeEquipmentCatalog}
                 onCraft={handleCraft} onMaterialCraft={handleMaterialCraft}
                 kuznitsaLevel={user.buildings.kuznitsa.level}
-                userId={userId} onUserUpdate={setUser} lordLevel={lord.level} heroes={user.heroes} />;
+                userId={userId} onUserUpdate={setUser} lordLevel={lord.level} heroes={user.heroes}
+                craftBuffs={user.craftBuffs || []} heroDust={user.heroDust || 0} />;
   }
 
   return (

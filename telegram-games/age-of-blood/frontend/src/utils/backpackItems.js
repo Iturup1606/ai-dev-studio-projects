@@ -84,12 +84,12 @@ export const CRAFT_MATERIALS = {
 };
 
 export const CRAFTED_ITEM_META = {
-  leather_armor: { name: 'Кожаная броня', icon: '🦴', rarity: 'common', description: 'Немного укрепляет выносливость.' },
-  sharpening_stone: { name: 'Точильный камень', icon: '🪨', rarity: 'common', description: 'Расходник для усиления атаки.' },
-  blood_amulet: { name: 'Амулет крови', icon: '🩸', rarity: 'rare', description: 'Усиливает жизненную силу.' },
-  rune_elixir: { name: 'Рунический эликсир', icon: '✨', rarity: 'rare', description: 'Временный боевой буст.' },
-  hero_seal: { name: 'Печать героя', icon: '🏅', rarity: 'epic', description: 'Символ великих подвигов.' },
-  dragon_bulwark: { name: 'Драконий оплот', icon: '🐉', rarity: 'epic', description: 'Защита древних драконов.' },
+  leather_armor: { name: 'Кожаная броня', icon: '🦴', rarity: 'common', description: 'Расходник: +8% защита на 5 боёв.' },
+  sharpening_stone: { name: 'Точильный камень', icon: '🪨', rarity: 'common', description: 'Расходник: +10% урон на 5 боёв.' },
+  blood_amulet: { name: 'Амулет крови', icon: '🩸', rarity: 'rare', description: 'Расходник: +12% макс. HP на 5 боёв.' },
+  rune_elixir: { name: 'Рунический эликсир', icon: '✨', rarity: 'rare', description: 'Расходник: +6% крит и +10% скорость атаки на 5 боёв.' },
+  hero_seal: { name: 'Печать героя', icon: '🏅', rarity: 'epic', description: 'Расходник: +10% урон, защита и HP на 3 боя.' },
+  dragon_bulwark: { name: 'Драконий оплот', icon: '🐉', rarity: 'epic', description: 'Расходник: +15% защита и +10% поглощение на 3 боя.' },
 };
 
 export const MATERIAL_CRAFT_RECIPES = [

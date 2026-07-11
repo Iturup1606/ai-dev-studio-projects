@@ -1,0 +1,173 @@
+import React from 'react';
+import GameButton, { useBodyScrollLock } from './GameButton';
+import ResourceIcon from './ResourceIcon';
+import ResourceRewardLine from './ResourceRewardLine';
+import { fmt } from '../utils/gameFormat';
+import { formatShopPrice, explorerMainnetTxUrl } from '../utils/solanaPay';
+import './RealShopPurchaseSuccess.css';
+
+const CHEST_LABELS = {
+  boss_common_chest: 'Обычный сундук босса',
+  boss_rare_chest: 'Редкий сундук босса',
+  boss_epic_chest: 'Эпический сундук босса',
+};
+
+function buildGrantedLines(granted, product) {
+  const lines = [];
+  const reward = product?.reward || {};
+
+  if (granted?.crystals || reward.crystals) {
+    lines.push({
+      key: 'crystals',
+      label: 'Алмазы',
+      node: (
+        <span className="purchase-success__line-val">
+          <ResourceIcon type="crystals" size="sm" />
+          +{fmt(granted?.crystals ?? reward.crystals)}
+        </span>
+      ),
+    });
+  }
+
+  const resources = {};
+  ['gold', 'wood', 'stone', 'iron', 'summonCards'].forEach((k) => {
+    const v = granted?.[k] ?? reward[k];
+    if (v) resources[k] = v;
+  });
+  if (Object.keys(resources).length) {
+    lines.push({
+      key: 'resources',
+      label: 'Ресурсы',
+      node: <ResourceRewardLine reward={resources} fmt={fmt} iconSize="sm" />,
+    });
+  }
+
+  const chests = granted?.chests || reward.chests;
+  if (chests) {
+    Object.entries(chests).forEach(([id, n]) => {
+      lines.push({
+        key: `chest-${id}`,
+        label: CHEST_LABELS[id] || id.replace(/_/g, ' '),
+        node: <span className="purchase-success__line-val">×{n}</span>,
+      });
+    });
+  }
+
+  if (granted?.vipCredit || reward.vipCredit) {
+    lines.push({
+      key: 'vip',
+      label: 'VIP-прогресс',
+      node: <span className="purchase-success__line-val">+{fmt(granted?.vipCredit ?? reward.vipCredit)}</span>,
+    });
+  }
+
+  if (granted?.battlePassPremium || reward.battlePassPremium) {
+    lines.push({
+      key: 'bp',
+      label: 'Боевой пропуск',
+      node: <span className="purchase-success__line-val">Премиум активирован</span>,
+    });
+  }
+
+  if (granted?.cosmeticId || reward.cosmeticId) {
+    lines.push({
+      key: 'cosmetic',
+      label: 'Косметика',
+      node: <span className="purchase-success__line-val">{granted?.cosmeticId || reward.cosmeticId}</span>,
+    });
+  }
+
+  if (granted?.founderBadge || reward.founderBadge) {
+    lines.push({
+      key: 'founder',
+      label: 'Founder Badge',
+      node: <span className="purchase-success__line-val">Получен</span>,
+    });
+  }
+
+  if (granted?.epicHero) {
+    lines.push({
+      key: 'epic-hero',
+      label: 'Эпик герой',
+      node: <span className="purchase-success__line-val">{granted.epicHero.name}</span>,
+    });
+  }
+
+  if (granted?.epicEquipment) {
+    lines.push({
+      key: 'epic-gear',
+      label: 'Эпик предмет',
+      node: <span className="purchase-success__line-val">{granted.epicEquipment.name}</span>,
+    });
+  }
+
+  return lines;
+}
+
+export default function RealShopPurchaseSuccess({
+  product,
+  granted,
+  currency,
+  paidAmount,
+  signature,
+  onClose,
+}) {
+  useBodyScrollLock(true);
+  const lines = buildGrantedLines(granted, product);
+
+  return (
+    <div className="purchase-success-overlay" onClick={onClose} role="presentation">
+      <div
+        className="purchase-success"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-labelledby="purchase-success-title"
+      >
+        <div className="purchase-success__glow" aria-hidden />
+        <div className="purchase-success__icon-wrap" aria-hidden>
+          <ResourceIcon type="crystals" size="lg" />
+        </div>
+        <h2 id="purchase-success-title" className="purchase-success__title">Покупка успешна!</h2>
+        <p className="purchase-success__product">{product?.name}</p>
+
+        <div className="purchase-success__rewards">
+          <p className="purchase-success__rewards-label">Вы получили</p>
+          <ul className="purchase-success__list">
+            {lines.map((line) => (
+              <li key={line.key} className="purchase-success__item">
+                <span className="purchase-success__item-label">{line.label}</span>
+                {line.node}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {paidAmount != null && currency && (
+          <p className="purchase-success__paid">
+            Оплачено:{' '}
+            <b>
+              {currency === 'CRYSTALS'
+                ? `${fmt(paidAmount)} алмазов`
+                : formatShopPrice(paidAmount, currency)}
+            </b>
+          </p>
+        )}
+
+        {signature && (
+          <a
+            href={explorerMainnetTxUrl(signature)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="purchase-success__tx"
+          >
+            Посмотреть транзакцию
+          </a>
+        )}
+
+        <GameButton type="button" className="btn btn-gold purchase-success__btn" onClick={onClose}>
+          Отлично!
+        </GameButton>
+      </div>
+    </div>
+  );
+}

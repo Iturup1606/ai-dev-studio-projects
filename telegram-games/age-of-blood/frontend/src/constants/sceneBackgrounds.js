@@ -4,6 +4,7 @@ const OVERLAY_MAP = 'linear-gradient(180deg, rgba(24, 18, 10, 0.28) 0%, rgba(14,
 const OVERLAY_ICE = 'linear-gradient(180deg, rgba(18, 14, 28, 0.38) 0%, rgba(10, 8, 18, 0.52) 100%)';
 const OVERLAY_BATTLE = 'linear-gradient(180deg, rgba(18, 14, 22, 0.48) 0%, rgba(10, 8, 14, 0.58) 100%)';
 const OVERLAY_EVENTS = 'linear-gradient(180deg, rgba(10, 6, 4, 0.78) 0%, rgba(4, 2, 1, 0.9) 100%), radial-gradient(ellipse 95% 80% at 50% 35%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.55) 100%)';
+const OVERLAY_SHOP = 'linear-gradient(180deg, rgba(14, 8, 4, 0.55) 0%, rgba(6, 4, 2, 0.78) 100%), radial-gradient(ellipse 90% 70% at 50% 20%, rgba(153, 69, 255, 0.08) 0%, transparent 55%)';
 
 function bg(webp, overlay = OVERLAY_DARK, position = 'center top') {
   return {
@@ -25,7 +26,7 @@ export const SCENE_BACKGROUND_STYLES = {
   expertise: bg('/images/backgrounds/institute-library-bg.webp'),
   rating: bg('/images/backgrounds/rating-hall-of-fame-bg.webp', OVERLAY_DARK, 'center 20%'),
   events: bg('/images/backgrounds/events-notice-board-bg.webp', OVERLAY_EVENTS, 'center 30%'),
-  shop: bg('/images/backgrounds/shop-bazaar-bg.webp'),
+  shop: bg('/images/backgrounds/shop-bazaar-bg.webp', OVERLAY_SHOP, 'center 25%'),
   equipment: bg('/images/backgrounds/forge-room-bg-v2.webp', OVERLAY_DARK),
   forge: bg('/images/backgrounds/forge-room-bg-v2.webp'),
   upgrades: bg('/images/backgrounds/upgrades-war-room-bg.webp'),

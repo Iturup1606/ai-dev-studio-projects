@@ -1,0 +1,202 @@
+import React, { useState } from 'react';
+import ResourceIcon from './ResourceIcon';
+import NavIcon from './NavIcon';
+import { UI_ICON_PATHS } from '../app/gameUiShared';
+import { fmt } from '../utils/gameFormat';
+import { formatShopPrice } from '../utils/solanaPay';
+import RealShopRewardPopover from './RealShopRewardPopover';
+
+function buildContentItems(reward) {
+  if (!reward) return [];
+  const items = [];
+
+  if (reward.crystals) {
+    items.push({ key: 'crystals', icon: <ResourceIcon type="crystals" size="sm" />, qty: fmt(reward.crystals) });
+  }
+  if (reward.summonCards) {
+    items.push({ key: 'cards', icon: <ResourceIcon type="summonCards" size="sm" />, qty: reward.summonCards });
+  }
+  if (reward.epicHero) {
+    items.push({
+      key: 'epic-hero',
+      icon: <NavIcon src={UI_ICON_PATHS.sword} alt="" />,
+      qty: '1',
+      label: 'Эпик герой',
+    });
+  }
+  if (reward.epicEquipment) {
+    items.push({
+      key: 'epic-gear',
+      icon: <NavIcon src={UI_ICON_PATHS.gears} alt="" />,
+      qty: '1',
+      label: 'Эпик шмот',
+    });
+  }
+  ['gold', 'wood', 'stone', 'iron'].forEach((k) => {
+    if (reward[k]) {
+      items.push({ key: k, icon: <ResourceIcon type={k} size="sm" />, qty: fmt(reward[k]) });
+    }
+  });
+  if (reward.chests) {
+    Object.entries(reward.chests).forEach(([id, n]) => {
+      items.push({ key: id, icon: <span className="shop-row__chest-emoji">🎁</span>, qty: n });
+    });
+  }
+  if (reward.battlePassPremium) {
+    items.push({ key: 'bp', icon: <span className="shop-row__chest-emoji">🎫</span>, qty: 1, label: 'Premium' });
+  }
+  if (reward.vipCredit) {
+    items.push({ key: 'vip', icon: <ResourceIcon type="vip" size="sm" />, qty: fmt(reward.vipCredit) });
+  }
+
+  return items;
+}
+
+function rowIcon(product) {
+  if (product.category === 'diamonds') {
+    return <ResourceIcon type="crystals" size="lg" />;
+  }
+  if (product.category === 'starter') {
+    return product.reward?.summonCards
+      ? <ResourceIcon type="summonCards" size="lg" />
+      : <NavIcon src={UI_ICON_PATHS.crown} alt="" />;
+  }
+  if (product.category === 'chests') {
+    return <NavIcon src={UI_ICON_PATHS.resourceBox} alt="" />;
+  }
+  return <NavIcon src={UI_ICON_PATHS.resourceBox} alt="" />;
+}
+
+function ribbonLabel(product) {
+  if (product.discountPercent) return `${product.discountPercent}%`;
+  if (product.valuePercent) return `${product.valuePercent}%`;
+  return null;
+}
+
+export default function RealShopRow({
+  product,
+  paymentType,
+  currency,
+  price,
+  originalPrice,
+  crystalPrice,
+  originalCrystalPrice,
+  userCrystals,
+  disabled,
+  busy,
+  walletConnected,
+  purchased,
+  onBuy,
+}) {
+  const [rewardOpen, setRewardOpen] = useState(false);
+  const items = buildContentItems(product.reward);
+  const ribbon = ribbonLabel(product);
+  const bonusItems = items.filter((i) => i.key === 'vip');
+  const isCrypto = paymentType === 'crypto';
+  const crystalAffordable = !isCrypto ? (userCrystals || 0) >= (crystalPrice || 0) : true;
+
+  const openRewards = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setRewardOpen(true);
+  };
+
+  return (
+    <>
+      {rewardOpen && (
+        <RealShopRewardPopover product={product} onClose={() => setRewardOpen(false)} />
+      )}
+
+      <article className={`shop-row ${busy ? 'shop-row--busy' : ''} ${purchased ? 'shop-row--owned' : ''}`}>
+        <div className="shop-row__icon-col">
+          <button
+            type="button"
+            className="shop-row__icon-box"
+            onClick={openRewards}
+            aria-label={`Награды: ${product.name}`}
+            title="Показать награды"
+          >
+            {ribbon && <span className="shop-row__ribbon">{ribbon}</span>}
+            {rowIcon(product)}
+          </button>
+        </div>
+
+        <div className="shop-row__center">
+          <p className="shop-row__name">{product.name}</p>
+          <div className="shop-row__items">
+            {items.filter((i) => i.key !== 'vip').map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className="shop-row__item"
+                title={item.label || 'Показать награды'}
+                onClick={openRewards}
+                aria-label={item.label || 'Показать награды'}
+              >
+                <span className="shop-row__item-icon">{item.icon}</span>
+                <span className="shop-row__item-qty">{item.qty}</span>
+              </button>
+            ))}
+          </div>
+          {bonusItems.length > 0 && (
+            <div className="shop-row__bonus">
+              {bonusItems.map((item) => (
+                <span key={item.key} className="shop-row__bonus-chip">
+                  {item.icon} +{item.qty}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="shop-row__buy-col">
+          {isCrypto ? (
+            <>
+              {originalPrice != null && originalPrice > price && (
+                <span className="shop-row__price-old">{formatShopPrice(originalPrice, currency)}</span>
+              )}
+              <button
+                type="button"
+                className="shop-row__buy"
+                disabled={disabled || purchased}
+                onClick={onBuy}
+                title={!walletConnected && !purchased ? 'Подключите кошелёк Phantom' : undefined}
+              >
+                <span className="shop-row__buy-icon">{currency === 'USDC' ? '$' : '◎'}</span>
+                <span className="shop-row__buy-val">
+                  {currency === 'USDC'
+                    ? `$${Number(price) % 1 === 0 ? price : Number(price).toFixed(2)}`
+                    : Number(price).toFixed(3)}
+                </span>
+              </button>
+              {!walletConnected && !purchased && (
+                <span className="shop-row__wallet-hint">Phantom</span>
+              )}
+            </>
+          ) : (
+            <>
+              {originalCrystalPrice != null && originalCrystalPrice > crystalPrice && (
+                <span className="shop-row__price-old">{fmt(originalCrystalPrice)} 💎</span>
+              )}
+              <button
+                type="button"
+                className={`shop-row__buy shop-row__buy--crystals ${crystalAffordable ? 'shop-row__buy--affordable' : ''}`}
+                disabled={disabled || purchased || !crystalAffordable}
+                onClick={onBuy}
+                title={!crystalAffordable ? 'Недостаточно алмазов' : undefined}
+              >
+                <ResourceIcon type="crystals" size="sm" />
+                <span className="shop-row__buy-val">{fmt(crystalPrice)}</span>
+              </button>
+            </>
+          )}
+          <p className="shop-row__limit">
+            {product.oneTime
+              ? (purchased ? 'Куплено · 1/1' : 'Лимит · 1 раз')
+              : 'Без лимита'}
+          </p>
+        </div>
+      </article>
+    </>
+  );
+}

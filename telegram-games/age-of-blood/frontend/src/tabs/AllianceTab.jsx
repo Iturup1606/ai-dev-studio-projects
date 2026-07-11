@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TabTitleRow from '../components/TabTitleRow';
+import ResourceIcon from '../components/ResourceIcon';
+import ResourceRewardLine from '../components/ResourceRewardLine';
 import HeroCard from '../components/HeroCard';
 import AllianceOnboarding from '../components/AllianceOnboarding';
 import AllianceChatPanel from '../components/AllianceChatPanel';
@@ -163,7 +165,11 @@ function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
       {!creating ? (
         <button type="button" className="btn btn-gold" onClick={() => setCreating(true)}>
           ➕ {t('alliance.create')}
-          {!canFreeCreate && <span className="alliance-create-cost"> · {createCost}💎</span>}
+          {!canFreeCreate && (
+            <span className="alliance-create-cost">
+              {' · '}{createCost}<ResourceIcon type="crystals" size="xs" />
+            </span>
+          )}
           {canFreeCreate && <span className="alliance-create-cost"> · бесплатно (ур. {freeLevel}+)</span>}
         </button>
       ) : (
@@ -284,10 +290,13 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
       {lastResult && (
         <div className={`guild-attack-result ${lastResult.defeated ? 'guild-attack-win' : ''}`}>
           <p>Урон по боссу: <b>{fmt(lastResult.damageDealt)}</b></p>
-          <p className="guild-attack-reward">+{lastResult.reward.gold} 🪙 +{lastResult.reward.crystals} 💎</p>
+          <p className="guild-attack-reward">
+            <ResourceRewardLine reward={lastResult.reward} fmt={fmt} iconSize="xs" showPlus />
+          </p>
           {lastResult.defeated && (
             <p className="guild-attack-defeat-msg">
-              💥 Босс повержен! Весь альянс: +{lastResult.rewardAll.gold} 🪙
+              Босс повержен! Весь альянс: +{fmt(lastResult.rewardAll.gold)}
+              <ResourceIcon type="gold" size="xs" />
             </p>
           )}
         </div>
@@ -525,8 +534,17 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
       </div>
 
       <h4 className="section-title">🏦 Казна · +{guild.combatBonusPct || 0}% к бою</h4>
-      <p className="cds-hint">
-        🪙 {fmt(guild.treasury?.gold || 0)} · 🪵 {fmt(guild.treasury?.wood || 0)} · 🪨 {fmt(guild.treasury?.stone || 0)} · ⚙️ {fmt(guild.treasury?.iron || 0)}
+      <p className="cds-hint alliance-treasury-balance">
+        <ResourceRewardLine
+          reward={{
+            gold: guild.treasury?.gold || 0,
+            wood: guild.treasury?.wood || 0,
+            stone: guild.treasury?.stone || 0,
+            iron: guild.treasury?.iron || 0,
+          }}
+          fmt={fmt}
+          iconSize="xs"
+        />
       </p>
       <div className="alliance-treasury-donate">
         {['gold', 'wood', 'stone', 'iron'].map((k) => (
@@ -755,7 +773,7 @@ function AllianceMembersPanel({ userId, guild, isMagister, onUpdate, onLeave }) 
             <span className="guild-member-name">{m.roleLabel || m.role} {m.firstName}</span>
             <span className="cds-hint">слава: {fmt(m.gloryDonated)}</span>
           </div>
-          <span className="guild-member-power">⚡ {fmt(m.power)}</span>
+          <span className="guild-member-power"><ResourceIcon type="power" size="xs" /> {fmt(m.power)}</span>
           {isMagister && m.id !== guild.ownerId && (
             <select
               className="alliance-role-select"

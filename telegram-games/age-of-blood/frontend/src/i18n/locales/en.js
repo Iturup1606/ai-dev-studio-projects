@@ -41,7 +41,7 @@ export default {
     kingdom: 'Blood Kingdom · ID {id}',
     vipPrivileges: 'VIP privileges',
     vipMax: 'Maximum VIP',
-    vipUntil: '{spent}/{need} 💎 to VIP {level}',
+    vipUntil: '{spent}/{need} crystals to VIP {level}',
     vipHint: 'Tap — privileges',
     vipShopHint: 'Shop purchases raise VIP',
     wins: 'Wins',

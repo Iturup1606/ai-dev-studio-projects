@@ -22,6 +22,11 @@ export function amuletAsset(id) {
   return assetUrl(`/images/amulets/${id}.webp`);
 }
 
+/** UI misc icons (shop packs, power, crown, territory) */
+export function miscUiAsset(id) {
+  return assetUrl(`/images/ui/misc/icon-${id}.webp`);
+}
+
 /** Castle map building */
 export function buildingAsset(id) {
   return assetUrl(`/images/buildings/${id}.webp`);

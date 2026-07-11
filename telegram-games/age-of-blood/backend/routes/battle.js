@@ -58,10 +58,23 @@ function registerBattleRoutes(app, deps) {
     spawnAllianceChest,
     allianceCombatBonusForUser,
     currentSeasonCombatModifier,
+    consumeCraftBuffBattle,
+    addMaterial,
+    rollBeastLeatherFromBoss,
   } = deps;
   const WAVES_MAX = 10;
   const WAVES_SCALE_PER_WAVE = 0.15;
   const TOWER_BOSS_EVERY = 10;
+
+  function finalizeBattleConsumables(user, { won = false, isBoss = false, bossTier = 'normal' } = {}) {
+    if (consumeCraftBuffBattle) consumeCraftBuffBattle(user);
+    if (!won || !isBoss || !addMaterial || !rollBeastLeatherFromBoss) return null;
+    ensureUserMaterials(user);
+    const qty = rollBeastLeatherFromBoss(bossTier);
+    if (qty <= 0) return null;
+    addMaterial(user, 'beast_leather', qty);
+    return { materialId: 'beast_leather', count: qty, name: 'Кожа зверя' };
+  }
 
   app.get('/api/tower/status/:userId', (req, res) => {
     const user = users[req.params.userId];
@@ -119,7 +132,7 @@ function registerBattleRoutes(app, deps) {
   });
 
   app.post('/api/battle/pve-preview', async (req, res) => {
-    const { userId, worldIdx, stageIdx, floor, waveNum } = req.body;
+    const { userId, worldIdx, stageIdx, floor, waveNum, mode } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
 
@@ -137,6 +150,19 @@ function registerBattleRoutes(app, deps) {
       const selection = validateMapSelection(user, worldIdx, stageIdx);
       if (!selection.ok) return res.status(400).json(selection);
       ctx = selection.value;
+    } else if (mode === 'tower') {
+      const parsedFloor = strictInteger(floor);
+      const towerFloor = user.towerFloor || 0;
+      if (parsedFloor == null || parsedFloor < 1 || parsedFloor > towerFloor + 1) {
+        return res.status(400).json({ error: 'invalid or locked tower floor', code: 'TOWER_FLOOR_INVALID' });
+      }
+      ctx = {
+        type: 'tower',
+        floor: parsedFloor,
+        waveNum,
+        isBoss: parsedFloor % 10 === 0,
+        difficulty: pveDifficulty(user, { floor: parsedFloor }),
+      };
     } else {
       const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
       const parsedFloor = strictInteger(resolvedFloor);
@@ -154,7 +180,7 @@ function registerBattleRoutes(app, deps) {
     const difficulty = ctx.difficulty;
     const avgLevel = avgBattleTeamLevel(user);
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
-    const isNewFloorPreview = ctx.type !== 'map' && ctx.floor === (user.pveTier || 0) + 1;
+    const isNewFloorPreview = ctx.type === 'pve' && ctx.floor === (user.pveTier || 0) + 1;
     const chestPreviewId = isNewFloorPreview ? chestDropForFloor(ctx.floor, ctx.isBoss, true) : null;
 
     const session = await ac.createPveBattleSession(user, {
@@ -253,7 +279,9 @@ function registerBattleRoutes(app, deps) {
       };
     let chestDrop = null;
     let bossChestDrop = null;
+    let materialDrop = null;
     let bloodRubiesDrop = 0;
+    let bossTier = null;
     if (result.winner === 'A') {
       ensureAccountExpertise(user);
       const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
@@ -282,12 +310,18 @@ function registerBattleRoutes(app, deps) {
       }
 
       if (ctx.isBoss) {
-        const bossTier = resolveBossTier({ ...ctx, worldIdx, stageIdx });
+        bossTier = resolveBossTier({ ...ctx, worldIdx, stageIdx });
         bossChestDrop = grantBossChestDrop(user, bossTier);
       }
     } else {
       ac.recordClaim(user, 'battle', battleId, { requestId, won: false });
     }
+
+    materialDrop = finalizeBattleConsumables(user, {
+      won: result.winner === 'A',
+      isBoss: ctx.isBoss,
+      bossTier: bossTier || 'normal',
+    });
 
     appendBattleLog(user, {
       battleId,
@@ -316,6 +350,7 @@ function registerBattleRoutes(app, deps) {
       isNewFloor,
       chestDrop,
       bossChestDrop,
+      materialDrop,
       battleId,
       battleLogHash: hashBattleLog(result),
       combatReport: buildCombatReport(result),
@@ -442,6 +477,8 @@ function registerBattleRoutes(app, deps) {
       isPvp: true,
     };
 
+    finalizeBattleConsumables(user, { won });
+
     saveDataToDisk(userId, oppUser?.id || opponentId);
     res.json({
       result,
@@ -486,7 +523,7 @@ function registerBattleRoutes(app, deps) {
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
     const { team, heroUids } = built;
 
-    const ctx = { floor, isBoss: floor % 10 === 0 };
+    const ctx = { type: 'tower', floor, isBoss: floor % 10 === 0 };
     const difficulty = pveDifficulty(user, ctx);
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
@@ -509,7 +546,9 @@ function registerBattleRoutes(app, deps) {
       crystals: 0,
     };
     let bossChestDrop = null;
+    let materialDrop = null;
     let bloodRubiesDrop = 0;
+    let bossTier = null;
     if (isNewFloor) {
       reward.crystals = ctx.isBoss ? 8 : 2;
       user.towerFloor = floor;
@@ -534,12 +573,18 @@ function registerBattleRoutes(app, deps) {
       ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: true });
       if (ctx.isBoss) {
         ensureUserMaterials(user);
-        const bossTier = floor % 30 === 0 ? 'world' : 'normal';
+        bossTier = floor % 30 === 0 ? 'world' : 'normal';
         bossChestDrop = grantBossChestDrop(user, bossTier);
       }
     } else {
       ac.recordClaim(user, 'battle', battleId, { requestId, tower: true, won: false });
     }
+
+    materialDrop = finalizeBattleConsumables(user, {
+      won: result.winner === 'A',
+      isBoss: ctx.isBoss,
+      bossTier: bossTier || 'normal',
+    });
 
     appendBattleLog(user, {
       battleId,
@@ -567,6 +612,7 @@ function registerBattleRoutes(app, deps) {
       isNewFloor,
       isBoss: ctx.isBoss,
       bossChestDrop,
+      materialDrop,
       battleMeta,
       battleLogHash: hashBattleLog(result),
       combatReport: buildCombatReport(result),
@@ -666,6 +712,7 @@ function registerBattleRoutes(app, deps) {
     }
 
     ac.recordClaim(user, 'battle', battleId, { requestId, waves: true, wavesWon });
+    finalizeBattleConsumables(user, { won: wavesWon > 0 });
     saveDataToDisk(userId);
     res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
   });

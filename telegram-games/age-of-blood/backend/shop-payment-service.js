@@ -1,0 +1,160 @@
+/**
+ * Mainnet payment verification for real shop — USDC + SOL.
+ * Uses REAL_SHOP_RPC_URL (mainnet), never devnet BLOOD RPC.
+ */
+const { Connection, PublicKey } = require('@solana/web3.js');
+const { getAssociatedTokenAddress, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID } = require('@solana/spl-token');
+const { getRealShopConfig } = require('./shop-config');
+const { isValidSolanaAddress } = require('./solana-service');
+const { parseMemoOrderId } = require('./shop-orders');
+
+const MEMO_PROGRAM_ID = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+
+let mainnetConnection = null;
+
+function getMainnetConnection() {
+  const cfg = getRealShopConfig();
+  if (!cfg.rpcUrl) throw new Error('REAL_SHOP_RPC_URL не задан');
+  if (!mainnetConnection || mainnetConnection.rpcEndpoint !== cfg.rpcUrl) {
+    mainnetConnection = new Connection(cfg.rpcUrl, 'confirmed');
+  }
+  return mainnetConnection;
+}
+
+function extractMemos(tx) {
+  const memos = [];
+  const allIxs = [
+    ...(tx.transaction?.message?.instructions || []),
+    ...(tx.meta?.innerInstructions || []).flatMap((inner) => inner.instructions || []),
+  ];
+  for (const ix of allIxs) {
+    const programId = ix.programId?.toString?.() || ix.program;
+    if (programId !== MEMO_PROGRAM_ID.toBase58() && programId !== 'spl-memo') continue;
+    if (ix.parsed?.info?.memo) {
+      memos.push(ix.parsed.info.memo);
+    } else if (ix.data) {
+      try {
+        const raw = typeof ix.data === 'string' ? Buffer.from(ix.data, 'base64') : Buffer.from(ix.data);
+        memos.push(raw.toString('utf8').replace(/\0/g, '').trim());
+      } catch { /* ignore */ }
+    }
+  }
+  return memos;
+}
+
+function collectParsedInstructions(tx) {
+  const out = [...(tx.transaction?.message?.instructions || [])];
+  for (const inner of tx.meta?.innerInstructions || []) {
+    out.push(...(inner.instructions || []));
+  }
+  return out;
+}
+
+async function resolveTreasuryUsdcAta(treasuryAddress, usdcMint) {
+  const mint = new PublicKey(usdcMint);
+  const owner = new PublicKey(treasuryAddress);
+  return getAssociatedTokenAddress(mint, owner, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
+}
+
+/**
+ * Verify mainnet payment for a pending order.
+ */
+async function verifyMainnetPayment(order, txSignature) {
+  if (!order || !txSignature) {
+    return { ok: false, error: 'Invalid verification params' };
+  }
+
+  const cfg = getRealShopConfig();
+  if (order.network !== cfg.network) {
+    return { ok: false, error: 'Неверная сеть заказа' };
+  }
+
+  try {
+    const connection = getMainnetConnection();
+    const tx = await connection.getParsedTransaction(txSignature, {
+      maxSupportedTransactionVersion: 0,
+      commitment: 'confirmed',
+    });
+
+    if (!tx) return { ok: false, error: 'Транзакция не найдена — дождитесь подтверждения Mainnet' };
+    if (tx.meta?.err) return { ok: false, error: 'Транзакция отклонена сетью' };
+
+    const maxAgeMs = cfg.orderTtlMs + 5 * 60 * 1000;
+    const blockTime = tx.blockTime ? tx.blockTime * 1000 : Date.now();
+    if (Date.now() - blockTime > maxAgeMs) {
+      return { ok: false, error: 'Транзакция слишком старая' };
+    }
+
+    const memos = extractMemos(tx);
+    const memoOrderId = memos.map(parseMemoOrderId).find(Boolean);
+    if (memoOrderId !== order.orderId) {
+      return { ok: false, error: 'Memo не содержит orderId заказа' };
+    }
+
+    const instructions = collectParsedInstructions(tx);
+    const expectedRaw = BigInt(order.amountRaw);
+    let payerAddress = null;
+
+    if (order.currency === 'SOL') {
+      const toKey = new PublicKey(order.recipientAddress).toBase58();
+      let matched = 0n;
+      for (const ix of instructions) {
+        if (ix.program !== 'system' || ix.parsed?.type !== 'transfer') continue;
+        const info = ix.parsed?.info;
+        if (!info || info.destination !== toKey) continue;
+        matched += BigInt(info.lamports || 0);
+        payerAddress = payerAddress || info.source;
+      }
+      if (matched !== expectedRaw) {
+        return { ok: false, error: 'Сумма SOL не совпадает с заказом' };
+      }
+    } else if (order.currency === 'USDC') {
+      if (!order.usdcMint || !isValidSolanaAddress(order.usdcMint)) {
+        return { ok: false, error: 'USDC mint не настроен' };
+      }
+      const treasuryAta = (await resolveTreasuryUsdcAta(order.recipientAddress, order.usdcMint)).toBase58();
+      const mintKey = new PublicKey(order.usdcMint).toBase58();
+      let matched = 0n;
+
+      for (const ix of instructions) {
+        if (ix.program !== 'spl-token') continue;
+        const type = ix.parsed?.type;
+        if (type !== 'transfer' && type !== 'transferChecked') continue;
+        const info = ix.parsed?.info;
+        if (!info) continue;
+        if (info.destination !== treasuryAta) continue;
+        if (type === 'transferChecked' && info.mint && info.mint !== mintKey) continue;
+
+        const amt = BigInt(info.amount || info.tokenAmount?.amount || 0);
+        matched += amt;
+        payerAddress = payerAddress || info.authority || info.source;
+      }
+
+      if (matched !== expectedRaw) {
+        return { ok: false, error: 'Сумма USDC не совпадает с заказом' };
+      }
+    } else {
+      return { ok: false, error: 'Неподдерживаемая валюта' };
+    }
+
+    if (!payerAddress) {
+      return { ok: false, error: 'Не удалось определить отправителя' };
+    }
+
+    return {
+      ok: true,
+      payerAddress,
+      txSignature,
+      currency: order.currency,
+      amountRaw: order.amountRaw,
+    };
+  } catch (e) {
+    return { ok: false, error: e.message || 'Не удалось проверить транзакцию' };
+  }
+}
+
+module.exports = {
+  verifyMainnetPayment,
+  getMainnetConnection,
+  resolveTreasuryUsdcAta,
+};

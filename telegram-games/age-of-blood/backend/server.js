@@ -65,7 +65,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods } = require('./pve-monsters');
+const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterBattleImageById, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pickMonsterIdForArt } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -112,6 +112,7 @@ const {
 } = require('./solana-loader');
 const { getSolanaConfig } = require('./solana-config');
 const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
+const { registerRealShopRoutes } = require('./shop-routes');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -162,6 +163,15 @@ const {
   openBossChest,
   addMaterial,
 } = require('./materials');
+const {
+  ensureCraftBuffs,
+  useCraftedItem,
+  consumeCraftBuffBattle,
+  applyCraftedBuffsToTeam,
+  publicCraftBuffs,
+  publicCraftedItemEffects,
+  rollBeastLeatherFromBoss,
+} = require('./crafted-items');
 const {
   migrateMaterialKeys,
   ensureEconomyExtras,
@@ -485,10 +495,12 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       acc: Math.round(base.acc * statMult),
     };
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
-    const monsterId = ctx.useMonsterArt ? pveMonsterId(i, difficulty) : null;
+    const enemyArt = resolvePveEnemyArt(ctx);
+    const monsterId = pickMonsterIdForArt(enemyArt, i, difficulty);
     const monsterSkills = monsterId ? pveMonsterSkills(monsterId) : null;
     const typeMods = monsterId ? getMonsterTypeMods(monsterId) : null;
     const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
+    const heroBattleImage = `/images/heroes/battle-stance/${template.id}.webp`;
     return {
       templateId: template.id,
       name: monsterId ? pveMonsterDisplayName(monsterId) : template.name,
@@ -504,7 +516,10 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       critChanceBonus: typeMods?.critBonus || 0,
       statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
       role: inferRole(stats),
-      image: monsterId ? pveMonsterBattleImage(i, difficulty) : undefined,
+      isBoss: !!ctx.isBoss,
+      image: monsterId
+        ? pveMonsterBattleImageById(monsterId)
+        : heroBattleImage,
       skills: (monsterSkills || template.skills || []).map(s => ({
         ...s,
         level: s.unlockLevel <= skillLvl ? skillLvl : 0,
@@ -540,14 +555,15 @@ function enemyPreviewFromTeam(team) {
 }
 
 function buildPveEnemies(user, ctx, teamAvgLevel) {
-  if (ctx.isBoss && ctx.floor != null) {
+  const enemyArt = resolvePveEnemyArt(ctx);
+  if (enemyArt === 'monsters' && ctx.isBoss && ctx.type === 'pve' && ctx.floor != null) {
     return buildSuperMonsterTeam(ctx.floor, teamAvgLevel);
   }
   const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
   return buildEnemyHeroTeam(user, {
     ...ctx,
     difficulty,
-    useMonsterArt: true,
+    enemyArt,
     forceCount: ctx.isBoss ? 1 : undefined,
   });
 }
@@ -634,6 +650,10 @@ function migratePlayerProfile(u) {
   if (!u.territorySlots) u.territorySlots = { gold: 2, wood: 2, stone: 2, iron: 2 };
   if (!u.heroShards) u.heroShards = {};
   if (u.lifetimeCrystalsPurchased === undefined) u.lifetimeCrystalsPurchased = 0;
+  if (!u.ownedCosmetics) u.ownedCosmetics = [];
+  if (u.founderBadge == null) u.founderBadge = false;
+  if (!u.realShopPurchases) u.realShopPurchases = [];
+  if (!u.battlePass) u.battlePass = {};
   if (u.towerFloor === undefined) u.towerFloor = 0;
   if (u.constructionQueue === undefined) u.constructionQueue = null;
   if (u.researchQueue === undefined) u.researchQueue = null;
@@ -646,6 +666,7 @@ function migratePlayerProfile(u) {
 
   migrateUserBackpack(u);
   ensureUserMaterials(u);
+  ensureCraftBuffs(u);
   if (u.arenaEnergy === undefined) { u.arenaEnergy = 12; u.arenaEnergyUpdatedAt = Date.now(); }
   ensureEconomyExtras(u);
   if (u.territorySlots.iron == null) u.territorySlots.iron = 2;
@@ -1416,6 +1437,17 @@ ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState }
 app.use(authMiddleware);
 app.use(preloadUserMiddleware);
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
+registerRealShopRoutes(app, {
+  users,
+  saveDataToDisk,
+  publicState,
+  antiCheat: ac,
+  getVipProgress,
+  rewardDeps: {
+    addHeroToUser,
+    normalizeEquipment,
+  },
+});
 registerAnalyticsRoutes(app);
 
 registerQuestRoutes(app, {
@@ -1648,6 +1680,8 @@ function publicState(user, { lite = false } = {}) {
     allianceGlory: user.allianceGlory || 0,
     allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),
+    realShopPurchases: user.realShopPurchases || [],
+    craftBuffs: publicCraftBuffs(user),
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
   };
 }
@@ -2512,6 +2546,7 @@ function buildPlayerBattleTeam(user, { isPvp = false } = {}) {
     allianceBonus: allianceCombatBonusForUser(user),
   });
   team = applyEquipmentToTeam(team, user);
+  team = applyCraftedBuffsToTeam(team, user);
   team = applySquadSynergy(team);
   return { ok: true, team, heroUids };
 }
@@ -2537,7 +2572,8 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
     allianceBonus: allianceCombatBonusForUser(user),
   });
   const afterEquipment = applyEquipmentToTeam(afterBuildings, user);
-  const final = applySquadSynergy(afterEquipment);
+  const afterCrafted = applyCraftedBuffsToTeam(afterEquipment, user);
+  const final = applySquadSynergy(afterCrafted);
   const equipped = getEquippedItems(user);
   const kazarmaLvl = user.buildings?.kazarma?.level || 1;
   const arenaLvl = user.buildings?.arena?.level || 1;
@@ -2823,6 +2859,9 @@ registerBattleRoutes(app, {
   awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
   spawnAllianceChest: (guild, reason, rewards) => alliance.spawnAllianceChest(guild, reason, rewards),
   allianceCombatBonusForUser: (u) => allianceCombatBonusForUser(u),
+  consumeCraftBuffBattle,
+  addMaterial,
+  rollBeastLeatherFromBoss,
 });
 
 app.get('/api/craft/config', (_req, res) => {
@@ -2834,6 +2873,7 @@ app.get('/api/craft/config', (_req, res) => {
     reforgeCost: REFORGE_COMMON_COST,
     dustExchangeCost: DUST_EXCHANGE_COST,
     dustExchangeReward: DUST_EXCHANGE_REWARD,
+    craftedItemEffects: publicCraftedItemEffects(),
   });
 });
 
@@ -2912,41 +2952,6 @@ app.get('/api/shop/status/:userId', (req, res) => {
     };
   });
   res.json({ deals, vipDiscount: getVipTier(user).shopDiscount });
-});
-
-app.post('/api/chest/open-boss', (req, res) => {
-  const { userId, chestId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  if (!isBossChestId(chestId)) return res.status(400).json({ error: 'Неизвестный сундук босса' });
-
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
-
-  applyPassiveIncome(user);
-  ensureUserMaterials(user);
-
-  const requestId = req.securityContext?.requestId;
-  const openClaimId = `boss_chest_open_${requestId}_${chestId}`;
-  const dup = ac.assertNotClaimed(user, 'boss_chest_open', openClaimId);
-  if (!dup.ok) return res.status(400).json(dup);
-
-  const result = openBossChest(user, chestId);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-
-  ac.recordClaim(user, 'boss_chest_open', openClaimId, { requestId, chestId });
-  questProgress(user, 'chestsOpened', 1);
-  ac.runAntiAbuseChecks(user, 'reward', req, { chestId, type: 'boss_chest' });
-  saveDataToDisk();
-
-  const chestDef = publicCraftConfig().bossChests[chestId];
-  res.json({
-    chestId,
-    chestName: chestDef?.name || chestId,
-    drops: result.drops,
-    materials: { ...(user.materials || {}) },
-    user: publicState(user),
-  });
 });
 
 function executeMaterialCraft(user, recipeId) {
@@ -3032,6 +3037,23 @@ app.post('/api/craft/material', (req, res) => {
   applyPassiveIncome(user);
   const result = executeMaterialCraft(user, recipeId);
   if (!result.ok) return res.status(result.status).json({ error: result.error });
+
+  saveDataToDisk();
+  res.json({ ...result, user: publicState(user) });
+});
+
+app.post('/api/crafted/use', (req, res) => {
+  const { userId, itemId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+
+  applyPassiveIncome(user);
+  ensureCraftBuffs(user);
+  const result = useCraftedItem(user, itemId);
+  if (!result.ok) return res.status(400).json({ error: result.error });
 
   saveDataToDisk();
   res.json({ ...result, user: publicState(user) });
@@ -4151,7 +4173,7 @@ const SHOP_CATALOG = {
 
 app.post('/api/shop/buy-crystals', (req, res) => {
   res.status(403).json({
-    error: 'Покупка кристаллов за золото отключена. Основной путь — токены и ограниченные награды.',
+    error: 'Покупка алмазов за золото отключена. Используйте Real Shop (USDC/SOL Mainnet) в магазине.',
     code: 'CRYSTALS_GOLD_DISABLED',
   });
 });

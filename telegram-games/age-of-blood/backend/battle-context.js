@@ -61,6 +61,25 @@ function resolveBattleContextFromSession(session, request = {}) {
     };
   }
 
+  if (session.type === 'tower') {
+    const floor = strictInteger(session.floor);
+    if (floor == null || floor < 1) {
+      return { ok: false, error: 'invalid tower battle session', code: 'BATTLE_SESSION_CONTEXT_INVALID' };
+    }
+    if (request.floor != null && request.floor !== floor) {
+      return { ok: false, error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' };
+    }
+    return {
+      ok: true,
+      value: {
+        type: 'tower',
+        floor,
+        isBoss: !!session.isBoss,
+        difficulty: session.difficulty ?? floor,
+      },
+    };
+  }
+
   const floor = strictInteger(session.floor);
   if (floor == null || floor < 1) {
     return { ok: false, error: 'invalid floor battle session', code: 'BATTLE_SESSION_CONTEXT_INVALID' };

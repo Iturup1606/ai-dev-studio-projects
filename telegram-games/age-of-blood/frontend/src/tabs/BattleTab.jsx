@@ -784,7 +784,7 @@ export function TowerTab({
       setFloorPreview(null);
       return;
     }
-    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
+    api('/api/battle/pve-preview', { userId, floor: selectedFloor, mode: 'tower' })
       .then(setFloorPreview)
       .catch(() => setFloorPreview(null));
   }, [userId, selectedFloor, towerResult]);
@@ -816,7 +816,7 @@ export function TowerTab({
     if (fightBusy || towerRetryBusy) return;
     setTowerRetryBusy(true);
     try {
-      const preview = await api('/api/battle/pve-preview', { userId, floor: selectedFloor });
+      const preview = await api('/api/battle/pve-preview', { userId, floor: selectedFloor, mode: 'tower' });
       setFloorPreview(preview);
       onClearFightError?.();
       onFight(selectedFloor, focusTarget, preview.battleId);

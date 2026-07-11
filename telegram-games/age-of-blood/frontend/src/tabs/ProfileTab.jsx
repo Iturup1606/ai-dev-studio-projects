@@ -7,6 +7,7 @@ import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
+import ResourceIcon from '../components/ResourceIcon';
 import SkillIcon from '../components/SkillIcon';
 import EquipSprite from '../components/EquipSprite';
 import GameButton from '../components/GameButton';
@@ -379,7 +380,10 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
         <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.wood} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.wood)}</b></div>
         <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.stone} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.stone)}</b></div>
         <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.crystals} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.crystals)}</b></div>
-        <div className="profile-rok-res profile-rok-res--ruby"><span className="profile-rok-res__ruby-icon" aria-hidden>💎</span><b>{fmt(bloodRubies || 0)}</b></div>
+        <div className="profile-rok-res profile-rok-res--ruby">
+          <ResourceIcon type="bloodRubies" size="md" className="profile-rok-res__icon" />
+          <b>{fmt(bloodRubies || 0)}</b>
+        </div>
       </div>
 
       <div className="profile-language-picker">
