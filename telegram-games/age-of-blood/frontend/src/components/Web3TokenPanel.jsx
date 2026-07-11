@@ -270,7 +270,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                         type="button"
                         className="web3-panel__btn web3-panel__btn--claim"
                         disabled={busy || !r.claimable}
-                        onClick={() => handleClaim(r.id)}
+                        onClick={() => handleClaim(r.id, r.claimContext || {})}
                       >
                         {(r.once || r.perSeason) && r.claimedCount > 0 ? 'Получено' : 'Claim'}
                       </button>

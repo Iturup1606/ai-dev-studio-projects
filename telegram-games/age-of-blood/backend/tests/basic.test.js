@@ -9,7 +9,7 @@ const path = require('node:path');
 const { validateTelegramInitData } = require('../auth/telegram');
 const { signSession, verifySession } = require('../auth/session');
 const { buildClaimIdempotencyKey, verifyRewardEvent, defaultMapProgress } = require('../token-events');
-const { recordSuccessfulClaim, ensureSolanaUser } = require('../token-economy');
+const { recordSuccessfulClaim, ensureSolanaUser, publicTokenRewards, pendingRewardContext } = require('../token-economy');
 
 describe('telegram initData validation', () => {
   it('rejects empty initData', () => {
@@ -385,6 +385,20 @@ describe('token economy', () => {
     const a = buildClaimIdempotencyKey('season_daily_login', user, {});
     const b = buildClaimIdempotencyKey('season_daily_login', user, {});
     assert.equal(a, b);
+  });
+
+  it('exposes verified event context for claim buttons', () => {
+    const user = {
+      id: 'u1',
+      seasonId: 's1',
+      solana: { walletAddress: 'addr', walletVerifiedAt: Date.now(), tokenEvents: {} },
+      towerFloor: 10,
+    };
+    user.solana.tokenEvents['pvp_win:battle_1'] = { eventType: 'pvp_win', eventId: 'battle_1', at: Date.now() };
+    assert.deepEqual(pendingRewardContext(user, 'pvp_win_bonus'), { battleId: 'battle_1' });
+    const reward = publicTokenRewards(user).find((item) => item.id === 'pvp_win_bonus');
+    assert.equal(reward.claimable, true);
+    assert.deepEqual(reward.claimContext, { battleId: 'battle_1' });
   });
 });
 

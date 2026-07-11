@@ -20,6 +20,7 @@ const {
   evaluateClaimEligibility,
   recordSuccessfulClaim,
   publicSolanaState,
+  pendingRewardContext,
 } = require('./token-economy');
 const { buildClaimIdempotencyKey, verifyRewardEvent, commitRewardEvent } = require('./token-events');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
@@ -356,7 +357,12 @@ function registerSolanaRoutes(app, deps) {
       return res.status(400).json({ error: eligibility.error });
     }
 
-    const eventContext = { battleId, floor, bossAttackId };
+    const eventContext = {
+      ...(pendingRewardContext(user, rewardId) || {}),
+      ...(battleId ? { battleId } : {}),
+      ...(floor != null ? { floor } : {}),
+      ...(bossAttackId ? { bossAttackId } : {}),
+    };
     const eventCheck = verifyRewardEvent(user, rewardId, eventContext);
     if (!eventCheck.ok) {
       return res.status(400).json({ error: eventCheck.error });

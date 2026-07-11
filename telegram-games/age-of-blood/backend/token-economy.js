@@ -274,19 +274,53 @@ function recordSuccessfulClaim(user, rewardId, amount, txSignature) {
   return historyEntry;
 }
 
+function pendingRewardContext(user, rewardId) {
+  const events = user.solana?.tokenEvents || {};
+  const unused = Object.values(events)
+    .filter((event) => !event.used)
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+
+  if (rewardId === 'pvp_win_bonus') {
+    const event = unused.find((item) => item.eventType === 'pvp_win');
+    return event ? { battleId: event.eventId } : null;
+  }
+  if (rewardId === 'guild_boss_contribution') {
+    const event = unused.find((item) => item.eventType === 'guild_boss');
+    return event ? { bossAttackId: event.eventId } : null;
+  }
+  if (rewardId === 'rare_achievement_first_boss') {
+    const event = unused.find((item) => item.eventType === 'pve_boss_win');
+    return event ? { battleId: event.eventId } : null;
+  }
+  if (rewardId === 'tower_floor_milestone') {
+    const claimed = user.solana?.claimedTowerMilestones || {};
+    const event = unused.find((item) => item.eventType === 'tower_milestone' && item.floor % 10 === 0 && !claimed[item.floor]);
+    if (event) return { floor: event.floor };
+    const floor = Number(user.towerFloor || 0);
+    if (floor >= 10 && floor % 10 === 0 && !claimed[floor]) return { floor };
+  }
+  return null;
+}
+
 function publicTokenRewards(user) {
   return TOKEN_REWARD_CATALOG.map((def) => {
     const eligibility = evaluateClaimEligibility(user, def.id);
     const sol = ensureSolanaUser(user);
     const claimed = sol.claimedRewards[def.id];
+    const claimContext = pendingRewardContext(user, def.id);
+    const needsEvent = ['pvp_win_bonus', 'tower_floor_milestone', 'guild_boss_contribution', 'rare_achievement_first_boss'].includes(def.id);
+    const claimable = eligibility.ok && (!needsEvent || !!claimContext);
     return {
       id: def.id,
       title: def.title,
       description: def.description,
       amount: def.amount,
       category: def.category,
-      claimable: eligibility.ok,
-      reason: eligibility.ok ? null : eligibility.error,
+      claimable,
+      reason: eligibility.ok
+        ? (claimable ? null : 'Сначала выполните игровое событие для этой награды')
+        : eligibility.error,
+      claimContext: claimable ? claimContext : null,
       claimedCount: claimed?.count || 0,
       once: !!def.once,
       perSeason: !!def.perSeason,
@@ -325,4 +359,5 @@ module.exports = {
   publicSolanaState,
   publicTokenRewards,
   getRewardDef,
+  pendingRewardContext,
 };
