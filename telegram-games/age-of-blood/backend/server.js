@@ -65,11 +65,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-<<<<<<< HEAD
 const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterBattleImageById, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pickMonsterIdForArt } = require('./pve-monsters');
-=======
-const { PVE_MONSTER_STANCES, pveMonsterStanceImage, pveMonsterBattleImage, monsterBattleImageForId, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, MONSTER_BASE_STATS } = require('./pve-monsters');
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -488,17 +484,9 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       acc: Math.round(base.acc * statMult),
     };
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
-<<<<<<< HEAD
-    const enemyArt = resolvePveEnemyArt(ctx);
-    const monsterId = pickMonsterIdForArt(enemyArt, i, difficulty);
-    const monsterSkills = monsterId ? pveMonsterSkills(monsterId) : null;
-    const typeMods = monsterId ? getMonsterTypeMods(monsterId) : null;
-=======
     const monsterSkills = pveMonsterSkills(monsterId);
     const typeMods = getMonsterTypeMods(monsterId);
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
     const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
-    const heroBattleImage = `/images/heroes/battle-stance/${template.id}.webp`;
     return {
       templateId: monsterId,
       monsterId,
@@ -515,18 +503,10 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       damageMult: (typeMods?.damageMult || 1),
       critChanceBonus: typeMods?.critBonus || 0,
       statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
-<<<<<<< HEAD
-      role: inferRole(stats),
-      isBoss: !!ctx.isBoss,
-      image: monsterId
-        ? pveMonsterBattleImageById(monsterId)
-        : heroBattleImage,
-      skills: (monsterSkills || template.skills || []).map(s => ({
-=======
       role: base.role || inferRole(stats),
-      image: monsterBattleImageForId(monsterId),
+      isBoss: !!ctx.isBoss,
+      image: pveMonsterBattleImageById(monsterId),
       skills: monsterSkills.map(s => ({
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
         ...s,
         level: s.unlockLevel <= skillLvl ? skillLvl : 0,
       })),

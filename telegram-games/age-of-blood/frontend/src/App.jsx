@@ -3330,6 +3330,9 @@ function App() {
             heroDust={user.heroDust || 0}
             craftBuffs={user.craftBuffs || []}
           />
+        </CastleRoomShell>
+      );
+    } else if (castleSubView === 'upgrades') {
       content = (
         <CastleRoomShell titleImg={TAB_ICONS.upgrades} title="Улучшения" bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpId="tabs.upgrades">
           <p className="castle-room__hint">Качай здания — каждое даёт постоянный бонус.</p>

@@ -103,11 +103,6 @@ function directMonsterBattleSprite(unit, meta) {
 }
 
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
-<<<<<<< HEAD
-  const meta = enemyMeta?.find((e) => e.name === unit.name);
-  if (meta?.image && isBattleArtUrl(meta.image)) return meta.image;
-  if (unit.image && isBattleArtUrl(unit.image)) return unit.image;
-=======
   const meta = enemyMeta?.find((e) => (
     (unit.monsterId && e.monsterId === unit.monsterId)
     || (unit.templateId && e.templateId === unit.templateId)
@@ -120,16 +115,12 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     if (isBattleArtUrl(meta?.image)) return meta.image;
     return '/images/heroes/placeholder.png';
   }
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   if (unit.templateId) {
     const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
     if (stance && stance !== '/images/heroes/placeholder.png') return stance;
   }
-<<<<<<< HEAD
-=======
   if (isBattleArtUrl(unit.image)) return unit.image;
   if (isBattleArtUrl(meta?.image)) return meta.image;
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
 }
 

@@ -253,7 +253,6 @@ const MONSTER_DEFS = {
   ] },
 };
 
-<<<<<<< HEAD
 const PVE_MONSTER_STANCES = Object.keys(MONSTER_DEFS);
 
 /** Нежить для режима «Карта». */
@@ -261,12 +260,6 @@ const UNDEAD_MONSTER_IDS = [
   'skeleton', 'zombie', 'wraith', 'ghost', 'bone_scorpion', 'blood_beast',
 ];
 
-=======
-const PVE_MONSTER_STANCES = [
-  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
-  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
-];
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
 const MONSTER_PNG_ART = new Set([
   'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
   'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
@@ -360,16 +353,7 @@ function pveMonsterStanceImage(index, difficulty = 0) {
   return `/images/monsters/${folder}/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
 
-<<<<<<< HEAD
 function pveMonsterBattleImageById(id) {
-=======
-function pveMonsterBattleImage(index, difficulty = 0) {
-  const id = pveMonsterId(index, difficulty);
-  return monsterBattleImageForId(id);
-}
-
-function monsterBattleImageForId(id) {
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
   return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_ART_VER}`;
 }
@@ -398,10 +382,6 @@ module.exports = {
   pveMonsterSkills,
   pveMonsterStanceImage,
   pveMonsterBattleImage,
-<<<<<<< HEAD
   pveMonsterBattleImageById,
-=======
-  monsterBattleImageForId,
->>>>>>> a7ca32dcc95cf5cc3c12abf7725355e3c8028b06
   bossStanceImage,
 };
