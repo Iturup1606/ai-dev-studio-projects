@@ -874,7 +874,13 @@ async function preloadUserMiddleware(req, res, next) {
 
   try {
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-    if (mutating && storage.useKv) {
+    // Battle previews write their short-lived session directly to KV. They do
+    // not change player progress, so a profile lock here only makes repeated
+    // preview requests collide with each other.
+    const isBattlePreview = path === '/api/battle/pve-preview'
+      || path === '/api/battle/waves-preview'
+      || path.startsWith('/api/battle/pvp-preview');
+    if (mutating && storage.useKv && !isBattlePreview) {
       const lockToken = require('crypto').randomUUID();
       const lock = await storage.acquireUserLock(uid, lockToken);
       if (!lock.ok) {

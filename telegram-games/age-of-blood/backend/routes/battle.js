@@ -192,8 +192,6 @@ function registerBattleRoutes(app, deps) {
       isBoss: ctx.isBoss,
       difficulty,
     });
-    saveDataToDisk();
-
     res.json({
       battleId: session.battleId,
       battleExpiresAt: session.expiresAt,
@@ -604,7 +602,6 @@ function registerBattleRoutes(app, deps) {
       enemies: enemyPreviewFromTeam(enemies),
     };
 
-    saveDataToDisk(userId);
     res.json({
       result,
       reward,
@@ -633,7 +630,6 @@ function registerBattleRoutes(app, deps) {
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
 
     const session = await ac.createPveBattleSession(user, { type: 'waves' });
-    saveDataToDisk(userId);
     res.json({
       battleId: session.battleId,
       battleExpiresAt: session.expiresAt,
