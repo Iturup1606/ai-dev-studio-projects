@@ -358,6 +358,7 @@ export default function BattleTab({
   const [pvePreview, setPvePreview] = useState(null);
   const [pvePreviewError, setPvePreviewError] = useState('');
   const [pvePreviewRetry, setPvePreviewRetry] = useState(0);
+  const [pvePreviewBusy, setPvePreviewBusy] = useState(false);
   const [pvpPreview, setPvpPreview] = useState(null);
   const passedFloor = pveTier || 0;
   const maxUnlocked = passedFloor + 1;
@@ -377,13 +378,33 @@ export default function BattleTab({
     if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
     setPvePreview(null);
     setPvePreviewError('');
+    setPvePreviewBusy(true);
     api('/api/battle/pve-preview', { userId, floor: selectedFloor })
       .then((preview) => setPvePreview(preview))
       .catch((error) => {
         setPvePreview(null);
         setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
-      });
+      })
+      .finally(() => setPvePreviewBusy(false));
   }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry]);
+
+  async function startPveBattle() {
+    if (!selectedFloor || pvePreviewBusy || fightBusy) return;
+    let preview = pvePreview;
+    try {
+      if (!preview?.battleId || preview.floor !== selectedFloor) {
+        setPvePreviewBusy(true);
+        setPvePreviewError('');
+        preview = await api('/api/battle/pve-preview', { userId, floor: selectedFloor });
+        setPvePreview(preview);
+      }
+      await onPve(focusTarget, selectedFloor, preview.battleId);
+    } catch (error) {
+      setPvePreviewError(error?.message || 'Не удалось начать бой. Попробуйте ещё раз.');
+    } finally {
+      setPvePreviewBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
@@ -405,7 +426,7 @@ export default function BattleTab({
 
   const enemyPreview = pvePreview?.enemies || [];
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-  const pveFightDisabled = selected.length === 0 || selectedFloor > maxUnlocked || !pvePreview?.battleId;
+  const pveFightDisabled = selected.length === 0 || selectedFloor > maxUnlocked;
   const pveFightHint = pveFightDisabled
     ? pveFightDisabledReason({
       selectedCount: selected.length,
@@ -534,10 +555,10 @@ export default function BattleTab({
                       <GameButton
                         type="button"
                         className="btn btn-gold"
-                        disabled={pveFightDisabled}
-                        loading={fightBusy}
+                        disabled={pveFightDisabled || pvePreviewBusy}
+                        loading={fightBusy || pvePreviewBusy}
                         debounceMs={800}
-                        onClick={() => onPve(focusTarget, selectedFloor, pvePreview.battleId)}
+                        onClick={startPveBattle}
                       >
                         {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
                       </GameButton>
@@ -829,7 +850,7 @@ export function TowerTab({
   }
 
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-  const towerFightDisabled = !selectedHeroes.length || !floorPreview?.battleId;
+  const towerFightDisabled = !selectedHeroes.length || selectedFloor > maxUnlocked;
   const towerFightHint = towerFightDisabled
     ? towerFightDisabledReason({
       selectedCount: selectedHeroes.length,
@@ -978,7 +999,7 @@ export function TowerTab({
                   disabled={towerFightDisabled || !!fightError}
                   loading={fightBusy}
                   debounceMs={800}
-                  onClick={() => onFight(selectedFloor, focusTarget, floorPreview.battleId)}
+                  onClick={retryTowerBattle}
                 >
                   ⚔️ Сразиться
                 </GameButton>
