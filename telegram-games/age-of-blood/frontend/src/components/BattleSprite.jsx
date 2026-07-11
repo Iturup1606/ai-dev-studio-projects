@@ -29,13 +29,11 @@ export default function BattleSprite({
       draggable={false}
       onError={(e) => {
         const img = e.target;
-        if (img.dataset.fallback === '2') return;
-        if (img.dataset.fallback === '1') {
-          img.dataset.fallback = '2';
-          img.src = '/images/heroes/placeholder.png';
+        if (img.dataset.fallback === '2') {
+          img.style.display = 'none';
           return;
         }
-        img.dataset.fallback = '1';
+        img.dataset.fallback = '2';
         if (src?.includes('.webp')) {
           const png = src.replace('.webp', '.png').replace(/\?v=[^&]+/, '');
           if (png !== src) {
@@ -43,8 +41,12 @@ export default function BattleSprite({
             return;
           }
         }
-        img.dataset.fallback = '2';
-        img.src = '/images/heroes/placeholder.png';
+        if (!isMonster) {
+          img.src = '/images/heroes/placeholder.png';
+          img.dataset.fallback = '1';
+          return;
+        }
+        img.style.display = 'none';
       }}
     />
   );

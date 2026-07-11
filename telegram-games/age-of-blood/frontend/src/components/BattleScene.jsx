@@ -89,6 +89,19 @@ function portraitForName(name, heroesCatalog, heroAssets) {
   return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
+const MONSTER_BATTLE_ART_VERSION = '5';
+const MONSTER_PNG_IDS = new Set([
+  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+]);
+
+function directMonsterBattleSprite(unit, meta) {
+  const id = unit?.monsterId || meta?.monsterId || unit?.templateId || meta?.templateId;
+  if (!id) return null;
+  const ext = MONSTER_PNG_IDS.has(id) ? 'png' : 'webp';
+  return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_BATTLE_ART_VERSION}`;
+}
+
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
   const meta = enemyMeta?.find((e) => (
     (unit.monsterId && e.monsterId === unit.monsterId)
@@ -96,6 +109,8 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     || e.name === unit.name
   ));
   if (unit.unitType === 'monster' || unit.monsterId) {
+    const direct = directMonsterBattleSprite(unit, meta);
+    if (direct) return direct;
     if (isBattleArtUrl(unit.image)) return unit.image;
     if (isBattleArtUrl(meta?.image)) return meta.image;
     return '/images/heroes/placeholder.png';
