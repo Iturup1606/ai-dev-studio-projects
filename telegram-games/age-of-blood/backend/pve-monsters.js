@@ -253,7 +253,11 @@ const MONSTER_DEFS = {
   ] },
 };
 
-const PVE_MONSTER_STANCES = Object.keys(MONSTER_DEFS);
+// Only monsters with complete combat stats may enter the server-authoritative PvE pool.
+const PVE_MONSTER_STANCES = [
+  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+];
 
 /** Нежить для режима «Карта». */
 const UNDEAD_MONSTER_IDS = [

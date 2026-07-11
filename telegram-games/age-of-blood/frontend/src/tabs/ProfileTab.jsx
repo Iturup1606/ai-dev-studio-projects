@@ -102,7 +102,7 @@ export function RankChestsSection({ userId, power, onClaimed }) {
       const data = await api('/api/rank/claim', { userId, tierId });
       setMsg(`✅ Получен ${data.tier.name}!`);
       setTimeout(() => setMsg(''), 2000);
-      onClaimed(data.tier);
+      onClaimed(data);
       load();
     } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2000); }
   }

@@ -2751,8 +2751,9 @@ function App() {
     const res = user.resources || {};
     return {
       ...res,
-      gold: (res.gold || 0) + localBonus.gold,
-      crystals: (res.crystals || 0) + localBonus.crystals,
+      // Spendable resources must always come from the server profile.
+      gold: res.gold || 0,
+      crystals: res.crystals || 0,
       goldCap: user.goldCap || 0,
     };
   }, [user, localBonus.gold, localBonus.crystals]);
@@ -3527,7 +3528,7 @@ function App() {
         wins={winsDisplay}
         losses={lossesDisplay}
         referralCount={user.referralCount || 0}
-        onLocalReward={(tier) => setLocalBonus(b => ({ gold: b.gold + tier.gold, crystals: b.crystals + tier.crystals }))}
+        onLocalReward={(data) => data?.user && setUser(data.user)}
         onUserUpdate={setUser}
         onAvatarChanged={bumpAvatarRevision}
         vip={user.vip}

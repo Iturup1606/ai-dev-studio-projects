@@ -17,8 +17,8 @@ export default function ShopTab({
   const vipDiscount = vip?.shopDiscount || 0;
 
   const displayRes = {
-    gold: (resources.gold || 0) + (localBonus.gold || 0),
-    crystals: (resources.crystals || 0) + (localBonus.crystals || 0),
+    gold: resources.gold || 0,
+    crystals: resources.crystals || 0,
   };
 
   return (
