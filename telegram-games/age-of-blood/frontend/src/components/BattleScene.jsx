@@ -89,11 +89,28 @@ function portraitForName(name, heroesCatalog, heroAssets) {
   return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
-const MONSTER_BATTLE_ART_VERSION = '6';
+const MONSTER_BATTLE_ART_VERSION = '8';
 const MONSTER_PNG_IDS = new Set([
   'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
   'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
 ]);
+
+/* Арт этих монстров нарисован мордой ВЛЕВО — на стороне врагов зеркалить их нельзя,
+   иначе стоят спиной к героям. Герои и право-смотрящие монстры флипаются как раньше. */
+const MONSTER_ART_FACES_LEFT = new Set([
+  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
+  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+  'skeleton', 'ghost',
+  // Босс карты — фронтальный портрет, без зеркала
+  'undead-pirate-captain',
+]);
+
+function unitFlipForSide(side, img) {
+  if (side !== 'B') return false;
+  const m = /\/monsters\/battle-stance\/([a-z0-9_-]+)\./i.exec(img || '');
+  if (m && MONSTER_ART_FACES_LEFT.has(m[1])) return false;
+  return true;
+}
 
 function directMonsterBattleSprite(unit, meta) {
   const id = unit?.monsterId || meta?.monsterId || unit?.templateId || meta?.templateId;
@@ -108,7 +125,7 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     || (unit.templateId && e.templateId === unit.templateId)
     || e.name === unit.name
   ));
-  if (unit.unitType === 'monster' || unit.monsterId) {
+  if (unit.unitType === 'monster' || unit.monsterId || meta?.unitType === 'monster' || meta?.monsterId) {
     const direct = directMonsterBattleSprite(unit, meta);
     if (direct) return direct;
     if (isBattleArtUrl(unit.image)) return unit.image;
@@ -272,17 +289,26 @@ function BattleUnit({
 const TEAM_SLOTS = 3;
 
 function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enemyMeta) {
-  return Array.from({ length: TEAM_SLOTS }, (_, slotIndex) => {
-    const h = team[slotIndex];
+  // «Смыкание рядов»: живые юниты занимают компактные, центрированные слоты,
+  // чтобы после гибели соседей строй не рвался и атаки шли по оставшимся, а не в пустоту.
+  const units = (team || []).slice(0, TEAM_SLOTS);
+  const living = units.filter((h) => (hpMap[h.name] ?? h.maxHp) > 0);
+  const startSlot = Math.floor((TEAM_SLOTS - living.length) / 2);
+  const slotByName = {};
+  living.forEach((h, i) => { slotByName[h.name] = startSlot + i; });
+
+  return Array.from({ length: TEAM_SLOTS }, (_, renderIndex) => {
+    const h = living.find((u) => slotByName[u.name] === renderIndex);
     if (!h) {
       return (
         <div
-          key={`${side}-empty-${slotIndex}`}
-          className={`battle-unit-slot battle-unit-slot--${slotIndex} battle-unit-slot--empty`}
+          key={`${side}-empty-${renderIndex}`}
+          className={`battle-unit-slot battle-unit-slot--${renderIndex} battle-unit-slot--empty`}
           aria-hidden
         />
       );
     }
+    const slotIndex = renderIndex;
     const curHp = hpMap[h.name] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
@@ -306,7 +332,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         isHit={ctx.hit?.side === side && ctx.hit.name === h.name}
         isHealing={ctx.healing?.side === side && ctx.healing.name === h.name}
         damages={ctx.damagesFor(side, h.name)}
-        flipSprite={side === 'B'}
+        flipSprite={unitFlipForSide(side, img)}
         roleScale={roleScale}
         isBossUnit={!!h.isBoss}
         groundFx={ctx.groundFxFor(side, h.name)}
@@ -398,6 +424,22 @@ export default function BattleScene({
   const lastRoundRef = useRef(1);
   const lastAreaFxRef = useRef('');
   const arenaRef = useRef(null);
+  const arenaMeasureRef = useRef(null);
+
+  // --dash-x: дистанция рывка ближника до врага (ширина арены минус колонки и спрайты)
+  useEffect(() => {
+    const el = arenaMeasureRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const applyDash = () => {
+      const w = el.clientWidth || 0;
+      const dash = Math.max(72, Math.round(w * 0.56));
+      el.style.setProperty('--dash-x', `${dash}px`);
+    };
+    applyDash();
+    const ro = new ResizeObserver(applyDash);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const audioCtxRef = useRef(null);
   const sfxGainRef = useRef(null);
   const sfxBusFilterRef = useRef(null);
@@ -755,6 +797,18 @@ export default function BattleScene({
       const offensive = isOffensiveEntry(entry);
       const isSkillAction = !!(entry.skillName && entry.skillName !== 'Доп. удар');
       const isBasicAttack = offensive && !isSkillAction;
+
+      const fx = resolveEntryFx(entry);
+      const fxType = fx.groundFx;
+      const heroClass = heroClassForAttacker(
+        entry.attacker,
+        battleResult.teamAResult,
+        battleResult.teamBResult,
+        heroesCatalog,
+      );
+      const vfx = resolveBattleVfx(entry, heroClass);
+      // Ближники (и монстры) без live-снаряда добегают до врага; дальники стреляют с места.
+      const isMeleeBasic = isBasicAttack && !vfx.live;
       if (offensive || entry.kind === 'heal') {
         setHpPulseKeys((prev) => ({ ...prev, [targetKey]: Date.now() }));
         schedule(() => {
@@ -770,11 +824,11 @@ export default function BattleScene({
         const atkKind = entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack');
         setActive({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, kind: atkKind });
         setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'windup' });
-        setApproachMotion(isBasicAttack ? { side: attackerIsA ? 'A' : 'B', name: entry.attacker } : { side: null, name: null });
+        setApproachMotion(isMeleeBasic ? { side: attackerIsA ? 'A' : 'B', name: entry.attacker } : { side: null, name: null });
         schedule(() => setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'strike' }), 90 / playbackSpeed);
         schedule(() => setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'recover' }), 190 / playbackSpeed);
         schedule(() => setAttackPhase({ side: null, name: null, phase: null }), 320 / playbackSpeed);
-        if (isBasicAttack) schedule(() => setApproachMotion({ side: null, name: null }), 300 / playbackSpeed);
+        if (isMeleeBasic) schedule(() => setApproachMotion({ side: null, name: null }), 640 / playbackSpeed);
         setHit({ side: targetSide, name: entry.target });
         setHealing(null);
         const prevCombo = comboRef.current;
@@ -822,19 +876,10 @@ export default function BattleScene({
         schedule(() => setSkillFlash(null), 700 / playbackSpeed);
       }
 
-      const fx = resolveEntryFx(entry);
-      const fxType = fx.groundFx;
-      const heroClass = heroClassForAttacker(
-        entry.attacker,
-        battleResult.teamAResult,
-        battleResult.teamBResult,
-        heroesCatalog,
-      );
-      const vfx = resolveBattleVfx(entry, heroClass);
       const projDuration = projectileDuration(vfx, playbackSpeed);
       const impactDelay = vfx.live ? projDuration : 0;
 
-      if (isSkillAction && vfx.live && fxQuality !== 'low') {
+      if (offensive && vfx.live && fxQuality !== 'low') {
         setProjectile({
           type: vfx.projectile || fxType,
           weapon: vfx.weapon,
@@ -1195,7 +1240,7 @@ export default function BattleScene({
                   src={bgSrc}
                   alt=""
                   decoding="async"
-                  fetchPriority="high"
+                  fetchpriority="high"
                   style={{
                     objectPosition: arenaLayoutStyle(bgPack.slug)['--arena-bg-pos'] || `center ${BATTLE_BG_GROUND_LINE[bgPack.slug] || '42%'}`,
                   }}
@@ -1209,7 +1254,7 @@ export default function BattleScene({
             <div className={`battle-arena__ground battle-arena__ground--3d battle-arena__ground--${bgTheme === 'blood-arena' ? 'blood' : bgTheme}`} />
           </div>
 
-          <div className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`} data-bg-slug={bgPack.slug}>
+          <div ref={arenaMeasureRef} className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`} data-bg-slug={bgPack.slug}>
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
             <div className="battle-round-badge battle-round-badge--compact">

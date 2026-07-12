@@ -1,7 +1,7 @@
 /**
  * Preregister validation tests — run: node --test backend/tests/preregister.test.js
  */
-const { describe, it } = require('node:test');
+const { describe, it, mock, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
@@ -9,6 +9,12 @@ const {
   normalizeEmail,
   normalizeTelegram,
   formatAdminEmail,
+  formatUserEmail,
+  generateInviteCode,
+  ensureInviteCode,
+  maskEmailForLog,
+  sendPreregEmails,
+  getPreregEnv,
   checkIpRateLimit,
 } = require('../preregister');
 
@@ -72,17 +78,113 @@ describe('preregister validatePreregisterInput', () => {
   });
 });
 
+describe('preregister invite code', () => {
+  it('generates AOB prefix code', () => {
+    const code = generateInviteCode();
+    assert.match(code, /^AOB-[A-F0-9]{8}$/);
+  });
+
+  it('ensureInviteCode adds code when missing', () => {
+    const entry = { id: 'prereg_test' };
+    const code = ensureInviteCode(entry);
+    assert.match(code, /^AOB-/);
+    assert.equal(entry.inviteCode, code);
+  });
+});
+
+describe('preregister user email', () => {
+  it('formats user email with invite and game link', () => {
+    const { subject, text } = formatUserEmail(
+      { inviteCode: 'AOB-ABCDEF01' },
+      'https://ageofblood.net'
+    );
+    assert.match(subject, /Age of Blood/);
+    assert.match(text, /AOB-ABCDEF01/);
+    assert.match(text, /https:\/\/ageofblood.net/);
+  });
+});
+
 describe('preregister admin email', () => {
-  it('formats email body', () => {
+  it('formats email body with invite code', () => {
     const { subject, text } = formatAdminEmail({
+      id: 'prereg_1',
+      inviteCode: 'AOB-12345678',
       email: 'user@example.com',
       telegram: '@player',
       language: 'ru',
+      source: 'age-of-blood-landing',
       createdAt: '2026-07-10T12:00:00.000Z',
     });
     assert.match(subject, /бета-тест/);
     assert.match(text, /user@example.com/);
     assert.match(text, /@player/);
+    assert.match(text, /AOB-12345678/);
+  });
+});
+
+describe('preregister env masking', () => {
+  it('masks admin email for logs', () => {
+    assert.equal(maskEmailForLog('fortuna280613@gmail.com'), 'fo***13@gmail.com');
+  });
+
+  it('reads PREREG_ADMIN_EMAIL from env', () => {
+    const prev = process.env.PREREG_ADMIN_EMAIL;
+    process.env.PREREG_ADMIN_EMAIL = 'fortuna280613@gmail.com';
+    assert.equal(getPreregEnv().adminEmail, 'fortuna280613@gmail.com');
+    if (prev === undefined) delete process.env.PREREG_ADMIN_EMAIL;
+    else process.env.PREREG_ADMIN_EMAIL = prev;
+  });
+});
+
+describe('preregister sendPreregEmails', () => {
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  it('sends two separate Resend requests for user and admin', async () => {
+    const prevKey = process.env.RESEND_API_KEY;
+    const prevFrom = process.env.PREREG_FROM_EMAIL;
+    const prevAdmin = process.env.PREREG_ADMIN_EMAIL;
+    process.env.RESEND_API_KEY = 're_test_key';
+    process.env.PREREG_FROM_EMAIL = 'Age of Blood <noreply@mail.ageofblood.net>';
+    process.env.PREREG_ADMIN_EMAIL = 'fortuna280613@gmail.com';
+
+    const calls = [];
+    mock.method(global, 'fetch', async (url, opts) => {
+      calls.push({ url, body: JSON.parse(opts.body) });
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ id: `email_${calls.length}` }),
+      };
+    });
+
+    const entry = {
+      id: 'prereg_test',
+      email: 'player@example.com',
+      inviteCode: 'AOB-TEST1234',
+      language: 'ru',
+      source: 'age-of-blood-landing',
+      createdAt: new Date().toISOString(),
+    };
+
+    const result = await sendPreregEmails(entry);
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].body.to[0], 'player@example.com');
+    assert.equal(calls[1].body.to[0], 'fortuna280613@gmail.com');
+    assert.notEqual(calls[0].body.to[0], calls[1].body.to[0]);
+    assert.equal(result.userEmailSent, true);
+    assert.equal(result.adminEmailSent, true);
+    assert.equal(result.userEmailId, 'email_1');
+    assert.equal(result.adminEmailId, 'email_2');
+
+    if (prevKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevKey;
+    if (prevFrom === undefined) delete process.env.PREREG_FROM_EMAIL;
+    else process.env.PREREG_FROM_EMAIL = prevFrom;
+    if (prevAdmin === undefined) delete process.env.PREREG_ADMIN_EMAIL;
+    else process.env.PREREG_ADMIN_EMAIL = prevAdmin;
   });
 });
 

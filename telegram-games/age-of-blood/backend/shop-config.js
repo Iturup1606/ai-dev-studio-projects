@@ -3,26 +3,34 @@
  * Completely separate from BLOOD devnet token config (solana-config.js).
  */
 const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const { validateTreasuryAddress, shortenSolanaAddress } = require('./shop-treasury');
 
 function getRealShopConfig() {
   const enabled = process.env.REAL_SHOP_ENABLED === '1';
-  const network = 'mainnet-beta';
+  const network = (process.env.REAL_SHOP_NETWORK || 'mainnet-beta').trim() || 'mainnet-beta';
   const rpcUrl = (process.env.REAL_SHOP_RPC_URL || process.env.SOLANA_MAINNET_RPC_URL || '').trim();
-  const treasuryAddress = (process.env.REAL_SHOP_TREASURY_ADDRESS || '').trim();
+  const treasuryRaw = (process.env.REAL_SHOP_TREASURY_ADDRESS || '').trim();
+  const treasuryCheck = validateTreasuryAddress(treasuryRaw);
+  const treasuryAddress = treasuryCheck.ok ? treasuryCheck.address : '';
   const usdcMint = (process.env.REAL_SHOP_USDC_MINT || MAINNET_USDC_MINT).trim();
   const usdcDecimals = parseInt(process.env.REAL_SHOP_USDC_DECIMALS || '6', 10);
   const solEnabled = process.env.REAL_SHOP_SOL_ENABLED !== '0';
   const usdcEnabled = process.env.REAL_SHOP_USDC_ENABLED !== '0';
+  const dryRun = process.env.REAL_SHOP_DRY_RUN === '1';
   const orderTtlMs = parseInt(process.env.REAL_SHOP_ORDER_TTL_MS || String(30 * 60 * 1000), 10);
 
-  const paymentsReady = enabled && !!rpcUrl && !!treasuryAddress && (solEnabled || usdcEnabled);
+  const paymentsReady = enabled && !!rpcUrl && treasuryCheck.ok && (solEnabled || usdcEnabled);
 
   return {
     enabled,
     paymentsReady,
+    dryRun,
     network,
     rpcUrl,
     treasuryAddress,
+    treasuryValid: treasuryCheck.ok,
+    treasuryError: treasuryCheck.ok ? null : treasuryCheck.error,
+    treasuryAddressShort: treasuryAddress ? shortenSolanaAddress(treasuryAddress) : null,
     usdcMint,
     usdcDecimals: Number.isFinite(usdcDecimals) ? usdcDecimals : 6,
     solEnabled,
@@ -38,8 +46,10 @@ function publicRealShopConfig() {
   return {
     enabled: cfg.enabled,
     paymentsReady: cfg.paymentsReady,
+    dryRun: cfg.dryRun,
     network: cfg.network,
     treasuryAddress: cfg.paymentsReady ? cfg.treasuryAddress : null,
+    treasuryAddressShort: cfg.treasuryAddressShort,
     usdcMint: cfg.usdcEnabled ? cfg.usdcMint : null,
     usdcDecimals: cfg.usdcDecimals,
     currencies: [
@@ -47,7 +57,9 @@ function publicRealShopConfig() {
       ...(cfg.solEnabled ? ['SOL'] : []),
     ],
     rpcUrl: cfg.paymentsReady ? cfg.rpcUrl : null,
-    note: 'BLOOD — только Devnet. Реальные покупки — USDC/SOL на Mainnet.',
+    note: cfg.dryRun
+      ? 'DRY RUN: реальные списания отключены. BLOOD — только Devnet.'
+      : 'BLOOD — только Devnet. Реальные покупки — USDC/SOL на Mainnet.',
   };
 }
 

@@ -5,6 +5,7 @@
 // ============================================================
 require('./load-env').loadLocalEnv();
 require('./env-guard').assertProductionEnv();
+require('./env-guard').warnRealShopConfig();
 
 const express = require('express');
 const cors    = require('cors');
@@ -44,6 +45,7 @@ const { computeUserPower, heroPower: calcHeroPower } = require('./hero-power');
 const {
   EXPERTISE_STATS,
   EXPERTISE_MAX_PER_STAT,
+  EXPERTISE_FLAT_PER_POINT,
   expertiseCostFor,
   scaleExpertiseCost,
   expertiseResetCrystalCost,
@@ -65,7 +67,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterBattleImageById, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pickMonsterIdForArt } = require('./pve-monsters');
+const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterBattleImageById, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pickMonsterIdForArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -85,6 +87,7 @@ const {
   getBackpackGrid,
 } = require('./backpack');
 const {
+  ECON_SCALE,
   BUILDINGS_META,
   researchCost,
   upgradeCost,
@@ -123,7 +126,19 @@ const {
   getSeasonTier,
   formatSeasonCountdown,
   currentSeasonInfo,
+  claimSeasonTier,
+  applySeasonTierClaim,
 } = require('./pvp-season');
+const {
+  ensureSeasonPassUser,
+  publicSeasonPass,
+  seasonPassSummary,
+  canClaimSeasonPass,
+  markSeasonPassClaimed,
+  pendingSeasonPassClaims,
+  passPrice,
+  seasonPassInfo,
+} = require('./season-pass');
 const {
   DEFAULT_LORD_AVATAR,
   effectiveLordAvatarId,
@@ -151,7 +166,7 @@ const {
 } = require('./token-events');
 const { parseTerritorySlotKey } = require('./validation/schemas');
 const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES } = require('./craft-config');
-const GAME_CONFIG_VERSION = 'cfg-v2';
+const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
   ensureUserMaterials,
   canPayMaterials,
@@ -423,9 +438,7 @@ function pveDifficulty(user, ctx = {}) {
 
 function enemyCountForDifficulty(d, ctx = {}) {
   if (ctx.forceCount != null) return ctx.forceCount;
-  if (ctx.isBoss) return 3;
-  if (d <= 1) return 1;
-  if (d <= 10) return 2;
+  // Всегда 3 врага, начиная с 1 этажа (в т.ч. боссовые этажи собираются из 3 юнитов).
   return 3;
 }
 
@@ -455,10 +468,17 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   const count = enemyCountForDifficulty(difficulty, ctx);
   const used = new Set();
   const monsterIds = [];
+  const pool = pveEnemyPool(ctx.enemyArt);
 
-  for (let i = 0; i < count; i++) {
+  // Форс-моб в центр (напр. босс-капитан Карты на 10-м этаже).
+  if (ctx.forceMonsterId && MONSTER_BASE_STATS[ctx.forceMonsterId]) {
+    monsterIds.push(ctx.forceMonsterId);
+    used.add(ctx.forceMonsterId);
+  }
+
+  for (let i = monsterIds.length; i < count; i++) {
     const seed = difficulty * 17 + i * 31 + (Number(ctx.floor) || 0) * 7 + (Number(ctx.worldIdx) || 0) * 13;
-    const candidates = PVE_MONSTER_STANCES.filter((id) => !used.has(id));
+    const candidates = pool.filter((id) => !used.has(id));
     if (!candidates.length) break;
       // если редкость выбрана, но все уже заняты — берём любую доступную из пула
     const id = candidates[Math.abs(seed) % candidates.length];
@@ -514,6 +534,78 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   });
 }
 
+/** Допустимые редкости вражеских героев Башни по этажу (до легендарных, без мификов). */
+function towerHeroRarities(floor) {
+  const f = Number(floor) || 1;
+  if (f < 5) return ['common'];
+  if (f < 10) return ['common', 'uncommon'];
+  if (f < 15) return ['uncommon', 'rare'];
+  if (f < 22) return ['rare', 'epic'];
+  if (f < 30) return ['epic'];
+  return ['epic', 'legendary'];
+}
+
+/** Команда вражеских ГЕРОЕВ для Башни (вместо монстров) — редкость растёт с этажом. */
+function buildTowerHeroTeam(user, ctx = {}) {
+  const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
+  const count = ctx.forceCount ?? enemyCountForDifficulty(difficulty, ctx);
+  const floor = Number(ctx.floor) || 1;
+  const rarities = towerHeroRarities(floor);
+  const bossRarity = rarities[rarities.length - 1];
+  let pool = HERO_TEMPLATES.filter((t) => t.rarity !== 'mythic' && rarities.includes(t.rarity));
+  if (!pool.length) pool = HERO_TEMPLATES.filter((t) => t.rarity !== 'mythic');
+
+  const level = Math.max(1, Math.floor(2 + difficulty * 0.55));
+  const powerMult = 1 + difficulty * 0.042;
+  const bossMult = ctx.isBoss ? 1.4 : 1;
+
+  const used = new Set();
+  const chosen = [];
+  for (let i = 0; i < count; i += 1) {
+    let candidatePool = pool;
+    if (i === 0 && ctx.isBoss) {
+      const bossPool = HERO_TEMPLATES.filter((t) => t.rarity === bossRarity && !used.has(t.id));
+      if (bossPool.length) candidatePool = bossPool;
+    }
+    const src = candidatePool.filter((t) => !used.has(t.id));
+    const finalSrc = src.length ? src : pool.filter((t) => !used.has(t.id));
+    if (!finalSrc.length) break;
+    const seed = Math.abs(difficulty * 17 + i * 31 + floor * 7);
+    const tpl = finalSrc[seed % finalSrc.length];
+    chosen.push(tpl);
+    used.add(tpl.id);
+  }
+
+  return chosen.map((tpl, i) => {
+    const lvl = level + i;
+    const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult;
+    const dmgMult = 1 + difficulty * 0.02;
+    const b = tpl.base || { str: 10, int: 6, sta: 12, agi: 9, acc: 10 };
+    const stats = {
+      str: Math.round(b.str * statMult * dmgMult),
+      int: Math.round(b.int * statMult * dmgMult),
+      sta: Math.round(b.sta * statMult),
+      agi: Math.round(b.agi * statMult),
+      acc: Math.round(b.acc * statMult),
+    };
+    const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
+    return {
+      templateId: tpl.id,
+      unitType: 'hero',
+      name: tpl.name,
+      element: tpl.element || 'neutral',
+      rarity: tpl.rarity,
+      level: lvl,
+      stats,
+      maxHp: Math.round(stats.sta * 40 + 600),
+      role: inferRole(stats),
+      isBoss: !!ctx.isBoss && i === 0,
+      image: tpl.battleSide || tpl.portrait || `/images/heroes/battle-stance/${tpl.id}.webp`,
+      skills: (tpl.skills || []).map((s) => ({ ...s, level: s.unlockLevel <= skillLvl ? skillLvl : 0 })),
+    };
+  });
+}
+
 function battleBackgroundTheme(ctx = {}) {
   if (ctx.isPvp) return 'pvp-castle';
   if (ctx.worldIdx === 0) return 'forest';
@@ -539,21 +631,66 @@ function enemyPreviewFromTeam(team) {
     level: e.level,
     image: e.image || null,
     isBoss: !!e.isBoss,
+    featured: !!e.featured,
   }));
+}
+
+/** Ранг редкости для выбора «главного» врага (кто встаёт в центр и на картинку). */
+const ENEMY_RARITY_RANK = { common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5, mythic: 6 };
+
+/**
+ * Ставит «главного» врага (босс → иначе самый редкий/сильный) в центральный слот
+ * строя и помечает его featured:true. Остальные враги расходятся по бокам.
+ * renderTeamSlots на фронте кладёт враг[i] в слот i, где слот 1 из 3 — центр.
+ */
+function centerFeaturedEnemy(team) {
+  if (!Array.isArray(team) || !team.length) return team;
+  const score = (e) => (ENEMY_RARITY_RANK[e.rarity] || 0) * 1e9
+    + (e.level || 0) * 1e5 + (e.maxHp || 0);
+  let best = team[0];
+  for (const e of team) {
+    const better = (!!e.isBoss && !best.isBoss)
+      || (!!e.isBoss === !!best.isBoss && score(e) > score(best));
+    if (better) best = e;
+  }
+  const others = team.filter((e) => e !== best);
+  const mid = Math.floor(team.length / 2);
+  const ordered = [];
+  let oi = 0;
+  for (let i = 0; i < team.length; i++) {
+    ordered.push(i === mid ? best : others[oi++]);
+  }
+  ordered.forEach((e) => { e.featured = (e === best); });
+  return ordered;
 }
 
 function buildPveEnemies(user, ctx, teamAvgLevel) {
   const enemyArt = resolvePveEnemyArt(ctx);
-  if (enemyArt === 'monsters' && ctx.isBoss && ctx.type === 'pve' && ctx.floor != null) {
-    return buildSuperMonsterTeam(ctx.floor, teamAvgLevel);
-  }
   const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
-  return buildEnemyHeroTeam(user, {
-    ...ctx,
-    difficulty,
-    enemyArt,
-    forceCount: ctx.isBoss ? 1 : undefined,
-  });
+
+  // Боссовый этаж: 1 босс (в центре) + 2 обычных миньона по бокам.
+  if (ctx.isBoss) {
+    let boss;
+    let minions;
+    if (enemyArt === 'heroes') {
+      boss = buildTowerHeroTeam(user, { ...ctx, difficulty, forceCount: 1 });
+      minions = buildTowerHeroTeam(user, { ...ctx, difficulty, isBoss: false, forceCount: 2 });
+    } else {
+      boss = (enemyArt === 'monsters' && ctx.type === 'pve' && ctx.floor != null)
+        ? buildSuperMonsterTeam(ctx.floor, teamAvgLevel)
+        : buildEnemyHeroTeam(user, {
+          ...ctx, difficulty, enemyArt, forceCount: 1,
+          forceMonsterId: enemyArt === 'undead' ? MAP_UNDEAD_BOSS : undefined,
+        });
+      minions = buildEnemyHeroTeam(user, { ...ctx, difficulty, enemyArt, isBoss: false, forceCount: 2 });
+    }
+    return centerFeaturedEnemy([...boss, ...minions]);
+  }
+
+  if (enemyArt === 'heroes') {
+    return centerFeaturedEnemy(buildTowerHeroTeam(user, { ...ctx, difficulty }));
+  }
+  return centerFeaturedEnemy(buildEnemyHeroTeam(user, { ...ctx, difficulty, enemyArt }));
 }
 
 const TIER_POOLS = { 6:[], 5:[], 4:[], 3:[], 2:[] };
@@ -611,7 +748,17 @@ function rollHero(forceMin4 = false, forceTier = null, forceRarity = null) {
 }
 
 const SKILL_NAMES  = ['Удар клинка','Боевой клич','Защитная стойка','Разрушительный шторм'];
-const SKILL_UNLOCK = [1, 10, 25, 40];
+// Слоты 1 и 2 открыты с самого начала (2 навыка сразу), 3-й и 4-й — по уровню.
+const SKILL_UNLOCK = [1, 1, 25, 40];
+
+/** Пересинхронизирует unlockLevel навыков героя с текущей лестницей (открывает 2-й навык у старых героев). */
+function normalizeHeroSkills(hero) {
+  if (!hero || !Array.isArray(hero.skills)) return;
+  for (const s of hero.skills) {
+    const idx = (s.slot || 1) - 1;
+    if (idx >= 0 && idx < SKILL_UNLOCK.length) s.unlockLevel = SKILL_UNLOCK[idx];
+  }
+}
 
 // ============================================================
 //  ХРАНИЛИЩЕ  (объект в памяти + автосохранение)
@@ -700,7 +847,7 @@ function migratePlayerProfile(u) {
     console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
     u.heroes = cleaned;
   }
-  (u.heroes || []).forEach((h) => ensureHeroStatLevels(h));
+  (u.heroes || []).forEach((h) => { ensureHeroStatLevels(h); normalizeHeroSkills(h); });
   if ((u.heroes?.length || 0) > (u._heroesPeakCount || 0)) {
     u._heroesPeakCount = u.heroes.length;
   }
@@ -1041,11 +1188,12 @@ function calcIncome(buildings, user = null) {
   const investBonus = user ? castleInvestmentBonus(user) : 0;
   const bonus = (1 + researchBonus + vipBonus + investBonus) * resourceBoost * talentGain;
   const ironBase = (0.3 + buildings.kuznitsa.level * 0.15) * (1 + metallurgyBonus);
+  // ×ECON_SCALE: доход растёт вместе с ценами, соотношение «время на покупку» неизменно.
   return {
-    gold:     (2 + buildings.kazarma.level * 0.5 + buildings.akademiya.level * 0.3) * bonus,
-    wood:     (1.5 + buildings.kuznitsa.level * 0.4) * bonus,
-    stone:    (1 + buildings.sokrovischnitsa.level * 0.3) * bonus,
-    iron:     ironBase * bonus,
+    gold:     (2 + buildings.kazarma.level * 0.5 + buildings.akademiya.level * 0.3) * bonus * ECON_SCALE,
+    wood:     (1.5 + buildings.kuznitsa.level * 0.4) * bonus * ECON_SCALE,
+    stone:    (1 + buildings.sokrovischnitsa.level * 0.3) * bonus * ECON_SCALE,
+    iron:     ironBase * bonus * ECON_SCALE,
     crystals: 0,
   };
 }
@@ -1053,19 +1201,19 @@ function calcIncome(buildings, user = null) {
 // Кап золота растёт с сокровищницей: ур.1 = 15K, ур.5 = 55K, ур.10 = 105K —
 // хватает на ~1.5 часа оффлайна на старте и на большие покупки позже
 function goldCapFor(user) {
-  return 5000 + user.buildings.sokrovischnitsa.level * 10000;
+  return (5000 + user.buildings.sokrovischnitsa.level * 10000) * ECON_SCALE;
 }
 
 function woodCapFor(user) {
-  return 8000 + user.buildings.kuznitsa.level * 15000;
+  return (8000 + user.buildings.kuznitsa.level * 15000) * ECON_SCALE;
 }
 
 function stoneCapFor(user) {
-  return 6000 + user.buildings.sokrovischnitsa.level * 12000;
+  return (6000 + user.buildings.sokrovischnitsa.level * 12000) * ECON_SCALE;
 }
 
 function ironCapFor(user) {
-  return 4000 + user.buildings.kuznitsa.level * 8000;
+  return (4000 + user.buildings.kuznitsa.level * 8000) * ECON_SCALE;
 }
 
 const territoryHelpers = () => ({
@@ -1158,10 +1306,12 @@ function baseStatsAtLevel(hero) {
   const mult = (1 + (hero.level-1)*0.06) * (1 + (hero.stars-1)*0.12) * tierCombatMult(hero);
   const b = hero.base;
   const exp = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
+  // Экспертиза — ФИКСИРОВАННАЯ прибавка (+EXPERTISE_FLAT_PER_POINT за очко), не проценты.
+  const F = EXPERTISE_FLAT_PER_POINT;
   const base = {
-    str:Math.round(b.str*mult*(1+exp.str*0.03)), int:Math.round(b.int*mult*(1+exp.int*0.03)),
-    sta:Math.round(b.sta*mult*(1+exp.sta*0.03)), agi:Math.round(b.agi*mult*(1+exp.agi*0.03)),
-    acc:Math.round(b.acc*mult*(1+exp.acc*0.03)),
+    str:Math.round(b.str*mult) + (exp.str||0)*F, int:Math.round(b.int*mult) + (exp.int||0)*F,
+    sta:Math.round(b.sta*mult) + (exp.sta||0)*F, agi:Math.round(b.agi*mult) + (exp.agi||0)*F,
+    acc:Math.round(b.acc*mult) + (exp.acc||0)*F,
   };
   ensureHeroStatLevels(hero);
   return applyStatLevelsToStats(base, hero.statLevels);
@@ -1322,7 +1472,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
   users[userId] = {
     id: userId,
     firstName: profile.first_name || 'Герой',
-    resources: { gold:1200, wood:600, stone:450, crystals:80, iron:0, summonCards:0 },
+    resources: { gold:1200 * ECON_SCALE, wood:600 * ECON_SCALE, stone:450 * ECON_SCALE, crystals:80, iron:0, summonCards:0 },
     buildings: newBuildings(),
     heroes: [],
     createdAt: Date.now(),
@@ -1395,7 +1545,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     users[userId].referredBy = refBy;
     users[refBy].referralCount = (users[refBy].referralCount || 0) + 1;
     users[refBy].resources.crystals += 50;
-    users[refBy].resources.gold     += 300;
+    users[refBy].resources.gold     += 300 * ECON_SCALE;
     checkReferralMilestones(users[refBy], (reward) => {
       if (reward.gold) users[refBy].resources.gold += reward.gold;
       if (reward.crystals) users[refBy].resources.crystals += reward.crystals;
@@ -1571,12 +1721,35 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     hp,
     combatProfile,
     statLevels: { ...h.statLevels },
+    progression: heroProgressionCosts(h, user),
   };
   if (!lite) {
     row.mythicTrait = HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null;
     row.statUpgrades = publicStatLevels(h);
   }
   return row;
+}
+
+/** Стоимость прокачки уровня и навыков — с теми же скидками, что и в эндпоинтах. */
+function heroProgressionCosts(h, user) {
+  const trainingDiscount = getResearchEffect(user, 'training');
+  const levelUpCost = h.level >= 50
+    ? null
+    : Math.round(heroLevelUpCost(h.level) * (1 - trainingDiscount));
+
+  const labLevel = user.buildings?.laboratoriya?.level || 1;
+  const labDiscount = Math.min(0.6, labLevel * 0.04);
+  const skillCosts = {};
+  (h.skills || []).forEach((s) => {
+    const opts = skillUpgradeCostOptions(s.level || 0);
+    skillCosts[s.slot] = {
+      crystals: Math.round(opts.crystals * (1 - labDiscount)),
+      gold: opts.gold != null ? Math.round(opts.gold * (1 - labDiscount)) : null,
+      unlockLevel: s.unlockLevel,
+      locked: h.level < s.unlockLevel,
+    };
+  });
+  return { levelUpCost, skillCosts, labDiscountPct: Math.round(labDiscount * 100) };
 }
 
 function publicState(user, { lite = false } = {}) {
@@ -1670,11 +1843,15 @@ function publicState(user, { lite = false } = {}) {
     solana: publicSolanaState(user),
     arenaRating: user.arenaRating ?? 1000,
     season: publicSeasonState(user),
+    seasonPass: seasonPassSummary(user),
     bloodRubies: user.bloodRubies || 0,
     allianceGlory: user.allianceGlory || 0,
     allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),
     realShopPurchases: user.realShopPurchases || [],
+    ownedCosmetics: user.ownedCosmetics || [],
+    founderBadge: !!user.founderBadge,
+    battlePass: user.battlePass || {},
     craftBuffs: publicCraftBuffs(user),
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
   };
@@ -1866,9 +2043,20 @@ app.get('/api/game-config', (req, res) => {
   res.json({
     version: GAME_CONFIG_VERSION,
     equipmentCatalog: CRAFT_RECIPES.map(enrichRecipe),
-    craftConfig: publicCraftConfig(),
+    craftConfig: enrichedCraftConfig(),
   });
 });
+
+/** publicCraftConfig + эффект/бои на рецептах-расходниках (чтобы игрок видел, что даёт крафт). */
+function enrichedCraftConfig() {
+  const cfg = publicCraftConfig();
+  const effects = publicCraftedItemEffects();
+  cfg.recipes = (cfg.recipes || []).map((r) => {
+    const fx = r.outputType === 'crafted' ? effects[r.outputId] : null;
+    return fx ? { ...r, effectDesc: fx.description, battles: fx.battles } : r;
+  });
+  return cfg;
+}
 
 app.get('/api/economy/telemetry/:userId', async (req, res) => {
   const user = req.gameUser || await findUser(req.params.userId);
@@ -2056,6 +2244,24 @@ app.post('/api/profile/locale', (req, res) => {
 const SUMMON_PITY_MAX = 30;
 const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
 
+// Золотой алтарь: та же лестница common/uncommon/rare (55/27/15), но верхний тир — эпик 3% вместо тир5+6 (легенда/мифик недоступны).
+const GOLD_SUMMON_COST = { single: 50000, multi: 500000 };
+const GOLD_SUMMON_RATES = [
+  { rarity: 'epic', chance: 3 },
+  { tier: 4, chance: 15 },
+  { tier: 3, chance: 27 },
+  { tier: 2, chance: 55 },
+];
+
+function rollGoldHero() {
+  let roll = Math.random() * 100, acc = 0;
+  for (const t of GOLD_SUMMON_RATES) {
+    acc += t.chance;
+    if (roll <= acc) return t.rarity ? pickFromRarityPool(t.rarity) : pickFromTierPool(t.tier);
+  }
+  return pickFromTierPool(2);
+}
+
 app.post('/api/summon', (req, res) => {
   const { userId, count } = req.body;
   const user = users[userId];
@@ -2107,6 +2313,31 @@ app.post('/api/summon', (req, res) => {
   questProgress(user, 'summons', n);
   saveDataToDisk();
   res.json({ user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 });
+});
+
+app.post('/api/summon/gold', (req, res) => {
+  const { userId, count } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  applyPassiveIncome(user);
+
+  const n = count === 10 ? 10 : 1;
+  const cost = n === 10 ? GOLD_SUMMON_COST.multi : GOLD_SUMMON_COST.single;
+  const charge = ac.chargeResources(user, { gold: cost }, {
+    actionType: 'summon_gold_pay',
+    requestId: req.securityContext?.requestId,
+    meta: { count: n },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
+
+  const pulls = [];
+  for (let i = 0; i < n; i += 1) {
+    pulls.push(addHeroToUser(user, rollGoldHero()));
+  }
+
+  questProgress(user, 'summons', n);
+  saveDataToDisk();
+  res.json({ user: publicState(user), pulls, paidWith: 'gold' });
 });
 
 app.get('/api/equipment/catalog', (_req, res) => {
@@ -2660,22 +2891,22 @@ function rollChestRewards(user, chestId) {
   const rewards = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
 
   if (chestId === 'wood') {
-    rewards.gold = Math.round((rand(280, 520) + tier * 45) * tierBand);
-    rewards.wood = Math.round((rand(100, 180) + tier * 20) * tierBand);
-    rewards.stone = Math.round((rand(80, 140) + tier * 15) * tierBand);
+    rewards.gold = Math.round((rand(280, 520) + tier * 45) * tierBand) * ECON_SCALE;
+    rewards.wood = Math.round((rand(100, 180) + tier * 20) * tierBand) * ECON_SCALE;
+    rewards.stone = Math.round((rand(80, 140) + tier * 15) * tierBand) * ECON_SCALE;
     rewards.heroDust = rand(4, 10);
     if (Math.random() < 0.18) rewards.crystals = rand(3, 8);
   } else if (chestId === 'iron') {
-    rewards.gold = Math.round((rand(820, 1450) + tier * 115) * tierBand);
-    rewards.wood = Math.round((rand(260, 420) + tier * 45) * tierBand);
-    rewards.stone = Math.round((rand(220, 340) + tier * 38) * tierBand);
+    rewards.gold = Math.round((rand(820, 1450) + tier * 115) * tierBand) * ECON_SCALE;
+    rewards.wood = Math.round((rand(260, 420) + tier * 45) * tierBand) * ECON_SCALE;
+    rewards.stone = Math.round((rand(220, 340) + tier * 38) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(8, 18);
     rewards.heroDust = rand(12, 25);
     if (Math.random() < 0.3) rewards.summonCards = 1;
   } else if (chestId === 'gold') {
-    rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand);
-    rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand);
-    rewards.stone = Math.round((rand(520, 880) + tier * 85) * tierBand);
+    rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand) * ECON_SCALE;
+    rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand) * ECON_SCALE;
+    rewards.stone = Math.round((rand(520, 880) + tier * 85) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(20, 45);
     rewards.heroDust = rand(30, 55);
     rewards.summonCards = rand(1, 2);
@@ -2861,7 +3092,7 @@ registerBattleRoutes(app, {
 
 app.get('/api/craft/config', (_req, res) => {
   res.json({
-    ...publicCraftConfig(),
+    ...enrichedCraftConfig(),
     converters: RESOURCE_MATERIAL_CONVERTERS,
     sellPrices: MATERIAL_SELL_GOLD,
     sellRatio: MATERIAL_SELL_RATIO,
@@ -3372,7 +3603,7 @@ app.post('/api/guild/boss/attack', (req, res) => {
     defeated = true;
     boss.defeatedCount += 1;
     // награда всем участникам гильдии пропорционально факту участия (плюс базовая доля)
-    rewardAll = { gold: 300 + boss.level * 100, crystals: 6 + boss.level * 2 };
+    rewardAll = { gold: (300 + boss.level * 100) * ECON_SCALE, crystals: 6 + boss.level * 2 };
     guild.members.forEach(uid => {
       const m = users[uid];
       if (!m) return;
@@ -3385,7 +3616,7 @@ app.post('/api/guild/boss/attack', (req, res) => {
     guild.boss = newRaidBoss(boss.level + 1);
   }
 
-  const reward = { gold: Math.round(actualDmg / 8), crystals: capRewardCrystals(user, Math.round(actualDmg / 300), 'guild') };
+  const reward = { gold: Math.round(actualDmg / 8) * ECON_SCALE, crystals: capRewardCrystals(user, Math.round(actualDmg / 300), 'guild') };
   user.resources.gold     += reward.gold;
   user.resources.crystals += reward.crystals;
 
@@ -3444,7 +3675,7 @@ app.get('/api/pvp/leaderboard', (req, res) => {
 });
 
 app.post('/api/pvp/season/claim', (req, res) => {
-  const { userId, tierId } = req.body;
+  const { userId, tierId, track = 'free' } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
 
@@ -3452,33 +3683,165 @@ app.post('/api/pvp/season/claim', (req, res) => {
   if (!lock.ok) return res.status(403).json(lock);
   ensurePvpSeasonUser(user);
 
-  const tier = getSeasonTier(tierId);
-  if (!tier) return res.status(400).json({ error: 'Неизвестный тир сезона' });
+  const normalizedTrack = ['free', 'premium', 'elite'].includes(track) ? track : 'free';
+  const result = claimSeasonTier(user, tierId, normalizedTrack);
+  if (!result.ok) return res.status(result.status || 400).json({ error: result.error });
 
-  const points = user.seasonPoints || 0;
-  if (points < tier.minPoints) {
-    return res.status(400).json({ error: 'Тир ещё не достигнут' });
-  }
-  if ((user.seasonRewardsClaimed || []).includes(tierId)) {
-    return res.status(400).json({ error: 'Награда уже получена' });
-  }
-
-  const claimId = `season_${user.seasonId}_${tierId}`;
-  const dup = ac.assertNotClaimed(user, 'season_tier', claimId);
+  const dup = ac.assertNotClaimed(user, 'season_tier', result.claimId);
   if (!dup.ok) return res.status(400).json(dup);
 
-  user.seasonRewardsClaimed.push(tierId);
+  applySeasonTierClaim(user, tierId, normalizedTrack);
   const requestId = req.securityContext?.requestId;
-  ac.applyResourceChange(user, tier.reward, {
+  ac.applyResourceChange(user, result.reward, {
     actionType: 'season_tier_claim',
     requestId,
-    meta: { tierId, seasonId: user.seasonId, claimId },
+    meta: { tierId, seasonId: user.seasonId, claimId: result.claimId, track: normalizedTrack },
   });
-  ac.recordClaim(user, 'season_tier', claimId, { requestId, tierId });
-  ac.runAntiAbuseChecks(user, 'reward', req, { tierId });
+  ac.recordClaim(user, 'season_tier', result.claimId, { requestId, tierId, track: normalizedTrack });
+  ac.runAntiAbuseChecks(user, 'reward', req, { tierId, track: normalizedTrack });
   saveDataToDisk();
 
-  res.json({ tierId, reward: tier.reward, season: publicSeasonState(user), user: publicState(user) });
+  res.json({
+    tierId,
+    track: normalizedTrack,
+    reward: result.reward,
+    season: publicSeasonState(user),
+    user: publicState(user),
+  });
+});
+
+// ── Дневной сезонный пропуск (Season Pass) ─────────────────────────────
+const SEASON_GEAR_BY_RARITY = {};
+for (const r of CRAFT_RECIPES) {
+  (SEASON_GEAR_BY_RARITY[r.rarity] = SEASON_GEAR_BY_RARITY[r.rarity] || []).push(r);
+}
+
+function grantSeasonGear(user, rarity) {
+  const pool = SEASON_GEAR_BY_RARITY[rarity] || [];
+  if (!pool.length) return null;
+  const recipe = pool[Math.floor(Math.random() * pool.length)];
+  const roll = rollEquipmentItem(enrichRecipe(recipe));
+  user.equipmentRolls[recipe.id] = roll;
+  const add = backpackAddItem(user, 'equip', recipe.id, 1);
+  if (!add.ok) {
+    user.heroDust = (user.heroDust || 0) + 30; // рюкзак полон — компенсация пылью
+    return { fallbackDust: 30 };
+  }
+  if (!user.equipmentInventory.includes(recipe.id)) user.equipmentInventory.push(recipe.id);
+  return { id: recipe.id, name: recipe.name, rarity };
+}
+
+/** Выдаёт одну награду пропуска (ресурсы + герой + шмот). */
+function grantSeasonPassReward(user, reward, requestId, meta) {
+  const out = { resources: {}, hero: null, gear: null };
+  const resDelta = {};
+  for (const k of ['gold', 'wood', 'stone', 'crystals', 'heroDust', 'summonCards']) {
+    if (reward[k]) resDelta[k] = reward[k];
+  }
+  if (Object.keys(resDelta).length) {
+    ac.applyResourceChange(user, resDelta, { actionType: 'season_pass_claim', requestId, meta });
+    out.resources = resDelta;
+  }
+  if (reward.hero) {
+    const tpl = pickFromRarityPool(reward.hero);
+    if (tpl) {
+      const added = addHeroToUser(user, tpl);
+      out.hero = { templateId: tpl.id, name: tpl.name, rarity: reward.hero, isDuplicate: !!added.isDuplicate };
+    }
+  }
+  if (reward.gear) out.gear = grantSeasonGear(user, reward.gear);
+  return out;
+}
+
+app.get('/api/season-pass/:userId', (req, res) => {
+  const user = users[req.params.userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  ensureSeasonPassUser(user);
+  res.json({ seasonPass: publicSeasonPass(user), user: publicState(user) });
+});
+
+app.post('/api/season-pass/buy', (req, res) => {
+  const { userId, tier } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  ensureSeasonPassUser(user);
+  if (!['gold', 'diamond'].includes(tier)) return res.status(400).json({ error: 'Неизвестный пропуск' });
+
+  const current = user.seasonPass.tier;
+  if (current === tier || (current === 'diamond')) {
+    return res.status(400).json({ error: 'Пропуск уже активен' });
+  }
+  const price = passPrice(tier);
+  // Если у игрока Gold и он покупает Diamond — берём разницу.
+  const cost = (current === 'gold' && tier === 'diamond') ? Math.max(0, price - passPrice('gold')) : price;
+  const charge = ac.chargeResources(user, { crystals: cost }, {
+    actionType: 'season_pass_buy',
+    requestId: req.securityContext?.requestId,
+    meta: { tier },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
+
+  user.seasonPass.tier = tier;
+  saveDataToDisk();
+  res.json({ tier, seasonPass: publicSeasonPass(user), user: publicState(user) });
+});
+
+app.post('/api/season-pass/claim', (req, res) => {
+  const { userId, day, track = 'free' } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+  ensureSeasonPassUser(user);
+
+  const check = canClaimSeasonPass(user, day, track);
+  if (!check.ok) return res.status(check.status || 400).json({ error: check.error });
+
+  const info = seasonPassInfo();
+  const claimId = `seasonpass_${info.seasonPassId}_${track}_${check.day}`;
+  const dup = ac.assertNotClaimed(user, 'season_pass', claimId);
+  if (!dup.ok) return res.status(400).json(dup);
+
+  const requestId = req.securityContext?.requestId;
+  const granted = grantSeasonPassReward(user, check.reward, requestId, { claimId, day: check.day, track });
+  markSeasonPassClaimed(user, check.day, track);
+  ac.recordClaim(user, 'season_pass', claimId, { requestId, day: check.day, track });
+  saveDataToDisk();
+
+  res.json({ day: check.day, track, reward: check.reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) });
+});
+
+app.post('/api/season-pass/claim-all', (req, res) => {
+  const { userId } = req.body;
+  const user = users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const lock = ac.assertActionAllowed(user, 'rewards');
+  if (!lock.ok) return res.status(403).json(lock);
+  ensureSeasonPassUser(user);
+
+  const pending = pendingSeasonPassClaims(user);
+  if (!pending.length) return res.status(400).json({ error: 'Нет доступных наград' });
+
+  const { CLAIM_ALL_COST } = require('./season-pass');
+  const charge = ac.chargeResources(user, { crystals: CLAIM_ALL_COST }, {
+    actionType: 'season_pass_claim_all',
+    requestId: req.securityContext?.requestId,
+    meta: { count: pending.length },
+  });
+  if (!charge.ok) return res.status(400).json({ error: charge.error });
+
+  const requestId = req.securityContext?.requestId;
+  const grantedList = [];
+  for (const p of pending) {
+    const granted = grantSeasonPassReward(user, p.reward, requestId, { day: p.day, track: p.track, bulk: true });
+    markSeasonPassClaimed(user, p.day, p.track);
+    grantedList.push({ day: p.day, track: p.track, granted });
+  }
+  saveDataToDisk();
+
+  res.json({ claimedCount: pending.length, granted: grantedList, seasonPass: publicSeasonPass(user), user: publicState(user) });
 });
 
 registerLeaderboardRoutes(app, {
@@ -3494,17 +3857,21 @@ registerLeaderboardRoutes(app, {
 //  КОЛЕСО ФОРТУНЫ
 // ============================================================
 const WHEEL_SEGMENTS = [
-  { id:'gold_s',  label:'200 🪙',   weight:28, reward:{ gold:200 } },
-  { id:'gold_m',  label:'650 🪙',   weight:16, reward:{ gold:650 } },
-  { id:'wood',    label:'300 🪵',   weight:18, reward:{ wood:300 } },
-  { id:'stone',   label:'250 🪨',   weight:18, reward:{ stone:250 } },
+  { id:'gold_s',  label:`${200 * ECON_SCALE} 🪙`,   weight:28, reward:{ gold:200 * ECON_SCALE } },
+  { id:'gold_m',  label:`${650 * ECON_SCALE} 🪙`,   weight:16, reward:{ gold:650 * ECON_SCALE } },
+  { id:'wood',    label:`${300 * ECON_SCALE} 🪵`,   weight:18, reward:{ wood:300 * ECON_SCALE } },
+  { id:'stone',   label:`${250 * ECON_SCALE} 🪨`,   weight:18, reward:{ stone:250 * ECON_SCALE } },
   { id:'cryst_s', label:'3 💎',     weight:10, reward:{ crystals:3 } },
   { id:'cryst_m', label:'8 💎',     weight:7,  reward:{ crystals:8 } },
   { id:'cryst_l', label:'15 💎',    weight:2,  reward:{ crystals:15 } },
-  { id:'jackpot', label:'💥 ДЖЕКПОТ 30💎', weight:1, reward:{ crystals:30, gold:1200 } },
+  { id:'jackpot', label:'💥 ДЖЕКПОТ 30💎', weight:1, reward:{ crystals:30, gold:1200 * ECON_SCALE } },
 ];
 const WHEEL_COOLDOWN_MS = 20 * 60 * 60 * 1000; // 20 часов на бесплатный спин (чуть меньше суток — прощает опоздание)
 const WHEEL_SPIN_COST_CRYSTALS = 999999; // платный спин отключён, оставлен для совместимости статуса API
+
+function isWheelEnabled() {
+  return process.env.WHEEL_ENABLED === '1';
+}
 
 function rollWheelSegment() {
   const total = WHEEL_SEGMENTS.reduce((s, seg) => s + seg.weight, 0);
@@ -3517,6 +3884,7 @@ function rollWheelSegment() {
 }
 
 app.get('/api/wheel/status/:userId', (req, res) => {
+  if (!isWheelEnabled()) return res.status(404).json({ error: 'not found' });
   const user = users[req.params.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   const msLeft = Math.max(0, (user.lastSpinAt || 0) + WHEEL_COOLDOWN_MS - Date.now());
@@ -3529,6 +3897,7 @@ app.get('/api/wheel/status/:userId', (req, res) => {
 });
 
 app.post('/api/wheel/spin', (req, res) => {
+  if (!isWheelEnabled()) return res.status(404).json({ error: 'not found' });
   const { userId } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -4154,13 +4523,13 @@ app.post('/api/shards/claim-boss', (req, res) => {
 //  ПОКУПКА АЛМАЗОВ (только этот путь копит VIP-прогресс)
 // ============================================================
 const SHOP_CATALOG = {
-  crystals_s: { price: { gold: 500 }, give: { crystals: 100 }, isCrystalPurchase: true },
-  crystals_m: { price: { gold: 1200 }, give: { crystals: 300 }, isCrystalPurchase: true },
-  crystals_l: { price: { gold: 2500 }, give: { crystals: 700, gold: 100 }, isCrystalPurchase: true },
-  wood_pack: { price: { gold: 300 }, give: { wood: 500 } },
-  stone_pack: { price: { gold: 300 }, give: { stone: 400 } },
-  iron_pack: { price: { gold: 400 }, give: { iron: 350 } },
-  resource_box: { price: { crystals: 20 }, give: { wood: 220, stone: 180 } },
+  crystals_s: { price: { gold: 500 * ECON_SCALE }, give: { crystals: 100 }, isCrystalPurchase: true },
+  crystals_m: { price: { gold: 1200 * ECON_SCALE }, give: { crystals: 300 }, isCrystalPurchase: true },
+  crystals_l: { price: { gold: 2500 * ECON_SCALE }, give: { crystals: 700, gold: 100 * ECON_SCALE }, isCrystalPurchase: true },
+  wood_pack: { price: { gold: 300 * ECON_SCALE }, give: { wood: 500 * ECON_SCALE } },
+  stone_pack: { price: { gold: 300 * ECON_SCALE }, give: { stone: 400 * ECON_SCALE } },
+  iron_pack: { price: { gold: 400 * ECON_SCALE }, give: { iron: 350 * ECON_SCALE } },
+  resource_box: { price: { crystals: 20 }, give: { wood: 220 * ECON_SCALE, stone: 180 * ECON_SCALE } },
   material_starter: { price: { crystals: 35 }, give: { materials: { iron_ore: 8, wood_mat: 6, stone_dust: 6 } }, cooldownDays: 3 },
   hero_shards: { price: { gold: 800 }, give: { summonCards: 1 } },
   xp_boost: { price: { gold: 400 }, give: { lordXp: 50 } },

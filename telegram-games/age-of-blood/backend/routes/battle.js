@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { hashBattleLog } = require('../battle-log');
 const { battleSimOpts } = require('../battle-utils');
 const { strictInteger, validateMapSelection, resolveBattleContextFromSession } = require('../battle-context');
+const { ECON_SCALE } = require('../economy');
 
 function registerBattleRoutes(app, deps) {
   const {
@@ -67,7 +68,7 @@ function registerBattleRoutes(app, deps) {
   const TOWER_BOSS_EVERY = 10;
 
   function finalizeBattleConsumables(user, { won = false, isBoss = false, bossTier = 'normal' } = {}) {
-    if (consumeCraftBuffBattle) consumeCraftBuffBattle(user);
+    if (won && consumeCraftBuffBattle) consumeCraftBuffBattle(user);
     if (!won || !isBoss || !addMaterial || !rollBeastLeatherFromBoss) return null;
     ensureUserMaterials(user);
     const qty = rollBeastLeatherFromBoss(bossTier);
@@ -268,12 +269,13 @@ function registerBattleRoutes(app, deps) {
       }
     } else user.losses = (user.losses || 0) + 1;
 
+    // Золото/дерево/железо ×ECON_SCALE (в масштабе новой экономики). Алмазы (crystals) не трогаем.
     let reward = isMap
-      ? { gold: 80 + worldIdx * 80 + stageIdx * 40, wood: 20 + stageIdx * 5, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
+      ? { gold: (80 + worldIdx * 80 + stageIdx * 40) * ECON_SCALE, wood: (20 + stageIdx * 5) * ECON_SCALE, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
       : {
-        gold: 70 + resolvedFloor * 15 + Math.round(avg * 4),
-        wood: 25 + Math.floor(resolvedFloor * 2.5),
-        iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) : 0,
+        gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE,
+        wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE,
+        iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE : 0,
         crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
       };
     let chestDrop = null;
@@ -434,7 +436,7 @@ function registerBattleRoutes(app, deps) {
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
 
-    const reward = won ? { gold: 150, crystals: 8 } : { gold: 40, crystals: 1 };
+    const reward = won ? { gold: 150 * ECON_SCALE, crystals: 8 } : { gold: 40 * ECON_SCALE, crystals: 1 };
     if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pvp');
     ac.applyResourceChange(user, reward, {
       actionType: won ? 'battle_pvp_win' : 'battle_pvp_loss',
@@ -538,18 +540,18 @@ function registerBattleRoutes(app, deps) {
     } else user.losses = (user.losses || 0) + 1;
 
     const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
+    // Награда Башни ×ECON_SCALE — в одном масштабе с Подземельем/Картой (что и показывает фронт).
     let reward = {
-      gold: 60 + floor * 12,
-      wood: 20 + Math.floor(floor * 3),
-      stone: 15 + Math.floor(floor * 2),
-      crystals: 0,
+      gold: (70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE,
+      wood: (25 + Math.floor(floor * 2.5)) * ECON_SCALE,
+      iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + floor * 0.8) * ECON_SCALE : 0,
+      crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
     };
     let bossChestDrop = null;
     let materialDrop = null;
     let bloodRubiesDrop = 0;
     let bossTier = null;
     if (isNewFloor) {
-      reward.crystals = ctx.isBoss ? 8 : 2;
       user.towerFloor = floor;
       if (floor >= 10 && floor % 10 === 0) {
         recordTokenEvent(user, 'tower_milestone', `tower_${floor}`, { floor });
@@ -631,7 +633,6 @@ function registerBattleRoutes(app, deps) {
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
 
     const session = await ac.createPveBattleSession(user, { type: 'waves' });
-    saveDataToDisk(userId);
     res.json({
       battleId: session.battleId,
       battleExpiresAt: session.expiresAt,
@@ -688,9 +689,9 @@ function registerBattleRoutes(app, deps) {
     else user.losses = (user.losses || 0) + 1;
 
     const reward = {
-      gold: 60 * wavesWon + Math.round(avg * 4 * wavesWon),
-      wood: 20 * wavesWon,
-      stone: 15 * wavesWon,
+      gold: (60 * wavesWon + Math.round(avg * 4 * wavesWon)) * ECON_SCALE,
+      wood: 20 * wavesWon * ECON_SCALE,
+      stone: 15 * wavesWon * ECON_SCALE,
       crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
     };
     if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pve');

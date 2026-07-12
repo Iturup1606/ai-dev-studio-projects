@@ -234,7 +234,7 @@ function propsToBonus(sharpen, props, specialProp) {
 }
 
 function calcItemPower(sharpen, props, specialProp) {
-  let p = (sharpen?.value || 0) * 3 + (sharpen?.level || 1) * 50;
+  let p = (sharpen?.value || 0) * 3 + (sharpen?.level || 0) * 50;
   for (const prop of [...(props || []), specialProp].filter(Boolean)) {
     if (prop.isPercent) p += (prop.value || 0) * 120;
     else p += (prop.value || 0) * 4;
@@ -242,21 +242,57 @@ function calcItemPower(sharpen, props, specialProp) {
   return Math.round(p);
 }
 
-/** Полный ролл предмета при крафте. */
+/** Пул плоских статов для свойств (без процентов, без крита). */
+const FLAT_STAT_POOL = [
+  { key: 'atk', label: 'Атака', weight: 22 },
+  { key: 'hp', label: 'Здоровье', weight: 20 },
+  { key: 'def', label: 'Защита', weight: 18 },
+  { key: 'spd', label: 'Скорость', weight: 14 },
+  { key: 'int', label: 'Интеллект', weight: 14 },
+];
+/** Сколько свойств по редкости (чем выше — тем больше). */
+const RARITY_PROP_COUNT = { common: 2, rare: 3, epic: 3, legendary: 4 };
+
+function rollFlatValue(recipe, cfg, scale, rng = Math.random) {
+  const base = basePowerForRecipe(recipe);
+  const s = scale * cfg.mult;
+  const lo = Math.max(1, Math.round(base * s * 0.35));
+  const hi = Math.max(lo, Math.round(base * s * 0.85));
+  return randInt(lo, hi, rng);
+}
+
+/** Свойства = только фиксированные случайные числа (без заточки и процентов). */
+function rollFlatProps(recipe, cfg, affinity, rng = Math.random) {
+  const primaryKey = affinity === 'mage' ? 'int' : 'atk';
+  const count = RARITY_PROP_COUNT[recipe.rarity] || 2;
+  const pool = FLAT_STAT_POOL.filter((p) => {
+    if (affinity === 'warrior' && p.key === 'int') return false;
+    if (affinity === 'mage' && p.key === 'atk') return false;
+    return true;
+  });
+  const primaryDef = pool.find((p) => p.key === primaryKey) || pool[0];
+  const rest = pool.filter((p) => p !== primaryDef);
+  const chosen = [primaryDef, ...pickUniqueProps(rest, Math.max(0, count - 1), rng)];
+  return chosen.map((def, i) => {
+    const scale = (def.key === 'hp' ? 1.2 : 1) * (i === 0 ? 1.6 : 1); // основной стат крупнее
+    const value = rollFlatValue(recipe, cfg, scale, rng);
+    return { key: def.key, label: def.label, value, isPercent: false, tier: 'normal', display: `+${value}` };
+  });
+}
+
+/** Полный ролл предмета при крафте — только фикс. случайные числа. */
 function rollEquipmentItem(recipe, rng = Math.random) {
   const rarity = recipe.rarity || 'common';
   const cfg = RARITY_CONFIG[rarity] || RARITY_CONFIG.common;
   const affinity = resolveAffinity(recipe);
-  const sharpen = rollSharpen(recipe, affinity, cfg, rng);
-  const props = rollNormalProps(recipe, cfg, affinity, rng);
-  const specialProp = rarity === 'legendary' ? rollSpecialProp(cfg, rng) : null;
-  const { bonus, meta } = propsToBonus(sharpen, props, specialProp);
-  const power = calcItemPower(sharpen, props, specialProp);
+  const props = rollFlatProps(recipe, cfg, affinity, rng);
+  const { bonus, meta } = propsToBonus(null, props, null);
+  const power = calcItemPower(null, props, null);
 
   return {
-    sharpen,
+    sharpen: null,
     props,
-    specialProp,
+    specialProp: null,
     bonus,
     meta,
     power,

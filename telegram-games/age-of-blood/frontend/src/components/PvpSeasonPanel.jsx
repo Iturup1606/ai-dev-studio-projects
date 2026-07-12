@@ -25,6 +25,38 @@ export function PvpMatchBadge({ matchQuality }) {
   return <span className="pvp-match-badge">{label}</span>;
 }
 
+function rewardShortText(reward, fmt) {
+  if (!reward) return '';
+  return rewardEntries(reward).map((r) => `${r.icon}${fmt(r.amount)}`).join(' ');
+}
+
+function TierRewardRow({ tier, track, label, claimable, claimed, claimingId, onClaim, fmt }) {
+  const reward = track === 'premium' ? tier.premiumReward : track === 'elite' ? tier.eliteReward : tier.reward;
+  const rewardShort = rewardShortText(reward, fmt);
+  const claimKey = `${tier.id}:${track}`;
+
+  return (
+    <div className={`pvp-season-tier__track pvp-season-tier__track--${track}`}>
+      <span className="pvp-season-tier__track-label">{label}</span>
+      <span className="pvp-season-tier__reward">{rewardShort}</span>
+      {claimable ? (
+        <button
+          type="button"
+          className="btn-tiny btn-gold"
+          disabled={claimingId === claimKey}
+          onClick={() => onClaim(tier.id, track)}
+        >
+          {claimingId === claimKey ? '…' : 'Забрать'}
+        </button>
+      ) : (
+        <span className="pvp-season-tier__status">
+          {claimed ? '✓' : tier.unlocked ? '—' : '🔒'}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, compact = false }) {
   const [claimingId, setClaimingId] = useState(null);
   const [error, setError] = useState('');
@@ -35,12 +67,13 @@ export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, comp
     ? Math.min(100, Math.round((season.points / season.nextTier.minPoints) * 100))
     : 100;
 
-  async function claimTier(tierId) {
+  async function claimTier(tierId, track = 'free') {
     if (!userId || claimingId) return;
-    setClaimingId(tierId);
+    const claimKey = `${tierId}:${track}`;
+    setClaimingId(claimKey);
     setError('');
     try {
-      const data = await api('/api/pvp/season/claim', { userId, tierId });
+      const data = await api('/api/pvp/season/claim', { userId, tierId, track });
       onUserUpdate?.(data.user);
     } catch (e) {
       setError(e?.message || 'Не удалось забрать награду');
@@ -63,6 +96,13 @@ export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, comp
           <b className="pvp-season-panel__rating-val">{season.arenaRating}</b>
         </div>
       </div>
+
+      {(season.premiumActive || season.eliteActive) && (
+        <div className="pvp-season-panel__pass-badges">
+          {season.premiumActive && <span className="pvp-season-pass-badge">🎫 Premium</span>}
+          {season.eliteActive && <span className="pvp-season-pass-badge pvp-season-pass-badge--elite">💎 Elite</span>}
+        </div>
+      )}
 
       <div className="pvp-season-panel__tier-row">
         <span className="pvp-season-panel__tier-icon" aria-hidden>{season.tier?.icon}</span>
@@ -88,45 +128,62 @@ export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, comp
 
       {!compact && (
         <div className="pvp-season-panel__tiers">
-          {(season.tiers || []).map((t) => {
-            const entries = rewardEntries(t.reward);
-            const rewardShort = entries.map((r) => `${r.icon}${fmt(r.amount)}`).join(' ');
-            return (
-              <div
-                key={t.id}
-                className={`pvp-season-tier ${t.claimed ? 'pvp-season-tier--claimed' : ''} ${t.claimable ? 'pvp-season-tier--claimable' : ''}`}
-              >
-                <span className="pvp-season-tier__icon">{t.icon}</span>
-                <div className="pvp-season-tier__info">
-                  <span className="pvp-season-tier__name">{t.name}</span>
-                  <span className="pvp-season-tier__req">{t.minPoints} очк.</span>
-                  <span className="pvp-season-tier__reward">{rewardShort}</span>
-                </div>
-                {t.claimable ? (
-                  <button
-                    type="button"
-                    className="btn-tiny btn-gold"
-                    disabled={claimingId === t.id}
-                    onClick={() => claimTier(t.id)}
-                  >
-                    {claimingId === t.id ? '…' : 'Забрать'}
-                  </button>
-                ) : (
-                  <span className="pvp-season-tier__status">
-                    {t.claimed ? '✓' : t.unlocked ? '—' : '🔒'}
-                  </span>
+          {(season.tiers || []).map((t) => (
+            <div
+              key={t.id}
+              className={`pvp-season-tier ${t.claimed ? 'pvp-season-tier--claimed' : ''} ${t.claimable ? 'pvp-season-tier--claimable' : ''}`}
+            >
+              <span className="pvp-season-tier__icon">{t.icon}</span>
+              <div className="pvp-season-tier__info">
+                <span className="pvp-season-tier__name">{t.name}</span>
+                <span className="pvp-season-tier__req">{t.minPoints} очк.</span>
+                <TierRewardRow
+                  tier={t}
+                  track="free"
+                  label="Бесплатно"
+                  claimable={t.claimable}
+                  claimed={t.claimed}
+                  claimingId={claimingId}
+                  onClaim={claimTier}
+                  fmt={fmt}
+                />
+                {season.premiumActive && t.premiumReward && (
+                  <TierRewardRow
+                    tier={t}
+                    track="premium"
+                    label="Premium"
+                    claimable={t.premiumClaimable}
+                    claimed={t.premiumClaimed}
+                    claimingId={claimingId}
+                    onClaim={claimTier}
+                    fmt={fmt}
+                  />
+                )}
+                {season.eliteActive && t.eliteReward && (
+                  <TierRewardRow
+                    tier={t}
+                    track="elite"
+                    label="Elite"
+                    claimable={t.eliteClaimable}
+                    claimed={t.eliteClaimed}
+                    claimingId={claimingId}
+                    onClaim={claimTier}
+                    fmt={fmt}
+                  />
                 )}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
 
       {error && <p className="pvp-season-panel__error">{error}</p>}
 
-      <p className="pvp-season-panel__web3-hint">
-        SPL-токены за тиры сезона — в профиле → Web3 / Token
-      </p>
+      {!season.premiumActive && (
+        <p className="pvp-season-panel__web3-hint">
+          Сезонный пропуск ($10) и элитный ($30) — в магазине → сезонные пропуски
+        </p>
+      )}
     </div>
   );
 }

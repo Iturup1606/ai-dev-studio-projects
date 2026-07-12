@@ -2,18 +2,32 @@ import { fmt } from '../app/gameUiShared';
 
 export function formatEquipPower(power) {
   const n = Math.round(Number(power) || 0);
-  if (n >= 1_000_000) return `+${(n / 1_000_000).toFixed(2)}M БМ`;
-  if (n >= 10_000) return `+${Math.round(n / 1000)}K БМ`;
-  if (n >= 1000) return `+${(n / 1000).toFixed(1)}K БМ`;
-  return `+${fmt(n)} БМ`;
+  if (n >= 1_000_000) return `+${(n / 1_000_000).toFixed(2)}M Мощь`;
+  if (n >= 10_000) return `+${Math.round(n / 1000)}K Мощь`;
+  if (n >= 1000) return `+${(n / 1000).toFixed(1)}K Мощь`;
+  return `+${fmt(n)} Мощь`;
 }
 
 export function resolveEquipRoll(roll, recipe) {
   if (!roll) return null;
+  // Заточку и проценты убрали. Свойства — только фиксированные числа.
+  let props = (roll.props || []).filter((p) => !p.isPercent).map((p) => ({
+    ...p, isPercent: false, display: `+${Math.round(p.value)}`,
+  }));
+  // Старые предметы с заточкой: складываем её значение в обычное свойство.
+  if (roll.sharpen && roll.sharpen.value) {
+    props = [{
+      key: roll.sharpen.statKey,
+      label: roll.sharpen.label,
+      value: roll.sharpen.value,
+      isPercent: false,
+      display: `+${Math.round(roll.sharpen.value)}`,
+    }, ...props];
+  }
   return {
-    sharpen: roll.sharpen || null,
-    props: roll.props || [],
-    specialProp: roll.specialProp || null,
+    sharpen: null,
+    props,
+    specialProp: null,
     power: roll.power || 0,
     grade: roll.grade || recipe?.grade || '',
     affinityLabel: roll.affinityLabel || recipe?.affinityLabel || '',

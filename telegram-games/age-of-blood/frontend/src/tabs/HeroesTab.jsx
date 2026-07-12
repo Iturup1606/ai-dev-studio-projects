@@ -7,6 +7,7 @@ import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '..
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
 import SkillIcon from '../components/SkillIcon';
+import ResourceIcon from '../components/ResourceIcon';
 import EquipSprite from '../components/EquipSprite';
 import GameButton from '../components/GameButton';
 import LazyImg from '../components/LazyImg';
@@ -31,7 +32,7 @@ import {
 } from '../utils/heroDisplay';
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
-  EXPERTISE_MAX_PER_STAT, EXPERTISE_BONUS_PCT, EXPERTISE_STAT_ORDER, expertiseCostFor,
+  EXPERTISE_MAX_PER_STAT, EXPERTISE_FLAT_PER_POINT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
@@ -72,6 +73,7 @@ import {
   DISPLAY_SLOTS,
   TREE_POSITIONS,
   layeredSceneBgStyle,
+  RES_ICON_PATHS,
   RES_COST_LABELS,
   CODEX_FILTERS,
   findMissingSpendableResource,
@@ -365,13 +367,14 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
     </div>
   );
 }
-export function StatBar({ label, value, max, color, statKey, showHelp = true, displayValue }) {
+export function StatBar({ label, value, max, color, statKey, showHelp = true, displayValue, icon }) {
   const num = typeof value === 'number' ? value : parseFloat(value) || 0;
   const pct = Math.min(100, Math.round((num / max) * 100));
   return (
     <div className="stat-bar-row">
+      {icon && <span className="stat-bar-icon" aria-hidden style={{ '--stat-color': color }}>{icon}</span>}
       <span className="stat-bar-label">{label}</span>
-      {showHelp && statKey && <InfoTip helpId={`hero.stat.${statKey}`} title={label} />}
+      {showHelp && statKey && <InfoTip helpId={`hero.stat.${statKey}`} title={label} size="sm" className="stat-bar-info" />}
       <div className="stat-bar-track">
         <div className="stat-bar-fill" style={{ width: `${pct}%`, background: color }} />
       </div>
@@ -478,8 +481,9 @@ export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse 
   );
 }
 
-export function HeroSkillsSection({ hero, skills, onSkillUp }) {
+export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
   const [expandedSlot, setExpandedSlot] = useState(null);
+  const skillCosts = hero.progression?.skillCosts || {};
 
   return (
     <div className="skills-list">
@@ -527,15 +531,25 @@ export function HeroSkillsSection({ hero, skills, onSkillUp }) {
                 )}
               </div>
             </button>
-            {!locked && (
-              <button
-                type="button"
-                className="btn btn-small skill-card__upgrade"
-                onClick={(e) => { e.stopPropagation(); onSkillUp(hero.uid, s.slot); }}
-              >
-                Ур.{s.level ?? 0}+
-              </button>
-            )}
+            {!locked && (() => {
+              const cost = skillCosts[s.slot]?.crystals ?? null;
+              const canAfford = cost == null || (resources?.crystals ?? 0) >= cost;
+              return (
+                <button
+                  type="button"
+                  className={`btn btn-small skill-card__upgrade${!canAfford ? ' skill-card__upgrade--poor' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); if (canAfford) onSkillUp(hero.uid, s.slot); }}
+                  disabled={!canAfford}
+                >
+                  <span className="skill-card__upgrade-lvl">Ур.{s.level ?? 0} →</span>
+                  {cost != null && (
+                    <span className="skill-card__upgrade-cost">
+                      <img src={RES_ICON_PATHS.crystals} alt="" className="hero-cost-icon" /> {fmt(cost)}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
           </div>
         );
       })}
@@ -572,7 +586,7 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
   return (
     <div className="expertise-wrap">
       <p className="expertise-intro">
-        Каждое очко даёт +{EXPERTISE_BONUS_PCT}% к стату. Максимум {EXPERTISE_MAX_PER_STAT} очков на характеристику.
+        Каждое очко даёт +{EXPERTISE_FLAT_PER_POINT} к стату (фикс.). Максимум {EXPERTISE_MAX_PER_STAT} очков на характеристику.
       </p>
       {msg && <p className="expertise-wrap__warn">{msg}</p>}
       <div className="expertise-grid">
@@ -589,11 +603,16 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
               <div className="expertise-row__body">
                 <span className="expertise-label">{meta?.label}</span>
                 <span className="expertise-points">
-                  {points}/{EXPERTISE_MAX_PER_STAT} · +{points * EXPERTISE_BONUS_PCT}%
+                  {points}/{EXPERTISE_MAX_PER_STAT} · +{points * EXPERTISE_FLAT_PER_POINT}
                 </span>
                 {!maxed && cost && (
                   <span className={`expertise-cost ${canAfford ? '' : 'expertise-cost--low'}`}>
-                    {formatExpertiseCost(cost)}
+                    {Object.entries(cost).map(([k, v]) => (
+                      <span key={k} className="expertise-cost__item">
+                        <ResourceIcon type={k} size="xs" className="expertise-cost__icon" />
+                        {fmt(v)}
+                      </span>
+                    ))}
                   </span>
                 )}
               </div>
@@ -741,14 +760,31 @@ export default function HeroesTab({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-gold"
-            onClick={() => onLevelUp(hero.uid)}
-            disabled={hero.level >= 50}
-          >
-            {hero.level >= 50 ? 'Максимальный уровень' : `Повысить уровень (Ур. ${hero.level} → ${hero.level + 1})`}
-          </button>
+          {(() => {
+            const levelCost = hero.progression?.levelUpCost ?? null;
+            const canAfford = levelCost == null || (resources?.gold ?? 0) >= levelCost;
+            return (
+              <button
+                type="button"
+                className={`btn btn-gold hero-levelup-btn${!canAfford ? ' hero-levelup-btn--poor' : ''}`}
+                onClick={() => onLevelUp(hero.uid)}
+                disabled={hero.level >= 50 || !canAfford}
+              >
+                {hero.level >= 50 ? (
+                  'Максимальный уровень'
+                ) : (
+                  <>
+                    <span className="hero-levelup-btn__label">Повысить уровень · Ур. {hero.level} → {hero.level + 1}</span>
+                    {levelCost != null && (
+                      <span className="hero-levelup-btn__cost">
+                        <img src={RES_ICON_PATHS.gold} alt="" className="hero-cost-icon" /> {fmt(levelCost)}
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+            );
+          })()}
 
           <h4 className="section-title">⭐ Звёзды</h4>
           <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
@@ -768,6 +804,7 @@ export default function HeroesTab({
                   <StatBar
                     key={k}
                     label={meta.label}
+                    icon={meta.icon}
                     value={combat[k]}
                     displayValue={formatCombatStat(k, combat[k])}
                     max={meta.max}
@@ -781,7 +818,7 @@ export default function HeroesTab({
           </div>
 
           <h4 className="section-title">Навыки</h4>
-          <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} />
+          <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources} />
 
           <h4 className="section-title">🎓 Экспертиза</h4>
           <ExpertiseSection

@@ -305,11 +305,15 @@ export function resolveBattleVfx(entry, heroClass) {
   if (isAreaDamage && Number(entry.damage || 0) > 0) {
     const areaType = ['fire', 'ice', 'lightning', 'poison', 'dark', 'arcane', 'holy', 'wind', 'earth', 'physical']
       .includes(fx.groundFx) ? fx.groundFx : 'physical';
+    // Стихийная волна по земле: шипы льда, столбы огня, тьма и т.п. под врагами
+    const lineType = ['ice', 'fire', 'dark', 'earth', 'poison', 'lightning', 'holy'].includes(areaType)
+      ? areaType : null;
     return {
       ...vfx,
       projectile: null,
       live: false,
       rain: areaType,
+      line: lineType,
       multi: Math.max(3, vfx.multi || 1),
       pattern: `area-${areaType}`,
     };

@@ -6,6 +6,7 @@ import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
+import ResourceIcon from '../components/ResourceIcon';
 import SkillIcon from '../components/SkillIcon';
 import EquipSprite from '../components/EquipSprite';
 import GameButton from '../components/GameButton';
@@ -31,7 +32,7 @@ import {
 } from '../utils/heroDisplay';
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
-  EXPERTISE_MAX_PER_STAT, EXPERTISE_BONUS_PCT, EXPERTISE_STAT_ORDER, expertiseCostFor,
+  EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
@@ -40,6 +41,7 @@ import TabTitleRow from '../components/TabTitleRow';
 import {
   fmt,
   fmtIncPerSec,
+  ECON_SCALE as ECON_SCALE_UI,
   buildResourceRows,
   castleUpgradeCostDisplay,
   buildingUpgradeCostDisplay,
@@ -531,9 +533,12 @@ export default function BattleTab({
                       <h3 className="stage-card-name">
                         Подземелье · этаж {selectedFloor}{isBossFloor ? ' 👹 Супер-монстр' : ''}
                       </h3>
-                      {isBossFloor && enemyPreview[0]?.image && (
+                      {isBossFloor && (enemyPreview.find((e) => e.featured) || enemyPreview[0])?.image && (
                         <div className="monsters-floor-detail__boss-preview">
-                          <img src={enemyPreview[0].image} alt={enemyPreview[0].name} />
+                          <img
+                            src={(enemyPreview.find((e) => e.featured) || enemyPreview[0]).image}
+                            alt={(enemyPreview.find((e) => e.featured) || enemyPreview[0]).name}
+                          />
                         </div>
                       )}
                       <p className="stage-card-sub">
@@ -775,8 +780,8 @@ export function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBac
             </p>
           </div>
           <div className="stage-card-rewards">
-            <span>🪙 {120 + worldIdx*80 + selected*40}</span>
-            <span>💎 {selected === 9 ? 30 : 5 + worldIdx*3 + selected*2}</span>
+            <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((80 + worldIdx*80 + selected*40) * ECON_SCALE_UI)}</span>
+            <span className="stage-card-reward"><ResourceIcon type="crystals" size="sm" /> {selected === 9 ? 30 : 5 + worldIdx*3 + selected*2}</span>
             {selected === 9 && <span className="stage-boss-reward">✨ Легендарная награда!</span>}
           </div>
           {enemyPreview.length > 0 && (
@@ -955,6 +960,12 @@ export function TowerTab({
                 <div className="stage-card-header">
                   <h3 className="stage-card-name">Башня · этаж {selectedFloor} {isBossFloor ? '👹 Босс' : ''}</h3>
                   <p className="stage-card-sub">Боевой отряд: {selectedHeroes.length}/3</p>
+                </div>
+                <div className="stage-card-rewards">
+                  <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((70 + selectedFloor * 15) * ECON_SCALE_UI)}</span>
+                  <span className="stage-card-reward"><ResourceIcon type="crystals" size="sm" /> {isBossFloor ? 15 : 5}</span>
+                  {isBossFloor && <span className="stage-card-reward"><ResourceIcon type="iron" size="sm" /> {fmt(Math.floor(5 + selectedFloor * 0.8) * ECON_SCALE_UI)}</span>}
+                  {isBossFloor && <span className="stage-boss-reward">👹 Сундук босса</span>}
                 </div>
                 <BattleTeamPanel heroes={heroes} battleTeam={selectedHeroes} />
                 {selectedHeroes.length === 0 && (

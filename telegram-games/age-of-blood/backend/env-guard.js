@@ -69,8 +69,28 @@ function assertProductionEnv() {
   return { ok: true, mode: 'production', authMode };
 }
 
+function warnRealShopConfig() {
+  if (process.env.REAL_SHOP_ENABLED !== '1') return;
+  const { getRealShopConfig } = require('./shop-config');
+  const cfg = getRealShopConfig();
+  if (!cfg.treasuryValid) {
+    console.warn(
+      `⚠️  Real Shop: ${cfg.treasuryError || 'задайте REAL_SHOP_TREASURY_ADDRESS (pubkey кошелька для USDC/SOL)'}`,
+    );
+  } else if (cfg.dryRun) {
+    console.warn(
+      `⚠️  Real Shop DRY RUN — treasury ${cfg.treasuryAddressShort}, on-chain оплата отключена`,
+    );
+  } else if (cfg.paymentsReady) {
+    console.log(
+      `✅ Real Shop Mainnet ready — treasury ${cfg.treasuryAddressShort}`,
+    );
+  }
+}
+
 module.exports = {
   assertProductionEnv,
+  warnRealShopConfig,
   isWeakSessionSecret,
   getSessionSecret,
   getAuthMode,

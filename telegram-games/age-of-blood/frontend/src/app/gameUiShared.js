@@ -58,7 +58,6 @@ export const UI_ICON_PATHS = {
 
 export const HOME_LEFT_NAV = [
   { key: 'castle', label: 'Замок', img: TAB_ICONS.castle },
-  { key: 'battle', label: 'Арена', img: TAB_ICONS.battle },
 ];
 
 export const HOME_FLOAT_ACTIONS = [
@@ -134,6 +133,7 @@ export const SUMMON_COST = {
   single: { cards: 1, crystals: 100 },
   multi: { cards: 10, crystals: 900 },
 };
+export const GOLD_SUMMON_COST = { single: 50000, multi: 500000 };
 
 export const RES_COST_LABELS = {
   gold: 'золота',
@@ -382,13 +382,15 @@ export function normalizeAppError(e) {
   return e?.message || 'Ошибка';
 }
 
-export const CASTLE_UPGRADE_BASE = 10000;
+// ECON_SCALE=10 — держим в синхроне с backend/economy.js (мягкие валюты ×10).
+export const ECON_SCALE = 10;
+export const CASTLE_UPGRADE_BASE = 10000 * ECON_SCALE;
 export const CASTLE_UPGRADE_GROWTH = 2.5;
 export function castleUpgradeCostDisplay(level) {
   return Math.round(CASTLE_UPGRADE_BASE * Math.pow(CASTLE_UPGRADE_GROWTH, (level || 1) - 1) / 1000) * 1000;
 }
 
-export const BUILDING_UPGRADE_BASE = 2500;
+export const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 export const BUILDING_UPGRADE_GROWTH = 2;
 export function buildingUpgradeCostDisplay(level) {
   return Math.round(BUILDING_UPGRADE_BASE * Math.pow(BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
@@ -434,6 +436,15 @@ export function fmtIncPerSec(n) {
   return `+${v.toFixed(1)}`;
 }
 
+/** Доход в час (из значения /сек) — округлённо, для верхней панели ресурсов. */
+export function fmtIncPerHour(n) {
+  const v = (Number(n) || 0) * 3600;
+  if (v <= 0) return '';
+  if (v >= 1000000) return `+${(v / 1000000).toFixed(1)}M`;
+  if (v >= 1000) return `+${(v / 1000).toFixed(1)}K`;
+  return `+${Math.round(v)}`;
+}
+
 export function buildResourceRows(resources, income = {}, variant = 'panel') {
   const res = resources || {};
   const inc = income || {};
@@ -446,9 +457,6 @@ export function buildResourceRows(resources, income = {}, variant = 'panel') {
     { id: 'iron', icon: RES_ICON_PATHS.iron, ...RES_META.iron, value: iron, inc: inc.iron || 0 },
     { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
   ];
-  if (variant === 'hub') {
-    return rows.filter((r) => ['gold', 'wood', 'stone', 'crystals'].includes(r.id));
-  }
   return rows;
 }
 export function formatEquipSpecial(special) {
@@ -517,9 +525,34 @@ export function bossImageForFloor(floor) {
   return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
 }
 
+const FLOOR_MONSTER_POOL = [
+  { id: 'wolf', ext: 'webp' },
+  { id: 'goblin', ext: 'webp' },
+  { id: 'skeleton', ext: 'webp' },
+  { id: 'spider', ext: 'webp' },
+  { id: 'orc', ext: 'webp' },
+  { id: 'bat', ext: 'webp' },
+  { id: 'ghost', ext: 'webp' },
+  { id: 'slime', ext: 'webp' },
+  { id: 'bandit', ext: 'webp' },
+  { id: 'harpy', ext: 'webp' },
+  { id: 'gargoyle', ext: 'webp' },
+  { id: 'lizardman', ext: 'webp' },
+  { id: 'troll', ext: 'webp' },
+  { id: 'minotaur', ext: 'webp' },
+  { id: 'imp', ext: 'webp' },
+  { id: 'mushroom', ext: 'webp' },
+  { id: 'shadow_wolf', ext: 'png' },
+  { id: 'bloodwing_spider', ext: 'png' },
+  { id: 'blood_beast', ext: 'png' },
+  { id: 'bone_scorpion', ext: 'png' },
+];
+
 export function floorPreviewImage(floor) {
   if (floor % 10 === 0) return bossImageForFloor(floor);
-  return TAB_ICONS.monsters;
+  const n = FLOOR_MONSTER_POOL.length;
+  const entry = FLOOR_MONSTER_POOL[((floor - 1) % n + n) % n];
+  return `/images/monsters/battle-stance/${entry.id}.${entry.ext}`;
 }
 
 export function isLockedFloor(floor, maxUnlocked) {

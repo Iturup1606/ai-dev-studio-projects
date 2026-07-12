@@ -92,6 +92,7 @@ export function buildShopRewardLines(reward) {
 
   if (reward.vipCredit) lines.push(`${fmt(reward.vipCredit)} × VIP-очки`);
   if (reward.battlePassPremium) lines.push('Премиум боевой пропуск сезона');
+  if (reward.battlePassElite) lines.push('Элитный сезонный пропуск — premium + elite награды');
   if (reward.cosmeticId) {
     const cosmeticDesc = {
       founder_frame: 'Рамка Founder — эксклюзивная рамка аватара',
@@ -138,6 +139,7 @@ export function buildShopRewardSections(reward) {
     if (reward.heroDust) nonChestLines.push(`${fmt(reward.heroDust)} × Пыль героев`);
     if (reward.vipCredit) nonChestLines.push(`${fmt(reward.vipCredit)} × VIP-очки`);
     if (reward.battlePassPremium) nonChestLines.push('Премиум боевой пропуск сезона');
+    if (reward.battlePassElite) nonChestLines.push('Элитный сезонный пропуск');
     if (reward.cosmeticId) {
       const cosmeticDesc = {
         founder_frame: 'Рамка Founder — эксклюзивная рамка аватара',

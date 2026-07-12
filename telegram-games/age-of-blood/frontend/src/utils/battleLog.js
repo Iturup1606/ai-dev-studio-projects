@@ -55,6 +55,29 @@ export function formatBattleLogEntry(entry) {
     return `${round} ${attacker} использует ${skill} → ${target}: +${Math.abs(entry.damage)} HP${hp}`;
   }
 
+  if (entry.kind === 'regen') {
+    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
+    return `${round} ${attacker} восстанавливает +${Math.abs(entry.damage)} HP${hp}`;
+  }
+
+  if (entry.kind === 'dot') {
+    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
+    const st = statusText(entry);
+    return `${round} ${attacker} получает ${Math.abs(entry.damage)} урона от эффекта${st ? ` (${st})` : ''}${hp}`;
+  }
+
+  if (entry.kind === 'buff') {
+    const skill = entry.skillName ? `«${entry.skillName}»` : 'усиление';
+    const st = statusText(entry);
+    const tgt = target && target !== attacker ? ` → ${target}` : '';
+    return `${round} ${attacker} применяет ${skill}${tgt}${st ? ` · ${st}` : ''}`;
+  }
+
+  if (entry.kind === 'reflect' || entry.actionType === 'thorns') {
+    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
+    return `${round} ${attacker} отражает ${entry.damage} урона → ${target}${hp}`;
+  }
+
   if (entry.kind === 'dodge') {
     const via = entry.skillName
       ? ` навыком «${entry.skillName}»`

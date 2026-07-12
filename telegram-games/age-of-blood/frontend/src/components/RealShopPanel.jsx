@@ -8,11 +8,12 @@ import RealShopPurchaseSuccess from './RealShopPurchaseSuccess';
 import RealShopRow from './RealShopRow';
 import './RealShopPanel.css';
 
-const SECTION_ORDER = ['starter', 'diamonds', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
+const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
 
 const SECTION_LABELS = {
   starter: 'Стартовые наборы · за деньги',
   diamonds: 'Алмазы · за USDC/SOL',
+  season_pass: 'Сезонные пропуски · $10 / $30',
   chests: 'Сундуки · за алмазы',
   resources: 'Ресурсы · за алмазы',
   vip: 'VIP · за алмазы',
@@ -74,6 +75,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     setError('');
     setPurchaseSuccess(null);
     const paidAmount = product.prices?.[currency];
+    const isDryRun = !!catalog?.dryRun;
     try {
       const orderData = await api('/api/real-shop/orders', {
         userId,
@@ -82,14 +84,27 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       });
 
       const { order, payment } = orderData;
-      const { signature, fromAddress } = await sendRealShopPayment(payment, {
-        providerId: wallet.providerId,
-      });
+      let signature = null;
+      let fromAddress = wallet.walletAddress || null;
+
+      if (isDryRun || payment?.dryRun) {
+        if (!wallet.connected) {
+          await wallet.handleConnect(wallet.providerId || 'phantom');
+          fromAddress = wallet.walletAddress;
+        }
+      } else {
+        const paid = await sendRealShopPayment(payment, {
+          providerId: wallet.providerId,
+        });
+        signature = paid.signature;
+        fromAddress = paid.fromAddress;
+      }
 
       const result = await api(`/api/real-shop/orders/${encodeURIComponent(order.orderId)}/confirm`, {
         userId,
         txSignature: signature,
         walletAddress: fromAddress,
+        dryRun: isDryRun || payment?.dryRun,
       });
 
       if (result.user && onUserUpdate) onUserUpdate(result.user);
@@ -98,7 +113,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         granted: result.granted,
         currency,
         paidAmount,
-        signature,
+        signature: result.txSignature || signature,
+        dryRun: result.dryRun,
       });
       wallet.refreshConnected();
     } catch (e) {
@@ -158,21 +174,40 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       <section className="real-shop real-shop--bazaar" aria-labelledby="real-shop-title">
         <header className="real-shop__top">
           <div>
-            <h2 id="real-shop-title" className="real-shop__title">Магазин</h2>
-            <p className="real-shop__lead">Стартовые и алмазы — USDC/SOL · остальное — алмазы в игре</p>
+            <h2 id="real-shop-title" className="real-shop__title">Лавка Лорда</h2>
+            <p className="real-shop__lead">Стартовые наборы и алмазы — USDC/SOL · остальное — алмазы в игре</p>
           </div>
           <span className="real-shop__badge">{network === 'mainnet-beta' ? 'Mainnet' : network}</span>
         </header>
 
         {!catalog?.enabled && (
           <div className="real-shop__notice real-shop__notice--muted">
-            Real Shop не включён. Задайте REAL_SHOP_ENABLED=1 в backend/.env
+            Магазин за криптовалюту скоро откроется. Алмазы доступны в игре.
+            {import.meta.env.DEV && <span className="real-shop__dev-hint"> (dev: REAL_SHOP_ENABLED=1)</span>}
+          </div>
+        )}
+
+        {catalog?.enabled && hasCryptoProducts && catalog?.paymentsReady && (
+          <div className={`real-shop__notice ${catalog?.dryRun ? 'real-shop__notice--dryrun' : 'real-shop__notice--ok'}`}>
+            {catalog?.dryRun ? (
+              <>
+                <strong>DRY RUN</strong> — реальные списания отключены. Тестовая выдача без on-chain оплаты.
+              </>
+            ) : (
+              <>Оплата USDC/SOL на Mainnet</>
+            )}
+            {catalog?.treasuryAddressShort && (
+              <span className="real-shop__treasury">
+                Treasury: <code>{catalog.treasuryAddressShort}</code>
+              </span>
+            )}
           </div>
         )}
 
         {catalog?.enabled && hasCryptoProducts && !catalog?.paymentsReady && (
           <div className="real-shop__notice real-shop__notice--warn">
-            Для покупок за деньги задайте REAL_SHOP_TREASURY_ADDRESS
+            Покупки за криптовалюту временно недоступны — попробуйте позже.
+            {import.meta.env.DEV && <span className="real-shop__dev-hint"> (dev: REAL_SHOP_TREASURY_ADDRESS)</span>}
           </div>
         )}
 

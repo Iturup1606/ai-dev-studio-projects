@@ -22,6 +22,7 @@ import DisabledCtaHint, {
   pvpFightDisabledReason,
   towerFightDisabledReason,
   altarSummonDisabledReason,
+  altarGoldSummonDisabledReason,
 } from '../components/DisabledCtaHint';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
 import {
@@ -34,11 +35,10 @@ import {
 } from '../utils/heroDisplay';
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
-  EXPERTISE_MAX_PER_STAT, EXPERTISE_BONUS_PCT, EXPERTISE_STAT_ORDER, expertiseCostFor,
+  EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
-import WalletConnectChip from '../components/WalletConnectChip';
 import HubProfileCard from '../components/HubProfileCard';
 import HubSquadCard from '../components/HubSquadCard';
 import ResourceBar from '../components/ResourceBar';
@@ -67,6 +67,7 @@ import {
   MAP_H,
   CASTLE_ROOMS,
   SUMMON_COST,
+  GOLD_SUMMON_COST,
   SUMMON_PITY_MAX,
   ALTAR_PORTRAIT,
   STAT_MAX,
@@ -110,12 +111,15 @@ export function CastleHubScreen({
   heroes,
   activeSquad,
   onOpenMail,
+  onOpenSeasonPass,
+  seasonPass,
   userId,
   solana,
   onUserUpdate,
   power = 0,
   vip,
   vipNotify = false,
+  pveTier = 0,
 }) {
   const { t } = useI18n();
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
@@ -159,15 +163,6 @@ export function CastleHubScreen({
           <ResourceBar resources={resources} income={income} variant="hub" />
         </div>
 
-        <div className="castle-hub__wallet">
-          <WalletConnectChip
-            userId={userId}
-            solana={solana}
-            onUserUpdate={onUserUpdate}
-            onOpenWallet={() => onNavigate('wallet')}
-          />
-        </div>
-
         {progressGoals && (
           <div className="castle-hub__progress-panel">
             <ProgressGoalsPanel
@@ -185,22 +180,44 @@ export function CastleHubScreen({
         )}
       </header>
 
-      <aside className="castle-hub__squad-panel" data-testid="hub-squad-panel">
-        <p className="castle-hub__squad-title">{t('hub.squad')}</p>
-        <div className="castle-hub__squad-slots">
-          {[0, 1, 2].map((i) => {
-            const hero = squadHeroes[i];
-            return (
-              <HubSquadCard
-                key={i}
-                hero={hero}
-                status={hero ? heroStatus(hero) : null}
-                onClick={() => onNavigate('heroes')}
-              />
-            );
-          })}
-        </div>
-      </aside>
+      <div className="castle-hub__right-col">
+        <aside className="castle-hub__squad-panel" data-testid="hub-squad-panel">
+          <p className="castle-hub__squad-title">{t('hub.squad')}</p>
+          <div className="castle-hub__squad-slots">
+            {[0, 1, 2].map((i) => {
+              const hero = squadHeroes[i];
+              return (
+                <HubSquadCard
+                  key={i}
+                  hero={hero}
+                  status={hero ? heroStatus(hero) : null}
+                  onClick={() => onNavigate('heroes')}
+                />
+              );
+            })}
+          </div>
+        </aside>
+
+        {onOpenSeasonPass && (
+          <button
+            type="button"
+            className="castle-hub__season-pass"
+            onClick={onOpenSeasonPass}
+            aria-label="Season Pass"
+          >
+            <span className="castle-hub__season-pass-ticket" aria-hidden>🎟️</span>
+            <span className="castle-hub__season-pass-body">
+              <span className="castle-hub__season-pass-title">Season Pass</span>
+              <span className="castle-hub__season-pass-day">
+                {seasonPass ? `День ${seasonPass.currentDay}/${seasonPass.totalDays}` : 'Награды сезона'}
+              </span>
+            </span>
+            {seasonPass?.unclaimedCount > 0 && (
+              <span className="castle-hub__season-pass-badge">{seasonPass.unclaimedCount}</span>
+            )}
+          </button>
+        )}
+      </div>
 
       <nav className="castle-hub__side-left">
         {HOME_LEFT_NAV.map((b) => (
@@ -208,7 +225,6 @@ export function CastleHubScreen({
             key={b.key}
             type="button"
             className="castle-hub__side-btn"
-            data-testid={b.key === 'battle' ? 'hub-arena-btn' : undefined}
             onClick={() => onNavigate(b.key)}
           >
             <span className="castle-hub__side-icon-wrap">
@@ -217,12 +233,33 @@ export function CastleHubScreen({
             <span className="castle-hub__side-label">{t(`hub.${b.key}`)}</span>
           </button>
         ))}
+        {/* Кошелёк — на месте бывшей «Арены» */}
+        <button
+          type="button"
+          className="castle-hub__side-btn"
+          onClick={() => onNavigate('wallet')}
+          data-testid="hub-wallet-btn"
+        >
+          <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--wallet">
+            <span className="castle-hub__side-emoji" aria-hidden>⛓️</span>
+          </span>
+          <span className="castle-hub__side-label">{t('hub.wallet')}</span>
+        </button>
       </nav>
 
-      <button type="button" className="castle-hub__title-block" onClick={() => onNavigate('castle')}>
-        <h1 className="castle-hub__title">{t('hub.title')}</h1>
-        <p className="castle-hub__subtitle">{t('hub.subtitle')}</p>
-        <span className="castle-hub__title-hint">{t('hub.titleHint')}</span>
+      <button
+        type="button"
+        className="castle-hub__battle-cta"
+        onClick={() => onNavigate('battle')}
+        data-testid="hub-battle-cta"
+      >
+        <span className="castle-hub__battle-cta-icon" aria-hidden>
+          <NavIcon src={TAB_ICONS.battle} alt="" />
+        </span>
+        <span className="castle-hub__battle-cta-body">
+          <span className="castle-hub__battle-cta-label">{t('hub.toBattle')}</span>
+          <span className="castle-hub__battle-cta-floor">{t('hub.floor', { n: pveTier + 1 })}</span>
+        </span>
       </button>
 
       <div className="castle-hub__float-actions">
@@ -934,9 +971,56 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
   );
 }
 
-export function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [] }) {
+export function AltarGoldSummonButton({ count, resources, onSummon, busy }) {
+  const cost = count === 10 ? GOLD_SUMMON_COST.multi : GOLD_SUMMON_COST.single;
+  const gold = resources?.gold || 0;
+  const canAfford = gold >= cost;
+  const label = count === 10 ? 'Призвать ×10' : 'Призвать';
+  const disabled = busy || !canAfford;
+  const hint = disabled ? altarGoldSummonDisabledReason({ busy, canAfford, count }) : null;
+
+  return (
+    <div className="altar-summon-btn-wrap">
+      <GameButton
+        type="button"
+        className={`altar-summon-btn altar-summon-btn--gold ${count === 10 ? 'altar-summon-btn--multi' : ''} ${!canAfford ? 'altar-summon-btn--disabled' : ''}`}
+        disabled={disabled}
+        loading={busy}
+        debounceMs={600}
+        onClick={() => onSummon(count)}
+      >
+        <span className="altar-summon-btn__label">{label}</span>
+        <span className="altar-summon-btn__cost">
+          <NavIcon src={RES_ICON_PATHS.gold} alt="" className="altar-summon-btn__icon" />
+          <span>{fmt(gold)}/{fmt(cost)}</span>
+        </span>
+      </GameButton>
+      <DisabledCtaHint reason={hint} />
+    </div>
+  );
+}
+
+const ALTAR_BANNERS = ['crystal', 'gold'];
+
+export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [] }) {
   const [altarTab, setAltarTab] = useState('summon');
+  const [summonBanner, setSummonBanner] = useState('crystal');
   const [busy, setBusy] = useState(false);
+  const touchStartX = useRef(null);
+  const bannerIdx = ALTAR_BANNERS.indexOf(summonBanner);
+
+  function goToBanner(idx) {
+    if (idx < 0 || idx >= ALTAR_BANNERS.length) return;
+    setSummonBanner(ALTAR_BANNERS[idx]);
+  }
+  function handleTouchStart(e) { touchStartX.current = e.touches[0].clientX; }
+  function handleTouchEnd(e) {
+    if (touchStartX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) < 40) return;
+    goToBanner(dx < 0 ? bannerIdx + 1 : bannerIdx - 1);
+  }
   const ownedTemplateIds = useMemo(() => new Set((heroes || []).map((h) => h.templateId)), [heroes]);
   const pityLeft = Math.max(0, SUMMON_PITY_MAX - (summonPity % SUMMON_PITY_MAX));
   const pityPct = Math.min(100, Math.round(((summonPity % SUMMON_PITY_MAX) / SUMMON_PITY_MAX) * 100));
@@ -950,11 +1034,20 @@ export function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resour
     }
   }
 
+  async function handleGoldSummon(count) {
+    setBusy(true);
+    try {
+      await onGoldSummon(count);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (lastPulls && lastPulls.length > 0) {
     return (
       <div className="altar-screen altar-screen--reveal" data-testid="altar-panel">
         <SummonReveal pulls={lastPulls} title="Результат призыва" onDone={onDismissPulls}
-          onAgain={() => handleSummon(lastPulls.length)} />
+          onAgain={() => (summonBanner === 'gold' ? handleGoldSummon(lastPulls.length) : handleSummon(lastPulls.length))} />
       </div>
     );
   }
@@ -996,40 +1089,78 @@ export function AltarPanel({ onSummon, onBack, lastPulls, onDismissPulls, resour
         </div>
 
         {altarTab === 'summon' ? (
-          <>
-            <div className="altar-portrait">
-              <div className="altar-portrait__frame">
-                <img src={ALTAR_PORTRAIT} alt="" className="altar-portrait__img" draggable={false} />
-                <div className="altar-portrait__shine" aria-hidden="true" />
+          <div className="altar-banner" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+            <div className="altar-banner-pager">
+              <button type="button" className="altar-banner-pager__arrow" disabled={bannerIdx === 0} onClick={() => goToBanner(bannerIdx - 1)} aria-label="Предыдущий баннер">‹</button>
+              <div className="altar-banner-pager__title">
+                <span>{summonBanner === 'gold' ? 'Золотой алтарь' : 'Алтарь кристаллов'}</span>
+                <div className="altar-banner-pager__dots">
+                  {ALTAR_BANNERS.map((b, i) => (
+                    <span key={b} className={`altar-banner-pager__dot ${i === bannerIdx ? 'altar-banner-pager__dot--active' : ''}`} />
+                  ))}
+                </div>
               </div>
+              <button type="button" className="altar-banner-pager__arrow" disabled={bannerIdx === ALTAR_BANNERS.length - 1} onClick={() => goToBanner(bannerIdx + 1)} aria-label="Следующий баннер">›</button>
             </div>
 
-            <div className="altar-pity">
-              <div className="altar-pity__bar">
-                <div className="altar-pity__fill" style={{ width: `${Math.max(pityPct, pityPct > 0 ? 3 : 0)}%` }} />
-                <span className="altar-pity__chest">🎁</span>
-              </div>
-              <span className="altar-pity__label">{summonPity % SUMMON_PITY_MAX}/{SUMMON_PITY_MAX}</span>
-            </div>
+            {summonBanner === 'crystal' ? (
+              <>
+                <div className="altar-portrait">
+                  <div className="altar-portrait__frame">
+                    <img src={ALTAR_PORTRAIT} alt="" className="altar-portrait__img" draggable={false} />
+                    <div className="altar-portrait__shine" aria-hidden="true" />
+                  </div>
+                </div>
 
-            <div className="altar-guarantee">
-              <p className="altar-guarantee__main">
-                {pityLeft <= 1
-                  ? 'Следующий призыв — гарантированный легендарный герой!'
-                  : <>Накоплено <b>{SUMMON_PITY_MAX}</b> призывов — гарантированный легендарный герой</>}
-              </p>
-              {pityLeft > 1 && (
-                <p className="altar-guarantee__sub">
-                  Ещё {pityLeft} {pityLeft < 5 ? 'призыва' : 'призывов'} до гарантии
-                </p>
-              )}
-            </div>
+                <div className="altar-pity">
+                  <div className="altar-pity__bar">
+                    <div className="altar-pity__fill" style={{ width: `${Math.max(pityPct, pityPct > 0 ? 3 : 0)}%` }} />
+                    <span className="altar-pity__chest">🎁</span>
+                  </div>
+                  <span className="altar-pity__label">{summonPity % SUMMON_PITY_MAX}/{SUMMON_PITY_MAX}</span>
+                </div>
 
-            <div className="altar-summon-row">
-              <AltarSummonButton count={1} resources={resources} onSummon={handleSummon} busy={busy} />
-              <AltarSummonButton count={10} resources={resources} onSummon={handleSummon} busy={busy} />
-            </div>
-          </>
+                <div className="altar-guarantee">
+                  <p className="altar-guarantee__main">
+                    {pityLeft <= 1
+                      ? 'Следующий призыв — гарантированный легендарный герой!'
+                      : <>Накоплено <b>{SUMMON_PITY_MAX}</b> призывов — гарантированный легендарный герой</>}
+                  </p>
+                  {pityLeft > 1 && (
+                    <p className="altar-guarantee__sub">
+                      Ещё {pityLeft} {pityLeft < 5 ? 'призыва' : 'призывов'} до гарантии
+                    </p>
+                  )}
+                </div>
+
+                <div className="altar-summon-row">
+                  <AltarSummonButton count={1} resources={resources} onSummon={handleSummon} busy={busy} />
+                  <AltarSummonButton count={10} resources={resources} onSummon={handleSummon} busy={busy} />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="altar-portrait altar-portrait--gold">
+                  <div className="altar-portrait__frame altar-portrait__frame--gold">
+                    <img src={ALTAR_PORTRAIT} alt="" className="altar-portrait__img" draggable={false} />
+                    <div className="altar-portrait__shine" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <div className="altar-guarantee">
+                  <p className="altar-guarantee__main">
+                    Призыв за золото — макс. редкость <b>Эпик</b>
+                  </p>
+                  <p className="altar-guarantee__sub">Шанс эпического героя: 3%</p>
+                </div>
+
+                <div className="altar-summon-row">
+                  <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} />
+                  <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} />
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <div className="altar-codex-wrap">
             <Suspense fallback={<p className="empty-text">Загружаем сборник…</p>}>

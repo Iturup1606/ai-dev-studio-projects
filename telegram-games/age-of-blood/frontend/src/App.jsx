@@ -16,7 +16,6 @@ import {
 import { skillStatChips, formatSkillStatsLine } from './utils/skillStats';
 import {
   EXPERTISE_MAX_PER_STAT,
-  EXPERTISE_BONUS_PCT,
   EXPERTISE_STAT_ORDER,
   expertiseCostFor,
   expertiseStatMeta,
@@ -87,6 +86,7 @@ import DisabledCtaHint, {
 import PvpSeasonPanel from './components/PvpSeasonPanel';
 import WalletConnectChip from './components/WalletConnectChip';
 const LazyWeb3TokenPanel = lazy(() => import('./components/Web3TokenPanel'));
+const LazySeasonPassModal = lazy(() => import('./components/SeasonPassModal'));
 const LazyOnboardingGuide = lazy(() => import('./components/OnboardingGuide'));
 const LazyWalletTab = lazy(() => import('./tabs/WalletTab'));
 const LazyAllianceTab = lazy(() => import('./tabs/AllianceTab'));
@@ -258,16 +258,18 @@ const STAT_GROWTH    = { str:2.7, int:3.6, sta:2.43, agi:1.5, acc:1.8 };
 // Позиции ступенек на пути (снизу вверх, зигзагом, как в референсе)
  // сколько этажей показываем за раз в ленте
 
+// ECON_SCALE=10 — мягкие валюты масштабированы; держим в синхроне с backend/economy.js.
+const ECON_SCALE_UI = 10;
 const TERRITORY_TYPES_UI = [
-  { id: 'gold', name: 'Золотые прииски', short: 'Прииск', facilityIcon: 'pickaxe', color: '#e8b94d', rate: 90, guardBaseHp: 1600 },
-  { id: 'wood', name: 'Лесопилки', short: 'Лес', color: '#4a8c4a', rate: 70, guardBaseHp: 1400 },
-  { id: 'stone', name: 'Каменоломни', short: 'Камень', color: '#9aa3ad', rate: 55, guardBaseHp: 1300 },
-  { id: 'iron', name: 'Железные рудники', short: 'Руда', facilityIcon: 'gears', color: '#7a8a9a', rate: 62, guardBaseHp: 1420 },
+  { id: 'gold', name: 'Золотые прииски', short: 'Прииск', facilityIcon: 'pickaxe', color: '#e8b94d', rate: 90 * ECON_SCALE_UI, guardBaseHp: 1600 },
+  { id: 'wood', name: 'Лесопилки', short: 'Лес', color: '#4a8c4a', rate: 70 * ECON_SCALE_UI, guardBaseHp: 1400 },
+  { id: 'stone', name: 'Каменоломни', short: 'Камень', color: '#9aa3ad', rate: 55 * ECON_SCALE_UI, guardBaseHp: 1300 },
+  { id: 'iron', name: 'Железные рудники', short: 'Руда', facilityIcon: 'gears', color: '#7a8a9a', rate: 62 * ECON_SCALE_UI, guardBaseHp: 1420 },
 ];
 const TERRITORY_MAX_SLOTS_UI = 6;
 const TERRITORY_CAP_HOURS_UI = 8;
 const TERRITORY_MANUAL_BONUS_UI = 1.15;
-const TERRITORY_EXPAND_BASE_UI = 10000;
+const TERRITORY_EXPAND_BASE_UI = 10000 * ECON_SCALE_UI;
 const TERRITORY_EXPAND_GROWTH_UI = 2.5;
 
 const TERRITORY_GUARDS = [
@@ -340,14 +342,15 @@ const LORE_LINES = [
   'Твой путь начинается здесь.',
 ];
 
+// Значения совпадают с бэкендом DAILY_REWARDS (daily-quests.js, золото/дерево/камень уже ×ECON_SCALE).
 const DAILY_REWARDS_UI = [
-  { day: 1, iconType: 'gold', reward: { gold: 100 } },
-  { day: 2, iconType: 'wood', reward: { gold: 150, wood: 100 } },
-  { day: 3, iconType: 'crystals', reward: { gold: 200, crystals: 5 } },
-  { day: 4, iconType: 'stone', reward: { gold: 250, wood: 150, stone: 100 } },
-  { day: 5, iconType: 'crystals', reward: { gold: 300, crystals: 10 } },
-  { day: 6, iconType: 'crystals', reward: { gold: 400, crystals: 10 } },
-  { day: 7, crown: true, reward: { gold: 600, crystals: 40 } },
+  { day: 1, iconType: 'gold', reward: { gold: 1000 } },
+  { day: 2, iconType: 'wood', reward: { gold: 1500, wood: 1000 } },
+  { day: 3, iconType: 'crystals', reward: { gold: 2000, stone: 1000, crystals: 1 } },
+  { day: 4, iconType: 'stone', reward: { gold: 2500, wood: 1500, stone: 1000 } },
+  { day: 5, iconType: 'crystals', reward: { gold: 3000, crystals: 2 } },
+  { day: 6, iconType: 'crystals', reward: { gold: 4000, wood: 2000, stone: 1500, crystals: 2 } },
+  { day: 7, crown: true, reward: { gold: 6000, wood: 3000, stone: 2500, crystals: 6 } },
 ];
 
 const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
@@ -1161,11 +1164,15 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
 
   const matName = (id) => materialsCatalog[id]?.name || id;
 
-  const converterLabel = (resType, emoji, resLabel) => {
+  const converterLabel = (resType) => {
     const c = converters[resType];
     if (!c) return null;
     const net = Math.max(1, Math.round(c.materialGain * (1 - (c.feePct || 0))));
-    return `${c.resourceCost}${emoji} → ${net} ${matName(c.materialId)}`;
+    return (
+      <span className="material-economy-btn__label">
+        {fmt(c.resourceCost)} <ResourceIcon type={resType} size="xs" /> → {net} {matName(c.materialId)}
+      </span>
+    );
   };
 
   async function run(action, body) {
@@ -1195,19 +1202,19 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
       <div className="material-economy-extras__row">
         <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.wood || 0) < (converters.wood?.resourceCost || 90)}
           onClick={() => run('/api/craft/convert-resource', { resourceType: 'wood', batches: 1 })}>
-          {converterLabel('wood', '🪵', 'дерево') || 'Дерево → древесина'}
+          {converterLabel('wood') || 'Дерево → древесина'}
         </button>
         <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.stone || 0) < (converters.stone?.resourceCost || 70)}
           onClick={() => run('/api/craft/convert-resource', { resourceType: 'stone', batches: 1 })}>
-          {converterLabel('stone', '🪨', 'камень') || 'Камень → пыль'}
+          {converterLabel('stone') || 'Камень → пыль'}
         </button>
         <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.iron || 0) < (converters.iron?.resourceCost || 50)}
           onClick={() => run('/api/craft/convert-resource', { resourceType: 'iron', batches: 1 })}>
-          {converterLabel('iron', '⚙️', 'железо') || 'Железо → руда'}
+          {converterLabel('iron') || 'Железо → руда'}
         </button>
         <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.gold || 0) < (converters.gold?.resourceCost || 800)}
           onClick={() => run('/api/craft/convert-resource', { resourceType: 'gold', batches: 1 })}>
-          {converterLabel('gold', '🪙', 'золото') || 'Золото → кожа зверя'}
+          {converterLabel('gold') || 'Золото → кожа зверя'}
         </button>
       </div>
       <p className="material-economy-extras__hint" style={{ marginTop: 6 }}>Кожа зверя также падает с обычных PvE-боссов (~22%)</p>
@@ -1302,16 +1309,25 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
               <div className="material-craft-card__body">
                 <p className="material-craft-card__name">{recipe.name}</p>
                 <p className="material-craft-card__rarity" style={{ color: rarityColor }}>{rarityMeta.label}</p>
-                {recipe.description && (
+                {recipe.effectDesc ? (
+                  <p className="material-craft-card__effect">⚔️ {recipe.effectDesc}</p>
+                ) : recipe.description ? (
                   <p className="material-craft-card__desc">{recipe.description}</p>
-                )}
+                ) : null}
                 <div className="material-craft-card__cost">
                   {Object.entries(recipe.cost).map(([matId, need]) => {
-                    const meta = materialsCatalog[matId] || { icon: '🧪', name: matId };
+                    const meta = materialsCatalog[matId] || { icon: '🧪', name: matId, image: null };
                     const have = materials?.[matId] || 0;
                     return (
-                      <span key={matId} className="material-craft-cost" style={{ color: have >= need ? '#6fcf97' : '#e05555' }} title={meta.name}>
-                        {meta.icon} {have}/{need}
+                      <span key={matId} className={`material-craft-cost${have >= need ? ' material-craft-cost--ok' : ' material-craft-cost--low'}`} title={meta.name}>
+                        <img
+                          className="material-craft-cost__icon"
+                          src={materialAsset(matId)}
+                          alt=""
+                          onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'inline'); }}
+                        />
+                        <span className="material-craft-cost__emoji" style={{ display: 'none' }}>{meta.icon}</span>
+                        {' '}{have}/{need}
                       </span>
                     );
                   })}
@@ -1446,6 +1462,8 @@ function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, cra
           const affordable = canAfford(recipe.cost);
           const imgSrc = equipImageSrc(recipe);
 
+          const cost = discountedCost(recipe.cost || {});
+          const statText = recipe.bonusText || recipe.affinityLabel || '';
           return (
             <div key={recipe.id} className={`forge-card forge-card-minimal forge-card-${recipe.rarity} ${levelLocked ? 'forge-card-level-locked' : ''}`}>
               <div className="forge-card-thumb">
@@ -1455,15 +1473,27 @@ function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, cra
                   onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
                 />
                 <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
+                {recipe.grade && <span className="forge-card-grade">{recipe.grade}</span>}
               </div>
               <p className="forge-card-name">{recipe.name}</p>
+              {statText && <p className="forge-card-stat">{statText}</p>}
+              <div className="forge-card-cost" aria-label="Нужно для крафта">
+                {Object.entries(cost).map(([res, amount]) => {
+                  const have = resources?.[res] || 0;
+                  return (
+                    <span key={res} className={`forge-card-cost__item${have < amount ? ' forge-card-cost__item--low' : ''}`}>
+                      <ResourceIcon type={res} size="xs" /> {fmt(amount)}
+                    </span>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 className={`forge-card-craft-btn ${affordable && !levelLocked && !craftBusy ? '' : 'forge-btn-locked'}`}
                 disabled={craftBusy || levelLocked || !affordable}
                 onClick={() => handleCraft(recipe)}
               >
-                {levelLocked ? '🔒 Закрыто' : affordable ? 'Скрафтовать' : 'Нет ресурсов'}
+                {levelLocked ? `🔒 Нужен ур. ${recipe.reqLevel}` : affordable ? 'Скрафтовать' : 'Не хватает ресурсов'}
               </button>
             </div>
           );
@@ -1492,7 +1522,9 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems,
   const itemSlots = Array.from({ length: backpackSlots }, (_, i) => allSlots[i] || null);
   const chestSlots = allSlots.filter((s) => s && s.type === 'chest' && BOSS_CHEST_IDS.includes(s.id));
 
-  const expandCost = Math.round(750 * Math.pow(1.18, Math.max(0, Math.round((backpackSlots - 40) / 10))));
+  // Точная формула бэкенда backpackExpandCost: roundNice(500 * 2^N, 50), N = (slots-40)/10.
+  const expandPurchases = Math.max(0, Math.round((backpackSlots - 40) / 10));
+  const expandCost = Math.round(500 * Math.pow(2, expandPurchases) / 50) * 50;
   const used = backpackUsed ?? allSlots.filter(Boolean).length;
 
   const displayCtx = { heroesCatalog: HEROES_CATALOG, heroLocal: HERO_LOCAL, equipmentCatalog, equipmentRolls, craftConfig };
@@ -2275,6 +2307,7 @@ function extractBackgroundUrls(style) {
 
 function App() {
   const [user, setUser]             = useState(null);
+  useEffect(() => { userRef.current = user; }, [user]);
   const [avatarRevision, setAvatarRevision] = useState(0);
   const bumpAvatarRevision = useCallback(() => setAvatarRevision((n) => n + 1), []);
   const [lordNick, setLordNick]     = useState(() => localStorage.getItem('eradon_nick') || '');
@@ -2294,6 +2327,7 @@ function App() {
   const [battleTeamSnapshot, setBattleTeamSnapshot] = useState(null);
   const [soonModal, setSoonModal] = useState(null);
   const [showMail, setShowMail] = useState(false);
+  const [showSeasonPass, setShowSeasonPass] = useState(false);
   const [wavesResult,  setWavesResult]  = useState(null);
   const [opponentName, setOpponentName] = useState('');
   const [starterPulls, setStarterPulls] = useState(null);
@@ -2320,6 +2354,8 @@ function App() {
   const [activeSquad, setActiveSquadRaw] = useState(() => loadSquadFromStorage(getUserId()));
   const clientUserId = useMemo(() => getUserId(), []);
   const teamSaveBusyRef = useRef(false);
+  const initInFlightRef = useRef(null);
+  const userRef = useRef(null);
 
   const persistBattleTeam = useCallback(async (heroIds) => {
     const uid = user?.id ?? clientUserId;
@@ -2479,9 +2515,15 @@ function App() {
     return computeProgressGoals({ user, activeSquad });
   }, [user, activeSquad]);
 
-  const loadGameConfig = useCallback(async (configVersion) => {
+  const loadGameConfig = useCallback(async () => {
     try {
-      const cachedVer = configVersion || sessionStorage.getItem('aob_config_version');
+      // Версию для notModified берём только если реально есть закэшированный конфиг,
+      // иначе на свежей сессии сервер вернёт notModified и мы останемся без craftConfig.
+      let cachedVer = '';
+      try {
+        const haveCache = !!sessionStorage.getItem('aob_craft_config');
+        cachedVer = haveCache ? (sessionStorage.getItem('aob_config_version') || '') : '';
+      } catch { /* ignore */ }
       const q = cachedVer ? `?v=${encodeURIComponent(cachedVer)}` : '';
       const data = await api(`/api/game-config${q}`);
       if (data.notModified) return;
@@ -2497,12 +2539,17 @@ function App() {
   }, []);
 
   const loadUser = useCallback(async () => {
+    // Дедуп: параллельные вызовы (эффект + авто-ретрай гостевого ключа) конфликтуют
+    // на /api/init и второй возвращает 403 (гонка device/secret). Возвращаем один промис.
+    if (initInFlightRef.current) return initInFlightRef.current;
+    const run = (async () => {
     try {
       const data = await api('/api/init', buildInitPayload(clientUserId));
       if (data.sessionToken) setSessionToken(data.sessionToken);
       if (data.guestSecret) setGuestSecret(data.guestSecret);
       if (data.user?.id) setCanonicalUserId(data.user.id);
       setUser(data.user);
+      setError('');
       const serverNick = String(data.user?.firstName || '').trim();
       const localNick = (() => {
         try { return String(localStorage.getItem('eradon_nick') || '').trim(); } catch { return ''; }
@@ -2539,8 +2586,17 @@ function App() {
         setTimeout(scheduleConfig, 200);
       }
     } catch (e) {
-      reportError(e);
+      // Гостевые гонки на init (device/secret) авто-восстанавливаются следующим
+      // запросом — не показываем баннер, если профиль уже загружен.
+      const guestRace = e?.code === 'GUEST_SECRET_REQUIRED'
+        || e?.code === 'GUEST_SECRET_INVALID'
+        || e?.code === 'GUEST_DEVICE_MISMATCH'
+        || e?.code === 'GUEST_DEVICE_REQUIRED';
+      if (!(guestRace && userRef.current)) reportError(e);
     }
+    })();
+    initInFlightRef.current = run;
+    try { await run; } finally { initInFlightRef.current = null; }
   }, [clientUserId, reportError, loadGameConfig]);
 
   const withUserRetry = useCallback(async (fn) => {
@@ -2837,6 +2893,17 @@ function App() {
     setError('');
     try {
       const data = await api('/api/summon', { userId, count });
+      setUser(data.user);
+      setLastPulls(data.pulls);
+    } catch (e) {
+      setError(normalizeAppError(e));
+    }
+  }
+
+  async function handleGoldSummon(count) {
+    setError('');
+    try {
+      const data = await api('/api/summon/gold', { userId, count });
       setUser(data.user);
       setLastPulls(data.pulls);
     } catch (e) {
@@ -3279,12 +3346,15 @@ function App() {
         heroes={user.heroes}
         activeSquad={activeSquad}
         onOpenMail={() => setShowMail(true)}
+        onOpenSeasonPass={() => setShowSeasonPass(true)}
+        seasonPass={user.seasonPass}
         userId={userId}
         solana={user.solana}
         onUserUpdate={setUser}
         power={user.power}
         vip={user.vip}
         vipNotify={canShowDailyLogin(user) && !user.dailyClaimedToday}
+        pveTier={user.pveTier || 0}
       />
     );
   } else if (activeTab === 'castle') {
@@ -3296,6 +3366,7 @@ function App() {
       content = (
         <AltarPanel
           onSummon={handleSummon}
+          onGoldSummon={handleGoldSummon}
           onBack={backToHub}
           lastPulls={lastPulls}
           onDismissPulls={() => setLastPulls(null)}
@@ -3524,6 +3595,8 @@ function App() {
         onNavigateRating={() => setActiveTab('rating')}
         onNavigateGuild={() => setActiveTab('guild')}
         onNavigateExpertise={() => setActiveTab('expertise')}
+        onEquip={handleEquip}
+        onUnequip={handleUnequip}
         bloodRubies={user.bloodRubies || 0}
         wins={winsDisplay}
         losses={lossesDisplay}
@@ -3533,6 +3606,9 @@ function App() {
         onAvatarChanged={bumpAvatarRevision}
         vip={user.vip}
         solana={user.solana}
+        ownedCosmetics={user.ownedCosmetics}
+        founderBadge={user.founderBadge}
+        season={user.season}
       />
       </Suspense>
     );
@@ -3637,12 +3713,6 @@ function App() {
     );
   } else if (activeTab === 'chest') {
     content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
-  } else if (activeTab === 'equipment') {
-    content = <ForgeTab resources={displayResources} materials={user.materials} craftConfig={craftConfig} recipes={activeEquipmentCatalog}
-                onCraft={handleCraft} onMaterialCraft={handleMaterialCraft}
-                kuznitsaLevel={user.buildings.kuznitsa.level}
-                userId={userId} onUserUpdate={setUser} lordLevel={lord.level} heroes={user.heroes}
-                craftBuffs={user.craftBuffs || []} heroDust={user.heroDust || 0} />;
   }
 
   return (
@@ -3687,6 +3757,11 @@ function App() {
 
       {soonModal && <SoonModal title={soonModal} onClose={() => setSoonModal(null)} />}
       {showMail && <MailModal onClose={() => setShowMail(false)} />}
+      {showSeasonPass && (
+        <Suspense fallback={null}>
+          <LazySeasonPassModal userId={userId} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} />
+        </Suspense>
+      )}
 
       {craftReveal && (
         <EquipCraftReveal

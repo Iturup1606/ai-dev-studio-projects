@@ -1,7 +1,7 @@
 import React from 'react';
 import NavIcon from './NavIcon';
 import { useInfo } from './InfoTooltip';
-import { fmt, fmtIncPerSec, buildResourceRows } from '../app/gameUiShared';
+import { fmt, fmtIncPerHour, buildResourceRows } from '../app/gameUiShared';
 
 export default function ResourceBar({ resources, income, variant = 'panel' }) {
   const { openInfo } = useInfo();
@@ -30,8 +30,8 @@ export default function ResourceBar({ resources, income, variant = 'panel' }) {
                 <span className="game-res-chip__max">/ {fmt(r.max)}</span>
               )}
             </div>
-            {fmtIncPerSec(r.inc) && (
-              <div className="game-res-chip__inc">{fmtIncPerSec(r.inc)}/сек</div>
+            {fmtIncPerHour(r.inc) && (
+              <div className="game-res-chip__inc">{fmtIncPerHour(r.inc)}/час</div>
             )}
           </div>
         </button>

@@ -547,13 +547,13 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         />
       </p>
       <div className="alliance-treasury-donate">
-        {['gold', 'wood', 'stone', 'iron'].map((k) => (
+        {[['gold', 'Золото'], ['wood', 'Дерево'], ['stone', 'Камень'], ['iron', 'Железо']].map(([k, label]) => (
           <input
             key={k}
             className="intro-input"
             type="number"
             min={0}
-            placeholder={k}
+            placeholder={label}
             value={treasury[k] || ''}
             onChange={(ev) => setTreasury({ ...treasury, [k]: parseInt(ev.target.value, 10) || 0 })}
           />

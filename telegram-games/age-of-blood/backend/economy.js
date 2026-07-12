@@ -3,6 +3,14 @@
  * Round numbers (500 / 1000 steps) for sensible progressive scaling.
  */
 
+/**
+ * Глобальный множитель «мягких» валют (золото/дерево/камень/железо).
+ * Масштабирует ОДНОВРЕМЕННО цены, доход, капы, старт и награды — соотношения
+ * (время на покупку, часы оффлайн-капа) не меняются, но числа выглядят весомее.
+ * Кристаллы/пыль/карты НЕ масштабируются: кристаллы привязаны к $ в магазине.
+ */
+const ECON_SCALE = 10;
+
 /** Round to nearest step (default 500). */
 function roundNice(value, step = 500) {
   return Math.round(value / step) * step;
@@ -10,7 +18,7 @@ function roundNice(value, step = 500) {
 
 // ── Institute (research tiers) ───────────────────────────────
 // Tier N cost = 5000 × 3^N  →  5k, 15k, 45k, 135k, 405k
-const RESEARCH_BASE = 5000;
+const RESEARCH_BASE = 5000 * ECON_SCALE;
 const RESEARCH_GROWTH = 3;
 
 function researchCost(_node, currentTier) {
@@ -19,7 +27,7 @@ function researchCost(_node, currentTier) {
 
 // ── Castle buildings (kazarma, kuznitsa, …) ────────────────
 // Level L cost = 2500 × 2^L  →  5k, 10k, 20k, 40k …
-const BUILDING_UPGRADE_BASE = 2500;
+const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 const BUILDING_UPGRADE_GROWTH = 2;
 
 const BUILDINGS_META = {
@@ -37,7 +45,7 @@ function upgradeCost(_building, level) {
 
 // ── Castle level (gate for other systems) ────────────────────
 // Level L cost = 10000 × 2.5^(L−1)  →  10k, 25k, 62.5k, 156k
-const CASTLE_UPGRADE_BASE = 10000;
+const CASTLE_UPGRADE_BASE = 10000 * ECON_SCALE;
 const CASTLE_UPGRADE_GROWTH = 2.5;
 
 function castleUpgradeCost(level) {
@@ -74,6 +82,7 @@ function gearCraftCost(recipe, tierIndex = 0) {
   const total = roundNice(GEAR_BASE_TOTAL * rarityMult * (1 + tierIndex * GEAR_TIER_STEP), 1000);
   const crystalShare = GEAR_CRYSTAL_SHARE[recipe.rarity] || 0;
   const ironShare = GEAR_IRON_SHARE[recipe.rarity] || 0;
+  // Кристаллы НЕ масштабируем (привязка к $), считаем от нескалированной базы.
   const crystals = crystalShare > 0 ? roundNice(total * crystalShare, 10) : 0;
   const iron = ironShare > 0 ? roundNice(total * ironShare, 50) : 0;
   const materialPool = total - crystals - iron;
@@ -81,10 +90,11 @@ function gearCraftCost(recipe, tierIndex = 0) {
   const splitSum = Object.values(splits).reduce((a, b) => a + b, 0);
   const cost = {};
   Object.entries(splits).forEach(([res, share]) => {
-    cost[res] = roundNice(materialPool * (share / splitSum), res === 'crystals' ? 10 : 500);
+    // Мягкие материалы (дерево/камень/золото) масштабируем ×ECON_SCALE.
+    cost[res] = roundNice(materialPool * (share / splitSum) * ECON_SCALE, res === 'crystals' ? 10 : 500);
   });
   if (crystals > 0) cost.crystals = crystals;
-  if (iron > 0) cost.iron = iron;
+  if (iron > 0) cost.iron = iron * ECON_SCALE;
   return cost;
 }
 
@@ -102,7 +112,7 @@ function attachGearCosts(recipes) {
 
 // ── Hero level (gold) ───────────────────────────────────────
 // Level L cost = 2500 × 1.5^L
-const HERO_LEVEL_BASE = 2500;
+const HERO_LEVEL_BASE = 2500 * ECON_SCALE;
 const HERO_LEVEL_GROWTH = 1.5;
 
 function heroLevelUpCost(heroLevel) {
@@ -135,7 +145,7 @@ function skillUpgradeCostOptions(skillLevel) {
 
 // ── Amulets (gold) ───────────────────────────────────────────
 // Level L cost = 5000 × 2^L
-const AMULET_BASE = 5000;
+const AMULET_BASE = 5000 * ECON_SCALE;
 const AMULET_GROWTH = 2;
 
 function amuletUpgradeCost(_amulet, currentLevel) {
@@ -144,7 +154,7 @@ function amuletUpgradeCost(_amulet, currentLevel) {
 
 // ── Territory slot expansion (gold) ──────────────────────────
 // Next slot cost = 10000 × 2.5^(currentSlots − 2)
-const TERRITORY_EXPAND_BASE = 10000;
+const TERRITORY_EXPAND_BASE = 10000 * ECON_SCALE;
 const TERRITORY_EXPAND_GROWTH = 2.5;
 
 function territoryExpandCost(currentSlots) {
@@ -188,8 +198,8 @@ function speedupCost(secondsRemaining) {
 
 // ── Поход героев (Маяк) ─────────────────────────────────────
 const EXPEDITION_BASE = {
-  gold: 900,
-  iron: 120,
+  gold: 900 * ECON_SCALE,
+  iron: 120 * ECON_SCALE,
   heroDust: 10,
   heroDustMin: 14,
   heroDustMax: 24,
@@ -208,14 +218,14 @@ function expeditionRewards(bonusMultiplier = 1) {
 }
 
 // ── Казна замка: слив излишков дерева/камня ───────────────────
-const CASTLE_DONATE_MIN = 500;
-const CASTLE_DONATE_DAILY_CAP = 30000;
+const CASTLE_DONATE_MIN = 500 * ECON_SCALE;
+const CASTLE_DONATE_DAILY_CAP = 30000 * ECON_SCALE;
 const CASTLE_TREASURY_MILESTONES = [
-  { id: 'w100',  points: 100,  reward: { gold: 200, crystals: 8 } },
-  { id: 'w250',  points: 250,  reward: { gold: 500, crystals: 15, iron: 40 } },
-  { id: 'w500',  points: 500,  reward: { gold: 1000, crystals: 25, iron: 80 } },
-  { id: 'w1000', points: 1000, reward: { gold: 2000, crystals: 40, heroDust: 25 } },
-  { id: 'w1800', points: 1800, reward: { gold: 4000, crystals: 50, heroDust: 50, iron: 120, summonCards: 1 } },
+  { id: 'w100',  points: 100,  reward: { gold: 200 * ECON_SCALE, crystals: 8 } },
+  { id: 'w250',  points: 250,  reward: { gold: 500 * ECON_SCALE, crystals: 15, iron: 40 * ECON_SCALE } },
+  { id: 'w500',  points: 500,  reward: { gold: 1000 * ECON_SCALE, crystals: 25, iron: 80 * ECON_SCALE } },
+  { id: 'w1000', points: 1000, reward: { gold: 2000 * ECON_SCALE, crystals: 40, heroDust: 25 } },
+  { id: 'w1800', points: 1800, reward: { gold: 4000 * ECON_SCALE, crystals: 50, heroDust: 50, iron: 120 * ECON_SCALE, summonCards: 1 } },
 ];
 
 function treasuryWeekKey(now = Date.now()) {
@@ -227,8 +237,9 @@ function treasuryWeekKey(now = Date.now()) {
 }
 
 function donateTreasuryPoints(resType, amount) {
-  if (resType === 'wood') return Math.floor(amount / 50);
-  if (resType === 'stone') return Math.floor(amount / 40);
+  // Делители масштабированы, чтобы очки казны копились в том же темпе, что и раньше.
+  if (resType === 'wood') return Math.floor(amount / (50 * ECON_SCALE));
+  if (resType === 'stone') return Math.floor(amount / (40 * ECON_SCALE));
   return 0;
 }
 
@@ -274,12 +285,13 @@ function publicCastleTreasury(user) {
 
 /** Целевые ориентиры баланса (F2P, ~1 ч активной игры в день). */
 const BALANCE_TARGETS = {
-  day1:  { passiveGoldPerHour: 10000, passiveIronPerHour: 500, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
-  day7:  { passiveGoldPerHour: 25000, passiveIronPerHour: 1200, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
-  day30: { passiveGoldPerHour: 60000, passiveIronPerHour: 3000, freeCrystalsPerDay: 100, summonsPerDay: 1.0,  buildingUpgrades: '8–12' },
+  day1:  { passiveGoldPerHour: 10000 * ECON_SCALE, passiveIronPerHour: 500 * ECON_SCALE, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
+  day7:  { passiveGoldPerHour: 25000 * ECON_SCALE, passiveIronPerHour: 1200 * ECON_SCALE, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
+  day30: { passiveGoldPerHour: 60000 * ECON_SCALE, passiveIronPerHour: 3000 * ECON_SCALE, freeCrystalsPerDay: 100, summonsPerDay: 1.0,  buildingUpgrades: '8–12' },
 };
 
 module.exports = {
+  ECON_SCALE,
   roundNice,
   RESEARCH_BASE,
   RESEARCH_GROWTH,

@@ -742,7 +742,8 @@ const CRAFT_RECIPES_RAW = [
   }
 ];
 
-const CRAFT_RECIPES = attachGearCosts(CRAFT_RECIPES_RAW);
+// Проценты убраны: снимаем статичное спец-свойство (%) со всех рецептов — только фикс. числа.
+const CRAFT_RECIPES = attachGearCosts(CRAFT_RECIPES_RAW).map(({ special, ...r }) => r);
 const RECIPE_BY_ID = Object.fromEntries(CRAFT_RECIPES.map(r => [r.id, r]));
 
 function recipeImage(id) {

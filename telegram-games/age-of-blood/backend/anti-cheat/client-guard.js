@@ -18,10 +18,21 @@ const ROUTE_FIELD_ALLOWLIST = {
   '/api/rank/claim': [], // tierId only
 };
 
+const ROUTE_FIELD_ALLOWLIST_PATTERNS = [
+  { pattern: /^\/api\/real-shop\/orders\/[^/]+\/confirm$/, allow: ['walletAddress'] },
+];
+
 function getForbiddenFieldsForRoute(path) {
   const allow = ROUTE_FIELD_ALLOWLIST[path];
-  if (!allow) return FORBIDDEN_BODY_FIELDS;
-  return FORBIDDEN_BODY_FIELDS.filter((f) => !allow.includes(f));
+  if (allow) {
+    return FORBIDDEN_BODY_FIELDS.filter((f) => !allow.includes(f));
+  }
+  for (const entry of ROUTE_FIELD_ALLOWLIST_PATTERNS) {
+    if (entry.pattern.test(path)) {
+      return FORBIDDEN_BODY_FIELDS.filter((f) => !entry.allow.includes(f));
+    }
+  }
+  return FORBIDDEN_BODY_FIELDS;
 }
 
 function findForbiddenFields(body, forbidden) {

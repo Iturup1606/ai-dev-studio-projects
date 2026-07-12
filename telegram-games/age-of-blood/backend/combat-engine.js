@@ -778,6 +778,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (delta === 0) return;
       const before = f.curHp;
       f.curHp = Math.max(0, Math.min(f.maxHp, f.curHp + delta));
+      if (before === f.curHp) return;
       tryAbyssalDominion(f);
       log.push({
         round,
@@ -1124,6 +1125,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     combatantId: h.combatantId,
     name: h.name,
     templateId: h.templateId,
+    monsterId: h.monsterId || null,
+    unitType: h.unitType || (h.monsterId ? 'monster' : null),
     image: h.image || null,
     hpLeft: h.curHp,
     maxHp: h.maxHp,

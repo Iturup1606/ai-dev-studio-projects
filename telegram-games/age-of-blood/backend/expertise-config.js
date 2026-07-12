@@ -1,11 +1,14 @@
 /**
  * Экспертиза героя — стоимость за игровые ресурсы (server-authoritative).
- * +3% к выбранному стату за каждое очко.
+ * ФИКСИРОВАННАЯ прибавка: +EXPERTISE_FLAT_PER_POINT к стату за каждое очко (без процентов).
  */
+
+const { ECON_SCALE } = require('./economy');
 
 const EXPERTISE_STATS = ['str', 'int', 'sta', 'agi', 'acc'];
 const EXPERTISE_MAX_PER_STAT = 10;
-const EXPERTISE_BONUS_PCT = 3;
+// Плоская прибавка к сырому стату за очко (одинаковая для всех героев).
+const EXPERTISE_FLAT_PER_POINT = 2;
 
 const EXPERTISE_STAT_META = {
   str: { secondary: 'iron', secondaryBase: 10, secondaryGrowth: 4 },
@@ -17,16 +20,20 @@ const EXPERTISE_STAT_META = {
 
 function expertiseGoldCost(currentPoints) {
   const n = Math.max(0, currentPoints);
-  return Math.round(120 + n * 70 + n * n * 4);
+  // ×ECON_SCALE — в масштабе экономики (мягкая валюта), иначе цена ничтожна.
+  return Math.round((120 + n * 70 + n * n * 4) * ECON_SCALE);
 }
 
 function expertiseCostFor(stat, currentPoints) {
   const meta = EXPERTISE_STAT_META[stat];
   if (!meta) return null;
   const n = Math.max(0, currentPoints);
+  // Кристаллы (crystals) не масштабируем; прочие вторичные ресурсы — ×ECON_SCALE.
+  const secondaryRaw = meta.secondaryBase + n * meta.secondaryGrowth;
+  const secondary = meta.secondary === 'crystals' ? secondaryRaw : secondaryRaw * ECON_SCALE;
   return {
     gold: expertiseGoldCost(n),
-    [meta.secondary]: Math.round(meta.secondaryBase + n * meta.secondaryGrowth),
+    [meta.secondary]: Math.round(secondary),
   };
 }
 
@@ -46,7 +53,7 @@ function expertiseResetCrystalCost(spentPoints) {
 function publicExpertiseConfig() {
   return {
     maxPerStat: EXPERTISE_MAX_PER_STAT,
-    bonusPctPerPoint: EXPERTISE_BONUS_PCT,
+    flatPerPoint: EXPERTISE_FLAT_PER_POINT,
     stats: EXPERTISE_STATS,
     sampleCosts: Object.fromEntries(
       EXPERTISE_STATS.map((s) => [s, expertiseCostFor(s, 0)]),
@@ -57,7 +64,7 @@ function publicExpertiseConfig() {
 module.exports = {
   EXPERTISE_STATS,
   EXPERTISE_MAX_PER_STAT,
-  EXPERTISE_BONUS_PCT,
+  EXPERTISE_FLAT_PER_POINT,
   EXPERTISE_STAT_META,
   expertiseCostFor,
   scaleExpertiseCost,

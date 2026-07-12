@@ -125,6 +125,17 @@
       opacity: 0.55;
       cursor: not-allowed;
     }
+    .btn-secondary {
+      margin-top: 10px;
+      background: transparent;
+      color: var(--gold-bright);
+      border: 1px solid rgba(196, 120, 58, 0.45);
+      box-shadow: none;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(196, 120, 58, 0.12);
+      filter: none;
+    }
     .msg {
       margin-top: 16px;
       padding: 12px 14px;
@@ -218,6 +229,7 @@
         </label>
 
         <button type="submit" class="btn" id="submit-btn">Получить пропуск</button>
+        <button type="button" class="btn btn-secondary" id="resend-btn" hidden>Отправить письмо повторно</button>
       </form>
 
       <div id="msg" class="msg" role="status" aria-live="polite"></div>
@@ -241,9 +253,11 @@
 
       const form = document.getElementById('prereg-form');
       const btn = document.getElementById('submit-btn');
+      const resendBtn = document.getElementById('resend-btn');
       const msg = document.getElementById('msg');
       const socialRoot = document.getElementById('social-links');
       let busy = false;
+      let lastPayload = null;
 
       SOCIAL_LINKS.filter(function (item) { return item.url; }).forEach(function (item) {
         const a = document.createElement('a');
@@ -264,8 +278,22 @@
         msg.className = 'msg show ' + type;
       }
 
-      form.addEventListener('submit', async function (e) {
-        e.preventDefault();
+      function buildPayload(resend) {
+        const email = document.getElementById('email').value.trim();
+        const telegram = document.getElementById('telegram').value.trim();
+        const website = document.getElementById('website').value.trim();
+        return {
+          email: email || undefined,
+          telegram: telegram || undefined,
+          language: detectLang(),
+          source: 'age-of-blood-landing',
+          consent: true,
+          website: website || undefined,
+          resend: resend || undefined,
+        };
+      }
+
+      async function submitPreregister(resend) {
         if (busy) return;
 
         const email = document.getElementById('email').value.trim();
@@ -281,36 +309,42 @@
           showMessage('Укажите email или Telegram.', 'error');
           return;
         }
+        if (resend && !email) {
+          showMessage('Для повторной отправки укажите email.', 'error');
+          return;
+        }
 
+        lastPayload = buildPayload(resend);
         busy = true;
         btn.disabled = true;
-        btn.textContent = 'Отправляем...';
+        resendBtn.hidden = true;
+        btn.textContent = resend ? 'Отправляем письмо...' : 'Отправляем...';
         msg.className = 'msg';
 
         try {
           const res = await fetch('/api/preregister', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: email || undefined,
-              telegram: telegram || undefined,
-              language: detectLang(),
-              source: 'age-of-blood-landing',
-              consent: true,
-              website: website || undefined,
-            }),
+            body: JSON.stringify(lastPayload),
           });
 
           const data = await res.json().catch(function () { return {}; });
 
-          if (res.ok && data.alreadyRegistered) {
+          if (res.ok && data.resent) {
+            showMessage(data.message || 'Письмо отправлено повторно.', data.userEmailSent ? 'success' : 'error');
+          } else if (res.ok && data.alreadyRegistered) {
             showMessage(data.message || 'Вы уже находитесь в списке ожидания.', 'info');
+            if (data.canResend && email) {
+              resendBtn.hidden = false;
+            }
           } else if (res.ok && data.ok) {
             showMessage(
               data.message || 'Заявка принята. Мы свяжемся с вами, если вы будете выбраны для участия в бета-тесте.',
               'success'
             );
             form.reset();
+            resendBtn.hidden = true;
+            lastPayload = null;
           } else {
             showMessage(data.error || 'Не удалось отправить заявку. Попробуйте ещё раз.', 'error');
           }
@@ -321,6 +355,15 @@
           btn.disabled = false;
           btn.textContent = 'Получить пропуск';
         }
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitPreregister(false);
+      });
+
+      resendBtn.addEventListener('click', function () {
+        submitPreregister(true);
       });
     })();
   </script>

@@ -70,6 +70,36 @@
   border: 1px solid rgba(196, 40, 60, 0.25);
 }
 
+.real-shop__notice--dryrun {
+  background: rgba(123, 123, 255, 0.12);
+  color: #c8c8ff;
+  border: 1px solid rgba(123, 123, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.real-shop__notice--ok {
+  background: rgba(111, 207, 151, 0.08);
+  color: #a8e6c4;
+  border: 1px solid rgba(111, 207, 151, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.real-shop__treasury code {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  color: var(--gold-bright, #f6cd5f);
+}
+
+.real-shop__dev-hint {
+  opacity: 0.5;
+  font-size: 9px;
+  font-family: monospace;
+}
+
 .real-shop__toolbar {
   display: flex;
   flex-wrap: wrap;

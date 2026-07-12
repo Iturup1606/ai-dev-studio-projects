@@ -38,3 +38,5 @@ frontend/dist/
 backend/dist/
 *.tmp
 *.temp
+
+.vercel

@@ -33,7 +33,7 @@ import {
 } from '../utils/heroDisplay';
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
-  EXPERTISE_MAX_PER_STAT, EXPERTISE_BONUS_PCT, EXPERTISE_STAT_ORDER, expertiseCostFor,
+  EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
@@ -74,7 +74,6 @@ import {
   DISPLAY_SLOTS,
   TREE_POSITIONS,
   layeredSceneBgStyle,
-  RES_ICON_PATHS,
   EQUIP_SLOTS,
   EQUIP_META,
   SPECIAL_LABELS,
@@ -151,7 +150,9 @@ export function InviteFriendSection({ referralCount }) {
         <span className="invite-icon">👥</span>
         <div>
           <p className="invite-title">Пригласи друга</p>
-          <p className="invite-sub">+300 🪙 и +50 💎 за каждого · Приглашено: {referralCount}</p>
+          <p className="invite-sub">
+            +{fmt(3000)} <ResourceIcon type="gold" size="sm" className="invite-sub__icon" /> и +50 <ResourceIcon type="crystals" size="sm" className="invite-sub__icon" /> за каждого · Приглашено: {referralCount}
+          </p>
         </div>
       </div>
       <a
@@ -202,7 +203,62 @@ export function VipPrivilegesBody({ levels, vip }) {
   );
 }
 
-export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana }) {
+function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEquip, onUnequip, onNavigateForge }) {
+  return createPortal(
+    <div className="help-modal-overlay" onClick={onClose}>
+      <div className="help-modal" style={{ maxWidth: 380, maxHeight: '80vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="help-modal-close" onClick={onClose} aria-label="Закрыть">✕</button>
+        <h3 className="help-modal-title">{meta.icon} {meta.name}</h3>
+
+        {equippedItem && (
+          <div className="equip-slot-picker__current">
+            <div className="equip-slot-picker__current-img">
+              <EquipSprite src={equipImageSrc(equippedItem)} variant="backpack" className="backpack-slot__equip-img" />
+            </div>
+            <div className="equip-slot-picker__current-info">
+              <p className="equip-slot-picker__current-name">{equippedItem.name}</p>
+              {equippedItem.bonusText && <p className="equip-slot-picker__current-bonus">{equippedItem.bonusText}</p>}
+            </div>
+            <button type="button" className="btn-tiny" disabled={busy} onClick={onUnequip}>Снять</button>
+          </div>
+        )}
+
+        <p className="equip-slot-picker__label">Доступно в рюкзаке:</p>
+        {items.length === 0 ? (
+          <p className="empty-text" style={{ margin: '0 0 10px' }}>Нет предметов — скрафтите в Кузнице</p>
+        ) : (
+          <div className="equip-slot-picker__grid">
+            {items.map((item) => {
+              const isWorn = equippedItem?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`backpack-slot backpack-slot--filled backpack-slot--equip backpack-slot--rarity-${item.rarity || 'common'}`}
+                  disabled={busy || isWorn}
+                  onClick={() => onEquip(item)}
+                  title={item.name}
+                >
+                  <EquipSprite src={equipImageSrc(item)} variant="backpack" className="backpack-slot__equip-img" />
+                  {isWorn && <span className="equip-slot-picker__worn-tag">Надето</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {onNavigateForge && (
+          <button type="button" className="btn btn-ghost" style={{ marginTop: 12, width: '100%' }} onClick={() => { onClose(); onNavigateForge(); }}>
+            ⚒️ В кузницу — скрафтить
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -215,9 +271,13 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [localeBusy, setLocaleBusy] = useState(false);
   const [vipLevels, setVipLevels] = useState(null);
+  const [activeSlot, setActiveSlot] = useState(null);
+  const [equipBusy, setEquipBusy] = useState(false);
   const profileAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
   const activeAvatarId = resolveLordAvatarTemplateId({ lordAvatarTemplateId }, heroes);
   const profileUsesHeroPortrait = true;
+  const hasFounderFrame = (ownedCosmetics || []).includes('founder_frame');
+  const hasArenaCrown = (ownedCosmetics || []).includes('arena_crown');
 
   useEffect(() => {
     api(`/api/vip/status/${userId}`)
@@ -257,6 +317,26 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
       onAvatarChanged?.();
     }
     setAvatarBusy(false);
+  }
+
+  async function handleEquipItem(item) {
+    if (equipBusy || !item?.id) return;
+    setEquipBusy(true);
+    try {
+      await onEquip?.(item);
+      setActiveSlot(null);
+    } catch { /* ошибка уже показана глобальным баннером */ }
+    setEquipBusy(false);
+  }
+
+  async function handleUnequipSlot() {
+    if (equipBusy || !activeSlot) return;
+    setEquipBusy(true);
+    try {
+      await onUnequip?.(activeSlot);
+      setActiveSlot(null);
+    } catch { /* ошибка уже показана глобальным баннером */ }
+    setEquipBusy(false);
   }
 
   const profileMenu = [
@@ -299,7 +379,8 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
         </div>
 
         <div className="profile-rok-avatar-wrap">
-          <div className="profile-rok-avatar-frame">
+          <div className={`profile-rok-avatar-frame${hasFounderFrame ? ' profile-rok-avatar-frame--founder' : ''}`}>
+            {hasArenaCrown && <span className="profile-cosmetic-crown" aria-hidden>👑</span>}
             <div className="profile-rok-avatar-inner">
               <img
                 className={`profile-rok-avatar-img hero-bust-crop${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
@@ -314,6 +395,13 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
         </div>
 
         <h2 className="profile-rok-name">{lordNick || t('common.lord')}</h2>
+        {(founderBadge || season?.premiumActive || season?.eliteActive) && (
+          <div className="profile-cosmetic-badges">
+            {founderBadge && <span className="profile-founder-badge">⭐ Founder</span>}
+            {season?.premiumActive && <span className="profile-pass-badge">🎫 Premium Pass</span>}
+            {season?.eliteActive && <span className="profile-pass-badge profile-pass-badge--elite">💎 Elite Pass</span>}
+          </div>
+        )}
         <p className="profile-rok-kingdom">{t('profile.kingdom', { id: userId.slice(0, 8) })}</p>
 
         <div className="profile-rok-power-row">
@@ -372,17 +460,6 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
           <span className="profile-rok-stat-icon">👥</span>
           <b>{referralCount}</b>
           <small>{t('profile.friends')}</small>
-        </div>
-      </div>
-
-      <div className="profile-rok-res-strip">
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.gold} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.gold)}</b></div>
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.wood} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.wood)}</b></div>
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.stone} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.stone)}</b></div>
-        <div className="profile-rok-res"><NavIcon src={RES_ICON_PATHS.crystals} alt="" className="profile-rok-res__icon" /><b>{fmt(resources.crystals)}</b></div>
-        <div className="profile-rok-res profile-rok-res--ruby">
-          <ResourceIcon type="bloodRubies" size="md" className="profile-rok-res__icon" />
-          <b>{fmt(bloodRubies || 0)}</b>
         </div>
       </div>
 
@@ -494,10 +571,15 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
           const item = equipped[slot];
           const meta = EQUIP_META[slot];
           return (
-            <div key={slot} className={`profile-slot ${item ? 'profile-slot-filled profile-slot-'+item.rarity : 'profile-slot-empty'}`}>
-              <span className="profile-slot-icon">{item ? meta.icon : '➕'}</span>
+            <button
+              type="button"
+              key={slot}
+              className={`profile-slot profile-slot--clickable ${item ? 'profile-slot-filled profile-slot-'+item.rarity : 'profile-slot-empty'}`}
+              onClick={() => setActiveSlot(slot)}
+            >
               {item ? (
                 <>
+                  <EquipSprite src={equipImageSrc(item)} variant="backpack" className="profile-slot__img" />
                   <p className="profile-slot-name">{item.name}</p>
                   <p className="profile-slot-bonus">
                     {item.bonusText || (item.bonus
@@ -509,9 +591,12 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
                   </p>
                 </>
               ) : (
-                <p className="profile-slot-empty-label">{meta.name}</p>
+                <>
+                  <span className="profile-slot-icon">➕</span>
+                  <p className="profile-slot-empty-label">{meta.name}</p>
+                </>
               )}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -552,20 +637,6 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
         ))}
       </div>
 
-      {/* 🔧 Временная кнопка для теста — потом можно удалить этот блок */}
-      <button
-        className="btn btn-ghost"
-        style={{ marginTop: 10, fontSize: 11, opacity: 0.6 }}
-        onClick={async () => {
-          try {
-            const data = await api('/api/debug/give-resources', { userId, crystals: 1000000 });
-            onUserUpdate(data.user);
-          } catch (e) { window.alert('Ошибка: ' + e.message); }
-        }}
-      >
-        🔧 [Тест] +1 000 000 💎 алмазов
-      </button>
-
       <Suspense fallback={<p className="web3-panel__hint">Загрузка Web3…</p>}>
         <LazyWeb3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} />
       </Suspense>
@@ -576,6 +647,20 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
 
       <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
       <InviteFriendSection referralCount={referralCount} />
+
+      {activeSlot && (
+        <EquipSlotPicker
+          slot={activeSlot}
+          meta={EQUIP_META[activeSlot]}
+          equippedItem={equipped[activeSlot]}
+          items={(inventory || []).filter((i) => i.slot === activeSlot)}
+          busy={equipBusy}
+          onClose={() => setActiveSlot(null)}
+          onEquip={handleEquipItem}
+          onUnequip={handleUnequipSlot}
+          onNavigateForge={onNavigateForge}
+        />
+      )}
     </div>
   );
 }

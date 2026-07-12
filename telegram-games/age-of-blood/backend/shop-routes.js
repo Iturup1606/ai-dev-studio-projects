@@ -13,7 +13,7 @@ const {
   listUserOrders,
   publicOrderPayload,
 } = require('./shop-orders');
-const { verifyMainnetPayment } = require('./shop-payment-service');
+const { verifyMainnetPayment, verifyDryRunPayment } = require('./shop-payment-service');
 const { canPurchaseProduct, fulfillRealShopOrder } = require('./shop-fulfillment');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
 
@@ -28,6 +28,7 @@ function registerRealShopRoutes(app, deps) {
       categories: [
         { id: 'starter', label: 'Стартовые наборы' },
         { id: 'diamonds', label: 'Алмазы' },
+        { id: 'season_pass', label: 'Сезонные пропуски' },
         { id: 'chests', label: 'Сундуки' },
         { id: 'resources', label: 'Ресурсы' },
         { id: 'vip', label: 'VIP' },
@@ -87,13 +88,14 @@ function registerRealShopRoutes(app, deps) {
         memo: result.order.memo,
         network: result.order.network,
         rpcUrl: cfg.rpcUrl,
+        dryRun: cfg.dryRun,
       },
     });
   });
 
   app.post('/api/real-shop/orders/:orderId/confirm', async (req, res) => {
     const { orderId } = req.params;
-    const { userId, txSignature, walletAddress } = req.body;
+    const { userId, txSignature, walletAddress, dryRun: dryRunRequested } = req.body;
 
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -102,8 +104,23 @@ function registerRealShopRoutes(app, deps) {
     if (!order) return res.status(404).json({ error: 'Заказ не найден' });
     if (order.userId !== userId) return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
 
-    const sig = String(txSignature || '').trim();
-    if (!sig) return res.status(400).json({ error: 'Не указана транзакция' });
+    const cfg = getRealShopConfig();
+    const useDryRun = cfg.dryRun && dryRunRequested === true;
+
+    let sig = String(txSignature || '').trim();
+    let dryRunPreview = null;
+    if (useDryRun) {
+      dryRunPreview = verifyDryRunPayment(order, { walletAddress });
+      if (!dryRunPreview.ok) return res.status(400).json({ error: dryRunPreview.error });
+      sig = dryRunPreview.txSignature;
+    } else if (!sig) {
+      return res.status(400).json({ error: 'Не указана транзакция' });
+    } else if (cfg.dryRun) {
+      return res.status(400).json({
+        error: 'Real Shop в режиме DRY RUN — реальная оплата отключена',
+        code: 'REAL_SHOP_DRY_RUN',
+      });
+    }
 
     const existingByTx = findOrderByTxSignature(sig);
     if (existingByTx && existingByTx.orderId !== orderId) {
@@ -133,7 +150,9 @@ function registerRealShopRoutes(app, deps) {
     let verified;
     try {
       if (order.status === 'pending') {
-        verified = await verifyMainnetPayment(order, sig);
+        verified = useDryRun
+          ? dryRunPreview
+          : await verifyMainnetPayment(order, sig);
         if (!verified.ok) {
           await releaseDistributedClaim(globalReservation);
           return res.status(400).json({ error: verified.error });
@@ -182,6 +201,7 @@ function registerRealShopRoutes(app, deps) {
         ok: true,
         orderId,
         txSignature: sig,
+        dryRun: !!useDryRun,
         granted: fulfill.granted,
         user: publicState(user),
         vip: getVipProgress(user),

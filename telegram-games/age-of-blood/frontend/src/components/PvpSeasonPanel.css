@@ -106,6 +106,52 @@
   text-align: center;
 }
 
+.pvp-season-panel__pass-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pvp-season-pass-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(232, 185, 77, 0.15);
+  border: 1px solid rgba(232, 185, 77, 0.45);
+  color: #f6cd5f;
+}
+
+.pvp-season-pass-badge--elite {
+  background: rgba(123, 123, 255, 0.15);
+  border-color: rgba(123, 123, 255, 0.5);
+  color: #b8b8ff;
+}
+
+.pvp-season-tier__track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+.pvp-season-tier__track-label {
+  min-width: 58px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pvp-season-tier__track--premium .pvp-season-tier__track-label {
+  color: #f6cd5f;
+}
+
+.pvp-season-tier__track--elite .pvp-season-tier__track-label {
+  color: #b8b8ff;
+}
+
 .pvp-season-panel__tiers {
   display: flex;
   flex-direction: column;

@@ -84,4 +84,152 @@ describe('real shop fulfillment eligibility', () => {
     const r = canPurchaseProduct(user, product);
     assert.equal(r.ok, false);
   });
+
+  it('includes season pass products at $10 and $30', () => {
+    const standard = getRealShopProduct('season_pass_standard');
+    const elite = getRealShopProduct('season_pass_elite');
+    assert.equal(standard.prices.USDC, 10);
+    assert.equal(elite.prices.USDC, 30);
+    assert.ok(standard.reward.battlePassPremium);
+    assert.ok(elite.reward.battlePassElite);
+  });
+
+  it('blocks duplicate season premium in same season', () => {
+    const { currentSeasonInfo } = require('../pvp-season');
+    const season = currentSeasonInfo();
+    const product = getRealShopProduct('season_pass_standard');
+    const user = { battlePass: { [season.seasonId]: { premium: true } } };
+    const r = canPurchaseProduct(user, product);
+    assert.equal(r.ok, false);
+  });
+});
+
+describe('real shop treasury & dry run', () => {
+  const { getRealShopConfig, publicRealShopConfig } = require('../shop-config');
+  const { validateTreasuryAddress, shortenSolanaAddress } = require('../shop-treasury');
+  const { verifyDryRunPayment } = require('../shop-payment-service');
+
+  const TREASURY = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A';
+
+  it('validates official treasury address', () => {
+    const v = validateTreasuryAddress(TREASURY);
+    assert.equal(v.ok, true);
+    assert.equal(v.address, TREASURY);
+    assert.equal(shortenSolanaAddress(TREASURY), '4Xqq...kg2A');
+  });
+
+  it('dry run is enabled only with REAL_SHOP_DRY_RUN=1', () => {
+    const prev = process.env.REAL_SHOP_DRY_RUN;
+    process.env.REAL_SHOP_DRY_RUN = '1';
+    assert.equal(getRealShopConfig().dryRun, true);
+    if (prev === undefined) delete process.env.REAL_SHOP_DRY_RUN;
+    else process.env.REAL_SHOP_DRY_RUN = prev;
+  });
+
+  it('verifyDryRunPayment simulates order without on-chain tx', () => {
+    const prevDry = process.env.REAL_SHOP_DRY_RUN;
+    const prevTreasury = process.env.REAL_SHOP_TREASURY_ADDRESS;
+    const prevEnabled = process.env.REAL_SHOP_ENABLED;
+    const prevRpc = process.env.REAL_SHOP_RPC_URL;
+    process.env.REAL_SHOP_ENABLED = '1';
+    process.env.REAL_SHOP_RPC_URL = 'https://api.mainnet-beta.solana.com';
+    process.env.REAL_SHOP_TREASURY_ADDRESS = TREASURY;
+    process.env.REAL_SHOP_DRY_RUN = '1';
+
+    const order = {
+      orderId: 'ord_test_dry',
+      status: 'pending',
+      network: 'mainnet-beta',
+      recipientAddress: TREASURY,
+      currency: 'USDC',
+      amountRaw: '1000000',
+      expiresAt: Date.now() + 60000,
+    };
+    const r = verifyDryRunPayment(order, { walletAddress: 'DryWallet111' });
+    assert.equal(r.ok, true);
+    assert.equal(r.dryRun, true);
+    assert.match(r.txSignature, /^dryrun_ord_test_dry_/);
+
+    process.env.REAL_SHOP_DRY_RUN = prevDry;
+    process.env.REAL_SHOP_TREASURY_ADDRESS = prevTreasury;
+    process.env.REAL_SHOP_ENABLED = prevEnabled;
+    process.env.REAL_SHOP_RPC_URL = prevRpc;
+  });
+
+  it('public config exposes shortened treasury when ready', () => {
+    const prevTreasury = process.env.REAL_SHOP_TREASURY_ADDRESS;
+    const prevEnabled = process.env.REAL_SHOP_ENABLED;
+    const prevRpc = process.env.REAL_SHOP_RPC_URL;
+    process.env.REAL_SHOP_ENABLED = '1';
+    process.env.REAL_SHOP_RPC_URL = 'https://api.mainnet-beta.solana.com';
+    process.env.REAL_SHOP_TREASURY_ADDRESS = TREASURY;
+    const pub = publicRealShopConfig();
+    assert.equal(pub.treasuryAddressShort, '4Xqq...kg2A');
+    process.env.REAL_SHOP_TREASURY_ADDRESS = prevTreasury;
+    process.env.REAL_SHOP_ENABLED = prevEnabled;
+    process.env.REAL_SHOP_RPC_URL = prevRpc;
+  });
+});
+
+describe('pvp season premium track', () => {
+  const {
+    claimSeasonTier,
+    applySeasonTierClaim,
+    publicSeasonState,
+    currentSeasonInfo,
+    ensurePvpSeasonUser,
+  } = require('../pvp-season');
+
+  it('exposes premium and elite rewards when pass active', () => {
+    const season = currentSeasonInfo();
+    const user = {
+      seasonId: season.seasonId,
+      seasonPoints: 300,
+      seasonRewardsClaimed: [],
+      seasonPremiumRewardsClaimed: [],
+      seasonEliteRewardsClaimed: [],
+      battlePass: { [season.seasonId]: { premium: true, elite: true } },
+    };
+    ensurePvpSeasonUser(user);
+    const state = publicSeasonState(user);
+    assert.equal(state.premiumActive, true);
+    assert.equal(state.eliteActive, true);
+    const goldTier = state.tiers.find((t) => t.id === 'gold');
+    assert.ok(goldTier.premiumClaimable);
+    assert.ok(goldTier.eliteClaimable);
+  });
+
+  it('claimSeasonTier validates premium pass requirement', () => {
+    const season = currentSeasonInfo();
+    const user = {
+      seasonId: season.seasonId,
+      seasonPoints: 300,
+      seasonRewardsClaimed: [],
+      seasonPremiumRewardsClaimed: [],
+      seasonEliteRewardsClaimed: [],
+      battlePass: {},
+    };
+    ensurePvpSeasonUser(user);
+    const r = claimSeasonTier(user, 'gold', 'premium');
+    assert.equal(r.ok, false);
+    assert.equal(r.status, 403);
+  });
+
+  it('applySeasonTierClaim records premium claim separately', () => {
+    const season = currentSeasonInfo();
+    const user = {
+      seasonId: season.seasonId,
+      seasonPoints: 300,
+      seasonRewardsClaimed: [],
+      seasonPremiumRewardsClaimed: [],
+      seasonEliteRewardsClaimed: [],
+      battlePass: { [season.seasonId]: { premium: true } },
+    };
+    ensurePvpSeasonUser(user);
+    const prep = claimSeasonTier(user, 'gold', 'premium');
+    assert.equal(prep.ok, true);
+    applySeasonTierClaim(user, 'gold', 'premium');
+    assert.ok(user.seasonPremiumRewardsClaimed.includes('gold'));
+    assert.equal(user.seasonRewardsClaimed.includes('gold'), false);
+  });
 });

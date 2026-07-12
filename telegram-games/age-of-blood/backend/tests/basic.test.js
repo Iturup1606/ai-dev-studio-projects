@@ -531,13 +531,14 @@ describe('crafted consumables', () => {
 
 describe('beast leather converter', () => {
   const { convertResourceToMaterial, RESOURCE_MATERIAL_CONVERTERS } = require('../economy-features');
+  const { ECON_SCALE } = require('../economy');
 
   it('gold converter targets beast_leather', () => {
     assert.equal(RESOURCE_MATERIAL_CONVERTERS.gold.materialId, 'beast_leather');
     const plan = convertResourceToMaterial({}, 'gold', 1);
     assert.equal(plan.ok, true);
     assert.equal(plan.materialId, 'beast_leather');
-    assert.equal(plan.totalRes, 800);
+    assert.equal(plan.totalRes, 800 * ECON_SCALE);
   });
 });
 
@@ -612,16 +613,18 @@ describe('hero expertise (resource costs)', () => {
   it('expertiseCostFor grows per point', () => {
     const c0 = expertiseCostFor('str', 0);
     const c3 = expertiseCostFor('str', 3);
-    assert.equal(c0.gold, 120);
-    assert.equal(c0.iron, 10);
+    // Мягкая валюта масштабирована ×ECON_SCALE (=10).
+    assert.equal(c0.gold, 1200);
+    assert.equal(c0.iron, 100);
     assert.ok(c3.gold > c0.gold);
     assert.ok(c3.iron > c0.iron);
   });
 
   it('int uses crystals, sta uses wood', () => {
+    // Кристаллы не масштабируются, прочие вторичные — ×ECON_SCALE.
     assert.ok(expertiseCostFor('int', 0).crystals >= 2);
-    assert.ok(expertiseCostFor('sta', 0).wood >= 12);
-    assert.equal(expertiseCostFor('agi', 0).stone, 10);
+    assert.ok(expertiseCostFor('sta', 0).wood >= 120);
+    assert.equal(expertiseCostFor('agi', 0).stone, 100);
   });
 
   it('training discount reduces gold cost', () => {
@@ -1978,35 +1981,37 @@ describe('equipment combat rolls', () => {
   } = require('../equipment-roll');
   const { enrichRecipe, CRAFT_RECIPES } = require('../equipment-data');
 
-  it('rolls 3 normal properties per craft', () => {
-    const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword'));
+  it('rolls only flat properties, no sharpen/special/percent', () => {
+    const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword')); // common
     for (let i = 0; i < 15; i++) {
       const roll = rollEquipmentItem(recipe);
-      assert.equal(roll.props.length, 3);
-      assert.ok(roll.sharpen?.level >= 1);
+      assert.equal(roll.props.length, 2); // common = 2 свойства
+      assert.equal(roll.sharpen, null);
+      assert.equal(roll.specialProp, null);
+      assert.ok(roll.props.every((p) => !p.isPercent)); // только фикс. числа
       assert.ok(roll.power > 0);
-      assert.ok(!roll.specialProp);
     }
   });
 
-  it('legendary gets red special property', () => {
+  it('legendary gets more flat props, still no special/percent', () => {
     const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.rarity === 'legendary'));
     assert.ok(recipe);
     const roll = rollEquipmentItem(recipe);
-    assert.equal(roll.props.length, 3);
-    assert.ok(roll.specialProp);
-    assert.equal(roll.specialProp.tier, 'special');
+    assert.equal(roll.props.length, 4); // legendary = 4 свойства
+    assert.equal(roll.specialProp, null);
+    assert.ok(roll.props.every((p) => !p.isPercent));
   });
 
-  it('warrior gear sharpens ATK, mage gear INT', () => {
+  it('warrior primary prop is ATK, mage primary is INT', () => {
     const warrior = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword'));
     const mage = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'frost_halberd'));
     assert.equal(warrior.affinity, 'warrior');
     assert.equal(mage.affinity, 'mage');
     const wRoll = rollEquipmentItem(warrior, () => 0.5);
     const mRoll = rollEquipmentItem(mage, () => 0.5);
-    assert.equal(wRoll.sharpen.statKey, 'atk');
-    assert.equal(mRoll.sharpen.statKey, 'int');
+    assert.equal(wRoll.sharpen, null);
+    assert.equal(wRoll.props[0].key, 'atk'); // основной стат — первый
+    assert.equal(mRoll.props[0].key, 'int');
   });
 
   it('normalizes legacy str bonus to ATK', () => {

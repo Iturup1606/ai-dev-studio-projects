@@ -69,6 +69,14 @@ function buildGrantedLines(granted, product) {
     });
   }
 
+  if (granted?.battlePassElite || reward.battlePassElite) {
+    lines.push({
+      key: 'bp-elite',
+      label: 'Элитный пропуск',
+      node: <span className="purchase-success__line-val">Elite активирован</span>,
+    });
+  }
+
   if (granted?.cosmeticId || reward.cosmeticId) {
     lines.push({
       key: 'cosmetic',

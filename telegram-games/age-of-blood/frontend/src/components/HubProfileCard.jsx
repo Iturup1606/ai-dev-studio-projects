@@ -42,7 +42,7 @@ export default function HubProfileCard({
           <span className="hub-profile-card__xp-text">{fmt(lord.xp)}/{fmt(lord.xpToNext)}</span>
         </div>
         <div className="hub-profile-card__badges">
-          <span className="hub-profile-card__bm">БМ {fmt(power)}</span>
+          <span className="hub-profile-card__bm">Мощь {fmt(power)}</span>
           <span className="hub-profile-card__vip">
             VIP {vip?.level || 0}
             {vipNotify && <span className="hub-profile-card__vip-dot" aria-hidden />}

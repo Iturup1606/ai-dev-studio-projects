@@ -46,3 +46,9 @@ export function altarSummonDisabledReason({ busy, canAfford, count }) {
   if (!canAfford) return count === 10 ? 'Не хватает карт или алмазов на ×10' : 'Не хватает карт или алмазов';
   return null;
 }
+
+export function altarGoldSummonDisabledReason({ busy, canAfford, count }) {
+  if (busy) return 'Призыв в процессе…';
+  if (!canAfford) return count === 10 ? 'Не хватает золота на ×10' : 'Не хватает золота';
+  return null;
+}

@@ -4,7 +4,7 @@
  */
 
 /** Bump when monster PNGs are regenerated (cache bust). */
-const MONSTER_ART_VER = '6';
+const MONSTER_ART_VER = '7';
 
 const DEFAULT_MONSTER_SKILLS = [
   { slot: 1, icon: '🗡️', name: 'Дикий Удар', unlockLevel: 1 },
@@ -251,6 +251,123 @@ const MONSTER_DEFS = {
     { slot: 3, icon: '🌋', name: 'Deep Tremor', unlockLevel: 20 },
     { slot: 4, icon: '💥', name: 'Cavern Collapse', unlockLevel: 30 },
   ] },
+  'undead-pirate-captain': {
+    name: 'Капитан Проклятых',
+    skills: [
+      { slot: 1, icon: '🗡️', name: 'Клинок Мертвеца', unlockLevel: 1 },
+      { slot: 2, icon: '☠️', name: 'Проклятие Глубин', unlockLevel: 1 },
+      { slot: 3, icon: '🌊', name: 'Зов Пучины', unlockLevel: 30 },
+      { slot: 4, icon: '💀', name: 'Гнев Утопленника', unlockLevel: 40 },
+    ],
+  },
+  'skeleton-archer': {
+    name: 'Скелет-Лучник',
+    skills: [
+      { slot: 1, icon: '🏹', name: 'Костяная Стрела', unlockLevel: 1 },
+      { slot: 2, icon: '☠️', name: 'Отравленный Наконечник', unlockLevel: 1 },
+      { slot: 3, icon: '💨', name: 'Град Стрел', unlockLevel: 30 },
+      { slot: 4, icon: '🎯', name: 'Выстрел в Упор', unlockLevel: 40 },
+    ],
+  },
+  'skeleton-shield-warrior': {
+    name: 'Скелет-Страж',
+    skills: [
+      { slot: 1, icon: '🛡️', name: 'Удар Щитом', unlockLevel: 1 },
+      { slot: 2, icon: '⚔️', name: 'Костяной Клинок', unlockLevel: 1 },
+      { slot: 3, icon: '🧱', name: 'Несокрушимый Строй', unlockLevel: 30 },
+      { slot: 4, icon: '💥', name: 'Сокрушающий Натиск', unlockLevel: 40 },
+    ],
+  },
+  'undead-foot-soldier': {
+    name: 'Мёртвый Пехотинец',
+    skills: [
+      { slot: 1, icon: '⚔️', name: 'Ржавый Клинок', unlockLevel: 1 },
+      { slot: 2, icon: '🩸', name: 'Гнилая Хватка', unlockLevel: 1 },
+      { slot: 3, icon: '🛡️', name: 'Строй Мертвецов', unlockLevel: 30 },
+      { slot: 4, icon: '☠️', name: 'Последний Марш', unlockLevel: 40 },
+    ],
+  },
+  'skeleton-vanguard': {
+    name: 'Скелет-Авангард',
+    skills: [
+      { slot: 1, icon: '⚔️', name: 'Костяной Выпад', unlockLevel: 1 },
+      { slot: 2, icon: '🛡️', name: 'Щит Мертвецов', unlockLevel: 1 },
+      { slot: 3, icon: '💀', name: 'Строй Склепа', unlockLevel: 30 },
+      { slot: 4, icon: '☠️', name: 'Марш Авангарда', unlockLevel: 40 },
+    ],
+  },
+  'graveyard-archer': {
+    name: 'Кладбищенный Лучник',
+    skills: [
+      { slot: 1, icon: '🏹', name: 'Стрела Могилы', unlockLevel: 1 },
+      { slot: 2, icon: '☠️', name: 'Ядовитый Наконечник', unlockLevel: 1 },
+      { slot: 3, icon: '💨', name: 'Град Стрел', unlockLevel: 30 },
+      { slot: 4, icon: '🎯', name: 'Выстрел в Упор', unlockLevel: 40 },
+    ],
+  },
+  'crypt-reaper': {
+    name: 'Жнец Склепа',
+    skills: [
+      { slot: 1, icon: '🌾', name: 'Коса Смерти', unlockLevel: 1 },
+      { slot: 2, icon: '💀', name: 'Жатва Костей', unlockLevel: 1 },
+      { slot: 3, icon: '☠️', name: 'Проклятие Жнеца', unlockLevel: 30 },
+      { slot: 4, icon: '⚰️', name: 'Последний Срез', unlockLevel: 40 },
+    ],
+  },
+  'bone-berserker': {
+    name: 'Костяной Берсерк',
+    skills: [
+      { slot: 1, icon: '🗡️', name: 'Двойной Разрез', unlockLevel: 1 },
+      { slot: 2, icon: '💢', name: 'Ярость Костей', unlockLevel: 1 },
+      { slot: 3, icon: '🩸', name: 'Кровавый Шторм', unlockLevel: 30 },
+      { slot: 4, icon: '💥', name: 'Безумный Натиск', unlockLevel: 40 },
+    ],
+  },
+  'ossuary-spearman': {
+    name: 'Копейщик Оссуария',
+    skills: [
+      { slot: 1, icon: '🔱', name: 'Костяное Копьё', unlockLevel: 1 },
+      { slot: 2, icon: '🏴', name: 'Знамя Мёртвых', unlockLevel: 1 },
+      { slot: 3, icon: '🛡️', name: 'Строй Копий', unlockLevel: 30 },
+      { slot: 4, icon: '⚔️', name: 'Пронзающий Бросок', unlockLevel: 40 },
+    ],
+  },
+  'fallen-templar': {
+    name: 'Павший Храмовник',
+    skills: [
+      { slot: 1, icon: '⚔️', name: 'Клинок Ордена', unlockLevel: 1 },
+      { slot: 2, icon: '🔥', name: 'Пепел Креста', unlockLevel: 1 },
+      { slot: 3, icon: '🛡️', name: 'Щит Павших', unlockLevel: 30 },
+      { slot: 4, icon: '💥', name: 'Суд Храмовника', unlockLevel: 40 },
+    ],
+  },
+  'bone-hexer': {
+    name: 'Костяной Колдун',
+    skills: [
+      { slot: 1, icon: '🔮', name: 'Проклятие Склепа', unlockLevel: 1 },
+      { slot: 2, icon: '💚', name: 'Некро-Искра', unlockLevel: 1 },
+      { slot: 3, icon: '☠️', name: 'Поглощение Душ', unlockLevel: 30 },
+      { slot: 4, icon: '🌑', name: 'Гнев Оссуария', unlockLevel: 40 },
+    ],
+  },
+  'crypt-duelist': {
+    name: 'Дуэлянт Склепа',
+    skills: [
+      { slot: 1, icon: '🗡️', name: 'Изогнутый Удар', unlockLevel: 1 },
+      { slot: 2, icon: '💨', name: 'Шаг Тени', unlockLevel: 1 },
+      { slot: 3, icon: '🩸', name: 'Кровавый Парад', unlockLevel: 30 },
+      { slot: 4, icon: '⚔️', name: 'Финальный Выпад', unlockLevel: 40 },
+    ],
+  },
+  'tomb-guardian': {
+    name: 'Страж Гробницы',
+    skills: [
+      { slot: 1, icon: '🛡️', name: 'Удар Щитом', unlockLevel: 1 },
+      { slot: 2, icon: '🔨', name: 'Костяная Булава', unlockLevel: 1 },
+      { slot: 3, icon: '🧱', name: 'Несокрушимый Строй', unlockLevel: 30 },
+      { slot: 4, icon: '💥', name: 'Гнев Стража', unlockLevel: 40 },
+    ],
+  },
 };
 
 // Only monsters with complete combat stats may enter the server-authoritative PvE pool.
@@ -261,7 +378,8 @@ const PVE_MONSTER_STANCES = [
 
 /** Нежить для режима «Карта». */
 const UNDEAD_MONSTER_IDS = [
-  'skeleton', 'zombie', 'wraith', 'ghost', 'bone_scorpion', 'blood_beast',
+  'skeleton-vanguard', 'graveyard-archer', 'crypt-reaper', 'bone-berserker',
+  'ossuary-spearman', 'fallen-templar', 'bone-hexer', 'crypt-duelist', 'tomb-guardian',
 ];
 
 const MONSTER_PNG_ART = new Set([
@@ -278,7 +396,31 @@ const MONSTER_BASE_STATS = {
   bone_scorpion: { str: 30, int: 12, sta: 30, agi: 20, acc: 22, element: 'dark', role: 'attacker', rarity: 'rare' },
   void_jelly: { str: 14, int: 38, sta: 26, agi: 18, acc: 30, element: 'arcane', role: 'mage', rarity: 'epic' },
   cavern_maw: { str: 40, int: 8, sta: 44, agi: 8, acc: 15, element: 'earth', role: 'tank', rarity: 'legendary' },
+  // Нежить для «Карты» — базы соразмерны стартовым героям (сложность растёт множителем этажа/мира).
+  // Мобы ≈ герой игрока; капитан (босс 10-го этажа) заметно сильнее.
+  'undead-foot-soldier': { str: 12, int: 5, sta: 12, agi: 9, acc: 10, element: 'dark', role: 'attacker', rarity: 'uncommon' },
+  'skeleton-archer': { str: 11, int: 6, sta: 9, agi: 14, acc: 15, element: 'dark', role: 'archer', rarity: 'rare' },
+  'skeleton-shield-warrior': { str: 10, int: 5, sta: 18, agi: 6, acc: 8, element: 'dark', role: 'tank', rarity: 'rare' },
+  wraith: { str: 6, int: 16, sta: 11, agi: 9, acc: 13, element: 'dark', role: 'mage', rarity: 'epic' },
+  'undead-pirate-captain': { str: 16, int: 9, sta: 17, agi: 11, acc: 12, element: 'dark', role: 'attacker', rarity: 'legendary' },
+  'skeleton-vanguard': { str: 12, int: 5, sta: 13, agi: 9, acc: 10, element: 'dark', role: 'attacker', rarity: 'uncommon' },
+  'graveyard-archer': { str: 11, int: 6, sta: 9, agi: 14, acc: 15, element: 'dark', role: 'archer', rarity: 'rare' },
+  'crypt-reaper': { str: 14, int: 7, sta: 11, agi: 12, acc: 11, element: 'dark', role: 'assassin', rarity: 'rare' },
+  'bone-berserker': { str: 16, int: 5, sta: 12, agi: 11, acc: 10, element: 'dark', role: 'attacker', rarity: 'rare' },
+  'ossuary-spearman': { str: 13, int: 5, sta: 12, agi: 10, acc: 11, element: 'dark', role: 'attacker', rarity: 'uncommon' },
+  'fallen-templar': { str: 15, int: 6, sta: 14, agi: 8, acc: 10, element: 'dark', role: 'attacker', rarity: 'epic' },
+  'bone-hexer': { str: 6, int: 16, sta: 11, agi: 9, acc: 13, element: 'dark', role: 'mage', rarity: 'epic' },
+  'crypt-duelist': { str: 13, int: 7, sta: 10, agi: 14, acc: 14, element: 'dark', role: 'assassin', rarity: 'rare' },
+  'tomb-guardian': { str: 10, int: 5, sta: 18, agi: 6, acc: 8, element: 'dark', role: 'tank', rarity: 'rare' },
 };
+
+/** Обычные мобы Карты (босс-капитан подставляется отдельно на 10-м этаже). */
+const MAP_UNDEAD_STANCES = [
+  'skeleton-vanguard', 'graveyard-archer', 'crypt-reaper', 'bone-berserker',
+  'ossuary-spearman', 'fallen-templar', 'bone-hexer', 'crypt-duelist', 'tomb-guardian',
+];
+/** Босс Карты — капитан проклятых, встаёт в центр на каждом 10-м этаже. */
+const MAP_UNDEAD_BOSS = 'undead-pirate-captain';
 
 /** Per-monster combat modifiers applied when scaling PvE enemies. */
 const MONSTER_TYPE_MODS = {
@@ -298,6 +440,19 @@ const MONSTER_TYPE_MODS = {
   gargoyle: { hpMult: 1.18, defPct: 0.06 },
   swamp_hag: { damageMult: 1.05, healMult: 1.1 },
   frostfang: { damageMult: 1.1, defPct: 0.03 },
+  'undead-foot-soldier': { damageMult: 1.04, hpMult: 1.02 },
+  'skeleton-archer': { damageMult: 1.06, critBonus: 0.04, agiMult: 1.05 },
+  'skeleton-shield-warrior': { hpMult: 1.15, defPct: 0.06 },
+  'undead-pirate-captain': { damageMult: 1.12, hpMult: 1.1 },
+  'skeleton-vanguard': { damageMult: 1.04, hpMult: 1.02 },
+  'graveyard-archer': { damageMult: 1.06, critBonus: 0.04, agiMult: 1.05 },
+  'crypt-reaper': { damageMult: 1.1, agiMult: 1.06 },
+  'bone-berserker': { damageMult: 1.12, hpMult: 0.98 },
+  'ossuary-spearman': { damageMult: 1.05, defPct: 0.03 },
+  'fallen-templar': { damageMult: 1.08, hpMult: 1.06, defPct: 0.04 },
+  'bone-hexer': { damageMult: 1.1, defPct: 0.02 },
+  'crypt-duelist': { damageMult: 1.07, critBonus: 0.03, agiMult: 1.08 },
+  'tomb-guardian': { hpMult: 1.15, defPct: 0.06 },
 };
 
 function getMonsterTypeMods(monsterId) {
@@ -307,6 +462,11 @@ function getMonsterTypeMods(monsterId) {
 function pveMonsterIdFromPool(pool, index, difficulty = 0) {
   if (!pool?.length) return PVE_MONSTER_STANCES[0];
   return pool[(index + difficulty) % pool.length];
+}
+
+/** Пул монстров под режим: undead (Карта) → скелеты/нежить, иначе — общий пул подземелья/башни. */
+function pveEnemyPool(enemyArt) {
+  return enemyArt === 'undead' ? MAP_UNDEAD_STANCES : PVE_MONSTER_STANCES;
 }
 
 function pveMonsterId(index, difficulty = 0) {
@@ -373,12 +533,15 @@ function bossStanceImage(templateId) {
 
 module.exports = {
   PVE_MONSTER_STANCES,
+  MAP_UNDEAD_STANCES,
+  MAP_UNDEAD_BOSS,
   UNDEAD_MONSTER_IDS,
   MONSTER_TYPE_MODS,
   MONSTER_BASE_STATS,
   getMonsterTypeMods,
   resolvePveEnemyArt,
   pickMonsterIdForArt,
+  pveEnemyPool,
   pveMonsterIdFromPool,
   pveMonsterId,
   pveUndeadMonsterId,

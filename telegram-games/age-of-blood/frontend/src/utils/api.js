@@ -95,6 +95,17 @@ export async function api(path, body, opts = {}) {
       return api(path, body, { ...opts, _authRetried: true });
     }
 
+    const needsGuestSecret =
+      (data?.code === 'GUEST_SECRET_REQUIRED' || data?.code === 'GUEST_DEVICE_REQUIRED') &&
+      initHandler &&
+      !opts._guestRetried &&
+      endpoint !== '/api/init';
+
+    if (needsGuestSecret) {
+      await initHandler();
+      return api(path, body, { ...opts, _guestRetried: true });
+    }
+
     const needsStorageRetry =
       ((res.status === 503 && data?.code === 'STORAGE_CONFLICT') ||
        (res.status === 503 && data?.code === 'PERSISTENCE_FAILED') ||

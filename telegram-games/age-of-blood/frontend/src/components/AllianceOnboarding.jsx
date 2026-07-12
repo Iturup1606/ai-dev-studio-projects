@@ -29,9 +29,14 @@ export default function AllianceOnboarding({ userId, onDone }) {
       <div className="alliance-onboarding__card">
         <p className="alliance-onboarding__step">{step + 1} / {STEPS.length}</p>
         <p>{t(`alliance.onboarding.${stepKey}`)}</p>
-        <div className="summon-buttons" style={{ marginTop: 12 }}>
+        <div className="alliance-onboarding__actions">
+          <button type="button" className="alliance-onboarding__skip" onClick={finish}>
+            {t('alliance.onboarding.skip')}
+          </button>
           {step < STEPS.length - 1 ? (
-            <button type="button" className="btn btn-gold btn-tiny" onClick={() => setStep(step + 1)}>→</button>
+            <button type="button" className="btn btn-gold btn-tiny" onClick={() => setStep(step + 1)}>
+              {t('alliance.onboarding.next')} →
+            </button>
           ) : (
             <button type="button" className="btn btn-gold btn-tiny" onClick={finish}>{t('alliance.onboarding.done')}</button>
           )}

@@ -7,45 +7,47 @@ const {
   MATERIALS_BY_RARITY,
   MATERIAL_CRAFT_RECIPES,
 } = require('./craft-config');
-const { treasuryWeekKey, donateTreasuryPoints, ensureCastleTreasury } = require('./economy');
+const { treasuryWeekKey, donateTreasuryPoints, ensureCastleTreasury, ECON_SCALE } = require('./economy');
 
 const RESOURCE_MATERIAL_CONVERTERS = {
-  wood: { materialId: 'wood_mat', resourceCost: 90, materialGain: 5, feePct: 0.10 },
-  stone: { materialId: 'stone_dust', resourceCost: 70, materialGain: 4, feePct: 0.10 },
-  iron: { materialId: 'iron_ore', resourceCost: 50, materialGain: 3, feePct: 0.10 },
-  gold: { materialId: 'beast_leather', resourceCost: 800, materialGain: 2, feePct: 0.15 },
+  wood: { materialId: 'wood_mat', resourceCost: 90 * ECON_SCALE, materialGain: 5, feePct: 0.10 },
+  stone: { materialId: 'stone_dust', resourceCost: 70 * ECON_SCALE, materialGain: 4, feePct: 0.10 },
+  iron: { materialId: 'iron_ore', resourceCost: 50 * ECON_SCALE, materialGain: 3, feePct: 0.10 },
+  gold: { materialId: 'beast_leather', resourceCost: 800 * ECON_SCALE, materialGain: 2, feePct: 0.15 },
 };
 
-/** Базовая цена продажи за 1 шт. (игрок получает × MATERIAL_SELL_RATIO). */
-const MATERIAL_SELL_GOLD = {
-  iron_ore: 15,
-  wood_mat: 12,
-  stone_dust: 12,
-  beast_leather: 18,
-  silver_shard: 55,
-  blood_crystal: 60,
-  rune_shard: 58,
-  magic_essence: 65,
-  boss_heart: 140,
-  ancient_seal: 155,
-  dragon_shard: 165,
-  dark_relic: 175,
-};
+/** Базовая цена продажи за 1 шт. в золоте (игрок получает × MATERIAL_SELL_RATIO). ×ECON_SCALE. */
+const MATERIAL_SELL_GOLD = Object.fromEntries(
+  Object.entries({
+    iron_ore: 15,
+    wood_mat: 12,
+    stone_dust: 12,
+    beast_leather: 18,
+    silver_shard: 55,
+    blood_crystal: 60,
+    rune_shard: 58,
+    magic_essence: 65,
+    boss_heart: 140,
+    ancient_seal: 155,
+    dragon_shard: 165,
+    dark_relic: 175,
+  }).map(([k, v]) => [k, v * ECON_SCALE]),
+);
 const MATERIAL_SELL_RATIO = 0.4;
 
 const REFORGE_COMMON_COST = 5;
 const DUST_EXCHANGE_COST = 1800;
-const DUST_EXCHANGE_REWARD = { gold: 3500, crystals: 25, summonCards: 1 };
-const CASTLE_INVEST_GOLD = 4000;
+const DUST_EXCHANGE_REWARD = { gold: 3500 * ECON_SCALE, crystals: 25, summonCards: 1 };
+const CASTLE_INVEST_GOLD = 4000 * ECON_SCALE;
 const CASTLE_INVEST_DURATION_MS = 24 * 60 * 60 * 1000;
 const CASTLE_INVEST_INCOME_BONUS = 0.0125;
 const TREASURY_OVERFLOW_RATE = 0.55;
 
 const REFERRAL_MILESTONES = [
   { count: 3, reward: { summonCards: 1 } },
-  { count: 10, reward: { gold: 2000, crystals: 30 } },
-  { count: 25, reward: { gold: 5000, crystals: 60, summonCards: 2 } },
-  { count: 50, reward: { gold: 10000, crystals: 120, summonCards: 3 } },
+  { count: 10, reward: { gold: 2000 * ECON_SCALE, crystals: 30 } },
+  { count: 25, reward: { gold: 5000 * ECON_SCALE, crystals: 60, summonCards: 2 } },
+  { count: 50, reward: { gold: 10000 * ECON_SCALE, crystals: 120, summonCards: 3 } },
 ];
 
 const DAILY_DEAL_POOL = [
@@ -62,9 +64,9 @@ const EXTRA_SHOP_PACKS = {
     id: 'iron_pack',
     icon: '⚙️',
     name: 'Железный набор',
-    desc: '350 железа',
-    price: { gold: 400 },
-    give: { iron: 350 },
+    desc: `${350 * ECON_SCALE} железа`,
+    price: { gold: 400 * ECON_SCALE },
+    give: { iron: 350 * ECON_SCALE },
   },
   material_starter: {
     id: 'material_starter',
@@ -289,12 +291,12 @@ function territoryCollectBonus(user, caps) {
 
 function territoryIncomeComparison(buildings, territorySlots) {
   const passive = {
-    gold: 2 + buildings.kazarma.level * 0.5,
-    wood: 1.5 + buildings.kuznitsa.level * 0.4,
-    stone: 1 + buildings.sokrovischnitsa.level * 0.3,
-    iron: 0.3 + buildings.kuznitsa.level * 0.15,
+    gold: (2 + buildings.kazarma.level * 0.5) * ECON_SCALE,
+    wood: (1.5 + buildings.kuznitsa.level * 0.4) * ECON_SCALE,
+    stone: (1 + buildings.sokrovischnitsa.level * 0.3) * ECON_SCALE,
+    iron: (0.3 + buildings.kuznitsa.level * 0.15) * ECON_SCALE,
   };
-  const mineRates = { gold: 90, wood: 70, stone: 55, iron: 62 };
+  const mineRates = { gold: 90 * ECON_SCALE, wood: 70 * ECON_SCALE, stone: 55 * ECON_SCALE, iron: 62 * ECON_SCALE };
   const slots = territorySlots || {};
   const mines = {};
   for (const [k, rate] of Object.entries(mineRates)) {

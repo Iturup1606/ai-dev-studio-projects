@@ -1,7 +1,7 @@
 /**
  * Fulfill real shop orders — in-game rewards only (no BLOOD token).
  */
-const { currentSeasonInfo } = require('./pvp-season');
+const { currentSeasonInfo, hasSeasonPremium, hasSeasonElite } = require('./pvp-season');
 const { backpackAddItem } = require('./backpack');
 
 function ensureRealShopUserFields(user) {
@@ -18,10 +18,16 @@ function hasOneTimeProduct(user, productId) {
 
 function canPurchaseProduct(user, product) {
   if (!product.oneTime) return { ok: true };
-  if (product.productId === 'battle_pass_premium') {
-    const season = currentSeasonInfo();
-    if (user.battlePass?.[season.seasonId]?.premium) {
-      return { ok: false, error: 'Премиум боевой пропуск уже активен в этом сезоне' };
+  const season = currentSeasonInfo();
+  if (product.productId === 'battle_pass_premium' || product.productId === 'season_pass_standard') {
+    if (hasSeasonPremium(user, season.seasonId)) {
+      return { ok: false, error: 'Премиум пропуск уже активен в этом сезоне' };
+    }
+    return { ok: true };
+  }
+  if (product.productId === 'season_pass_elite') {
+    if (hasSeasonElite(user, season.seasonId)) {
+      return { ok: false, error: 'Элитный пропуск уже активен в этом сезоне' };
     }
     return { ok: true };
   }
@@ -92,15 +98,22 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     granted.vipCredit = reward.vipCredit;
   }
 
-  if (reward.battlePassPremium) {
+  if (reward.battlePassPremium || reward.battlePassElite) {
     const season = currentSeasonInfo();
     if (!user.battlePass) user.battlePass = {};
     user.battlePass[season.seasonId] = {
       ...(user.battlePass[season.seasonId] || {}),
       premium: true,
+      elite: !!(reward.battlePassElite || user.battlePass[season.seasonId]?.elite),
       purchasedAt: Date.now(),
     };
-    granted.battlePassPremium = season.seasonId;
+    if (reward.battlePassElite) {
+      user.battlePass[season.seasonId].elite = true;
+      granted.battlePassElite = season.seasonId;
+    }
+    if (reward.battlePassPremium) {
+      granted.battlePassPremium = season.seasonId;
+    }
   }
 
   if (reward.cosmeticId) {

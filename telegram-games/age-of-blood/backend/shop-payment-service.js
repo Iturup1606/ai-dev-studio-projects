@@ -7,6 +7,8 @@ const { getAssociatedTokenAddress, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID
 const { getRealShopConfig } = require('./shop-config');
 const { isValidSolanaAddress } = require('./solana-service');
 const { parseMemoOrderId } = require('./shop-orders');
+const { assertTreasuryMatchesOrder } = require('./shop-treasury');
+const crypto = require('crypto');
 
 const MEMO_PROGRAM_ID = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 
@@ -57,6 +59,38 @@ async function resolveTreasuryUsdcAta(treasuryAddress, usdcMint) {
 }
 
 /**
+ * DRY RUN — simulate successful payment without on-chain transfer.
+ * Only when REAL_SHOP_DRY_RUN=1 on server.
+ */
+function verifyDryRunPayment(order, { walletAddress } = {}) {
+  const cfg = getRealShopConfig();
+  if (!cfg.dryRun) {
+    return { ok: false, error: 'Dry run отключён на сервере' };
+  }
+  if (!order || order.status !== 'pending') {
+    return { ok: false, error: 'Заказ недоступен для dry run' };
+  }
+  if (Date.now() > order.expiresAt) {
+    return { ok: false, error: 'Срок заказа истёк' };
+  }
+  const treasuryOk = assertTreasuryMatchesOrder(order, cfg);
+  if (!treasuryOk.ok) return treasuryOk;
+  if (order.network !== cfg.network) {
+    return { ok: false, error: 'Неверная сеть заказа' };
+  }
+
+  const txSignature = `dryrun_${order.orderId}_${crypto.randomBytes(8).toString('hex')}`;
+  return {
+    ok: true,
+    dryRun: true,
+    payerAddress: walletAddress || 'dryrun_wallet',
+    txSignature,
+    currency: order.currency,
+    amountRaw: order.amountRaw,
+  };
+}
+
+/**
  * Verify mainnet payment for a pending order.
  */
 async function verifyMainnetPayment(order, txSignature) {
@@ -65,6 +99,15 @@ async function verifyMainnetPayment(order, txSignature) {
   }
 
   const cfg = getRealShopConfig();
+  if (cfg.dryRun) {
+    return { ok: false, error: 'Real Shop в режиме DRY RUN — on-chain оплата отключена' };
+  }
+  if (String(txSignature).startsWith('dryrun_')) {
+    return { ok: false, error: 'Dry run signature недопустима вне dry run режима' };
+  }
+
+  const treasuryOk = assertTreasuryMatchesOrder(order, cfg);
+  if (!treasuryOk.ok) return treasuryOk;
   if (order.network !== cfg.network) {
     return { ok: false, error: 'Неверная сеть заказа' };
   }
@@ -155,6 +198,7 @@ async function verifyMainnetPayment(order, txSignature) {
 
 module.exports = {
   verifyMainnetPayment,
+  verifyDryRunPayment,
   getMainnetConnection,
   resolveTreasuryUsdcAta,
 };

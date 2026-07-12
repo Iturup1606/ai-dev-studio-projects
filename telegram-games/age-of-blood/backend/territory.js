@@ -2,12 +2,14 @@
  * Territory mines — capture, manual collect, passive auto-collect.
  */
 const { territoryCollectBonus } = require('./economy-features');
+const { ECON_SCALE } = require('./economy');
 
+// Ставки добычи (в час) масштабированы ×ECON_SCALE вместе с ценами/доходом.
 const TERRITORY_TYPES = {
-  gold: { rate: 90, guardBaseHp: 1600, resIcon: '🪙' },
-  wood: { rate: 70, guardBaseHp: 1400, resIcon: '🪵' },
-  stone: { rate: 55, guardBaseHp: 1300, resIcon: '🪨' },
-  iron: { rate: 62, guardBaseHp: 1420, resIcon: '⚙️' },
+  gold: { rate: 90 * ECON_SCALE, guardBaseHp: 1600, resIcon: '🪙' },
+  wood: { rate: 70 * ECON_SCALE, guardBaseHp: 1400, resIcon: '🪵' },
+  stone: { rate: 55 * ECON_SCALE, guardBaseHp: 1300, resIcon: '🪨' },
+  iron: { rate: 62 * ECON_SCALE, guardBaseHp: 1420, resIcon: '⚙️' },
 };
 
 const TERRITORY_MAX_SLOTS = 6;

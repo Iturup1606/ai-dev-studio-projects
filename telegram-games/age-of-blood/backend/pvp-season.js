@@ -16,11 +16,41 @@ const MATCH_POWER_RATIO_MIN = 0.55;
 const MATCH_POWER_RATIO_MAX = 1.85;
 
 const SEASON_TIERS = [
-  { id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉', reward: { gold: 500, crystals: 15 }, cosmeticTitle: 'Страж арены' },
-  { id: 'silver', minPoints: 120, name: 'Серебро', icon: '🥈', reward: { gold: 1200, crystals: 35 }, cosmeticTitle: 'Ветеран дуэлей' },
-  { id: 'gold', minPoints: 280, name: 'Золото', icon: '🥇', reward: { gold: 2500, crystals: 70 }, cosmeticTitle: 'Покоритель арены' },
-  { id: 'platinum', minPoints: 520, name: 'Платина', icon: '💎', reward: { gold: 4000, crystals: 120 }, cosmeticTitle: 'Мастер клинка' },
-  { id: 'legend', minPoints: 900, name: 'Легенда', icon: '👑', reward: { gold: 7000, crystals: 200 }, cosmeticTitle: 'Легенда сезона' },
+  {
+    id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉',
+    reward: { gold: 500, crystals: 15 },
+    premiumReward: { gold: 800, crystals: 25, heroDust: 5 },
+    eliteReward: { crystals: 80, heroDust: 10 },
+    cosmeticTitle: 'Страж арены',
+  },
+  {
+    id: 'silver', minPoints: 120, name: 'Серебро', icon: '🥈',
+    reward: { gold: 1200, crystals: 35 },
+    premiumReward: { gold: 1800, crystals: 50, heroDust: 12 },
+    eliteReward: { crystals: 150, heroDust: 30 },
+    cosmeticTitle: 'Ветеран дуэлей',
+  },
+  {
+    id: 'gold', minPoints: 280, name: 'Золото', icon: '🥇',
+    reward: { gold: 2500, crystals: 70 },
+    premiumReward: { gold: 3500, crystals: 100, heroDust: 25 },
+    eliteReward: { crystals: 250, gold: 8000 },
+    cosmeticTitle: 'Покоритель арены',
+  },
+  {
+    id: 'platinum', minPoints: 520, name: 'Платина', icon: '💎',
+    reward: { gold: 4000, crystals: 120 },
+    premiumReward: { gold: 5500, crystals: 180, summonCards: 3 },
+    eliteReward: { crystals: 400, summonCards: 5 },
+    cosmeticTitle: 'Мастер клинка',
+  },
+  {
+    id: 'legend', minPoints: 900, name: 'Легенда', icon: '👑',
+    reward: { gold: 7000, crystals: 200 },
+    premiumReward: { gold: 10000, crystals: 280, summonCards: 5 },
+    eliteReward: { crystals: 600, summonCards: 10, heroDust: 100 },
+    cosmeticTitle: 'Легенда сезона',
+  },
 ];
 
 function currentSeasonInfo(now = Date.now()) {
@@ -36,10 +66,21 @@ function currentSeasonInfo(now = Date.now()) {
   };
 }
 
+function hasSeasonPremium(user, seasonId = currentSeasonInfo().seasonId) {
+  const bp = user?.battlePass?.[seasonId];
+  return !!(bp?.premium || bp?.elite);
+}
+
+function hasSeasonElite(user, seasonId = currentSeasonInfo().seasonId) {
+  return !!user?.battlePass?.[seasonId]?.elite;
+}
+
 function ensurePvpSeasonUser(user) {
   if (!user) return user;
   if (user.arenaRating == null) user.arenaRating = DEFAULT_RATING;
   if (!Array.isArray(user.seasonRewardsClaimed)) user.seasonRewardsClaimed = [];
+  if (!Array.isArray(user.seasonPremiumRewardsClaimed)) user.seasonPremiumRewardsClaimed = [];
+  if (!Array.isArray(user.seasonEliteRewardsClaimed)) user.seasonEliteRewardsClaimed = [];
 
   const season = currentSeasonInfo();
   if (user.seasonId !== season.seasonId) {
@@ -47,6 +88,8 @@ function ensurePvpSeasonUser(user) {
     user.seasonId = season.seasonId;
     user.seasonPoints = 0;
     user.seasonRewardsClaimed = [];
+    user.seasonPremiumRewardsClaimed = [];
+    user.seasonEliteRewardsClaimed = [];
     user.arenaRating = Math.round(prevRating * 0.88 + DEFAULT_RATING * 0.12);
     user.seasonPvpWins = 0;
     user.seasonPvpLosses = 0;
@@ -72,15 +115,25 @@ function nextTierForPoints(points) {
 function publicSeasonTiers(user) {
   const points = user.seasonPoints || 0;
   const claimed = user.seasonRewardsClaimed || [];
+  const premiumClaimed = user.seasonPremiumRewardsClaimed || [];
+  const eliteClaimed = user.seasonEliteRewardsClaimed || [];
+  const premiumActive = hasSeasonPremium(user);
+  const eliteActive = hasSeasonElite(user);
   return SEASON_TIERS.map((t) => ({
     id: t.id,
     name: t.name,
     icon: t.icon,
     minPoints: t.minPoints,
     reward: t.reward,
+    premiumReward: t.premiumReward,
+    eliteReward: t.eliteReward,
     unlocked: points >= t.minPoints,
     claimed: claimed.includes(t.id),
     claimable: points >= t.minPoints && !claimed.includes(t.id),
+    premiumClaimed: premiumClaimed.includes(t.id),
+    premiumClaimable: premiumActive && points >= t.minPoints && !premiumClaimed.includes(t.id),
+    eliteClaimed: eliteClaimed.includes(t.id),
+    eliteClaimable: eliteActive && points >= t.minPoints && !eliteClaimed.includes(t.id),
   }));
 }
 
@@ -102,8 +155,83 @@ function publicSeasonState(user) {
     arenaRating: user.arenaRating || DEFAULT_RATING,
     seasonWins: user.seasonPvpWins || 0,
     seasonLosses: user.seasonPvpLosses || 0,
+    premiumActive: hasSeasonPremium(user),
+    eliteActive: hasSeasonElite(user),
     combatModifier: currentSeasonCombatModifier(),
   };
+}
+
+function claimSeasonTier(user, tierId, track = 'free') {
+  ensurePvpSeasonUser(user);
+  const tier = getSeasonTier(tierId);
+  if (!tier) return { ok: false, status: 400, error: 'Неизвестный тир сезона' };
+
+  const points = user.seasonPoints || 0;
+  if (points < tier.minPoints) {
+    return { ok: false, status: 400, error: 'Тир ещё не достигнут' };
+  }
+
+  if (track === 'premium') {
+    if (!hasSeasonPremium(user)) {
+      return { ok: false, status: 403, error: 'Нужен премиум пропуск сезона' };
+    }
+    if ((user.seasonPremiumRewardsClaimed || []).includes(tierId)) {
+      return { ok: false, status: 400, error: 'Премиум-награда уже получена' };
+    }
+    return {
+      ok: true,
+      track,
+      tierId,
+      reward: tier.premiumReward,
+      claimId: `season_premium_${user.seasonId}_${tierId}`,
+    };
+  }
+
+  if (track === 'elite') {
+    if (!hasSeasonElite(user)) {
+      return { ok: false, status: 403, error: 'Нужен элитный пропуск сезона ($30)' };
+    }
+    if ((user.seasonEliteRewardsClaimed || []).includes(tierId)) {
+      return { ok: false, status: 400, error: 'Элитная награда уже получена' };
+    }
+    return {
+      ok: true,
+      track,
+      tierId,
+      reward: tier.eliteReward,
+      claimId: `season_elite_${user.seasonId}_${tierId}`,
+    };
+  }
+
+  if ((user.seasonRewardsClaimed || []).includes(tierId)) {
+    return { ok: false, status: 400, error: 'Награда уже получена' };
+  }
+  return {
+    ok: true,
+    track: 'free',
+    tierId,
+    reward: tier.reward,
+    claimId: `season_${user.seasonId}_${tierId}`,
+  };
+}
+
+function applySeasonTierClaim(user, tierId, track = 'free') {
+  ensurePvpSeasonUser(user);
+  if (track === 'premium') {
+    if (!user.seasonPremiumRewardsClaimed.includes(tierId)) {
+      user.seasonPremiumRewardsClaimed.push(tierId);
+    }
+    return;
+  }
+  if (track === 'elite') {
+    if (!user.seasonEliteRewardsClaimed.includes(tierId)) {
+      user.seasonEliteRewardsClaimed.push(tierId);
+    }
+    return;
+  }
+  if (!user.seasonRewardsClaimed.includes(tierId)) {
+    user.seasonRewardsClaimed.push(tierId);
+  }
 }
 
 function expectedScore(rating, opponentRating) {
@@ -283,8 +411,12 @@ module.exports = {
   currentSeasonInfo,
   currentSeasonCombatModifier,
   ensurePvpSeasonUser,
+  hasSeasonPremium,
+  hasSeasonElite,
   publicSeasonState,
   publicSeasonTiers,
+  claimSeasonTier,
+  applySeasonTierClaim,
   pickPvpOpponent,
   applyPvpSeasonOutcome,
   buildPvpLeaderboard,

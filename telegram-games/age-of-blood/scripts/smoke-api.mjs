@@ -75,7 +75,10 @@ async function main() {
     try {
       const { status } = await request(route);
       const expect = route.expectStatus || [200];
-      const pass = expect.includes(status) && status !== 404;
+      // expectStatus is the source of truth: a route may legitimately return 404
+      // when feature-flagged off (e.g. wheel). Routes without an explicit 404 in
+      // expectStatus still fail on 404 because the default [200] excludes it.
+      const pass = expect.includes(status);
       console.log(`${pass ? '✅' : '❌'} ${route.method} ${route.path} → ${status}`);
       if (!pass) failed += 1;
     } catch (e) {

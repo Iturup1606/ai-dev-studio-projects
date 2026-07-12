@@ -2,8 +2,8 @@
  * Real-money shop catalog — in-game rewards only (no BLOOD token).
  * starter + diamonds = USDC/SOL; everything else = in-game crystals.
  */
-const CATEGORY_ORDER = ['starter', 'diamonds', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
-const CRYPTO_CATEGORIES = new Set(['starter', 'diamonds']);
+const CATEGORY_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
+const CRYPTO_CATEGORIES = new Set(['starter', 'diamonds', 'season_pass']);
 
 const REAL_SHOP_CATALOG = {
   starter_epic_bundle: {
@@ -56,6 +56,26 @@ const REAL_SHOP_CATALOG = {
     discountPercent: 15,
     reward: { crystals: 5000 },
     tag: 'best',
+  },
+  season_pass_standard: {
+    productId: 'season_pass_standard',
+    name: 'Сезонный пропуск',
+    category: 'season_pass',
+    prices: { USDC: 10, SOL: 0.075 },
+    reward: { battlePassPremium: true },
+    oneTime: true,
+    tag: 'popular',
+    desc: 'Премиум-награды на всех тирах сезона арены',
+  },
+  season_pass_elite: {
+    productId: 'season_pass_elite',
+    name: 'Элитный сезонный пропуск',
+    category: 'season_pass',
+    prices: { USDC: 30, SOL: 0.225 },
+    reward: { battlePassPremium: true, battlePassElite: true, crystals: 500 },
+    oneTime: true,
+    tag: 'best',
+    desc: 'Премиум + элитные награды и 500 алмазов',
   },
   chest_epic: {
     productId: 'chest_epic',

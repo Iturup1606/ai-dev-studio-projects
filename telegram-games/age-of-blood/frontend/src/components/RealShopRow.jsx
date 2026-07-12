@@ -45,6 +45,9 @@ function buildContentItems(reward) {
   if (reward.battlePassPremium) {
     items.push({ key: 'bp', icon: <span className="shop-row__chest-emoji">🎫</span>, qty: 1, label: 'Premium' });
   }
+  if (reward.battlePassElite) {
+    items.push({ key: 'bp-elite', icon: <span className="shop-row__chest-emoji">💎</span>, qty: 1, label: 'Elite' });
+  }
   if (reward.vipCredit) {
     items.push({ key: 'vip', icon: <ResourceIcon type="vip" size="sm" />, qty: fmt(reward.vipCredit) });
   }
@@ -60,6 +63,9 @@ function rowIcon(product) {
     return product.reward?.summonCards
       ? <ResourceIcon type="summonCards" size="lg" />
       : <NavIcon src={UI_ICON_PATHS.crown} alt="" />;
+  }
+  if (product.category === 'season_pass' || product.category === 'battle_pass') {
+    return <span className="shop-row__chest-emoji" style={{ fontSize: '1.75rem' }}>🎫</span>;
   }
   if (product.category === 'chests') {
     return <NavIcon src={UI_ICON_PATHS.resourceBox} alt="" />;

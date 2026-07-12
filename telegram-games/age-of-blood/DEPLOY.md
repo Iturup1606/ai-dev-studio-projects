@@ -37,6 +37,51 @@
 
 `TELEGRAM_BOT_TOKEN` если задан — включится Telegram-вход; иначе guest по `AUTH_ALLOW_GUEST=1`.
 
+## Real Shop (Mainnet USDC/SOL) + Preregister (Resend)
+
+В **Vercel → Settings → Environment Variables → Production** добавьте и **Redeploy**:
+
+### Real Shop — обязательно DRY RUN до явного подтверждения
+
+| Переменная | Значение |
+|------------|----------|
+| `REAL_SHOP_ENABLED` | `1` |
+| `REAL_SHOP_NETWORK` | `mainnet-beta` |
+| `REAL_SHOP_RPC_URL` | `https://api.mainnet-beta.solana.com` |
+| `REAL_SHOP_TREASURY_ADDRESS` | `4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A` |
+| `REAL_SHOP_SOL_ENABLED` | `1` |
+| `REAL_SHOP_USDC_ENABLED` | `1` |
+| `REAL_SHOP_DRY_RUN` | `1` |
+
+**Не задавайте** private key treasury — только публичный pubkey.  
+Адрес **чувствителен к регистру** — сверьте с Phantom: `4Xqq` … `kg2A` (не `Kg2A`).  
+**Не выключайте** `REAL_SHOP_DRY_RUN` без явного подтверждения владельца.
+
+BLOOD token остаётся на Devnet (`SOLANA_NETWORK=devnet`) — не смешивать с Real Shop.
+
+### Preregister (landing / Resend)
+
+| Переменная | Значение |
+|------------|----------|
+| `RESEND_API_KEY` | `re_...` (Secret) |
+| `PREREG_FROM_EMAIL` | `Age of Blood <noreply@mail.ageofblood.net>` |
+| `PREREG_ADMIN_EMAIL` | `fortuna280613@gmail.com` |
+| `PREREG_GAME_URL` | `https://ageofblood.net` |
+
+Домен `mail.ageofblood.net` должен быть Verified (SPF + DKIM) в Resend.
+
+### Проверка после redeploy
+
+```bash
+# Smoke API
+API_URL=https://ageofblood.net npm run smoke:api
+
+# Real Shop DRY RUN (catalog → order → confirm без on-chain)
+API_URL=https://ageofblood.net npm run check:real-shop
+```
+
+Ожидаемо: `dryRun=true`, treasury `4Xqq...kg2A`, confirm с `dryRun: true` — **без реальных списаний**.
+
 ## Персистентное хранилище (обязательно)
 
 На Vercel файловая система read-only, а serverless-функции не держат память между cold start.
