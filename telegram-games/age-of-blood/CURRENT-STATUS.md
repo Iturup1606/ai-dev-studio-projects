@@ -46,18 +46,18 @@ _Last updated: 2026-07-13 (checkpoint)_
 - Проверки: `check:real-shop` (dry-run) OK, catalog endpoint OK (без секретов),
   build/test/check:deploy OK, devnet-fallback в магазине отсутствует.
 
+## ✅ Финансовая безопасность магазина — закрыто (по явному подтверждению)
+
+### 1. Treasury-адрес на проде исправлен
+- Было: Vercel Production `REAL_SHOP_TREASURY_ADDRESS` = `...Rfza9Kg2A` (заглавная K, опечатка).
+- Стало: `4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A` (строчная k) — совпадает с
+  инструкцией пользователя, репозиторием и тестами. Проверено на live: `treasuryAddressShort=4Xqq...kg2A`.
+
+### 2. REAL_SHOP_DRY_RUN включён
+- Задан `REAL_SHOP_DRY_RUN=1` в Vercel Production и активирован редеплоем.
+- Live `/api/real-shop/catalog` → `dryRun:true` → **реальные SOL/USDC платежи ОТКЛЮЧЕНЫ**.
+
 ## ⚠️ Что осталось сделать
-
-### 🔴 1. Treasury-адрес на проде НЕ совпадает (финансовый риск)
-- Vercel Production `REAL_SHOP_TREASURY_ADDRESS` = `...Rfza9Kg2A` (ЗАГЛАВНАЯ K).
-- Ожидаемый (сообщение пользователя + репозиторий + тесты) = `...Rfza9kg2A` (строчная k).
-- base58 регистрозависим → **это разные кошельки**. Похоже на опечатку в env.
-- Требуется: подтвердить верный адрес и обновить env (я env НЕ менял).
-
-### 🔴 2. REAL_SHOP_DRY_RUN на проде ВЫКЛЮЧЕН
-- Сейчас `dryRun:false` → реальные SOL/USDC платежи АКТИВНЫ.
-- Нужно установить `REAL_SHOP_DRY_RUN=1` в Vercel Production, пока адрес не подтверждён.
-- Я env НЕ менял (по правилу «не менять Env без подтверждения»).
 
 ### 🟠 3. Миграция BLOOD-токена Devnet → Mainnet (отдельная задача, НЕ начата)
 - BLOOD/Claim/кошелёк всё ещё жёстко на Devnet (`backend/solana-config.js`
@@ -86,15 +86,15 @@ _Last updated: 2026-07-13 (checkpoint)_
   `/api/health` ok (KV ready, productionReady).
 
 ## 🌐 Состояние Mainnet
-- **Real Shop (USDC/SOL): Mainnet-beta**, работает, но treasury-адрес на проде под
-  вопросом (см. риск #1) и dry-run выключен (риск #2).
+- **Real Shop (USDC/SOL): Mainnet-beta**, работает. Treasury `…kg2A` (верный),
+  `dryRun:true` → реальные платежи отключены (безопасное состояние для тестов).
 - **BLOOD token: всё ещё Devnet** (миграция не начата, задача #3).
 
-## 🔐 Какие переменные ещё проверить в Vercel (age-of-blood)
+## 🔐 Состояние переменных в Vercel (age-of-blood, Production)
 | Переменная | Ожидание | Статус |
 |-----------|----------|--------|
-| `REAL_SHOP_TREASURY_ADDRESS` | `...9kg2A` (строчная k) | ❌ на проде `...9Kg2A` — проверить |
-| `REAL_SHOP_DRY_RUN` | `1` (пока тесты) | ❌ не задан → dry-run OFF |
+| `REAL_SHOP_TREASURY_ADDRESS` | `...9kg2A` (строчная k) | ✅ исправлено на `...9kg2A` |
+| `REAL_SHOP_DRY_RUN` | `1` (пока тесты) | ✅ задан, dry-run ON (live) |
 | `REAL_SHOP_NETWORK` | `mainnet-beta` | не задан (код по умолчанию mainnet-beta) |
 | `REAL_SHOP_ENABLED` | `1` | ✅ задан |
 | `REAL_SHOP_RPC_URL` | приватный Mainnet RPC | ✅ задан |
@@ -102,8 +102,8 @@ _Last updated: 2026-07-13 (checkpoint)_
 | `SOLANA_NETWORK` | `mainnet-beta` (после BLOOD-миграции) | сейчас `devnet` |
 
 ## ▶️ С чего продолжить в следующий раз
-1. Подтвердить верный `REAL_SHOP_TREASURY_ADDRESS` и обновить его в Vercel (риск #1).
-2. Включить `REAL_SHOP_DRY_RUN=1` в Vercel Production до подтверждения (риск #2).
-3. Начать миграцию BLOOD Devnet → Mainnet (задача #3) по плану в этом файле.
-4. Значения секретных Env не менять без явного подтверждения. Реальных платежей не включать.
-5. `age-of-blood-landing` не трогать.
+1. Начать миграцию BLOOD Devnet → Mainnet (задача #3) по плану в этом файле.
+2. Перед реальным запуском продаж: выключить `REAL_SHOP_DRY_RUN` (убрать/`=0`) — только
+   после финального подтверждения адреса и живого теста на малую сумму.
+3. Значения секретных Env не менять без явного подтверждения.
+4. `age-of-blood-landing` не трогать.
