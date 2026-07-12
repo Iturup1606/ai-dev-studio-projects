@@ -161,6 +161,7 @@ function registerRealShopRoutes(app, deps) {
         const confirm = markOrderConfirmed(orderId, {
           txSignature: sig,
           walletAddress: walletAddress || verified.payerAddress,
+          receivedAmount: verified.receivedRaw,
         });
         if (!confirm.ok) {
           await releaseDistributedClaim(globalReservation);

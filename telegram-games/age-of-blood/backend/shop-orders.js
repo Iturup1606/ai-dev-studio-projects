@@ -92,6 +92,11 @@ function createOrder({ userId, productId, currency }) {
 
   const orderId = createOrderId();
   const now = Date.now();
+  // expectedAmount is computed server-side from the catalog price for this
+  // orderId — never taken from the frontend.
+  const expectedAmount = currency === 'USDC'
+    ? usdcToRaw(price, cfg.usdcDecimals)
+    : solToLamports(price);
   const order = {
     orderId,
     userId,
@@ -99,15 +104,21 @@ function createOrder({ userId, productId, currency }) {
     productName: product.name,
     category: product.category,
     currency,
-    amount: price,
-    amountRaw: currency === 'USDC' ? usdcToRaw(price, cfg.usdcDecimals) : solToLamports(price),
-    recipientAddress: cfg.treasuryAddress,
-    usdcMint: currency === 'USDC' ? cfg.usdcMint : null,
     network: cfg.network,
+    amount: price,
+    // Explicit audit fields. amountRaw/recipientAddress/txSignature are kept as
+    // internal aliases used by the payment verifier and the frontend payload.
+    expectedAmount,
+    amountRaw: expectedAmount,
+    receivedAmount: null,
+    treasuryAddress: cfg.treasuryAddress,
+    recipientAddress: cfg.treasuryAddress,
+    transactionSignature: null,
+    txSignature: null,
+    usdcMint: currency === 'USDC' ? cfg.usdcMint : null,
     memo: buildOrderMemo(orderId),
     status: 'pending',
     walletAddress: null,
-    txSignature: null,
     createdAt: now,
     expiresAt: now + cfg.orderTtlMs,
     confirmedAt: null,
@@ -121,7 +132,7 @@ function createOrder({ userId, productId, currency }) {
   return { ok: true, order };
 }
 
-function markOrderConfirmed(orderId, { txSignature, walletAddress }) {
+function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount }) {
   const order = getOrder(orderId);
   if (!order) return { ok: false, error: 'Заказ не найден' };
   if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
@@ -134,6 +145,10 @@ function markOrderConfirmed(orderId, { txSignature, walletAddress }) {
 
   order.status = 'confirmed';
   order.txSignature = txSignature;
+  order.transactionSignature = txSignature;
+  // receivedAmount is the amount actually observed on the Mainnet transaction,
+  // not a value supplied by the client.
+  order.receivedAmount = receivedAmount != null ? String(receivedAmount) : order.expectedAmount;
   order.walletAddress = walletAddress;
   order.confirmedAt = Date.now();
   ordersById.set(orderId, order);
@@ -183,15 +198,20 @@ function publicOrderPayload(order) {
     productId: order.productId,
     productName: order.productName,
     currency: order.currency,
+    network: order.network,
     amount: order.amount,
+    expectedAmount: order.expectedAmount,
+    receivedAmount: order.receivedAmount,
     amountRaw: order.amountRaw,
+    treasuryAddress: order.treasuryAddress,
     recipientAddress: order.recipientAddress,
     usdcMint: order.usdcMint,
-    network: order.network,
     memo: order.memo,
     status: order.status,
+    transactionSignature: order.transactionSignature,
     expiresAt: order.expiresAt,
     createdAt: order.createdAt,
+    confirmedAt: order.confirmedAt,
   };
 }
 

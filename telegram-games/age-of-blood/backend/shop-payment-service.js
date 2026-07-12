@@ -87,6 +87,7 @@ function verifyDryRunPayment(order, { walletAddress } = {}) {
     txSignature,
     currency: order.currency,
     amountRaw: order.amountRaw,
+    receivedRaw: order.amountRaw,
   };
 }
 
@@ -137,6 +138,7 @@ async function verifyMainnetPayment(order, txSignature) {
     const instructions = collectParsedInstructions(tx);
     const expectedRaw = BigInt(order.amountRaw);
     let payerAddress = null;
+    let receivedRaw = 0n;
 
     if (order.currency === 'SOL') {
       const toKey = new PublicKey(order.recipientAddress).toBase58();
@@ -148,6 +150,7 @@ async function verifyMainnetPayment(order, txSignature) {
         matched += BigInt(info.lamports || 0);
         payerAddress = payerAddress || info.source;
       }
+      receivedRaw = matched;
       if (matched !== expectedRaw) {
         return { ok: false, error: 'Сумма SOL не совпадает с заказом' };
       }
@@ -173,6 +176,7 @@ async function verifyMainnetPayment(order, txSignature) {
         payerAddress = payerAddress || info.authority || info.source;
       }
 
+      receivedRaw = matched;
       if (matched !== expectedRaw) {
         return { ok: false, error: 'Сумма USDC не совпадает с заказом' };
       }
@@ -190,6 +194,7 @@ async function verifyMainnetPayment(order, txSignature) {
       txSignature,
       currency: order.currency,
       amountRaw: order.amountRaw,
+      receivedRaw: receivedRaw.toString(),
     };
   } catch (e) {
     return { ok: false, error: e.message || 'Не удалось проверить транзакцию' };

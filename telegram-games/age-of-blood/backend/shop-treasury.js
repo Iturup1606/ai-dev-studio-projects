@@ -3,8 +3,9 @@
  */
 const { isValidSolanaAddress } = require('./solana-service');
 
-/** Official Age of Blood Mainnet shop receive wallet (public). */
-const DEFAULT_TREASURY_HINT = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A';
+// No hardcoded treasury address. The only source of truth is the server-side
+// env var REAL_SHOP_TREASURY_ADDRESS (see shop-config.js). If it is missing or
+// invalid, the shop is treated as not ready and rejects real payments.
 
 function shortenSolanaAddress(address, { head = 4, tail = 4 } = {}) {
   const s = String(address || '').trim();
@@ -32,7 +33,6 @@ function assertTreasuryMatchesOrder(order, cfg) {
 }
 
 module.exports = {
-  DEFAULT_TREASURY_HINT,
   shortenSolanaAddress,
   validateTreasuryAddress,
   assertTreasuryMatchesOrder,
