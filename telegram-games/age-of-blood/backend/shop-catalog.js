@@ -1,11 +1,28 @@
 /**
  * Real-money shop catalog — in-game rewards only (no BLOOD token).
- * starter + diamonds = USDC/SOL; everything else = in-game crystals.
+ *
+ * Dual pricing: a product may expose `prices` (USDC/SOL on Solana Mainnet) and/or
+ * a `crystalPrice` (in-game diamonds). Real-money categories per the browser
+ * payment spec: Battle Pass, diamonds, starter packs, resource packs, cosmetics,
+ * special offers, hero packs, chests.
  */
-const CATEGORY_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
-const CRYPTO_CATEGORIES = new Set(['starter', 'diamonds', 'season_pass']);
+const CATEGORY_ORDER = [
+  'special_offers', 'starter', 'diamonds', 'season_pass', 'battle_pass',
+  'hero_packs', 'chests', 'resources', 'cosmetics', 'vip', 'founder',
+];
 
 const REAL_SHOP_CATALOG = {
+  special_offer_starter: {
+    productId: 'special_offer_starter',
+    name: 'Специальное предложение',
+    category: 'special_offers',
+    prices: { USDC: 3, SOL: 0.022 },
+    reward: { crystals: 500, summonCards: 3 },
+    oneTime: true,
+    tag: 'special',
+    desc: '500 алмазов + 3 карты призыва',
+    valuePercent: 180,
+  },
   starter_epic_bundle: {
     productId: 'starter_epic_bundle',
     name: 'Эпический старт',
@@ -77,11 +94,30 @@ const REAL_SHOP_CATALOG = {
     tag: 'best',
     desc: 'Премиум + элитные награды и 500 алмазов',
   },
+  battle_pass_premium: {
+    productId: 'battle_pass_premium',
+    name: 'Премиум боевой пропуск',
+    category: 'battle_pass',
+    prices: { USDC: 8, SOL: 0.06 },
+    reward: { battlePassPremium: true, crystals: 200 },
+    oneTime: true,
+    desc: 'Премиум-награды сезона арены',
+  },
+  hero_pack_epic: {
+    productId: 'hero_pack_epic',
+    name: 'Набор героя (эпик)',
+    category: 'hero_packs',
+    prices: { USDC: 15, SOL: 0.11 },
+    reward: { epicHero: true, summonCards: 5 },
+    oneTime: true,
+    tag: 'popular',
+    desc: '1 эпик герой + 5 карт призыва',
+  },
   chest_epic: {
     productId: 'chest_epic',
     name: 'Эпический сундук босса',
     category: 'chests',
-    crystalPrice: 400,
+    prices: { USDC: 8, SOL: 0.06 },
     reward: { chests: { boss_epic_chest: 1 } },
     desc: '4–7 материалов кузницы, высокий шанс эпиков',
   },
@@ -89,7 +125,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'chest_rare_pack',
     name: '3 редких сундука',
     category: 'chests',
-    crystalPrice: 480,
+    prices: { USDC: 9, SOL: 0.068 },
     reward: { chests: { boss_rare_chest: 3 } },
     desc: '3–5 материалов в каждом, хороший шанс редких',
   },
@@ -97,46 +133,37 @@ const REAL_SHOP_CATALOG = {
     productId: 'resources_starter',
     name: 'Стартовый набор ресурсов',
     category: 'resources',
-    crystalPrice: 240,
+    prices: { USDC: 4, SOL: 0.03 },
     reward: { gold: 5000, wood: 3000, stone: 2500, iron: 1500 },
   },
   resources_war_chest: {
     productId: 'resources_war_chest',
     name: 'Военный сундук ресурсов',
     category: 'resources',
-    crystalPrice: 640,
+    prices: { USDC: 12, SOL: 0.09 },
     reward: { gold: 15000, wood: 8000, stone: 6000, iron: 4000, crystals: 50 },
-  },
-  vip_bundle: {
-    productId: 'vip_bundle',
-    name: 'VIP-бандл',
-    category: 'vip',
-    crystalPrice: 2000,
-    reward: { crystals: 500, vipCredit: 2500 },
-    desc: '+500 алмазов и прогресс VIP',
-  },
-  battle_pass_premium: {
-    productId: 'battle_pass_premium',
-    name: 'Премиум боевой пропуск',
-    category: 'battle_pass',
-    crystalPrice: 1200,
-    reward: { battlePassPremium: true, crystals: 200 },
-    oneTime: true,
-    desc: 'Премиум-награды сезона арены',
   },
   cosmetic_arena_crown: {
     productId: 'cosmetic_arena_crown',
     name: 'Корона арены',
     category: 'cosmetics',
-    crystalPrice: 640,
+    prices: { USDC: 6, SOL: 0.045 },
     reward: { cosmeticId: 'arena_crown' },
     oneTime: true,
+  },
+  vip_bundle: {
+    productId: 'vip_bundle',
+    name: 'VIP-бандл',
+    category: 'vip',
+    prices: { USDC: 20, SOL: 0.15 },
+    reward: { crystals: 500, vipCredit: 2500 },
+    desc: '+500 алмазов и прогресс VIP',
   },
   founder_pack: {
     productId: 'founder_pack',
     name: 'Founder Pack',
     category: 'founder',
-    crystalPrice: 3900,
+    prices: { USDC: 40, SOL: 0.30 },
     reward: {
       crystals: 2000,
       chests: { boss_epic_chest: 3, boss_rare_chest: 5 },
@@ -149,12 +176,20 @@ const REAL_SHOP_CATALOG = {
   },
 };
 
+function supportsCrypto(product) {
+  return !!(product?.prices && Object.keys(product.prices).length > 0);
+}
+
+function supportsCrystals(product) {
+  return !!(product?.crystalPrice && product.crystalPrice > 0);
+}
+
 function getPaymentType(product) {
-  return CRYPTO_CATEGORIES.has(product.category) ? 'crypto' : 'crystals';
+  return supportsCrypto(product) ? 'crypto' : 'crystals';
 }
 
 function isCryptoProduct(product) {
-  return getPaymentType(product) === 'crypto';
+  return supportsCrypto(product);
 }
 
 function listRealShopProducts() {
@@ -178,9 +213,11 @@ function publicProduct(product, cfg) {
     tag: product.tag || null,
     oneTime: !!product.oneTime,
     desc: product.desc || null,
+    crystalPrice: product.crystalPrice ?? null,
+    originalCrystalPrice: product.originalCrystalPrice ?? null,
   };
 
-  if (paymentType === 'crypto') {
+  if (supportsCrypto(product)) {
     const prices = {};
     const originalPrice = {};
     if (cfg.usdcEnabled && product.prices?.USDC != null) prices.USDC = product.prices.USDC;
@@ -189,26 +226,20 @@ function publicProduct(product, cfg) {
       if (cfg.usdcEnabled && product.originalPrice.USDC != null) originalPrice.USDC = product.originalPrice.USDC;
       if (cfg.solEnabled && product.originalPrice.SOL != null) originalPrice.SOL = product.originalPrice.SOL;
     }
-    return {
-      ...base,
-      prices,
-      originalPrice: Object.keys(originalPrice).length ? originalPrice : null,
-    };
+    base.prices = prices;
+    base.originalPrice = Object.keys(originalPrice).length ? originalPrice : null;
   }
 
-  return {
-    ...base,
-    crystalPrice: product.crystalPrice ?? null,
-    originalCrystalPrice: product.originalCrystalPrice ?? null,
-  };
+  return base;
 }
 
 function listPublicCatalog(cfg) {
   return listRealShopProducts()
     .map((p) => publicProduct(p, cfg))
     .filter((p) => {
-      if (p.paymentType === 'crypto') return Object.keys(p.prices || {}).length > 0;
-      return p.crystalPrice != null && p.crystalPrice > 0;
+      const hasCrypto = p.prices && Object.keys(p.prices).length > 0;
+      const hasCrystals = p.crystalPrice != null && p.crystalPrice > 0;
+      return hasCrypto || hasCrystals;
     })
     .sort((a, b) => {
       if (a.category === 'diamonds' && b.category === 'diamonds') {
@@ -223,9 +254,10 @@ function listPublicCatalog(cfg) {
 module.exports = {
   REAL_SHOP_CATALOG,
   CATEGORY_ORDER,
-  CRYPTO_CATEGORIES,
   getPaymentType,
   isCryptoProduct,
+  supportsCrypto,
+  supportsCrystals,
   listRealShopProducts,
   getRealShopProduct,
   publicProduct,

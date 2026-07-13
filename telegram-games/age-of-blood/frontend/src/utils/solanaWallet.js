@@ -98,6 +98,55 @@ export function shortenAddress(addr, chars = 4) {
   return `${addr.slice(0, chars)}…${addr.slice(-chars)}`;
 }
 
+/** True when an injected Solana wallet provider is available in this context. */
+export function hasInjectedWallet() {
+  return detectWalletProviders().length > 0;
+}
+
+/** Rough mobile-device detection (phones / tablets). */
+export function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '');
+}
+
+/**
+ * On a mobile browser Phantom is not injected. The reliable flow is to open the
+ * game inside Phantom's in-app browser via a universal link — there the injected
+ * provider works and the normal SOL/USDC payment path runs unchanged.
+ * @param {string} url  the game URL to open (defaults to current location)
+ */
+export function phantomBrowseDeeplink(url) {
+  const target = url || (typeof window !== 'undefined' ? window.location.href : 'https://ageofblood.net');
+  const ref = typeof window !== 'undefined' ? window.location.origin : 'https://ageofblood.net';
+  return `https://phantom.app/ul/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(ref)}`;
+}
+
+/** Open the game inside Phantom's in-app browser (mobile). Returns false if blocked. */
+export function openInPhantom(url) {
+  const deeplink = phantomBrowseDeeplink(url);
+  // Prefer breaking out of a Telegram WebView first if present.
+  if (isTelegramWebView()) return openInExternalBrowser(deeplink);
+  try {
+    window.location.assign(deeplink);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Decide how mobile purchase should proceed:
+ *  - 'injected'         a wallet is already available (Phantom in-app / extension)
+ *  - 'open_in_phantom'  mobile browser without provider → offer Phantom deeplink
+ *  - 'open_in_browser'  Telegram WebView blocking wallets → offer external browser
+ */
+export function mobilePaymentStrategy() {
+  if (hasInjectedWallet()) return 'injected';
+  if (isTelegramWebView()) return 'open_in_browser';
+  if (isMobileDevice()) return 'open_in_phantom';
+  return 'injected';
+}
+
 // Mainnet Explorer links. Mainnet-beta is the Explorer default (no cluster param);
 // any other network is passed through as ?cluster=<network>.
 function explorerCluster(network) {

@@ -3,7 +3,7 @@ import { api } from '../utils/api';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
 import { sendRealShopPayment } from '../utils/solanaPay';
-import { isTelegramWebView, openInExternalBrowser } from '../utils/solanaWallet';
+import { isTelegramWebView, openInExternalBrowser, openInPhantom, mobilePaymentStrategy } from '../utils/solanaWallet';
 import RealShopPurchaseSuccess from './RealShopPurchaseSuccess';
 import RealShopRow from './RealShopRow';
 import './RealShopPanel.css';
@@ -217,13 +217,22 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
               <div className="real-shop__wallet-inline">
                 {wallet.providers.length === 0 ? (
                   <>
-                    <span className="real-shop__hint">
-                      {isTelegramWebView() ? 'Откройте во внешнем браузере с Phantom' : 'Phantom — для покупок за USDC/SOL'}
-                    </span>
-                    {isTelegramWebView() && (
-                      <button type="button" className="real-shop__link-btn" onClick={() => openInExternalBrowser(window.location.href)}>
-                        Открыть браузер
-                      </button>
+                    {mobilePaymentStrategy() === 'open_in_browser' ? (
+                      <>
+                        <span className="real-shop__hint">Telegram блокирует кошелёк — откройте во внешнем браузере</span>
+                        <button type="button" className="real-shop__link-btn" onClick={() => openInExternalBrowser(window.location.href)}>
+                          Открыть в браузере
+                        </button>
+                      </>
+                    ) : mobilePaymentStrategy() === 'open_in_phantom' ? (
+                      <>
+                        <span className="real-shop__hint">Оплата USDC/SOL через Phantom Mobile</span>
+                        <button type="button" className="real-shop__wallet-btn" onClick={() => openInPhantom(window.location.href)}>
+                          Открыть в Phantom
+                        </button>
+                      </>
+                    ) : (
+                      <span className="real-shop__hint">Установите Phantom для покупок за USDC/SOL</span>
                     )}
                   </>
                 ) : (

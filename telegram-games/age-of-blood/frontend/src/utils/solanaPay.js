@@ -49,11 +49,15 @@ export async function sendRealShopPayment(payment, { providerId } = {}) {
   if (!recipientAddress || !amountRaw || !memo) {
     throw new Error('Неполные данные оплаты');
   }
+  // RPC must come from the backend config — no public RPC fallback on the client.
+  if (!rpcUrl) {
+    throw new Error('RPC не настроен на сервере — оплата временно недоступна');
+  }
 
   const { provider, fromAddress } = await ensureProvider(providerId);
   const { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } = await import('@solana/web3.js');
 
-  const connection = new Connection(rpcUrl || 'https://api.mainnet-beta.solana.com', 'confirmed');
+  const connection = new Connection(rpcUrl, 'confirmed');
   const fromPubkey = new PublicKey(fromAddress);
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
 

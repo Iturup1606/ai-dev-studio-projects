@@ -14,7 +14,8 @@ const {
   publicOrderPayload,
 } = require('./shop-orders');
 const { verifyMainnetPayment, verifyDryRunPayment } = require('./shop-payment-service');
-const { canPurchaseProduct, fulfillRealShopOrder } = require('./shop-fulfillment');
+const { canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields } = require('./shop-fulfillment');
+const { getBetaConfig } = require('./beta-config');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
 
 function registerRealShopRoutes(app, deps) {
@@ -22,20 +23,50 @@ function registerRealShopRoutes(app, deps) {
 
   app.get('/api/real-shop/catalog', (_req, res) => {
     const cfg = getRealShopConfig();
+    const beta = getBetaConfig();
     res.json({
       ...publicRealShopConfig(),
+      beta: {
+        purchasesCarryOver: beta.purchasesCarryOver,
+        battlePassCarryMode: beta.battlePassCarryMode,
+        battlePassCarryModes: beta.battlePassCarryModes,
+      },
       products: listPublicCatalog(cfg),
       categories: [
+        { id: 'special_offers', label: 'Специальные предложения' },
         { id: 'starter', label: 'Стартовые наборы' },
         { id: 'diamonds', label: 'Алмазы' },
         { id: 'season_pass', label: 'Сезонные пропуски' },
+        { id: 'battle_pass', label: 'Боевой пропуск' },
+        { id: 'hero_packs', label: 'Наборы героев' },
         { id: 'chests', label: 'Сундуки' },
         { id: 'resources', label: 'Ресурсы' },
-        { id: 'vip', label: 'VIP' },
-        { id: 'battle_pass', label: 'Боевой пропуск' },
         { id: 'cosmetics', label: 'Косметика' },
+        { id: 'vip', label: 'VIP' },
         { id: 'founder', label: 'Founder Pack' },
       ],
+    });
+  });
+
+  // Order status — for mobile deeplink polling after wallet confirmation.
+  app.get('/api/real-shop/order/:orderId', (req, res) => {
+    const order = getOrder(req.params.orderId);
+    if (!order) return res.status(404).json({ error: 'Заказ не найден' });
+    res.json({ order: publicOrderPayload(order) });
+  });
+
+  // Permanent purchase registry — survives refresh, redeploy and season migration.
+  app.get('/api/real-shop/purchases/:userId', (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    ensureRealShopUserFields(user);
+    res.json({
+      permanentPurchases: user.permanentPurchases,
+      purchaseHistory: user.purchaseHistory,
+      purchasedDiamonds: user.purchasedDiamonds,
+      battlePassOwnership: user.battlePassOwnership,
+      purchasedCosmetics: user.purchasedCosmetics,
+      purchasedBundles: user.purchasedBundles,
     });
   });
 

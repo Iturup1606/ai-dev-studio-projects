@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { getRealShopConfig } = require('./shop-config');
 const { getRealShopProduct, isCryptoProduct } = require('./shop-catalog');
+const { currentSeasonInfo } = require('./pvp-season');
 
 const ORDERS_FILE = path.join(__dirname, 'shop-orders-data.json');
 const ordersById = new Map();
@@ -103,6 +104,8 @@ function createOrder({ userId, productId, currency }) {
     productId,
     productName: product.name,
     category: product.category,
+    // Payment provider is always Solana for real-money orders.
+    provider: 'solana',
     currency,
     network: cfg.network,
     amount: price,
@@ -115,6 +118,9 @@ function createOrder({ userId, productId, currency }) {
     recipientAddress: cfg.treasuryAddress,
     transactionSignature: null,
     txSignature: null,
+    // Buyer wallet is captured from the verified on-chain transaction.
+    buyerWallet: null,
+    seasonId: currentSeasonInfo().seasonId,
     usdcMint: currency === 'USDC' ? cfg.usdcMint : null,
     memo: buildOrderMemo(orderId),
     status: 'pending',
@@ -150,6 +156,7 @@ function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmoun
   // not a value supplied by the client.
   order.receivedAmount = receivedAmount != null ? String(receivedAmount) : order.expectedAmount;
   order.walletAddress = walletAddress;
+  order.buyerWallet = walletAddress;
   order.confirmedAt = Date.now();
   ordersById.set(orderId, order);
   persistOrdersToDisk();
@@ -197,6 +204,7 @@ function publicOrderPayload(order) {
     orderId: order.orderId,
     productId: order.productId,
     productName: order.productName,
+    provider: order.provider || 'solana',
     currency: order.currency,
     network: order.network,
     amount: order.amount,
@@ -205,6 +213,8 @@ function publicOrderPayload(order) {
     amountRaw: order.amountRaw,
     treasuryAddress: order.treasuryAddress,
     recipientAddress: order.recipientAddress,
+    buyerWallet: order.buyerWallet,
+    seasonId: order.seasonId,
     usdcMint: order.usdcMint,
     memo: order.memo,
     status: order.status,
@@ -212,6 +222,7 @@ function publicOrderPayload(order) {
     expiresAt: order.expiresAt,
     createdAt: order.createdAt,
     confirmedAt: order.confirmedAt,
+    fulfilledAt: order.fulfilledAt,
   };
 }
 

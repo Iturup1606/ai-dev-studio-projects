@@ -9,6 +9,67 @@ function ensureRealShopUserFields(user) {
   if (user.founderBadge == null) user.founderBadge = false;
   if (!user.realShopPurchases) user.realShopPurchases = [];
   if (!user.battlePass) user.battlePass = {};
+  // Permanent purchase registry — persisted with the player, kept separate from
+  // volatile progress so it survives refresh, redeploy, frontend-state clears
+  // and profile/season migration.
+  if (!Array.isArray(user.permanentPurchases)) user.permanentPurchases = [];
+  if (!Array.isArray(user.purchaseHistory)) user.purchaseHistory = [];
+  if (typeof user.purchasedDiamonds !== 'number') user.purchasedDiamonds = 0;
+  if (!user.battlePassOwnership || typeof user.battlePassOwnership !== 'object') user.battlePassOwnership = {};
+  if (!Array.isArray(user.purchasedCosmetics)) user.purchasedCosmetics = [];
+  if (!Array.isArray(user.purchasedBundles)) user.purchasedBundles = [];
+}
+
+const BUNDLE_CATEGORIES = new Set(['starter', 'founder', 'vip', 'chests', 'resources']);
+
+/**
+ * Append a confirmed real-money (Solana) purchase to the permanent registry.
+ * Idempotent per orderId. Only records provider:solana orders (SOL/USDC).
+ */
+function recordPermanentPurchase(user, order, product, granted = {}) {
+  ensureRealShopUserFields(user);
+  if (!order || order.provider !== 'solana') return;
+  if (!['SOL', 'USDC'].includes(order.currency)) return;
+  if (user.purchaseHistory.some((p) => p.orderId === order.orderId)) return; // already recorded
+
+  const entry = {
+    orderId: order.orderId,
+    productId: order.productId,
+    category: order.category || product?.category || null,
+    provider: 'solana',
+    currency: order.currency,
+    amount: order.amount,
+    expectedAmount: order.expectedAmount,
+    receivedAmount: order.receivedAmount,
+    treasuryAddress: order.treasuryAddress,
+    buyerWallet: order.buyerWallet,
+    transactionSignature: order.transactionSignature,
+    seasonId: order.seasonId,
+    at: Date.now(),
+  };
+  user.purchaseHistory.push(entry);
+  user.permanentPurchases.push(entry);
+
+  if (granted.crystals) user.purchasedDiamonds += granted.crystals;
+
+  if (granted.cosmeticId && !user.purchasedCosmetics.includes(granted.cosmeticId)) {
+    user.purchasedCosmetics.push(granted.cosmeticId);
+  }
+
+  if (granted.battlePassPremium || granted.battlePassElite) {
+    const sid = order.seasonId;
+    user.battlePassOwnership[sid] = {
+      ...(user.battlePassOwnership[sid] || {}),
+      premium: true,
+      elite: !!granted.battlePassElite || !!user.battlePassOwnership[sid]?.elite,
+      orderId: order.orderId,
+      at: Date.now(),
+    };
+  }
+
+  if (BUNDLE_CATEGORIES.has(entry.category) && !user.purchasedBundles.includes(order.productId)) {
+    user.purchasedBundles.push(order.productId);
+  }
 }
 
 function hasOneTimeProduct(user, productId) {
@@ -161,6 +222,9 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + resourceGive.crystals;
   }
 
+  // Record the confirmed real-money purchase into the permanent registry.
+  recordPermanentPurchase(user, order, product, granted);
+
   return { ok: true, granted };
 }
 
@@ -168,5 +232,6 @@ module.exports = {
   ensureRealShopUserFields,
   canPurchaseProduct,
   fulfillRealShopOrder,
+  recordPermanentPurchase,
   hasOneTimeProduct,
 };

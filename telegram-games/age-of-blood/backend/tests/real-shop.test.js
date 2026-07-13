@@ -33,13 +33,15 @@ describe('real shop catalog', () => {
     assert.equal(d.paymentType, 'crypto');
   });
 
-  it('non-starter/diamond items use crystal prices', () => {
+  it('sells chests, resources, cosmetics, battle pass and hero packs for SOL/USDC', () => {
     const cfg = { usdcEnabled: true, solEnabled: true };
     const list = listPublicCatalog(cfg);
-    const chest = list.find((x) => x.productId === 'chest_epic');
-    assert.equal(chest.paymentType, 'crystals');
-    assert.equal(chest.crystalPrice, 400);
-    assert.equal(chest.prices, undefined);
+    for (const id of ['chest_epic', 'resources_starter', 'cosmetic_arena_crown', 'battle_pass_premium', 'hero_pack_epic', 'special_offer_starter']) {
+      const p = list.find((x) => x.productId === id);
+      assert.ok(p, `missing ${id}`);
+      assert.equal(p.paymentType, 'crypto', `${id} should be crypto`);
+      assert.ok(p.prices.USDC > 0 && p.prices.SOL > 0, `${id} needs USDC+SOL prices`);
+    }
   });
 });
 
@@ -71,6 +73,114 @@ describe('real shop orders', () => {
     if (prev === undefined) delete process.env.REAL_SHOP_ENABLED;
     else process.env.REAL_SHOP_ENABLED = prev;
     assert.equal(result.ok, false);
+  });
+
+  it('order carries provider, seasonId, treasury and audit fields', () => {
+    const snap = ['REAL_SHOP_ENABLED', 'REAL_SHOP_RPC_URL', 'REAL_SHOP_TREASURY_ADDRESS'].map((k) => [k, process.env[k]]);
+    process.env.REAL_SHOP_ENABLED = '1';
+    process.env.REAL_SHOP_RPC_URL = 'https://rpc.example.com';
+    process.env.REAL_SHOP_TREASURY_ADDRESS = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A';
+    try {
+      const r = createOrder({ userId: 'guest_o', productId: 'diamonds_1000', currency: 'USDC' });
+      assert.equal(r.ok, true);
+      const o = r.order;
+      assert.equal(o.provider, 'solana');
+      assert.equal(o.currency, 'USDC');
+      assert.equal(o.network, 'mainnet-beta');
+      assert.equal(o.treasuryAddress, '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A');
+      assert.equal(o.buyerWallet, null);
+      assert.ok(o.seasonId);
+      assert.ok(o.expectedAmount);
+      assert.equal(o.receivedAmount, null);
+    } finally {
+      snap.forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+    }
+  });
+});
+
+describe('permanent purchase registry', () => {
+  const { recordPermanentPurchase, ensureRealShopUserFields } = require('../shop-fulfillment');
+
+  function order(extra = {}) {
+    return {
+      orderId: 'ord_1', userId: 'u1', productId: 'diamonds_1000', category: 'diamonds',
+      provider: 'solana', currency: 'USDC', amount: 10, expectedAmount: '10000000',
+      receivedAmount: '10000000', treasuryAddress: 'T', buyerWallet: 'W',
+      transactionSignature: 'sig1', seasonId: 's0', ...extra,
+    };
+  }
+
+  it('records a crypto purchase and diamonds; idempotent per orderId', () => {
+    const user = {};
+    recordPermanentPurchase(user, order(), { category: 'diamonds' }, { crystals: 1000 });
+    recordPermanentPurchase(user, order(), { category: 'diamonds' }, { crystals: 1000 }); // duplicate
+    assert.equal(user.purchaseHistory.length, 1);
+    assert.equal(user.permanentPurchases.length, 1);
+    assert.equal(user.purchasedDiamonds, 1000);
+    assert.equal(user.purchaseHistory[0].transactionSignature, 'sig1');
+  });
+
+  it('records battle pass ownership and cosmetics', () => {
+    const user = {};
+    recordPermanentPurchase(user, order({ orderId: 'ord_bp', productId: 'season_pass_elite', category: 'season_pass', transactionSignature: 'sig2' }),
+      { category: 'season_pass' }, { battlePassPremium: true, battlePassElite: true, cosmeticId: 'arena_crown' });
+    assert.equal(user.battlePassOwnership.s0.premium, true);
+    assert.equal(user.battlePassOwnership.s0.elite, true);
+    assert.ok(user.purchasedCosmetics.includes('arena_crown'));
+  });
+
+  it('skips non-solana orders', () => {
+    const user = {};
+    recordPermanentPurchase(user, order({ provider: 'crystals', currency: 'CRYSTALS' }), {}, {});
+    ensureRealShopUserFields(user);
+    assert.equal(user.purchaseHistory.length, 0);
+  });
+});
+
+describe('battle pass carry modes', () => {
+  const { getBetaConfig, applyBattlePassCarry, BATTLE_PASS_CARRY_MODES } = require('../beta-config');
+
+  it('safe defaults: purchases carry over, battle pass beta_only', () => {
+    const snap = ['BETA_PURCHASES_CARRY_OVER', 'BETA_BATTLE_PASS_CARRY_MODE'].map((k) => [k, process.env[k]]);
+    delete process.env.BETA_PURCHASES_CARRY_OVER;
+    delete process.env.BETA_BATTLE_PASS_CARRY_MODE;
+    try {
+      const c = getBetaConfig();
+      assert.equal(c.purchasesCarryOver, true);
+      assert.equal(c.battlePassCarryMode, 'beta_only');
+      assert.deepEqual(c.battlePassCarryModes, BATTLE_PASS_CARRY_MODES);
+    } finally {
+      snap.forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+    }
+  });
+
+  it('convert_to_season_1 grants premium in season 1', () => {
+    const prev = process.env.BETA_BATTLE_PASS_CARRY_MODE;
+    process.env.BETA_BATTLE_PASS_CARRY_MODE = 'convert_to_season_1';
+    try {
+      const user = { battlePassOwnership: { beta: { premium: true, elite: false } } };
+      const r = applyBattlePassCarry(user, 'beta', 's1');
+      assert.equal(r.applied, 'converted');
+      assert.equal(user.battlePass.s1.premium, true);
+    } finally {
+      if (prev === undefined) delete process.env.BETA_BATTLE_PASS_CARRY_MODE;
+      else process.env.BETA_BATTLE_PASS_CARRY_MODE = prev;
+    }
+  });
+
+  it('compensate_with_diamonds grants diamonds instead', () => {
+    const prev = process.env.BETA_BATTLE_PASS_CARRY_MODE;
+    process.env.BETA_BATTLE_PASS_CARRY_MODE = 'compensate_with_diamonds';
+    try {
+      const user = { battlePassOwnership: { beta: { premium: true, elite: true } } };
+      let credited = 0;
+      const r = applyBattlePassCarry(user, 'beta', 's1', (n) => { credited = n; });
+      assert.equal(r.applied, 'compensated');
+      assert.ok(credited > 0);
+    } finally {
+      if (prev === undefined) delete process.env.BETA_BATTLE_PASS_CARRY_MODE;
+      else process.env.BETA_BATTLE_PASS_CARRY_MODE = prev;
+    }
   });
 });
 
