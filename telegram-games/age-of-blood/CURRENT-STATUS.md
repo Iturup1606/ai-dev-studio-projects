@@ -1,109 +1,74 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-13 (checkpoint)_
+_Last updated: 2026-07-13 (features + Mainnet-prep checkpoint)_
 
 ## ✅ Что уже выполнено
 
-### 1. Обновление из архива (`2222.zip`)
-- Перенесены обновления игры (season pass, shop treasury, ассеты монстров,
-  visual-catalog, backend/frontend изменения) — 321 файл.
-- Не переносились: `.git`, `.vercel`, `.env*`, `node_modules`, `dist`, `backups`,
-  `.solana-devnet`, ключи, `game-data.json`, `shop-orders-data.json`,
-  `MERGE-FROM-1212.txt`, локальный `.gitignore`, файлы с битыми именами.
+### 1. Обновления игры (из архивов) + rebase
+- Перенесены обновления (season pass, shop treasury, ассеты монстров, backend/frontend).
+- Rebase поверх 8 production-хотфиксов (PvE preview locks/KV timeouts, monster sprites) —
+  5 конфликтов разрешены вручную, PvE-хотфиксы и фичи сохранены. Force-push не использовался.
+- Исправлено: smoke-api guard (feature-flagged 404), 4 hero battle-stance (PNG→настоящий WebP).
 
-### 2. Установка и проверки
-- `npm install` (root / frontend / backend) — OK.
-- Backend tests: **197/197 pass**.
-- Production build: **OK**.
-- Asset audits (hero / battle-stance / equipment / misc / scene / visual-catalog): OK.
-- smoke:api + persistence (check:deploy): OK.
+### 2. Real Shop treasury (Solana Mainnet) — упрочнён
+- Единственный источник правды — env `REAL_SHOP_TREASURY_ADDRESS`; хардкод удалён.
+  Без env магазин `not ready` и отклоняет платежи (fallback-кошелька нет).
+- Явные аудит-поля заказа: `expectedAmount` (сервер, из каталога), `receivedAmount`
+  (из фактической Mainnet-tx), `treasuryAddress`, `transactionSignature`.
+- Прод: treasury `4Xqq…kg2A` (верный), `REAL_SHOP_DRY_RUN=1` → реальные платежи ОТКЛЮЧЕНЫ.
 
-### 3. Исправленные ошибки
-- `scripts/smoke-api.mjs`: убран лишний guard `status !== 404`, который валил
-  feature-flagged 404 (роут `wheel`); теперь source of truth — манифест `expectStatus`.
-- 4 hero battle-stance файла (`blackwood_crossbowman`, `blood_candle_sister`,
-  `alley_bloodknife`, `red_anvil_veteran`) архив прислал как PNG под `.webp` —
-  восстановлены настоящие WebP из git HEAD.
+### 3. Миграция BLOOD Solana Devnet → Mainnet (код-рефактор, вариант А)
+- `solana-config.js`: сеть/RPC/mint только из env; дефолт `SOLANA_NETWORK=mainnet-beta`;
+  **убран публичный devnet RPC fallback**; добавлены `isMainnet`, `configured`,
+  `payoutsEnabled`, `unavailableReason`.
+- Safe-disable: без Mainnet mint+RPC(+treasury для выплат) Web3/BLOOD «временно недоступен»
+  (без краха); оба claim-эндпоинта возвращают `WEB3_UNAVAILABLE`.
+- Frontend: explorer-ссылки Mainnet по умолчанию; Web3-панель показывает недоступность.
+- Devnet RPC-константа вынесена в devnet-only скрипты; `.env.example`, тесты, логи — под Mainnet.
 
-### 4. Rebase поверх 8 production-хотфиксов
-- `origin/main` ушёл вперёд на 8 хотфиксов (PvE preview locks/KV timeouts,
-  monster portrait sprites). Выполнен rebase, 5 конфликтов разрешены **вручную по смыслу**:
-  - `routes/battle.js` — сохранён хотфикс `saveDataToDisk(userId)`.
-  - `BattleScene.jsx` / `pve-monsters.js` — cache-bust версии `8` / `7`.
-  - `BattleTab.jsx` — сохранён хотфикс PvE-превью (dedup-ref, resilient start).
-  - `pve-monsters.js` — `PVE_MONSTER_STANCES` (хотфикс) + `UNDEAD_MONSTER_IDS` (фича архива).
-  - `server.js` — require-надмножество (hotfix + archive символы).
-- PvE-хотфиксы и фичи архива сохранены. Force-push НЕ использовался.
-
-### 5. Упрочнение Real Shop treasury (Mainnet)
-- Удалён хардкод `DEFAULT_TREASURY_HINT`. Единственный источник правды —
-  серверная env `REAL_SHOP_TREASURY_ADDRESS`. Без неё магазин `not ready`, реальные
-  платежи отклоняются (fallback-кошелька нет).
-- Добавлены явные аудит-поля заказа: `expectedAmount` (сервер считает из каталога,
-  не с фронта), `receivedAmount` (из фактической Mainnet-tx), `treasuryAddress`,
-  `transactionSignature` (+ `currency` / `network` / `status` / `confirmedAt`).
-- `verifyMainnetPayment` возвращает `receivedRaw` (SOL + USDC) → пишется в заказ.
-- Проверки: `check:real-shop` (dry-run) OK, catalog endpoint OK (без секретов),
-  build/test/check:deploy OK, devnet-fallback в магазине отсутствует.
-
-## ✅ Финансовая безопасность магазина — закрыто (по явному подтверждению)
-
-### 1. Treasury-адрес на проде исправлен
-- Было: Vercel Production `REAL_SHOP_TREASURY_ADDRESS` = `...Rfza9Kg2A` (заглавная K, опечатка).
-- Стало: `4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A` (строчная k) — совпадает с
-  инструкцией пользователя, репозиторием и тестами. Проверено на live: `treasuryAddressShort=4Xqq...kg2A`.
-
-### 2. REAL_SHOP_DRY_RUN включён
-- Задан `REAL_SHOP_DRY_RUN=1` в Vercel Production и активирован редеплоем.
-- Live `/api/real-shop/catalog` → `dryRun:true` → **реальные SOL/USDC платежи ОТКЛЮЧЕНЫ**.
+### 4. Новые ассеты (обновление 4444) — перенесены
+- **59 новых WebP** (все валидные RIFF): `alliance/` (22), `ui/` mastery+shop+cosmetics+chest+hub (28),
+  `season-pass/` (8), `wallet/` (1). Чисто additive, перезаписей нет.
+- НЕ перенесены (старая база, откатили бы прод): 43 конфликтных код-файла,
+  4 PNG-подделки hero-webp, 32 фича-файла на старой базе. См. «осталось».
 
 ## ⚠️ Что осталось сделать
 
-### 🟠 3. Миграция BLOOD-токена Devnet → Mainnet (отдельная задача, НЕ начата)
-- BLOOD/Claim/кошелёк всё ещё жёстко на Devnet (`backend/solana-config.js`
-  форсит `network='devnet'`, `isMainnet=false`, публичный devnet RPC fallback).
-- Файлы к изменению: `solana-config.js`, `solana-routes.js`,
-  `frontend/src/utils/solanaWallet.js` (explorer `?cluster=devnet`), `.env.example`.
-- Env для Mainnet BLOOD: `SOLANA_NETWORK=mainnet-beta`, приватный `SOLANA_RPC_URL`
-  (без публичного fallback), Mainnet `SOLANA_TOKEN_MINT` (создать вручную),
-  `SOLANA_TREASURY_SECRET_KEY` (только backend).
-- Real Shop (USDC/SOL) — уже Mainnet, к этой задаче не относится.
+### 🟠 Активация Mainnet BLOOD (нужны данные от владельца)
+Код готов. Для включения задать в Vercel Production (env я без подтверждения не меняю):
+`SOLANA_NETWORK=mainnet-beta`, приватный `SOLANA_RPC_URL` (без публичного fallback),
+`SOLANA_TOKEN_MINT` (Mainnet BLOOD — создать вручную), `SOLANA_TREASURY_SECRET_KEY` (backend).
+Пока не заданы — BLOOD «временно недоступен», выплаты выключены. Токен/treasury не создаются авто.
 
-## 🧪 Результаты тестов (на момент checkpoint)
-- Backend: `197 pass / 0 fail`.
-- Build: `✓ built` (vite, ~3.2s).
-- check:real-shop (dry-run, локально): полностью OK, реальных списаний нет.
-- /api/real-shop/catalog: paymentsReady=true, network=mainnet-beta, USDC+SOL, без секретов.
+### 🟠 Новые фичи из апдейта 4444 (mastery, alliance UI, season-pass UI, wallet-таб)
+- Апдейт 4444 собран на СТАРОЙ базе — его код-файлы откатили бы Mainnet/real-shop/хотфиксы.
+- Перенесены только ассеты. Чтобы получить сами фичи без регресса — **пересобрать апдейт
+  на текущей git-базе** и перенести чисто.
+
+### 🟠 Real Shop — перед реальными продажами
+Выключить `REAL_SHOP_DRY_RUN` только после финального подтверждения адреса и живого
+теста на малую сумму.
+
+## 🧪 Результаты тестов (текущий checkpoint)
+- Backend: `199 pass / 0 fail`.
+- Build: `✓ built` (vite ~3.6s) + asset audit OK (hero 50/50, equipment 60/60, scene 15).
+- check:deploy: smoke + persistence OK (сохранение игроков цело).
+- check:real-shop (dry-run): OK — mainnet-beta, treasury `4Xqq…kg2A`, реальных списаний нет.
+- /api/solana/config: BLOOD disabled, `rpcUrl:null`, devnet-fallback отсутствует.
 
 ## 🔖 Commit / деплой
-- Ветка: `main`.
-- Ключевые коммиты:
-  - `cb3e35b` — Update Age of Blood from latest build (архив + rebase поверх хотфиксов).
-  - `a35a9fe` — Harden Real Shop treasury to a single env source of truth.
-  - + checkpoint-коммит с этим файлом.
-- Push: обычный fast-forward, **без force**.
-- Vercel: авто-деплой `oda5j3kyp` был `Ready`. `ageofblood.net` → HTTP 200,
-  `/api/health` ok (KV ready, productionReady).
+- Ветка `main`. Push — обычный fast-forward, **без force**.
+- Ключевые коммиты: `b58d614` (BLOOD Mainnet refactor), `a35a9fe` (real-shop hardening),
+  `cb3e35b` (архив+хотфиксы), + текущий «Update … latest features and Mainnet preparation».
+- Vercel: авто-деплой из git, проверяется до статуса Ready. `ageofblood.net` HTTP 200, health ok.
 
 ## 🌐 Состояние Mainnet
-- **Real Shop (USDC/SOL): Mainnet-beta**, работает. Treasury `…kg2A` (верный),
-  `dryRun:true` → реальные платежи отключены (безопасное состояние для тестов).
-- **BLOOD token: всё ещё Devnet** (миграция не начата, задача #3).
-
-## 🔐 Состояние переменных в Vercel (age-of-blood, Production)
-| Переменная | Ожидание | Статус |
-|-----------|----------|--------|
-| `REAL_SHOP_TREASURY_ADDRESS` | `...9kg2A` (строчная k) | ✅ исправлено на `...9kg2A` |
-| `REAL_SHOP_DRY_RUN` | `1` (пока тесты) | ✅ задан, dry-run ON (live) |
-| `REAL_SHOP_NETWORK` | `mainnet-beta` | не задан (код по умолчанию mainnet-beta) |
-| `REAL_SHOP_ENABLED` | `1` | ✅ задан |
-| `REAL_SHOP_RPC_URL` | приватный Mainnet RPC | ✅ задан |
-| `REAL_SHOP_USDC_MINT` | официальный USDC | не задан (код-дефолт корректен) |
-| `SOLANA_NETWORK` | `mainnet-beta` (после BLOOD-миграции) | сейчас `devnet` |
+- **Real Shop (USDC/SOL): Mainnet-beta**, treasury `4Xqq…kg2A`, dry-run ON (безопасно).
+- **BLOOD token: код Mainnet-ready, но отключён** (prod env ещё `SOLANA_NETWORK=devnet` +
+  нет Mainnet mint) → Web3 «временно недоступен». Devnet в продакшене не используется.
 
 ## ▶️ С чего продолжить в следующий раз
-1. Начать миграцию BLOOD Devnet → Mainnet (задача #3) по плану в этом файле.
-2. Перед реальным запуском продаж: выключить `REAL_SHOP_DRY_RUN` (убрать/`=0`) — только
-   после финального подтверждения адреса и живого теста на малую сумму.
-3. Значения секретных Env не менять без явного подтверждения.
-4. `age-of-blood-landing` не трогать.
+1. Пересобрать апдейт 4444 на текущей git-базе → перенести новые фичи (mastery/alliance/season-pass/wallet).
+2. При готовности Mainnet BLOOD: задать 4 env-переменные (см. выше) → активация.
+3. Перед продажами: выключить dry-run после живого теста.
+4. Секретные Env не менять без подтверждения; `age-of-blood-landing` не трогать; без force-push.
