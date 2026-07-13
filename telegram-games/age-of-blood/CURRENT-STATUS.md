@@ -1,8 +1,24 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-13 (11111/4444 остаточный аудит + перенос арта/UI)_
+_Last updated: 2026-07-13 (Real Shop treasury исправлен + 11111/4444 перенос)_
 
 ## ✅ Что уже выполнено
+
+### 5. Real Shop treasury — исправлен верный on-curve адрес — ГОТОВО
+- Прод-адрес был строчный `4Xqq...kg2A` — **off-curve** (битый, платежи безвозвратны).
+  Пользователь подтвердил верный `4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9Kg2A`
+  (заглавная **K**, `4Xqq...Kg2A`) — валиден **on-curve** (настоящий кошелёк).
+- Обновил `REAL_SHOP_TREASURY_ADDRESS` в Vercel Production (единый источник истины,
+  публичный адрес, без secret key). Редеплой, проверено на проде.
+- `/api/mainnet/readiness`: `treasuryConfigured` теперь из shop-конфига +
+  `treasuryAddressShort: "4Xqq...Kg2A"` (только булевы/короткий адрес, без RPC/секретов).
+- Guard в `createOrder`: перед заказом проверка `network===mainnet-beta` + валидный
+  treasury (из `cfg`, без хардкода). Тест-фикстуры на верный адрес. Тесты 207/207.
+- Commit `cff4bf4`. dry-run=1 не менял, BLOOD выключен, devnet не возвращал.
+- ⚠️ Перед отключением dry-run ещё раз подтвердить адрес `4Xqq...Kg2A`.
+- BLOOD `rpc_not_mainnet` (SOLANA_RPC_URL=devnet) — не трогал, BLOOD намеренно выключен.
+  Осталось (из аудита, ждёт подтверждения): переписать readiness с `rpcMainnetConfirmed`+
+  `walletProvidersEnabled` и заменить «техническое сообщение» BLOOD-панели на контекстные.
 
 ### 4c. Остаточный перенос из 11111/4444 (полный аудит) — ГОТОВО
 Полное сравнение архивов (11111 == 4444, один исходник за 12 июля) против прода:
