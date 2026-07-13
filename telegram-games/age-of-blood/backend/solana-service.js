@@ -277,6 +277,8 @@ function publicSolanaConfig() {
     payoutsEnabled: cfg.payoutsEnabled,
     network: cfg.network,
     isMainnet: cfg.isMainnet,
+    available: cfg.enabled,
+    unavailableReason: cfg.unavailableReason,
     productionReady: ready,
     productionChecks: checks,
     tokenMint: cfg.enabled ? cfg.tokenMint : null,
@@ -284,7 +286,8 @@ function publicSolanaConfig() {
     tokenName: cfg.tokenName,
     tokenDecimals: cfg.tokenDecimals,
     maxClaimUi: cfg.maxClaimUi,
-    rpcUrl: cfg.rpcUrl,
+    // Only expose an RPC URL when Web3 is actually enabled (no public fallback leaks).
+    rpcUrl: cfg.enabled ? cfg.rpcUrl : null,
   };
 }
 

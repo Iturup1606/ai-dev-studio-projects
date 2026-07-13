@@ -58,8 +58,8 @@ function publicRealShopConfig() {
     ],
     rpcUrl: cfg.paymentsReady ? cfg.rpcUrl : null,
     note: cfg.dryRun
-      ? 'DRY RUN: реальные списания отключены. BLOOD — только Devnet.'
-      : 'BLOOD — только Devnet. Реальные покупки — USDC/SOL на Mainnet.',
+      ? 'DRY RUN: реальные списания отключены. Покупки — USDC/SOL на Solana Mainnet.'
+      : 'Реальные покупки — USDC/SOL на Solana Mainnet.',
   };
 }
 

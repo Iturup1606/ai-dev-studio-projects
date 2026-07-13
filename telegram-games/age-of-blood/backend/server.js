@@ -4916,13 +4916,13 @@ if (IS_VERCEL) {
       const sol = getSolanaConfig();
       console.log(`⚔️  Age of Blood — сервер запущен на порту ${PORT}`);
       console.log(`📦  Хранилище: in-memory + автосохранение в ${storageLabel}`);
-      if (sol.tokenMint) {
+      if (sol.enabled) {
         console.log(`⛓️  Solana ${sol.network}: ${sol.tokenSymbol} · mint ${sol.tokenMint}`);
-        if (!sol.treasurySecret) {
-          console.log('   ℹ️  Treasury не задан — кошелёк подключится, выплаты off-chain отключены');
+        if (!sol.payoutsEnabled) {
+          console.log('   ℹ️  Treasury key не задан — выплаты BLOOD отключены (кошелёк подключается)');
         }
       } else {
-        console.log('   ℹ️  Solana: SOLANA_TOKEN_MINT не задан (см. backend/.env)');
+        console.log(`   ℹ️  Web3/BLOOD временно недоступен (${sol.unavailableReason || 'not configured'}) — задайте SOLANA_NETWORK=mainnet-beta, SOLANA_RPC_URL, SOLANA_TOKEN_MINT`);
       }
     }).on('error', (err) => {
       if (err.code === 'EADDRINUSE') {

@@ -22,7 +22,9 @@ const {
   getOrCreateAssociatedTokenAccount,
   mintTo,
 } = backendRequire('@solana/spl-token');
-const { getSolanaConfig, DEFAULT_DEVNET_RPC } = require('../backend/solana-config');
+const { getSolanaConfig } = require('../backend/solana-config');
+// Devnet RPC lives here in the devnet-only tooling, not in production config.
+const DEFAULT_DEVNET_RPC = 'https://api.devnet.solana.com';
 const {
   PAYER_KEYPAIR_PATH,
   TREASURY_KEYPAIR_PATH,

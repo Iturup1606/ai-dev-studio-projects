@@ -108,13 +108,14 @@ function registerSolanaRoutes(app, deps) {
       }
       return res.status(cfg.enabled ? 200 : 503).json(payload);
     } catch (e) {
+      const cfg = getSolanaConfig();
       return res.status(200).json({
         ok: false,
-        network: 'devnet',
-        rpc: process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com',
-        tokenMint: process.env.SOLANA_TOKEN_MINT || null,
-        symbol: process.env.SOLANA_TOKEN_SYMBOL || 'BLOOD',
-        decimals: parseInt(process.env.SOLANA_TOKEN_DECIMALS || '9', 10),
+        network: cfg.network,
+        rpc: cfg.rpcUrl || null,
+        tokenMint: cfg.tokenMint || null,
+        symbol: cfg.tokenSymbol,
+        decimals: cfg.tokenDecimals,
         treasuryReady: false,
         treasuryBalance: '0',
         solBalance: '0',
@@ -183,7 +184,11 @@ function registerSolanaRoutes(app, deps) {
 
     const cfg = publicSolanaConfig();
     if (!cfg.enabled) {
-      return res.status(503).json({ error: 'Solana token integration not configured' });
+      return res.status(503).json({
+        error: 'Web3-функция BLOOD временно недоступна',
+        code: 'WEB3_UNAVAILABLE',
+        reason: cfg.unavailableReason || null,
+      });
     }
 
     const sol = ensureSolanaUser(user);
@@ -344,6 +349,17 @@ function registerSolanaRoutes(app, deps) {
       return res.status(400).json({ error: 'userId and rewardId required' });
     }
 
+    // Safe-disable: no real BLOOD payouts until a Mainnet mint + treasury key are
+    // configured. Until then the Web3 claim is temporarily unavailable (no crash).
+    const claimCfg = getSolanaConfig();
+    if (!claimCfg.payoutsEnabled) {
+      return res.status(503).json({
+        error: 'Web3-функция BLOOD временно недоступна',
+        code: 'WEB3_UNAVAILABLE',
+        reason: claimCfg.unavailableReason || 'payouts_disabled',
+      });
+    }
+
     const user = getUser(userId, res);
     if (!user) return undefined;
 
@@ -412,9 +428,7 @@ function registerSolanaRoutes(app, deps) {
       try { await saveDataToDisk(userId); } catch { /* response below remains a failed transfer */ }
       return res.status(502).json({
         error: transfer.error || 'Не удалось отправить токены',
-        hint: cfg.isMainnet
-          ? 'Проверьте treasury, SOL для комиссий и SOLANA_MAINNET_ENABLED=1'
-          : 'Проверьте treasury wallet и devnet SOL для комиссий',
+        hint: 'Проверьте Mainnet treasury и наличие SOL для комиссий сети',
       });
     }
 
@@ -493,6 +507,16 @@ function registerSolanaRoutes(app, deps) {
     if (!user) return undefined;
     const sol = ensureSolanaUser(user);
     const cfg = getSolanaConfig();
+
+    // Safe-disable: no real BLOOD payouts until a Mainnet mint + treasury key exist.
+    if (!cfg.payoutsEnabled) {
+      return res.status(503).json({
+        error: 'Web3-функция BLOOD временно недоступна',
+        code: 'WEB3_UNAVAILABLE',
+        reason: cfg.unavailableReason || 'payouts_disabled',
+      });
+    }
+
     const cap = Number.isFinite(SOLANA_DAILY_CLAIM_CAP) ? SOLANA_DAILY_CLAIM_CAP : 200;
     const claimAmount = Number.isFinite(SOLANA_DAILY_CLAIM_AMOUNT) ? SOLANA_DAILY_CLAIM_AMOUNT : 20;
 
@@ -565,7 +589,7 @@ function registerSolanaRoutes(app, deps) {
     const transfer = await transferTokensToWallet(sol.walletAddress, claimAmount);
     if (!transfer.ok) {
       await releaseDistributedClaim(reservation).catch(() => {});
-      return res.status(502).json({ error: transfer.error || 'Failed to transfer devnet tokens' });
+      return res.status(502).json({ error: transfer.error || 'Failed to transfer tokens' });
     }
 
     todayClaim.count += 1;

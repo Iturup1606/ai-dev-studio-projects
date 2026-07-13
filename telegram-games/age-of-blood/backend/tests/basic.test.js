@@ -671,17 +671,61 @@ describe('load-env', () => {
 describe('solana config', () => {
   const { getSolanaConfig } = require('../solana-config');
 
-  it('enabled when SOLANA_TOKEN_MINT is set', () => {
-    const prev = process.env.SOLANA_TOKEN_MINT;
+  const KEYS = ['SOLANA_NETWORK', 'SOLANA_RPC_URL', 'SOLANA_TOKEN_MINT', 'SOLANA_TREASURY_SECRET_KEY'];
+  function snapshot() {
+    const s = {};
+    KEYS.forEach((k) => { s[k] = process.env[k]; });
+    return s;
+  }
+  function restore(s) {
+    KEYS.forEach((k) => {
+      if (s[k] === undefined) delete process.env[k];
+      else process.env[k] = s[k];
+    });
+  }
+
+  it('enabled on mainnet-beta with RPC + mint set', () => {
+    const prev = snapshot();
+    process.env.SOLANA_NETWORK = 'mainnet-beta';
+    process.env.SOLANA_RPC_URL = 'https://rpc.example.com';
     process.env.SOLANA_TOKEN_MINT = '8s8zKRRZnSi6o7PGh9SYhQ1LB5u9FkJqCBjDM8S5i4p9';
     try {
       const cfg = getSolanaConfig();
       assert.equal(cfg.enabled, true);
+      assert.equal(cfg.isMainnet, true);
+      assert.equal(cfg.network, 'mainnet-beta');
       assert.equal(cfg.tokenSymbol, 'BLOOD');
-      assert.equal(cfg.network, 'devnet');
+      assert.equal(cfg.unavailableReason, null);
     } finally {
-      if (prev === undefined) delete process.env.SOLANA_TOKEN_MINT;
-      else process.env.SOLANA_TOKEN_MINT = prev;
+      restore(prev);
+    }
+  });
+
+  it('safely disabled (no crash) when Mainnet mint/RPC are missing', () => {
+    const prev = snapshot();
+    process.env.SOLANA_NETWORK = 'mainnet-beta';
+    delete process.env.SOLANA_RPC_URL;
+    delete process.env.SOLANA_TOKEN_MINT;
+    try {
+      const cfg = getSolanaConfig();
+      assert.equal(cfg.enabled, false);
+      assert.equal(cfg.payoutsEnabled, false);
+      assert.equal(cfg.unavailableReason, 'rpc_missing');
+    } finally {
+      restore(prev);
+    }
+  });
+
+  it('never falls back to a public devnet RPC', () => {
+    const prev = snapshot();
+    process.env.SOLANA_NETWORK = 'mainnet-beta';
+    delete process.env.SOLANA_RPC_URL;
+    try {
+      const cfg = getSolanaConfig();
+      assert.equal(cfg.rpcUrl, '');
+      assert.ok(!/devnet/.test(cfg.rpcUrl));
+    } finally {
+      restore(prev);
     }
   });
 });

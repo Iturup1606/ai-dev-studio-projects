@@ -53,13 +53,13 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   }
 
   if (!config?.enabled) {
-    const reason = config?.availability?.reason || health?.reason;
+    const reason = config?.unavailableReason || config?.availability?.reason || health?.reason;
     const hint = config?.availability?.hint || health?.hint;
     return (
       <section className="web3-panel">
         <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
         <p className="web3-panel__hint">
-          Solana-токен ещё не настроен на сервере.
+          Web3-функция BLOOD временно недоступна (Solana Mainnet ещё не настроен на сервере).
         </p>
         {reason && (
           <p className="web3-panel__warn">
@@ -97,8 +97,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     );
   }
 
-  const network = config.network || 'devnet';
-  const isMainnet = false;
+  const network = config.network || 'mainnet-beta';
+  const isMainnet = config.isMainnet ?? (network === 'mainnet-beta');
   const mintDisplay = config.tokenMint || '—';
 
   const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {

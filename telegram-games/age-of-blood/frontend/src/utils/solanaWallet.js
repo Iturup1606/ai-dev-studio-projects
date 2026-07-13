@@ -98,12 +98,16 @@ export function shortenAddress(addr, chars = 4) {
   return `${addr.slice(0, chars)}…${addr.slice(-chars)}`;
 }
 
-export function explorerTxUrl(signature, network = 'devnet') {
-  const safeNetwork = network === 'devnet' ? 'devnet' : 'devnet';
-  return `https://explorer.solana.com/tx/${signature}?cluster=${safeNetwork}`;
+// Mainnet Explorer links. Mainnet-beta is the Explorer default (no cluster param);
+// any other network is passed through as ?cluster=<network>.
+function explorerCluster(network) {
+  return network && network !== 'mainnet-beta' ? `?cluster=${network}` : '';
 }
 
-export function explorerAddressUrl(address, network = 'devnet') {
-  const safeNetwork = network === 'devnet' ? 'devnet' : 'devnet';
-  return `https://explorer.solana.com/address/${address}?cluster=${safeNetwork}`;
+export function explorerTxUrl(signature, network = 'mainnet-beta') {
+  return `https://explorer.solana.com/tx/${signature}${explorerCluster(network)}`;
+}
+
+export function explorerAddressUrl(address, network = 'mainnet-beta') {
+  return `https://explorer.solana.com/address/${address}${explorerCluster(network)}`;
 }
