@@ -24,7 +24,7 @@ import {
   ImpactBurst2DLive,
 } from './BattleFxLive';
 import BattleOutcomePanel from './BattleOutcomePanel';
-import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
+import { getStrictBattleSprite, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import './BattleScene.css';
 
@@ -83,10 +83,10 @@ function isMountedHero(unit, heroesCatalog) {
   return cat?.class === 'конница';
 }
 
-function portraitForName(name, heroesCatalog, heroAssets) {
-  const cat = heroesCatalog.find((h) => h.name === name);
-  if (!cat?.templateId) return null;
-  return heroBattleSpriteUrl(cat.templateId, heroAssets);
+function heroTemplateIdFor(unit, heroesCatalog) {
+  if (unit?.templateId) return unit.templateId;
+  const cat = heroesCatalog.find((h) => h.name === unit?.name);
+  return cat?.templateId || null;
 }
 
 const MONSTER_BATTLE_ART_VERSION = '8';
@@ -119,7 +119,13 @@ function directMonsterBattleSprite(unit, meta) {
   return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_BATTLE_ART_VERSION}`;
 }
 
-function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
+/**
+ * Resolve the arena sprite for a unit. Monsters use their battle-stance art;
+ * heroes ALWAYS go through getStrictBattleSprite — never a portrait, card,
+ * thumbnail or framed image, under any fallback (loading, wave change, death,
+ * rematch or state restore).
+ */
+function battleSpriteForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
   const meta = enemyMeta?.find((e) => (
     (unit.monsterId && e.monsterId === unit.monsterId)
     || (unit.templateId && e.templateId === unit.templateId)
@@ -132,13 +138,8 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     if (isBattleArtUrl(meta?.image)) return meta.image;
     return '/images/heroes/placeholder.png';
   }
-  if (unit.templateId) {
-    const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
-    if (stance && stance !== '/images/heroes/placeholder.png') return stance;
-  }
-  if (isBattleArtUrl(unit.image)) return unit.image;
-  if (isBattleArtUrl(meta?.image)) return meta.image;
-  return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
+  // Hero: strict battle-stance only.
+  return getStrictBattleSprite(heroTemplateIdFor(unit, heroesCatalog), heroAssets);
 }
 
 function battleRoleScaleClass(unit, heroesCatalog) {
@@ -314,7 +315,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const slotIndex = renderIndex;
     const curHp = hpMap[h.name] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
-    const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
+    const img = battleSpriteForUnit(h, heroesCatalog, heroAssets, meta);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
     const heroClass = heroClassForUnit(h.name, ctx.teamA, ctx.teamB, heroesCatalog);
     const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, h.name));

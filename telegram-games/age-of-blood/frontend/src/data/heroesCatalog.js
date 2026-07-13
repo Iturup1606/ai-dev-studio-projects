@@ -92,6 +92,34 @@ export function isBattleArtUrl(url) {
   return /\/battle-stance\//.test(url) || /\/images\/monsters\//.test(url);
 }
 
+/** Transparent, frameless placeholder — a missing battle stance renders nothing
+ *  rather than a portrait or a framed card. */
+export const BATTLE_STANCE_PLACEHOLDER =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>';
+
+const STRICT_BATTLE_RE = /\/(battle-stance|battle-side)\//;
+const NON_BATTLE_RE = /\/(portraits?|cards?|thumbs?|thumb|codex|avatars?)\/|frame/i;
+
+/**
+ * Strict battle sprite resolver for the arena. Returns ONLY a battle-stance /
+ * battle-side URL — never a portrait, card, thumbnail, codex or framed image.
+ * If a hero has no valid battle stance it warns once (with templateId) and
+ * returns a transparent, frameless placeholder.
+ */
+export function getStrictBattleSprite(templateId, heroAssets = {}) {
+  if (!templateId) return BATTLE_STANCE_PLACEHOLDER;
+  const local = heroAssets[templateId] || HERO_LOCAL[templateId] || {};
+  const candidate = local.battleStance
+    || assetUrl(`/images/heroes/battle-stance/${templateId}.webp`);
+  if (typeof candidate === 'string'
+    && STRICT_BATTLE_RE.test(candidate)
+    && !NON_BATTLE_RE.test(candidate)) {
+    return candidate;
+  }
+  warnMissingAsset(templateId, 'strict-battle-stance');
+  return BATTLE_STANCE_PLACEHOLDER;
+}
+
 export function getBattleStance(templateId) {
   return heroBattleSpriteUrl(templateId);
 }
