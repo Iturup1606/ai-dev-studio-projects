@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import { LOCALE_OPTIONS } from '../i18n/localeOptions';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
-import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
+import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset, cosmeticImage } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
 import ResourceIcon from '../components/ResourceIcon';
@@ -380,7 +380,19 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
 
         <div className="profile-rok-avatar-wrap">
           <div className={`profile-rok-avatar-frame${hasFounderFrame ? ' profile-rok-avatar-frame--founder' : ''}`}>
-            {hasArenaCrown && <span className="profile-cosmetic-crown" aria-hidden>👑</span>}
+            {hasArenaCrown && (
+              cosmeticImage('arena_crown') ? (
+                <img
+                  className="profile-cosmetic-crown profile-cosmetic-crown--img"
+                  src={cosmeticImage('arena_crown')}
+                  alt=""
+                  aria-hidden
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+              ) : (
+                <span className="profile-cosmetic-crown" aria-hidden>👑</span>
+              )
+            )}
             <div className="profile-rok-avatar-inner">
               <img
                 className={`profile-rok-avatar-img hero-bust-crop${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
@@ -390,6 +402,15 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
               />
               <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
             </div>
+            {hasFounderFrame && cosmeticImage('founder_frame') && (
+              <img
+                className="profile-cosmetic-frame"
+                src={cosmeticImage('founder_frame')}
+                alt=""
+                aria-hidden
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            )}
             <span className="profile-rok-level-ring">{lordLevel}</span>
           </div>
         </div>
@@ -400,6 +421,12 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
             {founderBadge && <span className="profile-founder-badge">⭐ Founder</span>}
             {season?.premiumActive && <span className="profile-pass-badge">🎫 Premium Pass</span>}
             {season?.eliteActive && <span className="profile-pass-badge profile-pass-badge--elite">💎 Elite Pass</span>}
+          </div>
+        )}
+        {(hasArenaCrown || hasFounderFrame) && (
+          <div className="profile-cosmetic-bonuses">
+            {hasArenaCrown && <span className="profile-cosmetic-bonus">👑 +3% к урону</span>}
+            {hasFounderFrame && <span className="profile-cosmetic-bonus">🖼 +5% к защите</span>}
           </div>
         )}
         <p className="profile-rok-kingdom">{t('profile.kingdom', { id: userId.slice(0, 8) })}</p>

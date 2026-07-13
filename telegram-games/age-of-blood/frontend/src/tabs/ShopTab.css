@@ -9,6 +9,11 @@
 .shop-tab--bazaar {
   padding-left: 0;
   padding-right: 0;
+  min-height: 72vh;
+  background:
+    linear-gradient(180deg, rgba(15, 8, 4, 0.18), rgba(8, 4, 2, 0.72)),
+    url('/images/backgrounds/shop-bazaar-bg.webp') center top / cover no-repeat;
+  border-radius: 18px;
 }
 
 .shop-tab--bazaar .shop-tab__header {

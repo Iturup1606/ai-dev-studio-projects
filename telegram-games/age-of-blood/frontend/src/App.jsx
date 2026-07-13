@@ -1693,7 +1693,14 @@ function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems,
                     className={`backpack-material-card backpack-material-card--${m.rarity} ${m.count > 0 ? '' : 'backpack-material-card--empty'}`}
                     style={{ '--mat-rarity-color': rarityMeta.color, '--mat-rarity-glow': rarityMeta.glow }}
                   >
-                    <span className="backpack-material-card__icon">{m.icon}</span>
+                    <span className="backpack-material-card__icon">
+                      <img
+                        className="backpack-material-card__icon-img"
+                        src={materialAsset(m.id)}
+                        alt=""
+                        onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(m.icon || '🧪')); }}
+                      />
+                    </span>
                     <div className="backpack-material-card__info">
                       <span className="backpack-material-card__name">{m.name}</span>
                       <span className="backpack-material-card__rarity">{rarityMeta.label}</span>
