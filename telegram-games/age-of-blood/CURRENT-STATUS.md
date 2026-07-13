@@ -1,6 +1,6 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-13 (features + Mainnet-prep checkpoint)_
+_Last updated: 2026-07-13 (4444 feature micro-merge + Mainnet-prep checkpoint)_
 
 ## ✅ Что уже выполнено
 
@@ -58,6 +58,22 @@ _Last updated: 2026-07-13 (features + Mainnet-prep checkpoint)_
   (без краха); оба claim-эндпоинта возвращают `WEB3_UNAVAILABLE`.
 - Frontend: explorer-ссылки Mainnet по умолчанию; Web3-панель показывает недоступность.
 - Devnet RPC-константа вынесена в devnet-only скрипты; `.env.example`, тесты, логи — под Mainnet.
+
+### 4b. Микро-мерж фич из 4444 (перенос «и то и то») — ГОТОВО
+- **Сундуки в рюкзаке**: `backpackItems.js` — chest-wood/gold/iron.webp
+  подключены в `CHEST_META` через `uiAsset`. Commit `18dca11`.
+- **Дневной лимит этапов карты**: `battle-context.js` — `mapDailyAttempts
+  {dayKey, completed[]}`, `validateMapSelection` возвращает
+  `MAP_STAGE_DAILY_COMPLETED`; `routes/battle.js` помечает этап при победе.
+  Микро-мерж: 8 PvE-хотфиксов сохранены (только +1 import, +1 вызов).
+  Регресс-тест добавлен, 207/207. Commit `a6a49d3`.
+- **Босс альянса**: `publicAlliance` отдаёт skills (name/icon/desc),
+  превью наград (gold/crystals/bloodRubies+chest) и топ-10 damage-leaderboard
+  из `boss.damageLog`. Frontend `AllianceBossPanel` рендерит тултипы навыков,
+  строку наград и лидерборд (+CSS). Мёртвые поля расписания отброшены.
+  Commit `724ccb1`.
+- Проверки: build ✓, все статические аудиты ✓ (visual-catalog, sprite-urls,
+  assets), тесты 207/207. Мерж чисто additive; хотфиксы/Mainnet/shop не тронуты.
 
 ### 4. Новые ассеты (обновление 4444) — перенесены
 - **59 новых WebP** (все валидные RIFF): `alliance/` (22), `ui/` mastery+shop+cosmetics+chest+hub (28),
