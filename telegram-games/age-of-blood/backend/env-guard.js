@@ -66,20 +66,23 @@ function assertProductionEnv() {
     );
   }
 
-  // Fatal: a real-money mainnet shop must never be started in DRY RUN — that
-  // would let clients claim goods without paying. This is a misconfiguration,
-  // not a warning.
+  // A real-money mainnet shop must never actually run in DRY RUN — that would let
+  // clients claim goods without paying. In production this is already neutralised:
+  // getRealShopConfig() force-clears dryRun when NODE_ENV=production, and the
+  // confirm route refuses the dry-run branch on mainnet-beta. So a stray
+  // REAL_SHOP_DRY_RUN env var no longer opens the exploit — we must NOT crash the
+  // whole server over it (that takes the site down). Warn loudly instead.
   if (process.env.REAL_SHOP_ENABLED === '1') {
     const { getRealShopConfig } = require('./shop-config');
     const shop = getRealShopConfig();
     const dryRunRequested = !!process.env.REAL_SHOP_DRY_RUN
       && process.env.REAL_SHOP_DRY_RUN !== '0';
     if (shop.network === 'mainnet-beta' && shop.treasuryValid && dryRunRequested) {
-      console.error(
-        '❌ FATAL: REAL_SHOP_DRY_RUN включён на mainnet-beta с настроенной казной — '
-          + 'реальный магазин не может работать в режиме DRY RUN. Снимите REAL_SHOP_DRY_RUN. См. DEPLOY.md',
+      console.warn(
+        '⚠️  REAL_SHOP_DRY_RUN задан на mainnet-beta с настроенной казной. '
+          + 'В production он игнорируется (dry-run принудительно отключён, оплата проверяется on-chain). '
+          + 'Уберите REAL_SHOP_DRY_RUN из окружения. См. DEPLOY.md',
       );
-      process.exit(1);
     }
   }
 
