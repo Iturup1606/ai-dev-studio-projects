@@ -6,11 +6,31 @@ import { TALENT_ORDER } from '../utils/accountTalentsConfig';
 import { masteryIcon } from '../utils/imageAssets';
 import './ExpertiseTab.css';
 
+const MASTERY_BRANCHES = [
+  { id: 'assault', name: 'Натиск', icon: '⚔️', talents: ['power', 'critDamage', 'critChance'] },
+  { id: 'guard', name: 'Стойкость', icon: '🛡️', talents: ['vitality', 'defense', 'agility'] },
+  { id: 'fortune', name: 'Процветание', icon: '✦', talents: ['resourceGain', 'luck'] },
+];
+
+/** Иконка таланта из единого каталога (с эмодзи-фолбэком через onError). */
+function TalentIcon({ id, fallback }) {
+  const src = masteryIcon(id);
+  if (!src) return <span aria-hidden>{fallback}</span>;
+  return (
+    <img
+      src={src}
+      alt=""
+      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(fallback || '')); }}
+    />
+  );
+}
+
 export default function ExpertiseTab({ userId, onUserUpdate }) {
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
   const [upgradingId, setUpgradingId] = useState(null);
   const [flashId, setFlashId] = useState(null);
+  const [selectedId, setSelectedId] = useState('power');
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -46,18 +66,19 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
   if (loading && !state) {
     return (
       <div className="tab-content tab-content--expertise">
-        <TabTitleRow title="Экспертиза" />
-        <p className="expertise-tab__loading">Загрузка талантов…</p>
+        <TabTitleRow title="Древо мастерства" />
+        <p className="expertise-tab__loading">Древо пробуждается…</p>
       </div>
     );
   }
 
   const rubies = state?.bloodRubies ?? 0;
   const talents = state?.talents || {};
+  const selectedTalent = talents[selectedId];
 
   return (
     <div className="tab-content tab-content--expertise">
-      <TabTitleRow title="Экспертиза" />
+      <TabTitleRow title="Древо мастерства" />
 
       <div className="expertise-tab__header">
         <div className="expertise-tab__rubies">
@@ -68,77 +89,79 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
           </div>
         </div>
         <p className="expertise-tab__lead">
-          Фармите рубины в боях, на карте мира, в сундуках и ежедневных заданиях — усиливайте аккаунт навсегда.
+          Выбирайте ветви и навсегда усиливайте весь отряд. Рубины добываются в боях, заданиях, сундуках и Season Pass.
         </p>
       </div>
 
       {error && <p className="expertise-tab__error">{error}</p>}
 
-      <div className="expertise-tab__grid">
-        {TALENT_ORDER.map((id) => {
-          const t = talents[id];
-          if (!t) return null;
-          const cost = t.upgradeCost;
-          const canAfford = !t.maxed && rubies >= cost;
-          const busy = upgradingId === id;
-          return (
-            <article
-              key={id}
-              className={`expertise-talent-card${t.maxed ? ' expertise-talent-card--maxed' : ''}${flashId === id ? ' expertise-talent-card--flash' : ''}`}
-            >
-              <div className="expertise-talent-card__top">
-                <span className="expertise-talent-card__icon" aria-hidden>
-                  {masteryIcon(id) ? (
-                    <img
-                      className="expertise-talent-card__icon-img"
-                      src={masteryIcon(id)}
-                      alt=""
-                      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(t.icon)); }}
-                    />
-                  ) : t.icon}
-                </span>
-                <div className="expertise-talent-card__title-wrap">
-                  <h3 className="expertise-talent-card__name">{t.name}</h3>
-                  <p className="expertise-talent-card__desc">{t.description}</p>
-                </div>
-                <span className="expertise-talent-card__level">
-                  Ур. {t.level}/{t.maxLevel}
-                </span>
-              </div>
+      {selectedTalent && (
+        <section className="mastery-detail" aria-live="polite">
+          <span className="mastery-detail__icon">
+            <TalentIcon id={selectedId} fallback={selectedTalent.icon} />
+          </span>
+          <div className="mastery-detail__body">
+            <div className="mastery-detail__title">
+              <h2>{selectedTalent.name}</h2>
+              <span>Ур. {selectedTalent.level}/{selectedTalent.maxLevel}</span>
+            </div>
+            <p>{selectedTalent.description}</p>
+            <div className="mastery-detail__bonus">
+              Сейчас: <b>{selectedTalent.bonus}</b>
+              {!selectedTalent.maxed && <span>Следующий: <b>{selectedTalent.nextBonus}</b></span>}
+            </div>
+          </div>
+        </section>
+      )}
 
-              <div className="expertise-talent-card__stats">
-                <div className="expertise-talent-card__stat">
-                  <span className="expertise-talent-card__stat-label">Сейчас</span>
-                  <span className="expertise-talent-card__stat-val">{t.bonus}</span>
-                </div>
-                {!t.maxed && (
-                  <div className="expertise-talent-card__stat expertise-talent-card__stat--next">
-                    <span className="expertise-talent-card__stat-label">След. ур.</span>
-                    <span className="expertise-talent-card__stat-val">{t.nextBonus}</span>
-                  </div>
-                )}
+      <div className="mastery-tree" aria-label="Ветви Древа мастерства">
+        <div className="mastery-tree__crown" aria-hidden>♛</div>
+        <div className="mastery-tree__trunk" aria-hidden />
+        <div className="mastery-tree__branches">
+          {MASTERY_BRANCHES.map((branch) => (
+            <section key={branch.id} className={`mastery-branch mastery-branch--${branch.id}`}>
+              <header className="mastery-branch__head">
+                <span aria-hidden>{branch.icon}</span>
+                <h2>{branch.name}</h2>
+              </header>
+              <div className="mastery-branch__nodes">
+                {branch.talents.filter((id) => TALENT_ORDER.includes(id)).map((id) => {
+                  const t = talents[id];
+                  if (!t) return null;
+                  const cost = t.upgradeCost;
+                  const canAfford = !t.maxed && rubies >= cost;
+                  const busy = upgradingId === id;
+                  return (
+                    <article key={id} className={`mastery-node${t.level > 0 ? ' mastery-node--active' : ''}${t.maxed ? ' mastery-node--maxed' : ''}${flashId === id ? ' mastery-node--flash' : ''}`}>
+                      <div className="mastery-node__line" aria-hidden />
+                      <button
+                        type="button"
+                        className={`mastery-node__orb${selectedId === id ? ' mastery-node__orb--selected' : ''}`}
+                        onClick={() => setSelectedId(id)}
+                        aria-label={`Подробнее: ${t.name}`}
+                      >
+                        <TalentIcon id={id} fallback={t.icon} />
+                      </button>
+                      <div className="mastery-node__body">
+                        <div className="mastery-node__title-row">
+                          <h3>{t.name}</h3>
+                          {branch.id !== 'fortune' && <span>ур. {t.level}/{t.maxLevel}</span>}
+                        </div>
+                        {t.maxed ? (
+                          <span className="mastery-node__maxed">Изучено полностью</span>
+                        ) : (
+                          <button type="button" disabled={!canAfford || busy} onClick={() => handleUpgrade(id)}>
+                            {busy ? '…' : <><span>Улучшить ·</span><b>{cost}</b><ResourceIcon type="bloodRubies" size="xs" /></>}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-
-              {t.maxed ? (
-                <p className="expertise-talent-card__maxed">Максимум</p>
-              ) : (
-                <button
-                  type="button"
-                  className="expertise-talent-card__btn"
-                  disabled={!canAfford || busy}
-                  onClick={() => handleUpgrade(id)}
-                >
-                  {busy ? '…' : canAfford ? (
-                    <>
-                      Улучшить · {cost}
-                      <ResourceIcon type="bloodRubies" size="xs" />
-                    </>
-                  ) : 'Недостаточно рубинов'}
-                </button>
-              )}
-            </article>
-          );
-        })}
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

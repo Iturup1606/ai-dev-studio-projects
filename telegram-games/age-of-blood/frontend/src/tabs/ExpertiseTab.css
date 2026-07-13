@@ -219,3 +219,161 @@
     justify-self: start;
   }
 }
+
+/* Compact account-wide mastery tree. */
+.mastery-tree {
+  position: relative;
+  max-width: 760px;
+  margin: 4px auto 0;
+  padding: 8px 4px 18px;
+}
+.mastery-tree__crown {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #d6aa45;
+  border-radius: 50%;
+  background: radial-gradient(circle, #7c241f 0%, #28100e 70%);
+  color: #ffe49a;
+  font-size: 24px;
+  box-shadow: 0 0 22px rgba(214, 56, 48, 0.4);
+}
+.mastery-tree__trunk {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  width: 2px;
+  height: 44px;
+  transform: translateX(-50%);
+  background: linear-gradient(#d6aa45, rgba(126, 47, 35, 0.6));
+  box-shadow: 0 0 8px rgba(214, 170, 69, 0.45);
+}
+.mastery-tree__branches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.mastery-detail {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid rgba(214, 170, 69, .38);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(44, 20, 18, .94), rgba(13, 10, 10, .97));
+  box-shadow: inset 0 1px rgba(255,255,255,.05), 0 8px 24px rgba(0,0,0,.3);
+}
+.mastery-detail__icon { width: 64px; height: 64px; border-radius: 13px; object-fit: cover; display: grid; place-items: center; font-size: 34px; }
+.mastery-detail__icon img { width: 100%; height: 100%; object-fit: cover; }
+.mastery-detail__body { min-width: 0; }
+.mastery-detail__title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mastery-detail__title h2 { margin: 0; color: #f4d584; font: 800 13px/1.2 'Cinzel', serif; }
+.mastery-detail__title span { color: #b99b68; font-size: 9px; white-space: nowrap; }
+.mastery-detail__body p { margin: 4px 0 7px; color: #aab0ba; font-size: 9px; line-height: 1.35; }
+.mastery-detail__bonus { display: flex; flex-wrap: wrap; gap: 3px 10px; color: #b9a98e; font-size: 9px; }
+.mastery-detail__bonus b { color: #f7d36d; }
+.mastery-detail__bonus span b { color: #73cf99; }
+.mastery-branch {
+  position: relative;
+  min-width: 0;
+  padding: 10px 6px 8px;
+  border: 1px solid rgba(214, 170, 69, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(38, 20, 16, 0.88), rgba(12, 9, 8, 0.94));
+}
+.mastery-branch::before {
+  content: '';
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: calc(100% + 8px);
+  height: 18px;
+  border-top: 2px solid rgba(214, 170, 69, 0.42);
+}
+.mastery-branch:first-child::before { border-left: 2px solid rgba(214, 170, 69, 0.42); border-radius: 12px 0 0; }
+.mastery-branch:last-child::before { border-right: 2px solid rgba(214, 170, 69, 0.42); border-radius: 0 12px 0 0; transform: translateX(-100%); }
+.mastery-branch:nth-child(2)::before { width: 2px; border-top: 0; background: rgba(214, 170, 69, 0.42); }
+.mastery-branch__head {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 9px;
+  height: 26px;
+  color: #f5d77d;
+}
+.mastery-branch__head h2 { margin: 0; font: 800 11px/1.2 'Cinzel', serif; }
+.mastery-branch__nodes { display: flex; flex-direction: column; gap: 8px; }
+.mastery-node { position: relative; padding-top: 39px; min-width: 0; }
+.mastery-node__line {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 2px;
+  height: 48px;
+  background: rgba(154, 103, 54, 0.5);
+}
+.mastery-node:first-child .mastery-node__line { top: -10px; height: 36px; }
+.mastery-node__orb {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  left: 50%;
+  width: 54px;
+  height: 54px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  border: 2px solid #76532d;
+  border-radius: 50%;
+  padding: 0;
+  overflow: hidden;
+  background: #1c1511;
+  color: #ffe49a;
+  font-size: 24px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0,0,0,.5);
+}
+.mastery-node__orb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mastery-node__orb--selected { border-color: #ffe08a; box-shadow: 0 0 0 2px rgba(214,170,69,.2), 0 0 20px rgba(214,170,69,.65); }
+.mastery-node--active .mastery-node__orb { border-color: #d6aa45; box-shadow: 0 0 15px rgba(214,170,69,.45); }
+.mastery-node__body {
+  min-width: 0;
+  padding: 20px 7px 8px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 11px;
+  background: rgba(0,0,0,.28);
+  height: 82px;
+  display: flex;
+  flex-direction: column;
+}
+.mastery-node__title-row { display: flex; align-items: start; justify-content: space-between; gap: 3px; min-height: 27px; }
+.mastery-node__title-row h3 { margin: 0; color: #f2d99b; font-size: 10px; line-height: 1.2; }
+.mastery-node__title-row span { color: #aa8b60; font-size: 8px; white-space: nowrap; }
+.mastery-node__body > p { margin: 4px 0 6px; min-height: 27px; color: #9da5b0; font-size: 8px; line-height: 1.35; }
+.mastery-node__bonus { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; font-size: 9px; }
+.mastery-node__bonus b { color: #f7d36d; }
+.mastery-node__bonus span { color: #73cf99; }
+.mastery-node__body button {
+  width: 100%; min-height: 30px; padding: 5px 3px; display: flex; align-items: center; justify-content: center; gap: 3px;
+  border: 1px solid rgba(192,57,43,.55); border-radius: 8px; background: linear-gradient(#7f262d,#47141b); color: #ffe9db; font-size: 8px; font-weight: 700;
+  margin-top: auto;
+}
+.mastery-node__body button:disabled { opacity: .42; filter: grayscale(.45); }
+.mastery-node__maxed { display: block; padding: 7px 2px; color: #73cf99; text-align: center; font-size: 8px; }
+.mastery-node--flash .mastery-node__orb { animation: mastery-pulse .7s ease; }
+@keyframes mastery-pulse { 50% { transform: translateX(-50%) scale(1.18); box-shadow: 0 0 24px #ff6b55; } }
+
+@media (max-width: 360px) {
+  .mastery-tree__branches { gap: 5px; }
+  .mastery-branch { padding-inline: 4px; }
+  .mastery-branch__head { gap: 2px; }
+  .mastery-branch__head h2 { font-size: 9px; }
+  .mastery-node__body { padding-inline: 5px; }
+}
