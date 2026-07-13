@@ -36,7 +36,7 @@ function f2pSummonAffordability() {
   };
 }
 
-/** Early skill levels (0–2) should be reachable with quest income in ~3 days. */
+/** Early skill levels have a soft-currency route; premium route remains a deliberate choice. */
 function earlySkillUpgradeAffordability() {
   const questPerDay = dailyQuestCrystalTotal();
   const costs = [0, 1, 2].map((lv) => ({

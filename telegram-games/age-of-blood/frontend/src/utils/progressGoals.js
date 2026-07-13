@@ -53,7 +53,7 @@ export function computeProgressGoals({ user, activeSquad }) {
   const heroes = user.heroes || [];
   const quests = user.dailyQuests || [];
 
-  if (!user.dailyClaimedToday && (user.loginStreak || 0) >= 2) {
+  if (!user.dailyClaimedToday && (user.loginStreak || 0) >= 1) {
     goals.push({
       id: 'daily_login',
       kind: 'daily',
@@ -68,21 +68,6 @@ export function computeProgressGoals({ user, activeSquad }) {
       cta: 'Забрать',
       action: 'daily_claim',
       pulse: true,
-    });
-  } else if ((user.loginStreak || 0) === 1 && !user.dailyClaimedToday) {
-    goals.push({
-      id: 'daily_login_tomorrow',
-      kind: 'daily',
-      priority: 40,
-      title: 'Ежедневный вход',
-      hint: 'Награда откроется завтра — со 2-го дня',
-      icon: '📅',
-      progress: 0,
-      progressLabel: 'День 1',
-      tab: null,
-      subView: null,
-      cta: null,
-      action: null,
     });
   }
 
@@ -116,7 +101,7 @@ export function computeProgressGoals({ user, activeSquad }) {
       icon: '🛡️',
       progress: Math.round((squad / Math.min(3, heroes.length)) * 100),
       progressLabel: `${squad}/3`,
-      tab: 'battle',
+      tab: 'heroes',
       subView: null,
       cta: 'На арену',
     });
@@ -235,7 +220,7 @@ export function computeProgressGoals({ user, activeSquad }) {
       icon: '📘',
       progress: Math.min(100, Math.round((crystals / 500) * 100)),
       progressLabel: `${crystals}💎`,
-      tab: 'battle',
+      tab: 'heroes',
       subView: null,
       cta: 'Герои',
     });
@@ -267,7 +252,7 @@ export function computeProgressGoals({ user, activeSquad }) {
       icon: '👹',
       progress: 50,
       progressLabel: 'Рейд',
-      tab: 'profile',
+      tab: 'guild',
       subView: null,
       cta: 'Гильдия',
     });

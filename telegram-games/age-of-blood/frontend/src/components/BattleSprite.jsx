@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { BATTLE_STANCE_PLACEHOLDER } from '../data/heroesCatalog';
 
 /** Спрайт героя в бою — боковая стойка (battle-stance/). */
 export default function BattleSprite({
@@ -59,8 +58,7 @@ export default function BattleSprite({
           }
         }
         if (!isMonster) {
-          // Never fall back to a portrait/card — show a transparent, frameless placeholder.
-          img.src = BATTLE_STANCE_PLACEHOLDER;
+          img.src = '/images/heroes/placeholder.png';
           img.dataset.fallback = '1';
           return;
         }

@@ -164,5 +164,6 @@ function createGameSecurityState() {
 module.exports = {
   registerAntiCheat,
   createGameSecurityState,
+  adminAuth,
   ADMIN_KEY,
 };

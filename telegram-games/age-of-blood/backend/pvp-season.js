@@ -5,9 +5,7 @@
 
 const { effectiveLordAvatarId } = require('./leaderboards');
 const { displayLordName } = require('./lord-name');
-
-const SEASON_LENGTH_MS = 7 * 24 * 60 * 60 * 1000;
-const SEASON_EPOCH = Date.parse('2026-01-01T00:00:00Z');
+const { currentGameSeason } = require('./game-season');
 const DEFAULT_RATING = 1000;
 const MIN_RATING = 800;
 const MAX_RATING = 3000;
@@ -18,52 +16,43 @@ const MATCH_POWER_RATIO_MAX = 1.85;
 const SEASON_TIERS = [
   {
     id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉',
-    reward: { gold: 500, crystals: 15 },
-    premiumReward: { gold: 800, crystals: 25, heroDust: 5 },
-    eliteReward: { crystals: 80, heroDust: 10 },
+    reward: { gold: 5000, crystals: 10 },
+    premiumReward: { gold: 8000, crystals: 20, heroDust: 5 },
+    eliteReward: { crystals: 40, heroDust: 10 },
     cosmeticTitle: 'Страж арены',
   },
   {
-    id: 'silver', minPoints: 120, name: 'Серебро', icon: '🥈',
-    reward: { gold: 1200, crystals: 35 },
-    premiumReward: { gold: 1800, crystals: 50, heroDust: 12 },
-    eliteReward: { crystals: 150, heroDust: 30 },
+    id: 'silver', minPoints: 250, name: 'Серебро', icon: '🥈',
+    reward: { gold: 15000, crystals: 20 },
+    premiumReward: { gold: 22000, crystals: 35, heroDust: 12 },
+    eliteReward: { crystals: 70, heroDust: 30 },
     cosmeticTitle: 'Ветеран дуэлей',
   },
   {
-    id: 'gold', minPoints: 280, name: 'Золото', icon: '🥇',
-    reward: { gold: 2500, crystals: 70 },
-    premiumReward: { gold: 3500, crystals: 100, heroDust: 25 },
-    eliteReward: { crystals: 250, gold: 8000 },
+    id: 'gold', minPoints: 700, name: 'Золото', icon: '🥇',
+    reward: { gold: 30000, crystals: 40 },
+    premiumReward: { gold: 45000, crystals: 55, heroDust: 25 },
+    eliteReward: { crystals: 100, gold: 50000 },
     cosmeticTitle: 'Покоритель арены',
   },
   {
-    id: 'platinum', minPoints: 520, name: 'Платина', icon: '💎',
-    reward: { gold: 4000, crystals: 120 },
-    premiumReward: { gold: 5500, crystals: 180, summonCards: 3 },
-    eliteReward: { crystals: 400, summonCards: 5 },
+    id: 'platinum', minPoints: 1400, name: 'Платина', icon: '💎',
+    reward: { gold: 60000, crystals: 70 },
+    premiumReward: { gold: 85000, crystals: 80, summonCards: 2 },
+    eliteReward: { crystals: 130, summonCards: 3 },
     cosmeticTitle: 'Мастер клинка',
   },
   {
-    id: 'legend', minPoints: 900, name: 'Легенда', icon: '👑',
-    reward: { gold: 7000, crystals: 200 },
-    premiumReward: { gold: 10000, crystals: 280, summonCards: 5 },
-    eliteReward: { crystals: 600, summonCards: 10, heroDust: 100 },
+    id: 'legend', minPoints: 2500, name: 'Легенда', icon: '👑',
+    reward: { gold: 120000, crystals: 110 },
+    premiumReward: { gold: 160000, crystals: 110, summonCards: 4 },
+    eliteReward: { crystals: 160, summonCards: 6, heroDust: 100 },
     cosmeticTitle: 'Легенда сезона',
   },
 ];
 
 function currentSeasonInfo(now = Date.now()) {
-  const index = Math.max(0, Math.floor((now - SEASON_EPOCH) / SEASON_LENGTH_MS));
-  const startAt = SEASON_EPOCH + index * SEASON_LENGTH_MS;
-  const endAt = startAt + SEASON_LENGTH_MS;
-  return {
-    seasonId: `s${index}`,
-    seasonIndex: index,
-    startAt,
-    endAt,
-    msRemaining: Math.max(0, endAt - now),
-  };
+  return currentGameSeason(now);
 }
 
 function hasSeasonPremium(user, seasonId = currentSeasonInfo().seasonId) {
@@ -254,7 +243,7 @@ function computeSeasonPointsDelta(userRating, opponentRating, won) {
     const upset = Math.max(0, Math.floor((opponentRating - userRating) / 40));
     return 28 + Math.min(22, upset);
   }
-  return 10;
+  return 2;
 }
 
 function applyPvpSeasonOutcome(user, { won, opponentId, opponentRating, userRating }) {

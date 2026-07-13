@@ -59,7 +59,6 @@ import {
   CASTLE_ROOMS,
   SUMMON_COST,
   SUMMON_PITY_MAX,
-  ALTAR_PORTRAIT,
   STAT_MAX,
   STAT_COLOR,
   HERO_CODEX_FILTERS,
@@ -701,6 +700,7 @@ export default function HeroesTab({
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle,
 }) {
+  const { t } = useI18n();
   const heroes = heroesProp || [];
   const teamSet = useMemo(() => new Set(battleTeam || []), [battleTeam]);
   const teamFull = (battleTeam || []).length >= 3;
@@ -708,6 +708,7 @@ export default function HeroesTab({
   const [previewHero, setPreviewHero] = useState(null);
   const [showBackpack, setShowBackpack] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [showFullCollection, setShowFullCollection] = useState(false);
   const ownedByTemplate = useMemo(() => {
     const map = new Map();
     (heroes || []).forEach((h) => map.set(h.templateId, h));
@@ -715,7 +716,10 @@ export default function HeroesTab({
   }, [heroes]);
   const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
   const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
-  const catalogList = HEROES_CATALOG.filter((h) => heroMatchesCodexFilter(h, filter));
+  const catalogList = HEROES_CATALOG.filter((catalogHero) => (
+    heroMatchesCodexFilter(catalogHero, filter)
+    && (showFullCollection || ownedByTemplate.has(catalogHero.templateId))
+  ));
   const hero = heroes.find(h => h.uid === active);
   const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
   const portrait = hero ? heroCodexPortraitSrc(hero) : null;
@@ -728,7 +732,7 @@ export default function HeroesTab({
     return (
       <div className="tab-content tab-content--hero-detail">
         <div className="hero-detail">
-          <button className="back-btn" onClick={() => setActive(null)}>‹ К кодексу</button>
+          <button className="back-btn" onClick={() => setActive(null)}>‹ {t('heroesUi.back')}</button>
 
           <div className={`hero-detail-banner hero-detail-${rarity}`}>
             <div className="hero-detail-portrait">
@@ -749,7 +753,7 @@ export default function HeroesTab({
               </div>
               <h3 className="hero-detail-name">{hero.name}</h3>
               <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-              <p className="hero-detail-lvl">Уровень {hero.level} / 50</p>
+              <p className="hero-detail-lvl">{t('heroesUi.level', { level: hero.level })}</p>
               <div className="hero-hp-bar-row hero-hp-bar-row--detail">
                 <span className="hero-hp-bar-row__label">❤️ HP</span>
                 <div className="hp-bar-track">
@@ -766,15 +770,16 @@ export default function HeroesTab({
             return (
               <button
                 type="button"
+                data-testid="hero-levelup"
                 className={`btn btn-gold hero-levelup-btn${!canAfford ? ' hero-levelup-btn--poor' : ''}`}
                 onClick={() => onLevelUp(hero.uid)}
                 disabled={hero.level >= 50 || !canAfford}
               >
                 {hero.level >= 50 ? (
-                  'Максимальный уровень'
+                  t('heroesUi.maxLevel')
                 ) : (
                   <>
-                    <span className="hero-levelup-btn__label">Повысить уровень · Ур. {hero.level} → {hero.level + 1}</span>
+                    <span className="hero-levelup-btn__label">{t('heroesUi.levelUp', { from: hero.level, to: hero.level + 1 })}</span>
                     {levelCost != null && (
                       <span className="hero-levelup-btn__cost">
                         <img src={RES_ICON_PATHS.gold} alt="" className="hero-cost-icon" /> {fmt(levelCost)}
@@ -786,11 +791,11 @@ export default function HeroesTab({
             );
           })()}
 
-          <h4 className="section-title">⭐ Звёзды</h4>
+          <h4 className="section-title">⭐ {t('heroesUi.stars')}</h4>
           <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
             backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
 
-          <h4 className="section-title">Характеристики</h4>
+          <h4 className="section-title">{t('heroesUi.stats')}</h4>
           <div className="stats-bars">
             {(() => {
               const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
@@ -855,6 +860,25 @@ export default function HeroesTab({
           onClose={() => setShowBackpack(false)}
           onDestroy={onDestroy}
         />
+      )}
+      <div className="codex-filter-row">
+        <button
+          type="button"
+          className={`cdx-filter-btn ${!showFullCollection ? 'cdx-filter-active' : ''}`}
+          onClick={() => setShowFullCollection(false)}
+        >
+          Мои герои
+        </button>
+        <button
+          type="button"
+          className={`cdx-filter-btn ${showFullCollection ? 'cdx-filter-active' : ''}`}
+          onClick={() => setShowFullCollection(true)}
+        >
+          Вся коллекция
+        </button>
+      </div>
+      {showFullCollection && (
+        <p className="heroes-codex-screen__empty">Закрытые герои показаны как цели коллекции</p>
       )}
       <div className="codex-filter-row">
         {CODEX_FILTERS.map((f) => (

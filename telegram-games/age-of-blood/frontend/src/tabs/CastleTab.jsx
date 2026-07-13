@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
-import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset, catalogAsset } from '../utils/imageAssets';
+import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
 import ResourceIcon from '../components/ResourceIcon';
@@ -69,7 +69,7 @@ import {
   SUMMON_COST,
   GOLD_SUMMON_COST,
   SUMMON_PITY_MAX,
-  ALTAR_PORTRAIT,
+  ALTAR_CRYSTAL_PORTRAIT, ALTAR_GOLD_PORTRAIT,
   STAT_MAX,
   STAT_COLOR,
   HERO_CODEX_FILTERS,
@@ -111,6 +111,7 @@ export function CastleHubScreen({
   heroes,
   activeSquad,
   onOpenMail,
+  mailSummary,
   onOpenSeasonPass,
   seasonPass,
   userId,
@@ -205,7 +206,7 @@ export function CastleHubScreen({
             onClick={onOpenSeasonPass}
             aria-label="Season Pass"
           >
-            <span className="castle-hub__season-pass-ticket" aria-hidden>🎟️</span>
+            <img className="castle-hub__season-pass-ticket" src="/images/season-pass/season-pass-banner.webp" alt="" aria-hidden />
             <span className="castle-hub__season-pass-body">
               <span className="castle-hub__season-pass-title">Season Pass</span>
               <span className="castle-hub__season-pass-day">
@@ -275,6 +276,9 @@ export function CastleHubScreen({
               <span className="castle-hub__float-icon">
                 {action.img ? <NavIcon src={action.img} alt="" /> : action.icon}
               </span>
+              {action.key === 'mail' && (mailSummary?.unreadCount || mailSummary?.claimableCount) > 0 && (
+                <span className="castle-hub__mail-badge">{Math.min(99, mailSummary.unreadCount || mailSummary.claimableCount)}</span>
+              )}
             </button>
             <span className="castle-hub__float-caption">{t(`hub.${action.key}`)}</span>
           </div>
@@ -386,7 +390,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
       )}
       {CASTLE_UPGRADES.map(upg => {
         const lvl  = buildings[upg.id]?.level || 1;
-        const rawCost = buildingUpgradeCostDisplay(lvl);
+        const rawCost = buildingUpgradeCostDisplay(lvl, upg.id);
         const cost = Math.round(rawCost * (1 - (constructionDiscount || 0)));
         const maxed = lvl >= 20;
         const gated = lvl >= castleCap;
@@ -397,7 +401,11 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
           <div key={upg.id} className="cu-card" style={{ '--cu-color': upg.color }}>
             <div className="cu-card-left">
               <div className="cu-icon-wrap">
-                <span className="cu-icon">{upg.icon}</span>
+                {upg.img ? (
+                  <img className="cu-icon cu-icon--image" src={upg.img} alt="" />
+                ) : (
+                  <span className="cu-icon">{upg.icon}</span>
+                )}
                 <span className="cu-lvl-badge">Ур.{lvl}</span>
               </div>
               <div className="cu-info">
@@ -907,7 +915,10 @@ export function CastleHubTab({
           <div className={`castle-expedition-bar ${expedition.ready ? 'ced-ready' : ''}`}>
             <span>🚩 Поход героев</span>
             {expedition.ready
-              ? <button className="btn-tiny" type="button" onClick={onClaimExpedition}>Забрать награду</button>
+              ? <button className="btn-tiny expedition-claim-btn" type="button" onClick={onClaimExpedition}>
+                  <img src="/images/ui/hub/hub-claim-rewards.webp" alt="" />
+                  Забрать награду
+                </button>
               : <span className="ced-timer">⏱ {expeditionTimeLeft}</span>}
           </div>
         ) : (
@@ -917,14 +928,25 @@ export function CastleHubTab({
         )}
 
         <div className="castle-rooms-grid">
-          {CASTLE_ROOMS.map((room) => (
-            <button key={room.key} type="button" className="castle-room-card" onClick={() => openRoom(room)}>
+          {CASTLE_ROOMS.map((room) => {
+            const locked = (room.unlockCastleLevel || 1) > (castleLevel || 1);
+            return (
+            <button
+              key={room.key}
+              type="button"
+              className={`castle-room-card ${locked ? 'castle-room-card--locked' : ''}`}
+              onClick={() => !locked && openRoom(room)}
+              disabled={locked}
+            >
               <span className="castle-room-card__icon-wrap">
                 <NavIcon src={room.img} alt="" className="castle-room-card__icon" />
               </span>
-              <span className="castle-room-card__label">{room.label}</span>
+              <span className="castle-room-card__label">
+                {locked ? `🔒 ${room.label} · Замок ${room.unlockCastleLevel}` : room.label}
+              </span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
@@ -1107,13 +1129,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
               <>
                 <div className="altar-portrait">
                   <div className="altar-portrait__frame">
-                    <img
-                      src={catalogAsset('altar', 'threeHeroes') || ALTAR_PORTRAIT}
-                      alt=""
-                      className="altar-portrait__img"
-                      draggable={false}
-                      onError={(e) => { if (e.currentTarget.src !== ALTAR_PORTRAIT) e.currentTarget.src = ALTAR_PORTRAIT; }}
-                    />
+                    <img src={ALTAR_CRYSTAL_PORTRAIT} alt="Widow Matriarch, Abyssal Crown Leviathan и First Blood Matriarch у кристального алтаря" className="altar-portrait__img" draggable={false} />
                     <div className="altar-portrait__shine" aria-hidden="true" />
                   </div>
                 </div>
@@ -1148,7 +1164,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
               <>
                 <div className="altar-portrait altar-portrait--gold">
                   <div className="altar-portrait__frame altar-portrait__frame--gold">
-                    <img src={ALTAR_PORTRAIT} alt="" className="altar-portrait__img" draggable={false} />
+                    <img src={ALTAR_GOLD_PORTRAIT} alt="Герои золотого алтаря" className="altar-portrait__img" draggable={false} />
                     <div className="altar-portrait__shine" aria-hidden="true" />
                   </div>
                 </div>

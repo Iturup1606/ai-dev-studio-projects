@@ -28,6 +28,19 @@ describe('security regressions', () => {
     assert.ok(source.indexOf('app.use(authMiddleware)') < source.indexOf('registerSolanaRoutesSafe(app'));
   });
 
+  it('does not gate equipment crafting by hero level on server or client', () => {
+    const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+    const craftRoute = server.slice(
+      server.indexOf("app.post('/api/equipment/craft'"),
+      server.indexOf("app.post('/api/equipment/equip'"),
+    );
+    assert.doesNotMatch(craftRoute, /maxHeroLevel|recipe\.reqLevel/);
+
+    const client = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
+    const forgeUi = client.slice(client.indexOf('function ForgeTab('), client.indexOf('function BackpackTab('));
+    assert.doesNotMatch(forgeUi, /maxHeroLevel|levelLocked|Нужен герой/);
+  });
+
   it('rejects map reward parameter exploit and locked stages', () => {
     const user = { mapProgress: { forest: 2, desert: -1, winter: -1 } };
     assert.equal(validateMapSelection(user, -1_000_000, 10_000_000).ok, false);
@@ -41,7 +54,7 @@ describe('security regressions', () => {
     const user = { mapProgress: { forest: 2, desert: -1, winter: -1 } };
     markMapStageCompletedToday(user, 0, 1);
     assert.equal(validateMapSelection(user, 0, 1).code, 'MAP_STAGE_DAILY_COMPLETED');
-    user.mapDailyAttempts.dayKey = '2000-01-01';
+    user.mapDailyAttempts.dayKey = '2026-07-11';
     assert.equal(validateMapSelection(user, 0, 1).ok, true);
   });
 

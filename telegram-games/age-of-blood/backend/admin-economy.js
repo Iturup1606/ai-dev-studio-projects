@@ -1,0 +1,176 @@
+/** Admin-only economy aggregation and copy-only season reset rehearsal. */
+
+const { currentGameSeason, resetUserForGameSeason, restoreSeasonArchive } = require('./game-season');
+const { simulateSeasonEconomy } = require('./season-economy-simulator');
+const { RECIPE_BY_ID } = require('./equipment-data');
+const { buildRetentionReport } = require('./retention-analytics');
+const { simulateFirstSession } = require('./first-session-simulator');
+
+const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust'];
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function median(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function pvpTier(points) {
+  if (points >= 2500) return 'legend';
+  if (points >= 1400) return 'platinum';
+  if (points >= 700) return 'gold';
+  if (points >= 250) return 'silver';
+  return 'bronze';
+}
+
+function emptyResources() {
+  return Object.fromEntries(RESOURCE_KEYS.map((key) => [key, 0]));
+}
+
+function buildEconomyAdminReport(users, now = Date.now()) {
+  const rows = Object.values(users || {}).filter((user) => user?.id);
+  const balances = emptyResources();
+  const sources = emptyResources();
+  const sinks = emptyResources();
+  const tiers = { bronze: 0, silver: 0, gold: 0, platinum: 0, legend: 0 };
+  const anomalies = [];
+  let epicEquipmentOwners = 0;
+  let legendaryEquipmentOwners = 0;
+
+  for (const user of rows) {
+    for (const key of RESOURCE_KEYS) {
+      const balance = key === 'heroDust' ? Number(user.heroDust || 0) : Number(user.resources?.[key] || 0);
+      balances[key] += Math.max(0, balance);
+      if (balance < 0) anomalies.push({ userId: user.id, type: 'negative_balance', resource: key, value: balance });
+      sources[key] += Number(user.economyTelemetry?.sources?.[key] || 0);
+      sinks[key] += Number(user.economyTelemetry?.sinks?.[key] || 0);
+    }
+    const totalCrystals = Number(user.resources?.crystals || 0);
+    const paidCrystals = Number(user.purchasedCrystalsBalance || 0);
+    if (paidCrystals > totalCrystals) anomalies.push({ userId: user.id, type: 'paid_crystals_exceed_total', value: paidCrystals, total: totalCrystals });
+    tiers[pvpTier(user.seasonPoints || 0)] += 1;
+    const inventory = user.equipmentInventory || [];
+    if (inventory.some((id) => RECIPE_BY_ID[id]?.rarity === 'epic')) epicEquipmentOwners += 1;
+    if (inventory.some((id) => RECIPE_BY_ID[id]?.rarity === 'legendary')) legendaryEquipmentOwners += 1;
+  }
+
+  const leadLevels = rows.map((user) => Math.max(1, ...(user.heroes || []).map((hero) => hero.level || 1)));
+  const rosterSizes = rows.map((user) => (user.heroes || []).length);
+  const simulation = simulateSeasonEconomy({ seed: 113 });
+  const firstSessionSimulation = simulateFirstSession();
+  return {
+    generatedAt: now,
+    season: currentGameSeason(now),
+    players: rows.length,
+    progression: {
+      medianLeadHeroLevel: median(leadLevels),
+      medianRosterSize: median(rosterSizes),
+      epicEquipmentOwners,
+      legendaryEquipmentOwners,
+      pvpTiers: tiers,
+    },
+    economy: {
+      balances,
+      sources,
+      sinks,
+      net: Object.fromEntries(RESOURCE_KEYS.map((key) => [key, sources[key] - sinks[key]])),
+      telemetryPlayers: rows.filter((user) => (user.economyTelemetry?.eventCount || 0) > 0).length,
+    },
+    anomalies: { total: anomalies.length, examples: anomalies.slice(0, 50) },
+    syntheticGate: {
+      passed: simulation.passed,
+      population: simulation.population,
+      legendSharePct: simulation.legendSharePct,
+      gates: simulation.gates,
+    },
+    firstSessionGate: {
+      passed: firstSessionSimulation.passed,
+      summary: firstSessionSimulation.summary,
+      gates: firstSessionSimulation.gates,
+    },
+    retention: buildRetentionReport(users, now),
+  };
+}
+
+function sampleUsers(users, sampleSize) {
+  const rows = Object.values(users || {}).filter((user) => user?.id);
+  return rows.slice(0, Math.max(1, Math.min(50, Math.floor(sampleSize || 20))));
+}
+
+function preservedFingerprint(user) {
+  return {
+    heroes: (user.heroes || []).map((hero) => ({ uid: hero.uid, templateId: hero.templateId, stars: hero.stars || 1 })),
+    purchasedCrystalsBalance: Math.max(0, Math.floor(user.purchasedCrystalsBalance || 0)),
+    ownedCosmetics: [...(user.ownedCosmetics || [])],
+    founderBadge: !!user.founderBadge,
+    lifetimeCrystalsPurchased: Math.max(0, Math.floor(user.lifetimeCrystalsPurchased || 0)),
+    guildId: user.guildId || null,
+  };
+}
+
+function runSeasonResetDrill(users, { sampleSize = 20, now = Date.now() } = {}) {
+  const season = currentGameSeason(now);
+  const future = season.endAt + 1;
+  const selected = sampleUsers(users, sampleSize);
+  const results = [];
+
+  for (const original of selected) {
+    const working = clone(original);
+    const beforePreserved = preservedFingerprint(working);
+    const beforeSeasonal = clone({
+      resources: working.resources,
+      heroes: working.heroes,
+      materials: working.materials,
+      equipmentInventory: working.equipmentInventory,
+    });
+    const resetResult = resetUserForGameSeason(working, future);
+    const checks = {
+      preserved: JSON.stringify(preservedFingerprint(working)) === JSON.stringify(beforePreserved),
+      paidCrystalsOnly: (working.resources?.crystals || 0) === beforePreserved.purchasedCrystalsBalance,
+      equipmentCleared: (working.equipmentInventory || []).length === 0,
+      materialsCleared: Object.values(working.materials || {}).every((value) => Number(value || 0) === 0),
+      heroProgressReset: (working.heroes || []).every((hero) => (hero.level || 1) === 1 && (hero.skills || []).every((skill) => (skill.level || 0) === 0)),
+      archiveCreated: !!resetResult.archiveId,
+    };
+    const restored = restoreSeasonArchive(working, resetResult.archiveId);
+    checks.restoreSucceeded = restored;
+    checks.restoreMatches = restored && JSON.stringify({
+      resources: working.resources,
+      heroes: working.heroes,
+      materials: working.materials,
+      equipmentInventory: working.equipmentInventory,
+    }) === JSON.stringify(beforeSeasonal);
+    results.push({ userId: original.id, passed: Object.values(checks).every(Boolean), checks, archiveId: resetResult.archiveId });
+  }
+
+  return {
+    mode: 'copy-only',
+    liveDataMutated: false,
+    fromSeasonId: season.seasonId,
+    toSeasonId: currentGameSeason(future).seasonId,
+    requested: Math.max(1, Math.min(50, Math.floor(sampleSize || 20))),
+    tested: results.length,
+    passed: results.length > 0 && results.every((result) => result.passed),
+    failures: results.filter((result) => !result.passed),
+    results,
+    ranAt: now,
+  };
+}
+
+function registerAdminEconomyRoutes(app, { users, adminAuth }) {
+  app.get('/api/admin/economy/report', adminAuth, (_req, res) => {
+    res.json({ report: buildEconomyAdminReport(users) });
+  });
+  app.post('/api/admin/economy/season-drill', adminAuth, (req, res) => {
+    const sampleSize = Math.max(1, Math.min(50, Number(req.body?.sampleSize) || 20));
+    const result = runSeasonResetDrill(users, { sampleSize });
+    if (!result.tested) return res.status(400).json({ error: 'Нет профилей для репетиции', result });
+    return res.status(result.passed ? 200 : 409).json({ result });
+  });
+}
+
+module.exports = { buildEconomyAdminReport, runSeasonResetDrill, registerAdminEconomyRoutes };

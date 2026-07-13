@@ -1,0 +1,299 @@
+/** In-game mail, reward claiming and protected admin campaigns. */
+
+const crypto = require('crypto');
+
+const MAIL_TYPES = new Set(['news', 'gift', 'compensation', 'system']);
+const AUDIENCE_TYPES = new Set(['all', 'active_30d', 'user_ids']);
+const REWARD_LIMITS = Object.freeze({
+  gold: 10_000_000,
+  wood: 10_000_000,
+  stone: 10_000_000,
+  iron: 10_000_000,
+  crystals: 10_000,
+  summonCards: 100,
+  heroDust: 100_000,
+});
+const MAX_MAILBOX_SIZE = 100;
+
+function cleanText(value, maxLength) {
+  return String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, maxLength);
+}
+
+function normalizeRewards(input = {}) {
+  const rewards = {};
+  for (const key of Object.keys(input || {})) {
+    if (!Object.prototype.hasOwnProperty.call(REWARD_LIMITS, key) && Number(input[key]) > 0) {
+      throw new Error(`Неподдерживаемая награда: ${key}`);
+    }
+  }
+  for (const [key, limit] of Object.entries(REWARD_LIMITS)) {
+    const raw = Number(input?.[key] || 0);
+    if (!Number.isFinite(raw) || raw < 0) throw new Error(`Некорректное количество: ${key}`);
+    const amount = Math.floor(raw);
+    if (amount > limit) throw new Error(`Превышен лимит награды ${key}: ${limit}`);
+    if (amount > 0) rewards[key] = amount;
+  }
+  return rewards;
+}
+
+function hasRewards(rewards) {
+  return Object.values(rewards || {}).some((amount) => Number(amount) > 0);
+}
+
+function normalizeAudience(input = {}) {
+  const type = AUDIENCE_TYPES.has(input.type) ? input.type : 'all';
+  const rawIds = Array.isArray(input.userIds)
+    ? input.userIds
+    : String(input.userIds || '').split(/[\s,;]+/);
+  const userIds = [...new Set(rawIds.map((id) => cleanText(id, 128)).filter(Boolean))].slice(0, 1000);
+  if (type === 'user_ids' && !userIds.length) throw new Error('Укажите хотя бы один ID игрока');
+  return { type, userIds: type === 'user_ids' ? userIds : [] };
+}
+
+function normalizeMailDraft(input = {}) {
+  const type = MAIL_TYPES.has(input.type) ? input.type : 'news';
+  const title = cleanText(input.title, 80);
+  const body = cleanText(input.body, 2000);
+  if (title.length < 3) throw new Error('Заголовок должен содержать минимум 3 символа');
+  if (!body) throw new Error('Введите текст письма');
+  const rewards = normalizeRewards(input.rewards);
+  if (type === 'news' && hasRewards(rewards)) throw new Error('Новостное письмо не должно содержать награду');
+  const expiresDays = Math.max(1, Math.min(30, Math.floor(Number(input.expiresDays) || (type === 'compensation' ? 30 : 14))));
+  return { type, title, body, rewards, expiresDays, audience: normalizeAudience(input.audience) };
+}
+
+function resolveRecipients(users, audience, now = Date.now()) {
+  const rows = Object.values(users || {}).filter((user) => user?.id);
+  if (audience.type === 'user_ids') {
+    const wanted = new Set(audience.userIds);
+    return rows.filter((user) => wanted.has(user.id)).sort((a, b) => a.id.localeCompare(b.id));
+  }
+  if (audience.type === 'active_30d') {
+    const threshold = now - 30 * 86400000;
+    return rows.filter((user) => Number(user.lastUpdate || user.updatedAt || user.createdAt || 0) >= threshold)
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+  return rows.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function draftHash(draft, recipientIds) {
+  return crypto.createHash('sha256').update(JSON.stringify({ draft, recipientIds })).digest('hex');
+}
+
+function signPreview(hash, secret, expiresAt) {
+  const payload = Buffer.from(JSON.stringify({ hash, expiresAt })).toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifyPreview(token, expectedHash, secret, now = Date.now()) {
+  try {
+    const [payload, signature] = String(token || '').split('.');
+    if (!payload || !signature) return false;
+    const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+    const a = Buffer.from(signature);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return decoded.hash === expectedHash && Number(decoded.expiresAt) >= now;
+  } catch {
+    return false;
+  }
+}
+
+function rewardTotals(rewards, recipientCount) {
+  return Object.fromEntries(Object.entries(rewards || {}).map(([key, amount]) => [key, amount * recipientCount]));
+}
+
+function buildMailPreview(users, input, secret, now = Date.now()) {
+  if (!secret) throw new Error('Admin API disabled');
+  const draft = normalizeMailDraft(input);
+  const recipients = resolveRecipients(users, draft.audience, now);
+  if (!recipients.length) throw new Error('Получатели не найдены');
+  const recipientIds = recipients.map((user) => user.id);
+  const hash = draftHash(draft, recipientIds);
+  const tokenExpiresAt = now + 10 * 60 * 1000;
+  return {
+    draft,
+    recipientIds,
+    preview: {
+      recipientCount: recipientIds.length,
+      rewardsPerPlayer: draft.rewards,
+      rewardTotals: rewardTotals(draft.rewards, recipientIds.length),
+      tokenExpiresAt,
+      sampleUserIds: recipientIds.slice(0, 10),
+    },
+    previewToken: signPreview(hash, secret, tokenExpiresAt),
+  };
+}
+
+function ensureMailbox(user) {
+  if (!Array.isArray(user.mailbox)) user.mailbox = [];
+  user.mailbox = user.mailbox.filter((mail) => mail?.id && mail?.title).slice(0, MAX_MAILBOX_SIZE);
+  return user.mailbox;
+}
+
+function publicMailbox(user, now = Date.now()) {
+  return ensureMailbox(user)
+    .filter((mail) => !mail.expiresAt || mail.expiresAt > now)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((mail) => ({
+      id: mail.id,
+      campaignId: mail.campaignId,
+      type: mail.type,
+      title: mail.title,
+      body: mail.body,
+      rewards: { ...(mail.rewards || {}) },
+      createdAt: mail.createdAt,
+      expiresAt: mail.expiresAt,
+      readAt: mail.readAt || null,
+      claimedAt: mail.claimedAt || null,
+      hasReward: hasRewards(mail.rewards),
+    }));
+}
+
+function publicMailSummary(user, now = Date.now()) {
+  const visible = publicMailbox(user, now);
+  return {
+    total: visible.length,
+    unreadCount: visible.filter((mail) => !mail.readAt).length,
+    claimableCount: visible.filter((mail) => mail.hasReward && !mail.claimedAt).length,
+  };
+}
+
+function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(), seasonId = null } = {}) {
+  const recipients = resolveRecipients(users, prepared.draft.audience, now);
+  const recipientIds = recipients.map((user) => user.id);
+  const hash = draftHash(prepared.draft, recipientIds);
+  if (!verifyPreview(token, hash, secret, now)) throw new Error('Предпросмотр устарел — выполните расчёт ещё раз');
+
+  const campaignId = `mail_${crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 24)}`;
+  const expiresAt = now + prepared.draft.expiresDays * 86400000;
+  let delivered = 0;
+  for (const user of recipients) {
+    const mailbox = ensureMailbox(user);
+    if (mailbox.some((mail) => mail.id === campaignId)) continue;
+    mailbox.unshift({
+      id: campaignId,
+      campaignId,
+      type: prepared.draft.type,
+      title: prepared.draft.title,
+      body: prepared.draft.body,
+      rewards: { ...prepared.draft.rewards },
+      seasonId: hasRewards(prepared.draft.rewards) ? seasonId : null,
+      createdAt: now,
+      expiresAt,
+      readAt: null,
+      claimedAt: null,
+    });
+    user.mailbox = mailbox.slice(0, MAX_MAILBOX_SIZE);
+    delivered += 1;
+  }
+  return { campaignId, delivered, alreadyDelivered: recipients.length - delivered, recipientIds, expiresAt };
+}
+
+function markMailRead(user, mailId, now = Date.now()) {
+  const mail = ensureMailbox(user).find((item) => item.id === mailId);
+  if (!mail) throw new Error('Письмо не найдено');
+  if (mail.expiresAt && mail.expiresAt <= now) throw new Error('Срок письма истёк');
+  if (!mail.readAt) mail.readAt = now;
+  return mail;
+}
+
+function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
+  const mail = markMailRead(user, mailId, now);
+  if (!hasRewards(mail.rewards)) throw new Error('В письме нет награды');
+  if (mail.claimedAt) throw new Error('Награда уже получена');
+  mail.claimedAt = now;
+  try {
+    grantRewards({ ...mail.rewards }, mail);
+  } catch (error) {
+    mail.claimedAt = null;
+    throw error;
+  }
+  return { mail, rewards: { ...mail.rewards } };
+}
+
+function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataToDisk, currentSeason }) {
+  app.post('/api/admin/mail/preview', adminAuth, (req, res) => {
+    try {
+      const prepared = buildMailPreview(users, req.body, adminSecret);
+      res.json({ draft: prepared.draft, preview: prepared.preview, previewToken: prepared.previewToken });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/mail/send', adminAuth, (req, res) => {
+    try {
+      const prepared = buildMailPreview(users, req.body?.draft, adminSecret);
+      const result = deliverMailCampaign(users, prepared, req.body?.previewToken, adminSecret, {
+        seasonId: currentSeason().seasonId,
+      });
+      saveDataToDisk(...result.recipientIds);
+      res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, expiresAt: result.expiresAt } });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+}
+
+function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk }) {
+  app.get('/api/mail/:userId', (req, res) => {
+    const user = req.gameUser || users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    return res.json({ messages: publicMailbox(user), summary: publicMailSummary(user) });
+  });
+
+  app.post('/api/mail/read', (req, res) => {
+    const user = req.gameUser || users[req.body?.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    try {
+      markMailRead(user, req.body?.mailId);
+      saveDataToDisk(user.id);
+      return res.json({ messages: publicMailbox(user), summary: publicMailSummary(user) });
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/mail/claim', (req, res) => {
+    const user = req.gameUser || users[req.body?.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    try {
+      const claimed = claimMailReward(user, req.body?.mailId, (rewards, mail) => {
+        ac.applyResourceChange(user, rewards, {
+          actionType: `mail_${mail.type || 'system'}`,
+          requestId: req.securityContext?.requestId,
+          transactionId: `mail:${mail.id}:${user.id}`,
+          meta: { campaignId: mail.campaignId || mail.id },
+        });
+      });
+      saveDataToDisk(user.id);
+      return res.json({
+        rewards: claimed.rewards,
+        messages: publicMailbox(user),
+        summary: publicMailSummary(user),
+        user: publicState(user),
+      });
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  });
+}
+
+module.exports = {
+  REWARD_LIMITS,
+  normalizeRewards,
+  normalizeMailDraft,
+  resolveRecipients,
+  buildMailPreview,
+  deliverMailCampaign,
+  ensureMailbox,
+  publicMailbox,
+  publicMailSummary,
+  markMailRead,
+  claimMailReward,
+  registerAdminMailRoutes,
+  registerPlayerMailRoutes,
+};

@@ -68,9 +68,11 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
 function bossDifficultyMult(floor) {
   // Boss kits have different roles, so normalize their raw stat budgets
   // before applying the shared floor progression.
-  if (floor <= 10) return 1.18;
-  if (floor <= 20) return 0.82;
-  return 0.78;
+  // Два стартовых навыка заметно усиливают отряд, поэтому боссы вех
+  // компенсируют новый ранний темп без изменения обычных этажей.
+  if (floor <= 10) return 1.48;
+  if (floor <= 20) return 1.05;
+  return 0.94;
 }
 
 function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {

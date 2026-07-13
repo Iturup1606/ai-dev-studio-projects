@@ -4,11 +4,31 @@ import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
+import { useI18n } from '../i18n';
+import ReturningQuestsPanel from '../components/ReturningQuestsPanel';
 
-export default function EventsTab({ quests, onClaim, claimingId }) {
+const QUEST_DESTINATIONS = {
+  battles: ['battle', null],
+  pveWins: ['battle', null],
+  summons: ['castle', 'altar'],
+  crafts: ['forge', null],
+  chestsOpened: ['chest', null],
+  territoryCollects: ['territory', null],
+  heroLevelUps: ['heroes', null],
+};
+
+export default function EventsTab({ quests, onClaim, claimingId, onNavigate, returningCampaign, returningClaimingId, onReturningClaim }) {
+  const { t } = useI18n();
+  const completed = quests.filter((quest) => quest.claimed || quest.claimable).length;
+  const dailyTarget = Math.min(5, quests.length);
   return (
     <div className="tab-content events-tab">
-      <TabTitleRow titleImg={TAB_ICONS.events} title="Ежедневные задания" />
+      <TabTitleRow titleImg={TAB_ICONS.events} title={t('quests.title')} />
+      <ReturningQuestsPanel campaign={returningCampaign} claimingId={returningClaimingId} onClaim={onReturningClaim} />
+      <section className="quest-daily-summary" aria-label="Дневная цель">
+        <strong>{t('quests.summary', { target: dailyTarget, total: quests.length })}</strong>
+        <span>{t('quests.optional', { done: Math.min(completed, dailyTarget), target: dailyTarget })}</span>
+      </section>
       <div className="quest-list">
         {quests.map((q) => (
           <div
@@ -17,7 +37,7 @@ export default function EventsTab({ quests, onClaim, claimingId }) {
           >
             <span className="quest-icon" aria-hidden>{q.icon}</span>
             <div className="quest-info">
-              <p className="quest-title">{q.title}</p>
+              <p className="quest-title">{t(`quests.${q.metric}`)}</p>
               <div className="quest-progress">
                 <div className="quest-progress__track">
                   <div
@@ -28,18 +48,31 @@ export default function EventsTab({ quests, onClaim, claimingId }) {
                 <span className="quest-progress__text">{q.progress}/{q.target}</span>
               </div>
               <p className="quest-reward">
-                Награда:{' '}
+                {t('common.reward')}:{' '}
                 <ResourceRewardLine reward={q.reward} fmt={fmt} iconSize="sm" />
               </p>
             </div>
-            <button
-              type="button"
-              className={`btn-tiny ${q.claimable ? 'btn-gold' : ''}`}
-              disabled={!q.claimable || q.claimed || claimingId === q.id}
-              onClick={() => onClaim(q.id)}
-            >
-              {q.claimed ? 'Получено' : q.claimable ? 'Забрать' : 'В процессе'}
-            </button>
+            {q.claimable || q.claimed ? (
+              <button
+                type="button"
+                className={`btn-tiny ${q.claimable ? 'btn-gold' : ''}`}
+                disabled={q.claimed || claimingId === q.id}
+                onClick={() => onClaim(q.id)}
+              >
+                {q.claimed ? t('common.claimed') : t('common.claim')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn-tiny"
+                onClick={() => {
+                  const [tab, subView] = QUEST_DESTINATIONS[q.metric] || ['home', null];
+                  onNavigate?.(tab, subView);
+                }}
+              >
+                {t('common.go')}
+              </button>
+            )}
           </div>
         ))}
       </div>

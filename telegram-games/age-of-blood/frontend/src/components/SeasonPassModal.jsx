@@ -4,34 +4,20 @@ import { api } from '../utils/api';
 import { useBodyScrollLock } from './GameButton';
 import ResourceIcon from './ResourceIcon';
 import { fmt } from '../app/gameUiShared';
-import { seasonPassAsset } from '../utils/imageAssets';
+import { trackGameEvent } from '../utils/gameAnalytics';
 import './SeasonPassModal.css';
 
-/** Season-pass reward image with emoji fallback. */
-function SpImg({ src, emoji, cls }) {
-  if (!src) return <span className={cls} aria-hidden>{emoji}</span>;
-  return (
-    <img
-      className={`${cls} ${cls}--img`}
-      src={src}
-      alt=""
-      aria-hidden
-      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(emoji)); }}
-    />
-  );
-}
-
 const TRACKS = [
-  { key: 'free', label: 'FREE', mult: '×1' },
-  { key: 'gold', label: 'GOLD PASS', mult: '×2' },
-  { key: 'diamond', label: 'DIAMOND PASS', mult: '×3' },
+  { key: 'free', label: 'FREE', mult: '×1', art: '/images/season-pass/track-free.webp' },
+  { key: 'gold', label: 'GOLD PASS', mult: '×2', art: '/images/season-pass/track-gold.webp' },
+  { key: 'diamond', label: 'DIAMOND PASS', mult: '×3', art: '/images/season-pass/track-diamond.webp' },
 ];
 
 const RARITY = {
-  rare: { color: '#5aa7e0', label: 'Редкий' },
-  epic: { color: '#b27cff', label: 'Эпический' },
-  legendary: { color: '#f6cd5f', label: 'Легенд.' },
-  mythic: { color: '#ff6b9d', label: 'Мифик' },
+  rare: { color: '#5aa7e0', heroLabel: 'Редкий', gearLabel: 'Редкое' },
+  epic: { color: '#b27cff', heroLabel: 'Эпический', gearLabel: 'Эпическое' },
+  legendary: { color: '#f6cd5f', heroLabel: 'Легендарный', gearLabel: 'Легендарное' },
+  mythic: { color: '#ff6b9d', heroLabel: 'Мифический', gearLabel: 'Мифическое' },
 };
 
 function countdown(ms) {
@@ -51,8 +37,8 @@ function RewardBits({ reward }) {
     const r = RARITY[reward.hero] || RARITY.rare;
     bits.push(
       <span key="hero" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': r.color }}>
-        <SpImg src={seasonPassAsset('rewardHero')} emoji="🦸" cls="sp-reward-card" />
-        <b>Герой</b>
+        <img className="sp-reward-card" src="/images/season-pass/reward-hero.webp" alt="" aria-hidden />
+        <b>{r.heroLabel} герой</b>
       </span>,
     );
   }
@@ -60,13 +46,13 @@ function RewardBits({ reward }) {
     const r = RARITY[reward.gear] || RARITY.rare;
     bits.push(
       <span key="gear" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': r.color }}>
-        <SpImg src={seasonPassAsset('rewardGear')} emoji="⚔️" cls="sp-reward-card" />
-        <b>Шмот</b>
+        <img className="sp-reward-card" src="/images/season-pass/reward-gear.webp" alt="" aria-hidden />
+        <b>{r.gearLabel} снаряжение</b>
       </span>,
     );
   }
   const resRows = [
-    ['gold', 'gold'], ['crystals', 'crystals'], ['wood', 'wood'], ['stone', 'stone'],
+    ['gold', 'gold'], ['crystals', 'crystals'], ['wood', 'wood'], ['stone', 'stone'], ['bloodRubies', 'bloodRubies'],
   ];
   for (const [key, iconType] of resRows) {
     if (reward[key]) {
@@ -79,10 +65,10 @@ function RewardBits({ reward }) {
     }
   }
   if (reward.summonCards) {
-    bits.push(<span key="sc" className="sp-reward-bit"><SpImg src={seasonPassAsset('rewardSummonCards')} emoji="🎴" cls="sp-reward-emoji" /><b>{reward.summonCards}</b></span>);
+    bits.push(<span key="sc" className="sp-reward-bit"><img className="sp-reward-emoji" src="/images/season-pass/reward-summon-cards.webp" alt="" /><b>{reward.summonCards}</b></span>);
   }
   if (reward.heroDust) {
-    bits.push(<span key="hd" className="sp-reward-bit"><SpImg src={seasonPassAsset('rewardHeroDust')} emoji="✨" cls="sp-reward-emoji" /><b>{reward.heroDust}</b></span>);
+    bits.push(<span key="hd" className="sp-reward-bit"><img className="sp-reward-emoji" src="/images/season-pass/reward-hero-dust.webp" alt="" /><b>{reward.heroDust}</b></span>);
   }
   return <>{bits}</>;
 }
@@ -93,6 +79,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [flash, setFlash] = useState(null); // {day, track}
+  const [showAllDays, setShowAllDays] = useState(false);
   const gridRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -103,7 +90,10 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
     } catch (e) { setMsg(e.message || 'Ошибка загрузки'); }
   }, [userId, onUserUpdate]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    trackGameEvent(userId, 'season_pass_open');
+    load();
+  }, [load, userId]);
 
   // Проскроллить к текущему дню при открытии.
   useEffect(() => {
@@ -120,6 +110,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
     setBusy(true);
     try {
       const d = await api('/api/season-pass/claim', { userId, day, track });
+      trackGameEvent(userId, 'season_pass_claim', { day, track });
       setSp(d.seasonPass);
       if (d.user) onUserUpdate?.(d.user);
       setFlash({ day, track });
@@ -133,6 +124,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
     setBusy(true);
     try {
       const d = await api('/api/season-pass/buy', { userId, tier });
+      trackGameEvent(userId, 'season_pass_buy', { tier });
       setSp(d.seasonPass);
       if (d.user) onUserUpdate?.(d.user);
       toast(tier === 'diamond' ? 'Diamond Pass активирован!' : 'Gold Pass активирован!');
@@ -145,6 +137,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
     setBusy(true);
     try {
       const d = await api('/api/season-pass/claim-all', { userId });
+      trackGameEvent(userId, 'season_pass_claim_all', { count: d.claimedCount });
       setSp(d.seasonPass);
       if (d.user) onUserUpdate?.(d.user);
       toast(`Получено наград: ${d.claimedCount}`);
@@ -156,17 +149,9 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
     <div className="sp-overlay" onClick={onClose}>
       <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
         <header className="sp-head">
-          <div className="sp-head__title">🎟️ Season Pass</div>
+          <div className="sp-head__title"><img src="/images/season-pass/season-pass-banner.webp" alt="" /> <span>Season Pass</span></div>
           <button type="button" className="sp-head__close" onClick={onClose} aria-label="Закрыть">✕</button>
         </header>
-        {seasonPassAsset('banner') && (
-          <img
-            className="sp-banner"
-            src={seasonPassAsset('banner')}
-            alt=""
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          />
-        )}
 
         {!sp ? (
           <p className="sp-loading">{msg || 'Загрузка пропуска…'}</p>
@@ -177,6 +162,17 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
               <span className="sp-subhead__day">День {sp.currentDay} / {sp.totalDays}</span>
             </div>
 
+            <section className="sp-reset-note" aria-label="Правила сезонного сброса">
+              <strong>После окончания сезона</strong>
+              <span>Останутся герои и их звёзды, купленные алмазы, VIP и косметика.</span>
+              <span>Сбросятся уровни и навыки героев, ресурсы сезона, здания, PvP, материалы и экипировка.</span>
+              {sp.resetPreview && (
+                <small>
+                  Будет сохранено героев: {sp.resetPreview.preserved.heroes.length} · купленных алмазов: {fmt(sp.resetPreview.preserved.purchasedCrystals)}
+                </small>
+              )}
+            </section>
+
             {/* Заголовки дорожек + покупка */}
             <div className="sp-tracks">
               <div className="sp-track-col sp-track-col--daylabel" />
@@ -185,14 +181,8 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                 const price = tr.key === 'gold' ? sp.goldPrice : sp.diamondPrice;
                 return (
                   <div key={tr.key} className={`sp-track-col sp-track-col--${tr.key} ${owned ? 'sp-track-col--owned' : ''}`}>
-                    <div className="sp-track-name">
-                      <SpImg
-                        src={seasonPassAsset(`track${tr.key.charAt(0).toUpperCase()}${tr.key.slice(1)}`)}
-                        emoji=""
-                        cls="sp-track-icon"
-                      />
-                      {tr.label}<span className="sp-track-mult">{tr.mult}</span>
-                    </div>
+                    <img className="sp-track-art" src={tr.art} alt="" aria-hidden />
+                    <div className="sp-track-name">{tr.label}<span className="sp-track-mult">{tr.mult}</span></div>
                     {tr.key !== 'free' && (
                       owned ? (
                         <div className="sp-track-owned">✓ Активен</div>
@@ -209,7 +199,9 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
 
             {/* Дни */}
             <div className="sp-grid" ref={gridRef}>
-              {sp.days.map((row) => (
+              {sp.days
+                .filter((row) => showAllDays || (row.day >= Math.max(1, sp.currentDay - 2) && row.day <= Math.min(sp.totalDays, sp.currentDay + 4)))
+                .map((row) => (
                 <div key={row.day} className={`sp-row ${row.unlocked ? '' : 'sp-row--locked'} ${row.day === sp.currentDay ? 'sp-row--current' : ''}`}>
                   <div className="sp-daylabel">
                     <span className="sp-daylabel__d">DAY</span>
@@ -242,6 +234,9 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
             </div>
 
             <div className="sp-foot">
+              <button type="button" className="sp-claimall" onClick={() => setShowAllDays((value) => !value)}>
+                {showAllDays ? 'Скрыть дальние дни' : 'Показать все 30 дней'}
+              </button>
               {msg && <p className="sp-toast">{msg}</p>}
               <button
                 type="button"
@@ -250,7 +245,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                 onClick={claimAll}
               >
                 🎁 Забрать всё доступное{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
-                <span className="sp-claimall__cost"><ResourceIcon type="crystals" size="xs" /> {fmt(sp.claimAllCost)}</span>
+                <span className="sp-claimall__cost">Бесплатно</span>
               </button>
             </div>
           </>

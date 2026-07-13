@@ -290,6 +290,7 @@ function rollEquipmentItem(recipe, rng = Math.random) {
   const power = calcItemPower(null, props, null);
 
   return {
+    itemUid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
     sharpen: null,
     props,
     specialProp: null,
@@ -339,6 +340,7 @@ function migrateLegacyRoll(roll, recipe) {
   }
   const { bonus: b2, meta } = propsToBonus(sharpen, props, null);
   return {
+    itemUid: roll?.itemUid || `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
     sharpen,
     props: props.slice(0, 3),
     specialProp: null,

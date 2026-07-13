@@ -30,7 +30,7 @@ const BUILDINGS = {
   council_hall: {
     id: 'council_hall',
     name: 'Зал Совета',
-    icon: '🏛️',
+    icon: '/images/alliance/ui/building-council.webp',
     desc: 'Лимит участников и скорость Очков Славы',
     maxLevel: 10,
     baseCost: { glory: 800, gold: 5000 },
@@ -39,7 +39,7 @@ const BUILDINGS = {
   barracks: {
     id: 'barracks',
     name: 'Казармы Альянса',
-    icon: '⚔️',
+    icon: '/images/alliance/ui/building-barracks.webp',
     desc: 'Бонус к силе всех членов в боях',
     maxLevel: 10,
     baseCost: { glory: 600, gold: 4000 },
@@ -48,7 +48,7 @@ const BUILDINGS = {
   treasury: {
     id: 'treasury',
     name: 'Сокровищница',
-    icon: '🏦',
+    icon: '/images/alliance/ui/building-treasury.webp',
     desc: 'Вместимость общего склада ресурсов',
     maxLevel: 10,
     baseCost: { glory: 500, gold: 6000 },
@@ -57,7 +57,7 @@ const BUILDINGS = {
   academy: {
     id: 'academy',
     name: 'Академия',
-    icon: '🔬',
+    icon: '/images/alliance/ui/building-academy.webp',
     desc: 'Открывает технологии альянса',
     maxLevel: 10,
     baseCost: { glory: 700, gold: 4500 },
@@ -66,11 +66,11 @@ const BUILDINGS = {
 };
 
 const TECH_TREE = [
-  { id: 'war_drill', name: 'Боевой Устав', icon: '⚔️', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1 },
-  { id: 'harvest_rite', name: 'Ритуал Урожая', icon: '🌾', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2 },
-  { id: 'forge_pact', name: 'Клятва Кузни', icon: '🔨', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3 },
-  { id: 'glory_banner', name: 'Знамя Славы', icon: '🏴', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4 },
-  { id: 'war_horn', name: 'Рог Войны', icon: '📯', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5 },
+  { id: 'war_drill', name: 'Боевой Устав', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1 },
+  { id: 'harvest_rite', name: 'Ритуал Урожая', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2 },
+  { id: 'forge_pact', name: 'Клятва Кузни', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3 },
+  { id: 'glory_banner', name: 'Знамя Славы', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4 },
+  { id: 'war_horn', name: 'Рог Войны', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5 },
 ];
 
 const FORTRESS_TEMPLATES = [

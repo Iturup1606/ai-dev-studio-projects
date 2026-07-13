@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import { LOCALE_OPTIONS } from '../i18n/localeOptions';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
-import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset, cosmeticImage } from '../utils/imageAssets';
+import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
 import ResourceIcon from '../components/ResourceIcon';
@@ -60,7 +60,6 @@ import {
   CASTLE_ROOMS,
   SUMMON_COST,
   SUMMON_PITY_MAX,
-  ALTAR_PORTRAIT,
   STAT_MAX,
   STAT_COLOR,
   HERO_CODEX_FILTERS,
@@ -359,6 +358,11 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
   const laboratoriyaLvl = buildings?.laboratoriya?.level || 1;
   const arenaLvl = buildings?.arena?.level || 1;
   const sokrovLvl = buildings?.sokrovischnitsa?.level || 1;
+  const goldMineLvl = buildings?.gold_mine?.level || 1;
+  const sawmillLvl = buildings?.sawmill?.level || 1;
+  const quarryLvl = buildings?.quarry?.level || 1;
+  const ironMineLvl = buildings?.iron_mine?.level || 1;
+  const productionRate = (base, level) => Math.round(base * Math.pow(1.35, level - 1));
 
   const castleBonuses = [
     { icon:'⚔️', key:'kazarma', lvl:kazarmaLvl, params:{ dmg:kazarmaLvl*3, hp:kazarmaLvl*5 } },
@@ -366,7 +370,11 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
     { icon:'📜', key:'akademiya', lvl:akademiyaLvl, params:{ xp:akademiyaLvl*6 } },
     { icon:'🧪', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
     { icon:'🏟️', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },
-    { icon:'💰', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ cap:sokrovLvl*500 } },
+    { icon:'💰', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ pct:Math.max(0, sokrovLvl-1)*3 } },
+    { icon:'⛏️', key:'gold_mine', lvl:goldMineLvl, params:{ rate:productionRate(400, goldMineLvl) } },
+    { icon:'🌲', key:'sawmill', lvl:sawmillLvl, params:{ rate:productionRate(250, sawmillLvl) } },
+    { icon:'🪨', key:'quarry', lvl:quarryLvl, params:{ rate:productionRate(200, quarryLvl) } },
+    { icon:'⚙️', key:'iron_mine', lvl:ironMineLvl, params:{ rate:productionRate(150, ironMineLvl) } },
   ];
 
   return (
@@ -380,19 +388,7 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
 
         <div className="profile-rok-avatar-wrap">
           <div className={`profile-rok-avatar-frame${hasFounderFrame ? ' profile-rok-avatar-frame--founder' : ''}`}>
-            {hasArenaCrown && (
-              cosmeticImage('arena_crown') ? (
-                <img
-                  className="profile-cosmetic-crown profile-cosmetic-crown--img"
-                  src={cosmeticImage('arena_crown')}
-                  alt=""
-                  aria-hidden
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                />
-              ) : (
-                <span className="profile-cosmetic-crown" aria-hidden>👑</span>
-              )
-            )}
+            {hasArenaCrown && <img className="profile-cosmetic-crown" src="/images/ui/cosmetics/arena-crown.webp" alt="" aria-hidden />}
             <div className="profile-rok-avatar-inner">
               <img
                 className={`profile-rok-avatar-img hero-bust-crop${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
@@ -402,31 +398,23 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
               />
               <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
             </div>
-            {hasFounderFrame && cosmeticImage('founder_frame') && (
-              <img
-                className="profile-cosmetic-frame"
-                src={cosmeticImage('founder_frame')}
-                alt=""
-                aria-hidden
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
-            )}
             <span className="profile-rok-level-ring">{lordLevel}</span>
+            {hasFounderFrame && <img className="profile-cosmetic-frame" src="/images/ui/cosmetics/exclusive-frame.webp" alt="" aria-hidden />}
           </div>
         </div>
 
         <h2 className="profile-rok-name">{lordNick || t('common.lord')}</h2>
+        {(hasArenaCrown || hasFounderFrame) && (
+          <div className="profile-cosmetic-bonuses">
+            {hasArenaCrown && <span><img src="/images/ui/cosmetics/arena-crown.webp" alt="" /> +3% ATK</span>}
+            {hasFounderFrame && <span><img src="/images/ui/cosmetics/exclusive-frame.webp" alt="" /> +5% DEF</span>}
+          </div>
+        )}
         {(founderBadge || season?.premiumActive || season?.eliteActive) && (
           <div className="profile-cosmetic-badges">
             {founderBadge && <span className="profile-founder-badge">⭐ Founder</span>}
             {season?.premiumActive && <span className="profile-pass-badge">🎫 Premium Pass</span>}
             {season?.eliteActive && <span className="profile-pass-badge profile-pass-badge--elite">💎 Elite Pass</span>}
-          </div>
-        )}
-        {(hasArenaCrown || hasFounderFrame) && (
-          <div className="profile-cosmetic-bonuses">
-            {hasArenaCrown && <span className="profile-cosmetic-bonus">👑 +3% к урону</span>}
-            {hasFounderFrame && <span className="profile-cosmetic-bonus">🖼 +5% к защите</span>}
           </div>
         )}
         <p className="profile-rok-kingdom">{t('profile.kingdom', { id: userId.slice(0, 8) })}</p>

@@ -2,7 +2,8 @@
  * Ежедневные задания и награды за вход.
  */
 
-const S = 10; // ECON_SCALE — множитель мягких валют (золото/дерево/камень); кристаллы не трогаем
+// ECON_SCALE ×10 and an additional ×2 emphasis on active missions/login rewards.
+const S = 20;
 
 const DAILY_REWARDS = [
   { day: 1, gold: 100 * S, wood: 0, stone: 0, crystals: 0 },
@@ -15,13 +16,13 @@ const DAILY_REWARDS = [
 ];
 
 const DAILY_QUEST_DEFS = [
-  { id: 'battles3', icon: '⚔️', title: 'Проведи 3 боя', metric: 'battles', target: 3, reward: { gold: 800 * S, crystals: 18 } },
-  { id: 'pveWin1', icon: '👹', title: 'Победи на этаже монстров', metric: 'pveWins', target: 1, reward: { crystals: 22, gold: 300 * S } },
-  { id: 'summon1', icon: '✨', title: 'Призови героя на Алтаре', metric: 'summons', target: 1, reward: { gold: 500 * S, crystals: 12 } },
-  { id: 'craft1', icon: '⚒️', title: 'Скрафтуй снаряжение', metric: 'crafts', target: 1, reward: { crystals: 15, gold: 350 * S } },
-  { id: 'chest1', icon: '🎁', title: 'Открой сундук', metric: 'chestsOpened', target: 1, reward: { gold: 600 * S, crystals: 10 } },
+  { id: 'battles3', icon: '⚔️', title: 'Проведи 3 боя', metric: 'battles', target: 3, reward: { gold: 800 * S, crystals: 10 } },
+  { id: 'pveWin1', icon: '👹', title: 'Победи на этаже монстров', metric: 'pveWins', target: 1, reward: { crystals: 10, gold: 300 * S } },
+  { id: 'summon1', icon: '✨', title: 'Призови героя на Алтаре', metric: 'summons', target: 1, reward: { gold: 500 * S, crystals: 8 } },
+  { id: 'craft1', icon: '⚒️', title: 'Скрафтуй снаряжение', metric: 'crafts', target: 1, reward: { crystals: 7, gold: 350 * S } },
+  { id: 'chest1', icon: '🎁', title: 'Открой сундук', metric: 'chestsOpened', target: 1, reward: { gold: 600 * S, crystals: 5 } },
   { id: 'collect1', icon: '⛏️', title: 'Собери ресурсы с шахты', metric: 'territoryCollects', target: 1, reward: { gold: 400 * S, wood: 300 * S } },
-  { id: 'levelup2', icon: '📈', title: 'Прокачай героев 2 раза', metric: 'heroLevelUps', target: 2, reward: { gold: 500 * S, crystals: 8 } },
+  { id: 'levelup2', icon: '📈', title: 'Прокачай героев 2 раза', metric: 'heroLevelUps', target: 2, reward: { gold: 500 * S, crystals: 10 } },
 ];
 
 function ensureDailyQuests(user) {
@@ -35,6 +36,9 @@ function ensureDailyQuests(user) {
 function questProgress(user, metric, amount = 1) {
   const dq = ensureDailyQuests(user);
   dq.progress[metric] = (dq.progress[metric] || 0) + amount;
+  // The returning-player chain listens to the same authoritative gameplay metrics.
+  // Lazy require avoids coupling profile migration to this optional system.
+  require('./returning-quests').returningQuestProgress(user, metric, amount);
 }
 
 function publicDailyQuests(user) {
@@ -44,6 +48,7 @@ function publicDailyQuests(user) {
     const claimed = dq.claimed.includes(q.id);
     return {
       id: q.id,
+      metric: q.metric,
       icon: q.icon,
       title: q.title,
       target: q.target,

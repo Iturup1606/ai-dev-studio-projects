@@ -26,7 +26,7 @@ export default function RatingTab({
     { img: TAB_ICONS.heroes, label: 'Героев', value: heroes.length, color: '#b27cff' },
     { img: TAB_ICONS.mines, label: 'Этапов пройдено', value: totalStages, color: '#5aa7e0' },
     { glyph: '👑', label: 'Уровень Лорда', value: lord.level, color: '#e8b94d' },
-    { img: TAB_ICONS.altar, label: 'Легендарных', value: heroes.filter((h) => h.maxStars === 5).length, color: '#c0392b' },
+    { img: TAB_ICONS.altar, label: 'Легендарных', value: heroes.filter((h) => h.rarity === 'legendary' || h.rarity === 'mythic').length, color: '#c0392b' },
   ];
 
   return (

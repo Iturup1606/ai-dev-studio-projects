@@ -38,6 +38,7 @@ import {
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import WalletConnectChip from '../components/WalletConnectChip';
 import TabTitleRow from '../components/TabTitleRow';
+import SeasonFinalePanel from '../components/SeasonFinalePanel';
 import {
   fmt,
   fmtIncPerSec,
@@ -60,7 +61,6 @@ import {
   CASTLE_ROOMS,
   SUMMON_COST,
   SUMMON_PITY_MAX,
-  ALTAR_PORTRAIT,
   STAT_MAX,
   STAT_COLOR,
   HERO_CODEX_FILTERS,
@@ -77,6 +77,8 @@ import {
   squadFromBattleTeam,
   battleTeamFromSquad,
 } from '../app/gameUiShared';
+
+const GUILD_BOSS_ART = '/images/alliance/boss/varkhan-battle.webp';
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
 
@@ -244,7 +246,7 @@ export function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor, rende
           isBoss ? 'tower-floor-boss' : '',
           selectedFloor === floor ? 'tower-floor-selected' : '',
         ].filter(Boolean).join(' ')}
-        disabled={isLocked}
+        disabled={isLocked || isDone}
         onClick={() => onSelectFloor(floor)}
       >
         <span className="monsters-floor-row__left">
@@ -269,7 +271,7 @@ export function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor, rende
     <div className={`monsters-floor-panel${selectedFloor ? ' monsters-floor-panel--fight-open' : ''}`}>
       <div className="battle-floor-banner battle-floor-banner--monsters">
         <span className="battle-floor-banner__icon-wrap">
-          <NavIcon src={TAB_ICONS.tower} alt="" />
+          <img className="dungeon-boss-tab-art" src={GUILD_BOSS_ART} alt="Вархан" />
         </span>
         <div className="battle-floor-banner__body">
           <p className="battle-floor-banner__title">Подземелье · пройдено {passedFloor}</p>
@@ -319,7 +321,7 @@ export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTi
   return (
     <div className={`battle-mode-tabs battle-mode-tabs--scroll${compact ? ' battle-mode-tabs--compact' : ''}`}>
       <button type="button" className={`battle-mode-tab ${battleMode === 'monsters' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('monsters')}>
-        <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.monsters} alt="" /></span>
+        <span className="battle-mode-tab__icon-wrap"><img className="dungeon-boss-tab-art" src={GUILD_BOSS_ART} alt="Вархан" /></span>
         <span className="battle-mode-tab__label">Подземелье</span>
         {!compact && <span className="battle-mode-tab__sub">Эт. {(pveTier || 0) + 1}</span>}
       </button>
@@ -347,8 +349,8 @@ export default function BattleTab({
   wavesResult, opponentName,
   onResetResult, onResetWaves,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy,
-  battleTeam, season, onUserUpdate,
-  mapProgress, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
+  battleTeam, season, seasonFinale, onUserUpdate,
+  mapProgress, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
   battleMode, onBattleModeChange,
@@ -360,8 +362,6 @@ export default function BattleTab({
   const [pvePreview, setPvePreview] = useState(null);
   const [pvePreviewError, setPvePreviewError] = useState('');
   const [pvePreviewRetry, setPvePreviewRetry] = useState(0);
-  const [pvePreviewBusy, setPvePreviewBusy] = useState(false);
-  const pvePreviewRequestRef = useRef(null);
   const [pvpPreview, setPvpPreview] = useState(null);
   const passedFloor = pveTier || 0;
   const maxUnlocked = passedFloor + 1;
@@ -377,48 +377,17 @@ export default function BattleTab({
     setSelectedFloor(floor);
   }, []);
 
-  const requestPvePreview = useCallback(() => {
-    const key = `${userId}:${selectedFloor}`;
-    if (pvePreviewRequestRef.current?.key === key) return pvePreviewRequestRef.current.promise;
-    setPvePreviewBusy(true);
-    const promise = api('/api/battle/pve-preview', { userId, floor: selectedFloor })
-      .then((preview) => {
-        setPvePreview(preview);
-        setPvePreviewError('');
-        return preview;
-      })
-      .catch((error) => {
-        setPvePreview(null);
-        setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
-        throw error;
-      })
-      .finally(() => {
-        setPvePreviewBusy(false);
-        if (pvePreviewRequestRef.current?.key === key) pvePreviewRequestRef.current = null;
-      });
-    pvePreviewRequestRef.current = { key, promise };
-    return promise;
-  }, [userId, selectedFloor]);
-
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
     setPvePreview(null);
     setPvePreviewError('');
-    requestPvePreview().catch(() => {});
-  }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry, requestPvePreview]);
-
-  async function startPveBattle() {
-    if (!selectedFloor || fightBusy) return;
-    let preview = pvePreview;
-    try {
-      if (!preview?.battleId || preview.floor !== selectedFloor) {
-        preview = await requestPvePreview();
-      }
-      await onPve(focusTarget, selectedFloor, preview.battleId);
-    } catch (error) {
-      setPvePreviewError(error?.message || 'Не удалось начать бой. Попробуйте ещё раз.');
-    }
-  }
+    api('/api/battle/pve-preview', { userId, floor: selectedFloor })
+      .then((preview) => setPvePreview(preview))
+      .catch((error) => {
+        setPvePreview(null);
+        setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
+      });
+  }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry]);
 
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
@@ -440,7 +409,7 @@ export default function BattleTab({
 
   const enemyPreview = pvePreview?.enemies || [];
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-  const pveFightDisabled = selected.length === 0 || selectedFloor > maxUnlocked;
+  const pveFightDisabled = selected.length === 0 || selectedFloor !== maxUnlocked || !pvePreview?.battleId;
   const pveFightHint = pveFightDisabled
     ? pveFightDisabledReason({
       selectedCount: selected.length,
@@ -464,6 +433,7 @@ export default function BattleTab({
       <WorldMapTab
         userId={userId}
         mapProgress={mapProgress}
+        mapDailyAttempts={mapDailyAttempts}
         onBattle={onMapBattle}
         mapBattleResult={mapBattleResult}
         mapBattleMeta={mapBattleMeta}
@@ -499,6 +469,8 @@ export default function BattleTab({
   return (
     <div className="tab-content tab-content--arena">
       <TabTitleRow titleImg={TAB_ICONS.battle} title="Арена" helpId="tabs.arena" />
+
+      <SeasonFinalePanel userId={userId} finale={seasonFinale} onUserUpdate={onUserUpdate} />
 
       {!battleResult && !wavesResult ? (
         <>
@@ -571,11 +543,12 @@ export default function BattleTab({
                     <div className="summon-buttons">
                       <GameButton
                         type="button"
+                        data-testid="pve-fight"
                         className="btn btn-gold"
                         disabled={pveFightDisabled}
                         loading={fightBusy}
                         debounceMs={800}
-                        onClick={startPveBattle}
+                        onClick={() => onPve(focusTarget, selectedFloor, pvePreview.battleId)}
                       >
                         {isBossFloor ? '👹 Бой с боссом' : '⚔️ Бой'} — этаж {selectedFloor}
                       </GameButton>
@@ -697,7 +670,7 @@ export default function BattleTab({
 //  КАРТА МИРА
 // ============================================================
 
-export function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBack, battleResult, battleMeta, onResetBattle }) {
+export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempts, onBattle, onBack, battleResult, battleMeta, onResetBattle }) {
   const [selected, setSelected] = useState(null);
   const [stagePreview, setStagePreview] = useState(null);
 
@@ -714,6 +687,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBac
   const enemyPreview = stagePreview?.enemies || [];
 
   const unlocked = progress[world.id] ?? (worldIdx === 0 ? 0 : -1);
+  const completedToday = new Set(mapDailyAttempts?.completed || []);
   // unlocked = индекс последнего ОТКРЫТОГО уровня (-1 = мир закрыт, 0 = только 1й открыт, 9 = все)
 
   const stageLabel = (i) => {
@@ -748,6 +722,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBac
           const isBoss   = i === 9;
           const isActive = i === unlocked;
           const isSel    = selected === i;
+          const isDailyDone = completedToday.has(`${worldIdx}:${i}`);
 
           return (
             <button
@@ -759,12 +734,13 @@ export function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBac
                 isDone   ? 'stage-node-done'   : '',
                 isActive ? 'stage-node-active' : '',
                 isSel    ? 'stage-node-sel'    : '',
+                isDailyDone ? 'stage-node-done-today' : '',
               ].filter(Boolean).join(' ')}
               style={{ left: pos.left, bottom: pos.bottom }}
-              disabled={!isOpen}
+              disabled={!isOpen || isDailyDone}
               onClick={() => setSelected(isSel ? null : i)}
             >
-              {isDone ? '✓' : isBoss ? world.bossIcon : stageLabel(i)}
+              {isDailyDone ? '✓' : isDone ? stageLabel(i) : isBoss ? world.bossIcon : stageLabel(i)}
             </button>
           );
         })}
@@ -780,7 +756,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, onBattle, onBac
             </p>
           </div>
           <div className="stage-card-rewards">
-            <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((80 + worldIdx*80 + selected*40) * ECON_SCALE_UI)}</span>
+            <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((80 + worldIdx*80 + selected*40) * ECON_SCALE_UI * 3)}</span>
             <span className="stage-card-reward"><ResourceIcon type="crystals" size="sm" /> {selected === 9 ? 30 : 5 + worldIdx*3 + selected*2}</span>
             {selected === 9 && <span className="stage-boss-reward">✨ Легендарная награда!</span>}
           </div>
@@ -867,7 +843,7 @@ export function TowerTab({
   }
 
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-  const towerFightDisabled = !selectedHeroes.length || selectedFloor > maxUnlocked;
+  const towerFightDisabled = !selectedHeroes.length || !floorPreview?.battleId;
   const towerFightHint = towerFightDisabled
     ? towerFightDisabledReason({
       selectedCount: selectedHeroes.length,
@@ -929,7 +905,7 @@ export function TowerTab({
                     isBoss ? 'tower-floor-boss' : '',
                     selectedFloor===floor ? 'tower-floor-selected' : '',
                   ].filter(Boolean).join(' ')}
-                  disabled={isLocked}
+                  disabled={isLocked || isDone}
                   onClick={() => openFloor(floor)}
                 >
                   <span className="tower-floor-num">
@@ -1022,7 +998,7 @@ export function TowerTab({
                   disabled={towerFightDisabled || !!fightError}
                   loading={fightBusy}
                   debounceMs={800}
-                  onClick={retryTowerBattle}
+                  onClick={() => onFight(selectedFloor, focusTarget, floorPreview.battleId)}
                 >
                   ⚔️ Сразиться
                 </GameButton>
@@ -1071,7 +1047,7 @@ export function TowerTab({
   );
 }
 
-export function WorldMapTab({ userId, mapProgress, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0 }) {
+export function WorldMapTab({ userId, mapProgress, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0 }) {
   const [openWorld, setOpenWorld] = useState(null);
 
   if (openWorld !== null) {
@@ -1081,6 +1057,7 @@ export function WorldMapTab({ userId, mapProgress, onBattle, mapBattleResult, ma
         worldIdx={openWorld}
         userId={userId}
         progress={mapProgress}
+        mapDailyAttempts={mapDailyAttempts}
         onBattle={onBattle}
         onBack={() => setOpenWorld(null)}
         battleResult={mapBattleResult}
@@ -1138,5 +1115,3 @@ export function WorldMapTab({ userId, mapProgress, onBattle, mapBattleResult, ma
     </div>
   );
 }
-
-

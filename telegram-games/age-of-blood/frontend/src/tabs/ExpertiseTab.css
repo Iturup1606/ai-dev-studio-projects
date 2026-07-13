@@ -103,13 +103,6 @@
   font-size: 22px;
   line-height: 1;
 }
-.expertise-talent-card__icon-img {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  display: block;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-}
 
 .expertise-talent-card__name {
   margin: 0;
@@ -269,8 +262,7 @@
   background: linear-gradient(135deg, rgba(44, 20, 18, .94), rgba(13, 10, 10, .97));
   box-shadow: inset 0 1px rgba(255,255,255,.05), 0 8px 24px rgba(0,0,0,.3);
 }
-.mastery-detail__icon { width: 64px; height: 64px; border-radius: 13px; object-fit: cover; display: grid; place-items: center; font-size: 34px; }
-.mastery-detail__icon img { width: 100%; height: 100%; object-fit: cover; }
+.mastery-detail__icon { width: 64px; height: 64px; border-radius: 13px; object-fit: cover; }
 .mastery-detail__body { min-width: 0; }
 .mastery-detail__title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .mastery-detail__title h2 { margin: 0; color: #f4d584; font: 800 13px/1.2 'Cinzel', serif; }
@@ -335,8 +327,6 @@
   padding: 0;
   overflow: hidden;
   background: #1c1511;
-  color: #ffe49a;
-  font-size: 24px;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(0,0,0,.5);
 }

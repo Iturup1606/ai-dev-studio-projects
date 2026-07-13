@@ -120,7 +120,7 @@ function getStatBonusValue(statKey, level) {
     case 'attackSpeed': return lv * 3;
     case 'critChance': return lv * 1;
     case 'critDamage': return lv * 5;
-    case 'resourceBoost': return lv * 2;
+    case 'resourceBoost': return Math.max(0, lv - 1) * 2;
     default: return 0;
   }
 }

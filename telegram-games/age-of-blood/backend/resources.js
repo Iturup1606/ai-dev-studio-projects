@@ -18,6 +18,7 @@ const RESOURCE_ALIASES = {
   diamond: 'crystals',
   diamonds: 'crystals',
 };
+const { recordEconomyDelta } = require('./economy-telemetry');
 
 function normalizeResourceKey(key) {
   if (!key || typeof key !== 'string') return null;
@@ -78,11 +79,37 @@ function canPayCost(user, cost) {
 
 function payCost(user, cost) {
   normalizeUserResources(user);
+  const spent = {};
   Object.entries(cost).forEach(([rawKey, v]) => {
     const k = normalizeResourceKey(rawKey);
     if (!k) return;
-    user.resources[k] = (user.resources[k] || 0) - v;
+    if (spendResource(user, k, v)) spent[k] = (spent[k] || 0) - v;
   });
+  recordEconomyDelta(user, spent, 'direct_cost');
+}
+
+function spendResource(user, rawKey, amount) {
+  const k = normalizeResourceKey(rawKey);
+  if (!k) return false;
+  normalizeUserResources(user);
+  const n = Math.max(0, Number(amount) || 0);
+  if ((user.resources[k] || 0) < n) return false;
+  if (k === 'crystals') {
+    const paid = Math.max(0, user.purchasedCrystalsBalance || 0);
+    const earned = Math.max(0, (user.resources.crystals || 0) - paid);
+    const paidSpent = Math.max(0, n - earned);
+    user.purchasedCrystalsBalance = Math.max(0, paid - paidSpent);
+  }
+  user.resources[k] -= n;
+  return true;
+}
+
+function grantPurchasedCrystals(user, amount) {
+  normalizeUserResources(user);
+  const n = Math.max(0, Math.floor(Number(amount) || 0));
+  user.resources.crystals += n;
+  user.purchasedCrystalsBalance = Math.max(0, Math.floor(user.purchasedCrystalsBalance || 0)) + n;
+  return n;
 }
 
 function normalizeCostObject(cost) {
@@ -107,5 +134,7 @@ module.exports = {
   unknownResourceTypeError,
   canPayCost,
   payCost,
+  spendResource,
+  grantPurchasedCrystals,
   normalizeCostObject,
 };
