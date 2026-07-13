@@ -825,10 +825,13 @@
   width: 118px;
   height: 144px;
 }
+/* Uniform battle scale: rank, rarity, level, class or mount never change the
+   physical sprite size. All non-boss units share one scale; the boss is the
+   only size exception (see .battle-sprite-img--boss). */
 .battle-unit__sprite-wrap--mounted {
-  width: 96px;
-  height: 118px;
-  transform: scale(0.86);
+  width: 118px;
+  height: 144px;
+  transform: none;
   transform-origin: bottom center;
 }
 .battle-unit__shadow {
@@ -903,7 +906,8 @@
     drop-shadow(0 0 12px rgba(120, 20, 20, 0.12));
 }
 .battle-sprite-img--monster {
-  max-height: 106%;
+  /* Comparable to heroes (hero stance ~128%). */
+  max-height: 118%;
   background: transparent !important;
   filter:
     brightness(0.97)
@@ -913,7 +917,10 @@
     drop-shadow(0 4px 8px rgba(0, 0, 0, 0.38));
 }
 .battle-sprite-img--boss {
-  max-height: 112%;
+  /* Boss noticeably larger — ~25% over heroes, ~36% over normal monsters —
+     while staying bottom-anchored so feet keep the ground line and the top
+     does not clip. */
+  max-height: 160%;
   background: transparent !important;
   filter:
     brightness(1.02)
@@ -938,20 +945,12 @@
   color: #f0c76b;
   font-size: 58px;
 }
-.battle-unit__sprite-wrap--role-tank {
-  transform: scale(1.1);
-  transform-origin: bottom center;
-}
-.battle-unit__sprite-wrap--role-assassin {
-  transform: scale(0.92);
-  transform-origin: bottom center;
-}
-.battle-arena--3d .battle-unit__sprite-wrap--role-tank {
-  transform: scale(1.08);
-  transform-origin: bottom center;
-}
+/* Role no longer changes physical size — uniform hero scale (req: single scale). */
+.battle-unit__sprite-wrap--role-tank,
+.battle-unit__sprite-wrap--role-assassin,
+.battle-arena--3d .battle-unit__sprite-wrap--role-tank,
 .battle-arena--3d .battle-unit__sprite-wrap--role-assassin {
-  transform: scale(0.95);
+  transform: none;
   transform-origin: bottom center;
 }
 .battle-sprite-img--flip {

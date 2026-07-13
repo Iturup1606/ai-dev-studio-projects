@@ -293,9 +293,12 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // чтобы после гибели соседей строй не рвался и атаки шли по оставшимся, а не в пустоту.
   const units = (team || []).slice(0, TEAM_SLOTS);
   const living = units.filter((h) => (hpMap[h.name] ?? h.maxHp) > 0);
-  const startSlot = Math.floor((TEAM_SLOTS - living.length) / 2);
+  // Symmetric formation around the center slot: 1 → center, 2 → both edges,
+  // 3 → full line. Keeps enemies mirrored opposite the three hero slots.
+  const SLOT_LAYOUT = { 0: [], 1: [1], 2: [0, 2], 3: [0, 1, 2] };
+  const targetSlots = SLOT_LAYOUT[living.length] || [0, 1, 2];
   const slotByName = {};
-  living.forEach((h, i) => { slotByName[h.name] = startSlot + i; });
+  living.forEach((h, i) => { slotByName[h.name] = targetSlots[i]; });
 
   return Array.from({ length: TEAM_SLOTS }, (_, renderIndex) => {
     const h = living.find((u) => slotByName[u.name] === renderIndex);
