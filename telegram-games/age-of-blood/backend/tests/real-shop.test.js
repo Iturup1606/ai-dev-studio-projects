@@ -79,7 +79,7 @@ describe('real shop orders', () => {
     const snap = ['REAL_SHOP_ENABLED', 'REAL_SHOP_RPC_URL', 'REAL_SHOP_TREASURY_ADDRESS'].map((k) => [k, process.env[k]]);
     process.env.REAL_SHOP_ENABLED = '1';
     process.env.REAL_SHOP_RPC_URL = 'https://rpc.example.com';
-    process.env.REAL_SHOP_TREASURY_ADDRESS = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A';
+    process.env.REAL_SHOP_TREASURY_ADDRESS = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9Kg2A';
     try {
       const r = createOrder({ userId: 'guest_o', productId: 'diamonds_1000', currency: 'USDC' });
       assert.equal(r.ok, true);
@@ -87,7 +87,7 @@ describe('real shop orders', () => {
       assert.equal(o.provider, 'solana');
       assert.equal(o.currency, 'USDC');
       assert.equal(o.network, 'mainnet-beta');
-      assert.equal(o.treasuryAddress, '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A');
+      assert.equal(o.treasuryAddress, '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9Kg2A');
       assert.equal(o.buyerWallet, null);
       assert.ok(o.seasonId);
       assert.ok(o.expectedAmount);
@@ -219,13 +219,13 @@ describe('real shop treasury & dry run', () => {
   const { validateTreasuryAddress, shortenSolanaAddress } = require('../shop-treasury');
   const { verifyDryRunPayment } = require('../shop-payment-service');
 
-  const TREASURY = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A';
+  const TREASURY = '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9Kg2A';
 
   it('validates official treasury address', () => {
     const v = validateTreasuryAddress(TREASURY);
     assert.equal(v.ok, true);
     assert.equal(v.address, TREASURY);
-    assert.equal(shortenSolanaAddress(TREASURY), '4Xqq...kg2A');
+    assert.equal(shortenSolanaAddress(TREASURY), '4Xqq...Kg2A');
   });
 
   it('dry run is enabled only with REAL_SHOP_DRY_RUN=1', () => {
@@ -274,7 +274,7 @@ describe('real shop treasury & dry run', () => {
     process.env.REAL_SHOP_RPC_URL = 'https://api.mainnet-beta.solana.com';
     process.env.REAL_SHOP_TREASURY_ADDRESS = TREASURY;
     const pub = publicRealShopConfig();
-    assert.equal(pub.treasuryAddressShort, '4Xqq...kg2A');
+    assert.equal(pub.treasuryAddressShort, '4Xqq...Kg2A');
     process.env.REAL_SHOP_TREASURY_ADDRESS = prevTreasury;
     process.env.REAL_SHOP_ENABLED = prevEnabled;
     process.env.REAL_SHOP_RPC_URL = prevRpc;

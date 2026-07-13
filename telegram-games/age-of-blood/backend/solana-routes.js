@@ -69,16 +69,19 @@ function registerSolanaRoutes(app, deps) {
     res.json({ config: publicSolanaConfig() });
   });
 
-  // Safe Mainnet readiness — booleans only, never any secret values.
+  // Safe Mainnet readiness — booleans + short treasury only, never RPC URL / secrets.
   app.get('/api/mainnet/readiness', (_req, res) => {
     const cfg = getSolanaConfig();
     const { checks } = getSolanaProductionReadiness();
     const shop = getRealShopConfig();
     res.json({
-      network: cfg.network,
+      network: shop.network,
       rpcConfigured: checks.rpcConfigured,
       tokenMintConfigured: checks.tokenMintConfigured,
-      treasuryConfigured: checks.treasuryConfigured,
+      // Shop treasury (REAL_SHOP_TREASURY_ADDRESS) is the single source of truth
+      // for USDC/SOL payments — not the BLOOD payout secret key.
+      treasuryConfigured: shop.treasuryValid,
+      treasuryAddressShort: shop.treasuryAddressShort,
       bloodEnabled: cfg.enabled,
       shopDryRun: shop.dryRun,
     });

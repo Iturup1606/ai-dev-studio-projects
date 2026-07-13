@@ -79,6 +79,14 @@ function createOrder({ userId, productId, currency }) {
   if (!cfg.paymentsReady) {
     return { ok: false, error: 'Real shop не настроен на сервере', code: 'REAL_SHOP_DISABLED' };
   }
+  // Guard before creating an order (single source of truth = REAL_SHOP_TREASURY_ADDRESS):
+  // payments only on mainnet-beta, never devnet, and treasury must be a valid pubkey.
+  if (cfg.network !== 'mainnet-beta') {
+    return { ok: false, error: 'Оплата доступна только в сети mainnet-beta', code: 'REAL_SHOP_NETWORK_INVALID' };
+  }
+  if (!cfg.treasuryValid || !cfg.treasuryAddress) {
+    return { ok: false, error: 'Treasury-адрес магазина не настроен', code: 'REAL_SHOP_TREASURY_INVALID' };
+  }
 
   const product = getRealShopProduct(productId);
   if (!product) return { ok: false, error: 'Товар не найден' };
