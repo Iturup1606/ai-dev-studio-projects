@@ -4,7 +4,7 @@ import NavIcon from './NavIcon';
 import { UI_ICON_PATHS } from '../app/gameUiShared';
 import { fmt } from '../utils/gameFormat';
 import { formatShopPrice } from '../utils/solanaPay';
-import { shopItemImage } from '../utils/imageAssets';
+import { shopItemImage, cosmeticImage } from '../utils/imageAssets';
 import RealShopRewardPopover from './RealShopRewardPopover';
 
 function buildContentItems(reward) {
@@ -57,7 +57,7 @@ function buildContentItems(reward) {
 }
 
 function rowIcon(product) {
-  const productImg = shopItemImage(product.productId);
+  const productImg = shopItemImage(product.productId) || cosmeticImage(product.reward?.cosmeticId);
   if (productImg) {
     return (
       <img

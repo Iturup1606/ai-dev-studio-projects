@@ -34,7 +34,7 @@ import {
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META, CRAFT_MATERIALS, MATERIAL_RARITY_META, MATERIAL_CRAFT_RECIPES, BOSS_CHEST_IDS, equipImageSrc, EQUIP_SELL_GOLD } from './utils/backpackItems';
 import { EquipCraftReveal } from './components/EquipCraftReveal';
 import { SHOP_PACKAGES } from './data/shopPackages';
-import { assetUrl, toWebp, uiAsset, buildingAsset, materialAsset, amuletAsset } from './utils/imageAssets';
+import { assetUrl, toWebp, uiAsset, buildingAsset, materialAsset, amuletAsset, catalogAsset } from './utils/imageAssets';
 import { TAB_ICONS } from './constants/tabIcons';
 
 const LEGACY_SQUAD_KEY = 'eradon_squad';
@@ -913,6 +913,15 @@ function DailyLoginModal({ streak, onClaim, onClose, claiming = false }) {
             debounceMs={800}
             onClick={onClaim}
           >
+            {catalogAsset('hub', 'claimRewards') && (
+              <img
+                className="daily-claim-icon"
+                src={catalogAsset('hub', 'claimRewards')}
+                alt=""
+                aria-hidden
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            )}
             Забрать награду за день {streak}
           </GameButton>
         ) : (

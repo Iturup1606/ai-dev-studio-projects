@@ -11,13 +11,12 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { allianceAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 
-/** Alliance tab icon image with emoji fallback. */
-function AllianceTabIcon({ tabKey, emoji }) {
-  const src = allianceAsset('tabs', tabKey);
+/** Alliance art image with emoji fallback. */
+function AllianceImg({ src, emoji, cls }) {
   if (!src) return <>{emoji}</>;
   return (
     <img
-      className="alliance-tab-icon"
+      className={cls}
       src={src}
       alt=""
       aria-hidden
@@ -25,6 +24,19 @@ function AllianceTabIcon({ tabKey, emoji }) {
     />
   );
 }
+
+function AllianceTabIcon({ tabKey, emoji }) {
+  return <AllianceImg src={allianceAsset('tabs', tabKey)} emoji={emoji} cls="alliance-tab-icon" />;
+}
+
+// Backend building/tech ids → visual-catalog keys.
+const ALLIANCE_BUILDING_KEY = {
+  council_hall: 'council', barracks: 'barracks', treasury: 'treasury', academy: 'academy',
+};
+const ALLIANCE_TECH_KEY = {
+  war_drill: 'warDrill', harvest_rite: 'harvestRite', forge_pact: 'forgePact',
+  glory_banner: 'gloryBanner', war_horn: 'warHorn',
+};
 
 const SHIELD_SHAPES = ['kite', 'heater', 'round', 'wing'];
 const EMBLEM_SYMBOLS = ['🐉', '⚔️', '🛡️', '👑', '🔥', '⚡', '💀', '🦅', '🌙', '🗡️', '🐺', '☠️'];
@@ -294,9 +306,24 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
   return (
     <div className="guild-boss-wrap">
       <div className="guild-boss-card">
-        <div className="guild-boss-icon">{boss.icon}</div>
+        {allianceAsset('boss', 'art') ? (
+          <img
+            className="guild-boss-art"
+            src={allianceAsset('boss', 'art')}
+            alt=""
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        ) : (
+          <div className="guild-boss-icon">{boss.icon}</div>
+        )}
         <p className="guild-boss-name">{boss.name}</p>
         <p className="guild-boss-lvl">Босс альянса, уровень {boss.level}</p>
+        <div className="guild-boss-skills" aria-hidden>
+          {[['skillRage', 'Ярость'], ['skillCleave', 'Рассечение'], ['skillChains', 'Цепи'], ['skillHeart', 'Сердце']].map(([k, label]) => {
+            const src = allianceAsset('boss', k);
+            return src ? <img key={k} className="guild-boss-skill" src={src} alt="" title={label} /> : null;
+          })}
+        </div>
         <div className="guild-boss-hp-track">
           <div className="guild-boss-hp-fill" style={{ width: `${hpPct}%` }} />
         </div>
@@ -520,7 +547,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           const lvl = guild.buildings?.[b.id] || 1;
           return (
             <div key={b.id} className="alliance-building-card">
-              <span className="alliance-building-icon">{b.icon}</span>
+              <span className="alliance-building-icon"><AllianceImg src={allianceAsset('buildings', ALLIANCE_BUILDING_KEY[b.id])} emoji={b.icon} cls="alliance-building-icon-img" /></span>
               <p className="alliance-building-name">{b.name}</p>
               <p className="alliance-building-lvl">Ур. {lvl}/{b.maxLevel}</p>
               {canManage && lvl < b.maxLevel && (
@@ -539,7 +566,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           const lvl = guild.tech?.[t.id] || 0;
           return (
             <div key={t.id} className="alliance-tech-row">
-              <span>{t.icon} {t.name}</span>
+              <span><AllianceImg src={allianceAsset('tech', ALLIANCE_TECH_KEY[t.id])} emoji={t.icon} cls="alliance-tech-icon-img" /> {t.name}</span>
               <span>{lvl}/{t.maxLevel}</span>
               {canManage && lvl < t.maxLevel && (
                 <button type="button" className="btn-tiny" disabled={busy} onClick={() => upgradeTech(t.id)}>+</button>
