@@ -65,7 +65,7 @@ function BattleHeroDamageTable({ rows, fmt }) {
       <p className="battle-damage-table__title">Урон отряда</p>
       <div className="battle-damage-table__rows">
         {rows.map((row) => (
-          <div key={row.name} className={`battle-damage-row ${row.isMvp ? 'battle-damage-row--mvp' : ''}`}>
+          <div key={row.combatantId || row.name} className={`battle-damage-row ${row.isMvp ? 'battle-damage-row--mvp' : ''}`}>
             <span className="battle-damage-row__name">
               {row.isMvp && <span className="battle-damage-row__mvp" aria-label="MVP">⭐</span>}
               {row.name}
@@ -106,10 +106,16 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
       </button>
       {open && (
         <div className="battle-combat-report__body">
+          <p
+            className="battle-combat-report__section-title"
+            title="Приблизительная оценка по характеристикам сторон. Не предсказывает исход боя."
+          >
+            Оценка силы (приблизительно)
+          </p>
           <div className="battle-combat-report__power-row">
-            <span>⚔️ {fmt(combatReport.powerA || 0)}</span>
+            <span>⚔️ ~{fmt(combatReport.powerA || 0)}</span>
             <span className="battle-combat-report__vs">vs</span>
-            <span>🛡️ {fmt(combatReport.powerB || 0)}</span>
+            <span>🛡️ ~{fmt(combatReport.powerB || 0)}</span>
           </div>
 
           {powerLayers.length > 0 && (

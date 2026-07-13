@@ -1,0 +1,110 @@
+/** Admin-only player inspection and audited resource grants. */
+
+const { addBloodRubies } = require('./account-talents');
+
+// Keys that map onto user.resources.* (the anti-cheat ledger tracks these).
+const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
+// Full set of grantable / reportable resource keys (heroDust and bloodRubies live at the top level).
+const GRANT_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'bloodRubies', 'summonCards', 'heroDust'];
+
+// Sanity bound for a single admin delta — reject anything larger in magnitude.
+const MAX_DELTA = 10_000_000;
+const HERO_CAP = 60;
+
+function resourceSnapshot(user) {
+  const snap = {};
+  for (const key of RESOURCE_KEYS) {
+    snap[key] = Number(user.resources?.[key] || 0);
+  }
+  snap.bloodRubies = Number(user.bloodRubies || 0);
+  snap.heroDust = Number(user.heroDust || 0);
+  return snap;
+}
+
+function playerReport(user) {
+  const heroes = Array.isArray(user.heroes) ? user.heroes : [];
+  const report = {
+    id: user.id,
+    resources: resourceSnapshot(user),
+    heroesCount: heroes.length,
+    heroes: heroes.slice(0, HERO_CAP).map((hero) => ({
+      id: hero.uid || hero.templateId,
+      name: hero.name,
+      rarity: hero.rarity,
+      level: hero.level,
+      stars: hero.stars,
+    })),
+  };
+  // Include identity/progression fields only when they actually exist on the profile.
+  if (user.lordLevel !== undefined) report.lordLevel = user.lordLevel;
+  else if (user.level !== undefined) report.level = user.level;
+  if (user.createdAt !== undefined) report.createdAt = user.createdAt;
+  if (user.lastUpdate !== undefined) report.lastActive = user.lastUpdate;
+  else if (user.updatedAt !== undefined) report.lastActive = user.updatedAt;
+  if (user.lifetimeCrystalsPurchased !== undefined) {
+    report.purchasedDiamonds = Number(user.lifetimeCrystalsPurchased || 0);
+  }
+  return report;
+}
+
+function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk }) {
+  // Read-only player inspection.
+  app.get('/api/admin/players/:userId', adminAuth, (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+    return res.json(playerReport(user));
+  });
+
+  // Grant / adjust resources through the audited resource ledger.
+  app.post('/api/admin/players/:userId/grant', adminAuth, (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+
+    const body = req.body || {};
+    const resources = body.resources;
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+
+    if (!reason) return res.status(400).json({ error: 'reason обязателен' });
+    if (!resources || typeof resources !== 'object' || Array.isArray(resources)) {
+      return res.status(400).json({ error: 'resources обязателен' });
+    }
+
+    const deltas = {};
+    for (const key of GRANT_KEYS) {
+      if (!(key in resources)) continue; // ignore keys not provided
+      const value = Number(resources[key]);
+      if (!Number.isFinite(value)) {
+        return res.status(400).json({ error: `Некорректное значение для ${key}` });
+      }
+      if (Math.abs(value) > MAX_DELTA) {
+        return res.status(400).json({ error: `Значение ${key} превышает допустимый предел` });
+      }
+      deltas[key] = value;
+    }
+    // Unknown keys are silently ignored; require at least one recognized delta.
+    if (Object.keys(deltas).length === 0) {
+      return res.status(400).json({ error: 'Не указано ни одного допустимого ресурса' });
+    }
+
+    // bloodRubies is NOT tracked by the resource ledger — it lives at the top
+    // level and is mutated via addBloodRubies. Split it out so the grant actually
+    // applies, while still routing the ledger-tracked keys through applyResourceChange.
+    const { bloodRubies, ...ledgerDeltas } = deltas;
+    if (Object.keys(ledgerDeltas).length > 0) {
+      ac.applyResourceChange(user, ledgerDeltas, {
+        actionType: 'admin_grant',
+        requestId: ac.makeRequestId(),
+        meta: { adminReason: reason },
+      });
+    }
+    if (typeof bloodRubies === 'number' && bloodRubies !== 0) {
+      addBloodRubies(user, bloodRubies, `admin_grant:${reason}`);
+      user.bloodRubies = Math.max(0, Number(user.bloodRubies) || 0);
+    }
+    saveDataToDisk();
+
+    return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas });
+  });
+}
+
+module.exports = { registerAdminPlayerRoutes, playerReport, resourceSnapshot };

@@ -145,7 +145,9 @@ const {
   effectiveLordAvatarId,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = require('./anti-cheat');
+const { rateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
+const { registerAdminPlayerRoutes } = require('./admin-players');
 const {
   ensureMailbox,
   publicMailSummary,
@@ -283,13 +285,40 @@ initMonitoring();
 const corsOrigins = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim())
   : null;
-app.use(cors(corsOrigins ? { origin: corsOrigins, credentials: true } : undefined));
+let corsOptions;
+if (corsOrigins) {
+  corsOptions = { origin: corsOrigins, credentials: true };
+} else if (process.env.NODE_ENV === 'production') {
+  // Production must not reflect arbitrary origins — require an explicit CORS_ORIGINS allowlist.
+  corsOptions = { origin: false };
+} else {
+  corsOptions = undefined;
+}
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '256kb' }));
 app.use(persistMiddleware);
 
 // Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
 app.use((req, res, next) => {
   ensureDataLoaded().then(() => next()).catch(next);
+});
+
+// ── Central IDOR guard: any :userId path param must match the authenticated caller ──
+// Admin/debug/dev routes authenticate via ADMIN_API_KEY (not a user session) and run
+// their own adminAuth, so they are exempt here to avoid false 403s.
+app.param('userId', (req, res, next, userId) => {
+  const path = req.path || req.url?.split('?')[0] || '';
+  if (path.startsWith('/api/admin/')
+    || path.startsWith('/api/debug/')
+    || path.startsWith('/api/dev/')) {
+    return next();
+  }
+  const authed = req.authenticatedUserId;
+  if (authed && String(userId) === String(authed)) return next();
+  return res.status(403).json({
+    error: 'Доступ запрещён',
+    code: 'FORBIDDEN_USER_MISMATCH',
+  });
 });
 
 // Статика: иконки снаряжения и прочие /images/* (из public или из собранного dist)
@@ -1040,6 +1069,7 @@ async function preloadUserMiddleware(req, res, next) {
   if (path === '/api/mainnet/readiness') return next();
   if (path === '/api/equipment/catalog') return next();
   if (path.startsWith('/api/admin/')) return next();
+  if (path.startsWith('/api/debug/') || path.startsWith('/api/dev/')) return next();
 
   const uid = req.authenticatedUserId
     || req.body?.userId
@@ -1632,6 +1662,7 @@ function touchDailyLogin(user) {
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 registerAdminEconomyRoutes(app, { users, adminAuth });
+registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk });
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
@@ -1640,6 +1671,8 @@ registerAdminMailRoutes(app, {
   currentSeason: currentGameSeason,
 });
 app.use(authMiddleware);
+// Rate limiting runs AFTER auth so it keys strictly on req.authenticatedUserId.
+app.use(rateLimitMiddleware());
 app.use(preloadUserMiddleware);
 registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk });
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
@@ -2058,7 +2091,13 @@ app.post('/api/init', async (req, res) => {
 
   if (isGuestUserId(userId)) {
     ensureGuestSecret(user);
-    if (req.body.deviceId) user.guestDeviceId = String(req.body.deviceId).trim();
+    // Bind the device on first use only — never silently rebind an already-bound
+    // guest. Combined with verifyGuestInitAccess (which requires the guest secret,
+    // or device proof for unmigrated legacy ids), this prevents an arbitrary client
+    // from squatting/hijacking an existing guest id.
+    if (req.body.deviceId && !user.guestDeviceId) {
+      user.guestDeviceId = String(req.body.deviceId).trim();
+    }
     sessionToken = signSession(userId);
   } else if (!sessionToken) {
     sessionToken = signSession(userId);

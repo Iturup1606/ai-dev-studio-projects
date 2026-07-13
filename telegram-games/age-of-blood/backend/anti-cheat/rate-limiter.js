@@ -126,9 +126,20 @@ async function checkRateLimitRedis(userId, path, ip, limits = DEFAULT_LIMITS) {
 function rateLimitMiddleware(limits = DEFAULT_LIMITS) {
   return async (req, res, next) => {
     const path = req.path || req.url?.split('?')[0] || '';
-    if (!limits[path]) return next();
+    const rule = limits[path];
+    if (!rule) return next();
 
-    const userId = req.authenticatedUserId || req.body?.userId || req.query?.userId;
+    // Key strictly on the authenticated user id — never client-supplied body/query
+    // userId (which could be spoofed to spread abuse across buckets). Requests with
+    // no resolved authenticated user are rejected rather than passed through.
+    const userId = req.authenticatedUserId;
+    if (!userId) {
+      return res.status(429).json({
+        error: 'Слишком много запросов — подождите',
+        code: 'RATE_LIMITED',
+        retryAfterMs: rule.windowMs,
+      });
+    }
     const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || '';
 
     const result = await checkRateLimitRedis(userId, path, ip, limits);

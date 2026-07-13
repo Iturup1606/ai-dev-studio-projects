@@ -16,10 +16,19 @@ function getRealShopConfig() {
   const usdcDecimals = parseInt(process.env.REAL_SHOP_USDC_DECIMALS || '6', 10);
   const solEnabled = process.env.REAL_SHOP_SOL_ENABLED !== '0';
   const usdcEnabled = process.env.REAL_SHOP_USDC_ENABLED !== '0';
-  const dryRun = process.env.REAL_SHOP_DRY_RUN === '1';
   const orderTtlMs = parseInt(process.env.REAL_SHOP_ORDER_TTL_MS || String(30 * 60 * 1000), 10);
 
   const paymentsReady = enabled && !!rpcUrl && treasuryCheck.ok && (solEnabled || usdcEnabled);
+
+  // A real-money shop must NEVER run in dry-run on a live money-taking
+  // deployment: in production the free payment-verification path is force
+  // disabled here. The per-request confirm handler additionally refuses
+  // dry-run whenever the network is 'mainnet-beta', so free fulfillment is
+  // impossible on a mainnet money server even outside NODE_ENV=production.
+  let dryRun = process.env.REAL_SHOP_DRY_RUN === '1';
+  if (process.env.NODE_ENV === 'production') {
+    dryRun = false;
+  }
 
   return {
     enabled,
@@ -46,7 +55,6 @@ function publicRealShopConfig() {
   return {
     enabled: cfg.enabled,
     paymentsReady: cfg.paymentsReady,
-    dryRun: cfg.dryRun,
     network: cfg.network,
     treasuryAddress: cfg.paymentsReady ? cfg.treasuryAddress : null,
     treasuryAddressShort: cfg.treasuryAddressShort,

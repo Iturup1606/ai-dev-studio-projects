@@ -292,13 +292,16 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // «Смыкание рядов»: живые юниты занимают компактные, центрированные слоты,
   // чтобы после гибели соседей строй не рвался и атаки шли по оставшимся, а не в пустоту.
   const units = (team || []).slice(0, TEAM_SLOTS);
-  const living = units.filter((h) => (hpMap[h.name] ?? h.maxHp) > 0);
+  // Per-unit state (HP, damage floats, FX) is keyed by the unique combatantId so
+  // two same-named units on a side never collide. Fall back to name for older logs.
+  const keyOf = (h) => h.combatantId || h.name;
+  const living = units.filter((h) => (hpMap[keyOf(h)] ?? h.maxHp) > 0);
   const startSlot = Math.floor((TEAM_SLOTS - living.length) / 2);
-  const slotByName = {};
-  living.forEach((h, i) => { slotByName[h.name] = startSlot + i; });
+  const slotByKey = {};
+  living.forEach((h, i) => { slotByKey[keyOf(h)] = startSlot + i; });
 
   return Array.from({ length: TEAM_SLOTS }, (_, renderIndex) => {
-    const h = living.find((u) => slotByName[u.name] === renderIndex);
+    const h = living.find((u) => slotByKey[keyOf(u)] === renderIndex);
     if (!h) {
       return (
         <div
@@ -309,7 +312,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
       );
     }
     const slotIndex = renderIndex;
-    const curHp = hpMap[h.name] ?? h.maxHp;
+    const unitKey = keyOf(h);
+    const curHp = hpMap[unitKey] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
@@ -317,8 +321,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, h.name));
     return (
       <BattleUnit
-        key={h.name}
-        unitKey={`${side}-${h.name}`}
+        key={unitKey}
+        unitKey={`${side}-${unitKey}`}
         name={h.name}
         hp={curHp}
         maxHp={h.maxHp}
@@ -327,26 +331,26 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         slotIndex={slotIndex}
         side={side}
         isDead={curHp <= 0}
-        isAttacking={ctx.active?.side === side && ctx.active.name === h.name}
-        attackKind={ctx.active?.side === side && ctx.active.name === h.name ? ctx.active.kind : null}
-        isHit={ctx.hit?.side === side && ctx.hit.name === h.name}
-        isHealing={ctx.healing?.side === side && ctx.healing.name === h.name}
-        damages={ctx.damagesFor(side, h.name)}
+        isAttacking={ctx.active?.side === side && ctx.active.id === unitKey}
+        attackKind={ctx.active?.side === side && ctx.active.id === unitKey ? ctx.active.kind : null}
+        isHit={ctx.hit?.side === side && ctx.hit.id === unitKey}
+        isHealing={ctx.healing?.side === side && ctx.healing.id === unitKey}
+        damages={ctx.damagesFor(side, unitKey)}
         flipSprite={unitFlipForSide(side, img)}
         roleScale={roleScale}
         isBossUnit={!!h.isBoss}
-        groundFx={ctx.groundFxFor(side, h.name)}
-        groundCrack={ctx.groundCrackFor(side, h.name)}
-        impactFx={ctx.impactFxFor(side, h.name)}
-        impactSlam={ctx.impactSlamFor(side, h.name)}
-        impactTier={ctx.impactTierFor(side, h.name)}
-        impactBoss={ctx.impactBossFor(side, h.name)}
-        attackPhase={ctx.attackPhaseFor(side, h.name)}
+        groundFx={ctx.groundFxFor(side, unitKey)}
+        groundCrack={ctx.groundCrackFor(side, unitKey)}
+        impactFx={ctx.impactFxFor(side, unitKey)}
+        impactSlam={ctx.impactSlamFor(side, unitKey)}
+        impactTier={ctx.impactTierFor(side, unitKey)}
+        impactBoss={ctx.impactBossFor(side, unitKey)}
+        attackPhase={ctx.attackPhaseFor(side, unitKey)}
         hitMaterial={hitMaterial}
-        showSlash={ctx.slashFor(side, h.name)}
-        isApproaching={ctx.approachFor(side, h.name)}
+        showSlash={ctx.slashFor(side, unitKey)}
+        isApproaching={ctx.approachFor(side, unitKey)}
         statuses={ctx.statusesFor(side, h.name)}
-        hpPulse={!!ctx.hpPulseFor?.(side, h.name)}
+        hpPulse={!!ctx.hpPulseFor?.(side, unitKey)}
         isMounted={isMountedHero(h, heroesCatalog)}
       />
     );
@@ -410,8 +414,8 @@ export default function BattleScene({
     return 'high';
   });
   const [ultimateSceneClass, setUltimateSceneClass] = useState(null);
-  const [attackPhase, setAttackPhase] = useState({ side: null, name: null, phase: null });
-  const [approachMotion, setApproachMotion] = useState({ side: null, name: null });
+  const [attackPhase, setAttackPhase] = useState({ side: null, id: null, phase: null });
+  const [approachMotion, setApproachMotion] = useState({ side: null, id: null });
   const [bossCameraSide, setBossCameraSide] = useState(null);
   const [hpPulseKeys, setHpPulseKeys] = useState({});
   const [ultimateGlow, setUltimateGlow] = useState(false);
@@ -496,8 +500,8 @@ export default function BattleScene({
     clearScheduled();
     const initA = {};
     const initB = {};
-    battleResult.teamAResult.forEach((h) => { initA[h.name] = h.maxHp; });
-    battleResult.teamBResult.forEach((h) => { initB[h.name] = h.maxHp; });
+    battleResult.teamAResult.forEach((h) => { initA[h.combatantId || h.name] = h.maxHp; });
+    battleResult.teamBResult.forEach((h) => { initB[h.combatantId || h.name] = h.maxHp; });
     setHpA(initA);
     setHpB(initB);
     setAnimIndex(0);
@@ -521,8 +525,8 @@ export default function BattleScene({
     setHitStop(false);
     setComboFx(null);
     setUltimateSceneClass(null);
-    setAttackPhase({ side: null, name: null, phase: null });
-    setApproachMotion({ side: null, name: null });
+    setAttackPhase({ side: null, id: null, phase: null });
+    setApproachMotion({ side: null, id: null });
     setBossCameraSide(null);
     setUltimateGlow(false);
     setHpPulseKeys({});
@@ -771,7 +775,11 @@ export default function BattleScene({
         || (battleResult.teamAResult.some((h) => h.name === entry.attacker) ? 'A' : 'B');
       const attackerIsA = attackerSide === 'A';
       const targetSide = entry.targetSide || (attackerIsA ? 'B' : 'A');
-      const targetKey = `${targetSide}-${entry.target}`;
+      // Per-unit state keys use the unique combatantId (falls back to name for
+      // older logs) so same-named units on a side never collide.
+      const attackerId = entry.attackerId || entry.attacker;
+      const targetId = entry.targetId || entry.target;
+      const targetKey = `${targetSide}-${targetId}`;
 
       if (entry.round) {
         setCurrentRound(entry.round);
@@ -789,9 +797,9 @@ export default function BattleScene({
       }
 
       if (targetSide === 'B') {
-        setHpB((prev) => ({ ...prev, [entry.target]: entry.targetHpLeft }));
+        setHpB((prev) => ({ ...prev, [targetId]: entry.targetHpLeft }));
       } else {
-        setHpA((prev) => ({ ...prev, [entry.target]: entry.targetHpLeft }));
+        setHpA((prev) => ({ ...prev, [targetId]: entry.targetHpLeft }));
       }
 
       const offensive = isOffensiveEntry(entry);
@@ -822,14 +830,15 @@ export default function BattleScene({
 
       if (offensive) {
         const atkKind = entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack');
-        setActive({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, kind: atkKind });
-        setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'windup' });
-        setApproachMotion(isMeleeBasic ? { side: attackerIsA ? 'A' : 'B', name: entry.attacker } : { side: null, name: null });
-        schedule(() => setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'strike' }), 90 / playbackSpeed);
-        schedule(() => setAttackPhase({ side: attackerIsA ? 'A' : 'B', name: entry.attacker, phase: 'recover' }), 190 / playbackSpeed);
-        schedule(() => setAttackPhase({ side: null, name: null, phase: null }), 320 / playbackSpeed);
-        if (isMeleeBasic) schedule(() => setApproachMotion({ side: null, name: null }), 640 / playbackSpeed);
-        setHit({ side: targetSide, name: entry.target });
+        const atkSide = attackerIsA ? 'A' : 'B';
+        setActive({ side: atkSide, id: attackerId, name: entry.attacker, kind: atkKind });
+        setAttackPhase({ side: atkSide, id: attackerId, phase: 'windup' });
+        setApproachMotion(isMeleeBasic ? { side: atkSide, id: attackerId } : { side: null, id: null });
+        schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'strike' }), 90 / playbackSpeed);
+        schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'recover' }), 190 / playbackSpeed);
+        schedule(() => setAttackPhase({ side: null, id: null, phase: null }), 320 / playbackSpeed);
+        if (isMeleeBasic) schedule(() => setApproachMotion({ side: null, id: null }), 640 / playbackSpeed);
+        setHit({ side: targetSide, id: targetId, name: entry.target });
         setHealing(null);
         const prevCombo = comboRef.current;
         const sameChain = prevCombo.target === targetKey && prevCombo.round === (entry.round || 0);
@@ -840,9 +849,9 @@ export default function BattleScene({
           schedule(() => setComboFx(null), 700 / playbackSpeed);
         }
       } else if (entry.kind === 'heal') {
-        setActive({ side: targetSide, name: entry.target, kind: 'heal' });
+        setActive({ side: targetSide, id: targetId, name: entry.target, kind: 'heal' });
         setHit(null);
-        setHealing({ side: targetSide, name: entry.target });
+        setHealing({ side: targetSide, id: targetId, name: entry.target });
       } else {
         setActive(null);
         setHit(null);
@@ -1136,13 +1145,13 @@ export default function BattleScene({
     return !!hpPulseKeys[`${side}-${name}`];
   }
 
-  function approachFor(side, name) {
-    return approachMotion.side === side && approachMotion.name === name;
+  function approachFor(side, key) {
+    return approachMotion.side === side && approachMotion.id === key;
   }
 
-  function attackPhaseFor(side, name) {
+  function attackPhaseFor(side, key) {
     if (!attackPhase?.phase) return null;
-    return attackPhase.side === side && attackPhase.name === name ? attackPhase.phase : null;
+    return attackPhase.side === side && attackPhase.id === key ? attackPhase.phase : null;
   }
 
   const overlay = (
@@ -1150,17 +1159,20 @@ export default function BattleScene({
       {opponentName && <p className="battle-result__opponent">Соперник: {opponentName}</p>}
 
       {battleResult.powerA !== undefined && playbackDone && (
-        <div className="power-vs-row">
+        <div
+          className="power-vs-row"
+          title="Приблизительная оценка по характеристикам. Не предсказывает исход боя — победа зависит от навыков, синергии и хода сражения."
+        >
           <div className="power-vs-side">
-            <span className="power-vs-label">Твоя сила</span>
-            <span className="power-vs-val power-vs-val-a">⚡ {fmt(battleResult.powerA)}</span>
+            <span className="power-vs-label">Твоя сила (оценка)</span>
+            <span className="power-vs-val power-vs-val-a">⚡ ~{fmt(battleResult.powerA)}</span>
           </div>
           <span className="power-vs-mid">
             {battleResult.powerA > battleResult.powerB ? '🔺' : battleResult.powerA < battleResult.powerB ? '🔻' : '➖'}
           </span>
           <div className="power-vs-side">
-            <span className="power-vs-label">Сила врага</span>
-            <span className="power-vs-val power-vs-val-b">⚡ {fmt(battleResult.powerB)}</span>
+            <span className="power-vs-label">Сила врага (оценка)</span>
+            <span className="power-vs-val power-vs-val-b">⚡ ~{fmt(battleResult.powerB)}</span>
           </div>
         </div>
       )}
@@ -1183,8 +1195,8 @@ export default function BattleScene({
             onClick={() => {
               const finalA = {};
               const finalB = {};
-              battleResult.teamAResult.forEach((h) => { finalA[h.name] = h.hpLeft; });
-              battleResult.teamBResult.forEach((h) => { finalB[h.name] = h.hpLeft; });
+              battleResult.teamAResult.forEach((h) => { finalA[h.combatantId || h.name] = h.hpLeft; });
+              battleResult.teamBResult.forEach((h) => { finalB[h.combatantId || h.name] = h.hpLeft; });
               clearScheduled();
               setHpA(finalA);
               setHpB(finalB);

@@ -160,13 +160,25 @@ function hasActiveStatus(fighter, types, currentRound) {
 function applyStatusToTarget(target, statusType, duration, currentRound, power = 1) {
   if (!statusType || duration <= 0) return;
   const normalizedDuration = Math.max(1, Math.round(duration));
+  const clampedPower = Math.max(0.5, Math.min(2.5, power || 1));
+  const newExpires = currentRound + normalizedDuration;
   if (!target.statuses) target.statuses = [];
-  target.statuses = target.statuses.filter((s) => s.type !== statusType);
+  const existing = target.statuses.find((s) => s.type === statusType);
+  if (existing) {
+    // Re-applying the same status keeps the STRONGER value: never downgrade an
+    // active status by overwriting it with a weaker/shorter fresh application.
+    existing.power = Math.max(existing.power || 1, clampedPower);
+    existing.expiresRound = Math.max(existing.expiresRound || 0, newExpires);
+    if (CC_SKIP_TURN.has(statusType)) {
+      existing.remainingSkips = Math.max(existing.remainingSkips || 0, normalizedDuration);
+    }
+    return;
+  }
   target.statuses.push({
     type: statusType,
-    expiresRound: currentRound + normalizedDuration,
+    expiresRound: newExpires,
     remainingSkips: CC_SKIP_TURN.has(statusType) ? normalizedDuration : undefined,
-    power: Math.max(0.5, Math.min(2.5, power || 1)),
+    power: clampedPower,
   });
 }
 

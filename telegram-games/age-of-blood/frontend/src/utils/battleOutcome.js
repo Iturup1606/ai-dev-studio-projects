@@ -26,13 +26,20 @@ export function computeBattleStats(battleResult) {
   }
 
   const log = battleResult.log || [];
-  const allyNames = new Set((battleResult.teamAResult || []).map((h) => h.name));
   const rounds = log.reduce((max, e) => Math.max(max, e.round || 0), 0);
+
+  // Attribute damage to the ally side by the authoritative `attackerSide` field.
+  // Fall back to matching by ally NAME only for older logs that lack side info
+  // (a name Set is ambiguous in mirror/bot fights, hence it's a last resort).
+  const allyNames = new Set((battleResult.teamAResult || []).map((h) => h.name));
+  const isAllyAttacker = (e) => (
+    e.attackerSide ? e.attackerSide === 'A' : allyNames.has(e.attacker)
+  );
 
   let damageDealt = 0;
   let crits = 0;
   for (const e of log) {
-    if (!allyNames.has(e.attacker)) continue;
+    if (!isAllyAttacker(e)) continue;
     if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip') continue;
     if ((e.damage || 0) > 0) damageDealt += e.damage;
     if (e.kind === 'crit') crits += 1;
@@ -61,9 +68,14 @@ export function computeHeroDamageStats(battleResult) {
   if (!battleResult?.log?.length) return [];
 
   const allies = battleResult.teamAResult || [];
-  const byName = Object.fromEntries(allies.map((h) => [h.name, {
+  // Key each row by the unit's unique combatantId so two allies that share a
+  // name (mirror matches, bot enemies) keep separate rows. Fall back to name
+  // for older results that predate combatantId.
+  const keyOf = (h) => h.combatantId || h.name;
+  const rowsByKey = Object.fromEntries(allies.map((h) => [keyOf(h), {
     name: h.name,
     templateId: h.templateId,
+    combatantId: h.combatantId || null,
     damage: 0,
     crits: 0,
     hits: 0,
@@ -71,16 +83,33 @@ export function computeHeroDamageStats(battleResult) {
     maxHp: h.maxHp ?? 1,
   }]));
 
+  // Name → row key, but only for unambiguous (unique) names, used as a fallback
+  // when a log entry carries no attackerId (older logs).
+  const nameCounts = {};
+  allies.forEach((h) => { nameCounts[h.name] = (nameCounts[h.name] || 0) + 1; });
+  const nameToKey = new Map();
+  allies.forEach((h) => { if (nameCounts[h.name] === 1) nameToKey.set(h.name, keyOf(h)); });
+
+  const resolveKey = (e) => {
+    if (e.attackerId && rowsByKey[e.attackerId]) return e.attackerId;
+    if (nameToKey.has(e.attacker)) return nameToKey.get(e.attacker);
+    return null;
+  };
+
   for (const e of battleResult.log) {
-    if (!byName[e.attacker]) continue;
+    // With side info present, only count team A attackers; older logs rely on
+    // the name-based key resolution below.
+    if (e.attackerSide && e.attackerSide !== 'A') continue;
+    const key = resolveKey(e);
+    if (!key) continue;
     if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip') continue;
     if ((e.damage || 0) <= 0) continue;
-    byName[e.attacker].damage += e.damage;
-    byName[e.attacker].hits += 1;
-    if (e.kind === 'crit') byName[e.attacker].crits += 1;
+    rowsByKey[key].damage += e.damage;
+    rowsByKey[key].hits += 1;
+    if (e.kind === 'crit') rowsByKey[key].crits += 1;
   }
 
-  const rows = Object.values(byName).sort((a, b) => b.damage - a.damage);
+  const rows = Object.values(rowsByKey).sort((a, b) => b.damage - a.damage);
   if (rows.length && rows[0].damage > 0) rows[0].isMvp = true;
   return rows;
 }
