@@ -553,7 +553,7 @@
       "heroId": "blackwood_crossbowman",
       "name": "Blackwood Crossbowman",
       "portrait": "/images/heroes/blackwood_crossbowman.webp",
-      "battleSide": "/images/heroes/battle-stance/blackwood_crossbowman_v2.webp",
+      "battleSide": "/images/heroes/battle-stance/blackwood_crossbowman_v3.webp",
       "class": "лучник",
       "rarity": "uncommon",
       "stats": {
@@ -640,7 +640,7 @@
       "heroId": "blood_candle_sister",
       "name": "Blood Candle Sister",
       "portrait": "/images/heroes/blood_candle_sister.webp",
-      "battleSide": "/images/heroes/battle-stance/blood_candle_sister_v2.webp",
+      "battleSide": "/images/heroes/battle-stance/blood_candle_sister_v3.webp",
       "class": "универсал",
       "rarity": "uncommon",
       "stats": {
@@ -826,7 +826,7 @@
       "heroId": "alley_bloodknife",
       "name": "Alley Bloodknife",
       "portrait": "/images/heroes/alley_bloodknife.webp",
-      "battleSide": "/images/heroes/battle-stance/alley_bloodknife_v2.webp",
+      "battleSide": "/images/heroes/battle-stance/alley_bloodknife_v3.webp",
       "class": "ассасин",
       "rarity": "uncommon",
       "stats": {
@@ -912,7 +912,7 @@
       "heroId": "red_anvil_veteran",
       "name": "Red Anvil Veteran",
       "portrait": "/images/heroes/red_anvil_veteran.webp",
-      "battleSide": "/images/heroes/battle-stance/red_anvil_veteran_v2.webp",
+      "battleSide": "/images/heroes/battle-stance/red_anvil_veteran_v3.webp",
       "class": "атакер",
       "rarity": "uncommon",
       "stats": {
