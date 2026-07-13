@@ -13,7 +13,7 @@ const QUEST_DESTINATIONS = {
   summons: ['castle', 'altar'],
   crafts: ['forge', null],
   chestsOpened: ['chest', null],
-  territoryCollects: ['territory', null],
+  territoryCollects: ['mines', null],
   heroLevelUps: ['heroes', null],
 };
 

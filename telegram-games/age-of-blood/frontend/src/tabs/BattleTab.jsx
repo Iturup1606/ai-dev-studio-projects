@@ -379,21 +379,26 @@ export default function BattleTab({
 
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
+    let ignore = false;
     setPvePreview(null);
     setPvePreviewError('');
     api('/api/battle/pve-preview', { userId, floor: selectedFloor })
-      .then((preview) => setPvePreview(preview))
+      .then((preview) => { if (!ignore) setPvePreview(preview); })
       .catch((error) => {
+        if (ignore) return;
         setPvePreview(null);
         setPvePreviewError(error?.message || 'Не удалось загрузить противника.');
       });
+    return () => { ignore = true; };
   }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry]);
 
   useEffect(() => {
     if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
+    let ignore = false;
     api(`/api/battle/pvp-preview/${userId}`)
-      .then(setPvpPreview)
-      .catch(() => setPvpPreview(null));
+      .then((preview) => { if (!ignore) setPvpPreview(preview); })
+      .catch(() => { if (!ignore) setPvpPreview(null); });
+    return () => { ignore = true; };
   }, [userId, battleResult, wavesResult, battleMode]);
 
   const handleBackToArena = useCallback(() => {
@@ -679,9 +684,11 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
       setStagePreview(null);
       return;
     }
+    let ignore = false;
     api('/api/battle/pve-preview', { userId, worldIdx, stageIdx: selected })
-      .then(setStagePreview)
-      .catch(() => setStagePreview(null));
+      .then((preview) => { if (!ignore) setStagePreview(preview); })
+      .catch(() => { if (!ignore) setStagePreview(null); });
+    return () => { ignore = true; };
   }, [userId, worldIdx, selected, battleResult]);
 
   const enemyPreview = stagePreview?.enemies || [];
@@ -819,14 +826,17 @@ export function TowerTab({
       setFloorPreviewError('');
       return;
     }
+    let ignore = false;
     setFloorPreview(null);
     setFloorPreviewError('');
     api('/api/battle/pve-preview', { userId, floor: selectedFloor, mode: 'tower' })
-      .then((preview) => setFloorPreview(preview))
+      .then((preview) => { if (!ignore) setFloorPreview(preview); })
       .catch((error) => {
+        if (ignore) return;
         setFloorPreview(null);
         setFloorPreviewError(error?.message || 'Не удалось загрузить этаж.');
       });
+    return () => { ignore = true; };
   }, [userId, selectedFloor, towerResult, floorPreviewRetry]);
 
   const enemyPreview = floorPreview?.enemies || [];

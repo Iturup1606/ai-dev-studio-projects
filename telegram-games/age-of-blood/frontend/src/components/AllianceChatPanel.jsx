@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../utils/api.js';
 import { normalizeAppError } from '../utils/gameFormat';
 
@@ -7,11 +7,13 @@ export default function AllianceChatPanel({ userId }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
 
   const load = useCallback(async () => {
     try {
       const data = await api(`/api/alliance/chat/${userId}`);
-      setMessages(data.messages || []);
+      if (mountedRef.current) setMessages(data.messages || []);
     } catch { /* ignore */ }
   }, [userId]);
 
@@ -27,13 +29,14 @@ export default function AllianceChatPanel({ userId }) {
     setError('');
     try {
       const data = await api('/api/alliance/chat/send', { userId, text: text.trim() });
+      if (!mountedRef.current) return;
       setMessages(data.messages || []);
       setText('');
       api('/api/analytics/event', { event: 'alliance_chat_send' }).catch(() => {});
     } catch (e) {
-      setError(normalizeAppError(e));
+      if (mountedRef.current) setError(normalizeAppError(e));
     }
-    setBusy(false);
+    if (mountedRef.current) setBusy(false);
   }
 
   return (

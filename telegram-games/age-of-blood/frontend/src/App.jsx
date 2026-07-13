@@ -34,7 +34,6 @@ import {
 } from './constants/appChrome';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META, CRAFT_MATERIALS, MATERIAL_RARITY_META, MATERIAL_CRAFT_RECIPES, BOSS_CHEST_IDS, equipImageSrc, EQUIP_SELL_GOLD } from './utils/backpackItems';
 import { EquipCraftReveal } from './components/EquipCraftReveal';
-import { SHOP_PACKAGES } from './data/shopPackages';
 import { assetUrl, toWebp, uiAsset, buildingAsset, materialAsset, amuletAsset } from './utils/imageAssets';
 import { TAB_ICONS } from './constants/tabIcons';
 import AdminEconomyPanel from './components/AdminEconomyPanel';
@@ -180,7 +179,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.1.5';
+const APP_VERSION = '1.1.6';
 
 function TabLoadingFallback() {
   return <div className="tab-content"><p className="empty-text">Загрузка…</p></div>;
@@ -223,12 +222,6 @@ const SCENE_META = {
   backpack: { variant: 'ember', count: 10 },
   chest:   { variant: 'mote',  count: 12 },
 };
-// Фоны экрана Rewards — положи картинки в public/images/rewards-bg/
-const REWARDS_BACKGROUNDS = [
-  '/images/rewards-bg/hall.jpg',
-  '/images/rewards-bg/throne.jpg',
-];
-
 const CHEST_ICON_PATHS = {
   wood: uiAsset('/images/ui/chest/chest-wood.png'),
   iron: uiAsset('/images/ui/chest/chest-iron.png'),
@@ -316,14 +309,6 @@ function territoryBonusMultClient(user) {
   const excavationTier = user.research?.excavation || 0;
   return collectMult * (1 + excavationTier * 0.07);
 }
-const TUTORIAL_STEPS = [
-  { title: 'Призови героя', hint: 'Нажми «Призвать» на Алтаре — так ты получишь нового бойца.', target: 'summon' },
-  { title: 'Собери отряд', hint: 'На арене выбери героя в первый слот отряда.', target: 'squad-slot' },
-  { title: 'Сразись с монстрами', hint: 'Начни бой на текущем этаже подземелья.', target: 'pve-fight' },
-  { title: 'Прокачай героя', hint: 'Повысь уровень любого героя во вкладке «Герои».', target: 'hero-levelup' },
-  { title: 'Забери награду', hint: 'Выполни задание и нажми «Забрать».', target: 'quest-claim' },
-];
-
 const LOADING_PHRASES = [
   'Пробуждаем древних героев…',
   'Куём мечи в горниле войны…',
@@ -348,15 +333,15 @@ const LORE_LINES = [
   'Твой путь начинается здесь.',
 ];
 
-// Значения совпадают с бэкендом DAILY_REWARDS (daily-quests.js, золото/дерево/камень уже ×ECON_SCALE).
+// Значения совпадают с бэкендом DAILY_REWARDS (daily-quests.js, S=20): золото/дерево/камень масштабированы ×20, кристаллы — как есть.
 const DAILY_REWARDS_UI = [
-  { day: 1, iconType: 'gold', reward: { gold: 1000 } },
-  { day: 2, iconType: 'wood', reward: { gold: 1500, wood: 1000 } },
-  { day: 3, iconType: 'crystals', reward: { gold: 2000, stone: 1000, crystals: 1 } },
-  { day: 4, iconType: 'stone', reward: { gold: 2500, wood: 1500, stone: 1000 } },
-  { day: 5, iconType: 'crystals', reward: { gold: 3000, crystals: 2 } },
-  { day: 6, iconType: 'crystals', reward: { gold: 4000, wood: 2000, stone: 1500, crystals: 2 } },
-  { day: 7, crown: true, reward: { gold: 6000, wood: 3000, stone: 2500, crystals: 6 } },
+  { day: 1, iconType: 'gold', reward: { gold: 2000 } },
+  { day: 2, iconType: 'wood', reward: { gold: 3000, wood: 2000 } },
+  { day: 3, iconType: 'crystals', reward: { gold: 4000, stone: 2000, crystals: 1 } },
+  { day: 4, iconType: 'stone', reward: { gold: 5000, wood: 3000, stone: 2000 } },
+  { day: 5, iconType: 'crystals', reward: { gold: 6000, crystals: 2 } },
+  { day: 6, iconType: 'crystals', reward: { gold: 8000, wood: 4000, stone: 3000, crystals: 2 } },
+  { day: 7, crown: true, reward: { gold: 12000, wood: 6000, stone: 5000, crystals: 6 } },
 ];
 
 const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
@@ -683,7 +668,6 @@ function BottomNav({ active, onChange, onSoon, lordLevel = 1, hidden = false }) 
           data-testid={`nav-${tab.key}`}
           onClick={() => {
             if (locked) onSoon(`${t(`nav.${tab.key}`)} откроется на ${tab.unlockLordLevel} уровне Лорда`);
-            else if (tab.soon) onSoon(t(`nav.${tab.key}`));
             else onChange(tab.key);
           }}
           aria-current={active === tab.key ? 'page' : undefined}
@@ -835,7 +819,8 @@ function IntroScreen({ onEnter }) {
   // Когда бар дошёл до 100 — вызываем onEnter
   useEffect(() => {
     if (loadPct >= 100 && phase === 'loading') {
-      setTimeout(() => { setPhase('done'); onEnter(nick.trim(), gender); }, 400);
+      const doneTimer = setTimeout(() => { setPhase('done'); onEnter(nick.trim(), gender); }, 400);
+      return () => clearTimeout(doneTimer);
     }
   }, [loadPct, phase, nick, onEnter]);
 
@@ -3226,7 +3211,7 @@ function GameApp() {
   if (!user) {
     return (
       <div className="loading-screen">
-        <img className="loading-screen__bg" src="/images/ui/loading-background.webp" alt="" onError={(e) => { e.target.onerror = null; e.target.src = '/images/ui/loading-background.jpg'; }} />
+        <img className="loading-screen__bg" src="/images/ui/loading-background.webp" alt="" />
         <div className="loading-screen__panel">
           <div className="ls-sword">⚔️</div>
           <p className="ls-text">Загружаем замок, {lordNick || 'воин'}…</p>
@@ -3426,8 +3411,8 @@ function GameApp() {
 
   const equipBonus = calcEquipBonus(equipped);
   const equipSpecials = calcEquipSpecials(equipped);
-  const power = user.power ?? user.heroes.reduce(
-    (sum, h) => sum + h.stats.str + h.stats.int + h.stats.sta + h.stats.agi + h.stats.acc,
+  const power = user.power ?? (user.heroes || []).reduce(
+    (sum, h) => sum + (h.stats?.str || 0) + (h.stats?.int || 0) + (h.stats?.sta || 0) + (h.stats?.agi || 0) + (h.stats?.acc || 0),
     0
   );
   const powerBreakdown = user.powerBreakdown;

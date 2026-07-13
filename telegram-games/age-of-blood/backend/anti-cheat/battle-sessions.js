@@ -57,8 +57,9 @@ async function kvDel(key) {
 async function kvConsume(key, consumedTtlMs) {
   const redis = getRedis();
   if (!redis) return null;
-  const result = await redis.eval(
-    `local raw = redis.call('GET', KEYS[1])
+  try {
+    const result = await redis.eval(
+      `local raw = redis.call('GET', KEYS[1])
      if not raw then return {0, 'missing'} end
      local session = cjson.decode(raw)
      if session.consumed then return {0, 'consumed'} end
@@ -72,13 +73,19 @@ async function kvConsume(key, consumedTtlMs) {
      local encoded = cjson.encode(session)
      redis.call('SET', KEYS[1], encoded, 'EX', ARGV[2])
      return {1, encoded}`,
-    [key],
-    [String(Date.now()), String(Math.ceil(consumedTtlMs / 1000))],
-  );
-  const ok = Array.isArray(result) && Number(result[0]) === 1;
-  if (!ok) return { ok: false, reason: Array.isArray(result) ? String(result[1]) : 'missing' };
-  const payload = result[1];
-  return { ok: true, session: typeof payload === 'string' ? JSON.parse(payload) : payload };
+      [key],
+      [String(Date.now()), String(Math.ceil(consumedTtlMs / 1000))],
+    );
+    const ok = Array.isArray(result) && Number(result[0]) === 1;
+    if (!ok) return { ok: false, reason: Array.isArray(result) ? String(result[1]) : 'missing' };
+    const payload = result[1];
+    return { ok: true, session: typeof payload === 'string' ? JSON.parse(payload) : payload };
+  } catch (e) {
+    // Атомарный путь недоступен (KV/скрипт/parse) — пусть вызывающий
+    // откатится на неатомарную проверку сессии, а не 500.
+    console.error('⚠️  kvConsume:', e.message);
+    return null;
+  }
 }
 
 function makeBattleId() {

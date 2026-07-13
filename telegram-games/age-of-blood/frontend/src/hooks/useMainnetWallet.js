@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { connectWallet, detectWalletProviders, WALLET_PROVIDERS, shortenAddress } from '../utils/solanaWallet';
 
 /**
@@ -11,6 +11,8 @@ export function useMainnetWallet() {
   const [providerId, setProviderId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
 
   useEffect(() => {
     setProviders(detectWalletProviders());
@@ -43,12 +45,13 @@ export function useMainnetWallet() {
     setError('');
     try {
       const { providerId: pid, publicKey } = await connectWallet(id);
+      if (!mountedRef.current) return;
       setWalletAddress(publicKey);
       setProviderId(pid);
     } catch (e) {
-      setError(e.message || 'Не удалось подключить кошелёк');
+      if (mountedRef.current) setError(e.message || 'Не удалось подключить кошелёк');
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }, []);
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { fmt } from '../utils/gameFormat';
@@ -8,6 +8,8 @@ export default function SeasonFinalePanel({ userId, finale, onUserUpdate }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   if (!finale?.available) return null;
   const hpPct = finale.maxHp > 0 ? Math.max(0, Math.round(finale.hp / finale.maxHp * 100)) : 0;
 
@@ -16,12 +18,13 @@ export default function SeasonFinalePanel({ userId, finale, onUserUpdate }) {
     setBusy(true); setError('');
     try {
       const data = await api('/api/season/finale/attack', { userId });
+      if (!mountedRef.current) return;
       setResult(data);
       onUserUpdate?.(data.user);
     } catch (requestError) {
-      setError(requestError.message);
+      if (mountedRef.current) setError(requestError.message);
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 

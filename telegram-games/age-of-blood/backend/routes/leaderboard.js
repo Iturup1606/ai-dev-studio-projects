@@ -20,24 +20,37 @@ function registerLeaderboardRoutes(app, deps) {
     ac,
     publicState,
     saveDataToDisk,
+    storage,
   } = deps;
 
-  app.get('/api/leaderboard', (req, res) => {
+  // На KV in-memory `users` содержит только игроков текущего serverless-инстанса.
+  // Собираем полную карту из KV-индекса и накрываем свежими in-memory копиями.
+  async function allUsers() {
+    try {
+      const all = storage ? await storage.loadAllUsers() : null;
+      if (all) return { ...all, ...users };
+    } catch (e) {
+      console.error('⚠️  loadAllUsers leaderboard:', e.message);
+    }
+    return users;
+  }
+
+  app.get('/api/leaderboard', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildPowerLeaderboard(users, heroPower, limit);
+    const leaderboard = buildPowerLeaderboard(await allUsers(), heroPower, limit);
     res.json({ leaderboard, mode: 'power' });
   });
 
-  app.get('/api/leaderboard/floors', (req, res) => {
+  app.get('/api/leaderboard/floors', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildFloorLeaderboard(users, limit);
+    const leaderboard = buildFloorLeaderboard(await allUsers(), limit);
     res.json({ leaderboard, mode: 'floors' });
   });
 
-  app.get('/api/leaderboard/guilds', (req, res) => {
+  app.get('/api/leaderboard/guilds', async (req, res) => {
     const limit = Math.min(50, Math.max(10, parseInt(req.query.limit, 10) || 30));
     const guilds = getGuilds();
-    const leaderboard = buildGuildLeaderboard(guilds, users, heroPower, limit);
+    const leaderboard = buildGuildLeaderboard(guilds, await allUsers(), heroPower, limit);
     res.json({ leaderboard, mode: 'guilds' });
   });
 

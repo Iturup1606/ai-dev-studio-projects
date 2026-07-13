@@ -1008,7 +1008,6 @@ async function findUser(userId, { fresh = false } = {}) {
       if (fresh) {
         users[userId] = fresh;
         migratePlayerProfile(users[userId]);
-        console.log(`[storage] loadUser ok user=${userId} mode=${storage.getStorageMode()}`);
         return users[userId];
       }
     } catch (e) {
@@ -1028,7 +1027,6 @@ async function findUser(userId, { fresh = false } = {}) {
     if (fresh) {
       users[userId] = fresh;
       migratePlayerProfile(users[userId]);
-      console.log(`[storage] loadUser ok user=${userId} mode=file-reload`);
       return users[userId];
     }
   } catch (e) {
@@ -1292,7 +1290,7 @@ function applyPassiveIncome(user) {
   normalizeUserResources(user);
   const now = Date.now();
   const sec = (now - user.lastUpdate) / 1000;
-  if (sec <= 0) return;
+  if (!Number.isFinite(sec) || sec <= 0) return;
   const beforePassive = {
     gold: user.resources.gold || 0,
     wood: user.resources.wood || 0,
@@ -1790,7 +1788,7 @@ function avgBattleTeamLevel(user) {
 function mapHeroForPublic(h, user, { lite = false } = {}) {
   ensureHeroStatLevels(h);
   const computedStats = statsAtLevel(h, user);
-  const maxHp = heroMaxHp(h, user.buildings.kazarma.level, user);
+  const maxHp = heroMaxHp(h, user.buildings.kazarma?.level || 1, user);
   const hp = resolveHeroCurrentHp(h, maxHp);
   const role = String(h.role || inferRole(computedStats) || '').toLowerCase();
   const magePrimary = role === 'mage' || role === 'support'
@@ -2102,8 +2100,6 @@ app.post('/api/init', async (req, res) => {
   } else if (!sessionToken) {
     sessionToken = signSession(userId);
   }
-
-  console.log(`[init] ${isNewUser ? 'new' : 'existing'} user=${userId} storage=${storage.getStorageMode()} heroes=${user.heroes?.length || 0}`);
 
   // ── Офлайн-доход: сколько ресурсов накопилось, пока игрока не было ──
   const beforeGold = user.resources.gold, beforeWood = user.resources.wood;
@@ -2697,7 +2693,7 @@ app.post('/api/hero/stats/upgrade', (req, res) => {
     hero: {
       ...hero,
       stats: statsAtLevel(hero),
-      maxHp: heroMaxHp(hero, user.buildings.kazarma.level),
+      maxHp: heroMaxHp(hero, user.buildings.kazarma?.level || 1),
       statLevels: { ...hero.statLevels },
       statUpgrades: publicStatLevels(hero),
     },
@@ -3696,6 +3692,7 @@ app.post('/api/guild/leave', (req, res) => {
     delete guilds[guild.id];
   }
 
+  saveDataToDisk();
   res.json({ ok: true });
 });
 
@@ -3837,9 +3834,17 @@ app.get('/api/pvp/season/:userId', (req, res) => {
   });
 });
 
-app.get('/api/pvp/leaderboard', (req, res) => {
+app.get('/api/pvp/leaderboard', async (req, res) => {
   const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-  const leaderboard = buildPvpLeaderboard(users, heroPower, limit);
+  // На KV собираем всех игроков из индекса, накрывая свежими in-memory копиями.
+  let pool = users;
+  try {
+    const all = await storage.loadAllUsers();
+    if (all) pool = { ...all, ...users };
+  } catch (e) {
+    console.error('⚠️  loadAllUsers pvp leaderboard:', e.message);
+  }
+  const leaderboard = buildPvpLeaderboard(pool, heroPower, limit);
   res.json({ leaderboard, season: currentSeasonInfo() });
 });
 
@@ -4022,6 +4027,7 @@ registerLeaderboardRoutes(app, {
   ac,
   publicState,
   saveDataToDisk,
+  storage,
 });
 
 // ============================================================
@@ -4913,6 +4919,7 @@ app.post('/api/hero/star-up', (req, res) => {
 
   user.heroDust -= cost;
   hero.stars += 1;
+  saveDataToDisk(user.id);
   res.json({ user: publicState(user) });
 });
 
@@ -4942,6 +4949,7 @@ app.post('/api/backpack/expand', (req, res) => {
   if (getResourceAmount(user, 'crystals') < cost) return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
   user.resources.crystals -= cost;
   user.backpackSlots = (user.backpackSlots || 40) + 10;
+  saveDataToDisk(user.id);
   res.json({ cost, user: publicState(user) });
 });
 
@@ -4962,6 +4970,7 @@ app.post('/api/hero/fuse', (req, res) => {
 
   backpackRemoveItem(user, 'card', hero.templateId, need);
   hero.stars += 1;
+  saveDataToDisk(user.id);
   res.json({ user: publicState(user), cardsUsed: need });
 });
 
@@ -4983,6 +4992,7 @@ app.post('/api/backpack/destroy', (req, res) => {
   const dustPer = dustPerCard(template);
   const dustGained = n * dustPer;
   user.heroDust = (user.heroDust || 0) + dustGained;
+  saveDataToDisk(user.id);
   res.json({ dustGained, user: publicState(user) });
 });
 
@@ -5060,6 +5070,30 @@ app.use('/api', (req, res) => {
     error: 'API route not found',
     path: req.originalUrl || req.url,
   });
+});
+
+// ── Глобальный обработчик ошибок: любая необработанная ошибка в хендлере
+//    (в т.ч. проброшенная через next(err)) возвращает JSON, а не падает. ──
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error('❌  Необработанная ошибка запроса:', err?.stack || err?.message || err);
+  if (res.headersSent) return;
+  if (err?.code === 'STORAGE_CONFLICT') {
+    return res.status(503).json({ error: 'Save conflict. Please retry the action.', code: 'STORAGE_CONFLICT' });
+  }
+  if (err?.code === 'STORAGE_LOAD_FAILED' || err?.message === 'STORAGE_LOAD_FAILED') {
+    return res.status(503).json({ error: 'Storage temporarily unavailable. Please retry.', code: 'STORAGE_UNAVAILABLE' });
+  }
+  res.status(500).json({ error: 'Internal server error', code: 'INTERNAL_ERROR' });
+});
+
+// ── Не даём одному отклонённому промису/исключению уронить процесс (в т.ч.
+//    serverless-функцию). Логируем и продолжаем работать. ──
+process.on('unhandledRejection', (reason) => {
+  console.error('❌  unhandledRejection:', reason?.stack || reason?.message || reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('❌  uncaughtException:', err?.stack || err?.message || err);
 });
 
 const PORT = process.env.PORT || 3001;

@@ -68,6 +68,19 @@ function registerBattleRoutes(app, deps) {
   const WAVES_SCALE_PER_WAVE = 0.15;
   const TOWER_BOSS_EVERY = 10;
 
+  // Оборачивает async-хендлер боя: любая необработанная ошибка (KV/хранилище)
+  // превращается в 503, а не в 500/падение процесса.
+  const guardAsync = (handler) => async (req, res, next) => {
+    try {
+      await handler(req, res, next);
+    } catch (e) {
+      console.error('⚠️  battle route error:', e?.message || e);
+      if (!res.headersSent) {
+        res.status(503).json({ error: 'Хранилище временно недоступно. Повторите попытку.', code: 'STORAGE_UNAVAILABLE' });
+      }
+    }
+  };
+
   function finalizeBattleConsumables(user, { won = false, isBoss = false, bossTier = 'normal' } = {}) {
     if (won && consumeCraftBuffBattle) consumeCraftBuffBattle(user);
     if (!won || !isBoss || !addMaterial || !rollBeastLeatherFromBoss) return null;
@@ -208,7 +221,7 @@ function registerBattleRoutes(app, deps) {
     });
   });
 
-  app.post('/api/battle/pve', async (req, res) => {
+  app.post('/api/battle/pve', guardAsync(async (req, res) => {
     const { userId, focusTargetName, battleId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -366,9 +379,9 @@ function registerBattleRoutes(app, deps) {
       teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: false }),
       user: publicState(user),
     });
-  });
+  }));
 
-  app.post('/api/battle/pvp', async (req, res) => {
+  app.post('/api/battle/pvp', guardAsync(async (req, res) => {
     const { userId, focusTargetName, pvpSessionId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -506,9 +519,9 @@ function registerBattleRoutes(app, deps) {
       teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: true }),
       user: publicState(user),
     });
-  });
+  }));
 
-  app.post('/api/tower/fight', async (req, res) => {
+  app.post('/api/tower/fight', guardAsync(async (req, res) => {
     const { userId, floor, focusTargetName, battleId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -631,7 +644,7 @@ function registerBattleRoutes(app, deps) {
       teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: false }),
       user: publicState(user),
     });
-  });
+  }));
 
   app.post('/api/battle/waves-preview', async (req, res) => {
     const { userId } = req.body;
@@ -652,7 +665,7 @@ function registerBattleRoutes(app, deps) {
     });
   });
 
-  app.post('/api/battle/waves', async (req, res) => {
+  app.post('/api/battle/waves', guardAsync(async (req, res) => {
     const { userId, battleId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -726,7 +739,7 @@ function registerBattleRoutes(app, deps) {
     finalizeBattleConsumables(user, { won: wavesWon > 0 });
     saveDataToDisk(userId);
     res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
-  });
+  }));
 }
 
 module.exports = { registerBattleRoutes };

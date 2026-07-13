@@ -189,7 +189,7 @@ function BattleUnit({
     return <div className={`${slotClass} battle-unit-slot--empty`} aria-hidden data-slot={slotIndex} />;
   }
 
-  const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+  const pct = Math.max(0, Math.min(100, maxHp ? (hp / maxHp) * 100 : 0));
 
   return (
     <div className={slotClass} data-combatant={name}>
@@ -1198,6 +1198,14 @@ export default function BattleScene({
               battleResult.teamAResult.forEach((h) => { finalA[h.combatantId || h.name] = h.hpLeft; });
               battleResult.teamBResult.forEach((h) => { finalB[h.combatantId || h.name] = h.hpLeft; });
               clearScheduled();
+              setProjectile(null);
+              setGroundFxMap({});
+              setImpactFxMap({});
+              setSlashMap({});
+              setRainFx(null);
+              setLineFx(null);
+              setBurst2dFx(null);
+              setTelegraphFx(null);
               setHpA(finalA);
               setHpB(finalB);
               setIsPaused(false);

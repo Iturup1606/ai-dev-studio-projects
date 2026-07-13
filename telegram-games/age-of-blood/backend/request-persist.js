@@ -9,6 +9,20 @@ function persistMiddleware(req, res, next) {
   req._saveQueue = [];
   req._saveFinalizers = [];
   requestStore.run({ req, userId: null }, () => {
+    // Финализаторы (напр. снятие per-user блокировки) должны выполниться ровно
+    // один раз — по пути res.json ИЛИ когда ответ завершился/оборвался, даже
+    // если хендлер бросил исключение до res.json (иначе блокировка течёт до TTL).
+    let finalizersRun = false;
+    const runFinalizers = () => {
+      if (finalizersRun) return Promise.resolve();
+      finalizersRun = true;
+      return Promise.allSettled(req._saveFinalizers.map((finalize) => finalize()));
+    };
+    if (typeof res.on === 'function') {
+      res.on('finish', runFinalizers);
+      res.on('close', runFinalizers);
+    }
+
     const origJson = res.json.bind(res);
     res.json = function jsonWithPersist(body) {
       let responseBody = body;
@@ -24,7 +38,7 @@ function persistMiddleware(req, res, next) {
           console.error('Save failed before response:', error.message);
           responseBody = { error: 'Progress could not be saved. Please retry the action.', code: 'PERSISTENCE_FAILED' };
         })
-        .then(() => Promise.allSettled(req._saveFinalizers.map((finalize) => finalize())))
+        .then(() => runFinalizers())
         .then(() => {
           if (responseStatus && !res.headersSent) res.status(responseStatus);
           return origJson(responseBody);
