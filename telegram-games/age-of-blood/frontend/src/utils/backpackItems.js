@@ -48,10 +48,10 @@ export const EQUIP_SPECIAL_LABELS = {
 };
 
 export const CHEST_META = {
-  wood: { name: 'Деревянный сундук', icon: '🪵' },
-  stone: { name: 'Каменный сундук', icon: '🪨' },
-  gold: { name: 'Золотой сундук', icon: '🪙' },
-  iron: { name: 'Железный сундук', icon: '⚙️' },
+  wood: { name: 'Деревянный сундук', icon: '🪵', img: uiAsset('/images/ui/chest/chest-wood.webp') },
+  stone: { name: 'Каменный сундук', icon: '🪨', img: uiAsset('/images/ui/chest/chest-wood.webp') },
+  gold: { name: 'Золотой сундук', icon: '🪙', img: uiAsset('/images/ui/chest/chest-gold.webp') },
+  iron: { name: 'Железный сундук', icon: '⚙️', img: uiAsset('/images/ui/chest/chest-iron.webp') },
   crystal: { name: 'Хрустальный сундук', icon: '💎' },
   hero: { name: 'Сундук героя', icon: '🎴' },
   boss_common_chest: { name: 'Обычный сундук босса', icon: '📦', rarity: 'common', img: uiAsset('/images/ui/chest/boss_common_chest.webp') },
