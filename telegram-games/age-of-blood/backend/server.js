@@ -1009,6 +1009,7 @@ async function preloadUserMiddleware(req, res, next) {
   if (!path.startsWith('/api/')) return next();
   if (path === '/api/health' || path === '/health') return next();
   if (path.startsWith('/api/solana/config') || path.startsWith('/api/solana/health')) return next();
+  if (path === '/api/mainnet/readiness') return next();
   if (path === '/api/equipment/catalog') return next();
   if (path.startsWith('/api/admin/')) return next();
 

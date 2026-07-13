@@ -14,7 +14,8 @@ const {
   getTreasuryKeypair,
   uiToRawAmount,
 } = require('./solana-service');
-const { getSolanaConfig } = require('./solana-config');
+const { getSolanaConfig, getSolanaProductionReadiness } = require('./solana-config');
+const { getRealShopConfig } = require('./shop-config');
 const {
   ensureSolanaUser,
   evaluateClaimEligibility,
@@ -66,6 +67,21 @@ function registerSolanaRoutes(app, deps) {
 
   app.get('/api/solana/config', (_req, res) => {
     res.json({ config: publicSolanaConfig() });
+  });
+
+  // Safe Mainnet readiness — booleans only, never any secret values.
+  app.get('/api/mainnet/readiness', (_req, res) => {
+    const cfg = getSolanaConfig();
+    const { checks } = getSolanaProductionReadiness();
+    const shop = getRealShopConfig();
+    res.json({
+      network: cfg.network,
+      rpcConfigured: checks.rpcConfigured,
+      tokenMintConfigured: checks.tokenMintConfigured,
+      treasuryConfigured: checks.treasuryConfigured,
+      bloodEnabled: cfg.enabled,
+      shopDryRun: shop.dryRun,
+    });
   });
 
   app.get('/api/solana/health', async (_req, res) => {

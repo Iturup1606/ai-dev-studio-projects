@@ -18,6 +18,9 @@ function getSolanaConfig() {
 
   // No public fallback — RPC must be supplied explicitly.
   const rpcUrl = (process.env.SOLANA_RPC_URL || '').trim();
+  // Defensive guard: on Mainnet a devnet/testnet RPC is never acceptable, so a
+  // leftover devnet URL cannot silently "enable" BLOOD against devnet resources.
+  const rpcIsDevnet = /devnet|testnet/i.test(rpcUrl);
 
   const tokenMint = (process.env.SOLANA_TOKEN_MINT || '').trim();
   const tokenDecimals = parseInt(process.env.SOLANA_TOKEN_DECIMALS || '9', 10);
@@ -26,8 +29,9 @@ function getSolanaConfig() {
   const tokenName = (process.env.SOLANA_TOKEN_NAME || 'Age of Blood').trim();
   const maxClaimUi = parseFloat(process.env.SOLANA_MAX_CLAIM_AMOUNT || '100');
 
-  // BLOOD Web3 is only considered configured on Mainnet with an explicit RPC and mint.
-  const configured = isMainnet && !!rpcUrl && !!tokenMint;
+  // BLOOD Web3 is only configured on Mainnet with an explicit, non-devnet RPC and a mint.
+  const rpcReady = !!rpcUrl && !rpcIsDevnet;
+  const configured = isMainnet && rpcReady && !!tokenMint;
   const enabled = configured;
   const payoutsEnabled = enabled && !!treasurySecret;
 
@@ -35,12 +39,15 @@ function getSolanaConfig() {
   let unavailableReason = null;
   if (!isMainnet) unavailableReason = 'network_not_mainnet';
   else if (!rpcUrl) unavailableReason = 'rpc_missing';
+  else if (rpcIsDevnet) unavailableReason = 'rpc_not_mainnet';
   else if (!tokenMint) unavailableReason = 'mint_missing';
 
   return {
     network,
     isMainnet,
     rpcUrl,
+    rpcIsDevnet,
+    rpcReady,
     tokenMint,
     tokenDecimals: Number.isFinite(tokenDecimals) ? tokenDecimals : 9,
     treasurySecret,
@@ -59,7 +66,7 @@ function getSolanaProductionReadiness() {
   const cfg = getSolanaConfig();
   const checks = {
     networkMainnet: cfg.isMainnet,
-    rpcConfigured: !!cfg.rpcUrl,
+    rpcConfigured: cfg.rpcReady,
     tokenMintConfigured: !!cfg.tokenMint,
     treasuryConfigured: !!cfg.treasurySecret,
     payoutsEnabled: cfg.payoutsEnabled,

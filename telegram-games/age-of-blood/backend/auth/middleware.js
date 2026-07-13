@@ -17,6 +17,7 @@ const PUBLIC_API_PATHS = new Set([
   '/api/game-config',
   '/api/solana/config',
   '/api/solana/health',
+  '/api/mainnet/readiness',
   '/api/equipment/catalog',
   '/api/real-shop/catalog',
   '/api/leaderboard',
