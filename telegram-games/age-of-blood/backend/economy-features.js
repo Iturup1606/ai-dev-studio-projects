@@ -7,7 +7,13 @@ const {
   MATERIALS_BY_RARITY,
   MATERIAL_CRAFT_RECIPES,
 } = require('./craft-config');
-const { treasuryWeekKey, donateTreasuryPoints, ensureCastleTreasury, ECON_SCALE } = require('./economy');
+const {
+  treasuryWeekKey,
+  donateTreasuryPoints,
+  ensureCastleTreasury,
+  ECON_SCALE,
+  resourceProductionIncome,
+} = require('./economy');
 
 const RESOURCE_MATERIAL_CONVERTERS = {
   wood: { materialId: 'wood_mat', resourceCost: 90 * ECON_SCALE, materialGain: 5, feePct: 0.10 },
@@ -36,11 +42,12 @@ const MATERIAL_SELL_GOLD = Object.fromEntries(
 const MATERIAL_SELL_RATIO = 0.4;
 
 const REFORGE_COMMON_COST = 5;
+const REFORGE_EPIC_COST = 8;
 const DUST_EXCHANGE_COST = 1800;
 const DUST_EXCHANGE_REWARD = { gold: 3500 * ECON_SCALE, crystals: 25, summonCards: 1 };
-const CASTLE_INVEST_GOLD = 4000 * ECON_SCALE;
+const CASTLE_INVEST_GOLD = 500;
 const CASTLE_INVEST_DURATION_MS = 24 * 60 * 60 * 1000;
-const CASTLE_INVEST_INCOME_BONUS = 0.0125;
+const CASTLE_INVEST_INCOME_BONUS = 0.10;
 const TREASURY_OVERFLOW_RATE = 0.55;
 
 const REFERRAL_MILESTONES = [
@@ -180,12 +187,11 @@ function tryAutoTreasuryOverflow(user, caps, income, sec) {
   const donated = { wood: 0, stone: 0, points: 0 };
   const tryRes = (key, cap) => {
     const cur = user.resources[key] || 0;
-    if (cur < cap) return;
-    const overflow = income[key] * sec;
+    const overflow = Math.max(0, cur - cap);
     if (overflow <= 0) return;
     const donateAmt = Math.floor(overflow * TREASURY_OVERFLOW_RATE);
-    if (donateAmt < 50) return;
-    user.resources[key] = Math.max(0, cur - donateAmt);
+    user.resources[key] = cap;
+    if (donateAmt < 1) return;
     const pts = donateTreasuryPoints(key, donateAmt);
     user.castleTreasury.points += pts;
     donated[key] = donateAmt;
@@ -217,17 +223,42 @@ function dustExchange(user) {
   return { ok: true, reward: { ...DUST_EXCHANGE_REWARD } };
 }
 
+function castleInvestmentCost(user) {
+  const dailyGold = (resourceProductionIncome(user?.buildings || {}).gold || 0) * 86400;
+  return Math.max(CASTLE_INVEST_GOLD, Math.min(40000, Math.round((dailyGold * 0.08) / 100) * 100));
+}
+
+function reforgeRareToEpic(user, materialId, targetMaterialId, times = 1) {
+  const n = Math.max(1, Math.floor(times));
+  const totalCost = REFORGE_EPIC_COST * n;
+  if (!MATERIALS_BY_RARITY.rare.includes(materialId)) {
+    return { ok: false, error: 'Для перековки нужен редкий материал' };
+  }
+  if (!MATERIALS_BY_RARITY.epic.includes(targetMaterialId)) {
+    return { ok: false, error: 'Выберите эпический материал назначения' };
+  }
+  const have = user.materials?.[materialId] || 0;
+  if (have < totalCost) {
+    return { ok: false, error: `Нужно ${totalCost} ${materialId}, есть ${have}` };
+  }
+  user.materials[materialId] -= totalCost;
+  user.materials[targetMaterialId] = (user.materials[targetMaterialId] || 0) + n;
+  return { ok: true, materialId: targetMaterialId, gained: n, spent: totalCost };
+}
+
 function startCastleInvestment(user) {
   if (user.castleInvestment?.activeUntil > Date.now()) {
     return { ok: false, error: 'Инвестиция уже активна' };
   }
-  if ((user.resources.gold || 0) < CASTLE_INVEST_GOLD) {
-    return { ok: false, error: `Нужно ${CASTLE_INVEST_GOLD} золота` };
+  const costGold = castleInvestmentCost(user);
+  if ((user.resources.gold || 0) < costGold) {
+    return { ok: false, error: `Нужно ${costGold} золота` };
   }
-  user.resources.gold -= CASTLE_INVEST_GOLD;
+  user.resources.gold -= costGold;
   user.castleInvestment = {
     activeUntil: Date.now() + CASTLE_INVEST_DURATION_MS,
     bonus: CASTLE_INVEST_INCOME_BONUS,
+    costGold,
   };
   return { ok: true, until: user.castleInvestment.activeUntil };
 }
@@ -240,13 +271,13 @@ function castleInvestmentBonus(user) {
 function publicCastleInvestment(user) {
   const inv = user.castleInvestment;
   if (!inv || inv.activeUntil <= Date.now()) {
-    return { active: false, bonus: 0, msRemaining: 0 };
+    return { active: false, bonus: 0, msRemaining: 0, costGold: castleInvestmentCost(user) };
   }
   return {
     active: true,
     bonus: inv.bonus,
     msRemaining: Math.max(0, inv.activeUntil - Date.now()),
-    costGold: CASTLE_INVEST_GOLD,
+    costGold: inv.costGold || castleInvestmentCost(user),
   };
 }
 
@@ -290,13 +321,8 @@ function territoryCollectBonus(user, caps) {
 }
 
 function territoryIncomeComparison(buildings, territorySlots) {
-  const passive = {
-    gold: (2 + buildings.kazarma.level * 0.5) * ECON_SCALE,
-    wood: (1.5 + buildings.kuznitsa.level * 0.4) * ECON_SCALE,
-    stone: (1 + buildings.sokrovischnitsa.level * 0.3) * ECON_SCALE,
-    iron: (0.3 + buildings.kuznitsa.level * 0.15) * ECON_SCALE,
-  };
-  const mineRates = { gold: 90 * ECON_SCALE, wood: 70 * ECON_SCALE, stone: 55 * ECON_SCALE, iron: 62 * ECON_SCALE };
+  const passive = resourceProductionIncome(buildings);
+  const mineRates = { gold: 180 * ECON_SCALE, wood: 140 * ECON_SCALE, stone: 110 * ECON_SCALE, iron: 124 * ECON_SCALE };
   const slots = territorySlots || {};
   const mines = {};
   for (const [k, rate] of Object.entries(mineRates)) {
@@ -314,12 +340,7 @@ function simulateEconomyDays(days = 7, profile = {}) {
     kazarma: { level: 2 }, kuznitsa: { level: 2 },
     sokrovischnitsa: { level: 2 }, akademiya: { level: 1 },
   };
-  const passivePerSec = {
-    gold: 2 + buildings.kazarma.level * 0.5 + buildings.akademiya.level * 0.3,
-    wood: 1.5 + buildings.kuznitsa.level * 0.4,
-    stone: 1 + buildings.sokrovischnitsa.level * 0.3,
-    iron: 0.3 + buildings.kuznitsa.level * 0.15,
-  };
+  const passivePerSec = resourceProductionIncome(buildings);
   const hours = days * (profile.activeHoursPerDay || 1);
   const pveWins = Math.floor(hours * 3);
   return {
@@ -336,6 +357,7 @@ module.exports = {
   MATERIAL_SELL_GOLD,
   MATERIAL_SELL_RATIO,
   REFORGE_COMMON_COST,
+  REFORGE_EPIC_COST,
   DUST_EXCHANGE_COST,
   DUST_EXCHANGE_REWARD,
   CASTLE_INVEST_GOLD,
@@ -349,11 +371,13 @@ module.exports = {
   applyPriceDiscount,
   convertResourceToMaterial,
   reforgeCommonMaterials,
+  reforgeRareToEpic,
   sellMaterials,
   tryAutoTreasuryOverflow,
   canDustExchange,
   dustExchange,
   startCastleInvestment,
+  castleInvestmentCost,
   castleInvestmentBonus,
   publicCastleInvestment,
   checkReferralMilestones,

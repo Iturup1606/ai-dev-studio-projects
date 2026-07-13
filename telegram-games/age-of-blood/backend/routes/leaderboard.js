@@ -5,11 +5,11 @@ const {
 } = require('../leaderboards');
 
 const RANK_TIERS = [
-  { id: 't1', minPower: 250, name: 'Бронзовый сундук', icon: '🥉', gold: 200, crystals: 10 },
-  { id: 't2', minPower: 750, name: 'Серебряный сундук', icon: '🥈', gold: 500, crystals: 25 },
-  { id: 't3', minPower: 1900, name: 'Золотой сундук', icon: '🥇', gold: 1200, crystals: 60 },
-  { id: 't4', minPower: 4400, name: 'Сундук Героя', icon: '🏆', gold: 2500, crystals: 120 },
-  { id: 't5', minPower: 8800, name: 'Сундук Легенды', icon: '👑', gold: 5000, crystals: 250 },
+  { id: 't1', minPower: 250, name: 'Бронзовый сундук', icon: '🥉', gold: 2000, crystals: 10 },
+  { id: 't2', minPower: 750, name: 'Серебряный сундук', icon: '🥈', gold: 5000, crystals: 25 },
+  { id: 't3', minPower: 1900, name: 'Золотой сундук', icon: '🥇', gold: 12000, crystals: 60 },
+  { id: 't4', minPower: 4400, name: 'Сундук Героя', icon: '🏆', gold: 25000, crystals: 120 },
+  { id: 't5', minPower: 8800, name: 'Сундук Легенды', icon: '👑', gold: 50000, crystals: 250 },
 ];
 
 function registerLeaderboardRoutes(app, deps) {

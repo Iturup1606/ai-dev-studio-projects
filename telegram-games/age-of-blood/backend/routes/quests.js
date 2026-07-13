@@ -1,4 +1,5 @@
 const { DAILY_REWARDS, DAILY_QUEST_DEFS, ensureDailyQuests } = require('../daily-quests');
+const { claimReturningQuest } = require('../returning-quests');
 
 function registerQuestRoutes(app, deps) {
   const {
@@ -66,10 +67,10 @@ function registerQuestRoutes(app, deps) {
     const lock = ac.assertActionAllowed(user, 'rewards');
     if (!lock.ok) return res.status(403).json(lock);
     if (user.dailyClaimedToday) return res.status(400).json({ error: 'already claimed today' });
-    if ((user.loginStreak || 0) < 2) {
+    if ((user.loginStreak || 0) < 1) {
       return res.status(400).json({
-        error: 'daily_claim_from_day_2',
-        message: 'Награда за вход доступна со 2-го дня',
+        error: 'daily_claim_requires_login',
+        message: 'Сначала войдите в игру',
       });
     }
 
@@ -121,7 +122,8 @@ function registerQuestRoutes(app, deps) {
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     if (user.tutorialStep == null) user.tutorialStep = 0;
-    if (user.tutorialStep >= 0 && user.tutorialStep < 5) user.tutorialStep += 1;
+    if (user.tutorialStep >= 0 && user.tutorialStep < 4) user.tutorialStep += 1;
+    if (user.tutorialStep >= 4) user.tutorialCompletedAt = user.tutorialCompletedAt || Date.now();
     saveDataToDisk();
     res.json({ user: publicState(user) });
   });
@@ -131,8 +133,30 @@ function registerQuestRoutes(app, deps) {
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     user.tutorialStep = -1;
+    user.tutorialSkippedAt = Date.now();
     saveDataToDisk();
     res.json({ user: publicState(user) });
+  });
+
+  app.post('/api/returning/claim', (req, res) => {
+    const { userId, questId } = req.body;
+    const user = users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const lock = ac.assertActionAllowed(user, 'rewards');
+    if (!lock.ok) return res.status(403).json(lock);
+    const result = claimReturningQuest(user, questId);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    const claimId = `returning_${result.campaignId}_${questId}`;
+    const duplicate = ac.assertNotClaimed(user, 'returning', claimId);
+    if (!duplicate.ok) return res.status(400).json(duplicate);
+    ac.applyResourceChange(user, result.reward, {
+      actionType: 'returning_quest_claim',
+      requestId: req.securityContext?.requestId,
+      meta: { questId, campaignId: result.campaignId },
+    });
+    ac.recordClaim(user, 'returning', claimId, { requestId: req.securityContext?.requestId });
+    saveDataToDisk();
+    return res.json({ reward: result.reward, user: publicState(user) });
   });
 }
 

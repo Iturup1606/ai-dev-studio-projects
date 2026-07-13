@@ -3,7 +3,6 @@ import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import { api } from '../utils/api';
 import { TALENT_ORDER } from '../utils/accountTalentsConfig';
-import { masteryIcon } from '../utils/imageAssets';
 import './ExpertiseTab.css';
 
 const MASTERY_BRANCHES = [
@@ -12,18 +11,16 @@ const MASTERY_BRANCHES = [
   { id: 'fortune', name: 'Процветание', icon: '✦', talents: ['resourceGain', 'luck'] },
 ];
 
-/** Иконка таланта из единого каталога (с эмодзи-фолбэком через onError). */
-function TalentIcon({ id, fallback }) {
-  const src = masteryIcon(id);
-  if (!src) return <span aria-hidden>{fallback}</span>;
-  return (
-    <img
-      src={src}
-      alt=""
-      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(fallback || '')); }}
-    />
-  );
-}
+const TALENT_ICONS = {
+  power: '/images/ui/mastery/mastery-power.webp',
+  critDamage: '/images/ui/mastery/mastery-crit-damage.webp',
+  critChance: '/images/ui/mastery/mastery-crit-chance.webp',
+  vitality: '/images/ui/mastery/mastery-vitality.webp',
+  defense: '/images/ui/mastery/mastery-defense.webp',
+  agility: '/images/ui/mastery/mastery-agility.webp',
+  resourceGain: '/images/ui/mastery/mastery-resource-gain.webp',
+  luck: '/images/ui/mastery/mastery-luck.webp',
+};
 
 export default function ExpertiseTab({ userId, onUserUpdate }) {
   const [state, setState] = useState(null);
@@ -97,9 +94,7 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
 
       {selectedTalent && (
         <section className="mastery-detail" aria-live="polite">
-          <span className="mastery-detail__icon">
-            <TalentIcon id={selectedId} fallback={selectedTalent.icon} />
-          </span>
+          <img src={TALENT_ICONS[selectedId]} alt="" className="mastery-detail__icon" />
           <div className="mastery-detail__body">
             <div className="mastery-detail__title">
               <h2>{selectedTalent.name}</h2>
@@ -140,7 +135,7 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
                         onClick={() => setSelectedId(id)}
                         aria-label={`Подробнее: ${t.name}`}
                       >
-                        <TalentIcon id={id} fallback={t.icon} />
+                        <img src={TALENT_ICONS[id]} alt="" />
                       </button>
                       <div className="mastery-node__body">
                         <div className="mastery-node__title-row">

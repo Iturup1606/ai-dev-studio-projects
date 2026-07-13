@@ -30,7 +30,30 @@ export default {
     power: '战力',
     level: '等级',
     lord: '领主',
+    skip: '跳过', claim: '领取', claimed: '已领取', go: '前往', reward: '奖励',
   },
+  onboarding: {
+    step: '第{current}/{total}步',
+    startTitle: '首次远征', startHint: '队长已选定。前往竞技场并打开当前层。', startAction: '前往战斗',
+    firstBattleTitle: '赢得首场战斗', firstBattleHint: '选择当前层并点击战斗。胜利后教程将继续。',
+    upgradeTitle: '强化队长', upgradeHint: '将任意英雄提升一级，立即提高小队战力。',
+    secondBattleTitle: '检验强化', secondBattleHint: '返回竞技场并赢得第二场战斗以完成教程。',
+    actionRequired: '请在游戏中完成高亮操作', done: '教程已完成',
+  },
+  welcome: { title: '祭坛赠礼', hint: '开启三张召唤券并选择首支小队的队长。', open: '开启', choose: '选择队长——该英雄会优先进入战斗。' },
+  quests: {
+    title: '每日任务', summary: '任意完成{total}项中的{target}项', optional: '{done} / {target} · 其余任务可选',
+    battles: '进行3场战斗', pveWins: '击败怪物楼层', summons: '在祭坛召唤英雄', crafts: '锻造装备', chestsOpened: '开启宝箱', territoryCollects: '收取领地资源', heroLevelUps: '升级英雄2次',
+  },
+  returning: {
+    title: '重返埃拉多恩', subtitle: '你离开了{days}天。请在未来7天内追回进度。', expires: '剩余{days}天',
+    return_login: '返回游戏', return_battles: '进行3场战斗', return_levelup: '提升英雄等级', return_collect: '收取领地收益', return_finish: '完成四项回归任务',
+  },
+  finale: {
+    title: '赛季终章：深渊领主', subtitle: '仅在第28–30天开放。胜利会永久为一名英雄增加一颗星。', locked: '赛季第28天开放',
+    hp: '首领生命', attacks: '今日攻击：{left}/{max}', attack: '攻击', defeated: '深渊领主已被击败', damage: '造成伤害：{value}', starReward: '{hero}获得一颗可继承到下赛季的星。',
+  },
+  heroesUi: { back: '返回图鉴', level: '等级 {level} / 50', levelUp: '升级 · {from}级 → {to}级', maxLevel: '最高等级', stars: '星级', stats: '属性' },
   resources: {
     gold: '金币',
     wood: '木材',
@@ -56,7 +79,7 @@ export default {
     language: '语言',
     languageHint: '游戏界面语言，将保存到资料。',
     menu: {
-      expertise: '专精',
+      expertise: '精通之树',
       expertiseSub: '血红宝石：{count}',
       rating: '排行榜',
       ratingSub: '战力榜单',
@@ -88,6 +111,10 @@ export default {
       laboratoriya: '实验室',
       arena: '竞技场',
       sokrovischnitsa: '宝库',
+      gold_mine: '金矿',
+      sawmill: '锯木厂',
+      quarry: '采石场',
+      iron_mine: '铁矿',
     },
     buildingBonus: {
       kazarma: '战斗伤害 +{dmg}%，英雄生命 +{hp}%',
@@ -95,7 +122,11 @@ export default {
       akademiya: '领主经验 +{xp}%',
       laboratoriya: '技能费用 −{pct}%',
       arena: 'PvP伤害 +{pct}%',
-      sokrovischnitsa: '金币上限 +{cap}',
+      sokrovischnitsa: '金币产量 +{pct}%',
+      gold_mine: '每小时 {rate} 金币',
+      sawmill: '每小时 {rate} 木材',
+      quarry: '每小时 {rate} 石料',
+      iron_mine: '每小时 {rate} 铁矿',
     },
   },
   alliance: {

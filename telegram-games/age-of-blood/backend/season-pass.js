@@ -7,18 +7,17 @@
  * Модуль — чистый (конфиг + учёт); фактическая выдача героев/шмота/ресурсов — в server.js.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const { currentGameSeason, buildSeasonResetPreview } = require('./game-season');
 const SEASON_PASS_LENGTH = 30;
-const SEASON_PASS_EPOCH = Date.parse('2026-01-01T00:00:00Z');
 
-const GOLD_PASS_PRICE = 490;      // 💎
-const DIAMOND_PASS_PRICE = 2000;  // 💎
-const CLAIM_ALL_COST = 1500;      // 💎 — забрать все доступные награды разом
+const GOLD_PASS_PRICE = 900;      // 💎
+const DIAMOND_PASS_PRICE = 2400;  // 💎
+const CLAIM_ALL_COST = 0;         // Получение уже заработанных наград всегда бесплатно.
 
 /** Собирает таблицу 30 дней. Вехи по ТЗ: день 1 — герои, 10 — шмот, 20 — призывы, 30 — финал. */
 function buildSeasonPassDays() {
   const days = [];
-  const diamondCrystalByDay = { 5: 100, 8: 100, 12: 100, 15: 200, 18: 100, 22: 200, 25: 200, 28: 100 };
+  const diamondCrystalByDay = { 5: 50, 12: 50, 18: 75, 25: 75, 28: 50 };
 
   for (let d = 1; d <= SEASON_PASS_LENGTH; d += 1) {
     let free;
@@ -32,16 +31,22 @@ function buildSeasonPassDays() {
     } else if (d === 10) {
       free = { gear: 'rare' };
       gold = { gear: 'epic' };
+      diamond = { gear: 'epic', heroDust: 80 };
+    } else if (d === 14) {
+      // Первая гарантированная легендарная экипировка появляется в середине сезона,
+      // чтобы игрок успел использовать её до сброса.
+      free = { gear: 'epic' };
+      gold = { gear: 'epic', summonCards: 3 };
       diamond = { gear: 'legendary' };
     } else if (d === 20) {
       free = { summonCards: 10 };
-      gold = { summonCards: 5, hero: 'legendary' };
+      gold = { summonCards: 5, heroDust: 40 };
       diamond = { summonCards: 10, crystals: 100 };
     } else if (d === 30) {
-      // Финал сезона — крупный куш.
-      free = { gold: 60000, summonCards: 5 };
-      gold = { hero: 'legendary', gear: 'legendary' };
-      diamond = { hero: 'mythic', gear: 'legendary', crystals: 500 };
+      // Финал сезона даёт только сохраняемые награды: герои переживают сезонный сброс.
+      free = { hero: 'rare' };
+      gold = { hero: 'epic' };
+      diamond = { hero: 'legendary' };
     } else {
       const g = 3000 + d * 400;
       free = { gold: g };
@@ -58,6 +63,13 @@ function buildSeasonPassDays() {
       if (d % 6 === 0) diamond.summonCards = 3;
     }
 
+    // Каждая пятая ступень подпитывает Древо мастерства.
+    if (d % 5 === 0 && d !== 30) {
+      free.bloodRubies = (free.bloodRubies || 0) + 10;
+      gold.bloodRubies = (gold.bloodRubies || 0) + 25;
+      diamond.bloodRubies = (diamond.bloodRubies || 0) + 50;
+    }
+
     days.push({ day: d, free, gold, diamond });
   }
   return days;
@@ -67,20 +79,15 @@ const SEASON_PASS_DAYS = buildSeasonPassDays();
 const TRACKS = ['free', 'gold', 'diamond'];
 
 function seasonPassInfo(now = Date.now()) {
-  const daysSince = Math.max(0, Math.floor((now - SEASON_PASS_EPOCH) / DAY_MS));
-  const seasonIndex = Math.floor(daysSince / SEASON_PASS_LENGTH);
-  const dayIndex = daysSince % SEASON_PASS_LENGTH;       // 0..29
-  const currentDay = dayIndex + 1;                        // 1..30
-  const startAt = SEASON_PASS_EPOCH + seasonIndex * SEASON_PASS_LENGTH * DAY_MS;
-  const endAt = startAt + SEASON_PASS_LENGTH * DAY_MS;
+  const gameSeason = currentGameSeason(now);
   return {
-    seasonPassId: `sp${seasonIndex}`,
-    seasonIndex,
-    currentDay,
+    seasonPassId: `sp_${gameSeason.seasonId}`,
+    seasonIndex: gameSeason.seasonIndex,
+    currentDay: gameSeason.currentDay,
     totalDays: SEASON_PASS_LENGTH,
-    startAt,
-    endAt,
-    msRemaining: Math.max(0, endAt - now),
+    startAt: gameSeason.startAt,
+    endAt: gameSeason.endAt,
+    msRemaining: gameSeason.msRemaining,
   };
 }
 
@@ -158,6 +165,7 @@ function publicSeasonPass(user, now = Date.now()) {
     diamondPrice: DIAMOND_PASS_PRICE,
     claimAllCost: CLAIM_ALL_COST,
     unclaimedCount: unclaimed,
+    resetPreview: buildSeasonResetPreview(user, info.endAt + 1),
     days,
   };
 }

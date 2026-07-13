@@ -8,7 +8,6 @@ const storage = require('../storage');
 
 const SESSION_TTL_MS = 45 * 60 * 1000; // 30–60 минут, как просили
 const CONSUMED_TTL_MS = 45 * 60 * 1000; // держим достаточно долго, чтобы избежать "двойного клика" как invalid
-const KV_WRITE_TIMEOUT_MS = 5000;
 
 let redisClient = null;
 function getRedis() {
@@ -46,14 +45,7 @@ async function kvSet(key, value, ttlMs) {
   const redis = getRedis();
   if (!redis) return;
   const ex = Math.ceil(ttlMs / 1000);
-  await Promise.race([
-    redis.set(key, value, { ex }),
-    new Promise((_, reject) => setTimeout(() => {
-      const error = new Error('battle session KV write timed out');
-      error.code = 'BATTLE_SESSION_KV_TIMEOUT';
-      reject(error);
-    }, KV_WRITE_TIMEOUT_MS)),
-  ]);
+  await redis.set(key, value, { ex });
 }
 
 async function kvDel(key) {
@@ -121,13 +113,7 @@ async function createPveBattleSession(user, ctx) {
   };
   s.battleSessions[battleId] = session;
   // В KV, чтобы серверless-инстансы не теряли сессию между preview и fight.
-  try {
-    await kvSet(pveKvKey(user.id, battleId), session, SESSION_TTL_MS);
-  } catch (error) {
-    // The profile save below remains the durable fallback for this session.
-    // Do not let a stalled optional KV mirror hold the battle screen forever.
-    console.warn(`[battle-session] KV mirror skipped user=${user.id} code=${error.code || 'KV_WRITE_FAILED'}`);
-  }
+  await kvSet(pveKvKey(user.id, battleId), session, SESSION_TTL_MS);
   return session;
 }
 

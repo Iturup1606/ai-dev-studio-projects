@@ -24,7 +24,7 @@ import {
   ImpactBurst2DLive,
 } from './BattleFxLive';
 import BattleOutcomePanel from './BattleOutcomePanel';
-import { getStrictBattleSprite, isBattleArtUrl } from '../data/heroesCatalog';
+import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import './BattleScene.css';
 
@@ -83,10 +83,10 @@ function isMountedHero(unit, heroesCatalog) {
   return cat?.class === 'конница';
 }
 
-function heroTemplateIdFor(unit, heroesCatalog) {
-  if (unit?.templateId) return unit.templateId;
-  const cat = heroesCatalog.find((h) => h.name === unit?.name);
-  return cat?.templateId || null;
+function portraitForName(name, heroesCatalog, heroAssets) {
+  const cat = heroesCatalog.find((h) => h.name === name);
+  if (!cat?.templateId) return null;
+  return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
 const MONSTER_BATTLE_ART_VERSION = '8';
@@ -119,13 +119,7 @@ function directMonsterBattleSprite(unit, meta) {
   return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_BATTLE_ART_VERSION}`;
 }
 
-/**
- * Resolve the arena sprite for a unit. Monsters use their battle-stance art;
- * heroes ALWAYS go through getStrictBattleSprite — never a portrait, card,
- * thumbnail or framed image, under any fallback (loading, wave change, death,
- * rematch or state restore).
- */
-function battleSpriteForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
+function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
   const meta = enemyMeta?.find((e) => (
     (unit.monsterId && e.monsterId === unit.monsterId)
     || (unit.templateId && e.templateId === unit.templateId)
@@ -138,8 +132,13 @@ function battleSpriteForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     if (isBattleArtUrl(meta?.image)) return meta.image;
     return '/images/heroes/placeholder.png';
   }
-  // Hero: strict battle-stance only.
-  return getStrictBattleSprite(heroTemplateIdFor(unit, heroesCatalog), heroAssets);
+  if (unit.templateId) {
+    const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
+    if (stance && stance !== '/images/heroes/placeholder.png') return stance;
+  }
+  if (isBattleArtUrl(unit.image)) return unit.image;
+  if (isBattleArtUrl(meta?.image)) return meta.image;
+  return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
 }
 
 function battleRoleScaleClass(unit, heroesCatalog) {
@@ -294,12 +293,9 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // чтобы после гибели соседей строй не рвался и атаки шли по оставшимся, а не в пустоту.
   const units = (team || []).slice(0, TEAM_SLOTS);
   const living = units.filter((h) => (hpMap[h.name] ?? h.maxHp) > 0);
-  // Symmetric formation around the center slot: 1 → center, 2 → both edges,
-  // 3 → full line. Keeps enemies mirrored opposite the three hero slots.
-  const SLOT_LAYOUT = { 0: [], 1: [1], 2: [0, 2], 3: [0, 1, 2] };
-  const targetSlots = SLOT_LAYOUT[living.length] || [0, 1, 2];
+  const startSlot = Math.floor((TEAM_SLOTS - living.length) / 2);
   const slotByName = {};
-  living.forEach((h, i) => { slotByName[h.name] = targetSlots[i]; });
+  living.forEach((h, i) => { slotByName[h.name] = startSlot + i; });
 
   return Array.from({ length: TEAM_SLOTS }, (_, renderIndex) => {
     const h = living.find((u) => slotByName[u.name] === renderIndex);
@@ -315,7 +311,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const slotIndex = renderIndex;
     const curHp = hpMap[h.name] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
-    const img = battleSpriteForUnit(h, heroesCatalog, heroAssets, meta);
+    const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
     const heroClass = heroClassForUnit(h.name, ctx.teamA, ctx.teamB, heroesCatalog);
     const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, h.name));
@@ -1171,7 +1167,6 @@ export default function BattleScene({
 
       <div className="battle-scene battle-scene--immersive battle-scene--3d">
         <div className="battle-scene__controls">
-          <span className="battle-scene__speed-label">Скорость:</span>
           {[1, 2, 3].map((s) => (
             <button
               key={s}
@@ -1179,17 +1174,9 @@ export default function BattleScene({
               className={`battle-scene__speed-btn ${speed === s ? 'battle-scene__speed-btn--active' : ''}`}
               onClick={() => setSpeed(s)}
             >
-              x{s}
+              {s}
             </button>
           ))}
-          <button
-            type="button"
-            className={`battle-scene__speed-btn ${isPaused ? 'battle-scene__speed-btn--active' : ''}`}
-            onClick={() => setIsPaused((value) => !value)}
-            aria-pressed={isPaused}
-          >
-            {isPaused ? '▶' : 'Ⅱ'}
-          </button>
           <button
             type="button"
             className="battle-scene__speed-btn"
@@ -1208,20 +1195,6 @@ export default function BattleScene({
           >
             Пропустить
           </button>
-          <span className="battle-scene__speed-label">FX:</span>
-          {['low', 'medium', 'high'].map((q) => (
-            <button
-              key={q}
-              type="button"
-              className={`battle-scene__speed-btn ${fxQuality === q ? 'battle-scene__speed-btn--active' : ''}`}
-              onClick={() => setFxQuality(q)}
-            >
-              {q === 'low' ? 'L' : q === 'medium' ? 'M' : 'H'}
-            </button>
-          ))}
-        </div>
-        <div className="battle-scene__round-top" aria-live="polite">
-          Раунд {currentRound}
         </div>
 
         {skillFlash && (
@@ -1262,8 +1235,7 @@ export default function BattleScene({
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
             <div className="battle-round-badge battle-round-badge--compact">
-              <span className="battle-round-badge__icon">⚔️</span>
-              <span>{currentRound}</span>
+              <span>Раунд {currentRound}</span>
             </div>
 
             <div className="battle-field">

@@ -11,6 +11,29 @@
  */
 const ECON_SCALE = 10;
 
+/** Four dedicated production buildings; level 1 totals 1,000 resources/hour. */
+const RESOURCE_PRODUCTION = {
+  gold:  { building: 'gold_mine', basePerHour: 400 },
+  wood:  { building: 'sawmill', basePerHour: 250 },
+  stone: { building: 'quarry', basePerHour: 200 },
+  iron:  { building: 'iron_mine', basePerHour: 150 },
+};
+const RESOURCE_BUILDING_GROWTH = 1.35;
+const PRODUCTION_BUILDING_IDS = new Set(Object.values(RESOURCE_PRODUCTION).map((v) => v.building));
+
+function resourceProductionPerHour(buildings, resource) {
+  const cfg = RESOURCE_PRODUCTION[resource];
+  if (!cfg) return 0;
+  const level = Math.max(1, Math.floor(buildings?.[cfg.building]?.level || 1));
+  return cfg.basePerHour * Math.pow(RESOURCE_BUILDING_GROWTH, level - 1);
+}
+
+function resourceProductionIncome(buildings) {
+  return Object.fromEntries(
+    Object.keys(RESOURCE_PRODUCTION).map((resource) => [resource, resourceProductionPerHour(buildings, resource) / 3600]),
+  );
+}
+
 /** Round to nearest step (default 500). */
 function roundNice(value, step = 500) {
   return Math.round(value / step) * step;
@@ -29,6 +52,10 @@ function researchCost(_node, currentTier) {
 // Level L cost = 2500 × 2^L  →  5k, 10k, 20k, 40k …
 const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 const BUILDING_UPGRADE_GROWTH = 2;
+const PRODUCTION_BUILDING_UPGRADE_BASE = 500 * ECON_SCALE;
+const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.75;
+const LAB_UPGRADE_BASE = 250;
+const LAB_UPGRADE_GROWTH = 1.6;
 
 const BUILDINGS_META = {
   kazarma:         { resource: 'gold' },
@@ -37,9 +64,19 @@ const BUILDINGS_META = {
   sokrovischnitsa: { resource: 'stone' },
   laboratoriya:    { resource: 'crystals' },
   arena:           { resource: 'gold' },
+  gold_mine:       { resource: 'wood', production: 'gold' },
+  sawmill:         { resource: 'gold', production: 'wood' },
+  quarry:          { resource: 'wood', production: 'stone' },
+  iron_mine:       { resource: 'stone', production: 'iron' },
 };
 
-function upgradeCost(_building, level) {
+function upgradeCost(building, level) {
+  if (building === 'laboratoriya') {
+    return roundNice(LAB_UPGRADE_BASE * Math.pow(LAB_UPGRADE_GROWTH, level), 50);
+  }
+  if (PRODUCTION_BUILDING_IDS.has(building)) {
+    return roundNice(PRODUCTION_BUILDING_UPGRADE_BASE * Math.pow(PRODUCTION_BUILDING_UPGRADE_GROWTH, level), 500);
+  }
   return roundNice(BUILDING_UPGRADE_BASE * Math.pow(BUILDING_UPGRADE_GROWTH, level), 500);
 }
 
@@ -57,7 +94,7 @@ function castleUpgradeCost(level) {
 const GEAR_BASE_TOTAL = 25000;
 const GEAR_RARITY_MULT = { common: 1, rare: 2.5, epic: 5, legendary: 10 };
 const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
-const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.05, epic: 0.10, legendary: 0.15 };
+const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.004, epic: 0.008, legendary: 0.012 };
 /** Доля железа в стоимости эпика/легенды (остальное — дерево/камень/золото). */
 const GEAR_IRON_SHARE = { common: 0, rare: 0, epic: 0.10, legendary: 0.14 };
 
@@ -111,9 +148,9 @@ function attachGearCosts(recipes) {
 }
 
 // ── Hero level (gold) ───────────────────────────────────────
-// Level L cost = 2500 × 1.5^L
+// Сезонная кривая: уровень 20–30 достижим за активный 30-дневный цикл.
 const HERO_LEVEL_BASE = 2500 * ECON_SCALE;
-const HERO_LEVEL_GROWTH = 1.5;
+const HERO_LEVEL_GROWTH = 1.18;
 
 function heroLevelUpCost(heroLevel) {
   return roundNice(HERO_LEVEL_BASE * Math.pow(HERO_LEVEL_GROWTH, heroLevel), 500);
@@ -285,18 +322,24 @@ function publicCastleTreasury(user) {
 
 /** Целевые ориентиры баланса (F2P, ~1 ч активной игры в день). */
 const BALANCE_TARGETS = {
-  day1:  { passiveGoldPerHour: 10000 * ECON_SCALE, passiveIronPerHour: 500 * ECON_SCALE, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
-  day7:  { passiveGoldPerHour: 25000 * ECON_SCALE, passiveIronPerHour: 1200 * ECON_SCALE, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
-  day30: { passiveGoldPerHour: 60000 * ECON_SCALE, passiveIronPerHour: 3000 * ECON_SCALE, freeCrystalsPerDay: 100, summonsPerDay: 1.0,  buildingUpgrades: '8–12' },
+  day1:  { passiveTotalPerHour: 1000, passiveGoldPerHour: 400, passiveIronPerHour: 150, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
+  day7:  { passiveTotalPerHour: 5000, passiveGoldPerHour: 2000, passiveIronPerHour: 750, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
+  day30: { passiveTotalPerHour: 25000, passiveGoldPerHour: 10000, passiveIronPerHour: 3750, freeCrystalsPerDay: 100, summonsPerDay: 1.0, buildingUpgrades: '8–12' },
 };
 
 module.exports = {
   ECON_SCALE,
+  RESOURCE_PRODUCTION,
+  RESOURCE_BUILDING_GROWTH,
+  resourceProductionPerHour,
+  resourceProductionIncome,
   roundNice,
   RESEARCH_BASE,
   RESEARCH_GROWTH,
   BUILDING_UPGRADE_BASE,
   BUILDING_UPGRADE_GROWTH,
+  PRODUCTION_BUILDING_UPGRADE_BASE,
+  PRODUCTION_BUILDING_UPGRADE_GROWTH,
   BUILDINGS_META,
   CASTLE_UPGRADE_BASE,
   CASTLE_UPGRADE_GROWTH,

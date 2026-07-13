@@ -3,6 +3,7 @@ const { hashBattleLog } = require('../battle-log');
 const { battleSimOpts } = require('../battle-utils');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { ECON_SCALE } = require('../economy');
+const ACTIVE_REWARD_MULTIPLIER = 3;
 
 function registerBattleRoutes(app, deps) {
   const {
@@ -154,7 +155,7 @@ function registerBattleRoutes(app, deps) {
     } else if (mode === 'tower') {
       const parsedFloor = strictInteger(floor);
       const towerFloor = user.towerFloor || 0;
-      if (parsedFloor == null || parsedFloor < 1 || parsedFloor > towerFloor + 1) {
+      if (parsedFloor == null || parsedFloor !== towerFloor + 1) {
         return res.status(400).json({ error: 'invalid or locked tower floor', code: 'TOWER_FLOOR_INVALID' });
       }
       ctx = {
@@ -167,7 +168,7 @@ function registerBattleRoutes(app, deps) {
     } else {
       const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
       const parsedFloor = strictInteger(resolvedFloor);
-      if (parsedFloor == null || parsedFloor < 1 || parsedFloor > (user.pveTier || 0) + 1) {
+      if (parsedFloor == null || parsedFloor !== (user.pveTier || 0) + 1) {
         return res.status(400).json({ error: 'invalid or locked floor', code: 'PVE_FLOOR_INVALID' });
       }
       ctx = {
@@ -193,7 +194,6 @@ function registerBattleRoutes(app, deps) {
       isBoss: ctx.isBoss,
       difficulty,
     });
-    saveDataToDisk(userId);
     res.json({
       battleId: session.battleId,
       battleExpiresAt: session.expiresAt,
@@ -226,6 +226,13 @@ function registerBattleRoutes(app, deps) {
     const contextResult = resolveBattleContextFromSession(sessionResult.session, req.body);
     if (!contextResult.ok) return res.status(400).json(contextResult);
     const ctx = contextResult.value;
+
+    if (ctx.type === 'map') {
+      const selection = validateMapSelection(user, ctx.worldIdx, ctx.stageIdx);
+      if (!selection.ok) return res.status(400).json(selection);
+    } else if (ctx.type !== 'tower' && ctx.floor !== (user.pveTier || 0) + 1) {
+      return res.status(400).json({ error: 'Этот этаж подземелья уже пройден', code: 'PVE_FLOOR_COMPLETED' });
+    }
 
     applyPassiveIncome(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve', battleId });
@@ -272,11 +279,11 @@ function registerBattleRoutes(app, deps) {
 
     // Золото/дерево/железо ×ECON_SCALE (в масштабе новой экономики). Алмазы (crystals) не трогаем.
     let reward = isMap
-      ? { gold: (80 + worldIdx * 80 + stageIdx * 40) * ECON_SCALE, wood: (20 + stageIdx * 5) * ECON_SCALE, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
+      ? { gold: (80 + worldIdx * 80 + stageIdx * 40) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, wood: (20 + stageIdx * 5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
       : {
-        gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE,
-        wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE,
-        iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE : 0,
+        gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+        wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+        iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
         crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
       };
     let chestDrop = null;
@@ -437,7 +444,9 @@ function registerBattleRoutes(app, deps) {
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
 
-    const reward = won ? { gold: 150 * ECON_SCALE, crystals: 8 } : { gold: 40 * ECON_SCALE, crystals: 1 };
+    const reward = won
+      ? { gold: 150 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: 8 }
+      : { gold: 40 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: 1 };
     if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pvp');
     ac.applyResourceChange(user, reward, {
       actionType: won ? 'battle_pvp_win' : 'battle_pvp_loss',
@@ -515,8 +524,7 @@ function registerBattleRoutes(app, deps) {
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'tower', battleId, floor });
 
     const currentFloor = user.towerFloor || 0;
-    if (floor > currentFloor + 1) return res.status(400).json({ error: 'floor locked' });
-    if (floor < 1) return res.status(400).json({ error: 'invalid floor' });
+    if (floor !== currentFloor + 1) return res.status(400).json({ error: 'Этот этаж башни уже пройден или ещё закрыт', code: 'TOWER_FLOOR_COMPLETED' });
     if (sessionResult.session.floor != null && sessionResult.session.floor !== floor) {
       return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
     }
@@ -543,9 +551,9 @@ function registerBattleRoutes(app, deps) {
     const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
     // Награда Башни ×ECON_SCALE — в одном масштабе с Подземельем/Картой (что и показывает фронт).
     let reward = {
-      gold: (70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE,
-      wood: (25 + Math.floor(floor * 2.5)) * ECON_SCALE,
-      iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + floor * 0.8) * ECON_SCALE : 0,
+      gold: (70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+      wood: (25 + Math.floor(floor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+      iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + floor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
       crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
     };
     let bossChestDrop = null;
@@ -690,9 +698,9 @@ function registerBattleRoutes(app, deps) {
     else user.losses = (user.losses || 0) + 1;
 
     const reward = {
-      gold: (60 * wavesWon + Math.round(avg * 4 * wavesWon)) * ECON_SCALE,
-      wood: 20 * wavesWon * ECON_SCALE,
-      stone: 15 * wavesWon * ECON_SCALE,
+      gold: (60 * wavesWon + Math.round(avg * 4 * wavesWon)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+      wood: 20 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+      stone: 15 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
       crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
     };
     if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pve');

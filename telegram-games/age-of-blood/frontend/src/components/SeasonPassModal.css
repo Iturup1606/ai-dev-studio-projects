@@ -41,6 +41,21 @@
 }
 .sp-subhead__day { font-family: 'Cinzel', serif; font-weight: 700; color: var(--gold-bright, #f6cd5f); }
 
+.sp-reset-note {
+  display: grid;
+  gap: 3px;
+  margin: 0 12px 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(220, 174, 82, 0.35);
+  border-radius: 10px;
+  background: rgba(29, 20, 16, 0.78);
+  color: #d8c9ae;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.sp-reset-note strong { color: #f0ce86; font-size: 12px; }
+.sp-reset-note small { color: #aebbd0; margin-top: 2px; }
+
 /* Заголовки дорожек */
 .sp-tracks, .sp-row {
   display: grid;
@@ -62,6 +77,15 @@
   color: #f0e6d0; display: flex; flex-direction: column; align-items: center; gap: 1px;
 }
 .sp-track-mult { font-size: 8px; opacity: 0.7; }
+.sp-track-art {
+  width: 42px;
+  height: 42px;
+  margin: -3px auto 2px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
+}
+.sp-track-col--gold .sp-track-art { filter: drop-shadow(0 0 7px rgba(246, 205, 95, 0.48)); }
+.sp-track-col--diamond .sp-track-art { filter: drop-shadow(0 0 8px rgba(181, 124, 255, 0.58)); }
 .sp-buy-btn {
   display: inline-flex; align-items: center; gap: 3px;
   font-size: 10px; font-weight: 800; color: #10240f;
@@ -135,13 +159,16 @@
 }
 .sp-reward-bit--unit b { font-size: 8.5px; }
 .sp-reward-card {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
   font-size: 17px; line-height: 1;
   filter: drop-shadow(0 0 4px var(--r, #f6cd5f));
 }
 .sp-reward-icon, .sp-reward-bit .resource-icon-wrap { width: 13px; height: 13px; }
-.sp-reward-emoji { font-size: 12px; }
-.sp-reward-card--img { width: 22px; height: 22px; object-fit: contain; display: inline-block; vertical-align: middle; }
-.sp-reward-emoji--img { width: 15px; height: 15px; object-fit: contain; display: inline-block; vertical-align: middle; }
+.sp-reward-emoji { width: 20px; height: 20px; object-fit: contain; }
+.sp-head__title { display: flex; align-items: center; gap: 8px; }
+.sp-head__title img { width: 64px; height: 34px; object-fit: cover; object-position: left center; border-radius: 7px; }
 
 .sp-foot { padding: 8px 12px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .sp-toast {
@@ -162,14 +189,3 @@
   background: rgba(0, 0, 0, 0.25);
 }
 .sp-claimall__cost .resource-icon-wrap { width: 13px; height: 13px; }
-
-.sp-banner {
-  width: 100%;
-  max-height: 88px;
-  object-fit: cover;
-  object-position: center;
-  border-radius: 10px;
-  margin: 8px 0 4px;
-  display: block;
-}
-.sp-track-icon--img { width: 22px; height: 22px; object-fit: contain; display: block; margin: 0 auto 2px; }

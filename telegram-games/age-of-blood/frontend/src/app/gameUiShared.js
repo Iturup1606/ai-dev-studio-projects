@@ -5,8 +5,8 @@ import VISUAL_CATALOG from '../data/visual-catalog.json';
 
 export const CASTLE_ROOMS = [
   { key: 'upgrades', label: 'Улучшения', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
-  { key: 'display', label: 'Витрина', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png') },
-  { key: 'institute', label: 'Институт', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png') },
+  { key: 'display', label: 'Витрина', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png'), unlockCastleLevel: 2 },
+  { key: 'institute', label: 'Институт', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png'), unlockCastleLevel: 3 },
   { key: 'altar', label: 'Алтарь', img: TAB_ICONS.altar, bg: uiAsset('/images/backgrounds/altar-summoning-bg.png') },
   { key: 'forge', label: 'Кузница', img: TAB_ICONS.forge, bg: uiAsset('/images/backgrounds/forge-room-bg-v2.png') },
   { key: 'shop', label: 'Магазин', img: TAB_ICONS.shop, navigate: 'shop' },
@@ -143,7 +143,8 @@ export const RES_COST_LABELS = {
   crystals: 'кристаллов',
 };
 export const SUMMON_PITY_MAX = 30;
-export const ALTAR_PORTRAIT = uiAsset('/images/ui/altar-summon-heroes.jpg');
+export const ALTAR_CRYSTAL_PORTRAIT = uiAsset('/images/ui/altar-crystal-three-heroes.webp');
+export const ALTAR_GOLD_PORTRAIT = uiAsset('/images/ui/altar-summon-heroes.webp');
 export const EQUIP_SLOTS = ['weapon','armor','helm','boots','ring'];
 export const MAP_W = 900;  // ширина виртуальной карты
 export const MAP_H = 680;  // высота виртуальной карты
@@ -238,42 +239,70 @@ export const TREE_POSITIONS = [
 ];
 export const CASTLE_UPGRADES = [
   {
-    id: 'kazarma', icon: '⚔️', name: 'Казарма',
+    id: 'kazarma', icon: '⚔️', img: uiAsset('/images/ui/upgrades/upgrade-barracks.webp'), name: 'Казарма',
     desc: 'HP и атака героев в бою',
     bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
     resource: 'gold',
     color: '#c0392b',
   },
   {
-    id: 'kuznitsa', icon: '⚒️', name: 'Кузница',
+    id: 'kuznitsa', icon: '⚒️', img: uiAsset('/images/ui/upgrades/upgrade-forge.webp'), name: 'Кузница',
     desc: 'Снижает стоимость крафта снаряжения',
     bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость крафта`,
     resource: 'wood',
     color: '#e67e22',
   },
   {
-    id: 'akademiya', icon: '📜', name: 'Академия',
+    id: 'akademiya', icon: '📜', img: uiAsset('/images/ui/upgrades/upgrade-academy.webp'), name: 'Академия',
     desc: 'Ускоряет получение опыта',
     bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
     resource: 'gold',
     color: '#2980b9',
   },
   {
-    id: 'sokrovischnitsa', icon: '💰', name: 'Сокровищница',
-    desc: 'Увеличивает лимит золота и доход',
-    bonus: (lvl) => `Лимит +${lvl * 500}🪙, доход +${lvl * 0.3}/с`,
+    id: 'sokrovischnitsa', icon: '💰', img: uiAsset('/images/ui/upgrades/upgrade-treasury.webp'), name: 'Сокровищница',
+    desc: 'Усиливает добычу золотого прииска',
+    bonus: (lvl) => `+${Math.max(0, lvl - 1) * 3}% к добыче золота`,
     resource: 'stone',
     color: '#f39c12',
   },
   {
-    id: 'laboratoriya', icon: '🧪', name: 'Лаборатория',
+    id: 'gold_mine', icon: '⛏️', img: uiAsset('/images/ui/upgrades/upgrade-gold-mine.webp'), name: 'Золотой прииск',
+    desc: 'Пассивно добывает золото',
+    bonus: (lvl) => `${Math.round(400 * Math.pow(1.35, lvl - 1))} золота/час`,
+    resource: 'wood',
+    color: '#e8b94d',
+  },
+  {
+    id: 'sawmill', icon: '🌲', img: uiAsset('/images/ui/upgrades/upgrade-sawmill.webp'), name: 'Лесопилка',
+    desc: 'Пассивно производит древесину',
+    bonus: (lvl) => `${Math.round(250 * Math.pow(1.35, lvl - 1))} дерева/час`,
+    resource: 'gold',
+    color: '#4a9a58',
+  },
+  {
+    id: 'quarry', icon: '🪨', img: uiAsset('/images/ui/upgrades/upgrade-quarry.webp'), name: 'Каменоломня',
+    desc: 'Пассивно добывает камень',
+    bonus: (lvl) => `${Math.round(200 * Math.pow(1.35, lvl - 1))} камня/час`,
+    resource: 'wood',
+    color: '#929aa4',
+  },
+  {
+    id: 'iron_mine', icon: '⚙️', img: uiAsset('/images/ui/upgrades/upgrade-iron-mine.webp'), name: 'Железный рудник',
+    desc: 'Пассивно добывает железную руду',
+    bonus: (lvl) => `${Math.round(150 * Math.pow(1.35, lvl - 1))} железа/час`,
+    resource: 'stone',
+    color: '#74879a',
+  },
+  {
+    id: 'laboratoriya', icon: '🧪', img: uiAsset('/images/ui/upgrades/upgrade-laboratory.webp'), name: 'Лаборатория',
     desc: 'Ускоряет прокачку навыков героев',
     bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
     resource: 'crystals',
     color: '#8e44ad',
   },
   {
-    id: 'arena', icon: '🏟️', name: 'Арена',
+    id: 'arena', icon: '🏟️', img: uiAsset('/images/ui/upgrades/upgrade-arena.webp'), name: 'Арена',
     desc: 'Бонус в PvP боях',
     bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
     resource: 'gold',
@@ -392,7 +421,16 @@ export function castleUpgradeCostDisplay(level) {
 
 export const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 export const BUILDING_UPGRADE_GROWTH = 2;
-export function buildingUpgradeCostDisplay(level) {
+const PRODUCTION_BUILDINGS_UI = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine']);
+const PRODUCTION_BUILDING_UPGRADE_BASE = 500 * ECON_SCALE;
+const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.75;
+export function buildingUpgradeCostDisplay(level, buildingId) {
+  if (buildingId === 'laboratoriya') {
+    return Math.round((250 * Math.pow(1.6, level || 1)) / 50) * 50;
+  }
+  if (PRODUCTION_BUILDINGS_UI.has(buildingId)) {
+    return Math.round(PRODUCTION_BUILDING_UPGRADE_BASE * Math.pow(PRODUCTION_BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
+  }
   return Math.round(BUILDING_UPGRADE_BASE * Math.pow(BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
 }
 

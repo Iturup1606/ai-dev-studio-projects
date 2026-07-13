@@ -1,0 +1,221 @@
+/** Unified 30-day game season and authoritative seasonal reset. */
+
+const { defaultMaterialsMap } = require('./craft-config');
+const { defaultAccountExpertise } = require('./account-talents');
+const { defaultStatLevels } = require('./hero-stats');
+
+const GAME_SEASON_LENGTH_DAYS = 30;
+const GAME_SEASON_LENGTH_MS = GAME_SEASON_LENGTH_DAYS * 24 * 60 * 60 * 1000;
+const GAME_SEASON_EPOCH = Date.parse('2026-01-01T00:00:00Z');
+const BUILDING_IDS = [
+  'kazarma', 'kuznitsa', 'akademiya', 'sokrovischnitsa', 'laboratoriya', 'arena',
+  'gold_mine', 'sawmill', 'quarry', 'iron_mine',
+];
+const SEASON_RESET_POLICY = Object.freeze({
+  preserved: ['heroes.roster', 'heroes.stars', 'purchasedCrystals', 'cosmetics', 'vip', 'founder', 'wallet', 'purchaseHistory', 'guildMembership'],
+  reset: ['heroLevels', 'heroSkills', 'heroStats', 'softResources', 'earnedCrystals', 'summonCards', 'buildings', 'research', 'territory', 'map', 'tower', 'pvp', 'materials', 'equipment', 'backpack', 'mailRewards', 'lordLevel', 'accountTalents', 'allianceProgress'],
+});
+const SEASONAL_BACKUP_FIELDS = [
+  'gameSeasonId', 'gameSeasonStartedAt', 'gameSeasonResetAt', 'resources', 'buildings', 'castleLevel',
+  'research', 'territory', 'territorySlots', 'heroShards', 'towerFloor', 'pveTier', 'mapProgress',
+  'constructionQueue', 'constructionQueue2', 'researchQueue', 'heroDust', 'bloodRubies', 'expertise',
+  'amulets', 'materials', 'backpackItems', 'backpackSlots', 'equipmentInventory', 'equipmentRolls',
+  'equipmentInstances', 'equipped', 'craftBuffs', 'castleTreasury', 'castleInvestment', 'dustExchangeWeek',
+  'materialShopLastAt', 'shopPackLastAt', 'summonPity', 'lordLevel', 'lordXp', 'wins', 'losses',
+  'claimedRankTiers', 'loginStreak', 'lastLoginDay', 'dailyClaimedToday', 'lastSpinAt', 'arenaEnergy',
+  'arenaEnergyUpdatedAt', 'arenaRating', 'seasonId', 'seasonPoints', 'seasonRewardsClaimed',
+  'seasonPremiumRewardsClaimed', 'seasonEliteRewardsClaimed', 'seasonPvpWins', 'seasonPvpLosses',
+  'allianceGlory', 'allianceGloryDonated', 'dailyQuests', 'econCrystalDay', 'economyTelemetry',
+  'expedition', 'lastUpdate', 'updatedAt', 'heroes', 'seasonPass', 'mailbox',
+];
+
+function clone(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value));
+}
+
+function buildSeasonResetPreview(user, now = Date.now()) {
+  const nextSeason = currentGameSeason(now);
+  return {
+    fromSeasonId: user?.gameSeasonId || null,
+    toSeasonId: nextSeason.seasonId,
+    willReset: !!user?.gameSeasonId && user.gameSeasonId !== nextSeason.seasonId,
+    policy: SEASON_RESET_POLICY,
+    preserved: {
+      heroes: (user?.heroes || []).map((hero) => ({ uid: hero.uid, templateId: hero.templateId, stars: hero.stars || 1 })),
+      purchasedCrystals: Math.max(0, Math.floor(user?.purchasedCrystalsBalance || 0)),
+      cosmetics: [...(user?.ownedCosmetics || [])],
+      founderBadge: !!user?.founderBadge,
+      vipProgress: Math.max(0, Math.floor(user?.lifetimeCrystalsPurchased || 0)),
+      guildId: user?.guildId || null,
+    },
+    removedSummary: {
+      earnedCrystals: Math.max(0, Math.floor((user?.resources?.crystals || 0) - (user?.purchasedCrystalsBalance || 0))),
+      summonCards: Math.max(0, Math.floor(user?.resources?.summonCards || 0)),
+      materials: Object.values(user?.materials || {}).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0),
+      equipment: (user?.equipmentInventory || []).length,
+      backpackStacks: Object.values(user?.backpackItems || {}).filter((count) => count > 0).length,
+      lordLevel: user?.lordLevel || 1,
+      towerFloor: user?.towerFloor || 0,
+      pvpPoints: user?.seasonPoints || 0,
+    },
+    generatedAt: now,
+  };
+}
+
+function createSeasonArchive(user, now = Date.now()) {
+  const progress = Object.fromEntries(SEASONAL_BACKUP_FIELDS.map((field) => [field, clone(user[field])]));
+  const archive = {
+    archiveId: `season_${user.gameSeasonId || 'legacy'}_${now}`,
+    seasonId: user.gameSeasonId || null,
+    createdAt: now,
+    preview: buildSeasonResetPreview(user, now),
+    progress,
+  };
+  if (!Array.isArray(user.seasonArchives)) user.seasonArchives = [];
+  user.seasonArchives.unshift(archive);
+  user.seasonArchives = user.seasonArchives.slice(0, 2);
+  return archive;
+}
+
+function restoreSeasonArchive(user, archiveId) {
+  const archive = (user?.seasonArchives || []).find((item) => item.archiveId === archiveId);
+  if (!archive?.progress) return false;
+  Object.assign(user, clone(archive.progress));
+  return true;
+}
+
+function currentGameSeason(now = Date.now()) {
+  const index = Math.max(0, Math.floor((now - GAME_SEASON_EPOCH) / GAME_SEASON_LENGTH_MS));
+  const startAt = GAME_SEASON_EPOCH + index * GAME_SEASON_LENGTH_MS;
+  const endAt = startAt + GAME_SEASON_LENGTH_MS;
+  return {
+    seasonId: `gs${index}`,
+    seasonIndex: index,
+    startAt,
+    endAt,
+    totalDays: GAME_SEASON_LENGTH_DAYS,
+    currentDay: Math.min(GAME_SEASON_LENGTH_DAYS, Math.floor((now - startAt) / 86400000) + 1),
+    msRemaining: Math.max(0, endAt - now),
+    resetPolicy: SEASON_RESET_POLICY,
+  };
+}
+
+function resetHeroToSeasonStart(hero) {
+  hero.level = 1;
+  hero.hp = 1000;
+  hero.healAt = 0;
+  hero.expertise = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  hero.statLevels = defaultStatLevels();
+  if (Array.isArray(hero.skills)) {
+    hero.skills = hero.skills.map((skill) => ({ ...skill, level: 0 }));
+  }
+  return hero;
+}
+
+function resetUserForGameSeason(user, now = Date.now()) {
+  const season = currentGameSeason(now);
+  const previousSeasonId = user.gameSeasonId || null;
+  const archive = createSeasonArchive(user, now);
+  const paidCrystals = Math.max(0, Math.floor(user.purchasedCrystalsBalance || 0));
+
+  user.resources = {
+    gold: 12000,
+    wood: 6000,
+    stone: 4500,
+    iron: 0,
+    crystals: paidCrystals,
+    summonCards: 0,
+  };
+  user.buildings = Object.fromEntries(BUILDING_IDS.map((id) => [id, { level: 1 }]));
+  user.castleLevel = 1;
+  user.research = {};
+  user.territory = {};
+  user.territorySlots = { gold: 2, wood: 2, stone: 2, iron: 2 };
+  user.heroShards = {};
+  user.towerFloor = 0;
+  user.pveTier = 0;
+  user.mapProgress = { forest: 0, desert: -1, winter: -1 };
+  user.constructionQueue = null;
+  user.constructionQueue2 = null;
+  user.researchQueue = null;
+  user.heroDust = 0;
+  user.bloodRubies = 0;
+  user.expertise = defaultAccountExpertise();
+  user.amulets = {};
+  user.materials = defaultMaterialsMap();
+  user.backpackItems = {};
+  user.backpackSlots = 40;
+  user.equipmentInventory = [];
+  user.equipmentRolls = {};
+  user.equipmentInstances = {};
+  user.equipped = {};
+  user.craftBuffs = [];
+  user.castleTreasury = null;
+  user.castleInvestment = null;
+  user.dustExchangeWeek = '';
+  user.materialShopLastAt = 0;
+  user.shopPackLastAt = {};
+  user.summonPity = 0;
+  user.lordLevel = 1;
+  user.lordXp = 0;
+  user.wins = 0;
+  user.losses = 0;
+  user.claimedRankTiers = [];
+  user.loginStreak = 0;
+  user.lastLoginDay = null;
+  user.dailyClaimedToday = false;
+  user.lastSpinAt = 0;
+  user.arenaEnergy = 12;
+  user.arenaEnergyUpdatedAt = now;
+  user.arenaRating = 1000;
+  user.seasonId = season.seasonId;
+  user.seasonPoints = 0;
+  user.seasonRewardsClaimed = [];
+  user.seasonPremiumRewardsClaimed = [];
+  user.seasonEliteRewardsClaimed = [];
+  user.seasonPvpWins = 0;
+  user.seasonPvpLosses = 0;
+  user.allianceGlory = 0;
+  user.allianceGloryDonated = 0;
+  user.dailyQuests = null;
+  user.returningCampaign = null;
+  user.seasonFinale = null;
+  user.econCrystalDay = null;
+  user.economyTelemetry = null;
+  user.mailbox = (user.mailbox || []).filter((mail) => !Object.values(mail?.rewards || {}).some((amount) => Number(amount) > 0));
+  user.expedition = null;
+  user.lastUpdate = now;
+  user.updatedAt = now;
+  user.gameSeasonId = season.seasonId;
+  user.gameSeasonStartedAt = season.startAt;
+  user.gameSeasonResetAt = now;
+  user.heroes = (user.heroes || []).map(resetHeroToSeasonStart);
+
+  return { reset: true, previousSeasonId, archiveId: archive.archiveId, ...season };
+}
+
+function ensureUserGameSeason(user, now = Date.now()) {
+  if (!user) return { reset: false, ...currentGameSeason(now) };
+  const season = currentGameSeason(now);
+  if (!user.gameSeasonId) {
+    user.gameSeasonId = season.seasonId;
+    user.gameSeasonStartedAt = season.startAt;
+    return { reset: false, migrated: true, ...season };
+  }
+  if (user.gameSeasonId !== season.seasonId) return resetUserForGameSeason(user, now);
+  return { reset: false, ...season };
+}
+
+module.exports = {
+  GAME_SEASON_LENGTH_DAYS,
+  GAME_SEASON_LENGTH_MS,
+  GAME_SEASON_EPOCH,
+  SEASON_RESET_POLICY,
+  currentGameSeason,
+  buildSeasonResetPreview,
+  createSeasonArchive,
+  restoreSeasonArchive,
+  resetHeroToSeasonStart,
+  resetUserForGameSeason,
+  ensureUserGameSeason,
+};

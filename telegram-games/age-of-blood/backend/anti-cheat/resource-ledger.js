@@ -3,8 +3,9 @@
  */
 
 const crypto = require('crypto');
-const { normalizeUserResources } = require('../resources');
+const { normalizeUserResources, spendResource, grantPurchasedCrystals } = require('../resources');
 const { appendResourceLogEntry } = require('./security-profile');
+const { recordEconomyDelta } = require('../economy-telemetry');
 const { makeRequestId } = require('./idempotency');
 
 const TRACKED_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
@@ -37,7 +38,13 @@ function applyResourceChange(user, deltas, ctx, gameSecurity = null) {
     if (key === 'heroDust') {
       user.heroDust = Math.max(0, (user.heroDust || 0) + amount);
     } else if (TRACKED_KEYS.includes(key)) {
-      user.resources[key] = Math.max(0, (user.resources[key] || 0) + amount);
+      if (key === 'crystals' && amount > 0 && ctx.meta?.paidCrystals) {
+        grantPurchasedCrystals(user, amount);
+      } else if (amount < 0) {
+        spendResource(user, key, Math.abs(amount));
+      } else {
+        user.resources[key] = Math.max(0, (user.resources[key] || 0) + amount);
+      }
     }
   }
 
@@ -55,6 +62,7 @@ function applyResourceChange(user, deltas, ctx, gameSecurity = null) {
   };
 
   appendResourceLogEntry(user, entry);
+  recordEconomyDelta(user, deltas, ctx.actionType);
 
   if (gameSecurity) {
     const { logGlobalResource } = require('./suspicious-log');

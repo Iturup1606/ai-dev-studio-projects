@@ -153,7 +153,7 @@ const MATERIAL_CRAFT_RECIPES = [
     description: 'Простой, но надёжный клинок кузнеца.',
     outputType: 'equip',
     outputId: 'iron_sword',
-    cost: { iron_ore: 10, wood_mat: 5 },
+    cost: { iron_ore: 300, wood_mat: 250 },
   },
   {
     id: 'leather_armor',

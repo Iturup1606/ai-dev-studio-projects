@@ -467,8 +467,8 @@ describe('crafting materials', () => {
     const user = { materials: defaultMaterialsMap() };
     const recipe = getRecipeById('iron_sword');
     assert.ok(recipe);
-    addMaterial(user, 'iron_ore', 10);
-    addMaterial(user, 'wood_mat', 5);
+    addMaterial(user, 'iron_ore', 300);
+    addMaterial(user, 'wood_mat', 250);
     assert.equal(canPayMaterials(user, recipe.cost), true);
     payMaterials(user, recipe.cost);
     assert.equal(user.materials.iron_ore, 0);

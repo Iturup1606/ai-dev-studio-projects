@@ -13,8 +13,8 @@ const REFERENCE_HEROES = [
     element: 'neutral',
     skills: [
       { slot: 1, name: 'Village Guard', unlockLevel: 1, healPct: 17, cooldown: 2 },
-      { slot: 2, name: 'Spear Thrust', unlockLevel: 10, damagePct: 119, cooldown: 2 },
-      { slot: 3, name: 'Hold the Line', unlockLevel: 20, healPct: 22, cooldown: 3 },
+      { slot: 2, name: 'Spear Thrust', unlockLevel: 1, damagePct: 119, cooldown: 2 },
+      { slot: 3, name: 'Hold the Line', unlockLevel: 5, healPct: 22, cooldown: 3 },
     ],
   },
   {
@@ -24,8 +24,8 @@ const REFERENCE_HEROES = [
     element: 'fire',
     skills: [
       { slot: 1, name: 'Кровавый Удар', unlockLevel: 1, damagePct: 130, cooldown: 2 },
-      { slot: 2, name: 'Пламенный Копьё', unlockLevel: 10, damagePct: 120, cooldown: 2 },
-      { slot: 3, name: 'Боевой Клич', unlockLevel: 20, healPct: 18, cooldown: 3 },
+      { slot: 2, name: 'Пламенный Копьё', unlockLevel: 1, damagePct: 120, cooldown: 2 },
+      { slot: 3, name: 'Боевой Клич', unlockLevel: 5, healPct: 18, cooldown: 3 },
     ],
   },
   {
@@ -35,8 +35,8 @@ const REFERENCE_HEROES = [
     element: 'ice',
     skills: [
       { slot: 1, name: 'Candle Blessing', unlockLevel: 1, healPct: 54, cooldown: 0 },
-      { slot: 2, name: 'Warm Light', unlockLevel: 10, healPct: 58, cooldown: 2 },
-      { slot: 3, name: 'Purifying Glow', unlockLevel: 20, healPct: 30, cooldown: 3 },
+      { slot: 2, name: 'Warm Light', unlockLevel: 1, healPct: 58, cooldown: 2 },
+      { slot: 3, name: 'Purifying Glow', unlockLevel: 5, healPct: 30, cooldown: 3 },
     ],
   },
 ];

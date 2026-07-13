@@ -14,7 +14,7 @@ export const TAB_ICONS = {
   forge: uiAsset('/images/ui/castle/castle-forge.png'),
   heroes: uiAsset('/images/ui/nav/nav-heroes.png'),
   monsters: uiAsset('/images/ui/battle/tab-monsters.png'),
-  upgrades: uiAsset('/images/ui/castle/castle-upgrades.png'),
+  upgrades: uiAsset('/images/ui/castle/castle-upgrades.webp'),
   display: uiAsset('/images/ui/castle/castle-display.png'),
   institute: uiAsset('/images/ui/castle/castle-institute.png'),
   map: uiAsset('/images/ui/nav/nav-map.png'),

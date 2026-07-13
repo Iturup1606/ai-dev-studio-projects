@@ -8,35 +8,7 @@ import AllianceChatPanel from '../components/AllianceChatPanel';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
-import { allianceAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
-
-/** Alliance art image with emoji fallback. */
-function AllianceImg({ src, emoji, cls }) {
-  if (!src) return <>{emoji}</>;
-  return (
-    <img
-      className={cls}
-      src={src}
-      alt=""
-      aria-hidden
-      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(emoji)); }}
-    />
-  );
-}
-
-function AllianceTabIcon({ tabKey, emoji }) {
-  return <AllianceImg src={allianceAsset('tabs', tabKey)} emoji={emoji} cls="alliance-tab-icon" />;
-}
-
-// Backend building/tech ids → visual-catalog keys.
-const ALLIANCE_BUILDING_KEY = {
-  council_hall: 'council', barracks: 'barracks', treasury: 'treasury', academy: 'academy',
-};
-const ALLIANCE_TECH_KEY = {
-  war_drill: 'warDrill', harvest_rite: 'harvestRite', forge_pact: 'forgePact',
-  glory_banner: 'gloryBanner', war_horn: 'warHorn',
-};
 
 const SHIELD_SHAPES = ['kite', 'heater', 'round', 'wing'];
 const EMBLEM_SYMBOLS = ['🐉', '⚔️', '🛡️', '👑', '🔥', '⚡', '💀', '🦅', '🌙', '🗡️', '🐺', '☠️'];
@@ -48,6 +20,33 @@ const ROLE_CLASS = {
   veteran: 'alliance-role--veteran',
   recruit: 'alliance-role--recruit',
 };
+
+const ALLIANCE_TAB_ICONS = {
+  hq: '/images/alliance/ui/tab-hq.webp',
+  war: '/images/alliance/ui/tab-war.webp',
+  boss: '/images/alliance/ui/tab-boss.webp',
+  chat: '/images/alliance/ui/tab-chat.webp',
+  members: '/images/alliance/ui/tab-members.webp',
+};
+
+const ALLIANCE_BUILDING_ICONS = {
+  council_hall: '/images/alliance/ui/building-council.webp',
+  barracks: '/images/alliance/ui/building-barracks.webp',
+  treasury: '/images/alliance/ui/building-treasury.webp',
+  academy: '/images/alliance/ui/building-academy.webp',
+};
+
+const ALLIANCE_TECH_ICONS = {
+  war_drill: '/images/alliance/ui/tech-war-drill.webp',
+  harvest_rite: '/images/alliance/ui/tech-harvest-rite.webp',
+  forge_pact: '/images/alliance/ui/tech-forge-pact.webp',
+  glory_banner: '/images/alliance/ui/tech-glory-banner.webp',
+  war_horn: '/images/alliance/ui/tech-war-horn.webp',
+};
+
+function AllianceIcon({ src, alt = '', className = '' }) {
+  return <img src={src} alt={alt} className={`alliance-ui-icon ${className}`.trim()} draggable={false} />;
+}
 
 function AllianceEmblem({ emblem, size = 48 }) {
   const e = emblem || { shield: 'kite', symbol: '🛡️', color: '#8b1a1a' };
@@ -273,6 +272,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
   const [fighting, setFighting] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [error, setError] = useState('');
+  const [attacksRemaining, setAttacksRemaining] = useState(guild.boss?.dailyLimit ?? 5);
   const teamSet = useMemo(() => new Set(battleTeam || []), [battleTeam]);
 
   async function handleAttack() {
@@ -291,6 +291,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
         reward: data.reward,
         bossChestDrop: data.bossChestDrop,
       });
+      setAttacksRemaining(data.attacksRemaining ?? 0);
       if (data.user) onAfterAttack(data.guild, data.user);
       else onAfterAttack(data.guild);
     } catch (e) {
@@ -302,56 +303,47 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
   const boss = guild.boss;
   if (!boss) return <p className="empty-text">Босс недоступен</p>;
   const hpPct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+  const eventAt = boss.active ? boss.endsAt : boss.nextStartsAt;
+  const eventLabel = boss.active ? 'До исчезновения' : boss.hp <= 0 ? 'Повержен · следующий рейд' : 'Следующий рейд';
+  const eventDate = eventAt ? new Date(eventAt).toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'скоро';
 
   return (
     <div className="guild-boss-wrap">
       <div className="guild-boss-card">
-        {allianceAsset('boss', 'art') ? (
-          <img
-            className="guild-boss-art"
-            src={allianceAsset('boss', 'art')}
-            alt=""
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          />
-        ) : (
-          <div className="guild-boss-icon">{boss.icon}</div>
-        )}
+        <div className="guild-boss-art-wrap">
+          <img className="guild-boss-art" src={boss.icon} alt={boss.name} />
+        </div>
         <p className="guild-boss-name">{boss.name}</p>
-        <p className="guild-boss-lvl">Босс альянса, уровень {boss.level}</p>
-        <div className="guild-boss-skills">
-          {(boss.skills && boss.skills.length
-            ? boss.skills.map((s) => ({ key: `skill${s.id.charAt(0).toUpperCase()}${s.id.slice(1)}`, label: s.name, desc: s.desc }))
-            : [['skillRage', 'Ярость'], ['skillCleave', 'Рассечение'], ['skillChains', 'Цепи'], ['skillHeart', 'Сердце']].map(([key, label]) => ({ key, label, desc: '' }))
-          ).map(({ key, label, desc }) => {
-            const src = allianceAsset('boss', key);
-            const title = desc ? `${label} — ${desc}` : label;
-            return src ? <img key={key} className="guild-boss-skill" src={src} alt={label} title={title} /> : null;
-          })}
+        <p className="guild-boss-lvl">Рейдовый босс · уровень {boss.level}</p>
+        <div className="guild-boss-event-meta">
+          <span>⏳ {eventLabel}: <b>{eventDate}</b></span>
+          <span>⚔️ Попытки сегодня: <b>{attacksRemaining}/{boss.dailyLimit || 5}</b></span>
         </div>
         <div className="guild-boss-hp-track">
           <div className="guild-boss-hp-fill" style={{ width: `${hpPct}%` }} />
         </div>
         <p className="guild-boss-hp-text">{fmt(boss.hp)} / {fmt(boss.maxHp)} HP</p>
-        {boss.rewards && (
-          <p className="guild-boss-rewards">
-            Награда за победу: +{fmt(boss.rewards.gold)}<ResourceIcon type="gold" size="xs" />
-            {' '}+{fmt(boss.rewards.crystals)}<ResourceIcon type="crystals" size="xs" />
-            {' '}+{fmt(boss.rewards.bloodRubies)}<ResourceIcon type="bloodRubies" size="xs" />
-            {boss.rewards.chest ? ` · ${boss.rewards.chest}` : ''}
-          </p>
-        )}
       </div>
 
-      {boss.damageLog && boss.damageLog.length > 0 && (
-        <div className="guild-boss-damage-log">
-          <p className="guild-boss-damage-title">Топ по урону</p>
-          {boss.damageLog.map((row, i) => (
-            <div key={row.userId} className="guild-boss-damage-row">
-              <span className="guild-boss-damage-rank">{i + 1}</span>
-              <span className="guild-boss-damage-name">{row.name}</span>
-              <span className="guild-boss-damage-val">{fmt(row.damage)}</span>
-            </div>
-          ))}
+      <div className="guild-boss-skills">
+        {boss.skills?.map((skill) => (
+          <div className="guild-boss-skill" key={skill.id} title={skill.desc}>
+            <img src={skill.icon} alt="" />
+            <div><b>{skill.name}</b><span>{skill.desc}</span></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="guild-boss-rewards">
+        <b>Награда участникам за убийство</b>
+        <ResourceRewardLine reward={boss.rewards} fmt={fmt} iconSize="xs" />
+        <span>🎁 {boss.rewards?.chest}</span>
+      </div>
+
+      {boss.damageLog?.length > 0 && (
+        <div className="guild-boss-leaderboard">
+          <b>Вклад в рейд</b>
+          {boss.damageLog.slice(0, 5).map((row, i) => <span key={row.userId}>{i + 1}. {row.name} — {fmt(row.damage)}</span>)}
         </div>
       )}
 
@@ -376,8 +368,8 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
           <HeroCard key={h.uid} hero={h} selected={teamSet.has(h.uid)} onClick={() => {}} />
         ))}
       </div>
-      <button type="button" className="btn btn-red" style={{ marginTop: 10 }} disabled={!battleTeam.length || fighting} onClick={handleAttack}>
-        {fighting ? 'Бой…' : '🐉 Атаковать босса'}
+      <button type="button" className="btn btn-red guild-boss-fight-btn" disabled={!boss.active || !battleTeam.length || fighting || attacksRemaining <= 0} onClick={handleAttack}>
+        {fighting ? 'Бой…' : boss.active ? '⚔️ В бой с Варханом' : 'Рейд завершён'}
       </button>
     </div>
   );
@@ -517,12 +509,12 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           onChange={(ev) => setDonateAmt(ev.target.value)}
         />
         <button type="button" className="btn btn-gold btn-tiny" disabled={busy} onClick={donateGlory}>Пожертвовать</button>
-        <button type="button" className="btn btn-ghost btn-tiny" disabled={busy} onClick={helpAll}><AllianceImg src={allianceAsset('actionHelp')} emoji="🤝" cls="alliance-btn-icon" /> Помочь всем</button>
+        <button type="button" className="btn btn-ghost btn-tiny" disabled={busy} onClick={helpAll}>Помочь всем</button>
       </div>
 
       {guild.chests?.length > 0 && (
         <div className="alliance-chests">
-          <h4 className="section-title"><AllianceImg src={allianceAsset('rewardChest')} emoji="🎁" cls="alliance-section-icon" /> Сундуки альянса</h4>
+          <h4 className="section-title">🎁 Сундуки альянса</h4>
           {guild.chests.map((c) => (
             <AllianceChestRow key={c.id} chest={c} userId={userId} onClaim={(a, u) => { onUpdate(a); onUserUpdate?.(u); }} />
           ))}
@@ -572,7 +564,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           const lvl = guild.buildings?.[b.id] || 1;
           return (
             <div key={b.id} className="alliance-building-card">
-              <span className="alliance-building-icon"><AllianceImg src={allianceAsset('buildings', ALLIANCE_BUILDING_KEY[b.id])} emoji={b.icon} cls="alliance-building-icon-img" /></span>
+              <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
               <p className="alliance-building-name">{b.name}</p>
               <p className="alliance-building-lvl">Ур. {lvl}/{b.maxLevel}</p>
               {canManage && lvl < b.maxLevel && (
@@ -591,7 +583,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           const lvl = guild.tech?.[t.id] || 0;
           return (
             <div key={t.id} className="alliance-tech-row">
-              <span><AllianceImg src={allianceAsset('tech', ALLIANCE_TECH_KEY[t.id])} emoji={t.icon} cls="alliance-tech-icon-img" /> {t.name}</span>
+              <span><AllianceIcon src={ALLIANCE_TECH_ICONS[t.id] || t.icon} className="alliance-tech-icon" /> {t.name}</span>
               <span>{lvl}/{t.maxLevel}</span>
               {canManage && lvl < t.maxLevel && (
                 <button type="button" className="btn-tiny" disabled={busy} onClick={() => upgradeTech(t.id)}>+</button>
@@ -601,7 +593,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         })}
       </div>
 
-      <h4 className="section-title"><AllianceImg src={allianceAsset('treasuryVault')} emoji="🏦" cls="alliance-section-icon" /> Казна · +{guild.combatBonusPct || 0}% к бою</h4>
+      <h4 className="section-title">🏦 Казна · +{guild.combatBonusPct || 0}% к бою</h4>
       <p className="cds-hint alliance-treasury-balance">
         <ResourceRewardLine
           reward={{
@@ -913,11 +905,12 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        <button type="button" className={`cit-btn ${tab === 'hq' ? 'cit-active' : ''}`} onClick={() => setTab('hq')}><AllianceTabIcon tabKey="hq" emoji="🏛️" /> {t('alliance.tabs.hq')}</button>
-        <button type="button" className={`cit-btn ${tab === 'war' ? 'cit-active' : ''}`} onClick={() => setTab('war')}><AllianceTabIcon tabKey="war" emoji="⚔️" /> {t('alliance.tabs.war')}</button>
-        <button type="button" className={`cit-btn ${tab === 'boss' ? 'cit-active' : ''}`} onClick={() => setTab('boss')}><AllianceTabIcon tabKey="boss" emoji="🐉" /> {t('alliance.tabs.boss')}</button>
-        <button type="button" className={`cit-btn ${tab === 'chat' ? 'cit-active' : ''}`} onClick={() => setTab('chat')}><AllianceTabIcon tabKey="chat" emoji="💬" /> {t('alliance.tabs.chat')}</button>
-        <button type="button" className={`cit-btn ${tab === 'members' ? 'cit-active' : ''}`} onClick={() => setTab('members')}><AllianceTabIcon tabKey="members" emoji="👥" /> {t('alliance.tabs.members')}</button>
+        {['hq', 'war', 'boss', 'chat', 'members'].map((id) => (
+          <button key={id} type="button" className={`cit-btn ${tab === id ? 'cit-active' : ''}`} onClick={() => setTab(id)}>
+            <AllianceIcon src={ALLIANCE_TAB_ICONS[id]} className="alliance-tab-icon" />
+            {t(`alliance.tabs.${id}`)}
+          </button>
+        ))}
       </div>
 
       {tab === 'hq' && (

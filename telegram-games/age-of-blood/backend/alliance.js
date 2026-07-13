@@ -24,6 +24,7 @@ const {
   buildingUpgradeCost,
   techUpgradeCost,
 } = require('./alliance-config');
+const { currentGameSeason } = require('./game-season');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -37,6 +38,7 @@ function defaultEmblem(icon = '🛡️') {
 
 function initAllianceWorld() {
   return {
+    seasonId: currentGameSeason().seasonId,
     forts: FORTRESS_TEMPLATES.map((f) => ({
       id: f.id,
       name: f.name,
@@ -60,6 +62,7 @@ function getAllianceWorld() {
 function loadAllianceWorld(blob) {
   if (blob?.forts?.length) allianceWorld = blob;
   else allianceWorld = initAllianceWorld();
+  ensureAllianceWorldSeason();
 }
 
 function exportAllianceWorld() {
@@ -72,9 +75,39 @@ function ensureUserAllianceFields(user) {
   if (!user.allianceHelpStats) user.allianceHelpStats = { dailyDate: '', clicks: 0 };
 }
 
+function ensureAllianceWorldSeason() {
+  const seasonId = currentGameSeason().seasonId;
+  if (allianceWorld.seasonId !== seasonId) allianceWorld = initAllianceWorld();
+  return allianceWorld;
+}
+
+function resetAllianceProgress(guild, seasonId) {
+  guild.level = 1;
+  guild.gloryXp = 0;
+  guild.buildings = defaultBuildings();
+  guild.tech = {};
+  guild.treasury = { gold: 0, wood: 0, stone: 0, iron: 0 };
+  guild.helpRequests = [];
+  guild.chests = [];
+  guild.activeWar = null;
+  guild.warHistory = [];
+  guild.boss = { level: 1 };
+  guild._fortIncomeLastTick = Date.now();
+  for (const stats of Object.values(guild.memberStats || {})) {
+    stats.gloryDonated = 0;
+    stats.gloryEarned = 0;
+  }
+  guild.allianceSeasonId = seasonId;
+}
+
 function ensureAllianceGuild(guild) {
   if (!guild) return guild;
-  if (guild._allianceV2) return guild;
+  ensureAllianceWorldSeason();
+  const seasonId = currentGameSeason().seasonId;
+  if (guild._allianceV2) {
+    if (guild.allianceSeasonId !== seasonId) resetAllianceProgress(guild, seasonId);
+    return guild;
+  }
 
   guild.tag = guild.tag || guild.name?.slice(0, 3).toUpperCase().replace(/[^A-ZА-Я0-9]/gi, 'X') || 'AOB';
   guild.emblem = guild.emblem || defaultEmblem(guild.icon);
@@ -107,6 +140,7 @@ function ensureAllianceGuild(guild) {
   }
 
   guild._allianceV2 = true;
+  guild.allianceSeasonId = guild.allianceSeasonId || seasonId;
   return guild;
 }
 
@@ -220,7 +254,8 @@ function donateTreasury(user, guild, resources) {
     const n = Math.max(0, Math.floor(val));
     if (!n) continue;
     const have = user.resources?.[key] || 0;
-    const put = Math.min(n, have);
+    const available = Math.max(0, cap - (guild.treasury[key] || 0));
+    const put = Math.min(n, have, available);
     if (!put) continue;
     user.resources[key] = have - put;
     guild.treasury[key] = Math.min(cap, (guild.treasury[key] || 0) + put);
@@ -534,6 +569,11 @@ function publicAlliance(guild, users, heroPowerFn) {
       hp: Math.max(0, Math.round(guild.boss.hp)),
       maxHp: guild.boss.maxHp,
       defeatedCount: guild.boss.defeatedCount,
+      active: Boolean(guild.boss.active),
+      startsAt: guild.boss.startsAt || null,
+      endsAt: guild.boss.endsAt || null,
+      nextStartsAt: guild.boss.nextStartsAt || null,
+      dailyLimit: 5,
       skills: [
         { id: 'cleave', name: 'Кровокованный раскол', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар по переднему ряду.' },
         { id: 'chains', name: 'Цепи погибели', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Поражает весь отряд и снижает скорость.' },
@@ -541,10 +581,7 @@ function publicAlliance(guild, users, heroPowerFn) {
         { id: 'heart', name: 'Сердце колосса', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждый пятый ход получает щит.' },
       ],
       rewards: { gold: (500 + guild.boss.level * 150), crystals: 10 + guild.boss.level * 2, bloodRubies: 15 + guild.boss.level * 3, chest: 'Усиленный сундук босса' },
-      damageLog: Object.entries(guild.boss.damageLog || {})
-        .map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage }))
-        .sort((a, b) => b.damage - a.damage)
-        .slice(0, 10),
+      damageLog: Object.entries(guild.boss.damageLog || {}).map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage })).sort((a, b) => b.damage - a.damage).slice(0, 10),
     } : null,
     ownedForts: allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id).map((f) => f.id),
   };
