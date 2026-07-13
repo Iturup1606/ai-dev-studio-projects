@@ -70,15 +70,21 @@ const stanceDir = path.join(PUBLIC, 'images/heroes/battle-stance');
 const onDisk = fs.existsSync(stanceDir)
   ? fs.readdirSync(stanceDir).filter((f) => f.endsWith('.webp')).map((f) => f.replace(/\.webp$/, ''))
   : [];
-const catalogIds = new Set(heroes.map((h) => h.heroId));
-const orphans = onDisk.filter((id) => !catalogIds.has(id));
-const missingOnDisk = [...catalogIds].filter((id) => !onDisk.includes(id));
+// Expected filenames come from each hero's battleSide path (not the heroId),
+// so versioned assets like *_v2.webp are supported.
+const referenced = new Set(
+  heroes
+    .map((h) => (h.battleSide || '').split('?')[0].split('/').pop().replace(/\.webp$/, ''))
+    .filter(Boolean),
+);
+const orphans = onDisk.filter((f) => !referenced.has(f));
+const missingOnDisk = [...referenced].filter((f) => !onDisk.includes(f));
 
 if (orphans.length) {
   warnings.push(`orphan battle-stance files: ${orphans.join(', ')}`);
 }
 if (missingOnDisk.length) {
-  errors.push(`catalog heroes missing battle-stance file: ${missingOnDisk.join(', ')}`);
+  errors.push(`referenced battle-stance file missing on disk: ${missingOnDisk.join(', ')}`);
 }
 
 if (warnings.length) {

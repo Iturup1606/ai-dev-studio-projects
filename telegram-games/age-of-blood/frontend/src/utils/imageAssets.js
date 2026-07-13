@@ -1,5 +1,5 @@
 /** Cache-bust + WebP-first paths for mobile-optimized images. */
-export const ASSET_VER = '15';
+export const ASSET_VER = '16';
 
 /** Battle FX / status sprites — WebP in /images/battle-fx/ */
 export function fxAsset(name) {
