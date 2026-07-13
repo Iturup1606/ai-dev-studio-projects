@@ -103,6 +103,13 @@
   font-size: 22px;
   line-height: 1;
 }
+.expertise-talent-card__icon-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
 
 .expertise-talent-card__name {
   margin: 0;

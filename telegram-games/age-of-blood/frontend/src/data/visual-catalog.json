@@ -47,5 +47,92 @@
     "10": "/images/monsters/battle-stance/boss_swamp_hydra.webp",
     "20": "/images/monsters/battle-stance/boss_sand_colossus.webp",
     "30": "/images/monsters/battle-stance/boss_frost_lich.webp"
+  },
+  "mastery": {
+    "power": "/images/ui/mastery/mastery-power.webp",
+    "vitality": "/images/ui/mastery/mastery-vitality.webp",
+    "defense": "/images/ui/mastery/mastery-defense.webp",
+    "resourceGain": "/images/ui/mastery/mastery-resource-gain.webp",
+    "critDamage": "/images/ui/mastery/mastery-crit-damage.webp",
+    "agility": "/images/ui/mastery/mastery-agility.webp",
+    "critChance": "/images/ui/mastery/mastery-crit-chance.webp",
+    "luck": "/images/ui/mastery/mastery-luck.webp"
+  },
+  "seasonPass": {
+    "banner": "/images/season-pass/season-pass-banner.webp",
+    "trackFree": "/images/season-pass/track-free.webp",
+    "trackGold": "/images/season-pass/track-gold.webp",
+    "trackDiamond": "/images/season-pass/track-diamond.webp",
+    "rewardHero": "/images/season-pass/reward-hero.webp",
+    "rewardGear": "/images/season-pass/reward-gear.webp",
+    "rewardSummonCards": "/images/season-pass/reward-summon-cards.webp",
+    "rewardHeroDust": "/images/season-pass/reward-hero-dust.webp"
+  },
+  "alliance": {
+    "tabs": {
+      "hq": "/images/alliance/ui/tab-hq.webp",
+      "members": "/images/alliance/ui/tab-members.webp",
+      "war": "/images/alliance/ui/tab-war.webp",
+      "boss": "/images/alliance/ui/tab-boss.webp",
+      "chat": "/images/alliance/ui/tab-chat.webp"
+    },
+    "buildings": {
+      "academy": "/images/alliance/ui/building-academy.webp",
+      "barracks": "/images/alliance/ui/building-barracks.webp",
+      "council": "/images/alliance/ui/building-council.webp",
+      "treasury": "/images/alliance/ui/building-treasury.webp"
+    },
+    "tech": {
+      "forgePact": "/images/alliance/ui/tech-forge-pact.webp",
+      "gloryBanner": "/images/alliance/ui/tech-glory-banner.webp",
+      "harvestRite": "/images/alliance/ui/tech-harvest-rite.webp",
+      "warDrill": "/images/alliance/ui/tech-war-drill.webp",
+      "warHorn": "/images/alliance/ui/tech-war-horn.webp"
+    },
+    "actionHelp": "/images/alliance/ui/action-help.webp",
+    "rewardChest": "/images/alliance/ui/reward-chest.webp",
+    "treasuryVault": "/images/alliance/ui/treasury-vault.webp",
+    "boss": {
+      "art": "/images/alliance/boss/varkhan-battle.webp",
+      "skillChains": "/images/alliance/boss/skill-chains.webp",
+      "skillCleave": "/images/alliance/boss/skill-cleave.webp",
+      "skillHeart": "/images/alliance/boss/skill-heart.webp",
+      "skillRage": "/images/alliance/boss/skill-rage.webp"
+    }
+  },
+  "shop": {
+    "products": {
+      "diamonds_1000": "/images/ui/shop/diamonds-1000.webp",
+      "diamonds_5000": "/images/ui/shop/diamonds-5000.webp",
+      "starter_epic_bundle": "/images/ui/shop/starter-epic-bundle.webp",
+      "starter_summon_10": "/images/ui/shop/starter-summon-10.webp",
+      "season_pass_standard": "/images/ui/shop/season-pass-standard.webp",
+      "season_pass_elite": "/images/ui/shop/season-pass-elite.webp",
+      "battle_pass_premium": "/images/ui/shop/battle-pass-premium.webp",
+      "chest_epic": "/images/ui/shop/chest-epic.webp",
+      "chest_rare_pack": "/images/ui/shop/chest-rare-pack.webp",
+      "resources_starter": "/images/ui/shop/resources-starter.webp",
+      "resources_war_chest": "/images/ui/shop/resources-war-chest.webp",
+      "vip_bundle": "/images/ui/shop/vip-bundle.webp"
+    },
+    "banners": {
+      "starter": "/images/ui/shop/shop-starter-pack.webp",
+      "seasonPass": "/images/ui/shop/shop-season-pass.webp",
+      "battlePass": "/images/ui/shop/shop-battle-pass.webp",
+      "founder": "/images/ui/shop/shop-founder-pack.webp"
+    }
+  },
+  "cosmetics": {
+    "arena_crown": "/images/ui/cosmetics/arena-crown.webp",
+    "founder_frame": "/images/ui/cosmetics/exclusive-frame.webp"
+  },
+  "hub": {
+    "claimRewards": "/images/ui/hub/hub-claim-rewards.webp"
+  },
+  "wallet": {
+    "vaultHero": "/images/wallet/wallet-vault-hero.webp"
+  },
+  "altar": {
+    "threeHeroes": "/images/ui/altar-crystal-three-heroes.webp"
   }
 }

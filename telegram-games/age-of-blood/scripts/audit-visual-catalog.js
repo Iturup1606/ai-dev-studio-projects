@@ -35,6 +35,29 @@ for (const [floor, asset] of Object.entries(catalog.bossFloors || {})) {
   if (Number(floor) % 10 !== 0) errors.push(`boss floor is not a multiple of 10: ${floor}`);
 }
 
+// New UI sections (mastery, seasonPass, alliance, shop, cosmetics, hub, wallet,
+// altar): every string that looks like an image path must resolve to a real file.
+const seenPaths = new Map();
+function walkPaths(node, trail) {
+  if (typeof node === 'string') {
+    if (node.startsWith('/images/')) {
+      const rel = node.split('?')[0];
+      const file = path.join(root, 'frontend', 'public', rel.replace(/^\//, ''));
+      if (!fs.existsSync(file)) errors.push(`${trail}: missing file ${node}`);
+      else if (fs.statSync(file).size === 0) errors.push(`${trail}: empty file ${node}`);
+      if (seenPaths.has(rel)) errors.push(`duplicate asset ${rel} used by ${seenPaths.get(rel)} and ${trail}`);
+      else seenPaths.set(rel, trail);
+    }
+    return;
+  }
+  if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) walkPaths(v, `${trail}.${k}`);
+  }
+}
+for (const section of ['mastery', 'seasonPass', 'alliance', 'shop', 'cosmetics', 'hub', 'wallet', 'altar']) {
+  walkPaths(catalog[section], section);
+}
+
 if (errors.length) {
   console.error(`Visual catalog audit failed (${errors.length})`);
   errors.forEach((error) => console.error(`- ${error}`));

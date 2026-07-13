@@ -4,7 +4,22 @@ import { api } from '../utils/api';
 import { useBodyScrollLock } from './GameButton';
 import ResourceIcon from './ResourceIcon';
 import { fmt } from '../app/gameUiShared';
+import { seasonPassAsset } from '../utils/imageAssets';
 import './SeasonPassModal.css';
+
+/** Season-pass reward image with emoji fallback. */
+function SpImg({ src, emoji, cls }) {
+  if (!src) return <span className={cls} aria-hidden>{emoji}</span>;
+  return (
+    <img
+      className={`${cls} ${cls}--img`}
+      src={src}
+      alt=""
+      aria-hidden
+      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(emoji)); }}
+    />
+  );
+}
 
 const TRACKS = [
   { key: 'free', label: 'FREE', mult: '×1' },
@@ -36,7 +51,7 @@ function RewardBits({ reward }) {
     const r = RARITY[reward.hero] || RARITY.rare;
     bits.push(
       <span key="hero" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': r.color }}>
-        <span className="sp-reward-card" aria-hidden>🦸</span>
+        <SpImg src={seasonPassAsset('rewardHero')} emoji="🦸" cls="sp-reward-card" />
         <b>Герой</b>
       </span>,
     );
@@ -45,7 +60,7 @@ function RewardBits({ reward }) {
     const r = RARITY[reward.gear] || RARITY.rare;
     bits.push(
       <span key="gear" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': r.color }}>
-        <span className="sp-reward-card" aria-hidden>⚔️</span>
+        <SpImg src={seasonPassAsset('rewardGear')} emoji="⚔️" cls="sp-reward-card" />
         <b>Шмот</b>
       </span>,
     );
@@ -64,10 +79,10 @@ function RewardBits({ reward }) {
     }
   }
   if (reward.summonCards) {
-    bits.push(<span key="sc" className="sp-reward-bit"><span className="sp-reward-emoji">🎴</span><b>{reward.summonCards}</b></span>);
+    bits.push(<span key="sc" className="sp-reward-bit"><SpImg src={seasonPassAsset('rewardSummonCards')} emoji="🎴" cls="sp-reward-emoji" /><b>{reward.summonCards}</b></span>);
   }
   if (reward.heroDust) {
-    bits.push(<span key="hd" className="sp-reward-bit"><span className="sp-reward-emoji">✨</span><b>{reward.heroDust}</b></span>);
+    bits.push(<span key="hd" className="sp-reward-bit"><SpImg src={seasonPassAsset('rewardHeroDust')} emoji="✨" cls="sp-reward-emoji" /><b>{reward.heroDust}</b></span>);
   }
   return <>{bits}</>;
 }
@@ -144,6 +159,14 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
           <div className="sp-head__title">🎟️ Season Pass</div>
           <button type="button" className="sp-head__close" onClick={onClose} aria-label="Закрыть">✕</button>
         </header>
+        {seasonPassAsset('banner') && (
+          <img
+            className="sp-banner"
+            src={seasonPassAsset('banner')}
+            alt=""
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        )}
 
         {!sp ? (
           <p className="sp-loading">{msg || 'Загрузка пропуска…'}</p>
@@ -162,7 +185,14 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                 const price = tr.key === 'gold' ? sp.goldPrice : sp.diamondPrice;
                 return (
                   <div key={tr.key} className={`sp-track-col sp-track-col--${tr.key} ${owned ? 'sp-track-col--owned' : ''}`}>
-                    <div className="sp-track-name">{tr.label}<span className="sp-track-mult">{tr.mult}</span></div>
+                    <div className="sp-track-name">
+                      <SpImg
+                        src={seasonPassAsset(`track${tr.key.charAt(0).toUpperCase()}${tr.key.slice(1)}`)}
+                        emoji=""
+                        cls="sp-track-icon"
+                      />
+                      {tr.label}<span className="sp-track-mult">{tr.mult}</span>
+                    </div>
                     {tr.key !== 'free' && (
                       owned ? (
                         <div className="sp-track-owned">✓ Активен</div>

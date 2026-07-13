@@ -8,7 +8,23 @@ import AllianceChatPanel from '../components/AllianceChatPanel';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
+import { allianceAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
+
+/** Alliance tab icon image with emoji fallback. */
+function AllianceTabIcon({ tabKey, emoji }) {
+  const src = allianceAsset('tabs', tabKey);
+  if (!src) return <>{emoji}</>;
+  return (
+    <img
+      className="alliance-tab-icon"
+      src={src}
+      alt=""
+      aria-hidden
+      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(emoji)); }}
+    />
+  );
+}
 
 const SHIELD_SHAPES = ['kite', 'heater', 'round', 'wing'];
 const EMBLEM_SYMBOLS = ['🐉', '⚔️', '🛡️', '👑', '🔥', '⚡', '💀', '🦅', '🌙', '🗡️', '🐺', '☠️'];
@@ -845,11 +861,11 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        <button type="button" className={`cit-btn ${tab === 'hq' ? 'cit-active' : ''}`} onClick={() => setTab('hq')}>🏛️ {t('alliance.tabs.hq')}</button>
-        <button type="button" className={`cit-btn ${tab === 'war' ? 'cit-active' : ''}`} onClick={() => setTab('war')}>⚔️ {t('alliance.tabs.war')}</button>
-        <button type="button" className={`cit-btn ${tab === 'boss' ? 'cit-active' : ''}`} onClick={() => setTab('boss')}>🐉 {t('alliance.tabs.boss')}</button>
-        <button type="button" className={`cit-btn ${tab === 'chat' ? 'cit-active' : ''}`} onClick={() => setTab('chat')}>💬 {t('alliance.tabs.chat')}</button>
-        <button type="button" className={`cit-btn ${tab === 'members' ? 'cit-active' : ''}`} onClick={() => setTab('members')}>👥 {t('alliance.tabs.members')}</button>
+        <button type="button" className={`cit-btn ${tab === 'hq' ? 'cit-active' : ''}`} onClick={() => setTab('hq')}><AllianceTabIcon tabKey="hq" emoji="🏛️" /> {t('alliance.tabs.hq')}</button>
+        <button type="button" className={`cit-btn ${tab === 'war' ? 'cit-active' : ''}`} onClick={() => setTab('war')}><AllianceTabIcon tabKey="war" emoji="⚔️" /> {t('alliance.tabs.war')}</button>
+        <button type="button" className={`cit-btn ${tab === 'boss' ? 'cit-active' : ''}`} onClick={() => setTab('boss')}><AllianceTabIcon tabKey="boss" emoji="🐉" /> {t('alliance.tabs.boss')}</button>
+        <button type="button" className={`cit-btn ${tab === 'chat' ? 'cit-active' : ''}`} onClick={() => setTab('chat')}><AllianceTabIcon tabKey="chat" emoji="💬" /> {t('alliance.tabs.chat')}</button>
+        <button type="button" className={`cit-btn ${tab === 'members' ? 'cit-active' : ''}`} onClick={() => setTab('members')}><AllianceTabIcon tabKey="members" emoji="👥" /> {t('alliance.tabs.members')}</button>
       </div>
 
       {tab === 'hq' && (

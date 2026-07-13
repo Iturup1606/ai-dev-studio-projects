@@ -140,6 +140,8 @@
 }
 .sp-reward-icon, .sp-reward-bit .resource-icon-wrap { width: 13px; height: 13px; }
 .sp-reward-emoji { font-size: 12px; }
+.sp-reward-card--img { width: 22px; height: 22px; object-fit: contain; display: inline-block; vertical-align: middle; }
+.sp-reward-emoji--img { width: 15px; height: 15px; object-fit: contain; display: inline-block; vertical-align: middle; }
 
 .sp-foot { padding: 8px 12px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .sp-toast {
@@ -160,3 +162,14 @@
   background: rgba(0, 0, 0, 0.25);
 }
 .sp-claimall__cost .resource-icon-wrap { width: 13px; height: 13px; }
+
+.sp-banner {
+  width: 100%;
+  max-height: 88px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 10px;
+  margin: 8px 0 4px;
+  display: block;
+}
+.sp-track-icon--img { width: 22px; height: 22px; object-fit: contain; display: block; margin: 0 auto 2px; }

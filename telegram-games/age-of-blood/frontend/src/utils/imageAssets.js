@@ -1,3 +1,5 @@
+import visualCatalog from '../data/visual-catalog.json';
+
 /** Cache-bust + WebP-first paths for mobile-optimized images. */
 export const ASSET_VER = '16';
 
@@ -54,6 +56,50 @@ export function uiAsset(path) {
   if (path.startsWith('data:')) return path;
   const base = path.split('?')[0];
   return assetUrl(/\.webp$/i.test(base) ? base : toWebp(base));
+}
+
+/* ── Single-source visual-catalog resolvers (cache-busted) ───────────────── */
+
+/** Resolve a nested path from visual-catalog.json and cache-bust it. */
+function catalogPath(...keys) {
+  let node = visualCatalog;
+  for (const k of keys) node = node?.[k];
+  return typeof node === 'string' ? assetUrl(node) : null;
+}
+
+/** Mastery / expertise talent icon by talent id (power, vitality, …). */
+export function masteryIcon(talentId) {
+  return catalogPath('mastery', talentId);
+}
+
+/** Season pass art by key (banner, trackFree, rewardHero, …). */
+export function seasonPassAsset(key) {
+  return catalogPath('seasonPass', key);
+}
+
+/** Alliance art by nested keys, e.g. allianceAsset('tabs','hq'). */
+export function allianceAsset(...keys) {
+  return catalogPath('alliance', ...keys);
+}
+
+/** Real-shop product tile image by productId. */
+export function shopItemImage(productId) {
+  return catalogPath('shop', 'products', productId);
+}
+
+/** Real-shop category banner by key (starter, seasonPass, battlePass, founder). */
+export function shopBannerImage(key) {
+  return catalogPath('shop', 'banners', key);
+}
+
+/** Cosmetic image by cosmeticId (arena_crown, founder_frame). */
+export function cosmeticImage(id) {
+  return catalogPath('cosmetics', id);
+}
+
+/** Misc single-asset lookups (hub.claimRewards, wallet.vaultHero, altar.threeHeroes). */
+export function catalogAsset(section, key) {
+  return catalogPath(section, key);
 }
 
 /** @deprecated Hero art comes from shared/heroes-config.json via heroesCatalog.js */

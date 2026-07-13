@@ -6381,6 +6381,10 @@ html, body, #root {
 
 /* Вкладки внутри замка */
 .castle-inner-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.alliance-tab-icon {
+  width: 18px; height: 18px; object-fit: contain;
+  display: inline-block; vertical-align: middle; margin-right: 1px;
+}
 .cit-btn {
   flex: 1; padding: 9px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
   border: 1px solid var(--border-gold); background: var(--bg-panel); color: var(--text-dim);

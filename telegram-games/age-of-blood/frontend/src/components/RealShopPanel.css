@@ -236,6 +236,13 @@
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
+.shop-row__product-img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5));
+}
 .shop-row__icon-box:hover {
   transform: scale(1.03);
   box-shadow: 0 4px 16px rgba(246, 205, 95, 0.2);

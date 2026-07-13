@@ -3,6 +3,7 @@ import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import { api } from '../utils/api';
 import { TALENT_ORDER } from '../utils/accountTalentsConfig';
+import { masteryIcon } from '../utils/imageAssets';
 import './ExpertiseTab.css';
 
 export default function ExpertiseTab({ userId, onUserUpdate }) {
@@ -86,7 +87,16 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
               className={`expertise-talent-card${t.maxed ? ' expertise-talent-card--maxed' : ''}${flashId === id ? ' expertise-talent-card--flash' : ''}`}
             >
               <div className="expertise-talent-card__top">
-                <span className="expertise-talent-card__icon" aria-hidden>{t.icon}</span>
+                <span className="expertise-talent-card__icon" aria-hidden>
+                  {masteryIcon(id) ? (
+                    <img
+                      className="expertise-talent-card__icon-img"
+                      src={masteryIcon(id)}
+                      alt=""
+                      onError={(e) => { e.currentTarget.replaceWith(document.createTextNode(t.icon)); }}
+                    />
+                  ) : t.icon}
+                </span>
                 <div className="expertise-talent-card__title-wrap">
                   <h3 className="expertise-talent-card__name">{t.name}</h3>
                   <p className="expertise-talent-card__desc">{t.description}</p>
