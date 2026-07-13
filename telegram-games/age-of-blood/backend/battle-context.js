@@ -3,6 +3,30 @@ const { WORLD_IDS, defaultMapProgress } = require('./token-events');
 const MAP_STAGE_MIN = 0;
 const MAP_STAGE_MAX = 9;
 
+function mapAttemptDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function ensureMapDailyAttempts(user, now = Date.now()) {
+  const dayKey = mapAttemptDayKey(now);
+  if (!user.mapDailyAttempts || user.mapDailyAttempts.dayKey !== dayKey) {
+    user.mapDailyAttempts = { dayKey, completed: [] };
+  }
+  if (!Array.isArray(user.mapDailyAttempts.completed)) user.mapDailyAttempts.completed = [];
+  return user.mapDailyAttempts;
+}
+
+function mapStageAttemptKey(worldIdx, stageIdx) {
+  return `${worldIdx}:${stageIdx}`;
+}
+
+function markMapStageCompletedToday(user, worldIdx, stageIdx, now = Date.now()) {
+  const daily = ensureMapDailyAttempts(user, now);
+  const key = mapStageAttemptKey(worldIdx, stageIdx);
+  if (!daily.completed.includes(key)) daily.completed.push(key);
+  return daily;
+}
+
 function strictInteger(value) {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : null;
 }
@@ -22,6 +46,10 @@ function validateMapSelection(user, worldIdxValue, stageIdxValue) {
   const maxUnlockedStage = Number(progress[worldId] ?? (worldIdx === 0 ? 0 : -1));
   if (maxUnlockedStage < 0 || stageIdx > Math.min(MAP_STAGE_MAX, maxUnlockedStage)) {
     return { ok: false, error: 'map stage locked', code: 'MAP_STAGE_LOCKED' };
+  }
+  const daily = ensureMapDailyAttempts(user);
+  if (daily.completed.includes(mapStageAttemptKey(worldIdx, stageIdx))) {
+    return { ok: false, error: 'Этот этап карты уже пройден сегодня', code: 'MAP_STAGE_DAILY_COMPLETED' };
   }
 
   return {
@@ -103,5 +131,7 @@ module.exports = {
   MAP_STAGE_MAX,
   strictInteger,
   validateMapSelection,
+  ensureMapDailyAttempts,
+  markMapStageCompletedToday,
   resolveBattleContextFromSession,
 };

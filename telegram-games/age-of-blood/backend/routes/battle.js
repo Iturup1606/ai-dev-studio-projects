@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { hashBattleLog } = require('../battle-log');
 const { battleSimOpts } = require('../battle-utils');
-const { strictInteger, validateMapSelection, resolveBattleContextFromSession } = require('../battle-context');
+const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { ECON_SCALE } = require('../economy');
 
 function registerBattleRoutes(app, deps) {
@@ -255,6 +255,7 @@ function registerBattleRoutes(app, deps) {
       awardAllianceGlory?.(user, 'pve_win');
       if (isMap && worldIdx != null && stageIdx != null) {
         updateMapProgressOnWin(user, worldIdx, stageIdx);
+        markMapStageCompletedToday(user, worldIdx, stageIdx);
         if (stageIdx === 9) {
           recordTokenEvent(user, 'shard_boss', battleId, { worldIdx, stageIdx });
         }

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { isValidGuestUserId } = require('../guest-auth');
-const { validateMapSelection, resolveBattleContextFromSession } = require('../battle-context');
+const { validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { authenticatedUserId } = require('../solana-routes');
 const { distributedClaimKey } = require('../anti-cheat/distributed-claim');
 const { recordTokenEvent, verifyRewardEvent, commitRewardEvent } = require('../token-events');
@@ -35,6 +35,14 @@ describe('security regressions', () => {
     assert.deepEqual(validateMapSelection(user, 0, 2).value, {
       type: 'map', worldIdx: 0, stageIdx: 2, isBoss: false, difficulty: 3,
     });
+  });
+
+  it('blocks a completed map stage until the next UTC day', () => {
+    const user = { mapProgress: { forest: 2, desert: -1, winter: -1 } };
+    markMapStageCompletedToday(user, 0, 1);
+    assert.equal(validateMapSelection(user, 0, 1).code, 'MAP_STAGE_DAILY_COMPLETED');
+    user.mapDailyAttempts.dayKey = '2000-01-01';
+    assert.equal(validateMapSelection(user, 0, 1).ok, true);
   });
 
   it('uses session map context and rejects request mismatch', () => {
