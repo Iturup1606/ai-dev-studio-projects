@@ -19,6 +19,7 @@ function floorSortScore(user) {
 }
 
 const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
+const { isTestAccount } = require('./guest-auth');
 
 function effectiveLordAvatarId(user) {
   return user.lordAvatarTemplateId || user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;
@@ -27,7 +28,7 @@ function effectiveLordAvatarId(user) {
 function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
   const { displayLordName } = require('./lord-name');
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0)
+    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
     .map((u) => ({
       id: u.id,
       firstName: displayLordName(u),
@@ -45,7 +46,7 @@ function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
 function buildFloorLeaderboard(users, limit = 50) {
   const { displayLordName } = require('./lord-name');
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0)
+    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
     .map((u) => {
       const towerFloor = u.towerFloor || 0;
       const pveTier = u.pveTier || 0;
