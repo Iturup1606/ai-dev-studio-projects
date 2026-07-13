@@ -318,17 +318,42 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
         )}
         <p className="guild-boss-name">{boss.name}</p>
         <p className="guild-boss-lvl">Босс альянса, уровень {boss.level}</p>
-        <div className="guild-boss-skills" aria-hidden>
-          {[['skillRage', 'Ярость'], ['skillCleave', 'Рассечение'], ['skillChains', 'Цепи'], ['skillHeart', 'Сердце']].map(([k, label]) => {
-            const src = allianceAsset('boss', k);
-            return src ? <img key={k} className="guild-boss-skill" src={src} alt="" title={label} /> : null;
+        <div className="guild-boss-skills">
+          {(boss.skills && boss.skills.length
+            ? boss.skills.map((s) => ({ key: `skill${s.id.charAt(0).toUpperCase()}${s.id.slice(1)}`, label: s.name, desc: s.desc }))
+            : [['skillRage', 'Ярость'], ['skillCleave', 'Рассечение'], ['skillChains', 'Цепи'], ['skillHeart', 'Сердце']].map(([key, label]) => ({ key, label, desc: '' }))
+          ).map(({ key, label, desc }) => {
+            const src = allianceAsset('boss', key);
+            const title = desc ? `${label} — ${desc}` : label;
+            return src ? <img key={key} className="guild-boss-skill" src={src} alt={label} title={title} /> : null;
           })}
         </div>
         <div className="guild-boss-hp-track">
           <div className="guild-boss-hp-fill" style={{ width: `${hpPct}%` }} />
         </div>
         <p className="guild-boss-hp-text">{fmt(boss.hp)} / {fmt(boss.maxHp)} HP</p>
+        {boss.rewards && (
+          <p className="guild-boss-rewards">
+            Награда за победу: +{fmt(boss.rewards.gold)}<ResourceIcon type="gold" size="xs" />
+            {' '}+{fmt(boss.rewards.crystals)}<ResourceIcon type="crystals" size="xs" />
+            {' '}+{fmt(boss.rewards.bloodRubies)}<ResourceIcon type="bloodRubies" size="xs" />
+            {boss.rewards.chest ? ` · ${boss.rewards.chest}` : ''}
+          </p>
+        )}
       </div>
+
+      {boss.damageLog && boss.damageLog.length > 0 && (
+        <div className="guild-boss-damage-log">
+          <p className="guild-boss-damage-title">Топ по урону</p>
+          {boss.damageLog.map((row, i) => (
+            <div key={row.userId} className="guild-boss-damage-row">
+              <span className="guild-boss-damage-rank">{i + 1}</span>
+              <span className="guild-boss-damage-name">{row.name}</span>
+              <span className="guild-boss-damage-val">{fmt(row.damage)}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {lastResult && (
         <div className={`guild-attack-result ${lastResult.defeated ? 'guild-attack-win' : ''}`}>

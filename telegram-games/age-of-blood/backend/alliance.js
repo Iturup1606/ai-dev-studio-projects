@@ -534,6 +534,17 @@ function publicAlliance(guild, users, heroPowerFn) {
       hp: Math.max(0, Math.round(guild.boss.hp)),
       maxHp: guild.boss.maxHp,
       defeatedCount: guild.boss.defeatedCount,
+      skills: [
+        { id: 'cleave', name: 'Кровокованный раскол', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар по переднему ряду.' },
+        { id: 'chains', name: 'Цепи погибели', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Поражает весь отряд и снижает скорость.' },
+        { id: 'rage', name: 'Багровая ярость', icon: '/images/alliance/boss/skill-rage.webp', desc: 'На 50% здоровья усиливает урон.' },
+        { id: 'heart', name: 'Сердце колосса', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждый пятый ход получает щит.' },
+      ],
+      rewards: { gold: (500 + guild.boss.level * 150), crystals: 10 + guild.boss.level * 2, bloodRubies: 15 + guild.boss.level * 3, chest: 'Усиленный сундук босса' },
+      damageLog: Object.entries(guild.boss.damageLog || {})
+        .map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage }))
+        .sort((a, b) => b.damage - a.damage)
+        .slice(0, 10),
     } : null,
     ownedForts: allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id).map((f) => f.id),
   };
