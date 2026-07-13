@@ -151,6 +151,14 @@ const REAL_SHOP_CATALOG = {
     reward: { cosmeticId: 'arena_crown' },
     oneTime: true,
   },
+  cosmetic_exclusive_frame: {
+    productId: 'cosmetic_exclusive_frame',
+    name: 'Эксклюзивная рамка',
+    category: 'cosmetics',
+    prices: { USDC: 8, SOL: 0.06 },
+    reward: { cosmeticId: 'founder_frame' },
+    oneTime: true,
+  },
   vip_bundle: {
     productId: 'vip_bundle',
     name: 'VIP-бандл',

@@ -1376,6 +1376,9 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const mythicTraitKey = resolveMythicTraitKey(h);
   const balanceMods = getHeroBalanceMods(h.templateId);
   const enduranceDef = user ? getAmuletEffect(user, 'seal_endurance') : 0;
+  const cosmetics = new Set(user?.ownedCosmetics || []);
+  const cosmeticDamageMult = cosmetics.has('arena_crown') ? 1.03 : 1;
+  const cosmeticDefensePct = cosmetics.has('founder_frame') ? 0.05 : 0;
   const maxHp = Math.round(heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult);
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
@@ -1388,14 +1391,14 @@ function heroToBattler(h, kazarmaLvl, user = null) {
     mythicTrait: h.mythicTrait || HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null,
     statBonuses: {
       ...(extras.statBonuses || {}),
-      defensePct: (extras.statBonuses?.defensePct || 0) + enduranceDef,
+      defensePct: (extras.statBonuses?.defensePct || 0) + enduranceDef + cosmeticDefensePct,
     },
     critChanceBonus: extras.critChanceBonus,
     equipSpecials: {
       ...(h.equipSpecials || {}),
       ...extras.equipSpecials,
     },
-    damageMult: traitBonus.damageMult * balanceMods.damageMult,
+    damageMult: traitBonus.damageMult * balanceMods.damageMult * cosmeticDamageMult,
     healMult: balanceMods.healMult,
     lifestealPct: amuletBonuses.lifestealPct,
     thornsPct: amuletBonuses.thornsPct,
