@@ -6385,6 +6385,8 @@ html, body, #root {
   width: 18px; height: 18px; object-fit: contain;
   display: inline-block; vertical-align: middle; margin-right: 1px;
 }
+.alliance-section-icon { width: 20px; height: 20px; object-fit: contain; display: inline-block; vertical-align: middle; margin-right: 4px; }
+.alliance-btn-icon { width: 15px; height: 15px; object-fit: contain; display: inline-block; vertical-align: middle; margin-right: 3px; }
 .cit-btn {
   flex: 1; padding: 9px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
   border: 1px solid var(--border-gold); background: var(--bg-panel); color: var(--text-dim);

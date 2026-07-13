@@ -4,6 +4,15 @@ import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
 import { sendRealShopPayment } from '../utils/solanaPay';
 import { isTelegramWebView, openInExternalBrowser, openInPhantom, mobilePaymentStrategy } from '../utils/solanaWallet';
+import { shopBannerImage } from '../utils/imageAssets';
+
+/** Category → promo banner key (only categories that ship a banner). */
+const SECTION_BANNER = {
+  starter: 'starter',
+  season_pass: 'seasonPass',
+  battle_pass: 'battlePass',
+  founder: 'founder',
+};
 import RealShopPurchaseSuccess from './RealShopPurchaseSuccess';
 import RealShopRow from './RealShopRow';
 import './RealShopPanel.css';
@@ -279,6 +288,15 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
           )}
           {sections.map((section) => (
             <div key={section.id} className="real-shop__section">
+              {SECTION_BANNER[section.id] && shopBannerImage(SECTION_BANNER[section.id]) && (
+                <img
+                  className="real-shop__section-banner"
+                  src={shopBannerImage(SECTION_BANNER[section.id])}
+                  alt=""
+                  loading="lazy"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+              )}
               <h3 className="real-shop__section-title">{section.label}</h3>
               {section.products.map((product) => {
                 const isCrypto = product.paymentType === 'crypto';

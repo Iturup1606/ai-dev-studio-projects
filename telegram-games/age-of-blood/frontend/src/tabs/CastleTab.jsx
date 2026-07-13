@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
-import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
+import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset, catalogAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
 import ResourceIcon from '../components/ResourceIcon';
@@ -1107,7 +1107,13 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
               <>
                 <div className="altar-portrait">
                   <div className="altar-portrait__frame">
-                    <img src={ALTAR_PORTRAIT} alt="" className="altar-portrait__img" draggable={false} />
+                    <img
+                      src={catalogAsset('altar', 'threeHeroes') || ALTAR_PORTRAIT}
+                      alt=""
+                      className="altar-portrait__img"
+                      draggable={false}
+                      onError={(e) => { if (e.currentTarget.src !== ALTAR_PORTRAIT) e.currentTarget.src = ALTAR_PORTRAIT; }}
+                    />
                     <div className="altar-portrait__shine" aria-hidden="true" />
                   </div>
                 </div>

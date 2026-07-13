@@ -492,12 +492,12 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           onChange={(ev) => setDonateAmt(ev.target.value)}
         />
         <button type="button" className="btn btn-gold btn-tiny" disabled={busy} onClick={donateGlory}>Пожертвовать</button>
-        <button type="button" className="btn btn-ghost btn-tiny" disabled={busy} onClick={helpAll}>Помочь всем</button>
+        <button type="button" className="btn btn-ghost btn-tiny" disabled={busy} onClick={helpAll}><AllianceImg src={allianceAsset('actionHelp')} emoji="🤝" cls="alliance-btn-icon" /> Помочь всем</button>
       </div>
 
       {guild.chests?.length > 0 && (
         <div className="alliance-chests">
-          <h4 className="section-title">🎁 Сундуки альянса</h4>
+          <h4 className="section-title"><AllianceImg src={allianceAsset('rewardChest')} emoji="🎁" cls="alliance-section-icon" /> Сундуки альянса</h4>
           {guild.chests.map((c) => (
             <AllianceChestRow key={c.id} chest={c} userId={userId} onClaim={(a, u) => { onUpdate(a); onUserUpdate?.(u); }} />
           ))}
@@ -576,7 +576,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         })}
       </div>
 
-      <h4 className="section-title">🏦 Казна · +{guild.combatBonusPct || 0}% к бою</h4>
+      <h4 className="section-title"><AllianceImg src={allianceAsset('treasuryVault')} emoji="🏦" cls="alliance-section-icon" /> Казна · +{guild.combatBonusPct || 0}% к бою</h4>
       <p className="cds-hint alliance-treasury-balance">
         <ResourceRewardLine
           reward={{
