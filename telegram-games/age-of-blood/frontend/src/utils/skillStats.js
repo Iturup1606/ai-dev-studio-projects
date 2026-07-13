@@ -46,12 +46,47 @@ export function skillBehaviorChips(skill) {
   return chips;
 }
 
-/** Чипы для карточки навыка: урон / хил / поведение / ходы / КД */
-export function skillStatChips(skill) {
+/** Базовая атака героя из переданного контекста (число, герой или combatProfile). */
+function resolveAtk(context) {
+  if (context == null) return 0;
+  if (typeof context === 'number') return Number.isFinite(context) ? context : 0;
+  const atk = context.atk
+    ?? context.combatProfile?.atk
+    ?? context.combat?.atk
+    ?? context.hero?.combatProfile?.atk;
+  return Number(atk) || 0;
+}
+
+/**
+ * Эффективный урон навыка = базовая атака × урон%.
+ * damagePct масштабируется ролью, а не редкостью, поэтому сырой процент вводит в
+ * заблуждение (у мифического героя он может быть ниже, чем у эпического). Здесь мы
+ * приводим его к абсолютному значению урона, где более редкие герои читаются сильнее.
+ * Клэмп 0.1..4.5 повторяет backend skillDamageMultiplier.
+ */
+export function effectiveSkillDamage(skill, context) {
+  const pct = Math.max(0, Number(skill?.damagePct) || 0);
+  const atk = resolveAtk(context);
+  if (pct <= 0 || atk <= 0) return 0;
+  const mult = Math.min(4.5, Math.max(0.1, pct / 100));
+  return Math.round(atk * mult);
+}
+
+/**
+ * Чипы для карточки навыка: урон / хил / поведение / ходы / КД.
+ * Если передан контекст с атакой героя (герой/combatProfile/число), урон
+ * показывается как эффективное значение (атк-масштабированное), иначе — как %.
+ */
+export function skillStatChips(skill, context) {
   const s = skillCombatStats(skill);
   const chips = [];
   if (s.damagePct > 0) {
-    chips.push({ key: 'dmg', icon: '⚔️', label: `Урон ${s.damagePct}%`, value: s.damagePct });
+    const eff = effectiveSkillDamage(skill, context);
+    if (eff > 0) {
+      chips.push({ key: 'dmg', icon: '⚔️', label: `Урон ${eff}`, value: eff, pct: s.damagePct });
+    } else {
+      chips.push({ key: 'dmg', icon: '⚔️', label: `Урон ${s.damagePct}%`, value: s.damagePct });
+    }
   }
   if (s.healPct > 0) {
     chips.push({ key: 'heal', icon: '💚', label: `Исцел. ${s.healPct}%`, value: s.healPct });
@@ -75,6 +110,6 @@ export function skillStatChips(skill) {
   return chips;
 }
 
-export function formatSkillStatsLine(skill) {
-  return skillStatChips(skill).map((c) => c.label).join(' · ');
+export function formatSkillStatsLine(skill, context) {
+  return skillStatChips(skill, context).map((c) => c.label).join(' · ');
 }

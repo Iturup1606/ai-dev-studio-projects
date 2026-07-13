@@ -107,6 +107,8 @@ function authMiddleware(req, res, next) {
   if (!path.startsWith('/api/')) return next();
   if (PUBLIC_API_PATHS.has(path)) return next();
   if (path.startsWith('/api/admin/')) return next();
+  // Debug/dev faucets are gated by adminAuth (admin key), not a user session.
+  if (path.startsWith('/api/debug/') || path.startsWith('/api/dev/')) return next();
 
   const auth = resolveAuthUserId(req);
   if (!auth) {

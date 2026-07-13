@@ -1803,7 +1803,7 @@
           "desc": "Heals allies for a small amount each turn.",
           "unlockLevel": 10,
           "damagePct": 0,
-          "healPct": 79,
+          "healPct": 70,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
@@ -1886,7 +1886,7 @@
           "desc": "Reduces healing received by marked foes.",
           "unlockLevel": 5,
           "damagePct": 0,
-          "healPct": 105,
+          "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
@@ -1933,7 +1933,7 @@
       },
       "combatProfile": {
         "hp": 1700,
-        "atk": 310,
+        "atk": 290,
         "def": 85,
         "spd": 120,
         "crit": 16,
@@ -2126,7 +2126,7 @@
       },
       "combatProfile": {
         "hp": 1150,
-        "atk": 340,
+        "atk": 290,
         "def": 62,
         "spd": 132,
         "crit": 20,
@@ -2323,7 +2323,7 @@
           "desc": "Heals two lowest HP allies and increases their ATK, but sacrifices a small part of her HP.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 71,
+          "healPct": 70,
           "durationTurns": 1,
           "cooldown": 1,
           "behavior": {
@@ -2338,7 +2338,7 @@
           "desc": "Strong heal on lowest-HP ally.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 77,
+          "healPct": 70,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {}
@@ -2364,7 +2364,7 @@
           "desc": "Damage that heals the caster.",
           "unlockLevel": 10,
           "damagePct": 268,
-          "healPct": 113,
+          "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4
         }
@@ -2397,7 +2397,7 @@
       },
       "combatProfile": {
         "hp": 1250,
-        "atk": 330,
+        "atk": 290,
         "def": 64,
         "spd": 88,
         "crit": 14,
@@ -2494,7 +2494,7 @@
       },
       "combatProfile": {
         "hp": 1550,
-        "atk": 295,
+        "atk": 290,
         "def": 80,
         "spd": 112,
         "crit": 20,
@@ -2511,7 +2511,7 @@
           "desc": "Deals damage to one enemy and heals herself for part of the damage dealt.",
           "unlockLevel": 1,
           "damagePct": 113,
-          "healPct": 71,
+          "healPct": 70,
           "durationTurns": 1,
           "cooldown": 1
         },
@@ -2611,7 +2611,7 @@
           "desc": "Places a totem that heals allies over time.",
           "unlockLevel": 1,
           "damagePct": 157,
-          "healPct": 77,
+          "healPct": 70,
           "durationTurns": 2,
           "cooldown": 2
         },
@@ -2669,7 +2669,7 @@
       },
       "combatProfile": {
         "hp": 1280,
-        "atk": 300,
+        "atk": 290,
         "def": 66,
         "spd": 116,
         "crit": 14,
@@ -3089,7 +3089,7 @@
           "desc": "Heals allies at the end of each turn for 2 turns.",
           "unlockLevel": 10,
           "damagePct": 0,
-          "healPct": 101,
+          "healPct": 70,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -3175,7 +3175,7 @@
           "desc": "Damages marked enemies and heals herself.",
           "unlockLevel": 5,
           "damagePct": 241,
-          "healPct": 84,
+          "healPct": 70,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
@@ -3217,7 +3217,7 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 300,
+        "str": 340,
         "int": 135,
         "sta": 227,
         "agi": 70,
@@ -3225,7 +3225,7 @@
       },
       "combatProfile": {
         "hp": 3400,
-        "atk": 300,
+        "atk": 340,
         "def": 230,
         "spd": 70,
         "crit": 6,
@@ -3948,7 +3948,7 @@
       },
       "combatProfile": {
         "hp": 2150,
-        "atk": 590,
+        "atk": 540,
         "def": 110,
         "spd": 102,
         "crit": 20,
@@ -4306,14 +4306,14 @@
       "rarity": "mythic",
       "stats": {
         "str": 374,
-        "int": 680,
+        "int": 700,
         "sta": 257,
         "agi": 140,
         "acc": 56
       },
       "combatProfile": {
         "hp": 3600,
-        "atk": 680,
+        "atk": 700,
         "def": 220,
         "spd": 140,
         "crit": 14,
@@ -4348,7 +4348,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
             "freeze": true,
             "slow": true
@@ -4360,7 +4360,7 @@
           "name": "Void Distortion",
           "desc": "AoE void damage; enemies hit act last next round.",
           "unlockLevel": 5,
-          "damagePct": 195,
+          "damagePct": 265,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
@@ -4450,10 +4450,10 @@
           "name": "Blade Orbit",
           "desc": "Command floating blood blades to strike the highest-ATK foe twice.",
           "unlockLevel": 1,
-          "damagePct": 260,
+          "damagePct": 270,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 2
         },
         {
           "slot": 3,
@@ -4464,7 +4464,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
             "mark": true,
             "antiHeal": true,
@@ -4511,7 +4511,7 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 560,
+        "str": 620,
         "int": 252,
         "sta": 329,
         "agi": 92,
@@ -4519,7 +4519,7 @@
       },
       "combatProfile": {
         "hp": 4600,
-        "atk": 560,
+        "atk": 620,
         "def": 290,
         "spd": 92,
         "crit": 8,
@@ -4553,7 +4553,7 @@
           "damagePct": 90,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
             "taunt": true
           }
@@ -4564,7 +4564,7 @@
           "name": "Leviathan Tide",
           "desc": "AoE abyssal damage; summoned shades gain ATK.",
           "unlockLevel": 5,
-          "damagePct": 185,
+          "damagePct": 300,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,

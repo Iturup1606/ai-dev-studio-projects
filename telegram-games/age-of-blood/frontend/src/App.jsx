@@ -180,7 +180,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.1.4';
 
 function TabLoadingFallback() {
   return <div className="tab-content"><p className="empty-text">Загрузка…</p></div>;

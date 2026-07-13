@@ -4,7 +4,6 @@
 
 const crypto = require('crypto');
 const { rejectUntrustedClientFields } = require('./client-guard');
-const { rateLimitMiddleware } = require('./rate-limiter');
 const { ensureGameSecurity, logSuspiciousEvent, extractRequestMeta } = require('./suspicious-log');
 const { ensureSecurityProfile, setSoftLock, isSoftLocked } = require('./security-profile');
 const { applyResourceChange, chargeResources, snapshotResources } = require('./resource-ledger');
@@ -54,18 +53,13 @@ function registerAntiCheat(app, deps) {
 
   app.use(attachRequestContext);
   app.use(rejectUntrustedClientFields);
-  app.use(rateLimitMiddleware());
+  // NB: rate limiting is mounted in server.js AFTER authMiddleware so it can key
+  // strictly on the resolved req.authenticatedUserId (never client-supplied ids).
 
-  // Block debug cheats in production unless admin key present
-  app.use('/api/debug', (req, res, next) => {
-    if (process.env.NODE_ENV === 'production' && !ADMIN_KEY) {
-      return res.status(404).json({ error: 'not found' });
-    }
-    if (process.env.NODE_ENV === 'production') {
-      return adminAuth(req, res, next);
-    }
-    return next();
-  });
+  // Debug/dev faucets always require the admin key (fail closed) — mounted before
+  // authMiddleware so an admin key alone (no user session) is sufficient.
+  app.use('/api/debug', adminAuth);
+  app.use('/api/dev', adminAuth);
 
   // ── Admin: suspicious events & player moderation ──
   app.get('/api/admin/security/events', adminAuth, (req, res) => {

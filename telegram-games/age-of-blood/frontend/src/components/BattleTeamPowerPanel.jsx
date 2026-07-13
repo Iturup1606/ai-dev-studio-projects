@@ -37,13 +37,17 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
         className="battle-team-power__toggle"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        title="Приблизительная оценка по характеристикам отряда. Не предсказывает исход боя — победа зависит от навыков, синергии и хода сражения."
       >
-        <span>📊 Мощь отряда{finalPower ? `: ${fmt(finalPower)}` : ''}</span>
+        <span>📊 Оценка силы отряда{finalPower ? `: ~${fmt(finalPower)}` : ''}</span>
         <span className="battle-team-power__chevron" aria-hidden>{open ? '▲' : '▼'}</span>
       </button>
 
       {open && (
         <div className="battle-team-power__body">
+          <p className="battle-team-power__hint">
+            Приблизительная оценка по характеристикам — не предсказывает победителя.
+          </p>
           {loading && !snapshot && (
             <p className="battle-team-power__hint">Загрузка…</p>
           )}

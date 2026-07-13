@@ -421,7 +421,10 @@ function registerBattleRoutes(app, deps) {
       }
     } else {
       enemyTeam = team.map((h, i) => ({
-        name: sessionResult.session.opponentName || `Соперник ${i + 1}`,
+        // Distinct per-slot names so synthetic/bot enemies don't collide in display.
+        name: sessionResult.session.opponentName
+          ? `${sessionResult.session.opponentName} ${i + 1}`
+          : `Соперник ${i + 1}`,
         stats: { str: h.stats.str * 0.9, int: h.stats.int * 0.9, sta: h.stats.sta, agi: h.stats.agi * 0.9, acc: h.stats.acc * 0.9 },
         maxHp: h.maxHp,
         role: 'melee',

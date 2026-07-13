@@ -31,7 +31,11 @@ function validateTelegramInitData(initData, botToken) {
   }
 
   const authDate = parseInt(params.get('auth_date') || '0', 10);
-  if (authDate && Date.now() / 1000 - authDate > INIT_DATA_MAX_AGE_SEC) {
+  if (!Number.isFinite(authDate) || authDate <= 0) {
+    // Missing/invalid auth_date means we cannot verify freshness — treat as invalid.
+    return { ok: false, error: 'initData has no valid auth_date' };
+  }
+  if (Date.now() / 1000 - authDate > INIT_DATA_MAX_AGE_SEC) {
     return { ok: false, error: 'initData expired' };
   }
 

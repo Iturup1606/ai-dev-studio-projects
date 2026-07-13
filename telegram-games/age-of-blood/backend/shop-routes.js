@@ -49,9 +49,13 @@ function registerRealShopRoutes(app, deps) {
   });
 
   // Order status — for mobile deeplink polling after wallet confirmation.
+  // Scoped by order ownership: a player may only read their own orders.
   app.get('/api/real-shop/order/:orderId', (req, res) => {
     const order = getOrder(req.params.orderId);
     if (!order) return res.status(404).json({ error: 'Заказ не найден' });
+    if (order.userId !== req.authenticatedUserId) {
+      return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
+    }
     res.json({ order: publicOrderPayload(order) });
   });
 
@@ -136,7 +140,13 @@ function registerRealShopRoutes(app, deps) {
     if (order.userId !== userId) return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
 
     const cfg = getRealShopConfig();
-    const useDryRun = cfg.dryRun && dryRunRequested === true;
+    // Free (dry-run) fulfillment is only ever allowed on a non-production,
+    // non-mainnet-beta box that itself has dry-run enabled. A client sending
+    // dryRun:true can never, on its own, trigger free fulfillment.
+    const dryRunAllowed = cfg.dryRun
+      && process.env.NODE_ENV !== 'production'
+      && cfg.network !== 'mainnet-beta';
+    const useDryRun = dryRunAllowed && dryRunRequested === true;
 
     let sig = String(txSignature || '').trim();
     let dryRunPreview = null;

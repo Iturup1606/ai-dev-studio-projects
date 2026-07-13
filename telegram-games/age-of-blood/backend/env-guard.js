@@ -66,6 +66,23 @@ function assertProductionEnv() {
     );
   }
 
+  // Fatal: a real-money mainnet shop must never be started in DRY RUN — that
+  // would let clients claim goods without paying. This is a misconfiguration,
+  // not a warning.
+  if (process.env.REAL_SHOP_ENABLED === '1') {
+    const { getRealShopConfig } = require('./shop-config');
+    const shop = getRealShopConfig();
+    const dryRunRequested = !!process.env.REAL_SHOP_DRY_RUN
+      && process.env.REAL_SHOP_DRY_RUN !== '0';
+    if (shop.network === 'mainnet-beta' && shop.treasuryValid && dryRunRequested) {
+      console.error(
+        '❌ FATAL: REAL_SHOP_DRY_RUN включён на mainnet-beta с настроенной казной — '
+          + 'реальный магазин не может работать в режиме DRY RUN. Снимите REAL_SHOP_DRY_RUN. См. DEPLOY.md',
+      );
+      process.exit(1);
+    }
+  }
+
   return { ok: true, mode: 'production', authMode };
 }
 

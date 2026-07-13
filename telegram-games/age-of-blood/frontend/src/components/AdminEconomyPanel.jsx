@@ -8,16 +8,27 @@ const RESOURCE_LABELS = {
   crystals: 'Алмазы', summonCards: 'Карты призыва', heroDust: 'Пыль героев',
 };
 
-async function adminRequest(path, key, body) {
+async function adminRequest(path, key, body, method) {
+  const verb = method || (body ? 'POST' : 'GET');
+  const sendBody = verb !== 'GET' && verb !== 'HEAD' && body != null;
   const response = await fetch(`${API_URL}${path}`, {
-    method: body ? 'POST' : 'GET',
+    method: verb,
     headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
-    body: body ? JSON.stringify(body) : undefined,
+    body: sendBody ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   return data;
 }
+
+function adminGet(path, key) {
+  return adminRequest(path, key, undefined, 'GET');
+}
+
+const GRANT_FIELDS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'bloodRubies', 'summonCards', 'heroDust'];
+const PLAYER_RESOURCE_LABELS = { ...RESOURCE_LABELS, bloodRubies: 'Кровавые рубины' };
+const SOFT_LOCK_AREAS = ['battle', 'shop', 'claim', 'pvp', 'summon'];
+const emptyGrant = () => Object.fromEntries(GRANT_FIELDS.map((key) => [key, 0]));
 
 export default function AdminEconomyPanel() {
   const [adminKey, setAdminKey] = useState('');
@@ -33,6 +44,101 @@ export default function AdminEconomyPanel() {
   });
   const [mailPreview, setMailPreview] = useState(null);
   const [mailResult, setMailResult] = useState(null);
+
+  // Section 1 — moderation
+  const [securityEvents, setSecurityEvents] = useState(null);
+  const [modUserId, setModUserId] = useState('');
+  const [modProfile, setModProfile] = useState(null);
+  const [softLock, setSoftLock] = useState({ area: 'battle', enabled: true, reason: '' });
+
+  // Section 2 — analytics
+  const [analytics, setAnalytics] = useState(null);
+
+  // Section 3 — player management
+  const [playerId, setPlayerId] = useState('');
+  const [player, setPlayer] = useState(null);
+  const [grant, setGrant] = useState({ resources: emptyGrant(), reason: '' });
+  const [grantResult, setGrantResult] = useState(null);
+
+  async function loadSecurityEvents() {
+    setBusy(true); setError('');
+    try {
+      const data = await adminGet('/api/admin/security/events?limit=100', adminKey);
+      setSecurityEvents(data);
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+
+  async function lookupModUser() {
+    if (!modUserId.trim()) return;
+    setBusy(true); setError('');
+    try {
+      const data = await adminGet(`/api/admin/security/user/${encodeURIComponent(modUserId.trim())}`, adminKey);
+      setModProfile(data);
+    } catch (e) { setError(e.message); setModProfile(null); }
+    setBusy(false);
+  }
+
+  async function markSuspicious(patch) {
+    if (!modProfile) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/security/mark-suspicious', adminKey, { userId: modProfile.userId, ...patch });
+      await lookupModUser();
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+
+  async function applySoftLock() {
+    if (!modProfile) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/security/soft-lock', adminKey, {
+        userId: modProfile.userId, area: softLock.area, enabled: softLock.enabled, reason: softLock.reason,
+      });
+      await lookupModUser();
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+
+  async function loadAnalytics() {
+    setBusy(true); setError('');
+    try {
+      const data = await adminGet('/api/admin/analytics/recent?limit=100', adminKey);
+      setAnalytics(data);
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+
+  async function loadPlayer() {
+    if (!playerId.trim()) return;
+    setBusy(true); setError(''); setGrantResult(null);
+    try {
+      const data = await adminGet(`/api/admin/players/${encodeURIComponent(playerId.trim())}`, adminKey);
+      setPlayer(data);
+    } catch (e) { setError(e.message); setPlayer(null); }
+    setBusy(false);
+  }
+
+  function changeGrant(key, value) {
+    setGrant((current) => ({ ...current, resources: { ...current.resources, [key]: Math.trunc(Number(value) || 0) } }));
+    setGrantResult(null);
+  }
+
+  async function submitGrant() {
+    if (!player || !grant.reason.trim()) return;
+    const resources = Object.fromEntries(Object.entries(grant.resources).filter(([, amount]) => amount !== 0));
+    setBusy(true); setError('');
+    try {
+      const data = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant`, adminKey, {
+        resources, reason: grant.reason.trim(),
+      });
+      setGrantResult(data.resources || data.result?.resources || data);
+      setGrant({ resources: emptyGrant(), reason: '' });
+      await loadPlayer();
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
 
   async function loadReport() {
     setBusy(true); setError('');
@@ -195,6 +301,172 @@ export default function AdminEconomyPanel() {
           </div>
         )}
         {mailResult && <div className="admin-mail__success"><strong>Рассылка отправлена</strong><span>Доставлено: {mailResult.delivered}</span>{mailResult.alreadyDelivered > 0 && <span>Уже было доставлено: {mailResult.alreadyDelivered}</span>}<span>ID: {mailResult.campaignId}</span></div>}
+      </section>
+
+      <section className="admin-economy__panel admin-mod">
+        <div className="admin-mail__heading">
+          <div><h2>Модерация игроков</h2><p>Подозрительные события, профиль безопасности и защитные действия.</p></div>
+          <button type="button" disabled={busy || !adminKey} onClick={loadSecurityEvents}>Загрузить события</button>
+        </div>
+
+        {securityEvents && (
+          <div className="admin-economy__table-wrap">
+            <div className="admin-mod__count">Всего событий: {securityEvents.total ?? securityEvents.events?.length ?? 0}</div>
+            <table>
+              <thead><tr><th>userId</th><th>Действие</th><th>Причина</th><th>Уровень</th><th>Meta</th></tr></thead>
+              <tbody>
+                {(securityEvents.events || []).map((ev, i) => (
+                  <tr key={ev.id || `${ev.userId}-${i}`}>
+                    <td>{ev.userId}</td><td>{ev.action}</td><td>{ev.reason}</td>
+                    <td className={ev.severity === 'high' || ev.severity === 'critical' ? 'is-negative' : ''}>{ev.severity}</td>
+                    <td className="admin-mod__meta">{ev.meta != null ? JSON.stringify(ev.meta) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(securityEvents.events || []).length && <p className="admin-mod__empty">Событий не найдено.</p>}
+          </div>
+        )}
+
+        <div className="admin-mod__lookup">
+          <label>ID игрока<input value={modUserId} onChange={(e) => setModUserId(e.target.value)} placeholder="userId" /></label>
+          <button type="button" disabled={busy || !adminKey || !modUserId.trim()} onClick={lookupModUser}>Найти профиль</button>
+        </div>
+
+        {modProfile && (
+          <div className="admin-mod__profile">
+            <div className="admin-mail__heading">
+              <div><h3>Профиль безопасности · {modProfile.userId}</h3></div>
+              <div className="admin-mod__flags">
+                <span className={modProfile.security?.suspicious ? 'is-negative' : 'is-positive'}>Подозрительный: {String(!!modProfile.security?.suspicious)}</span>
+                <span className={modProfile.security?.walletBanned ? 'is-negative' : 'is-positive'}>Кошелёк-бан: {String(!!modProfile.security?.walletBanned)}</span>
+              </div>
+            </div>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>Suspicious score</span><strong>{modProfile.security?.suspiciousScore ?? 0}</strong></article>
+              <article><span>Claims</span><strong>{modProfile.security?.claimsCount ?? 0}</strong></article>
+              <article><span>Soft-locks</span><strong>{Object.keys(modProfile.security?.softLocks || {}).length}</strong></article>
+              <article><span>Логи (res/pvp/battle)</span><strong>{(modProfile.security?.resourcesLog?.length || 0)}/{(modProfile.security?.pvpLog?.length || 0)}/{(modProfile.security?.battleLog?.length || 0)}</strong></article>
+            </div>
+
+            {modProfile.security?.softLocks && Object.keys(modProfile.security.softLocks).length > 0 && (
+              <div className="admin-mod__softlocks">
+                {Object.entries(modProfile.security.softLocks).map(([area, val]) => (
+                  <div className="admin-economy__metric" key={area}><span>{area}</span><b className="is-negative">{typeof val === 'object' ? JSON.stringify(val) : String(val)}</b></div>
+                ))}
+              </div>
+            )}
+
+            <div className="admin-mod__actions">
+              <button type="button" disabled={busy} onClick={() => markSuspicious({ suspicious: !modProfile.security?.suspicious })}>
+                {modProfile.security?.suspicious ? 'Снять пометку' : 'Пометить подозрительным'}
+              </button>
+              <button type="button" disabled={busy} onClick={() => markSuspicious({ walletBanned: !modProfile.security?.walletBanned })}>
+                {modProfile.security?.walletBanned ? 'Снять бан кошелька' : 'Забанить кошелёк'}
+              </button>
+            </div>
+
+            <div className="admin-mod__softlock-form">
+              <h4>Soft-lock области</h4>
+              <label>Область
+                <select value={softLock.area} onChange={(e) => setSoftLock({ ...softLock, area: e.target.value })}>
+                  {SOFT_LOCK_AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </label>
+              <label>Состояние
+                <select value={softLock.enabled ? 'on' : 'off'} onChange={(e) => setSoftLock({ ...softLock, enabled: e.target.value === 'on' })}>
+                  <option value="on">Включить блокировку</option><option value="off">Снять блокировку</option>
+                </select>
+              </label>
+              <label>Причина<input value={softLock.reason} onChange={(e) => setSoftLock({ ...softLock, reason: e.target.value })} /></label>
+              <button type="button" disabled={busy} onClick={applySoftLock}>Применить soft-lock</button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="admin-economy__panel admin-analytics">
+        <div className="admin-mail__heading">
+          <div><h2>Аналитика / мониторинг</h2><p>Последние события телеметрии, новые сверху.</p></div>
+          <button type="button" disabled={busy || !adminKey} onClick={loadAnalytics}>Загрузить события</button>
+        </div>
+        {analytics && (
+          <div className="admin-economy__table-wrap">
+            <table>
+              <thead><tr><th>Событие</th><th>userId</th><th>Время</th><th>Meta</th></tr></thead>
+              <tbody>
+                {(analytics.events || []).map((ev, i) => (
+                  <tr key={ev.id || `${ev.event}-${i}`}>
+                    <td>{ev.event || ev.name || ev.type}</td>
+                    <td>{ev.userId}</td>
+                    <td>{ev.time || ev.timestamp || ev.createdAt || ''}</td>
+                    <td className="admin-mod__meta">{ev.meta != null ? JSON.stringify(ev.meta) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(analytics.events || []).length && <p className="admin-mod__empty">Событий не найдено.</p>}
+          </div>
+        )}
+      </section>
+
+      <section className="admin-economy__panel admin-player">
+        <div className="admin-mail__heading">
+          <div><h2>Управление игроком</h2><p>Просмотр профиля и начисление ресурсов (дельты, могут быть отрицательными).</p></div>
+        </div>
+        <div className="admin-mod__lookup">
+          <label>ID игрока<input value={playerId} onChange={(e) => setPlayerId(e.target.value)} placeholder="userId" /></label>
+          <button type="button" disabled={busy || !adminKey || !playerId.trim()} onClick={loadPlayer}>Загрузить игрока</button>
+        </div>
+
+        {player && (
+          <div className="admin-player__view">
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>Lord level</span><strong>{player.lordLevel}</strong></article>
+              <article><span>Куплено алмазов</span><strong>{fmt(player.purchasedDiamonds || 0)}</strong></article>
+              <article><span>Героев</span><strong>{player.heroesCount ?? player.heroes?.length ?? 0}</strong></article>
+              <article><span>Активность</span><strong className="admin-player__ts">{player.lastActive || '—'}</strong></article>
+            </div>
+
+            <h3>Ресурсы</h3>
+            <div className="admin-mail__rewards admin-player__resources">
+              {Object.entries(player.resources || {}).map(([key, value]) => (
+                <div className="admin-economy__metric" key={key}><span>{PLAYER_RESOURCE_LABELS[key] || key}</span><b>{fmt(value)}</b></div>
+              ))}
+            </div>
+
+            <h3>Герои</h3>
+            <div className="admin-economy__table-wrap">
+              <table>
+                <thead><tr><th>Имя</th><th>Редкость</th><th>Уровень</th><th>Звёзды</th></tr></thead>
+                <tbody>
+                  {(player.heroes || []).map((h) => (
+                    <tr key={h.id}><td>{h.name}</td><td>{h.rarity}</td><td>{h.level}</td><td>{h.stars}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              {!(player.heroes || []).length && <p className="admin-mod__empty">Героев нет.</p>}
+            </div>
+
+            <div className="admin-player__grant">
+              <h3>Начисление ресурсов (дельты)</h3>
+              <p className="admin-player__hint">Указывайте изменение к текущему балансу. Отрицательные значения списывают ресурсы.</p>
+              <div className="admin-mail__rewards">
+                {GRANT_FIELDS.map((key) => (
+                  <label key={key}>{PLAYER_RESOURCE_LABELS[key] || key}<input type="number" value={grant.resources[key]} onChange={(e) => changeGrant(key, e.target.value)} /></label>
+                ))}
+              </div>
+              <label>Причина<input value={grant.reason} onChange={(e) => { setGrant((c) => ({ ...c, reason: e.target.value })); setGrantResult(null); }} placeholder="Обязательно" /></label>
+              <button type="button" disabled={busy || !grant.reason.trim()} onClick={submitGrant}>Начислить</button>
+              {grantResult && (
+                <div className="admin-mail__success">
+                  <strong>Ресурсы обновлены</strong>
+                  <div className="admin-player__grant-result">{Object.entries(grantResult).map(([key, value]) => <span key={key}>{PLAYER_RESOURCE_LABELS[key] || key}: {fmt(value)}</span>)}</div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </section>
     </main>
   );

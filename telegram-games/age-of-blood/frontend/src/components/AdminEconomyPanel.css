@@ -46,5 +46,33 @@
 .admin-retention { display:grid; gap:14px; }
 .admin-retention h3 { margin:0 0 8px; color:#b9c7dc; font-size:13px; }
 .admin-retention__cards { margin:0; }
+.admin-mod, .admin-analytics, .admin-player { display: grid; gap: 14px; }
+.admin-mod__count { margin-bottom: 8px; color: #9ca9bd; font-size: 12px; }
+.admin-mod__empty { margin: 10px 0 0; color: #8f9cb1; font-size: 12px; }
+.admin-mod__meta { max-width: 320px; overflow-wrap: anywhere; color: #9ca9bd; font-size: 11px; }
+.admin-mod__lookup { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.admin-mod__profile { display: grid; gap: 14px; padding: 14px; border: 1px solid #26324a; border-radius: 12px; background: #090e19; }
+.admin-mod__profile h3, .admin-player__view h3 { margin: 0; color: #d9bb7d; font-size: 14px; }
+.admin-mod__flags { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-mod__flags span { padding: 5px 10px; border: 1px solid #35425c; border-radius: 999px; font-size: 11px; }
+.admin-mod__flags .is-positive { border-color: #318a61; }
+.admin-mod__flags .is-negative { border-color: #aa4550; }
+.admin-mod__softlocks { display: grid; gap: 2px; }
+.admin-mod__actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.admin-mod__softlock-form { display: grid; grid-template-columns: 160px 200px 1fr auto; gap: 12px; align-items: end; padding: 12px; border: 1px solid #26324a; border-radius: 10px; }
+.admin-mod__softlock-form h4 { grid-column: 1 / -1; margin: 0; color: #d9bb7d; font-size: 13px; }
+.admin-player__view { display: grid; gap: 14px; }
+.admin-player__resources { grid-template-columns: repeat(4, 1fr); }
+.admin-player__resources .admin-economy__metric { border-bottom: 0; }
+.admin-player__ts { font-size: 13px; }
+.admin-player__grant { display: grid; gap: 12px; padding: 14px; border: 1px solid #26324a; border-radius: 12px; background: #090e19; }
+.admin-player__hint { margin: 0; color: #8f9cb1; font-size: 12px; }
+.admin-player__grant > button { justify-self: start; }
+.admin-player__grant-result { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-player__grant-result span { padding: 5px 8px; border-radius: 7px; background: #0e1421; color: #e8cf95; font-size: 11px; }
+@media (max-width: 780px) {
+  .admin-mod__softlock-form { grid-template-columns: 1fr 1fr; }
+  .admin-player__resources { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 780px) { .admin-economy { padding: 14px; } .admin-economy__head, .admin-economy__auth, .admin-economy__split, .admin-economy__drill { align-items: stretch; flex-direction: column; } .admin-economy__cards { grid-template-columns: repeat(2, 1fr); } .admin-economy input { min-width: 0; width: 100%; } }
 @media (max-width: 780px) { .admin-mail__heading { flex-direction: column; } .admin-mail__form, .admin-mail__rewards { grid-template-columns: 1fr 1fr; } }
