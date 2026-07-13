@@ -7,6 +7,7 @@ const path = require('path');
 const IS_VERCEL = !!process.env.VERCEL;
 const GAME_DATA_KEY = 'age-of-blood:game-data';
 const USER_KEY_PREFIX = 'aob:user:';
+const USER_INDEX_KEY = 'aob:user:index';
 const USER_LOCK_PREFIX = 'aob:lock:user:';
 const GUILDS_KEY = 'aob:guilds';
 const SECURITY_KEY = 'aob:security';
@@ -189,6 +190,42 @@ async function loadUser(userId) {
   }
 }
 
+// Небольшой in-process кэш собранной карты игроков — чтобы всплеск запросов
+// лидерборда не дёргал smembers+mget на каждый запрос.
+const ALL_USERS_CACHE_TTL_MS = 25000;
+let allUsersCache = null;
+let allUsersCacheAt = 0;
+
+/**
+ * Загрузить всех игроков (KV): smembers индекса → mget по userKey.
+ * Локально/без KV возвращает null (вызывающий использует in-memory users).
+ */
+async function loadAllUsers() {
+  if (!useKv) return null;
+  const now = Date.now();
+  if (allUsersCache && now - allUsersCacheAt < ALL_USERS_CACHE_TTL_MS) {
+    return allUsersCache;
+  }
+  const redis = getRedis();
+  const ids = await redis.smembers(USER_INDEX_KEY);
+  if (!ids || ids.length === 0) {
+    allUsersCache = {};
+    allUsersCacheAt = now;
+    return allUsersCache;
+  }
+  const keys = ids.map((id) => userKey(id));
+  const raw = await redis.mget(...keys);
+  const map = {};
+  ids.forEach((id, i) => {
+    const data = raw[i];
+    if (data == null) return;
+    map[id] = typeof data === 'string' ? JSON.parse(data) : data;
+  });
+  allUsersCache = map;
+  allUsersCacheAt = now;
+  return map;
+}
+
 async function saveUserCas(userId, userData) {
   if (!useKv || !userId) return { ok: false, mode: 'skip' };
 
@@ -217,6 +254,9 @@ return 1`,
     userData._storageVersion = nextVersion;
     userData._savedAt = payload._savedAt;
     userData.updatedAt = savedAt;
+    // Индекс всех id — чтобы лидерборд мог собрать всех игроков (не только тех,
+    // кто попал в текущий serverless-инстанс). Best-effort: не роняем сохранение.
+    try { await redis.sadd(USER_INDEX_KEY, userId); } catch { /* index best-effort */ }
     return { ok: true, mode: 'kv-per-player', version: nextVersion };
   }
 
@@ -290,6 +330,9 @@ async function migrateMonolithToPerPlayer(users) {
   const ids = Object.keys(users);
   console.log(`💾  KV migration: writing ${ids.length} users to per-player keys…`);
   await Promise.all(ids.map((id) => saveUser(id, users[id])));
+  if (ids.length > 0) {
+    try { await redis.sadd(USER_INDEX_KEY, ...ids); } catch { /* index best-effort */ }
+  }
   await redis.set('aob:migrated_per_player', '1');
   return true;
 }
@@ -381,6 +424,7 @@ module.exports = {
   loadGameData,
   saveGameData,
   loadUser,
+  loadAllUsers,
   saveUser,
   saveUserCas,
   readUserVersion,

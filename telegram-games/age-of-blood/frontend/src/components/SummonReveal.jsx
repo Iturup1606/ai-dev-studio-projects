@@ -4,8 +4,8 @@ import { heroCodexPortraitSrc } from '../data/heroesCatalog';
 import { rarityOf } from '../app/gameUiShared';
 
 const REWARDS_BACKGROUNDS = [
-  '/images/rewards-bg/hall.jpg',
-  '/images/rewards-bg/throne.jpg',
+  '/images/rewards-bg/hall.webp',
+  '/images/rewards-bg/throne.webp',
 ];
 
 function SummonCard({ hero, revealed, onClick }) {

@@ -302,7 +302,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
 
   const boss = guild.boss;
   if (!boss) return <p className="empty-text">Босс недоступен</p>;
-  const hpPct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+  const hpPct = Math.max(0, Math.min(100, boss.maxHp ? (boss.hp / boss.maxHp) * 100 : 0));
   const eventAt = boss.active ? boss.endsAt : boss.nextStartsAt;
   const eventLabel = boss.active ? 'До исчезновения' : boss.hp <= 0 ? 'Повержен · следующий рейд' : 'Следующий рейд';
   const eventDate = eventAt ? new Date(eventAt).toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'скоро';
@@ -355,7 +355,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
           </p>
           {lastResult.defeated && (
             <p className="guild-attack-defeat-msg">
-              Босс повержен! Весь альянс: +{fmt(lastResult.rewardAll.gold)}
+              Босс повержен! Весь альянс: +{fmt(lastResult.rewardAll?.gold)}
               <ResourceIcon type="gold" size="xs" />
             </p>
           )}
@@ -825,7 +825,7 @@ function AllianceMembersPanel({ userId, guild, isMagister, onUpdate, onLeave }) 
       )}
 
       <h4 className="section-title">👥 Участники</h4>
-      {guild.members.map((m, i) => (
+      {(guild.members || []).map((m, i) => (
         <div key={m.id} className={`guild-member-row ${ROLE_CLASS[m.role] || ''}`}>
           <span className="guild-member-rank">#{i + 1}</span>
           <span className={`alliance-member-avatar ${ROLE_CLASS[m.role] || ''}`}>{m.firstName?.[0] || '?'}</span>

@@ -20,6 +20,8 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
   const [claimStatus, setClaimStatus] = useState(null);
   const [providers, setProviders] = useState([]);
   const providerRef = useRef(null);
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
 
   const wallet = solana || {};
   const connected = !!(wallet.walletAddress && wallet.walletVerified);
@@ -31,6 +33,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
         api('/api/solana/config'),
         api('/api/solana/health').catch((e) => e?.meta || null),
       ]);
+      if (!mountedRef.current) return;
       const cfg = configData?.config || { enabled: false };
       setConfig({
         ...cfg,
@@ -38,10 +41,11 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       });
       setHealth(healthData);
     } catch {
+      if (!mountedRef.current) return;
       setConfig({ enabled: false });
       setHealth(null);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, []);
 
@@ -50,6 +54,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     try {
       if (!wallet.walletAddress) return;
       const data = await api(`/api/solana/balance/${encodeURIComponent(wallet.walletAddress)}?userId=${encodeURIComponent(userId)}`);
+      if (!mountedRef.current) return;
       if (data.solana && onUserUpdate) {
         onUserUpdate((prev) => (prev ? { ...prev, solana: data.solana } : prev));
       } else if (onUserUpdate && data.balance != null) {
@@ -60,7 +65,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
         ));
       }
     } catch (e) {
-      setError(e.message);
+      if (mountedRef.current) setError(e.message);
     }
   }, [userId, onUserUpdate, wallet.walletAddress]);
 

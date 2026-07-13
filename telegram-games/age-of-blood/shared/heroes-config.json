@@ -3132,7 +3132,7 @@
         "crit": 13,
         "int": 455
       },
-      "element": "🩸",
+      "element": "🔴",
       "elementLabel": "Blood",
       "role": "Mage / Control",
       "skills": [
@@ -3327,7 +3327,7 @@
         "crit": 10,
         "int": 420
       },
-      "element": "☠️",
+      "element": "💀",
       "elementLabel": "Death",
       "role": "Mage / Summon",
       "skills": [
@@ -3586,7 +3586,7 @@
         "crit": 8,
         "int": 194
       },
-      "element": "🩸",
+      "element": "🔴",
       "elementLabel": "Blood",
       "role": "Bruiser / Tank Breaker",
       "skills": [
@@ -3643,7 +3643,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "fire",
       "base": {
         "str": 17,
         "int": 8,
@@ -3675,7 +3675,7 @@
         "crit": 18,
         "int": 212
       },
-      "element": "🩸",
+      "element": "🔴",
       "elementLabel": "Blood",
       "role": "Duelist / Lifesteal",
       "skills": [
@@ -4043,7 +4043,7 @@
         "crit": 21,
         "int": 214
       },
-      "element": "🕸️",
+      "element": "🌑",
       "elementLabel": "Shadow",
       "role": "Control / Assassin",
       "skills": [

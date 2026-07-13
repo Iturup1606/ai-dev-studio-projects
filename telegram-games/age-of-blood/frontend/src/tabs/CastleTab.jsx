@@ -610,13 +610,13 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
       <p className="amulet-slots-count">Занято мест: {data.slotsUsed} / {data.maxSlots}</p>
       {msg && <p className="forge-msg">{msg}</p>}
       <div className="relics-list">
-        {data.amulets.map(a => {
+        {(data.amulets || []).map(a => {
           const locked = a.level === 0 && lordLevel < a.unlockLordLevel;
           const noSlots = a.level === 0 && (data.slotsUsed + a.slots > data.maxSlots);
           return (
             <div key={a.id} className={`relic-card ${locked || noSlots ? 'relic-card-locked' : ''}`}>
               <span className="relic-icon">
-                <img src={amuletAsset(a.id)} alt="" className="relic-icon__img" />
+                <img src={amuletAsset(a.id)} alt="" className="relic-icon__img" onError={(e) => { e.target.style.display = 'none'; }} />
               </span>
               <div className="relic-info">
                 <p className="relic-name">
@@ -699,7 +699,7 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
         />
       )}
       {(data.categories || []).map(cat => {
-        const nodesInCat = data.nodes.filter(n => n.category === cat.id);
+        const nodesInCat = (data.nodes || []).filter(n => n.category === cat.id);
         if (!nodesInCat.length) return null;
         return (
           <div key={cat.id} className="institute-category">
@@ -1028,6 +1028,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
   const [altarTab, setAltarTab] = useState('summon');
   const [summonBanner, setSummonBanner] = useState('crystal');
   const [busy, setBusy] = useState(false);
+  const [summonError, setSummonError] = useState('');
   const touchStartX = useRef(null);
   const bannerIdx = ALTAR_BANNERS.indexOf(summonBanner);
 
@@ -1049,8 +1050,11 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
 
   async function handleSummon(count) {
     setBusy(true);
+    setSummonError('');
     try {
       await onSummon(count);
+    } catch (e) {
+      setSummonError(e?.message || 'Не удалось выполнить призыв.');
     } finally {
       setBusy(false);
     }
@@ -1058,8 +1062,11 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
 
   async function handleGoldSummon(count) {
     setBusy(true);
+    setSummonError('');
     try {
       await onGoldSummon(count);
+    } catch (e) {
+      setSummonError(e?.message || 'Не удалось выполнить призыв.');
     } finally {
       setBusy(false);
     }
@@ -1182,6 +1189,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                 </div>
               </>
             )}
+            {summonError && <p className="forge-msg">{summonError}</p>}
           </div>
         ) : (
           <div className="altar-codex-wrap">
