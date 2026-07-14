@@ -21,6 +21,9 @@ function getRealShopConfig() {
   // amount is stale, so the order is treated as expired and the player re-orders
   // (re-quotes). USDC has no rate risk and uses the full orderTtlMs.
   const solQuoteTtlMs = parseInt(process.env.REAL_SHOP_SOL_QUOTE_TTL_MS || String(3 * 60 * 1000), 10);
+  // Real (SOL/USDC) purchases unlock at this Lord level. Browsing is always
+  // allowed; only order creation is gated. Free/in-game rewards are unaffected.
+  const minLordLevel = parseInt(process.env.REAL_SHOP_MIN_LORD_LEVEL || '3', 10);
 
   const paymentsReady = enabled && !!rpcUrl && treasuryCheck.ok && (solEnabled || usdcEnabled);
 
@@ -50,6 +53,7 @@ function getRealShopConfig() {
     usdcEnabled,
     orderTtlMs: Number.isFinite(orderTtlMs) && orderTtlMs > 0 ? orderTtlMs : 30 * 60 * 1000,
     solQuoteTtlMs: Number.isFinite(solQuoteTtlMs) && solQuoteTtlMs > 0 ? solQuoteTtlMs : 3 * 60 * 1000,
+    minLordLevel: Number.isFinite(minLordLevel) && minLordLevel > 0 ? minLordLevel : 3,
     /** BLOOD devnet is unrelated — never mix configs */
     bloodTokenSeparate: true,
   };
@@ -61,6 +65,7 @@ function publicRealShopConfig() {
     enabled: cfg.enabled,
     paymentsReady: cfg.paymentsReady,
     network: cfg.network,
+    minLordLevel: cfg.minLordLevel,
     treasuryAddress: cfg.paymentsReady ? cfg.treasuryAddress : null,
     treasuryAddressShort: cfg.treasuryAddressShort,
     usdcMint: cfg.usdcEnabled ? cfg.usdcMint : null,

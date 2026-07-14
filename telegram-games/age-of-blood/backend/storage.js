@@ -337,14 +337,64 @@ async function loadShopOrder(orderId) {
   }
 }
 
+function shopUserOrdersKey(userId) {
+  return `aob:shop:userorders:${String(userId)}`;
+}
+
 async function saveShopOrder(order) {
   if (!useKv || !order?.orderId) return { ok: false };
   try {
-    await getRedis().set(shopOrderKey(order.orderId), order);
+    const redis = getRedis();
+    await redis.set(shopOrderKey(order.orderId), order);
+    // Maintain a per-user index so a player's orders can be found across
+    // serverless instances (the in-memory map is per-lambda + ephemeral). This
+    // is what lets a paid-but-unfulfilled order be located and reconciled.
+    if (order.userId) {
+      await redis.sadd(shopUserOrdersKey(order.userId), order.orderId);
+    }
     return { ok: true };
   } catch (e) {
     console.error('⚠️  saveShopOrder:', e.message);
     return { ok: false, error: e.message };
+  }
+}
+
+/** All orderIds recorded for a user (via the per-user index). */
+async function listUserOrderIds(userId) {
+  if (!useKv || !userId) return [];
+  try {
+    const ids = await getRedis().smembers(shopUserOrdersKey(userId));
+    return Array.isArray(ids) ? ids : [];
+  } catch (e) {
+    console.error('⚠️  listUserOrderIds:', e.message);
+    return [];
+  }
+}
+
+/**
+ * Bounded SCAN of all shop-order keys — a one-time fallback to locate orders
+ * created before the per-user index existed (recovery of legacy paid orders).
+ * @returns {Promise<string[]>} orderIds
+ */
+async function scanShopOrderIds({ max = 1000 } = {}) {
+  if (!useKv) return [];
+  try {
+    const redis = getRedis();
+    const ids = [];
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, { match: `${SHOP_ORDER_KEY_PREFIX}*`, count: 200 });
+      cursor = next;
+      for (const k of keys || []) {
+        const id = String(k).slice(SHOP_ORDER_KEY_PREFIX.length);
+        if (id) ids.push(id);
+        if (ids.length >= max) return ids;
+      }
+    } while (cursor !== '0');
+    return ids;
+  } catch (e) {
+    console.error('⚠️  scanShopOrderIds:', e.message);
+    return [];
   }
 }
 
@@ -466,6 +516,8 @@ module.exports = {
   getStorageMode,
   loadShopOrder,
   saveShopOrder,
+  listUserOrderIds,
+  scanShopOrderIds,
   useKv,
   IS_VERCEL,
   GAME_DATA_KEY,

@@ -49,6 +49,7 @@ export default function ShopTab({
         onUserUpdate={onUserUpdate}
         purchasedIds={user?.realShopPurchases || []}
         userCrystals={displayRes.crystals}
+        lordLevel={user?.lord?.level || user?.lordLevel || 1}
       />
     </div>
   );

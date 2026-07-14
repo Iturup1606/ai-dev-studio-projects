@@ -104,6 +104,8 @@ export default function RealShopRow({
   priceUsd,
   discountPercent,
   solUsdPrice,
+  locked = false,
+  lockedLabel = 'Доступно с 3-го уровня',
   crystalPrice,
   originalCrystalPrice,
   userCrystals,
@@ -177,24 +179,31 @@ export default function RealShopRow({
         <div className="shop-row__buy-col">
           {isCrypto ? (
             <>
-              {discountPercent > 0 && priceUsd > finalPriceUsd && (
+              {discountPercent > 0 && priceUsd > finalPriceUsd && !locked && (
                 <span className="shop-row__price-old">{formatUsd(priceUsd)}</span>
               )}
               <button
                 type="button"
-                className="shop-row__buy"
-                disabled={disabled || purchased}
+                className={`shop-row__buy ${locked ? 'shop-row__buy--locked' : ''}`}
+                disabled={disabled || purchased || locked}
                 onClick={onBuy}
+                title={locked ? lockedLabel : undefined}
               >
-                <span className="shop-row__buy-icon">$</span>
-                <span className="shop-row__buy-val">{formatUsd(finalPriceUsd)}</span>
+                {locked ? (
+                  <span className="shop-row__buy-locked">🔒 {lockedLabel}</span>
+                ) : (
+                  <>
+                    <span className="shop-row__buy-icon">$</span>
+                    <span className="shop-row__buy-val">{formatUsd(finalPriceUsd)}</span>
+                  </>
+                )}
               </button>
-              {currency === 'SOL' && solUsdPrice > 0 && finalPriceUsd > 0 && (
+              {!locked && currency === 'SOL' && solUsdPrice > 0 && finalPriceUsd > 0 && (
                 <span className="shop-row__price-alt">
                   ≈ {(finalPriceUsd / solUsdPrice).toFixed(4)} SOL
                 </span>
               )}
-              {currency === 'USDC' && (
+              {!locked && currency === 'USDC' && (
                 <span className="shop-row__price-alt">{finalPriceUsd} USDC</span>
               )}
             </>

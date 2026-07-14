@@ -14,9 +14,97 @@ const {
   publicOrderPayload,
 } = require('./shop-orders');
 const { verifyMainnetPayment, verifyDryRunPayment } = require('./shop-payment-service');
-const { canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields } = require('./shop-fulfillment');
+const {
+  canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields, isOrderGranted,
+} = require('./shop-fulfillment');
+const storage = require('./storage');
+const { listUserOrderIds, scanShopOrderIds } = storage;
+const { adminAuth } = require('./anti-cheat');
 const { getBetaConfig } = require('./beta-config');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
+
+/** First/last chars only — never a full signature/address in logs or payloads. */
+function shortSig(sig) {
+  const s = String(sig || '');
+  return s.length >= 12 ? `${s.slice(0, 6)}…${s.slice(-6)}` : (s || '—');
+}
+function shortUser(id) {
+  const s = String(id || '');
+  return s.length >= 8 ? `${s.slice(0, 5)}…${s.slice(-3)}` : (s || '—');
+}
+
+/**
+ * Grant an order's reward and finalize it — persisting the reward to the user
+ * BEFORE the order is flagged fulfilled, and never granting twice. Shared by the
+ * confirm handler and the reconcile paths.
+ */
+function grantAndFinalize(order, product, user, deps, log) {
+  const { antiCheat: ac, saveDataToDisk } = deps;
+  if (log) log.grantStarted = true;
+  const fulfill = fulfillRealShopOrder(user, order, product, ac, log?.requestId, deps.rewardDeps || {});
+  if (!fulfill.ok) {
+    if (log) log.grantResult = 'failed';
+    return { ok: false, error: fulfill.error };
+  }
+  if (log) {
+    log.grantResult = fulfill.alreadyGranted ? 'already_granted' : 'granted';
+    log.grantedItems = Object.keys(fulfill.granted || {});
+  }
+  // Anti-cheat claim ledger — best-effort; the reward + fulfilledOrderIds are the
+  // real source of truth, so a duplicate/failed ledger write must not block grant.
+  try {
+    const sig = order.txSignature || order.transactionSignature;
+    if (sig) ac.recordClaim(user, 'real_shop', sig, {
+      orderId: order.orderId, productId: order.productId, currency: order.currency, amount: order.amount,
+    });
+  } catch { /* ledger is advisory */ }
+  return { ok: true, granted: fulfill.granted, alreadyGranted: !!fulfill.alreadyGranted };
+}
+
+/**
+ * Reconcile a user's paid-but-unfulfilled orders (self-heal). Finds their orders
+ * via the per-user KV index, plus a ONE-TIME bounded SCAN fallback for orders
+ * created before the index existed, and grants any confirmed order whose reward
+ * was never delivered. Idempotent — never double-grants.
+ */
+async function reconcileUserOrders(user, userId, deps) {
+  const { saveDataToDisk } = deps;
+  ensureRealShopUserFields(user);
+  const ids = new Set(await listUserOrderIds(userId));
+
+  // Legacy recovery: scan all order keys once per user for pre-index orders.
+  if (!user.shopReconcileScannedAt) {
+    const all = await scanShopOrderIds({ max: 3000 });
+    for (const id of all) {
+      const o = await getOrder(id);
+      if (o && o.userId === userId) ids.add(id);
+    }
+    user.shopReconcileScannedAt = Date.now();
+  }
+
+  const reconciled = [];
+  for (const orderId of ids) {
+    const order = await getOrder(orderId);
+    if (!order || order.userId !== userId) continue;
+    if (order.status !== 'confirmed') continue; // paid + verified, not yet fulfilled
+
+    // Reward already present but the order wasn't flagged fulfilled → just finalize.
+    if (isOrderGranted(user, orderId)) {
+      await markOrderFulfilled(orderId);
+      reconciled.push({ orderId, productId: order.productId, result: 'finalized' });
+      continue;
+    }
+    const product = getRealShopProduct(order.productId);
+    if (!product) { await markOrderFailed(orderId, 'product_missing'); continue; }
+
+    const done = grantAndFinalize(order, product, user, deps, null);
+    if (!done.ok) continue;
+    saveDataToDisk(userId);          // persist reward FIRST
+    await markOrderFulfilled(orderId); // then flag fulfilled
+    reconciled.push({ orderId, productId: order.productId, result: 'granted', granted: done.granted });
+  }
+  return reconciled;
+}
 
 function shortWallet(addr) {
   const s = String(addr || '');
@@ -187,8 +275,14 @@ function registerRealShopRoutes(app, deps) {
       return res.status(400).json({ error: 'Поддерживаются USDC и SOL' });
     }
 
-    const result = await createOrder({ userId, productId, currency: cur });
-    if (!result.ok) return res.status(400).json(result);
+    // Lord level comes from the SERVER-SIDE persisted profile (KV), never the
+    // request body — a client cannot spoof it. No order is created below the gate.
+    const lordLevel = user.lordLevel || 1;
+    const result = await createOrder({ userId, productId, currency: cur, lordLevel });
+    if (!result.ok) {
+      if (result.code === 'SHOP_LEVEL_REQUIRED') return res.status(403).json(result);
+      return res.status(400).json(result);
+    }
 
     res.json({
       order: publicOrderPayload(result.order),
@@ -303,9 +397,74 @@ function registerRealShopRoutes(app, deps) {
     if (order.userId !== userId) return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
 
     const cfg = getRealShopConfig();
-    // Free (dry-run) fulfillment is only ever allowed on a non-production,
-    // non-mainnet-beta box that itself has dry-run enabled. A client sending
-    // dryRun:true can never, on its own, trigger free fulfillment.
+    const requestId = req.securityContext?.requestId;
+    const product = getRealShopProduct(order.productId);
+
+    // Safe structured log — short ids only, never secrets/full signatures.
+    const log = {
+      componentName: 'RealShopConfirm',
+      orderId,
+      userIdShort: shortUser(userId),
+      productId: order.productId,
+      productType: order.category,
+      txSignatureShort: shortSig(txSignature || order.txSignature),
+      txConfirmed: false,
+      rewardMappingFound: !!product,
+      grantStarted: false,
+      grantResult: null,
+      kvSaveResult: null,
+      fulfilled: false,
+      grantedItems: null,
+      reconcileAttempt: false,
+      requestId,
+    };
+
+    // Already fulfilled → idempotent success (money taken, reward already given).
+    if (order.status === 'fulfilled') {
+      log.fulfilled = true;
+      console.log('[shop-confirm]', JSON.stringify(log));
+      return res.json({
+        ok: true, alreadyFulfilled: true, orderId,
+        statusMessage: 'Товар начислен', stage: 'fulfilled',
+        order: publicOrderPayload(order), user: publicState(user), vip: getVipProgress(user),
+      });
+    }
+
+    if (!product) {
+      await markOrderFailed(orderId, 'product_missing');
+      console.error('[shop-confirm]', JSON.stringify(log));
+      return res.status(500).json({ error: 'Товар каталога не найден' });
+    }
+
+    // PATH A — order already 'confirmed' (paid + verified on-chain) but not
+    // fulfilled. This is a reconcile: grant WITHOUT re-reserving the global tx
+    // claim or re-verifying. Fixes the "paid, stuck, retry blocked" loss window.
+    if (order.status === 'confirmed') {
+      log.reconcileAttempt = true;
+      log.txConfirmed = true;
+      const done = grantAndFinalize(order, product, user, deps, log);
+      if (!done.ok) {
+        console.error('[shop-confirm]', JSON.stringify(log));
+        return res.status(400).json({
+          error: done.error,
+          statusMessage: 'Платёж подтверждён. Покупка будет восстановлена автоматически',
+          stage: 'reconcile_pending',
+        });
+      }
+      saveDataToDisk(userId);          // persist reward FIRST
+      log.kvSaveResult = 'saved';
+      await markOrderFulfilled(orderId); // then flag fulfilled
+      log.fulfilled = true;
+      console.log('[shop-confirm]', JSON.stringify(log));
+      const fresh = await getOrder(orderId);
+      return res.json({
+        ok: true, orderId, statusMessage: 'Товар начислен', stage: 'fulfilled',
+        granted: done.granted, order: publicOrderPayload(fresh || order),
+        user: publicState(user), vip: getVipProgress(user),
+      });
+    }
+
+    // PATH B — order 'pending': verify the on-chain payment first.
     const dryRunAllowed = cfg.dryRun
       && process.env.NODE_ENV !== 'production'
       && cfg.network !== 'mainnet-beta';
@@ -331,18 +490,6 @@ function registerRealShopRoutes(app, deps) {
       return res.status(400).json({ error: 'Транзакция уже использована для другого заказа' });
     }
 
-    if (order.status === 'fulfilled') {
-      return res.json({
-        ok: true,
-        alreadyFulfilled: true,
-        orderId,
-        user: publicState(user),
-        vip: getVipProgress(user),
-      });
-    }
-
-    const requestId = req.securityContext?.requestId;
-
     const userClaim = ac.assertNotClaimed(user, 'real_shop', sig);
     if (!userClaim.ok) return res.status(400).json(userClaim);
 
@@ -351,71 +498,168 @@ function registerRealShopRoutes(app, deps) {
       return res.status(400).json({ error: 'Транзакция уже обработана', code: globalReservation.code });
     }
 
-    let verified;
     try {
-      if (order.status === 'pending') {
-        verified = useDryRun
-          ? dryRunPreview
-          : await verifyMainnetPayment(order, sig);
-        if (!verified.ok) {
-          await releaseDistributedClaim(globalReservation);
-          return res.status(400).json({ error: verified.error });
-        }
-
-        const confirm = await markOrderConfirmed(orderId, {
-          txSignature: sig,
-          walletAddress: walletAddress || verified.payerAddress,
-          receivedAmount: verified.receivedRaw,
-        });
-        if (!confirm.ok) {
-          await releaseDistributedClaim(globalReservation);
-          return res.status(400).json({ error: confirm.error });
-        }
-      } else if (order.status === 'confirmed') {
-        verified = { payerAddress: order.walletAddress };
-      } else {
+      const verified = useDryRun ? dryRunPreview : await verifyMainnetPayment(order, sig);
+      if (!verified.ok) {
         await releaseDistributedClaim(globalReservation);
-        return res.status(400).json({ error: `Заказ в статусе ${order.status}` });
+        return res.status(400).json({ error: verified.error });
       }
+      log.txConfirmed = true;
 
-      const product = getRealShopProduct(order.productId);
-      if (!product) {
-        await markOrderFailed(orderId, 'product_missing');
-        await releaseDistributedClaim(globalReservation);
-        return res.status(500).json({ error: 'Товар каталога не найден' });
-      }
-
-      const fulfill = fulfillRealShopOrder(user, order, product, ac, requestId, deps.rewardDeps || {});
-      if (!fulfill.ok) {
-        await markOrderFailed(orderId, fulfill.error);
-        await releaseDistributedClaim(globalReservation);
-        return res.status(400).json({ error: fulfill.error });
-      }
-
-      ac.recordClaim(user, 'real_shop', sig, {
-        orderId,
-        productId: order.productId,
-        currency: order.currency,
-        amount: order.amount,
-      });
-
-      await markOrderFulfilled(orderId);
-      saveDataToDisk(userId);
-
-      res.json({
-        ok: true,
-        orderId,
+      const confirm = await markOrderConfirmed(orderId, {
         txSignature: sig,
-        dryRun: !!useDryRun,
-        granted: fulfill.granted,
-        user: publicState(user),
-        vip: getVipProgress(user),
+        walletAddress: walletAddress || verified.payerAddress,
+        receivedAmount: verified.receivedRaw,
+      });
+      if (!confirm.ok) {
+        await releaseDistributedClaim(globalReservation);
+        return res.status(400).json({ error: confirm.error });
+      }
+      // Use the confirmed order (has txSignature) for the grant + claim ledger.
+      const confirmedOrder = confirm.order || order;
+
+      const done = grantAndFinalize(confirmedOrder, product, user, deps, log);
+      if (!done.ok) {
+        // Payment is confirmed on-chain; the order stays 'confirmed' so the
+        // self-heal reconcile completes it later. We do NOT release the global
+        // claim (the signature is legitimately spent on this order).
+        await markOrderFailed(orderId, done.error);
+        console.error('[shop-confirm]', JSON.stringify(log));
+        return res.status(202).json({
+          ok: false,
+          statusMessage: 'Платёж подтверждён. Покупка будет восстановлена автоматически',
+          stage: 'reconcile_pending',
+          orderId,
+        });
+      }
+      saveDataToDisk(userId);          // persist reward FIRST
+      log.kvSaveResult = 'saved';
+      await markOrderFulfilled(orderId); // then flag fulfilled
+      log.fulfilled = true;
+      console.log('[shop-confirm]', JSON.stringify(log));
+
+      const fresh = await getOrder(orderId);
+      res.json({
+        ok: true, orderId, txSignature: sig, dryRun: !!useDryRun,
+        statusMessage: 'Товар начислен', stage: 'fulfilled',
+        granted: done.granted, order: publicOrderPayload(fresh || confirmedOrder),
+        user: publicState(user), vip: getVipProgress(user),
       });
     } catch (e) {
       await releaseDistributedClaim(globalReservation);
       await markOrderFailed(orderId, e.message);
+      log.grantResult = 'exception';
+      console.error('[shop-confirm]', JSON.stringify(log), 'exception:', e.message);
       res.status(500).json({ error: e.message || 'Ошибка обработки оплаты' });
     }
+  });
+
+  // Self-heal: reconcile a player's paid-but-unfulfilled orders. Called by the
+  // storefront on load so a purchase interrupted after payment is recovered and
+  // the success notification appears — no re-charge, never double-grants.
+  app.post('/api/real-shop/reconcile', async (req, res) => {
+    const { userId } = req.body || {};
+    const user = users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    if (userId !== req.authenticatedUserId) {
+      return res.status(403).json({ error: 'Можно восстановить только свои покупки' });
+    }
+    try {
+      const reconciled = await reconcileUserOrders(user, userId, deps);
+      if (reconciled.some((r) => r.result === 'granted' || r.result === 'finalized')) {
+        saveDataToDisk(userId);
+      }
+      res.json({
+        ok: true,
+        reconciled,
+        count: reconciled.length,
+        statusMessage: reconciled.length
+          ? 'Восстановлены оплаченные покупки'
+          : 'Незавершённых покупок нет',
+        user: publicState(user),
+        vip: getVipProgress(user),
+      });
+    } catch (e) {
+      console.error('[shop-reconcile]', shortUser(userId), e.message);
+      res.status(500).json({ error: 'Не удалось проверить покупки' });
+    }
+  });
+
+  // Mark a purchase-success notification as seen (so it shows exactly once).
+  app.post('/api/real-shop/notice-seen', (req, res) => {
+    const { userId, orderId } = req.body || {};
+    const user = users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    if (userId !== req.authenticatedUserId) return res.status(403).json({ error: 'forbidden' });
+    ensureRealShopUserFields(user);
+    let changed = false;
+    for (const p of user.purchaseHistory) {
+      if ((!orderId || p.orderId === orderId) && p.notified === false) {
+        p.notified = true;
+        changed = true;
+      }
+    }
+    if (changed) saveDataToDisk(userId);
+    res.json({ ok: true });
+  });
+
+  // --- Admin recovery (x-admin-key) — read-only scan + targeted reconcile. ---
+  // Safe output only: short ids, no full signatures, no wallets, no secrets.
+  app.get('/api/admin/real-shop/orders-scan', adminAuth, async (req, res) => {
+    const status = req.query.status ? String(req.query.status) : null;
+    const ids = await scanShopOrderIds({ max: 5000 });
+    const rows = [];
+    for (const id of ids) {
+      const o = await getOrder(id);
+      if (!o) continue;
+      if (status && o.status !== status) continue;
+      rows.push({
+        orderId: o.orderId,
+        userIdShort: shortUser(o.userId),
+        productId: o.productId,
+        category: o.category,
+        currency: o.currency,
+        amount: o.amount,
+        priceUsd: o.priceUsd ?? null,
+        status: o.status,
+        createdAt: o.createdAt || null,
+        confirmedAt: o.confirmedAt || null,
+        fulfilledAt: o.fulfilledAt || null,
+        txSignatureShort: shortSig(o.txSignature),
+      });
+    }
+    rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    res.json({ ok: true, count: rows.length, orders: rows });
+  });
+
+  app.post('/api/admin/real-shop/reconcile-order', adminAuth, async (req, res) => {
+    const { orderId } = req.body || {};
+    if (!orderId) return res.status(400).json({ error: 'orderId required' });
+    const order = await getOrder(orderId);
+    if (!order) return res.status(404).json({ error: 'order not found' });
+    if (order.status === 'fulfilled') {
+      return res.json({ ok: true, alreadyFulfilled: true, orderId });
+    }
+    if (order.status !== 'confirmed') {
+      return res.status(400).json({ error: `order status '${order.status}' — only 'confirmed' orders can be reconciled` });
+    }
+    const product = getRealShopProduct(order.productId);
+    if (!product) return res.status(400).json({ error: 'catalog product missing' });
+
+    // Load the owner (server-side), grant idempotently, persist, finalize.
+    let user = users[order.userId] || await storage.loadUser(order.userId);
+    if (!user) return res.status(404).json({ error: 'order owner not found' });
+    users[order.userId] = user;
+
+    if (isOrderGranted(user, orderId)) {
+      await markOrderFulfilled(orderId);
+      return res.json({ ok: true, finalized: true, orderId, userIdShort: shortUser(order.userId) });
+    }
+    const done = grantAndFinalize(order, product, user, deps, null);
+    if (!done.ok) return res.status(400).json({ error: done.error });
+    saveDataToDisk(order.userId);
+    await markOrderFulfilled(orderId);
+    res.json({ ok: true, orderId, userIdShort: shortUser(order.userId), granted: done.granted });
   });
 
   app.post('/api/real-shop/buy-crystals', (req, res) => {

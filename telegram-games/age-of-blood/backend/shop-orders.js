@@ -83,11 +83,25 @@ function findOrderByTxSignature(signature) {
   return null;
 }
 
-async function createOrder({ userId, productId, currency }) {
+async function createOrder({ userId, productId, currency, lordLevel }) {
   loadOrdersFromDisk();
   const cfg = getRealShopConfig();
   if (!cfg.paymentsReady) {
     return { ok: false, error: 'Real shop не настроен на сервере', code: 'REAL_SHOP_DISABLED' };
+  }
+  // Level gate — real (SOL/USDC) purchases unlock at cfg.minLordLevel. The level
+  // is passed in by the route from the SERVER-SIDE persisted profile (never the
+  // request body), so a client cannot spoof it. No order/orderId is created for
+  // players below the threshold.
+  const currentLevel = Number.isFinite(Number(lordLevel)) ? Number(lordLevel) : 1;
+  if (currentLevel < cfg.minLordLevel) {
+    return {
+      ok: false,
+      code: 'SHOP_LEVEL_REQUIRED',
+      requiredLevel: cfg.minLordLevel,
+      currentLevel,
+      error: `Реальные покупки открываются с ${cfg.minLordLevel}-го уровня. Пройдите обучение и улучшите героя.`,
+    };
   }
   // Guard before creating an order (single source of truth = REAL_SHOP_TREASURY_ADDRESS):
   // payments only on mainnet-beta, never devnet, and treasury must be a valid pubkey.

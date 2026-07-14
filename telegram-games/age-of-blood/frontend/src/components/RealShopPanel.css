@@ -399,6 +399,27 @@
   white-space: nowrap;
 }
 
+.real-shop__status--info {
+  color: var(--gold, #e8c675);
+  background: rgba(232, 198, 117, 0.08);
+  border: 1px solid rgba(232, 198, 117, 0.25);
+}
+
+.shop-row__buy--locked {
+  opacity: 0.9;
+  filter: grayscale(0.3);
+  cursor: not-allowed;
+}
+
+.shop-row__buy-locked {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  padding: 0 2px;
+}
+
 .shop-row__buy {
   width: 100%;
   min-height: 40px;

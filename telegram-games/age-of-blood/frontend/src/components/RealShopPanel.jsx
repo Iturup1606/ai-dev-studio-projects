@@ -31,12 +31,17 @@ const SECTION_LABELS = {
   founder: 'Founder Pack · за алмазы',
 };
 
-export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0 }) {
+export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0, lordLevel = 1 }) {
   const wallet = useMainnetWallet();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [currency, setCurrency] = useState('USDC');
   const [solUsdPrice, setSolUsdPrice] = useState(null);
+  const [status, setStatus] = useState('');
+
+  const minLordLevel = catalog?.minLordLevel || 3;
+  const purchaseLocked = (lordLevel || 1) < minLordLevel;
+  const lockMessage = `Реальные покупки открываются с ${minLordLevel}-го уровня. Пройдите обучение и улучшите героя.`;
   const [buyingId, setBuyingId] = useState(null);
   const [purchaseSuccess, setPurchaseSuccess] = useState(null);
   const [error, setError] = useState('');
@@ -98,8 +103,28 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     return () => { alive = false; clearInterval(id); };
   }, [catalog?.paymentsReady, hasCryptoProducts, solSelectable]);
 
+  // Self-heal: on shop open, ask the backend to reconcile any paid-but-unfulfilled
+  // orders (e.g. the player closed the tab right after paying). Rewards then
+  // appear without a re-charge; the success modal is driven from history.
+  useEffect(() => {
+    if (!catalog?.paymentsReady || !userId) return;
+    let alive = true;
+    (async () => {
+      try {
+        const r = await api('/api/real-shop/reconcile', { userId });
+        if (alive && r?.count > 0 && r.user && onUserUpdate) onUserUpdate(r.user);
+      } catch { /* best-effort */ }
+    })();
+    return () => { alive = false; };
+  }, [catalog?.paymentsReady, userId, onUserUpdate]);
+
   async function handleBuyCrypto(product) {
     if (!catalog?.paymentsReady) return;
+    // Level gate — never open a wallet or create an order below the threshold.
+    if (purchaseLocked) {
+      setError(lockMessage);
+      return;
+    }
     const isDryRun = !!catalog?.dryRun;
     // Connect-on-buy: if no wallet is connected, start the connection here.
     // On a mobile browser without an injected wallet, open the game inside the
@@ -141,12 +166,24 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         fromAddress = paid.fromAddress;
       }
 
+      // Payment signed & sent — reward is NOT granted yet. Show a granting status
+      // and only celebrate once the backend confirms fulfillment.
+      setStatus('Платёж подтверждён. Начисляем покупку…');
+
       const result = await api(`/api/real-shop/orders/${encodeURIComponent(order.orderId)}/confirm`, {
         userId,
         txSignature: signature,
         walletAddress: fromAddress,
         dryRun: isDryRun || payment?.dryRun,
       });
+
+      setStatus('');
+      // Fulfillment still pending (rare interruption) — it will self-heal; tell
+      // the player it will be restored automatically instead of a false success.
+      if (result.ok === false || result.stage === 'reconcile_pending') {
+        setError(result.statusMessage || 'Платёж подтверждён. Покупка будет восстановлена автоматически.');
+        return;
+      }
 
       if (result.user && onUserUpdate) onUserUpdate(result.user);
       setPurchaseSuccess({
@@ -161,6 +198,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     } catch (e) {
       setError(normalizeAppError(e));
     } finally {
+      setStatus('');
       setBuyingId(null);
     }
   }
@@ -255,6 +293,13 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
           </div>
         )}
 
+        {catalog?.enabled && hasCryptoProducts && catalog?.paymentsReady && purchaseLocked && (
+          <div className="real-shop__notice real-shop__notice--warn">
+            🔒 {lockMessage}
+          </div>
+        )}
+
+        {status && <div className="real-shop__status real-shop__status--info">{status}</div>}
         {error && <div className="real-shop__status real-shop__status--err">{error}</div>}
 
         <div className="real-shop__list">
@@ -296,6 +341,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     priceUsd={priceUsd}
                     discountPercent={product.discountPercent}
                     solUsdPrice={solUsdPrice}
+                    locked={isCrypto && purchaseLocked}
+                    lockedLabel={`Доступно с ${minLordLevel}-го уровня`}
                     crystalPrice={product.crystalPrice}
                     originalCrystalPrice={product.originalCrystalPrice}
                     userCrystals={userCrystals}

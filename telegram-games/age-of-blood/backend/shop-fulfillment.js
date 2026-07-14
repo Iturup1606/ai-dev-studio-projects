@@ -3,6 +3,7 @@
  */
 const { currentSeasonInfo, hasSeasonPremium, hasSeasonElite } = require('./pvp-season');
 const { backpackAddItem } = require('./backpack');
+const { purchaseDestination, describeGranted } = require('./shop-destination');
 
 function ensureRealShopUserFields(user) {
   if (!user.ownedCosmetics) user.ownedCosmetics = [];
@@ -18,6 +19,15 @@ function ensureRealShopUserFields(user) {
   if (!user.battlePassOwnership || typeof user.battlePassOwnership !== 'object') user.battlePassOwnership = {};
   if (!Array.isArray(user.purchasedCosmetics)) user.purchasedCosmetics = [];
   if (!Array.isArray(user.purchasedBundles)) user.purchasedBundles = [];
+  // Orders whose rewards have already been granted — the exactly-once guard that
+  // makes fulfillment safe to retry (reconcile) without ever double-granting.
+  if (!Array.isArray(user.fulfilledOrderIds)) user.fulfilledOrderIds = [];
+}
+
+/** True once this order's rewards have been granted to the user. */
+function isOrderGranted(user, orderId) {
+  ensureRealShopUserFields(user);
+  return !!orderId && user.fulfilledOrderIds.includes(orderId);
 }
 
 const BUNDLE_CATEGORIES = new Set(['starter', 'founder', 'vip', 'chests', 'resources']);
@@ -32,13 +42,17 @@ function recordPermanentPurchase(user, order, product, granted = {}) {
   if (!['SOL', 'USDC'].includes(order.currency)) return;
   if (user.purchaseHistory.some((p) => p.orderId === order.orderId)) return; // already recorded
 
+  const destination = purchaseDestination(granted && Object.keys(granted).length ? granted : product?.reward);
   const entry = {
     orderId: order.orderId,
     productId: order.productId,
+    productName: order.productName || product?.name || order.productId,
     category: order.category || product?.category || null,
     provider: 'solana',
     currency: order.currency,
     amount: order.amount,
+    priceUsd: order.priceUsd ?? null,
+    finalPriceUsd: order.finalPriceUsd ?? null,
     expectedAmount: order.expectedAmount,
     receivedAmount: order.receivedAmount,
     treasuryAddress: order.treasuryAddress,
@@ -46,6 +60,14 @@ function recordPermanentPurchase(user, order, product, granted = {}) {
     transactionSignature: order.transactionSignature,
     seasonId: order.seasonId,
     at: Date.now(),
+    // Success-notification payload — persisted so the player still sees the
+    // result after a reload / re-login / late wallet return. Cleared (notified)
+    // once the modal has been shown.
+    status: 'fulfilled',
+    granted: { ...granted },
+    grantedText: describeGranted(granted, product?.reward),
+    destination,
+    notified: false,
   };
   user.purchaseHistory.push(entry);
   user.permanentPurchases.push(entry);
@@ -116,6 +138,12 @@ function canPurchaseProduct(user, product) {
 
 function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = {}) {
   ensureRealShopUserFields(user);
+  // Exactly-once: if this order was already fulfilled for the user (e.g. a prior
+  // attempt granted the reward but the process died before markOrderFulfilled),
+  // never grant again — return success so the caller can safely finalize.
+  if (order?.orderId && user.fulfilledOrderIds.includes(order.orderId)) {
+    return { ok: true, granted: {}, alreadyGranted: true };
+  }
   const reward = product.reward || order.reward || {};
   const granted = {};
   const { addHeroToUser, normalizeEquipment } = rewardDeps;
@@ -225,6 +253,13 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
   // Record the confirmed real-money purchase into the permanent registry.
   recordPermanentPurchase(user, order, product, granted);
 
+  // Mark the order as granted LAST so the exactly-once guard only trips after a
+  // full, successful grant. Persisted with the user before the order is flagged
+  // fulfilled (see the confirm handler ordering).
+  if (order?.orderId && !user.fulfilledOrderIds.includes(order.orderId)) {
+    user.fulfilledOrderIds.push(order.orderId);
+  }
+
   return { ok: true, granted };
 }
 
@@ -234,4 +269,5 @@ module.exports = {
   fulfillRealShopOrder,
   recordPermanentPurchase,
   hasOneTimeProduct,
+  isOrderGranted,
 };
