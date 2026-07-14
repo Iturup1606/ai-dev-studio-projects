@@ -252,12 +252,13 @@ async function parseTxsInBatches(conn, signatures, batch = 8) {
   return out;
 }
 
-async function logTreasuryShopMemos(cfg, contextUserShort, max = 50) {
+async function logTreasuryShopMemos(cfg, contextUserShort, max = 50, addressOverride = null) {
   try {
-    if (!cfg.rpcUrl || !cfg.treasuryAddress) return [];
+    const addr = addressOverride || cfg.treasuryAddress;
+    if (!cfg.rpcUrl || !addr) return [];
     const { Connection, PublicKey } = require('@solana/web3.js');
     const conn = new Connection(cfg.rpcUrl, 'confirmed');
-    const treasury = new PublicKey(cfg.treasuryAddress);
+    const treasury = new PublicKey(addr);
     const sigInfos = (await conn.getSignaturesForAddress(treasury, { limit: max })).filter((s) => !s.err);
     const txs = await parseTxsInBatches(conn, sigInfos.map((s) => s.signature));
     const found = [];
@@ -291,12 +292,13 @@ async function logTreasuryShopMemos(cfg, contextUserShort, max = 50) {
 }
 
 /** Treasury SOL balance + recent tx count — proves whether any money arrived. */
-async function treasuryBalanceInfo(cfg) {
+async function treasuryBalanceInfo(cfg, addressOverride = null) {
   try {
-    if (!cfg.rpcUrl || !cfg.treasuryAddress) return null;
+    const addr = addressOverride || cfg.treasuryAddress;
+    if (!cfg.rpcUrl || !addr) return null;
     const { Connection, PublicKey } = require('@solana/web3.js');
     const conn = new Connection(cfg.rpcUrl, 'confirmed');
-    const treasury = new PublicKey(cfg.treasuryAddress);
+    const treasury = new PublicKey(addr);
     const [lamports, sigs] = await Promise.all([
       conn.getBalance(treasury),
       conn.getSignaturesForAddress(treasury, { limit: 1000 }),
@@ -967,6 +969,7 @@ function registerRealShopRoutes(app, deps) {
         amount: o.amount,
         priceUsd: o.priceUsd ?? null,
         status: o.status,
+        recipientShort: o.recipientAddress ? `${o.recipientAddress.slice(0, 4)}…${o.recipientAddress.slice(-4)}` : null,
         createdAt: o.createdAt || null,
         confirmedAt: o.confirmedAt || null,
         fulfilledAt: o.fulfilledAt || null,
@@ -982,13 +985,14 @@ function registerRealShopRoutes(app, deps) {
   app.get('/api/admin/real-shop/treasury-scan', adminAuth, async (req, res) => {
     const cfg = getRealShopConfig();
     const limit = Math.min(parseInt(req.query.limit, 10) || 60, 200);
+    const address = req.query.address ? String(req.query.address) : null;
     const [payments, balance] = await Promise.all([
-      logTreasuryShopMemos(cfg, 'admin', limit),
-      treasuryBalanceInfo(cfg),
+      logTreasuryShopMemos(cfg, 'admin', limit, address),
+      treasuryBalanceInfo(cfg, address),
     ]);
     res.json({
       ok: true,
-      treasuryShort: cfg.treasuryAddressShort,
+      scannedAddress: address ? `${address.slice(0, 4)}…${address.slice(-4)}` : cfg.treasuryAddressShort,
       network: cfg.network,
       rpcProvider: rpcProviderName(cfg.rpcUrl),
       balance,
