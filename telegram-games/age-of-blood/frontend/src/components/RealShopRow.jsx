@@ -178,7 +178,6 @@ export default function RealShopRow({
                 className="shop-row__buy"
                 disabled={disabled || purchased}
                 onClick={onBuy}
-                title={!walletConnected && !purchased ? 'Подключите кошелёк Phantom' : undefined}
               >
                 <span className="shop-row__buy-icon">{currency === 'USDC' ? '$' : '◎'}</span>
                 <span className="shop-row__buy-val">
@@ -187,9 +186,6 @@ export default function RealShopRow({
                     : Number(price).toFixed(3)}
                 </span>
               </button>
-              {!walletConnected && !purchased && (
-                <span className="shop-row__wallet-hint">Phantom</span>
-              )}
             </>
           ) : (
             <>

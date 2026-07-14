@@ -8892,6 +8892,14 @@ html, body, #root {
 .castle-hub__season-pass-ticket { width: 68px; height: 38px; object-fit: cover; object-position: left center; border-radius: 8px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); }
 .wallet-tab__hero { width: 100%; aspect-ratio: 16 / 7; margin: 0 0 12px; overflow: hidden; border: 1px solid rgba(181,124,255,.35); border-radius: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 .wallet-tab__hero img { width: 100%; height: 100%; object-fit: cover; }
+.wallet-connect { margin: 0 0 12px; padding: 12px 14px; border: 1px solid rgba(181,124,255,.32); border-radius: 14px; background: linear-gradient(135deg, rgba(30,18,44,.9), rgba(14,10,20,.95)); }
+.wallet-connect__title { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #d9c2ff; }
+.wallet-connect__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wallet-connect__addr { flex: 1; min-width: 0; font-family: monospace; font-size: 12px; color: #f0e8ff; overflow: hidden; text-overflow: ellipsis; }
+.wallet-connect__btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid rgba(181,124,255,.45); border-radius: 10px; background: rgba(60,40,90,.6); color: #f0e8ff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.wallet-connect__btn:disabled { opacity: .5; cursor: default; }
+.wallet-connect__disconnect { padding: 6px 12px; border: 1px solid rgba(255,120,120,.4); border-radius: 10px; background: rgba(70,20,20,.5); color: #ffc9c9; font-size: 12px; font-weight: 700; cursor: pointer; }
+.wallet-connect__hint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--text-dim); }
 .castle-hub__season-pass-body { display: flex; flex-direction: column; line-height: 1.05; flex: 1; min-width: 0; text-align: left; }
 .castle-hub__season-pass-title {
   font-family: 'Cinzel', serif; font-size: 11px; font-weight: 800; color: #ffe9b0;

@@ -3,7 +3,7 @@ import { api } from '../utils/api';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
 import { sendRealShopPayment } from '../utils/solanaPay';
-import { isTelegramWebView, openInExternalBrowser, openInPhantom, mobilePaymentStrategy } from '../utils/solanaWallet';
+import { openInExternalBrowser, openInPhantom, mobilePaymentStrategy } from '../utils/solanaWallet';
 import { shopBannerImage } from '../utils/imageAssets';
 
 /** Category → promo banner key (only categories that ship a banner). */
@@ -80,11 +80,20 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
   async function handleBuyCrypto(product) {
     if (!catalog?.paymentsReady) return;
+    const isDryRun = !!catalog?.dryRun;
+    // Connect-on-buy: if no wallet is connected, start the connection here.
+    // On a mobile browser without an injected wallet, open the game inside the
+    // wallet app (deeplink) instead of failing.
+    if (!isDryRun && !wallet.connected) {
+      const strategy = mobilePaymentStrategy();
+      if (strategy === 'open_in_browser') { openInExternalBrowser(window.location.href); return; }
+      if (strategy === 'open_in_phantom') { openInPhantom(window.location.href); return; }
+      // 'injected' (desktop / in-app browser): sendRealShopPayment connects the wallet.
+    }
     setBuyingId(product.productId);
     setError('');
     setPurchaseSuccess(null);
     const paidAmount = product.prices?.[currency];
-    const isDryRun = !!catalog?.dryRun;
     try {
       const orderData = await api('/api/real-shop/orders', {
         userId,
@@ -167,8 +176,6 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     );
   }
 
-  const network = catalog?.network || 'mainnet-beta';
-
   return (
     <>
       {purchaseSuccess && (
@@ -188,81 +195,19 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
             <h2 id="real-shop-title" className="real-shop__title">Лавка Лорда</h2>
             <p className="real-shop__lead">Стартовые наборы и алмазы — USDC/SOL · остальное — алмазы в игре</p>
           </div>
-          <span className="real-shop__badge">{network === 'mainnet-beta' ? 'Mainnet' : network}</span>
         </header>
 
         {!catalog?.enabled && (
           <div className="real-shop__notice real-shop__notice--muted">
             Магазин за криптовалюту скоро откроется. Алмазы доступны в игре.
-            {import.meta.env.DEV && <span className="real-shop__dev-hint"> (dev: REAL_SHOP_ENABLED=1)</span>}
           </div>
         )}
 
         {catalog?.enabled && hasCryptoProducts && catalog?.paymentsReady && (
-          <div className={`real-shop__notice ${catalog?.dryRun ? 'real-shop__notice--dryrun' : 'real-shop__notice--ok'}`}>
-            {catalog?.dryRun ? (
-              <>
-                <strong>DRY RUN</strong> — реальные списания отключены. Тестовая выдача без on-chain оплаты.
-              </>
-            ) : (
-              <>Оплата USDC/SOL на Mainnet</>
-            )}
-            {catalog?.treasuryAddressShort && (
-              <span className="real-shop__treasury">
-                Treasury: <code>{catalog.treasuryAddressShort}</code>
-              </span>
-            )}
-          </div>
-        )}
-
-        {catalog?.enabled && hasCryptoProducts && !catalog?.paymentsReady && (
-          <div className="real-shop__notice real-shop__notice--warn">
-            Покупки за криптовалюту временно недоступны — попробуйте позже.
-            {import.meta.env.DEV && <span className="real-shop__dev-hint"> (dev: REAL_SHOP_TREASURY_ADDRESS)</span>}
-          </div>
-        )}
-
-        {hasCryptoProducts && (
-          <div className="real-shop__toolbar">
-            {!wallet.connected ? (
-              <div className="real-shop__wallet-inline">
-                {wallet.providers.length === 0 ? (
-                  <>
-                    {mobilePaymentStrategy() === 'open_in_browser' ? (
-                      <>
-                        <span className="real-shop__hint">Telegram блокирует кошелёк — откройте во внешнем браузере</span>
-                        <button type="button" className="real-shop__link-btn" onClick={() => openInExternalBrowser(window.location.href)}>
-                          Открыть в браузере
-                        </button>
-                      </>
-                    ) : mobilePaymentStrategy() === 'open_in_phantom' ? (
-                      <>
-                        <span className="real-shop__hint">Оплата USDC/SOL через Phantom Mobile</span>
-                        <button type="button" className="real-shop__wallet-btn" onClick={() => openInPhantom(window.location.href)}>
-                          Открыть в Phantom
-                        </button>
-                      </>
-                    ) : (
-                      <span className="real-shop__hint">Установите Phantom для покупок за USDC/SOL</span>
-                    )}
-                  </>
-                ) : (
-                  wallet.walletProviders.filter((p) => wallet.providers.some((x) => x.id === p.id)).map((p) => (
-                    <button key={p.id} type="button" className="real-shop__wallet-btn" disabled={wallet.busy} onClick={() => wallet.handleConnect(p.id)}>
-                      {p.label}
-                    </button>
-                  ))
-                )}
-              </div>
-            ) : (
-              <div className="real-shop__wallet-inline real-shop__wallet-inline--ok">
-                <span>{wallet.shorten(wallet.walletAddress)}</span>
-                <button type="button" className="real-shop__link-btn" onClick={wallet.handleDisconnect}>Отключить</button>
-              </div>
-            )}
-
-            {(catalog?.currencies?.length > 1) && (
-              <div className="real-shop__currency">
+          <div className="real-shop__notice real-shop__notice--ok">
+            <span>Оплата через SOL или USDC</span>
+            {catalog?.currencies?.length > 1 && (
+              <span className="real-shop__currency">
                 {catalog.currencies.map((c) => (
                   <button
                     key={c}
@@ -273,8 +218,14 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     {c}
                   </button>
                 ))}
-              </div>
+              </span>
             )}
+          </div>
+        )}
+
+        {catalog?.enabled && hasCryptoProducts && !catalog?.paymentsReady && (
+          <div className="real-shop__notice real-shop__notice--warn">
+            Покупки за криптовалюту временно недоступны — попробуйте позже.
           </div>
         )}
 
@@ -306,7 +257,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                 const original = isCrypto ? product.originalPrice?.[currency] : null;
                 const purchased = product.oneTime && purchasedIds.includes(product.productId);
                 const crystalDisabled = buyingId != null || purchased;
-                const cryptoDisabled = !catalog?.paymentsReady || !wallet.connected || buyingId != null || price == null;
+                const cryptoDisabled = !catalog?.paymentsReady || buyingId != null || price == null;
 
                 return (
                   <RealShopRow
