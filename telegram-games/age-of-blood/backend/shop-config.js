@@ -5,8 +5,22 @@
 const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const { validateTreasuryAddress, shortenSolanaAddress } = require('./shop-treasury');
 
+// SAFETY KILL-SWITCH. While true, NO real (SOL/USDC) order can be created — the
+// storefront shows "temporarily unavailable". Set to false ONLY after correct
+// fulfillment (grant → awaited KV save → read-back proof → fulfilled) is proven
+// in production. This is code-level so it cannot be defeated by the production
+// dry-run override. Env REAL_SHOP_HALT=0 can force-unhalt if ever needed.
+const REAL_SHOP_FORCE_HALT = true;
+
+function realShopHalted() {
+  if (process.env.REAL_SHOP_HALT === '0') return false;
+  if (process.env.REAL_SHOP_HALT === '1') return true;
+  return REAL_SHOP_FORCE_HALT;
+}
+
 function getRealShopConfig() {
   const enabled = process.env.REAL_SHOP_ENABLED === '1';
+  const halted = realShopHalted();
   const network = (process.env.REAL_SHOP_NETWORK || 'mainnet-beta').trim() || 'mainnet-beta';
   const rpcUrl = (process.env.REAL_SHOP_RPC_URL || process.env.SOLANA_MAINNET_RPC_URL || '').trim();
   const treasuryRaw = (process.env.REAL_SHOP_TREASURY_ADDRESS || '').trim();
@@ -25,7 +39,7 @@ function getRealShopConfig() {
   // allowed; only order creation is gated. Free/in-game rewards are unaffected.
   const minLordLevel = parseInt(process.env.REAL_SHOP_MIN_LORD_LEVEL || '3', 10);
 
-  const paymentsReady = enabled && !!rpcUrl && treasuryCheck.ok && (solEnabled || usdcEnabled);
+  const paymentsReady = !halted && enabled && !!rpcUrl && treasuryCheck.ok && (solEnabled || usdcEnabled);
 
   // A real-money shop must NEVER run in dry-run on a live money-taking
   // deployment: in production the free payment-verification path is force
@@ -39,6 +53,7 @@ function getRealShopConfig() {
 
   return {
     enabled,
+    halted,
     paymentsReady,
     dryRun,
     network,
@@ -64,6 +79,7 @@ function publicRealShopConfig() {
   return {
     enabled: cfg.enabled,
     paymentsReady: cfg.paymentsReady,
+    halted: cfg.halted,
     network: cfg.network,
     minLordLevel: cfg.minLordLevel,
     treasuryAddress: cfg.paymentsReady ? cfg.treasuryAddress : null,
@@ -75,9 +91,11 @@ function publicRealShopConfig() {
       ...(cfg.solEnabled ? ['SOL'] : []),
     ],
     rpcUrl: cfg.paymentsReady ? cfg.rpcUrl : null,
-    note: cfg.dryRun
-      ? 'DRY RUN: реальные списания отключены. Покупки — USDC/SOL на Solana Mainnet.'
-      : 'Реальные покупки — USDC/SOL на Solana Mainnet.',
+    note: cfg.halted
+      ? 'Покупки за SOL/USDC временно приостановлены на техобслуживание.'
+      : (cfg.dryRun
+        ? 'DRY RUN: реальные списания отключены. Покупки — USDC/SOL на Solana Mainnet.'
+        : 'Реальные покупки — USDC/SOL на Solana Mainnet.'),
   };
 }
 

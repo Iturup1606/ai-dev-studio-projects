@@ -116,7 +116,7 @@ const {
 } = require('./solana-loader');
 const { getSolanaConfig } = require('./solana-config');
 const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
-const { registerRealShopRoutes } = require('./shop-routes');
+const { registerRealShopRoutes, reconcileUserOrders } = require('./shop-routes');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -2128,6 +2128,19 @@ app.post('/api/init', async (req, res) => {
   let starterPulls = ensureStarterHeroes(user, starterHeroDeps());
   migratePlayerProfile(user);
   ensureCatalogSync(user);
+
+  // Server-side self-heal: recover any paid-but-unfulfilled real-shop order for
+  // this player on login, independent of the frontend bundle version / PWA cache.
+  // Best-effort and idempotent — never double-grants, never re-charges.
+  try {
+    await reconcileUserOrders(user, user.id, {
+      antiCheat: ac,
+      saveDataToDisk,
+      rewardDeps: { addHeroToUser, normalizeEquipment },
+    });
+  } catch (e) {
+    console.error('[init-reconcile]', e.message);
+  }
 
   saveDataToDisk(user.id, user.referredBy || null);
   res.json({

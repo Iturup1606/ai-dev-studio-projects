@@ -209,15 +209,19 @@ describe('real shop level gate (Lord level 3)', () => {
       en: process.env.REAL_SHOP_ENABLED,
       rpc: process.env.REAL_SHOP_RPC_URL,
       tr: process.env.REAL_SHOP_TREASURY_ADDRESS,
+      halt: process.env.REAL_SHOP_HALT,
     };
     process.env.REAL_SHOP_ENABLED = '1';
     process.env.REAL_SHOP_RPC_URL = 'https://api.mainnet-beta.solana.com';
     process.env.REAL_SHOP_TREASURY_ADDRESS = TREASURY;
+    process.env.REAL_SHOP_HALT = '0'; // unhalt to exercise order creation in tests
   });
   afterEach(() => {
     process.env.REAL_SHOP_ENABLED = prev.en;
     process.env.REAL_SHOP_RPC_URL = prev.rpc;
     process.env.REAL_SHOP_TREASURY_ADDRESS = prev.tr;
+    if (prev.halt === undefined) delete process.env.REAL_SHOP_HALT;
+    else process.env.REAL_SHOP_HALT = prev.halt;
   });
 
   it('config requires Lord level 3 by default', () => {
