@@ -36,6 +36,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [currency, setCurrency] = useState('USDC');
+  const [solUsdPrice, setSolUsdPrice] = useState(null);
   const [buyingId, setBuyingId] = useState(null);
   const [purchaseSuccess, setPurchaseSuccess] = useState(null);
   const [error, setError] = useState('');
@@ -44,6 +45,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     try {
       const data = await api('/api/real-shop/catalog');
       setCatalog(data);
+      if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
       if (data.currencies?.length && !data.currencies.includes(currency)) {
         setCurrency(data.currencies[0]);
       }
@@ -77,6 +79,24 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     () => (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
     [catalog],
   );
+
+  const solSelectable = (catalog?.currencies || []).includes('SOL');
+
+  // Keep the displayed "≈ X SOL" rate fresh — poll the live SOL/USD every 60s.
+  // The actual charge always uses a freshly-locked rate at order creation; this
+  // is display only, so a failed poll just keeps the last value.
+  useEffect(() => {
+    if (!catalog?.paymentsReady || !hasCryptoProducts || !solSelectable) return undefined;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await api('/api/real-shop/sol-price');
+        if (alive && r?.solUsdPrice) setSolUsdPrice(r.solUsdPrice);
+      } catch { /* keep last known rate */ }
+    };
+    const id = setInterval(tick, 60000);
+    return () => { alive = false; clearInterval(id); };
+  }, [catalog?.paymentsReady, hasCryptoProducts, solSelectable]);
 
   async function handleBuyCrypto(product) {
     if (!catalog?.paymentsReady) return;
@@ -206,7 +226,12 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
         {catalog?.enabled && hasCryptoProducts && catalog?.paymentsReady && (
           <div className="real-shop__notice real-shop__notice--ok">
-            <span>Оплата через SOL или USDC</span>
+            <span>
+              Оплата через SOL или USDC
+              {currency === 'SOL' && solUsdPrice > 0 && (
+                <span className="real-shop__rate"> · курс 1 SOL ≈ ${solUsdPrice.toFixed(2)}</span>
+              )}
+            </span>
             {catalog?.currencies?.length > 1 && (
               <span className="real-shop__currency">
                 {catalog.currencies.map((c) => (
@@ -270,7 +295,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     finalPriceUsd={finalPriceUsd}
                     priceUsd={priceUsd}
                     discountPercent={product.discountPercent}
-                    solUsdPrice={catalog?.solUsdPrice || null}
+                    solUsdPrice={solUsdPrice}
                     crystalPrice={product.crystalPrice}
                     originalCrystalPrice={product.originalCrystalPrice}
                     userCrystals={userCrystals}

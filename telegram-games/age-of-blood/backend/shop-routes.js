@@ -111,6 +111,21 @@ function registerRealShopRoutes(app, deps) {
     });
   });
 
+  // Lightweight live SOL/USD rate for the storefront to poll so the displayed
+  // "≈ X SOL" stays current. Display-only and best-effort: the AUTHORITATIVE rate
+  // is always fetched fresh and locked per-order in createOrder.
+  app.get('/api/real-shop/sol-price', async (_req, res) => {
+    const cfg = getRealShopConfig();
+    if (!cfg.solEnabled) return res.json({ solUsdPrice: null, updatedAt: null });
+    try {
+      const { getSolUsdPrice } = require('./sol-price-service');
+      const r = await getSolUsdPrice();
+      res.json({ solUsdPrice: r.price, updatedAt: r.at });
+    } catch {
+      res.json({ solUsdPrice: null, updatedAt: null });
+    }
+  });
+
   // Order status — for mobile deeplink polling after wallet confirmation.
   // Scoped by order ownership: a player may only read their own orders.
   app.get('/api/real-shop/order/:orderId', async (req, res) => {

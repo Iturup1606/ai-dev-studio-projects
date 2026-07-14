@@ -393,6 +393,12 @@
   white-space: nowrap;
 }
 
+.real-shop__rate {
+  color: var(--text-dim);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .shop-row__buy {
   width: 100%;
   min-height: 40px;
