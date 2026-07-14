@@ -50,8 +50,8 @@ function registerRealShopRoutes(app, deps) {
 
   // Order status — for mobile deeplink polling after wallet confirmation.
   // Scoped by order ownership: a player may only read their own orders.
-  app.get('/api/real-shop/order/:orderId', (req, res) => {
-    const order = getOrder(req.params.orderId);
+  app.get('/api/real-shop/order/:orderId', async (req, res) => {
+    const order = await getOrder(req.params.orderId);
     if (!order) return res.status(404).json({ error: 'Заказ не найден' });
     if (order.userId !== req.authenticatedUserId) {
       return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
@@ -80,7 +80,7 @@ function registerRealShopRoutes(app, deps) {
     res.json({ orders: listUserOrders(req.params.userId) });
   });
 
-  app.post('/api/real-shop/orders', (req, res) => {
+  app.post('/api/real-shop/orders', async (req, res) => {
     const { userId, productId, currency } = req.body;
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -109,7 +109,7 @@ function registerRealShopRoutes(app, deps) {
       return res.status(400).json({ error: 'Поддерживаются USDC и SOL' });
     }
 
-    const result = createOrder({ userId, productId, currency: cur });
+    const result = await createOrder({ userId, productId, currency: cur });
     if (!result.ok) return res.status(400).json(result);
 
     res.json({
@@ -135,7 +135,7 @@ function registerRealShopRoutes(app, deps) {
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
 
-    const order = getOrder(orderId);
+    const order = await getOrder(orderId);
     if (!order) return res.status(404).json({ error: 'Заказ не найден' });
     if (order.userId !== userId) return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
 
@@ -199,7 +199,7 @@ function registerRealShopRoutes(app, deps) {
           return res.status(400).json({ error: verified.error });
         }
 
-        const confirm = markOrderConfirmed(orderId, {
+        const confirm = await markOrderConfirmed(orderId, {
           txSignature: sig,
           walletAddress: walletAddress || verified.payerAddress,
           receivedAmount: verified.receivedRaw,
@@ -217,14 +217,14 @@ function registerRealShopRoutes(app, deps) {
 
       const product = getRealShopProduct(order.productId);
       if (!product) {
-        markOrderFailed(orderId, 'product_missing');
+        await markOrderFailed(orderId, 'product_missing');
         await releaseDistributedClaim(globalReservation);
         return res.status(500).json({ error: 'Товар каталога не найден' });
       }
 
       const fulfill = fulfillRealShopOrder(user, order, product, ac, requestId, deps.rewardDeps || {});
       if (!fulfill.ok) {
-        markOrderFailed(orderId, fulfill.error);
+        await markOrderFailed(orderId, fulfill.error);
         await releaseDistributedClaim(globalReservation);
         return res.status(400).json({ error: fulfill.error });
       }
@@ -236,7 +236,7 @@ function registerRealShopRoutes(app, deps) {
         amount: order.amount,
       });
 
-      markOrderFulfilled(orderId);
+      await markOrderFulfilled(orderId);
       saveDataToDisk(userId);
 
       res.json({
@@ -250,7 +250,7 @@ function registerRealShopRoutes(app, deps) {
       });
     } catch (e) {
       await releaseDistributedClaim(globalReservation);
-      markOrderFailed(orderId, e.message);
+      await markOrderFailed(orderId, e.message);
       res.status(500).json({ error: e.message || 'Ошибка обработки оплаты' });
     }
   });

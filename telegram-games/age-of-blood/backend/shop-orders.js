@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { getRealShopConfig } = require('./shop-config');
 const { getRealShopProduct, isCryptoProduct } = require('./shop-catalog');
 const { currentSeasonInfo } = require('./pvp-season');
+const { loadShopOrder, saveShopOrder } = require('./storage');
 
 const ORDERS_FILE = path.join(__dirname, 'shop-orders-data.json');
 const ordersById = new Map();
@@ -60,9 +61,16 @@ function persistOrdersToDisk() {
   }
 }
 
-function getOrder(orderId) {
+async function getOrder(orderId) {
   loadOrdersFromDisk();
-  return ordersById.get(orderId) || null;
+  if (ordersById.has(orderId)) return ordersById.get(orderId);
+  // Cross-instance / cold-start recovery: orders live in KV (one key per order).
+  const kvOrder = await loadShopOrder(orderId);
+  if (kvOrder) {
+    ordersById.set(orderId, kvOrder);
+    return kvOrder;
+  }
+  return null;
 }
 
 function findOrderByTxSignature(signature) {
@@ -73,7 +81,7 @@ function findOrderByTxSignature(signature) {
   return null;
 }
 
-function createOrder({ userId, productId, currency }) {
+async function createOrder({ userId, productId, currency }) {
   loadOrdersFromDisk();
   const cfg = getRealShopConfig();
   if (!cfg.paymentsReady) {
@@ -143,17 +151,19 @@ function createOrder({ userId, productId, currency }) {
 
   ordersById.set(orderId, order);
   persistOrdersToDisk();
+  await saveShopOrder(order);
   return { ok: true, order };
 }
 
-function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount }) {
-  const order = getOrder(orderId);
+async function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount }) {
+  const order = await getOrder(orderId);
   if (!order) return { ok: false, error: 'Заказ не найден' };
   if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
   if (order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
   if (Date.now() > order.expiresAt) {
     order.status = 'expired';
     persistOrdersToDisk();
+    await saveShopOrder(order);
     return { ok: false, error: 'Срок заказа истёк — создайте новый' };
   }
 
@@ -168,25 +178,28 @@ function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmoun
   order.confirmedAt = Date.now();
   ordersById.set(orderId, order);
   persistOrdersToDisk();
+  await saveShopOrder(order);
   return { ok: true, order };
 }
 
-function markOrderFulfilled(orderId) {
-  const order = getOrder(orderId);
+async function markOrderFulfilled(orderId) {
+  const order = await getOrder(orderId);
   if (!order) return;
   order.status = 'fulfilled';
   order.fulfilledAt = Date.now();
   ordersById.set(orderId, order);
   persistOrdersToDisk();
+  await saveShopOrder(order);
 }
 
-function markOrderFailed(orderId, reason) {
-  const order = getOrder(orderId);
+async function markOrderFailed(orderId, reason) {
+  const order = await getOrder(orderId);
   if (!order) return;
   order.status = 'failed';
   order.failReason = reason;
   ordersById.set(orderId, order);
   persistOrdersToDisk();
+  await saveShopOrder(order);
 }
 
 function listUserOrders(userId, limit = 20) {

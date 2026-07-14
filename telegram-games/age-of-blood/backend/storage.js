@@ -11,6 +11,7 @@ const USER_INDEX_KEY = 'aob:user:index';
 const USER_LOCK_PREFIX = 'aob:lock:user:';
 const GUILDS_KEY = 'aob:guilds';
 const SECURITY_KEY = 'aob:security';
+const SHOP_ORDER_KEY_PREFIX = 'aob:shop:order:';
 const HEALTH_PING_KEY = 'age-of-blood:health-ping';
 const LOCAL_DATA_FILE = path.join(__dirname, 'game-data.json');
 
@@ -318,6 +319,35 @@ async function saveSecurityBlob(gameSecurity) {
   return { ok: true };
 }
 
+// Real Shop orders — one KV key per order (race-safe; survives serverless
+// cold starts so create/confirm/status work across lambda instances).
+function shopOrderKey(orderId) {
+  return SHOP_ORDER_KEY_PREFIX + String(orderId);
+}
+
+async function loadShopOrder(orderId) {
+  if (!useKv || !orderId) return null;
+  try {
+    const data = await getRedis().get(shopOrderKey(orderId));
+    if (!data) return null;
+    return typeof data === 'string' ? JSON.parse(data) : data;
+  } catch (e) {
+    console.error('⚠️  loadShopOrder:', e.message);
+    return null;
+  }
+}
+
+async function saveShopOrder(order) {
+  if (!useKv || !order?.orderId) return { ok: false };
+  try {
+    await getRedis().set(shopOrderKey(order.orderId), order);
+    return { ok: true };
+  } catch (e) {
+    console.error('⚠️  saveShopOrder:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
 /**
  * Migrate legacy monolith blob → per-player keys (one-time on KV startup).
  */
@@ -434,6 +464,8 @@ module.exports = {
   pingStorage,
   getStorageInfo,
   getStorageMode,
+  loadShopOrder,
+  saveShopOrder,
   useKv,
   IS_VERCEL,
   GAME_DATA_KEY,

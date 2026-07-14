@@ -66,10 +66,10 @@ describe('real shop orders', () => {
     assert.equal(solToLamports(0.075), '75000000');
   });
 
-  it('createOrder fails when shop disabled', () => {
+  it('createOrder fails when shop disabled', async () => {
     const prev = process.env.REAL_SHOP_ENABLED;
     process.env.REAL_SHOP_ENABLED = '0';
-    const result = createOrder({ userId: 'guest_x', productId: 'diamonds_1000', currency: 'USDC' });
+    const result = await createOrder({ userId: 'guest_x', productId: 'diamonds_1000', currency: 'USDC' });
     if (prev === undefined) delete process.env.REAL_SHOP_ENABLED;
     else process.env.REAL_SHOP_ENABLED = prev;
     assert.equal(result.ok, false);
