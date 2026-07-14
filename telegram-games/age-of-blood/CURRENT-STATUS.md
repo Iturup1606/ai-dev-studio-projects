@@ -17,8 +17,13 @@ _Last updated: 2026-07-14 — версия **1.1.6** (официальный р�
 **Сохранены production-инварианты (проверено):**
 - Mainnet-only (`solana-config` mainnet-beta, без devnet-fallback);
 - treasury `4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9Kg2A` (env, единый источник);
-- `REAL_SHOP_DRY_RUN=1`, BLOOD выключен, Devnet отсутствует;
-- KV и сохранения игроков — не тронуты.
+- BLOOD выключен, Devnet отсутствует; KV и сохранения игроков — не тронуты.
+
+**⚠️ Платежи Real Shop:** 1.1.6 намеренно force-выключает dry-run в production
+([shop-config.js:29](backend/shop-config.js) — dry-run в проде считается эксплойтом
+«бесплатные товары»). Env `REAL_SHOP_DRY_RUN=1` в проде **игнорируется кодом** →
+**реальные USDC/SOL-платежи на treasury Kg2A ВКЛЮЧЕНЫ.** Решением пользователя
+оставлено как есть (принят дизайн 1.1.6). Env не менялся.
 
 **Дочищено при мерже (Devnet не возвращать):** `.env.example` вернули на
 `mainnet-beta`, убраны висячие devnet-энтри в `package.json`, devnet-ссылки в
