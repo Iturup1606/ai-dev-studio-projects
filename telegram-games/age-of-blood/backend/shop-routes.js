@@ -184,7 +184,9 @@ function registerRealShopRoutes(app, deps) {
   // would fail on-chain to Phantom/Backpack/Solflare — a failing simulation is
   // exactly what trips wallet security scanners ("this dApp may be malicious").
   app.post('/api/real-shop/simulate', async (req, res) => {
-    const { userId, orderId, transaction, walletAddress } = req.body || {};
+    // Note: no walletAddress in the body — the anti-cheat client guard forbids it
+    // on this route; the buyer wallet is read from the transaction fee payer below.
+    const { userId, orderId, transaction } = req.body || {};
     const user = users[userId];
     if (!user) return res.status(404).json({ ok: false, error: 'not found' });
 
@@ -214,7 +216,7 @@ function registerRealShopRoutes(app, deps) {
       componentName: 'RealShopPanel',
       productId: order.productId,
       orderId,
-      buyerWalletShort: shortWallet(walletAddress),
+      buyerWalletShort: '—',
       currency: order.currency,
       expectedAmount: order.expectedAmount,
       treasuryShort: cfg.treasuryAddressShort,
@@ -228,7 +230,8 @@ function registerRealShopRoutes(app, deps) {
       const raw = Buffer.from(transaction, 'base64');
       log.transactionSize = raw.length;
       const tx = Transaction.from(raw);
-      log.feePayerSet = tx.feePayer ? shortWallet(tx.feePayer.toBase58()) : null;
+      log.feePayerSet = !!tx.feePayer;
+      log.buyerWalletShort = tx.feePayer ? shortWallet(tx.feePayer.toBase58()) : '—';
       log.blockhashReceived = !!tx.recentBlockhash;
       log.signerCount = (tx.signatures || []).length;
       log.instructionProgram = (tx.instructions || []).map((i) => i.programId.toBase58().slice(0, 6)).join(',');
@@ -250,7 +253,7 @@ function registerRealShopRoutes(app, deps) {
       }
       log.simulationOk = true;
       console.log('[shop-simulate] ok', JSON.stringify({
-        orderId, currency: order.currency, size: log.transactionSize, feePayer: log.feePayerSet, rpcProvider: log.rpcProvider,
+        orderId, currency: order.currency, size: log.transactionSize, buyerWallet: log.buyerWalletShort, rpcProvider: log.rpcProvider,
       }));
       return res.json({ ok: true });
     } catch (e) {

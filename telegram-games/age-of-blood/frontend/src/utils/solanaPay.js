@@ -140,7 +140,6 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
     const sim = await api('/api/real-shop/simulate', {
       userId,
       orderId,
-      walletAddress: fromAddress,
       transaction: unsignedB64,
     });
     if (!sim || sim.ok !== true) {
