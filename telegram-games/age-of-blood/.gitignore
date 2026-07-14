@@ -38,3 +38,6 @@ frontend/dist/
 backend/dist/
 *.tmp
 *.temp
+
+# IDE / local session config
+.claude/

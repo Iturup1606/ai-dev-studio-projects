@@ -69,11 +69,8 @@
 ## Скрипты
 
 ```bash
-# Devnet токен
-node scripts/solana-create-devnet-token.js
-# если faucet 429 — пополните payer вручную, затем:
-node scripts/solana-create-devnet-token.js --skip-airdrop
-npm run solana:payer-balance
+# BLOOD — Mainnet-only. Devnet-инструменты и .solana-devnet удалены.
+# BLOOD включается только заданием Mainnet SOLANA_RPC_URL + SOLANA_TOKEN_MINT в Env.
 
 # Проверка Solana после деплоя
 npm run verify:solana https://your-domain.vercel.app
