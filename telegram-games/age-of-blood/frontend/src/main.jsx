@@ -1,3 +1,9 @@
+// @solana/web3.js and @solana/spl-token expect Node's global `Buffer` in the
+// browser (transaction serialization, PublicKey.toBuffer, base64). Provide it
+// once here, before any Solana module is dynamically imported by the shop flow.
+import { Buffer } from 'buffer';
+globalThis.Buffer ??= Buffer;
+
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';

@@ -7,6 +7,16 @@ import { api } from './api';
 
 const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 
+// Browser-safe base64 for a byte array — no Node Buffer / no CDN polyfill.
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000; // avoid call-stack limits on large inputs
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
 function findActiveWalletProvider() {
   for (const p of detectWalletProviders()) {
     if (getConnectedProvider(p.id)) return p.id;
@@ -126,7 +136,7 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
     new TransactionInstruction({
       keys: [],
       programId: new PublicKey(MEMO_PROGRAM_ID),
-      data: Buffer.from(memo, 'utf8'),
+      data: new TextEncoder().encode(memo),
     }),
   );
 
@@ -134,9 +144,8 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
   // If the transaction would fail on-chain we surface a normal message and never
   // open Phantom/Backpack/Solflare — a failing tx is what trips wallet scanners.
   try {
-    const unsignedB64 = transaction
-      .serialize({ requireAllSignatures: false, verifySignatures: false })
-      .toString('base64');
+    const unsignedBytes = transaction.serialize({ requireAllSignatures: false, verifySignatures: false });
+    const unsignedB64 = bytesToBase64(unsignedBytes);
     const sim = await api('/api/real-shop/simulate', {
       userId,
       orderId,
