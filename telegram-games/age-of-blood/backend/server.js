@@ -2072,6 +2072,15 @@ app.post('/api/init', async (req, res) => {
   }
 
   if (!user) {
+    // Brand-new guest → assign a clean sequential numeric id (guest_100001, …)
+    // instead of the random one the browser generated. Existing players keep theirs.
+    if (isGuestUserId(userId)) {
+      try {
+        userId = await storage.mintPlayerId(Object.keys(users).length);
+      } catch (e) {
+        console.error('⚠️  mintPlayerId failed, keeping client id:', e.message);
+      }
+    }
     user = ensureUser(userId, profile, ref);
   } else {
     // Не пересоздаём существующего игрока; только мягко обновляем профиль.

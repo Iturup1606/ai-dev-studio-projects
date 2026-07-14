@@ -420,11 +420,33 @@ async function loadAllUsersForStartup() {
   return null;
 }
 
+// Sequential, human-friendly player numbers. New guests get guest_100001,
+// guest_100002, … instead of a random hex string. KV uses an atomic INCR; the
+// local file mode falls back to an in-process counter seeded above the current
+// player count. The guest_ prefix is kept (guest-auth/secret logic depends on it).
+const PLAYER_SEQ_KEY = 'aob:player:seq';
+const PLAYER_SEQ_BASE = 100000;
+let localPlayerSeq = null;
+async function mintPlayerId(existingCount = 0) {
+  if (useKv) {
+    try {
+      const n = await getRedis().incr(PLAYER_SEQ_KEY);
+      return `guest_${PLAYER_SEQ_BASE + Number(n)}`;
+    } catch (e) {
+      console.error('⚠️  mintPlayerId KV incr failed, using local counter:', e.message);
+    }
+  }
+  if (localPlayerSeq === null) localPlayerSeq = PLAYER_SEQ_BASE + Math.max(0, existingCount);
+  localPlayerSeq += 1;
+  return `guest_${localPlayerSeq}`;
+}
+
 module.exports = {
   loadGameData,
   saveGameData,
   loadUser,
   loadAllUsers,
+  mintPlayerId,
   saveUser,
   saveUserCas,
   readUserVersion,
