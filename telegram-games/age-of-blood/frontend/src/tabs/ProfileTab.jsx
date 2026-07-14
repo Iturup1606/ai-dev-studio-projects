@@ -83,6 +83,37 @@ const LazyWeb3TokenPanel = lazy(() => import('../components/Web3TokenPanel'));
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
 
+// Full player id for display. Numeric guest ids (`guest_10000001`) are shown as
+// `#10000001`; anything else is shown verbatim (never truncated).
+export function formatPlayerId(id) {
+  if (!id) return '';
+  const s = String(id);
+  const guestNum = s.match(/^guest_(\d+)$/);
+  if (guestNum) return `#${guestNum[1]}`;
+  return s;
+}
+
+// Isolates an async/lazy child (e.g. the Web3 token panel) so a render-time
+// throw there degrades to a small inline notice instead of unmounting the whole
+// profile to the global ErrorBoundary. Does not alter children in the happy path.
+class ProfileSubtreeBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error, info) {
+    // eslint-disable-next-line no-console
+    console.error('[ProfileSubtreeBoundary]', error, info?.componentStack);
+  }
+  render() {
+    if (this.state.failed) return this.props.fallback ?? null;
+    return this.props.children;
+  }
+}
+
 export function RankChestsSection({ userId, power, onClaimed }) {
   const [tiers, setTiers] = useState(null);
   const [msg, setMsg]     = useState('');
@@ -798,7 +829,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             {season?.eliteActive && <span className="profile-pass-badge profile-pass-badge--elite">💎 Elite Pass</span>}
           </div>
         )}
-        <p className="profile-rok-kingdom">{t('profile.kingdom', { id: userId.slice(0, 8) })}</p>
+        <p className="profile-rok-kingdom">{t('profile.kingdom', { id: formatPlayerId(userId) })}</p>
 
         <div className="profile-rok-power-row">
           <span className="profile-rok-power-icon">⚡</span>
@@ -971,7 +1002,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       <h3 className="section-title">{t('profile.equipSection')}</h3>
       <div className="profile-equip-grid">
         {EQUIP_SLOTS.map(slot => {
-          const item = equipped[slot];
+          const item = (equipped || {})[slot];
           const meta = EQUIP_META[slot];
           return (
             <button
@@ -1004,11 +1035,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         })}
       </div>
 
-      {Object.values(equipBonus).some(v=>v>0) && (
+      {Object.values(equipBonus || {}).some(v=>v>0) && (
         <div className="profile-equip-bonus">
           <p className="profile-equip-bonus-title">{t('profile.equipBonusTitle')}</p>
           <div className="profile-bonus-row">
-            {Object.entries(equipBonus).filter(([,v])=>v>0).map(([k,v])=>(
+            {Object.entries(equipBonus || {}).filter(([,v])=>v>0).map(([k,v])=>(
               <span key={k} className="profile-bonus-chip">+{v}{k === 'crit' ? '%' : ''} {k.toUpperCase()}</span>
             ))}
           </div>
@@ -1040,15 +1071,21 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         ))}
       </div>
 
-      <Suspense fallback={<p className="web3-panel__hint">Загрузка Web3…</p>}>
-        <LazyWeb3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} />
-      </Suspense>
+      <ProfileSubtreeBoundary>
+        <Suspense fallback={<p className="web3-panel__hint">{t('web3.loading')}</p>}>
+          <LazyWeb3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} />
+        </Suspense>
+      </ProfileSubtreeBoundary>
 
       <div id="profile-rank-chests">
-        <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
+        <ProfileSubtreeBoundary>
+          <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
+        </ProfileSubtreeBoundary>
       </div>
 
-      <PurchaseHistorySection userId={userId} onNavigate={onNavigateShopArea} />
+      <ProfileSubtreeBoundary>
+        <PurchaseHistorySection userId={userId} onNavigate={onNavigateShopArea} />
+      </ProfileSubtreeBoundary>
 
       <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
       <InviteFriendSection referralCount={referralCount} />
@@ -1057,7 +1094,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <EquipSlotPicker
           slot={activeSlot}
           meta={EQUIP_META[activeSlot]}
-          equippedItem={equipped[activeSlot]}
+          equippedItem={(equipped || {})[activeSlot]}
           items={(inventory || []).filter((i) => i.slot === activeSlot)}
           busy={equipBusy}
           onClose={() => setActiveSlot(null)}

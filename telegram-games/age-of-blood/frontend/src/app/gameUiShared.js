@@ -96,7 +96,9 @@ export const RES_META = {
 export function sortedResourceEntries(reward) {
   if (!reward || typeof reward !== 'object') return [];
   return Object.entries(reward)
-    .filter(([, amount]) => Number(amount) > 0)
+    // Only real resource keys — excludes metadata like `awaySeconds` (offline modal)
+    // and any zero/negative amounts.
+    .filter(([type, amount]) => RES_META[type] && Number(amount) > 0)
     .sort(([a], [b]) => {
       const ia = RESOURCE_DISPLAY_ORDER.indexOf(a);
       const ib = RESOURCE_DISPLAY_ORDER.indexOf(b);

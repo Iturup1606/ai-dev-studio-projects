@@ -545,7 +545,49 @@ async function getUserIdByUsername(lower) {
   }
 }
 
+// Delete a single player everywhere (KV per-player key + version + index +
+// username index). Local file mode: caller removes from the users map and saves.
+async function deleteUser(userId, { usernameLower } = {}) {
+  allUsersCache = null; // invalidate leaderboard cache
+  if (!useKv || !userId) return { ok: true, mode: 'local' };
+  const redis = getRedis();
+  await redis.del(userKey(userId));
+  try { await redis.del(userVersionKey(userId)); } catch { /* ignore */ }
+  try { await redis.srem(USER_INDEX_KEY, userId); } catch { /* ignore */ }
+  if (usernameLower) {
+    try { await redis.del(`${USERNAME_INDEX_PREFIX}${usernameLower}`); } catch { /* ignore */ }
+  }
+  return { ok: true, mode: 'kv' };
+}
+
+// Wipe ALL players (KV): every per-player key + the index + all username keys +
+// the legacy monolith blob. Local file mode: caller clears the users map + saves.
+async function deleteAllUsers() {
+  allUsersCache = null;
+  if (!useKv) return { ok: true, mode: 'local', deleted: 0 };
+  const redis = getRedis();
+  const ids = (await redis.smembers(USER_INDEX_KEY)) || [];
+  for (const id of ids) {
+    try { await redis.del(userKey(id)); } catch { /* ignore */ }
+    try { await redis.del(userVersionKey(id)); } catch { /* ignore */ }
+  }
+  try { await redis.del(USER_INDEX_KEY); } catch { /* ignore */ }
+  // Delete username index keys via SCAN.
+  try {
+    let cursor = 0;
+    do {
+      const [next, keys] = await redis.scan(cursor, { match: `${USERNAME_INDEX_PREFIX}*`, count: 200 });
+      cursor = Number(next) || 0;
+      if (keys && keys.length) await redis.del(...keys);
+    } while (cursor !== 0);
+  } catch { /* ignore */ }
+  try { await redis.del(GAME_DATA_KEY); } catch { /* ignore */ }
+  return { ok: true, mode: 'kv', deleted: ids.length };
+}
+
 module.exports = {
+  deleteUser,
+  deleteAllUsers,
   loadGameData,
   saveGameData,
   setUsernameIndex,

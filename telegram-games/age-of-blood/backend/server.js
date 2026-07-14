@@ -143,6 +143,9 @@ const {
 const {
   DEFAULT_LORD_AVATAR,
   effectiveLordAvatarId,
+  buildPowerLeaderboard,
+  buildFloorLeaderboard,
+  buildWinsLeaderboard,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = require('./anti-cheat');
 const { rateLimitMiddleware } = require('./anti-cheat/rate-limiter');
@@ -169,7 +172,7 @@ const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, resolveAuthUserId, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
 const { registerAccountRoutes } = require('./auth/accounts');
-const { publicBetaRewards } = require('./beta-rewards');
+const { publicBetaRewards, rewardTierForRank, grantTierRewards, REWARDED_LEADERBOARDS } = require('./beta-rewards');
 const { ensureGuestSecret, verifyGuestInitAccess, isValidGuestUserId } = require('./guest-auth');
 const { initMonitoring, monitoringMiddleware, registerAnalyticsRoutes } = require('./monitoring');
 const { startReturningCampaign, publicReturningCampaign } = require('./returning-quests');
@@ -1663,7 +1666,7 @@ function touchDailyLogin(user) {
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 registerAdminEconomyRoutes(app, { users, adminAuth });
-registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk });
+registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage });
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
@@ -1671,6 +1674,93 @@ registerAdminMailRoutes(app, {
   saveDataToDisk,
   currentSeason: currentGameSeason,
 });
+
+// ── Admin: actually distribute beta leaderboard rank rewards ──
+// Builds the chosen leaderboard from ALL players, resolves each top-100 entry's
+// rank tier, and grants it (idempotent per season+tier). `dryRun` returns the
+// plan without granting anything.
+app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
+  const body = req.body || {};
+  const leaderboard = body.leaderboard;
+  const dryRun = !!body.dryRun;
+
+  if (!REWARDED_LEADERBOARDS.includes(leaderboard)) {
+    return res.status(400).json({
+      error: 'leaderboard должен быть одним из: ' + REWARDED_LEADERBOARDS.join(', '),
+    });
+  }
+
+  // Full player pool: KV index накрываем свежими in-memory копиями (как в /api/leaderboard).
+  let pool = users;
+  try {
+    const all = await storage.loadAllUsers();
+    if (all) pool = { ...all, ...users };
+  } catch (e) {
+    console.error('⚠️  loadAllUsers reward distribute:', e.message);
+  }
+
+  let board;
+  switch (leaderboard) {
+    case 'power': board = buildPowerLeaderboard(pool, heroPower, 100); break;
+    case 'floors': board = buildFloorLeaderboard(pool, 100); break;
+    case 'wins': board = buildWinsLeaderboard(pool, 100); break;
+    case 'pvp': board = buildPvpLeaderboard(pool, heroPower, 100); break;
+    default: board = [];
+  }
+
+  const seasonId = currentSeasonInfo().seasonId;
+  const distributed = [];
+  const touchedIds = [];
+
+  for (const entry of board) {
+    const tier = rewardTierForRank(entry.rank);
+    if (!tier) continue;
+
+    if (dryRun) {
+      distributed.push({ rank: entry.rank, userId: entry.id, tierId: tier.id, granted: null });
+      continue;
+    }
+
+    // Resolve the live user; register KV-only players into `users` so the grant persists.
+    let user = users[entry.id];
+    if (!user) {
+      user = pool[entry.id];
+      if (!user) continue;
+      users[entry.id] = user;
+    }
+
+    const requestId = ac.makeRequestId();
+    const result = grantTierRewards(
+      user,
+      tier,
+      (deltas) => ac.applyResourceChange(user, deltas, {
+        actionType: 'beta_rank_reward',
+        requestId,
+        meta: { tierId: tier.id, rank: entry.rank, leaderboard, seasonId },
+      }),
+      {
+        seasonId,
+        assertNotClaimed: ac.assertNotClaimed,
+        recordClaim: ac.recordClaim,
+        claimMeta: { requestId, leaderboard, rank: entry.rank },
+      },
+    );
+
+    touchedIds.push(entry.id);
+    distributed.push({
+      rank: entry.rank,
+      userId: entry.id,
+      tierId: tier.id,
+      granted: result.granted,
+      alreadyGranted: !!result.alreadyGranted,
+    });
+  }
+
+  if (!dryRun && touchedIds.length > 0) saveDataToDisk(...touchedIds);
+
+  return res.json({ leaderboard, seasonId, dryRun, distributed, count: distributed.length });
+});
+
 app.use(authMiddleware);
 // Rate limiting runs AFTER auth so it keys strictly on req.authenticatedUserId.
 app.use(rateLimitMiddleware());

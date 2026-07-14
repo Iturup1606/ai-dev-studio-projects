@@ -270,8 +270,8 @@ export function CastleHubScreen({
               type="button"
               className="castle-hub__float-btn"
               onClick={() => (action.key === 'mail' ? onOpenMail() : onNavigate(action.key))}
-              title={action.label}
-              aria-label={action.label}
+              title={t(`hub.${action.key}`)}
+              aria-label={t(`hub.${action.key}`)}
             >
               <span className="castle-hub__float-icon">
                 {action.img ? <NavIcon src={action.img} alt="" /> : action.icon}
