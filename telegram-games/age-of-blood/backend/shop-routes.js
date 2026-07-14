@@ -174,13 +174,20 @@ async function reconcileUserOrders(user, userId, deps) {
     const product = getRealShopProduct(order.productId);
     if (!product) { await markOrderFailed(orderId, 'product_missing'); continue; }
 
-    const done = await grantPersistVerify(order, product, user, deps, null);
+    const olog = {};
+    const done = await grantPersistVerify(order, product, user, deps, olog);
     if (!done.ok) {
       reconciled.push({ orderId, productId: order.productId, result: 'reconcile_pending', reason: done.reason });
       continue;
     }
     await markOrderFulfilled(orderId); // only after proven-persisted grant
-    reconciled.push({ orderId, productId: order.productId, result: 'granted', granted: done.granted });
+    reconciled.push({
+      orderId, productId: order.productId, result: 'granted',
+      granted: done.granted,
+      // Proof: exact resource values before → expected → after (from KV read-back).
+      resourceCheck: olog.resourceCheck || null,
+      kvSaveResult: olog.kvSaveResult || null,
+    });
   }
 
   console.log('[shop-reconcile]', JSON.stringify({
@@ -190,6 +197,10 @@ async function reconcileUserOrders(user, userId, deps) {
     userOrders: seen,
     grantedCount: reconciled.filter((r) => r.result === 'granted').length,
     finalizedCount: reconciled.filter((r) => r.result === 'finalized').length,
+    // Per-restored-order proof: productId, gold/wood before→expected→after (KV read-back).
+    restored: reconciled
+      .filter((r) => r.result === 'granted')
+      .map((r) => ({ o: shortSig(r.orderId), pid: r.productId, resourceCheck: r.resourceCheck, kv: r.kvSaveResult })),
   }));
   return reconciled;
 }
