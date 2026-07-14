@@ -280,10 +280,30 @@ async function logTreasuryShopMemos(cfg, contextUserShort, max = 50) {
     console.log('[shop-treasury-scan]', JSON.stringify({
       context: contextUserShort, sigCount: sigInfos.length, memoCount: found.length, payments: found,
     }));
+    found.sigCount = sigInfos.length;
     return found;
   } catch (e) {
     console.error('[shop-treasury-scan] error', e.message);
-    return [];
+    const empty = [];
+    empty.sigCount = -1;
+    return empty;
+  }
+}
+
+/** Treasury SOL balance + recent tx count — proves whether any money arrived. */
+async function treasuryBalanceInfo(cfg) {
+  try {
+    if (!cfg.rpcUrl || !cfg.treasuryAddress) return null;
+    const { Connection, PublicKey } = require('@solana/web3.js');
+    const conn = new Connection(cfg.rpcUrl, 'confirmed');
+    const treasury = new PublicKey(cfg.treasuryAddress);
+    const [lamports, sigs] = await Promise.all([
+      conn.getBalance(treasury),
+      conn.getSignaturesForAddress(treasury, { limit: 1000 }),
+    ]);
+    return { solBalance: lamports / 1e9, recentTxCount: sigs.length, oldestBlockTime: sigs.length ? sigs[sigs.length - 1].blockTime : null };
+  } catch (e) {
+    return { error: e.message };
   }
 }
 
@@ -962,12 +982,17 @@ function registerRealShopRoutes(app, deps) {
   app.get('/api/admin/real-shop/treasury-scan', adminAuth, async (req, res) => {
     const cfg = getRealShopConfig();
     const limit = Math.min(parseInt(req.query.limit, 10) || 60, 200);
-    const payments = await logTreasuryShopMemos(cfg, 'admin', limit);
+    const [payments, balance] = await Promise.all([
+      logTreasuryShopMemos(cfg, 'admin', limit),
+      treasuryBalanceInfo(cfg),
+    ]);
     res.json({
       ok: true,
       treasuryShort: cfg.treasuryAddressShort,
       network: cfg.network,
       rpcProvider: rpcProviderName(cfg.rpcUrl),
+      balance,
+      scannedTx: payments.sigCount,
       memoCount: payments.length,
       payments,
     });
