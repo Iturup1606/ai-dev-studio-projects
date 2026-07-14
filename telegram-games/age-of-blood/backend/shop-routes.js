@@ -218,21 +218,18 @@ async function findTreasuryPaymentSignature(order, cfg) {
   const { Connection, PublicKey } = require('@solana/web3.js');
   const conn = new Connection(cfg.rpcUrl, 'confirmed');
   const treasury = new PublicKey(order.recipientAddress);
-  const sigInfos = await conn.getSignaturesForAddress(treasury, { limit: 1000 });
+  const sigInfos = await conn.getSignaturesForAddress(treasury, { limit: 200 });
   const created = Math.floor((order.createdAt || Date.now()) / 1000);
   const lo = created - 300;      // 5 min before order creation
   const hi = created + 6 * 3600; // up to 6h after (generous)
   const candidates = sigInfos
     .filter((s) => !s.err && (!s.blockTime || (s.blockTime >= lo && s.blockTime <= hi)))
-    .slice(0, 60);
-  for (const s of candidates) {
-    const tx = await conn.getParsedTransaction(s.signature, {
-      maxSupportedTransactionVersion: 0, commitment: 'confirmed',
-    });
-    if (!tx) continue;
-    const memos = extractMemos(tx);
-    const oid = memos.map(parseMemoOrderId).find(Boolean);
-    if (oid === order.orderId) return s.signature;
+    .slice(0, 48);
+  const txs = await parseTxsInBatches(conn, candidates.map((s) => s.signature));
+  for (let i = 0; i < txs.length; i += 1) {
+    if (!txs[i]) continue;
+    const oid = extractMemos(txs[i]).map(parseMemoOrderId).find(Boolean);
+    if (oid === order.orderId) return candidates[i].signature;
   }
   return null;
 }
@@ -243,32 +240,46 @@ async function findTreasuryPaymentSignature(order, cfg) {
  * DIFFERENT userId (guest changed after a Phantom redirect). On-chain data is
  * public; we log only short ids + amounts, never wallets/signatures in full.
  */
-async function logTreasuryShopMemos(cfg, contextUserShort, max = 80) {
+async function parseTxsInBatches(conn, signatures, batch = 8) {
+  const out = [];
+  for (let i = 0; i < signatures.length; i += batch) {
+    const slice = signatures.slice(i, i + batch);
+    /* eslint-disable no-await-in-loop */
+    const parsed = await Promise.all(slice.map((sig) =>
+      conn.getParsedTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' }).catch(() => null)));
+    out.push(...parsed);
+  }
+  return out;
+}
+
+async function logTreasuryShopMemos(cfg, contextUserShort, max = 50) {
   try {
     if (!cfg.rpcUrl || !cfg.treasuryAddress) return [];
     const { Connection, PublicKey } = require('@solana/web3.js');
     const conn = new Connection(cfg.rpcUrl, 'confirmed');
     const treasury = new PublicKey(cfg.treasuryAddress);
-    const sigInfos = await conn.getSignaturesForAddress(treasury, { limit: max });
+    const sigInfos = (await conn.getSignaturesForAddress(treasury, { limit: max })).filter((s) => !s.err);
+    const txs = await parseTxsInBatches(conn, sigInfos.map((s) => s.signature));
     const found = [];
-    for (const s of sigInfos) {
-      if (s.err) continue;
-      const tx = await conn.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' });
+    for (let i = 0; i < txs.length; i += 1) {
+      const tx = txs[i];
       if (!tx) continue;
       const oid = extractMemos(tx).map(parseMemoOrderId).find(Boolean);
       if (!oid) continue;
       const order = await getOrder(oid);
       found.push({
         o: shortSig(oid),
-        tx: shortSig(s.signature),
-        t: s.blockTime || null,
+        tx: shortSig(sigInfos[i].signature),
+        t: sigInfos[i].blockTime || null,
         inKv: !!order,
         st: order?.status || null,
         u: order ? shortUser(order.userId) : null,
         mine: order ? (shortUser(order.userId) === contextUserShort) : null,
       });
     }
-    console.log('[shop-treasury-scan]', JSON.stringify({ context: contextUserShort, count: found.length, payments: found }));
+    console.log('[shop-treasury-scan]', JSON.stringify({
+      context: contextUserShort, sigCount: sigInfos.length, memoCount: found.length, payments: found,
+    }));
     return found;
   } catch (e) {
     console.error('[shop-treasury-scan] error', e.message);
