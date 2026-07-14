@@ -45,11 +45,42 @@ function normalizeRequestUrl(req, defaultPath) {
   return url;
 }
 
+/**
+ * Pre-parse the query string with the WHATWG URL API and attach it as a plain
+ * own property BEFORE Express runs. Express's built-in `query` middleware reads
+ * `req.query`, and the Vercel serverless runtime defines `req.query` as a lazy
+ * getter that internally calls the deprecated `url.parse()` (DEP0169). Setting a
+ * real own value here means Express never triggers that getter — no deprecation
+ * warning, identical behaviour for our handlers (they read `req.query.*`).
+ */
+function attachWhatwgQuery(req) {
+  try {
+    const url = req.url || '/';
+    const qIdx = url.indexOf('?');
+    const search = qIdx >= 0 ? url.slice(qIdx + 1) : '';
+    const query = Object.create(null);
+    for (const [k, v] of new URLSearchParams(search)) {
+      if (query[k] === undefined) query[k] = v;
+    }
+    Object.defineProperty(req, 'query', {
+      value: query,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  } catch {
+    /* leave req.query to Express if anything goes wrong */
+  }
+}
+
 module.exports = function createBridge(defaultPath) {
   return function vercelBridge(req, res) {
     req.url = normalizeRequestUrl(req, defaultPath);
+    attachWhatwgQuery(req);
     return app(req, res);
   };
 };
+
+module.exports.attachWhatwgQuery = attachWhatwgQuery;
 
 module.exports.normalizeRequestUrl = normalizeRequestUrl;
