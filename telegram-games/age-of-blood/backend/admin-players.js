@@ -51,12 +51,46 @@ function playerReport(user) {
   return report;
 }
 
-function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk }) {
+function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage }) {
   // Read-only player inspection.
   app.get('/api/admin/players/:userId', adminAuth, (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
     return res.json(playerReport(user));
+  });
+
+  // Delete ONE account by id (KV keys + index + username index + in-memory).
+  app.delete('/api/admin/players/:userId', adminAuth, async (req, res) => {
+    const id = req.params.userId;
+    const user = users[id];
+    const usernameLower = user && user.usernameLower;
+    if (users[id]) delete users[id];
+    try {
+      if (storage && storage.deleteUser) await storage.deleteUser(id, { usernameLower });
+    } catch (e) {
+      return res.status(500).json({ error: e.message });
+    }
+    saveDataToDisk();
+    return res.json({ ok: true, deleted: id });
+  });
+
+  // Wipe ALL accounts — guarded by an explicit confirmation phrase.
+  app.post('/api/admin/players/wipe-all', adminAuth, async (req, res) => {
+    if ((req.body && req.body.confirm) !== 'WIPE ALL ACCOUNTS') {
+      return res.status(400).json({
+        error: 'confirm required',
+        hint: 'send { "confirm": "WIPE ALL ACCOUNTS" }',
+      });
+    }
+    const count = Object.keys(users).length;
+    for (const k of Object.keys(users)) delete users[k];
+    try {
+      if (storage && storage.deleteAllUsers) await storage.deleteAllUsers();
+    } catch (e) {
+      return res.status(500).json({ error: e.message });
+    }
+    saveDataToDisk();
+    return res.json({ ok: true, wiped: count });
   });
 
   // Grant / adjust resources through the audited resource ledger.

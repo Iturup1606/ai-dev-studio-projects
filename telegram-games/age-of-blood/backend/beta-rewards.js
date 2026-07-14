@@ -116,6 +116,134 @@ function rewardTierForRank(rank) {
   return RANK_REWARD_TIERS.find((t) => rank >= t.minRank && rank <= t.maxRank) || null;
 }
 
+// Reward types that are auto-applied by grantTierRewards; anything else
+// (hero cards, skins, material/resource bundles) is recorded as a claimable
+// entry in user.pendingRewards for later fulfillment.
+const CLAIMABLE_REWARD_TYPES = new Set(['heroCard', 'heroSkin', 'materials', 'resources']);
+
+function pushUnique(arr, value) {
+  if (!arr.includes(value)) arr.push(value);
+}
+
+/**
+ * Apply a rank tier's rewards to a user. Additive and idempotent per
+ * (seasonId, tierId): a second call for the same pair is a no-op.
+ *
+ *  - crystals            -> applyResourceChange({ crystals })
+ *  - chest               -> recorded in user.pendingRewards (claimable, opened later)
+ *  - frame               -> user.profileFrame + user.unlockedFrames[]
+ *  - badge               -> user.betaBadges[]
+ *  - role                -> user.roles[]
+ *  - heroCard/heroSkin/… -> recorded in user.pendingRewards (fulfilled manually)
+ *
+ * `applyResourceChange` is a single-arg closure `(deltas) => …` supplied by the
+ * caller (bound to the user + audit context). `opts` may carry `seasonId` and,
+ * optionally, `assertNotClaimed`/`recordClaim` from the anti-cheat layer for an
+ * extra double-grant guard on top of the local claim-key tracking.
+ *
+ * @returns {{ granted: object|null, alreadyGranted?: boolean, claimKey: string }}
+ */
+function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
+  if (!user || !tier) return { granted: null, claimKey: '' };
+
+  const seasonId = opts.seasonId || 'beta';
+  const claimKey = `${seasonId}:${tier.id}`;
+
+  if (!Array.isArray(user.betaRankRewards)) user.betaRankRewards = [];
+  if (user.betaRankRewards.includes(claimKey)) {
+    return { granted: null, alreadyGranted: true, claimKey };
+  }
+  // Optional anti-cheat guard (belt-and-suspenders).
+  if (typeof opts.assertNotClaimed === 'function') {
+    const dup = opts.assertNotClaimed(user, 'beta_rank_reward', claimKey);
+    if (dup && dup.ok === false) {
+      pushUnique(user.betaRankRewards, claimKey);
+      return { granted: null, alreadyGranted: true, claimKey };
+    }
+  }
+
+  if (!Array.isArray(user.betaBadges)) user.betaBadges = [];
+  if (!Array.isArray(user.roles)) user.roles = [];
+  if (!Array.isArray(user.unlockedFrames)) user.unlockedFrames = [];
+  if (!Array.isArray(user.pendingRewards)) user.pendingRewards = [];
+
+  const granted = {
+    tierId: tier.id,
+    crystals: 0,
+    chests: [],
+    frames: [],
+    badges: [],
+    roles: [],
+    pending: [],
+  };
+
+  for (const r of tier.rewards || []) {
+    if (!r || !r.type) continue;
+    switch (r.type) {
+      case 'crystals': {
+        const amount = Math.max(0, Math.floor(Number(r.amount) || 0));
+        if (amount > 0 && typeof applyResourceChange === 'function') {
+          applyResourceChange({ crystals: amount });
+          granted.crystals += amount;
+        }
+        break;
+      }
+      case 'chest': {
+        const amount = Math.max(1, Math.floor(Number(r.amount) || 1));
+        const chestTier = r.tier || 'common';
+        user.pendingRewards.push({
+          type: 'chest', tier: chestTier, amount,
+          source: 'beta_rank', tierId: tier.id, seasonId, at: Date.now(),
+        });
+        granted.chests.push({ tier: chestTier, amount });
+        break;
+      }
+      case 'frame': {
+        if (r.id) {
+          user.profileFrame = r.id;
+          pushUnique(user.unlockedFrames, r.id);
+          granted.frames.push(r.id);
+        }
+        break;
+      }
+      case 'badge': {
+        if (r.id) {
+          pushUnique(user.betaBadges, r.id);
+          granted.badges.push(r.id);
+        }
+        break;
+      }
+      case 'role': {
+        if (r.id) {
+          pushUnique(user.roles, r.id);
+          granted.roles.push(r.id);
+        }
+        break;
+      }
+      default: {
+        // heroCard / heroSkin / materials / resources — record as claimable.
+        if (CLAIMABLE_REWARD_TYPES.has(r.type)) {
+          const entry = {
+            type: r.type, source: 'beta_rank', tierId: tier.id, seasonId,
+            text: r.text || null, at: Date.now(),
+          };
+          if (r.id) entry.id = r.id;
+          user.pendingRewards.push(entry);
+          granted.pending.push({ type: r.type, id: r.id || null });
+        }
+        break;
+      }
+    }
+  }
+
+  pushUnique(user.betaRankRewards, claimKey);
+  if (typeof opts.recordClaim === 'function') {
+    opts.recordClaim(user, 'beta_rank_reward', claimKey, opts.claimMeta || {});
+  }
+
+  return { granted, claimKey };
+}
+
 function publicBetaRewards() {
   return {
     rankTiers: RANK_REWARD_TIERS,
@@ -130,5 +258,6 @@ module.exports = {
   REWARDED_LEADERBOARDS,
   SPECIAL_REWARDS,
   rewardTierForRank,
+  grantTierRewards,
   publicBetaRewards,
 };

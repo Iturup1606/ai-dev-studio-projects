@@ -59,16 +59,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       <section className="web3-panel">
         <h3 className="web3-panel__title">⛓️ Токен BLOOD</h3>
         <p className="web3-panel__hint">
-          {t('web3.unavailable')}
+          Токен BLOOD в разработке — начисление наград на кошелёк откроется после его запуска.
         </p>
-        {reason && (
-          <p className="web3-panel__warn">
-            {t('web3.reasonLabel')} <code>{reason}</code>
-          </p>
-        )}
-        {hint && <p className="web3-panel__hint">{hint}</p>}
-        <p className="web3-panel__hint web3-panel__hint--setup">
-          {t('web3.setupHintA')} <code>.env.example</code> {t('web3.setupHintB')} <code>backend/.env</code>{t('web3.setupHintC')} <code>SOLANA_TOKEN_MINT</code> {t('web3.setupHintD')}
+        <p className="web3-panel__hint">
+          На покупки это не влияет: оплата в магазине через SOL и USDC работает отдельно и доступна уже сейчас.
         </p>
       </section>
     );
