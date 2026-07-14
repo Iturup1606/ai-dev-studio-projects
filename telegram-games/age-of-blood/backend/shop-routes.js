@@ -238,6 +238,45 @@ async function findTreasuryPaymentSignature(order, cfg) {
 }
 
 /**
+ * Diagnostic: list recent shop payments actually landing on the treasury (by
+ * memo), cross-referenced with KV order records. Reveals payments bound to a
+ * DIFFERENT userId (guest changed after a Phantom redirect). On-chain data is
+ * public; we log only short ids + amounts, never wallets/signatures in full.
+ */
+async function logTreasuryShopMemos(cfg, contextUserShort, max = 80) {
+  try {
+    if (!cfg.rpcUrl || !cfg.treasuryAddress) return [];
+    const { Connection, PublicKey } = require('@solana/web3.js');
+    const conn = new Connection(cfg.rpcUrl, 'confirmed');
+    const treasury = new PublicKey(cfg.treasuryAddress);
+    const sigInfos = await conn.getSignaturesForAddress(treasury, { limit: max });
+    const found = [];
+    for (const s of sigInfos) {
+      if (s.err) continue;
+      const tx = await conn.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' });
+      if (!tx) continue;
+      const oid = extractMemos(tx).map(parseMemoOrderId).find(Boolean);
+      if (!oid) continue;
+      const order = await getOrder(oid);
+      found.push({
+        o: shortSig(oid),
+        tx: shortSig(s.signature),
+        t: s.blockTime || null,
+        inKv: !!order,
+        st: order?.status || null,
+        u: order ? shortUser(order.userId) : null,
+        mine: order ? (shortUser(order.userId) === contextUserShort) : null,
+      });
+    }
+    console.log('[shop-treasury-scan]', JSON.stringify({ context: contextUserShort, count: found.length, payments: found }));
+    return found;
+  } catch (e) {
+    console.error('[shop-treasury-scan] error', e.message);
+    return [];
+  }
+}
+
+/**
  * Recover a user's PAID-but-'pending' orders (no stored signature) by locating
  * the on-chain payment and running the verified grant pipeline. Idempotent and
  * never re-charges. Returns a safe summary for logging/response.
@@ -302,6 +341,12 @@ async function recoverPendingOrders(user, userId, deps) {
   }
   if (out.length) {
     console.log('[shop-recover-onchain]', JSON.stringify({ userIdShort: shortUser(userId), results: out }));
+  }
+  // If a pending order had no matching payment, scan the treasury so we can see
+  // where the real payments actually went (e.g. a different guest userId).
+  if (out.some((r) => r.result === 'no_onchain_payment')) {
+    const cfg2 = getRealShopConfig();
+    await logTreasuryShopMemos(cfg2, shortUser(userId));
   }
   return out;
 }
