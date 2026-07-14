@@ -1027,6 +1027,50 @@ function registerRealShopRoutes(app, deps) {
     });
   });
 
+  // Admin (owner-authorized) manual fulfillment of a specific order — same grant
+  // pipeline (grant → await save → KV read-back → fulfilled), idempotent. Used to
+  // deliver goods for an order the owner decides to honour. Requires confirm:true.
+  app.post('/api/admin/real-shop/force-grant', adminAuth, async (req, res) => {
+    const { orderId, confirm } = req.body || {};
+    if (confirm !== true) return res.status(400).json({ error: 'set confirm:true to force-grant' });
+    const order = await getOrder(orderId);
+    if (!order) return res.status(404).json({ error: 'order not found' });
+    const product = getRealShopProduct(order.productId);
+    if (!product) return res.status(400).json({ error: 'product missing' });
+    let user = users[order.userId] || await storage.loadUser(order.userId);
+    if (!user) return res.status(404).json({ error: 'order owner not found' });
+    users[order.userId] = user;
+    ensureRealShopUserFields(user);
+
+    const before = RESOURCE_KEYS.reduce((a, k) => { a[k] = (user.resources || {})[k] || 0; return a; }, {});
+    if (isOrderGranted(user, orderId)) {
+      await markOrderFulfilled(orderId);
+      return res.json({ ok: true, alreadyGranted: true, orderId, userIdShort: shortUser(order.userId), before, after: before });
+    }
+    // pending → confirmed (manual marker) → grant → fulfilled
+    await markOrderConfirmed(orderId, { txSignature: `MANUAL_ADMIN_${orderId}`, walletAddress: null, receivedAmount: order.expectedAmount, force: true });
+    const confirmed = await getOrder(orderId);
+    const olog = {};
+    const done = await grantPersistVerify(confirmed || order, product, user, deps, olog);
+    if (!done.ok) return res.status(202).json({ ok: false, stage: done.stage, reason: done.reason, orderId });
+    await markOrderFulfilled(orderId);
+
+    const persisted = storage.useKv ? await storage.loadUser(order.userId) : user;
+    res.json({
+      ok: true,
+      orderId,
+      userIdShort: shortUser(order.userId),
+      productId: order.productId,
+      granted: done.granted,
+      before,
+      after: RESOURCE_KEYS.reduce((a, k) => { a[k] = (persisted?.resources || {})[k] || 0; return a; }, {}),
+      resourceCheck: olog.resourceCheck || null,
+      kvReadBack: olog.kvSaveResult || null,
+      fulfilledHasIt: !!persisted?.fulfilledOrderIds?.includes(orderId),
+      noticeCreated: !!(persisted?.purchaseHistory || []).find((p) => p.orderId === orderId),
+    });
+  });
+
   app.post('/api/admin/real-shop/reconcile-order', adminAuth, async (req, res) => {
     const { orderId } = req.body || {};
     if (!orderId) return res.status(400).json({ error: 'orderId required' });
