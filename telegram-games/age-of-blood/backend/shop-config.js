@@ -17,6 +17,10 @@ function getRealShopConfig() {
   const solEnabled = process.env.REAL_SHOP_SOL_ENABLED !== '0';
   const usdcEnabled = process.env.REAL_SHOP_USDC_ENABLED !== '0';
   const orderTtlMs = parseInt(process.env.REAL_SHOP_ORDER_TTL_MS || String(30 * 60 * 1000), 10);
+  // SOL price is locked into an order for this window. After it lapses the SOL
+  // amount is stale, so the order is treated as expired and the player re-orders
+  // (re-quotes). USDC has no rate risk and uses the full orderTtlMs.
+  const solQuoteTtlMs = parseInt(process.env.REAL_SHOP_SOL_QUOTE_TTL_MS || String(3 * 60 * 1000), 10);
 
   const paymentsReady = enabled && !!rpcUrl && treasuryCheck.ok && (solEnabled || usdcEnabled);
 
@@ -45,6 +49,7 @@ function getRealShopConfig() {
     solEnabled,
     usdcEnabled,
     orderTtlMs: Number.isFinite(orderTtlMs) && orderTtlMs > 0 ? orderTtlMs : 30 * 60 * 1000,
+    solQuoteTtlMs: Number.isFinite(solQuoteTtlMs) && solQuoteTtlMs > 0 ? solQuoteTtlMs : 3 * 60 * 1000,
     /** BLOOD devnet is unrelated — never mix configs */
     bloodTokenSeparate: true,
   };

@@ -73,17 +73,28 @@ async function rpcSimulateTransaction(rpcUrl, base64Tx) {
 function registerRealShopRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress } = deps;
 
-  app.get('/api/real-shop/catalog', (_req, res) => {
+  app.get('/api/real-shop/catalog', async (_req, res) => {
     const cfg = getRealShopConfig();
     const beta = getBetaConfig();
+    // Indicative SOL/USD rate so the UI can preview "≈ X SOL". The AUTHORITATIVE
+    // rate is fetched and locked per-order in createOrder — this is display only,
+    // so a failure here must never block the catalog.
+    let solUsdPrice = null;
+    if (cfg.solEnabled) {
+      try {
+        const { getSolUsdPrice } = require('./sol-price-service');
+        solUsdPrice = (await getSolUsdPrice()).price;
+      } catch { /* display-only; ignore */ }
+    }
     res.json({
       ...publicRealShopConfig(),
+      solUsdPrice,
       beta: {
         purchasesCarryOver: beta.purchasesCarryOver,
         battlePassCarryMode: beta.battlePassCarryMode,
         battlePassCarryModes: beta.battlePassCarryModes,
       },
-      products: listPublicCatalog(cfg),
+      products: listPublicCatalog(),
       categories: [
         { id: 'special_offers', label: 'Специальные предложения' },
         { id: 'starter', label: 'Стартовые наборы' },

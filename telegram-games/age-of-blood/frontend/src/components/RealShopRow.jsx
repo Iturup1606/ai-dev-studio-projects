@@ -3,7 +3,6 @@ import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
 import { UI_ICON_PATHS } from '../app/gameUiShared';
 import { fmt } from '../utils/gameFormat';
-import { formatShopPrice } from '../utils/solanaPay';
 import { shopItemImage, cosmeticImage } from '../utils/imageAssets';
 import RealShopRewardPopover from './RealShopRewardPopover';
 
@@ -91,12 +90,20 @@ function ribbonLabel(product) {
   return null;
 }
 
+function formatUsd(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '—';
+  return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
+}
+
 export default function RealShopRow({
   product,
   paymentType,
   currency,
-  price,
-  originalPrice,
+  finalPriceUsd,
+  priceUsd,
+  discountPercent,
+  solUsdPrice,
   crystalPrice,
   originalCrystalPrice,
   userCrystals,
@@ -170,8 +177,8 @@ export default function RealShopRow({
         <div className="shop-row__buy-col">
           {isCrypto ? (
             <>
-              {originalPrice != null && originalPrice > price && (
-                <span className="shop-row__price-old">{formatShopPrice(originalPrice, currency)}</span>
+              {discountPercent > 0 && priceUsd > finalPriceUsd && (
+                <span className="shop-row__price-old">{formatUsd(priceUsd)}</span>
               )}
               <button
                 type="button"
@@ -179,13 +186,17 @@ export default function RealShopRow({
                 disabled={disabled || purchased}
                 onClick={onBuy}
               >
-                <span className="shop-row__buy-icon">{currency === 'USDC' ? '$' : '◎'}</span>
-                <span className="shop-row__buy-val">
-                  {currency === 'USDC'
-                    ? `$${Number(price) % 1 === 0 ? price : Number(price).toFixed(2)}`
-                    : Number(price).toFixed(3)}
-                </span>
+                <span className="shop-row__buy-icon">$</span>
+                <span className="shop-row__buy-val">{formatUsd(finalPriceUsd)}</span>
               </button>
+              {currency === 'SOL' && solUsdPrice > 0 && finalPriceUsd > 0 && (
+                <span className="shop-row__price-alt">
+                  ≈ {(finalPriceUsd / solUsdPrice).toFixed(4)} SOL
+                </span>
+              )}
+              {currency === 'USDC' && (
+                <span className="shop-row__price-alt">{finalPriceUsd} USDC</span>
+              )}
             </>
           ) : (
             <>

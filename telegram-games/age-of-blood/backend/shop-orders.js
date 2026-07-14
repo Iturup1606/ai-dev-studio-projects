@@ -8,6 +8,8 @@ const { getRealShopConfig } = require('./shop-config');
 const { getRealShopProduct, isCryptoProduct } = require('./shop-catalog');
 const { currentSeasonInfo } = require('./pvp-season');
 const { loadShopOrder, saveShopOrder } = require('./storage');
+const { buildQuote } = require('./shop-pricing');
+const { getSolUsdPrice } = require('./sol-price-service');
 
 const ORDERS_FILE = path.join(__dirname, 'shop-orders-data.json');
 const ordersById = new Map();
@@ -101,19 +103,43 @@ async function createOrder({ userId, productId, currency }) {
   if (!isCryptoProduct(product)) {
     return { ok: false, error: 'Товар покупается за алмазы' };
   }
-
-  const price = product.prices[currency];
-  if (price == null) return { ok: false, error: `Валюта ${currency} недоступна для этого товара` };
   if (!cfg.usdcEnabled && currency === 'USDC') return { ok: false, error: 'USDC отключён' };
   if (!cfg.solEnabled && currency === 'SOL') return { ok: false, error: 'SOL отключён' };
 
-  const orderId = createOrderId();
+  // Single source of truth = priceUsd. For SOL we fetch a LIVE SOL/USD rate here
+  // (never a hardcoded catalog value, never a client-supplied amount) and lock
+  // it into the order. The discount is baked into finalPriceUsd exactly once by
+  // buildQuote and never re-applied after currency conversion.
+  let solUsdPrice = null;
+  if (currency === 'SOL') {
+    try {
+      const q = await getSolUsdPrice();
+      solUsdPrice = q.price;
+    } catch (e) {
+      return {
+        ok: false,
+        error: 'Курс SOL/USD временно недоступен — попробуйте позже или оплатите USDC',
+        code: 'SOL_PRICE_UNAVAILABLE',
+      };
+    }
+  }
+
   const now = Date.now();
-  // expectedAmount is computed server-side from the catalog price for this
+  // SOL quote is locked for a short window (rate risk); USDC has no rate risk.
+  const quoteTtlMs = currency === 'SOL' ? cfg.solQuoteTtlMs : cfg.orderTtlMs;
+  const quoted = buildQuote(product, currency, {
+    solUsdPrice,
+    usdcDecimals: cfg.usdcDecimals,
+    quoteTtlMs,
+    now,
+  });
+  if (!quoted.ok) return { ok: false, error: quoted.error };
+  const q = quoted.quote;
+
+  const orderId = createOrderId();
+  // expectedAmount/amountRaw are computed server-side from priceUsd for this
   // orderId — never taken from the frontend.
-  const expectedAmount = currency === 'USDC'
-    ? usdcToRaw(price, cfg.usdcDecimals)
-    : solToLamports(price);
+  const expectedAmount = q.amountRaw;
   const order = {
     orderId,
     userId,
@@ -124,7 +150,17 @@ async function createOrder({ userId, productId, currency }) {
     provider: 'solana',
     currency,
     network: cfg.network,
-    amount: price,
+    // Human-readable charge in the paid currency (USDC dollars or SOL amount).
+    amount: q.displayAmount,
+    // --- USD single-source-of-truth quote (snapshotted + audited) ---
+    priceUsd: q.priceUsd,
+    finalPriceUsd: q.finalPriceUsd,
+    discountPercent: q.discountPercent,
+    solUsdPrice: q.solUsdPrice,
+    solAmount: q.solAmount,
+    amountLamports: q.amountLamports,
+    quotedAt: q.quotedAt,
+    quoteExpiresAt: q.expiresAt,
     // Explicit audit fields. amountRaw/recipientAddress/txSignature are kept as
     // internal aliases used by the payment verifier and the frontend payload.
     expectedAmount,
@@ -142,7 +178,9 @@ async function createOrder({ userId, productId, currency }) {
     status: 'pending',
     walletAddress: null,
     createdAt: now,
-    expiresAt: now + cfg.orderTtlMs,
+    // A SOL order expires when its locked quote lapses so a stale-rate payment
+    // can't be submitted; the player simply re-orders to get a fresh quote.
+    expiresAt: now + quoteTtlMs,
     confirmedAt: null,
     fulfilledAt: null,
     reward: product.reward,
@@ -229,6 +267,16 @@ function publicOrderPayload(order) {
     currency: order.currency,
     network: order.network,
     amount: order.amount,
+    // USD single-source-of-truth quote — lets the UI show the same USD price,
+    // final price, converted amount and SOL/USD rate everywhere.
+    priceUsd: order.priceUsd ?? null,
+    finalPriceUsd: order.finalPriceUsd ?? null,
+    discountPercent: order.discountPercent ?? null,
+    solUsdPrice: order.solUsdPrice ?? null,
+    solAmount: order.solAmount ?? null,
+    amountLamports: order.amountLamports ?? null,
+    quotedAt: order.quotedAt ?? null,
+    quoteExpiresAt: order.quoteExpiresAt ?? null,
     expectedAmount: order.expectedAmount,
     receivedAmount: order.receivedAmount,
     amountRaw: order.amountRaw,

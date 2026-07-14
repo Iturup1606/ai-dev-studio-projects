@@ -385,6 +385,14 @@
   text-decoration: line-through;
 }
 
+.shop-row__price-alt {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
 .shop-row__buy {
   width: 100%;
   min-height: 40px;

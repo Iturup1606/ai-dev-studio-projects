@@ -1,11 +1,15 @@
 /**
  * Real-money shop catalog — in-game rewards only (no BLOOD token).
  *
- * Dual pricing: a product may expose `prices` (USDC/SOL on Solana Mainnet) and/or
- * a `crystalPrice` (in-game diamonds). Real-money categories per the browser
- * payment spec: Battle Pass, diamonds, starter packs, resource packs, cosmetics,
- * special offers, hero packs, chests.
+ * Single source of truth for price is `priceUsd` (US dollars). A product may
+ * also carry `discountPercent` (applied ONCE to priceUsd to get the final USD
+ * price) and/or a `crystalPrice` (in-game diamonds). The paid currency (USDC or
+ * SOL) never changes the price: USDC is 1:1 with USD, SOL is converted from the
+ * final USD price at a live rate when the order is created (see shop-pricing.js
+ * and shop-orders.createOrder).
  */
+const { computeFinalPriceUsd } = require('./shop-pricing');
+
 const CATEGORY_ORDER = [
   'special_offers', 'starter', 'diamonds', 'season_pass', 'battle_pass',
   'hero_packs', 'chests', 'resources', 'cosmetics', 'vip', 'founder',
@@ -16,7 +20,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'special_offer_starter',
     name: 'Специальное предложение',
     category: 'special_offers',
-    prices: { USDC: 3, SOL: 0.022 },
+    priceUsd: 3,
     reward: { crystals: 500, summonCards: 3 },
     oneTime: true,
     tag: 'special',
@@ -27,7 +31,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'starter_epic_bundle',
     name: 'Эпический старт',
     category: 'starter',
-    prices: { USDC: 12, SOL: 0.09 },
+    priceUsd: 12,
     reward: { epicHero: true, epicEquipment: true },
     oneTime: true,
     tag: 'starter',
@@ -38,8 +42,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'starter_summon_10',
     name: '10 карт призыва',
     category: 'starter',
-    prices: { USDC: 5, SOL: 0.037 },
-    originalPrice: { USDC: 10, SOL: 0.075 },
+    priceUsd: 10,
     discountPercent: 50,
     reward: { summonCards: 10 },
     oneTime: true,
@@ -50,7 +53,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'diamonds_1000',
     name: '1000 Алмазов',
     category: 'diamonds',
-    prices: { USDC: 10, SOL: 0.075 },
+    priceUsd: 10,
     reward: { crystals: 1000 },
     tag: 'popular',
   },
@@ -58,8 +61,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'diamonds_2000',
     name: '2000 Алмазов',
     category: 'diamonds',
-    prices: { USDC: 18, SOL: 0.135 },
-    originalPrice: { USDC: 20, SOL: 0.15 },
+    priceUsd: 20,
     discountPercent: 10,
     reward: { crystals: 2000 },
     tag: 'discount',
@@ -68,8 +70,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'diamonds_5000',
     name: '5000 Алмазов',
     category: 'diamonds',
-    prices: { USDC: 42.5, SOL: 0.319 },
-    originalPrice: { USDC: 50, SOL: 0.375 },
+    priceUsd: 50,
     discountPercent: 15,
     reward: { crystals: 5000 },
     tag: 'best',
@@ -78,7 +79,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'season_pass_standard',
     name: 'Сезонный пропуск',
     category: 'season_pass',
-    prices: { USDC: 10, SOL: 0.075 },
+    priceUsd: 10,
     reward: { battlePassPremium: true },
     oneTime: true,
     tag: 'popular',
@@ -88,7 +89,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'season_pass_elite',
     name: 'Элитный сезонный пропуск',
     category: 'season_pass',
-    prices: { USDC: 30, SOL: 0.225 },
+    priceUsd: 30,
     reward: { battlePassPremium: true, battlePassElite: true, crystals: 500 },
     oneTime: true,
     tag: 'best',
@@ -98,7 +99,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'battle_pass_premium',
     name: 'Премиум боевой пропуск',
     category: 'battle_pass',
-    prices: { USDC: 8, SOL: 0.06 },
+    priceUsd: 8,
     reward: { battlePassPremium: true, crystals: 200 },
     oneTime: true,
     desc: 'Премиум-награды сезона арены',
@@ -107,7 +108,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'hero_pack_epic',
     name: 'Набор героя (эпик)',
     category: 'hero_packs',
-    prices: { USDC: 15, SOL: 0.11 },
+    priceUsd: 15,
     reward: { epicHero: true, summonCards: 5 },
     oneTime: true,
     tag: 'popular',
@@ -117,7 +118,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'chest_epic',
     name: 'Эпический сундук босса',
     category: 'chests',
-    prices: { USDC: 8, SOL: 0.06 },
+    priceUsd: 8,
     reward: { chests: { boss_epic_chest: 1 } },
     desc: '4–7 материалов кузницы, высокий шанс эпиков',
   },
@@ -125,7 +126,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'chest_rare_pack',
     name: '3 редких сундука',
     category: 'chests',
-    prices: { USDC: 9, SOL: 0.068 },
+    priceUsd: 9,
     reward: { chests: { boss_rare_chest: 3 } },
     desc: '3–5 материалов в каждом, хороший шанс редких',
   },
@@ -133,21 +134,21 @@ const REAL_SHOP_CATALOG = {
     productId: 'resources_starter',
     name: 'Стартовый набор ресурсов',
     category: 'resources',
-    prices: { USDC: 4, SOL: 0.03 },
+    priceUsd: 4,
     reward: { gold: 5000, wood: 3000, stone: 2500, iron: 1500 },
   },
   resources_war_chest: {
     productId: 'resources_war_chest',
     name: 'Военный сундук ресурсов',
     category: 'resources',
-    prices: { USDC: 12, SOL: 0.09 },
+    priceUsd: 12,
     reward: { gold: 15000, wood: 8000, stone: 6000, iron: 4000, crystals: 50 },
   },
   cosmetic_arena_crown: {
     productId: 'cosmetic_arena_crown',
     name: 'Корона арены',
     category: 'cosmetics',
-    prices: { USDC: 6, SOL: 0.045 },
+    priceUsd: 6,
     reward: { cosmeticId: 'arena_crown' },
     oneTime: true,
   },
@@ -155,7 +156,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'cosmetic_exclusive_frame',
     name: 'Эксклюзивная рамка',
     category: 'cosmetics',
-    prices: { USDC: 8, SOL: 0.06 },
+    priceUsd: 8,
     reward: { cosmeticId: 'founder_frame' },
     oneTime: true,
   },
@@ -163,7 +164,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'vip_bundle',
     name: 'VIP-бандл',
     category: 'vip',
-    prices: { USDC: 20, SOL: 0.15 },
+    priceUsd: 20,
     reward: { crystals: 500, vipCredit: 2500 },
     desc: '+500 алмазов и прогресс VIP',
   },
@@ -171,7 +172,7 @@ const REAL_SHOP_CATALOG = {
     productId: 'founder_pack',
     name: 'Founder Pack',
     category: 'founder',
-    prices: { USDC: 40, SOL: 0.30 },
+    priceUsd: 40,
     reward: {
       crystals: 2000,
       chests: { boss_epic_chest: 3, boss_rare_chest: 5 },
@@ -185,7 +186,7 @@ const REAL_SHOP_CATALOG = {
 };
 
 function supportsCrypto(product) {
-  return !!(product?.prices && Object.keys(product.prices).length > 0);
+  return Number.isFinite(Number(product?.priceUsd)) && Number(product.priceUsd) > 0;
 }
 
 function supportsCrystals(product) {
@@ -208,14 +209,13 @@ function getRealShopProduct(productId) {
   return REAL_SHOP_CATALOG[productId] || null;
 }
 
-function publicProduct(product, cfg) {
+function publicProduct(product) {
   const paymentType = getPaymentType(product);
   const base = {
     productId: product.productId,
     name: product.name,
     category: product.category,
     paymentType,
-    discountPercent: product.discountPercent || null,
     valuePercent: product.valuePercent || null,
     reward: product.reward,
     tag: product.tag || null,
@@ -226,26 +226,22 @@ function publicProduct(product, cfg) {
   };
 
   if (supportsCrypto(product)) {
-    const prices = {};
-    const originalPrice = {};
-    if (cfg.usdcEnabled && product.prices?.USDC != null) prices.USDC = product.prices.USDC;
-    if (cfg.solEnabled && product.prices?.SOL != null) prices.SOL = product.prices.SOL;
-    if (product.originalPrice) {
-      if (cfg.usdcEnabled && product.originalPrice.USDC != null) originalPrice.USDC = product.originalPrice.USDC;
-      if (cfg.solEnabled && product.originalPrice.SOL != null) originalPrice.SOL = product.originalPrice.SOL;
-    }
-    base.prices = prices;
-    base.originalPrice = Object.keys(originalPrice).length ? originalPrice : null;
+    const { priceUsd, finalPriceUsd, discountPercent } = computeFinalPriceUsd(product);
+    // USD is the single source of truth. The SOL amount is dynamic and only
+    // becomes exact when an order is created (live rate); it is not baked here.
+    base.priceUsd = priceUsd;
+    base.finalPriceUsd = finalPriceUsd;
+    base.discountPercent = discountPercent;
   }
 
   return base;
 }
 
-function listPublicCatalog(cfg) {
+function listPublicCatalog() {
   return listRealShopProducts()
-    .map((p) => publicProduct(p, cfg))
+    .map((p) => publicProduct(p))
     .filter((p) => {
-      const hasCrypto = p.prices && Object.keys(p.prices).length > 0;
+      const hasCrypto = p.paymentType === 'crypto' && p.finalPriceUsd > 0;
       const hasCrystals = p.crystalPrice != null && p.crystalPrice > 0;
       return hasCrypto || hasCrystals;
     })

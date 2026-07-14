@@ -93,7 +93,6 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     setBuyingId(product.productId);
     setError('');
     setPurchaseSuccess(null);
-    const paidAmount = product.prices?.[currency];
     try {
       const orderData = await api('/api/real-shop/orders', {
         userId,
@@ -102,6 +101,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       });
 
       const { order, payment } = orderData;
+      // Actual charge in the paid currency, computed server-side from priceUsd.
+      const paidAmount = order.amount;
       let signature = null;
       let fromAddress = wallet.walletAddress || null;
 
@@ -253,11 +254,12 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
               <h3 className="real-shop__section-title">{section.label}</h3>
               {section.products.map((product) => {
                 const isCrypto = product.paymentType === 'crypto';
-                const price = isCrypto ? product.prices?.[currency] : null;
-                const original = isCrypto ? product.originalPrice?.[currency] : null;
+                // Single source of truth is the USD price; SOL/USDC never change it.
+                const finalPriceUsd = isCrypto ? product.finalPriceUsd : null;
+                const priceUsd = isCrypto ? product.priceUsd : null;
                 const purchased = product.oneTime && purchasedIds.includes(product.productId);
                 const crystalDisabled = buyingId != null || purchased;
-                const cryptoDisabled = !catalog?.paymentsReady || buyingId != null || price == null;
+                const cryptoDisabled = !catalog?.paymentsReady || buyingId != null || !(finalPriceUsd > 0);
 
                 return (
                   <RealShopRow
@@ -265,8 +267,10 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     product={product}
                     paymentType={product.paymentType}
                     currency={currency}
-                    price={price}
-                    originalPrice={original}
+                    finalPriceUsd={finalPriceUsd}
+                    priceUsd={priceUsd}
+                    discountPercent={product.discountPercent}
+                    solUsdPrice={catalog?.solUsdPrice || null}
                     crystalPrice={product.crystalPrice}
                     originalCrystalPrice={product.originalCrystalPrice}
                     userCrystals={userCrystals}
