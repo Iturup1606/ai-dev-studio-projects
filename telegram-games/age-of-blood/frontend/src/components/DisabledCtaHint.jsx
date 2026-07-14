@@ -13,42 +13,44 @@ export default function DisabledCtaHint({ reason, className = '' }) {
   );
 }
 
-export function pveFightDisabledReason({ selectedCount, selectedFloor, maxUnlocked, battleId, previewLoading }) {
-  if (selectedCount === 0) return 'Выбери хотя бы одного героя в отряд';
-  if (selectedFloor > maxUnlocked) return `Сначала пройди этаж ${maxUnlocked}`;
-  if (previewLoading) return 'Загружаем противника…';
-  if (!battleId) return 'Подожди загрузку противника';
+const fallbackT = (key) => key;
+
+export function pveFightDisabledReason({ selectedCount, selectedFloor, maxUnlocked, battleId, previewLoading, t = fallbackT }) {
+  if (selectedCount === 0) return t('cta.pvePickHero');
+  if (selectedFloor > maxUnlocked) return t('cta.passFloorFirst', { n: maxUnlocked });
+  if (previewLoading) return t('cta.loadingEnemy');
+  if (!battleId) return t('cta.waitEnemy');
   return null;
 }
 
-export function wavesDisabledReason({ selectedCount }) {
-  if (selectedCount === 0) return 'Выбери героев для волн';
+export function wavesDisabledReason({ selectedCount, t = fallbackT }) {
+  if (selectedCount === 0) return t('cta.wavesPickHeroes');
   return null;
 }
 
-export function pvpFightDisabledReason({ selectedCount, arenaEnergy, pvpSessionId, previewLoading }) {
-  if (selectedCount === 0) return 'Выбери отряд для арены';
-  if (arenaEnergy === 0) return 'Нет энергии арены — подожди восстановления';
-  if (previewLoading) return 'Ищем соперника…';
-  if (!pvpSessionId) return 'Подожди загрузку соперника';
+export function pvpFightDisabledReason({ selectedCount, arenaEnergy, pvpSessionId, previewLoading, t = fallbackT }) {
+  if (selectedCount === 0) return t('cta.pvpPickSquad');
+  if (arenaEnergy === 0) return t('cta.pvpNoEnergy');
+  if (previewLoading) return t('cta.searchingOpponent');
+  if (!pvpSessionId) return t('cta.waitOpponent');
   return null;
 }
 
-export function towerFightDisabledReason({ selectedCount, battleId, previewLoading }) {
-  if (selectedCount === 0) return 'Выбери героев для боя';
-  if (previewLoading) return 'Загружаем этаж…';
-  if (!battleId) return 'Подожди загрузку этажа';
+export function towerFightDisabledReason({ selectedCount, battleId, previewLoading, t = fallbackT }) {
+  if (selectedCount === 0) return t('cta.towerPickHeroes');
+  if (previewLoading) return t('cta.loadingFloor');
+  if (!battleId) return t('cta.waitFloor');
   return null;
 }
 
-export function altarSummonDisabledReason({ busy, canAfford, count }) {
-  if (busy) return 'Призыв в процессе…';
-  if (!canAfford) return count === 10 ? 'Не хватает карт или алмазов на ×10' : 'Не хватает карт или алмазов';
+export function altarSummonDisabledReason({ busy, canAfford, count, t = fallbackT }) {
+  if (busy) return t('cta.summonInProgress');
+  if (!canAfford) return count === 10 ? t('cta.needCardsCrystalsX10') : t('cta.needCardsCrystals');
   return null;
 }
 
-export function altarGoldSummonDisabledReason({ busy, canAfford, count }) {
-  if (busy) return 'Призыв в процессе…';
-  if (!canAfford) return count === 10 ? 'Не хватает золота на ×10' : 'Не хватает золота';
+export function altarGoldSummonDisabledReason({ busy, canAfford, count, t = fallbackT }) {
+  if (busy) return t('cta.summonInProgress');
+  if (!canAfford) return count === 10 ? t('cta.needGoldX10') : t('cta.needGold');
   return null;
 }

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../utils/api.js';
 import { normalizeAppError } from '../utils/gameFormat';
+import { useI18n } from '../i18n';
 
 export default function AllianceChatPanel({ userId }) {
+  const { t } = useI18n();
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -43,7 +45,7 @@ export default function AllianceChatPanel({ userId }) {
     <div className="alliance-chat">
       <div className="alliance-chat__log">
         {messages.length === 0 ? (
-          <p className="empty-text">Пока нет сообщений</p>
+          <p className="empty-text">{t('allianceChat.empty')}</p>
         ) : (
           messages.map((m) => (
             <div key={m.id} className={`alliance-chat__msg ${m.userId === userId ? 'alliance-chat__msg--mine' : ''}`}>
@@ -57,7 +59,7 @@ export default function AllianceChatPanel({ userId }) {
       <div className="alliance-chat__input">
         <input
           className="intro-input"
-          placeholder="Сообщение…"
+          placeholder={t('allianceChat.placeholder')}
           maxLength={280}
           value={text}
           onChange={(e) => setText(e.target.value)}

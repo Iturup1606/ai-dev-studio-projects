@@ -1,6 +1,8 @@
 const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
+  buildWinsLeaderboard,
+  buildAphroditesLeaderboard,
   buildGuildLeaderboard,
 } = require('../leaderboards');
 
@@ -45,6 +47,18 @@ function registerLeaderboardRoutes(app, deps) {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
     const leaderboard = buildFloorLeaderboard(await allUsers(), limit);
     res.json({ leaderboard, mode: 'floors' });
+  });
+
+  app.get('/api/leaderboard/wins', async (req, res) => {
+    const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+    const leaderboard = buildWinsLeaderboard(await allUsers(), limit);
+    res.json({ leaderboard, mode: 'wins' });
+  });
+
+  app.get('/api/leaderboard/aphrodites', async (req, res) => {
+    const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+    const leaderboard = buildAphroditesLeaderboard(await allUsers(), limit);
+    res.json({ leaderboard, mode: 'aphrodites' });
   });
 
   app.get('/api/leaderboard/guilds', async (req, res) => {

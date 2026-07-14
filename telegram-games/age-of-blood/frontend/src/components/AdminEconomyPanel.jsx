@@ -423,7 +423,7 @@ export default function AdminEconomyPanel() {
           <div className="admin-player__view">
             <p className="admin-player__identity">
               <strong>{player.lordName || '—'}</strong>
-              <code>{player.id}</code>
+              <code>{String(player.id || '').replace(/^guest_(\d+)$/, '#$1')}</code>
               {player.isTestAccount && <span className="admin-player__testflag">ТЕСТ</span>}
             </p>
             <div className="admin-economy__cards admin-retention__cards">

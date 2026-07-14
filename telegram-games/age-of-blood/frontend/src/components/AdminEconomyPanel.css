@@ -12,11 +12,11 @@
 .admin-economy textarea { min-width: 0; width: 100%; resize: vertical; }
 .admin-economy button { padding: 10px 15px; border: 0; border-radius: 9px; color: #171006; background: linear-gradient(#f3d185, #c99235); font-weight: 800; cursor: pointer; }
 .admin-economy button:disabled { opacity: .45; cursor: default; }
-.admin-economy__error { padding: 10px 14px; border: 1px solid #8b3642; border-radius: 9px; color: #ff9ba5; background: #2b1218; }
+.admin-economy__error { position: sticky; top: 8px; z-index: 20; margin-bottom: 12px; padding: 10px 14px; border: 1px solid #8b3642; border-radius: 9px; color: #ff9ba5; background: #2b1218; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
 .admin-economy__cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
 .admin-economy__cards article { padding: 16px; border: 1px solid #27334a; border-radius: 13px; background: #0d1422; }
 .admin-economy__cards span { display: block; color: #8997ae; font-size: 12px; }
-.admin-economy__cards strong { display: block; margin-top: 7px; font-size: 26px; }
+.admin-economy__cards strong { display: block; margin-top: 7px; font-size: 20px; overflow-wrap: anywhere; }
 .admin-economy__table-wrap { overflow-x: auto; }
 .admin-economy table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .admin-economy th, .admin-economy td { padding: 9px 10px; border-bottom: 1px solid #222e42; text-align: right; }
@@ -74,7 +74,7 @@
   .admin-mod__softlock-form { grid-template-columns: 1fr 1fr; }
   .admin-player__resources { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 780px) { .admin-economy { padding: 14px; } .admin-economy__head, .admin-economy__auth, .admin-economy__split, .admin-economy__drill { align-items: stretch; flex-direction: column; } .admin-economy__cards { grid-template-columns: repeat(2, 1fr); } .admin-economy input { min-width: 0; width: 100%; } }
+@media (max-width: 780px) { .admin-economy { padding: 14px; } .admin-economy__head, .admin-economy__auth, .admin-economy__split, .admin-economy__drill { align-items: stretch; flex-direction: column; } .admin-economy__cards { grid-template-columns: repeat(2, 1fr); } .admin-economy input, .admin-economy select, .admin-economy textarea { min-width: 0; width: 100%; } }
 @media (max-width: 780px) { .admin-mail__heading { flex-direction: column; } .admin-mail__form, .admin-mail__rewards { grid-template-columns: 1fr 1fr; } }
 
 .admin-player__identity { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
