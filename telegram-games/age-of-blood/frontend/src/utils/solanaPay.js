@@ -137,7 +137,12 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
     const unsignedB64 = transaction
       .serialize({ requireAllSignatures: false, verifySignatures: false })
       .toString('base64');
-    const sim = await api('/api/real-shop/simulate', { userId, orderId, transaction: unsignedB64 });
+    const sim = await api('/api/real-shop/simulate', {
+      userId,
+      orderId,
+      walletAddress: fromAddress,
+      transaction: unsignedB64,
+    });
     if (!sim || sim.ok !== true) {
       throw new Error((sim && sim.error) || 'Платёж временно недоступен. Попробуйте позже.');
     }

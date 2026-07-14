@@ -13,10 +13,61 @@ const {
   listUserOrders,
   publicOrderPayload,
 } = require('./shop-orders');
-const { verifyMainnetPayment, verifyDryRunPayment, getMainnetConnection } = require('./shop-payment-service');
+const { verifyMainnetPayment, verifyDryRunPayment } = require('./shop-payment-service');
 const { canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields } = require('./shop-fulfillment');
 const { getBetaConfig } = require('./beta-config');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
+
+function shortWallet(addr) {
+  const s = String(addr || '');
+  return s.length >= 8 ? `${s.slice(0, 4)}…${s.slice(-4)}` : (s || '—');
+}
+
+// Provider label only — never the RPC URL or its API key.
+function rpcProviderName(rpcUrl) {
+  const u = String(rpcUrl || '').toLowerCase();
+  if (u.includes('helius')) return 'helius';
+  if (u.includes('quicknode')) return 'quicknode';
+  if (u.includes('alchemy')) return 'alchemy';
+  if (u.includes('triton') || u.includes('rpcpool')) return 'triton';
+  if (u.includes('api.mainnet-beta.solana.com')) return 'solana-public';
+  return u ? 'custom' : 'none';
+}
+
+/** Map a raw simulation result to a precise, safe player-facing message. */
+function mapSimulationError(value, currency) {
+  const logs = (Array.isArray(value?.logs) ? value.logs : []).join(' ').toLowerCase();
+  const errStr = JSON.stringify(value?.err || '').toLowerCase();
+  if (errStr.includes('blockhashnotfound') || logs.includes('blockhash not found')) {
+    return 'Не удалось получить актуальный blockhash. Попробуйте снова.';
+  }
+  if (errStr.includes('insufficientfundsforrent')
+    || logs.includes('insufficient lamports')
+    || logs.includes('insufficient funds for fee')
+    || logs.includes('attempt to debit an account but found no record of a prior credit')) {
+    return 'Недостаточно SOL для покупки и комиссии.';
+  }
+  if (logs.includes('insufficient funds')) {
+    return currency === 'USDC' ? 'Недостаточно USDC.' : 'Недостаточно SOL для покупки и комиссии.';
+  }
+  return 'Транзакция не прошла проверку. Проверьте баланс и сеть (Solana Mainnet).';
+}
+
+// Raw JSON-RPC simulate: sigVerify:false (unsigned) + replaceRecentBlockhash:true
+// (a slightly stale client blockhash must not fail the pre-flight check).
+async function rpcSimulateTransaction(rpcUrl, base64Tx) {
+  const resp = await fetch(rpcUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'simulateTransaction',
+      params: [base64Tx, { sigVerify: false, replaceRecentBlockhash: true, encoding: 'base64', commitment: 'confirmed' }],
+    }),
+  });
+  return resp.json();
+}
 
 function registerRealShopRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress } = deps;
@@ -133,7 +184,7 @@ function registerRealShopRoutes(app, deps) {
   // would fail on-chain to Phantom/Backpack/Solflare — a failing simulation is
   // exactly what trips wallet security scanners ("this dApp may be malicious").
   app.post('/api/real-shop/simulate', async (req, res) => {
-    const { userId, orderId, transaction } = req.body || {};
+    const { userId, orderId, transaction, walletAddress } = req.body || {};
     const user = users[userId];
     if (!user) return res.status(404).json({ ok: false, error: 'not found' });
 
@@ -142,36 +193,71 @@ function registerRealShopRoutes(app, deps) {
     if (order.userId !== userId) return res.status(403).json({ ok: false, error: 'Заказ принадлежит другому игроку' });
 
     const cfg = getRealShopConfig();
-    // (1) mainnet-beta only.
+    // (1) mainnet-beta only, (2) recipient exactly the configured treasury,
+    // (3-5) RPC comes only from REAL_SHOP_RPC_URL (Helius) — no public fallback, no devnet.
     if (cfg.network !== 'mainnet-beta' || order.network !== 'mainnet-beta') {
       return res.status(400).json({ ok: false, error: 'Оплата доступна только в сети Solana Mainnet.' });
     }
-    // (2) recipient must be exactly the configured treasury (single source of truth).
     if (!cfg.treasuryValid || !cfg.treasuryAddress || order.recipientAddress !== cfg.treasuryAddress) {
-      return res.status(400).json({ ok: false, error: 'Платёжный адрес недоступен. Попробуйте позже.' });
+      return res.status(400).json({ ok: false, error: 'Платёжный сервис временно недоступен.' });
+    }
+    if (!cfg.rpcUrl) {
+      console.error('[shop-simulate] REAL_SHOP_RPC_URL not configured');
+      return res.status(400).json({ ok: false, error: 'Платёжный сервис временно недоступен.' });
     }
     if (!transaction || typeof transaction !== 'string') {
-      return res.status(400).json({ ok: false, error: 'Нет транзакции для проверки' });
+      return res.status(400).json({ ok: false, error: 'Не удалось подготовить платёж. Попробуйте снова.' });
     }
+
+    // Safe structured log for the shop purchase (never RPC URL, API key or secrets).
+    const log = {
+      componentName: 'RealShopPanel',
+      productId: order.productId,
+      orderId,
+      buyerWalletShort: shortWallet(walletAddress),
+      currency: order.currency,
+      expectedAmount: order.expectedAmount,
+      treasuryShort: cfg.treasuryAddressShort,
+      network: cfg.network,
+      rpcProvider: rpcProviderName(cfg.rpcUrl),
+      transactionSize: 0,
+    };
 
     try {
       const { Transaction } = require('@solana/web3.js');
-      const tx = Transaction.from(Buffer.from(transaction, 'base64'));
-      const connection = getMainnetConnection();
-      // Unsigned pre-flight → sigVerify:false (no signers passed).
-      const sim = await connection.simulateTransaction(tx);
-      if (sim?.value?.err) {
-        // Technical detail → server logs only, never to the player.
-        console.error('[shop-simulate] order', orderId, 'sim err:', JSON.stringify(sim.value.err), (sim.value.logs || []).slice(-6));
-        return res.status(400).json({
-          ok: false,
-          error: 'Не удалось подготовить платёж. Проверьте баланс кошелька и сеть (Solana Mainnet), затем попробуйте снова.',
-        });
+      const raw = Buffer.from(transaction, 'base64');
+      log.transactionSize = raw.length;
+      const tx = Transaction.from(raw);
+      log.feePayerSet = tx.feePayer ? shortWallet(tx.feePayer.toBase58()) : null;
+      log.blockhashReceived = !!tx.recentBlockhash;
+      log.signerCount = (tx.signatures || []).length;
+      log.instructionProgram = (tx.instructions || []).map((i) => i.programId.toBase58().slice(0, 6)).join(',');
+
+      const rpcJson = await rpcSimulateTransaction(cfg.rpcUrl, transaction);
+      const value = rpcJson?.result?.value;
+      if (rpcJson?.error) {
+        log.simulationOk = false;
+        log.simulationErrorCode = 'rpc_error';
+        console.error('[shop-simulate]', JSON.stringify(log), 'rpc:', JSON.stringify(rpcJson.error).slice(0, 300));
+        return res.status(400).json({ ok: false, error: 'Платёжный сервис временно недоступен.' });
       }
+      if (value?.err) {
+        log.simulationOk = false;
+        log.simulationErrorCode = typeof value.err === 'string' ? value.err : JSON.stringify(value.err);
+        log.simulationLogs = (value.logs || []).slice(-8);
+        console.error('[shop-simulate]', JSON.stringify(log));
+        return res.status(400).json({ ok: false, error: mapSimulationError(value, order.currency) });
+      }
+      log.simulationOk = true;
+      console.log('[shop-simulate] ok', JSON.stringify({
+        orderId, currency: order.currency, size: log.transactionSize, feePayer: log.feePayerSet, rpcProvider: log.rpcProvider,
+      }));
       return res.json({ ok: true });
     } catch (e) {
-      console.error('[shop-simulate] order', orderId, 'exception:', e.message);
-      return res.status(400).json({ ok: false, error: 'Не удалось подготовить платёж. Попробуйте позже.' });
+      log.simulationOk = false;
+      log.simulationErrorCode = 'exception';
+      console.error('[shop-simulate]', JSON.stringify(log), 'exception:', e.message);
+      return res.status(400).json({ ok: false, error: 'Не удалось подготовить платёж. Попробуйте снова.' });
     }
   });
 
