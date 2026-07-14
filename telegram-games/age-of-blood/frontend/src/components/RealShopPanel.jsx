@@ -104,6 +104,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       } else {
         const paid = await sendRealShopPayment(payment, {
           providerId: wallet.providerId,
+          userId,
+          orderId: order.orderId,
         });
         signature = paid.signature;
         fromAddress = paid.fromAddress;

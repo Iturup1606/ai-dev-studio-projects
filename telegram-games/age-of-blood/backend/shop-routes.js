@@ -13,7 +13,7 @@ const {
   listUserOrders,
   publicOrderPayload,
 } = require('./shop-orders');
-const { verifyMainnetPayment, verifyDryRunPayment } = require('./shop-payment-service');
+const { verifyMainnetPayment, verifyDryRunPayment, getMainnetConnection } = require('./shop-payment-service');
 const { canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields } = require('./shop-fulfillment');
 const { getBetaConfig } = require('./beta-config');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
@@ -126,6 +126,53 @@ function registerRealShopRoutes(app, deps) {
         dryRun: cfg.dryRun,
       },
     });
+  });
+
+  // Pre-flight RPC simulation. The frontend MUST call this and receive
+  // { ok: true } before opening the wallet. We never hand a transaction that
+  // would fail on-chain to Phantom/Backpack/Solflare — a failing simulation is
+  // exactly what trips wallet security scanners ("this dApp may be malicious").
+  app.post('/api/real-shop/simulate', async (req, res) => {
+    const { userId, orderId, transaction } = req.body || {};
+    const user = users[userId];
+    if (!user) return res.status(404).json({ ok: false, error: 'not found' });
+
+    const order = await getOrder(orderId);
+    if (!order) return res.status(404).json({ ok: false, error: 'Заказ не найден. Обновите магазин и попробуйте снова.' });
+    if (order.userId !== userId) return res.status(403).json({ ok: false, error: 'Заказ принадлежит другому игроку' });
+
+    const cfg = getRealShopConfig();
+    // (1) mainnet-beta only.
+    if (cfg.network !== 'mainnet-beta' || order.network !== 'mainnet-beta') {
+      return res.status(400).json({ ok: false, error: 'Оплата доступна только в сети Solana Mainnet.' });
+    }
+    // (2) recipient must be exactly the configured treasury (single source of truth).
+    if (!cfg.treasuryValid || !cfg.treasuryAddress || order.recipientAddress !== cfg.treasuryAddress) {
+      return res.status(400).json({ ok: false, error: 'Платёжный адрес недоступен. Попробуйте позже.' });
+    }
+    if (!transaction || typeof transaction !== 'string') {
+      return res.status(400).json({ ok: false, error: 'Нет транзакции для проверки' });
+    }
+
+    try {
+      const { Transaction } = require('@solana/web3.js');
+      const tx = Transaction.from(Buffer.from(transaction, 'base64'));
+      const connection = getMainnetConnection();
+      // Unsigned pre-flight → sigVerify:false (no signers passed).
+      const sim = await connection.simulateTransaction(tx);
+      if (sim?.value?.err) {
+        // Technical detail → server logs only, never to the player.
+        console.error('[shop-simulate] order', orderId, 'sim err:', JSON.stringify(sim.value.err), (sim.value.logs || []).slice(-6));
+        return res.status(400).json({
+          ok: false,
+          error: 'Не удалось подготовить платёж. Проверьте баланс кошелька и сеть (Solana Mainnet), затем попробуйте снова.',
+        });
+      }
+      return res.json({ ok: true });
+    } catch (e) {
+      console.error('[shop-simulate] order', orderId, 'exception:', e.message);
+      return res.status(400).json({ ok: false, error: 'Не удалось подготовить платёж. Попробуйте позже.' });
+    }
   });
 
   app.post('/api/real-shop/orders/:orderId/confirm', async (req, res) => {

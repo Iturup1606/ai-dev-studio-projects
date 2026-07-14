@@ -3,6 +3,7 @@
  * Separate from BLOOD devnet wallet flow.
  */
 import { connectWallet, detectWalletProviders } from './solanaWallet';
+import { api } from './api';
 
 const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 
@@ -36,7 +37,7 @@ async function ensureProvider(providerId) {
   return { provider, fromAddress };
 }
 
-export async function sendRealShopPayment(payment, { providerId } = {}) {
+export async function sendRealShopPayment(payment, { providerId, userId, orderId } = {}) {
   const {
     recipientAddress,
     amountRaw,
@@ -128,6 +129,22 @@ export async function sendRealShopPayment(payment, { providerId } = {}) {
       data: Buffer.from(memo, 'utf8'),
     }),
   );
+
+  // Pre-flight backend/RPC simulation (sigVerify:false) BEFORE opening the wallet.
+  // If the transaction would fail on-chain we surface a normal message and never
+  // open Phantom/Backpack/Solflare — a failing tx is what trips wallet scanners.
+  try {
+    const unsignedB64 = transaction
+      .serialize({ requireAllSignatures: false, verifySignatures: false })
+      .toString('base64');
+    const sim = await api('/api/real-shop/simulate', { userId, orderId, transaction: unsignedB64 });
+    if (!sim || sim.ok !== true) {
+      throw new Error((sim && sim.error) || 'Платёж временно недоступен. Попробуйте позже.');
+    }
+  } catch (e) {
+    // Backend already logged the technical reason; show the player a clean message.
+    throw new Error(e?.message || 'Не удалось подготовить платёж. Попробуйте позже.');
+  }
 
   let signature;
   if (typeof provider.signAndSendTransaction === 'function') {
