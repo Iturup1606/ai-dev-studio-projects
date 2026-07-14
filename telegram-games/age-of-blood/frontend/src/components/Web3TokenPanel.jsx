@@ -53,23 +53,12 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   }
 
   if (!config?.enabled) {
-    const reason = config?.unavailableReason || config?.availability?.reason || health?.reason;
-    const hint = config?.availability?.hint || health?.hint;
     return (
       <section className="web3-panel">
-        <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+        <h3 className="web3-panel__title">⛓️ Токен BLOOD</h3>
         <p className="web3-panel__hint">
-          Web3-функция BLOOD временно недоступна (Solana Mainnet ещё не настроен на сервере).
-        </p>
-        {reason && (
-          <p className="web3-panel__warn">
-            Причина: <code>{reason}</code>
-          </p>
-        )}
-        {hint && <p className="web3-panel__hint">{hint}</p>}
-        <p className="web3-panel__hint web3-panel__hint--setup">
-          Локально: скопируйте <code>.env.example</code> в <code>backend/.env</code>,
-          задайте <code>SOLANA_TOKEN_MINT</code> и перезапустите backend.
+          Токен BLOOD находится в разработке и станет доступен в первом сезоне.
+          Покупки в магазине через SOL и USDC работают отдельно.
         </p>
       </section>
     );
@@ -81,17 +70,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   if (runtimeUnavailable) {
     return (
       <section className="web3-panel">
-        <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+        <h3 className="web3-panel__title">⛓️ Токен BLOOD</h3>
         <p className="web3-panel__hint">
-          Mint настроен, но Solana runtime на сервере не загрузился.
-        </p>
-        <p className="web3-panel__warn">
-          Причина: <code>{availability?.reason || 'solana_runtime_unavailable'}</code>
-        </p>
-        {availability?.hint && <p className="web3-panel__hint">{availability.hint}</p>}
-        <p className="web3-panel__hint web3-panel__hint--setup">
-          Проверьте backend-зависимости (<code>@solana/web3.js</code>, <code>@solana/spl-token</code>)
-          и сделайте redeploy.
+          Токен BLOOD находится в разработке и станет доступен в первом сезоне.
+          Покупки в магазине через SOL и USDC работают отдельно.
         </p>
       </section>
     );
