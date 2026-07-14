@@ -116,7 +116,7 @@ const {
 } = require('./solana-loader');
 const { getSolanaConfig } = require('./solana-config');
 const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
-const { registerRealShopRoutes, reconcileUserOrders } = require('./shop-routes');
+const { registerRealShopRoutes, reconcileUserOrders, recoverPendingOrders } = require('./shop-routes');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -2133,11 +2133,11 @@ app.post('/api/init', async (req, res) => {
   // this player on login, independent of the frontend bundle version / PWA cache.
   // Best-effort and idempotent — never double-grants, never re-charges.
   try {
-    await reconcileUserOrders(user, user.id, {
-      antiCheat: ac,
-      saveDataToDisk,
-      rewardDeps: { addHeroToUser, normalizeEquipment },
-    });
+    const shopDeps = { antiCheat: ac, saveDataToDisk, rewardDeps: { addHeroToUser, normalizeEquipment } };
+    await reconcileUserOrders(user, user.id, shopDeps);
+    // Also recover paid-but-'pending' orders via on-chain lookup (only does RPC
+    // work when the player actually has a stuck-pending order).
+    await recoverPendingOrders(user, user.id, shopDeps);
   } catch (e) {
     console.error('[init-reconcile]', e.message);
   }

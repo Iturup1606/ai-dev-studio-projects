@@ -94,7 +94,7 @@ function verifyDryRunPayment(order, { walletAddress } = {}) {
 /**
  * Verify mainnet payment for a pending order.
  */
-async function verifyMainnetPayment(order, txSignature) {
+async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false } = {}) {
   if (!order || !txSignature) {
     return { ok: false, error: 'Invalid verification params' };
   }
@@ -123,10 +123,16 @@ async function verifyMainnetPayment(order, txSignature) {
     if (!tx) return { ok: false, error: 'Транзакция не найдена — дождитесь подтверждения Mainnet' };
     if (tx.meta?.err) return { ok: false, error: 'Транзакция отклонена сетью' };
 
-    const maxAgeMs = cfg.orderTtlMs + 5 * 60 * 1000;
-    const blockTime = tx.blockTime ? tx.blockTime * 1000 : Date.now();
-    if (Date.now() - blockTime > maxAgeMs) {
-      return { ok: false, error: 'Транзакция слишком старая' };
+    // Age guard prevents replaying an ancient unrelated tx during normal confirm.
+    // Recovery (skipAgeCheck) intentionally bypasses it: we are re-verifying a
+    // genuine payment for THIS order (matched by memo + exact amount + recipient)
+    // that was made earlier but never fulfilled.
+    if (!skipAgeCheck) {
+      const maxAgeMs = cfg.orderTtlMs + 5 * 60 * 1000;
+      const blockTime = tx.blockTime ? tx.blockTime * 1000 : Date.now();
+      if (Date.now() - blockTime > maxAgeMs) {
+        return { ok: false, error: 'Транзакция слишком старая' };
+      }
     }
 
     const memos = extractMemos(tx);
@@ -206,4 +212,5 @@ module.exports = {
   verifyDryRunPayment,
   getMainnetConnection,
   resolveTreasuryUsdcAta,
+  extractMemos,
 };

@@ -207,12 +207,14 @@ async function createOrder({ userId, productId, currency, lordLevel }) {
   return { ok: true, order };
 }
 
-async function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount }) {
+async function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount, force = false }) {
   const order = await getOrder(orderId);
   if (!order) return { ok: false, error: 'Заказ не найден' };
   if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
-  if (order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
-  if (Date.now() > order.expiresAt) {
+  // Recovery (force) confirms a genuine paid order even if 'expired'/'failed' —
+  // the payment is verified on-chain (memo + exact amount + recipient) upstream.
+  if (!force && order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
+  if (!force && Date.now() > order.expiresAt) {
     order.status = 'expired';
     persistOrdersToDisk();
     await saveShopOrder(order);
