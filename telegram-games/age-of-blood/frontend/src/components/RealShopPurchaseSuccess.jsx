@@ -118,10 +118,19 @@ export default function RealShopPurchaseSuccess({
   currency,
   paidAmount,
   signature,
+  notice,
+  onNavigate,
   onClose,
 }) {
   useBodyScrollLock(true);
   const lines = buildGrantedLines(granted, product);
+  const destination = notice?.destination || null;
+  const grantedText = notice?.grantedText || '';
+
+  const handleDestination = () => {
+    if (destination?.area && onNavigate) onNavigate(destination.area);
+    onClose();
+  };
 
   return (
     <div className="purchase-success-overlay" onClick={onClose} role="presentation">
@@ -135,11 +144,14 @@ export default function RealShopPurchaseSuccess({
         <div className="purchase-success__icon-wrap" aria-hidden>
           <ResourceIcon type="crystals" size="lg" />
         </div>
-        <h2 id="purchase-success-title" className="purchase-success__title">Покупка успешна!</h2>
+        <h2 id="purchase-success-title" className="purchase-success__title">Покупка успешно завершена</h2>
         <p className="purchase-success__product">{product?.name}</p>
+
+        <p className="purchase-success__granted-badge">✓ Товар начислен</p>
 
         <div className="purchase-success__rewards">
           <p className="purchase-success__rewards-label">Вы получили</p>
+          {grantedText && <p className="purchase-success__granted-text">{grantedText}</p>}
           <ul className="purchase-success__list">
             {lines.map((line) => (
               <li key={line.key} className="purchase-success__item">
@@ -149,6 +161,10 @@ export default function RealShopPurchaseSuccess({
             ))}
           </ul>
         </div>
+
+        {destination?.location && (
+          <p className="purchase-success__location">{destination.location}</p>
+        )}
 
         {paidAmount != null && currency && (
           <p className="purchase-success__paid">
@@ -172,9 +188,20 @@ export default function RealShopPurchaseSuccess({
           </a>
         )}
 
-        <GameButton type="button" className="btn btn-gold purchase-success__btn" onClick={onClose}>
-          Отлично!
-        </GameButton>
+        {destination?.area && destination.area !== 'balance' && onNavigate ? (
+          <div className="purchase-success__actions">
+            <GameButton type="button" className="btn btn-gold purchase-success__btn" onClick={handleDestination}>
+              {destination.buttonLabel || 'Перейти'}
+            </GameButton>
+            <button type="button" className="purchase-success__later" onClick={onClose}>
+              Позже
+            </button>
+          </div>
+        ) : (
+          <GameButton type="button" className="btn btn-gold purchase-success__btn" onClick={onClose}>
+            {destination?.buttonLabel || 'Отлично!'}
+          </GameButton>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
@@ -31,7 +31,7 @@ const SECTION_LABELS = {
   founder: 'Founder Pack · за алмазы',
 };
 
-export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0, lordLevel = 1 }) {
+export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0, lordLevel = 1, onNavigate }) {
   const wallet = useMainnetWallet();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -103,20 +103,54 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     return () => { alive = false; clearInterval(id); };
   }, [catalog?.paymentsReady, hasCryptoProducts, solSelectable]);
 
-  // Self-heal: on shop open, ask the backend to reconcile any paid-but-unfulfilled
-  // orders (e.g. the player closed the tab right after paying). Rewards then
-  // appear without a re-charge; the success modal is driven from history.
+  // Build the success modal from a persisted/returned notice (product resolved
+  // from the catalog; falls back to the notice's own fields).
+  const surfaceNotice = useCallback((notice) => {
+    if (!notice) return;
+    const product = (catalog?.products || []).find((p) => p.productId === notice.productId)
+      || { productId: notice.productId, name: notice.productName, reward: notice.grantedItems, category: notice.productType };
+    setPurchaseSuccess((cur) => cur || {
+      product,
+      granted: notice.grantedItems,
+      currency: notice.currency,
+      paidAmount: notice.paidAmount,
+      notice,
+    });
+  }, [catalog]);
+
+  // Mark the shown notification as seen so it appears exactly once.
+  const closePurchaseSuccess = useCallback(() => {
+    const orderId = purchaseSuccess?.notice?.orderId;
+    setPurchaseSuccess(null);
+    if (orderId) { api('/api/real-shop/notice-seen', { userId, orderId }).catch(() => {}); }
+  }, [purchaseSuccess, userId]);
+
+  // Self-heal + persisted notifications: on shop open, reconcile any paid-but-
+  // unfulfilled orders (no re-charge) and surface any unseen success notice —
+  // so a purchase made before a reload / re-login is still shown and its reward
+  // is present. Runs once per mount.
+  const noticeCheckedRef = useRef(false);
   useEffect(() => {
-    if (!catalog?.paymentsReady || !userId) return;
+    if (!catalog?.paymentsReady || !userId || noticeCheckedRef.current) return;
+    noticeCheckedRef.current = true;
     let alive = true;
     (async () => {
+      let notices = [];
       try {
         const r = await api('/api/real-shop/reconcile', { userId });
         if (alive && r?.count > 0 && r.user && onUserUpdate) onUserUpdate(r.user);
+        if (Array.isArray(r?.notices)) notices = r.notices;
       } catch { /* best-effort */ }
+      if (!notices.length) {
+        try {
+          const p = await api(`/api/real-shop/purchases/${encodeURIComponent(userId)}`);
+          if (Array.isArray(p?.pendingNotices)) notices = p.pendingNotices;
+        } catch { /* best-effort */ }
+      }
+      if (alive && notices.length) surfaceNotice(notices[0]);
     })();
     return () => { alive = false; };
-  }, [catalog?.paymentsReady, userId, onUserUpdate]);
+  }, [catalog?.paymentsReady, userId, onUserUpdate, surfaceNotice]);
 
   async function handleBuyCrypto(product) {
     if (!catalog?.paymentsReady) return;
@@ -193,6 +227,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         paidAmount,
         signature: result.txSignature || signature,
         dryRun: result.dryRun,
+        notice: result.notice || null,
       });
       wallet.refreshConnected();
     } catch (e) {
@@ -244,7 +279,9 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
           currency={purchaseSuccess.currency}
           paidAmount={purchaseSuccess.paidAmount}
           signature={purchaseSuccess.signature}
-          onClose={() => setPurchaseSuccess(null)}
+          notice={purchaseSuccess.notice}
+          onNavigate={onNavigate}
+          onClose={closePurchaseSuccess}
         />
       )}
 

@@ -2576,6 +2576,17 @@ function GameApp() {
     setCastleSubView(subView);
   }, [userId]);
   const goToCastleUpgrade = useCallback(() => { setActiveTab('castle'); setCastleSubView(null); }, []);
+  // Route a completed shop purchase to where its reward landed.
+  const handleShopNavigate = useCallback((area) => {
+    switch (area) {
+      case 'altar': navigateTo('castle', 'altar'); break;
+      case 'backpack': navigateTo('backpack'); break;
+      case 'heroes': navigateTo('heroes'); break;
+      case 'battlepass': setShowSeasonPass(true); break;
+      case 'collection': navigateTo('profile'); break;
+      default: break; // balance / unknown — stay in the shop
+    }
+  }, [navigateTo]);
 
   const finishOnboarding = useCallback((completed = true) => {
     if (completed) trackGameEvent(userId, 'onboarding_complete', { step: onboardingStep });
@@ -3765,6 +3776,7 @@ function GameApp() {
         onNavigateRating={() => setActiveTab('rating')}
         onNavigateGuild={() => setActiveTab('guild')}
         onNavigateExpertise={() => setActiveTab('expertise')}
+        onNavigateShopArea={handleShopNavigate}
         onEquip={handleEquip}
         onUnequip={handleUnequip}
         bloodRubies={user.bloodRubies || 0}
@@ -3816,7 +3828,7 @@ function GameApp() {
   } else if (activeTab === 'shop') {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyShopTab userId={userId} resources={user.resources} onBuy={handleShopBuy} localBonus={localBonus} onUserUpdate={setUser} vip={user.vip} user={user} />
+        <LazyShopTab userId={userId} resources={user.resources} onBuy={handleShopBuy} localBonus={localBonus} onUserUpdate={setUser} vip={user.vip} user={user} onNavigate={handleShopNavigate} />
       </Suspense>
     );
   } else if (activeTab === 'rating') {

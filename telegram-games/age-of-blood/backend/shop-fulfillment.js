@@ -30,6 +30,41 @@ function isOrderGranted(user, orderId) {
   return !!orderId && user.fulfilledOrderIds.includes(orderId);
 }
 
+function shortSig(sig) {
+  const s = String(sig || '');
+  return s.length >= 12 ? `${s.slice(0, 6)}…${s.slice(-6)}` : (s || null);
+}
+
+/**
+ * Player-facing purchase history — sanitized: no treasury address, no full wallet
+ * or signature, no raw on-chain amounts. Drives the profile "История покупок"
+ * section and the persisted success notifications.
+ */
+function publicPurchaseHistory(user) {
+  ensureRealShopUserFields(user);
+  return (user.purchaseHistory || [])
+    .slice()
+    .sort((a, b) => (b.at || 0) - (a.at || 0))
+    .map((p) => ({
+      orderId: p.orderId,
+      productId: p.productId,
+      productName: p.productName,
+      productType: p.productType || p.category || null,
+      currency: p.currency,
+      paidAmount: p.paidAmount ?? p.amount ?? null,
+      priceUsd: p.priceUsd ?? null,
+      at: p.at || null,
+      confirmedAt: p.confirmedAt ?? null,
+      fulfilledAt: p.fulfilledAt ?? null,
+      status: p.status || 'fulfilled',
+      grantedItems: p.grantedItems || p.granted || {},
+      grantedText: p.grantedText || '',
+      destination: p.destination || null,
+      txSignatureShort: shortSig(p.transactionSignature),
+      notified: p.notified !== false,
+    }));
+}
+
 const BUNDLE_CATEGORIES = new Set(['starter', 'founder', 'vip', 'chests', 'resources']);
 
 /**
@@ -43,27 +78,35 @@ function recordPermanentPurchase(user, order, product, granted = {}) {
   if (user.purchaseHistory.some((p) => p.orderId === order.orderId)) return; // already recorded
 
   const destination = purchaseDestination(granted && Object.keys(granted).length ? granted : product?.reward);
+  const now = Date.now();
   const entry = {
+    // --- Full audit record (server-side; sanitized before reaching the player) ---
     orderId: order.orderId,
     productId: order.productId,
     productName: order.productName || product?.name || order.productId,
+    productType: order.category || product?.category || null,
     category: order.category || product?.category || null,
     provider: 'solana',
     currency: order.currency,
-    amount: order.amount,
     priceUsd: order.priceUsd ?? null,
     finalPriceUsd: order.finalPriceUsd ?? null,
+    amount: order.amount,
+    paidAmount: order.amount,
     expectedAmount: order.expectedAmount,
     receivedAmount: order.receivedAmount,
     treasuryAddress: order.treasuryAddress,
     buyerWallet: order.buyerWallet,
     transactionSignature: order.transactionSignature,
+    confirmedAt: order.confirmedAt || now,
+    fulfilledAt: now,
     seasonId: order.seasonId,
-    at: Date.now(),
+    at: now,
+    reconcileAttempts: order.reconcileAttempts || 0,
     // Success-notification payload — persisted so the player still sees the
     // result after a reload / re-login / late wallet return. Cleared (notified)
     // once the modal has been shown.
     status: 'fulfilled',
+    grantedItems: { ...granted },
     granted: { ...granted },
     grantedText: describeGranted(granted, product?.reward),
     destination,
@@ -270,4 +313,5 @@ module.exports = {
   recordPermanentPurchase,
   hasOneTimeProduct,
   isOrderGranted,
+  publicPurchaseHistory,
 };

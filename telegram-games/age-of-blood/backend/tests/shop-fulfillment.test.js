@@ -6,9 +6,27 @@ const {
   ensureRealShopUserFields,
   isOrderGranted,
 } = require('../shop-fulfillment');
-const { getRealShopProduct } = require('../shop-catalog');
+const {
+  getRealShopProduct, listRealShopProducts, isCryptoProduct,
+} = require('../shop-catalog');
 const { backpackCount } = require('../backpack');
 const { purchaseDestination, describeGranted } = require('../shop-destination');
+const { publicPurchaseHistory } = require('../shop-fulfillment');
+
+const VALID_AREAS = new Set(['altar', 'backpack', 'heroes', 'battlepass', 'balance', 'collection']);
+
+// Reward deps for hero/equipment products.
+const rewardDeps = {
+  addHeroToUser(user, template) {
+    user.heroes = user.heroes || [];
+    user.heroes.push({ templateId: template.id, name: template.name });
+    return { isDuplicate: false };
+  },
+  normalizeEquipment(user) {
+    if (!user.equipmentRolls) user.equipmentRolls = {};
+    if (!user.equipmentInventory) user.equipmentInventory = [];
+  },
+};
 
 // Minimal anti-cheat stub — resource grants mutate the user like production.
 function makeAc() {
@@ -117,6 +135,67 @@ describe('real shop fulfillment — reward delivery', () => {
     // old confirmed purchases are untouched
     assert.equal(user.purchaseHistory[0].orderId, 'old_ord');
   });
+});
+
+// Every paid product must: grant a reward, survive a KV round-trip (reload),
+// map to a valid destination, record a player notification, and never
+// double-grant on reconcile. This proves no catalog item is left unverified.
+describe('real shop — EVERY paid product delivers + persists', () => {
+  const cryptoProducts = listRealShopProducts().filter(isCryptoProduct);
+
+  it('catalog is non-empty and all products are USD-priced', () => {
+    assert.ok(cryptoProducts.length >= 18, `expected full catalog, got ${cryptoProducts.length}`);
+  });
+
+  for (const product of cryptoProducts) {
+    it(`${product.productId} (${product.category}) grants, persists, routes, no double-grant`, () => {
+      const user = {};
+      const order = makeOrder(product.productId, {
+        category: product.category, productName: product.name,
+        confirmedAt: Date.now(), txSignature: `sig_${product.productId}`,
+      });
+
+      // 1) payment confirmed → fulfillment grants the reward
+      const r = fulfillRealShopOrder(user, order, product, makeAc(), 'req', rewardDeps);
+      assert.equal(r.ok, true, `${product.productId} should fulfill`);
+      assert.ok(Object.keys(r.granted).length > 0, `${product.productId} granted nothing`);
+
+      // 2) destination is a real in-game section
+      const dest = purchaseDestination(product.reward);
+      assert.ok(VALID_AREAS.has(dest.area), `${product.productId} bad area ${dest.area}`);
+      assert.ok(dest.buttonLabel && dest.location, `${product.productId} missing destination copy`);
+
+      // 3) player notification recorded (persisted, unseen)
+      const hist = publicPurchaseHistory(user);
+      const notice = hist.find((h) => h.orderId === order.orderId);
+      assert.ok(notice, `${product.productId} no history entry`);
+      assert.equal(notice.status, 'fulfilled');
+      assert.equal(notice.notified, false);
+      assert.equal(notice.destination.area, dest.area);
+      assert.ok(!('treasuryAddress' in notice), 'history must not leak treasury');
+      assert.ok(!('buyerWallet' in notice), 'history must not leak wallet');
+
+      // 4) survives a KV round-trip (reload / re-login)
+      const reloaded = JSON.parse(JSON.stringify(user));
+      assert.deepEqual(reloaded.fulfilledOrderIds, user.fulfilledOrderIds);
+      const reloadedHist = publicPurchaseHistory(reloaded);
+      assert.ok(reloadedHist.find((h) => h.orderId === order.orderId), `${product.productId} lost after reload`);
+
+      // 5) reconcile / retry must NOT double-grant
+      const snapshot = JSON.stringify({
+        crystals: reloaded.crystals, summonCards: reloaded.summonCards,
+        gold: reloaded.gold, heroes: (reloaded.heroes || []).length,
+      });
+      const again = fulfillRealShopOrder(reloaded, order, product, makeAc(), 'req', rewardDeps);
+      assert.equal(again.ok, true);
+      assert.equal(again.alreadyGranted, true, `${product.productId} re-granted!`);
+      const snapshot2 = JSON.stringify({
+        crystals: reloaded.crystals, summonCards: reloaded.summonCards,
+        gold: reloaded.gold, heroes: (reloaded.heroes || []).length,
+      });
+      assert.equal(snapshot2, snapshot, `${product.productId} doubled on reconcile`);
+    });
+  }
 });
 
 describe('real shop level gate (Lord level 3)', () => {

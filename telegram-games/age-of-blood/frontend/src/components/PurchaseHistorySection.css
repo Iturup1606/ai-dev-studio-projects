@@ -1,0 +1,101 @@
+.purchase-history {
+  margin: 16px 0;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(232, 198, 117, 0.18);
+  border-radius: 12px;
+}
+
+.purchase-history__title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold, #e8c675);
+}
+
+.purchase-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.purchase-history__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+}
+
+.purchase-history__icon {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.purchase-history__icon img { width: 100%; height: 100%; object-fit: contain; }
+.purchase-history__emoji { font-size: 22px; }
+
+.purchase-history__info { flex: 1 1 auto; min-width: 0; }
+
+.purchase-history__name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0e6d2;
+}
+
+.purchase-history__granted {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: #6ee7b7;
+}
+
+.purchase-history__meta {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10px;
+  color: #94a8a0;
+  align-items: center;
+}
+
+.purchase-history__status { font-weight: 700; }
+.purchase-history__status--fulfilled { color: #6ee7b7; }
+.purchase-history__status--reconcile_pending { color: #e8c675; }
+.purchase-history__status--failed { color: #f87171; }
+
+.purchase-history__where {
+  margin: 2px 0 0;
+  font-size: 10px;
+  color: #7c8f88;
+}
+
+.purchase-history__go {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1a1410;
+  background: linear-gradient(180deg, #f0d68a, #d8b45f);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .purchase-history__row { flex-wrap: wrap; }
+  .purchase-history__go { width: 100%; margin-top: 4px; min-height: 44px; }
+}

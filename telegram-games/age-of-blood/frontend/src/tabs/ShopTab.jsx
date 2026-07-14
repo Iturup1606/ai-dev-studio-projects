@@ -13,6 +13,7 @@ export default function ShopTab({
   onUserUpdate,
   vip,
   user,
+  onNavigate,
 }) {
   const vipDiscount = vip?.shopDiscount || 0;
 
@@ -50,6 +51,7 @@ export default function ShopTab({
         purchasedIds={user?.realShopPurchases || []}
         userCrystals={displayRes.crystals}
         lordLevel={user?.lord?.level || user?.lordLevel || 1}
+        onNavigate={onNavigate}
       />
     </div>
   );

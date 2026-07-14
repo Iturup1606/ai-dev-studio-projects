@@ -39,6 +39,7 @@ import {
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import WalletConnectChip from '../components/WalletConnectChip';
 import TabTitleRow from '../components/TabTitleRow';
+import PurchaseHistorySection from '../components/PurchaseHistorySection';
 import {
   fmt,
   fmtIncPerSec,
@@ -257,7 +258,7 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
   );
 }
 
-export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season }) {
+export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -659,6 +660,8 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
       <div id="profile-rank-chests">
         <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
       </div>
+
+      <PurchaseHistorySection userId={userId} onNavigate={onNavigateShopArea} />
 
       <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
       <InviteFriendSection referralCount={referralCount} />

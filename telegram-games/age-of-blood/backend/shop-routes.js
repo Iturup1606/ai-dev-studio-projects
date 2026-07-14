@@ -16,6 +16,7 @@ const {
 const { verifyMainnetPayment, verifyDryRunPayment } = require('./shop-payment-service');
 const {
   canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields, isOrderGranted,
+  publicPurchaseHistory,
 } = require('./shop-fulfillment');
 const storage = require('./storage');
 const { listUserOrderIds, scanShopOrderIds } = storage;
@@ -59,6 +60,11 @@ function grantAndFinalize(order, product, user, deps, log) {
     });
   } catch { /* ledger is advisory */ }
   return { ok: true, granted: fulfill.granted, alreadyGranted: !!fulfill.alreadyGranted };
+}
+
+/** The sanitized success-notification for one order (for the modal). */
+function noticeForOrder(user, orderId) {
+  return publicPurchaseHistory(user).find((h) => h.orderId === orderId) || null;
 }
 
 /**
@@ -230,9 +236,13 @@ function registerRealShopRoutes(app, deps) {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     ensureRealShopUserFields(user);
+    const history = publicPurchaseHistory(user);
     res.json({
       permanentPurchases: user.permanentPurchases,
-      purchaseHistory: user.purchaseHistory,
+      // Sanitized, player-safe history for the profile "История покупок" section.
+      history,
+      // Not-yet-shown success notifications (persisted across reload/re-login).
+      pendingNotices: history.filter((h) => !h.notified),
       purchasedDiamonds: user.purchasedDiamonds,
       battlePassOwnership: user.battlePassOwnership,
       purchasedCosmetics: user.purchasedCosmetics,
@@ -459,7 +469,8 @@ function registerRealShopRoutes(app, deps) {
       const fresh = await getOrder(orderId);
       return res.json({
         ok: true, orderId, statusMessage: 'Товар начислен', stage: 'fulfilled',
-        granted: done.granted, order: publicOrderPayload(fresh || order),
+        granted: done.granted, notice: noticeForOrder(user, orderId),
+        order: publicOrderPayload(fresh || order),
         user: publicState(user), vip: getVipProgress(user),
       });
     }
@@ -542,7 +553,8 @@ function registerRealShopRoutes(app, deps) {
       res.json({
         ok: true, orderId, txSignature: sig, dryRun: !!useDryRun,
         statusMessage: 'Товар начислен', stage: 'fulfilled',
-        granted: done.granted, order: publicOrderPayload(fresh || confirmedOrder),
+        granted: done.granted, notice: noticeForOrder(user, orderId),
+        order: publicOrderPayload(fresh || confirmedOrder),
         user: publicState(user), vip: getVipProgress(user),
       });
     } catch (e) {
@@ -569,10 +581,15 @@ function registerRealShopRoutes(app, deps) {
       if (reconciled.some((r) => r.result === 'granted' || r.result === 'finalized')) {
         saveDataToDisk(userId);
       }
+      const notices = reconciled
+        .filter((r) => r.result === 'granted' || r.result === 'finalized')
+        .map((r) => noticeForOrder(user, r.orderId))
+        .filter(Boolean);
       res.json({
         ok: true,
         reconciled,
         count: reconciled.length,
+        notices,
         statusMessage: reconciled.length
           ? 'Восстановлены оплаченные покупки'
           : 'Незавершённых покупок нет',
