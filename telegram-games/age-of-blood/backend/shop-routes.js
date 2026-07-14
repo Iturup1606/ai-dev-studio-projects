@@ -957,6 +957,47 @@ function registerRealShopRoutes(app, deps) {
     res.json({ ok: true, count: rows.length, orders: rows });
   });
 
+  // Admin: does ANY payment actually reach the treasury on-chain? Returns the
+  // recent treasury transactions that carry a shop memo (safe: short ids only).
+  app.get('/api/admin/real-shop/treasury-scan', adminAuth, async (req, res) => {
+    const cfg = getRealShopConfig();
+    const limit = Math.min(parseInt(req.query.limit, 10) || 60, 200);
+    const payments = await logTreasuryShopMemos(cfg, 'admin', limit);
+    res.json({
+      ok: true,
+      treasuryShort: cfg.treasuryAddressShort,
+      network: cfg.network,
+      rpcProvider: rpcProviderName(cfg.rpcUrl),
+      memoCount: payments.length,
+      payments,
+    });
+  });
+
+  // Admin: recover a specific order by locating its on-chain payment (memo),
+  // verifying it, and running the grant pipeline. For stuck-'pending' orders.
+  app.post('/api/admin/real-shop/recover-order-onchain', adminAuth, async (req, res) => {
+    const { orderId } = req.body || {};
+    const order = await getOrder(orderId);
+    if (!order) return res.status(404).json({ error: 'order not found' });
+    const product = getRealShopProduct(order.productId);
+    if (!product) return res.status(400).json({ error: 'product missing' });
+    let user = users[order.userId] || await storage.loadUser(order.userId);
+    if (!user) return res.status(404).json({ error: 'order owner not found' });
+    users[order.userId] = user;
+    const shopDeps = { antiCheat: ac, saveDataToDisk, rewardDeps: deps.rewardDeps || {} };
+    const results = await recoverPendingOrders(user, order.userId, shopDeps);
+    await saveDataToDisk(order.userId);
+    const persisted = storage.useKv ? await storage.loadUser(order.userId) : user;
+    res.json({
+      ok: true,
+      orderId,
+      userIdShort: shortUser(order.userId),
+      results,
+      resourcesAfter: RESOURCE_KEYS.reduce((a, k) => { a[k] = (persisted?.resources || {})[k] || 0; return a; }, {}),
+      fulfilledHasIt: !!persisted?.fulfilledOrderIds?.includes(orderId),
+    });
+  });
+
   app.post('/api/admin/real-shop/reconcile-order', adminAuth, async (req, res) => {
     const { orderId } = req.body || {};
     if (!orderId) return res.status(400).json({ error: 'orderId required' });
