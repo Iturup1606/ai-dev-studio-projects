@@ -42,6 +42,7 @@ function mapSimulationError(value, currency) {
     return 'Не удалось получить актуальный blockhash. Попробуйте снова.';
   }
   if (errStr.includes('insufficientfundsforrent')
+    || errStr.includes('accountnotfound') // fee payer never funded → no SOL
     || logs.includes('insufficient lamports')
     || logs.includes('insufficient funds for fee')
     || logs.includes('attempt to debit an account but found no record of a prior credit')) {
