@@ -76,3 +76,8 @@
 }
 @media (max-width: 780px) { .admin-economy { padding: 14px; } .admin-economy__head, .admin-economy__auth, .admin-economy__split, .admin-economy__drill { align-items: stretch; flex-direction: column; } .admin-economy__cards { grid-template-columns: repeat(2, 1fr); } .admin-economy input { min-width: 0; width: 100%; } }
 @media (max-width: 780px) { .admin-mail__heading { flex-direction: column; } .admin-mail__form, .admin-mail__rewards { grid-template-columns: 1fr 1fr; } }
+
+.admin-player__identity { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.admin-player__identity strong { font-size: 15px; }
+.admin-player__identity code { font-size: 12px; opacity: .6; }
+.admin-player__testflag { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 6px; border-radius: 4px; background: #7a2b2b; color: #ffd9d9; }

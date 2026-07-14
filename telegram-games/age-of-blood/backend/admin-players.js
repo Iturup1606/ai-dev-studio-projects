@@ -1,6 +1,8 @@
 /** Admin-only player inspection and audited resource grants. */
 
 const { addBloodRubies } = require('./account-talents');
+const { displayLordName } = require('./lord-name');
+const { isTestAccount } = require('./guest-auth');
 
 // Keys that map onto user.resources.* (the anti-cheat ledger tracks these).
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
@@ -25,6 +27,8 @@ function playerReport(user) {
   const heroes = Array.isArray(user.heroes) ? user.heroes : [];
   const report = {
     id: user.id,
+    lordName: displayLordName(user),
+    isTestAccount: isTestAccount(user.id),
     resources: resourceSnapshot(user),
     heroesCount: heroes.length,
     heroes: heroes.slice(0, HERO_CAP).map((hero) => ({

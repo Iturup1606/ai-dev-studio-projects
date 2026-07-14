@@ -347,8 +347,9 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
 }
 
 function buildPvpLeaderboard(users, heroPowerFn, limit = 50) {
+  const { isTestAccount } = require('./guest-auth');
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0)
+    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
     .map((u) => {
       ensurePvpSeasonUser(u);
       return {

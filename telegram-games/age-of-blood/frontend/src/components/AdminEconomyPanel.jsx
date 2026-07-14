@@ -421,6 +421,11 @@ export default function AdminEconomyPanel() {
 
         {player && (
           <div className="admin-player__view">
+            <p className="admin-player__identity">
+              <strong>{player.lordName || '—'}</strong>
+              <code>{player.id}</code>
+              {player.isTestAccount && <span className="admin-player__testflag">ТЕСТ</span>}
+            </p>
             <div className="admin-economy__cards admin-retention__cards">
               <article><span>Lord level</span><strong>{player.lordLevel}</strong></article>
               <article><span>Куплено алмазов</span><strong>{fmt(player.purchasedDiamonds || 0)}</strong></article>

@@ -10,6 +10,13 @@ function isGuestUserId(userId) {
   return String(userId || '').startsWith(GUEST_PREFIX);
 }
 
+// Accounts created by smoke/verify/audit/e2e scripts (not real players). Matched
+// by id marker so they can be filtered out of leaderboards and the admin views.
+const TEST_ID_RE = /(^|_)(smoke|verify|audit|e2e|qa|bench|test)(_|$)|^guest_(pve|beta|test|qa|e2e)_/i;
+function isTestAccount(userId) {
+  return TEST_ID_RE.test(String(userId || ''));
+}
+
 function isValidGuestUserId(userId) {
   return GUEST_ID_PATTERN.test(String(userId || ''));
 }
@@ -82,6 +89,7 @@ function verifyGuestInitAccess(user, provided, { deviceId } = {}) {
 module.exports = {
   isGuestUserId,
   isValidGuestUserId,
+  isTestAccount,
   makeGuestSecret,
   ensureGuestSecret,
   verifyGuestSecret,
