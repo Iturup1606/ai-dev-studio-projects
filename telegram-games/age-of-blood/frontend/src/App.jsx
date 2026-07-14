@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { getUserId, setCanonicalUserId, setGuestSecret, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from './platform';
 import { buildInitPayload } from './app/buildInitPayload';
 import { useI18n, LOCALES } from './i18n';
-import { api, setSessionToken, setApiInitHandler } from './utils/api.js';
+import { api, setSessionToken, getSessionToken, setApiInitHandler } from './utils/api.js';
+import AuthGate from './components/AuthGate';
 import { computeProgressGoals } from './utils/progressGoals';
 import { trackGameEvent } from './utils/gameAnalytics';
 import {
@@ -179,7 +180,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.1.6';
+const APP_VERSION = '1.1.7';
 
 function TabLoadingFallback() {
   return <div className="tab-content"><p className="empty-text">Загрузка…</p></div>;
@@ -3748,6 +3749,7 @@ function GameApp() {
       <Suspense fallback={<TabLoadingFallback />}>
       <LazyProfileTab
         userId={userId}
+        user={user}
         lordNick={lordNick}
         lordLevel={lord.level}
         lord={lord}
@@ -3892,6 +3894,14 @@ function GameApp() {
     content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
   }
 
+  // The standalone home-style TopPanel (lord strip + hub ResourceBar) used to
+  // render on every sub-page, stacking on top of each tab's own header
+  // (TabTitleRow / TabBackBar) and cluttering the view. The home hub already
+  // renders its own header + resource bar internally via CastleHubScreen, so
+  // this panel is not wanted on sub-pages. Flip to true to restore the old
+  // behaviour of showing it on non-home tabs.
+  const SHOW_SUBPAGE_TOP_PANEL = false;
+
   return (
     <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
       <div
@@ -3968,7 +3978,7 @@ function GameApp() {
         />
       )}
 
-      {activeTab !== 'home' && displayResources && !inBattle && !(activeTab === 'castle' && castleSubView === 'altar') && (
+      {SHOW_SUBPAGE_TOP_PANEL && activeTab !== 'home' && displayResources && !inBattle && !(activeTab === 'castle' && castleSubView === 'altar') && (
         <TopPanel
           resources={displayResources}
           income={user.income}
@@ -4027,8 +4037,28 @@ function GameApp() {
   );
 }
 
+function AuthGatedApp() {
+  // A stored session token means the player already registered/logged in — skip the gate.
+  const [authed, setAuthed] = useState(() => !!getSessionToken());
+
+  if (!authed) {
+    return (
+      <AuthGate
+        onAuthed={(data) => {
+          // AuthGate already persisted the session token + canonical id; mount the game.
+          if (data?.sessionToken) setSessionToken(data.sessionToken);
+          if (data?.userId) setCanonicalUserId(data.userId);
+          setAuthed(true);
+        }}
+      />
+    );
+  }
+
+  return <GameApp />;
+}
+
 function App() {
-  return ADMIN_ECONOMY_PAGE ? <AdminEconomyPanel /> : <GameApp />;
+  return ADMIN_ECONOMY_PAGE ? <AdminEconomyPanel /> : <AuthGatedApp />;
 }
 
 export default App;

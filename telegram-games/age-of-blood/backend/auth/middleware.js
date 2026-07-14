@@ -14,6 +14,8 @@ const PUBLIC_API_PATHS = new Set([
   '/api/health',
   '/health',
   '/api/init',
+  '/api/auth/register',
+  '/api/auth/login',
   '/api/game-config',
   '/api/solana/config',
   '/api/solana/health',
@@ -23,7 +25,10 @@ const PUBLIC_API_PATHS = new Set([
   '/api/leaderboard',
   '/api/leaderboard/floors',
   '/api/leaderboard/guilds',
+  '/api/leaderboard/wins',
+  '/api/leaderboard/aphrodites',
   '/api/pvp/leaderboard',
+  '/api/rewards/beta',
   '/api/preregister',
 ]);
 

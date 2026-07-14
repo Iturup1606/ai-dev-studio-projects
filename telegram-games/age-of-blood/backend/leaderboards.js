@@ -66,6 +66,38 @@ function buildFloorLeaderboard(users, limit = 50) {
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }
 
+function buildWinsLeaderboard(users, limit = 50) {
+  const { displayLordName } = require('./lord-name');
+  return Object.values(users)
+    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
+    .sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.pveTier || 0) - (a.pveTier || 0))
+    .slice(0, limit)
+    .map((u, i) => ({
+      id: u.id,
+      firstName: displayLordName(u),
+      lordAvatarTemplateId: effectiveLordAvatarId(u),
+      wins: u.wins || 0,
+      gender: u.gender || 'male',
+      rank: i + 1,
+    }));
+}
+
+function buildAphroditesLeaderboard(users, limit = 50) {
+  const { displayLordName } = require('./lord-name');
+  return Object.values(users)
+    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id) && u.gender === 'female')
+    .sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.pveTier || 0) - (a.pveTier || 0))
+    .slice(0, limit)
+    .map((u, i) => ({
+      id: u.id,
+      firstName: displayLordName(u),
+      lordAvatarTemplateId: effectiveLordAvatarId(u),
+      wins: u.wins || 0,
+      gender: u.gender || 'male',
+      rank: i + 1,
+    }));
+}
+
 function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
   return Object.values(guilds || {})
     .map((g) => {
@@ -96,6 +128,8 @@ module.exports = {
   effectiveLordAvatarId,
   buildPowerLeaderboard,
   buildFloorLeaderboard,
+  buildWinsLeaderboard,
+  buildAphroditesLeaderboard,
   buildGuildLeaderboard,
   mapStagesCleared,
 };

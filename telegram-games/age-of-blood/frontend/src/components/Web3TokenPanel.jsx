@@ -3,12 +3,14 @@ import { api } from '../utils/api';
 import { shortenAddress, explorerTxUrl, explorerAddressUrl, isTelegramWebView, openInExternalBrowser } from '../utils/solanaWallet';
 import { useSolanaWallet } from '../hooks/useSolanaWallet';
 import { HelpButton, InfoTip } from './InfoTooltip';
+import { useI18n } from '../i18n';
 import './Web3TokenPanel.css';
 
 /**
  * Web3 / SPL-token block in player profile.
  */
 export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded = false }) {
+  const { t } = useI18n();
   const {
     config,
     health,
@@ -47,7 +49,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   if (loading) {
     return (
       <section className="web3-panel web3-panel--loading">
-        <p className="web3-panel__hint">Загрузка Web3…</p>
+        <p className="web3-panel__hint">{t('web3.loading')}</p>
       </section>
     );
   }
@@ -59,17 +61,16 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       <section className="web3-panel">
         <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
         <p className="web3-panel__hint">
-          Web3-функция BLOOD временно недоступна (Solana Mainnet ещё не настроен на сервере).
+          {t('web3.unavailable')}
         </p>
         {reason && (
           <p className="web3-panel__warn">
-            Причина: <code>{reason}</code>
+            {t('web3.reasonLabel')} <code>{reason}</code>
           </p>
         )}
         {hint && <p className="web3-panel__hint">{hint}</p>}
         <p className="web3-panel__hint web3-panel__hint--setup">
-          Локально: скопируйте <code>.env.example</code> в <code>backend/.env</code>,
-          задайте <code>SOLANA_TOKEN_MINT</code> и перезапустите backend.
+          {t('web3.setupHintA')} <code>.env.example</code> {t('web3.setupHintB')} <code>backend/.env</code>{t('web3.setupHintC')} <code>SOLANA_TOKEN_MINT</code> {t('web3.setupHintD')}
         </p>
       </section>
     );
@@ -83,15 +84,14 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       <section className="web3-panel">
         <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
         <p className="web3-panel__hint">
-          Mint настроен, но Solana runtime на сервере не загрузился.
+          {t('web3.mintNoRuntime')}
         </p>
         <p className="web3-panel__warn">
-          Причина: <code>{availability?.reason || 'solana_runtime_unavailable'}</code>
+          {t('web3.reasonLabel')} <code>{availability?.reason || 'solana_runtime_unavailable'}</code>
         </p>
         {availability?.hint && <p className="web3-panel__hint">{availability.hint}</p>}
         <p className="web3-panel__hint web3-panel__hint--setup">
-          Проверьте backend-зависимости (<code>@solana/web3.js</code>, <code>@solana/spl-token</code>)
-          и сделайте redeploy.
+          {t('web3.checkDepsA')}<code>@solana/web3.js</code>, <code>@solana/spl-token</code>{t('web3.checkDepsB')}
         </p>
       </section>
     );
@@ -99,7 +99,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
 
   const network = config.network || 'mainnet-beta';
   const isMainnet = config.isMainnet ?? (network === 'mainnet-beta');
-  const mintDisplay = config.tokenMint || '—';
+  const mintFull = config.tokenMint || '—';
+  const mintDisplay = config.tokenMint ? shortenAddress(config.tokenMint, 6) : '—';
 
   const rewardsByCategory = (wallet.rewards || []).reduce((acc, r) => {
     const cat = r.category || 'other';
@@ -109,14 +110,14 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   }, {});
 
   const categoryLabels = {
-    season: '🏆 Сезон арены',
-    pvp: '⚔️ PvP',
-    daily: '📅 Ежедневно',
-    pve: '👹 PvE',
-    guild: '🛡️ Гильдия',
-    achievement: '✨ Достижения',
-    leaderboard: '🥇 Рейтинг',
-    other: '🎁 Прочее',
+    season: t('web3.cat.season'),
+    pvp: t('web3.cat.pvp'),
+    daily: t('web3.cat.daily'),
+    pve: t('web3.cat.pve'),
+    guild: t('web3.cat.guild'),
+    achievement: t('web3.cat.achievement'),
+    leaderboard: t('web3.cat.leaderboard'),
+    other: t('web3.cat.other'),
   };
 
   return (
@@ -124,7 +125,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       {!embedded && (
         <div className="web3-panel__title-row">
           <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
-          <HelpButton helpId="web3.token" title="Токен BLOOD" />
+          <HelpButton helpId="web3.token" title={t('web3.tokenTitle')} />
         </div>
       )}
       <p className="web3-panel__sub">
@@ -145,19 +146,19 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         </div>
         <div className="web3-panel__token-row">
           <dt>Mint</dt>
-          <dd className="web3-panel__mint" title={mintDisplay}>{mintDisplay}</dd>
+          <dd className="web3-panel__mint" title={mintFull}>{mintDisplay}</dd>
         </div>
       </dl>
 
       {isMainnet && (
         <p className="web3-panel__mainnet-banner">
-          Mainnet — реальные токены. Проверяйте адрес кошелька перед claim.
+          {t('web3.mainnetBanner')}
         </p>
       )}
 
       {config.productionReady === false && config.enabled && (
         <p className="web3-panel__warn">
-          Production не готов: проверьте treasury и env на сервере.
+          {t('web3.notProdReady')}
         </p>
       )}
 
@@ -167,8 +168,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             <>
               <p className="web3-panel__hint">
                 {isTelegramWebView()
-                  ? 'Phantom недоступен внутри Telegram WebView. Откройте игру во внешнем браузере.'
-                  : 'Установите Phantom/Backpack/Solflare и подключите кошелёк.'}
+                  ? t('web3.telegramWebView')
+                  : t('web3.installWallet')}
               </p>
               {isTelegramWebView() && (
                 <button
@@ -176,7 +177,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                   className="web3-panel__btn web3-panel__btn--primary"
                   onClick={() => openInExternalBrowser(window.location.href)}
                 >
-                  Открыть во внешнем браузере
+                  {t('web3.openExternal')}
                 </button>
               )}
             </>
@@ -191,7 +192,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                   disabled={busy}
                   onClick={() => handleConnect(p.id)}
                 >
-                  Подключить {p.label}
+                  {t('web3.connect', { label: p.label })}
                 </button>
               ))
           )}
@@ -199,16 +200,16 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       ) : (
         <div className="web3-panel__connected">
           <div className="web3-panel__balance-card">
-            <span className="web3-panel__balance-label">Баланс {symbol}</span>
+            <span className="web3-panel__balance-label">{t('web3.balance', { symbol })}</span>
             <span className="web3-panel__balance-val">{wallet.tokenBalanceCached ?? '0'}</span>
             <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={refreshBalance}>
-              ↻ Обновить
+              {t('web3.refresh')}
             </button>
           </div>
           <div className="web3-panel__wallet-row">
             <span className="web3-panel__wallet-label">
-              Кошелёк
-              <InfoTip helpId="web3.wallet" title="Кошелёк" />
+              {t('web3.walletLabel')}
+              <InfoTip helpId="web3.wallet" title={t('web3.walletTitle')} />
             </span>
             <a
               className="web3-panel__wallet-addr"
@@ -220,8 +221,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
             </a>
           </div>
           <p className="web3-panel__cap">
-            Лимит на сегодня: {wallet.dailyClaimedTotal ?? 0} / {wallet.dailyClaimCap ?? 200} {symbol}
-            <InfoTip helpId="web3.claim_cap" title="Лимит выплат" />
+            {t('web3.dailyCap', { used: wallet.dailyClaimedTotal ?? 0, cap: wallet.dailyClaimCap ?? 200, symbol })}
+            <InfoTip helpId="web3.claim_cap" title={t('web3.capTitle')} />
           </p>
           <div className="web3-panel__wallet-btns">
             <button
@@ -230,10 +231,10 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
               disabled={busy}
               onClick={handleDailyClaim}
             >
-              Claim {symbol}
+              {t('web3.claim', { symbol })}
             </button>
             <button type="button" className="web3-panel__btn web3-panel__btn--ghost" disabled={busy} onClick={handleDisconnect}>
-              Отвязать
+              {t('web3.disconnect')}
             </button>
           </div>
         </div>
@@ -248,8 +249,8 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
       {connected && (wallet.rewards || []).length > 0 && (
         <div className="web3-panel__rewards">
           <h4 className="web3-panel__rewards-title">
-            Награды токеном
-            <InfoTip helpId="web3.rewards" title="Награды токеном" />
+            {t('web3.rewardsTitle')}
+            <InfoTip helpId="web3.rewards" title={t('web3.rewardsTitle')} />
           </h4>
           {Object.entries(rewardsByCategory).map(([cat, items]) => (
             <div key={cat} className="web3-panel__reward-group">
@@ -272,7 +273,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
                         disabled={busy || !r.claimable}
                         onClick={() => handleClaim(r.id, r.claimContext || {})}
                       >
-                        {(r.once || r.perSeason) && r.claimedCount > 0 ? 'Получено' : 'Claim'}
+                        {(r.once || r.perSeason) && r.claimedCount > 0 ? t('common.claimed') : t('web3.claimShort')}
                       </button>
                     </div>
                   </li>
@@ -288,13 +289,13 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
         className="web3-panel__btn web3-panel__btn--ghost web3-panel__history-toggle"
         onClick={() => setShowHistory((v) => !v)}
       >
-        {showHistory ? 'Скрыть историю' : 'История наград и транзакций'}
+        {showHistory ? t('web3.hideHistory') : t('web3.history')}
       </button>
 
       {showHistory && history && (
         <div className="web3-panel__history">
           {(history.rewardHistory || []).length === 0 ? (
-            <p className="web3-panel__hint">Пока нет начислений</p>
+            <p className="web3-panel__hint">{t('web3.noHistory')}</p>
           ) : (
             <ul>
               {history.rewardHistory.map((h) => (
@@ -312,7 +313,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
 
       {!config.payoutsEnabled && connected && (
         <p className="web3-panel__warn">
-          Выплаты отключены: на сервере не задан treasury wallet.
+          {t('web3.payoutsOff')}
         </p>
       )}
 

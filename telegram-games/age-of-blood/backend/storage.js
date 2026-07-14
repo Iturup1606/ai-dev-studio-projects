@@ -9,6 +9,7 @@ const GAME_DATA_KEY = 'age-of-blood:game-data';
 const USER_KEY_PREFIX = 'aob:user:';
 const USER_INDEX_KEY = 'aob:user:index';
 const USER_LOCK_PREFIX = 'aob:lock:user:';
+const USERNAME_INDEX_PREFIX = 'aob:username:';
 const GUILDS_KEY = 'aob:guilds';
 const SECURITY_KEY = 'aob:security';
 const HEALTH_PING_KEY = 'age-of-blood:health-ping';
@@ -425,7 +426,10 @@ async function loadAllUsersForStartup() {
 // local file mode falls back to an in-process counter seeded above the current
 // player count. The guest_ prefix is kept (guest-auth/secret logic depends on it).
 const PLAYER_SEQ_KEY = 'aob:player:seq';
-const PLAYER_SEQ_BASE = 100000;
+// Base is 8 digits so minted ids (guest_10000001, …) have >=8 chars after the
+// `guest_` prefix and pass isValidGuestUserId's /^guest_[...]{8,80}$/ check —
+// otherwise /api/init would 400 the returning player and the game wouldn't load.
+const PLAYER_SEQ_BASE = 10000000;
 let localPlayerSeq = null;
 async function mintPlayerId(existingCount = 0) {
   if (useKv) {
@@ -441,9 +445,31 @@ async function mintPlayerId(existingCount = 0) {
   return `guest_${localPlayerSeq}`;
 }
 
+// ── Username → userId index (case-insensitive; caller passes the lowercased name). ──
+async function setUsernameIndex(lower, userId) {
+  if (!useKv || !lower || !userId) return { ok: false, mode: 'skip' };
+  const redis = getRedis();
+  await redis.set(`${USERNAME_INDEX_PREFIX}${lower}`, String(userId));
+  return { ok: true, mode: 'kv' };
+}
+
+async function getUserIdByUsername(lower) {
+  if (!useKv || !lower) return null;
+  try {
+    const redis = getRedis();
+    const id = await redis.get(`${USERNAME_INDEX_PREFIX}${lower}`);
+    return id != null ? String(id) : null;
+  } catch (e) {
+    console.error('⚠️  getUserIdByUsername:', e.message);
+    return null;
+  }
+}
+
 module.exports = {
   loadGameData,
   saveGameData,
+  setUsernameIndex,
+  getUserIdByUsername,
   loadUser,
   loadAllUsers,
   mintPlayerId,

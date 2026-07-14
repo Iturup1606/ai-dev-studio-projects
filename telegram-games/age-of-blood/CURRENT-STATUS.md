@@ -1,8 +1,17 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-13 (Real Shop treasury исправлен + 11111/4444 перенос)_
+_Last updated: 2026-07-13 (Admin API key настроен + Real Shop treasury + 11111/4444 перенос)_
 
 ## ✅ Что уже выполнено
+
+### 6. Admin API key — анти-чит админка включена — ГОТОВО
+- В коде `ADMIN_KEY = process.env.ADMIN_API_KEY` (backend/anti-cheat/index.js:21).
+  Без ключа все `/api/admin/*` отдавали 503 «Admin API disabled».
+- Сгенерирован криптостойкий ключ (32 байта hex) и добавлен в `backend/.env`
+  → `ADMIN_API_KEY=...` (секрет НЕ в git, `.env` в `.gitignore`).
+- Админка авторизуется заголовком `x-admin-key` (сравнение timing-safe).
+- ⚠️ Для прода добавить ту же переменную `ADMIN_API_KEY` в Vercel → Env Variables.
+  После изменения `.env` нужен перезапуск backend (читается только при старте).
 
 ### 5. Real Shop treasury — исправлен верный on-curve адрес — ГОТОВО
 - Прод-адрес был строчный `4Xqq...kg2A` — **off-curve** (битый, платежи безвозвратны).

@@ -167,7 +167,9 @@ const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
-const { authMiddleware, createAuthFromInit, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
+const { authMiddleware, createAuthFromInit, resolveAuthUserId, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
+const { registerAccountRoutes } = require('./auth/accounts');
+const { publicBetaRewards } = require('./beta-rewards');
 const { ensureGuestSecret, verifyGuestInitAccess, isValidGuestUserId } = require('./guest-auth');
 const { initMonitoring, monitoringMiddleware, registerAnalyticsRoutes } = require('./monitoring');
 const { startReturningCampaign, publicReturningCampaign } = require('./returning-quests');
@@ -1063,6 +1065,7 @@ async function preloadUserMiddleware(req, res, next) {
   const path = req.path || req.url?.split('?')[0] || '';
   if (!path.startsWith('/api/')) return next();
   if (path === '/api/health' || path === '/health') return next();
+  if (path === '/api/auth/register' || path === '/api/auth/login') return next();
   if (path.startsWith('/api/solana/config') || path.startsWith('/api/solana/health')) return next();
   if (path === '/api/mainnet/readiness') return next();
   if (path === '/api/equipment/catalog') return next();
@@ -1687,6 +1690,20 @@ registerRealShopRoutes(app, {
 });
 registerAnalyticsRoutes(app, { adminAuth });
 
+registerAccountRoutes(app, {
+  users,
+  ensureUser,
+  ensureStarterHeroes: (u) => ensureStarterHeroes(u, starterHeroDeps()),
+  publicState,
+  signSession,
+  saveDataToDisk,
+  storage,
+  ac,
+});
+
+// Public beta reward structure (leaderboard rank prizes + special rewards).
+app.get('/api/rewards/beta', (_req, res) => res.json(publicBetaRewards()));
+
 registerQuestRoutes(app, {
   users,
   ac,
@@ -1878,6 +1895,7 @@ function publicState(user, { lite = false } = {}) {
     activeSquad: user.activeSquad || [null, null, null],
     firstLogin: user.firstLogin,
     guildId: user.guildId || null,
+    gender: user.gender || 'male',
     // ── новое ──
     wins: user.wins || 0,
     losses: user.losses || 0,
@@ -1952,6 +1970,10 @@ function publicState(user, { lite = false } = {}) {
     founderBadge: !!user.founderBadge,
     battlePass: user.battlePass || {},
     craftBuffs: publicCraftBuffs(user),
+    username: user.username || null,
+    email: user.email || null,
+    registered: !!user.registered,
+    avatarImage: user.avatarImage || null,
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
   };
 }
@@ -2049,7 +2071,17 @@ app.post('/api/init', async (req, res) => {
   }
   const isNewUser = !user;
 
-  if (!isNewUser && isGuestUserId(userId)) {
+  // Registered accounts (username/password) carry a guest_ id but authenticate
+  // via their session token, not the guest device/secret. /api/init is public, so
+  // authMiddleware doesn't bind an id — we verify the session token here directly.
+  // resolveAuthUserId only accepts a VALID session token, so a match proves a real
+  // login (no guest-secret needed, no impersonation possible).
+  if (!isNewUser && isGuestUserId(userId) && user.registered) {
+    const sessionAuth = resolveAuthUserId(req);
+    if (!sessionAuth || sessionAuth.userId !== userId) {
+      return res.status(401).json({ error: 'Войдите в аккаунт', code: 'AUTH_REQUIRED' });
+    }
+  } else if (!isNewUser && isGuestUserId(userId)) {
     const guestCheck = verifyGuestInitAccess(user, req.body.guestSecret || req.headers['x-guest-secret'], {
       deviceId: req.body.deviceId,
     });
@@ -2094,6 +2126,11 @@ app.post('/api/init', async (req, res) => {
   const clientNick = req.body.nick || req.body.firstName;
   if (clientNick) {
     applyLordName(user, clientNick, { force: isPlaceholderLordName(user.firstName) });
+  }
+
+  // Пол выбирается в интро и раньше жил только в localStorage — сохраняем на сервере.
+  if (req.body.gender === 'male' || req.body.gender === 'female') {
+    user.gender = req.body.gender;
   }
 
   if (isGuestUserId(userId)) {
@@ -2450,7 +2487,7 @@ app.post('/api/summon', (req, res) => {
   }
 
   questProgress(user, 'summons', n);
-  saveDataToDisk();
+  saveDataToDisk(user.id);
   res.json({ user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 });
 });
 
@@ -2475,7 +2512,7 @@ app.post('/api/summon/gold', (req, res) => {
   }
 
   questProgress(user, 'summons', n);
-  saveDataToDisk();
+  saveDataToDisk(user.id);
   res.json({ user: publicState(user), pulls, paidWith: 'gold' });
 });
 

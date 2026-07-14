@@ -1,473 +1,260 @@
 /**
- * Единый каталог подсказок игры.
+ * Единый каталог подсказок игры (локализованный).
  * Ключи: category.item (например resources.gold, tabs.arena).
+ *
+ * Текст берётся по активной локали (см. i18n). API совместимо со старым:
+ * getTooltip / getTooltipOrFallback / FALLBACK_LINES / TOOLTIPS.
  */
+import { LANG_STORAGE_KEY } from '../i18n';
 
-export const FALLBACK_LINES = ['Описание скоро появится.'];
+export const FALLBACK_LINES_BY_LOCALE = {
+  ru: ['Описание скоро появится.'],
+  en: ['Description coming soon.'],
+  zh: ['说明即将推出。'],
+};
 
-/** @type {Record<string, { title: string, lines: string[] }>} */
-export const TOOLTIPS = {
-  // —— Ресурсы и валюты ——
-  'resources.gold': {
-    title: 'Золото',
-    lines: [
-      'Золото нужно для прокачки героев, характеристик и базовых улучшений.',
-      'Приносят шахты, победы в боях и ежедневные награды.',
-    ],
-  },
-  'resources.wood': {
-    title: 'Дерево',
-    lines: [
-      'Дерево используется для развития замка, лагеря и инфраструктуры.',
-      'Также нужно для улучшения здоровья героя.',
-    ],
-  },
-  'resources.stone': {
-    title: 'Камень',
-    lines: [
-      'Камень нужен для крепости, защиты, арены и тяжёлых построек.',
-      'Тратится на улучшение защиты героя.',
-    ],
-  },
-  'resources.food': {
-    title: 'Еда',
-    lines: [
-      'Показатель запасов провизии — считается от дерева.',
-      'Нужна для содержания армии и некоторых улучшений.',
-    ],
-  },
-  'resources.iron': {
-    title: 'Руда',
-    lines: [
-      'Руда используется для усиления оружия, брони и боевой мощи.',
-      'Нужна для прокачки атаки и критического урона героя.',
-    ],
-  },
-  'resources.crystals': {
-    title: 'Кристаллы',
-    lines: [
-      'Кристаллы нужны для редких улучшений, навыков и усиления критических характеристик.',
-      'Получаешь за задания, башню, боссов и ежедневный вход.',
-    ],
-  },
-  'resources.summonCards': {
-    title: 'Карты призыва',
-    lines: [
-      'Один билет = один призыв на Алтаре.',
-      'Сначала тратятся карты, потом — алмазы.',
-    ],
-  },
-  'resources.energy': {
-    title: 'Энергия арены',
-    lines: [
-      'Тратится на бои PvP против других игроков.',
-      'Максимум 12 очков. Восстанавливается по 1 каждые 5 минут.',
-    ],
-  },
+const FALLBACK_TITLE = { ru: 'Справка', en: 'Help', zh: '帮助' };
 
-  // —— Аккаунт ——
-  'account.xp': {
-    title: 'Опыт лорда',
-    lines: [
-      'Растёт от побед, заданий и активности.',
-      'Новый уровень открывает бонусы и повышает лимиты.',
-    ],
-  },
-  'account.power': {
-    title: 'Мощь',
-    lines: [
-      'Общая сила твоей армии — герои, прокачка характеристик и снаряжение лорда.',
-      'Учитываются атака, защита, крит, скорость атаки и бонусы экипировки.',
-      'Рейтинг и сундуки за мощь считаются по той же формуле, что и в профиле.',
-    ],
-  },
-  'account.vip': {
-    title: 'VIP',
-    lines: [
-      'Повышается от покупок алмазов в магазине.',
-      'VIP 1 — от 2 000 кристаллов, далее выше уровни требуют больше.',
-      'Даёт постоянные бонусы: доход, урон, скидка в магазине.',
-      'Нажми на блок VIP в профиле — список всех привилегий.',
-    ],
-  },
-
-  // —— Герои ——
-  'hero.rarity.mythic': {
-    title: 'Мифический герой',
-    lines: [
-      'Выше легендарных — алмазная редкость.',
-      'Уникальная мифическая черта и сильнейшие навыки.',
-    ],
-  },
-  'hero.rarity.legendary': {
-    title: 'Легендарный герой',
-    lines: ['Очень высокая редкость.', 'Сильные навыки и высокий потолок роста.'],
-  },
-  'hero.rarity.epic': {
-    title: 'Эпический герой',
-    lines: ['Редкий и мощный боец.', 'Хорошо подходит для основного отряда.'],
-  },
-  'hero.rarity.rare': {
-    title: 'Редкий герой',
-    lines: ['Средняя редкость.', 'Полезен на ранней и средней стадии игры.'],
-  },
-  'hero.rarity.uncommon': {
-    title: 'Необычный герой',
-    lines: ['Выше обычного.', 'Крепкий боец на старте, пока копишь редких героев.'],
-  },
-  'hero.rarity.common': {
-    title: 'Обычный герой',
-    lines: ['Стартовая редкость.', 'Легко прокачать, но слабее эпиков и легенд.'],
-  },
-  'hero.stat.str': {
-    title: 'Сила',
-    lines: ['Увеличивает физический урон в бою.'],
-  },
-  'hero.stat.hp': {
-    title: 'HP',
-    lines: ['Здоровье героя — сколько урона он выдержит до падения.'],
-  },
-  'hero.stat.atk': {
-    title: 'ATK',
-    lines: ['Физическая атака — базовый урон обычными ударами.'],
-  },
-  'hero.stat.def': {
-    title: 'DEF',
-    lines: ['Защита — снижает получаемый урон.'],
-  },
-  'hero.stat.spd': {
-    title: 'SPD',
-    lines: ['Скорость — влияет на порядок ходов в бою.'],
-  },
-  'hero.stat.crit': {
-    title: 'CRIT',
-    lines: ['Шанс критического удара с усиленным уроном.'],
-  },
-  'hero.stat.int': {
-    title: 'Интеллект',
-    lines: ['Усиливает магические атаки и лечение.'],
-  },
-  'hero.stat.sta': {
-    title: 'Выносливость',
-    lines: ['Больше здоровья — герой дольше держится в бою.'],
-  },
-  'hero.stat.agi': {
-    title: 'Ловкость',
-    lines: ['Влияет на скорость и шанс ударить первым.'],
-  },
-  'hero.stat.acc': {
-    title: 'Точность',
-    lines: ['Повышает шанс попасть по врагу и нанести крит.'],
-  },
-  'hero.stars': {
-    title: 'Звёзды героя',
-    lines: [
-      'Повышаются слиянием карт из рюкзака.',
-      'Каждая звезда усиливает статы и навыки.',
-    ],
-  },
-  'hero.cards': {
-    title: 'Карты героев',
-    lines: [
-      'Дубликаты при призыве попадают в рюкзак.',
-      'Собери нужное число карт — подними звезду героя.',
-    ],
-  },
-
-  // —— Экипировка ——
-  'gear.craft': {
-    title: 'Крафт снаряжения',
-    lines: [
-      'Создавай предметы в кузнице за ресурсы.',
-      'Надетые вещи дают бонусы всему отряду.',
-    ],
-  },
-  'gear.legendary': {
-    title: 'Легендарное снаряжение',
-    lines: [
-      'Даёт уникальный боевой эффект — только один такой предмет на героя.',
-      'Примеры: крит. урон, скорость атаки, поглощение урона.',
-    ],
-  },
-  'gear.amulet': {
-    title: 'Амулеты',
-    lines: ['Особые слоты с активными способностями в бою.', 'Вампиризм, шипы, стойкость и пробитие работают в каждом бою отряда.'],
-  },
-
-  'resource.wood': {
-    title: 'Дерево',
-    lines: ['Строительный ресурс замка и территории.', 'Не путать с «Древесиной» (материал для крафта).'],
-  },
-  'resource.wood_mat': {
-    title: 'Древесина (материал)',
-    lines: ['Материал для кузницы — крафт снаряжения.', 'Конвертируется из дерева в кузнице.'],
-  },
-
-  // —— Сундуки ——
-  'chest.wood': {
-    title: 'Деревянный сундук',
-    lines: ['Выпадает за победы на этажах подземелья.', 'Содержит золото и ресурсы.'],
-  },
-  'chest.iron': {
-    title: 'Железный сундук',
-    lines: ['Реже деревянного.', 'Больше наград и шанс на полезные предметы.'],
-  },
-  'chest.gold': {
-    title: 'Золотой сундук',
-    lines: ['Дают боссы и важные победы.', 'Лучшие награды внутри.'],
-  },
-
-  // —— Вкладки ——
-  'tabs.home': {
-    title: 'Главная',
-    lines: [
-      'Центр королевства — быстрый доступ ко всем разделам.',
-      'Сверху видны ресурсы, уровень лорда и текущий отряд.',
-    ],
-  },
-  'tabs.profile': {
-    title: 'Профиль лорда',
-    lines: [
-      'Здесь видны реальные бонусы от зданий замка — они уже работают в бою и экономике.',
-      'Мощь, VIP, снаряжение и Web3-кошелёк — всё в одном месте.',
-    ],
-  },
-  'tabs.castle': {
-    title: 'Замок',
-    lines: [
-      'Нажми на комнату — откроется нужный раздел.',
-      'Улучшай замок, чтобы открывать новые возможности.',
-    ],
-  },
-  'tabs.forge': {
-    title: 'Кузница',
-    lines: [
-      'Крафт снаряжения из ресурсов — бонусы действуют на весь отряд в бою.',
-      'Чем выше уровень кузницы — тем дешевле крафт.',
-      'Легендарные предметы дают уникальный боевой бонус.',
-      'Амулеты — отдельный раздел с особыми способностями.',
-    ],
-  },
-  'tabs.upgrades': {
-    title: 'Улучшения зданий',
-    lines: [
-      'Качай здания замка — каждое даёт постоянный бонус.',
-      'Бонусы сразу влияют на бой, доход и лимиты.',
-    ],
-  },
-  'tabs.display': {
-    title: 'Витрина героев',
-    lines: ['Выставляй лучших героев на показ.', 'Чем выше уровень замка — тем больше слотов.'],
-  },
-  'tabs.institute': {
-    title: 'Институт',
-    lines: [
-      'Исследования дают долгосрочные бонусы всему королевству.',
-      'Некоторые улучшения требуют время — можно ускорить за алмазы.',
-    ],
-  },
-  'tabs.altar': {
-    title: 'Алтарь — призыв',
-    lines: [
-      'Сначала тратятся карты призыва, если их хватит. Иначе — алмазы.',
-      '×10 выгоднее: 900 алмазов вместо 1000 за десять попыток.',
-      'Дубликат героя идёт в рюкзак — слей карты, чтобы поднять звезду.',
-      'Шансы: мифический 0.4% · легендарный/эпический 2.6% · редкий 15% · необычный 27% · обычный 55%.',
-      'Каждые 30 призывов — гарантированный легендарный герой.',
-    ],
-  },
-  'tabs.codex': {
-    title: 'Сборник героев',
-    lines: [
-      'Все герои Эрадона — нажми на карточку, чтобы открыть описание.',
-      'У неполученных героев виден портрет, но прокачать их можно только после призыва.',
-    ],
-  },
-  'tabs.heroes': {
-    title: 'Герои',
-    lines: [
-      'Уровень — за золото, до 50.',
-      'Звёзды — слей карты из рюкзака.',
-      'Экспертиза — дополнительные очки силы поверх уровня.',
-    ],
-  },
-  'tabs.chest': {
-    title: 'Сундуки',
-    lines: [
-      'Сундуки выпадают за победы в Арена → Монстры.',
-      'Первое прохождение этажа гарантирует сундук; боссы дают золотые.',
-      'Содержимое растёт вместе с прогрессом.',
-    ],
-  },
-  'tabs.arena': {
-    title: 'Арена',
-    lines: [
-      'Подземелье — этажи монстров (прогресс: pveTier). Отдельно от Башни.',
-      'PvP — бои с другими игроками. Нужна энергия арены (до 12, +1 каждые 5 мин).',
-      'Собери отряд из трёх героев перед боем.',
-    ],
-  },
-  'tabs.tower': {
-    title: 'Башня',
-    lines: [
-      'Бесконечная Башня — свой прогресс (towerFloor), не путать с Подземельем.',
-      'Новый этаж даёт алмазы. Боссы на каждом 10-м — больше наград.',
-    ],
-  },
-  'tabs.map': {
-    title: 'Карта мира',
-    lines: [
-      'Три мира по 10 этажей, босс на 10-м этаже каждого.',
-      'Победа над боссом даёт осколки героя — собери все и получи его бесплатно.',
-    ],
-  },
-  'tabs.territory': {
-    title: 'Территория',
-    lines: [
-      'Захвати участок победой над стражем — он даёт ресурс каждый час (до 8 ч в буфере).',
-      'Автосбор с Замка 2 ур.: часть добычи идёт в ресурсы пассивно (видно в панели сверху).',
-      'Ручной сбор даёт +15% бонус. «Собрать всё» — со всех участков сразу.',
-      'Расширяй зону за золото (до 6 на тип). «Раскопки» в Институте усиливают доход.',
-    ],
-  },
-  'tabs.shop': {
-    title: 'Магазин',
-    lines: [
-      'Покупка алмазов повышает VIP — постоянный бонус, не разовый.',
-      'Колесо фортуны: 1 бесплатный спин раз в 20 часов.',
-    ],
-  },
-  'tabs.rating': {
-    title: 'Рейтинг',
-    lines: [
-      'Зал славы — четыре таблицы: мощь героев, этажи, PvP и гильдии.',
-      'Топ-3 на пьедестале, остальные — в списке ниже.',
-      'Мощь считается из статов героев и снаряжения.',
-    ],
-  },
-  'tabs.guild': {
-    title: 'Гильдии / Альянс',
-    lines: [
-      'Общий босс гильдии — один пул здоровья на всех.',
-      'Награда получают все участники после победы.',
-    ],
-  },
-  'tabs.events': {
-    title: 'Ежедневные задания',
-    lines: [
-      'Список обновляется каждый день.',
-      'Выполняй условия и нажимай «Забрать» — получишь золото и алмазы.',
-    ],
-  },
-  'tabs.mail': {
-    title: 'Почта',
-    lines: [
-      'Системные сообщения и награды от событий.',
-      'Проверяй почту после крупных обновлений и акций.',
-    ],
-  },
-
-  // —— Действия ——
-  'actions.claim': {
-    title: 'Забрать награду',
-    lines: ['Нажми, чтобы получить награду на счёт.', 'Награда не пропадёт, пока ты её не заберёшь.'],
-  },
-  'actions.daily_login': {
-    title: 'Ежедневный вход',
-    lines: [
-      'Заходи каждый день подряд — награда растёт всю неделю.',
-      'Забрать можно со 2-го дня стрика.',
-    ],
-  },
-  'actions.expedition': {
-    title: 'Поход героев',
-    lines: [
-      '4 часа — герои возвращаются с золотом, железом и пылью.',
-      'Шанс принести карту призыва. Бонус от исследования «Экспедиции» в Институте.',
-    ],
-  },
-  'actions.pvp': {
-    title: 'PvP Арена',
-    lines: [
-      'Сразись с отрядом другого игрока.',
-      'Победа даёт рейтинг и сезонные очки. Нужна энергия арены.',
-    ],
-  },
-  'actions.boss': {
-    title: 'Босс',
-    lines: [
-      'Сильный враг с особыми навыками.',
-      'Победа даёт лучшие награды: сундуки, алмазы или осколки героя.',
-    ],
-  },
-  'actions.upgrade': {
-    title: 'Улучшение',
-    lines: ['Тратит ресурсы и иногда время.', 'После улучшения бонус действует постоянно.'],
-  },
-  'actions.summon': {
-    title: 'Призыв героя',
-    lines: ['Случайный герой из свитка Алтаря.', 'Дубликат превращается в карту для звёзд.'],
-  },
-
-  // —— Web3 ——
-  'web3.token': {
-    title: 'Токен BLOOD',
-    lines: [
-      'Игровой токен на блокчейне Solana.',
-      'Сейчас Web3 работает в тестовом режиме — награды привязаны к игровым событиям.',
-      'Подключи кошелёк Phantom, чтобы получать токены.',
-    ],
-  },
-  'web3.wallet': {
-    title: 'Кошелёк',
-    lines: [
-      'Подключение через Phantom или совместимый кошелёк.',
-      'Адрес нужен только для получения токенов — прогресс хранится на сервере.',
-    ],
-  },
-  'web3.claim_cap': {
-    title: 'Лимит выплат',
-    lines: [
-      'Сколько токенов можно получить на кошелёк за сутки.',
-      'Лимит сбрасывается в полночь по UTC.',
-    ],
-  },
-  'web3.rewards': {
-    title: 'Награды токеном',
-    lines: [
-      'Список начислений за PvP, сезон, задания и достижения.',
-      'Кнопка Claim отправляет токены на подключённый кошелёк.',
-    ],
-  },
-  'hero.class_synergy': {
-    title: 'Синергия класса',
-    lines: [
-      'Каждый класс сильнее в паре с определёнными союзниками.',
-      'Собери отряд с подходящими классами для бонуса в бою.',
-    ],
-  },
-
-  // —— Прогресс на главной ——
-  'goals.panel': {
-    title: 'Что делать дальше',
-    lines: [
-      'Подсказка следующего шага в игре.',
-      'Нажми на карточку — перейдёшь в нужный раздел.',
-    ],
-  },
-  'progress.pve': {
-    title: 'Подземелье',
-    lines: ['Пройденный этаж режима «Подземелье» на Арене (отдельно от Башни).'],
-  },
-  'progress.tower': {
-    title: 'Башня',
-    lines: ['Высший этаж бесконечной Башни (отдельно от Подземелья).'],
-  },
-  'progress.quests': {
-    title: 'Ежедневные задания',
-    lines: ['Сколько заданий выполнено сегодня. Зелёная метка — есть награда к получению.'],
+/** @type {Record<string, Record<string, { title: string, lines: string[] }>>} */
+const TOOLTIPS_BY_LOCALE = {
+  ru: {
+    'resources.gold': { title: 'Золото', lines: ['Золото нужно для прокачки героев, характеристик и базовых улучшений.', 'Приносят шахты, победы в боях и ежедневные награды.'] },
+    'resources.wood': { title: 'Дерево', lines: ['Дерево используется для развития замка, лагеря и инфраструктуры.', 'Также нужно для улучшения здоровья героя.'] },
+    'resources.stone': { title: 'Камень', lines: ['Камень нужен для крепости, защиты, арены и тяжёлых построек.', 'Тратится на улучшение защиты героя.'] },
+    'resources.food': { title: 'Еда', lines: ['Показатель запасов провизии — считается от дерева.', 'Нужна для содержания армии и некоторых улучшений.'] },
+    'resources.iron': { title: 'Руда', lines: ['Руда используется для усиления оружия, брони и боевой мощи.', 'Нужна для прокачки атаки и критического урона героя.'] },
+    'resources.crystals': { title: 'Кристаллы', lines: ['Кристаллы нужны для редких улучшений, навыков и усиления критических характеристик.', 'Получаешь за задания, башню, боссов и ежедневный вход.'] },
+    'resources.summonCards': { title: 'Карты призыва', lines: ['Один билет = один призыв на Алтаре.', 'Сначала тратятся карты, потом — алмазы.'] },
+    'resources.energy': { title: 'Энергия арены', lines: ['Тратится на бои PvP против других игроков.', 'Максимум 12 очков. Восстанавливается по 1 каждые 5 минут.'] },
+    'account.xp': { title: 'Опыт лорда', lines: ['Растёт от побед, заданий и активности.', 'Новый уровень открывает бонусы и повышает лимиты.'] },
+    'account.power': { title: 'Мощь', lines: ['Общая сила твоей армии — герои, прокачка характеристик и снаряжение лорда.', 'Учитываются атака, защита, крит, скорость атаки и бонусы экипировки.', 'Рейтинг и сундуки за мощь считаются по той же формуле, что и в профиле.'] },
+    'account.vip': { title: 'VIP', lines: ['Повышается от покупок алмазов в магазине.', 'VIP 1 — от 2 000 кристаллов, далее выше уровни требуют больше.', 'Даёт постоянные бонусы: доход, урон, скидка в магазине.', 'Нажми на блок VIP в профиле — список всех привилегий.'] },
+    'hero.rarity.mythic': { title: 'Мифический герой', lines: ['Выше легендарных — алмазная редкость.', 'Уникальная мифическая черта и сильнейшие навыки.'] },
+    'hero.rarity.legendary': { title: 'Легендарный герой', lines: ['Очень высокая редкость.', 'Сильные навыки и высокий потолок роста.'] },
+    'hero.rarity.epic': { title: 'Эпический герой', lines: ['Редкий и мощный боец.', 'Хорошо подходит для основного отряда.'] },
+    'hero.rarity.rare': { title: 'Редкий герой', lines: ['Средняя редкость.', 'Полезен на ранней и средней стадии игры.'] },
+    'hero.rarity.uncommon': { title: 'Необычный герой', lines: ['Выше обычного.', 'Крепкий боец на старте, пока копишь редких героев.'] },
+    'hero.rarity.common': { title: 'Обычный герой', lines: ['Стартовая редкость.', 'Легко прокачать, но слабее эпиков и легенд.'] },
+    'hero.stat.str': { title: 'Сила', lines: ['Увеличивает физический урон в бою.'] },
+    'hero.stat.hp': { title: 'HP', lines: ['Здоровье героя — сколько урона он выдержит до падения.'] },
+    'hero.stat.atk': { title: 'ATK', lines: ['Физическая атака — базовый урон обычными ударами.'] },
+    'hero.stat.def': { title: 'DEF', lines: ['Защита — снижает получаемый урон.'] },
+    'hero.stat.spd': { title: 'SPD', lines: ['Скорость — влияет на порядок ходов в бою.'] },
+    'hero.stat.crit': { title: 'CRIT', lines: ['Шанс критического удара с усиленным уроном.'] },
+    'hero.stat.int': { title: 'Интеллект', lines: ['Усиливает магические атаки и лечение.'] },
+    'hero.stat.sta': { title: 'Выносливость', lines: ['Больше здоровья — герой дольше держится в бою.'] },
+    'hero.stat.agi': { title: 'Ловкость', lines: ['Влияет на скорость и шанс ударить первым.'] },
+    'hero.stat.acc': { title: 'Точность', lines: ['Повышает шанс попасть по врагу и нанести крит.'] },
+    'hero.stars': { title: 'Звёзды героя', lines: ['Повышаются слиянием карт из рюкзака.', 'Каждая звезда усиливает статы и навыки.'] },
+    'hero.cards': { title: 'Карты героев', lines: ['Дубликаты при призыве попадают в рюкзак.', 'Собери нужное число карт — подними звезду героя.'] },
+    'gear.craft': { title: 'Крафт снаряжения', lines: ['Создавай предметы в кузнице за ресурсы.', 'Надетые вещи дают бонусы всему отряду.'] },
+    'gear.legendary': { title: 'Легендарное снаряжение', lines: ['Даёт уникальный боевой эффект — только один такой предмет на героя.', 'Примеры: крит. урон, скорость атаки, поглощение урона.'] },
+    'gear.amulet': { title: 'Амулеты', lines: ['Особые слоты с активными способностями в бою.', 'Вампиризм, шипы, стойкость и пробитие работают в каждом бою отряда.'] },
+    'resource.wood': { title: 'Дерево', lines: ['Строительный ресурс замка и территории.', 'Не путать с «Древесиной» (материал для крафта).'] },
+    'resource.wood_mat': { title: 'Древесина (материал)', lines: ['Материал для кузницы — крафт снаряжения.', 'Конвертируется из дерева в кузнице.'] },
+    'chest.wood': { title: 'Деревянный сундук', lines: ['Выпадает за победы на этажах подземелья.', 'Содержит золото и ресурсы.'] },
+    'chest.iron': { title: 'Железный сундук', lines: ['Реже деревянного.', 'Больше наград и шанс на полезные предметы.'] },
+    'chest.gold': { title: 'Золотой сундук', lines: ['Дают боссы и важные победы.', 'Лучшие награды внутри.'] },
+    'tabs.home': { title: 'Главная', lines: ['Центр королевства — быстрый доступ ко всем разделам.', 'Сверху видны ресурсы, уровень лорда и текущий отряд.'] },
+    'tabs.profile': { title: 'Профиль лорда', lines: ['Здесь видны реальные бонусы от зданий замка — они уже работают в бою и экономике.', 'Мощь, VIP, снаряжение и Web3-кошелёк — всё в одном месте.'] },
+    'tabs.castle': { title: 'Замок', lines: ['Нажми на комнату — откроется нужный раздел.', 'Улучшай замок, чтобы открывать новые возможности.'] },
+    'tabs.forge': { title: 'Кузница', lines: ['Крафт снаряжения из ресурсов — бонусы действуют на весь отряд в бою.', 'Чем выше уровень кузницы — тем дешевле крафт.', 'Легендарные предметы дают уникальный боевой бонус.', 'Амулеты — отдельный раздел с особыми способностями.'] },
+    'tabs.upgrades': { title: 'Улучшения зданий', lines: ['Качай здания замка — каждое даёт постоянный бонус.', 'Бонусы сразу влияют на бой, доход и лимиты.'] },
+    'tabs.display': { title: 'Витрина героев', lines: ['Выставляй лучших героев на показ.', 'Чем выше уровень замка — тем больше слотов.'] },
+    'tabs.institute': { title: 'Институт', lines: ['Исследования дают долгосрочные бонусы всему королевству.', 'Некоторые улучшения требуют время — можно ускорить за алмазы.'] },
+    'tabs.altar': { title: 'Алтарь — призыв', lines: ['Сначала тратятся карты призыва, если их хватит. Иначе — алмазы.', '×10 выгоднее: 900 алмазов вместо 1000 за десять попыток.', 'Дубликат героя идёт в рюкзак — слей карты, чтобы поднять звезду.', 'Шансы: мифический 0.4% · легендарный/эпический 2.6% · редкий 15% · необычный 27% · обычный 55%.', 'Каждые 30 призывов — гарантированный легендарный герой.'] },
+    'tabs.codex': { title: 'Сборник героев', lines: ['Все герои Эрадона — нажми на карточку, чтобы открыть описание.', 'У неполученных героев виден портрет, но прокачать их можно только после призыва.'] },
+    'tabs.heroes': { title: 'Герои', lines: ['Уровень — за золото, до 50.', 'Звёзды — слей карты из рюкзака.', 'Экспертиза — дополнительные очки силы поверх уровня.'] },
+    'tabs.chest': { title: 'Сундуки', lines: ['Сундуки выпадают за победы в Арена → Монстры.', 'Первое прохождение этажа гарантирует сундук; боссы дают золотые.', 'Содержимое растёт вместе с прогрессом.'] },
+    'tabs.arena': { title: 'Арена', lines: ['Подземелье — этажи монстров (прогресс: pveTier). Отдельно от Башни.', 'PvP — бои с другими игроками. Нужна энергия арены (до 12, +1 каждые 5 мин).', 'Собери отряд из трёх героев перед боем.'] },
+    'tabs.tower': { title: 'Башня', lines: ['Бесконечная Башня — свой прогресс (towerFloor), не путать с Подземельем.', 'Новый этаж даёт алмазы. Боссы на каждом 10-м — больше наград.'] },
+    'tabs.map': { title: 'Карта мира', lines: ['Три мира по 10 этажей, босс на 10-м этаже каждого.', 'Победа над боссом даёт осколки героя — собери все и получи его бесплатно.'] },
+    'tabs.territory': { title: 'Территория', lines: ['Захвати участок победой над стражем — он даёт ресурс каждый час (до 8 ч в буфере).', 'Автосбор с Замка 2 ур.: часть добычи идёт в ресурсы пассивно (видно в панели сверху).', 'Ручной сбор даёт +15% бонус. «Собрать всё» — со всех участков сразу.', 'Расширяй зону за золото (до 6 на тип). «Раскопки» в Институте усиливают доход.'] },
+    'tabs.shop': { title: 'Магазин', lines: ['Покупка алмазов повышает VIP — постоянный бонус, не разовый.', 'Колесо фортуны: 1 бесплатный спин раз в 20 часов.'] },
+    'tabs.rating': { title: 'Рейтинг', lines: ['Зал славы — четыре таблицы: мощь героев, этажи, PvP и гильдии.', 'Топ-3 на пьедестале, остальные — в списке ниже.', 'Мощь считается из статов героев и снаряжения.'] },
+    'tabs.guild': { title: 'Гильдии / Альянс', lines: ['Общий босс гильдии — один пул здоровья на всех.', 'Награда получают все участники после победы.'] },
+    'tabs.events': { title: 'Ежедневные задания', lines: ['Список обновляется каждый день.', 'Выполняй условия и нажимай «Забрать» — получишь золото и алмазы.'] },
+    'tabs.mail': { title: 'Почта', lines: ['Системные сообщения и награды от событий.', 'Проверяй почту после крупных обновлений и акций.'] },
+    'actions.claim': { title: 'Забрать награду', lines: ['Нажми, чтобы получить награду на счёт.', 'Награда не пропадёт, пока ты её не заберёшь.'] },
+    'actions.daily_login': { title: 'Ежедневный вход', lines: ['Заходи каждый день подряд — награда растёт всю неделю.', 'Забрать можно со 2-го дня стрика.'] },
+    'actions.expedition': { title: 'Поход героев', lines: ['4 часа — герои возвращаются с золотом, железом и пылью.', 'Шанс принести карту призыва. Бонус от исследования «Экспедиции» в Институте.'] },
+    'actions.pvp': { title: 'PvP Арена', lines: ['Сразись с отрядом другого игрока.', 'Победа даёт рейтинг и сезонные очки. Нужна энергия арены.'] },
+    'actions.boss': { title: 'Босс', lines: ['Сильный враг с особыми навыками.', 'Победа даёт лучшие награды: сундуки, алмазы или осколки героя.'] },
+    'actions.upgrade': { title: 'Улучшение', lines: ['Тратит ресурсы и иногда время.', 'После улучшения бонус действует постоянно.'] },
+    'actions.summon': { title: 'Призыв героя', lines: ['Случайный герой из свитка Алтаря.', 'Дубликат превращается в карту для звёзд.'] },
+    'web3.token': { title: 'Токен BLOOD', lines: ['Игровой токен на блокчейне Solana.', 'Сейчас Web3 работает в тестовом режиме — награды привязаны к игровым событиям.', 'Подключи кошелёк Phantom, чтобы получать токены.'] },
+    'web3.wallet': { title: 'Кошелёк', lines: ['Подключение через Phantom или совместимый кошелёк.', 'Адрес нужен только для получения токенов — прогресс хранится на сервере.'] },
+    'web3.claim_cap': { title: 'Лимит выплат', lines: ['Сколько токенов можно получить на кошелёк за сутки.', 'Лимит сбрасывается в полночь по UTC.'] },
+    'web3.rewards': { title: 'Награды токеном', lines: ['Список начислений за PvP, сезон, задания и достижения.', 'Кнопка Claim отправляет токены на подключённый кошелёк.'] },
+    'hero.class_synergy': { title: 'Синергия класса', lines: ['Каждый класс сильнее в паре с определёнными союзниками.', 'Собери отряд с подходящими классами для бонуса в бою.'] },
+    'goals.panel': { title: 'Что делать дальше', lines: ['Подсказка следующего шага в игре.', 'Нажми на карточку — перейдёшь в нужный раздел.'] },
+    'progress.pve': { title: 'Подземелье', lines: ['Пройденный этаж режима «Подземелье» на Арене (отдельно от Башни).'] },
+    'progress.tower': { title: 'Башня', lines: ['Высший этаж бесконечной Башни (отдельно от Подземелья).'] },
+    'progress.quests': { title: 'Ежедневные задания', lines: ['Сколько заданий выполнено сегодня. Зелёная метка — есть награда к получению.'] },
+  },
+  en: {
+    'resources.gold': { title: 'Gold', lines: ['Gold is used to level up heroes, stats and basic upgrades.', 'Earned from mines, battle wins and daily rewards.'] },
+    'resources.wood': { title: 'Wood', lines: ['Wood is used to develop the castle, camp and infrastructure.', 'Also needed to upgrade hero health.'] },
+    'resources.stone': { title: 'Stone', lines: ['Stone is needed for the fortress, defense, arena and heavy builds.', 'Spent on upgrading hero defense.'] },
+    'resources.food': { title: 'Food', lines: ['A measure of provisions — derived from wood.', 'Needed to maintain the army and some upgrades.'] },
+    'resources.iron': { title: 'Ore', lines: ['Ore is used to strengthen weapons, armor and combat power.', 'Needed to upgrade hero attack and crit damage.'] },
+    'resources.crystals': { title: 'Crystals', lines: ['Crystals are needed for rare upgrades, skills and boosting crit stats.', 'Earned from quests, the tower, bosses and daily login.'] },
+    'resources.summonCards': { title: 'Summon cards', lines: ['One ticket = one summon at the Altar.', 'Cards are spent first, then crystals.'] },
+    'resources.energy': { title: 'Arena energy', lines: ['Spent on PvP battles against other players.', 'Max 12 points. Recovers 1 every 5 minutes.'] },
+    'account.xp': { title: 'Lord XP', lines: ['Grows from wins, quests and activity.', 'A new level unlocks bonuses and raises limits.'] },
+    'account.power': { title: 'Power', lines: ['The total strength of your army — heroes, stat upgrades and the lord’s gear.', 'Counts attack, defense, crit, attack speed and equipment bonuses.', 'Rating and power chests use the same formula as the profile.'] },
+    'account.vip': { title: 'VIP', lines: ['Raised by buying crystals in the shop.', 'VIP 1 — from 2,000 crystals; higher levels require more.', 'Grants permanent bonuses: income, damage, shop discount.', 'Tap the VIP block in the profile for the full list of privileges.'] },
+    'hero.rarity.mythic': { title: 'Mythic hero', lines: ['Above legendary — diamond rarity.', 'A unique mythic trait and the strongest skills.'] },
+    'hero.rarity.legendary': { title: 'Legendary hero', lines: ['Very high rarity.', 'Strong skills and a high growth ceiling.'] },
+    'hero.rarity.epic': { title: 'Epic hero', lines: ['A rare and powerful fighter.', 'Great fit for your main squad.'] },
+    'hero.rarity.rare': { title: 'Rare hero', lines: ['Medium rarity.', 'Useful in the early and mid game.'] },
+    'hero.rarity.uncommon': { title: 'Uncommon hero', lines: ['Above common.', 'A solid fighter early on while you collect rarer heroes.'] },
+    'hero.rarity.common': { title: 'Common hero', lines: ['Starting rarity.', 'Easy to level, but weaker than epics and legends.'] },
+    'hero.stat.str': { title: 'Strength', lines: ['Increases physical damage in battle.'] },
+    'hero.stat.hp': { title: 'HP', lines: ['Hero health — how much damage it can take before falling.'] },
+    'hero.stat.atk': { title: 'ATK', lines: ['Physical attack — base damage from normal hits.'] },
+    'hero.stat.def': { title: 'DEF', lines: ['Defense — reduces damage taken.'] },
+    'hero.stat.spd': { title: 'SPD', lines: ['Speed — affects turn order in battle.'] },
+    'hero.stat.crit': { title: 'CRIT', lines: ['Chance of a critical hit with boosted damage.'] },
+    'hero.stat.int': { title: 'Intelligence', lines: ['Boosts magic attacks and healing.'] },
+    'hero.stat.sta': { title: 'Stamina', lines: ['More health — the hero lasts longer in battle.'] },
+    'hero.stat.agi': { title: 'Agility', lines: ['Affects speed and the chance to strike first.'] },
+    'hero.stat.acc': { title: 'Accuracy', lines: ['Raises the chance to hit the enemy and land crits.'] },
+    'hero.stars': { title: 'Hero stars', lines: ['Raised by merging cards from the backpack.', 'Each star boosts stats and skills.'] },
+    'hero.cards': { title: 'Hero cards', lines: ['Duplicates from summons go into the backpack.', 'Collect enough cards to raise a hero’s star.'] },
+    'gear.craft': { title: 'Gear crafting', lines: ['Craft items in the forge for resources.', 'Equipped items grant bonuses to the whole squad.'] },
+    'gear.legendary': { title: 'Legendary gear', lines: ['Grants a unique combat effect — only one such item per hero.', 'Examples: crit damage, attack speed, damage absorption.'] },
+    'gear.amulet': { title: 'Amulets', lines: ['Special slots with active combat abilities.', 'Lifesteal, thorns, fortitude and penetration work in every squad battle.'] },
+    'resource.wood': { title: 'Wood', lines: ['A building resource for the castle and territory.', 'Not to be confused with "Timber" (a crafting material).'] },
+    'resource.wood_mat': { title: 'Timber (material)', lines: ['A forge material — for crafting gear.', 'Converted from wood in the forge.'] },
+    'chest.wood': { title: 'Wooden chest', lines: ['Drops from wins on dungeon floors.', 'Contains gold and resources.'] },
+    'chest.iron': { title: 'Iron chest', lines: ['Rarer than the wooden one.', 'More rewards and a chance at useful items.'] },
+    'chest.gold': { title: 'Gold chest', lines: ['Dropped by bosses and major wins.', 'The best rewards inside.'] },
+    'tabs.home': { title: 'Home', lines: ['The heart of the kingdom — quick access to every section.', 'Resources, lord level and current squad are shown at the top.'] },
+    'tabs.profile': { title: 'Lord profile', lines: ['Here you see the real bonuses from castle buildings — already active in combat and economy.', 'Power, VIP, gear and the Web3 wallet — all in one place.'] },
+    'tabs.castle': { title: 'Castle', lines: ['Tap a room to open the matching section.', 'Upgrade the castle to unlock new options.'] },
+    'tabs.forge': { title: 'Forge', lines: ['Craft gear from resources — bonuses apply to the whole squad in battle.', 'The higher the forge level, the cheaper crafting.', 'Legendary items grant a unique combat bonus.', 'Amulets are a separate section with special abilities.'] },
+    'tabs.upgrades': { title: 'Building upgrades', lines: ['Upgrade castle buildings — each grants a permanent bonus.', 'Bonuses immediately affect combat, income and limits.'] },
+    'tabs.display': { title: 'Hero display', lines: ['Show off your best heroes.', 'The higher the castle level, the more slots.'] },
+    'tabs.institute': { title: 'Institute', lines: ['Research grants long-term bonuses to the whole kingdom.', 'Some upgrades take time — you can speed them up with crystals.'] },
+    'tabs.altar': { title: 'Altar — summoning', lines: ['Summon cards are spent first if you have enough. Otherwise — crystals.', '×10 is better value: 900 crystals instead of 1000 for ten pulls.', 'A duplicate hero goes to the backpack — merge cards to raise a star.', 'Odds: mythic 0.4% · legendary/epic 2.6% · rare 15% · uncommon 27% · common 55%.', 'Every 30 summons — a guaranteed legendary hero.'] },
+    'tabs.codex': { title: 'Hero codex', lines: ['All heroes of Eradon — tap a card to open its description.', 'Unobtained heroes show a portrait, but can only be leveled after summoning.'] },
+    'tabs.heroes': { title: 'Heroes', lines: ['Level — with gold, up to 50.', 'Stars — merge cards from the backpack.', 'Expertise — extra power points on top of level.'] },
+    'tabs.chest': { title: 'Chests', lines: ['Chests drop from wins in Arena → Monsters.', 'A floor’s first clear guarantees a chest; bosses drop gold ones.', 'Contents grow with your progress.'] },
+    'tabs.arena': { title: 'Arena', lines: ['Dungeon — monster floors (progress: pveTier). Separate from the Tower.', 'PvP — battles with other players. Needs arena energy (up to 12, +1 every 5 min).', 'Assemble a squad of three heroes before battle.'] },
+    'tabs.tower': { title: 'Tower', lines: ['The endless Tower — its own progress (towerFloor), not the Dungeon.', 'A new floor grants crystals. Bosses every 10th floor — more rewards.'] },
+    'tabs.map': { title: 'World Map', lines: ['Three worlds of 10 floors each, a boss on the 10th of each.', 'Beating a boss grants hero shards — collect them all to get the hero free.'] },
+    'tabs.territory': { title: 'Territory', lines: ['Capture a plot by beating its guard — it yields a resource every hour (up to 8h buffered).', 'Auto-collect from Castle Lv. 2: part of the yield goes to resources passively (shown in the top panel).', 'Manual collection gives a +15% bonus. "Collect all" — from every plot at once.', 'Expand the zone with gold (up to 6 per type). "Excavation" in the Institute boosts income.'] },
+    'tabs.shop': { title: 'Shop', lines: ['Buying crystals raises VIP — a permanent bonus, not a one-time one.', 'Wheel of Fortune: 1 free spin every 20 hours.'] },
+    'tabs.rating': { title: 'Rating', lines: ['The Hall of Fame — four boards: hero power, floors, PvP and guilds.', 'Top 3 on the podium, the rest in the list below.', 'Power is computed from hero stats and gear.'] },
+    'tabs.guild': { title: 'Guilds / Alliance', lines: ['A shared guild boss — one health pool for everyone.', 'All members get the reward after the win.'] },
+    'tabs.events': { title: 'Daily quests', lines: ['The list refreshes every day.', 'Meet the conditions and press "Claim" — you get gold and crystals.'] },
+    'tabs.mail': { title: 'Mail', lines: ['System messages and event rewards.', 'Check your mail after major updates and campaigns.'] },
+    'actions.claim': { title: 'Claim reward', lines: ['Tap to receive the reward to your account.', 'The reward won’t disappear until you claim it.'] },
+    'actions.daily_login': { title: 'Daily login', lines: ['Log in every day in a row — the reward grows all week.', 'Claimable from day 2 of the streak.'] },
+    'actions.expedition': { title: 'Hero expedition', lines: ['4 hours — heroes return with gold, iron and dust.', 'A chance to bring a summon card. Boosted by the "Expeditions" research in the Institute.'] },
+    'actions.pvp': { title: 'PvP Arena', lines: ['Fight another player’s squad.', 'A win gives rating and season points. Needs arena energy.'] },
+    'actions.boss': { title: 'Boss', lines: ['A strong enemy with special skills.', 'A win gives the best rewards: chests, crystals or hero shards.'] },
+    'actions.upgrade': { title: 'Upgrade', lines: ['Costs resources and sometimes time.', 'After upgrading, the bonus is permanent.'] },
+    'actions.summon': { title: 'Hero summon', lines: ['A random hero from the Altar scroll.', 'A duplicate becomes a card for stars.'] },
+    'web3.token': { title: 'BLOOD token', lines: ['An in-game token on the Solana blockchain.', 'Web3 currently runs in test mode — rewards are tied to game events.', 'Connect a Phantom wallet to receive tokens.'] },
+    'web3.wallet': { title: 'Wallet', lines: ['Connect via Phantom or a compatible wallet.', 'The address is only needed to receive tokens — progress is stored on the server.'] },
+    'web3.claim_cap': { title: 'Payout limit', lines: ['How many tokens you can receive to your wallet per day.', 'The limit resets at midnight UTC.'] },
+    'web3.rewards': { title: 'Token rewards', lines: ['A list of credits for PvP, season, quests and achievements.', 'The Claim button sends tokens to the connected wallet.'] },
+    'hero.class_synergy': { title: 'Class synergy', lines: ['Each class is stronger paired with certain allies.', 'Assemble a squad with matching classes for a combat bonus.'] },
+    'goals.panel': { title: 'What to do next', lines: ['A hint for your next step in the game.', 'Tap a card — you’ll jump to the right section.'] },
+    'progress.pve': { title: 'Dungeon', lines: ['The cleared floor of the "Dungeon" mode in the Arena (separate from the Tower).'] },
+    'progress.tower': { title: 'Tower', lines: ['The highest floor of the endless Tower (separate from the Dungeon).'] },
+    'progress.quests': { title: 'Daily quests', lines: ['How many quests are done today. A green mark — a reward is ready to claim.'] },
+  },
+  zh: {
+    'resources.gold': { title: '金币', lines: ['金币用于升级英雄、属性和基础升级。', '来自矿场、战斗胜利和每日奖励。'] },
+    'resources.wood': { title: '木材', lines: ['木材用于发展城堡、营地和基础设施。', '也用于提升英雄生命值。'] },
+    'resources.stone': { title: '石材', lines: ['石材用于要塞、防御、竞技场和重型建筑。', '用于提升英雄防御。'] },
+    'resources.food': { title: '食物', lines: ['储备粮草的指标——由木材换算。', '用于维持军队和部分升级。'] },
+    'resources.iron': { title: '矿石', lines: ['矿石用于强化武器、护甲和战斗力。', '用于提升英雄攻击和暴击伤害。'] },
+    'resources.crystals': { title: '钻石', lines: ['钻石用于稀有升级、技能和强化暴击属性。', '可从任务、爬塔、首领和每日登录获得。'] },
+    'resources.summonCards': { title: '召唤卡', lines: ['一张券 = 在祭坛召唤一次。', '优先消耗召唤卡，其次是钻石。'] },
+    'resources.energy': { title: '竞技场能量', lines: ['用于与其他玩家进行 PvP 战斗。', '上限12点，每5分钟恢复1点。'] },
+    'account.xp': { title: '领主经验', lines: ['通过胜利、任务和活跃度增长。', '新等级解锁加成并提升上限。'] },
+    'account.power': { title: '战力', lines: ['你军队的总实力——英雄、属性升级和领主装备。', '计入攻击、防御、暴击、攻速和装备加成。', '排行榜与战力宝箱采用与个人资料相同的公式。'] },
+    'account.vip': { title: 'VIP', lines: ['通过在商店购买钻石提升。', 'VIP 1——从2,000钻石起，更高等级需要更多。', '提供永久加成：收益、伤害、商店折扣。', '点击个人资料中的VIP区块查看全部特权。'] },
+    'hero.rarity.mythic': { title: '神话英雄', lines: ['高于传说——钻石稀有度。', '独特的神话特质和最强技能。'] },
+    'hero.rarity.legendary': { title: '传说英雄', lines: ['稀有度极高。', '技能强大，成长上限高。'] },
+    'hero.rarity.epic': { title: '史诗英雄', lines: ['稀有而强大的战士。', '非常适合主力小队。'] },
+    'hero.rarity.rare': { title: '稀有英雄', lines: ['中等稀有度。', '在游戏前中期很有用。'] },
+    'hero.rarity.uncommon': { title: '优良英雄', lines: ['高于普通。', '开局稳健，适合在收集稀有英雄期间使用。'] },
+    'hero.rarity.common': { title: '普通英雄', lines: ['起始稀有度。', '易于升级，但弱于史诗和传说。'] },
+    'hero.stat.str': { title: '力量', lines: ['提高战斗中的物理伤害。'] },
+    'hero.stat.hp': { title: 'HP', lines: ['英雄生命值——倒下前能承受多少伤害。'] },
+    'hero.stat.atk': { title: 'ATK', lines: ['物理攻击——普通攻击的基础伤害。'] },
+    'hero.stat.def': { title: 'DEF', lines: ['防御——减少受到的伤害。'] },
+    'hero.stat.spd': { title: 'SPD', lines: ['速度——影响战斗中的行动顺序。'] },
+    'hero.stat.crit': { title: 'CRIT', lines: ['暴击几率，造成增强伤害。'] },
+    'hero.stat.int': { title: '智力', lines: ['增强魔法攻击和治疗。'] },
+    'hero.stat.sta': { title: '耐力', lines: ['生命更多——英雄在战斗中坚持更久。'] },
+    'hero.stat.agi': { title: '敏捷', lines: ['影响速度和先手几率。'] },
+    'hero.stat.acc': { title: '命中', lines: ['提高命中敌人和触发暴击的几率。'] },
+    'hero.stars': { title: '英雄星级', lines: ['通过合成背包中的卡片提升。', '每颗星强化属性和技能。'] },
+    'hero.cards': { title: '英雄卡片', lines: ['召唤得到的重复英雄会进入背包。', '收集足够卡片即可提升英雄星级。'] },
+    'gear.craft': { title: '装备锻造', lines: ['在铁匠铺用资源打造物品。', '穿戴的装备为整支小队提供加成。'] },
+    'gear.legendary': { title: '传说装备', lines: ['提供独特的战斗效果——每名英雄仅能装备一件。', '例如：暴击伤害、攻速、伤害吸收。'] },
+    'gear.amulet': { title: '护符', lines: ['带有战斗主动能力的特殊格位。', '吸血、荆棘、坚韧和穿透在每场小队战斗中生效。'] },
+    'resource.wood': { title: '木材', lines: ['城堡与领地的建造资源。', '勿与「木料」（锻造材料）混淆。'] },
+    'resource.wood_mat': { title: '木料（材料）', lines: ['铁匠铺材料——用于锻造装备。', '在铁匠铺由木材转化而来。'] },
+    'chest.wood': { title: '木质宝箱', lines: ['在地下城楼层获胜时掉落。', '内含金币和资源。'] },
+    'chest.iron': { title: '铁质宝箱', lines: ['比木质宝箱更稀有。', '奖励更多，并有机会获得有用物品。'] },
+    'chest.gold': { title: '黄金宝箱', lines: ['由首领和重要胜利掉落。', '内含最佳奖励。'] },
+    'tabs.home': { title: '主页', lines: ['王国的中心——快速进入各个板块。', '顶部显示资源、领主等级和当前小队。'] },
+    'tabs.profile': { title: '领主资料', lines: ['这里显示城堡建筑的实际加成——已在战斗和经济中生效。', '战力、VIP、装备和 Web3 钱包，尽在一处。'] },
+    'tabs.castle': { title: '城堡', lines: ['点击房间即可打开相应板块。', '升级城堡以解锁新功能。'] },
+    'tabs.forge': { title: '铁匠铺', lines: ['用资源锻造装备——加成在战斗中作用于整支小队。', '铁匠铺等级越高，锻造越便宜。', '传说物品提供独特的战斗加成。', '护符为带有特殊能力的独立板块。'] },
+    'tabs.upgrades': { title: '建筑升级', lines: ['升级城堡建筑——每项提供永久加成。', '加成立即影响战斗、收益和上限。'] },
+    'tabs.display': { title: '英雄展示', lines: ['展示你最强的英雄。', '城堡等级越高，展示位越多。'] },
+    'tabs.institute': { title: '研究院', lines: ['研究为整个王国提供长期加成。', '部分升级需要时间——可用钻石加速。'] },
+    'tabs.altar': { title: '祭坛——召唤', lines: ['若召唤卡足够则优先消耗，否则消耗钻石。', '×10更划算：十连900钻石而非1000。', '重复英雄进入背包——合成卡片以提升星级。', '概率：神话0.4% · 传说/史诗2.6% · 稀有15% · 优良27% · 普通55%。', '每30次召唤必得一名传说英雄。'] },
+    'tabs.codex': { title: '英雄图鉴', lines: ['埃拉多恩的所有英雄——点击卡片查看说明。', '未获得的英雄可见立绘，但只有召唤后才能培养。'] },
+    'tabs.heroes': { title: '英雄', lines: ['等级——用金币，最高50级。', '星级——合成背包中的卡片。', '精通——在等级之上的额外战力点。'] },
+    'tabs.chest': { title: '宝箱', lines: ['在竞技场→怪物中获胜掉落宝箱。', '楼层首通必得宝箱；首领掉落黄金宝箱。', '内容随进度提升。'] },
+    'tabs.arena': { title: '竞技场', lines: ['地下城——怪物楼层（进度：pveTier），与爬塔分开。', 'PvP——与其他玩家对战。需要竞技场能量（上限12，每5分钟+1）。', '战斗前组建3人小队。'] },
+    'tabs.tower': { title: '爬塔', lines: ['无尽之塔——独立进度（towerFloor），勿与地下城混淆。', '新层提供钻石。每第10层的首领——奖励更多。'] },
+    'tabs.map': { title: '世界地图', lines: ['三个世界各10层，每个世界第10层为首领。', '击败首领获得英雄碎片——集齐即可免费获得该英雄。'] },
+    'tabs.territory': { title: '领地', lines: ['击败守卫占领地块——每小时产出资源（缓存上限8小时）。', '城堡2级自动收取：部分产出被动进入资源（顶部面板可见）。', '手动收取有+15%加成。「全部收取」——一次性收取所有地块。', '用金币扩展区域（每种上限6）。研究院的「挖掘」可提升收益。'] },
+    'tabs.shop': { title: '商店', lines: ['购买钻石提升VIP——永久加成，而非一次性。', '幸运轮盘：每20小时1次免费转动。'] },
+    'tabs.rating': { title: '排行榜', lines: ['荣誉殿堂——四张榜单：英雄战力、楼层、PvP和公会。', '前3名登上领奖台，其余列于下方。', '战力由英雄属性和装备计算。'] },
+    'tabs.guild': { title: '公会 / 联盟', lines: ['共享的公会首领——全员共用一条生命值。', '获胜后全体成员获得奖励。'] },
+    'tabs.events': { title: '每日任务', lines: ['列表每天刷新。', '满足条件并点击「领取」——获得金币和钻石。'] },
+    'tabs.mail': { title: '邮件', lines: ['系统消息和活动奖励。', '重大更新和活动后请查看邮件。'] },
+    'actions.claim': { title: '领取奖励', lines: ['点击以将奖励收入账户。', '在你领取前奖励不会消失。'] },
+    'actions.daily_login': { title: '每日登录', lines: ['连续每天登录——奖励整周递增。', '从连续第2天起可领取。'] },
+    'actions.expedition': { title: '英雄远征', lines: ['4小时——英雄带回金币、铁矿和尘埃。', '有几率带回召唤卡。研究院的「远征」研究可提供加成。'] },
+    'actions.pvp': { title: 'PvP 竞技场', lines: ['与其他玩家的小队对战。', '获胜提供排名和赛季积分。需要竞技场能量。'] },
+    'actions.boss': { title: '首领', lines: ['拥有特殊技能的强敌。', '获胜提供最佳奖励：宝箱、钻石或英雄碎片。'] },
+    'actions.upgrade': { title: '升级', lines: ['消耗资源，有时还需时间。', '升级后加成永久生效。'] },
+    'actions.summon': { title: '召唤英雄', lines: ['来自祭坛卷轴的随机英雄。', '重复英雄会转化为用于升星的卡片。'] },
+    'web3.token': { title: 'BLOOD 代币', lines: ['Solana 区块链上的游戏代币。', 'Web3 目前为测试模式——奖励与游戏事件挂钩。', '连接 Phantom 钱包以领取代币。'] },
+    'web3.wallet': { title: '钱包', lines: ['通过 Phantom 或兼容钱包连接。', '地址仅用于领取代币——进度保存在服务器。'] },
+    'web3.claim_cap': { title: '发放上限', lines: ['每天可领取到钱包的代币数量。', '上限在 UTC 午夜重置。'] },
+    'web3.rewards': { title: '代币奖励', lines: ['PvP、赛季、任务和成就的发放列表。', 'Claim 按钮将代币发送到已连接的钱包。'] },
+    'hero.class_synergy': { title: '职业协同', lines: ['每个职业与特定盟友搭配更强。', '组建职业匹配的小队以获得战斗加成。'] },
+    'goals.panel': { title: '下一步做什么', lines: ['游戏中下一步的提示。', '点击卡片——即可跳转到相应板块。'] },
+    'progress.pve': { title: '地下城', lines: ['竞技场「地下城」模式已通关的楼层（与爬塔分开）。'] },
+    'progress.tower': { title: '爬塔', lines: ['无尽之塔的最高楼层（与地下城分开）。'] },
+    'progress.quests': { title: '每日任务', lines: ['今日完成的任务数。绿色标记——有奖励可领取。'] },
   },
 };
+
+function currentLocale() {
+  try {
+    const l = localStorage.getItem(LANG_STORAGE_KEY);
+    if (l === 'ru' || l === 'en' || l === 'zh') return l;
+  } catch { /* ignore */ }
+  return 'en';
+}
+
+/** Back-compat: Russian source table + fallback lines. */
+export const TOOLTIPS = TOOLTIPS_BY_LOCALE.ru;
+export const FALLBACK_LINES = FALLBACK_LINES_BY_LOCALE.ru;
 
 /**
  * @param {string} [id]
@@ -475,7 +262,8 @@ export const TOOLTIPS = {
  */
 export function getTooltip(id) {
   if (!id) return null;
-  return TOOLTIPS[id] || null;
+  const loc = currentLocale();
+  return (TOOLTIPS_BY_LOCALE[loc] && TOOLTIPS_BY_LOCALE[loc][id]) || TOOLTIPS_BY_LOCALE.ru[id] || null;
 }
 
 /**
@@ -483,5 +271,9 @@ export function getTooltip(id) {
  * @returns {{ title: string, lines: string[] }}
  */
 export function getTooltipOrFallback(id) {
-  return getTooltip(id) || { title: 'Справка', lines: [...FALLBACK_LINES] };
+  const loc = currentLocale();
+  return getTooltip(id) || {
+    title: FALLBACK_TITLE[loc] || FALLBACK_TITLE.en,
+    lines: [...(FALLBACK_LINES_BY_LOCALE[loc] || FALLBACK_LINES_BY_LOCALE.en)],
+  };
 }

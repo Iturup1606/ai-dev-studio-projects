@@ -1,0 +1,228 @@
+/* ============================================================
+   AuthGate — full-screen login / registration gate
+   ============================================================ */
+
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse 120% 70% at 50% -10%, rgba(58, 108, 184, 0.28) 0%, transparent 55%),
+    radial-gradient(ellipse 90% 55% at 50% 110%, rgba(139, 26, 42, 0.30) 0%, transparent 55%),
+    linear-gradient(180deg, #0a1020 0%, var(--bg-deep, #060a14) 100%);
+  color: var(--text-main, #eef2ff);
+}
+
+/* Floating embers backdrop */
+.auth-gate__embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auth-gate__ember {
+  position: absolute;
+  bottom: -10px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--crimson-bright, #c4283c);
+  box-shadow: 0 0 8px 2px rgba(196, 40, 60, 0.6);
+  opacity: 0;
+  animation-name: auth-ember-rise;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-out;
+}
+@keyframes auth-ember-rise {
+  0%   { transform: translateY(0) scale(1); opacity: 0; }
+  15%  { opacity: 0.9; }
+  100% { transform: translateY(-70vh) scale(0.3); opacity: 0; }
+}
+
+/* Panel */
+.auth-gate__panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 400px;
+  padding: 26px 22px 24px;
+  border-radius: var(--radius-panel, 16px);
+  border: 1px solid var(--border-gold, rgba(232, 185, 77, 0.45));
+  background:
+    linear-gradient(180deg, rgba(20, 30, 54, 0.94), rgba(12, 18, 36, 0.96));
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(139, 26, 42, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: auth-panel-in 0.45s var(--ease-premium, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@keyframes auth-panel-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Logo */
+.auth-gate__logo {
+  text-align: center;
+  margin-bottom: 14px;
+}
+.auth-gate__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-weight: 900;
+  font-size: 40px;
+  line-height: 0.98;
+  letter-spacing: 1px;
+  background: linear-gradient(180deg, var(--gold-bright, #f6cd5f), var(--crimson-bright, #c4283c));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 2px 18px rgba(196, 40, 60, 0.35);
+}
+.auth-gate__subtitle {
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold, #e8b94d);
+}
+
+.auth-gate__lead {
+  margin: 0 0 18px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--text-dim, #9aa8c4);
+}
+
+/* Form */
+.auth-gate__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-gate__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-gate__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--gold, #e8b94d);
+}
+.auth-gate__input {
+  width: 100%;
+  padding: 13px 14px;
+  font-size: 15px;
+  color: var(--text-main, #eef2ff);
+  background: rgba(6, 10, 20, 0.7);
+  border: 1px solid var(--border-silver, rgba(200, 212, 232, 0.25));
+  border-radius: var(--radius-btn, 14px);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.auth-gate__input::placeholder { color: rgba(154, 168, 196, 0.55); }
+.auth-gate__input:focus {
+  border-color: var(--gold-bright, #f6cd5f);
+  box-shadow: 0 0 0 3px rgba(246, 205, 95, 0.15);
+}
+.auth-gate__input:disabled { opacity: 0.6; }
+
+.auth-gate__password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-gate__password-wrap .auth-gate__input { padding-right: 46px; }
+.auth-gate__reveal {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.auth-gate__reveal:hover { opacity: 1; }
+
+.auth-gate__error {
+  margin: -2px 0 0;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: #ffd7db;
+  background: rgba(139, 26, 42, 0.28);
+  border: 1px solid rgba(196, 40, 60, 0.55);
+  border-radius: 10px;
+  animation: auth-shake 0.32s ease;
+}
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+/* Actions */
+.auth-gate__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.auth-gate__btn {
+  width: 100%;
+  padding: 14px 16px;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  border-radius: var(--radius-btn, 14px);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+.auth-gate__btn:active { transform: translateY(1px) scale(0.99); }
+.auth-gate__btn:disabled { opacity: 0.65; cursor: default; }
+
+.auth-gate__btn--primary {
+  color: #2a0a0e;
+  border: 1px solid var(--crimson-bright, #c4283c);
+  background: linear-gradient(180deg, #e0505f 0%, var(--crimson-bright, #c4283c) 45%, var(--crimson, #8b1a2a) 100%);
+  box-shadow: 0 6px 20px rgba(139, 26, 42, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.auth-gate__btn--primary:not(:disabled):hover { filter: brightness(1.08); }
+
+.auth-gate__btn--secondary {
+  color: var(--gold-bright, #f6cd5f);
+  border: 1px solid var(--border-gold, rgba(232, 185, 77, 0.45));
+  background: rgba(232, 185, 77, 0.08);
+}
+.auth-gate__btn--secondary:not(:disabled):hover {
+  background: rgba(232, 185, 77, 0.16);
+}
+
+.auth-gate__hint {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim, #9aa8c4);
+}
+
+@media (max-height: 640px) {
+  .auth-gate__title { font-size: 32px; }
+  .auth-gate__lead { margin-bottom: 12px; }
+  .auth-gate__form { gap: 11px; }
+}
