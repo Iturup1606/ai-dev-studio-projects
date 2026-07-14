@@ -27,7 +27,7 @@
 }
 .sp-head__title { font-family: 'Cinzel', serif; font-size: 16px; font-weight: 700; color: var(--gold-bright, #f6cd5f); }
 .sp-head__close {
-  width: 30px; height: 30px; border-radius: 8px;
+  width: 40px; height: 40px; border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(0, 0, 0, 0.4); color: #ddd; font-size: 15px;
 }
@@ -87,7 +87,8 @@
 .sp-track-col--gold .sp-track-art { filter: drop-shadow(0 0 7px rgba(246, 205, 95, 0.48)); }
 .sp-track-col--diamond .sp-track-art { filter: drop-shadow(0 0 8px rgba(181, 124, 255, 0.58)); }
 .sp-buy-btn {
-  display: inline-flex; align-items: center; gap: 3px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  min-height: 40px;
   font-size: 10px; font-weight: 800; color: #10240f;
   padding: 3px 8px; border-radius: 20px; border: none;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);

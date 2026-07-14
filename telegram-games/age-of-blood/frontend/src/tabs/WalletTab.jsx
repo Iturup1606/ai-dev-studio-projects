@@ -3,15 +3,17 @@ import TabTitleRow from '../components/TabTitleRow';
 import Web3TokenPanel from '../components/Web3TokenPanel';
 import { catalogAsset } from '../utils/imageAssets';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
+import { useI18n } from '../i18n';
 
 export default function WalletTab({ userId, solana, onUserUpdate }) {
+  const { t } = useI18n();
   const heroArt = catalogAsset('wallet', 'vaultHero');
   const wallet = useMainnetWallet();
   const availableProviders = wallet.walletProviders.filter((p) => wallet.providers.some((x) => x.id === p.id));
 
   return (
     <div className="tab-content tab-content--wallet">
-      <TabTitleRow title="Кошелёк Solana" />
+      <TabTitleRow title={t('wallet.title')} />
       {heroArt && (
         <img
           className="wallet-tab__hero"
@@ -52,7 +54,7 @@ export default function WalletTab({ userId, solana, onUserUpdate }) {
       </section>
 
       <p className="wallet-tab__lead">
-        Токен BLOOD находится в разработке и станет доступен в первом сезоне.
+        {t('wallet.lead')}
       </p>
       <Web3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} embedded />
     </div>

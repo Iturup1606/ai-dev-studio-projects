@@ -127,6 +127,10 @@
 
 .real-shop__wallet-btn,
 .real-shop__link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid var(--border-gold);
@@ -142,6 +146,10 @@
 }
 
 .real-shop__currency-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid var(--border-silver);
@@ -305,8 +313,8 @@
 
 .shop-row__item {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.28);
@@ -500,8 +508,8 @@
   }
 
   .shop-row__item {
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
   }
 }
 

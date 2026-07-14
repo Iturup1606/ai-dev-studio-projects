@@ -2320,6 +2320,10 @@ html, body, #root {
   border: none;
 }
 .btn-tiny {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   padding: 7px 12px;
   border-radius: 8px;
   background: linear-gradient(180deg, var(--gold-bright), #b9892b);
@@ -2982,14 +2986,14 @@ html, body, #root {
 }
 .altar-screen__header {
   display: grid;
-  grid-template-columns: 36px 1fr auto auto;
+  grid-template-columns: 40px 1fr auto auto;
   align-items: center;
   gap: 8px;
   padding: 4px 0 10px;
 }
 .altar-screen__back {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
   border: 1px solid rgba(246, 205, 95, 0.35);
   background: rgba(8, 12, 24, 0.75);
@@ -3179,8 +3183,8 @@ html, body, #root {
   margin-bottom: 4px;
 }
 .altar-banner-pager__arrow {
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   border-radius: 9px;
   border: 1px solid rgba(246, 205, 95, 0.35);
   background: rgba(8, 12, 24, 0.72);
@@ -5275,7 +5279,7 @@ html, body, #root {
 }
 .world-back-btn {
   position: absolute; top:14px; left:14px; z-index:3;
-  width:38px; height:38px; border-radius:50%;
+  width:40px; height:40px; border-radius:50%;
   background:rgba(10,6,3,0.75); border:1px solid var(--border-gold);
   color:var(--gold-bright); font-size:18px; font-weight:700;
 }
@@ -6820,7 +6824,7 @@ html, body, #root {
 .guild-member-power { color: var(--gold-bright); font-weight: 700; flex-shrink: 0; }
 
 /* ── Alliance v2 ── */
-.alliance-tab { padding-bottom: var(--content-pad-bottom); }
+/* .content-area already applies --content-pad-bottom; no duplicate needed here. */
 .alliance-header {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; margin-bottom: 10px;
@@ -7740,6 +7744,10 @@ html, body, #root {
 .focus-target-label { font-size: 11px; color: var(--text-dim); display: block; margin-bottom: 6px; }
 .focus-target-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .focus-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   padding: 6px 12px;
   border-radius: 16px;
   border: 1px solid var(--border-gold);
@@ -9209,6 +9217,10 @@ html, body, #root {
 }
 .heroes-team-btn {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
   padding: 5px 6px;
   font-size: 9px;
   line-height: 1.2;
@@ -10042,8 +10054,8 @@ html, body, #root {
   top: 10px;
   right: 10px;
   z-index: 2;
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1px solid var(--border-gold);
   background: rgba(255, 255, 255, 0.06);
@@ -10556,6 +10568,17 @@ html, body, #root {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   scroll-padding-bottom: var(--content-pad-bottom);
+}
+
+/* Normalize the scrollable bottom inset so the LAST row / action of every
+   ordinary sub-page can scroll clear of the fixed bottom navigation. Several
+   per-tab variants under-padded this (heroes 86px, castle-rooms 72px, etc.),
+   which clipped their final element behind the nav. --content-pad-bottom is the
+   nav height plus a small margin and already accounts for the safe-area inset.
+   Home and battle are full-bleed; altar (summon) and castle-room manage their
+   own inner scroll region, so they keep their bespoke padding. */
+.content-area:not(.content-area--home):not(.content-area--battle):not(.content-area--altar):not(.content-area--castle-room) {
+  padding-bottom: var(--content-pad-bottom);
 }
 
 .error-boundary-screen {

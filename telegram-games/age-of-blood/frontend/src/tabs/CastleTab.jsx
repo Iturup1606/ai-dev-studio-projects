@@ -210,7 +210,7 @@ export function CastleHubScreen({
             <span className="castle-hub__season-pass-body">
               <span className="castle-hub__season-pass-title">Season Pass</span>
               <span className="castle-hub__season-pass-day">
-                {seasonPass ? `День ${seasonPass.currentDay}/${seasonPass.totalDays}` : 'Награды сезона'}
+                {seasonPass ? t('castle.seasonPass.day', { current: seasonPass.currentDay, total: seasonPass.totalDays }) : t('castle.seasonPass.rewards')}
               </span>
             </span>
             {seasonPass?.unclaimedCount > 0 && (
@@ -342,6 +342,7 @@ export function CastleMapBuilding({ building, onClick, expeditionReady }) {
 // ============================================================
 
 export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
+  const { t } = useI18n();
   const [secLeft, setSecLeft] = useState(Math.max(0, Math.round((finishAt - Date.now())/1000)));
 
   useEffect(() => {
@@ -354,18 +355,18 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   const h = Math.floor(secLeft / 3600);
   const m = Math.floor((secLeft % 3600) / 60);
   const s = secLeft % 60;
-  const timeLabel = h > 0 ? `${h}ч ${m}м` : m > 0 ? `${m}м ${s}с` : `${s}с`;
+  const timeLabel = h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}` : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;
   const speedupCost = Math.max(5, Math.ceil(secLeft / 60) * 2);
 
   return (
     <div className="queue-timer">
       <div className="queue-timer-info">
         <span className="queue-timer-label">⏳ {label}</span>
-        <span className="queue-timer-time">{secLeft > 0 ? timeLabel : 'Готово!'}</span>
+        <span className="queue-timer-time">{secLeft > 0 ? timeLabel : t('castle.queue.ready')}</span>
       </div>
       {secLeft > 0 && (
         <button className="queue-speedup-btn" disabled={(resources.crystals||0) < speedupCost} onClick={onSpeedup}>
-          ⚡ Ускорить за {speedupCost} <ResourceIcon type="crystals" size="xs" />
+          {t('castle.queue.speedup', { n: speedupCost })} <ResourceIcon type="crystals" size="xs" />
         </button>
       )}
     </div>
@@ -373,6 +374,7 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
 }
 
 export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade }) {
+  const { t } = useI18n();
   const castleCap = (castleLevel || 1) * 4;
 
   return (
@@ -380,13 +382,13 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
       {constructionQueue?.type === 'building' && (
         <QueueTimer
           finishAt={constructionQueue.finishAt}
-          label={`Стройка: ${CASTLE_UPGRADES.find(u=>u.id===constructionQueue.key)?.name || constructionQueue.key}`}
+          label={t('castle.build.constructing', { name: CASTLE_UPGRADES.find(u=>u.id===constructionQueue.key)?.name || constructionQueue.key })}
           onSpeedup={onSpeedupConstruction}
           resources={resources}
         />
       )}
       {constructionQueue?.type === 'castle' && (
-        <p className="cds-hint">🏰 Замок сейчас прокачивается — стройка зданий недоступна</p>
+        <p className="cds-hint">{t('castle.build.castleBusy')}</p>
       )}
       {CASTLE_UPGRADES.map(upg => {
         const lvl  = buildings[upg.id]?.level || 1;
@@ -406,7 +408,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                 ) : (
                   <span className="cu-icon">{upg.icon}</span>
                 )}
-                <span className="cu-lvl-badge">Ур.{lvl}</span>
+                <span className="cu-lvl-badge">{t('common.lvlShort', { n: lvl })}</span>
               </div>
               <div className="cu-info">
                 <p className="cu-name">{upg.name}</p>
@@ -420,14 +422,14 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                 <div className="cu-progress-fill" style={{ width:`${(lvl/20)*100}%`, background: upg.color }} />
               </div>
               {maxed ? (
-                <span className="cu-maxed">МАКС</span>
+                <span className="cu-maxed">{t('common.max')}</span>
               ) : gated ? (
                 <button
                   type="button"
                   className="cu-gated cu-gated-btn"
                   onClick={() => onGoCastleUpgrade?.(requiredCastleLevelForBuilding(lvl))}
                 >
-                  🔒 Замок {requiredCastleLevelForBuilding(lvl)} ур. →
+                  {t('castle.build.needCastle', { n: requiredCastleLevelForBuilding(lvl) })}
                 </button>
               ) : (
                 <button
@@ -451,6 +453,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
 }
 
 export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLevel }) {
+  const { t } = useI18n();
   const [pickingSlot, setPickingSlot] = useState(null);
   const unlockedCount = Math.min(DISPLAY_SLOTS.length, 2 + (castleLevel - 1) * 2); // 2 слота за уровень замка
 
@@ -464,7 +467,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
 
   return (
     <div className="cds-wrap">
-      <p className="cds-hint">Поставь героев в слоты — они дадут постоянные бонусы всему замку</p>
+      <p className="cds-hint">{t('castle.display.hint')}</p>
 
       <div className="cds-grid">
         {DISPLAY_SLOTS.map((slot, idx) => {
@@ -479,7 +482,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             return (
               <div key={slot.id} className="cds-slot cds-slot-locked">
                 <span className="cds-slot-lock-icon">🔒</span>
-                <p className="cds-slot-name">Замок {requiredCastleLevelForDisplaySlot(idx)} ур.</p>
+                <p className="cds-slot-name">{t('castle.display.needCastle', { n: requiredCastleLevelForDisplaySlot(idx) })}</p>
               </div>
             );
           }
@@ -525,7 +528,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
       {/* Итоговые бонусы */}
       {Object.values(displaySlots).some(Boolean) && (
         <div className="cds-total">
-          <p className="cds-total-title"><ResourceIcon type="power" size="sm" /> Активные бонусы замка</p>
+          <p className="cds-total-title"><ResourceIcon type="power" size="sm" /> {t('castle.display.activeBonuses')}</p>
           {DISPLAY_SLOTS.map(slot => {
             const val = getBoostValue(slot, displaySlots[slot.id]);
             if (!val) return null;
@@ -544,8 +547,17 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
         <div className="sheet-overlay" onClick={() => setPickingSlot(null)}>
           <div className="sheet" onClick={e => e.stopPropagation()}>
             <div className="sheet-handle" />
+            <button
+              type="button"
+              className="sheet-close"
+              onClick={() => setPickingSlot(null)}
+              aria-label={t('common.close')}
+              style={{ position: 'absolute', top: 10, right: 12, background: 'none', border: 'none', color: 'var(--text-dim)', fontSize: 22, lineHeight: 1, cursor: 'pointer' }}
+            >
+              ✕
+            </button>
             <h3 style={{fontFamily:'Cinzel',color:'var(--gold-bright)',margin:'0 0 6px'}}>
-              {DISPLAY_SLOTS.find(s=>s.id===pickingSlot)?.icon} Выбери героя для витрины
+              {DISPLAY_SLOTS.find(s=>s.id===pickingSlot)?.icon} {t('castle.display.pickHeroTitle')}
             </h3>
             <p style={{fontSize:11,color:'var(--text-dim)',margin:'0 0 12px'}}>
               {DISPLAY_SLOTS.find(s=>s.id===pickingSlot)?.desc}
@@ -553,7 +565,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             <div className="heroes-grid" style={{maxHeight:'55vh',overflowY:'auto'}}>
               <button className="hero-card" style={{justifyContent:'center',alignItems:'center',minHeight:70}}
                 onClick={() => { onAssign(pickingSlot, null); setPickingSlot(null); }}>
-                <span style={{fontSize:20}}>✕ Убрать</span>
+                <span style={{fontSize:20}}>{t('castle.display.remove')}</span>
               </button>
               {[...heroes].sort((a,b) => {
                 const slot = DISPLAY_SLOTS.find(s=>s.id===pickingSlot);
@@ -580,14 +592,17 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
 //  ИССЛЕДОВАТЕЛЬСКИЙ ИНСТИТУТ
 // ============================================================
 export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [msg, setMsg]   = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
+    setLoadError('');
     try {
       const d = await api(`/api/amulets/list/${userId}`);
       setData(d);
-    } catch (e) { setMsg(e.message); }
+    } catch (e) { setMsg(e.message); setLoadError(e.message); }
   }, [userId]);
 
   useEffect(() => { load(); }, [load]);
@@ -596,18 +611,31 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
     try {
       const res = await api('/api/amulets/upgrade', { userId, amuletId, lordLevel });
       onUserUpdate(res.user);
-      setMsg('✅ Амулет усилен!');
+      setMsg(t('castle.amulets.upgraded'));
       setTimeout(() => setMsg(''), 1500);
       load();
     } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2500); }
   }
 
-  if (!data) return <p className="empty-text">Загрузка…</p>;
+  if (!data) {
+    return (
+      <div className="relics-wrap">
+        {loadError ? (
+          <>
+            <p className="sheet-error">{loadError}</p>
+            <button type="button" className="btn btn-ghost" onClick={load}>{t('common.retry')}</button>
+          </>
+        ) : (
+          <p className="empty-text">{t('common.loading')}</p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="relics-wrap">
-      <p className="cds-hint">Амулеты не дают статы — только боевые способности. Занимают общий пул из {data.maxSlots} мест.</p>
-      <p className="amulet-slots-count">Занято мест: {data.slotsUsed} / {data.maxSlots}</p>
+      <p className="cds-hint">{t('castle.amulets.hint', { n: data.maxSlots })}</p>
+      <p className="amulet-slots-count">{t('castle.amulets.slotsUsed', { used: data.slotsUsed, max: data.maxSlots })}</p>
       {msg && <p className="forge-msg">{msg}</p>}
       <div className="relics-list">
         {(data.amulets || []).map(a => {
@@ -620,16 +648,16 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
               </span>
               <div className="relic-info">
                 <p className="relic-name">
-                  {a.name} <span className="institute-tier">Ур.{a.level}/{a.maxLevel}</span>
-                  <span className="relic-slot-tag"> · {a.slots} {a.slots===1?'место':'места'}</span>
+                  {a.name} <span className="institute-tier">{t('castle.tierShort', { level: a.level, max: a.maxLevel })}</span>
+                  <span className="relic-slot-tag"> · {a.slots} {a.slots===1?t('castle.amulets.slotOne'):t('castle.amulets.slotMany')}</span>
                 </p>
-                <p className="relic-desc">{a.level > 0 ? a.desc : 'Ещё не куплен'}</p>
+                <p className="relic-desc">{a.level > 0 ? a.desc : t('castle.amulets.notBought')}</p>
                 {a.level >= a.maxLevel && <p className="relic-bonus100">{a.bonusAtMax}</p>}
-                {locked && <p className="relic-locked-msg">🔒 Нужен Лорд {a.unlockLordLevel} уровня</p>}
-                {!locked && noSlots && <p className="relic-locked-msg">🔒 Не хватает мест ({a.slots} нужно)</p>}
+                {locked && <p className="relic-locked-msg">{t('castle.amulets.needLord', { n: a.unlockLordLevel })}</p>}
+                {!locked && noSlots && <p className="relic-locked-msg">{t('castle.amulets.noSlots', { n: a.slots })}</p>}
               </div>
               {a.maxed ? (
-                <span className="cu-maxed">МАКС</span>
+                <span className="cu-maxed">{t('common.max')}</span>
               ) : (
                 <button className="btn-tiny" disabled={locked || noSlots || (resources[a.costRes]||0) < a.nextCost}
                   onClick={() => handleUpgrade(a.id)}>
@@ -645,14 +673,17 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
 }
 
 export function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSpeedupResearch, onGoCastleUpgrade }) {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [msg, setMsg] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
+    setLoadError('');
     try {
       const d = await api(`/api/research/list/${userId}`);
       setData(d);
-    } catch (e) { setMsg(e.message); }
+    } catch (e) { setMsg(e.message); setLoadError(e.message); }
   }, [userId]);
 
   useEffect(() => { load(); }, [load]);
@@ -662,23 +693,36 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
     try {
       const res = await api('/api/research/upgrade', { userId, nodeId });
       onUserUpdate(res.user);
-      setMsg('✅ Исследование начато!');
+      setMsg(t('castle.institute.started'));
       setTimeout(() => setMsg(''), 1500);
       load();
     } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2000); }
   }
 
-  if (!data) return <p className="empty-text">Загрузка…</p>;
+  if (!data) {
+    return (
+      <div className="institute-wrap">
+        {loadError ? (
+          <>
+            <p className="sheet-error">{loadError}</p>
+            <button type="button" className="btn btn-ghost" onClick={load}>{t('common.retry')}</button>
+          </>
+        ) : (
+          <p className="empty-text">{t('common.loading')}</p>
+        )}
+      </div>
+    );
+  }
 
   if (!data.unlocked) {
     return (
       <div className="institute-locked">
         <span className="institute-locked-icon">🔬</span>
-        <p>Институт откроется на {data.unlockCastleLevel} уровне Замка</p>
-        <p className="cds-hint">Улучшайте Замок на главном экране раздела «Замок»</p>
+        <p>{t('castle.institute.lockedLevel', { n: data.unlockCastleLevel })}</p>
+        <p className="cds-hint">{t('castle.institute.lockedHint')}</p>
         {onGoCastleUpgrade && (
           <button type="button" className="btn btn-gold institute-locked-btn" onClick={onGoCastleUpgrade}>
-            🏰 Улучшить Замок
+            {t('castle.institute.upgradeCastle')}
           </button>
         )}
       </div>
@@ -688,12 +732,12 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
 
   return (
     <div className="institute-wrap">
-      <p className="cds-hint">Постоянные улучшения на всю игру — качаются один раз, работают всегда</p>
+      <p className="cds-hint">{t('castle.institute.hint')}</p>
       {msg && <p className="forge-msg">{msg}</p>}
       {researchQueue && (
         <QueueTimer
           finishAt={researchQueue.finishAt}
-          label={`Исследование: ${data.nodes.find(n=>n.id===researchQueue.nodeId)?.name || researchQueue.nodeId}`}
+          label={t('castle.institute.researching', { name: data.nodes.find(n=>n.id===researchQueue.nodeId)?.name || researchQueue.nodeId })}
           onSpeedup={onSpeedupResearch}
           resources={resources}
         />
@@ -711,10 +755,10 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
                   <div className="institute-info">
                     <p className="institute-name">{node.name} <span className="institute-tier">{node.tier}/{node.maxTier}</span></p>
                     <p className="institute-desc">{node.desc}</p>
-                    <p className="institute-effect">Сейчас: +{Math.round(node.currentEffect*100)}%</p>
+                    <p className="institute-effect">{t('castle.institute.current', { n: Math.round(node.currentEffect*100) })}</p>
                   </div>
                   {node.maxed ? (
-                    <span className="cu-maxed">МАКС</span>
+                    <span className="cu-maxed">{t('common.max')}</span>
                   ) : (
                     <button
                       className="btn-tiny"
@@ -735,13 +779,14 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
 }
 
 export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, helpTitle, helpChildren, children }) {
+  const { t } = useI18n();
   return (
     <div className={`castle-room${roomKey ? ` castle-room--${roomKey}` : ''}`}>
       <div className="castle-room__bg" style={layeredSceneBgStyle(bg)} aria-hidden />
       {roomKey && <TorchFlames preset={roomKey} className="torch-flames--room" />}
       <div className="castle-room__overlay" aria-hidden />
       <div className="castle-room__content">
-        <button type="button" className="castle-room__back" onClick={onBack}>‹ Назад в замок</button>
+        <button type="button" className="castle-room__back" onClick={onBack}>{t('castle.backToCastle')}</button>
         {title && (
           <TabTitleRow titleImg={titleImg} title={title} helpId={helpId} helpTitle={helpTitle || title}>
             {helpChildren}
@@ -754,6 +799,7 @@ export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, 
 }
 
 export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate, onError, castleInvestment }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [batch, setBatch] = useState(2000);
 
@@ -789,14 +835,14 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
   return (
     <div className="castle-treasury-card">
       <div className="castle-treasury-card__head">
-        <h3 className="castle-treasury-card__title">🏛️ Казна альянса</h3>
-        <span className="castle-treasury-card__pts">{treasury.points} очк. / нед.</span>
+        <h3 className="castle-treasury-card__title">{t('castle.treasury.title')}</h3>
+        <span className="castle-treasury-card__pts">{t('castle.treasury.pointsWeek', { n: treasury.points })}</span>
       </div>
       <p className="castle-treasury-card__hint">
-        Пожертвуй излишки дерева и камня — очки казны, опыт лорда и недельные награды. При переполнении склада часть пассивного дохода автоматически уходит в казну. Лимит {fmt(treasury.dailyCap)} в день на ресурс.
+        {t('castle.treasury.hint', { cap: fmt(treasury.dailyCap) })}
       </p>
       <div className="castle-treasury-card__batch">
-        <label className="castle-treasury-card__batch-label">Партия</label>
+        <label className="castle-treasury-card__batch-label">{t('castle.treasury.batch')}</label>
         <input
           type="range"
           min={treasury.minBatch}
@@ -818,7 +864,7 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
       {castleInvestment && (
         <div className="castle-treasury-card__invest">
           {castleInvestment.active ? (
-            <span>📈 Инвестиция: +{Math.round((castleInvestment.bonus || 0) * 1000) / 10}% дохода · {Math.ceil((castleInvestment.msRemaining || 0) / 3600000)}ч</span>
+            <span>{t('castle.treasury.investActive', { pct: Math.round((castleInvestment.bonus || 0) * 1000) / 10, h: Math.ceil((castleInvestment.msRemaining || 0) / 3600000) })}</span>
           ) : (
             <button type="button" className="btn-tiny" disabled={busy || (resources?.gold || 0) < (castleInvestment.costGold || 4000)}
               onClick={async () => {
@@ -829,7 +875,7 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
                 } catch (e) { onError?.(e); }
                 setBusy(false);
               }}>
-              Инвестировать {fmt(castleInvestment.costGold || 4000)}<ResourceIcon type="gold" size="xs" /> → +{Math.round((castleInvestment.bonus || 0.0125) * 1000) / 10}% дохода на 24ч
+              {t('castle.treasury.invest')} {fmt(castleInvestment.costGold || 4000)}<ResourceIcon type="gold" size="xs" /> {t('castle.treasury.investSuffix', { pct: Math.round((castleInvestment.bonus || 0.0125) * 1000) / 10 })}
             </button>
           )}
         </div>
@@ -837,14 +883,14 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
       <div className="castle-treasury-card__milestones">
         {treasury.milestones?.map((m) => (
           <div key={m.id} className={`castle-treasury-milestone ${m.claimed ? 'castle-treasury-milestone--claimed' : ''}`}>
-            <span className="castle-treasury-milestone__pts">{m.points} очк.</span>
+            <span className="castle-treasury-milestone__pts">{t('castle.treasury.pts', { n: m.points })}</span>
             <span className="castle-treasury-milestone__reward">
               <ResourceRewardLine reward={m.reward} fmt={fmt} iconSize="xs" />
-              {m.reward.heroDust ? `${m.reward.heroDust} пыли` : ''}
+              {m.reward.heroDust ? t('castle.treasury.dust', { n: m.reward.heroDust }) : ''}
             </span>
             {m.claimable && (
               <button type="button" className="btn-tiny castle-treasury-milestone__claim" disabled={busy} onClick={() => claimMilestone(m.id)}>
-                Забрать
+                {t('common.claim')}
               </button>
             )}
             {m.claimed && <span className="castle-treasury-milestone__done">✓</span>}
@@ -867,6 +913,7 @@ export function CastleHubTab({
   onCastleUpgrade,
   constructionQueue,
 }) {
+  const { t } = useI18n();
   const castleUpgradeCost = castleUpgradeCostDisplay(castleLevel);
   const castleMaxed = (castleLevel || 1) >= 5;
 
@@ -886,7 +933,7 @@ export function CastleHubTab({
       </Suspense>
       <div className="castle-hub-tab__overlay" aria-hidden />
       <div className="castle-hub-tab__content">
-        <TabTitleRow titleImg={TAB_ICONS.castle} title="Замок" helpId="tabs.castle" />
+        <TabTitleRow titleImg={TAB_ICONS.castle} title={t('castle.title')} helpId="tabs.castle" />
 
         <div className="castle-level-card">
           <div className="castle-level-left">
@@ -894,36 +941,36 @@ export function CastleHubTab({
               <NavIcon src={TAB_ICONS.castle} alt="" className="castle-level-icon-img" />
             </span>
             <div>
-              <p className="castle-level-title">Замок {castleLevel || 1} уровня</p>
-              <p className="castle-level-sub">Открывает новые улучшения зданий и Витрины</p>
+              <p className="castle-level-title">{t('castle.levelTitle', { n: castleLevel || 1 })}</p>
+              <p className="castle-level-sub">{t('castle.levelSub')}</p>
             </div>
           </div>
           {castleMaxed ? (
-            <span className="cu-maxed">МАКС</span>
+            <span className="cu-maxed">{t('common.max')}</span>
           ) : constructionQueue?.type === 'castle' ? null : (
             <button
               className="btn-tiny castle-level-upgrade-btn"
               disabled={!!constructionQueue || (resources.gold || 0) < castleUpgradeCost}
               onClick={onCastleUpgrade}
             >
-              Улучшить · <ResourceIcon type="gold" size="xs" /> {fmt(castleUpgradeCost)}
+              {t('castle.upgradeDot')} <ResourceIcon type="gold" size="xs" /> {fmt(castleUpgradeCost)}
             </button>
           )}
         </div>
 
         {expedition.active ? (
           <div className={`castle-expedition-bar ${expedition.ready ? 'ced-ready' : ''}`}>
-            <span>🚩 Поход героев</span>
+            <span>{t('castle.expedition.title')}</span>
             {expedition.ready
               ? <button className="btn-tiny expedition-claim-btn" type="button" onClick={onClaimExpedition}>
                   <img src="/images/ui/hub/hub-claim-rewards.webp" alt="" />
-                  Забрать награду
+                  {t('castle.expedition.claim')}
                 </button>
               : <span className="ced-timer">⏱ {expeditionTimeLeft}</span>}
           </div>
         ) : (
           <button type="button" className="castle-expedition-start" onClick={onStartExpedition}>
-            🚩 Отправить героев в поход
+            {t('castle.expedition.start')}
           </button>
         )}
 
@@ -942,7 +989,7 @@ export function CastleHubTab({
                 <NavIcon src={room.img} alt="" className="castle-room-card__icon" />
               </span>
               <span className="castle-room-card__label">
-                {locked ? `🔒 ${room.label} · Замок ${room.unlockCastleLevel}` : room.label}
+                {locked ? t('castle.roomLocked', { label: room.label, n: room.unlockCastleLevel }) : room.label}
               </span>
             </button>
             );
@@ -954,14 +1001,15 @@ export function CastleHubTab({
 }
 
 export function AltarSummonButton({ count, resources, onSummon, busy }) {
+  const { t } = useI18n();
   const costs = count === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
   const cards = resources?.summonCards || 0;
   const crystals = resources?.crystals || 0;
   const useCards = cards >= costs.cards;
   const canAfford = useCards ? true : crystals >= costs.crystals;
-  const label = count === 10 ? 'Призвать ×10' : 'Призвать';
+  const label = count === 10 ? t('castle.altar.summonX10') : t('castle.altar.summon');
   const disabled = busy || !canAfford;
-  const hint = disabled ? altarSummonDisabledReason({ busy, canAfford, count }) : null;
+  const hint = disabled ? altarSummonDisabledReason({ busy, canAfford, count, t }) : null;
 
   return (
     <div className="altar-summon-btn-wrap">
@@ -994,12 +1042,13 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
 }
 
 export function AltarGoldSummonButton({ count, resources, onSummon, busy }) {
+  const { t } = useI18n();
   const cost = count === 10 ? GOLD_SUMMON_COST.multi : GOLD_SUMMON_COST.single;
   const gold = resources?.gold || 0;
   const canAfford = gold >= cost;
-  const label = count === 10 ? 'Призвать ×10' : 'Призвать';
+  const label = count === 10 ? t('castle.altar.summonX10') : t('castle.altar.summon');
   const disabled = busy || !canAfford;
-  const hint = disabled ? altarGoldSummonDisabledReason({ busy, canAfford, count }) : null;
+  const hint = disabled ? altarGoldSummonDisabledReason({ busy, canAfford, count, t }) : null;
 
   return (
     <div className="altar-summon-btn-wrap">
@@ -1025,6 +1074,7 @@ export function AltarGoldSummonButton({ count, resources, onSummon, busy }) {
 const ALTAR_BANNERS = ['crystal', 'gold'];
 
 export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [] }) {
+  const { t } = useI18n();
   const [altarTab, setAltarTab] = useState('summon');
   const [summonBanner, setSummonBanner] = useState('crystal');
   const [busy, setBusy] = useState(false);
@@ -1054,7 +1104,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
     try {
       await onSummon(count);
     } catch (e) {
-      setSummonError(e?.message || 'Не удалось выполнить призыв.');
+      setSummonError(e?.message || t('castle.altar.summonErr'));
     } finally {
       setBusy(false);
     }
@@ -1066,7 +1116,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
     try {
       await onGoldSummon(count);
     } catch (e) {
-      setSummonError(e?.message || 'Не удалось выполнить призыв.');
+      setSummonError(e?.message || t('castle.altar.summonErr'));
     } finally {
       setBusy(false);
     }
@@ -1075,7 +1125,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
   if (lastPulls && lastPulls.length > 0) {
     return (
       <div className="altar-screen altar-screen--reveal" data-testid="altar-panel">
-        <SummonReveal pulls={lastPulls} title="Результат призыва" onDone={onDismissPulls}
+        <SummonReveal pulls={lastPulls} title={t('castle.altar.result')} onDone={onDismissPulls}
           onAgain={() => (summonBanner === 'gold' ? handleGoldSummon(lastPulls.length) : handleSummon(lastPulls.length))} />
       </div>
     );
@@ -1090,53 +1140,53 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
       <div className="altar-screen__content">
         <div className="altar-screen__header">
           <button type="button" className="altar-screen__back" onClick={onBack}>‹</button>
-          <h2 className="altar-screen__title">Призыв</h2>
+          <h2 className="altar-screen__title">{t('castle.altar.title')}</h2>
           <div className="altar-screen__wallet">
-            <div className="altar-wallet-chip" title="Карты призыва">
+            <div className="altar-wallet-chip" title={t('castle.altar.cardsTitle')}>
               <img src={RES_ICON_PATHS.summonCards} alt="" />
               <span>{resources?.summonCards || 0}</span>
             </div>
-            <div className="altar-wallet-chip" title="Алмазы">
+            <div className="altar-wallet-chip" title={t('castle.altar.crystalsTitle')}>
               <img src={RES_ICON_PATHS.crystals} alt="" onError={(e) => { e.target.outerHTML = '💎'; }} />
               <span>{resources?.crystals || 0}</span>
             </div>
           </div>
-          <HelpButton helpId="tabs.altar" title="Алтарь — призыв героев" className="help-btn--on-dark" />
+          <HelpButton helpId="tabs.altar" title={t('castle.altar.helpTitle')} className="help-btn--on-dark" />
         </div>
 
         <div className="altar-tabs altar-tabs--compact">
           <button type="button" className={`altar-tab-btn altar-tab-btn--img ${altarTab === 'summon' ? 'altar-tab-active' : ''}`}
             onClick={() => setAltarTab('summon')}>
             <NavIcon src={TAB_ICONS.altar} alt="" className="altar-tab-btn__icon" />
-            <span>Призыв</span>
+            <span>{t('castle.altar.tabSummon')}</span>
           </button>
           <button type="button" className={`altar-tab-btn altar-tab-btn--img ${altarTab === 'codex' ? 'altar-tab-active' : ''}`}
             onClick={() => setAltarTab('codex')}>
             <NavIcon src={uiAsset('/images/ui/heroes-codex-book.png')} alt="" className="altar-tab-btn__icon" />
-            <span>Сборник</span>
+            <span>{t('castle.altar.tabCodex')}</span>
           </button>
         </div>
 
         {altarTab === 'summon' ? (
           <div className="altar-banner" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
             <div className="altar-banner-pager">
-              <button type="button" className="altar-banner-pager__arrow" disabled={bannerIdx === 0} onClick={() => goToBanner(bannerIdx - 1)} aria-label="Предыдущий баннер">‹</button>
+              <button type="button" className="altar-banner-pager__arrow" disabled={bannerIdx === 0} onClick={() => goToBanner(bannerIdx - 1)} aria-label={t('castle.altar.prevBanner')}>‹</button>
               <div className="altar-banner-pager__title">
-                <span>{summonBanner === 'gold' ? 'Золотой алтарь' : 'Алтарь кристаллов'}</span>
+                <span>{summonBanner === 'gold' ? t('castle.altar.goldBanner') : t('castle.altar.crystalBanner')}</span>
                 <div className="altar-banner-pager__dots">
                   {ALTAR_BANNERS.map((b, i) => (
                     <span key={b} className={`altar-banner-pager__dot ${i === bannerIdx ? 'altar-banner-pager__dot--active' : ''}`} />
                   ))}
                 </div>
               </div>
-              <button type="button" className="altar-banner-pager__arrow" disabled={bannerIdx === ALTAR_BANNERS.length - 1} onClick={() => goToBanner(bannerIdx + 1)} aria-label="Следующий баннер">›</button>
+              <button type="button" className="altar-banner-pager__arrow" disabled={bannerIdx === ALTAR_BANNERS.length - 1} onClick={() => goToBanner(bannerIdx + 1)} aria-label={t('castle.altar.nextBanner')}>›</button>
             </div>
 
             {summonBanner === 'crystal' ? (
               <>
                 <div className="altar-portrait">
                   <div className="altar-portrait__frame">
-                    <img src={ALTAR_CRYSTAL_PORTRAIT} alt="Widow Matriarch, Abyssal Crown Leviathan и First Blood Matriarch у кристального алтаря" className="altar-portrait__img" draggable={false} />
+                    <img src={ALTAR_CRYSTAL_PORTRAIT} alt={t('castle.altar.crystalPortraitAlt')} className="altar-portrait__img" draggable={false} />
                     <div className="altar-portrait__shine" aria-hidden="true" />
                   </div>
                 </div>
@@ -1152,12 +1202,12 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                 <div className="altar-guarantee">
                   <p className="altar-guarantee__main">
                     {pityLeft <= 1
-                      ? 'Следующий призыв — гарантированный легендарный герой!'
-                      : <>Накоплено <b>{SUMMON_PITY_MAX}</b> призывов — гарантированный легендарный герой</>}
+                      ? t('castle.altar.pityGuaranteed')
+                      : <>{t('castle.altar.pityAccruedA')} <b>{SUMMON_PITY_MAX}</b> {t('castle.altar.pityAccruedB')}</>}
                   </p>
                   {pityLeft > 1 && (
                     <p className="altar-guarantee__sub">
-                      Ещё {pityLeft} {pityLeft < 5 ? 'призыва' : 'призывов'} до гарантии
+                      {t('castle.altar.pityLeft', { n: pityLeft, word: pityLeft < 5 ? t('castle.altar.pityWordFew') : t('castle.altar.pityWordMany') })}
                     </p>
                   )}
                 </div>
@@ -1171,16 +1221,16 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
               <>
                 <div className="altar-portrait altar-portrait--gold">
                   <div className="altar-portrait__frame altar-portrait__frame--gold">
-                    <img src={ALTAR_GOLD_PORTRAIT} alt="Герои золотого алтаря" className="altar-portrait__img" draggable={false} />
+                    <img src={ALTAR_GOLD_PORTRAIT} alt={t('castle.altar.goldPortraitAlt')} className="altar-portrait__img" draggable={false} />
                     <div className="altar-portrait__shine" aria-hidden="true" />
                   </div>
                 </div>
 
                 <div className="altar-guarantee">
                   <p className="altar-guarantee__main">
-                    Призыв за золото — макс. редкость <b>Эпик</b>
+                    {t('castle.altar.goldMaxA')} <b>{t('castle.altar.goldMaxRarity')}</b>
                   </p>
-                  <p className="altar-guarantee__sub">Шанс эпического героя: 3%</p>
+                  <p className="altar-guarantee__sub">{t('castle.altar.goldEpicChance')}</p>
                 </div>
 
                 <div className="altar-summon-row">
@@ -1193,7 +1243,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
           </div>
         ) : (
           <div className="altar-codex-wrap">
-            <Suspense fallback={<p className="empty-text">Загружаем сборник…</p>}>
+            <Suspense fallback={<p className="empty-text">{t('castle.altar.loadingCodex')}</p>}>
               <HeroCodex ownedTemplateIds={ownedTemplateIds} />
             </Suspense>
           </div>

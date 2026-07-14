@@ -44,13 +44,13 @@ export function detectDefaultLocale(telegramLanguageCode) {
   const code = (telegramLanguageCode || '').toLowerCase();
   if (code.startsWith('zh')) return 'zh';
   if (code === 'en' || code.startsWith('en-')) return 'en';
-  return 'ru';
+  return 'en';
 }
 
 export function I18nProvider({ children, initialLocale }) {
   const [locale, setLocaleState] = useState(() => {
     if (initialLocale && LOCALES[initialLocale]) return initialLocale;
-    return readStoredLocale() || 'ru';
+    return readStoredLocale() || 'en';
   });
 
   const setLocale = useCallback((next) => {

@@ -258,7 +258,384 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
   );
 }
 
-export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season }) {
+// Resize an image file client-side to a small square-ish thumbnail data URL.
+// Prefers image/webp, falls back to image/jpeg when webp isn't supported.
+function resizeImageFileToDataUrl(file, maxSize = 128, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That file is not a valid image'));
+      img.onload = () => {
+        try {
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (!width || !height) { reject(new Error('That file is not a valid image')); return; }
+          const scale = Math.min(1, maxSize / Math.max(width, height));
+          width = Math.max(1, Math.round(width * scale));
+          height = Math.max(1, Math.round(height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { reject(new Error('Could not process the image')); return; }
+          ctx.drawImage(img, 0, 0, width, height);
+          let dataUrl = '';
+          try { dataUrl = canvas.toDataURL('image/webp', quality); } catch { dataUrl = ''; }
+          if (!dataUrl || dataUrl.indexOf('data:image/webp') !== 0) {
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          }
+          resolve(dataUrl);
+        } catch {
+          reject(new Error('Could not process the image'));
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function dataUrlByteSize(dataUrl) {
+  const comma = dataUrl.indexOf(',');
+  if (comma < 0) return dataUrl.length;
+  const b64 = dataUrl.slice(comma + 1);
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - padding;
+}
+
+const AVATAR_MAX_BYTES = 45 * 1024;
+
+const PROFILE_SETTINGS_CSS = `
+.profile-settings {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: var(--radius-panel, 16px);
+  border: 1px solid var(--border-gold, rgba(232, 185, 77, 0.35));
+  background: var(--bg-panel-glass, rgba(12, 18, 36, 0.88));
+}
+.profile-settings .section-title { margin-top: 0; }
+.profile-settings__row {
+  padding: 12px 0;
+  border-top: 1px solid rgba(200, 212, 232, 0.1);
+}
+.profile-settings__row:first-of-type { border-top: none; }
+.profile-settings__label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--gold, #e8b94d);
+}
+.profile-settings__hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-dim, #9aa8c4);
+}
+.profile-settings__input {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 14px;
+  color: var(--text-main, #eef2ff);
+  background: rgba(6, 10, 20, 0.7);
+  border: 1px solid var(--border-silver, rgba(200, 212, 232, 0.25));
+  border-radius: 12px;
+  outline: none;
+}
+.profile-settings__input:focus { border-color: var(--gold-bright, #f6cd5f); }
+.profile-settings__inline {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.profile-settings__inline .profile-settings__input { flex: 1 1 auto; min-width: 0; }
+.profile-settings__inline .btn-tiny { flex: 0 0 auto; white-space: nowrap; }
+.profile-settings__msg {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--silver-bright, #e8f0ff);
+}
+.profile-settings__row--avatar {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.profile-settings__avatar-preview {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 20, 0.7);
+  border: 1px solid var(--border-gold, rgba(232, 185, 77, 0.45));
+}
+.profile-settings__avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+.profile-settings__avatar-fallback { font-size: 30px; }
+.profile-settings__avatar-body { flex: 1 1 auto; min-width: 0; }
+.profile-settings__row--toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.profile-settings__switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-silver, rgba(200, 212, 232, 0.25));
+  background: rgba(6, 10, 20, 0.7);
+  cursor: pointer;
+  color: var(--text-dim, #9aa8c4);
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+.profile-settings__switch-knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-dim, #9aa8c4);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.profile-settings__switch-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.profile-settings__switch--on {
+  border-color: var(--gold-bright, #f6cd5f);
+  color: var(--gold-bright, #f6cd5f);
+}
+.profile-settings__switch--on .profile-settings__switch-knob {
+  background: var(--gold-bright, #f6cd5f);
+  transform: translateX(2px);
+  box-shadow: 0 0 10px rgba(246, 205, 95, 0.6);
+}
+`;
+
+function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged }) {
+  const fileInputRef = useRef(null);
+
+  const [email, setEmail] = useState(user?.email || '');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState('');
+
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState('');
+
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState('');
+
+  const [soundOn, setSoundOn] = useState(() => {
+    try { return localStorage.getItem('aob_sound') !== 'off'; } catch { return true; }
+  });
+
+  useEffect(() => { setEmail(user?.email || ''); }, [user?.email]);
+
+  function toggleSound() {
+    setSoundOn((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('aob_sound', next ? 'on' : 'off'); } catch { /* ignore */ }
+      // Wire an optional global sound manager if one is present.
+      try { if (window.aobSound?.setEnabled) window.aobSound.setEnabled(next); } catch { /* ignore */ }
+      return next;
+    });
+  }
+
+  async function saveEmail() {
+    if (emailBusy) return;
+    const value = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setEmailMsg('Please enter a valid email address');
+      return;
+    }
+    setEmailBusy(true);
+    setEmailMsg('');
+    try {
+      const data = await api('/api/auth/set-email', { email: value });
+      if (data?.user) onUserUpdate?.(data.user);
+      else onUserUpdate?.((prev) => (prev ? { ...prev, email: value } : prev));
+      setEmailMsg('Email saved');
+    } catch (e) {
+      setEmailMsg(e?.message || 'Could not save email');
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function savePassword() {
+    if (pwdBusy) return;
+    if (!oldPassword) { setPwdMsg('Enter your current password'); return; }
+    if (newPassword.length < 6) { setPwdMsg('New password must be at least 6 characters'); return; }
+    if (oldPassword === newPassword) { setPwdMsg('New password must be different'); return; }
+    setPwdBusy(true);
+    setPwdMsg('');
+    try {
+      await api('/api/auth/change-password', { oldPassword, newPassword });
+      setPwdMsg('Password updated');
+      setOldPassword('');
+      setNewPassword('');
+    } catch (e) {
+      const low = (e?.message || '').toLowerCase();
+      if (e?.status === 401 || low.includes('invalid') || low.includes('incorrect') || low.includes('wrong')) {
+        setPwdMsg('Current password is incorrect');
+      } else {
+        setPwdMsg(e?.message || 'Could not update password');
+      }
+    } finally {
+      setPwdBusy(false);
+    }
+  }
+
+  async function handleAvatarFile(e) {
+    const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setAvatarMsg('Please choose an image file');
+      return;
+    }
+    setAvatarBusy(true);
+    setAvatarMsg('');
+    try {
+      let dataUrl = await resizeImageFileToDataUrl(file, 128, 0.85);
+      if (dataUrlByteSize(dataUrl) > AVATAR_MAX_BYTES) {
+        // Retry with stronger compression before giving up.
+        dataUrl = await resizeImageFileToDataUrl(file, 128, 0.6);
+      }
+      if (dataUrlByteSize(dataUrl) > AVATAR_MAX_BYTES) {
+        setAvatarMsg('Image is too large — please pick a simpler picture');
+        return;
+      }
+      const data = await api('/api/profile/avatar', { userId, image: dataUrl });
+      if (data?.user) onUserUpdate?.(data.user);
+      else onUserUpdate?.((prev) => (prev ? { ...prev, avatarImage: dataUrl } : prev));
+      onAvatarChanged?.();
+      setAvatarMsg('Avatar updated');
+    } catch (err) {
+      setAvatarMsg(err?.message || 'Could not upload avatar');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  const uploadedAvatar = user?.avatarImage;
+
+  return (
+    <div className="profile-settings">
+      <style>{PROFILE_SETTINGS_CSS}</style>
+      <h3 className="section-title">⚙️ Settings</h3>
+
+      {/* Avatar upload */}
+      <div className="profile-settings__row profile-settings__row--avatar">
+        <div className="profile-settings__avatar-preview">
+          {uploadedAvatar
+            ? <img src={uploadedAvatar} alt="Your avatar" />
+            : <span className="profile-settings__avatar-fallback">👑</span>}
+        </div>
+        <div className="profile-settings__avatar-body">
+          <p className="profile-settings__label">Profile picture</p>
+          <p className="profile-settings__hint">Upload an image (resized to 128px, max 45&nbsp;KB).</p>
+          <button
+            type="button"
+            className="btn-tiny"
+            disabled={avatarBusy}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {avatarBusy ? 'Uploading…' : 'Upload image'}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={handleAvatarFile}
+          />
+          {avatarMsg && <p className="profile-settings__msg">{avatarMsg}</p>}
+        </div>
+      </div>
+
+      {/* Email */}
+      <div className="profile-settings__row">
+        <label className="profile-settings__label" htmlFor="settings-email">Email</label>
+        <div className="profile-settings__inline">
+          <input
+            id="settings-email"
+            className="profile-settings__input"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            disabled={emailBusy}
+            onChange={(ev) => { setEmail(ev.target.value); setEmailMsg(''); }}
+          />
+          <button type="button" className="btn-tiny" disabled={emailBusy} onClick={saveEmail}>
+            {emailBusy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+        {emailMsg && <p className="profile-settings__msg">{emailMsg}</p>}
+      </div>
+
+      {/* Change password */}
+      <div className="profile-settings__row">
+        <p className="profile-settings__label">Change password</p>
+        <input
+          className="profile-settings__input"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Current password"
+          value={oldPassword}
+          disabled={pwdBusy}
+          onChange={(ev) => { setOldPassword(ev.target.value); setPwdMsg(''); }}
+        />
+        <div className="profile-settings__inline" style={{ marginTop: 8 }}>
+          <input
+            className="profile-settings__input"
+            type="password"
+            autoComplete="new-password"
+            placeholder="New password"
+            value={newPassword}
+            disabled={pwdBusy}
+            onChange={(ev) => { setNewPassword(ev.target.value); setPwdMsg(''); }}
+          />
+          <button type="button" className="btn-tiny" disabled={pwdBusy} onClick={savePassword}>
+            {pwdBusy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+        {pwdMsg && <p className="profile-settings__msg">{pwdMsg}</p>}
+      </div>
+
+      {/* Sound toggle */}
+      <div className="profile-settings__row profile-settings__row--toggle">
+        <div>
+          <p className="profile-settings__label">Sound</p>
+          <p className="profile-settings__hint">Enable or mute game sound effects.</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={soundOn}
+          className={`profile-settings__switch ${soundOn ? 'profile-settings__switch--on' : ''}`}
+          onClick={toggleSound}
+        >
+          <span className="profile-settings__switch-knob" />
+          <span className="profile-settings__switch-label">{soundOn ? 'On' : 'Off'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -273,9 +650,12 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
   const [vipLevels, setVipLevels] = useState(null);
   const [activeSlot, setActiveSlot] = useState(null);
   const [equipBusy, setEquipBusy] = useState(false);
-  const profileAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
+  const resolvedAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
+  // A player-uploaded avatar image takes precedence over the hero-portrait avatar.
+  const uploadedAvatarImage = user?.avatarImage || null;
+  const profileAvatarSrc = uploadedAvatarImage || resolvedAvatarSrc;
   const activeAvatarId = resolveLordAvatarTemplateId({ lordAvatarTemplateId }, heroes);
-  const profileUsesHeroPortrait = true;
+  const profileUsesHeroPortrait = !uploadedAvatarImage;
   const hasFounderFrame = (ownedCosmetics || []).includes('founder_frame');
   const hasArenaCrown = (ownedCosmetics || []).includes('arena_crown');
 
@@ -497,6 +877,13 @@ export default function ProfileTab({ userId, lordNick, lordLevel, lord, power, p
           ))}
         </div>
       </div>
+
+      <ProfileSettingsSection
+        userId={userId}
+        user={user}
+        onUserUpdate={onUserUpdate}
+        onAvatarChanged={onAvatarChanged}
+      />
 
       {heroes?.length > 0 && (
         <div className="profile-avatar-picker">

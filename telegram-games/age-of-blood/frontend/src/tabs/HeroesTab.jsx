@@ -716,10 +716,23 @@ export default function HeroesTab({
   }, [heroes]);
   const cardBackpack = backpack || legacyBackpackFromItems(backpackItems);
   const cardSlotsUsed = Object.values(cardBackpack || {}).filter((c) => c > 0).length;
+  const teamOrder = useMemo(() => {
+    const map = new Map();
+    (battleTeam || []).forEach((uid, idx) => map.set(uid, idx));
+    return map;
+  }, [battleTeam]);
   const catalogList = HEROES_CATALOG.filter((catalogHero) => (
     heroMatchesCodexFilter(catalogHero, filter)
     && (showFullCollection || ownedByTemplate.has(catalogHero.templateId))
-  ));
+  )).slice().sort((a, b) => {
+    const ownedA = ownedByTemplate.get(a.templateId);
+    const ownedB = ownedByTemplate.get(b.templateId);
+    const orderA = ownedA && teamOrder.has(ownedA.uid) ? teamOrder.get(ownedA.uid) : Infinity;
+    const orderB = ownedB && teamOrder.has(ownedB.uid) ? teamOrder.get(ownedB.uid) : Infinity;
+    // Selected squad heroes pinned to the top in their battleTeam slot order;
+    // everyone else keeps the original catalog order (stable sort).
+    return orderA - orderB;
+  });
   const hero = heroes.find(h => h.uid === active);
   const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
   const portrait = hero ? heroCodexPortraitSrc(hero) : null;

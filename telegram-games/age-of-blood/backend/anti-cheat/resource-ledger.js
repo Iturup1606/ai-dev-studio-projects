@@ -41,7 +41,17 @@ function applyResourceChange(user, deltas, ctx, gameSecurity = null) {
       if (key === 'crystals' && amount > 0 && ctx.meta?.paidCrystals) {
         grantPurchasedCrystals(user, amount);
       } else if (amount < 0) {
-        spendResource(user, key, Math.abs(amount));
+        // spendResource() runs the raw key through normalizeResourceKey(), which
+        // lowercases it. Canonical keys like 'summonCards' become 'summoncards',
+        // fail the VALID_RESOURCES check, and the spend silently no-ops — so the
+        // charge is logged but the balance never drops (cards "reappear"). Only
+        // 'crystals' needs spendResource (purchasedCrystalsBalance bookkeeping);
+        // every other tracked key is a plain decrement we can apply directly.
+        if (key === 'crystals') {
+          spendResource(user, key, Math.abs(amount));
+        } else {
+          user.resources[key] = Math.max(0, (user.resources[key] || 0) + amount);
+        }
       } else {
         user.resources[key] = Math.max(0, (user.resources[key] || 0) + amount);
       }
