@@ -22,7 +22,7 @@ import DisabledCtaHint, {
   pvpFightDisabledReason,
   towerFightDisabledReason,
 } from '../components/DisabledCtaHint';
-import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
+import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc, MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
 import {
   HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
   heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
@@ -115,6 +115,7 @@ class ProfileSubtreeBoundary extends React.Component {
 }
 
 export function RankChestsSection({ userId, power, onClaimed }) {
+  const { t } = useI18n();
   const [tiers, setTiers] = useState(null);
   const [msg, setMsg]     = useState('');
 
@@ -130,7 +131,7 @@ export function RankChestsSection({ userId, power, onClaimed }) {
   async function handleClaim(tierId) {
     try {
       const data = await api('/api/rank/claim', { userId, tierId });
-      setMsg(`✅ Получен ${data.tier.name}!`);
+      setMsg(t('profileExtra.chestGot', { name: data.tier.name }));
       setTimeout(() => setMsg(''), 2000);
       onClaimed(data);
       load();
@@ -141,21 +142,21 @@ export function RankChestsSection({ userId, power, onClaimed }) {
 
   return (
     <div className="rank-chests">
-      <h3 className="section-title">🎁 Сундуки за мощь</h3>
+      <h3 className="section-title">{t('profileExtra.chestsTitle')}</h3>
       {msg && <p className="forge-msg">{msg}</p>}
       <div className="rank-chest-list">
-        {tiers.map(t => (
-          <div key={t.id} className={`rank-chest-card ${!t.unlocked ? 'rank-chest-locked' : ''} ${t.claimed ? 'rank-chest-claimed' : ''}`}>
-            <span className="rank-chest-icon">{t.icon}</span>
+        {tiers.map(tier => (
+          <div key={tier.id} className={`rank-chest-card ${!tier.unlocked ? 'rank-chest-locked' : ''} ${tier.claimed ? 'rank-chest-claimed' : ''}`}>
+            <span className="rank-chest-icon">{tier.icon}</span>
             <div className="rank-chest-info">
-              <p className="rank-chest-name">{t.name}</p>
-              <p className="rank-chest-req">Мощь {fmt(t.minPower)}+</p>
-              <p className="rank-chest-reward">🪙 {fmt(t.gold)} · 💎 {fmt(t.crystals)}</p>
+              <p className="rank-chest-name">{tier.name}</p>
+              <p className="rank-chest-req">{t('profileExtra.chestReq', { power: fmt(tier.minPower) })}</p>
+              <p className="rank-chest-reward">🪙 {fmt(tier.gold)} · 💎 {fmt(tier.crystals)}</p>
             </div>
-            {t.claimed ? (
+            {tier.claimed ? (
               <span className="rank-chest-done">✓</span>
-            ) : t.unlocked ? (
-              <button className="btn-tiny" onClick={() => handleClaim(t.id)}>Забрать</button>
+            ) : tier.unlocked ? (
+              <button className="btn-tiny" onClick={() => handleClaim(tier.id)}>{t('profileExtra.chestClaim')}</button>
             ) : (
               <span className="rank-chest-lock">🔒</span>
             )}
@@ -166,12 +167,34 @@ export function RankChestsSection({ userId, power, onClaimed }) {
   );
 }
 
-export function InviteFriendSection({ referralCount }) {
-  function handleInvite(e) {
+export function InviteFriendSection({ referralCount, userId }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  // Персональная реф-ссылка: <origin><path>?ref=<userId>. Работает в браузере —
+  // getReferralFromStartParam() на входе прочитает ?ref= и передаст на /api/init.
+  const inviteLink = (() => {
+    try {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?ref=${encodeURIComponent(userId || '')}`;
+    } catch { return ''; }
+  })();
+
+  async function handleInvite(e) {
     e.preventDefault();
-    const opened = openTelegramGroupInviteLink(TELEGRAM_FRIENDS_INVITE_LINK);
-    if (!opened) {
-      window.alert(`Откройте ссылку вручную: ${TELEGRAM_FRIENDS_INVITE_LINK}`);
+    if (!inviteLink) return;
+    // Пробуем системный «поделиться», иначе копируем в буфер, иначе — ручной ввод.
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Age of Blood', url: inviteLink });
+        return;
+      }
+    } catch { /* пользователь отменил share — падаем в копирование */ }
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt(t('profileExtra.inviteManual', { link: inviteLink }), inviteLink);
     }
   }
 
@@ -180,39 +203,39 @@ export function InviteFriendSection({ referralCount }) {
       <div className="invite-card-left">
         <span className="invite-icon">👥</span>
         <div>
-          <p className="invite-title">Пригласи друга</p>
+          <p className="invite-title">{t('profileExtra.inviteTitle')}</p>
           <p className="invite-sub">
-            +{fmt(3000)} <ResourceIcon type="gold" size="sm" className="invite-sub__icon" /> и +50 <ResourceIcon type="crystals" size="sm" className="invite-sub__icon" /> за каждого · Приглашено: {referralCount}
+            +{fmt(3000)} <ResourceIcon type="gold" size="sm" className="invite-sub__icon" /> {t('profileExtra.inviteAnd')} +50 <ResourceIcon type="crystals" size="sm" className="invite-sub__icon" /> {t('profileExtra.invitePer', { count: referralCount })}
           </p>
+          <p className="invite-link-preview" style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--text-muted, #9aa6bf)', wordBreak: 'break-all' }}>{inviteLink}</p>
         </div>
       </div>
-      <a
-        href={TELEGRAM_FRIENDS_INVITE_LINK}
-        target="_blank"
-        rel="noopener noreferrer"
+      <button
+        type="button"
         className="btn-tiny invite-card__invite-btn"
         onClick={handleInvite}
       >
-        Пригласить
-      </a>
+        {copied ? '✓' : t('profileExtra.inviteBtn')}
+      </button>
     </div>
   );
 }
 
-export function formatVipPerks(tier) {
+export function formatVipPerks(tier, t = null) {
   const perks = [];
-  if (tier.bonusIncome > 0) perks.push(`+${Math.round(tier.bonusIncome * 100)}% к доходу зданий`);
-  if (tier.bonusCombat > 0) perks.push(`+${Math.round(tier.bonusCombat * 100)}% к урону в бою`);
-  if (tier.shopDiscount > 0) perks.push(`−${Math.round(tier.shopDiscount * 100)}% на покупку алмазов за золото`);
+  if (tier.bonusIncome > 0) perks.push(t ? t('profileExtra.vipIncome', { pct: Math.round(tier.bonusIncome * 100) }) : `+${Math.round(tier.bonusIncome * 100)}% к доходу зданий`);
+  if (tier.bonusCombat > 0) perks.push(t ? t('profileExtra.vipCombat', { pct: Math.round(tier.bonusCombat * 100) }) : `+${Math.round(tier.bonusCombat * 100)}% к урону в бою`);
+  if (tier.shopDiscount > 0) perks.push(t ? t('profileExtra.vipDiscount', { pct: Math.round(tier.shopDiscount * 100) }) : `−${Math.round(tier.shopDiscount * 100)}% на покупку алмазов за золото`);
   return perks;
 }
 
 export function VipPrivilegesBody({ levels, vip }) {
-  const tiers = (levels || []).filter((t) => t.level > 0);
+  const { t } = useI18n();
+  const tiers = (levels || []).filter((lvl) => lvl.level > 0);
   return (
     <div className="vip-privileges">
       <p className="vip-privileges__intro">
-        VIP повышается от покупок алмазов в магазине. Бонусы действуют постоянно.
+        {t('profileExtra.vipIntro')}
       </p>
       {tiers.map((tier) => {
         const active = (vip?.level || 0) >= tier.level;
@@ -220,10 +243,10 @@ export function VipPrivilegesBody({ levels, vip }) {
           <div key={tier.level} className={`vip-privileges__row ${active ? 'vip-privileges__row--active' : ''}`}>
             <div className="vip-privileges__head">
               <b>VIP {tier.level}</b>
-              <span className="vip-privileges__need">{fmt(tier.need)} 💎 потрачено</span>
+              <span className="vip-privileges__need">{t('profileExtra.vipSpent', { n: fmt(tier.need) })}</span>
             </div>
             <ul className="vip-privileges__list">
-              {formatVipPerks(tier).map((line) => (
+              {formatVipPerks(tier, t).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
@@ -235,11 +258,12 @@ export function VipPrivilegesBody({ levels, vip }) {
 }
 
 function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEquip, onUnequip, onNavigateForge }) {
+  const { t } = useI18n();
   return createPortal(
     <div className="help-modal-overlay" onClick={onClose}>
       <div className="help-modal" style={{ maxWidth: 380, maxHeight: '80vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="help-modal-close" onClick={onClose} aria-label="Закрыть">✕</button>
-        <h3 className="help-modal-title">{meta.icon} {meta.name}</h3>
+        <button type="button" className="help-modal-close" onClick={onClose} aria-label={t('profileExtra.slotClose')}>✕</button>
+        <h3 className="help-modal-title">{meta.icon} {meta.nameKey ? t(meta.nameKey) : meta.name}</h3>
 
         {equippedItem && (
           <div className="equip-slot-picker__current">
@@ -250,13 +274,13 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
               <p className="equip-slot-picker__current-name">{equippedItem.name}</p>
               {equippedItem.bonusText && <p className="equip-slot-picker__current-bonus">{equippedItem.bonusText}</p>}
             </div>
-            <button type="button" className="btn-tiny" disabled={busy} onClick={onUnequip}>Снять</button>
+            <button type="button" className="btn-tiny" disabled={busy} onClick={onUnequip}>{t('profileExtra.unequip')}</button>
           </div>
         )}
 
-        <p className="equip-slot-picker__label">Доступно в рюкзаке:</p>
+        <p className="equip-slot-picker__label">{t('profileExtra.backpackAvail')}</p>
         {items.length === 0 ? (
-          <p className="empty-text" style={{ margin: '0 0 10px' }}>Нет предметов — скрафтите в Кузнице</p>
+          <p className="empty-text" style={{ margin: '0 0 10px' }}>{t('profileExtra.noItems')}</p>
         ) : (
           <div className="equip-slot-picker__grid">
             {items.map((item) => {
@@ -271,7 +295,7 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
                   title={item.name}
                 >
                   <EquipSprite src={equipImageSrc(item)} variant="backpack" className="backpack-slot__equip-img" />
-                  {isWorn && <span className="equip-slot-picker__worn-tag">Надето</span>}
+                  {isWorn && <span className="equip-slot-picker__worn-tag">{t('profileExtra.worn')}</span>}
                 </button>
               );
             })}
@@ -280,7 +304,7 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
 
         {onNavigateForge && (
           <button type="button" className="btn btn-ghost" style={{ marginTop: 12, width: '100%' }} onClick={() => { onClose(); onNavigateForge(); }}>
-            ⚒️ В кузницу — скрафтить
+            {t('profileExtra.toForge')}
           </button>
         )}
       </div>
@@ -340,11 +364,8 @@ const AVATAR_MAX_BYTES = 45 * 1024;
 
 const PROFILE_SETTINGS_CSS = `
 .profile-settings {
-  margin: 16px 0;
-  padding: 16px;
-  border-radius: var(--radius-panel, 16px);
-  border: 1px solid var(--border-gold, rgba(232, 185, 77, 0.35));
-  background: var(--bg-panel-glass, rgba(12, 18, 36, 0.88));
+  margin: 0;
+  padding: 0;
 }
 .profile-settings .section-title { margin-top: 0; }
 .profile-settings__row {
@@ -448,6 +469,322 @@ const PROFILE_SETTINGS_CSS = `
   background: var(--gold-bright, #f6cd5f);
   transform: translateX(2px);
   box-shadow: 0 0 10px rgba(246, 205, 95, 0.6);
+}
+`;
+
+const PROFILE_CONSUMABLES_CSS = `
+.profile-craftbuffs {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 220, 150, 0.35);
+  background: rgba(24, 48, 32, 0.5);
+}
+.profile-craftbuffs__title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #7fe0a0;
+}
+.profile-craftbuffs__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 3px 0;
+  font-size: 13px;
+  color: var(--text-primary, #e8edf7);
+}
+.profile-craftbuffs__left { color: #9adcb2; font-weight: 600; white-space: nowrap; }
+.profile-consumables { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.profile-consumable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-gold, rgba(232, 185, 77, 0.28));
+  background: var(--bg-panel-glass, rgba(12, 18, 36, 0.85));
+}
+.profile-consumable--rare { border-color: rgba(90, 160, 255, 0.5); }
+.profile-consumable--epic { border-color: rgba(190, 120, 255, 0.5); }
+.profile-consumable__icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
+.profile-consumable__info { flex: 1; min-width: 0; }
+.profile-consumable__name { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary, #e8edf7); }
+.profile-consumable__count { color: var(--gold, #e8b94d); font-weight: 700; }
+.profile-consumable__desc { margin: 2px 0 0; font-size: 12px; color: var(--text-muted, #9aa6bf); }
+.profile-consumable__use { flex-shrink: 0; }
+.profile-consumables__empty {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--text-muted, #9aa6bf);
+}
+.profile-consumables__link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--gold, #e8b94d);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+`;
+
+const PROFILE_REDESIGN_CSS = `
+/* Сворачиваемые секции — компактный профиль */
+.profile-collapse {
+  margin: 10px 0;
+  border-radius: 14px;
+  border: 1px solid var(--border-gold, rgba(232,185,77,0.28));
+  background: var(--bg-panel-glass, rgba(12,18,36,0.82));
+  overflow: hidden;
+}
+.profile-collapse__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 14px;
+  background: none;
+  border: none;
+  color: var(--text-primary, #e8edf7);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.profile-collapse__title { flex: 1; display: flex; align-items: center; gap: 8px; }
+.profile-collapse__icon { font-size: 17px; }
+.profile-collapse__badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold, #e8b94d);
+  background: rgba(232,185,77,0.14);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.profile-collapse__chevron { color: var(--gold, #e8b94d); font-size: 13px; }
+.profile-collapse__body { padding: 0 14px 14px; }
+
+/* Смена имени */
+.profile-rok-name-edit {
+  margin-left: 8px;
+  background: none;
+  border: none;
+  color: var(--gold, #e8b94d);
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0.85;
+  vertical-align: middle;
+}
+.profile-rok-name-edit:hover { opacity: 1; }
+.profile-rename-sheet {
+  max-width: 340px;
+  width: 90%;
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid var(--border-gold, rgba(232,185,77,0.4));
+  background: var(--bg-panel, rgba(14,20,38,0.98));
+  text-align: center;
+}
+.profile-rename-sheet__title { margin: 0 0 4px; font-size: 18px; color: var(--gold, #e8b94d); }
+.profile-rename-sheet__cost { margin: 0 0 12px; font-size: 13px; color: var(--text-muted, #9aa6bf); }
+.profile-rename-sheet__input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(200,212,232,0.25);
+  background: rgba(8,12,24,0.7);
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.profile-rename-sheet__error { margin: 8px 0 0; color: #ff8a8a; font-size: 13px; }
+.profile-rename-sheet__actions { display: flex; gap: 10px; margin-top: 16px; }
+.profile-rename-sheet__actions .btn { flex: 1; }
+
+/* Косметика: выбор рамки/короны */
+.profile-cosmetics__hint { margin: 0 0 10px; font-size: 12px; color: var(--text-muted, #9aa6bf); }
+.profile-cosmetics__group-label {
+  margin: 12px 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--gold, #e8b94d);
+}
+.profile-cosmetics__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+}
+.profile-cosmetic-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(200,212,232,0.16);
+  background: rgba(10,16,30,0.6);
+  cursor: pointer;
+  min-height: 84px;
+}
+.profile-cosmetic-opt--active { border-color: var(--gold, #e8b94d); box-shadow: 0 0 12px rgba(232,185,77,0.4); }
+.profile-cosmetic-opt--locked { opacity: 0.55; cursor: not-allowed; }
+.profile-cosmetic-opt__frame {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #2a3550, #131a2e);
+  display: block;
+}
+.profile-cosmetic-opt__crown { height: 30px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.profile-cosmetic-opt__crown img { width: 30px; height: 30px; object-fit: contain; }
+.profile-crown-glyph { font-size: 24px; line-height: 1; }
+.profile-cosmetic-opt__label { font-size: 11px; color: var(--text-primary, #e8edf7); text-align: center; }
+.profile-cosmetic-opt__lock { font-size: 9px; color: var(--text-muted, #9aa6bf); text-align: center; }
+
+/* Рамки аватара (варианты) */
+.profile-rok-avatar-frame--frame_bronze { box-shadow: 0 0 0 3px #c77b3a, 0 0 14px rgba(199,123,58,0.6); }
+.profile-rok-avatar-frame--frame_silver { box-shadow: 0 0 0 3px #cfd6de, 0 0 14px rgba(207,214,222,0.6); }
+.profile-rok-avatar-frame--frame_gold { box-shadow: 0 0 0 3px #e8b94d, 0 0 16px rgba(232,185,77,0.7); }
+.profile-rok-avatar-frame--frame_mythic { box-shadow: 0 0 0 3px #7ce0ff, 0 0 20px rgba(124,224,255,0.85); animation: profileMythicPulse 2.4s ease-in-out infinite; }
+.profile-rok-avatar-frame--season_elite_frame { box-shadow: 0 0 0 3px #b06cff, 0 0 16px rgba(176,108,255,0.7); }
+.profile-rok-avatar-frame--founder_frame { box-shadow: 0 0 0 3px #e8b94d, 0 0 14px rgba(232,185,77,0.65); }
+@keyframes profileMythicPulse {
+  0%,100% { box-shadow: 0 0 0 3px #7ce0ff, 0 0 14px rgba(124,224,255,0.55); }
+  50% { box-shadow: 0 0 0 3px #a8ecff, 0 0 26px rgba(124,224,255,0.95); }
+}
+/* Короны (CSS-глиф) поверх аватара */
+.profile-rok-avatar-frame .profile-cosmetic-crown--css {
+  position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
+  font-size: 22px; z-index: 4;
+}
+.profile-crown--crown_bronze { color: #e0954f; text-shadow: 0 0 6px rgba(224,149,79,0.85); }
+.profile-crown--crown_silver { color: #dfe6ee; text-shadow: 0 0 6px rgba(223,230,238,0.85); }
+.profile-crown--crown_gold { color: #f6cd5f; text-shadow: 0 0 8px rgba(246,205,95,0.9); }
+
+/* Живой фон профиля — туман, огонь, пепел, свет по краям */
+.profile-tab { position: relative; }
+.profile-tab > *:not(.profile-ambient) { position: relative; z-index: 1; }
+.profile-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.profile-ambient__fog {
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(closest-side at 28% 22%, rgba(120,140,185,0.09), transparent 62%),
+    radial-gradient(closest-side at 74% 58%, rgba(90,110,165,0.08), transparent 62%),
+    radial-gradient(closest-side at 55% 85%, rgba(70,90,140,0.06), transparent 60%);
+  animation: profileFog 26s ease-in-out infinite alternate;
+}
+@keyframes profileFog {
+  from { transform: translate3d(-3%, 1%, 0) scale(1.02); }
+  to { transform: translate3d(3%, -2%, 0) scale(1.06); }
+}
+.profile-ambient__fire {
+  position: absolute;
+  left: 50%;
+  bottom: -12%;
+  width: 78%;
+  height: 42%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center bottom, rgba(232,120,42,0.17), rgba(200,60,30,0.06) 46%, transparent 72%);
+  filter: blur(7px);
+  animation: profileFire 4.6s ease-in-out infinite;
+}
+@keyframes profileFire {
+  0%, 100% { opacity: 0.5; transform: translateX(-50%) scaleY(1); }
+  45% { opacity: 0.85; transform: translateX(-50%) scaleY(1.09); }
+  70% { opacity: 0.62; transform: translateX(-51%) scaleY(1.02); }
+}
+.profile-ambient__edge {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 70px 10px rgba(232,185,77,0.05);
+  background: linear-gradient(120deg, transparent 42%, rgba(232,185,77,0.055) 50%, transparent 58%);
+  background-size: 320% 320%;
+  animation: profileEdge 13s linear infinite;
+}
+@keyframes profileEdge {
+  from { background-position: 0% 0%; }
+  to { background-position: 320% 320%; }
+}
+.profile-ambient__ash {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255,190,120,0.55);
+  box-shadow: 0 0 5px rgba(255,170,90,0.6);
+  opacity: 0;
+  animation: profileAsh linear infinite;
+}
+@keyframes profileAsh {
+  0% { opacity: 0; transform: translateY(0) translateX(0); }
+  12% { opacity: 0.75; }
+  88% { opacity: 0.45; }
+  100% { opacity: 0; transform: translateY(-140px) translateX(16px); }
+}
+.profile-ambient__ash--1 { left: 12%; bottom: 8%; animation-duration: 9s; animation-delay: 0s; }
+.profile-ambient__ash--2 { left: 33%; bottom: 5%; animation-duration: 11s; animation-delay: 2s; }
+.profile-ambient__ash--3 { left: 57%; bottom: 12%; animation-duration: 10s; animation-delay: 4s; }
+.profile-ambient__ash--4 { left: 78%; bottom: 7%; animation-duration: 12s; animation-delay: 1.5s; }
+.profile-ambient__ash--5 { left: 45%; bottom: 16%; animation-duration: 8.5s; animation-delay: 3s; }
+.profile-ambient__ash--6 { left: 88%; bottom: 11%; animation-duration: 13s; animation-delay: 5s; }
+@media (prefers-reduced-motion: reduce) {
+  .profile-ambient__fog, .profile-ambient__fire, .profile-ambient__edge, .profile-ambient__ash { animation: none; }
+  .profile-ambient__ash { opacity: 0.3; }
+}
+
+/* Премиум-карточка силы и XP */
+.profile-tab .profile-rok-power-row {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(246,205,95,0.28);
+  background: linear-gradient(135deg, rgba(40,32,14,0.55), rgba(18,14,8,0.5));
+  box-shadow: 0 0 18px rgba(246,205,95,0.1), inset 0 0 20px rgba(246,205,95,0.05);
+}
+.profile-tab .profile-rok-power-row::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 42%, rgba(255,220,130,0.14) 50%, transparent 58%);
+  background-size: 250% 100%;
+  animation: profileShine 6s linear infinite;
+  pointer-events: none;
+}
+@keyframes profileShine { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+.profile-tab .profile-rok-power-icon {
+  animation: profilePowerPulse 2.6s ease-in-out infinite;
+}
+@keyframes profilePowerPulse {
+  0%, 100% { filter: drop-shadow(0 0 5px rgba(246,205,95,0.7)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 13px rgba(255,205,95,1)); transform: scale(1.08); }
+}
+.profile-tab .profile-rok-xp-bar { overflow: visible; }
+.profile-tab .profile-rok-xp-bar .profile-xp-fill {
+  background: linear-gradient(90deg, #b8781f, #f6cd5f 68%, #fff2c0);
+  box-shadow: 0 0 9px rgba(246,205,95,0.85);
+  border-radius: 6px;
+  position: relative;
+}
+.profile-tab .profile-rok-xp-bar .profile-xp-fill::after {
+  content: '';
+  position: absolute;
+  right: -2px; top: 50%;
+  width: 8px; height: 8px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: #fff6d8;
+  box-shadow: 0 0 8px 2px rgba(255,225,140,0.95);
 }
 `;
 
@@ -564,7 +901,6 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
   return (
     <div className="profile-settings">
       <style>{PROFILE_SETTINGS_CSS}</style>
-      <h3 className="section-title">⚙️ Settings</h3>
 
       {/* Avatar upload */}
       <div className="profile-settings__row profile-settings__row--avatar">
@@ -666,7 +1002,53 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
   );
 }
 
-export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season }) {
+// ── Косметика: рамки и короны (id совпадают с backend/cosmetics.js) ──
+const PROFILE_FRAMES = [
+  { id: 'frame_none', unlockLevel: 0 },
+  { id: 'frame_bronze', unlockLevel: 5 },
+  { id: 'frame_silver', unlockLevel: 15 },
+  { id: 'frame_gold', unlockLevel: 30 },
+  { id: 'frame_mythic', unlockLevel: 50 },
+  { id: 'founder_frame', ownedId: 'founder_frame' },
+  { id: 'season_elite_frame', ownedId: 'season_elite_frame' },
+];
+const PROFILE_CROWNS = [
+  { id: 'crown_none', unlockLevel: 0 },
+  { id: 'crown_bronze', unlockLevel: 10 },
+  { id: 'crown_silver', unlockLevel: 20 },
+  { id: 'crown_gold', unlockLevel: 40 },
+  { id: 'arena_crown', ownedId: 'arena_crown' },
+];
+
+function crownNode(crownId) {
+  if (!crownId || crownId === 'crown_none') return null;
+  if (crownId === 'arena_crown') {
+    return <img className="profile-cosmetic-crown" src="/images/ui/cosmetics/arena-crown.webp" alt="" aria-hidden />;
+  }
+  return <span className={`profile-cosmetic-crown profile-cosmetic-crown--css profile-crown--${crownId}`} aria-hidden>♛</span>;
+}
+function frameOverlayNode(frameId) {
+  if (frameId === 'founder_frame') {
+    return <img className="profile-cosmetic-frame" src="/images/ui/cosmetics/exclusive-frame.webp" alt="" aria-hidden />;
+  }
+  return null;
+}
+
+function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, children }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={`profile-collapse ${open ? 'profile-collapse--open' : ''}`} id={id}>
+      <button type="button" className="profile-collapse__head" onClick={() => setOpen((o) => !o)}>
+        <span className="profile-collapse__title">{icon && <span className="profile-collapse__icon">{icon}</span>}{title}</span>
+        {badge != null && <span className="profile-collapse__badge">{badge}</span>}
+        <span className="profile-collapse__chevron">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div className="profile-collapse__body">{children}</div>}
+    </div>
+  );
+}
+
+export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -681,6 +1063,17 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const [vipLevels, setVipLevels] = useState(null);
   const [activeSlot, setActiveSlot] = useState(null);
   const [equipBusy, setEquipBusy] = useState(false);
+  const equippedFrame = user?.equippedFrame || 'frame_none';
+  const equippedCrown = user?.equippedCrown || 'crown_none';
+  const unlockedFrames = new Set(user?.unlockedCosmetics?.frames || ['frame_none']);
+  const unlockedCrowns = new Set(user?.unlockedCosmetics?.crowns || ['crown_none']);
+  const [cosmeticBusy, setCosmeticBusy] = useState(false);
+  const nickChanges = user?.nickChanges || 0;
+  const renameCost = nickChanges === 0 ? 0 : 500;
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState('');
   const resolvedAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
   // A player-uploaded avatar image takes precedence over the hero-portrait avatar.
   const uploadedAvatarImage = user?.avatarImage || null;
@@ -730,6 +1123,35 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     setAvatarBusy(false);
   }
 
+  async function handleEquipCosmetic(slot, id) {
+    if (cosmeticBusy) return;
+    const unlocked = slot === 'frame' ? unlockedFrames : unlockedCrowns;
+    if (!unlocked.has(id)) return;
+    setCosmeticBusy(true);
+    try {
+      const data = await api('/api/profile/cosmetic', { userId, slot, id });
+      onUserUpdate(data.user);
+    } catch { /* ошибка показана глобальным баннером */ }
+    setCosmeticBusy(false);
+  }
+
+  async function handleRename() {
+    const name = renameValue.trim();
+    if (renameBusy || !name) return;
+    setRenameBusy(true);
+    setRenameError('');
+    try {
+      const data = await api('/api/profile/rename', { userId, nick: name });
+      onUserUpdate(data.user);
+      if (data.firstName) onNickChanged?.(data.firstName);
+      setRenameOpen(false);
+      setRenameValue('');
+    } catch (e) {
+      setRenameError(e?.message || t('profile.rename.error'));
+    }
+    setRenameBusy(false);
+  }
+
   async function handleEquipItem(item) {
     if (equipBusy || !item?.id) return;
     setEquipBusy(true);
@@ -750,11 +1172,24 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     setEquipBusy(false);
   }
 
+  const [consumableBusy, setConsumableBusy] = useState(null);
+  async function handleUseConsumable(id) {
+    if (consumableBusy || !onUseCrafted) return;
+    setConsumableBusy(id);
+    try {
+      await onUseCrafted(id);
+    } catch { /* ошибка уже показана глобальным баннером */ }
+    setConsumableBusy(null);
+  }
+
+  const craftRecipesAll = (craftConfig?.recipes?.length ? craftConfig.recipes : MATERIAL_CRAFT_RECIPES) || [];
+  const ownedConsumables = craftRecipesAll
+    .filter((r) => r.outputType === 'crafted')
+    .map((r) => ({ ...r, count: (backpackItems || {})[`crafted:${r.id}`] || 0 }))
+    .filter((c) => c.count > 0);
+
   const profileMenu = [
     { id: 'expertise', icon: '💎', action: onNavigateExpertise },
-    { id: 'rating', icon: '🥇', action: onNavigateRating },
-    { id: 'forge', icon: '⚒️', action: onNavigateForge },
-    { id: 'guild', icon: '🛡️', action: onNavigateGuild },
     { id: 'chests', icon: '🎁', anchor: 'profile-rank-chests' },
     { id: 'friends', icon: '👥', anchor: 'profile-friends' },
   ];
@@ -791,6 +1226,18 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
 
   return (
     <div className="tab-content profile-tab">
+      <style>{PROFILE_REDESIGN_CSS}</style>
+      <div className="profile-ambient" aria-hidden>
+        <span className="profile-ambient__fog" />
+        <span className="profile-ambient__fire" />
+        <span className="profile-ambient__edge" />
+        <span className="profile-ambient__ash profile-ambient__ash--1" />
+        <span className="profile-ambient__ash profile-ambient__ash--2" />
+        <span className="profile-ambient__ash profile-ambient__ash--3" />
+        <span className="profile-ambient__ash profile-ambient__ash--4" />
+        <span className="profile-ambient__ash profile-ambient__ash--5" />
+        <span className="profile-ambient__ash profile-ambient__ash--6" />
+      </div>
       <TabTitleRow titleImg={TAB_ICONS.profile} title={t('profile.title')} helpId="tabs.profile" />
 
       <div className="profile-rok-hero">
@@ -799,8 +1246,8 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         </div>
 
         <div className="profile-rok-avatar-wrap">
-          <div className={`profile-rok-avatar-frame${hasFounderFrame ? ' profile-rok-avatar-frame--founder' : ''}`}>
-            {hasArenaCrown && <img className="profile-cosmetic-crown" src="/images/ui/cosmetics/arena-crown.webp" alt="" aria-hidden />}
+          <div className={`profile-rok-avatar-frame profile-rok-avatar-frame--${equippedFrame}`}>
+            {crownNode(equippedCrown)}
             <div className="profile-rok-avatar-inner">
               <img
                 className={`profile-rok-avatar-img hero-bust-crop${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
@@ -811,11 +1258,14 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
             </div>
             <span className="profile-rok-level-ring">{lordLevel}</span>
-            {hasFounderFrame && <img className="profile-cosmetic-frame" src="/images/ui/cosmetics/exclusive-frame.webp" alt="" aria-hidden />}
+            {frameOverlayNode(equippedFrame)}
           </div>
         </div>
 
-        <h2 className="profile-rok-name">{lordNick || t('common.lord')}</h2>
+        <h2 className="profile-rok-name">
+          {lordNick || t('common.lord')}
+          <button type="button" className="profile-rok-name-edit" onClick={() => { setRenameValue(lordNick || ''); setRenameError(''); setRenameOpen(true); }} aria-label={t('profile.rename.button')}>✎</button>
+        </h2>
         {(hasArenaCrown || hasFounderFrame) && (
           <div className="profile-cosmetic-bonuses">
             {hasArenaCrown && <span><img src="/images/ui/cosmetics/arena-crown.webp" alt="" /> +3% ATK</span>}
@@ -909,12 +1359,14 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         </div>
       </div>
 
-      <ProfileSettingsSection
-        userId={userId}
-        user={user}
-        onUserUpdate={onUserUpdate}
-        onAvatarChanged={onAvatarChanged}
-      />
+      <CollapsibleSection icon="⚙️" title={t('profile.settingsTitle')}>
+        <ProfileSettingsSection
+          userId={userId}
+          user={user}
+          onUserUpdate={onUserUpdate}
+          onAvatarChanged={onAvatarChanged}
+        />
+      </CollapsibleSection>
 
       {heroes?.length > 0 && (
         <div className="profile-avatar-picker">
@@ -936,6 +1388,56 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           </div>
         </div>
       )}
+
+      <CollapsibleSection icon="🎨" title={t('profile.cosmetics.title')}>
+        <p className="profile-cosmetics__hint">{t('profile.cosmetics.hint')}</p>
+        <p className="profile-cosmetics__group-label">{t('profile.cosmetics.frames')}</p>
+        <div className="profile-cosmetics__grid">
+          {PROFILE_FRAMES.map((f) => {
+            const locked = !unlockedFrames.has(f.id);
+            const active = equippedFrame === f.id;
+            const lockText = f.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: f.unlockLevel });
+            return (
+              <button
+                key={f.id}
+                type="button"
+                className={`profile-cosmetic-opt ${active ? 'profile-cosmetic-opt--active' : ''} ${locked ? 'profile-cosmetic-opt--locked' : ''}`}
+                disabled={locked || cosmeticBusy}
+                onClick={() => handleEquipCosmetic('frame', f.id)}
+              >
+                <span className={`profile-cosmetic-opt__frame profile-rok-avatar-frame--${f.id}`} />
+                <span className="profile-cosmetic-opt__label">{t(`profile.cosmetics.name.${f.id}`)}</span>
+                {locked && <span className="profile-cosmetic-opt__lock">🔒 {lockText}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <p className="profile-cosmetics__group-label">{t('profile.cosmetics.crowns')}</p>
+        <div className="profile-cosmetics__grid">
+          {PROFILE_CROWNS.map((c) => {
+            const locked = !unlockedCrowns.has(c.id);
+            const active = equippedCrown === c.id;
+            const lockText = c.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: c.unlockLevel });
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className={`profile-cosmetic-opt ${active ? 'profile-cosmetic-opt--active' : ''} ${locked ? 'profile-cosmetic-opt--locked' : ''}`}
+                disabled={locked || cosmeticBusy}
+                onClick={() => handleEquipCosmetic('crown', c.id)}
+              >
+                <span className="profile-cosmetic-opt__crown">
+                  {c.id === 'crown_none' ? '—'
+                    : c.id === 'arena_crown' ? <img src="/images/ui/cosmetics/arena-crown.webp" alt="" />
+                    : <span className={`profile-crown-glyph profile-crown--${c.id}`}>♛</span>}
+                </span>
+                <span className="profile-cosmetic-opt__label">{t(`profile.cosmetics.name.${c.id}`)}</span>
+                {locked && <span className="profile-cosmetic-opt__lock">🔒 {lockText}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </CollapsibleSection>
 
       <div className="profile-rok-menu">
         {profileMenu.map(item => (
@@ -999,7 +1501,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         )}
       </div>
 
-      <h3 className="section-title">{t('profile.equipSection')}</h3>
+      <CollapsibleSection title={t('profile.equipSection')} defaultOpen>
       <div className="profile-equip-grid">
         {EQUIP_SLOTS.map(slot => {
           const item = (equipped || {})[slot];
@@ -1027,7 +1529,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               ) : (
                 <>
                   <span className="profile-slot-icon">➕</span>
-                  <p className="profile-slot-empty-label">{meta.name}</p>
+                  <p className="profile-slot-empty-label">{meta.nameKey ? t(meta.nameKey) : meta.name}</p>
                 </>
               )}
             </button>
@@ -1050,26 +1552,75 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           <p className="profile-equip-bonus-title">{t('profile.equipSpecialTitle')}</p>
           <div className="profile-bonus-row">
             {Object.entries(equipSpecials).filter(([,v]) => v > 0).map(([k, v]) => (
-              <span key={k} className="profile-bonus-chip profile-bonus-chip--legend">+{Math.round(v * 100)}% {SPECIAL_LABELS[k]}</span>
+              <span key={k} className="profile-bonus-chip profile-bonus-chip--legend">+{Math.round(v * 100)}% {t(`ui.special.${k}`)}</span>
             ))}
           </div>
         </div>
       )}
 
-      <h3 className="section-title">{t('profile.castleBonuses')}</h3>
+      </CollapsibleSection>
+
+      <style>{PROFILE_CONSUMABLES_CSS}</style>
+      <CollapsibleSection icon="🧪" title={t('buffs.consumablesTitle')} defaultOpen>
+      {craftBuffs?.length > 0 && (
+        <div className="profile-craftbuffs">
+          <p className="profile-craftbuffs__title">{t('buffs.active')}</p>
+          {craftBuffs.map((b) => (
+            <p key={b.id} className="profile-craftbuffs__item">
+              <span>{b.icon || '✨'} {b.name}</span>
+              <span className="profile-craftbuffs__left">{t('buffs.battlesLeft', { n: b.battlesLeft })}</span>
+            </p>
+          ))}
+        </div>
+      )}
+      {ownedConsumables.length > 0 ? (
+        <div className="profile-consumables">
+          {ownedConsumables.map((c) => (
+            <div key={c.id} className={`profile-consumable profile-consumable--${c.rarity || 'common'}`}>
+              <span className="profile-consumable__icon">{c.icon || '🧪'}</span>
+              <div className="profile-consumable__info">
+                <p className="profile-consumable__name">
+                  {c.name} <span className="profile-consumable__count">×{c.count}</span>
+                </p>
+                {c.description && <p className="profile-consumable__desc">{c.description}</p>}
+              </div>
+              <button
+                type="button"
+                className="btn-tiny profile-consumable__use"
+                disabled={consumableBusy === c.id}
+                onClick={() => handleUseConsumable(c.id)}
+              >
+                {consumableBusy === c.id ? '…' : t('buffs.activate')}
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="profile-consumables__empty">
+          {t('buffs.consumablesEmpty')}{' '}
+          <button type="button" className="profile-consumables__link" onClick={onNavigateForge}>
+            {t('buffs.openForge')}
+          </button>
+        </p>
+      )}
+
+      </CollapsibleSection>
+
+      <CollapsibleSection title={t('profile.castleBonuses')}>
       <div className="castle-bonus-list">
         {castleBonuses.map(b => (
           <div key={b.key} className="castle-bonus-row">
             <span className="castle-bonus-icon">{b.icon}</span>
             <div className="castle-bonus-info">
               <p className="castle-bonus-name">
-                {t(`profile.buildings.${b.key}`)} <span className="castle-bonus-lvl">ур.{b.lvl}</span>
+                {t(`profile.buildings.${b.key}`)} <span className="castle-bonus-lvl">{t('profileExtra.buildingLevelShort', { lvl: b.lvl })}</span>
               </p>
               <p className="castle-bonus-text">{t(`profile.buildingBonus.${b.key}`, b.params)}</p>
             </div>
           </div>
         ))}
       </div>
+      </CollapsibleSection>
 
       <ProfileSubtreeBoundary>
         <Suspense fallback={<p className="web3-panel__hint">{t('web3.loading')}</p>}>
@@ -1077,18 +1628,51 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         </Suspense>
       </ProfileSubtreeBoundary>
 
-      <div id="profile-rank-chests">
+      <CollapsibleSection id="profile-rank-chests" icon="🎁" title={t('profile.menu.chests')}>
         <ProfileSubtreeBoundary>
           <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
         </ProfileSubtreeBoundary>
-      </div>
+      </CollapsibleSection>
 
       <ProfileSubtreeBoundary>
         <PurchaseHistorySection userId={userId} onNavigate={onNavigateShopArea} />
       </ProfileSubtreeBoundary>
 
-      <h3 className="section-title" id="profile-friends">👥 Друзья</h3>
-      <InviteFriendSection referralCount={referralCount} />
+      <CollapsibleSection id="profile-friends" icon="👥" title={t('profile.friends')}>
+        <InviteFriendSection referralCount={referralCount} userId={userId} />
+      </CollapsibleSection>
+
+      {renameOpen && (
+        <div className="sheet-overlay" onClick={() => !renameBusy && setRenameOpen(false)}>
+          <div className="sheet profile-rename-sheet" onClick={(e) => e.stopPropagation()}>
+            <h3 className="profile-rename-sheet__title">{t('profile.rename.title')}</h3>
+            <p className="profile-rename-sheet__cost">
+              {renameCost === 0 ? t('profile.rename.free') : t('profile.rename.cost', { n: renameCost })}
+            </p>
+            <input
+              className="profile-rename-sheet__input"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              maxLength={18}
+              placeholder={t('profile.rename.placeholder')}
+            />
+            {renameError && <p className="profile-rename-sheet__error">{renameError}</p>}
+            <div className="profile-rename-sheet__actions">
+              <button type="button" className="btn btn-ghost" disabled={renameBusy} onClick={() => setRenameOpen(false)}>
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={renameBusy || !renameValue.trim()}
+                onClick={handleRename}
+              >
+                {renameBusy ? '…' : (renameCost === 0 ? t('profile.rename.confirmFree') : t('profile.rename.confirmPaid', { n: renameCost }))}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {activeSlot && (
         <EquipSlotPicker

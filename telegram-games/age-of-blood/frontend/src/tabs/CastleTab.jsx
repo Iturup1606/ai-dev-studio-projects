@@ -288,8 +288,10 @@ export function CastleHubScreen({
   );
 }
 export function CastleMapBuilding({ building, onClick, expeditionReady }) {
+  const { t } = useI18n();
   const [pressed, setPressed] = useState(false);
   const isBeacon = building.id === 'beacon';
+  const buildingName = building.nameKey ? t(building.nameKey) : building.name;
 
   return (
     <button
@@ -310,7 +312,7 @@ export function CastleMapBuilding({ building, onClick, expeditionReady }) {
       <div className="map-bld-img">
         <img
           src={building.img}
-          alt={building.name}
+          alt={buildingName}
           onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
         />
         {/* Fallback если нет картинки */}
@@ -326,7 +328,7 @@ export function CastleMapBuilding({ building, onClick, expeditionReady }) {
 
       {/* Надпись */}
       <div className="map-bld-label">
-        <span className="map-bld-name">{building.name}</span>
+        <span className="map-bld-name">{buildingName}</span>
       </div>
 
       {/* Пульс если экспедиция готова */}
@@ -382,7 +384,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
       {constructionQueue?.type === 'building' && (
         <QueueTimer
           finishAt={constructionQueue.finishAt}
-          label={t('castle.build.constructing', { name: CASTLE_UPGRADES.find(u=>u.id===constructionQueue.key)?.name || constructionQueue.key })}
+          label={t('castle.build.constructing', { name: (() => { const u = CASTLE_UPGRADES.find(x=>x.id===constructionQueue.key); return u ? (u.nameKey ? t(u.nameKey) : u.name) : constructionQueue.key; })() })}
           onSpeedup={onSpeedupConstruction}
           resources={resources}
         />
@@ -411,9 +413,9 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                 <span className="cu-lvl-badge">{t('common.lvlShort', { n: lvl })}</span>
               </div>
               <div className="cu-info">
-                <p className="cu-name">{upg.name}</p>
-                <p className="cu-desc">{upg.desc}</p>
-                <p className="cu-bonus">{upg.bonus(lvl)}</p>
+                <p className="cu-name">{upg.nameKey ? t(upg.nameKey) : upg.name}</p>
+                <p className="cu-desc">{upg.descKey ? t(upg.descKey) : upg.desc}</p>
+                <p className="cu-bonus">{upg.bonusKey ? t(upg.bonusKey, upg.bonusParams(lvl)) : upg.bonus(lvl)}</p>
               </div>
             </div>
             <div className="cu-right">
@@ -512,12 +514,12 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
 
               {/* Инфо */}
               <p className="cds-slot-name">
-                {assignedHero ? assignedHero.name.split(' ')[0] : slot.name}
+                {assignedHero ? assignedHero.name.split(' ')[0] : (slot.nameKey ? t(slot.nameKey) : slot.name)}
               </p>
               <p className="cds-slot-desc">
                 {assignedHero
-                  ? <span style={{color: slot.color}}>+{boostVal}% {slot.desc}</span>
-                  : <span style={{opacity:0.5}}>{slot.desc}</span>
+                  ? <span style={{color: slot.color}}>+{boostVal}% {slot.descKey ? t(slot.descKey) : slot.desc}</span>
+                  : <span style={{opacity:0.5}}>{slot.descKey ? t(slot.descKey) : slot.desc}</span>
                 }
               </p>
             </button>
@@ -534,8 +536,8 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             if (!val) return null;
             return (
               <div key={slot.id} className="cds-total-row">
-                <span>{slot.icon} {slot.name}</span>
-                <span style={{color:slot.color}}>+{val}% {slot.desc}</span>
+                <span>{slot.icon} {slot.nameKey ? t(slot.nameKey) : slot.name}</span>
+                <span style={{color:slot.color}}>+{val}% {slot.descKey ? t(slot.descKey) : slot.desc}</span>
               </div>
             );
           })}
@@ -560,7 +562,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
               {DISPLAY_SLOTS.find(s=>s.id===pickingSlot)?.icon} {t('castle.display.pickHeroTitle')}
             </h3>
             <p style={{fontSize:11,color:'var(--text-dim)',margin:'0 0 12px'}}>
-              {DISPLAY_SLOTS.find(s=>s.id===pickingSlot)?.desc}
+              {(() => { const sl = DISPLAY_SLOTS.find(s=>s.id===pickingSlot); return sl ? (sl.descKey ? t(sl.descKey) : sl.desc) : ''; })()}
             </p>
             <div className="heroes-grid" style={{maxHeight:'55vh',overflowY:'auto'}}>
               <button className="hero-card" style={{justifyContent:'center',alignItems:'center',minHeight:70}}
@@ -989,7 +991,7 @@ export function CastleHubTab({
                 <NavIcon src={room.img} alt="" className="castle-room-card__icon" />
               </span>
               <span className="castle-room-card__label">
-                {locked ? t('castle.roomLocked', { label: room.label, n: room.unlockCastleLevel }) : room.label}
+                {locked ? t('castle.roomLocked', { label: room.labelKey ? t(room.labelKey) : room.label, n: room.unlockCastleLevel }) : (room.labelKey ? t(room.labelKey) : room.label)}
               </span>
             </button>
             );

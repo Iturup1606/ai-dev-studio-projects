@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { FALLBACK_LINES, getTooltip, getTooltipOrFallback } from '../data/tooltips';
+import { useI18n } from '../i18n';
 import GameButton from './GameButton';
 import './InfoTooltip.css';
 
@@ -18,6 +19,7 @@ function renderLines(lines) {
 }
 
 function InfoModal({ state, onClose }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!state) return undefined;
     const onKey = (e) => {
@@ -52,7 +54,7 @@ function InfoModal({ state, onClose }) {
           variant="close"
           className="info-modal__close game-btn--icon-hit"
           onClick={onClose}
-          aria-label="Закрыть справку"
+          aria-label={t('info.close')}
         >
           ✕
         </GameButton>
@@ -67,6 +69,7 @@ function InfoModal({ state, onClose }) {
 }
 
 export function InfoProvider({ children }) {
+  const { t } = useI18n();
   const [state, setState] = useState(null);
 
   const closeInfo = useCallback(() => setState(null), []);
@@ -77,14 +80,14 @@ export function InfoProvider({ children }) {
     const hasCustomBody = Boolean(reactContent || lines);
 
     setState({
-      title: title || entry?.title || 'Справка',
+      title: title || entry?.title || t('info.title'),
       lines: hasCustomBody
         ? (reactContent ? null : (lines || [...FALLBACK_LINES]))
         : (entry?.lines || [...FALLBACK_LINES]),
       reactContent: reactContent || null,
       helpId: helpId || null,
     });
-  }, []);
+  }, [t]);
 
   const value = useMemo(() => ({ openInfo, closeInfo }), [openInfo, closeInfo]);
 
@@ -107,6 +110,7 @@ export function useInfo() {
 /** Кнопка «?» — открывает единый popup. helpId из tooltips.js или свой children. */
 export function HelpButton({ helpId, title, children, className = '' }) {
   const { openInfo } = useInfo();
+  const { t } = useI18n();
 
   const handleClick = useCallback(
     (e) => {
@@ -122,7 +126,7 @@ export function HelpButton({ helpId, title, children, className = '' }) {
       type="button"
       className={`help-btn info-help-btn game-btn--icon-hit ${className}`.trim()}
       onClick={handleClick}
-      aria-label={title ? `Справка: ${title}` : 'Справка'}
+      aria-label={title ? t('info.help', { title }) : t('info.title')}
     >
       ?
     </GameButton>
@@ -132,6 +136,7 @@ export function HelpButton({ helpId, title, children, className = '' }) {
 /** Компактная кнопка подсказки рядом с элементом UI. */
 export function InfoTip({ helpId, title, className = '', size = 'sm' }) {
   const { openInfo } = useInfo();
+  const { t } = useI18n();
 
   if (!helpId && !title) return null;
 
@@ -146,7 +151,7 @@ export function InfoTip({ helpId, title, className = '', size = 'sm' }) {
       type="button"
       className={`info-tip-btn info-tip-btn--${size} game-btn--icon-hit ${className}`.trim()}
       onClick={handleClick}
-      aria-label={title || 'Подсказка'}
+      aria-label={title || t('info.tip')}
     >
       ?
     </GameButton>

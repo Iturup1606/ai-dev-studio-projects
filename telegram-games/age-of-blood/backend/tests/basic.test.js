@@ -467,12 +467,11 @@ describe('crafting materials', () => {
     const user = { materials: defaultMaterialsMap() };
     const recipe = getRecipeById('iron_sword');
     assert.ok(recipe);
-    addMaterial(user, 'iron_ore', 300);
-    addMaterial(user, 'wood_mat', 250);
+    // Cost-agnostic: grant exactly the recipe cost so this doesn't re-hardcode a price.
+    for (const [mat, qty] of Object.entries(recipe.cost)) addMaterial(user, mat, qty);
     assert.equal(canPayMaterials(user, recipe.cost), true);
     payMaterials(user, recipe.cost);
-    assert.equal(user.materials.iron_ore, 0);
-    assert.equal(user.materials.wood_mat, 0);
+    for (const mat of Object.keys(recipe.cost)) assert.equal(user.materials[mat], 0);
   });
 
   it('rollBossChestType returns valid chest id', () => {
@@ -563,8 +562,9 @@ describe('hero stat upgrades', () => {
   it('upgradeCostFor grows with level', () => {
     const c1 = upgradeCostFor('attack', 1);
     const c2 = upgradeCostFor('attack', 2);
-    assert.equal(c1.gold, 100);
-    assert.equal(c1.iron, 20);
+    // Bases are ×ECON_SCALE(10) to match the scaled economy.
+    assert.equal(c1.gold, 1000);
+    assert.equal(c1.iron, 200);
     assert.ok(c2.gold > c1.gold);
     assert.ok(c2.iron > c1.iron);
   });
@@ -2066,8 +2066,12 @@ describe('equipment combat rolls', () => {
   });
 
   it('sell gold scales by rarity', () => {
-    assert.equal(RARITY_CONFIG.common.sellGold, 400);
-    assert.equal(RARITY_CONFIG.legendary.sellGold, 9000);
+    // Values are ×ECON_SCALE (10); assert ordering + scale rather than magic numbers.
+    assert.equal(RARITY_CONFIG.common.sellGold, 4000);
+    assert.equal(RARITY_CONFIG.legendary.sellGold, 90000);
+    assert.ok(RARITY_CONFIG.legendary.sellGold > RARITY_CONFIG.epic.sellGold);
+    assert.ok(RARITY_CONFIG.epic.sellGold > RARITY_CONFIG.rare.sellGold);
+    assert.ok(RARITY_CONFIG.rare.sellGold > RARITY_CONFIG.common.sellGold);
   });
 });
 

@@ -5,6 +5,7 @@ import { useBodyScrollLock } from './GameButton';
 import ResourceIcon from './ResourceIcon';
 import { fmt } from '../app/gameUiShared';
 import { trackGameEvent } from '../utils/gameAnalytics';
+import { useI18n } from '../i18n';
 import './SeasonPassModal.css';
 
 const TRACKS = [
@@ -13,41 +14,42 @@ const TRACKS = [
   { key: 'diamond', label: 'DIAMOND PASS', mult: '×3', art: '/images/season-pass/track-diamond.webp' },
 ];
 
-const RARITY = {
-  rare: { color: '#5aa7e0', heroLabel: 'Редкий', gearLabel: 'Редкое' },
-  epic: { color: '#b27cff', heroLabel: 'Эпический', gearLabel: 'Эпическое' },
-  legendary: { color: '#f6cd5f', heroLabel: 'Легендарный', gearLabel: 'Легендарное' },
-  mythic: { color: '#ff6b9d', heroLabel: 'Мифический', gearLabel: 'Мифическое' },
+const RARITY_COLOR = {
+  rare: '#5aa7e0',
+  epic: '#b27cff',
+  legendary: '#f6cd5f',
+  mythic: '#ff6b9d',
 };
 
-function countdown(ms) {
+function countdown(ms, t) {
   const totalMin = Math.max(0, Math.ceil(ms / 60000));
   const d = Math.floor(totalMin / (60 * 24));
   const h = Math.floor((totalMin % (60 * 24)) / 60);
-  if (d > 0) return `${d}д ${h}ч`;
-  if (h > 0) return `${h}ч`;
-  return `${totalMin}м`;
+  if (d > 0) return t('seasonPass.timeDH', { d, h });
+  if (h > 0) return t('seasonPass.timeH', { h });
+  return t('seasonPass.timeM', { m: totalMin });
 }
 
 /** Компактный визуал одной награды (ресурс / герой / шмот). */
 function RewardBits({ reward }) {
+  const { t } = useI18n();
   if (!reward) return <span className="sp-reward-bit sp-reward-bit--empty">—</span>;
   const bits = [];
   if (reward.hero) {
-    const r = RARITY[reward.hero] || RARITY.rare;
+    const color = RARITY_COLOR[reward.hero] || RARITY_COLOR.rare;
     bits.push(
-      <span key="hero" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': r.color }}>
+      <span key="hero" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': color }}>
         <img className="sp-reward-card" src="/images/season-pass/reward-hero.webp" alt="" aria-hidden />
-        <b>{r.heroLabel} герой</b>
+        <b>{t(`seasonPass.rarityHero.${RARITY_COLOR[reward.hero] ? reward.hero : 'rare'}`)}</b>
       </span>,
     );
   }
   if (reward.gear) {
-    const r = RARITY[reward.gear] || RARITY.rare;
+    const color = RARITY_COLOR[reward.gear] || RARITY_COLOR.rare;
     bits.push(
-      <span key="gear" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': r.color }}>
+      <span key="gear" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': color }}>
         <img className="sp-reward-card" src="/images/season-pass/reward-gear.webp" alt="" aria-hidden />
-        <b>{r.gearLabel} снаряжение</b>
+        <b>{t(`seasonPass.rarityGear.${RARITY_COLOR[reward.gear] ? reward.gear : 'rare'}`)}</b>
       </span>,
     );
   }
@@ -74,6 +76,7 @@ function RewardBits({ reward }) {
 }
 
 export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
+  const { t } = useI18n();
   useBodyScrollLock(true);
   const [sp, setSp] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -87,8 +90,8 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
       const d = await api(`/api/season-pass/${userId}`);
       setSp(d.seasonPass);
       if (d.user) onUserUpdate?.(d.user);
-    } catch (e) { setMsg(e.message || 'Ошибка загрузки'); }
-  }, [userId, onUserUpdate]);
+    } catch (e) { setMsg(e.message || t('seasonPass.loadError')); }
+  }, [userId, onUserUpdate, t]);
 
   useEffect(() => {
     trackGameEvent(userId, 'season_pass_open');
@@ -115,7 +118,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
       if (d.user) onUserUpdate?.(d.user);
       setFlash({ day, track });
       setTimeout(() => setFlash(null), 700);
-    } catch (e) { toast(e.message || 'Не удалось получить'); }
+    } catch (e) { toast(e.message || t('seasonPass.claimFailed')); }
     setBusy(false);
   }
 
@@ -127,8 +130,8 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
       trackGameEvent(userId, 'season_pass_buy', { tier });
       setSp(d.seasonPass);
       if (d.user) onUserUpdate?.(d.user);
-      toast(tier === 'diamond' ? 'Diamond Pass активирован!' : 'Gold Pass активирован!');
-    } catch (e) { toast(e.message || 'Покупка не удалась'); }
+      toast(tier === 'diamond' ? t('seasonPass.diamondActivated') : t('seasonPass.goldActivated'));
+    } catch (e) { toast(e.message || t('seasonPass.buyFailed')); }
     setBusy(false);
   }
 
@@ -140,8 +143,8 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
       trackGameEvent(userId, 'season_pass_claim_all', { count: d.claimedCount });
       setSp(d.seasonPass);
       if (d.user) onUserUpdate?.(d.user);
-      toast(`Получено наград: ${d.claimedCount}`);
-    } catch (e) { toast(e.message || 'Не удалось'); }
+      toast(t('seasonPass.claimedCount', { count: d.claimedCount }));
+    } catch (e) { toast(e.message || t('seasonPass.claimAllFailed')); }
     setBusy(false);
   }
 
@@ -150,25 +153,25 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
       <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
         <header className="sp-head">
           <div className="sp-head__title"><img src="/images/season-pass/season-pass-banner.webp" alt="" /> <span>Season Pass</span></div>
-          <button type="button" className="sp-head__close" onClick={onClose} aria-label="Закрыть">✕</button>
+          <button type="button" className="sp-head__close" onClick={onClose} aria-label={t('common.close')}>✕</button>
         </header>
 
         {!sp ? (
-          <p className="sp-loading">{msg || 'Загрузка пропуска…'}</p>
+          <p className="sp-loading">{msg || t('seasonPass.loadingPass')}</p>
         ) : (
           <>
             <div className="sp-subhead">
-              <span className="sp-subhead__timer">⏳ {countdown(sp.msRemaining)}</span>
-              <span className="sp-subhead__day">День {sp.currentDay} / {sp.totalDays}</span>
+              <span className="sp-subhead__timer">⏳ {countdown(sp.msRemaining, t)}</span>
+              <span className="sp-subhead__day">{t('seasonPass.dayOf', { current: sp.currentDay, total: sp.totalDays })}</span>
             </div>
 
-            <section className="sp-reset-note" aria-label="Правила сезонного сброса">
-              <strong>После окончания сезона</strong>
-              <span>Останутся герои и их звёзды, купленные алмазы, VIP и косметика.</span>
-              <span>Сбросятся уровни и навыки героев, ресурсы сезона, здания, PvP, материалы и экипировка.</span>
+            <section className="sp-reset-note" aria-label={t('seasonPass.resetAria')}>
+              <strong>{t('seasonPass.resetTitle')}</strong>
+              <span>{t('seasonPass.resetKeep')}</span>
+              <span>{t('seasonPass.resetLose')}</span>
               {sp.resetPreview && (
                 <small>
-                  Будет сохранено героев: {sp.resetPreview.preserved.heroes.length} · купленных алмазов: {fmt(sp.resetPreview.preserved.purchasedCrystals)}
+                  {t('seasonPass.resetPreview', { heroes: sp.resetPreview.preserved.heroes.length, crystals: fmt(sp.resetPreview.preserved.purchasedCrystals) })}
                 </small>
               )}
             </section>
@@ -185,7 +188,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                     <div className="sp-track-name">{tr.label}<span className="sp-track-mult">{tr.mult}</span></div>
                     {tr.key !== 'free' && (
                       owned ? (
-                        <div className="sp-track-owned">✓ Активен</div>
+                        <div className="sp-track-owned">✓ {t('seasonPass.active')}</div>
                       ) : (
                         <button type="button" className={`sp-buy-btn sp-buy-btn--${tr.key}`} disabled={busy} onClick={() => buyPass(tr.key)}>
                           <ResourceIcon type="crystals" size="xs" /> {fmt(price)}
@@ -235,7 +238,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
 
             <div className="sp-foot">
               <button type="button" className="sp-claimall" onClick={() => setShowAllDays((value) => !value)}>
-                {showAllDays ? 'Скрыть дальние дни' : 'Показать все 30 дней'}
+                {showAllDays ? t('seasonPass.hideFar') : t('seasonPass.showAll', { total: sp.totalDays })}
               </button>
               {msg && <p className="sp-toast">{msg}</p>}
               <button
@@ -244,8 +247,8 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                 disabled={busy || sp.unclaimedCount === 0}
                 onClick={claimAll}
               >
-                🎁 Забрать всё доступное{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
-                <span className="sp-claimall__cost">Бесплатно</span>
+                🎁 {t('seasonPass.claimAll')}{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
+                <span className="sp-claimall__cost">{t('seasonPass.free')}</span>
               </button>
             </div>
           </>

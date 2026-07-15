@@ -19,25 +19,26 @@ export const BACKPACK_ITEM_META = {
 };
 
 export const EQUIP_SLOT_META = {
-  weapon: { icon: '⚔️', name: 'Оружие' },
-  armor: { icon: '🛡️', name: 'Броня' },
-  helm: { icon: '⛑️', name: 'Шлем' },
-  boots: { icon: '👢', name: 'Сапоги' },
-  ring: { icon: '💍', name: 'Кольцо' },
+  weapon: { icon: '⚔️', name: 'Оружие', nameKey: 'equip.weapon' },
+  armor: { icon: '🛡️', name: 'Броня', nameKey: 'equip.armor' },
+  helm: { icon: '⛑️', name: 'Шлем', nameKey: 'equip.helm' },
+  boots: { icon: '👢', name: 'Сапоги', nameKey: 'equip.boots' },
+  ring: { icon: '💍', name: 'Кольцо', nameKey: 'equip.ring' },
 };
 
+// Зеркало backend RARITY_CONFIG.sellGold (×ECON_SCALE=10).
 export const EQUIP_SELL_GOLD = {
-  common: 400,
-  rare: 1200,
-  epic: 3200,
-  legendary: 9000,
+  common: 4000,
+  rare: 12000,
+  epic: 32000,
+  legendary: 90000,
 };
 
 export const EQUIP_RARITY_META = {
-  common: { label: 'Обычное', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
-  rare: { label: 'Редкое', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
-  epic: { label: 'Эпическое', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
-  legendary: { label: 'Легендарное', color: '#c0392b', glow: 'rgba(192,57,43,0.5)' },
+  common: { label: 'Обычное', labelKey: 'gearRarity.common', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
+  rare: { label: 'Редкое', labelKey: 'gearRarity.rare', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
+  epic: { label: 'Эпическое', labelKey: 'gearRarity.epic', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
+  legendary: { label: 'Легендарное', labelKey: 'gearRarity.legendary', color: '#c0392b', glow: 'rgba(192,57,43,0.5)' },
 };
 
 export const EQUIP_SPECIAL_LABELS = {
@@ -48,57 +49,59 @@ export const EQUIP_SPECIAL_LABELS = {
 };
 
 export const CHEST_META = {
-  wood: { name: 'Деревянный сундук', icon: '🪵', img: uiAsset('/images/ui/chest/chest-wood.webp') },
-  stone: { name: 'Каменный сундук', icon: '🪨', img: uiAsset('/images/ui/chest/chest-wood.webp') },
-  gold: { name: 'Золотой сундук', icon: '🪙', img: uiAsset('/images/ui/chest/chest-gold.webp') },
-  iron: { name: 'Железный сундук', icon: '⚙️', img: uiAsset('/images/ui/chest/chest-iron.webp') },
-  crystal: { name: 'Хрустальный сундук', icon: '💎' },
-  hero: { name: 'Сундук героя', icon: '🎴' },
-  boss_common_chest: { name: 'Обычный сундук босса', icon: '📦', rarity: 'common', img: uiAsset('/images/ui/chest/boss_common_chest.webp') },
-  boss_rare_chest: { name: 'Редкий сундук босса', icon: '💎', rarity: 'rare', img: uiAsset('/images/ui/chest/boss_rare_chest.webp') },
-  boss_epic_chest: { name: 'Эпический сундук босса', icon: '👑', rarity: 'epic', img: uiAsset('/images/ui/chest/boss_epic_chest.webp') },
+  wood: { name: 'Деревянный сундук', nameKey: 'chest.name.wood', icon: '🪵', img: uiAsset('/images/ui/chest/chest-wood.webp') },
+  stone: { name: 'Каменный сундук', nameKey: 'chest.name.stone', icon: '🪨', img: uiAsset('/images/ui/chest/chest-wood.webp') },
+  gold: { name: 'Золотой сундук', nameKey: 'chest.name.gold', icon: '🪙', img: uiAsset('/images/ui/chest/chest-gold.webp') },
+  iron: { name: 'Железный сундук', nameKey: 'chest.name.iron', icon: '⚙️', img: uiAsset('/images/ui/chest/chest-iron.webp') },
+  crystal: { name: 'Хрустальный сундук', nameKey: 'chest.name.crystal', icon: '💎' },
+  hero: { name: 'Сундук героя', nameKey: 'chest.name.hero', icon: '🎴' },
+  boss_common_chest: { name: 'Обычный сундук босса', nameKey: 'chest.name.boss_common_chest', icon: '📦', rarity: 'common', img: uiAsset('/images/ui/chest/boss_common_chest.webp') },
+  boss_rare_chest: { name: 'Редкий сундук босса', nameKey: 'chest.name.boss_rare_chest', icon: '💎', rarity: 'rare', img: uiAsset('/images/ui/chest/boss_rare_chest.webp') },
+  boss_epic_chest: { name: 'Эпический сундук босса', nameKey: 'chest.name.boss_epic_chest', icon: '👑', rarity: 'epic', img: uiAsset('/images/ui/chest/boss_epic_chest.webp') },
 };
 
 export const BOSS_CHEST_IDS = ['boss_common_chest', 'boss_rare_chest', 'boss_epic_chest'];
 
 export const MATERIAL_RARITY_META = {
-  common: { label: 'Обычный', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
-  rare: { label: 'Редкий', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
-  epic: { label: 'Эпический', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
+  common: { label: 'Обычный', labelKey: 'matRarity.common', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
+  rare: { label: 'Редкий', labelKey: 'matRarity.rare', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
+  epic: { label: 'Эпический', labelKey: 'matRarity.epic', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
 };
 
 /** Crafting materials catalog (display). Server is source of truth for counts. */
 export const CRAFT_MATERIALS = {
-  iron_ore: { name: 'Железная руда', icon: '⛏️', rarity: 'common', description: 'Сырая руда из шахт.' },
-  wood_mat: { name: 'Древесина (мат.)', icon: '🪵', rarity: 'common', description: 'Материал кузницы, не ресурс замка.' },
-  stone_dust: { name: 'Каменная пыль', icon: '🪨', rarity: 'common', description: 'Измельчённый камень.' },
-  beast_leather: { name: 'Кожа зверя', icon: '🦴', rarity: 'common', description: 'Шкура поверженного зверя.' },
-  silver_shard: { name: 'Серебряный осколок', icon: '🪙', rarity: 'rare', description: 'Осколок серебра.' },
-  blood_crystal: { name: 'Кровавый кристалл', icon: '🔴', rarity: 'rare', description: 'Кристалл из сердца врага.' },
-  rune_shard: { name: 'Осколок руны', icon: '📜', rarity: 'rare', description: 'Фрагмент древней руны.' },
-  magic_essence: { name: 'Магическая эссенция', icon: '✨', rarity: 'rare', description: 'Концентрированная магия.' },
-  boss_heart: { name: 'Сердце босса', icon: '❤️‍🔥', rarity: 'epic', description: 'Сердце поверженного повелителя.' },
-  ancient_seal: { name: 'Древняя печать', icon: '🔏', rarity: 'epic', description: 'Печать забытой эпохи.' },
-  dragon_shard: { name: 'Осколок дракона', icon: '🐉', rarity: 'epic', description: 'Осколок чешуи дракона.' },
-  dark_relic: { name: 'Тёмная реликвия', icon: '🗝️', rarity: 'epic', description: 'Артефакт из теней.' },
+  iron_ore: { name: 'Железная руда', nameKey: 'material.name.iron_ore', icon: '⛏️', rarity: 'common', description: 'Сырая руда из шахт.', descriptionKey: 'material.desc.iron_ore' },
+  wood_mat: { name: 'Древесина (мат.)', nameKey: 'material.name.wood_mat', icon: '🪵', rarity: 'common', description: 'Материал кузницы, не ресурс замка.', descriptionKey: 'material.desc.wood_mat' },
+  stone_dust: { name: 'Каменная пыль', nameKey: 'material.name.stone_dust', icon: '🪨', rarity: 'common', description: 'Измельчённый камень.', descriptionKey: 'material.desc.stone_dust' },
+  beast_leather: { name: 'Кожа зверя', nameKey: 'material.name.beast_leather', icon: '🦴', rarity: 'common', description: 'Шкура поверженного зверя.', descriptionKey: 'material.desc.beast_leather' },
+  silver_shard: { name: 'Серебряный осколок', nameKey: 'material.name.silver_shard', icon: '🪙', rarity: 'rare', description: 'Осколок серебра.', descriptionKey: 'material.desc.silver_shard' },
+  blood_crystal: { name: 'Кровавый кристалл', nameKey: 'material.name.blood_crystal', icon: '🔴', rarity: 'rare', description: 'Кристалл из сердца врага.', descriptionKey: 'material.desc.blood_crystal' },
+  rune_shard: { name: 'Осколок руны', nameKey: 'material.name.rune_shard', icon: '📜', rarity: 'rare', description: 'Фрагмент древней руны.', descriptionKey: 'material.desc.rune_shard' },
+  magic_essence: { name: 'Магическая эссенция', nameKey: 'material.name.magic_essence', icon: '✨', rarity: 'rare', description: 'Концентрированная магия.', descriptionKey: 'material.desc.magic_essence' },
+  boss_heart: { name: 'Сердце босса', nameKey: 'material.name.boss_heart', icon: '❤️‍🔥', rarity: 'epic', description: 'Сердце поверженного повелителя.', descriptionKey: 'material.desc.boss_heart' },
+  ancient_seal: { name: 'Древняя печать', nameKey: 'material.name.ancient_seal', icon: '🔏', rarity: 'epic', description: 'Печать забытой эпохи.', descriptionKey: 'material.desc.ancient_seal' },
+  dragon_shard: { name: 'Осколок дракона', nameKey: 'material.name.dragon_shard', icon: '🐉', rarity: 'epic', description: 'Осколок чешуи дракона.', descriptionKey: 'material.desc.dragon_shard' },
+  dark_relic: { name: 'Тёмная реликвия', nameKey: 'material.name.dark_relic', icon: '🗝️', rarity: 'epic', description: 'Артефакт из теней.', descriptionKey: 'material.desc.dark_relic' },
 };
 
 export const CRAFTED_ITEM_META = {
-  leather_armor: { name: 'Кожаная броня', icon: '🦴', rarity: 'common', description: 'Расходник: +8% защита на 5 боёв.' },
-  sharpening_stone: { name: 'Точильный камень', icon: '🪨', rarity: 'common', description: 'Расходник: +10% урон на 5 боёв.' },
-  blood_amulet: { name: 'Амулет крови', icon: '🩸', rarity: 'rare', description: 'Расходник: +12% макс. HP на 5 боёв.' },
-  rune_elixir: { name: 'Рунический эликсир', icon: '✨', rarity: 'rare', description: 'Расходник: +6% крит и +10% скорость атаки на 5 боёв.' },
-  hero_seal: { name: 'Печать героя', icon: '🏅', rarity: 'epic', description: 'Расходник: +10% урон, защита и HP на 3 боя.' },
-  dragon_bulwark: { name: 'Драконий оплот', icon: '🐉', rarity: 'epic', description: 'Расходник: +15% защита и +10% поглощение на 3 боя.' },
+  leather_armor: { name: 'Кожаная броня', nameKey: 'crafted.name.leather_armor', icon: '🦴', rarity: 'common', description: 'Расходник: +8% защита на 5 боёв.', descriptionKey: 'crafted.desc.leather_armor' },
+  sharpening_stone: { name: 'Точильный камень', nameKey: 'crafted.name.sharpening_stone', icon: '🪨', rarity: 'common', description: 'Расходник: +10% урон на 5 боёв.', descriptionKey: 'crafted.desc.sharpening_stone' },
+  blood_amulet: { name: 'Амулет крови', nameKey: 'crafted.name.blood_amulet', icon: '🩸', rarity: 'rare', description: 'Расходник: +12% макс. HP на 5 боёв.', descriptionKey: 'crafted.desc.blood_amulet' },
+  rune_elixir: { name: 'Рунический эликсир', nameKey: 'crafted.name.rune_elixir', icon: '✨', rarity: 'rare', description: 'Расходник: +6% крит и +10% скорость атаки на 5 боёв.', descriptionKey: 'crafted.desc.rune_elixir' },
+  hero_seal: { name: 'Печать героя', nameKey: 'crafted.name.hero_seal', icon: '🏅', rarity: 'epic', description: 'Расходник: +10% урон, защита и HP на 3 боя.', descriptionKey: 'crafted.desc.hero_seal' },
+  dragon_bulwark: { name: 'Драконий оплот', nameKey: 'crafted.name.dragon_bulwark', icon: '🐉', rarity: 'epic', description: 'Расходник: +15% защита и +10% поглощение на 3 боя.', descriptionKey: 'crafted.desc.dragon_bulwark' },
 };
 
 export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'iron_sword',
     name: 'Железный меч',
+    nameKey: 'recipe.name.iron_sword',
     icon: '⚔️',
     rarity: 'common',
     description: 'Простой, но надёжный клинок кузнеца.',
+    descriptionKey: 'recipe.desc.iron_sword',
     outputType: 'equip',
     outputId: 'iron_sword',
     cost: { iron_ore: 10, wood_mat: 5 },
@@ -106,9 +109,11 @@ export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'leather_armor',
     name: 'Кожаная броня',
+    nameKey: 'recipe.name.leather_armor',
     icon: '🦴',
     rarity: 'common',
     description: 'Лёгкая броня из шкуры зверя.',
+    descriptionKey: 'recipe.desc.leather_armor',
     outputType: 'crafted',
     outputId: 'leather_armor',
     cost: { beast_leather: 8, wood_mat: 4 },
@@ -116,9 +121,11 @@ export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'sharpening_stone',
     name: 'Точильный камень',
+    nameKey: 'recipe.name.sharpening_stone',
     icon: '🪨',
     rarity: 'common',
     description: 'Временно усиливает атаку героя.',
+    descriptionKey: 'recipe.desc.sharpening_stone',
     outputType: 'crafted',
     outputId: 'sharpening_stone',
     cost: { stone_dust: 6, iron_ore: 4 },
@@ -126,9 +133,11 @@ export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'blood_amulet',
     name: 'Амулет крови',
+    nameKey: 'recipe.name.blood_amulet',
     icon: '🩸',
     rarity: 'rare',
     description: 'Амулет, питающийся кровью врагов.',
+    descriptionKey: 'recipe.desc.blood_amulet',
     outputType: 'crafted',
     outputId: 'blood_amulet',
     cost: { blood_crystal: 3, magic_essence: 5, silver_shard: 2 },
@@ -136,9 +145,11 @@ export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'rune_elixir',
     name: 'Рунический эликсир',
+    nameKey: 'recipe.name.rune_elixir',
     icon: '✨',
     rarity: 'rare',
     description: 'Усиливает крит и скорость на одну сессию фарма.',
+    descriptionKey: 'recipe.desc.rune_elixir',
     outputType: 'crafted',
     outputId: 'rune_elixir',
     cost: { rune_shard: 4, magic_essence: 3, blood_crystal: 2 },
@@ -146,9 +157,11 @@ export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'hero_seal',
     name: 'Печать героя',
+    nameKey: 'recipe.name.hero_seal',
     icon: '🏅',
     rarity: 'epic',
     description: 'Древняя печать, усиливающая дух воина.',
+    descriptionKey: 'recipe.desc.hero_seal',
     outputType: 'crafted',
     outputId: 'hero_seal',
     cost: { rune_shard: 5, ancient_seal: 1, magic_essence: 3 },
@@ -156,9 +169,11 @@ export const MATERIAL_CRAFT_RECIPES = [
   {
     id: 'dragon_bulwark',
     name: 'Драконий оплот',
+    nameKey: 'recipe.name.dragon_bulwark',
     icon: '🐉',
     rarity: 'epic',
     description: 'Мощный защитный артефакт из осколков дракона.',
+    descriptionKey: 'recipe.desc.dragon_bulwark',
     outputType: 'crafted',
     outputId: 'dragon_bulwark',
     cost: { dragon_shard: 2, boss_heart: 1, dark_relic: 1 },
@@ -250,6 +265,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       ...base,
       name: cat?.name || id,
       subtitle: 'Карта героя',
+      subtitleKey: 'backpack.sub.card',
       image: local.portrait || cat?.image || '/images/heroes/placeholder.png',
       canDestroy: cat && !['gold', 'legendary', 'mythic', 'epic'].includes(cat.rarity),
       destroyType: 'card',
@@ -265,6 +281,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     const rarityMeta = EQUIP_RARITY_META[rarity] || EQUIP_RARITY_META.common;
     const slotMeta = EQUIP_SLOT_META[recipe?.slot] || { icon: '⚔️', name: 'Снаряжение' };
     const bonusFromRoll = roll?.bonus;
+    const specialFromRecipe = !roll?.specialProp && recipe?.special?.type ? recipe.special : null;
     return {
       ...base,
       id,
@@ -272,15 +289,19 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       roll,
       name: recipe?.name || id,
       subtitle: slotMeta.name,
+      subtitleKey: slotMeta.nameKey || 'backpack.sub.equip',
       slotIcon: slotMeta.icon,
       image: recipe ? equipImageSrc(recipe) : equipAsset(id),
       rarity,
       rarityLabel: rarityMeta.label,
+      rarityLabelKey: rarityMeta.labelKey,
       rarityColor: rarityMeta.color,
       rarityGlow: rarityMeta.glow,
       reqLevel: recipe?.reqLevel,
       bonusText: bonusFromRoll ? formatEquipBonus(bonusFromRoll) : '',
       specialText: roll?.specialProp ? `${roll.specialProp.display} ${roll.specialProp.label}` : formatEquipSpecial(recipe?.special),
+      specialType: specialFromRecipe ? specialFromRecipe.type : null,
+      specialPct: specialFromRecipe ? Math.round((specialFromRecipe.value || 0) * 100) : null,
       power: roll?.power || 0,
       canDestroy: false,
       isEquipment: true,
@@ -293,10 +314,13 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       name: cm.name,
+      nameKey: cm.nameKey,
       subtitle: 'Сундук',
+      subtitleKey: 'backpack.sub.chest',
       image: cm.img || (BOSS_CHEST_IDS.includes(id) ? uiAsset(`/images/ui/chest/${id}.webp`) : null),
       rarity: cm.rarity,
       rarityLabel: rarityMeta?.label,
+      rarityLabelKey: rarityMeta?.labelKey,
       rarityColor: rarityMeta?.color,
       rarityGlow: rarityMeta?.glow,
     };
@@ -308,15 +332,19 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       name: ci.name,
+      nameKey: ci.nameKey,
       subtitle: 'Созданный предмет',
+      subtitleKey: 'backpack.sub.crafted',
       image: ci.image ? uiAsset(ci.image) : craftedAsset(id),
       emoji: ci.icon,
       canDestroy: false,
       rarity: ci.rarity,
       rarityLabel: rarityMeta.label,
+      rarityLabelKey: rarityMeta.labelKey,
       rarityColor: rarityMeta.color,
       rarityGlow: rarityMeta.glow,
       description: ci.description,
+      descriptionKey: ci.descriptionKey,
     };
   }
 
@@ -326,12 +354,15 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       name: mm.name,
+      nameKey: mm.nameKey,
       subtitle: 'Материал',
+      subtitleKey: 'backpack.sub.material',
       image: mm.image ? uiAsset(mm.image) : materialAsset(id),
       emoji: mm.icon,
       canDestroy: false,
       rarity: mm.rarity,
       rarityLabel: rarityMeta.label,
+      rarityLabelKey: rarityMeta.labelKey,
       rarityColor: rarityMeta.color,
       rarityGlow: rarityMeta.glow,
     };
@@ -341,7 +372,9 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       name: 'Карта призыва',
+      nameKey: 'resources.summonCards',
       subtitle: 'Призыв',
+      subtitleKey: 'backpack.sub.summon',
       image: uiAsset('/images/ui/res/res-summon-card.png'),
       canDestroy: false,
     };

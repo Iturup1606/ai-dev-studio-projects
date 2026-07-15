@@ -3,12 +3,12 @@
  */
 
 export const BATTLE_RESOURCE_META = [
-  { key: 'gold', icon: '🪙', label: 'Золото' },
-  { key: 'wood', icon: '🪵', label: 'Древесина' },
-  { key: 'stone', icon: '🪨', label: 'Камень' },
-  { key: 'crystals', icon: '💎', label: 'Алмазы' },
-  { key: 'heroDust', icon: '✨', label: 'Пыль героя' },
-  { key: 'summonCards', icon: '🃏', label: 'Карты призыва' },
+  { key: 'gold', icon: '🪙', label: 'Золото', labelKey: 'battleReward.gold' },
+  { key: 'wood', icon: '🪵', label: 'Древесина', labelKey: 'battleReward.wood' },
+  { key: 'stone', icon: '🪨', label: 'Камень', labelKey: 'battleReward.stone' },
+  { key: 'crystals', icon: '💎', label: 'Алмазы', labelKey: 'battleReward.crystals' },
+  { key: 'heroDust', icon: '✨', label: 'Пыль героя', labelKey: 'battleReward.heroDust' },
+  { key: 'summonCards', icon: '🃏', label: 'Карты призыва', labelKey: 'battleReward.summonCards' },
 ];
 
 /** @returns {{ key: string, icon: string, label: string, amount: number }[]} */
@@ -51,16 +51,19 @@ export function computeBattleStats(battleResult) {
   return { rounds, damageDealt, crits, alliesAlive, alliesTotal };
 }
 
-export function outcomeModeLabel(mode, floor, isBoss, extra) {
-  if (mode === 'pvp') return 'Арена PvP';
-  if (mode === 'tower') return floor ? `Башня · этаж ${floor}` : 'Башня';
+export function outcomeModeLabel(mode, floor, isBoss, extra, t) {
+  if (mode === 'pvp') return t('battleReport.modePvp');
+  if (mode === 'tower') return floor ? t('battleReport.modeTowerFloor', { floor }) : t('battleReport.modeTower');
   if (mode === 'territory') {
-    const resNames = { gold: 'золото', wood: 'дерево', stone: 'камень', iron: 'руда' };
-    const res = resNames[extra?.resType] || 'ресурсы';
-    return extra?.guardName ? `Территория · ${extra.guardName}` : `Территория · ${res}`;
+    const res = ['gold', 'wood', 'stone', 'iron'].includes(extra?.resType)
+      ? t(`battleReport.res.${extra.resType}`)
+      : t('battleReport.res.default');
+    return extra?.guardName
+      ? t('battleReport.modeTerritoryGuard', { guard: extra.guardName })
+      : t('battleReport.modeTerritoryRes', { res });
   }
-  if (floor) return isBoss ? `Босс · этаж ${floor}` : `Подземелье · этаж ${floor}`;
-  return 'Бой';
+  if (floor) return isBoss ? t('battleReport.modeBossFloor', { floor }) : t('battleReport.modeDungeonFloor', { floor });
+  return t('battleReport.modeBattle');
 }
 
 /** Урон по героям команды A из лога боя */
@@ -133,7 +136,7 @@ export function damageDealtPct(battleResult) {
 }
 
 /** Контекстная подсказка при поражении */
-export function buildLossHint(battleResult, context = {}) {
+export function buildLossHint(battleResult, context = {}, t) {
   if (!battleResult || battleResult.winner === 'A' || battleResult.winner === 'draw') return null;
 
   const dealtPct = damageDealtPct(battleResult);
@@ -144,27 +147,27 @@ export function buildLossHint(battleResult, context = {}) {
 
   if (mode === 'tower' && floor) {
     if (dealtPct >= 70) {
-      return `Босс этажа ${floor} почти повержен (${enemyLeft}% HP осталось) — прокачай уровень или экипировку.`;
+      return t('battleReport.lossTowerNearWin', { floor, left: enemyLeft });
     }
     if (dealtPct >= 40) {
-      return `На этаже ${floor} не хватило урона (${dealtPct}% по боссу) — усиль отряд или добавь синергию классов.`;
+      return t('battleReport.lossTowerMidDamage', { floor, pct: dealtPct });
     }
-    return `Этаж ${floor} слишком силён — повысь уровень героев, казарму или исследования боя.`;
+    return t('battleReport.lossTowerTooStrong', { floor });
   }
 
   if (mode === 'pvp') {
-    return 'Соперник оказался сильнее — улучши экипировку и подбери синергию отряда.';
+    return t('battleReport.lossPvp');
   }
 
   if (dealtPct >= 60) {
-    return `Почти победа (${enemyLeft}% HP у врагов) — усиль защиту или добавь лечение в отряд.`;
+    return t('battleReport.lossNearWin', { left: enemyLeft });
   }
 
   if (stats.alliesAlive === 0 && stats.rounds <= 5) {
-    return 'Враги слишком быстро разбили отряд — добавь танка или подними выносливость.';
+    return t('battleReport.lossFast');
   }
 
-  return 'Укрепи отряд и попробуй снова — награда только за победу.';
+  return t('battleReport.lossGeneric');
 }
 
 /** Строки вкладов мощи отряда (до боя) */
@@ -172,10 +175,10 @@ export function teamPowerLayerRows(snapshot) {
   if (!snapshot?.power) return [];
   const { power, deltas = {} } = snapshot;
   return [
-    { key: 'base', label: 'База героев', value: power.base, delta: null },
-    { key: 'buildings', label: 'Здания и исследования', value: power.afterBuildings, delta: deltas.buildings },
-    { key: 'equipment', label: 'Экипировка лорда', value: power.afterEquipment, delta: deltas.equipment },
-    { key: 'synergy', label: 'Синергия отряда', value: power.final, delta: deltas.synergy },
+    { key: 'base', label: 'База героев', labelKey: 'battleReport.layerBase', value: power.base, delta: null },
+    { key: 'buildings', label: 'Здания и исследования', labelKey: 'battleReport.layerBuildings', value: power.afterBuildings, delta: deltas.buildings },
+    { key: 'equipment', label: 'Экипировка лорда', labelKey: 'battleReport.layerEquipment', value: power.afterEquipment, delta: deltas.equipment },
+    { key: 'synergy', label: 'Синергия отряда', labelKey: 'battleReport.layerSynergy', value: power.final, delta: deltas.synergy },
   ];
 }
 
@@ -183,12 +186,12 @@ export function teamPowerLayerRows(snapshot) {
 export function combatSideMetricRows(sideStats, fmt) {
   if (!sideStats) return [];
   const rows = [
-    { key: 'direct', label: 'Прямой урон', value: sideStats.directDamage, icon: '⚔️' },
-    { key: 'dot', label: 'Урон от статусов', value: sideStats.dotDamage, icon: '🔥' },
-    { key: 'heal', label: 'Исцеление', value: sideStats.healing, icon: '💚' },
-    { key: 'crits', label: 'Криты', value: sideStats.crits, icon: '💥', format: 'count' },
-    { key: 'dodges', label: 'Уклонения', value: sideStats.dodges, icon: '💨', format: 'count' },
-    { key: 'statusTicks', label: 'Тики статусов', value: sideStats.statusTicks, icon: '✨', format: 'count' },
+    { key: 'direct', label: 'Прямой урон', labelKey: 'battleReport.metricDirect', value: sideStats.directDamage, icon: '⚔️' },
+    { key: 'dot', label: 'Урон от статусов', labelKey: 'battleReport.metricDot', value: sideStats.dotDamage, icon: '🔥' },
+    { key: 'heal', label: 'Исцеление', labelKey: 'battleReport.metricHeal', value: sideStats.healing, icon: '💚' },
+    { key: 'crits', label: 'Криты', labelKey: 'battleReport.metricCrits', value: sideStats.crits, icon: '💥', format: 'count' },
+    { key: 'dodges', label: 'Уклонения', labelKey: 'battleReport.metricDodges', value: sideStats.dodges, icon: '💨', format: 'count' },
+    { key: 'statusTicks', label: 'Тики статусов', labelKey: 'battleReport.metricStatusTicks', value: sideStats.statusTicks, icon: '✨', format: 'count' },
   ];
   return rows
     .filter((r) => (r.format === 'count' ? r.value > 0 : r.value > 0))

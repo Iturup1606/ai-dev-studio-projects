@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api.js';
 import { teamPowerLayerRows } from '../utils/battleOutcome';
+import { useI18n } from '../i18n';
 import './BattleTeamPowerPanel.css';
 
 export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, fmt }) {
+  const { t } = useI18n();
   const [snapshot, setSnapshot] = useState(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,28 +39,28 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
         className="battle-team-power__toggle"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        title="Приблизительная оценка по характеристикам отряда. Не предсказывает исход боя — победа зависит от навыков, синергии и хода сражения."
+        title={t('teamPower.tooltip')}
       >
-        <span>📊 Оценка силы отряда{finalPower ? `: ~${fmt(finalPower)}` : ''}</span>
+        <span>📊 {t('teamPower.title')}{finalPower ? `: ~${fmt(finalPower)}` : ''}</span>
         <span className="battle-team-power__chevron" aria-hidden>{open ? '▲' : '▼'}</span>
       </button>
 
       {open && (
         <div className="battle-team-power__body">
           <p className="battle-team-power__hint">
-            Приблизительная оценка по характеристикам — не предсказывает победителя.
+            {t('teamPower.hint')}
           </p>
           {loading && !snapshot && (
-            <p className="battle-team-power__hint">Загрузка…</p>
+            <p className="battle-team-power__hint">{t('common.loading')}</p>
           )}
           {!loading && !snapshot?.power && (
-            <p className="battle-team-power__hint">Не удалось загрузить отчёт</p>
+            <p className="battle-team-power__hint">{t('teamPower.loadError')}</p>
           )}
           {layers.length > 0 && (
             <div className="battle-team-power__layers">
               {layers.map((row) => (
                 <div key={row.key} className="battle-team-power__row">
-                  <span className="battle-team-power__label">{row.label}</span>
+                  <span className="battle-team-power__label">{t(row.labelKey)}</span>
                   <span className="battle-team-power__value">
                     {fmt(row.value)}
                     {row.delta > 0 && (
@@ -70,7 +72,7 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
             </div>
           )}
           {snapshot?.bonuses?.synergyPct > 0 && (
-            <p className="battle-team-power__hint">🔗 Синергия: +{snapshot.bonuses.synergyPct}% к STR/INT</p>
+            <p className="battle-team-power__hint">🔗 {t('teamPower.synergy', { pct: snapshot.bonuses.synergyPct })}</p>
           )}
           {snapshot?.heroes?.length > 0 && (
             <div className="battle-team-power__heroes">

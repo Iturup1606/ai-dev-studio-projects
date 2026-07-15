@@ -1948,6 +1948,29 @@ html, body, #root {
   text-align: center;
   line-height: 1.45;
 }
+.chest-vault-screen__section-title {
+  margin: 20px 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--gold, #e8b94d);
+  text-align: center;
+}
+/* Боссовые сундуки — на том же атмосферном фоне, что и обычные 3 */
+.chest-vault-screen__stage--boss {
+  min-height: 0;
+  align-items: end;
+  padding-bottom: 10px;
+}
+/* Свечение под боссовым сундуком — по редкости */
+.chest-vault-item--boss.chest-vault-item--ready .chest-vault-item__glow {
+  background: radial-gradient(ellipse at center, var(--chest-rarity-glow, rgba(246,205,95,0.5)), transparent 72%);
+}
+.chest-vault-item--boss .chest-vault-item__count {
+  box-shadow: 0 0 10px var(--chest-rarity-glow, transparent);
+}
+.chest-vault-item--boss-rare .chest-vault-item__name { color: #9ad0ff; }
+.chest-vault-item--boss-epic .chest-vault-item__name { color: #d9a8ff; }
 .dev-craft-panel {
   margin-top: 12px;
   padding: 10px;

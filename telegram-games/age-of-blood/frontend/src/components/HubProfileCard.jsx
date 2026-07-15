@@ -1,5 +1,6 @@
 import { fmt } from '../utils/gameFormat';
 import { heroCodexPortraitSrc, DEFAULT_LORD_AVATAR_TEMPLATE_ID } from '../data/heroesCatalog';
+import { useI18n } from '../i18n';
 
 export default function HubProfileCard({
   lord,
@@ -10,6 +11,7 @@ export default function HubProfileCard({
   vipNotify = false,
   onProfileClick,
 }) {
+  const { t } = useI18n();
   const xpPercent = Math.min(100, Math.round((lord.xp / (lord.xpToNext || 1)) * 100));
   const avatarSrc = lordAvatarSrc || heroCodexPortraitSrc(DEFAULT_LORD_AVATAR_TEMPLATE_ID);
 
@@ -19,7 +21,7 @@ export default function HubProfileCard({
       className="hub-profile-card"
       data-testid="hub-profile-card"
       onClick={onProfileClick}
-      aria-label="Профиль лорда"
+      aria-label={t('hub.lordProfile')}
     >
       <div className="hub-profile-card__avatar">
         {avatarSrc ? (
@@ -34,15 +36,15 @@ export default function HubProfileCard({
       </div>
       <div className="hub-profile-card__body">
         <div className="hub-profile-card__head">
-          <span className="hub-profile-card__name">{lordNick || 'Лорд'}</span>
-          <span className="hub-profile-card__level">Ур.{lord.level}</span>
+          <span className="hub-profile-card__name">{lordNick || t('common.lord')}</span>
+          <span className="hub-profile-card__level">{t('common.lvlShort', { n: lord.level })}</span>
         </div>
-        <div className="hub-profile-card__xp" aria-label={`Опыт ${lord.xp} из ${lord.xpToNext}`}>
+        <div className="hub-profile-card__xp" aria-label={t('hubProfile.xpAria', { xp: lord.xp, max: lord.xpToNext })}>
           <div className="hub-profile-card__xp-fill" style={{ width: `${xpPercent}%` }} />
           <span className="hub-profile-card__xp-text">{fmt(lord.xp)}/{fmt(lord.xpToNext)}</span>
         </div>
         <div className="hub-profile-card__badges">
-          <span className="hub-profile-card__bm">Мощь {fmt(power)}</span>
+          <span className="hub-profile-card__bm">{t('common.power')} {fmt(power)}</span>
           <span className="hub-profile-card__vip">
             VIP {vip?.level || 0}
             {vipNotify && <span className="hub-profile-card__vip-dot" aria-hidden />}

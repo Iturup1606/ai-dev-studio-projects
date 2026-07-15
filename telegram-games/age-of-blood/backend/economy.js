@@ -94,7 +94,9 @@ function castleUpgradeCost(level) {
 const GEAR_BASE_TOTAL = 25000;
 const GEAR_RARITY_MULT = { common: 1, rare: 2.5, epic: 5, legendary: 10 };
 const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
-const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.004, epic: 0.008, legendary: 0.012 };
+// Снижено ×5, чтобы легендарки/эпик были достижимы для F2P (было rare .004/epic .008/leg .012 →
+// эпик ~1000💎, легенда ~3000💎 за шт — по факту пейволл при капе 200💎/день).
+const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.0008, epic: 0.0016, legendary: 0.0024 };
 /** Доля железа в стоимости эпика/легенды (остальное — дерево/камень/золото). */
 const GEAR_IRON_SHARE = { common: 0, rare: 0, epic: 0.10, legendary: 0.14 };
 

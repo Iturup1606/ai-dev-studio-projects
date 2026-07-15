@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useI18n } from '../i18n';
 import './ProgressGoalsPanel.css';
 
 const COLLAPSE_STORAGE_KEY = 'hub_progress_collapsed';
@@ -12,7 +13,7 @@ function GoalProgressBar({ value, pulse, compact }) {
   );
 }
 
-function GoalCard({ goal, onAction, compact, disabled }) {
+function GoalCard({ goal, onAction, compact, disabled, t }) {
   if (!goal) return null;
   return (
     <button
@@ -23,7 +24,7 @@ function GoalCard({ goal, onAction, compact, disabled }) {
     >
       <span className="goal-card__icon" aria-hidden>{goal.icon}</span>
       <div className="goal-card__body">
-        {!compact && <span className="goal-card__label">Следующая цель</span>}
+        {!compact && <span className="goal-card__label">{t('progressGoals.nextGoal')}</span>}
         <span className="goal-card__title">{goal.title}</span>
         {!compact && <span className="goal-card__hint">{goal.hint}</span>}
         <div className="goal-card__progress-row">
@@ -46,12 +47,13 @@ function StatChip({ icon, value }) {
 
 /** Компактная строка статов — без подписей, только иконка + число */
 export function CampaignStatsStrip({ stats, compact }) {
+  const { t } = useI18n();
   if (!stats) return null;
 
   const power = stats.power >= 1000 ? `${(stats.power / 1000).toFixed(1)}k` : stats.power;
 
   return (
-    <div className={`campaign-stats ${compact ? 'campaign-stats--compact' : ''}`} aria-label="Прогресс кампании">
+    <div className={`campaign-stats ${compact ? 'campaign-stats--compact' : ''}`} aria-label={t('progressGoals.campaignAria')}>
       <StatChip icon="👹" value={stats.pveFloor} />
       <StatChip icon="🗼" value={stats.towerFloor} />
       <StatChip icon="⚡" value={power} />
@@ -75,6 +77,7 @@ export default function ProgressGoalsPanel({
   compact = true,
   narrow = false,
 }) {
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_STORAGE_KEY) === '1';
@@ -126,7 +129,7 @@ export default function ProgressGoalsPanel({
           type="button"
           className="progress-goals-panel__fab"
           onClick={toggleCollapsed}
-          aria-label="Открыть панель прогресса"
+          aria-label={t('progressGoals.openAria')}
         >
           <span className="progress-goals-panel__fab-icon" aria-hidden>{fabIcon}</span>
           {hasBadge && <span className="progress-goals-panel__fab-badge" aria-hidden />}
@@ -144,7 +147,7 @@ export default function ProgressGoalsPanel({
             type="button"
             className="progress-goals-panel__collapse"
             onClick={toggleCollapsed}
-            aria-label="Свернуть"
+            aria-label={t('progressGoals.collapseAria')}
           >
             <span className="progress-goals-panel__collapse-arrow" aria-hidden>▲</span>
           </button>
@@ -155,6 +158,7 @@ export default function ProgressGoalsPanel({
         onAction={handleGoal}
         compact={compact || narrow}
         disabled={isGoalClaiming(primary)}
+        t={t}
       />
     </div>
   );

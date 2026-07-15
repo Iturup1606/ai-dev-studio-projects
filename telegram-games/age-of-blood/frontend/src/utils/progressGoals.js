@@ -44,7 +44,7 @@ function bestActiveQuest(quests) {
 /**
  * @returns {{ primary: object|null, secondary: object[], stats: object|null }}
  */
-export function computeProgressGoals({ user, activeSquad }) {
+export function computeProgressGoals({ user, activeSquad, t = (k) => k }) {
   const stats = computeCampaignStats(user);
   if (!user) return { primary: null, secondary: [], stats };
 
@@ -58,14 +58,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'daily_login',
       kind: 'daily',
       priority: 100,
-      title: 'Ежедневная награда',
-      hint: `Стрик входа: ${stats.loginStreak} дн.`,
+      title: t('progressGoals.goal.dailyTitle'),
+      hint: t('progressGoals.goal.dailyHint', { n: stats.loginStreak }),
       icon: '📅',
       progress: 0,
-      progressLabel: 'Доступно',
+      progressLabel: t('progressGoals.goal.dailyProgress'),
       tab: 'home',
       subView: null,
-      cta: 'Забрать',
+      cta: t('progressGoals.goal.dailyCta'),
       action: 'daily_claim',
       pulse: true,
     });
@@ -77,14 +77,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: `quest_claim_${claimable.id}`,
       kind: 'quest',
       priority: 90,
-      title: 'Забери награду задания',
+      title: t('progressGoals.goal.questClaimTitle'),
       hint: claimable.title,
       icon: claimable.icon || '🎯',
       progress: 100,
-      progressLabel: 'Готово',
+      progressLabel: t('progressGoals.goal.questReady'),
       tab: 'events',
       subView: null,
-      cta: 'Забрать',
+      cta: t('progressGoals.goal.questClaimCta'),
       action: 'quest_claim',
       questId: claimable.id,
       pulse: true,
@@ -96,14 +96,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'fill_squad',
       kind: 'squad',
       priority: 85,
-      title: 'Собери отряд',
-      hint: 'Выбери хотя бы одного героя для боя',
+      title: t('progressGoals.goal.squadTitle'),
+      hint: t('progressGoals.goal.squadHint'),
       icon: '🛡️',
       progress: Math.round((squad / Math.min(3, heroes.length)) * 100),
       progressLabel: `${squad}/3`,
       tab: 'heroes',
       subView: null,
-      cta: 'На арену',
+      cta: t('progressGoals.goal.squadCta'),
     });
   }
 
@@ -112,14 +112,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'pve_next_floor',
       kind: 'campaign',
       priority: 80,
-      title: `Этаж монстров ${stats.pveNext}`,
-      hint: stats.pveFloor > 0 ? `Пройдено: ${stats.pveFloor}` : 'Первый бой в подземелье',
+      title: t('progressGoals.goal.pveTitle', { n: stats.pveNext }),
+      hint: stats.pveFloor > 0 ? t('progressGoals.goal.pveHintDone', { n: stats.pveFloor }) : t('progressGoals.goal.pveHintFirst'),
       icon: '👹',
       progress: stats.pveFloor > 0 ? Math.min(100, Math.round((stats.pveFloor % 10) / 10 * 100)) : 5,
-      progressLabel: `Этаж ${stats.pveNext}`,
+      progressLabel: t('progressGoals.goal.pveProgress', { n: stats.pveNext }),
       tab: 'battle',
       subView: null,
-      cta: 'В бой',
+      cta: t('progressGoals.goal.pveCta'),
     });
   }
 
@@ -131,13 +131,13 @@ export function computeProgressGoals({ user, activeSquad }) {
       kind: 'quest',
       priority: 50 + pct * 0.3,
       title: activeQuest.title,
-      hint: 'Ежедневное задание',
+      hint: t('progressGoals.goal.questActiveHint'),
       icon: activeQuest.icon || '📋',
       progress: pct,
       progressLabel: `${activeQuest.progress}/${activeQuest.target}`,
       tab: 'events',
       subView: null,
-      cta: 'Задания',
+      cta: t('progressGoals.goal.questCta'),
     });
   }
 
@@ -146,14 +146,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'tower_next',
       kind: 'tower',
       priority: 45,
-      title: `Башня: этаж ${stats.towerNext}`,
-      hint: stats.towerFloor > 0 ? `Рекорд: ${stats.towerFloor}` : 'Начни восхождение',
+      title: t('progressGoals.goal.towerTitle', { n: stats.towerNext }),
+      hint: stats.towerFloor > 0 ? t('progressGoals.goal.towerHintRec', { n: stats.towerFloor }) : t('progressGoals.goal.towerHintStart'),
       icon: '🗼',
       progress: stats.towerFloor > 0 ? Math.min(100, (stats.towerFloor % 10) * 10) : 0,
-      progressLabel: `Этаж ${stats.towerNext}`,
+      progressLabel: t('progressGoals.goal.towerProgress', { n: stats.towerNext }),
       tab: 'battle',
       subView: null,
-      cta: 'Башня',
+      cta: t('progressGoals.goal.towerCta'),
     });
   }
 
@@ -162,14 +162,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'summon_heroes',
       kind: 'summon',
       priority: 40,
-      title: 'Призови героев',
-      hint: `${heroes.length} из 3+ в отряде`,
+      title: t('progressGoals.goal.summonTitle'),
+      hint: t('progressGoals.goal.summonHint', { n: heroes.length }),
       icon: '✨',
       progress: Math.min(100, Math.round((heroes.length / 5) * 100)),
-      progressLabel: `${heroes.length} героев`,
+      progressLabel: t('progressGoals.goal.summonProgress', { n: heroes.length }),
       tab: 'castle',
       subView: 'altar',
-      cta: 'Алтарь',
+      cta: t('progressGoals.goal.summonCta'),
     });
   }
 
@@ -178,14 +178,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'pvp_arena',
       kind: 'pvp',
       priority: 35,
-      title: 'Арена PvP',
-      hint: `Рейтинг ${stats.arenaRating ?? 1000} · ${stats.arenaEnergy}/${stats.arenaEnergyMax}⚡`,
+      title: t('progressGoals.goal.pvpTitle'),
+      hint: t('progressGoals.goal.pvpHint', { rating: stats.arenaRating ?? 1000, energy: stats.arenaEnergy, max: stats.arenaEnergyMax }),
       icon: '🏆',
       progress: Math.round((stats.arenaEnergy / stats.arenaEnergyMax) * 100),
-      progressLabel: `${stats.arenaEnergy}⚡`,
+      progressLabel: t('progressGoals.goal.pvpProgress', { energy: stats.arenaEnergy }),
       tab: 'battle',
       subView: null,
-      cta: 'PvP',
+      cta: t('progressGoals.goal.pvpCta'),
     });
   }
 
@@ -194,16 +194,16 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'season_modifier',
       kind: 'pvp',
       priority: 32,
-      title: `Сезон: ${user.season.combatModifier.name}`,
+      title: t('progressGoals.goal.seasonTitle', { name: user.season.combatModifier.name }),
       hint: user.season.combatModifier.icon
-        ? `${user.season.combatModifier.icon} Модификатор арены активен`
-        : 'Бонус сезона влияет на PvP-бои',
+        ? t('progressGoals.goal.seasonHintIcon', { icon: user.season.combatModifier.icon })
+        : t('progressGoals.goal.seasonHintPlain'),
       icon: user.season.combatModifier.icon || '🏆',
       progress: 100,
-      progressLabel: 'Активно',
+      progressLabel: t('progressGoals.goal.seasonActive'),
       tab: 'battle',
       subView: null,
-      cta: 'Арена',
+      cta: t('progressGoals.goal.seasonCta'),
     });
   }
 
@@ -215,14 +215,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'upgrade_skill',
       kind: 'hero',
       priority: 42,
-      title: 'Улучши навык героя',
-      hint: `${crystals}💎 · можно за золото до 3 ур.`,
+      title: t('progressGoals.goal.skillTitle'),
+      hint: t('progressGoals.goal.skillHint', { n: crystals }),
       icon: '📘',
       progress: Math.min(100, Math.round((crystals / 500) * 100)),
-      progressLabel: `${crystals}💎`,
+      progressLabel: t('progressGoals.goal.skillProgress', { n: crystals }),
       tab: 'heroes',
       subView: null,
-      cta: 'Герои',
+      cta: t('progressGoals.goal.skillCta'),
     });
   }
 
@@ -231,14 +231,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'dust_exchange',
       kind: 'economy',
       priority: 38,
-      title: 'Обмен пыли героев',
-      hint: 'Раз в неделю: золото, кристаллы и карта призыва',
+      title: t('progressGoals.goal.dustTitle'),
+      hint: t('progressGoals.goal.dustHint'),
       icon: '✨',
       progress: Math.min(100, Math.round(((user.heroDust || 0) / 1800) * 100)),
-      progressLabel: `${user.heroDust || 0} пыли`,
+      progressLabel: t('progressGoals.goal.dustProgress', { n: user.heroDust || 0 }),
       tab: 'castle',
       subView: 'forge',
-      cta: 'Кузница',
+      cta: t('progressGoals.goal.dustCta'),
     });
   }
 
@@ -247,14 +247,14 @@ export function computeProgressGoals({ user, activeSquad }) {
       id: 'guild_boss',
       kind: 'guild',
       priority: 36,
-      title: 'Удар по боссу гильдии',
-      hint: 'Совместный рейд — награда всей гильдии',
+      title: t('progressGoals.goal.guildTitle'),
+      hint: t('progressGoals.goal.guildHint'),
       icon: '👹',
       progress: 50,
-      progressLabel: 'Рейд',
+      progressLabel: t('progressGoals.goal.guildRaid'),
       tab: 'guild',
       subView: null,
-      cta: 'Гильдия',
+      cta: t('progressGoals.goal.guildCta'),
     });
   }
 
@@ -262,14 +262,14 @@ export function computeProgressGoals({ user, activeSquad }) {
     id: 'castle_grow',
     kind: 'castle',
     priority: 10,
-    title: 'Развивай замок',
-    hint: `Замок ур. ${user.castleLevel || 1} · мощь ${stats.power}`,
+    title: t('progressGoals.goal.castleTitle'),
+    hint: t('progressGoals.goal.castleHint', { level: user.castleLevel || 1, power: stats.power }),
     icon: '🏰',
     progress: Math.min(100, (user.castleLevel || 1) * 20),
-    progressLabel: `Мощь ${stats.power}`,
+    progressLabel: t('progressGoals.goal.castleProgress', { power: stats.power }),
     tab: 'castle',
     subView: null,
-    cta: 'Замок',
+    cta: t('progressGoals.goal.castleCta'),
   });
 
   goals.sort((a, b) => b.priority - a.priority);

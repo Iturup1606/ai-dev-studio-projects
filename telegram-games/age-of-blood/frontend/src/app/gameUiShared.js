@@ -4,12 +4,13 @@ import { HEROES_CATALOG, normalizeHeroRarity } from '../data/heroesCatalog';
 import VISUAL_CATALOG from '../data/visual-catalog.json';
 
 export const CASTLE_ROOMS = [
-  { key: 'upgrades', label: 'Улучшения', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
-  { key: 'display', label: 'Витрина', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png'), unlockCastleLevel: 2 },
-  { key: 'institute', label: 'Институт', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png'), unlockCastleLevel: 3 },
-  { key: 'altar', label: 'Алтарь', img: TAB_ICONS.altar, bg: uiAsset('/images/backgrounds/altar-summoning-bg.png') },
-  { key: 'forge', label: 'Кузница', img: TAB_ICONS.forge, bg: uiAsset('/images/backgrounds/forge-room-bg-v2.png') },
-  { key: 'shop', label: 'Магазин', img: TAB_ICONS.shop, navigate: 'shop' },
+  { key: 'upgrades', label: 'Улучшения', labelKey: 'ui.room.upgrades', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
+  { key: 'display', label: 'Витрина', labelKey: 'ui.room.display', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png'), unlockCastleLevel: 2 },
+  { key: 'institute', label: 'Институт', labelKey: 'ui.room.institute', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png'), unlockCastleLevel: 3 },
+  { key: 'altar', label: 'Алтарь', labelKey: 'ui.room.altar', img: TAB_ICONS.altar, bg: uiAsset('/images/backgrounds/altar-summoning-bg.png') },
+  { key: 'forge', label: 'Кузница', labelKey: 'ui.room.forge', img: TAB_ICONS.forge, bg: uiAsset('/images/backgrounds/forge-room-bg-v2.png') },
+  { key: 'shop', label: 'Магазин', labelKey: 'ui.room.shop', img: TAB_ICONS.shop, navigate: 'shop' },
+  { key: 'market', label: 'Рынок', labelKey: 'ui.room.market', img: TAB_ICONS.display, navigate: 'market' },
 ];
 export const RARITY_STYLES = {
   mythic:    { key: 'mythic',    color: '#b8f0ff', glow: 'rgba(180,240,255,0.9)' },
@@ -57,13 +58,13 @@ export const UI_ICON_PATHS = {
 };
 
 export const HOME_LEFT_NAV = [
-  { key: 'castle', label: 'Замок', img: TAB_ICONS.castle },
+  { key: 'castle', label: 'Замок', labelKey: 'ui.homeNav.castle', img: TAB_ICONS.castle },
 ];
 
 export const HOME_FLOAT_ACTIONS = [
-  { key: 'mines', img: uiAsset('/images/ui/hub/hub-map.png'), label: 'Территории' },
-  { key: 'events', img: uiAsset('/images/ui/hub/hub-events.png'), label: 'События' },
-  { key: 'mail', img: uiAsset('/images/ui/hub/hub-mail.png'), label: 'Почта' },
+  { key: 'mines', img: uiAsset('/images/ui/hub/hub-map.png'), label: 'Территории', labelKey: 'ui.homeNav.mines' },
+  { key: 'events', img: uiAsset('/images/ui/hub/hub-events.png'), label: 'События', labelKey: 'ui.homeNav.events' },
+  { key: 'mail', img: uiAsset('/images/ui/hub/hub-mail.png'), label: 'Почта', labelKey: 'ui.homeNav.mail' },
 ];
 
 const CHEST_ICON_PATHS = {
@@ -82,15 +83,15 @@ export const RESOURCE_DISPLAY_ORDER = [
 ];
 
 export const RES_META = {
-  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото', icon: RES_ICON_PATHS.gold },
-  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево', icon: RES_ICON_PATHS.wood },
-  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень', icon: RES_ICON_PATHS.stone },
+  gold: { color: '#f6cd5f', emoji: '🪙', label: 'Золото', labelKey: 'resources.gold', icon: RES_ICON_PATHS.gold },
+  wood: { color: '#8b5e3c', emoji: '🪵', label: 'Дерево', labelKey: 'resources.wood', icon: RES_ICON_PATHS.wood },
+  stone: { color: '#9aa8b8', emoji: '🪨', label: 'Камень', labelKey: 'resources.stone', icon: RES_ICON_PATHS.stone },
   food: { color: '#6fcf97', emoji: '🌾', label: 'Еда (≈дерево)', icon: RES_ICON_PATHS.food },
-  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда', icon: RES_ICON_PATHS.iron },
-  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы', icon: RES_ICON_PATHS.crystals },
-  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва', icon: RES_ICON_PATHS.summonCards },
-  heroDust: { color: '#b57cff', emoji: '🧪', label: 'Пыль героев', icon: RES_ICON_PATHS.heroDust },
-  bloodRubies: { color: '#c0392b', emoji: '♦️', label: 'Кровавые рубины', icon: RES_ICON_PATHS.bloodRubies },
+  iron: { color: '#7a8a9a', emoji: '⛏️', label: 'Руда', labelKey: 'resources.iron', icon: RES_ICON_PATHS.iron },
+  crystals: { color: '#b57cff', emoji: '💎', label: 'Кристаллы', labelKey: 'resources.crystals', icon: RES_ICON_PATHS.crystals },
+  summonCards: { color: '#e8b94d', emoji: '🃏', label: 'Карта призыва', labelKey: 'resources.summonCards', icon: RES_ICON_PATHS.summonCards },
+  heroDust: { color: '#b57cff', emoji: '🧪', label: 'Пыль героев', labelKey: 'resources.heroDust', icon: RES_ICON_PATHS.heroDust },
+  bloodRubies: { color: '#c0392b', emoji: '♦️', label: 'Кровавые рубины', labelKey: 'resources.bloodRubies', icon: RES_ICON_PATHS.bloodRubies },
 };
 
 export function sortedResourceEntries(reward) {
@@ -118,12 +119,12 @@ const SPECIAL_LABELS = {
 export { SPECIAL_LABELS };
 
 export const EQUIP_META = {
-  weapon: { icon: '⚔️', name: 'Оружие', stat: 'str' },
-  armor: { icon: '🛡️', name: 'Броня', stat: 'sta' },
-  helm: { icon: '⛑️', name: 'Шлем', stat: 'sta' },
-  boots: { icon: '👢', name: 'Сапоги', stat: 'agi' },
-  ring: { icon: '💍', name: 'Кольцо', stat: 'int' },
-  amulet: { icon: '📿', name: 'Амулет', stat: 'acc' },
+  weapon: { icon: '⚔️', name: 'Оружие', nameKey: 'equip.weapon', stat: 'str' },
+  armor: { icon: '🛡️', name: 'Броня', nameKey: 'equip.armor', stat: 'sta' },
+  helm: { icon: '⛑️', name: 'Шлем', nameKey: 'equip.helm', stat: 'sta' },
+  boots: { icon: '👢', name: 'Сапоги', nameKey: 'equip.boots', stat: 'agi' },
+  ring: { icon: '💍', name: 'Кольцо', nameKey: 'equip.ring', stat: 'int' },
+  amulet: { icon: '📿', name: 'Амулет', nameKey: 'equip.amulet', stat: 'acc' },
 };
 export const RARITY_LABEL = { mythic: 'Мифик', legendary: 'Легенд.', epic: 'Эпик', rare: 'Редкий', uncommon: 'Необычн.', common: 'Обычный', gold: 'Золотой', purple: 'Фиолет.', blue: 'Синий', diamond: 'Мифик' };
 export const RARITY_STARS = { mythic: 5, legendary: 5, epic: 4, rare: 3, uncommon: 3, common: 2, gold: 5, purple: 4, blue: 3 };
@@ -156,6 +157,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'castle_main',
     name: 'Замок',
+    nameKey: 'building.name.castle_main',
     sub: 'Твоя крепость',
     icon: '🏰',
     img: buildingAsset('castle'),
@@ -167,6 +169,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'altar',
     name: 'Алтарь',
+    nameKey: 'building.name.altar',
     sub: 'Призыв героев',
     icon: '⚜️',
     img: buildingAsset('altar'),
@@ -178,6 +181,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'market',
     name: 'Рынок',
+    nameKey: 'building.name.market',
     sub: 'Торговля ресурсами',
     icon: '🏪',
     img: buildingAsset('market'),
@@ -189,6 +193,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'forge',
     name: 'Кузница',
+    nameKey: 'building.name.forge',
     sub: 'Крафт снаряжения',
     icon: '⚒️',
     img: buildingAsset('forge'),
@@ -200,6 +205,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'academy',
     name: 'Академия',
+    nameKey: 'building.name.academy',
     sub: 'Ежедневные задания',
     icon: '📜',
     img: buildingAsset('academy'),
@@ -211,6 +217,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'barracks',
     name: 'Казарма',
+    nameKey: 'building.name.barracks',
     sub: 'Тренировка войск',
     icon: '⚔️',
     img: buildingAsset('barracks'),
@@ -222,6 +229,7 @@ export const CASTLE_BUILDINGS = [
   {
     id: 'beacon',
     name: 'Маяк',
+    nameKey: 'building.name.beacon',
     sub: 'Поход героев',
     icon: '🔥',
     img: buildingAsset('beacon'),
@@ -242,71 +250,91 @@ export const TREE_POSITIONS = [
 export const CASTLE_UPGRADES = [
   {
     id: 'kazarma', icon: '⚔️', img: uiAsset('/images/ui/upgrades/upgrade-barracks.webp'), name: 'Казарма',
+    nameKey: 'ui.upgradeName.kazarma', descKey: 'ui.upgradeDesc.kazarma', bonusKey: 'ui.upgradeBonus.kazarma',
     desc: 'HP и атака героев в бою',
     bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
+    bonusParams: (lvl) => ({ hp: lvl * 5, atk: lvl * 3 }),
     resource: 'gold',
     color: '#c0392b',
   },
   {
     id: 'kuznitsa', icon: '⚒️', img: uiAsset('/images/ui/upgrades/upgrade-forge.webp'), name: 'Кузница',
+    nameKey: 'ui.upgradeName.kuznitsa', descKey: 'ui.upgradeDesc.kuznitsa', bonusKey: 'ui.upgradeBonus.kuznitsa',
     desc: 'Снижает стоимость крафта снаряжения',
     bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость крафта`,
+    bonusParams: (lvl) => ({ pct: Math.min(lvl * 4, 60) }),
     resource: 'wood',
     color: '#e67e22',
   },
   {
     id: 'akademiya', icon: '📜', img: uiAsset('/images/ui/upgrades/upgrade-academy.webp'), name: 'Академия',
+    nameKey: 'ui.upgradeName.akademiya', descKey: 'ui.upgradeDesc.akademiya', bonusKey: 'ui.upgradeBonus.akademiya',
     desc: 'Ускоряет получение опыта',
     bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
+    bonusParams: (lvl) => ({ xp: lvl * 6 }),
     resource: 'gold',
     color: '#2980b9',
   },
   {
     id: 'sokrovischnitsa', icon: '💰', img: uiAsset('/images/ui/upgrades/upgrade-treasury.webp'), name: 'Сокровищница',
+    nameKey: 'ui.upgradeName.sokrovischnitsa', descKey: 'ui.upgradeDesc.sokrovischnitsa', bonusKey: 'ui.upgradeBonus.sokrovischnitsa',
     desc: 'Усиливает добычу золотого прииска',
     bonus: (lvl) => `+${Math.max(0, lvl - 1) * 3}% к добыче золота`,
+    bonusParams: (lvl) => ({ pct: Math.max(0, lvl - 1) * 3 }),
     resource: 'stone',
     color: '#f39c12',
   },
   {
     id: 'gold_mine', icon: '⛏️', img: uiAsset('/images/ui/upgrades/upgrade-gold-mine.webp'), name: 'Золотой прииск',
+    nameKey: 'ui.upgradeName.gold_mine', descKey: 'ui.upgradeDesc.gold_mine', bonusKey: 'ui.upgradeBonus.gold_mine',
     desc: 'Пассивно добывает золото',
     bonus: (lvl) => `${Math.round(400 * Math.pow(1.35, lvl - 1))} золота/час`,
+    bonusParams: (lvl) => ({ rate: Math.round(400 * Math.pow(1.35, lvl - 1)) }),
     resource: 'wood',
     color: '#e8b94d',
   },
   {
     id: 'sawmill', icon: '🌲', img: uiAsset('/images/ui/upgrades/upgrade-sawmill.webp'), name: 'Лесопилка',
+    nameKey: 'ui.upgradeName.sawmill', descKey: 'ui.upgradeDesc.sawmill', bonusKey: 'ui.upgradeBonus.sawmill',
     desc: 'Пассивно производит древесину',
     bonus: (lvl) => `${Math.round(250 * Math.pow(1.35, lvl - 1))} дерева/час`,
+    bonusParams: (lvl) => ({ rate: Math.round(250 * Math.pow(1.35, lvl - 1)) }),
     resource: 'gold',
     color: '#4a9a58',
   },
   {
     id: 'quarry', icon: '🪨', img: uiAsset('/images/ui/upgrades/upgrade-quarry.webp'), name: 'Каменоломня',
+    nameKey: 'ui.upgradeName.quarry', descKey: 'ui.upgradeDesc.quarry', bonusKey: 'ui.upgradeBonus.quarry',
     desc: 'Пассивно добывает камень',
     bonus: (lvl) => `${Math.round(200 * Math.pow(1.35, lvl - 1))} камня/час`,
+    bonusParams: (lvl) => ({ rate: Math.round(200 * Math.pow(1.35, lvl - 1)) }),
     resource: 'wood',
     color: '#929aa4',
   },
   {
     id: 'iron_mine', icon: '⚙️', img: uiAsset('/images/ui/upgrades/upgrade-iron-mine.webp'), name: 'Железный рудник',
+    nameKey: 'ui.upgradeName.iron_mine', descKey: 'ui.upgradeDesc.iron_mine', bonusKey: 'ui.upgradeBonus.iron_mine',
     desc: 'Пассивно добывает железную руду',
     bonus: (lvl) => `${Math.round(150 * Math.pow(1.35, lvl - 1))} железа/час`,
+    bonusParams: (lvl) => ({ rate: Math.round(150 * Math.pow(1.35, lvl - 1)) }),
     resource: 'stone',
     color: '#74879a',
   },
   {
     id: 'laboratoriya', icon: '🧪', img: uiAsset('/images/ui/upgrades/upgrade-laboratory.webp'), name: 'Лаборатория',
+    nameKey: 'ui.upgradeName.laboratoriya', descKey: 'ui.upgradeDesc.laboratoriya', bonusKey: 'ui.upgradeBonus.laboratoriya',
     desc: 'Ускоряет прокачку навыков героев',
     bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
+    bonusParams: (lvl) => ({ pct: Math.min(lvl * 4, 60) }),
     resource: 'crystals',
     color: '#8e44ad',
   },
   {
     id: 'arena', icon: '🏟️', img: uiAsset('/images/ui/upgrades/upgrade-arena.webp'), name: 'Арена',
+    nameKey: 'ui.upgradeName.arena', descKey: 'ui.upgradeDesc.arena', bonusKey: 'ui.upgradeBonus.arena',
     desc: 'Бонус в PvP боях',
     bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
+    bonusParams: (lvl) => ({ pct: lvl * 4 }),
     resource: 'gold',
     color: '#c0392b',
   },
@@ -314,23 +342,23 @@ export const CASTLE_UPGRADES = [
 
 // Слоты витрины: тип → какой стат героя усиливает буст
 export const DISPLAY_SLOTS = [
-  { id: 'slot_str',  icon: '💪', name: 'Сила воинов',   boost: 'str', desc: 'Увеличивает ATK отряда',      color: '#e05555' },
-  { id: 'slot_int',  icon: '🧠', name: 'Мудрость магов', boost: 'int', desc: 'Увеличивает магический урон', color: '#7b7bff' },
-  { id: 'slot_sta',  icon: '❤️', name: 'Железная воля', boost: 'sta', desc: 'Увеличивает HP отряда',        color: '#55b855' },
-  { id: 'slot_agi',  icon: '🦵', name: 'Скорость',       boost: 'agi', desc: 'Ускоряет экспедиции',         color: '#e0b040' },
-  { id: 'slot_prod', icon: '⚙️', name: 'Производство',   boost: 'acc', desc: 'Бонус к добыче ресурсов',     color: '#40c0e0' },
-  { id: 'slot_def',  icon: '🛡️', name: 'Страж',          boost: 'sta', desc: 'Снижает урон в бою на %',     color: '#9aa3ad' },
+  { id: 'slot_str',  icon: '💪', name: 'Сила воинов',   nameKey: 'ui.slot.slot_str.name',  boost: 'str', desc: 'Увеличивает ATK отряда',      descKey: 'ui.slot.slot_str.desc',  color: '#e05555' },
+  { id: 'slot_int',  icon: '🧠', name: 'Мудрость магов', nameKey: 'ui.slot.slot_int.name',  boost: 'int', desc: 'Увеличивает магический урон', descKey: 'ui.slot.slot_int.desc',  color: '#7b7bff' },
+  { id: 'slot_sta',  icon: '❤️', name: 'Железная воля', nameKey: 'ui.slot.slot_sta.name',  boost: 'sta', desc: 'Увеличивает HP отряда',        descKey: 'ui.slot.slot_sta.desc',  color: '#55b855' },
+  { id: 'slot_agi',  icon: '🦵', name: 'Скорость',       nameKey: 'ui.slot.slot_agi.name',  boost: 'agi', desc: 'Ускоряет экспедиции',         descKey: 'ui.slot.slot_agi.desc',  color: '#e0b040' },
+  { id: 'slot_prod', icon: '⚙️', name: 'Производство',   nameKey: 'ui.slot.slot_prod.name', boost: 'acc', desc: 'Бонус к добыче ресурсов',     descKey: 'ui.slot.slot_prod.desc', color: '#40c0e0' },
+  { id: 'slot_def',  icon: '🛡️', name: 'Страж',          nameKey: 'ui.slot.slot_def.name',  boost: 'sta', desc: 'Снижает урон в бою на %',     descKey: 'ui.slot.slot_def.desc',  color: '#9aa3ad' },
 ];
 export const CODEX_FILTERS = [
-  { key:'all', label:'Все' },
-  { key:'mythic', label:'💎 Мифик' },
-  { key:'legendary', label:'🔴 Легенд.' },
-  { key:'epic', label:'🟡 Эпик' },
-  { key:'rare', label:'🟣 Редкие' },
-  { key:'uncommon', label:'🔵 Необычн.' },
-  { key:'common', label:'⚪ Обычн.' },
-  { key:'race:human', label:'⚔️ Люди' },
-  { key:'race:mage', label:'🔮 Маги' },
+  { key:'all', label:'Все', labelKey:'codex.filter.all' },
+  { key:'mythic', label:'💎 Мифик', labelKey:'codex.filter.mythic' },
+  { key:'legendary', label:'🔴 Легенд.', labelKey:'codex.filter.legendary' },
+  { key:'epic', label:'🟡 Эпик', labelKey:'codex.filter.epic' },
+  { key:'rare', label:'🟣 Редкие', labelKey:'codex.filter.rare' },
+  { key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
+  { key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
+  { key:'race:human', label:'⚔️ Люди', labelKey:'codex.filter.human' },
+  { key:'race:mage', label:'🔮 Маги', labelKey:'codex.filter.mage' },
 ];
 
 export function heroMatchesCodexFilter(hero, filter) {
@@ -405,12 +433,12 @@ export function layeredSceneBgStyle(url) {
   };
 }
 
-export function normalizeAppError(e) {
+export function normalizeAppError(e, t) {
   const meta = e?.meta;
   if (meta?.action === 'castle_upgrade' || meta?.needCastleLevel) {
     return { message: e.message, action: 'castle_upgrade', needCastleLevel: meta.needCastleLevel };
   }
-  return e?.message || 'Ошибка';
+  return e?.message || (t ? t('common.error') : 'Ошибка');
 }
 
 // ECON_SCALE=10 — держим в синхроне с backend/economy.js (мягкие валюты ×10).
@@ -446,10 +474,11 @@ export function findMissingSpendableResource(resources, cost) {
   }
   return null;
 }
-export function insufficientResourcesMessage(resources, cost) {
+export function insufficientResourcesMessage(resources, cost, t) {
   const miss = findMissingSpendableResource(resources, cost);
-  if (!miss) return 'Недостаточно ресурсов';
-  const label = SPENDABLE_RESOURCE_LABELS[miss.key] || miss.key;
+  if (!miss) return t ? t('forge.insufficientGeneric') : 'Недостаточно ресурсов';
+  const label = (t && SPENDABLE_RESOURCE_LABELS[miss.key]) ? t(`resCost.${miss.key}`) : (SPENDABLE_RESOURCE_LABELS[miss.key] || miss.key);
+  if (t) return t('forge.insufficient', { label, need: miss.need, have: Math.floor(miss.have) });
   return `Недостаточно ${label} (нужно ${miss.need}, есть ${Math.floor(miss.have)})`;
 }
 

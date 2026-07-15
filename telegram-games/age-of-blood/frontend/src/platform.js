@@ -159,9 +159,18 @@ export function getTelegramProfile() {
 
 /** Referral from Telegram start_param (ref_XXXX). */
 export function getReferralFromStartParam() {
+  // 1) Telegram start_param (ref_XXXX)
   try {
     const param = WebApp.initDataUnsafe?.start_param;
     if (param?.startsWith('ref_')) return param.slice(4);
+  } catch { /* ignore */ }
+  // 2) Браузерный URL: ?ref=XXXX или ?start=ref_XXXX (игра работает в браузере)
+  try {
+    const q = new URLSearchParams(window.location.search || '');
+    const direct = q.get('ref');
+    if (direct) return String(direct).trim().slice(0, 80);
+    const start = q.get('start');
+    if (start?.startsWith('ref_')) return start.slice(4).trim().slice(0, 80);
   } catch { /* ignore */ }
   return null;
 }

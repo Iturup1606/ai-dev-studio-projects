@@ -83,16 +83,16 @@ const GUILD_BOSS_ART = '/images/alliance/boss/varkhan-battle.webp';
 const BattleScene = lazy(() => import('../components/BattleScene'));
 
 /** Enemy preview line with rarity (API may send rarity from buildEnemyHeroTeam). */
-function formatEnemyPreviewName(enemy) {
+function formatEnemyPreviewName(enemy, t = null) {
   if (!enemy) return '';
   if (!enemy.rarity) return enemy.name;
   const rarityKey = normalizeHeroRarity(enemy.rarity);
-  const label = RARITY_LABEL[rarityKey] || rarityKey;
+  const label = t ? t(`ui.rarity.${rarityKey}`) : (RARITY_LABEL[rarityKey] || rarityKey);
   return `${enemy.name} · ${label}`;
 }
 
-function formatEnemyPreviewList(enemies) {
-  return (enemies || []).map(formatEnemyPreviewName).join(', ');
+function formatEnemyPreviewList(enemies, t = null) {
+  return (enemies || []).map((e) => formatEnemyPreviewName(e, t)).join(', ');
 }
 
 export function BattleAnimationView(props) {
@@ -164,7 +164,7 @@ export function BattleTeamPanel({ heroes, battleTeam }) {
           {[0, 1, 2].map((i) => {
             const h = slots[i] ? heroes.find((hero) => hero.uid === slots[i]) : null;
             const local = h ? (HERO_LOCAL[h.templateId] || {}) : {};
-            const portrait = h ? heroArenaStanceSrc(h.templateId) : null;
+            const portrait = h ? heroCodexPortraitSrc(h) : null;
             const portraitStyle = h ? heroCodexPortraitStyle(h.templateId) : undefined;
             const frameClass = h ? heroCodexFrameClass(h) : null;
             return (
@@ -538,7 +538,7 @@ export default function BattleTab({
                         {isLockedFloor(selectedFloor, maxUnlocked)
                           ? t('battle.dungeon.passPrev')
                           : enemyPreview.length > 0
-                            ? t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview) })
+                            ? t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview, t) })
                             : t('battle.pickSquadStart')}
                       </p>
                       {pvePreview?.floorReward && selectedFloor === maxUnlocked && (
@@ -555,7 +555,7 @@ export default function BattleTab({
                           <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>{t('battle.noFocus')}</button>
                           {enemyPreview.map((e) => (
                             <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                              onClick={()=>setFocusTarget(e.name)}>{formatEnemyPreviewName(e)}</button>
+                              onClick={()=>setFocusTarget(e.name)}>{formatEnemyPreviewName(e, t)}</button>
                           ))}
                         </div>
                       </div>
@@ -754,8 +754,8 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
       {/* Заголовок мира */}
       <div className="world-title-banner">
         <p className="world-title-sub">{t('battle.world.mapLabel')}</p>
-        <h2 className="world-title-name">{world.name}</h2>
-        <p className="world-title-sub">{world.subtitle}</p>
+        <h2 className="world-title-name">{t(`worldsMap.${world.id}.name`)}</h2>
+        <p className="world-title-sub">{t(`worldsMap.${world.id}.subtitle`)}</p>
       </div>
 
       {/* Путь со ступеньками */}
@@ -794,7 +794,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
       {selected !== null && !battleResult && (
         <div className="stage-card" style={{ '--world-color': world.color, '--world-glow': world.glow }}>
           <div className="stage-card-header">
-            <h3 className="stage-card-name">{world.stageNames[selected]}</h3>
+            <h3 className="stage-card-name">{t(`worldsMap.stage.${world.id}`)[selected]}</h3>
             <p className="stage-card-sub">
               {selected === 9 ? t('battle.world.bossBattle') : t('hub.floor', { n: worldIdx*10+selected+1 })}
             </p>
@@ -806,7 +806,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
           </div>
           {enemyPreview.length > 0 && (
             <p className="stage-card-sub">
-              {t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview) })}
+              {t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview, t) })}
             </p>
           )}
           {stagePreviewError && (
@@ -1011,14 +1011,14 @@ export function TowerTab({
                       <button className={`focus-chip ${focusTarget===null?'focus-chip-active':''}`} onClick={()=>setFocusTarget(null)}>{t('battle.noFocus')}</button>
                       {enemyPreview.map((e) => (
                         <button key={e.templateId} className={`focus-chip ${focusTarget===e.name?'focus-chip-active':''}`}
-                          onClick={()=>setFocusTarget(e.name)}>{formatEnemyPreviewName(e)}</button>
+                          onClick={()=>setFocusTarget(e.name)}>{formatEnemyPreviewName(e, t)}</button>
                       ))}
                     </div>
                   </div>
                 )}
                 {enemyPreview.length > 0 && (
                   <p className="altar-desc" style={{ marginBottom: 8 }}>
-                    {t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview) })}
+                    {t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview, t) })}
                   </p>
                 )}
                 {fightError && (
@@ -1155,8 +1155,8 @@ export function WorldMapTab({ userId, mapProgress, mapDailyAttempts, onBattle, m
                 ) : (
                   <>
                     <span className="world-card-icon">{w.icon}</span>
-                    <h3 className="world-card-name">{w.name}</h3>
-                    <p className="world-card-sub">{w.subtitle}</p>
+                    <h3 className="world-card-name">{t(`worldsMap.${w.id}.name`)}</h3>
+                    <p className="world-card-sub">{t(`worldsMap.${w.id}.subtitle`)}</p>
                     <div className="world-progress-bar">
                       <div className="world-progress-fill" style={{ width:`${pct}%`, background: w.color }} />
                     </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '../i18n';
 import BattleSprite from './BattleSprite';
 import {
   resolveEntryFx,
@@ -183,6 +184,7 @@ function BattleUnit({
   isDead,
   hpPulse,
 }) {
+  const { t } = useI18n();
   const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
 
   if (isDead) {
@@ -226,14 +228,14 @@ function BattleUnit({
             statuses.length > 0 ? 'battle-unit__hp-wrap--statuses' : '',
           ].filter(Boolean).join(' ')}>
             {statuses.length > 0 && (
-              <div className="battle-status-row battle-unit__hp-statuses" aria-label="Бафы и дебафы">
+              <div className="battle-status-row battle-unit__hp-statuses" aria-label={t('battleScene.statusesAria')}>
                 {statuses.map((s) => {
-                  const meta = STATUS_META[s.type] || { icon: '✦', label: 'Статус', color: '#fff', isDebuff: true };
+                  const meta = STATUS_META[s.type] || { icon: '✦', labelKey: 'statusFx.fallback', color: '#fff', isDebuff: true };
                   return (
                     <StatusIconLive
                       key={`${s.type}-${s.appliedAt || 0}`}
                       type={s.type}
-                      label={meta.label}
+                      label={t(meta.labelKey || 'statusFx.fallback')}
                       isDebuff={meta.isDebuff}
                       isNew={s.isNew}
                     />
@@ -370,6 +372,7 @@ export default function BattleScene({
   fmt,
   battleMeta,
 }) {
+  const { t } = useI18n();
   const BATTLE_SPEED_BASE = 0.72;
   const [speed, setSpeed] = useState(1);
   const [animIndex, setAnimIndex] = useState(0);
@@ -862,7 +865,7 @@ export default function BattleScene({
       const dmgId = ++dmgIdRef.current;
       let text;
       let kind = entry.kind || 'hit';
-      if (kind === 'dodge') text = 'Промах!';
+      if (kind === 'dodge') text = t('battleScene.miss');
       else if (kind === 'heal') text = `+${Math.abs(entry.damage)}`;
       else if (kind === 'reflect') text = `↺ -${entry.damage}`;
       else text = hitInfo.icon ? `${hitInfo.icon} -${entry.damage}` : `-${entry.damage}`;
@@ -1156,22 +1159,22 @@ export default function BattleScene({
 
   const overlay = (
     <div className="battle-result battle-result--immersive">
-      {opponentName && <p className="battle-result__opponent">Соперник: {opponentName}</p>}
+      {opponentName && <p className="battle-result__opponent">{t('battleScene.opponent', { name: opponentName })}</p>}
 
       {battleResult.powerA !== undefined && playbackDone && (
         <div
           className="power-vs-row"
-          title="Приблизительная оценка по характеристикам. Не предсказывает исход боя — победа зависит от навыков, синергии и хода сражения."
+          title={t('battleScene.powerTip')}
         >
           <div className="power-vs-side">
-            <span className="power-vs-label">Твоя сила (оценка)</span>
+            <span className="power-vs-label">{t('battleScene.yourPower')}</span>
             <span className="power-vs-val power-vs-val-a">⚡ ~{fmt(battleResult.powerA)}</span>
           </div>
           <span className="power-vs-mid">
             {battleResult.powerA > battleResult.powerB ? '🔺' : battleResult.powerA < battleResult.powerB ? '🔻' : '➖'}
           </span>
           <div className="power-vs-side">
-            <span className="power-vs-label">Сила врага (оценка)</span>
+            <span className="power-vs-label">{t('battleScene.enemyPower')}</span>
             <span className="power-vs-val power-vs-val-b">⚡ ~{fmt(battleResult.powerB)}</span>
           </div>
         </div>
@@ -1211,9 +1214,9 @@ export default function BattleScene({
               setIsPaused(false);
               setAnimIndex(battleResult.log?.length || 0);
             }}
-            aria-label="Пропустить анимацию боя"
+            aria-label={t('battleScene.skipAnim')}
           >
-            Пропустить
+            {t('common.skip')}
           </button>
         </div>
 
@@ -1255,7 +1258,7 @@ export default function BattleScene({
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
             <div className="battle-round-badge battle-round-badge--compact">
-              <span>Раунд {currentRound}</span>
+              <span>{t('battleScene.round', { n: currentRound })}</span>
             </div>
 
             <div className="battle-field">
@@ -1327,7 +1330,7 @@ export default function BattleScene({
         <>
           <div className="battle-banner-wrap">
             <h3 className={`battle-banner ${battleResult.winner === 'A' ? 'win-text' : 'lose-text'}`}>
-              {battleResult.winner === 'A' ? '🏆 Победа!' : battleResult.winner === 'draw' ? '⚖️ Ничья' : '💀 Поражение'}
+              {battleResult.winner === 'A' ? t('battleScene.win') : battleResult.winner === 'draw' ? t('battleScene.draw') : t('battleScene.lose')}
             </h3>
             {outcomeContext ? (
               <BattleOutcomePanel
@@ -1339,11 +1342,11 @@ export default function BattleScene({
           </div>
           <div className="battle-result-actions">
             <button type="button" className="btn btn-ghost battle-result-actions__back" onClick={onBackToArena || onDone}>
-              {backLabel ? '🗺️' : '🏟'} {backLabel || 'Вернуться на арену'}
+              {backLabel ? '🗺️' : '🏟'} {backLabel || t('battleScene.backArena')}
             </button>
             {battleResult.winner === 'A' && onNext && outcomeContext && (outcomeContext.mode === 'pve' || outcomeContext.mode === 'tower') && (
               <button type="button" className="btn btn-gold battle-result-actions__next" onClick={onNext}>
-                ➡️ Следующий{outcomeContext.floor ? ` — этаж ${outcomeContext.floor + 1}` : ''}
+                {outcomeContext.floor ? t('battleScene.nextFloor', { n: outcomeContext.floor + 1 }) : t('battleScene.next')}
               </button>
             )}
           </div>

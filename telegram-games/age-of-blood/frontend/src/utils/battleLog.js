@@ -1,109 +1,89 @@
 import { STATUS_META } from './battleEffects';
 
-const ACTION_LABELS = {
-  attack: 'автоатака',
-  power: 'навык I',
-  aoe: 'навык II',
-  support: 'поддержка',
-  ultimate: 'ультимейт',
-  heal: 'исцеление',
-  skip: 'пропуск хода',
-};
+const ACTION_KEYS = new Set(['attack', 'power', 'aoe', 'support', 'ultimate', 'heal', 'skip']);
+const KIND_KEYS = new Set(['attack', 'power', 'aoe', 'ultimate', 'heal', 'dodge', 'crit', 'skip']);
 
-const KIND_LABELS = {
-  attack: 'удар',
-  power: 'навык I',
-  aoe: 'AoE',
-  ultimate: 'ультимейт',
-  heal: 'исцеление',
-  dodge: 'промах',
-  crit: 'крит',
-  skip: 'пропуск',
-};
+/** Identity fallback so callers without a translator still work (returns the key). */
+const IDENT = (k) => k;
 
-export function actionLabel(entry) {
-  if (entry.actionType && ACTION_LABELS[entry.actionType]) {
-    return ACTION_LABELS[entry.actionType];
+export function actionLabel(entry, t = IDENT) {
+  if (entry.actionType && ACTION_KEYS.has(entry.actionType)) {
+    return t(`battleLog.action.${entry.actionType}`);
   }
-  if (entry.kind && KIND_LABELS[entry.kind]) {
-    return KIND_LABELS[entry.kind];
+  if (entry.kind && KIND_KEYS.has(entry.kind)) {
+    return t(`battleLog.kind.${entry.kind}`);
   }
-  return 'действие';
+  return t('battleLog.actionDefault');
 }
 
-export function statusText(entry) {
+export function statusText(entry, t = IDENT) {
   if (!entry.statusApply) return '';
   const meta = STATUS_META[entry.statusApply];
-  const label = meta?.label || entry.statusApply;
-  const dur = entry.statusDuration ? ` (${entry.statusDuration} ход.)` : '';
+  const label = meta?.labelKey ? t(meta.labelKey) : (meta?.label || entry.statusApply);
+  const dur = entry.statusDuration ? t('battleLog.statusDur', { n: entry.statusDuration }) : '';
   return `${meta?.icon || '✨'} ${label}${dur}`;
 }
 
-export function formatBattleLogEntry(entry) {
-  const round = `[Раунд ${entry.round}]`;
+export function formatBattleLogEntry(entry, t = IDENT) {
+  const round = t('battleLog.round', { n: entry.round });
   const attacker = entry.attacker;
   const target = entry.target;
+  const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
 
   if (entry.kind === 'skip') {
-    const st = statusText(entry);
-    return `${round} ${attacker} не может действовать${st ? ` · ${st}` : ''}`;
+    const stRaw = statusText(entry, t);
+    return t('battleLog.skipLine', { round, attacker, st: stRaw ? ` · ${stRaw}` : '' });
   }
 
   if (entry.kind === 'heal' || entry.actionType === 'support') {
-    const skill = entry.skillName ? `«${entry.skillName}»` : 'исцеление';
-    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
-    return `${round} ${attacker} использует ${skill} → ${target}: +${Math.abs(entry.damage)} HP${hp}`;
+    const skill = entry.skillName ? `«${entry.skillName}»` : t('battleLog.healWord');
+    return t('battleLog.healLine', { round, attacker, skill, target, amount: Math.abs(entry.damage), hp });
   }
 
   if (entry.kind === 'regen') {
-    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
-    return `${round} ${attacker} восстанавливает +${Math.abs(entry.damage)} HP${hp}`;
+    return t('battleLog.regenLine', { round, attacker, amount: Math.abs(entry.damage), hp });
   }
 
   if (entry.kind === 'dot') {
-    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
-    const st = statusText(entry);
-    return `${round} ${attacker} получает ${Math.abs(entry.damage)} урона от эффекта${st ? ` (${st})` : ''}${hp}`;
+    const stRaw = statusText(entry, t);
+    return t('battleLog.dotLine', { round, attacker, amount: Math.abs(entry.damage), st: stRaw ? ` (${stRaw})` : '', hp });
   }
 
   if (entry.kind === 'buff') {
-    const skill = entry.skillName ? `«${entry.skillName}»` : 'усиление';
-    const st = statusText(entry);
+    const skill = entry.skillName ? `«${entry.skillName}»` : t('battleLog.buffWord');
+    const stRaw = statusText(entry, t);
     const tgt = target && target !== attacker ? ` → ${target}` : '';
-    return `${round} ${attacker} применяет ${skill}${tgt}${st ? ` · ${st}` : ''}`;
+    return t('battleLog.buffLine', { round, attacker, skill, tgt, st: stRaw ? ` · ${stRaw}` : '' });
   }
 
   if (entry.kind === 'reflect' || entry.actionType === 'thorns') {
-    const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
-    return `${round} ${attacker} отражает ${entry.damage} урона → ${target}${hp}`;
+    return t('battleLog.reflectLine', { round, attacker, amount: entry.damage, target, hp });
   }
 
   if (entry.kind === 'dodge') {
     const via = entry.skillName
-      ? ` навыком «${entry.skillName}»`
-      : entry.actionType === 'power' ? ' усиленной атакой'
-      : entry.actionType === 'ultimate' ? ' ультимейтом'
-      : entry.actionType === 'aoe' ? ' AoE-навыком'
+      ? t('battleLog.viaSkill', { skill: entry.skillName })
+      : entry.actionType === 'power' ? t('battleLog.viaPower')
+      : entry.actionType === 'ultimate' ? t('battleLog.viaUltimate')
+      : entry.actionType === 'aoe' ? t('battleLog.viaAoe')
       : '';
-    return `${round} ${attacker} атакует ${target}${via} — промах!`;
+    return t('battleLog.dodgeLine', { round, attacker, target, via });
   }
 
   const skillPart = entry.skillName
-    ? `использует «${entry.skillName}» (${actionLabel(entry)})`
+    ? t('battleLog.usesSkill', { skill: entry.skillName, action: actionLabel(entry, t) })
     : entry.actionType === 'attack' && entry.skillName === 'Доп. удар'
-      ? 'наносит дополнительный удар'
-      : 'атакует';
+      ? t('battleLog.extraHit')
+      : t('battleLog.attacks');
 
-  const dmgKind = entry.kind === 'crit' ? 'критический урон' : 'урон';
-  const counter = entry.isCounter ? ' · эффективно!' : '';
-  const st = statusText(entry);
-  const hp = entry.targetHpLeft != null ? ` · HP ${entry.targetHpLeft}` : '';
+  const dmgKind = entry.kind === 'crit' ? t('battleLog.dmgCrit') : t('battleLog.dmgNormal');
+  const counter = entry.isCounter ? t('battleLog.counter') : '';
+  const stRaw = statusText(entry, t);
 
-  if (entry.actionType === 'aoe' && entry.skillName) {
-    return `${round} ${attacker} ${skillPart} → ${target}: ${dmgKind} ${entry.damage}${counter}${hp}${st ? ` · ${st}` : ''}`;
-  }
-
-  return `${round} ${attacker} ${skillPart} → ${target}: ${dmgKind} ${entry.damage}${counter}${hp}${st ? ` · ${st}` : ''}`;
+  return t('battleLog.hitLine', {
+    round, attacker, skillPart, target, dmgKind, amount: entry.damage,
+    counter, hp, st: stRaw ? ` · ${stRaw}` : '',
+  });
 }
 
 export function battleLogRowClass(entry) {
@@ -116,8 +96,8 @@ export function battleLogRowClass(entry) {
   return 'battle-log-row--hit';
 }
 
-export function battleLogDamageText(entry) {
-  if (entry.kind === 'dodge') return 'промах';
+export function battleLogDamageText(entry, t = IDENT) {
+  if (entry.kind === 'dodge') return t('battleLog.dmgDodge');
   if (entry.kind === 'heal') return `+${Math.abs(entry.damage)}`;
   if (entry.kind === 'skip') return '—';
   const prefix = entry.kind === 'crit' ? '💥 ' : entry.isCounter ? '🪨 ' : '';
