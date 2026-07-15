@@ -57,14 +57,20 @@ const REFERRAL_MILESTONES = [
   { count: 50, reward: { gold: 10000 * ECON_SCALE, crystals: 120, summonCards: 3 } },
 ];
 
+/**
+ * Packs that must NEVER be discounted. Summon cards are a deliberate 50 000 gold
+ * sink: discounting them cheapens the free path and undercuts the paid card packs.
+ */
+const NEVER_DISCOUNTED_PACKS = new Set(['hero_shards']);
+
 const DAILY_DEAL_POOL = [
   { id: 'deal_wood', packId: 'wood_pack', discount: 0.2 },
   { id: 'deal_stone', packId: 'stone_pack', discount: 0.2 },
   { id: 'deal_iron', packId: 'iron_pack', discount: 0.2 },
   { id: 'deal_resource', packId: 'resource_box', discount: 0.15 },
   { id: 'deal_materials', packId: 'material_starter', discount: 0.25 },
-  { id: 'deal_shards', packId: 'hero_shards', discount: 0.2 },
-];
+  // deal_shards (hero_shards) removed: summon cards always cost 50 000 gold.
+].filter((d) => !NEVER_DISCOUNTED_PACKS.has(d.packId));
 
 const EXTRA_SHOP_PACKS = {
   iron_pack: {
@@ -131,7 +137,15 @@ function getDailyDeals(now = Date.now()) {
   return picks;
 }
 
-function applyPriceDiscount(price, discount) {
+/**
+ * @param {object} price
+ * @param {number} discount
+ * @param {string} [packId] — when given, packs in NEVER_DISCOUNTED_PACKS are
+ *   returned at full price regardless of any deal (defence in depth: the deal pool
+ *   already excludes them, this stops a re-added deal from ever biting).
+ */
+function applyPriceDiscount(price, discount, packId = null) {
+  if (packId && NEVER_DISCOUNTED_PACKS.has(packId)) return { ...(price || {}) };
   const out = {};
   for (const [k, v] of Object.entries(price || {})) {
     out[k] = Math.max(1, Math.round(v * (1 - discount)));
@@ -369,6 +383,7 @@ module.exports = {
   ensureEconomyExtras,
   getDailyDeals,
   applyPriceDiscount,
+  NEVER_DISCOUNTED_PACKS,
   convertResourceToMaterial,
   reforgeCommonMaterials,
   reforgeRareToEpic,

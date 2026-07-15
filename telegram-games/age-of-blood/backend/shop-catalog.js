@@ -17,8 +17,12 @@ const { computeFinalPriceUsd } = require('./shop-pricing');
  */
 const CATALOG_VERSION = '2026-07-15-commercial-v2';
 
-/** Season points granted per "bonus pass level" (the season is points/tier based). */
-const SEASON_POINTS_PER_BONUS_LEVEL = 25;
+/**
+ * Season points granted per "bonus pass level" — the season has no level mechanic,
+ * it is points/tier based, so bonus levels land as real points. The Elite pass
+ * grants 10 levels = 500 season points.
+ */
+const SEASON_POINTS_PER_BONUS_LEVEL = 50;
 
 const CATEGORY_ORDER = [
   'special_offers', 'starter', 'diamonds', 'season_pass', 'battle_pass',

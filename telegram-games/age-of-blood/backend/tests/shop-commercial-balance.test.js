@@ -119,20 +119,21 @@ describe('commercial balance — battle pass ladder', () => {
     assert.equal(r1.ok, true);
     assert.equal(user.crystals, 500);
     assert.equal(user.battlePass[sid].elite, true);
-    assert.equal(user.seasonPoints, 10 * SEASON_POINTS_PER_BONUS_LEVEL);
+    assert.equal(user.seasonPoints, 500);
     assert.ok(user.purchasedCosmetics.includes('season_elite_frame'));
 
     // Re-running the same order must not grant a second time.
     const r2 = fulfillRealShopOrder(user, o, elite, makeAc(), 'req', {});
     assert.equal(r2.alreadyGranted, true);
     assert.equal(user.crystals, 500, 'diamonds not doubled');
-    assert.equal(user.seasonPoints, 10 * SEASON_POINTS_PER_BONUS_LEVEL, 'levels not doubled');
+    assert.equal(user.seasonPoints, 500, 'levels not doubled');
   });
 
-  it('bonus pass levels land as real season points (no dead field)', () => {
+  it('the 10 bonus levels grant exactly 500 season points (real, visible effect)', () => {
+    assert.equal(SEASON_POINTS_PER_BONUS_LEVEL, 50);
     const user = {};
     fulfillRealShopOrder(user, order('battle_pass_premium'), getRealShopProduct('battle_pass_premium'), makeAc(), 'r', {});
-    assert.ok(user.seasonPoints > 0, 'bonus levels must have a real, visible effect');
+    assert.equal(user.seasonPoints, 500, '10 levels × 50 = 500 season points');
   });
 });
 
@@ -235,12 +236,44 @@ describe('commercial balance — order snapshots and currency parity', () => {
   });
 });
 
-describe('commercial balance — summon card gold cost stays 50 000', () => {
+describe('commercial balance — summon card always costs 50 000 gold', () => {
+  const {
+    applyPriceDiscount, getDailyDeals, NEVER_DISCOUNTED_PACKS,
+  } = require('../economy-features');
+
   it('the in-game gold price of a summon card is 50 000 (single source: backend)', () => {
     const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
     const m = src.match(/hero_shards:\s*\{\s*price:\s*\{\s*gold:\s*(\d+)\s*\}[^}]*give:\s*\{\s*summonCards:\s*(\d+)/);
     assert.ok(m, 'hero_shards pack must exist');
     assert.equal(Number(m[1]), 50000, 'must stay 50 000 — not lowered to 20 000/4 000');
     assert.equal(Number(m[2]), 1, 'gives exactly 1 summon card');
+  });
+
+  it('summon cards are never part of a daily deal', () => {
+    assert.ok(NEVER_DISCOUNTED_PACKS.has('hero_shards'));
+    // Across a full year of rotations the card pack must never be offered.
+    for (let d = 0; d < 366; d += 1) {
+      const deals = getDailyDeals(Date.UTC(2026, 0, 1) + d * 86400000);
+      assert.equal(deals.some((x) => x.packId === 'hero_shards'), false,
+        `hero_shards must never be discounted (day offset ${d})`);
+    }
+  });
+
+  it('even a re-added deal cannot discount the card pack', () => {
+    const price = { gold: 50000 };
+    // Other packs still discount normally.
+    assert.deepEqual(applyPriceDiscount({ gold: 400 }, 0.2, 'iron_pack'), { gold: 320 });
+    // The card pack is returned at full price regardless of the discount.
+    assert.deepEqual(applyPriceDiscount(price, 0.2, 'hero_shards'), { gold: 50000 });
+    assert.deepEqual(applyPriceDiscount(price, 0.9, 'hero_shards'), { gold: 50000 });
+  });
+
+  it('other daily deals still work', () => {
+    const ids = new Set();
+    for (let d = 0; d < 30; d += 1) {
+      getDailyDeals(Date.UTC(2026, 0, 1) + d * 86400000).forEach((x) => ids.add(x.packId));
+    }
+    assert.ok(ids.size >= 3, 'the rotation still offers other packs');
+    assert.equal(ids.has('hero_shards'), false);
   });
 });

@@ -3474,7 +3474,7 @@ app.get('/api/shop/status/:userId', (req, res) => {
       name: pkg?.name || d.packId,
       icon: pkg?.icon || '🛒',
       desc: pkg?.desc || '',
-      price: applyPriceDiscount(pkg?.price || {}, d.discount),
+      price: applyPriceDiscount(pkg?.price || {}, d.discount, d.packId),
       originalPrice: pkg?.price || {},
     };
   });
@@ -4893,7 +4893,7 @@ app.post('/api/shop/buy-pack', (req, res) => {
   if (dealId) {
     const deal = getDailyDeals().find((d) => d.id === dealId && d.packId === packId);
     if (!deal) return res.status(400).json({ error: 'Сделка дня недоступна' });
-    cost = applyPriceDiscount(pkg.price, deal.discount);
+    cost = applyPriceDiscount(pkg.price, deal.discount, packId);
   } else {
     const vipDiscount = getVipTier(user).shopDiscount;
     if (cost.gold) cost.gold = Math.round(cost.gold * (1 - vipDiscount));
