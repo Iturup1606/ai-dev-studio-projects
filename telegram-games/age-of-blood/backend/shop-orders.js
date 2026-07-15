@@ -201,9 +201,24 @@ async function createOrder({ userId, productId, currency, lordLevel }) {
     oneTime: !!product.oneTime,
   };
 
+  // The orderId must be recoverable from the memo — it is the only link between
+  // the on-chain payment and this order. A memo that can't round-trip is an order
+  // CREATION failure, never a confirm-time surprise.
+  if (parseMemoOrderId(order.memo) !== orderId) {
+    console.error('[shop-createOrder] memo does not round-trip', JSON.stringify({ orderId, memo: order.memo }));
+    return { ok: false, error: 'Ошибка создания платежа: не удалось сформировать memo заказа', code: 'MEMO_BUILD_FAILED' };
+  }
+
   ordersById.set(orderId, order);
   persistOrdersToDisk();
   await saveShopOrder(order);
+  console.log('[shop-createOrder]', JSON.stringify({
+    orderId,
+    userIdShort: `${String(userId).slice(0, 5)}…${String(userId).slice(-3)}`,
+    productId, currency, memo: order.memo,
+    expectedAmount: order.expectedAmount,
+    recipientShort: `${cfg.treasuryAddress.slice(0, 4)}…${cfg.treasuryAddress.slice(-4)}`,
+  }));
   return { ok: true, order };
 }
 

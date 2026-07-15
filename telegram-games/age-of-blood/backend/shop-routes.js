@@ -639,6 +639,26 @@ function registerRealShopRoutes(app, deps) {
       log.signerCount = (tx.signatures || []).length;
       log.instructionProgram = (tx.instructions || []).map((i) => i.programId.toBase58().slice(0, 6)).join(',');
 
+      // The orderId MUST travel in the transaction memo. A missing/mismatched memo
+      // is a payment PREPARATION failure — refuse here, before the wallet opens,
+      // instead of taking money and failing at /confirm.
+      const MEMO_PID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
+      const memoIx = (tx.instructions || []).find((i) => i.programId.toBase58() === MEMO_PID);
+      const memoText = memoIx ? Buffer.from(memoIx.data).toString('utf8') : '';
+      const builtOrderId = parseMemoOrderId(memoText);
+      log.memoPresent = !!memoIx;
+      log.memoOrderId = builtOrderId || null;
+      if (!memoIx || builtOrderId !== orderId) {
+        log.expectedOrderId = orderId;
+        log.expectedMemo = order.memo;
+        console.error('[shop-simulate][memo-missing]', JSON.stringify(log));
+        return res.status(400).json({
+          ok: false,
+          code: 'MEMO_MISSING_AT_BUILD',
+          error: 'Не удалось подготовить платёж: в транзакции нет идентификатора заказа. Обновите страницу и попробуйте снова.',
+        });
+      }
+
       const rpcJson = await rpcSimulateTransaction(cfg.rpcUrl, transaction);
       const value = rpcJson?.result?.value;
       if (rpcJson?.error) {
@@ -785,8 +805,20 @@ function registerRealShopRoutes(app, deps) {
     try {
       const verified = useDryRun ? dryRunPreview : await verifyMainnetPayment(order, sig);
       if (!verified.ok) {
+        // Full trace of where the orderId was lost — expected memo vs what the
+        // transaction actually carried. Short ids only, no secrets.
+        log.verifyFailed = verified.code || 'verify_failed';
+        log.verifyError = verified.error;
+        log.expectedMemo = order.memo;
+        log.expectedOrderId = order.orderId;
+        log.memosFound = verified.memosFound || [];
+        log.memoOrderIdFound = verified.memoOrderIdFound || null;
+        log.walletShort = shortWallet(walletAddress);
+        log.expectedAmount = order.expectedAmount;
+        log.recipientShort = shortWallet(order.recipientAddress);
+        console.error('[shop-confirm][verify-failed]', JSON.stringify(log));
         await releaseDistributedClaim(globalReservation);
-        return res.status(400).json({ error: verified.error });
+        return res.status(400).json({ error: verified.error, code: verified.code || null });
       }
       log.txConfirmed = true;
 

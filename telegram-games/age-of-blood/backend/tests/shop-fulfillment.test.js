@@ -198,6 +198,47 @@ describe('real shop — EVERY paid product delivers + persists', () => {
   }
 });
 
+// getParsedTransaction returns the SPL-Memo instruction with `parsed` as a plain
+// STRING. Failing to read that shape made every confirm fail with
+// "Memo не содержит orderId заказа" even though the payment landed on-chain.
+describe('real shop — on-chain memo extraction', () => {
+  const { extractMemos } = require('../shop-payment-service');
+  const { buildOrderMemo, parseMemoOrderId } = require('../shop-orders');
+  const MEMO_PID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
+
+  function txWith(instruction) {
+    return { transaction: { message: { instructions: [instruction] } }, meta: { innerInstructions: [] } };
+  }
+
+  it('reads spl-memo where parsed is a STRING (real RPC shape)', () => {
+    const memo = buildOrderMemo('ord_abc123');
+    const tx = txWith({ program: 'spl-memo', programId: MEMO_PID, parsed: memo });
+    const memos = extractMemos(tx);
+    assert.deepEqual(memos, [memo]);
+    assert.equal(parseMemoOrderId(memos[0]), 'ord_abc123');
+  });
+
+  it('still reads the { info: { memo } } shape', () => {
+    const memo = buildOrderMemo('ord_def456');
+    const tx = txWith({ program: 'spl-memo', programId: MEMO_PID, parsed: { info: { memo } } });
+    assert.equal(parseMemoOrderId(extractMemos(tx)[0]), 'ord_def456');
+  });
+
+  it('reads raw base58 instruction data (unparsed shape)', () => {
+    const memo = buildOrderMemo('ord_ghi789');
+    let bs58;
+    try { const m = require('bs58'); bs58 = m.encode ? m : m.default; } catch { bs58 = null; }
+    if (!bs58) return; // bs58 unavailable — parsed shapes above already cover it
+    const tx = txWith({ programId: MEMO_PID, data: bs58.encode(Buffer.from(memo, 'utf8')) });
+    assert.equal(parseMemoOrderId(extractMemos(tx)[0]), 'ord_ghi789');
+  });
+
+  it('returns nothing for a transaction without a memo instruction', () => {
+    const tx = txWith({ program: 'system', programId: '11111111111111111111111111111111', parsed: { type: 'transfer' } });
+    assert.deepEqual(extractMemos(tx), []);
+  });
+});
+
 describe('real shop level gate (Lord level 3)', () => {
   const { createOrder } = require('../shop-orders');
   const { getRealShopConfig } = require('../shop-config');

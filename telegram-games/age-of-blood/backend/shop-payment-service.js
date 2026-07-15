@@ -23,6 +23,20 @@ function getMainnetConnection() {
   return mainnetConnection;
 }
 
+/** Decode raw instruction data — the JSON RPC encodes it as base58, not base64. */
+function decodeInstructionData(data) {
+  if (!data) return null;
+  if (typeof data !== 'string') {
+    try { return Buffer.from(data).toString('utf8'); } catch { return null; }
+  }
+  try {
+    const mod = require('bs58');
+    const decode = mod.decode || mod.default?.decode;
+    if (decode) return Buffer.from(decode(data)).toString('utf8');
+  } catch { /* fall through */ }
+  try { return Buffer.from(data, 'base64').toString('utf8'); } catch { return null; }
+}
+
 function extractMemos(tx) {
   const memos = [];
   const allIxs = [
@@ -32,16 +46,22 @@ function extractMemos(tx) {
   for (const ix of allIxs) {
     const programId = ix.programId?.toString?.() || ix.program;
     if (programId !== MEMO_PROGRAM_ID.toBase58() && programId !== 'spl-memo') continue;
-    if (ix.parsed?.info?.memo) {
+    // getParsedTransaction returns the SPL-Memo instruction as
+    // { program: 'spl-memo', parsed: '<memo text>' } — `parsed` is a STRING here,
+    // not { info: { memo } }. Missing this shape made every memo unreadable, so
+    // confirm always failed with "Memo не содержит orderId заказа".
+    if (typeof ix.parsed === 'string') {
+      memos.push(ix.parsed);
+    } else if (typeof ix.parsed?.info?.memo === 'string') {
       memos.push(ix.parsed.info.memo);
+    } else if (typeof ix.parsed?.info === 'string') {
+      memos.push(ix.parsed.info);
     } else if (ix.data) {
-      try {
-        const raw = typeof ix.data === 'string' ? Buffer.from(ix.data, 'base64') : Buffer.from(ix.data);
-        memos.push(raw.toString('utf8').replace(/\0/g, '').trim());
-      } catch { /* ignore */ }
+      const decoded = decodeInstructionData(ix.data);
+      if (decoded) memos.push(decoded.replace(/\0/g, '').trim());
     }
   }
-  return memos;
+  return memos.filter(Boolean);
 }
 
 function collectParsedInstructions(tx) {
@@ -138,7 +158,16 @@ async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false }
     const memos = extractMemos(tx);
     const memoOrderId = memos.map(parseMemoOrderId).find(Boolean);
     if (memoOrderId !== order.orderId) {
-      return { ok: false, error: 'Memo не содержит orderId заказа' };
+      // Surface what was actually on-chain so the caller can log where the
+      // orderId was lost (built without a memo vs. a memo for another order).
+      return {
+        ok: false,
+        error: 'Memo не содержит orderId заказа',
+        code: memos.length ? 'MEMO_ORDER_MISMATCH' : 'MEMO_MISSING',
+        memosFound: memos.slice(0, 3),
+        memoOrderIdFound: memoOrderId || null,
+        expectedOrderId: order.orderId,
+      };
     }
 
     const instructions = collectParsedInstructions(tx);
