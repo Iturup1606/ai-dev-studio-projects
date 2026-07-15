@@ -6,11 +6,12 @@ const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const { validateTreasuryAddress, shortenSolanaAddress } = require('./shop-treasury');
 
 // SAFETY KILL-SWITCH. While true, NO real (SOL/USDC) order can be created — the
-// storefront shows "temporarily unavailable". Set to false ONLY after correct
-// fulfillment (grant → awaited KV save → read-back proof → fulfilled) is proven
-// in production. This is code-level so it cannot be defeated by the production
-// dry-run override. Env REAL_SHOP_HALT=0 can force-unhalt if ever needed.
-const REAL_SHOP_FORCE_HALT = true;
+// storefront shows "temporarily unavailable". Fulfillment is proven in production
+// (grant → awaited KV save → read-back proof → fulfilled, idempotent), and a paid
+// order now self-heals even if the wallet never returns a signature (on-chain memo
+// lookup), so real purchases are enabled. Flip back to true to halt instantly;
+// env REAL_SHOP_HALT=1 halts without a code change.
+const REAL_SHOP_FORCE_HALT = false;
 
 function realShopHalted() {
   if (process.env.REAL_SHOP_HALT === '0') return false;
