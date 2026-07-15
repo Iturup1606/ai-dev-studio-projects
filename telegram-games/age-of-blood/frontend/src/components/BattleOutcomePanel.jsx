@@ -16,6 +16,7 @@ import {
   battleLogRowClass,
   battleLogDamageText,
 } from '../utils/battleLog';
+import { useI18n } from '../i18n';
 import './BattleOutcomePanel.css';
 
 function classifyHitColor(entry) {
@@ -32,6 +33,7 @@ function classifyHitColor(entry) {
 }
 
 export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
+  const { t } = useI18n();
   const entries = rewardEntries(rewards);
   if (!entries.length) return null;
 
@@ -48,7 +50,7 @@ export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
             <span className="battle-reward-row__icon" aria-hidden>
               <ResourceIcon type={row.key} size="md" />
             </span>
-            <span className="battle-reward-row__label">{row.label}</span>
+            <span className="battle-reward-row__label">{t(row.labelKey)}</span>
             <b className="battle-reward-row__val">+{fmt(row.amount)}</b>
           </div>
         ))}
@@ -58,11 +60,12 @@ export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
 }
 
 function BattleHeroDamageTable({ rows, fmt }) {
+  const { t } = useI18n();
   if (!rows?.length || rows.every((r) => r.damage <= 0)) return null;
 
   return (
-    <div className="battle-damage-table" aria-label="Урон по героям">
-      <p className="battle-damage-table__title">Урон отряда</p>
+    <div className="battle-damage-table" aria-label={t('battleReport.heroDamageAria')}>
+      <p className="battle-damage-table__title">{t('battleReport.heroDamageTitle')}</p>
       <div className="battle-damage-table__rows">
         {rows.map((row) => (
           <div key={row.combatantId || row.name} className={`battle-damage-row ${row.isMvp ? 'battle-damage-row--mvp' : ''}`}>
@@ -82,6 +85,7 @@ function BattleHeroDamageTable({ rows, fmt }) {
 }
 
 function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   if (!combatReport?.contributions) return null;
 
@@ -101,16 +105,16 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        📊 Отчёт боя
+        📊 {t('battleReport.reportTitle')}
         <span className="battle-combat-report__chevron" aria-hidden>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
         <div className="battle-combat-report__body">
           <p
             className="battle-combat-report__section-title"
-            title="Приблизительная оценка по характеристикам сторон. Не предсказывает исход боя."
+            title={t('battleReport.powerEstimateHint')}
           >
-            Оценка силы (приблизительно)
+            {t('battleReport.powerEstimate')}
           </p>
           <div className="battle-combat-report__power-row">
             <span>⚔️ ~{fmt(combatReport.powerA || 0)}</span>
@@ -120,10 +124,10 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
 
           {powerLayers.length > 0 && (
             <div className="battle-combat-report__section">
-              <p className="battle-combat-report__section-title">Мощь до боя</p>
+              <p className="battle-combat-report__section-title">{t('battleReport.powerBeforeBattle')}</p>
               {powerLayers.map((row) => (
                 <div key={row.key} className="battle-combat-report__metric">
-                  <span>{row.label}</span>
+                  <span>{t(row.labelKey)}</span>
                   <b>{fmt(row.value)}</b>
                 </div>
               ))}
@@ -132,16 +136,16 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
 
           {allyMetrics.length > 0 && (
             <div className="battle-combat-report__section">
-              <p className="battle-combat-report__section-title">Вклад отряда</p>
+              <p className="battle-combat-report__section-title">{t('battleReport.teamContribution')}</p>
               {allyMetrics.map((row) => (
                 <div key={row.key} className="battle-combat-report__metric">
-                  <span>{row.icon} {row.label}</span>
+                  <span>{row.icon} {t(row.labelKey)}</span>
                   <b>{row.display}</b>
                 </div>
               ))}
               {ally?.estimatedCombatValue > 0 && (
                 <div className="battle-combat-report__metric battle-combat-report__metric--total">
-                  <span>Итоговая ценность</span>
+                  <span>{t('battleReport.totalValue')}</span>
                   <b>{fmt(ally.estimatedCombatValue)}</b>
                 </div>
               )}
@@ -150,7 +154,7 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
 
           {topSkills.length > 0 && (
             <div className="battle-combat-report__section">
-              <p className="battle-combat-report__section-title">Навыки</p>
+              <p className="battle-combat-report__section-title">{t('battleReport.skills')}</p>
               {topSkills.map(([name, count]) => (
                 <div key={name} className="battle-combat-report__metric">
                   <span>{name}</span>
@@ -162,14 +166,14 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
 
           {enemy?.directDamage > 0 && (
             <div className="battle-combat-report__section">
-              <p className="battle-combat-report__section-title">Урон врага</p>
+              <p className="battle-combat-report__section-title">{t('battleReport.enemyDamage')}</p>
               <div className="battle-combat-report__metric">
-                <span>⚔️ Нанесено</span>
+                <span>⚔️ {t('battleReport.dealt')}</span>
                 <b>{fmt(enemy.directDamage)}</b>
               </div>
               {enemy.crits > 0 && (
                 <div className="battle-combat-report__metric">
-                  <span>💥 Криты</span>
+                  <span>💥 {t('battleReport.crits')}</span>
                   <b>{enemy.crits}</b>
                 </div>
               )}
@@ -182,22 +186,29 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
 }
 
 function BattleStatsStrip({ stats, fmt, isWin, battleResult }) {
+  const { t } = useI18n();
   if (!stats || stats.rounds < 1) return null;
 
+  const roundWord = stats.rounds === 1
+    ? t('battleReport.roundOne')
+    : stats.rounds < 5
+      ? t('battleReport.roundFew')
+      : t('battleReport.roundMany');
+
   return (
-    <div className="battle-stats-strip" aria-label="Статистика боя">
-      <span className="battle-stats-strip__chip">🛡️ {stats.rounds} раунд{stats.rounds === 1 ? '' : stats.rounds < 5 ? 'а' : 'ов'}</span>
+    <div className="battle-stats-strip" aria-label={t('battleReport.statsAria')}>
+      <span className="battle-stats-strip__chip">🛡️ {stats.rounds} {roundWord}</span>
       {isWin && stats.damageDealt > 0 && (
-        <span className="battle-stats-strip__chip">⚔️ {fmt(stats.damageDealt)} урона</span>
+        <span className="battle-stats-strip__chip">⚔️ {t('battleReport.damageDealt', { n: fmt(stats.damageDealt) })}</span>
       )}
       {!isWin && battleResult && stats.damageDealt > 0 && (
-        <span className="battle-stats-strip__chip">📉 {damageDealtPct(battleResult)}% по врагам</span>
+        <span className="battle-stats-strip__chip">📉 {t('battleReport.damagePct', { pct: damageDealtPct(battleResult) })}</span>
       )}
       {!isWin && battleResult && enemyHpLeftPct(battleResult) > 0 && (
-        <span className="battle-stats-strip__chip">🛡️ {enemyHpLeftPct(battleResult)}% HP врагов</span>
+        <span className="battle-stats-strip__chip">🛡️ {t('battleReport.enemyHpLeft', { pct: enemyHpLeftPct(battleResult) })}</span>
       )}
       {stats.crits > 0 && (
-        <span className="battle-stats-strip__chip">💥 {stats.crits} крит.</span>
+        <span className="battle-stats-strip__chip">💥 {t('battleReport.critsShort', { n: stats.crits })}</span>
       )}
       <span className="battle-stats-strip__chip">
         ❤️ {stats.alliesAlive}/{stats.alliesTotal}
@@ -224,6 +235,7 @@ function VictorySparkles({ show }) {
  * @param {(n: number) => string} props.fmt
  */
 export default function BattleOutcomePanel({ battleResult, context, fmt }) {
+  const { t } = useI18n();
   const [logOpen, setLogOpen] = useState(false);
 
   const isWin = battleResult?.winner === 'A';
@@ -231,17 +243,17 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
   const ctx = context || {};
   const stats = computeBattleStats(battleResult);
   const heroDamage = computeHeroDamageStats(battleResult);
-  const lossHint = buildLossHint(battleResult, ctx);
+  const lossHint = buildLossHint(battleResult, ctx, t);
   const rewards = ctx.rewards;
   const showRewards = rewards && rewardEntries(rewards).length > 0;
   const rewardTitle = isWin
-    ? 'Награда'
+    ? t('common.reward')
     : ctx.mode === 'pvp'
-      ? 'Утешительная награда'
+      ? t('battleReport.consolationReward')
       : null;
 
   const fullLog = battleResult?.log || [];
-  const modeLabel = outcomeModeLabel(ctx.mode, ctx.floor, ctx.isBoss, ctx);
+  const modeLabel = outcomeModeLabel(ctx.mode, ctx.floor, ctx.isBoss, ctx, t);
 
   return (
     <>
@@ -271,7 +283,7 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
       {ctx.pvpOutcome && (
         <div className="battle-outcome-panel__pvp">
           <p className="battle-outcome-panel__pvp-rating">
-            🏅 Рейтинг: {ctx.pvpOutcome.ratingBefore}
+            🏅 {t('battleReport.ratingLabel')} {ctx.pvpOutcome.ratingBefore}
             {' → '}
             <b>{ctx.pvpOutcome.ratingAfter}</b>
             <span className={`battle-outcome-panel__pvp-delta ${ctx.pvpOutcome.ratingDelta >= 0 ? 'battle-outcome-panel__pvp-delta--up' : 'battle-outcome-panel__pvp-delta--down'}`}>
@@ -279,10 +291,10 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
             </span>
           </p>
           <p className="battle-outcome-panel__pvp-points">
-            Сезон: +{ctx.pvpOutcome.seasonPointsDelta} очк.
+            {t('battleReport.seasonPointsDelta', { n: ctx.pvpOutcome.seasonPointsDelta })}
             {ctx.pvpOutcome.tierPromoted && (
               <span className="battle-outcome-panel__badge battle-outcome-panel__badge--new-floor">
-                {' '}Новый тир сезона!
+                {' '}{t('battleReport.newSeasonTier')}
               </span>
             )}
           </p>
@@ -292,23 +304,23 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
       {(ctx.lordXp > 0 || ctx.heroDust > 0) && (
         <div className="battle-outcome-panel__extras">
           {ctx.lordXp > 0 && (
-            <p className="battle-outcome-panel__extra">📜 +{ctx.lordXp} опыта Лорда</p>
+            <p className="battle-outcome-panel__extra">📜 {t('battleReport.lordXp', { n: ctx.lordXp })}</p>
           )}
           {ctx.heroDust > 0 && (
-            <p className="battle-outcome-panel__extra">✨ +{ctx.heroDust} пыли героя</p>
+            <p className="battle-outcome-panel__extra">✨ {t('battleReport.heroDust', { n: ctx.heroDust })}</p>
           )}
         </div>
       )}
 
       {ctx.captured && isWin && (
         <p className="battle-outcome-panel__badge battle-outcome-panel__badge--new-floor">
-          🏴 Участок захвачен! Начался добывающий цикл.
+          🏴 {t('battleReport.territoryCaptured')}
         </p>
       )}
 
       {ctx.isNewFloor && (
         <p className="battle-outcome-panel__badge battle-outcome-panel__badge--new-floor">
-          ✨ Новый этаж покорён!
+          ✨ {t('battleReport.newFloorConquered')}
         </p>
       )}
 
@@ -316,7 +328,7 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
         <p className="battle-outcome-panel__chest">
           🎁 {ctx.chestDrop.name}
           {ctx.chestDrop.count > 1 ? ` ×${ctx.chestDrop.count}` : ''}
-          <span className="battle-outcome-panel__chest-hint"> — во вкладке «Сундук»</span>
+          <span className="battle-outcome-panel__chest-hint"> {t('battleReport.chestHint')}</span>
         </p>
       )}
 
@@ -334,7 +346,7 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
             onClick={() => setLogOpen((v) => !v)}
             aria-expanded={logOpen}
           >
-            📋 Журнал боя ({fullLog.length})
+            📋 {t('battleReport.battleLog', { n: fullLog.length })}
             <span className="battle-outcome-panel__log-chevron" aria-hidden>{logOpen ? '▲' : '▼'}</span>
           </button>
           {logOpen && (
@@ -346,9 +358,9 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
                     key={`${i}-${e.round}-${e.attacker}-${e.target}`}
                     className={`battle-log-row ${battleLogRowClass(e)}`}
                   >
-                    <span className="battle-log-row__text">{formatBattleLogEntry(e)}</span>
+                    <span className="battle-log-row__text">{formatBattleLogEntry(e, t)}</span>
                     <span className="battle-log-row__dmg" style={{ color: hi }}>
-                      {battleLogDamageText(e)}
+                      {battleLogDamageText(e, t)}
                     </span>
                   </div>
                 );

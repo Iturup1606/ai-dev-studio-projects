@@ -605,7 +605,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (absorb > 0 || shieldAbsorb > 0) {
       dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.7, absorb + shieldAbsorb))));
     }
-    const defPct = target.statBonuses?.defensePct || 0;
+    // Итоговое снижение урона от защиты жёстко ограничено, иначе стак защиты из
+    // статов + талантов + выносливости + косметики + крафт-баффов уходит к ~100%
+    // и любой удар превращается в 1 урона (неуязвимость). Кап 0.75 = минимум 25% урона.
+    const defPct = Math.min(0.75, target.statBonuses?.defensePct || 0);
     if (defPct > 0) dmg = Math.max(1, Math.round(dmg * (1 - defPct)));
     if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * seasonModifier.damageTakenMult));

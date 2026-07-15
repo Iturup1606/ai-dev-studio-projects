@@ -1,64 +1,117 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { api, setSessionToken } from '../utils/api.js';
-import { setCanonicalUserId } from '../platform';
+import { setCanonicalUserId, getReferralFromStartParam } from '../platform';
 import './AuthGate.css';
 
-const USERNAME_MIN = 3;
-const USERNAME_MAX = 20;
 const PASSWORD_MIN = 6;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RESEND_COOLDOWN_SEC = 60;
 
 /**
  * Full-screen login / registration gate shown before the game.
- * Registration is mandatory for new players.
+ * Registration is mandatory for new players and requires EMAIL verification —
+ * an account is inactive until the emailed 6-digit code is confirmed.
  *
  * @param {(data: { user: object, sessionToken: string, userId: string }) => void} onAuthed
  */
 export default function AuthGate({ onAuthed }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
-  const [username, setUsername] = useState('');
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'verify'
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const isRegister = mode === 'register';
+  // Verify step
+  const [code, setCode] = useState('');
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [devCode, setDevCode] = useState('');
+  const [notice, setNotice] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const cooldownRef = useRef(null);
 
-  const validate = useCallback(() => {
-    const u = username.trim();
-    if (!u) return 'Please enter a username';
-    if (u.length < USERNAME_MIN) return `Username must be at least ${USERNAME_MIN} characters`;
-    if (u.length > USERNAME_MAX) return `Username must be at most ${USERNAME_MAX} characters`;
-    if (!/^[a-zA-Z0-9_]+$/.test(u)) return 'Use only letters, numbers and underscore';
+  const isRegister = mode === 'register';
+  const isVerify = mode === 'verify';
+
+  useEffect(() => () => { if (cooldownRef.current) clearInterval(cooldownRef.current); }, []);
+
+  const startCooldown = useCallback(() => {
+    setCooldown(RESEND_COOLDOWN_SEC);
+    if (cooldownRef.current) clearInterval(cooldownRef.current);
+    cooldownRef.current = setInterval(() => {
+      setCooldown((s) => {
+        if (s <= 1) { clearInterval(cooldownRef.current); return 0; }
+        return s - 1;
+      });
+    }, 1000);
+  }, []);
+
+  const validateCredentials = useCallback(() => {
+    const e = email.trim().toLowerCase();
+    if (!e) return 'Please enter your email';
+    if (e.length > 254 || !EMAIL_RE.test(e)) return 'Please enter a valid email address';
     if (!password) return 'Please enter a password';
     if (password.length < PASSWORD_MIN) return `Password must be at least ${PASSWORD_MIN} characters`;
     return '';
-  }, [username, password]);
+  }, [email, password]);
 
   const mapServerError = useCallback((e) => {
     const code = (e?.code || '').toString().toUpperCase();
     const raw = (e?.message || '').toString();
     const low = raw.toLowerCase();
-    if (code === 'USERNAME_TAKEN' || low.includes('taken') || low.includes('exists') || low.includes('already')) {
-      return 'Username already taken';
+    if (code === 'EMAIL_NOT_VERIFIED' || low.includes('verify your email')) {
+      return 'Please verify your email first';
     }
-    if (code === 'INVALID_CREDENTIALS' || e?.status === 401 || low.includes('invalid') || low.includes('password') || low.includes('not found')) {
-      return 'Invalid username or password';
+    if (low.includes('disposable')) return 'Disposable email addresses are not allowed';
+    if (e?.status === 409 || low.includes('already registered') || low.includes('already')) {
+      return 'Email already registered';
     }
-    if (code === 'USERNAME_INVALID') return 'That username is not allowed';
-    if (code === 'WEAK_PASSWORD') return `Password must be at least ${PASSWORD_MIN} characters`;
-    // Fall back to whatever the server said, or a generic English message.
+    if (e?.status === 401 || low.includes('invalid email or password')) {
+      return 'Invalid email or password';
+    }
+    if (low.includes('valid email')) return 'Please enter a valid email address';
+    if (low.includes('password must')) return `Password must be at least ${PASSWORD_MIN} characters`;
     return raw || 'Something went wrong. Please try again.';
   }, []);
 
+  // Move to the verify step for a given email, optionally prefilling a dev code.
+  const goToVerify = useCallback((forEmail, dev) => {
+    setPendingEmail(forEmail);
+    setCode(dev || '');
+    setDevCode(dev || '');
+    setMode('verify');
+    setError('');
+    setNotice(dev ? '' : 'We emailed you a 6-digit code.');
+    startCooldown();
+  }, [startCooldown]);
+
   const submit = useCallback(async () => {
     if (busy) return;
-    const validationError = validate();
+    const validationError = validateCredentials();
     if (validationError) { setError(validationError); return; }
     setError('');
     setBusy(true);
+    const cleanEmail = email.trim().toLowerCase();
     try {
-      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-      const data = await api(endpoint, { username: username.trim(), password });
+      if (isRegister) {
+        const ref = getReferralFromStartParam();
+        const data = await api('/api/auth/register', { email: cleanEmail, password, ...(ref ? { ref } : {}) });
+        if (data?.pendingVerification) {
+          goToVerify(cleanEmail, data.devCode || '');
+          return;
+        }
+        // Fallback: server returned a session directly (shouldn't happen with verification on).
+        if (data?.sessionToken && data?.userId) {
+          setSessionToken(data.sessionToken);
+          setCanonicalUserId(data.userId);
+          onAuthed?.(data);
+          return;
+        }
+        throw new Error('Unexpected server response. Please try again.');
+      }
+
+      // Login
+      const data = await api('/api/auth/login', { email: cleanEmail, password });
       if (!data?.sessionToken || !data?.userId) {
         throw new Error('Unexpected server response. Please try again.');
       }
@@ -67,19 +120,96 @@ export default function AuthGate({ onAuthed }) {
       if (navigator.vibrate) navigator.vibrate(40);
       onAuthed?.(data);
     } catch (e) {
+      // An unverified account trying to log in is routed to the verify step.
+      if (!isRegister && (e?.code === 'EMAIL_NOT_VERIFIED' || e?.status === 403)) {
+        try {
+          const r = await api('/api/auth/resend-code', { email: cleanEmail });
+          goToVerify(cleanEmail, r?.devCode || '');
+        } catch {
+          goToVerify(cleanEmail, '');
+        }
+        return;
+      }
       setError(mapServerError(e));
     } finally {
       setBusy(false);
     }
-  }, [busy, validate, isRegister, username, password, onAuthed, mapServerError]);
+  }, [busy, validateCredentials, isRegister, email, password, onAuthed, mapServerError, goToVerify]);
+
+  const submitVerify = useCallback(async () => {
+    if (busy) return;
+    const c = code.trim();
+    if (!/^\d{6}$/.test(c)) { setError('Enter the 6-digit code from your email'); return; }
+    setError('');
+    setBusy(true);
+    try {
+      const data = await api('/api/auth/verify', { email: pendingEmail, code: c });
+      if (!data?.sessionToken || !data?.userId) {
+        throw new Error('Unexpected server response. Please try again.');
+      }
+      setSessionToken(data.sessionToken);
+      setCanonicalUserId(data.userId);
+      if (navigator.vibrate) navigator.vibrate(40);
+      onAuthed?.(data);
+    } catch (e) {
+      const raw = (e?.message || '').toString();
+      const low = raw.toLowerCase();
+      if (e?.code === 'CODE_EXPIRED' || low.includes('expired')) {
+        setError('That code expired — tap Resend for a new one.');
+      } else if (e?.code === 'TOO_MANY_ATTEMPTS' || e?.status === 429) {
+        setError('Too many attempts — tap Resend for a new code.');
+      } else if (low.includes('incorrect')) {
+        setError('Incorrect code — please check and try again.');
+      } else {
+        setError(raw || 'Could not verify the code. Please try again.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, code, pendingEmail, onAuthed]);
+
+  const resendCode = useCallback(async () => {
+    if (busy || cooldown > 0) return;
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const r = await api('/api/auth/resend-code', { email: pendingEmail });
+      if (r?.devCode) { setCode(r.devCode); setDevCode(r.devCode); }
+      setNotice('A new code is on its way.');
+      startCooldown();
+    } catch (e) {
+      if (e?.status === 429 && e?.meta?.retryAfter) {
+        setCooldown(Number(e.meta.retryAfter) || RESEND_COOLDOWN_SEC);
+        setError('Please wait a moment before requesting another code.');
+      } else {
+        setError(e?.message || 'Could not resend the code.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, cooldown, pendingEmail, startCooldown]);
 
   function toggleMode() {
     setMode((m) => (m === 'login' ? 'register' : 'login'));
     setError('');
+    setNotice('');
+  }
+
+  function backToLogin() {
+    setMode('login');
+    setError('');
+    setNotice('');
+    setCode('');
+    setDevCode('');
   }
 
   function handleKeyDown(e) {
     if (e.key === 'Enter') submit();
+  }
+
+  function handleVerifyKeyDown(e) {
+    if (e.key === 'Enter') submitVerify();
   }
 
   return (
@@ -100,85 +230,153 @@ export default function AuthGate({ onAuthed }) {
           <p className="auth-gate__subtitle">⚔ Battle for Eradon ⚔</p>
         </div>
 
-        <p className="auth-gate__lead">
-          {isRegister
-            ? 'Forge your legend — create your commander account.'
-            : 'Welcome back, commander. Sign in to continue.'}
-        </p>
+        {isVerify ? (
+          <>
+            <p className="auth-gate__lead">
+              Enter the 6-digit code we emailed to <strong>{pendingEmail}</strong>.
+            </p>
 
-        <div className="auth-gate__form">
-          <label className="auth-gate__field">
-            <span className="auth-gate__label">Username</span>
-            <input
-              className="auth-gate__input"
-              type="text"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={USERNAME_MAX}
-              placeholder="Your commander name"
-              value={username}
-              disabled={busy}
-              onChange={(e) => { setUsername(e.target.value); setError(''); }}
-              onKeyDown={handleKeyDown}
-              autoFocus
-            />
-          </label>
+            <div className="auth-gate__form">
+              <label className="auth-gate__field">
+                <span className="auth-gate__label">Verification code</span>
+                <input
+                  className="auth-gate__input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={code}
+                  disabled={busy}
+                  onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
+                  onKeyDown={handleVerifyKeyDown}
+                  autoFocus
+                />
+              </label>
 
-          <label className="auth-gate__field">
-            <span className="auth-gate__label">Password</span>
-            <div className="auth-gate__password-wrap">
-              <input
-                className="auth-gate__input"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={isRegister ? 'new-password' : 'current-password'}
-                placeholder="Your secret passphrase"
-                value={password}
-                disabled={busy}
-                onChange={(e) => { setPassword(e.target.value); setError(''); }}
-                onKeyDown={handleKeyDown}
-              />
-              <button
-                type="button"
-                className="auth-gate__reveal"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                tabIndex={-1}
-              >
-                {showPassword ? '🙈' : '👁'}
-              </button>
+              {devCode && (
+                <p className="auth-gate__hint">
+                  Dev mode — your code is <strong>{devCode}</strong>.
+                </p>
+              )}
+              {notice && !error && <p className="auth-gate__hint" role="status">{notice}</p>}
+              {error && <p className="auth-gate__error" role="alert">{error}</p>}
+
+              <div className="auth-gate__actions">
+                <button
+                  type="button"
+                  className="auth-gate__btn auth-gate__btn--primary"
+                  onClick={submitVerify}
+                  disabled={busy}
+                >
+                  {busy ? 'Verifying…' : 'Verify'}
+                </button>
+                <button
+                  type="button"
+                  className="auth-gate__btn auth-gate__btn--secondary"
+                  onClick={resendCode}
+                  disabled={busy || cooldown > 0}
+                >
+                  {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend code'}
+                </button>
+              </div>
+
+              <p className="auth-gate__hint">
+                <button
+                  type="button"
+                  onClick={backToLogin}
+                  disabled={busy}
+                  style={{ background: 'none', border: 'none', color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
+                >
+                  ‹ Back to login
+                </button>
+              </p>
             </div>
-          </label>
+          </>
+        ) : (
+          <>
+            <p className="auth-gate__lead">
+              {isRegister
+                ? 'Forge your legend — create your commander account.'
+                : 'Welcome back, commander. Sign in to continue.'}
+            </p>
 
-          {error && <p className="auth-gate__error" role="alert">{error}</p>}
+            <div className="auth-gate__form">
+              <label className="auth-gate__field">
+                <span className="auth-gate__label">Email</span>
+                <input
+                  className="auth-gate__input"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  placeholder="you@example.com"
+                  value={email}
+                  disabled={busy}
+                  onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                  onKeyDown={handleKeyDown}
+                  autoFocus
+                />
+              </label>
 
-          <div className="auth-gate__actions">
-            <button
-              type="button"
-              className="auth-gate__btn auth-gate__btn--primary"
-              onClick={submit}
-              disabled={busy}
-            >
-              {busy
-                ? (isRegister ? 'Creating…' : 'Signing in…')
-                : (isRegister ? 'Register' : 'Login')}
-            </button>
-            <button
-              type="button"
-              className="auth-gate__btn auth-gate__btn--secondary"
-              onClick={toggleMode}
-              disabled={busy}
-            >
-              {isRegister ? 'Login' : 'Register'}
-            </button>
-          </div>
+              <label className="auth-gate__field">
+                <span className="auth-gate__label">Password</span>
+                <div className="auth-gate__password-wrap">
+                  <input
+                    className="auth-gate__input"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    placeholder="Your secret passphrase"
+                    value={password}
+                    disabled={busy}
+                    onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                    onKeyDown={handleKeyDown}
+                  />
+                  <button
+                    type="button"
+                    className="auth-gate__reveal"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    tabIndex={-1}
+                  >
+                    {showPassword ? '🙈' : '👁'}
+                  </button>
+                </div>
+              </label>
 
-          <p className="auth-gate__hint">
-            {isRegister
-              ? 'Already have an account? Tap Login.'
-              : 'New to Eradon? Tap Register to create an account.'}
-          </p>
-        </div>
+              {error && <p className="auth-gate__error" role="alert">{error}</p>}
+
+              <div className="auth-gate__actions">
+                <button
+                  type="button"
+                  className="auth-gate__btn auth-gate__btn--primary"
+                  onClick={submit}
+                  disabled={busy}
+                >
+                  {busy
+                    ? (isRegister ? 'Creating…' : 'Signing in…')
+                    : (isRegister ? 'Register' : 'Login')}
+                </button>
+                <button
+                  type="button"
+                  className="auth-gate__btn auth-gate__btn--secondary"
+                  onClick={toggleMode}
+                  disabled={busy}
+                >
+                  {isRegister ? 'Login' : 'Register'}
+                </button>
+              </div>
+
+              <p className="auth-gate__hint">
+                {isRegister
+                  ? 'Already have an account? Tap Login.'
+                  : 'New to Eradon? Tap Register to create an account.'}
+              </p>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

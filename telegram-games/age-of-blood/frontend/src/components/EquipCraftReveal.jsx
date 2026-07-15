@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '../i18n';
 import EquipSprite from './EquipSprite';
 import { equipImageSrc } from '../utils/backpackItems';
 import { formatEquipPower, itemTitleWithGrade, resolveEquipRoll } from '../utils/equipRollDisplay';
@@ -16,6 +17,7 @@ export default function EquipItemDetail({
   sellBusy = false,
   showActions = true,
 }) {
+  const { t } = useI18n();
   if (!recipe) return null;
   const r = resolveEquipRoll(roll, recipe);
   const rarity = RARITY_CRAFT[recipe.rarity] || RARITY_CRAFT.common;
@@ -28,12 +30,12 @@ export default function EquipItemDetail({
         style={{ '--eq-rarity-color': rarity.color, '--eq-rarity-glow': rarity.glow }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button type="button" className="equip-reveal__close" onClick={onClose} aria-label="Закрыть">✕</button>
+        <button type="button" className="equip-reveal__close" onClick={onClose} aria-label={t('equipReveal.close')}>✕</button>
 
         <header className="equip-reveal__head">
           <h2 className="equip-reveal__title">{itemTitleWithGrade(recipe.name, r, recipe)}</h2>
           {r?.power > 0 && (
-            <span className="equip-reveal__power">{formatEquipPower(r.power)}</span>
+            <span className="equip-reveal__power">{formatEquipPower(r.power, t('equipReveal.powerSuffix'))}</span>
           )}
         </header>
 
@@ -46,9 +48,9 @@ export default function EquipItemDetail({
 
         {r?.sharpen && (
           <section className="equip-reveal__section">
-            <h3 className="equip-reveal__section-title">ЗАТОЧКА</h3>
+            <h3 className="equip-reveal__section-title">{t('equipReveal.sharpenSection')}</h3>
             <div className="equip-reveal__row">
-              <span className="equip-reveal__row-label">Заточка</span>
+              <span className="equip-reveal__row-label">{t('equipReveal.sharpen')}</span>
               <span className="equip-reveal__row-val">+{r.sharpen.level}</span>
             </div>
             <div className="equip-reveal__row">
@@ -60,7 +62,7 @@ export default function EquipItemDetail({
 
         {r?.props?.length > 0 && (
           <section className="equip-reveal__section">
-            <h3 className="equip-reveal__section-title">СВОЙСТВА</h3>
+            <h3 className="equip-reveal__section-title">{t('equipReveal.propsSection')}</h3>
             {r.props.map((p) => (
               <div key={`${p.key}-${p.label}`} className="equip-reveal__row">
                 <span className="equip-reveal__row-label">{p.label}</span>
@@ -84,7 +86,7 @@ export default function EquipItemDetail({
               disabled={equipBusy}
               onClick={() => onEquip?.(recipe)}
             >
-              Надеть
+              {t('equipReveal.equip')}
             </button>
             <button
               type="button"
@@ -92,7 +94,7 @@ export default function EquipItemDetail({
               disabled={sellBusy}
               onClick={() => onSell?.(recipe)}
             >
-              Продать{sellGold ? ` · ${sellGold} 🪙` : ''}
+              {t('equipReveal.sell')}{sellGold ? ` · ${sellGold} 🪙` : ''}
             </button>
           </div>
         )}

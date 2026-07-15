@@ -3,10 +3,10 @@ import { TAB_ICONS } from './tabIcons';
 import { uiAsset } from '../utils/imageAssets';
 
 export const RARITY_CRAFT = {
-  common: { label: 'Обычное', color: '#9aa3ad' },
-  rare: { label: 'Редкое', color: '#5aa7e0' },
-  epic: { label: 'Эпическое', color: '#f6cd5f' },
-  legendary: { label: 'Легендарное', color: '#c0392b' },
+  common: { label: 'Обычное', labelKey: 'gearRarity.common', color: '#9aa3ad' },
+  rare: { label: 'Редкое', labelKey: 'gearRarity.rare', color: '#5aa7e0' },
+  epic: { label: 'Эпическое', labelKey: 'gearRarity.epic', color: '#f6cd5f' },
+  legendary: { label: 'Легендарное', labelKey: 'gearRarity.legendary', color: '#c0392b' },
 };
 
 export const HERO_STATUS_IN_SQUAD = 'В отряде';

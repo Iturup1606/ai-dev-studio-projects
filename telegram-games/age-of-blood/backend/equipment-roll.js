@@ -44,11 +44,13 @@ const SPECIAL_PROPS = [
   { key: 'finalDamage', label: 'Финальный урон', percent: true, weight: 10 },
 ];
 
+// sellGold ×ECON_SCALE (10) — раньше значения были не масштабированы, и продажа
+// легендарки давала жалкие 9000 золота в экономике, где gold-призыв стоит 50000.
 const RARITY_CONFIG = {
-  common:    { sharpenMax: 3, mult: 1.0,  sellGold: 400,  grade: 'C' },
-  rare:      { sharpenMax: 4, mult: 1.35, sellGold: 1200, grade: 'B' },
-  epic:      { sharpenMax: 5, mult: 1.7,  sellGold: 3200, grade: 'A' },
-  legendary: { sharpenMax: 5, mult: 2.2,  sellGold: 9000, grade: 'S' },
+  common:    { sharpenMax: 3, mult: 1.0,  sellGold: 4000,   grade: 'C' },
+  rare:      { sharpenMax: 4, mult: 1.35, sellGold: 12000,  grade: 'B' },
+  epic:      { sharpenMax: 5, mult: 1.7,  sellGold: 32000,  grade: 'A' },
+  legendary: { sharpenMax: 5, mult: 2.2,  sellGold: 90000,  grade: 'S' },
 };
 
 const AFFINITY_LABELS = { warrior: 'Воин', mage: 'Маг', hybrid: 'Универсал' };

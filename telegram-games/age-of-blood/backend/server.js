@@ -15,6 +15,7 @@ const crypto  = require('crypto');
 const { runAssetGuard } = require('./asset-guard');
 const storage = require('./storage');
 const { applyLordName, isPlaceholderLordName, displayLordName } = require('./lord-name');
+const { equipCosmetic, unlockedCosmetics } = require('./cosmetics');
 const {
   CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
   calcEquipStatBonus, aggregateEquipSpecials,
@@ -150,7 +151,7 @@ const {
   buildWinsLeaderboard,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = require('./anti-cheat');
-const { rateLimitMiddleware } = require('./anti-cheat/rate-limiter');
+const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminPlayerRoutes } = require('./admin-players');
 const {
@@ -277,11 +278,17 @@ const ECON_DAY_CRYSTAL_CAPS = {
   pve: 50,
   pvp: 30,
   chest: 35,
-  // Daily quests sum to 85 crystals — bucket must cover the full design payout.
+  // Daily quests actually sum to 50 crystals; bucket keeps headroom for tuning.
   quests: 100,
   daily: 10,
   guild: 10,
+  // Реферальные алмазы — жёсткий дневной потолок против фарма фейковыми аккаунтами.
+  referral: 150,
 };
+const REFERRAL_REWARD_CRYSTALS = 50;
+const REFERRAL_REWARD_GOLD = 300;      // ×ECON_SCALE при выдаче
+const REFERRAL_QUALIFY_LEVEL = 3;      // реферал должен дойти до этого уровня Лорда
+const REFERRAL_DAILY_QUALIFIED_CAP = 10; // не больше N засчитанных рефералов в день на одного
 
 // На Vercel (serverless) нет долгоживущего процесса — данные в KV/Redis (см. storage.js).
 const IS_VERCEL = storage.IS_VERCEL;
@@ -1547,6 +1554,9 @@ function addLordXpServer(user, rawAmount) {
   }
   user.lordLevel = level;
   user.lordXp = xp;
+  if (user.referralPending && user.lordLevel >= REFERRAL_QUALIFY_LEVEL) {
+    qualifyReferral(user);
+  }
   return publicLordState(user);
 }
 
@@ -1629,19 +1639,50 @@ function ensureUser(userId, profile = {}, refBy = null) {
   ensureSecurityProfile(users[userId]);
   normalizeUserResources(users[userId]);
   ensureUserMaterials(users[userId]);
-  // засчитываем реферала (только у нового игрока, только один раз)
+  // Реферал только ЗАПОМИНАЕТСЯ. Награда рефереру начисляется в qualifyReferral()
+  // когда новичок дойдёт до REFERRAL_QUALIFY_LEVEL — защита от фарма пустыми аккаунтами.
   if (refBy && users[refBy] && refBy !== userId) {
     users[userId].referredBy = refBy;
-    users[refBy].referralCount = (users[refBy].referralCount || 0) + 1;
-    users[refBy].resources.crystals += 50;
-    users[refBy].resources.gold     += 300 * ECON_SCALE;
-    checkReferralMilestones(users[refBy], (reward) => {
-      if (reward.gold) users[refBy].resources.gold += reward.gold;
-      if (reward.crystals) users[refBy].resources.crystals += reward.crystals;
-      if (reward.summonCards) users[refBy].resources.summonCards = (users[refBy].resources.summonCards || 0) + reward.summonCards;
-    });
+    users[userId].referralPending = true;
   }
   return users[userId];
+}
+
+/**
+ * Начисляет рефереру награду, когда приглашённый игрок реально доходит до нужного
+ * уровня. Защита: дедуп по устройству (нельзя фармить со своего девайса / повторно),
+ * дневной кап засчитанных рефералов, и кристаллы через общий дневной кап-бакет.
+ */
+function qualifyReferral(newUser) {
+  if (!newUser?.referralPending) return;
+  newUser.referralPending = false; // срабатывает один раз, независимо от исхода
+  const referrer = users[newUser.referredBy];
+  if (!referrer || referrer.id === newUser.id) return;
+
+  const dev = String(newUser.guestDeviceId || '').trim();
+  if (!Array.isArray(referrer.referralDevices)) referrer.referralDevices = [];
+  if (dev) {
+    if (dev === String(referrer.guestDeviceId || '').trim()) return; // сам себя со своего девайса
+    if (referrer.referralDevices.includes(dev)) return;              // это устройство уже засчитано
+  }
+
+  const today = todayStr();
+  if (referrer.referralRewardDay !== today) {
+    referrer.referralRewardDay = today;
+    referrer.referralRewardCount = 0;
+  }
+  if ((referrer.referralRewardCount || 0) >= REFERRAL_DAILY_QUALIFIED_CAP) return;
+
+  if (dev) referrer.referralDevices.push(dev);
+  referrer.referralRewardCount = (referrer.referralRewardCount || 0) + 1;
+  referrer.referralCount = (referrer.referralCount || 0) + 1;
+  referrer.resources.crystals += capRewardCrystals(referrer, REFERRAL_REWARD_CRYSTALS, 'referral');
+  referrer.resources.gold += REFERRAL_REWARD_GOLD * ECON_SCALE;
+  checkReferralMilestones(referrer, (reward) => {
+    if (reward.gold) referrer.resources.gold += reward.gold;
+    if (reward.crystals) referrer.resources.crystals += reward.crystals;
+    if (reward.summonCards) referrer.resources.summonCards = (referrer.resources.summonCards || 0) + reward.summonCards;
+  });
 }
 
 // ── Дневной вход: строка сегодняшней даты по UTC ──
@@ -1763,6 +1804,9 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
   return res.json({ leaderboard, seasonId, dryRun, distributed, count: distributed.length });
 });
 
+// IP-keyed throttle for public auth endpoints — runs BEFORE authMiddleware since
+// these routes have no authenticated user (anti credential-stuffing / mass-register).
+app.use(authRateLimitMiddleware());
 app.use(authMiddleware);
 // Rate limiting runs AFTER auth so it keys strictly on req.authenticatedUserId.
 app.use(rateLimitMiddleware());
@@ -1933,11 +1977,18 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
 }
 
 /** Стоимость прокачки уровня и навыков — с теми же скидками, что и в эндпоинтах. */
+// Прокачка героя теперь стоит золото + дерево (задействуем дерево, которое иначе копится).
+const HERO_LEVELUP_WOOD_SHARE = 0.5;
+function heroLevelUpWood(goldCost) {
+  return goldCost ? Math.round(goldCost * HERO_LEVELUP_WOOD_SHARE) : 0;
+}
+
 function heroProgressionCosts(h, user) {
   const trainingDiscount = getResearchEffect(user, 'training');
   const levelUpCost = h.level >= 50
     ? null
     : Math.round(heroLevelUpCost(h.level) * (1 - trainingDiscount));
+  const levelUpWoodCost = levelUpCost != null ? heroLevelUpWood(levelUpCost) : null;
 
   const labLevel = user.buildings?.laboratoriya?.level || 1;
   const labDiscount = Math.min(0.6, labLevel * 0.04);
@@ -1951,7 +2002,7 @@ function heroProgressionCosts(h, user) {
       locked: h.level < s.unlockLevel,
     };
   });
-  return { levelUpCost, skillCosts, labDiscountPct: Math.round(labDiscount * 100) };
+  return { levelUpCost, levelUpWoodCost, skillCosts, labDiscountPct: Math.round(labDiscount * 100) };
 }
 
 function publicState(user, { lite = false } = {}) {
@@ -2059,11 +2110,16 @@ function publicState(user, { lite = false } = {}) {
     accountTalents: publicAccountTalentsState(user),
     realShopPurchases: user.realShopPurchases || [],
     ownedCosmetics: user.ownedCosmetics || [],
+    equippedFrame: user.equippedFrame || 'frame_none',
+    equippedCrown: user.equippedCrown || 'crown_none',
+    unlockedCosmetics: unlockedCosmetics(user),
+    nickChanges: user.nickChanges || 0,
     founderBadge: !!user.founderBadge,
     battlePass: user.battlePass || {},
     craftBuffs: publicCraftBuffs(user),
     username: user.username || null,
     email: user.email || null,
+    emailVerified: user.emailVerified !== false,
     registered: !!user.registered,
     avatarImage: user.avatarImage || null,
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
@@ -2511,6 +2567,45 @@ app.post('/api/profile/nick', (req, res) => {
   res.json({ firstName: user.firstName, displayName: displayLordName(user), user: publicState(user) });
 });
 
+// Платная смена ника: первая смена бесплатно, далее NICK_RENAME_COST алмазов.
+const NICK_RENAME_COST = 500;
+app.post('/api/profile/rename', (req, res) => {
+  const { userId, nick } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+
+  const changes = user.nickChanges || 0;
+  const cost = changes === 0 ? 0 : NICK_RENAME_COST;
+  if (cost > 0 && (user.resources?.crystals || 0) < cost) {
+    return res.status(400).json({ error: `Нужно ${cost} алмазов для смены имени`, code: 'INSUFFICIENT_CRYSTALS', cost });
+  }
+
+  const result = applyLordName(user, nick, { force: true });
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+
+  if (cost > 0) user.resources.crystals -= cost;
+  user.nickChanges = changes + 1;
+  saveDataToDisk();
+  res.json({
+    firstName: user.firstName,
+    displayName: displayLordName(user),
+    charged: cost,
+    nextCost: NICK_RENAME_COST,
+    user: publicState(user),
+  });
+});
+
+// Надеть рамку/корону профиля (slot: 'frame' | 'crown').
+app.post('/api/profile/cosmetic', (req, res) => {
+  const { userId, slot, id } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = equipCosmetic(user, slot, id);
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
+});
+
 const SUPPORTED_LOCALES = new Set(['ru', 'en', 'zh']);
 
 app.post('/api/profile/locale', (req, res) => {
@@ -2732,7 +2827,8 @@ app.post('/api/hero/levelup', (req, res) => {
 
   const trainingDiscount = getResearchEffect(user, 'training');
   const cost = Math.round(heroLevelUpCost(hero.level) * (1 - trainingDiscount));
-  const charge = ac.chargeResources(user, { gold: cost }, {
+  const woodCost = heroLevelUpWood(cost);
+  const charge = ac.chargeResources(user, { gold: cost, wood: woodCost }, {
     actionType: 'hero_levelup',
     requestId: req.securityContext?.requestId,
     meta: { heroUid },

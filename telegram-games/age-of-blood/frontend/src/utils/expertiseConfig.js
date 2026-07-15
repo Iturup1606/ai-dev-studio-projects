@@ -6,11 +6,11 @@ export const EXPERTISE_MAX_PER_STAT = 10;
 export const EXPERTISE_FLAT_PER_POINT = 2;
 
 const EXPERTISE_STAT_META = {
-  str: { secondary: 'iron', secondaryBase: 10, secondaryGrowth: 4, label: 'Сила', icon: '💪' },
-  int: { secondary: 'crystals', secondaryBase: 2, secondaryGrowth: 2, label: 'Интеллект', icon: '🧠' },
-  sta: { secondary: 'wood', secondaryBase: 12, secondaryGrowth: 5, label: 'Выносливость', icon: '❤️' },
-  agi: { secondary: 'stone', secondaryBase: 10, secondaryGrowth: 4, label: 'Ловкость', icon: '🦵' },
-  acc: { secondary: 'iron', secondaryBase: 8, secondaryGrowth: 3, label: 'Точность', icon: '🎯' },
+  str: { secondary: 'iron', secondaryBase: 10, secondaryGrowth: 4, label: 'Сила', labelKey: 'expertiseStat.str', icon: '💪' },
+  int: { secondary: 'crystals', secondaryBase: 2, secondaryGrowth: 2, label: 'Интеллект', labelKey: 'expertiseStat.int', icon: '🧠' },
+  sta: { secondary: 'wood', secondaryBase: 12, secondaryGrowth: 5, label: 'Выносливость', labelKey: 'expertiseStat.sta', icon: '❤️' },
+  agi: { secondary: 'stone', secondaryBase: 10, secondaryGrowth: 4, label: 'Ловкость', labelKey: 'expertiseStat.agi', icon: '🦵' },
+  acc: { secondary: 'iron', secondaryBase: 8, secondaryGrowth: 3, label: 'Точность', labelKey: 'expertiseStat.acc', icon: '🎯' },
 };
 
 const RES_EMOJI = {

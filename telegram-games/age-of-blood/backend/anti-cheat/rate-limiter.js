@@ -74,6 +74,19 @@ const DEFAULT_LIMITS = {
   '/api/expedition/start': { windowMs: 60_000, max: 5 },
 };
 
+// Публичные auth-роуты не имеют авторизованного пользователя — их лимитируем ПО IP,
+// иначе перебор паролей / массовая регистрация проходят без тротлинга.
+const AUTH_LIMITS = {
+  '/api/auth/login': { windowMs: 60_000, max: 8 },
+  '/api/auth/register': { windowMs: 60_000, max: 5 },
+  '/api/auth/verify': { windowMs: 60_000, max: 12 },
+  '/api/auth/resend-code': { windowMs: 60_000, max: 4 },
+};
+
+function clientIp(req) {
+  return req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'noip';
+}
+
 function bucketKey(userId, path, ip) {
   return `rl:${userId || 'anon'}:${ip || 'noip'}:${path}`;
 }
@@ -154,8 +167,30 @@ function rateLimitMiddleware(limits = DEFAULT_LIMITS) {
   };
 }
 
+/** IP-keyed limiter for public auth endpoints (login/register/verify/resend). */
+function authRateLimitMiddleware(limits = AUTH_LIMITS) {
+  return async (req, res, next) => {
+    const path = req.path || req.url?.split('?')[0] || '';
+    const rule = limits[path];
+    if (!rule) return next();
+    const ip = clientIp(req);
+    // Ключ = IP (эти маршруты без авторизованного пользователя).
+    const result = await checkRateLimitRedis(ip, path, ip, limits);
+    if (!result.ok) {
+      return res.status(429).json({
+        error: 'Слишком много попыток — подождите минуту',
+        code: 'RATE_LIMITED',
+        retryAfterMs: result.retryAfterMs,
+      });
+    }
+    return next();
+  };
+}
+
 module.exports = {
   DEFAULT_LIMITS,
+  AUTH_LIMITS,
   checkRateLimit: checkRateLimitRedis,
   rateLimitMiddleware,
+  authRateLimitMiddleware,
 };

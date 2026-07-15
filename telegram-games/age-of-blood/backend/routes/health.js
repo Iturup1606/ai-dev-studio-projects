@@ -31,9 +31,7 @@ async function buildHealthPayload(deps) {
       network: readiness.network,
       payoutsEnabled: readiness.checks.payoutsEnabled,
       treasuryOk: treasury.ok,
-      treasuryTokenBalance: treasury.tokenBalance ?? null,
-      solLow: treasury.solLow ?? false,
-      tokenLow: treasury.tokenLow ?? false,
+      // Точный баланс казны — бизнес-чувствительные данные, не отдаём в публичный /health.
       optional: !readiness.checks.tokenMintConfigured,
     };
   } catch (e) {
@@ -61,10 +59,7 @@ async function buildHealthPayload(deps) {
     },
     auth,
     solana,
-    data: {
-      users: Object.keys(users).length,
-      guilds: Object.keys(guildsRef || {}).length,
-    },
+    // Точные счётчики игроков/гильдий (популяция) — разведданные, не отдаём публично.
     timestamp: Date.now(),
   };
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import StarRow from './StarRow';
 import { heroCodexPortraitSrc } from '../data/heroesCatalog';
 import { rarityOf } from '../app/gameUiShared';
+import { useI18n } from '../i18n';
 
 const REWARDS_BACKGROUNDS = [
   '/images/rewards-bg/hall.webp',
@@ -32,6 +33,7 @@ function SummonCard({ hero, revealed, onClick }) {
 }
 
 function RewardsSplash({ hero, index, total, onNext, onSkipAll }) {
+  const { t } = useI18n();
   const rarity = rarityOf(hero);
   const isHighRarity = rarity.key === 'epic' || rarity.key === 'legendary' || rarity.key === 'mythic';
   const portrait = heroCodexPortraitSrc(hero);
@@ -44,10 +46,10 @@ function RewardsSplash({ hero, index, total, onNext, onSkipAll }) {
     >
       <img className="rewards-splash-bg" src={bg} alt=""
         onError={(e) => { e.target.style.display = 'none'; }} />
-      <div className="rewards-splash-counter">{index + 1} из {total}</div>
+      <div className="rewards-splash-counter">{t('summonReveal.counter', { current: index + 1, total })}</div>
       {onSkipAll && (
         <button className="rewards-skip-btn" onClick={(e) => { e.stopPropagation(); onSkipAll(); }}>
-          Пропустить ›
+          {t('intro.skip')}
         </button>
       )}
       <div className="rewards-splash-art">
@@ -58,18 +60,19 @@ function RewardsSplash({ hero, index, total, onNext, onSkipAll }) {
         <p className="rewards-hero-name">{hero.name}</p>
         <StarRow stars={hero.stars} maxStars={hero.maxStars} />
         {hero.isDuplicate && hero.wentToBackpack && (
-          <p className="rewards-dust-badge">🎒 Дубликат! Карта отправлена в рюкзак</p>
+          <p className="rewards-dust-badge">🎒 {t('summonReveal.dupToBackpack')}</p>
         )}
         {hero.isDuplicate && !hero.wentToBackpack && (
-          <p className="rewards-dust-badge">🧪 Рюкзак полон! +{hero.dustGained} Пыли Героев</p>
+          <p className="rewards-dust-badge">🧪 {t('summonReveal.dupDust', { n: hero.dustGained })}</p>
         )}
       </div>
-      <p className="rewards-tap-hint">Нажмите в любом месте, чтобы продолжить</p>
+      <p className="rewards-tap-hint">{t('summonReveal.tapHint')}</p>
     </div>
   );
 }
 
 export default function SummonReveal({ pulls, title, onDone, onAgain }) {
+  const { t } = useI18n();
   const [phase, setPhase] = useState('showcase');
   const [showcase, setShowcase] = useState(0);
 
@@ -124,8 +127,8 @@ export default function SummonReveal({ pulls, title, onDone, onAgain }) {
             ))}
           </div>
           <div className="summon-actions">
-            <button className="btn btn-ghost" onClick={onDone}>‹ Назад в Алтарь</button>
-            {onAgain && <button className="btn btn-gold" onClick={onAgain}>🔮 Ещё раз</button>}
+            <button className="btn btn-ghost" onClick={onDone}>‹ {t('summonReveal.backToAltar')}</button>
+            {onAgain && <button className="btn btn-gold" onClick={onAgain}>🔮 {t('summonReveal.again')}</button>}
           </div>
         </>
       )}

@@ -17,13 +17,15 @@ const MAX_STAT_LEVEL = 50;
 const COST_GROWTH = 1.35;
 
 const HERO_STAT_DEFS = {
+  // Базы золота/материалов ×ECON_SCALE(10), чтобы соответствовать масштабу экономики
+  // (прокачка героя 25k золота, призыв 50k). Кристаллы — премиум, не масштабируем.
   attack: {
     id: 'attack',
     name: 'Атака',
     icon: '⚔️',
     description: 'Увеличивает урон героя в бою.',
-    resources: { iron: 20 },
-    baseGold: 100,
+    resources: { iron: 200 },
+    baseGold: 1000,
     premium: false,
   },
   health: {
@@ -31,8 +33,8 @@ const HERO_STAT_DEFS = {
     name: 'Здоровье',
     icon: '❤️',
     description: 'Увеличивает запас HP героя.',
-    resources: { wood: 20 },
-    baseGold: 100,
+    resources: { wood: 200 },
+    baseGold: 1000,
     premium: false,
   },
   defense: {
@@ -40,8 +42,8 @@ const HERO_STAT_DEFS = {
     name: 'Защита',
     icon: '🛡️',
     description: 'Снижает входящий урон.',
-    resources: { stone: 20 },
-    baseGold: 100,
+    resources: { stone: 200 },
+    baseGold: 1000,
     premium: false,
   },
   attackSpeed: {
@@ -50,7 +52,7 @@ const HERO_STAT_DEFS = {
     icon: '⚡',
     description: 'Повышает шанс дополнительного удара.',
     resources: { crystals: 10 },
-    baseGold: 150,
+    baseGold: 1500,
     premium: true,
   },
   critChance: {
@@ -59,7 +61,7 @@ const HERO_STAT_DEFS = {
     icon: '🎯',
     description: 'Повышает шанс критического удара.',
     resources: { crystals: 10 },
-    baseGold: 150,
+    baseGold: 1500,
     premium: true,
   },
   critDamage: {
@@ -67,8 +69,8 @@ const HERO_STAT_DEFS = {
     name: 'Крит урон',
     icon: '💥',
     description: 'Усиливает критические удары.',
-    resources: { iron: 15, crystals: 8 },
-    baseGold: 180,
+    resources: { iron: 150, crystals: 8 },
+    baseGold: 1800,
     premium: true,
   },
   resourceBoost: {
@@ -76,8 +78,8 @@ const HERO_STAT_DEFS = {
     name: 'Добыча ресурсов',
     icon: '⛏️',
     description: 'Увеличивает пассивный доход замка.',
-    resources: { wood: 15, stone: 15 },
-    baseGold: 80,
+    resources: { wood: 150, stone: 150 },
+    baseGold: 800,
     premium: false,
   },
 };

@@ -10,6 +10,7 @@ const USER_KEY_PREFIX = 'aob:user:';
 const USER_INDEX_KEY = 'aob:user:index';
 const USER_LOCK_PREFIX = 'aob:lock:user:';
 const USERNAME_INDEX_PREFIX = 'aob:username:';
+const EMAIL_INDEX_PREFIX = 'aob:email:';
 const GUILDS_KEY = 'aob:guilds';
 const SECURITY_KEY = 'aob:security';
 const SHOP_ORDER_KEY_PREFIX = 'aob:shop:order:';
@@ -585,9 +586,44 @@ async function getUserIdByUsername(lower) {
   }
 }
 
+// ── Email → userId index (case-insensitive; caller passes the lowercased email).
+// Email is the unique login identity (one account per email). Local/no-KV mode is
+// a no-op returning null; the caller falls back to scanning the in-memory users. ──
+async function setEmailIndex(lower, userId) {
+  if (!useKv || !lower || !userId) return { ok: false, mode: 'skip' };
+  const redis = getRedis();
+  await redis.set(`${EMAIL_INDEX_PREFIX}${lower}`, String(userId));
+  return { ok: true, mode: 'kv' };
+}
+
+async function getUserIdByEmail(lower) {
+  if (!useKv || !lower) return null;
+  try {
+    const redis = getRedis();
+    const id = await redis.get(`${EMAIL_INDEX_PREFIX}${lower}`);
+    return id != null ? String(id) : null;
+  } catch (e) {
+    console.error('⚠️  getUserIdByEmail:', e.message);
+    return null;
+  }
+}
+
+// Remove a stale email → userId index key (e.g. after a user changes their
+// email). No-op in local/no-KV mode. Best-effort: never throws.
+async function deleteEmailIndex(lower) {
+  if (!useKv || !lower) return { ok: true, mode: 'local' };
+  try {
+    await getRedis().del(`${EMAIL_INDEX_PREFIX}${lower}`);
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  deleteEmailIndex:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
 // Delete a single player everywhere (KV per-player key + version + index +
 // username index). Local file mode: caller removes from the users map and saves.
-async function deleteUser(userId, { usernameLower } = {}) {
+async function deleteUser(userId, { usernameLower, emailLower } = {}) {
   allUsersCache = null; // invalidate leaderboard cache
   if (!useKv || !userId) return { ok: true, mode: 'local' };
   const redis = getRedis();
@@ -596,6 +632,9 @@ async function deleteUser(userId, { usernameLower } = {}) {
   try { await redis.srem(USER_INDEX_KEY, userId); } catch { /* ignore */ }
   if (usernameLower) {
     try { await redis.del(`${USERNAME_INDEX_PREFIX}${usernameLower}`); } catch { /* ignore */ }
+  }
+  if (emailLower) {
+    try { await redis.del(`${EMAIL_INDEX_PREFIX}${emailLower}`); } catch { /* ignore */ }
   }
   return { ok: true, mode: 'kv' };
 }
@@ -621,6 +660,15 @@ async function deleteAllUsers() {
       if (keys && keys.length) await redis.del(...keys);
     } while (cursor !== 0);
   } catch { /* ignore */ }
+  // Delete email index keys via SCAN (email is the unique login identity).
+  try {
+    let cursor = 0;
+    do {
+      const [next, keys] = await redis.scan(cursor, { match: `${EMAIL_INDEX_PREFIX}*`, count: 200 });
+      cursor = Number(next) || 0;
+      if (keys && keys.length) await redis.del(...keys);
+    } while (cursor !== 0);
+  } catch { /* ignore */ }
   try { await redis.del(GAME_DATA_KEY); } catch { /* ignore */ }
   return { ok: true, mode: 'kv', deleted: ids.length };
 }
@@ -632,6 +680,9 @@ module.exports = {
   saveGameData,
   setUsernameIndex,
   getUserIdByUsername,
+  setEmailIndex,
+  getUserIdByEmail,
+  deleteEmailIndex,
   loadUser,
   loadAllUsers,
   mintPlayerId,

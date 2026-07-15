@@ -16,6 +16,8 @@ const PUBLIC_API_PATHS = new Set([
   '/api/init',
   '/api/auth/register',
   '/api/auth/login',
+  '/api/auth/verify',
+  '/api/auth/resend-code',
   '/api/game-config',
   '/api/solana/config',
   '/api/solana/health',
@@ -55,7 +57,9 @@ function guestIdFromRequest(req) {
 function resolveAuthUserId(req) {
   const authHeader = req.headers.authorization || '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-  const token = bearer || req.body?.sessionToken || req.query?.sessionToken;
+  // Токен принимаем только из заголовка Authorization или тела POST — НЕ из query-строки
+  // (токены в URL утекают в логи доступа, Referer и историю браузера).
+  const token = bearer || req.body?.sessionToken;
 
   if (token) {
     const uid = verifySession(token);

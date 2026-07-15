@@ -1,11 +1,11 @@
 import { fmt } from '../app/gameUiShared';
 
-export function formatEquipPower(power) {
+export function formatEquipPower(power, suffix = 'Мощь') {
   const n = Math.round(Number(power) || 0);
-  if (n >= 1_000_000) return `+${(n / 1_000_000).toFixed(2)}M Мощь`;
-  if (n >= 10_000) return `+${Math.round(n / 1000)}K Мощь`;
-  if (n >= 1000) return `+${(n / 1000).toFixed(1)}K Мощь`;
-  return `+${fmt(n)} Мощь`;
+  if (n >= 1_000_000) return `+${(n / 1_000_000).toFixed(2)}M ${suffix}`;
+  if (n >= 10_000) return `+${Math.round(n / 1000)}K ${suffix}`;
+  if (n >= 1000) return `+${(n / 1000).toFixed(1)}K ${suffix}`;
+  return `+${fmt(n)} ${suffix}`;
 }
 
 export function resolveEquipRoll(roll, recipe) {

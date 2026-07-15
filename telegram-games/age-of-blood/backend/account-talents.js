@@ -239,10 +239,27 @@ function scaleRewardsByAccountTalents(rewards, expertise) {
   return out;
 }
 
-function addBloodRubies(user, amount, _source = 'unknown') {
+// Дневной потолок ЗАработанных кровавых рубинов — против farm-to-win (рубины качают
+// постоянные аккаунт-таланты +ATK/+HP/-урон). Платные/админ-источники не капятся.
+const BLOOD_RUBY_DAILY_CAP = 300;
+const RUBY_UNCAPPED_SOURCES = new Set(['season_pass', 'debug']);
+function isUncappedRubySource(source) {
+  const s = String(source || '');
+  return s.startsWith('admin_grant') || RUBY_UNCAPPED_SOURCES.has(s);
+}
+
+function addBloodRubies(user, amount, source = 'unknown') {
   ensureAccountExpertise(user);
-  const n = Math.max(0, Math.floor(amount || 0));
+  let n = Math.max(0, Math.floor(amount || 0));
   if (n <= 0) return 0;
+  if (!isUncappedRubySource(source)) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (user.rubyEarnDay !== today) { user.rubyEarnDay = today; user.rubyEarnToday = 0; }
+    const left = Math.max(0, BLOOD_RUBY_DAILY_CAP - (user.rubyEarnToday || 0));
+    n = Math.min(n, left);
+    if (n <= 0) return 0;
+    user.rubyEarnToday = (user.rubyEarnToday || 0) + n;
+  }
   user.bloodRubies += n;
   return n;
 }
