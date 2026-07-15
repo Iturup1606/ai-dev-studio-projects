@@ -360,6 +360,46 @@ async function saveShopOrder(order) {
   }
 }
 
+function shopTxSigKey(signature) {
+  return `aob:shop:txsig:${String(signature)}`;
+}
+
+/**
+ * Atomically bind an on-chain signature to an order (SET NX). Survives cold
+ * starts, unlike the old in-memory scan, so one signature can never be spent on
+ * two different orders across lambda instances.
+ * @returns {Promise<{ok:boolean, orderId:(string|null), conflict?:boolean, alreadyOurs?:boolean, degraded?:boolean}>}
+ */
+async function claimTxSignature(signature, orderId, { ttlSec = 400 * 24 * 60 * 60 } = {}) {
+  if (!useKv || !signature || !orderId) return { ok: true, orderId, degraded: !useKv };
+  try {
+    const redis = getRedis();
+    const key = shopTxSigKey(signature);
+    const set = await redis.set(key, String(orderId), { nx: true, ex: Math.floor(ttlSec) });
+    if (set === 'OK') return { ok: true, orderId: String(orderId) };
+    const existing = await redis.get(key);
+    const owner = existing != null ? String(existing) : null;
+    if (owner === String(orderId)) return { ok: true, orderId: owner, alreadyOurs: true };
+    return { ok: false, conflict: true, orderId: owner };
+  } catch (e) {
+    console.error('⚠️  claimTxSignature:', e.message);
+    // Degraded: the distributed real_shop_tx claim is still the hard guard.
+    return { ok: true, orderId: String(orderId), degraded: true };
+  }
+}
+
+/** Which order owns this signature (KV index; null when unknown). */
+async function loadOrderIdByTxSignature(signature) {
+  if (!useKv || !signature) return null;
+  try {
+    const v = await getRedis().get(shopTxSigKey(signature));
+    return v != null ? String(v) : null;
+  } catch (e) {
+    console.error('⚠️  loadOrderIdByTxSignature:', e.message);
+    return null;
+  }
+}
+
 /** All orderIds recorded for a user (via the per-user index). */
 async function listUserOrderIds(userId) {
   if (!useKv || !userId) return [];
@@ -608,6 +648,8 @@ module.exports = {
   saveShopOrder,
   listUserOrderIds,
   scanShopOrderIds,
+  claimTxSignature,
+  loadOrderIdByTxSignature,
   useKv,
   IS_VERCEL,
   GAME_DATA_KEY,

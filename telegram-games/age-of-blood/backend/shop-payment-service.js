@@ -23,29 +23,45 @@ function getMainnetConnection() {
   return mainnetConnection;
 }
 
-/** Decode raw instruction data — the JSON RPC encodes it as base58, not base64. */
+/**
+ * Decode raw instruction data. The JSON RPC encodes it as base58 — never guess
+ * base64 on failure: that yields mojibake that silently pollutes the memo list
+ * and hides the real decode error.
+ * @returns {{ ok: true, text: string } | { ok: false, code: 'MEMO_CORRUPT'|'MEMO_UNKNOWN_FORMAT' }}
+ */
 function decodeInstructionData(data) {
-  if (!data) return null;
+  if (data == null) return { ok: false, code: 'MEMO_UNKNOWN_FORMAT' };
   if (typeof data !== 'string') {
-    try { return Buffer.from(data).toString('utf8'); } catch { return null; }
+    try { return { ok: true, text: Buffer.from(data).toString('utf8') }; }
+    catch { return { ok: false, code: 'MEMO_CORRUPT' }; }
   }
+  let decode;
   try {
     const mod = require('bs58');
-    const decode = mod.decode || mod.default?.decode;
-    if (decode) return Buffer.from(decode(data)).toString('utf8');
-  } catch { /* fall through */ }
-  try { return Buffer.from(data, 'base64').toString('utf8'); } catch { return null; }
+    decode = mod.decode || mod.default?.decode;
+  } catch { /* handled below */ }
+  if (typeof decode !== 'function') return { ok: false, code: 'MEMO_UNKNOWN_FORMAT' };
+  try { return { ok: true, text: Buffer.from(decode(data)).toString('utf8') }; }
+  catch { return { ok: false, code: 'MEMO_CORRUPT' }; }
 }
 
-function extractMemos(tx) {
+/**
+ * Read every SPL-Memo carried by a transaction, distinguishing: a readable memo,
+ * no memo instruction at all, a corrupt one, and an unknown encoding.
+ * @returns {{ memos: string[], issues: string[] }}
+ */
+function extractMemoDetails(tx) {
   const memos = [];
+  const issues = [];
   const allIxs = [
-    ...(tx.transaction?.message?.instructions || []),
-    ...(tx.meta?.innerInstructions || []).flatMap((inner) => inner.instructions || []),
+    ...(tx?.transaction?.message?.instructions || []),
+    ...(tx?.meta?.innerInstructions || []).flatMap((inner) => inner.instructions || []),
   ];
+  let sawMemoIx = false;
   for (const ix of allIxs) {
     const programId = ix.programId?.toString?.() || ix.program;
     if (programId !== MEMO_PROGRAM_ID.toBase58() && programId !== 'spl-memo') continue;
+    sawMemoIx = true;
     // getParsedTransaction returns the SPL-Memo instruction as
     // { program: 'spl-memo', parsed: '<memo text>' } — `parsed` is a STRING here,
     // not { info: { memo } }. Missing this shape made every memo unreadable, so
@@ -56,12 +72,22 @@ function extractMemos(tx) {
       memos.push(ix.parsed.info.memo);
     } else if (typeof ix.parsed?.info === 'string') {
       memos.push(ix.parsed.info);
-    } else if (ix.data) {
+    } else if (ix.data != null) {
       const decoded = decodeInstructionData(ix.data);
-      if (decoded) memos.push(decoded.replace(/\0/g, '').trim());
+      if (decoded.ok) memos.push(decoded.text.replace(/\0/g, '').trim());
+      else issues.push(decoded.code);
+    } else {
+      issues.push('MEMO_UNKNOWN_FORMAT');
     }
   }
-  return memos.filter(Boolean);
+  const clean = memos.filter(Boolean);
+  if (!sawMemoIx) issues.push('MEMO_MISSING');
+  else if (!clean.length && !issues.length) issues.push('MEMO_CORRUPT');
+  return { memos: clean, issues };
+}
+
+function extractMemos(tx) {
+  return extractMemoDetails(tx).memos;
 }
 
 function collectParsedInstructions(tx) {
@@ -155,16 +181,18 @@ async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false }
       }
     }
 
-    const memos = extractMemos(tx);
+    const { memos, issues } = extractMemoDetails(tx);
     const memoOrderId = memos.map(parseMemoOrderId).find(Boolean);
     if (memoOrderId !== order.orderId) {
       // Surface what was actually on-chain so the caller can log where the
-      // orderId was lost (built without a memo vs. a memo for another order).
+      // orderId was lost: no memo, an unreadable one, or a memo for another order.
+      const code = memos.length ? 'MEMO_ORDER_MISMATCH' : (issues[0] || 'MEMO_MISSING');
       return {
         ok: false,
         error: 'Memo не содержит orderId заказа',
-        code: memos.length ? 'MEMO_ORDER_MISMATCH' : 'MEMO_MISSING',
+        code,
         memosFound: memos.slice(0, 3),
+        memoIssues: issues,
         memoOrderIdFound: memoOrderId || null,
         expectedOrderId: order.orderId,
       };
@@ -242,4 +270,6 @@ module.exports = {
   getMainnetConnection,
   resolveTreasuryUsdcAta,
   extractMemos,
+  extractMemoDetails,
+  decodeInstructionData,
 };

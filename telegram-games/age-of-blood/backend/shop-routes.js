@@ -6,15 +6,17 @@ const { listPublicCatalog, getRealShopProduct, isCryptoProduct } = require('./sh
 const {
   createOrder,
   getOrder,
-  findOrderByTxSignature,
+  findOrderIdByTxSignature,
+  noteRecoveryAttempt,
+  isRecoveryDue,
   markOrderConfirmed,
   markOrderFulfilled,
   markOrderFailed,
   listUserOrders,
   publicOrderPayload,
+  parseMemoOrderId,
 } = require('./shop-orders');
 const { verifyMainnetPayment, verifyDryRunPayment, extractMemos } = require('./shop-payment-service');
-const { parseMemoOrderId } = require('./shop-orders');
 const {
   canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields, isOrderGranted,
   publicPurchaseHistory,
@@ -114,55 +116,48 @@ function noticeForOrder(user, orderId) {
   return publicPurchaseHistory(user).find((h) => h.orderId === orderId) || null;
 }
 
+/** Hard limits — the light path runs on every login and must stay cheap. */
+const LIGHT_RECONCILE_MAX_ORDERS = 3;
+
 /**
- * Reconcile a user's paid-but-unfulfilled orders (self-heal). Finds their orders
- * via the per-user KV index, plus a ONE-TIME bounded SCAN fallback for orders
- * created before the index existed, and grants any confirmed order whose reward
- * was never delivered. Idempotent — never double-grants.
+ * LIGHT reconcile — safe for the login hot path. KV reads ONLY: no RPC, no
+ * treasury scan, no getSignaturesForAddress. It grants orders that are already
+ * paid (they carry a txSignature, or are 'confirmed') but whose reward never
+ * landed in the profile. Bounded to LIGHT_RECONCILE_MAX_ORDERS per call, so
+ * /api/init returns fast even with 100 pending orders.
+ *
+ * Orders that are pending WITHOUT a signature need an on-chain lookup — that is
+ * the HEAVY path (recoverPendingOrders), reported here via `recoveryPending` so
+ * the client can trigger it in the background.
+ *
+ * @returns {Promise<{reconciled: object[], recoveryPending: boolean, pendingCount: number}>}
  */
-async function reconcileUserOrders(user, userId, deps) {
-  const { saveDataToDisk } = deps;
+async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}) {
   ensureRealShopUserFields(user);
   const indexIds = await listUserOrderIds(userId);
-  const ids = new Set(indexIds);
 
-  // Legacy recovery: scan ALL order keys once per user for pre-index orders.
-  // Gated by a version flag so every player re-scans exactly once after this
-  // deploy (to recover orders lost before the index existed), then never again —
-  // bounding the cost of the full SCAN.
-  let scanCount = -1;
-  if (!user.shopReconcileScanV2) {
-    const all = await scanShopOrderIds({ max: 5000 });
-    scanCount = all.length;
-    for (const id of all) {
-      const o = await getOrder(id);
-      if (o && o.userId === userId) ids.add(id);
-    }
-    user.shopReconcileScanV2 = Date.now();
-    user.shopReconcileScannedAt = Date.now();
-  }
-
-  // Safe diagnostic snapshot — short ids only, no signatures/wallets/secrets.
-  const seen = [];
   const reconciled = [];
-  for (const orderId of ids) {
+  let recoveryPending = false;
+  let pendingCount = 0;
+  let processed = 0;
+
+  for (const orderId of indexIds) {
     const order = await getOrder(orderId);
     if (!order || order.userId !== userId) continue;
+
     const alreadyGranted = isOrderGranted(user, orderId);
     const paid = !!(order.txSignature || order.transactionSignature) || order.status === 'confirmed';
-    seen.push({
-      o: shortSig(orderId),
-      st: order.status,
-      pid: order.productId,
-      usd: order.finalPriceUsd ?? order.priceUsd ?? null,
-      cur: order.currency,
-      paid,
-      granted: alreadyGranted,
-    });
-    // Only paid orders can be granted here (pending/never-verified need on-chain proof).
-    if (!paid) continue;
 
-    // Reward already present → just make sure the order is flagged fulfilled.
+    if (!paid) {
+      // Stuck-pending: only the heavy on-chain path can resolve it. Never do that
+      // work here — just report that a background recovery is worth running.
+      if (order.status === 'pending') {
+        pendingCount += 1;
+        if (isRecoveryDue(order, now)) recoveryPending = true;
+      }
+      continue;
+    }
+
     if (alreadyGranted) {
       if (order.status !== 'fulfilled') {
         await markOrderFulfilled(orderId);
@@ -170,8 +165,15 @@ async function reconcileUserOrders(user, userId, deps) {
       }
       continue;
     }
-    // Paid but reward NOT actually in the profile — this includes orders the old
-    // fire-and-forget save falsely marked 'fulfilled'. Re-grant idempotently.
+
+    if (processed >= LIGHT_RECONCILE_MAX_ORDERS) {
+      // More paid work remains; the next call picks it up.
+      recoveryPending = true;
+      break;
+    }
+    processed += 1;
+
+    // Paid but the reward is NOT actually in the profile — re-grant idempotently.
     const product = getRealShopProduct(order.productId);
     if (!product) { await markOrderFailed(orderId, 'product_missing'); continue; }
 
@@ -181,65 +183,81 @@ async function reconcileUserOrders(user, userId, deps) {
       reconciled.push({ orderId, productId: order.productId, result: 'reconcile_pending', reason: done.reason });
       continue;
     }
-    await markOrderFulfilled(orderId); // only after proven-persisted grant
+    await markOrderFulfilled(orderId); // only after a proven-persisted grant
     reconciled.push({
       orderId, productId: order.productId, result: 'granted',
       granted: done.granted,
-      // Proof: exact resource values before → expected → after (from KV read-back).
       resourceCheck: olog.resourceCheck || null,
       kvSaveResult: olog.kvSaveResult || null,
     });
   }
 
-  console.log('[shop-reconcile]', JSON.stringify({
-    userIdShort: shortUser(userId),
-    indexCount: indexIds.length,
-    scanCount,
-    userOrders: seen,
-    grantedCount: reconciled.filter((r) => r.result === 'granted').length,
-    finalizedCount: reconciled.filter((r) => r.result === 'finalized').length,
-    // Per-restored-order proof: productId, gold/wood before→expected→after (KV read-back).
-    restored: reconciled
-      .filter((r) => r.result === 'granted')
-      .map((r) => ({ o: shortSig(r.orderId), pid: r.productId, resourceCheck: r.resourceCheck, kv: r.kvSaveResult })),
-  }));
-  return reconciled;
-}
-
-/**
- * Find the on-chain signature that paid a pending order — the treasury's recent
- * transactions are searched for one carrying this order's memo, time-windowed
- * around the order's creation so only a handful of txs are fetched. Recovers the
- * case where the player paid but /confirm never completed (mobile redirect /
- * quote expiry), leaving the order 'pending' with no signature.
- */
-async function findTreasuryPaymentSignature(order, cfg) {
-  if (!cfg.rpcUrl || !order?.recipientAddress) return null;
-  const { Connection, PublicKey } = require('@solana/web3.js');
-  const conn = new Connection(cfg.rpcUrl, 'confirmed');
-  const treasury = new PublicKey(order.recipientAddress);
-  const sigInfos = await conn.getSignaturesForAddress(treasury, { limit: 200 });
-  const created = Math.floor((order.createdAt || Date.now()) / 1000);
-  const lo = created - 300;      // 5 min before order creation
-  const hi = created + 6 * 3600; // up to 6h after (generous)
-  const candidates = sigInfos
-    .filter((s) => !s.err && (!s.blockTime || (s.blockTime >= lo && s.blockTime <= hi)))
-    .slice(0, 48);
-  const txs = await parseTxsInBatches(conn, candidates.map((s) => s.signature));
-  for (let i = 0; i < txs.length; i += 1) {
-    if (!txs[i]) continue;
-    const oid = extractMemos(txs[i]).map(parseMemoOrderId).find(Boolean);
-    if (oid === order.orderId) return candidates[i].signature;
+  if (reconciled.length || recoveryPending) {
+    console.log('[shop-reconcile-light]', JSON.stringify({
+      userIdShort: shortUser(userId),
+      indexCount: indexIds.length,
+      pendingCount,
+      recoveryPending,
+      grantedCount: reconciled.filter((r) => r.result === 'granted').length,
+      finalizedCount: reconciled.filter((r) => r.result === 'finalized').length,
+      restored: reconciled
+        .filter((r) => r.result === 'granted')
+        .map((r) => ({ o: shortSig(r.orderId), pid: r.productId, resourceCheck: r.resourceCheck, kv: r.kvSaveResult })),
+    }));
   }
-  return null;
+  return { reconciled, recoveryPending, pendingCount };
 }
 
+// --- HEAVY recovery limits (never runs on the login hot path) ---
+const HEAVY_MAX_ORDERS = 3;        // orders examined per automatic call
+const HEAVY_MAX_SIGNATURES = 200;  // ONE getSignaturesForAddress per call
+const HEAVY_MAX_TX_PARSE = 40;     // getParsedTransaction budget per call
+const HEAVY_RPC_CONCURRENCY = 8;
+const HEAVY_DEADLINE_MS = 12_000;
+
 /**
- * Diagnostic: list recent shop payments actually landing on the treasury (by
- * memo), cross-referenced with KV order records. Reveals payments bound to a
- * DIFFERENT userId (guest changed after a Phantom redirect). On-chain data is
- * public; we log only short ids + amounts, never wallets/signatures in full.
+ * Build a memo→signature index for the treasury ONCE per recovery call, covering
+ * the union of the candidate orders' time windows. Replaces the old per-order
+ * search that re-fetched the same 200 signatures for every order (17 orders → 17
+ * identical RPC calls → /api/init timeout).
+ *
+ * @returns {Promise<{ index: Map<string,string>, sigCount: number, parsed: number }>}
  */
+async function buildTreasuryMemoIndex(conn, treasuryAddress, orders, { deadline } = {}) {
+  const { PublicKey } = require('@solana/web3.js');
+  const treasury = new PublicKey(treasuryAddress);
+  const sigInfos = await conn.getSignaturesForAddress(treasury, { limit: HEAVY_MAX_SIGNATURES });
+
+  // Union of every candidate's window — one pass over the shared signature list.
+  const windows = orders.map((o) => {
+    const created = Math.floor((o.createdAt || Date.now()) / 1000);
+    return { lo: created - 300, hi: created + 6 * 3600 };
+  });
+  const inAnyWindow = (t) => !t || windows.some((w) => t >= w.lo && t <= w.hi);
+
+  const candidates = sigInfos
+    .filter((s) => !s.err && inAnyWindow(s.blockTime))
+    .slice(0, HEAVY_MAX_TX_PARSE);
+
+  const index = new Map();
+  let parsed = 0;
+  for (let i = 0; i < candidates.length; i += HEAVY_RPC_CONCURRENCY) {
+    if (deadline && Date.now() > deadline) break;
+    const slice = candidates.slice(i, i + HEAVY_RPC_CONCURRENCY);
+    /* eslint-disable no-await-in-loop */
+    const txs = await Promise.all(slice.map((s) => conn
+      .getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
+      .catch(() => null)));
+    for (let j = 0; j < txs.length; j += 1) {
+      parsed += 1;
+      if (!txs[j]) continue;
+      const oid = extractMemos(txs[j]).map(parseMemoOrderId).find(Boolean);
+      if (oid && !index.has(oid)) index.set(oid, slice[j].signature);
+    }
+  }
+  return { index, sigCount: sigInfos.length, parsed };
+}
+
 async function parseTxsInBatches(conn, signatures, batch = 8) {
   const out = [];
   for (let i = 0; i < signatures.length; i += batch) {
@@ -281,13 +299,11 @@ async function logTreasuryShopMemos(cfg, contextUserShort, max = 50, addressOver
     console.log('[shop-treasury-scan]', JSON.stringify({
       context: contextUserShort, sigCount: sigInfos.length, memoCount: found.length, payments: found,
     }));
-    found.sigCount = sigInfos.length;
-    return found;
+    // Explicit shape — a property hung off an Array is dropped by JSON.stringify.
+    return { payments: found, sigCount: sigInfos.length };
   } catch (e) {
     console.error('[shop-treasury-scan] error', e.message);
-    const empty = [];
-    empty.sigCount = -1;
-    return empty;
+    return { payments: [], sigCount: -1, error: e.message };
   }
 }
 
@@ -310,58 +326,107 @@ async function treasuryBalanceInfo(cfg, addressOverride = null) {
 }
 
 /**
- * Recover a user's PAID-but-'pending' orders (no stored signature) by locating
- * the on-chain payment and running the verified grant pipeline. Idempotent and
- * never re-charges. Returns a safe summary for logging/response.
+ * HEAVY recovery — never call from the login hot path. Locates the on-chain
+ * payment for a user's stuck-'pending' orders (paid, but the wallet never
+ * returned a signature) and runs the verified grant pipeline.
+ *
+ * Strict budget per call: at most HEAVY_MAX_ORDERS orders, exactly ONE
+ * getSignaturesForAddress (shared memo index), at most HEAVY_MAX_TX_PARSE parsed
+ * transactions, HEAVY_RPC_CONCURRENCY in flight, and a HEAVY_DEADLINE_MS deadline.
+ * Failed attempts are persisted with backoff (1m → 5m → 30m); after
+ * RECOVERY_MAX_AUTO_ATTEMPTS the order becomes `needs_review` and stops being
+ * retried automatically — it is NOT lost (admin recovery still works, and a
+ * payment that IS found is always granted regardless of the attempt count).
+ *
+ * Idempotent, never re-charges.
  */
-async function recoverPendingOrders(user, userId, deps) {
+async function recoverPendingOrders(user, userId, deps, { now = Date.now(), force = false } = {}) {
   const cfg = getRealShopConfig();
   if (cfg.network !== 'mainnet-beta' || !cfg.rpcUrl) return [];
-  const ids = new Set(await listUserOrderIds(userId));
-  const out = [];
+  const deadline = now + HEAVY_DEADLINE_MS;
+  const ids = await listUserOrderIds(userId);
+
+  // Pick a bounded batch of orders that are actually due.
+  const candidates = [];
   for (const orderId of ids) {
     const order = await getOrder(orderId);
     if (!order || order.userId !== userId) continue;
-    if (order.status !== 'pending') continue;               // only stuck-pending
+    if (order.status !== 'pending') continue;
     if (order.txSignature || order.transactionSignature) continue;
-    const product = getRealShopProduct(order.productId);
-    if (!product) continue;
+    if (!getRealShopProduct(order.productId)) continue;
+    if (!force && !isRecoveryDue(order, now)) continue;
+    candidates.push(order);
+    if (candidates.length >= HEAVY_MAX_ORDERS) break;
+  }
+  if (!candidates.length) return [];
 
-    order.reconcileAttempts = (order.reconcileAttempts || 0) + 1;
-    let sig = null;
-    try {
-      sig = await findTreasuryPaymentSignature(order, cfg);
-    } catch (e) {
-      out.push({ o: shortSig(orderId), pid: order.productId, result: 'search_error', reason: e.message });
+  const { Connection } = require('@solana/web3.js');
+  const conn = new Connection(cfg.rpcUrl, 'confirmed');
+  const treasuryAddress = candidates[0].recipientAddress || cfg.treasuryAddress;
+
+  // ONE signature fetch + ONE parsed-tx budget shared by the whole batch.
+  let memoIndex;
+  try {
+    memoIndex = await buildTreasuryMemoIndex(conn, treasuryAddress, candidates, { deadline });
+  } catch (e) {
+    const code = /429|rate/i.test(e.message) ? 'RPC_RATE_LIMITED'
+      : /403|forbidden/i.test(e.message) ? 'RPC_FORBIDDEN' : 'RPC_SIGNATURES_FAILED';
+    for (const order of candidates) await noteRecoveryAttempt(order, code, now);
+    console.error('[shop-recover]', JSON.stringify({ userIdShort: shortUser(userId), code, orders: candidates.length }));
+    return candidates.map((o) => ({ o: shortSig(o.orderId), pid: o.productId, result: 'search_error', reason: code }));
+  }
+
+  const out = [];
+  for (const order of candidates) {
+    const orderId = order.orderId;
+    const product = getRealShopProduct(order.productId);
+    const sig = memoIndex.index.get(orderId) || null;
+
+    if (!sig) {
+      await noteRecoveryAttempt(order, 'NO_ONCHAIN_PAYMENT', now);
+      out.push({
+        o: shortSig(orderId), pid: order.productId, result: 'no_onchain_payment',
+        attempts: order.reconcileAttempts, recoveryStatus: order.recoveryStatus,
+      });
       continue;
     }
-    if (!sig) { out.push({ o: shortSig(orderId), pid: order.productId, result: 'no_onchain_payment' }); continue; }
 
-    // A signature already tied to a different order must never be reused.
-    const existingByTx = findOrderByTxSignature(sig);
-    if (existingByTx && existingByTx.orderId !== orderId) {
+    // A signature already bound to a DIFFERENT order must never be reused (KV
+    // index — survives cold starts).
+    const owner = await findOrderIdByTxSignature(sig);
+    if (owner && owner !== orderId) {
+      await noteRecoveryAttempt(order, 'SIG_USED_BY_OTHER', now);
       out.push({ o: shortSig(orderId), pid: order.productId, result: 'sig_used_by_other' });
       continue;
     }
+
     const verified = await verifyMainnetPayment(order, sig, { skipAgeCheck: true });
-    if (!verified.ok) { out.push({ o: shortSig(orderId), pid: order.productId, result: 'verify_failed', reason: verified.error }); continue; }
+    if (!verified.ok) {
+      await noteRecoveryAttempt(order, verified.code || 'VERIFY_FAILED', now);
+      out.push({ o: shortSig(orderId), pid: order.productId, result: 'verify_failed', reason: verified.error });
+      continue;
+    }
 
     const reservation = await reserveDistributedClaim('real_shop_tx', '_global', sig, { ttlSec: 90 * 24 * 60 * 60 });
-    // If reservation fails but no other order owns the sig, it's our own prior
-    // attempt — proceed. Otherwise skip to avoid double-processing.
-    if (!reservation.ok && existingByTx && existingByTx.orderId !== orderId) {
+    if (!reservation.ok && owner && owner !== orderId) {
       out.push({ o: shortSig(orderId), pid: order.productId, result: 'claim_conflict' });
       continue;
     }
-    await markOrderConfirmed(orderId, {
+
+    const confirm = await markOrderConfirmed(orderId, {
       txSignature: sig,
       walletAddress: verified.payerAddress,
       receivedAmount: verified.receivedRaw,
       force: true,
     });
-    const confirmed = await getOrder(orderId);
+    if (!confirm.ok) {
+      await noteRecoveryAttempt(order, confirm.code || 'CONFIRM_FAILED', now);
+      out.push({ o: shortSig(orderId), pid: order.productId, result: 'confirm_failed', reason: confirm.error });
+      continue;
+    }
+
     const olog = {};
-    const done = await grantPersistVerify(confirmed || order, product, user, deps, olog);
+    const done = await grantPersistVerify(confirm.order || order, product, user, deps, olog);
     if (!done.ok) {
       out.push({ o: shortSig(orderId), pid: order.productId, result: 'grant_pending', reason: done.reason });
       continue;
@@ -372,15 +437,13 @@ async function recoverPendingOrders(user, userId, deps) {
       txShort: shortSig(sig), resourceCheck: olog.resourceCheck || null, kv: olog.kvSaveResult || null,
     });
   }
-  if (out.length) {
-    console.log('[shop-recover-onchain]', JSON.stringify({ userIdShort: shortUser(userId), results: out }));
-  }
-  // If a pending order had no matching payment, scan the treasury so we can see
-  // where the real payments actually went (e.g. a different guest userId).
-  if (out.some((r) => r.result === 'no_onchain_payment')) {
-    const cfg2 = getRealShopConfig();
-    await logTreasuryShopMemos(cfg2, shortUser(userId));
-  }
+
+  console.log('[shop-recover]', JSON.stringify({
+    userIdShort: shortUser(userId),
+    batch: candidates.length,
+    rpc: { signatureCalls: 1, sigCount: memoIndex.sigCount, txParsed: memoIndex.parsed },
+    results: out,
+  }));
   return out;
 }
 
@@ -789,9 +852,10 @@ function registerRealShopRoutes(app, deps) {
       });
     }
 
-    const existingByTx = findOrderByTxSignature(sig);
-    if (existingByTx && existingByTx.orderId !== orderId) {
-      return res.status(400).json({ error: 'Транзакция уже использована для другого заказа' });
+    // KV-backed — survives cold starts, unlike the old in-memory scan.
+    const sigOwner = await findOrderIdByTxSignature(sig);
+    if (sigOwner && sigOwner !== orderId) {
+      return res.status(400).json({ error: 'Транзакция уже использована для другого заказа', code: 'TX_SIGNATURE_TAKEN' });
     }
 
     const userClaim = ac.assertNotClaimed(user, 'real_shop', sig);
@@ -878,26 +942,43 @@ function registerRealShopRoutes(app, deps) {
       return res.status(403).json({ error: 'Можно восстановить только свои покупки' });
     }
     try {
-      const reconciled = await reconcileUserOrders(user, userId, deps);
-      // Recover paid-but-'pending' orders via on-chain lookup (mobile redirect /
-      // quote-expiry cases where /confirm never completed). Best-effort.
+      const light = await reconcileUserOrders(user, userId, deps);
+      // HEAVY on-chain lookup lives here (background call after the game loads /
+      // on shop open) — never on the login path. Strictly budgeted; best-effort.
       let recovered = [];
-      try { recovered = await recoverPendingOrders(user, userId, deps); } catch (e) { console.error('[shop-recover]', e.message); }
-      // Always AWAIT the save (persists granted rewards + the scan-version flag).
+      try {
+        recovered = await recoverPendingOrders(user, userId, deps);
+      } catch (e) {
+        console.error('[shop-recover]', shortUser(userId), e.message);
+      }
       await saveDataToDisk(userId);
+
       const grantedOrderIds = [
-        ...reconciled.filter((r) => r.result === 'granted' || r.result === 'finalized').map((r) => r.orderId),
+        ...light.reconciled.filter((r) => r.result === 'granted' || r.result === 'finalized').map((r) => r.orderId),
         ...recovered.filter((r) => r.result === 'recovered').map((r) => r.orderId),
       ];
       const notices = grantedOrderIds.map((id) => noticeForOrder(user, id)).filter(Boolean);
       const total = grantedOrderIds.length;
+      // Player-facing state — never raw RPC errors.
+      const needsReview = recovered.some((r) => r.recoveryStatus === 'needs_review');
+      const stillSearching = recovered.some((r) => r.result === 'no_onchain_payment' || r.result === 'search_error');
+      const statusMessage = total
+        ? 'Платёж подтверждён. Начисляем покупку.'
+        : needsReview
+          ? 'Платёж найден и проходит дополнительную проверку. Повторно оплачивать не нужно.'
+          : stillSearching
+            ? 'Проверяем статус одной из ваших покупок. Игрой можно пользоваться.'
+            : 'Незавершённых покупок нет';
+
       res.json({
         ok: true,
-        reconciled,
+        reconciled: light.reconciled,
         recovered,
         count: total,
         notices,
-        statusMessage: total ? 'Восстановлены оплаченные покупки' : 'Незавершённых покупок нет',
+        recoveryPending: light.recoveryPending || stillSearching,
+        needsReview,
+        statusMessage,
         user: publicState(user),
         vip: getVipProgress(user),
       });
@@ -1018,7 +1099,7 @@ function registerRealShopRoutes(app, deps) {
     const cfg = getRealShopConfig();
     const limit = Math.min(parseInt(req.query.limit, 10) || 60, 200);
     const address = req.query.address ? String(req.query.address) : null;
-    const [payments, balance] = await Promise.all([
+    const [scan, balance] = await Promise.all([
       logTreasuryShopMemos(cfg, 'admin', limit, address),
       treasuryBalanceInfo(cfg, address),
     ]);
@@ -1028,9 +1109,36 @@ function registerRealShopRoutes(app, deps) {
       network: cfg.network,
       rpcProvider: rpcProviderName(cfg.rpcUrl),
       balance,
-      scannedTx: payments.sigCount,
-      memoCount: payments.length,
-      payments,
+      scannedTx: scan.sigCount,
+      memoCount: scan.payments.length,
+      payments: scan.payments,
+    });
+  });
+
+  // Admin-only diagnostic treasury scan (the heavy memo sweep). Deliberately NOT
+  // reachable from any player flow — it used to run on login and blew the timeout.
+  app.post('/api/admin/real-shop/recovery-scan', adminAuth, async (req, res) => {
+    const { userId, address, limit } = req.body || {};
+    const cfg = getRealShopConfig();
+    const max = Math.min(parseInt(limit, 10) || 60, 200);
+    const scan = await logTreasuryShopMemos(cfg, 'admin', max, address || null);
+
+    let forced = null;
+    if (userId) {
+      const user = users[userId] || await storage.loadUser(userId);
+      if (!user) return res.status(404).json({ error: 'user not found' });
+      users[userId] = user;
+      const shopDeps = { antiCheat: ac, saveDataToDisk, rewardDeps: deps.rewardDeps || {} };
+      forced = await recoverPendingOrders(user, userId, shopDeps, { force: true });
+      await saveDataToDisk(userId);
+    }
+    res.json({
+      ok: true,
+      scannedAddress: address ? `${address.slice(0, 4)}…${address.slice(-4)}` : cfg.treasuryAddressShort,
+      scannedTx: scan.sigCount,
+      memoCount: scan.payments.length,
+      payments: scan.payments,
+      forcedRecovery: forced,
     });
   });
 
@@ -1046,7 +1154,9 @@ function registerRealShopRoutes(app, deps) {
     if (!user) return res.status(404).json({ error: 'order owner not found' });
     users[order.userId] = user;
     const shopDeps = { antiCheat: ac, saveDataToDisk, rewardDeps: deps.rewardDeps || {} };
-    const results = await recoverPendingOrders(user, order.userId, shopDeps);
+    // force: admin recovery ignores backoff/needs_review — attempts must never be
+    // a reason to withhold goods for a payment that exists on-chain.
+    const results = await recoverPendingOrders(user, order.userId, shopDeps, { force: true });
     await saveDataToDisk(order.userId);
     const persisted = storage.useKv ? await storage.loadUser(order.userId) : user;
     res.json({

@@ -116,7 +116,9 @@ const {
 } = require('./solana-loader');
 const { getSolanaConfig } = require('./solana-config');
 const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
-const { registerRealShopRoutes, reconcileUserOrders, recoverPendingOrders } = require('./shop-routes');
+// NB: only the LIGHT reconcile is imported here — the heavy on-chain recovery
+// must never run on the /api/init path.
+const { registerRealShopRoutes, reconcileUserOrders } = require('./shop-routes');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -2265,15 +2267,15 @@ app.post('/api/init', async (req, res) => {
   migratePlayerProfile(user);
   ensureCatalogSync(user);
 
-  // Server-side self-heal: recover any paid-but-unfulfilled real-shop order for
-  // this player on login, independent of the frontend bundle version / PWA cache.
-  // Best-effort and idempotent — never double-grants, never re-charges.
+  // Server-side self-heal — LIGHT ONLY. KV reads, bounded to a few orders, no RPC
+  // and no treasury scan: /api/init must return fast even with 100 pending orders.
+  // Anything needing an on-chain lookup is reported via shopRecoveryPending and
+  // handled by the background POST /api/real-shop/reconcile after the game loads.
+  let shopRecoveryPending = false;
   try {
     const shopDeps = { antiCheat: ac, saveDataToDisk, rewardDeps: { addHeroToUser, normalizeEquipment } };
-    await reconcileUserOrders(user, user.id, shopDeps);
-    // Also recover paid-but-'pending' orders via on-chain lookup (only does RPC
-    // work when the player actually has a stuck-pending order).
-    await recoverPendingOrders(user, user.id, shopDeps);
+    const light = await reconcileUserOrders(user, user.id, shopDeps);
+    shopRecoveryPending = !!light.recoveryPending;
   } catch (e) {
     console.error('[init-reconcile]', e.message);
   }
@@ -2287,6 +2289,9 @@ app.post('/api/init', async (req, res) => {
     offline: showOfflinePopup ? { ...offlineGain, awaySeconds: Math.round(elapsedMs/1000) } : null,
     configVersion: GAME_CONFIG_VERSION,
     authMode: BOT_TOKEN ? 'telegram' : 'guest',
+    // A purchase needs an on-chain lookup — the client runs it in the background
+    // (never blocking the game) via POST /api/real-shop/reconcile.
+    shopRecoveryPending,
   });
 });
 

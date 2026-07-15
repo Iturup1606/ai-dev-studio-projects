@@ -7,7 +7,9 @@ const crypto = require('crypto');
 const { getRealShopConfig } = require('./shop-config');
 const { getRealShopProduct, isCryptoProduct } = require('./shop-catalog');
 const { currentSeasonInfo } = require('./pvp-season');
-const { loadShopOrder, saveShopOrder } = require('./storage');
+const {
+  loadShopOrder, saveShopOrder, claimTxSignature, loadOrderIdByTxSignature,
+} = require('./storage');
 const { buildQuote } = require('./shop-pricing');
 const { getSolUsdPrice } = require('./sol-price-service');
 
@@ -75,12 +77,64 @@ async function getOrder(orderId) {
   return null;
 }
 
-function findOrderByTxSignature(signature) {
+/**
+ * Which order owns an on-chain signature. Backed by the KV index (`aob:shop:txsig:*`)
+ * so it keeps working after a serverless cold start — the old in-memory scan of
+ * `ordersById` was empty on every fresh lambda, making the "signature already used
+ * by another order" guard silently useless in production.
+ * @returns {Promise<string|null>} owning orderId
+ */
+async function findOrderIdByTxSignature(signature) {
+  if (!signature) return null;
+  const fromKv = await loadOrderIdByTxSignature(signature);
+  if (fromKv) return fromKv;
+  // Local/file mode fallback (no KV configured).
   loadOrdersFromDisk();
   for (const o of ordersById.values()) {
-    if (o.txSignature === signature) return o;
+    if (o.txSignature === signature) return o.orderId;
   }
   return null;
+}
+
+/**
+ * Bind a signature to an order atomically. Fails only when another order already
+ * owns it; re-claiming for the SAME order is safe (confirm/reconcile retries).
+ */
+async function bindTxSignature(signature, orderId) {
+  return claimTxSignature(signature, orderId);
+}
+
+/** Backoff schedule for automatic heavy recovery attempts. */
+const RECOVERY_BACKOFF_MS = [60 * 1000, 5 * 60 * 1000, 30 * 60 * 1000];
+const RECOVERY_MAX_AUTO_ATTEMPTS = 3;
+
+/**
+ * Record a heavy-recovery attempt on the order and schedule the next one with
+ * backoff. After RECOVERY_MAX_AUTO_ATTEMPTS the order stops being retried on every
+ * login and is flagged `needs_review` — NOT lost: admin recovery still works, and a
+ * payment that is found is always granted regardless of the attempt count.
+ */
+async function noteRecoveryAttempt(order, errorCode, now = Date.now()) {
+  if (!order) return;
+  order.reconcileAttempts = (order.reconcileAttempts || 0) + 1;
+  order.lastReconcileAt = now;
+  order.lastReconcileErrorCode = errorCode || null;
+  const idx = Math.min(order.reconcileAttempts - 1, RECOVERY_BACKOFF_MS.length - 1);
+  order.nextReconcileAt = now + RECOVERY_BACKOFF_MS[idx];
+  order.recoveryStatus = order.reconcileAttempts >= RECOVERY_MAX_AUTO_ATTEMPTS
+    ? 'needs_review'
+    : 'searching';
+  ordersById.set(order.orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
+/** True when an order is due for another automatic heavy recovery attempt. */
+function isRecoveryDue(order, now = Date.now()) {
+  if (!order) return false;
+  if (order.recoveryStatus === 'needs_review') return false;
+  if (order.nextReconcileAt && now < order.nextReconcileAt) return false;
+  return true;
 }
 
 async function createOrder({ userId, productId, currency, lordLevel }) {
@@ -236,9 +290,17 @@ async function markOrderConfirmed(orderId, { txSignature, walletAddress, receive
     return { ok: false, error: 'Срок заказа истёк — создайте новый' };
   }
 
+  // Bind the signature to THIS order in KV before confirming — survives cold
+  // starts and blocks the same payment being spent on a second order.
+  const bind = await bindTxSignature(txSignature, orderId);
+  if (!bind.ok && bind.conflict) {
+    return { ok: false, error: 'Транзакция уже использована для другого заказа', code: 'TX_SIGNATURE_TAKEN' };
+  }
+
   order.status = 'confirmed';
   order.txSignature = txSignature;
   order.transactionSignature = txSignature;
+  order.recoveryStatus = 'confirmed';
   // receivedAmount is the amount actually observed on the Mainnet transaction,
   // not a value supplied by the client.
   order.receivedAmount = receivedAmount != null ? String(receivedAmount) : order.expectedAmount;
@@ -333,7 +395,12 @@ module.exports = {
   solToLamports,
   createOrder,
   getOrder,
-  findOrderByTxSignature,
+  findOrderIdByTxSignature,
+  bindTxSignature,
+  noteRecoveryAttempt,
+  isRecoveryDue,
+  RECOVERY_BACKOFF_MS,
+  RECOVERY_MAX_AUTO_ATTEMPTS,
   markOrderConfirmed,
   markOrderFulfilled,
   markOrderFailed,

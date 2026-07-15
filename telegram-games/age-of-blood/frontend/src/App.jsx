@@ -2694,6 +2694,17 @@ function GameApp() {
       if (data.user?.id) setCanonicalUserId(data.user.id);
       setUser(data.user);
       setError('');
+      // A purchase needs an on-chain lookup. /api/init deliberately does no RPC,
+      // so kick the heavy recovery off in the BACKGROUND — the game stays fully
+      // usable and the reward + notification appear on their own when found.
+      if (data.shopRecoveryPending && data.user?.id) {
+        const recoverUserId = data.user.id;
+        setTimeout(() => {
+          api('/api/real-shop/reconcile', { userId: recoverUserId })
+            .then((r) => { if (r?.count > 0 && r.user) setUser(r.user); })
+            .catch(() => { /* background best-effort; never blocks the player */ });
+        }, 1500);
+      }
       const serverNick = String(data.user?.firstName || '').trim();
       const localNick = (() => {
         try { return String(localStorage.getItem('eradon_nick') || '').trim(); } catch { return ''; }

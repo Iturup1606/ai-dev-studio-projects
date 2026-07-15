@@ -140,6 +140,11 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         const r = await api('/api/real-shop/reconcile', { userId });
         if (alive && r?.count > 0 && r.user && onUserUpdate) onUserUpdate(r.user);
         if (Array.isArray(r?.notices)) notices = r.notices;
+        // Non-blocking status only — the game stays fully usable while a purchase
+        // is being looked up. Never surface raw RPC errors to the player.
+        if (alive && !r?.count && (r?.recoveryPending || r?.needsReview) && r?.statusMessage) {
+          setStatus(r.statusMessage);
+        }
       } catch { /* best-effort */ }
       if (!notices.length) {
         try {
