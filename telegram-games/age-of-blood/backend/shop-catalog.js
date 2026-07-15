@@ -10,6 +10,16 @@
  */
 const { computeFinalPriceUsd } = require('./shop-pricing');
 
+/**
+ * Bumped whenever prices or reward payloads change. Snapshotted onto every order
+ * so an order created under an older catalog is always fulfilled with the reward
+ * it was sold with — new values are never applied retroactively.
+ */
+const CATALOG_VERSION = '2026-07-15-commercial-v2';
+
+/** Season points granted per "bonus pass level" (the season is points/tier based). */
+const SEASON_POINTS_PER_BONUS_LEVEL = 25;
+
 const CATEGORY_ORDER = [
   'special_offers', 'starter', 'diamonds', 'season_pass', 'battle_pass',
   'hero_packs', 'chests', 'resources', 'cosmetics', 'vip', 'founder',
@@ -18,14 +28,19 @@ const CATEGORY_ORDER = [
 const REAL_SHOP_CATALOG = {
   special_offer_starter: {
     productId: 'special_offer_starter',
-    name: 'Специальное предложение',
+    name: 'Стартовое предложение',
+    nameEn: 'Starter Offer',
     category: 'special_offers',
     priceUsd: 3,
-    reward: { crystals: 500, summonCards: 3 },
+    // Trimmed from 500💎+3 cards: it used to beat every diamond tier on $/diamond
+    // and devalued the rest of the shop. Still the best first buy, no longer the
+    // cheapest diamonds in the game.
+    reward: { crystals: 200, summonCards: 2 },
     oneTime: true,
     tag: 'special',
-    desc: '500 алмазов + 3 карты призыва',
-    valuePercent: 180,
+    desc: 'Стартовое предложение, выгода 150%',
+    descEn: 'Starter Offer, 150% Value',
+    valuePercent: 150,
   },
   starter_epic_bundle: {
     productId: 'starter_epic_bundle',
@@ -59,50 +74,80 @@ const REAL_SHOP_CATALOG = {
   },
   diamonds_2000: {
     productId: 'diamonds_2000',
-    name: '2000 Алмазов',
+    name: '2200 Алмазов',
+    nameEn: '2,200 Diamonds',
     category: 'diamonds',
     priceUsd: 20,
     discountPercent: 10,
-    reward: { crystals: 2000 },
+    reward: { crystals: 2200 },
     tag: 'discount',
   },
   diamonds_5000: {
+    // productId kept for compatibility with existing orders/history.
     productId: 'diamonds_5000',
-    name: '5000 Алмазов',
+    name: '7 500 алмазов',
+    nameEn: '7,500 Diamonds',
     category: 'diamonds',
     priceUsd: 50,
     discountPercent: 15,
-    reward: { crystals: 5000 },
+    reward: { crystals: 7500 },
     tag: 'best',
   },
   season_pass_standard: {
     productId: 'season_pass_standard',
-    name: 'Сезонный пропуск',
+    name: 'Стандартный боевой пропуск',
+    nameEn: 'Standard Battle Pass',
     category: 'season_pass',
     priceUsd: 10,
     reward: { battlePassPremium: true },
     oneTime: true,
     tag: 'popular',
-    desc: 'Премиум-награды на всех тирах сезона арены',
-  },
-  season_pass_elite: {
-    productId: 'season_pass_elite',
-    name: 'Элитный сезонный пропуск',
-    category: 'season_pass',
-    priceUsd: 30,
-    reward: { battlePassPremium: true, battlePassElite: true, crystals: 500 },
-    oneTime: true,
-    tag: 'best',
-    desc: 'Премиум + элитные награды и 500 алмазов',
+    desc: 'Открывает премиальную линейку наград текущего сезона.',
+    descEn: 'Unlocks the premium reward track for the current season.',
   },
   battle_pass_premium: {
+    // productId kept for compatibility. This is now the ELITE tier: it used to be
+    // $8 for premium+200💎, which strictly dominated the $10 standard pass — the
+    // standard pass could never rationally be bought.
     productId: 'battle_pass_premium',
-    name: 'Премиум боевой пропуск',
-    category: 'battle_pass',
-    priceUsd: 8,
-    reward: { battlePassPremium: true, crystals: 200 },
+    name: 'Элитный боевой пропуск',
+    nameEn: 'Elite Battle Pass',
+    category: 'season_pass',
+    priceUsd: 18,
+    // Owners of the standard pass pay only the difference; the standard premium
+    // track is not re-granted (see battlePassState / canPurchaseProduct).
+    upgradePriceUsd: 8,
+    upgradeFrom: 'season_pass_standard',
+    reward: {
+      battlePassPremium: true,
+      battlePassElite: true,
+      battlePassBonusLevels: 10,
+      crystals: 500,
+      chests: { boss_epic_chest: 1 },
+      // TODO(art): needs its own /images/ui/cosmetics/season-elite-frame.webp and a
+      // visual-catalog entry. The cosmetic IS granted and owned; it just renders
+      // without dedicated art until then (reusing another frame's asset is
+      // rejected by the visual-catalog audit — and would misrepresent the reward).
+      cosmeticId: 'season_elite_frame',
+    },
     oneTime: true,
-    desc: 'Премиум-награды сезона арены',
+    tag: 'best',
+    desc: 'Премиальная линейка наград, 10 уровней, 500 алмазов, эпический сундук и эксклюзивная рамка.',
+    descEn: 'Premium rewards, 10 bonus levels, 500 diamonds, an epic chest and an exclusive frame.',
+  },
+  season_pass_elite: {
+    // RETIRED: $30 for premium+elite+500💎 is strictly worse than the $18 elite
+    // pass above, so it would be the next dead product. Kept defined (not sold) so
+    // existing orders and purchase history still resolve.
+    productId: 'season_pass_elite',
+    name: 'Элитный сезонный пропуск',
+    nameEn: 'Elite Season Pass',
+    category: 'season_pass',
+    priceUsd: 30,
+    retired: true,
+    reward: { battlePassPremium: true, battlePassElite: true, crystals: 500 },
+    oneTime: true,
+    desc: 'Премиум + элитные награды и 500 алмазов',
   },
   hero_pack_epic: {
     productId: 'hero_pack_epic',
@@ -140,9 +185,15 @@ const REAL_SHOP_CATALOG = {
   resources_war_chest: {
     productId: 'resources_war_chest',
     name: 'Военный сундук ресурсов',
+    nameEn: 'War Chest of Resources',
     category: 'resources',
     priceUsd: 12,
-    reward: { gold: 15000, wood: 8000, stone: 6000, iron: 4000, crystals: 50 },
+    // 40 000 total (was 33 000). Both packs are repeatable, so at $12 three small
+    // packs used to give 36 000 — the "big" pack was strictly worse per dollar.
+    // Now: 3 333 res/$ vs 3 000 res/$ for the small one, plus 75💎.
+    reward: { gold: 17000, wood: 10000, stone: 8000, iron: 5000, crystals: 75 },
+    desc: '40 000 ресурсов + 75 алмазов',
+    descEn: '40,000 resources + 75 diamonds',
   },
   cosmetic_arena_crown: {
     productId: 'cosmetic_arena_crown',
@@ -214,6 +265,7 @@ function publicProduct(product) {
   const base = {
     productId: product.productId,
     name: product.name,
+    nameEn: product.nameEn || product.name,
     category: product.category,
     paymentType,
     valuePercent: product.valuePercent || null,
@@ -221,6 +273,11 @@ function publicProduct(product) {
     tag: product.tag || null,
     oneTime: !!product.oneTime,
     desc: product.desc || null,
+    descEn: product.descEn || product.desc || null,
+    // Price to pay when the player already owns the prerequisite (e.g. upgrading
+    // the standard pass to elite) — the server is the only source of truth.
+    upgradePriceUsd: product.upgradePriceUsd ?? null,
+    upgradeFrom: product.upgradeFrom || null,
     crystalPrice: product.crystalPrice ?? null,
     originalCrystalPrice: product.originalCrystalPrice ?? null,
   };
@@ -239,6 +296,8 @@ function publicProduct(product) {
 
 function listPublicCatalog() {
   return listRealShopProducts()
+    // Retired products stay resolvable for old orders/history but are not sellable.
+    .filter((p) => !p.retired)
     .map((p) => publicProduct(p))
     .filter((p) => {
       const hasCrypto = p.paymentType === 'crypto' && p.finalPriceUsd > 0;
@@ -257,6 +316,8 @@ function listPublicCatalog() {
 
 module.exports = {
   REAL_SHOP_CATALOG,
+  CATALOG_VERSION,
+  SEASON_POINTS_PER_BONUS_LEVEL,
   CATEGORY_ORDER,
   getPaymentType,
   isCryptoProduct,

@@ -401,6 +401,11 @@
   white-space: nowrap;
 }
 
+.shop-row__price-alt--upgrade {
+  color: #6ee7b7;
+  font-weight: 800;
+}
+
 .real-shop__rate {
   color: var(--text-dim);
   font-weight: 600;

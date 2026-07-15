@@ -22,7 +22,7 @@ const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resource
 const SECTION_LABELS = {
   starter: 'Стартовые наборы · за деньги',
   diamonds: 'Алмазы · за USDC/SOL',
-  season_pass: 'Сезонные пропуски · $10 / $30',
+  season_pass: 'Боевые пропуски · стандартный $10 / элитный $18',
   chests: 'Сундуки · за алмазы',
   resources: 'Ресурсы · за алмазы',
   vip: 'VIP · за алмазы',

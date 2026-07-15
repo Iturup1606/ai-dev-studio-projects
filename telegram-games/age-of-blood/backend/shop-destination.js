@@ -58,11 +58,14 @@ function purchaseDestination(reward = {}) {
       buttonLabel: 'Продолжить',
     };
   }
+  // gold/wood/stone/iron/heroDust are credited to user.resources — the top balance
+  // bar, NOT the backpack. Sending the player to the backpack (as before) pointed
+  // them at a screen where these never appear.
   if (r.gold || r.wood || r.stone || r.iron || r.heroDust) {
     return {
-      area: 'backpack',
-      location: 'Ресурсы и материалы добавлены',
-      buttonLabel: 'Открыть Рюкзак',
+      area: 'balance',
+      location: 'Ресурсы добавлены на ваш баланс',
+      buttonLabel: 'Продолжить',
     };
   }
   if (r.vipCredit) {

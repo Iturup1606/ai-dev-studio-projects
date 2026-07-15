@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { getRealShopConfig } = require('./shop-config');
-const { getRealShopProduct, isCryptoProduct } = require('./shop-catalog');
+const { getRealShopProduct, isCryptoProduct, CATALOG_VERSION } = require('./shop-catalog');
 const { currentSeasonInfo } = require('./pvp-season');
 const {
   loadShopOrder, saveShopOrder, claimTxSignature, loadOrderIdByTxSignature,
@@ -137,7 +137,7 @@ function isRecoveryDue(order, now = Date.now()) {
   return true;
 }
 
-async function createOrder({ userId, productId, currency, lordLevel }) {
+async function createOrder({ userId, productId, currency, lordLevel, isUpgrade = false }) {
   loadOrdersFromDisk();
   const cfg = getRealShopConfig();
   if (!cfg.paymentsReady) {
@@ -195,11 +195,15 @@ async function createOrder({ userId, productId, currency, lordLevel }) {
   const now = Date.now();
   // SOL quote is locked for a short window (rate risk); USDC has no rate risk.
   const quoteTtlMs = currency === 'SOL' ? cfg.solQuoteTtlMs : cfg.orderTtlMs;
+  // Upgrade pricing is decided SERVER-side from the player's profile; the client
+  // can never ask for the cheaper upgrade price.
+  const priceUsdOverride = isUpgrade && product.upgradePriceUsd ? product.upgradePriceUsd : null;
   const quoted = buildQuote(product, currency, {
     solUsdPrice,
     usdcDecimals: cfg.usdcDecimals,
     quoteTtlMs,
     now,
+    priceUsdOverride,
   });
   if (!quoted.ok) return { ok: false, error: quoted.error };
   const q = quoted.quote;
@@ -251,6 +255,11 @@ async function createOrder({ userId, productId, currency, lordLevel }) {
     expiresAt: now + quoteTtlMs,
     confirmedAt: null,
     fulfilledAt: null,
+    // Immutable snapshot of what was SOLD. Fulfillment reads rewardSnapshot, so a
+    // later catalog/price change never rewrites an existing order's reward.
+    catalogVersion: CATALOG_VERSION,
+    rewardSnapshot: JSON.parse(JSON.stringify(product.reward || {})),
+    isUpgrade: !!isUpgrade,
     reward: product.reward,
     oneTime: !!product.oneTime,
   };

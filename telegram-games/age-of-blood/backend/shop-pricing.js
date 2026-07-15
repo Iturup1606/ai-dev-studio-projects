@@ -77,8 +77,16 @@ function lamportsFromUsd(usd, solUsdPrice) {
  * @param {number} opts.now            current epoch ms (injected for testability)
  * @returns {{ ok:boolean, error?:string, quote?:object }}
  */
-function buildQuote(product, currency, { solUsdPrice, usdcDecimals = USDC_DECIMALS_DEFAULT, quoteTtlMs = 180_000, now } = {}) {
-  const { priceUsd, finalPriceUsd, discountPercent } = computeFinalPriceUsd(product);
+function buildQuote(product, currency, {
+  solUsdPrice, usdcDecimals = USDC_DECIMALS_DEFAULT, quoteTtlMs = 180_000, now,
+  priceUsdOverride = null,
+} = {}) {
+  // An override (e.g. a pass upgrade charging only the difference) replaces the
+  // catalog price outright — discounts are NOT stacked on top of it.
+  const pricing = priceUsdOverride != null
+    ? { priceUsd: round2(priceUsdOverride), finalPriceUsd: round2(priceUsdOverride), discountPercent: null }
+    : computeFinalPriceUsd(product);
+  const { priceUsd, finalPriceUsd, discountPercent } = pricing;
   if (finalPriceUsd <= 0) {
     return { ok: false, error: 'У товара не задана цена в USD' };
   }

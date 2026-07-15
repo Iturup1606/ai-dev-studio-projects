@@ -206,6 +206,11 @@ export default function RealShopRow({
               {!locked && currency === 'USDC' && (
                 <span className="shop-row__price-alt">{finalPriceUsd} USDC</span>
               )}
+              {!locked && product.isUpgrade && (
+                <span className="shop-row__price-alt shop-row__price-alt--upgrade">
+                  Улучшение · доплата
+                </span>
+              )}
             </>
           ) : (
             <>

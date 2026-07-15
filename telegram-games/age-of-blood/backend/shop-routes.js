@@ -2,7 +2,9 @@
  * Real-money shop API — Mainnet USDC/SOL, separate from BLOOD devnet.
  */
 const { publicRealShopConfig, getRealShopConfig } = require('./shop-config');
-const { listPublicCatalog, getRealShopProduct, isCryptoProduct } = require('./shop-catalog');
+const {
+  listPublicCatalog, getRealShopProduct, isCryptoProduct, CATALOG_VERSION,
+} = require('./shop-catalog');
 const {
   createOrder,
   getOrder,
@@ -19,7 +21,7 @@ const {
 const { verifyMainnetPayment, verifyDryRunPayment, extractMemos } = require('./shop-payment-service');
 const {
   canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields, isOrderGranted,
-  publicPurchaseHistory,
+  publicPurchaseHistory, battlePassState, isPassUpgrade,
 } = require('./shop-fulfillment');
 const storage = require('./storage');
 const { listUserOrderIds, scanShopOrderIds } = storage;
@@ -502,9 +504,13 @@ async function rpcSimulateTransaction(rpcUrl, base64Tx) {
 function registerRealShopRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress } = deps;
 
-  app.get('/api/real-shop/catalog', async (_req, res) => {
+  app.get('/api/real-shop/catalog', async (req, res) => {
     const cfg = getRealShopConfig();
     const beta = getBetaConfig();
+    // Battle-pass state drives the effective price (elite upgrade) — computed
+    // server-side from the player's profile, never trusted from the client.
+    const catalogUser = users[req.authenticatedUserId] || null;
+    const passState = catalogUser ? battlePassState(catalogUser) : 'pass_not_owned';
     // Indicative SOL/USD rate so the UI can preview "≈ X SOL". The AUTHORITATIVE
     // rate is fetched and locked per-order in createOrder — this is display only,
     // so a failure here must never block the catalog.
@@ -515,15 +521,26 @@ function registerRealShopRoutes(app, deps) {
         solUsdPrice = (await getSolUsdPrice()).price;
       } catch { /* display-only; ignore */ }
     }
+    // Effective price per product: an elite-pass upgrade costs only the difference.
+    const products = listPublicCatalog().map((p) => {
+      const full = getRealShopProduct(p.productId);
+      const upgrade = catalogUser ? isPassUpgrade(catalogUser, full) : false;
+      return upgrade
+        ? { ...p, finalPriceUsd: full.upgradePriceUsd, isUpgrade: true }
+        : { ...p, isUpgrade: false };
+    });
+
     res.json({
       ...publicRealShopConfig(),
       solUsdPrice,
+      catalogVersion: CATALOG_VERSION,
+      battlePassState: passState,
       beta: {
         purchasesCarryOver: beta.purchasesCarryOver,
         battlePassCarryMode: beta.battlePassCarryMode,
         battlePassCarryModes: beta.battlePassCarryModes,
       },
-      products: listPublicCatalog(),
+      products,
       categories: [
         { id: 'special_offers', label: 'Специальные предложения' },
         { id: 'starter', label: 'Стартовые наборы' },
@@ -620,10 +637,14 @@ function registerRealShopRoutes(app, deps) {
       return res.status(400).json({ error: 'Поддерживаются USDC и SOL' });
     }
 
-    // Lord level comes from the SERVER-SIDE persisted profile (KV), never the
-    // request body — a client cannot spoof it. No order is created below the gate.
+    // Lord level and upgrade eligibility come from the SERVER-SIDE persisted
+    // profile (KV), never the request body — a client cannot spoof either, and
+    // cannot ask for the cheaper upgrade price it hasn't earned.
     const lordLevel = user.lordLevel || 1;
-    const result = await createOrder({ userId, productId, currency: cur, lordLevel });
+    const isUpgrade = isPassUpgrade(user, product);
+    const result = await createOrder({
+      userId, productId, currency: cur, lordLevel, isUpgrade,
+    });
     if (!result.ok) {
       if (result.code === 'SHOP_LEVEL_REQUIRED') return res.status(403).json(result);
       return res.status(400).json(result);

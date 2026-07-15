@@ -4,6 +4,7 @@
 const { currentSeasonInfo, hasSeasonPremium, hasSeasonElite } = require('./pvp-season');
 const { backpackAddItem } = require('./backpack');
 const { purchaseDestination, describeGranted } = require('./shop-destination');
+const { SEASON_POINTS_PER_BONUS_LEVEL } = require('./shop-catalog');
 
 function ensureRealShopUserFields(user) {
   if (!user.ownedCosmetics) user.ownedCosmetics = [];
@@ -142,12 +143,43 @@ function hasOneTimeProduct(user, productId) {
   return (user.realShopPurchases || []).includes(productId);
 }
 
+/**
+ * Battle pass ownership for the current season.
+ * @returns {'pass_not_owned'|'standard_owned'|'elite_owned'}
+ */
+function battlePassState(user, seasonId = currentSeasonInfo().seasonId) {
+  if (hasSeasonElite(user, seasonId)) return 'elite_owned';
+  if (hasSeasonPremium(user, seasonId)) return 'standard_owned';
+  return 'pass_not_owned';
+}
+
+/**
+ * True when this purchase is an upgrade (the player already owns the product's
+ * prerequisite), so it must be charged upgradePriceUsd and grant only the delta.
+ */
+function isPassUpgrade(user, product) {
+  if (!product?.upgradePriceUsd || !product.upgradeFrom) return false;
+  return battlePassState(user) === 'standard_owned';
+}
+
 function canPurchaseProduct(user, product) {
+  if (product.retired) return { ok: false, error: 'Товар больше не продаётся' };
   if (!product.oneTime) return { ok: true };
   const season = currentSeasonInfo();
-  if (product.productId === 'battle_pass_premium' || product.productId === 'season_pass_standard') {
-    if (hasSeasonPremium(user, season.seasonId)) {
-      return { ok: false, error: 'Премиум пропуск уже активен в этом сезоне' };
+
+  // Elite pass: buyable outright when nothing is owned, or as a paid upgrade from
+  // the standard pass. Never twice.
+  if (product.productId === 'battle_pass_premium') {
+    const state = battlePassState(user, season.seasonId);
+    if (state === 'elite_owned') {
+      return { ok: false, error: 'Элитный пропуск уже активен в этом сезоне' };
+    }
+    return { ok: true }; // pass_not_owned → full price; standard_owned → upgrade
+  }
+  if (product.productId === 'season_pass_standard') {
+    const state = battlePassState(user, season.seasonId);
+    if (state !== 'pass_not_owned') {
+      return { ok: false, error: 'Боевой пропуск уже активен в этом сезоне' };
     }
     return { ok: true };
   }
@@ -187,7 +219,10 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
   if (order?.orderId && user.fulfilledOrderIds.includes(order.orderId)) {
     return { ok: true, granted: {}, alreadyGranted: true };
   }
-  const reward = product.reward || order.reward || {};
+  // The ORDER's snapshot wins over the live catalog: an order must always be
+  // fulfilled with the reward it was sold with. New prices/payloads are never
+  // applied retroactively to orders created under an older catalog.
+  const reward = order?.rewardSnapshot || order?.reward || product.reward || {};
   const granted = {};
   const { addHeroToUser, normalizeEquipment } = rewardDeps;
   const { pickEpicHeroTemplate, grantEpicEquipment } = require('./shop-rewards');
@@ -245,6 +280,19 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     }
     if (reward.battlePassPremium) {
       granted.battlePassPremium = season.seasonId;
+    }
+  }
+
+  // "Bonus pass levels" — the season has no level mechanic, it is points/tier
+  // based, so these are granted as real season points (the closest existing,
+  // player-visible effect). Idempotent per order via fulfilledOrderIds.
+  if (reward.battlePassBonusLevels) {
+    const levels = Math.max(0, Math.floor(Number(reward.battlePassBonusLevels) || 0));
+    if (levels > 0) {
+      const points = levels * SEASON_POINTS_PER_BONUS_LEVEL;
+      user.seasonPoints = (user.seasonPoints || 0) + points;
+      granted.battlePassBonusLevels = levels;
+      granted.seasonPoints = points;
     }
   }
 
@@ -314,4 +362,6 @@ module.exports = {
   hasOneTimeProduct,
   isOrderGranted,
   publicPurchaseHistory,
+  battlePassState,
+  isPassUpgrade,
 };

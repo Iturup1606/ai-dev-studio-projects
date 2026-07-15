@@ -93,9 +93,11 @@ describe('real shop fulfillment — reward delivery', () => {
     assert.equal(purchaseDestination(product.reward).area, 'battlepass');
   });
 
-  it('materials purchase routes to the backpack', () => {
+  it('resource purchase routes to the balance (that is where gold/wood land)', () => {
     const product = getRealShopProduct('resources_starter');
-    assert.equal(purchaseDestination(product.reward).area, 'backpack');
+    // gold/wood/stone/iron are credited to user.resources — the balance bar, not
+    // the backpack; the old mapping sent players to a screen without them.
+    assert.equal(purchaseDestination(product.reward).area, 'balance');
     assert.match(describeGranted({}, product.reward), /золота/);
   });
 
