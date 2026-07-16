@@ -1,0 +1,59 @@
+.summon-odds {
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(160, 130, 220, 0.25);
+  border-radius: 12px;
+  background: rgba(24, 18, 34, 0.55);
+}
+
+.summon-odds__title {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #cbb9ec;
+  letter-spacing: 0.02em;
+}
+
+.summon-odds__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.summon-odds__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.85rem;
+}
+
+.summon-odds__rarity { color: #e6ddf5; }
+.summon-odds__pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* Rarity accents — match the in-game color language. */
+.summon-odds__row--mythic { background: rgba(120, 220, 255, 0.12); }
+.summon-odds__row--mythic .summon-odds__rarity { color: #7fe0ff; }
+.summon-odds__row--legendary { background: rgba(255, 190, 90, 0.12); }
+.summon-odds__row--legendary .summon-odds__rarity { color: #ffca7a; }
+.summon-odds__row--epic { background: rgba(200, 130, 255, 0.1); }
+.summon-odds__row--epic .summon-odds__rarity { color: #d59bff; }
+.summon-odds__row--rare .summon-odds__rarity { color: #7fb6ff; }
+.summon-odds__row--uncommon .summon-odds__rarity { color: #8fe6a3; }
+.summon-odds__row--common .summon-odds__rarity { color: #b8b0c6; }
+
+.summon-odds__pity {
+  margin: 9px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(160, 130, 220, 0.18);
+  font-size: 0.8rem;
+  color: #b7a9d0;
+}

@@ -763,6 +763,11 @@ HERO_TEMPLATES.forEach((h) => {
 /** @deprecated alias — gacha pools are by catalog tier, not hero star count */
 const STAR_POOLS = TIER_POOLS;
 
+// Summon odds live in ./summon-odds — the single source shared by the roll, the
+// /api/summon/odds endpoint and the tests. Per rarity, must sum to 100.
+const { SUMMON_ODDS, RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, summonOddsConfig } = require('./summon-odds');
+
+/** @deprecated tier view kept only for pickFromTierPool fallbacks. */
 const GACHA_RATES = [
   { tier: 6, chance: 0.4 },
   { tier: 5, chance: 2.6 },
@@ -797,14 +802,25 @@ function pickFromStarPool(stars) {
 function rollHero(forceMin4 = false, forceTier = null, forceRarity = null) {
   if (forceRarity) return pickFromRarityPool(forceRarity);
   if (forceTier) return pickFromTierPool(forceTier);
-  let roll = Math.random() * 100, acc = 0, tier = 2;
-  for (const t of GACHA_RATES) {
-    acc += t.chance;
-    if (roll <= acc) { tier = t.tier; break; }
-  }
-  if (forceMin4 && tier < 4) tier = 4;
-  return pickFromTierPool(tier);
+  let rarity = rollRarity();
+  // forceMin4 floors the pull at rare (legacy bonus-summon guarantee).
+  if (forceMin4 && RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf('rare')) rarity = 'rare';
+  return pickFromRarityPool(rarity);
 }
+
+const SUMMON_LOG_MAX = 50;
+
+/** Keep the actual rarity of each pull — the summon history the client shows. */
+function recordSummon(user, template) {
+  if (!Array.isArray(user.summonLog)) user.summonLog = [];
+  user.summonLog.unshift({
+    rarity: template.rarity || 'common',
+    templateId: template.id || template.templateId || null,
+    at: Date.now(),
+  });
+  if (user.summonLog.length > SUMMON_LOG_MAX) user.summonLog.length = SUMMON_LOG_MAX;
+}
+
 
 const SKILL_NAMES  = ['Удар клинка','Боевой клич','Защитная стойка','Разрушительный шторм'];
 // Слоты 1 и 2 открыты с самого начала (2 навыка сразу), 3-й и 4-й — по уровню.
@@ -2085,6 +2101,7 @@ function publicState(user, { lite = false } = {}) {
     constructionSlotsMax: maxConstructionSlots(user),
     researchQueue: user.researchQueue || null,
     summonPity: user.summonPity || 0,
+    summonLog: Array.isArray(user.summonLog) ? user.summonLog.slice(0, 20) : [],
     equipped: user.equipped || {},
     equipmentInventory: user.equipmentInventory || [],
     equipmentRolls: user.equipmentRolls || {},
@@ -2620,7 +2637,6 @@ app.post('/api/profile/locale', (req, res) => {
   res.json({ locale, user: publicState(user) });
 });
 
-const SUMMON_PITY_MAX = 30;
 const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
 
 // Золотой алтарь: та же лестница common/uncommon/rare (55/27/15), но верхний тир — эпик 3% вместо тир5+6 (легенда/мифик недоступны).
@@ -2640,6 +2656,11 @@ function rollGoldHero() {
   }
   return pickFromTierPool(2);
 }
+
+// Single source of truth for summon odds — the client renders exactly this.
+app.get('/api/summon/odds', (_req, res) => {
+  res.json(summonOddsConfig());
+});
 
 app.post('/api/summon', (req, res) => {
   const { userId, count } = req.body;
@@ -2681,7 +2702,12 @@ app.post('/api/summon', (req, res) => {
     const forceLegendary = user.summonPity >= SUMMON_PITY_MAX;
     // Pity guarantees legendary rarity (not any tier-5 epic).
     const template = rollHero(false, null, forceLegendary ? 'legendary' : null);
+    // Reset rule: only a LEGENDARY clears the counter. A mythic (rarer than
+    // legendary) does NOT reset it — so a mythic at pull 29 still leaves the
+    // guaranteed legendary at 30 intact. This is deliberately in the player's
+    // favour; changing it would change the economy.
     if (template.rarity === 'legendary') user.summonPity = 0;
+    recordSummon(user, template);
     pulls.push(addHeroToUser(user, template));
     if (template.tier === 5 && user.guildId && guilds[user.guildId]) {
       const ag = alliance.ensureAllianceGuild(guilds[user.guildId]);

@@ -1340,4 +1340,12 @@ export default {
       close: 'Got it',
     },
   },
+  summon: {
+    oddsTitle: 'Summon odds',
+    pityNote: 'Every {n} summons — a guaranteed legendary hero.',
+    rarity: {
+      mythic: 'Mythic', legendary: 'Legendary', epic: 'Epic',
+      rare: 'Rare', uncommon: 'Uncommon', common: 'Common',
+    },
+  },
 };

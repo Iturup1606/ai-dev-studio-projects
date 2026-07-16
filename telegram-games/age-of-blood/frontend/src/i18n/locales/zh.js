@@ -1340,4 +1340,12 @@ export default {
       close: '知道了',
     },
   },
+  summon: {
+    oddsTitle: '召唤概率',
+    pityNote: '每 {n} 次召唤 — 必得一名传说英雄。',
+    rarity: {
+      mythic: '神话', legendary: '传说', epic: '史诗',
+      rare: '稀有', uncommon: '非凡', common: '普通',
+    },
+  },
 };

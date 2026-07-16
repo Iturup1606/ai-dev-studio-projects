@@ -1,0 +1,67 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert');
+const { SUMMON_ODDS, RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, summonOddsConfig } = require('../summon-odds');
+
+describe('summon odds', () => {
+  it('sum to exactly 100%', () => {
+    const total = SUMMON_ODDS.reduce((s, o) => s + o.chance, 0);
+    // Float-safe: round to 6 places before comparing.
+    assert.equal(Math.round(total * 1e6) / 1e6, 100, `odds sum to ${total}, must be 100`);
+  });
+
+  it('match the agreed table exactly', () => {
+    const table = Object.fromEntries(SUMMON_ODDS.map((o) => [o.rarity, o.chance]));
+    assert.deepEqual(table, {
+      mythic: 0.4, legendary: 1.4, epic: 1.2, rare: 15, uncommon: 27, common: 55,
+    });
+  });
+
+  it('every rarity is a known one, ordered best-first', () => {
+    for (const o of SUMMON_ODDS) assert.ok(RARITY_ORDER.includes(o.rarity), `unknown rarity ${o.rarity}`);
+    const idx = SUMMON_ODDS.map((o) => RARITY_ORDER.indexOf(o.rarity));
+    assert.deepEqual(idx, [...idx].sort((a, b) => b - a), 'table should read best→worst');
+  });
+
+  it('exposes a coherent public config', () => {
+    const cfg = summonOddsConfig();
+    assert.equal(cfg.odds.length, SUMMON_ODDS.length);
+    assert.equal(cfg.pity.max, SUMMON_PITY_MAX);
+    assert.equal(cfg.pity.guarantees, 'legendary');
+    assert.deepEqual(cfg.pity.resetsOn, ['legendary']);
+  });
+
+  it('empirical distribution over 2,000,000 rolls tracks the config', () => {
+    // Deterministic PRNG (mulberry32) so the test never flakes.
+    let s = 0x9e3779b9 >>> 0;
+    const rng = () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const N = 2_000_000;
+    const counts = Object.fromEntries(RARITY_ORDER.map((r) => [r, 0]));
+    for (let i = 0; i < N; i += 1) counts[rollRarity(rng)] += 1;
+
+    for (const { rarity, chance } of SUMMON_ODDS) {
+      const observed = (counts[rarity] / N) * 100;
+      // Tolerance scales with rarity — rare events need a wider absolute band.
+      const tol = Math.max(0.06, chance * 0.05);
+      assert.ok(
+        Math.abs(observed - chance) <= tol,
+        `${rarity}: observed ${observed.toFixed(3)}% vs configured ${chance}% (tol ±${tol.toFixed(3)})`
+      );
+    }
+
+    // Every roll must land on a real rarity — nothing falls through.
+    const summed = RARITY_ORDER.reduce((a, r) => a + counts[r], 0);
+    assert.equal(summed, N);
+  });
+
+  it('a boundary roll of ~100 never escapes the table', () => {
+    assert.ok(RARITY_ORDER.includes(rollRarity(() => 0.9999999)));
+    assert.ok(RARITY_ORDER.includes(rollRarity(() => 0)));
+  });
+});

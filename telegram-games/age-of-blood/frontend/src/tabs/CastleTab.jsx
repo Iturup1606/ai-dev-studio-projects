@@ -14,6 +14,7 @@ import GameButton from '../components/GameButton';
 import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
+import SummonOddsTable from '../components/SummonOddsTable';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
@@ -1213,6 +1214,8 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                     </p>
                   )}
                 </div>
+
+                <SummonOddsTable />
 
                 <div className="altar-summon-row">
                   <AltarSummonButton count={1} resources={resources} onSummon={handleSummon} busy={busy} />
