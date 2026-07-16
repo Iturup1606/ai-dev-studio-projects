@@ -47,7 +47,11 @@ export default defineConfig({
         mode: 'production',
         globPatterns: PWA_PRECACHE,
         globIgnores: ['**/battle-*.js', '**/battle-*.css', '**/web3-*.js'],
-        navigateFallbackDenylist: [/^\/api/, /^\/health/],
+        // /admin is excluded so the service worker never serves a stale cached
+        // app-shell there — the admin route must always hit the network for the
+        // current index.html, or a returning player's old SW renders the game
+        // instead of the login screen.
+        navigateFallbackDenylist: [/^\/api/, /^\/health/, /^\/admin/],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/battle-.+\.(js|css)$/i,
