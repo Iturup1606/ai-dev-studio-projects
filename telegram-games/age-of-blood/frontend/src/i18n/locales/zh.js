@@ -60,7 +60,11 @@ export default {
     castle: '正在加载城堡，{name}…',
     warriorFallback: '战士',
     version: '更新 {version}',
+    // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: '启动后端：',
+    errConnect: '无法连接到游戏服务器，请几秒后重试。',
+    errRetrying: '正在检查连接…第 {n} 次，共 {total} 次',
+    errId: '客服代码：{id}',
     phrase1: '唤醒远古英雄…',
     phrase2: '在战争熔炉中锻造利剑…',
     phrase3: '集结埃拉多恩的军队…',

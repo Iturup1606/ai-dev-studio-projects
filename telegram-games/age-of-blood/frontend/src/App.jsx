@@ -183,6 +183,16 @@ import {
 
 const APP_VERSION = '1.1.9';
 
+// Initial /api/init is retried a few times before the player sees a failure: a
+// serverless cold start can take seconds and mobile links drop single requests.
+const LOAD_RETRY_MAX = 3;
+const LOAD_RETRY_DELAYS = [1200, 2500];
+
+/** Short, non-identifying code the player can quote to support. */
+function makeErrorId() {
+  return `E-${Date.now().toString(36).slice(-5).toUpperCase()}`;
+}
+
 function TabLoadingFallback() {
   const { t } = useI18n();
   return <div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>;
@@ -2509,6 +2519,9 @@ function GameApp() {
   });
   const [activeSquad, setActiveSquadRaw] = useState(() => loadSquadFromStorage(getUserId()));
   const clientUserId = useMemo(() => getUserId(), []);
+  const [retryState, setRetryState] = useState({ busy: false, attempt: 0 });
+  const [errorId, setErrorId] = useState('');
+  const loadOkRef = useRef(false);
   const teamSaveBusyRef = useRef(false);
   const initInFlightRef = useRef(null);
   const userRef = useRef(null);
@@ -2730,6 +2743,7 @@ function GameApp() {
       if (data.user?.id) setCanonicalUserId(data.user.id);
       setUser(data.user);
       setError('');
+      loadOkRef.current = true;
       // A purchase needs an on-chain lookup. /api/init deliberately does no RPC,
       // so kick the heavy recovery off in the BACKGROUND — the game stays fully
       // usable and the reward + notification appear on their own when found.
@@ -2784,6 +2798,7 @@ function GameApp() {
         || e?.code === 'GUEST_DEVICE_MISMATCH'
         || e?.code === 'GUEST_DEVICE_REQUIRED';
       if (!(guestRace && userRef.current)) reportError(e);
+      loadOkRef.current = false;
     }
     })();
     initInFlightRef.current = run;
@@ -2807,7 +2822,37 @@ function GameApp() {
     return () => setApiInitHandler(null);
   }, [loadUser]);
 
-  useEffect(() => { loadUser(); }, [loadUser]);
+  // A cold serverless start takes a few seconds and a mobile connection can drop
+  // a single request. Retry the initial load on its own before telling the player
+  // it failed. This NEVER creates a new profile — it re-runs /api/init for the
+  // same canonical userId (loadUser reports failure via loadOkRef, it doesn't throw).
+  const runLoadWithRetries = useCallback(async () => {
+    for (let attempt = 1; attempt <= LOAD_RETRY_MAX; attempt += 1) {
+      setRetryState({ busy: attempt > 1, attempt });
+      loadOkRef.current = false;
+      initInFlightRef.current = null; // let each attempt issue a fresh request
+      await loadUser();
+      if (loadOkRef.current) {
+        setRetryState({ busy: false, attempt: 0 });
+        setErrorId('');
+        return true;
+      }
+      if (attempt < LOAD_RETRY_MAX) {
+        await new Promise((r) => { setTimeout(r, LOAD_RETRY_DELAYS[attempt - 1] || 2000); });
+      }
+    }
+    setRetryState({ busy: false, attempt: 0 });
+    setErrorId(makeErrorId());
+    return false;
+  }, [loadUser]);
+
+  const retryLoad = useCallback(() => {
+    setError('');
+    setErrorId('');
+    runLoadWithRetries();
+  }, [runLoadWithRetries]);
+
+  useEffect(() => { runLoadWithRetries(); }, [runLoadWithRetries]);
 
   useEffect(() => {
     if (!onboardingEligible) {
@@ -3282,11 +3327,27 @@ function GameApp() {
           <p className="loading-screen__version">{t('loading.version', { version: APP_VERSION })}</p>
           {error && (
             <>
-              <p className="loading-screen__error">{typeof error === 'string' ? error : error?.message}</p>
-              <p className="loading-screen__hint">{t('loading.errHintPre')} <code>cd backend && node server.js</code></p>
-              <button type="button" className="btn btn-gold loading-screen__retry" onClick={() => { setError(''); loadUser(); }}>
-                {t('common.retry')}
-              </button>
+              {/* Production never sees the raw error or the dev hint: a player can do
+                  nothing with "cd backend && node server.js". Show one plain message,
+                  a retry, and an id they can quote to support. */}
+              <p className="loading-screen__error">
+                {import.meta.env.PROD
+                  ? t('loading.errConnect')
+                  : (typeof error === 'string' ? error : error?.message)}
+              </p>
+              {!import.meta.env.PROD && (
+                <p className="loading-screen__hint">{t('loading.errHintPre')} <code>cd backend && node server.js</code></p>
+              )}
+              {retryState.busy ? (
+                <p className="loading-screen__hint">
+                  {t('loading.errRetrying', { n: retryState.attempt, total: LOAD_RETRY_MAX })}
+                </p>
+              ) : (
+                <button type="button" className="btn btn-gold loading-screen__retry" onClick={retryLoad}>
+                  {t('common.retry')}
+                </button>
+              )}
+              {errorId && <p className="loading-screen__hint">{t('loading.errId', { id: errorId })}</p>}
             </>
           )}
           {!error && (

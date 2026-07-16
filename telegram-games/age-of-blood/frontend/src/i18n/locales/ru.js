@@ -60,7 +60,11 @@ export default {
     castle: 'Загружаем замок, {name}…',
     warriorFallback: 'воин',
     version: 'Обновление {version}',
+    // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: 'Запустите бэкенд:',
+    errConnect: 'Не удалось подключиться к игровому серверу. Повторите попытку через несколько секунд.',
+    errRetrying: 'Проверяем соединение… попытка {n} из {total}',
+    errId: 'Код для поддержки: {id}',
     phrase1: 'Пробуждаем древних героев…',
     phrase2: 'Куём мечи в горниле войны…',
     phrase3: 'Собираем армии Эрадона…',

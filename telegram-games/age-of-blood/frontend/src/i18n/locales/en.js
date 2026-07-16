@@ -60,7 +60,11 @@ export default {
     castle: 'Loading the castle, {name}…',
     warriorFallback: 'warrior',
     version: 'Update {version}',
+    // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: 'Start the backend:',
+    errConnect: 'Could not connect to the game server. Please try again in a few seconds.',
+    errRetrying: 'Checking connection… attempt {n} of {total}',
+    errId: 'Support code: {id}',
     phrase1: 'Awakening ancient heroes…',
     phrase2: 'Forging swords in the crucible of war…',
     phrase3: 'Gathering the armies of Eradon…',
