@@ -16,6 +16,8 @@ const { runAssetGuard } = require('./asset-guard');
 const storage = require('./storage');
 const { applyLordName, isPlaceholderLordName, displayLordName } = require('./lord-name');
 const { equipCosmetic, unlockedCosmetics } = require('./cosmetics');
+const { publicAchievements, claimAchievement, completedAchievementsCount } = require('./achievements');
+const { unlockedTitles, equipTitle, currentTitle } = require('./titles');
 const {
   CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
   calcEquipStatBonus, aggregateEquipSpecials,
@@ -2140,6 +2142,10 @@ function publicState(user, { lite = false } = {}) {
     equippedFrame: user.equippedFrame || 'frame_none',
     equippedCrown: user.equippedCrown || 'crown_none',
     unlockedCosmetics: unlockedCosmetics(user),
+    achievements: publicAchievements(user),
+    achievementsCompleted: completedAchievementsCount(user),
+    equippedTitle: currentTitle(user),
+    unlockedTitles: unlockedTitles(user),
     nickChanges: user.nickChanges || 0,
     founderBadge: !!user.founderBadge,
     battlePass: user.battlePass || {},
@@ -2628,6 +2634,38 @@ app.post('/api/profile/cosmetic', (req, res) => {
   const user = req.gameUser || users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   const result = equipCosmetic(user, slot, id);
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ user: publicState(user) });
+});
+
+// Забрать награду за достижение (все достигнутые, но не полученные тиры сразу).
+app.post('/api/achievements/claim', (req, res) => {
+  const { userId, id } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = claimAchievement(user, id);
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  const reward = result.reward || {};
+  if (reward.gold) {
+    ac.applyResourceChange(user, { gold: reward.gold }, {
+      actionType: 'achievement_reward',
+      requestId: ac.makeRequestId(),
+      meta: { achievement: id, tier: result.tier },
+    });
+  }
+  // Кристаллы — одноразовая награда за веху, начисляем напрямую (не фарм-источник).
+  if (reward.crystals) user.resources.crystals = (user.resources.crystals || 0) + reward.crystals;
+  saveDataToDisk();
+  res.json({ reward, user: publicState(user) });
+});
+
+// Выбрать титул (показывается под ником).
+app.post('/api/profile/title', (req, res) => {
+  const { userId, id } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = equipTitle(user, id);
   if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
   saveDataToDisk();
   res.json({ user: publicState(user) });

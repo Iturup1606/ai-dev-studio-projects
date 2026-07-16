@@ -100,6 +100,7 @@ const LazyExpertiseTab = lazy(() => import('./tabs/ExpertiseTab'));
 import ProgressGoalsPanel from './components/ProgressGoalsPanel';
 import TorchFlames from './components/TorchFlames';
 import { HelpButton, InfoTip, useInfo } from './components/InfoTooltip';
+import { useConfirm } from './components/ConfirmDialog';
 import GameButton, { useBodyScrollLock } from './components/GameButton';
 import BattleTeamPowerPanel from './components/BattleTeamPowerPanel';
 import LazyImg from './components/LazyImg';
@@ -183,7 +184,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -2609,6 +2610,7 @@ function GameApp() {
 
   const userId = user?.id ?? clientUserId;
   const { t, setLocale } = useI18n();
+  const confirm = useConfirm();
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -2622,9 +2624,17 @@ function GameApp() {
   const dailyQuests = user?.dailyQuests || [];
 
   const reportError = useCallback((e) => setError(normalizeAppError(e, tRef.current)), []);
+  // Куда вернуть по «назад» из Магазина/Рынка (их открывают из Замка) — запоминаем
+  // экран-источник, чтобы «назад» вело в него, а не всегда на главную.
+  const navReturnRef = useRef('home');
   const navigate = useCallback((key) => {
     trackGameEvent(userId, 'screen_open', { screen: key });
-    setActiveTab(key);
+    setActiveTab((prev) => {
+      if ((key === 'shop' || key === 'market') && prev !== 'shop' && prev !== 'market') {
+        navReturnRef.current = prev;
+      }
+      return key;
+    });
     setCastleSubView(null);
   }, [userId]);
   const navigateTo = useCallback((key, subView = null) => {
@@ -3209,6 +3219,7 @@ function GameApp() {
   }
 
   async function handleFuse(heroUid) {
+    if (!(await confirm({ title: t('confirm.fuseTitle'), message: t('confirm.fuseMsg'), confirmLabel: t('confirm.fuseOk') }))) return;
     try {
       const data = await api('/api/hero/fuse', { userId, heroUid });
       setUser(data.user);
@@ -3216,6 +3227,7 @@ function GameApp() {
   }
 
   async function handleDestroy(templateId, amount) {
+    if (!(await confirm({ title: t('confirm.destroyTitle'), message: t('confirm.destroyMsg', { n: amount }), confirmLabel: t('confirm.destroyOk') }))) return;
     try {
       const data = await api('/api/backpack/destroy', { userId, templateId, amount });
       setUser(data.user);
@@ -3223,6 +3235,7 @@ function GameApp() {
   }
 
   async function handleExpandBackpack() {
+    if (!(await confirm({ title: t('confirm.expandTitle'), message: t('confirm.expandMsg'), confirmLabel: t('confirm.expandOk') }))) return;
     try {
       const data = await api('/api/backpack/expand', { userId });
       setUser(data.user);
@@ -3581,6 +3594,7 @@ function GameApp() {
   }
 
   async function handleSellEquip(item) {
+    if (!(await confirm({ title: t('confirm.sellTitle'), message: t('confirm.sellMsg', { name: item?.name || '' }), confirmLabel: t('confirm.sellOk') }))) return;
     try {
       const data = await api('/api/equipment/sell', { userId, recipeId: item.id });
       setUser(data.user);
@@ -4144,12 +4158,17 @@ function GameApp() {
           </div>
         )}
         <TabTransition tabKey={activeTab}>
-          {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && (
-            <TabBackBar
-              onBack={() => navigate('home')}
-              label={t('common.backHome')}
-            />
-          )}
+          {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && (() => {
+            // Магазин/Рынок открываются из Замка → «назад» ведёт в источник (обычно Замок).
+            const shopLike = activeTab === 'shop' || activeTab === 'market';
+            const backTo = shopLike ? (navReturnRef.current || 'home') : 'home';
+            return (
+              <TabBackBar
+                onBack={() => navigate(backTo)}
+                label={backTo === 'castle' ? t('castle.backToCastle').replace(/^‹\s*/, '') : t('common.backHome')}
+              />
+            );
+          })()}
           {content}
         </TabTransition>
       </div>

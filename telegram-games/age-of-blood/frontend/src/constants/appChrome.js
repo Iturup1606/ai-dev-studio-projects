@@ -3,8 +3,8 @@ import { TAB_ICONS } from './tabIcons';
 import { uiAsset } from '../utils/imageAssets';
 
 export const RARITY_CRAFT = {
-  common: { label: 'Обычное', labelKey: 'gearRarity.common', color: '#9aa3ad' },
-  rare: { label: 'Редкое', labelKey: 'gearRarity.rare', color: '#5aa7e0' },
+  common: { label: 'Обычное', labelKey: 'gearRarity.common', color: '#8a939c' },
+  rare: { label: 'Редкое', labelKey: 'gearRarity.rare', color: '#b27cff' },
   epic: { label: 'Эпическое', labelKey: 'gearRarity.epic', color: '#f6cd5f' },
   legendary: { label: 'Легендарное', labelKey: 'gearRarity.legendary', color: '#c0392b' },
 };

@@ -9,6 +9,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { InfoProvider } from './components/InfoTooltip.jsx';
+import { ConfirmProvider } from './components/ConfirmDialog.jsx';
 import { I18nProvider, detectDefaultLocale } from './i18n';
 import { getTelegramProfile } from './platform';
 import '@fontsource-variable/manrope';
@@ -36,7 +37,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <ErrorBoundary>
       <I18nProvider initialLocale={detectDefaultLocale(tgProfile.language_code)}>
         <InfoProvider>
-          <App />
+          <ConfirmProvider>
+            <App />
+          </ConfirmProvider>
         </InfoProvider>
       </I18nProvider>
     </ErrorBoundary>

@@ -667,6 +667,43 @@ const PROFILE_REDESIGN_CSS = `
 .profile-crown--crown_silver { color: #dfe6ee; text-shadow: 0 0 6px rgba(223,230,238,0.85); }
 .profile-crown--crown_gold { color: #f6cd5f; text-shadow: 0 0 8px rgba(246,205,95,0.9); }
 
+/* Достижения / медали */
+.profile-achievements { display: flex; flex-direction: column; gap: 8px; }
+.profile-ach {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(200,212,232,0.14);
+  background: rgba(12,18,34,0.6);
+}
+.profile-ach--maxed { border-color: rgba(232,185,77,0.4); background: rgba(40,32,14,0.45); }
+.profile-ach__icon { font-size: 22px; flex-shrink: 0; }
+.profile-ach__body { flex: 1; min-width: 0; }
+.profile-ach__name { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text-primary, #e8edf7); }
+.profile-ach__tier { font-weight: 400; color: var(--text-muted, #9aa6bf); font-size: 11px; }
+.profile-ach__track { height: 6px; border-radius: 4px; background: rgba(8,12,24,0.7); overflow: hidden; }
+.profile-ach__fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #c98a2a, #f6cd5f); }
+.profile-ach__val { margin: 4px 0 0; font-size: 11px; color: var(--text-muted, #9aa6bf); }
+.profile-ach__claim {
+  flex-shrink: 0; background: linear-gradient(135deg, #f6cd5f, #e8a63a); color: #1a1226; font-weight: 700;
+}
+.profile-ach__check { flex-shrink: 0; color: #6fcf97; font-size: 18px; font-weight: 700; }
+.profile-ach__reward { flex-shrink: 0; font-size: 12px; color: var(--text-muted, #9aa6bf); }
+
+/* Титул под ником + пикер титулов */
+.profile-rok-title {
+  margin: 2px 0 0; text-align: center; font-size: 12px; font-weight: 600;
+  color: var(--gold, #e8b94d); letter-spacing: 0.5px; text-transform: uppercase;
+  text-shadow: 0 0 8px rgba(232,185,77,0.35);
+}
+.profile-titles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.profile-title-opt {
+  padding: 6px 12px; border-radius: 999px; font-size: 12px;
+  border: 1px solid rgba(200,212,232,0.18); background: rgba(10,16,30,0.6);
+  color: var(--text-primary, #e8edf7); cursor: pointer;
+}
+.profile-title-opt--active { border-color: var(--gold, #e8b94d); background: rgba(232,185,77,0.16); color: #f6cd5f; }
+.profile-title-opt--locked { opacity: 0.5; cursor: not-allowed; }
+
 /* Swatch previews — a framed mini-avatar so no option is an empty circle */
 .profile-cosmetic-opt__frame { position: relative; overflow: visible; }
 .profile-cosmetic-opt__frame-inner {
@@ -1041,6 +1078,9 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
 }
 
 // ── Косметика: рамки и короны (id совпадают с backend/cosmetics.js) ──
+// Титулы (id совпадают с backend/titles.js). Порядок = порядок в пикере.
+const PROFILE_TITLES = ['novice', 'warrior', 'bloodlord', 'abyss_warrior', 'executioner', 'darkbringer', 'legend'];
+
 const PROFILE_FRAMES = [
   { id: 'frame_none', unlockLevel: 0 },
   { id: 'frame_bronze', unlockLevel: 5 },
@@ -1161,6 +1201,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const [renameValue, setRenameValue] = useState('');
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameError, setRenameError] = useState('');
+  const achievements = user?.achievements || [];
+  const achievementsClaimable = achievements.filter((a) => a.claimable).length;
+  const [achievementBusy, setAchievementBusy] = useState(null);
+  const equippedTitle = user?.equippedTitle || 'novice';
+  const unlockedTitleSet = new Set(user?.unlockedTitles || ['novice']);
+  const [titleBusy, setTitleBusy] = useState(false);
   const resolvedAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
   // A player-uploaded avatar image takes precedence over the hero-portrait avatar.
   const uploadedAvatarImage = user?.avatarImage || null;
@@ -1247,6 +1293,26 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       setRenameError(e?.message || t('profile.rename.error'));
     }
     setRenameBusy(false);
+  }
+
+  async function handleClaimAchievement(id) {
+    if (achievementBusy) return;
+    setAchievementBusy(id);
+    try {
+      const data = await api('/api/achievements/claim', { userId, id });
+      onUserUpdate(data.user);
+    } catch { /* ошибка показана глобально */ }
+    setAchievementBusy(null);
+  }
+
+  async function handleEquipTitle(id) {
+    if (titleBusy || !unlockedTitleSet.has(id)) return;
+    setTitleBusy(true);
+    try {
+      const data = await api('/api/profile/title', { userId, id });
+      onUserUpdate(data.user);
+    } catch { /* ошибка показана глобально */ }
+    setTitleBusy(false);
   }
 
   async function handleEquipItem(item) {
@@ -1363,6 +1429,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           {lordNick || t('common.lord')}
           <button type="button" className="profile-rok-name-edit" onClick={() => { setRenameValue(lordNick || ''); setRenameError(''); setRenameOpen(true); }} aria-label={t('profile.rename.button')}>✎</button>
         </h2>
+        <p className="profile-rok-title">{t(`profile.titles.name.${equippedTitle}`)}</p>
         {(hasArenaCrown || hasFounderFrame) && (
           <div className="profile-cosmetic-bonuses">
             {hasArenaCrown && <span><img src="/images/ui/cosmetics/arena-crown.webp" alt="" /> +3% ATK</span>}
@@ -1487,6 +1554,25 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       )}
 
       <CollapsibleSection icon="🎨" title={t('profile.cosmetics.title')}>
+        <p className="profile-cosmetics__group-label">{t('profile.titles.label')}</p>
+        <div className="profile-titles">
+          {PROFILE_TITLES.map((id) => {
+            const unlocked = unlockedTitleSet.has(id);
+            const active = equippedTitle === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`profile-title-opt ${active ? 'profile-title-opt--active' : ''} ${!unlocked ? 'profile-title-opt--locked' : ''}`}
+                disabled={!unlocked || titleBusy}
+                onClick={() => handleEquipTitle(id)}
+              >
+                {t(`profile.titles.name.${id}`)}
+                {!unlocked && ' 🔒'}
+              </button>
+            );
+          })}
+        </div>
         <p className="profile-cosmetics__hint">{t('profile.cosmetics.hint')}</p>
 
         {/* Live preview of the DRAFT selection — nothing is saved until Apply. */}
@@ -1747,6 +1833,39 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           <LazyWeb3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} />
         </Suspense>
       </ProfileSubtreeBoundary>
+
+      {achievements.length > 0 && (
+        <CollapsibleSection icon="🏅" title={t('profile.achievements.title')} badge={achievementsClaimable > 0 ? achievementsClaimable : null}>
+          <div className="profile-achievements">
+            {achievements.map((a) => (
+              <div key={a.id} className={`profile-ach${a.maxed ? ' profile-ach--maxed' : ''}`}>
+                <span className="profile-ach__icon">{a.icon}</span>
+                <div className="profile-ach__body">
+                  <p className="profile-ach__name">
+                    {t(`profile.achievements.name.${a.id}`)}
+                    {!a.maxed && <span className="profile-ach__tier"> · {t('profile.achievements.tier', { n: a.tier })}</span>}
+                  </p>
+                  <div className="profile-ach__track">
+                    <div className="profile-ach__fill" style={{ width: `${a.maxed ? 100 : Math.min(100, Math.round((a.value / a.target) * 100))}%` }} />
+                  </div>
+                  <p className="profile-ach__val">{a.maxed ? t('profile.achievements.done') : `${fmt(a.value)} / ${fmt(a.target)}`}</p>
+                </div>
+                {a.claimable ? (
+                  <button type="button" className="btn-tiny profile-ach__claim" disabled={achievementBusy === a.id} onClick={() => handleClaimAchievement(a.id)}>
+                    {achievementBusy === a.id ? '…' : t('profile.achievements.claim')}
+                  </button>
+                ) : a.maxed ? (
+                  <span className="profile-ach__check">✓</span>
+                ) : (
+                  <span className="profile-ach__reward">
+                    {a.reward?.crystals ? `💎${a.reward.crystals}` : a.reward?.gold ? `🪙${fmt(a.reward.gold)}` : ''}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </CollapsibleSection>
+      )}
 
       <CollapsibleSection id="profile-rank-chests" icon="🎁" title={t('profile.menu.chests')}>
         <ProfileSubtreeBoundary>
