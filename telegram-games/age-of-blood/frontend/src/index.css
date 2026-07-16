@@ -10634,3 +10634,16 @@ html, body, #root {
   opacity: 0.85;
   line-height: 1.5;
 }
+
+/* Tower level gate (Lord level 2) */
+.tower-locked-gate {
+  margin: 24px auto;
+  max-width: 420px;
+  padding: 28px 22px;
+  text-align: center;
+  border: 1px solid rgba(150, 120, 210, 0.3);
+  border-radius: 14px;
+  background: rgba(22, 16, 32, 0.6);
+}
+.tower-locked-gate__icon { font-size: 2.4rem; display: block; margin-bottom: 10px; }
+.tower-locked-gate__text { margin: 0; font-size: 1rem; color: #d8ccf0; line-height: 1.5; }

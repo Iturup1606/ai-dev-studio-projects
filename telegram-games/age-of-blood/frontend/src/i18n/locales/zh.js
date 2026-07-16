@@ -471,6 +471,8 @@ export default {
     },
     tower: {
       title: '爬塔',
+      lordLocked: '高塔将在领主 {level} 级时开启',
+      lordLockedShort: '领主 {level} 级',
       record: '记录：第{n}层',
       next: '下一层：{n}',
       bossParen: '（👹 首领！）',

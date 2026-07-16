@@ -321,8 +321,9 @@ export function MonstersFloorList({ pveTier, selectedFloor, onSelectFloor, rende
   );
 }
 
-export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTier = 0, compact = false }) {
+export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTier = 0, lordLevel = 1, compact = false }) {
   const { t } = useI18n();
+  const towerLordLocked = (lordLevel || 1) < 2;
   return (
     <div className={`battle-mode-tabs battle-mode-tabs--scroll${compact ? ' battle-mode-tabs--compact' : ''}`}>
       <button type="button" className={`battle-mode-tab ${battleMode === 'monsters' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('monsters')}>
@@ -341,7 +342,11 @@ export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTi
       <button type="button" className={`battle-mode-tab ${battleMode === 'tower' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('tower')}>
         <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.tower} alt="" /></span>
         <span className="battle-mode-tab__label">{t('battle.mode.tower')}</span>
-        {!compact && <span className="battle-mode-tab__sub">{t('battle.mode.floorShort', { n: towerFloor + 1 })}</span>}
+        {!compact && (
+          <span className="battle-mode-tab__sub">
+            {towerLordLocked ? `🔒 ${t('battle.tower.lordLockedShort', { level: 2 })}` : t('battle.mode.floorShort', { n: towerFloor + 1 })}
+          </span>
+        )}
       </button>
     </div>
   );
@@ -359,6 +364,7 @@ export default function BattleTab({
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
   battleMode, onBattleModeChange,
+  lordLevel = 1,
   fightBusy = false,
 }) {
   const { t } = useI18n();
@@ -473,6 +479,7 @@ export default function BattleTab({
         heroes={heroes}
         userId={userId}
         towerFloor={towerFloor}
+        lordLevel={lordLevel}
         pveTier={pveTier}
         battleTeam={battleTeam}
         onFight={onTowerFight}
@@ -842,10 +849,13 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
 //  БАШНЯ — бесконечные этажи ПвЕ, отдельно от карты мира
 // ============================================================
 
+const TOWER_MIN_LORD_LEVEL = 2;
+
 export function TowerTab({
   heroes,
   userId,
   towerFloor,
+  lordLevel = 1,
   pveTier = 0,
   battleTeam,
   onFight,
@@ -924,10 +934,27 @@ export function TowerTab({
     }
   }
 
+  // The Tower unlocks at Lord level 2 — the backend enforces it; here we just
+  // explain why instead of showing a battle screen with a dead fight button.
+  if ((lordLevel || 1) < TOWER_MIN_LORD_LEVEL) {
+    return (
+      <div className="tab-content">
+        {onBattleModeChange && (
+          <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} compact />
+        )}
+        <TabTitleRow titleImg={TAB_ICONS.tower} title={t('battle.tower.title')} helpId="tabs.tower" />
+        <div className="tower-locked-gate">
+          <span className="tower-locked-gate__icon">🔒</span>
+          <p className="tower-locked-gate__text">{t('battle.tower.lordLocked', { level: TOWER_MIN_LORD_LEVEL })}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="tab-content">
       {!towerResult && onBattleModeChange && (
-        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} compact />
+        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} compact />
       )}
       <TabTitleRow titleImg={TAB_ICONS.tower} title={t('battle.tower.title')} helpId="tabs.tower" />
 

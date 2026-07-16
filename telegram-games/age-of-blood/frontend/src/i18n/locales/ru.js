@@ -475,6 +475,8 @@ export default {
     },
     tower: {
       title: 'Башня',
+      lordLocked: 'Башня откроется на {level} уровне Лорда',
+      lordLockedShort: 'С {level} ур. Лорда',
       record: 'Рекорд: этаж {n}',
       next: 'Следующий: {n}',
       bossParen: ' (👹 Босс!)',

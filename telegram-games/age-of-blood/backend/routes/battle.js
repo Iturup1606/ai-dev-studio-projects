@@ -67,6 +67,15 @@ function registerBattleRoutes(app, deps) {
   const WAVES_MAX = 10;
   const WAVES_SCALE_PER_WAVE = 0.15;
   const TOWER_BOSS_EVERY = 10;
+  // The Tower unlocks at Lord level 2. Checked against the server-side profile
+  // (never a client-sent level), so a spoofed body cannot open it early.
+  const TOWER_MIN_LORD_LEVEL = 2;
+  const towerLocked = (user) => (user.lordLevel || 1) < TOWER_MIN_LORD_LEVEL;
+  const towerLockPayload = {
+    error: 'Башня откроется на 2 уровне Лорда',
+    code: 'TOWER_LOCKED_LORD_LEVEL',
+    minLordLevel: TOWER_MIN_LORD_LEVEL,
+  };
 
   // Оборачивает async-хендлер боя: любая необработанная ошибка (KV/хранилище)
   // превращается в 503, а не в 500/падение процесса.
@@ -94,7 +103,14 @@ function registerBattleRoutes(app, deps) {
   app.get('/api/tower/status/:userId', (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
-    res.json({ towerFloor: user.towerFloor || 0, bossEvery: TOWER_BOSS_EVERY });
+    res.json({
+      towerFloor: user.towerFloor || 0,
+      bossEvery: TOWER_BOSS_EVERY,
+      // The client gates the UI on these — it never guesses the rule itself.
+      unlocked: !towerLocked(user),
+      minLordLevel: TOWER_MIN_LORD_LEVEL,
+      lordLevel: user.lordLevel || 1,
+    });
   });
 
   app.get('/api/battle/combat-report/:userId', (req, res) => {
@@ -166,6 +182,7 @@ function registerBattleRoutes(app, deps) {
       if (!selection.ok) return res.status(400).json(selection);
       ctx = selection.value;
     } else if (mode === 'tower') {
+      if (towerLocked(user)) return res.status(403).json(towerLockPayload);
       const parsedFloor = strictInteger(floor);
       const towerFloor = user.towerFloor || 0;
       if (parsedFloor == null || parsedFloor !== towerFloor + 1) {
@@ -525,6 +542,8 @@ function registerBattleRoutes(app, deps) {
     const { userId, floor, focusTargetName, battleId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
+
+    if (towerLocked(user)) return res.status(403).json(towerLockPayload);
 
     const lock = ac.assertActionAllowed(user, 'battles');
     if (!lock.ok) return res.status(403).json(lock);

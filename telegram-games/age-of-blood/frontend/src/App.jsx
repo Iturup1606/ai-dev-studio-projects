@@ -3833,6 +3833,7 @@ function GameApp() {
         mapBattleMeta={mapBattleMeta}
         onResetMapBattle={resetMapBattle}
         towerFloor={user.towerFloor || 0}
+        lordLevel={lord.level}
         onTowerFight={handleTowerFight}
         towerResult={towerResult}
         onResetTowerResult={resetTowerResult}

@@ -471,6 +471,8 @@ export default {
     },
     tower: {
       title: 'Tower',
+      lordLocked: 'The Tower unlocks at Lord level {level}',
+      lordLockedShort: 'Lord Lv {level}',
       record: 'Record: floor {n}',
       next: 'Next: {n}',
       bossParen: ' (👹 Boss!)',
