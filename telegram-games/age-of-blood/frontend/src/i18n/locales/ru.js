@@ -246,6 +246,10 @@ export default {
     cosmetics: {
       title: 'Внешний вид',
       hint: 'Выбери рамку и корону для профиля.',
+      apply: 'Применить',
+      applying: 'Применяем…',
+      cancel: 'Отмена',
+      worn: 'Надето',
       frames: 'Рамки',
       crowns: 'Короны',
       unlockShop: 'В магазине',

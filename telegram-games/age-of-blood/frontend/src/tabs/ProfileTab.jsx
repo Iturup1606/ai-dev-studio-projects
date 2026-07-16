@@ -667,6 +667,43 @@ const PROFILE_REDESIGN_CSS = `
 .profile-crown--crown_silver { color: #dfe6ee; text-shadow: 0 0 6px rgba(223,230,238,0.85); }
 .profile-crown--crown_gold { color: #f6cd5f; text-shadow: 0 0 8px rgba(246,205,95,0.9); }
 
+/* Swatch previews — a framed mini-avatar so no option is an empty circle */
+.profile-cosmetic-opt__frame { position: relative; overflow: visible; }
+.profile-cosmetic-opt__frame-inner {
+  position: absolute; inset: 3px; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 32%, #33405f, #10152400);
+}
+.profile-cosmetic-opt__frame-inner img { width: 100%; height: 100%; object-fit: cover; }
+.profile-cosmetic-opt__frame-ph { font-size: 20px; opacity: 0.7; }
+.profile-cosmetic-opt__frame-art {
+  position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px);
+  object-fit: contain; pointer-events: none; z-index: 3;
+}
+.profile-cosmetic-opt__crown--none { color: var(--text-muted, #8a94ab); opacity: 0.7; }
+.profile-cosmetic-opt__worn {
+  font-size: 9px; color: var(--gold, #e8b94d); font-weight: 700; text-align: center;
+}
+
+/* Draft preview + apply/cancel */
+.profile-cosmetics__preview {
+  display: flex; align-items: center; gap: 18px;
+  padding: 14px; margin-bottom: 14px;
+  border: 1px solid rgba(160,130,220,0.22); border-radius: 14px;
+  background: rgba(20,15,30,0.5);
+}
+.profile-cosmetics__preview-avatar { position: relative; width: 96px; height: 96px; flex: 0 0 auto; }
+.profile-cosmetics__preview-actions { display: flex; flex-direction: column; gap: 8px; }
+.profile-cosmetics__apply {
+  padding: 10px 20px; border: 0; border-radius: 9px; cursor: pointer;
+  background: var(--gold, #e8b94d); color: #201400; font-weight: 700; font-size: 0.9rem;
+}
+.profile-cosmetics__apply:disabled { opacity: 0.4; cursor: default; }
+.profile-cosmetics__cancel {
+  padding: 8px 20px; border: 1px solid rgba(200,180,240,0.25); border-radius: 9px;
+  background: transparent; color: #c9bce6; font-size: 0.85rem; cursor: pointer;
+}
+
 /* Живой фон профиля — туман, огонь, пепел, свет по краям */
 .profile-tab { position: relative; }
 .profile-tab > *:not(.profile-ambient) { position: relative; z-index: 1; }
@@ -1041,6 +1078,42 @@ function frameOverlayNode(frameId) {
   return <img className="profile-cosmetic-frame" src={src} alt="" aria-hidden />;
 }
 
+/**
+ * Picker swatch for a frame — never an empty circle. Art-backed frames show the
+ * real webp; the metal/none frames render a styled ring around a mini avatar so
+ * each one is visually distinct and reads as what it applies.
+ */
+function FrameSwatch({ id, avatarSrc }) {
+  const art = FRAME_ART[id];
+  return (
+    <span className={`profile-cosmetic-opt__frame profile-rok-avatar-frame--${id}`}>
+      <span className="profile-cosmetic-opt__frame-inner">
+        {avatarSrc
+          ? <img src={avatarSrc} alt="" onError={(e) => { e.target.style.visibility = 'hidden'; }} />
+          : <span className="profile-cosmetic-opt__frame-ph">👤</span>}
+      </span>
+      {art && <img className="profile-cosmetic-opt__frame-art" src={art} alt="" aria-hidden />}
+    </span>
+  );
+}
+
+/** Picker swatch for a crown — styled metal crown, real webp, or a clear "none". */
+function CrownSwatch({ id }) {
+  if (id === 'crown_none') return <span className="profile-cosmetic-opt__crown profile-cosmetic-opt__crown--none" aria-hidden>⊘</span>;
+  if (id === 'arena_crown') {
+    return (
+      <span className="profile-cosmetic-opt__crown">
+        <img src="/images/ui/cosmetics/arena-crown.webp" alt="" />
+      </span>
+    );
+  }
+  return (
+    <span className="profile-cosmetic-opt__crown">
+      <span className={`profile-crown-glyph profile-crown--${id}`}>♛</span>
+    </span>
+  );
+}
+
 function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, children }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -1075,6 +1148,13 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const unlockedFrames = new Set(user?.unlockedCosmetics?.frames || ['frame_none']);
   const unlockedCrowns = new Set(user?.unlockedCosmetics?.crowns || ['crown_none']);
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
+  // Draft selection — the picker previews on the avatar but nothing is saved
+  // until "Apply". Draft resyncs whenever the equipped cosmetics change.
+  const [draftFrame, setDraftFrame] = useState(equippedFrame);
+  const [draftCrown, setDraftCrown] = useState(equippedCrown);
+  useEffect(() => { setDraftFrame(equippedFrame); }, [equippedFrame]);
+  useEffect(() => { setDraftCrown(equippedCrown); }, [equippedCrown]);
+  const cosmeticDirty = draftFrame !== equippedFrame || draftCrown !== equippedCrown;
   const nickChanges = user?.nickChanges || 0;
   const renameCost = nickChanges === 0 ? 0 : 500;
   const [renameOpen, setRenameOpen] = useState(false);
@@ -1130,16 +1210,26 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     setAvatarBusy(false);
   }
 
-  async function handleEquipCosmetic(slot, id) {
-    if (cosmeticBusy) return;
-    const unlocked = slot === 'frame' ? unlockedFrames : unlockedCrowns;
-    if (!unlocked.has(id)) return;
+  // Applies the draft — one call per changed slot, persisted to KV server-side.
+  async function applyCosmetics() {
+    if (cosmeticBusy || !cosmeticDirty) return;
     setCosmeticBusy(true);
     try {
-      const data = await api('/api/profile/cosmetic', { userId, slot, id });
-      onUserUpdate(data.user);
+      let latest = null;
+      if (draftFrame !== equippedFrame && unlockedFrames.has(draftFrame)) {
+        latest = await api('/api/profile/cosmetic', { userId, slot: 'frame', id: draftFrame });
+      }
+      if (draftCrown !== equippedCrown && unlockedCrowns.has(draftCrown)) {
+        latest = await api('/api/profile/cosmetic', { userId, slot: 'crown', id: draftCrown });
+      }
+      if (latest?.user) onUserUpdate(latest.user);
     } catch { /* ошибка показана глобальным баннером */ }
     setCosmeticBusy(false);
+  }
+
+  function resetCosmeticDraft() {
+    setDraftFrame(equippedFrame);
+    setDraftCrown(equippedCrown);
   }
 
   async function handleRename() {
@@ -1398,11 +1488,35 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
 
       <CollapsibleSection icon="🎨" title={t('profile.cosmetics.title')}>
         <p className="profile-cosmetics__hint">{t('profile.cosmetics.hint')}</p>
+
+        {/* Live preview of the DRAFT selection — nothing is saved until Apply. */}
+        <div className="profile-cosmetics__preview">
+          <div className={`profile-rok-avatar-frame profile-rok-avatar-frame--${draftFrame} profile-cosmetics__preview-avatar`}>
+            {crownNode(draftCrown)}
+            <div className="profile-rok-avatar-inner">
+              <img className="profile-rok-avatar-img hero-bust-crop" src={profileAvatarSrc} alt=""
+                onError={(e) => { e.target.style.display = 'none'; }} />
+            </div>
+            {frameOverlayNode(draftFrame)}
+          </div>
+          <div className="profile-cosmetics__preview-actions">
+            <button type="button" className="profile-cosmetics__apply" disabled={!cosmeticDirty || cosmeticBusy} onClick={applyCosmetics}>
+              {cosmeticBusy ? t('profile.cosmetics.applying') : t('profile.cosmetics.apply')}
+            </button>
+            {cosmeticDirty && (
+              <button type="button" className="profile-cosmetics__cancel" disabled={cosmeticBusy} onClick={resetCosmeticDraft}>
+                {t('profile.cosmetics.cancel')}
+              </button>
+            )}
+          </div>
+        </div>
+
         <p className="profile-cosmetics__group-label">{t('profile.cosmetics.frames')}</p>
         <div className="profile-cosmetics__grid">
           {PROFILE_FRAMES.map((f) => {
             const locked = !unlockedFrames.has(f.id);
-            const active = equippedFrame === f.id;
+            const active = draftFrame === f.id;
+            const equipped = equippedFrame === f.id;
             const lockText = f.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: f.unlockLevel });
             return (
               <button
@@ -1410,10 +1524,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
                 type="button"
                 className={`profile-cosmetic-opt ${active ? 'profile-cosmetic-opt--active' : ''} ${locked ? 'profile-cosmetic-opt--locked' : ''}`}
                 disabled={locked || cosmeticBusy}
-                onClick={() => handleEquipCosmetic('frame', f.id)}
+                onClick={() => setDraftFrame(f.id)}
               >
-                <span className={`profile-cosmetic-opt__frame profile-rok-avatar-frame--${f.id}`} />
+                <FrameSwatch id={f.id} avatarSrc={profileAvatarSrc} />
                 <span className="profile-cosmetic-opt__label">{t(`profile.cosmetics.name.${f.id}`)}</span>
+                {equipped && <span className="profile-cosmetic-opt__worn">{t('profile.cosmetics.worn')}</span>}
                 {locked && <span className="profile-cosmetic-opt__lock">🔒 {lockText}</span>}
               </button>
             );
@@ -1423,7 +1538,8 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <div className="profile-cosmetics__grid">
           {PROFILE_CROWNS.map((c) => {
             const locked = !unlockedCrowns.has(c.id);
-            const active = equippedCrown === c.id;
+            const active = draftCrown === c.id;
+            const equipped = equippedCrown === c.id;
             const lockText = c.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: c.unlockLevel });
             return (
               <button
@@ -1431,14 +1547,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
                 type="button"
                 className={`profile-cosmetic-opt ${active ? 'profile-cosmetic-opt--active' : ''} ${locked ? 'profile-cosmetic-opt--locked' : ''}`}
                 disabled={locked || cosmeticBusy}
-                onClick={() => handleEquipCosmetic('crown', c.id)}
+                onClick={() => setDraftCrown(c.id)}
               >
-                <span className="profile-cosmetic-opt__crown">
-                  {c.id === 'crown_none' ? '—'
-                    : c.id === 'arena_crown' ? <img src="/images/ui/cosmetics/arena-crown.webp" alt="" />
-                    : <span className={`profile-crown-glyph profile-crown--${c.id}`}>♛</span>}
-                </span>
+                <CrownSwatch id={c.id} />
                 <span className="profile-cosmetic-opt__label">{t(`profile.cosmetics.name.${c.id}`)}</span>
+                {equipped && <span className="profile-cosmetic-opt__worn">{t('profile.cosmetics.worn')}</span>}
                 {locked && <span className="profile-cosmetic-opt__lock">🔒 {lockText}</span>}
               </button>
             );

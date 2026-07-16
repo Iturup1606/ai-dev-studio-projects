@@ -241,6 +241,10 @@ export default {
     },
     cosmetics: {
       title: 'Appearance',
+      apply: 'Apply',
+      applying: 'Applying…',
+      cancel: 'Cancel',
+      worn: 'Equipped',
       hint: 'Pick a frame and a crown for your profile.',
       frames: 'Frames',
       crowns: 'Crowns',

@@ -241,6 +241,10 @@ export default {
     },
     cosmetics: {
       title: '外观',
+      apply: '应用',
+      applying: '应用中…',
+      cancel: '取消',
+      worn: '已装备',
       hint: '为你的档案选择头像框和皇冠。',
       frames: '头像框',
       crowns: '皇冠',
