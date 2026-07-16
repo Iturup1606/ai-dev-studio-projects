@@ -8,7 +8,7 @@ import { execSync } from 'child_process';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUB = path.join(ROOT, 'frontend/public/images');
 
-const DIRS = ['battle-fx', 'monsters/stance', 'monsters/battle-stance', 'monsters'];
+const DIRS = ['battle-fx', 'monsters/battle-stance', 'monsters'];
 
 function hasCwebp() {
   try {

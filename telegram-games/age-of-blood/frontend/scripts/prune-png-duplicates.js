@@ -26,7 +26,6 @@ const PRUNE_DIRS = [
   'heroes',
   'heroes/battle-stance',
   'heroes/thumbs',
-  'monsters/stance',
   'monsters/battle-stance',
   'monsters',
   'skills',

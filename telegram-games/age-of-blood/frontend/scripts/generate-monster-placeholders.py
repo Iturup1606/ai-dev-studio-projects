@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'public/images/monsters/stance'
+OUT = ROOT / 'public/images/monsters/battle-stance'
 BOSS_SRC = ROOT / 'src/assets/monsters/battle-stance'
 BOSS_OUT = ROOT / 'public/images/monsters/battle-stance'
 

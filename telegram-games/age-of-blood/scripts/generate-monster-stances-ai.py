@@ -3,7 +3,7 @@
 Generate photorealistic PvE monster battle stances (transparent PNG, 1024px baseline).
 
 Outputs:
-  frontend/public/images/monsters/stance/{id}.png
+  frontend/public/images/monsters/battle-stance/{id}.png
   frontend/public/images/monsters/battle-stance/{boss_id}.png
 
 Providers (pick one):
