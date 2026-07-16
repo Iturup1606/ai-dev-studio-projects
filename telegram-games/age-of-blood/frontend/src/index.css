@@ -2675,7 +2675,7 @@ html, body, #root {
 }
 .hero-detail-banner.hero-detail-legendary { border-color: #c0392b; box-shadow: 0 0 18px rgba(192,57,43,0.5); }
 .hero-detail-banner.hero-detail-epic      { border-color: #b27cff; }
-.hero-detail-banner.hero-detail-rare      { border-color: #5aa7e0; }
+.hero-detail-banner.hero-detail-rare      { border-color: #b27cff; }
 
 .hero-detail-portrait {
   width: 110px;
@@ -3905,7 +3905,7 @@ html, body, #root {
 .cdx-rarity-purple,
 .cdx-rarity-epic    { background: rgba(178,124,255,0.15); color: #d0a0ff; border-color: #b27cff; }
 .cdx-rarity-blue,
-.cdx-rarity-rare    { background: rgba(90,167,224,0.15); color: #90c8f0; border-color: #5aa7e0; }
+.cdx-rarity-rare    { background: rgba(178,124,255,0.15); color: #c9a5ff; border-color: #b27cff; }
 
 /* 4 слота скиллов */
 .codex-skill-icons {
@@ -4755,7 +4755,7 @@ html, body, #root {
 .profile-slot-filled  { background: linear-gradient(180deg, #1e1509, #120c07); }
 .profile-slot-legendary { border-color:#c0392b; box-shadow:0 0 8px rgba(192,57,43,0.4); }
 .profile-slot-epic      { border-color:#b27cff; box-shadow:0 0 8px rgba(178,124,255,0.35); }
-.profile-slot-rare      { border-color:#5aa7e0; }
+.profile-slot-rare      { border-color:#b27cff; }
 .profile-slot-common    { border-color:var(--border-gold); }
 .profile-slot-icon { font-size:22px; }
 .profile-slot-name { margin:0; font-size:9.5px; font-weight:700; color:var(--text-main); line-height:1.2; }
@@ -4938,7 +4938,7 @@ html, body, #root {
 }
 .forge-card-legendary { border-color:#c0392b; }
 .forge-card-epic      { border-color:#f6cd5f; }
-.forge-card-rare      { border-color:#5aa7e0; }
+.forge-card-rare      { border-color:#b27cff; }
 .forge-card-common    { border-color:var(--border-gold); }
 
 .forge-card-left { display:flex; gap:10px; align-items:flex-start; flex:1; min-width:0; }
@@ -7209,8 +7209,8 @@ html, body, #root {
 
 .profile-rok-avatar-frame {
   position: relative;
-  width: 108px;
-  height: 108px;
+  width: 118px;
+  height: 118px;
   background: url('/images/ui/profile-avatar-frame.webp') center / contain no-repeat;
   display: flex;
   align-items: center;
@@ -7281,8 +7281,8 @@ html, body, #root {
 }
 
 .profile-rok-avatar-inner {
-  width: 72px;
-  height: 72px;
+  width: 80px;
+  height: 80px;
   border-radius: 50%;
   overflow: hidden;
   background:
@@ -10572,12 +10572,18 @@ html, body, #root {
 
 .profile-avatar-picker { margin: 16px 0; }
 .profile-avatar-picker__hint { margin: 0 0 10px; font-size: 11px; color: var(--text-dim); }
-.profile-avatar-picker__grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-avatar-picker__grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .profile-avatar-picker__slot {
-  width: 52px; height: 52px; padding: 0; border-radius: 12px;
-  border: 2px solid rgba(154, 168, 196, 0.25); background: rgba(8, 12, 24, 0.65); overflow: hidden; cursor: pointer;
+  width: 64px; height: 64px; padding: 0; border-radius: 50%;
+  border: 2px solid rgba(154, 168, 196, 0.28);
+  background: radial-gradient(circle at 35% 28%, #3a2412 0%, #120c07 72%);
+  overflow: hidden; cursor: pointer;
 }
-.profile-avatar-picker__slot img, .profile-avatar-picker__slot .nav-btn__icon-img { width: 100%; height: 100%; }
+.profile-avatar-picker__slot img, .profile-avatar-picker__slot .nav-btn__icon-img {
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center top;
+  transform: scale(1.14); transform-origin: center top;
+}
 .profile-avatar-picker__slot--active { border-color: var(--gold-bright); box-shadow: 0 0 12px rgba(246, 205, 95, 0.35); }
 .profile-rok-res__icon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
 .profile-tab, .chest-tab, .castle-tab-new, .codex-wrap, .cds-wrap, .guild-boss-wrap { padding-bottom: var(--content-pad-bottom); }
@@ -10647,3 +10653,56 @@ html, body, #root {
 }
 .tower-locked-gate__icon { font-size: 2.4rem; display: block; margin-bottom: 10px; }
 .tower-locked-gate__text { margin: 0; font-size: 1rem; color: #d8ccf0; line-height: 1.5; }
+
+/* Confirmation dialog for irreversible actions (sell/destroy/expand/fuse) */
+.confirm-sheet {
+  max-width: 340px;
+  width: 90%;
+  padding: 20px;
+  text-align: center;
+}
+.confirm-sheet__title { margin: 0 0 8px; font-size: 17px; color: var(--gold, #e8b94d); }
+.confirm-sheet__msg { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(--text-primary, #e8edf7); }
+.confirm-sheet__actions { display: flex; gap: 10px; }
+.confirm-sheet__actions .btn { flex: 1; }
+.confirm-sheet__ok--danger {
+  background: #7a1f1f;
+  color: #ffdada;
+  border: 1px solid #c0392b;
+}
+.confirm-sheet__ok--danger:hover { background: #9c2828; }
+
+/* Heroes tab — squad strip, search/sort, upgrade badge */
+.heroes-squad-strip {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(232,185,77,0.25);
+  background: rgba(20,26,44,0.6);
+}
+.heroes-squad-strip__label { font-size: 12px; font-weight: 700; color: var(--gold, #e8b94d); white-space: nowrap; }
+.heroes-squad-strip__slots { display: flex; gap: 8px; }
+.heroes-squad-slot {
+  position: relative; width: 44px; height: 44px; border-radius: 10px; overflow: hidden;
+  border: 1px solid rgba(232,185,77,0.5); background: rgba(10,16,30,0.7); padding: 0; cursor: pointer;
+}
+.heroes-squad-slot img { width: 100%; height: 100%; object-fit: cover; }
+.heroes-squad-slot__lvl {
+  position: absolute; bottom: 0; right: 0; font-size: 9px; font-weight: 700;
+  color: #fff; background: rgba(0,0,0,0.7); padding: 0 3px; border-top-left-radius: 5px;
+}
+.heroes-search-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.heroes-search-input {
+  flex: 1; min-width: 0; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid rgba(200,212,232,0.2); background: rgba(8,12,24,0.6); color: #fff; font-size: 13px;
+}
+.heroes-sort-select {
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(200,212,232,0.2); background: rgba(8,12,24,0.6); color: #fff; font-size: 12px;
+}
+.heroes-upgrade-badge {
+  position: absolute; top: 4px; left: 4px; z-index: 3;
+  font-size: 11px; font-weight: 700; color: #1a1226;
+  background: linear-gradient(135deg, #6fcf97, #4bb377); border-radius: 6px; padding: 1px 5px;
+  box-shadow: 0 0 6px rgba(111,207,151,0.6);
+}

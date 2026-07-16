@@ -35,8 +35,8 @@ export const EQUIP_SELL_GOLD = {
 };
 
 export const EQUIP_RARITY_META = {
-  common: { label: 'Обычное', labelKey: 'gearRarity.common', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
-  rare: { label: 'Редкое', labelKey: 'gearRarity.rare', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
+  common: { label: 'Обычное', labelKey: 'gearRarity.common', color: '#8a939c', glow: 'rgba(138,147,156,0.35)' },
+  rare: { label: 'Редкое', labelKey: 'gearRarity.rare', color: '#b27cff', glow: 'rgba(178,124,255,0.45)' },
   epic: { label: 'Эпическое', labelKey: 'gearRarity.epic', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
   legendary: { label: 'Легендарное', labelKey: 'gearRarity.legendary', color: '#c0392b', glow: 'rgba(192,57,43,0.5)' },
 };
@@ -63,8 +63,8 @@ export const CHEST_META = {
 export const BOSS_CHEST_IDS = ['boss_common_chest', 'boss_rare_chest', 'boss_epic_chest'];
 
 export const MATERIAL_RARITY_META = {
-  common: { label: 'Обычный', labelKey: 'matRarity.common', color: '#9aa3ad', glow: 'rgba(154,163,173,0.35)' },
-  rare: { label: 'Редкий', labelKey: 'matRarity.rare', color: '#5aa7e0', glow: 'rgba(90,167,224,0.4)' },
+  common: { label: 'Обычный', labelKey: 'matRarity.common', color: '#8a939c', glow: 'rgba(138,147,156,0.35)' },
+  rare: { label: 'Редкий', labelKey: 'matRarity.rare', color: '#b27cff', glow: 'rgba(178,124,255,0.45)' },
   epic: { label: 'Эпический', labelKey: 'matRarity.epic', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
 };
 

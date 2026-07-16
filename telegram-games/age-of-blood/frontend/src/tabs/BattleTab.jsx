@@ -836,7 +836,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
           <BattleAnimationView
             battleResult={battleResult}
             battleMeta={battleMeta}
-            onDone={onResetBattle}
+            onDone={() => { setSelected(null); onResetBattle(); }}
           />
         </div>
       )}

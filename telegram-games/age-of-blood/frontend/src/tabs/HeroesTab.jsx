@@ -719,6 +719,8 @@ export default function HeroesTab({
   const [showBackpack, setShowBackpack] = useState(false);
   const [filter, setFilter] = useState('all');
   const [showFullCollection, setShowFullCollection] = useState(false);
+  const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('default'); // default | level | stars | name
   const ownedByTemplate = useMemo(() => {
     const map = new Map();
     (heroes || []).forEach((h) => map.set(h.templateId, h));
@@ -731,16 +733,31 @@ export default function HeroesTab({
     (battleTeam || []).forEach((uid, idx) => map.set(uid, idx));
     return map;
   }, [battleTeam]);
+  const squadHeroes = useMemo(
+    () => (battleTeam || []).map((uid) => heroes.find((h) => h.uid === uid)).filter(Boolean),
+    [battleTeam, heroes],
+  );
+  // "Можно улучшить" — у героя хватает золота на левелап (быстрый ориентир для метки).
+  const canUpgrade = (owned) => {
+    if (!owned || owned.level >= 50) return false;
+    const cost = owned.progression?.levelUpCost;
+    return cost != null && (resources?.gold ?? 0) >= cost;
+  };
+  const searchQuery = search.trim().toLowerCase();
   const catalogList = HEROES_CATALOG.filter((catalogHero) => (
     heroMatchesCodexFilter(catalogHero, filter)
     && (showFullCollection || ownedByTemplate.has(catalogHero.templateId))
+    && (!searchQuery || String(catalogHero.name || '').toLowerCase().includes(searchQuery))
   )).slice().sort((a, b) => {
     const ownedA = ownedByTemplate.get(a.templateId);
     const ownedB = ownedByTemplate.get(b.templateId);
+    if (sortBy === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+    if (sortBy === 'level') return (ownedB?.level || 0) - (ownedA?.level || 0);
+    if (sortBy === 'stars') return (ownedB?.stars || 0) - (ownedA?.stars || 0);
+    // default: selected squad heroes pinned to the top in their battleTeam slot order;
+    // everyone else keeps the original catalog order (stable sort).
     const orderA = ownedA && teamOrder.has(ownedA.uid) ? teamOrder.get(ownedA.uid) : Infinity;
     const orderB = ownedB && teamOrder.has(ownedB.uid) ? teamOrder.get(ownedB.uid) : Infinity;
-    // Selected squad heroes pinned to the top in their battleTeam slot order;
-    // everyone else keeps the original catalog order (stable sort).
     return orderA - orderB;
   });
   const hero = heroes.find(h => h.uid === active);
@@ -891,6 +908,36 @@ export default function HeroesTab({
           onDestroy={onDestroy}
         />
       )}
+
+      {squadHeroes.length > 0 && (
+        <div className="heroes-squad-strip">
+          <span className="heroes-squad-strip__label">{t('heroes.squadTitle', { n: squadHeroes.length })}</span>
+          <div className="heroes-squad-strip__slots">
+            {squadHeroes.map((h) => (
+              <button key={h.uid} type="button" className="heroes-squad-slot" onClick={() => setActive(h.uid)} title={h.name}>
+                <img className="hero-bust-crop" src={heroCodexPortraitSrc(h)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+                <span className="heroes-squad-slot__lvl">{h.level}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="heroes-search-row">
+        <input
+          className="heroes-search-input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('heroes.searchPlaceholder')}
+        />
+        <select className="heroes-sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <option value="default">{t('heroes.sortDefault')}</option>
+          <option value="level">{t('heroes.sortLevel')}</option>
+          <option value="stars">{t('heroes.sortStars')}</option>
+          <option value="name">{t('heroes.sortName')}</option>
+        </select>
+      </div>
+
       <div className="codex-filter-row">
         <button
           type="button"
@@ -940,6 +987,9 @@ export default function HeroesTab({
             >
               {inTeam && (
                 <span className="heroes-team-badge">{t('heroes.inSquad')}</span>
+              )}
+              {canUpgrade(owned) && (
+                <span className="heroes-upgrade-badge" title={t('heroes.canUpgrade')}>⬆</span>
               )}
               <CodexCard
                 hero={displayHero}
