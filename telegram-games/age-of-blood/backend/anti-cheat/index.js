@@ -17,6 +17,11 @@ const {
 } = require('./battle-sessions');
 const { canStartPvp, recordPvpBattle } = require('./pvp-guard');
 
+const {
+  issueAdminSession, verifyAdminSession, checkAdminRequest,
+  sessionCookies, clearCookies, readCookie, COOKIE_SESSION,
+} = require('../auth/admin-session');
+
 const ADMIN_KEY = process.env.ADMIN_API_KEY || process.env.ANTI_CHEAT_ADMIN_KEY || '';
 
 function attachRequestContext(req, _res, next) {
@@ -27,29 +32,62 @@ function attachRequestContext(req, _res, next) {
   next();
 }
 
+/** Constant-time and length-blind: hashing first hides the key's length. */
+function keyMatches(candidate) {
+  if (!candidate || typeof candidate !== 'string' || !ADMIN_KEY) return false;
+  const a = crypto.createHash('sha256').update(candidate).digest();
+  const b = crypto.createHash('sha256').update(ADMIN_KEY).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Two ways in, by design:
+ *  - the admin session cookie, which is what the browser panel uses (the raw key
+ *    is typed once on /admin/login and never stored client-side);
+ *  - the x-admin-key header, kept for CLI/automation that has no cookie jar.
+ * A browser never sends the header, so the key cannot leak through the UI.
+ */
 function adminAuth(req, res, next) {
   if (!ADMIN_KEY) {
     return res.status(503).json({ error: 'Admin API disabled — set ADMIN_API_KEY' });
   }
-  const key = req.headers['x-admin-key'];
-  if (!key || typeof key !== 'string') {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  try {
-    const a = Buffer.from(key);
-    const b = Buffer.from(ADMIN_KEY);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return res.status(401).json({ error: 'Unauthorized' });
+  if (keyMatches(req.headers['x-admin-key'])) return next();
+
+  const verdict = checkAdminRequest(req);
+  if (verdict.ok) return next();
+  return res.status(verdict.status).json({ error: verdict.error, code: verdict.code });
+}
+
+/** Login/logout/session probe. Mounted before the guarded routes. */
+function registerAdminAuthRoutes(app) {
+  app.post('/api/admin/login', (req, res) => {
+    if (!ADMIN_KEY) return res.status(503).json({ error: 'Admin API disabled — set ADMIN_API_KEY' });
+    if (!keyMatches(req.body?.key)) {
+      return res.status(401).json({ error: 'Неверный ключ', code: 'ADMIN_KEY_INVALID' });
     }
-  } catch {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  return next();
+    const session = issueAdminSession();
+    res.setHeader('Set-Cookie', sessionCookies(session));
+    return res.json({ ok: true, expiresAt: session.exp });
+  });
+
+  app.post('/api/admin/logout', (req, res) => {
+    res.setHeader('Set-Cookie', clearCookies());
+    return res.json({ ok: true });
+  });
+
+  // Lets the panel survive a reload without holding anything itself.
+  app.get('/api/admin/session', (req, res) => {
+    const session = verifyAdminSession(readCookie(req, COOKIE_SESSION));
+    if (!session) return res.status(401).json({ ok: false, code: 'ADMIN_SESSION_REQUIRED' });
+    return res.json({ ok: true, expiresAt: session.exp });
+  });
 }
 
 function registerAntiCheat(app, deps) {
   const { gameSecurity, users } = deps;
   ensureGameSecurity(gameSecurity);
+
+  registerAdminAuthRoutes(app);
 
   app.use(attachRequestContext);
   app.use(rejectUntrustedClientFields);
@@ -156,6 +194,7 @@ function createGameSecurityState() {
 }
 
 module.exports = {
+  registerAdminAuthRoutes,
   registerAntiCheat,
   createGameSecurityState,
   adminAuth,

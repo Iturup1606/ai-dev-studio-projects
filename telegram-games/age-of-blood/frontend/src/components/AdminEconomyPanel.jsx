@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { API_URL } from '../utils/api';
+import { adminGet, adminSend, AdminAuthError } from '../utils/adminApi';
 import { fmt } from '../app/gameUiShared';
 import './AdminEconomyPanel.css';
 
@@ -8,30 +8,15 @@ const RESOURCE_LABELS = {
   crystals: 'Алмазы', summonCards: 'Карты призыва', heroDust: 'Пыль героев',
 };
 
-async function adminRequest(path, key, body, method) {
-  const verb = method || (body ? 'POST' : 'GET');
-  const sendBody = verb !== 'GET' && verb !== 'HEAD' && body != null;
-  const response = await fetch(`${API_URL}${path}`, {
-    method: verb,
-    headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
-    body: sendBody ? JSON.stringify(body) : undefined,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  return data;
-}
-
-function adminGet(path, key) {
-  return adminRequest(path, key, undefined, 'GET');
-}
+/** Auth is the HttpOnly admin cookie — see utils/adminApi.js. No key passes here. */
+const adminRequest = (path, body, method) => adminSend(path, body, method || (body ? 'POST' : 'GET'));
 
 const GRANT_FIELDS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'bloodRubies', 'summonCards', 'heroDust'];
 const PLAYER_RESOURCE_LABELS = { ...RESOURCE_LABELS, bloodRubies: 'Кровавые рубины' };
 const SOFT_LOCK_AREAS = ['battle', 'shop', 'claim', 'pvp', 'summon'];
 const emptyGrant = () => Object.fromEntries(GRANT_FIELDS.map((key) => [key, 0]));
 
-export default function AdminEconomyPanel() {
-  const [adminKey, setAdminKey] = useState('');
+export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [report, setReport] = useState(null);
   const [drill, setDrill] = useState(null);
   const [sampleSize, setSampleSize] = useState(20);
@@ -60,12 +45,18 @@ export default function AdminEconomyPanel() {
   const [grant, setGrant] = useState({ resources: emptyGrant(), reason: '' });
   const [grantResult, setGrantResult] = useState(null);
 
+  /** An expired cookie must bounce back to the login form, not surface as a dead error. */
+  const fail = (e) => {
+    if (e instanceof AdminAuthError) { onSessionLost?.(); return; }
+    setError(e.message);
+  };
+
   async function loadSecurityEvents() {
     setBusy(true); setError('');
     try {
-      const data = await adminGet('/api/admin/security/events?limit=100', adminKey);
+      const data = await adminGet('/api/admin/security/events?limit=100');
       setSecurityEvents(data);
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -73,9 +64,9 @@ export default function AdminEconomyPanel() {
     if (!modUserId.trim()) return;
     setBusy(true); setError('');
     try {
-      const data = await adminGet(`/api/admin/security/user/${encodeURIComponent(modUserId.trim())}`, adminKey);
+      const data = await adminGet(`/api/admin/security/user/${encodeURIComponent(modUserId.trim())}`);
       setModProfile(data);
-    } catch (e) { setError(e.message); setModProfile(null); }
+    } catch (e) { fail(e); setModProfile(null); }
     setBusy(false);
   }
 
@@ -83,9 +74,9 @@ export default function AdminEconomyPanel() {
     if (!modProfile) return;
     setBusy(true); setError('');
     try {
-      await adminRequest('/api/admin/security/mark-suspicious', adminKey, { userId: modProfile.userId, ...patch });
+      await adminRequest('/api/admin/security/mark-suspicious', { userId: modProfile.userId, ...patch });
       await lookupModUser();
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -93,20 +84,20 @@ export default function AdminEconomyPanel() {
     if (!modProfile) return;
     setBusy(true); setError('');
     try {
-      await adminRequest('/api/admin/security/soft-lock', adminKey, {
+      await adminRequest('/api/admin/security/soft-lock', {
         userId: modProfile.userId, area: softLock.area, enabled: softLock.enabled, reason: softLock.reason,
       });
       await lookupModUser();
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
   async function loadAnalytics() {
     setBusy(true); setError('');
     try {
-      const data = await adminGet('/api/admin/analytics/recent?limit=100', adminKey);
+      const data = await adminGet('/api/admin/analytics/recent?limit=100');
       setAnalytics(data);
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -114,9 +105,9 @@ export default function AdminEconomyPanel() {
     if (!playerId.trim()) return;
     setBusy(true); setError(''); setGrantResult(null);
     try {
-      const data = await adminGet(`/api/admin/players/${encodeURIComponent(playerId.trim())}`, adminKey);
+      const data = await adminGet(`/api/admin/players/${encodeURIComponent(playerId.trim())}`);
       setPlayer(data);
-    } catch (e) { setError(e.message); setPlayer(null); }
+    } catch (e) { fail(e); setPlayer(null); }
     setBusy(false);
   }
 
@@ -130,31 +121,31 @@ export default function AdminEconomyPanel() {
     const resources = Object.fromEntries(Object.entries(grant.resources).filter(([, amount]) => amount !== 0));
     setBusy(true); setError('');
     try {
-      const data = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant`, adminKey, {
+      const data = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant`, {
         resources, reason: grant.reason.trim(),
       });
       setGrantResult(data.resources || data.result?.resources || data);
       setGrant({ resources: emptyGrant(), reason: '' });
       await loadPlayer();
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
   async function loadReport() {
     setBusy(true); setError('');
     try {
-      const data = await adminRequest('/api/admin/economy/report', adminKey);
+      const data = await adminRequest('/api/admin/economy/report');
       setReport(data.report);
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
   async function runDrill() {
     setBusy(true); setError(''); setDrill(null);
     try {
-      const data = await adminRequest('/api/admin/economy/season-drill', adminKey, { sampleSize });
+      const data = await adminRequest('/api/admin/economy/season-drill', { sampleSize });
       setDrill(data.result);
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -171,9 +162,9 @@ export default function AdminEconomyPanel() {
   async function previewMail() {
     setBusy(true); setError(''); setMailResult(null);
     try {
-      const data = await adminRequest('/api/admin/mail/preview', adminKey, mailDraft);
+      const data = await adminRequest('/api/admin/mail/preview', mailDraft);
       setMailPreview(data);
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -181,12 +172,12 @@ export default function AdminEconomyPanel() {
     if (!mailPreview) return;
     setBusy(true); setError('');
     try {
-      const data = await adminRequest('/api/admin/mail/send', adminKey, {
+      const data = await adminRequest('/api/admin/mail/send', {
         draft: mailPreview.draft,
         previewToken: mailPreview.previewToken,
       });
       setMailResult(data.result); setMailPreview(null);
-    } catch (e) { setError(e.message); }
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -201,8 +192,9 @@ export default function AdminEconomyPanel() {
       </header>
 
       <section className="admin-economy__auth">
-        <label>Admin API key<input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)} autoComplete="off" /></label>
-        <button type="button" disabled={busy || !adminKey} onClick={loadReport}>Обновить отчёт</button>
+        <span className="admin-economy__session">Сессия активна · ключ в браузере не хранится</span>
+        <button type="button" disabled={busy} onClick={loadReport}>Обновить отчёт</button>
+        <button type="button" className="admin-economy__logout" onClick={onLogout}>Выйти из админки</button>
       </section>
       {error && <p className="admin-economy__error">{error}</p>}
 
@@ -248,7 +240,7 @@ export default function AdminEconomyPanel() {
       <section className="admin-economy__panel admin-economy__drill">
         <div><h2>Репетиция сезонного сброса</h2><p>Только копии профилей. Живые данные и хранилище не изменяются.</p></div>
         <label>Профилей<input type="number" min="1" max="50" value={sampleSize} onChange={(e) => setSampleSize(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} /></label>
-        <button type="button" disabled={busy || !adminKey} onClick={runDrill}>Запустить copy-only drill</button>
+        <button type="button" disabled={busy} onClick={runDrill}>Запустить copy-only drill</button>
         {drill && <div className={`admin-economy__drill-result ${drill.passed ? 'is-ok' : 'is-danger'}`}><strong>{drill.passed ? 'PASS' : 'FAIL'}</strong><span>Проверено {drill.tested}/{drill.requested}</span><span>Live mutation: {String(drill.liveDataMutated)}</span><span>{drill.fromSeasonId} → {drill.toSeasonId}</span></div>}
       </section>
 
@@ -288,7 +280,7 @@ export default function AdminEconomyPanel() {
           ))}
         </div>
 
-        <button type="button" disabled={busy || !adminKey || !mailDraft.title || !mailDraft.body} onClick={previewMail}>Рассчитать рассылку</button>
+        <button type="button" disabled={busy || !mailDraft.title || !mailDraft.body} onClick={previewMail}>Рассчитать рассылку</button>
 
         {mailPreview && (
           <div className="admin-mail__preview">
@@ -306,7 +298,7 @@ export default function AdminEconomyPanel() {
       <section className="admin-economy__panel admin-mod">
         <div className="admin-mail__heading">
           <div><h2>Модерация игроков</h2><p>Подозрительные события, профиль безопасности и защитные действия.</p></div>
-          <button type="button" disabled={busy || !adminKey} onClick={loadSecurityEvents}>Загрузить события</button>
+          <button type="button" disabled={busy} onClick={loadSecurityEvents}>Загрузить события</button>
         </div>
 
         {securityEvents && (
@@ -330,7 +322,7 @@ export default function AdminEconomyPanel() {
 
         <div className="admin-mod__lookup">
           <label>ID игрока<input value={modUserId} onChange={(e) => setModUserId(e.target.value)} placeholder="userId" /></label>
-          <button type="button" disabled={busy || !adminKey || !modUserId.trim()} onClick={lookupModUser}>Найти профиль</button>
+          <button type="button" disabled={busy || !modUserId.trim()} onClick={lookupModUser}>Найти профиль</button>
         </div>
 
         {modProfile && (
@@ -388,7 +380,7 @@ export default function AdminEconomyPanel() {
       <section className="admin-economy__panel admin-analytics">
         <div className="admin-mail__heading">
           <div><h2>Аналитика / мониторинг</h2><p>Последние события телеметрии, новые сверху.</p></div>
-          <button type="button" disabled={busy || !adminKey} onClick={loadAnalytics}>Загрузить события</button>
+          <button type="button" disabled={busy} onClick={loadAnalytics}>Загрузить события</button>
         </div>
         {analytics && (
           <div className="admin-economy__table-wrap">
@@ -416,7 +408,7 @@ export default function AdminEconomyPanel() {
         </div>
         <div className="admin-mod__lookup">
           <label>ID игрока<input value={playerId} onChange={(e) => setPlayerId(e.target.value)} placeholder="userId" /></label>
-          <button type="button" disabled={busy || !adminKey || !playerId.trim()} onClick={loadPlayer}>Загрузить игрока</button>
+          <button type="button" disabled={busy || !playerId.trim()} onClick={loadPlayer}>Загрузить игрока</button>
         </div>
 
         {player && (

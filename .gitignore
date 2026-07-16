@@ -141,3 +141,12 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Secrets must never reach the repo. ADMIN/ is a hand-made drop folder for the
+# admin key — untracked, but one `git add -A` away from a public commit.
+ADMIN/
+*ADMIN-KEY*
+*admin-key*
+admin.txt
+*.key
+*keypair*.json

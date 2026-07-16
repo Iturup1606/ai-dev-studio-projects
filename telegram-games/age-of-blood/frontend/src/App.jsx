@@ -37,9 +37,11 @@ import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGear
 import { EquipCraftReveal } from './components/EquipCraftReveal';
 import { assetUrl, toWebp, uiAsset, buildingAsset, materialAsset, amuletAsset } from './utils/imageAssets';
 import { TAB_ICONS } from './constants/tabIcons';
-import AdminEconomyPanel from './components/AdminEconomyPanel';
+import AdminGate from './components/AdminLogin';
 
-const ADMIN_ECONOMY_PAGE = new URLSearchParams(window.location.search).get('admin') === 'economy';
+// Real path, not ?admin= — a query string lands in logs, Referer and history.
+// The vercel.json catch-all already rewrites /admin/* to index.html.
+const ADMIN_PAGE = window.location.pathname.startsWith('/admin');
 
 const LEGACY_SQUAD_KEY = 'eradon_squad';
 function squadStorageKey(userId) {
@@ -4193,7 +4195,7 @@ function AuthGatedApp() {
 }
 
 function App() {
-  return ADMIN_ECONOMY_PAGE ? <AdminEconomyPanel /> : <AuthGatedApp />;
+  return ADMIN_PAGE ? <AdminGate /> : <AuthGatedApp />;
 }
 
 export default App;
