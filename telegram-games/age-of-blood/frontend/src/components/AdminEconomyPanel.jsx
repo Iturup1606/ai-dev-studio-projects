@@ -44,6 +44,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [player, setPlayer] = useState(null);
   const [grant, setGrant] = useState({ resources: emptyGrant(), reason: '' });
   const [grantResult, setGrantResult] = useState(null);
+  const [playerQuery, setPlayerQuery] = useState('');
+  const [playerList, setPlayerList] = useState(null);
+  // Season reset (dangerous, phrase-guarded)
+  const [seasonConfirm, setSeasonConfirm] = useState('');
+  const [seasonResult, setSeasonResult] = useState(null);
 
   /** An expired cookie must bounce back to the login form, not surface as a dead error. */
   const fail = (e) => {
@@ -101,13 +106,47 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
-  async function loadPlayer() {
-    if (!playerId.trim()) return;
+  async function loadPlayer(id) {
+    const wanted = (typeof id === 'string' ? id : playerId).trim();
+    if (!wanted) return;
+    if (wanted !== playerId) setPlayerId(wanted);
     setBusy(true); setError(''); setGrantResult(null);
     try {
-      const data = await adminGet(`/api/admin/players/${encodeURIComponent(playerId.trim())}`);
+      const data = await adminGet(`/api/admin/players/${encodeURIComponent(wanted)}`);
       setPlayer(data);
     } catch (e) { fail(e); setPlayer(null); }
+    setBusy(false);
+  }
+
+  async function searchPlayers() {
+    setBusy(true); setError('');
+    try {
+      const q = playerQuery.trim();
+      const data = await adminGet(`/api/admin/players?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+      setPlayerList(data);
+    } catch (e) { fail(e); setPlayerList(null); }
+    setBusy(false);
+  }
+
+  async function deletePlayer() {
+    if (!player) return;
+    if (!window.confirm(`Удалить игрока ${player.lordName || player.id} (${player.id})? Действие необратимо.`)) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}`, undefined, 'DELETE');
+      setPlayerList((prev) => (prev ? { ...prev, players: (prev.players || []).filter((p) => p.id !== player.id) } : prev));
+      setPlayer(null); setGrantResult(null); setPlayerId('');
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function resetSeason() {
+    setBusy(true); setError(''); setSeasonResult(null);
+    try {
+      const data = await adminRequest('/api/admin/season/reset', { confirm: seasonConfirm });
+      setSeasonResult(data);
+      setSeasonConfirm('');
+    } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -407,8 +446,34 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
           <div><h2>Управление игроком</h2><p>Просмотр профиля и начисление ресурсов (дельты, могут быть отрицательными).</p></div>
         </div>
         <div className="admin-mod__lookup">
+          <label>Поиск игрока<input value={playerQuery} onChange={(e) => setPlayerQuery(e.target.value)} placeholder="ник, email или ID (пусто = все)" onKeyDown={(e) => e.key === 'Enter' && searchPlayers()} /></label>
+          <button type="button" disabled={busy} onClick={searchPlayers}>Найти</button>
+        </div>
+
+        {playerList && (
+          <div className="admin-economy__table-wrap" style={{ marginBottom: 12 }}>
+            <p className="admin-player__hint">Найдено {playerList.total}, показано {playerList.shown}. Клик — открыть.</p>
+            <table>
+              <thead><tr><th>Ник</th><th>ID</th><th>Ур.</th><th>💎</th><th>Email</th></tr></thead>
+              <tbody>
+                {(playerList.players || []).map((p) => (
+                  <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => loadPlayer(p.id)}>
+                    <td>{p.lordName || '—'}</td>
+                    <td><code>{p.id}</code></td>
+                    <td>{p.lordLevel ?? '—'}</td>
+                    <td>{fmt(p.crystals || 0)}</td>
+                    <td>{p.email || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(playerList.players || []).length && <p className="admin-mod__empty">Игроки не найдены.</p>}
+          </div>
+        )}
+
+        <div className="admin-mod__lookup">
           <label>ID игрока<input value={playerId} onChange={(e) => setPlayerId(e.target.value)} placeholder="userId" /></label>
-          <button type="button" disabled={busy || !playerId.trim()} onClick={loadPlayer}>Загрузить игрока</button>
+          <button type="button" disabled={busy || !playerId.trim()} onClick={() => loadPlayer()}>Загрузить игрока</button>
         </div>
 
         {player && (
@@ -417,6 +482,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <strong>{player.lordName || '—'}</strong>
               <code>{String(player.id || '').replace(/^guest_(\d+)$/, '#$1')}</code>
               {player.isTestAccount && <span className="admin-player__testflag">ТЕСТ</span>}
+              <button type="button" className="admin-danger-btn" disabled={busy} onClick={deletePlayer} style={{ marginLeft: 'auto' }}>🗑 Удалить игрока</button>
             </p>
             <div className="admin-economy__cards admin-retention__cards">
               <article><span>Lord level</span><strong>{player.lordLevel}</strong></article>
@@ -464,6 +530,17 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             </div>
           </div>
         )}
+      </section>
+
+      <section className="admin-economy__panel admin-danger">
+        <div className="admin-mail__heading">
+          <div><h2>⚠️ Сброс сезона (вживую)</h2><p>Сбрасывает сезонный прогресс <strong>ВСЕХ</strong> игроков (уровни, ресурсы, здания, PvP и т.д.). Герои и звёзды, покупки, косmetics — сохраняются. У каждого игрока создаётся архив для восстановления. <strong>Необратимо.</strong> Для подтверждения введите <code>RESET SEASON</code>.</p></div>
+        </div>
+        <div className="admin-mod__lookup">
+          <label>Подтверждение<input value={seasonConfirm} onChange={(e) => setSeasonConfirm(e.target.value)} placeholder="RESET SEASON" /></label>
+          <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON'} onClick={resetSeason}>Сбросить сезон</button>
+        </div>
+        {seasonResult && <div className="admin-mail__success"><strong>Сезон сброшен</strong><span>Игроков затронуто: {seasonResult.reset}</span></div>}
       </section>
     </main>
   );

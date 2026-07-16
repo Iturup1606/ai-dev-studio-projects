@@ -45,7 +45,7 @@ const REFORGE_COMMON_COST = 5;
 const REFORGE_EPIC_COST = 8;
 const DUST_EXCHANGE_COST = 1800;
 const DUST_EXCHANGE_REWARD = { gold: 3500 * ECON_SCALE, crystals: 25, summonCards: 1 };
-const CASTLE_INVEST_GOLD = 500;
+const CASTLE_INVEST_GOLD = 500 * ECON_SCALE;
 const CASTLE_INVEST_DURATION_MS = 24 * 60 * 60 * 1000;
 const CASTLE_INVEST_INCOME_BONUS = 0.10;
 const TREASURY_OVERFLOW_RATE = 0.55;
@@ -239,7 +239,7 @@ function dustExchange(user) {
 
 function castleInvestmentCost(user) {
   const dailyGold = (resourceProductionIncome(user?.buildings || {}).gold || 0) * 86400;
-  return Math.max(CASTLE_INVEST_GOLD, Math.min(40000, Math.round((dailyGold * 0.08) / 100) * 100));
+  return Math.max(CASTLE_INVEST_GOLD, Math.min(40000 * ECON_SCALE, Math.round((dailyGold * 0.08) / 100) * 100));
 }
 
 function reforgeRareToEpic(user, materialId, targetMaterialId, times = 1) {
