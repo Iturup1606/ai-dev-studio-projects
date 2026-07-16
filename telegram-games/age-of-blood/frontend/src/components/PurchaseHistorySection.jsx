@@ -2,23 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import { shopItemImage } from '../utils/imageAssets';
 import { cosmeticDisplay } from '../utils/cosmeticStatus';
+import { productName, destinationText } from '../utils/shopText';
 import { useI18n } from '../i18n';
 import './PurchaseHistorySection.css';
 
-const STATUS_LABEL = {
-  pending: 'Ожидает оплаты',
-  verifying: 'Проверяется',
-  confirmed: 'Оплачено',
-  granting: 'Начисляется',
-  fulfilled: 'Получено',
-  reconcile_pending: 'Требуется восстановление',
-  failed: 'Ошибка',
-};
+const DATE_LOCALE = { ru: 'ru-RU', en: 'en-US', zh: 'zh-CN' };
 
-function fmtDate(ts) {
+function fmtDate(ts, locale) {
   if (!ts) return '';
   try {
-    return new Date(ts).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return new Date(ts).toLocaleDateString(DATE_LOCALE[locale] || 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric' });
   } catch { return ''; }
 }
 
@@ -31,7 +24,7 @@ function fmtAmount(amount, currency) {
 }
 
 export default function PurchaseHistorySection({ userId, onNavigate }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const [history, setHistory] = useState(null);
 
   useEffect(() => {
@@ -52,7 +45,7 @@ export default function PurchaseHistorySection({ userId, onNavigate }) {
 
   return (
     <section className="purchase-history">
-      <h3 className="purchase-history__title">История покупок</h3>
+      <h3 className="purchase-history__title">{t('shop.history.title')}</h3>
       <ul className="purchase-history__list">
         {history.map((p) => {
           // cosmeticDisplay returns no image while a cosmetic's art is pending,
@@ -61,7 +54,7 @@ export default function PurchaseHistorySection({ userId, onNavigate }) {
             ? cosmeticDisplay(p.grantedItems.cosmeticId, locale)
             : null;
           const img = shopItemImage(p.productId) || cosmetic?.image || null;
-          const dest = p.destination;
+          const dest = destinationText(t, p.destination);
           const canGo = dest?.area && dest.area !== 'balance' && onNavigate;
           return (
             <li key={p.orderId} className="purchase-history__row">
@@ -71,18 +64,17 @@ export default function PurchaseHistorySection({ userId, onNavigate }) {
                   : <span className="purchase-history__emoji">🎁</span>}
               </div>
               <div className="purchase-history__info">
-                <p className="purchase-history__name">{p.productName}</p>
-                {p.grantedText && <p className="purchase-history__granted">{p.grantedText}</p>}
+                <p className="purchase-history__name">{productName(t, p.productId, p.productName)}</p>
                 {cosmetic?.pending && (
                   <p className="purchase-history__where">{cosmetic.status}</p>
                 )}
                 <p className="purchase-history__meta">
-                  <span>{fmtDate(p.at)}</span>
+                  <span>{fmtDate(p.at, locale)}</span>
                   <span>·</span>
                   <span>{fmtAmount(p.paidAmount, p.currency)}</span>
                   <span>·</span>
                   <span className={`purchase-history__status purchase-history__status--${p.status}`}>
-                    {STATUS_LABEL[p.status] || p.status}
+                    {t(`shop.status.${p.status}`) === `shop.status.${p.status}` ? p.status : t(`shop.status.${p.status}`)}
                   </span>
                 </p>
                 {dest?.location && <p className="purchase-history__where">{dest.location}</p>}
@@ -93,7 +85,7 @@ export default function PurchaseHistorySection({ userId, onNavigate }) {
                   className="purchase-history__go"
                   onClick={() => onNavigate(dest.area)}
                 >
-                  {dest.buttonLabel || 'Перейти'}
+                  {dest.button || t('shop.history.go')}
                 </button>
               )}
             </li>

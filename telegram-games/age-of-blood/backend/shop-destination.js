@@ -12,6 +12,7 @@ function purchaseDestination(reward = {}) {
   if (r.epicHero) {
     return {
       area: 'heroes',
+      key: 'hero',
       location: 'Герой находится в разделе Герои',
       buttonLabel: 'Открыть героев',
     };
@@ -19,6 +20,7 @@ function purchaseDestination(reward = {}) {
   if (r.battlePassPremium || r.battlePassElite) {
     return {
       area: 'battlepass',
+      key: 'battlepass',
       location: 'Награды доступны в разделе Battle Pass',
       buttonLabel: 'Открыть Battle Pass',
     };
@@ -26,6 +28,7 @@ function purchaseDestination(reward = {}) {
   if (r.chests && Object.keys(r.chests).length > 0) {
     return {
       area: 'backpack',
+      key: 'chest',
       location: 'Сундук находится в Рюкзаке',
       buttonLabel: 'Открыть Рюкзак',
     };
@@ -33,6 +36,7 @@ function purchaseDestination(reward = {}) {
   if (r.epicEquipment) {
     return {
       area: 'backpack',
+      key: 'equipment',
       location: 'Предмет находится в Рюкзаке',
       buttonLabel: 'Открыть Рюкзак',
     };
@@ -40,6 +44,7 @@ function purchaseDestination(reward = {}) {
   if (r.summonCards) {
     return {
       area: 'altar',
+      key: 'altar',
       location: 'Набор находится в Алтаре',
       buttonLabel: 'Перейти в Алтарь',
     };
@@ -47,6 +52,7 @@ function purchaseDestination(reward = {}) {
   if (r.cosmeticId) {
     return {
       area: 'collection',
+      key: 'cosmetic',
       location: 'Косметика добавлена в коллекцию',
       buttonLabel: 'Открыть профиль',
     };
@@ -54,6 +60,7 @@ function purchaseDestination(reward = {}) {
   if (r.crystals) {
     return {
       area: 'balance',
+      key: 'crystals',
       location: 'Алмазы добавлены на ваш баланс',
       buttonLabel: 'Продолжить',
     };
@@ -64,6 +71,7 @@ function purchaseDestination(reward = {}) {
   if (r.gold || r.wood || r.stone || r.iron || r.heroDust) {
     return {
       area: 'balance',
+      key: 'resources',
       location: 'Ресурсы добавлены на ваш баланс',
       buttonLabel: 'Продолжить',
     };
@@ -71,12 +79,14 @@ function purchaseDestination(reward = {}) {
   if (r.vipCredit) {
     return {
       area: 'balance',
+      key: 'vip',
       location: 'VIP-прогресс обновлён',
       buttonLabel: 'Продолжить',
     };
   }
   return {
     area: 'balance',
+    key: 'generic',
     location: 'Награда добавлена на ваш аккаунт',
     buttonLabel: 'Продолжить',
   };
