@@ -29,9 +29,9 @@ describe('PvE monster catalog', () => {
     for (const id of PVE_MONSTER_STANCES) {
       assert.ok(MONSTER_BASE_STATS[id]);
       assert.ok(pveMonsterSkills(id).length >= 4);
-      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', `${id}.png`);
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', `${id}.webp`);
       assert.equal(fs.existsSync(asset), true, `${id} battle sprite missing`);
-      assert.match(pveMonsterBattleImage(PVE_MONSTER_STANCES.indexOf(id), 0), new RegExp(`/monsters/battle-stance/${id}\\.png`));
+      assert.match(pveMonsterBattleImage(PVE_MONSTER_STANCES.indexOf(id), 0), new RegExp(`/monsters/battle-stance/${id}\\.webp`));
     }
   });
 });

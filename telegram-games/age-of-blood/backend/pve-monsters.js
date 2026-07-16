@@ -382,11 +382,6 @@ const UNDEAD_MONSTER_IDS = [
   'ossuary-spearman', 'fallen-templar', 'bone-hexer', 'crypt-duelist', 'tomb-guardian',
 ];
 
-const MONSTER_PNG_ART = new Set([
-  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
-  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
-]);
-
 const MONSTER_BASE_STATS = {
   infernal_rift_demon: { str: 34, int: 20, sta: 34, agi: 12, acc: 14, element: 'fire', role: 'attacker', rarity: 'epic' },
   shadow_wolf: { str: 28, int: 10, sta: 22, agi: 32, acc: 24, element: 'dark', role: 'assassin', rarity: 'rare' },
@@ -510,16 +505,8 @@ function pveMonsterSkills(id) {
   }));
 }
 
-function pveMonsterStanceImage(index, difficulty = 0) {
-  const id = pveMonsterId(index, difficulty);
-  const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
-  const folder = 'stance';
-  return `/images/monsters/${folder}/${id}.${ext}?v=${MONSTER_ART_VER}`;
-}
-
 function pveMonsterBattleImageById(id) {
-  const ext = MONSTER_PNG_ART.has(id) ? 'png' : 'webp';
-  return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_ART_VER}`;
+  return `/images/monsters/battle-stance/${id}.webp?v=${MONSTER_ART_VER}`;
 }
 
 function pveMonsterBattleImage(index, difficulty = 0, pool = PVE_MONSTER_STANCES) {
@@ -547,7 +534,6 @@ module.exports = {
   pveUndeadMonsterId,
   pveMonsterDisplayName,
   pveMonsterSkills,
-  pveMonsterStanceImage,
   pveMonsterBattleImage,
   pveMonsterBattleImageById,
   bossStanceImage,

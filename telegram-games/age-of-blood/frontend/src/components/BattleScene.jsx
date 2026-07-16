@@ -91,11 +91,6 @@ function portraitForName(name, heroesCatalog, heroAssets) {
 }
 
 const MONSTER_BATTLE_ART_VERSION = '8';
-const MONSTER_PNG_IDS = new Set([
-  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
-  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
-]);
-
 /* Арт этих монстров нарисован мордой ВЛЕВО — на стороне врагов зеркалить их нельзя,
    иначе стоят спиной к героям. Герои и право-смотрящие монстры флипаются как раньше. */
 const MONSTER_ART_FACES_LEFT = new Set([
@@ -116,8 +111,7 @@ function unitFlipForSide(side, img) {
 function directMonsterBattleSprite(unit, meta) {
   const id = unit?.monsterId || meta?.monsterId || unit?.templateId || meta?.templateId;
   if (!id) return null;
-  const ext = MONSTER_PNG_IDS.has(id) ? 'png' : 'webp';
-  return `/images/monsters/battle-stance/${id}.${ext}?v=${MONSTER_BATTLE_ART_VERSION}`;
+  return `/images/monsters/battle-stance/${id}.webp?v=${MONSTER_BATTLE_ART_VERSION}`;
 }
 
 function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {

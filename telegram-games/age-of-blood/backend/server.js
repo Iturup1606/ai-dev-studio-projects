@@ -68,7 +68,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterStanceImage, pveMonsterBattleImage, pveMonsterBattleImageById, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pickMonsterIdForArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS } = require('./pve-monsters');
+const { pveMonsterBattleImage, pveMonsterBattleImageById, pveMonsterId, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pickMonsterIdForArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,

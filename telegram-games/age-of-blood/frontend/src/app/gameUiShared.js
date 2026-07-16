@@ -594,34 +594,19 @@ export function bossImageForFloor(floor) {
   return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
 }
 
+// Order is floor-visible: floor N shows FLOOR_MONSTER_POOL[(N-1) % length].
 const FLOOR_MONSTER_POOL = [
-  { id: 'wolf', ext: 'webp' },
-  { id: 'goblin', ext: 'webp' },
-  { id: 'skeleton', ext: 'webp' },
-  { id: 'spider', ext: 'webp' },
-  { id: 'orc', ext: 'webp' },
-  { id: 'bat', ext: 'webp' },
-  { id: 'ghost', ext: 'webp' },
-  { id: 'slime', ext: 'webp' },
-  { id: 'bandit', ext: 'webp' },
-  { id: 'harpy', ext: 'webp' },
-  { id: 'gargoyle', ext: 'webp' },
-  { id: 'lizardman', ext: 'webp' },
-  { id: 'troll', ext: 'webp' },
-  { id: 'minotaur', ext: 'webp' },
-  { id: 'imp', ext: 'webp' },
-  { id: 'mushroom', ext: 'webp' },
-  { id: 'shadow_wolf', ext: 'png' },
-  { id: 'bloodwing_spider', ext: 'png' },
-  { id: 'blood_beast', ext: 'png' },
-  { id: 'bone_scorpion', ext: 'png' },
+  'wolf', 'goblin', 'skeleton', 'spider', 'orc',
+  'bat', 'ghost', 'slime', 'bandit', 'harpy',
+  'gargoyle', 'lizardman', 'troll', 'minotaur', 'imp',
+  'mushroom', 'shadow_wolf', 'bloodwing_spider', 'blood_beast', 'bone_scorpion',
 ];
 
 export function floorPreviewImage(floor) {
   if (floor % 10 === 0) return bossImageForFloor(floor);
   const n = FLOOR_MONSTER_POOL.length;
-  const entry = FLOOR_MONSTER_POOL[((floor - 1) % n + n) % n];
-  return `/images/monsters/battle-stance/${entry.id}.${entry.ext}`;
+  const id = FLOOR_MONSTER_POOL[((floor - 1) % n + n) % n];
+  return `/images/monsters/battle-stance/${id}.webp`;
 }
 
 export function isLockedFloor(floor, maxUnlocked) {
