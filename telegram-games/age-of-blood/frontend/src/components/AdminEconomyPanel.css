@@ -92,3 +92,18 @@
   background: #3a2230;
   color: #ffb3c1;
 }
+
+/* Danger actions — player delete + live season reset */
+.admin-danger-btn {
+  background: #7a1f1f;
+  color: #ffdada;
+  border: 1px solid #c0392b;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-danger-btn:hover:not(:disabled) { background: #9c2828; }
+.admin-danger-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.admin-economy__panel.admin-danger { border-color: rgba(192, 57, 43, 0.45); }
+.admin-economy__panel.admin-danger h2 { color: #ff9a9a; }
