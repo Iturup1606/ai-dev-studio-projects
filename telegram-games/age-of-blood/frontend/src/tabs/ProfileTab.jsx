@@ -1027,11 +1027,17 @@ function crownNode(crownId) {
   }
   return <span className={`profile-cosmetic-crown profile-cosmetic-crown--css profile-crown--${crownId}`} aria-hidden>♛</span>;
 }
+// Art-backed frames render their own webp over the avatar; the rest are CSS-only
+// glows. Keys must match visual-catalog.json → cosmetics.
+const FRAME_ART = {
+  founder_frame: '/images/ui/cosmetics/exclusive-frame.webp',
+  season_elite_frame: '/images/ui/cosmetics/season-elite-frame.webp',
+};
+
 function frameOverlayNode(frameId) {
-  if (frameId === 'founder_frame') {
-    return <img className="profile-cosmetic-frame" src="/images/ui/cosmetics/exclusive-frame.webp" alt="" aria-hidden />;
-  }
-  return null;
+  const src = FRAME_ART[frameId];
+  if (!src) return null;
+  return <img className="profile-cosmetic-frame" src={src} alt="" aria-hidden />;
 }
 
 function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, children }) {

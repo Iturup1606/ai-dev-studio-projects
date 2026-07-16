@@ -3,18 +3,14 @@ import { cosmeticImage } from './imageAssets';
 /**
  * Cosmetics whose reward is live but whose art is not drawn yet. The item IS
  * granted and owned — we just must not show a broken image or, worse, borrow
- * another cosmetic's art and misrepresent the reward. Remove the id here the
- * moment its asset lands in visual-catalog.json.
+ * another cosmetic's art and misrepresent the reward. Add an id here when its
+ * reward ships ahead of its asset, and remove it the moment the asset lands in
+ * visual-catalog.json (season_elite_frame was removed when its art shipped).
  */
-const PENDING_ART = new Set(['season_elite_frame']);
+const PENDING_ART = new Set();
 
-const LABELS = {
-  season_elite_frame: {
-    ru: 'Эксклюзивная сезонная рамка, скоро',
-    en: 'Exclusive season frame, coming soon',
-    zh: '专属赛季头像框，即将推出',
-  },
-};
+/** Kept for ids that may be added to PENDING_ART in future. */
+const LABELS = {};
 
 const NAMES = {
   season_elite_frame: { ru: 'Эксклюзивная сезонная рамка', en: 'Exclusive season frame', zh: '专属赛季头像框' },

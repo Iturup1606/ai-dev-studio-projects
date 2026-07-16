@@ -124,7 +124,8 @@
   },
   "cosmetics": {
     "arena_crown": "/images/ui/cosmetics/arena-crown.webp",
-    "founder_frame": "/images/ui/cosmetics/exclusive-frame.webp"
+    "founder_frame": "/images/ui/cosmetics/exclusive-frame.webp",
+    "season_elite_frame": "/images/ui/cosmetics/season-elite-frame.webp"
   },
   "hub": {
     "claimRewards": "/images/ui/hub/hub-claim-rewards.webp"
