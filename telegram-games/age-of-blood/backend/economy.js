@@ -94,9 +94,11 @@ function castleUpgradeCost(level) {
 const GEAR_BASE_TOTAL = 25000;
 const GEAR_RARITY_MULT = { common: 1, rare: 2.5, epic: 5, legendary: 10 };
 const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
-// Снижено ×5, чтобы легендарки/эпик были достижимы для F2P (было rare .004/epic .008/leg .012 →
-// эпик ~1000💎, легенда ~3000💎 за шт — по факту пейволл при капе 200💎/день).
-const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.0008, epic: 0.0016, legendary: 0.0024 };
+// Компромисс: ×2 ниже исходных .004/.008/.012 (эпик/легенда были пейволлом при
+// капе 200💎/день), но НЕ ×5, как предлагала 1.1.9 — при ×5 кристаллы почти
+// перестают быть барьером и обесценивают алмазные паки магазина.
+// Источник истины — сервер: клиент цену крафта не считает.
+const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.002, epic: 0.004, legendary: 0.006 };
 /** Доля железа в стоимости эпика/легенды (остальное — дерево/камень/золото). */
 const GEAR_IRON_SHARE = { common: 0, rare: 0, epic: 0.10, legendary: 0.14 };
 

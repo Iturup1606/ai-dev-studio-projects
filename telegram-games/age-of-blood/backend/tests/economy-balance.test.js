@@ -86,3 +86,36 @@ describe('economy balance', () => {
     }
   });
 });
+
+// The crystal share of gear crafting is a deliberate compromise: ×2 below the
+// original .004/.008/.012 (epic/legendary were a paywall at the 200💎/day cap),
+// but NOT the ×5 cut proposed in 1.1.9 — at ×5 crystals stop being a barrier and
+// devalue the shop's diamond packs. Server is the only source of truth: the client
+// never computes craft cost.
+describe('gear crafting — crystal share (economy compromise)', () => {
+  const { gearCraftCost } = require('../economy');
+  const { CRAFT_RECIPES } = require('../equipment-data');
+
+  const firstOf = (rarity) => CRAFT_RECIPES.find((r) => r.rarity === rarity);
+
+  it('crystal cost per rarity is the agreed compromise (2× cheaper, not 5×)', () => {
+    assert.equal(gearCraftCost(firstOf('common'), 0).crystals, undefined, 'common costs no crystals');
+    assert.equal(gearCraftCost(firstOf('rare'), 0).crystals, 130);
+    assert.equal(gearCraftCost(firstOf('epic'), 0).crystals, 500);
+    assert.equal(gearCraftCost(firstOf('legendary'), 0).crystals, 1500);
+  });
+
+  it('costs stay roughly half of the pre-1.1.9 values (not a fifth)', () => {
+    // Old: rare ~260, epic ~1000, legendary ~3000.
+    const legendary = gearCraftCost(firstOf('legendary'), 0).crystals;
+    assert.ok(legendary > 3000 / 5 * 1.5, `legendary ${legendary} must not collapse to the ×5 cut (~600)`);
+    assert.ok(legendary <= 3000 / 2, `legendary ${legendary} must be at most half of the old 3000`);
+  });
+
+  it('crystal cost rises with rarity', () => {
+    const rare = gearCraftCost(firstOf('rare'), 0).crystals;
+    const epic = gearCraftCost(firstOf('epic'), 0).crystals;
+    const leg = gearCraftCost(firstOf('legendary'), 0).crystals;
+    assert.ok(rare < epic && epic < leg, 'rarity ladder must stay monotonic');
+  });
+});

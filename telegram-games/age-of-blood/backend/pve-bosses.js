@@ -65,14 +65,22 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
   return { ...template, weeklyModifier: weeklyBossModifier(now) };
 }
 
+/**
+ * Per-milestone stat budget for BOSS teams only — regular floors and hero stats
+ * are untouched, so this tunes the milestones without weakening anyone globally.
+ *
+ * Calibrated against tower-winrate-sim with the reference level-10 team
+ * (600 runs/floor): F10 ≈ 82%, F20 ≈ 65%, F30 ≈ 52%. Previously F10 sat at ~98%
+ * (a free win that made the first milestone meaningless) and F30 at ~62%, above
+ * its intended 20–60% band. Re-check with tests/basic.test.js after any change to
+ * hero stats, equipment rolls or the combat engine — those shift these numbers.
+ */
 function bossDifficultyMult(floor) {
-  // Boss kits have different roles, so normalize their raw stat budgets
-  // before applying the shared floor progression.
   // Два стартовых навыка заметно усиливают отряд, поэтому боссы вех
   // компенсируют новый ранний темп без изменения обычных этажей.
-  if (floor <= 10) return 1.48;
+  if (floor <= 10) return 1.78;
   if (floor <= 20) return 1.05;
-  return 0.94;
+  return 0.97;
 }
 
 function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {

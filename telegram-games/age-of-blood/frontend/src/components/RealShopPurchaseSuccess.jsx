@@ -4,6 +4,8 @@ import ResourceIcon from './ResourceIcon';
 import ResourceRewardLine from './ResourceRewardLine';
 import { fmt } from '../utils/gameFormat';
 import { formatShopPrice, explorerMainnetTxUrl } from '../utils/solanaPay';
+import { cosmeticDisplay } from '../utils/cosmeticStatus';
+import { useI18n } from '../i18n';
 import './RealShopPurchaseSuccess.css';
 
 const CHEST_LABELS = {
@@ -12,7 +14,7 @@ const CHEST_LABELS = {
   boss_epic_chest: 'Эпический сундук босса',
 };
 
-function buildGrantedLines(granted, product) {
+function buildGrantedLines(granted, product, locale = 'ru') {
   const lines = [];
   const reward = product?.reward || {};
 
@@ -77,11 +79,20 @@ function buildGrantedLines(granted, product) {
     });
   }
 
-  if (granted?.cosmeticId || reward.cosmeticId) {
+  const cosmeticId = granted?.cosmeticId || reward.cosmeticId;
+  if (cosmeticId) {
+    // Never print the raw id; if the art isn't drawn yet say so instead of
+    // showing a broken image or borrowing another cosmetic's art.
+    const c = cosmeticDisplay(cosmeticId, locale);
     lines.push({
       key: 'cosmetic',
       label: 'Косметика',
-      node: <span className="purchase-success__line-val">{granted?.cosmeticId || reward.cosmeticId}</span>,
+      node: (
+        <span className="purchase-success__line-val">
+          {c.name}
+          {c.pending && <em className="purchase-success__soon"> — {c.status}</em>}
+        </span>
+      ),
     });
   }
 
@@ -123,7 +134,8 @@ export default function RealShopPurchaseSuccess({
   onClose,
 }) {
   useBodyScrollLock(true);
-  const lines = buildGrantedLines(granted, product);
+  const { locale } = useI18n();
+  const lines = buildGrantedLines(granted, product, locale);
   const destination = notice?.destination || null;
   const grantedText = notice?.grantedText || '';
 

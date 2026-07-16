@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api';
-import { shopItemImage, cosmeticImage } from '../utils/imageAssets';
+import { shopItemImage } from '../utils/imageAssets';
+import { cosmeticDisplay } from '../utils/cosmeticStatus';
+import { useI18n } from '../i18n';
 import './PurchaseHistorySection.css';
 
 const STATUS_LABEL = {
@@ -29,6 +31,7 @@ function fmtAmount(amount, currency) {
 }
 
 export default function PurchaseHistorySection({ userId, onNavigate }) {
+  const { locale } = useI18n();
   const [history, setHistory] = useState(null);
 
   useEffect(() => {
@@ -52,7 +55,12 @@ export default function PurchaseHistorySection({ userId, onNavigate }) {
       <h3 className="purchase-history__title">История покупок</h3>
       <ul className="purchase-history__list">
         {history.map((p) => {
-          const img = shopItemImage(p.productId) || cosmeticImage(p.grantedItems?.cosmeticId);
+          // cosmeticDisplay returns no image while a cosmetic's art is pending,
+          // so we fall back to the generic icon instead of a broken <img>.
+          const cosmetic = p.grantedItems?.cosmeticId
+            ? cosmeticDisplay(p.grantedItems.cosmeticId, locale)
+            : null;
+          const img = shopItemImage(p.productId) || cosmetic?.image || null;
           const dest = p.destination;
           const canGo = dest?.area && dest.area !== 'balance' && onNavigate;
           return (
@@ -65,6 +73,9 @@ export default function PurchaseHistorySection({ userId, onNavigate }) {
               <div className="purchase-history__info">
                 <p className="purchase-history__name">{p.productName}</p>
                 {p.grantedText && <p className="purchase-history__granted">{p.grantedText}</p>}
+                {cosmetic?.pending && (
+                  <p className="purchase-history__where">{cosmetic.status}</p>
+                )}
                 <p className="purchase-history__meta">
                   <span>{fmtDate(p.at)}</span>
                   <span>·</span>

@@ -202,3 +202,10 @@
   .purchase-success__btn { min-height: 48px; font-size: 15px; }
   .purchase-success__later { min-height: 44px; }
 }
+
+/* "coming soon" note for a reward whose art isn't drawn yet — the item IS granted. */
+.purchase-success__soon {
+  color: #94a8a0;
+  font-style: normal;
+  font-size: 11px;
+}

@@ -1002,11 +1002,13 @@ describe('tower win-rate simulator', () => {
     assert.equal(a.log.length, b.log.length);
   });
 
-  it('monte-carlo F10 win rate is in playable band (45–95%)', () => {
+  // Target ~82%: the first milestone should be a real check, not a free win.
+  // The old 45–95% band let F10 drift to ~98% (every reference team walked it).
+  it('monte-carlo F10 win rate is in playable band (75–90%)', () => {
     const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 10 });
     const row = report.byFloor[10];
-    assert.ok(row.winRate >= 45, `win rate too low: ${row.winRate}%`);
-    assert.ok(row.winRate <= 95, `win rate too high: ${row.winRate}%`);
+    assert.ok(row.winRate >= 75, `win rate too low: ${row.winRate}%`);
+    assert.ok(row.winRate <= 90, `win rate too high: ${row.winRate}%`);
   });
 
   it('F20 milestone no longer has a single-digit win-rate cliff', () => {
