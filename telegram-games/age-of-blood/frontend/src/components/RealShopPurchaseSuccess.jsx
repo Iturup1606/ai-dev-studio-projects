@@ -6,22 +6,17 @@ import { fmt } from '../utils/gameFormat';
 import { formatShopPrice, explorerMainnetTxUrl } from '../utils/solanaPay';
 import { cosmeticDisplay } from '../utils/cosmeticStatus';
 import { useI18n } from '../i18n';
+import { productName, chestName, destinationText } from '../utils/shopText';
 import './RealShopPurchaseSuccess.css';
 
-const CHEST_LABELS = {
-  boss_common_chest: 'Обычный сундук босса',
-  boss_rare_chest: 'Редкий сундук босса',
-  boss_epic_chest: 'Эпический сундук босса',
-};
-
-function buildGrantedLines(granted, product, locale = 'ru') {
+function buildGrantedLines(granted, product, locale, t) {
   const lines = [];
   const reward = product?.reward || {};
 
   if (granted?.crystals || reward.crystals) {
     lines.push({
       key: 'crystals',
-      label: 'Алмазы',
+      label: t('shop.success.diamonds'),
       node: (
         <span className="purchase-success__line-val">
           <ResourceIcon type="crystals" size="sm" />
@@ -39,7 +34,7 @@ function buildGrantedLines(granted, product, locale = 'ru') {
   if (Object.keys(resources).length) {
     lines.push({
       key: 'resources',
-      label: 'Ресурсы',
+      label: t('shop.success.resources'),
       node: <ResourceRewardLine reward={resources} fmt={fmt} iconSize="sm" />,
     });
   }
@@ -49,7 +44,7 @@ function buildGrantedLines(granted, product, locale = 'ru') {
     Object.entries(chests).forEach(([id, n]) => {
       lines.push({
         key: `chest-${id}`,
-        label: CHEST_LABELS[id] || id.replace(/_/g, ' '),
+        label: chestName(t, id, id.replace(/_/g, ' ')),
         node: <span className="purchase-success__line-val">×{n}</span>,
       });
     });
@@ -58,7 +53,7 @@ function buildGrantedLines(granted, product, locale = 'ru') {
   if (granted?.vipCredit || reward.vipCredit) {
     lines.push({
       key: 'vip',
-      label: 'VIP-прогресс',
+      label: t('shop.success.vipProgress'),
       node: <span className="purchase-success__line-val">+{fmt(granted?.vipCredit ?? reward.vipCredit)}</span>,
     });
   }
@@ -66,16 +61,16 @@ function buildGrantedLines(granted, product, locale = 'ru') {
   if (granted?.battlePassPremium || reward.battlePassPremium) {
     lines.push({
       key: 'bp',
-      label: 'Боевой пропуск',
-      node: <span className="purchase-success__line-val">Премиум активирован</span>,
+      label: t('shop.success.battlePass'),
+      node: <span className="purchase-success__line-val">{t('shop.success.battlePassOn')}</span>,
     });
   }
 
   if (granted?.battlePassElite || reward.battlePassElite) {
     lines.push({
       key: 'bp-elite',
-      label: 'Элитный пропуск',
-      node: <span className="purchase-success__line-val">Elite активирован</span>,
+      label: t('shop.success.elitePass'),
+      node: <span className="purchase-success__line-val">{t('shop.success.elitePassOn')}</span>,
     });
   }
 
@@ -86,7 +81,7 @@ function buildGrantedLines(granted, product, locale = 'ru') {
     const c = cosmeticDisplay(cosmeticId, locale);
     lines.push({
       key: 'cosmetic',
-      label: 'Косметика',
+      label: t('shop.success.cosmetic'),
       node: (
         <span className="purchase-success__line-val">
           {c.name}
@@ -100,14 +95,14 @@ function buildGrantedLines(granted, product, locale = 'ru') {
     lines.push({
       key: 'founder',
       label: 'Founder Badge',
-      node: <span className="purchase-success__line-val">Получен</span>,
+      node: <span className="purchase-success__line-val">{t('shop.success.received')}</span>,
     });
   }
 
   if (granted?.epicHero) {
     lines.push({
       key: 'epic-hero',
-      label: 'Эпик герой',
+      label: t('shop.success.epicHero'),
       node: <span className="purchase-success__line-val">{granted.epicHero.name}</span>,
     });
   }
@@ -115,7 +110,7 @@ function buildGrantedLines(granted, product, locale = 'ru') {
   if (granted?.epicEquipment) {
     lines.push({
       key: 'epic-gear',
-      label: 'Эпик предмет',
+      label: t('shop.success.epicItem'),
       node: <span className="purchase-success__line-val">{granted.epicEquipment.name}</span>,
     });
   }
@@ -134,9 +129,10 @@ export default function RealShopPurchaseSuccess({
   onClose,
 }) {
   useBodyScrollLock(true);
-  const { locale } = useI18n();
-  const lines = buildGrantedLines(granted, product, locale);
+  const { locale, t } = useI18n();
+  const lines = buildGrantedLines(granted, product, locale, t);
   const destination = notice?.destination || null;
+  const destText = destinationText(t, destination);
   const grantedText = notice?.grantedText || '';
 
   const handleDestination = () => {
@@ -156,13 +152,13 @@ export default function RealShopPurchaseSuccess({
         <div className="purchase-success__icon-wrap" aria-hidden>
           <ResourceIcon type="crystals" size="lg" />
         </div>
-        <h2 id="purchase-success-title" className="purchase-success__title">Покупка успешно завершена</h2>
-        <p className="purchase-success__product">{product?.name}</p>
+        <h2 id="purchase-success-title" className="purchase-success__title">{t('shop.success.title')}</h2>
+        <p className="purchase-success__product">{productName(t, product?.productId, product?.name)}</p>
 
-        <p className="purchase-success__granted-badge">✓ Товар начислен</p>
+        <p className="purchase-success__granted-badge">{t('shop.success.granted')}</p>
 
         <div className="purchase-success__rewards">
-          <p className="purchase-success__rewards-label">Вы получили</p>
+          <p className="purchase-success__rewards-label">{t('shop.success.youGot')}</p>
           {grantedText && <p className="purchase-success__granted-text">{grantedText}</p>}
           <ul className="purchase-success__list">
             {lines.map((line) => (
@@ -175,15 +171,15 @@ export default function RealShopPurchaseSuccess({
         </div>
 
         {destination?.location && (
-          <p className="purchase-success__location">{destination.location}</p>
+          <p className="purchase-success__location">{destText?.location}</p>
         )}
 
         {paidAmount != null && currency && (
           <p className="purchase-success__paid">
-            Оплачено:{' '}
+            {t('shop.success.paid')}{' '}
             <b>
               {currency === 'CRYSTALS'
-                ? `${fmt(paidAmount)} алмазов`
+                ? t('shop.success.paidCrystals', { n: fmt(paidAmount) })
                 : formatShopPrice(paidAmount, currency)}
             </b>
           </p>
@@ -196,22 +192,22 @@ export default function RealShopPurchaseSuccess({
             rel="noopener noreferrer"
             className="purchase-success__tx"
           >
-            Посмотреть транзакцию
+            {t('shop.success.viewTx')}
           </a>
         )}
 
         {destination?.area && destination.area !== 'balance' && onNavigate ? (
           <div className="purchase-success__actions">
             <GameButton type="button" className="btn btn-gold purchase-success__btn" onClick={handleDestination}>
-              {destination.buttonLabel || 'Перейти'}
+              {destText?.button || t('shop.success.go')}
             </GameButton>
             <button type="button" className="purchase-success__later" onClick={onClose}>
-              Позже
+              {t('shop.success.later')}
             </button>
           </div>
         ) : (
           <GameButton type="button" className="btn btn-gold purchase-success__btn" onClick={onClose}>
-            {destination?.buttonLabel || 'Отлично!'}
+            {destText?.button || t('shop.success.done')}
           </GameButton>
         )}
       </div>

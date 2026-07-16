@@ -1220,6 +1220,8 @@ export default {
     desc: { iron_sword: 'A simple but reliable smith\'s blade.', leather_armor: 'Light armor made from beast hide.', sharpening_stone: 'Temporarily boosts the hero\'s attack.', blood_amulet: 'An amulet that feeds on enemy blood.', rune_elixir: 'Boosts crit and speed for one farming session.', hero_seal: 'An ancient seal that strengthens a warrior\'s spirit.', dragon_bulwark: 'A powerful protective artifact made from dragon shards.' },
   },
   shop: {
+    tabTitle: 'Shop',
+    vipDiscount: 'VIP {level}: {percent}% off',
     title: 'Lord\'s Shop',
     lead: 'Starter packs and diamonds — USDC/SOL · everything else — in-game diamonds',
     loading: 'Loading the shop…',

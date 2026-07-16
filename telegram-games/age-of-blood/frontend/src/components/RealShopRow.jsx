@@ -5,8 +5,10 @@ import { UI_ICON_PATHS } from '../app/gameUiShared';
 import { fmt } from '../utils/gameFormat';
 import { shopItemImage, cosmeticImage } from '../utils/imageAssets';
 import RealShopRewardPopover from './RealShopRewardPopover';
+import { productName } from '../utils/shopText';
+import { useI18n } from '../i18n';
 
-function buildContentItems(reward) {
+function buildContentItems(reward, t) {
   if (!reward) return [];
   const items = [];
 
@@ -21,7 +23,7 @@ function buildContentItems(reward) {
       key: 'epic-hero',
       icon: <NavIcon src={UI_ICON_PATHS.sword} alt="" />,
       qty: '1',
-      label: 'Эпик герой',
+      label: t('shop.epicHero'),
     });
   }
   if (reward.epicEquipment) {
@@ -29,7 +31,7 @@ function buildContentItems(reward) {
       key: 'epic-gear',
       icon: <NavIcon src={UI_ICON_PATHS.gears} alt="" />,
       qty: '1',
-      label: 'Эпик шмот',
+      label: t('shop.epicGear'),
     });
   }
   ['gold', 'wood', 'stone', 'iron'].forEach((k) => {
@@ -105,7 +107,7 @@ export default function RealShopRow({
   discountPercent,
   solUsdPrice,
   locked = false,
-  lockedLabel = 'Доступно с 3-го уровня',
+  lockedLabel,
   crystalPrice,
   originalCrystalPrice,
   userCrystals,
@@ -115,8 +117,11 @@ export default function RealShopRow({
   purchased,
   onBuy,
 }) {
+  const { t } = useI18n();
   const [rewardOpen, setRewardOpen] = useState(false);
-  const items = buildContentItems(product.reward);
+  const items = buildContentItems(product.reward, t);
+  const name = productName(t, product.productId, product.name);
+  const lockLabel = lockedLabel || t('shop.lockedShort', { level: 3 });
   const ribbon = ribbonLabel(product);
   const bonusItems = items.filter((i) => i.key === 'vip');
   const isCrypto = paymentType === 'crypto';
@@ -140,8 +145,8 @@ export default function RealShopRow({
             type="button"
             className="shop-row__icon-box"
             onClick={openRewards}
-            aria-label={`Награды: ${product.name}`}
-            title="Показать награды"
+            aria-label={t('shop.rewardsOf', { name })}
+            title={t('shop.showRewards')}
           >
             {ribbon && <span className="shop-row__ribbon">{ribbon}</span>}
             {rowIcon(product)}
@@ -149,16 +154,16 @@ export default function RealShopRow({
         </div>
 
         <div className="shop-row__center">
-          <p className="shop-row__name">{product.name}</p>
+          <p className="shop-row__name">{name}</p>
           <div className="shop-row__items">
             {items.filter((i) => i.key !== 'vip').map((item) => (
               <button
                 key={item.key}
                 type="button"
                 className="shop-row__item"
-                title={item.label || 'Показать награды'}
+                title={item.label || t('shop.showRewards')}
                 onClick={openRewards}
-                aria-label={item.label || 'Показать награды'}
+                aria-label={item.label || t('shop.showRewards')}
               >
                 <span className="shop-row__item-icon">{item.icon}</span>
                 <span className="shop-row__item-qty">{item.qty}</span>
@@ -187,10 +192,10 @@ export default function RealShopRow({
                 className={`shop-row__buy ${locked ? 'shop-row__buy--locked' : ''}`}
                 disabled={disabled || purchased || locked}
                 onClick={onBuy}
-                title={locked ? lockedLabel : undefined}
+                title={locked ? lockLabel : undefined}
               >
                 {locked ? (
-                  <span className="shop-row__buy-locked">🔒 {lockedLabel}</span>
+                  <span className="shop-row__buy-locked">🔒 {lockLabel}</span>
                 ) : (
                   <>
                     <span className="shop-row__buy-icon">$</span>
@@ -208,7 +213,7 @@ export default function RealShopRow({
               )}
               {!locked && product.isUpgrade && (
                 <span className="shop-row__price-alt shop-row__price-alt--upgrade">
-                  Улучшение · доплата
+                  {t('shop.upgrade')}
                 </span>
               )}
             </>
@@ -222,7 +227,7 @@ export default function RealShopRow({
                 className={`shop-row__buy shop-row__buy--crystals ${crystalAffordable ? 'shop-row__buy--affordable' : ''}`}
                 disabled={disabled || purchased || !crystalAffordable}
                 onClick={onBuy}
-                title={!crystalAffordable ? 'Недостаточно алмазов' : undefined}
+                title={!crystalAffordable ? t('shop.notEnoughCrystals') : undefined}
               >
                 <ResourceIcon type="crystals" size="sm" />
                 <span className="shop-row__buy-val">{fmt(crystalPrice)}</span>
@@ -231,8 +236,8 @@ export default function RealShopRow({
           )}
           <p className="shop-row__limit">
             {product.oneTime
-              ? (purchased ? 'Куплено · 1/1' : 'Лимит · 1 раз')
-              : 'Без лимита'}
+              ? (purchased ? t('shop.limitPurchased') : t('shop.limitOnce'))
+              : t('shop.limitNone')}
           </p>
         </div>
       </article>

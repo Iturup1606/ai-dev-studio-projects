@@ -43,6 +43,32 @@ describe('shop localization', () => {
     assert.deepEqual(keys(zh), keys(ru), 'zh.js shop keys drifted from ru.js');
   });
 
+  it('has no Russian literals left in the shop components', async () => {
+    const fs = require('fs');
+    const SRC = path.join(__dirname, '..', '..', 'frontend', 'src');
+    const files = [
+      'components/RealShopPanel.jsx',
+      'components/RealShopRow.jsx',
+      'components/RealShopPurchaseSuccess.jsx',
+      'components/RealShopRewardPopover.jsx',
+      'components/PurchaseHistorySection.jsx',
+      'tabs/ShopTab.jsx',
+    ];
+    const offenders = [];
+    for (const rel of files) {
+      const lines = fs.readFileSync(path.join(SRC, rel), 'utf8').split(/\r?\n/);
+      lines.forEach((line, i) => {
+        // Comments may stay Russian — only what can reach the screen matters.
+        const code = line.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
+        if (CYRILLIC.test(code)) offenders.push(`  ${rel}:${i + 1} ${line.trim()}`);
+      });
+    }
+    assert.equal(
+      offenders.length, 0,
+      `shop components must pull text from i18n, not hardcode Russian:\n${offenders.join('\n')}`
+    );
+  });
+
   it('covers every catalog product, retired ones included', async () => {
     const { REAL_SHOP_CATALOG } = require('../shop-catalog');
     const products = Array.isArray(REAL_SHOP_CATALOG) ? REAL_SHOP_CATALOG : Object.values(REAL_SHOP_CATALOG);

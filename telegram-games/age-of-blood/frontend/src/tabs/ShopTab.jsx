@@ -4,6 +4,7 @@ import { TAB_ICONS } from '../constants/tabIcons';
 import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import RealShopPanel from '../components/RealShopPanel';
+import { useI18n } from '../i18n';
 import './ShopTab.css';
 
 export default function ShopTab({
@@ -15,6 +16,7 @@ export default function ShopTab({
   user,
   onNavigate,
 }) {
+  const { t } = useI18n();
   const vipDiscount = vip?.shopDiscount || 0;
 
   const displayRes = {
@@ -24,7 +26,7 @@ export default function ShopTab({
 
   return (
     <div className="tab-content shop-tab shop-tab--bazaar">
-      <TabTitleRow titleImg={TAB_ICONS.shop} title="Магазин" helpId="tabs.shop" />
+      <TabTitleRow titleImg={TAB_ICONS.shop} title={t('shop.tabTitle')} helpId="tabs.shop" />
 
       <header className="shop-tab__header">
         <div className="shop-tab__balance">
@@ -40,7 +42,7 @@ export default function ShopTab({
         {vipDiscount > 0 && (
           <div className="shop-tab__vip">
             <ResourceIcon type="vip" size="sm" />
-            <span>VIP {vip.level}: скидка −{Math.round(vipDiscount * 100)}%</span>
+            <span>{t('shop.vipDiscount', { level: vip.level, percent: Math.round(vipDiscount * 100) })}</span>
           </div>
         )}
       </header>

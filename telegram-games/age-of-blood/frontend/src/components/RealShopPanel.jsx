@@ -15,23 +15,20 @@ const SECTION_BANNER = {
 };
 import RealShopPurchaseSuccess from './RealShopPurchaseSuccess';
 import RealShopRow from './RealShopRow';
+import { useI18n } from '../i18n';
 import './RealShopPanel.css';
 
 const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
 
-const SECTION_LABELS = {
-  starter: 'Стартовые наборы · за деньги',
-  diamonds: 'Алмазы · за USDC/SOL',
-  season_pass: 'Боевые пропуски · стандартный $10 / элитный $18',
-  chests: 'Сундуки · за алмазы',
-  resources: 'Ресурсы · за алмазы',
-  vip: 'VIP · за алмазы',
-  battle_pass: 'Боевой пропуск · за алмазы',
-  cosmetics: 'Косметика · за алмазы',
-  founder: 'Founder Pack · за алмазы',
+/** Section headings live in the shop dictionary, keyed by category id. */
+const sectionLabel = (t, id) => {
+  const key = `shop.cat.${id}`;
+  const s = t(key);
+  return s === key ? id : s;
 };
 
 export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0, lordLevel = 1, onNavigate }) {
+  const { t } = useI18n();
   const wallet = useMainnetWallet();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -41,7 +38,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
   const minLordLevel = catalog?.minLordLevel || 3;
   const purchaseLocked = (lordLevel || 1) < minLordLevel;
-  const lockMessage = `Реальные покупки открываются с ${minLordLevel}-го уровня. Пройдите обучение и улучшите героя.`;
+  const lockMessage = t('shop.locked', { level: minLordLevel });
   const [buyingId, setBuyingId] = useState(null);
   const [purchaseSuccess, setPurchaseSuccess] = useState(null);
   const [error, setError] = useState('');
@@ -74,11 +71,11 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       .filter((id) => byCat[id]?.length)
       .map((id) => ({
         id,
-        label: SECTION_LABELS[id] || id,
+        label: sectionLabel(t, id),
         products: byCat[id],
         paymentType: byCat[id][0]?.paymentType || 'crystals',
       }));
-  }, [catalog]);
+  }, [catalog, t]);
 
   const hasCryptoProducts = useMemo(
     () => (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
@@ -207,7 +204,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
       // Payment signed & sent — reward is NOT granted yet. Show a granting status
       // and only celebrate once the backend confirms fulfillment.
-      setStatus('Платёж подтверждён. Начисляем покупку…');
+      setStatus(t('shop.paidConfirming'));
 
       const result = await api(`/api/real-shop/orders/${encodeURIComponent(order.orderId)}/confirm`, {
         userId,
@@ -220,7 +217,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       // Fulfillment still pending (rare interruption) — it will self-heal; tell
       // the player it will be restored automatically instead of a false success.
       if (result.ok === false || result.stage === 'reconcile_pending') {
-        setError(result.statusMessage || 'Платёж подтверждён. Покупка будет восстановлена автоматически.');
+        setError(result.statusMessage || t('shop.paidPending'));
         return;
       }
 
@@ -270,7 +267,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   if (loading) {
     return (
       <div className="real-shop real-shop--loading">
-        <p className="real-shop__hint">Загрузка магазина…</p>
+        <p className="real-shop__hint">{t('shop.loading')}</p>
       </div>
     );
   }
@@ -293,23 +290,23 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       <section className="real-shop real-shop--bazaar" aria-labelledby="real-shop-title">
         <header className="real-shop__top">
           <div>
-            <h2 id="real-shop-title" className="real-shop__title">Лавка Лорда</h2>
-            <p className="real-shop__lead">Стартовые наборы и алмазы — USDC/SOL · остальное — алмазы в игре</p>
+            <h2 id="real-shop-title" className="real-shop__title">{t('shop.title')}</h2>
+            <p className="real-shop__lead">{t('shop.lead')}</p>
           </div>
         </header>
 
         {!catalog?.enabled && (
           <div className="real-shop__notice real-shop__notice--muted">
-            Магазин за криптовалюту скоро откроется. Алмазы доступны в игре.
+            {t('shop.comingSoon')}
           </div>
         )}
 
         {catalog?.enabled && hasCryptoProducts && catalog?.paymentsReady && (
           <div className="real-shop__notice real-shop__notice--ok">
             <span>
-              Оплата через SOL или USDC
+              {t('shop.payVia')}
               {currency === 'SOL' && solUsdPrice > 0 && (
-                <span className="real-shop__rate"> · курс 1 SOL ≈ ${solUsdPrice.toFixed(2)}</span>
+                <span className="real-shop__rate">{t('shop.rate', { price: solUsdPrice.toFixed(2) })}</span>
               )}
             </span>
             {catalog?.currencies?.length > 1 && (
@@ -331,7 +328,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
         {catalog?.enabled && hasCryptoProducts && !catalog?.paymentsReady && (
           <div className="real-shop__notice real-shop__notice--warn">
-            Покупки за криптовалюту временно недоступны — попробуйте позже.
+            {t('shop.halted')}
           </div>
         )}
 
@@ -348,8 +345,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
           {sections.length === 0 && (
             <p className="real-shop__hint real-shop__hint--empty">
               {catalog?.loadError
-                ? `Не удалось загрузить каталог: ${catalog.loadError}`
-                : 'Каталог пуст. Перезапустите backend и обновите страницу (Ctrl+F5).'}
+                ? t('shop.catalogError', { error: catalog.loadError })
+                : t('shop.catalogEmpty')}
             </p>
           )}
           {sections.map((section) => (
@@ -384,7 +381,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     discountPercent={product.discountPercent}
                     solUsdPrice={solUsdPrice}
                     locked={isCrypto && purchaseLocked}
-                    lockedLabel={`Доступно с ${minLordLevel}-го уровня`}
+                    lockedLabel={t('shop.lockedShort', { level: minLordLevel })}
                     crystalPrice={product.crystalPrice}
                     originalCrystalPrice={product.originalCrystalPrice}
                     userCrystals={userCrystals}

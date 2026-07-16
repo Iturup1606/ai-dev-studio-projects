@@ -1220,6 +1220,8 @@ export default {
     desc: { iron_sword: '简单却可靠的铁匠之刃。', leather_armor: '兽皮制成的轻甲。', sharpening_stone: '暂时提升英雄的攻击。', blood_amulet: '以敌人鲜血为食的护符。', rune_elixir: '在一次刷本中提升暴击和速度。', hero_seal: '强化战士精神的远古印记。', dragon_bulwark: '由龙鳞碎片制成的强力防护神器。' },
   },
   shop: {
+    tabTitle: '商店',
+    vipDiscount: 'VIP {level}：减免 {percent}%',
     title: '领主商店',
     lead: '新手礼包与钻石 — USDC/SOL · 其余商品 — 游戏内钻石',
     loading: '正在加载商店…',
