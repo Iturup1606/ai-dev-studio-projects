@@ -3,6 +3,7 @@
 const { addBloodRubies } = require('./account-talents');
 const { displayLordName } = require('./lord-name');
 const { isTestAccount } = require('./guest-auth');
+const { resetUserForGameSeason } = require('./game-season');
 
 // Keys that map onto user.resources.* (the anti-cheat ledger tracks these).
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
@@ -51,10 +52,55 @@ function playerReport(user) {
   return report;
 }
 
+// KV-aware lookup: in serverless the in-memory `users` map is NOT fully populated
+// (accounts live in KV, loaded on demand), so `users[id]` alone returns undefined
+// for anyone not recently active — which is why the panel "can't find players by id".
+async function resolvePlayer(users, storage, id) {
+  if (!id) return null;
+  if (users[id]) return users[id];
+  if (storage && storage.useKv && storage.loadUser) {
+    try {
+      const fresh = await storage.loadUser(id);
+      if (fresh) { users[id] = fresh; return fresh; }
+    } catch { /* fall through to not-found */ }
+  }
+  return null;
+}
+
 function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage }) {
-  // Read-only player inspection.
-  app.get('/api/admin/players/:userId', adminAuth, (req, res) => {
-    const user = users[req.params.userId];
+  // List / search players so the admin can discover ids (name/email/id substring).
+  // Reads the KV user index in production, falls back to the in-memory map locally.
+  app.get('/api/admin/players', adminAuth, async (req, res) => {
+    const q = String(req.query.q || '').toLowerCase().trim();
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    let map = null;
+    if (storage && storage.useKv && storage.loadAllUsers) {
+      try { map = await storage.loadAllUsers(); } catch { map = null; }
+    }
+    const all = map ? Object.values(map) : Object.values(users);
+    const matches = all.filter((u) => {
+      if (!q) return true;
+      const id = String(u.id || '').toLowerCase();
+      const name = String(displayLordName(u) || '').toLowerCase();
+      const email = String(u.email || u.emailLower || '').toLowerCase();
+      return id.includes(q) || name.includes(q) || email.includes(q);
+    });
+    matches.sort((a, b) => (b.lastUpdate || b.updatedAt || 0) - (a.lastUpdate || a.updatedAt || 0));
+    const players = matches.slice(0, limit).map((u) => ({
+      id: u.id,
+      lordName: displayLordName(u),
+      email: u.email || null,
+      lordLevel: u.lordLevel ?? u.level ?? null,
+      lastActive: u.lastUpdate || u.updatedAt || null,
+      crystals: Number(u.resources?.crystals || 0),
+      heroesCount: Array.isArray(u.heroes) ? u.heroes.length : 0,
+    }));
+    return res.json({ total: matches.length, shown: players.length, players });
+  });
+
+  // Read-only player inspection (KV-aware).
+  app.get('/api/admin/players/:userId', adminAuth, async (req, res) => {
+    const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
     return res.json(playerReport(user));
   });
@@ -62,7 +108,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
   // Delete ONE account by id (KV keys + index + username index + in-memory).
   app.delete('/api/admin/players/:userId', adminAuth, async (req, res) => {
     const id = req.params.userId;
-    const user = users[id];
+    const user = await resolvePlayer(users, storage, id);
     const usernameLower = user && user.usernameLower;
     if (users[id]) delete users[id];
     try {
@@ -93,9 +139,32 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
     return res.json({ ok: true, wiped: count });
   });
 
+  // LIVE season reset for ALL players — irreversible mass op (per-user archive is
+  // created by resetUserForGameSeason so progress is restorable). Guarded by an
+  // explicit confirm phrase like wipe-all. Heavy in serverless; fine for a small base.
+  app.post('/api/admin/season/reset', adminAuth, async (req, res) => {
+    if ((req.body && req.body.confirm) !== 'RESET SEASON') {
+      return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON" }' });
+    }
+    let map = null;
+    if (storage && storage.useKv && storage.loadAllUsers) {
+      try { map = await storage.loadAllUsers(); } catch { map = null; }
+    }
+    const allUsers = map ? Object.values(map) : Object.values(users);
+    const now = Date.now();
+    const ids = [];
+    for (const u of allUsers) {
+      if (!u || !u.id) continue;
+      users[u.id] = u; // ensure in-memory so the save picks it up
+      try { resetUserForGameSeason(users[u.id], now); ids.push(u.id); } catch { /* skip a broken profile */ }
+    }
+    saveDataToDisk(...ids);
+    return res.json({ ok: true, reset: ids.length });
+  });
+
   // Grant / adjust resources through the audited resource ledger.
-  app.post('/api/admin/players/:userId/grant', adminAuth, (req, res) => {
-    const user = users[req.params.userId];
+  app.post('/api/admin/players/:userId/grant', adminAuth, async (req, res) => {
+    const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
 
     const body = req.body || {};

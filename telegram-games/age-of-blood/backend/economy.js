@@ -12,13 +12,18 @@
 const ECON_SCALE = 10;
 
 /** Four dedicated production buildings; level 1 totals 1,000 resources/hour. */
+// Базовый пассивный доход на 1 уровне = 1000/час всего (gold 400 + wood 250 + stone 200
+// + iron 150). База НЕ масштабируется — вместо этого прокачка зданий добычи ощутимо
+// поднимает доход (см. RESOURCE_BUILDING_GROWTH ниже), закрывая разрыв с ×10 экономикой.
 const RESOURCE_PRODUCTION = {
   gold:  { building: 'gold_mine', basePerHour: 400 },
   wood:  { building: 'sawmill', basePerHour: 250 },
   stone: { building: 'quarry', basePerHour: 200 },
   iron:  { building: 'iron_mine', basePerHour: 150 },
 };
-const RESOURCE_BUILDING_GROWTH = 1.35;
+// +50% добычи за уровень здания — прокачка ощутимо поднимает пассивный доход
+// (L1 база 1000/ч → к L~12-15 доход в масштабе ×10 экономики).
+const RESOURCE_BUILDING_GROWTH = 1.5;
 const PRODUCTION_BUILDING_IDS = new Set(Object.values(RESOURCE_PRODUCTION).map((v) => v.building));
 
 function resourceProductionPerHour(buildings, resource) {
@@ -53,7 +58,7 @@ function researchCost(_node, currentTier) {
 const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 const BUILDING_UPGRADE_GROWTH = 2;
 const PRODUCTION_BUILDING_UPGRADE_BASE = 500 * ECON_SCALE;
-const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.75;
+const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.6;
 const LAB_UPGRADE_BASE = 250;
 const LAB_UPGRADE_GROWTH = 1.6;
 
@@ -327,8 +332,8 @@ function publicCastleTreasury(user) {
 /** Целевые ориентиры баланса (F2P, ~1 ч активной игры в день). */
 const BALANCE_TARGETS = {
   day1:  { passiveTotalPerHour: 1000, passiveGoldPerHour: 400, passiveIronPerHour: 150, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
-  day7:  { passiveTotalPerHour: 5000, passiveGoldPerHour: 2000, passiveIronPerHour: 750, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
-  day30: { passiveTotalPerHour: 25000, passiveGoldPerHour: 10000, passiveIronPerHour: 3750, freeCrystalsPerDay: 100, summonsPerDay: 1.0, buildingUpgrades: '8–12' },
+  day7:  { passiveTotalPerHour: 7600, passiveGoldPerHour: 3040, passiveIronPerHour: 1140, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
+  day30: { passiveTotalPerHour: 130000, passiveGoldPerHour: 52000, passiveIronPerHour: 19500, freeCrystalsPerDay: 100, summonsPerDay: 1.0, buildingUpgrades: '8–12' },
 };
 
 module.exports = {

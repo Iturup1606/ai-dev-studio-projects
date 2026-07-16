@@ -212,6 +212,9 @@ export function CodexDetail({ hero, onClose, owned = true }) {
                   </div>
                   <span className="cdx-stat-val" style={{ color: meta.color }}>
                     {formatCombatStat(k, v)}
+                    {k === 'def' && combat.mitigationPct > 0 && (
+                      <small style={{ opacity: 0.75, marginLeft: 4 }}>−{combat.mitigationPct}%</small>
+                    )}
                   </span>
                 </div>
               );

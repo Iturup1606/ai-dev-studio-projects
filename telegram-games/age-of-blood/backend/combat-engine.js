@@ -136,7 +136,10 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
     + statusPower(attacker, 'buff_crit', currentRound) * 0.1;
   const critChance = Math.max(0.05, Math.min(0.55, acc * 0.004 + critBonus));
   const isCrit = rng() < critChance;
-  const critMult = 1.8 + (specs.critDamage || 0);
+  // Кап крит-множителя: критурон стакается из статов+талантов+легендарок без предела
+  // и раньше сдерживался только HIT_CAP (что делало крит-билды сильнее против жирных
+  // боссов). Явный потолок 3.5× = базовые 1.8 + до +1.7 бонусного крит-урона.
+  const critMult = Math.min(3.5, 1.8 + (specs.critDamage || 0));
   let dmg = Math.round(baseDamage * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
@@ -599,17 +602,16 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const cursePow = statusPower(target, 'curse', round);
     const curseMult = cursePow > 0 ? 1 + Math.min(0.25, 0.1 * cursePow) : 1;
     let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult));
+    // Единый бюджет митигации: поглощение (absorb) + щит + защита (defPct) складываются
+    // и ограничены ОДНИМ капом 0.80 (мин. 20% урона проходит). Раньше absorb (кап 0.7) и
+    // defPct (кап 0.75) применялись перемножением → до ~92.5% снижения, и танки стопорили
+    // damage-race. Общий аддитивный кап это устраняет, оставляя защиту сильной, но не глухой.
     const absorb = target.equipSpecials?.damageAbsorb || 0;
     const shieldPow = statusPower(target, 'shield', round);
     const shieldAbsorb = shieldPow > 0 ? Math.min(0.35, 0.15 * shieldPow) : 0;
-    if (absorb > 0 || shieldAbsorb > 0) {
-      dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.7, absorb + shieldAbsorb))));
-    }
-    // Итоговое снижение урона от защиты жёстко ограничено, иначе стак защиты из
-    // статов + талантов + выносливости + косметики + крафт-баффов уходит к ~100%
-    // и любой удар превращается в 1 урона (неуязвимость). Кап 0.75 = минимум 25% урона.
-    const defPct = Math.min(0.75, target.statBonuses?.defensePct || 0);
-    if (defPct > 0) dmg = Math.max(1, Math.round(dmg * (1 - defPct)));
+    const defPct = target.statBonuses?.defensePct || 0;
+    const mitigation = Math.min(0.80, absorb + shieldAbsorb + defPct);
+    if (mitigation > 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
     if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * seasonModifier.damageTakenMult));
     }

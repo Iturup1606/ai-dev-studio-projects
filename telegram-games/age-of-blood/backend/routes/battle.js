@@ -738,9 +738,12 @@ function registerBattleRoutes(app, deps) {
       stone: 15 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
       crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
     };
-    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pve');
     if (wavesWon > 0) {
-      ac.applyResourceChange(user, reward, {
+      // Масштабируем награды талантами аккаунта (как /pve и /tower); крист — после, с капом.
+      ensureAccountExpertise(user);
+      const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
+      if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
+      ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_waves_win',
         requestId,
         meta: { wavesWon, wavesSeed, battleId },

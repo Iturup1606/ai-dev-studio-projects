@@ -51,6 +51,8 @@ export function resolveCombatProfile(hero) {
       hp: Math.round(Number(hero.maxHp ?? cp.hp) || 0),
       atk: Math.round(Number(cp.atk) || 0),
       def: Math.round(Number(cp.def) || 0),
+      // Реальное снижение урона (%) от вложений в защиту — приходит с сервера.
+      mitigationPct: Math.round(Number(cp.mitigationPct) || 0),
       spd: Math.round(Number(cp.spd) || 0),
       crit: Math.round(Number(cp.crit) || 0),
       // INT всегда из профиля или базовых статов — даже если старый combatProfile без int.

@@ -1308,7 +1308,9 @@ function stoneCapFor(user) {
 }
 
 function ironCapFor(user) {
-  return (4000 + user.buildings.kuznitsa.level * 8000) * ECON_SCALE;
+  // База 5000 (было 4000): ур.1 кап = 130k, чтобы первый эпик-крафт (≈125k железа)
+  // физически помещался в хранилище без обязательного апгрейда кузницы.
+  return (5000 + user.buildings.kuznitsa.level * 8000) * ECON_SCALE;
 }
 
 const territoryHelpers = () => ({
@@ -1976,6 +1978,9 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
         : (computedStats.str || 0) * 1.8 + (computedStats.int || 0) * 1.1
     ),
     def: Math.round((computedStats.acc || 0) * 0.6 + (computedStats.sta || 0) * 0.4),
+    // Реальное снижение урона в бою от вложений героя в защиту (стат «Защита»),
+    // с тем же капом 0.80, что и в combat-engine — чтобы число не вводило в заблуждение.
+    mitigationPct: Math.round(Math.min(0.80, battleExtrasFromStatLevels(h.statLevels || {})?.statBonuses?.defensePct || 0) * 100),
     spd: computedStats.agi || 0,
     crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * 0.4))),
     int: Math.round(computedStats.int || 0),
