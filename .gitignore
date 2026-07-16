@@ -150,3 +150,9 @@ ADMIN/
 admin.txt
 *.key
 *keypair*.json
+
+# Android build artifacts (never committed)
+*.apk
+*.aab
+*.keystore
+*.jks
