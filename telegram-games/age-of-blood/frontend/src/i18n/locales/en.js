@@ -1199,7 +1199,7 @@ export default {
   profileExtra: {
     chestsTitle: '🎁 Power chests', chestReq: 'Power {power}+', chestClaim: 'Claim', chestGot: '✅ Received {name}!',
     inviteManual: 'Open the link manually: {link}', inviteTitle: 'Invite a friend', inviteAnd: 'and', invitePer: 'each · Invited: {count}', inviteBtn: 'Invite',
-    vipIncome: '+{pct}% building income', vipCombat: '+{pct}% battle damage', vipDiscount: '−{pct}% on buying crystals with gold',
+    vipIncome: '+{pct}% building income', vipCombat: '+{pct}% PvE damage',
     vipIntro: 'VIP is raised by buying crystals in the shop. Bonuses are permanent.', vipSpent: '{n} 💎 spent',
     slotClose: 'Close', unequip: 'Unequip', backpackAvail: 'Available in backpack:', noItems: 'No items — craft them in the Forge', worn: 'Equipped', toForge: '⚒️ To the forge — craft',
     buildingLevelShort: 'Lv.{lvl}',

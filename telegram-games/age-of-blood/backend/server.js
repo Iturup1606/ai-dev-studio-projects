@@ -1248,13 +1248,18 @@ function usedAmuletSlots(user) {
   }, 0);
 }
 
+// Two live perks only. shopDiscount was removed — it discounted a gold→diamond
+// purchase that does not exist (buy-crystals returns 403), so it advertised a
+// dead privilege. bonusIncome multiplies building income (calcIncome +
+// territory auto-collect); bonusCombat adds PvE hero damage only (zeroed in PvP
+// by applyBuildingCombatBonus). Thresholds unchanged.
 const VIP_LEVELS = [
-  { level:0, need:0,     bonusIncome:0,    bonusCombat:0,    shopDiscount:0    },
-  { level:1, need:2000,  bonusIncome:0.03, bonusCombat:0.02, shopDiscount:0.03 },
-  { level:2, need:5000,  bonusIncome:0.06, bonusCombat:0.04, shopDiscount:0.05 },
-  { level:3, need:12000, bonusIncome:0.10, bonusCombat:0.07, shopDiscount:0.08 },
-  { level:4, need:25000, bonusIncome:0.15, bonusCombat:0.10, shopDiscount:0.12 },
-  { level:5, need:50000, bonusIncome:0.20, bonusCombat:0.15, shopDiscount:0.15 },
+  { level:0, need:0,     bonusIncome:0,    bonusCombat:0    },
+  { level:1, need:2000,  bonusIncome:0.03, bonusCombat:0.02 },
+  { level:2, need:5000,  bonusIncome:0.06, bonusCombat:0.04 },
+  { level:3, need:12000, bonusIncome:0.10, bonusCombat:0.07 },
+  { level:4, need:25000, bonusIncome:0.15, bonusCombat:0.10 },
+  { level:5, need:50000, bonusIncome:0.20, bonusCombat:0.15 },
 ];
 function getVipTier(user) {
   const spent = user.lifetimeCrystalsPurchased || 0;
@@ -3122,7 +3127,9 @@ function applyBuildingCombatBonus(team, buildings, isPvp, researchBonus = 0, vip
   const kazarmaBonus = 1 + ((buildings.kazarma?.level || 1) * 0.03);
   const arenaBonus   = isPvp ? 1 + ((buildings.arena?.level || 1) * 0.04) : 1;
   const allianceBonus = extra.allianceBonus || 0;
-  const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + vipBonus + allianceBonus);
+  // VIP combat bonus is PvE-only — ranked PvP must stay pay-to-win-free.
+  const effectiveVip = isPvp ? 0 : vipBonus;
+  const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + effectiveVip + allianceBonus);
   const defMult = 1 + (extra.defense || 0);
   const accMult = 1 + (extra.precision || 0);
   const agiMult = 1 + (extra.evasion || 0);
@@ -3600,7 +3607,7 @@ app.get('/api/shop/status/:userId', (req, res) => {
       originalPrice: pkg?.price || {},
     };
   });
-  res.json({ deals, vipDiscount: getVipTier(user).shopDiscount });
+  res.json({ deals });
 });
 
 function executeMaterialCraft(user, recipeId) {
@@ -5016,9 +5023,6 @@ app.post('/api/shop/buy-pack', (req, res) => {
     const deal = getDailyDeals().find((d) => d.id === dealId && d.packId === packId);
     if (!deal) return res.status(400).json({ error: 'Сделка дня недоступна' });
     cost = applyPriceDiscount(pkg.price, deal.discount, packId);
-  } else {
-    const vipDiscount = getVipTier(user).shopDiscount;
-    if (cost.gold) cost.gold = Math.round(cost.gold * (1 - vipDiscount));
   }
 
   if (pkg.cooldownDays) {

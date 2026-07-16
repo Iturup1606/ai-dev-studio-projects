@@ -222,10 +222,11 @@ export function InviteFriendSection({ referralCount, userId }) {
 }
 
 export function formatVipPerks(tier, t = null) {
+  // Only live perks. The gold→diamond "shopDiscount" was removed as a dead
+  // privilege — the mechanic it discounted does not exist.
   const perks = [];
   if (tier.bonusIncome > 0) perks.push(t ? t('profileExtra.vipIncome', { pct: Math.round(tier.bonusIncome * 100) }) : `+${Math.round(tier.bonusIncome * 100)}% к доходу зданий`);
-  if (tier.bonusCombat > 0) perks.push(t ? t('profileExtra.vipCombat', { pct: Math.round(tier.bonusCombat * 100) }) : `+${Math.round(tier.bonusCombat * 100)}% к урону в бою`);
-  if (tier.shopDiscount > 0) perks.push(t ? t('profileExtra.vipDiscount', { pct: Math.round(tier.shopDiscount * 100) }) : `−${Math.round(tier.shopDiscount * 100)}% на покупку алмазов за золото`);
+  if (tier.bonusCombat > 0) perks.push(t ? t('profileExtra.vipCombat', { pct: Math.round(tier.bonusCombat * 100) }) : `+${Math.round(tier.bonusCombat * 100)}% к урону в PvE`);
   return perks;
 }
 

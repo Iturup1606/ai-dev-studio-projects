@@ -1203,7 +1203,7 @@ export default {
   profileExtra: {
     chestsTitle: '🎁 Сундуки за мощь', chestReq: 'Мощь {power}+', chestClaim: 'Забрать', chestGot: '✅ Получен {name}!',
     inviteManual: 'Откройте ссылку вручную: {link}', inviteTitle: 'Пригласи друга', inviteAnd: 'и', invitePer: 'за каждого · Приглашено: {count}', inviteBtn: 'Пригласить',
-    vipIncome: '+{pct}% к доходу зданий', vipCombat: '+{pct}% к урону в бою', vipDiscount: '−{pct}% на покупку алмазов за золото',
+    vipIncome: '+{pct}% к доходу зданий', vipCombat: '+{pct}% к урону в PvE',
     vipIntro: 'VIP повышается от покупок алмазов в магазине. Бонусы действуют постоянно.', vipSpent: '{n} 💎 потрачено',
     slotClose: 'Закрыть', unequip: 'Снять', backpackAvail: 'Доступно в рюкзаке:', noItems: 'Нет предметов — скрафтите в Кузнице', worn: 'Надето', toForge: '⚒️ В кузницу — скрафтить',
     buildingLevelShort: 'ур.{lvl}',

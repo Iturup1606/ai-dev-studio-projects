@@ -17,7 +17,6 @@ export default function ShopTab({
   onNavigate,
 }) {
   const { t } = useI18n();
-  const vipDiscount = vip?.shopDiscount || 0;
 
   const displayRes = {
     gold: resources.gold || 0,
@@ -39,12 +38,6 @@ export default function ShopTab({
             <b>{fmt(displayRes.crystals)}</b>
           </span>
         </div>
-        {vipDiscount > 0 && (
-          <div className="shop-tab__vip">
-            <ResourceIcon type="vip" size="sm" />
-            <span>{t('shop.vipDiscount', { level: vip.level, percent: Math.round(vipDiscount * 100) })}</span>
-          </div>
-        )}
       </header>
 
       <RealShopPanel

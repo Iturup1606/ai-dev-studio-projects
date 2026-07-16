@@ -1199,7 +1199,7 @@ export default {
   profileExtra: {
     chestsTitle: '🎁 战力宝箱', chestReq: '战力 {power}+', chestClaim: '领取', chestGot: '✅ 已获得 {name}！',
     inviteManual: '请手动打开链接：{link}', inviteTitle: '邀请好友', inviteAnd: '与', invitePer: '每人 · 已邀请：{count}', inviteBtn: '邀请',
-    vipIncome: '+{pct}% 建筑收益', vipCombat: '+{pct}% 战斗伤害', vipDiscount: '−{pct}% 用金币购买钻石',
+    vipIncome: '+{pct}% 建筑收益', vipCombat: '+{pct}% PvE 伤害',
     vipIntro: '在商店购买钻石可提升 VIP。加成永久生效。', vipSpent: '已花费 {n} 💎',
     slotClose: '关闭', unequip: '卸下', backpackAvail: '背包中可用：', noItems: '没有物品——在铁匠铺锻造', worn: '已装备', toForge: '⚒️ 前往铁匠铺锻造',
     buildingLevelShort: '{lvl} 级',
