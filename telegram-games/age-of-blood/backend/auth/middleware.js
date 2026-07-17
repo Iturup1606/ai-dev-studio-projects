@@ -18,6 +18,8 @@ const PUBLIC_API_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/verify',
   '/api/auth/resend-code',
+  '/api/auth/request-reset',
+  '/api/auth/reset-password',
   '/api/game-config',
   '/api/solana/config',
   '/api/solana/health',

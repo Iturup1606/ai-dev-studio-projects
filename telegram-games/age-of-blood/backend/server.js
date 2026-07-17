@@ -177,7 +177,6 @@ const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require
 const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, resolveAuthUserId, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
-const { pickInitUserId } = require('./auth/init-account');
 const { sessionVersionOf, sessionRejection } = require('./auth/session');
 const { registerAccountRoutes } = require('./auth/accounts');
 const { publicBetaRewards, rewardTierForRank, grantTierRewards, REWARDED_LEADERBOARDS } = require('./beta-rewards');
@@ -2244,47 +2243,35 @@ app.post('/api/init', async (req, res) => {
   let ref = req.body.ref;
   let sessionToken = null;
 
-  if (req.body.initData && BOT_TOKEN) {
+  // ── The ONLY thing that selects an account is a proven identity, in this order:
+  //   1) a valid SESSION token (login) — authoritative, ignores body.userId entirely;
+  //   2) Telegram initData (inside Telegram);
+  //   3) an EXISTING guest re-entering with its secret/device (grandfathered);
+  //   4) an EXPLICIT "play as guest" request (createGuest:true) — mints a new guest.
+  // A stale local guest id, a wallet address, or boundWallet NEVER pick an account.
+  let mode; // 'session' | 'telegram' | 'guest'
+  const sessionAuth = resolveAuthUserId(req);
+  if (sessionAuth?.userId) {
+    mode = 'session';
+    userId = sessionAuth.userId; // login decides — body.userId is ignored
+    profile = {};
+  } else if (req.body.initData && BOT_TOKEN) {
     const auth = createAuthFromInit(req.body.initData);
     if (!auth.ok) return res.status(401).json({ error: auth.error, code: 'INIT_DATA_INVALID' });
+    mode = 'telegram';
     userId = auth.userId;
     profile = auth.profile || {};
     sessionToken = auth.sessionToken;
     if (auth.startParam?.startsWith('ref_')) ref = auth.startParam.slice(4);
   } else if (ALLOW_GUEST && req.body.userId) {
+    mode = 'guest';
     userId = String(req.body.userId);
     if (!isValidGuestUserId(userId)) {
-      return res.status(400).json({
-        error: 'Некорректный идентификатор гостя',
-        code: 'GUEST_ID_INVALID',
-      });
+      return res.status(400).json({ error: 'Некорректный идентификатор гостя', code: 'GUEST_ID_INVALID' });
     }
     profile = req.body.profile || {};
   } else {
-    return res.status(401).json({
-      error: 'Откройте игру через Telegram или включите AUTH_ALLOW_GUEST=1 для локальной разработки',
-      code: 'AUTH_REQUIRED',
-    });
-  }
-
-  // ── Account priority: a valid session ALWAYS wins over a stale local guest id ──
-  // A signed session token proves a real login into a REGISTERED account (Afina).
-  // The browser may still hold an old guest id (Rut) in localStorage, which arrives
-  // as req.body.userId. Without this, /api/init loads the old guest first — and the
-  // guest branch below even OVERWRITES the real account's session token, silently
-  // logging the player out of Afina. We never merge data: we load the account the
-  // session proves and drop the stale guest's profile fields.
-  {
-    const sessionAuth = resolveAuthUserId(req);
-    if (sessionAuth?.userId && sessionAuth.userId !== userId) {
-      let sessionUser = null;
-      try { sessionUser = await findUser(sessionAuth.userId); } catch { /* fall back to body id */ }
-      const picked = pickInitUserId(userId, sessionAuth, sessionUser);
-      if (picked !== userId) {
-        userId = picked;
-        profile = {}; // never let the stale guest's profile touch the real account
-      }
-    }
+    return res.status(401).json({ error: 'Войдите в аккаунт, чтобы играть', code: 'AUTH_REQUIRED' });
   }
 
   let user;
@@ -2299,40 +2286,46 @@ app.post('/api/init', async (req, res) => {
     }
     throw e;
   }
-  const isNewUser = !user;
 
-  // Registered accounts (username/password) carry a guest_ id but authenticate
-  // via their session token, not the guest device/secret. /api/init is public, so
-  // authMiddleware doesn't bind an id — we verify the session token here directly.
-  // resolveAuthUserId only accepts a VALID session token, so a match proves a real
-  // login (no guest-secret needed, no impersonation possible).
-  if (!isNewUser && isGuestUserId(userId) && user.registered) {
-    const sessionAuth = resolveAuthUserId(req);
-    if (!sessionAuth || sessionAuth.userId !== userId) {
-      return res.status(401).json({ error: 'Войдите в аккаунт', code: 'AUTH_REQUIRED' });
+  if (mode === 'session') {
+    // The session proves the account. If it's gone (deleted) or the token predates a
+    // logout/password change, send the player to the login screen — never resurrect
+    // a deleted account and never fall back to a guest.
+    const reject = sessionRejection('session', sessionAuth.ver, user);
+    if (reject === 'ACCOUNT_NOT_FOUND') {
+      return res.status(401).json({ error: 'Аккаунт не найден. Войдите снова.', code: 'ACCOUNT_NOT_FOUND' });
     }
-  } else if (!isNewUser && isGuestUserId(userId)) {
-    const guestCheck = verifyGuestInitAccess(user, req.body.guestSecret || req.headers['x-guest-secret'], {
-      deviceId: req.body.deviceId,
-    });
-    if (!guestCheck.ok) {
-      return res.status(403).json({ error: guestCheck.error, code: guestCheck.code });
+    if (reject === 'SESSION_REVOKED') {
+      return res.status(401).json({ error: 'Сессия недействительна. Войдите снова.', code: 'SESSION_REVOKED' });
     }
-    if (guestCheck.migrated) {
-      try {
-        await saveDataToDisk(userId);
-      } catch (e) {
-        if (e.code === 'STORAGE_CONFLICT') {
-          return res.status(503).json({
-            error: 'Конфликт сохранения — повторите вход',
-            code: 'STORAGE_CONFLICT',
-          });
-        }
-        throw e;
+  } else if (mode === 'guest') {
+    if (user) {
+      // Grandfather: an existing guest re-enters with its secret (or legacy device).
+      const guestCheck = verifyGuestInitAccess(user, req.body.guestSecret || req.headers['x-guest-secret'], {
+        deviceId: req.body.deviceId,
+      });
+      if (!guestCheck.ok) {
+        return res.status(403).json({ error: guestCheck.error, code: guestCheck.code });
       }
+      if (guestCheck.migrated) {
+        try {
+          await saveDataToDisk(userId);
+        } catch (e) {
+          if (e.code === 'STORAGE_CONFLICT') {
+            return res.status(503).json({ error: 'Конфликт сохранения — повторите вход', code: 'STORAGE_CONFLICT' });
+          }
+          throw e;
+        }
+      }
+    } else if (req.body.createGuest !== true) {
+      // No session, an unknown guest id, and NOT an explicit "Play as guest" tap.
+      // Do NOT silently create a guest — send the player to the login screen.
+      return res.status(401).json({ error: 'Войдите или начните новую игру', code: 'AUTH_REQUIRED' });
     }
+    // else: createGuest === true and no such user → mint a fresh guest below.
   }
 
+  const isNewUser = !user;
   if (!user) {
     // Brand-new guest → assign a clean sequential numeric id (guest_100001, …)
     // instead of the random one the browser generated. Existing players keep theirs.

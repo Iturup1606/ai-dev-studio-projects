@@ -478,6 +478,141 @@ function registerAccountRoutes(app, deps) {
     return res.json({ ok: true, sessionToken, userId: user.id });
   });
 
+  // ── POST /api/auth/request-reset (public) — forgot password: email a reset code ──
+  app.post('/api/auth/request-reset', async (req, res) => {
+    try {
+      const email = normalizeEmail(req.body?.email);
+      if (!isValidEmail(email)) {
+        return res.status(400).json({ error: 'Please enter a valid email address' });
+      }
+      const id = await findUserIdByEmail(deps, email);
+      let user = id ? users[id] : null;
+      if (!user && id && storage && storage.useKv && typeof storage.loadUser === 'function') {
+        user = await storage.loadUser(id);
+        if (user) users[id] = user;
+      }
+      // Never reveal whether the email exists — always respond ok.
+      if (!user || !user.registered) {
+        return res.json({ ok: true });
+      }
+      const since = Date.now() - (user.emailCodeLastSentAt || 0);
+      if (since < RESEND_COOLDOWN_MS) {
+        const retryAfter = Math.ceil((RESEND_COOLDOWN_MS - since) / 1000);
+        return res.status(429).json({ error: 'Please wait before requesting another code', retryAfter });
+      }
+      const devCode = await issueVerificationCode(user);
+      saveDataToDisk(user.id);
+      const payload = { ok: true };
+      if (isDevCodeExposable()) payload.devCode = devCode;
+      return res.json(payload);
+    } catch (e) {
+      console.error('⚠️  /api/auth/request-reset:', e.message);
+      return res.status(500).json({ error: 'Could not start password reset' });
+    }
+  });
+
+  // ── POST /api/auth/reset-password (public) — set a new password with the code ──
+  app.post('/api/auth/reset-password', async (req, res) => {
+    try {
+      const email = normalizeEmail(req.body?.email);
+      const code = String(req.body?.code || '').trim();
+      const newPassword = req.body?.newPassword;
+      if (!isValidEmail(email) || !/^\d{6}$/.test(code)) {
+        return res.status(400).json({ error: 'Enter the 6-digit code from your email' });
+      }
+      if (!isValidPassword(newPassword)) {
+        return res.status(400).json({ error: 'Password must be 6-100 characters' });
+      }
+      const id = await findUserIdByEmail(deps, email);
+      let user = id ? users[id] : null;
+      if (!user && id && storage && storage.useKv && typeof storage.loadUser === 'function') {
+        user = await storage.loadUser(id);
+        if (user) users[id] = user;
+      }
+      if (!user || !user.registered || !user.emailCodeHash || !user.emailCodeExpires) {
+        return res.status(400).json({ error: 'Invalid or expired code' });
+      }
+      if (Date.now() > user.emailCodeExpires) {
+        return res.status(410).json({ error: 'Code expired — please request a new one', code: 'CODE_EXPIRED' });
+      }
+      if ((user.emailCodeAttempts || 0) >= CODE_MAX_ATTEMPTS) {
+        return res.status(429).json({ error: 'Too many attempts — please request a new code', code: 'TOO_MANY_ATTEMPTS' });
+      }
+      if (!verifyCode(code, user.emailCodeHash)) {
+        user.emailCodeAttempts = (user.emailCodeAttempts || 0) + 1;
+        saveDataToDisk(user.id);
+        const remaining = Math.max(0, CODE_MAX_ATTEMPTS - user.emailCodeAttempts);
+        if (remaining <= 0) {
+          return res.status(429).json({ error: 'Too many attempts — please request a new code', code: 'TOO_MANY_ATTEMPTS' });
+        }
+        return res.status(400).json({ error: 'Incorrect code', attemptsRemaining: remaining });
+      }
+      user.passwordHash = await hashPassword(newPassword);
+      user.emailVerified = true; // proving the code proves email ownership
+      delete user.emailCodeHash;
+      delete user.emailCodeExpires;
+      delete user.emailCodeAttempts;
+      delete user.emailCodeLastSentAt;
+      user.sessionVersion = sessionVersionOf(user) + 1; // revoke every old token
+      saveDataToDisk(user.id);
+      const sessionToken = signSession(user.id, sessionVersionOf(user));
+      return res.json({ user: publicState(user), sessionToken, userId: user.id });
+    } catch (e) {
+      console.error('⚠️  /api/auth/reset-password:', e.message);
+      return res.status(500).json({ error: 'Could not reset password' });
+    }
+  });
+
+  // ── POST /api/auth/logout (authenticated) ──
+  // Ends the server session by bumping sessionVersion — the current token (and any
+  // other device's) stops verifying. Progress and purchases are untouched.
+  app.post('/api/auth/logout', (req, res) => {
+    const user = req.gameUser || users[req.authenticatedUserId];
+    if (!user) return res.status(401).json({ error: 'Требуется авторизация', code: 'AUTH_REQUIRED' });
+    user.sessionVersion = sessionVersionOf(user) + 1;
+    saveDataToDisk(user.id);
+    return res.json({ ok: true });
+  });
+
+  // ── POST /api/auth/attach-credentials (authenticated) — migrate guest → email/pw ──
+  // A guest secures its account by adding an email + password. SAME account, SAME id,
+  // SAME progress — nothing is merged, transferred, or matched by wallet.
+  app.post('/api/auth/attach-credentials', async (req, res) => {
+    try {
+      const user = req.gameUser || users[req.authenticatedUserId];
+      if (!user) return res.status(401).json({ error: 'Требуется авторизация', code: 'AUTH_REQUIRED' });
+      if (user.registered) {
+        return res.status(409).json({ error: 'Account already has a login', code: 'ALREADY_REGISTERED' });
+      }
+      const email = normalizeEmail(req.body?.email);
+      const password = req.body?.password;
+      if (!isValidEmail(email)) return res.status(400).json({ error: 'Please enter a valid email address' });
+      if (isDisposableEmail(email)) return res.status(400).json({ error: 'Disposable email addresses are not allowed' });
+      if (!isValidPassword(password)) return res.status(400).json({ error: 'Password must be 6-100 characters' });
+      const existingId = await findUserIdByEmail(deps, email);
+      if (existingId && existingId !== user.id) {
+        return res.status(409).json({ error: 'Email already registered' });
+      }
+      user.email = email;
+      user.emailLower = email;
+      user.passwordHash = await hashPassword(password);
+      user.registered = true;
+      user.emailVerified = false;
+      user.createdAt = user.createdAt || Date.now();
+      const devCode = await issueVerificationCode(user);
+      if (storage && typeof storage.setEmailIndex === 'function') {
+        try { await storage.setEmailIndex(email, user.id); } catch (e) { console.error('⚠️  setEmailIndex:', e.message); }
+      }
+      saveDataToDisk(user.id);
+      const payload = { pendingVerification: true, email };
+      if (isDevCodeExposable()) payload.devCode = devCode;
+      return res.json(payload);
+    } catch (e) {
+      console.error('⚠️  /api/auth/attach-credentials:', e.message);
+      return res.status(500).json({ error: 'Could not attach credentials' });
+    }
+  });
+
   // NB: POST /api/profile/avatar lives in server.js — it handles BOTH a custom
   // data-URL image and a hero-portrait templateId. A duplicate here used to
   // register first and shadow it, breaking hero-portrait selection. Removed.
