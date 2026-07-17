@@ -21,9 +21,10 @@ const RESOURCE_PRODUCTION = {
   stone: { building: 'quarry', basePerHour: 200 },
   iron:  { building: 'iron_mine', basePerHour: 150 },
 };
-// +50% добычи за уровень здания — прокачка ощутимо поднимает пассивный доход
-// (L1 база 1000/ч → к L~12-15 доход в масштабе ×10 экономики).
-const RESOURCE_BUILDING_GROWTH = 1.5;
+// +45% добычи за уровень здания — прокачка заметно поднимает пассивный доход,
+// но мягче, чем 1.5: на L20 суммарный доход ~1.16М/ч вместо ~2.22М/ч, что
+// сдерживает профицит ресурсов в лейте (day30+). Не менять без данных.
+const RESOURCE_BUILDING_GROWTH = 1.45;
 const PRODUCTION_BUILDING_IDS = new Set(Object.values(RESOURCE_PRODUCTION).map((v) => v.building));
 
 function resourceProductionPerHour(buildings, resource) {
@@ -58,7 +59,10 @@ function researchCost(_node, currentTier) {
 const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 const BUILDING_UPGRADE_GROWTH = 2;
 const PRODUCTION_BUILDING_UPGRADE_BASE = 500 * ECON_SCALE;
-const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.6;
+// 1.65 (было 1.6): в паре с более мягким доходом 1.45 не даёт лейт-апгрейдам
+// стать почти бесплатными, но остаётся заметно щадящее старых 1.75 для F2P.
+// Не менять без данных.
+const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.65;
 const LAB_UPGRADE_BASE = 250;
 const LAB_UPGRADE_GROWTH = 1.6;
 

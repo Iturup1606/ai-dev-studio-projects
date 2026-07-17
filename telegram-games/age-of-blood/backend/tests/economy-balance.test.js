@@ -40,7 +40,8 @@ describe('economy balance', () => {
     const level1 = { gold_mine: { level: 1 } };
     const level2 = { gold_mine: { level: 2 } };
     assert.ok(resourceProductionPerHour(level2, 'gold') > resourceProductionPerHour(level1, 'gold'));
-    assert.equal(upgradeCost('gold_mine', 1), 8000);
+    // First upgrade: 5000 × 1.65 = 8250 → roundNice(500) = 8500 (was 8000 at 1.6).
+    assert.equal(upgradeCost('gold_mine', 1), 8500);
     assert.ok(upgradeCost('gold_mine', 1) < upgradeCost('kazarma', 1));
   });
 
