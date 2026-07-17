@@ -72,6 +72,21 @@ export const VFX = {
   rage_aura: { file: 'fx_rage_aura.webp', size: 220, dur: 1600, cls: 'vfx-aura', layer: 'back' },
   def_down: { file: 'fx_def_down.webp', size: 140, dur: 1300, cls: 'vfx-status', layer: 'front' },
   chains: { file: 'fx_chains.webp', size: 180, dur: 1500, cls: 'vfx-status', layer: 'front' },
+  // ── v3: эпики/мифики + классовые обычные атаки ──
+  fireball: { file: 'fx_fireball.webp', size: 170, dur: 400, cls: 'vfx-projectile', layer: 'front' },
+  magic_bolt: { file: 'fx_magic_bolt.webp', size: 160, dur: 400, cls: 'vfx-projectile', layer: 'front' },
+  heavy_strike: { file: 'fx_heavy_strike.webp', size: 220, dur: 500, cls: 'vfx-descend', layer: 'front' },
+  lance: { file: 'fx_lance.webp', size: 200, dur: 350, cls: 'vfx-projectile', layer: 'front' },
+  hook: { file: 'fx_hook.webp', size: 190, dur: 450, cls: 'vfx-projectile', layer: 'front' },
+  lightning: { file: 'fx_lightning.webp', size: 240, dur: 450, cls: 'vfx-zap', layer: 'front' },
+  blood_storm: { file: 'fx_blood_storm.webp', size: 340, dur: 1100, cls: 'vfx-nova', layer: 'front' },
+  blade_orbit: { file: 'fx_blade_orbit.webp', size: 220, dur: 900, cls: 'vfx-circle', layer: 'front' },
+  abyss_wave: { file: 'fx_abyss_wave.webp', size: 340, dur: 900, cls: 'vfx-nova', layer: 'front' },
+  abyss_shield: { file: 'fx_abyss_shield.webp', size: 230, dur: 1800, cls: 'vfx-shield', layer: 'front' },
+  void_rift: { file: 'fx_void_rift.webp', size: 300, dur: 1100, cls: 'vfx-circle', layer: 'front' },
+  fire_chains: { file: 'fx_fire_chains.webp', size: 220, dur: 1500, cls: 'vfx-web', layer: 'front' },
+  totem: { file: 'fx_totem.webp', size: 200, dur: 1600, cls: 'vfx-slam', layer: 'back' },
+  smoke_screen: { file: 'fx_smoke_screen.webp', size: 240, dur: 1400, cls: 'vfx-aura', layer: 'front' },
 };
 
 const VFX_Z = { ground: 10, back: 20, front: 30 };

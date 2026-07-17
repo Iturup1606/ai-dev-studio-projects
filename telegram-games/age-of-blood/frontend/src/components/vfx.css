@@ -234,6 +234,15 @@
 }
 .vfx-slam { animation-name: vfxSlam; animation-timing-function: cubic-bezier(.2,.9,.3,1); }
 
+/* Молния: бьёт сверху вниз (Thunder Oath Rider) */
+@keyframes vfxZap {
+  0%   { opacity: 0; transform: translate(-50%,-60%) scaleY(.4); }
+  12%  { opacity: 1; transform: translate(-50%,-50%) scaleY(1.05); }
+  30%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scaleY(1); }
+}
+.vfx-zap { animation-name: vfxZap; animation-timing-function: ease-out; }
+
 /* Крылья/трансформация: распахиваются за спиной */
 @keyframes vfxWings {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.5); }

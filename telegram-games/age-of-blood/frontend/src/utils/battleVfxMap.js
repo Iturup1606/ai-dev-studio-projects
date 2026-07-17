@@ -15,11 +15,42 @@
  * is caught in BattleScene so VFX can never break the fight.
  */
 
-// ── Basic attacks (no skillName, or "Доп. удар") ──
-// Обычный удар — ОДИН лёгкий эффект попадания (имитация удара), без комбо,
-// чтобы эффекты не мелькали слишком часто. Вся «магия» — только у навыков.
-export function basicAttackFx(ctx, { crit = false } = {}) {
-  ctx.fx('hit', ctx.target, { size: crit ? 150 : 120 });
+// Оттенок стихии для перекраски снаряда/клинка обычной атаки.
+const ELEMENT_TINT = {
+  fire: 0, ice: 190, water: 190, frost: 190, lightning: 45, thunder: 45,
+  poison: 120, nature: 120, earth: 120, holy: 45, light: 45,
+  dark: 260, shadow: 260, void: 260, blood: 330, neutral: 0,
+};
+
+// Эффект обычной атаки по КЛАССУ героя (лучник — стрела, маг — шар/болт,
+// ассасин — двойные клинки, кавалерия — копьё, прочие — замах мечом).
+function basicClassFx(heroClass) {
+  const s = String(heroClass || '').toLowerCase();
+  if (s.includes('archer') || s.includes('лучник')) return 'arrow';
+  if (s.includes('assassin') || s.includes('ассас')) return 'shadow_blades';
+  if (s.includes('cavalry') || s.includes('конниц')) return 'lance';
+  if (s.includes('mage') || s.includes('маг')) return 'mage';
+  return 'sword_arc';
+}
+
+// ── Basic attacks (no skillName, or "Доп. удар") — для ВСЕХ героев ──
+// Классовый замах/снаряд + попадание. Имитация реального удара, без комбо.
+export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '' } = {}) {
+  const el = String(element || '').toLowerCase();
+  const kind = basicClassFx(heroClass);
+  let fx = kind;
+  let tint;
+  if (kind === 'mage') {
+    if (el === 'fire') fx = 'fireball';
+    else { fx = 'magic_bolt'; tint = ELEMENT_TINT[el] ?? 260; }
+  } else if (el && ELEMENT_TINT[el]) {
+    tint = ELEMENT_TINT[el]; // клинок/стрела в цвет стихии
+  }
+  ctx.fx(fx, ctx.target, { flip: ctx.flip, ...(tint ? { tint } : {}) });
+  ctx.delay(crit ? 250 : 300, () => {
+    ctx.fx('hit', ctx.target, { size: crit ? 150 : 120 });
+    if (crit) ctx.fx('crit', ctx.target, { size: 150 });
+  });
 }
 
 export const SKILL_FX = {
@@ -247,6 +278,239 @@ export const SKILL_FX = {
   'Throne of Rage': (c) => {
     c.fx('rage_aura', c.self, { size: 260 });
     c.delay(300, () => c.fx('speed_dash', c.self, { flip: c.flip }));
+  },
+
+  // ═══════════ МИФИКИ (v3) ═══════════
+  // ═══ 48. Chronarch of the Void ⏳ (Mythic, Mage) ═══
+  'Time Collapse': (c) => {
+    c.each('time_rift', c.enemies, {}, 100);
+    c.delay(300, () => c.each('wind', c.allies, { tint: 45 }, 90));
+  },
+  'Hourglass Bind': (c) => {
+    c.fx('time_rift', c.target);
+    c.delay(300, () => c.fx('chains', c.target, { tint: 45 }));
+  },
+  'Void Distortion': (c) => {
+    c.fx('void_rift', c.areaEnemy, { size: 360 });
+    c.delay(250, () => c.each('hit', c.enemies, {}, 90));
+  },
+  'Eternal Moment': (c) => {
+    c.fx('mirror_shards', c.areaAlly);
+    c.delay(200, () => c.each('wind', c.allies, { tint: 45 }, 90));
+    c.fx('shield', c.self);
+  },
+
+  // ═══ 49. First Blood Matriarch 🩸 (Mythic, Mage) ═══
+  'Primordial Bloodstorm': (c) => {
+    c.fx('blood_storm', c.areaEnemy, { size: 380 });
+    c.delay(300, () => c.each('blood_rune', c.enemies, {}, 90));
+    c.delay(400, () => c.each('heal', c.allies, {}, 90));
+  },
+  'Blade Orbit': (c) => {
+    c.fx('blade_orbit', c.target);
+    c.delay(450, () => c.fx('blade_orbit', c.target, { flip: true }));
+    c.delay(700, () => c.fx('crit', c.target));
+  },
+  'Vein Sever': (c) => { c.each('blood_rune', c.enemies, {}, 90); },
+  "Matriarch's Claim": (c) => {
+    c.fx('rage_aura', c.self, { tint: 330 });
+    c.delay(200, () => c.fx('drain_beam', c.self, { size: 140 }));
+  },
+
+  // ═══ 50. Abyssal Crown Leviathan 🌊 (Mythic, Tank) ═══
+  'Crown of the Deep Void': (c) => { c.fx('abyss_shield', c.self); },
+  'Rift Maw': (c) => {
+    c.fx('void_rift', c.self, { size: 220 });
+    c.delay(200, () => c.fx('taunt', c.self, { offsetY: -30 }));
+  },
+  'Leviathan Tide': (c) => {
+    c.fx('abyss_wave', c.areaEnemy, { size: 400 });
+    c.delay(200, () => c.each('hit', c.enemies, {}, 90));
+  },
+  'Depth Armor': (c) => {
+    c.fx('abyss_shield', c.self, { size: 280 });
+    c.delay(200, () => c.each('shield', c.allies, { tint: 190 }, 90));
+  },
+
+  // ═══════════ ЭПИКИ (v3) ═══════════
+  // ═══ 21. Plague Hex Witch ☠️ ═══
+  'Rotten Hex': (c) => {
+    c.each('necro_mist', c.enemies, { size: 180 }, 100);
+    c.delay(200, () => c.each('venom', c.enemies, { size: 150 }, 90));
+  },
+  'Rot Cloud': (c) => { c.each('necro_mist', c.enemies, { size: 220 }, 100); },
+  'Hex Nest': (c) => { c.fx('mark', c.target, { tint: 120 }); },
+  'Dark Cantrip': (c) => {
+    c.fx('magic_bolt', c.target, { tint: 260, flip: c.flip });
+    c.delay(350, () => c.fx('crit', c.target));
+  },
+
+  // ═══ 22. Thunder Oath Rider ⚡ (Cavalry) ═══
+  'Storm Charge': (c) => {
+    c.each('lightning', c.enemies, {}, 90);
+    c.delay(200, () => c.each('hit', c.enemies, {}, 90));
+  },
+  'Thunder Charge': (c) => {
+    c.fx('lightning', c.target);
+    c.delay(200, () => c.fx('hit', c.target));
+  },
+  'Oath Gallop': (c) => { c.each('wind', c.allies, { tint: 45 }, 90); },
+  'Storm Lancer': (c) => {
+    c.fx('lightning', c.target);
+    c.delay(150, () => c.each('lightning', c.enemies, {}, 80));
+    c.delay(250, () => c.fx('fire_wave', c.target, { tint: 190, size: 200 }));
+  },
+
+  // ═══ 23. Sanguine Bulwark 🛡 (Tank) ═══
+  'Blood Barrier': (c) => {
+    c.each('shield', c.allies, { tint: 330 }, 90);
+    c.delay(200, () => c.fx('taunt', c.self, { offsetY: -30 }));
+  },
+  'Blood Wall': (c) => { c.fx('shield', c.self, { tint: 330, size: 260 }); },
+  'Crimson Bastion': (c) => {
+    c.fx('taunt', c.self, { offsetY: -30 });
+    c.delay(200, () => c.each('shield', c.allies, { tint: 330 }, 90));
+  },
+  'Iron Vein': (c) => {
+    c.fx('reflect_ring', c.self, { tint: 330 });
+    c.delay(250, () => c.fx('sword_arc', c.target, { tint: 330, flip: c.flip }));
+  },
+
+  // ═══ 24. Crimson Veil Assassin 🗡 ═══
+  'Veil Execution': (c) => {
+    c.fx('shadow_blades', c.target, { flip: c.flip });
+    c.delay(200, () => c.fx('crit', c.target));
+  },
+  'Veil Strike': (c) => {
+    c.fx('shadow_blades', c.target, { flip: !c.flip });
+    c.delay(200, () => c.fx('crit', c.target));
+  },
+  'Crimson Smoke': (c) => { c.fx('smoke_screen', c.self); },
+  'Bleed Kiss': (c) => {
+    c.fx('shadow_blades', c.target, { flip: c.flip });
+    c.delay(200, () => c.fx('blood', c.target));
+  },
+
+  // ═══ 25. Bone Crown Herald 💀 ═══
+  'Crown of the Fallen': (c) => {
+    c.fx('skull_rise', c.areaEnemy);
+    c.delay(300, () => c.each('rage_aura', c.allies, { tint: 260, size: 150 }, 90));
+  },
+  'Bone Decree': (c) => { c.fx('war_banner', c.areaAlly, { tint: 260 }); },
+  'War Rattle': (c) => { c.each('wind', c.allies, { tint: 260 }, 90); },
+  "Herald's Curse": (c) => {
+    c.fx('mark', c.target, { tint: 260 });
+    c.delay(200, () => c.fx('necro_mist', c.target, { size: 160 }));
+  },
+
+  // ═══ 26. Red Grail Saint 🍷 (Support) ═══
+  'Grail Offering': (c) => {
+    c.each('heal', c.allies, {}, 90);
+    c.delay(200, () => c.each('candlelight', c.allies, { tint: 330 }, 90));
+    c.fx('hit', c.self, { size: 120 });
+  },
+  'Grail Blessing': (c) => {
+    c.fx('heal', c.target, { size: 240 });
+    c.delay(200, () => c.fx('candlelight', c.target));
+  },
+  "Saint's Light": (c) => {
+    c.fx('holy_circle', c.areaAlly);
+    c.delay(200, () => c.each('shield', c.allies, { size: 160 }, 90));
+  },
+  "Martyr's Blade": (c) => {
+    c.fx('sword_arc', c.target, { tint: 330, flip: c.flip });
+    c.delay(300, () => c.fx('heal', c.self));
+  },
+
+  // ═══ 27. Ashchain Pyromancer 🔥 ═══
+  'Burning Chains': (c) => {
+    c.each('fire_chains', c.enemies, {}, 110);
+    c.delay(250, () => c.each('hit', c.enemies, {}, 90));
+  },
+  'Ash Chains': (c) => {
+    c.each('fire_chains', c.enemies, {}, 110);
+    c.delay(300, () => c.each('chains', c.enemies, {}, 90));
+  },
+  'Pyre Surge': (c) => { c.each('fire_wave', c.enemies, { size: 220 }, 90); },
+  'Infernal Pact': (c) => {
+    c.fx('rage_aura', c.self);
+    c.delay(200, () => c.fx('def_down', c.self, { offsetY: -30 }));
+  },
+
+  // ═══ 28. Bloodtide Corsair ⚓ (Attacker) ═══
+  'Crimson Tide': (c) => {
+    c.fx('sword_arc', c.target, { tint: 330, flip: c.flip });
+    c.delay(250, () => c.fx('heal', c.self));
+  },
+  'Tide Slash': (c) => {
+    c.fx('sword_arc', c.target, { tint: 190, flip: c.flip });
+    c.delay(180, () => c.fx('sword_arc', c.enemies[1] || c.target, { tint: 190, flip: !c.flip }));
+  },
+  'Boarding Hook': (c) => {
+    c.fx('hook', c.target, { flip: c.flip });
+    c.delay(400, () => c.fx('mark', c.target));
+  },
+  'Salt Spray': (c) => { c.fx('venom', c.target, { tint: 190, size: 160 }); },
+
+  // ═══ 29. Crimson Totem Shaman 🗿 (Support) ═══
+  'Totem of Hunger': (c) => {
+    c.fx('totem', c.areaAlly);
+    c.delay(300, () => c.each('rage_aura', c.allies, { size: 150 }, 90));
+  },
+  'Blood Totem': (c) => {
+    c.fx('totem', c.areaAlly);
+    c.delay(300, () => c.each('candlelight', c.allies, { tint: 330, size: 150 }, 90));
+  },
+  'Spirit Link': (c) => {
+    c.fx('drain_beam', c.target, { tint: 260 });
+    c.delay(300, () => c.fx('hit', c.target));
+  },
+  'Crimson Pulse': (c) => {
+    c.fx('blood_rune', c.areaEnemy, { size: 240 });
+    c.delay(200, () => c.fx('fire_wave', c.areaEnemy, { tint: 330, size: 260 }));
+  },
+
+  // ═══ 30. Velvet Blood Oracle 🔮 (Mage) ═══
+  'Blood Mirror': (c) => {
+    c.fx('mirror_shards', c.target);
+    c.delay(200, () => c.fx('blood_rune', c.target));
+  },
+  'Blood Prophecy': (c) => {
+    c.fx('blood_rune', c.target);
+    c.delay(200, () => c.fx('eye_focus', c.self, { offsetY: -30 }));
+  },
+  'Velvet Hex': (c) => { c.each('drain_beam', c.enemies, { size: 160 }, 90); },
+  'Oracle Sight': (c) => { c.each('eye_focus', c.allies, { offsetY: -30 }, 90); },
+
+  // ═══ 31. Mawborn Executioner 🪓 (Attacker) ═══
+  'Chain Cleaver': (c) => {
+    c.fx('sword_arc', c.target, { flip: c.flip });
+    c.delay(150, () => c.fx('chains', c.target));
+  },
+  'Chain Drag': (c) => {
+    c.fx('hook', c.target, { flip: c.flip });
+    c.delay(400, () => c.fx('chains', c.target));
+  },
+  "Executioner's Glee": (c) => {
+    c.fx('heavy_strike', c.target);
+    c.delay(250, () => c.fx('crit', c.target));
+  },
+  'Ash Brand': (c) => {
+    c.fx('sword_arc', c.target, { flip: c.flip });
+    c.delay(200, () => c.fx('candlelight', c.target, { size: 120 }));
+  },
+
+  // ═══ 32. Icebound Siren 🎵 (Mage) ═══
+  'Frozen Lure': (c) => { c.fx('ice_nova', c.areaEnemy, { size: 320 }); },
+  'Frozen Aria': (c) => {
+    c.fx('snow_domain', c.areaEnemy);
+    c.delay(300, () => c.fx('ice_prison', c.target));
+  },
+  'Siren Chill': (c) => { c.fx('snow_domain', c.areaEnemy, { size: 240 }); },
+  'Shatter Note': (c) => {
+    c.fx('ice_prison', c.target, { size: 180 });
+    c.delay(350, () => c.fx('ice_nova', c.target, { size: 200 }));
+    c.delay(450, () => c.fx('crit', c.target));
   },
 };
 

@@ -487,7 +487,7 @@ export default function BattleScene({
         }
         return;
       }
-      if (offensive) basicAttackFx(ctx, { crit });
+      if (offensive) basicAttackFx(ctx, { crit, heroClass: meta.heroClass, element: meta.element });
     } catch { /* VFX must never break the fight */ }
   }, []);
 
@@ -944,6 +944,8 @@ export default function BattleScene({
       if (fxQuality !== 'low') {
         // Медленный бой → эффекты живут дольше (успеваем разглядеть).
         const vfxDurScale = Math.max(0.5, Math.min(2.8, 1 / playbackSpeed));
+        const atkUnit = battleResult.teamAResult.find((h) => (h.combatantId || h.name) === attackerId)
+          || battleResult.teamBResult.find((h) => (h.combatantId || h.name) === attackerId);
         schedule(() => fireEntryVfx(entry, {
           attackerSide,
           attackerId,
@@ -953,6 +955,8 @@ export default function BattleScene({
           crit: entry.kind === 'crit',
           monster: attackerIsMonster,
           skill: isSkillAction,
+          heroClass,
+          element: atkUnit?.element || '',
           durScale: vfxDurScale,
           sizeScale: 1.18,
         }), 70 / playbackSpeed);
