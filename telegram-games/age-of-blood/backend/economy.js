@@ -333,11 +333,23 @@ function publicCastleTreasury(user) {
   };
 }
 
-/** Целевые ориентиры баланса (F2P, ~1 ч активной игры в день). */
+/**
+ * Целевые ориентиры баланса (F2P, ~1 ч активной игры в день) — СПРАВОЧНАЯ
+ * АНАЛИТИКА, а НЕ игровой гейт. Эти числа НЕ читаются ни движком, ни наградами,
+ * ни магазином, ни симуляциями, ни сезонными гейтами — они экспортируются только
+ * как документированные ожидания и не влияют на прогресс игрока. Менять их можно
+ * свободно: см. tests/balance-targets.test.js (доказывает инертность).
+ *
+ * Пересчитаны под коэффициенты RESOURCE_BUILDING_GROWTH=1.45 и
+ * PRODUCTION_BUILDING_UPGRADE_GROWTH=1.65. Доход = 1000×1.45^(level−1),
+ * доли gold=40% / iron=15% от суммарного. Диапазоны, а не жёсткие числа.
+ */
 const BALANCE_TARGETS = {
-  day1:  { passiveTotalPerHour: 1000, passiveGoldPerHour: 400, passiveIronPerHour: 150, freeCrystalsPerDay: 75,  summonsPerDay: 0.75, buildingUpgrades: '1–2' },
-  day7:  { passiveTotalPerHour: 7600, passiveGoldPerHour: 3040, passiveIronPerHour: 1140, freeCrystalsPerDay: 90,  summonsPerDay: 0.9,  buildingUpgrades: '3–5' },
-  day30: { passiveTotalPerHour: 130000, passiveGoldPerHour: 52000, passiveIronPerHour: 19500, freeCrystalsPerDay: 100, summonsPerDay: 1.0, buildingUpgrades: '8–12' },
+  // day1 — точная база на L1 (обоими коэффициентами не масштабируется).
+  day1:  { buildingLevel: '1',     passiveTotalPerHour: [1000, 1000],    passiveGoldPerHour: [400, 400],     passiveIronPerHour: [150, 150],     freeCrystalsPerDay: 75,  summonsPerDay: 0.75 },
+  day7:  { buildingLevel: '5–7',   passiveTotalPerHour: [4400, 9300],    passiveGoldPerHour: [1760, 3720],   passiveIronPerHour: [660, 1390],    freeCrystalsPerDay: 90,  summonsPerDay: 0.9 },
+  day14: { buildingLevel: '8–10',  passiveTotalPerHour: [13500, 28300],  passiveGoldPerHour: [5400, 11300],  passiveIronPerHour: [2000, 4250],   freeCrystalsPerDay: 95,  summonsPerDay: 0.95 },
+  day30: { buildingLevel: '12–14', passiveTotalPerHour: [59600, 125300], passiveGoldPerHour: [23800, 50100], passiveIronPerHour: [8900, 18800],  freeCrystalsPerDay: 100, summonsPerDay: 1.0 },
 };
 
 module.exports = {
