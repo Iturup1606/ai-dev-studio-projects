@@ -22,8 +22,18 @@ const ELEMENT_TINT = {
   dark: 260, shadow: 260, void: 260, blood: 330, neutral: 0,
 };
 
-// Эффект обычной атаки по КЛАССУ героя (лучник — стрела, маг — шар/болт,
-// ассасин — двойные клинки, кавалерия — копьё, прочие — замах мечом).
+// Пер-геройское оружие обычной атаки (когда отличается от класса по умолчанию):
+// топор/дубина → тяжёлый удар, корсар → абордажный крюк.
+function basicHeroFx(heroId) {
+  const s = String(heroId || '').toLowerCase();
+  if (s.includes('corsair')) return 'hook';           // ⚓ Bloodtide Corsair
+  if (/executioner|arvok|titan|maul|axe|hammer/.test(s)) return 'heavy_strike'; // 🪓 топор/дубина
+  return null;
+}
+
+// Эффект обычной атаки по КЛАССУ героя:
+// лучник — стрела, маг — шар/болт (по стихии), кинжалы — двойной удар,
+// кавалерия — выпад копья, прочие — замах мечом.
 function basicClassFx(heroClass) {
   const s = String(heroClass || '').toLowerCase();
   if (s.includes('archer') || s.includes('лучник')) return 'arrow';
@@ -35,21 +45,24 @@ function basicClassFx(heroClass) {
 
 // ── Basic attacks (no skillName, or "Доп. удар") — для ВСЕХ героев ──
 // Классовый замах/снаряд + попадание. Имитация реального удара, без комбо.
-export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '' } = {}) {
+export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '', heroId = '' } = {}) {
   const el = String(element || '').toLowerCase();
-  const kind = basicClassFx(heroClass);
+  const override = basicHeroFx(heroId);        // топор/крюк по конкретному герою
+  const kind = override || basicClassFx(heroClass);
   let fx = kind;
   let tint;
   if (kind === 'mage') {
     if (el === 'fire') fx = 'fireball';
     else { fx = 'magic_bolt'; tint = ELEMENT_TINT[el] ?? 260; }
   } else if (el && ELEMENT_TINT[el]) {
-    tint = ELEMENT_TINT[el]; // клинок/стрела в цвет стихии
+    tint = ELEMENT_TINT[el]; // клинок/стрела/копьё в цвет стихии
   }
+  // Снаряд/замах — ГЛАВНЫЙ визуал удара (маг — шар, лучник — стрела).
   ctx.fx(fx, ctx.target, { flip: ctx.flip, ...(tint ? { tint } : {}) });
+  // Попадание — маленькая вспышка, чтобы НЕ перекрывать снаряд.
   ctx.delay(crit ? 250 : 300, () => {
-    ctx.fx('hit', ctx.target, { size: crit ? 150 : 120 });
-    if (crit) ctx.fx('crit', ctx.target, { size: 150 });
+    ctx.fx('hit', ctx.target, { size: crit ? 90 : 60 });
+    if (crit) ctx.fx('crit', ctx.target, { size: 130 });
   });
 }
 

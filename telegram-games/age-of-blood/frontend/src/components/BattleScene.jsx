@@ -475,19 +475,26 @@ export default function BattleScene({
         each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, (ms || 90) * durScale),
         delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms * durScale),
       };
+      // Гибель цели от этого удара — эффект смерти в сохранённой точке (спрайт
+      // цели уже исчезнет из DOM, поэтому целимся в координату, а не в элемент).
+      if (meta.deathPoint) ctx.delay(meta.skill ? 420 : 340, () => ctx.fx('death', meta.deathPoint, { size: 210 }));
+
       const handler = skillFxFor(entry.skillName);
       if (handler) { handler(ctx); return; }
-      // Монстр-навык (нет в паке): чистый заметный эффект вместо голого удара.
+      // Монстр-навык (нет в паке): телеграф-предупреждение → удар.
       if (meta.monster && meta.skill) {
         if (offensive) {
-          ctx.fx('hit', ctx.target, { size: 180 });
-          ctx.delay(90, () => ctx.fx('crit', ctx.target, { size: 150 }));
+          ctx.fx('telegraph', ctx.target, { size: 220 }); // красная зона перед ударом
+          ctx.delay(320, () => {
+            ctx.fx('hit', ctx.target, { size: 170 });
+            if (crit) ctx.fx('crit', ctx.target, { size: 150 });
+          });
         } else {
           ctx.fx('rage_aura', ctx.self, { size: 190 });
         }
         return;
       }
-      if (offensive) basicAttackFx(ctx, { crit, heroClass: meta.heroClass, element: meta.element });
+      if (offensive) basicAttackFx(ctx, { crit, heroClass: meta.heroClass, element: meta.element, heroId: meta.heroId });
     } catch { /* VFX must never break the fight */ }
   }, []);
 
@@ -842,6 +849,32 @@ export default function BattleScene({
       const targetId = entry.targetId || entry.target;
       const targetKey = `${targetSide}-${targetId}`;
 
+      // Захват позиции цели ДО обновления HP: умирающий спрайт исчезнет из DOM,
+      // поэтому эффект смерти играем в сохранённой точке (%, от оверлея).
+      let deathPoint = null;
+      if (isOffensiveEntry(entry) && entry.kind !== 'heal' && Number(entry.targetHpLeft) <= 0) {
+        try {
+          const arena = arenaRef.current;
+          const overlay = arena && arena.querySelector(':scope > #vfx-overlay');
+          if (arena && overlay) {
+            let tEl = null;
+            for (const el of arena.querySelectorAll('[data-vfxkey]')) {
+              if (el.dataset.vfxkey === targetKey) { tEl = el.querySelector('.battle-sprite-img') || el; break; }
+            }
+            if (tEl) {
+              const box = overlay.getBoundingClientRect();
+              const r = tEl.getBoundingClientRect();
+              if (r.width && box.width) {
+                deathPoint = {
+                  x: ((r.left - box.left + r.width / 2) / box.width) * 100,
+                  y: ((r.top - box.top + r.height / 2) / box.height) * 100,
+                };
+              }
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
       if (entry.round) {
         setCurrentRound(entry.round);
         if (entry.round > lastRoundRef.current) {
@@ -886,7 +919,9 @@ export default function BattleScene({
         } catch { /* ignore */ }
         return false;
       })();
-      const suppressLegacy = packHandled || attackerIsMonster;
+      // Обычные удары тоже рисует пак (классовый снаряд/замах), поэтому глушим
+      // родной снаряд/импакт и у них — чтобы не было двойного эффекта.
+      const suppressLegacy = packHandled || attackerIsMonster || isBasicAttack;
 
       const fx = resolveEntryFx(entry);
       const fxType = fx.groundFx;
@@ -956,7 +991,9 @@ export default function BattleScene({
           monster: attackerIsMonster,
           skill: isSkillAction,
           heroClass,
+          heroId: atkUnit?.templateId || '',
           element: atkUnit?.element || '',
+          deathPoint,
           durScale: vfxDurScale,
           sizeScale: 1.18,
         }), 70 / playbackSpeed);
