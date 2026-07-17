@@ -715,6 +715,9 @@ export default {
     useNew: '使用新账户',
     back: '返回',
     bloodSoon: 'BLOOD · 开发中',
+    resetSession: '重置会话和钱包连接',
+    resetHint: '仅限本设备：本地登录和钱包连接。进度和购买不受影响。',
+    resetWarn: '仅会删除本设备上的本地登录数据和钱包连接。其他账号的进度和购买不受影响。\n\n继续？',
   },
   web3: {
     tokenTitle: 'BLOOD 代币',

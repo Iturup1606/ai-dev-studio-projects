@@ -64,3 +64,6 @@
   .wallet-btn { min-width: 0; flex-basis: calc(50% - 4px); }
   .wallet-btn--lg { flex-basis: 100%; }
 }
+
+.wallet-reset { max-width: 520px; margin: 18px auto 0; padding: 12px 8px 0; border-top: 1px solid rgba(160,130,220,0.15); }
+.wallet-reset__hint { font-size: 0.8rem; color: #9c92b0; line-height: 1.5; margin: 0 0 10px; text-align: center; }

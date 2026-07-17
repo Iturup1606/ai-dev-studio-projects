@@ -4,6 +4,7 @@ import Web3TokenPanel from '../components/Web3TokenPanel';
 import { catalogAsset } from '../utils/imageAssets';
 import { useWallet } from '../context/WalletContext';
 import { api } from '../utils/api';
+import { resetLocalSession } from '../utils/resetSession';
 import { hasInjectedWallet, isMobileDevice, openInPhantom, explorerAddressUrl } from '../utils/solanaWallet';
 import { useI18n } from '../i18n';
 import './WalletTab.css';
@@ -46,6 +47,14 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
   async function unbind() {
     try { const res = await api('/api/wallet/unbind', { userId }); if (res.user && onUserUpdate) onUserUpdate(res.user); } catch { /* ignore */ }
     await w.disconnect();
+  }
+
+  async function resetSession() {
+    if (!window.confirm(t('wallet.resetWarn'))) return;
+    try { await w.disconnect(); } catch { /* ignore */ }
+    await resetLocalSession({ userId });
+    // Clean login screen, no old playerId, no auto-reconnect of the old wallet.
+    window.location.replace('/');
   }
 
   return (
@@ -127,6 +136,14 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
           </div>
         </div>
       )}
+
+      {/* Reset this device's local session + wallet (does not touch account data). */}
+      <div className="wallet-reset">
+        <p className="wallet-reset__hint">{t('wallet.resetHint')}</p>
+        <button type="button" className="wallet-btn wallet-btn--danger wallet-btn--lg" onClick={resetSession}>
+          {t('wallet.resetSession')}
+        </button>
+      </div>
 
       {/* BLOOD token — separate, still in development. */}
       <div className="wallet-tab__blood">

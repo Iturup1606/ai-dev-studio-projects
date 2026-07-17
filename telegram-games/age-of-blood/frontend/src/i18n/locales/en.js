@@ -715,6 +715,9 @@ export default {
     useNew: 'Use new',
     back: 'Back',
     bloodSoon: 'BLOOD · in development',
+    resetSession: 'Reset session & wallet connection',
+    resetHint: 'This device only: local login and wallet connection. Progress and purchases are not affected.',
+    resetWarn: 'Only the local login data and wallet connection on this device will be removed. Progress and purchases of other accounts are not affected.\n\nContinue?',
   },
   web3: {
     tokenTitle: 'BLOOD token',
