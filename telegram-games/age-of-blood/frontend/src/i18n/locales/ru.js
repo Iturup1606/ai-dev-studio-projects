@@ -423,6 +423,7 @@ export default {
       minLordPh: 'Мин. уровень Лорда',
       buildings: '🏛️ Постройки штаба',
       buildingLvl: 'Ур. {n}/{max}',
+      maxLevel: 'Макс. уровень',
       upgrade: 'Улучшить',
       tech: '🔬 Технологии',
       treasuryTitle: '🏦 Казна · +{pct}% к бою',

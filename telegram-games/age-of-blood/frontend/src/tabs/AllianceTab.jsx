@@ -572,12 +572,26 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
       <div className="alliance-buildings-grid">
         {Object.values(buildings).map((b) => {
           const lvl = guild.buildings?.[b.id] || 1;
+          const maxed = lvl >= b.maxLevel;
+          // Стоимость следующего уровня (та же формула, что на бэке: base × costScale^lvl).
+          const cost = maxed ? null : {
+            glory: Math.round((b.baseCost?.glory || 0) * Math.pow(b.costScale || 1.4, lvl)),
+            gold: Math.round((b.baseCost?.gold || 0) * Math.pow(b.costScale || 1.4, lvl)),
+          };
           return (
             <div key={b.id} className="alliance-building-card">
               <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
               <p className="alliance-building-name">{b.name}</p>
               <p className="alliance-building-lvl">{t('alliance.hq.buildingLvl', { n: lvl, max: b.maxLevel })}</p>
-              {canManage && lvl < b.maxLevel && (
+              {cost && (
+                <p className="alliance-building-cost">
+                  🏅 {fmt(cost.glory)}
+                  {' · '}
+                  <ResourceIcon type="gold" size="xs" /> {fmt(cost.gold)}
+                </p>
+              )}
+              {maxed && <p className="alliance-building-cost alliance-building-cost--max">{t('alliance.hq.maxLevel')}</p>}
+              {canManage && !maxed && (
                 <button type="button" className="btn-tiny" disabled={busy} onClick={() => upgradeBuilding(b.id)}>
                   {t('alliance.hq.upgrade')}
                 </button>

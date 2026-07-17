@@ -6940,6 +6940,12 @@ html, body, #root {
 .alliance-building-icon { width:48px; height:48px; border:1px solid rgba(232,185,77,.35); }
 .alliance-building-name { margin: 4px 0 0; font-size: 11px; font-weight: 700; }
 .alliance-building-lvl { margin: 2px 0 6px; font-size: 10px; color: var(--text-dim); }
+.alliance-building-cost {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  margin: 0 0 6px; font-size: 10px; font-weight: 700; color: #e9cf9a;
+}
+.alliance-building-cost .resource-icon-wrap { vertical-align: -2px; }
+.alliance-building-cost--max { color: var(--text-dim); font-weight: 600; }
 .alliance-tech-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .alliance-tech-row {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;

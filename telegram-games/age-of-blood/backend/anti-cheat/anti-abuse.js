@@ -11,10 +11,14 @@ const {
 const { logSuspiciousEvent, extractRequestMeta } = require('./suspicious-log');
 const { snapshotResources } = require('./resource-ledger');
 
+// NB: battles/rewards/levelUps counters reset once per calendar DAY (dailyCounters),
+// so these are effectively DAILY caps — set to bot-level, not per-minute. The old
+// values (25/40/60) were far below what an active veteran does in a day (e.g. a
+// floor-85 grinder), which falsely soft-locked whole accounts.
 const LIMITS = {
-  battlesPerMinute: 25,
-  rewardsPer10Min: 40,
-  levelUpsPerHour: 60,
+  battlesPerMinute: 300, // check trips at ×3 → ~900 battles/day
+  rewardsPer10Min: 400,  // reward/chest opens per day
+  levelUpsPerHour: 400,  // hero stat level-ups per day
   walletChangesPerDay: 5,
   maxGoldPerHour: 500_000,
   maxCrystalsPerHour: 5_000,
@@ -59,13 +63,9 @@ function checkProgressVelocity(user, action, meta = {}) {
     }
   }
 
-  const snap = snapshotResources(user);
-  if (snap.gold > 2_000_000) {
-    flags.push({ reason: 'Аномально высокий запас золота', severity: 'medium' });
-  }
-  if (snap.crystals > 50_000) {
-    flags.push({ reason: 'Аномально высокий запас кристаллов', severity: 'medium' });
-  }
+  // NB: не флагаем по РАЗМЕРУ запаса — богатый ветеран (напр. этаж 85+) это не чит,
+  // а статическая проверка копила подозрительность каждым действием и мягко
+  // блокировала весь аккаунт. Реальную инъекцию ловят velocity-лимиты (в час/мин).
 
   const avgHeroLevel = user.heroes?.length
     ? user.heroes.reduce((sum, h) => sum + (h.level || 1), 0) / user.heroes.length
