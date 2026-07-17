@@ -184,7 +184,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.

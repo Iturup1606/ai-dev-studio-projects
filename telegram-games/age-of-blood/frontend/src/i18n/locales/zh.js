@@ -419,6 +419,7 @@ export default {
       minLordPh: '最低领主等级',
       buildings: '🏛️ 总部建筑',
       buildingLvl: '{n}/{max}级',
+      maxLevel: '满级',
       upgrade: '升级',
       tech: '🔬 科技',
       treasuryTitle: '🏦 金库 · 战斗 +{pct}%',

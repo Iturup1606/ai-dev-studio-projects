@@ -39,6 +39,17 @@ function ensureSecurityProfile(user) {
     };
   }
   const s = user.security;
+  // One-time (v2): the old "big stash" heuristic false-flagged wealthy veterans
+  // (e.g. dungeon floor 85+) and soft-locked their whole account. Clear that
+  // auto-suspicion once. Admin bans (walletBanned) and explicit per-area softLocks
+  // are preserved; real abuse is re-detected by the velocity limits.
+  if (s.antiAbuseV !== 2) {
+    if (!s.walletBanned) {
+      s.suspicious = false;
+      s.suspiciousScore = 0;
+    }
+    s.antiAbuseV = 2;
+  }
   if (!s.softLocks) s.softLocks = defaultSoftLocks();
   if (!s.claims) s.claims = {};
   if (!s.cooldowns) s.cooldowns = {};

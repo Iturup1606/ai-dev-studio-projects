@@ -419,6 +419,7 @@ export default {
       minLordPh: 'Min Lord level',
       buildings: '🏛️ HQ buildings',
       buildingLvl: 'Lv. {n}/{max}',
+      maxLevel: 'Max level',
       upgrade: 'Upgrade',
       tech: '🔬 Technologies',
       treasuryTitle: '🏦 Treasury · +{pct}% combat',
