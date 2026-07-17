@@ -27,7 +27,10 @@ import {
 import BattleOutcomePanel from './BattleOutcomePanel';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
+import { initVfx, playVfx, playVfxOnEach } from '../utils/vfx';
+import { skillFxFor, basicAttackFx } from '../utils/battleVfxMap';
 import './BattleScene.css';
+import './vfx.css';
 
 /** Фон арены: отдельный webp на биом, иначе blood-arena + CSS-грейд темы. */
 const BATTLE_BG_VER = '27';
@@ -196,7 +199,7 @@ function BattleUnit({
   const pct = Math.max(0, Math.min(100, maxHp ? (hp / maxHp) * 100 : 0));
 
   return (
-    <div className={slotClass} data-combatant={name}>
+    <div className={slotClass} data-combatant={name} data-vfxkey={unitKey}>
       {groundFx && <GroundFxLive type={groundFx} crack={groundCrack} />}
       <div
         className={[
@@ -434,6 +437,42 @@ export default function BattleScene({
   const lastAreaFxRef = useRef('');
   const arenaRef = useRef(null);
   const arenaMeasureRef = useRef(null);
+
+  // ── VFX pack (aob-vfx-pack): overlay слой поверх арены. Строго аддитивно —
+  // логика боя не меняется, эффекты рисуются рядом. Ошибка в VFX не ломает бой.
+  useEffect(() => {
+    if (arenaRef.current) initVfx(arenaRef.current);
+  }, []);
+
+  const fireEntryVfx = useCallback((entry, meta) => {
+    try {
+      const arena = arenaRef.current;
+      if (!arena) return;
+      const { attackerSide, attackerId, targetSide, targetId, offensive, crit, melee } = meta;
+      const byKey = (key) => {
+        const els = arena.querySelectorAll('[data-vfxkey]');
+        for (const el of els) if (el.dataset.vfxkey === key) return el;
+        return null;
+      };
+      const sideEls = (side) => Array.from(arena.querySelectorAll(`[data-vfxkey^="${side}-"]`));
+      const areaFor = (side) => (side === 'A' ? { x: 28, y: 50 } : { x: 72, y: 50 });
+      const ctx = {
+        self: byKey(`${attackerSide}-${attackerId}`),
+        target: byKey(`${targetSide}-${targetId}`),
+        enemies: sideEls(targetSide),
+        allies: sideEls(attackerSide),
+        areaEnemy: areaFor(targetSide),
+        areaAlly: areaFor(attackerSide),
+        flip: attackerSide === 'B',
+        fx: (name, t, opts) => playVfx(name, t, opts),
+        each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, ms),
+        delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms),
+      };
+      const handler = skillFxFor(entry.skillName);
+      if (handler) { handler(ctx); return; }
+      if (offensive) basicAttackFx(ctx, { crit, melee });
+    } catch { /* VFX must never break the fight */ }
+  }, []);
 
   // --dash-x: дистанция рывка ближника до врага (ширина арены минус колонки и спрайты)
   useEffect(() => {
@@ -861,6 +900,19 @@ export default function BattleScene({
         setActive(null);
         setHit(null);
         setHealing(null);
+      }
+
+      // VFX-пак: рисуем эффект навыка/удара синхронно с моментом попадания.
+      if (fxQuality !== 'low') {
+        schedule(() => fireEntryVfx(entry, {
+          attackerSide,
+          attackerId,
+          targetSide,
+          targetId,
+          offensive,
+          crit: entry.kind === 'crit',
+          melee: !!isMeleeBasic,
+        }), 70 / playbackSpeed);
       }
 
       const hitInfo = classifyHit(entry);

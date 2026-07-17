@@ -1,0 +1,260 @@
+/* Age of Blood — VFX animations (vfx.css) v2
+ * Базовые анимации + классы для легендарных героев.
+ * Все эффекты — одиночные PNG-спрайты с прозрачностью,
+ * анимированные трансформациями. Светящиеся эффекты используют
+ * mix-blend-mode: screen — на тёмном фоне боя даёт «аддитивное» свечение.
+ * Перекраска стихий: inline filter: hue-rotate(Ndeg) (задаётся из vfx.js, opts.tint).
+ */
+
+#vfx-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;   /* эффекты не перехватывают клики */
+  overflow: hidden;
+}
+
+.vfx-sprite {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  animation-fill-mode: forwards;
+  animation-timing-function: ease-out;
+  filter: drop-shadow(0 0 12px rgba(255, 200, 120, .35));
+}
+/* Перекрашенные спрайты: drop-shadow убираем, чтобы не ломать hue */
+.vfx-sprite[style*="hue-rotate"] { filter: none; }
+
+/* ── Удары ── */
+@keyframes vfxSlash {
+  0%   { opacity: 0; transform: translate(-50%,-50%) rotate(-18deg) scale(.4); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%,-50%) rotate(8deg)  scale(1.25); }
+}
+.vfx-slash { animation-name: vfxSlash; animation-timing-function: cubic-bezier(.2,.9,.3,1); }
+
+@keyframes vfxHit {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.3); }
+  20%  { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.35); }
+}
+.vfx-hit { animation-name: vfxHit; }
+
+@keyframes vfxCrit {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(-6deg); }
+  18%  { opacity: 1; transform: translate(-50%,-50%) scale(1.3) rotate(3deg); }
+  60%  { opacity: 1; transform: translate(-50%,-50%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.5); }
+}
+.vfx-crit { animation-name: vfxCrit; }
+
+/* ── Снаряды ── */
+@keyframes vfxProjectile {
+  0%   { opacity: 0; transform: translate(-120%,-50%); }
+  15%  { opacity: 1; }
+  100% { opacity: 1; transform: translate(-30%,-50%); }
+}
+.vfx-projectile { animation-name: vfxProjectile; animation-timing-function: linear; }
+
+/* ── Метки / дебафы-иконки ── */
+@keyframes vfxMark {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(1.8); }
+  20%  { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  75%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(.9); }
+}
+.vfx-mark { animation-name: vfxMark; animation-timing-function: ease-in-out; }
+
+/* Иконка статуса над головой (таунт, DEF down, сало и т.п.) — появляется и парит */
+@keyframes vfxStatus {
+  0%   { opacity: 0; transform: translate(-50%,-90%) scale(.4); }
+  20%  { opacity: 1; transform: translate(-50%,-110%) scale(1.1); }
+  35%  { transform: translate(-50%,-105%) scale(1); }
+  70%  { opacity: 1; transform: translate(-50%,-112%); }
+  100% { opacity: 0; transform: translate(-50%,-125%) scale(.9); }
+}
+.vfx-status { animation-name: vfxStatus; animation-timing-function: ease-in-out; }
+
+/* ── Защита / щиты ── */
+@keyframes vfxShield {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6); }
+  15%  { opacity: .95; transform: translate(-50%,-50%) scale(1.05); }
+  30%  { transform: translate(-50%,-50%) scale(1); }
+  80%  { opacity: .85; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.02); }
+}
+.vfx-shield { animation-name: vfxShield; }
+
+/* ── Лечение / ауры / баффы ── */
+@keyframes vfxHeal {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.5) translateY(12%); }
+  30%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.15) translateY(-18%); }
+}
+.vfx-heal { animation-name: vfxHeal; }
+
+@keyframes vfxAura {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.7); }
+  20%  { opacity: .9; }
+  50%  { opacity: .7; transform: translate(-50%,-50%) scale(1.03); }
+  80%  { opacity: .85; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.08) translateY(-10%); }
+}
+.vfx-aura { animation-name: vfxAura; animation-timing-function: ease-in-out; }
+
+@keyframes vfxRising {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6) translateY(20%); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.2) translateY(-30%); }
+}
+.vfx-rising { animation-name: vfxRising; }
+
+/* ── Массовые атаки ── */
+@keyframes vfxFall {
+  0%   { opacity: 0; transform: translate(-50%,-70%) scale(.9); }
+  20%  { opacity: 1; }
+  85%  { opacity: 1; transform: translate(-50%,-45%) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%,-40%) scale(1.1); }
+}
+.vfx-fall { animation-name: vfxFall; animation-timing-function: ease-in; }
+
+@keyframes vfxCone {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scaleX(.3) scaleY(.7); transform-origin: left center; }
+  25%  { opacity: 1; transform: translate(-50%,-50%) scaleX(1.05) scaleY(1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scaleX(1.15) scaleY(1.05); }
+}
+.vfx-cone { animation-name: vfxCone; }
+
+@keyframes vfxBurst {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.3) translateY(15%); }
+  25%  { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.3) translateY(-8%); }
+}
+.vfx-burst { animation-name: vfxBurst; }
+
+/* Расходящаяся нова/волна (огненная волна, ледяная нова, землетрясение) */
+@keyframes vfxNova {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.15); }
+  18%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.6); }
+}
+.vfx-nova { animation-name: vfxNova; animation-timing-function: cubic-bezier(.1,.7,.3,1); }
+
+/* ── Магический круг ── */
+@keyframes vfxCircle {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.4) rotate(-40deg); }
+  20%  { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(0deg); }
+  80%  { opacity: .9; transform: translate(-50%,-50%) scale(1.02) rotate(8deg); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.1) rotate(12deg); }
+}
+.vfx-circle { animation-name: vfxCircle; }
+
+/* ── Телеграф ── */
+@keyframes vfxTelegraph {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.8); }
+  15%  { opacity: .55; }
+  30%  { opacity: .25; }
+  45%  { opacity: .55; }
+  60%  { opacity: .25; }
+  75%  { opacity: .6; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.05); }
+}
+.vfx-telegraph { animation-name: vfxTelegraph; animation-timing-function: linear; }
+
+/* ── Кровь ── */
+@keyframes vfxBlood {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.4); }
+  20%  { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25) translateY(10%); }
+}
+.vfx-blood { animation-name: vfxBlood; mix-blend-mode: normal; }
+
+/* ── Смерть ── */
+@keyframes vfxDeath {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.7) translateY(5%); }
+  25%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.15) translateY(-35%); }
+}
+.vfx-death { animation-name: vfxDeath; }
+
+/* ── Легендарные: новые типы ── */
+
+/* Клинок правосудия: падает сверху на цель */
+@keyframes vfxDescend {
+  0%   { opacity: 0; transform: translate(-50%,-130%) scale(.7); }
+  35%  { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
+  50%  { transform: translate(-50%,-50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.05); }
+}
+.vfx-descend { animation-name: vfxDescend; animation-timing-function: cubic-bezier(.2,.8,.25,1); }
+
+/* Лунный луч: столб света сверху, мягко гаснет */
+@keyframes vfxBeam {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scaleY(.2) scaleX(.7); }
+  20%  { opacity: 1; transform: translate(-50%,-50%) scaleY(1) scaleX(1); }
+  75%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scaleY(1.05) scaleX(1.15); }
+}
+.vfx-beam { animation-name: vfxBeam; }
+
+/* Рывок: линии скорости проносятся сквозь юнита */
+@keyframes vfxDash {
+  0%   { opacity: 0; transform: translate(-140%,-50%) scaleX(1.2); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(20%,-50%) scaleX(1); }
+}
+.vfx-dash { animation-name: vfxDash; animation-timing-function: ease-in; }
+
+/* Снег/домен: медленное осыпание сверху вниз */
+@keyframes vfxSnow {
+  0%   { opacity: 0; transform: translate(-50%,-65%); }
+  20%  { opacity: .95; }
+  85%  { opacity: .8; }
+  100% { opacity: 0; transform: translate(-50%,-35%); }
+}
+.vfx-snow { animation-name: vfxSnow; animation-timing-function: linear; }
+
+/* Паутина: накидывается и держится */
+@keyframes vfxWeb {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(1.6); }
+  18%  { opacity: .95; transform: translate(-50%,-50%) scale(1); }
+  80%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(.95); }
+}
+.vfx-web { animation-name: vfxWeb; mix-blend-mode: normal; }
+
+/* Знамя/слам: сверху вниз с отскоком */
+@keyframes vfxSlam {
+  0%   { opacity: 0; transform: translate(-50%,-80%) scale(1.3); }
+  30%  { opacity: 1; transform: translate(-50%,-50%) scale(.95); }
+  45%  { transform: translate(-50%,-52%) scale(1.02); }
+  80%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%,-50%); }
+}
+.vfx-slam { animation-name: vfxSlam; animation-timing-function: cubic-bezier(.2,.9,.3,1); }
+
+/* Крылья/трансформация: распахиваются за спиной */
+@keyframes vfxWings {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.5); }
+  25%  { opacity: 1; transform: translate(-50%,-50%) scale(1.08); }
+  70%  { opacity: .95; transform: translate(-50%,-50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.04) translateY(-8%); }
+}
+.vfx-wings { animation-name: vfxWings; }
+
+/* Покачивание юнита при получении урона */
+@keyframes unitShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+.unit-hit { animation: unitShake .3s ease-out; }
+
+/* Заморозка юнита (добавляйте класс на юнита на время фриза) */
+.unit-frozen { filter: brightness(1.25) saturate(.6) hue-rotate(160deg); }
+
+/* Смерть юнита */
+@keyframes unitDie {
+  to { opacity: 0; transform: translateY(10px) scale(.9); filter: grayscale(1) brightness(.5); }
+}
+.unit-dead { animation: unitDie .8s ease-in forwards; }
