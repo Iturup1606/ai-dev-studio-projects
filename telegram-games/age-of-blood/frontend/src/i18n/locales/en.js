@@ -703,6 +703,7 @@ export default {
     confirmBind: 'Confirm binding',
     binding: 'Confirming…',
     bindError: 'Could not confirm the binding',
+    bindTimeout: 'The wallet did not answer the signature request. Open Phantom, approve the signature and try again.',
     boundDiffers: 'A different wallet ({addr}) was chosen for this account before. Confirm the current one to rebind.',
     copy: 'Copy',
     copied: 'Copied',

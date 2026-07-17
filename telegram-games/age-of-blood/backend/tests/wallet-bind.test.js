@@ -125,4 +125,69 @@ describe('wallet-bind — routes', () => {
     const { status } = await bind('nobody', { walletAddress: w.address, providerId: 'phantom', signature: w.sign(bindMessage('nobody', ts)), timestamp: ts });
     assert.equal(status, 401);
   });
+
+  it('a minimal valid payload (no extra fields) binds → 200', async () => {
+    const w = makeWallet();
+    const ts = Date.now();
+    // Only the four allowed fields — this is exactly what the frontend now sends.
+    const { status, body } = await bind(B, { walletAddress: w.address, providerId: 'phantom', signature: w.sign(bindMessage(B, ts)), timestamp: ts });
+    assert.equal(status, 200);
+    assert.equal(body.boundWallet.address, w.address);
+  });
+
+  it('rejects extra / server-computed fields with a clear 400', async () => {
+    const w = makeWallet();
+    const ts = Date.now();
+    const { status, body } = await bind(A, {
+      walletAddress: w.address, providerId: 'phantom', signature: w.sign(bindMessage(A, ts)), timestamp: ts,
+      userId: A, result: 'ok', boundAt: 123, // <- must never be trusted from the client
+    });
+    assert.equal(status, 400);
+    assert.equal(body.code, 'UNEXPECTED_FIELDS');
+    assert.ok(body.rejectedFields.includes('userId'));
+    assert.ok(body.rejectedFields.includes('result'));
+  });
+
+  it('re-confirming the SAME address for the same account is a safe no-op (200)', async () => {
+    const w = makeWallet();
+    const ts1 = Date.now();
+    await bind(B, { walletAddress: w.address, providerId: 'phantom', signature: w.sign(bindMessage(B, ts1)), timestamp: ts1 });
+    const firstBoundAt = users[B].boundWallet.boundAt;
+    const ts2 = Date.now();
+    const { status, body } = await bind(B, { walletAddress: w.address, providerId: 'phantom', signature: w.sign(bindMessage(B, ts2)), timestamp: ts2 });
+    assert.equal(status, 200);
+    assert.equal(body.noop, true);
+    assert.equal(users[B].boundWallet.boundAt, firstBoundAt); // untouched
+  });
+});
+
+// The anti-cheat guard normally forbids `walletAddress`, but the signed bind route
+// is allow-listed. Prove both directions so the "Недопустимые поля" 400 can't return.
+describe('wallet-bind — anti-cheat allowlist', () => {
+  const { rejectUntrustedClientFields } = require('../anti-cheat/client-guard');
+  let server; let base;
+  before(async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(rejectUntrustedClientFields);
+    app.post('/api/wallet/bind', (_req, res) => res.json({ ok: true }));
+    app.post('/api/other/thing', (_req, res) => res.json({ ok: true }));
+    await new Promise((r) => { server = app.listen(0, r); });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  after(() => server && server.close());
+  const post = (path, body) => fetch(`${base}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+
+  it('lets walletAddress through on /api/wallet/bind', async () => {
+    const { status } = await post('/api/wallet/bind', { walletAddress: 'Abc123' });
+    assert.equal(status, 200);
+  });
+
+  it('still rejects walletAddress on a non-allow-listed route', async () => {
+    const { status, body } = await post('/api/other/thing', { walletAddress: 'Abc123' });
+    assert.equal(status, 400);
+    assert.equal(body.code, 'CLIENT_TRUST_VIOLATION');
+  });
 });

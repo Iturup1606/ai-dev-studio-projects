@@ -9,6 +9,7 @@ import { hasInjectedWallet, isMobileDevice, openInPhantom, explorerAddressUrl } 
 import { useI18n } from '../i18n';
 import './WalletTab.css';
 
+const SIGN_TIMEOUT_MS = 90 * 1000; // mobile sign prompt may never return — bail out.
 const PROVIDER_LABEL = { phantom: 'Phantom', backpack: 'Backpack', solflare: 'Solflare' };
 const PROVIDER_ICON = { phantom: '👻', backpack: '🎒', solflare: '🔥' };
 
@@ -36,12 +37,28 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
     try {
       const ts = Date.now();
       const message = ['Age of Blood wallet bind', `game: ${userId}`, `ts: ${ts}`].join('\n');
-      const signature = await w.signMessage(message);
-      const res = await api('/api/wallet/bind', { userId, walletAddress: w.walletAddress, providerId: w.providerId, signature, timestamp: ts });
-      if (res.user && onUserUpdate) onUserUpdate(res.user);
+      // On mobile the Phantom sign prompt can never return (user leaves the app,
+      // deep-link doesn't come back). Race it against a timeout so the promise
+      // ALWAYS settles and the button never sticks on "Подтверждаем…".
+      const signature = await Promise.race([
+        w.signMessage(message),
+        new Promise((_, reject) => setTimeout(() => {
+          const err = new Error(t('wallet.bindTimeout'));
+          err.meta = { code: 'SIGN_TIMEOUT' };
+          reject(err);
+        }, SIGN_TIMEOUT_MS)),
+      ]);
+      // Send ONLY the signed proof. Player id comes from the session; address is
+      // verified by signature, not trusted. No server-computed fields.
+      const res = await api('/api/wallet/bind', { walletAddress: w.walletAddress, providerId: w.providerId, signature, timestamp: ts });
+      if (res.user && onUserUpdate) onUserUpdate(res.user); // status → confirmed, no reload
     } catch (e) {
-      setBindError(e?.meta?.error || e.message || t('wallet.bindError'));
-    } finally { setBinding(false); }
+      const code = e?.meta?.code;
+      const msg = e?.meta?.error || e?.message || t('wallet.bindError');
+      setBindError(code ? `${msg} (${code})` : msg);
+    } finally {
+      setBinding(false); // ALWAYS clear loading, on every path.
+    }
   }
 
   async function unbind() {

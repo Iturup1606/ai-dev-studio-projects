@@ -703,6 +703,7 @@ export default {
     confirmBind: '确认绑定',
     binding: '确认中…',
     bindError: '无法确认绑定',
+    bindTimeout: '钱包未响应签名请求。请打开 Phantom 确认签名后重试。',
     boundDiffers: '此账号之前绑定了其他钱包（{addr}）。确认当前钱包以重新绑定。',
     copy: '复制',
     copied: '已复制',

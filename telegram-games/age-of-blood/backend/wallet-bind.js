@@ -12,6 +12,9 @@ const nacl = require('tweetnacl');
 
 const MAX_SKEW_MS = 5 * 60 * 1000;
 
+/** The ONLY fields a bind request may carry. The rest is server-derived. */
+const ALLOWED_BIND_FIELDS = ['walletAddress', 'providerId', 'signature', 'timestamp'];
+
 function isValidSolanaAddress(addr) {
   try { return bs58.decode(String(addr || '')).length === 32; } catch { return false; }
 }
@@ -45,8 +48,17 @@ function registerWalletBindRoutes(app, { users, saveDataToDisk, publicState, log
   // Bind the wallet the user just confirmed. Auth: the SESSION decides who binds
   // (req.gameUser), so a request can never bind someone else's account.
   app.post('/api/wallet/bind', (req, res) => {
-    const { walletAddress, providerId, signature, timestamp } = req.body || {};
-    const user = req.gameUser || users[req.body?.userId];
+    const body = req.body || {};
+    // Explicit request schema: the client may ONLY send these. Everything else
+    // (playerId, result, boundAt, status…) is derived by the server — reject it
+    // clearly instead of silently trusting it.
+    const extra = Object.keys(body).filter((k) => !ALLOWED_BIND_FIELDS.includes(k));
+    if (extra.length > 0) {
+      return res.status(400).json({ error: `Недопустимые поля: ${extra.join(', ')}`, code: 'UNEXPECTED_FIELDS', rejectedFields: extra });
+    }
+    const { walletAddress, providerId, signature, timestamp } = body;
+    // The SESSION decides who binds — never the request body.
+    const user = req.gameUser;
     if (!user) return res.status(401).json({ error: 'Требуется авторизация', code: 'AUTH_REQUIRED' });
     if (!isValidSolanaAddress(walletAddress)) {
       return res.status(400).json({ error: 'Некорректный адрес кошелька', code: 'BAD_ADDRESS' });
@@ -63,6 +75,10 @@ function registerWalletBindRoutes(app, { users, saveDataToDisk, publicState, log
     if (otherOwner) {
       audit({ action: 'wallet_bind', gameId: user.id, oldAddress: user.boundWallet?.address || null, newAddress: walletAddress, providerId: providerId || null, at: Date.now(), result: 'bound_elsewhere' });
       return res.status(409).json({ error: 'Этот кошелёк привязан к другому игровому аккаунту', code: 'WALLET_BOUND_ELSEWHERE' });
+    }
+    // Re-confirming the address already bound to THIS account is a safe no-op.
+    if (user.boundWallet?.address === walletAddress) {
+      return res.json({ ok: true, boundWallet: user.boundWallet, user: publicState(user), noop: true });
     }
     const prevAddress = user.boundWallet?.address || null;
     user.boundWallet = { address: walletAddress, providerId: providerId || null, boundAt: Date.now() };
@@ -84,6 +100,7 @@ function registerWalletBindRoutes(app, { users, saveDataToDisk, publicState, log
 
 module.exports = {
   registerWalletBindRoutes,
+  ALLOWED_BIND_FIELDS,
   isValidSolanaAddress,
   bindMessage,
   verifyBindSignature,

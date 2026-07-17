@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 
 // api is called by WalletTab (bind/unbind) and by Web3TokenPanel on mount.
 vi.mock('../utils/api', async () => {
@@ -13,6 +13,7 @@ vi.mock('../utils/solanaWallet', async () => {
   return { ...actual, isMobileDevice: () => false, hasInjectedWallet: () => true };
 });
 
+import { api } from '../utils/api';
 import WalletTab from './WalletTab';
 import { WalletProvider, useWallet } from '../context/WalletContext';
 import { I18nProvider } from '../i18n';
@@ -40,13 +41,13 @@ function ShopProbe() {
   return <div data-testid="shop">{w.connected ? w.walletAddress : 'none'}</div>;
 }
 
-function renderWallet(user) {
+function renderWallet(user, onUserUpdate = () => {}) {
   return render(
     <I18nProvider initialLocale="ru">
       <InfoProvider>
         <WalletProvider>
           <ShopProbe />
-          <WalletTab userId="guest_90000001" user={user} solana={user?.solana || null} onUserUpdate={() => {}} />
+          <WalletTab userId="guest_90000001" user={user} solana={user?.solana || null} onUserUpdate={onUserUpdate} />
         </WalletProvider>
       </InfoProvider>
     </I18nProvider>,
@@ -101,5 +102,80 @@ describe('WalletTab', () => {
     expect(document.querySelector('.wallet-card')).toBeTruthy();
     // No connected address is shown.
     expect(screen.getByTestId('shop').textContent).toBe('none');
+  });
+
+  describe('confirmBinding', () => {
+    const clickConfirm = async () => {
+      await act(async () => { fireEvent.click(screen.getByText('Подтвердить привязку')); });
+    };
+
+    it('sends ONLY the signed fields — no userId or server-computed data', async () => {
+      window.phantom.solana = fakePhantom(ADDR);
+      api.mockImplementation((url) => (url === '/api/wallet/bind'
+        ? Promise.resolve({ ok: true, user: { boundWallet: { address: ADDR } } })
+        : Promise.resolve({})));
+      await act(async () => { renderWallet({ boundWallet: null }); });
+      await clickConfirm();
+      const call = api.mock.calls.find((c) => c[0] === '/api/wallet/bind');
+      expect(call).toBeTruthy();
+      expect(Object.keys(call[1]).sort()).toEqual(['providerId', 'signature', 'timestamp', 'walletAddress']);
+      // Explicitly: none of the forbidden / server-derived fields leak.
+      ['userId', 'playerId', 'result', 'boundAt', 'status', 'user'].forEach((k) => {
+        expect(call[1]).not.toHaveProperty(k);
+      });
+    });
+
+    it('clears loading and surfaces the errorCode on a bind error (button never stuck)', async () => {
+      window.phantom.solana = fakePhantom(ADDR);
+      const err = new Error('bad'); err.meta = { error: 'Недопустимые поля: userId', code: 'UNEXPECTED_FIELDS' };
+      api.mockImplementation((url) => (url === '/api/wallet/bind' ? Promise.reject(err) : Promise.resolve({})));
+      await act(async () => { renderWallet({ boundWallet: null }); });
+      await clickConfirm();
+      expect(screen.queryByText('Подтверждаем…')).toBeNull();
+      expect(screen.getByText('Подтвердить привязку')).toBeInTheDocument();
+      expect(screen.getByText(/UNEXPECTED_FIELDS/)).toBeInTheDocument();
+    });
+
+    it('clears loading when the user declines the signature', async () => {
+      window.phantom.solana = fakePhantom(ADDR);
+      window.phantom.solana.signMessage = vi.fn(async () => { throw new Error('User rejected the request'); });
+      api.mockImplementation(() => Promise.resolve({}));
+      await act(async () => { renderWallet({ boundWallet: null }); });
+      await clickConfirm();
+      expect(screen.queryByText('Подтверждаем…')).toBeNull();
+      expect(screen.getByText('Подтвердить привязку')).toBeInTheDocument();
+      // Never reached the server with an unsigned request.
+      expect(api.mock.calls.some((c) => c[0] === '/api/wallet/bind')).toBe(false);
+    });
+
+    it('times out a hung signature request and clears loading', async () => {
+      window.phantom.solana = fakePhantom(ADDR);
+      window.phantom.solana.signMessage = vi.fn(() => new Promise(() => {})); // never settles
+      api.mockImplementation(() => Promise.resolve({}));
+      await act(async () => { renderWallet({ boundWallet: null }); });
+      vi.useFakeTimers();
+      try {
+        await clickConfirm();
+        await act(async () => { await vi.advanceTimersByTimeAsync(90 * 1000); });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(screen.queryByText('Подтверждаем…')).toBeNull();
+      expect(screen.getByText('Подтвердить привязку')).toBeInTheDocument();
+      expect(api.mock.calls.some((c) => c[0] === '/api/wallet/bind')).toBe(false);
+    });
+
+    it('updates the UI immediately on success via onUserUpdate (no reload)', async () => {
+      window.phantom.solana = fakePhantom(ADDR);
+      api.mockImplementation((url) => (url === '/api/wallet/bind'
+        ? Promise.resolve({ ok: true, boundWallet: { address: ADDR, providerId: 'phantom' }, user: { boundWallet: { address: ADDR, providerId: 'phantom' } } })
+        : Promise.resolve({})));
+      const onUserUpdate = vi.fn();
+      await act(async () => { renderWallet({ boundWallet: null }, onUserUpdate); });
+      await clickConfirm();
+      expect(onUserUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ boundWallet: expect.objectContaining({ address: ADDR }) }),
+      );
+    });
   });
 });
