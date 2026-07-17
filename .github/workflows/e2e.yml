@@ -44,8 +44,9 @@ jobs:
           npm ci
           npm ci --prefix ../backend
 
-      - name: Install Playwright Chromium (+ OS deps)
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright browsers (+ OS deps)
+        # chromium for desktop/android/small; webkit for the iphone (Safari) project
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Run E2E — ${{ matrix.project }}
         env:
