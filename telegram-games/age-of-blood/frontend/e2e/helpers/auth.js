@@ -10,8 +10,10 @@ export async function bootstrapGuest(page, request, { nick = 'E2E Player', seed,
   const clientId = `guest_e2e_${seed || Math.floor(Math.random() * 1e9)}`;
   const deviceId = `dev-e2e-${seed || clientId}`;
 
+  // createGuest:true is required by the auth gate to mint a fresh guest — the
+  // login-only rework stopped silently creating one from a bare userId.
   const res = await request.post(`${API}/api/init`, {
-    data: { userId: clientId, deviceId, profile: { first_name: nick } },
+    data: { userId: clientId, deviceId, createGuest: true, profile: { first_name: nick } },
   });
   if (!res.ok()) throw new Error(`guest /api/init failed: ${res.status()}`);
   const data = await res.json();
