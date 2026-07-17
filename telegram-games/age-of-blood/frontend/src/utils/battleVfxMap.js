@@ -16,22 +16,16 @@
  */
 
 // ── Basic attacks (no skillName, or "Доп. удар") ──
-export function basicAttackFx(ctx, { crit = false, melee = true } = {}) {
-  if (melee) ctx.fx('slash', ctx.target, { flip: ctx.flip });
-  if (crit) {
-    ctx.fx('crit', ctx.target);
-    ctx.delay(110, () => ctx.fx('blood', ctx.target));
-  } else {
-    ctx.fx('hit', ctx.target);
-  }
+// Обычный удар — ОДИН лёгкий эффект попадания (имитация удара), без комбо,
+// чтобы эффекты не мелькали слишком часто. Вся «магия» — только у навыков.
+export function basicAttackFx(ctx, { crit = false } = {}) {
+  ctx.fx('hit', ctx.target, { size: crit ? 150 : 120 });
 }
 
 export const SKILL_FX = {
   // ═══ 33. Infernal War God 🔥 (Attacker) ═══
   'Hellsplitter': (c) => {
-    c.fx('fire_wave', c.areaEnemy, { size: 380 });
-    c.delay(150, () => c.each('hit', c.enemies, {}, 90));
-    c.delay(150, () => c.each('candlelight', c.enemies, { tint: 0, size: 120 }, 90));
+    c.each('fire_wave', c.enemies, { size: 240 }, 90); // огонь на КАЖДОМ враге
   },
   'Molten Awakening': (c) => {
     c.fx('magma_eruption', c.self);
@@ -97,10 +91,10 @@ export const SKILL_FX = {
   },
   'Bone Levy': (c) => { c.each('bone_spears', c.enemies, {}, 120); },
   'Crypt Aura': (c) => {
-    c.fx('necro_mist', c.areaEnemy);
+    c.each('necro_mist', c.enemies, { size: 200 }, 100);
     c.each('rage_aura', c.allies, { tint: 260 }, 90);
   },
-  "King's Miasma": (c) => { c.fx('necro_mist', c.areaEnemy, { size: 340 }); },
+  "King's Miasma": (c) => { c.each('necro_mist', c.enemies, { size: 240 }, 100); },
 
   // ═══ 38. Seraph of Judgment ✨ (Attacker) ═══
   'Final Verdict': (c) => {
@@ -143,8 +137,8 @@ export const SKILL_FX = {
     c.delay(250, () => c.fx('def_down', c.target, { offsetY: -30 }));
   },
   'Crushing Quake': (c) => {
-    c.fx('quake', c.areaEnemy);
-    c.delay(250, () => c.each('chains', c.enemies, {}, 90));
+    c.each('quake', c.enemies, { size: 240 }, 90);
+    c.delay(300, () => c.each('chains', c.enemies, {}, 90));
   },
   'Titan Blood': (c) => {
     c.fx('blood', c.self);
@@ -169,7 +163,7 @@ export const SKILL_FX = {
   },
 
   // ═══ 42. Frostmourne Empress ❄️ (Mage) ═══
-  'Imperial Frost': (c) => { c.fx('ice_nova', c.areaEnemy, { size: 360 }); },
+  'Imperial Frost': (c) => { c.each('ice_nova', c.enemies, { size: 260 }, 100); },
   'Empress Hail': (c) => {
     c.each('ice_nova', c.enemies, {}, 110);
     c.delay(300, () => c.fx('snow_domain', c.areaEnemy));

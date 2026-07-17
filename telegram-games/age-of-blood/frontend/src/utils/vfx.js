@@ -80,6 +80,15 @@ const VFX_Z = { ground: 10, back: 20, front: 30 };
 // arena element changes, so we track the latest overlay module-side.
 let activeOverlay = null;
 
+// Глобальные множители длительности и размера — чтобы на медленном 1× эффекты
+// жили дольше (успевали читаться) и были крупнее/заметнее. Ставит BattleScene.
+let DUR_SCALE = 1;
+let SIZE_SCALE = 1;
+export function configureVfx({ durScale, sizeScale } = {}) {
+  if (typeof durScale === 'number' && durScale > 0) DUR_SCALE = durScale;
+  if (typeof sizeScale === 'number' && sizeScale > 0) SIZE_SCALE = sizeScale;
+}
+
 /** Create (once per container) the effect overlay layer inside the battle arena. */
 export function initVfx(arenaEl) {
   if (!arenaEl) return null;
@@ -116,9 +125,9 @@ export function playVfx(name, target, opts = {}) {
   img.className = `vfx-sprite ${def.cls}`;
   img.alt = '';
   img.decoding = 'async';
-  img.style.width = `${opts.size || def.size}px`;
+  img.style.width = `${Math.round((opts.size || def.size) * SIZE_SCALE)}px`;
   img.style.zIndex = VFX_Z[def.layer] || VFX_Z.front;
-  const dur = opts.duration || def.dur;
+  const dur = Math.round((opts.duration || def.dur) * DUR_SCALE);
   img.style.animationDuration = `${dur}ms`;
   const transforms = [];
   if (opts.flip) transforms.push('scaleX(-1)');

@@ -77,9 +77,9 @@
 /* ── Защита / щиты ── */
 @keyframes vfxShield {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6); }
-  15%  { opacity: .95; transform: translate(-50%,-50%) scale(1.05); }
+  15%  { opacity: .6; transform: translate(-50%,-50%) scale(1.05); }
   30%  { transform: translate(-50%,-50%) scale(1); }
-  80%  { opacity: .85; }
+  80%  { opacity: .52; }
   100% { opacity: 0; transform: translate(-50%,-50%) scale(1.02); }
 }
 .vfx-shield { animation-name: vfxShield; }
@@ -94,16 +94,18 @@
 
 @keyframes vfxAura {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.7); }
-  20%  { opacity: .9; }
-  50%  { opacity: .7; transform: translate(-50%,-50%) scale(1.03); }
-  80%  { opacity: .85; }
+  20%  { opacity: .58; }
+  50%  { opacity: .45; transform: translate(-50%,-50%) scale(1.03); }
+  80%  { opacity: .52; }
   100% { opacity: 0; transform: translate(-50%,-50%) scale(1.08) translateY(-10%); }
 }
+/* Ауры/щиты/крылья/восходящие рисуются ПОВЕРХ героя, поэтому полупрозрачные —
+   чтобы не закрывать спрайт. */
 .vfx-aura { animation-name: vfxAura; animation-timing-function: ease-in-out; }
 
 @keyframes vfxRising {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6) translateY(20%); }
-  25%  { opacity: 1; }
+  25%  { opacity: .68; }
   100% { opacity: 0; transform: translate(-50%,-50%) scale(1.2) translateY(-30%); }
 }
 .vfx-rising { animation-name: vfxRising; }
@@ -235,8 +237,8 @@
 /* Крылья/трансформация: распахиваются за спиной */
 @keyframes vfxWings {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.5); }
-  25%  { opacity: 1; transform: translate(-50%,-50%) scale(1.08); }
-  70%  { opacity: .95; transform: translate(-50%,-50%) scale(1); }
+  25%  { opacity: .7; transform: translate(-50%,-50%) scale(1.08); }
+  70%  { opacity: .62; transform: translate(-50%,-50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%,-50%) scale(1.04) translateY(-8%); }
 }
 .vfx-wings { animation-name: vfxWings; }

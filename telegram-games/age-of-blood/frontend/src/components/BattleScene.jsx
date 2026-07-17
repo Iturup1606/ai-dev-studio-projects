@@ -27,7 +27,7 @@ import {
 import BattleOutcomePanel from './BattleOutcomePanel';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
-import { initVfx, playVfx, playVfxOnEach } from '../utils/vfx';
+import { initVfx, playVfx, playVfxOnEach, configureVfx } from '../utils/vfx';
 import { skillFxFor, basicAttackFx } from '../utils/battleVfxMap';
 import './BattleScene.css';
 import './vfx.css';
@@ -378,7 +378,7 @@ export default function BattleScene({
   battleMeta,
 }) {
   const { t } = useI18n();
-  const BATTLE_SPEED_BASE = 0.72;
+  const BATTLE_SPEED_BASE = 0.4;
   const [speed, setSpeed] = useState(1);
   const [animIndex, setAnimIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -449,13 +449,20 @@ export default function BattleScene({
       const arena = arenaRef.current;
       if (!arena) return;
       const { attackerSide, attackerId, targetSide, targetId, offensive, crit, melee } = meta;
+      const durScale = meta.durScale || 1;
+      // Эффекты живут дольше и крупнее на медленном 1× — чтобы всё было видно.
+      configureVfx({ durScale, sizeScale: meta.sizeScale || 1 });
+      // Целимся в СПРАЙТ существа (не во весь слот со шкалой HP сверху), иначе
+      // эффект висит выше тела монстра.
+      const spriteOf = (slot) => (slot ? (slot.querySelector('.battle-sprite-img') || slot) : null);
       const byKey = (key) => {
         const els = arena.querySelectorAll('[data-vfxkey]');
-        for (const el of els) if (el.dataset.vfxkey === key) return el;
+        for (const el of els) if (el.dataset.vfxkey === key) return spriteOf(el);
         return null;
       };
-      const sideEls = (side) => Array.from(arena.querySelectorAll(`[data-vfxkey^="${side}-"]`));
-      const areaFor = (side) => (side === 'A' ? { x: 28, y: 50 } : { x: 72, y: 50 });
+      const sideEls = (side) => Array.from(arena.querySelectorAll(`[data-vfxkey^="${side}-"]`))
+        .map(spriteOf).filter(Boolean);
+      const areaFor = (side) => (side === 'A' ? { x: 28, y: 52 } : { x: 72, y: 52 });
       const ctx = {
         self: byKey(`${attackerSide}-${attackerId}`),
         target: byKey(`${targetSide}-${targetId}`),
@@ -465,12 +472,22 @@ export default function BattleScene({
         areaAlly: areaFor(attackerSide),
         flip: attackerSide === 'B',
         fx: (name, t, opts) => playVfx(name, t, opts),
-        each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, ms),
-        delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms),
+        each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, (ms || 90) * durScale),
+        delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms * durScale),
       };
       const handler = skillFxFor(entry.skillName);
       if (handler) { handler(ctx); return; }
-      if (offensive) basicAttackFx(ctx, { crit, melee });
+      // Монстр-навык (нет в паке): чистый заметный эффект вместо голого удара.
+      if (meta.monster && meta.skill) {
+        if (offensive) {
+          ctx.fx('hit', ctx.target, { size: 180 });
+          ctx.delay(90, () => ctx.fx('crit', ctx.target, { size: 150 }));
+        } else {
+          ctx.fx('rage_aura', ctx.self, { size: 190 });
+        }
+        return;
+      }
+      if (offensive) basicAttackFx(ctx, { crit });
     } catch { /* VFX must never break the fight */ }
   }, []);
 
@@ -849,6 +866,27 @@ export default function BattleScene({
       const offensive = isOffensiveEntry(entry);
       const isSkillAction = !!(entry.skillName && entry.skillName !== 'Доп. удар');
       const isBasicAttack = offensive && !isSkillAction;
+      // Навык легендарки, у которого есть эффект в новом VFX-паке: гасим старые
+      // визуальные эффекты (снаряд/слэш/земля/импакт/дождь), чтобы не дублировать.
+      const packHandled = isSkillAction && !!skillFxFor(entry.skillName);
+      // Монстр-атакующий: гасим его тяжёлые родные эффекты (как у легендарок) и
+      // даём чистый эффект из пака. Определяем по спрайту в DOM (надёжнее, чем по
+      // имени — имена монстров/навыков могут быть локализованы).
+      const attackerIsMonster = (() => {
+        try {
+          const arena = arenaRef.current;
+          if (!arena) return false;
+          const key = `${attackerSide}-${attackerId}`;
+          for (const el of arena.querySelectorAll('[data-vfxkey]')) {
+            if (el.dataset.vfxkey === key) {
+              const spr = el.querySelector('.battle-sprite-img');
+              return !!(spr && String(spr.getAttribute('src') || '').includes('/monsters/'));
+            }
+          }
+        } catch { /* ignore */ }
+        return false;
+      })();
+      const suppressLegacy = packHandled || attackerIsMonster;
 
       const fx = resolveEntryFx(entry);
       const fxType = fx.groundFx;
@@ -904,6 +942,8 @@ export default function BattleScene({
 
       // VFX-пак: рисуем эффект навыка/удара синхронно с моментом попадания.
       if (fxQuality !== 'low') {
+        // Медленный бой → эффекты живут дольше (успеваем разглядеть).
+        const vfxDurScale = Math.max(0.5, Math.min(2.8, 1 / playbackSpeed));
         schedule(() => fireEntryVfx(entry, {
           attackerSide,
           attackerId,
@@ -911,7 +951,10 @@ export default function BattleScene({
           targetId,
           offensive,
           crit: entry.kind === 'crit',
-          melee: !!isMeleeBasic,
+          monster: attackerIsMonster,
+          skill: isSkillAction,
+          durScale: vfxDurScale,
+          sizeScale: 1.18,
         }), 70 / playbackSpeed);
       }
 
@@ -945,7 +988,7 @@ export default function BattleScene({
       const projDuration = projectileDuration(vfx, playbackSpeed);
       const impactDelay = vfx.live ? projDuration : 0;
 
-      if (offensive && vfx.live && fxQuality !== 'low') {
+      if (offensive && vfx.live && fxQuality !== 'low' && !suppressLegacy) {
         setProjectile({
           type: vfx.projectile || fxType,
           weapon: vfx.weapon,
@@ -962,13 +1005,13 @@ export default function BattleScene({
         setProjectile(null);
       }
 
-      if (isSkillAction && vfx.line && fxQuality !== 'low') {
+      if (isSkillAction && vfx.line && fxQuality !== 'low' && !suppressLegacy) {
         setLineFx({ type: vfx.line, side: targetSide, id: Date.now() + Math.random() });
         schedule(() => setLineFx(null), 520 / playbackSpeed);
       }
 
       const areaFxKey = `${entry.round}:${entry.attackerId || entry.attacker}:${entry.skillName}`;
-      if (isSkillAction && vfx.rain && fxQuality !== 'low' && lastAreaFxRef.current !== areaFxKey) {
+      if (isSkillAction && vfx.rain && fxQuality !== 'low' && !suppressLegacy && lastAreaFxRef.current !== areaFxKey) {
         lastAreaFxRef.current = areaFxKey;
         setTelegraphFx({ side: targetSide, type: vfx.rain, id: Date.now() + Math.random() });
         schedule(() => setTelegraphFx(null), 220 / playbackSpeed);
@@ -981,7 +1024,7 @@ export default function BattleScene({
         schedule(() => setRainFx(null), 920 / playbackSpeed);
       }
 
-      if (isSkillAction && fxType && isMeleeFx(fxType) && offensive && !vfx.live) {
+      if (isSkillAction && fxType && isMeleeFx(fxType) && offensive && !vfx.live && !suppressLegacy) {
         const slashId = ++fxIdRef.current;
         setSlashMap((prev) => ({ ...prev, [targetKey]: slashId }));
         schedule(() => {
@@ -994,7 +1037,7 @@ export default function BattleScene({
         }, 500 / playbackSpeed);
       }
 
-      if (isSkillAction && (fx.groundFx || vfx.crack)) {
+      if (isSkillAction && (fx.groundFx || vfx.crack) && !suppressLegacy) {
         const fxId = ++fxIdRef.current;
         const gType = fx.groundFx || (vfx.crack ? 'physical' : null);
         const showGround = () => {
@@ -1024,7 +1067,7 @@ export default function BattleScene({
       const targetHeroClass = heroClassForUnit(entry.target, battleResult.teamAResult, battleResult.teamBResult, heroesCatalog);
       const targetMaterial = resolveImpactMaterial(targetHeroClass, statusesFor(targetSide, entry.target));
 
-      if (isSkillAction && offensive && (fxType || vfx.impact)) {
+      if (isSkillAction && offensive && (fxType || vfx.impact) && !suppressLegacy) {
         const impactId = ++fxIdRef.current;
         const impactType = vfx.impact === 'slam' ? 'physical' : (vfx.impact || fxType || 'physical');
         const showImpact = () => {
@@ -1102,8 +1145,10 @@ export default function BattleScene({
             : uClass.includes('archer') || uClass.includes('лучник')
               ? 'battle-arena__board--ult-hunt'
               : 'battle-arena__board--ult-blood';
-        setUltimateSceneClass(sceneClass);
-        schedule(() => setUltimateSceneClass(null), 620 / playbackSpeed);
+        if (!suppressLegacy) { // у легендарок пака свой эффект — не дублируем большой кинематик
+          setUltimateSceneClass(sceneClass);
+          schedule(() => setUltimateSceneClass(null), 620 / playbackSpeed);
+        }
         if (fxQuality !== 'low') {
           setCameraZoom(true);
           schedule(() => setCameraZoom(false), 420 / playbackSpeed);
@@ -1113,7 +1158,7 @@ export default function BattleScene({
       if (isSkillAction && offensive && kind !== 'dodge') {
         playHitSfx(targetMaterial, targetIsBoss);
       }
-      if (isSkillAction && offensive && fxQuality !== 'low') {
+      if (isSkillAction && offensive && fxQuality !== 'low' && !suppressLegacy) {
         const strongHit = kind === 'crit' || kind === 'ultimate' || damageTier === 'heavy' || targetIsBoss;
         if (strongHit) {
           const burstTone = kind === 'ultimate'
