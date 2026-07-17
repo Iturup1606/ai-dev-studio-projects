@@ -158,6 +158,10 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   async function submitGrant() {
     if (!player || !grant.reason.trim()) return;
     const resources = Object.fromEntries(Object.entries(grant.resources).filter(([, amount]) => amount !== 0));
+    if (Object.keys(resources).length === 0) return;
+    // Confirm before any change — show WHO (id + name) and WHAT (signed deltas).
+    const deltas = Object.entries(resources).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ');
+    if (!window.confirm(`Изменить ресурсы игрока?\n\nID: ${player.id}\nИмя: ${player.lordName || '—'}\n\nИзменение: ${deltas}\nПричина: ${grant.reason.trim()}`)) return;
     setBusy(true); setError('');
     try {
       const data = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant`, {

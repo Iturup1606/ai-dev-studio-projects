@@ -1734,7 +1734,7 @@ function touchDailyLogin(user) {
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 registerAdminEconomyRoutes(app, { users, adminAuth });
-registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage });
+registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress });
 registerAdminMailRoutes(app, {
   users,
   adminAuth,

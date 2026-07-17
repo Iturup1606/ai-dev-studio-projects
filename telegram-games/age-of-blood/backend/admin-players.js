@@ -4,6 +4,8 @@ const { addBloodRubies } = require('./account-talents');
 const { displayLordName } = require('./lord-name');
 const { isTestAccount } = require('./guest-auth');
 const { resetUserForGameSeason } = require('./game-season');
+const { currentTitle } = require('./titles');
+const { completedAchievementsCount } = require('./achievements');
 
 // Keys that map onto user.resources.* (the anti-cheat ledger tracks these).
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
@@ -24,8 +26,22 @@ function resourceSnapshot(user) {
   return snap;
 }
 
-function playerReport(user) {
+/** Safe summary of one purchase — no tx signature, order id or other sensitive field. */
+function safePurchase(p) {
+  return {
+    productId: p.productId || p.product || null,
+    at: p.at || p.createdAt || null,
+    status: p.status || null,
+    amount: p.paidAmount ?? p.amount ?? null,
+    currency: p.currency || null,
+  };
+}
+
+// getVipProgress lives in server.js; pass it in via `helpers` so VIP shows in the
+// report without duplicating the tier thresholds here.
+function playerReport(user, helpers = {}) {
   const heroes = Array.isArray(user.heroes) ? user.heroes : [];
+  const history = Array.isArray(user.purchaseHistory) ? user.purchaseHistory : [];
   const report = {
     id: user.id,
     lordName: displayLordName(user),
@@ -39,6 +55,21 @@ function playerReport(user) {
       level: hero.level,
       stars: hero.stars,
     })),
+    // Profile cosmetics / progression (read-only).
+    avatar: {
+      templateId: user.lordAvatarTemplateId || null,
+      hasCustomImage: !!user.avatarImage,
+    },
+    title: currentTitle(user),
+    achievements: {
+      completed: completedAchievementsCount(user),
+      claimedIds: Object.keys(user.achievementsClaimed || {}),
+    },
+    purchases: {
+      count: history.length,
+      lifetimeDiamonds: Number(user.lifetimeCrystalsPurchased || 0),
+      recent: history.slice(-10).reverse().map(safePurchase),
+    },
   };
   // Include identity/progression fields only when they actually exist on the profile.
   if (user.lordLevel !== undefined) report.lordLevel = user.lordLevel;
@@ -49,13 +80,18 @@ function playerReport(user) {
   if (user.lifetimeCrystalsPurchased !== undefined) {
     report.purchasedDiamonds = Number(user.lifetimeCrystalsPurchased || 0);
   }
+  if (typeof helpers.getVipProgress === 'function') {
+    try { report.vip = helpers.getVipProgress(user); } catch { /* leave vip off */ }
+  }
   return report;
 }
 
 // KV-aware lookup: in serverless the in-memory `users` map is NOT fully populated
 // (accounts live in KV, loaded on demand), so `users[id]` alone returns undefined
 // for anyone not recently active — which is why the panel "can't find players by id".
-async function resolvePlayer(users, storage, id) {
+async function resolvePlayer(users, storage, rawId) {
+  // Trim surrounding whitespace so " guest_100001 " resolves like "guest_100001".
+  const id = typeof rawId === 'string' ? rawId.trim() : rawId;
   if (!id) return null;
   if (users[id]) return users[id];
   if (storage && storage.useKv && storage.loadUser) {
@@ -67,7 +103,7 @@ async function resolvePlayer(users, storage, id) {
   return null;
 }
 
-function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage }) {
+function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress }) {
   // List / search players so the admin can discover ids (name/email/id substring).
   // Reads the KV user index in production, falls back to the in-memory map locally.
   app.get('/api/admin/players', adminAuth, async (req, res) => {
@@ -102,7 +138,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
   app.get('/api/admin/players/:userId', adminAuth, async (req, res) => {
     const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
-    return res.json(playerReport(user));
+    return res.json(playerReport(user, { getVipProgress }));
   });
 
   // Delete ONE account by id (KV keys + index + username index + in-memory).
