@@ -539,17 +539,21 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
               </div>
             </button>
             {!locked && (() => {
-              const cost = skillCosts[s.slot]?.crystals ?? null;
+              const opt = skillCosts[s.slot] || {};
+              const maxed = opt.maxed || (s.level ?? 0) >= 5;
+              const cost = opt.crystals ?? null;
               const canAfford = cost == null || (resources?.crystals ?? 0) >= cost;
               return (
                 <button
                   type="button"
-                  className={`btn btn-small skill-card__upgrade${!canAfford ? ' skill-card__upgrade--poor' : ''}`}
-                  onClick={(e) => { e.stopPropagation(); if (canAfford) onSkillUp(hero.uid, s.slot); }}
-                  disabled={!canAfford}
+                  className={`btn btn-small skill-card__upgrade${maxed ? ' skill-card__upgrade--max' : (!canAfford ? ' skill-card__upgrade--poor' : '')}`}
+                  onClick={(e) => { e.stopPropagation(); if (!maxed && canAfford) onSkillUp(hero.uid, s.slot); }}
+                  disabled={maxed || !canAfford}
                 >
-                  <span className="skill-card__upgrade-lvl">{t('heroes.skillLevelArrow', { n: s.level ?? 0 })}</span>
-                  {cost != null && (
+                  <span className="skill-card__upgrade-lvl">
+                    {maxed ? `${t('common.max')} · ${s.level ?? 5}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
+                  </span>
+                  {!maxed && cost != null && (
                     <span className="skill-card__upgrade-cost">
                       <img src={RES_ICON_PATHS.crystals} alt="" className="hero-cost-icon" /> {fmt(cost)}
                     </span>

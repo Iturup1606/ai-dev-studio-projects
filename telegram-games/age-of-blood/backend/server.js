@@ -99,6 +99,7 @@ const {
   heroLevelUpCost,
   skillUpgradeCost,
   skillUpgradeCostOptions,
+  MAX_SKILL_LEVEL,
   SKILL_GOLD_ALT_MAX_LEVEL,
   amuletUpgradeCost,
   territoryExpandCost,
@@ -172,6 +173,8 @@ const { registerBuildingRoutes } = require('./routes/buildings');
 const { registerBattleRoutes } = require('./routes/battle');
 const { ensureMapDailyAttempts } = require('./battle-context');
 const { registerAllianceRoutes } = require('./routes/alliance');
+const { registerSocialRoutes } = require('./routes/social');
+const { publicSocialSummary } = require('./social');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
@@ -2134,6 +2137,7 @@ function publicState(user, { lite = false } = {}) {
     pveTier: user.pveTier || 0,
     heroDust: Math.floor(user.heroDust || 0),
     mail: publicMailSummary(user),
+    social: publicSocialSummary(user),
     amulets: user.amulets || {},
     amuletSlotsUsed: usedAmuletSlots(user),
     amuletSlotsMax: AMULET_MAX_SLOTS,
@@ -3028,6 +3032,9 @@ app.post('/api/hero/skill/upgrade', (req, res) => {
   const skill = hero.skills.find(s => s.slot === slot);
   if (!skill) return res.status(400).json({ error: 'no such skill' });
   if (hero.level < skill.unlockLevel) return res.status(400).json({ error: 'skill locked' });
+  if ((skill.level || 0) >= MAX_SKILL_LEVEL) {
+    return res.status(400).json({ error: `Максимальный уровень навыка — ${MAX_SKILL_LEVEL}`, costOptions: { maxed: true } });
+  }
 
   const labLevel = user.buildings.laboratoriya?.level || 1;
   const labDiscount = Math.min(0.6, labLevel * 0.04);
@@ -3435,15 +3442,24 @@ const CHEST_TYPES = {
 
 const CLASSIC_CHEST_IDS = new Set(['wood', 'iron', 'gold']);
 
-// Какой сундук падает за победу на этаже
+// Какой ТИП сундука может выпасть на этаже (без учёта шанса).
+function chestTypeForFloor(floor, isBoss) {
+  if (isBoss) return 'gold';
+  if (floor % 5 === 0) return 'iron';
+  return 'wood';
+}
+
+// Шанс выпадения сундука в бою подземелья. Боссы (вехи) — гарантия; обычные
+// этажи — вероятностный дроп, чтобы сундук не сыпался каждый раунд.
+function chestDropChance(isBoss, isNewFloor) {
+  if (isBoss && isNewFloor) return 1; // первый проход босса — гарантированный сундук
+  return isNewFloor ? 0.5 : 0.22;     // остальное — шанс (повтор босса не фармится)
+}
+
+// Фактический дроп за победу на этаже (с учётом шанса). null = не выпал.
 function chestDropForFloor(floor, isBoss, isNewFloor) {
-  if (isNewFloor) {
-    if (isBoss) return 'gold';
-    if (floor % 5 === 0) return 'iron';
-    return 'wood';
-  }
-  // повторное прохождение — шанс на деревянный
-  return Math.random() < 0.3 ? 'wood' : null;
+  if (Math.random() >= chestDropChance(isBoss, isNewFloor)) return null;
+  return chestTypeForFloor(floor, isBoss);
 }
 
 // Содержимое масштабируется от прогресса игрока, чтобы сундуки не устаревали
@@ -3474,6 +3490,11 @@ function rollChestRewards(user, chestId) {
     rewards.heroDust = rand(30, 55);
     rewards.summonCards = rand(1, 2);
   }
+  // 1.3.5: сундуки давали слишком много базовых ресурсов — режем золото/дерево/
+  // камень вдвое (кристаллы/пыль/карты не трогаем), чтобы не разгонять экономику.
+  rewards.gold = Math.round(rewards.gold * 0.5);
+  rewards.wood = Math.round(rewards.wood * 0.5);
+  rewards.stone = Math.round(rewards.stone * 0.5);
   return rewards;
 }
 
@@ -3608,6 +3629,8 @@ registerBattleRoutes(app, {
   enemyPreviewFromTeam,
   battleBackgroundTheme,
   chestDropForFloor,
+  chestTypeForFloor,
+  chestDropChance,
   CHEST_TYPES,
   requireServerBattleTeam,
   heroToBattler,
@@ -4043,7 +4066,12 @@ app.post('/api/guild/create', (req, res) => {
   const { userId, name, icon, tag, emblem, joinMode } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
-  if (user.guildId) return res.status(400).json({ error: 'already in guild' });
+  // Только реально существующая гильдия блокирует создание. «Висячий» guildId
+  // (гильдия пропала из хранилища — напр. после clobber blob'а на serverless)
+  // самоисцеляем: чистим ссылку, чтобы игрок не застревал между «создай заново»
+  // (mine/guildOf видят null) и «already in guild» (старый guard видел truthy).
+  if (user.guildId && guilds[user.guildId]) return res.status(400).json({ error: 'already in guild' });
+  if (user.guildId && !guilds[user.guildId]) user.guildId = null;
   if (!name || !name.trim()) return res.status(400).json({ error: 'name required' });
 
   alliance.ensureUserAllianceFields(user);
@@ -4456,6 +4484,15 @@ registerLeaderboardRoutes(app, {
   publicState,
   saveDataToDisk,
   storage,
+});
+
+registerSocialRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  storage,
+  heroPower,
 });
 
 // ============================================================

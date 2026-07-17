@@ -72,7 +72,7 @@ function saveSquadToStorage(userId, squad) {
 import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
 import {
   HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc, heroMissingAssetWarning, heroCodexPortraitStyle, heroCodexFrameClass,
-  catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass, CLASS_SYNERGY, resolveLordAvatar, resolveLordAvatarTemplateId, DEFAULT_LORD_AVATAR_TEMPLATE_ID,
+  catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass, CLASS_SYNERGY, resolveLordAvatar, resolveLordAvatarTemplateId, DEFAULT_LORD_AVATAR_TEMPLATE_ID, heroLordCircleSrc,
 } from './data/heroesCatalog';
 import NavIcon from './components/NavIcon';
 import HubProfileCard from './components/HubProfileCard';
@@ -184,7 +184,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -550,9 +550,70 @@ const MAIL_REWARD_LABELS = {
   crystals: 'Алмазы', summonCards: 'Карты призыва', heroDust: 'Пыль героев',
 };
 
+// A round hero-bust avatar rendered from another player's lord templateId.
+function PlayerAvatar({ templateId, className = '' }) {
+  const tid = resolveLordAvatarTemplateId({ lordAvatarTemplateId: templateId });
+  return (
+    <span className={`mm-avatar ${className}`}>
+      <img key={tid} src={heroLordCircleSrc(tid)} alt="" loading="lazy" decoding="async" />
+    </span>
+  );
+}
+
+const MAIL_TABS = [
+  { key: 'news', icon: '📰' },
+  { key: 'world', icon: '🌍' },
+  { key: 'dm', icon: '✉️' },
+  { key: 'friends', icon: '🤝' },
+  { key: 'search', icon: '🔍' },
+];
+
 function MailModal({ userId, onClose, onUserUpdate }) {
   const { t } = useI18n();
   useBodyScrollLock(true);
+  const [tab, setTab] = useState('news');
+  const [dmTarget, setDmTarget] = useState(null);
+
+  const openDm = useCallback((player) => {
+    setDmTarget(player);
+    setTab('dm');
+  }, []);
+
+  return (
+    <div className="sheet-overlay sheet-overlay--full" onClick={onClose}>
+      <div className="sheet sheet--mail sheet--social" onClick={(e) => e.stopPropagation()}>
+        <div className="mm-head">
+          <h3 className="mm-title">📬 {t('hub.mail')}</h3>
+          <button type="button" className="mm-close" onClick={onClose} aria-label={t('common.close')}>✕</button>
+        </div>
+        <div className="mm-body">
+          {tab === 'news' && <MailNewsPanel userId={userId} onUserUpdate={onUserUpdate} />}
+          {tab === 'world' && <WorldChatPanel userId={userId} />}
+          {tab === 'dm' && <DmPanel userId={userId} initialOther={dmTarget} onCloseThread={() => setDmTarget(null)} />}
+          {tab === 'friends' && <FriendsPanel userId={userId} onOpenDm={openDm} />}
+          {tab === 'search' && <PlayerSearchPanel userId={userId} onOpenDm={openDm} />}
+        </div>
+        <div className="mm-tabs mm-tabs--bottom">
+          {MAIL_TABS.map((tb) => (
+            <button
+              key={tb.key}
+              type="button"
+              className={`mm-tab ${tab === tb.key ? 'mm-tab--active' : ''}`}
+              onClick={() => setTab(tb.key)}
+            >
+              <span className="mm-tab__icon">{tb.icon}</span>
+              <span className="mm-tab__label">{t(`social.tabs.${tb.key}`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── News (the original in-game mailbox: system/gift/compensation letters) ──
+function MailNewsPanel({ userId, onUserUpdate }) {
+  const { t } = useI18n();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -592,49 +653,367 @@ function MailModal({ userId, onClose, onUserUpdate }) {
   }
 
   return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet sheet--mail" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <h3 style={{ fontFamily: 'Cinzel', color: 'var(--gold-bright)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          📬 {t('hub.mail')}
-          <InfoTip helpId="tabs.mail" title={t('hub.mail')} />
-        </h3>
-        {error && <p className="mail-error">{error}</p>}
-        <div className="mail-list">
-          {loading && <p className="mail-empty">{t('mail.loading')}</p>}
-          {!loading && !messages.length && <p className="mail-empty">{t('mail.empty')}</p>}
-          {messages.map((m) => (
-            <div key={m.id} className={`mail-item mail-item--${m.type || 'system'} ${m.readAt ? '' : 'mail-item--unread'}`}>
-              <div className="mail-item-head">
-                <p className="mail-item-title">{m.title}</p>
-                {!m.readAt && <span className="mail-unread-dot" title={t('mail.unread')} />}
+    <>
+      {error && <p className="mail-error">{error}</p>}
+      <div className="mail-list">
+        {loading && <p className="mail-empty">{t('mail.loading')}</p>}
+        {!loading && !messages.length && <p className="mail-empty">{t('mail.empty')}</p>}
+        {messages.map((m) => (
+          <div key={m.id} className={`mail-item mail-item--${m.type || 'system'} ${m.readAt ? '' : 'mail-item--unread'}`}>
+            <div className="mail-item-head">
+              <p className="mail-item-title">{m.title}</p>
+              {!m.readAt && <span className="mail-unread-dot" title={t('mail.unread')} />}
+            </div>
+            <p className="mail-item-text">{m.body}</p>
+            {m.hasReward && (
+              <div className="mail-rewards">
+                {Object.entries(m.rewards || {}).map(([key, amount]) => (
+                  <span key={key}><ResourceIcon type={key} size="xs" /> {t(`resources.${key}`)}: +{fmt(amount)}</span>
+                ))}
               </div>
-              <p className="mail-item-text">{m.body}</p>
-              {m.hasReward && (
-                <div className="mail-rewards">
-                  {Object.entries(m.rewards || {}).map(([key, amount]) => (
-                    <span key={key}><ResourceIcon type={key} size="xs" /> {t(`resources.${key}`)}: +{fmt(amount)}</span>
-                  ))}
-                </div>
-              )}
-              <div className="mail-item-footer">
-                <span className="mail-item-time">
-                  {new Date(m.createdAt).toLocaleDateString('ru-RU')} · {t('mail.until')} {new Date(m.expiresAt).toLocaleDateString('ru-RU')}
-                </span>
-                <div className="mail-item-actions">
-                  {!m.readAt && <button type="button" className="mail-read-btn" onClick={() => markRead(m)}>{t('mail.markRead')}</button>}
-                  {m.hasReward && (
-                    <button type="button" className="mail-claim-btn" disabled={!!m.claimedAt || claimingId === m.id} onClick={() => claim(m)}>
-                      {m.claimedAt ? t('common.claimed') : claimingId === m.id ? t('mail.claiming') : t('common.claim')}
-                    </button>
-                  )}
-                </div>
+            )}
+            <div className="mail-item-footer">
+              <span className="mail-item-time">
+                {new Date(m.createdAt).toLocaleDateString('ru-RU')} · {t('mail.until')} {new Date(m.expiresAt).toLocaleDateString('ru-RU')}
+              </span>
+              <div className="mail-item-actions">
+                {!m.readAt && <button type="button" className="mail-read-btn" onClick={() => markRead(m)}>{t('mail.markRead')}</button>}
+                {m.hasReward && (
+                  <button type="button" className="mail-claim-btn" disabled={!!m.claimedAt || claimingId === m.id} onClick={() => claim(m)}>
+                    {m.claimedAt ? t('common.claimed') : claimingId === m.id ? t('mail.claiming') : t('common.claim')}
+                  </button>
+                )}
               </div>
             </div>
-          ))}
-        </div>
-        <GameButton type="button" className="btn btn-gold" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>{t('common.close')}</GameButton>
+          </div>
+        ))}
       </div>
+    </>
+  );
+}
+
+// ── Live message list shared by world chat + DMs ──
+function ChatStream({ messages, userId, empty }) {
+  const endRef = useRef(null);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages]);
+  return (
+    <div className="mm-stream">
+      {!messages.length && <p className="mm-empty">{empty}</p>}
+      {messages.map((m) => {
+        const mine = (m.userId || m.from) === userId;
+        return (
+          <div key={m.id} className={`mm-msg ${mine ? 'mm-msg--mine' : ''}`}>
+            {!mine && (m.avatar !== undefined) && <PlayerAvatar templateId={m.avatar} className="mm-avatar--sm" />}
+            <div className="mm-msg__bubble">
+              {!mine && m.userName && <span className="mm-msg__name">{m.userName}</span>}
+              <span className="mm-msg__text">{m.text}</span>
+            </div>
+          </div>
+        );
+      })}
+      <div ref={endRef} />
+    </div>
+  );
+}
+
+function ChatComposer({ onSend, disabled, placeholder }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    const value = text.trim();
+    if (!value || busy) return;
+    setBusy(true);
+    const ok = await onSend(value);
+    setBusy(false);
+    if (ok) setText('');
+  }
+  return (
+    <div className="mm-composer">
+      <input
+        className="mm-input"
+        value={text}
+        maxLength={280}
+        disabled={disabled}
+        placeholder={placeholder}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
+      />
+      <button type="button" className="mm-send" disabled={disabled || busy || !text.trim()} onClick={submit}>➤</button>
+    </div>
+  );
+}
+
+// ── World chat — a shared room for every player ──
+function WorldChatPanel({ userId }) {
+  const { t } = useI18n();
+  const [messages, setMessages] = useState([]);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api('/api/world-chat');
+      setMessages(data.messages || []);
+    } catch (e) { setError(e.message); }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 10000);
+    return () => clearInterval(id);
+  }, [load]);
+
+  async function send(text) {
+    setError('');
+    try {
+      const data = await api('/api/world-chat/send', { userId, text });
+      setMessages(data.messages || []);
+      return true;
+    } catch (e) { setError(e.message); return false; }
+  }
+
+  return (
+    <div className="mm-chat">
+      {error && <p className="mail-error">{error}</p>}
+      <ChatStream messages={messages} userId={userId} empty={t('social.world.empty')} />
+      <ChatComposer onSend={send} placeholder={t('social.world.placeholder')} />
+    </div>
+  );
+}
+
+// ── Direct messages: conversation list ⇄ one open thread ──
+function DmPanel({ userId, initialOther, onCloseThread }) {
+  const { t } = useI18n();
+  const [threads, setThreads] = useState([]);
+  const [open, setOpen] = useState(initialOther || null);
+  const [messages, setMessages] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const loadThreads = useCallback(async () => {
+    try {
+      const data = await api(`/api/dm/${userId}`);
+      setThreads(data.threads || []);
+    } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
+  }, [userId]);
+
+  const loadThread = useCallback(async (otherId) => {
+    try {
+      const data = await api(`/api/dm/thread/${userId}/${otherId}`);
+      setMessages(data.messages || []);
+    } catch (e) { setError(e.message); }
+  }, [userId]);
+
+  useEffect(() => { if (!open) loadThreads(); }, [open, loadThreads]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    loadThread(open.otherId || open.id);
+    const id = setInterval(() => loadThread(open.otherId || open.id), 8000);
+    return () => clearInterval(id);
+  }, [open, loadThread]);
+
+  async function send(text) {
+    if (!open) return false;
+    setError('');
+    try {
+      const data = await api('/api/dm/send', { userId, targetId: open.otherId || open.id, text });
+      setMessages(data.messages || []);
+      return true;
+    } catch (e) { setError(e.message); return false; }
+  }
+
+  function back() {
+    setOpen(null);
+    onCloseThread?.();
+    loadThreads();
+  }
+
+  if (open) {
+    const name = open.name || open.firstName || 'Лорд';
+    return (
+      <div className="mm-chat">
+        <div className="mm-thread-head">
+          <button type="button" className="mm-back" onClick={back}>‹ {t('common.back')}</button>
+          <PlayerAvatar templateId={open.avatar ?? open.lordAvatarTemplateId} className="mm-avatar--sm" />
+          <span className="mm-thread-name">{name}</span>
+        </div>
+        {error && <p className="mail-error">{error}</p>}
+        <ChatStream messages={messages} userId={userId} empty={t('social.dm.emptyThread')} />
+        <ChatComposer onSend={send} placeholder={t('social.dm.placeholder')} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mm-list">
+      {error && <p className="mail-error">{error}</p>}
+      {loading && <p className="mm-empty">{t('mail.loading')}</p>}
+      {!loading && !threads.length && <p className="mm-empty">{t('social.dm.empty')}</p>}
+      {threads.map((th) => (
+        <button key={th.otherId} type="button" className="mm-thread-row" onClick={() => setOpen(th)}>
+          <PlayerAvatar templateId={th.avatar} />
+          <span className="mm-thread-row__main">
+            <span className="mm-thread-row__name">{th.name}</span>
+            <span className="mm-thread-row__last">{th.lastFromSelf ? t('social.dm.youPrefix') : ''}{th.lastText}</span>
+          </span>
+          {th.unread > 0 && <span className="mm-badge">{Math.min(99, th.unread)}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── Friends: incoming requests, friend list, sent requests ──
+function FriendsPanel({ userId, onOpenDm }) {
+  const { t } = useI18n();
+  const [data, setData] = useState({ friends: [], reqIn: [], reqOut: [] });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api(`/api/friends/${userId}`);
+      setData({ friends: d.friends || [], reqIn: d.reqIn || [], reqOut: d.reqOut || [] });
+    } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
+  }, [userId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function act(path, targetId) {
+    setBusyId(targetId); setError('');
+    try {
+      const d = await api(path, { userId, targetId });
+      setData({ friends: d.friends || [], reqIn: d.reqIn || [], reqOut: d.reqOut || [] });
+    } catch (e) { setError(e.message); }
+    finally { setBusyId(null); }
+  }
+
+  const row = (p, actions) => (
+    <div key={p.id} className="mm-friend-row">
+      <PlayerAvatar templateId={p.lordAvatarTemplateId} />
+      <span className="mm-friend-row__main">
+        <span className="mm-friend-row__name">{p.firstName}</span>
+        <span className="mm-friend-row__power">⚔️ {fmt(p.power || 0)}</span>
+      </span>
+      <span className="mm-friend-row__actions">{actions}</span>
+    </div>
+  );
+
+  return (
+    <div className="mm-list">
+      {error && <p className="mail-error">{error}</p>}
+      {loading && <p className="mm-empty">{t('mail.loading')}</p>}
+      {!loading && !data.reqIn.length && !data.friends.length && !data.reqOut.length && (
+        <p className="mm-empty">{t('social.friends.empty')}</p>
+      )}
+
+      {data.reqIn.length > 0 && (
+        <div className="mm-section">
+          <p className="mm-section__title">{t('social.friends.incoming')} · {data.reqIn.length}</p>
+          {data.reqIn.map((p) => row(p, (
+            <>
+              <button type="button" className="mm-btn mm-btn--gold" disabled={busyId === p.id} onClick={() => act('/api/friends/accept', p.id)}>{t('social.friends.accept')}</button>
+              <button type="button" className="mm-btn mm-btn--ghost" disabled={busyId === p.id} onClick={() => act('/api/friends/decline', p.id)}>{t('social.friends.decline')}</button>
+            </>
+          )))}
+        </div>
+      )}
+
+      {data.friends.length > 0 && (
+        <div className="mm-section">
+          <p className="mm-section__title">{t('social.friends.yours')} · {data.friends.length}</p>
+          {data.friends.map((p) => row(p, (
+            <>
+              <button type="button" className="mm-btn mm-btn--gold" onClick={() => onOpenDm({ id: p.id, firstName: p.firstName, lordAvatarTemplateId: p.lordAvatarTemplateId })}>{t('social.friends.message')}</button>
+              <button type="button" className="mm-btn mm-btn--ghost" disabled={busyId === p.id} onClick={() => act('/api/friends/remove', p.id)}>{t('social.friends.remove')}</button>
+            </>
+          )))}
+        </div>
+      )}
+
+      {data.reqOut.length > 0 && (
+        <div className="mm-section">
+          <p className="mm-section__title">{t('social.friends.sent')} · {data.reqOut.length}</p>
+          {data.reqOut.map((p) => row(p, (
+            <button type="button" className="mm-btn mm-btn--ghost" disabled={busyId === p.id} onClick={() => act('/api/friends/decline', p.id)}>{t('social.friends.cancel')}</button>
+          )))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Player search: find by name/id, add friend or message ──
+function PlayerSearchPanel({ userId, onOpenDm }) {
+  const { t } = useI18n();
+  const [q, setQ] = useState('');
+  const [players, setPlayers] = useState([]);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setPlayers([]); setSearched(false); return undefined; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const d = await api(`/api/players/search?userId=${encodeURIComponent(userId)}&q=${encodeURIComponent(term)}`);
+        if (active) { setPlayers(d.players || []); setSearched(true); }
+      } catch (e) { if (active) setError(e.message); }
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [q, userId]);
+
+  async function addFriend(p) {
+    setBusyId(p.id); setError('');
+    try {
+      await api('/api/friends/request', { userId, targetId: p.id });
+      setPlayers((prev) => prev.map((x) => (x.id === p.id ? { ...x, rel: 'reqOut' } : x)));
+    } catch (e) { setError(e.message); }
+    finally { setBusyId(null); }
+  }
+
+  return (
+    <div className="mm-list">
+      <div className="mm-search-bar">
+        <input
+          className="mm-input"
+          value={q}
+          maxLength={40}
+          placeholder={t('social.search.placeholder')}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      {error && <p className="mail-error">{error}</p>}
+      {searched && !players.length && <p className="mm-empty">{t('social.search.none')}</p>}
+      {q.trim().length < 2 && <p className="mm-empty">{t('social.search.hint')}</p>}
+      {players.map((p) => (
+        <div key={p.id} className="mm-friend-row">
+          <PlayerAvatar templateId={p.lordAvatarTemplateId} />
+          <span className="mm-friend-row__main">
+            <span className="mm-friend-row__name">{p.firstName}</span>
+            <span className="mm-friend-row__power">⚔️ {fmt(p.power || 0)}</span>
+          </span>
+          <span className="mm-friend-row__actions">
+            {p.rel === 'friend' && (
+              <button type="button" className="mm-btn mm-btn--gold" onClick={() => onOpenDm({ id: p.id, firstName: p.firstName, lordAvatarTemplateId: p.lordAvatarTemplateId })}>{t('social.friends.message')}</button>
+            )}
+            {p.rel === 'reqOut' && <span className="mm-tag">{t('social.search.requested')}</span>}
+            {p.rel === 'reqIn' && (
+              <button type="button" className="mm-btn mm-btn--gold" disabled={busyId === p.id} onClick={() => addFriend(p)}>{t('social.friends.accept')}</button>
+            )}
+            {p.rel === 'none' && (
+              <button type="button" className="mm-btn mm-btn--gold" disabled={busyId === p.id} onClick={() => addFriend(p)}>{t('social.search.add')}</button>
+            )}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -1133,7 +1512,16 @@ function BossChestOpenModal({ result, onClose }) {
                 className={`boss-chest-drop-card boss-chest-drop-card--${meta.rarity}`}
                 style={{ '--drop-rarity-color': rarityMeta.color, '--drop-rarity-glow': rarityMeta.glow, '--reveal-delay': `${i * 0.1}s` }}
               >
-                <span className="boss-chest-drop-card__icon">{meta.icon}</span>
+                <span className="boss-chest-drop-card__icon">
+                  <img
+                    src={materialAsset(d.materialId)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; const fb = e.currentTarget.nextElementSibling; if (fb) fb.style.display = ''; }}
+                  />
+                  <span className="boss-chest-drop-card__emoji" style={{ display: 'none' }}>{meta.icon}</span>
+                </span>
                 <div className="boss-chest-drop-card__info">
                   <span className="boss-chest-drop-card__name">{meta.nameKey ? t(meta.nameKey) : meta.name}</span>
                   <span className="boss-chest-drop-card__rarity">{rarityMeta.labelKey ? t(rarityMeta.labelKey) : rarityMeta.label}</span>
@@ -3657,6 +4045,7 @@ function GameApp() {
         activeSquad={activeSquad}
         onOpenMail={() => setShowMail(true)}
         mailSummary={user.mail}
+        socialSummary={user.social}
         onOpenSeasonPass={() => setShowSeasonPass(true)}
         seasonPass={user.seasonPass}
         userId={userId}

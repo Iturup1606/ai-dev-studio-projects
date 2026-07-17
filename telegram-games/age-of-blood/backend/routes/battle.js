@@ -20,6 +20,8 @@ function registerBattleRoutes(app, deps) {
     enemyPreviewFromTeam,
     battleBackgroundTheme,
     chestDropForFloor,
+    chestTypeForFloor,
+    chestDropChance,
     CHEST_TYPES,
     requireServerBattleTeam,
     heroToBattler,
@@ -213,7 +215,9 @@ function registerBattleRoutes(app, deps) {
     const avgLevel = avgBattleTeamLevel(user);
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
     const isNewFloorPreview = ctx.type === 'pve' && ctx.floor === (user.pveTier || 0) + 1;
-    const chestPreviewId = isNewFloorPreview ? chestDropForFloor(ctx.floor, ctx.isBoss, true) : null;
+    // Превью показывает ПОТЕНЦИАЛЬНЫЙ сундук + шанс дропа (не гарантию каждый раз).
+    const chestPreviewId = ctx.type === 'pve' ? chestTypeForFloor(ctx.floor, ctx.isBoss) : null;
+    const chestPreviewChance = ctx.type === 'pve' ? chestDropChance(ctx.isBoss, isNewFloorPreview) : 0;
 
     const session = await ac.createPveBattleSession(user, {
       type: ctx.type,
@@ -234,7 +238,7 @@ function registerBattleRoutes(app, deps) {
       isBoss: ctx.isBoss,
       enemies: enemyPreviewFromTeam(enemies),
       backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
-      floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name } : null,
+      floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name, chance: chestPreviewChance } : null,
     });
   });
 
