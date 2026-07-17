@@ -193,6 +193,18 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
           fromAddress = wallet.walletAddress;
         }
       } else {
+        // Pay ONLY from the account the player confirmed. Compare the confirmed
+        // address with the wallet's CURRENT active key and block on any mismatch
+        // — never silently charge a different Phantom/Backpack/Solflare account.
+        if (wallet.accountChanged) {
+          setError(t('shop.walletAccountChanged'));
+          return;
+        }
+        const activeKey = wallet.getActivePublicKey?.();
+        if (wallet.walletAddress && activeKey && activeKey !== wallet.walletAddress) {
+          setError(t('shop.walletAccountMismatch', { confirmed: wallet.shorten(wallet.walletAddress), active: wallet.shorten(activeKey) }));
+          return;
+        }
         const paid = await sendRealShopPayment(payment, {
           providerId: wallet.providerId,
           userId,
@@ -200,6 +212,11 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         });
         signature = paid.signature;
         fromAddress = paid.fromAddress;
+        // Safety net: the address that actually paid must equal the confirmed one.
+        if (wallet.walletAddress && fromAddress && fromAddress !== wallet.walletAddress) {
+          setError(t('shop.walletPaidFromWrong', { from: wallet.shorten(fromAddress), expected: wallet.shorten(wallet.walletAddress) }));
+          return;
+        }
       }
 
       // Payment signed & sent — reward is NOT granted yet. Show a granting status
