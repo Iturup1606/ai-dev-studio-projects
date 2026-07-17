@@ -1241,16 +1241,23 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   }
 
   async function pickAvatar(templateId) {
-    if (avatarBusy) return;
+    // Don't fire until the owned-hero list is actually loaded, and never on a
+    // hero we don't own — the picker only lists owned heroes, but a click during
+    // a reload race could otherwise send a stale id and 400/403.
+    if (avatarBusy || !heroes?.length) return;
+    if (!heroes.some((h) => h.templateId === templateId)) return;
+    if (templateId === activeAvatarId) return; // re-selecting current = no-op
+    const prevAvatarId = activeAvatarId; // captured for a real revert on failure
     setAvatarBusy(true);
     onUserUpdate((prev) => (prev ? { ...prev, lordAvatarTemplateId: templateId } : prev));
     onAvatarChanged?.();
     try {
       const data = await api('/api/profile/avatar', { userId, templateId });
-      onUserUpdate(data.user);
+      onUserUpdate(data.user); // backend is the source of truth
       onAvatarChanged?.();
     } catch (e) {
-      onUserUpdate((prev) => (prev ? { ...prev, lordAvatarTemplateId } : prev));
+      // Restore the previous avatar — no false success on 400/403.
+      onUserUpdate((prev) => (prev ? { ...prev, lordAvatarTemplateId: prevAvatarId } : prev));
       onAvatarChanged?.();
     }
     setAvatarBusy(false);
@@ -1542,7 +1549,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
                 key={h.uid}
                 type="button"
               className={`profile-avatar-picker__slot ${activeAvatarId === h.templateId ? 'profile-avatar-picker__slot--active' : ''}`}
-              disabled={avatarBusy}
+              disabled={avatarBusy || !heroes.length}
               onClick={() => pickAvatar(h.templateId)}
               title={h.name}
             >

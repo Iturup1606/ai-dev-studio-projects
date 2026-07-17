@@ -472,18 +472,9 @@ function registerAccountRoutes(app, deps) {
     return res.json({ ok: true });
   });
 
-  // ── POST /api/profile/avatar (authenticated) ──
-  app.post('/api/profile/avatar', (req, res) => {
-    const user = req.gameUser || users[req.authenticatedUserId];
-    if (!user) return res.status(401).json({ error: 'Требуется авторизация', code: 'AUTH_REQUIRED' });
-    const image = req.body?.image;
-    if (typeof image !== 'string' || !AVATAR_DATA_URL_RE.test(image) || image.length > AVATAR_MAX_CHARS) {
-      return res.status(400).json({ error: 'Avatar must be a data URL (png/jpeg/webp) under 45KB' });
-    }
-    user.avatarImage = image;
-    saveDataToDisk(user.id);
-    return res.json({ ok: true });
-  });
+  // NB: POST /api/profile/avatar lives in server.js — it handles BOTH a custom
+  // data-URL image and a hero-portrait templateId. A duplicate here used to
+  // register first and shadow it, breaking hero-portrait selection. Removed.
 }
 
 module.exports = {

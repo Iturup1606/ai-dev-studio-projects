@@ -2574,17 +2574,49 @@ app.post('/api/expedition/claim', async (req, res) => {
   res.json({ reward, expedition: publicExpedition(user), user: publicState(user) });
 });
 
+// Single avatar endpoint — accepts EITHER a hero portrait (templateId) OR a
+// custom uploaded image (data URL). Previously a second handler in auth/accounts
+// registered first on the same path and shadowed this one, so every hero-portrait
+// pick 400'd ("Avatar must be a data URL"). Merged here; accounts.js route removed.
+const AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,/;
+const AVATAR_MAX_CHARS = 60000; // ≈45KB
+const HERO_TEMPLATE_IDS = new Set(HERO_TEMPLATES.map((t) => t.id));
+
 app.post('/api/profile/avatar', (req, res) => {
-  const { userId, templateId } = req.body;
-  const user = users[userId];
+  const { userId, templateId, image } = req.body || {};
+  const user = req.gameUser || users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+
+  // Custom uploaded image (data URL).
+  if (image != null) {
+    if (typeof image !== 'string' || !AVATAR_DATA_URL_RE.test(image) || image.length > AVATAR_MAX_CHARS) {
+      return res.status(400).json({ error: 'Avatar must be a data URL (png/jpeg/webp) under 45KB', code: 'BAD_AVATAR_IMAGE' });
+    }
+    user.avatarImage = image;
+    saveDataToDisk(user.id);
+    return res.json({ ok: true, user: publicState(user) });
+  }
+
+  // Reset to default (empty templateId).
   if (templateId == null || templateId === '') {
     user.lordAvatarTemplateId = user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;
     saveDataToDisk();
     return res.json({ user: publicState(user) });
   }
+
+  // Idempotent: re-selecting the current avatar is a safe no-op (200, not 400).
+  if (user.lordAvatarTemplateId === templateId) {
+    return res.json({ user: publicState(user) });
+  }
+
   const owned = (user.heroes || []).some((h) => h.templateId === templateId);
-  if (!owned) return res.status(400).json({ error: 'Герой не в коллекции' });
+  if (!owned) {
+    // A real hero you don't own → 403; a templateId that isn't a hero at all → 400.
+    if (HERO_TEMPLATE_IDS.has(templateId)) {
+      return res.status(403).json({ error: 'Герой не в вашей коллекции', code: 'HERO_NOT_OWNED' });
+    }
+    return res.status(400).json({ error: 'Неизвестный герой', code: 'BAD_TEMPLATE' });
+  }
   user.lordAvatarTemplateId = templateId;
   saveDataToDisk();
   res.json({ user: publicState(user) });

@@ -51,21 +51,33 @@ describe('1.3.0 localization — achievements & titles RU/EN/ZH', () => {
   });
 });
 
-describe('1.3.0 avatar endpoint rule (source-guarded — needs the live Express app)', () => {
-  const avatarRoute = SERVER.slice(SERVER.indexOf("app.post('/api/profile/avatar'"), SERVER.indexOf("app.post('/api/profile/avatar'") + 700);
+describe('1.3.0 avatar endpoint rule (source-guarded — merged handler)', () => {
+  const avatarRoute = SERVER.slice(SERVER.indexOf("app.post('/api/profile/avatar'"), SERVER.indexOf("app.post('/api/profile/avatar'") + 1600);
+  const accounts = fs.readFileSync(path.join(__dirname, '..', 'auth', 'accounts.js'), 'utf8');
 
-  it('only an owned hero can be set as the avatar', () => {
+  it('there is exactly ONE /api/profile/avatar handler (no route collision)', () => {
+    // The duplicate in accounts.js used to register first and shadow this one.
+    assert.ok(!/app\.post\('\/api\/profile\/avatar'/.test(accounts), 'accounts.js must not re-register the route');
+  });
+
+  it('owned hero is set; a real hero you do not own → 403, an unknown id → 400', () => {
     assert.match(avatarRoute, /const owned = \(user\.heroes \|\| \[\]\)\.some\(\(h\) => h\.templateId === templateId\)/);
-    assert.match(avatarRoute, /if \(!owned\) return res\.status\(400\)/);
+    assert.match(avatarRoute, /HERO_TEMPLATE_IDS\.has\(templateId\)/);
+    assert.match(avatarRoute, /res\.status\(403\)\.json\(\{ error: [^,]+, code: 'HERO_NOT_OWNED' \}\)/);
+    assert.match(avatarRoute, /res\.status\(400\)\.json\(\{ error: [^,]+, code: 'BAD_TEMPLATE' \}\)/);
   });
 
-  it('an empty templateId resets to the default avatar (no crash)', () => {
+  it('re-selecting the current avatar is an idempotent no-op (200, not 400)', () => {
+    assert.match(avatarRoute, /if \(user\.lordAvatarTemplateId === templateId\)/);
+  });
+
+  it('also accepts a custom data-URL image in the same endpoint', () => {
+    assert.match(avatarRoute, /AVATAR_DATA_URL_RE\.test\(image\)/);
+    assert.match(avatarRoute, /code: 'BAD_AVATAR_IMAGE'/);
+  });
+
+  it('empty templateId resets to default; choice persisted and surfaced for reload', () => {
     assert.match(avatarRoute, /templateId == null \|\| templateId === ''/);
-    assert.match(avatarRoute, /lordAvatarTemplateId = user\.heroes\?\.\[0\]\?\.templateId \|\| DEFAULT_LORD_AVATAR/);
-  });
-
-  it('the avatar choice is persisted (saveDataToDisk) and returned in publicState', () => {
-    assert.match(avatarRoute, /user\.lordAvatarTemplateId = templateId/);
     assert.match(avatarRoute, /saveDataToDisk\(\)/);
     assert.match(SERVER, /avatarImage: user\.avatarImage \|\| null/, 'avatar surfaced in publicState for reload');
   });

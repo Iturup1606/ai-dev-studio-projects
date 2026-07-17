@@ -6,7 +6,7 @@
 
 const API = 'http://127.0.0.1:3001';
 
-export async function bootstrapGuest(page, request, { nick = 'E2E Player', seed } = {}) {
+export async function bootstrapGuest(page, request, { nick = 'E2E Player', seed, onboarding = true } = {}) {
   const clientId = `guest_e2e_${seed || Math.floor(Math.random() * 1e9)}`;
   const deviceId = `dev-e2e-${seed || clientId}`;
 
@@ -25,8 +25,9 @@ export async function bootstrapGuest(page, request, { nick = 'E2E Player', seed 
     localStorage.setItem('eradon_canonical_user_id_v2', s.id);
     localStorage.setItem('eradon_guest_id', s.id);
     localStorage.setItem('eradon_nick', s.nick);
-    localStorage.setItem('eradon_onboarding_v1', 'done');
-  }, { session: data.sessionToken, secret: data.guestSecret, deviceId, id: mintedId, nick });
+    if (s.onboarding) localStorage.setItem('eradon_onboarding_v1', 'done');
+    else localStorage.removeItem('eradon_onboarding_v1');
+  }, { session: data.sessionToken, secret: data.guestSecret, deviceId, id: mintedId, nick, onboarding });
 
   return { userId: mintedId, deviceId };
 }

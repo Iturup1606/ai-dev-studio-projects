@@ -1,0 +1,50 @@
+import { test, expect } from '@playwright/test';
+import { bootstrapGuest, dismissOverlays, collectProblems } from './helpers/auth.js';
+
+// @responsive — on every device viewport, the key screens must not scroll
+// horizontally and must not 404 images. Runs across all 4 projects.
+
+async function loadHome(page, request, seed) {
+  await bootstrapGuest(page, request, { seed });
+  await page.goto('/');
+  await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
+  const card = page.getByTestId('hub-profile-card');
+  for (let i = 0; i < 12; i++) {
+    await dismissOverlays(page).catch(() => {});
+    if (await card.isVisible().catch(() => false)) break;
+    await page.waitForTimeout(1000);
+  }
+  await expect(card).toBeVisible({ timeout: 8000 });
+  await dismissOverlays(page).catch(() => {});
+}
+
+async function assertNoHScroll(page, where) {
+  const overflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, `horizontal overflow on ${where}`).toBeLessThanOrEqual(2);
+}
+
+test.describe('@responsive', () => {
+  test('home / profile / heroes have no horizontal scroll', async ({ page, request }, info) => {
+    const dev = info.project.name;
+    const problems = collectProblems(page);
+    await loadHome(page, request, `resp_${dev}`);
+    await assertNoHScroll(page, 'home');
+    await page.screenshot({ path: `e2e/shots/${dev}-home.png` });
+
+    await page.getByTestId('hub-profile-card').click();
+    await expect(page.locator('.profile-rok-name, .profile-tab').first()).toBeVisible({ timeout: 10000 });
+    await assertNoHScroll(page, 'profile');
+    await page.screenshot({ path: `e2e/shots/${dev}-profile.png`, fullPage: true });
+
+    const heroesNav = page.getByTestId('nav-heroes').or(page.getByRole('button', { name: /геро|hero/i }).first());
+    if (await heroesNav.first().isVisible({ timeout: 4000 }).catch(() => false)) {
+      await heroesNav.first().click();
+      await expect(page.locator('.heroes-codex-screen, .cdx-card').first()).toBeVisible({ timeout: 10000 });
+      await assertNoHScroll(page, 'heroes');
+      await page.screenshot({ path: `e2e/shots/${dev}-heroes.png`, fullPage: true });
+    }
+
+    expect(problems.badImages, problems.badImages.join('\n')).toEqual([]);
+  });
+});

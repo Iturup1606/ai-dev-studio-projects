@@ -9,6 +9,25 @@ import {
 } from '../utils/solanaWallet';
 
 /**
+ * Solana config+health are the same for every component. Dedupe the fetch at
+ * module scope so N hook mounts (hub chip + profile panel + …) share ONE pair of
+ * requests instead of firing four identical ones per load.
+ */
+let solanaStateCache = null; // { at, promise }
+const SOLANA_STATE_TTL_MS = 30000;
+function fetchSolanaState() {
+  const now = (typeof performance !== 'undefined' ? performance.timeOrigin + performance.now() : 0) || Date.now();
+  if (solanaStateCache && now - solanaStateCache.at < SOLANA_STATE_TTL_MS) return solanaStateCache.promise;
+  const promise = Promise.all([
+    api('/api/solana/config'),
+    api('/api/solana/health').catch(() => null),
+  ]).then(([configData, healthData]) => ({ configData, healthData }))
+    .catch((e) => { solanaStateCache = null; throw e; });
+  solanaStateCache = { at: now, promise };
+  return promise;
+}
+
+/**
  * Shared Solana wallet connect / balance state for hub chip and profile panel.
  */
 export function useSolanaWallet(userId, solana, onUserUpdate) {
@@ -29,10 +48,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
 
   const loadConfig = useCallback(async () => {
     try {
-      const [configData, healthData] = await Promise.all([
-        api('/api/solana/config'),
-        api('/api/solana/health').catch((e) => e?.meta || null),
-      ]);
+      const { configData, healthData } = await fetchSolanaState();
       if (!mountedRef.current) return;
       const cfg = configData?.config || { enabled: false };
       setConfig({

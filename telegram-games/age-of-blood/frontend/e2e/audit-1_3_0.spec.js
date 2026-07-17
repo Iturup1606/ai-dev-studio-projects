@@ -36,7 +36,7 @@ async function noHorizontalOverflow(page) {
 }
 
 test.describe('1.3.0 audit', () => {
-  test('home + profile + achievements + titles + avatar + cosmetics', async ({ page, request }, testInfo) => {
+  test('@profile home + profile + achievements + titles + avatar + cosmetics', async ({ page, request }, testInfo) => {
     test.setTimeout(90000);
     const problems = collectProblems(page);
     const dev = testInfo.project.name;
@@ -119,7 +119,7 @@ test.describe('1.3.0 audit', () => {
     expect.soft(problems.badImages, '404 images').toEqual([]);
   });
 
-  test('heroes: list, filter, open card', async ({ page, request }, testInfo) => {
+  test('@heroes list, filter, open card', async ({ page, request }, testInfo) => {
     test.setTimeout(60000);
     const problems = collectProblems(page);
     const dev = testInfo.project.name;
@@ -152,7 +152,7 @@ test.describe('1.3.0 audit', () => {
     expect.soft(problems.badImages, '404 images').toEqual([]);
   });
 
-  test('RU / EN / ZH language switch (no language mixing on the switch)', async ({ page, request }, testInfo) => {
+  test('@localization RU / EN / ZH language switch (no language mixing on the switch)', async ({ page, request }, testInfo) => {
     test.setTimeout(60000);
     const dev = testInfo.project.name;
     await loadHome(page, request, `lang_${dev}`);

@@ -121,22 +121,21 @@ function registerSolanaRoutesSafe(app, deps) {
     });
     app.get('/api/solana/health', async (_req, res) => {
       const cfg = getSolanaConfig();
-      if (!cfg.tokenMint) {
-        return res.status(503).json({
-          ok: false,
-          configured: false,
-          runtimeLoaded: false,
-          error: 'SOLANA_TOKEN_MINT не задан',
-          hint: 'Локально: backend/.env из .env.example',
-          network: cfg.network,
-          tokenMint: null,
-        });
-      }
       const payload = buildUnavailablePayload('/api/solana/health');
-      res.status(503).json({
-        ...payload,
-        configured: true,
-        enabled: cfg.enabled,
+      // The Solana runtime isn't loaded on this deployment — the feature is not
+      // active. Report it as intentionally-off (200 FEATURE_DISABLED), not as an
+      // outage: no browser console error, no Error Rate inflation. `detail`
+      // carries the diagnostic reason (missing config / SDK not loaded), never a
+      // secret or RPC URL.
+      res.status(200).json({
+        ok: false,
+        enabled: false,
+        available: false,
+        reason: 'FEATURE_DISABLED',
+        configured: !!cfg.tokenMint,
+        runtimeLoaded: false,
+        network: cfg.network,
+        detail: payload.reason,
         timestamp: Date.now(),
       });
     });

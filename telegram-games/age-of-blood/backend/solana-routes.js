@@ -88,31 +88,33 @@ function registerSolanaRoutes(app, deps) {
   });
 
   app.get('/api/solana/health', async (_req, res) => {
+    const cfg = getSolanaConfig();
+    // A. Feature intentionally off (not configured / flag off) → NOT an error.
+    //    200 + FEATURE_DISABLED so the browser logs nothing and Error Rate is
+    //    unaffected. No RPC URL, keys or secrets in the body.
+    if (!cfg.enabled) {
+      return res.status(200).json({
+        ok: false,
+        enabled: false,
+        available: false,
+        reason: 'FEATURE_DISABLED',
+        configured: !!cfg.tokenMint,
+        network: cfg.network,
+        symbol: cfg.tokenSymbol,
+      });
+    }
+    // B. Feature enabled → probe the real service. A genuine failure is an
+    //    outage: 503 with a safe errorCode (no RPC URL / secrets).
     try {
-      const cfg = getSolanaConfig();
-      if (!cfg.tokenMint) {
-        return res.status(503).json({
-          ok: false,
-          configured: false,
-          network: cfg.network,
-          rpc: cfg.rpcUrl,
-          tokenMint: null,
-          symbol: cfg.tokenSymbol,
-          decimals: cfg.tokenDecimals,
-          treasuryReady: false,
-          error: 'SOLANA_TOKEN_MINT не задан на сервере',
-          hint: 'Локально: скопируйте .env.example в backend/.env и перезапустите backend',
-        });
-      }
-
       const treasury = await getTreasuryStatus();
       const treasuryReady = !!(treasury.ok && cfg.payoutsEnabled);
       const payload = {
-        ok: cfg.enabled,
+        ok: true,
+        enabled: true,
+        available: true,
         configured: true,
         payoutsEnabled: cfg.payoutsEnabled,
         network: cfg.network,
-        rpc: cfg.rpcUrl,
         tokenMint: cfg.tokenMint,
         symbol: cfg.tokenSymbol,
         tokenName: cfg.tokenName,
@@ -125,20 +127,15 @@ function registerSolanaRoutes(app, deps) {
       if (!cfg.payoutsEnabled) {
         payload.hint = 'Токен настроен. Для выплат добавьте SOLANA_TREASURY_SECRET_KEY';
       }
-      return res.status(cfg.enabled ? 200 : 503).json(payload);
+      return res.status(200).json(payload);
     } catch (e) {
-      const cfg = getSolanaConfig();
-      return res.status(200).json({
+      return res.status(503).json({
         ok: false,
+        enabled: true,
+        available: false,
+        reason: 'SERVICE_UNAVAILABLE',
+        errorCode: 'SOLANA_RUNTIME_ERROR',
         network: cfg.network,
-        rpc: cfg.rpcUrl || null,
-        tokenMint: cfg.tokenMint || null,
-        symbol: cfg.tokenSymbol,
-        decimals: cfg.tokenDecimals,
-        treasuryReady: false,
-        treasuryBalance: '0',
-        solBalance: '0',
-        error: e.message,
       });
     }
   });
