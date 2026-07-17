@@ -154,8 +154,10 @@ export function playVfx(name, target, opts = {}) {
     const box = overlay.getBoundingClientRect();
     const t = target.getBoundingClientRect();
     if (!t.width && !t.height) return null; // element not laid out / hidden
+    // Целимся чуть НИЖЕ центра спрайта — на корпус существа, а не над головой
+    // (у спрайтов сверху бывает прозрачный запас, из-за чего эффект «висел выше»).
     img.style.left = `${t.left - box.left + t.width / 2}px`;
-    img.style.top = `${t.top - box.top + t.height / 2}px`;
+    img.style.top = `${t.top - box.top + t.height * 0.62}px`;
   } else if (target && typeof target.x === 'number') {
     img.style.left = `${target.x}%`;
     img.style.top = `${target.y}%`;

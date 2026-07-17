@@ -475,9 +475,9 @@ export default function BattleScene({
         each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, (ms || 90) * durScale),
         delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms * durScale),
       };
-      // Гибель цели от этого удара — эффект смерти в сохранённой точке (спрайт
-      // цели уже исчезнет из DOM, поэтому целимся в координату, а не в элемент).
-      if (meta.deathPoint) ctx.delay(meta.skill ? 420 : 340, () => ctx.fx('death', meta.deathPoint, { size: 210 }));
+      // Гибель цели — эффект смерти СРАЗУ (мгновенно вместо исчезнувшего юнита),
+      // в сохранённой точке (спрайт мёртвого юнита уже удалён из DOM).
+      if (meta.deathPoint) ctx.fx('death', meta.deathPoint, { size: 210 });
 
       const handler = skillFxFor(entry.skillName);
       if (handler) { handler(ctx); return; }

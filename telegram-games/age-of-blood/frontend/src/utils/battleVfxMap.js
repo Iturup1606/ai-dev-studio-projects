@@ -57,12 +57,12 @@ export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '',
   } else if (el && ELEMENT_TINT[el]) {
     tint = ELEMENT_TINT[el]; // клинок/стрела/копьё в цвет стихии
   }
-  // Снаряд/замах — ГЛАВНЫЙ визуал удара (маг — шар, лучник — стрела).
-  ctx.fx(fx, ctx.target, { flip: ctx.flip, ...(tint ? { tint } : {}) });
-  // Попадание — маленькая вспышка, чтобы НЕ перекрывать снаряд.
+  // Снаряд/замах — компактный, чтобы не был громоздким (маг — шар, лучник — стрела).
+  ctx.fx(fx, ctx.target, { size: 120, flip: ctx.flip, ...(tint ? { tint } : {}) });
+  // Попадание — маленькая вспышка.
   ctx.delay(crit ? 250 : 300, () => {
-    ctx.fx('hit', ctx.target, { size: crit ? 90 : 60 });
-    if (crit) ctx.fx('crit', ctx.target, { size: 130 });
+    ctx.fx('hit', ctx.target, { size: crit ? 80 : 55 });
+    if (crit) ctx.fx('crit', ctx.target, { size: 120 });
   });
 }
 
