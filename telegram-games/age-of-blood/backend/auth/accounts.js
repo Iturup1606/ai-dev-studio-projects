@@ -11,6 +11,8 @@ const crypto = require('crypto');
 const { promisify } = require('util');
 const { sendResendEmail } = require('../preregister');
 
+const { sessionVersionOf } = require('./session');
+
 const scryptAsync = promisify(crypto.scrypt);
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
@@ -338,7 +340,7 @@ function registerAccountRoutes(app, deps) {
       delete user.emailCodeLastSentAt;
       saveDataToDisk(user.id);
 
-      const sessionToken = signSession(user.id);
+      const sessionToken = signSession(user.id, sessionVersionOf(user));
       return res.json({ user: publicState(user), sessionToken, userId: user.id });
     } catch (e) {
       console.error('⚠️  /api/auth/verify:', e.message);
@@ -407,7 +409,7 @@ function registerAccountRoutes(app, deps) {
         return res.status(403).json({ error: 'Please verify your email first', code: 'EMAIL_NOT_VERIFIED' });
       }
 
-      const sessionToken = signSession(id);
+      const sessionToken = signSession(id, sessionVersionOf(user));
       return res.json({ user: publicState(user), sessionToken, userId: id });
     } catch (e) {
       console.error('⚠️  /api/auth/login:', e.message);
@@ -468,8 +470,12 @@ function registerAccountRoutes(app, deps) {
       return res.status(400).json({ error: 'Password must be 6-100 characters' });
     }
     user.passwordHash = await hashPassword(newPassword);
+    // Changing the password revokes every other outstanding token; re-issue a
+    // fresh one so the device that just changed it stays logged in.
+    user.sessionVersion = sessionVersionOf(user) + 1;
     saveDataToDisk(user.id);
-    return res.json({ ok: true });
+    const sessionToken = signSession(user.id, sessionVersionOf(user));
+    return res.json({ ok: true, sessionToken, userId: user.id });
   });
 
   // NB: POST /api/profile/avatar lives in server.js — it handles BOTH a custom

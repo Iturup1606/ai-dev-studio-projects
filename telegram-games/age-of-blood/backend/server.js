@@ -178,6 +178,7 @@ const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, resolveAuthUserId, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
 const { pickInitUserId } = require('./auth/init-account');
+const { sessionVersionOf, sessionRejection } = require('./auth/session');
 const { registerAccountRoutes } = require('./auth/accounts');
 const { publicBetaRewards, rewardTierForRank, grantTierRewards, REWARDED_LEADERBOARDS } = require('./beta-rewards');
 const { ensureGuestSecret, verifyGuestInitAccess, isValidGuestUserId } = require('./guest-auth');
@@ -1136,6 +1137,16 @@ async function preloadUserMiddleware(req, res, next) {
       return next();
     }
     let gameUser = await findUser(uid, { fresh: mutating });
+    // A session-authed request whose account is missing (deleted/wiped) or whose
+    // token predates a logout / password change must be rejected — NEVER resurrect
+    // a deleted account as an empty profile, never silently swap accounts.
+    const reject = sessionRejection(req.authSource, req.sessionVer, gameUser);
+    if (reject === 'ACCOUNT_NOT_FOUND') {
+      return res.status(401).json({ error: 'Аккаунт не найден. Войдите снова.', code: 'ACCOUNT_NOT_FOUND' });
+    }
+    if (reject === 'SESSION_REVOKED') {
+      return res.status(401).json({ error: 'Сессия недействительна. Войдите снова.', code: 'SESSION_REVOKED' });
+    }
     if (!gameUser && (req.authenticatedUserId || isGuestUserId(uid))) {
       gameUser = ensureUser(uid, {});
       ensureStarterHeroes(gameUser, starterHeroDeps());
@@ -2361,9 +2372,9 @@ app.post('/api/init', async (req, res) => {
     if (req.body.deviceId && !user.guestDeviceId) {
       user.guestDeviceId = String(req.body.deviceId).trim();
     }
-    sessionToken = signSession(userId);
+    sessionToken = signSession(userId, sessionVersionOf(user));
   } else if (!sessionToken) {
-    sessionToken = signSession(userId);
+    sessionToken = signSession(userId, sessionVersionOf(user));
   }
 
   // ── Офлайн-доход: сколько ресурсов накопилось, пока игрока не было ──

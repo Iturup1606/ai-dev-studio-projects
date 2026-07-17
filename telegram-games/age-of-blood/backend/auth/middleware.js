@@ -62,8 +62,8 @@ function resolveAuthUserId(req) {
   const token = bearer || req.body?.sessionToken;
 
   if (token) {
-    const uid = verifySession(token);
-    if (uid) return { userId: uid, source: 'session' };
+    const res = verifySession(token);
+    if (res) return { userId: res.userId, ver: res.ver, source: 'session' };
     // Токен передан, но невалиден / истёк — не доверяем userId из body
     return null;
   }
@@ -129,6 +129,7 @@ function authMiddleware(req, res, next) {
 
   bindAuthenticatedUserId(req, auth.userId);
   req.authSource = auth.source;
+  req.sessionVer = auth.ver; // for revocation check once the user is loaded
   return next();
 }
 

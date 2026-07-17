@@ -39,7 +39,7 @@ describe('PvE monster catalog', () => {
 describe('session tokens', () => {
   it('signs and verifies user session', () => {
     const token = signSession('12345');
-    assert.equal(verifySession(token), '12345');
+    assert.equal(verifySession(token)?.userId, '12345');
     assert.equal(verifySession('bad.token.here'), null);
   });
 });
@@ -59,7 +59,9 @@ describe('auth middleware', () => {
   it('accepts valid bearer session token', () => {
     const token = sign('user_42');
     const auth = resolveAuthUserId(mockReq({ headers: { authorization: `Bearer ${token}` } }));
-    assert.deepEqual(auth, { userId: 'user_42', source: 'session' });
+    assert.equal(auth.userId, 'user_42');
+    assert.equal(auth.source, 'session');
+    assert.equal(auth.ver, 0);
   });
 
   it('rejects invalid token even if userId is in body', () => {
