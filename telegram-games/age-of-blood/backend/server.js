@@ -2300,6 +2300,11 @@ app.post('/api/init', async (req, res) => {
     }
   } else if (mode === 'guest') {
     if (user) {
+      // A REGISTERED account can be entered ONLY via its session (login) — never via
+      // the guest secret. An expired/absent token → send them to the login screen.
+      if (user.registered) {
+        return res.status(401).json({ error: 'Войдите в аккаунт', code: 'AUTH_REQUIRED' });
+      }
       // Grandfather: an existing guest re-enters with its secret (or legacy device).
       const guestCheck = verifyGuestInitAccess(user, req.body.guestSecret || req.headers['x-guest-secret'], {
         deviceId: req.body.deviceId,
