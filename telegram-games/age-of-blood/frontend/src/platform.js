@@ -105,6 +105,25 @@ export function getGuestSecret() {
   try { return localStorage.getItem(GUEST_SECRET_KEY); } catch { return null; }
 }
 
+/**
+ * Explicit "Play as guest": mint a BRAND-NEW guest id and make it canonical, dropping
+ * any prior guest secret so the server treats it as a fresh account (never resurrects
+ * or loads a different stored account). Returns the new id.
+ */
+export function startFreshGuest() {
+  const rand = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+    : Math.random().toString(36).slice(2, 11) + Math.random().toString(36).slice(2, 7);
+  const id = `guest_${rand}`;
+  try {
+    localStorage.setItem(GUEST_ID_KEY, id);
+    localStorage.setItem(CANONICAL_USER_KEY_V2, id);
+    localStorage.setItem(CANONICAL_USER_KEY, id);
+    localStorage.removeItem(GUEST_SECRET_KEY); // server mints a fresh one on create
+  } catch { /* ignore */ }
+  return id;
+}
+
 function getOrCreateGuestDeviceId() {
   try {
     const saved = localStorage.getItem(GUEST_DEVICE_KEY);

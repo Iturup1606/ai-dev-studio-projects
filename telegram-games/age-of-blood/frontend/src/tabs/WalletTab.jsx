@@ -5,6 +5,8 @@ import { catalogAsset } from '../utils/imageAssets';
 import { useWallet } from '../context/WalletContext';
 import { api } from '../utils/api';
 import { resetLocalSession } from '../utils/resetSession';
+import { logoutAccount } from '../utils/logout';
+import AccountUpgrade from '../components/AccountUpgrade';
 import { hasInjectedWallet, isMobileDevice, openInPhantom, explorerAddressUrl } from '../utils/solanaWallet';
 import { useI18n } from '../i18n';
 import './WalletTab.css';
@@ -51,6 +53,13 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
       // Send ONLY the signed proof. Player id comes from the session; address is
       // verified by signature, not trusted. No server-computed fields.
       const res = await api('/api/wallet/bind', { walletAddress: w.walletAddress, providerId: w.providerId, signature, timestamp: ts });
+      // Integrity: the wallet binds ONLY to the already-open account. If the server
+      // resolved a different player, the session changed under us — stop, never
+      // silently switch profiles.
+      if (res.user && res.user.id && res.user.id !== userId) {
+        setBindError(t('wallet.securityMismatch'));
+        return;
+      }
       if (res.user && onUserUpdate) onUserUpdate(res.user); // status → confirmed, no reload
     } catch (e) {
       const code = e?.meta?.code;
@@ -72,6 +81,13 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
     await resetLocalSession({ userId });
     // Clean login screen, no old playerId, no auto-reconnect of the old wallet.
     window.location.replace('/');
+  }
+
+  async function logout() {
+    if (!window.confirm(t('wallet.logoutConfirm'))) return;
+    try { await w.disconnect(); } catch { /* ignore */ }
+    await logoutAccount(); // revoke server session + clear local token (progress kept)
+    window.location.replace('/'); // → login screen
   }
 
   return (
@@ -153,6 +169,17 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
           </div>
         </div>
       )}
+
+      {/* Guests: offer to secure the account with an email + password (keeps progress). */}
+      {user && !user.registered && <AccountUpgrade onUpgraded={(u) => { if (u && onUserUpdate) onUserUpdate(u); }} />}
+
+      {/* Log out / switch account — ends the server session, keeps progress + purchases. */}
+      <div className="wallet-reset">
+        <p className="wallet-reset__hint">{t('wallet.logoutHint')}</p>
+        <button type="button" className="wallet-btn wallet-btn--lg" onClick={logout}>
+          {t('wallet.logout')}
+        </button>
+      </div>
 
       {/* Reset this device's local session + wallet (does not touch account data). */}
       <div className="wallet-reset">

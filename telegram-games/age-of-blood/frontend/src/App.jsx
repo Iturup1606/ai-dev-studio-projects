@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { getUserId, setCanonicalUserId, setGuestSecret, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from './platform';
 import { buildInitPayload } from './app/buildInitPayload';
 import { useI18n, LOCALES } from './i18n';
-import { api, setSessionToken, getSessionToken, setApiInitHandler } from './utils/api.js';
+import { api, setSessionToken, getSessionToken, setApiInitHandler, setApiAuthFailHandler } from './utils/api.js';
 import AuthGate from './components/AuthGate';
 import { computeProgressGoals } from './utils/progressGoals';
 import { trackGameEvent } from './utils/gameAnalytics';
@@ -184,7 +184,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -4208,14 +4208,26 @@ function GameApp() {
 function AuthGatedApp() {
   // A stored session token means the player already registered/logged in — skip the gate.
   const [authed, setAuthed] = useState(() => !!getSessionToken());
+  const [logoutReason, setLogoutReason] = useState('');
+
+  useEffect(() => {
+    // When the session becomes invalid (revoked / deleted / expired), drop to the
+    // login gate — never silently continue as a guest or as another account.
+    setApiAuthFailHandler((code) => {
+      setSessionToken(null);
+      setLogoutReason(code || 'AUTH_REQUIRED');
+      setAuthed(false);
+    });
+    return () => setApiAuthFailHandler(null);
+  }, []);
 
   if (!authed) {
     return (
       <AuthGate
-        onAuthed={(data) => {
-          // AuthGate already persisted the session token + canonical id; mount the game.
-          if (data?.sessionToken) setSessionToken(data.sessionToken);
-          if (data?.userId) setCanonicalUserId(data.userId);
+        reason={logoutReason}
+        onAuthed={() => {
+          // AuthGate already persisted the session token + canonical id.
+          setLogoutReason('');
           setAuthed(true);
         }}
       />

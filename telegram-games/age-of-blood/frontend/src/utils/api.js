@@ -9,20 +9,40 @@ export const API_URL = import.meta.env.PROD
 const SESSION_KEY = 'aob_session';
 
 let initHandler = null;
+let authFailHandler = null;
 
 /** Регистрирует колбэк для повторной инициализации при USER_NOT_INITIALIZED. */
 export function setApiInitHandler(fn) {
   initHandler = typeof fn === 'function' ? fn : null;
 }
 
-export function getSessionToken() {
-  try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
+/** Called when the session is definitively invalid — the app must show the login gate. */
+export function setApiAuthFailHandler(fn) {
+  authFailHandler = typeof fn === 'function' ? fn : null;
 }
 
-export function setSessionToken(token) {
+export function getSessionToken() {
+  // "Remember me" off → token lives in sessionStorage (gone when the tab/app closes).
   try {
-    if (token) localStorage.setItem(SESSION_KEY, token);
-    else localStorage.removeItem(SESSION_KEY);
+    return sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || null;
+  } catch { return null; }
+}
+
+/** @param {string|null} token @param {boolean} [remember=true] persist across restarts. */
+export function setSessionToken(token, remember = true) {
+  try {
+    if (!token) {
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    if (remember) {
+      localStorage.setItem(SESSION_KEY, token);
+      sessionStorage.removeItem(SESSION_KEY);
+    } else {
+      sessionStorage.setItem(SESSION_KEY, token);
+      localStorage.removeItem(SESSION_KEY);
+    }
   } catch { /* ignore */ }
 }
 
@@ -83,6 +103,24 @@ export async function api(path, body, opts = {}) {
       return api(path, body, { ...opts, _initRetried: true });
     }
 
+    // A definitively invalid session — deleted account or a revoked/expired token,
+    // or /api/init itself refusing to authenticate. NEVER silently fall back to a
+    // guest: clear the token and send the player to the login screen.
+    const authFatal =
+      data?.code === 'SESSION_REVOKED' ||
+      data?.code === 'ACCOUNT_NOT_FOUND' ||
+      ((data?.code === 'AUTH_REQUIRED' || res.status === 401) && endpoint === '/api/init');
+
+    if (authFatal) {
+      setSessionToken(null);
+      if (authFailHandler) authFailHandler(data?.code || 'AUTH_REQUIRED');
+      const err = new Error(data?.error || 'Сессия истекла. Войдите снова.');
+      err.meta = data; err.status = res.status; err.code = data?.code; err.endpoint = endpoint;
+      throw err;
+    }
+
+    // Non-init 401 / AUTH_REQUIRED: could be a cold-start race — re-init ONCE. If the
+    // re-init's /api/init also fails to authenticate, the branch above handles it.
     const needsAuth =
       (res.status === 401 || data?.code === 'AUTH_REQUIRED') &&
       initHandler &&
@@ -90,7 +128,6 @@ export async function api(path, body, opts = {}) {
       endpoint !== '/api/init';
 
     if (needsAuth) {
-      setSessionToken(null);
       await initHandler();
       return api(path, body, { ...opts, _authRetried: true });
     }

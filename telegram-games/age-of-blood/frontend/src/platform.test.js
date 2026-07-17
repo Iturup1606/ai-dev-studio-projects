@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { getUserId, setCanonicalUserId } from './platform';
+import { getUserId, setCanonicalUserId, startFreshGuest, getGuestSecret } from './platform';
 
 // The reported bug: an old local guest (Rut) is restored on load before the real
 // account (Afina) is resolved. These prove the local-identity priority: once the
@@ -45,5 +45,23 @@ describe('account priority — local identity', () => {
     setCanonicalUserId(AFINA);
     expect(getUserId()).not.toBe(RUT);
     expect(getUserId()).toBe(AFINA);
+  });
+});
+
+describe('startFreshGuest — explicit "play as guest"', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('mints a brand-new guest id, makes it canonical, and drops any old secret', () => {
+    localStorage.setItem('age_of_blood_user_id', RUT);
+    localStorage.setItem('aob_guest_secret', 'old-secret');
+    const id = startFreshGuest();
+    expect(id).toMatch(/^guest_/);
+    expect(id).not.toBe(RUT);
+    expect(getUserId()).toBe(id);              // canonical now points at the fresh guest
+    expect(getGuestSecret()).toBeNull();        // server will mint a fresh one
+  });
+
+  it('never returns the same id twice (a new account each time)', () => {
+    expect(startFreshGuest()).not.toBe(startFreshGuest());
   });
 });
