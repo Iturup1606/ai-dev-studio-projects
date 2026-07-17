@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { connectWallet, detectWalletProviders, WALLET_PROVIDERS, shortenAddress } from '../utils/solanaWallet';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { connectWallet, detectWalletProviders, WALLET_PROVIDERS, shortenAddress, signWalletMessage } from '../utils/solanaWallet';
 
 /**
  * ONE shared Mainnet wallet connection for the whole app — shop, the Solana
@@ -51,6 +51,18 @@ export function WalletProvider({ children }) {
     return null;
   }, []);
   useEffect(() => { refreshConnected(); }, [refreshConnected]);
+
+  // Re-read the active key when the page regains focus — e.g. returning from the
+  // Phantom app on mobile after a deep link. Keeps shop + wallet page in sync.
+  useEffect(() => {
+    const onVisible = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') refreshConnected(); };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    if (typeof window !== 'undefined') window.addEventListener('focus', onVisible);
+    return () => {
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+      if (typeof window !== 'undefined') window.removeEventListener('focus', onVisible);
+    };
+  }, [refreshConnected]);
 
   // Watch the active provider for account switches. We do NOT change the confirmed
   // address — we only record old→new so the UI can ask the user what to do.
@@ -107,6 +119,13 @@ export function WalletProvider({ children }) {
   /** Current active key straight from the provider — for pre-pay verification. */
   const getActivePublicKey = useCallback(() => readActivePublicKey(providerId), [providerId]);
 
+  /** Ask the connected wallet to sign a message (ownership proof for binding). */
+  const signMessage = useCallback(async (message) => {
+    const prov = providerObj(providerId);
+    if (!prov) throw new Error('Кошелёк не подключён');
+    return signWalletMessage(prov, message);
+  }, [providerId]);
+
   const value = {
     walletAddress,
     providerId,
@@ -123,6 +142,7 @@ export function WalletProvider({ children }) {
     acceptAccountChange,
     dismissAccountChange,
     getActivePublicKey,
+    signMessage,
     shorten: (addr) => shortenAddress(addr, 6),
   };
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

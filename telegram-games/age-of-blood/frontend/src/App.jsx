@@ -3873,6 +3873,7 @@ function GameApp() {
       <Suspense fallback={<TabLoadingFallback />}>
         <LazyWalletTab
           userId={userId}
+          user={user}
           solana={user.solana}
           onUserUpdate={setUser}
         />

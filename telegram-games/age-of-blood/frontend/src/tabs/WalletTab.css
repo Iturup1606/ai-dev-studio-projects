@@ -1,0 +1,66 @@
+.wallet-card {
+  max-width: 520px;
+  margin: 12px auto;
+  padding: 16px;
+  border: 1px solid rgba(150, 120, 210, 0.28);
+  border-radius: 14px;
+  background: rgba(22, 16, 32, 0.6);
+  box-sizing: border-box;
+}
+.wallet-card--ok { border-color: rgba(120, 220, 160, 0.45); }
+.wallet-card--pending { border-color: rgba(240, 200, 100, 0.45); }
+.wallet-card--warn { border-color: rgba(255, 140, 120, 0.6); background: rgba(50, 20, 20, 0.5); }
+
+.wallet-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.wallet-card__provider { font-weight: 700; font-size: 1rem; color: #e8ddf5; }
+.wallet-card__status { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; }
+.wallet-card__status.is-ok { background: rgba(120, 220, 160, 0.18); color: #8fe6a3; }
+.wallet-card__status.is-pending { background: rgba(240, 200, 100, 0.18); color: #f0c86a; }
+
+.wallet-card__title { margin: 0 0 8px; font-weight: 700; color: #e8ddf5; }
+.wallet-card__hint { margin: 6px 0; font-size: 0.85rem; color: #b7a9d0; line-height: 1.5; }
+.wallet-card__err { margin: 6px 0; font-size: 0.85rem; color: #ff9aa8; }
+
+.wallet-card__addr {
+  display: block; width: 100%; box-sizing: border-box;
+  margin: 8px 0; padding: 12px; border: 1px dashed rgba(160, 130, 220, 0.35);
+  border-radius: 10px; background: rgba(12, 10, 18, 0.6);
+  color: #fff; font-family: ui-monospace, monospace; font-size: 0.95rem;
+  word-break: break-all; text-align: center; cursor: pointer;
+}
+
+.wallet-card__row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 0.9rem; }
+.wallet-card__row span { color: #9c92b0; }
+.wallet-card__row b { color: #ece6f5; word-break: break-all; text-align: right; }
+
+.wallet-card__bind { margin: 10px 0; padding: 12px; border-radius: 10px; background: rgba(240, 200, 100, 0.08); }
+
+.wallet-card__providers,
+.wallet-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Buttons — large & finger-friendly on mobile. */
+.wallet-btn {
+  flex: 1 1 auto; min-width: 120px; min-height: 46px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 12px 16px; border: 1px solid rgba(200, 180, 240, 0.28);
+  border-radius: 10px; background: rgba(40, 30, 56, 0.7);
+  color: #e8ddf5; font-size: 0.95rem; font-weight: 600;
+  cursor: pointer; text-decoration: none; box-sizing: border-box;
+}
+.wallet-btn:disabled { opacity: 0.5; cursor: default; }
+.wallet-btn--primary { background: #6f4ae0; border-color: #6f4ae0; color: #fff; }
+.wallet-btn--danger { background: rgba(70, 30, 40, 0.7); border-color: rgba(255, 130, 150, 0.4); color: #ffb3c1; }
+.wallet-btn--provider { font-size: 1rem; }
+.wallet-btn--lg { min-height: 52px; width: 100%; font-size: 1.02rem; }
+
+.wallet-tab__blood { margin-top: 20px; }
+.wallet-tab__blood-tag {
+  text-align: center; font-size: 0.78rem; color: #8a7ba8;
+  letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 6px;
+}
+
+@media (max-width: 420px) {
+  .wallet-card { margin: 10px 8px; padding: 14px; }
+  .wallet-btn { min-width: 0; flex-basis: calc(50% - 4px); }
+  .wallet-btn--lg { flex-basis: 100%; }
+}

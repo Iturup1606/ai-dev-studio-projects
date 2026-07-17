@@ -165,11 +165,32 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     // Connect-on-buy: if no wallet is connected, start the connection here.
     // On a mobile browser without an injected wallet, open the game inside the
     // wallet app (deeplink) instead of failing.
+    let confirmedAddr = wallet.walletAddress || null;
     if (!isDryRun && !wallet.connected) {
       const strategy = mobilePaymentStrategy();
       if (strategy === 'open_in_browser') { openInExternalBrowser(window.location.href); return; }
       if (strategy === 'open_in_phantom') { openInPhantom(window.location.href); return; }
-      // 'injected' (desktop / in-app browser): sendRealShopPayment connects the wallet.
+      // 'injected' (desktop / in-app browser): connect NOW so we can show and
+      // verify the exact paying address before the transaction.
+      try {
+        const res = await wallet.handleConnect(wallet.providerId || 'phantom');
+        confirmedAddr = res?.publicKey || confirmedAddr;
+      } catch { return; }
+    }
+    // Address confirmation before paying — the player must acknowledge WHICH
+    // wallet pays. Does not alter the payment chain: on cancel nothing happens.
+    if (!isDryRun && confirmedAddr) {
+      const provLabel = (wallet.providerId || 'wallet');
+      const ok = window.confirm(
+        t('shop.buyConfirm', {
+          gameId: userId,
+          product: product.name || product.productId,
+          currency,
+          provider: provLabel,
+          address: wallet.shorten(confirmedAddr),
+        }),
+      );
+      if (!ok) return;
     }
     setBuyingId(product.productId);
     setError('');

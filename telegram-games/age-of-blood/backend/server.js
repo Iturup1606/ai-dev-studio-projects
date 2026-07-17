@@ -156,6 +156,7 @@ const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = req
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminPlayerRoutes } = require('./admin-players');
+const { registerWalletBindRoutes } = require('./wallet-bind');
 const {
   ensureMailbox,
   publicMailSummary,
@@ -1862,6 +1863,21 @@ registerAccountRoutes(app, {
   ac,
 });
 
+// Mainnet wallet binding (shop) — needs req.gameUser, so after preloadUser. Every
+// bind/unbind is written to the same audit event log used by admin actions.
+registerWalletBindRoutes(app, {
+  users,
+  saveDataToDisk,
+  publicState,
+  logAudit: (e) => ac.logSuspicious({
+    userId: e.gameId,
+    action: e.action,
+    reason: `${e.oldAddress || '—'} → ${e.newAddress || '—'} (${e.result})`,
+    severity: 'info',
+    meta: { providerId: e.providerId, oldAddress: e.oldAddress, newAddress: e.newAddress, result: e.result, at: e.at },
+  }),
+});
+
 // Public beta reward structure (leaderboard rank prizes + special rewards).
 app.get('/api/rewards/beta', (_req, res) => res.json(publicBetaRewards()));
 
@@ -2155,6 +2171,7 @@ function publicState(user, { lite = false } = {}) {
     emailVerified: user.emailVerified !== false,
     registered: !!user.registered,
     avatarImage: user.avatarImage || null,
+    boundWallet: user.boundWallet || null,
     updatedAt: user.updatedAt || user.lastUpdate || Date.now(),
   };
 }

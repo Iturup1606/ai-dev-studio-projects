@@ -1,62 +1,138 @@
-import React from 'react';
+import React, { useState } from 'react';
 import TabTitleRow from '../components/TabTitleRow';
 import Web3TokenPanel from '../components/Web3TokenPanel';
 import { catalogAsset } from '../utils/imageAssets';
-import { useMainnetWallet } from '../hooks/useMainnetWallet';
+import { useWallet } from '../context/WalletContext';
+import { api } from '../utils/api';
+import { hasInjectedWallet, isMobileDevice, openInPhantom, explorerAddressUrl } from '../utils/solanaWallet';
 import { useI18n } from '../i18n';
+import './WalletTab.css';
 
-export default function WalletTab({ userId, solana, onUserUpdate }) {
+const PROVIDER_LABEL = { phantom: 'Phantom', backpack: 'Backpack', solflare: 'Solflare' };
+const PROVIDER_ICON = { phantom: '👻', backpack: '🎒', solflare: '🔥' };
+
+export default function WalletTab({ userId, user, solana, onUserUpdate }) {
   const { t } = useI18n();
+  const w = useWallet();
   const heroArt = catalogAsset('wallet', 'vaultHero');
-  const wallet = useMainnetWallet();
-  const availableProviders = wallet.walletProviders.filter((p) => wallet.providers.some((x) => x.id === p.id));
+  const [showFull, setShowFull] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [binding, setBinding] = useState(false);
+  const [bindError, setBindError] = useState('');
+
+  const nick = user?.firstName || user?.displayName || t('common.lord');
+  const bound = user?.boundWallet || null;
+  const availableProviders = w.walletProviders.filter((p) => w.providers.some((x) => x.id === p.id));
+  const connectedMatchesBound = w.connected && bound && bound.address === w.walletAddress;
+
+  async function copyAddress() {
+    try { await navigator.clipboard.writeText(w.walletAddress); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ }
+  }
+
+  async function confirmBinding() {
+    if (!w.walletAddress || binding) return;
+    setBinding(true); setBindError('');
+    try {
+      const ts = Date.now();
+      const message = ['Age of Blood wallet bind', `game: ${userId}`, `ts: ${ts}`].join('\n');
+      const signature = await w.signMessage(message);
+      const res = await api('/api/wallet/bind', { userId, walletAddress: w.walletAddress, providerId: w.providerId, signature, timestamp: ts });
+      if (res.user && onUserUpdate) onUserUpdate(res.user);
+    } catch (e) {
+      setBindError(e?.meta?.error || e.message || t('wallet.bindError'));
+    } finally { setBinding(false); }
+  }
+
+  async function unbind() {
+    try { const res = await api('/api/wallet/unbind', { userId }); if (res.user && onUserUpdate) onUserUpdate(res.user); } catch { /* ignore */ }
+    await w.disconnect();
+  }
 
   return (
     <div className="tab-content tab-content--wallet">
       <TabTitleRow title={t('wallet.title')} />
-      {heroArt && (
-        <img
-          className="wallet-tab__hero"
-          src={heroArt}
-          alt=""
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-        />
+      {heroArt && <img className="wallet-tab__hero" src={heroArt} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+
+      {/* Account switched in the wallet — never auto-bind; ask what to do. */}
+      {w.accountChanged && (
+        <div className="wallet-card wallet-card--warn">
+          <p className="wallet-card__title">⚠ {t('wallet.accountChangedTitle')}</p>
+          <div className="wallet-card__row"><span>{t('wallet.wasAddress')}</span><b>{w.shorten(w.accountChanged.oldAddress)}</b></div>
+          <div className="wallet-card__row"><span>{t('wallet.nowAddress')}</span><b>{w.accountChanged.newAddress ? w.shorten(w.accountChanged.newAddress) : '—'}</b></div>
+          <div className="wallet-card__actions">
+            {w.accountChanged.newAddress && <button className="wallet-btn wallet-btn--primary" onClick={w.acceptAccountChange}>{t('wallet.useNew')}</button>}
+            <button className="wallet-btn" onClick={w.dismissAccountChange}>{t('wallet.back')}</button>
+            <button className="wallet-btn wallet-btn--danger" onClick={unbind}>{t('wallet.disconnect')}</button>
+          </div>
+        </div>
       )}
 
-      <section className="wallet-connect">
-        <h3 className="wallet-connect__title">Кошелёк для покупок · SOL / USDC</h3>
-        {wallet.connected ? (
-          <div className="wallet-connect__row wallet-connect__row--ok">
-            <span className="wallet-connect__addr">{wallet.shorten(wallet.walletAddress)}</span>
-            <button type="button" className="wallet-connect__disconnect" onClick={wallet.handleDisconnect}>
-              Отключить
+      {!w.connected ? (
+        availableProviders.length > 0 ? (
+          <div className="wallet-card">
+            <p className="wallet-card__title">{t('wallet.notConnected')}</p>
+            <p className="wallet-card__hint">{t('wallet.connectHint')}</p>
+            <div className="wallet-card__providers">
+              {availableProviders.map((p) => (
+                <button key={p.id} className="wallet-btn wallet-btn--provider" disabled={w.busy} onClick={() => w.connect(p.id)}>
+                  {PROVIDER_ICON[p.id]} {PROVIDER_LABEL[p.id]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (isMobileDevice() && !hasInjectedWallet()) ? (
+          <div className="wallet-card">
+            <p className="wallet-card__title">{t('wallet.notConnected')}</p>
+            <p className="wallet-card__hint">{t('wallet.openInPhantomHint')}</p>
+            <button className="wallet-btn wallet-btn--primary wallet-btn--lg" onClick={() => openInPhantom(window.location.href)}>
+              👻 {t('wallet.openInPhantom')}
             </button>
           </div>
-        ) : availableProviders.length > 0 ? (
-          <div className="wallet-connect__row">
-            {availableProviders.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="wallet-connect__btn"
-                disabled={wallet.busy}
-                onClick={() => wallet.handleConnect(p.id)}
-              >
-                {p.icon} {p.label}
-              </button>
-            ))}
-          </div>
         ) : (
-          <p className="wallet-connect__hint">
-            Кошелёк подключается автоматически при покупке в магазине. Поддерживаются Phantom, Backpack и Solflare.
-          </p>
-        )}
-      </section>
+          <div className="wallet-card"><p className="wallet-card__hint">{t('wallet.connectHint')}</p></div>
+        )
+      ) : (
+        <div className={`wallet-card ${connectedMatchesBound ? 'wallet-card--ok' : 'wallet-card--pending'}`}>
+          <div className="wallet-card__head">
+            <span className="wallet-card__provider">{PROVIDER_ICON[w.providerId] || '🔗'} {PROVIDER_LABEL[w.providerId] || w.providerId}</span>
+            <span className={`wallet-card__status ${connectedMatchesBound ? 'is-ok' : 'is-pending'}`}>
+              {connectedMatchesBound ? t('wallet.statusConfirmed') : t('wallet.statusUnconfirmed')}
+            </span>
+          </div>
 
-      <p className="wallet-tab__lead">
-        {t('wallet.lead')}
-      </p>
-      <Web3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} embedded />
+          <button className="wallet-card__addr" type="button" onClick={() => setShowFull((v) => !v)} title={t('wallet.tapToReveal')}>
+            {showFull ? w.walletAddress : w.shorten(w.walletAddress)}
+          </button>
+
+          <div className="wallet-card__row"><span>{t('wallet.gameId')}</span><b>{userId}</b></div>
+          <div className="wallet-card__row"><span>{t('wallet.nick')}</span><b>{nick}</b></div>
+
+          {!connectedMatchesBound && (
+            <div className="wallet-card__bind">
+              <p className="wallet-card__hint">
+                {bound && bound.address !== w.walletAddress ? t('wallet.boundDiffers', { addr: w.shorten(bound.address) }) : t('wallet.confirmBindHint')}
+              </p>
+              {bindError && <p className="wallet-card__err">{bindError}</p>}
+              <button className="wallet-btn wallet-btn--primary wallet-btn--lg" disabled={binding} onClick={confirmBinding}>
+                {binding ? t('wallet.binding') : t('wallet.confirmBind')}
+              </button>
+            </div>
+          )}
+
+          <div className="wallet-card__actions">
+            <button className="wallet-btn" onClick={copyAddress}>{copied ? t('wallet.copied') : t('wallet.copy')}</button>
+            <a className="wallet-btn" href={explorerAddressUrl(w.walletAddress)} target="_blank" rel="noopener noreferrer">{t('wallet.open')}</a>
+            <button className="wallet-btn" disabled={w.busy} onClick={() => w.connect(w.providerId || 'phantom')}>{t('wallet.change')}</button>
+            <button className="wallet-btn wallet-btn--danger" onClick={unbind}>{t('wallet.disconnect')}</button>
+          </div>
+        </div>
+      )}
+
+      {/* BLOOD token — separate, still in development. */}
+      <div className="wallet-tab__blood">
+        <p className="wallet-tab__blood-tag">{t('wallet.bloodSoon')}</p>
+        <Web3TokenPanel userId={userId} solana={solana} onUserUpdate={onUserUpdate} embedded />
+      </div>
     </div>
   );
 }
