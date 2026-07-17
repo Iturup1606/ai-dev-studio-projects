@@ -59,6 +59,7 @@ export default {
   loading: {
     castle: 'Загружаем замок, {name}…',
     warriorFallback: 'воин',
+    checkingSession: 'Проверяем игровую сессию…',
     version: 'Обновление {version}',
     // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: 'Запустите бэкенд:',

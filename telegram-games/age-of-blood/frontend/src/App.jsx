@@ -2522,6 +2522,9 @@ function GameApp() {
   });
   const [activeSquad, setActiveSquadRaw] = useState(() => loadSquadFromStorage(getUserId()));
   const clientUserId = useMemo(() => getUserId(), []);
+  // A session token at boot means a real login exists — the initial resolve may swap
+  // the cached guest id for the session's registered account, so show "checking".
+  const bootHasSession = useMemo(() => !!getSessionToken(), []);
   const [retryState, setRetryState] = useState({ busy: false, attempt: 0 });
   const [errorId, setErrorId] = useState('');
   const loadOkRef = useRef(false);
@@ -3338,7 +3341,14 @@ function GameApp() {
         <img className="loading-screen__bg" src="/images/ui/loading-background.webp" alt="" />
         <div className="loading-screen__panel">
           <div className="ls-sword">⚔️</div>
-          <p className="ls-text">{t('loading.castle', { name: lordNick || t('loading.warriorFallback') })}</p>
+          {/* Before the account is resolved we must NOT render the hub of whatever
+              guest id the browser cached (Rut). While a session token is present we
+              are verifying which account it belongs to (Afina) — say so plainly. */}
+          <p className="ls-text">
+            {!error && bootHasSession
+              ? t('loading.checkingSession')
+              : t('loading.castle', { name: lordNick || t('loading.warriorFallback') })}
+          </p>
           <p className="loading-screen__version">{t('loading.version', { version: APP_VERSION })}</p>
           {error && (
             <>

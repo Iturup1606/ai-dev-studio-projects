@@ -177,6 +177,7 @@ const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require
 const { questProgress, publicDailyQuests } = require('./daily-quests');
 const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, resolveAuthUserId, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
+const { pickInitUserId } = require('./auth/init-account');
 const { registerAccountRoutes } = require('./auth/accounts');
 const { publicBetaRewards, rewardTierForRank, grantTierRewards, REWARDED_LEADERBOARDS } = require('./beta-rewards');
 const { ensureGuestSecret, verifyGuestInitAccess, isValidGuestUserId } = require('./guest-auth');
@@ -2253,6 +2254,26 @@ app.post('/api/init', async (req, res) => {
       error: 'Откройте игру через Telegram или включите AUTH_ALLOW_GUEST=1 для локальной разработки',
       code: 'AUTH_REQUIRED',
     });
+  }
+
+  // ── Account priority: a valid session ALWAYS wins over a stale local guest id ──
+  // A signed session token proves a real login into a REGISTERED account (Afina).
+  // The browser may still hold an old guest id (Rut) in localStorage, which arrives
+  // as req.body.userId. Without this, /api/init loads the old guest first — and the
+  // guest branch below even OVERWRITES the real account's session token, silently
+  // logging the player out of Afina. We never merge data: we load the account the
+  // session proves and drop the stale guest's profile fields.
+  {
+    const sessionAuth = resolveAuthUserId(req);
+    if (sessionAuth?.userId && sessionAuth.userId !== userId) {
+      let sessionUser = null;
+      try { sessionUser = await findUser(sessionAuth.userId); } catch { /* fall back to body id */ }
+      const picked = pickInitUserId(userId, sessionAuth, sessionUser);
+      if (picked !== userId) {
+        userId = picked;
+        profile = {}; // never let the stale guest's profile touch the real account
+      }
+    }
   }
 
   let user;
