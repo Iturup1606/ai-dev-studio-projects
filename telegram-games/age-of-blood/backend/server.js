@@ -172,6 +172,8 @@ const { registerBuildingRoutes } = require('./routes/buildings');
 const { registerBattleRoutes } = require('./routes/battle');
 const { ensureMapDailyAttempts } = require('./battle-context');
 const { registerAllianceRoutes } = require('./routes/alliance');
+const { registerSocialRoutes } = require('./routes/social');
+const { publicSocialSummary } = require('./social');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
 const { questProgress, publicDailyQuests } = require('./daily-quests');
@@ -2134,6 +2136,7 @@ function publicState(user, { lite = false } = {}) {
     pveTier: user.pveTier || 0,
     heroDust: Math.floor(user.heroDust || 0),
     mail: publicMailSummary(user),
+    social: publicSocialSummary(user),
     amulets: user.amulets || {},
     amuletSlotsUsed: usedAmuletSlots(user),
     amuletSlotsMax: AMULET_MAX_SLOTS,
@@ -4456,6 +4459,15 @@ registerLeaderboardRoutes(app, {
   publicState,
   saveDataToDisk,
   storage,
+});
+
+registerSocialRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  storage,
+  heroPower,
 });
 
 // ============================================================

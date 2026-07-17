@@ -321,6 +321,48 @@ async function saveSecurityBlob(gameSecurity) {
   return { ok: true };
 }
 
+// ── World chat — a shared, cross-instance message stream. Uses a Redis LIST
+// (RPUSH + LTRIM) so concurrent senders never lose each other's messages
+// (a read-modify-write blob would drop updates). Local/no-KV mode keeps an
+// in-process ring buffer (ephemeral across restarts — fine for dev). ──
+const WORLD_CHAT_KEY = 'aob:worldchat';
+const WORLD_CHAT_MAX = 80;
+let localWorldChat = [];
+
+async function pushWorldChatMessage(msg) {
+  if (!useKv) {
+    localWorldChat.push(msg);
+    if (localWorldChat.length > WORLD_CHAT_MAX) localWorldChat = localWorldChat.slice(-WORLD_CHAT_MAX);
+    return { ok: true, mode: 'local' };
+  }
+  try {
+    const redis = getRedis();
+    await redis.rpush(WORLD_CHAT_KEY, JSON.stringify(msg));
+    await redis.ltrim(WORLD_CHAT_KEY, -WORLD_CHAT_MAX, -1);
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  pushWorldChatMessage:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+async function loadWorldChatMessages(limit = 50) {
+  const n = Math.max(1, Math.min(WORLD_CHAT_MAX, Number(limit) || 50));
+  if (!useKv) return localWorldChat.slice(-n);
+  try {
+    const redis = getRedis();
+    const raw = await redis.lrange(WORLD_CHAT_KEY, -n, -1);
+    return (raw || [])
+      .map((r) => {
+        try { return typeof r === 'string' ? JSON.parse(r) : r; } catch { return null; }
+      })
+      .filter(Boolean);
+  } catch (e) {
+    console.error('⚠️  loadWorldChatMessages:', e.message);
+    return [];
+  }
+}
+
 // Real Shop orders — one KV key per order (race-safe; survives serverless
 // cold starts so create/confirm/status work across lambda instances).
 function shopOrderKey(orderId) {
@@ -695,6 +737,8 @@ module.exports = {
   pingStorage,
   getStorageInfo,
   getStorageMode,
+  pushWorldChatMessage,
+  loadWorldChatMessages,
   loadShopOrder,
   saveShopOrder,
   listUserOrderIds,
