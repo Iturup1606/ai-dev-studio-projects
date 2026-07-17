@@ -475,6 +475,7 @@ export default {
     enemyLabel: 'Противник: {list}',
     pickSquadStart: 'Выбери отряд и начни бой',
     firstClearReward: '🎁 За первое прохождение: {name}',
+    chestDropChance: '🎁 Шанс {pct}%: {name}',
     bossBadge: 'Босс',
     floorPassed: '✓ пройден',
     floorCurrent: '▶ текущий',

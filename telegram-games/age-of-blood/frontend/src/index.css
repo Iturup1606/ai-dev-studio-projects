@@ -10797,6 +10797,10 @@ html, body, #root {
 }
 .chest-reward-row__label { flex: 1; text-align: left; font-size: 12px; color: var(--text-dim, #cfc4ae); }
 .chest-reward-row__val { font-size: 14px; color: #6fcf97; }
+/* Дроп сундука босса — материалы теперь картинками (как в рюкзаке), не эмодзи. */
+.boss-chest-drop-card__icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; }
+.boss-chest-drop-card__icon img { width: 36px; height: 36px; object-fit: contain; }
+.boss-chest-drop-card__emoji { font-size: 26px; line-height: 1; }
 
 /* ── Дроп сундука на экране результата боя ── */
 .battle-chest-drop {

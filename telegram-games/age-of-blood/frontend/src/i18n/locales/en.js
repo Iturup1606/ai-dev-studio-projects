@@ -471,6 +471,7 @@ export default {
     enemyLabel: 'Enemy: {list}',
     pickSquadStart: 'Pick a squad and start the fight',
     firstClearReward: '🎁 First-clear reward: {name}',
+    chestDropChance: '🎁 {pct}% chance: {name}',
     bossBadge: 'Boss',
     floorPassed: '✓ cleared',
     floorCurrent: '▶ current',

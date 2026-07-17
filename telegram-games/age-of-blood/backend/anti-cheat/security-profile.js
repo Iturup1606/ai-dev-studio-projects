@@ -50,6 +50,13 @@ function ensureSecurityProfile(user) {
     }
     s.antiAbuseV = 2;
   }
+  // Admin ban (feature 1.3.5): manual account block, permanent or timed
+  // ("до выяснения обстоятельств"). Kept separate from the auto-suspicious
+  // heuristic so it survives the v2 migration above.
+  if (typeof s.adminBanned !== 'boolean') s.adminBanned = false;
+  if (s.adminBanUntil === undefined) s.adminBanUntil = null; // null = permanent
+  if (typeof s.adminBanReason !== 'string') s.adminBanReason = '';
+  if (s.adminBanAt === undefined) s.adminBanAt = null;
   if (!s.softLocks) s.softLocks = defaultSoftLocks();
   if (!s.claims) s.claims = {};
   if (!s.cooldowns) s.cooldowns = {};
@@ -85,11 +92,50 @@ function getDailyCounter(user, key) {
   return ensureSecurityProfile(user).dailyCounters[key] || 0;
 }
 
+// Активен ли админский бан (перманентный или ещё не истёк по времени).
+function adminBanActive(s, now = Date.now()) {
+  if (!s || !s.adminBanned) return false;
+  if (s.adminBanUntil && now >= s.adminBanUntil) return false; // срок вышел
+  return true;
+}
+
 function isSoftLocked(user, area) {
   const s = ensureSecurityProfile(user);
+  // Полный админ-бан блокирует ВСЕ действия, включая кошелёк.
+  if (adminBanActive(s)) return true;
   if (s.suspicious && area !== 'wallet') return true;
   if (s.walletBanned && (area === 'tokenClaim' || area === 'wallet')) return true;
   return !!s.softLocks[area];
+}
+
+// Установить/снять админ-бан. hours=null|0 → перманентный; hours>0 → временный.
+function setAdminBan(user, { banned, hours = null, reason = '' } = {}) {
+  const s = ensureSecurityProfile(user);
+  if (banned) {
+    s.adminBanned = true;
+    s.adminBanUntil = hours && hours > 0 ? Date.now() + hours * 3600 * 1000 : null;
+    s.adminBanReason = String(reason || '').slice(0, 300);
+    s.adminBanAt = Date.now();
+  } else {
+    s.adminBanned = false;
+    s.adminBanUntil = null;
+    s.adminBanReason = '';
+    s.adminBanAt = null;
+  }
+  return adminBanStatus(user);
+}
+
+function adminBanStatus(user) {
+  const s = ensureSecurityProfile(user);
+  const active = adminBanActive(s);
+  return {
+    banned: !!s.adminBanned,
+    active,
+    permanent: !!s.adminBanned && !s.adminBanUntil,
+    until: s.adminBanUntil || null,
+    reason: s.adminBanReason || '',
+    since: s.adminBanAt || null,
+  };
 }
 
 function setSoftLock(user, area, value) {
@@ -153,6 +199,8 @@ module.exports = {
   getDailyCounter,
   isSoftLocked,
   setSoftLock,
+  setAdminBan,
+  adminBanStatus,
   markSuspicious,
   appendBattleLog,
   appendPvpLog,

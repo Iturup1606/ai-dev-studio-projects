@@ -184,7 +184,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.3.4';
+const APP_VERSION = '1.3.5';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -1512,7 +1512,16 @@ function BossChestOpenModal({ result, onClose }) {
                 className={`boss-chest-drop-card boss-chest-drop-card--${meta.rarity}`}
                 style={{ '--drop-rarity-color': rarityMeta.color, '--drop-rarity-glow': rarityMeta.glow, '--reveal-delay': `${i * 0.1}s` }}
               >
-                <span className="boss-chest-drop-card__icon">{meta.icon}</span>
+                <span className="boss-chest-drop-card__icon">
+                  <img
+                    src={materialAsset(d.materialId)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; const fb = e.currentTarget.nextElementSibling; if (fb) fb.style.display = ''; }}
+                  />
+                  <span className="boss-chest-drop-card__emoji" style={{ display: 'none' }}>{meta.icon}</span>
+                </span>
                 <div className="boss-chest-drop-card__info">
                   <span className="boss-chest-drop-card__name">{meta.nameKey ? t(meta.nameKey) : meta.name}</span>
                   <span className="boss-chest-drop-card__rarity">{rarityMeta.labelKey ? t(rarityMeta.labelKey) : rarityMeta.label}</span>

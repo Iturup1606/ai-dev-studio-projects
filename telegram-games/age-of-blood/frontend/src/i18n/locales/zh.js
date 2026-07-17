@@ -471,6 +471,7 @@ export default {
     enemyLabel: '敌人：{list}',
     pickSquadStart: '选择小队并开始战斗',
     firstClearReward: '🎁 首次通关奖励：{name}',
+    chestDropChance: '🎁 {pct}% 概率：{name}',
     bossBadge: '首领',
     floorPassed: '✓ 已通关',
     floorCurrent: '▶ 当前',
