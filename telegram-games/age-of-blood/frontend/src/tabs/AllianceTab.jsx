@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
@@ -9,6 +9,9 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
+import { HEROES_CATALOG, HERO_LOCAL, heroThumbSrc } from '../data/heroesCatalog';
+
+const SiegeBattleScene = lazy(() => import('../components/BattleScene'));
 
 const SHIELD_SHAPES = ['kite', 'heater', 'round', 'wing'];
 const EMBLEM_SYMBOLS = ['🐉', '⚔️', '🛡️', '👑', '🔥', '⚡', '💀', '🦅', '🌙', '🗡️', '🐺', '☠️'];
@@ -23,7 +26,8 @@ const ROLE_CLASS = {
 
 const ALLIANCE_TAB_ICONS = {
   hq: '/images/alliance/ui/tab-hq.webp',
-  war: '/images/alliance/ui/tab-war.webp',
+  siege: '/images/alliance/ui/tab-war.webp',
+  war: '/images/alliance/ui/tech-war-horn.webp',
   boss: '/images/alliance/ui/tab-boss.webp',
   chat: '/images/alliance/ui/tab-chat.webp',
   members: '/images/alliance/ui/tab-members.webp',
@@ -653,9 +657,69 @@ function AllianceChestRow({ chest, userId, onClaim }) {
   );
 }
 
-function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList, warBoard = [], t }) {
+// Органичные территории (кривые Безье) под биомы карты — без прямых углов.
+// viewBox 0 0 100 56, preserveAspectRatio="none". Ключи = id фортов.
+const WAR_TERRITORY_PATHS = {
+  frost_spire: 'M3 9 C 4 4, 15 2, 27 3 C 39 4, 49 4, 49 12 C 49 18, 41 22, 30 22 C 18 22, 8 19, 4 15 C 3 13, 3 11, 3 9 Z',
+  ash_bastion: 'M51 12 C 51 4, 61 3, 73 3 C 85 3, 96 4, 97 9 C 97 11, 97 13, 96 15 C 92 19, 82 22, 70 22 C 59 22, 51 18, 51 12 Z',
+  violet_pagoda: 'M3 32 C 3 26, 13 25, 24 26 C 36 27, 45 28, 44 37 C 43 48, 31 53, 18 52 C 9 51, 3 44, 3 36 C 3 34, 3 33, 3 32 Z',
+  harbor_citadel: 'M55 33 C 56 27, 66 26, 76 27 C 88 28, 97 30, 97 40 C 97 50, 85 53, 72 52 C 61 51, 54 43, 55 33 Z',
+  blood_crossroads: 'M49 35 C 55 36, 59 40, 58 45 C 57 50, 53 52, 49 52 C 45 52, 41 50, 40 45 C 39 40, 43 36, 49 35 Z',
+  crimson_throne: 'M50 12 C 58 13, 63 17, 62 23 C 61 30, 56 34, 50 34 C 44 34, 39 30, 38 23 C 37 17, 42 13, 50 12 Z',
+};
+
+const FORT_TIER_LABELS = { outpost: 'Форпост', fortified: 'Укреплённый', citadel: 'Цитадель' };
+
+function fortTimeLeft(timestamp, now) {
+  if (!timestamp || timestamp <= now) return '';
+  const total = Math.ceil((timestamp - now) / 1000);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return hours > 0 ? `${hours}ч ${minutes}м` : `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function SiegeBattleOverlay({ assault, onClose }) {
+  if (!assault?.result) return null;
+  const resultInfo = (
+    <div className={`siege-battle-outcome ${assault.won ? 'is-win' : 'is-loss'}`}>
+      <span className="siege-battle-outcome__kicker">{assault.battleMeta?.territory}</span>
+      <strong>{assault.won ? `Стена потеряла ${fmt(assault.damage)} HP` : 'Защитники удержали стену'}</strong>
+      <span>
+        {assault.captured
+          ? 'Форт пал. Победитель определён по общему вкладу альянсов.'
+          : `Лимит этого штурма: ${fmt(assault.damageCap)} HP · восстановление отряда 5 минут.`}
+      </span>
+    </div>
+  );
+  return (
+    <Suspense fallback={<div className="battle-scene battle-scene--loading"><p>Подготовка штурма…</p></div>}>
+      <SiegeBattleScene
+        battleResult={assault.result}
+        battleMeta={assault.battleMeta}
+        opponentName={assault.defenderName}
+        heroesCatalog={HEROES_CATALOG}
+        heroAssets={HERO_LOCAL}
+        fmt={fmt}
+        onDone={onClose}
+        onBackToArena={onClose}
+        backLabel="Вернуться к карте"
+        extraResultInfo={resultInfo}
+      />
+    </Suspense>
+  );
+}
+
+function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpdate, onUserUpdate, guildList, warBoard = [], t }) {
   const { locale } = useI18n();
   const [forts, setForts] = useState([]);
+  const [selectedFortId, setSelectedFortId] = useState('crimson_throne');
+  const [openedFortId, setOpenedFortId] = useState(null); // null → карта; id → экран замка
+  const [defenseDraft, setDefenseDraft] = useState([]);
+  const [assaultResult, setAssaultResult] = useState(null);
+  const [battleOpen, setBattleOpen] = useState(false);
+  const [preparingFortId, setPreparingFortId] = useState(null);
+  const [now, setNow] = useState(Date.now());
   const [targetWar, setTargetWar] = useState('');
   const [raidTarget, setRaidTarget] = useState('');
   const [warTargets, setWarTargets] = useState([]);
@@ -670,7 +734,34 @@ function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList, warBo
     } catch { /* ignore */ }
   }, [userId]);
 
-  useEffect(() => { loadForts(); }, [loadForts]);
+  useEffect(() => {
+    loadForts();
+    const poll = window.setInterval(loadForts, 15000);
+    const clock = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => { window.clearInterval(poll); window.clearInterval(clock); };
+  }, [loadForts]);
+
+  const selectedFort = forts.find((fort) => fort.id === selectedFortId) || forts[0];
+  const openedFort = openedFortId ? forts.find((fort) => fort.id === openedFortId) : null;
+  const siegeSquad = (battleTeam || []).map((uid) => (heroes || []).find((hero) => hero.uid === uid)).filter(Boolean);
+  const ownedCapitals = forts.filter((fort) => fort.capital && fort.isYours).length;
+  const ownerName = useCallback((allianceId) => {
+    if (!allianceId) return 'Нейтральный';
+    if (allianceId === guild.id) return `[${guild.tag}] ${guild.name}`;
+    const owner = guildList?.find((entry) => entry.id === allianceId);
+    return owner ? `[${owner.tag}] ${owner.name}` : 'Неизвестный альянс';
+  }, [guild.id, guild.name, guild.tag, guildList]);
+  const memberName = useCallback((uid) => {
+    const m = (guild.members || []).find((mm) => mm.id === uid);
+    return m?.firstName || 'Боец';
+  }, [guild.members]);
+
+  useEffect(() => {
+    setDefenseDraft((selectedFort?.defense || []).map((slot) => slot.userId));
+    setAssaultResult(null);
+    setBattleOpen(false);
+    setPreparingFortId(null);
+  }, [selectedFortId, selectedFort?.id]);
 
   useEffect(() => {
     if (!guild.activeWar) {
@@ -687,6 +778,27 @@ function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList, warBo
     setError('');
     try {
       const data = await api('/api/alliance/forts/attack', { userId, fortId });
+      setForts(data.forts || []);
+      setAssaultResult(data);
+      setBattleOpen(Boolean(data.result));
+      onUpdate(data.alliance);
+      if (data.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      setError(normalizeAppError(e));
+    }
+    setBusy(false);
+  }
+
+  async function saveDefense() {
+    if (!selectedFort) return;
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api('/api/alliance/forts/defense', {
+        userId,
+        fortId: selectedFort.id,
+        defenderUserIds: defenseDraft.filter(Boolean),
+      });
       setForts(data.forts || []);
       onUpdate(data.alliance);
     } catch (e) {
@@ -728,68 +840,226 @@ function AllianceWarPanel({ userId, guild, canManage, onUpdate, guildList, warBo
   const opponentGuild = opponentId ? guildList?.find((g) => g.id === opponentId) : null;
   const opponentName = opponentGuild ? `[${opponentGuild.tag}] ${opponentGuild.name}` : opponentId;
 
+  const myAtt = openedFort?.myAttempts || { remaining: 5, nextAt: null };
+
   return (
     <div className="alliance-war">
-      <h4 className="section-title">{t('alliance.war.forts')}</h4>
-      <div className="alliance-forts-grid">
-        {forts.map((f) => (
-          <div key={f.id} className={`alliance-fort-card ${f.isYours ? 'alliance-fort-yours' : ''}`}>
-            <span className="alliance-fort-icon">{f.icon}</span>
-            <p className="alliance-fort-name">{f.name}</p>
-            <div className="guild-boss-hp-track" style={{ height: 6 }}>
-              <div className="guild-boss-hp-fill" style={{ width: `${f.garrisonPct}%` }} />
-            </div>
-            {f.underAttack && <p className="cds-hint">{t('alliance.war.siege')}</p>}
-            {canManage && !f.isYours && (
-              <button type="button" className="btn-tiny" disabled={busy} onClick={() => attackFort(f.id)}>{t('alliance.fortAttack')}</button>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <h4 className="section-title">⚔️ {t('alliance.tabs.war')}</h4>
-      {warBoard.length > 0 && (
-        <div className="alliance-war-board">
-          {warBoard.slice(0, 5).map((w) => (
-            <div key={w.warId} className="alliance-war-board-row">
-              <span>[{w.tag}] {w.name}</span>
-              <span>{t('alliance.war.pts', { n: fmt(w.points) })}</span>
-            </div>
-          ))}
-        </div>
+      {battleOpen && assaultResult?.result && (
+        <SiegeBattleOverlay assault={assaultResult} onClose={() => setBattleOpen(false)} />
       )}
-      {war ? (
-        <div className="alliance-war-active">
-          <p>{t('alliance.war.opponent', { name: opponentName })}</p>
-          <p>{t('alliance.war.points', { n: fmt(war.points?.[guild.id] || 0) })}</p>
-          <p className="cds-hint">{t('alliance.war.endsAt', { date: new Date(war.endsAt).toLocaleString(DATE_LOCALES[locale] || 'en-US') })}</p>
-          <select className="intro-input" value={raidTarget} onChange={(ev) => setRaidTarget(ev.target.value)}>
-            <option value="">{t('alliance.war.raidTargetPh')}</option>
-            {warTargets.map((tgt) => (
-              <option key={tgt.id} value={tgt.id}>{tgt.firstName} · ⚡{fmt(tgt.power)}</option>
-            ))}
-          </select>
-          <button type="button" className="btn btn-red btn-tiny" disabled={busy || !raidTarget} onClick={raid}>{t('alliance.raid')}</button>
-          {lastRaid && (
-            <p className="alliance-info-msg">
-              {lastRaid.won ? t('alliance.war.raidWin') : t('alliance.war.raidLose')} · +{lastRaid.warPoints} {t('alliance.war.warPointsWord')}
-            </p>
-          )}
-        </div>
-      ) : canManage ? (
-        <div className="alliance-war-declare">
-          <select className="intro-input" value={targetWar} onChange={(ev) => setTargetWar(ev.target.value)}>
-            <option value="">{t('alliance.war.pickAlliance')}</option>
-            {enemies.map((g) => (
-              <option key={g.id} value={g.id}>[{g.tag}] {g.name}</option>
-            ))}
-          </select>
-          <button type="button" className="btn btn-red btn-tiny" disabled={busy || !targetWar} onClick={declareWar}>
-            {t('alliance.declareWar')}
-          </button>
-        </div>
+
+      {!openedFort ? (
+        // ── КАРТА НА ВЕСЬ ЭКРАН ──
+        <section className="war-map-shell" aria-label="Карта войны альянсов">
+          <div className="war-map-head">
+            <div>
+              <span className="war-map-kicker">СЕЗОННАЯ ВОЙНА</span>
+              <h3>Континент Крови</h3>
+            </div>
+            <div className={`war-throne-key ${ownedCapitals >= 2 ? 'is-open' : ''}`}>
+              <span>👑 Доступ к Трону</span>
+              <strong>{ownedCapitals}/2 столицы</strong>
+            </div>
+          </div>
+
+          <div className="war-map-stage war-map-stage--full">
+            <img src="/assets/maps/alliance-war-map-v2.webp" alt="Четыре территории вокруг Багрового Трона" className="war-map-art" draggable={false} />
+            <svg className="war-map-regions" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
+              {Object.entries(WAR_TERRITORY_PATHS).map(([fortId, path]) => (
+                <path
+                  key={fortId}
+                  d={path}
+                  className={selectedFortId === fortId ? `is-selected region-${fortId}` : `region-${fortId}`}
+                  onClick={() => { setSelectedFortId(fortId); setOpenedFortId(fortId); }}
+                />
+              ))}
+            </svg>
+          </div>
+          <p className="war-map-hint">Нажми на замок, чтобы войти</p>
+        </section>
       ) : (
-        <p className="empty-text">{t('alliance.war.noWar')}</p>
+        // ── ЭКРАН ЗАМКА ──
+        <section className="war-castle-screen">
+          <button type="button" className="war-castle-back" onClick={() => setOpenedFortId(null)}>‹ Континент Крови</button>
+
+          <div className={`war-fort-sheet biome-${openedFort.id}`}>
+            <div className="war-fort-sheet__title">
+              <span className="war-fort-sheet__crest">{openedFort.icon}</span>
+              <div>
+                <p>{openedFort.territory} · {openedFort.biome}</p>
+                <h4>{openedFort.name}</h4>
+              </div>
+              <span className={`war-state-badge state-${openedFort.state}`}>
+                {openedFort.state === 'shield' ? 'ЩИТ' : openedFort.state === 'siege' ? 'ОСАДА' : 'ОТКРЫТ'}
+              </span>
+            </div>
+
+            <div className="war-fort-owner">
+              <span>Владелец</span>
+              <strong>{ownerName(openedFort.ownerAllianceId)}</strong>
+              <span>{FORT_TIER_LABELS[openedFort.tier]} · {openedFort.defenseSlots} слота</span>
+            </div>
+
+            <div className="war-fort-hp-row">
+              <div className="war-fort-hp-label">
+                <span>HP замка</span>
+                <strong>{fmt(openedFort.hp)} / {fmt(openedFort.maxHp)}</strong>
+              </div>
+              <div className="war-fort-hp-track"><i style={{ width: `${openedFort.garrisonPct}%` }} /></div>
+              <div className="war-fort-hp-meta">
+                <span>Кап удара {Math.round(openedFort.damageCapPct * 100)}%</span>
+                {openedFort.defenseBonusPct > 0 && <span>Бонус защиты +{openedFort.defenseBonusPct}%</span>}
+              </div>
+            </div>
+
+            {/* Линия защитников с их HP */}
+            <div className="war-defenders">
+              <p className="war-mini-title">
+                Защитники
+                {openedFort.activeDefenders > 0 && <span className="war-def-bonus">🛡 +{openedFort.defenseBonusPct}%</span>}
+              </p>
+              {openedFort.defense?.length ? (
+                <div className="war-defender-list">
+                  {openedFort.defense.map((slot) => {
+                    const ko = (slot.availableAt || 0) > now;
+                    const pct = slot.maxHp ? Math.max(0, Math.round((slot.hp / slot.maxHp) * 100)) : 100;
+                    return (
+                      <div key={slot.userId} className={`war-defender ${ko ? 'is-ko' : ''}`}>
+                        <span className="war-defender__name">{memberName(slot.userId)}</span>
+                        {ko ? (
+                          <span className="war-defender__ko">Выбит · {fortTimeLeft(slot.availableAt, now)}</span>
+                        ) : (
+                          <div className="war-defender__hp">
+                            <i style={{ width: `${pct}%` }} />
+                            <b>{fmt(slot.hp ?? slot.maxHp ?? 0)}</b>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="war-defenders__npc">👹 Гарнизон монстров · первый захват (PvE)</p>
+              )}
+            </div>
+
+            {openedFort.throne && (
+              <div className={`war-throne-rule ${openedFort.throneAccess?.unlocked ? 'is-open' : ''}`}>
+                <span>{openedFort.throneAccess?.unlocked ? '🔓' : '🔒'}</span>
+                <p><strong>{openedFort.throneAccess?.unlocked ? 'Путь к Трону открыт' : 'Трон недоступен'}</strong><br />Удерживайте 2 из 4 региональных столиц.</p>
+              </div>
+            )}
+
+            {openedFort.state === 'shield' && (
+              <p className="war-shield-timer">🛡 Щит спадёт через <strong>{fortTimeLeft(openedFort.shieldEndsAt, now)}</strong></p>
+            )}
+
+            {openedFort.contributions?.length > 0 && (
+              <div className="war-contribution-board">
+                <p className="war-mini-title">Вклад в осаду</p>
+                {openedFort.contributions.slice(0, 3).map((row, index) => (
+                  <div key={row.allianceId}><span>#{index + 1} {ownerName(row.allianceId)}</span><strong>{fmt(row.score)}</strong></div>
+                ))}
+              </div>
+            )}
+
+            {openedFort.isYours && openedFort.state === 'shield' && canManage && (
+              <div className="war-defense-setup">
+                <p className="war-mini-title">Расставить защиту (свой отряд у каждого)</p>
+                <div className="war-defense-slots">
+                  {Array.from({ length: openedFort.defenseSlots }, (_, index) => (
+                    <select
+                      key={index}
+                      className="intro-input"
+                      value={defenseDraft[index] || ''}
+                      onChange={(event) => {
+                        const next = [...defenseDraft];
+                        next[index] = event.target.value;
+                        setDefenseDraft(next);
+                      }}
+                    >
+                      <option value="">— пусто —</option>
+                      {(guild.members || []).map((member) => <option key={member.id} value={member.id}>{member.firstName} · ⚡{fmt(member.power)}</option>)}
+                    </select>
+                  ))}
+                </div>
+                <button type="button" className="btn-tiny" disabled={busy} onClick={saveDefense}>Сохранить строй</button>
+              </div>
+            )}
+
+            {assaultResult && (
+              <div className={`war-assault-result ${assaultResult.won ? 'is-win' : 'is-loss'}`}>
+                <strong>{assaultResult.won ? `Победа · −${fmt(assaultResult.damage)} HP замка` : 'Штурм отбит'}</strong>
+                <span>
+                  Противник: {assaultResult.defenderName}.
+                  {assaultResult.won && assaultResult.defenderKo ? ' Защитник выбит на 5 мин!' : ''}
+                  {' '}Осталось попыток: {assaultResult.attemptsLeft ?? myAtt.remaining}.
+                </span>
+              </div>
+            )}
+
+            {preparingFortId === openedFort.id && (
+              <div className="siege-preparation">
+                <div className="siege-preparation__head">
+                  <div>
+                    <span>ПОДГОТОВКА К БОЮ</span>
+                    <strong>Штурмовой отряд</strong>
+                  </div>
+                  <button type="button" onClick={() => setPreparingFortId(null)} aria-label="Закрыть подготовку">×</button>
+                </div>
+                <div className="siege-squad">
+                  {siegeSquad.map((hero) => (
+                    <div key={hero.uid} className="siege-squad__hero">
+                      <img src={heroThumbSrc(hero.templateId)} alt="" />
+                      <span>{hero.name}</span>
+                      <small>ур. {hero.level}</small>
+                    </div>
+                  ))}
+                  {siegeSquad.length === 0 && <p>Сначала соберите боевой отряд на вкладке героев.</p>}
+                </div>
+                <div className="siege-preparation__intel">
+                  <span>Противник: {openedFort.defense?.length ? 'живой защитник альянса' : 'тематический NPC-гарнизон'}</span>
+                  <span>При победе: до {Math.round(openedFort.damageCapPct * 100)}% HP замка</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-red siege-enter-battle"
+                  disabled={busy || siegeSquad.length === 0}
+                  onClick={() => { setPreparingFortId(null); attackFort(openedFort.id); }}
+                >
+                  ⚔ Войти в бой
+                </button>
+              </div>
+            )}
+
+            {!openedFort.isYours && (
+              <div className="war-attempts-row">
+                <span>Попытки осады</span>
+                <strong>{myAtt.remaining}/5</strong>
+                {myAtt.nextAt && myAtt.remaining < 5 && <small>+1 через {fortTimeLeft(myAtt.nextAt, now)}</small>}
+              </div>
+            )}
+
+            <div className="war-fort-actions">
+              <div className="war-fort-reward">
+                <span>Награда контроля</span>
+                <strong>{Object.entries(openedFort.bonus || {}).map(([key, value]) => key === 'combatPct' ? `+${value}% к бою` : `+${value} ${key}/ч`).join(' · ')}</strong>
+              </div>
+              {!openedFort.isYours && (
+                <button
+                  type="button"
+                  className="btn btn-red war-assault-btn"
+                  disabled={busy || openedFort.state === 'shield' || (openedFort.throne && !openedFort.throneAccess?.unlocked) || myAtt.remaining <= 0}
+                  onClick={() => setPreparingFortId(openedFort.id)}
+                >
+                  {myAtt.remaining <= 0
+                    ? (myAtt.nextAt ? `Нет попыток · +1 ${fortTimeLeft(myAtt.nextAt, now)}` : 'Нет попыток')
+                    : '⚔ Подготовить штурм'}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
       )}
 
       {error && <p className="sheet-error">{error}</p>}
@@ -917,7 +1187,7 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        {['hq', 'war', 'boss', 'chat', 'members'].map((id) => (
+        {['hq', 'siege', 'war', 'boss', 'chat', 'members'].map((id) => (
           <button key={id} type="button" className={`cit-btn ${tab === id ? 'cit-active' : ''}`} onClick={() => setTab(id)}>
             <AllianceIcon src={ALLIANCE_TAB_ICONS[id]} className="alliance-tab-icon" />
             {t(`alliance.tabs.${id}`)}
@@ -936,16 +1206,26 @@ function AllianceScreen({
           onUserUpdate={onUserUpdate}
         />
       )}
-      {tab === 'war' && (
+      {tab === 'siege' && (
         <AllianceWarPanel
           userId={userId}
           guild={guild}
+          heroes={heroes}
+          battleTeam={battleTeam}
           canManage={canManage}
           onUpdate={updateGuild}
+          onUserUpdate={onUserUpdate}
           guildList={guildList}
           warBoard={warBoard}
           t={t}
         />
+      )}
+      {tab === 'war' && (
+        <div className="alliance-war-soon">
+          <div className="alliance-war-soon__badge">⚔️</div>
+          <h3 className="alliance-war-soon__title">{t('alliance.warSoon.title')}</h3>
+          <p className="alliance-war-soon__text">{t('alliance.warSoon.text')}</p>
+        </div>
       )}
       {tab === 'chat' && (
         <AllianceChatPanel userId={userId} />

@@ -1238,6 +1238,8 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                   <p className="altar-guarantee__sub">{t('castle.altar.goldEpicChance')}</p>
                 </div>
 
+                <SummonOddsTable variant="gold" />
+
                 <div className="altar-summon-row">
                   <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} />
                   <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} />

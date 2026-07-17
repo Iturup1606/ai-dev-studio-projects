@@ -133,8 +133,25 @@ const BY_SLUG = {
   },
 };
 
+const SIEGE_LAYOUT = {
+  bgPos: 'center 53%',
+  bgScale: 1.08,
+  bgOrigin: 'center 66%',
+  sideBottom: '10%',
+  sideWidth: '28%',
+  alliesLeft: '9%',
+  enemiesRight: '9%',
+  sideHeight: '56%',
+  fieldTop: '5%',
+  groundH: '35%',
+  slot0: '5%',
+  slot1: '35%',
+  slot2: '65%',
+  groundWarmth: '0.16',
+};
+
 export function arenaLayoutForSlug(slug) {
-  const patch = BY_SLUG[slug] || {};
+  const patch = String(slug || '').startsWith('siege-') ? SIEGE_LAYOUT : (BY_SLUG[slug] || {});
   return { ...DEFAULT, ...patch };
 }
 

@@ -422,12 +422,19 @@ const {
   STARTER_HERO_IDS,
 } = require('./hero-migration');
 
+// Design class → combat role. The stat-only inferRole misreads STR-heavy tanks
+// (Dragonblood Warden, Blood Titan, Abyssal Leviathan) as assassins, so the class
+// field is authoritative for the clear-cut roles; attacker/universal stay
+// stat-inferred (flexible DPS). Fixes tanks not being recognised as the front line.
+const CLASS_COMBAT_ROLE = { танк: 'tank', маг: 'mage', лучник: 'archer', ассасин: 'assassin', конница: 'cavalry' };
+
 const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   id: h.heroId,
   name: h.name,
   maxStars: h.maxStars,
   tier: h.tier,
   rarity: h.rarity || 'common',
+  role: CLASS_COMBAT_ROLE[h.class] || undefined,
   element: h.backendElement,
   base: h.base,
   portrait: h.portrait,
@@ -450,6 +457,9 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
 
 const HERO_TIER_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.map((t) => [t.id, t.tier || 2]),
+);
+const HERO_ROLE_BY_ID = Object.fromEntries(
+  HERO_TEMPLATES.filter((t) => t.role).map((t) => [t.id, t.role]),
 );
 const HERO_COMBAT_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.filter((t) => t.combatProfile).map((t) => [t.id, t.combatProfile]),
@@ -1506,6 +1516,10 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
+    // Authoritative combat role from the hero's design class (falls back to the
+    // engine's stat inference for attacker/universal). Ensures STR-heavy tanks
+    // are recognised as the front line.
+    role: HERO_ROLE_BY_ID[h.templateId] || h.role || undefined,
     skills: syncHeroSkillCombatStats(h),
     stats,
     maxHp,
@@ -2775,6 +2789,15 @@ const GOLD_SUMMON_RATES = [
   { tier: 2, chance: 55 },
 ];
 
+// Tier→rarity for DISPLAY only (rolling still uses the tier pool above).
+const GOLD_TIER_RARITY = { 2: 'common', 3: 'uncommon', 4: 'rare' };
+function goldOddsDisplay() {
+  return GOLD_SUMMON_RATES.map((r) => ({
+    rarity: r.rarity || GOLD_TIER_RARITY[r.tier],
+    chance: r.chance,
+  }));
+}
+
 function rollGoldHero() {
   let roll = Math.random() * 100, acc = 0;
   for (const t of GOLD_SUMMON_RATES) {
@@ -2786,7 +2809,7 @@ function rollGoldHero() {
 
 // Single source of truth for summon odds — the client renders exactly this.
 app.get('/api/summon/odds', (_req, res) => {
-  res.json(summonOddsConfig());
+  res.json({ ...summonOddsConfig(), goldOdds: goldOddsDisplay() });
 });
 
 app.post('/api/summon', (req, res) => {

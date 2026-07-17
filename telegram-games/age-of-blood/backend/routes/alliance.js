@@ -26,6 +26,13 @@ function registerAllianceRoutes(app, deps) {
     return alliance.ensureAllianceGuild(guilds[user.guildId]);
   }
 
+  // Суммарная мощь всех членов альянса — для формулы HP замка.
+  function allianceTotalPower(allianceId) {
+    const g = guilds[allianceId];
+    if (!g) return 0;
+    return (g.members || []).reduce((s, mid) => s + (users[mid] ? heroPower(users[mid]) : 0), 0);
+  }
+
   // ── Glory & donate ──
   app.post('/api/alliance/donate-glory', (req, res) => {
     const { userId, amount } = req.body;
@@ -200,7 +207,7 @@ function registerAllianceRoutes(app, deps) {
   app.get('/api/alliance/forts/:userId', (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
-    res.json({ forts: alliance.publicFortMap(user.guildId) });
+    res.json({ forts: alliance.publicFortMap(user.guildId, user.id), serverNow: Date.now() });
   });
 
   app.post('/api/alliance/forts/attack', async (req, res) => {
@@ -208,10 +215,6 @@ function registerAllianceRoutes(app, deps) {
     const user = users[userId];
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Только офицеры и Магистр' });
-
-    const start = alliance.startFortAttack(guild, fortId, userId);
-    if (!start.ok) return res.status(400).json({ error: start.error });
 
     const teamCheck = requireServerBattleTeam(user);
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error });
@@ -219,37 +222,130 @@ function registerAllianceRoutes(app, deps) {
     const built = buildPlayerBattleTeam(user, { isPvp: false });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error });
 
-    const garrison = [{
-      name: 'Гарнизон',
-      maxHp: start.fort.garrisonHp,
-      hp: start.fort.garrisonHp,
-      stats: { str: 30, int: 20, sta: 40, agi: 15, acc: 15 },
-      role: 'tank',
-      level: 20,
-      skills: [{ slot: 1, name: 'Удар', icon: '⚔️', unlockLevel: 1, damagePct: 120, healPct: 0, cooldown: 2, level: 5 }],
-    }];
+    const start = alliance.startFortAttack(guild, fortId, userId);
+    if (!start.ok) return res.status(400).json({ error: start.error, retryAt: start.retryAt });
+
+    let garrison = null;
+    let defenderName = 'NPC-гарнизон';
+    if (start.defenderUserId && users[start.defenderUserId]) {
+      const defender = users[start.defenderUserId];
+      const defenderBuilt = buildPlayerBattleTeam(defender, { isPvp: true });
+      if (defenderBuilt.ok && defenderBuilt.team.length) {
+        garrison = defenderBuilt.team;
+        defenderName = defender.firstName || 'Защитник альянса';
+      }
+    }
+    if (!garrison) {
+      const npcSets = {
+        frost_spire: [
+          ['Ледяной волк', 'shadow_wolf', 'assassin'], ['Страж панциря', 'bone_scorpion', 'tank'], ['Тварь метели', 'void_jelly', 'mage'],
+        ],
+        ash_bastion: [
+          ['Демон разлома', 'infernal_rift_demon', 'mage'], ['Кровавый зверь', 'blood_beast', 'tank'], ['Пепельная пасть', 'cavern_maw', 'assassin'],
+        ],
+        violet_pagoda: [
+          ['Сумрачный волк', 'shadow_wolf', 'assassin'], ['Лиловый паук', 'bloodwing_spider', 'mage'], ['Страж рощи', 'mire_hydra', 'tank'],
+        ],
+        harbor_citadel: [
+          ['Приливный панцирник', 'bone_scorpion', 'tank'], ['Медуза глубин', 'void_jelly', 'mage'], ['Гидра гавани', 'mire_hydra', 'assassin'],
+        ],
+        blood_crossroads: [
+          ['Зверь тракта', 'blood_beast', 'tank'], ['Костяной дозорный', 'bone_scorpion', 'assassin'], ['Чёрный гончий', 'shadow_wolf', 'assassin'],
+        ],
+        crimson_throne: [
+          ['Архидемон Трона', 'infernal_rift_demon', 'mage'], ['Багровый колосс', 'blood_beast', 'tank'], ['Око Бездны', 'void_jelly', 'mage'],
+        ],
+      };
+      const totalNpcHp = start.fort.tier === 'citadel' ? 27000 : (start.fort.tier === 'fortified' ? 19500 : 13500);
+      const unitHp = Math.round(totalNpcHp / 3);
+      const npcLevel = start.fort.tier === 'citadel' ? 30 : (start.fort.tier === 'fortified' ? 24 : 20);
+      garrison = (npcSets[start.fort.id] || npcSets.blood_crossroads).map(([name, monsterId, role], index) => ({
+        name,
+        monsterId,
+        templateId: monsterId,
+        maxHp: Math.round(unitHp * (role === 'tank' ? 1.18 : 0.91)),
+        hp: Math.round(unitHp * (role === 'tank' ? 1.18 : 0.91)),
+        stats: {
+          str: 27 + npcLevel + (role === 'assassin' ? 8 : 0),
+          int: 20 + npcLevel + (role === 'mage' ? 10 : 0),
+          sta: 30 + npcLevel + (role === 'tank' ? 12 : 0),
+          agi: 18 + index * 3,
+          acc: 22 + npcLevel,
+        },
+        role,
+        level: npcLevel,
+        skills: [
+          { slot: 1, name: role === 'mage' ? 'Проклятие стены' : 'Удар стражи', icon: role === 'mage' ? '🔮' : '⚔️', unlockLevel: 1, damagePct: 110 + index * 5, healPct: 0, cooldown: 2, level: 5 },
+          { slot: 2, name: 'Ярость гарнизона', icon: '🔥', unlockLevel: 1, damagePct: 135, healPct: 0, cooldown: 3, level: 4 },
+        ],
+      }));
+    }
 
     const result = simulateBattle(built.team, garrison, null, {
       seed: `fort_${fortId}_${userId}_${Date.now()}`,
     });
+    const successful = result.winner === 'A';
+    const defenderNames = new Set(garrison.map((fighter) => fighter.name));
     const dmg = result.log
-      .filter((e) => e.target === 'Гарнизон')
+      .filter((e) => defenderNames.has(e.target))
       .reduce((s, e) => s + Math.max(0, e.damage), 0);
 
-    applyBattleDmg(user, built.heroUids, 0.4, { won: true });
-    alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
+    applyBattleDmg(user, built.heroUids, 0.4, { won: successful });
+    if (successful) alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
 
-    const fortResult = alliance.applyFortDamage(fortId, guild.id, userId, Math.max(500, dmg));
+    const cap = Math.round(start.fort.garrisonMaxHp * start.fort.damageCapPct);
+    const siegeDamage = successful ? Math.max(Math.round(cap * 0.55), dmg) : 0;
+    const fortResult = alliance.applyFortDamage(fortId, guild.id, userId, siegeDamage, {
+      successful,
+      defenderUserId: start.defenderUserId,
+      allianceTotalPower,
+    });
     saveDataToDisk();
 
     res.json({
-      damage: Math.max(500, dmg),
+      won: successful,
+      result,
+      battleMeta: {
+        mode: 'siege',
+        fortId: start.fort.id,
+        fortName: start.fort.name,
+        territory: start.fort.territory,
+        backgroundTheme: start.fort.battleTheme || 'siege-crossroads',
+        enemies: garrison.map((fighter) => ({
+          name: fighter.name,
+          monsterId: fighter.monsterId,
+          templateId: fighter.templateId,
+          role: fighter.role,
+          level: fighter.level,
+        })),
+      },
+      damage: fortResult.damage || 0,
+      damageCap: fortResult.damageCap || cap,
+      defenderName,
+      defenderKo: fortResult.defenderKo || false,
+      defenseBonusPct: fortResult.defenseBonusPct || 0,
+      attemptsLeft: start.attemptsLeft,
+      attemptsRegenAt: start.attemptsRegenAt,
       captured: fortResult.captured,
+      winnerAllianceId: fortResult.winnerAllianceId,
       hpLeft: fortResult.hpLeft,
-      forts: alliance.publicFortMap(guild.id),
+      forts: alliance.publicFortMap(guild.id, userId),
       alliance: alliance.publicAlliance(guild, users, heroPower),
       user: publicState(user),
     });
+  });
+
+  app.post('/api/alliance/forts/defense', (req, res) => {
+    const { userId, fortId, defenderUserIds } = req.body;
+    const user = users[userId];
+    const guild = guildOf(user);
+    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+    if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Только офицеры и Магистр' });
+    const entries = (defenderUserIds || []).map((id) => ({ userId: id, power: users[id] ? heroPower(users[id]) : 0 }));
+    const result = alliance.setFortDefense(guild, fortId, entries);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    saveDataToDisk();
+    res.json({ forts: alliance.publicFortMap(guild.id, userId), alliance: alliance.publicAlliance(guild, users, heroPower) });
   });
 
   // ── Wars ──

@@ -21,12 +21,12 @@ export function formatHeroHp(value) {
 export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit', 'int'];
 
 export const COMBAT_STAT_META = {
-  hp:   { label: 'HP',   icon: '❤️', color: '#3dcf7a', max: 4000 },
-  atk:  { label: 'ATK',  icon: '⚔️', color: '#e88855', max: 650 },
-  def:  { label: 'DEF',  icon: '🛡️', color: '#6aa8e0', max: 260 },
+  hp:   { label: 'HP',   icon: '❤️', color: '#3dcf7a', max: 16000 },
+  atk:  { label: 'ATK',  icon: '⚔️', color: '#e88855', max: 550 },
+  def:  { label: 'DEF',  icon: '🛡️', color: '#6aa8e0', max: 300 },
   spd:  { label: 'SPD',  icon: '💨', color: '#e0b040', max: 160 },
   crit: { label: 'CRIT', icon: '💥', color: '#c86bff', max: 30 },
-  int:  { label: 'INT',  icon: '🔮', color: '#7ec8ff', max: 220 },
+  int:  { label: 'INT',  icon: '🔮', color: '#7ec8ff', max: 750 },
 };
 
 /**

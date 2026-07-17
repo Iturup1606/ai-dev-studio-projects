@@ -20,7 +20,8 @@ const RANK_REWARD_TIERS = [
       { type: 'heroCard', icon: '🃏', text: 'Эксклюзивная карта героя', exclusive: true },
       { type: 'crystals', icon: '💎', amount: 5000, text: '5000 алмазов' },
       { type: 'chest', icon: '🎁', tier: 'rare', amount: 1, text: 'Редкий сундук' },
-      { type: 'frame', icon: '🖼️', id: 'beta_winner', text: 'Уникальная рамка профиля' },
+      { type: 'frame', icon: '🖼️', id: 'beta_winner_frame', text: 'Рамка «Победитель беты»' },
+      { type: 'crown', icon: '👑', id: 'beta_winner_crown', text: 'Корона «Победитель беты»' },
       { type: 'role', icon: '👑', id: 'beta_winner', text: 'Роль «Победитель беты»' },
     ],
   },
@@ -34,7 +35,7 @@ const RANK_REWARD_TIERS = [
       { type: 'heroCard', icon: '🃏', text: 'Эксклюзивная карта героя', exclusive: true },
       { type: 'crystals', icon: '💎', amount: 3000, text: '3000 алмазов' },
       { type: 'chest', icon: '🎁', tier: 'rare', amount: 1, text: 'Редкий сундук' },
-      { type: 'frame', icon: '🖼️', id: 'beta_elite', text: 'Уникальная рамка' },
+      { type: 'frame', icon: '🖼️', id: 'season_elite_frame', text: 'Элитная сезонная рамка' },
     ],
   },
   {
@@ -165,6 +166,7 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
   if (!Array.isArray(user.betaBadges)) user.betaBadges = [];
   if (!Array.isArray(user.roles)) user.roles = [];
   if (!Array.isArray(user.unlockedFrames)) user.unlockedFrames = [];
+  if (!Array.isArray(user.ownedCosmetics)) user.ownedCosmetics = [];
   if (!Array.isArray(user.pendingRewards)) user.pendingRewards = [];
 
   const granted = {
@@ -172,6 +174,7 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
     crystals: 0,
     chests: [],
     frames: [],
+    crowns: [],
     badges: [],
     roles: [],
     pending: [],
@@ -201,8 +204,18 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
       case 'frame': {
         if (r.id) {
           user.profileFrame = r.id;
+          user.equippedFrame = r.id;
           pushUnique(user.unlockedFrames, r.id);
+          pushUnique(user.ownedCosmetics, r.id);
           granted.frames.push(r.id);
+        }
+        break;
+      }
+      case 'crown': {
+        if (r.id) {
+          user.equippedCrown = r.id;
+          pushUnique(user.ownedCosmetics, r.id);
+          granted.crowns.push(r.id);
         }
         break;
       }

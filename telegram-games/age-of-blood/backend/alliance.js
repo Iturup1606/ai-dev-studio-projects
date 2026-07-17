@@ -13,7 +13,20 @@ const {
   BUILDINGS,
   TECH_TREE,
   FORTRESS_TEMPLATES,
-  FORT_ATTACK_DURATION_MS,
+  FORT_SHIELD_MS,
+  FORT_ASSAULT_COOLDOWN_MS,
+  FORT_HP_GROWTH_PER_ASSAULT,
+  FORT_HP_GROWTH_CAP,
+  THRONE_CAPITALS_REQUIRED,
+  SIEGE_ATTEMPTS_MAX,
+  SIEGE_ATTEMPT_REGEN_MS,
+  DEFENDER_KO_MS,
+  CASTLE_HP_PER_POWER,
+  DEFENDER_HP_PER_POWER,
+  DEFENDER_HP_FLOOR,
+  DEFENSE_BONUS_PER_DEFENDER,
+  DEFENSE_BONUS_CAP,
+  MAX_CASTLES_PER_ALLIANCE,
   ALLIANCE_WAR_DURATION_MS,
   HELP_CLICK_SEC,
   HELP_DAILY_MAX,
@@ -36,19 +49,77 @@ function defaultEmblem(icon = '🛡️') {
   return { shield: 'kite', symbol: icon, color: '#8b1a1a' };
 }
 
+function createFortState(template, previous = null) {
+  const sameFort = previous?.id === template.id;
+  const maxHp = sameFort ? Math.max(template.baseHp, previous.garrisonMaxHp || template.baseHp) : template.baseHp;
+  return {
+    ...template,
+    ownerAllianceId: sameFort ? (previous.ownerAllianceId || null) : null,
+    rosterMaxHp: sameFort ? (previous.rosterMaxHp || null) : null,
+    garrisonHp: sameFort ? Math.min(maxHp, Math.max(0, previous.garrisonHp ?? maxHp)) : maxHp,
+    garrisonMaxHp: maxHp,
+    shieldEndsAt: sameFort ? (previous.shieldEndsAt || null) : null,
+    siegeStartedAt: sameFort ? (previous.siegeStartedAt || null) : null,
+    assaultCount: sameFort ? (previous.assaultCount || 0) : 0,
+    contributions: sameFort ? (previous.contributions || {}) : {},
+    lastSuccessfulAllianceId: sameFort ? (previous.lastSuccessfulAllianceId || null) : null,
+    lastCapture: sameFort ? (previous.lastCapture || null) : null,
+    defense: sameFort && Array.isArray(previous.defense) ? previous.defense : [],
+    attackerCooldowns: sameFort ? (previous.attackerCooldowns || {}) : {},
+    // Siege v2: пул попыток осады по игрокам { [userId]: { count, regenAt } }
+    attackerAttempts: sameFort ? (previous.attackerAttempts || {}) : {},
+  };
+}
+
+// HP замка = базаТира + Σ(мощь членов владельца) × K. Нейтральный — база тира.
+function fortMaxHpFromPower(baseHp, ownerTotalPower = 0) {
+  return Math.round(baseHp + Math.max(0, ownerTotalPower) * CASTLE_HP_PER_POWER);
+}
+
+// Персональный HP защитника — чтобы не снять с одного боя.
+function defenderMaxHpFromPower(power = 0) {
+  return Math.max(DEFENDER_HP_FLOOR, Math.round(power * DEFENDER_HP_PER_POWER));
+}
+
+// Пул попыток осады: восполнение +1 каждые SIEGE_ATTEMPT_REGEN_MS до максимума.
+function siegeAttemptsFor(fort, userId, now = Date.now()) {
+  const rec = fort.attackerAttempts?.[userId];
+  if (!rec) return { remaining: SIEGE_ATTEMPTS_MAX, nextAt: null };
+  let count = rec.count ?? SIEGE_ATTEMPTS_MAX;
+  let regenAt = rec.regenAt || now;
+  while (count < SIEGE_ATTEMPTS_MAX && now >= regenAt) {
+    count += 1;
+    regenAt += SIEGE_ATTEMPT_REGEN_MS;
+  }
+  count = Math.min(SIEGE_ATTEMPTS_MAX, count);
+  const nextAt = count < SIEGE_ATTEMPTS_MAX ? regenAt : null;
+  return { remaining: count, nextAt };
+}
+
+// Списать одну попытку осады. Возвращает { ok, remaining, nextAt }.
+function spendSiegeAttempt(fort, userId, now = Date.now()) {
+  if (!fort.attackerAttempts) fort.attackerAttempts = {};
+  const { remaining, nextAt } = siegeAttemptsFor(fort, userId, now);
+  if (remaining <= 0) return { ok: false, nextAt };
+  const newCount = remaining - 1;
+  // Полный пул → запускаем таймер от now; иначе продолжаем текущий отсчёт.
+  const regenAt = nextAt || (now + SIEGE_ATTEMPT_REGEN_MS);
+  fort.attackerAttempts[userId] = { count: newCount, regenAt };
+  return { ok: true, remaining: newCount, nextAt: regenAt };
+}
+
+// Число активных защитников (в строю, не выбитых) и бонус защиты.
+function activeDefenderCount(fort, now = Date.now()) {
+  return (fort.defense || []).filter((s) => s.userId && (s.availableAt || 0) <= now && (s.hp == null || s.hp > 0)).length;
+}
+function defenseBonusFor(fort, now = Date.now()) {
+  return Math.min(DEFENSE_BONUS_CAP, activeDefenderCount(fort, now) * DEFENSE_BONUS_PER_DEFENDER);
+}
+
 function initAllianceWorld() {
   return {
     seasonId: currentGameSeason().seasonId,
-    forts: FORTRESS_TEMPLATES.map((f) => ({
-      id: f.id,
-      name: f.name,
-      icon: f.icon,
-      bonus: f.bonus,
-      ownerAllianceId: null,
-      garrisonHp: 50000,
-      garrisonMaxHp: 50000,
-      attack: null,
-    })),
+    forts: FORTRESS_TEMPLATES.map((f) => createFortState(f)),
     updatedAt: Date.now(),
   };
 }
@@ -60,8 +131,16 @@ function getAllianceWorld() {
 }
 
 function loadAllianceWorld(blob) {
-  if (blob?.forts?.length) allianceWorld = blob;
-  else allianceWorld = initAllianceWorld();
+  if (blob?.forts?.length) {
+    allianceWorld = {
+      ...blob,
+      forts: FORTRESS_TEMPLATES.map((template) => createFortState(
+        template,
+        blob.forts.find((fort) => fort.id === template.id),
+      )),
+      updatedAt: Date.now(),
+    };
+  } else allianceWorld = initAllianceWorld();
   ensureAllianceWorldSeason();
 }
 
@@ -418,42 +497,198 @@ function buildWarLeaderboard(guildsMap) {
   }).sort((a, b) => b.points - a.points);
 }
 
-function startFortAttack(guild, fortId, userId) {
-  const fort = allianceWorld.forts.find((f) => f.id === fortId);
-  if (!fort) return { ok: false, error: 'Крепость не найдена' };
-  if (fort.ownerAllianceId === guild.id) return { ok: false, error: 'Крепость уже ваша' };
-  if (fort.attack && fort.attack.allianceId !== guild.id) {
-    return { ok: false, error: 'Крепость уже атакуется другим альянсом' };
+function refreshFortState(fort, now = Date.now()) {
+  if (fort.shieldEndsAt && now >= fort.shieldEndsAt) {
+    // Щит спал — замок снова осаждаем. HP берём из ростера владельца (или база тира).
+    const maxHp = fort.rosterMaxHp || fort.baseHp;
+    fort.shieldEndsAt = null;
+    fort.garrisonMaxHp = maxHp;
+    fort.garrisonHp = maxHp;
+    fort.assaultCount = 0;
+    fort.contributions = {};
+    fort.lastSuccessfulAllianceId = null;
+    fort.siegeStartedAt = null;
   }
-  if (!fort.attack) {
-    fort.attack = {
-      allianceId: guild.id,
-      startedAt: Date.now(),
-      endsAt: Date.now() + FORT_ATTACK_DURATION_MS,
-      damageLog: {},
-    };
-    fort.garrisonHp = fort.garrisonMaxHp;
+  // Восстановление выбитых защитников: КД истёк → снова в строю с полным HP.
+  for (const slot of fort.defense || []) {
+    if (slot.availableAt && now >= slot.availableAt) {
+      slot.availableAt = 0;
+      if (slot.maxHp) slot.hp = slot.maxHp;
+    }
   }
-  return { ok: true, fort, attack: fort.attack };
+  for (const [uid, until] of Object.entries(fort.attackerCooldowns || {})) {
+    if (until <= now) delete fort.attackerCooldowns[uid];
+  }
+  return fort;
 }
 
-function applyFortDamage(fortId, allianceId, userId, damage) {
+function controlledCapitalCount(allianceId) {
+  if (!allianceId) return 0;
+  return allianceWorld.forts.filter((f) => f.capital && f.ownerAllianceId === allianceId).length;
+}
+
+function startFortAttack(guild, fortId, userId, now = Date.now()) {
   const fort = allianceWorld.forts.find((f) => f.id === fortId);
-  if (!fort?.attack || fort.attack.allianceId !== allianceId) return { ok: false };
-  fort.garrisonHp = Math.max(0, fort.garrisonHp - damage);
-  fort.attack.damageLog[userId] = (fort.attack.damageLog[userId] || 0) + damage;
+  if (!fort) return { ok: false, error: 'Крепость не найдена' };
+  refreshFortState(fort, now);
+  if (fort.ownerAllianceId === guild.id) return { ok: false, error: 'Крепость уже принадлежит вашему альянсу' };
+  if (fort.shieldEndsAt) return { ok: false, error: 'Форт защищён щитом', retryAt: fort.shieldEndsAt };
+  if (fort.throne && controlledCapitalCount(guild.id) < THRONE_CAPITALS_REQUIRED) {
+    return { ok: false, error: `Для штурма Трона удерживайте ${THRONE_CAPITALS_REQUIRED} из 4 столиц` };
+  }
+  const spent = spendSiegeAttempt(fort, userId, now);
+  if (!spent.ok) return { ok: false, error: 'Нет попыток осады — восполняются со временем', retryAt: spent.nextAt };
+
+  fort.siegeStartedAt = fort.siegeStartedAt || now;
+  fort.assaultCount = (fort.assaultCount || 0) + 1;
+
+  // Живой защитник в строю (с HP), иначе NPC-гарнизон (первый захват — PvE).
+  const defender = (fort.defense || []).find((slot) => slot.userId
+    && (slot.availableAt || 0) <= now && (slot.hp == null || slot.hp > 0)) || null;
+  return {
+    ok: true,
+    fort,
+    defenderUserId: defender?.userId || null,
+    npc: !defender,
+    attemptsLeft: spent.remaining,
+    attemptsRegenAt: spent.nextAt,
+  };
+}
+
+function contributionRows(fort) {
+  return Object.entries(fort.contributions || {}).map(([allianceId, row]) => ({
+    allianceId,
+    hpDamage: Math.round(row.hpDamage || 0),
+    successfulAssaults: row.successfulAssaults || 0,
+    score: Math.round((row.hpDamage || 0) + (row.successfulAssaults || 0) * 100),
+  })).sort((a, b) => b.score - a.score || (a.allianceId === fort.lastSuccessfulAllianceId ? -1 : 1));
+}
+
+// Освободить форт (снова нейтральный, база тира).
+function releaseFort(fort) {
+  fort.ownerAllianceId = null;
+  fort.rosterMaxHp = null;
+  fort.garrisonMaxHp = fort.baseHp;
+  fort.garrisonHp = fort.baseHp;
+  fort.shieldEndsAt = null;
+  fort.siegeStartedAt = null;
+  fort.assaultCount = 0;
+  fort.contributions = {};
+  fort.lastSuccessfulAllianceId = null;
+  fort.defense = [];
+  fort.attackerAttempts = {};
+  fort.attackerCooldowns = {};
+}
+
+// Лимит владения: не больше MAX_CASTLES_PER_ALLIANCE обычных замков (+ трон отдельно).
+// Освобождаем прежние замки, сохраняя только что захваченный keepFortId.
+function enforceHoldingsCap(allianceId, keepFortId) {
+  const others = allianceWorld.forts
+    .filter((f) => f.ownerAllianceId === allianceId && !f.throne && f.id !== keepFortId)
+    .sort((a, b) => (a.lastCapture?.at || 0) - (b.lastCapture?.at || 0));
+  const keepOthers = Math.max(0, MAX_CASTLES_PER_ALLIANCE - 1);
+  for (const f of others.slice(0, Math.max(0, others.length - keepOthers))) releaseFort(f);
+}
+
+function captureFortFor(fort, winnerAllianceId, ranking, powerLookup, now) {
+  const ownerPower = typeof powerLookup === 'function' ? (powerLookup(winnerAllianceId) || 0) : 0;
+  const maxHp = fortMaxHpFromPower(fort.baseHp, ownerPower);
+  fort.ownerAllianceId = winnerAllianceId;
+  fort.rosterMaxHp = maxHp;
+  fort.lastCapture = { at: now, winnerAllianceId, ranking };
+  fort.shieldEndsAt = now + FORT_SHIELD_MS;
+  fort.garrisonMaxHp = maxHp;
+  fort.garrisonHp = maxHp;
+  fort.assaultCount = 0;
+  fort.siegeStartedAt = null;
+  fort.contributions = {};
+  fort.lastSuccessfulAllianceId = null;
+  fort.defense = [];
+  fort.attackerCooldowns = {};
+  fort.attackerAttempts = {};
+  if (!fort.throne) enforceHoldingsCap(winnerAllianceId, fort.id);
+}
+
+function applyFortDamage(fortId, allianceId, userId, damage, options = {}) {
+  const fort = allianceWorld.forts.find((f) => f.id === fortId);
+  if (!fort) return { ok: false, error: 'Крепость не найдена' };
+  const now = Date.now();
+  refreshFortState(fort, now);
+  if (fort.shieldEndsAt) return { ok: false, error: 'Форт уже под щитом' };
+
+  const successful = options.successful !== false;
+  if (!successful) return { ok: true, captured: false, damage: 0, hpLeft: fort.garrisonHp, defenderKo: false };
+
+  // Бонус защиты снижает урон; затем кап за штурм.
+  const bonus = defenseBonusFor(fort, now);
+  const damageCap = Math.round(fort.garrisonMaxHp * fort.damageCapPct);
+  const raw = Math.max(1, Math.round((Number(damage) || 0) * (1 - bonus)));
+  const appliedDamage = Math.min(damageCap, raw);
+  fort.garrisonHp = Math.max(0, fort.garrisonHp - appliedDamage);
+
+  const row = fort.contributions[allianceId] || { hpDamage: 0, successfulAssaults: 0 };
+  row.hpDamage += appliedDamage;
+  row.successfulAssaults += 1;
+  fort.contributions[allianceId] = row;
+  fort.lastSuccessfulAllianceId = allianceId;
+
+  // Урон по защитнику = урон по замку. HP защитника 0 → выбит на 5 мин.
+  let defenderKo = false;
+  if (options.defenderUserId) {
+    const slot = (fort.defense || []).find((entry) => entry.userId === options.defenderUserId);
+    if (slot) {
+      if (slot.maxHp) {
+        slot.hp = Math.max(0, (slot.hp ?? slot.maxHp) - appliedDamage);
+        if (slot.hp <= 0) { slot.availableAt = now + DEFENDER_KO_MS; defenderKo = true; }
+      } else {
+        slot.availableAt = now + DEFENDER_KO_MS;
+        defenderKo = true;
+      }
+    }
+  }
+
   let captured = false;
+  let winnerAllianceId = null;
   if (fort.garrisonHp <= 0) {
-    fort.ownerAllianceId = allianceId;
-    fort.attack = null;
-    fort.garrisonHp = fort.garrisonMaxHp;
+    const ranking = contributionRows(fort);
+    winnerAllianceId = ranking[0]?.allianceId || allianceId;
+    captureFortFor(fort, winnerAllianceId, ranking, options.allianceTotalPower, now);
     captured = true;
   }
-  if (fort.attack && Date.now() > fort.attack.endsAt && fort.garrisonHp > 0) {
-    fort.attack = null;
-    fort.garrisonHp = fort.garrisonMaxHp;
-  }
-  return { ok: true, captured, hpLeft: fort.garrisonHp };
+  allianceWorld.updatedAt = now;
+  return {
+    ok: true, captured, winnerAllianceId,
+    damage: appliedDamage, hpLeft: fort.garrisonHp, damageCap,
+    defenderKo, defenseBonusPct: Math.round(bonus * 100),
+  };
+}
+
+// entries: [{ userId, power }] — каждый защитник получает HP из своей мощи.
+function setFortDefense(guild, fortId, entries) {
+  const fort = allianceWorld.forts.find((f) => f.id === fortId);
+  if (!fort) return { ok: false, error: 'Крепость не найдена' };
+  refreshFortState(fort);
+  if (fort.ownerAllianceId !== guild.id) return { ok: false, error: 'Форт не принадлежит вашему альянсу' };
+  if (!fort.shieldEndsAt) return { ok: false, error: 'Менять защиту можно только под щитом (после захвата)' };
+  const memberIds = new Set(guild.members || []);
+  const prev = new Map((fort.defense || []).map((s) => [s.userId, s]));
+  const seen = new Set();
+  fort.defense = (entries || [])
+    .map((e) => (typeof e === 'string' ? { userId: e, power: 0 } : e)) // совместимость: строковые id
+    .filter((e) => e && memberIds.has(e.userId) && !seen.has(e.userId) && seen.add(e.userId))
+    .slice(0, fort.defenseSlots)
+    .map((e) => {
+      const maxHp = defenderMaxHpFromPower(e.power || 0);
+      const existing = prev.get(e.userId);
+      return {
+        userId: e.userId,
+        maxHp,
+        hp: existing ? Math.min(maxHp, existing.hp ?? maxHp) : maxHp,
+        availableAt: existing?.availableAt || 0,
+      };
+    });
+  allianceWorld.updatedAt = Date.now();
+  return { ok: true, fort };
 }
 
 function declareWar(guild, targetGuildId, guilds) {
@@ -587,19 +822,49 @@ function publicAlliance(guild, users, heroPowerFn) {
   };
 }
 
-function publicFortMap(forUserGuildId) {
-  return allianceWorld.forts.map((f) => ({
-    id: f.id,
-    name: f.name,
-    icon: f.icon,
-    bonus: f.bonus,
-    ownerAllianceId: f.ownerAllianceId,
-    isYours: f.ownerAllianceId === forUserGuildId,
-    underAttack: !!f.attack,
-    attackEndsAt: f.attack?.endsAt || null,
-    garrisonPct: f.garrisonMaxHp ? Math.round((f.garrisonHp / f.garrisonMaxHp) * 100) : 100,
-    attackerAllianceId: f.attack?.allianceId || null,
-  }));
+function publicFortMap(forUserGuildId, userId = null) {
+  return allianceWorld.forts.map((f) => {
+    refreshFortState(f);
+    const capitalCount = controlledCapitalCount(forUserGuildId);
+    const state = f.shieldEndsAt ? 'shield' : (f.siegeStartedAt ? 'siege' : 'open');
+    return {
+      id: f.id,
+      name: f.name,
+      territory: f.territory,
+      biome: f.biome,
+      icon: f.icon,
+      tier: f.tier,
+      capital: Boolean(f.capital),
+      throne: Boolean(f.throne),
+      position: f.position,
+      bonus: f.bonus,
+      baseHp: f.baseHp,
+      hp: Math.round(f.garrisonHp),
+      maxHp: Math.round(f.garrisonMaxHp),
+      damageCapPct: f.damageCapPct,
+      defenseSlots: f.defenseSlots,
+      defense: (f.defense || []).map((slot) => ({ ...slot })),
+      ownerAllianceId: f.ownerAllianceId,
+      isYours: f.ownerAllianceId === forUserGuildId,
+      state,
+      underAttack: state === 'siege',
+      shieldEndsAt: f.shieldEndsAt || null,
+      siegeStartedAt: f.siegeStartedAt || null,
+      garrisonPct: f.garrisonMaxHp ? Math.round((f.garrisonHp / f.garrisonMaxHp) * 100) : 100,
+      assaultCount: f.assaultCount || 0,
+      hpGrowthPct: Math.max(0, Math.round((f.garrisonMaxHp / f.baseHp - 1) * 100)),
+      contributions: contributionRows(f),
+      lastCapture: f.lastCapture || null,
+      defenseBonusPct: Math.round(defenseBonusFor(f) * 100),
+      activeDefenders: activeDefenderCount(f),
+      myAttempts: userId ? siegeAttemptsFor(f, userId) : { remaining: SIEGE_ATTEMPTS_MAX, nextAt: null },
+      throneAccess: f.throne ? {
+        controlledCapitals: capitalCount,
+        requiredCapitals: THRONE_CAPITALS_REQUIRED,
+        unlocked: capitalCount >= THRONE_CAPITALS_REQUIRED,
+      } : null,
+    };
+  });
 }
 
 function validateTag(tag) {
@@ -636,6 +901,8 @@ module.exports = {
   buildWarLeaderboard,
   startFortAttack,
   applyFortDamage,
+  setFortDefense,
+  controlledCapitalCount,
   declareWar,
   addWarPoints,
   resolveWarIfEnded,

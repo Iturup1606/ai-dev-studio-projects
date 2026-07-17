@@ -43,6 +43,16 @@ const SKILL_OVERRIDES = {
   'Боевой Клич': { groundFx: 'buff', status: 'buff', duration: 2 },
   'Кровавый Удар': { groundFx: 'physical', status: null, duration: 0 },
 
+  // Reworked ex-"summon" skills — now real effects (no summon engine). Buff →
+  // allies, curse/mark → the enemy target; AoE-only ones need no status here.
+  'Crown of the Fallen': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Legion of the Crypt': { groundFx: 'buff', status: 'buff', duration: 3 },
+  'Crypt Aura': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Totem of Hunger': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Bone Chant': { groundFx: 'curse', status: 'curse', duration: 2 },
+  'Spirit Link': { groundFx: 'curse', status: 'curse', duration: 2 },
+  'Bone Servant': { groundFx: 'physical', status: 'mark', duration: 2 },
+
   // English catalog — support / utility (no offensive statuses)
   // Hybrid: burn on damage hits; sanitizeFx converts to regen on heal/support
   'Ember Blessing': { groundFx: 'fire', status: 'burn', duration: 2 },

@@ -9,23 +9,23 @@
       "class": "танк",
       "rarity": "common",
       "stats": {
-        "str": 85,
-        "int": 40,
-        "sta": 95,
-        "agi": 70,
-        "acc": 55
+        "str": 84,
+        "int": 33,
+        "sta": 126,
+        "agi": 50,
+        "acc": 51
       },
       "combatProfile": {
-        "hp": 950,
-        "atk": 85,
+        "hp": 5640,
+        "atk": 84,
         "def": 55,
         "spd": 70,
         "crit": 4,
-        "int": 40
+        "int": 33
       },
       "element": "⛰️",
       "elementLabel": "Earth",
-      "role": "Tank / Infantry",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -107,15 +107,15 @@
       "class": "лучник",
       "rarity": "common",
       "stats": {
-        "str": 120,
+        "str": 85,
         "int": 42,
-        "sta": 62,
-        "agi": 95,
-        "acc": 30
+        "sta": 59,
+        "agi": 96,
+        "acc": 67
       },
       "combatProfile": {
-        "hp": 620,
-        "atk": 120,
+        "hp": 2960,
+        "atk": 85,
         "def": 30,
         "spd": 95,
         "crit": 12,
@@ -123,7 +123,7 @@
       },
       "element": "🍃",
       "elementLabel": "Wind",
-      "role": "Attacker / Ranged",
+      "role": "Archer",
       "skills": [
         {
           "slot": 1,
@@ -196,23 +196,23 @@
       "class": "универсал",
       "rarity": "common",
       "stats": {
-        "str": 70,
-        "int": 88,
-        "sta": 76,
-        "agi": 82,
-        "acc": 40
+        "str": 90,
+        "int": 67,
+        "sta": 101,
+        "agi": 60,
+        "acc": 38
       },
       "combatProfile": {
-        "hp": 760,
-        "atk": 70,
+        "hp": 4640,
+        "atk": 90,
         "def": 40,
         "spd": 82,
         "crit": 6,
-        "int": 88
+        "int": 67
       },
       "element": "💧",
       "elementLabel": "Water",
-      "role": "Support / Healer",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
@@ -291,23 +291,23 @@
       "class": "атакер",
       "rarity": "common",
       "stats": {
-        "str": 105,
-        "int": 38,
-        "sta": 105,
-        "agi": 60,
-        "acc": 45
+        "str": 125,
+        "int": 37,
+        "sta": 102,
+        "agi": 50,
+        "acc": 40
       },
       "combatProfile": {
-        "hp": 1050,
-        "atk": 105,
+        "hp": 4680,
+        "atk": 125,
         "def": 45,
         "spd": 60,
         "crit": 10,
-        "int": 38
+        "int": 37
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Bruiser / Melee",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -374,23 +374,23 @@
       "class": "танк",
       "rarity": "common",
       "stats": {
-        "str": 90,
-        "int": 36,
-        "sta": 88,
-        "agi": 75,
-        "acc": 65
+        "str": 87,
+        "int": 32,
+        "sta": 125,
+        "agi": 53,
+        "acc": 57
       },
       "combatProfile": {
-        "hp": 880,
-        "atk": 90,
+        "hp": 5600,
+        "atk": 87,
         "def": 65,
         "spd": 75,
         "crit": 4,
-        "int": 36
+        "int": 32
       },
       "element": "⛰️",
       "elementLabel": "Earth",
-      "role": "Defender / Infantry",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -461,23 +461,23 @@
       "class": "танк",
       "rarity": "uncommon",
       "stats": {
-        "str": 110,
-        "int": 42,
-        "sta": 135,
-        "agi": 65,
+        "str": 104,
+        "int": 37,
+        "sta": 160,
+        "agi": 52,
         "acc": 58
       },
       "combatProfile": {
-        "hp": 1250,
-        "atk": 115,
+        "hp": 7000,
+        "atk": 104,
         "def": 85,
         "spd": 65,
         "crit": 4,
-        "int": 42
+        "int": 37
       },
       "element": "⛰️",
       "elementLabel": "Earth",
-      "role": "Tank / Infantry",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -557,23 +557,23 @@
       "class": "лучник",
       "rarity": "uncommon",
       "stats": {
-        "str": 148,
-        "int": 48,
-        "sta": 78,
-        "agi": 92,
-        "acc": 66
+        "str": 105,
+        "int": 50,
+        "sta": 73,
+        "agi": 108,
+        "acc": 96
       },
       "combatProfile": {
-        "hp": 780,
-        "atk": 165,
+        "hp": 3520,
+        "atk": 105,
         "def": 38,
         "spd": 88,
         "crit": 14,
-        "int": 48
+        "int": 50
       },
       "element": "🍃",
       "elementLabel": "Wind",
-      "role": "Attacker / Ranged",
+      "role": "Archer",
       "skills": [
         {
           "slot": 1,
@@ -644,23 +644,23 @@
       "class": "универсал",
       "rarity": "uncommon",
       "stats": {
-        "str": 84,
-        "int": 122,
-        "sta": 96,
-        "agi": 95,
-        "acc": 62
+        "str": 114,
+        "int": 90,
+        "sta": 129,
+        "agi": 73,
+        "acc": 53
       },
       "combatProfile": {
-        "hp": 980,
-        "atk": 95,
+        "hp": 5760,
+        "atk": 114,
         "def": 50,
         "spd": 90,
         "crit": 8,
-        "int": 122
+        "int": 90
       },
       "element": "💧",
       "elementLabel": "Water",
-      "role": "Support / Healer",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
@@ -738,23 +738,23 @@
       "class": "маг",
       "rarity": "uncommon",
       "stats": {
-        "str": 98,
-        "int": 146,
-        "sta": 84,
-        "agi": 98,
-        "acc": 64
+        "str": 66,
+        "int": 190,
+        "sta": 97,
+        "agi": 71,
+        "acc": 67
       },
       "combatProfile": {
-        "hp": 850,
-        "atk": 150,
+        "hp": 4480,
+        "atk": 66,
         "def": 42,
         "spd": 92,
         "crit": 10,
-        "int": 146
+        "int": 190
       },
       "element": "🌑",
       "elementLabel": "Shadow",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -830,23 +830,23 @@
       "class": "ассасин",
       "rarity": "uncommon",
       "stats": {
-        "str": 160,
-        "int": 42,
-        "sta": 74,
-        "agi": 118,
-        "acc": 70
+        "str": 154,
+        "int": 39,
+        "sta": 79,
+        "agi": 130,
+        "acc": 62
       },
       "combatProfile": {
-        "hp": 760,
-        "atk": 175,
+        "hp": 3760,
+        "atk": 154,
         "def": 35,
         "spd": 112,
         "crit": 16,
-        "int": 42
+        "int": 39
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Assassin / Bleed",
+      "role": "Assassin",
       "skills": [
         {
           "slot": 1,
@@ -916,23 +916,23 @@
       "class": "атакер",
       "rarity": "uncommon",
       "stats": {
-        "str": 132,
-        "int": 46,
-        "sta": 132,
-        "agi": 66,
-        "acc": 60
+        "str": 155,
+        "int": 45,
+        "sta": 127,
+        "agi": 58,
+        "acc": 51
       },
       "combatProfile": {
-        "hp": 1320,
-        "atk": 145,
+        "hp": 5680,
+        "atk": 155,
         "def": 70,
         "spd": 62,
         "crit": 12,
-        "int": 46
+        "int": 45
       },
       "element": "🔥",
       "elementLabel": "Fire",
-      "role": "Bruiser / Melee",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -1007,23 +1007,23 @@
       "class": "танк",
       "rarity": "rare",
       "stats": {
-        "str": 119,
-        "int": 56,
-        "sta": 165,
-        "agi": 65,
-        "acc": 62
+        "str": 115,
+        "int": 46,
+        "sta": 187,
+        "agi": 55,
+        "acc": 64
       },
       "combatProfile": {
-        "hp": 1450,
-        "atk": 140,
+        "hp": 8080,
+        "atk": 115,
         "def": 95,
         "spd": 65,
         "crit": 6,
-        "int": 56
+        "int": 46
       },
       "element": "❄️",
       "elementLabel": "Ice",
-      "role": "Tank / Control",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -1101,23 +1101,23 @@
       "class": "универсал",
       "rarity": "rare",
       "stats": {
-        "str": 140,
-        "int": 66,
-        "sta": 121,
-        "agi": 80,
-        "acc": 39
+        "str": 137,
+        "int": 64,
+        "sta": 138,
+        "agi": 65,
+        "acc": 42
       },
       "combatProfile": {
-        "hp": 1100,
-        "atk": 165,
+        "hp": 6120,
+        "atk": 137,
         "def": 60,
         "spd": 80,
         "crit": 14,
-        "int": 66
+        "int": 64
       },
       "element": "🔥",
       "elementLabel": "Fire",
-      "role": "Support / Attacker",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
@@ -1167,7 +1167,7 @@
           "slot": 4,
           "icon": "💥",
           "name": "Consecrated Smash",
-          "desc": "Smite dealing bonus vs undead/dark.",
+          "desc": "A consecrated smite dealing heavy holy damage.",
           "unlockLevel": 10,
           "damagePct": 240,
           "healPct": 0,
@@ -1195,23 +1195,23 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 102,
-        "int": 176,
-        "sta": 107,
-        "agi": 96,
-        "acc": 34
+        "str": 69,
+        "int": 209,
+        "sta": 110,
+        "agi": 72,
+        "acc": 55
       },
       "combatProfile": {
-        "hp": 980,
-        "atk": 185,
+        "hp": 5000,
+        "atk": 69,
         "def": 52,
         "spd": 96,
         "crit": 12,
-        "int": 176
+        "int": 209
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -1285,23 +1285,23 @@
       "class": "лучник",
       "rarity": "rare",
       "stats": {
-        "str": 200,
-        "int": 84,
-        "sta": 99,
-        "agi": 108,
-        "acc": 31
+        "str": 136,
+        "int": 72,
+        "sta": 90,
+        "agi": 129,
+        "acc": 94
       },
       "combatProfile": {
-        "hp": 900,
-        "atk": 210,
+        "hp": 4200,
+        "atk": 136,
         "def": 48,
         "spd": 108,
         "crit": 16,
-        "int": 84
+        "int": 72
       },
       "element": "🌙",
       "elementLabel": "Moon",
-      "role": "Attacker / Ranged",
+      "role": "Archer",
       "skills": [
         {
           "slot": 1,
@@ -1377,23 +1377,23 @@
       "class": "ассасин",
       "rarity": "rare",
       "stats": {
-        "str": 196,
-        "int": 92,
-        "sta": 94,
-        "agi": 118,
-        "acc": 29
+        "str": 181,
+        "int": 65,
+        "sta": 95,
+        "agi": 140,
+        "acc": 48
       },
       "combatProfile": {
-        "hp": 860,
-        "atk": 230,
+        "hp": 4400,
+        "atk": 181,
         "def": 45,
         "spd": 118,
         "crit": 18,
-        "int": 92
+        "int": 65
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Assassin / Duelist",
+      "role": "Assassin",
       "skills": [
         {
           "slot": 1,
@@ -1472,23 +1472,23 @@
       "class": "конница",
       "rarity": "rare",
       "stats": {
-        "str": 174,
-        "int": 82,
-        "sta": 149,
-        "agi": 105,
-        "acc": 49
+        "str": 183,
+        "int": 61,
+        "sta": 153,
+        "agi": 115,
+        "acc": 47
       },
       "combatProfile": {
-        "hp": 1350,
-        "atk": 205,
+        "hp": 6720,
+        "atk": 183,
         "def": 75,
         "spd": 105,
         "crit": 14,
-        "int": 82
+        "int": 61
       },
       "element": "🌑",
       "elementLabel": "Dusk",
-      "role": "Attacker / Cavalry",
+      "role": "Cavalry",
       "skills": [
         {
           "slot": 1,
@@ -1561,45 +1561,51 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 96,
-        "int": 166,
-        "sta": 112,
-        "agi": 78,
-        "acc": 36
+        "str": 65,
+        "int": 198,
+        "sta": 109,
+        "agi": 62,
+        "acc": 54
       },
       "combatProfile": {
-        "hp": 1020,
-        "atk": 175,
+        "hp": 4960,
+        "atk": 65,
         "def": 55,
         "spd": 78,
         "crit": 12,
-        "int": 166
+        "int": 198
       },
       "element": "💀",
       "elementLabel": "Death",
-      "role": "Mage / Summon",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
           "icon": "💀",
           "name": "Bone Servant",
-          "desc": "Summons a weak skeleton ally or strengthens an existing summon.",
+          "desc": "Hurls jagged bone shards, marking the target so allies deal extra damage to it.",
           "unlockLevel": 1,
           "damagePct": 165,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1
+          "cooldown": 1,
+          "behavior": {
+            "mark": true
+          }
         },
         {
           "slot": 2,
           "icon": "💀",
           "name": "Bone Chant",
-          "desc": "Summons a weak skeleton for 2 turns.",
+          "desc": "A death-dirge that curses an enemy, weakening its strikes for 2 turns.",
           "unlockLevel": 1,
           "damagePct": 140,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {
+            "curse": true
+          }
         },
         {
           "slot": 3,
@@ -1650,23 +1656,23 @@
       "class": "атакер",
       "rarity": "rare",
       "stats": {
-        "str": 183,
-        "int": 86,
-        "sta": 145,
-        "agi": 82,
-        "acc": 46
+        "str": 202,
+        "int": 69,
+        "sta": 149,
+        "agi": 73,
+        "acc": 51
       },
       "combatProfile": {
-        "hp": 1320,
-        "atk": 215,
+        "hp": 6560,
+        "atk": 202,
         "def": 70,
         "spd": 82,
         "crit": 14,
-        "int": 86
+        "int": 69
       },
       "element": "🔥",
       "elementLabel": "Fire",
-      "role": "Bruiser / Burn",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -1736,23 +1742,23 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 85,
-        "int": 147,
-        "sta": 117,
-        "agi": 92,
-        "acc": 40
+        "str": 59,
+        "int": 188,
+        "sta": 111,
+        "agi": 68,
+        "acc": 55
       },
       "combatProfile": {
-        "hp": 1050,
-        "atk": 155,
+        "hp": 5040,
+        "atk": 59,
         "def": 62,
         "spd": 92,
         "crit": 12,
-        "int": 147
+        "int": 188
       },
       "element": "❄️",
       "elementLabel": "Ice",
-      "role": "Support / Debuff",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
@@ -1786,7 +1792,7 @@
           "slot": 3,
           "icon": "🧿",
           "name": "Spirit Chill",
-          "desc": "Freezes one enemy briefly.",
+          "desc": "Chills an enemy, slowing its actions.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 0,
@@ -1832,23 +1838,23 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 143,
-        "int": 247,
-        "sta": 147,
-        "agi": 90,
-        "acc": 46
+        "str": 94,
+        "int": 281,
+        "sta": 148,
+        "agi": 78,
+        "acc": 73
       },
       "combatProfile": {
-        "hp": 1350,
-        "atk": 260,
+        "hp": 6520,
+        "atk": 94,
         "def": 70,
         "spd": 90,
         "crit": 14,
-        "int": 247
+        "int": 281
       },
       "element": "☠️",
       "elementLabel": "Plague",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -1925,23 +1931,23 @@
       "class": "конница",
       "rarity": "epic",
       "stats": {
-        "str": 264,
-        "int": 124,
-        "sta": 184,
-        "agi": 120,
-        "acc": 55
+        "str": 258,
+        "int": 89,
+        "sta": 198,
+        "agi": 144,
+        "acc": 58
       },
       "combatProfile": {
-        "hp": 1700,
-        "atk": 290,
+        "hp": 8520,
+        "atk": 258,
         "def": 85,
         "spd": 120,
         "crit": 16,
-        "int": 124
+        "int": 89
       },
       "element": "⚡",
       "elementLabel": "Storm",
-      "role": "Attacker / Cavalry",
+      "role": "Cavalry",
       "skills": [
         {
           "slot": 1,
@@ -2021,23 +2027,23 @@
       "class": "танк",
       "rarity": "epic",
       "stats": {
-        "str": 128,
-        "int": 60,
-        "sta": 277,
-        "agi": 58,
-        "acc": 101
+        "str": 140,
+        "int": 54,
+        "sta": 276,
+        "agi": 60,
+        "acc": 93
       },
       "combatProfile": {
-        "hp": 2450,
-        "atk": 150,
+        "hp": 11640,
+        "atk": 140,
         "def": 155,
         "spd": 58,
         "crit": 8,
-        "int": 60
+        "int": 54
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Tank / Protector",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -2118,23 +2124,23 @@
       "class": "ассасин",
       "rarity": "epic",
       "stats": {
-        "str": 289,
-        "int": 136,
-        "sta": 126,
-        "agi": 132,
-        "acc": 40
+        "str": 257,
+        "int": 93,
+        "sta": 128,
+        "agi": 179,
+        "acc": 66
       },
       "combatProfile": {
-        "hp": 1150,
-        "atk": 290,
+        "hp": 5720,
+        "atk": 257,
         "def": 62,
         "spd": 132,
         "crit": 20,
-        "int": 136
+        "int": 93
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Assassin / Execution",
+      "role": "Assassin",
       "skills": [
         {
           "slot": 1,
@@ -2204,34 +2210,38 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 129,
-        "int": 223,
-        "sta": 164,
-        "agi": 82,
-        "acc": 51
+        "str": 87,
+        "int": 265,
+        "sta": 152,
+        "agi": 73,
+        "acc": 73
       },
       "combatProfile": {
-        "hp": 1500,
-        "atk": 235,
+        "hp": 6680,
+        "atk": 87,
         "def": 78,
         "spd": 82,
         "crit": 14,
-        "int": 223
+        "int": 265
       },
       "element": "💀",
       "elementLabel": "Death",
-      "role": "Mage / Summon",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
           "icon": "👑",
           "name": "Crown of the Fallen",
-          "desc": "Summons a skeletal warrior and buffs all allied summons.",
+          "desc": "Crowns the fallen with dark power — strikes all enemies and rallies the team ATK.",
           "unlockLevel": 1,
           "damagePct": 185,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1
+          "cooldown": 1,
+          "behavior": {
+            "aoe": true,
+            "buffAtk": true
+          }
         },
         {
           "slot": 2,
@@ -2298,23 +2308,23 @@
       "class": "универсал",
       "rarity": "epic",
       "stats": {
-        "str": 153,
-        "int": 72,
-        "sta": 179,
-        "agi": 105,
-        "acc": 53
+        "str": 162,
+        "int": 76,
+        "sta": 186,
+        "agi": 84,
+        "acc": 55
       },
       "combatProfile": {
-        "hp": 1650,
-        "atk": 180,
+        "hp": 8040,
+        "atk": 162,
         "def": 82,
         "spd": 105,
         "crit": 12,
-        "int": 72
+        "int": 76
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Support / Healer",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
@@ -2389,23 +2399,23 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 182,
-        "int": 314,
-        "sta": 136,
-        "agi": 88,
-        "acc": 42
+        "str": 115,
+        "int": 334,
+        "sta": 153,
+        "agi": 82,
+        "acc": 78
       },
       "combatProfile": {
-        "hp": 1250,
-        "atk": 290,
+        "hp": 6720,
+        "atk": 115,
         "def": 64,
         "spd": 88,
         "crit": 14,
-        "int": 314
+        "int": 334
       },
       "element": "🔥",
       "elementLabel": "Fire",
-      "role": "Mage / Area Damage",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -2486,23 +2496,23 @@
       "class": "атакер",
       "rarity": "epic",
       "stats": {
-        "str": 251,
-        "int": 118,
-        "sta": 169,
-        "agi": 112,
-        "acc": 52
+        "str": 267,
+        "int": 92,
+        "sta": 184,
+        "agi": 97,
+        "acc": 62
       },
       "combatProfile": {
-        "hp": 1550,
-        "atk": 290,
+        "hp": 7960,
+        "atk": 267,
         "def": 80,
         "spd": 112,
         "crit": 20,
-        "int": 118
+        "int": 92
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Duelist / Lifesteal",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -2575,34 +2585,37 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 116,
-        "int": 200,
-        "sta": 191,
-        "agi": 86,
-        "acc": 60
+        "str": 81,
+        "int": 255,
+        "sta": 165,
+        "agi": 75,
+        "acc": 77
       },
       "combatProfile": {
-        "hp": 1750,
-        "atk": 210,
+        "hp": 7200,
+        "atk": 81,
         "def": 92,
         "spd": 86,
         "crit": 14,
-        "int": 200
+        "int": 255
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Support / Debuff",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
           "icon": "🗿",
           "name": "Totem of Hunger",
-          "desc": "Increases ally ATK and reduces enemy ATK for 2 turns.",
+          "desc": "Raises a totem that boosts ally ATK and saps enemy ATK for 2 turns.",
           "unlockLevel": 1,
           "damagePct": 185,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1
+          "cooldown": 1,
+          "behavior": {
+            "buffAtk": true
+          }
         },
         {
           "slot": 2,
@@ -2619,12 +2632,15 @@
           "slot": 3,
           "icon": "🌀",
           "name": "Spirit Link",
-          "desc": "Redirects a portion of damage to the totem.",
+          "desc": "Binds the enemy to hungering spirits — heavy damage and a curse that deepens its wounds.",
           "unlockLevel": 5,
           "damagePct": 213,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "curse": true
+          }
         },
         {
           "slot": 4,
@@ -2661,23 +2677,23 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 165,
-        "int": 285,
-        "sta": 139,
-        "agi": 116,
-        "acc": 43
+        "str": 107,
+        "int": 317,
+        "sta": 153,
+        "agi": 93,
+        "acc": 77
       },
       "combatProfile": {
-        "hp": 1280,
-        "atk": 290,
+        "hp": 6720,
+        "atk": 107,
         "def": 66,
         "spd": 116,
         "crit": 14,
-        "int": 285
+        "int": 317
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -2758,23 +2774,23 @@
       "class": "атакер",
       "rarity": "epic",
       "stats": {
-        "str": 242,
-        "int": 114,
-        "sta": 242,
-        "agi": 55,
-        "acc": 78
+        "str": 270,
+        "int": 92,
+        "sta": 221,
+        "agi": 73,
+        "acc": 75
       },
       "combatProfile": {
-        "hp": 2200,
-        "atk": 285,
+        "hp": 9440,
+        "atk": 270,
         "def": 120,
         "spd": 55,
         "crit": 16,
-        "int": 114
+        "int": 92
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Bruiser / Tank Breaker",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -2845,23 +2861,23 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 149,
-        "int": 257,
-        "sta": 153,
-        "agi": 108,
-        "acc": 48
+        "str": 99,
+        "int": 297,
+        "sta": 155,
+        "agi": 88,
+        "acc": 77
       },
       "combatProfile": {
-        "hp": 1400,
-        "atk": 270,
+        "hp": 6800,
+        "atk": 99,
         "def": 74,
         "spd": 108,
         "crit": 14,
-        "int": 257
+        "int": 297
       },
       "element": "❄️",
       "elementLabel": "Ice",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -2938,23 +2954,23 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 520,
-        "int": 234,
-        "sta": 173,
-        "agi": 95,
-        "acc": 56
+        "str": 471,
+        "int": 165,
+        "sta": 244,
+        "agi": 114,
+        "acc": 84
       },
       "combatProfile": {
-        "hp": 2600,
-        "atk": 520,
+        "hp": 10360,
+        "atk": 471,
         "def": 150,
         "spd": 95,
         "crit": 14,
-        "int": 234
+        "int": 165
       },
       "element": "🔥",
       "elementLabel": "Fire",
-      "role": "Attacker / Burn",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -3027,23 +3043,23 @@
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
-        "str": 390,
-        "int": 176,
-        "sta": 160,
-        "agi": 115,
-        "acc": 48
+        "str": 322,
+        "int": 148,
+        "sta": 238,
+        "agi": 110,
+        "acc": 70
       },
       "combatProfile": {
-        "hp": 2400,
-        "atk": 390,
+        "hp": 10120,
+        "atk": 322,
         "def": 135,
         "spd": 115,
         "crit": 12,
-        "int": 176
+        "int": 148
       },
       "element": "🌙",
       "elementLabel": "Light",
-      "role": "Support / Attacker",
+      "role": "Support",
       "skills": [
         {
           "slot": 1,
@@ -3118,23 +3134,23 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 250,
-        "int": 455,
-        "sta": 153,
-        "agi": 112,
-        "acc": 52
+        "str": 157,
+        "int": 463,
+        "sta": 193,
+        "agi": 107,
+        "acc": 102
       },
       "combatProfile": {
-        "hp": 2300,
-        "atk": 455,
+        "hp": 8320,
+        "atk": 157,
         "def": 120,
         "spd": 112,
         "crit": 13,
-        "int": 455
+        "int": 463
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -3217,23 +3233,23 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 340,
-        "int": 135,
-        "sta": 227,
-        "agi": 70,
-        "acc": 40
+        "str": 260,
+        "int": 96,
+        "sta": 299,
+        "agi": 76,
+        "acc": 81
       },
       "combatProfile": {
-        "hp": 3400,
-        "atk": 340,
+        "hp": 12560,
+        "atk": 260,
         "def": 230,
         "spd": 70,
         "crit": 6,
-        "int": 135
+        "int": 96
       },
       "element": "🐉",
       "elementLabel": "Dragon",
-      "role": "Tank / Protector",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -3313,56 +3329,66 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 231,
-        "int": 420,
-        "sta": 170,
-        "agi": 82,
-        "acc": 40
+        "str": 145,
+        "int": 428,
+        "sta": 191,
+        "agi": 89,
+        "acc": 91
       },
       "combatProfile": {
-        "hp": 2550,
-        "atk": 420,
+        "hp": 8240,
+        "atk": 145,
         "def": 145,
         "spd": 82,
         "crit": 10,
-        "int": 420
+        "int": 428
       },
       "element": "💀",
       "elementLabel": "Death",
-      "role": "Mage / Summon",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
           "icon": "💀",
           "name": "Legion of the Crypt",
-          "desc": "Summons undead warriors and buffs all allied summons. Excellent in long fights; slow start before summons appear.",
+          "desc": "The crypt legion rises — strikes all enemies and steadily empowers the team ATK for 3 turns; stronger the longer the fight lasts.",
           "unlockLevel": 1,
           "damagePct": 118,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "aoe": true,
+            "buffAtk": true
+          }
         },
         {
           "slot": 2,
           "icon": "💀",
           "name": "Bone Levy",
-          "desc": "Summons two skeletal warriors.",
+          "desc": "Raises a wall of bone spears, striking all enemies.",
           "unlockLevel": 1,
           "damagePct": 178,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {
+            "aoe": true
+          }
         },
         {
           "slot": 3,
           "icon": "☠️",
           "name": "Crypt Aura",
-          "desc": "Buffs all summons' ATK and HP.",
+          "desc": "A necrotic aura saps the enemy and hardens the team ATK for 2 turns.",
           "unlockLevel": 5,
           "damagePct": 152,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "buffAtk": true
+          }
         },
         {
           "slot": 4,
@@ -3399,23 +3425,23 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 540,
-        "int": 243,
-        "sta": 157,
-        "agi": 108,
-        "acc": 64
+        "str": 488,
+        "int": 171,
+        "sta": 242,
+        "agi": 122,
+        "acc": 90
       },
       "combatProfile": {
-        "hp": 2350,
-        "atk": 540,
+        "hp": 10280,
+        "atk": 488,
         "def": 130,
         "spd": 108,
         "crit": 16,
-        "int": 243
+        "int": 171
       },
       "element": "✨",
       "elementLabel": "Holy",
-      "role": "Attacker / Execution",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -3489,23 +3515,23 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 560,
-        "int": 252,
-        "sta": 140,
-        "agi": 135,
-        "acc": 88
+        "str": 459,
+        "int": 165,
+        "sta": 179,
+        "agi": 255,
+        "acc": 117
       },
       "combatProfile": {
-        "hp": 2100,
-        "atk": 560,
+        "hp": 7760,
+        "atk": 459,
         "def": 105,
         "spd": 135,
         "crit": 22,
-        "int": 252
+        "int": 165
       },
       "element": "🔥",
       "elementLabel": "Hellfire",
-      "role": "Assassin / Duelist",
+      "role": "Assassin",
       "skills": [
         {
           "slot": 1,
@@ -3572,23 +3598,23 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 430,
-        "int": 194,
-        "sta": 253,
-        "agi": 55,
-        "acc": 40
+        "str": 322,
+        "int": 130,
+        "sta": 349,
+        "agi": 78,
+        "acc": 93
       },
       "combatProfile": {
-        "hp": 3800,
-        "atk": 430,
+        "hp": 14560,
+        "atk": 322,
         "def": 210,
         "spd": 55,
         "crit": 8,
-        "int": 194
+        "int": 130
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Bruiser / Tank Breaker",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
@@ -3661,23 +3687,23 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 470,
-        "int": 212,
-        "sta": 167,
-        "agi": 125,
-        "acc": 72
+        "str": 396,
+        "int": 141,
+        "sta": 179,
+        "agi": 229,
+        "acc": 101
       },
       "combatProfile": {
-        "hp": 2500,
-        "atk": 470,
+        "hp": 7760,
+        "atk": 396,
         "def": 135,
         "spd": 125,
         "crit": 18,
-        "int": 212
+        "int": 141
       },
       "element": "🔴",
       "elementLabel": "Blood",
-      "role": "Duelist / Lifesteal",
+      "role": "Assassin",
       "skills": [
         {
           "slot": 1,
@@ -3758,23 +3784,23 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 242,
-        "int": 440,
-        "sta": 150,
-        "agi": 118,
-        "acc": 48
+        "str": 153,
+        "int": 450,
+        "sta": 188,
+        "agi": 108,
+        "acc": 98
       },
       "combatProfile": {
-        "hp": 2250,
-        "atk": 440,
+        "hp": 8120,
+        "atk": 153,
         "def": 125,
         "spd": 118,
         "crit": 12,
-        "int": 440
+        "int": 450
       },
       "element": "❄️",
       "elementLabel": "Ice",
-      "role": "Mage / Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -3851,23 +3877,23 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 226,
-        "int": 410,
-        "sta": 147,
-        "agi": 128,
-        "acc": 44
+        "str": 144,
+        "int": 426,
+        "sta": 182,
+        "agi": 110,
+        "acc": 93
       },
       "combatProfile": {
-        "hp": 2200,
-        "atk": 410,
+        "hp": 7880,
+        "atk": 144,
         "def": 120,
         "spd": 128,
         "crit": 11,
-        "int": 410
+        "int": 426
       },
       "element": "⏳",
       "elementLabel": "Time",
-      "role": "Mage / Tempo Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -3940,23 +3966,23 @@
       "class": "лучник",
       "rarity": "legendary",
       "stats": {
-        "str": 590,
-        "int": 266,
-        "sta": 143,
-        "agi": 102,
-        "acc": 80
+        "str": 369,
+        "int": 198,
+        "sta": 168,
+        "agi": 228,
+        "acc": 218
       },
       "combatProfile": {
-        "hp": 2150,
-        "atk": 540,
+        "hp": 7320,
+        "atk": 369,
         "def": 110,
         "spd": 102,
         "crit": 20,
-        "int": 266
+        "int": 198
       },
       "element": "🐉",
       "elementLabel": "Ash",
-      "role": "Ranged / Boss Killer",
+      "role": "Archer",
       "skills": [
         {
           "slot": 1,
@@ -4029,23 +4055,23 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 475,
-        "int": 214,
-        "sta": 145,
-        "agi": 132,
-        "acc": 84
+        "str": 399,
+        "int": 143,
+        "sta": 169,
+        "agi": 233,
+        "acc": 107
       },
       "combatProfile": {
-        "hp": 2180,
-        "atk": 475,
+        "hp": 7360,
+        "atk": 399,
         "def": 115,
         "spd": 132,
         "crit": 21,
-        "int": 214
+        "int": 143
       },
       "element": "🌑",
       "elementLabel": "Shadow",
-      "role": "Control / Assassin",
+      "role": "Assassin",
       "skills": [
         {
           "slot": 1,
@@ -4124,23 +4150,23 @@
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
-        "str": 390,
-        "int": 176,
-        "sta": 190,
-        "agi": 90,
-        "acc": 40
+        "str": 322,
+        "int": 147,
+        "sta": 251,
+        "agi": 99,
+        "acc": 67
       },
       "combatProfile": {
-        "hp": 2850,
-        "atk": 390,
+        "hp": 10640,
+        "atk": 322,
         "def": 170,
         "spd": 90,
         "crit": 10,
-        "int": 176
+        "int": 147
       },
       "element": "🩸",
       "elementLabel": "Ironblood",
-      "role": "Warrior / Team Buffer",
+      "role": "Bruiser",
       "skills": [
         {
           "slot": 1,
@@ -4211,23 +4237,23 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 500,
-        "int": 225,
-        "sta": 207,
-        "agi": 86,
-        "acc": 56
+        "str": 461,
+        "int": 160,
+        "sta": 259,
+        "agi": 110,
+        "acc": 84
       },
       "combatProfile": {
-        "hp": 3100,
-        "atk": 500,
+        "hp": 10960,
+        "atk": 461,
         "def": 160,
         "spd": 86,
         "crit": 14,
-        "int": 225
+        "int": 160
       },
       "element": "🐺",
       "elementLabel": "Beast",
-      "role": "Frontline Attacker / Rage",
+      "role": "Attacker",
       "skills": [
         {
           "slot": 1,
@@ -4305,23 +4331,23 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 374,
-        "int": 700,
-        "sta": 257,
-        "agi": 140,
-        "acc": 56
+        "str": 235,
+        "int": 701,
+        "sta": 300,
+        "agi": 147,
+        "acc": 143
       },
       "combatProfile": {
-        "hp": 3600,
-        "atk": 700,
+        "hp": 12600,
+        "atk": 235,
         "def": 220,
         "spd": 140,
         "crit": 14,
-        "int": 680
+        "int": 701
       },
       "element": "⏳",
       "elementLabel": "Void Time",
-      "role": "Mage / Time Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -4410,23 +4436,23 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 396,
-        "int": 720,
-        "sta": 243,
-        "agi": 132,
-        "acc": 72
+        "str": 247,
+        "int": 719,
+        "sta": 298,
+        "agi": 145,
+        "acc": 153
       },
       "combatProfile": {
-        "hp": 3400,
-        "atk": 720,
+        "hp": 12520,
+        "atk": 247,
         "def": 200,
         "spd": 132,
         "crit": 18,
-        "int": 720
+        "int": 719
       },
       "element": "🩸",
       "elementLabel": "Primordial Blood",
-      "role": "Mage / Lifesteal Control",
+      "role": "Mage",
       "skills": [
         {
           "slot": 1,
@@ -4511,29 +4537,29 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 620,
-        "int": 252,
-        "sta": 329,
-        "agi": 92,
-        "acc": 50
+        "str": 456,
+        "int": 172,
+        "sta": 473,
+        "agi": 115,
+        "acc": 126
       },
       "combatProfile": {
-        "hp": 4600,
-        "atk": 620,
+        "hp": 19520,
+        "atk": 456,
         "def": 290,
         "spd": 92,
         "crit": 8,
-        "int": 252
+        "int": 172
       },
       "element": "🌊",
       "elementLabel": "Abyss",
-      "role": "Tank / Control Summoner",
+      "role": "Tank",
       "skills": [
         {
           "slot": 1,
           "icon": "👑",
           "name": "Crown of the Deep Void",
-          "desc": "Summons an abyssal shade, shields himself, and reduces enemy ATK.",
+          "desc": "Raises an abyssal ward — shields the caster and dulls enemy strikes.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 35,
@@ -4562,7 +4588,7 @@
           "slot": 3,
           "icon": "🦑",
           "name": "Leviathan Tide",
-          "desc": "AoE abyssal damage; summoned shades gain ATK.",
+          "desc": "Unleashes an abyssal tide, striking all enemies.",
           "unlockLevel": 5,
           "damagePct": 300,
           "healPct": 0,

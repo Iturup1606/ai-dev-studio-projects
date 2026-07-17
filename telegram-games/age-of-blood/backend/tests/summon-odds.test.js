@@ -12,8 +12,10 @@ describe('summon odds', () => {
   it('match the agreed table exactly', () => {
     const table = Object.fromEntries(SUMMON_ODDS.map((o) => [o.rarity, o.chance]));
     assert.deepEqual(table, {
-      mythic: 0.4, legendary: 1.4, epic: 1.2, rare: 15, uncommon: 27, common: 55,
+      mythic: 0.4, legendary: 2.6, epic: 10, rare: 15, uncommon: 27, common: 45,
     });
+    // sanity: rarer tiers must have lower odds (epic > legendary > mythic)
+    assert.ok(table.epic > table.legendary && table.legendary > table.mythic);
   });
 
   it('every rarity is a known one, ordered best-first', () => {

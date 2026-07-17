@@ -430,6 +430,7 @@ html, body, #root {
   font-weight: 700;
   color: var(--hp-green);
   text-shadow: 0 0 8px rgba(95, 214, 138, 0.4);
+  white-space: nowrap;
 }
 
 .resource-item {
@@ -6877,10 +6878,38 @@ html, body, #root {
 .alliance-color-btn { width: 28px; height: 28px; border-radius: 50%; }
 .alliance-create-cost { font-size: 11px; opacity: 0.85; }
 .alliance-info-msg { color: #6fcf97; font-size: 12px; margin: 8px 0; }
-.alliance-tabs { margin-bottom: 12px; }
-.alliance-tabs .cit-btn { display:flex; align-items:center; justify-content:center; gap:4px; }
+.alliance-tabs { margin-bottom: 12px; gap: 4px; }
+.alliance-tabs .cit-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; min-width: 0; padding: 7px 2px 6px;
+  font-size: 10px; line-height: 1.1; white-space: nowrap;
+}
 .alliance-ui-icon { display:inline-block; width:28px; height:28px; object-fit:cover; border-radius:6px; vertical-align:middle; }
-.alliance-tab-icon { width:24px; height:24px; }
+.alliance-tab-icon { width:22px; height:22px; }
+.alliance-war-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 40px 22px;
+  margin-top: 8px;
+  border: 1px solid rgba(224, 177, 93, 0.18);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 0%, rgba(120, 40, 44, 0.22), transparent 60%), rgba(14, 12, 18, 0.6);
+}
+.alliance-war-soon__badge {
+  width: 62px; height: 62px;
+  display: grid; place-items: center;
+  font-size: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(224, 177, 93, 0.3);
+  background: rgba(0, 0, 0, 0.35);
+  filter: grayscale(0.15);
+  opacity: 0.9;
+}
+.alliance-war-soon__title { margin: 4px 0 0; color: #e9cf9a; font: 700 16px/1.2 'Cinzel', serif; }
+.alliance-war-soon__text { margin: 0; max-width: 300px; color: #a99d93; font-size: 12px; line-height: 1.5; }
 .alliance-hq-art {
   min-height: 100px; margin: 10px 0 14px; border-radius: 12px;
   background: linear-gradient(180deg, rgba(60,30,20,0.6) 0%, rgba(20,15,25,0.8) 100%);
@@ -6936,6 +6965,254 @@ html, body, #root {
 .alliance-fort-icon { font-size: 22px; }
 .alliance-fort-name { margin: 4px 0; font-size: 10px; font-weight: 600; }
 .alliance-war-active, .alliance-war-declare { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Alliance war continent ── */
+.war-map-shell {
+  margin: 0 -2px 18px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 171, 77, .28);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #160e11 0%, #0c090d 100%);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .42), inset 0 1px rgba(255, 224, 150, .07);
+}
+.war-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px 11px;
+  background: linear-gradient(90deg, rgba(72, 19, 25, .55), rgba(29, 20, 31, .82));
+}
+.war-map-head h3 {
+  margin: 1px 0 0;
+  color: #f2dfb2;
+  font: 700 17px/1.1 'Cinzel', serif;
+  letter-spacing: .02em;
+}
+.war-map-kicker { color: #bd7d68; font-size: 8px; font-weight: 800; letter-spacing: .18em; }
+.war-throne-key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 6px 9px;
+  border: 1px solid rgba(130, 100, 130, .28);
+  border-radius: 9px;
+  color: #9c8e9e;
+  background: rgba(7, 5, 9, .55);
+  font-size: 8px;
+}
+.war-throne-key strong { margin-top: 2px; color: #c9b5cb; font-size: 10px; }
+.war-throne-key.is-open { border-color: rgba(225, 176, 70, .55); box-shadow: 0 0 14px rgba(221, 147, 38, .12); }
+.war-throne-key.is-open strong { color: #f4c968; }
+
+.war-map-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  isolation: isolate;
+  background: #06080b;
+  touch-action: manipulation;
+}
+.war-map-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: inset 0 0 28px 12px rgba(2, 3, 6, .8);
+  background: linear-gradient(180deg, rgba(3, 4, 7, .14), transparent 40%, rgba(3, 3, 5, .18));
+}
+.war-map-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; user-select: none; }
+.war-map-regions { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+.war-map-regions path {
+  cursor: pointer;
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: .55;
+  vector-effect: non-scaling-stroke;
+  transition: fill .2s ease, stroke .2s ease, filter .2s ease;
+}
+.war-map-regions path.is-selected { fill: rgba(255, 204, 93, .06); stroke: rgba(255, 210, 110, .82); filter: drop-shadow(0 0 3px #e5a634); }
+.war-map-regions .region-frost_spire.is-selected { fill: rgba(173, 225, 255, .1); stroke: #b9e9ff; }
+.war-map-regions .region-ash_bastion.is-selected { fill: rgba(255, 89, 48, .1); stroke: #ff754d; }
+.war-map-regions .region-violet_pagoda.is-selected { fill: rgba(178, 80, 255, .1); stroke: #bd7eff; }
+.war-map-regions .region-harbor_citadel.is-selected { fill: rgba(91, 185, 204, .09); stroke: #7ed5df; }
+.war-map-regions .region-crimson_throne.is-selected { fill: rgba(180, 90, 255, .12); stroke: #c68bff; }
+.war-map-regions .region-blood_crossroads.is-selected { fill: rgba(230, 180, 90, .1); stroke: #ecc46a; }
+.war-map-regions path:hover { fill: rgba(255, 255, 255, .05); stroke: rgba(255, 240, 200, .35); }
+
+/* ── Siege v2: карта на весь экран, экран замка, защитники, попытки ── */
+.war-map-stage--full { min-height: 240px; }
+.war-map-hint {
+  margin: 10px 0 2px; text-align: center; color: #b79890; font-size: 11px; letter-spacing: .02em;
+}
+.war-castle-screen { display: flex; flex-direction: column; gap: 10px; }
+.war-castle-back {
+  align-self: flex-start; padding: 7px 14px 7px 10px; border-radius: 9px;
+  border: 1px solid rgba(224, 177, 93, .28); background: rgba(20, 15, 22, .7);
+  color: #e9cf9a; font: 700 12px 'Cinzel', serif; cursor: pointer;
+}
+.war-castle-back:active { transform: scale(.98); }
+.war-defenders { margin-top: 10px; padding: 9px; border: 1px solid rgba(255,255,255,.07); border-radius: 8px; background: rgba(0,0,0,.2); }
+.war-def-bonus { margin-left: 8px; color: #82d39a; font-size: 8px; font-weight: 900; }
+.war-defender-list { display: flex; flex-direction: column; gap: 5px; }
+.war-defender { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; }
+.war-defender__name { overflow: hidden; color: #d8c7ad; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.war-defender__hp { position: relative; height: 12px; border: 1px solid rgba(255,255,255,.09); border-radius: 6px; background: #09080a; overflow: hidden; }
+.war-defender__hp i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3aa563, #7ad69a); transition: width .3s ease; }
+.war-defender__hp b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+.war-defender.is-ko { opacity: .6; }
+.war-defender__ko { color: #ef8977; font-size: 9px; font-weight: 800; }
+.war-defenders__npc { margin: 4px 0 0; color: #b79890; font-size: 10px; }
+.war-attempts-row { display: flex; align-items: center; gap: 8px; margin-top: 11px; padding: 7px 10px; border: 1px solid rgba(224,177,93,.2); border-radius: 8px; background: rgba(0,0,0,.2); }
+.war-attempts-row span { color: #9d9089; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+.war-attempts-row strong { color: #f0d8b4; font: 700 14px 'Cinzel', serif; }
+.war-attempts-row small { margin-left: auto; color: #b79890; font-size: 9px; }
+
+.war-fort-marker {
+  --marker-color: #d7b463;
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--marker-color) 75%, white 10%);
+  border-radius: 50% 50% 50% 8px;
+  rotate: -45deg;
+  background: radial-gradient(circle at 35% 30%, #3c3035, #100d12 68%);
+  color: white;
+  box-shadow: 0 2px 8px #000, 0 0 8px color-mix(in srgb, var(--marker-color) 45%, transparent);
+  cursor: pointer;
+  transition: scale .18s ease, filter .18s ease;
+}
+.war-fort-marker:hover, .war-fort-marker:focus-visible, .war-fort-marker.is-selected { scale: 1.18; filter: brightness(1.25); outline: none; }
+.war-fort-marker.state-siege { --marker-color: #ef4b38; animation: war-marker-danger 1.15s ease-in-out infinite; }
+.war-fort-marker.state-shield { --marker-color: #66bce9; }
+.war-fort-marker.is-yours { --marker-color: #72d69a; }
+.war-fort-marker.is-throne { width: 34px; height: 34px; --marker-color: #c47ae2; }
+.war-fort-marker__icon { rotate: 45deg; font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
+.war-fort-marker.is-throne .war-fort-marker__icon { font-size: 16px; }
+.war-fort-marker__pulse { position: absolute; inset: -5px; border: 1px solid var(--marker-color); border-radius: inherit; opacity: 0; }
+.war-fort-marker.is-selected .war-fort-marker__pulse { animation: war-marker-pulse 1.5s ease-out infinite; }
+.war-fort-marker__label {
+  position: absolute;
+  left: 50%;
+  top: 32px;
+  rotate: 45deg;
+  transform-origin: 0 0;
+  transform: translateX(-50%);
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(4, 4, 7, .78);
+  color: #eee1cb;
+  font-size: 6px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.war-map-legend {
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  z-index: 5;
+  display: flex;
+  gap: 7px;
+  padding: 4px 6px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 6px;
+  background: rgba(3, 4, 7, .78);
+  color: #c7bdaf;
+  font-size: 6px;
+  backdrop-filter: blur(5px);
+}
+.war-map-legend span { display: flex; align-items: center; gap: 3px; }
+.legend-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #d7b463; }
+.legend-dot.siege { background: #ef4b38; box-shadow: 0 0 5px #ef4b38; }
+.legend-dot.shield { background: #66bce9; box-shadow: 0 0 5px #66bce9; }
+
+.war-fort-sheet { position: relative; padding: 14px; border-top: 1px solid rgba(218, 174, 81, .24); background: radial-gradient(circle at 80% 0, rgba(97, 35, 66, .18), transparent 45%), #110d11; }
+.war-fort-sheet::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #c29a52; box-shadow: 0 0 10px #c29a52; opacity: .7; }
+.war-fort-sheet.biome-frost_spire::before { background: #a9e1ff; }
+.war-fort-sheet.biome-ash_bastion::before { background: #ff6241; }
+.war-fort-sheet.biome-violet_pagoda::before { background: #a867dc; }
+.war-fort-sheet.biome-harbor_citadel::before { background: #62c5d2; }
+.war-fort-sheet__title { display: flex; align-items: center; gap: 9px; }
+.war-fort-sheet__crest { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(224, 184, 98, .35); border-radius: 10px; background: linear-gradient(145deg, rgba(100, 65, 55, .45), rgba(20, 15, 22, .8)); font-size: 19px; }
+.war-fort-sheet__title > div { flex: 1; min-width: 0; }
+.war-fort-sheet__title p { margin: 0 0 2px; color: #998d8b; font-size: 8px; text-transform: uppercase; letter-spacing: .04em; }
+.war-fort-sheet__title h4 { margin: 0; color: #f2dfb8; font: 700 15px/1.15 'Cinzel', serif; }
+.war-state-badge { padding: 4px 6px; border: 1px solid #9f854f; border-radius: 5px; color: #e2c77e; background: rgba(116, 81, 24, .18); font-size: 7px; font-weight: 900; letter-spacing: .08em; }
+.war-state-badge.state-siege { color: #ff8e79; border-color: #b74335; background: rgba(153, 35, 27, .2); }
+.war-state-badge.state-shield { color: #9ddfff; border-color: #4389ad; background: rgba(38, 105, 141, .2); }
+.war-fort-owner { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin: 12px 0 9px; padding: 7px 9px; border: 1px solid rgba(255,255,255,.07); border-radius: 8px; background: rgba(0,0,0,.2); font-size: 8px; color: #887e7d; }
+.war-fort-owner strong { color: #d8c8ad; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.war-fort-hp-label, .war-fort-hp-meta { display: flex; justify-content: space-between; align-items: center; color: #9b8d8c; font-size: 8px; }
+.war-fort-hp-label strong { color: #ead9c0; font-size: 10px; }
+.war-fort-hp-track { height: 9px; margin: 4px 0; overflow: hidden; border: 1px solid rgba(255,255,255,.09); border-radius: 5px; background: #09080a; box-shadow: inset 0 1px 3px #000; }
+.war-fort-hp-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7f161e, #d7483f 75%, #f38858); box-shadow: 0 0 8px rgba(225, 61, 48, .4); transition: width .35s ease; }
+.war-throne-rule { display: flex; align-items: center; gap: 9px; margin-top: 10px; padding: 9px; border: 1px solid rgba(134, 95, 143, .25); border-radius: 8px; background: rgba(49, 23, 55, .22); }
+.war-throne-rule > span { font-size: 19px; filter: grayscale(.45); }
+.war-throne-rule p { margin: 0; color: #9d8ca2; font-size: 8px; line-height: 1.45; }
+.war-throne-rule strong { color: #c9b2d0; font-size: 10px; }
+.war-throne-rule.is-open { border-color: rgba(218, 173, 69, .4); background: rgba(95, 64, 18, .18); }
+.war-throne-rule.is-open strong { color: #eac96d; }
+.war-shield-timer { margin: 10px 0 0; padding: 7px 9px; border-radius: 7px; color: #9fdaf5; background: rgba(38, 111, 148, .14); font-size: 9px; }
+.war-contribution-board, .war-defense-setup { margin-top: 10px; padding: 9px; border: 1px solid rgba(255,255,255,.07); border-radius: 8px; background: rgba(0,0,0,.2); }
+.war-mini-title { margin: 0 0 6px; color: #c3a45f; font-size: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+.war-contribution-board > div { display: flex; justify-content: space-between; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.05); color: #a99d93; font-size: 8px; }
+.war-contribution-board strong { color: #e7cf94; }
+.war-defense-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 7px; }
+.war-defense-slots .intro-input { width: 100%; min-width: 0; padding: 6px; font-size: 8px; }
+.war-assault-result { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; padding: 8px 9px; border: 1px solid rgba(181, 65, 51, .35); border-radius: 8px; color: #be8e89; background: rgba(115, 30, 27, .14); font-size: 8px; }
+.war-assault-result strong { color: #f28d78; font-size: 10px; }
+.war-assault-result.is-win { border-color: rgba(77, 163, 101, .38); color: #93b69d; background: rgba(35, 103, 52, .14); }
+.war-assault-result.is-win strong { color: #79d491; }
+.siege-preparation {
+  margin-top: 11px;
+  padding: 10px;
+  border: 1px solid rgba(196, 67, 48, .42);
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 0, rgba(133, 34, 31, .18), transparent 55%), rgba(4, 4, 7, .66);
+  box-shadow: inset 0 1px rgba(255, 208, 145, .06), 0 8px 22px rgba(0, 0, 0, .28);
+}
+.siege-preparation__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.siege-preparation__head > div { display: flex; flex-direction: column; }
+.siege-preparation__head span { color: #aa6d61; font-size: 7px; font-weight: 900; letter-spacing: .12em; }
+.siege-preparation__head strong { margin-top: 2px; color: #f0d8b4; font: 700 12px 'Cinzel', serif; }
+.siege-preparation__head button { width: 24px; height: 24px; padding: 0; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; background: rgba(0,0,0,.3); color: #b7aaa3; cursor: pointer; }
+.siege-squad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.siege-squad__hero { min-width: 0; padding: 5px; border: 1px solid rgba(224, 177, 93, .15); border-radius: 8px; background: rgba(20, 15, 18, .8); text-align: center; }
+.siege-squad__hero img { width: 42px; height: 42px; display: block; margin: 0 auto 4px; border: 1px solid rgba(222, 180, 96, .3); border-radius: 7px; object-fit: cover; object-position: top; }
+.siege-squad__hero span { display: block; overflow: hidden; color: #d8c7ad; font-size: 8px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.siege-squad__hero small { color: #8e817d; font-size: 7px; }
+.siege-squad > p { grid-column: 1 / -1; margin: 5px; color: #b79890; font-size: 9px; text-align: center; }
+.siege-preparation__intel { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; padding: 7px; border-radius: 6px; background: rgba(255,255,255,.035); color: #9d9089; font-size: 8px; }
+.siege-enter-battle { width: 100%; min-height: 38px; font-size: 10px; }
+.siege-battle-outcome { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 7px auto 0; max-width: 330px; color: #b39a95; text-align: center; }
+.siege-battle-outcome__kicker { color: #b56e62; font-size: 8px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.siege-battle-outcome strong { color: #ef8977; font: 700 13px 'Cinzel', serif; }
+.siege-battle-outcome > span:last-child { font-size: 9px; line-height: 1.4; }
+.siege-battle-outcome.is-win strong { color: #82d39a; }
+.war-fort-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 11px; }
+.war-fort-actions .war-fort-reward { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.war-fort-reward { flex: 1; display: flex; flex-direction: column; color: #827778; font-size: 8px; }
+.war-fort-reward strong { margin-top: 2px; color: #cfb46d; font-size: 9px; }
+.war-assault-btn { min-width: 126px; min-height: 38px; padding: 8px 12px; font-size: 10px; box-shadow: 0 0 16px rgba(174, 38, 30, .2); }
+.war-assault-btn:disabled { box-shadow: none; }
+@keyframes war-marker-danger { 50% { box-shadow: 0 2px 8px #000, 0 0 15px rgba(239, 75, 56, .9); } }
+@keyframes war-marker-pulse { 0% { scale: .85; opacity: .8; } 100% { scale: 1.55; opacity: 0; } }
+@media (max-width: 380px) {
+  .war-fort-marker__label { display: none; }
+  .war-fort-marker.is-selected .war-fort-marker__label, .war-fort-marker.is-throne .war-fort-marker__label { display: block; }
+  .war-fort-owner { grid-template-columns: auto 1fr; }
+  .war-fort-owner span:last-child { grid-column: 2; }
+  .war-fort-actions { align-items: stretch; flex-direction: column; }
+  .war-assault-btn { width: 100%; }
+}
 .alliance-member-avatar {
   width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: rgba(80,60,40,0.5); font-size: 12px; font-weight: 700; flex-shrink: 0;
@@ -7209,8 +7486,8 @@ html, body, #root {
 
 .profile-rok-avatar-frame {
   position: relative;
-  width: 118px;
-  height: 118px;
+  width: 130px;
+  height: 130px;
   background: url('/images/ui/profile-avatar-frame.webp') center / contain no-repeat;
   display: flex;
   align-items: center;
@@ -7281,8 +7558,8 @@ html, body, #root {
 }
 
 .profile-rok-avatar-inner {
-  width: 80px;
-  height: 80px;
+  width: 90px;
+  height: 90px;
   border-radius: 50%;
   overflow: hidden;
   background:
@@ -8464,14 +8741,16 @@ html, body, #root {
 
 .hub-profile-card__avatar {
   flex-shrink: 0;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border: 2px solid #c9a227;
+  border-radius: 50%;
   background: #1a1008;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 0 8px rgba(0, 0, 0, 0.55);
 }
 
 .hub-profile-card__avatar img {
@@ -10522,11 +10801,11 @@ html, body, #root {
 .pvp-opponent-card__hero-name { font-size: 9px; text-align: center; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pvp-opponent-card__hero-lvl { font-size: 9px; color: #c4a882; }
 .profile-rok-avatar-img { width: 100%; height: 100%; display: block; background: #120c07; }
-.profile-rok-avatar-img--portrait {
-  object-fit: contain;
-  object-position: center bottom;
-  transform: scale(1.12);
-  transform-origin: center bottom;
+.profile-rok-avatar-inner .profile-rok-avatar-img--portrait {
+  object-fit: cover;
+  object-position: center top;
+  transform: scale(1.08);
+  transform-origin: center top;
 }
 .profile-language-picker {
   margin: 14px 0 16px;

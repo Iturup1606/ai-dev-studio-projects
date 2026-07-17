@@ -110,9 +110,42 @@ export function isMobileDevice() {
 }
 
 /**
- * On a mobile browser Phantom is not injected. The reliable flow is to open the
- * game inside Phantom's in-app browser via a universal link — there the injected
- * provider works and the normal SOL/USDC payment path runs unchanged.
+ * True when the page is already running inside Phantom's in-app browser.
+ * There the Solana provider is injected and the normal payment path works — we
+ * must NEVER deep-link out again (that is what bounced installed users to the
+ * phantom.app download page).
+ */
+export function isInPhantomBrowser() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Phantom/i.test(ua)) return true;
+  // Phantom's mobile in-app browser injects the provider even before the UA hint.
+  return isMobileDevice() && !!(typeof window !== 'undefined' && window.phantom?.solana?.isPhantom);
+}
+
+/** Where the game was launched from — used to pick the right open method. */
+export function getWalletLaunchContext() {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  const ios = /iphone|ipad|ipod/i.test(ua);
+  const android = /android/i.test(ua);
+  return {
+    inPhantom: isInPhantomBrowser(),
+    telegram: isTelegramWebView(),
+    ios,
+    android,
+    mobile: isMobileDevice(),
+    chrome: /crios|chrome/i.test(ua) && !/edg|edgios/i.test(ua),
+    safari: ios && /safari/i.test(ua) && !/crios|fxios/i.test(ua),
+    hasProvider: hasInjectedWallet(),
+  };
+}
+
+/**
+ * Official Phantom universal link that opens a dApp inside Phantom's in-app
+ * browser AT THE SAME ROUTE the user is on. Installed → opens the app; not
+ * installed → Phantom's own page (install) as the built-in fallback. We never
+ * hand-build a bare website URL as the primary target.
+ * Docs: https://docs.phantom.app/phantom-deeplinks/other-methods/browse
  * @param {string} url  the game URL to open (defaults to current location)
  */
 export function phantomBrowseDeeplink(url) {
@@ -121,27 +154,52 @@ export function phantomBrowseDeeplink(url) {
   return `https://phantom.app/ul/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(ref)}`;
 }
 
-/** Open the game inside Phantom's in-app browser (mobile). Returns false if blocked. */
-export function openInPhantom(url) {
-  const deeplink = phantomBrowseDeeplink(url);
-  // Prefer breaking out of a Telegram WebView first if present.
-  if (isTelegramWebView()) return openInExternalBrowser(deeplink);
+/**
+ * Hand a universal link to the OS from inside a user gesture. A synchronous
+ * anchor click is far more reliable on iOS than location.assign(): a bare JS
+ * navigation to a universal link often falls through to the web page (the
+ * download screen) instead of launching the installed app.
+ */
+function navigateViaAnchor(url) {
   try {
-    window.location.assign(deeplink);
+    if (typeof document === 'undefined') throw new Error('no document');
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     return true;
   } catch {
-    return false;
+    try { window.location.assign(url); return true; } catch { return false; }
   }
 }
 
 /**
+ * Open the game inside Phantom's in-app browser (mobile).
+ * @returns {'already_in_phantom'|'opened'|'blocked'}
+ */
+export function openInPhantom(url) {
+  // Already inside Phantom — the injected provider works here; do NOT redirect
+  // again and never surface the phantom.app site to an installed user.
+  if (isInPhantomBrowser()) return 'already_in_phantom';
+  const deeplink = phantomBrowseDeeplink(url);
+  // Telegram WebView blocks universal links — break out to the system browser,
+  // which then hands the universal link to the installed Phantom app.
+  if (isTelegramWebView()) return openInExternalBrowser(deeplink) ? 'opened' : 'blocked';
+  return navigateViaAnchor(deeplink) ? 'opened' : 'blocked';
+}
+
+/**
  * Decide how mobile purchase should proceed:
- *  - 'injected'         a wallet is already available (Phantom in-app / extension)
- *  - 'open_in_phantom'  mobile browser without provider → offer Phantom deeplink
- *  - 'open_in_browser'  Telegram WebView blocking wallets → offer external browser
+ *  - 'injected'         wallet already available (Phantom in-app / extension) — pay directly
+ *  - 'open_in_phantom'  mobile browser without provider → open the Phantom app
+ *  - 'open_in_browser'  Telegram WebView blocking wallets → break out to the system browser
  */
 export function mobilePaymentStrategy() {
-  if (hasInjectedWallet()) return 'injected';
+  // In-Phantom OR any injected provider → pay in place, never deep-link out.
+  if (isInPhantomBrowser() || hasInjectedWallet()) return 'injected';
   if (isTelegramWebView()) return 'open_in_browser';
   if (isMobileDevice()) return 'open_in_phantom';
   return 'injected';
