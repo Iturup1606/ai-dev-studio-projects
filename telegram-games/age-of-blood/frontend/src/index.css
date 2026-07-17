@@ -9486,17 +9486,33 @@ html, body, #root {
 .castle-hub__mail-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; color: #fff; background: #b72c3b; box-shadow: 0 0 8px #b72c3b; font-size: 10px; font-weight: 800; line-height: 18px; }
 
 /* ── 1.3.4 Mail → social hub (news / world chat / DM / friends / search) ── */
-.sheet--social { max-width: 640px; display: flex; flex-direction: column; max-height: 88vh; }
-.mm-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+.sheet-overlay--full { align-items: stretch; }
+.sheet--social {
+  width: 100%;
+  max-width: 520px;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  margin: 0 auto;
+  border-radius: 0;
+  border: none;
+  overflow: hidden;
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+.mm-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; flex: 0 0 auto; }
 .mm-title { font-family: 'Cinzel', serif; color: var(--gold-bright); margin: 0; font-size: 16px; }
-.mm-close { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border-gold); background: #20170d; color: #d8c9af; font-size: 14px; }
-.mm-tabs { display: flex; gap: 4px; margin-bottom: 10px; background: #1a130b; border: 1px solid var(--border-gold); border-radius: 10px; padding: 4px; }
-.mm-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: 0; border-radius: 7px; background: transparent; color: #a99a82; }
-.mm-tab__icon { font-size: 16px; line-height: 1; }
+.mm-close { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-gold); background: #20170d; color: #d8c9af; font-size: 15px; }
+.mm-tabs { display: flex; gap: 4px; background: #1a130b; border: 1px solid var(--border-gold); border-radius: 12px; padding: 5px; }
+.mm-tabs--bottom { flex: 0 0 auto; margin-top: 10px; }
+.mm-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border: 0; border-radius: 9px; background: transparent; color: #a99a82; }
+.mm-tab__icon { font-size: 18px; line-height: 1; }
 .mm-tab__label { font-size: 9px; font-weight: 700; }
 .mm-tab--active { background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim)); color: #211506; }
-.mm-body { flex: 1; min-height: 340px; display: flex; flex-direction: column; overflow: hidden; }
-.mm-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 64vh; }
+.mm-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.mm-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
 .mm-empty { margin: 24px 0; color: var(--text-dim); text-align: center; font-size: 12px; }
 .mm-section { display: flex; flex-direction: column; gap: 6px; }
 .mm-section__title { margin: 4px 0 2px; font-size: 10px; font-weight: 800; letter-spacing: .04em; color: var(--gold); text-transform: uppercase; }
@@ -9523,8 +9539,8 @@ html, body, #root {
 .mm-input:focus { outline: none; border-color: var(--gold-bright); }
 
 /* chat (world + DM) */
-.mm-chat { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
-.mm-stream { flex: 1; min-height: 240px; max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+.mm-chat { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 8px; }
+.mm-stream { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
 .mm-msg { display: flex; gap: 7px; align-items: flex-end; max-width: 85%; }
 .mm-msg--mine { align-self: flex-end; flex-direction: row-reverse; }
 .mm-msg__bubble { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 12px; background: #241a10; border: 1px solid var(--border-gold); }

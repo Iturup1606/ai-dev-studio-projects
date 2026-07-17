@@ -580,14 +580,20 @@ function MailModal({ userId, onClose, onUserUpdate }) {
   }, []);
 
   return (
-    <div className="sheet-overlay" onClick={onClose}>
+    <div className="sheet-overlay sheet-overlay--full" onClick={onClose}>
       <div className="sheet sheet--mail sheet--social" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
         <div className="mm-head">
           <h3 className="mm-title">📬 {t('hub.mail')}</h3>
           <button type="button" className="mm-close" onClick={onClose} aria-label={t('common.close')}>✕</button>
         </div>
-        <div className="mm-tabs">
+        <div className="mm-body">
+          {tab === 'news' && <MailNewsPanel userId={userId} onUserUpdate={onUserUpdate} />}
+          {tab === 'world' && <WorldChatPanel userId={userId} />}
+          {tab === 'dm' && <DmPanel userId={userId} initialOther={dmTarget} onCloseThread={() => setDmTarget(null)} />}
+          {tab === 'friends' && <FriendsPanel userId={userId} onOpenDm={openDm} />}
+          {tab === 'search' && <PlayerSearchPanel userId={userId} onOpenDm={openDm} />}
+        </div>
+        <div className="mm-tabs mm-tabs--bottom">
           {MAIL_TABS.map((tb) => (
             <button
               key={tb.key}
@@ -599,13 +605,6 @@ function MailModal({ userId, onClose, onUserUpdate }) {
               <span className="mm-tab__label">{t(`social.tabs.${tb.key}`)}</span>
             </button>
           ))}
-        </div>
-        <div className="mm-body">
-          {tab === 'news' && <MailNewsPanel userId={userId} onUserUpdate={onUserUpdate} />}
-          {tab === 'world' && <WorldChatPanel userId={userId} />}
-          {tab === 'dm' && <DmPanel userId={userId} initialOther={dmTarget} onCloseThread={() => setDmTarget(null)} />}
-          {tab === 'friends' && <FriendsPanel userId={userId} onOpenDm={openDm} />}
-          {tab === 'search' && <PlayerSearchPanel userId={userId} onOpenDm={openDm} />}
         </div>
       </div>
     </div>
