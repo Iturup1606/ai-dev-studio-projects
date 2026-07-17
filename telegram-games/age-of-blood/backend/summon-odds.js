@@ -1,20 +1,20 @@
 /**
  * Summon odds — the single source of truth for both the displayed table and the
- * actual rolls. Rates are per RARITY (not per tier): the old tier roll fused
- * epic+legendary into one 2.6% bucket, which is why the UI could only show
- * "legendary/epic 2.6%". Splitting the bucket into 1.4 legendary + 1.2 epic is a
- * <0.05pp rounding of the pool-implied split, so the balance is unchanged.
+ * actual rolls. Rates are per RARITY, worst→best getting rarer.
+ *
+ * Owner-set drop rates (crystal/card altar): mythic 0.4, legendary 2.6, epic 10,
+ * then rare/uncommon/common fill the rest. Fixes the earlier bug where legendary
+ * (1.4) was more common than epic (1.2).
  *
  * INVARIANT: chances sum to exactly 100. Enforced by tests/summon-odds.test.js.
- * Do not edit these numbers without sign-off.
  */
 const SUMMON_ODDS = [
   { rarity: 'mythic', chance: 0.4 },
-  { rarity: 'legendary', chance: 1.4 },
-  { rarity: 'epic', chance: 1.2 },
+  { rarity: 'legendary', chance: 2.6 },
+  { rarity: 'epic', chance: 10 },
   { rarity: 'rare', chance: 15 },
   { rarity: 'uncommon', chance: 27 },
-  { rarity: 'common', chance: 55 },
+  { rarity: 'common', chance: 45 },
 ];
 
 /** Worst→best. Lets forceMin floors compare and the client order the table. */

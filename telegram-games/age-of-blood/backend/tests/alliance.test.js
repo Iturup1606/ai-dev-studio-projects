@@ -87,24 +87,247 @@ describe('alliance help', () => {
   });
 });
 
+function resetOpenFort(overrides = {}) {
+  alliance.loadAllianceWorld(null);
+  const fort = alliance.getAllianceWorld().forts.find((f) => !f.throne && !f.capital) || alliance.getAllianceWorld().forts.find((f) => !f.throne);
+  Object.assign(fort, {
+    ownerAllianceId: null,
+    shieldEndsAt: null,
+    assaultCount: 0,
+    contributions: {},
+    lastSuccessfulAllianceId: null,
+    defense: [],
+    attackerCooldowns: {},
+    baseHp: 1000,
+    garrisonHp: 1000,
+    garrisonMaxHp: 1000,
+    damageCapPct: 1,
+    ...overrides,
+  });
+  return fort;
+}
+
 describe('alliance forts', () => {
-  it('captures fort when garrison hp reaches zero', () => {
-    const guild = alliance.ensureAllianceGuild(mockGuild());
+  it('ships exactly 6 dominion forts with 4 capitals and 1 throne', () => {
+    alliance.loadAllianceWorld(null);
     const world = alliance.getAllianceWorld();
-    const fort = world.forts.find((f) => !f.attack) || world.forts[0];
-    fort.ownerAllianceId = null;
-    fort.attack = null;
-    fort.garrisonHp = 1000;
-    fort.garrisonMaxHp = 1000;
+    assert.equal(world.forts.length, 6);
+    assert.equal(world.forts.filter((f) => f.capital).length, 4);
+    assert.equal(world.forts.filter((f) => f.throne).length, 1);
+    assert.ok(world.forts.some((f) => f.tier === 'outpost'));
+    assert.ok(world.forts.some((f) => f.tier === 'citadel'));
+  });
+
+  it('captures fort, restores HP and starts a 12h shield', () => {
+    const fort = resetOpenFort();
+    const guild = alliance.ensureAllianceGuild(mockGuild());
     const start = alliance.startFortAttack(guild, fort.id, 'u1');
     assert.equal(start.ok, true, start.error || 'start failed');
     const result = alliance.applyFortDamage(fort.id, guild.id, 'u1', 2000);
     assert.equal(result.ok, true);
     assert.equal(result.captured, true);
     assert.equal(fort.ownerAllianceId, guild.id);
+    assert.ok(fort.shieldEndsAt > Date.now());
+    assert.equal(fort.garrisonHp, fort.baseHp);
+  });
+
+  it('blocks assaults while the post-capture shield is active', () => {
+    const fort = resetOpenFort({
+      ownerAllianceId: 'owner',
+      shieldEndsAt: Date.now() + 60_000,
+    });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const blocked = alliance.startFortAttack(guild, fort.id, 'u1');
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.error, /щит/i);
+  });
+
+  it('limits each attacker to a pool of siege attempts that regenerate', () => {
+    const fort = resetOpenFort();
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const t0 = Date.now();
+    // Пул из 5 попыток — подряд.
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal(alliance.startFortAttack(guild, fort.id, 'u1', t0 + i).ok, true, `attempt ${i}`);
+    }
+    // 6-я — попытки кончились.
+    const out = alliance.startFortAttack(guild, fort.id, 'u1', t0 + 6);
+    assert.equal(out.ok, false);
+    assert.match(out.error, /попыток/i);
+    // Через окно восполнения (12 мин) снова доступна одна попытка.
+    const ready = alliance.startFortAttack(guild, fort.id, 'u1', t0 + 12 * 60_000 + 1);
+    assert.equal(ready.ok, true, ready.error);
+  });
+
+  it('caps assault damage so one hit cannot delete a fort', () => {
+    const fort = resetOpenFort({
+      baseHp: 100_000,
+      garrisonHp: 100_000,
+      garrisonMaxHp: 100_000,
+      damageCapPct: 0.07,
+    });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    alliance.startFortAttack(guild, fort.id, 'u1', Date.now());
+    const hit = alliance.applyFortDamage(fort.id, guild.id, 'u1', 999_999);
+    assert.equal(hit.captured, false);
+    assert.ok(hit.damage <= Math.round(fort.garrisonMaxHp * fort.damageCapPct));
+    assert.ok(fort.garrisonHp > 0);
+  });
+
+  it('ignores failed assaults for fort HP and contribution', () => {
+    const fort = resetOpenFort({ garrisonHp: 800 });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    alliance.startFortAttack(guild, fort.id, 'u1');
+    const hpAfterStart = fort.garrisonHp;
+    const fail = alliance.applyFortDamage(fort.id, guild.id, 'u1', 500, { successful: false });
+    assert.equal(fail.damage, 0);
+    assert.equal(fort.garrisonHp, hpAfterStart);
+    assert.deepEqual(fort.contributions, {});
+  });
+
+  it('allows a contested siege and awards the fort by contribution score', () => {
+    const fort = resetOpenFort();
+    const g1 = alliance.ensureAllianceGuild({ ...mockGuild('u1'), id: 'g1' });
+    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
+    assert.equal(alliance.startFortAttack(g1, fort.id, 'u1').ok, true);
+    alliance.applyFortDamage(fort.id, g1.id, 'u1', 700);
+    assert.equal(alliance.startFortAttack(g2, fort.id, 'u2').ok, true);
+    const result = alliance.applyFortDamage(fort.id, g2.id, 'u2', 400);
+    assert.equal(result.captured, true);
+    assert.equal(result.winnerAllianceId, g1.id);
+    assert.equal(fort.ownerAllianceId, g1.id);
+  });
+
+  it('breaks equal contribution ties with the last successful assault', () => {
+    const fort = resetOpenFort({
+      baseHp: 200,
+      garrisonHp: 200,
+      garrisonMaxHp: 200,
+      damageCapPct: 1,
+    });
+    const g1 = alliance.ensureAllianceGuild({ ...mockGuild('u1'), id: 'g1' });
+    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
+    // Direct damage path — equal scores, last hit decides.
+    alliance.applyFortDamage(fort.id, g1.id, 'u1', 100);
+    const result = alliance.applyFortDamage(fort.id, g2.id, 'u2', 100);
+    assert.equal(result.captured, true);
+    assert.equal(result.winnerAllianceId, g2.id);
+  });
+
+  it('locks the Crimson Throne until two regional capitals are controlled', () => {
+    alliance.loadAllianceWorld(null);
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const world = alliance.getAllianceWorld();
+    const throne = world.forts.find((f) => f.throne);
+    const locked = alliance.startFortAttack(guild, throne.id, 'u1');
+    assert.equal(locked.ok, false);
+    world.forts.filter((f) => f.capital).slice(0, 2).forEach((fort) => { fort.ownerAllianceId = guild.id; });
+    const unlocked = alliance.startFortAttack(guild, throne.id, 'u1');
+    assert.equal(unlocked.ok, true, unlocked.error);
+  });
+
+  it('lets the owner set defense slots only while the shield is up', () => {
+    alliance.loadAllianceWorld(null);
+    const guild = alliance.ensureAllianceGuild({
+      ...mockGuild('u1'),
+      members: ['u1', 'u2', 'u3'],
+    });
+    const fort = alliance.getAllianceWorld().forts.find((f) => f.capital);
+    fort.ownerAllianceId = guild.id;
+    fort.shieldEndsAt = null;
+    const denied = alliance.setFortDefense(guild, fort.id, ['u1', 'u2']);
+    assert.equal(denied.ok, false);
+    fort.shieldEndsAt = Date.now() + 60_000;
+    const ok = alliance.setFortDefense(guild, fort.id, ['u1', 'u2', 'u3', 'outsider']);
+    assert.equal(ok.ok, true);
+    assert.equal(fort.defense.length, 3);
+    assert.ok(fort.defense.every((slot) => ['u1', 'u2', 'u3'].includes(slot.userId)));
+  });
+
+  it('sets castle HP from the owner roster power on capture', () => {
+    const fort = resetOpenFort({ baseHp: 1000, garrisonHp: 1000, garrisonMaxHp: 1000, damageCapPct: 1 });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    alliance.startFortAttack(guild, fort.id, 'u1');
+    const res = alliance.applyFortDamage(fort.id, guild.id, 'u1', 999_999, { allianceTotalPower: () => 5000 });
+    assert.equal(res.captured, true);
+    assert.equal(fort.garrisonMaxHp, 1000 + 5000 * 8); // база + Σмощь × 8
+    assert.equal(fort.rosterMaxHp, 41000);
+  });
+
+  it('releases the previous castle when a second is captured (1 castle + throne cap)', () => {
+    alliance.loadAllianceWorld(null);
+    const world = alliance.getAllianceWorld();
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const capitals = world.forts.filter((f) => f.capital && !f.throne);
+    const a = capitals[0];
+    const b = capitals[1];
+    a.ownerAllianceId = guild.id;
+    a.lastCapture = { at: Date.now() - 10_000 };
+    Object.assign(b, {
+      ownerAllianceId: null, shieldEndsAt: null, baseHp: 100, garrisonHp: 100, garrisonMaxHp: 100,
+      damageCapPct: 1, contributions: {}, defense: [], attackerAttempts: {},
+    });
+    alliance.startFortAttack(guild, b.id, 'u1');
+    const res = alliance.applyFortDamage(b.id, guild.id, 'u1', 999_999, { allianceTotalPower: () => 0 });
+    assert.equal(res.captured, true);
+    assert.equal(b.ownerAllianceId, guild.id);
+    assert.equal(a.ownerAllianceId, null); // прежний замок освобождён
+  });
+
+  it('subtracts assault damage from the defender HP and knocks them out at zero', () => {
+    const fort = resetOpenFort({
+      baseHp: 100_000, garrisonHp: 100_000, garrisonMaxHp: 100_000, damageCapPct: 1,
+      defense: [{ userId: 'd1', maxHp: 5000, hp: 5000, availableAt: 0 }],
+    });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    alliance.startFortAttack(guild, fort.id, 'u1');
+    const hit1 = alliance.applyFortDamage(fort.id, guild.id, 'u1', 3000, { defenderUserId: 'd1' });
+    assert.equal(fort.defense[0].hp, 5000 - hit1.damage);
+    assert.equal(hit1.defenderKo, false);
+    const hit2 = alliance.applyFortDamage(fort.id, guild.id, 'u1', 6000, { defenderUserId: 'd1' });
+    assert.equal(fort.defense[0].hp, 0);
+    assert.equal(hit2.defenderKo, true);
+    assert.ok(fort.defense[0].availableAt > Date.now());
+  });
+
+  it('puts a beaten defender on a 5 minute recovery timer', () => {
+    const fort = resetOpenFort({
+      defense: [{ userId: 'def1', availableAt: 0 }],
+      garrisonHp: 500,
+    });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const start = alliance.startFortAttack(guild, fort.id, 'u1');
+    assert.equal(start.defenderUserId, 'def1');
+    alliance.applyFortDamage(fort.id, guild.id, 'u1', 100, { successful: true, defenderUserId: 'def1' });
+    assert.ok(fort.defense[0].availableAt > Date.now());
+    const next = alliance.startFortAttack(guild, fort.id, 'u2', Date.now());
+    assert.equal(next.ok, true);
+    assert.equal(next.defenderUserId, null);
+    assert.equal(next.npc, true);
+  });
+
+  it('reopens the fort after the shield expires', () => {
+    const fort = resetOpenFort({
+      ownerAllianceId: 'old',
+      shieldEndsAt: Date.now() - 1,
+      assaultCount: 4,
+      contributions: { g9: { hpDamage: 10, successfulAssaults: 1 } },
+      garrisonHp: 10,
+      garrisonMaxHp: 2000,
+    });
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const open = alliance.startFortAttack(guild, fort.id, 'u1');
+    assert.equal(open.ok, true, open.error);
+    assert.equal(fort.shieldEndsAt, null);
+    assert.deepEqual(fort.contributions, {});
+    // Shield wipe restores base HP, then this assault grows max HP again.
+    assert.equal(fort.assaultCount, 1);
+    assert.equal(fort.garrisonHp, fort.garrisonMaxHp);
+    assert.ok(fort.garrisonMaxHp >= fort.baseHp);
   });
 
   it('ticks fort income into treasury', () => {
+    alliance.loadAllianceWorld(null);
     const guild = alliance.ensureAllianceGuild(mockGuild());
     const world = alliance.getAllianceWorld();
     world.forts[0].ownerAllianceId = guild.id;

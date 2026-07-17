@@ -301,6 +301,12 @@
 .battle-arena--theme-pvp-castle {
   background: linear-gradient(180deg, #3d2818 0%, #1a1008 45%, #281a10 100%);
 }
+.battle-arena--theme-siege-frost { background: #101b28; }
+.battle-arena--theme-siege-ash { background: #28100b; }
+.battle-arena--theme-siege-grove { background: #140d22; }
+.battle-arena--theme-siege-harbor { background: #0c1b22; }
+.battle-arena--theme-siege-crossroads { background: #28140f; }
+.battle-arena--theme-siege-throne { background: #190b14; }
 
 .battle-arena picture,
 .battle-arena__bg-wrap {
@@ -363,6 +369,10 @@
 .battle-scene__backdrop--theme-pvp-castle .battle-arena__bg {
   filter: brightness(0.96) saturate(1.02) contrast(1.04);
 }
+.battle-arena[class*="battle-arena--theme-siege-"] .battle-arena__bg,
+.battle-scene__backdrop[class*="battle-scene__backdrop--theme-siege-"] .battle-arena__bg {
+  filter: brightness(.94) saturate(1.04) contrast(1.06);
+}
 .battle-arena__vignette {
   position: absolute;
   inset: 0;
@@ -411,6 +421,14 @@
   --ground-contact-tint: rgba(22, 20, 28, 0.5);
   --ground-contact-mid: rgba(28, 26, 34, 0.18);
 }
+.battle-arena[class*="battle-arena--theme-siege-"] {
+  --ground-contact-tint: rgba(22, 18, 24, 0.52);
+  --ground-contact-mid: rgba(34, 24, 30, 0.2);
+}
+.battle-arena--theme-siege-frost { --ground-contact-tint: rgba(20, 36, 52, .52); }
+.battle-arena--theme-siege-harbor { --ground-contact-tint: rgba(16, 38, 46, .52); }
+.battle-arena--theme-siege-grove { --ground-contact-tint: rgba(32, 18, 48, .54); }
+.battle-arena--theme-siege-ash { --ground-contact-tint: rgba(52, 20, 14, .56); }
 
 .battle-arena__foreground {
   position: absolute;
@@ -435,6 +453,9 @@
 .battle-arena__foreground--ruins,
 .battle-arena__foreground--pvp-castle {
   background: linear-gradient(180deg, transparent 0%, rgba(40, 36, 48, 0.16) 55%, rgba(28, 24, 36, 0.28) 100%);
+}
+.battle-arena__foreground[class*="battle-arena__foreground--siege-"] {
+  background: linear-gradient(180deg, transparent 0%, rgba(35, 25, 34, .14) 55%, rgba(15, 12, 18, .34) 100%);
 }
 
 .battle-round-badge {
@@ -2607,6 +2628,23 @@
     radial-gradient(ellipse 100% 45% at 50% 0%, rgba(90, 60, 120, 0.1) 0%, transparent 58%),
     radial-gradient(ellipse 120% 55% at 50% 100%, rgba(22, 18, 28, 0.42) 0%, transparent 72%),
     linear-gradient(180deg, transparent 0%, rgba(32, 28, 40, 0.22) 60%, rgba(12, 10, 16, 0.45) 100%);
+}
+.battle-arena__ground[class*="battle-arena__ground--siege-"] {
+  height: var(--arena-ground-h, 35%);
+  background:
+    radial-gradient(ellipse 100% 45% at 50% 0%, rgba(150, 62, 62, .08) 0%, transparent 58%),
+    radial-gradient(ellipse 120% 55% at 50% 100%, rgba(18, 14, 18, .42) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(30, 24, 28, .18) 60%, rgba(9, 7, 10, .48) 100%);
+}
+.battle-arena__ground--siege-frost {
+  background: radial-gradient(ellipse 100% 45% at 50% 0%, rgba(130, 190, 235, .12), transparent 58%), linear-gradient(180deg, transparent, rgba(8, 18, 28, .48));
+}
+.battle-arena__ground--siege-harbor {
+  background: radial-gradient(ellipse 100% 45% at 50% 0%, rgba(70, 160, 180, .1), transparent 58%), linear-gradient(180deg, transparent, rgba(7, 20, 25, .5));
+}
+.battle-arena__ground--siege-grove,
+.battle-arena__ground--siege-throne {
+  background: radial-gradient(ellipse 100% 45% at 50% 0%, rgba(130, 65, 175, .12), transparent 58%), linear-gradient(180deg, transparent, rgba(16, 8, 22, .5));
 }
 
 /* Cinematic layout — позиции из battleArenaLayouts.js */

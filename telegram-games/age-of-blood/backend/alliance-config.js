@@ -74,21 +74,60 @@ const TECH_TREE = [
 ];
 
 const FORTRESS_TEMPLATES = [
-  { id: 'fort_north_watch', name: 'Северный Дозор', icon: '🏰', bonus: { gold: 120 } },
-  { id: 'fort_iron_gate', name: 'Железные Врата', icon: '⛩️', bonus: { iron: 80 } },
-  { id: 'fort_ember_keep', name: 'Пепельный Замок', icon: '🔥', bonus: { wood: 100 } },
-  { id: 'fort_stone_crown', name: 'Каменная Корона', icon: '🪨', bonus: { stone: 100 } },
-  { id: 'fort_mist_harbor', name: 'Туманная Гавань', icon: '🌫️', bonus: { gold: 90, wood: 40 } },
-  { id: 'fort_blood_cross', name: 'Крест Крови', icon: '✝️', bonus: { combatPct: 1 } },
-  { id: 'fort_ashen_peak', name: 'Пепельный Пик', icon: '⛰️', bonus: { stone: 80, iron: 50 } },
-  { id: 'fort_void_spire', name: 'Шпиль Пустоты', icon: '🗼', bonus: { crystals: 3 } },
-  { id: 'fort_wolf_den', name: 'Логово Волков', icon: '🐺', bonus: { gold: 100 } },
-  { id: 'fort_sun_bastion', name: 'Солнечный Бастион', icon: '☀️', bonus: { incomePct: 2 } },
-  { id: 'fort_frost_wall', name: 'Ледяная Стена', icon: '❄️', bonus: { iron: 70 } },
-  { id: 'fort_dragon_rest', name: 'Приют Дракона', icon: '🐉', bonus: { combatPct: 2, gold: 60 } },
+  {
+    id: 'frost_spire', name: 'Ледяной Шпиль', territory: 'Морозный Хребет', biome: 'Лёд и горы',
+    icon: '❄️', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
+    capital: true, battleTheme: 'siege-frost', position: { x: 31, y: 24 }, bonus: { iron: 70, combatPct: 1 },
+  },
+  {
+    id: 'ash_bastion', name: 'Пепельный Оплот', territory: 'Пепельные Пустоши', biome: 'Лава и пепел',
+    icon: '🔥', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
+    capital: true, battleTheme: 'siege-ash', position: { x: 72, y: 24 }, bonus: { stone: 90, combatPct: 1 },
+  },
+  {
+    id: 'violet_pagoda', name: 'Фиолетовая Пагода', territory: 'Сумрачная Роща', biome: 'Тёмный лес',
+    icon: '🌙', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
+    capital: true, battleTheme: 'siege-grove', position: { x: 25, y: 66 }, bonus: { wood: 110, combatPct: 1 },
+  },
+  {
+    id: 'harbor_citadel', name: 'Гаванная Цитадель', territory: 'Корона Прилива', biome: 'Порт и каменный город',
+    icon: '⚓', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
+    capital: true, battleTheme: 'siege-harbor', position: { x: 73, y: 66 }, bonus: { gold: 120, combatPct: 1 },
+  },
+  {
+    id: 'blood_crossroads', name: 'Кровавый Перекрёсток', territory: 'Золотой Тракт', biome: 'Укреплённый перекрёсток',
+    icon: '⚔️', tier: 'outpost', baseHp: 55000, defenseSlots: 3, damageCapPct: 0.09,
+    capital: false, battleTheme: 'siege-crossroads', position: { x: 49, y: 73 }, bonus: { gold: 70, wood: 45 },
+  },
+  {
+    id: 'crimson_throne', name: 'Багровый Трон', territory: 'Сердце Континента', biome: 'Готическая цитадель',
+    icon: '👑', tier: 'citadel', baseHp: 160000, defenseSlots: 5, damageCapPct: 0.05,
+    capital: false, throne: true, battleTheme: 'siege-throne', position: { x: 50, y: 44 }, bonus: { gold: 180, combatPct: 3 },
+  },
 ];
 
-const FORT_ATTACK_DURATION_MS = 24 * 60 * 60 * 1000;
+const FORT_SHIELD_MS = 12 * 60 * 60 * 1000;
+const FORT_ASSAULT_COOLDOWN_MS = 5 * 60 * 1000;
+const FORT_HP_GROWTH_PER_ASSAULT = 0.012;
+const FORT_HP_GROWTH_CAP = 1.45;
+const THRONE_CAPITALS_REQUIRED = 2;
+
+// ── Siege v2: пул попыток, HP из ростера, персональный HP защитника ──
+// Каждый атакующий: 5 попыток осады, восполнение +5/час (1 попытка каждые 12 мин).
+const SIEGE_ATTEMPTS_MAX = 5;
+const SIEGE_ATTEMPT_REGEN_MS = 12 * 60 * 1000;
+// Защитника выбивают на 5 минут (затем авто-возврат в строй с полным HP).
+const DEFENDER_KO_MS = 5 * 60 * 1000;
+// HP замка = базаТира + Σ(мощь всех членов владельца) × K. У нейтрального — база тира.
+const CASTLE_HP_PER_POWER = 8;
+// Персональный HP защитника = мощь игрока × K (чтобы не снять с одного боя).
+const DEFENDER_HP_PER_POWER = 3;
+const DEFENDER_HP_FLOOR = 6000;
+// Бонус защиты: за каждого активного защитника, кап.
+const DEFENSE_BONUS_PER_DEFENDER = 0.05;
+const DEFENSE_BONUS_CAP = 0.40;
+// Лимит владения: 1 обычный замок + трон (трон считается отдельно).
+const MAX_CASTLES_PER_ALLIANCE = 1;
 const ALLIANCE_WAR_DURATION_MS = 48 * 60 * 60 * 1000;
 const HELP_CLICK_SEC = 60 * 5;
 const HELP_DAILY_MAX = 20;
@@ -144,7 +183,20 @@ module.exports = {
   BUILDINGS,
   TECH_TREE,
   FORTRESS_TEMPLATES,
-  FORT_ATTACK_DURATION_MS,
+  FORT_SHIELD_MS,
+  FORT_ASSAULT_COOLDOWN_MS,
+  FORT_HP_GROWTH_PER_ASSAULT,
+  FORT_HP_GROWTH_CAP,
+  THRONE_CAPITALS_REQUIRED,
+  SIEGE_ATTEMPTS_MAX,
+  SIEGE_ATTEMPT_REGEN_MS,
+  DEFENDER_KO_MS,
+  CASTLE_HP_PER_POWER,
+  DEFENDER_HP_PER_POWER,
+  DEFENDER_HP_FLOOR,
+  DEFENSE_BONUS_PER_DEFENDER,
+  DEFENSE_BONUS_CAP,
+  MAX_CASTLES_PER_ALLIANCE,
   ALLIANCE_WAR_DURATION_MS,
   HELP_CLICK_SEC,
   HELP_DAILY_MAX,

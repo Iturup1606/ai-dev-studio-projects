@@ -654,6 +654,7 @@ const PROFILE_REDESIGN_CSS = `
 .profile-rok-avatar-frame--frame_mythic { box-shadow: 0 0 0 3px #7ce0ff, 0 0 20px rgba(124,224,255,0.85); animation: profileMythicPulse 2.4s ease-in-out infinite; }
 .profile-rok-avatar-frame--season_elite_frame { box-shadow: 0 0 0 3px #b06cff, 0 0 16px rgba(176,108,255,0.7); }
 .profile-rok-avatar-frame--founder_frame { box-shadow: 0 0 0 3px #e8b94d, 0 0 14px rgba(232,185,77,0.65); }
+.profile-rok-avatar-frame--beta_winner_frame { box-shadow: 0 0 0 3px #d4323e, 0 0 22px rgba(218,54,63,0.82); }
 @keyframes profileMythicPulse {
   0%,100% { box-shadow: 0 0 0 3px #7ce0ff, 0 0 14px rgba(124,224,255,0.55); }
   50% { box-shadow: 0 0 0 3px #a8ecff, 0 0 26px rgba(124,224,255,0.95); }
@@ -666,6 +667,7 @@ const PROFILE_REDESIGN_CSS = `
 .profile-crown--crown_bronze { color: #e0954f; text-shadow: 0 0 6px rgba(224,149,79,0.85); }
 .profile-crown--crown_silver { color: #dfe6ee; text-shadow: 0 0 6px rgba(223,230,238,0.85); }
 .profile-crown--crown_gold { color: #f6cd5f; text-shadow: 0 0 8px rgba(246,205,95,0.9); }
+.profile-cosmetic-crown--beta { top: -38px; left: 13px; width: 84px; height: 58px; }
 
 /* Достижения / медали */
 .profile-achievements { display: flex; flex-direction: column; gap: 8px; }
@@ -1089,6 +1091,7 @@ const PROFILE_FRAMES = [
   { id: 'frame_mythic', unlockLevel: 50 },
   { id: 'founder_frame', ownedId: 'founder_frame' },
   { id: 'season_elite_frame', ownedId: 'season_elite_frame' },
+  { id: 'beta_winner_frame', ownedId: 'beta_winner_frame', rewardOnly: true },
 ];
 const PROFILE_CROWNS = [
   { id: 'crown_none', unlockLevel: 0 },
@@ -1096,12 +1099,16 @@ const PROFILE_CROWNS = [
   { id: 'crown_silver', unlockLevel: 20 },
   { id: 'crown_gold', unlockLevel: 40 },
   { id: 'arena_crown', ownedId: 'arena_crown' },
+  { id: 'beta_winner_crown', ownedId: 'beta_winner_crown', rewardOnly: true },
 ];
 
 function crownNode(crownId) {
   if (!crownId || crownId === 'crown_none') return null;
   if (crownId === 'arena_crown') {
     return <img className="profile-cosmetic-crown" src="/images/ui/cosmetics/arena-crown.webp" alt="" aria-hidden />;
+  }
+  if (crownId === 'beta_winner_crown') {
+    return <img className="profile-cosmetic-crown profile-cosmetic-crown--beta" src="/images/rating/icons/reward-beta-crown.webp" alt="" aria-hidden />;
   }
   return <span className={`profile-cosmetic-crown profile-cosmetic-crown--css profile-crown--${crownId}`} aria-hidden>♛</span>;
 }
@@ -1110,6 +1117,7 @@ function crownNode(crownId) {
 const FRAME_ART = {
   founder_frame: '/images/ui/cosmetics/exclusive-frame.webp',
   season_elite_frame: '/images/ui/cosmetics/season-elite-frame.webp',
+  beta_winner_frame: '/images/rating/icons/reward-beta-frame.webp',
 };
 
 function frameOverlayNode(frameId) {
@@ -1144,6 +1152,13 @@ function CrownSwatch({ id }) {
     return (
       <span className="profile-cosmetic-opt__crown">
         <img src="/images/ui/cosmetics/arena-crown.webp" alt="" />
+      </span>
+    );
+  }
+  if (id === 'beta_winner_crown') {
+    return (
+      <span className="profile-cosmetic-opt__crown">
+        <img src="/images/rating/icons/reward-beta-crown.webp" alt="" />
       </span>
     );
   }
@@ -1610,7 +1625,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             const locked = !unlockedFrames.has(f.id);
             const active = draftFrame === f.id;
             const equipped = equippedFrame === f.id;
-            const lockText = f.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: f.unlockLevel });
+            const lockText = f.rewardOnly
+              ? t('profile.cosmetics.unlockRating')
+              : f.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: f.unlockLevel });
             return (
               <button
                 key={f.id}
@@ -1633,7 +1650,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             const locked = !unlockedCrowns.has(c.id);
             const active = draftCrown === c.id;
             const equipped = equippedCrown === c.id;
-            const lockText = c.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: c.unlockLevel });
+            const lockText = c.rewardOnly
+              ? t('profile.cosmetics.unlockRating')
+              : c.ownedId ? t('profile.cosmetics.unlockShop') : t('profile.cosmetics.unlockLevel', { n: c.unlockLevel });
             return (
               <button
                 key={c.id}

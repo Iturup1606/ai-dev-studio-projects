@@ -7,7 +7,7 @@ import { api } from '../utils/api';
 import { resetLocalSession } from '../utils/resetSession';
 import { logoutAccount } from '../utils/logout';
 import AccountUpgrade from '../components/AccountUpgrade';
-import { hasInjectedWallet, isMobileDevice, openInPhantom, explorerAddressUrl } from '../utils/solanaWallet';
+import { hasInjectedWallet, isMobileDevice, isInPhantomBrowser, openInPhantom, explorerAddressUrl } from '../utils/solanaWallet';
 import { useI18n } from '../i18n';
 import './WalletTab.css';
 
@@ -122,7 +122,7 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
               ))}
             </div>
           </div>
-        ) : (isMobileDevice() && !hasInjectedWallet()) ? (
+        ) : (isMobileDevice() && !hasInjectedWallet() && !isInPhantomBrowser()) ? (
           <div className="wallet-card">
             <p className="wallet-card__title">{t('wallet.notConnected')}</p>
             <p className="wallet-card__hint">{t('wallet.openInPhantomHint')}</p>

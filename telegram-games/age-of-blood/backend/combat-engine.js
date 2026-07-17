@@ -21,6 +21,12 @@ function inferRole(base) {
 }
 
 const THREAT_WEIGHT = { tank: 4, cavalry: 1.4, support: 1, mage: 0.8, archer: 0.8, assassin: 0.8, boss: 1, dummy: 1, melee: 1 };
+// Tunable front-line knobs (kept in one object so balance tests / sims can sweep):
+//  tankFocus            aggro weight of a living tank for melee attackers — tanks
+//                       soak most hits (front line) without being the ONLY target.
+//  rangedCoverPenalty   damage a mage/archer loses when firing past a living tank
+//                       at a non-tank — reach is traded for power.
+const COMBAT_TARGETING = { tankFocus: 6, rangedCoverPenalty: 0.12 };
 const ROLE_COUNTER = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
 const ROLE_COUNTER_BONUS = 1.18;
 const ELEMENT_COUNTER = {
@@ -104,22 +110,37 @@ function roleCounterMultiplier(attackerRole, defenderRole) {
 function pickTarget(attacker, enemies, focusTargetName, rng = Math.random, currentRound = 1) {
   const live = enemies.filter((e) => e.curHp > 0);
   if (!live.length) return null;
+
+  // 1) Taunt always wins — a taunting fighter forces every attacker onto it.
   const taunted = live.filter((e) => hasTaunt(e, currentRound));
   if (taunted.length) {
     return taunted.reduce((best, e) =>
       ((THREAT_WEIGHT[e.role] || 1) > (THREAT_WEIGHT[best.role] || 1) ? e : best), taunted[0]);
   }
+
+  // 2) Player-chosen focus target (side A only) — manual override.
   if (focusTargetName && attacker.side === 'A') {
     const focused = live.find((e) => e.name === focusTargetName);
     if (focused) return focused;
   }
-  if (attacker.role === 'assassin' || attacker.role === 'archer') {
-    return live.reduce((min, e) => (e.curHp < min.curHp ? e : min), live[0]);
-  }
+
+  // 3) Ranged/infiltrators (mage/archer/assassin) reach past the front line at the
+  //    soft back row. Their damage against a guarded back row is softened while a
+  //    tank still lives (see pushHit) — reach is traded for power, never free.
   if (attacker.role === 'mage') {
     return live.reduce((min, e) => (e.stats.sta < min.stats.sta ? e : min), live[0]);
   }
-  const weights = live.map((e) => THREAT_WEIGHT[e.role] || 1);
+  if (attacker.role === 'archer' || attacker.role === 'assassin') {
+    return live.reduce((min, e) => (e.curHp < min.curHp ? e : min), live[0]);
+  }
+
+  // 4) Everyone else (melee/cavalry/support) breaks the front line first.
+  //    A living tank pulls most of the aggro (tankFocus weight) so it soaks for
+  //    the back row, but squishies still take the occasional hit — the fight
+  //    isn't a hard tank wall.
+  const weights = live.map((e) => (e.role === 'tank'
+    ? COMBAT_TARGETING.tankFocus
+    : (THREAT_WEIGHT[e.role] || 1)));
   const total = weights.reduce((s, w) => s + w, 0);
   let roll = rng() * total;
   for (let i = 0; i < live.length; i++) {
@@ -602,6 +623,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const cursePow = statusPower(target, 'curse', round);
     const curseMult = cursePow > 0 ? 1 + Math.min(0.25, 0.1 * cursePow) : 1;
     let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult));
+    // Front-line cover: a bypass attacker (mage/archer/assassin) reaching past a
+    // still-living tank at a non-tank target loses part of the hit — the tank
+    // guards the back row, so going around it is never free.
+    if ((attacker.role === 'mage' || attacker.role === 'archer' || attacker.role === 'assassin') && target.role !== 'tank') {
+      const guarded = sideTeam(target).some((f) => f.role === 'tank' && f.curHp > 0 && f !== target);
+      if (guarded) dmg = Math.max(1, Math.round(dmg * (1 - COMBAT_TARGETING.rangedCoverPenalty)));
+    }
     // Единый бюджет митигации: поглощение (absorb) + щит + защита (defPct) складываются
     // и ограничены ОДНИМ капом 0.80 (мин. 20% урона проходит). Раньше absorb (кап 0.7) и
     // defPct (кап 0.75) применялись перемножением → до ~92.5% снижения, и танки стопорили
@@ -1176,4 +1204,6 @@ module.exports = {
   skillLevelScale,
   classifySkillAction,
   supportHealFactor,
+  COMBAT_TARGETING,
+  pickTarget,
 };

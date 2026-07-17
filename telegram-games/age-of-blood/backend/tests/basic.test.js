@@ -2110,3 +2110,40 @@ describe('PvE enemy art by mode', () => {
     assert.equal(resolvePveEnemyArt({ type: 'waves' }), 'heroes');
   });
 });
+
+describe('combat front-line targeting', () => {
+  const { pickTarget, COMBAT_TARGETING } = require('../combat-engine');
+  const mk = (name, role, curHp, sta) => ({ name, role, curHp, side: 'B', stats: { sta } });
+
+  it('mages/archers/assassins bypass the tank to the soft back row', () => {
+    const enemies = [mk('Tank', 'tank', 1000, 60), mk('Squishy', 'mage', 300, 12)];
+    for (const role of ['mage', 'archer', 'assassin']) {
+      assert.equal(pickTarget({ role, side: 'A' }, enemies, null, () => 0.5).name, 'Squishy',
+        `${role} should reach the back row`);
+    }
+  });
+
+  it('melee focus the tank front line the large majority of the time', () => {
+    const enemies = [mk('Tank', 'tank', 1000, 60), mk('Squishy', 'mage', 300, 12)];
+    const N = 1000;
+    let tankHits = 0;
+    for (let i = 0; i < N; i++) {
+      const rng = () => (i + 0.5) / N;
+      if (pickTarget({ role: 'cavalry', side: 'A' }, enemies, null, rng).name === 'Tank') tankHits += 1;
+    }
+    assert.ok(tankHits / N > 0.7, `melee focused tank only ${(tankHits / N * 100).toFixed(0)}% of the time`);
+  });
+
+  it('a taunt overrides the bypass', () => {
+    const taunted = mk('Squishy', 'mage', 300, 12);
+    taunted.statuses = [{ type: 'taunt', expiresRound: 5 }];
+    const enemies = [mk('Tank', 'tank', 1000, 60), taunted];
+    // even a mage is dragged onto the taunting fighter (here the squishy) — taunt wins
+    assert.equal(pickTarget({ role: 'assassin', side: 'A' }, enemies, null, () => 0.5, 1).name, 'Squishy');
+  });
+
+  it('exposes tunable front-line knobs', () => {
+    assert.ok(COMBAT_TARGETING.tankFocus >= 1);
+    assert.ok(COMBAT_TARGETING.rangedCoverPenalty >= 0 && COMBAT_TARGETING.rangedCoverPenalty < 1);
+  });
+});

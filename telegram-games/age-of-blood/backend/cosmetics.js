@@ -19,6 +19,7 @@ const FRAMES = [
   { id: 'frame_mythic', unlock: { type: 'level', value: 50 } },
   { id: 'founder_frame', unlock: { type: 'owned', value: 'founder_frame' } },
   { id: 'season_elite_frame', unlock: { type: 'owned', value: 'season_elite_frame' } },
+  { id: 'beta_winner_frame', unlock: { type: 'owned', value: 'beta_winner_frame' } },
 ];
 
 const CROWNS = [
@@ -27,6 +28,7 @@ const CROWNS = [
   { id: 'crown_silver', unlock: { type: 'level', value: 20 } },
   { id: 'crown_gold', unlock: { type: 'level', value: 40 } },
   { id: 'arena_crown', unlock: { type: 'owned', value: 'arena_crown' } },
+  { id: 'beta_winner_crown', unlock: { type: 'owned', value: 'beta_winner_crown' } },
 ];
 
 const FRAME_BY_ID = new Map(FRAMES.map((c) => [c.id, c]));

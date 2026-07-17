@@ -10,11 +10,14 @@ function rarityLabel(t, rarity) {
   return s === key ? rarity : s;
 }
 
-/** Renders the exact odds the backend serves — no numbers live in this file. */
-export default function SummonOddsTable() {
+/** Renders the exact odds the backend serves — no numbers live in this file.
+ *  variant 'crystal' (default) shows the card/crystal altar; 'gold' shows the
+ *  gold altar (epic top tier, no legendary/mythic). */
+export default function SummonOddsTable({ variant = 'crystal' }) {
   const { t, locale } = useI18n();
   const cfg = useSummonOdds();
-  if (!cfg || !cfg.odds?.length) return null;
+  const odds = variant === 'gold' ? cfg?.goldOdds : cfg?.odds;
+  if (!odds?.length) return null;
 
   // Russian convention shows 0,4 % rather than 0.4%.
   const fmtPct = (n) => {
@@ -22,18 +25,20 @@ export default function SummonOddsTable() {
     return locale === 'ru' ? s.replace('.', ',') : s;
   };
 
+  const title = variant === 'gold' ? t('summon.oddsTitleGold') : t('summon.oddsTitle');
+
   return (
     <div className="summon-odds">
-      <p className="summon-odds__title">{t('summon.oddsTitle')}</p>
+      <p className="summon-odds__title">{title}</p>
       <ul className="summon-odds__list">
-        {cfg.odds.map((o) => (
+        {odds.map((o) => (
           <li key={o.rarity} className={`summon-odds__row summon-odds__row--${o.rarity}`}>
             <span className="summon-odds__rarity">{rarityLabel(t, o.rarity)}</span>
             <span className="summon-odds__pct">{fmtPct(o.chance)}%</span>
           </li>
         ))}
       </ul>
-      {cfg.pity?.max && (
+      {variant === 'crystal' && cfg.pity?.max && (
         <p className="summon-odds__pity">
           {t('summon.pityNote', { n: cfg.pity.max })}
         </p>

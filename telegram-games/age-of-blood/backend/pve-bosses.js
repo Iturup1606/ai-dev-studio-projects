@@ -75,12 +75,15 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
  * its intended 20–60% band. Re-check with tests/basic.test.js after any change to
  * hero stats, equipment rolls or the combat engine — those shift these numbers.
  */
+// Milestone boss stat budgets (tunable; balance sim / tests sweep these).
+// Bumped at F20/F30 to offset the new front-line "cover" mechanic, which lets a
+// player's tanks shield their back row — without this compensation the milestone
+// win rates drifted above their bands.
+const BOSS_DIFF = { f10: 1.78, f20: 1.12, f30: 1.08 };
 function bossDifficultyMult(floor) {
-  // Два стартовых навыка заметно усиливают отряд, поэтому боссы вех
-  // компенсируют новый ранний темп без изменения обычных этажей.
-  if (floor <= 10) return 1.78;
-  if (floor <= 20) return 1.05;
-  return 0.97;
+  if (floor <= 10) return BOSS_DIFF.f10;
+  if (floor <= 20) return BOSS_DIFF.f20;
+  return BOSS_DIFF.f30;
 }
 
 function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
@@ -140,4 +143,5 @@ module.exports = {
   weeklyBossModifier,
   superMonsterTemplateForFloor,
   buildSuperMonsterTeam,
+  BOSS_DIFF,
 };

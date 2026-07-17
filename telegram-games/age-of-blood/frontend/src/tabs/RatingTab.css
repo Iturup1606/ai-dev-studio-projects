@@ -39,6 +39,15 @@
 .rt-mode-tab:active { transform: scale(0.96); }
 
 .rt-mode-tab__icon { font-size: 16px; }
+.rt-art-icon {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  vertical-align: middle;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.52));
+}
+.rt-mode-tab__icon { width: 28px; height: 28px; }
 
 .rt-mode-tab--active {
   color: var(--gold-bright);
@@ -147,6 +156,7 @@
   justify-content: center;
   font-size: 20px;
 }
+.rt-row__avatar--guild .rt-art-icon { width: 36px; height: 36px; }
 
 /* Name */
 .rt-row__name {
@@ -171,7 +181,11 @@
   font-weight: 700;
   color: var(--gold-bright);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
+.rt-row__metric-icon { width: 22px; height: 22px; }
 .rt-row__metric--pink { color: #ff8fc4; }
 
 /* ============================================================
@@ -208,7 +222,11 @@
     inset 0 1px 0 rgba(246, 205, 95, 0.22),
     0 3px 12px rgba(0, 0, 0, 0.4);
   transition: transform 0.1s, box-shadow 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
+.rt-prizes-btn .rt-art-icon { width: 28px; height: 28px; }
 .rt-prizes-btn:active { transform: scale(0.96); }
 
 /* Overlay */
@@ -263,7 +281,11 @@
   font-weight: 800;
   color: var(--gold-bright);
   text-shadow: 0 1px 8px rgba(246, 205, 95, 0.3);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
+.rt-prizes__title .rt-art-icon { width: 34px; height: 34px; }
 .rt-prizes__close {
   flex: 0 0 auto;
   width: 40px;
@@ -337,14 +359,14 @@
     inset 0 1px 0 color-mix(in srgb, var(--tier-accent) 45%, transparent),
     0 4px 22px color-mix(in srgb, var(--tier-accent) 34%, transparent);
 }
-.rt-tier--crown::before {
-  content: '👑';
+.rt-tier__crown-art {
   position: absolute;
-  top: -12px;
+  top: -19px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 18px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  width: 42px;
+  height: 42px;
+  z-index: 2;
 }
 
 .rt-tier__badge {
@@ -382,8 +404,10 @@
 .rt-tier__reward-icon {
   flex: 0 0 20px;
   text-align: center;
-  font-size: 15px;
+  display: grid;
+  place-items: center;
 }
+.rt-tier__reward-icon .rt-art-icon { width: 27px; height: 27px; }
 .rt-tier__reward-text { flex: 1 1 auto; min-width: 0; }
 .rt-tier__reward--excl .rt-tier__reward-text {
   color: var(--gold-bright, #f6cd5f);
@@ -407,10 +431,12 @@
   background: rgba(14, 10, 8, 0.5);
 }
 .rt-special__icon {
-  flex: 0 0 26px;
+  flex: 0 0 40px;
   text-align: center;
-  font-size: 20px;
+  display: grid;
+  place-items: center;
 }
+.rt-special__icon .rt-art-icon { width: 38px; height: 38px; }
 .rt-special__body {
   flex: 1 1 auto;
   min-width: 0;

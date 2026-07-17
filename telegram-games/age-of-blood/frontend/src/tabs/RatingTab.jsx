@@ -8,19 +8,51 @@ import { useI18n } from '../i18n';
 import './RatingTab.css';
 
 const MODES = [
-  { id: 'power', icon: '⚡', endpoint: '/api/leaderboard' },
-  { id: 'floors', icon: '🗼', endpoint: '/api/leaderboard/floors' },
-  { id: 'pvp', icon: '⚔️', endpoint: '/api/pvp/leaderboard' },
-  { id: 'guilds', icon: '🛡️', endpoint: '/api/leaderboard/guilds', guild: true },
-  { id: 'wins', icon: '🏆', endpoint: '/api/leaderboard/wins' },
-  { id: 'aphrodites', icon: '💗', endpoint: '/api/leaderboard/aphrodites' },
+  { id: 'power', icon: '/images/rating/icons/mode-power.webp', endpoint: '/api/leaderboard' },
+  { id: 'floors', icon: '/images/rating/icons/mode-floors.webp', endpoint: '/api/leaderboard/floors' },
+  { id: 'pvp', icon: '/images/rating/icons/mode-pvp.webp', endpoint: '/api/pvp/leaderboard' },
+  { id: 'guilds', icon: '/images/rating/icons/mode-guilds.webp', endpoint: '/api/leaderboard/guilds', guild: true },
+  { id: 'wins', icon: '/images/rating/icons/mode-wins.webp', endpoint: '/api/leaderboard/wins' },
+  { id: 'aphrodites', icon: '/images/rating/icons/mode-aphrodites.webp', endpoint: '/api/leaderboard/aphrodites' },
 ];
 
+const REWARD_ICONS = {
+  heroCard: '/images/season-pass/reward-summon-cards.webp',
+  crystals: '/images/ui/res/res-crystal.webp',
+  frame: '/images/rating/icons/reward-beta-frame.webp',
+  crown: '/images/rating/icons/reward-beta-crown.webp',
+  role: '/images/rating/icons/reward-beta-crown.webp',
+  heroSkin: '/images/rating/icons/reward-hero-skin.webp',
+  materials: '/images/ui/misc/icon-material-pack.webp',
+  resources: '/images/rating/icons/reward-resources.webp',
+  badge: '/images/rating/icons/reward-badge.webp',
+};
+
+const SPECIAL_ICONS = {
+  bug_bounty: '/images/rating/icons/special-bug-bounty.webp',
+  best_idea: '/images/rating/icons/special-best-idea.webp',
+  daily_active: '/images/rating/icons/special-daily-active.webp',
+  helper: '/images/rating/icons/special-helper.webp',
+  beta_finisher: '/images/rating/icons/special-beta-finisher.webp',
+};
+
+function RatingIcon({ src, className = '' }) {
+  return <img className={`rt-art-icon ${className}`} src={src} alt="" aria-hidden loading="lazy" decoding="async" />;
+}
+
+function rewardIconSrc(reward) {
+  if (reward?.type === 'chest') {
+    const tier = reward.tier === 'high' ? 'epic' : reward.tier || 'common';
+    return `/images/ui/chest/boss_${tier}_chest.webp`;
+  }
+  if (reward?.type === 'frame' && reward.id === 'season_elite_frame') {
+    return '/images/ui/cosmetics/season-elite-frame.webp';
+  }
+  return REWARD_ICONS[reward?.type] || '/images/rating/icons/reward-grand-chest.webp';
+}
+
 function rankMedal(rank) {
-  if (rank === 1) return '🥇';
-  if (rank === 2) return '🥈';
-  if (rank === 3) return '🥉';
-  return `#${rank}`;
+  return rank <= 3 ? String(rank) : `#${rank}`;
 }
 
 function rankBadgeClass(rank) {
@@ -40,11 +72,13 @@ function LordAvatar({ templateId }) {
 }
 
 function metricFor(mode, entry) {
-  if (mode === 'power') return <>⚡ {fmt(entry.power)}</>;
-  if (mode === 'floors') return <>🗼 {entry.towerFloor ?? 0}</>;
-  if (mode === 'pvp') return <>⚔️ {fmt(entry.arenaRating ?? 0)}</>;
-  if (mode === 'guilds') return <>⚡ {fmt(entry.totalPower)}</>;
-  return <>🏆 {fmt(entry.wins ?? 0)}</>;
+  const icon = MODES.find((item) => item.id === mode)?.icon;
+  let value = entry.wins ?? 0;
+  if (mode === 'power') value = entry.power;
+  if (mode === 'floors') value = entry.towerFloor ?? 0;
+  if (mode === 'pvp') value = entry.arenaRating ?? 0;
+  if (mode === 'guilds') value = entry.totalPower;
+  return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(value)}</>;
 }
 
 function RewardsPanel({ t, data, mode, onClose }) {
@@ -55,7 +89,7 @@ function RewardsPanel({ t, data, mode, onClose }) {
     <div className="rt-prizes-overlay" role="dialog" aria-modal="true" aria-label={t('rating.prizes.title')} onClick={onClose}>
       <div className="rt-prizes" onClick={(e) => e.stopPropagation()}>
         <div className="rt-prizes__head">
-          <h3 className="rt-prizes__title">🏆 {t('rating.prizes.title')}</h3>
+          <h3 className="rt-prizes__title"><RatingIcon src="/images/rating/icons/reward-grand-chest.webp" /> {t('rating.prizes.title')}</h3>
           <button type="button" className="rt-prizes__close" onClick={onClose} aria-label={t('rating.prizes.close')}>✕</button>
         </div>
         <div className="rt-prizes__scroll">
@@ -69,11 +103,12 @@ function RewardsPanel({ t, data, mode, onClose }) {
                     className={`rt-tier ${i === 0 ? 'rt-tier--crown' : ''} ${i < 3 ? 'rt-tier--top' : ''}`}
                     style={{ '--tier-accent': tier.accent || 'var(--gold-bright)' }}
                   >
+                    {i === 0 && <RatingIcon src="/images/rating/icons/reward-beta-crown.webp" className="rt-tier__crown-art" />}
                     <span className="rt-tier__badge">{tier.label}</span>
                     <ul className="rt-tier__rewards">
                       {(tier.rewards || []).map((r, j) => (
                         <li key={j} className={`rt-tier__reward ${r.exclusive ? 'rt-tier__reward--excl' : ''}`}>
-                          <span className="rt-tier__reward-icon" aria-hidden>{r.icon}</span>
+                          <span className="rt-tier__reward-icon"><RatingIcon src={rewardIconSrc(r)} /></span>
                           <span className="rt-tier__reward-text">{r.text}</span>
                         </li>
                       ))}
@@ -90,7 +125,7 @@ function RewardsPanel({ t, data, mode, onClose }) {
               <div className="rt-special">
                 {special.map((s) => (
                   <div key={s.id} className="rt-special__row">
-                    <span className="rt-special__icon" aria-hidden>{s.icon}</span>
+                    <span className="rt-special__icon"><RatingIcon src={SPECIAL_ICONS[s.id] || '/images/rating/icons/reward-grand-chest.webp'} /></span>
                     <span className="rt-special__body">
                       <span className="rt-special__title">{s.title}</span>
                       <span className="rt-special__text">{s.text}</span>
@@ -184,7 +219,7 @@ export default function RatingTab({
             className={`rt-mode-tab ${mode === m.id ? 'rt-mode-tab--active' : ''}`}
             onClick={() => setMode(m.id)}
           >
-            <span className="rt-mode-tab__icon" aria-hidden>{m.icon}</span>
+            <RatingIcon src={m.icon} className="rt-mode-tab__icon" />
             <span className="rt-mode-tab__label">{t(`rating.mode.${m.id}`)}</span>
           </button>
         ))}
@@ -198,7 +233,7 @@ export default function RatingTab({
             className="rt-prizes-btn"
             onClick={() => setPrizesOpen(true)}
           >
-            🏆 {t('rating.prizes.button')}
+            <RatingIcon src="/images/rating/icons/reward-grand-chest.webp" /> {t('rating.prizes.button')}
           </button>
         )}
       </div>
@@ -224,7 +259,7 @@ export default function RatingTab({
                 {rankMedal(entry.rank)}
               </span>
               {isGuild
-                ? <div className="rt-row__avatar rt-row__avatar--guild">{entry.icon || '🛡️'}</div>
+                ? <div className="rt-row__avatar rt-row__avatar--guild"><RatingIcon src="/images/rating/icons/mode-guilds.webp" /></div>
                 : <LordAvatar templateId={entry.lordAvatarTemplateId} />}
               <span className="rt-row__name">
                 {(isGuild ? entry.name : entry.firstName) || t('common.lord')}

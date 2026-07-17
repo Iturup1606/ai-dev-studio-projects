@@ -30,14 +30,16 @@ import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import './BattleScene.css';
 
 /** Фон арены: отдельный webp на биом, иначе blood-arena + CSS-грейд темы. */
-const BATTLE_BG_VER = '26';
+const BATTLE_BG_VER = '27';
 const BATTLE_BG_FALLBACK = 'blood-arena';
 const BATTLE_BG_THEMES = new Set([
   'blood-arena', 'forest', 'desert', 'winter', 'ruins', 'pvp-castle', 'pvp-desert',
+  'siege-frost', 'siege-ash', 'siege-grove', 'siege-harbor', 'siege-crossroads', 'siege-throne',
 ]);
 /** Themes that ship a dedicated webp (graded from blood-arena plate). */
 const BATTLE_BG_DEDICATED = new Set([
   'blood-arena', 'forest', 'desert', 'winter', 'ruins', 'pvp-castle', 'pvp-desert',
+  'siege-frost', 'siege-ash', 'siege-grove', 'siege-harbor', 'siege-crossroads', 'siege-throne',
 ]);
 const BATTLE_BG_GROUND_LINE = {
   'blood-arena': '52%',
@@ -47,6 +49,12 @@ const BATTLE_BG_GROUND_LINE = {
   ruins: '50%',
   'pvp-castle': '50%',
   'pvp-desert': '50%',
+  'siege-frost': '50%',
+  'siege-ash': '50%',
+  'siege-grove': '50%',
+  'siege-harbor': '50%',
+  'siege-crossroads': '50%',
+  'siege-throne': '50%',
 };
 
 const DEFAULT_BATTLE_BG = `/images/battle-bg/${BATTLE_BG_FALLBACK}.webp`;
