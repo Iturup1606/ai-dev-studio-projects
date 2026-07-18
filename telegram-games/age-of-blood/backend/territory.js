@@ -21,6 +21,17 @@ const TERRITORY_GUARD_NAMES = [
   'Теневой Хранитель', 'Лесной Дух', 'Каменный Титан',
 ];
 
+// Боевые спрайты стражей — из имеющихся monsters/battle-stance/*.webp (по имени),
+// иначе страж рендерился чёрным квадратом (нет monsterId → нет картинки).
+const TERRITORY_GUARD_MONSTERS = [
+  'orc',            // Полевой Страж
+  'minotaur',       // Горный Страж
+  'tomb-guardian',  // Рудничный Голем
+  'shadow_wolf',    // Теневой Хранитель
+  'ghost',          // Лесной Дух
+  'gargoyle',       // Каменный Титан
+];
+
 /** Castle level → share of territory rate that drips passively. */
 const AUTO_COLLECT_CASTLE_TIERS = [
   { minCastle: 2, pct: 0.22 },
@@ -201,6 +212,7 @@ module.exports = {
   TERRITORY_CAP_HOURS,
   TERRITORY_MANUAL_COLLECT_BONUS,
   TERRITORY_GUARD_NAMES,
+  TERRITORY_GUARD_MONSTERS,
   AUTO_COLLECT_CASTLE_TIERS,
   territoryAutoCollectPct,
   territoryMultiplier,

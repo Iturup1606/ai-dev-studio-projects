@@ -255,6 +255,7 @@ const {
   TERRITORY_MAX_SLOTS,
   TERRITORY_CAP_HOURS,
   TERRITORY_GUARD_NAMES,
+  TERRITORY_GUARD_MONSTERS,
   applyTerritoryAutoCollect,
   calcTerritoryPassivePerSec,
   computeManualCollectAmount,
@@ -4969,8 +4970,11 @@ app.post('/api/territory/attack', async (req, res) => {
   const type = TERRITORY_TYPES[resType];
   const lordScale = 1 + (user.lordLevel || 1) * 0.02;
   const guardName = TERRITORY_GUARD_NAMES[slotIndex % TERRITORY_GUARD_NAMES.length];
+  const guardMonsterId = TERRITORY_GUARD_MONSTERS[slotIndex % TERRITORY_GUARD_MONSTERS.length];
   const guard = [{
     name: guardName, role: 'tank',
+    // Боевой спрайт из имеющихся монстров — без него страж был чёрным квадратом.
+    monsterId: guardMonsterId, unitType: 'monster',
     level: Math.max(5, guardTier * 5),
     stats: { str: 30 + guardTier*18, int: 15 + guardTier*10, sta: 40 + guardTier*22, agi: 15 + guardTier*8, acc: 15 + guardTier*8 },
     maxHp: Math.round((type.guardBaseHp + guardTier * 500) * lordScale),
