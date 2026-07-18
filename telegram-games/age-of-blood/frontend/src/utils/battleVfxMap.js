@@ -57,11 +57,15 @@ export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '',
   } else if (el && ELEMENT_TINT[el]) {
     tint = ELEMENT_TINT[el]; // клинок/стрела/копьё в цвет стихии
   }
-  // Обычный удар = ОДИН эффект: сам замах/снаряд и есть удар (цель и так трясётся
-  // и всплывает число урона — отдельная вспышка попадания не нужна, не громоздим).
-  // Маг — шар/болт, лучник — стрела, ближний бой — замах; компактный размер (меньше
-  // спрайта, чтобы удар не «перекрывал» бойца).
-  ctx.fx(fx, ctx.target, { size: 95, flip: ctx.flip, ...(tint ? { tint } : {}) });
+  // Обычный удар = ОДИН эффект. Дальнобойные (маг-шар/болт, стрела, копьё, крюк)
+  // ЛЕТЯТ от атакующего к цели (P1); ближний бой — замах на цели. Компактный размер.
+  const PROJECTILE = new Set(['arrow', 'fireball', 'magic_bolt', 'lance', 'hook']);
+  const opts = { size: 95, ...(tint ? { tint } : {}) };
+  if (PROJECTILE.has(fx) && ctx.travel) {
+    ctx.travel(fx, opts); // снаряд сам разворачивается по направлению полёта
+  } else {
+    ctx.fx(fx, ctx.target, { ...opts, flip: ctx.flip });
+  }
   // Крит — единственная короткая вспышка-акцент поверх.
   if (crit) ctx.delay(220, () => ctx.fx('crit', ctx.target, { size: 110 }));
 }

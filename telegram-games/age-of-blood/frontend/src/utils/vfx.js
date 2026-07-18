@@ -194,3 +194,106 @@ export function playVfxOnEach(name, targets, opts = {}, stagger = 90) {
     window.setTimeout(() => playVfx(name, t, opts), i * stagger);
   });
 }
+
+function overlayScale(overlay, box) {
+  return (overlay.offsetWidth && box.width / overlay.offsetWidth) || 1;
+}
+
+/** P5: короткая вспышка всей арены (крит/ульта) — динамический «свет». */
+export function playVfxFlash(opts = {}) {
+  const overlay = activeOverlay;
+  if (!overlay || !overlay.isConnected) return null;
+  const el = document.createElement('div');
+  el.className = 'vfx-flash';
+  if (opts.color) el.style.background = `radial-gradient(ellipse at center, ${opts.color}, transparent 70%)`;
+  el.style.zIndex = 40;
+  const dur = Math.round((opts.duration || 260) * DUR_SCALE);
+  el.style.animationDuration = `${dur}ms`;
+  overlay.appendChild(el);
+  window.setTimeout(() => { if (el.parentNode) el.remove(); }, dur + 60);
+  return el;
+}
+
+/**
+ * P1: снаряд ЛЕТИТ от атакующего к цели (а не «появляется» у цели).
+ * Спавнится в точке fromEl, анимированно едет к toEl, разворачиваясь по ходу.
+ */
+export function playVfxTravel(name, fromEl, toEl, opts = {}) {
+  const def = VFX[name];
+  const overlay = activeOverlay;
+  if (!def || !overlay || !overlay.isConnected) return null;
+  if (!(fromEl instanceof HTMLElement) || !(toEl instanceof HTMLElement)) return null;
+  const box = overlay.getBoundingClientRect();
+  const scale = overlayScale(overlay, box);
+  const fr = fromEl.getBoundingClientRect();
+  const tr = toEl.getBoundingClientRect();
+  if (!fr.width || !tr.width) return null;
+  const fx = (fr.left - box.left + fr.width / 2) / scale;
+  const fy = (fr.top - box.top + fr.height * 0.5) / scale;
+  const tx = (tr.left - box.left + tr.width / 2) / scale;
+  const ty = (tr.top - box.top + tr.height * 0.6) / scale;
+  const goingLeft = tx < fx;
+
+  const img = document.createElement('img');
+  img.src = VFX_PATH + def.file;
+  img.className = 'vfx-sprite vfx-proj-travel';
+  img.alt = '';
+  img.decoding = 'async';
+  img.style.width = `${Math.round((opts.size || def.size) * SIZE_SCALE)}px`;
+  img.style.left = '0';
+  img.style.top = '0';
+  // Без keyframe: держим центрирование + разворот носом по направлению полёта.
+  img.style.transform = `translate(-50%,-50%) scaleX(${goingLeft ? -1 : 1})`;
+  if (opts.tint) img.style.filter = `hue-rotate(${opts.tint}deg)`;
+
+  const anchor = document.createElement('div');
+  anchor.className = 'vfx-anchor';
+  anchor.style.left = '0';
+  anchor.style.top = '0';
+  anchor.style.zIndex = VFX_Z[def.layer] || VFX_Z.front;
+  anchor.appendChild(img);
+  overlay.appendChild(anchor);
+
+  const dur = Math.max(240, Math.round((opts.duration || def.dur) * DUR_SCALE) * 1.6);
+  const cleanup = () => { if (anchor.parentNode) anchor.remove(); };
+  try {
+    const anim = anchor.animate([
+      { transform: `translate(${fx}px, ${fy}px)`, opacity: 0 },
+      { transform: `translate(${fx + (tx - fx) * 0.18}px, ${fy + (ty - fy) * 0.18}px)`, opacity: 1, offset: 0.18 },
+      { transform: `translate(${tx}px, ${ty}px)`, opacity: 1 },
+    ], { duration: dur, easing: 'cubic-bezier(.35,.1,.7,1)', fill: 'forwards' });
+    anim.onfinish = cleanup;
+  } catch { /* Web Animations нет — просто поставим в точку цели */
+    anchor.style.transform = `translate(${tx}px, ${ty}px)`;
+  }
+  window.setTimeout(cleanup, dur + 200);
+  return img;
+}
+
+/**
+ * P3: наземный след после удара — мир «запоминает» бой. Без спрайта (CSS-градиент),
+ * живёт ~1.5с у ног цели и гаснет.
+ */
+export function playVfxDecal(target, opts = {}) {
+  const overlay = activeOverlay;
+  if (!overlay || !overlay.isConnected || !(target instanceof HTMLElement)) return null;
+  const box = overlay.getBoundingClientRect();
+  const scale = overlayScale(overlay, box);
+  const t = target.getBoundingClientRect();
+  if (!t.width) return null;
+  const cx = (t.left - box.left + t.width / 2) / scale;
+  const cy = (t.top - box.top + t.height * 0.92) / scale; // у ног
+  const size = Math.round((opts.size || 96) * SIZE_SCALE);
+  const el = document.createElement('div');
+  el.className = `vfx-decal vfx-decal--${opts.kind || 'scorch'}`;
+  el.style.left = `${cx}px`;
+  el.style.top = `${cy}px`;
+  el.style.width = `${size}px`;
+  el.style.height = `${Math.round(size * 0.4)}px`;
+  el.style.zIndex = VFX_Z.ground;
+  const dur = Math.round(1500 * DUR_SCALE);
+  el.style.animationDuration = `${dur}ms`;
+  overlay.appendChild(el);
+  window.setTimeout(() => { if (el.parentNode) el.remove(); }, dur + 80);
+  return el;
+}

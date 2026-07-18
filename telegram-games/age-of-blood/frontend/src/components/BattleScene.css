@@ -729,6 +729,10 @@
 .battle-unit--hit .battle-unit__sprite-wrap {
   animation: battle-hit-flash 0.28s ease, battle-hit-knockback 0.24s ease;
 }
+/* P2: отдача направленная — герой (слева) отлетает влево, враг (справа) вправо. */
+.battle-unit--enemy.battle-unit--hit .battle-unit__sprite-wrap {
+  animation: battle-hit-flash 0.28s ease, battle-hit-knockback-right 0.24s ease;
+}
 .battle-unit--healing .battle-unit__sprite-wrap {
   animation: battle-heal-glow 0.55s ease;
 }
@@ -764,7 +768,12 @@
 }
 @keyframes battle-hit-knockback {
   0% { transform: translateX(0); }
-  35% { transform: translateX(-8px); }
+  35% { transform: translateX(-8px) rotate(-2deg); }
+  100% { transform: translateX(0); }
+}
+@keyframes battle-hit-knockback-right {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(8px) rotate(2deg); }
   100% { transform: translateX(0); }
 }
 
@@ -850,6 +859,12 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
+}
+/* P6: задний ряд (слот 0) чуть мельче — ощущение глубины. Через размер (как уже
+   сделано для среднего союзника), без transform — не конфликтует с анимациями. */
+.battle-unit-slot--0 .battle-unit__sprite-wrap {
+  width: 85px;
+  height: 105px;
 }
 .battle-arena--cinematic .battle-unit__sprite-wrap {
   width: 118px;

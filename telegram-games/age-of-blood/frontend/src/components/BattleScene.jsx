@@ -27,7 +27,7 @@ import {
 import BattleOutcomePanel from './BattleOutcomePanel';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
-import { initVfx, playVfx, playVfxOnEach, configureVfx } from '../utils/vfx';
+import { initVfx, playVfx, playVfxOnEach, playVfxTravel, playVfxDecal, playVfxFlash, configureVfx } from '../utils/vfx';
 import { skillFxFor, basicAttackFx } from '../utils/battleVfxMap';
 import './BattleScene.css';
 import './vfx.css';
@@ -479,9 +479,26 @@ export default function BattleScene({
         areaAlly: areaFor(attackerSide),
         flip: attackerSide === 'B',
         fx: (name, t, opts) => playVfx(name, t, opts),
-        each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, (ms || 90) * durScale),
+        each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, (ms || 110) * durScale),
         delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms * durScale),
+        // P1: снаряд летит ОТ атакующего К цели (fallback — обычный fx на цели).
+        travel: (name, opts) => (byKey(`${attackerSide}-${attackerId}`) && byKey(`${targetSide}-${targetId}`)
+          ? playVfxTravel(name, byKey(`${attackerSide}-${attackerId}`), byKey(`${targetSide}-${targetId}`), opts)
+          : playVfx(name, byKey(`${targetSide}-${targetId}`), opts)),
+        // P3: наземный след у ног цели.
+        decal: (kind, opts) => playVfxDecal(byKey(`${targetSide}-${targetId}`), { kind, ...(opts || {}) }),
       };
+      // P3: на любой наступательный удар — короткий след у ног цели, по стихии.
+      if (offensive && !meta.deathPoint) {
+        const el = String(meta.element || '').toLowerCase();
+        const decalKind = /ice|frost|water|snow/.test(el) ? 'ice'
+          : /fire|flame|burn|magma|lava/.test(el) ? 'scorch'
+            : crit ? 'crater' : 'scorch';
+        ctx.decal(decalKind, { size: crit ? 120 : 92 });
+      }
+      // P5: динамический свет — вспышка арены на крите/ульте.
+      if (entry.kind === 'ultimate') playVfxFlash({ color: 'rgba(255,95,115,.5)', duration: 380 });
+      else if (crit) playVfxFlash({ color: 'rgba(255,190,110,.42)', duration: 260 });
       // Гибель цели — эффект смерти СРАЗУ (мгновенно вместо исчезнувшего юнита),
       // в сохранённой точке (спрайт мёртвого юнита уже удалён из DOM).
       if (meta.deathPoint) ctx.fx('death', meta.deathPoint, { size: 210 });
