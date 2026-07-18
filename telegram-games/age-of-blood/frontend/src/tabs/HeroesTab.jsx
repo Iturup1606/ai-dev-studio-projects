@@ -465,9 +465,9 @@ export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse 
 
       {/* Пыль — запасной путь только для обычных/редких героев */}
       {isCommonOrRare && (() => {
-        const rarityMult = hero.maxStars >= 5 ? 3 : hero.maxStars >= 4 ? 2 : 1;
-        const cost = 200 * hero.stars * rarityMult;
-        const canAfford = heroDust >= cost;
+        // Backend is the source of truth for the star-up dust cost (heroProgressionCosts).
+        const cost = hero.progression?.starUpCost ?? null;
+        const canAfford = cost != null && heroDust >= cost;
         return (
           <div className="star-up-card">
             <div className="star-up-left">
@@ -478,7 +478,7 @@ export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse 
               </div>
             </div>
             <button className="btn-tiny" disabled={!canAfford} onClick={() => onStarUp(hero.uid)}>
-              {t('heroes.upgradeFor', { cost })}
+              {cost != null ? t('heroes.upgradeFor', { cost }) : t('common.loading')}
             </button>
           </div>
         );
