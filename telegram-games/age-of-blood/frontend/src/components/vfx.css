@@ -13,6 +13,14 @@
   overflow: hidden;
 }
 
+/* Якорь эффекта: точка нулевого размера, держит позицию/слой/зеркало (flip).
+   Спрайт внутри центрируется своим translate(-50%,-50%) и анимируется. */
+.vfx-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
 .vfx-sprite {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -128,16 +136,17 @@
 
 @keyframes vfxBurst {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.3) translateY(15%); }
-  25%  { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.3) translateY(-8%); }
+  25%  { opacity: .9; transform: translate(-50%,-50%) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25) translateY(-8%); }
 }
 .vfx-burst { animation-name: vfxBurst; }
 
 /* Расходящаяся нова/волна (огненная волна, ледяная нова, землетрясение) */
 @keyframes vfxNova {
   0%   { opacity: 0; transform: translate(-50%,-50%) scale(.15); }
-  18%  { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.6); }
+  18%  { opacity: .85; }
+  60%  { opacity: .7; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.4); }
 }
 .vfx-nova { animation-name: vfxNova; animation-timing-function: cubic-bezier(.1,.7,.3,1); }
 

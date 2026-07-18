@@ -57,13 +57,12 @@ export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '',
   } else if (el && ELEMENT_TINT[el]) {
     tint = ELEMENT_TINT[el]; // клинок/стрела/копьё в цвет стихии
   }
-  // Снаряд/замах — компактный, чтобы не был громоздким (маг — шар, лучник — стрела).
+  // Обычный удар = ОДИН эффект: сам замах/снаряд и есть удар (цель и так трясётся
+  // и всплывает число урона — отдельная вспышка попадания не нужна, не громоздим).
+  // Маг — шар/болт, лучник — стрела, ближний бой — замах; компактный размер.
   ctx.fx(fx, ctx.target, { size: 120, flip: ctx.flip, ...(tint ? { tint } : {}) });
-  // Попадание — маленькая вспышка.
-  ctx.delay(crit ? 250 : 300, () => {
-    ctx.fx('hit', ctx.target, { size: crit ? 80 : 55 });
-    if (crit) ctx.fx('crit', ctx.target, { size: 120 });
-  });
+  // Крит — единственная короткая вспышка-акцент поверх.
+  if (crit) ctx.delay(220, () => ctx.fx('crit', ctx.target, { size: 110 }));
 }
 
 export const SKILL_FX = {

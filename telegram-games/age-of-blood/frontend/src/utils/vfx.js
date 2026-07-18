@@ -25,12 +25,12 @@ export const VFX = {
   wind: { file: 'fx_wind.webp', size: 180, dur: 1200, cls: 'vfx-rising', layer: 'back' },
   heal: { file: 'fx_heal.webp', size: 190, dur: 1100, cls: 'vfx-heal', layer: 'front' },
   candlelight: { file: 'fx_candlelight.webp', size: 170, dur: 2200, cls: 'vfx-aura', layer: 'back' },
-  fire_rain: { file: 'fx_fire_rain.webp', size: 300, dur: 900, cls: 'vfx-fall', layer: 'front' },
+  fire_rain: { file: 'fx_fire_rain.webp', size: 240, dur: 900, cls: 'vfx-fall', layer: 'front' },
   holy_circle: { file: 'fx_holy_circle.webp', size: 260, dur: 1600, cls: 'vfx-circle', layer: 'ground' },
   hit: { file: 'fx_hit.webp', size: 170, dur: 350, cls: 'vfx-hit', layer: 'front' },
   crit: { file: 'fx_crit.webp', size: 230, dur: 500, cls: 'vfx-crit', layer: 'front' },
   blood: { file: 'fx_blood.webp', size: 190, dur: 700, cls: 'vfx-blood', layer: 'front' },
-  fire_breath: { file: 'fx_fire_breath.webp', size: 280, dur: 800, cls: 'vfx-cone', layer: 'front' },
+  fire_breath: { file: 'fx_fire_breath.webp', size: 230, dur: 800, cls: 'vfx-cone', layer: 'front' },
   burrow: { file: 'fx_burrow.webp', size: 260, dur: 700, cls: 'vfx-burst', layer: 'ground' },
   telegraph: { file: 'fx_telegraph.webp', size: 240, dur: 1200, cls: 'vfx-telegraph', layer: 'ground' },
   death: { file: 'fx_death.webp', size: 200, dur: 1300, cls: 'vfx-death', layer: 'front' },
@@ -40,7 +40,7 @@ export const VFX = {
   shadow_blades: { file: 'fx_shadow_blades.webp', size: 210, dur: 400, cls: 'vfx-slash', layer: 'front' },
   piercing_arrow: { file: 'fx_piercing_arrow.webp', size: 200, dur: 400, cls: 'vfx-projectile', layer: 'front' },
   // ── legendary: elemental magic ──
-  fire_wave: { file: 'fx_fire_wave.webp', size: 320, dur: 800, cls: 'vfx-nova', layer: 'front' },
+  fire_wave: { file: 'fx_fire_wave.webp', size: 250, dur: 800, cls: 'vfx-nova', layer: 'front' },
   magma_eruption: { file: 'fx_magma_eruption.webp', size: 240, dur: 800, cls: 'vfx-burst', layer: 'front' },
   ember_roar: { file: 'fx_ember_roar.webp', size: 240, dur: 1000, cls: 'vfx-rising', layer: 'back' },
   moon_beam: { file: 'fx_moon_beam.webp', size: 240, dur: 900, cls: 'vfx-beam', layer: 'front' },
@@ -52,16 +52,16 @@ export const VFX = {
   reflect_ring: { file: 'fx_reflect_ring.webp', size: 220, dur: 1200, cls: 'vfx-circle', layer: 'front' },
   taunt: { file: 'fx_taunt.webp', size: 130, dur: 1300, cls: 'vfx-status', layer: 'front' },
   bone_spears: { file: 'fx_bone_spears.webp', size: 260, dur: 700, cls: 'vfx-burst', layer: 'ground' },
-  necro_mist: { file: 'fx_necro_mist.webp', size: 280, dur: 1600, cls: 'vfx-aura', layer: 'back' },
+  necro_mist: { file: 'fx_necro_mist.webp', size: 240, dur: 1600, cls: 'vfx-aura', layer: 'back' },
   skull_rise: { file: 'fx_skull_rise.webp', size: 260, dur: 1300, cls: 'vfx-rising', layer: 'front' },
-  holy_blade: { file: 'fx_holy_blade.webp', size: 280, dur: 800, cls: 'vfx-descend', layer: 'front' },
+  holy_blade: { file: 'fx_holy_blade.webp', size: 240, dur: 800, cls: 'vfx-descend', layer: 'front' },
   seraph_wings: { file: 'fx_seraph_wings.webp', size: 260, dur: 1600, cls: 'vfx-wings', layer: 'back' },
   speed_dash: { file: 'fx_speed_dash.webp', size: 220, dur: 500, cls: 'vfx-dash', layer: 'front' },
-  quake: { file: 'fx_quake.webp', size: 300, dur: 800, cls: 'vfx-nova', layer: 'ground' },
+  quake: { file: 'fx_quake.webp', size: 240, dur: 800, cls: 'vfx-nova', layer: 'ground' },
   core_shield: { file: 'fx_core_shield.webp', size: 230, dur: 1800, cls: 'vfx-shield', layer: 'front' },
-  ice_nova: { file: 'fx_ice_nova.webp', size: 300, dur: 850, cls: 'vfx-nova', layer: 'front' },
+  ice_nova: { file: 'fx_ice_nova.webp', size: 240, dur: 850, cls: 'vfx-nova', layer: 'front' },
   ice_prison: { file: 'fx_ice_prison.webp', size: 220, dur: 2000, cls: 'vfx-web', layer: 'front' },
-  snow_domain: { file: 'fx_snow_domain.webp', size: 320, dur: 2200, cls: 'vfx-snow', layer: 'back' },
+  snow_domain: { file: 'fx_snow_domain.webp', size: 250, dur: 2200, cls: 'vfx-snow', layer: 'back' },
   time_rift: { file: 'fx_time_rift.webp', size: 240, dur: 1300, cls: 'vfx-circle', layer: 'front' },
   mirror_shards: { file: 'fx_mirror_shards.webp', size: 220, dur: 1100, cls: 'vfx-hit', layer: 'front' },
   eye_focus: { file: 'fx_eye_focus.webp', size: 130, dur: 1300, cls: 'vfx-status', layer: 'front' },
@@ -79,11 +79,11 @@ export const VFX = {
   lance: { file: 'fx_lance.webp', size: 200, dur: 350, cls: 'vfx-projectile', layer: 'front' },
   hook: { file: 'fx_hook.webp', size: 190, dur: 450, cls: 'vfx-projectile', layer: 'front' },
   lightning: { file: 'fx_lightning.webp', size: 240, dur: 450, cls: 'vfx-zap', layer: 'front' },
-  blood_storm: { file: 'fx_blood_storm.webp', size: 340, dur: 1100, cls: 'vfx-nova', layer: 'front' },
+  blood_storm: { file: 'fx_blood_storm.webp', size: 260, dur: 1100, cls: 'vfx-nova', layer: 'front' },
   blade_orbit: { file: 'fx_blade_orbit.webp', size: 220, dur: 900, cls: 'vfx-circle', layer: 'front' },
-  abyss_wave: { file: 'fx_abyss_wave.webp', size: 340, dur: 900, cls: 'vfx-nova', layer: 'front' },
+  abyss_wave: { file: 'fx_abyss_wave.webp', size: 260, dur: 900, cls: 'vfx-nova', layer: 'front' },
   abyss_shield: { file: 'fx_abyss_shield.webp', size: 230, dur: 1800, cls: 'vfx-shield', layer: 'front' },
-  void_rift: { file: 'fx_void_rift.webp', size: 300, dur: 1100, cls: 'vfx-circle', layer: 'front' },
+  void_rift: { file: 'fx_void_rift.webp', size: 240, dur: 1100, cls: 'vfx-circle', layer: 'front' },
   fire_chains: { file: 'fx_fire_chains.webp', size: 220, dur: 1500, cls: 'vfx-web', layer: 'front' },
   totem: { file: 'fx_totem.webp', size: 200, dur: 1600, cls: 'vfx-slam', layer: 'back' },
   smoke_screen: { file: 'fx_smoke_screen.webp', size: 240, dur: 1400, cls: 'vfx-aura', layer: 'front' },
@@ -135,39 +135,54 @@ export function playVfx(name, target, opts = {}) {
   const overlay = activeOverlay;
   if (!def || !overlay || !overlay.isConnected || !target) return null;
 
+  // Эффект = <img> (анимируется через keyframes, центрируется translate(-50%,-50%))
+  // внутри якоря-обёртки нулевого размера. Позицию/слой/зеркалирование держит якорь,
+  // поэтому flip (scaleX(-1)) НЕ конфликтует с transform из keyframes спрайта.
   const img = document.createElement('img');
   img.src = VFX_PATH + def.file;
   img.className = `vfx-sprite ${def.cls}`;
   img.alt = '';
   img.decoding = 'async';
   img.style.width = `${Math.round((opts.size || def.size) * SIZE_SCALE)}px`;
-  img.style.zIndex = VFX_Z[def.layer] || VFX_Z.front;
+  // Прибиваем к началу якоря — центрирование делает translate(-50%,-50%) из CSS.
+  // Без явных left/top у inline-<img> появляется сдвиг по базовой линии (эффект
+  // «сползал вниз»).
+  img.style.left = '0';
+  img.style.top = '0';
   const dur = Math.round((opts.duration || def.dur) * DUR_SCALE);
   img.style.animationDuration = `${dur}ms`;
-  const transforms = [];
-  if (opts.flip) transforms.push('scaleX(-1)');
-  if (transforms.length) img.style.transform = transforms.join(' ');
   if (opts.tint) img.style.filter = `hue-rotate(${opts.tint}deg)`;
   if (opts.offsetY) img.style.marginTop = `${opts.offsetY}px`;
+
+  const anchor = document.createElement('div');
+  anchor.className = 'vfx-anchor';
+  anchor.style.zIndex = VFX_Z[def.layer] || VFX_Z.front;
+  if (opts.flip) anchor.style.transform = 'scaleX(-1)';
 
   if (target instanceof HTMLElement) {
     const box = overlay.getBoundingClientRect();
     const t = target.getBoundingClientRect();
     if (!t.width && !t.height) return null; // element not laid out / hidden
+    // getBoundingClientRect — координаты ПОСЛЕ CSS-масштаба (игра растягивает свой
+    // фикс-дизайн под окно). А left/top на дочернем узле задаются в ЛОКАЛЬНЫХ
+    // (до-масштабных) единицах — поэтому вьюпорт-дельту делим на масштаб оверлея,
+    // иначе эффект «улетает» пропорционально масштабу.
+    const scale = (overlay.offsetWidth && box.width / overlay.offsetWidth) || 1;
     // Целимся чуть НИЖЕ центра спрайта — на корпус существа, а не над головой
     // (у спрайтов сверху бывает прозрачный запас, из-за чего эффект «висел выше»).
-    img.style.left = `${t.left - box.left + t.width / 2}px`;
-    img.style.top = `${t.top - box.top + t.height * 0.62}px`;
+    anchor.style.left = `${(t.left - box.left + t.width / 2) / scale}px`;
+    anchor.style.top = `${(t.top - box.top + t.height * 0.62) / scale}px`;
   } else if (target && typeof target.x === 'number') {
-    img.style.left = `${target.x}%`;
-    img.style.top = `${target.y}%`;
+    anchor.style.left = `${target.x}%`;
+    anchor.style.top = `${target.y}%`;
   } else {
     return null;
   }
 
-  overlay.appendChild(img);
+  anchor.appendChild(img);
+  overlay.appendChild(anchor);
   window.setTimeout(() => {
-    img.remove();
+    anchor.remove();
     if (opts.onDone) opts.onDone();
   }, dur + 60);
   return img;

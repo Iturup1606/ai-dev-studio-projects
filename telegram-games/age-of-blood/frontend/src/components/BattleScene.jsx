@@ -995,7 +995,7 @@ export default function BattleScene({
           element: atkUnit?.element || '',
           deathPoint,
           durScale: vfxDurScale,
-          sizeScale: 1.18,
+          sizeScale: 1.0, // базовые размеры реестра уже подобраны; без раздувания
         }), 70 / playbackSpeed);
       }
 

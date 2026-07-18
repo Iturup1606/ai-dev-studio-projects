@@ -682,6 +682,21 @@ function buildTowerHeroTeam(user, ctx = {}) {
   });
 }
 
+// Фон арены подземелья меняется каждые 10 этажей — цикл по локациям, включая
+// осадные локации альянса. Полоса = floor 1–10, 11–20, … ; после конца цикл.
+const DUNGEON_BG_ROTATION = [
+  'forest',            // 1–10
+  'desert',            // 11–20
+  'winter',            // 21–30
+  'ruins',             // 31–40
+  'siege-frost',       // 41–50
+  'siege-ash',         // 51–60
+  'siege-grove',       // 61–70
+  'siege-harbor',      // 71–80
+  'siege-crossroads',  // 81–90
+  'siege-throne',      // 91–100
+];
+
 function battleBackgroundTheme(ctx = {}) {
   if (ctx.isPvp) return 'pvp-castle';
   if (ctx.worldIdx === 0) return 'forest';
@@ -689,10 +704,8 @@ function battleBackgroundTheme(ctx = {}) {
   if (ctx.worldIdx === 2) return 'winter';
   const floor = Number(ctx.floor ?? ctx.difficulty);
   if (Number.isFinite(floor) && floor > 0) {
-    if (floor <= 10) return 'forest';
-    if (floor <= 20) return 'desert';
-    if (floor <= 30) return 'winter';
-    return 'blood-arena';
+    const band = Math.floor((floor - 1) / 10) % DUNGEON_BG_ROTATION.length;
+    return DUNGEON_BG_ROTATION[band];
   }
   return 'blood-arena';
 }
