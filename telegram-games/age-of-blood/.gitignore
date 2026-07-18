@@ -41,3 +41,5 @@ backend/dist/
 
 # IDE / local session config
 .claude/
+
+.env*.local
