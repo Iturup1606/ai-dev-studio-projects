@@ -1310,6 +1310,10 @@
 }
 .battle-skill-flash--ally { color: #8fd4ff; text-shadow: 0 0 10px rgba(120,180,255,0.65); }
 .battle-skill-flash--enemy { color: #ff8a6a; text-shadow: 0 0 10px rgba(255,100,80,0.55); }
+/* Урон/лечение навыка в верхней плашке — всегда читаемо, даже если эффект перекрыл
+   число над целью. */
+.battle-skill-flash__dmg { color: #ff6a4d; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+.battle-skill-flash__heal { color: #7fe08a; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
 
 /* ── Status icons above heroes ── */
 .battle-action-badge {

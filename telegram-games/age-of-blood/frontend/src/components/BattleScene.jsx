@@ -1144,7 +1144,11 @@ export default function BattleScene({
       }
 
       if (entry.skillName) {
-        setSkillFlash({ name: entry.skillName, side: attackerIsA ? 'A' : 'B' });
+        // Урон/лечение навыка дублируем в верхнюю плашку — крупный эффект часто
+        // перекрывает число над целью, а тут оно всегда читается «сверху».
+        const flashDmg = offensive && Number(entry.damage) > 0 ? Number(entry.damage) : null;
+        const flashHeal = entry.kind === 'heal' && Number(entry.damage) < 0 ? Math.abs(Number(entry.damage)) : null;
+        setSkillFlash({ name: entry.skillName, side: attackerIsA ? 'A' : 'B', dmg: flashDmg, heal: flashHeal });
         schedule(() => setSkillFlash(null), 700 / playbackSpeed);
       }
 
@@ -1493,6 +1497,8 @@ export default function BattleScene({
         {skillFlash && (
           <div className={`battle-skill-flash battle-skill-flash--${skillFlash.side === 'A' ? 'ally' : 'enemy'}`}>
             ⚡ {skillFlash.name}
+            {skillFlash.dmg ? <span className="battle-skill-flash__dmg"> −{skillFlash.dmg}</span> : null}
+            {skillFlash.heal ? <span className="battle-skill-flash__heal"> +{skillFlash.heal}</span> : null}
           </div>
         )}
 
