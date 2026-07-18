@@ -36,7 +36,7 @@
 @keyframes vfxSlash {
   0%   { opacity: 0; transform: translate(-50%,-50%) rotate(-18deg) scale(.4); }
   25%  { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%,-50%) rotate(8deg)  scale(1.25); }
+  100% { opacity: 0; transform: translate(-50%,-50%) rotate(8deg)  scale(1.12); }
 }
 .vfx-slash { animation-name: vfxSlash; animation-timing-function: cubic-bezier(.2,.9,.3,1); }
 
@@ -56,10 +56,12 @@
 .vfx-crit { animation-name: vfxCrit; }
 
 /* ── Снаряды ── */
+/* Снаряд прилетает и ЗАКАНЧИВАЕТ полёт по центру цели (translate -50%), а не сбоку
+   — иначе визуально «не попадает» по герою. Направление даёт flip якоря. */
 @keyframes vfxProjectile {
-  0%   { opacity: 0; transform: translate(-120%,-50%); }
-  15%  { opacity: 1; }
-  100% { opacity: 1; transform: translate(-30%,-50%); }
+  0%   { opacity: 0; transform: translate(-160%,-50%); }
+  20%  { opacity: 1; }
+  100% { opacity: 1; transform: translate(-50%,-50%); }
 }
 .vfx-projectile { animation-name: vfxProjectile; animation-timing-function: linear; }
 
