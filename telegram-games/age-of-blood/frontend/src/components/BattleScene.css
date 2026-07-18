@@ -732,6 +732,14 @@
 .battle-unit--healing .battle-unit__sprite-wrap {
   animation: battle-heal-glow 0.55s ease;
 }
+/* Контроль: заморозка — ледяной оттенок; оглушение — обесцвечивание. Только filter,
+   чтобы не конфликтовать с transform-анимациями спрайта. Показывает «не двигается». */
+.battle-unit--frozen .battle-sprite-img {
+  filter: brightness(1.12) saturate(0.5) hue-rotate(170deg) drop-shadow(0 0 7px #9fd4ff);
+}
+.battle-unit--stunned .battle-sprite-img {
+  filter: saturate(0.55) brightness(0.92) sepia(0.15);
+}
 
 @keyframes battle-lunge-right {
   0%, 100% { transform: translateX(0); }
