@@ -74,6 +74,26 @@ function pickBattleBg(theme, _seedKey) {
 }
 const ENEMY_ICONS = ['👹', '🐺', '💀'];
 
+// P4.10: цвет числа урона по стихии атакующего (ключи — и emoji, и текст).
+const ELEMENT_COLOR = {
+  fire: '#ff6a2b', '🔥': '#ff6a2b', flame: '#ff6a2b', magma: '#ff6a2b',
+  ice: '#5fd0ff', frost: '#5fd0ff', water: '#5fd0ff', '❄️': '#5fd0ff', '💧': '#5fd0ff',
+  lightning: '#ffd93d', thunder: '#ffd93d', '⚡': '#ffd93d',
+  wind: '#b8f7c0', air: '#b8f7c0', '🌪️': '#b8f7c0', '🌀': '#b8f7c0',
+  earth: '#d0a86a', rock: '#d0a86a', '⛰️': '#d0a86a', '🪨': '#d0a86a',
+  dark: '#b98cff', shadow: '#b98cff', void: '#b98cff', '🌑': '#b98cff', '🌌': '#b98cff',
+  light: '#ffe9a8', holy: '#ffe9a8', '✨': '#ffe9a8', '☀️': '#ffe9a8',
+  blood: '#ff4d6d', '🩸': '#ff4d6d',
+  nature: '#7fdf6a', poison: '#7fdf6a', '🌿': '#7fdf6a', '☠️': '#7fdf6a',
+};
+function elementColorOf(unit) {
+  if (!unit) return null;
+  const raw = String(unit.element || unit.backendElement || unit.elementLabel || '').toLowerCase().trim();
+  if (ELEMENT_COLOR[raw]) return ELEMENT_COLOR[raw];
+  for (const key of Object.keys(ELEMENT_COLOR)) if (raw.includes(key)) return ELEMENT_COLOR[key];
+  return null;
+}
+
 function classifyHit(entry) {
   if (entry.isCounter && entry.kind !== 'dodge' && entry.kind !== 'heal') {
     return { color: '#ff9d3d', size: '15px', icon: '🪨' };
@@ -191,6 +211,7 @@ function BattleUnit({
   isDead,
   hpPulse,
   cc,
+  rage,
 }) {
   const { t } = useI18n();
   const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
@@ -213,6 +234,8 @@ function BattleUnit({
           isApproaching ? 'battle-unit--approach' : '',
           isHit ? 'battle-unit--hit' : '',
           isHealing ? 'battle-unit--healing' : '',
+          statuses.some((s) => s.type === 'burn') ? 'battle-unit--burning' : '',
+          statuses.some((s) => s.type === 'poison') ? 'battle-unit--poisoned' : '',
           cc === 'freeze' ? 'battle-unit--frozen' : '',
           cc === 'stun' ? 'battle-unit--stunned' : '',
           showSlash ? 'battle-unit--slash' : '',
@@ -259,6 +282,11 @@ function BattleUnit({
                 style={{ width: `${pct}%` }}
               />
             </div>
+            {rage != null && !isDead && (
+              <div className={`battle-unit__rage${rage >= 100 ? ' battle-unit__rage--full' : ''}`} aria-hidden>
+                <div className="battle-unit__rage-fill" style={{ width: `${rage}%` }} />
+              </div>
+            )}
           </div>
           <div className="battle-unit__shadow" />
           <div className="battle-unit__ground-contact" aria-hidden />
@@ -277,7 +305,7 @@ function BattleUnit({
           {damages.map((d) => (
             <span
               key={d.id}
-              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''}`}
+              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''} ${d.kind === 'counter-tag' ? 'battle-damage-float--tag' : ''}`}
               style={{ color: d.color, fontSize: d.size }}
             >
               {d.text}
@@ -364,6 +392,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         statuses={ctx.statusesFor(side, h.name)}
         hpPulse={!!ctx.hpPulseFor?.(side, unitKey)}
         cc={ctx.ccFor?.(side, unitKey)}
+        rage={ctx.rageFor?.(side, unitKey)}
         isMounted={isMountedHero(h, heroesCatalog)}
       />
     );
@@ -433,6 +462,7 @@ export default function BattleScene({
   const [bossCameraSide, setBossCameraSide] = useState(null);
   const [hpPulseKeys, setHpPulseKeys] = useState({});
   const [ccKeys, setCcKeys] = useState({}); // юниты под контролем (freeze/stun) — визуал «не двигается»
+  const [rageMap, setRageMap] = useState({}); // P1.2: заряд ульты по юниту (0..100)
   const [ultimateGlow, setUltimateGlow] = useState(false);
   const [bgPack, setBgPack] = useState(() => pickBattleBg());
   const [bgTheme, setBgTheme] = useState('blood-arena');
@@ -623,6 +653,7 @@ export default function BattleScene({
     setUltimateGlow(false);
     setHpPulseKeys({});
     setCcKeys({});
+    setRageMap({});
     setCurrentRound(1);
     lastRoundRef.current = 1;
     const theme = battleMeta?.backgroundTheme
@@ -1051,11 +1082,18 @@ export default function BattleScene({
       else if (kind === 'reflect') text = `↺ -${entry.damage}`;
       else text = hitInfo.icon ? `${hitInfo.icon} -${entry.damage}` : `-${entry.damage}`;
 
+      // P4.10: обычный урон красим в цвет стихии атакующего (крит/ульта/контра/лечение
+      // сохраняют свои акцентные цвета — они важнее).
+      const atkUnitEl = battleResult.teamAResult.find((h) => (h.combatantId || h.name) === attackerId)
+        || battleResult.teamBResult.find((h) => (h.combatantId || h.name) === attackerId);
+      const elemColor = elementColorOf(atkUnitEl);
+      const plainOffensive = offensive && Number(entry.damage) > 0 && !entry.isCounter
+        && kind !== 'crit' && kind !== 'ultimate';
       const float = {
         id: dmgId,
         unitKey: targetKey,
         text,
-        color: skipMeta ? skipMeta.color : hitInfo.color,
+        color: skipMeta ? skipMeta.color : (plainOffensive && elemColor ? elemColor : hitInfo.color),
         size: hitInfo.size,
         kind,
       };
@@ -1063,6 +1101,28 @@ export default function BattleScene({
       schedule(() => {
         setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
       }, 1000 / playbackSpeed);
+
+      // P1.2: обновляем видимый заряд ульты обоих участников из записи боя.
+      if (Number.isFinite(entry.attackerRage) || Number.isFinite(entry.targetRage)) {
+        const aKey = `${attackerSide}-${attackerId}`;
+        setRageMap((prev) => {
+          const next = { ...prev };
+          if (Number.isFinite(entry.attackerRage)) next[aKey] = entry.attackerRage;
+          if (Number.isFinite(entry.targetRage)) next[targetKey] = entry.targetRage;
+          return next;
+        });
+      }
+
+      // P1.1: плашка стихийной/ролевой эффективности (механика уже была скрыта).
+      if (offensive && Number(entry.damage) > 0 && (entry.elementCounter || entry.roleCounter)) {
+        const tagId = ++dmgIdRef.current;
+        const tagText = entry.elementCounter ? t('battleScene.effective') : t('battleScene.counter');
+        setDamageNumbers((prev) => [...prev, {
+          id: tagId, unitKey: targetKey, text: tagText,
+          color: entry.elementCounter ? '#ffd54a' : '#7ec8ff', size: '12px', kind: 'counter-tag',
+        }]);
+        schedule(() => setDamageNumbers((prev) => prev.filter((d) => d.id !== tagId)), 1150 / playbackSpeed);
+      }
 
       if (entry.skillName) {
         setSkillFlash({ name: entry.skillName, side: attackerIsA ? 'A' : 'B' });
@@ -1335,6 +1395,10 @@ export default function BattleScene({
     return ccKeys[`${side}-${name}`] || null; // 'freeze' | 'stun' | null
   }
 
+  function rageFor(side, name) { // P1.2: 0..100 заряд ульты
+    return Math.max(0, Math.min(100, rageMap[`${side}-${name}`] || 0));
+  }
+
   function approachFor(side, key) {
     return approachMotion.side === side && approachMotion.id === key;
   }
@@ -1490,7 +1554,7 @@ export default function BattleScene({
               <div className="battle-side battle-side--allies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamAResult, 'A', hpA, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, attackPhaseFor, approachFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                   })}
                 </div>
@@ -1501,7 +1565,7 @@ export default function BattleScene({
               <div className="battle-side battle-side--enemies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamBResult, 'B', hpB, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, attackPhaseFor, approachFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                   }, battleMeta?.enemies)}
                 </div>

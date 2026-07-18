@@ -736,6 +736,19 @@
 .battle-unit--healing .battle-unit__sprite-wrap {
   animation: battle-heal-glow 0.55s ease;
 }
+/* P3.6: постоянные ауры статусов — горящий юнит тлеет оранжевым, отравленный
+   зеленеет. Заморозка/оглушение (ниже) перебивают их при одновременном действии. */
+.battle-unit--burning .battle-sprite-img {
+  filter: brightness(1.1) saturate(1.25) drop-shadow(0 0 7px rgba(255, 120, 40, .8));
+  animation: unitBurnFlicker 0.9s ease-in-out infinite;
+}
+@keyframes unitBurnFlicker {
+  0%, 100% { filter: brightness(1.06) saturate(1.2) drop-shadow(0 0 5px rgba(255,110,30,.65)); }
+  50%      { filter: brightness(1.16) saturate(1.3) drop-shadow(0 0 10px rgba(255,140,50,.9)); }
+}
+.battle-unit--poisoned .battle-sprite-img {
+  filter: brightness(1.02) saturate(1.15) hue-rotate(55deg) drop-shadow(0 0 6px rgba(120, 220, 90, .7));
+}
 /* Контроль: заморозка — ледяной оттенок; оглушение — обесцвечивание. Только filter,
    чтобы не конфликтовать с transform-анимациями спрайта. Показывает «не двигается». */
 .battle-unit--frozen .battle-sprite-img {
@@ -838,6 +851,31 @@
   box-shadow: 0 1px 2px rgba(0,0,0,0.55), 0 0 6px rgba(0,0,0,0.35);
   opacity: 0.96;
   transition: opacity 0.22s ease;
+}
+/* P1.2: тонкая шкала заряда ульты под HP. Полная — золотое свечение (ульта готова). */
+.battle-unit__rage {
+  width: 64px;
+  height: 3px;
+  margin-top: 2px;
+  background: rgba(0,0,0,0.7);
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.16);
+}
+.battle-unit__rage-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b06bff, #7a4bff);
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+.battle-unit__rage--full .battle-unit__rage-fill {
+  background: linear-gradient(90deg, #ffd54a, #ff9d3d);
+  box-shadow: 0 0 6px rgba(255, 200, 80, 0.9);
+  animation: rageFullPulse 0.8s ease-in-out infinite;
+}
+@keyframes rageFullPulse {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.4); }
 }
 .battle-unit__hp-fill {
   height: 100%;
@@ -1067,6 +1105,14 @@
 }
 .battle-damage-float--heal { color: #6fcf97; }
 .battle-damage-float--dodge { color: #9aa3ad; font-size: 11px; }
+/* P1.1: плашка эффективности стихии/роли — над числом урона, чтобы не перекрывать. */
+.battle-damage-float--tag {
+  top: -30px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .3px;
+  text-shadow: 0 1px 3px rgba(0,0,0,.85);
+}
 
 @keyframes battle-dmg-rise {
   0% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), 4px) scale(0.7); }

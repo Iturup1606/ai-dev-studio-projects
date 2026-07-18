@@ -731,6 +731,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       kind: isCrit ? 'crit' : kind, skillName: skillName || null,
       actionType: actionType || kind,
       isCounter: counterMult > 1,
+      elementCounter: elemMult > 1, // стихийное преимущество (×1.15) — для плашки «⚡ Эффективно»
+      roleCounter: roleMult > 1,    // ролевое преимущество (×) — для плашки «🔰 Контра»
       attackerRage: attacker.rage, targetRage: target.rage,
       fxType: fx.groundFx,
       statusApply: logStatus,
