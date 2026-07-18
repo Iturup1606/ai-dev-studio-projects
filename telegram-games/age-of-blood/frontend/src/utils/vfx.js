@@ -199,6 +199,35 @@ function overlayScale(overlay, box) {
   return (overlay.offsetWidth && box.width / overlay.offsetWidth) || 1;
 }
 
+/**
+ * #2: локальный «свет» от удара — радиальное свечение у цели (цвет стихии).
+ * Читается как «вспышка эффекта осветила героя и землю».
+ */
+export function playVfxGlow(target, opts = {}) {
+  const overlay = activeOverlay;
+  if (!overlay || !overlay.isConnected || !(target instanceof HTMLElement)) return null;
+  const box = overlay.getBoundingClientRect();
+  const scale = overlayScale(overlay, box);
+  const t = target.getBoundingClientRect();
+  if (!t.width) return null;
+  const cx = (t.left - box.left + t.width / 2) / scale;
+  const cy = (t.top - box.top + t.height * 0.55) / scale;
+  const size = Math.round((opts.size || 180) * SIZE_SCALE);
+  const el = document.createElement('div');
+  el.className = 'vfx-glow';
+  el.style.left = `${cx}px`;
+  el.style.top = `${cy}px`;
+  el.style.width = `${size}px`;
+  el.style.height = `${size}px`;
+  el.style.zIndex = VFX_Z.back;
+  if (opts.color) el.style.background = `radial-gradient(circle at center, ${opts.color}, transparent 68%)`;
+  const dur = Math.round((opts.duration || 420) * DUR_SCALE);
+  el.style.animationDuration = `${dur}ms`;
+  overlay.appendChild(el);
+  window.setTimeout(() => { if (el.parentNode) el.remove(); }, dur + 60);
+  return el;
+}
+
 /** P5: короткая вспышка всей арены (крит/ульта) — динамический «свет». */
 export function playVfxFlash(opts = {}) {
   const overlay = activeOverlay;

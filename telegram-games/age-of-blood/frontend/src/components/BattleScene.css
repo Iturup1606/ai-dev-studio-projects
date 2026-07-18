@@ -736,6 +736,25 @@
 .battle-unit--healing .battle-unit__sprite-wrap {
   animation: battle-heal-glow 0.55s ease;
 }
+/* #1 Интеграция спрайтов со сценой — ambient rim-light ПО ЛОКАЦИИ. Кладём на
+   sprite-wrap (следует силуэту, не конфликтует с per-variant grade самого спрайта,
+   покрывает stance/monster/boss). Раньше rim был всегда красный — теперь под фон. */
+.battle-arena--theme-desert .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(255,150,60,.22)); }
+.battle-arena--theme-forest .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(120,200,120,.2)); }
+.battle-arena--theme-winter .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-frost .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(120,175,255,.24)); }
+.battle-arena--theme-siege-grove .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(165,120,255,.24)); }
+.battle-arena--theme-siege-harbor .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(90,205,215,.22)); }
+.battle-arena--theme-ruins .battle-unit__sprite-wrap,
+.battle-arena--theme-pvp-castle .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(180,140,150,.18)); }
+/* blood-arena/siege-ash/crossroads/throne — тёплый красный rim (как и было). */
+.battle-arena--theme-blood-arena .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-ash .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-crossroads .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-throne .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(255,95,55,.22)); }
+
+/* (idle-дыхание уже есть в игре — battle-unit-idle; атмо-перспектива — через P6-размер.) */
+
 /* P3.6: постоянные ауры статусов — горящий юнит тлеет оранжевым, отравленный
    зеленеет. Заморозка/оглушение (ниже) перебивают их при одновременном действии. */
 .battle-unit--burning .battle-sprite-img {
@@ -923,9 +942,9 @@
   height: 22px;
   background: radial-gradient(
     ellipse 100% 100% at 42% 50%,
-    rgba(0, 0, 0, 0.62) 0%,
-    rgba(0, 0, 0, 0.32) 42%,
-    rgba(0, 0, 0, 0.08) 68%,
+    rgba(0, 0, 0, 0.74) 0%,
+    rgba(0, 0, 0, 0.42) 40%,
+    rgba(0, 0, 0, 0.12) 66%,
     transparent 82%
   );
   border-radius: 50%;

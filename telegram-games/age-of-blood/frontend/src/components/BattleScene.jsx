@@ -27,7 +27,7 @@ import {
 import BattleOutcomePanel from './BattleOutcomePanel';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
-import { initVfx, playVfx, playVfxOnEach, playVfxTravel, playVfxDecal, playVfxFlash, configureVfx } from '../utils/vfx';
+import { initVfx, playVfx, playVfxOnEach, playVfxTravel, playVfxDecal, playVfxFlash, playVfxGlow, configureVfx } from '../utils/vfx';
 import { skillFxFor, basicAttackFx } from '../utils/battleVfxMap';
 import './BattleScene.css';
 import './vfx.css';
@@ -525,6 +525,8 @@ export default function BattleScene({
           : /fire|flame|burn|magma|lava/.test(el) ? 'scorch'
             : crit ? 'crater' : 'scorch';
         ctx.decal(decalKind, { size: crit ? 120 : 92 });
+        // #2: локальный свет от удара по стихии — «вспышка осветила цель».
+        playVfxGlow(ctx.target, { color: meta.elementColor || 'rgba(255,175,110,.5)', size: crit ? 240 : 175 });
       }
       // P5: динамический свет — вспышка арены на крите/ульте.
       if (entry.kind === 'ultimate') playVfxFlash({ color: 'rgba(255,95,115,.5)', duration: 380 });
@@ -1060,6 +1062,7 @@ export default function BattleScene({
           heroClass,
           heroId: atkUnit?.templateId || '',
           element: atkUnit?.element || '',
+          elementColor: elementColorOf(atkUnit), // #2: цвет свечения от удара
           deathPoint,
           durScale: vfxDurScale,
           sizeScale: 1.0, // базовые размеры реестра уже подобраны; без раздувания
