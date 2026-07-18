@@ -729,8 +729,44 @@
 .battle-unit--hit .battle-unit__sprite-wrap {
   animation: battle-hit-flash 0.28s ease, battle-hit-knockback 0.24s ease;
 }
+/* P2: отдача направленная — герой (слева) отлетает влево, враг (справа) вправо. */
+.battle-unit--enemy.battle-unit--hit .battle-unit__sprite-wrap {
+  animation: battle-hit-flash 0.28s ease, battle-hit-knockback-right 0.24s ease;
+}
 .battle-unit--healing .battle-unit__sprite-wrap {
   animation: battle-heal-glow 0.55s ease;
+}
+/* #1 Интеграция спрайтов со сценой — ambient rim-light ПО ЛОКАЦИИ. Кладём на
+   sprite-wrap (следует силуэту, не конфликтует с per-variant grade самого спрайта,
+   покрывает stance/monster/boss). Раньше rim был всегда красный — теперь под фон. */
+.battle-arena--theme-desert .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(255,150,60,.22)); }
+.battle-arena--theme-forest .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(120,200,120,.2)); }
+.battle-arena--theme-winter .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-frost .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(120,175,255,.24)); }
+.battle-arena--theme-siege-grove .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(165,120,255,.24)); }
+.battle-arena--theme-siege-harbor .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(90,205,215,.22)); }
+.battle-arena--theme-ruins .battle-unit__sprite-wrap,
+.battle-arena--theme-pvp-castle .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(180,140,150,.18)); }
+/* blood-arena/siege-ash/crossroads/throne — тёплый красный rim (как и было). */
+.battle-arena--theme-blood-arena .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-ash .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-crossroads .battle-unit__sprite-wrap,
+.battle-arena--theme-siege-throne .battle-unit__sprite-wrap { filter: drop-shadow(0 0 11px rgba(255,95,55,.22)); }
+
+/* (idle-дыхание уже есть в игре — battle-unit-idle; атмо-перспектива — через P6-размер.) */
+
+/* P3.6: постоянные ауры статусов — горящий юнит тлеет оранжевым, отравленный
+   зеленеет. Заморозка/оглушение (ниже) перебивают их при одновременном действии. */
+.battle-unit--burning .battle-sprite-img {
+  filter: brightness(1.1) saturate(1.25) drop-shadow(0 0 7px rgba(255, 120, 40, .8));
+  animation: unitBurnFlicker 0.9s ease-in-out infinite;
+}
+@keyframes unitBurnFlicker {
+  0%, 100% { filter: brightness(1.06) saturate(1.2) drop-shadow(0 0 5px rgba(255,110,30,.65)); }
+  50%      { filter: brightness(1.16) saturate(1.3) drop-shadow(0 0 10px rgba(255,140,50,.9)); }
+}
+.battle-unit--poisoned .battle-sprite-img {
+  filter: brightness(1.02) saturate(1.15) hue-rotate(55deg) drop-shadow(0 0 6px rgba(120, 220, 90, .7));
 }
 /* Контроль: заморозка — ледяной оттенок; оглушение — обесцвечивание. Только filter,
    чтобы не конфликтовать с transform-анимациями спрайта. Показывает «не двигается». */
@@ -764,7 +800,12 @@
 }
 @keyframes battle-hit-knockback {
   0% { transform: translateX(0); }
-  35% { transform: translateX(-8px); }
+  35% { transform: translateX(-8px) rotate(-2deg); }
+  100% { transform: translateX(0); }
+}
+@keyframes battle-hit-knockback-right {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(8px) rotate(2deg); }
   100% { transform: translateX(0); }
 }
 
@@ -830,6 +871,31 @@
   opacity: 0.96;
   transition: opacity 0.22s ease;
 }
+/* P1.2: тонкая шкала заряда ульты под HP. Полная — золотое свечение (ульта готова). */
+.battle-unit__rage {
+  width: 64px;
+  height: 3px;
+  margin-top: 2px;
+  background: rgba(0,0,0,0.7);
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.16);
+}
+.battle-unit__rage-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b06bff, #7a4bff);
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+.battle-unit__rage--full .battle-unit__rage-fill {
+  background: linear-gradient(90deg, #ffd54a, #ff9d3d);
+  box-shadow: 0 0 6px rgba(255, 200, 80, 0.9);
+  animation: rageFullPulse 0.8s ease-in-out infinite;
+}
+@keyframes rageFullPulse {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.4); }
+}
 .battle-unit__hp-fill {
   height: 100%;
   border-radius: 2px;
@@ -851,6 +917,12 @@
   align-items: flex-end;
   justify-content: center;
 }
+/* P6: задний ряд (слот 0) чуть мельче — ощущение глубины. Через размер (как уже
+   сделано для среднего союзника), без transform — не конфликтует с анимациями. */
+.battle-unit-slot--0 .battle-unit__sprite-wrap {
+  width: 85px;
+  height: 105px;
+}
 .battle-arena--cinematic .battle-unit__sprite-wrap {
   width: 118px;
   height: 144px;
@@ -870,9 +942,9 @@
   height: 22px;
   background: radial-gradient(
     ellipse 100% 100% at 42% 50%,
-    rgba(0, 0, 0, 0.62) 0%,
-    rgba(0, 0, 0, 0.32) 42%,
-    rgba(0, 0, 0, 0.08) 68%,
+    rgba(0, 0, 0, 0.74) 0%,
+    rgba(0, 0, 0, 0.42) 40%,
+    rgba(0, 0, 0, 0.12) 66%,
     transparent 82%
   );
   border-radius: 50%;
@@ -1052,6 +1124,22 @@
 }
 .battle-damage-float--heal { color: #6fcf97; }
 .battle-damage-float--dodge { color: #9aa3ad; font-size: 11px; }
+/* P1.1: плашка эффективности стихии/роли — над числом урона, чтобы не перекрывать. */
+.battle-damage-float--tag {
+  top: -30px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .3px;
+  text-shadow: 0 1px 3px rgba(0,0,0,.85);
+}
+/* Плашка эффекта навыка (статус + длительность) — ещё выше, над плашкой эффективности. */
+.battle-damage-float--status-tag {
+  top: -46px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  text-shadow: 0 1px 3px rgba(0,0,0,.9);
+}
 
 @keyframes battle-dmg-rise {
   0% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), 4px) scale(0.7); }
@@ -1222,6 +1310,10 @@
 }
 .battle-skill-flash--ally { color: #8fd4ff; text-shadow: 0 0 10px rgba(120,180,255,0.65); }
 .battle-skill-flash--enemy { color: #ff8a6a; text-shadow: 0 0 10px rgba(255,100,80,0.55); }
+/* Урон/лечение навыка в верхней плашке — всегда читаемо, даже если эффект перекрыл
+   число над целью. */
+.battle-skill-flash__dmg { color: #ff6a4d; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+.battle-skill-flash__heal { color: #7fe08a; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
 
 /* ── Status icons above heroes ── */
 .battle-action-badge {

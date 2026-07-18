@@ -21,6 +21,77 @@
   height: 0;
 }
 
+/* P1: снаряд в полёте — без keyframe (движение задаёт anchor.animate). */
+.vfx-proj-travel { animation: none; }
+
+/* P3: наземный след после удара — «мир помнит бой». Появляется и гаснет ~1.5с. */
+.vfx-decal {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(2px);
+  animation-name: vfxDecalFade;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+@keyframes vfxDecalFade {
+  0%   { opacity: 0; }
+  12%  { opacity: .7; }
+  65%  { opacity: .45; }
+  100% { opacity: 0; }
+}
+.vfx-decal--scorch { mix-blend-mode: multiply; background: radial-gradient(ellipse at center, rgba(18,7,3,.92), rgba(40,14,4,.4) 55%, transparent 72%); }
+.vfx-decal--crater { mix-blend-mode: multiply; background: radial-gradient(ellipse at center, rgba(0,0,0,.9),  rgba(0,0,0,.35) 55%, transparent 72%); }
+.vfx-decal--ice    { mix-blend-mode: screen;   background: radial-gradient(ellipse at center, rgba(150,210,255,.6), rgba(120,180,240,.25) 55%, transparent 72%); }
+
+/* v4: decal-СПРАЙТЫ (1024×512) — плоский след у ног, появляется и тает (~1.5с).
+   Режим смешения задаётся инлайн из реестра (multiply/по умолчанию screen базового).
+   Эллиптическая маска гасит края: у арта внутри непрозрачная «плита», без маски
+   multiply рисовал тёмный ПРЯМОУГОЛЬНИК. */
+.vfx-decal-img {
+  animation-name: vfxDecalFade;
+  animation-timing-function: ease-out;
+  filter: blur(0.5px);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at center, #000 38%, transparent 70%);
+  mask-image: radial-gradient(ellipse 50% 50% at center, #000 38%, transparent 70%);
+}
+
+/* P5: вспышка арены (крит/ульта) — динамический свет поверх всей сцены. */
+.vfx-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse at center, rgba(255,240,210,.5), transparent 70%);
+  animation-name: vfxFlash;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+@keyframes vfxFlash {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* #2: локальный свет от удара — цветное свечение у цели. */
+.vfx-glow {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(circle at center, rgba(255,190,120,.55), transparent 68%);
+  animation-name: vfxGlowPulse;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+@keyframes vfxGlowPulse {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6); }
+  25%  { opacity: .85; }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.18); }
+}
+
 .vfx-sprite {
   position: absolute;
   transform: translate(-50%, -50%);

@@ -1170,7 +1170,7 @@ export default {
     metricStatusTicks: 'Status ticks',
     heroDamageAria: 'Damage by hero',
     heroDamageTitle: 'Squad damage',
-    reportTitle: 'Battle report',
+    reportTitle: 'Battle report', summaryTitle: 'Battle summary',
     powerEstimateHint: 'Approximate estimate based on both sides’ stats. Does not predict the battle outcome.',
     powerEstimate: 'Power estimate (approx.)',
     powerBeforeBattle: 'Power before battle',
@@ -1309,7 +1309,7 @@ export default {
   },
   info: { close: 'Close help', title: 'Help', help: 'Help: {title}', tip: 'Hint' },
   battleScene: {
-    statusesAria: 'Buffs and debuffs', miss: 'Miss!', opponent: 'Opponent: {name}',
+    statusesAria: 'Buffs and debuffs', miss: 'Miss!', effective: '⚡ Effective!', counter: '🔰 Counter!', turnsShort: 't', opponent: 'Opponent: {name}',
     powerTip: 'A rough estimate from stats. It does not predict the outcome — victory depends on skills, synergy and the flow of battle.',
     yourPower: 'Your power (estimate)', enemyPower: 'Enemy power (estimate)', skipAnim: 'Skip battle animation', round: 'Round {n}',
     win: '🏆 Victory!', draw: '⚖️ Draw', lose: '💀 Defeat', backArena: 'Back to arena', next: '➡️ Next', nextFloor: '➡️ Next — floor {n}',

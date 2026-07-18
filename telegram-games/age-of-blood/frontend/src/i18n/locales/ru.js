@@ -1174,7 +1174,7 @@ export default {
     metricStatusTicks: 'Тики статусов',
     heroDamageAria: 'Урон по героям',
     heroDamageTitle: 'Урон отряда',
-    reportTitle: 'Отчёт боя',
+    reportTitle: 'Отчёт боя', summaryTitle: 'Сводка боя',
     powerEstimateHint: 'Приблизительная оценка по характеристикам сторон. Не предсказывает исход боя.',
     powerEstimate: 'Оценка силы (приблизительно)',
     powerBeforeBattle: 'Мощь до боя',
@@ -1313,7 +1313,7 @@ export default {
   },
   info: { close: 'Закрыть справку', title: 'Справка', help: 'Справка: {title}', tip: 'Подсказка' },
   battleScene: {
-    statusesAria: 'Бафы и дебафы', miss: 'Промах!', opponent: 'Соперник: {name}',
+    statusesAria: 'Бафы и дебафы', miss: 'Промах!', effective: '⚡ Эффективно!', counter: '🔰 Контра!', turnsShort: 'х', opponent: 'Соперник: {name}',
     powerTip: 'Приблизительная оценка по характеристикам. Не предсказывает исход боя — победа зависит от навыков, синергии и хода сражения.',
     yourPower: 'Твоя сила (оценка)', enemyPower: 'Сила врага (оценка)', skipAnim: 'Пропустить анимацию боя', round: 'Раунд {n}',
     win: '🏆 Победа!', draw: '⚖️ Ничья', lose: '💀 Поражение', backArena: 'Вернуться на арену', next: '➡️ Следующий', nextFloor: '➡️ Следующий — этаж {n}',

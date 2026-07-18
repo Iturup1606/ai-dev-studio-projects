@@ -3343,8 +3343,26 @@ html, body, #root {
   color: var(--text-dim);
   margin: 6px 14px 0;
 }
-.win-text { color: var(--gold-bright); font-family: 'Cinzel', serif; text-align: center; margin: 0; }
-.lose-text { color: #c4504f; font-family: 'Cinzel', serif; text-align: center; margin: 0; }
+.win-text {
+  font-family: 'Cinzel', serif; text-align: center; margin: 0; font-weight: 800;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff4c8 0%, #ffd85a 45%, #f0a83a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.55)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  animation: win-shine 2.4s ease-in-out infinite;
+}
+@keyframes win-shine {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.45)) drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
+  50% { filter: drop-shadow(0 0 16px rgba(255, 220, 120, 0.85)) drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
+}
+.lose-text {
+  font-family: 'Cinzel', serif; text-align: center; margin: 0; font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #d0625f;
+  text-shadow: 0 0 12px rgba(150, 30, 30, 0.5), 0 2px 3px rgba(0, 0, 0, 0.7);
+  filter: saturate(0.9);
+}
+@media (prefers-reduced-motion: reduce) { .win-text { animation: none; } }
 .battle-result--immersive .power-vs-row {
   flex-shrink: 0;
   margin: 6px 14px 0;
@@ -3420,7 +3438,7 @@ html, body, #root {
   margin: 10px 0 4px;
   animation: banner-pop 0.4s ease;
 }
-.battle-banner { font-size: 22px; margin: 0; }
+.battle-banner { font-size: 26px; margin: 0; }
 @keyframes banner-pop {
   0% { opacity: 0; transform: scale(0.7); }
   60% { opacity: 1; transform: scale(1.08); }

@@ -116,6 +116,10 @@ const LazyMarketTab = lazy(() => import('./tabs/MarketTab'));
 const LazyRatingTab = lazy(() => import('./tabs/RatingTab'));
 const LazyEventsTab = lazy(() => import('./tabs/EventsTab'));
 const LazyBattleTab = lazy(() => import('./tabs/BattleTab'));
+// Именованный экспорт BattleAnimationView — для боя за территорию (иначе
+// ReferenceError, ErrorBoundary сбрасывал экран → «Атаковать» ничего не делал).
+const LazyBattleAnimationView = lazy(() =>
+  import('./tabs/BattleTab').then((m) => ({ default: m.BattleAnimationView })));
 const LazyHeroesTab = lazy(() => import('./tabs/HeroesTab'));
 const LazyProfileTab = lazy(() => import('./tabs/ProfileTab'));
 
@@ -184,7 +188,7 @@ import {
   RARITY_STARS,
 } from './app/gameUiShared';
 
-const APP_VERSION = '1.3.6';
+const APP_VERSION = '1.3.7';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -4391,21 +4395,23 @@ function GameApp() {
     );
   } else if (activeTab === 'mines') {
     content = territoryBattleResult ? (
-      <BattleAnimationView
-        battleResult={territoryBattleResult}
-        battleMeta={territoryBattleMeta}
-        onDone={resetTerritoryBattle}
-        onBackToArena={resetTerritoryBattle}
-        backLabel={t('territory.backToTerritory')}
-        outcomeContext={{
-          mode: 'territory',
-          resType: territoryBattleMeta?.resType,
-          guardName: territoryBattleMeta?.guardName,
-          captured: territoryBattleMeta?.captured,
-          lordXp: territoryBattleResult?.winner === 'A' ? 20 : 0,
-          heroDust: territoryBattleResult?.winner === 'A' ? 2 : 0,
-        }}
-      />
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyBattleAnimationView
+          battleResult={territoryBattleResult}
+          battleMeta={territoryBattleMeta}
+          onDone={resetTerritoryBattle}
+          onBackToArena={resetTerritoryBattle}
+          backLabel={t('territory.backToTerritory')}
+          outcomeContext={{
+            mode: 'territory',
+            resType: territoryBattleMeta?.resType,
+            guardName: territoryBattleMeta?.guardName,
+            captured: territoryBattleMeta?.captured,
+            lordXp: territoryBattleResult?.winner === 'A' ? 20 : 0,
+            heroDust: territoryBattleResult?.winner === 'A' ? 2 : 0,
+          }}
+        />
+      </Suspense>
     ) : (
       <TerritoryTab
         territory={user.territory}
