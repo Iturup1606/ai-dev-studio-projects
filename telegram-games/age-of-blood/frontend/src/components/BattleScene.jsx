@@ -190,6 +190,7 @@ function BattleUnit({
   isApproaching,
   isDead,
   hpPulse,
+  cc,
 }) {
   const { t } = useI18n();
   const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
@@ -212,6 +213,8 @@ function BattleUnit({
           isApproaching ? 'battle-unit--approach' : '',
           isHit ? 'battle-unit--hit' : '',
           isHealing ? 'battle-unit--healing' : '',
+          cc === 'freeze' ? 'battle-unit--frozen' : '',
+          cc === 'stun' ? 'battle-unit--stunned' : '',
           showSlash ? 'battle-unit--slash' : '',
         ].filter(Boolean).join(' ')}
       >
@@ -360,6 +363,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         isApproaching={ctx.approachFor(side, unitKey)}
         statuses={ctx.statusesFor(side, h.name)}
         hpPulse={!!ctx.hpPulseFor?.(side, unitKey)}
+        cc={ctx.ccFor?.(side, unitKey)}
         isMounted={isMountedHero(h, heroesCatalog)}
       />
     );
@@ -428,6 +432,7 @@ export default function BattleScene({
   const [approachMotion, setApproachMotion] = useState({ side: null, id: null });
   const [bossCameraSide, setBossCameraSide] = useState(null);
   const [hpPulseKeys, setHpPulseKeys] = useState({});
+  const [ccKeys, setCcKeys] = useState({}); // юниты под контролем (freeze/stun) — визуал «не двигается»
   const [ultimateGlow, setUltimateGlow] = useState(false);
   const [bgPack, setBgPack] = useState(() => pickBattleBg());
   const [bgTheme, setBgTheme] = useState('blood-arena');
@@ -600,6 +605,7 @@ export default function BattleScene({
     setBossCameraSide(null);
     setUltimateGlow(false);
     setHpPulseKeys({});
+    setCcKeys({});
     setCurrentRound(1);
     lastRoundRef.current = 1;
     const theme = battleMeta?.backgroundTheme
@@ -975,6 +981,17 @@ export default function BattleScene({
         setActive(null);
         setHit(null);
         setHealing(null);
+        // Контроль: заморозка/оглушение — юнит пропускает ход. Помечаем визуально
+        // (лёд/звёзды) на время пропуска, чтобы было видно «не двигается».
+        if (entry.kind === 'skip' && (entry.statusApply === 'freeze' || entry.statusApply === 'stun')) {
+          const ccType = entry.statusApply;
+          setCcKeys((prev) => ({ ...prev, [targetKey]: ccType }));
+          schedule(() => setCcKeys((prev) => {
+            const next = { ...prev };
+            delete next[targetKey];
+            return next;
+          }), 900 / playbackSpeed);
+        }
       }
 
       // VFX-пак: рисуем эффект навыка/удара синхронно с моментом попадания.
@@ -1005,10 +1022,14 @@ export default function BattleScene({
       const dmgId = ++dmgIdRef.current;
       let text;
       let kind = entry.kind || 'hit';
+      // Пропуск хода из-за контроля — показываем название контроля (❄️ Заморозка /
+      // 💫 Оглушение), а не «-0».
+      const skipMeta = kind === 'skip' ? STATUS_META[entry.statusApply] : null;
       // Знак — по фактическому изменению HP: лечение и регенерация приходят с
       // отрицательным damage (HP растёт) → «+значение» зелёным; урон и ожог/DoT —
       // положительный damage → «−значение». Так heal/regen всегда «+», ожог «−».
       if (kind === 'dodge') text = t('battleScene.miss');
+      else if (kind === 'skip') text = skipMeta ? `${skipMeta.icon} ${t(skipMeta.labelKey)}` : (entry.skillName ? `⏱ ${entry.skillName}` : '⏱');
       else if (Number(entry.damage) < 0) text = `${hitInfo.icon ? `${hitInfo.icon} ` : ''}+${Math.abs(entry.damage)}`;
       else if (kind === 'reflect') text = `↺ -${entry.damage}`;
       else text = hitInfo.icon ? `${hitInfo.icon} -${entry.damage}` : `-${entry.damage}`;
@@ -1017,7 +1038,7 @@ export default function BattleScene({
         id: dmgId,
         unitKey: targetKey,
         text,
-        color: hitInfo.color,
+        color: skipMeta ? skipMeta.color : hitInfo.color,
         size: hitInfo.size,
         kind,
       };
@@ -1293,6 +1314,10 @@ export default function BattleScene({
     return !!hpPulseKeys[`${side}-${name}`];
   }
 
+  function ccFor(side, name) {
+    return ccKeys[`${side}-${name}`] || null; // 'freeze' | 'stun' | null
+  }
+
   function approachFor(side, key) {
     return approachMotion.side === side && approachMotion.id === key;
   }
@@ -1448,7 +1473,7 @@ export default function BattleScene({
               <div className="battle-side battle-side--allies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamAResult, 'A', hpA, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, attackPhaseFor, approachFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                   })}
                 </div>
@@ -1459,7 +1484,7 @@ export default function BattleScene({
               <div className="battle-side battle-side--enemies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamBResult, 'B', hpB, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, attackPhaseFor, approachFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                   }, battleMeta?.enemies)}
                 </div>
