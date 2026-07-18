@@ -46,11 +46,15 @@
 .vfx-decal--ice    { mix-blend-mode: screen;   background: radial-gradient(ellipse at center, rgba(150,210,255,.6), rgba(120,180,240,.25) 55%, transparent 72%); }
 
 /* v4: decal-СПРАЙТЫ (1024×512) — плоский след у ног, появляется и тает (~1.5с).
-   Режим смешения задаётся инлайн из реестра (multiply/по умолчанию screen базового). */
+   Режим смешения задаётся инлайн из реестра (multiply/по умолчанию screen базового).
+   Эллиптическая маска гасит края: у арта внутри непрозрачная «плита», без маски
+   multiply рисовал тёмный ПРЯМОУГОЛЬНИК. */
 .vfx-decal-img {
   animation-name: vfxDecalFade;
   animation-timing-function: ease-out;
   filter: blur(0.5px);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at center, #000 38%, transparent 70%);
+  mask-image: radial-gradient(ellipse 50% 50% at center, #000 38%, transparent 70%);
 }
 
 /* P5: вспышка арены (крит/ульта) — динамический свет поверх всей сцены. */
