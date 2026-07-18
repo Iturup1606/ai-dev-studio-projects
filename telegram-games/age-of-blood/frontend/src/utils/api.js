@@ -51,11 +51,22 @@ export function setSessionToken(token, remember = true) {
  * @param {object} [body] — если передан, отправляется POST с JSON-телом
  * @param {{ _initRetried?: boolean, _authRetried?: boolean, _storageRetried?: boolean }} [opts]
  */
+function makeRequestId() {
+  return `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export async function api(path, body, opts = {}) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
   const headers = { 'Content-Type': 'application/json' };
   const session = getSessionToken();
   if (session) headers.Authorization = `Bearer ${session}`;
+  // Idempotency: mutating requests carry a request id so the backend can safely
+  // dedupe retries / double clicks without charging the player twice. Keep the
+  // same id across api()-level retries (storage conflict, cold-start re-init).
+  if (body) {
+    if (!opts.requestId) opts.requestId = makeRequestId();
+    headers['x-request-id'] = opts.requestId;
+  }
 
   let res;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;

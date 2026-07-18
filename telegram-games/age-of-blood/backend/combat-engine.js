@@ -379,6 +379,7 @@ function skillHasHeal(skill) {
 
 const NEGATIVE_STATUSES = new Set([
   'dot', 'anti_heal', 'stun', 'freeze', 'silence', 'blind', 'curse', 'mark',
+  'burn', 'poison', 'slow',
 ]);
 const TEAM_ALLY_RE = /ally|allies|союз|отряд|team|party|всех/i;
 
@@ -687,7 +688,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       + (skillBehavior.lifesteal ? 0.08 : 0);
     let lifestealHeal = 0;
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
-      const heal = Math.round(dmg * Math.min(0.45, lifestealPct));
+      const antiHeal = hasActiveStatus(attacker, new Set(['anti_heal']), round);
+      const antiHealMult = antiHeal ? 0.45 : 1;
+      const heal = Math.round(dmg * Math.min(0.45, lifestealPct) * antiHealMult);
       if (heal > 0) {
         attacker.curHp = Math.min(attacker.maxHp, attacker.curHp + heal);
         lifestealHeal = heal;
@@ -818,12 +821,31 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         const regenScale = round >= suddenDeathFrom
           ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1))
           : 1;
-        delta += Math.max(8, Math.round(f.maxHp * 0.02 * regenPow * regenScale));
+        const antiHeal = hasActiveStatus(f, new Set(['anti_heal']), round);
+        const antiHealMult = antiHeal ? 0.45 : 1;
+        delta += Math.max(8, Math.round(f.maxHp * 0.02 * regenPow * regenScale * antiHealMult));
       }
       if (delta === 0) return;
       const before = f.curHp;
       f.curHp = Math.max(0, Math.min(f.maxHp, f.curHp + delta));
       if (before === f.curHp) return;
+      // DoT (burn/poison/dot) can kill — give cheatDeath and Void Clock the same
+      // protection they get against direct hits, so a burn/poison tick doesn't
+      // bypass a death-prevention mechanic the player paid for.
+      if (delta < 0 && f.curHp <= 0) {
+        const alliesOfTarget = sideTeam(f);
+        const voidClockBearer = alliesOfTarget.find(
+          (a) => a.mythicTraitKey === 'void_clock' && a.curHp > 0 && !a.voidClockUsed,
+        );
+        if (voidClockBearer) {
+          f.curHp = 1;
+          voidClockBearer.voidClockUsed = true;
+          f.skipNextTurn = true;
+        } else if (f.cheatDeath && !f.cheatDeathUsed) {
+          f.curHp = 1;
+          f.cheatDeathUsed = true;
+        }
+      }
       tryAbyssalDominion(f);
       log.push({
         round,
@@ -1003,10 +1025,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (action.type === 'aoe') {
       const actionMult = skillDamageMultiplier(action.skill, 0.65) * skillLevelScale(action.skill, 0.025);
       const hitKind = (action.skill?.slot === 4) ? 'ultimate' : 'aoe';
-      liveEnemies.forEach((tgt) => {
+      for (const tgt of liveEnemies) {
+        // Thorns from an earlier target can kill the caster mid-swing — stop the
+        // AoE immediately so a dead attacker doesn't keep hitting the rest.
+        if (fighter.curHp <= 0) break;
         const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
         pushHit(fighter, tgt, damage, isCrit, hitKind, action.skill.name, 'aoe', action.skill);
-      });
+      }
       // Hybrid AoE (Bloodstorm, Siphon, …): area damage then heal
       if (skillHasHeal(action.skill)) applySupportHeal(action.skill, 0.14);
       return;
@@ -1070,10 +1095,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // Slot-4 AoE ultimates keep area targeting with ultimate FX/kind.
       if (isAoeSkill(action.skill)) {
         const actionMult = skillDamageMultiplier(action.skill, 0.85) * skillLevelScale(action.skill, 0.035);
-        liveEnemies.forEach((tgt) => {
+        for (const tgt of liveEnemies) {
+          if (fighter.curHp <= 0) break; // dead caster stops the ultimate AoE
           const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
           pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate', action.skill);
-        });
+        }
         if (skillHasHeal(action.skill)) applySupportHeal(action.skill, 0.14);
         return;
       }

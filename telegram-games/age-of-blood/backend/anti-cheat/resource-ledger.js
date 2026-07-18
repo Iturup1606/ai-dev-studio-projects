@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { normalizeUserResources, spendResource, grantPurchasedCrystals } = require('../resources');
 const { appendResourceLogEntry } = require('./security-profile');
 const { recordEconomyDelta } = require('../economy-telemetry');
-const { makeRequestId } = require('./idempotency');
+const { makeRequestId, wasClaimed, recordClaim } = require('./idempotency');
 
 const TRACKED_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
 
@@ -87,6 +87,13 @@ function applyResourceChange(user, deltas, ctx, gameSecurity = null) {
  */
 function chargeResources(user, cost, ctx, gameSecurity = null) {
   normalizeUserResources(user);
+  const requestId = ctx.requestId || makeRequestId();
+  // Idempotency: the same requestId must never charge twice. A replayed request
+  // (double click, network retry, serverless cold-start duplicate) gets a safe
+  // no-op response instead of silently double-spending the player's resources.
+  if (wasClaimed(user, 'resource_charge', requestId)) {
+    return { ok: true, idempotentReplay: true, requestId };
+  }
   for (const [key, amount] of Object.entries(cost)) {
     if (!amount) continue;
     const have = key === 'heroDust' ? (user.heroDust || 0) : (user.resources[key] || 0);
@@ -98,8 +105,9 @@ function chargeResources(user, cost, ctx, gameSecurity = null) {
   for (const [key, amount] of Object.entries(cost)) {
     if (amount) neg[key] = -amount;
   }
-  applyResourceChange(user, neg, ctx, gameSecurity);
-  return { ok: true };
+  applyResourceChange(user, neg, { ...ctx, requestId }, gameSecurity);
+  recordClaim(user, 'resource_charge', requestId, { requestId });
+  return { ok: true, requestId };
 }
 
 module.exports = {
