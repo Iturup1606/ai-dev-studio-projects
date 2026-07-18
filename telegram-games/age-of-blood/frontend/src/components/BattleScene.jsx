@@ -82,6 +82,8 @@ function classifyHit(entry) {
     case 'dodge':    return { color: '#9aa3ad', size: '13px', icon: '💨' };
     case 'crit':     return { color: '#ff6b1a', size: '18px', icon: '💥' };
     case 'heal':     return { color: '#6fcf97', size: '14px', icon: '💚' };
+    case 'regen':    return { color: '#6fcf97', size: '13px', icon: '💚' };
+    case 'dot':      return { color: '#ff7a2a', size: '13px', icon: '🔥' };
     case 'aoe':      return { color: '#7b7bff', size: '14px', icon: '🌀' };
     case 'ultimate': return { color: '#ff3355', size: '18px', icon: '🌟' };
     case 'power':    return { color: '#e0b040', size: '14px', icon: '⚡' };
@@ -272,7 +274,7 @@ function BattleUnit({
           {damages.map((d) => (
             <span
               key={d.id}
-              className={`battle-damage-float ${d.kind === 'heal' ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''}`}
+              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''}`}
               style={{ color: d.color, fontSize: d.size }}
             >
               {d.text}
@@ -1003,8 +1005,11 @@ export default function BattleScene({
       const dmgId = ++dmgIdRef.current;
       let text;
       let kind = entry.kind || 'hit';
+      // Знак — по фактическому изменению HP: лечение и регенерация приходят с
+      // отрицательным damage (HP растёт) → «+значение» зелёным; урон и ожог/DoT —
+      // положительный damage → «−значение». Так heal/regen всегда «+», ожог «−».
       if (kind === 'dodge') text = t('battleScene.miss');
-      else if (kind === 'heal') text = `+${Math.abs(entry.damage)}`;
+      else if (Number(entry.damage) < 0) text = `${hitInfo.icon ? `${hitInfo.icon} ` : ''}+${Math.abs(entry.damage)}`;
       else if (kind === 'reflect') text = `↺ -${entry.damage}`;
       else text = hitInfo.icon ? `${hitInfo.icon} -${entry.damage}` : `-${entry.damage}`;
 
