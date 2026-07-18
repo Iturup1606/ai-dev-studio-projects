@@ -46,6 +46,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [grantResult, setGrantResult] = useState(null);
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerList, setPlayerList] = useState(null);
+  const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
   const [seasonConfirm, setSeasonConfirm] = useState('');
   const [seasonResult, setSeasonResult] = useState(null);
@@ -136,6 +137,35 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}`, undefined, 'DELETE');
       setPlayerList((prev) => (prev ? { ...prev, players: (prev.players || []).filter((p) => p.id !== player.id) } : prev));
       setPlayer(null); setGrantResult(null); setPlayerId('');
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function banPlayer(banned) {
+    if (!player) return;
+    const hours = banForm.hours.trim() ? Math.max(0, Number(banForm.hours) || 0) : null;
+    const reason = banForm.reason.trim();
+    if (banned && !reason) { setError('Укажите причину блокировки'); return; }
+    const span = banned ? (hours ? `на ${hours} ч` : 'НАВСЕГДА') : '';
+    if (banned && !window.confirm(`Заблокировать игрока?\n\nID: ${player.id}\nИмя: ${player.lordName || '—'}\nСрок: ${span}\nПричина: ${reason}\n\nИгрок не сможет играть.`)) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/ban`, { banned, hours, reason });
+      setBanForm({ hours: '', reason: '' });
+      await loadPlayer();
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function grantHeroes(rarity = 'legendary') {
+    if (!player) return;
+    const label = rarity === 'legendary' ? 'все легендарки' : `всех ${rarity}`;
+    if (!window.confirm(`Выдать ${label} игроку ${player.lordName || player.id} (${player.id})?`)) return;
+    setBusy(true); setError('');
+    try {
+      const d = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant-heroes`, { rarity });
+      window.alert(`Выдано новых: ${d.grantedCount}. Уже было: ${d.skipped?.length || 0}. Всего героев: ${d.heroesTotal}.`);
+      await loadPlayer();
     } catch (e) { fail(e); }
     setBusy(false);
   }
@@ -502,7 +532,40 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               ))}
             </div>
 
+            <h3>Кошелёк и реальные деньги</h3>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>💵 Занёс реальных денег</span><strong>${(player.realMoneyUsd ?? 0).toFixed(2)}</strong></article>
+              <article><span>💎 Алмазы (баланс)</span><strong>{fmt(player.wallet?.crystals || 0)}</strong></article>
+              <article><span>💎 Куплено (не потрачено)</span><strong>{fmt(player.wallet?.purchasedCrystals || 0)}</strong></article>
+              <article><span>🩸 Кровавые рубины</span><strong>{fmt(player.wallet?.bloodRubies || 0)}</strong></article>
+            </div>
+            <div className="admin-mail__rewards admin-player__resources">
+              <div className="admin-economy__metric" style={{ flexBasis: '100%' }}>
+                <span>Кошелёк (Solana)</span>
+                <b>{player.wallet?.address ? <code>{player.wallet.address}</code> : '— не привязан'}</b>
+              </div>
+              {player.wallet?.tokenBalance != null && (
+                <div className="admin-economy__metric"><span>Токен BLOOD</span><b>{player.wallet.tokenBalance}</b></div>
+              )}
+            </div>
+            {player.purchases?.recent?.length > 0 && (
+              <div className="admin-economy__table-wrap" style={{ marginTop: 8 }}>
+                <table>
+                  <thead><tr><th>Товар</th><th>Сумма</th><th>Валюта</th><th>Статус</th><th>Когда</th></tr></thead>
+                  <tbody>
+                    {player.purchases.recent.map((p, i) => (
+                      <tr key={i}><td>{p.productId || '—'}</td><td>{p.amount ?? '—'}</td><td>{p.currency || '—'}</td><td>{p.status || '—'}</td><td className="admin-player__ts">{p.at || '—'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <h3>Герои</h3>
+            <div className="admin-mod__lookup" style={{ marginBottom: 8 }}>
+              <button type="button" disabled={busy} onClick={() => grantHeroes('legendary')}>👑 Выдать все легендарки</button>
+              <button type="button" disabled={busy} onClick={() => grantHeroes('mythic')}>✦ Выдать всех мификов</button>
+            </div>
             <div className="admin-economy__table-wrap">
               <table>
                 <thead><tr><th>Имя</th><th>Редкость</th><th>Уровень</th><th>Звёзды</th></tr></thead>
@@ -530,6 +593,26 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   <strong>Ресурсы обновлены</strong>
                   <div className="admin-player__grant-result">{Object.entries(grantResult).map(([key, value]) => <span key={key}>{PLAYER_RESOURCE_LABELS[key] || key}: {fmt(value)}</span>)}</div>
                 </div>
+              )}
+            </div>
+
+            <div className="admin-player__grant">
+              <h3>Блокировка аккаунта</h3>
+              {player.ban?.active ? (
+                <div className="admin-mail__success" style={{ borderColor: '#b72c3b' }}>
+                  <strong>🚫 Заблокирован{player.ban.permanent ? ' навсегда' : player.ban.until ? ` до ${new Date(player.ban.until).toLocaleString('ru-RU')}` : ''}</strong>
+                  {player.ban.reason && <div className="admin-player__hint">Причина: {player.ban.reason}</div>}
+                  <button type="button" className="admin-danger-btn" disabled={busy} style={{ marginTop: 8 }} onClick={() => banPlayer(false)}>✓ Разблокировать</button>
+                </div>
+              ) : (
+                <>
+                  <p className="admin-player__hint">Полная блокировка рубит все действия игрока. Часы пусто/0 = навсегда («до выяснения обстоятельств»).</p>
+                  <div className="admin-mod__lookup">
+                    <label>Часов (пусто = навсегда)<input type="number" min="0" value={banForm.hours} onChange={(e) => setBanForm((c) => ({ ...c, hours: e.target.value }))} placeholder="напр. 72" /></label>
+                    <label>Причина<input value={banForm.reason} onChange={(e) => setBanForm((c) => ({ ...c, reason: e.target.value }))} placeholder="Обязательно" /></label>
+                  </div>
+                  <button type="button" className="admin-danger-btn" disabled={busy || !banForm.reason.trim()} onClick={() => banPlayer(true)}>🚫 Заблокировать</button>
+                </>
               )}
             </div>
           </div>

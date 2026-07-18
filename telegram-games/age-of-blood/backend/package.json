@@ -1,12 +1,12 @@
 {
   "name": "age-of-blood-backend",
-  "version": "1.3.2",
+  "version": "1.3.5",
   "private": true,
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/request-persist.test.js tests/real-shop.test.js tests/game-season.test.js tests/admin-economy.test.js tests/mail-system.test.js",
+    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/request-persist.test.js tests/real-shop.test.js tests/game-season.test.js tests/admin-economy.test.js tests/mail-system.test.js tests/social.test.js",
     "economy:simulate": "node ../scripts/simulate-season-economy.js",
     "session:simulate": "node ../scripts/simulate-first-session.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"

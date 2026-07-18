@@ -22,13 +22,22 @@ export function inferSkillBehavior(skill) {
   };
 }
 
+// Каждый уровень навыка усиливает эффект (в бою — skillLevelScale: 1 + lvl×perLevel,
+// потолок ×2.5). Показываем этот же прирост в UI, чтобы после апгрейда процент рос.
+export function skillLevelScale(skill, perLevel = 0.03, cap = 2.5) {
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  return Math.min(cap, 1 + lv * perLevel);
+}
+
 export function skillCombatStats(skill) {
   if (!skill) {
     return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0 };
   }
+  const dmgScale = skillLevelScale(skill, 0.03);
+  const healScale = skillLevelScale(skill, 0.02);
   return {
-    damagePct: Math.max(0, Math.round(Number(skill.damagePct) || 0)),
-    healPct: Math.max(0, Math.round(Number(skill.healPct) || 0)),
+    damagePct: Math.max(0, Math.round((Number(skill.damagePct) || 0) * dmgScale)),
+    healPct: Math.max(0, Math.round((Number(skill.healPct) || 0) * healScale)),
     durationTurns: Math.max(0, Math.round(Number(skill.durationTurns) || 0)),
     cooldown: Math.max(0, Math.round(Number(skill.cooldown) || 0)),
   };
@@ -65,7 +74,7 @@ function resolveAtk(context) {
  * Клэмп 0.1..4.5 повторяет backend skillDamageMultiplier.
  */
 export function effectiveSkillDamage(skill, context) {
-  const pct = Math.max(0, Number(skill?.damagePct) || 0);
+  const pct = Math.max(0, (Number(skill?.damagePct) || 0) * skillLevelScale(skill, 0.03));
   const atk = resolveAtk(context);
   if (pct <= 0 || atk <= 0) return 0;
   const mult = Math.min(4.5, Math.max(0.1, pct / 100));

@@ -17,6 +17,9 @@ const ROUTE_FIELD_ALLOWLIST = {
   '/api/solana/wallet/link': ['walletAddress'],
   '/api/wallet/bind': ['walletAddress'], // signed bind — address is verified, not trusted
   '/api/rank/claim': [], // tierId only
+  // Treasury donation amounts are player-chosen INPUTS (server verifies the player
+  // actually has them), not client-computed rewards — otherwise donation is impossible.
+  '/api/alliance/treasury/donate': ['gold', 'wood', 'stone', 'iron'],
 };
 
 const ROUTE_FIELD_ALLOWLIST_PATTERNS = [

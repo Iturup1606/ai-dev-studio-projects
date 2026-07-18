@@ -548,9 +548,11 @@ export default function BattleTab({
                             ? t('battle.enemyLabel', { list: formatEnemyPreviewList(enemyPreview, t) })
                             : t('battle.pickSquadStart')}
                       </p>
-                      {pvePreview?.floorReward && selectedFloor === maxUnlocked && (
+                      {pvePreview?.floorReward && (
                         <p className="monsters-floor-reward">
-                          {t('battle.firstClearReward', { name: pvePreview.floorReward.name })}
+                          {(pvePreview.floorReward.chance ?? 1) >= 1
+                            ? t('battle.firstClearReward', { name: pvePreview.floorReward.name })
+                            : t('battle.chestDropChance', { pct: Math.round((pvePreview.floorReward.chance || 0) * 100), name: pvePreview.floorReward.name })}
                         </p>
                       )}
                     </div>

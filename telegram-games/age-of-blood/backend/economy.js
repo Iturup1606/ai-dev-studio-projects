@@ -174,6 +174,7 @@ function heroLevelUpCost(heroLevel) {
 const SKILL_UPGRADE_BASE = 500;
 const SKILL_UPGRADE_GROWTH = 1.5;
 const SKILL_GOLD_ALT_MAX_LEVEL = 3;
+const MAX_SKILL_LEVEL = 5; // навык качается максимум до 5 уровня
 const SKILL_GOLD_ALT_MULT = 12;
 
 function skillUpgradeCost(skillLevel, currency = 'crystals') {
@@ -185,6 +186,7 @@ function skillUpgradeCost(skillLevel, currency = 'crystals') {
 }
 
 function skillUpgradeCostOptions(skillLevel) {
+  if (skillLevel >= MAX_SKILL_LEVEL) return { maxed: true };
   const crystals = skillUpgradeCost(skillLevel, 'crystals');
   const opts = { crystals };
   if (skillLevel < SKILL_GOLD_ALT_MAX_LEVEL) {
@@ -379,6 +381,7 @@ module.exports = {
   skillUpgradeCost,
   skillUpgradeCostOptions,
   SKILL_GOLD_ALT_MAX_LEVEL,
+  MAX_SKILL_LEVEL,
   amuletUpgradeCost,
   territoryExpandCost,
   backpackExpandCost,

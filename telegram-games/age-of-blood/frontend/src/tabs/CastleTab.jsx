@@ -113,6 +113,7 @@ export function CastleHubScreen({
   activeSquad,
   onOpenMail,
   mailSummary,
+  socialSummary,
   onOpenSeasonPass,
   seasonPass,
   userId,
@@ -277,9 +278,12 @@ export function CastleHubScreen({
               <span className="castle-hub__float-icon">
                 {action.img ? <NavIcon src={action.img} alt="" /> : action.icon}
               </span>
-              {action.key === 'mail' && (mailSummary?.unreadCount || mailSummary?.claimableCount) > 0 && (
-                <span className="castle-hub__mail-badge">{Math.min(99, mailSummary.unreadCount || mailSummary.claimableCount)}</span>
-              )}
+              {action.key === 'mail' && (() => {
+                const mailN = (mailSummary?.unreadCount || 0) + (mailSummary?.claimableCount || 0);
+                const socialN = (socialSummary?.requests || 0) + (socialSummary?.unreadDm || 0);
+                const total = mailN + socialN;
+                return total > 0 ? <span className="castle-hub__mail-badge">{Math.min(99, total)}</span> : null;
+              })()}
             </button>
             <span className="castle-hub__float-caption">{t(`hub.${action.key}`)}</span>
           </div>

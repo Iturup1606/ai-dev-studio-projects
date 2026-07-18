@@ -20,6 +20,8 @@ function registerBattleRoutes(app, deps) {
     enemyPreviewFromTeam,
     battleBackgroundTheme,
     chestDropForFloor,
+    chestTypeForFloor,
+    chestDropChance,
     CHEST_TYPES,
     requireServerBattleTeam,
     heroToBattler,
@@ -213,7 +215,9 @@ function registerBattleRoutes(app, deps) {
     const avgLevel = avgBattleTeamLevel(user);
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
     const isNewFloorPreview = ctx.type === 'pve' && ctx.floor === (user.pveTier || 0) + 1;
-    const chestPreviewId = isNewFloorPreview ? chestDropForFloor(ctx.floor, ctx.isBoss, true) : null;
+    // Превью показывает ПОТЕНЦИАЛЬНЫЙ сундук + шанс дропа (не гарантию каждый раз).
+    const chestPreviewId = ctx.type === 'pve' ? chestTypeForFloor(ctx.floor, ctx.isBoss) : null;
+    const chestPreviewChance = ctx.type === 'pve' ? chestDropChance(ctx.isBoss, isNewFloorPreview) : 0;
 
     const session = await ac.createPveBattleSession(user, {
       type: ctx.type,
@@ -234,7 +238,7 @@ function registerBattleRoutes(app, deps) {
       isBoss: ctx.isBoss,
       enemies: enemyPreviewFromTeam(enemies),
       backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
-      floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name } : null,
+      floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name, chance: chestPreviewChance } : null,
     });
   });
 
@@ -307,21 +311,23 @@ function registerBattleRoutes(app, deps) {
       }
     } else user.losses = (user.losses || 0) + 1;
 
-    // Золото/дерево/железо ×ECON_SCALE (в масштабе новой экономики). Алмазы (crystals) не трогаем.
-    let reward = isMap
-      ? { gold: (80 + worldIdx * 80 + stageIdx * 40) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, wood: (20 + stageIdx * 5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: result.winner === 'A' ? (stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) : 2 }
-      : {
-        gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-        wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-        iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
-        crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
-      };
+    // Поражение не даёт наград (1.3.3) — награда строится и начисляется только при победе.
+    // Золото/дерево/железо ×ECON_SCALE (в масштабе новой экономики).
+    let reward = {};
     let chestDrop = null;
     let bossChestDrop = null;
     let materialDrop = null;
     let bloodRubiesDrop = 0;
     let bossTier = null;
     if (result.winner === 'A') {
+      reward = isMap
+        ? { gold: (80 + worldIdx * 80 + stageIdx * 40) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, wood: (20 + stageIdx * 5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2 }
+        : {
+          gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+          wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+          iron: ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
+          crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
+        };
       ensureAccountExpertise(user);
       const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
       if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
@@ -477,15 +483,16 @@ function registerBattleRoutes(app, deps) {
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
 
-    const reward = won
-      ? { gold: 150 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: 8 }
-      : { gold: 40 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: 1 };
-    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pvp');
-    ac.applyResourceChange(user, reward, {
-      actionType: won ? 'battle_pvp_win' : 'battle_pvp_loss',
-      requestId,
-      meta: { pvpSessionId, opponentId, opponentName },
-    });
+    // Поражение не даёт наград (1.3.3) — только победа.
+    const reward = won ? { gold: 150 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: 8 } : {};
+    if (won) {
+      if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals, 'pvp');
+      ac.applyResourceChange(user, reward, {
+        actionType: 'battle_pvp_win',
+        requestId,
+        meta: { pvpSessionId, opponentId, opponentName },
+      });
+    }
 
     ac.recordPvpBattle(user, {
       battleId: pvpBattleId,
@@ -584,13 +591,8 @@ function registerBattleRoutes(app, deps) {
     } else user.losses = (user.losses || 0) + 1;
 
     const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
-    // Награда Башни ×ECON_SCALE — в одном масштабе с Подземельем/Картой (что и показывает фронт).
-    let reward = {
-      gold: (70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-      wood: (25 + Math.floor(floor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-      iron: result.winner === 'A' && ctx.isBoss ? Math.floor(5 + floor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
-      crystals: result.winner === 'A' ? (isNewFloor ? (ctx.isBoss ? 15 : 5) : 2) : 1,
-    };
+    // Поражение не даёт наград (1.3.3) — награда строится только при победе.
+    let reward = {};
     let bossChestDrop = null;
     let materialDrop = null;
     let bloodRubiesDrop = 0;
@@ -603,6 +605,12 @@ function registerBattleRoutes(app, deps) {
     }
 
     if (result.winner === 'A') {
+      reward = {
+        gold: (70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+        wood: (25 + Math.floor(floor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+        iron: ctx.isBoss ? Math.floor(5 + floor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
+        crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
+      };
       ensureAccountExpertise(user);
       const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
       if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
@@ -732,12 +740,13 @@ function registerBattleRoutes(app, deps) {
     if (wavesWon > 0) user.wins = (user.wins || 0) + 1;
     else user.losses = (user.losses || 0) + 1;
 
-    const reward = {
+    // Поражение (0 выигранных волн) — без наград; иначе награда за выигранные волны.
+    const reward = wavesWon > 0 ? {
       gold: (60 * wavesWon + Math.round(avg * 4 * wavesWon)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
       wood: 20 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
       stone: 15 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
       crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
-    };
+    } : {};
     if (wavesWon > 0) {
       // Масштабируем награды талантами аккаунта (как /pve и /tower); крист — после, с капом.
       ensureAccountExpertise(user);

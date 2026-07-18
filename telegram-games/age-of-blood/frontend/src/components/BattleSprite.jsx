@@ -44,25 +44,34 @@ export default function BattleSprite({
       }}
       onError={(e) => {
         const img = e.target;
-        if (img.dataset.fallback === '2') {
+        // Явная цепочка: webp → png → placeholder → (крайний случай) скрыть.
+        // Герой НИКОГДА не исчезает раньше времени — сначала всегда placeholder.
+        if (img.dataset.fb === 'placeholder') {
+          // Не загрузился даже placeholder — последний рубеж.
           if (isMonster) setFailed(true);
           else img.style.display = 'none';
           return;
         }
-        img.dataset.fallback = '2';
+        if (img.dataset.fb === 'png') {
+          // png не загрузился → заглушка (герой) / эмодзи (монстр).
+          if (isMonster) { setFailed(true); return; }
+          img.dataset.fb = 'placeholder';
+          img.src = '/images/heroes/placeholder.png';
+          return;
+        }
+        // Первый сбой (обычно webp): пробуем png-вариант.
         if (src?.includes('.webp')) {
           const png = src.replace('.webp', '.png').replace(/\?v=[^&]+/, '');
           if (png !== src) {
+            img.dataset.fb = 'png';
             img.src = png;
             return;
           }
         }
-        if (!isMonster) {
-          img.src = '/images/heroes/placeholder.png';
-          img.dataset.fallback = '1';
-          return;
-        }
-        setFailed(true);
+        // png-варианта нет → сразу заглушка (герой) / эмодзи (монстр).
+        if (isMonster) { setFailed(true); return; }
+        img.dataset.fb = 'placeholder';
+        img.src = '/images/heroes/placeholder.png';
       }}
     />
   );
