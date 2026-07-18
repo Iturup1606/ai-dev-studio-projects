@@ -305,7 +305,7 @@ function BattleUnit({
           {damages.map((d) => (
             <span
               key={d.id}
-              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''} ${d.kind === 'counter-tag' ? 'battle-damage-float--tag' : ''}`}
+              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''} ${d.kind === 'counter-tag' ? 'battle-damage-float--tag' : ''} ${d.kind === 'status-tag' ? 'battle-damage-float--status-tag' : ''}`}
               style={{ color: d.color, fontSize: d.size }}
             >
               {d.text}
@@ -1125,6 +1125,22 @@ export default function BattleScene({
           color: entry.elementCounter ? '#ffd54a' : '#7ec8ff', size: '12px', kind: 'counter-tag',
         }]);
         schedule(() => setDamageNumbers((prev) => prev.filter((d) => d.id !== tagId)), 1150 / playbackSpeed);
+      }
+
+      // Эффект навыка: наложенный статус + длительность («❄️ Заморозка 2х», «🔥 Поджог 3х»,
+      // «🐌 Замедление 2х»). Урон и лечение уже показаны числом выше.
+      if (entry.statusApply && kind !== 'skip') {
+        const sMeta = STATUS_META[entry.statusApply];
+        if (sMeta) {
+          const dur = Number(entry.statusDuration) || 0;
+          const sId = ++dmgIdRef.current;
+          setDamageNumbers((prev) => [...prev, {
+            id: sId, unitKey: targetKey,
+            text: `${sMeta.icon} ${t(sMeta.labelKey)}${dur > 0 ? ` ${dur}${t('battleScene.turnsShort')}` : ''}`,
+            color: sMeta.color, size: '11px', kind: 'status-tag',
+          }]);
+          schedule(() => setDamageNumbers((prev) => prev.filter((d) => d.id !== sId)), 1300 / playbackSpeed);
+        }
       }
 
       if (entry.skillName) {

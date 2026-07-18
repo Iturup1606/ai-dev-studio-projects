@@ -1309,7 +1309,7 @@ export default {
   },
   info: { close: '关闭帮助', title: '帮助', help: '帮助：{title}', tip: '提示' },
   battleScene: {
-    statusesAria: '增益与减益', miss: '未命中！', effective: '⚡ 克制！', counter: '🔰 反制！', opponent: '对手：{name}',
+    statusesAria: '增益与减益', miss: '未命中！', effective: '⚡ 克制！', counter: '🔰 反制！', turnsShort: '回', opponent: '对手：{name}',
     powerTip: '基于属性的粗略估算。并不预测战斗结果——胜负取决于技能、协同和战斗过程。',
     yourPower: '你的战力（估算）', enemyPower: '敌方战力（估算）', skipAnim: '跳过战斗动画', round: '第 {n} 回合',
     win: '🏆 胜利！', draw: '⚖️ 平局', lose: '💀 失败', backArena: '返回竞技场', next: '➡️ 下一个', nextFloor: '➡️ 下一个 — 楼层 {n}',

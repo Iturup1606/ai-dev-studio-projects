@@ -1132,6 +1132,14 @@
   letter-spacing: .3px;
   text-shadow: 0 1px 3px rgba(0,0,0,.85);
 }
+/* Плашка эффекта навыка (статус + длительность) — ещё выше, над плашкой эффективности. */
+.battle-damage-float--status-tag {
+  top: -46px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  text-shadow: 0 1px 3px rgba(0,0,0,.9);
+}
 
 @keyframes battle-dmg-rise {
   0% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), 4px) scale(0.7); }
