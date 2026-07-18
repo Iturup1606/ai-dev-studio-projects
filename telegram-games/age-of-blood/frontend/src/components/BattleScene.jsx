@@ -532,8 +532,19 @@ export default function BattleScene({
       if (entry.kind === 'ultimate') playVfxFlash({ color: 'rgba(255,95,115,.5)', duration: 380 });
       else if (crit) playVfxFlash({ color: 'rgba(255,190,110,.42)', duration: 260 });
       // Гибель цели — эффект смерти СРАЗУ (мгновенно вместо исчезнувшего юнита),
-      // в сохранённой точке (спрайт мёртвого юнита уже удалён из DOM).
-      if (meta.deathPoint) ctx.fx('death', meta.deathPoint, { size: 210 });
+      // в сохранённой точке. v4: + душа отлетает вверх и кровавый след на земле.
+      if (meta.deathPoint) {
+        ctx.fx('death', meta.deathPoint, { size: 210 });
+        ctx.fx('death_soul', meta.deathPoint, { size: 200 });
+        ctx.fx('decal_blood', { x: meta.deathPoint.x, y: Math.min(96, meta.deathPoint.y + 6) }, { size: 130 });
+      }
+      // v4: уклонение — смаз-силуэт на цели вместо тишины.
+      if (entry.kind === 'dodge') { ctx.fx('dodge_blur', ctx.target, { flip: !ctx.flip }); return; }
+      // v4: обычное лечение/реген без своего скилл-обработчика — вспышка/аура.
+      if (!skillFxFor(entry.skillName)) {
+        if (entry.kind === 'heal') { ctx.fx('heal_burst', ctx.target, { size: 180 }); return; }
+        if (entry.kind === 'regen') { ctx.fx('regen_aura', ctx.target, { size: 130 }); return; }
+      }
 
       const handler = skillFxFor(entry.skillName);
       if (handler) { handler(ctx); return; }

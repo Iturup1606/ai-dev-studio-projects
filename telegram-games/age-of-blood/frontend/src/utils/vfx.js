@@ -87,6 +87,43 @@ export const VFX = {
   fire_chains: { file: 'fx_fire_chains.webp', size: 220, dur: 1500, cls: 'vfx-web', layer: 'front' },
   totem: { file: 'fx_totem.webp', size: 200, dur: 1600, cls: 'vfx-slam', layer: 'back' },
   smoke_screen: { file: 'fx_smoke_screen.webp', size: 240, dur: 1400, cls: 'vfx-aura', layer: 'front' },
+  // ── v4: типовые эффекты low-rarity навыков (пак aob-vfx-pack v4) ──
+  strike_phys: { file: 'fx_strike_phys.webp', size: 210, dur: 450, cls: 'vfx-slash', layer: 'front' },
+  strike_fire: { file: 'fx_strike_fire.webp', size: 210, dur: 450, cls: 'vfx-slash', layer: 'front' },
+  strike_ice: { file: 'fx_strike_ice.webp', size: 210, dur: 450, cls: 'vfx-slash', layer: 'front' },
+  strike_lightning: { file: 'fx_strike_lightning.webp', size: 230, dur: 450, cls: 'vfx-zap', layer: 'front' },
+  strike_shadow: { file: 'fx_strike_shadow.webp', size: 210, dur: 400, cls: 'vfx-slash', layer: 'front' },
+  aoe_fire: { file: 'fx_aoe_fire.webp', size: 250, dur: 800, cls: 'vfx-nova', layer: 'front' },
+  aoe_ice: { file: 'fx_aoe_ice.webp', size: 250, dur: 850, cls: 'vfx-nova', layer: 'front' },
+  burn: { file: 'fx_burn.webp', size: 165, dur: 1100, cls: 'vfx-rising', layer: 'front' },
+  poison: { file: 'fx_poison.webp', size: 165, dur: 1300, cls: 'vfx-aura', layer: 'front' },
+  bleed: { file: 'fx_bleed.webp', size: 155, dur: 800, cls: 'vfx-blood', layer: 'front' },
+  slow: { file: 'fx_slow.webp', size: 165, dur: 1500, cls: 'vfx-web', layer: 'front' },
+  atk_aura: { file: 'fx_atk_aura.webp', size: 195, dur: 1300, cls: 'vfx-rising', layer: 'back' },
+  crit_focus: { file: 'fx_crit_focus.webp', size: 140, dur: 1300, cls: 'vfx-status', layer: 'front' },
+  evasion: { file: 'fx_evasion.webp', size: 165, dur: 1500, cls: 'vfx-aura', layer: 'front' },
+  curse_def: { file: 'fx_curse_def.webp', size: 150, dur: 1400, cls: 'vfx-mark', layer: 'front' },
+  // ── v4: наземные decal-следы (спрайты 1024×512, лежат у ног) ──
+  decal_scorch: { file: 'decal_scorch.webp', size: 120, dur: 1500, cls: 'vfx-decal-img', layer: 'ground', blend: 'multiply', anchorY: 0.92 },
+  decal_crater: { file: 'decal_crater.webp', size: 120, dur: 1500, cls: 'vfx-decal-img', layer: 'ground', blend: 'multiply', anchorY: 0.92 },
+  decal_ice: { file: 'decal_ice.webp', size: 120, dur: 1500, cls: 'vfx-decal-img', layer: 'ground', anchorY: 0.92 },
+  decal_blood: { file: 'decal_blood.webp', size: 120, dur: 1500, cls: 'vfx-decal-img', layer: 'ground', blend: 'multiply', anchorY: 0.92 },
+  decal_frost_ring: { file: 'decal_frost_ring.webp', size: 110, dur: 1500, cls: 'vfx-decal-img', layer: 'ground', anchorY: 0.92 },
+  // ── v4: реализм удара ──
+  impact_dust: { file: 'fx_impact_dust.webp', size: 135, dur: 450, cls: 'vfx-hit', layer: 'front' },
+  blood_spray: { file: 'fx_blood_spray.webp', size: 140, dur: 600, cls: 'vfx-blood', layer: 'front' },
+  lunge_dust: { file: 'fx_lunge_dust.webp', size: 115, dur: 500, cls: 'vfx-dash', layer: 'ground', anchorY: 0.9 },
+  death_soul: { file: 'fx_death_soul.webp', size: 220, dur: 1400, cls: 'vfx-death', layer: 'front' },
+  spark_small: { file: 'fx_spark_small.webp', size: 70, dur: 300, cls: 'vfx-hit', layer: 'front' },
+  block: { file: 'fx_block.webp', size: 130, dur: 400, cls: 'vfx-hit', layer: 'front' },
+  dodge_blur: { file: 'fx_dodge_blur.webp', size: 135, dur: 450, cls: 'vfx-dash', layer: 'front' },
+  // ── v4: хилки/бафы-применение ──
+  heal_burst: { file: 'fx_heal_burst.webp', size: 190, dur: 1000, cls: 'vfx-heal', layer: 'front' },
+  regen_aura: { file: 'fx_regen_aura.webp', size: 180, dur: 2000, cls: 'vfx-aura', layer: 'back' },
+  cleanse: { file: 'fx_cleanse.webp', size: 170, dur: 900, cls: 'vfx-hit', layer: 'front' },
+  revive: { file: 'fx_revive.webp', size: 240, dur: 1700, cls: 'vfx-rising', layer: 'front' },
+  buff_up: { file: 'fx_buff_up.webp', size: 160, dur: 1000, cls: 'vfx-rising', layer: 'front' },
+  debuff_down: { file: 'fx_debuff_down.webp', size: 160, dur: 1000, cls: 'vfx-fall', layer: 'front' },
 };
 
 const VFX_Z = { ground: 10, back: 20, front: 30 };
@@ -153,6 +190,9 @@ export function playVfx(name, target, opts = {}) {
   img.style.animationDuration = `${dur}ms`;
   if (opts.tint) img.style.filter = `hue-rotate(${opts.tint}deg)`;
   if (opts.offsetY) img.style.marginTop = `${opts.offsetY}px`;
+  // v4: у decal-спрайтов свой режим смешения (тёмные следы — multiply, лёд — screen).
+  const blend = opts.blend || def.blend;
+  if (blend) img.style.mixBlendMode = blend;
 
   const anchor = document.createElement('div');
   anchor.className = 'vfx-anchor';
@@ -168,10 +208,11 @@ export function playVfx(name, target, opts = {}) {
     // (до-масштабных) единицах — поэтому вьюпорт-дельту делим на масштаб оверлея,
     // иначе эффект «улетает» пропорционально масштабу.
     const scale = (overlay.offsetWidth && box.width / overlay.offsetWidth) || 1;
-    // Целимся чуть НИЖЕ центра спрайта — на корпус существа, а не над головой
-    // (у спрайтов сверху бывает прозрачный запас, из-за чего эффект «висел выше»).
+    // Целимся чуть НИЖЕ центра спрайта — на корпус существа, а не над головой.
+    // anchorY 0.9+ (decal/пыль рывка) — у ног цели.
+    const anchorY = opts.anchorY || def.anchorY || 0.62;
     anchor.style.left = `${(t.left - box.left + t.width / 2) / scale}px`;
-    anchor.style.top = `${(t.top - box.top + t.height * 0.62) / scale}px`;
+    anchor.style.top = `${(t.top - box.top + t.height * anchorY) / scale}px`;
   } else if (target && typeof target.x === 'number') {
     anchor.style.left = `${target.x}%`;
     anchor.style.top = `${target.y}%`;
@@ -300,29 +341,17 @@ export function playVfxTravel(name, fromEl, toEl, opts = {}) {
 }
 
 /**
- * P3: наземный след после удара — мир «запоминает» бой. Без спрайта (CSS-градиент),
- * живёт ~1.5с у ног цели и гаснет.
+ * P3: наземный след после удара — мир «запоминает» бой. С пака v4 это СПРАЙТЫ
+ * (decal_*.webp 1024×512), лежат у ног цели ~1.5с и тают.
  */
+const DECAL_SPRITE = {
+  scorch: 'decal_scorch',
+  crater: 'decal_crater',
+  ice: 'decal_ice',
+  blood: 'decal_blood',
+  frost_ring: 'decal_frost_ring',
+};
 export function playVfxDecal(target, opts = {}) {
-  const overlay = activeOverlay;
-  if (!overlay || !overlay.isConnected || !(target instanceof HTMLElement)) return null;
-  const box = overlay.getBoundingClientRect();
-  const scale = overlayScale(overlay, box);
-  const t = target.getBoundingClientRect();
-  if (!t.width) return null;
-  const cx = (t.left - box.left + t.width / 2) / scale;
-  const cy = (t.top - box.top + t.height * 0.92) / scale; // у ног
-  const size = Math.round((opts.size || 96) * SIZE_SCALE);
-  const el = document.createElement('div');
-  el.className = `vfx-decal vfx-decal--${opts.kind || 'scorch'}`;
-  el.style.left = `${cx}px`;
-  el.style.top = `${cy}px`;
-  el.style.width = `${size}px`;
-  el.style.height = `${Math.round(size * 0.4)}px`;
-  el.style.zIndex = VFX_Z.ground;
-  const dur = Math.round(1500 * DUR_SCALE);
-  el.style.animationDuration = `${dur}ms`;
-  overlay.appendChild(el);
-  window.setTimeout(() => { if (el.parentNode) el.remove(); }, dur + 80);
-  return el;
+  const name = DECAL_SPRITE[opts.kind || 'scorch'] || 'decal_scorch';
+  return playVfx(name, target, { size: opts.size, duration: opts.duration });
 }

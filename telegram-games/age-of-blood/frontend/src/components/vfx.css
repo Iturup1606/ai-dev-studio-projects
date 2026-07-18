@@ -45,6 +45,14 @@
 .vfx-decal--crater { mix-blend-mode: multiply; background: radial-gradient(ellipse at center, rgba(0,0,0,.9),  rgba(0,0,0,.35) 55%, transparent 72%); }
 .vfx-decal--ice    { mix-blend-mode: screen;   background: radial-gradient(ellipse at center, rgba(150,210,255,.6), rgba(120,180,240,.25) 55%, transparent 72%); }
 
+/* v4: decal-СПРАЙТЫ (1024×512) — плоский след у ног, появляется и тает (~1.5с).
+   Режим смешения задаётся инлайн из реестра (multiply/по умолчанию screen базового). */
+.vfx-decal-img {
+  animation-name: vfxDecalFade;
+  animation-timing-function: ease-out;
+  filter: blur(0.5px);
+}
+
 /* P5: вспышка арены (крит/ульта) — динамический свет поверх всей сцены. */
 .vfx-flash {
   position: absolute;

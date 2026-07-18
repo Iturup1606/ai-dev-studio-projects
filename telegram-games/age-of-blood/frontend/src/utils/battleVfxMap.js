@@ -57,17 +57,23 @@ export function basicAttackFx(ctx, { crit = false, heroClass = '', element = '',
   } else if (el && ELEMENT_TINT[el]) {
     tint = ELEMENT_TINT[el]; // клинок/стрела/копьё в цвет стихии
   }
-  // Обычный удар = ОДИН эффект. Дальнобойные (маг-шар/болт, стрела, копьё, крюк)
-  // ЛЕТЯТ от атакующего к цели (P1); ближний бой — замах на цели. Компактный размер.
+  // Обычный удар. Дальнобойные (маг-шар/болт, стрела, копьё, крюк) ЛЕТЯТ от
+  // атакующего к цели (P1); ближний бой — хореография v4: пыль рывка у атакующего →
+  // замах на цели → пыль попадания. Компактные размеры.
   const PROJECTILE = new Set(['arrow', 'fireball', 'magic_bolt', 'lance', 'hook']);
   const opts = { size: 95, ...(tint ? { tint } : {}) };
   if (PROJECTILE.has(fx) && ctx.travel) {
     ctx.travel(fx, opts); // снаряд сам разворачивается по направлению полёта
   } else {
+    ctx.fx('lunge_dust', ctx.self, { flip: ctx.flip });
     ctx.fx(fx, ctx.target, { ...opts, flip: ctx.flip });
+    ctx.delay(180, () => ctx.fx('impact_dust', ctx.target, { size: 110 }));
   }
-  // Крит — единственная короткая вспышка-акцент поверх.
-  if (crit) ctx.delay(220, () => ctx.fx('crit', ctx.target, { size: 110 }));
+  // Крит — вспышка-акцент + брызги крови в сторону удара (v4).
+  if (crit) ctx.delay(220, () => {
+    ctx.fx('crit', ctx.target, { size: 110 });
+    ctx.fx('blood_spray', ctx.target, { flip: ctx.flip });
+  });
 }
 
 export const SKILL_FX = {
@@ -530,6 +536,113 @@ export const SKILL_FX = {
     c.delay(450, () => c.fx('crit', c.target));
   },
 };
+
+
+// ── v4: фабрики для типовых эффектов low-rarity навыков (пак v4) ──
+const v4 = {
+  strike: (kind) => (c) => {
+    c.fx(kind, c.target, { flip: c.flip });
+    c.delay(150, () => c.fx('hit', c.target, { size: 90 }));
+  },
+  strikeEach: (kind) => (c) => {
+    c.each(kind, c.enemies, { flip: c.flip }, 100);
+    c.delay(260, () => c.each('hit', c.enemies, { size: 80 }, 100));
+  },
+  healAllies: () => (c) => c.each('heal_burst', c.allies, {}, 90),
+  allies: (name, size) => (c) => c.each(name, c.allies, size ? { size } : {}, 90),
+  enemies: (name, size) => (c) => c.each(name, c.enemies, size ? { size } : {}, 100),
+  target: (name, size) => (c) => c.fx(name, c.target, size ? { size } : {}),
+  self: (name, size) => (c) => c.fx(name, c.self, size ? { size } : {}),
+  banner: () => (c) => {
+    c.fx('war_banner', c.areaAlly, { size: 240 });
+    c.fx('taunt', c.self, { offsetY: -30 });
+  },
+};
+
+// 80 навыков common/uncommon/rare — сгенерировано из SPEC-LOWRARITY.md (пак v4).
+const SKILL_FX_V4 = {
+  'Village Guard': v4.healAllies(),
+  'Spear Thrust': v4.strike('strike_phys'),
+  'Hold the Line': v4.banner(),
+  'Militia Stand': v4.banner(),
+  'Marked Shot': v4.target('mark'),
+  'Wind Arrow': v4.strike('strike_lightning'),
+  'Hunter Focus': v4.strike('strike_lightning'),
+  'Rain of Embers': v4.strikeEach('strike_lightning'),
+  'Candle Blessing': v4.healAllies(),
+  'Warm Light': v4.healAllies(),
+  'Purifying Glow': v4.strike('strike_ice'),
+  'Candle Benediction': v4.healAllies(),
+  'Heavy Swing': v4.target('curse_def'),
+  'Bone Crush': v4.allies('shield', 180),
+  'Blood Frenzy': v4.strike('strike_fire'),
+  'Graveyard Smash': v4.strike('strike_fire'),
+  'Buckler Block': v4.strike('strike_phys'),
+  'Recruit Stance': v4.allies('shield', 180),
+  'Rusty Counter': v4.allies('atk_aura'),
+  'Recruit Charge': v4.strike('strike_phys'),
+  'Chapel Wall': v4.strike('strike_phys'),
+  'Chapel Oath': v4.banner(),
+  'Sanctified Blow': v4.strike('strike_phys'),
+  'Chapel Bastion': v4.banner(),
+  'Piercing Bolt': v4.strike('strike_lightning'),
+  'Piercing Pin': v4.allies('shield', 180),
+  'Woodland Aim': v4.allies('atk_aura'),
+  'Blackwood Barrage': v4.strike('strike_lightning'),
+  'Crimson Prayer': v4.healAllies(),
+  'Blood Prayer': v4.healAllies(),
+  "Sister's Ward": v4.healAllies(),
+  'Blood Litany': v4.healAllies(),
+  'Grave Mist': v4.strikeEach('strike_lightning'),
+  'Mist Veil': v4.self('evasion'),
+  'Grave Whisper': v4.enemies('poison'),
+  'Mist Apocalypse': v4.strikeEach('strike_phys'),
+  'Deep Cut': v4.target('bleed'),
+  'Silent Slash': v4.strike('strike_fire'),
+  'Night Veil': v4.self('evasion'),
+  'Alley Execution': v4.strike('strike_fire'),
+  'Hammer Break': v4.target('curse_def'),
+  'Anvil Strike': v4.target('burn'),
+  'Forge Brace': v4.allies('shield', 180),
+  'Anvil Judgment': v4.strike('strike_fire'),
+  'Icebound Guard': v4.healAllies(),
+  'Frost Guard': v4.strike('strike_ice'),
+  'Glacial Bind': v4.target('slow'),
+  'Icebrand Strike': v4.strike('strike_ice'),
+  'Ember Blessing': v4.healAllies(),
+  'Ember Mending': v4.healAllies(),
+  'Battle Liturgy': v4.strike('strike_fire'),
+  'Consecrated Smash': v4.strike('strike_fire'),
+  'Binding Rune': v4.target('silence'),
+  'Rune Flare': v4.strike('strike_fire'),
+  'Blood Rune': v4.strike('strike_fire'),
+  'Foresight': v4.self('crit_focus'),
+  'Moonfang Arrow': v4.target('mark'),
+  'Wolf Track': v4.target('mark'),
+  'Moonlit Volley': v4.self('crit_focus'),
+  'Forest Camouflage': v4.self('evasion'),
+  'Veil Thrust': v4.target('mark'),
+  'Veil Riposte': v4.strike('strike_fire'),
+  'Silk Mirage': v4.allies('shield', 180),
+  "Duelist's Edge": v4.self('crit_focus'),
+  'Dusk Charge': v4.strike('strike_phys'),
+  'Dusk Lunge': v4.strike('strike_phys'),
+  'Twilight Guard': v4.healAllies(),
+  'Lancer Rush': v4.self('evasion'),
+  'Bone Servant': v4.target('mark'),
+  'Bone Chant': v4.target('curse_def'),
+  'Rattle Hex': v4.allies('shield', 180),
+  'Choir of the Dead': v4.strikeEach('strike_shadow'),
+  'Cinder Chop': v4.target('burn'),
+  'Cinder Cleaver': v4.target('burn'),
+  'Scorch Trail': v4.target('burn'),
+  'Raid Fury': v4.strike('strike_fire'),
+  'Frost Chant': v4.strikeEach('strike_ice'),
+  'Pale Storm': v4.strikeEach('strike_ice'),
+  'Spirit Chill': v4.target('slow'),
+  'Tundra Totem': v4.healAllies(),
+};
+Object.assign(SKILL_FX, SKILL_FX_V4);
 
 /** Resolve the handler for a log entry's skill (exact name match). */
 export function skillFxFor(skillName) {
