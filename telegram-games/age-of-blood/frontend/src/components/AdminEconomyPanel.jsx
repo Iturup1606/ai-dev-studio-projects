@@ -157,6 +157,19 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
+  async function grantHeroes(rarity = 'legendary') {
+    if (!player) return;
+    const label = rarity === 'legendary' ? 'все легендарки' : `всех ${rarity}`;
+    if (!window.confirm(`Выдать ${label} игроку ${player.lordName || player.id} (${player.id})?`)) return;
+    setBusy(true); setError('');
+    try {
+      const d = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant-heroes`, { rarity });
+      window.alert(`Выдано новых: ${d.grantedCount}. Уже было: ${d.skipped?.length || 0}. Всего героев: ${d.heroesTotal}.`);
+      await loadPlayer();
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
   async function resetSeason() {
     setBusy(true); setError(''); setSeasonResult(null);
     try {
@@ -549,6 +562,10 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             )}
 
             <h3>Герои</h3>
+            <div className="admin-mod__lookup" style={{ marginBottom: 8 }}>
+              <button type="button" disabled={busy} onClick={() => grantHeroes('legendary')}>👑 Выдать все легендарки</button>
+              <button type="button" disabled={busy} onClick={() => grantHeroes('mythic')}>✦ Выдать всех мификов</button>
+            </div>
             <div className="admin-economy__table-wrap">
               <table>
                 <thead><tr><th>Имя</th><th>Редкость</th><th>Уровень</th><th>Звёзды</th></tr></thead>

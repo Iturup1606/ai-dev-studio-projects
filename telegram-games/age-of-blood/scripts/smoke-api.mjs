@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const { CRITICAL_API_ROUTES } = require('../backend/api-routes-manifest.js');
 
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
-const smokeUserId = `guest_smoke_${Date.now()}`;
+let smokeUserId = `guest_smoke_${Date.now()}`;
 const smokeDeviceId = `smoke-device-${Date.now()}`;
 let sessionToken = null;
 let guestSecret = null;
@@ -20,6 +20,7 @@ async function ensureSession() {
   if (sessionToken) return sessionToken;
   const body = { userId: smokeUserId, profile: { first_name: 'Smoke' }, deviceId: smokeDeviceId };
   if (guestSecret) body.guestSecret = guestSecret;
+  else body.createGuest = true;
   const res = await fetch(`${BASE}/api/init`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -31,6 +32,7 @@ async function ensureSession() {
   }
   sessionToken = data.sessionToken;
   if (data.guestSecret) guestSecret = data.guestSecret;
+  if (data.user?.id) smokeUserId = data.user.id;
   return sessionToken;
 }
 

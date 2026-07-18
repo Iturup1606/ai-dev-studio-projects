@@ -121,7 +121,7 @@ async function resolvePlayer(users, storage, rawId) {
   return null;
 }
 
-function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress }) {
+function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [] }) {
   // List / search players so the admin can discover ids (name/email/id substring).
   // Reads the KV user index in production, falls back to the in-memory map locally.
   app.get('/api/admin/players', adminAuth, async (req, res) => {
@@ -266,7 +266,6 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
 
     return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas });
   });
-
   // Заблокировать / разблокировать аккаунт. { banned, hours?, reason }
   // hours отсутствует / 0 → перманентная блокировка; hours>0 → временная.
   // Полный бан рубит ВСЕ действия игрока (через isSoftLocked).
@@ -281,6 +280,48 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
     const status = setAdminBan(user, { banned, hours, reason });
     saveDataToDisk(user.id);
     return res.json({ ok: true, ban: status });
+  });
+
+  // Выдать героев игроку (для теста). { rarity?: 'legendary'|'mythic'|..., heroIds?: [...] }
+  // По умолчанию — все легендарки. Уже имеющиеся пропускаем (не плодим дубли-карты).
+  app.post('/api/admin/players/:userId/grant-heroes', adminAuth, async (req, res) => {
+    if (typeof addHeroToUser !== 'function') {
+      return res.status(500).json({ error: 'grant-heroes недоступен' });
+    }
+    const user = await resolvePlayer(users, storage, req.params.userId);
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+    if (!Array.isArray(user.heroes)) user.heroes = [];
+
+    const body = req.body || {};
+    const rarity = typeof body.rarity === 'string' ? body.rarity : 'legendary';
+    const wantIds = Array.isArray(body.heroIds) ? body.heroIds.map(String) : null;
+
+    let pool = heroTemplates;
+    if (wantIds) pool = pool.filter((t) => wantIds.includes(String(t.id)));
+    else pool = pool.filter((t) => (t.rarity || 'common') === rarity);
+
+    const owned = new Set(user.heroes.map((h) => h.templateId));
+    const granted = [];
+    const skipped = [];
+    for (const tpl of pool) {
+      if (owned.has(tpl.id)) { skipped.push(tpl.id); continue; }
+      try {
+        addHeroToUser(user, tpl);
+        owned.add(tpl.id);
+        granted.push({ id: tpl.id, name: tpl.name });
+      } catch (e) {
+        skipped.push(tpl.id);
+      }
+    }
+    saveDataToDisk(user.id);
+    return res.json({
+      ok: true,
+      rarity: wantIds ? null : rarity,
+      grantedCount: granted.length,
+      granted,
+      skipped,
+      heroesTotal: user.heroes.length,
+    });
   });
 }
 

@@ -112,7 +112,24 @@ export const IMPACT_FX = {
 
 export const SLASH_ARC_IMG = fxImg('slash-arc');
 
+// v3 VFX-пак: новые квадратные иконки баффов/дебафов (ic_*). Ключ статуса игры →
+// файл спрайта в /images/vfx/effects/. taunt/def_down переиспользуют fx_-спрайты.
+const STATUS_VFX_ICON = {
+  slow: 'ic_slow', burn: 'ic_burn', poison: 'ic_poison', stun: 'ic_stun',
+  shield: 'ic_shield', regen: 'ic_regen', buff: 'ic_atk_up', buff_crit: 'ic_crit_up',
+  blind: 'ic_acc_down', silence: 'ic_silence', freeze: 'ic_freeze', curse: 'ic_curse',
+  mark: 'ic_mark', anti_heal: 'ic_heal_down', evasion: 'ic_evasion', dot: 'ic_burn',
+  taunt: 'fx_taunt',
+  // на случай, если бэкенд логирует более гранулярные статусы:
+  atk_up: 'ic_atk_up', def_up: 'ic_def_up', spd_up: 'ic_spd_up', crit_up: 'ic_crit_up',
+  acc_up: 'ic_acc_up', lifesteal: 'ic_lifesteal', reflect: 'ic_reflect', heal: 'ic_heal',
+  bleed: 'ic_bleed', atk_down: 'ic_atk_down', def_down: 'fx_def_down',
+  acc_down: 'ic_acc_down', heal_down: 'ic_heal_down',
+};
+
 export function statusIconSrc(type) {
+  const ic = STATUS_VFX_ICON[type];
+  if (ic) return `/images/vfx/effects/${ic}.webp`;
   const file = STATUS_ICON_ALIAS[type] || type;
   return fxImg(`status-${file}`);
 }
