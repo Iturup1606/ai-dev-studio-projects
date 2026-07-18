@@ -135,12 +135,18 @@ test.describe('1.3.0 audit', () => {
     const before = await cards.count();
     expect(before).toBeGreaterThan(0);
 
-    const filters = page.locator('.cdx-filter-btn');
-    if (await filters.count() > 1) {
-      await filters.last().click();
+    // Filter the codex by a rarity the starter squad actually has (common), then
+    // reset. Buttons are matched by name: positional first()/last() picks land on
+    // the "Мои герои" tab and the "Маги" race filter since the codex redesign.
+    const commonFilter = page.getByRole('button', { name: /обычн|common/i });
+    const allFilter = page.getByRole('button', { name: /^(все|all)$/i });
+    if (await commonFilter.isVisible().catch(() => false)) {
+      await commonFilter.click();
       await page.waitForTimeout(300);
       expect(await page.locator('.cdx-card').count()).toBeLessThanOrEqual(before);
-      await filters.first().click(); // back to all
+      await allFilter.click(); // back to all
+      await page.waitForTimeout(300);
+      expect(await page.locator('.cdx-card').count()).toBe(before);
     }
 
     await page.locator('.cdx-card').first().click();

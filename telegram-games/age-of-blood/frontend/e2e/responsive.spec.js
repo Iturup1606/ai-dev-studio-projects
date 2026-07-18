@@ -37,6 +37,11 @@ test.describe('@responsive', () => {
     await assertNoHScroll(page, 'profile');
     await page.screenshot({ path: `e2e/shots/${dev}-profile.png`, fullPage: true });
 
+    // The bottom nav is intentionally hidden off the home tab (profile shows a
+    // back bar instead), so return home before using it to reach the heroes tab.
+    await page.getByRole('button', { name: /на главную|back home|back to home/i }).click();
+    await expect(page.getByTestId('hub-profile-card')).toBeVisible({ timeout: 10000 });
+
     const heroesNav = page.getByTestId('nav-heroes').or(page.getByRole('button', { name: /геро|hero/i }).first());
     if (await heroesNav.first().isVisible({ timeout: 4000 }).catch(() => false)) {
       await heroesNav.first().click();

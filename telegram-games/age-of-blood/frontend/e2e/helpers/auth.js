@@ -34,17 +34,31 @@ export async function bootstrapGuest(page, request, { nick = 'E2E Player', seed,
   return { userId: mintedId, deviceId };
 }
 
-export async function dismissOverlays(page) {
-  // Daily-login reward sheet pops on load and intercepts clicks — claim/close it.
+// Daily-login reward sheet pops on load and intercepts clicks. Claim it like a
+// real player would; if the claim did not close the sheet (already claimed
+// earlier that day, slow claim round-trip), fall back to the backdrop tap that
+// triggers onClose. Every step has a bounded timeout — an unbounded
+// element.click() here once hung CI jobs for the full test timeout.
+export async function dismissDailyLogin(page) {
   const daily = page.locator('.daily-login-overlay');
-  if (await daily.isVisible({ timeout: 3000 }).catch(() => false)) {
-    const claim = daily.getByRole('button', { name: /забрать|claim|получить|ок|отлично/i }).first();
-    if (await claim.isVisible({ timeout: 1500 }).catch(() => false)) await claim.click().catch(() => {});
-    if (await daily.isVisible().catch(() => false)) {
-      await daily.click({ position: { x: 8, y: 8 } }).catch(() => {}); // backdrop → onClose
-    }
-    await daily.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  if (!(await daily.isVisible({ timeout: 3000 }).catch(() => false))) return;
+  const claim = daily.getByRole('button', { name: /забрать|claim|получить/i }).first();
+  if (await claim.isVisible({ timeout: 1500 }).catch(() => false)) {
+    await claim.click().catch(() => {});
+    // claim is async (API round-trip) — give the sheet a moment to close itself.
+    if (await daily.waitFor({ state: 'hidden', timeout: 5000 }).then(() => true).catch(() => false)) return;
   }
+  // Backdrop tap → onClose. Bounded timeout: the hit point may stay covered by
+  // the sheet while it animates out, and waiting there forever kills the test.
+  await daily.click({ position: { x: 8, y: 8 }, timeout: 3000 }).catch(() => {});
+  if (await daily.isVisible().catch(() => false)) {
+    await daily.dispatchEvent('click').catch(() => {});
+  }
+  await daily.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+}
+
+export async function dismissOverlays(page) {
+  await dismissDailyLogin(page);
 
   const welcome = page.locator('.welcome-tickets-sheet');
   if (await welcome.isVisible({ timeout: 3000 }).catch(() => false)) {
