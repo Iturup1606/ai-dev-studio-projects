@@ -1170,7 +1170,7 @@ export default {
     metricStatusTicks: 'Status ticks',
     heroDamageAria: 'Damage by hero',
     heroDamageTitle: 'Squad damage',
-    reportTitle: 'Battle report',
+    reportTitle: 'Battle report', summaryTitle: 'Battle summary',
     powerEstimateHint: 'Approximate estimate based on both sides’ stats. Does not predict the battle outcome.',
     powerEstimate: 'Power estimate (approx.)',
     powerBeforeBattle: 'Power before battle',

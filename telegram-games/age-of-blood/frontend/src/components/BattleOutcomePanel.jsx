@@ -105,7 +105,7 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        📊 {t('battleReport.reportTitle')}
+        📊 {t('battleReport.summaryTitle')}
         <span className="battle-combat-report__chevron" aria-hidden>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
@@ -338,7 +338,7 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
         </p>
       )}
 
-      {isWin && fullLog.length > 0 && (
+      {fullLog.length > 0 && (
         <div className="battle-outcome-panel__log">
           <button
             type="button"
@@ -346,29 +346,50 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
             onClick={() => setLogOpen((v) => !v)}
             aria-expanded={logOpen}
           >
-            📋 {t('battleReport.battleLog', { n: fullLog.length })}
+            📋 {t('battleReport.reportTitle')} ({fullLog.length})
             <span className="battle-outcome-panel__log-chevron" aria-hidden>{logOpen ? '▲' : '▼'}</span>
           </button>
           {logOpen && (
             <div className="battle-outcome-panel__log-body battle-log">
-              {fullLog.slice(-80).map((e, i) => {
-                const hi = classifyHitColor(e);
-                return (
-                  <div
-                    key={`${i}-${e.round}-${e.attacker}-${e.target}`}
-                    className={`battle-log-row ${battleLogRowClass(e)}`}
-                  >
-                    <span className="battle-log-row__text">{formatBattleLogEntry(e, t)}</span>
-                    <span className="battle-log-row__dmg" style={{ color: hi }}>
-                      {battleLogDamageText(e, t)}
-                    </span>
-                  </div>
-                );
-              })}
+              {groupLogByRound(fullLog).map((grp) => (
+                <div key={grp.round} className="battle-log-round">
+                  <div className="battle-log-round__head">⚔️ {t('battleScene.round', { n: grp.round })}</div>
+                  {grp.entries.map((e, i) => (
+                    <div
+                      key={`${i}-${e.attacker}-${e.target}`}
+                      className={`battle-log-row ${battleLogRowClass(e)}`}
+                    >
+                      <span className="battle-log-row__text">{formatLineNoRound(e, t)}</span>
+                      <span className="battle-log-row__dmg" style={{ color: classifyHitColor(e) }}>
+                        {battleLogDamageText(e, t)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           )}
         </div>
       )}
     </>
   );
+}
+
+/** Группировка записей боя по раундам (сохраняя порядок). */
+function groupLogByRound(log) {
+  const map = new Map();
+  for (const e of log) {
+    const r = Number(e.round) || 1;
+    if (!map.has(r)) map.set(r, []);
+    map.get(r).push(e);
+  }
+  return [...map.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([round, entries]) => ({ round, entries }));
+}
+
+/** Строка лога без префикса «[Раунд N]» — раунд показан заголовком группы. */
+function formatLineNoRound(entry, t) {
+  const tNoRound = (key, opts) => (key === 'battleLog.round' ? '' : t(key, opts));
+  return formatBattleLogEntry(entry, tNoRound).trim();
 }

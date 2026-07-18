@@ -1174,7 +1174,7 @@ export default {
     metricStatusTicks: 'Тики статусов',
     heroDamageAria: 'Урон по героям',
     heroDamageTitle: 'Урон отряда',
-    reportTitle: 'Отчёт боя',
+    reportTitle: 'Отчёт боя', summaryTitle: 'Сводка боя',
     powerEstimateHint: 'Приблизительная оценка по характеристикам сторон. Не предсказывает исход боя.',
     powerEstimate: 'Оценка силы (приблизительно)',
     powerBeforeBattle: 'Мощь до боя',

@@ -1170,7 +1170,7 @@ export default {
     metricStatusTicks: '状态跳动',
     heroDamageAria: '各英雄伤害',
     heroDamageTitle: '队伍伤害',
-    reportTitle: '战斗报告',
+    reportTitle: '战斗报告', summaryTitle: '战斗概要',
     powerEstimateHint: '基于双方属性的粗略估算，不预测战斗结果。',
     powerEstimate: '战力估算（约）',
     powerBeforeBattle: '战前战力',
