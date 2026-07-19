@@ -77,7 +77,9 @@ async function main() {
     try {
       const { status } = await request(route);
       const expect = route.expectStatus || [200];
-      const pass = expect.includes(status) && status !== 404;
+      // Ожидаемые статусы берутся из манифеста: 404 там легален для роутов,
+      // отключённых по конфигу (например, колесо фортуны без WHEEL_ENABLED).
+      const pass = expect.includes(status);
       console.log(`${pass ? '✅' : '❌'} ${route.method} ${route.path} → ${status}`);
       if (!pass) failed += 1;
     } catch (e) {

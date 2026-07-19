@@ -66,8 +66,9 @@ async function main() {
     assert(health.storage?.ready === true, 'KV required, but storage is not ready');
   }
 
-  // 1) Initial init (profile creation)
-  const init1 = await api('/api/init', { userId, profile: { first_name: 'Persist' }, deviceId });
+  // 1) Initial init (profile creation). createGuest: true обязателен: без него
+  // прод намеренно не создаёт гостя молча и отвечает 401 AUTH_REQUIRED.
+  const init1 = await api('/api/init', { userId, profile: { first_name: 'Persist' }, deviceId, createGuest: true });
   sessionToken = init1.sessionToken || sessionToken;
   guestSecret = init1.guestSecret || guestSecret;
   const u1 = init1.user;
