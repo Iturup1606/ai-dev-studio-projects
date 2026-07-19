@@ -201,10 +201,13 @@ function tryAutoTreasuryOverflow(user, caps, income, sec) {
   const donated = { wood: 0, stone: 0, points: 0 };
   const tryRes = (key, cap) => {
     const cur = user.resources[key] || 0;
-    const overflow = Math.max(0, cur - cap);
-    if (overflow <= 0) return;
+    // Баланс выше капа (награды, сбор с территорий) не сжигаем и не конвертируем —
+    // в очки идёт только переполнение от пассивной добычи этого тика.
+    if (cur >= cap) return;
+    const total = cur + Math.max(0, (income[key] || 0) * sec);
+    const overflow = Math.max(0, total - cap);
+    user.resources[key] = Math.min(cap, total);
     const donateAmt = Math.floor(overflow * TREASURY_OVERFLOW_RATE);
-    user.resources[key] = cap;
     if (donateAmt < 1) return;
     const pts = donateTreasuryPoints(key, donateAmt);
     user.castleTreasury.points += pts;

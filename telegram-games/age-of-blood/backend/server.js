@@ -1337,24 +1337,32 @@ function calcIncome(buildings, user = null) {
   };
 }
 
-// Кап золота растёт с сокровищницей: ур.1 = 15K, ур.5 = 55K, ур.10 = 105K —
-// хватает на ~1.5 часа оффлайна на старте и на большие покупки позже
+// Капы ресурсов — геометрические (×2.2 за уровень «своего» здания).
+// Инвариант: кап уровня L всегда покрывает апгрейд L→L+1 этого здания
+// (цена растёт ×2 за уровень), поэтому прогрессия не имеет тупиков складирования.
+// 1 уровень сознательно совпадает со старыми линейными капами (150k/230k/180k/130k),
+// чтобы стартовый баланс и пороги (исследование тир 1 = 150k) не сдвинулись.
+const CAP_GROWTH = 2.2;
 function goldCapFor(user) {
-  return (5000 + user.buildings.sokrovischnitsa.level * 10000) * ECON_SCALE;
+  const lvl = Math.max(1, user.buildings.sokrovischnitsa.level || 1);
+  return Math.round(15000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 function woodCapFor(user) {
-  return (8000 + user.buildings.kuznitsa.level * 15000) * ECON_SCALE;
+  const lvl = Math.max(1, user.buildings.kuznitsa.level || 1);
+  return Math.round(23000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 function stoneCapFor(user) {
-  return (6000 + user.buildings.sokrovischnitsa.level * 12000) * ECON_SCALE;
+  const lvl = Math.max(1, user.buildings.sokrovischnitsa.level || 1);
+  return Math.round(18000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 function ironCapFor(user) {
-  // База 5000 (было 4000): ур.1 кап = 130k, чтобы первый эпик-крафт (≈125k железа)
-  // физически помещался в хранилище без обязательного апгрейда кузницы.
-  return (5000 + user.buildings.kuznitsa.level * 8000) * ECON_SCALE;
+  // База 130k на 1 уровне: первый эпик-крафт (≈125k железа) физически
+  // помещается в хранилище без обязательного апгрейда кузницы.
+  const lvl = Math.max(1, user.buildings.kuznitsa.level || 1);
+  return Math.round(13000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 const territoryHelpers = () => ({
@@ -1380,25 +1388,22 @@ function applyPassiveIncome(user) {
     iron: user.resources.iron || 0,
   };
   const income = calcIncome(user.buildings, user);
-  const passiveDelta = {
-    gold: income.gold * sec,
-    wood: income.wood * sec,
-    stone: income.stone * sec,
-    iron: (income.iron || 0) * sec,
+  // Пассивный доход начисляется только до капа. Баланс выше капа (награды,
+  // сбор с территорий) НЕ срезается — честно заработанное больше не сгорает.
+  const creditCapped = (key, delta, cap) => {
+    const cur = user.resources[key] || 0;
+    if (cur >= cap) return;
+    user.resources[key] = Math.min(cap, cur + Math.max(0, delta));
   };
-  user.resources.gold += passiveDelta.gold;
-  user.resources.wood += passiveDelta.wood;
-  user.resources.stone += passiveDelta.stone;
-  user.resources.iron = (user.resources.iron || 0) + passiveDelta.iron;
+  creditCapped('gold', income.gold * sec, goldCapFor(user));
+  creditCapped('iron', (income.iron || 0) * sec, ironCapFor(user));
   applyTerritoryAutoCollect(user, sec, territoryHelpers());
+  // Дерево/камень — через сокровищницу: до капа на баланс, переполнение
+  // пассивной добычи → 55% в очки сокровищницы (economy-features).
   tryAutoTreasuryOverflow(user, {
     wood: woodCapFor(user),
     stone: stoneCapFor(user),
   }, income, sec);
-  user.resources.gold = Math.min(user.resources.gold, goldCapFor(user));
-  user.resources.wood = Math.min(user.resources.wood, woodCapFor(user));
-  user.resources.stone = Math.min(user.resources.stone, stoneCapFor(user));
-  user.resources.iron = Math.min(user.resources.iron, ironCapFor(user));
   recordEconomyDelta(user, {
     gold: Math.max(0, user.resources.gold - beforePassive.gold),
     wood: Math.max(0, user.resources.wood - beforePassive.wood),
