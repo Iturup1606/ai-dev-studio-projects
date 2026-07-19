@@ -25,12 +25,16 @@ test.describe('@shop-dry-run', () => {
     const problems = collectProblems(page);
     await loadHome(page, request, `shop_${dev}`);
 
-    const shopNav = page.getByTestId('nav-shop')
-      .or(page.getByRole('button', { name: /магазин|shop/i }).first());
-    if (!(await shopNav.first().isVisible({ timeout: 5000 }).catch(() => false))) {
-      test.skip(true, 'shop entry not reachable on this build');
-    }
-    await shopNav.first().click();
+    // Shop entry: home hub → «Замок» → room «Магазин» (or the «Рынок» map
+    // building, both navigate to the shop tab). There is no nav-shop testid.
+    const castleNav = page.getByRole('button', { name: /^замок$|castle|城堡/i }).first();
+    await expect(castleNav).toBeVisible({ timeout: 10000 });
+    await castleNav.click();
+    await dismissOverlays(page).catch(() => {});
+
+    const shopEntry = page.getByRole('button', { name: /магазин|рынок|shop|market/i }).first();
+    await expect(shopEntry).toBeVisible({ timeout: 10000 });
+    await shopEntry.click();
     await expect(page.locator('.shop-tab, .real-shop, [class*="shop"]').first()).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: `e2e/shots/${dev}-shop.png`, fullPage: true });
 
