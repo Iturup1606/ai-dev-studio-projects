@@ -14,7 +14,9 @@
  *   REQUIRE_KV=1 npm run test:persistence
  */
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
-const userId = `guest_persist_${Date.now()}`;
+// Сервер может пересадить случайный client-id на чистый последовательный
+// (guest_10000001+) — после первого init работаем с id, который вернул сервер.
+let userId = `guest_persist_${Date.now()}`;
 const deviceId = `persist-device-${Date.now()}`;
 const REQUIRE_KV = process.env.REQUIRE_KV === '1';
 
@@ -25,7 +27,7 @@ function maskErr(err) {
   return err?.message || String(err);
 }
 
-async function api(path, body, opts = {}) {
+async function rawApi(path, body, opts = {}) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
   const headers = { 'Content-Type': 'application/json' };
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
@@ -45,6 +47,21 @@ async function api(path, body, opts = {}) {
     throw err;
   }
   return data;
+}
+
+// STORAGE_CONFLICT (503) — транзиентная гонка optimistic-lock сохранений;
+// сервер прямо просит повторить ("Please retry the action"). Ретраим ограниченно.
+async function api(path, body, opts = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rawApi(path, body, opts);
+    } catch (err) {
+      const conflict = err?.status === 503
+        && ['STORAGE_CONFLICT', 'PERSISTENCE_FAILED'].includes(err?.meta?.code);
+      if (!conflict || attempt >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+    }
+  }
 }
 
 function assert(cond, msg) {
@@ -73,7 +90,7 @@ async function main() {
   guestSecret = init1.guestSecret || guestSecret;
   const u1 = init1.user;
   assert(u1?.id, 'init1: missing user.id');
-  assert(u1.id === userId, `init1: expected user.id=${userId}, got ${u1.id}`);
+  if (u1.id !== userId) userId = u1.id; // server-minted guest id (guest_10000001+)
   assert(Array.isArray(u1.heroes) && u1.heroes.length > 0, 'init1: no starter heroes');
   assert(Array.isArray(u1.battleTeam), 'init1: battleTeam missing');
 
