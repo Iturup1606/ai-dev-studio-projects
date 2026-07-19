@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 18,
   "heroes": [
     {
       "heroId": "bloodline_militia_spearman",
@@ -2947,6 +2947,196 @@
       "catalogId": 32
     },
     {
+      "heroId": "frostmark_deadeye",
+      "name": "Frostmark Deadeye",
+      "portrait": "/images/heroes/frostmark_deadeye.webp",
+      "battleSide": "/images/heroes/battle-stance/frostmark_deadeye.webp",
+      "class": "лучник",
+      "rarity": "epic",
+      "stats": {
+        "str": 220,
+        "int": 80,
+        "sta": 95,
+        "agi": 175,
+        "acc": 105
+      },
+      "combatProfile": {
+        "hp": 5800,
+        "atk": 220,
+        "def": 46,
+        "spd": 116,
+        "crit": 18,
+        "int": 80
+      },
+      "element": "❄️",
+      "elementLabel": "Ice",
+      "role": "Archer",
+      "skills": [
+        {
+          "slot": 1,
+          "icon": "🏹",
+          "name": "Rime Arrow",
+          "desc": "Heavy ice-charged shot at a single target.",
+          "unlockLevel": 1,
+          "damagePct": 175,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 2
+        },
+        {
+          "slot": 2,
+          "icon": "🏹",
+          "name": "Piercing Volley",
+          "desc": "Hits two enemies with frost-tipped arrows.",
+          "unlockLevel": 1,
+          "damagePct": 130,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 2,
+          "behavior": {
+            "splash": true
+          }
+        },
+        {
+          "slot": 3,
+          "icon": "🎯",
+          "name": "Hunter's Mark",
+          "desc": "Marks the target for bonus damage on the next shots.",
+          "unlockLevel": 5,
+          "damagePct": 150,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 3,
+          "behavior": {
+            "mark": true
+          }
+        },
+        {
+          "slot": 4,
+          "icon": "❄️",
+          "name": "Glacial Snipe",
+          "desc": "A massive long-range shot that chills the target.",
+          "unlockLevel": 10,
+          "damagePct": 260,
+          "healPct": 0,
+          "durationTurns": 1,
+          "cooldown": 4,
+          "behavior": {
+            "slow": true
+          }
+        }
+      ],
+      "maxStars": 10,
+      "tier": 5,
+      "backendElement": "ice",
+      "base": {
+        "str": 16,
+        "int": 8,
+        "sta": 12,
+        "agi": 20,
+        "acc": 14
+      },
+      "catalogId": 51
+    },
+    {
+      "heroId": "rimehoof_vanguard",
+      "name": "Rimehoof Vanguard",
+      "portrait": "/images/heroes/rimehoof_vanguard.webp",
+      "battleSide": "/images/heroes/battle-stance/rimehoof_vanguard.webp",
+      "class": "конница",
+      "rarity": "epic",
+      "stats": {
+        "str": 235,
+        "int": 70,
+        "sta": 185,
+        "agi": 120,
+        "acc": 45
+      },
+      "combatProfile": {
+        "hp": 8800,
+        "atk": 235,
+        "def": 90,
+        "spd": 110,
+        "crit": 14,
+        "int": 70
+      },
+      "element": "❄️",
+      "elementLabel": "Ice",
+      "role": "Cavalry",
+      "skills": [
+        {
+          "slot": 1,
+          "icon": "🐎",
+          "name": "Frost Charge",
+          "desc": "Chilling charge that slows the target.",
+          "unlockLevel": 1,
+          "damagePct": 145,
+          "healPct": 0,
+          "durationTurns": 1,
+          "cooldown": 1,
+          "behavior": {
+            "slow": true
+          }
+        },
+        {
+          "slot": 2,
+          "icon": "❄️",
+          "name": "Icebreaker Rush",
+          "desc": "Damages a row of enemies.",
+          "unlockLevel": 1,
+          "damagePct": 118,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 2,
+          "behavior": {
+            "aoe": true
+          }
+        },
+        {
+          "slot": 3,
+          "icon": "🛡️",
+          "name": "Winter Reins",
+          "desc": "Raises a protective frost ward over the squad.",
+          "unlockLevel": 5,
+          "damagePct": 0,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 3,
+          "behavior": {
+            "teamHeal": true,
+            "shield": true,
+            "buffDef": true
+          }
+        },
+        {
+          "slot": 4,
+          "icon": "🌨️",
+          "name": "Avalanche Gallop",
+          "desc": "AoE ice damage around the target and slows them.",
+          "unlockLevel": 10,
+          "damagePct": 165,
+          "healPct": 0,
+          "durationTurns": 1,
+          "cooldown": 4,
+          "behavior": {
+            "aoe": true,
+            "slow": true
+          }
+        }
+      ],
+      "maxStars": 10,
+      "tier": 5,
+      "backendElement": "ice",
+      "base": {
+        "str": 18,
+        "int": 8,
+        "sta": 20,
+        "agi": 14,
+        "acc": 10
+      },
+      "catalogId": 52
+    },
+    {
       "heroId": "infernal_war_god",
       "name": "Infernal War God",
       "portrait": "/images/heroes/infernal_war_god.webp",
@@ -4322,6 +4512,100 @@
         "acc": 13
       },
       "catalogId": 47
+    },
+    {
+      "heroId": "stormwrath_dreadknight",
+      "name": "Stormwrath Dreadknight",
+      "portrait": "/images/heroes/stormwrath_dreadknight.webp",
+      "battleSide": "/images/heroes/battle-stance/stormwrath_dreadknight.webp",
+      "class": "конница",
+      "rarity": "legendary",
+      "stats": {
+        "str": 375,
+        "int": 100,
+        "sta": 270,
+        "agi": 180,
+        "acc": 70
+      },
+      "combatProfile": {
+        "hp": 12000,
+        "atk": 375,
+        "def": 130,
+        "spd": 112,
+        "crit": 16,
+        "int": 100
+      },
+      "element": "⚡",
+      "elementLabel": "Storm",
+      "role": "Cavalry",
+      "skills": [
+        {
+          "slot": 1,
+          "icon": "⚡",
+          "name": "Thunderlance",
+          "desc": "Lightning-charged lance strike at a single target.",
+          "unlockLevel": 1,
+          "damagePct": 195,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 2
+        },
+        {
+          "slot": 2,
+          "icon": "🌩️",
+          "name": "Storm Trample",
+          "desc": "Tramples all enemies and stuns them briefly.",
+          "unlockLevel": 1,
+          "damagePct": 135,
+          "healPct": 0,
+          "durationTurns": 1,
+          "cooldown": 3,
+          "behavior": {
+            "aoe": true,
+            "stun": true
+          }
+        },
+        {
+          "slot": 3,
+          "icon": "📣",
+          "name": "Dread Oath",
+          "desc": "A war oath that raises ally ATK.",
+          "unlockLevel": 5,
+          "damagePct": 0,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 3,
+          "behavior": {
+            "teamHeal": true,
+            "buffAtk": true
+          }
+        },
+        {
+          "slot": 4,
+          "icon": "🌩️",
+          "name": "Wrath of the Tempest",
+          "desc": "AoE lightning storm over all enemies.",
+          "unlockLevel": 10,
+          "damagePct": 280,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 4,
+          "behavior": {
+            "aoe": true
+          }
+        }
+      ],
+      "maxStars": 10,
+      "tier": 5,
+      "backendElement": "lightning",
+      "base": {
+        "str": 24,
+        "int": 10,
+        "sta": 27,
+        "agi": 18,
+        "acc": 12
+      },
+      "catalogId": 53
     },
     {
       "heroId": "chronarch_of_the_void",
