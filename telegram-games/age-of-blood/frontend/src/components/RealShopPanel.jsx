@@ -15,10 +15,11 @@ const SECTION_BANNER = {
 };
 import RealShopPurchaseSuccess from './RealShopPurchaseSuccess';
 import RealShopRow from './RealShopRow';
+import MyOrdersPanel from './MyOrdersPanel';
 import { useI18n } from '../i18n';
 import './RealShopPanel.css';
 
-const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder'];
+const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder', 'orders'];
 
 /** Section headings live in the shop dictionary, keyed by category id. */
 const sectionLabel = (t, id) => {
@@ -68,13 +69,16 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
       byCat[p.category].push(p);
     });
     return SECTION_ORDER
-      .filter((id) => byCat[id]?.length)
-      .map((id) => ({
-        id,
-        label: sectionLabel(t, id),
-        products: byCat[id],
-        paymentType: byCat[id][0]?.paymentType || 'crystals',
-      }));
+      .filter((id) => id === 'orders' || byCat[id]?.length)
+      .map((id) => (id === 'orders'
+        // «Мои заказы» — всегда последняя секция, даже когда заказов ещё нет.
+        ? { id, label: t('shop.orders.title'), products: [], isOrders: true }
+        : {
+          id,
+          label: sectionLabel(t, id),
+          products: byCat[id],
+          paymentType: byCat[id][0]?.paymentType || 'crystals',
+        }));
   }, [catalog, t]);
 
   const hasCryptoProducts = useMemo(
@@ -399,7 +403,9 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                 />
               )}
               <h3 className="real-shop__section-title">{section.label}</h3>
-              {section.products.map((product) => {
+              {section.isOrders ? (
+                <MyOrdersPanel userId={userId} />
+              ) : section.products.map((product) => {
                 const isCrypto = product.paymentType === 'crypto';
                 // Single source of truth is the USD price; SOL/USDC never change it.
                 const finalPriceUsd = isCrypto ? product.finalPriceUsd : null;

@@ -51,6 +51,7 @@ describe('shop localization', () => {
       'components/RealShopRow.jsx',
       'components/RealShopPurchaseSuccess.jsx',
       'components/RealShopRewardPopover.jsx',
+      'components/MyOrdersPanel.jsx',
       'components/PurchaseHistorySection.jsx',
       'tabs/ShopTab.jsx',
     ];

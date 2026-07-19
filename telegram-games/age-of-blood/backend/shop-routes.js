@@ -19,6 +19,7 @@ const {
   parseMemoOrderId,
 } = require('./shop-orders');
 const { verifyMainnetPayment, verifyDryRunPayment, extractMemos } = require('./shop-payment-service');
+const { publicMyOrder, checkRecheckCooldown } = require('./shop-my-orders');
 const {
   canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields, isOrderGranted,
   publicPurchaseHistory, battlePassState, isPassUpgrade,
@@ -342,7 +343,7 @@ async function treasuryBalanceInfo(cfg, addressOverride = null) {
  *
  * Idempotent, never re-charges.
  */
-async function recoverPendingOrders(user, userId, deps, { now = Date.now(), force = false } = {}) {
+async function recoverPendingOrders(user, userId, deps, { now = Date.now(), force = false, onlyOrderId = null } = {}) {
   const cfg = getRealShopConfig();
   if (cfg.network !== 'mainnet-beta' || !cfg.rpcUrl) return [];
   const deadline = now + HEAVY_DEADLINE_MS;
@@ -351,6 +352,8 @@ async function recoverPendingOrders(user, userId, deps, { now = Date.now(), forc
   // Pick a bounded batch of orders that are actually due.
   const candidates = [];
   for (const orderId of ids) {
+    // Ручная перепроверка одного заказа (recheck) — смотрим только его.
+    if (onlyOrderId && orderId !== onlyOrderId) continue;
     const order = await getOrder(orderId);
     if (!order || order.userId !== userId) continue;
     if (order.status !== 'pending') continue;
@@ -606,6 +609,81 @@ function registerRealShopRoutes(app, deps) {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     res.json({ orders: listUserOrders(req.params.userId) });
+  });
+
+  // «Мои заказы» — история заказов текущего игрока. userId берётся только из
+  // сессии (никаких query/body/params) — IDOR исключён по построению.
+  app.get('/api/real-shop/my-orders', async (req, res) => {
+    const userId = req.authenticatedUserId;
+    if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+    try {
+      // KV-индекс — единственный надёжный источник после cold start; in-memory
+      // список — fallback для локального режима без KV.
+      const kvIds = await listUserOrderIds(userId);
+      const memIds = listUserOrders(userId, 100).map((o) => o.orderId);
+      const ids = [...new Set([...kvIds, ...memIds])];
+      const orders = [];
+      for (const id of ids) {
+        const order = await getOrder(id);
+        if (order && order.userId === userId) orders.push(order);
+      }
+      orders.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      res.json({ orders: orders.slice(0, 20).map((o) => publicMyOrder(o)) });
+    } catch (e) {
+      console.error('[shop-my-orders]', shortUser(userId), e.message);
+      res.status(500).json({ error: 'Не удалось загрузить заказы' });
+    }
+  });
+
+  // Ручная перепроверка одного заказа игрока. Переиспользует существующие
+  // reconcile-пути без изменения их бюджетов; cooldown 60 сек на игрока.
+  app.post('/api/real-shop/my-orders/:orderId/recheck', async (req, res) => {
+    const userId = req.authenticatedUserId;
+    if (!userId) return res.status(401).json({ error: 'Требуется авторизация' });
+    const order = await getOrder(req.params.orderId);
+    if (!order) return res.status(404).json({ error: 'Заказ не найден' });
+    if (order.userId !== userId) {
+      return res.status(403).json({ error: 'Заказ принадлежит другому игроку' });
+    }
+    // Уже выдан — проверять нечего, просто отдаём актуальный статус.
+    if (order.status === 'fulfilled') {
+      return res.json({ ok: true, skipped: 'fulfilled', order: publicMyOrder(order) });
+    }
+    const cooldown = await checkRecheckCooldown(userId);
+    if (!cooldown.ok) {
+      return res.status(429).json({
+        error: 'Проверка уже запускалась — подождите минуту',
+        code: 'RECHECK_COOLDOWN',
+        retryAfter: Math.ceil(cooldown.retryAfterMs / 1000),
+        retryAfterMs: cooldown.retryAfterMs,
+      });
+    }
+    const user = users[userId] || await storage.loadUser(userId);
+    if (!user) return res.status(404).json({ error: 'not found' });
+    users[userId] = user;
+    try {
+      // Light-путь добивает оплаченные, но невыданные заказы (KV-only, дёшево).
+      const light = await reconcileUserOrders(user, userId, deps);
+      // Заказ всё ещё pending без подписи — тяжёлый on-chain поиск только по
+      // этому заказу (те же бюджеты RPC, что у фонового reconcile).
+      let recovered = [];
+      const fresh = await getOrder(order.orderId);
+      if (fresh && fresh.status === 'pending' && !(fresh.txSignature || fresh.transactionSignature)) {
+        recovered = await recoverPendingOrders(user, userId, deps, { force: true, onlyOrderId: order.orderId });
+      }
+      await saveDataToDisk(userId);
+      const after = await getOrder(order.orderId);
+      res.json({
+        ok: true,
+        order: publicMyOrder(after || order),
+        reconciled: light.reconciled.filter((r) => r.orderId === order.orderId),
+        recovered,
+        user: publicState(user),
+      });
+    } catch (e) {
+      console.error('[shop-recheck]', shortUser(userId), e.message);
+      res.status(500).json({ error: 'Не удалось проверить заказ' });
+    }
   });
 
   app.post('/api/real-shop/orders', async (req, res) => {

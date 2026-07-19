@@ -244,3 +244,6 @@ export default function RealShopRow({
     </>
   );
 }
+
+// Переиспользуется во вкладке «Мои заказы» (MyOrdersPanel.jsx).
+export { buildContentItems, rowIcon };

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/request-persist.test.js tests/real-shop.test.js tests/game-season.test.js tests/admin-economy.test.js tests/mail-system.test.js tests/social.test.js",
+    "test": "node --test tests/basic.test.js tests/security.test.js tests/economy-balance.test.js tests/alliance.test.js tests/preregister.test.js tests/request-persist.test.js tests/real-shop.test.js tests/game-season.test.js tests/admin-economy.test.js tests/mail-system.test.js tests/social.test.js tests/shop-my-orders.test.js",
     "economy:simulate": "node ../scripts/simulate-season-economy.js",
     "session:simulate": "node ../scripts/simulate-first-session.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"
