@@ -1,0 +1,185 @@
+import React, { Suspense, lazy } from 'react';
+import { useI18n } from '../i18n';
+import TopPanel from '../components/TopPanel';
+import TabTitleRow from '../components/TabTitleRow';
+import TabBackBar from '../components/TabBackBar';
+import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
+import Embers from '../components/Embers';
+import { isMobileClient } from '../utils/clientDevice';
+import TorchFlames from '../components/TorchFlames';
+import WelcomeTicketsModal from '../components/WelcomeTicketsModal';
+import { battleTeamFromSquad, squadFromBattleTeam } from './gameUiShared';
+import { saveSquadToStorage } from '../utils/squadStorage';
+import { trackGameEvent } from '../utils/gameAnalytics';
+import OfflineIncomeModal from '../components/OfflineIncomeModal';
+import { canShowDailyLogin } from './appConstants';
+import DailyLoginModal from '../components/DailyLoginModal';
+import ModalSheet from '../components/ModalSheet';
+import SoonModal from '../components/SoonModal';
+import MailModal from '../components/MailModal';
+import { EquipCraftReveal } from '../components/EquipCraftReveal';
+import { EQUIP_SELL_GOLD } from '../utils/backpackItems';
+import ResourceFloatLayer from '../components/ResourceFloatLayer';
+import TabTransition from '../components/TabTransition';
+import BottomNav from '../components/BottomNav';
+const LazySeasonPassModal = lazy(() => import('../components/SeasonPassModal'));
+const LazyOnboardingGuide = lazy(() => import('../components/OnboardingGuide'));
+
+// Корневой layout GameApp (scene, модалки, TopPanel, BottomNav) — перенесён как есть.
+export default function GameLayout(props) {
+  const { activeSquad, activeTab, castleSubView, claimExpedition, content, contentAreaClass, craftReveal, dailyClaimBusy, displayResources, error, expedition, expeditionTimeLeft, goToCastleUpgrade, handleDailyClaim, handleEquip, handleOnboardingNext, handleOnboardingSkip, handleSellEquip, inBattle, lord, lordAvatarSrc, lordNick, navReturnRef, navigate, offlineIncome, onboardingStep, persistBattleTeam, resourceFloats, scene, sceneKey, setActiveSquadRaw, setActiveTab, setCastleSubView, setCraftReveal, setError, setOfflineIncome, setShardResult, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setStarterPulls, setUser, shardResult, showDaily, showMail, showOnboarding, showSeasonPass, soonModal, starterPulls, user, userId } = props;
+  const { t } = useI18n();
+
+  // The standalone home-style TopPanel (lord strip + hub ResourceBar) used to
+  // render on every sub-page, stacking on top of each tab's own header
+  // (TabTitleRow / TabBackBar) and cluttering the view. The home hub already
+  // renders its own header + resource bar internally via CastleHubScreen, so
+  // this panel is not wanted on sub-pages. Flip to true to restore the old
+  // behaviour of showing it on non-home tabs.
+  const SHOW_SUBPAGE_TOP_PANEL = false;
+
+  return (
+    <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
+      <div
+        className={`scene-bg scene-${sceneKey} ${activeTab === 'home' ? 'scene-bg--hidden' : ''}`}
+        style={activeTab === 'home' ? undefined : sceneBackgroundStyle(sceneKey)}
+      >
+        <Embers key={sceneKey} variant={scene.variant} count={isMobileClient() ? Math.min(scene.count, 8) : scene.count} />
+        <TorchFlames preset={sceneKey} />
+      </div>
+
+      {starterPulls && (
+        <WelcomeTicketsModal
+          pulls={starterPulls}
+          onDone={(leaderUid) => {
+            const current = battleTeamFromSquad(activeSquad);
+            const nextTeam = [leaderUid, ...current.filter((uid) => uid !== leaderUid)].filter(Boolean).slice(0, 3);
+            const nextSquad = squadFromBattleTeam(nextTeam);
+            setActiveSquadRaw(nextSquad);
+            saveSquadToStorage(userId, nextSquad);
+            persistBattleTeam(nextTeam);
+            trackGameEvent(userId, 'starter_leader_selected', { leaderUid });
+            setStarterPulls(null);
+          }}
+        />
+      )}
+
+      {!starterPulls && offlineIncome && (
+        <OfflineIncomeModal offline={offlineIncome} onClose={() => setOfflineIncome(null)} />
+      )}
+
+      {!starterPulls && !offlineIncome && showDaily && user && canShowDailyLogin(user) && (
+        <DailyLoginModal streak={user.loginStreak || 1} onClaim={handleDailyClaim} onClose={() => setShowDaily(false)} claiming={dailyClaimBusy} />
+      )}
+
+      {shardResult && (
+        <ModalSheet title={t('shards.title')} onClose={() => setShardResult(null)}>
+          <p className="sheet-desc">{t('shards.gained', { n: shardResult.gained })}</p>
+          {shardResult.unlockedHero ? (
+            <p className="sheet-desc" style={{color:'#6fcf97',fontWeight:700}}>
+              {t('shards.unlocked', { name: shardResult.unlockedHero.name })}
+            </p>
+          ) : (
+            <>
+              <div className="profile-xp-bar" style={{marginTop:10}}>
+                <div className="profile-xp-fill" style={{ width:`${Math.min(100,Math.round(shardResult.totalShards/shardResult.need*100))}%` }} />
+              </div>
+              <p className="sheet-desc" style={{marginTop:6}}>{t('shards.progress', { have: shardResult.totalShards, need: shardResult.need })}</p>
+            </>
+          )}
+        </ModalSheet>
+      )}
+
+      {soonModal && <SoonModal title={soonModal} onClose={() => setSoonModal(null)} />}
+      {showMail && <MailModal userId={userId} onClose={() => setShowMail(false)} onUserUpdate={setUser} />}
+      {showSeasonPass && (
+        <Suspense fallback={null}>
+          <LazySeasonPassModal userId={userId} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} />
+        </Suspense>
+      )}
+
+      {craftReveal && (
+        <EquipCraftReveal
+          item={craftReveal}
+          onClose={() => setCraftReveal(null)}
+          onEquip={async (recipe) => {
+            await handleEquip(recipe);
+            setCraftReveal(null);
+          }}
+          onSell={async (recipe) => {
+            await handleSellEquip(recipe);
+            setCraftReveal(null);
+          }}
+          sellGold={EQUIP_SELL_GOLD[craftReveal.rarity] || 400}
+        />
+      )}
+
+      {SHOW_SUBPAGE_TOP_PANEL && activeTab !== 'home' && displayResources && !inBattle && !(activeTab === 'castle' && castleSubView === 'altar') && (
+        <TopPanel
+          resources={displayResources}
+          income={user.income}
+          lord={lord}
+          lordNick={lordNick}
+          lordAvatarSrc={lordAvatarSrc}
+          expedition={expedition}
+          expeditionTimeLeft={expeditionTimeLeft}
+          onClaimExpedition={claimExpedition}
+          onProfile={() => navigate('profile')}
+        />
+      )}
+
+      <ResourceFloatLayer floats={resourceFloats} />
+
+      <div
+        className={contentAreaClass}
+        // The chest tab has fully transparent content, so let its scene-bg
+        // (chest-vault-bg.webp) show through instead of the opaque
+        // `.content-area--scene` fill that other tabs paint over.
+        style={activeTab === 'chest' ? { backgroundColor: 'transparent' } : undefined}
+      >
+        {error && !inBattle && (
+          <div className={`global-error-wrap${typeof error === 'object' && error.action ? ' global-error-wrap--actionable' : ''}`}>
+            <p className="global-error">{typeof error === 'string' ? error : error.message}</p>
+            {typeof error === 'object' && error.action === 'castle_upgrade' && (
+              <button type="button" className="btn btn-tiny global-error-action" onClick={() => { setError(''); goToCastleUpgrade(); }}>
+                {t('errors.goCastleUpgrade')}
+              </button>
+            )}
+          </div>
+        )}
+        <TabTransition tabKey={activeTab}>
+          {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && (() => {
+            // Магазин/Рынок открываются из Замка → «назад» ведёт в источник (обычно Замок).
+            const shopLike = activeTab === 'shop' || activeTab === 'market';
+            const backTo = shopLike ? (navReturnRef.current || 'home') : 'home';
+            return (
+              <TabBackBar
+                onBack={() => navigate(backTo)}
+                label={backTo === 'castle' ? t('castle.backToCastle').replace(/^‹\s*/, '') : t('common.backHome')}
+              />
+            );
+          })()}
+          {content}
+        </TabTransition>
+      </div>
+
+      <BottomNav
+        hidden={inBattle || activeTab !== 'home'}
+        active={activeTab}
+        lordLevel={lord.level}
+        onChange={(key) => { setActiveTab(key); setCastleSubView(null); }}
+        onSoon={(label) => setSoonModal(label)}
+      />
+
+      {showOnboarding && !inBattle && (
+        <Suspense fallback={null}>
+          <LazyOnboardingGuide
+            step={onboardingStep}
+            onNext={handleOnboardingNext}
+            onSkip={handleOnboardingSkip}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}
