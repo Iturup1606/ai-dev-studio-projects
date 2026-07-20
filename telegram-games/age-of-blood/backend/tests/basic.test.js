@@ -821,7 +821,7 @@ describe('hero power', () => {
     assert.ok(weightedStatsPower(bruiser) > weightedStatsPower(tank));
   });
 
-  it('computeUserPower adds equipment to heroes', () => {
+  it('computeUserPower adds equipment to heroes (squad-wide ×3 by design)', () => {
     const user = {
       heroes: [{
         level: 1, stars: 1,
@@ -835,9 +835,29 @@ describe('hero power', () => {
       weapon: { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
     }));
     assert.ok(withGear.total > empty.total);
-    assert.equal(withGear.equipment, 30);
+    // Экипировка Лорда усиливает весь отряд: рейтинг = бонус × размер отряда (3 по умолчанию).
+    assert.equal(withGear.equipment, 90);
+    assert.equal(withGear.equipmentPerHero, 30);
+    assert.equal(withGear.equipmentTeamSize, 3);
     assert.ok(withGear.combatRating > empty.combatRating);
     assert.ok(heroCombatRating(user.heroes[0], statsAtLevel(user.heroes[0])) >= heroCombatPower(user.heroes[0], statsAtLevel(user.heroes[0])));
+  });
+
+  it('computeUserPower scales equipment by actual battle team size', () => {
+    const user = {
+      battleTeam: ['a', 'b'],
+      heroes: [{
+        uid: 'a', level: 1, stars: 1,
+        base: { str: 20, int: 10, sta: 10, agi: 10, acc: 10 },
+        statLevels: defaultStatLevels(),
+        stats: { str: 20, int: 10, sta: 10, agi: 10, acc: 10 },
+      }],
+    };
+    const withGear = computeUserPower(user, statsAtLevel, () => ({
+      weapon: { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
+    }));
+    assert.equal(withGear.equipment, 60);
+    assert.equal(withGear.equipmentTeamSize, 2);
   });
 });
 

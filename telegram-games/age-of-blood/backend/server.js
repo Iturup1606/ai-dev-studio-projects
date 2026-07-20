@@ -2139,6 +2139,20 @@ function publicState(user, { lite = false } = {}) {
     equipmentRolls: user.equipmentRolls || {},
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
+    // Общие (отрядные) % бонусы — display-only для разделения «личное vs общее» в профиле.
+    squadBonuses: {
+      research: {
+        combat_power: getResearchEffect(user, 'combat_power'),
+        defense: getResearchEffect(user, 'defense'),
+        precision: getResearchEffect(user, 'precision'),
+        evasion: getResearchEffect(user, 'evasion'),
+      },
+      buildings: {
+        kazarmaAtkPct: Math.round((user.buildings?.kazarma?.level || 1) * 3),
+        arenaAtkPct: Math.round((user.buildings?.arena?.level || 1) * 4),
+      },
+      vip: getVipTier(user).bonusCombat,
+    },
     lordAvatarTemplateId: effectiveLordAvatarId(user),
     locale: user.locale || 'ru',
     castleTreasury: publicCastleTreasury(user),

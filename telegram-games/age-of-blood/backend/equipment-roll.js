@@ -420,10 +420,12 @@ function combatBonusToFighterMods(combatBonus = {}) {
 
 function formatCombatBonus(bonus) {
   const b = normalizeItemBonus(bonus);
-  return COMBAT_STAT_KEYS
+  const stats = COMBAT_STAT_KEYS
     .filter((k) => b[k] > 0)
     .map((k) => `+${b[k]}${k === 'crit' ? '%' : ''} ${COMBAT_STAT_LABELS[k]}`)
     .join(' · ');
+  // Экипировка Лорда усиливает весь отряд (бонус получает каждый боец) — говорим об этом честно.
+  return stats ? `${stats} · всему отряду` : '';
 }
 
 function formatBonusRange() {

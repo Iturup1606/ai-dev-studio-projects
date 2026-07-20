@@ -285,7 +285,7 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
               <p className="backpack-detail__hint">{selectedDisplay.descriptionKey ? t(selectedDisplay.descriptionKey) : selectedDisplay.description}</p>
             )}
             {selectedDisplay.bonusText && (
-              <p className="backpack-detail__bonus">{selectedDisplay.bonusText}</p>
+              <p className="backpack-detail__bonus">{selectedDisplay.bonusText} · {t('equipment.squadWide')}</p>
             )}
             {selectedDisplay.specialType ? (
               <p className="backpack-detail__special">✦ +{selectedDisplay.specialPct}% {t(`ui.special.${selectedDisplay.specialType}`)}</p>

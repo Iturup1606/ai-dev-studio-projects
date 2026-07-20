@@ -1191,6 +1191,29 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const equipPower = powerBreakdown?.equipment ?? Object.values(equipBonus || {}).reduce((s, v) => s + v, 0) * 3;
   const totalPower = powerBreakdown?.total ?? (power + equipPower);
   const combatRating = powerBreakdown?.combatRating;
+  // Общие (отрядные) бонусы — таланты/исследования/здания, display-only (user.squadBonuses с бэка).
+  const sharedBonusRows = (() => {
+    const rows = [];
+    const sb = user?.squadBonuses;
+    const pct = (v) => Math.round((v || 0) * 100);
+    if (sb) {
+      const rs = sb.research || {};
+      if (pct(rs.combat_power) > 0) rows.push({ key: 'sbCombatPower', pct: pct(rs.combat_power) });
+      if (pct(rs.defense) > 0) rows.push({ key: 'sbDefense', pct: pct(rs.defense) });
+      if (pct(rs.precision) > 0) rows.push({ key: 'sbPrecision', pct: pct(rs.precision) });
+      if (pct(rs.evasion) > 0) rows.push({ key: 'sbEvasion', pct: pct(rs.evasion) });
+      const bd = sb.buildings || {};
+      if ((bd.kazarmaAtkPct || 0) > 0) rows.push({ key: 'sbKazarma', pct: bd.kazarmaAtkPct });
+      if ((bd.arenaAtkPct || 0) > 0) rows.push({ key: 'sbArena', pct: bd.arenaAtkPct });
+      if (pct(sb.vip) > 0) rows.push({ key: 'sbVip', pct: pct(sb.vip) });
+    }
+    const talents = Object.entries(user?.accountTalents?.expertise || {}).filter(([, lv]) => (lv || 0) > 0);
+    if (talents.length) {
+      const list = talents.map(([id, lv]) => `${user.accountTalents.talents?.[id]?.name || id} ${lv}`).join(', ');
+      rows.push({ key: 'sbTalents', list });
+    }
+    return rows;
+  })();
   const winRate      = wins + losses > 0 ? Math.round((wins/(wins+losses))*100) : 0;
   const xpPercent    = Math.min(100, Math.round(lord.xp / lord.xpToNext * 100));
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -1711,12 +1734,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <div className="power-breakdown-bars">
           {[
             { key:'heroes', val: heroesPower, max: totalPower, color:'#e8b94d' },
-            { key:'equipment', val: equipPower, max: totalPower, color:'#5aa7e0' },
+            { key:'equipment', val: equipPower, max: totalPower, color:'#5aa7e0', labelKey:'profile.lordEquipmentSquad', labelParams:{ n: powerBreakdown?.equipmentTeamSize || 3 } },
             ...(powerBreakdown?.equipmentStats > 0 ? [{ key:'equipStats', val: powerBreakdown.equipmentStats, max: totalPower, color:'#7ec8a3' }] : []),
             ...(powerBreakdown?.equipmentSpecials > 0 ? [{ key:'equipSpecials', val: powerBreakdown.equipmentSpecials, max: totalPower, color:'#c97bd4' }] : []),
           ].map(row => (
             <div key={row.key} className="power-breakdown-row">
-              <span className="power-breakdown-row-label">{t(`profile.${row.key}`)}</span>
+              <span className="power-breakdown-row-label">{t(row.labelKey || `profile.${row.key}`, row.labelParams)}</span>
               <div className="power-breakdown-row-track">
                 <div className="power-breakdown-row-fill"
                   style={{ width:`${row.max>0?Math.round(row.val/row.max*100):0}%`, background:row.color }} />
@@ -1725,6 +1748,14 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             </div>
           ))}
         </div>
+        {sharedBonusRows.length > 0 && (
+          <div className="profile-rok-vip-bonuses">
+            <span>{t('profile.sharedBonuses')}</span>
+            {sharedBonusRows.map((r) => (
+              <span key={r.key}>{t(`profile.${r.key}`, r.list ? { list: r.list } : { pct: r.pct })}</span>
+            ))}
+          </div>
+        )}
         {vip?.bonusIncome > 0 && (
           <div className="profile-rok-vip-bonuses">
             <span>{t('profile.incomeBonus', { pct: Math.round(vip.bonusIncome * 100) })}</span>

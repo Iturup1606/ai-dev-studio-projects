@@ -82,6 +82,21 @@ function heroCombatRating(hero, stats) {
 }
 
 /**
+ * Размер боевого отряда для рейтинга экипировки Лорда.
+ * Экипировка Лорда по дизайну усиливает ВЕСЬ отряд: в бою полный бонус
+ * получает каждый боец (applyEquipmentToTeam, server.js). Рейтинг обязан
+ * отражать ту же боевую силу — поэтому масштабируем по числу бойцов (1..3).
+ */
+const BATTLE_TEAM_MAX = 3;
+function battleTeamSize(user) {
+  const bt = Array.isArray(user?.battleTeam) ? user.battleTeam.filter(Boolean).length : 0;
+  if (bt) return Math.min(BATTLE_TEAM_MAX, bt);
+  const squad = Array.isArray(user?.activeSquad) ? user.activeSquad.filter(Boolean).length : 0;
+  if (squad) return Math.min(BATTLE_TEAM_MAX, squad);
+  return BATTLE_TEAM_MAX;
+}
+
+/**
  * @param {object} user
  * @param {(hero: object) => object} statsAtLevelFn — server statsAtLevel
  * @param {(user: object) => object} getEquippedItemsFn
@@ -102,7 +117,10 @@ function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
   const equipSpecials = aggregateEquipSpecials(equipped);
   const equipStatPow = equipmentStatPower(equipBonus);
   const equipSpecPow = equipmentSpecialPower(equipSpecials);
-  const equipmentPower = equipStatPow + equipSpecPow;
+  // Экипировка Лорда работает на каждого бойца отряда — рейтинг ×размер отряда,
+  // чтобы совпадать с боевым снапшотом (buildBattleTeamSnapshot, server.js).
+  const teamSize = battleTeamSize(user);
+  const equipmentPower = (equipStatPow + equipSpecPow) * teamSize;
 
   return {
     total: heroesPower + equipmentPower,
@@ -110,8 +128,10 @@ function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
     heroes: heroesPower,
     heroesCombatRating,
     equipment: equipmentPower,
-    equipmentStats: equipStatPow,
-    equipmentSpecials: equipSpecPow,
+    equipmentStats: equipStatPow * teamSize,
+    equipmentSpecials: equipSpecPow * teamSize,
+    equipmentPerHero: equipStatPow + equipSpecPow,
+    equipmentTeamSize: teamSize,
   };
 }
 

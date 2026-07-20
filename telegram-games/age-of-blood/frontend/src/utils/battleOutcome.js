@@ -177,7 +177,7 @@ export function teamPowerLayerRows(snapshot) {
   return [
     { key: 'base', label: 'База героев', labelKey: 'battleReport.layerBase', value: power.base, delta: null },
     { key: 'buildings', label: 'Здания и исследования', labelKey: 'battleReport.layerBuildings', value: power.afterBuildings, delta: deltas.buildings },
-    { key: 'equipment', label: 'Экипировка лорда', labelKey: 'battleReport.layerEquipment', value: power.afterEquipment, delta: deltas.equipment },
+    { key: 'equipment', label: 'Экипировка лорда — на каждого героя (×3)', labelKey: 'battleReport.layerEquipment', value: power.afterEquipment, delta: deltas.equipment },
     { key: 'synergy', label: 'Синергия отряда', labelKey: 'battleReport.layerSynergy', value: power.final, delta: deltas.synergy },
   ];
 }
