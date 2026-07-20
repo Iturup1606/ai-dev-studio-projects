@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fmt, normalizeAppError, findMissingSpendableResource, insufficientResourcesMessage, EQUIP_META } from '../app/gameUiShared';
+import { fmt, normalizeAppError, findMissingSpendableResource, insufficientResourcesMessage, EQUIP_META, EQUIP_SLOTS } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
 import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipImageSrc } from '../utils/backpackItems';
 import { materialAsset } from '../utils/imageAssets';

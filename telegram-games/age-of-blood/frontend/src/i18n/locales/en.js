@@ -1212,6 +1212,10 @@ export default {
   equipment: {
     squadWide: 'to the whole squad (every hero gets the bonus)',
   },
+  tabError: {
+    title: 'Section temporarily unavailable',
+    text: 'Something went wrong in this section. Your progress is safe — you can go back home.',
+  },
   teamPower: {
     tooltip: 'Approximate estimate based on squad stats. Does not predict the battle outcome — victory depends on skills, synergy and the flow of the fight.',
     title: 'Squad power estimate',

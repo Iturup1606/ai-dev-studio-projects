@@ -2353,8 +2353,8 @@ html, body, #root {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 5px 12px;
   border-radius: 8px;
   background: linear-gradient(180deg, var(--gold-bright), #b9892b);
   color: #2a1c08;
@@ -11080,6 +11080,33 @@ html, body, #root {
   margin: 0 0 20px;
   opacity: 0.85;
   line-height: 1.5;
+}
+
+/* Per-tab error boundary: локальный экран ошибки раздела */
+.tab-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40vh;
+  padding: 24px;
+}
+.tab-error-card {
+  max-width: 420px;
+  text-align: center;
+  padding: 24px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(246, 205, 95, 0.25);
+  background: rgba(20, 14, 10, 0.92);
+}
+.tab-error-card__title {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+.tab-error-card__text {
+  margin: 0 0 18px;
+  opacity: 0.85;
+  line-height: 1.5;
+  font-size: 0.92rem;
 }
 
 /* Tower level gate (Lord level 2) */

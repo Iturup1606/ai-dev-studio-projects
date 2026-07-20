@@ -8,6 +8,7 @@ import ForgeTab from '../tabs/ForgeTab';
 import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
+import TabErrorBoundary from '../components/TabErrorBoundary';
 import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
@@ -433,5 +434,11 @@ export default function GameTabContent(props) {
   } else if (activeTab === 'chest') {
     content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
   }
-  return content;
+  // Per-tab boundary: падение одной вкладки не роняет приложение;
+  // key={activeTab} сбрасывает ошибку при смене раздела.
+  return (
+    <TabErrorBoundary key={activeTab} t={t} onHome={() => navigate('home')}>
+      {content}
+    </TabErrorBoundary>
+  );
 }

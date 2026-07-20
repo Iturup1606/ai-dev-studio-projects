@@ -1212,6 +1212,10 @@ export default {
   equipment: {
     squadWide: '全队生效（每个英雄都获得加成）',
   },
+  tabError: {
+    title: '此分区暂时不可用',
+    text: '此分区出现错误。您的进度未受影响——可以返回主页。',
+  },
   teamPower: {
     tooltip: '基于队伍属性的粗略估算，不预测战斗结果——胜负取决于技能、协同与战斗进程。',
     title: '队伍战力估算',
