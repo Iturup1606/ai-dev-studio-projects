@@ -59,8 +59,8 @@ export default {
   loading: {
     castle: 'Загружаем замок, {name}…',
     warriorFallback: 'воин',
-    checkingSession: 'Проверяем игровую сессию…',
-    version: 'Обновление {version}',
+    checkingSession: 'Loading your realm…',
+    version: 'Update {version}',
     // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: 'Запустите бэкенд:',
     errConnect: 'Не удалось подключиться к игровому серверу. Повторите попытку через несколько секунд.',

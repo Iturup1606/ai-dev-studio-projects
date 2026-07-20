@@ -59,7 +59,7 @@ export default {
   loading: {
     castle: '正在加载城堡，{name}…',
     warriorFallback: '战士',
-    checkingSession: '正在验证游戏会话…',
+    checkingSession: '正在加载你的王国…',
     version: '更新 {version}',
     // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: '启动后端：',

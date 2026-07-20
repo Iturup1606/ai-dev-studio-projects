@@ -59,7 +59,7 @@ export default {
   loading: {
     castle: 'Loading the castle, {name}…',
     warriorFallback: 'warrior',
-    checkingSession: 'Checking your game session…',
+    checkingSession: 'Loading your realm…',
     version: 'Update {version}',
     // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: 'Start the backend:',

@@ -4548,15 +4548,16 @@ html, body, #root {
 }
 .ls-sword { font-size: 40px; animation: sword-spin 1.4s linear infinite; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.3)); }
 .ls-text { font-family: 'Cinzel', serif; color: var(--gold-bright); font-size: 14px; text-align: center; margin: 0; }
-.ls-dots { display: flex; gap: 8px; }
-.ls-dots span {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--gold-bright);
-  animation: dot-pulse 1s ease-in-out infinite;
+.ls-emblem { display: flex; align-items: center; justify-content: center; width: 66px; height: 66px; margin: 4px auto 0; }
+.ls-emblem__ring,
+.ls-emblem__ring-accent { transform-origin: 33px 33px; animation: ls-ring-spin 2.2s linear infinite; }
+.ls-emblem__drop {
+  transform-origin: 33px 33px;
+  animation: ls-drop-pulse 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(176, 37, 37, 0.55));
 }
-.ls-dots span:nth-child(2) { animation-delay: .2s; }
-.ls-dots span:nth-child(3) { animation-delay: .4s; }
-@keyframes dot-pulse { 0%,100% { opacity:.3; transform: scale(.8); } 50% { opacity:1; transform: scale(1.2); } }
+@keyframes ls-ring-spin { to { transform: rotate(360deg); } }
+@keyframes ls-drop-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: 0.7; } }
 
 /* ============================================================
    ГЕРОИ НА ПОЛЕ — В ПОЛНЫЙ РОСТ
