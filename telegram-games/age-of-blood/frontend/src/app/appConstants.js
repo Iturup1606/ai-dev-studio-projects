@@ -1,14 +1,8 @@
-import { TAB_ICONS } from '../constants/tabIcons';
-
 export const APP_VERSION = '1.3.7';
 
 export const IS_DEV = import.meta.env.VITE_ENABLE_DEV_TOOLS === '1'
   && typeof window !== 'undefined'
   && new URLSearchParams(window.location.search).has('dev');
-
-// ── app/constants.js ──
-export const TELEGRAM_BOT_USERNAME = 'your_bot_username';
-
 
 export const SCENE_META = {
   home:    { variant: 'dust',  count: 12 },
@@ -36,34 +30,6 @@ export const SCENE_META = {
   chest:   { variant: 'mote',  count: 12 },
 };
 
-export const LORD_EMBLEM = TAB_ICONS.castle;
-
-export const STAT_GROWTH    = { str:2.7, int:3.6, sta:2.43, agi:1.5, acc:1.8 };
-
-export const LOADING_PHRASES = [
-  'Пробуждаем древних героев…',
-  'Куём мечи в горниле войны…',
-  'Собираем армии Эрадона…',
-  'Открываем врата Алтаря…',
-  'Считаем золото в сокровищнице…',
-  'Вызываем духов павших воинов…',
-  'Точим клинки перед битвой…',
-  'Читаем пророчество о Лорде…',
-];
-
-export const LORE_LINES = [
-  'Эрадон пал во тьму.',
-  'Тысячи воинов погибли.',
-  'Но пророчество говорит об одном Лорде…',
-  'Том, кто объединит героев.',
-  'Том, кто вернёт Свет.',
-  'Это — ты.',
-  '⚔️ Собирай героев и веди их в бой.',
-  '🏰 Отстраивай Замок и открывай новые силы.',
-  '🗺️ Захватывай территории и покоряй Башню.',
-  'Твой путь начинается здесь.',
-];
-
 // Значения совпадают с бэкендом DAILY_REWARDS (daily-quests.js, S=20): золото/дерево/камень масштабированы ×20, кристаллы — как есть.
 export const DAILY_REWARDS_UI = [
   { day: 1, iconType: 'gold', reward: { gold: 2000 } },
@@ -74,8 +40,6 @@ export const DAILY_REWARDS_UI = [
   { day: 6, iconType: 'crystals', reward: { gold: 8000, wood: 4000, stone: 3000, crystals: 2 } },
   { day: 7, crown: true, reward: { gold: 12000, wood: 6000, stone: 5000, crystals: 6 } },
 ];
-
-export const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
 
 export function canShowDailyLogin(user) {
   if (!user || user.dailyClaimedToday) return false;

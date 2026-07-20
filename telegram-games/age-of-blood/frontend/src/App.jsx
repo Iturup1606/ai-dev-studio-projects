@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
-import { createPortal } from 'react-dom';
-import { getUserId, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from './platform';
-import { useI18n, LOCALES } from './i18n';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { getUserId } from './platform';
+import { useI18n } from './i18n';
 import { api, setSessionToken, getSessionToken, setApiAuthFailHandler } from './utils/api.js';
 import AuthGate from './components/AuthGate';
 import { trackGameEvent } from './utils/gameAnalytics';
 import { loadSquadFromStorage, saveSquadToStorage } from './utils/squadStorage';
-import { extractBackgroundUrls } from './utils/imagePreload';
 import { SCENE_META } from './app/appConstants';
 import IntroScreen from './components/IntroScreen';
 import { useGameActions } from './hooks/useGameActions';
@@ -16,118 +14,17 @@ import { useGameLoader } from './hooks/useGameLoader';
 import { useGameSync } from './hooks/useGameSync';
 import LoadingScreen from './components/LoadingScreen';
 import GameLayout from './app/GameLayout';
-import {
-  formatHeroHp,
-  heroMaxHpDisplay,
-  resolveCombatProfile,
-  formatCombatStat,
-  COMBAT_STAT_ORDER,
-  COMBAT_STAT_META,
-} from './utils/heroDisplay';
-import { skillStatChips, formatSkillStatsLine } from './utils/skillStats';
-import {
-  EXPERTISE_MAX_PER_STAT,
-  EXPERTISE_STAT_ORDER,
-  expertiseCostFor,
-  expertiseStatMeta,
-  formatExpertiseCost,
-  expertiseResetCrystalCost,
-} from './utils/expertiseConfig';
-import {
-  RARITY_CRAFT,
-  HERO_STATUS_IN_SQUAD,
-  HERO_STATUS_CASTLE,
-  CASTLE_INFO,
-} from './constants/appChrome';
-import { legacyBackpackFromItems } from './utils/backpackItems';
-import { assetUrl, toWebp, buildingAsset, amuletAsset } from './utils/imageAssets';
 import AdminGate from './components/AdminLogin';
 
 // Real path, not ?admin= — a query string lands in logs, Referer and history.
 // The vercel.json catch-all already rewrites /admin/* to index.html.
 const ADMIN_PAGE = window.location.pathname.startsWith('/admin');
 
-import {
-  heroThumbSrc, heroArenaStanceSrc, heroMissingAssetWarning, heroCodexPortraitStyle, heroCodexFrameClass,
-  catalogCodexFrameClass, normalizeHeroRarity, CLASS_SYNERGY, resolveLordAvatar,
-} from './data/heroesCatalog';
-import HubProfileCard from './components/HubProfileCard';
-import SkillIcon from './components/SkillIcon';
-const BattleScene = lazy(() => import('./components/BattleScene'));
-import DisabledCtaHint, {
-  pveFightDisabledReason,
-  wavesDisabledReason,
-  pvpFightDisabledReason,
-  towerFightDisabledReason,
-  altarSummonDisabledReason,
-} from './components/DisabledCtaHint';
-import PvpSeasonPanel from './components/PvpSeasonPanel';
-import WalletConnectChip from './components/WalletConnectChip';
-const LazyWeb3TokenPanel = lazy(() => import('./components/Web3TokenPanel'));
-const LazySeasonPassModal = lazy(() => import('./components/SeasonPassModal'));
-const LazyOnboardingGuide = lazy(() => import('./components/OnboardingGuide'));
-import ProgressGoalsPanel from './components/ProgressGoalsPanel';
-import { useInfo } from './components/InfoTooltip';
+import { resolveLordAvatar } from './data/heroesCatalog';
 import { useConfirm } from './components/ConfirmDialog';
-import BattleTeamPowerPanel from './components/BattleTeamPowerPanel';
-import LazyImg from './components/LazyImg';
-import {
-  CastleTreasuryPanel, CastleMapBuilding,
-} from './tabs/CastleTab';
 
 
-import {
-  RARITY_STYLES,
-  CATALOG_RARITY_TO_KEY,
-  RARITY_LABEL,
-  CDX_STAT_MAX,
-  CDX_STAT_CLR,
-  CDX_STAT_ICON,
-  CDX_STAT_NAME,
-  SUMMON_COST,
-  RES_COST_LABELS,
-  SUMMON_PITY_MAX,
-  EQUIP_SLOTS,
-  MAP_W,
-  MAP_H,
-  CASTLE_BUILDINGS,
-  TREE_POSITIONS,
-  CASTLE_UPGRADES,
-  DISPLAY_SLOTS,
-  CODEX_FILTERS,
-  heroMatchesCodexFilter,
-  STAT_MAX,
-  STAT_COLOR,
-  PVE_FLOOR_VISIBLE,
-  BOSS_FLOOR_IMAGES,
-  WORLDS,
-  PATH_POSITIONS,
-  TOWER_VISIBLE_RANGE,
-  layeredSceneBgImage,
-  layeredSceneBgStyle,
-  normalizeAppError,
-  CASTLE_UPGRADE_BASE,
-  CASTLE_UPGRADE_GROWTH,
-  castleUpgradeCostDisplay,
-  BUILDING_UPGRADE_BASE,
-  BUILDING_UPGRADE_GROWTH,
-  buildingUpgradeCostDisplay,
-  SPENDABLE_RESOURCE_LABELS,
-  requiredCastleLevelForBuilding,
-  requiredCastleLevelForDisplaySlot,
-  fmtIncPerSec,
-  buildResourceRows,
-  formatEquipSpecial,
-  calcEquipBonus,
-  calcEquipSpecials,
-  bossImageForFloor,
-  floorPreviewImage,
-  isLockedFloor,
-  squadFromBattleTeam,
-  battleTeamFromSquad,
-  SPECIAL_LABELS,
-  RARITY_STARS,
-} from './app/gameUiShared';
+import { normalizeAppError, calcEquipBonus, calcEquipSpecials, squadFromBattleTeam, battleTeamFromSquad } from './app/gameUiShared';
 
 
 // ============================================================
