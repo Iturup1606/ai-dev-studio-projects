@@ -7,6 +7,19 @@ import { api, setSessionToken, getSessionToken, setApiInitHandler, setApiAuthFai
 import AuthGate from './components/AuthGate';
 import { computeProgressGoals } from './utils/progressGoals';
 import { trackGameEvent } from './utils/gameAnalytics';
+import { loadSquadFromStorage, saveSquadToStorage } from './utils/squadStorage';
+import { preloadImage, extractBackgroundUrls } from './utils/imagePreload';
+import { TERRITORY_TYPES_UI, TERRITORY_MAX_SLOTS_UI, TERRITORY_GUARDS, territoryExpandCostDisplay, territoryGuardHp, territoryPendingAmount, territoryFillPct, territoryBonusMultClient } from './utils/territory';
+import { APP_VERSION, IS_DEV, SCENE_META, DAILY_REWARDS_UI, canShowDailyLogin } from './app/appConstants';
+import Embers from './components/Embers';
+import ResourceFloatLayer from './components/ResourceFloatLayer';
+import TabTransition from './components/TabTransition';
+import TabBackBar from './components/TabBackBar';
+import SoonModal from './components/SoonModal';
+import ModalSheet from './components/ModalSheet';
+import PlayerAvatar from './components/PlayerAvatar';
+import TopPanel from './components/TopPanel';
+import BottomNav from './components/BottomNav';
 import {
   formatHeroHp,
   heroMaxHpDisplay,
@@ -30,7 +43,6 @@ import {
   RARITY_CRAFT,
   HERO_STATUS_IN_SQUAD,
   HERO_STATUS_CASTLE,
-  NAV_TABS,
   CASTLE_INFO,
 } from './constants/appChrome';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, filterBackpackGearGrid, CHEST_META, CRAFT_MATERIALS, MATERIAL_RARITY_META, MATERIAL_CRAFT_RECIPES, BOSS_CHEST_IDS, equipImageSrc, EQUIP_SELL_GOLD } from './utils/backpackItems';
@@ -43,40 +55,13 @@ import AdminGate from './components/AdminLogin';
 // The vercel.json catch-all already rewrites /admin/* to index.html.
 const ADMIN_PAGE = window.location.pathname.startsWith('/admin');
 
-const LEGACY_SQUAD_KEY = 'eradon_squad';
-function squadStorageKey(userId) {
-  return userId ? `aob_squad_${userId}` : LEGACY_SQUAD_KEY;
-}
-function loadSquadFromStorage(userId) {
-  try {
-    const key = squadStorageKey(userId);
-    let saved = localStorage.getItem(key);
-    if (!saved && userId) {
-      const legacy = localStorage.getItem(LEGACY_SQUAD_KEY);
-      if (legacy) {
-        localStorage.setItem(key, legacy);
-        saved = legacy;
-      }
-    }
-    const parsed = JSON.parse(saved);
-    if (Array.isArray(parsed) && parsed.length === 3) return parsed;
-  } catch { /* ignore */ }
-  return [null, null, null];
-}
-function saveSquadToStorage(userId, squad) {
-  try {
-    localStorage.setItem(squadStorageKey(userId), JSON.stringify(squad));
-  } catch { /* ignore */ }
-}
-
 import EQUIPMENT_CATALOG_LOCAL from './data/equipment.json';
 import {
   HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc, heroMissingAssetWarning, heroCodexPortraitStyle, heroCodexFrameClass,
-  catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass, CLASS_SYNERGY, resolveLordAvatar, resolveLordAvatarTemplateId, DEFAULT_LORD_AVATAR_TEMPLATE_ID, heroLordCircleSrc,
+  catalogCodexFrameClass, normalizeHeroRarity, CLASS_SYNERGY, resolveLordAvatar, resolveLordAvatarTemplateId,
 } from './data/heroesCatalog';
 import NavIcon from './components/NavIcon';
 import HubProfileCard from './components/HubProfileCard';
-import ResourceBar from './components/ResourceBar';
 import ResourceIcon from './components/ResourceIcon';
 import ResourceRewardLine from './components/ResourceRewardLine';
 import SkillIcon from './components/SkillIcon';
@@ -181,14 +166,11 @@ import {
   squadFromBattleTeam,
   battleTeamFromSquad,
   RES_ICON_PATHS,
-  RES_META,
   sortedResourceEntries,
   EQUIP_META,
   SPECIAL_LABELS,
   RARITY_STARS,
 } from './app/gameUiShared';
-
-const APP_VERSION = '1.3.7';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -205,43 +187,6 @@ function TabLoadingFallback() {
   return <div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>;
 }
 
-// ============================================================
-//  AGE OF BLOOD — monolithic App (merged from split modules)
-// ============================================================
-
-const IS_DEV = import.meta.env.VITE_ENABLE_DEV_TOOLS === '1'
-  && typeof window !== 'undefined'
-  && new URLSearchParams(window.location.search).has('dev');
-
-// ── app/constants.js ──
-const TELEGRAM_BOT_USERNAME = 'your_bot_username';
-
-
-const SCENE_META = {
-  home:    { variant: 'dust',  count: 12 },
-  castle:  { variant: 'dust',  count: 14 },
-  altar:   { variant: 'mote',  count: 18 },
-  heroes:  { variant: 'dust',  count: 0 },
-  battle:  { variant: 'ember', count: 16 },
-  profile: { variant: 'mote',  count: 12 },
-  wallet:  { variant: 'mote',  count: 12 },
-  expertise: { variant: 'mote', count: 12 },
-  rating:  { variant: 'mote',  count: 14 },
-  events:  { variant: 'dust',  count: 4 },
-  shop:    { variant: 'mote',  count: 12 },
-  equipment: { variant: 'ember', count: 14 },
-  forge:   { variant: 'ember', count: 14 },
-  upgrades: { variant: 'dust', count: 12 },
-  display: { variant: 'mote',  count: 12 },
-  institute: { variant: 'mote', count: 14 },
-  'battle-lobby': { variant: 'ember', count: 12 },
-  map:     { variant: 'dust',  count: 12 },
-  tower:   { variant: 'mote',  count: 14 },
-  mines:   { variant: 'dust',  count: 12 },
-  guild:   { variant: 'mote',  count: 14 },
-  backpack: { variant: 'ember', count: 10 },
-  chest:   { variant: 'mote',  count: 12 },
-};
 const CHEST_ICON_PATHS = {
   wood: uiAsset('/images/ui/chest/chest-wood.png'),
   iron: uiAsset('/images/ui/chest/chest-iron.png'),
@@ -253,241 +198,6 @@ const CHEST_ICON_PATHS = {
   boss_rare_chest: uiAsset('/images/ui/chest/boss_rare_chest.webp'),
   boss_epic_chest: uiAsset('/images/ui/chest/boss_epic_chest.webp'),
 };
-
-const LORD_EMBLEM = TAB_ICONS.castle;
-
-// ============================================================
-//  ИНТЕРАКТИВНАЯ КАРТА ЗАМКА
-// ============================================================
-  // ширина виртуальной карты
-  // высота виртуальной карты
-
-// Здания на карте: позиции, размеры, действия
-
-// Деревья (декорация по периметру)
-
-// Слоты витрины: тип → какой стат героя усиливает буст
-
-const STAT_GROWTH    = { str:2.7, int:3.6, sta:2.43, agi:1.5, acc:1.8 };
-
-
-
-
-
-// Позиции ступенек на пути (снизу вверх, зигзагом, как в референсе)
- // сколько этажей показываем за раз в ленте
-
-// ECON_SCALE=10 — мягкие валюты масштабированы; держим в синхроне с backend/economy.js.
-const ECON_SCALE_UI = 10;
-const TERRITORY_TYPES_UI = [
-  { id: 'gold', name: 'Золотые прииски', short: 'Прииск', facilityIcon: 'pickaxe', color: '#e8b94d', rate: 180 * ECON_SCALE_UI, guardBaseHp: 1600 },
-  { id: 'wood', name: 'Лесопилки', short: 'Лес', color: '#4a8c4a', rate: 140 * ECON_SCALE_UI, guardBaseHp: 1400 },
-  { id: 'stone', name: 'Каменоломни', short: 'Камень', color: '#9aa3ad', rate: 110 * ECON_SCALE_UI, guardBaseHp: 1300 },
-  { id: 'iron', name: 'Железные рудники', short: 'Руда', facilityIcon: 'gears', color: '#7a8a9a', rate: 124 * ECON_SCALE_UI, guardBaseHp: 1420 },
-];
-const TERRITORY_MAX_SLOTS_UI = 6;
-const TERRITORY_CAP_HOURS_UI = 8;
-const TERRITORY_MANUAL_BONUS_UI = 1.15;
-const TERRITORY_EXPAND_BASE_UI = 10000 * ECON_SCALE_UI;
-const TERRITORY_EXPAND_GROWTH_UI = 2.5;
-
-const TERRITORY_GUARDS = [
-  'territory.guard1', 'territory.guard2', 'territory.guard3', 'territory.guard4', 'territory.guard5', 'territory.guard6',
-];
-
-function territoryExpandCostDisplay(currentSlots) {
-  return Math.round(TERRITORY_EXPAND_BASE_UI * Math.pow(TERRITORY_EXPAND_GROWTH_UI, currentSlots - 2) / 1000) * 1000;
-}
-
-function territoryGuardHp(type, slotIndex, lordLevel = 1) {
-  const guardTier = slotIndex + 1;
-  const lordScale = 1 + (lordLevel || 1) * 0.02;
-  return Math.round((type.guardBaseHp + guardTier * 500) * lordScale);
-}
-
-function territoryPendingAmount(slot, rate, bonusMult = 1) {
-  if (!slot?.claimed || !slot.claimedAt) return 0;
-  const hours = Math.min(TERRITORY_CAP_HOURS_UI, (Date.now() - slot.claimedAt) / 3600000);
-  return Math.floor(hours * rate * bonusMult * TERRITORY_MANUAL_BONUS_UI);
-}
-
-function territoryFillPct(slot) {
-  if (!slot?.claimed || !slot.claimedAt) return 0;
-  const hours = Math.min(TERRITORY_CAP_HOURS_UI, (Date.now() - slot.claimedAt) / 3600000);
-  return Math.round((hours / TERRITORY_CAP_HOURS_UI) * 100);
-}
-
-function territoryBonusMultClient(user) {
-  if (!user) return 1;
-  const buildings = user.buildings || {};
-  const resources = user.resources || {};
-  const woodCap = 8000 + (buildings.kuznitsa?.level || 1) * 15000;
-  const stoneCap = 6000 + (buildings.sokrovischnitsa?.level || 1) * 12000;
-  const woodPct = woodCap > 0 ? (resources.wood || 0) / woodCap : 1;
-  const stonePct = stoneCap > 0 ? (resources.stone || 0) / stoneCap : 1;
-  const collectMult = (woodPct + stonePct) / 2 < 0.5 ? 1.1 : 1;
-  const excavationTier = user.research?.excavation || 0;
-  return collectMult * (1 + excavationTier * 0.07);
-}
-const LOADING_PHRASES = [
-  'Пробуждаем древних героев…',
-  'Куём мечи в горниле войны…',
-  'Собираем армии Эрадона…',
-  'Открываем врата Алтаря…',
-  'Считаем золото в сокровищнице…',
-  'Вызываем духов павших воинов…',
-  'Точим клинки перед битвой…',
-  'Читаем пророчество о Лорде…',
-];
-
-const LORE_LINES = [
-  'Эрадон пал во тьму.',
-  'Тысячи воинов погибли.',
-  'Но пророчество говорит об одном Лорде…',
-  'Том, кто объединит героев.',
-  'Том, кто вернёт Свет.',
-  'Это — ты.',
-  '⚔️ Собирай героев и веди их в бой.',
-  '🏰 Отстраивай Замок и открывай новые силы.',
-  '🗺️ Захватывай территории и покоряй Башню.',
-  'Твой путь начинается здесь.',
-];
-
-// Значения совпадают с бэкендом DAILY_REWARDS (daily-quests.js, S=20): золото/дерево/камень масштабированы ×20, кристаллы — как есть.
-const DAILY_REWARDS_UI = [
-  { day: 1, iconType: 'gold', reward: { gold: 2000 } },
-  { day: 2, iconType: 'wood', reward: { gold: 3000, wood: 2000 } },
-  { day: 3, iconType: 'crystals', reward: { gold: 4000, stone: 2000, crystals: 1 } },
-  { day: 4, iconType: 'stone', reward: { gold: 5000, wood: 3000, stone: 2000 } },
-  { day: 5, iconType: 'crystals', reward: { gold: 6000, crystals: 2 } },
-  { day: 6, iconType: 'crystals', reward: { gold: 8000, wood: 4000, stone: 3000, crystals: 2 } },
-  { day: 7, crown: true, reward: { gold: 12000, wood: 6000, stone: 5000, crystals: 6 } },
-];
-
-const EXPEDITION_DURATION_MS = 4 * 60 * 60 * 1000; // 4 часа
-
-
-// ── Профиль ──────────────────────────────────────────────────
-
-
-
-
-
-
-
-
-
-
-function canShowDailyLogin(user) {
-  if (!user || user.dailyClaimedToday) return false;
-  if ((user.loginStreak || 0) < 1) return false;
-  return true;
-}
-
-
-// ── components/shared/Embers.jsx ──
-function Embers({ variant = 'dust', count = 14 }) {
-  const particles = useMemo(() => Array.from({ length: count }, (_, i) => ({
-    id: i,
-    left: Math.random() * 100,
-    delay: Math.random() * 8,
-    duration: 6 + Math.random() * 7,
-    size: 2 + Math.random() * 3,
-    drift: Math.round(Math.random() * 50 - 25),
-  })), [count]);
-
-  return (
-    <div className={`embers embers-${variant}`} aria-hidden="true">
-      {particles.map(p => (
-        <span
-          key={p.id}
-          className="ember-particle"
-          style={{
-            left: `${p.left}%`,
-            width: `${p.size}px`,
-            height: `${p.size}px`,
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.duration}s`,
-            '--drift': `${p.drift}px`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-
-// ── components/shared/StarRow.jsx ──
-function StarRow({ stars, maxStars }) {
-  const progress = Math.max(0, (stars || 1) - 1); // 1★ = 0 заполнений (базовый ранг)
-  const goldFilled = Math.min(progress, 5);
-  const blueFilled = Math.min(Math.max(0, progress - 5), 5);
-  const hasBlueTier = (maxStars || 5) > 5;
-  return (
-    <div className="star-row-wrap">
-      <div className="star-row">
-        {[1, 2, 3, 4, 5].map((i) => {
-          if (i <= goldFilled) {
-            return <span key={i} className="star star-filled">★</span>;
-          }
-          return <span key={i} className="star star-empty">★</span>;
-        })}
-      </div>
-      {hasBlueTier && (
-        <div className="star-row star-row-blue">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <span key={i} className={`star star-blue ${i <= blueFilled ? 'star-filled' : 'star-empty'}`}>★</span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-// ── components/shared/ResourceFloatLayer.jsx ──
-function ResourceFloatLayer({ floats }) {
-  if (!floats.length) return null;
-  return (
-    <div className="resource-float-layer" aria-hidden>
-      {floats.map((f) => (
-        <span
-          key={f.id}
-          className="resource-float"
-          style={{ left: `${f.x}%`, top: `${f.y}%`, '--float-color': RES_META[f.key]?.color || '#6fcf97' }}
-        >
-          +{fmt(Math.floor(f.amount))}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-
-// ── components/shared/TabTransition.jsx ──
-function TabTransition({ tabKey, children }) {
-  return (
-    <div key={tabKey} className="tab-transition">
-      {children}
-    </div>
-  );
-}
-
-
-// ── components/shared/TabBackBar.jsx ──
-function TabBackBar({ onBack, label }) {
-  const { t } = useI18n();
-  const text = label ?? t('common.backHome');
-  return (
-    <div className="tab-back-bar">
-      <GameButton type="button" className="tab-back-btn" onClick={onBack}>
-        <span className="tab-back-btn__chevron" aria-hidden>‹</span>
-        <span className="tab-back-btn__text">{text}</span>
-      </GameButton>
-    </div>
-  );
-}
-
 
 // ── components/shared/TabTitleRow.jsx ──
 function TabTitleRow({ icon, titleImg, title, helpId, helpTitle, children }) {
@@ -511,58 +221,11 @@ function TabTitleRow({ icon, titleImg, title, helpId, helpTitle, children }) {
 }
 
 
-// ── components/shared/SoonModal.jsx ──
-function SoonModal({ title, onClose }) {
-  const { t } = useI18n();
-  useBodyScrollLock(true);
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet sheet--soon" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <h3 className="soon-modal-title">{title}</h3>
-        <p className="soon-modal-text">{t('soon.text')}</p>
-        <GameButton type="button" className="btn btn-gold" onClick={onClose}>{t('common.gotIt')}</GameButton>
-      </div>
-    </div>
-  );
-}
-
-
-// ── components/shared/ModalSheet.jsx ──
-function ModalSheet({ title, icon, onClose, children }) {
-  const { t } = useI18n();
-  useBodyScrollLock(true);
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet" onClick={e => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        <div className="sheet-header">
-          {icon && <span className="sheet-icon">{icon}</span>}
-          <h3>{title}</h3>
-        </div>
-        {children}
-        <GameButton type="button" className="btn btn-ghost" onClick={onClose}>{t('common.close')}</GameButton>
-      </div>
-    </div>
-  );
-}
-
-
 // ── components/shared/MailModal.jsx ──
 const MAIL_REWARD_LABELS = {
   gold: 'Золото', wood: 'Дерево', stone: 'Камень', iron: 'Железо',
   crystals: 'Алмазы', summonCards: 'Карты призыва', heroDust: 'Пыль героев',
 };
-
-// A round hero-bust avatar rendered from another player's lord templateId.
-function PlayerAvatar({ templateId, className = '' }) {
-  const tid = resolveLordAvatarTemplateId({ lordAvatarTemplateId: templateId });
-  return (
-    <span className={`mm-avatar ${className}`}>
-      <img key={tid} src={heroLordCircleSrc(tid)} alt="" loading="lazy" decoding="async" />
-    </span>
-  );
-}
 
 const MAIL_TABS = [
   { key: 'news', icon: '📰' },
@@ -1018,165 +681,6 @@ function PlayerSearchPanel({ userId, onOpenDm }) {
           </span>
         </div>
       ))}
-    </div>
-  );
-}
-
-
-
-// ── components/shared/LordStrip.jsx ──
-function LordStrip({ lord, lordNick, xpPercent, onAvatarClick, compact = false, avatarSrc }) {
-  const { t } = useI18n();
-  const src = avatarSrc || heroCodexPortraitSrc(DEFAULT_LORD_AVATAR_TEMPLATE_ID);
-  return (
-    <div className={`lord-strip ${compact ? 'lord-strip--compact' : ''}`}>
-      <button type="button" className="lord-strip__avatar" onClick={onAvatarClick} aria-label={t('hub.lordProfile')}>
-        <span className="lord-strip__avatar-ring" />
-        {src ? (
-          <img className="lord-strip__avatar-img" src={src} alt="" onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }} />
-        ) : null}
-        <span className="lord-strip__avatar-icon" style={{ display: src ? 'none' : 'flex' }}>👑</span>
-        <span className="lord-strip__avatar-lvl">{lord.level}</span>
-      </button>
-      <div className="lord-strip__info">
-        <span className="lord-strip__name">{lordNick || t('hub.lordDefault')}</span>
-        <span className="lord-strip__level">
-          {t('hub.lordLevel', { n: lord.level })}
-          <InfoTip helpId="account.xp" title={t('hub.lordXpTitle')} />
-        </span>
-        <div className="lord-strip__xp-track">
-          <div className="lord-strip__xp-fill" style={{ width: `${xpPercent}%` }} />
-        </div>
-        {!compact && (
-          <span className="lord-strip__xp-text">{t('hub.lordXp', { xp: lord.xp, max: lord.xpToNext })}</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-
-// ── components/shared/BottomNav.jsx ──
-function BottomNav({ active, onChange, onSoon, lordLevel = 1, hidden = false }) {
-  const { t } = useI18n();
-  return (
-    <nav className={`bottom-nav ${hidden ? 'bottom-nav--hidden' : ''}`} aria-label="Main menu">
-      {NAV_TABS.map((tab) => {
-        const locked = (tab.unlockLordLevel || 1) > lordLevel;
-        return (
-        <GameButton
-          key={tab.key}
-          type="button"
-          className={`nav-btn ${active === tab.key ? 'nav-btn-active' : ''} ${locked ? 'nav-btn--locked' : ''}`}
-          data-testid={`nav-${tab.key}`}
-          onClick={() => {
-            if (locked) onSoon(t('hub.navLocked', { tab: t(`nav.${tab.key}`), level: tab.unlockLordLevel }));
-            else onChange(tab.key);
-          }}
-          aria-current={active === tab.key ? 'page' : undefined}
-        >
-          <span className="nav-btn__icon-wrap">
-            <NavIcon src={tab.img} alt="" />
-          </span>
-          <span className="nav-label">{locked ? `🔒 ${t(`nav.${tab.key}`)}` : t(`nav.${tab.key}`)}</span>
-        </GameButton>
-        );
-      })}
-    </nav>
-  );
-}
-
-
-// ── components/shared/TopPanel.jsx ──
-function TopPanel({
-  resources,
-  income,
-  lord,
-  lordNick,
-  expedition,
-  onClaimExpedition,
-  expeditionTimeLeft,
-  lordAvatarSrc,
-  onProfile,
-}) {
-  const { t } = useI18n();
-  const xpPercent = Math.min(100, Math.round((lord.xp / lord.xpToNext) * 100));
-  return (
-    <div className="top-panel">
-      <div className="top-panel__main-row">
-        <div className="top-panel__profile-col">
-          <LordStrip
-            lord={lord}
-            lordNick={lordNick}
-            xpPercent={xpPercent}
-            onAvatarClick={onProfile}
-            compact
-            avatarSrc={lordAvatarSrc}
-          />
-        </div>
-
-        <div className="top-panel__resources">
-          <ResourceBar resources={resources} income={income} variant="hub" />
-        </div>
-      </div>
-
-      {expedition.active && (
-        <div className={`expedition-strip ${expedition.ready ? 'expedition-ready' : ''}`}>
-          <span>{t('hub.expeditionStrip')}</span>
-          {expedition.ready ? (
-            <button className="btn-tiny expedition-claim-btn" onClick={onClaimExpedition}>
-              <img src="/images/ui/hub/hub-claim-rewards.webp" alt="" />
-              {t('hub.claimReward')}
-            </button>
-          ) : (
-            <span className="expedition-timer">{expeditionTimeLeft}</span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-// ── components/shared/HeroCard.jsx ──
-function HeroCard({ hero, onClick, selected, compact, codex, picker, disabled }) {
-  const { t } = useI18n();
-  const local = HERO_LOCAL[hero.templateId] || {};
-  const portrait = heroCodexPortraitSrc(hero);
-  const rarity = rarityFrameClass(local.rarity || (hero.maxStars > 5 ? 'epic' : 'common'));
-  const maxHp = heroMaxHpDisplay(hero);
-
-  return (
-    <div
-      className={[
-        'hero-card',
-        `hero-card-${rarity}`,
-        compact ? 'hero-card--compact' : '',
-        picker ? 'hero-card--picker' : '',
-        codex ? 'hero-card--codex' : '',
-        selected ? 'hero-card-selected' : '',
-        disabled ? 'hero-card--disabled' : '',
-      ].filter(Boolean).join(' ')}
-      onClick={() => !disabled && onClick && onClick(hero)}
-    >
-      <div className="hero-card-img">
-        {portrait ? (
-          <img src={portrait} alt={hero.name} />
-        ) : (
-          <img src="/images/heroes/placeholder.png" alt={hero.name} />
-        )}
-        {local.element && (
-          <span className="hero-card-element" title={local.elementLabel}>{local.element}</span>
-        )}
-        <span className="hero-level-badge">{t('common.lvlShort', { n: hero.level })}</span>
-        {!picker && !codex && (
-          <span className="hero-hp-badge" title={t('heroCard.hp')}>❤️ {formatHeroHp(maxHp)}</span>
-        )}
-      </div>
-
-      <div className="hero-card-name">{hero.name}</div>
-
-      {!picker && <StarRow stars={hero.stars} maxStars={hero.maxStars} />}
     </div>
   );
 }
@@ -2848,22 +2352,6 @@ function TerritoryTab({
 // ============================================================
 //  АЛЬЯНС — см. tabs/AllianceTab.jsx
 // ============================================================
-
-function preloadImage(src) {
-  if (!src || typeof src !== 'string') return;
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = src;
-}
-
-function extractBackgroundUrls(style) {
-  const raw = style?.backgroundImage || '';
-  if (!raw || typeof raw !== 'string') return [];
-  const matches = raw.match(/url\(['"]?([^'")]+)['"]?\)/g) || [];
-  return matches
-    .map((m) => m.replace(/^url\(['"]?/, '').replace(/['"]?\)$/, ''))
-    .filter(Boolean);
-}
 
 function GameApp() {
   const [user, setUser]             = useState(null);
