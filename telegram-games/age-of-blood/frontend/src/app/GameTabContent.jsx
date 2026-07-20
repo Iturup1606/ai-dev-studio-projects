@@ -1,0 +1,437 @@
+import React, { Suspense } from 'react';
+import { CastleHubScreen, AltarPanel, CastleRoomShell, QueueTimer, CastleUpgradesSection, CastleDisplaySection, InstituteSection, CastleHubTab } from '../tabs/CastleTab';
+import { canShowDailyLogin } from './appConstants';
+import { CASTLE_ROOMS } from './gameUiShared';
+import { uiAsset } from '../utils/imageAssets';
+import { TAB_ICONS } from '../constants/tabIcons';
+import ForgeTab from '../tabs/ForgeTab';
+import { api } from '../utils/api.js';
+import BackpackTab from '../tabs/BackpackTab';
+import TabLoadingFallback from '../components/TabLoadingFallback';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab } from './lazyTabs';
+import TerritoryTab from '../tabs/TerritoryTab';
+import { territoryBonusMultClient } from '../utils/territory';
+import ChestTab from '../tabs/ChestTab';
+
+// Контент-цепочка вкладок GameApp — перенесена как есть.
+export default function GameTabContent(props) {
+  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipSpecials, equipmentCatalog, equipped, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleAllocateExpertise, handleCraft, handleDestroy, handleEquip, handleExpandBackpack, handleFuse, handleGoldSummon, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleResetExpertise, handleSellEquip, handleShopBuy, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUnequip, handleUseCrafted, handleWaves, inventory, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
+
+  let content;
+  if (activeTab === 'home') {
+    content = (
+      <CastleHubScreen
+        onNavigate={navigate}
+        onNavigateTo={navigateTo}
+        progressGoals={progressGoals}
+        onDailyClaimOpen={() => { if (canShowDailyLogin(user)) setShowDaily(true); }}
+        onQuestClaim={claimQuest}
+        claimingQuestId={claimingQuestId}
+        lordLevel={lord.level}
+        lordNick={lordNick}
+        lord={lord}
+        lordAvatarSrc={lordAvatarSrc}
+        resources={displayResources}
+        income={user.income}
+        heroes={user.heroes}
+        activeSquad={activeSquad}
+        onOpenMail={() => setShowMail(true)}
+        mailSummary={user.mail}
+        socialSummary={user.social}
+        onOpenSeasonPass={() => setShowSeasonPass(true)}
+        seasonPass={user.seasonPass}
+        userId={userId}
+        solana={user.solana}
+        onUserUpdate={setUser}
+        power={user.power}
+        vip={user.vip}
+        vipNotify={canShowDailyLogin(user) && !user.dailyClaimedToday}
+        pveTier={user.pveTier || 0}
+      />
+    );
+  } else if (activeTab === 'castle') {
+    const constructionDiscount = user.research?.construction ? user.research.construction * 0.05 : 0;
+    const castleRoomBg = (key) => CASTLE_ROOMS.find((r) => r.key === key)?.bg || uiAsset('/images/backgrounds/home-hub-bg.png');
+    const backToHub = () => setCastleSubView(null);
+
+    if (castleSubView === 'altar') {
+      content = (
+        <AltarPanel
+          onSummon={handleSummon}
+          onGoldSummon={handleGoldSummon}
+          onBack={backToHub}
+          lastPulls={lastPulls}
+          onDismissPulls={() => setLastPulls(null)}
+          resources={displayResources}
+          summonPity={user.summonPity || 0}
+          heroes={user.heroes}
+        />
+      );
+    } else if (castleSubView === 'forge') {
+      content = (
+        <CastleRoomShell
+          titleImg={TAB_ICONS.forge}
+          title={t('forge.title')}
+          bg={castleRoomBg('forge')}
+          roomKey="forge"
+          onBack={backToHub}
+          helpId="tabs.forge"
+        >
+          <p className="castle-room__hint">{t('castle.forgeHint')}</p>
+          <ForgeTab
+            embedded
+            recipes={activeEquipmentCatalog}
+            resources={displayResources}
+            materials={user.materials}
+            craftConfig={craftConfig}
+            onCraft={handleCraft}
+            onMaterialCraft={handleMaterialCraft}
+            kuznitsaLevel={user.buildings.kuznitsa.level}
+            userId={userId}
+            onUserUpdate={setUser}
+            lordLevel={lord.level}
+            heroDust={user.heroDust || 0}
+            craftBuffs={user.craftBuffs || []}
+          />
+        </CastleRoomShell>
+      );
+    } else if (castleSubView === 'upgrades') {
+      content = (
+        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title={t('castle.roomUpgrades')} bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpId="tabs.upgrades">
+          <p className="castle-room__hint">{t('castle.upgradesHint')}</p>
+          {user.constructionQueue?.type === 'castle' && (
+            <QueueTimer finishAt={user.constructionQueue.finishAt} label={t('castle.castleUpgradeLabel')} onSpeedup={async () => {
+              try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
+            }} resources={displayResources} />
+          )}
+          <CastleUpgradesSection
+            buildings={user.buildings}
+            resources={displayResources}
+            onUpgrade={async (building) => {
+              try { const data = await api('/api/building/upgrade', { userId, building }); setUser(data.user); } catch (e) { reportError(e); }
+            }}
+            castleLevel={user.castleLevel}
+            constructionDiscount={constructionDiscount}
+            constructionQueue={user.constructionQueue}
+            onSpeedupConstruction={async () => {
+              try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
+            }}
+            onGoCastleUpgrade={goToCastleUpgrade}
+          />
+        </CastleRoomShell>
+      );
+    } else if (castleSubView === 'display') {
+      content = (
+        <CastleRoomShell titleImg={TAB_ICONS.display} title={t('castle.roomDisplay')} bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} helpId="tabs.display">
+          <CastleDisplaySection heroes={user.heroes} displaySlots={displaySlots} onAssign={(slotId, heroUid) => setDisplaySlots(prev => ({ ...prev, [slotId]: heroUid }))} castleLevel={user.castleLevel} />
+        </CastleRoomShell>
+      );
+    } else if (castleSubView === 'institute') {
+      content = (
+        <CastleRoomShell titleImg={TAB_ICONS.institute} title={t('castle.roomInstitute')} bg={castleRoomBg('institute')} roomKey="institute" onBack={backToHub} helpId="tabs.institute">
+          <InstituteSection userId={userId} resources={displayResources} onUserUpdate={setUser} researchQueue={user.researchQueue} onSpeedupResearch={async () => {
+            try { const data = await api('/api/research/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
+          }} onGoCastleUpgrade={goToCastleUpgrade} />
+        </CastleRoomShell>
+      );
+    } else {
+      content = (
+        <CastleHubTab
+          onOpenRoom={setCastleSubView}
+          onNavigate={navigate}
+          onStartExpedition={startExpedition}
+          onClaimExpedition={claimExpedition}
+          expedition={expedition}
+          expeditionTimeLeft={expeditionTimeLeft}
+          castleLevel={user.castleLevel}
+          resources={displayResources}
+          onCastleUpgrade={async () => {
+            try { const data = await api('/api/castle/upgrade', { userId }); setUser(data.user); } catch (e) { reportError(e); }
+          }}
+          constructionQueue={user.constructionQueue}
+        />
+      );
+    }
+  } else if (activeTab === 'backpack') {
+    content = (
+      <BackpackTab
+        backpackGrid={user.backpackGrid}
+        backpackSlots={user.backpackSlots || 40}
+        backpackUsed={user.backpackUsed}
+        backpackItems={user.backpackItems}
+        materials={user.materials}
+        heroDust={user.heroDust}
+        bloodRubies={user.bloodRubies}
+        craftConfig={craftConfig}
+        resources={displayResources}
+        equipmentCatalog={activeEquipmentCatalog}
+        equipmentRolls={user.equipmentRolls}
+        equipped={equipped}
+        userId={userId}
+        onUserUpdate={setUser}
+        onError={reportError}
+        onExpand={handleExpandBackpack}
+        onUseCrafted={handleUseCrafted}
+        craftBuffs={user.craftBuffs || []}
+        onEquip={handleEquip}
+        onSell={handleSellEquip}
+      />
+    );
+  } else if (activeTab === 'heroes') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyHeroesTab heroes={user.heroes} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp}
+                onAllocateExpertise={handleAllocateExpertise} onResetExpertise={handleResetExpertise}
+                heroDust={user.heroDust || 0} onStarUp={handleStarUp}
+                backpack={user.backpack} backpackItems={user.backpackItems}
+                onFuse={handleFuse} onDestroy={handleDestroy}
+                resources={displayResources}
+                battleTeam={battleTeam}
+                onTeamToggle={toggleHeroTeam} />
+      </Suspense>
+    );
+  } else if (activeTab === 'battle') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+      <LazyBattleTab
+        heroes={user.heroes}
+        userId={userId}
+        pveTier={user.pveTier || 0}
+        onPve={handlePve}
+        onPvp={handlePvp}
+        onWaves={handleWaves}
+        battleResult={battleResult}
+        battleMeta={battleMeta}
+        battleChestDrop={battleChestDrop}
+        battleBossChestDrop={battleBossChestDrop}
+        battleReward={battleReward}
+        battleIsNewFloor={battleIsNewFloor}
+        pvpOutcome={pvpOutcome}
+        battleCombatReport={battleCombatReport}
+        battleTeamSnapshot={battleTeamSnapshot}
+        wavesResult={wavesResult}
+        opponentName={opponentName}
+        onResetResult={() => {
+          setBattleResult(null);
+          setBattleMeta(null);
+          setBattleChestDrop(null);
+          setBattleBossChestDrop(null);
+          setBattleReward(null);
+          setBattleIsNewFloor(false);
+          setPvpOutcome(null);
+          setBattleCombatReport(null);
+          setBattleTeamSnapshot(null);
+          if (onboardingStep === 2) navigate('heroes');
+        }}
+        onResetWaves={() => setWavesResult(null)}
+        arenaEnergy={user.arenaEnergy}
+        arenaEnergyMax={user.arenaEnergyMax}
+        msUntilNextArenaEnergy={user.msUntilNextArenaEnergy}
+        battleTeam={battleTeam}
+        season={user.season}
+        seasonFinale={user.seasonFinale}
+        onUserUpdate={setUser}
+        mapProgress={mapProgress}
+        mapDailyAttempts={user.mapDailyAttempts}
+        onMapBattle={handleMapBattle}
+        mapBattleResult={mapBattleResult}
+        mapBattleMeta={mapBattleMeta}
+        onResetMapBattle={resetMapBattle}
+        towerFloor={user.towerFloor || 0}
+        lordLevel={lord.level}
+        onTowerFight={handleTowerFight}
+        towerResult={towerResult}
+        onResetTowerResult={resetTowerResult}
+        towerFightError={towerFightError}
+        onClearTowerFightError={() => setTowerFightError(null)}
+        battleMode={battleMode}
+        onBattleModeChange={setBattleMode}
+        fightBusy={fightBusy}
+      />
+      </Suspense>
+    );
+  } else if (activeTab === 'expertise') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyExpertiseTab
+          userId={userId}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
+    );
+  } else if (activeTab === 'wallet') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyWalletTab
+          userId={userId}
+          user={user}
+          solana={user.solana}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
+    );
+  } else if (activeTab === 'profile') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+      <LazyProfileTab
+        userId={userId}
+        user={user}
+        lordNick={lordNick}
+        lordLevel={lord.level}
+        lord={lord}
+        power={power}
+        powerBreakdown={powerBreakdown}
+        equipBonus={equipBonus}
+        equipSpecials={equipSpecials}
+        equipped={equipped}
+        inventory={inventory}
+        resources={displayResources}
+        buildings={user.buildings}
+        heroes={user.heroes}
+        lordAvatarTemplateId={user.lordAvatarTemplateId}
+        onNavigateForge={() => setActiveTab('forge')}
+        onNavigateRating={() => setActiveTab('rating')}
+        onNavigateGuild={() => setActiveTab('guild')}
+        onNavigateExpertise={() => setActiveTab('expertise')}
+        onNavigateShopArea={handleShopNavigate}
+        onEquip={handleEquip}
+        onUnequip={handleUnequip}
+        bloodRubies={user.bloodRubies || 0}
+        wins={winsDisplay}
+        losses={lossesDisplay}
+        referralCount={user.referralCount || 0}
+        onLocalReward={(data) => data?.user && setUser(data.user)}
+        onUserUpdate={setUser}
+        onNickChanged={(name) => { setLordNick(name); try { localStorage.setItem('eradon_nick', name); } catch { /* ignore */ } }}
+        onAvatarChanged={bumpAvatarRevision}
+        vip={user.vip}
+        solana={user.solana}
+        ownedCosmetics={user.ownedCosmetics}
+        founderBadge={user.founderBadge}
+        season={user.season}
+        backpackItems={user.backpackItems}
+        craftBuffs={user.craftBuffs || []}
+        craftConfig={craftConfig}
+        onUseCrafted={handleUseCrafted}
+      />
+      </Suspense>
+    );
+  } else if (activeTab === 'forge') {
+    content = (
+      <ForgeTab
+        resources={displayResources}
+        materials={user.materials}
+        craftConfig={craftConfig}
+        recipes={activeEquipmentCatalog}
+        onCraft={handleCraft}
+        onMaterialCraft={handleMaterialCraft}
+        kuznitsaLevel={user.buildings.kuznitsa.level}
+        userId={userId}
+        onUserUpdate={setUser}
+        lordLevel={lord.level}
+        heroDust={user.heroDust || 0}
+        craftBuffs={user.craftBuffs || []}
+      />
+    );
+  } else if (activeTab === 'events') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyEventsTab
+          quests={dailyQuests}
+          onClaim={claimQuest}
+          claimingId={claimingQuestId}
+          onNavigate={navigateTo}
+          returningCampaign={user.returningCampaign}
+          returningClaimingId={returningClaimingId}
+          onReturningClaim={claimReturningQuest}
+        />
+      </Suspense>
+    );
+  } else if (activeTab === 'shop') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyShopTab userId={userId} resources={user.resources} onBuy={handleShopBuy} localBonus={localBonus} onUserUpdate={setUser} vip={user.vip} user={user} onNavigate={handleShopNavigate} />
+      </Suspense>
+    );
+  } else if (activeTab === 'market') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyMarketTab />
+      </Suspense>
+    );
+  } else if (activeTab === 'rating') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyRatingTab
+          userId={userId}
+          lordNick={lordNick}
+          lord={lord}
+          wins={winsDisplay}
+          losses={lossesDisplay}
+          power={power}
+          heroes={user.heroes}
+          mapProgress={mapProgress}
+          season={user.season}
+          guildId={user.guildId}
+          towerFloor={user.towerFloor}
+          pveTier={user.pveTier}
+          lordAvatarTemplateId={user.lordAvatarTemplateId}
+          avatarRevision={avatarRevision}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
+    );
+  } else if (activeTab === 'mines') {
+    content = territoryBattleResult ? (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyBattleAnimationView
+          battleResult={territoryBattleResult}
+          battleMeta={territoryBattleMeta}
+          onDone={resetTerritoryBattle}
+          onBackToArena={resetTerritoryBattle}
+          backLabel={t('territory.backToTerritory')}
+          outcomeContext={{
+            mode: 'territory',
+            resType: territoryBattleMeta?.resType,
+            guardName: territoryBattleMeta?.guardName,
+            captured: territoryBattleMeta?.captured,
+            lordXp: territoryBattleResult?.winner === 'A' ? 20 : 0,
+            heroDust: territoryBattleResult?.winner === 'A' ? 2 : 0,
+          }}
+        />
+      </Suspense>
+    ) : (
+      <TerritoryTab
+        territory={user.territory}
+        territorySlots={user.territorySlots}
+        territoryStats={user.territoryStats}
+        castleLevel={user.castleLevel}
+        onAttack={territoryAttack}
+        onCollect={territoryCollect}
+        onCollectAll={territoryCollectAll}
+        onRelease={territoryRelease}
+        onExpand={territoryExpand}
+        resources={displayResources}
+        lordLevel={lord.level}
+        bonusMult={territoryBonusMultClient(user)}
+        attackBusy={territoryAttackBusy}
+      />
+    );
+  } else if (activeTab === 'guild') {
+    content = (
+      <Suspense fallback={<div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>}>
+        <LazyAllianceTab
+          userId={userId}
+          heroes={user.heroes}
+          battleTeam={battleTeam}
+          lordLevel={lord.level}
+          allianceGlory={user.allianceGlory || 0}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
+    );
+  } else if (activeTab === 'chest') {
+    content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
+  }
+  return content;
+}

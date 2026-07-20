@@ -1,0 +1,469 @@
+import { api } from '../utils/api.js';
+import { trackGameEvent } from '../utils/gameAnalytics';
+import { normalizeAppError } from '../app/gameUiShared';
+
+// Обработчики действий GameApp — перенесены как есть (plain functions,
+// пересоздаются на каждый рендер, как и в App.jsx).
+export function useGameActions(ctx) {
+  const { advanceTutorialServer, battleTeam, claimingQuestId, confirm, dailyClaimBusy, fightBusy, finishOnboarding, navigate, onboardingStep, reportError, returningClaimingId, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setClaimingQuestId, setCraftReveal, setDailyClaimBusy, setError, setExpedition, setFightBusy, setLastPulls, setMapBattleMeta, setMapBattleResult, setMapContext, setOnboardingStep, setOpponentName, setPvpOutcome, setReturningClaimingId, setShardResult, setShowDaily, setTerritoryAttackBusy, setTerritoryBattleMeta, setTerritoryBattleResult, setTowerFightError, setTowerResult, setUser, setWavesResult, t, territoryAttackBusy, user, userId, withUserRetry } = ctx;
+
+  function startExpedition() {
+    api('/api/expedition/start', { userId })
+      .then((data) => {
+        setUser(data.user);
+        setExpedition({
+          active: !!data.expedition?.active,
+          readyAt: data.expedition?.readyAt || null,
+          ready: !!data.expedition?.ready,
+        });
+      })
+      .catch(reportError);
+  }
+
+  function claimExpedition() {
+    api('/api/expedition/claim', { userId })
+      .then((data) => {
+        setUser(data.user);
+        setExpedition({ active: false, readyAt: null, ready: false });
+      })
+      .catch(reportError);
+  }
+
+  async function claimQuest(questId) {
+    if (claimingQuestId) return;
+    setClaimingQuestId(questId);
+    try {
+      const data = await api('/api/quests/claim', { userId, questId });
+      trackGameEvent(userId, 'daily_quest_claim', { questId });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      const msg = normalizeAppError(e, t);
+      const already = /награда уже получена|already.?claimed/i.test(msg);
+      if (already) {
+        // Синхронизируем с сервером — не помечаем claimed локально вслепую
+        // (иначе кнопка «Забрать» снова появится после poll).
+        try {
+          const fresh = await api(`/api/user/${userId}`);
+          if (fresh?.user) {
+            setUser(fresh.user);
+            const q = (fresh.user.dailyQuests || []).find((item) => item.id === questId);
+            if (q?.claimed) {
+              setError('');
+              return;
+            }
+            if (q?.claimable) {
+              setError(t('errors.claimRetry'));
+              return;
+            }
+          }
+        } catch {
+          /* fall through */
+        }
+        setError(msg);
+        return;
+      }
+      if (/слишком много запросов|too many/i.test(msg)) {
+        setError(t('errors.tooManyRequests'));
+        return;
+      }
+      setError(msg);
+    } finally {
+      setClaimingQuestId(null);
+    }
+  }
+
+  async function claimReturningQuest(questId) {
+    if (returningClaimingId) return;
+    setReturningClaimingId(questId);
+    try {
+      const data = await api('/api/returning/claim', { userId, questId });
+      trackGameEvent(userId, 'returning_quest_claim', { questId });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    } finally {
+      setReturningClaimingId(null);
+    }
+  }
+
+  // ---------- API-действия ----------
+  async function handleSummon(count) {
+    setError('');
+    try {
+      const data = await api('/api/summon', { userId, count });
+      setUser(data.user);
+      setLastPulls(data.pulls);
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    }
+  }
+
+  async function handleGoldSummon(count) {
+    setError('');
+    try {
+      const data = await api('/api/summon/gold', { userId, count });
+      setUser(data.user);
+      setLastPulls(data.pulls);
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    }
+  }
+
+  async function handleLevelUp(heroUid) {
+    try {
+      const data = await api('/api/hero/levelup', { userId, heroUid });
+      setUser(data.user);
+      if (onboardingStep === 2) {
+        trackGameEvent(userId, 'onboarding_action', { action: 'hero_levelup' });
+        setOnboardingStep(3);
+        advanceTutorialServer();
+        navigate('battle');
+        setBattleMode('monsters');
+      }
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleSkillUp(heroUid, slot) {
+    try {
+      const data = await api('/api/hero/skill/upgrade', { userId, heroUid, slot });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleAllocateExpertise(heroUid, stat) {
+    const data = await api('/api/hero/expertise/allocate', { userId, heroUid, stat });
+    setUser(data.user);
+  }
+
+  async function handleResetExpertise(heroUid) {
+    try {
+      const data = await api('/api/hero/expertise/reset', { userId, heroUid });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleStarUp(heroUid) {
+    try {
+      const data = await api('/api/hero/star-up', { userId, heroUid });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleFuse(heroUid) {
+    if (!(await confirm({ title: t('confirm.fuseTitle'), message: t('confirm.fuseMsg'), confirmLabel: t('confirm.fuseOk') }))) return;
+    try {
+      const data = await api('/api/hero/fuse', { userId, heroUid });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleDestroy(templateId, amount) {
+    if (!(await confirm({ title: t('confirm.destroyTitle'), message: t('confirm.destroyMsg', { n: amount }), confirmLabel: t('confirm.destroyOk') }))) return;
+    try {
+      const data = await api('/api/backpack/destroy', { userId, templateId, amount });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleExpandBackpack() {
+    if (!(await confirm({ title: t('confirm.expandTitle'), message: t('confirm.expandMsg'), confirmLabel: t('confirm.expandOk') }))) return;
+    try {
+      const data = await api('/api/backpack/expand', { userId });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handlePve(focusTargetName, floor, battleId) {
+    if (fightBusy) return;
+    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
+    if (!battleId) { setError(t('errors.waitEnemy')); return; }
+    setFightBusy(true);
+    try {
+      const data = await api('/api/battle/pve', { userId, focusTargetName, floor, battleId });
+      trackGameEvent(userId, 'battle_complete', { mode: 'pve', floor, won: data.result?.winner === 'A' });
+      setUser(data.user);
+      setBattleResult(data.result);
+      setBattleMeta(data.battleMeta || null);
+      setBattleChestDrop(data.chestDrop || null);
+      setBattleBossChestDrop(data.bossChestDrop || null);
+      setBattleReward(data.reward || null);
+      setBattleIsNewFloor(!!data.isNewFloor);
+      setPvpOutcome(null);
+      setBattleCombatReport(data.combatReport || null);
+      setBattleTeamSnapshot(data.teamSnapshot || null);
+      setOpponentName('');
+      if (data.result?.winner === 'A' && onboardingStep === 1) {
+        trackGameEvent(userId, 'onboarding_action', { action: 'first_battle_win' });
+        setOnboardingStep(2);
+        advanceTutorialServer();
+      } else if (data.result?.winner === 'A' && onboardingStep === 3) {
+        trackGameEvent(userId, 'onboarding_action', { action: 'second_battle_win' });
+        advanceTutorialServer();
+        finishOnboarding();
+      }
+    } catch (e) { setError(normalizeAppError(e, t)); }
+    finally { setFightBusy(false); }
+  }
+
+  async function handlePvp(pvpSessionId) {
+    if (fightBusy) return;
+    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
+    if (!pvpSessionId) { setError(t('errors.waitOpponent')); return; }
+    setFightBusy(true);
+    try {
+      const data = await api('/api/battle/pvp', { userId, pvpSessionId });
+      trackGameEvent(userId, 'battle_complete', { mode: 'pvp', won: data.result?.winner === 'A' });
+      setUser(data.user);
+      setBattleResult(data.result);
+      setBattleMeta(data.battleMeta || null);
+      setBattleReward(data.reward || null);
+      setPvpOutcome(data.pvpOutcome || null);
+      setBattleIsNewFloor(false);
+      setBattleChestDrop(null);
+      setBattleBossChestDrop(null);
+      setBattleCombatReport(data.combatReport || null);
+      setBattleTeamSnapshot(data.teamSnapshot || null);
+      setOpponentName(data.opponentName);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+    finally { setFightBusy(false); }
+  }
+
+  async function handleWaves() {
+    if (!user || fightBusy) return;
+    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
+    setFightBusy(true);
+    try {
+      const preview = await withUserRetry(() => api('/api/battle/waves-preview', { userId }));
+      const data = await withUserRetry(() => api('/api/battle/waves', { userId, battleId: preview.battleId }));
+      setUser(data.user);
+      setWavesResult(data);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+    finally { setFightBusy(false); }
+  }
+
+  async function handleDailyClaim() {
+    if (!user || dailyClaimBusy) return;
+    setDailyClaimBusy(true);
+    try {
+      const data = await withUserRetry(() => api('/api/daily/claim', { userId }));
+      setUser(data.user);
+      setShowDaily(false);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+    finally { setDailyClaimBusy(false); }
+  }
+
+  async function handleMapBattle(worldIdx, stageIdx) {
+    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
+
+    setMapContext({ worldIdx, stageIdx });
+    try {
+      const preview = await api('/api/battle/pve-preview', { userId, worldIdx, stageIdx });
+      const data = await api('/api/battle/pve', { userId, worldIdx, stageIdx, battleId: preview.battleId });
+      setUser(data.user);
+      setMapBattleResult(data.result);
+      setMapBattleMeta(data.battleMeta || null);
+
+      if (data.result.winner === 'A' && stageIdx === 9) {
+        try {
+          const shardData = await api('/api/shards/claim-boss', {
+            userId,
+            worldIdx,
+            battleId: preview.battleId,
+          });
+          setUser(shardData.user);
+          setShardResult(shardData);
+        } catch { /* shard already claimed or event missing */ }
+      }
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  function resetMapBattle() {
+    setMapBattleResult(null);
+    setMapBattleMeta(null);
+    setMapContext(null);
+  }
+
+  // ── Башня ──
+  async function handleTowerFight(floor, focusTargetName, battleId) {
+    if (fightBusy) return;
+    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
+    if (!battleId) { setError(t('errors.waitEnemy')); return; }
+    setTowerFightError(null);
+    setFightBusy(true);
+    try {
+      const data = await api('/api/tower/fight', { userId, floor, focusTargetName, battleId });
+      setUser(data.user);
+      setTowerResult(data);
+      setTowerFightError(null);
+    } catch (e) {
+      if (e?.code === 'BATTLE_SESSION_INVALID' || e?.code === 'BATTLE_SESSION_EXPIRED') {
+        setTowerFightError({ code: e.code, message: e.message, meta: e.meta || null });
+        return;
+      }
+      setError(normalizeAppError(e, t));
+    }
+    finally { setFightBusy(false); }
+  }
+  function resetTowerResult() {
+    setTowerResult(null);
+    setTowerFightError(null);
+  }
+
+  // ── Территория ──
+  async function territoryAttack(slotKey, resType, slotIndex) {
+    if (territoryAttackBusy) return;
+    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
+    setTerritoryAttackBusy(true);
+    setError('');
+    try {
+      const preview = await api('/api/territory/attack-preview', { userId, slotKey, resType, slotIndex });
+      const data = await api('/api/territory/attack', {
+        userId, slotKey, resType, slotIndex, battleId: preview.battleId,
+      });
+      setUser(data.user);
+      setTerritoryBattleResult(data.result);
+      setTerritoryBattleMeta(data.battleMeta || { mode: 'territory', resType, slotIndex, captured: data.captured });
+    } catch (e) { setError(normalizeAppError(e, t)); }
+    finally { setTerritoryAttackBusy(false); }
+  }
+
+  function resetTerritoryBattle() {
+    setTerritoryBattleResult(null);
+    setTerritoryBattleMeta(null);
+  }
+
+  async function territoryCollect(slotKey) {
+    try {
+      const data = await api('/api/territory/collect', { userId, slotKey });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function territoryCollectAll() {
+    try {
+      const data = await api('/api/territory/collect-all', { userId });
+      setUser(data.user);
+    } catch (e) {
+      const isMissingRoute = e?.status === 404
+        && (e?.message?.includes('collect-all') || e?.meta?.error === 'API route not found');
+      if (isMissingRoute && user?.territory) {
+        const keys = Object.entries(user.territory)
+          .filter(([, slot]) => slot?.claimed)
+          .map(([key]) => key);
+        for (const key of keys) {
+          try {
+            const data = await api('/api/territory/collect', { userId, slotKey: key });
+            setUser(data.user);
+          } catch (inner) {
+            setError(normalizeAppError(inner, t));
+            return;
+          }
+        }
+        return;
+      }
+      setError(normalizeAppError(e, t));
+    }
+  }
+
+  async function territoryRelease(slotKey) {
+    try {
+      const data = await api('/api/territory/release', { userId, slotKey });
+      setUser(data.user);
+    } catch(e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function territoryExpand(resType) {
+    try {
+      const data = await api('/api/territory/expand', { userId, resType });
+      setUser(data.user);
+    } catch(e) { setError(normalizeAppError(e, t)); }
+  }
+
+  // ── Магазин — все покупки через сервер ──
+  async function handleShopBuy(pkg, dealId = null) {
+    try {
+      if (pkg.isCrystalPurchase) {
+        const data = await api('/api/shop/buy-crystals', { userId, packId: pkg.id });
+        setUser(data.user);
+      } else {
+        const data = await api('/api/shop/buy-pack', { userId, packId: pkg.id, dealId });
+        setUser(data.user);
+      }
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    }
+  }
+
+
+  async function handleMaterialCraft(recipe) {
+    try {
+      const data = await api('/api/craft/material', { userId, recipeId: recipe.id });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+
+  async function handleUseCrafted(itemId) {
+    try {
+      const data = await api('/api/crafted/use', { userId, itemId });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+
+  async function handleCraft(recipe) {
+    try {
+      const data = await api('/api/equipment/craft', { userId, recipeId: recipe.id });
+      setUser(data.user);
+      setError('');
+      if (data.item) setCraftReveal(data.item);
+      return data;
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+
+  async function handleSellEquip(item) {
+    if (!(await confirm({ title: t('confirm.sellTitle'), message: t('confirm.sellMsg', { name: item?.name || '' }), confirmLabel: t('confirm.sellOk') }))) return;
+    try {
+      const data = await api('/api/equipment/sell', { userId, recipeId: item.id });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+
+  async function handleEquip(item) {
+    try {
+      const data = await api('/api/equipment/equip', { userId, recipeId: item.id });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+
+  async function handleUnequip(slot) {
+    try {
+      const data = await api('/api/equipment/unequip', { userId, slot });
+      setUser(data.user);
+      setError('');
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleShopBuy, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
+}
