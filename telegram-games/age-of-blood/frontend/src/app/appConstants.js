@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.8';
+export const APP_VERSION = '1.3.9';
 
 export const IS_DEV = import.meta.env.VITE_ENABLE_DEV_TOOLS === '1'
   && typeof window !== 'undefined'

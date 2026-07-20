@@ -94,6 +94,17 @@ function elementColorOf(unit) {
   return null;
 }
 
+// Есть ли у обработчика навыка собственный «момент попадания» (hit/crit/пыль/кровь).
+// Литералы имён эффектов переживают минификацию, так что чтение исходника надёжно.
+const IMPACT_CACHE = new WeakMap();
+function handlerHasImpact(fn) {
+  if (typeof fn !== 'function') return false;
+  if (IMPACT_CACHE.has(fn)) return IMPACT_CACHE.get(fn);
+  const has = /['"](hit|crit|impact_dust|blood_spray)['"]/.test(String(fn));
+  IMPACT_CACHE.set(fn, has);
+  return has;
+}
+
 function classifyHit(entry) {
   if (entry.isCounter && entry.kind !== 'dodge' && entry.kind !== 'heal') {
     return { color: '#ff9d3d', size: '15px', icon: '🪨' };
@@ -547,7 +558,22 @@ export default function BattleScene({
       }
 
       const handler = skillFxFor(entry.skillName);
-      if (handler) { handler(ctx); return; }
+      if (handler) {
+        handler(ctx);
+        // Стабилизация редкостей: у низкоредких (пак v4) каждый навык заканчивается
+        // «моментом попадания» — оттого они читаются реалистичнее. У части L/E/M
+        // обработчиков его нет (писались до v4). Добираем добивку централизованно.
+        if (offensive && !meta.deathPoint) {
+          ctx.delay(175, () => ctx.fx('impact_dust', ctx.target, { size: crit ? 130 : 105 }));
+          if (!handlerHasImpact(handler)) {
+            ctx.delay(165, () => {
+              ctx.fx('hit', ctx.target, { size: crit ? 105 : 90 });
+              if (crit) ctx.fx('crit', ctx.target, { size: 130 });
+            });
+          }
+        }
+        return;
+      }
       // Монстр-навык (нет в паке): телеграф-предупреждение → удар.
       if (meta.monster && meta.skill) {
         if (offensive) {

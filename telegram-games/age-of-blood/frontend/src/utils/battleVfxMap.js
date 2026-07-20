@@ -152,7 +152,7 @@ export const SKILL_FX = {
 
   // ═══ 38. Seraph of Judgment ✨ (Attacker) ═══
   'Final Verdict': (c) => {
-    c.fx('holy_blade', c.target, { size: 320 });
+    c.fx('holy_blade', c.target, { size: 250 });
     c.delay(350, () => c.fx('crit', c.target));
     c.delay(350, () => c.fx('levelup', c.target, { size: 160 }));
   },
@@ -314,7 +314,7 @@ export const SKILL_FX = {
     c.delay(300, () => c.fx('chains', c.target, { tint: 45 }));
   },
   'Void Distortion': (c) => {
-    c.fx('void_rift', c.areaEnemy, { size: 360 });
+    c.fx('void_rift', c.areaEnemy, { size: 265 });
     c.delay(250, () => c.each('hit', c.enemies, {}, 90));
   },
   'Eternal Moment': (c) => {
@@ -325,7 +325,7 @@ export const SKILL_FX = {
 
   // ═══ 49. First Blood Matriarch 🩸 (Mythic, Mage) ═══
   'Primordial Bloodstorm': (c) => {
-    c.fx('blood_storm', c.areaEnemy, { size: 380 });
+    c.fx('blood_storm', c.areaEnemy, { size: 270 });
     c.delay(300, () => c.each('blood_rune', c.enemies, {}, 90));
     c.delay(400, () => c.each('heal', c.allies, {}, 90));
   },
@@ -347,11 +347,11 @@ export const SKILL_FX = {
     c.delay(200, () => c.fx('taunt', c.self, { offsetY: -30 }));
   },
   'Leviathan Tide': (c) => {
-    c.fx('abyss_wave', c.areaEnemy, { size: 400 });
+    c.fx('abyss_wave', c.areaEnemy, { size: 270 });
     c.delay(200, () => c.each('hit', c.enemies, {}, 90));
   },
   'Depth Armor': (c) => {
-    c.fx('abyss_shield', c.self, { size: 280 });
+    c.fx('abyss_shield', c.self, { size: 240 });
     c.delay(200, () => c.each('shield', c.allies, { tint: 190 }, 90));
   },
 
@@ -524,7 +524,7 @@ export const SKILL_FX = {
   },
 
   // ═══ 32. Icebound Siren 🎵 (Mage) ═══
-  'Frozen Lure': (c) => { c.fx('ice_nova', c.areaEnemy, { size: 320 }); },
+  'Frozen Lure': (c) => { c.fx('ice_nova', c.areaEnemy, { size: 255 }); },
   'Frozen Aria': (c) => {
     c.fx('snow_domain', c.areaEnemy);
     c.delay(300, () => c.fx('ice_prison', c.target));
