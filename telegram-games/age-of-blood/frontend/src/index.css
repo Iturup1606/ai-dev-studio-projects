@@ -756,7 +756,9 @@ html, body, #root {
   justify-content: space-around;
   gap: 15px;
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-  background: rgba(0, 0, 0, 0.7);
+  /* Почти прозрачная плашка: сцена (карта города) остаётся видимой за
+     навигацией, читаемость подписей держит блюр и лёгкий градиент к низу. */
+  background: linear-gradient(180deg, rgba(4, 5, 9, 0.06) 0%, rgba(4, 5, 9, 0.34) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: none;
@@ -11175,4 +11177,540 @@ html, body, #root {
   font-size: 11px; font-weight: 700; color: #1a1226;
   background: linear-gradient(135deg, #6fcf97, #4bb377); border-radius: 6px; padding: 1px 5px;
   box-shadow: 0 0 6px rgba(111,207,151,0.6);
+}
+
+/* ── Шапка хаба v2: сырьё сверху, круглый профиль, премиум-валюты справа ── */
+.castle-hub__top--v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  grid-template-columns: none;
+  grid-template-areas: none;
+  padding: 6px 8px 0;
+  padding-top: calc(6px + env(safe-area-inset-top));
+}
+
+.hub-strip {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+/* Капсула ресурса: тёмное стекло, тонкий золотой кант, иконка слева */
+.hub-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(18, 22, 34, 0.78), rgba(8, 10, 18, 0.82));
+  border: 1px solid rgba(214, 178, 106, 0.28);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.hub-strip--res .hub-chip { flex: 1 1 0; justify-content: flex-start; }
+
+.hub-chip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+}
+.hub-chip__col {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  min-width: 0;
+}
+.hub-chip__val {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f4ead6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub-chip__rate {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #7fdf8a;
+  white-space: nowrap;
+}
+
+/* «+» у премиум-валют — переход в магазин */
+.hub-chip--prem { padding-right: 3px; }
+.hub-chip__plus {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #6fcf70, #3d9a45);
+  color: #06210a;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.hub-chip__plus:active { transform: scale(0.92); }
+
+.hub-row2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hub-row2__right {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+/* Круглый аватар без карточки */
+.hub-avatar {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid rgba(246, 205, 95, 0.85);
+  border-radius: 50%;
+  background: #14100c;
+  cursor: pointer;
+  flex: 0 0 auto;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.hub-avatar__img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.hub-avatar__lvl {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 22px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f6cd5f, #c89b2f);
+  color: #241a06;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+}
+
+/* Очки замка — узкая плашка под аватаром */
+.hub-prosperity {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(46, 34, 12, 0.85), rgba(24, 17, 6, 0.88));
+  border: 1px solid rgba(246, 205, 95, 0.42);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.hub-prosperity__icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 4px rgba(246, 205, 95, 0.5));
+}
+.hub-prosperity b {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f6cd5f;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Компактнее: отряд и Season Pass занимали слишком много места */
+.castle-hub__squad-panel {
+  padding: 4px 6px !important;
+  border-radius: 999px !important;
+}
+.castle-hub__squad-title { display: none !important; }
+.castle-hub__squad-slots { gap: 4px !important; }
+.hub-squad-card { width: 34px !important; gap: 0 !important; }
+.hub-squad-card__frame { width: 34px !important; height: 34px !important; padding: 1.5px !important; }
+.hub-squad-card__lvl,
+.hub-squad-card__status { display: none !important; }
+
+.castle-hub__season-pass {
+  padding: 3px 8px 3px 3px !important;
+  gap: 6px !important;
+  border-radius: 999px !important;
+  width: auto !important;
+  align-self: flex-end;
+}
+
+/* Правая колонка ужимается по содержимому: раньше она занимала фиксированные
+   47vw, из-за чего отряд и Season Pass растягивались на пол-экрана. */
+.castle-hub__right-col {
+  width: auto !important;
+  align-items: flex-end;
+}
+/* Панель отряда в v2 живёт В ПОТОКЕ колонки. В мобильных медиа-выборках у неё
+   остались top/right от старой вёрстки — они вырывали её из потока, и Season
+   Pass всплывал выше отряда. Держим её в потоке явно. */
+.castle-hub__squad-panel {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  align-self: flex-end;
+}
+.castle-hub__season-pass-ticket {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  object-fit: cover;
+}
+.castle-hub__season-pass-title { font-size: 10.5px !important; }
+.castle-hub__season-pass-day { font-size: 9px !important; }
+.castle-hub__season-pass-badge {
+  min-width: 16px !important;
+  height: 16px !important;
+  font-size: 9.5px !important;
+}
+
+/* ── Панель трёх отрядов (Герои) ── */
+.squads-panel {
+  margin: 10px 0 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(14, 11, 9, 0.72);
+  border: 1px solid rgba(246, 205, 95, 0.22);
+}
+.squads-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.squads-panel__tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+.squads-panel__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbbca4;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.squads-panel__tab--active {
+  border-color: rgba(246, 205, 95, 0.65);
+  background: rgba(64, 48, 18, 0.6);
+  color: #f6cd5f;
+}
+.squads-panel__battle-mark { font-style: normal; font-size: 10px; }
+.squads-panel__count { font-size: 10px; opacity: 0.75; }
+.squads-panel__collapse {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #9c8f7c;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.squads-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.squads-panel__row--active { background: rgba(246, 205, 95, 0.08); }
+.squads-panel__row-label {
+  width: 16px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #9c8f7c;
+  text-align: center;
+}
+.heroes-squad-slot--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 18px;
+}
+
+/* ── Хаб: три отряда (лидер + мощь) ── */
+.castle-hub__squad-panel--v2 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 26px 6px 6px !important;
+  border-radius: 14px !important;
+}
+.hub-squad-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px 2px 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.hub-squad-row__avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  border: 1.5px solid rgba(246, 205, 95, 0.7);
+  background: #14100c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hub-squad-row__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.hub-squad-row__q { color: rgba(255,255,255,0.4); font-size: 17px; font-weight: 800; }
+.hub-squad-row__meta { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.hub-squad-row__meta b { font-size: 12.5px; color: #f4ead6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-squad-row__meta em { font-style: normal; font-size: 9px; color: #9c8f7c; white-space: nowrap; }
+.hub-squad-collapse {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f6cd5f;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ── Герои: карточки отрядов ── */
+.squads-panel__row { align-items: stretch; }
+.squads-panel__row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 44px;
+  flex: 0 0 auto;
+}
+.squads-panel__row-side b { font-size: 12px; color: #9c8f7c; }
+.squads-panel__row-side em { font-style: normal; font-size: 9px; color: #f6cd5f; white-space: nowrap; }
+.squad-card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 4px 5px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.3);
+  background: rgba(30, 22, 14, 0.7);
+  cursor: pointer;
+}
+.squad-card--empty {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  justify-content: center;
+  gap: 3px;
+  cursor: default;
+  min-height: 96px;
+}
+.squad-card__q { font-size: 22px; font-weight: 800; color: rgba(255, 255, 255, 0.28); }
+.squad-card__unknown { font-size: 8.5px; color: rgba(255, 255, 255, 0.3); }
+.squad-card__img {
+  width: 100%;
+  height: 58px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 7px;
+}
+.squad-card__lvl {
+  position: absolute;
+  top: 44px;
+  left: 7px;
+  min-width: 17px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #f6cd5f;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-align: center;
+}
+.squad-card__stars { margin-top: 3px; font-size: 8px; color: #f6cd5f; letter-spacing: 1px; line-height: 1; }
+.squad-card__skills { display: flex; gap: 3px; margin-top: 3px; }
+.squad-card__skills i { font-style: normal; font-size: 11px; line-height: 1; }
+.squad-card__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  background: #7a1f1f;
+  color: #ffd9a8;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* ── Карточки отряда: полный рост ── */
+.squad-card__img {
+  height: 104px;
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+}
+.squad-card--empty { min-height: 138px; }
+.squad-card__lvl { top: auto; bottom: 34px; }
+.squad-card__skills { margin-top: 4px; }
+.squad-card__skills { gap: 2px; }
+.squad-card__skills .skill-icon--sm { width: 18px; height: 18px; }
+
+/* ── Хаб: сила сверху, синяя полоска снизу ── */
+.hub-squad-row__meta { gap: 3px; }
+.hub-squad-row__meta b { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; }
+.hub-squad-row__pw-icon { font-size: 11px; }
+.hub-squad-row__bar {
+  display: block;
+  width: 74px;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(8, 12, 20, 0.85);
+  border: 1px solid rgba(120, 190, 255, 0.35);
+  overflow: hidden;
+}
+.hub-squad-row__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #7fe3ff 0%, #2aa9e8 55%, #1877c2 100%);
+  box-shadow: 0 0 6px rgba(80, 190, 255, 0.7);
+}
+
+/* ── Пикер героя для слота отряда ── */
+.squad-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(4, 5, 10, 0.72);
+}
+.squad-picker {
+  width: 100%;
+  max-width: 420px;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(32, 25, 18, 0.98), rgba(16, 12, 9, 0.98));
+  border: 1px solid rgba(246, 205, 95, 0.4);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.75);
+}
+.squad-picker__title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #f3e6c8; }
+.squad-picker__grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.squad-picker__hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.3);
+  background: rgba(30, 22, 14, 0.7);
+  cursor: pointer;
+  color: inherit;
+}
+.squad-picker__hero img {
+  width: 100%;
+  height: 96px;
+  object-fit: contain;
+  object-position: center;
+}
+.squad-picker__hero--busy { opacity: 0.45; cursor: not-allowed; }
+.squad-picker__name {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f2e6cf;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.squad-picker__lvl { font-size: 9px; color: #f6cd5f; }
+.squad-picker__busy {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 8.5px;
+  color: #f6cd5f;
+}
+.squad-picker__close {
+  margin-top: 10px;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.4);
+  background: linear-gradient(180deg, #3d3020, #2a2014);
+  color: #f6cd5f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }

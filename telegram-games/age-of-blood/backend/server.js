@@ -77,6 +77,8 @@ const {
   ensureActiveSquad,
   ensureBattleTeam,
   updateBattleTeam,
+  ensureSquads,
+  updateSquads,
   resolveBattleTeamUids,
   assertOwnedHero,
 } = require('./starter-heroes');
@@ -91,6 +93,7 @@ const {
 } = require('./backpack');
 const {
   ECON_SCALE,
+  calcProsperity,
   resourceProductionIncome,
   BUILDINGS_META,
   researchCost,
@@ -1976,6 +1979,17 @@ function battleTeamPower(user) {
   return calcHeroPower(teamUser, (h) => statsAtLevel(h, user), getEquippedItems);
 }
 
+// Мощь конкретного отряда (для панели трёх отрядов на главной).
+function squadPowerFor(user, uids) {
+  const ids = (uids || []).filter(Boolean);
+  if (!ids.length) return 0;
+  const teamUser = {
+    ...user,
+    heroes: (user.heroes || []).filter((h) => ids.includes(h.uid)),
+  };
+  return calcHeroPower(teamUser, (h) => statsAtLevel(h, user), getEquippedItems);
+}
+
 function userPowerBreakdown(user) {
   return computeUserPower(user, (h) => statsAtLevel(h, user), getEquippedItems);
 }
@@ -2095,6 +2109,8 @@ function publicState(user, { lite = false } = {}) {
     heroes: user.heroes.map((h) => mapHeroForPublic(h, user, { lite })),
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
     battleTeam: user.battleTeam || [],
+    squads: ensureSquads(user).map((sq) => [...sq]),
+    squadPowers: ensureSquads(user).map((sq) => squadPowerFor(user, sq)),
     activeSquad: user.activeSquad || [null, null, null],
     firstLogin: user.firstLogin,
     guildId: user.guildId || null,
@@ -2103,6 +2119,7 @@ function publicState(user, { lite = false } = {}) {
     wins: user.wins || 0,
     losses: user.losses || 0,
     power: battleTeamPower(user),
+    prosperity: calcProsperity(user),
     rosterPower: heroPower(user),
     battleTeamPower: battleTeamPower(user),
     powerBreakdown: userPowerBreakdown(user),
@@ -2576,6 +2593,17 @@ app.post('/api/squad/set', (req, res) => {
   ensureActiveHero(user);
   saveDataToDisk();
   res.json({ user: publicState(user) });
+});
+
+// Три отряда по 3: отряд 1 — боевой, герой может стоять только в одном.
+app.post('/api/hero/squads/update', (req, res) => {
+  const { userId, squads } = req.body;
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  const result = updateSquads(user, squads);
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ ok: true, squads: result.squads, user: publicState(user) });
 });
 
 app.post('/api/hero/team/update', (req, res) => {

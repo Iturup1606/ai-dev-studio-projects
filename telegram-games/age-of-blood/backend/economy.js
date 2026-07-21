@@ -361,8 +361,26 @@ const BALANCE_TARGETS = {
   day30: { buildingLevel: '12–14', passiveTotalPerHour: [59600, 125300], passiveGoldPerHour: [23800, 50100], passiveIronPerHour: [8900, 18800],  freeCrystalsPerDay: 100, summonsPerDay: 1.0 },
 };
 
+// ── Процветание (очки замка) ────────────────────────────────
+// Считается ИЗ уровней зданий, а не копится отдельным счётчиком: каждое
+// улучшение автоматически «даёт» очки, старые профили получают их задним
+// числом, и рассинхрон невозможен. Веса ниже — заглушки, точные цены и
+// награды за уровень настроим отдельно.
+const PROSPERITY_PER_BUILDING_LEVEL = 50;
+const PROSPERITY_PER_CASTLE_LEVEL = 500;
+
+function calcProsperity(user) {
+  const buildings = user?.buildings || {};
+  const buildingLevels = Object.values(buildings)
+    .reduce((sum, b) => sum + Math.max(0, (b?.level || 1) - 1), 0);
+  const castleLevels = Math.max(0, (user?.castleLevel || 1) - 1);
+  return buildingLevels * PROSPERITY_PER_BUILDING_LEVEL
+    + castleLevels * PROSPERITY_PER_CASTLE_LEVEL;
+}
+
 module.exports = {
   ECON_SCALE,
+  calcProsperity,
   RESOURCE_PRODUCTION,
   RESOURCE_BUILDING_GROWTH,
   resourceProductionPerHour,

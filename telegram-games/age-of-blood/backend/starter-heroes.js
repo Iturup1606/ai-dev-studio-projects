@@ -69,7 +69,9 @@ function ensureBattleTeam(user) {
 
   team = team.filter((uid) => uid && validUids.has(uid));
 
-  if (!team.length && heroes.length > 0) {
+  // Автозаполнение — только пока игрок сам не очистил отряд: иначе нельзя
+  // было бы «убрать всех троих и выбрать новых» (команда тут же возвращалась).
+  if (!team.length && heroes.length > 0 && !user.battleTeamCleared) {
     team = heroes.slice(0, MAX_BATTLE_TEAM).map((h) => h.uid);
   }
 
@@ -105,9 +107,74 @@ function updateBattleTeam(user, heroIds) {
   }
 
   user.battleTeam = unique;
+  user.battleTeamCleared = unique.length === 0;
   user.activeSquad = battleTeamToSquad(unique);
+  ensureSquads(user); // отряд 1 = боевой; дубликаты уходят из отрядов 2–3
   ensureActiveHero(user);
   return { ok: true, battleTeam: [...user.battleTeam] };
+}
+
+// ── Три отряда по 3 героя ──────────────────────────────────────────────
+// Отряд 1 = боевой (user.battleTeam) — вся боевая логика продолжает читать
+// battleTeam. Герой может стоять только в ОДНОМ отряде.
+const MAX_SQUADS = 3;
+
+function ensureSquads(user) {
+  ensureBattleTeam(user);
+  if (!Array.isArray(user.squads) || user.squads.length !== MAX_SQUADS) {
+    user.squads = [[...(user.battleTeam || [])], [], []];
+  }
+  // Отряд 1 всегда зеркалит боевой состав; из остальных выкидываем дубликаты.
+  user.squads[0] = [...(user.battleTeam || [])];
+  const seen = new Set(user.squads[0]);
+  const validUids = new Set((user.heroes || []).map((h) => h.uid));
+  for (let i = 1; i < MAX_SQUADS; i += 1) {
+    user.squads[i] = (Array.isArray(user.squads[i]) ? user.squads[i] : [])
+      .map(String)
+      .filter((uid) => {
+        if (!uid || seen.has(uid) || !validUids.has(uid)) return false;
+        seen.add(uid);
+        return true;
+      })
+      .slice(0, MAX_BATTLE_TEAM);
+  }
+  return user.squads;
+}
+
+function updateSquads(user, squads) {
+  if (!user) return { ok: false, error: 'not found', code: 'USER_NOT_FOUND' };
+  ensureSquads(user);
+  if (!Array.isArray(squads) || squads.length !== MAX_SQUADS) {
+    return { ok: false, error: 'Нужно 3 отряда', code: 'SQUADS_SHAPE' };
+  }
+  const validUids = new Set((user.heroes || []).map((h) => h.uid));
+  const seen = new Set();
+  const clean = [];
+  for (const sq of squads) {
+    const arr = [];
+    for (const raw of (Array.isArray(sq) ? sq : [])) {
+      const id = String(raw || '');
+      if (!id) continue;
+      if (!validUids.has(id)) {
+        return { ok: false, error: 'Герой не получен или заблокирован', code: 'HERO_NOT_UNLOCKED' };
+      }
+      if (seen.has(id)) {
+        return { ok: false, error: 'Герой уже стоит в другом отряде', code: 'HERO_IN_OTHER_SQUAD' };
+      }
+      seen.add(id);
+      arr.push(id);
+    }
+    if (arr.length > MAX_BATTLE_TEAM) {
+      return { ok: false, error: 'В отряде максимум 3 героя', code: 'MAX_TEAM_SIZE_3' };
+    }
+    clean.push(arr);
+  }
+  user.squads = clean.map((a2) => [...a2]);
+  user.battleTeam = [...clean[0]];
+  user.battleTeamCleared = clean[0].length === 0;
+  user.activeSquad = battleTeamToSquad(user.battleTeam);
+  ensureActiveHero(user);
+  return { ok: true, squads: clean.map((a2) => [...a2]) };
 }
 
 function resolveBattleTeamUids(user) {
@@ -126,6 +193,8 @@ module.exports = {
   ensureActiveSquad,
   ensureBattleTeam,
   updateBattleTeam,
+  ensureSquads,
+  updateSquads,
   resolveBattleTeamUids,
   battleTeamToSquad,
   squadToBattleTeam,

@@ -1,8 +1,9 @@
 /* Изометрическая карта города — главный экран (1.4) */
 .iso-town {
-  /* В потоке grid-хаба (ряд «title») — шапка не перекрывает здания */
-  position: relative;
-  grid-area: title;
+  /* Карта на весь хаб: верхняя панель (профиль/ресурсы) и нижняя навигация
+     лежат ПОВЕРХ карты, а не над пустым фоном. */
+  position: absolute;
+  inset: 0;
   min-height: 0;
   overflow: hidden;
   touch-action: none;
@@ -52,18 +53,13 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+  /* Никаких теней, свечений и масштабирования: здания должны выглядеть
+     нарисованными на карте, а не наклеенными поверх. Отклик на нажатие —
+     карточка здания, этого достаточно. */
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.iso-town__bld:hover,
-.iso-town__bld:focus-visible {
-  transform: translate(-50%, -50%) scale(1.06);
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65)) brightness(1.12);
-  z-index: 3;
-}
-.iso-town__bld:active { transform: translate(-50%, -50%) scale(0.97); }
 .iso-town__bld--active {
-  filter: drop-shadow(0 0 14px rgba(246, 205, 95, 0.65)) brightness(1.1);
   z-index: 3;
 }
 .iso-town__bld img {
@@ -72,23 +68,6 @@
   pointer-events: none;
 }
 
-.iso-town__bld-label {
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 700;
-  color: #f3e6c8;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-  background: rgba(12, 10, 8, 0.72);
-  border: 1px solid rgba(246, 205, 95, 0.28);
-  border-radius: 8px;
-  padding: 2px 8px;
-  pointer-events: none;
-}
-.iso-town__bld-label em { font-style: normal; color: #f6cd5f; }
 
 /* Пустые участки — едва заметный контур + плюсик, не бросаются в глаза */
 .iso-town__plot {
@@ -118,76 +97,199 @@
 .iso-town__plot:hover .iso-town__plot-mark { color: rgba(246, 205, 95, 0.8); }
 
 /* Попап здания */
-.iso-town__popup-backdrop {
+
+/* ── Подпись здания: тёмная плашка с именем и уровнем ── */
+.iso-town__bld-label {
   position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  background: rgba(5, 6, 10, 0.35);
-}
-@media (min-width: 768px) {
-  .iso-town__popup-backdrop { align-items: center; }
-}
-.iso-town__popup {
-  width: 100%;
-  max-width: 360px;
-  background: linear-gradient(180deg, rgba(30, 24, 18, 0.97), rgba(18, 14, 10, 0.97));
-  border: 1px solid rgba(246, 205, 95, 0.35);
-  border-radius: 14px;
-  padding: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
-}
-.iso-town__popup-title {
-  margin: 0 0 10px;
-  font-size: 17px;
-  font-weight: 800;
-  color: #f3e6c8;
-}
-.iso-town__popup-lvl { color: #f6cd5f; font-size: 14px; }
-.iso-town__popup-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.iso-town__btn {
-  flex: 1 1 120px;
-  min-height: 44px;
-  border-radius: 10px;
-  border: 1px solid rgba(246, 205, 95, 0.4);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
+  left: 50%;
+  top: -6px;
+  transform: translate(-50%, -100%);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: filter 0.15s ease, transform 0.1s ease;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(18, 14, 10, 0.86), rgba(8, 6, 4, 0.9));
+  border: 1px solid rgba(246, 205, 95, 0.34);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  font-size: 10px;
+  font-weight: 700;
+  color: #f2e6cf;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-.iso-town__btn:active { transform: scale(0.97); }
-.iso-town__btn--enter {
-  background: linear-gradient(180deg, #3d3020, #2a2014);
+.iso-town__bld-label em {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
   color: #f6cd5f;
 }
-.iso-town__btn--upgrade {
-  background: linear-gradient(180deg, #7a1f1f, #5a1414);
-  border-color: rgba(255, 120, 90, 0.45);
-  color: #ffd9a8;
+
+/* ── Ряд из трёх круглых действий над зданием ── */
+.iso-town__actions {
+  position: absolute;
+  z-index: 10;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
 }
-.iso-town__btn--upgrade:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.iso-town__act {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 240, 200, 0.55);
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff8e6;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.12s ease;
 }
-.iso-town__btn:not(:disabled):hover { filter: brightness(1.15); }
-.iso-town__popup-hint {
-  margin: 10px 0 0;
+.iso-town__act:active { transform: scale(0.93); }
+.iso-town__act--info {
+  background: linear-gradient(180deg, #4a7fd1, #24508f);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+}
+.iso-town__act--upgrade {
+  background: linear-gradient(180deg, #58c25c, #2f7d38);
+  gap: 1px;
+}
+.iso-town__act--upgrade:disabled { opacity: 0.5; cursor: not-allowed; }
+.iso-town__act-arrow { font-size: 15px; line-height: 1; }
+.iso-town__act-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+.iso-town__act--enter {
+  background: linear-gradient(180deg, #e0a83e, #a9741b);
+  font-size: 22px;
+}
+
+/* ── Окно справки для новичков ── */
+.iso-town__info-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 5, 10, 0.55);
+}
+.iso-town__info {
+  width: 100%;
+  max-width: 300px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(32, 25, 18, 0.98), rgba(18, 14, 10, 0.98));
+  border: 1px solid rgba(246, 205, 95, 0.4);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7);
+}
+.iso-town__info-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f3e6c8;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.iso-town__info-lvl { font-size: 12px; color: #f6cd5f; }
+.iso-town__info-text {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #cbbca4;
+}
+.iso-town__info-close {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.4);
+  background: linear-gradient(180deg, #3d3020, #2a2014);
+  color: #f6cd5f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── Режим правки карты ── */
+.iso-town__edit-toggle {
+  /* Слева снизу: сверху шапка с ресурсами, снизу — нижнее меню (z-index 30),
+     поэтому панель правки поднята над ним, а кнопка стоит над панелью. */
+  position: absolute;
+  left: 8px;
+  bottom: calc(224px + env(safe-area-inset-bottom));
+  z-index: 31;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 205, 95, 0.45);
+  background: rgba(10, 8, 6, 0.7);
+  color: #f6cd5f;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.iso-town__edit-toggle.is-on {
+  background: linear-gradient(180deg, #58c25c, #2f7d38);
+  color: #06210a;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.iso-town__edit-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(10, 8, 6, 0.88);
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.iso-town__edit-hint {
+  font-size: 11.5px;
+  color: #cbbca4;
+}
+.iso-town__edit-ctrls { display: flex; gap: 6px; flex-wrap: wrap; }
+.iso-town__edit-ctrls button {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  background: rgba(48, 38, 22, 0.85);
+  color: #f6cd5f;
   font-size: 12px;
-  color: #b8a888;
+  font-weight: 700;
+  cursor: pointer;
 }
-.iso-town__popup-error {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: #ff8a7a;
-}
+.iso-town__edit-ctrls button:active { transform: scale(0.95); }
+
+/* Подсветка только в правке — обычный режим остаётся «как одно целое» */
+.iso-town__bld--edit { cursor: grab; }
+.iso-town__bld--edit img { outline: 1px dashed rgba(246, 205, 95, 0.35); outline-offset: -2px; }
+.iso-town__bld--picked img { outline: 2px solid rgba(88, 194, 92, 0.9); }

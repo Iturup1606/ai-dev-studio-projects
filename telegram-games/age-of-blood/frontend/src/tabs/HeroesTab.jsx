@@ -715,12 +715,39 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
 export default function HeroesTab({
   heroes: heroesProp, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
-  battleTeam, onTeamToggle,
+  battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers,
 }) {
   const { t } = useI18n();
   const heroes = heroesProp || [];
   const teamSet = useMemo(() => new Set(battleTeam || []), [battleTeam]);
   const teamFull = (battleTeam || []).length >= 3;
+  // Три отряда по 3. Отряд 1 — боевой; герой стоит только в одном отряде.
+  const squads = useMemo(() => {
+    if (Array.isArray(squadsProp) && squadsProp.length === 3) return squadsProp;
+    return [[...(battleTeam || [])], [], []];
+  }, [squadsProp, battleTeam]);
+  const [selSquad, setSelSquad] = useState(0);          // в какой отряд ставим героев
+  const [squadsCollapsed, setSquadsCollapsed] = useState(true); // по умолчанию свёрнуто
+  const squadOf = (uid) => squads.findIndex((sq) => (sq || []).includes(uid));
+  const [pickerFor, setPickerFor] = useState(null); // индекс отряда для выбора героя
+  const assignHeroTo = (uid, target) => {
+    if (!onSquadsUpdate) return;
+    const next = squads.map((sq) => (sq || []).filter((id) => id !== uid));
+    if ((next[target] || []).length >= 3) return;
+    next[target] = [...next[target], uid];
+    onSquadsUpdate(next);
+  };
+  const assignHero = (uid) => {
+    if (!onSquadsUpdate) { onTeamToggle(uid); return; }
+    const idx = squadOf(uid);
+    const next = squads.map((sq) => (sq || []).filter((id) => id !== uid));
+    if (idx === -1) {
+      if ((next[selSquad] || []).length >= 3) return;
+      next[selSquad] = [...next[selSquad], uid];
+    }
+    onSquadsUpdate(next);
+  };
+
   const [active, setActive] = useState(null);
   const [previewHero, setPreviewHero] = useState(null);
   const [showBackpack, setShowBackpack] = useState(false);
@@ -916,19 +943,78 @@ export default function HeroesTab({
         />
       )}
 
-      {squadHeroes.length > 0 && (
-        <div className="heroes-squad-strip">
-          <span className="heroes-squad-strip__label">{t('heroes.squadTitle', { n: squadHeroes.length })}</span>
-          <div className="heroes-squad-strip__slots">
-            {squadHeroes.map((h) => (
-              <button key={h.uid} type="button" className="heroes-squad-slot" onClick={() => setActive(h.uid)} title={h.name}>
-                <img className="hero-bust-crop" src={heroCodexPortraitSrc(h)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
-                <span className="heroes-squad-slot__lvl">{h.level}</span>
-              </button>
+      <div className="squads-panel">
+        <div className="squads-panel__head">
+          <div className="squads-panel__tabs">
+            {[0, 1, 2].map((i) => (
+              (!squadsCollapsed || i === selSquad) && (
+                <button
+                  key={i}
+                  type="button"
+                  className={`squads-panel__tab${selSquad === i ? ' squads-panel__tab--active' : ''}`}
+                  onClick={() => setSelSquad(i)}
+                >
+                  {t('heroes.squadTab', { n: i + 1 })}
+                  {i === 0 && <em className="squads-panel__battle-mark">⚔</em>}
+                  <span className="squads-panel__count">{(squads[i] || []).length}/3</span>
+                </button>
+              )
             ))}
           </div>
+          <button
+            type="button"
+            className="squads-panel__collapse"
+            onClick={() => setSquadsCollapsed((v) => !v)}
+          >
+            {squadsCollapsed ? t('heroes.showSquads') : t('heroes.hideSquads')}
+          </button>
         </div>
-      )}
+        {(squadsCollapsed ? [selSquad] : [0, 1, 2]).map((i) => (
+          <div key={i} className={`squads-panel__row${selSquad === i ? ' squads-panel__row--active' : ''}`} onClick={() => setSelSquad(i)}>
+            <span className="squads-panel__row-side">
+              <b>{i + 1}</b>
+              <em>⚔️{fmt(squadPowers?.[i] || 0)}</em>
+            </span>
+            {[0, 1, 2].map((slot) => {
+              const uid = (squads[i] || [])[slot];
+              const h = uid ? heroes.find((x) => x.uid === uid) : null;
+              if (!h) {
+                return (
+                  <button key={slot} type="button" className="squad-card squad-card--empty"
+                    onClick={(e) => { e.stopPropagation(); setSelSquad(i); setPickerFor(i); }}>
+                    <span className="squad-card__q">?</span>
+                    <span className="squad-card__unknown">{t('heroes.emptySlot')}</span>
+                  </button>
+                );
+              }
+              const local = HERO_LOCAL[h.templateId] || {};
+              const skills = (local.skills || h.skills || []).slice(0, 4);
+              return (
+                <span key={slot} className="squad-card" role="button" tabIndex={0}
+                  onClick={(e) => { e.stopPropagation(); setActive(h.uid); }}>
+                  <button
+                    type="button"
+                    className="squad-card__remove"
+                    title={t('heroes.removeFromSquad')}
+                    onClick={(e) => { e.stopPropagation(); assignHero(h.uid); }}
+                  >✕</button>
+                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
+                    onError={(e2) => {
+                      // полный рост может отсутствовать — падаем на портрет, затем на заглушку
+                      if (!e2.target.dataset.fb) { e2.target.dataset.fb = '1'; e2.target.src = heroCodexPortraitSrc(h); }
+                      else e2.target.src = '/images/heroes/placeholder.png';
+                    }} />
+                  <span className="squad-card__lvl">{h.level}</span>
+                  <span className="squad-card__stars">{'★'.repeat(h.stars || 1)}</span>
+                  <span className="squad-card__skills">
+                    {skills.map((sk, k) => <SkillIcon key={k} skill={sk} size="sm" lively={false} />)}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </div>
 
       <div className="heroes-search-row">
         <input
@@ -992,8 +1078,8 @@ export default function HeroesTab({
                 inTeam ? 'heroes-codex-card-wrap--in-team' : '',
               ].filter(Boolean).join(' ')}
             >
-              {inTeam && (
-                <span className="heroes-team-badge">{t('heroes.inSquad')}</span>
+              {owned && squadOf(owned.uid) >= 0 && (
+                <span className="heroes-team-badge">{t('heroes.inSquadN', { n: squadOf(owned.uid) + 1 })}</span>
               )}
               {canUpgrade(owned) && (
                 <span className="heroes-upgrade-badge" title={t('heroes.canUpgrade')}>⬆</span>
@@ -1008,22 +1094,56 @@ export default function HeroesTab({
                   else setPreviewHero(catalogHero);
                 }}
               />
-              {owned && (
-                <GameButton
-                  type="button"
-                  className={`btn btn-small heroes-team-btn${inTeam ? ' heroes-team-btn--active' : ''}`}
-                  disabled={!inTeam && teamFull}
-                  debounceMs={400}
-                  data-testid={inTeam ? `hero-team-remove-${owned.uid}` : `hero-team-add-${owned.uid}`}
-                  onClick={() => onTeamToggle(owned.uid)}
-                >
-                  {inTeam ? t('heroes.removeFromSquad') : t('heroes.addToSquad')}
-                </GameButton>
-              )}
+              {owned && (() => {
+                const sqIdx = squadOf(owned.uid);
+                const inAny = sqIdx >= 0;
+                const targetFull = (squads[selSquad] || []).length >= 3;
+                return (
+                  <GameButton
+                    type="button"
+                    className={`btn btn-small heroes-team-btn${inAny ? ' heroes-team-btn--active' : ''}`}
+                    disabled={!inAny && targetFull}
+                    debounceMs={400}
+                    data-testid={inAny ? `hero-team-remove-${owned.uid}` : `hero-team-add-${owned.uid}`}
+                    onClick={() => assignHero(owned.uid)}
+                  >
+                    {inAny ? t('heroes.removeFromSquad') : t('heroes.addToSquadN', { n: selSquad + 1 })}
+                  </GameButton>
+                );
+              })()}
             </div>
           );
         })}
       </div>
+      {pickerFor != null && createPortal(
+        <div className="squad-picker-backdrop" onClick={() => setPickerFor(null)}>
+          <div className="squad-picker" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <p className="squad-picker__title">{t('heroes.pickerTitle', { n: pickerFor + 1 })}</p>
+            <div className="squad-picker__grid">
+              {heroes.map((h) => {
+                const idx = squadOf(h.uid);
+                const busy = idx >= 0;
+                return (
+                  <button key={h.uid} type="button" className={`squad-picker__hero${busy ? ' squad-picker__hero--busy' : ''}`}
+                    disabled={busy}
+                    onClick={() => { assignHeroTo(h.uid, pickerFor); setPickerFor(null); }}>
+                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
+                      onError={(e2) => {
+                        if (!e2.target.dataset.fb) { e2.target.dataset.fb = '1'; e2.target.src = heroCodexPortraitSrc(h); }
+                        else e2.target.src = '/images/heroes/placeholder.png';
+                      }} />
+                    <span className="squad-picker__name">{h.name}</span>
+                    <span className="squad-picker__lvl">{t('common.lvlShort', { n: h.level })}</span>
+                    {busy && <span className="squad-picker__busy">{t('heroes.inSquadN', { n: idx + 1 })}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="squad-picker__close" onClick={() => setPickerFor(null)}>{t('common.close')}</button>
+          </div>
+        </div>,
+        document.body
+      )}
       {previewHero && createPortal(
         <CodexDetail hero={previewHero} owned={false} onClose={() => setPreviewHero(null)} />,
         document.body

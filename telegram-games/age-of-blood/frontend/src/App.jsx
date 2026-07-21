@@ -145,6 +145,24 @@ function GameApp() {
     });
   }, [persistBattleTeam]);
 
+  // Три отряда по 3: отряд 1 — боевой. Сервер проверяет эксклюзивность,
+  // локально синхронизируем боевой состав (activeSquad) с отрядом 1.
+  const updateHeroSquads = useCallback(async (squads) => {
+    const uid = user?.id ?? clientUserId;
+    if (!uid) return false;
+    try {
+      const data = await api('/api/hero/squads/update', { userId: uid, squads });
+      if (data?.user) setUser(data.user);
+      const squad = squadFromBattleTeam(data?.squads?.[0] || []);
+      setActiveSquadRaw(squad);
+      saveSquadToStorage(uid, squad);
+      return true;
+    } catch (e) {
+      setError(e.message || t('errors.saveSquad'));
+      return false;
+    }
+  }, [user?.id, clientUserId]);
+
   const battleTeam = useMemo(() => battleTeamFromSquad(activeSquad), [activeSquad]);
   const [mapBattleResult, setMapBattleResult] = useState(null);
   const [mapBattleMeta, setMapBattleMeta] = useState(null);
@@ -562,6 +580,7 @@ function GameApp() {
         territoryExpand,
         territoryRelease,
         toggleHeroTeam,
+        updateHeroSquads,
         towerFightError,
         towerResult,
         user,
