@@ -12,8 +12,8 @@ test.describe('@admin-public', () => {
     // The admin login has a password field for the key and a submit button.
     await expect(page.locator('.admin-login, [class*="admin-login"]').first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator('input[type="password"]').first()).toBeVisible();
-    // The game hub must NOT be what /admin/login renders.
-    expect(await page.getByTestId('hub-profile-card').isVisible().catch(() => false)).toBeFalsy();
+    // The game hub (изо-карта 1.4.0) must NOT be what /admin/login renders.
+    expect(await page.getByTestId('iso-town-map').isVisible().catch(() => false)).toBeFalsy();
 
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth);

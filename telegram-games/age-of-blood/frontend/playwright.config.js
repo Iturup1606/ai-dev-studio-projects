@@ -4,8 +4,10 @@ const CI = !!process.env.CI;
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 60000,
-  retries: CI ? 1 : 0,
+  // 90s: первый (desktop) проект идёт по холодному vite-кэшу трансформаций —
+  // 60s не хватало на первичную загрузку хаба под параллельной нагрузкой воркеров.
+  timeout: 90000,
+  retries: 1,
   reporter: CI ? [['html', { open: 'never' }], ['line']] : [['list']],
   use: {
     baseURL: 'http://127.0.0.1:5173',

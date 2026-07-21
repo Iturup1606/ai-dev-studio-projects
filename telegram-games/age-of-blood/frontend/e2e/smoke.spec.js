@@ -8,13 +8,14 @@ async function loadHome(page, request, seed) {
   await bootstrapGuest(page, request, { seed });
   await page.goto('/');
   await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
-  const card = page.getByTestId('hub-profile-card');
-  for (let i = 0; i < 12; i++) {
+  // 1.4.0: главный экран — изо-карта города; hub-profile-card больше нет на хабе.
+  const card = page.getByTestId('iso-town-map');
+  for (let i = 0; i < 25; i++) {
     await dismissOverlays(page).catch(() => {});
     if (await card.isVisible().catch(() => false)) break;
     await page.waitForTimeout(1000);
   }
-  await expect(card).toBeVisible({ timeout: 8000 });
+  await expect(card).toBeVisible({ timeout: 15000 });
   await dismissOverlays(page).catch(() => {});
 }
 
@@ -37,6 +38,6 @@ test.describe('@smoke', () => {
     await page.reload();
     await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
     await dismissOverlays(page).catch(() => {});
-    await expect(page.getByTestId('hub-profile-card')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('iso-town-map')).toBeVisible({ timeout: 20000 });
   });
 });

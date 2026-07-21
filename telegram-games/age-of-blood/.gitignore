@@ -44,3 +44,8 @@ backend/dist/
 .claude/
 
 .env*.local
+
+# E2E / audit screenshots (локальные артефакты проверок)
+frontend/outputs/
+frontend/test-results/
+frontend/playwright-report/

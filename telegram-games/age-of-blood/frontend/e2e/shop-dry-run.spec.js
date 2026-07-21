@@ -9,13 +9,14 @@ async function loadHome(page, request, seed) {
   await bootstrapGuest(page, request, { seed });
   await page.goto('/');
   await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
-  const card = page.getByTestId('hub-profile-card');
-  for (let i = 0; i < 12; i++) {
+  // 1.4.0: главный экран — изо-карта города; hub-profile-card больше нет на хабе.
+  const card = page.getByTestId('iso-town-map');
+  for (let i = 0; i < 25; i++) {
     await dismissOverlays(page).catch(() => {});
     if (await card.isVisible().catch(() => false)) break;
     await page.waitForTimeout(1000);
   }
-  await expect(card).toBeVisible({ timeout: 8000 });
+  await expect(card).toBeVisible({ timeout: 15000 });
   await dismissOverlays(page).catch(() => {});
 }
 
@@ -25,16 +26,14 @@ test.describe('@shop-dry-run', () => {
     const problems = collectProblems(page);
     await loadHome(page, request, `shop_${dev}`);
 
-    // Shop entry: home hub → «Замок» → room «Магазин» (or the «Рынок» map
-    // building, both navigate to the shop tab). There is no nav-shop testid.
-    const castleNav = page.getByRole('button', { name: /^замок$|castle|城堡/i }).first();
-    await expect(castleNav).toBeVisible({ timeout: 10000 });
-    await castleNav.click();
-    await dismissOverlays(page).catch(() => {});
-
-    const shopEntry = page.getByRole('button', { name: /магазин|рынок|shop|market/i }).first();
-    await expect(shopEntry).toBeVisible({ timeout: 10000 });
-    await shopEntry.click();
+    // Shop entry 1.4.0: здание «Магазин» на изо-карте → попап → «Войти»
+    // (боковая кнопка «Замок» с хаба убрана, здания открываются с карты).
+    const shopBld = page.locator('.iso-town__bld[aria-label*="агазин" i], .iso-town__bld[aria-label*="shop" i]').first();
+    await expect(shopBld).toBeVisible({ timeout: 10000 });
+    await shopBld.click({ force: true });
+    const enterBtn = page.getByRole('button', { name: /^войти$|^enter$/i }).first();
+    await expect(enterBtn).toBeVisible({ timeout: 5000 });
+    await enterBtn.click();
     await expect(page.locator('.shop-tab, .real-shop, [class*="shop"]').first()).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: `e2e/shots/${dev}-shop.png`, fullPage: true });
 

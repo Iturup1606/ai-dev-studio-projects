@@ -19,13 +19,14 @@ async function loadHome(page, request, seed) {
   await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
   // Poll for the hub while sweeping overlays — the daily-login sheet appears a
   // beat after first paint and would otherwise intercept the first clicks.
-  const card = page.getByTestId('hub-profile-card');
-  for (let i = 0; i < 12; i++) {
+  // 1.4.0: главный экран — изо-карта города; hub-profile-card больше нет на хабе.
+  const card = page.getByTestId('iso-town-map');
+  for (let i = 0; i < 25; i++) {
     await dismissOverlays(page).catch(() => {});
     if (await card.isVisible().catch(() => false)) break;
     await page.waitForTimeout(1000);
   }
-  await expect(card).toBeVisible({ timeout: 8000 });
+  await expect(card).toBeVisible({ timeout: 15000 });
   await dismissOverlays(page).catch(() => {});
 }
 
@@ -45,8 +46,8 @@ test.describe('1.3.0 audit', () => {
     await page.screenshot({ path: `e2e/shots/${dev}-01-home.png` });
     await noHorizontalOverflow(page);
 
-    // Profile
-    await page.getByTestId('hub-profile-card').click();
+    // Profile (1.4.0: вход через круглый аватар в шапке хаба)
+    await page.locator('.hub-avatar').click();
     await expect(page.locator('.profile-rok-name, .profile-tab').first()).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: `e2e/shots/${dev}-02-profile.png`, fullPage: true });
     await noHorizontalOverflow(page);
@@ -98,7 +99,7 @@ test.describe('1.3.0 audit', () => {
         await page.reload();
         await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
         await dismissOverlays(page);
-        await page.getByTestId('hub-profile-card').click();
+        await page.locator('.hub-avatar').click();
         await expect(page.locator('.profile-rok-name, .profile-tab').first()).toBeVisible({ timeout: 10000 });
       }
     }
@@ -162,7 +163,8 @@ test.describe('1.3.0 audit', () => {
     test.setTimeout(60000);
     const dev = testInfo.project.name;
     await loadHome(page, request, `lang_${dev}`);
-    await page.getByTestId('hub-profile-card').click();
+    // Профиль: круглый аватар в шапке хаба (1.4.0).
+    await page.locator('.hub-avatar').click();
     const langBtns = page.locator('.profile-language-picker__btn');
     if (await langBtns.count() >= 3) {
       for (let i = 0; i < 3; i++) {

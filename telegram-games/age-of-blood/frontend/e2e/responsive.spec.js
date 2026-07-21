@@ -8,13 +8,14 @@ async function loadHome(page, request, seed) {
   await bootstrapGuest(page, request, { seed });
   await page.goto('/');
   await page.locator('.loading-screen').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {});
-  const card = page.getByTestId('hub-profile-card');
-  for (let i = 0; i < 12; i++) {
+  // 1.4.0: главный экран — изо-карта города; hub-profile-card больше нет на хабе.
+  const card = page.getByTestId('iso-town-map');
+  for (let i = 0; i < 25; i++) {
     await dismissOverlays(page).catch(() => {});
     if (await card.isVisible().catch(() => false)) break;
     await page.waitForTimeout(1000);
   }
-  await expect(card).toBeVisible({ timeout: 8000 });
+  await expect(card).toBeVisible({ timeout: 15000 });
   await dismissOverlays(page).catch(() => {});
 }
 
@@ -32,7 +33,8 @@ test.describe('@responsive', () => {
     await assertNoHScroll(page, 'home');
     await page.screenshot({ path: `e2e/shots/${dev}-home.png` });
 
-    await page.getByTestId('hub-profile-card').click();
+    // 1.4.0: профиль открывается круглым аватаром в шапке хаба (hub-profile-card убран).
+    await page.locator('.hub-avatar').click();
     await expect(page.locator('.profile-rok-name, .profile-tab').first()).toBeVisible({ timeout: 10000 });
     await assertNoHScroll(page, 'profile');
     await page.screenshot({ path: `e2e/shots/${dev}-profile.png`, fullPage: true });
@@ -40,7 +42,7 @@ test.describe('@responsive', () => {
     // The bottom nav is intentionally hidden off the home tab (profile shows a
     // back bar instead), so return home before using it to reach the heroes tab.
     await page.getByRole('button', { name: /на главную|back home|back to home/i }).click();
-    await expect(page.getByTestId('hub-profile-card')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('iso-town-map')).toBeVisible({ timeout: 10000 });
 
     const heroesNav = page.getByTestId('nav-heroes').or(page.getByRole('button', { name: /геро|hero/i }).first());
     if (await heroesNav.first().isVisible({ timeout: 4000 }).catch(() => false)) {
