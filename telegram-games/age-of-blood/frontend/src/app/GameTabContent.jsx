@@ -41,6 +41,7 @@ export default function GameTabContent(props) {
         socialSummary={user.social}
         onOpenSeasonPass={() => setShowSeasonPass(true)}
         seasonPass={user.seasonPass}
+        user={user}
         userId={userId}
         solana={user.solana}
         onUserUpdate={setUser}

@@ -1353,6 +1353,10 @@ export default {
     special: { critDamage: 'Крит. урон', attackSpeed: 'Скорость атаки', finalDamage: 'Финальный урон', damageAbsorb: 'Поглощение урона' },
     homeNav: { castle: 'Замок', mines: 'Территории', events: 'События', mail: 'Почта' },
   },
+  isoTown: {
+    enter: 'Войти', upgrade: 'Улучшить', queueBusy: 'Строительство уже идёт — дождитесь завершения',
+    emptyPlot: 'Пустой участок', emptyPlotHint: 'Здесь можно будет построить новое здание в будущих обновлениях.',
+  },
   profileExtra: {
     chestsTitle: '🎁 Сундуки за мощь', chestReq: 'Мощь {power}+', chestClaim: 'Забрать', chestGot: '✅ Получен {name}!',
     inviteManual: 'Откройте ссылку вручную: {link}', inviteTitle: 'Пригласи друга', inviteAnd: 'и', invitePer: 'за каждого · Приглашено: {count}', inviteBtn: 'Пригласить',

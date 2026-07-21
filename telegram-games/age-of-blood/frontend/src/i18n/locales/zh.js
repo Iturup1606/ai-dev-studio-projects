@@ -1349,6 +1349,10 @@ export default {
     special: { critDamage: '暴击伤害', attackSpeed: '攻击速度', finalDamage: '最终伤害', damageAbsorb: '伤害吸收' },
     homeNav: { castle: '城堡', mines: '领地', events: '活动', mail: '邮件' },
   },
+  isoTown: {
+    enter: '进入', upgrade: '升级', queueBusy: '已有建筑正在施工中——请等待完成',
+    emptyPlot: '空地', emptyPlotHint: '在未来的更新中可以在这里建造新建筑。',
+  },
   profileExtra: {
     chestsTitle: '🎁 战力宝箱', chestReq: '战力 {power}+', chestClaim: '领取', chestGot: '✅ 已获得 {name}！',
     inviteManual: '请手动打开链接：{link}', inviteTitle: '邀请好友', inviteAnd: '与', invitePer: '每人 · 已邀请：{count}', inviteBtn: '邀请',

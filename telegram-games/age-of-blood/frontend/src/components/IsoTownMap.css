@@ -1,0 +1,173 @@
+/* Изометрическая карта города — главный экран (1.4) */
+.iso-town {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  background: #0b0e14;
+}
+.iso-town:active { cursor: grabbing; }
+
+.iso-town__canvas {
+  position: relative;
+  will-change: transform;
+}
+
+.iso-town__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.iso-town__bld {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+.iso-town__bld:hover,
+.iso-town__bld:focus-visible {
+  transform: translate(-50%, -50%) scale(1.06);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65)) brightness(1.12);
+  z-index: 3;
+}
+.iso-town__bld:active { transform: translate(-50%, -50%) scale(0.97); }
+.iso-town__bld--active {
+  filter: drop-shadow(0 0 14px rgba(246, 205, 95, 0.65)) brightness(1.1);
+  z-index: 3;
+}
+.iso-town__bld img {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.iso-town__bld-label {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f3e6c8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  background: rgba(12, 10, 8, 0.72);
+  border: 1px solid rgba(246, 205, 95, 0.28);
+  border-radius: 8px;
+  padding: 2px 8px;
+  pointer-events: none;
+}
+.iso-town__bld-label em { font-style: normal; color: #f6cd5f; }
+
+/* Пустые участки — едва заметный контур + плюсик, не бросаются в глаза */
+.iso-town__plot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  background: rgba(120, 100, 60, 0.08);
+  border: 1px dashed rgba(220, 190, 120, 0.25);
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.iso-town__plot:hover,
+.iso-town__plot:focus-visible {
+  background: rgba(150, 120, 70, 0.18);
+  border-color: rgba(246, 205, 95, 0.5);
+}
+.iso-town__plot-mark {
+  font-size: 18px;
+  font-weight: 700;
+  color: rgba(230, 200, 130, 0.35);
+}
+.iso-town__plot:hover .iso-town__plot-mark { color: rgba(246, 205, 95, 0.8); }
+
+/* Попап здания */
+.iso-town__popup-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: rgba(5, 6, 10, 0.35);
+}
+@media (min-width: 768px) {
+  .iso-town__popup-backdrop { align-items: center; }
+}
+.iso-town__popup {
+  width: 100%;
+  max-width: 360px;
+  background: linear-gradient(180deg, rgba(30, 24, 18, 0.97), rgba(18, 14, 10, 0.97));
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+}
+.iso-town__popup-title {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #f3e6c8;
+}
+.iso-town__popup-lvl { color: #f6cd5f; font-size: 14px; }
+.iso-town__popup-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.iso-town__btn {
+  flex: 1 1 120px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.4);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+.iso-town__btn:active { transform: scale(0.97); }
+.iso-town__btn--enter {
+  background: linear-gradient(180deg, #3d3020, #2a2014);
+  color: #f6cd5f;
+}
+.iso-town__btn--upgrade {
+  background: linear-gradient(180deg, #7a1f1f, #5a1414);
+  border-color: rgba(255, 120, 90, 0.45);
+  color: #ffd9a8;
+}
+.iso-town__btn--upgrade:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.iso-town__btn:not(:disabled):hover { filter: brightness(1.15); }
+.iso-town__popup-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #b8a888;
+}
+.iso-town__popup-error {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #ff8a7a;
+}

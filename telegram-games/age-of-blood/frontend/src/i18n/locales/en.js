@@ -1349,6 +1349,10 @@ export default {
     special: { critDamage: 'Crit damage', attackSpeed: 'Attack speed', finalDamage: 'Final damage', damageAbsorb: 'Damage absorb' },
     homeNav: { castle: 'Castle', mines: 'Territories', events: 'Events', mail: 'Mail' },
   },
+  isoTown: {
+    enter: 'Enter', upgrade: 'Upgrade', queueBusy: 'Construction already in progress — wait for it to finish',
+    emptyPlot: 'Empty plot', emptyPlotHint: 'A new building can be constructed here in future updates.',
+  },
   profileExtra: {
     chestsTitle: '🎁 Power chests', chestReq: 'Power {power}+', chestClaim: 'Claim', chestGot: '✅ Received {name}!',
     inviteManual: 'Open the link manually: {link}', inviteTitle: 'Invite a friend', inviteAnd: 'and', invitePer: 'each · Invited: {count}', inviteBtn: 'Invite',

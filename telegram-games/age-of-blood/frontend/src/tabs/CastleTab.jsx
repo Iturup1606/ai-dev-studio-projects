@@ -42,6 +42,7 @@ import {
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import HubProfileCard from '../components/HubProfileCard';
 import HubSquadCard from '../components/HubSquadCard';
+import IsoTownMap from '../components/IsoTownMap';
 import ResourceBar from '../components/ResourceBar';
 import TabTitleRow from '../components/TabTitleRow';
 import ProgressGoalsPanel from '../components/ProgressGoalsPanel';
@@ -116,6 +117,7 @@ export function CastleHubScreen({
   socialSummary,
   onOpenSeasonPass,
   seasonPass,
+  user,
   userId,
   solana,
   onUserUpdate,
@@ -134,19 +136,18 @@ export function CastleHubScreen({
 
   return (
     <div className="castle-hub">
-      <div className="castle-hub__bg" aria-hidden>
-        <img
-          className="castle-hub__bg-img"
-          src="/images/backgrounds/home-hub-bg.webp"
-          alt=""
-          draggable={false}
-          decoding="async"
-        />
-      </div>
+      {/* 1.4: изометрическая карта города — кликабельные здания + drag-скролл */}
+      <IsoTownMap
+        user={user}
+        userId={userId}
+        resources={resources}
+        onNavigate={onNavigate}
+        onNavigateTo={onNavigateTo}
+        onUserUpdate={onUserUpdate}
+      />
       <Suspense fallback={null}>
         <LazyHomeHubAtmosphere />
       </Suspense>
-      <div className="castle-hub__bg-city" aria-hidden />
       <div className="castle-hub__vignette" aria-hidden />
 
       <header className="castle-hub__top">
