@@ -33,6 +33,7 @@ export const STATUS_META = {
   anti_heal: { icon: '💔', label: 'Антихил', labelKey: 'statusFx.anti_heal', color: '#c0392b', isDebuff: true },
   evasion:{ icon: '💨', label: 'Уклонение', labelKey: 'statusFx.evasion', color: '#7ec8e8', isDebuff: false },
   dot:    { icon: '🔥', label: 'DoT', labelKey: 'statusFx.dot', color: '#ff6b35', isDebuff: true },
+  thorns: { icon: '🛡️', label: 'Шипы', labelKey: 'statusFx.thorns', color: '#8fd6a0', isDebuff: false },
 };
 
 const STATUS_ICON_ALIAS = {
@@ -119,7 +120,7 @@ const STATUS_VFX_ICON = {
   shield: 'ic_shield', regen: 'ic_regen', buff: 'ic_atk_up', buff_crit: 'ic_crit_up',
   blind: 'ic_acc_down', silence: 'ic_silence', freeze: 'ic_freeze', curse: 'ic_curse',
   mark: 'ic_mark', anti_heal: 'ic_heal_down', evasion: 'ic_evasion', dot: 'ic_burn',
-  taunt: 'fx_taunt',
+  taunt: 'fx_taunt', thorns: 'ic_reflect',
   // на случай, если бэкенд логирует более гранулярные статусы:
   atk_up: 'ic_atk_up', def_up: 'ic_def_up', spd_up: 'ic_spd_up', crit_up: 'ic_crit_up',
   acc_up: 'ic_acc_up', lifesteal: 'ic_lifesteal', reflect: 'ic_reflect', heal: 'ic_heal',
@@ -561,11 +562,15 @@ export function resolveEntryFx(entry) {
 }
 
 export function isOffensiveEntry(entry) {
+  // dot/reflect — НЕ атаки: без них жертва/носитель шипов «бьёт сам себя»
+  // (полная анимация базовой атаки на себя). Урон показывается флоатом.
   return entry.kind !== 'heal'
     && entry.kind !== 'dodge'
     && entry.kind !== 'buff'
     && entry.kind !== 'skip'
-    && entry.kind !== 'regen';
+    && entry.kind !== 'regen'
+    && entry.kind !== 'dot'
+    && entry.kind !== 'reflect';
 }
 
 export function hasProjectile(fxType) {

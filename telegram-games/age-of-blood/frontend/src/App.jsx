@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getUserId } from './platform';
 import { useI18n } from './i18n';
-import { api, setSessionToken, getSessionToken, setApiAuthFailHandler } from './utils/api.js';
+import { api, setSessionToken, getSessionToken, setApiAuthFailHandler, setApiMaintenanceHandler, API_URL } from './utils/api.js';
+import MaintenanceScreen from './components/MaintenanceScreen';
 import AuthGate from './components/AuthGate';
 import { trackGameEvent } from './utils/gameAnalytics';
 import { loadSquadFromStorage, saveSquadToStorage } from './utils/squadStorage';
@@ -635,6 +636,18 @@ function AuthGatedApp() {
   // A stored session token means the player already registered/logged in — skip the gate.
   const [authed, setAuthed] = useState(() => !!getSessionToken());
   const [logoutReason, setLogoutReason] = useState('');
+  // Режим обслуживания: пока он включён, в игру не пускаем совсем — даже до входа.
+  const [maintenance, setMaintenance] = useState(null);
+
+  useEffect(() => {
+    setApiMaintenanceHandler((state) => setMaintenance(state || { active: true }));
+    let cancelled = false;
+    fetch(`${API_URL}/api/maintenance`)
+      .then((r) => r.json())
+      .then((data) => { if (!cancelled && data?.active) setMaintenance(data); })
+      .catch(() => { /* нет связи — обычный поток загрузки сам сообщит об ошибке */ });
+    return () => { cancelled = true; setApiMaintenanceHandler(null); };
+  }, []);
 
   useEffect(() => {
     // When the session becomes invalid (revoked / deleted / expired), drop to the
@@ -646,6 +659,10 @@ function AuthGatedApp() {
     });
     return () => setApiAuthFailHandler(null);
   }, []);
+
+  if (maintenance?.active) {
+    return <MaintenanceScreen state={maintenance} onCleared={() => window.location.reload()} />;
+  }
 
   if (!authed) {
     return (

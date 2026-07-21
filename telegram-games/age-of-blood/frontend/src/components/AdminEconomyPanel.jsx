@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { adminGet, adminSend, AdminAuthError } from '../utils/adminApi';
 import { fmt } from '../app/gameUiShared';
 import './AdminEconomyPanel.css';
@@ -38,6 +38,10 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
   // Section 2 — analytics
   const [analytics, setAnalytics] = useState(null);
+
+  // Режим обслуживания — общий рубильник входа в игру
+  const [maint, setMaint] = useState(null);
+  const [maintDraft, setMaintDraft] = useState({ message: '', etaMinutes: '' });
 
   // Section 3 — player management
   const [playerId, setPlayerId] = useState('');
@@ -96,6 +100,24 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       await lookupModUser();
     } catch (e) { fail(e); }
     setBusy(false);
+  }
+
+  useEffect(() => { loadMaintenance(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  async function loadMaintenance() {
+    try { setMaint(await adminRequest('/api/admin/maintenance')); } catch (e) { fail(e); }
+  }
+
+  async function toggleMaintenance(active) {
+    setBusy(true); setError('');
+    try {
+      const next = await adminRequest('/api/admin/maintenance', {
+        active,
+        message: maintDraft.message,
+        etaMinutes: maintDraft.etaMinutes === '' ? null : Number(maintDraft.etaMinutes),
+      });
+      setMaint(next);
+    } catch (e) { fail(e); } finally { setBusy(false); }
   }
 
   async function loadAnalytics() {
@@ -270,6 +292,52 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         <button type="button" className="admin-economy__logout" onClick={onLogout}>Выйти из админки</button>
       </section>
       {error && <p className="admin-economy__error">{error}</p>}
+
+      <section className={`admin-economy__panel admin-maint ${maint?.active ? 'is-live' : ''}`}>
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Режим обслуживания</h2>
+            <p>Пока включён — игроки видят экран «Идёт обновление» и не могут войти. Админка продолжает работать.</p>
+          </div>
+          <span className={`admin-economy__status ${maint?.active ? 'is-negative' : 'is-ok'}`}>
+            {maint === null ? 'Загрузка…' : maint.active ? 'ВКЛЮЧЁН — игра закрыта' : 'Выключен — игра открыта'}
+          </span>
+        </div>
+        <label>Сообщение игрокам
+          <input
+            type="text"
+            maxLength={300}
+            placeholder="Идёт обновление игры. Скоро вернёмся — прогресс сохранён."
+            value={maintDraft.message}
+            onChange={(e) => setMaintDraft((d) => ({ ...d, message: e.target.value }))}
+          />
+        </label>
+        <label>Ожидание, мин
+          <input
+            type="number"
+            min="0"
+            max="600"
+            placeholder="—"
+            value={maintDraft.etaMinutes}
+            onChange={(e) => setMaintDraft((d) => ({ ...d, etaMinutes: e.target.value }))}
+          />
+        </label>
+        <div className="admin-maint__actions">
+          {maint?.active ? (
+            <button type="button" className="is-ok" disabled={busy} onClick={() => toggleMaintenance(false)}>
+              Открыть игру
+            </button>
+          ) : (
+            <button type="button" className="is-danger" disabled={busy} onClick={() => toggleMaintenance(true)}>
+              Закрыть игру на обновление
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={loadMaintenance}>Обновить статус</button>
+        </div>
+        {maint?.active && maint.since && (
+          <p className="admin-maint__since">Включён {new Date(maint.since).toLocaleString('ru-RU')}</p>
+        )}
+      </section>
 
       {report && (
         <>

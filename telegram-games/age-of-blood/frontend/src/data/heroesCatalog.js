@@ -40,6 +40,8 @@ export const HEROES_CATALOG = heroesConfig.heroes.map((h) => ({
   element: h.element,
   elementLabel: h.elementLabel,
   role: h.role,
+  // Явная боевая роль из конфига (может отличаться от flavor-поля role)
+  combatRole: h.combatRole || null,
   stats: h.stats,
   combatProfile: h.combatProfile,
   skills: h.skills,

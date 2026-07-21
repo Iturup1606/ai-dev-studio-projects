@@ -1,0 +1,104 @@
+.maint-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(120, 26, 34, 0.55), transparent 60%),
+    linear-gradient(180deg, #100a0c 0%, #070506 100%);
+}
+
+.maint-screen__card {
+  width: min(420px, 100%);
+  text-align: center;
+  padding: 30px 24px 22px;
+  border-radius: 18px;
+  border: 1px solid rgba(214, 160, 90, 0.28);
+  background: linear-gradient(180deg, rgba(32, 20, 22, 0.96), rgba(18, 12, 14, 0.96));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.maint-screen__gear {
+  font-size: 46px;
+  line-height: 1;
+  animation: maintSpin 4.5s linear infinite;
+}
+
+@keyframes maintSpin { to { transform: rotate(360deg); } }
+
+.maint-screen__card h1 {
+  margin: 14px 0 8px;
+  font-size: 24px;
+  letter-spacing: 0.02em;
+  color: #f0d9a8;
+}
+
+.maint-screen__msg {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #d8c9c2;
+}
+
+.maint-screen__eta {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #e0b06a;
+}
+
+.maint-screen__bar {
+  height: 6px;
+  margin: 16px 0 12px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.maint-screen__bar span {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #8f2430, #e0b06a);
+  animation: maintSlide 1.8s ease-in-out infinite;
+}
+
+@keyframes maintSlide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
+.maint-screen__hint {
+  margin: 0 0 16px;
+  font-size: 12.5px;
+  color: #9c8f89;
+}
+
+.maint-screen__retry {
+  padding: 10px 22px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 160, 90, 0.4);
+  background: linear-gradient(180deg, #7d1f2a, #521219);
+  color: #f4e3c4;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.maint-screen__retry:active { transform: translateY(1px); }
+
+.maint-screen__timer {
+  display: block;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: #7d726d;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maint-screen__gear,
+  .maint-screen__bar span { animation: none; }
+}

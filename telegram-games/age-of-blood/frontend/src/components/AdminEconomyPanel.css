@@ -107,3 +107,32 @@
 .admin-danger-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .admin-economy__panel.admin-danger { border-color: rgba(192, 57, 43, 0.45); }
 .admin-economy__panel.admin-danger h2 { color: #ff9a9a; }
+
+/* ── Режим обслуживания ─────────────────────────────────────────── */
+.admin-maint.is-live {
+  border-color: rgba(214, 76, 76, 0.55);
+  box-shadow: 0 0 0 1px rgba(214, 76, 76, 0.2) inset;
+}
+
+.admin-maint__actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.admin-maint__actions .is-danger {
+  background: linear-gradient(180deg, #8f2430, #5c151d);
+  border-color: rgba(214, 76, 76, 0.5);
+}
+
+.admin-maint__actions .is-ok {
+  background: linear-gradient(180deg, #256b3c, #17462a);
+  border-color: rgba(80, 200, 130, 0.45);
+}
+
+.admin-maint__since {
+  margin: 10px 0 0;
+  font-size: 12px;
+  opacity: 0.7;
+}

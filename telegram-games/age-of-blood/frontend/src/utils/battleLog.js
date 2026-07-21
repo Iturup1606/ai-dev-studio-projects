@@ -87,10 +87,11 @@ export function formatBattleLogEntry(entry, t = IDENT) {
 }
 
 export function battleLogRowClass(entry) {
-  if (entry.kind === 'heal' || entry.actionType === 'support') return 'battle-log-row--heal';
+  if (entry.kind === 'heal' || entry.kind === 'regen' || entry.actionType === 'support') return 'battle-log-row--heal';
   if (entry.kind === 'dodge') return 'battle-log-row--dodge';
   if (entry.kind === 'skip') return 'battle-log-row--skip';
-  if (entry.kind === 'crit' || entry.actionType === 'ultimate') return 'battle-log-row--crit';
+  if (entry.kind === 'dot' || entry.kind === 'reflect') return 'battle-log-row--dot';
+  if (entry.kind === 'crit' || entry.actionType === 'ultimate' || entry.isUltimate) return 'battle-log-row--crit';
   if (entry.actionType === 'aoe') return 'battle-log-row--aoe';
   if (entry.actionType === 'power') return 'battle-log-row--power';
   return 'battle-log-row--hit';
@@ -98,8 +99,11 @@ export function battleLogRowClass(entry) {
 
 export function battleLogDamageText(entry, t = IDENT) {
   if (entry.kind === 'dodge') return t('battleLog.dmgDodge');
-  if (entry.kind === 'heal') return `+${Math.abs(entry.damage)}`;
-  if (entry.kind === 'skip') return '—';
+  // regen приходит с отрицательным damage — без фикса печаталось «--N» красным
+  if (entry.kind === 'heal' || entry.kind === 'regen') return `+${Math.abs(entry.damage)}`;
+  // У баффов/пропусков нет урона — «—» вместо «-0»
+  if (entry.kind === 'skip' || entry.kind === 'buff') return '—';
+  if (entry.kind === 'reflect') return `↺ -${entry.damage}`;
   const prefix = entry.kind === 'crit' ? '💥 ' : entry.isCounter ? '🪨 ' : '';
   return `${prefix}-${entry.damage}`;
 }

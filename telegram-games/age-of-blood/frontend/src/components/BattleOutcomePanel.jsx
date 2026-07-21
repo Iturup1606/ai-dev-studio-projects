@@ -21,10 +21,13 @@ import './BattleOutcomePanel.css';
 
 function classifyHitColor(entry) {
   if (entry.isCounter && entry.kind !== 'dodge' && entry.kind !== 'heal') return '#ff9d3d';
+  if (entry.isUltimate) return '#ff3355';
   switch (entry.kind) {
     case 'dodge': return '#9aa3ad';
     case 'crit': return '#ff6b1a';
-    case 'heal': return '#6fcf97';
+    case 'heal': case 'regen': return '#6fcf97';
+    case 'dot': return entry.dotType === 'poison' ? '#6fcf97' : '#ff7a2a';
+    case 'reflect': return '#c0c8d0';
     case 'aoe': return '#7b7bff';
     case 'ultimate': return '#ff3355';
     case 'power': return '#e0b040';

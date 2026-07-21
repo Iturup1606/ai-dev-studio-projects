@@ -1,3 +1,4 @@
+const { ECON_SCALE } = require('./economy');
 /**
  * Alliance system — extends legacy guild objects in-place.
  */
@@ -346,7 +347,7 @@ function spawnAllianceChest(guild, reason, rewards) {
   const chest = {
     id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     reason,
-    rewards: rewards || { gold: 500, wood: 200, stone: 200 },
+    rewards: rewards || { gold: 500 * ECON_SCALE, wood: 200 * ECON_SCALE, stone: 200 * ECON_SCALE },
     createdAt: Date.now(),
     expiresAt: Date.now() + ALLIANCE_CHEST_TTL_MS,
     claimedBy: [],

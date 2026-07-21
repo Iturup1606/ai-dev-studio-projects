@@ -31,6 +31,12 @@ const HERO_BALANCE_MODS = {
   candle_acolyte: { healMult: 0.88 },
   blood_candle_sister: { healMult: 0.9 },
   bloodline_militia_spearman: { healMult: 0.93 },
+
+  // Статические выбросы урона vs peers редкости (аудит 20.07): eff-атака выше
+  // своей ступени на 20–29% — прижимаем к кривой, не трогая базовые статы.
+  grave_mist_adept: { damageMult: 0.78 },   // uncommon, бил как rare-маг (+29%)
+  ashchain_pyromancer: { damageMult: 0.79 }, // рекорд эпиков (+27%)
+  velvet_blood_oracle: { damageMult: 0.84 }, // +20% к peers
 };
 
 function getHeroBalanceMods(templateId) {

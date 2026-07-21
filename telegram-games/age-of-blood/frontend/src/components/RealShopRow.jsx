@@ -3,7 +3,7 @@ import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
 import { UI_ICON_PATHS } from '../app/gameUiShared';
 import { fmt } from '../utils/gameFormat';
-import { shopItemImage, cosmeticImage } from '../utils/imageAssets';
+import { shopItemImage, cosmeticImage, materialAsset } from '../utils/imageAssets';
 import RealShopRewardPopover from './RealShopRewardPopover';
 import { productName } from '../utils/shopText';
 import { useI18n } from '../i18n';
@@ -39,6 +39,17 @@ function buildContentItems(reward, t) {
       items.push({ key: k, icon: <ResourceIcon type={k} size="sm" />, qty: fmt(reward[k]) });
     }
   });
+  if (reward.heroDust) {
+    items.push({ key: 'dust', icon: <ResourceIcon type="heroDust" size="sm" />, qty: fmt(reward.heroDust) });
+  }
+  if (reward.bloodRubies) {
+    items.push({ key: 'rubies', icon: <ResourceIcon type="bloodRubies" size="sm" />, qty: fmt(reward.bloodRubies) });
+  }
+  if (reward.materials) {
+    Object.entries(reward.materials).forEach(([id, n]) => {
+      items.push({ key: id, icon: <img className="shop-row__mat-img" src={materialAsset(id)} alt="" />, qty: n });
+    });
+  }
   if (reward.chests) {
     Object.entries(reward.chests).forEach(([id, n]) => {
       items.push({ key: id, icon: <span className="shop-row__chest-emoji">🎁</span>, qty: n });

@@ -260,6 +260,26 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     }
   }
 
+  // Материалы кузницы живут в user.materials, а не в ресурсном леджере.
+  if (reward.materials && typeof reward.materials === 'object') {
+    const { ensureUserMaterials, addMaterial } = require('./materials');
+    ensureUserMaterials(user);
+    granted.materials = {};
+    for (const [mid, qty] of Object.entries(reward.materials)) {
+      const n = Math.max(0, Math.floor(Number(qty) || 0));
+      if (n <= 0) continue;
+      addMaterial(user, mid, n);
+      granted.materials[mid] = n;
+    }
+  }
+
+  // Рубины живут отдельно от ресурсного леджера и имеют дневной потолок
+  // заработка — покупка его не касается.
+  if (reward.bloodRubies) {
+    const { addBloodRubies } = require('./account-talents');
+    granted.bloodRubies = addBloodRubies(user, reward.bloodRubies, 'shop_purchase');
+  }
+
   if (reward.vipCredit) {
     user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + reward.vipCredit;
     granted.vipCredit = reward.vipCredit;

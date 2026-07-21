@@ -15,7 +15,7 @@ const { computeFinalPriceUsd } = require('./shop-pricing');
  * so an order created under an older catalog is always fulfilled with the reward
  * it was sold with — new values are never applied retroactively.
  */
-const CATALOG_VERSION = '2026-07-15-commercial-v2';
+const CATALOG_VERSION = '2026-07-20-battle-pass-v4';
 
 /**
  * Season points granted per "bonus pass level" — the season has no level mechanic,
@@ -103,11 +103,19 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Standard Battle Pass',
     category: 'season_pass',
     priceUsd: 10,
-    reward: { battlePassPremium: true },
+    // Раньше пропуск не выдавал НИЧЕГО сразу: премиальная линейка арены
+    // открывается по мере набора очков, так что покупка за $10 первые дни
+    // выглядела как оплата пустоты. Стартовые уровни сразу закрывают первый
+    // тир, сундуки дают ощутимую награду в день покупки.
+    reward: {
+      battlePassPremium: true,
+      battlePassBonusLevels: 4,
+      chests: { boss_rare_chest: 2 },
+    },
     oneTime: true,
     tag: 'popular',
-    desc: 'Открывает премиальную линейку наград текущего сезона.',
-    descEn: 'Unlocks the premium reward track for the current season.',
+    desc: 'Премиальная линейка наград сезона, 4 стартовых уровня и 2 редких сундука.',
+    descEn: 'Premium season reward track, 4 head-start levels and 2 rare chests.',
   },
   battle_pass_premium: {
     // productId kept for compatibility. This is now the ELITE tier: it used to be
@@ -125,8 +133,11 @@ const REAL_SHOP_CATALOG = {
     reward: {
       battlePassPremium: true,
       battlePassElite: true,
-      battlePassBonusLevels: 10,
+      battlePassBonusLevels: 12,
       crystals: 500,
+      // Пыль — самый дефицитный ресурс возвышения, и элитная линейка арены
+      // и так на неё опирается: держим тему у самого пропуска.
+      heroDust: 500,
       chests: { boss_epic_chest: 1 },
       // TODO(art): needs its own /images/ui/cosmetics/season-elite-frame.webp and a
       // visual-catalog entry. The cosmetic IS granted and owned; it just renders
@@ -136,8 +147,8 @@ const REAL_SHOP_CATALOG = {
     },
     oneTime: true,
     tag: 'best',
-    desc: 'Премиальная линейка наград, 10 уровней, 500 алмазов, эпический сундук и эксклюзивная рамка.',
-    descEn: 'Premium rewards, 10 bonus levels, 500 diamonds, an epic chest and an exclusive frame.',
+    desc: 'Премиальная и элитная линейки, 12 уровней, 500 алмазов, 500 пыли, эпический сундук и эксклюзивная рамка.',
+    descEn: 'Premium + elite tracks, 12 bonus levels, 500 diamonds, 500 hero dust, an epic chest and an exclusive frame.',
   },
   season_pass_elite: {
     // RETIRED: $30 for premium+elite+500💎 is strictly worse than the $18 elite
@@ -178,6 +189,30 @@ const REAL_SHOP_CATALOG = {
     priceUsd: 9,
     reward: { chests: { boss_rare_chest: 3 } },
     desc: '3–5 материалов в каждом, хороший шанс редких',
+  },
+  // Пыль героев, рубины и эпические материалы иначе не купить ничем: рубины
+  // качают вечные таланты, эпические материалы нужны для лучших рецептов, а
+  // пыль — на возвышение звёзд. Цены держим выше, чем «намолотить» самому.
+  blood_rubies_pack: {
+    productId: 'blood_rubies_pack',
+    name: 'Кровавые рубины',
+    category: 'resources',
+    priceUsd: 9,
+    reward: { bloodRubies: 1200 },
+    desc: '1200 кровавых рубинов на вечные таланты — четыре дня дневного потолка',
+  },
+  craft_master_pack: {
+    productId: 'craft_master_pack',
+    name: 'Набор мастера',
+    category: 'resources',
+    priceUsd: 12,
+    reward: {
+      heroDust: 800,
+      materials: {
+        boss_heart: 1, ancient_seal: 1, dragon_shard: 1, dark_relic: 1,
+      },
+    },
+    desc: '800 пыли героев и по одному эпическому материалу кузницы',
   },
   resources_starter: {
     productId: 'resources_starter',

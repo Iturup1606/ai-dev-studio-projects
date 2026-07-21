@@ -6,7 +6,10 @@ const { skillUpgradeCost, skillUpgradeCostOptions } = require('./economy');
 
 const SUMMON_COST_SINGLE = 100;
 
-const ESTIMATED_DAILY_CRYSTALS_WHEEL = 3;
+// Колесо выключено, пока не задан WHEEL_ENABLED=1 — раньше модель F2P всё
+// равно закладывала его доход и завышала дневной бюджет алмазов.
+const WHEEL_ENABLED = process.env.WHEEL_ENABLED === '1';
+const ESTIMATED_DAILY_CRYSTALS_WHEEL = WHEEL_ENABLED ? 3 : 0;
 const ESTIMATED_DAILY_CRYSTALS_PVE = 25;
 
 function dailyQuestCrystalTotal() {

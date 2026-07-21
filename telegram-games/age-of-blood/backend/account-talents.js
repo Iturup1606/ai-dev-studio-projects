@@ -14,7 +14,10 @@ const TALENT_IDS = [
   'luck',
 ];
 
-const TALENT_MAX_LEVEL = 50;
+// Было 50: одна ветка до максимума = 240 000 рубинов, все восемь = 17,5 лет при
+// дневном потолке 300. Потолок 25 делает ветку реальной долгой целью (~45 дней
+// на ветку), не ломая уже прокачанных — выше 25 никто дойти не мог.
+const TALENT_MAX_LEVEL = 25;
 const COST_BASE = 100;
 /** Softer mid/late curve than 1.15 — talent 20/30 reachable in months, not years. */
 const COST_GROWTH_BETA = 1.12;
@@ -242,7 +245,7 @@ function scaleRewardsByAccountTalents(rewards, expertise) {
 // Дневной потолок ЗАработанных кровавых рубинов — против farm-to-win (рубины качают
 // постоянные аккаунт-таланты +ATK/+HP/-урон). Платные/админ-источники не капятся.
 const BLOOD_RUBY_DAILY_CAP = 300;
-const RUBY_UNCAPPED_SOURCES = new Set(['season_pass', 'debug']);
+const RUBY_UNCAPPED_SOURCES = new Set(['season_pass', 'debug', 'shop_purchase']);
 function isUncappedRubySource(source) {
   const s = String(source || '');
   return s.startsWith('admin_grant') || RUBY_UNCAPPED_SOURCES.has(s);

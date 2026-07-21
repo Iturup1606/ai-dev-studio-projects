@@ -34,25 +34,33 @@ const priceOf = (id) => computeFinalPriceUsd(getRealShopProduct(id)).finalPriceU
 const rewardOf = (id) => getRealShopProduct(id).reward;
 
 describe('commercial balance — battle pass ladder', () => {
-  it('standard pass is $10 and grants only the premium track', () => {
+  it('standard pass is $10 and grants premium track + 4 levels + 2 rare chests', () => {
     const p = getRealShopProduct('season_pass_standard');
     assert.equal(priceOf('season_pass_standard'), 10);
     assert.equal(p.oneTime, true);
-    assert.deepEqual(p.reward, { battlePassPremium: true });
+    // Ожидания синхронизированы с catalog 2026-07-20-battle-pass-v4:
+    // стандарт теперь даёт ещё 4 бонус-уровня и 2 редких сундука
+    assert.deepEqual(p.reward, {
+      battlePassPremium: true,
+      battlePassBonusLevels: 4,
+      chests: { boss_rare_chest: 2 },
+    });
     assert.equal(p.reward.crystals, undefined, 'no diamonds');
     assert.equal(p.reward.battlePassElite, undefined, 'no elite');
     assert.equal(p.name, 'Стандартный боевой пропуск');
     assert.equal(p.nameEn, 'Standard Battle Pass');
   });
 
-  it('elite pass is $18 with elite + 10 levels + 500💎 + epic chest + frame', () => {
+  it('elite pass is $18 with elite + 12 levels + 500💎 + 500 dust + epic chest + frame', () => {
     const p = getRealShopProduct('battle_pass_premium');
     assert.equal(priceOf('battle_pass_premium'), 18);
     assert.equal(p.oneTime, true);
     assert.equal(p.reward.battlePassPremium, true);
     assert.equal(p.reward.battlePassElite, true);
-    assert.equal(p.reward.battlePassBonusLevels, 10);
+    // Catalog 2026-07-20-battle-pass-v4: 12 бонус-уровней и 500 пыли героев
+    assert.equal(p.reward.battlePassBonusLevels, 12);
     assert.equal(p.reward.crystals, 500);
+    assert.equal(p.reward.heroDust, 500);
     assert.deepEqual(p.reward.chests, { boss_epic_chest: 1 });
     assert.equal(p.reward.cosmeticId, 'season_elite_frame');
     assert.equal(p.upgradePriceUsd, 8);
@@ -119,21 +127,23 @@ describe('commercial balance — battle pass ladder', () => {
     assert.equal(r1.ok, true);
     assert.equal(user.crystals, 500);
     assert.equal(user.battlePass[sid].elite, true);
-    assert.equal(user.seasonPoints, 500);
+    // 12 уровней × 50 очков = 600 (catalog 2026-07-20-battle-pass-v4)
+    assert.equal(user.seasonPoints, 600);
+    assert.equal(user.heroDust, 500);
     assert.ok(user.purchasedCosmetics.includes('season_elite_frame'));
 
     // Re-running the same order must not grant a second time.
     const r2 = fulfillRealShopOrder(user, o, elite, makeAc(), 'req', {});
     assert.equal(r2.alreadyGranted, true);
     assert.equal(user.crystals, 500, 'diamonds not doubled');
-    assert.equal(user.seasonPoints, 500, 'levels not doubled');
+    assert.equal(user.seasonPoints, 600, 'levels not doubled');
   });
 
-  it('the 10 bonus levels grant exactly 500 season points (real, visible effect)', () => {
+  it('the 12 bonus levels grant exactly 600 season points (real, visible effect)', () => {
     assert.equal(SEASON_POINTS_PER_BONUS_LEVEL, 50);
     const user = {};
     fulfillRealShopOrder(user, order('battle_pass_premium'), getRealShopProduct('battle_pass_premium'), makeAc(), 'r', {});
-    assert.equal(user.seasonPoints, 500, '10 levels × 50 = 500 season points');
+    assert.equal(user.seasonPoints, 600, '12 levels × 50 = 600 season points');
   });
 });
 
@@ -236,16 +246,17 @@ describe('commercial balance — order snapshots and currency parity', () => {
   });
 });
 
-describe('commercial balance — summon card always costs 50 000 gold', () => {
+describe('commercial balance — summon card has a fixed gold price, never discounted', () => {
   const {
     applyPriceDiscount, getDailyDeals, NEVER_DISCOUNTED_PACKS,
   } = require('../economy-features');
 
-  it('the in-game gold price of a summon card is 50 000 (single source: backend)', () => {
+  it('the in-game gold price of a summon card is 200 000 (single source: backend)', () => {
     const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
-    const m = src.match(/hero_shards:\s*\{\s*price:\s*\{\s*gold:\s*(\d+)\s*\}[^}]*give:\s*\{\s*summonCards:\s*(\d+)/);
+    // Текущий дизайн (server.js): gold: 20000 * ECON_SCALE = 200 000 за 1 карту
+    const m = src.match(/hero_shards:\s*\{\s*price:\s*\{\s*gold:\s*(\d+)\s*\*\s*ECON_SCALE\s*\}[^}]*give:\s*\{\s*summonCards:\s*(\d+)/);
     assert.ok(m, 'hero_shards pack must exist');
-    assert.equal(Number(m[1]), 50000, 'must stay 50 000 — not lowered to 20 000/4 000');
+    assert.equal(Number(m[1]), 20000, 'base price must stay 20 000 × ECON_SCALE = 200 000 gold');
     assert.equal(Number(m[2]), 1, 'gives exactly 1 summon card');
   });
 
@@ -260,12 +271,12 @@ describe('commercial balance — summon card always costs 50 000 gold', () => {
   });
 
   it('even a re-added deal cannot discount the card pack', () => {
-    const price = { gold: 50000 };
+    const price = { gold: 200000 };
     // Other packs still discount normally.
     assert.deepEqual(applyPriceDiscount({ gold: 400 }, 0.2, 'iron_pack'), { gold: 320 });
     // The card pack is returned at full price regardless of the discount.
-    assert.deepEqual(applyPriceDiscount(price, 0.2, 'hero_shards'), { gold: 50000 });
-    assert.deepEqual(applyPriceDiscount(price, 0.9, 'hero_shards'), { gold: 50000 });
+    assert.deepEqual(applyPriceDiscount(price, 0.2, 'hero_shards'), { gold: 200000 });
+    assert.deepEqual(applyPriceDiscount(price, 0.9, 'hero_shards'), { gold: 200000 });
   });
 
   it('other daily deals still work', () => {

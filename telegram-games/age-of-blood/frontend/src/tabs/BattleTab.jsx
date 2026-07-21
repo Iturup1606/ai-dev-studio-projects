@@ -15,10 +15,10 @@ import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
+import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
   pveFightDisabledReason,
   wavesDisabledReason,
-  pvpFightDisabledReason,
   towerFightDisabledReason,
 } from '../components/DisabledCtaHint';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
@@ -374,9 +374,6 @@ export default function BattleTab({
   const [pvePreview, setPvePreview] = useState(null);
   const [pvePreviewError, setPvePreviewError] = useState('');
   const [pvePreviewRetry, setPvePreviewRetry] = useState(0);
-  const [pvpPreview, setPvpPreview] = useState(null);
-  const [pvpPreviewError, setPvpPreviewError] = useState('');
-  const [pvpPreviewRetry, setPvpPreviewRetry] = useState(0);
   const passedFloor = pveTier || 0;
   const maxUnlocked = passedFloor + 1;
   const [selectedFloor, setSelectedFloor] = useState(null);
@@ -406,20 +403,6 @@ export default function BattleTab({
     return () => { ignore = true; };
   }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry, t]);
 
-  useEffect(() => {
-    if (!userId || battleResult || wavesResult || battleMode !== 'pvp') return;
-    let ignore = false;
-    setPvpPreview(null);
-    setPvpPreviewError('');
-    api(`/api/battle/pvp-preview/${userId}`)
-      .then((preview) => { if (!ignore) setPvpPreview(preview); })
-      .catch((error) => {
-        if (ignore) return;
-        setPvpPreview(null);
-        setPvpPreviewError(error?.message || t('battle.err.opponentLoad'));
-      });
-    return () => { ignore = true; };
-  }, [userId, battleResult, wavesResult, battleMode, pvpPreviewRetry, t]);
 
   const handleBackToArena = useCallback(() => {
     onResetResult();
@@ -445,15 +428,6 @@ export default function BattleTab({
     })
     : null;
   const wavesHint = selected.length === 0 ? wavesDisabledReason({ selectedCount: 0, t }) : null;
-  const pvpFightDisabled = selected.length === 0 || arenaEnergy === 0 || !pvpPreview?.pvpSessionId;
-  const pvpFightHint = pvpFightDisabled
-    ? pvpFightDisabledReason({
-      selectedCount: selected.length,
-      arenaEnergy,
-      pvpSessionId: pvpPreview?.pvpSessionId,
-      t,
-    })
-    : null;
 
   if (battleMode === 'world') {
     return (
@@ -617,32 +591,16 @@ export default function BattleTab({
             <>
               <PvpSeasonPanel season={season} userId={userId} fmt={fmt} onUserUpdate={onUserUpdate} compact />
 
-              {pvpPreview && (
-                <div className="pvp-opponent-card">
-                  <div className="pvp-opponent-card__head">
-                    <span className="pvp-opponent-card__badge">{t('battle.pvp.opponent')}</span>
-                    <h3 className="pvp-opponent-card__name">{pvpPreview.opponentName}</h3>
-                  </div>
-                  <div className="pvp-opponent-card__power">
-                    <span>⚡</span>
-                    <b>{fmt(pvpPreview.power || 0)}</b>
-                    <small>{t('battle.pvp.power')}</small>
-                  </div>
-                  <div className="pvp-opponent-card__roster">
-                    {(pvpPreview.heroes || []).map((h, i) => (
-                      <div key={i} className="pvp-opponent-card__hero">
-                        {h.templateId ? (
-                          <img src={heroThumbSrc(h.templateId)} alt="" onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
-                        ) : (
-                          <span className="pvp-opponent-card__hero-ph">⚔️</span>
-                        )}
-                        <span className="pvp-opponent-card__hero-name">{h.name}</span>
-                        <span className="pvp-opponent-card__hero-lvl">{t('common.lvlShort', { n: h.level || '?' })}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <PvpOpponentList
+                userId={userId}
+                fmt={fmt}
+                onPvp={onPvp}
+                fightBusy={fightBusy}
+                arenaEnergy={arenaEnergy}
+                arenaEnergyMax={arenaEnergyMax}
+                squadReady={selected.length > 0}
+              />
+
               {arenaEnergy !== undefined && (
                 <div className="arena-energy-row">
                   <span className="arena-energy-label">{t('battle.pvp.energy', { n: arenaEnergy, max: arenaEnergyMax })}</span>
@@ -652,30 +610,6 @@ export default function BattleTab({
                   )}
                 </div>
               )}
-              <div className="summon-buttons">
-                <GameButton
-                  type="button"
-                  className="btn btn-red"
-                  disabled={pvpFightDisabled}
-                  loading={fightBusy}
-                  debounceMs={800}
-                  onClick={() => onPvp(pvpPreview.pvpSessionId)}
-                >
-                  {t('battle.pvp.cta')} {arenaEnergy===0 ? t('battle.pvp.noEnergySuffix') : ''}
-                </GameButton>
-                <DisabledCtaHint reason={pvpPreviewError || pvpFightHint} />
-                {pvpPreviewError && (
-                  <GameButton
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ marginTop: 8 }}
-                    disabled={fightBusy}
-                    onClick={() => setPvpPreviewRetry((value) => value + 1)}
-                  >
-                    {t('battle.retryLoad')}
-                  </GameButton>
-                )}
-              </div>
             </>
           )}
         </>

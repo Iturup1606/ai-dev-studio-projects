@@ -64,7 +64,9 @@ const PRODUCTION_BUILDING_UPGRADE_BASE = 500 * ECON_SCALE;
 // Не менять без данных.
 const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.65;
 const LAB_UPGRADE_BASE = 250;
-const LAB_UPGRADE_GROWTH = 1.6;
+// Было 1.6: лаборатория качается за алмазы, 11-й уровень стоил 27 500 —
+// 275 дней дохода F2P за одно здание. 1.35 оставляет её дорогой, но реальной.
+const LAB_UPGRADE_GROWTH = 1.35;
 
 const BUILDINGS_META = {
   kazarma:         { resource: 'gold' },
@@ -218,7 +220,12 @@ function territoryExpandCost(currentSlots) {
 const BACKPACK_EXPAND_BASE = 500;
 const BACKPACK_EXPAND_GROWTH = 2;
 
+// Потолок расширений: без него цена удваивалась бесконечно (7-я покупка —
+// 32 000 алмазов). 100 слотов — практический максимум для инвентаря.
+const BACKPACK_MAX_SLOTS = 100;
+
 function backpackExpandCost(currentSlots) {
+  if (currentSlots >= BACKPACK_MAX_SLOTS) return null;
   const purchases = Math.max(0, Math.round((currentSlots - 40) / 10));
   return roundNice(BACKPACK_EXPAND_BASE * Math.pow(BACKPACK_EXPAND_GROWTH, purchases), 50);
 }
@@ -385,6 +392,7 @@ module.exports = {
   amuletUpgradeCost,
   territoryExpandCost,
   backpackExpandCost,
+  BACKPACK_MAX_SLOTS,
   starUpCost,
   speedupCost,
   EXPEDITION_BASE,

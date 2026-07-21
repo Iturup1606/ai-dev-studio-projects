@@ -11,7 +11,7 @@ const {
 const { spendResource } = require('../resources');
 const { recordEconomyDelta, publicEconomyTelemetry } = require('../economy-telemetry');
 const { applyPvpSeasonOutcome } = require('../pvp-season');
-const { SEASON_PASS_DAYS, CLAIM_ALL_COST } = require('../season-pass');
+const { SEASON_PASS_DAYS, CLAIM_ALL_COST, DIAMOND_PASS_PRICE } = require('../season-pass');
 const { attackSeasonFinale, publicSeasonFinale } = require('../season-finale');
 const { startReturningCampaign, returningQuestProgress, publicReturningCampaign, claimReturningQuest } = require('../returning-quests');
 const { simulateFirstSession } = require('../first-session-simulator');
@@ -87,8 +87,25 @@ describe('unified 30-day game season', () => {
 
   it('keeps Diamond Pass crystal refund below the 600 cap', () => {
     const total = SEASON_PASS_DAYS.reduce((sum, day) => sum + (day.diamond.crystals || 0), 0);
-    assert.equal(total, 400);
+    assert.equal(total, 550);
     assert.ok(total <= 600);
+    assert.ok(total / DIAMOND_PASS_PRICE <= 0.25, 'пропуск не должен печатать алмазы');
+  });
+
+  it('платные дорожки не проигрывают более дешёвым ни по одной валюте', () => {
+    const totals = (track) => SEASON_PASS_DAYS.reduce((acc, day) => {
+      for (const [key, value] of Object.entries(day[track] || {})) {
+        if (typeof value === 'number') acc[key] = (acc[key] || 0) + value;
+      }
+      return acc;
+    }, {});
+    const free = totals('free');
+    const gold = totals('gold');
+    const diamond = totals('diamond');
+    for (const key of new Set([...Object.keys(free), ...Object.keys(gold), ...Object.keys(diamond)])) {
+      assert.ok((gold[key] || 0) >= (free[key] || 0), `gold проигрывает free по ${key}`);
+      assert.ok((diamond[key] || 0) >= (gold[key] || 0), `diamond проигрывает gold по ${key}`);
+    }
   });
 
   it('makes bulk claiming free and keeps the final reward after reset', () => {
@@ -143,4 +160,83 @@ describe('unified 30-day game season', () => {
     assert.equal(report.passed, true, JSON.stringify(report.gates));
     assert.ok(report.summary.medianFirstBattleMinute <= 10);
   });
+});
+
+describe('сезонный ролловер: прогресс не стирается, обновляются только пассы', () => {
+  it('сезонный ролловер сохраняет прогресс игрока', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    id: 'u1',
+    gameSeasonId: 'gs0',
+    resources: { gold: 500000, crystals: 900, summonCards: 12 },
+    buildings: { kazarma: { level: 14 } },
+    castleLevel: 9,
+    research: { excavation: 3 },
+    materials: { iron_ingot: 240 },
+    equipmentInventory: ['sword_epic'],
+    heroDust: 5000,
+    lordLevel: 22,
+    towerFloor: 40,
+    heroes: [{ uid: 'h1', level: 60, stars: 4, skills: [{ id: 's', level: 5 }] }],
+  };
+  rolloverUserSeason(user, Date.now());
+
+  assert.equal(user.resources.gold, 500000, 'ресурсы остаются');
+  assert.equal(user.buildings.kazarma.level, 14, 'здания остаются');
+  assert.equal(user.castleLevel, 9);
+  assert.equal(user.research.excavation, 3, 'исследования остаются');
+  assert.equal(user.materials.iron_ingot, 240, 'материалы остаются');
+  assert.deepEqual(user.equipmentInventory, ['sword_epic'], 'экипировка остаётся');
+  assert.equal(user.heroDust, 5000);
+  assert.equal(user.lordLevel, 22, 'уровень лорда остаётся');
+  assert.equal(user.towerFloor, 40);
+  assert.equal(user.heroes[0].level, 60, 'уровни героев остаются');
+  assert.equal(user.heroes[0].skills[0].level, 5, 'навыки остаются');
+});
+
+  it('сезонный ролловер обнуляет пассы и зачёт арены', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    seasonPass: { tier: 'elite' },
+    seasonRewardsClaimed: [1, 2, 3],
+    seasonPremiumRewardsClaimed: [1],
+    seasonEliteRewardsClaimed: [1],
+    seasonPoints: 2400,
+    seasonPvpWins: 40,
+    seasonPvpLosses: 9,
+    arenaRating: 1600,
+  };
+  const result = rolloverUserSeason(user, Date.now());
+
+  assert.equal(result.rollover, true);
+  assert.equal(user.seasonPass, null, 'пропуск сгорает');
+  assert.deepEqual(user.seasonRewardsClaimed, []);
+  assert.deepEqual(user.seasonPremiumRewardsClaimed, []);
+  assert.deepEqual(user.seasonEliteRewardsClaimed, []);
+  assert.equal(user.seasonPoints, 0);
+  assert.equal(user.seasonPvpWins, 0);
+  assert.equal(user.seasonPvpLosses, 0);
+  // мягкий сброс: 1600 → 1000 + 600*0.5 = 1300
+  assert.equal(user.arenaRating, 1300);
+});
+
+  it('ensureUserGameSeason при новом сезоне делает мягкий переход, а не вайп', () => {
+  const { ensureUserGameSeason, currentGameSeason } = require('../game-season');
+  const now = Date.now();
+  const user = {
+    gameSeasonId: 'gs-старый',
+    resources: { gold: 777 },
+    lordLevel: 15,
+    heroes: [{ uid: 'h', level: 33, skills: [] }],
+  };
+  const result = ensureUserGameSeason(user, now);
+
+  assert.equal(result.reset, true);
+  assert.equal(result.rollover, true);
+  assert.equal(user.gameSeasonId, currentGameSeason(now).seasonId);
+  assert.equal(user.resources.gold, 777, 'вайпа быть не должно');
+  assert.equal(user.lordLevel, 15);
+  assert.equal(user.heroes[0].level, 33);
+});
 });

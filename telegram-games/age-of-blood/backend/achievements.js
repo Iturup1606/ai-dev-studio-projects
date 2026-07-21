@@ -1,3 +1,4 @@
+const { ECON_SCALE } = require('./economy');
 /**
  * Achievements / medals. Progress is DERIVED from existing player stats (wins,
  * heroes, lord level, floors, tower, referrals) — no extra per-action tracking.
@@ -7,27 +8,27 @@
 
 const ACHIEVEMENTS = [
   { id: 'battles_won', cat: 'battle', icon: '⚔️', stat: (u) => u.wins || 0, tiers: [
-    { target: 10, reward: { gold: 5000 } },
+    { target: 10, reward: { gold: 5000 * ECON_SCALE } },
     { target: 50, reward: { crystals: 20 } },
     { target: 200, reward: { crystals: 50 } },
   ] },
   { id: 'heroes_collected', cat: 'collection', icon: '🦸', stat: (u) => (Array.isArray(u.heroes) ? u.heroes.length : 0), tiers: [
-    { target: 5, reward: { gold: 5000 } },
+    { target: 5, reward: { gold: 5000 * ECON_SCALE } },
     { target: 15, reward: { crystals: 20 } },
     { target: 30, reward: { crystals: 60 } },
   ] },
   { id: 'lord_level', cat: 'progress', icon: '👑', stat: (u) => u.lordLevel || 1, tiers: [
-    { target: 5, reward: { gold: 3000 } },
+    { target: 5, reward: { gold: 3000 * ECON_SCALE } },
     { target: 15, reward: { crystals: 15 } },
     { target: 30, reward: { crystals: 40 } },
   ] },
   { id: 'floors_cleared', cat: 'progress', icon: '🗺️', stat: (u) => u.pveTier || 0, tiers: [
-    { target: 5, reward: { gold: 4000 } },
+    { target: 5, reward: { gold: 4000 * ECON_SCALE } },
     { target: 20, reward: { crystals: 20 } },
     { target: 50, reward: { crystals: 50 } },
   ] },
   { id: 'tower_floor', cat: 'progress', icon: '🏯', stat: (u) => u.towerFloor || 0, tiers: [
-    { target: 5, reward: { gold: 4000 } },
+    { target: 5, reward: { gold: 4000 * ECON_SCALE } },
     { target: 15, reward: { crystals: 20 } },
     { target: 30, reward: { crystals: 50 } },
   ] },

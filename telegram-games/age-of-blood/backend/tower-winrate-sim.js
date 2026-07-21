@@ -126,7 +126,10 @@ function runTowerWinRateSim(opts = {}) {
       const enemies = floor % 10 === 0
         ? buildSuperMonsterTeam(floor, playerLevel)
         : buildSuperMonsterTeam(Math.ceil(floor / 10) * 10, playerLevel);
-      const result = simulateBattle(team, enemies);
+      // opts.seed делает монте-карло детерминированным (один seed на прогон) —
+      // иначе коридорные тесты флакают от дисперсии Math.random.
+      const battleOpts = opts.seed ? { seed: `${opts.seed}-f${floor}-r${i}` } : {};
+      const result = simulateBattle(team, enemies, null, battleOpts);
       const s = summarizeResult(result);
       roundSum += s.rounds;
       enemyHpPctSum += s.enemyHpPctLeft;

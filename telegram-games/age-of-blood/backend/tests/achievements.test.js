@@ -38,7 +38,8 @@ describe('achievements — one-time claim, no double reward', () => {
     const u = mkUser({ wins: 10 });
     const r = claimAchievement(u, 'battles_won');
     assert.equal(r.ok, true);
-    assert.deepEqual(r.reward, { gold: 5000 });
+    // Ожидания синхронизированы с текущим дизайном: 5000 × ECON_SCALE(10) = 50 000
+    assert.deepEqual(r.reward, { gold: 50000 });
     assert.equal(u.achievementsClaimed.battles_won, 0, 'tier index 0 recorded');
   });
 
@@ -52,7 +53,7 @@ describe('achievements — one-time claim, no double reward', () => {
 
   it('claiming after reaching a HIGHER tier grants only the new tiers', () => {
     const u = mkUser({ wins: 10 });
-    claimAchievement(u, 'battles_won'); // tier 0 (gold 5000)
+    claimAchievement(u, 'battles_won'); // tier 0 (gold 50000 с учётом ECON_SCALE)
     u.wins = 50; // now tier 1 reached (crystals 20)
     const r = claimAchievement(u, 'battles_won');
     assert.equal(r.ok, true);
@@ -64,8 +65,8 @@ describe('achievements — one-time claim, no double reward', () => {
     const u = mkUser({ wins: 200 }); // reaches tiers 0,1,2 at once
     const r = claimAchievement(u, 'battles_won');
     assert.equal(r.ok, true);
-    // tier0 gold 5000 + tier1 crystals 20 + tier2 crystals 50
-    assert.deepEqual(r.reward, { gold: 5000, crystals: 70 });
+    // tier0 gold 50000 (5000 × ECON_SCALE) + tier1 crystals 20 + tier2 crystals 50
+    assert.deepEqual(r.reward, { gold: 50000, crystals: 70 });
     assert.equal(u.achievementsClaimed.battles_won, 2, 'top tier recorded');
     assert.equal(claimAchievement(u, 'battles_won').ok, false, 'maxed → nothing more');
   });

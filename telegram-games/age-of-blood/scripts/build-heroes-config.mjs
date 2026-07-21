@@ -24,4 +24,16 @@ const ids = new Set(config.heroes.map((h) => h.heroId));
 if (ids.size !== config.heroes.length) {
   throw new Error('Duplicate heroId in heroes-config.json');
 }
+// combatRole — явная боевая роль (аудит ролей): атакерам запрещён tank,
+// универсалы без combatRole остаются stat-inferred (flexible DPS, дизайн).
+const VALID_COMBAT_ROLES = new Set(['tank', 'mage', 'archer', 'assassin', 'cavalry', 'support']);
+for (const h of config.heroes) {
+  if (h.combatRole === undefined) continue;
+  if (!VALID_COMBAT_ROLES.has(h.combatRole)) {
+    throw new Error(`Invalid combatRole "${h.combatRole}" for ${h.heroId}`);
+  }
+  if (h.class === 'атакер' && h.combatRole === 'tank') {
+    throw new Error(`attacker ${h.heroId} must not be a combat tank (cavalry/assassin only)`);
+  }
+}
 console.log(`[build-heroes-config] ${config.heroes.length} heroes validated in ${path.relative(ROOT, CONFIG_PATH)}`);

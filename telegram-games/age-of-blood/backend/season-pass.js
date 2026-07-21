@@ -17,7 +17,12 @@ const CLAIM_ALL_COST = 0;         // Получение уже заработа�
 /** Собирает таблицу 30 дней. Вехи по ТЗ: день 1 — герои, 10 — шмот, 20 — призывы, 30 — финал. */
 function buildSeasonPassDays() {
   const days = [];
-  const diamondCrystalByDay = { 5: 50, 12: 50, 18: 75, 25: 75, 28: 50 };
+  // Возврат алмазов держим ниже 25% от цены пасса — это защитный гейт в
+  // season-economy-simulator: пропуск не должен печатать премиум-валюту.
+  // Diamond: 550 из 2400 вместе с днём 20 (22,9%). Gold не возвращал НИЧЕГО — теперь
+  // 200 из 900 (22,2%), иначе покупка за алмазы не окупается ничем премиальным.
+  const diamondCrystalByDay = { 5: 75, 8: 75, 12: 75, 18: 75, 25: 75, 28: 75 };
+  const goldCrystalByDay = { 6: 40, 13: 40, 19: 40, 24: 40, 27: 40 };
 
   for (let d = 1; d <= SEASON_PASS_LENGTH; d += 1) {
     let free;
@@ -54,13 +59,23 @@ function buildSeasonPassDays() {
       else if (d % 3 === 1) free.stone = 1500 + d * 120;
       else free.heroDust = 8 + Math.floor(d / 3);
 
-      gold = { gold: g * 2, wood: 3000 + d * 200 };
+      // Аналогично gold: без камня платная дорожка проигрывала бесплатной,
+      // которая раздаёт камень каждый третий день.
+      gold = { gold: g * 2, wood: 3000 + d * 200, stone: 2000 + d * 150 };
+      if (goldCrystalByDay[d]) gold.crystals = goldCrystalByDay[d];
       if (d % 4 === 0) gold.summonCards = 2;
       else gold.heroDust = 12 + Math.floor(d / 2);
 
-      diamond = { gold: g * 3, stone: 3000 + d * 200 };
+      // Дорожка diamond раньше давала только камень, из-за чего покупатель
+      // самой дорогой дорожки оставался вообще без дерева, которое было у более
+      // дешёвой gold. Верхняя дорожка должна перекрывать нижнюю целиком.
+      diamond = { gold: g * 3, stone: 3000 + d * 200, wood: 3000 + d * 200 };
       if (diamondCrystalByDay[d]) diamond.crystals = diamondCrystalByDay[d];
       if (d % 6 === 0) diamond.summonCards = 3;
+      // Раньше пыль на дорожке diamond не начислялась вовсе: за 2400💎 игрок
+      // получал 80 пыли против 410 на дорожке за 900💎. Дорожка дороже —
+      // значит не должна проигрывать более дешёвой ни по одной валюте.
+      else diamond.heroDust = 18 + Math.floor(d / 2);
     }
 
     // Каждая пятая ступень подпитывает Древо мастерства.

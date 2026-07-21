@@ -1,0 +1,141 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { simulateBattle } = require('../combat-engine');
+const { resolveSkillBehavior } = require('../skill-behavior');
+const heroesConfig = require('../../shared/heroes-config.json');
+
+function mkFighter(name, extra = {}) {
+  return {
+    name, role: 'tank', level: 1,
+    stats: { str: 50, int: 50, sta: 50, agi: 50, acc: 50 },
+    maxHp: 1000, skills: [],
+    ...extra,
+  };
+}
+
+describe('weekly boss modifiers', () => {
+  it('onHitStatus applies status from boss hits', () => {
+    const boss = [mkFighter('Boss', {
+      weeklyModifier: { id: 'poison_miasma', onHitStatus: 'poison', duration: 2 },
+      stats: { str: 500, int: 50, sta: 50, agi: 50, acc: 500 },
+    })];
+    const hero = [mkFighter('Hero', { stats: { str: 50, int: 50, sta: 50, agi: 1, acc: 50 } })];
+    const result = simulateBattle(boss, hero, null, { seed: 'weekly-onhit', maxRounds: 2 });
+    const hit = result.log.find((e) => e.attacker === 'Boss' && e.kind !== 'dodge' && e.damage > 0);
+    assert.ok(hit, 'expected a landed boss hit');
+    assert.equal(hit.statusApply, 'poison', 'boss hit should log poison application');
+    const dotTick = result.log.find((e) => e.kind === 'dot' && e.target === 'Hero');
+    assert.ok(dotTick, 'expected poison dot tick on hero');
+  });
+
+  it('damageTakenMult increases damage against the boss', () => {
+    const attacker = [mkFighter('Hero', { stats: { str: 500, int: 50, sta: 50, agi: 50, acc: 500 } })];
+    const bossPlain = [mkFighter('Boss', { maxHp: 100000 })];
+    const bossArmored = [mkFighter('Boss', {
+      maxHp: 100000,
+      weeklyModifier: { id: 'armor_break', damageTakenMult: 1.5 },
+    })];
+    const base = simulateBattle(attacker, bossPlain, null, { seed: 'weekly-dt', maxRounds: 1 });
+    const modded = simulateBattle(attacker, bossArmored, null, { seed: 'weekly-dt', maxRounds: 1 });
+    const baseHit = base.log.find((e) => e.attacker === 'Hero' && e.damage > 0);
+    const modHit = modded.log.find((e) => e.attacker === 'Hero' && e.damage > 0);
+    assert.ok(baseHit && modHit, 'expected landed hits in both runs');
+    assert.ok(modHit.damage > baseHit.damage,
+      `expected damageTakenMult to increase damage (${modHit.damage} vs ${baseHit.damage})`);
+  });
+});
+
+describe('thorns respects death prevention', () => {
+  it('cheatDeath attacker survives lethal reflect at 1 HP with a log entry', () => {
+    const attacker = [mkFighter('Attacker', {
+      maxHp: 100, cheatDeath: true,
+      stats: { str: 500, int: 50, sta: 50, agi: 50, acc: 500 },
+    })];
+    const defender = [mkFighter('ThornsTank', { maxHp: 100000, thornsPct: 0.35 })];
+    const result = simulateBattle(attacker, defender, null, { seed: 'thorns-cheat', maxRounds: 1 });
+    const reflect = result.log.find((e) => e.kind === 'reflect');
+    assert.ok(reflect, 'expected a reflect entry');
+    assert.equal(reflect.targetHpLeft, 1, `expected cheatDeath to leave 1 HP, got ${reflect.targetHpLeft}`);
+    const save = result.log.find((e) => e.actionType === 'cheat_death');
+    assert.ok(save, 'expected a visible Cheat Death log entry');
+  });
+});
+
+describe('cheatDeath visibility in log', () => {
+  it('direct-hit save writes a Cheat Death entry with combatant ids', () => {
+    const hero = [mkFighter('Survivor', { maxHp: 100, hp: 10, cheatDeath: true })];
+    const enemy = [mkFighter('Enemy', {
+      role: 'mage',
+      stats: { str: 50, int: 900, sta: 50, agi: 50, acc: 500 },
+      maxHp: 100000,
+    })];
+    const result = simulateBattle(hero, enemy, null, { seed: 'cheat-log', maxRounds: 1, useCurrentHp: true });
+    const save = result.log.find((e) => e.actionType === 'cheat_death');
+    assert.ok(save, 'expected a Cheat Death log entry');
+    assert.ok(save.attackerId && save.targetId && save.targetSide, 'entry should carry combatant ids/side');
+    assert.equal(save.targetHpLeft, 1);
+  });
+
+  it('Void Clock save entry carries combatant ids', () => {
+    const team = [
+      mkFighter('Ally', { maxHp: 100, hp: 10 }),
+      mkFighter('Chronarch', { role: 'mage', mythicTraitKey: 'void_clock', maxHp: 100000 }),
+    ];
+    const enemy = [mkFighter('Enemy', {
+      role: 'mage',
+      stats: { str: 50, int: 900, sta: 50, agi: 50, acc: 500 },
+      maxHp: 100000,
+    })];
+    const result = simulateBattle(team, enemy, null, { seed: 'void-clock-log', maxRounds: 1, useCurrentHp: true });
+    const save = result.log.find((e) => e.skillName === 'Void Clock' && e.kind === 'buff');
+    assert.ok(save, 'expected a Void Clock log entry');
+    assert.ok(save.attackerId && save.targetId && save.targetSide, 'entry should carry combatant ids/side');
+  });
+});
+
+describe('skill behavior fixes', () => {
+  it('Infernal Pact gives ATK up and self DEF down (curse), not DEF up', () => {
+    const hero = heroesConfig.heroes.find((h) => h.heroId === 'ashchain_pyromancer');
+    const skill = hero.skills.find((s) => s.name === 'Infernal Pact');
+    const behavior = resolveSkillBehavior(skill);
+    assert.equal(behavior.buffAtk, true);
+    assert.equal(behavior.buffDef, false, 'must not grant DEF up');
+    assert.equal(behavior.selfCurse, true, 'must flag self DEF down');
+  });
+
+  it("Widow's Web only slows — no teamHeal/cleanse/buffEvasion", () => {
+    const hero = heroesConfig.heroes.find((h) => h.heroId === 'widow_matriarch');
+    const skill = hero.skills.find((s) => s.name === "Widow's Web");
+    const behavior = resolveSkillBehavior(skill);
+    assert.equal(behavior.slow, true);
+    assert.equal(behavior.teamHeal, false, 'must not heal own team');
+    assert.equal(behavior.cleanse, false, 'must not cleanse own team');
+    assert.equal(behavior.buffEvasion, false, 'must not grant evasion');
+  });
+
+  it('selfCurse applies curse to the caster in battle', () => {
+    const caster = mkFighter('Caster', {
+      role: 'support',
+      stats: { str: 50, int: 300, sta: 50, agi: 50, acc: 50 },
+      skills: [{
+        slot: 1, icon: '😈', name: 'Infernal Pact', desc: 'ATK up, DEF down for 2 turns.',
+        unlockLevel: 1, damagePct: 0, healPct: 0, durationTurns: 2, cooldown: 0, level: 1,
+        behavior: { buffAtk: true, buffDef: false, selfCurse: true },
+      }],
+    });
+    const ally = mkFighter('Ally');
+    const enemy = [mkFighter('Enemy', { maxHp: 100000 })];
+    let pactEntry = null;
+    for (const seed of ['self-curse-1', 'self-curse-2', 'self-curse-3', 'self-curse-4']) {
+      const result = simulateBattle([caster, ally], enemy.map((e) => ({ ...e })), null, { seed, maxRounds: 6 });
+      pactEntry = result.log.find((e) => e.skillName === 'Infernal Pact');
+      if (pactEntry) break;
+    }
+    assert.ok(pactEntry, 'expected the pact skill to be used');
+    const curseApplied = (pactEntry.appliedStatuses || [])
+      .find((s) => s.type === 'curse' && s.target === 'Caster');
+    assert.ok(curseApplied, 'expected selfCurse to apply curse to the caster');
+    const atkApplied = (pactEntry.appliedStatuses || []).find((s) => s.type === 'buff');
+    assert.ok(atkApplied, 'expected ATK buff to be applied');
+  });
+});

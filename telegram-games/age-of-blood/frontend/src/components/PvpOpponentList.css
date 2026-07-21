@@ -1,0 +1,168 @@
+.pvp-oppo {
+  margin: 12px 0 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(214, 160, 90, 0.22);
+  background: rgba(24, 16, 18, 0.55);
+  overflow: hidden;
+}
+
+.pvp-oppo__toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  color: #f0d9a8;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pvp-oppo__chev { opacity: 0.6; font-size: 11px; }
+
+.pvp-oppo__body { padding: 0 10px 12px; }
+
+.pvp-oppo__status,
+.pvp-oppo__error {
+  margin: 6px 4px 10px;
+  font-size: 12.5px;
+  color: #a89b95;
+}
+
+.pvp-oppo__error { color: #ff8f8f; }
+
+.pvp-oppo__me {
+  margin: 2px 4px 10px;
+  font-size: 12.5px;
+  color: #c9b9b2;
+}
+
+.pvp-oppo__me b { color: #f0d9a8; }
+
+.pvp-oppo__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 58vh;
+  overflow-y: auto;
+}
+
+.pvp-oppo__row {
+  display: grid;
+  grid-template-columns: 26px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(40, 26, 28, 0.7);
+}
+
+.pvp-oppo__row.is-blocked { opacity: 0.55; }
+
+.pvp-oppo__rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8c7f79;
+  text-align: center;
+}
+
+.pvp-oppo__main { min-width: 0; }
+
+.pvp-oppo__name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f2e6d4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pvp-oppo__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #a2948d;
+}
+
+.pvp-oppo__rating { color: #e0b06a; }
+
+.pvp-oppo__heroes {
+  display: flex;
+  gap: 3px;
+  margin-top: 5px;
+}
+
+.pvp-oppo__heroes img {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid rgba(214, 160, 90, 0.28);
+}
+
+.pvp-oppo__hero-ph {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pvp-oppo__power {
+  text-align: right;
+  line-height: 1.15;
+}
+
+.pvp-oppo__power b {
+  display: block;
+  font-size: 13.5px;
+  color: #ffd27a;
+}
+
+.pvp-oppo__power small {
+  font-size: 10px;
+  color: #8c7f79;
+}
+
+.pvp-oppo__btn {
+  padding: 7px 12px !important;
+  font-size: 12.5px !important;
+}
+
+.pvp-oppo__blocked {
+  grid-column: 2 / -1;
+  font-size: 10.5px;
+  color: #c98f8f;
+}
+
+.pvp-oppo__refresh {
+  margin-top: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d8c9c2;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.pvp-oppo__fights {
+  margin-left: auto;
+  margin-right: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #e0b06a;
+  white-space: nowrap;
+}

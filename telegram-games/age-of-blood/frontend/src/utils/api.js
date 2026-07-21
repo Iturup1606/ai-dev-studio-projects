@@ -10,6 +10,7 @@ const SESSION_KEY = 'aob_session';
 
 let initHandler = null;
 let authFailHandler = null;
+let maintenanceHandler = null;
 
 /** Регистрирует колбэк для повторной инициализации при USER_NOT_INITIALIZED. */
 export function setApiInitHandler(fn) {
@@ -19,6 +20,11 @@ export function setApiInitHandler(fn) {
 /** Called when the session is definitively invalid — the app must show the login gate. */
 export function setApiAuthFailHandler(fn) {
   authFailHandler = typeof fn === 'function' ? fn : null;
+}
+
+/** Called when the server reports maintenance — the app must show the update screen. */
+export function setApiMaintenanceHandler(fn) {
+  maintenanceHandler = typeof fn === 'function' ? fn : null;
 }
 
 export function getSessionToken() {
@@ -103,6 +109,14 @@ export async function api(path, body, opts = {}) {
   }
 
   if (!res.ok) {
+    // Идёт обновление игры — показываем экран ожидания вместо ошибки запроса.
+    if (data?.code === 'MAINTENANCE') {
+      if (maintenanceHandler) maintenanceHandler(data.maintenance || { active: true, message: data.error });
+      const err = new Error(data?.error || 'Идёт обновление игры');
+      err.code = 'MAINTENANCE'; err.status = res.status; err.endpoint = endpoint;
+      throw err;
+    }
+
     const needsInit =
       data?.code === 'USER_NOT_INITIALIZED' &&
       initHandler &&

@@ -128,6 +128,8 @@ const {
   ensurePvpSeasonUser,
   publicSeasonState,
   pickPvpOpponent: pickPvpOpponentSeason,
+  listPvpOpponents: listPvpOpponentsSeason,
+  previewPvpOpponent: previewPvpOpponentSeason,
   applyPvpSeasonOutcome,
   currentSeasonCombatModifier,
   buildPvpLeaderboard,
@@ -156,6 +158,7 @@ const {
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = require('./anti-cheat');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
+const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminPlayerRoutes } = require('./admin-players');
 const { registerWalletBindRoutes } = require('./wallet-bind');
@@ -326,6 +329,10 @@ app.use((req, res, next) => {
   ensureDataLoaded().then(() => next()).catch(next);
 });
 
+// Режим обслуживания: игровые маршруты отвечают 503 «Идёт обновление».
+// Стоит до анти-чита и авторизации — во время выката незачем трогать профили.
+app.use(maintenanceMiddleware);
+
 // ── Central IDOR guard: any :userId path param must match the authenticated caller ──
 // Admin/debug/dev routes authenticate via ADMIN_API_KEY (not a user session) and run
 // their own adminAuth, so they are exempt here to avoid false 403s.
@@ -431,6 +438,9 @@ const {
 // (Dragonblood Warden, Blood Titan, Abyssal Leviathan) as assassins, so the class
 // field is authoritative for the clear-cut roles; attacker/universal stay
 // stat-inferred (flexible DPS). Fixes tanks not being recognised as the front line.
+// Explicit per-hero combatRole (heroes-config.json) wins over the class mapping —
+// it pins attacker → cavalry/assassin (never tank), stat-tank supports → support
+// and Bruiser → tank; универсал without combatRole stays stat-inferred by design.
 const CLASS_COMBAT_ROLE = { танк: 'tank', маг: 'mage', лучник: 'archer', ассасин: 'assassin', конница: 'cavalry' };
 
 const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
@@ -439,7 +449,7 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   maxStars: h.maxStars,
   tier: h.tier,
   rarity: h.rarity || 'common',
-  role: CLASS_COMBAT_ROLE[h.class] || undefined,
+  role: h.combatRole || CLASS_COMBAT_ROLE[h.class] || undefined,
   element: h.backendElement,
   base: h.base,
   portrait: h.portrait,
@@ -1574,6 +1584,8 @@ function sumEquipSpecials(base = {}, add = {}) {
     attackSpeed: (base.attackSpeed || 0) + (add.attackSpeed || 0),
     finalDamage: (base.finalDamage || 0) + (add.finalDamage || 0),
     damageAbsorb: (base.damageAbsorb || 0) + (add.damageAbsorb || 0),
+    // lifesteal с legacy-роллов раньше выбрасывался здесь — боец его не видел
+    lifesteal: (base.lifesteal || 0) + (add.lifesteal || 0),
   };
 }
 
@@ -1784,6 +1796,7 @@ function touchDailyLogin(user) {
 //  Anti-cheat middleware + Solana routes (до всех защищённых handlers)
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
+registerMaintenanceRoutes(app, { adminAuth });
 registerAdminEconomyRoutes(app, { users, adminAuth });
 registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES });
 registerAdminMailRoutes(app, {
@@ -2196,6 +2209,14 @@ function publicState(user, { lite = false } = {}) {
 
 function pickPvpOpponent(userId) {
   return pickPvpOpponentSeason(userId, users, battleTeamPower);
+}
+
+function listPvpOpponents(userId, opts) {
+  return listPvpOpponentsSeason(userId, users, battleTeamPower, opts);
+}
+
+function previewPvpOpponent(userId, opponentId) {
+  return previewPvpOpponentSeason(userId, opponentId, users, battleTeamPower);
 }
 
 function addHeroToUser(user, template) {
@@ -2854,7 +2875,7 @@ app.post('/api/summon', (req, res) => {
     pulls.push(addHeroToUser(user, template));
     if (template.tier === 5 && user.guildId && guilds[user.guildId]) {
       const ag = alliance.ensureAllianceGuild(guilds[user.guildId]);
-      alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800, wood: 300, stone: 300, crystals: 5 });
+      alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800 * ECON_SCALE, wood: 300 * ECON_SCALE, stone: 300 * ECON_SCALE, crystals: 5 });
     }
   }
 
@@ -3288,6 +3309,13 @@ function applyBuildingCombatBonus(team, buildings, isPvp, researchBonus = 0, vip
 }
 
 // ── Синергия отряда: 2+ героя одной стихии ИЛИ одной роли в команде дают бонус +8% (за каждый тип, суммируется) ──
+// Парные классовые синергии (обещаны в тултипах CLASS_SYNERGY): дополняющие
+// роли в одном отряде — танк прикрывает дамагеров, маг/лучник/конница добивают.
+// +4% к str/int, складывается с однородной синергией.
+const SYNERGY_ROLE_PAIRS = [
+  ['tank', 'mage'], ['tank', 'archer'], ['tank', 'assassin'],
+  ['mage', 'archer'], ['mage', 'cavalry'], ['archer', 'cavalry'],
+];
 function applySquadSynergy(team) {
   if (!team || team.length < 2) return team;
   const elemCounts = {};
@@ -3300,9 +3328,10 @@ function applySquadSynergy(team) {
   });
   const hasElemSynergy = Object.values(elemCounts).some(c => c >= 2);
   const hasRoleSynergy = Object.values(roleCounts).some(c => c >= 2);
-  if (!hasElemSynergy && !hasRoleSynergy) return team;
+  const hasPairSynergy = SYNERGY_ROLE_PAIRS.some(([r1, r2]) => roleCounts[r1] && roleCounts[r2]);
+  if (!hasElemSynergy && !hasRoleSynergy && !hasPairSynergy) return team;
 
-  const mult = 1 + (hasElemSynergy ? 0.08 : 0) + (hasRoleSynergy ? 0.08 : 0);
+  const mult = 1 + (hasElemSynergy ? 0.08 : 0) + (hasRoleSynergy ? 0.08 : 0) + (hasPairSynergy ? 0.04 : 0);
   return team.map(f => ({
     ...f,
     stats: { ...f.stats, str: Math.round(f.stats.str * mult), int: Math.round(f.stats.int * mult) },
@@ -3611,6 +3640,8 @@ registerBattleRoutes(app, {
   saveDataToDisk,
   applyPassiveIncome,
   pickPvpOpponent,
+  listPvpOpponents,
+  previewPvpOpponent,
   ensurePvpSeasonUser,
   pveDifficulty,
   avgBattleTeamLevel,
@@ -3679,21 +3710,14 @@ app.get('/api/craft/config', (_req, res) => {
   });
 });
 
-app.post('/api/craft/convert-resource', (req, res) => {
-  const { userId, resourceType, batches } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  applyPassiveIncome(user);
-  ensureUserMaterials(user);
-  const plan = convertResourceToMaterial(user, resourceType, batches);
-  if (!plan.ok) return res.status(400).json({ error: plan.error });
-  if (getResourceAmount(user, resourceType) < plan.totalRes) {
-    return res.status(400).json({ error: notEnoughRes(resourceType, plan.totalRes, getResourceAmount(user, resourceType)) });
-  }
-  user.resources[resourceType] -= plan.totalRes;
-  user.materials[plan.materialId] = (user.materials[plan.materialId] || 0) + plan.gain;
-  saveDataToDisk();
-  res.json({ gained: plan.gain, materialId: plan.materialId, spent: plan.totalRes, user: publicState(user) });
+// Обмен ресурсов замка на материалы кузницы отключён: он делал материалы
+// бесконечными (золото/дерево есть всегда), обесценивая и сундуки боссов, и
+// покупку материалов. Материалы теперь добываются боями или покупаются.
+app.post('/api/craft/convert-resource', (_req, res) => {
+  res.status(410).json({
+    error: 'Обмен ресурсов на материалы отключён. Материалы выпадают из сундуков боссов.',
+    code: 'RESOURCE_CONVERT_DISABLED',
+  });
 });
 
 app.post('/api/craft/reforge', (req, res) => {
@@ -5173,8 +5197,11 @@ const SHOP_CATALOG = {
   iron_pack: { price: { gold: 400 * ECON_SCALE }, give: { iron: 350 * ECON_SCALE } },
   resource_box: { price: { crystals: 20 }, give: { wood: 220 * ECON_SCALE, stone: 180 * ECON_SCALE } },
   material_starter: { price: { crystals: 35 }, give: { materials: { iron_ore: 8, wood_mat: 6, stone_dust: 6 } }, cooldownDays: 3 },
-  hero_shards: { price: { gold: 50000 }, give: { summonCards: 1 }, cooldownDays: 1 },
-  xp_boost: { price: { gold: 400 }, give: { lordXp: 50 } },
+  // Цены были написаны до ECON_SCALE и остались в «старых» числах: карта призыва
+  // за 50 000 выходила дешевле пула золотого алтаря, а xp_boost стоил копейки.
+  hero_shards: { price: { gold: 20000 * ECON_SCALE }, give: { summonCards: 1 }, cooldownDays: 1 },
+  xp_boost: { price: { gold: 400 * ECON_SCALE }, give: { lordXp: 50 } },
+
 };
 
 app.post('/api/shop/buy-crystals', (req, res) => {
@@ -5215,7 +5242,7 @@ app.post('/api/shop/buy-pack', (req, res) => {
 
   const requestId = req.securityContext?.requestId;
   ac.chargeResources(user, cost, { actionType: 'shop_buy_pack', requestId, meta: { packId, dealId } });
-  const { lordXp, materials, ...resourceGive } = pkg.give;
+  const { lordXp, materials, bloodRubies, ...resourceGive } = pkg.give;
   ac.applyResourceChange(user, resourceGive, {
     actionType: 'shop_buy_pack_grant',
     requestId,
@@ -5225,6 +5252,8 @@ app.post('/api/shop/buy-pack', (req, res) => {
     ensureUserMaterials(user);
     Object.entries(materials).forEach(([mid, qty]) => addMaterial(user, mid, qty));
   }
+  // Купленные рубины не должны съедаться дневным потолком заработка.
+  if (bloodRubies) addBloodRubies(user, bloodRubies, 'shop_purchase');
   if (pkg.cooldownDays) {
     if (!user.shopPackLastAt) user.shopPackLastAt = {};
     user.shopPackLastAt[packId] = Date.now();
@@ -5400,6 +5429,9 @@ app.post('/api/backpack/expand', (req, res) => {
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   const cost = backpackExpandCost(user.backpackSlots || 40);
+  if (cost == null) {
+    return res.status(400).json({ error: 'Рюкзак расширен до максимума', code: 'BACKPACK_MAX_SLOTS' });
+  }
   if (getResourceAmount(user, 'crystals') < cost) return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
   user.resources.crystals -= cost;
   user.backpackSlots = (user.backpackSlots || 40) + 10;

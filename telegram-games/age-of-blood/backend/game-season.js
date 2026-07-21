@@ -11,10 +11,24 @@ const BUILDING_IDS = [
   'kazarma', 'kuznitsa', 'akademiya', 'sokrovischnitsa', 'laboratoriya', 'arena',
   'gold_mine', 'sawmill', 'quarry', 'iron_mine',
 ];
+// Смена сезона НЕ стирает прогресс: герои, здания, исследования, материалы,
+// экипировка и уровень лорда переходят в новый сезон. Обновляются только
+// сезонные вещи — пропуска (пассы) и соревновательный зачёт арены.
+// Полный вайп остался отдельной админской операцией (hardResetUserForGameSeason).
 const SEASON_RESET_POLICY = Object.freeze({
-  preserved: ['heroes.roster', 'heroes.stars', 'purchasedCrystals', 'cosmetics', 'vip', 'founder', 'wallet', 'purchaseHistory', 'guildMembership'],
-  reset: ['heroLevels', 'heroSkills', 'heroStats', 'softResources', 'earnedCrystals', 'summonCards', 'buildings', 'research', 'territory', 'map', 'tower', 'pvp', 'materials', 'equipment', 'backpack', 'mailRewards', 'lordLevel', 'accountTalents', 'allianceProgress'],
+  preserved: [
+    'heroes.roster', 'heroes.stars', 'heroLevels', 'heroSkills', 'heroStats',
+    'resources', 'buildings', 'research', 'territory', 'map', 'tower',
+    'materials', 'equipment', 'backpack', 'lordLevel', 'accountTalents',
+    'purchasedCrystals', 'cosmetics', 'vip', 'founder', 'wallet', 'purchaseHistory', 'guildMembership',
+  ],
+  reset: ['seasonPass', 'seasonPassClaims', 'seasonPoints', 'seasonWinsLosses', 'arenaRatingSoftReset'],
 });
+
+// Насколько рейтинг арены подтягивается к старту нового сезона: половина
+// отрыва от базы. Полный сброс убил бы смысл ладдера, отсутствие сброса —
+// заморозило бы топ.
+const ARENA_RATING_SOFT_RESET = 0.5;
 const SEASONAL_BACKUP_FIELDS = [
   'gameSeasonId', 'gameSeasonStartedAt', 'gameSeasonResetAt', 'resources', 'buildings', 'castleLevel',
   'research', 'territory', 'territorySlots', 'heroShards', 'towerFloor', 'pveTier', 'mapProgress',
@@ -112,7 +126,11 @@ function resetHeroToSeasonStart(hero) {
   return hero;
 }
 
-function resetUserForGameSeason(user, now = Date.now()) {
+/**
+ * ПОЛНЫЙ вайп профиля до состояния старта сезона. Больше НЕ вызывается
+ * автоматически при смене сезона — только вручную из админки, с подтверждением.
+ */
+function hardResetUserForGameSeason(user, now = Date.now()) {
   const season = currentGameSeason(now);
   const previousSeasonId = user.gameSeasonId || null;
   const archive = createSeasonArchive(user, now);
@@ -194,6 +212,38 @@ function resetUserForGameSeason(user, now = Date.now()) {
   return { reset: true, previousSeasonId, archiveId: archive.archiveId, ...season };
 }
 
+/**
+ * Переход в новый сезон без потери прогресса: обнуляем пропуска и
+ * соревновательный зачёт арены, всё остальное игрок забирает с собой.
+ */
+function rolloverUserSeason(user, now = Date.now()) {
+  const season = currentGameSeason(now);
+  const previousSeasonId = user.gameSeasonId || null;
+
+  // Пропуска: покупка и выданные награды действуют один сезон.
+  user.seasonPass = null;
+  user.seasonRewardsClaimed = [];
+  user.seasonPremiumRewardsClaimed = [];
+  user.seasonEliteRewardsClaimed = [];
+
+  // Арена: очки в ноль, рейтинг подтягивается к базе наполовину.
+  const rating = Number(user.arenaRating) || 1000;
+  user.arenaRating = Math.max(800, Math.round(1000 + (rating - 1000) * (1 - ARENA_RATING_SOFT_RESET)));
+  user.seasonPoints = 0;
+  user.seasonPvpWins = 0;
+  user.seasonPvpLosses = 0;
+  user.claimedRankTiers = [];
+  user.seasonFinale = null;
+  user.seasonId = season.seasonId;
+
+  user.gameSeasonId = season.seasonId;
+  user.gameSeasonStartedAt = season.startAt;
+  user.lastUpdate = now;
+  user.updatedAt = now;
+
+  return { reset: true, rollover: true, previousSeasonId, ...season };
+}
+
 function ensureUserGameSeason(user, now = Date.now()) {
   if (!user) return { reset: false, ...currentGameSeason(now) };
   const season = currentGameSeason(now);
@@ -202,7 +252,7 @@ function ensureUserGameSeason(user, now = Date.now()) {
     user.gameSeasonStartedAt = season.startAt;
     return { reset: false, migrated: true, ...season };
   }
-  if (user.gameSeasonId !== season.seasonId) return resetUserForGameSeason(user, now);
+  if (user.gameSeasonId !== season.seasonId) return rolloverUserSeason(user, now);
   return { reset: false, ...season };
 }
 
@@ -215,7 +265,11 @@ module.exports = {
   buildSeasonResetPreview,
   createSeasonArchive,
   restoreSeasonArchive,
+  ARENA_RATING_SOFT_RESET,
   resetHeroToSeasonStart,
-  resetUserForGameSeason,
+  hardResetUserForGameSeason,
+  // Совместимость: старое имя указывает на полный вайп (используется админкой).
+  resetUserForGameSeason: hardResetUserForGameSeason,
+  rolloverUserSeason,
   ensureUserGameSeason,
 };

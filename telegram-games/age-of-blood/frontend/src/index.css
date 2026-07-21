@@ -3412,6 +3412,7 @@ html, body, #root {
 .battle-log-row--crit .battle-log-row__dmg { color: #ff6b1a; }
 .battle-log-row--aoe .battle-log-row__text { color: #a8a8ff; }
 .battle-log-row--power .battle-log-row__text { color: #e0c060; }
+.battle-log-row--dot .battle-log-row__text { color: #ff9d5c; }
 .dmg-num { color: #e35454; font-weight: 700; }
 .hp-bar-row {
   display: flex;

@@ -272,6 +272,15 @@
   pointer-events: none;
 }
 
+/* Иконки материалов в награде: без явного размера картинка рисуется в свои
+   натуральные 256×256 и наезжает на соседние строки магазина. */
+.shop-row__mat-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .shop-row__icon-box .nav-btn__icon-img {
   width: 40px;
   height: 40px;

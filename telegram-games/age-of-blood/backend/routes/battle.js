@@ -1,8 +1,10 @@
 const crypto = require('crypto');
 const { hashBattleLog } = require('../battle-log');
 const { battleSimOpts } = require('../battle-utils');
+const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { ECON_SCALE } = require('../economy');
+const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
 function registerBattleRoutes(app, deps) {
@@ -13,6 +15,8 @@ function registerBattleRoutes(app, deps) {
     saveDataToDisk,
     applyPassiveIncome,
     pickPvpOpponent,
+    listPvpOpponents,
+    previewPvpOpponent,
     ensurePvpSeasonUser,
     pveDifficulty,
     avgBattleTeamLevel,
@@ -157,11 +161,28 @@ function registerBattleRoutes(app, deps) {
     const lock = ac.assertActionAllowed(user, 'pvp');
     if (!lock.ok) return res.status(403).json(lock);
     ensurePvpSeasonUser(user);
-    const preview = pickPvpOpponent(req.params.userId);
+    // Игрок может выбрать соперника из списка (?opponentId=). Сервер всё равно
+    // перепроверяет бракет — клиенту тут доверять нельзя.
+    const wanted = req.query?.opponentId ? String(req.query.opponentId) : null;
+    const preview = (wanted && previewPvpOpponent(req.params.userId, wanted))
+      || (wanted ? null : pickPvpOpponent(req.params.userId));
+    if (!preview) {
+      return res.status(400).json({ error: 'Этого соперника атаковать нельзя', code: 'PVP_OPPONENT_NOT_ALLOWED' });
+    }
     preview.userRating = user.arenaRating ?? 1000;
     const session = await ac.createPvpSession(user, preview);
     saveDataToDisk();
     res.json({ ...preview, pvpSessionId: session.pvpSessionId, pvpExpiresAt: session.expiresAt });
+  });
+
+  // Список соперников по рейтингу — для ручного выбора цели на арене.
+  app.get('/api/battle/pvp-opponents/:userId', (req, res) => {
+    const user = users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const lock = ac.assertActionAllowed(user, 'pvp');
+    if (!lock.ok) return res.status(403).json(lock);
+    const limit = Math.min(100, Math.max(10, Number(req.query?.limit) || 60));
+    res.json(listPvpOpponents(req.params.userId, { limit }));
   });
 
   app.post('/api/battle/pve-preview', async (req, res) => {
@@ -329,7 +350,10 @@ function registerBattleRoutes(app, deps) {
           crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
         };
       ensureAccountExpertise(user);
-      const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
+      // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются
+      // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
+      const farmFactorApplied = consumeFarmBattle(user);
+      const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
       if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_pve_win',
@@ -453,6 +477,9 @@ function registerBattleRoutes(app, deps) {
         enemyTeam = oppHeroes.map((h) => heroToBattler(h, oppUser.buildings.kazarma.level, oppUser));
         enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser, 'defense'), precision: getResearchEffect(oppUser, 'precision'), evasion: getResearchEffect(oppUser, 'evasion'), allianceBonus: allianceCombatBonusForUser?.(oppUser) || 0 });
         enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
+        // Крафт-баффы защитника — как в основном пайплайне buildPlayerBattleTeam,
+        // иначе один и тот же соперник то с бафами, то без (зависело от ветки).
+        enemyTeam = applyCraftedBuffsToTeam(enemyTeam, oppUser);
         enemyTeam = applySquadSynergy(enemyTeam);
       }
     } else {
@@ -612,7 +639,10 @@ function registerBattleRoutes(app, deps) {
         crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
       };
       ensureAccountExpertise(user);
-      const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
+      // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются
+      // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
+      const farmFactorApplied = consumeFarmBattle(user);
+      const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
       if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_tower_win',
@@ -750,7 +780,10 @@ function registerBattleRoutes(app, deps) {
     if (wavesWon > 0) {
       // Масштабируем награды талантами аккаунта (как /pve и /tower); крист — после, с капом.
       ensureAccountExpertise(user);
-      const scaledReward = scaleRewardsByAccountTalents(reward, user.expertise);
+      // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются
+      // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
+      const farmFactorApplied = consumeFarmBattle(user);
+      const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
       if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals, 'pve');
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_waves_win',

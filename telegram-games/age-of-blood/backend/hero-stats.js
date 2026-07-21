@@ -15,6 +15,12 @@ const STAT_KEYS = [
 
 const MAX_STAT_LEVEL = 50;
 const COST_GROWTH = 1.35;
+// Премиальная валюта росла тем же 1.35, что и золото: прокачать ОДНУ
+// характеристику до 50 стоило 69,5 млн алмазов при доходе F2P ~36 500 в год —
+// то есть уровни выше ~15 были недостижимы в принципе. Мягкие ресурсы растут
+// по-прежнему круто (это и есть долгая цель), алмазы — заметно спокойнее.
+const PREMIUM_COST_GROWTH = 1.12;
+const PREMIUM_RESOURCES = new Set(['crystals']);
 
 const HERO_STAT_DEFS = {
   // Базы золота/материалов ×ECON_SCALE(10), чтобы соответствовать масштабу экономики
@@ -108,7 +114,8 @@ function upgradeCostFor(statKey, currentLevel) {
   const exp = Math.max(0, currentLevel - 1);
   const cost = { gold: Math.round(def.baseGold * Math.pow(COST_GROWTH, exp)) };
   for (const [res, base] of Object.entries(def.resources)) {
-    cost[res] = Math.round(base * Math.pow(COST_GROWTH, exp));
+    const growth = PREMIUM_RESOURCES.has(res) ? PREMIUM_COST_GROWTH : COST_GROWTH;
+    cost[res] = Math.round(base * Math.pow(growth, exp));
   }
   return cost;
 }
@@ -207,6 +214,7 @@ function publicHeroStatsConfig() {
 module.exports = {
   STAT_KEYS,
   MAX_STAT_LEVEL,
+  PREMIUM_COST_GROWTH,
   HERO_STAT_DEFS,
   defaultStatLevels,
   ensureHeroStatLevels,

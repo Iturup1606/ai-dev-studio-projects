@@ -139,6 +139,9 @@ export function CodexDetail({ hero, onClose, owned = true }) {
                 return (
                   <>
                     <p><b>{t('heroes.synClass')}</b> {syn.classKey ? t(syn.classKey) : hero.class}{hero.role ? ` (${hero.role})` : ''}</p>
+                    {hero.combatRole && (
+                      <p><b>{t('heroes.synCombatRole')}</b> {t(`synergy.class.${hero.combatRole}`)}</p>
+                    )}
                     <p><b>{t('heroes.synStrength')}</b> {syn.strengthKey ? t(syn.strengthKey) : syn.strength}</p>
                     <p><b>{t('heroes.synPairs')}</b> {(syn.pairKeys ? syn.pairKeys.map((k) => t(`synergy.class.${k}`)) : syn.pairsWith).join(', ')}</p>
                     <p><b>{t('heroes.synTip')}</b> {syn.tipKey ? t(syn.tipKey) : syn.tip}</p>

@@ -1,6 +1,8 @@
 /**
  * Alliance API routes — extends guild system.
  */
+const { hashBattleLog } = require('../battle-log');
+
 function registerAllianceRoutes(app, deps) {
   const {
     users,
@@ -383,8 +385,13 @@ function registerAllianceRoutes(app, deps) {
 
     const defBuilt = buildPlayerBattleTeam(target, { isPvp: true });
     const defenders = defBuilt.ok ? defBuilt.team : [];
-    const result = simulateBattle(built.team, defenders);
+    // Seed + хэш лога: рейд воспроизводим и проверяем, как ranked PvP
+    // (раньше бой был недетерминированным — нельзя ни повторить, ни аудировать).
+    const result = simulateBattle(built.team, defenders, null, {
+      seed: `raid_${war.id || 'war'}_${userId}_${targetUserId}_${Date.now()}`,
+    });
     const won = result.winner === 'A';
+    const battleLogHash = hashBattleLog(result);
     const points = won ? 25 + Math.floor(result.powerA / 5000) : 5;
     alliance.addWarPoints(war, guild.id, points);
     if (enemyGuild?.activeWar) alliance.addWarPoints(enemyGuild.activeWar, target.guildId, won ? 0 : 3);
@@ -397,6 +404,7 @@ function registerAllianceRoutes(app, deps) {
       warPoints: points,
       war: guild.activeWar,
       result: { winner: result.winner, powerA: result.powerA, powerB: result.powerB },
+      battleLogHash,
       user: publicState(user),
       alliance: alliance.publicAlliance(guild, users, heroPower),
     });

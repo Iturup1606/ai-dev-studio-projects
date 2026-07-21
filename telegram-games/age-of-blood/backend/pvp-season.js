@@ -4,6 +4,9 @@
  */
 
 const { effectiveLordAvatarId } = require('./leaderboards');
+// Золото наград писалось до ввода ECON_SCALE и на фоне остальной экономики
+// превратилось в копейки — приводим к общему масштабу.
+const { ECON_SCALE } = require('./economy');
 const { displayLordName } = require('./lord-name');
 const { currentGameSeason } = require('./game-season');
 const DEFAULT_RATING = 1000;
@@ -16,36 +19,36 @@ const MATCH_POWER_RATIO_MAX = 1.85;
 const SEASON_TIERS = [
   {
     id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉',
-    reward: { gold: 5000, crystals: 10 },
-    premiumReward: { gold: 8000, crystals: 20, heroDust: 5 },
+    reward: { gold: 5000 * ECON_SCALE, crystals: 10 },
+    premiumReward: { gold: 8000 * ECON_SCALE, crystals: 20, heroDust: 5 },
     eliteReward: { crystals: 40, heroDust: 10 },
     cosmeticTitle: 'Страж арены',
   },
   {
     id: 'silver', minPoints: 250, name: 'Серебро', icon: '🥈',
-    reward: { gold: 15000, crystals: 20 },
-    premiumReward: { gold: 22000, crystals: 35, heroDust: 12 },
+    reward: { gold: 15000 * ECON_SCALE, crystals: 20 },
+    premiumReward: { gold: 22000 * ECON_SCALE, crystals: 35, heroDust: 12 },
     eliteReward: { crystals: 70, heroDust: 30 },
     cosmeticTitle: 'Ветеран дуэлей',
   },
   {
     id: 'gold', minPoints: 700, name: 'Золото', icon: '🥇',
-    reward: { gold: 30000, crystals: 40 },
-    premiumReward: { gold: 45000, crystals: 55, heroDust: 25 },
-    eliteReward: { crystals: 100, gold: 50000 },
+    reward: { gold: 30000 * ECON_SCALE, crystals: 40 },
+    premiumReward: { gold: 45000 * ECON_SCALE, crystals: 55, heroDust: 25 },
+    eliteReward: { crystals: 100, gold: 50000 * ECON_SCALE },
     cosmeticTitle: 'Покоритель арены',
   },
   {
     id: 'platinum', minPoints: 1400, name: 'Платина', icon: '💎',
-    reward: { gold: 60000, crystals: 70 },
-    premiumReward: { gold: 85000, crystals: 80, summonCards: 2 },
+    reward: { gold: 60000 * ECON_SCALE, crystals: 70 },
+    premiumReward: { gold: 85000 * ECON_SCALE, crystals: 80, summonCards: 2 },
     eliteReward: { crystals: 130, summonCards: 3 },
     cosmeticTitle: 'Мастер клинка',
   },
   {
     id: 'legend', minPoints: 2500, name: 'Легенда', icon: '👑',
-    reward: { gold: 120000, crystals: 110 },
-    premiumReward: { gold: 160000, crystals: 110, summonCards: 4 },
+    reward: { gold: 120000 * ECON_SCALE, crystals: 110 },
+    premiumReward: { gold: 160000 * ECON_SCALE, crystals: 110, summonCards: 4 },
     eliteReward: { crystals: 160, summonCards: 6, heroDust: 100 },
     cosmeticTitle: 'Легенда сезона',
   },
@@ -346,6 +349,93 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
   };
 }
 
+// ── Ручной выбор соперника ────────────────────────────────────────────────
+// Игрок видит список всех противников по рейтингу и бьёт кого хочет. Вверх по
+// силе — свободно (побить сильного не эксплойт), вниз — только до нижней
+// границы бракета: иначе топ фармил бы новичков. Ограничение «не больше
+// MAX_SAME_OPPONENT_PER_DAY боёв с одним и тем же» продолжает работать в
+// pvp-guard.js и здесь не дублируется.
+
+/** Почему по этому сопернику нельзя нажать «Атаковать» (null — можно). */
+function opponentBlockReason(powerRatio) {
+  if (powerRatio < MATCH_POWER_RATIO_MIN) return 'too_weak';
+  return null;
+}
+
+function opponentCard(opp, myPower) {
+  ensurePvpSeasonUser(opp);
+  const rating = opp.arenaRating || DEFAULT_RATING;
+  return {
+    opponentId: opp.id,
+    opponentName: displayLordName(opp),
+    opponentRating: rating,
+    seasonPoints: opp.seasonPoints || 0,
+    tier: tierForPoints(opp.seasonPoints || 0).name,
+    lordAvatarTemplateId: effectiveLordAvatarId(opp),
+    wins: opp.seasonPvpWins || 0,
+    losses: opp.seasonPvpLosses || 0,
+    heroes: (opp.heroes || []).slice(0, 3).map((h) => ({
+      name: h.name,
+      templateId: h.templateId,
+      level: h.level,
+      stars: h.stars,
+    })),
+    _myPower: myPower,
+  };
+}
+
+function listPvpOpponents(userId, users, heroPowerFn, { limit = 60 } = {}) {
+  const { isTestAccount } = require('./guest-auth');
+  const user = users[userId];
+  if (!user) return { myRating: DEFAULT_RATING, myPower: 0, opponents: [] };
+  ensurePvpSeasonUser(user);
+  const myRating = user.arenaRating || DEFAULT_RATING;
+  const myPower = Math.max(1, heroPowerFn(user));
+
+  const opponents = Object.values(users)
+    .filter((u) => u.id !== userId && (u.heroes || []).length > 0 && !isTestAccount(u.id))
+    .map((u) => {
+      const power = heroPowerFn(u);
+      const powerRatio = power / myPower;
+      const blockedReason = opponentBlockReason(powerRatio);
+      const { _myPower, ...card } = opponentCard(u, myPower);
+      return {
+        ...card,
+        power,
+        powerRatio: Math.round(powerRatio * 100) / 100,
+        canAttack: !blockedReason,
+        blockedReason,
+        matchQuality: Math.abs(card.opponentRating - myRating) <= 80 ? 'fair'
+          : Math.abs(card.opponentRating - myRating) <= MATCH_RATING_WINDOW ? 'good' : 'wide',
+      };
+    })
+    .sort((a, b) => (b.opponentRating - a.opponentRating) || (b.seasonPoints - a.seasonPoints))
+    .slice(0, limit);
+
+  return { myRating, myPower, opponents };
+}
+
+/** Превью конкретного соперника для сессии боя (или null, если бить нельзя). */
+function previewPvpOpponent(userId, opponentId, users, heroPowerFn) {
+  const user = users[userId];
+  const opp = users[opponentId];
+  if (!user || !opp || opp.id === userId || !(opp.heroes || []).length) return null;
+  ensurePvpSeasonUser(user);
+  const myRating = user.arenaRating || DEFAULT_RATING;
+  const myPower = Math.max(1, heroPowerFn(user));
+  const power = heroPowerFn(opp);
+  if (opponentBlockReason(power / myPower)) return null;
+
+  const { _myPower, seasonPoints, tier, lordAvatarTemplateId, wins, losses, ...base } = opponentCard(opp, myPower);
+  const dist = Math.abs(base.opponentRating - myRating);
+  return {
+    ...base,
+    power,
+    matchQuality: dist <= 80 ? 'fair' : dist <= MATCH_RATING_WINDOW ? 'good' : 'wide',
+    handpicked: true,
+  };
+}
+
 function buildPvpLeaderboard(users, heroPowerFn, limit = 50) {
   const { isTestAccount } = require('./guest-auth');
   return Object.values(users)
@@ -408,6 +498,8 @@ module.exports = {
   claimSeasonTier,
   applySeasonTierClaim,
   pickPvpOpponent,
+  listPvpOpponents,
+  previewPvpOpponent,
   applyPvpSeasonOutcome,
   buildPvpLeaderboard,
   getSeasonTier,

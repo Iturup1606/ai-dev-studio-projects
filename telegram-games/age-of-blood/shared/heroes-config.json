@@ -3,6 +3,7 @@
   "heroes": [
     {
       "heroId": "bloodline_militia_spearman",
+      "combatRole": "tank",
       "name": "Bloodline Militia Spearman",
       "portrait": "/images/heroes/bloodline_militia_spearman.webp",
       "battleSide": "/images/heroes/battle-stance/bloodline_militia_spearman.webp",
@@ -101,6 +102,7 @@
     },
     {
       "heroId": "ash_village_archer",
+      "combatRole": "archer",
       "name": "Ash Village Archer",
       "portrait": "/images/heroes/ash_village_archer.webp",
       "battleSide": "/images/heroes/battle-stance/ash_village_archer.webp",
@@ -285,6 +287,7 @@
     },
     {
       "heroId": "graveyard_brawler",
+      "combatRole": "cavalry",
       "name": "Graveyard Brawler",
       "portrait": "/images/heroes/graveyard_brawler.webp",
       "battleSide": "/images/heroes/battle-stance/graveyard_brawler.webp",
@@ -324,6 +327,10 @@
           "slot": 2,
           "icon": "💪",
           "name": "Bone Crush",
+          "behavior": {
+            "buffDef": true,
+            "pierce": true
+          },
           "desc": "Heavy hit that ignores a portion of enemy DEF.",
           "unlockLevel": 1,
           "damagePct": 119,
@@ -368,6 +375,7 @@
     },
     {
       "heroId": "rust_guard_recruit",
+      "combatRole": "tank",
       "name": "Rust Guard Recruit",
       "portrait": "/images/heroes/rust_guard_recruit.webp",
       "battleSide": "/images/heroes/battle-stance/rust_guard_recruit.webp",
@@ -455,6 +463,7 @@
     },
     {
       "heroId": "iron_chapel_guard",
+      "combatRole": "tank",
       "name": "Iron Chapel Guard",
       "portrait": "/images/heroes/iron_chapel_guard.webp",
       "battleSide": "/images/heroes/battle-stance/iron_chapel_guard.webp",
@@ -551,6 +560,7 @@
     },
     {
       "heroId": "blackwood_crossbowman",
+      "combatRole": "archer",
       "name": "Blackwood Crossbowman",
       "portrait": "/images/heroes/blackwood_crossbowman.webp",
       "battleSide": "/images/heroes/battle-stance/blackwood_crossbowman_v3.webp",
@@ -579,6 +589,10 @@
           "slot": 1,
           "icon": "🏹",
           "name": "Piercing Bolt",
+          "behavior": {
+            "buffDef": true,
+            "pierce": true
+          },
           "desc": "Deals damage to one enemy and slightly ignores DEF.",
           "unlockLevel": 1,
           "damagePct": 151,
@@ -680,6 +694,10 @@
           "slot": 2,
           "icon": "🩸",
           "name": "Blood Prayer",
+          "behavior": {
+            "teamHeal": true,
+            "rageBelow": { "threshold": 0.5, "mult": 1.3 }
+          },
           "desc": "Heals an ally; stronger if the ally is below 50% HP.",
           "unlockLevel": 1,
           "damagePct": 129,
@@ -732,6 +750,7 @@
     },
     {
       "heroId": "grave_mist_adept",
+      "combatRole": "mage",
       "name": "Grave Mist Adept",
       "portrait": "/images/heroes/grave_mist_adept.webp",
       "battleSide": "/images/heroes/battle-stance/grave_mist_adept.webp",
@@ -812,7 +831,7 @@
       ],
       "maxStars": 5,
       "tier": 3,
-      "backendElement": "neutral",
+      "backendElement": "ice",
       "base": {
         "str": 11,
         "int": 17,
@@ -824,6 +843,7 @@
     },
     {
       "heroId": "alley_bloodknife",
+      "combatRole": "assassin",
       "name": "Alley Bloodknife",
       "portrait": "/images/heroes/alley_bloodknife.webp",
       "battleSide": "/images/heroes/battle-stance/alley_bloodknife_v3.webp",
@@ -910,6 +930,7 @@
     },
     {
       "heroId": "red_anvil_veteran",
+      "combatRole": "cavalry",
       "name": "Red Anvil Veteran",
       "portrait": "/images/heroes/red_anvil_veteran.webp",
       "battleSide": "/images/heroes/battle-stance/red_anvil_veteran_v3.webp",
@@ -1001,6 +1022,7 @@
     },
     {
       "heroId": "frost_guard_knight",
+      "combatRole": "tank",
       "name": "Frost Guard Knight",
       "portrait": "/images/heroes/frost_guard_knight.webp",
       "battleSide": "/images/heroes/battle-stance/frost_guard_knight.webp",
@@ -1052,7 +1074,8 @@
           "cooldown": 2,
           "behavior": {
             "shield": true,
-            "buffDef": true
+            "buffDef": true,
+            "reflect": { "duration": 2, "power": 1.5 }
           }
         },
         {
@@ -1189,6 +1212,7 @@
     },
     {
       "heroId": "crimson_rune_seer",
+      "combatRole": "mage",
       "name": "Crimson Rune Seer",
       "portrait": "/images/heroes/crimson_rune_seer.webp",
       "battleSide": "/images/heroes/battle-stance/crimson_rune_seer.webp",
@@ -1279,6 +1303,7 @@
     },
     {
       "heroId": "silver_fang_ranger",
+      "combatRole": "archer",
       "name": "Silver Fang Ranger",
       "portrait": "/images/heroes/silver_fang_ranger.webp",
       "battleSide": "/images/heroes/battle-stance/silver_fang_ranger.webp",
@@ -1371,6 +1396,7 @@
     },
     {
       "heroId": "veilblade_duelist",
+      "combatRole": "assassin",
       "name": "Veilblade Duelist",
       "portrait": "/images/heroes/veilblade_duelist.webp",
       "battleSide": "/images/heroes/battle-stance/veilblade_duelist.webp",
@@ -1413,6 +1439,10 @@
           "slot": 2,
           "icon": "🗡️",
           "name": "Veil Riposte",
+          "behavior": {
+            "buffEvasion": true,
+            "counterOnDodge": true
+          },
           "desc": "Counters after dodging.",
           "unlockLevel": 1,
           "damagePct": 140,
@@ -1424,15 +1454,15 @@
           "slot": 3,
           "icon": "🌫️",
           "name": "Silk Mirage",
-          "desc": "Raises evasion; next attack ignores part of DEF.",
+          "desc": "Raises evasion for 2 turns.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "buffAtk": true,
-            "buffDef": true,
+            "buffAtk": false,
+            "buffDef": false,
             "buffEvasion": true
           }
         },
@@ -1466,6 +1496,7 @@
     },
     {
       "heroId": "dusk_lancer",
+      "combatRole": "cavalry",
       "name": "Dusk Lancer",
       "portrait": "/images/heroes/dusk_lancer.webp",
       "battleSide": "/images/heroes/battle-stance/dusk_lancer.webp",
@@ -1555,6 +1586,7 @@
     },
     {
       "heroId": "bone_choir_necromancer",
+      "combatRole": "mage",
       "name": "Bone Choir Necromancer",
       "portrait": "/images/heroes/bone_choir_necromancer.webp",
       "battleSide": "/images/heroes/battle-stance/bone_choir_necromancer.webp",
@@ -1650,6 +1682,7 @@
     },
     {
       "heroId": "cinder_axe_marauder",
+      "combatRole": "cavalry",
       "name": "Cinder Axe Marauder",
       "portrait": "/images/heroes/cinder_axe_marauder.webp",
       "battleSide": "/images/heroes/battle-stance/cinder_axe_marauder.webp",
@@ -1714,6 +1747,10 @@
           "slot": 4,
           "icon": "💢",
           "name": "Raid Fury",
+          "behavior": {
+            "buffAtk": true,
+            "rageBelow": { "threshold": 0.6, "mult": 1.25 }
+          },
           "desc": "ATK up when below 60% HP.",
           "unlockLevel": 10,
           "damagePct": 240,
@@ -1736,6 +1773,7 @@
     },
     {
       "heroId": "pale_frost_shaman",
+      "combatRole": "mage",
       "name": "Pale Frost Shaman",
       "portrait": "/images/heroes/pale_frost_shaman.webp",
       "battleSide": "/images/heroes/battle-stance/pale_frost_shaman.webp",
@@ -1832,6 +1870,7 @@
     },
     {
       "heroId": "plague_hex_witch",
+      "combatRole": "mage",
       "name": "Plague Hex Witch",
       "portrait": "/images/heroes/plague_hex_witch.webp",
       "battleSide": "/images/heroes/battle-stance/plague_hex_witch.webp",
@@ -1925,6 +1964,7 @@
     },
     {
       "heroId": "thunder_oath_rider",
+      "combatRole": "cavalry",
       "name": "Thunder Oath Rider",
       "portrait": "/images/heroes/thunder_oath_rider.webp",
       "battleSide": "/images/heroes/battle-stance/thunder_oath_rider.webp",
@@ -1960,7 +2000,8 @@
           "durationTurns": 0,
           "cooldown": 1,
           "behavior": {
-            "aoe": true
+            "aoe": true,
+            "extraAttack": { "chance": 0.35 }
           }
         },
         {
@@ -2021,6 +2062,7 @@
     },
     {
       "heroId": "sanguine_bulwark",
+      "combatRole": "tank",
       "name": "Sanguine Bulwark",
       "portrait": "/images/heroes/sanguine_bulwark.webp",
       "battleSide": "/images/heroes/battle-stance/sanguine_bulwark.webp",
@@ -2096,6 +2138,10 @@
           "slot": 4,
           "icon": "⚙️",
           "name": "Iron Vein",
+          "behavior": {
+            "buffDef": true,
+            "reflect": { "duration": 2, "power": 1.5 }
+          },
           "desc": "Converts excess DEF into a damage reflection.",
           "unlockLevel": 10,
           "damagePct": 268,
@@ -2118,6 +2164,7 @@
     },
     {
       "heroId": "crimson_veil_assassin",
+      "combatRole": "assassin",
       "name": "Crimson Veil Assassin",
       "portrait": "/images/heroes/crimson_veil_assassin.webp",
       "battleSide": "/images/heroes/battle-stance/crimson_veil_assassin.webp",
@@ -2146,6 +2193,11 @@
           "slot": 1,
           "icon": "🗡️",
           "name": "Veil Execution",
+          "behavior": {
+            "buffAtk": true,
+            "buffEvasion": true,
+            "vsDebuffed": 1.25
+          },
           "desc": "Attacks the lowest HP enemy; deals bonus damage if the target is debuffed.",
           "unlockLevel": 1,
           "damagePct": 211,
@@ -2204,6 +2256,7 @@
     },
     {
       "heroId": "bone_crown_herald",
+      "combatRole": "mage",
       "name": "Bone Crown Herald",
       "portrait": "/images/heroes/bone_crown_herald.webp",
       "battleSide": "/images/heroes/battle-stance/bone_crown_herald.webp",
@@ -2302,6 +2355,7 @@
     },
     {
       "heroId": "red_grail_saint",
+      "combatRole": "support",
       "name": "Red Grail Saint",
       "portrait": "/images/heroes/red_grail_saint.webp",
       "battleSide": "/images/heroes/battle-stance/red_grail_saint.webp",
@@ -2393,6 +2447,7 @@
     },
     {
       "heroId": "ashchain_pyromancer",
+      "combatRole": "mage",
       "name": "Ashchain Pyromancer",
       "portrait": "/images/heroes/ashchain_pyromancer.webp",
       "battleSide": "/images/heroes/battle-stance/ashchain_pyromancer.webp",
@@ -2472,7 +2527,8 @@
           "cooldown": 4,
           "behavior": {
             "buffAtk": true,
-            "buffDef": true
+            "buffDef": false,
+            "selfCurse": true
           }
         }
       ],
@@ -2490,6 +2546,7 @@
     },
     {
       "heroId": "bloodtide_corsair",
+      "combatRole": "cavalry",
       "name": "Bloodtide Corsair",
       "portrait": "/images/heroes/bloodtide_corsair.webp",
       "battleSide": "/images/heroes/battle-stance/bloodtide_corsair.webp",
@@ -2579,6 +2636,7 @@
     },
     {
       "heroId": "crimson_totem_shaman",
+      "combatRole": "mage",
       "name": "Crimson Totem Shaman",
       "portrait": "/images/heroes/crimson_totem_shaman.webp",
       "battleSide": "/images/heroes/battle-stance/crimson_totem_shaman.webp",
@@ -2671,6 +2729,7 @@
     },
     {
       "heroId": "velvet_blood_oracle",
+      "combatRole": "mage",
       "name": "Velvet Blood Oracle",
       "portrait": "/images/heroes/velvet_blood_oracle.webp",
       "battleSide": "/images/heroes/battle-stance/velvet_blood_oracle.webp",
@@ -2768,6 +2827,7 @@
     },
     {
       "heroId": "mawborn_executioner",
+      "combatRole": "cavalry",
       "name": "Mawborn Executioner",
       "portrait": "/images/heroes/mawborn_executioner.webp",
       "battleSide": "/images/heroes/battle-stance/mawborn_executioner.webp",
@@ -2822,6 +2882,9 @@
           "slot": 3,
           "icon": "💀",
           "name": "Executioner's Glee",
+          "behavior": {
+            "execute": { "threshold": 0.35, "mult": 1.35 }
+          },
           "desc": "Huge bonus damage below 35% HP targets.",
           "unlockLevel": 5,
           "damagePct": 243,
@@ -2855,6 +2918,7 @@
     },
     {
       "heroId": "icebound_siren",
+      "combatRole": "mage",
       "name": "Icebound Siren",
       "portrait": "/images/heroes/icebound_siren.webp",
       "battleSide": "/images/heroes/battle-stance/icebound_siren.webp",
@@ -2948,6 +3012,7 @@
     },
     {
       "heroId": "frostmark_deadeye",
+      "combatRole": "archer",
       "name": "Frostmark Deadeye",
       "portrait": "/images/heroes/frostmark_deadeye.webp",
       "battleSide": "/images/heroes/battle-stance/frostmark_deadeye.webp",
@@ -3040,6 +3105,7 @@
     },
     {
       "heroId": "rimehoof_vanguard",
+      "combatRole": "cavalry",
       "name": "Rimehoof Vanguard",
       "portrait": "/images/heroes/rimehoof_vanguard.webp",
       "battleSide": "/images/heroes/battle-stance/rimehoof_vanguard.webp",
@@ -3138,6 +3204,7 @@
     },
     {
       "heroId": "infernal_war_god",
+      "combatRole": "cavalry",
       "name": "Infernal War God",
       "portrait": "/images/heroes/infernal_war_god.webp",
       "battleSide": "/images/heroes/battle-stance/infernal_war_god.webp",
@@ -3227,6 +3294,7 @@
     },
     {
       "heroId": "moon_crown_valkyrie",
+      "combatRole": "support",
       "name": "Moon Crown Valkyrie",
       "portrait": "/images/heroes/moon_crown_valkyrie.webp",
       "battleSide": "/images/heroes/battle-stance/moon_crown_valkyrie.webp",
@@ -3306,7 +3374,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 16,
         "int": 7,
@@ -3318,6 +3386,7 @@
     },
     {
       "heroId": "crimson_throne_queen",
+      "combatRole": "mage",
       "name": "Crimson Throne Queen",
       "portrait": "/images/heroes/crimson_throne_queen.webp",
       "battleSide": "/images/heroes/battle-stance/crimson_throne_queen.webp",
@@ -3417,6 +3486,7 @@
     },
     {
       "heroId": "dragonblood_warden",
+      "combatRole": "tank",
       "name": "Dragonblood Warden",
       "portrait": "/images/heroes/dragonblood_warden.webp",
       "battleSide": "/images/heroes/battle-stance/dragonblood_warden.webp",
@@ -3453,7 +3523,8 @@
           "cooldown": 4,
           "behavior": {
             "shield": true,
-            "buffDef": true
+            "buffDef": true,
+            "reflect": { "duration": 2, "power": 1.5 }
           }
         },
         {
@@ -3475,6 +3546,9 @@
           "slot": 3,
           "icon": "🔥",
           "name": "Wingfire Reflect",
+          "behavior": {
+            "reflect": { "duration": 2, "power": 1.5 }
+          },
           "desc": "Reflects a portion of fire/physical damage.",
           "unlockLevel": 5,
           "damagePct": 241,
@@ -3513,6 +3587,7 @@
     },
     {
       "heroId": "grave_king_malachar",
+      "combatRole": "mage",
       "name": "Grave King Malachar",
       "portrait": "/images/heroes/grave_king_malachar.webp",
       "battleSide": "/images/heroes/battle-stance/grave_king_malachar.webp",
@@ -3609,6 +3684,7 @@
     },
     {
       "heroId": "seraph_of_judgment",
+      "combatRole": "cavalry",
       "name": "Seraph of Judgment",
       "portrait": "/images/heroes/seraph_of_judgment.webp",
       "battleSide": "/images/heroes/battle-stance/seraph_of_judgment.webp",
@@ -3637,6 +3713,9 @@
           "slot": 1,
           "icon": "⚔️",
           "name": "Final Verdict",
+          "behavior": {
+            "execute": { "threshold": 0.4, "mult": 1.3 }
+          },
           "desc": "Deals huge damage to one enemy; bonus damage if target is below 40% HP. Deletes weakened enemies; weaker vs high-HP tanks.",
           "unlockLevel": 1,
           "damagePct": 310,
@@ -3699,6 +3778,7 @@
     },
     {
       "heroId": "velvet_hellblade",
+      "combatRole": "assassin",
       "name": "Velvet Hellblade",
       "portrait": "/images/heroes/velvet_hellblade.webp",
       "battleSide": "/images/heroes/battle-stance/velvet_hellblade.webp",
@@ -3727,6 +3807,10 @@
           "slot": 1,
           "icon": "💋",
           "name": "Infernal Kiss",
+          "behavior": {
+            "buffAtk": true,
+            "stealAtk": { "duration": 2 }
+          },
           "desc": "Attacks the weakest enemy and steals part of their ATK for 2 turns. Extremely fast and lethal; fragile if first attack fails.",
           "unlockLevel": 1,
           "damagePct": 270,
@@ -3782,6 +3866,7 @@
     },
     {
       "heroId": "blood_titan_arvok",
+      "combatRole": "tank",
       "name": "Blood Titan Arvok",
       "portrait": "/images/heroes/blood_titan_arvok.webp",
       "battleSide": "/images/heroes/battle-stance/blood_titan_arvok.webp",
@@ -3853,7 +3938,8 @@
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "buffDef": true
+            "buffDef": true,
+            "guardBelow": { "threshold": 0.5, "powerMult": 1.5 }
           }
         }
       ],
@@ -3871,6 +3957,7 @@
     },
     {
       "heroId": "lord_veyr_the_crimson",
+      "combatRole": "assassin",
       "name": "Lord Veyr the Crimson",
       "portrait": "/images/heroes/lord_veyr_the_crimson.webp",
       "battleSide": "/images/heroes/battle-stance/lord_veyr_the_crimson.webp",
@@ -3907,7 +3994,8 @@
           "cooldown": 3,
           "behavior": {
             "mark": true,
-            "antiHeal": true
+            "antiHeal": true,
+            "hasteVsMark": { "duration": 2 }
           }
         },
         {
@@ -3968,6 +4056,7 @@
     },
     {
       "heroId": "frostmourne_empress",
+      "combatRole": "mage",
       "name": "Frostmourne Empress",
       "portrait": "/images/heroes/frostmourne_empress.webp",
       "battleSide": "/images/heroes/battle-stance/frostmourne_empress.webp",
@@ -4061,6 +4150,7 @@
     },
     {
       "heroId": "bloodglass_chronomancer",
+      "combatRole": "mage",
       "name": "Bloodglass Chronomancer",
       "portrait": "/images/heroes/bloodglass_chronomancer.webp",
       "battleSide": "/images/heroes/battle-stance/bloodglass_chronomancer.webp",
@@ -4150,6 +4240,7 @@
     },
     {
       "heroId": "ashen_dragon_hunter",
+      "combatRole": "archer",
       "name": "Ashen Dragon Hunter",
       "portrait": "/images/heroes/ashen_dragon_hunter.webp",
       "battleSide": "/images/heroes/battle-stance/ashen_dragon_hunter.webp",
@@ -4185,13 +4276,18 @@
           "durationTurns": 0,
           "cooldown": 4,
           "behavior": {
-            "aoe": false
+            "aoe": false,
+            "maxHpScale": 0.06
           }
         },
         {
           "slot": 2,
           "icon": "🏹",
           "name": "Seeking Bolt",
+          "behavior": {
+            "buffDef": false,
+            "pierce": true
+          },
           "desc": "Heavy shot; ignores part of DEF.",
           "unlockLevel": 1,
           "damagePct": 178,
@@ -4239,6 +4335,7 @@
     },
     {
       "heroId": "widow_matriarch",
+      "combatRole": "assassin",
       "name": "Widow Matriarch",
       "portrait": "/images/heroes/widow_matriarch.webp",
       "battleSide": "/images/heroes/battle-stance/widow_matriarch.webp",
@@ -4267,16 +4364,16 @@
           "slot": 1,
           "icon": "🕸️",
           "name": "Widow's Web",
-          "desc": "Binds two enemies, reducing SPD and preventing buffs for 1 turn. Fast disruption; weak against cleanse-heavy teams.",
+          "desc": "Binds an enemy with sticky web, reducing SPD for 1 turn.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 3,
           "behavior": {
-            "teamHeal": true,
-            "buffEvasion": true,
-            "cleanse": true,
+            "teamHeal": false,
+            "buffEvasion": false,
+            "cleanse": false,
             "slow": true
           }
         },
@@ -4334,6 +4431,7 @@
     },
     {
       "heroId": "ironblood_marshal",
+      "combatRole": "tank",
       "name": "Ironblood Marshal",
       "portrait": "/images/heroes/ironblood_marshal.webp",
       "battleSide": "/images/heroes/battle-stance/ironblood_marshal.webp",
@@ -4421,6 +4519,7 @@
     },
     {
       "heroId": "ravager_king_tharn",
+      "combatRole": "cavalry",
       "name": "Ravager King Tharn",
       "portrait": "/images/heroes/ravager_king_tharn.webp",
       "battleSide": "/images/heroes/battle-stance/ravager_king_tharn.webp",
@@ -4449,6 +4548,10 @@
           "slot": 1,
           "icon": "🐺",
           "name": "Beast King's Fury",
+          "behavior": {
+            "buffAtk": true,
+            "rageBelow": { "threshold": 0.5, "mult": 1.3 }
+          },
           "desc": "Deals heavy melee damage and gains ATK when below 50% HP. Gets stronger as he takes damage; needs to survive to ramp up.",
           "unlockLevel": 1,
           "damagePct": 250,
@@ -4497,7 +4600,8 @@
           "cooldown": 4,
           "behavior": {
             "buffAtk": true,
-            "buffEvasion": true
+            "buffEvasion": true,
+            "guardBelow": { "threshold": 0.5, "powerMult": 2 }
           }
         }
       ],
@@ -4515,6 +4619,7 @@
     },
     {
       "heroId": "stormwrath_dreadknight",
+      "combatRole": "cavalry",
       "name": "Stormwrath Dreadknight",
       "portrait": "/images/heroes/stormwrath_dreadknight.webp",
       "battleSide": "/images/heroes/battle-stance/stormwrath_dreadknight.webp",
@@ -4609,6 +4714,7 @@
     },
     {
       "heroId": "chronarch_of_the_void",
+      "combatRole": "mage",
       "name": "Chronarch of the Void",
       "portrait": "/images/heroes/chronarch_of_the_void.webp",
       "battleSide": "/images/heroes/battle-stance/chronarch_of_the_void.webp",
@@ -4714,6 +4820,7 @@
     },
     {
       "heroId": "first_blood_matriarch",
+      "combatRole": "mage",
       "name": "First Blood Matriarch",
       "portrait": "/images/heroes/first_blood_matriarch.webp",
       "battleSide": "/images/heroes/battle-stance/first_blood_matriarch.webp",
@@ -4758,6 +4865,11 @@
           "slot": 2,
           "icon": "🗡️",
           "name": "Blade Orbit",
+          "behavior": {
+            "buffAtk": true,
+            "doubleHit": true,
+            "preferHighAtk": true
+          },
           "desc": "Command floating blood blades to strike the highest-ATK foe twice.",
           "unlockLevel": 1,
           "damagePct": 270,
@@ -4815,6 +4927,7 @@
     },
     {
       "heroId": "abyssal_crown_leviathan",
+      "combatRole": "tank",
       "name": "Abyssal Crown Leviathan",
       "portrait": "/images/heroes/abyssal_crown_leviathan.webp",
       "battleSide": "/images/heroes/battle-stance/abyssal_crown_leviathan.webp",

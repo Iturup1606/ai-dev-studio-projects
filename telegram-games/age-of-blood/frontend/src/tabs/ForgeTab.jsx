@@ -72,7 +72,6 @@ function MaterialInventoryGrid({ materials, materialsCatalog, rarityColors }) {
 
 function MaterialEconomyExtras({ userId, resources, materials, craftConfig, heroDust, onUserUpdate, onMsg }) {
   const { t } = useI18n();
-  const converters = craftConfig?.converters || {};
   const sellPrices = craftConfig?.sellPrices || {};
   const sellRatio = craftConfig?.sellRatio ?? 0.4;
   const reforgeCost = craftConfig?.reforgeCost ?? 5;
@@ -86,16 +85,6 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
 
   const matName = (id) => materialsCatalog[id]?.name || id;
 
-  const converterLabel = (resType) => {
-    const c = converters[resType];
-    if (!c) return null;
-    const net = Math.max(1, Math.round(c.materialGain * (1 - (c.feePct || 0))));
-    return (
-      <span className="material-economy-btn__label">
-        {fmt(c.resourceCost)} <ResourceIcon type={resType} size="xs" /> → {net} {matName(c.materialId)}
-      </span>
-    );
-  };
 
   async function run(action, body) {
     if (busy) return;
@@ -119,28 +108,6 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
 
   return (
     <div className="material-economy-extras">
-      <h4 className="section-title">{t('material.convertTitle')}</h4>
-      <p className="material-economy-extras__hint">{t('material.convertHint')}</p>
-      <div className="material-economy-extras__row">
-        <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.wood || 0) < (converters.wood?.resourceCost || 90)}
-          onClick={() => run('/api/craft/convert-resource', { resourceType: 'wood', batches: 1 })}>
-          {converterLabel('wood') || t('material.convWood')}
-        </button>
-        <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.stone || 0) < (converters.stone?.resourceCost || 70)}
-          onClick={() => run('/api/craft/convert-resource', { resourceType: 'stone', batches: 1 })}>
-          {converterLabel('stone') || t('material.convStone')}
-        </button>
-        <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.iron || 0) < (converters.iron?.resourceCost || 50)}
-          onClick={() => run('/api/craft/convert-resource', { resourceType: 'iron', batches: 1 })}>
-          {converterLabel('iron') || t('material.convIron')}
-        </button>
-        <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (resources?.gold || 0) < (converters.gold?.resourceCost || 800)}
-          onClick={() => run('/api/craft/convert-resource', { resourceType: 'gold', batches: 1 })}>
-          {converterLabel('gold') || t('material.convGold')}
-        </button>
-      </div>
-      <p className="material-economy-extras__hint" style={{ marginTop: 6 }}>{t('material.leatherHint')}</p>
-
       <h4 className="section-title" style={{ marginTop: 14 }}>{t('material.reforgeTitle')}</h4>
       <div className="material-economy-extras__row">
         <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (materials?.iron_ore || 0) < reforgeCost}

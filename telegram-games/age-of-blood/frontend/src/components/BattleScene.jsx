@@ -114,7 +114,11 @@ function classifyHit(entry) {
     case 'crit':     return { color: '#ff6b1a', size: '18px', icon: '💥' };
     case 'heal':     return { color: '#6fcf97', size: '14px', icon: '💚' };
     case 'regen':    return { color: '#6fcf97', size: '13px', icon: '💚' };
-    case 'dot':      return { color: '#ff7a2a', size: '13px', icon: '🔥' };
+    case 'dot':
+      // dotType от backend: яд — не «огонь»
+      if (entry.dotType === 'poison') return { color: '#6fcf97', size: '13px', icon: '☠️' };
+      if (entry.dotType === 'dot') return { color: '#b57bff', size: '13px', icon: '🩸' };
+      return { color: '#ff7a2a', size: '13px', icon: '🔥' };
     case 'aoe':      return { color: '#7b7bff', size: '14px', icon: '🌀' };
     case 'ultimate': return { color: '#ff3355', size: '18px', icon: '🌟' };
     case 'power':    return { color: '#e0b040', size: '14px', icon: '⚡' };
@@ -369,7 +373,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
     const heroClass = heroClassForUnit(h.name, ctx.teamA, ctx.teamB, heroesCatalog);
-    const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, h.name));
+    const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, unitKey));
     return (
       <BattleUnit
         key={unitKey}
@@ -400,7 +404,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         hitMaterial={hitMaterial}
         showSlash={ctx.slashFor(side, unitKey)}
         isApproaching={ctx.approachFor(side, unitKey)}
-        statuses={ctx.statusesFor(side, h.name)}
+        statuses={ctx.statusesFor(side, unitKey)}
         hpPulse={!!ctx.hpPulseFor?.(side, unitKey)}
         cc={ctx.ccFor?.(side, unitKey)}
         rage={ctx.rageFor?.(side, unitKey)}
@@ -540,8 +544,13 @@ export default function BattleScene({
         playVfxGlow(ctx.target, { color: meta.elementColor || 'rgba(255,175,110,.5)', size: crit ? 240 : 175 });
       }
       // P5: динамический свет — вспышка арены на крите/ульте.
-      if (entry.kind === 'ultimate') playVfxFlash({ color: 'rgba(255,95,115,.5)', duration: 380 });
+      if (entry.kind === 'ultimate' || entry.isUltimate) playVfxFlash({ color: 'rgba(255,95,115,.5)', duration: 380 });
       else if (crit) playVfxFlash({ color: 'rgba(255,190,110,.42)', duration: 260 });
+      // Cleanse: вспышка очищения на каждом очищенном юните (fx_cleanse был мёртвым).
+      (entry.appliedStatuses || []).filter((s) => s.type === 'cleanse').forEach((s) => {
+        const el = byKey(`${s.targetSide || targetSide}-${s.targetId || s.target}`);
+        if (el) ctx.fx('cleanse', el, { size: 150 });
+      });
       // Гибель цели — эффект смерти СРАЗУ (мгновенно вместо исчезнувшего юнита),
       // в сохранённой точке. v4: + душа отлетает вверх и кровавый след на земле.
       if (meta.deathPoint) {
@@ -946,8 +955,11 @@ export default function BattleScene({
 
       // Захват позиции цели ДО обновления HP: умирающий спрайт исчезнет из DOM,
       // поэтому эффект смерти играем в сохранённой точке (%, от оверлея).
+      // DoT/reflect тоже могут убить — точка смерти нужна и им (анимации атаки
+      // на себя при этом нет: isOffensiveEntry их исключает).
+      const canKillEntry = isOffensiveEntry(entry) || entry.kind === 'dot' || entry.kind === 'reflect';
       let deathPoint = null;
-      if (isOffensiveEntry(entry) && entry.kind !== 'heal' && Number(entry.targetHpLeft) <= 0) {
+      if (canKillEntry && entry.kind !== 'heal' && Number(entry.targetHpLeft) <= 0) {
         try {
           const arena = arenaRef.current;
           const overlay = arena && arena.querySelector(':scope > #vfx-overlay');
@@ -1029,7 +1041,7 @@ export default function BattleScene({
       const vfx = resolveBattleVfx(entry, heroClass);
       // Ближники (и монстры) без live-снаряда добегают до врага; дальники стреляют с места.
       const isMeleeBasic = isBasicAttack && !vfx.live;
-      if (offensive || entry.kind === 'heal') {
+      if (offensive || entry.kind === 'heal' || entry.kind === 'dot' || entry.kind === 'reflect') {
         setHpPulseKeys((prev) => ({ ...prev, [targetKey]: Date.now() }));
         schedule(() => {
           setHpPulseKeys((prev) => {
@@ -1061,11 +1073,19 @@ export default function BattleScene({
           schedule(() => setComboFx(null), 700 / playbackSpeed);
         }
       } else if (entry.kind === 'heal') {
-        setActive({ side: targetSide, id: targetId, name: entry.target, kind: 'heal' });
+        // Активный юнит — КАСТЕР (атакующий в записи хила), свечение — на цели.
+        // Раньше «активным» становилась цель: хилер стоял без анимации.
+        setActive({ side: attackerSide, id: attackerId, name: entry.attacker, kind: 'heal' });
         setHit(null);
         setHealing({ side: targetSide, id: targetId, name: entry.target });
       } else {
-        setActive(null);
+        // Бафф/дебафф/прочее: кастер тоже действует — показываем его активным,
+        // а не «никто не ходил».
+        if (entry.kind === 'buff') {
+          setActive({ side: attackerSide, id: attackerId, name: entry.attacker, kind: 'skill' });
+        } else {
+          setActive(null);
+        }
         setHit(null);
         setHealing(null);
         // Контроль: заморозка/оглушение — юнит пропускает ход. Помечаем визуально
@@ -1169,7 +1189,9 @@ export default function BattleScene({
       if (entry.statusApply && kind !== 'skip') {
         const sMeta = STATUS_META[entry.statusApply];
         if (sMeta) {
-          const dur = Number(entry.statusDuration) || 0;
+          // Фактическая длительность (после skillLevelScale на backend) — иконка
+          // и «Nх» теперь совпадают с реальным сроком статуса.
+          const dur = Number(entry.statusDurationApplied || entry.statusDuration) || 0;
           const sId = ++dmgIdRef.current;
           setDamageNumbers((prev) => [...prev, {
             id: sId, unitKey: targetKey,
@@ -1269,7 +1291,7 @@ export default function BattleScene({
       const damageTier = rawDamage >= 1200 ? 'heavy' : rawDamage >= 450 ? 'mid' : 'light';
       const targetIsBoss = battleResult.teamAResult.concat(battleResult.teamBResult).some((h) => h.name === entry.target && h.isBoss);
       const targetHeroClass = heroClassForUnit(entry.target, battleResult.teamAResult, battleResult.teamBResult, heroesCatalog);
-      const targetMaterial = resolveImpactMaterial(targetHeroClass, statusesFor(targetSide, entry.target));
+      const targetMaterial = resolveImpactMaterial(targetHeroClass, statusesFor(targetSide, entry.targetId || entry.target));
 
       if (isSkillAction && offensive && (fxType || vfx.impact) && !suppressLegacy) {
         const impactId = ++fxIdRef.current;
@@ -1305,15 +1327,24 @@ export default function BattleScene({
         const appliedAt = Date.now();
         const statusTargets = (entry.appliedStatuses && entry.appliedStatuses.length)
           ? entry.appliedStatuses.filter((s) => s.type && s.type !== 'cleanse')
-          : [{ type: fx.status, target: entry.target, duration: fx.duration }];
+          : [{
+            type: fx.status,
+            target: entry.target,
+            targetId: entry.targetId,
+            targetSide: entry.targetSide,
+            duration: entry.statusDurationApplied || fx.duration,
+          }];
         setUnitStatuses((prev) => {
           let next = { ...prev };
           statusTargets.forEach((st) => {
-            const onA = battleResult.teamAResult.some((h) => h.name === st.target);
-            const onB = battleResult.teamBResult.some((h) => h.name === st.target);
-            const stSide = st.side || entry.targetSide
+            // Ключ по combatantId (как HP/урон), имя — только fallback для старых логов:
+            // в PvP-зеркалках иконка иначе ложилась на одноимённого врага.
+            const stId = st.targetId || st.target;
+            const onA = battleResult.teamAResult.some((h) => (h.combatantId || h.name) === stId);
+            const onB = battleResult.teamBResult.some((h) => (h.combatantId || h.name) === stId);
+            const stSide = st.targetSide || st.side || entry.targetSide
               || (onA && !onB ? 'A' : (onB && !onA ? 'B' : targetSide));
-            const key = `${stSide}-${st.target}`;
+            const key = `${stSide}-${stId}`;
             const dur = st.duration || fx.duration;
             const exp = (entry.round || currentRound) + dur;
             const existing = (next[key] || []).filter((s) => s.type !== st.type);
@@ -1336,7 +1367,27 @@ export default function BattleScene({
         }, 800 / playbackSpeed);
       }
 
-      if (kind === 'ultimate') {
+      // Cleanse: снятые дебаффы сразу пропадают с юнита (раньше иконки висели
+      // до раунда истечения — очищение было невидимым).
+      const cleansed = (entry.appliedStatuses || []).filter((s) => s.type === 'cleanse');
+      if (cleansed.length) {
+        setUnitStatuses((prev) => {
+          let next = { ...prev };
+          cleansed.forEach((s) => {
+            const stId = s.targetId || s.target;
+            const keys = [`${s.targetSide || 'A'}-${stId}`, `${s.targetSide === 'A' ? 'B' : 'A'}-${stId}`];
+            keys.forEach((key) => {
+              if (!next[key]) return;
+              const filtered = next[key].filter((st) => !(STATUS_META[st.type]?.isDebuff));
+              next = filtered.length ? { ...next, [key]: filtered } : (() => { const n = { ...next }; delete n[key]; return n; })();
+            });
+          });
+          return next;
+        });
+      }
+
+      // Крит ультимейта приходит с kind 'crit' + isUltimate — кинематику сохраняем.
+      if (kind === 'ultimate' || entry.isUltimate) {
         setUltimateGlow(true);
         schedule(() => setUltimateGlow(false), 600 / playbackSpeed);
         duckExternalAudio(0.38, Math.round(560 / playbackSpeed));

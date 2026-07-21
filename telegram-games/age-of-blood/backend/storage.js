@@ -301,6 +301,50 @@ async function saveGuildsBlob(guilds) {
   return { ok: true };
 }
 
+// ── Режим обслуживания — общий флаг на все инстансы. На Vercel процессы не
+// разделяют память, поэтому состояние живёт в KV; без KV (локально) хватает
+// процессной переменной. ──
+const MAINTENANCE_KEY = 'aob:maintenance';
+const MAINTENANCE_FILE = path.join(path.dirname(LOCAL_DATA_FILE), 'maintenance.json');
+let localMaintenance = null;
+
+async function loadMaintenanceBlob() {
+  if (!useKv) {
+    // Читаем файл каждый раз: флаг должен переживать рестарт и быть виден
+    // другим процессам. Частоту сдерживает кэш в maintenance.js.
+    try {
+      localMaintenance = JSON.parse(fs.readFileSync(MAINTENANCE_FILE, 'utf8'));
+    } catch { localMaintenance = null; }
+    return localMaintenance;
+  }
+  try {
+    const redis = getRedis();
+    const data = await redis.get(MAINTENANCE_KEY);
+    if (!data) return null;
+    return typeof data === 'string' ? JSON.parse(data) : data;
+  } catch (e) {
+    console.error('⚠️  loadMaintenanceBlob:', e.message);
+    return null;
+  }
+}
+
+async function saveMaintenanceBlob(state) {
+  const payload = { ...state, _savedAt: Date.now() };
+  localMaintenance = payload;
+  if (!useKv) {
+    try {
+      fs.writeFileSync(MAINTENANCE_FILE, JSON.stringify(payload));
+    } catch (e) {
+      console.error('⚠️  saveMaintenanceBlob:', e.message);
+      return { ok: false, mode: 'local' };
+    }
+    return { ok: true, mode: 'local' };
+  }
+  const redis = getRedis();
+  await redis.set(MAINTENANCE_KEY, payload);
+  return { ok: true, mode: 'kv' };
+}
+
 async function loadSecurityBlob() {
   if (!useKv) return null;
   try {
@@ -739,6 +783,8 @@ module.exports = {
   getStorageMode,
   pushWorldChatMessage,
   loadWorldChatMessages,
+  loadMaintenanceBlob,
+  saveMaintenanceBlob,
   loadShopOrder,
   saveShopOrder,
   listUserOrderIds,

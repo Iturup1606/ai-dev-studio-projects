@@ -40,7 +40,9 @@ export function computeBattleStats(battleResult) {
   let crits = 0;
   for (const e of log) {
     if (!isAllyAttacker(e)) continue;
-    if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip') continue;
+    // DoT/реген — self-записи тиков (attacker === жертва), а не «нанесённый урон»
+    if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip'
+      || e.kind === 'dot' || e.kind === 'regen' || e.kind === 'buff') continue;
     if ((e.damage || 0) > 0) damageDealt += e.damage;
     if (e.kind === 'crit') crits += 1;
   }
@@ -105,7 +107,9 @@ export function computeHeroDamageStats(battleResult) {
     if (e.attackerSide && e.attackerSide !== 'A') continue;
     const key = resolveKey(e);
     if (!key) continue;
-    if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip') continue;
+    // Self-записи тиков (attacker === жертва) — не «урон героя»
+    if (e.kind === 'heal' || e.kind === 'dodge' || e.kind === 'skip'
+      || e.kind === 'dot' || e.kind === 'regen' || e.kind === 'buff') continue;
     if ((e.damage || 0) <= 0) continue;
     rowsByKey[key].damage += e.damage;
     rowsByKey[key].hits += 1;

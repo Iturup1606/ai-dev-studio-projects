@@ -385,44 +385,71 @@ const TEAM_ALLY_RE = /ally|allies|союз|отряд|team|party|всех/i;
 
 function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const behavior = resolveSkillBehavior(skill);
-  const power = skillLevelScale(skill, 0.03);
+  let power = skillLevelScale(skill, 0.03);
   const duration = Math.max(1, Number(skill?.durationTurns) || 2);
+  // Усиленная защита на низком HP (Unbreakable Core): «последний рубеж» —
+  // щиты/баффы кастера сильнее, когда он уже при смерти.
+  const guardBelow = behavior.guardBelow;
+  if (guardBelow && caster.maxHp > 0) {
+    const thr = Math.max(0, Math.min(0.9, Number(guardBelow.threshold) || 0));
+    if (caster.curHp / caster.maxHp <= thr) {
+      power = Math.min(2.5, power * Math.min(2, Number(guardBelow.powerMult) || 1));
+    }
+  }
   const liveAllies = allies.filter((f) => f.curHp > 0);
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
   const teamWide = behavior.teamHeal || TEAM_ALLY_RE.test(text);
   const targets = teamWide && liveAllies.length ? liveAllies : [caster];
 
   const applied = [];
+  // applied несёт combatantId цели: фронт вешает/снимает иконки статусов по id,
+  // а не по имени (PvP-зеркалки и одноимённые юниты).
+  const track = (entry, fighter) => {
+    applied.push({ ...entry, targetId: fighter.combatantId, targetSide: fighter.side });
+  };
   for (const t of targets) {
     if (behavior.buffDef || behavior.shield) {
       applyStatusToTarget(t, 'shield', duration, round, power);
-      applied.push({ type: 'shield', target: t.name, duration });
+      track({ type: 'shield', target: t.name, duration }, t);
     }
     if (behavior.buffAtk) {
       applyStatusToTarget(t, 'buff', duration, round, power);
-      applied.push({ type: 'buff', target: t.name, duration });
+      track({ type: 'buff', target: t.name, duration }, t);
     }
     if (behavior.buffCrit) {
       applyStatusToTarget(t, 'buff_crit', duration, round, power);
       applyStatusToTarget(t, 'buff', duration, round, Math.max(0.8, power * 0.85));
-      applied.push({ type: 'buff_crit', target: t.name, duration });
+      track({ type: 'buff_crit', target: t.name, duration }, t);
     }
     if (behavior.buffEvasion) {
       applyStatusToTarget(t, 'evasion', duration, round, power);
-      applied.push({ type: 'evasion', target: t.name, duration });
+      track({ type: 'evasion', target: t.name, duration }, t);
     }
     if (behavior.regen) {
       applyStatusToTarget(t, 'regen', duration, round, power);
-      applied.push({ type: 'regen', target: t.name, duration });
+      track({ type: 'regen', target: t.name, duration }, t);
+    }
+    if (behavior.reflect) {
+      // Шипы — бафф (НЕ негативный статус): отражение считается в pushHit
+      const refDur = Math.max(1, Math.round(Number(behavior.reflect.duration) || duration));
+      const refPow = Math.max(0.5, Math.min(2.5, Number(behavior.reflect.power) || 1));
+      applyStatusToTarget(t, 'thorns', refDur, round, refPow);
+      track({ type: 'thorns', target: t.name, duration: refDur }, t);
     }
     if (behavior.cleanse) {
       t.statuses = (t.statuses || []).filter((s) => !NEGATIVE_STATUSES.has(s.type));
-      applied.push({ type: 'cleanse', target: t.name, duration: 0 });
+      track({ type: 'cleanse', target: t.name, duration: 0 }, t);
     }
   }
   if (behavior.taunt) {
     applyStatusToTarget(caster, 'taunt', duration, round, 1);
-    applied.push({ type: 'taunt', target: caster.name, duration });
+    track({ type: 'taunt', target: caster.name, duration }, caster);
+  }
+  // Добровольный self-debuff (Infernal Pact: ATK up ценой DEF down) — curse на
+  // кастера, а не на врага: «DEF down» в описании относится к себе.
+  if (behavior.selfCurse) {
+    applyStatusToTarget(caster, 'curse', duration, round, 1);
+    track({ type: 'curse', target: caster.name, duration }, caster);
   }
 
   // Debuffs from utility skills target enemies, not allies
@@ -436,38 +463,38 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
     for (const foe of foes) {
       if (behavior.slow) {
         applyStatusToTarget(foe, 'slow', duration, round, power);
-        applied.push({ type: 'slow', target: foe.name, duration });
+        track({ type: 'slow', target: foe.name, duration }, foe);
       }
       if (behavior.stun) {
         const stunDur = Math.max(1, Number(skill?.durationTurns) || 1);
         applyStatusToTarget(foe, 'stun', stunDur, round, 1);
-        applied.push({ type: 'stun', target: foe.name, duration: stunDur });
+        track({ type: 'stun', target: foe.name, duration: stunDur }, foe);
       }
       if (behavior.freeze) {
         // Action-gauge freeze is brief; paired slow may use the full durationTurns.
         const freezeDur = behavior.slow ? 1 : Math.max(1, Math.min(2, duration));
         applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
-        applied.push({ type: 'freeze', target: foe.name, duration: freezeDur });
+        track({ type: 'freeze', target: foe.name, duration: freezeDur }, foe);
       }
       if (behavior.silence) {
         applyStatusToTarget(foe, 'silence', duration, round, power);
-        applied.push({ type: 'silence', target: foe.name, duration });
+        track({ type: 'silence', target: foe.name, duration }, foe);
       }
       if (behavior.blind) {
         applyStatusToTarget(foe, 'blind', Math.max(1, duration), round, power);
-        applied.push({ type: 'blind', target: foe.name, duration: Math.max(1, duration) });
+        track({ type: 'blind', target: foe.name, duration: Math.max(1, duration) }, foe);
       }
       if (behavior.mark) {
         applyStatusToTarget(foe, 'mark', Math.max(2, duration), round, power);
-        applied.push({ type: 'mark', target: foe.name, duration: Math.max(2, duration) });
+        track({ type: 'mark', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.antiHeal) {
         applyStatusToTarget(foe, 'anti_heal', Math.max(2, duration), round, 1);
-        applied.push({ type: 'anti_heal', target: foe.name, duration: Math.max(2, duration) });
+        track({ type: 'anti_heal', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.curse) {
         applyStatusToTarget(foe, 'curse', duration, round, power);
-        applied.push({ type: 'curse', target: foe.name, duration });
+        track({ type: 'curse', target: foe.name, duration }, foe);
       }
     }
   }
@@ -536,6 +563,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     voidClockUsed: false,
     abyssalDominionUsed: false,
     skipNextTurn: false,
+    // Кэш behavior-флагов уровня бойца (срабатывают вне конкретного навыка),
+    // чтобы не дергать resolveSkillBehavior на каждый удар.
+    counterOnDodge: (h.skills || []).some((s) => resolveSkillBehavior(s).counterOnDodge),
   }));
   const a = prep(teamA, 'A');
   const b = prep(teamB, 'B');
@@ -595,7 +625,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     });
   }
 
-  function pushHit(attacker, target, dmgRaw, isCrit, kind, skillName, actionType, skill = null) {
+  function pushHit(attacker, target, dmgRaw, isCrit, kind, skillName, actionType, skill = null, isRiposte = false) {
     const fx = resolveSkillFx(skillName, kind, actionType, skill);
     const skillBehavior = skill ? resolveSkillBehavior(skill) : {};
     if (checkDodge(attacker, target, rng, round)) {
@@ -610,7 +640,14 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         statusApply: dodgeStatus,
         statusDuration: dodgeStatus ? (fx.statusDuration || 0) : 0,
       });
-      return;
+      // Veil Riposte: боец с counterOnDodge отвечает базовой атакой на любое
+      // своё уклонение. isRiposte запрещает встречную контратаку — иначе два
+      // дуэлянта с этим флагом зациклили бы друг друга.
+      if (!isRiposte && target.counterOnDodge && target.curHp > 0 && attacker.curHp > 0) {
+        const riposte = resolveHit(target, baseDamage(target), rng, round);
+        pushHit(target, attacker, riposte.damage, riposte.isCrit, 'attack', null, 'attack', null, true);
+      }
+      return false;
     }
     const roleMult = roleCounterMultiplier(attacker.role, target.role);
     const elemMult = elementCounterMultiplier(attacker.element, target.element);
@@ -624,6 +661,38 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const cursePow = statusPower(target, 'curse', round);
     const curseMult = cursePow > 0 ? 1 + Math.min(0.25, 0.1 * cursePow) : 1;
     let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult));
+    // Пороговые/условные множители навыков — все строго ДО HIT_CAP (кап остаётся
+    // финальной линией защиты баланса). Клампы: mult ≤ 2, pct от maxHp ≤ 0.15.
+    const execute = skillBehavior.execute;
+    if (execute && target.maxHp > 0) {
+      // Добивание: порог проверяется по HP цели ДО этого удара
+      const thr = Math.max(0, Math.min(0.9, Number(execute.threshold) || 0));
+      if (target.curHp / target.maxHp <= thr) {
+        dmg = Math.max(1, Math.round(dmg * Math.min(2, Number(execute.mult) || 1)));
+      }
+    }
+    const rageBelow = skillBehavior.rageBelow;
+    if (rageBelow && attacker.maxHp > 0) {
+      // Ярость на низком HP атакующего
+      const thr = Math.max(0, Math.min(0.9, Number(rageBelow.threshold) || 0));
+      if (attacker.curHp / attacker.maxHp <= thr) {
+        dmg = Math.max(1, Math.round(dmg * Math.min(2, Number(rageBelow.mult) || 1)));
+      }
+    }
+    if (skillBehavior.vsDebuffed) {
+      // Бонус по ослабленной цели: любой активный негативный статус
+      const debuffed = (target.statuses || []).some(
+        (s) => NEGATIVE_STATUSES.has(s.type) && s.expiresRound > round,
+      );
+      if (debuffed) {
+        dmg = Math.max(1, Math.round(dmg * Math.min(2, Number(skillBehavior.vsDebuffed) || 1)));
+      }
+    }
+    if (skillBehavior.maxHpScale) {
+      // Плоская добавка от maxHp цели — анти-босс/анти-танк профиль
+      const pct = Math.max(0, Math.min(0.15, Number(skillBehavior.maxHpScale) || 0));
+      dmg += Math.round(target.maxHp * pct);
+    }
     // Front-line cover: a bypass attacker (mage/archer/assassin) reaching past a
     // still-living tank at a non-tank target loses part of the hit — the tank
     // guards the back row, so going around it is never free.
@@ -639,10 +708,18 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const shieldPow = statusPower(target, 'shield', round);
     const shieldAbsorb = shieldPow > 0 ? Math.min(0.35, 0.15 * shieldPow) : 0;
     const defPct = target.statBonuses?.defensePct || 0;
-    const mitigation = Math.min(0.80, absorb + shieldAbsorb + defPct);
+    // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
+    // контры и HIT_CAP при этом работают как обычно.
+    const mitigation = skillBehavior.pierce
+      ? 0
+      : Math.min(0.80, absorb + shieldAbsorb + defPct);
     if (mitigation > 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
     if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * seasonModifier.damageTakenMult));
+    }
+    // Weekly boss modifier (armor_break): цель получает больше урона на этой неделе
+    if (target.weeklyModifier?.damageTakenMult) {
+      dmg = Math.max(1, Math.round(dmg * target.weeklyModifier.damageTakenMult));
     }
     const maxHitPct = HIT_CAP_PCT[kind] ?? HIT_CAP_PCT.default;
     const maxHit = Math.max(1, Math.round(target.maxHp * maxHitPct));
@@ -663,6 +740,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         round,
         attacker: voidClockBearer.name,
         target: target.name,
+        attackerId: voidClockBearer.combatantId,
+        targetId: target.combatantId,
+        attackerSide: voidClockBearer.side,
+        targetSide: target.side,
         damage: 0,
         targetHpLeft: 1,
         kind: 'buff',
@@ -676,6 +757,24 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       dmg = Math.max(0, before - 1);
       target.curHp = 1;
       target.cheatDeathUsed = true;
+      // Спасение от смерти должно быть видно игроку: иначе юнит выживает
+      // с 1 HP после «смертельного» числа без объяснения.
+      log.push({
+        round,
+        attacker: target.name,
+        target: target.name,
+        attackerId: target.combatantId,
+        targetId: target.combatantId,
+        attackerSide: target.side,
+        targetSide: target.side,
+        damage: 0,
+        targetHpLeft: 1,
+        kind: 'buff',
+        skillName: 'Cheat Death',
+        actionType: 'cheat_death',
+        attackerRage: target.rage,
+        targetRage: target.rage,
+      });
     } else {
       dmg = Math.min(dmg, target.curHp);
       target.curHp = Math.max(0, target.curHp - dmg);
@@ -685,6 +784,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     target.rage = Math.min(RAGE_MAX, (target.rage || 0) + (isCrit ? RAGE_PER_CRIT_TAKEN : RAGE_PER_HIT_TAKEN));
 
     const lifestealPct = (attacker.lifestealPct || 0)
+      + (attacker.equipSpecials?.lifesteal || 0) // вампиризм с роллов экипировки
       + (skillBehavior.lifesteal ? 0.08 : 0);
     let lifestealHeal = 0;
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
@@ -697,11 +797,64 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
     }
 
-    const thornsPct = target.thornsPct || 0;
+    // Бафф 'thorns' (reflect-навыки) добавляется к экипировочному thornsPct;
+    // общий кап отражения остаётся 0.35.
+    const thornsPct = (target.thornsPct || 0) + statusPower(target, 'thorns', round) * 0.08;
     let thornsDamage = 0;
     if (thornsPct > 0 && dmg > 0 && attacker.curHp > 0) {
       const reflect = Math.max(1, Math.round(dmg * Math.min(0.35, thornsPct)));
-      attacker.curHp = Math.max(0, attacker.curHp - reflect);
+      // Отражение не обходит защиту от смерти: Void Clock и cheat-death
+      // атакующего срабатывают так же, как от прямого удара или DoT-тика.
+      if (attacker.curHp - reflect <= 0) {
+        const alliesOfAttacker = sideTeam(attacker);
+        const attackerVoidClock = alliesOfAttacker.find(
+          (f) => f.mythicTraitKey === 'void_clock' && f.curHp > 0 && !f.voidClockUsed,
+        );
+        if (attackerVoidClock) {
+          attacker.curHp = 1;
+          attackerVoidClock.voidClockUsed = true;
+          attacker.skipNextTurn = true;
+          log.push({
+            round,
+            attacker: attackerVoidClock.name,
+            target: attacker.name,
+            attackerId: attackerVoidClock.combatantId,
+            targetId: attacker.combatantId,
+            attackerSide: attackerVoidClock.side,
+            targetSide: attacker.side,
+            damage: 0,
+            targetHpLeft: 1,
+            kind: 'buff',
+            skillName: 'Void Clock',
+            actionType: 'mythic',
+            attackerRage: attackerVoidClock.rage,
+            targetRage: attacker.rage,
+          });
+        } else if (attacker.cheatDeath && !attacker.cheatDeathUsed) {
+          attacker.curHp = 1;
+          attacker.cheatDeathUsed = true;
+          log.push({
+            round,
+            attacker: attacker.name,
+            target: attacker.name,
+            attackerId: attacker.combatantId,
+            targetId: attacker.combatantId,
+            attackerSide: attacker.side,
+            targetSide: attacker.side,
+            damage: 0,
+            targetHpLeft: 1,
+            kind: 'buff',
+            skillName: 'Cheat Death',
+            actionType: 'cheat_death',
+            attackerRage: attacker.rage,
+            targetRage: attacker.rage,
+          });
+        } else {
+          attacker.curHp = 0;
+        }
+      } else {
+        attacker.curHp -= reflect;
+      }
       thornsDamage = reflect;
     }
 
@@ -722,6 +875,26 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       else if (skillBehavior.mark) { logStatus = 'mark'; logDuration = 3; }
       else if (skillBehavior.antiHeal) { logStatus = 'anti_heal'; logDuration = 2; }
     }
+    // Weekly boss modifier (poison_miasma / frost_slow): удары босса вешают статус
+    const weeklyOnHit = attacker.weeklyModifier?.onHitStatus || null;
+    const weeklyOnHitDuration = weeklyOnHit
+      ? Math.max(1, Number(attacker.weeklyModifier?.duration) || 1)
+      : 0;
+    if (!logStatus && weeklyOnHit) {
+      logStatus = weeklyOnHit;
+      logDuration = weeklyOnHitDuration;
+    }
+    // Кража ATK (stealAtk): в логе удара виден curse на цели
+    if (!logStatus && skillBehavior.stealAtk) {
+      logStatus = 'curse';
+      logDuration = Math.max(1, Math.round(Number(skillBehavior.stealAtk.duration) || 2));
+    }
+
+    // Фактически применяемая длительность FX-статуса (после skillLevelScale) — чтобы
+    // UI показывал «Nх» и гасил иконку по реальному сроку, а не по сырому значению.
+    const offensiveFxDurationApplied = (offensiveFxStatus && offensiveFxDuration > 0)
+      ? Math.max(1, Math.round(offensiveFxDuration * skillLevelScale(skill, 0.02, 1.8)))
+      : 0;
 
     log.push({
       round, attacker: attacker.name, target: target.name,
@@ -730,6 +903,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       damage: dmg, targetHpLeft: target.curHp,
       kind: isCrit ? 'crit' : kind, skillName: skillName || null,
       actionType: actionType || kind,
+      isUltimate: kind === 'ultimate' || undefined, // крит ульты не должен терять кинематику
       isCounter: counterMult > 1,
       elementCounter: elemMult > 1, // стихийное преимущество (×1.15) — для плашки «⚡ Эффективно»
       roleCounter: roleMult > 1,    // ролевое преимущество (×) — для плашки «🔰 Контра»
@@ -737,6 +911,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       fxType: fx.groundFx,
       statusApply: logStatus,
       statusDuration: logDuration,
+      statusDurationApplied: offensiveFxDurationApplied || undefined,
       lifestealHeal: lifestealHeal || undefined,
       thornsDamage: thornsDamage || undefined,
     });
@@ -784,8 +959,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
     if (offensiveFxStatus && offensiveFxDuration > 0) {
       const statusPow = skill ? skillLevelScale(skill, 0.03) : 1;
-      const duration = Math.max(1, Math.round(offensiveFxDuration * skillLevelScale(skill, 0.02, 1.8)));
-      applyStatusToTarget(target, offensiveFxStatus, duration, round, statusPow);
+      applyStatusToTarget(target, offensiveFxStatus, offensiveFxDurationApplied, round, statusPow);
     }
     if (skillBehavior.mark) {
       applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, 0.03));
@@ -805,6 +979,22 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (skillBehavior.stun) {
       applyStatusToTarget(target, 'stun', Math.max(1, Number(skill?.durationTurns) || 1), round, 1);
     }
+    // Weekly boss modifier: статус с каждого удара босса (poison/freeze и т.п.)
+    if (weeklyOnHit && dmg > 0 && target.curHp > 0) {
+      applyStatusToTarget(target, weeklyOnHit, weeklyOnHitDuration, round, 1);
+    }
+    // Кража ATK: проклятие цели + равный бафф атакующему
+    if (skillBehavior.stealAtk) {
+      const stealDur = Math.max(1, Math.round(Number(skillBehavior.stealAtk.duration) || 2));
+      applyStatusToTarget(target, 'curse', stealDur, round, 1);
+      applyStatusToTarget(attacker, 'buff', stealDur, round, 1);
+    }
+    // Ускорение по помеченной цели: markPow посчитан до удара — «на момент удара»
+    if (skillBehavior.hasteVsMark && markPow > 0) {
+      const hasteDur = Math.max(1, Math.round(Number(skillBehavior.hasteVsMark.duration) || 2));
+      applyStatusToTarget(attacker, 'evasion', hasteDur, round, 1);
+    }
+    return true;
   }
 
   function applyRoundStatusEffects(fighters) {
@@ -815,10 +1005,26 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const poisonPow = statusPower(f, 'poison', round);
       const dotPow = statusPower(f, 'dot', round);
       const regenPow = statusPower(f, 'regen', round);
-      if (burnPow > 0) delta -= Math.max(6, Math.round(f.maxHp * 0.012 * burnPow));
-      if (poisonPow > 0) delta -= Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow));
+      // dotType — доминирующий источник тика, чтобы UI показывал верную иконку
+      // (яд ≠ ожог), а не всегда 🔥.
+      let dotType = null;
+      let dotTop = 0;
+      if (burnPow > 0) {
+        const d = Math.max(6, Math.round(f.maxHp * 0.012 * burnPow));
+        delta -= d;
+        if (d > dotTop) { dotTop = d; dotType = 'burn'; }
+      }
+      if (poisonPow > 0) {
+        const d = Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow));
+        delta -= d;
+        if (d > dotTop) { dotTop = d; dotType = 'poison'; }
+      }
       // Generic DoT (FX status "dot") ticks like a light burn
-      if (dotPow > 0) delta -= Math.max(6, Math.round(f.maxHp * 0.012 * dotPow));
+      if (dotPow > 0) {
+        const d = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow));
+        delta -= d;
+        if (d > dotTop) { dotTop = d; dotType = 'dot'; }
+      }
       if (regenPow > 0) {
         const regenScale = round >= suddenDeathFrom
           ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1))
@@ -843,9 +1049,42 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           f.curHp = 1;
           voidClockBearer.voidClockUsed = true;
           f.skipNextTurn = true;
+          log.push({
+            round,
+            attacker: voidClockBearer.name,
+            target: f.name,
+            attackerId: voidClockBearer.combatantId,
+            targetId: f.combatantId,
+            attackerSide: voidClockBearer.side,
+            targetSide: f.side,
+            damage: 0,
+            targetHpLeft: 1,
+            kind: 'buff',
+            skillName: 'Void Clock',
+            actionType: 'mythic',
+            attackerRage: voidClockBearer.rage,
+            targetRage: f.rage,
+          });
         } else if (f.cheatDeath && !f.cheatDeathUsed) {
           f.curHp = 1;
           f.cheatDeathUsed = true;
+          // Видимое спасение от DoT-тика (см. такую же запись в pushHit)
+          log.push({
+            round,
+            attacker: f.name,
+            target: f.name,
+            attackerId: f.combatantId,
+            targetId: f.combatantId,
+            attackerSide: f.side,
+            targetSide: f.side,
+            damage: 0,
+            targetHpLeft: 1,
+            kind: 'buff',
+            skillName: 'Cheat Death',
+            actionType: 'cheat_death',
+            attackerRage: f.rage,
+            targetRage: f.rage,
+          });
         }
       }
       tryAbyssalDominion(f);
@@ -860,6 +1099,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         damage: before - f.curHp,
         targetHpLeft: f.curHp,
         kind: delta < 0 ? 'dot' : 'regen',
+        dotType: delta < 0 ? dotType : undefined,
         skillName: null,
         actionType: 'status_tick',
         attackerRage: f.rage,
@@ -946,7 +1186,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const fxMap = {
         slow: 'ice', freeze: 'arcane', stun: 'arcane', shield: 'shield', buff: 'buff', buff_crit: 'buff',
         evasion: 'wind', taunt: 'shield', silence: 'dark', blind: 'dark', mark: 'physical', anti_heal: 'dark',
-        curse: 'dark', regen: 'heal',
+        curse: 'dark', regen: 'heal', thorns: 'shield',
       };
       log.push({
         round,
@@ -954,6 +1194,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         target: primary?.target || fighter.name,
         attackerId: fighter.combatantId,
         attackerSide: fighter.side,
+        // Иконки/эффекты цели по id — иначе в зеркалках бафф ложится на врага
+        targetId: primary?.targetId || fighter.combatantId,
+        targetSide: primary?.targetSide || fighter.side,
         damage: 0,
         targetHpLeft: fighter.curHp,
         kind: 'buff',
@@ -972,7 +1215,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const behavior = resolveSkillBehavior(skill);
       if (!skillHasDamage(skill)) return null;
       if (!(behavior.shield || behavior.buffDef || behavior.buffAtk || behavior.buffCrit
-        || behavior.buffEvasion || behavior.taunt || behavior.cleanse)) {
+        || behavior.buffEvasion || behavior.taunt || behavior.cleanse || behavior.reflect)) {
         return null;
       }
       return applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
@@ -1011,6 +1254,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (behavior.taunt) {
         applyStatusToTarget(fighter, 'taunt', 2, round, 1);
       }
+      // Reflect на heal-навыке (Dragon Wing Guard): шипы союзникам вместе с
+      // лечением — heal-путь не проходит через applyUtilityBuffEffects.
+      if (behavior.reflect && liveAllies.length) {
+        const refDur = Math.max(1, Math.round(Number(behavior.reflect.duration) || 2));
+        const refPow = Math.max(0.5, Math.min(2.5, Number(behavior.reflect.power) || 1));
+        const applied = liveAllies.map((ally) => {
+          applyStatusToTarget(ally, 'thorns', refDur, round, refPow);
+          return { type: 'thorns', target: ally.name, duration: refDur };
+        });
+        logBuffAction(skill, applied);
+      }
     }
 
     function applyCleaveSplash(primaryTarget, skill, actionMult, hitKind, actionType) {
@@ -1024,15 +1278,56 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       pushHit(fighter, second, damage, isCrit, hitKind, skill.name, actionType, skill);
     }
 
+    // preferHighAtk (Blade Orbit): цель — живой враг с макс. str+int вместо
+    // стандартного pickTarget.
+    function pickSkillTarget(behavior) {
+      const live = enemies.filter((e) => e.curHp > 0);
+      if (!live.length) return null;
+      if (behavior.preferHighAtk) {
+        return live.reduce((best, e) =>
+          ((e.stats.str + e.stats.int) > (best.stats.str + best.stats.int) ? e : best), live[0]);
+      }
+      return pickTarget(fighter, live, focus, rng, round);
+    }
+
+    // doubleHit: второй удар по той же цели с ×0.6 урона, тоже через pushHit
+    function maybeDoubleHit(behavior, first, actionMult, hitKind, actionType) {
+      if (!behavior.doubleHit || !first.landed) return;
+      if (fighter.curHp <= 0 || first.tgt.curHp <= 0) return;
+      const { damage, isCrit } = resolveHit(fighter, base * actionMult * 0.6, rng, round);
+      pushHit(fighter, first.tgt, damage, isCrit, hitKind, action.skill.name, actionType, action.skill);
+    }
+
+    // extraAttack: шанс бесплатно повторить навык один раз (кулдаун уже
+    // выставлен; повтор не вызывает новый повтор — цепочек нет by design).
+    function maybeExtraAttack(behavior, first, strike) {
+      if (!behavior.extraAttack || !first?.landed || fighter.curHp <= 0) return;
+      if (rng() < Math.min(1, Number(behavior.extraAttack.chance) || 0)) {
+        strike();
+      }
+    }
+
     if (action.type === 'aoe') {
+      const behavior = resolveSkillBehavior(action.skill);
       const actionMult = skillDamageMultiplier(action.skill, 0.65) * skillLevelScale(action.skill, 0.025);
       const hitKind = (action.skill?.slot === 4) ? 'ultimate' : 'aoe';
-      for (const tgt of liveEnemies) {
-        // Thorns from an earlier target can kill the caster mid-swing — stop the
-        // AoE immediately so a dead attacker doesn't keep hitting the rest.
-        if (fighter.curHp <= 0) break;
-        const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
-        pushHit(fighter, tgt, damage, isCrit, hitKind, action.skill.name, 'aoe', action.skill);
+      const strikeAll = (targets) => {
+        let landed = false;
+        for (const tgt of targets) {
+          // Thorns from an earlier target can kill the caster mid-swing — stop the
+          // AoE immediately so a dead attacker doesn't keep hitting the rest.
+          if (fighter.curHp <= 0) break;
+          const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
+          if (pushHit(fighter, tgt, damage, isCrit, hitKind, action.skill.name, 'aoe', action.skill)) landed = true;
+        }
+        return landed;
+      };
+      const landed = strikeAll(liveEnemies);
+      // extraAttack: шанс бесплатно повторить веер по ещё живым врагам (кулдаун
+      // уже выставлен; повтор не может триггерить ещё один повтор).
+      if (landed && fighter.curHp > 0 && behavior.extraAttack
+        && rng() < Math.min(1, Number(behavior.extraAttack.chance) || 0)) {
+        strikeAll(enemies.filter((e) => e.curHp > 0));
       }
       // Hybrid AoE (Bloodstorm, Siphon, …): area damage then heal
       if (skillHasHeal(action.skill)) applySupportHeal(action.skill, 0.14);
@@ -1070,15 +1365,25 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     if (action.type === 'hybrid') {
       if (skillHasHeal(action.skill)) applySupportHeal(action.skill, 0.14);
+      const behavior = resolveSkillBehavior(action.skill);
       const guard = applyGuardBuffsIfNeeded(action.skill);
       if (guard?.applied?.length && !skillHasHeal(action.skill)) {
         logBuffAction(action.skill, guard.applied);
       }
-      const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
       const actionMult = skillDamageMultiplier(action.skill, 1.25) * skillLevelScale(action.skill, 0.03);
-      const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
-      pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'hybrid', action.skill);
-      applyCleaveSplash(tgt, action.skill, actionMult, 'power', 'hybrid');
+      const strike = () => {
+        const tgt = pickSkillTarget(behavior);
+        if (!tgt) return null;
+        const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
+        const landed = pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'hybrid', action.skill);
+        const res = { tgt, landed };
+        maybeDoubleHit(behavior, res, actionMult, 'power', 'hybrid');
+        return res;
+      };
+      const first = strike();
+      if (!first) return;
+      applyCleaveSplash(first.tgt, action.skill, actionMult, 'power', 'hybrid');
+      maybeExtraAttack(behavior, first, strike);
       return;
     }
 
@@ -1121,13 +1426,23 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
 
     if (action.type === 'power') {
+      const behavior = resolveSkillBehavior(action.skill);
       const guard = applyGuardBuffsIfNeeded(action.skill);
       if (guard?.applied?.length) logBuffAction(action.skill, guard.applied);
-      const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
       const actionMult = skillDamageMultiplier(action.skill, 1.4) * skillLevelScale(action.skill, 0.03);
-      const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
-      pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'power', action.skill);
-      applyCleaveSplash(tgt, action.skill, actionMult, 'power', 'power');
+      const strike = () => {
+        const tgt = pickSkillTarget(behavior);
+        if (!tgt) return null;
+        const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
+        const landed = pushHit(fighter, tgt, damage, isCrit, 'power', action.skill.name, 'power', action.skill);
+        const res = { tgt, landed };
+        maybeDoubleHit(behavior, res, actionMult, 'power', 'power');
+        return res;
+      };
+      const first = strike();
+      if (!first) return;
+      applyCleaveSplash(first.tgt, action.skill, actionMult, 'power', 'power');
+      maybeExtraAttack(behavior, first, strike);
       return;
     }
 
