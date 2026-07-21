@@ -1,13 +1,33 @@
 /* Изометрическая карта города — главный экран (1.4) */
 .iso-town {
-  position: absolute;
-  inset: 0;
+  /* В потоке grid-хаба (ряд «title») — шапка не перекрывает здания */
+  position: relative;
+  grid-area: title;
+  min-height: 0;
   overflow: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
   background: #0b0e14;
+}
+
+/* Панели хаба поверх карты: клики идут СКВОЗЬ фон панелей к зданиям,
+   а по самим кнопкам/карточкам — как обычно. Иначе Замок и крайние здания
+   оказываются под «мёртвыми» зонами профиля/отряда. */
+.castle-hub__top,
+.castle-hub__right-col,
+.castle-hub__side-left,
+.castle-hub__float-actions {
+  pointer-events: none;
+}
+.castle-hub__top :is(button, a, input, [role="button"]),
+.castle-hub__right-col :is(button, a, input, [role="button"]),
+.castle-hub__side-left :is(button, a, input, [role="button"]),
+.castle-hub__float-actions :is(button, a, input, [role="button"]),
+.castle-hub__top .hub-profile-card,
+.castle-hub__right-col .hub-squad-card {
+  pointer-events: auto;
 }
 .iso-town:active { cursor: grabbing; }
 

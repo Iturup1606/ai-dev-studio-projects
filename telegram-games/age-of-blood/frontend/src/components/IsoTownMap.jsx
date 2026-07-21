@@ -71,11 +71,12 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     };
   }
 
-  // Центрируем карту при первом показе
+  // Стартовый вид: по горизонтали центр, по вертикали — от верхнего края,
+  // чтобы верхний ряд зданий был виден и кликабелен без панорамы
   useEffect(() => {
     if (canvasSize.w && offset.x === 0 && offset.y === 0) {
       const vp = viewportRef.current;
-      if (vp) setOffset(clampOffset(-(canvasSize.w - vp.clientWidth) / 2, -(canvasSize.h - vp.clientHeight) / 2));
+      if (vp) setOffset(clampOffset(-(canvasSize.w - vp.clientWidth) / 2, 0));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasSize.w]);
@@ -83,7 +84,11 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
   const onPointerDown = (e) => {
     dragRef.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y };
     movedRef.current = false;
-    viewportRef.current?.setPointerCapture?.(e.pointerId);
+    // Захват указателя только для пустой области: если захватить pointer над
+    // зданием, click ретarget'ится на вьюпорт и кнопка не получает onClick.
+    if (!e.target.closest?.('.iso-town__bld, .iso-town__plot, .iso-town__popup')) {
+      viewportRef.current?.setPointerCapture?.(e.pointerId);
+    }
   };
   const onPointerMove = (e) => {
     const d = dragRef.current;
