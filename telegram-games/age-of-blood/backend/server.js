@@ -3998,12 +3998,18 @@ app.post('/api/dev/boss-victory', (req, res) => {
 const guilds = {};        // guildId -> guild object
 guildsRef = guilds;        // связываем с автосохранением, объявленным выше
 
+// Повтор операции при STORAGE_CONFLICT: перечитываем игрока из KV и
+// выполняем валидацию+мутацию+сохранение заново (см. backend/save-retry.js).
+const { createConflictRetry } = require('./save-retry');
+const withConflictRetry = createConflictRetry({ users, storage, migratePlayerProfile });
+
 registerBuildingRoutes(app, {
   users,
   guilds,
   ac,
   publicState,
   saveDataToDisk,
+  withConflictRetry,
   applyPassiveIncome,
   BUILDINGS_META,
   MAX_BUILDING_LEVEL,

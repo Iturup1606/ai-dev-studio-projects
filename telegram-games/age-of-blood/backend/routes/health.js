@@ -3,6 +3,8 @@ const { isSolanaRuntimeLoaded, getTreasuryStatusSafe } = require('../solana-load
 const { getSolanaProductionReadiness } = require('../solana-config');
 const { CRITICAL_API_ROUTES } = require('../api-routes-manifest');
 const { getAuthMode } = require('../env-guard');
+// Версия API — из package.json (единый источник), с возможностью переопределения через env.
+const API_VERSION = process.env.APP_VERSION || require('../package.json').version;
 
 async function buildHealthPayload(deps) {
   const { users, guildsRef, IS_VERCEL } = deps;
@@ -49,7 +51,7 @@ async function buildHealthPayload(deps) {
   return {
     ok: !storageBlocked,
     service: 'age-of-blood-api',
-    version: '1.0.0',
+    version: API_VERSION,
     stage: 'web3-production',
     storage: {
       ...info,
