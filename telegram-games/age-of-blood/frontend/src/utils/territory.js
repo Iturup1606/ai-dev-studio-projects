@@ -1,14 +1,41 @@
 // ECON_SCALE=10 — мягкие валюты масштабированы; держим в синхроне с backend/economy.js.
 export const ECON_SCALE_UI = 10;
+// Держим в синхроне с backend/territory.js: добыча зависит от УРОВНЯ шахты,
+// а не от ресурса. За полный цикл в 4 часа: ур.1 → 240К, ур.2 → 480К.
+export const TERRITORY_CAP_HOURS_UI = 4;
+export const TERRITORY_TIER_YIELD_UI = [240000, 480000];
+
+/** Ставка шахты в час по индексу слота (0 → ур.1, дальше → ур.2). */
+export function territoryRateUI(slotIndex) {
+  const tier = Math.min(1, Math.max(0, Number(slotIndex) || 0));
+  return TERRITORY_TIER_YIELD_UI[tier] / TERRITORY_CAP_HOURS_UI;
+}
+
 export const TERRITORY_TYPES_UI = [
-  { id: 'gold', name: 'Золотые прииски', short: 'Прииск', facilityIcon: 'pickaxe', color: '#e8b94d', rate: 180 * ECON_SCALE_UI, guardBaseHp: 1600 },
-  { id: 'wood', name: 'Лесопилки', short: 'Лес', color: '#4a8c4a', rate: 140 * ECON_SCALE_UI, guardBaseHp: 1400 },
-  { id: 'stone', name: 'Каменоломни', short: 'Камень', color: '#9aa3ad', rate: 110 * ECON_SCALE_UI, guardBaseHp: 1300 },
-  { id: 'iron', name: 'Железные рудники', short: 'Руда', facilityIcon: 'gears', color: '#7a8a9a', rate: 124 * ECON_SCALE_UI, guardBaseHp: 1420 },
+  { id: 'gold', name: 'Золотые прииски', short: 'Прииск', facilityIcon: 'pickaxe', color: '#e8b94d', guardBaseHp: 1600 },
+  { id: 'wood', name: 'Лесопилки', short: 'Лес', color: '#4a8c4a', guardBaseHp: 1400 },
+  { id: 'stone', name: 'Каменоломни', short: 'Камень', color: '#9aa3ad', guardBaseHp: 1300 },
+  { id: 'iron', name: 'Железные рудники', short: 'Руда', facilityIcon: 'gears', color: '#7a8a9a', guardBaseHp: 1420 },
 ];
+// Штраф за досрочный отзыв отряда — зеркало backend/territory.js.
+export const TERRITORY_RECALL_PENALTY_UI = [
+  { beforeHours: 2, pct: 0.50 },
+  { beforeHours: 3, pct: 0.35 },
+  { beforeHours: TERRITORY_CAP_HOURS_UI, pct: 0.25 },
+];
+
+/** Доля добытого, которая сгорит при отзыве отряда прямо сейчас. */
+export function recallPenaltyPctUI(slot) {
+  if (!slot?.claimed || !slot.claimedAt) return 0;
+  const hours = (Date.now() - slot.claimedAt) / 3600000;
+  for (const step of TERRITORY_RECALL_PENALTY_UI) {
+    if (hours < step.beforeHours) return step.pct;
+  }
+  return 0;
+}
+
 export const TERRITORY_MAX_SLOTS_UI = 6;
-export const TERRITORY_CAP_HOURS_UI = 8;
-export const TERRITORY_MANUAL_BONUS_UI = 1.15;
+export const TERRITORY_MANUAL_BONUS_UI = 1;
 export const TERRITORY_EXPAND_BASE_UI = 10000 * ECON_SCALE_UI;
 export const TERRITORY_EXPAND_GROWTH_UI = 2.5;
 

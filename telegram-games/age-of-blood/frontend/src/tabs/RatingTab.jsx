@@ -8,6 +8,8 @@ import { useI18n } from '../i18n';
 import './RatingTab.css';
 
 const MODES = [
+  // Главный зачёт сезона — кто быстрее отстроил город за 30 дней.
+  { id: 'prosperity', icon: '/images/rating/icons/mode-power.webp', endpoint: '/api/leaderboard/prosperity' },
   { id: 'power', icon: '/images/rating/icons/mode-power.webp', endpoint: '/api/leaderboard' },
   { id: 'floors', icon: '/images/rating/icons/mode-floors.webp', endpoint: '/api/leaderboard/floors' },
   { id: 'pvp', icon: '/images/rating/icons/mode-pvp.webp', endpoint: '/api/pvp/leaderboard' },
@@ -74,6 +76,7 @@ function LordAvatar({ templateId }) {
 function metricFor(mode, entry) {
   const icon = MODES.find((item) => item.id === mode)?.icon;
   let value = entry.wins ?? 0;
+  if (mode === 'prosperity') value = entry.prosperity ?? 0;
   if (mode === 'power') value = entry.power;
   if (mode === 'floors') value = entry.towerFloor ?? 0;
   if (mode === 'pvp') value = entry.arenaRating ?? 0;

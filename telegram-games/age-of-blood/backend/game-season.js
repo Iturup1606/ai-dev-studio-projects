@@ -10,6 +10,7 @@ const GAME_SEASON_EPOCH = Date.parse('2026-01-01T00:00:00Z');
 const BUILDING_IDS = [
   'kazarma', 'kuznitsa', 'akademiya', 'sokrovischnitsa', 'laboratoriya', 'arena',
   'gold_mine', 'sawmill', 'quarry', 'iron_mine',
+  'shop', 'market',   // 1.4.1: здания карты города
 ];
 // Смена сезона НЕ стирает прогресс: герои, здания, исследования, материалы,
 // экипировка и уровень лорда переходят в новый сезон. Обновляются только
@@ -18,11 +19,12 @@ const BUILDING_IDS = [
 const SEASON_RESET_POLICY = Object.freeze({
   preserved: [
     'heroes.roster', 'heroes.stars', 'heroLevels', 'heroSkills', 'heroStats',
-    'resources', 'buildings', 'research', 'territory', 'map', 'tower',
+    'research', 'territory', 'map', 'tower',
     'materials', 'equipment', 'backpack', 'lordLevel', 'accountTalents',
     'purchasedCrystals', 'cosmetics', 'vip', 'founder', 'wallet', 'purchaseHistory', 'guildMembership',
   ],
-  reset: ['seasonPass', 'seasonPassClaims', 'seasonPoints', 'seasonWinsLosses', 'arenaRatingSoftReset'],
+  reset: ['seasonPass', 'seasonPassClaims', 'seasonPoints', 'seasonWinsLosses',
+    'arenaRatingSoftReset', 'buildings', 'castleLevel', 'softResources', 'prosperity'],
 });
 
 // Насколько рейтинг арены подтягивается к старту нового сезона: половина
@@ -219,6 +221,23 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
 function rolloverUserSeason(user, now = Date.now()) {
   const season = currentGameSeason(now);
   const previousSeasonId = user.gameSeasonId || null;
+
+  // Сезон — гонка застройки: уровни зданий и мягкие ресурсы обнуляются,
+  // очки процветания вместе с ними (они считаются ИЗ уровней). Герои,
+  // экипировка, материалы и купленные алмазы остаются у игрока.
+  user.buildings = Object.fromEntries(BUILDING_IDS.map((id) => [id, { level: 1 }]));
+  user.castleLevel = 1;
+  user.constructionQueue = null;
+  user.constructionQueue2 = null;
+  const paidCrystalsRollover = Math.max(0, Math.floor(user.purchasedCrystalsBalance || 0));
+  user.resources = {
+    ...(user.resources || {}),
+    gold: 12000,
+    wood: 6000,
+    stone: 4500,
+    iron: 0,
+    crystals: paidCrystalsRollover,
+  };
 
   // Пропуска: покупка и выданные награды действуют один сезон.
   user.seasonPass = null;

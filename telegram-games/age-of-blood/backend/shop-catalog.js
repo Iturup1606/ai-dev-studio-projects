@@ -15,7 +15,7 @@ const { computeFinalPriceUsd } = require('./shop-pricing');
  * so an order created under an older catalog is always fulfilled with the reward
  * it was sold with — new values are never applied retroactively.
  */
-const CATALOG_VERSION = '2026-07-20-battle-pass-v4';
+const CATALOG_VERSION = '2026-07-21-season-buildings-v5';
 
 /**
  * Season points granted per "bonus pass level" — the season has no level mechanic,
@@ -219,7 +219,9 @@ const REAL_SHOP_CATALOG = {
     name: 'Стартовый набор ресурсов',
     category: 'resources',
     priceUsd: 4,
-    reward: { gold: 5000, wood: 3000, stone: 2500, iron: 1500 },
+    // 1.4.1: сезон — гонка застройки, ресурсы стали основным дефицитом.
+    // Наборы подняты и содержат ровно четыре ресурса.
+    reward: { gold: 50000, wood: 50000, stone: 50000, iron: 50000 },
   },
   resources_war_chest: {
     productId: 'resources_war_chest',
@@ -230,7 +232,7 @@ const REAL_SHOP_CATALOG = {
     // 40 000 total (was 33 000). Both packs are repeatable, so at $12 three small
     // packs used to give 36 000 — the "big" pack was strictly worse per dollar.
     // Now: 3 333 res/$ vs 3 000 res/$ for the small one, plus 75💎.
-    reward: { gold: 17000, wood: 10000, stone: 8000, iron: 5000, crystals: 75 },
+    reward: { gold: 120000, wood: 120000, stone: 120000, iron: 120000, crystals: 75 },
     desc: '40 000 ресурсов + 75 алмазов',
     descEn: '40,000 resources + 75 diamonds',
   },

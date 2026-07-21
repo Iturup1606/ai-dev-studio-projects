@@ -54,7 +54,9 @@ export default function GameTabContent(props) {
   } else if (activeTab === 'castle') {
     const constructionDiscount = user.research?.construction ? user.research.construction * 0.05 : 0;
     const castleRoomBg = (key) => CASTLE_ROOMS.find((r) => r.key === key)?.bg || uiAsset('/images/backgrounds/home-hub-bg.png');
-    const backToHub = () => setCastleSubView(null);
+    // Здания открываются с карты города, поэтому «назад» ведёт на главную,
+    // а не на промежуточный экран замка.
+    const backToHub = () => { setCastleSubView(null); setActiveTab('home'); };
 
     if (castleSubView === 'altar') {
       content = (
@@ -410,6 +412,9 @@ export default function GameTabContent(props) {
         territory={user.territory}
         territorySlots={user.territorySlots}
         territoryStats={user.territoryStats}
+        territorySquads={user.territorySquads}
+        freeSquads={user.freeSquads}
+        squadPowers={user.squadPowers}
         castleLevel={user.castleLevel}
         onAttack={territoryAttack}
         onCollect={territoryCollect}

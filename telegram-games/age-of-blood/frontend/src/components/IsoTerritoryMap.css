@@ -1,0 +1,387 @@
+/* Изометрическая карта территорий: фон-долина + восемь площадок-рудников. */
+.iso-ter {
+  width: 100%;
+}
+
+/* Холст во всю ширину экрана, без рамок и скруглений — чистая карта. */
+.iso-ter__canvas {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+}
+
+.iso-ter__bg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Площадка. Позиция — по линии земли: низ спрайта совпадает с точкой. */
+.iso-ter__plot {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.iso-ter__sprite {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+  transition: filter 0.16s ease, transform 0.16s ease;
+  -webkit-user-drag: none;
+}
+
+.iso-ter__plot--sel .iso-ter__sprite {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 10px var(--ter-color)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6));
+}
+
+/* Свободная шахта: тот же спрайт, но обесцвеченный и притемнённый. */
+.iso-ter__sprite--free {
+  filter: grayscale(0.85) brightness(0.5) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+}
+
+.iso-ter__plot--sel .iso-ter__sprite--free {
+  filter: grayscale(0.4) brightness(0.75) drop-shadow(0 0 10px var(--ter-color));
+}
+
+/* Мечи стража поверх свободной шахты. */
+.iso-ter__guard {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(16px, 4.6vw, 26px);
+  height: clamp(16px, 4.6vw, 26px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: clamp(9px, 2.6vw, 14px);
+  line-height: 1;
+  color: #f4dda2;
+  background: rgba(12, 8, 6, 0.85);
+  border: 1px solid rgba(232, 185, 77, 0.7);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.7);
+  animation: iso-ter-pulse 2.4s ease-in-out infinite;
+}
+
+.iso-ter__plot--sel .iso-ter__guard {
+  border-color: var(--ter-color);
+  box-shadow: 0 0 10px var(--ter-color);
+}
+
+@keyframes iso-ter-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.9; }
+  50% { transform: translateX(-50%) scale(1.1); opacity: 1; }
+}
+
+/* Накопление — тонкая полоска под спрайтом. */
+.iso-ter__bar {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.iso-ter__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ter-color);
+  box-shadow: 0 0 6px var(--ter-color);
+}
+
+.iso-ter__plot--full .iso-ter__bar-fill {
+  background: #ff8a5c;
+  box-shadow: 0 0 8px #ff8a5c;
+}
+
+.iso-ter__badge {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: clamp(8px, 2.4vw, 11px);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #f6e6bb;
+  background: rgba(12, 8, 6, 0.86);
+  border: 1px solid rgba(196, 154, 74, 0.6);
+}
+
+.iso-ter__badge--full {
+  color: #ffd9c4;
+  border-color: rgba(255, 138, 92, 0.8);
+  box-shadow: 0 0 8px rgba(255, 138, 92, 0.5);
+}
+
+/* ── Полноэкранный экран территорий ── */
+/* Карта занимает весь экран, как хаб: HUD и кнопка «назад» лежат ПОВЕРХ неё. */
+.ter-screen {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #070a10;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* HUD поверх карты: захвачено / накоплено / собрать всё. */
+.ter-screen__hud {
+  position: fixed;
+  z-index: 5;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  background: rgba(10, 8, 6, 0.8);
+  border: 1px solid rgba(196, 154, 74, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.ter-hud__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #b9ab93;
+}
+.ter-hud__stat b { color: #f4ead6; font-variant-numeric: tabular-nums; }
+.ter-hud__stat--pending { margin-left: auto; }
+.ter-hud__stat--pending b { color: #f6cd5f; }
+
+.ter-hud__collect {
+  padding: 5px 12px;
+  border: 1px solid rgba(246, 205, 95, 0.55);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1a1208;
+  background: linear-gradient(180deg, #f6cd5f, #c99a35);
+  cursor: pointer;
+}
+.ter-hud__collect:disabled {
+  opacity: 0.4;
+  cursor: default;
+  color: #6d6355;
+}
+
+/* Карточка выбранной шахты. */
+.ter-sheet {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 6;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--ter-color);
+  background: linear-gradient(180deg, rgba(22, 16, 10, 0.97), rgba(10, 8, 6, 0.99));
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.6);
+}
+
+.ter-sheet__close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b9ab93;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ter-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-right: 24px;
+}
+.ter-sheet__title { display: flex; flex-direction: column; line-height: 1.2; }
+.ter-sheet__title b { font-size: 14px; color: #f4ead6; }
+.ter-sheet__title em { font-style: normal; font-size: 10px; color: var(--ter-color); }
+.ter-sheet__yield {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ter-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ter-sheet__yield em { font-style: normal; font-size: 10px; color: #9c8f7c; font-weight: 600; }
+
+.ter-sheet__bar {
+  height: 6px;
+  margin-bottom: 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.ter-sheet__bar span {
+  display: block;
+  height: 100%;
+  background: var(--ter-color);
+  box-shadow: 0 0 8px var(--ter-color);
+}
+
+.ter-sheet__line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 9px;
+  font-size: 12px;
+  color: #b9ab93;
+}
+.ter-sheet__line b { color: #f4ead6; }
+.ter-sheet__left { margin-left: auto; font-size: 11px; color: #9c8f7c; }
+
+.ter-sheet__actions { display: flex; gap: 8px; }
+
+.ter-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d8ccb6;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ter-btn--primary {
+  border-color: rgba(246, 205, 95, 0.6);
+  color: #1a1208;
+  background: linear-gradient(180deg, #f6cd5f, #c99a35);
+}
+.ter-btn--attack {
+  border-color: rgba(198, 60, 48, 0.75);
+  color: #ffe6d8;
+  background: linear-gradient(180deg, #b8382c, #7d2018);
+  box-shadow: 0 0 12px rgba(198, 60, 48, 0.35);
+}
+.ter-btn:disabled { opacity: 0.42; cursor: default; box-shadow: none; }
+
+/* Подпись шахты — над спрайтом, как названия зданий на карте города. */
+.iso-ter__label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: clamp(9px, 2.6vw, 12px);
+  font-weight: 700;
+  line-height: 1.4;
+  color: #f0e3c8;
+  background: rgba(10, 8, 6, 0.78);
+  border: 1px solid rgba(196, 154, 74, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.iso-ter__label em {
+  font-style: normal;
+  font-weight: 600;
+  color: #f6cd5f;
+}
+.iso-ter__plot--free .iso-ter__label {
+  color: #9d9384;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.iso-ter__plot--free .iso-ter__label em { color: #b9a97e; }
+.iso-ter__plot--sel .iso-ter__label {
+  border-color: var(--ter-color);
+  box-shadow: 0 0 8px var(--ter-color);
+}
+
+/* Выбор отряда, который отправится в шахту. */
+.ter-squads {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.ter-squad {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d8ccb6;
+  cursor: pointer;
+}
+.ter-squad b { font-size: 11px; font-weight: 700; }
+.ter-squad em {
+  font-style: normal;
+  font-size: 10px;
+  color: #9c8f7c;
+  font-variant-numeric: tabular-nums;
+}
+.ter-squad--on {
+  border-color: var(--ter-color);
+  background: color-mix(in srgb, var(--ter-color) 16%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ter-color) 45%, transparent);
+}
+.ter-squad--on b { color: #f4ead6; }
+.ter-squad:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
+
+/* Метка сложности логова. */
+.ter-sheet__tier {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ter-sheet__tier--mid { color: #ffd9a0; background: rgba(200, 140, 50, 0.22); border: 1px solid rgba(200, 140, 50, 0.5); }
+.ter-sheet__tier--hard { color: #ffc0b4; background: rgba(198, 60, 48, 0.22); border: 1px solid rgba(198, 60, 48, 0.55); }
+
+.ter-sheet__line--squad b { color: var(--ter-color); }
+
+/* Предупреждение о сгорании добытого при досрочном отзыве отряда. */
+.ter-warn {
+  margin: 0 0 9px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #ffcdb8;
+  background: rgba(198, 60, 48, 0.16);
+  border: 1px solid rgba(198, 60, 48, 0.45);
+}
+

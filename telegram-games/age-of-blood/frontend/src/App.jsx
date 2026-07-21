@@ -450,7 +450,8 @@ function GameApp() {
     inBattle && 'content-area--battle',
     activeTab === 'battle' && !inBattle && 'content-area--arena-lobby',
     activeTab === 'castle' && castleSubView && 'content-area--castle-room',
-    activeTab !== 'home' && activeTab !== 'heroes' && !inBattle && 'content-area--scene',
+    // Шахты, как и главная, — полноэкранная карта без рамки сцены.
+    activeTab !== 'home' && activeTab !== 'heroes' && activeTab !== 'mines' && !inBattle && 'content-area--scene',
     sceneKey && `content-area--scene-${sceneKey}`,
   ].filter(Boolean).join(' ');
 

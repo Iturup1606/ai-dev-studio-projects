@@ -162,8 +162,8 @@ describe('unified 30-day game season', () => {
   });
 });
 
-describe('сезонный ролловер: прогресс не стирается, обновляются только пассы', () => {
-  it('сезонный ролловер сохраняет прогресс игрока', () => {
+describe('сезонный ролловер: город обнуляется, коллекция остаётся', () => {
+  it('сезонный ролловер сохраняет коллекцию, но обнуляет город', () => {
   const { rolloverUserSeason } = require('../game-season');
   const user = {
     id: 'u1',
@@ -181,9 +181,10 @@ describe('сезонный ролловер: прогресс не стирае�
   };
   rolloverUserSeason(user, Date.now());
 
-  assert.equal(user.resources.gold, 500000, 'ресурсы остаются');
-  assert.equal(user.buildings.kazarma.level, 14, 'здания остаются');
-  assert.equal(user.castleLevel, 9);
+  // 1.4.1: сезон стал гонкой застройки — здания и мягкие ресурсы обнуляются.
+  assert.equal(user.resources.gold, 12000, 'мягкие ресурсы обнулены');
+  assert.equal(user.buildings.kazarma.level, 1, 'здания обнулены');
+  assert.equal(user.castleLevel, 1);
   assert.equal(user.research.excavation, 3, 'исследования остаются');
   assert.equal(user.materials.iron_ingot, 240, 'материалы остаются');
   assert.deepEqual(user.equipmentInventory, ['sword_epic'], 'экипировка остаётся');
@@ -221,7 +222,7 @@ describe('сезонный ролловер: прогресс не стирае�
   assert.equal(user.arenaRating, 1300);
 });
 
-  it('ensureUserGameSeason при новом сезоне делает мягкий переход, а не вайп', () => {
+  it('ensureUserGameSeason при новом сезоне делает ролловер, а не полный вайп', () => {
   const { ensureUserGameSeason, currentGameSeason } = require('../game-season');
   const now = Date.now();
   const user = {
@@ -235,7 +236,7 @@ describe('сезонный ролловер: прогресс не стирае�
   assert.equal(result.reset, true);
   assert.equal(result.rollover, true);
   assert.equal(user.gameSeasonId, currentGameSeason(now).seasonId);
-  assert.equal(user.resources.gold, 777, 'вайпа быть не должно');
+  assert.equal(user.resources.gold, 12000, 'мягкие ресурсы стартовые');
   assert.equal(user.lordLevel, 15);
   assert.equal(user.heroes[0].level, 33);
 });

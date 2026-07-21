@@ -43,6 +43,32 @@ function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }
 
+/**
+ * Рейтинг сезона по очкам процветания: кто быстрее отстроил город за 30 дней.
+ * Очки считаются ИЗ уровней зданий, поэтому подделать их нельзя.
+ */
+function buildProsperityLeaderboard(users, limit = 50) {
+  const { displayLordName } = require('./lord-name');
+  const BP = require('./buildings-progression');
+  return Object.values(users)
+    .filter((u) => !isTestAccount(u.id))
+    .map((u) => ({
+      id: u.id,
+      firstName: displayLordName(u),
+      lordAvatarTemplateId: effectiveLordAvatarId(u),
+      prosperity: BP.calcProsperity(u),
+      castleLevel: u.castleLevel || 1,
+      topBuildings: BP.BUILDING_IDS
+        .map((id) => ({ id, level: BP.levelOf(u, id) }))
+        .sort((x, y) => y.level - x.level)
+        .slice(0, 3),
+    }))
+    .filter((row) => row.prosperity > 0)
+    .sort((a, b) => b.prosperity - a.prosperity)
+    .slice(0, limit)
+    .map((entry, i) => ({ ...entry, rank: i + 1 }));
+}
+
 function buildFloorLeaderboard(users, limit = 50) {
   const { displayLordName } = require('./lord-name');
   return Object.values(users)
@@ -127,6 +153,7 @@ module.exports = {
   DEFAULT_LORD_AVATAR,
   effectiveLordAvatarId,
   buildPowerLeaderboard,
+  buildProsperityLeaderboard,
   buildFloorLeaderboard,
   buildWinsLeaderboard,
   buildAphroditesLeaderboard,

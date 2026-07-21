@@ -79,6 +79,10 @@ const BUILDINGS_META = {
   sawmill:         { resource: 'gold', production: 'wood' },
   quarry:          { resource: 'wood', production: 'stone' },
   iron_mine:       { resource: 'stone', production: 'iron' },
+  // 1.4.1: здания карты города. Цена берётся из buildings-progression
+  // (два ресурса), поле resource оставлено как совместимый фолбэк.
+  shop:            { resource: 'wood' },
+  market:          { resource: 'wood' },
 };
 
 function upgradeCost(building, level) {

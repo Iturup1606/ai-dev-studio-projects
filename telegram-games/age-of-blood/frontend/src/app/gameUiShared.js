@@ -36,6 +36,9 @@ const RES_ICON_PATHS = {
   iron: uiAsset('/images/ui/res/res-iron.png'),
   crystals: uiAsset('/images/ui/res/res-crystal.png'),
   summonCards: uiAsset('/images/ui/res/res-summon-card.png'),
+  // Золотой алтарь показывает ту же карту, но в золоте — чтобы два алтаря
+  // не путались между собой.
+  summonCardsGold: uiAsset('/images/ui/res/res-summon-card-gold.png'),
   heroDust: uiAsset('/images/ui/res/res-hero-dust.webp'),
   bloodRubies: uiAsset('/images/ui/res/res-blood-ruby.webp'),
 };

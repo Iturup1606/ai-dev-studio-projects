@@ -49,3 +49,9 @@ backend/dist/
 frontend/outputs/
 frontend/test-results/
 frontend/playwright-report/
+
+# Локальные рабочие артефакты (генерация арта, зип-поставки, бэкапы, настройки IDE)
+outputs/
+deliverables/
+backups/
+.vscode/

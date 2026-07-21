@@ -228,68 +228,32 @@
   cursor: pointer;
 }
 
-/* ── Режим правки карты ── */
-.iso-town__edit-toggle {
-  /* Слева снизу: сверху шапка с ресурсами, снизу — нижнее меню (z-index 30),
-     поэтому панель правки поднята над ним, а кнопка стоит над панелью. */
-  position: absolute;
-  left: 8px;
-  bottom: calc(224px + env(safe-area-inset-bottom));
-  z-index: 31;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(246, 205, 95, 0.45);
-  background: rgba(10, 8, 6, 0.7);
-  color: #f6cd5f;
-  font-size: 16px;
+/* Прибавка очков на кнопке улучшения и цена в двух ресурсах под ней */
+.iso-town__act-gain {
+  font-size: 9px;
+  font-weight: 800;
   line-height: 1;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  margin-top: 1px;
 }
-.iso-town__edit-toggle.is-on {
-  background: linear-gradient(180deg, #58c25c, #2f7d38);
-  color: #06210a;
-  border-color: rgba(255, 255, 255, 0.5);
-}
-
-.iso-town__edit-bar {
+.iso-town__act-price {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: calc(112px + env(safe-area-inset-bottom));
-  z-index: 31;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
   background: rgba(10, 8, 6, 0.88);
-  border: 1px solid rgba(246, 205, 95, 0.35);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(246, 205, 95, 0.3);
+  white-space: nowrap;
 }
-.iso-town__edit-hint {
-  font-size: 11.5px;
-  color: #cbbca4;
-}
-.iso-town__edit-ctrls { display: flex; gap: 6px; flex-wrap: wrap; }
-.iso-town__edit-ctrls button {
-  min-width: 34px;
-  min-height: 30px;
-  padding: 0 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(246, 205, 95, 0.35);
-  background: rgba(48, 38, 22, 0.85);
-  color: #f6cd5f;
-  font-size: 12px;
+.iso-town__act-price span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
   font-weight: 700;
-  cursor: pointer;
+  color: #f2e6cf;
 }
-.iso-town__edit-ctrls button:active { transform: scale(0.95); }
-
-/* Подсветка только в правке — обычный режим остаётся «как одно целое» */
-.iso-town__bld--edit { cursor: grab; }
-.iso-town__bld--edit img { outline: 1px dashed rgba(246, 205, 95, 0.35); outline-offset: -2px; }
-.iso-town__bld--picked img { outline: 2px solid rgba(88, 194, 92, 0.9); }
+.iso-town__act-price span.is-poor { color: #ff8f8f; }

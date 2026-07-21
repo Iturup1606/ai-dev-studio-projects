@@ -225,6 +225,8 @@ export function CastleHubScreen({
                   ) : (
                     <span className="hub-squad-row__q">?</span>
                   )}
+                  {/* Номер отряда — угловой шеврон на квадратной рамке */}
+                  <i className="hub-squad-row__idx">{i + 1}</i>
                 </span>
                 <span className="hub-squad-row__meta" title={`${t('heroes.squadTab', { n: i + 1 })} · ${uids.length}/3`}>
                   <b><span className="hub-squad-row__pw-icon" aria-hidden>🛡️</span>{fmt(user?.squadPowers?.[i] || 0)}</b>
@@ -396,6 +398,9 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   );
 }
 
+// Здания, которые улучшаются прямо на карте города.
+const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine', 'arena', 'kuznitsa']);
+
 export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade }) {
   const { t } = useI18n();
   const castleCap = (castleLevel || 1) * 4;
@@ -413,7 +418,9 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
       {constructionQueue?.type === 'castle' && (
         <p className="cds-hint">{t('castle.build.castleBusy')}</p>
       )}
-      {CASTLE_UPGRADES.map(upg => {
+      {/* Ресурсные здания и арена переехали на карту города — в этой вкладке
+          остаются только те, которых на карте нет. */}
+      {CASTLE_UPGRADES.filter((u) => !MOVED_TO_TOWN_MAP.has(u.id)).map(upg => {
         const lvl  = buildings[upg.id]?.level || 1;
         const rawCost = buildingUpgradeCostDisplay(lvl, upg.id);
         const cost = Math.round(rawCost * (1 - (constructionDiscount || 0)));
@@ -1166,7 +1173,10 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
           <h2 className="altar-screen__title">{t('castle.altar.title')}</h2>
           <div className="altar-screen__wallet">
             <div className="altar-wallet-chip" title={t('castle.altar.cardsTitle')}>
-              <img src={RES_ICON_PATHS.summonCards} alt="" />
+              <img
+                src={summonBanner === 'gold' ? RES_ICON_PATHS.summonCardsGold : RES_ICON_PATHS.summonCards}
+                alt=""
+              />
               <span>{resources?.summonCards || 0}</span>
             </div>
             <div className="altar-wallet-chip" title={t('castle.altar.crystalsTitle')}>

@@ -1,6 +1,7 @@
 const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
+  buildProsperityLeaderboard,
   buildWinsLeaderboard,
   buildAphroditesLeaderboard,
   buildGuildLeaderboard,
@@ -41,6 +42,13 @@ function registerLeaderboardRoutes(app, deps) {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
     const leaderboard = buildPowerLeaderboard(await allUsers(), heroPower, limit);
     res.json({ leaderboard, mode: 'power' });
+  });
+
+  // Сезонный рейтинг застройки — главный зачёт 30-дневного сезона.
+  app.get('/api/leaderboard/prosperity', async (req, res) => {
+    const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
+    const leaderboard = buildProsperityLeaderboard(await allUsers(), limit);
+    res.json({ leaderboard, mode: 'prosperity' });
   });
 
   app.get('/api/leaderboard/floors', async (req, res) => {

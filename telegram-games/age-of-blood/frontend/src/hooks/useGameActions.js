@@ -312,15 +312,15 @@ export function useGameActions(ctx) {
   }
 
   // ── Территория ──
-  async function territoryAttack(slotKey, resType, slotIndex) {
+  // squadIndex — какой из трёх отрядов идёт в шахту и остаётся там добывать.
+  async function territoryAttack(slotKey, resType, slotIndex, squadIndex = 0) {
     if (territoryAttackBusy) return;
-    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
     setTerritoryAttackBusy(true);
     setError('');
     try {
-      const preview = await api('/api/territory/attack-preview', { userId, slotKey, resType, slotIndex });
+      const preview = await api('/api/territory/attack-preview', { userId, slotKey, resType, slotIndex, squadIndex });
       const data = await api('/api/territory/attack', {
-        userId, slotKey, resType, slotIndex, battleId: preview.battleId,
+        userId, slotKey, resType, slotIndex, squadIndex, battleId: preview.battleId,
       });
       setUser(data.user);
       setTerritoryBattleResult(data.result);
@@ -367,7 +367,17 @@ export function useGameActions(ctx) {
     }
   }
 
-  async function territoryRelease(slotKey) {
+  // Досрочный отзыв отряда сжигает часть добытого — предупреждаем и называем
+  // точные цифры до того, как игрок нажмёт «забрать».
+  async function territoryRelease(slotKey, warn = null) {
+    if (warn) {
+      const ok = await confirm({
+        title: t('confirm.recallTitle'),
+        message: t('confirm.recallMsg', { pct: warn.penaltyPct, lost: warn.lost, keep: warn.keep }),
+        confirmLabel: t('confirm.recallOk'),
+      });
+      if (!ok) return;
+    }
     try {
       const data = await api('/api/territory/release', { userId, slotKey });
       setUser(data.user);

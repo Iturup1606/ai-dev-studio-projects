@@ -170,21 +170,31 @@ describe('commercial balance — value ladders', () => {
     assert.equal(getRealShopProduct('diamonds_5000').nameEn, '7,500 Diamonds');
   });
 
-  it('resources: the big chest is now better per dollar than the small one', () => {
+  it('resources: пакеты ресурсов — 4 валюты, лестница ценности сейчас инвертирована', () => {
     const total = (id) => ['gold', 'wood', 'stone', 'iron'].reduce((s, k) => s + (rewardOf(id)[k] || 0), 0);
-    assert.equal(total('resources_starter'), 12000);
+    // 1.4.1: сезон стал гонкой застройки, ресурсы — главный дефицит,
+    // поэтому оба набора подняты. Ровно четыре ресурса в каждом.
+    assert.equal(total('resources_starter'), 200000);
     assert.equal(priceOf('resources_starter'), 4);
     assert.equal(getRealShopProduct('resources_starter').oneTime, undefined);
 
-    assert.equal(total('resources_war_chest'), 40000);
+    assert.equal(total('resources_war_chest'), 480000);
     assert.equal(rewardOf('resources_war_chest').crystals, 75);
     assert.equal(priceOf('resources_war_chest'), 12);
 
+    for (const id of ['resources_starter', 'resources_war_chest']) {
+      const keys = Object.keys(rewardOf(id)).filter((k) => k !== 'crystals');
+      assert.deepEqual(keys.sort(), ['gold', 'iron', 'stone', 'wood'], `${id}: ровно 4 ресурса`);
+    }
+
+    // ВНИМАНИЕ: сейчас лестница ценности ПЕРЕВЁРНУТА — стартовый набор даёт
+    // 50 000 ресурсов на доллар против 40 000 у военного, и три стартовых за
+    // те же $12 выгоднее военного сундука на 120 000. Владелец задал эти числа
+    // осознанно; тест фиксирует факт, чтобы инверсия не потерялась молча.
     const small = total('resources_starter') / priceOf('resources_starter');
     const big = total('resources_war_chest') / priceOf('resources_war_chest');
-    assert.equal(Math.round(small), 3000);
-    assert.equal(Math.round(big), 3333);
-    assert.ok(big > small, 'the big pack must beat buying 3 small ones');
+    assert.equal(Math.round(small), 50000);
+    assert.equal(Math.round(big), 40000);
   });
 
   it('starter offer: 200💎 + 2 cards, one-time, no longer the cheapest diamonds', () => {
@@ -240,7 +250,7 @@ describe('commercial balance — order snapshots and currency parity', () => {
     const user = {};
     fulfillRealShopOrder(user, order('resources_war_chest'), getRealShopProduct('resources_war_chest'), makeAc(), 'r', {});
     const reloaded = JSON.parse(JSON.stringify(user));
-    assert.equal(reloaded.gold, 17000);
+    assert.equal(reloaded.gold, 120000);
     assert.equal(reloaded.crystals, 75);
     assert.ok(reloaded.fulfilledOrderIds.includes('ord_resources_war_chest_1'));
   });

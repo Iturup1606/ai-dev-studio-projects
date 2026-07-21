@@ -93,7 +93,6 @@ const {
 } = require('./backpack');
 const {
   ECON_SCALE,
-  calcProsperity,
   resourceProductionIncome,
   BUILDINGS_META,
   researchCost,
@@ -117,6 +116,7 @@ const {
   ensureCastleTreasury,
   publicCastleTreasury,
 } = require('./economy');
+const buildingsProgression = require('./buildings-progression');
 const { RESEARCH_NODES, RESEARCH_CATEGORIES, RESEARCH_UNLOCK_CASTLE_LVL, getResearchEffect } = require('./research');
 const {
   publicSolanaConfigSafe,
@@ -265,9 +265,14 @@ const {
   applyTerritoryAutoCollect,
   calcTerritoryPassivePerSec,
   computeManualCollectAmount,
+  slotIndexFromKey,
+  territoryGuardTier,
+  territoryRate,
+  recallPenaltyPct,
   publicTerritoryState,
   mergeIncomeWithTerritory,
 } = require('./territory');
+const ts = require('./territory-squads');
 const {
   STAT_KEYS,
   MAX_STAT_LEVEL,
@@ -370,7 +375,7 @@ for (const dir of imageDirs) {
 //  СПРАВОЧНИКИ
 // ============================================================
 const MAX_BUILDING_LEVEL = 20;
-const MAX_CASTLE_LEVEL = 5;
+const MAX_CASTLE_LEVEL = 20;
 function requiredCastleLevelForBuilding(buildingLevel) {
   return Math.ceil((buildingLevel + 1) / 4);
 }
@@ -932,6 +937,13 @@ function migratePlayerProfile(u) {
   if (!u.createdAt) u.createdAt = u.lastUpdate;
   ensureMailbox(u);
 
+  // 1.4.1: у старых профилей нет новых зданий карты (магазин, рынок) —
+  // добавляем недостающие ключи, иначе улучшение падает на чтении уровня.
+  if (!u.buildings) u.buildings = newBuildings();
+  for (const key of Object.keys(BUILDINGS_META)) {
+    if (!u.buildings[key]) u.buildings[key] = { level: 1 };
+  }
+
   migrateUserBackpack(u);
   ensureUserMaterials(u);
   ensureCraftBuffs(u);
@@ -1356,25 +1368,28 @@ function calcIncome(buildings, user = null) {
 // 1 уровень сознательно совпадает со старыми линейными капами (150k/230k/180k/130k),
 // чтобы стартовый баланс и пороги (исследование тир 1 = 150k) не сдвинулись.
 const CAP_GROWTH = 2.2;
+// Склады растут от УРОВНЯ ЗАМКА: прежние здания-хранилища (сокровищница)
+// не попали на карту города, и потолок ресурсов застыл бы на первом уровне,
+// заблокировав накопление под дорогие улучшения.
 function goldCapFor(user) {
-  const lvl = Math.max(1, user.buildings.sokrovischnitsa.level || 1);
+  const lvl = Math.max(1, user.castleLevel || 1);
   return Math.round(15000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 function woodCapFor(user) {
-  const lvl = Math.max(1, user.buildings.kuznitsa.level || 1);
+  const lvl = Math.max(1, user.castleLevel || 1);
   return Math.round(23000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 function stoneCapFor(user) {
-  const lvl = Math.max(1, user.buildings.sokrovischnitsa.level || 1);
+  const lvl = Math.max(1, user.castleLevel || 1);
   return Math.round(18000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
 function ironCapFor(user) {
   // База 130k на 1 уровне: первый эпик-крафт (≈125k железа) физически
   // помещается в хранилище без обязательного апгрейда кузницы.
-  const lvl = Math.max(1, user.buildings.kuznitsa.level || 1);
+  const lvl = Math.max(1, user.castleLevel || 1);
   return Math.round(13000 * ECON_SCALE * Math.pow(CAP_GROWTH, lvl - 1) / 1000) * 1000;
 }
 
@@ -2006,6 +2021,10 @@ function ensureLordAvatar(user) {
 }
 
 function requireServerBattleTeam(user) {
+  // Отряд 1 = боевой. Если он копает на шахте — воевать им нельзя, пока не
+  // заберёшь его с карты территорий (или не переключишься на свободный).
+  const mining = ts.requireSquadNotMining(user, 0);
+  if (!mining.ok) return mining;
   const heroUids = resolveBattleTeamUids(user);
   if (!heroUids.length) {
     return {
@@ -2119,7 +2138,11 @@ function publicState(user, { lite = false } = {}) {
     wins: user.wins || 0,
     losses: user.losses || 0,
     power: battleTeamPower(user),
-    prosperity: calcProsperity(user),
+    prosperity: buildingsProgression.calcProsperity(user),
+    prosperityTotal: buildingsProgression.PROSPERITY_TOTAL,
+    townBuildings: buildingsProgression.BUILDING_IDS.map(
+      (id) => buildingsProgression.publicBuildingInfo(user, id),
+    ),
     rosterPower: heroPower(user),
     battleTeamPower: battleTeamPower(user),
     powerBreakdown: userPowerBreakdown(user),
@@ -2134,6 +2157,10 @@ function publicState(user, { lite = false } = {}) {
     territory: user.territory || {},
     territorySlots: user.territorySlots || { gold: 2, wood: 2, stone: 2, iron: 2 },
     territoryStats: publicTerritoryState(user, territoryHelpers()),
+    // Какой отряд на какой шахте — интерфейсу нужно, чтобы предлагать только
+    // свободные отряды и подписывать занятые.
+    territorySquads: ts.squadAssignments(user),
+    freeSquads: ts.freeSquadIndexes(user),
     heroShards: user.heroShards || {},
     expeditionBonus: getResearchEffect(user, 'expedition'),
     expedition: publicExpedition(user),
@@ -3371,12 +3398,17 @@ function teamPowerSum(team) {
   return (team || []).reduce((s, h) => s + estimateBattlerPower(h), 0);
 }
 
-function buildPlayerBattleTeam(user, { isPvp = false } = {}) {
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) {
-    return { ok: false, error: teamCheck.error, code: teamCheck.code, status: teamCheck.status };
+// heroUids передаётся, когда бой ведёт не боевой отряд, а конкретный отряд
+// со вкладки «Герои» — например при захвате шахты вторым или третьим отрядом.
+function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = null } = {}) {
+  let heroUids = forcedUids;
+  if (!heroUids) {
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) {
+      return { ok: false, error: teamCheck.error, code: teamCheck.code, status: teamCheck.status };
+    }
+    heroUids = teamCheck.heroUids;
   }
-  const heroUids = teamCheck.heroUids;
   let team = user.heroes
     .filter((h) => heroUids.includes(h.uid))
     .map((h) => heroToBattler(h, user.buildings.kazarma.level, user));
@@ -4966,14 +4998,15 @@ app.post('/api/territory/attack-preview', async (req, res) => {
     return res.status(400).json({ error: 'Достигнут лимит участков для этого ресурса' });
   }
 
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+  const squadCheck = ts.requireFreeSquad(user, req.body.squadIndex);
+  if (!squadCheck.ok) return res.status(squadCheck.status).json({ error: squadCheck.error, code: squadCheck.code });
 
   const session = await ac.createPveBattleSession(user, {
     type: 'territory',
     slotKey,
     resType,
     slotIndex,
+    squadIndex: Number(req.body.squadIndex),
   });
   saveDataToDisk();
   res.json({
@@ -5014,8 +5047,8 @@ app.post('/api/territory/attack', async (req, res) => {
     return res.status(400).json({ error: 'Достигнут лимит участков для этого ресурса' });
   }
 
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+  const squadCheck = ts.requireFreeSquad(user, req.body.squadIndex);
+  if (!squadCheck.ok) return res.status(squadCheck.status).json({ error: squadCheck.error, code: squadCheck.code });
 
   const sessionResult = await ac.consumePveBattleSession(user, battleId);
   if (!sessionResult.ok) return res.status(400).json(sessionResult);
@@ -5033,27 +5066,37 @@ app.post('/api/territory/attack', async (req, res) => {
   applyPassiveIncome(user);
   ac.runAntiAbuseChecks(user, 'battle', req, { route: 'territory', battleId, slotKey });
 
-  const built = buildPlayerBattleTeam(user, { isPvp: false });
+  const built = buildPlayerBattleTeam(user, { isPvp: false, heroUids: squadCheck.heroUids });
   if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
   const { team: buffedSyn, heroUids } = built;
 
-  const guardTier = slotIndex + 1;
+  // Внутри шахты — не одинокий страж, а логово: ур.1 средние монстры,
+  // ур.2 сильные. Состав и сила берутся из TERRITORY_GUARD_TIERS.
+  const tier = territoryGuardTier(slotIndex);
   const type = TERRITORY_TYPES[resType];
   const lordScale = 1 + (user.lordLevel || 1) * 0.02;
   const guardName = TERRITORY_GUARD_NAMES[slotIndex % TERRITORY_GUARD_NAMES.length];
-  const guardMonsterId = TERRITORY_GUARD_MONSTERS[slotIndex % TERRITORY_GUARD_MONSTERS.length];
-  const guard = [{
-    name: guardName, role: 'tank',
-    // Боевой спрайт из имеющихся монстров — без него страж был чёрным квадратом.
-    monsterId: guardMonsterId, unitType: 'monster',
-    level: Math.max(5, guardTier * 5),
-    stats: { str: 30 + guardTier*18, int: 15 + guardTier*10, sta: 40 + guardTier*22, agi: 15 + guardTier*8, acc: 15 + guardTier*8 },
-    maxHp: Math.round((type.guardBaseHp + guardTier * 500) * lordScale),
-    skills: [
-      { slot: 1, name: 'Удар стража', unlockLevel: 1, damagePct: 130, healPct: 0, cooldown: 2, level: Math.min(15, guardTier * 2) },
-      { slot: 3, name: 'Стойка', desc: 'Raises own DEF', unlockLevel: 1, damagePct: 0, healPct: 0, durationTurns: 2, cooldown: 3, level: Math.min(10, guardTier) },
-    ],
-  }];
+  const guard = Array.from({ length: tier.count }, (_, i) => {
+    const nameIdx = (slotIndex + i) % TERRITORY_GUARD_NAMES.length;
+    const sm = tier.statMult * (i === 0 ? 1 : 0.85);
+    return {
+      name: i === 0 ? guardName : TERRITORY_GUARD_NAMES[nameIdx],
+      role: i === 0 ? 'tank' : 'dps',
+      // Боевой спрайт из имеющихся монстров — без него страж был чёрным квадратом.
+      monsterId: TERRITORY_GUARD_MONSTERS[nameIdx % TERRITORY_GUARD_MONSTERS.length],
+      unitType: 'monster',
+      level: Math.round(tier.levelBase + i * 2),
+      stats: {
+        str: Math.round((48 + i * 6) * sm), int: Math.round(30 * sm), sta: Math.round((62 + i * 5) * sm),
+        agi: Math.round(28 * sm), acc: Math.round(28 * sm),
+      },
+      maxHp: Math.round(type.guardBaseHp * tier.hpMult * (i === 0 ? 1 : 0.8) * lordScale),
+      skills: [
+        { slot: 1, name: 'Удар стража', unlockLevel: 1, damagePct: 130, healPct: 0, cooldown: 2, level: 6 },
+        { slot: 3, name: 'Стойка', desc: 'Raises own DEF', unlockLevel: 1, damagePct: 0, healPct: 0, durationTurns: 2, cooldown: 3, level: 4 },
+      ],
+    };
+  });
 
   const result = simulateBattle(buffedSyn, guard, null, { seed: sessionResult.session.seed });
   applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
@@ -5064,8 +5107,8 @@ app.post('/api/territory/attack', async (req, res) => {
   if (result.winner === 'A') {
     captured = true;
     user.territory = user.territory || {};
-    user.territory[slotKey] = { claimed: true, claimedAt: Date.now(), resType };
-    captureReward = Math.round(type.rate * 2);
+    user.territory[slotKey] = { claimed: true, claimedAt: Date.now(), resType, squadIndex: Number(req.body.squadIndex) };
+    captureReward = Math.round(territoryRate(slotIndex) * 0.5);
     ac.applyResourceChange(user, { [resType]: captureReward }, {
       actionType: 'territory_capture_reward',
       requestId: req.securityContext?.requestId,
@@ -5109,7 +5152,7 @@ app.post('/api/territory/collect-all', (req, res) => {
     if (!slot?.claimed) continue;
     const resType = normalizeResourceKey(slot.resType);
     if (!resType || !TERRITORY_TYPES[resType]) continue;
-    const amount = computeManualCollectAmount(user, slot, resType, helpers);
+    const amount = computeManualCollectAmount(user, slot, resType, helpers, slotIndexFromKey(slotKey));
     if (amount <= 0) continue;
     collected[resType] = (collected[resType] || 0) + amount;
     slot.claimedAt = Date.now();
@@ -5147,7 +5190,7 @@ app.post('/api/territory/collect', (req, res) => {
   }
 
   applyPassiveIncome(user);
-  const amount = computeManualCollectAmount(user, slot, resType, territoryHelpers());
+  const amount = computeManualCollectAmount(user, slot, resType, territoryHelpers(), slotIndexFromKey(slotKey));
   if (amount <= 0) return res.json({ amount: 0, user: publicState(user) });
 
   ac.applyResourceChange(user, { [resType]: amount }, {
@@ -5163,12 +5206,45 @@ app.post('/api/territory/collect', (req, res) => {
   res.json({ amount, user: publicState(user) });
 });
 
+// Отзыв отряда с шахты. Досрочно — часть добытого сгорает: до 2 ч теряется
+// 50%, на 3-м часу 35%, на последнем 25%. Отработавший полный цикл отряд
+// уходит без потерь и забирает всё.
 app.post('/api/territory/release', (req, res) => {
   const { userId, slotKey } = req.body;
   const user = users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
-  if (user.territory) delete user.territory[slotKey];
-  res.json({ user: publicState(user) });
+
+  const slot = user.territory?.[slotKey];
+  if (!slot?.claimed) {
+    if (user.territory) delete user.territory[slotKey];
+    return res.json({ collected: null, penaltyPct: 0, user: publicState(user) });
+  }
+
+  applyPassiveIncome(user);
+  const resType = normalizeResourceKey(slot.resType);
+  const penaltyPct = recallPenaltyPct(slot);
+  let paid = 0;
+  if (resType && TERRITORY_TYPES[resType]) {
+    const pending = computeManualCollectAmount(
+      user, slot, resType, territoryHelpers(), slotIndexFromKey(slotKey),
+    );
+    paid = Math.floor(pending * (1 - penaltyPct));
+    if (paid > 0) {
+      ac.applyResourceChange(user, { [resType]: paid }, {
+        actionType: 'territory_recall',
+        requestId: req.securityContext?.requestId,
+        meta: { slotKey, resType, penaltyPct },
+      });
+    }
+  }
+
+  delete user.territory[slotKey];
+  saveDataToDisk();
+  res.json({
+    collected: paid > 0 ? { resource: resType, amount: paid } : null,
+    penaltyPct,
+    user: publicState(user),
+  });
 });
 
 // ============================================================

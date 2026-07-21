@@ -1,15 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { IS_DEV } from '../app/appConstants';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import ResourceIcon from './ResourceIcon';
-import { buildingUpgradeCostDisplay, castleUpgradeCostDisplay } from '../app/gameUiShared';
 import './IsoTownMap.css';
 
 // Ручная расстановка хранится ОТДЕЛЬНО для телефона и ПК: комплекты разные,
 // общий ключ портил бы уже готовую вертикальную раскладку.
-const LAYOUT_KEY_MOBILE = 'aob_town_layout';
-const LAYOUT_KEY_PC = 'aob_town_layout_pc';
 
 // Два комплекта арта: вертикальный (телефон) и горизонтальный (ПК). На широком
 // экране вертикальная карта обрезалась почти наполовину, поэтому при альбомной
@@ -92,17 +88,17 @@ function usePcLayout() {
 // Позиции — в ПРОЦЕНТАХ от размеров town-bg (x,y = центр спрайта, w = ширина спрайта).
 // enter: куда ведёт «Войти». upgrade: kind 'castle' | { kind:'building', key }
 export const ISO_TOWN_BUILDINGS = [
-  { id: 'castle',    name: 'Замок',          nameKey: 'ui.homeNav.castle',        img: '/images/town/bld-castle.webp',    x: 25.68, y: 24.19, w: 29, flip: true, enter: { tab: 'castle', subView: 'upgrades' }, upgrade: { kind: 'castle' } },
-  { id: 'institute', name: 'Институт',       nameKey: 'ui.room.institute',        img: '/images/town/bld-institute.webp', x: 56.83, y: 23.99, w: 20, enter: { tab: 'castle', subView: 'institute' } },
+  { id: 'castle',    name: 'Замок',          nameKey: 'ui.homeNav.castle',        img: '/images/town/bld-castle.webp',    x: 27.5, y: 23.43, w: 38, flip: true, enter: { tab: 'castle', subView: 'display' }, upgrade: { kind: 'castle' } },
+  { id: 'institute', name: 'Институт',       nameKey: 'ui.room.institute',        img: '/images/town/bld-institute.webp', x: 51.52, y: 40.67, w: 17, enter: { tab: 'castle', subView: 'upgrades' }, upgrade: { kind: 'building', key: 'akademiya' } },
   { id: 'altar',     name: 'Алтарь',         nameKey: 'ui.room.altar',            img: '/images/town/bld-altar.webp',     x: 81.56, y: 32.15, w: 17, enter: { tab: 'castle', subView: 'altar' } },
   { id: 'forge',     name: 'Кузница',        nameKey: 'ui.room.forge',            img: '/images/town/bld-forge.webp',     x: 82.76, y: 44.9, w: 18, enter: { tab: 'castle', subView: 'forge' }, upgrade: { kind: 'building', key: 'kuznitsa' } },
-  { id: 'shop',      name: 'Магазин',        nameKey: 'ui.room.shop',             img: '/images/town/bld-shop.webp',      x: 26.68, y: 51.46, w: 17, enter: { tab: 'shop' } },
-  { id: 'market',    name: 'Рынок',          nameKey: 'ui.room.market',           img: '/images/town/bld-market.webp',    x: 59.28, y: 56.69, w: 24, enter: { tab: 'market' } },
+  { id: 'shop',      name: 'Магазин',        nameKey: 'ui.room.shop',             img: '/images/town/bld-shop.webp',      x: 26.68, y: 51.46, w: 17, enter: { tab: 'shop' }, upgrade: { kind: 'building', key: 'shop' } },
+  { id: 'market',    name: 'Рынок',          nameKey: 'ui.room.market',           img: '/images/town/bld-market.webp',    x: 59.28, y: 56.69, w: 24, enter: { tab: 'market' }, upgrade: { kind: 'building', key: 'market' } },
   { id: 'sawmill',   name: 'Лесопилка',      nameKey: 'ui.upgradeName.sawmill',   img: '/images/town/bld-sawmill.webp',   x: 82.89, y: 77.14, w: 21, upgrade: { kind: 'building', key: 'sawmill' } },
   { id: 'iron_mine', name: 'Железный рудник', nameKey: 'ui.upgradeName.iron_mine', img: '/images/town/bld-iron_mine.webp', x: 72.73, y: 63.7, w: 20, upgrade: { kind: 'building', key: 'iron_mine' } },
   { id: 'quarry',    name: 'Каменоломня',    nameKey: 'ui.upgradeName.quarry',    img: '/images/town/bld-quarry.webp',    x: 28.39, y: 63.84, w: 21, upgrade: { kind: 'building', key: 'quarry' } },
   { id: 'gold_mine', name: 'Золотой прииск', nameKey: 'ui.upgradeName.gold_mine', img: '/images/town/bld-gold_mine.webp', x: 19.28, y: 78.54, w: 20, upgrade: { kind: 'building', key: 'gold_mine' } },
-  { id: 'arena',     name: 'Арена',          nameKey: 'ui.homeNav.battle',        img: '/images/town/bld-arena.webp',    x: 18.73, y: 38.92, w: 22, enter: { tab: 'battle' } },
+  { id: 'arena',     name: 'Арена',          nameKey: 'ui.homeNav.battle',        img: '/images/town/bld-arena.webp',    x: 18.73, y: 38.92, w: 22, enter: { tab: 'battle' }, upgrade: { kind: 'building', key: 'arena' } },
 ];
 
 // Пустые участки под будущие здания — ненавязчивые, маленький маркер
@@ -110,10 +106,6 @@ export const ISO_TOWN_BUILDINGS = [
 // «+» на них не рисуем — пустая земля выглядит частью сцены. Вернуть
 // можно, добавив сюда записи { id, x, y, w }.
 export const ISO_TOWN_EMPTY_PLOTS = [];
-
-const RESOURCE_BY_BUILDING = {
-  kuznitsa: 'wood', sawmill: 'gold', quarry: 'wood', iron_mine: 'stone', gold_mine: 'wood',
-};
 
 // Короткая цена на круглой кнопке: 12000 → «12K».
 function fmtShort(n) {
@@ -168,66 +160,18 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
   const [upgradeError, setUpgradeError] = useState('');
   const [infoFor, setInfoFor] = useState(null);
   // Режим правки: перетаскивание и поворот зданий прямо на карте.
-  // Правки живут в localStorage и накладываются поверх базовых координат,
-  // так что обновление кода их не затирает.
-  const [editMode, setEditMode] = useState(false);
-  // Ручная расстановка доступна только в dev (?dev + VITE_ENABLE_DEV_TOOLS=1).
-  // Готовые координаты вписаны в ISO_TOWN_BUILDINGS, поэтому в бою localStorage
-  // не читаем: старый слой правки иначе перекрыл бы новую раскладку.
-  const layoutKey = isPc ? LAYOUT_KEY_PC : LAYOUT_KEY_MOBILE;
-  const [layout, setLayout] = useState({});
-  useEffect(() => {
-    // Обе раскладки (телефон и ПК) вписаны в код, поэтому сохранённый слой
-    // читаем только в dev — иначе старая правка перекрыла бы новые координаты.
-    if (!IS_DEV) { setLayout({}); return; }
-    try { setLayout(JSON.parse(localStorage.getItem(layoutKey) || '{}')); } catch { setLayout({}); }
-  }, [layoutKey]);
-  const [editSel, setEditSel] = useState(null);
-  const [copied, setCopied] = useState(false);
-  const editDragRef = useRef(null);
-
-  const saveLayout = useCallback((next) => {
-    setLayout(next);
-    try { localStorage.setItem(layoutKey, JSON.stringify(next)); } catch { /* приватный режим */ }
-  }, [layoutKey]);
-
+  // Обе раскладки — телефонная и ПК — окончательно вписаны в код
+  // (ISO_TOWN_BUILDINGS и PC_COORDS), ручная правка на карте больше не нужна.
   const buildings = useMemo(
     () => ISO_TOWN_BUILDINGS.map((b) => {
       const pc = isPc ? PC_COORDS[b.id] : null;
-      const base = pc
+      return pc
         ? { ...b, ...pc, img: b.img.replace('/bld-', `/${PC_SET.prefix}bld-`) }
         : b;
-      return { ...base, ...(layout[b.id] || {}) };
     }),
-    [layout, isPc],
+    [isPc],
   );
 
-  // patch может быть объектом или функцией от текущих значений. Читаем
-  // состояние внутри setLayout: два быстрых клика подряд иначе оба видят
-  // старое значение и второй поворот пропадает.
-  const patchBld = useCallback((id, patch) => {
-    setLayout((prev) => {
-      const raw = ISO_TOWN_BUILDINGS.find((b) => b.id === id) || {};
-      const base = isPc && PC_COORDS[id] ? { ...raw, ...PC_COORDS[id] } : raw;
-      const cur = { x: base.x, y: base.y, w: base.w, rot: 0, flip: !!base.flip, ...(prev[id] || {}) };
-      const delta = typeof patch === 'function' ? patch(cur) : patch;
-      const next = { ...prev, [id]: { ...cur, ...delta } };
-      try { localStorage.setItem(layoutKey, JSON.stringify(next)); } catch { /* приватный режим */ }
-      return next;
-    });
-  }, [layoutKey, isPc]);
-  const resetBld = (id) => {
-    const next = { ...layout };
-    delete next[id];
-    saveLayout(next);
-  };
-  const exportLayout = async () => {
-    const rows = buildings.map((b) => `  { id: '${b.id}', x: ${b.x}, y: ${b.y}, w: ${b.w}${b.rot ? `, rot: ${b.rot}` : ''}${b.flip ? ', flip: true' : ''} },`);
-    const text = `// ${isPc ? 'ПК (16:9)' : 'Мобильный (9:16)'}\n[\n${rows.join('\n')}\n]`;
-    try { await navigator.clipboard.writeText(text); } catch { /* нет доступа к буферу */ }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
-  };
   const dragRef = useRef(null);
   const movedRef = useRef(false);
 
@@ -267,38 +211,15 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
   }, [canvasSize.w]);
 
   const onPointerDown = (e) => {
-    // В правке тап по зданию начинает его перетаскивание, а не панораму карты.
-    const bldEl = editMode ? e.target.closest?.('.iso-town__bld') : null;
-    if (bldEl) {
-      const id = bldEl.dataset.bid;
-      const b = buildings.find((x) => x.id === id);
-      if (b) {
-        editDragRef.current = { id, sx: e.clientX, sy: e.clientY, ox: b.x, oy: b.y };
-        setEditSel(id);
-        viewportRef.current?.setPointerCapture?.(e.pointerId);
-        return;
-      }
-    }
     dragRef.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y };
     movedRef.current = false;
     // Захват указателя только для пустой области: если захватить pointer над
     // зданием, click ретarget'ится на вьюпорт и кнопка не получает onClick.
-    if (!e.target.closest?.('.iso-town__bld, .iso-town__plot, .iso-town__popup, .iso-town__edit-toggle, .iso-town__edit-bar, .iso-town__actions, .iso-town__info-backdrop')) {
+    if (!e.target.closest?.('.iso-town__bld, .iso-town__plot, .iso-town__popup, .iso-town__actions, .iso-town__info-backdrop')) {
       viewportRef.current?.setPointerCapture?.(e.pointerId);
     }
   };
   const onPointerMove = (e) => {
-    const ed = editDragRef.current;
-    if (ed) {
-      // Экранные пиксели → проценты холста: холст масштабируется под вьюпорт.
-      const dx = ((e.clientX - ed.sx) / (canvasSize.w || 1)) * 100;
-      const dy = ((e.clientY - ed.sy) / (canvasSize.h || 1)) * 100;
-      patchBld(ed.id, {
-        x: Math.round(Math.max(0, Math.min(100, ed.ox + dx)) * 100) / 100,
-        y: Math.round(Math.max(0, Math.min(100, ed.oy + dy)) * 100) / 100,
-      });
-      return;
-    }
     const d = dragRef.current;
     if (!d) return;
     const dx = e.clientX - d.sx;
@@ -307,7 +228,6 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     if (movedRef.current) setOffset(clampOffset(d.ox + dx, d.oy + dy));
   };
   const onPointerUp = () => {
-    editDragRef.current = null;
     dragRef.current = null;
     // сбрасываем moved на следующий тик — клик-тap успевает проверить флаг
     setTimeout(() => { movedRef.current = false; }, 0);
@@ -317,13 +237,12 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
   // обрабатывают их собственные onClick (переключение на другое здание).
   const onMapClick = (e) => {
     if (movedRef.current) return;
-    if (e.target.closest?.('.iso-town__bld, .iso-town__plot, .iso-town__popup, .iso-town__edit-toggle, .iso-town__edit-bar, .iso-town__actions, .iso-town__info-backdrop')) return;
+    if (e.target.closest?.('.iso-town__bld, .iso-town__plot, .iso-town__popup, .iso-town__actions, .iso-town__info-backdrop')) return;
     closePopup();
   };
 
   const openBuilding = (b, e) => {
     if (movedRef.current) return;
-    if (editMode) { setEditSel(b.id); return; }
     setUpgradeError('');
     // Карточка открывается у самого здания, а не листом снизу: запоминаем
     // прямоугольник кнопки относительно вьюпорта карты.
@@ -345,14 +264,12 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     if (b.upgrade.kind === 'castle') return user?.castleLevel || 1;
     return user?.buildings?.[b.upgrade.key]?.level || 1;
   };
-  const upgradeCost = (b) => {
-    if (!b.upgrade) return null;
-    const lvl = buildingLevel(b);
-    return b.upgrade.kind === 'castle'
-      ? castleUpgradeCostDisplay(lvl)
-      : buildingUpgradeCostDisplay(lvl, b.upgrade.key);
-  };
-  const upgradeResource = (b) => (b.upgrade?.kind === 'castle' ? 'gold' : RESOURCE_BY_BUILDING[b.upgrade?.key] || 'gold');
+  const maxLevel = (b) => (user?.townBuildings || []).find((x) => x.id === b.id)?.maxLevel || 20;
+  // Цена и очки приходят с сервера (user.townBuildings): считать их на клиенте
+  // заново — верный способ разойтись с бэкендом после правки баланса.
+  const townInfo = (b) => (user?.townBuildings || []).find((x) => x.id === b.id) || null;
+  const upgradeCost = (b) => townInfo(b)?.nextCost || null;
+  const upgradeGain = (b) => townInfo(b)?.nextProsperity || 0;
 
   const handleEnter = (b) => {
     closePopup();
@@ -405,7 +322,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
           <button
             key={b.id}
             type="button"
-            className={`iso-town__bld${selBld?.id === b.id ? ' iso-town__bld--active' : ''}${editMode ? ' iso-town__bld--edit' : ''}${editSel === b.id ? ' iso-town__bld--picked' : ''}`}
+            className={`iso-town__bld${selBld?.id === b.id ? ' iso-town__bld--active' : ''}`}
             data-bid={b.id}
             style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%` }}
             onClick={(e) => openBuilding(b, e)}
@@ -435,38 +352,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
         ))}
       </div>
 
-      {IS_DEV && (
-        <button
-          type="button"
-          className={`iso-town__edit-toggle${editMode ? ' is-on' : ''}`}
-          onClick={() => { setEditMode((v) => !v); setEditSel(null); setSelected(null); }}
-          title={t('isoTown.editMode')}
-        >
-          ✎
-        </button>
-      )}
 
-      {IS_DEV && editMode && (
-        <div className="iso-town__edit-bar" onPointerDown={(e) => e.stopPropagation()}>
-          <span className="iso-town__edit-hint">
-            {editSel ? t('isoTown.editPicked', { name: buildings.find((b) => b.id === editSel)?.name || '' }) : t('isoTown.editHint')}
-          </span>
-          {editSel && (
-            <div className="iso-town__edit-ctrls">
-              <button type="button" onClick={() => patchBld(editSel, (c) => ({ rot: Math.round(((c.rot || 0) - 2) * 10) / 10 }))}>↺</button>
-              <button type="button" onClick={() => patchBld(editSel, (c) => ({ rot: Math.round(((c.rot || 0) + 2) * 10) / 10 }))}>↻</button>
-              <button type="button" onClick={() => patchBld(editSel, (c) => ({ w: Math.max(2, Math.round(((c.w || 10) - 1) * 100) / 100) }))}>−</button>
-              <button type="button" onClick={() => patchBld(editSel, (c) => ({ w: Math.round(((c.w || 10) + 1) * 100) / 100 }))}>+</button>
-              <button type="button" onClick={() => patchBld(editSel, (c) => ({ flip: !c.flip }))}>⇄</button>
-              <button type="button" onClick={() => resetBld(editSel)}>{t('isoTown.editReset')}</button>
-            </div>
-          )}
-          <div className="iso-town__edit-ctrls">
-            <button type="button" onClick={exportLayout}>{copied ? t('isoTown.editCopied') : t('isoTown.editCopy')}</button>
-            <button type="button" onClick={() => { saveLayout({}); setEditSel(null); }}>{t('isoTown.editResetAll')}</button>
-          </div>
-        </div>
-      )}
 
       {selected && selBld && (
           <div
@@ -485,19 +371,16 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               <span aria-hidden>i</span>
             </button>
 
-            {selBld.upgrade && (
+            {selBld.upgrade && buildingLevel(selBld) < maxLevel(selBld) && (
               <button
                 type="button"
                 className="iso-town__act iso-town__act--upgrade"
                 disabled={upgradeBusy || queueBusy}
                 onClick={() => handleUpgrade(selBld)}
-                aria-label={`${t('isoTown.upgrade')} · ${upgradeCost(selBld)}`}
+                aria-label={t('isoTown.upgrade')}
               >
                 <span className="iso-town__act-arrow" aria-hidden>▲</span>
-                <span className="iso-town__act-cost">
-                  {fmtShort(upgradeCost(selBld))}
-                  <ResourceIcon type={upgradeResource(selBld)} size="xs" />
-                </span>
+                <span className="iso-town__act-gain">+{fmtShort(upgradeGain(selBld))}</span>
               </button>
             )}
 
@@ -510,6 +393,16 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               >
                 <span aria-hidden>➜</span>
               </button>
+            )}
+
+            {selBld.upgrade && upgradeCost(selBld) && (
+              <span className="iso-town__act-price">
+                {Object.entries(upgradeCost(selBld)).map(([res, amount]) => (
+                  <span key={res} className={(user?.resources?.[res] || 0) >= amount ? '' : 'is-poor'}>
+                    <ResourceIcon type={res} size="xs" />{fmtShort(amount)}
+                  </span>
+                ))}
+              </span>
             )}
           </div>
       )}

@@ -1290,7 +1290,7 @@ describe('territory auto-collect', () => {
     assert.ok(user.resources.gold > 0);
   });
 
-  it('manual collect includes bonus multiplier', () => {
+  it('manual collect pays the tier yield without hidden bonus', () => {
     const user = {
       castleLevel: 3,
       territory: { gold_0: { claimed: true, claimedAt: Date.now() - 3600000, resType: 'gold' } },
@@ -1299,9 +1299,13 @@ describe('territory auto-collect', () => {
       research: {},
     };
     const slot = user.territory.gold_0;
-    const base = computeManualCollectAmount(user, slot, 'gold', helpers);
-    assert.ok(base > 0);
-    assert.equal(TERRITORY_MANUAL_COLLECT_BONUS, 1.15);
+    // Час на шахте ур.1 (240К за 4 ч) — это 60К базовой добычи.
+    const base = computeManualCollectAmount(user, slot, 'gold', helpers, 0);
+    assert.ok(base >= 60000, `ожидали >= 60000, получили ${base}`);
+    assert.equal(TERRITORY_MANUAL_COLLECT_BONUS, 1);
+    // Шахта ур.2 отдаёт вдвое больше за то же время.
+    const tier2 = computeManualCollectAmount(user, slot, 'gold', helpers, 1);
+    assert.equal(tier2, base * 2);
     const stats = publicTerritoryState(user, helpers);
     assert.ok(stats.pendingManual >= base);
   });
@@ -2167,5 +2171,79 @@ describe('combat front-line targeting', () => {
   it('exposes tunable front-line knobs', () => {
     assert.ok(COMBAT_TARGETING.tankFocus >= 1);
     assert.ok(COMBAT_TARGETING.rangedCoverPenalty >= 0 && COMBAT_TARGETING.rangedCoverPenalty < 1);
+  });
+});
+
+describe('territory squads — отряды на шахтах', () => {
+  const ts = require('../territory-squads');
+  const { territoryGuardTier, territoryRate } = require('../territory');
+
+  const mining = (squadIndex) => ({ claimed: true, resType: 'gold', squadIndex });
+
+  it('занятый отряд нельзя отправить на вторую шахту', () => {
+    const user = { squads: [['a'], ['b'], ['c']], territory: { gold_0: mining(0) } };
+    assert.equal(ts.requireFreeSquad(user, 0).code, 'SQUAD_BUSY');
+    assert.equal(ts.requireFreeSquad(user, 1).ok, true);
+  });
+
+  it('пустой отряд на шахту не идёт', () => {
+    const user = { squads: [['a'], [], []], territory: {} };
+    assert.equal(ts.requireFreeSquad(user, 1).code, 'SQUAD_EMPTY');
+  });
+
+  it('боевой отряд на шахте не допускается в бой', () => {
+    const free = { squads: [['a'], ['b'], ['c']], territory: {} };
+    assert.equal(ts.requireSquadNotMining(free, 0).ok, true);
+    const busy = { squads: [['a'], ['b'], ['c']], territory: { gold_0: mining(0) } };
+    const res = ts.requireSquadNotMining(busy, 0);
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'SQUAD_MINING');
+  });
+
+  it('когда все три отряда копают — свободных нет', () => {
+    const user = {
+      squads: [['a'], ['b'], ['c']],
+      territory: { gold_0: mining(0), wood_0: { ...mining(1), resType: 'wood' }, iron_1: { ...mining(2), resType: 'iron' } },
+    };
+    assert.deepEqual(ts.freeSquadIndexes(user), []);
+    assert.match(ts.requireSquadNotMining(user, 0).error, /Все отряды на шахтах/);
+  });
+
+  it('логово ур.2 сильнее логова ур.1 и по составу, и по HP', () => {
+    const mid = territoryGuardTier(0);
+    const hard = territoryGuardTier(1);
+    assert.ok(hard.count > mid.count);
+    assert.ok(hard.hpMult > mid.hpMult);
+    assert.ok(hard.statMult > mid.statMult);
+    // и добыча ур.2 ровно вдвое выше
+    assert.equal(territoryRate(1), territoryRate(0) * 2);
+  });
+});
+
+describe('territory recall — штраф за досрочный отзыв', () => {
+  const { recallPenaltyPct, TERRITORY_CAP_HOURS } = require('../territory');
+  const at = (hoursAgo) => ({ claimed: true, claimedAt: Date.now() - hoursAgo * 3600000 });
+
+  it('до 2 часов сгорает 50%', () => {
+    assert.equal(recallPenaltyPct(at(0.1)), 0.5);
+    assert.equal(recallPenaltyPct(at(1.9)), 0.5);
+  });
+
+  it('на третьем часу — 35%', () => {
+    assert.equal(recallPenaltyPct(at(2.1)), 0.35);
+    assert.equal(recallPenaltyPct(at(2.9)), 0.35);
+  });
+
+  it('на последнем часу — 25%', () => {
+    assert.equal(recallPenaltyPct(at(3.5)), 0.25);
+  });
+
+  it('полный цикл отработан — штрафа нет', () => {
+    assert.equal(recallPenaltyPct(at(TERRITORY_CAP_HOURS)), 0);
+    assert.equal(recallPenaltyPct(at(TERRITORY_CAP_HOURS + 5)), 0);
+  });
+
+  it('незанятая шахта штрафа не имеет', () => {
+    assert.equal(recallPenaltyPct({ claimed: false }), 0);
   });
 });

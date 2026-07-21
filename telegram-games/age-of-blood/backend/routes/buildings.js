@@ -1,3 +1,5 @@
+const BP = require('../buildings-progression');
+
 function registerBuildingRoutes(app, deps) {
   const {
     users,
@@ -52,12 +54,26 @@ function registerBuildingRoutes(app, deps) {
     }
 
     const discount = getResearchEffect(user, 'construction');
-    const cost = Math.round(upgradeCost(building, lvl) * (1 - discount));
-    const resKey = BUILDINGS_META[building].resource;
-    const have = getResourceAmount(user, resKey);
-    if (have < cost) return res.status(400).json({ error: notEnoughRes(resKey, cost, have), missingResource: resKey });
+    // 1.4.1: здания карты города считаются по новой сезонной прогрессии —
+    // цена в ДВУХ ресурсах (дерево/камень/железо), золото не участвует.
+    const mapId = BP.BUILDING_IDS.find((id) => BP.STORAGE_KEY[id] === building);
+    let cost;
+    if (mapId) {
+      const raw = BP.upgradeCostFor(mapId, lvl + 1) || {};
+      cost = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * (1 - discount))]));
+    } else {
+      const resKey = BUILDINGS_META[building].resource;
+      cost = { [resKey]: Math.round(upgradeCost(building, lvl) * (1 - discount)) };
+    }
 
-    const charge = ac.chargeResources(user, { [resKey]: cost }, {
+    for (const [resKey, amount] of Object.entries(cost)) {
+      const have = getResourceAmount(user, resKey);
+      if (have < amount) {
+        return res.status(400).json({ error: notEnoughRes(resKey, amount, have), missingResource: resKey });
+      }
+    }
+
+    const charge = ac.chargeResources(user, cost, {
       actionType: 'building_upgrade',
       requestId: req.securityContext?.requestId,
       meta: { building, level: lvl + 1 },
@@ -126,17 +142,20 @@ function registerBuildingRoutes(app, deps) {
     const lvl = user.castleLevel || 1;
     if (lvl >= MAX_CASTLE_LEVEL) return res.status(400).json({ error: 'max level' });
 
-    const cost = castleUpgradeCost(lvl);
-    const charge = ac.chargeResources(user, { gold: cost }, {
+    // Замок теперь качается камнем и железом, как остальные здания карты.
+    const cost = BP.upgradeCostFor('castle', lvl + 1) || {};
+    for (const [resKey, amount] of Object.entries(cost)) {
+      const have = getResourceAmount(user, resKey);
+      if (have < amount) {
+        return res.status(400).json({ error: notEnoughRes(resKey, amount, have), missingResource: resKey });
+      }
+    }
+    const charge = ac.chargeResources(user, cost, {
       actionType: 'castle_upgrade',
       requestId: req.securityContext?.requestId,
       meta: { level: lvl + 1 },
     });
-    if (!charge.ok) {
-      return res.status(400).json({
-        error: notEnoughRes('gold', cost, getResourceAmount(user, 'gold')),
-      });
-    }
+    if (!charge.ok) return res.status(400).json({ error: charge.error });
 
     const duration = castleUpgradeDuration(lvl);
     user[slotKey] = { type: 'castle', key: 'castle', targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };

@@ -31,7 +31,7 @@ function countdown(ms, t) {
 }
 
 /** Компактный визуал одной награды (ресурс / герой / шмот). */
-function RewardBits({ reward }) {
+function RewardBits({ reward, track }) {
   const { t } = useI18n();
   if (!reward) return <span className="sp-reward-bit sp-reward-bit--empty">—</span>;
   const bits = [];
@@ -67,7 +67,11 @@ function RewardBits({ reward }) {
     }
   }
   if (reward.summonCards) {
-    bits.push(<span key="sc" className="sp-reward-bit"><img className="sp-reward-emoji" src="/images/season-pass/reward-summon-cards.webp" alt="" /><b>{reward.summonCards}</b></span>);
+    // Бесплатная дорожка выдаёт карты золотого алтаря — жёлтые, платные — красные.
+    const cardSrc = track === 'free'
+      ? '/images/season-pass/reward-summon-cards-gold.webp'
+      : '/images/season-pass/reward-summon-cards.webp';
+    bits.push(<span key="sc" className="sp-reward-bit"><img className="sp-reward-emoji" src={cardSrc} alt="" /><b>{reward.summonCards}</b></span>);
   }
   if (reward.heroDust) {
     bits.push(<span key="hd" className="sp-reward-bit"><img className="sp-reward-emoji" src="/images/season-pass/reward-hero-dust.webp" alt="" /><b>{reward.heroDust}</b></span>);
@@ -227,7 +231,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                         disabled={!cell.claimable || busy}
                         onClick={() => cell.claimable && claim(row.day, tr.key)}
                       >
-                        <span className="sp-cell__reward"><RewardBits reward={cell.reward} /></span>
+                        <span className="sp-cell__reward"><RewardBits reward={cell.reward} track={tr.key} /></span>
                         {cell.claimed && <span className="sp-cell__check" aria-hidden>✓</span>}
                       </button>
                     );
