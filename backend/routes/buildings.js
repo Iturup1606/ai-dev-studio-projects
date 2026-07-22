@@ -17,6 +17,7 @@ function registerBuildingRoutes(app, deps) {
     publicState,
     saveDataToDisk,
     withConflictRetry,
+    withIdempotentResult,
     applyPassiveIncome,
     BUILDINGS_META,
     MAX_BUILDING_LEVEL,
@@ -43,7 +44,7 @@ function registerBuildingRoutes(app, deps) {
 
   app.post('/api/building/upgrade', async (req, res) => {
     try {
-      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         const { building } = req.body;
         if (!user) return { status: 404, body: { error: 'not found' } };
         if (!BUILDINGS_META[building]) return { status: 400, body: { error: 'unknown building' } };
@@ -96,8 +97,10 @@ function registerBuildingRoutes(app, deps) {
           const alliance = require('../alliance');
           alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'building', slotKey);
         }
+        const result = { status: 200, body: { user: publicState(user) } };
+        markResult(result);
         await saveDataToDisk();
-        return { status: 200, body: { user: publicState(user) } };
+        return result;
       });
       res.status(status).json(body);
     } catch (e) {
@@ -122,7 +125,7 @@ function registerBuildingRoutes(app, deps) {
 
   app.post('/api/building/speedup', async (req, res) => {
     try {
-      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         if (!user) return { status: 404, body: { error: 'not found' } };
         autoClaimConstruction(user);
         const queueKey = req.body.slot === 2 ? 'constructionQueue2' : 'constructionQueue';
@@ -142,8 +145,10 @@ function registerBuildingRoutes(app, deps) {
 
         q.finishAt = Date.now();
         const claimed = autoClaimConstruction(user);
+        const result = { status: 200, body: { cost, claimed, user: publicState(user) } };
+        markResult(result);
         await saveDataToDisk();
-        return { status: 200, body: { cost, claimed, user: publicState(user) } };
+        return result;
       });
       res.status(status).json(body);
     } catch (e) {
@@ -153,7 +158,7 @@ function registerBuildingRoutes(app, deps) {
 
   app.post('/api/castle/upgrade', async (req, res) => {
     try {
-      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         if (!user) return { status: 404, body: { error: 'not found' } };
         applyPassiveIncome(user);
         autoClaimConstruction(user);
@@ -182,8 +187,10 @@ function registerBuildingRoutes(app, deps) {
 
         const duration = castleUpgradeDuration(lvl);
         user[slotKey] = { type: 'castle', key: 'castle', targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };
+        const result = { status: 200, body: { user: publicState(user) } };
+        markResult(result);
         await saveDataToDisk();
-        return { status: 200, body: { user: publicState(user) } };
+        return result;
       });
       res.status(status).json(body);
     } catch (e) {
@@ -193,7 +200,7 @@ function registerBuildingRoutes(app, deps) {
 
   app.post('/api/castle/donate', async (req, res) => {
     try {
-      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         const { resType: rawResType, amount } = req.body;
         if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -232,8 +239,7 @@ function registerBuildingRoutes(app, deps) {
         const lordXp = Math.max(1, Math.floor(batch / 200));
         deps.addLordXpServer(user, lordXp);
 
-        await saveDataToDisk();
-        return {
+        const result = {
           status: 200,
           body: {
             donated: batch,
@@ -244,6 +250,9 @@ function registerBuildingRoutes(app, deps) {
             user: publicState(user),
           },
         };
+        markResult(result);
+        await saveDataToDisk();
+        return result;
       });
       res.status(status).json(body);
     } catch (e) {
@@ -253,7 +262,7 @@ function registerBuildingRoutes(app, deps) {
 
   app.post('/api/research/speedup', async (req, res) => {
     try {
-      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         if (!user) return { status: 404, body: { error: 'not found' } };
         autoClaimResearch(user);
         const q = user.researchQueue;
@@ -271,8 +280,10 @@ function registerBuildingRoutes(app, deps) {
 
         q.finishAt = Date.now();
         const claimed = autoClaimResearch(user);
+        const result = { status: 200, body: { cost, claimed, user: publicState(user) } };
+        markResult(result);
         await saveDataToDisk();
-        return { status: 200, body: { cost, claimed, user: publicState(user) } };
+        return result;
       });
       res.status(status).json(body);
     } catch (e) {

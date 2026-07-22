@@ -14,7 +14,7 @@ const path    = require('path');
 const crypto  = require('crypto');
 const { runAssetGuard } = require('./asset-guard');
 const storage = require('./storage');
-const { applyLordName, isPlaceholderLordName, displayLordName } = require('./lord-name');
+const { applyLordName, isPlaceholderLordName, canRestoreLordName, displayLordName } = require('./lord-name');
 const { equipCosmetic, unlockedCosmetics } = require('./cosmetics');
 const { publicAchievements, claimAchievement, completedAchievementsCount } = require('./achievements');
 const { unlockedTitles, equipTitle, currentTitle } = require('./titles');
@@ -2742,10 +2742,19 @@ app.post('/api/profile/avatar', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
+// Восстановление ника на свежем аккаунте (гость пересоздался, локальный ник
+// остался в localStorage — useGameLoader). Бесплатно ТОЛЬКО пока серверный ник —
+// плейсхолдер/автогенерат: иначе это обход платного /api/profile/rename (500💎).
 app.post('/api/profile/nick', (req, res) => {
   const { userId, nick, firstName } = req.body || {};
   const user = req.gameUser || users[userId];
   if (!user) return res.status(404).json({ error: 'not found' });
+  if (!canRestoreLordName(user)) {
+    return res.status(403).json({
+      error: 'Ник уже установлен. Смена имени — через платный /api/profile/rename',
+      code: 'NICK_ALREADY_SET',
+    });
+  }
   const result = applyLordName(user, nick || firstName, { force: true });
   if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
   saveDataToDisk();
@@ -4230,6 +4239,7 @@ registerBuildingRoutes(app, {
   publicState,
   saveDataToDisk,
   withConflictRetry,
+  withIdempotentResult,
   applyPassiveIncome,
   BUILDINGS_META,
   MAX_BUILDING_LEVEL,
