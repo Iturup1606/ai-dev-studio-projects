@@ -186,7 +186,17 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     };
     measure();
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    // Мобильные браузеры меняют видимую область (прячут/показывают строку
+    // адреса) без window.resize — подписываемся и на visualViewport, иначе
+    // clamp считается по устаревшей высоте и край карты может оголиться.
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', measure);
+    vv?.addEventListener('scroll', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      vv?.removeEventListener('resize', measure);
+      vv?.removeEventListener('scroll', measure);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPc]);
 

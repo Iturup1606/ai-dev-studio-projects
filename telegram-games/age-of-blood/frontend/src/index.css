@@ -8981,7 +8981,7 @@ html, body, #root {
 .castle-hub__right-col {
   position: absolute;
   top: calc(126px + env(safe-area-inset-top));
-  right: 10px;
+  right: calc(10px + env(safe-area-inset-right));
   z-index: 8;
   display: flex;
   flex-direction: column;
@@ -9205,7 +9205,7 @@ html, body, #root {
 /* ── Круглые плавающие кнопки справа ── */
 .castle-hub__float-actions {
   position: absolute;
-  right: 10px;
+  right: calc(10px + env(safe-area-inset-right));
   top: 52%;
   bottom: auto;
   transform: translateY(-28%);
@@ -9482,7 +9482,7 @@ html, body, #root {
     gap: 10px;
   }
   .castle-hub__float-actions {
-    right: 8px;
+    right: calc(8px + env(safe-area-inset-right));
     gap: 8px;
   }
   .castle-hub__side-btn {
