@@ -15,6 +15,7 @@ const crypto  = require('crypto');
 const { runAssetGuard } = require('./asset-guard');
 const storage = require('./storage');
 const { applyLordName, isPlaceholderLordName, canRestoreLordName, displayLordName } = require('./lord-name');
+const { parseBoundedInt } = require('./validation');
 const { equipCosmetic, unlockedCosmetics } = require('./cosmetics');
 const { publicAchievements, claimAchievement, completedAchievementsCount } = require('./achievements');
 const { unlockedTitles, equipTitle, currentTitle } = require('./titles');
@@ -3767,7 +3768,11 @@ app.post('/api/chest/open', async (req, res) => {
       }
 
       const have = backpackCount(user, 'chest', chestId);
-      const toOpen = Math.max(1, Math.min(count || 1, have, 10));
+      const parsedCount = count == null ? 1 : parseBoundedInt(count, { min: 1, max: 10 });
+      if (parsedCount == null) {
+        return { status: 400, body: { error: 'Некорректное количество', code: 'INVALID_AMOUNT' } };
+      }
+      const toOpen = Math.min(parsedCount, have);
       if (have < 1) return { status: 400, body: { error: 'Нет такого сундука в рюкзаке' } };
 
       const openClaimId = `chest_open_${requestId}`;
@@ -5935,7 +5940,10 @@ app.post('/api/backpack/destroy', async (req, res) => {
       if (template.maxStars > 5) return { status: 400, body: { error: 'Эпических и легендарных нельзя разрушать — только сливать' } };
 
       const have = backpackCount(user, 'card', templateId);
-      const n = Math.max(1, Math.min(amount || 1, have));
+      const n = amount == null ? 1 : parseBoundedInt(amount, { min: 1, max: 10000 });
+      if (n == null) {
+        return { status: 400, body: { error: 'Некорректное количество', code: 'INVALID_AMOUNT' } };
+      }
       if (have < n) return { status: 400, body: { error: 'Недостаточно карт в рюкзаке' } };
 
       backpackRemoveItem(user, 'card', templateId, n);
