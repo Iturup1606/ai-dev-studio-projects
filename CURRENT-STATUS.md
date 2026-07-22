@@ -1,6 +1,27 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-21 — версия **1.4.2**._
+_Last updated: 2026-07-22 — версия **1.4.3**._
+
+## 🔧 Версия 1.4.3 (2026-07-22) — честные списания: charge.ok в магазине и retry на траты ресурсов
+
+- **`shop_buy_pack`: результат `ac.chargeResources()` теперь проверяется.**
+  Раньше списание в `POST /api/shop/buy-pack` шло без проверки `charge.ok` —
+  при ошибке списания товар выдавался бесплатно (зона денег). Теперь при
+  `!charge.ok` покупка отклоняется с 402 до выдачи награды.
+- **`withConflictRetry` распространён на все траты ресурсов** (раньше — только
+  здания/замок в `backend/routes/buildings.js`). Обёрнуты: призыв
+  (`/api/summon`, `/api/summon/gold`), крафт снаряжения (`/api/equipment/craft`),
+  прокачка героя (`/api/hero/levelup`, `/api/hero/skill/upgrade`),
+  магазин (`/api/shop/buy-pack`), экспертиза героя (`/api/hero/expertise/allocate`,
+  `/api/hero/expertise/reset`), амулеты (`/api/amulets/upgrade`). При
+  STORAGE_CONFLICT игрок перечитывается из KV и операция повторяется —
+  списание не теряется, двойного списания нет; при постоянном конфликте
+  клиент получает честный 503 (`respondPersistError` в `server.js`).
+- **Тесты**: `backend/tests/resource-spend-persistence.test.js` — контракт
+  (charge.ok в buy-pack, обёртки retry) + поведение (отказ при ошибке charge
+  без выдачи товара; retry после STORAGE_CONFLICT без двойного списания).
+
+---
 
 ## 🔧 Версия 1.4.2 (2026-07-21) — фиксы сезонного ролловера и правдивый магазин
 
@@ -48,19 +69,6 @@ _Last updated: 2026-07-21 — версия **1.4.2**._
 - **Прочее**: `scripts/test-resources.js` удалён (был сломан); эндпоинт
   конвертеров ресурс→материал подтверждён отключённым (410), UI нет; VIP
   задокументирован как донат-лестница (пропуск за 💎 VIP не двигает).
-
----
-
-## 📋 Открытые задачи (backlog, 2026-07-21)
-
-1. **`shop_buy_pack` (`backend/server.js:5348`) — результат `ac.chargeResources()`
-   не проверяется.** Зона реальных денег (Real Shop), приоритет высокий.
-   Проверить `charge.ok` и отклонять покупку при ошибке списания.
-2. **Распространить `withConflictRetry` (`backend/save-retry.js`) на остальные
-   траты ресурсов** — крафт (`server.js:3076`), рынок (`:3112`), summon (`:2897`),
-   shop (`:5348`, `:5476`), amulet (`:5636`), тренировка войск — чтобы
-   STORAGE_CONFLICT не терял списания и там. Сейчас retry покрывает только
-   здания/замок (`backend/routes/buildings.js`).
 
 ---
 
