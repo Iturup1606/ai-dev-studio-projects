@@ -168,6 +168,7 @@ const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
   buildWinsLeaderboard,
+  buildProsperityLeaderboard,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = require('./anti-cheat');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
@@ -1803,8 +1804,9 @@ registerAdminMailRoutes(app, {
 
 // ── Admin: actually distribute beta leaderboard rank rewards ──
 // Builds the chosen leaderboard from ALL players, resolves each top-100 entry's
-// rank tier, and grants it (idempotent per season+tier). `dryRun` returns the
-// plan without granting anything.
+// rank tier, and grants it (idempotent per season+leaderboard+tier: игрок в топе
+// нескольких рейтингов получает приз за каждый). `dryRun` returns the plan
+// without granting anything.
 app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
   const body = req.body || {};
   const leaderboard = body.leaderboard;
@@ -1831,6 +1833,7 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
     case 'floors': board = buildFloorLeaderboard(pool, 100); break;
     case 'wins': board = buildWinsLeaderboard(pool, 100); break;
     case 'pvp': board = buildPvpLeaderboard(pool, heroPower, 100); break;
+    case 'prosperity': board = buildProsperityLeaderboard(pool, 100); break;
     default: board = [];
   }
 
@@ -1866,6 +1869,7 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
       }),
       {
         seasonId,
+        leaderboardId: leaderboard,
         assertNotClaimed: ac.assertNotClaimed,
         recordClaim: ac.recordClaim,
         claimMeta: { requestId, leaderboard, rank: entry.rank },

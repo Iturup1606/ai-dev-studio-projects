@@ -690,6 +690,7 @@ export default {
       aphrodites: 'Aphrodites',
     },
     hint: {
+      prosperity: 'City development points — the main score of the 30-day season.',
       power: 'Sum of all hero stats in the squad.',
       floors: 'Trials Tower floor — who climbed the highest.',
       pvp: 'Arena rating — the best PvP fighters of the season.',

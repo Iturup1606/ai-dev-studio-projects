@@ -2,6 +2,7 @@
  * Alliance API routes — extends guild system.
  */
 const { hashBattleLog } = require('../battle-log');
+const { capRewardCrystals } = require('../economy-limits');
 
 function registerAllianceRoutes(app, deps) {
   const {
@@ -23,7 +24,11 @@ function registerAllianceRoutes(app, deps) {
   } = deps;
 
   const alliance = require('../alliance');
-  const ac = require('../anti-cheat');
+  // Берём функции напрямую из подмодулей: корневой anti-cheat/index.js
+  // экспортирует только registerAntiCheat/adminAuth, а bound-объект `ac`
+  // существует лишь в server.js — через него этот роут падал с TypeError.
+  const { assertNotClaimed, recordClaim } = require('../anti-cheat/idempotency');
+  const { applyResourceChange } = require('../anti-cheat/resource-ledger');
 
   function guildOf(user) {
     if (!user?.guildId || !guilds[user.guildId]) return null;
@@ -196,7 +201,7 @@ function registerAllianceRoutes(app, deps) {
     if (!chestId) return res.status(400).json({ error: 'chestId required' });
 
     const claimId = `alliance_chest_${guild.id}_${chestId}`;
-    const dup = ac.assertNotClaimed(user, 'alliance_chest', claimId);
+    const dup = assertNotClaimed(user, 'alliance_chest', claimId);
     if (!dup.ok) return res.status(409).json(dup);
 
     const result = alliance.claimAllianceChest(user, guild, chestId);
@@ -204,12 +209,15 @@ function registerAllianceRoutes(app, deps) {
 
     const requestId = req.securityContext?.requestId;
     const rewards = result.rewards || {};
-    ac.applyResourceChange(user, {
+    // Наградные алмазы — через единый дневной кап 200 (как прочие награды),
+    // иначе гильд-сундуки обходили лимит экономики.
+    rewards.crystals = capRewardCrystals(user, rewards.crystals || 0);
+    applyResourceChange(user, {
       gold: rewards.gold || 0,
       wood: rewards.wood || 0,
       stone: rewards.stone || 0,
       iron: rewards.iron || 0,
-      crystals: rewards.crystals || 0,
+      crystals: rewards.crystals,
       summonCards: rewards.summonCards || 0,
       heroDust: rewards.heroDust || 0,
     }, {
@@ -217,7 +225,7 @@ function registerAllianceRoutes(app, deps) {
       requestId,
       meta: { claimId, chestId, guildId: guild.id },
     });
-    ac.recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
+    recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
 
     saveDataToDisk();
     res.json({ rewards, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower) });

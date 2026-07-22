@@ -690,6 +690,7 @@ export default {
       aphrodites: '阿佛洛狄忒',
     },
     hint: {
+      prosperity: '城市建设点数——30 天赛季的主要排名依据。',
       power: '小队全部英雄属性之和。',
       floors: '试炼之塔楼层——看谁爬得最高。',
       pvp: '竞技场评分——本赛季最强的 PvP 战士。',

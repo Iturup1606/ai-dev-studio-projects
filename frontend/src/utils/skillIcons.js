@@ -2,7 +2,7 @@
 
 import SKILL_ICON_ALIASES from '../data/skillIconAliases.json';
 
-export const SKILL_ICON_VER = '17';
+export const SKILL_ICON_VER = '18';
 
 const TRANSLIT = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e',

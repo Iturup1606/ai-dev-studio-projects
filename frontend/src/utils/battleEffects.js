@@ -3,7 +3,7 @@
  */
 
 const FX_BASE = '/images/battle-fx';
-export const FX_VER = '6';
+export const FX_VER = '7';
 
 function fxImg(name) {
   return `${FX_BASE}/${name}.webp?v=${FX_VER}`;
@@ -53,6 +53,7 @@ export const GROUND_FX_CLASS = {
   heal: 'battle-fx--heal',
   shield: 'battle-fx--shield',
   dark: 'battle-fx--dark',
+  curse: 'battle-fx--curse',
   arcane: 'battle-fx--arcane',
   physical: 'battle-fx--physical',
   buff: 'battle-fx--buff',
@@ -70,6 +71,7 @@ export const GROUND_FX_PATCH = {
   heal: fxImg('heal-patch'),
   shield: fxImg('shield-patch'),
   dark: fxImg('dark-patch'),
+  curse: fxImg('dark-patch'),
   arcane: fxImg('arcane-patch'),
   physical: fxImg('physical-patch'),
   buff: fxImg('buff-patch'),
@@ -102,6 +104,7 @@ export const IMPACT_FX = {
   arcane: fxImg('impact-arcane'),
   ultimate: fxImg('impact-ultimate'),
   dark: fxImg('impact-arcane'),
+  curse: fxImg('impact-arcane'),
   poison: fxImg('impact-physical'),
   heal: fxImg('impact-ice'),
   shield: fxImg('impact-arcane'),

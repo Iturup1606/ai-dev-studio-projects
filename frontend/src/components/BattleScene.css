@@ -2523,6 +2523,7 @@
 }
 .battle-action-live--skill .battle-action-live__icon::after { content: '✨'; }
 .battle-action-live--heal .battle-action-live__icon::after { content: '💚'; }
+.battle-action-live--crit .battle-action-live__icon::after { content: '💥'; }
 @keyframes battle-action-pulse {
   0% { opacity: 1; transform: scale(0.8); }
   100% { opacity: 0; transform: scale(1.4); }
@@ -2573,6 +2574,11 @@
   background:
     radial-gradient(ellipse 100% 100% at 50% 50%, rgba(80, 40, 120, 0.6) 0%, rgba(30, 10, 50, 0.35) 55%, transparent 78%);
   box-shadow: 0 0 12px rgba(120, 60, 180, 0.4);
+}
+.battle-fx--curse {
+  background:
+    radial-gradient(ellipse 100% 100% at 50% 50%, rgba(181, 123, 255, 0.55) 0%, rgba(90, 40, 140, 0.3) 55%, transparent 78%);
+  box-shadow: 0 0 14px rgba(181, 123, 255, 0.45);
 }
 .battle-fx--arcane {
   background:

@@ -385,3 +385,48 @@ describe('alliance tag', () => {
     assert.equal(alliance.validateTag('ABCD'), 'ABCD');
   });
 });
+
+describe('alliance chest claim route — дневной кап алмазов', () => {
+  const express = require('express');
+  const { registerAllianceRoutes } = require('../routes/alliance');
+  const { economyDayKey } = require('../economy-limits');
+
+  it('алмазы гильд-сундука проходят через capRewardCrystals', async () => {
+    const user = mockUser('cap_u1');
+    user.resources.crystals = 0;
+    user.guildId = 'g1';
+    // Кап 200/день почти исчерпан: из 5 алмазов сундука доступен только 1.
+    user.econCrystalDay = { day: economyDayKey(), total: 199 };
+    const guild = alliance.ensureAllianceGuild(mockGuild('cap_u1'));
+    const chest = alliance.spawnAllianceChest(guild, 'test', { crystals: 5 });
+    const users = { [user.id]: user };
+    const guilds = { g1: guild };
+
+    const app = express();
+    app.use(express.json());
+    registerAllianceRoutes(app, {
+      users,
+      guilds,
+      heroPower: () => 0,
+      publicState: (u) => ({ id: u.id, crystals: u.resources.crystals }),
+      saveDataToDisk: () => {},
+    });
+    const server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const res = await fetch(`${base}/api/alliance/chest/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, chestId: chest.id }),
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.rewards.crystals, 1, 'сверх капа обрезано до остатка');
+      assert.equal(user.resources.crystals, 1, 'начислен только остаток капа');
+    } finally {
+      server.close();
+    }
+  });
+});

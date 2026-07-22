@@ -138,7 +138,7 @@ function portraitForName(name, heroesCatalog, heroAssets) {
   return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
 
-const MONSTER_BATTLE_ART_VERSION = '8';
+const MONSTER_BATTLE_ART_VERSION = '9';
 /* Арт этих монстров нарисован мордой ВЛЕВО — на стороне врагов зеркалить их нельзя,
    иначе стоят спиной к героям. Герои и право-смотрящие монстры флипаются как раньше. */
 const MONSTER_ART_FACES_LEFT = new Set([

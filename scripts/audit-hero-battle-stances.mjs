@@ -70,9 +70,15 @@ const stanceDir = path.join(PUBLIC, 'images/heroes/battle-stance');
 const onDisk = fs.existsSync(stanceDir)
   ? fs.readdirSync(stanceDir).filter((f) => f.endsWith('.webp')).map((f) => f.replace(/\.webp$/, ''))
   : [];
-const catalogIds = new Set(heroes.map((h) => h.heroId));
-const orphans = onDisk.filter((id) => !catalogIds.has(id));
-const missingOnDisk = [...catalogIds].filter((id) => !onDisk.includes(id));
+// Файлы версионируются (<id>_vN.webp), поэтому сравниваем диск не с heroId,
+// а с реальными battleSide-путями из каталога.
+const referenced = new Set(
+  heroes
+    .map((h) => (h.battleSide || '').split('?')[0].split('/').pop().replace(/\.webp$/, ''))
+    .filter(Boolean),
+);
+const orphans = onDisk.filter((id) => !referenced.has(id));
+const missingOnDisk = [...referenced].filter((id) => !onDisk.includes(id));
 
 if (orphans.length) {
   warnings.push(`orphan battle-stance files: ${orphans.join(', ')}`);

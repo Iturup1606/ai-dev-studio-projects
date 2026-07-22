@@ -101,8 +101,9 @@ const RANK_REWARD_TIERS = [
   },
 ];
 
-// Which leaderboards award the rank prizes above.
-const REWARDED_LEADERBOARDS = ['power', 'floors', 'pvp', 'wins'];
+// Which leaderboards award the rank prizes above. prosperity — главный зачёт
+// 30-дневного сезона (рейтинг застройки), обязательно входит в раздачу.
+const REWARDED_LEADERBOARDS = ['power', 'floors', 'pvp', 'wins', 'prosperity'];
 
 // Non-rank beta rewards (granted manually by admins during the beta).
 const SPECIAL_REWARDS = [
@@ -117,10 +118,17 @@ function rewardTierForRank(rank) {
   return RANK_REWARD_TIERS.find((t) => rank >= t.minRank && rank <= t.maxRank) || null;
 }
 
-// Reward types that are auto-applied by grantTierRewards; anything else
-// (hero cards, skins, material/resource bundles) is recorded as a claimable
-// entry in user.pendingRewards for later fulfillment.
-const CLAIMABLE_REWARD_TYPES = new Set(['heroCard', 'heroSkin', 'materials', 'resources']);
+// Тиры призовых сундуков → инвентарные id рюкзака (как дроп в боях и магазин).
+const CHEST_TIER_TO_ID = { common: 'wood', rare: 'iron', high: 'gold' };
+
+// Фиксированные наборы для типов materials/resources: в тирах задан только
+// текст («Материалы для прокачки», «Набор ресурсов»), конкретного состава нет.
+// Награда одного типа одинакова для всех тиров, где она указана.
+const BETA_MATERIALS_BUNDLE = {
+  iron_ore: 5, wood_mat: 5, stone_dust: 5, beast_leather: 5,
+  silver_shard: 2, blood_crystal: 2, rune_shard: 2, magic_essence: 2,
+};
+const BETA_RESOURCES_BUNDLE = { gold: 5000, wood: 2500, stone: 2000, iron: 1000 };
 
 function pushUnique(arr, value) {
   if (!arr.includes(value)) arr.push(value);
@@ -128,27 +136,42 @@ function pushUnique(arr, value) {
 
 /**
  * Apply a rank tier's rewards to a user. Additive and idempotent per
- * (seasonId, tierId): a second call for the same pair is a no-op.
+ * (seasonId, leaderboardId, tierId): игрок в топе нескольких рейтингов
+ * получает приз за каждый, а повторная раздача того же рейтинга — no-op.
  *
+ * Автовыдача (всё, у чего есть механика):
  *  - crystals            -> applyResourceChange({ crystals })
- *  - chest               -> recorded in user.pendingRewards (claimable, opened later)
+ *  - chest               -> сундук в рюкзак (backpackAddItem 'chest', tier→wood/iron/gold)
+ *  - summonCards         -> applyResourceChange({ summonCards })
+ *  - materials           -> набор BETA_MATERIALS_BUNDLE в user.materials
+ *  - resources           -> набор BETA_RESOURCES_BUNDLE через applyResourceChange
  *  - frame               -> user.profileFrame + user.unlockedFrames[]
+ *  - crown / heroSkin(id)-> user.ownedCosmetics[] (косметика, как рамки)
+ *  - heroCard(id)        -> карта героя в рюкзак (backpackAddItem 'card')
  *  - badge               -> user.betaBadges[]
  *  - role                -> user.roles[]
- *  - heroCard/heroSkin/… -> recorded in user.pendingRewards (fulfilled manually)
+ *
+ * Ручная выдача (user.pendingRewards): heroCard/heroSkin без конкретного id
+ * (в тирах задан только текст — механики выбора карты/скина нет) и сундук,
+ * если рюкзак полон.
  *
  * `applyResourceChange` is a single-arg closure `(deltas) => …` supplied by the
- * caller (bound to the user + audit context). `opts` may carry `seasonId` and,
- * optionally, `assertNotClaimed`/`recordClaim` from the anti-cheat layer for an
- * extra double-grant guard on top of the local claim-key tracking.
+ * caller (bound to the user + audit context). `opts` may carry `seasonId`,
+ * `leaderboardId` and, optionally, `assertNotClaimed`/`recordClaim` from the
+ * anti-cheat layer for an extra double-grant guard on top of the local
+ * claim-key tracking.
  *
  * @returns {{ granted: object|null, alreadyGranted?: boolean, claimKey: string }}
  */
 function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
   if (!user || !tier) return { granted: null, claimKey: '' };
 
+  const { backpackAddItem } = require('./backpack');
+  const { addMaterial } = require('./materials');
+
   const seasonId = opts.seasonId || 'beta';
-  const claimKey = `${seasonId}:${tier.id}`;
+  const leaderboardId = opts.leaderboardId || 'default';
+  const claimKey = `${seasonId}:${leaderboardId}:${tier.id}`;
 
   if (!Array.isArray(user.betaRankRewards)) user.betaRankRewards = [];
   if (user.betaRankRewards.includes(claimKey)) {
@@ -172,12 +195,30 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
   const granted = {
     tierId: tier.id,
     crystals: 0,
+    summonCards: 0,
     chests: [],
     frames: [],
     crowns: [],
     badges: [],
     roles: [],
+    heroCards: [],
+    skins: [],
+    materials: {},
+    resources: {},
     pending: [],
+  };
+
+  // Запись о ручной выдаче для наград без механики автовыдачи.
+  const pushPending = (r) => {
+    const entry = {
+      type: r.type, source: 'beta_rank', tierId: tier.id, seasonId,
+      leaderboardId, text: r.text || null, at: Date.now(),
+    };
+    if (r.id) entry.id = r.id;
+    if (r.tier) entry.tier = r.tier;
+    if (r.amount) entry.amount = r.amount;
+    user.pendingRewards.push(entry);
+    granted.pending.push({ type: r.type, id: r.id || null });
   };
 
   for (const r of tier.rewards || []) {
@@ -191,14 +232,64 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
         }
         break;
       }
+      case 'summonCards': {
+        const amount = Math.max(0, Math.floor(Number(r.amount) || 0));
+        if (amount > 0 && typeof applyResourceChange === 'function') {
+          applyResourceChange({ summonCards: amount });
+          granted.summonCards += amount;
+        }
+        break;
+      }
       case 'chest': {
         const amount = Math.max(1, Math.floor(Number(r.amount) || 1));
         const chestTier = r.tier || 'common';
-        user.pendingRewards.push({
-          type: 'chest', tier: chestTier, amount,
-          source: 'beta_rank', tierId: tier.id, seasonId, at: Date.now(),
-        });
-        granted.chests.push({ tier: chestTier, amount });
+        const chestId = CHEST_TIER_TO_ID[chestTier] || 'wood';
+        const add = backpackAddItem(user, 'chest', chestId, amount);
+        if (add.ok) {
+          granted.chests.push({ tier: chestTier, chestId, amount });
+        } else {
+          // Рюкзак полон — сундук уходит в ручную выдачу, чтобы не потерялся.
+          pushPending({ ...r, type: 'chest', tier: chestTier, amount });
+        }
+        break;
+      }
+      case 'materials': {
+        const bundle = (r.bundle && typeof r.bundle === 'object') ? r.bundle : BETA_MATERIALS_BUNDLE;
+        for (const [materialId, count] of Object.entries(bundle)) {
+          if (addMaterial(user, materialId, count)) {
+            granted.materials[materialId] = (granted.materials[materialId] || 0) + count;
+          }
+        }
+        break;
+      }
+      case 'resources': {
+        const bundle = (r.bundle && typeof r.bundle === 'object') ? r.bundle : BETA_RESOURCES_BUNDLE;
+        if (typeof applyResourceChange === 'function') {
+          applyResourceChange({ ...bundle });
+          for (const [key, count] of Object.entries(bundle)) {
+            granted.resources[key] = (granted.resources[key] || 0) + count;
+          }
+        }
+        break;
+      }
+      case 'heroCard': {
+        // Конкретная карта (r.id) — в рюкзак; «эксклюзивная карта» без id —
+        // механики выбора нет, остаётся ручной выдачей.
+        if (r.id && backpackAddItem(user, 'card', r.id, 1).ok) {
+          granted.heroCards.push(r.id);
+        } else {
+          pushPending(r);
+        }
+        break;
+      }
+      case 'heroSkin': {
+        // Скин с конкретным id — через систему косметики (как рамки/короны).
+        if (r.id) {
+          pushUnique(user.ownedCosmetics, r.id);
+          granted.skins.push(r.id);
+        } else {
+          pushPending(r);
+        }
         break;
       }
       case 'frame': {
@@ -234,16 +325,8 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
         break;
       }
       default: {
-        // heroCard / heroSkin / materials / resources — record as claimable.
-        if (CLAIMABLE_REWARD_TYPES.has(r.type)) {
-          const entry = {
-            type: r.type, source: 'beta_rank', tierId: tier.id, seasonId,
-            text: r.text || null, at: Date.now(),
-          };
-          if (r.id) entry.id = r.id;
-          user.pendingRewards.push(entry);
-          granted.pending.push({ type: r.type, id: r.id || null });
-        }
+        // Неизвестный тип — не теряем: запись о ручной выдаче.
+        pushPending(r);
         break;
       }
     }

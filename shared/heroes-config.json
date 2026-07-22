@@ -6,7 +6,7 @@
       "combatRole": "tank",
       "name": "Bloodline Militia Spearman",
       "portrait": "/images/heroes/bloodline_militia_spearman.webp",
-      "battleSide": "/images/heroes/battle-stance/bloodline_militia_spearman.webp",
+      "battleSide": "/images/heroes/battle-stance/bloodline_militia_spearman_v4.webp",
       "class": "танк",
       "rarity": "common",
       "stats": {
@@ -105,7 +105,7 @@
       "combatRole": "archer",
       "name": "Ash Village Archer",
       "portrait": "/images/heroes/ash_village_archer.webp",
-      "battleSide": "/images/heroes/battle-stance/ash_village_archer.webp",
+      "battleSide": "/images/heroes/battle-stance/ash_village_archer_v4.webp",
       "class": "лучник",
       "rarity": "common",
       "stats": {
@@ -194,7 +194,7 @@
       "heroId": "candle_acolyte",
       "name": "Candle Acolyte",
       "portrait": "/images/heroes/candle_acolyte.webp",
-      "battleSide": "/images/heroes/battle-stance/candle_acolyte.webp",
+      "battleSide": "/images/heroes/battle-stance/candle_acolyte_v4.webp",
       "class": "универсал",
       "rarity": "common",
       "stats": {
@@ -290,7 +290,7 @@
       "combatRole": "cavalry",
       "name": "Graveyard Brawler",
       "portrait": "/images/heroes/graveyard_brawler.webp",
-      "battleSide": "/images/heroes/battle-stance/graveyard_brawler.webp",
+      "battleSide": "/images/heroes/battle-stance/graveyard_brawler_v4.webp",
       "class": "атакер",
       "rarity": "common",
       "stats": {
@@ -378,7 +378,7 @@
       "combatRole": "tank",
       "name": "Rust Guard Recruit",
       "portrait": "/images/heroes/rust_guard_recruit.webp",
-      "battleSide": "/images/heroes/battle-stance/rust_guard_recruit.webp",
+      "battleSide": "/images/heroes/battle-stance/rust_guard_recruit_v4.webp",
       "class": "танк",
       "rarity": "common",
       "stats": {
@@ -466,7 +466,7 @@
       "combatRole": "tank",
       "name": "Iron Chapel Guard",
       "portrait": "/images/heroes/iron_chapel_guard.webp",
-      "battleSide": "/images/heroes/battle-stance/iron_chapel_guard.webp",
+      "battleSide": "/images/heroes/battle-stance/iron_chapel_guard_v4.webp",
       "class": "танк",
       "rarity": "uncommon",
       "stats": {
@@ -654,7 +654,7 @@
       "heroId": "blood_candle_sister",
       "name": "Blood Candle Sister",
       "portrait": "/images/heroes/blood_candle_sister.webp",
-      "battleSide": "/images/heroes/battle-stance/blood_candle_sister_v3.webp",
+      "battleSide": "/images/heroes/battle-stance/blood_candle_sister_v4.webp",
       "class": "универсал",
       "rarity": "uncommon",
       "stats": {
@@ -753,7 +753,7 @@
       "combatRole": "mage",
       "name": "Grave Mist Adept",
       "portrait": "/images/heroes/grave_mist_adept.webp",
-      "battleSide": "/images/heroes/battle-stance/grave_mist_adept.webp",
+      "battleSide": "/images/heroes/battle-stance/grave_mist_adept_v4.webp",
       "class": "маг",
       "rarity": "uncommon",
       "stats": {
@@ -933,7 +933,7 @@
       "combatRole": "cavalry",
       "name": "Red Anvil Veteran",
       "portrait": "/images/heroes/red_anvil_veteran.webp",
-      "battleSide": "/images/heroes/battle-stance/red_anvil_veteran_v3.webp",
+      "battleSide": "/images/heroes/battle-stance/red_anvil_veteran_v4.webp",
       "class": "атакер",
       "rarity": "uncommon",
       "stats": {
@@ -1025,7 +1025,7 @@
       "combatRole": "tank",
       "name": "Frost Guard Knight",
       "portrait": "/images/heroes/frost_guard_knight.webp",
-      "battleSide": "/images/heroes/battle-stance/frost_guard_knight.webp",
+      "battleSide": "/images/heroes/battle-stance/frost_guard_knight_v4.webp",
       "class": "танк",
       "rarity": "rare",
       "stats": {
@@ -1215,7 +1215,7 @@
       "combatRole": "mage",
       "name": "Crimson Rune Seer",
       "portrait": "/images/heroes/crimson_rune_seer.webp",
-      "battleSide": "/images/heroes/battle-stance/crimson_rune_seer.webp",
+      "battleSide": "/images/heroes/battle-stance/crimson_rune_seer_v4.webp",
       "class": "маг",
       "rarity": "rare",
       "stats": {
@@ -2167,7 +2167,7 @@
       "combatRole": "assassin",
       "name": "Crimson Veil Assassin",
       "portrait": "/images/heroes/crimson_veil_assassin.webp",
-      "battleSide": "/images/heroes/battle-stance/crimson_veil_assassin.webp",
+      "battleSide": "/images/heroes/battle-stance/crimson_veil_assassin_v4.webp",
       "class": "ассасин",
       "rarity": "epic",
       "stats": {
@@ -3108,7 +3108,7 @@
       "combatRole": "cavalry",
       "name": "Rimehoof Vanguard",
       "portrait": "/images/heroes/rimehoof_vanguard.webp",
-      "battleSide": "/images/heroes/battle-stance/rimehoof_vanguard.webp",
+      "battleSide": "/images/heroes/battle-stance/rimehoof_vanguard_v4.webp",
       "class": "конница",
       "rarity": "epic",
       "stats": {
@@ -3869,7 +3869,7 @@
       "combatRole": "tank",
       "name": "Blood Titan Arvok",
       "portrait": "/images/heroes/blood_titan_arvok.webp",
-      "battleSide": "/images/heroes/battle-stance/blood_titan_arvok.webp",
+      "battleSide": "/images/heroes/battle-stance/blood_titan_arvok_v4.webp",
       "class": "танк",
       "rarity": "legendary",
       "stats": {
@@ -4622,7 +4622,7 @@
       "combatRole": "cavalry",
       "name": "Stormwrath Dreadknight",
       "portrait": "/images/heroes/stormwrath_dreadknight.webp",
-      "battleSide": "/images/heroes/battle-stance/stormwrath_dreadknight.webp",
+      "battleSide": "/images/heroes/battle-stance/stormwrath_dreadknight_v4.webp",
       "class": "конница",
       "rarity": "legendary",
       "stats": {
