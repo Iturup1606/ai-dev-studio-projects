@@ -88,7 +88,13 @@ async function grantPersistVerify(order, product, user, deps, log) {
   // is a universal proof (set inside fulfill, persisted with the whole profile).
   let persisted = null;
   if (storage.useKv) {
-    try { persisted = await storage.loadUser(userId); } catch { /* treated as unverified */ }
+    try { persisted = await storage.loadUser(userId); } catch (readErr) {
+      // Read-back не удался — заказ уйдёт в штатный reconcile, но всплеск
+      // таких ошибок (проблемы с KV) должен быть виден в логах.
+      console.error('⚠️  real-shop: read-back после выдачи не удался', {
+        userId, orderId: order.orderId, error: readErr.message,
+      });
+    }
     const proven = persisted
       && Array.isArray(persisted.fulfilledOrderIds)
       && persisted.fulfilledOrderIds.includes(order.orderId);
@@ -1420,4 +1426,4 @@ function registerRealShopRoutes(app, deps) {
   });
 }
 
-module.exports = { registerRealShopRoutes, reconcileUserOrders, recoverPendingOrders };
+module.exports = { registerRealShopRoutes, reconcileUserOrders, recoverPendingOrders, grantPersistVerify };

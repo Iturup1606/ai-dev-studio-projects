@@ -433,15 +433,23 @@ function registerSolanaRoutes(app, deps) {
       await saveDataToDisk(userId);
     } catch (e) {
       delete sol.pendingClaims[claimId];
-      await releaseDistributedClaim(reservation).catch(() => {});
+      await releaseDistributedClaim(reservation).catch((relErr) => {
+        console.error('⚠️  token claim: не удалось снять резервацию после сбоя сохранения', { userId, claimId, error: relErr.message });
+      });
       return res.status(503).json({ error: 'Не удалось зарезервировать выплату', code: 'PERSISTENCE_FAILED' });
     }
 
     const transfer = await transferTokensToWallet(sol.walletAddress, amount);
     if (!transfer.ok) {
       delete sol.pendingClaims[claimId];
-      await releaseDistributedClaim(reservation).catch(() => {});
-      try { await saveDataToDisk(userId); } catch { /* response below remains a failed transfer */ }
+      await releaseDistributedClaim(reservation).catch((relErr) => {
+        console.error('⚠️  token claim: не удалось снять резервацию после неудачного трансфера', { userId, claimId, error: relErr.message });
+      });
+      try { await saveDataToDisk(userId); } catch (saveErr) {
+        // Трансфер не прошёл — деньги не потеряны, но откат резервации мог
+        // остаться только в памяти: без лога такой сбой невидим.
+        console.error('⚠️  token claim: откат резервации не сохранился', { userId, claimId, error: saveErr.message });
+      }
       return res.status(502).json({
         error: transfer.error || 'Не удалось отправить токены',
         hint: 'Проверьте Mainnet treasury и наличие SOL для комиссий сети',
@@ -476,7 +484,25 @@ function registerSolanaRoutes(app, deps) {
         error: err.message,
         at: Date.now(),
       };
-      try { await saveDataToDisk(userId); } catch { /* reservation remains locked; support can reconcile by signature */ }
+      // Токены УЖЕ on-chain: факт выплаты нельзя потерять молча. Логируем всё
+      // нужное для ручной сверки по блокчейну (signature + сумма + игрок),
+      // плюс критический audit-алерт. KV-резервация остаётся заблокированной —
+      // двойная выплата невозможна даже если это сохранение тоже упадёт.
+      console.error('🚨 token claim: токены отправлены, но запись награды не удалась', {
+        userId, claimId, rewardId, amount, signature: transfer.signature, error: err.message,
+      });
+      antiCheat?.logSuspicious?.({
+        userId,
+        action: 'token_claim_record_failed',
+        reason: `on-chain выплата без записи награды: ${amount} BLOOD, sig ${transfer.signature}`,
+        severity: 'critical',
+        meta: { claimId, rewardId, amount, signature: transfer.signature, error: err.message },
+      });
+      try { await saveDataToDisk(userId); } catch (saveErr) {
+        console.error('🚨 token claim: статус record_failed НЕ сохранился', {
+          userId, claimId, signature: transfer.signature, error: saveErr.message,
+        });
+      }
       return res.status(500).json({
         error: 'Токены отправлены, но запись награды не удалась — обратитесь в поддержку',
         signature: transfer.signature,

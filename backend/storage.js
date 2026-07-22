@@ -313,7 +313,15 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     const out = {};
     for (const [k, v] of Object.entries(obj || {})) {
       if (k === '_savedAt') continue; // служебное поле, обновляется при каждой записи
-      try { out[k] = JSON.stringify(v); } catch { out[k] = null; }
+      // stringify упал (например циклическая структура — баг в данных):
+      // писать null в merge-снимок нельзя — merge по битому снимку может
+      // затирать гильдию. Падаем громко: save() → честный 503 клиенту.
+      try {
+        out[k] = JSON.stringify(v);
+      } catch (e) {
+        console.error('⚠️  guild blob: не удалось сериализовать гильдию для merge-снимка', { guildId: k, error: e.message });
+        throw new Error(`GUILD_SNAPSHOT_FAILED:${k}`);
+      }
     }
     return out;
   }
