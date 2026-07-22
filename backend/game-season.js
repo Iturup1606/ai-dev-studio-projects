@@ -38,7 +38,7 @@ const SEASONAL_BACKUP_FIELDS = [
   'constructionQueue', 'constructionQueue2', 'researchQueue', 'heroDust', 'bloodRubies', 'expertise',
   'amulets', 'materials', 'backpackItems', 'backpackSlots', 'equipmentInventory', 'equipmentRolls',
   'equipmentInstances', 'equipped', 'craftBuffs', 'castleTreasury', 'castleInvestment', 'dustExchangeWeek',
-  'materialShopLastAt', 'shopPackLastAt', 'summonPity', 'lordLevel', 'lordXp', 'wins', 'losses',
+  'materialShopLastAt', 'summonPity', 'lordLevel', 'lordXp', 'wins', 'losses',
   'claimedRankTiers', 'loginStreak', 'lastLoginDay', 'dailyClaimedToday', 'lastSpinAt', 'arenaEnergy',
   'arenaEnergyUpdatedAt', 'dungeonEnergy', 'dungeonEnergyUpdatedAt', 'towerEnergy', 'towerEnergyUpdatedAt',
   'arenaRating', 'seasonId', 'seasonPoints', 'seasonRewardsClaimed',
@@ -182,7 +182,6 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   user.castleInvestment = null;
   user.dustExchangeWeek = '';
   user.materialShopLastAt = 0;
-  user.shopPackLastAt = {};
   user.summonPity = 0;
   user.lordLevel = 1;
   user.lordXp = 0;

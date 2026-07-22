@@ -211,7 +211,7 @@ export function BattleTeamPanel({ heroes, battleTeam }) {
 //  АРЕНА — этажи монстров + выбор отряда
 // ============================================================
 
-export function MonstersFloorList({ pveTier, energy, energyMax, selectedFloor, onSelectFloor, renderFloorDetail }) {
+export function MonstersFloorList({ pveTier, energy, selectedFloor, onSelectFloor, renderFloorDetail }) {
   const { t } = useI18n();
   const listRef = useRef(null);
   const [passedExpanded, setPassedExpanded] = useState(false);
@@ -283,9 +283,9 @@ export function MonstersFloorList({ pveTier, energy, energyMax, selectedFloor, o
             {t('battle.dungeon.next', { n: maxUnlocked })}{maxUnlocked % 10 === 0 ? t('battle.bossSuffix') : ''}
           </p>
         </div>
-        {energy !== undefined && (
-          <span className={`battle-energy-badge${energy <= 0 ? ' battle-energy-badge--empty' : ''}`}>
-            <span aria-hidden>⚔</span> {energy}/{energyMax}
+        {energy && (
+          <span className={`battle-energy-badge${energy.current <= 0 ? ' battle-energy-badge--empty' : ''}`}>
+            <span aria-hidden>⚔</span> {energy.current}/{energy.max}
           </span>
         )}
       </div>
@@ -423,7 +423,7 @@ export default function BattleTab({
 
   const enemyPreview = pvePreview?.enemies || [];
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-  const dungeonEmpty = dungeonEnergy !== undefined && dungeonEnergy <= 0;
+  const dungeonEmpty = !!dungeonEnergy && dungeonEnergy.current <= 0;
   const pveFightDisabled = selected.length === 0 || selectedFloor !== maxUnlocked || !pvePreview?.battleId || dungeonEmpty;
   const pveFightHint = pveFightDisabled
     ? (dungeonEmpty ? t('battle.energyEmpty') : pveFightDisabledReason({
@@ -463,7 +463,6 @@ export default function BattleTab({
         lordLevel={lordLevel}
         pveTier={pveTier}
         energy={towerEnergy}
-        energyMax={12}
         battleTeam={battleTeam}
         onFight={onTowerFight}
         towerResult={towerResult}
@@ -501,7 +500,6 @@ export default function BattleTab({
               <MonstersFloorList
                 pveTier={pveTier}
                 energy={dungeonEnergy}
-                energyMax={12}
                 selectedFloor={selectedFloor}
                 onSelectFloor={handleSelectFloor}
                 renderFloorDetail={() => (
@@ -805,7 +803,6 @@ export function TowerTab({
   lordLevel = 1,
   pveTier = 0,
   energy,
-  energyMax,
   battleTeam,
   onFight,
   towerResult,
@@ -858,7 +855,7 @@ export function TowerTab({
   }
 
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
-  const towerEmpty = energy !== undefined && energy <= 0;
+  const towerEmpty = !!energy && energy.current <= 0;
   const towerFightDisabled = !selectedHeroes.length || !floorPreview?.battleId || towerEmpty;
   const towerFightHint = towerFightDisabled
     ? (towerEmpty ? t('battle.energyEmpty') : towerFightDisabledReason({
@@ -916,9 +913,9 @@ export function TowerTab({
           <p className="battle-floor-banner__title">{t('battle.tower.record', { n: towerFloor })}</p>
           <p className="battle-floor-banner__sub">{t('battle.tower.next', { n: maxUnlocked })} {maxUnlocked % 10 === 0 ? t('battle.tower.bossParen') : ''}</p>
         </div>
-        {energy !== undefined && (
-          <span className={`battle-energy-badge${energy <= 0 ? ' battle-energy-badge--empty' : ''}`}>
-            <span aria-hidden>⚔</span> {energy}/{energyMax}
+        {energy && (
+          <span className={`battle-energy-badge${energy.current <= 0 ? ' battle-energy-badge--empty' : ''}`}>
+            <span aria-hidden>⚔</span> {energy.current}/{energy.max}
           </span>
         )}
       </div>

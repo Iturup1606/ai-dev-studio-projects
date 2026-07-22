@@ -151,6 +151,8 @@ const MONSTER_ART_FACES_LEFT = new Set([
 
 function unitFlipForSide(side, img) {
   if (side !== 'B') return false;
+  // Гильд-босс — фронтальный арт, зеркалить нельзя (как undead-pirate-captain).
+  if (/\/alliance\/boss\//i.test(img || '')) return false;
   const m = /\/monsters\/battle-stance\/([a-z0-9_-]+)\./i.exec(img || '');
   if (m && MONSTER_ART_FACES_LEFT.has(m[1])) return false;
   return true;
@@ -174,6 +176,13 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
     if (isBattleArtUrl(unit.image)) return unit.image;
     if (isBattleArtUrl(meta?.image)) return meta.image;
     return '/images/heroes/placeholder.png';
+  }
+  // Гильд-босс и другие внекаталожные юниты: сервер присылает готовый боевой
+  // спрайт. Путь /images/alliance/boss/* не проходит isBattleArtUrl, поэтому без
+  // этой ветки босс падал в portraitForName и рендерился пустой заглушкой.
+  if (unit.isBoss || meta?.isBoss) {
+    if (typeof unit.image === 'string' && unit.image) return unit.image;
+    if (typeof meta?.image === 'string' && meta.image) return meta.image;
   }
   if (unit.templateId) {
     const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
@@ -211,6 +220,7 @@ function BattleUnit({
   flipSprite,
   isMounted,
   roleScale,
+  unitStyle,
   isBossUnit,
   groundFx,
   groundCrack,
@@ -238,7 +248,12 @@ function BattleUnit({
   const pct = Math.max(0, Math.min(100, maxHp ? (hp / maxHp) * 100 : 0));
 
   return (
-    <div className={slotClass} data-combatant={name} data-vfxkey={unitKey}>
+    <div
+      className={slotClass}
+      data-combatant={name}
+      data-vfxkey={unitKey}
+      style={unitStyle}
+    >
       {groundFx && <GroundFxLive type={groundFx} crack={groundCrack} />}
       <div
         className={[
@@ -374,6 +389,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
     const heroClass = heroClassForUnit(h.name, ctx.teamA, ctx.teamB, heroesCatalog);
     const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, unitKey));
+    // Ключ бойца для масштаба — по личности, не по слоту.
+    const heroKey = h.templateId || h.monsterId || h.name;
     return (
       <BattleUnit
         key={unitKey}
@@ -409,6 +426,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         cc={ctx.ccFor?.(side, unitKey)}
         rage={ctx.rageFor?.(side, unitKey)}
         isMounted={isMountedHero(h, heroesCatalog)}
+        unitStyle={ctx.styleFor?.(side, slotIndex, heroKey)}
       />
     );
   });
@@ -432,6 +450,28 @@ export default function BattleScene({
   const [speed, setSpeed] = useState(1);
   const [animIndex, setAnimIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+
+  // ── Раскладка сцены боя (вшитые постоянные значения) ──
+  // Позиция — по слоту `${side}-${slotIndex}`; масштаб — по конкретному бойцу.
+  const BATTLE_POS = {
+    'A-1': { dx: 58, dy: -11 },
+    'B-1': { dx: -21, dy: -7 },
+    'B-2': { dx: 0, dy: -1 },
+  };
+  const BATTLE_SCALE = {
+    mawborn_executioner: 1.2,
+    blood_beast: 1.1,
+    bone_scorpion: 1.1,
+  };
+  const sceneUnitStyle = (side, slotIndex, heroKey) => {
+    const p = BATTLE_POS[`${side}-${slotIndex}`];
+    const s = BATTLE_SCALE[heroKey];
+    if (!p && !s) return undefined;
+    const dx = p?.dx || 0;
+    const dy = p?.dy || 0;
+    const scale = s || 1;
+    return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, transformOrigin: 'bottom center' };
+  };
   const [hpA, setHpA] = useState({});
   const [hpB, setHpB] = useState({});
   const [currentRound, setCurrentRound] = useState(1);
@@ -1554,32 +1594,6 @@ export default function BattleScene({
               {s}
             </button>
           ))}
-          <button
-            type="button"
-            className="battle-scene__speed-btn"
-            onClick={() => {
-              const finalA = {};
-              const finalB = {};
-              battleResult.teamAResult.forEach((h) => { finalA[h.combatantId || h.name] = h.hpLeft; });
-              battleResult.teamBResult.forEach((h) => { finalB[h.combatantId || h.name] = h.hpLeft; });
-              clearScheduled();
-              setProjectile(null);
-              setGroundFxMap({});
-              setImpactFxMap({});
-              setSlashMap({});
-              setRainFx(null);
-              setLineFx(null);
-              setBurst2dFx(null);
-              setTelegraphFx(null);
-              setHpA(finalA);
-              setHpB(finalB);
-              setIsPaused(false);
-              setAnimIndex(battleResult.log?.length || 0);
-            }}
-            aria-label={t('battleScene.skipAnim')}
-          >
-            {t('common.skip')}
-          </button>
         </div>
 
         {skillFlash && (
@@ -1669,6 +1683,7 @@ export default function BattleScene({
                   {renderTeamSlots(battleResult.teamAResult, 'A', hpA, heroesCatalog, heroAssets, {
                     active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
+                    styleFor: sceneUnitStyle,
                   })}
                 </div>
               </div>
@@ -1680,6 +1695,7 @@ export default function BattleScene({
                   {renderTeamSlots(battleResult.teamBResult, 'B', hpB, heroesCatalog, heroAssets, {
                     active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
+                    styleFor: sceneUnitStyle,
                   }, battleMeta?.enemies)}
                 </div>
               </div>

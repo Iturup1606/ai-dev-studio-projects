@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo } from
 import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
-import HeroCard from '../components/HeroCard';
 import AllianceOnboarding from '../components/AllianceOnboarding';
 import AllianceChatPanel from '../components/AllianceChatPanel';
 import { useI18n } from '../i18n';
@@ -46,6 +45,12 @@ const ALLIANCE_TECH_ICONS = {
   forge_pact: '/images/alliance/ui/tech-forge-pact.webp',
   glory_banner: '/images/alliance/ui/tech-glory-banner.webp',
   war_horn: '/images/alliance/ui/tech-war-horn.webp',
+};
+
+// Маленькие иконки HQ: сундуки альянса и казна.
+const ALLIANCE_HQ_ICONS = {
+  rewardChest: '/images/alliance/ui/reward-chest.webp',
+  treasuryVault: '/images/alliance/ui/treasury-vault.webp',
 };
 
 function AllianceIcon({ src, alt = '', className = '' }) {
@@ -275,37 +280,105 @@ function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
 
 const DATE_LOCALES = { ru: 'ru-RU', en: 'en-US', zh: 'zh-CN' };
 
-function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack }) {
+// Полноэкранный бой с гильд-боссом — тот же BattleScene, что у штурма фортов.
+function GuildBossBattleOverlay({ battle, bossName, onClose }) {
+  const { t } = useI18n();
+  if (!battle?.result) return null;
+  const resultInfo = (
+    <div className={`siege-battle-outcome ${battle.defeated ? 'is-win' : ''}`}>
+      <span className="siege-battle-outcome__kicker">{bossName}</span>
+      <strong>{t('alliance.boss.damageDealt', { n: fmt(battle.damageDealt) })}</strong>
+      <span className="guild-attack-reward">
+        <ResourceRewardLine reward={battle.reward} fmt={fmt} iconSize="xs" showPlus />
+      </span>
+      {battle.defeated && (
+        <span className="guild-attack-defeat-msg">
+          {t('alliance.boss.defeatedAll', { gold: fmt(battle.rewardAll?.gold) })}
+          <ResourceIcon type="gold" size="xs" />
+        </span>
+      )}
+    </div>
+  );
+  return (
+    <Suspense fallback={<div className="battle-scene battle-scene--loading"><p>{t('alliance.boss.loadingBattle')}</p></div>}>
+      <SiegeBattleScene
+        battleResult={battle.result}
+        battleMeta={battle.battleMeta}
+        opponentName={bossName}
+        heroesCatalog={HEROES_CATALOG}
+        heroAssets={HERO_LOCAL}
+        fmt={fmt}
+        onDone={onClose}
+        onBackToArena={onClose}
+        backLabel={t('alliance.boss.backToBoss')}
+        extraResultInfo={resultInfo}
+      />
+    </Suspense>
+  );
+}
+
+function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsProp, squadPowers, freeSquads, onAfterAttack }) {
   const { t, locale } = useI18n();
   const [fighting, setFighting] = useState(false);
-  const [lastResult, setLastResult] = useState(null);
+  const [bossBattle, setBossBattle] = useState(null);
   const [error, setError] = useState('');
-  const [attacksRemaining, setAttacksRemaining] = useState(guild.boss?.dailyLimit ?? 5);
-  const teamSet = useMemo(() => new Set(battleTeam || []), [battleTeam]);
+  const [attacksRemaining, setAttacksRemaining] = useState(guild.boss?.attacksRemaining ?? guild.boss?.dailyLimit ?? 5);
+  // Остаток попыток приезжает с сервера (boss.attacksRemaining) — синхронизируем,
+  // чтобы после перезагрузки/обновления гильдии показывался реальный баланс.
+  useEffect(() => {
+    const fromServer = guild.boss?.attacksRemaining;
+    if (typeof fromServer === 'number') setAttacksRemaining(fromServer);
+  }, [guild.boss?.attacksRemaining]);
+  const [squadIdx, setSquadIdx] = useState(0);
+  // Отряды: с сервера; fallback — боевой состав, если поле ещё не приехало.
+  const squads = useMemo(() => (
+    Array.isArray(squadsProp) && squadsProp.length === 3 ? squadsProp : [battleTeam || [], [], []]
+  ), [squadsProp, battleTeam]);
+  // Копающий отряд определяем по freeSquads (индексы свободных отрядов с сервера).
+  const squadMining = (i) => Array.isArray(freeSquads) && !freeSquads.includes(i);
+  const squadUids = squads[squadIdx] || [];
+  const squadBusy = squadMining(squadIdx);
 
   async function handleAttack() {
-    if (!battleTeam.length) {
+    if (!squadUids.length) {
       setError(t('alliance.boss.needSquad'));
       return;
     }
     setFighting(true);
     setError('');
     try {
-      const data = await api('/api/guild/boss/attack', { userId });
-      setLastResult({
-        damageDealt: data.damageDealt,
-        defeated: data.defeated,
-        rewardAll: data.rewardAll,
-        reward: data.reward,
-        bossChestDrop: data.bossChestDrop,
-      });
+      const data = await api('/api/guild/boss/attack', { userId, squadIndex: squadIdx });
       setAttacksRemaining(data.attacksRemaining ?? 0);
-      if (data.user) onAfterAttack(data.guild, data.user);
-      else onAfterAttack(data.guild);
+      if (data.result) {
+        // Результат и обновление профиля применим после закрытия оверлея боя.
+        setBossBattle({
+          result: data.result,
+          battleMeta: data.battleMeta,
+          damageDealt: data.damageDealt,
+          defeated: data.defeated,
+          rewardAll: data.rewardAll,
+          reward: data.reward,
+          bossChestDrop: data.bossChestDrop,
+          guild: data.guild,
+          user: data.user,
+        });
+      } else {
+        if (data.user) onAfterAttack(data.guild, data.user);
+        else onAfterAttack(data.guild);
+      }
     } catch (e) {
       setError(normalizeAppError(e));
     }
     setFighting(false);
+  }
+
+  function closeBattle() {
+    const b = bossBattle;
+    setBossBattle(null);
+    if (b) {
+      if (b.user) onAfterAttack(b.guild, b.user);
+      else onAfterAttack(b.guild);
+    }
   }
 
   const boss = guild.boss;
@@ -317,6 +390,9 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
 
   return (
     <div className="guild-boss-wrap">
+      {bossBattle?.result && (
+        <GuildBossBattleOverlay battle={bossBattle} bossName={boss.name} onClose={closeBattle} />
+      )}
       <div className="guild-boss-card">
         <div className="guild-boss-art-wrap">
           <img className="guild-boss-art" src={boss.icon} alt={boss.name} />
@@ -355,30 +431,63 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, onAfterAttack })
         </div>
       )}
 
-      {lastResult && (
-        <div className={`guild-attack-result ${lastResult.defeated ? 'guild-attack-win' : ''}`}>
-          <p>{t('alliance.boss.damageDealt', { n: fmt(lastResult.damageDealt) })}</p>
-          <p className="guild-attack-reward">
-            <ResourceRewardLine reward={lastResult.reward} fmt={fmt} iconSize="xs" showPlus />
-          </p>
-          {lastResult.defeated && (
-            <p className="guild-attack-defeat-msg">
-              {t('alliance.boss.defeatedAll', { gold: fmt(lastResult.rewardAll?.gold) })}
-              <ResourceIcon type="gold" size="xs" />
-            </p>
-          )}
-        </div>
-      )}
-
       {error && <p className="sheet-error">{error}</p>}
-      <p className="cds-hint">{t('alliance.boss.yourSquad')}</p>
-      <div className="heroes-grid" aria-label={t('alliance.boss.yourSquad')}>
-        {heroes.map((h) => (
-          <HeroCard key={h.uid} hero={h} selected={teamSet.has(h.uid)} />
-        ))}
+
+      <p className="cds-hint">{t('alliance.boss.pickSquad')}</p>
+      <div className="boss-squad-picker" aria-label={t('alliance.boss.pickSquad')}>
+        <div className="boss-squad-picker__tabs">
+          {[0, 1, 2].map((i) => (
+            <button
+              key={i}
+              type="button"
+              className={`boss-squad-tab${squadIdx === i ? ' boss-squad-tab--active' : ''}${squadMining(i) ? ' boss-squad-tab--mining' : ''}`}
+              onClick={() => setSquadIdx(i)}
+            >
+              <span className="boss-squad-tab__name">
+                {t('heroes.squadTab', { n: i + 1 })}
+                {squadMining(i) && <em className="boss-squad-tab__mining" title={t('alliance.boss.squadMining')}>⛏</em>}
+              </span>
+              <span className="boss-squad-tab__power">⚔️{fmt(squadPowers?.[i] || 0)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="boss-squad-picker__cards">
+          {[0, 1, 2].map((slot) => {
+            const uid = squadUids[slot];
+            const h = uid ? heroes.find((x) => x.uid === uid) : null;
+            if (!h) {
+              return (
+                <span key={slot} className="squad-card squad-card--empty">
+                  <span className="squad-card__q">?</span>
+                  <span className="squad-card__unknown">{t('heroes.emptySlot')}</span>
+                </span>
+              );
+            }
+            return (
+              <span key={slot} className="squad-card">
+                <img
+                  className="squad-card__img"
+                  src={heroThumbSrc(h.templateId)}
+                  alt={h.name}
+                  onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+                />
+                <span className="squad-card__lvl">{h.level}</span>
+                <span className="squad-card__stars">{'★'.repeat(h.stars || 1)}</span>
+              </span>
+            );
+          })}
+        </div>
+        {squadBusy && <p className="boss-squad-picker__hint">{t('alliance.boss.squadMining')}</p>}
+        {!squadBusy && squadUids.length === 0 && <p className="boss-squad-picker__hint">{t('alliance.boss.squadEmpty')}</p>}
       </div>
-      <button type="button" className="btn btn-red guild-boss-fight-btn" disabled={!boss.active || !battleTeam.length || fighting || attacksRemaining <= 0} onClick={handleAttack}>
-        {fighting ? t('alliance.boss.fighting') : boss.active ? t('alliance.boss.attackName', { name: boss.name }) : t('alliance.boss.raidDone')}
+
+      <button
+        type="button"
+        className="btn btn-red guild-boss-fight-btn"
+        disabled={!boss.active || !squadUids.length || squadBusy || fighting || attacksRemaining <= 0}
+        onClick={handleAttack}
+      >
+        {fighting ? t('alliance.boss.fighting') : boss.active ? t('alliance.boss.attackSquad', { n: squadIdx + 1 }) : t('alliance.boss.raidDone')}
       </button>
     </div>
   );
@@ -617,7 +726,10 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         })}
       </div>
 
-      <h4 className="section-title">{t('alliance.hq.treasuryTitle', { pct: guild.combatBonusPct || 0 })}</h4>
+      <h4 className="section-title">
+        <AllianceIcon src={ALLIANCE_HQ_ICONS.treasuryVault} className="alliance-treasury-icon" />
+        {t('alliance.hq.treasuryTitle', { pct: guild.combatBonusPct || 0 })}
+      </h4>
       <p className="cds-hint alliance-treasury-balance">
         <ResourceRewardLine
           reward={{
@@ -664,7 +776,8 @@ function AllianceChestRow({ chest, userId, onClaim }) {
   const rewards = Object.entries(chest.rewards || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ');
   return (
     <div className="alliance-chest-row">
-      <span>🎁 {chest.reason}</span>
+      <AllianceIcon src={ALLIANCE_HQ_ICONS.rewardChest} className="alliance-chest-icon" />
+      <span>{chest.reason}</span>
       <span className="cds-hint">{rewards}</span>
       <button type="button" className="btn-tiny" disabled={busy} onClick={claim}>{t('common.claim')}</button>
     </div>
@@ -1162,6 +1275,9 @@ function AllianceScreen({
   guild: initialGuild,
   heroes,
   battleTeam,
+  squads,
+  squadPowers,
+  freeSquads,
   lordLevel,
   allianceGlory,
   onGuildUpdate,
@@ -1256,6 +1372,9 @@ function AllianceScreen({
           guild={guild}
           heroes={heroes}
           battleTeam={battleTeam}
+          squads={squads}
+          squadPowers={squadPowers}
+          freeSquads={freeSquads}
           onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
         />
       )}
@@ -1276,6 +1395,9 @@ export default function AllianceTab({
   userId,
   heroes,
   battleTeam,
+  squads,
+  squadPowers,
+  freeSquads,
   lordLevel,
   allianceGlory = 0,
   onUserUpdate,
@@ -1319,6 +1441,9 @@ export default function AllianceTab({
         guild={guild}
         heroes={heroes}
         battleTeam={battleTeam}
+        squads={squads}
+        squadPowers={squadPowers}
+        freeSquads={freeSquads}
         lordLevel={lordLevel}
         allianceGlory={allianceGlory}
         onGuildUpdate={setGuild}

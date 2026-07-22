@@ -3,8 +3,9 @@ import { bootstrapGuest, dismissOverlays, collectProblems } from './helpers/auth
 
 // @battle-and-shop — два сквозных сценария гостя:
 // 1) полный PvE-бой: Арена → этаж 1 → бой → результат (победа/поражение) → награды;
-// 2) покупка в золотом магазине: пакет «Мешок дерева» за 3000 золота → баланс уменьшается.
-// Никаких реальных платежей: только внутриигровое золото стартового гостя (12000).
+// 2) вкладка «Магазин»: открывается и показывает ТОЛЬКО Real Shop (каталог
+//    реальных товаров); золотого магазина (пакеты за золото/алмазы) на странице нет.
+// Никаких реальных платежей: крипто-кнопки не нажимаем, кошелёк не подключаем.
 
 async function loadHome(page, request, seed) {
   await bootstrapGuest(page, request, { seed });
@@ -28,15 +29,6 @@ async function enterBuilding(page, cssSelector) {
   const enterBtn = page.getByRole('button', { name: /^войти$|^enter$/i }).first();
   await expect(enterBtn).toBeVisible({ timeout: 5000 });
   await enterBtn.click();
-}
-
-// fmt() сокращает тысячи: «14.0К» = 14000. Парсим с учётом суффикса.
-function parseAmount(text) {
-  const m = String(text || '').replace(/[\s ]/g, '').match(/([\d.,]+)\s*([КKкMМ])?/);
-  if (!m) return 0;
-  const v = parseFloat(m[1].replace(',', '.')) || 0;
-  const mult = !m[2] ? 1 : /[КKк]/.test(m[2]) ? 1000 : 1000000;
-  return Math.round(v * mult);
 }
 
 test.describe('@battle-and-shop', () => {
@@ -96,34 +88,21 @@ test.describe('@battle-and-shop', () => {
     }
   });
 
-  test('gold shop: buy wood pack and balance decreases', async ({ page, request }, info) => {
-    await loadHome(page, request, `goldshop_${info.project.name}`);
+  test('shop tab: only Real Shop is shown, gold shop is gone', async ({ page, request }, info) => {
+    await loadHome(page, request, `shop_${info.project.name}`);
 
     await enterBuilding(page, '.iso-town__bld[aria-label*="агазин" i], .iso-town__bld[aria-label*="shop" i]');
-    await expect(page.locator('.gold-shop')).toBeVisible({ timeout: 10000 });
 
-    // Базовая карточка wood_pack (не «сделка дня»): цена 3000 золота, у гостя 12000.
-    const card = page.locator('.shop-card:not(.shop-card--deal)', { hasText: /мешок дерева|bag of wood/i }).first();
-    await expect(card).toBeVisible({ timeout: 15000 });
+    // Вкладка магазина открылась, Real Shop отрендерил каталог реальных товаров.
+    await expect(page.locator('.shop-tab')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.real-shop')).toBeVisible({ timeout: 15000 });
+    const productRows = page.locator('.real-shop .shop-row');
+    await expect(productRows.first()).toBeVisible({ timeout: 15000 });
+    expect(await productRows.count()).toBeGreaterThan(0);
 
-    const goldChip = page.locator('.shop-balance__chip b').first();
-    await expect(goldChip).toBeVisible({ timeout: 5000 });
-    const goldBefore = parseAmount(await goldChip.textContent());
-    expect(goldBefore).toBeGreaterThanOrEqual(3000);
-
-    // Покупка подтверждается нативным window.confirm — принимаем диалог.
-    page.once('dialog', (d) => d.accept().catch(() => {}));
-    const buyBtn = card.locator('.shop-buy-btn');
-    await expect(buyBtn).toBeEnabled({ timeout: 5000 });
-    await buyBtn.click();
-
-    // Успех = баланс золота уменьшился на цену пакета (профиль обновился с backend).
-    // Точная дельта 3000, но fmt округляет до «x.xК» — допускаем коридор.
-    await expect
-      .poll(async () => parseAmount(await goldChip.textContent()), { timeout: 15000 })
-      .toBeLessThan(goldBefore);
-    const goldAfter = parseAmount(await goldChip.textContent());
-    expect(goldBefore - goldAfter).toBeGreaterThanOrEqual(2500);
-    expect(goldBefore - goldAfter).toBeLessThanOrEqual(3500);
+    // Золотого магазина больше нет: ни секции, ни карточек пакетов, ни их названий.
+    await expect(page.locator('.gold-shop')).toHaveCount(0);
+    await expect(page.locator('.shop-card')).toHaveCount(0);
+    await expect(page.getByText(/мешок дерева|bag of wood/i)).toHaveCount(0);
   });
 });

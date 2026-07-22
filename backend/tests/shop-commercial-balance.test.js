@@ -258,45 +258,7 @@ describe('commercial balance — order snapshots and currency parity', () => {
   });
 });
 
-describe('commercial balance — summon card has a fixed gold price, never discounted', () => {
-  const {
-    applyPriceDiscount, getDailyDeals, NEVER_DISCOUNTED_PACKS,
-  } = require('../economy-features');
-
-  it('the in-game gold price of a summon card is 200 000 (single source: backend)', () => {
-    const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
-    // Текущий дизайн (server.js): gold: 20000 * ECON_SCALE = 200 000 за 1 карту
-    const m = src.match(/hero_shards:\s*\{\s*price:\s*\{\s*gold:\s*(\d+)\s*\*\s*ECON_SCALE\s*\}[^}]*give:\s*\{\s*summonCards:\s*(\d+)/);
-    assert.ok(m, 'hero_shards pack must exist');
-    assert.equal(Number(m[1]), 20000, 'base price must stay 20 000 × ECON_SCALE = 200 000 gold');
-    assert.equal(Number(m[2]), 1, 'gives exactly 1 summon card');
-  });
-
-  it('summon cards are never part of a daily deal', () => {
-    assert.ok(NEVER_DISCOUNTED_PACKS.has('hero_shards'));
-    // Across a full year of rotations the card pack must never be offered.
-    for (let d = 0; d < 366; d += 1) {
-      const deals = getDailyDeals(Date.UTC(2026, 0, 1) + d * 86400000);
-      assert.equal(deals.some((x) => x.packId === 'hero_shards'), false,
-        `hero_shards must never be discounted (day offset ${d})`);
-    }
-  });
-
-  it('even a re-added deal cannot discount the card pack', () => {
-    const price = { gold: 200000 };
-    // Other packs still discount normally.
-    assert.deepEqual(applyPriceDiscount({ gold: 400 }, 0.2, 'iron_pack'), { gold: 320 });
-    // The card pack is returned at full price regardless of the discount.
-    assert.deepEqual(applyPriceDiscount(price, 0.2, 'hero_shards'), { gold: 200000 });
-    assert.deepEqual(applyPriceDiscount(price, 0.9, 'hero_shards'), { gold: 200000 });
-  });
-
-  it('other daily deals still work', () => {
-    const ids = new Set();
-    for (let d = 0; d < 30; d += 1) {
-      getDailyDeals(Date.UTC(2026, 0, 1) + d * 86400000).forEach((x) => ids.add(x.packId));
-    }
-    assert.ok(ids.size >= 3, 'the rotation still offers other packs');
-    assert.equal(ids.has('hero_shards'), false);
-  });
-});
+// 1.4.7: блок «summon card has a fixed gold price, never discounted» удалён —
+// золотой магазин (SHOP_CATALOG, hero_shards за 200 000🪙/день) убран из игры,
+// фиксировать удалённые пакеты больше не нужно. NEVER_DISCOUNTED_PACKS и
+// applyPriceDiscount остаются в economy-features.js как механизм сделок.

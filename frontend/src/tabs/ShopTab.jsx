@@ -4,10 +4,11 @@ import { TAB_ICONS } from '../constants/tabIcons';
 import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import RealShopPanel from '../components/RealShopPanel';
-import GoldShopPanel from '../components/GoldShopPanel';
 import { useI18n } from '../i18n';
 import './ShopTab.css';
 
+// 1.4.7: внутриигровой «золотой магазин» (пакеты за золото/алмазы) удалён —
+// во вкладке остаётся только Real Shop (покупки за реальные деньги).
 export default function ShopTab({
   userId,
   resources,
@@ -16,7 +17,6 @@ export default function ShopTab({
   vip,
   user,
   onNavigate,
-  onBuy,
 }) {
   const { t } = useI18n();
 
@@ -41,12 +41,6 @@ export default function ShopTab({
           </span>
         </div>
       </header>
-
-      <GoldShopPanel
-        userId={userId}
-        resources={resources}
-        onBuy={onBuy}
-      />
 
       <RealShopPanel
         userId={userId}

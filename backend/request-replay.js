@@ -2,8 +2,8 @@
 //  Идемпотентность выдачи (grant-side).
 //  chargeResources дедупит СПИСАНИЕ по requestId, но если сохранение прошло,
 //  а HTTP-ответ потерялся (сеть, cold start), повтор запроса с тем же
-//  requestId повторял ВЫДАЧУ: лишние герои и pity в summon, двойной товар
-//  в buy-pack без cooldown, бесплатный +1 уровень в levelup/skill/amulets.
+//  requestId повторял ВЫДАЧУ: лишние герои и pity в summon, бесплатный
+//  +1 уровень в levelup/skill/amulets.
 //  Решение: результат обработки requestId кэшируется в профиле игрока
 //  (user.processedRequests[requestId] = { status, body, at }) В ТОМ ЖЕ
 //  сохранении, что и выдача. Повтор с тем же requestId получает сохранённый

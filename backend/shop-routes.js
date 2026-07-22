@@ -1350,7 +1350,7 @@ function registerRealShopRoutes(app, deps) {
 
   app.post('/api/real-shop/buy-crystals', async (req, res) => {
     try {
-      // Идемпотентность по шаблону /api/shop/buy-pack: повтор с тем же
+      // Идемпотентность по шаблону /api/summon: повтор с тем же
       // requestId возвращает сохранённый ответ БЕЗ повторного списания/выдачи
       // (зона денег — replay-кэш пишется в том же сохранении, что и выдача).
       const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {

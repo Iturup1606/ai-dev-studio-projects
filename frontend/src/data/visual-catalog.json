@@ -264,43 +264,6 @@
       ]
     }
   },
-  "shopItems": {
-    "wood_pack": {
-      "name": "Wood Bundle",
-      "imagePath": "/images/materials/wood_mat.webp",
-      "status": "test"
-    },
-    "stone_pack": {
-      "name": "Stone Cache",
-      "imagePath": "/images/materials/stone_dust.webp",
-      "status": "test"
-    },
-    "iron_pack": {
-      "name": "Iron Cache",
-      "imagePath": "/images/materials/iron_ore.webp",
-      "status": "test"
-    },
-    "resource_box": {
-      "name": "Resource Box",
-      "imagePath": "/images/ui/chest/chest-wood.webp",
-      "status": "test"
-    },
-    "material_starter": {
-      "name": "Material Starter",
-      "imagePath": "/images/materials/magic_essence.webp",
-      "status": "test"
-    },
-    "hero_shards": {
-      "name": "Summon Card",
-      "imagePath": "/images/ui/res/res-summon-card.webp",
-      "status": "test"
-    },
-    "xp_boost": {
-      "name": "Lord XP Scroll",
-      "imagePath": "/images/ui/res/res-hero-dust.webp",
-      "status": "test"
-    }
-  },
   "monsters": {
     "infernal_rift_demon": {
       "name": "Infernal Rift Demon",

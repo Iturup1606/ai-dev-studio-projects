@@ -391,21 +391,6 @@ export function useGameActions(ctx) {
     } catch(e) { setError(normalizeAppError(e, t)); }
   }
 
-  // ── Магазин — все покупки через сервер ──
-  async function handleShopBuy(pkg, dealId = null) {
-    try {
-      if (pkg.isCrystalPurchase) {
-        const data = await api('/api/shop/buy-crystals', { userId, packId: pkg.id });
-        setUser(data.user);
-      } else {
-        const data = await api('/api/shop/buy-pack', { userId, packId: pkg.id, dealId });
-        setUser(data.user);
-      }
-    } catch (e) {
-      setError(normalizeAppError(e, t));
-    }
-  }
-
 
   async function handleMaterialCraft(recipe) {
     try {
@@ -475,5 +460,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleShopBuy, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
 }

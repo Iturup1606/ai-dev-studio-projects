@@ -152,6 +152,14 @@
 ## Удалено
 
 - **PvE-авто** (`/api/battle/pve-auto`) — убрано как источник инфляции.
+- **Золотой магазин** (1.4.7) — убраны все 7 пакетов за золото/алмазы
+  (`wood_pack`, `stone_pack`, `iron_pack`, `resource_box`, `material_starter`,
+  `hero_shards`, `xp_boost`), `SHOP_CATALOG`, роуты `GET /api/shop/status/:userId`
+  и `POST /api/shop/buy-pack`, кулдауны `shopPackLastAt`. Во вкладке «Магазин»
+  остаётся только Real Shop (реальные покупки за USDC/SOL).
+  ⚠️ Балансный хвост: потерян gold-sink «карта призыва» 200 000🪙/день
+  (hero_shards) и мелкий слив золота на ресурсные пакеты — при пересмотре
+  стоков золота учесть.
 
 ## Константы в коде
 
@@ -161,4 +169,4 @@
 - `backend/summon-odds.js` — шансы и пити призыва
 - `backend/farm-limits.js` — затухание наград за гринд PvE
 - `backend/server.js` — капы валют/хранилищ, стартовые ресурсы, API наград
-- `frontend/src/data/shopPackages.js` — витрина
+- `backend/shop-catalog.js` — каталог Real Shop (реальные покупки)

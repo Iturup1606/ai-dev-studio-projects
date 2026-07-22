@@ -3,7 +3,7 @@
 // (chargeResources дедупит по requestId), а товар выдавался повторно:
 // pseudoOrder.orderId генерировался заново и дедуп по fulfilledOrderIds
 // replay не ловил. Теперь роут обёрнут в withIdempotentResult (как
-// /api/shop/buy-pack), а orderId детерминирован по requestId.
+// /api/summon), а orderId детерминирован по requestId.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

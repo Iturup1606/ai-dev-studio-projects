@@ -45,7 +45,6 @@ const DEFAULT_LIMITS = {
   '/api/quests/claim': { windowMs: 60_000, max: 15 },
   '/api/wheel/spin': { windowMs: 60_000, max: 5 },
   '/api/summon': { windowMs: 60_000, max: 15 },
-  '/api/shop/buy-pack': { windowMs: 60_000, max: 10 },
   '/api/shop/buy-crystals': { windowMs: 60_000, max: 5 },
   '/api/real-shop/orders': { windowMs: 60_000, max: 15 },
   '/api/real-shop/orders/:orderId/confirm': { windowMs: 60_000, max: 10 },

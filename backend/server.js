@@ -229,8 +229,6 @@ const {
 } = require('./crafted-items');
 const {
   ensureEconomyExtras,
-  getDailyDeals,
-  applyPriceDiscount,
   startCastleInvestment,
   castleInvestmentBonus,
   publicCastleInvestment,
@@ -2167,7 +2165,6 @@ function publicState(user, { lite = false } = {}) {
     locale: user.locale || 'ru',
     castleTreasury: publicCastleTreasury(user),
     castleInvestment: publicCastleInvestment(user),
-    dailyShopDeals: getDailyDeals(),
     lord: publicLordState(user),
     mapProgress: user.mapProgress || defaultMapProgress(),
     mapDailyAttempts: ensureMapDailyAttempts(user),
@@ -3777,44 +3774,8 @@ app.post('/api/castle/invest', async (req, res) => {
   }
 });
 
-app.get('/api/shop/status/:userId', (req, res) => {
-  const user = users[req.params.userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const deals = getDailyDeals().map((d) => {
-    const pkg = SHOP_CATALOG[d.packId];
-    return {
-      ...d,
-      name: pkg?.name || d.packId,
-      icon: pkg?.icon || '🛒',
-      desc: pkg?.desc || '',
-      give: pkg?.give || {},
-      price: applyPriceDiscount(pkg?.price || {}, d.discount, d.packId),
-      originalPrice: pkg?.price || {},
-    };
-  });
-  // Внутриигровой золотой магазин: каталог пакетов + состояние кулдаунов
-  // (hero_shards — 1/день, material_starter — 1/3 дня). Пакеты за алмазы
-  // (isCrystalPurchase) отключены и в UI не показываются.
-  const now = Date.now();
-  const packs = Object.entries(SHOP_CATALOG)
-    .filter(([, pkg]) => !pkg.isCrystalPurchase)
-    .map(([id, pkg]) => {
-      const cooldownMs = (pkg.cooldownDays || 0) * 24 * 60 * 60 * 1000;
-      const lastAt = user.shopPackLastAt?.[id] || 0;
-      const cooldownUntil = cooldownMs && lastAt && lastAt + cooldownMs > now
-        ? lastAt + cooldownMs
-        : null;
-      return {
-        id,
-        price: pkg.price,
-        give: pkg.give,
-        cooldownDays: pkg.cooldownDays || 0,
-        cooldownUntil,
-      };
-    });
-  res.json({ deals, packs });
-});
-
+// 1.4.7: GET /api/shop/status/:userId удалён вместе с золотым магазином
+// (каталог пакетов и кулдауны shopPackLastAt больше не существуют).
 
 const IS_DEV_SERVER = process.env.NODE_ENV !== 'production'
   && process.env.DEV_TOOLS !== '0';
@@ -4610,91 +4571,18 @@ app.post('/api/shards/claim-boss', (req, res) => {
 });
 
 // ============================================================
-//  ПОКУПКА АЛМАЗОВ (только этот путь копит VIP-прогресс)
+//  ПОКУПКА АЛМАЗОВ (только Real Shop копит VIP-прогресс)
 // ============================================================
-const SHOP_CATALOG = {
-  wood_pack: { price: { gold: 300 * ECON_SCALE }, give: { wood: 500 * ECON_SCALE } },
-  stone_pack: { price: { gold: 300 * ECON_SCALE }, give: { stone: 400 * ECON_SCALE } },
-  iron_pack: { price: { gold: 400 * ECON_SCALE }, give: { iron: 350 * ECON_SCALE } },
-  resource_box: { price: { crystals: 20 }, give: { wood: 220 * ECON_SCALE, stone: 180 * ECON_SCALE } },
-  material_starter: { price: { crystals: 35 }, give: { materials: { iron_ore: 8, wood_mat: 6, stone_dust: 6 } }, cooldownDays: 3 },
-  // Цены были написаны до ECON_SCALE и остались в «старых» числах: карта призыва
-  // за 50 000 выходила дешевле пула золотого алтаря, а xp_boost стоил копейки.
-  hero_shards: { price: { gold: 20000 * ECON_SCALE }, give: { summonCards: 1 }, cooldownDays: 1 },
-  // 1.4.5: xp_boost получил дневной кулдаун — иначе уровни Лорда скупались за золото без предела.
-  xp_boost: { price: { gold: 400 * ECON_SCALE }, give: { lordXp: 50 }, cooldownDays: 1 },
-
-};
+// 1.4.7: внутриигровой «золотой магазин» удалён целиком — SHOP_CATALOG
+// (wood_pack … xp_boost), POST /api/shop/buy-pack и GET /api/shop/status/:userId
+// убраны вместе с кулдаун-логикой shopPackLastAt. Во вкладке «Магазин»
+// остаётся только Real Shop (реальные покупки за USDC/SOL).
 
 app.post('/api/shop/buy-crystals', (req, res) => {
   res.status(403).json({
     error: 'Покупка алмазов за золото отключена. Используйте Real Shop (USDC/SOL Mainnet) в магазине.',
     code: 'CRYSTALS_GOLD_DISABLED',
   });
-});
-
-app.post('/api/shop/buy-pack', async (req, res) => {
-  try {
-    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
-      const { packId, dealId } = req.body;
-      if (!user) return { status: 404, body: { error: 'not found' } };
-      const pkg = SHOP_CATALOG[packId];
-      if (!pkg || pkg.isCrystalPurchase) return { status: 400, body: { error: 'unknown pack' } };
-      applyPassiveIncome(user);
-
-      let cost = { ...pkg.price };
-      if (dealId) {
-        const deal = getDailyDeals().find((d) => d.id === dealId && d.packId === packId);
-        if (!deal) return { status: 400, body: { error: 'Сделка дня недоступна' } };
-        cost = applyPriceDiscount(pkg.price, deal.discount, packId);
-      }
-
-      if (pkg.cooldownDays) {
-        const minGap = pkg.cooldownDays * 24 * 60 * 60 * 1000;
-        const lastAt = user.shopPackLastAt?.[packId] || 0;
-        if (lastAt && Date.now() - lastAt < minGap) {
-          return { status: 400, body: { error: 'Набор будет доступен позже' } };
-        }
-      }
-
-      for (const [k, v] of Object.entries(cost)) {
-        if (getResourceAmount(user, k) < v) {
-          return { status: 400, body: { error: notEnoughRes(k, v, getResourceAmount(user, k)) } };
-        }
-      }
-
-      const requestId = req.securityContext?.requestId;
-      // Результат списания ОБЯЗАТЕЛЬНО проверяем: без этого при ошибке
-      // chargeResources товар выдавался бы бесплатно (зона денег).
-      const charge = ac.chargeResources(user, cost, { actionType: 'shop_buy_pack', requestId, meta: { packId, dealId } });
-      if (!charge.ok) return { status: 402, body: { error: charge.error || 'Не удалось списать ресурсы' } };
-      const { lordXp, materials, bloodRubies, ...resourceGive } = pkg.give;
-      ac.applyResourceChange(user, resourceGive, {
-        actionType: 'shop_buy_pack_grant',
-        requestId,
-        meta: { packId },
-      });
-      if (materials) {
-        ensureUserMaterials(user);
-        Object.entries(materials).forEach(([mid, qty]) => addMaterial(user, mid, qty));
-      }
-      // Купленные рубины не должны съедаться дневным потолком заработка.
-      if (bloodRubies) addBloodRubies(user, bloodRubies, 'shop_purchase');
-      if (pkg.cooldownDays) {
-        if (!user.shopPackLastAt) user.shopPackLastAt = {};
-        user.shopPackLastAt[packId] = Date.now();
-      }
-      if (lordXp) addLordXpServer(user, lordXp);
-
-      const result = { status: 200, body: { packId, dealId: dealId || null, user: publicState(user) } };
-      markResult(result);
-      await saveDataToDisk();
-      return result;
-    });
-    res.status(status).json(body);
-  } catch (e) {
-    respondPersistError(res, e);
-  }
 });
 
 app.get('/api/vip/status/:userId', (req, res) => {

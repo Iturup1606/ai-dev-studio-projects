@@ -181,7 +181,7 @@ const src = ['../server.js', '../routes/territory.js', '../routes/craft.js']
 const IDEMPOTENT_ROUTES = [
   '/api/summon',
   '/api/summon/gold',
-  '/api/shop/buy-pack',
+  // /api/shop/buy-pack удалён в 1.4.7 вместе с золотым магазином.
   '/api/hero/levelup',
   '/api/hero/skill/upgrade',
   '/api/amulets/upgrade',

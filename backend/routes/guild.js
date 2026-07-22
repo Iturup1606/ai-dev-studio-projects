@@ -7,6 +7,8 @@ const { capRewardCrystals } = require('../economy-limits');
 const { addBloodRubies } = require('../account-talents');
 const { ensureUserMaterials } = require('../materials');
 const { recordTokenEvent } = require('../token-events');
+const { ensureSquads } = require('../starter-heroes');
+const { requireSquadNotMining } = require('../territory-squads');
 
 const GUILD_MAX_MEMBERS = 20;
 const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
@@ -18,6 +20,11 @@ const RAID_BOSS_EPOCH = Date.UTC(2026, 6, 12);
 
 const GUILD_BOSS_COOLDOWN_MS = 60 * 1000;
 const GUILD_BOSS_DAILY_MAX = 5;
+// Один удар не может снять больше этой доли от maxHp босса — иначе сильный
+// игрок заканчивал рейд первой же атакой и «попытки» фактически исчезали.
+const GUILD_BOSS_MAX_DMG_PCT = 0.2;
+// Боевая стойка для BattleScene; boss.icon остаётся для карточки/панели альянса.
+const BOSS_BATTLE_IMAGE = '/images/alliance/boss/varkhan-battle-stance.webp';
 
 function newRaidBoss(level) {
   const maxHp = Math.round(80000 * Math.pow(1.35, level - 1));
@@ -27,6 +34,7 @@ function newRaidBoss(level) {
     level,
     name: 'Вархан, Кровавый Колосс',
     icon: '/images/alliance/boss/varkhan-battle.webp',
+    battleImage: BOSS_BATTLE_IMAGE,
     cycle,
     startsAt,
     endsAt: startsAt + RAID_BOSS_ACTIVE_MS,
@@ -43,6 +51,16 @@ function refreshRaidBoss(guild, now = Date.now()) {
   guild.boss.active = now >= guild.boss.startsAt && now < guild.boss.endsAt && guild.boss.hp > 0;
   guild.boss.nextStartsAt = guild.boss.startsAt + RAID_BOSS_CYCLE_MS;
   return guild.boss;
+}
+
+// Остаток дневных попыток игрока — чтобы фронт после перезагрузки показывал
+// реальный баланс, а не «5/5» до первого клика.
+function bossAttemptsRemaining(user, now = Date.now()) {
+  const stats = user?.guildBossStats;
+  if (!stats) return GUILD_BOSS_DAILY_MAX;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const used = stats.dailyDate === today ? (stats.dailyCount || 0) : 0;
+  return Math.max(0, GUILD_BOSS_DAILY_MAX - used);
 }
 
 function registerGuildRoutes(app, deps) {
@@ -129,7 +147,9 @@ function registerGuildRoutes(app, deps) {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     if (!user.guildId || !guilds[user.guildId]) return res.json({ guild: null });
-    res.json({ guild: publicGuild(guilds[user.guildId]) });
+    const guild = publicGuild(guilds[user.guildId]);
+    if (guild.boss) guild.boss.attacksRemaining = bossAttemptsRemaining(user);
+    res.json({ guild });
   });
 
   // Создать альянс
@@ -242,8 +262,26 @@ function registerGuildRoutes(app, deps) {
     const guild = guilds[user.guildId];
     if (!guild) return res.status(400).json({ error: 'not in a guild' });
 
-    const teamCheck = requireServerBattleTeam(user);
-    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+    // Выбор отряда: 0 — боевой (user.battleTeam), 1–2 — отряды со вкладки «Герои».
+    const rawSquad = req.body.squadIndex;
+    const squadIndex = rawSquad === undefined || rawSquad === null ? 0 : Number(rawSquad);
+    if (!Number.isInteger(squadIndex) || squadIndex < 0 || squadIndex > 2) {
+      return res.status(400).json({ error: 'Некорректный номер отряда', code: 'SQUAD_INDEX_INVALID' });
+    }
+
+    let squadUids;
+    if (squadIndex === 0) {
+      const teamCheck = requireServerBattleTeam(user);
+      if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+      squadUids = teamCheck.heroUids;
+    } else {
+      const mining = requireSquadNotMining(user, squadIndex);
+      if (!mining.ok) return res.status(400).json({ error: mining.error, code: mining.code });
+      squadUids = ensureSquads(user)[squadIndex] || [];
+      if (!squadUids.length) {
+        return res.status(400).json({ error: `Отряд ${squadIndex + 1} пуст — собери его во вкладке «Герои»`, code: 'SQUAD_EMPTY' });
+      }
+    }
 
     const now = Date.now();
     const boss = refreshRaidBoss(guild, now);
@@ -266,19 +304,24 @@ function registerGuildRoutes(app, deps) {
 
     applyPassiveIncome(user);
 
-    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    const built = buildPlayerBattleTeam(user, { isPvp: false, heroUids: squadUids });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
     const { team: buffedTeamSyn, heroUids } = built;
 
     const bossTeam = [{
       name: boss.name,
+      image: boss.battleImage || BOSS_BATTLE_IMAGE, // боевая стойка; протекает в teamBResult через serializeSide → спрайт босса в BattleScene
+      isBoss: true,
       stats: { str: 40 + boss.level * 22, int: 20 + boss.level * 14, sta: 60 + boss.level * 30, agi: 15 + boss.level * 8, acc: 15 + boss.level * 8 },
       maxHp: boss.hp, // текущее HP босса — общий пул на всю гильдию
       role: 'boss',
       level: 99,
+      // 4 скила — синхронно с теми, что показывает publicAlliance (alliance.js boss.skills)
       skills: [
-        { slot: 1, name: 'Кровокованный раскол', icon: '🪓', unlockLevel: 1, damagePct: 175, healPct: 0, cooldown: 2, level: Math.min(20, boss.level) },
-        { slot: 2, name: 'Цепи погибели', icon: '⛓️', unlockLevel: 1, damagePct: 120, healPct: 0, cooldown: 3, level: Math.min(20, boss.level) },
+        { slot: 1, id: 'cleave', name: 'Кровокованный раскол', icon: '/images/alliance/boss/skill-cleave.webp', unlockLevel: 1, damagePct: 175, healPct: 0, cooldown: 2, level: Math.min(20, boss.level) },
+        { slot: 2, id: 'chains', name: 'Цепи погибели', icon: '/images/alliance/boss/skill-chains.webp', unlockLevel: 1, damagePct: 120, healPct: 0, cooldown: 3, level: Math.min(20, boss.level) },
+        { slot: 3, id: 'rage', name: 'Багровая ярость', icon: '/images/alliance/boss/skill-rage.webp', unlockLevel: 1, damagePct: 150, healPct: 0, cooldown: 4, level: Math.min(20, boss.level) },
+        { slot: 4, id: 'heart', name: 'Сердце колосса', icon: '/images/alliance/boss/skill-heart.webp', unlockLevel: 1, damagePct: 0, healPct: 12, cooldown: 5, level: Math.min(20, boss.level) },
       ],
     }];
 
@@ -292,8 +335,11 @@ function registerGuildRoutes(app, deps) {
       .filter(e => e.target === boss.name)
       .reduce((s, e) => s + e.damage, 0);
 
-    const actualDmg = Math.min(dmgDealt, boss.hp);
-    boss.hp = Math.max(0, boss.hp - dmgDealt);
+    // Кап на один удар — без него сильный отряд убивал босса 1 уровня первой
+    // атакой (80k HP), рейд закрывался и «5 попыток» превращались в одну.
+    const cappedDmg = Math.min(dmgDealt, Math.ceil(boss.maxHp * GUILD_BOSS_MAX_DMG_PCT));
+    const actualDmg = Math.min(cappedDmg, boss.hp);
+    boss.hp = Math.max(0, boss.hp - actualDmg);
     boss.damageLog[userId] = (boss.damageLog[userId] || 0) + actualDmg;
 
     let defeated = false;
@@ -334,6 +380,11 @@ function registerGuildRoutes(app, deps) {
 
     res.json({
       result,
+      battleMeta: {
+        mode: 'guild_boss',
+        backgroundTheme: 'siege-throne',
+        enemies: [{ name: boss.name, image: boss.battleImage || BOSS_BATTLE_IMAGE, icon: boss.icon, isBoss: true, level: 99 }],
+      },
       reward,
       damageDealt: actualDmg,
       bossAttackId,
@@ -341,7 +392,7 @@ function registerGuildRoutes(app, deps) {
       rewardAll,
       bossChestDrop,
       attacksRemaining: Math.max(0, GUILD_BOSS_DAILY_MAX - user.guildBossStats.dailyCount),
-      guild: publicGuild(guild),
+      guild: (() => { const g = publicGuild(guild); if (g.boss) g.boss.attacksRemaining = bossAttemptsRemaining(user); return g; })(),
       user: publicState(user),
     });
   });

@@ -1,5 +1,5 @@
 /**
- * Extended economy features — material sinks, treasury overflow, shop deals, dust, investment.
+ * Extended economy features — material sinks, treasury overflow, dust, investment.
  */
 const { parseBoundedInt } = require('./validation');
 const {
@@ -64,19 +64,6 @@ const REFERRAL_MILESTONES = [
  */
 const NEVER_DISCOUNTED_PACKS = new Set(['hero_shards']);
 
-const DAILY_DEAL_POOL = [
-  { id: 'deal_wood', packId: 'wood_pack', discount: 0.2 },
-  { id: 'deal_stone', packId: 'stone_pack', discount: 0.2 },
-  { id: 'deal_iron', packId: 'iron_pack', discount: 0.2 },
-  { id: 'deal_resource', packId: 'resource_box', discount: 0.15 },
-  { id: 'deal_materials', packId: 'material_starter', discount: 0.25 },
-  // deal_shards (hero_shards) removed: summon cards always cost 200 000 gold.
-].filter((d) => !NEVER_DISCOUNTED_PACKS.has(d.packId));
-
-function dayKey(now = Date.now()) {
-  return new Date(now).toISOString().slice(0, 10);
-}
-
 function migrateMaterialKeys(user) {
   if (!user.materials) return;
   if (user.materials.wood != null) {
@@ -106,24 +93,11 @@ function ensureEconomyExtras(user) {
   if (user.territorySlots.iron == null) user.territorySlots.iron = 2;
 }
 
-function getDailyDeals(now = Date.now()) {
-  const dk = dayKey(now);
-  const seed = dk.split('-').reduce((s, p) => s + parseInt(p, 10), 0);
-  const picks = [];
-  const pool = [...DAILY_DEAL_POOL];
-  for (let i = 0; i < 3 && pool.length; i++) {
-    const idx = (seed + i * 7) % pool.length;
-    picks.push({ ...pool.splice(idx, 1)[0], dayKey: dk });
-  }
-  return picks;
-}
-
 /**
  * @param {object} price
  * @param {number} discount
  * @param {string} [packId] — when given, packs in NEVER_DISCOUNTED_PACKS are
- *   returned at full price regardless of any deal (defence in depth: the deal pool
- *   already excludes them, this stops a re-added deal from ever biting).
+ *   returned at full price regardless of any deal (defence in depth).
  */
 function applyPriceDiscount(price, discount, packId = null) {
   if (packId && NEVER_DISCOUNTED_PACKS.has(packId)) return { ...(price || {}) };
@@ -374,7 +348,6 @@ module.exports = {
   migrateMaterialKeys,
   dustPerCard,
   ensureEconomyExtras,
-  getDailyDeals,
   applyPriceDiscount,
   NEVER_DISCOUNTED_PACKS,
   convertResourceToMaterial,
