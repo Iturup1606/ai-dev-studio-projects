@@ -12,6 +12,8 @@ const USER_LOCK_PREFIX = 'aob:lock:user:';
 const USERNAME_INDEX_PREFIX = 'aob:username:';
 const EMAIL_INDEX_PREFIX = 'aob:email:';
 const GUILDS_KEY = 'aob:guilds';
+const GUILDS_VER_KEY = 'aob:guilds:ver';
+const GUILD_CHEST_SPAWN_PREFIX = 'aob:guild:chestspawn:';
 const SECURITY_KEY = 'aob:security';
 const SHOP_ORDER_KEY_PREFIX = 'aob:shop:order:';
 const HEALTH_PING_KEY = 'age-of-blood:health-ping';
@@ -281,13 +283,112 @@ async function saveUser(userId, userData) {
   }
 }
 
+// ── Guild blob: CAS-запись с merge при конфликте ──
+// Раньше blob писался целиком (last-write-wins): параллельные запросы разных
+// инстансов затирали чужие гильдии (напр. созданный альянс пропадал при любом
+// чужом сохранении). Теперь запись — Lua CAS по версии (как saveUserCas), а при
+// конфликте blob перечитывается и мержится ПО-ГИЛЬДИИ: локально изменённые
+// гильдии важнее (этот инстанс применял мутации), не тронутые локально — берём
+// свежие из KV, созданные другими инстансами — не теряем, локально удалённые —
+// удаляем, если remote их не менял.
+// Остаточный риск (осознанно, без переархитектуры хранилища): параллельные
+// мутации ОДНОЙ гильдии разными инстансами — last-write-wins на уровне целой
+// гильдии; in-memory карта гильдий инстанса не узнаёт о чужих изменениях до
+// cold start. Полный фикс — per-guild ключи, это отдельная задача.
+const GUILD_CAS_LUA = `local dataKey = KEYS[1]
+local verKey = KEYS[2]
+local expected = tonumber(ARGV[1])
+local payload = ARGV[2]
+local current = tonumber(redis.call('GET', verKey) or '0')
+if current ~= expected then return 0 end
+redis.call('SET', dataKey, payload)
+redis.call('SET', verKey, tostring(expected + 1))
+return 1`;
+
+function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER_KEY } = {}) {
+  let version = 0;
+  let syncedJson = {}; // key → JSON-снимок при последней синхронизации с KV
+
+  function snapshotOf(obj) {
+    const out = {};
+    for (const [k, v] of Object.entries(obj || {})) {
+      if (k === '_savedAt') continue; // служебное поле, обновляется при каждой записи
+      try { out[k] = JSON.stringify(v); } catch { out[k] = null; }
+    }
+    return out;
+  }
+
+  async function load() {
+    const [data, ver] = await Promise.all([redis.get(dataKey), redis.get(verKey)]);
+    version = parseStorageVersion(ver);
+    const parsed = data ? (typeof data === 'string' ? JSON.parse(data) : data) : null;
+    syncedJson = snapshotOf(parsed || {});
+    return parsed;
+  }
+
+  async function save(guilds, { retries = 2 } = {}) {
+    let payloadObj = { ...(guilds || {}), _savedAt: Date.now() };
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const expected = version;
+      const saved = await redis.eval(
+        GUILD_CAS_LUA,
+        [dataKey, verKey],
+        [String(expected), JSON.stringify(payloadObj)],
+      );
+      if (Number(saved) === 1) {
+        version = expected + 1;
+        syncedJson = snapshotOf(payloadObj);
+        return { ok: true, version };
+      }
+      // Конфликт: другой инстанс успел записать blob. Перечитываем и мержим.
+      const [remoteRaw, verRaw] = await Promise.all([redis.get(dataKey), redis.get(verKey)]);
+      const remote = remoteRaw
+        ? (typeof remoteRaw === 'string' ? JSON.parse(remoteRaw) : remoteRaw)
+        : {};
+      version = parseStorageVersion(verRaw);
+      const remoteJson = snapshotOf(remote);
+      const localJson = snapshotOf(payloadObj);
+      const merged = {};
+      for (const k of new Set([...Object.keys(remoteJson), ...Object.keys(localJson)])) {
+        const localHas = Object.prototype.hasOwnProperty.call(localJson, k);
+        const remoteHas = Object.prototype.hasOwnProperty.call(remoteJson, k);
+        const synced = syncedJson[k];
+        if (localHas && (synced === undefined || localJson[k] !== synced)) {
+          merged[k] = payloadObj[k]; // создана или изменена локально — локальная важнее
+        } else if (!localHas && synced !== undefined && remoteHas && remoteJson[k] === synced) {
+          continue; // удалена локально, remote её не менял — удаляем
+        } else if (remoteHas) {
+          merged[k] = remote[k]; // локально не менялась — свежая версия из KV
+        } else if (localHas && synced !== undefined) {
+          continue; // удалена на remote, локально не менялась — принимаем удаление
+        } else if (localHas) {
+          merged[k] = payloadObj[k];
+        }
+      }
+      merged._savedAt = Date.now();
+      payloadObj = merged;
+      // Дальше сравниваем с тем, что реально лежит в KV.
+      syncedJson = remoteJson;
+    }
+    // Не роняем сохранение игрока из-за guild blob: предупреждение в лог,
+    // следующее сохранение повторит попытку с актуальной версией.
+    console.warn('⚠️  saveGuildsBlob: конфликт версий после retry — blob не записан (прогресс игрока не затронут)');
+    return { ok: false, conflict: true };
+  }
+
+  return { load, save };
+}
+
+let guildBlobStore = null;
+function getGuildBlobStore() {
+  if (!guildBlobStore) guildBlobStore = createGuildBlobStore(getRedis());
+  return guildBlobStore;
+}
+
 async function loadGuildsBlob() {
   if (!useKv) return null;
   try {
-    const redis = getRedis();
-    const data = await redis.get(GUILDS_KEY);
-    if (!data) return null;
-    return typeof data === 'string' ? JSON.parse(data) : data;
+    return await getGuildBlobStore().load();
   } catch (e) {
     console.error('⚠️  loadGuildsBlob:', e.message);
     return null;
@@ -296,9 +397,32 @@ async function loadGuildsBlob() {
 
 async function saveGuildsBlob(guilds) {
   if (!useKv) return { ok: false };
-  const redis = getRedis();
-  await redis.set(GUILDS_KEY, { ...guilds, _savedAt: Date.now() });
-  return { ok: true };
+  return getGuildBlobStore().save(guilds);
+}
+
+/**
+ * Атомарный дедуп-ключ спавна сундука альянса (SET NX + TTL). Переживает
+ * cold start и гонки serverless-инстансов — в отличие от ключей в памяти
+ * и guild blob (которые last-write-wins может затереть).
+ * @returns {Promise<{ok:boolean, claimed:boolean, alreadyExists?:boolean, degraded?:boolean}>}
+ */
+function createChestSpawnClaim(redis, { prefix = GUILD_CHEST_SPAWN_PREFIX } = {}) {
+  return async function claimChestSpawnKey(key, { ttlSec = 7 * 24 * 60 * 60 } = {}) {
+    try {
+      const set = await redis.set(prefix + key, '1', { nx: true, ex: Math.floor(ttlSec) });
+      if (set === 'OK') return { ok: true, claimed: true };
+      return { ok: true, claimed: false, alreadyExists: true };
+    } catch (e) {
+      console.error('⚠️  claimChestSpawnKey:', e.message);
+      // KV недоступен — деградируем до прежнего best-effort (ключи в blob).
+      return { ok: true, claimed: true, degraded: true };
+    }
+  };
+}
+
+async function claimGuildChestSpawn(key, opts) {
+  if (!useKv || !key) return { ok: true, claimed: true, degraded: !useKv };
+  return createChestSpawnClaim(getRedis())(key, opts);
 }
 
 // ── Режим обслуживания — общий флаг на все инстансы. На Vercel процессы не
@@ -776,6 +900,9 @@ module.exports = {
   saveUserCas,
   readUserVersion,
   StorageConflictError,
+  createGuildBlobStore,
+  createChestSpawnClaim,
+  claimGuildChestSpawn,
   loadAllUsersForStartup,
   migrateMonolithToPerPlayer,
   pingStorage,

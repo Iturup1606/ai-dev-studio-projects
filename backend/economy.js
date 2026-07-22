@@ -271,8 +271,9 @@ const EXPEDITION_BASE = {
   gold: 900 * ECON_SCALE,
   iron: 120 * ECON_SCALE,
   heroDust: 10,
-  heroDustMin: 14,
-  heroDustMax: 24,
+  // 1.4.5: доход пыли ×1.5 (было 14–24) — трек звёзд legendary был самым медленным.
+  heroDustMin: 21,
+  heroDustMax: 36,
   summonCardChance: 0.06,
 };
 

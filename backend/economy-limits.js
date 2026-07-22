@@ -24,6 +24,12 @@ const GOLD_SUMMON_DAILY_LIMIT = 30;
 const PASSIVE_OFFLINE_CAP_HOURS = 12;
 const PASSIVE_OFFLINE_CAP_SECONDS = PASSIVE_OFFLINE_CAP_HOURS * 3600;
 
+// 1.4.5: newcomer grace — аккаунтам младше NEWCOMER_GRACE_DAYS дней кап
+// увеличен до 24ч: когорта с 1 заходом в день иначе теряла половину пассивки.
+const PASSIVE_OFFLINE_CAP_HOURS_NEW = 24;
+const PASSIVE_OFFLINE_CAP_SECONDS_NEW = PASSIVE_OFFLINE_CAP_HOURS_NEW * 3600;
+const NEWCOMER_GRACE_DAYS = 7;
+
 // Барьер квалификации реферала: уровень Лорда 6+ И хотя бы 5 побед в боях
 // (поле user.wins — общий счётчик побед, инкрементится в routes/battle.js
 // во всех PvE-режимах: этажи монстров, башня, волны; отдельного PvE-only
@@ -101,12 +107,25 @@ function referralMeetsQualification(user) {
 }
 
 /**
- * Оффлайн-секунды с капом: начисляем доход не более чем за
- * PASSIVE_OFFLINE_CAP_HOURS часов. Некорректные значения → 0.
+ * Возраст аккаунта для newcomer grace: true, пока с user.createdAt прошло
+ * меньше NEWCOMER_GRACE_DAYS дней. Без валидного createdAt — не новичок
+ * (консервативно, кап остаётся стандартным).
  */
-function capOfflineSeconds(sec) {
+function isNewcomerAccount(user, now = Date.now()) {
+  const createdAt = user?.createdAt;
+  if (!Number.isFinite(createdAt) || createdAt <= 0) return false;
+  return now - createdAt < NEWCOMER_GRACE_DAYS * 24 * 3600 * 1000;
+}
+
+/**
+ * Оффлайн-секунды с капом: начисляем доход не более чем за
+ * PASSIVE_OFFLINE_CAP_HOURS часов (новичкам — PASSIVE_OFFLINE_CAP_HOURS_NEW).
+ * Некорректные значения → 0.
+ */
+function capOfflineSeconds(user, sec, now = Date.now()) {
   if (!Number.isFinite(sec) || sec <= 0) return 0;
-  return Math.min(sec, PASSIVE_OFFLINE_CAP_SECONDS);
+  const cap = isNewcomerAccount(user, now) ? PASSIVE_OFFLINE_CAP_SECONDS_NEW : PASSIVE_OFFLINE_CAP_SECONDS;
+  return Math.min(sec, cap);
 }
 
 module.exports = {
@@ -115,6 +134,9 @@ module.exports = {
   GOLD_SUMMON_DAILY_LIMIT,
   PASSIVE_OFFLINE_CAP_HOURS,
   PASSIVE_OFFLINE_CAP_SECONDS,
+  PASSIVE_OFFLINE_CAP_HOURS_NEW,
+  PASSIVE_OFFLINE_CAP_SECONDS_NEW,
+  NEWCOMER_GRACE_DAYS,
   REFERRAL_QUALIFY_LEVEL,
   REFERRAL_QUALIFY_WINS,
   economyDayKey,
@@ -125,5 +147,6 @@ module.exports = {
   goldSummonLeft,
   publicGoldSummonStatus,
   referralMeetsQualification,
+  isNewcomerAccount,
   capOfflineSeconds,
 };
