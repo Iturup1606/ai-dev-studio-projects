@@ -5,6 +5,7 @@ import { preloadImage, extractBackgroundUrls } from '../utils/imagePreload';
 import { battleTeamFromSquad, squadFromBattleTeam, resolveEquipmentFromUser } from '../app/gameUiShared';
 import { saveSquadToStorage } from '../utils/squadStorage';
 import { api } from '../utils/api.js';
+import { userRevision } from '../utils/userRevision';
 import { isMobileClient, userPollIntervalMs } from '../utils/clientDevice';
 import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 
@@ -146,7 +147,12 @@ export function useGameSync(ctx) {
 
     const poll = () => {
       api(`/api/user/${pollId}`)
-        .then((d) => setUser(d.user))
+        // Дедуп: пустой полл (изменился только таймерный шум — updatedAt,
+        // msRemaining, дробная пассивка) НЕ должен ререндерить всё дерево.
+        // Возвращаем prev — ссылка та же, React пропускает ререндер.
+        .then((d) => setUser((prev) => (
+          prev && userRevision(prev) === userRevision(d.user) ? prev : d.user
+        )))
         .catch(() => {});
     };
 

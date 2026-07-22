@@ -1,4 +1,5 @@
 const { ECON_SCALE } = require('./economy');
+const { parseBoundedInt } = require('./validation');
 /**
  * Alliance system — extends legacy guild objects in-place.
  */
@@ -317,7 +318,9 @@ function awardAllianceGlory(user, source, guilds, userGuildId) {
 
 function donateGlory(user, guild, amount) {
   ensureUserAllianceFields(user);
-  const donate = Math.min(Math.max(0, Math.floor(amount)), user.allianceGlory || 0);
+  const n = parseBoundedInt(amount, { min: 1, max: 1e9 });
+  if (n == null) return { ok: false, error: 'Некорректная сумма пожертвования' };
+  const donate = Math.min(n, user.allianceGlory || 0);
   if (donate <= 0) return { ok: false, error: 'Недостаточно Очков Славы' };
   user.allianceGlory -= donate;
   user.allianceGloryDonated = (user.allianceGloryDonated || 0) + donate;

@@ -24,9 +24,20 @@ const {
 
 const ADMIN_KEY = process.env.ADMIN_API_KEY || process.env.ANTI_CHEAT_ADMIN_KEY || '';
 
+// Клиентский x-request-id принимаем только в безопасной форме: он нужен для
+// идемпотентности ретраев (один UUID на логическое действие), но без валидации
+// мусор/гигантские строки раздувают claims в профиле и ключи дедупа.
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+function sanitizeRequestId(clientId) {
+  return (typeof clientId === 'string' && REQUEST_ID_PATTERN.test(clientId))
+    ? clientId
+    : makeRequestId();
+}
+
 function attachRequestContext(req, _res, next) {
   req.securityContext = {
-    requestId: req.headers['x-request-id'] || makeRequestId(),
+    requestId: sanitizeRequestId(req.headers['x-request-id']),
     startedAt: Date.now(),
   };
   next();
@@ -198,5 +209,6 @@ module.exports = {
   registerAntiCheat,
   createGameSecurityState,
   adminAuth,
+  sanitizeRequestId,
   ADMIN_KEY,
 };

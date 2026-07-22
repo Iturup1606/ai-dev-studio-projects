@@ -91,7 +91,12 @@ function chargeResources(user, cost, ctx, gameSecurity = null) {
   // Idempotency: the same requestId must never charge twice. A replayed request
   // (double click, network retry, serverless cold-start duplicate) gets a safe
   // no-op response instead of silently double-spending the player's resources.
-  if (wasClaimed(user, 'resource_charge', requestId)) {
+  // Ключ скоуплен по actionType: клиент присылает x-request-id сам, и без
+  // скоупа requestId с дешёвого роута делал списание no-op на ЛЮБОМ другом —
+  // бесплатная выдача. Ретрай того же действия (тот же actionType) по-прежнему
+  // дедупится.
+  const chargeScope = `resource_charge:${ctx.actionType || 'unknown'}`;
+  if (wasClaimed(user, chargeScope, requestId)) {
     return { ok: true, idempotentReplay: true, requestId };
   }
   for (const [key, amount] of Object.entries(cost)) {
@@ -106,7 +111,7 @@ function chargeResources(user, cost, ctx, gameSecurity = null) {
     if (amount) neg[key] = -amount;
   }
   applyResourceChange(user, neg, { ...ctx, requestId }, gameSecurity);
-  recordClaim(user, 'resource_charge', requestId, { requestId });
+  recordClaim(user, chargeScope, requestId, { requestId });
   return { ok: true, requestId };
 }
 

@@ -45,6 +45,11 @@ function makeHarness({ conflictTimes, genericError = false }) {
     storage,
     migratePlayerProfile: () => {},
   });
+  const { createRequestReplay } = require('../request-replay');
+  const withIdempotentResult = createRequestReplay({
+    withConflictRetry,
+    publicState: (u) => u,
+  });
 
   const routes = {};
   const app = { post: (path, handler) => { routes[path] = handler; } };
@@ -64,6 +69,7 @@ function makeHarness({ conflictTimes, genericError = false }) {
     publicState: (u) => u,
     saveDataToDisk,
     withConflictRetry,
+    withIdempotentResult,
     applyPassiveIncome: () => {},
     BUILDINGS_META: { sawmill: { resource: 'stone' } },
     MAX_BUILDING_LEVEL: 20,

@@ -1,0 +1,131 @@
+// NaN-инъекции (аудит безопасности): Math.floor(client) без Number.isFinite
+// пропускал NaN/Infinity в игровую логику — порча профиля и статистики
+// альянса одним запросом. Все точки переведены на parseBoundedInt:
+// мусор → ошибка БЕЗ мутации, валидное → успех, отсутствие → дефолт 1.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseBoundedInt } = require('../validation');
+const {
+  reforgeCommonMaterials, reforgeRareToEpic, sellMaterials, convertResourceToMaterial,
+} = require('../economy-features');
+const alliance = require('../alliance');
+
+const GARBAGE = ['abc', NaN, Infinity, -Infinity, -5, 2.7, '2.7', '1e18', [], {}, null];
+// Для «отсутствует → дефолт 1» undefined проверяется отдельно.
+
+test('parseBoundedInt: мусор → null, валидное → целое', () => {
+  for (const bad of [...GARBAGE, undefined, '', 0, 10001]) {
+    assert.equal(parseBoundedInt(bad, { min: 1, max: 10000 }), null, `${String(bad)} должен отклоняться`);
+  }
+  assert.equal(parseBoundedInt(5), 5);
+  assert.equal(parseBoundedInt('5'), 5, 'числовая строка от легитимного клиента');
+  assert.equal(parseBoundedInt(1, { min: 1 }), 1);
+  assert.equal(parseBoundedInt(10000, { max: 10000 }), 10000);
+});
+
+function materialsUser() {
+  return {
+    id: 'u1',
+    resources: { gold: 0 },
+    materials: { iron_ore: 100, ember_shard: 100 },
+  };
+}
+
+test('reforgeCommonMaterials: мусорный times → ok:false, материалы целы', () => {
+  for (const bad of GARBAGE) {
+    const user = materialsUser();
+    const r = reforgeCommonMaterials(user, 'iron_ore', bad);
+    assert.equal(r.ok, false, `times=${String(bad)} отклонён`);
+    assert.equal(user.materials.iron_ore, 100, 'материал не испорчен');
+  }
+  const ok = reforgeCommonMaterials(materialsUser(), 'iron_ore', 2);
+  assert.equal(ok.ok, true);
+  // Дефолт: times не передан — 1 перековка (как раньше).
+  const def = reforgeCommonMaterials(materialsUser(), 'iron_ore');
+  assert.equal(def.ok, true);
+  assert.equal(def.results.length, 1);
+});
+
+test('reforgeRareToEpic: мусорный times → ok:false, оба материала целы', () => {
+  // ember_shard должен быть rare, целевой — epic: берём реальные rarity-пулы.
+  const { MATERIALS_BY_RARITY } = require('../craft-config');
+  const rare = MATERIALS_BY_RARITY.rare[0];
+  const epic = MATERIALS_BY_RARITY.epic[0];
+  for (const bad of GARBAGE) {
+    const user = materialsUser();
+    user.materials = { [rare]: 100, [epic]: 0 };
+    const r = reforgeRareToEpic(user, rare, epic, bad);
+    assert.equal(r.ok, false, `times=${String(bad)} отклонён`);
+    assert.equal(user.materials[rare], 100, 'исходный материал цел');
+    assert.equal(user.materials[epic], 0, 'целевой материал цел');
+  }
+  const user = materialsUser();
+  user.materials = { [rare]: 100, [epic]: 0 };
+  const ok = reforgeRareToEpic(user, rare, epic, 1);
+  assert.equal(ok.ok, true);
+});
+
+test('sellMaterials: мусорный amount → ok:false, материал и золото целы', () => {
+  const { MATERIAL_SELL_GOLD } = require('../economy-features');
+  const sellable = Object.keys(MATERIAL_SELL_GOLD)[0];
+  for (const bad of GARBAGE) {
+    const user = materialsUser();
+    user.materials = { [sellable]: 50 };
+    const r = sellMaterials(user, sellable, bad);
+    assert.equal(r.ok, false, `amount=${String(bad)} отклонён`);
+    assert.equal(user.materials[sellable], 50, 'материал не испорчен');
+    assert.equal(user.resources.gold, 0, 'золото не испорчено');
+  }
+  const user = materialsUser();
+  user.materials = { [sellable]: 50 };
+  const ok = sellMaterials(user, sellable, 10);
+  assert.equal(ok.ok, true);
+  assert.ok(ok.gold > 0);
+});
+
+test('convertResourceToMaterial: мусорные batches → ok:false', () => {
+  const { RESOURCE_MATERIAL_CONVERTERS } = require('../economy-features');
+  const resType = Object.keys(RESOURCE_MATERIAL_CONVERTERS)[0];
+  for (const bad of GARBAGE) {
+    const r = convertResourceToMaterial(materialsUser(), resType, bad);
+    assert.equal(r.ok, false, `batches=${String(bad)} отклонён`);
+  }
+  assert.equal(convertResourceToMaterial(materialsUser(), resType, 2).ok, true);
+  assert.equal(convertResourceToMaterial(materialsUser(), resType).ok, true, 'дефолт 1');
+});
+
+test('donateGlory: мусорный amount → ok:false, слава и статистика гильдии целы', () => {
+  for (const bad of GARBAGE) {
+    const user = { id: 'u1', allianceGlory: 100 };
+    const guild = alliance.ensureAllianceGuild({ id: 'g1', name: 'T', icon: '🛡️', members: ['u1'] });
+    const xpBefore = guild.gloryXp;
+    const r = alliance.donateGlory(user, guild, bad);
+    assert.equal(r.ok, false, `amount=${String(bad)} отклонён`);
+    assert.equal(user.allianceGlory, 100, 'слава игрока не испорчена');
+    assert.equal(guild.gloryXp, xpBefore, 'XP гильдии не испорчен');
+  }
+  const user = { id: 'u1', allianceGlory: 100 };
+  const guild = alliance.ensureAllianceGuild({ id: 'g1', name: 'T', icon: '🛡️', members: ['u1'] });
+  const ok = alliance.donateGlory(user, guild, 40);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.donated, 40);
+  // Сумма больше баланса — донатится весь баланс (поведение сохранено).
+  const user2 = { id: 'u2', allianceGlory: 50 };
+  const guild2 = alliance.ensureAllianceGuild({ id: 'g2', name: 'T2', icon: '🛡️', members: ['u2'] });
+  const all = alliance.donateGlory(user2, guild2, 999999);
+  assert.equal(all.ok, true);
+  assert.equal(all.donated, 50);
+});
+
+// ── Контракт по исходнику: роуты используют parseBoundedInt и 400 ──
+
+test('контракт: backpack/destroy и chest/open валидируют количество через parseBoundedInt', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
+  for (const route of ['/api/backpack/destroy', '/api/chest/open']) {
+    const start = src.indexOf(`app.post('${route}'`);
+    assert.ok(start >= 0, `${route} не найден`);
+    const chunk = src.slice(start, start + 6000);
+    assert.ok(chunk.includes('parseBoundedInt'), `${route} должен валидировать через parseBoundedInt`);
+    assert.ok(chunk.includes('INVALID_AMOUNT'), `${route} должен отвечать 400 INVALID_AMOUNT`);
+  }
+});

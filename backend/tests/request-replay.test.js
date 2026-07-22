@@ -224,6 +224,26 @@ test('контракт: alliance-роуты с тратами обёрнуты �
   }
 });
 
+// Фикс requestId-replay: same-route replay в роутах зданий давал бесплатную
+// вторую постройку/замок/ускорение — теперь они под replay-кэшем.
+const BUILDINGS_IDEMPOTENT_ROUTES = [
+  '/api/building/upgrade',
+  '/api/building/speedup',
+  '/api/castle/upgrade',
+  '/api/castle/donate',
+  '/api/research/speedup',
+];
+const buildingsSrc = require('node:fs').readFileSync(require.resolve('../routes/buildings.js'), 'utf8');
+
+test('контракт: роуты зданий с оплатой обёрнуты в withIdempotentResult', () => {
+  for (const route of BUILDINGS_IDEMPOTENT_ROUTES) {
+    const re = new RegExp(
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
+    );
+    assert.ok(re.test(buildingsSrc), `${route} должен быть обёрнут в withIdempotentResult`);
+  }
+});
+
 test('контракт: эндпоинты с выдачей обёрнуты в withIdempotentResult', () => {
   for (const route of IDEMPOTENT_ROUTES) {
     const re = new RegExp(
@@ -235,9 +255,9 @@ test('контракт: эндпоинты с выдачей обёрнуты в
 
 test('контракт: успешные результаты помечаются markResult до сохранения', () => {
   // server.js использует markResult(result), alliance.js — markResult(response)
-  // (op-функции с вынесенными телами). Считаем по обоим файлам.
-  const totalRoutes = IDEMPOTENT_ROUTES.length + ALLIANCE_IDEMPOTENT_ROUTES.length;
-  const marks = (src + allianceSrc).match(/markResult\((?:result|response)\);/g) || [];
+  // (op-функции с вынесенными телами). Считаем по обоим файлам + buildings.js.
+  const totalRoutes = IDEMPOTENT_ROUTES.length + ALLIANCE_IDEMPOTENT_ROUTES.length + BUILDINGS_IDEMPOTENT_ROUTES.length;
+  const marks = (src + allianceSrc + buildingsSrc).match(/markResult\((?:result|response)\);/g) || [];
   assert.ok(
     marks.length >= totalRoutes,
     `ожидается ≥${totalRoutes} вызовов markResult, найдено ${marks.length}`,

@@ -1,6 +1,7 @@
 /**
  * Extended economy features — material sinks, treasury overflow, shop deals, dust, investment.
  */
+const { parseBoundedInt } = require('./validation');
 const {
   MATERIALS,
   MATERIAL_KEYS,
@@ -136,14 +137,16 @@ function applyPriceDiscount(price, discount, packId = null) {
 function convertResourceToMaterial(user, resourceType, batches = 1) {
   const cfg = RESOURCE_MATERIAL_CONVERTERS[resourceType];
   if (!cfg) return { ok: false, error: 'unknown converter' };
-  const n = Math.max(1, Math.floor(batches));
+  const n = parseBoundedInt(batches, { min: 1, max: 1000 });
+  if (n == null) return { ok: false, error: 'Некорректное количество' };
   const totalRes = Math.round(cfg.resourceCost * n);
   const gain = Math.max(1, Math.round(cfg.materialGain * n * (1 - cfg.feePct)));
   return { ok: true, cfg, totalRes, gain, materialId: cfg.materialId };
 }
 
 function reforgeCommonMaterials(user, materialId, times = 1) {
-  const n = Math.max(1, Math.floor(times));
+  const n = parseBoundedInt(times, { min: 1, max: 1000 });
+  if (n == null) return { ok: false, error: 'Некорректное количество перековок' };
   const costEach = REFORGE_COMMON_COST;
   const totalCost = costEach * n;
   const have = user.materials?.[materialId] || 0;
@@ -165,7 +168,8 @@ function reforgeCommonMaterials(user, materialId, times = 1) {
 }
 
 function sellMaterials(user, materialId, amount) {
-  const n = Math.max(1, Math.floor(amount));
+  const n = parseBoundedInt(amount, { min: 1, max: 100000 });
+  if (n == null) return { ok: false, error: 'Некорректное количество' };
   const price = MATERIAL_SELL_GOLD[materialId];
   if (!price) return { ok: false, error: 'Нельзя продать этот материал' };
   const have = user.materials?.[materialId] || 0;
@@ -226,7 +230,8 @@ function castleInvestmentCost(user) {
 }
 
 function reforgeRareToEpic(user, materialId, targetMaterialId, times = 1) {
-  const n = Math.max(1, Math.floor(times));
+  const n = parseBoundedInt(times, { min: 1, max: 1000 });
+  if (n == null) return { ok: false, error: 'Некорректное количество перековок' };
   const totalCost = REFORGE_EPIC_COST * n;
   if (!MATERIALS_BY_RARITY.rare.includes(materialId)) {
     return { ok: false, error: 'Для перековки нужен редкий материал' };

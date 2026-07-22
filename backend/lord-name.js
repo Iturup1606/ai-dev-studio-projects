@@ -47,8 +47,19 @@ function displayLordName(user) {
   return tail ? `Лорд ${tail}` : 'Лорд';
 }
 
+/**
+ * Бесплатное восстановление ника (/api/profile/nick) разрешено только на
+ * свежем аккаунте: серверный ник — плейсхолдер или автогенерат «Лорд AB12».
+ * Иначе это обход платного /api/profile/rename.
+ */
+function canRestoreLordName(user) {
+  const current = String(user?.firstName || '').trim();
+  return isPlaceholderLordName(current) || /^Лорд\s+[A-Z0-9]{2,4}$/i.test(current);
+}
+
 module.exports = {
   isPlaceholderLordName,
+  canRestoreLordName,
   normalizeLordName,
   applyLordName,
   displayLordName,

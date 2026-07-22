@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import { heroThumbSrc } from '../data/heroesCatalog';
+import { useI18n } from '../i18n';
 import GameButton from './GameButton';
 import './PvpOpponentList.css';
 
@@ -9,11 +10,8 @@ import './PvpOpponentList.css';
  * «Атаковать». Бить вверх по силе можно свободно, вниз — только до нижней
  * границы бракета (сервер решает это сам и присылает `canAttack`).
  */
-const BLOCK_REASON = {
-  too_weak: 'Слишком слабый соперник — рейтинг за него не начислим',
-};
-
 export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEnergy, arenaEnergyMax, squadReady }) {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -26,9 +24,9 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
     setError('');
     api(`/api/battle/pvp-opponents/${userId}`)
       .then(setData)
-      .catch((e) => setError(e?.message || 'Не удалось загрузить список соперников'))
+      .catch((e) => setError(e?.message || t('pvp.opponents.loadError')))
       .finally(() => setLoading(false));
-  }, [userId]);
+  }, [userId, t]);
 
   useEffect(() => { if (open && !data) load(); }, [open, data, load]);
 
@@ -38,41 +36,41 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
     try {
       // Каждый бой требует свежую серверную сессию — берём её точечно под цель.
       const preview = await api(`/api/battle/pvp-preview/${userId}?opponentId=${encodeURIComponent(opponentId)}`);
-      if (!preview?.pvpSessionId) throw new Error('Сервер не выдал сессию боя');
+      if (!preview?.pvpSessionId) throw new Error(t('pvp.opponents.noSession'));
       await onPvp(preview.pvpSessionId);
     } catch (e) {
-      setError(e?.message || 'Не удалось начать бой');
+      setError(e?.message || t('pvp.opponents.startError'));
     } finally {
       setPendingId(null);
     }
-  }, [userId, onPvp]);
+  }, [userId, onPvp, t]);
 
-  const blocked = !squadReady ? 'Соберите отряд' : arenaEnergy === 0 ? 'Нет энергии арены' : null;
+  const blocked = !squadReady ? t('pvp.opponents.needSquad') : arenaEnergy === 0 ? t('pvp.opponents.noEnergy') : null;
 
   return (
     <section className={`pvp-oppo ${open ? 'is-open' : ''}`}>
       <button type="button" className="pvp-oppo__toggle" onClick={() => setOpen((v) => !v)}>
-        <span>🏆 Все соперники по рейтингу</span>
+        <span>{t('pvp.opponents.title')}</span>
         {arenaEnergy !== undefined && (
-          <span className="pvp-oppo__fights">⚡ боёв: {arenaEnergy}{arenaEnergyMax ? `/${arenaEnergyMax}` : ''}</span>
+          <span className="pvp-oppo__fights">{t('pvp.opponents.fights', { n: arenaEnergy })}{arenaEnergyMax ? `/${arenaEnergyMax}` : ''}</span>
         )}
         <span className="pvp-oppo__chev">{open ? '▲' : '▼'}</span>
       </button>
 
       {open && (
         <div className="pvp-oppo__body">
-          {loading && <p className="pvp-oppo__status">Загружаем список…</p>}
+          {loading && <p className="pvp-oppo__status">{t('pvp.opponents.loading')}</p>}
           {error && <p className="pvp-oppo__error">{error}</p>}
           {blocked && !loading && <p className="pvp-oppo__status">{blocked}</p>}
 
           {data && !loading && (
             <>
               <div className="pvp-oppo__me">
-                Ваш рейтинг <b>{data.myRating}</b> · сила <b>{fmt(data.myPower || 0)}</b>
+                {t('pvp.opponents.myRating')} <b>{data.myRating}</b> · {t('pvp.opponents.power')} <b>{fmt(data.myPower || 0)}</b>
               </div>
 
               {data.opponents.length === 0 && (
-                <p className="pvp-oppo__status">Соперников пока нет — попробуйте позже.</p>
+                <p className="pvp-oppo__status">{t('pvp.opponents.empty')}</p>
               )}
 
               <ul className="pvp-oppo__list">
@@ -84,7 +82,7 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
                       <div className="pvp-oppo__meta">
                         <span className="pvp-oppo__rating">🏅 {o.opponentRating}</span>
                         <span className="pvp-oppo__tier">{o.tier}</span>
-                        <span className="pvp-oppo__wl">{o.wins}П / {o.losses}П</span>
+                        <span className="pvp-oppo__wl">{t('pvp.opponents.winLoss', { wins: o.wins, losses: o.losses })}</span>
                       </div>
                       <div className="pvp-oppo__heroes">
                         {(o.heroes || []).map((h, i) => (
@@ -96,7 +94,7 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
                     </div>
                     <div className="pvp-oppo__power">
                       <b>{fmt(o.power || 0)}</b>
-                      <small>сила</small>
+                      <small>{t('pvp.opponents.power')}</small>
                     </div>
                     <GameButton
                       type="button"
@@ -106,17 +104,17 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
                       debounceMs={600}
                       onClick={() => attack(o.opponentId)}
                     >
-                      Атаковать
+                      {t('pvp.opponents.attack')}
                     </GameButton>
                     {!o.canAttack && (
-                      <span className="pvp-oppo__blocked">{BLOCK_REASON[o.blockedReason] || 'Недоступен'}</span>
+                      <span className="pvp-oppo__blocked">{o.blockedReason === 'too_weak' ? t('pvp.opponents.tooWeak') : t('pvp.opponents.blocked')}</span>
                     )}
                   </li>
                 ))}
               </ul>
 
               <button type="button" className="pvp-oppo__refresh" onClick={load} disabled={loading}>
-                Обновить список
+                {t('pvp.opponents.refresh')}
               </button>
             </>
           )}
