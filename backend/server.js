@@ -5653,26 +5653,40 @@ app.get('/api/expertise', (req, res) => {
   res.json(publicAccountTalentsState(user));
 });
 
-app.post('/api/expertise/upgrade', (req, res) => {
-  const { userId, talentId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+// Идемпотентность: рубины — не ledger-ресурс (поле user.bloodRubies с
+// дневным капом), поэтому exactly-once даёт replay-кэш обёртки —
+// upgradeAccountTalent при повторе requestId не исполняется.
+app.post('/api/expertise/upgrade', async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+      const { talentId } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'progression');
-  if (!lock.ok) return res.status(403).json(lock);
+      const lock = ac.assertActionAllowed(user, 'progression');
+      if (!lock.ok) return { status: 403, body: lock };
 
-  const result = upgradeAccountTalent(user, talentId);
-  if (!result.ok) return res.status(400).json({ error: result.error });
+      const upgraded = upgradeAccountTalent(user, talentId);
+      if (!upgraded.ok) return { status: 400, body: { error: upgraded.error } };
 
-  ac.runAntiAbuseChecks(user, 'progression', req, { talentId, newLevel: result.newLevel });
-  saveDataToDisk();
-  res.json({
-    ...publicAccountTalentsState(user),
-    upgraded: result.talentId,
-    newLevel: result.newLevel,
-    spent: result.spent,
-    user: publicState(user),
-  });
+      ac.runAntiAbuseChecks(user, 'progression', req, { talentId, newLevel: upgraded.newLevel });
+      const result = {
+        status: 200,
+        body: {
+          ...publicAccountTalentsState(user),
+          upgraded: upgraded.talentId,
+          newLevel: upgraded.newLevel,
+          spent: upgraded.spent,
+          user: publicState(user),
+        },
+      };
+      markResult(result);
+      await saveDataToDisk(user.id);
+      return result;
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 // ============================================================

@@ -190,6 +190,9 @@ const IDEMPOTENT_ROUTES = [
   '/api/hero/expertise/allocate',
   '/api/backpack/expand',
   '/api/territory/expand',
+  // Шаг C: таланты аккаунта за рубины (списание не в леджере — exactly-once
+  // даёт replay-кэш обёртки).
+  '/api/expertise/upgrade',
 ];
 
 test('контракт: эндпоинты с выдачей обёрнуты в withIdempotentResult', () => {
