@@ -3110,7 +3110,7 @@ app.post('/api/equipment/unequip', (req, res) => {
 
 app.post('/api/equipment/sell', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { recipeId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       normalizeEquipment(user);
@@ -3128,8 +3128,10 @@ app.post('/api/equipment/sell', async (req, res) => {
       backpackRemoveItem(user, 'equip', recipeId, 1);
       const gold = sellGoldForRecipe(recipe);
       user.resources.gold = (user.resources.gold || 0) + gold;
+      const result = { status: 200, body: { user: publicState(user), gold, recipeId } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user), gold, recipeId } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -3907,14 +3909,16 @@ app.post('/api/craft/convert-resource', (_req, res) => {
 
 app.post('/api/craft/reforge', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { materialId, times } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       ensureUserMaterials(user);
-      const result = reforgeCommonMaterials(user, materialId, times);
-      if (!result.ok) return { status: 400, body: { error: result.error } };
+      const forged = reforgeCommonMaterials(user, materialId, times);
+      if (!forged.ok) return { status: 400, body: { error: forged.error } };
+      const result = { status: 200, body: { results: forged.results, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { results: result.results, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -3924,14 +3928,16 @@ app.post('/api/craft/reforge', async (req, res) => {
 
 app.post('/api/craft/reforge-epic', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { materialId, targetMaterialId, times } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       ensureUserMaterials(user);
-      const result = reforgeRareToEpic(user, materialId, targetMaterialId, times);
-      if (!result.ok) return { status: 400, body: { error: result.error } };
+      const forged = reforgeRareToEpic(user, materialId, targetMaterialId, times);
+      if (!forged.ok) return { status: 400, body: { error: forged.error } };
+      const result = { status: 200, body: { ...forged, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { ...result, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -3941,14 +3947,16 @@ app.post('/api/craft/reforge-epic', async (req, res) => {
 
 app.post('/api/craft/sell-material', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { materialId, amount } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       ensureUserMaterials(user);
-      const result = sellMaterials(user, materialId, amount);
-      if (!result.ok) return { status: 400, body: { error: result.error } };
+      const sold = sellMaterials(user, materialId, amount);
+      if (!sold.ok) return { status: 400, body: { error: sold.error } };
+      const result = { status: 200, body: { gold: sold.gold, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { gold: result.gold, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -4088,7 +4096,7 @@ function executeMaterialCraft(user, recipeId) {
 
 app.post('/api/craft/create', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { recipeId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -4096,11 +4104,13 @@ app.post('/api/craft/create', async (req, res) => {
       if (!lock.ok) return { status: 403, body: lock };
 
       applyPassiveIncome(user);
-      const result = executeMaterialCraft(user, recipeId);
-      if (!result.ok) return { status: result.status || 400, body: { error: result.error } };
+      const crafted = executeMaterialCraft(user, recipeId);
+      if (!crafted.ok) return { status: crafted.status || 400, body: { error: crafted.error } };
 
+      const result = { status: 200, body: { ...crafted, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { ...result, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -4110,7 +4120,7 @@ app.post('/api/craft/create', async (req, res) => {
 
 app.post('/api/craft/material', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { recipeId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -4118,11 +4128,13 @@ app.post('/api/craft/material', async (req, res) => {
       if (!lock.ok) return { status: 403, body: lock };
 
       applyPassiveIncome(user);
-      const result = executeMaterialCraft(user, recipeId);
-      if (!result.ok) return { status: result.status || 400, body: { error: result.error } };
+      const crafted = executeMaterialCraft(user, recipeId);
+      if (!crafted.ok) return { status: crafted.status || 400, body: { error: crafted.error } };
 
+      const result = { status: 200, body: { ...crafted, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { ...result, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -4132,7 +4144,7 @@ app.post('/api/craft/material', async (req, res) => {
 
 app.post('/api/crafted/use', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { itemId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -4141,11 +4153,13 @@ app.post('/api/crafted/use', async (req, res) => {
 
       applyPassiveIncome(user);
       ensureCraftBuffs(user);
-      const result = useCraftedItem(user, itemId);
-      if (!result.ok) return { status: 400, body: { error: result.error } };
+      const used = useCraftedItem(user, itemId);
+      if (!used.ok) return { status: 400, body: { error: used.error } };
 
+      const result = { status: 200, body: { ...used, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { ...result, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -4572,6 +4586,8 @@ registerAllianceRoutes(app, {
   buildPlayerBattleTeam,
   simulateBattle,
   applyBattleDmg,
+  withIdempotentResult,
+  respondPersistError,
   BUILDINGS: ALLIANCE_BUILDINGS,
   TECH_TREE: ALLIANCE_TECH_TREE,
 });
@@ -5872,7 +5888,7 @@ app.post('/api/backpack/expand', async (req, res) => {
 // До 5 звёзд (золото) можно всем, дальше (синие, до 10) — только maxStars>5 (эпик/легендарный).
 app.post('/api/hero/fuse', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -5886,8 +5902,10 @@ app.post('/api/hero/fuse', async (req, res) => {
 
       backpackRemoveItem(user, 'card', hero.templateId, need);
       hero.stars += 1;
+      const result = { status: 200, body: { user: publicState(user), cardsUsed: need } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user), cardsUsed: need } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -5898,7 +5916,7 @@ app.post('/api/hero/fuse', async (req, res) => {
 // Разрушение дублей на пыль — только для обычных/редких (у эпиков/легендарок ценность выше, только слияние)
 app.post('/api/backpack/destroy', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { templateId, amount } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -5914,8 +5932,10 @@ app.post('/api/backpack/destroy', async (req, res) => {
       const dustPer = dustPerCard(template);
       const dustGained = n * dustPer;
       user.heroDust = (user.heroDust || 0) + dustGained;
+      const result = { status: 200, body: { dustGained, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { dustGained, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {

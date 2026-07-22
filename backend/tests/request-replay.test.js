@@ -193,7 +193,36 @@ const IDEMPOTENT_ROUTES = [
   // Шаг C: таланты аккаунта за рубины (списание не в леджере — exactly-once
   // даёт replay-кэш обёртки).
   '/api/expertise/upgrade',
+  // Шаг D: craft-цепочка и связанные траты (двойной расход материалов/карт
+  // при replay больше невозможен).
+  '/api/craft/reforge',
+  '/api/craft/reforge-epic',
+  '/api/craft/sell-material',
+  '/api/craft/create',
+  '/api/craft/material',
+  '/api/crafted/use',
+  '/api/equipment/sell',
+  '/api/hero/fuse',
+  '/api/backpack/destroy',
 ];
+
+// Шаг D: alliance-роуты живут в routes/alliance.js — контракт по его исходнику.
+const ALLIANCE_IDEMPOTENT_ROUTES = [
+  '/api/alliance/donate-glory',
+  '/api/alliance/treasury/donate',
+  '/api/alliance/forts/attack',
+  '/api/alliance/war/raid',
+];
+const allianceSrc = require('node:fs').readFileSync(require.resolve('../routes/alliance.js'), 'utf8');
+
+test('контракт: alliance-роуты с тратами обёрнуты в withIdempotentResult', () => {
+  for (const route of ALLIANCE_IDEMPOTENT_ROUTES) {
+    const re = new RegExp(
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
+    );
+    assert.ok(re.test(allianceSrc), `${route} должен быть обёрнут в withIdempotentResult`);
+  }
+});
 
 test('контракт: эндпоинты с выдачей обёрнуты в withIdempotentResult', () => {
   for (const route of IDEMPOTENT_ROUTES) {
@@ -205,9 +234,12 @@ test('контракт: эндпоинты с выдачей обёрнуты в
 });
 
 test('контракт: успешные результаты помечаются markResult до сохранения', () => {
-  const marks = src.match(/markResult\(result\);/g) || [];
+  // server.js использует markResult(result), alliance.js — markResult(response)
+  // (op-функции с вынесенными телами). Считаем по обоим файлам.
+  const totalRoutes = IDEMPOTENT_ROUTES.length + ALLIANCE_IDEMPOTENT_ROUTES.length;
+  const marks = (src + allianceSrc).match(/markResult\((?:result|response)\);/g) || [];
   assert.ok(
-    marks.length >= IDEMPOTENT_ROUTES.length,
-    `ожидается ≥${IDEMPOTENT_ROUTES.length} вызовов markResult, найдено ${marks.length}`,
+    marks.length >= totalRoutes,
+    `ожидается ≥${totalRoutes} вызовов markResult, найдено ${marks.length}`,
   );
 });

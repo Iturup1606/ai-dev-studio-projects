@@ -488,9 +488,20 @@ day1 gold 400/ч … day30 gold 23 800–50 100/ч (суммарный пасс�
 `/api/guild/boss/attack` сохраняются надёжно (включая награды союзников по
 боссу); replay-защита на `hero/star-up`, `hero/stats/upgrade`,
 `hero/expertise/allocate`, `backpack/expand`, `territory/expand`.
-**Осталось (шаги C+D):** `expertise/upgrade` (рубины, sync-хендлер — перевести
-в форму обёртки + chargeResources), alliance donate/forts/raid, craft-цепочка.
+**Выполнено (2026-07-22, шаги C+D):** `expertise/upgrade` (рубины —
+exactly-once через replay-кэш, в леджер не тащили), alliance
+`donate-glory`/`treasury/donate`/`forts/attack`/`war/raid` (op-функции
+`fortAttackOp`/`warRaidOp`), craft-цепочка (reforge×2, sell-material,
+create, material, crafted/use, equipment/sell, hero/fuse, backpack/destroy).
 Наградные роуты с assertNotClaimed/кулдаунами — сознательно без обёртки.
+Системная идемпотентность закрыта полностью.
+
+### ⚪ Forts/attack — остаточный кейс (низкий приоритет)
+Replay-кэш ограничен 24 КБ на ответ (`REPLAY_BODY_MAX_CHARS`): бой с большим
+боевым логом в `/api/alliance/forts/attack` может не поместиться — кэш молча
+пропускается, защита для такого ответа не срабатывает (поведение как раньше,
+регресса нет). Закрытие — кэшировать урезанное тело (без `result.log`) и на
+replay подставлять его вместо полного лога.
 
 ### ⚪ Guild boss — остаточный кейс (низкий приоритет)
 При редком CAS-конфликте на профиле союзника во время `/api/guild/boss/attack`

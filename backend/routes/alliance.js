@@ -16,6 +16,8 @@ function registerAllianceRoutes(app, deps) {
     buildPlayerBattleTeam,
     simulateBattle,
     applyBattleDmg,
+    withIdempotentResult,
+    respondPersistError,
     BUILDINGS,
     TECH_TREE,
   } = deps;
@@ -36,26 +38,42 @@ function registerAllianceRoutes(app, deps) {
   }
 
   // ── Glory & donate ──
-  app.post('/api/alliance/donate-glory', (req, res) => {
-    const { userId, amount } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user) return res.status(404).json({ error: 'not found' });
-    if (!guild) return res.status(400).json({ error: 'not in alliance' });
-    const result = alliance.donateGlory(user, guild, amount);
-    if (!result.ok) return res.status(400).json({ error: result.error });
-    saveDataToDisk();
-    res.json({ ...result, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) });
+  app.post('/api/alliance/donate-glory', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { userId, amount } = req.body;
+        const guild = guildOf(user);
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        if (!guild) return { status: 400, body: { error: 'not in alliance' } };
+        const result = alliance.donateGlory(user, guild, amount);
+        if (!result.ok) return { status: 400, body: { error: result.error } };
+        const response = { status: 200, body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) } };
+        markResult(response);
+        await saveDataToDisk();
+        return response;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
-  app.post('/api/alliance/treasury/donate', (req, res) => {
-    const { userId, gold, wood, stone, iron } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    alliance.donateTreasury(user, guild, { gold, wood, stone, iron });
-    saveDataToDisk();
-    res.json({ treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) });
+  app.post('/api/alliance/treasury/donate', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { userId, gold, wood, stone, iron } = req.body;
+        const guild = guildOf(user);
+        if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
+        alliance.donateTreasury(user, guild, { gold, wood, stone, iron });
+        const response = { status: 200, body: { treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) } };
+        markResult(response);
+        await saveDataToDisk();
+        return response;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   app.post('/api/alliance/building/upgrade', (req, res) => {
@@ -212,20 +230,23 @@ function registerAllianceRoutes(app, deps) {
     res.json({ forts: alliance.publicFortMap(user.guildId, user.id), serverNow: Date.now() });
   });
 
-  app.post('/api/alliance/forts/attack', async (req, res) => {
+  // Тело атаки вынесено в op для replay-обёртки (отступы тела сохранены).
+  // Defender здесь только ЧИТАЕТСЯ (команда гарнизона) — мутируются атакующий
+  // и guild blob (форт), оба покрывает saveDataToDisk() ниже. При CAS-конфликте
+  // persistMiddleware ответит честным 503, профиль перечитывается свежим.
+  async function fortAttackOp(req, user, markResult) {
     const { userId, fortId } = req.body;
-    const user = users[userId];
     const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+    if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
 
     const teamCheck = requireServerBattleTeam(user);
-    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error });
+    if (!teamCheck.ok) return { status: teamCheck.status, body: { error: teamCheck.error } };
 
     const built = buildPlayerBattleTeam(user, { isPvp: false });
-    if (!built.ok) return res.status(built.status || 400).json({ error: built.error });
+    if (!built.ok) return { status: built.status || 400, body: { error: built.error } };
 
     const start = alliance.startFortAttack(guild, fortId, userId);
-    if (!start.ok) return res.status(400).json({ error: start.error, retryAt: start.retryAt });
+    if (!start.ok) return { status: 400, body: { error: start.error, retryAt: start.retryAt } };
 
     let garrison = null;
     let defenderName = 'NPC-гарнизон';
@@ -302,39 +323,57 @@ function registerAllianceRoutes(app, deps) {
       defenderUserId: start.defenderUserId,
       allianceTotalPower,
     });
-    saveDataToDisk();
 
-    res.json({
-      won: successful,
-      result,
-      battleMeta: {
-        mode: 'siege',
-        fortId: start.fort.id,
-        fortName: start.fort.name,
-        territory: start.fort.territory,
-        backgroundTheme: start.fort.battleTheme || 'siege-crossroads',
-        enemies: garrison.map((fighter) => ({
-          name: fighter.name,
-          monsterId: fighter.monsterId,
-          templateId: fighter.templateId,
-          role: fighter.role,
-          level: fighter.level,
-        })),
+    const response = {
+      status: 200,
+      body: {
+        won: successful,
+        result,
+        battleMeta: {
+          mode: 'siege',
+          fortId: start.fort.id,
+          fortName: start.fort.name,
+          territory: start.fort.territory,
+          backgroundTheme: start.fort.battleTheme || 'siege-crossroads',
+          enemies: garrison.map((fighter) => ({
+            name: fighter.name,
+            monsterId: fighter.monsterId,
+            templateId: fighter.templateId,
+            role: fighter.role,
+            level: fighter.level,
+          })),
+        },
+        damage: fortResult.damage || 0,
+        damageCap: fortResult.damageCap || cap,
+        defenderName,
+        defenderKo: fortResult.defenderKo || false,
+        defenseBonusPct: fortResult.defenseBonusPct || 0,
+        attemptsLeft: start.attemptsLeft,
+        attemptsRegenAt: start.attemptsRegenAt,
+        captured: fortResult.captured,
+        winnerAllianceId: fortResult.winnerAllianceId,
+        hpLeft: fortResult.hpLeft,
+        forts: alliance.publicFortMap(guild.id, userId),
+        alliance: alliance.publicAlliance(guild, users, heroPower),
+        user: publicState(user),
       },
-      damage: fortResult.damage || 0,
-      damageCap: fortResult.damageCap || cap,
-      defenderName,
-      defenderKo: fortResult.defenderKo || false,
-      defenseBonusPct: fortResult.defenseBonusPct || 0,
-      attemptsLeft: start.attemptsLeft,
-      attemptsRegenAt: start.attemptsRegenAt,
-      captured: fortResult.captured,
-      winnerAllianceId: fortResult.winnerAllianceId,
-      hpLeft: fortResult.hpLeft,
-      forts: alliance.publicFortMap(guild.id, userId),
-      alliance: alliance.publicAlliance(guild, users, heroPower),
-      user: publicState(user),
-    });
+    };
+    markResult(response);
+    await saveDataToDisk();
+    return response;
+  }
+
+  app.post('/api/alliance/forts/attack', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(
+        req.body?.userId,
+        req.securityContext?.requestId,
+        (user, markResult) => fortAttackOp(req, user, markResult),
+      );
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   app.post('/api/alliance/forts/defense', (req, res) => {
@@ -363,25 +402,28 @@ function registerAllianceRoutes(app, deps) {
     res.json({ war: result.war, alliance: alliance.publicAlliance(guild, users, heroPower) });
   });
 
-  app.post('/api/alliance/war/raid', (req, res) => {
+  // Тело рейда вынесено в op для replay-обёртки (отступы тела сохранены).
+  // Мутируются war-очки обоих guild blob (сохраняются вместе с guildsRef) и
+  // профиль атакующего — replay возвращает кэш, двойных очков войны нет.
+  // Цель (target) только ЧИТАЕТСЯ (команда защитника), её профиль не мутируется.
+  async function warRaidOp(req, user, markResult) {
     const { userId, targetUserId } = req.body;
-    const user = users[userId];
     const guild = guildOf(user);
     const target = users[targetUserId];
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!guild.activeWar) return res.status(400).json({ error: 'Нет активной войны' });
-    if (!target?.guildId) return res.status(400).json({ error: 'Цель не в альянсе' });
+    if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
+    if (!guild.activeWar) return { status: 400, body: { error: 'Нет активной войны' } };
+    if (!target?.guildId) return { status: 400, body: { error: 'Цель не в альянсе' } };
     const enemyGuild = guilds[target.guildId];
     const war = guild.activeWar;
     const isEnemy = war.attackerId === guild.id
       ? target.guildId === war.defenderId
       : target.guildId === war.attackerId;
-    if (!isEnemy) return res.status(400).json({ error: 'Цель не из вражеского альянса' });
+    if (!isEnemy) return { status: 400, body: { error: 'Цель не из вражеского альянса' } };
 
     const teamCheck = requireServerBattleTeam(user);
-    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error });
+    if (!teamCheck.ok) return { status: teamCheck.status, body: { error: teamCheck.error } };
     const built = buildPlayerBattleTeam(user, { isPvp: true });
-    if (!built.ok) return res.status(400).json({ error: built.error });
+    if (!built.ok) return { status: 400, body: { error: built.error } };
 
     const defBuilt = buildPlayerBattleTeam(target, { isPvp: true });
     const defenders = defBuilt.ok ? defBuilt.team : [];
@@ -397,17 +439,35 @@ function registerAllianceRoutes(app, deps) {
     if (enemyGuild?.activeWar) alliance.addWarPoints(enemyGuild.activeWar, target.guildId, won ? 0 : 3);
     alliance.awardAllianceGlory(user, won ? 'pvp_win' : 'pve_win', guilds, guild.id);
     applyBattleDmg(user, built.heroUids, 0.5, { won });
-    saveDataToDisk();
 
-    res.json({
-      won,
-      warPoints: points,
-      war: guild.activeWar,
-      result: { winner: result.winner, powerA: result.powerA, powerB: result.powerB },
-      battleLogHash,
-      user: publicState(user),
-      alliance: alliance.publicAlliance(guild, users, heroPower),
-    });
+    const response = {
+      status: 200,
+      body: {
+        won,
+        warPoints: points,
+        war: guild.activeWar,
+        result: { winner: result.winner, powerA: result.powerA, powerB: result.powerB },
+        battleLogHash,
+        user: publicState(user),
+        alliance: alliance.publicAlliance(guild, users, heroPower),
+      },
+    };
+    markResult(response);
+    await saveDataToDisk();
+    return response;
+  }
+
+  app.post('/api/alliance/war/raid', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(
+        req.body?.userId,
+        req.securityContext?.requestId,
+        (user, markResult) => warRaidOp(req, user, markResult),
+      );
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   app.get('/api/alliance/war/leaderboard', (_req, res) => {
