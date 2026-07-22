@@ -1,0 +1,393 @@
+/**
+ * Extended economy features — material sinks, treasury overflow, shop deals, dust, investment.
+ */
+const {
+  MATERIALS,
+  MATERIAL_KEYS,
+  MATERIALS_BY_RARITY,
+  MATERIAL_CRAFT_RECIPES,
+} = require('./craft-config');
+const {
+  treasuryWeekKey,
+  donateTreasuryPoints,
+  ensureCastleTreasury,
+  ECON_SCALE,
+  resourceProductionIncome,
+} = require('./economy');
+
+const RESOURCE_MATERIAL_CONVERTERS = {
+  wood: { materialId: 'wood_mat', resourceCost: 90 * ECON_SCALE, materialGain: 5, feePct: 0.10 },
+  stone: { materialId: 'stone_dust', resourceCost: 70 * ECON_SCALE, materialGain: 4, feePct: 0.10 },
+  iron: { materialId: 'iron_ore', resourceCost: 50 * ECON_SCALE, materialGain: 3, feePct: 0.10 },
+  gold: { materialId: 'beast_leather', resourceCost: 800 * ECON_SCALE, materialGain: 2, feePct: 0.15 },
+};
+
+/** Базовая цена продажи за 1 шт. в золоте (игрок получает × MATERIAL_SELL_RATIO). ×ECON_SCALE. */
+const MATERIAL_SELL_GOLD = Object.fromEntries(
+  Object.entries({
+    iron_ore: 15,
+    wood_mat: 12,
+    stone_dust: 12,
+    beast_leather: 18,
+    silver_shard: 55,
+    blood_crystal: 60,
+    rune_shard: 58,
+    magic_essence: 65,
+    boss_heart: 140,
+    ancient_seal: 155,
+    dragon_shard: 165,
+    dark_relic: 175,
+  }).map(([k, v]) => [k, v * ECON_SCALE]),
+);
+const MATERIAL_SELL_RATIO = 0.4;
+
+const REFORGE_COMMON_COST = 5;
+const REFORGE_EPIC_COST = 8;
+const DUST_EXCHANGE_COST = 1800;
+const DUST_EXCHANGE_REWARD = { gold: 3500 * ECON_SCALE, crystals: 25, summonCards: 1 };
+const CASTLE_INVEST_GOLD = 500 * ECON_SCALE;
+const CASTLE_INVEST_DURATION_MS = 24 * 60 * 60 * 1000;
+const CASTLE_INVEST_INCOME_BONUS = 0.10;
+const TREASURY_OVERFLOW_RATE = 0.55;
+
+const REFERRAL_MILESTONES = [
+  { count: 3, reward: { summonCards: 1 } },
+  { count: 10, reward: { gold: 2000 * ECON_SCALE, crystals: 30 } },
+  { count: 25, reward: { gold: 5000 * ECON_SCALE, crystals: 60, summonCards: 2 } },
+  { count: 50, reward: { gold: 10000 * ECON_SCALE, crystals: 120, summonCards: 3 } },
+];
+
+/**
+ * Packs that must NEVER be discounted. Summon cards are a deliberate 200 000 gold
+ * sink: discounting them cheapens the free path and undercuts the paid card packs.
+ */
+const NEVER_DISCOUNTED_PACKS = new Set(['hero_shards']);
+
+const DAILY_DEAL_POOL = [
+  { id: 'deal_wood', packId: 'wood_pack', discount: 0.2 },
+  { id: 'deal_stone', packId: 'stone_pack', discount: 0.2 },
+  { id: 'deal_iron', packId: 'iron_pack', discount: 0.2 },
+  { id: 'deal_resource', packId: 'resource_box', discount: 0.15 },
+  { id: 'deal_materials', packId: 'material_starter', discount: 0.25 },
+  // deal_shards (hero_shards) removed: summon cards always cost 200 000 gold.
+].filter((d) => !NEVER_DISCOUNTED_PACKS.has(d.packId));
+
+function dayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function migrateMaterialKeys(user) {
+  if (!user.materials) return;
+  if (user.materials.wood != null) {
+    user.materials.wood_mat = (user.materials.wood_mat || 0) + user.materials.wood;
+    delete user.materials.wood;
+  }
+}
+
+function dustPerCard(template) {
+  if (!template) return 15;
+  if (template.maxStars > 5) return 0;
+  if (template.tier >= 6) return 40;
+  if (template.tier >= 5) return 30;
+  if (template.tier >= 4) return 25;
+  if (template.tier >= 3) return 20;
+  return 15;
+}
+
+function ensureEconomyExtras(user) {
+  migrateMaterialKeys(user);
+  if (!user.referralMilestonesClaimed) user.referralMilestonesClaimed = [];
+  if (!user.materialShopLastAt) user.materialShopLastAt = 0;
+  if (!user.dustExchangeWeek) user.dustExchangeWeek = '';
+  if (!user.castleInvestment) user.castleInvestment = null;
+  if (user.constructionQueue2 === undefined) user.constructionQueue2 = null;
+  if (!user.territorySlots) user.territorySlots = { gold: 2, wood: 2, stone: 2, iron: 2 };
+  if (user.territorySlots.iron == null) user.territorySlots.iron = 2;
+}
+
+function getDailyDeals(now = Date.now()) {
+  const dk = dayKey(now);
+  const seed = dk.split('-').reduce((s, p) => s + parseInt(p, 10), 0);
+  const picks = [];
+  const pool = [...DAILY_DEAL_POOL];
+  for (let i = 0; i < 3 && pool.length; i++) {
+    const idx = (seed + i * 7) % pool.length;
+    picks.push({ ...pool.splice(idx, 1)[0], dayKey: dk });
+  }
+  return picks;
+}
+
+/**
+ * @param {object} price
+ * @param {number} discount
+ * @param {string} [packId] — when given, packs in NEVER_DISCOUNTED_PACKS are
+ *   returned at full price regardless of any deal (defence in depth: the deal pool
+ *   already excludes them, this stops a re-added deal from ever biting).
+ */
+function applyPriceDiscount(price, discount, packId = null) {
+  if (packId && NEVER_DISCOUNTED_PACKS.has(packId)) return { ...(price || {}) };
+  const out = {};
+  for (const [k, v] of Object.entries(price || {})) {
+    out[k] = Math.max(1, Math.round(v * (1 - discount)));
+  }
+  return out;
+}
+
+function convertResourceToMaterial(user, resourceType, batches = 1) {
+  const cfg = RESOURCE_MATERIAL_CONVERTERS[resourceType];
+  if (!cfg) return { ok: false, error: 'unknown converter' };
+  const n = Math.max(1, Math.floor(batches));
+  const totalRes = Math.round(cfg.resourceCost * n);
+  const gain = Math.max(1, Math.round(cfg.materialGain * n * (1 - cfg.feePct)));
+  return { ok: true, cfg, totalRes, gain, materialId: cfg.materialId };
+}
+
+function reforgeCommonMaterials(user, materialId, times = 1) {
+  const n = Math.max(1, Math.floor(times));
+  const costEach = REFORGE_COMMON_COST;
+  const totalCost = costEach * n;
+  const have = user.materials?.[materialId] || 0;
+  if (!MATERIALS_BY_RARITY.common.includes(materialId)) {
+    return { ok: false, error: 'Только обычные материалы' };
+  }
+  if (have < totalCost) {
+    return { ok: false, error: `Нужно ${totalCost} ${materialId}, есть ${have}` };
+  }
+  const results = [];
+  for (let i = 0; i < n; i++) {
+    const rarePool = MATERIALS_BY_RARITY.rare;
+    const picked = rarePool[Math.floor(Math.random() * rarePool.length)];
+    results.push(picked);
+    user.materials[materialId] -= costEach;
+    user.materials[picked] = (user.materials[picked] || 0) + 1;
+  }
+  return { ok: true, results };
+}
+
+function sellMaterials(user, materialId, amount) {
+  const n = Math.max(1, Math.floor(amount));
+  const price = MATERIAL_SELL_GOLD[materialId];
+  if (!price) return { ok: false, error: 'Нельзя продать этот материал' };
+  const have = user.materials?.[materialId] || 0;
+  if (have < n) return { ok: false, error: 'Недостаточно материала' };
+  user.materials[materialId] = have - n;
+  const gold = Math.round(price * n * MATERIAL_SELL_RATIO);
+  user.resources.gold = (user.resources.gold || 0) + gold;
+  return { ok: true, gold };
+}
+
+function tryAutoTreasuryOverflow(user, caps, income, sec) {
+  ensureCastleTreasury(user);
+  const donated = { wood: 0, stone: 0, points: 0 };
+  const tryRes = (key, cap) => {
+    const cur = user.resources[key] || 0;
+    // Баланс выше капа (награды, сбор с территорий) не сжигаем и не конвертируем —
+    // в очки идёт только переполнение от пассивной добычи этого тика.
+    if (cur >= cap) return;
+    const total = cur + Math.max(0, (income[key] || 0) * sec);
+    const overflow = Math.max(0, total - cap);
+    user.resources[key] = Math.min(cap, total);
+    const donateAmt = Math.floor(overflow * TREASURY_OVERFLOW_RATE);
+    if (donateAmt < 1) return;
+    const pts = donateTreasuryPoints(key, donateAmt);
+    user.castleTreasury.points += pts;
+    donated[key] = donateAmt;
+    donated.points += pts;
+  };
+  tryRes('wood', caps.wood);
+  tryRes('stone', caps.stone);
+  return donated;
+}
+
+function canDustExchange(user) {
+  const wk = treasuryWeekKey();
+  return (user.dustExchangeWeek !== wk);
+}
+
+function dustExchange(user) {
+  const wk = treasuryWeekKey();
+  if (user.dustExchangeWeek === wk) {
+    return { ok: false, error: 'Обмен пыли уже использован на этой неделе' };
+  }
+  if ((user.heroDust || 0) < DUST_EXCHANGE_COST) {
+    return { ok: false, error: `Нужно ${DUST_EXCHANGE_COST} пыли` };
+  }
+  user.heroDust -= DUST_EXCHANGE_COST;
+  user.dustExchangeWeek = wk;
+  user.resources.gold = (user.resources.gold || 0) + (DUST_EXCHANGE_REWARD.gold || 0);
+  user.resources.crystals = (user.resources.crystals || 0) + (DUST_EXCHANGE_REWARD.crystals || 0);
+  user.resources.summonCards = (user.resources.summonCards || 0) + (DUST_EXCHANGE_REWARD.summonCards || 0);
+  return { ok: true, reward: { ...DUST_EXCHANGE_REWARD } };
+}
+
+function castleInvestmentCost(user) {
+  const dailyGold = (resourceProductionIncome(user?.buildings || {}).gold || 0) * 86400;
+  return Math.max(CASTLE_INVEST_GOLD, Math.min(40000 * ECON_SCALE, Math.round((dailyGold * 0.08) / 100) * 100));
+}
+
+function reforgeRareToEpic(user, materialId, targetMaterialId, times = 1) {
+  const n = Math.max(1, Math.floor(times));
+  const totalCost = REFORGE_EPIC_COST * n;
+  if (!MATERIALS_BY_RARITY.rare.includes(materialId)) {
+    return { ok: false, error: 'Для перековки нужен редкий материал' };
+  }
+  if (!MATERIALS_BY_RARITY.epic.includes(targetMaterialId)) {
+    return { ok: false, error: 'Выберите эпический материал назначения' };
+  }
+  const have = user.materials?.[materialId] || 0;
+  if (have < totalCost) {
+    return { ok: false, error: `Нужно ${totalCost} ${materialId}, есть ${have}` };
+  }
+  user.materials[materialId] -= totalCost;
+  user.materials[targetMaterialId] = (user.materials[targetMaterialId] || 0) + n;
+  return { ok: true, materialId: targetMaterialId, gained: n, spent: totalCost };
+}
+
+function startCastleInvestment(user) {
+  if (user.castleInvestment?.activeUntil > Date.now()) {
+    return { ok: false, error: 'Инвестиция уже активна' };
+  }
+  const costGold = castleInvestmentCost(user);
+  if ((user.resources.gold || 0) < costGold) {
+    return { ok: false, error: `Нужно ${costGold} золота` };
+  }
+  user.resources.gold -= costGold;
+  user.castleInvestment = {
+    activeUntil: Date.now() + CASTLE_INVEST_DURATION_MS,
+    bonus: CASTLE_INVEST_INCOME_BONUS,
+    costGold,
+  };
+  return { ok: true, until: user.castleInvestment.activeUntil };
+}
+
+function castleInvestmentBonus(user) {
+  if (!user.castleInvestment || user.castleInvestment.activeUntil <= Date.now()) return 0;
+  return user.castleInvestment.bonus || 0;
+}
+
+function publicCastleInvestment(user) {
+  const inv = user.castleInvestment;
+  if (!inv || inv.activeUntil <= Date.now()) {
+    return { active: false, bonus: 0, msRemaining: 0, costGold: castleInvestmentCost(user) };
+  }
+  return {
+    active: true,
+    bonus: inv.bonus,
+    msRemaining: Math.max(0, inv.activeUntil - Date.now()),
+    costGold: inv.costGold || castleInvestmentCost(user),
+  };
+}
+
+function checkReferralMilestones(user, applyReward) {
+  const count = user.referralCount || 0;
+  const claimed = user.referralMilestonesClaimed || [];
+  const unlocked = [];
+  for (const m of REFERRAL_MILESTONES) {
+    if (count >= m.count && !claimed.includes(m.count)) {
+      claimed.push(m.count);
+      applyReward(m.reward, m.count);
+      unlocked.push({ count: m.count, reward: m.reward });
+    }
+  }
+  user.referralMilestonesClaimed = claimed;
+  return unlocked;
+}
+
+function maxConstructionSlots(user) {
+  return (user.castleLevel || 1) >= 5 ? 2 : 1;
+}
+
+function activeConstructionQueues(user) {
+  const q = [];
+  if (user.constructionQueue) q.push({ slot: 1, ...user.constructionQueue });
+  if (user.constructionQueue2) q.push({ slot: 2, ...user.constructionQueue2 });
+  return q;
+}
+
+function freeConstructionSlot(user) {
+  if (!user.constructionQueue) return 'constructionQueue';
+  if (!user.constructionQueue2 && maxConstructionSlots(user) >= 2) return 'constructionQueue2';
+  return null;
+}
+
+function territoryCollectBonus(user, caps) {
+  const woodPct = caps.wood > 0 ? (user.resources.wood || 0) / caps.wood : 1;
+  const stonePct = caps.stone > 0 ? (user.resources.stone || 0) / caps.stone : 1;
+  const avg = (woodPct + stonePct) / 2;
+  return avg < 0.5 ? 1.1 : 1;
+}
+
+function territoryIncomeComparison(buildings, territorySlots) {
+  const passive = resourceProductionIncome(buildings);
+  // Ленивый require: territory.js сам тянет economy-features (territoryCollectBonus),
+  // поэтому топ-левел require дал бы циклическую зависимость.
+  const { territoryRate } = require('./territory');
+  const slots = territorySlots || {};
+  const mines = {};
+  for (const k of ['gold', 'wood', 'stone', 'iron']) {
+    const n = slots[k] || 2;
+    // Ставка зависит от уровня шахты, а не от ресурса: слот 0 — ур.1 (60k/ч),
+    // остальные — ур.2 (120k/ч). Ручной сбор полного цикла отдаёт 100%.
+    let perHour = 0;
+    for (let i = 0; i < n; i += 1) perHour += territoryRate(i);
+    mines[k] = { perHour, slots: n, passivePerHour: Math.round(passive[k] * 3600) };
+  }
+  return { passivePerHour: Object.fromEntries(
+    Object.entries(passive).map(([k, v]) => [k, Math.round(v * 3600)]),
+  ), mines };
+}
+
+/** Simple F2P balance simulation for tests. */
+function simulateEconomyDays(days = 7, profile = {}) {
+  const buildings = profile.buildings || {
+    kazarma: { level: 2 }, kuznitsa: { level: 2 },
+    sokrovischnitsa: { level: 2 }, akademiya: { level: 1 },
+  };
+  const passivePerSec = resourceProductionIncome(buildings);
+  const hours = days * (profile.activeHoursPerDay || 1);
+  const pveWins = Math.floor(hours * 3);
+  return {
+    days,
+    passiveGold: Math.round(passivePerSec.gold * 3600 * 24 * days * 0.6),
+    passiveIron: Math.round(passivePerSec.iron * 3600 * 24 * days * 0.6),
+    pveGold: pveWins * 120,
+    bottlenecks: ['crystals'],
+  };
+}
+
+module.exports = {
+  RESOURCE_MATERIAL_CONVERTERS,
+  MATERIAL_SELL_GOLD,
+  MATERIAL_SELL_RATIO,
+  REFORGE_COMMON_COST,
+  REFORGE_EPIC_COST,
+  DUST_EXCHANGE_COST,
+  DUST_EXCHANGE_REWARD,
+  CASTLE_INVEST_GOLD,
+  TREASURY_OVERFLOW_RATE,
+  REFERRAL_MILESTONES,
+  migrateMaterialKeys,
+  dustPerCard,
+  ensureEconomyExtras,
+  getDailyDeals,
+  applyPriceDiscount,
+  NEVER_DISCOUNTED_PACKS,
+  convertResourceToMaterial,
+  reforgeCommonMaterials,
+  reforgeRareToEpic,
+  sellMaterials,
+  tryAutoTreasuryOverflow,
+  canDustExchange,
+  dustExchange,
+  startCastleInvestment,
+  castleInvestmentCost,
+  castleInvestmentBonus,
+  publicCastleInvestment,
+  checkReferralMilestones,
+  maxConstructionSlots,
+  activeConstructionQueues,
+  freeConstructionSlot,
+  territoryCollectBonus,
+  territoryIncomeComparison,
+  simulateEconomyDays,
+};

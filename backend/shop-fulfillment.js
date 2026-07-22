@@ -1,0 +1,393 @@
+/**
+ * Fulfill real shop orders — in-game rewards only (no BLOOD token).
+ */
+const { currentSeasonInfo, hasSeasonPremium, hasSeasonElite } = require('./pvp-season');
+const { backpackAddItem } = require('./backpack');
+const { purchaseDestination, describeGranted } = require('./shop-destination');
+const { SEASON_POINTS_PER_BONUS_LEVEL } = require('./shop-catalog');
+
+function ensureRealShopUserFields(user) {
+  if (!user.ownedCosmetics) user.ownedCosmetics = [];
+  if (user.founderBadge == null) user.founderBadge = false;
+  if (!user.realShopPurchases) user.realShopPurchases = [];
+  if (!user.battlePass) user.battlePass = {};
+  // Permanent purchase registry — persisted with the player, kept separate from
+  // volatile progress so it survives refresh, redeploy, frontend-state clears
+  // and profile/season migration.
+  if (!Array.isArray(user.permanentPurchases)) user.permanentPurchases = [];
+  if (!Array.isArray(user.purchaseHistory)) user.purchaseHistory = [];
+  if (typeof user.purchasedDiamonds !== 'number') user.purchasedDiamonds = 0;
+  if (!user.battlePassOwnership || typeof user.battlePassOwnership !== 'object') user.battlePassOwnership = {};
+  if (!Array.isArray(user.purchasedCosmetics)) user.purchasedCosmetics = [];
+  if (!Array.isArray(user.purchasedBundles)) user.purchasedBundles = [];
+  // Orders whose rewards have already been granted — the exactly-once guard that
+  // makes fulfillment safe to retry (reconcile) without ever double-granting.
+  if (!Array.isArray(user.fulfilledOrderIds)) user.fulfilledOrderIds = [];
+}
+
+/** True once this order's rewards have been granted to the user. */
+function isOrderGranted(user, orderId) {
+  ensureRealShopUserFields(user);
+  return !!orderId && user.fulfilledOrderIds.includes(orderId);
+}
+
+function shortSig(sig) {
+  const s = String(sig || '');
+  return s.length >= 12 ? `${s.slice(0, 6)}…${s.slice(-6)}` : (s || null);
+}
+
+/**
+ * Player-facing purchase history — sanitized: no treasury address, no full wallet
+ * or signature, no raw on-chain amounts. Drives the profile "История покупок"
+ * section and the persisted success notifications.
+ */
+function publicPurchaseHistory(user) {
+  ensureRealShopUserFields(user);
+  return (user.purchaseHistory || [])
+    .slice()
+    .sort((a, b) => (b.at || 0) - (a.at || 0))
+    .map((p) => ({
+      orderId: p.orderId,
+      productId: p.productId,
+      productName: p.productName,
+      productType: p.productType || p.category || null,
+      currency: p.currency,
+      paidAmount: p.paidAmount ?? p.amount ?? null,
+      priceUsd: p.priceUsd ?? null,
+      at: p.at || null,
+      confirmedAt: p.confirmedAt ?? null,
+      fulfilledAt: p.fulfilledAt ?? null,
+      status: p.status || 'fulfilled',
+      grantedItems: p.grantedItems || p.granted || {},
+      grantedText: p.grantedText || '',
+      destination: p.destination || null,
+      txSignatureShort: shortSig(p.transactionSignature),
+      notified: p.notified !== false,
+    }));
+}
+
+const BUNDLE_CATEGORIES = new Set(['starter', 'founder', 'vip', 'chests', 'resources']);
+
+/**
+ * Append a confirmed real-money (Solana) purchase to the permanent registry.
+ * Idempotent per orderId. Only records provider:solana orders (SOL/USDC).
+ */
+function recordPermanentPurchase(user, order, product, granted = {}) {
+  ensureRealShopUserFields(user);
+  if (!order || order.provider !== 'solana') return;
+  if (!['SOL', 'USDC'].includes(order.currency)) return;
+  if (user.purchaseHistory.some((p) => p.orderId === order.orderId)) return; // already recorded
+
+  const destination = purchaseDestination(granted && Object.keys(granted).length ? granted : product?.reward);
+  const now = Date.now();
+  const entry = {
+    // --- Full audit record (server-side; sanitized before reaching the player) ---
+    orderId: order.orderId,
+    productId: order.productId,
+    productName: order.productName || product?.name || order.productId,
+    productType: order.category || product?.category || null,
+    category: order.category || product?.category || null,
+    provider: 'solana',
+    currency: order.currency,
+    priceUsd: order.priceUsd ?? null,
+    finalPriceUsd: order.finalPriceUsd ?? null,
+    amount: order.amount,
+    paidAmount: order.amount,
+    expectedAmount: order.expectedAmount,
+    receivedAmount: order.receivedAmount,
+    treasuryAddress: order.treasuryAddress,
+    buyerWallet: order.buyerWallet,
+    transactionSignature: order.transactionSignature,
+    confirmedAt: order.confirmedAt || now,
+    fulfilledAt: now,
+    seasonId: order.seasonId,
+    at: now,
+    reconcileAttempts: order.reconcileAttempts || 0,
+    // Success-notification payload — persisted so the player still sees the
+    // result after a reload / re-login / late wallet return. Cleared (notified)
+    // once the modal has been shown.
+    status: 'fulfilled',
+    grantedItems: { ...granted },
+    granted: { ...granted },
+    grantedText: describeGranted(granted, product?.reward),
+    destination,
+    notified: false,
+  };
+  user.purchaseHistory.push(entry);
+  user.permanentPurchases.push(entry);
+
+  if (granted.crystals) user.purchasedDiamonds += granted.crystals;
+
+  if (granted.cosmeticId && !user.purchasedCosmetics.includes(granted.cosmeticId)) {
+    user.purchasedCosmetics.push(granted.cosmeticId);
+  }
+
+  if (granted.battlePassPremium || granted.battlePassElite) {
+    const sid = order.seasonId;
+    user.battlePassOwnership[sid] = {
+      ...(user.battlePassOwnership[sid] || {}),
+      premium: true,
+      elite: !!granted.battlePassElite || !!user.battlePassOwnership[sid]?.elite,
+      orderId: order.orderId,
+      at: Date.now(),
+    };
+  }
+
+  if (BUNDLE_CATEGORIES.has(entry.category) && !user.purchasedBundles.includes(order.productId)) {
+    user.purchasedBundles.push(order.productId);
+  }
+}
+
+function hasOneTimeProduct(user, productId) {
+  ensureRealShopUserFields(user);
+  return (user.realShopPurchases || []).includes(productId);
+}
+
+/**
+ * Battle pass ownership for the current season.
+ * @returns {'pass_not_owned'|'standard_owned'|'elite_owned'}
+ */
+function battlePassState(user, seasonId = currentSeasonInfo().seasonId) {
+  if (hasSeasonElite(user, seasonId)) return 'elite_owned';
+  if (hasSeasonPremium(user, seasonId)) return 'standard_owned';
+  return 'pass_not_owned';
+}
+
+/**
+ * True when this purchase is an upgrade (the player already owns the product's
+ * prerequisite), so it must be charged upgradePriceUsd and grant only the delta.
+ */
+function isPassUpgrade(user, product) {
+  if (!product?.upgradePriceUsd || !product.upgradeFrom) return false;
+  return battlePassState(user) === 'standard_owned';
+}
+
+function canPurchaseProduct(user, product) {
+  if (product.retired) return { ok: false, error: 'Товар больше не продаётся' };
+  if (!product.oneTime) return { ok: true };
+  const season = currentSeasonInfo();
+
+  // Elite pass: buyable outright when nothing is owned, or as a paid upgrade from
+  // the standard pass. Never twice.
+  if (product.productId === 'battle_pass_premium') {
+    const state = battlePassState(user, season.seasonId);
+    if (state === 'elite_owned') {
+      return { ok: false, error: 'Элитный пропуск уже активен в этом сезоне' };
+    }
+    return { ok: true }; // pass_not_owned → full price; standard_owned → upgrade
+  }
+  if (product.productId === 'season_pass_standard') {
+    const state = battlePassState(user, season.seasonId);
+    if (state !== 'pass_not_owned') {
+      return { ok: false, error: 'Боевой пропуск уже активен в этом сезоне' };
+    }
+    return { ok: true };
+  }
+  if (product.productId === 'season_pass_elite') {
+    if (hasSeasonElite(user, season.seasonId)) {
+      return { ok: false, error: 'Элитный пропуск уже активен в этом сезоне' };
+    }
+    return { ok: true };
+  }
+  if (product.productId === 'cosmetic_arena_crown') {
+    if ((user.ownedCosmetics || []).includes('arena_crown')) {
+      return { ok: false, error: 'Косметика уже куплена' };
+    }
+    return { ok: true };
+  }
+  if (product.category === 'founder' || product.productId === 'founder_pack') {
+    if (user.founderBadge) return { ok: false, error: 'Founder Pack уже куплен' };
+    return { ok: true };
+  }
+  if (product.productId === 'starter_epic_bundle' || product.productId === 'starter_summon_10') {
+    if (hasOneTimeProduct(user, product.productId)) {
+      return { ok: false, error: 'Стартовый набор уже куплен' };
+    }
+    return { ok: true };
+  }
+  if (hasOneTimeProduct(user, product.productId)) {
+    return { ok: false, error: 'Товар уже был куплен' };
+  }
+  return { ok: true };
+}
+
+function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = {}) {
+  ensureRealShopUserFields(user);
+  // Exactly-once: if this order was already fulfilled for the user (e.g. a prior
+  // attempt granted the reward but the process died before markOrderFulfilled),
+  // never grant again — return success so the caller can safely finalize.
+  if (order?.orderId && user.fulfilledOrderIds.includes(order.orderId)) {
+    return { ok: true, granted: {}, alreadyGranted: true };
+  }
+  // The ORDER's snapshot wins over the live catalog: an order must always be
+  // fulfilled with the reward it was sold with. New prices/payloads are never
+  // applied retroactively to orders created under an older catalog.
+  const reward = order?.rewardSnapshot || order?.reward || product.reward || {};
+  const granted = {};
+  const { addHeroToUser, normalizeEquipment } = rewardDeps;
+  const { pickEpicHeroTemplate, grantEpicEquipment } = require('./shop-rewards');
+
+  if (product.productId === 'starter_epic_bundle' || product.productId === 'starter_summon_10') {
+    if (hasOneTimeProduct(user, product.productId)) {
+      return { ok: false, error: 'Стартовый набор уже куплен' };
+    }
+  }
+
+  const resourceGive = {};
+  ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust'].forEach((k) => {
+    if (reward[k]) resourceGive[k] = reward[k];
+  });
+
+  if (Object.keys(resourceGive).length > 0) {
+    ac.applyResourceChange(user, resourceGive, {
+      actionType: 'real_shop_fulfill',
+      requestId,
+      meta: { orderId: order.orderId, productId: order.productId },
+    });
+    Object.assign(granted, resourceGive);
+  }
+
+  if (reward.chests && typeof reward.chests === 'object') {
+    granted.chests = {};
+    for (const [chestId, qty] of Object.entries(reward.chests)) {
+      const n = Math.max(0, Math.floor(Number(qty) || 0));
+      if (n <= 0) continue;
+      const add = backpackAddItem(user, 'chest', chestId, n);
+      if (!add.ok) {
+        return { ok: false, error: add.error || `Не удалось выдать сундук ${chestId}` };
+      }
+      granted.chests[chestId] = n;
+    }
+  }
+
+  // Материалы кузницы живут в user.materials, а не в ресурсном леджере.
+  if (reward.materials && typeof reward.materials === 'object') {
+    const { ensureUserMaterials, addMaterial } = require('./materials');
+    ensureUserMaterials(user);
+    granted.materials = {};
+    for (const [mid, qty] of Object.entries(reward.materials)) {
+      const n = Math.max(0, Math.floor(Number(qty) || 0));
+      if (n <= 0) continue;
+      addMaterial(user, mid, n);
+      granted.materials[mid] = n;
+    }
+  }
+
+  // Рубины живут отдельно от ресурсного леджера и имеют дневной потолок
+  // заработка — покупка его не касается.
+  if (reward.bloodRubies) {
+    const { addBloodRubies } = require('./account-talents');
+    granted.bloodRubies = addBloodRubies(user, reward.bloodRubies, 'shop_purchase');
+  }
+
+  // VIP — это донат-лестница: она растёт ТОЛЬКО от реальных покупок за деньги
+  // (vipCredit здесь и кристаллы из resourceGive ниже). Внутриигровые траты
+  // фармленых алмазов (например, сезонный пропуск за 💎) VIP-кредит не дают
+  // намеренно — иначе F2P бесплатно докачал бы VIP5 (+20% дохода).
+  if (reward.vipCredit) {
+    user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + reward.vipCredit;
+    granted.vipCredit = reward.vipCredit;
+  }
+
+  if (reward.battlePassPremium || reward.battlePassElite) {
+    const season = currentSeasonInfo();
+    if (!user.battlePass) user.battlePass = {};
+    user.battlePass[season.seasonId] = {
+      ...(user.battlePass[season.seasonId] || {}),
+      premium: true,
+      elite: !!(reward.battlePassElite || user.battlePass[season.seasonId]?.elite),
+      purchasedAt: Date.now(),
+    };
+    if (reward.battlePassElite) {
+      user.battlePass[season.seasonId].elite = true;
+      granted.battlePassElite = season.seasonId;
+    }
+    if (reward.battlePassPremium) {
+      granted.battlePassPremium = season.seasonId;
+    }
+  }
+
+  // "Bonus pass levels" — the season has no level mechanic, it is points/tier
+  // based, so these are granted as real season points (the closest existing,
+  // player-visible effect). Idempotent per order via fulfilledOrderIds.
+  if (reward.battlePassBonusLevels) {
+    const levels = Math.max(0, Math.floor(Number(reward.battlePassBonusLevels) || 0));
+    if (levels > 0) {
+      const points = levels * SEASON_POINTS_PER_BONUS_LEVEL;
+      user.seasonPoints = (user.seasonPoints || 0) + points;
+      granted.battlePassBonusLevels = levels;
+      granted.seasonPoints = points;
+    }
+  }
+
+  if (reward.cosmeticId) {
+    if (!(user.ownedCosmetics || []).includes(reward.cosmeticId)) {
+      user.ownedCosmetics.push(reward.cosmeticId);
+    }
+    granted.cosmeticId = reward.cosmeticId;
+  }
+
+  if (reward.founderBadge) {
+    user.founderBadge = true;
+    granted.founderBadge = true;
+  }
+
+  if (reward.epicHero) {
+    if (!addHeroToUser) return { ok: false, error: 'Hero grant unavailable' };
+    const template = pickEpicHeroTemplate();
+    if (!template) return { ok: false, error: 'Нет эпических героев в каталоге' };
+    const hero = addHeroToUser(user, template);
+    granted.epicHero = {
+      templateId: template.id,
+      name: template.name,
+      isDuplicate: !!hero.isDuplicate,
+    };
+  }
+
+  if (reward.epicEquipment) {
+    const equip = grantEpicEquipment(user, normalizeEquipment);
+    if (!equip.ok) return equip;
+    granted.epicEquipment = {
+      recipeId: equip.recipeId,
+      name: equip.name,
+      slot: equip.slot,
+    };
+  }
+
+  const trackOneTime = product.oneTime
+    || product.productId === 'starter_epic_bundle'
+    || product.productId === 'starter_summon_10';
+  if (trackOneTime && !user.realShopPurchases.includes(product.productId)) {
+    user.realShopPurchases.push(product.productId);
+  }
+
+  // Купленные за реальные деньги кристаллы идут в VIP-лестницу 1:1
+  // (см. комментарий у vipCredit выше — VIP растёт только от доната).
+  if (resourceGive.crystals) {
+    user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + resourceGive.crystals;
+  }
+
+  // Record the confirmed real-money purchase into the permanent registry.
+  recordPermanentPurchase(user, order, product, granted);
+
+  // Mark the order as granted LAST so the exactly-once guard only trips after a
+  // full, successful grant. Persisted with the user before the order is flagged
+  // fulfilled (see the confirm handler ordering).
+  if (order?.orderId && !user.fulfilledOrderIds.includes(order.orderId)) {
+    user.fulfilledOrderIds.push(order.orderId);
+  }
+
+  return { ok: true, granted };
+}
+
+module.exports = {
+  ensureRealShopUserFields,
+  canPurchaseProduct,
+  fulfillRealShopOrder,
+  recordPermanentPurchase,
+  hasOneTimeProduct,
+  isOrderGranted,
+  publicPurchaseHistory,
+  battlePassState,
+  isPassUpgrade,
+};

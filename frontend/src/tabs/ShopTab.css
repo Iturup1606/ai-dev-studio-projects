@@ -1,0 +1,609 @@
+/* ============================================================
+   МАГАЗИН — премиальный базар + крипто-казна
+   ============================================================ */
+
+.tab-content.shop-tab {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.shop-tab--bazaar {
+  padding-left: 0;
+  padding-right: 0;
+  min-height: 72vh;
+  background:
+    linear-gradient(180deg, rgba(15, 8, 4, 0.18), rgba(8, 4, 2, 0.72)),
+    url('/images/backgrounds/shop-bazaar-bg.webp') center top / cover no-repeat;
+  border-radius: 18px;
+}
+
+.shop-tab--bazaar .shop-tab__header {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.shop-tab__header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.shop-tab__balance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.shop-balance__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: linear-gradient(135deg, rgba(36, 22, 10, 0.92) 0%, rgba(16, 10, 6, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.08);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.shop-balance__chip--crystals {
+  border-color: rgba(181, 124, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 160, 0.06),
+    0 0 14px rgba(120, 70, 200, 0.18);
+}
+
+.shop-tab__vip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: linear-gradient(135deg, rgba(48, 32, 12, 0.85) 0%, rgba(24, 14, 6, 0.92) 100%);
+  font-size: 11px;
+  color: var(--gold);
+}
+
+.shop-tab__msg {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  text-align: center;
+  background: rgba(232, 185, 77, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: var(--text-main);
+}
+
+.shop-section {
+  margin-bottom: 18px;
+}
+
+.shop-section__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+}
+
+.shop-section__title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.shop-section__title-icon .nav-btn__icon-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+/* ── Crypto treasury block ── */
+.shop-crypto {
+  position: relative;
+  padding: 14px 12px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(153, 69, 255, 0.35);
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(153, 69, 255, 0.14) 0%, transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgba(20, 241, 149, 0.08) 0%, transparent 50%),
+    linear-gradient(165deg, rgba(18, 14, 28, 0.96) 0%, rgba(10, 8, 16, 0.98) 100%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.shop-crypto__hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.shop-crypto__hero-glow {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 120px;
+  background: radial-gradient(circle, rgba(181, 124, 255, 0.22) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.shop-crypto__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.shop-crypto__title {
+  margin: 0;
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0e6ff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-crypto__sol-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #0d0f14;
+  background: linear-gradient(135deg, #14f195 0%, #9945ff 100%);
+  box-shadow: 0 0 12px rgba(153, 69, 255, 0.45);
+}
+
+.shop-crypto__network {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8fd4ff;
+  border: 1px solid rgba(143, 212, 255, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.shop-crypto__lead {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #a8b0c8;
+}
+
+.shop-crypto__hero-icon {
+  filter: drop-shadow(0 0 16px rgba(181, 124, 255, 0.55));
+}
+
+.shop-crypto__wallet-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.28);
+  margin-bottom: 12px;
+}
+
+.shop-crypto__wallet-card--connected {
+  border-color: rgba(20, 241, 149, 0.28);
+  background: rgba(20, 241, 149, 0.06);
+}
+
+.shop-crypto__wallet-card--muted {
+  border-style: dashed;
+}
+
+.shop-crypto__wallet-label {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #8a9aad;
+}
+
+.shop-crypto__wallet-addr {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e8edf5;
+  font-family: ui-monospace, monospace;
+}
+
+.shop-crypto__wallet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.shop-crypto__wallet-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.shop-crypto__token {
+  font-size: 10px;
+  font-weight: 700;
+  color: #9945ff;
+}
+
+.shop-crypto__wallet-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shop-crypto__btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(153, 69, 255, 0.45);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e8edf5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shop-crypto__btn--primary {
+  background: linear-gradient(135deg, #9945ff 0%, #14f195 100%);
+  color: #0a0c10;
+  border-color: transparent;
+  box-shadow: 0 4px 16px rgba(153, 69, 255, 0.35);
+}
+
+.shop-crypto__btn--ghost {
+  padding: 4px 10px;
+  font-size: 10px;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #a8b0c8;
+}
+
+.shop-crypto__hint,
+.shop-crypto__warn,
+.shop-crypto__footnote {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #8a9aad;
+}
+
+.shop-crypto__warn {
+  margin-top: 8px;
+  color: #ffb347;
+}
+
+.shop-crypto__footnote {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.shop-crypto__status {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.shop-crypto__status--ok {
+  background: rgba(20, 241, 149, 0.1);
+  border: 1px solid rgba(20, 241, 149, 0.35);
+  color: #b8f5d8;
+}
+
+.shop-crypto__status--err {
+  background: rgba(192, 57, 43, 0.12);
+  border: 1px solid rgba(192, 57, 43, 0.35);
+  color: #ffb4a8;
+}
+
+.shop-crypto__tx-link {
+  color: #14f195;
+  text-decoration: underline;
+}
+
+.shop-crypto__packs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.shop-crypto-pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(181, 124, 255, 0.28);
+  background: linear-gradient(180deg, rgba(28, 20, 40, 0.95) 0%, rgba(14, 10, 22, 0.98) 100%);
+  text-align: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.shop-crypto-pack--popular {
+  border-color: rgba(246, 205, 95, 0.55);
+  box-shadow: 0 0 18px rgba(246, 205, 95, 0.15);
+  transform: scale(1.03);
+}
+
+.shop-crypto-pack--best {
+  border-color: rgba(20, 241, 149, 0.4);
+}
+
+.shop-crypto-pack--busy {
+  opacity: 0.7;
+}
+
+.shop-crypto-pack__tag {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #2a1c08;
+  background: linear-gradient(180deg, var(--gold-bright), #b9892b);
+}
+
+.shop-crypto-pack__icon {
+  filter: drop-shadow(0 0 10px rgba(181, 124, 255, 0.45));
+}
+
+.shop-crypto-pack__name {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0e6ff;
+}
+
+.shop-crypto-pack__crystals {
+  margin: 0;
+  font-size: 10px;
+  color: #b57cff;
+  font-weight: 700;
+}
+
+.shop-crypto-pack__price {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #14f195;
+}
+
+.shop-crypto-pack__buy {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 4px;
+  border: none;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #0a0c10;
+  background: linear-gradient(135deg, #9945ff 0%, #14f195 100%);
+}
+
+.shop-crypto-pack__buy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Resource packs grid ── */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shop-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(196, 120, 60, 0.32);
+  background: linear-gradient(180deg, rgba(32, 20, 12, 0.92) 0%, rgba(16, 10, 6, 0.96) 100%);
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.05);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.shop-card--deal {
+  border-color: rgba(192, 57, 43, 0.45);
+  background:
+    radial-gradient(80% 60% at 50% 0%, rgba(192, 57, 43, 0.12) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(36, 16, 12, 0.95) 0%, rgba(16, 8, 6, 0.98) 100%);
+}
+
+.shop-card:not(.shop-card-locked):hover {
+  border-color: rgba(246, 205, 95, 0.45);
+  transform: translateY(-1px);
+}
+
+.shop-card-locked {
+  opacity: 0.58;
+}
+
+.shop-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+}
+
+.shop-card-name {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.shop-card-desc {
+  margin: 0;
+  min-height: 28px;
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
+.shop-buy-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(196, 120, 60, 0.35);
+  background: rgba(40, 28, 18, 0.85);
+  color: var(--text-dim);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.shop-buy-btn__price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shop-buy-active {
+  background: linear-gradient(180deg, var(--gold-bright), #b9892b);
+  color: #2a1c08;
+  border-color: var(--gold-bright);
+  box-shadow: 0 4px 12px rgba(246, 205, 95, 0.25);
+}
+
+.shop-bought-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--crimson-bright);
+}
+
+.shop-deal-badge {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(180deg, #e74c3c, #922b21);
+}
+
+/* ── Gold shop (внутриигровые пакеты) ── */
+.gold-shop {
+  margin-bottom: 18px;
+}
+
+.shop-section__title--sub {
+  font-size: 12px;
+  color: var(--crimson-bright, #e74c3c);
+}
+
+.shop-give-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.shop-give-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.shop-give-chip--text {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.shop-price-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-price-chips--old {
+  font-size: 10px;
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.shop-buy-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── Wheel inside shop ── */
+.shop-tab .wheel-wrap {
+  border-color: rgba(212, 175, 55, 0.35);
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgba(192, 57, 43, 0.12) 0%, transparent 60%),
+    linear-gradient(165deg, rgba(28, 18, 10, 0.95) 0%, rgba(14, 8, 4, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.05);
+}
+
+.shop-tab .wheel-wrap .section-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 14px;
+  color: var(--gold-bright);
+}
+
+@media (max-width: 380px) {
+  .shop-crypto__packs {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-crypto-pack--popular {
+    transform: none;
+  }
+}

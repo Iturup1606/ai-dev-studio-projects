@@ -1,0 +1,129 @@
+/**
+ * Дневные лимиты экономики: кап наградных алмазов, лимит золотого алтаря,
+ * оффлайн-кап пассивного дохода, барьер квалификации реферала.
+ * Вынесено из server.js, чтобы лимиты были юнит-тестируемыми
+ * (см. tests/economy-limits.test.js).
+ */
+
+// Единый дневной кап наградных алмазов. 1.4.2: корзины по источникам
+// (wheel/pve/pvp/chest/quests/daily/guild) удалены — связывал экономику всё
+// равно только общий кап, корзины были декоративными.
+const ECON_DAY_CRYSTAL_CAP_TOTAL = 200;
+
+// Реферальные алмазы — САМОСТОЯТЕЛЬНЫЙ жёсткий дневной потолок против фарма
+// фейковыми аккаунтами. Действует вместе с общим капом 200 (срабатывает
+// более строгий из двух).
+const REFERRAL_DAILY_CRYSTAL_CAP = 150;
+
+// Золотой алтарь: не больше 30 призывов в день суммарно
+// (призыв ×10 считается как 10). Иначе эпики фармятся за золото без предела.
+const GOLD_SUMMON_DAILY_LIMIT = 30;
+
+// Пассивный доход начисляется максимум за 12 часов оффлайна — сверх этого
+// хранилища не раздуваются, а вернувшийся игрок не получает недели дохода.
+const PASSIVE_OFFLINE_CAP_HOURS = 12;
+const PASSIVE_OFFLINE_CAP_SECONDS = PASSIVE_OFFLINE_CAP_HOURS * 3600;
+
+// Барьер квалификации реферала: уровень Лорда 6+ И хотя бы 5 побед в боях
+// (поле user.wins — общий счётчик побед, инкрементится в routes/battle.js
+// во всех PvE-режимах: этажи монстров, башня, волны; отдельного PvE-only
+// счётчика в профиле нет). Двойное условие не даёт пройти квалификацию
+// одними донатами в казну (они тоже дают опыт Лорда) без единого боя.
+const REFERRAL_QUALIFY_LEVEL = 6;
+const REFERRAL_QUALIFY_WINS = 5;
+
+function economyDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function ensureCrystalEconomyDay(user, now = Date.now()) {
+  const day = economyDayKey(now);
+  if (!user.econCrystalDay || user.econCrystalDay.day !== day) {
+    user.econCrystalDay = { day, total: 0 };
+  }
+  return user.econCrystalDay;
+}
+
+/**
+ * Обрезает наградные алмазы единым дневным капом 200.
+ * Возвращает, сколько алмазов реально выдать (0..requested).
+ */
+function capRewardCrystals(user, requested, now = Date.now()) {
+  const amount = Math.max(0, Math.floor(requested || 0));
+  if (amount <= 0) return 0;
+  const day = ensureCrystalEconomyDay(user, now);
+  const grant = Math.max(0, Math.min(amount, ECON_DAY_CRYSTAL_CAP_TOTAL - (day.total || 0)));
+  if (grant > 0) day.total += grant;
+  return grant;
+}
+
+/**
+ * Реферальные алмазы: свой дневной потолок 150 плюс общий кап 200.
+ * Отдельный анти-абьюз лимит — НЕ часть удалённой системы корзин.
+ */
+function capReferralCrystals(user, requested, now = Date.now()) {
+  const amount = Math.max(0, Math.floor(requested || 0));
+  if (amount <= 0) return 0;
+  const day = economyDayKey(now);
+  if (!user.referralCrystalDay || user.referralCrystalDay.day !== day) {
+    user.referralCrystalDay = { day, amount: 0 };
+  }
+  const leftReferral = Math.max(0, REFERRAL_DAILY_CRYSTAL_CAP - (user.referralCrystalDay.amount || 0));
+  const grant = capRewardCrystals(user, Math.min(amount, leftReferral), now);
+  if (grant > 0) user.referralCrystalDay.amount += grant;
+  return grant;
+}
+
+/** Счётчик призывов золотого алтаря за текущий UTC-день. */
+function ensureGoldSummonDay(user, now = Date.now()) {
+  const dayKey = economyDayKey(now);
+  if (!user.goldSummonDay || user.goldSummonDay.dayKey !== dayKey) {
+    user.goldSummonDay = { dayKey, pulls: 0 };
+  }
+  return user.goldSummonDay;
+}
+
+/** Сколько призывов золотого алтаря осталось сегодня. */
+function goldSummonLeft(user, now = Date.now()) {
+  return Math.max(0, GOLD_SUMMON_DAILY_LIMIT - ensureGoldSummonDay(user, now).pulls);
+}
+
+/** Публичный статус золотого алтаря для ответов API. */
+function publicGoldSummonStatus(user, now = Date.now()) {
+  const used = ensureGoldSummonDay(user, now).pulls;
+  return { limit: GOLD_SUMMON_DAILY_LIMIT, used, left: Math.max(0, GOLD_SUMMON_DAILY_LIMIT - used) };
+}
+
+/** true, если реферал реально играет: уровень Лорда 6+ и 5+ побед. */
+function referralMeetsQualification(user) {
+  return (user?.lordLevel || 1) >= REFERRAL_QUALIFY_LEVEL
+    && (user?.wins || 0) >= REFERRAL_QUALIFY_WINS;
+}
+
+/**
+ * Оффлайн-секунды с капом: начисляем доход не более чем за
+ * PASSIVE_OFFLINE_CAP_HOURS часов. Некорректные значения → 0.
+ */
+function capOfflineSeconds(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return 0;
+  return Math.min(sec, PASSIVE_OFFLINE_CAP_SECONDS);
+}
+
+module.exports = {
+  ECON_DAY_CRYSTAL_CAP_TOTAL,
+  REFERRAL_DAILY_CRYSTAL_CAP,
+  GOLD_SUMMON_DAILY_LIMIT,
+  PASSIVE_OFFLINE_CAP_HOURS,
+  PASSIVE_OFFLINE_CAP_SECONDS,
+  REFERRAL_QUALIFY_LEVEL,
+  REFERRAL_QUALIFY_WINS,
+  economyDayKey,
+  ensureCrystalEconomyDay,
+  capRewardCrystals,
+  capReferralCrystals,
+  ensureGoldSummonDay,
+  goldSummonLeft,
+  publicGoldSummonStatus,
+  referralMeetsQualification,
+  capOfflineSeconds,
+};

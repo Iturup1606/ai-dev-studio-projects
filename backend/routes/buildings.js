@@ -1,0 +1,284 @@
+const BP = require('../buildings-progression');
+
+// Ошибка сохранения после исчерпания retry — честный 503 клиенту.
+function respondPersistError(res, e) {
+  if (e?.code === 'STORAGE_CONFLICT') {
+    return res.status(503).json({ error: 'Конфликт сохранения. Повторите действие.', code: 'STORAGE_CONFLICT' });
+  }
+  console.error('⚠️  building route persist:', e.message);
+  return res.status(503).json({ error: 'Прогресс не удалось сохранить. Повторите действие.', code: 'PERSISTENCE_FAILED' });
+}
+
+function registerBuildingRoutes(app, deps) {
+  const {
+    users,
+    guilds,
+    ac,
+    publicState,
+    saveDataToDisk,
+    withConflictRetry,
+    applyPassiveIncome,
+    BUILDINGS_META,
+    MAX_BUILDING_LEVEL,
+    MAX_CASTLE_LEVEL,
+    getResourceAmount,
+    notEnoughRes,
+    upgradeCost,
+    buildingUpgradeDuration,
+    castleUpgradeDuration,
+    getResearchEffect,
+    freeConstructionSlot,
+    activeConstructionQueues,
+    autoClaimConstruction,
+    autoClaimResearch,
+    requiredCastleLevelForBuilding,
+    castleGateError,
+    speedupCost,
+    ensureCastleTreasury,
+    donateTreasuryPoints,
+    CASTLE_DONATE_MIN,
+    CASTLE_DONATE_DAILY_CAP,
+    normalizeResourceKey,
+  } = deps;
+
+  app.post('/api/building/upgrade', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        const { building } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        if (!BUILDINGS_META[building]) return { status: 400, body: { error: 'unknown building' } };
+
+        applyPassiveIncome(user);
+        autoClaimConstruction(user);
+        const slotKey = freeConstructionSlot(user);
+        if (!slotKey) {
+          return { status: 400, body: { error: 'Все строительные слоты заняты', queues: activeConstructionQueues(user) } };
+        }
+
+        const lvl = user.buildings[building].level;
+        if (lvl >= MAX_BUILDING_LEVEL) return { status: 400, body: { error: 'max level' } };
+
+        const castleCap = (user.castleLevel || 1) * 4;
+        if (lvl >= castleCap) {
+          return { status: 400, body: castleGateError(requiredCastleLevelForBuilding(lvl)) };
+        }
+
+        const discount = getResearchEffect(user, 'construction');
+        // 1.4.1: здания карты города считаются по новой сезонной прогрессии —
+        // цена в ДВУХ ресурсах (дерево/камень/железо), золото не участвует.
+        const mapId = BP.BUILDING_IDS.find((id) => BP.STORAGE_KEY[id] === building);
+        let cost;
+        if (mapId) {
+          const raw = BP.upgradeCostFor(mapId, lvl + 1) || {};
+          cost = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * (1 - discount))]));
+        } else {
+          const resKey = BUILDINGS_META[building].resource;
+          cost = { [resKey]: Math.round(upgradeCost(building, lvl) * (1 - discount)) };
+        }
+
+        for (const [resKey, amount] of Object.entries(cost)) {
+          const have = getResourceAmount(user, resKey);
+          if (have < amount) {
+            return { status: 400, body: { error: notEnoughRes(resKey, amount, have), missingResource: resKey } };
+          }
+        }
+
+        const charge = ac.chargeResources(user, cost, {
+          actionType: 'building_upgrade',
+          requestId: req.securityContext?.requestId,
+          meta: { building, level: lvl + 1 },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+
+        const duration = Math.round(buildingUpgradeDuration(lvl) * (1 - discount));
+        user[slotKey] = { type: 'building', key: building, targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };
+        if (user.guildId && guilds?.[user.guildId]) {
+          const alliance = require('../alliance');
+          alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'building', slotKey);
+        }
+        await saveDataToDisk();
+        return { status: 200, body: { user: publicState(user) } };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/building/claim', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const claimed = autoClaimConstruction(user);
+        if (!claimed) return { status: 400, body: { error: 'not ready' } };
+        await saveDataToDisk();
+        return { status: 200, body: { claimed, user: publicState(user) } };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/building/speedup', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        autoClaimConstruction(user);
+        const queueKey = req.body.slot === 2 ? 'constructionQueue2' : 'constructionQueue';
+        const q = user[queueKey];
+        if (!q) return { status: 400, body: { error: 'nothing to speed up' } };
+
+        const secondsLeft = Math.max(0, Math.round((q.finishAt - Date.now()) / 1000));
+        const cost = speedupCost(secondsLeft);
+        const charge = ac.chargeResources(user, { crystals: cost }, {
+          actionType: 'building_speedup',
+          requestId: req.securityContext?.requestId,
+          meta: { slot: req.body.slot },
+        });
+        if (!charge.ok) {
+          return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
+        }
+
+        q.finishAt = Date.now();
+        const claimed = autoClaimConstruction(user);
+        await saveDataToDisk();
+        return { status: 200, body: { cost, claimed, user: publicState(user) } };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/castle/upgrade', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        applyPassiveIncome(user);
+        autoClaimConstruction(user);
+        const slotKey = freeConstructionSlot(user);
+        if (!slotKey) {
+          return { status: 400, body: { error: 'Все строительные слоты заняты', queues: activeConstructionQueues(user) } };
+        }
+
+        const lvl = user.castleLevel || 1;
+        if (lvl >= MAX_CASTLE_LEVEL) return { status: 400, body: { error: 'max level' } };
+
+        // Замок теперь качается камнем и железом, как остальные здания карты.
+        const cost = BP.upgradeCostFor('castle', lvl + 1) || {};
+        for (const [resKey, amount] of Object.entries(cost)) {
+          const have = getResourceAmount(user, resKey);
+          if (have < amount) {
+            return { status: 400, body: { error: notEnoughRes(resKey, amount, have), missingResource: resKey } };
+          }
+        }
+        const charge = ac.chargeResources(user, cost, {
+          actionType: 'castle_upgrade',
+          requestId: req.securityContext?.requestId,
+          meta: { level: lvl + 1 },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+
+        const duration = castleUpgradeDuration(lvl);
+        user[slotKey] = { type: 'castle', key: 'castle', targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };
+        await saveDataToDisk();
+        return { status: 200, body: { user: publicState(user) } };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/castle/donate', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        const { resType: rawResType, amount } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+
+        const resType = normalizeResourceKey(rawResType);
+        if (resType !== 'wood' && resType !== 'stone') {
+          return { status: 400, body: { error: 'Можно пожертвовать только дерево или камень' } };
+        }
+
+        const batch = Math.floor(Number(amount) || 0);
+        if (batch < CASTLE_DONATE_MIN) {
+          return { status: 400, body: { error: `Минимум ${CASTLE_DONATE_MIN} за раз` } };
+        }
+
+        applyPassiveIncome(user);
+        const treasury = ensureCastleTreasury(user);
+        const donatedToday = resType === 'wood' ? treasury.woodToday : treasury.stoneToday;
+        if (donatedToday + batch > CASTLE_DONATE_DAILY_CAP) {
+          return { status: 400, body: { error: `Дневной лимит ${CASTLE_DONATE_DAILY_CAP}` } };
+        }
+
+        const have = getResourceAmount(user, resType);
+        if (have < batch) return { status: 400, body: { error: notEnoughRes(resType, batch, have) } };
+
+        const charge = ac.chargeResources(user, { [resType]: batch }, {
+          actionType: 'castle_donate',
+          requestId: req.securityContext?.requestId,
+          meta: { resType, batch },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+
+        const points = donateTreasuryPoints(resType, batch);
+        treasury.points += points;
+        if (resType === 'wood') treasury.woodToday += batch;
+        else treasury.stoneToday += batch;
+
+        const lordXp = Math.max(1, Math.floor(batch / 200));
+        deps.addLordXpServer(user, lordXp);
+
+        await saveDataToDisk();
+        return {
+          status: 200,
+          body: {
+            donated: batch,
+            resType,
+            pointsGained: points,
+            lordXp,
+            treasury: deps.publicCastleTreasury(user),
+            user: publicState(user),
+          },
+        };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/research/speedup', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        autoClaimResearch(user);
+        const q = user.researchQueue;
+        if (!q) return { status: 400, body: { error: 'nothing to speed up' } };
+
+        const secondsLeft = Math.max(0, Math.round((q.finishAt - Date.now()) / 1000));
+        const cost = speedupCost(secondsLeft);
+        const charge = ac.chargeResources(user, { crystals: cost }, {
+          actionType: 'research_speedup',
+          requestId: req.securityContext?.requestId,
+        });
+        if (!charge.ok) {
+          return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
+        }
+
+        q.finishAt = Date.now();
+        const claimed = autoClaimResearch(user);
+        await saveDataToDisk();
+        return { status: 200, body: { cost, claimed, user: publicState(user) } };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+}
+
+module.exports = { registerBuildingRoutes };

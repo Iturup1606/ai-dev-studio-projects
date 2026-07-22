@@ -1,0 +1,177 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const {
+  ECON_DAY_CRYSTAL_CAP_TOTAL,
+  REFERRAL_DAILY_CRYSTAL_CAP,
+  GOLD_SUMMON_DAILY_LIMIT,
+  PASSIVE_OFFLINE_CAP_HOURS,
+  PASSIVE_OFFLINE_CAP_SECONDS,
+  REFERRAL_QUALIFY_LEVEL,
+  REFERRAL_QUALIFY_WINS,
+  ensureCrystalEconomyDay,
+  capRewardCrystals,
+  capReferralCrystals,
+  ensureGoldSummonDay,
+  goldSummonLeft,
+  publicGoldSummonStatus,
+  referralMeetsQualification,
+  capOfflineSeconds,
+} = require('../economy-limits');
+
+const SERVER_SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+const DAY1 = Date.UTC(2026, 0, 15, 12);
+const DAY2 = Date.UTC(2026, 0, 16, 1);
+
+describe('единый дневной кап наградных алмазов (200💎, без корзин)', () => {
+  it('кap is exactly 200 per day', () => {
+    assert.equal(ECON_DAY_CRYSTAL_CAP_TOTAL, 200);
+  });
+
+  it('grants up to the cap, then stops — источник не имеет значения', () => {
+    const user = {};
+    // Раньше это были разные «корзины» (pve/wheel/quests) — теперь один общий кап.
+    assert.equal(capRewardCrystals(user, 50, DAY1), 50);   // pve
+    assert.equal(capRewardCrystals(user, 30, DAY1), 30);   // wheel
+    assert.equal(capRewardCrystals(user, 100, DAY1), 100); // quests
+    assert.equal(capRewardCrystals(user, 50, DAY1), 20, 'сверх 200 обрезается до остатка');
+    assert.equal(capRewardCrystals(user, 10, DAY1), 0, 'кап исчерпан');
+    assert.equal(ensureCrystalEconomyDay(user, DAY1).total, 200);
+  });
+
+  it('resets on the next UTC day', () => {
+    const user = {};
+    capRewardCrystals(user, 200, DAY1);
+    assert.equal(capRewardCrystals(user, 1, DAY1), 0);
+    assert.equal(capRewardCrystals(user, 50, DAY2), 50);
+  });
+
+  it('never grants negative or fractional junk', () => {
+    const user = {};
+    assert.equal(capRewardCrystals(user, 0, DAY1), 0);
+    assert.equal(capRewardCrystals(user, -5, DAY1), 0);
+    assert.equal(capRewardCrystals(user, 7.9, DAY1), 7);
+  });
+});
+
+describe('реферальный потолок 150💎/день — самостоятельный анти-абьюз лимит', () => {
+  it('cap is exactly 150 per day', () => {
+    assert.equal(REFERRAL_DAILY_CRYSTAL_CAP, 150);
+  });
+
+  it('three referral rewards pass, the fourth is denied', () => {
+    const user = {};
+    assert.equal(capReferralCrystals(user, 50, DAY1), 50);
+    assert.equal(capReferralCrystals(user, 50, DAY1), 50);
+    assert.equal(capReferralCrystals(user, 50, DAY1), 50);
+    assert.equal(capReferralCrystals(user, 50, DAY1), 0, 'потолок 150💎/день');
+  });
+
+  it('is additionally bounded by the shared 200/day cap', () => {
+    const user = {};
+    capRewardCrystals(user, 180, DAY1); // заработано из других источников
+    assert.equal(capReferralCrystals(user, 50, DAY1), 20, 'общий кап 200 строже реферального');
+  });
+
+  it('resets on the next UTC day', () => {
+    const user = {};
+    capReferralCrystals(user, 150, DAY1);
+    assert.equal(capReferralCrystals(user, 50, DAY2), 50);
+  });
+});
+
+describe('золотой алтарь — дневной лимит 30 призывов', () => {
+  it('limit is exactly 30 pulls per day', () => {
+    assert.equal(GOLD_SUMMON_DAILY_LIMIT, 30);
+  });
+
+  it('fresh user has the full limit, ×10 spends ten pulls', () => {
+    const user = {};
+    assert.equal(goldSummonLeft(user, DAY1), 30);
+    const day = ensureGoldSummonDay(user, DAY1);
+    day.pulls += 10; // призыв ×10
+    assert.equal(goldSummonLeft(user, DAY1), 20);
+    day.pulls += 10;
+    day.pulls += 10; // три мульти-призыва = весь лимит
+    assert.equal(goldSummonLeft(user, DAY1), 0);
+  });
+
+  it('resets on the next UTC day', () => {
+    const user = {};
+    ensureGoldSummonDay(user, DAY1).pulls = 30;
+    assert.equal(goldSummonLeft(user, DAY1), 0);
+    assert.equal(goldSummonLeft(user, DAY2), 30);
+  });
+
+  it('public status has limit/used/left', () => {
+    const user = {};
+    ensureGoldSummonDay(user, DAY1).pulls = 12;
+    assert.deepEqual(publicGoldSummonStatus(user, DAY1), { limit: 30, used: 12, left: 18 });
+  });
+
+  it('route /api/summon/gold enforces the limit and returns GOLD_SUMMON_DAILY_LIMIT', () => {
+    const routeStart = SERVER_SRC.indexOf("app.post('/api/summon/gold'");
+    assert.ok(routeStart > 0, 'gold summon route exists');
+    const route = SERVER_SRC.slice(routeStart, routeStart + 2500);
+    assert.ok(route.includes('GOLD_SUMMON_DAILY_LIMIT'), 'route checks the daily limit');
+    assert.ok(route.includes("code: 'GOLD_SUMMON_DAILY_LIMIT'"), 'route returns a clear error code');
+    assert.ok(route.includes('ensureGoldSummonDay'), 'route tracks pulls in the profile');
+    assert.ok(route.includes('publicGoldSummonStatus'), 'route returns the remaining pulls');
+  });
+});
+
+describe('реферальная квалификация — уровень Лорда 6 + 5 побед', () => {
+  it('barrier constants are 6 and 5', () => {
+    assert.equal(REFERRAL_QUALIFY_LEVEL, 6);
+    assert.equal(REFERRAL_QUALIFY_WINS, 5);
+  });
+
+  it('qualifies only when BOTH conditions are met', () => {
+    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 5 }), true);
+    assert.equal(referralMeetsQualification({ lordLevel: 7, wins: 12 }), true);
+    assert.equal(referralMeetsQualification({ lordLevel: 5, wins: 100 }), false, 'уровень ниже 6');
+    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 4 }), false, 'побед меньше 5');
+    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 0 }), false, 'уровень без боёв (донаты в казну) не проходит');
+    assert.equal(referralMeetsQualification({}), false);
+  });
+
+  it('server.js gates qualification through referralMeetsQualification', () => {
+    assert.ok(SERVER_SRC.includes('user.referralPending && referralMeetsQualification(user)'),
+      'addLordXpServer must check both level and wins');
+  });
+});
+
+describe('оффлайн-кап пассивного дохода — 12 часов', () => {
+  it('cap is exactly 12 hours', () => {
+    assert.equal(PASSIVE_OFFLINE_CAP_HOURS, 12);
+    assert.equal(PASSIVE_OFFLINE_CAP_SECONDS, 12 * 3600);
+  });
+
+  it('seconds above the cap are clipped, below pass through', () => {
+    assert.equal(capOfflineSeconds(13 * 3600), 12 * 3600);
+    assert.equal(capOfflineSeconds(7 * 24 * 3600), 12 * 3600, 'неделя оффлайна = те же 12ч');
+    assert.equal(capOfflineSeconds(3600), 3600);
+    assert.equal(capOfflineSeconds(0), 0);
+    assert.equal(capOfflineSeconds(-10), 0);
+    assert.equal(capOfflineSeconds(NaN), 0);
+  });
+
+  it('applyPassiveIncome applies the cap and exposes the clipped flag', () => {
+    const fnStart = SERVER_SRC.indexOf('function applyPassiveIncome(user)');
+    assert.ok(fnStart > 0);
+    const fn = SERVER_SRC.slice(fnStart, fnStart + 1200);
+    assert.ok(fn.includes('capOfflineSeconds'), 'passive income must be clipped by the offline cap');
+    assert.ok(fn.includes('passiveIncomeCapped'), 'client must see that income was clipped');
+  });
+
+  it('publicState exposes goldSummonLeft and passiveIncomeCapped', () => {
+    const fnStart = SERVER_SRC.indexOf('function publicState(user');
+    assert.ok(fnStart > 0);
+    const fn = SERVER_SRC.slice(fnStart, fnStart + 4000);
+    assert.ok(fn.includes('goldSummonLeft'), 'altar remaining pulls go to the client');
+    assert.ok(fn.includes('passiveIncomeCapped'), 'offline-cap flag goes to the client');
+  });
+});

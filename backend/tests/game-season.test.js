@@ -1,0 +1,288 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  GAME_SEASON_EPOCH,
+  GAME_SEASON_LENGTH_MS,
+  currentGameSeason,
+  buildSeasonResetPreview,
+  resetUserForGameSeason,
+  restoreSeasonArchive,
+} = require('../game-season');
+const { spendResource } = require('../resources');
+const { recordEconomyDelta, publicEconomyTelemetry } = require('../economy-telemetry');
+const { applyPvpSeasonOutcome } = require('../pvp-season');
+const { SEASON_PASS_DAYS, CLAIM_ALL_COST, DIAMOND_PASS_PRICE } = require('../season-pass');
+const { attackSeasonFinale, publicSeasonFinale } = require('../season-finale');
+const { startReturningCampaign, returningQuestProgress, publicReturningCampaign, claimReturningQuest } = require('../returning-quests');
+const { simulateFirstSession } = require('../first-session-simulator');
+
+describe('unified 30-day game season', () => {
+  it('uses exact contiguous 30-day windows', () => {
+    const first = currentGameSeason(GAME_SEASON_EPOCH + 1);
+    const second = currentGameSeason(GAME_SEASON_EPOCH + GAME_SEASON_LENGTH_MS + 1);
+    assert.equal(first.totalDays, 30);
+    assert.equal(second.seasonIndex, first.seasonIndex + 1);
+    assert.equal(first.endAt, second.startAt);
+  });
+
+  it('preserves only hero identity and stars from hero progression', () => {
+    const now = GAME_SEASON_EPOCH + GAME_SEASON_LENGTH_MS + 1000;
+    const user = {
+      gameSeasonId: 'gs0',
+      purchasedCrystalsBalance: 125,
+      resources: { gold: 999999, wood: 9, stone: 9, iron: 9, crystals: 300, summonCards: 4 },
+      heroes: [{ uid: 'h1', templateId: 'knight', stars: 5, level: 42, hp: 12, expertise: { str: 9 }, statLevels: { attack: 8 }, skills: [{ slot: 1, level: 7 }] }],
+      ownedCosmetics: ['arena_crown'],
+      founderBadge: true,
+      realShopPurchases: ['founder_pack'],
+    };
+    resetUserForGameSeason(user, now);
+    assert.equal(user.heroes[0].uid, 'h1');
+    assert.equal(user.heroes[0].templateId, 'knight');
+    assert.equal(user.heroes[0].stars, 5);
+    assert.equal(user.heroes[0].level, 1);
+    assert.equal(user.heroes[0].skills[0].level, 0);
+    assert.equal(user.resources.crystals, 125);
+    assert.equal(user.resources.summonCards, 0);
+    assert.deepEqual(user.ownedCosmetics, ['arena_crown']);
+    assert.equal(user.founderBadge, true);
+    assert.equal(user.seasonArchives.length, 1);
+    assert.equal(user.seasonArchives[0].seasonId, 'gs0');
+  });
+
+  it('previews without mutation and can restore the automatic backup', () => {
+    const now = GAME_SEASON_EPOCH + GAME_SEASON_LENGTH_MS + 1000;
+    const user = {
+      gameSeasonId: 'gs0',
+      purchasedCrystalsBalance: 20,
+      resources: { gold: 777, wood: 10, stone: 10, iron: 10, crystals: 70, summonCards: 2 },
+      heroes: [{ uid: 'h1', templateId: 'knight', stars: 3, level: 14, skills: [] }],
+      equipmentInventory: ['iron_sword'],
+      materials: { iron_ore: 12 },
+    };
+    const preview = buildSeasonResetPreview(user, now);
+    // Раньше превью считало заработанные алмазы сгорающими — это было неверно:
+    // ролловер сохраняет весь баланс crystals. Теперь превью показывает только
+    // реально сбрасываемое: мягкие ресурсы, уровни зданий, очки и рейтинг PvP.
+    assert.equal(preview.removedSummary.gold, 777);
+    assert.equal(preview.removedSummary.pvpPoints, 0);
+    assert.equal(preview.activeConstruction, false);
+    assert.equal(preview.preserved.heroes[0].stars, 3);
+    assert.equal(user.resources.gold, 777);
+    const result = resetUserForGameSeason(user, now);
+    assert.equal(user.resources.gold, 12000);
+    assert.equal(restoreSeasonArchive(user, result.archiveId), true);
+    assert.equal(user.resources.gold, 777);
+    assert.equal(user.heroes[0].level, 14);
+  });
+
+  it('spends earned crystals before purchased crystals', () => {
+    const user = { resources: { crystals: 200 }, purchasedCrystalsBalance: 80 };
+    assert.equal(spendResource(user, 'crystals', 130), true);
+    assert.equal(user.resources.crystals, 70);
+    assert.equal(user.purchasedCrystalsBalance, 70);
+  });
+
+  it('gives only symbolic season progress for a PvP loss', () => {
+    const season = currentGameSeason();
+    const user = { gameSeasonId: season.seasonId, seasonId: season.seasonId, seasonPoints: 0, arenaRating: 1000, battlePass: {} };
+    const result = applyPvpSeasonOutcome(user, { won: false, opponentRating: 1000 });
+    assert.equal(result.seasonPointsDelta, 2);
+  });
+
+  it('keeps Diamond Pass crystal refund below the 600 cap', () => {
+    const total = SEASON_PASS_DAYS.reduce((sum, day) => sum + (day.diamond.crystals || 0), 0);
+    assert.equal(total, 550);
+    assert.ok(total <= 600);
+    assert.ok(total / DIAMOND_PASS_PRICE <= 0.25, 'пропуск не должен печатать алмазы');
+  });
+
+  it('платные дорожки не проигрывают более дешёвым ни по одной валюте', () => {
+    const totals = (track) => SEASON_PASS_DAYS.reduce((acc, day) => {
+      for (const [key, value] of Object.entries(day[track] || {})) {
+        if (typeof value === 'number') acc[key] = (acc[key] || 0) + value;
+      }
+      return acc;
+    }, {});
+    const free = totals('free');
+    const gold = totals('gold');
+    const diamond = totals('diamond');
+    for (const key of new Set([...Object.keys(free), ...Object.keys(gold), ...Object.keys(diamond)])) {
+      assert.ok((gold[key] || 0) >= (free[key] || 0), `gold проигрывает free по ${key}`);
+      assert.ok((diamond[key] || 0) >= (gold[key] || 0), `diamond проигрывает gold по ${key}`);
+    }
+  });
+
+  it('makes bulk claiming free and keeps the final reward after reset', () => {
+    assert.equal(CLAIM_ALL_COST, 0);
+    const day30 = SEASON_PASS_DAYS.find((day) => day.day === 30);
+    assert.deepEqual(day30.free, { hero: 'rare' });
+    assert.deepEqual(day30.gold, { hero: 'epic' });
+    assert.deepEqual(day30.diamond, { hero: 'legendary' });
+  });
+
+  it('introduces the first guaranteed legendary gear on day 14', () => {
+    const before = SEASON_PASS_DAYS.slice(0, 13);
+    assert.equal(before.some((day) => day.free.gear === 'legendary' || day.gold.gear === 'legendary' || day.diamond.gear === 'legendary'), false);
+    assert.equal(SEASON_PASS_DAYS[13].diamond.gear, 'legendary');
+  });
+
+  it('aggregates seasonal resource sources and sinks', () => {
+    const user = { gameSeasonId: 'gs9' };
+    recordEconomyDelta(user, { gold: 1000, crystals: 20 }, 'quest');
+    recordEconomyDelta(user, { gold: -400, crystals: -5 }, 'upgrade');
+    const telemetry = publicEconomyTelemetry(user);
+    assert.equal(telemetry.sources.gold, 1000);
+    assert.equal(telemetry.sinks.gold, 400);
+    assert.equal(telemetry.net.crystals, 15);
+    assert.equal(telemetry.eventCount, 2);
+  });
+
+  it('opens the finale on day 28 and grants one persistent hero star', () => {
+    const now = GAME_SEASON_EPOCH + 27 * 86400000 + 1000;
+    const user = { id: 'finalist', heroes: [{ uid: 'h1', name: 'Iron Vanguard', stars: 2, maxStars: 7 }], battleTeam: ['h1'] };
+    assert.equal(publicSeasonFinale(user, 10000, now).available, true);
+    let result;
+    for (let i = 0; i < 3; i += 1) result = attackSeasonFinale(user, 10000, now);
+    assert.equal(result.defeated, true);
+    assert.equal(user.heroes[0].stars, 3);
+    assert.equal(result.starReward.heroName, 'Iron Vanguard');
+  });
+
+  it('starts a seven-day return chain after a 2–7 day break', () => {
+    const now = Date.parse('2026-06-10T12:00:00Z');
+    const user = { gameSeasonId: 'gs1' };
+    startReturningCampaign(user, { now, awayMs: 3 * 86400000 });
+    returningQuestProgress(user, 'battles', 3, now);
+    const campaign = publicReturningCampaign(user, now);
+    assert.equal(campaign.awayDays, 3);
+    assert.equal(campaign.quests.find((q) => q.id === 'return_battles').claimable, true);
+    assert.equal(claimReturningQuest(user, 'return_battles', now).ok, true);
+  });
+
+  it('passes the automated first-60-minute release gate', () => {
+    const report = simulateFirstSession();
+    assert.equal(report.passed, true, JSON.stringify(report.gates));
+    assert.ok(report.summary.medianFirstBattleMinute <= 10);
+  });
+});
+
+describe('сезонный ролловер: город обнуляется, коллекция остаётся', () => {
+  it('сезонный ролловер сохраняет коллекцию, но обнуляет город', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    id: 'u1',
+    gameSeasonId: 'gs0',
+    resources: { gold: 500000, crystals: 900, summonCards: 12 },
+    buildings: { kazarma: { level: 14 } },
+    castleLevel: 9,
+    research: { excavation: 3 },
+    materials: { iron_ingot: 240 },
+    equipmentInventory: ['sword_epic'],
+    heroDust: 5000,
+    lordLevel: 22,
+    towerFloor: 40,
+    heroes: [{ uid: 'h1', level: 60, stars: 4, skills: [{ id: 's', level: 5 }] }],
+  };
+  rolloverUserSeason(user, Date.now());
+
+  // 1.4.1: сезон стал гонкой застройки — здания и мягкие ресурсы обнуляются.
+  assert.equal(user.resources.gold, 12000, 'мягкие ресурсы обнулены');
+  assert.equal(user.buildings.kazarma.level, 1, 'здания обнулены');
+  assert.equal(user.castleLevel, 1);
+  assert.equal(user.research.excavation, 3, 'исследования остаются');
+  assert.equal(user.materials.iron_ingot, 240, 'материалы остаются');
+  assert.deepEqual(user.equipmentInventory, ['sword_epic'], 'экипировка остаётся');
+  assert.equal(user.heroDust, 5000);
+  assert.equal(user.lordLevel, 22, 'уровень лорда остаётся');
+  assert.equal(user.towerFloor, 40);
+  assert.equal(user.heroes[0].level, 60, 'уровни героев остаются');
+  assert.equal(user.heroes[0].skills[0].level, 5, 'навыки остаются');
+});
+
+  it('сезонный ролловер обнуляет пассы и зачёт арены', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    seasonPass: { tier: 'elite' },
+    seasonRewardsClaimed: [1, 2, 3],
+    seasonPremiumRewardsClaimed: [1],
+    seasonEliteRewardsClaimed: [1],
+    seasonPoints: 2400,
+    seasonPvpWins: 40,
+    seasonPvpLosses: 9,
+    arenaRating: 1600,
+  };
+  const result = rolloverUserSeason(user, Date.now());
+
+  assert.equal(result.rollover, true);
+  assert.equal(user.seasonPass, null, 'пропуск сгорает');
+  assert.deepEqual(user.seasonRewardsClaimed, []);
+  assert.deepEqual(user.seasonPremiumRewardsClaimed, []);
+  assert.deepEqual(user.seasonEliteRewardsClaimed, []);
+  assert.equal(user.seasonPoints, 0);
+  assert.equal(user.seasonPvpWins, 0);
+  assert.equal(user.seasonPvpLosses, 0);
+  // мягкий сброс: 1600 → 1000 + 600*0.5 = 1300
+  assert.equal(user.arenaRating, 1300);
+});
+
+  it('ensureUserGameSeason при новом сезоне делает ролловер, а не полный вайп', () => {
+  const { ensureUserGameSeason, currentGameSeason } = require('../game-season');
+  const now = Date.now();
+  const user = {
+    gameSeasonId: 'gs-старый',
+    resources: { gold: 777 },
+    lordLevel: 15,
+    heroes: [{ uid: 'h', level: 33, skills: [] }],
+  };
+  const result = ensureUserGameSeason(user, now);
+
+  assert.equal(result.reset, true);
+  assert.equal(result.rollover, true);
+  assert.equal(user.gameSeasonId, currentGameSeason(now).seasonId);
+  assert.equal(user.resources.gold, 12000, 'мягкие ресурсы стартовые');
+  assert.equal(user.lordLevel, 15);
+  assert.equal(user.heroes[0].level, 33);
+});
+
+  it('сезонный ролловер сохраняет заработанные алмазы', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    purchasedCrystalsBalance: 100,
+    resources: { gold: 500000, wood: 9000, stone: 8000, iron: 4000, crystals: 900, summonCards: 12 },
+  };
+  rolloverUserSeason(user, Date.now());
+
+  // Решение владельца: алмазы не сгорают вообще — ни заработанные, ни купленные.
+  assert.equal(user.resources.crystals, 900, 'весь баланс алмазов переживает сезон');
+  assert.equal(user.resources.summonCards, 12, 'карты призыва остаются');
+  assert.equal(user.resources.gold, 12000, 'мягкие ресурсы сброшены к стартовым');
+  assert.equal(user.resources.iron, 0);
+});
+
+  it('лидерборд до входа игрока не даёт двойной мягкий сброс рейтинга', () => {
+  const { buildPvpLeaderboard } = require('../pvp-season');
+  const { ensureUserGameSeason } = require('../game-season');
+  const now = Date.now();
+  const staleSeasonId = 'gs-старый';
+  const user = {
+    id: 'late-joiner',
+    gameSeasonId: staleSeasonId,
+    seasonId: staleSeasonId,
+    arenaRating: 1600,
+    seasonPoints: 2400,
+    heroes: [{ uid: 'h1', level: 30, skills: [] }],
+  };
+
+  // Лидерборд строится ДО входа игрока: чужой устаревший профиль не мутируем.
+  buildPvpLeaderboard({ [user.id]: user }, () => 1000, 50);
+  assert.equal(user.arenaRating, 1600, 'лидерборд не трогает рейтинг до ролловера');
+  assert.equal(user.seasonId, staleSeasonId, 'лидерборд не проставляет seasonId');
+
+  // Вход игрока: ролловер применяет 50%-формулу ровно один раз (1600 → 1300, не 1264).
+  ensureUserGameSeason(user, now);
+  assert.equal(user.arenaRating, 1300);
+});
+});

@@ -1,0 +1,517 @@
+/**
+ * PvP рейтинг, сезоны и матчмейкинг (этап 4).
+ * Server-authoritative — рейтинг и очки сезона только на backend.
+ */
+
+const { effectiveLordAvatarId } = require('./leaderboards');
+// Золото наград писалось до ввода ECON_SCALE и на фоне остальной экономики
+// превратилось в копейки — приводим к общему масштабу.
+const { ECON_SCALE } = require('./economy');
+const { displayLordName } = require('./lord-name');
+const { currentGameSeason, ARENA_RATING_SOFT_RESET } = require('./game-season');
+const DEFAULT_RATING = 1000;
+const MIN_RATING = 800;
+const MAX_RATING = 3000;
+const MATCH_RATING_WINDOW = 250;
+const MATCH_POWER_RATIO_MIN = 0.55;
+const MATCH_POWER_RATIO_MAX = 1.85;
+
+const SEASON_TIERS = [
+  {
+    id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉',
+    reward: { gold: 5000 * ECON_SCALE, crystals: 10 },
+    premiumReward: { gold: 8000 * ECON_SCALE, crystals: 20, heroDust: 5 },
+    eliteReward: { crystals: 40, heroDust: 10 },
+    cosmeticTitle: 'Страж арены',
+  },
+  {
+    id: 'silver', minPoints: 250, name: 'Серебро', icon: '🥈',
+    reward: { gold: 15000 * ECON_SCALE, crystals: 20 },
+    premiumReward: { gold: 22000 * ECON_SCALE, crystals: 35, heroDust: 12 },
+    eliteReward: { crystals: 70, heroDust: 30 },
+    cosmeticTitle: 'Ветеран дуэлей',
+  },
+  {
+    id: 'gold', minPoints: 700, name: 'Золото', icon: '🥇',
+    reward: { gold: 30000 * ECON_SCALE, crystals: 40 },
+    premiumReward: { gold: 45000 * ECON_SCALE, crystals: 55, heroDust: 25 },
+    eliteReward: { crystals: 100, gold: 50000 * ECON_SCALE },
+    cosmeticTitle: 'Покоритель арены',
+  },
+  {
+    id: 'platinum', minPoints: 1400, name: 'Платина', icon: '💎',
+    reward: { gold: 60000 * ECON_SCALE, crystals: 70 },
+    premiumReward: { gold: 85000 * ECON_SCALE, crystals: 80, summonCards: 2 },
+    eliteReward: { crystals: 130, summonCards: 3 },
+    cosmeticTitle: 'Мастер клинка',
+  },
+  {
+    id: 'legend', minPoints: 2500, name: 'Легенда', icon: '👑',
+    reward: { gold: 120000 * ECON_SCALE, crystals: 110 },
+    premiumReward: { gold: 160000 * ECON_SCALE, crystals: 110, summonCards: 4 },
+    eliteReward: { crystals: 160, summonCards: 6, heroDust: 100 },
+    cosmeticTitle: 'Легенда сезона',
+  },
+];
+
+function currentSeasonInfo(now = Date.now()) {
+  return currentGameSeason(now);
+}
+
+function hasSeasonPremium(user, seasonId = currentSeasonInfo().seasonId) {
+  const bp = user?.battlePass?.[seasonId];
+  return !!(bp?.premium || bp?.elite);
+}
+
+function hasSeasonElite(user, seasonId = currentSeasonInfo().seasonId) {
+  return !!user?.battlePass?.[seasonId]?.elite;
+}
+
+// applySeasonReset=false — для чужих профилей в read-only контекстах
+// (лидерборд, список соперников): рейтинг и seasonId не мутируем, показываем
+// как есть. Сброс сезона делает только rolloverUserSeason при входе игрока.
+function ensurePvpSeasonUser(user, { applySeasonReset = true } = {}) {
+  if (!user) return user;
+  if (user.arenaRating == null) user.arenaRating = DEFAULT_RATING;
+  if (!Array.isArray(user.seasonRewardsClaimed)) user.seasonRewardsClaimed = [];
+  if (!Array.isArray(user.seasonPremiumRewardsClaimed)) user.seasonPremiumRewardsClaimed = [];
+  if (!Array.isArray(user.seasonEliteRewardsClaimed)) user.seasonEliteRewardsClaimed = [];
+
+  const season = currentSeasonInfo();
+  if (applySeasonReset && user.seasonId !== season.seasonId) {
+    const prevRating = user.arenaRating || DEFAULT_RATING;
+    user.seasonId = season.seasonId;
+    user.seasonPoints = 0;
+    user.seasonRewardsClaimed = [];
+    user.seasonPremiumRewardsClaimed = [];
+    user.seasonEliteRewardsClaimed = [];
+    // Единая с ролловером формула: половина отрыва от базы (та же константа,
+    // что в game-season.js), иначе лидерборд + ролловер давали двойной сброс.
+    user.arenaRating = Math.max(MIN_RATING, Math.round(DEFAULT_RATING + (prevRating - DEFAULT_RATING) * (1 - ARENA_RATING_SOFT_RESET)));
+    user.seasonPvpWins = 0;
+    user.seasonPvpLosses = 0;
+  }
+  if (user.seasonPoints == null) user.seasonPoints = 0;
+  if (user.seasonPvpWins == null) user.seasonPvpWins = 0;
+  if (user.seasonPvpLosses == null) user.seasonPvpLosses = 0;
+  return user;
+}
+
+function tierForPoints(points) {
+  let current = SEASON_TIERS[0];
+  for (const t of SEASON_TIERS) {
+    if (points >= t.minPoints) current = t;
+  }
+  return current;
+}
+
+function nextTierForPoints(points) {
+  return SEASON_TIERS.find((t) => t.minPoints > points) || null;
+}
+
+function publicSeasonTiers(user) {
+  const points = user.seasonPoints || 0;
+  const claimed = user.seasonRewardsClaimed || [];
+  const premiumClaimed = user.seasonPremiumRewardsClaimed || [];
+  const eliteClaimed = user.seasonEliteRewardsClaimed || [];
+  const premiumActive = hasSeasonPremium(user);
+  const eliteActive = hasSeasonElite(user);
+  return SEASON_TIERS.map((t) => ({
+    id: t.id,
+    name: t.name,
+    icon: t.icon,
+    minPoints: t.minPoints,
+    reward: t.reward,
+    premiumReward: t.premiumReward,
+    eliteReward: t.eliteReward,
+    unlocked: points >= t.minPoints,
+    claimed: claimed.includes(t.id),
+    claimable: points >= t.minPoints && !claimed.includes(t.id),
+    premiumClaimed: premiumClaimed.includes(t.id),
+    premiumClaimable: premiumActive && points >= t.minPoints && !premiumClaimed.includes(t.id),
+    eliteClaimed: eliteClaimed.includes(t.id),
+    eliteClaimable: eliteActive && points >= t.minPoints && !eliteClaimed.includes(t.id),
+  }));
+}
+
+function publicSeasonState(user) {
+  ensurePvpSeasonUser(user);
+  const season = currentSeasonInfo();
+  const points = user.seasonPoints || 0;
+  const tier = tierForPoints(points);
+  const next = nextTierForPoints(points);
+
+  return {
+    ...season,
+    points,
+    tier: { id: tier.id, name: tier.name, icon: tier.icon, minPoints: tier.minPoints },
+    nextTier: next
+      ? { id: next.id, name: next.name, icon: next.icon, minPoints: next.minPoints, pointsNeeded: next.minPoints - points }
+      : null,
+    tiers: publicSeasonTiers(user),
+    arenaRating: user.arenaRating || DEFAULT_RATING,
+    seasonWins: user.seasonPvpWins || 0,
+    seasonLosses: user.seasonPvpLosses || 0,
+    premiumActive: hasSeasonPremium(user),
+    eliteActive: hasSeasonElite(user),
+    combatModifier: currentSeasonCombatModifier(),
+  };
+}
+
+function claimSeasonTier(user, tierId, track = 'free') {
+  ensurePvpSeasonUser(user);
+  const tier = getSeasonTier(tierId);
+  if (!tier) return { ok: false, status: 400, error: 'Неизвестный тир сезона' };
+
+  const points = user.seasonPoints || 0;
+  if (points < tier.minPoints) {
+    return { ok: false, status: 400, error: 'Тир ещё не достигнут' };
+  }
+
+  if (track === 'premium') {
+    if (!hasSeasonPremium(user)) {
+      return { ok: false, status: 403, error: 'Нужен премиум пропуск сезона' };
+    }
+    if ((user.seasonPremiumRewardsClaimed || []).includes(tierId)) {
+      return { ok: false, status: 400, error: 'Премиум-награда уже получена' };
+    }
+    return {
+      ok: true,
+      track,
+      tierId,
+      reward: tier.premiumReward,
+      claimId: `season_premium_${user.seasonId}_${tierId}`,
+    };
+  }
+
+  if (track === 'elite') {
+    if (!hasSeasonElite(user)) {
+      return { ok: false, status: 403, error: 'Нужен элитный пропуск сезона ($30)' };
+    }
+    if ((user.seasonEliteRewardsClaimed || []).includes(tierId)) {
+      return { ok: false, status: 400, error: 'Элитная награда уже получена' };
+    }
+    return {
+      ok: true,
+      track,
+      tierId,
+      reward: tier.eliteReward,
+      claimId: `season_elite_${user.seasonId}_${tierId}`,
+    };
+  }
+
+  if ((user.seasonRewardsClaimed || []).includes(tierId)) {
+    return { ok: false, status: 400, error: 'Награда уже получена' };
+  }
+  return {
+    ok: true,
+    track: 'free',
+    tierId,
+    reward: tier.reward,
+    claimId: `season_${user.seasonId}_${tierId}`,
+  };
+}
+
+function applySeasonTierClaim(user, tierId, track = 'free') {
+  ensurePvpSeasonUser(user);
+  if (track === 'premium') {
+    if (!user.seasonPremiumRewardsClaimed.includes(tierId)) {
+      user.seasonPremiumRewardsClaimed.push(tierId);
+    }
+    return;
+  }
+  if (track === 'elite') {
+    if (!user.seasonEliteRewardsClaimed.includes(tierId)) {
+      user.seasonEliteRewardsClaimed.push(tierId);
+    }
+    return;
+  }
+  if (!user.seasonRewardsClaimed.includes(tierId)) {
+    user.seasonRewardsClaimed.push(tierId);
+  }
+}
+
+function expectedScore(rating, opponentRating) {
+  return 1 / (1 + 10 ** ((opponentRating - rating) / 400));
+}
+
+function computeRatingDelta(userRating, opponentRating, won) {
+  const K = 28;
+  const expected = expectedScore(userRating, opponentRating);
+  const actual = won ? 1 : 0;
+  let delta = Math.round(K * (actual - expected));
+  if (won) delta = Math.max(8, delta);
+  else delta = Math.min(-5, delta);
+  const after = Math.max(MIN_RATING, Math.min(MAX_RATING, userRating + delta));
+  return { before: userRating, after, delta: after - userRating };
+}
+
+function computeSeasonPointsDelta(userRating, opponentRating, won) {
+  if (won) {
+    const upset = Math.max(0, Math.floor((opponentRating - userRating) / 40));
+    return 28 + Math.min(22, upset);
+  }
+  return 2;
+}
+
+function applyPvpSeasonOutcome(user, { won, opponentId, opponentRating, userRating }) {
+  ensurePvpSeasonUser(user);
+  const ratingBefore = userRating ?? user.arenaRating ?? DEFAULT_RATING;
+  const oppRating = opponentRating ?? ratingBefore;
+
+  const rating = computeRatingDelta(ratingBefore, oppRating, won);
+  const seasonDelta = computeSeasonPointsDelta(ratingBefore, oppRating, won);
+  const pointsBefore = user.seasonPoints || 0;
+
+  user.arenaRating = rating.after;
+  user.seasonPoints = pointsBefore + seasonDelta;
+  if (won) user.seasonPvpWins = (user.seasonPvpWins || 0) + 1;
+  else user.seasonPvpLosses = (user.seasonPvpLosses || 0) + 1;
+
+  const tierBefore = tierForPoints(pointsBefore).id;
+  const tierAfter = tierForPoints(user.seasonPoints).id;
+
+  return {
+    ratingBefore: rating.before,
+    ratingAfter: rating.after,
+    ratingDelta: rating.delta,
+    seasonPointsBefore: pointsBefore,
+    seasonPointsAfter: user.seasonPoints,
+    seasonPointsDelta: seasonDelta,
+    tierBefore,
+    tierAfter,
+    tierPromoted: tierAfter !== tierBefore,
+    opponentRating: oppRating,
+  };
+}
+
+function pickPvpOpponent(userId, users, heroPowerFn) {
+  const user = users[userId];
+  if (!user) return null;
+  ensurePvpSeasonUser(user);
+  const myRating = user.arenaRating || DEFAULT_RATING;
+  const myPower = Math.max(1, heroPowerFn(user));
+
+  const candidates = Object.values(users)
+    .filter((u) => u.id !== userId && (u.heroes || []).length > 0)
+    .map((u) => {
+      // Чужие профили в read-only подборе не мутируем — их сброс сделает ролловер при входе.
+      ensurePvpSeasonUser(u, { applySeasonReset: false });
+      const rating = u.arenaRating || DEFAULT_RATING;
+      const power = heroPowerFn(u);
+      const powerRatio = power / myPower;
+      return {
+        user: u,
+        rating,
+        power,
+        powerRatio,
+        dist: Math.abs(rating - myRating),
+      };
+    })
+    .sort((a, b) => a.dist - b.dist);
+
+  const inRatingWindow = candidates.filter((c) => c.dist <= MATCH_RATING_WINDOW);
+  const ratingPool = inRatingWindow.length ? inRatingWindow : candidates;
+  const inPowerBracket = ratingPool.filter(
+    (c) => c.powerRatio >= MATCH_POWER_RATIO_MIN && c.powerRatio <= MATCH_POWER_RATIO_MAX,
+  );
+  const pool = (inPowerBracket.length ? inPowerBracket : ratingPool).slice(0, 6);
+
+  if (pool.length > 0) {
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const opp = pick.user;
+    const matchQuality = inRatingWindow.length
+      ? (pick.dist <= 80 ? 'fair' : 'good')
+      : 'wide';
+    return {
+      opponentId: opp.id,
+      opponentName: displayLordName(opp),
+      opponentRating: pick.rating,
+      power: pick.power,
+      matchQuality,
+      heroes: opp.heroes.slice(0, 3).map((h) => ({
+        name: h.name,
+        templateId: h.templateId,
+        level: h.level,
+        stars: h.stars,
+      })),
+    };
+  }
+
+  const botRating = Math.max(
+    MIN_RATING,
+    myRating + Math.floor(Math.random() * 140) - 70,
+  );
+  return {
+    opponentId: null,
+    opponentName: 'Тренировочный манекен',
+    opponentRating: botRating,
+    power: 1100 + Math.floor(Math.random() * 900) + Math.floor(myRating / 3),
+    matchQuality: 'bot',
+    heroes: [
+      { name: 'Страж арены', templateId: null, level: 12, stars: 3 },
+      { name: 'Наёмник', templateId: null, level: 10, stars: 2 },
+    ],
+  };
+}
+
+// ── Ручной выбор соперника ────────────────────────────────────────────────
+// Игрок видит список всех противников по рейтингу и бьёт кого хочет. Вверх по
+// силе — свободно (побить сильного не эксплойт), вниз — только до нижней
+// границы бракета: иначе топ фармил бы новичков. Ограничение «не больше
+// MAX_SAME_OPPONENT_PER_DAY боёв с одним и тем же» продолжает работать в
+// pvp-guard.js и здесь не дублируется.
+
+/** Почему по этому сопернику нельзя нажать «Атаковать» (null — можно). */
+function opponentBlockReason(powerRatio) {
+  if (powerRatio < MATCH_POWER_RATIO_MIN) return 'too_weak';
+  return null;
+}
+
+function opponentCard(opp, myPower) {
+  // Карточка чужого игрока — read-only: сезонный сброс здесь не применяем.
+  ensurePvpSeasonUser(opp, { applySeasonReset: false });
+  const rating = opp.arenaRating || DEFAULT_RATING;
+  return {
+    opponentId: opp.id,
+    opponentName: displayLordName(opp),
+    opponentRating: rating,
+    seasonPoints: opp.seasonPoints || 0,
+    tier: tierForPoints(opp.seasonPoints || 0).name,
+    lordAvatarTemplateId: effectiveLordAvatarId(opp),
+    wins: opp.seasonPvpWins || 0,
+    losses: opp.seasonPvpLosses || 0,
+    heroes: (opp.heroes || []).slice(0, 3).map((h) => ({
+      name: h.name,
+      templateId: h.templateId,
+      level: h.level,
+      stars: h.stars,
+    })),
+    _myPower: myPower,
+  };
+}
+
+function listPvpOpponents(userId, users, heroPowerFn, { limit = 60 } = {}) {
+  const { isTestAccount } = require('./guest-auth');
+  const user = users[userId];
+  if (!user) return { myRating: DEFAULT_RATING, myPower: 0, opponents: [] };
+  ensurePvpSeasonUser(user);
+  const myRating = user.arenaRating || DEFAULT_RATING;
+  const myPower = Math.max(1, heroPowerFn(user));
+
+  const opponents = Object.values(users)
+    .filter((u) => u.id !== userId && (u.heroes || []).length > 0 && !isTestAccount(u.id))
+    .map((u) => {
+      const power = heroPowerFn(u);
+      const powerRatio = power / myPower;
+      const blockedReason = opponentBlockReason(powerRatio);
+      const { _myPower, ...card } = opponentCard(u, myPower);
+      return {
+        ...card,
+        power,
+        powerRatio: Math.round(powerRatio * 100) / 100,
+        canAttack: !blockedReason,
+        blockedReason,
+        matchQuality: Math.abs(card.opponentRating - myRating) <= 80 ? 'fair'
+          : Math.abs(card.opponentRating - myRating) <= MATCH_RATING_WINDOW ? 'good' : 'wide',
+      };
+    })
+    .sort((a, b) => (b.opponentRating - a.opponentRating) || (b.seasonPoints - a.seasonPoints))
+    .slice(0, limit);
+
+  return { myRating, myPower, opponents };
+}
+
+/** Превью конкретного соперника для сессии боя (или null, если бить нельзя). */
+function previewPvpOpponent(userId, opponentId, users, heroPowerFn) {
+  const user = users[userId];
+  const opp = users[opponentId];
+  if (!user || !opp || opp.id === userId || !(opp.heroes || []).length) return null;
+  ensurePvpSeasonUser(user);
+  const myRating = user.arenaRating || DEFAULT_RATING;
+  const myPower = Math.max(1, heroPowerFn(user));
+  const power = heroPowerFn(opp);
+  if (opponentBlockReason(power / myPower)) return null;
+
+  const { _myPower, seasonPoints, tier, lordAvatarTemplateId, wins, losses, ...base } = opponentCard(opp, myPower);
+  const dist = Math.abs(base.opponentRating - myRating);
+  return {
+    ...base,
+    power,
+    matchQuality: dist <= 80 ? 'fair' : dist <= MATCH_RATING_WINDOW ? 'good' : 'wide',
+    handpicked: true,
+  };
+}
+
+function buildPvpLeaderboard(users, heroPowerFn, limit = 50) {
+  const { isTestAccount } = require('./guest-auth');
+  return Object.values(users)
+    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
+    .map((u) => {
+      // Лидерборд — read-only: не применяем сезонный сброс к чужим профилям,
+      // иначе игрок потом получит двойной мягкий сброс при своём ролловере.
+      ensurePvpSeasonUser(u, { applySeasonReset: false });
+      return {
+        id: u.id,
+        firstName: displayLordName(u),
+        lordAvatarTemplateId: effectiveLordAvatarId(u),
+        arenaRating: u.arenaRating || DEFAULT_RATING,
+        seasonPoints: u.seasonPoints || 0,
+        power: heroPowerFn(u),
+        wins: u.seasonPvpWins || 0,
+        losses: u.seasonPvpLosses || 0,
+      };
+    })
+    .sort((a, b) => b.arenaRating - a.arenaRating || b.seasonPoints - a.seasonPoints)
+    .slice(0, limit)
+    .map((entry, i) => ({ ...entry, rank: i + 1 }));
+}
+
+function getSeasonTier(tierId) {
+  return SEASON_TIERS.find((t) => t.id === tierId) || null;
+}
+
+const SEASON_COMBAT_MODIFIERS = [
+  { id: 'fire_surge', name: 'Всплеск пламени', icon: '🔥', element: 'fire', elementDamageBonus: 1.12 },
+  { id: 'ice_age', name: 'Ледниковый период', icon: '❄️', element: 'ice', elementDamageBonus: 1.12 },
+  { id: 'storm_front', name: 'Грозовой фронт', icon: '⚡', element: 'lightning', elementDamageBonus: 1.12 },
+  { id: 'healers_bane', name: 'Подавление лечения', icon: '🚫', healFactor: 0.85 },
+  { id: 'tank_fortress', name: 'Крепость танков', icon: '🛡️', role: 'tank', damageTakenMult: 0.92 },
+];
+
+function currentSeasonCombatModifier(now = Date.now()) {
+  const { seasonIndex } = currentSeasonInfo(now);
+  return SEASON_COMBAT_MODIFIERS[seasonIndex % SEASON_COMBAT_MODIFIERS.length];
+}
+
+function formatSeasonCountdown(ms) {
+  const totalMin = Math.ceil(ms / 60000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  if (days > 0) return `${days} д ${hours} ч`;
+  if (hours > 0) return `${hours} ч`;
+  return `${Math.max(1, totalMin)} мин`;
+}
+
+module.exports = {
+  SEASON_TIERS,
+  SEASON_COMBAT_MODIFIERS,
+  DEFAULT_RATING,
+  currentSeasonInfo,
+  currentSeasonCombatModifier,
+  ensurePvpSeasonUser,
+  hasSeasonPremium,
+  hasSeasonElite,
+  publicSeasonState,
+  publicSeasonTiers,
+  claimSeasonTier,
+  applySeasonTierClaim,
+  pickPvpOpponent,
+  listPvpOpponents,
+  previewPvpOpponent,
+  applyPvpSeasonOutcome,
+  buildPvpLeaderboard,
+  getSeasonTier,
+  formatSeasonCountdown,
+  tierForPoints,
+};

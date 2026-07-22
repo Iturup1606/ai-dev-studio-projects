@@ -1,0 +1,220 @@
+/** Deterministic 30-day cohort model used as a balance gate before releases. */
+
+const { DAILY_QUEST_DEFS } = require('./daily-quests');
+const { heroLevelUpCost, resourceProductionPerHour } = require('./economy');
+const { SEASON_PASS_DAYS, DIAMOND_PASS_PRICE } = require('./season-pass');
+const { TERRITORY_TIER_YIELD, TERRITORY_CAP_HOURS } = require('./territory');
+const { BUILDING_IDS, MAX_BUILDING_LEVEL, upgradeCostFor } = require('./buildings-progression');
+
+const SEASON_DAYS = 30;
+const AVG_PVE_GOLD = 42000;
+// Территории (1.4.2): tiers — уровни шахт игрока (0 → ур.1, 1 → ур.2),
+// collects — сборов в день, startDay — с какого дня сезона когорта сидит на шахтах.
+const COHORTS = {
+  newcomer: { label: 'Новичок', count: 20, activeDays: 20, questCompletion: 0.35, pveWins: 1, pvpMatches: 0.5, winRate: 0.45, activeHours: 0.6, heroGoldShare: 0.35, pass: 'free', territory: { startDay: 6, tiers: [0], collects: 2 } },
+  regular: { label: 'Обычный F2P', count: 20, activeDays: 30, questCompletion: 0.75, pveWins: 3, pvpMatches: 2, winRate: 0.52, activeHours: 1.2, heroGoldShare: 0.48, pass: 'free', territory: { startDay: 4, tiers: [0, 1], collects: 4 } },
+  active: { label: 'Активный F2P', count: 8, activeDays: 30, questCompletion: 1, pveWins: 10, pvpMatches: 4, winRate: 0.58, activeHours: 2.5, heroGoldShare: 0.62, pass: 'free', territory: { startDay: 3, tiers: [0, 1, 1], collects: 6 } },
+  payer: { label: 'Платящий', count: 2, activeDays: 30, questCompletion: 1, pveWins: 15, pvpMatches: 6.5, winRate: 0.62, activeHours: 3, heroGoldShare: 0.60, pass: 'diamond', territory: { startDay: 3, tiers: [0, 1, 1], collects: 6 } },
+};
+// Всего улучшений зданий сезона: 10 зданий × (20 − 1) уровней.
+const TOTAL_BUILDING_UPGRADES = BUILDING_IDS.length * (MAX_BUILDING_LEVEL - 1);
+
+function seededRandom(seed = 113) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function sumReward(track, key) {
+  return SEASON_PASS_DAYS.reduce((sum, day) => sum + (Number(day[track]?.[key]) || 0), 0);
+}
+
+function tierForPoints(points) {
+  if (points >= 2500) return 'legend';
+  if (points >= 1400) return 'platinum';
+  if (points >= 700) return 'gold';
+  if (points >= 250) return 'silver';
+  return 'bronze';
+}
+
+function levelFromBudget(budget) {
+  let level = 1;
+  let spent = 0;
+  while (level < 50) {
+    const cost = heroLevelUpCost(level);
+    if (spent + cost > budget) break;
+    spent += cost;
+    level += 1;
+  }
+  return { level, spent };
+}
+
+/**
+ * Прогресс застройки сезона: жадная стройка «самое дешёвое доступное улучшение»
+ * по реальным ценам buildings-progression.js (upgradeCostFor).
+ *
+ * Доход в дереве/камне/железе за активный день:
+ *  - пассивка добывающих зданий (по их текущим уровням, растёт вместе с застройкой);
+ *  - квест collect1 (wood) и награды сезонного пропуска;
+ *  - территории: сбор засчитывает полный цикл TERRITORY_CAP_HOURS, только если
+ *    игрок online достаточно долго, — эффективность min(1, activeHours / cap).
+ *    Казуал шахту «не дожимает», это и есть главный разделитель когорт.
+ *    Добыча назначается на самый дефицитный ресурс.
+ * Золото в доход застройки НЕ входит: улучшения зданий стоят только
+ * wood/stone/iron, а обмен золота через внутриигровые пакеты в модель не
+ * закладываем (консервативное допущение в пользу гейтов).
+ */
+function simulateBuildingProgress(cfg, days, activityJitter) {
+  const levels = Object.fromEntries(BUILDING_IDS.map((id) => [id, 1]));
+  const balance = { wood: 0, stone: 0, iron: 0 };
+  const onlineFactor = Math.min(1, 0.55 + cfg.activeHours * 0.18);
+  const questWood = DAILY_QUEST_DEFS.reduce((sum, quest) => sum + (quest.reward?.wood || 0), 0);
+  const passWood = sumReward(cfg.pass, 'wood') / SEASON_DAYS;
+  const passStone = sumReward(cfg.pass, 'stone') / SEASON_DAYS;
+  const territoryEfficiency = Math.min(1, cfg.activeHours / TERRITORY_CAP_HOURS);
+  const territoryPerCollect = cfg.territory.tiers.reduce((sum, tier) => sum + TERRITORY_TIER_YIELD[tier], 0);
+
+  let upgrades = 0;
+  let fullUpgradeDay = null;
+  for (let day = 1; day <= days; day += 1) {
+    balance.wood += resourceProductionPerHour({ sawmill: { level: levels.sawmill } }, 'wood') * 24 * onlineFactor * activityJitter;
+    balance.stone += resourceProductionPerHour({ quarry: { level: levels.quarry } }, 'stone') * 24 * onlineFactor * activityJitter;
+    balance.iron += resourceProductionPerHour({ iron_mine: { level: levels.iron_mine } }, 'iron') * 24 * onlineFactor * activityJitter;
+    balance.wood += (questWood * cfg.questCompletion + passWood) * activityJitter;
+    balance.stone += passStone * activityJitter;
+    if (day >= cfg.territory.startDay) {
+      const gain = territoryPerCollect * territoryEfficiency * cfg.territory.collects * activityJitter;
+      const deficit = Object.keys(balance).sort((a, b) => balance[a] - balance[b])[0];
+      balance[deficit] += gain;
+    }
+    // Жадный выбор: самое дешёвое доступное улучшение, пока хватает ресурсов.
+    for (;;) {
+      let best = null;
+      for (const id of BUILDING_IDS) {
+        if (levels[id] >= MAX_BUILDING_LEVEL) continue;
+        const cost = upgradeCostFor(id, levels[id] + 1);
+        const total = Object.values(cost).reduce((sum, value) => sum + value, 0);
+        if (!best || total < best.total) best = { id, cost, total };
+      }
+      if (!best) break;
+      const affordable = Object.entries(best.cost).every(([res, value]) => balance[res] >= value);
+      if (!affordable) break;
+      for (const [res, value] of Object.entries(best.cost)) balance[res] -= value;
+      levels[best.id] += 1;
+      upgrades += 1;
+    }
+    if (upgrades >= TOTAL_BUILDING_UPGRADES && fullUpgradeDay == null) fullUpgradeDay = day;
+  }
+  return { upgrades, fullUpgradeDay };
+}
+
+function simulatePlayer(cohortId, index, rng) {
+  const cfg = COHORTS[cohortId];
+  const activityJitter = 0.9 + rng() * 0.2;
+  const skillJitter = 0.94 + rng() * 0.12;
+  const days = cfg.activeDays === SEASON_DAYS
+    ? SEASON_DAYS
+    : Math.max(1, Math.min(SEASON_DAYS, Math.round(cfg.activeDays * activityJitter)));
+  const questGold = DAILY_QUEST_DEFS.reduce((sum, quest) => sum + (quest.reward?.gold || 0), 0);
+  const passiveGold = resourceProductionPerHour({ gold_mine: { level: 1 } }, 'gold') * 24 * Math.min(1, 0.55 + cfg.activeHours * 0.18);
+  const passGold = sumReward(cfg.pass, 'gold') / SEASON_DAYS;
+  const dailyGold = (
+    questGold * cfg.questCompletion
+    + AVG_PVE_GOLD * cfg.pveWins
+    + passiveGold
+    + passGold
+  ) * activityJitter;
+  const totalGold = 12000 + dailyGold * days;
+  const heroBudget = totalGold * cfg.heroGoldShare;
+  const hero = levelFromBudget(heroBudget);
+
+  const dailySeasonPoints = cfg.pvpMatches * (cfg.winRate * 28 + (1 - cfg.winRate) * 2) * skillJitter;
+  const pvpPoints = Math.round(dailySeasonPoints * days);
+  const epicProgressPerDay = cfg.pveWins * 0.11 + cfg.activeHours * 0.04;
+  const legendaryProgressPerDay = cfg.pveWins * 0.012 + cfg.activeHours * 0.008;
+  const epicCraftDay = epicProgressPerDay > 0 ? Math.ceil(9 / (epicProgressPerDay * activityJitter)) : null;
+  const legendaryCraftDay = legendaryProgressPerDay > 0
+    ? Math.max(13, Math.ceil(1.78 / (legendaryProgressPerDay * activityJitter)))
+    : null;
+  const buildings = simulateBuildingProgress(cfg, days, activityJitter);
+
+  return {
+    id: `${cohortId}_${index + 1}`,
+    cohort: cohortId,
+    daysActive: days,
+    totalGold: Math.round(totalGold),
+    heroGoldSpent: hero.spent,
+    leadHeroLevel: hero.level,
+    pvpPoints,
+    pvpTier: tierForPoints(pvpPoints),
+    epicCraftDay: epicCraftDay <= days ? epicCraftDay : null,
+    legendaryCraftDay: legendaryCraftDay <= days ? legendaryCraftDay : null,
+    buildingUpgrades: buildings.upgrades,
+    buildingUpgradesPct: buildings.upgrades / TOTAL_BUILDING_UPGRADES * 100,
+    fullUpgradeDay: buildings.fullUpgradeDay,
+  };
+}
+
+function median(values) {
+  const sorted = values.filter((value) => value != null).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function summarizeCohort(players, cohortId) {
+  const rows = players.filter((player) => player.cohort === cohortId);
+  return {
+    label: COHORTS[cohortId].label,
+    players: rows.length,
+    medianLeadHeroLevel: median(rows.map((row) => row.leadHeroLevel)),
+    medianPvpPoints: median(rows.map((row) => row.pvpPoints)),
+    medianEpicCraftDay: median(rows.map((row) => row.epicCraftDay)),
+    medianLegendaryCraftDay: median(rows.map((row) => row.legendaryCraftDay)),
+    medianBuildingUpgradesPct: median(rows.map((row) => row.buildingUpgradesPct)),
+    medianFullUpgradeDay: median(rows.map((row) => row.fullUpgradeDay)),
+    legendPlayers: rows.filter((row) => row.pvpTier === 'legend').length,
+  };
+}
+
+function simulateSeasonEconomy({ seed = 113 } = {}) {
+  const rng = seededRandom(seed);
+  const players = [];
+  for (const [cohortId, cfg] of Object.entries(COHORTS)) {
+    for (let i = 0; i < cfg.count; i += 1) players.push(simulatePlayer(cohortId, i, rng));
+  }
+  const cohorts = Object.fromEntries(Object.keys(COHORTS).map((id) => [id, summarizeCohort(players, id)]));
+  const legendSharePct = players.filter((row) => row.pvpTier === 'legend').length / players.length * 100;
+  const diamondRefund = sumReward('diamond', 'crystals');
+  const diamondRefundRatio = diamondRefund / DIAMOND_PASS_PRICE;
+  // Эталон 1.4.2 (расчёт на реальных функциях): newcomer ~15%, regular ~64%,
+  // active ~94% улучшений за сезон; 100% (190/190) не достигает никто.
+  const maxBuildingPct = Math.max(...Object.values(cohorts).map((cohort) => cohort.medianBuildingUpgradesPct));
+  const gates = [
+    { id: 'regular_level', label: 'Обычный F2P: герой 18–24', value: cohorts.regular.medianLeadHeroLevel, pass: cohorts.regular.medianLeadHeroLevel >= 18 && cohorts.regular.medianLeadHeroLevel <= 24 },
+    { id: 'active_level', label: 'Активный F2P: герой 25–30', value: cohorts.active.medianLeadHeroLevel, pass: cohorts.active.medianLeadHeroLevel >= 25 && cohorts.active.medianLeadHeroLevel <= 30 },
+    { id: 'legend_share', label: 'Легенда: 3–7% популяции', value: Number(legendSharePct.toFixed(1)), pass: legendSharePct >= 3 && legendSharePct <= 7 },
+    { id: 'active_epic', label: 'Первый эпик активного F2P: день 7–12', value: cohorts.active.medianEpicCraftDay, pass: cohorts.active.medianEpicCraftDay >= 7 && cohorts.active.medianEpicCraftDay <= 12 },
+    { id: 'first_legendary', label: 'Первый легендарный предмет активного F2P: день 13–14', value: cohorts.active.medianLegendaryCraftDay, pass: cohorts.active.medianLegendaryCraftDay >= 13 && cohorts.active.medianLegendaryCraftDay <= 14 },
+    { id: 'diamond_refund', label: 'Возврат Diamond Pass ≤25%', value: Number((diamondRefundRatio * 100).toFixed(1)), pass: diamondRefundRatio <= 0.25 },
+    { id: 'buildings_no_full', label: 'Здания: 100% улучшений недостижимо ни для одной когорты', value: Number(maxBuildingPct.toFixed(1)), pass: maxBuildingPct < 100 },
+    { id: 'buildings_newcomer_min', label: 'Здания: новичок ≥10% улучшений за сезон', value: Number(cohorts.newcomer.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.newcomer.medianBuildingUpgradesPct >= 10 },
+    { id: 'buildings_regular_max', label: 'Здания: обычный F2P ≤85% улучшений за сезон', value: Number(cohorts.regular.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.regular.medianBuildingUpgradesPct <= 85 },
+  ];
+  return {
+    seasonDays: SEASON_DAYS,
+    population: players.length,
+    seed,
+    assumptions: { avgPveGold: AVG_PVE_GOLD, cohorts: COHORTS },
+    cohorts,
+    legendSharePct: Number(legendSharePct.toFixed(1)),
+    diamondPass: { price: DIAMOND_PASS_PRICE, crystalRefund: diamondRefund, refundPct: Number((diamondRefundRatio * 100).toFixed(1)) },
+    gates,
+    passed: gates.every((gate) => gate.pass),
+    players,
+  };
+}
+
+module.exports = { COHORTS, SEASON_DAYS, TOTAL_BUILDING_UPGRADES, simulateSeasonEconomy };
