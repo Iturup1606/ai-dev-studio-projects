@@ -17,12 +17,12 @@ const RETRY_ROUTES = [
   '/api/territory/expand',
 ];
 
-test('контракт: research/territory траты обёрнуты в withConflictRetry', () => {
+test('контракт: research/territory траты обёрнуты в withConflictRetry / withIdempotentResult', () => {
   for (const route of RETRY_ROUTES) {
     const re = new RegExp(
-      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withConflictRetry\\(`,
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await (?:withConflictRetry|withIdempotentResult)\\(`,
     );
-    assert.ok(re.test(src), `${route} должен быть обёрнут в withConflictRetry`);
+    assert.ok(re.test(src), `${route} должен быть обёрнут в withConflictRetry/withIdempotentResult`);
   }
 });
 

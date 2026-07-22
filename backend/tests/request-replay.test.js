@@ -184,6 +184,12 @@ const IDEMPOTENT_ROUTES = [
   '/api/hero/skill/upgrade',
   '/api/amulets/upgrade',
   '/api/equipment/craft',
+  // Системная идемпотентность (шаг B): перманентная сила и премиум-валюта.
+  '/api/hero/star-up',
+  '/api/hero/stats/upgrade',
+  '/api/hero/expertise/allocate',
+  '/api/backpack/expand',
+  '/api/territory/expand',
 ];
 
 test('контракт: эндпоинты с выдачей обёрнуты в withIdempotentResult', () => {

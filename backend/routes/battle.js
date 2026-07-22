@@ -687,6 +687,10 @@ function registerBattleRoutes(app, deps) {
       enemies: enemyPreviewFromTeam(enemies),
     };
 
+    // Прогресс этажа и награды персистим сразу (persistMiddleware дождётся
+    // записи до ответа): иначе на serverless они висели в памяти инстанса
+    // до следующего «сохраняющего» запроса и терялись при cold start.
+    saveDataToDisk();
     res.json({
       result,
       reward,

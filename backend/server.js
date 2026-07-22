@@ -3229,7 +3229,7 @@ app.get('/api/hero/stats/config', (req, res) => {
 
 app.post('/api/hero/stats/upgrade', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid, heroId, stat } = req.body;
       const uid = heroUid || heroId;
       if (!user) return { status: 404, body: { ok: false, error: 'not found' } };
@@ -3290,9 +3290,8 @@ app.post('/api/hero/stats/upgrade', async (req, res) => {
       const newLevel = hero.statLevels[stat];
       questProgress(user, 'heroLevelUps');
       ac.runAntiAbuseChecks(user, 'hero_upgrade', req, { stat, level: newLevel });
-      await saveDataToDisk(user.id);
 
-      return {
+      const result = {
         status: 200,
         body: {
           ok: true,
@@ -3319,6 +3318,9 @@ app.post('/api/hero/stats/upgrade', async (req, res) => {
           user: publicState(user),
         },
       };
+      markResult(result);
+      await saveDataToDisk(user.id);
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -4540,7 +4542,11 @@ app.post('/api/guild/boss/attack', (req, res) => {
   alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
   recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
   ac.runAntiAbuseChecks(user, 'battle', req, { route: 'guild_boss', damage: actualDmg, defeated });
-  saveDataToDisk();
+  // Сохраняем не только атакующего, но и всех из damageLog — при убийстве
+  // босса им уже начислены rewardAll, а босс в guild blob умирает персистентно.
+  // При CAS-конфликте чужого профиля persistMiddleware ответит честным 503
+  // (без молчаливого «успеха»), конфликтный профиль перечитывается свежим.
+  saveDataToDisk(userId, ...Object.keys(boss.damageLog));
 
   res.json({
     result,
@@ -5191,7 +5197,7 @@ app.get('/api/territory/status/:userId', (req, res) => {
 
 app.post('/api/territory/expand', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { resType: rawResType, resource } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       const resType = normalizeResourceKey(rawResType || resource);
@@ -5211,8 +5217,10 @@ app.post('/api/territory/expand', async (req, res) => {
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
 
       user.territorySlots[resType] = slots + 1;
+      const result = { status: 200, body: { user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -5676,7 +5684,7 @@ app.get('/api/hero/expertise/config', (_req, res) => {
 
 app.post('/api/hero/expertise/allocate', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid, stat } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       if (!EXPERTISE_STATS.includes(stat)) return { status: 400, body: { error: 'unknown stat' } };
@@ -5723,8 +5731,10 @@ app.post('/api/hero/expertise/allocate', async (req, res) => {
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       hero.expertise[stat] = current + 1;
       questProgress(user, 'heroLevelUps');
+      const result = { status: 200, body: { cost, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk();
-      return { status: 200, body: { cost, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -5769,7 +5779,7 @@ app.post('/api/hero/expertise/reset', async (req, res) => {
 // ============================================================
 app.post('/api/hero/star-up', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -5788,8 +5798,10 @@ app.post('/api/hero/star-up', async (req, res) => {
       if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев' } };
 
       hero.stars += 1;
+      const result = { status: 200, body: { user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -5817,7 +5829,7 @@ app.get('/api/backpack/status/:userId', (req, res) => {
 
 app.post('/api/backpack/expand', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
       const cost = backpackExpandCost(user.backpackSlots || 40);
       if (cost == null) {
@@ -5831,8 +5843,10 @@ app.post('/api/backpack/expand', async (req, res) => {
         return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
       }
       user.backpackSlots = (user.backpackSlots || 40) + 10;
+      const result = { status: 200, body: { cost, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { cost, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
