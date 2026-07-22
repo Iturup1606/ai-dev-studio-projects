@@ -264,7 +264,8 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
   const [subTab, setSubTab]         = useState('gear');
   const slots = ['all', ...EQUIP_SLOTS];
 
-  const discount = Math.min(0.6, (kuznitsaLevel || 1) * 0.04);
+  // Зеркало backend kuznitsaDiscount: скидка начинается со 2 уровня кузницы.
+  const discount = Math.min(0.6, ((kuznitsaLevel || 1) - 1) * 0.04);
   const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
   const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
 

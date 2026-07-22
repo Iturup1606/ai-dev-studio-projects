@@ -242,7 +242,12 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     ac.applyResourceChange(user, resourceGive, {
       actionType: 'real_shop_fulfill',
       requestId,
-      meta: { orderId: order.orderId, productId: order.productId },
+      // Покупные алмазы помечаем paidCrystals: леджер проведёт их через
+      // grantPurchasedCrystals и нарастит purchasedCrystalsBalance — на него
+      // опираются превью сезонного ролловера и админ-аномалия
+      // paid_crystals_exceed_total. Без флага паки алмазов выглядели
+      // заработанными и ломали обе проверки.
+      meta: { orderId: order.orderId, productId: order.productId, paidCrystals: (resourceGive.crystals || 0) > 0 },
     });
     Object.assign(granted, resourceGive);
   }

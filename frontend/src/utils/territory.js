@@ -48,10 +48,15 @@ export function territoryExpandCostDisplay(currentSlots) {
   return Math.round(TERRITORY_EXPAND_BASE_UI * Math.pow(TERRITORY_EXPAND_GROWTH_UI, currentSlots - 2) / 1000) * 1000;
 }
 
+// Множители HP стража по уровню шахты — зеркало TERRITORY_GUARD_TIERS
+// в backend/territory.js (ур.1 medium ×1.0, ур.2 strong ×2.6).
+const TERRITORY_GUARD_HP_MULT_UI = [1.0, 2.6];
+
 export function territoryGuardHp(type, slotIndex, lordLevel = 1) {
-  const guardTier = slotIndex + 1;
+  const tier = Math.min(1, Math.max(0, Number(slotIndex) || 0));
   const lordScale = 1 + (lordLevel || 1) * 0.02;
-  return Math.round((type.guardBaseHp + guardTier * 500) * lordScale);
+  // Сервер: guardBaseHp × hpMult × lordScale (у главного стража без штрафа 0.8).
+  return Math.round(type.guardBaseHp * TERRITORY_GUARD_HP_MULT_UI[tier] * lordScale);
 }
 
 export function territoryPendingAmount(slot, rate, bonusMult = 1) {
@@ -68,10 +73,12 @@ export function territoryFillPct(slot) {
 
 export function territoryBonusMultClient(user) {
   if (!user) return 1;
-  const buildings = user.buildings || {};
   const resources = user.resources || {};
-  const woodCap = 8000 + (buildings.kuznitsa?.level || 1) * 15000;
-  const stoneCap = 6000 + (buildings.sokrovischnitsa?.level || 1) * 12000;
+  // Капы — зеркало backend woodCapFor/stoneCapFor (server.js): растут от уровня
+  // ЗАМКА, 230k/180k на 1 уровне с ростом ×2.2 (ECON_SCALE=10 уже учтён в базах).
+  const castleLvl = Math.max(1, user.castleLevel || 1);
+  const woodCap = Math.round(23000 * ECON_SCALE_UI * Math.pow(2.2, castleLvl - 1) / 1000) * 1000;
+  const stoneCap = Math.round(18000 * ECON_SCALE_UI * Math.pow(2.2, castleLvl - 1) / 1000) * 1000;
   const woodPct = woodCap > 0 ? (resources.wood || 0) / woodCap : 1;
   const stonePct = stoneCap > 0 ? (resources.stone || 0) / stoneCap : 1;
   const collectMult = (woodPct + stonePct) / 2 < 0.5 ? 1.1 : 1;

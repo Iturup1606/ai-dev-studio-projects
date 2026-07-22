@@ -84,6 +84,27 @@ describe('real shop fulfillment — reward delivery', () => {
     assert.equal(purchaseDestination(product.reward).area, 'balance');
   });
 
+  it('3b. diamonds purchase marks crystals as paid (purchasedCrystalsBalance grows)', () => {
+    // Продакшн-леджер: meta.paidCrystals направляет купленные алмазы через
+    // grantPurchasedCrystals (resources.js) — растёт purchasedCrystalsBalance,
+    // на который опираются превью ролловера и аномалия paid_crystals_exceed_total.
+    const { applyResourceChange } = require('../anti-cheat/resource-ledger');
+    const ac = { ...makeAc(), applyResourceChange };
+
+    const user = { id: 'u_paid' };
+    const product = getRealShopProduct('diamonds_1000');
+    const r = fulfillRealShopOrder(user, makeOrder('diamonds_1000'), product, ac, 'req', {});
+    assert.equal(r.ok, true);
+    assert.equal(user.resources.crystals, 1000, 'алмазы начислены на баланс ровно один раз');
+    assert.equal(user.purchasedCrystalsBalance, 1000, 'покупные алмазы помечены paid');
+
+    // Товары без алмазов флаг не ставят — баланс покупных не растёт.
+    const cardsUser = { id: 'u_cards' };
+    const r2 = fulfillRealShopOrder(cardsUser, makeOrder('starter_summon_10'), getRealShopProduct('starter_summon_10'), ac, 'req', {});
+    assert.equal(r2.ok, true);
+    assert.ok(!cardsUser.purchasedCrystalsBalance, 'карты призыва — не покупные алмазы');
+  });
+
   it('4. battle pass purchase activates premium (Battle Pass)', () => {
     const user = {};
     const product = getRealShopProduct('battle_pass_premium');

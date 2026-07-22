@@ -67,4 +67,18 @@ describe('economy curve — shape stays sane', () => {
       assert.equal(economy.upgradeCost('sokrovischnitsa', L), expected, `sokrovischnitsa L${L} cost`);
     }
   });
+
+  it('laboratoriya: кривая 250 × 1.22^L, кумулятив 1→19 = 59 250💎', () => {
+    // 1.4.4: рост удешевлён 1.35 → 1.22 (решение владельца). При 1.35 кумулятив
+    // 1→19 был 287 800💎 — много лет F2P за одно здание. Новая кривая оставляет
+    // лабораторию дорогой, но достижимой (порядок исторического документа ~75k💎).
+    const round50 = (x) => Math.round(x / 50) * 50;
+    let cumulative = 0;
+    for (let L = 1; L <= 19; L++) {
+      const expected = round50(250 * Math.pow(1.22, L));
+      assert.equal(economy.upgradeCost('laboratoriya', L), expected, `laboratoriya L${L} cost`);
+      cumulative += expected;
+    }
+    assert.equal(cumulative, 59250, 'кумулятив 1→19 зафиксирован');
+  });
 });

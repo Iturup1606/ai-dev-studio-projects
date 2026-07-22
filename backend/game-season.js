@@ -79,6 +79,8 @@ function buildSeasonResetPreview(user, now = Date.now()) {
     },
     // Незавершённая стройка сгорает без возврата ресурсов — предупреждаем заранее.
     activeConstruction: !!(user?.constructionQueue || user?.constructionQueue2),
+    // Активное исследование тоже сгорает (институт откатывается к 1 уровню).
+    activeResearch: !!user?.researchQueue,
     generatedAt: now,
   };
 }
@@ -236,6 +238,11 @@ function rolloverUserSeason(user, now = Date.now()) {
   user.castleLevel = 1;
   user.constructionQueue = null;
   user.constructionQueue2 = null;
+  // Активная очередь исследований тоже сгорает: институт (akademiya) откатывается
+  // к 1 уровню вместе с городом, переносить незавершённое исследование в новый
+  // сезон бессмысленно. Завершённые тиры (user.research) НЕ сбрасываются —
+  // чистится только сама очередь.
+  user.researchQueue = null;
   // Алмазы НЕ сгорают: заработанные и купленные переходят в новый сезон
   // целиком (решение владельца). Сбрасываем только мягкие ресурсы.
   user.resources = {
@@ -262,7 +269,10 @@ function rolloverUserSeason(user, now = Date.now()) {
   user.seasonPoints = 0;
   user.seasonPvpWins = 0;
   user.seasonPvpLosses = 0;
-  user.claimedRankTiers = [];
+  // claimedRankTiers НЕ обнуляем: награды за ранг мощи — ОДНОРАЗОВЫЕ (решение
+  // владельца). Анти-чит ключ `rank:tN` несезонный (живёт 90 дней), поэтому
+  // обнуление списка давало баг: UI показывал сундуки доступными, клейм падал
+  // с ALREADY_CLAIMED, а через 90 дней 465💎 забирались повторно.
   user.seasonFinale = null;
   user.seasonId = season.seasonId;
 

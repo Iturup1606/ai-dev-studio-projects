@@ -1417,11 +1417,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const sawmillLvl = buildings?.sawmill?.level || 1;
   const quarryLvl = buildings?.quarry?.level || 1;
   const ironMineLvl = buildings?.iron_mine?.level || 1;
-  const productionRate = (base, level) => Math.round(base * Math.pow(1.35, level - 1));
+  // Зеркало backend RESOURCE_BUILDING_GROWTH (economy.js): +45% добычи за уровень.
+  const productionRate = (base, level) => Math.round(base * Math.pow(1.45, level - 1));
 
   const castleBonuses = [
     { icon:'⚔️', key:'kazarma', lvl:kazarmaLvl, params:{ dmg:kazarmaLvl*3, hp:kazarmaLvl*5 } },
-    { icon:'⚒️', key:'kuznitsa', lvl:kuznitsaLvl, params:{ pct:Math.min(kuznitsaLvl*4,60) } },
+    { icon:'⚒️', key:'kuznitsa', lvl:kuznitsaLvl, params:{ pct:Math.min(Math.max(0, kuznitsaLvl-1)*4,60) } },
     { icon:'📜', key:'akademiya', lvl:akademiyaLvl, params:{ xp:akademiyaLvl*6 } },
     { icon:'🧪', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
     { icon:'🏟️', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },

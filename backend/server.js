@@ -1358,6 +1358,7 @@ function calcIncome(buildings, user = null) {
     wood:     production.wood * bonus,
     stone:    production.stone * bonus,
     iron:     production.iron * bonus * (1 + metallurgyBonus),
+    // Пассивной добычи алмазов нет — ключ оставлен нулём для формы объекта дохода.
     crystals: 0,
   };
 }
@@ -1447,7 +1448,6 @@ function applyPassiveIncome(user) {
   if (user.guildId && guildsRef?.[user.guildId]) {
     alliance.tickFortIncome(alliance.ensureAllianceGuild(guildsRef[user.guildId]));
   }
-  user.resources.crystals+= income.crystals* sec;
   user.lastUpdate = now;
   user.updatedAt = now;
 }
@@ -1661,7 +1661,7 @@ function ensureUser(userId, profile = {}, refBy = null) {
     lastLoginDay: null,      // строка 'YYYY-MM-DD'
     dailyClaimedToday: false,
     lastSpinAt: 0,
-    claimedRankTiers: [],    // список уже полученных сундуков за ранг мощи
+    claimedRankTiers: [],    // сундуки за ранг мощи — ОДНОРАЗОВЫЕ, ролловер сезона список не чистит
     // ── уровень замка (шлюз для остального) ──
     castleLevel: 1,
     // ── исследовательский институт: { nodeId: tier } ──
@@ -2910,7 +2910,18 @@ app.post('/api/summon', async (req, res) => {
         pulls.push(addHeroToUser(user, template));
         if (template.tier === 5 && user.guildId && guilds[user.guildId]) {
           const ag = alliance.ensureAllianceGuild(guilds[user.guildId]);
-          alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800 * ECON_SCALE, wood: 300 * ECON_SCALE, stone: 300 * ECON_SCALE, crystals: 5 });
+          // Guild blob пишется вне CAS игрока: при STORAGE_CONFLICT op
+          // выполняется повторно, и без дедупа сундук задвоится. Ключ —
+          // requestId запроса + номер пулла: ретрай того же HTTP-запроса
+          // повторно сундук не создаст. Best-effort (ключи живут в памяти
+          // инстанса и в guild blob): холодный старт между попытками теоретически
+          // может дать дубль — приемлемый остаточный риск без переархитектуры.
+          const chestKey = `legendary_summon:${requestId || 'noreq'}:${i}`;
+          ag.chestSpawnKeys = (ag.chestSpawnKeys || []).slice(-50);
+          if (!ag.chestSpawnKeys.includes(chestKey)) {
+            ag.chestSpawnKeys.push(chestKey);
+            alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800 * ECON_SCALE, wood: 300 * ECON_SCALE, stone: 300 * ECON_SCALE, crystals: 5 });
+          }
         }
       }
 
@@ -4936,58 +4947,73 @@ app.get('/api/research/list/:userId', (req, res) => {
   res.json({ nodes, unlocked, unlockCastleLevel: RESEARCH_UNLOCK_CASTLE_LVL, categories: RESEARCH_CATEGORIES });
 });
 
-app.post('/api/research/upgrade', (req, res) => {
-  const { userId, nodeId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  if ((user.castleLevel || 1) < RESEARCH_UNLOCK_CASTLE_LVL) {
-    return res.status(400).json(castleGateError(RESEARCH_UNLOCK_CASTLE_LVL));
+app.post('/api/research/upgrade', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { nodeId } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      if ((user.castleLevel || 1) < RESEARCH_UNLOCK_CASTLE_LVL) {
+        return { status: 400, body: castleGateError(RESEARCH_UNLOCK_CASTLE_LVL) };
+      }
+      applyPassiveIncome(user);
+      autoClaimResearch(user);
+      if (user.researchQueue) return { status: 400, body: { error: 'Исследование уже идёт', queue: user.researchQueue } };
+
+      const node = RESEARCH_NODES.find(n => n.id === nodeId);
+      if (!node) return { status: 400, body: { error: 'unknown node' } };
+
+      const tier = (user.research && user.research[nodeId]) || 0;
+      if (tier >= node.maxTier) return { status: 400, body: { error: 'max tier' } };
+
+      const cost = researchCost(node, tier);
+      const resKey = node.costRes;
+      const have = getResourceAmount(user, resKey);
+      if (have < cost) return { status: 400, body: { error: notEnoughRes(resKey, cost, have), missingResource: resKey } };
+
+      user.resources[node.costRes] -= cost;
+      const duration = researchUpgradeDuration(tier);
+      user.researchQueue = { nodeId, targetTier: tier+1, finishAt: Date.now() + duration*1000 };
+      if (user.guildId && guilds[user.guildId]) {
+        // pushHelpRequest идемпотентен по (userId, kind): повтор при retry
+        // заменяет заявку, а не плодит дубли в guild blob.
+        alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'research', nodeId);
+      }
+
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-  applyPassiveIncome(user);
-  autoClaimResearch(user);
-  if (user.researchQueue) return res.status(400).json({ error: 'Исследование уже идёт', queue: user.researchQueue });
-
-  const node = RESEARCH_NODES.find(n => n.id === nodeId);
-  if (!node) return res.status(400).json({ error: 'unknown node' });
-
-  const tier = (user.research && user.research[nodeId]) || 0;
-  if (tier >= node.maxTier) return res.status(400).json({ error: 'max tier' });
-
-  const cost = researchCost(node, tier);
-  const resKey = node.costRes;
-  const have = getResourceAmount(user, resKey);
-  if (have < cost) return res.status(400).json({ error: notEnoughRes(resKey, cost, have), missingResource: resKey });
-
-  user.resources[node.costRes] -= cost;
-  const duration = researchUpgradeDuration(tier);
-  user.researchQueue = { nodeId, targetTier: tier+1, finishAt: Date.now() + duration*1000 };
-  if (user.guildId && guilds[user.guildId]) {
-    alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'research', nodeId);
-  }
-
-  res.json({ user: publicState(user) });
 });
 
-app.post('/api/research/claim', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const q = user.researchQueue;
-  if (!q || Date.now() < q.finishAt) return res.status(400).json({ error: 'not ready' });
+app.post('/api/research/claim', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      const q = user.researchQueue;
+      if (!q || Date.now() < q.finishAt) return { status: 400, body: { error: 'not ready' } };
 
-  const claimId = `research_${q.nodeId}_${q.targetTier}_${q.finishAt}`;
-  const dup = ac.assertNotClaimed(user, 'research', claimId);
-  if (!dup.ok) return res.status(409).json(dup);
+      const claimId = `research_${q.nodeId}_${q.targetTier}_${q.finishAt}`;
+      const dup = ac.assertNotClaimed(user, 'research', claimId);
+      if (!dup.ok) return { status: 409, body: dup };
 
-  const claimed = autoClaimResearch(user);
-  if (!claimed) return res.status(400).json({ error: 'not ready' });
+      const claimed = autoClaimResearch(user);
+      if (!claimed) return { status: 400, body: { error: 'not ready' } };
 
-  ac.recordClaim(user, 'research', claimId, {
-    requestId: req.securityContext?.requestId,
-    nodeId: claimed.nodeId,
-    targetTier: claimed.targetTier,
-  });
-  res.json({ claimed, user: publicState(user) });
+      ac.recordClaim(user, 'research', claimId, {
+        requestId: req.securityContext?.requestId,
+        nodeId: claimed.nodeId,
+        targetTier: claimed.targetTier,
+      });
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { claimed, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 // ============================================================
@@ -5014,28 +5040,35 @@ app.get('/api/territory/status/:userId', (req, res) => {
   });
 });
 
-app.post('/api/territory/expand', (req, res) => {
-  const { userId, resType: rawResType, resource } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const resType = normalizeResourceKey(rawResType || resource);
-  if (!resType || !TERRITORY_TYPES[resType]) {
-    return res.status(400).json({ error: unknownResourceTypeError(rawResType || resource) });
+app.post('/api/territory/expand', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { resType: rawResType, resource } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      const resType = normalizeResourceKey(rawResType || resource);
+      if (!resType || !TERRITORY_TYPES[resType]) {
+        return { status: 400, body: { error: unknownResourceTypeError(rawResType || resource) } };
+      }
+
+      const slots = user.territorySlots[resType] || 2;
+      if (slots >= TERRITORY_MAX_SLOTS) return { status: 400, body: { error: 'max slots' } };
+
+      const cost = territoryExpandCost(slots);
+      const charge = ac.chargeResources(user, { gold: cost }, {
+        actionType: 'territory_expand',
+        requestId: req.securityContext?.requestId,
+        meta: { resType },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
+
+      user.territorySlots[resType] = slots + 1;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-
-  const slots = user.territorySlots[resType] || 2;
-  if (slots >= TERRITORY_MAX_SLOTS) return res.status(400).json({ error: 'max slots' });
-
-  const cost = territoryExpandCost(slots);
-  const charge = ac.chargeResources(user, { gold: cost }, {
-    actionType: 'territory_expand',
-    requestId: req.securityContext?.requestId,
-    meta: { resType },
-  });
-  if (!charge.ok) return res.status(400).json({ error: charge.error });
-
-  user.territorySlots[resType] = slots + 1;
-  res.json({ user: publicState(user) });
 });
 
 // Превью атаки на участок — создаёт battle session (как waves/pve)

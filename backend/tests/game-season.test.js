@@ -227,6 +227,38 @@ describe('сезонный ролловер: город обнуляется, к
   assert.equal(user.arenaRating, 1300);
 });
 
+  it('сезонный ролловер НЕ обнуляет claimedRankTiers — награды за ранг одноразовые', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    claimedRankTiers: ['t1', 't2', 't3'],
+  };
+  rolloverUserSeason(user, Date.now());
+
+  // Решение владельца: сундуки за ранг мощи — одноразовые. Анти-чит ключ
+  // `rank:tN` несезонный (90 дней): обнуление списка показывало сундуки
+  // доступными в UI, а через 90 дней позволяло забрать 465💎 повторно.
+  assert.deepEqual(user.claimedRankTiers, ['t1', 't2', 't3'], 'список клеймов переживает ролловер');
+});
+
+  it('сезонный ролловер чистит researchQueue, но сохраняет завершённые тиры', () => {
+  const { rolloverUserSeason, buildSeasonResetPreview } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    research: { production: 3, metallurgy: 1 },
+    researchQueue: { nodeId: 'production', targetTier: 4, finishAt: Date.now() + 3600e3 },
+  };
+  const preview = buildSeasonResetPreview(user, Date.now());
+  assert.equal(preview.activeResearch, true, 'превью предупреждает о сгоревшем исследовании');
+
+  rolloverUserSeason(user, Date.now());
+
+  // Институт откатывается к 1 уровню вместе с городом — незавершённое
+  // исследование сгорает, как и стройка. Завершённые тиры НЕ сбрасываются.
+  assert.equal(user.researchQueue, null, 'активная очередь исследований сгорает');
+  assert.deepEqual(user.research, { production: 3, metallurgy: 1 }, 'завершённые тиры остаются');
+});
+
   it('ensureUserGameSeason при новом сезоне делает ролловер, а не полный вайп', () => {
   const { ensureUserGameSeason, currentGameSeason } = require('../game-season');
   const now = Date.now();

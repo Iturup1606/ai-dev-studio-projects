@@ -69,6 +69,7 @@ export default function GameTabContent(props) {
           resources={displayResources}
           summonPity={user.summonPity || 0}
           heroes={user.heroes}
+          goldSummonLeft={user.goldSummonLeft}
         />
       );
     } else if (castleSubView === 'forge') {

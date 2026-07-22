@@ -1071,20 +1071,23 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
   );
 }
 
-export function AltarGoldSummonButton({ count, resources, onSummon, busy }) {
+export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSummonLeft }) {
   const { t } = useI18n();
   const cost = count === 10 ? GOLD_SUMMON_COST.multi : GOLD_SUMMON_COST.single;
   const gold = resources?.gold || 0;
   const canAfford = gold >= cost;
+  // Дневной лимит золотого алтаря (backend GOLD_SUMMON_DAILY_LIMIT = 30):
+  // ×10 недоступен, если призывов осталось меньше 10.
+  const limitReached = goldSummonLeft != null && goldSummonLeft < count;
   const label = count === 10 ? t('castle.altar.summonX10') : t('castle.altar.summon');
-  const disabled = busy || !canAfford;
-  const hint = disabled ? altarGoldSummonDisabledReason({ busy, canAfford, count, t }) : null;
+  const disabled = busy || !canAfford || limitReached;
+  const hint = disabled && !limitReached ? altarGoldSummonDisabledReason({ busy, canAfford, count, t }) : null;
 
   return (
     <div className="altar-summon-btn-wrap">
       <GameButton
         type="button"
-        className={`altar-summon-btn altar-summon-btn--gold ${count === 10 ? 'altar-summon-btn--multi' : ''} ${!canAfford ? 'altar-summon-btn--disabled' : ''}`}
+        className={`altar-summon-btn altar-summon-btn--gold ${count === 10 ? 'altar-summon-btn--multi' : ''} ${!canAfford || limitReached ? 'altar-summon-btn--disabled' : ''}`}
         disabled={disabled}
         loading={busy}
         debounceMs={600}
@@ -1103,7 +1106,7 @@ export function AltarGoldSummonButton({ count, resources, onSummon, busy }) {
 
 const ALTAR_BANNERS = ['crystal', 'gold'];
 
-export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [] }) {
+export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft }) {
   const { t } = useI18n();
   const [altarTab, setAltarTab] = useState('summon');
   const [summonBanner, setSummonBanner] = useState('crystal');
@@ -1266,13 +1269,16 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                     {t('castle.altar.goldMaxA')} <b>{t('castle.altar.goldMaxRarity')}</b>
                   </p>
                   <p className="altar-guarantee__sub">{t('castle.altar.goldEpicChance')}</p>
+                  {goldSummonLeft != null && (
+                    <p className="altar-guarantee__sub">{t('castle.altar.goldLeftToday', { n: goldSummonLeft })}</p>
+                  )}
                 </div>
 
                 <SummonOddsTable variant="gold" />
 
                 <div className="altar-summon-row">
-                  <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} />
-                  <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} />
+                  <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} />
+                  <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} />
                 </div>
               </>
             )}

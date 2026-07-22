@@ -45,7 +45,7 @@ function roundNice(value, step = 500) {
 }
 
 // ── Institute (research tiers) ───────────────────────────────
-// Tier N cost = 5000 × 3^N  →  5k, 15k, 45k, 135k, 405k
+// Tier N cost = 50 000 × 3^N  →  50k, 150k, 450k, 1.35M, 4.05M, 12.15M (6 тиров)
 const RESEARCH_BASE = 5000 * ECON_SCALE;
 const RESEARCH_GROWTH = 3;
 
@@ -67,9 +67,11 @@ function researchCost(_node, currentTier) {
 const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
 const BUILDING_UPGRADE_GROWTH = 2;
 const LAB_UPGRADE_BASE = 250;
-// Было 1.6: лаборатория качается за алмазы, 11-й уровень стоил 27 500 —
-// 275 дней дохода F2P за одно здание. 1.35 оставляет её дорогой, но реальной.
-const LAB_UPGRADE_GROWTH = 1.35;
+// Было 1.6 → 1.35 → 1.22. Лаборатория качается за алмазы: при 1.35 кумулятив
+// уровней 1→19 составлял 287 800💎 — много лет F2P за одно здание. Рост 1.22
+// даёт кумулятив 1→19 = 59 250💎 (порядок исторического балансного документа,
+// ~75k💎) — здание остаётся дорогим, но достижимым.
+const LAB_UPGRADE_GROWTH = 1.22;
 
 const BUILDINGS_META = {
   kazarma:         { resource: 'gold' },
@@ -90,6 +92,7 @@ const BUILDINGS_META = {
 
 function upgradeCost(building, level) {
   if (building === 'laboratoriya') {
+    // Level L cost = round50(250 × 1.22^L) — см. комментарий у LAB_UPGRADE_GROWTH.
     return roundNice(LAB_UPGRADE_BASE * Math.pow(LAB_UPGRADE_GROWTH, level), 50);
   }
   // Для зданий карты города эта ветка недостижима в игре (их цену считает

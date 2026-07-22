@@ -23,8 +23,11 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
   const itemSlots = Array.from({ length: backpackSlots }, (_, i) => allSlots[i] || null);
 
   // Точная формула бэкенда backpackExpandCost: roundNice(500 * 2^N, 50), N = (slots-40)/10.
+  // На потолке BACKPACK_MAX_SLOTS (100) бэкенд отдаёт expandCost: null — показываем «Максимум».
+  const BACKPACK_MAX_SLOTS_UI = 100;
+  const expandMaxed = backpackSlots >= BACKPACK_MAX_SLOTS_UI;
   const expandPurchases = Math.max(0, Math.round((backpackSlots - 40) / 10));
-  const expandCost = Math.round(500 * Math.pow(2, expandPurchases) / 50) * 50;
+  const expandCost = expandMaxed ? null : Math.round(500 * Math.pow(2, expandPurchases) / 50) * 50;
   const used = backpackUsed ?? allSlots.filter(Boolean).length;
 
   const displayCtx = { heroesCatalog: HEROES_CATALOG, heroLocal: HERO_LOCAL, equipmentCatalog, equipmentRolls, craftConfig };
@@ -101,10 +104,10 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
           <button
             type="button"
             className="btn-tiny backpack-tab__expand"
-            disabled={(resources.crystals || 0) < expandCost}
+            disabled={expandMaxed || (resources.crystals || 0) < expandCost}
             onClick={onExpand}
           >
-            {t('backpack.expand', { n: expandCost })}
+            {expandMaxed ? t('backpack.expandMax') : t('backpack.expand', { n: expandCost })}
           </button>
         </header>
 
