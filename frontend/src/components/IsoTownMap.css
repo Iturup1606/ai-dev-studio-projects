@@ -34,6 +34,11 @@
 
 .iso-town__canvas {
   position: relative;
+}
+/* GPU-слой — только на время активного драга. Постоянный will-change на
+   большом канвасе провоцирует глитчи тайлов композитинга в WKWebView
+   (iPhone): край слоя не отрисовывается и «оголяется» подложка. */
+.iso-town__canvas--drag {
   will-change: transform;
 }
 

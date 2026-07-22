@@ -174,13 +174,15 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
 
   const dragRef = useRef(null);
   const movedRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
 
-  // Размер канваса: покрываем вьюпорт с запасом ~18% для прокрутки
+  // Размер канваса: покрываем вьюпорт с запасом ~10% для прокрутки.
+  // Больший запас раздувает GPU-слой и провоцирует глитчи тайлов на iPhone.
   useEffect(() => {
     const measure = () => {
       const vp = viewportRef.current;
       if (!vp) return;
-      const scale = Math.max(vp.clientWidth / BG_W, vp.clientHeight / BG_H) * 1.18;
+      const scale = Math.max(vp.clientWidth / BG_W, vp.clientHeight / BG_H) * 1.10;
       setCanvasSize({ w: Math.round(BG_W * scale), h: Math.round(BG_H * scale) });
       setOffset((o) => clampOffset(o.x, o.y, vp, { w: Math.round(BG_W * scale), h: Math.round(BG_H * scale) }));
     };
@@ -223,6 +225,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
   const onPointerDown = (e) => {
     dragRef.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y };
     movedRef.current = false;
+    setDragging(true);
     // Захват указателя только для пустой области: если захватить pointer над
     // зданием, click ретarget'ится на вьюпорт и кнопка не получает onClick.
     if (!e.target.closest?.('.iso-town__bld, .iso-town__plot, .iso-town__popup, .iso-town__actions, .iso-town__info-backdrop')) {
@@ -239,6 +242,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
   };
   const onPointerUp = () => {
     dragRef.current = null;
+    setDragging(false);
     // сбрасываем moved на следующий тик — клик-тap успевает проверить флаг
     setTimeout(() => { movedRef.current = false; }, 0);
   };
@@ -319,12 +323,13 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
       data-testid="iso-town-map"
     >
       <div
-        className="iso-town__canvas"
+        className={`iso-town__canvas${dragging ? ' iso-town__canvas--drag' : ''}`}
         ref={canvasRef}
         style={{
-          width: canvasSize.w || '118%',
-          height: canvasSize.h || '118%',
-          transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+          width: canvasSize.w || '110%',
+          height: canvasSize.h || '110%',
+          // translate без 3d: не форсируем постоянный GPU-слой (глитчи тайлов на iPhone).
+          transform: `translate(${offset.x}px, ${offset.y}px)`,
         }}
       >
         <img className="iso-town__bg" src={SET.bg} alt="" draggable={false} />
@@ -361,8 +366,6 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
           </button>
         ))}
       </div>
-
-
 
       {selected && selBld && (
           <div
