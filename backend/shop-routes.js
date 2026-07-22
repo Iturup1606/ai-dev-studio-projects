@@ -505,7 +505,7 @@ async function rpcSimulateTransaction(rpcUrl, base64Tx) {
 }
 
 function registerRealShopRoutes(app, deps) {
-  const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress } = deps;
+  const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress, withIdempotentResult, respondPersistError } = deps;
 
   app.get('/api/real-shop/catalog', async (req, res) => {
     const cfg = getRealShopConfig();
@@ -1342,64 +1342,81 @@ function registerRealShopRoutes(app, deps) {
     res.json({ ok: true, orderId, userIdShort: shortUser(order.userId), granted: done.granted });
   });
 
-  app.post('/api/real-shop/buy-crystals', (req, res) => {
-    const { userId, productId } = req.body;
-    const user = users[userId];
-    if (!user) return res.status(404).json({ error: 'not found' });
+  app.post('/api/real-shop/buy-crystals', async (req, res) => {
+    try {
+      // Идемпотентность по шаблону /api/shop/buy-pack: повтор с тем же
+      // requestId возвращает сохранённый ответ БЕЗ повторного списания/выдачи
+      // (зона денег — replay-кэш пишется в том же сохранении, что и выдача).
+      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { userId, productId } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
 
-    const product = getRealShopProduct(productId);
-    if (!product) return res.status(400).json({ error: 'Товар не найден' });
+        const product = getRealShopProduct(productId);
+        if (!product) return { status: 400, body: { error: 'Товар не найден' } };
 
-    if (isCryptoProduct(product)) {
-      return res.status(400).json({ error: 'Этот товар покупается за USDC/SOL' });
-    }
+        if (isCryptoProduct(product)) {
+          return { status: 400, body: { error: 'Этот товар покупается за USDC/SOL' } };
+        }
 
-    const price = product.crystalPrice;
-    if (!price || price <= 0) {
-      return res.status(400).json({ error: 'Цена в алмазах не задана' });
-    }
+        const price = product.crystalPrice;
+        if (!price || price <= 0) {
+          return { status: 400, body: { error: 'Цена в алмазах не задана' } };
+        }
 
-    const eligible = canPurchaseProduct(user, product);
-    if (!eligible.ok) return res.status(400).json({ error: eligible.error });
+        const eligible = canPurchaseProduct(user, product);
+        if (!eligible.ok) return { status: 400, body: { error: eligible.error } };
 
-    const requestId = req.securityContext?.requestId;
-    const charge = ac.chargeResources(user, { crystals: price }, {
-      actionType: 'real_shop_crystals',
-      requestId,
-      meta: { productId },
-    });
-    if (!charge.ok) {
-      return res.status(400).json({ error: charge.error || 'Недостаточно алмазов' });
-    }
+        const requestId = req.securityContext?.requestId;
+        const charge = ac.chargeResources(user, { crystals: price }, {
+          actionType: 'real_shop_crystals',
+          requestId,
+          meta: { productId },
+        });
+        if (!charge.ok) {
+          return { status: 400, body: { error: charge.error || 'Недостаточно алмазов' } };
+        }
 
-    const pseudoOrder = {
-      orderId: `crystals_${Date.now().toString(36)}_${productId}`,
-      userId,
-      productId,
-      currency: 'CRYSTALS',
-      amount: price,
-    };
+        // orderId детерминирован по requestId: если replay-кэш вытеснен,
+        // fulfillRealShopOrder всё равно дедупит выдачу по fulfilledOrderIds.
+        const pseudoOrder = {
+          orderId: requestId
+            ? `crystals_${requestId}_${productId}`
+            : `crystals_${Date.now().toString(36)}_${productId}`,
+          userId,
+          productId,
+          currency: 'CRYSTALS',
+          amount: price,
+        };
 
-    const fulfill = fulfillRealShopOrder(user, pseudoOrder, product, ac, requestId, deps.rewardDeps || {});
-    if (!fulfill.ok) {
-      ac.applyResourceChange(user, { crystals: price }, {
-        actionType: 'real_shop_crystals_refund',
-        requestId,
-        meta: { productId },
+        const fulfill = fulfillRealShopOrder(user, pseudoOrder, product, ac, requestId, deps.rewardDeps || {});
+        if (!fulfill.ok) {
+          ac.applyResourceChange(user, { crystals: price }, {
+            actionType: 'real_shop_crystals_refund',
+            requestId,
+            meta: { productId },
+          });
+          return { status: 400, body: { error: fulfill.error } };
+        }
+
+        const result = {
+          status: 200,
+          body: {
+            ok: true,
+            productId,
+            paidCrystals: price,
+            granted: fulfill.granted,
+            user: publicState(user),
+            vip: getVipProgress(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(userId);
+        return result;
       });
-      return res.status(400).json({ error: fulfill.error });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
     }
-
-    saveDataToDisk(userId);
-
-    res.json({
-      ok: true,
-      productId,
-      paidCrystals: price,
-      granted: fulfill.granted,
-      user: publicState(user),
-      vip: getVipProgress(user),
-    });
   });
 }
 

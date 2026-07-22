@@ -1902,6 +1902,11 @@ registerRealShopRoutes(app, {
   publicState,
   antiCheat: ac,
   getVipProgress,
+  // Лениво: withIdempotentResult создаётся ниже по файлу (const), но вызывается
+  // только в момент запроса — к этому времени инициализация завершена.
+  withIdempotentResult: (...args) => withIdempotentResult(...args),
+  // function declaration — хойстится, доступна до места определения.
+  respondPersistError,
   rewardDeps: {
     addHeroToUser,
     normalizeEquipment,
