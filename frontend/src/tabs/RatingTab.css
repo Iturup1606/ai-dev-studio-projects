@@ -288,8 +288,8 @@
 .rt-prizes__title .rt-art-icon { width: 34px; height: 34px; }
 .rt-prizes__close {
   flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
+  width: 44px; /* тач-таргет ≥44px */
+  height: 44px;
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(0, 0, 0, 0.35);

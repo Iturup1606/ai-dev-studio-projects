@@ -1419,7 +1419,7 @@ export default {
   expertiseStat: { str: 'Сила', int: 'Интеллект', sta: 'Выносливость', agi: 'Ловкость', acc: 'Точность' },
   equipReveal: {
     close: 'Закрыть', sharpenSection: 'ЗАТОЧКА', sharpen: 'Заточка', propsSection: 'СВОЙСТВА',
-    equip: 'Надеть', sell: 'Продать', powerSuffix: 'Мощь',
+    equip: 'Надеть', unequip: 'Снять', sell: 'Продать', powerSuffix: 'Мощь',
   },
   info: { close: 'Закрыть справку', title: 'Справка', help: 'Справка: {title}', tip: 'Подсказка' },
   battleScene: {

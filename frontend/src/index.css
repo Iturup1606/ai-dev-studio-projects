@@ -780,6 +780,7 @@ html, body, #root {
   justify-content: flex-end;
   gap: 4px;
   min-width: 0;
+  min-height: 44px; /* тач-таргет ≥44px (Apple HIG) */
   max-width: 72px;
   padding: 2px 0 0;
   background: transparent !important;
@@ -1620,23 +1621,61 @@ html, body, #root {
   z-index: 1;
   filter: brightness(1.08);
 }
-.backpack-slot--equip {
-  background: transparent;
-  box-shadow: none;
+/* Снаряжение и крафт: рамка по редкости + тёмная подложка, чтобы предмет
+   не сливался с фоном рюкзака. Цвет и свечение берутся из --slot-rarity-color
+   (серый / фиолетовый / золотой / красный). */
+.backpack-slot--equip,
+.backpack-slot--crafted {
+  border: 2px solid var(--slot-rarity-color, rgba(196, 132, 58, 0.6));
+  background:
+    radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.06), transparent 68%),
+    linear-gradient(150deg, rgba(30, 20, 12, 0.96), rgba(11, 7, 4, 0.98));
+  box-shadow:
+    inset 0 0 12px var(--slot-rarity-glow, rgba(196, 132, 58, 0.22)),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 9px var(--slot-rarity-glow, transparent);
 }
-.backpack-slot--equip.backpack-slot--rarity-legendary::after,
-.backpack-slot--equip.backpack-slot--rarity-epic::after {
-  content: '';
-  position: absolute;
-  inset: 8%;
-  border-radius: 4px;
-  pointer-events: none;
-  box-shadow: 0 0 10px var(--slot-rarity-glow, transparent);
-  opacity: 0.55;
+.backpack-slot--equip:hover,
+.backpack-slot--crafted:hover,
+.backpack-slot--equip:focus-visible,
+.backpack-slot--crafted:focus-visible {
+  transform: scale(1.05);
+  z-index: 1;
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 0 15px var(--slot-rarity-glow, rgba(196, 132, 58, 0.28)),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 3px 11px rgba(0, 0, 0, 0.5),
+    0 0 16px var(--slot-rarity-glow, transparent);
 }
+/* Легендарка/эпик — заметнее пульсирующее свечение вокруг. */
+.backpack-slot--rarity-legendary,
+.backpack-slot--rarity-epic {
+  animation: bp-rarity-pulse 2.6s ease-in-out infinite;
+}
+@keyframes bp-rarity-pulse {
+  0%, 100% { box-shadow:
+    inset 0 0 12px var(--slot-rarity-glow, transparent),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 9px var(--slot-rarity-glow, transparent); }
+  50% { box-shadow:
+    inset 0 0 14px var(--slot-rarity-glow, transparent),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 18px var(--slot-rarity-glow, transparent); }
+}
+/* Сундуки и материалы: тёплая рамка (у боссовых — по редкости), тоже с подложкой. */
 .backpack-slot--chest,
 .backpack-slot--material {
-  background: transparent;
+  border: 2px solid var(--slot-rarity-color, rgba(168, 120, 62, 0.6));
+  background: linear-gradient(150deg, rgba(30, 20, 12, 0.94), rgba(11, 7, 4, 0.97));
+  box-shadow:
+    inset 0 0 10px rgba(120, 80, 40, 0.22),
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 2px 8px rgba(0, 0, 0, 0.42),
+    0 0 8px var(--slot-rarity-glow, transparent);
 }
 .backpack-slot__empty-mark {
   display: none;
@@ -1763,6 +1802,12 @@ html, body, #root {
   position: absolute;
   top: 8px;
   right: 8px;
+  min-width: 44px; /* тач-таргет ≥44px, фон прозрачный — визуал не меняется */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   background: none;
   border: none;
   color: var(--text-dim);
@@ -3669,6 +3714,7 @@ html, body, #root {
   margin-bottom: 6px;
 }
 .cdx-filter-btn {
+  position: relative;
   padding: 5px 10px;
   border-radius: 20px;
   border: 1px solid var(--border-gold);
@@ -3677,6 +3723,9 @@ html, body, #root {
   font-size: 11px;
   font-weight: 600;
 }
+/* Тач-таргет ≥44px по вертикали: зона тапа выше/ниже визуального чипа,
+   по горизонтали не расширяем, чтобы не перекрывать соседние фильтры */
+.cdx-filter-btn::after { content: ''; position: absolute; inset: -10px 0; }
 .cdx-filter-active {
   background: linear-gradient(180deg, var(--gold-bright), #b9892b);
   color: #2a1c08;
@@ -3846,6 +3895,8 @@ html, body, #root {
   font-size: 13px;
   z-index: 2;
 }
+/* Тач-таргет ≥44px: зона тапа шире визуального крестика */
+.codex-close::after { content: ''; position: absolute; inset: -7px; }
 
 /* имя + звёзды */
 .codex-dheader { text-align: center; margin-bottom: 10px; }
@@ -5067,6 +5118,8 @@ html, body, #root {
   font-size: 14px;
   cursor: pointer;
 }
+/* Тач-таргет ≥44px: зона тапа шире визуального крестика */
+.equip-reveal__close::after { content: ''; position: absolute; inset: -8px; }
 .equip-reveal__head {
   display: flex;
   align-items: flex-start;
@@ -5101,13 +5154,10 @@ html, body, #root {
   height: 120px;
   margin: 0 auto 12px;
   border-radius: 14px;
-  border: 2px solid rgba(90, 167, 224, 0.55);
+  /* Рамка превью — по редкости предмета, а не фиксированная синяя. */
+  border: 2px solid var(--eq-rarity-color, rgba(90, 167, 224, 0.55));
   background: linear-gradient(160deg, rgba(72, 48, 28, 0.2), rgba(20, 14, 8, 0.35));
-  box-shadow: 0 0 16px rgba(90, 167, 224, 0.25);
-}
-.equip-reveal__panel--legendary .equip-reveal__art {
-  border-color: rgba(192, 57, 43, 0.75);
-  box-shadow: 0 0 18px rgba(192, 57, 43, 0.35);
+  box-shadow: 0 0 16px var(--eq-rarity-glow, rgba(90, 167, 224, 0.25));
 }
 .equip-reveal__img {
   width: 86%;
@@ -5185,6 +5235,12 @@ html, body, #root {
 .equip-reveal__btn--equip {
   color: #0d1a0d;
   background: linear-gradient(180deg, #6fcf97 0%, #3d9e6a 100%);
+}
+/* Одетый предмет — кнопка «Снять» в приглушённо-янтарном, а не «зелёное действие». */
+.equip-reveal__btn--unequip {
+  color: #f4e2c0;
+  background: linear-gradient(180deg, #8a6a33 0%, #5c4620 100%);
+  border: 1px solid rgba(246, 205, 95, 0.35);
 }
 .equip-reveal__btn--sell {
   color: #ffd4d4;
@@ -5843,6 +5899,7 @@ html, body, #root {
   color: var(--text-main);
 }
 .territory-slot-panel__close {
+  position: relative;
   width: 28px;
   height: 28px;
   border: none;
@@ -5853,6 +5910,8 @@ html, body, #root {
   line-height: 1;
   cursor: pointer;
 }
+/* Тач-таргет ≥44px: зона тапа шире визуального крестика */
+.territory-slot-panel__close::after { content: ''; position: absolute; inset: -8px; }
 .territory-slot-panel__rate,
 .territory-slot-panel__guard,
 .territory-slot-panel__hp,
@@ -6487,7 +6546,7 @@ html, body, #root {
 /* Вкладки внутри замка */
 .castle-inner-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
 .cit-btn {
-  flex: 1; padding: 9px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
+  flex: 1; min-height: 44px; /* тач-таргет ≥44px */ padding: 9px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
   border: 1px solid var(--border-gold); background: var(--bg-panel); color: var(--text-dim);
 }
 .cit-active {
@@ -8358,6 +8417,12 @@ html, body, #root {
 }
 .help-modal-close {
   position: absolute; top: 10px; right: 12px;
+  min-width: 44px; /* тач-таргет ≥44px, фон прозрачный — визуал не меняется */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   background: none; border: none;
   color: var(--text-dim); font-size: 16px;
 }
@@ -9601,7 +9666,9 @@ html, body, #root {
 }
 .mm-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; flex: 0 0 auto; }
 .mm-title { font-family: 'Cinzel', serif; color: var(--gold-bright); margin: 0; font-size: 16px; }
-.mm-close { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-gold); background: #20170d; color: #d8c9af; font-size: 15px; }
+.mm-close { position: relative; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-gold); background: #20170d; color: #d8c9af; font-size: 15px; }
+/* Тач-таргет ≥44px: зона тапа шире визуального крестика */
+.mm-close::after { content: ''; position: absolute; inset: -6px; }
 .mm-tabs { display: flex; gap: 4px; background: #1a130b; border: 1px solid var(--border-gold); border-radius: 12px; padding: 5px; }
 .mm-tabs--bottom { flex: 0 0 auto; margin-top: 10px; }
 .mm-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border: 0; border-radius: 9px; background: transparent; color: #a99a82; }
@@ -9656,7 +9723,9 @@ html, body, #root {
 .mm-thread-row__last { font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .mm-thread-head { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-silver); }
 .mm-thread-name { font-size: 13px; font-weight: 700; color: var(--gold-bright); }
-.mm-back { padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border-gold); background: #20170d; color: #d8c9af; font-size: 11px; }
+.mm-back { position: relative; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border-gold); background: #20170d; color: #d8c9af; font-size: 11px; }
+/* Тач-таргет ≥44px по вертикали: зона тапа выше/ниже визуальной кнопки */
+.mm-back::after { content: ''; position: absolute; inset: -10px 0; }
 .mm-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; color: #fff; background: #b72c3b; font-size: 10px; font-weight: 800; line-height: 18px; text-align: center; flex: 0 0 auto; }
 
 @media (max-width: 360px) {
@@ -9667,7 +9736,7 @@ html, body, #root {
   .castle-hub__side-btn { width: 72px; }
   .castle-hub__side-icon-wrap { width: 64px; height: 64px; border-radius: 14px; }
   .castle-hub__side-label { font-size: 10px; }
-  .nav-btn__icon-wrap { width: 40px; height: 40px; }
+  .nav-btn__icon-wrap { width: 44px; height: 44px; } /* тач-таргет ≥44px */
   .nav-label { font-size: 9px; }
 }
 
@@ -10536,8 +10605,8 @@ html, body, #root {
   top: 10px;
   right: 10px;
   z-index: 2;
-  width: 40px;
-  height: 40px;
+  width: 44px; /* тач-таргет ≥44px */
+  height: 44px;
   border-radius: 50%;
   border: 1px solid var(--border-gold);
   background: rgba(255, 255, 255, 0.06);
@@ -11794,7 +11863,7 @@ html, body, #root {
 }
 .squad-picker__close {
   margin-top: 10px;
-  min-height: 38px;
+  min-height: 44px; /* тач-таргет ≥44px */
   border-radius: 10px;
   border: 1px solid rgba(246, 205, 95, 0.4);
   background: linear-gradient(180deg, #3d3020, #2a2014);

@@ -172,9 +172,11 @@ test('без requestId кэш не работает, op исполняется �
   assert.equal(h.users[USER_ID].gold, 800);
 });
 
-// ── Контракт server.js: эндпоинты с выдачей используют withIdempotentResult ──
-
-const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
+// ── Контракт: эндпоинты с выдачей используют withIdempotentResult ──
+// server.js + вынесенные роут-модули (territory/craft) — по образцу allianceSrc ниже.
+const src = ['../server.js', '../routes/territory.js', '../routes/craft.js']
+  .map((p) => require('node:fs').readFileSync(require.resolve(p), 'utf8'))
+  .join('\n');
 
 const IDEMPOTENT_ROUTES = [
   '/api/summon',
@@ -186,7 +188,7 @@ const IDEMPOTENT_ROUTES = [
   '/api/equipment/craft',
   // Системная идемпотентность (шаг B): перманентная сила и премиум-валюта.
   '/api/hero/star-up',
-  '/api/hero/stats/upgrade',
+  // /api/hero/stats/upgrade удалён в 1.4.7 как мёртвый код (фронт его не вызывал).
   '/api/hero/expertise/allocate',
   '/api/backpack/expand',
   '/api/territory/expand',

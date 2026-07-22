@@ -1415,7 +1415,7 @@ export default {
   expertiseStat: { str: 'Strength', int: 'Intelligence', sta: 'Stamina', agi: 'Agility', acc: 'Accuracy' },
   equipReveal: {
     close: 'Close', sharpenSection: 'SHARPENING', sharpen: 'Sharpening', propsSection: 'PROPERTIES',
-    equip: 'Equip', sell: 'Sell', powerSuffix: 'Power',
+    equip: 'Equip', unequip: 'Unequip', sell: 'Sell', powerSuffix: 'Power',
   },
   info: { close: 'Close help', title: 'Help', help: 'Help: {title}', tip: 'Hint' },
   battleScene: {

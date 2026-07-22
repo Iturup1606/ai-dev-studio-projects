@@ -203,14 +203,6 @@ function publicStatLevels(hero) {
   return out;
 }
 
-function publicHeroStatsConfig() {
-  return {
-    stats: HERO_STAT_DEFS,
-    maxLevel: MAX_STAT_LEVEL,
-    costGrowth: COST_GROWTH,
-  };
-}
-
 module.exports = {
   STAT_KEYS,
   MAX_STAT_LEVEL,
@@ -226,5 +218,4 @@ module.exports = {
   battleExtrasFromStatLevels,
   globalResourceBoostMultiplier,
   publicStatLevels,
-  publicHeroStatsConfig,
 };

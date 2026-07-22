@@ -34,7 +34,6 @@ const DEFAULT_LIMITS = {
   '/api/chest/open': { windowMs: 60_000, max: 20 },
   '/api/hero/levelup': { windowMs: 60_000, max: 40 },
   '/api/hero/skill/upgrade': { windowMs: 60_000, max: 40 },
-  '/api/hero/stats/upgrade': { windowMs: 60_000, max: 40 },
   '/api/hero/team/update': { windowMs: 60_000, max: 40 },
   '/api/hero/star-up': { windowMs: 60_000, max: 20 },
   '/api/upgrade': { windowMs: 60_000, max: 30 },
@@ -72,6 +71,11 @@ const DEFAULT_LIMITS = {
   '/api/territory/collect': { windowMs: 60_000, max: 40 },
   '/api/territory/collect-all': { windowMs: 60_000, max: 15 },
   '/api/expedition/start': { windowMs: 60_000, max: 5 },
+  // Симулятор боевого отчёта — тяжёлый прогон combat-engine без наград:
+  // дёшево абьюзить в цикле, поэтому жёстче обычных боевых роутов.
+  '/api/battle/combat-report/simulate': { windowMs: 60_000, max: 10 },
+  // Поиск игроков — полный скан карты пользователей на каждый запрос.
+  '/api/players/search': { windowMs: 60_000, max: 20 },
 };
 
 // Публичные auth-роуты не имеют авторизованного пользователя — их лимитируем ПО IP,
@@ -81,6 +85,9 @@ const AUTH_LIMITS = {
   '/api/auth/register': { windowMs: 60_000, max: 5 },
   '/api/auth/verify': { windowMs: 60_000, max: 12 },
   '/api/auth/resend-code': { windowMs: 60_000, max: 4 },
+  // /api/init — вход в игру без обязательной сессии (гость), поэтому лимит по IP.
+  // 60/мин — запас ×2 над e2e-трафиком (каждый e2e-тест делает init пару раз).
+  '/api/init': { windowMs: 60_000, max: 60 },
 };
 
 function clientIp(req) {

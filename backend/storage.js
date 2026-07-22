@@ -839,15 +839,189 @@ async function deleteEmailIndex(lower) {
   }
 }
 
+// ── Лидерборды в Redis ZSET ──
+// score = метрика рейтинга, member = userId. Топ-N читается за O(log N + N)
+// без полного скана игроков (smembers + mget всех). Ключи: aob:lb:<board>.
+// Локально (без KV) — in-memory fallback с той же семантикой: сортировка по
+// score desc, при равном score — member desc (как ZREVRANGE в Redis).
+const LB_ZSET_PREFIX = 'aob:lb:';
+const localLeaderboardZsets = new Map(); // board → Map(member → score)
+
+function lbZsetKey(board) {
+  return `${LB_ZSET_PREFIX}${board}`;
+}
+
+function localZset(board) {
+  let z = localLeaderboardZsets.get(board);
+  if (!z) {
+    z = new Map();
+    localLeaderboardZsets.set(board, z);
+  }
+  return z;
+}
+
+function sortedLocalEntries(z) {
+  return [...z.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
+}
+
+/** Upsert member→score в борт. Best-effort: не бросает, возвращает {ok}. */
+async function zaddLeaderboard(board, member, score) {
+  if (!board || member == null || !Number.isFinite(Number(score))) return { ok: false };
+  const m = String(member);
+  const s = Number(score);
+  if (!useKv) {
+    localZset(board).set(m, s);
+    return { ok: true, mode: 'local' };
+  }
+  try {
+    await getRedis().zadd(lbZsetKey(board), { score: s, member: m });
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  zaddLeaderboard:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+async function zremLeaderboard(board, member) {
+  if (!board || member == null) return { ok: false };
+  const m = String(member);
+  if (!useKv) {
+    const z = localLeaderboardZsets.get(board);
+    if (z) z.delete(m);
+    return { ok: true, mode: 'local' };
+  }
+  try {
+    await getRedis().zrem(lbZsetKey(board), m);
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  zremLeaderboard:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+/** Топ-N борта: [{ member, score }] по убыванию score. */
+async function ztopLeaderboard(board, limit = 50) {
+  const n = Math.max(1, Math.min(1000, Number(limit) || 50));
+  if (!useKv) {
+    const z = localLeaderboardZsets.get(board);
+    if (!z) return [];
+    return sortedLocalEntries(z).slice(0, n).map(([member, score]) => ({ member, score }));
+  }
+  try {
+    const raw = await getRedis().zrange(lbZsetKey(board), 0, n - 1, { rev: true, withScores: true });
+    const out = [];
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      out.push({ member: String(raw[i]), score: Number(raw[i + 1]) });
+    }
+    return out;
+  } catch (e) {
+    console.error('⚠️  ztopLeaderboard:', e.message);
+    return [];
+  }
+}
+
+async function zscoreLeaderboard(board, member) {
+  if (!board || member == null) return null;
+  const m = String(member);
+  if (!useKv) {
+    const z = localLeaderboardZsets.get(board);
+    return z && z.has(m) ? z.get(m) : null;
+  }
+  try {
+    const s = await getRedis().zscore(lbZsetKey(board), m);
+    return s == null ? null : Number(s);
+  } catch (e) {
+    console.error('⚠️  zscoreLeaderboard:', e.message);
+    return null;
+  }
+}
+
+/** Ранг member'а (0-based, по убыванию score); null если не в борте. */
+async function zrankLeaderboard(board, member) {
+  if (!board || member == null) return null;
+  const m = String(member);
+  if (!useKv) {
+    const z = localLeaderboardZsets.get(board);
+    if (!z || !z.has(m)) return null;
+    const idx = sortedLocalEntries(z).findIndex(([member2]) => member2 === m);
+    return idx === -1 ? null : idx;
+  }
+  try {
+    const r = await getRedis().zrevrank(lbZsetKey(board), m);
+    return r == null ? null : Number(r);
+  } catch (e) {
+    console.error('⚠️  zrankLeaderboard:', e.message);
+    return null;
+  }
+}
+
+async function zcardLeaderboard(board) {
+  if (!board) return 0;
+  if (!useKv) {
+    const z = localLeaderboardZsets.get(board);
+    return z ? z.size : 0;
+  }
+  try {
+    return Number(await getRedis().zcard(lbZsetKey(board))) || 0;
+  } catch (e) {
+    console.error('⚠️  zcardLeaderboard:', e.message);
+    return 0;
+  }
+}
+
+/** Полностью очистить один борт (миграции, админка, тесты). */
+async function zclearLeaderboard(board) {
+  if (!board) return { ok: false };
+  if (!useKv) {
+    localLeaderboardZsets.delete(board);
+    return { ok: true, mode: 'local' };
+  }
+  try {
+    await getRedis().del(lbZsetKey(board));
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  zclearLeaderboard:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+// Вычистить member'а из всех ZSET-бордов (KV: SCAN по aob:lb:*, best-effort).
+async function zremFromAllLeaderboards(member) {
+  if (member == null) return;
+  const m = String(member);
+  if (!useKv) {
+    for (const z of localLeaderboardZsets.values()) z.delete(m);
+    return;
+  }
+  try {
+    const redis = getRedis();
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, { match: `${LB_ZSET_PREFIX}*`, count: 100 });
+      cursor = next;
+      for (const k of keys || []) {
+        try { await redis.zrem(k, m); } catch { /* ignore */ }
+      }
+    } while (cursor !== '0');
+  } catch (e) {
+    console.error('⚠️  zremFromAllLeaderboards:', e.message);
+  }
+}
+
 // Delete a single player everywhere (KV per-player key + version + index +
-// username index). Local file mode: caller removes from the users map and saves.
+// username index + ZSET-борды). Local file mode: caller removes from the
+// users map and saves; ZSET-fallback чистится здесь же.
 async function deleteUser(userId, { usernameLower, emailLower } = {}) {
   allUsersCache = null; // invalidate leaderboard cache
-  if (!useKv || !userId) return { ok: true, mode: 'local' };
+  if (!useKv || !userId) {
+    if (userId) await zremFromAllLeaderboards(userId);
+    return { ok: true, mode: 'local' };
+  }
   const redis = getRedis();
   await redis.del(userKey(userId));
   try { await redis.del(userVersionKey(userId)); } catch { /* ignore */ }
   try { await redis.srem(USER_INDEX_KEY, userId); } catch { /* ignore */ }
+  try { await zremFromAllLeaderboards(userId); } catch { /* ignore */ }
   if (usernameLower) {
     try { await redis.del(`${USERNAME_INDEX_PREFIX}${usernameLower}`); } catch { /* ignore */ }
   }
@@ -858,10 +1032,14 @@ async function deleteUser(userId, { usernameLower, emailLower } = {}) {
 }
 
 // Wipe ALL players (KV): every per-player key + the index + all username keys +
-// the legacy monolith blob. Local file mode: caller clears the users map + saves.
+// the legacy monolith blob + ZSET-борды. Local file mode: caller clears the
+// users map + saves; ZSET-fallback чистится здесь же.
 async function deleteAllUsers() {
   allUsersCache = null;
-  if (!useKv) return { ok: true, mode: 'local', deleted: 0 };
+  if (!useKv) {
+    localLeaderboardZsets.clear();
+    return { ok: true, mode: 'local', deleted: 0 };
+  }
   const redis = getRedis();
   const ids = (await redis.smembers(USER_INDEX_KEY)) || [];
   for (const id of ids) {
@@ -888,6 +1066,15 @@ async function deleteAllUsers() {
     } while (cursor !== 0);
   } catch { /* ignore */ }
   try { await redis.del(GAME_DATA_KEY); } catch { /* ignore */ }
+  // Delete leaderboard ZSET keys via SCAN.
+  try {
+    let cursor = 0;
+    do {
+      const [next, keys] = await redis.scan(cursor, { match: `${LB_ZSET_PREFIX}*`, count: 200 });
+      cursor = Number(next) || 0;
+      if (keys && keys.length) await redis.del(...keys);
+    } while (cursor !== 0);
+  } catch { /* ignore */ }
   return { ok: true, mode: 'kv', deleted: ids.length };
 }
 
@@ -926,6 +1113,14 @@ module.exports = {
   scanShopOrderIds,
   claimTxSignature,
   loadOrderIdByTxSignature,
+  zaddLeaderboard,
+  zremLeaderboard,
+  ztopLeaderboard,
+  zscoreLeaderboard,
+  zrankLeaderboard,
+  zcardLeaderboard,
+  zclearLeaderboard,
+  zremFromAllLeaderboards,
   useKv,
   IS_VERCEL,
   GAME_DATA_KEY,

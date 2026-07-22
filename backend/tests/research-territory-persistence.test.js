@@ -3,13 +3,17 @@
 // мутировали профиль без saveDataToDisk — списание и очередь висели в памяти
 // инстанса и терялись при cold start на Vercel. Теперь они обёрнуты в
 // withConflictRetry с обязательным await saveDataToDisk() внутри op
-// (по образцу resource-spend-persistence.test.js).
+// (по образцу resource-spend-persistence.test.js). Research-роуты живут в
+// server.js, territory-роуты вынесены в routes/territory.js — контракт по
+// объединённым исходникам.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConflictRetry } = require('../save-retry');
 const { StorageConflictError } = require('../storage');
 
-const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
+const src = ['../server.js', '../routes/territory.js']
+  .map((p) => require('node:fs').readFileSync(require.resolve(p), 'utf8'))
+  .join('\n');
 
 const RETRY_ROUTES = [
   '/api/research/upgrade',

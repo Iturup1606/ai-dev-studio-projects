@@ -40,7 +40,8 @@ const SEASONAL_BACKUP_FIELDS = [
   'equipmentInstances', 'equipped', 'craftBuffs', 'castleTreasury', 'castleInvestment', 'dustExchangeWeek',
   'materialShopLastAt', 'shopPackLastAt', 'summonPity', 'lordLevel', 'lordXp', 'wins', 'losses',
   'claimedRankTiers', 'loginStreak', 'lastLoginDay', 'dailyClaimedToday', 'lastSpinAt', 'arenaEnergy',
-  'arenaEnergyUpdatedAt', 'arenaRating', 'seasonId', 'seasonPoints', 'seasonRewardsClaimed',
+  'arenaEnergyUpdatedAt', 'dungeonEnergy', 'dungeonEnergyUpdatedAt', 'towerEnergy', 'towerEnergyUpdatedAt',
+  'arenaRating', 'seasonId', 'seasonPoints', 'seasonRewardsClaimed',
   'seasonPremiumRewardsClaimed', 'seasonEliteRewardsClaimed', 'seasonPvpWins', 'seasonPvpLosses',
   'allianceGlory', 'allianceGloryDonated', 'dailyQuests', 'econCrystalDay', 'economyTelemetry',
   'expedition', 'lastUpdate', 'updatedAt', 'heroes', 'seasonPass', 'mailbox',
@@ -192,8 +193,12 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   user.lastLoginDay = null;
   user.dailyClaimedToday = false;
   user.lastSpinAt = 0;
-  user.arenaEnergy = 12;
+  user.arenaEnergy = 10;
   user.arenaEnergyUpdatedAt = now;
+  user.dungeonEnergy = 12;
+  user.dungeonEnergyUpdatedAt = now;
+  user.towerEnergy = 12;
+  user.towerEnergyUpdatedAt = now;
   user.arenaRating = 1000;
   user.seasonId = season.seasonId;
   user.seasonPoints = 0;

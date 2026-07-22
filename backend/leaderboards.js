@@ -1,5 +1,20 @@
 /**
  * Сборка таблиц лидеров (мощь, этажи, PvP, гильдии).
+ *
+ * Два пути чтения:
+ *  - legacy: полный скан карты игроков + sort (build*Leaderboard) — работает
+ *    всегда, используется как fallback.
+ *  - ZSET (get*Leaderboard): рейтинги лежат в Redis ZSET (score = метрика,
+ *    member = userId) через storage.zaddLeaderboard/ztopLeaderboard. Топ-N
+ *    читается без полного скана; записи гидрируются из in-memory users или
+ *    storage.loadUser по id. При пустом ZSET — lazy backfill из полного
+ *    снапшота (loadAllUsers) и дальше чтение из ZSET.
+ *
+ * Актуальность ZSET поддерживается хуком updateUserLeaderboards(user,
+ * heroPowerFn, storage) — его вызывает server.js после изменений метрик
+ * (бои: wins/towerFloor/pveTier, герои: power, здания: prosperity). Плюс
+ * чтение самозалечивается: гидрированные записи пересчитываются из свежих
+ * записей игроков, а «призраки» удалённых аккаунтов отбрасываются.
  */
 
 function defaultMapProgress() {
@@ -18,6 +33,14 @@ function floorSortScore(user) {
   return tower * 10000 + pve * 100 + map;
 }
 
+// Композитный скор PvP-борда: сохраняет tie-break старой сортировки
+// (wins desc, затем pveTier desc) в одном числе для ZSET.
+const WINS_TIER_FACTOR = 1000;
+function winsSortScore(user) {
+  const tier = Math.min(Math.max(user.pveTier || 0, 0), WINS_TIER_FACTOR - 1);
+  return (user.wins || 0) * WINS_TIER_FACTOR + tier;
+}
+
 const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
 const { isTestAccount } = require('./guest-auth');
 
@@ -25,19 +48,70 @@ function effectiveLordAvatarId(user) {
   return user.lordAvatarTemplateId || user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR;
 }
 
-function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
+// ── Единые мапперы записей: общие для legacy-строителей и ZSET-чтения,
+// чтобы форма ответа не расходилась между путями. ──
+
+function powerEntry(u, heroPowerFn) {
   const { displayLordName } = require('./lord-name');
+  return {
+    id: u.id,
+    firstName: displayLordName(u),
+    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    power: heroPowerFn(u),
+    heroCount: (u.heroes || []).length,
+    wins: u.wins || 0,
+    losses: u.losses || 0,
+  };
+}
+
+function prosperityEntry(u) {
+  const { displayLordName } = require('./lord-name');
+  const BP = require('./buildings-progression');
+  return {
+    id: u.id,
+    firstName: displayLordName(u),
+    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    prosperity: BP.calcProsperity(u),
+    castleLevel: u.castleLevel || 1,
+    topBuildings: BP.BUILDING_IDS
+      .map((id) => ({ id, level: BP.levelOf(u, id) }))
+      .sort((x, y) => y.level - x.level)
+      .slice(0, 3),
+  };
+}
+
+function floorEntry(u) {
+  const { displayLordName } = require('./lord-name');
+  return {
+    id: u.id,
+    firstName: displayLordName(u),
+    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    towerFloor: u.towerFloor || 0,
+    pveTier: u.pveTier || 0,
+    mapStages: mapStagesCleared(u.mapProgress),
+    score: floorSortScore(u),
+  };
+}
+
+function winsEntry(u) {
+  const { displayLordName } = require('./lord-name');
+  return {
+    id: u.id,
+    firstName: displayLordName(u),
+    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    wins: u.wins || 0,
+    gender: u.gender || 'male',
+  };
+}
+
+function hasHeroes(u) {
+  return (u.heroes || []).length > 0;
+}
+
+function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
-    .map((u) => ({
-      id: u.id,
-      firstName: displayLordName(u),
-      lordAvatarTemplateId: effectiveLordAvatarId(u),
-      power: heroPowerFn(u),
-      heroCount: (u.heroes || []).length,
-      wins: u.wins || 0,
-      losses: u.losses || 0,
-    }))
+    .filter((u) => hasHeroes(u) && !isTestAccount(u.id))
+    .map((u) => powerEntry(u, heroPowerFn))
     .sort((a, b) => b.power - a.power)
     .slice(0, limit)
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
@@ -48,21 +122,10 @@ function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
  * Очки считаются ИЗ уровней зданий, поэтому подделать их нельзя.
  */
 function buildProsperityLeaderboard(users, limit = 50) {
-  const { displayLordName } = require('./lord-name');
   const BP = require('./buildings-progression');
   return Object.values(users)
     .filter((u) => !isTestAccount(u.id))
-    .map((u) => ({
-      id: u.id,
-      firstName: displayLordName(u),
-      lordAvatarTemplateId: effectiveLordAvatarId(u),
-      prosperity: BP.calcProsperity(u),
-      castleLevel: u.castleLevel || 1,
-      topBuildings: BP.BUILDING_IDS
-        .map((id) => ({ id, level: BP.levelOf(u, id) }))
-        .sort((x, y) => y.level - x.level)
-        .slice(0, 3),
-    }))
+    .map((u) => prosperityEntry(u))
     .filter((row) => row.prosperity > 0)
     .sort((a, b) => b.prosperity - a.prosperity)
     .slice(0, limit)
@@ -70,58 +133,28 @@ function buildProsperityLeaderboard(users, limit = 50) {
 }
 
 function buildFloorLeaderboard(users, limit = 50) {
-  const { displayLordName } = require('./lord-name');
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
-    .map((u) => {
-      const towerFloor = u.towerFloor || 0;
-      const pveTier = u.pveTier || 0;
-      const mapStages = mapStagesCleared(u.mapProgress);
-      return {
-        id: u.id,
-        firstName: displayLordName(u),
-        lordAvatarTemplateId: effectiveLordAvatarId(u),
-        towerFloor,
-        pveTier,
-        mapStages,
-        score: floorSortScore(u),
-      };
-    })
+    .filter((u) => hasHeroes(u) && !isTestAccount(u.id))
+    .map((u) => floorEntry(u))
     .sort((a, b) => b.score - a.score || b.towerFloor - a.towerFloor)
     .slice(0, limit)
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }
 
 function buildWinsLeaderboard(users, limit = 50) {
-  const { displayLordName } = require('./lord-name');
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id))
+    .filter((u) => hasHeroes(u) && !isTestAccount(u.id))
     .sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.pveTier || 0) - (a.pveTier || 0))
     .slice(0, limit)
-    .map((u, i) => ({
-      id: u.id,
-      firstName: displayLordName(u),
-      lordAvatarTemplateId: effectiveLordAvatarId(u),
-      wins: u.wins || 0,
-      gender: u.gender || 'male',
-      rank: i + 1,
-    }));
+    .map((u, i) => ({ ...winsEntry(u), rank: i + 1 }));
 }
 
 function buildAphroditesLeaderboard(users, limit = 50) {
-  const { displayLordName } = require('./lord-name');
   return Object.values(users)
-    .filter((u) => (u.heroes || []).length > 0 && !isTestAccount(u.id) && u.gender === 'female')
+    .filter((u) => hasHeroes(u) && !isTestAccount(u.id) && u.gender === 'female')
     .sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.pveTier || 0) - (a.pveTier || 0))
     .slice(0, limit)
-    .map((u, i) => ({
-      id: u.id,
-      firstName: displayLordName(u),
-      lordAvatarTemplateId: effectiveLordAvatarId(u),
-      wins: u.wins || 0,
-      gender: u.gender || 'male',
-      rank: i + 1,
-    }));
+    .map((u, i) => ({ ...winsEntry(u), rank: i + 1 }));
 }
 
 function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
@@ -149,6 +182,165 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }
 
+// ── ZSET-рейтинги ──
+// Борды: power (мощь), floors (этажи/PvE), wins (PvP), prosperity (застройка),
+// aphrodites (PvP среди женских персонажей — тот же скор, отдельный ZSET).
+// Гильдейский борт в ZSET не переведён: скор гильдии — агрегат по живым
+// member'ам и boss-логу (пересчёт при любом изменении состава/мощи), ключи
+// другого домена (guildId), топ мал (≤30) и всё равно требует join с guild
+// blob — выгоды от ZSET нет, оставлен на legacy-пути.
+
+const LEADERBOARD_BOARDS = ['power', 'floors', 'wins', 'prosperity', 'aphrodites'];
+
+/**
+ * Скоры игрока по всем бордам. null — игрок НЕ входит в борт (нужен zrem):
+ * тестовые аккаунты, нет героев (power/floors/wins/aphrodites), нулевое
+ * процветание (prosperity), не female (aphrodites). Фильтры совпадают с
+ * legacy-строителями.
+ */
+function leaderboardScores(user, heroPowerFn) {
+  const BP = require('./buildings-progression');
+  const eligible = hasHeroes(user) && !isTestAccount(user.id);
+  const prosperity = isTestAccount(user.id) ? 0 : BP.calcProsperity(user);
+  return {
+    power: eligible ? heroPowerFn(user) : null,
+    floors: eligible ? floorSortScore(user) : null,
+    wins: eligible ? winsSortScore(user) : null,
+    prosperity: prosperity > 0 ? prosperity : null,
+    aphrodites: eligible && user.gender === 'female' ? winsSortScore(user) : null,
+  };
+}
+
+/**
+ * Хук обновления ZSET при изменении метрик игрока. Best-effort: никогда не
+ * бросает и не блокирует игровую логику. Вызывать из server.js после боёв,
+ * апгрейда зданий, изменений героев (или централизованно после saveUser).
+ */
+async function updateUserLeaderboards(user, heroPowerFn, storage) {
+  if (!user?.id || !storage || typeof storage.zaddLeaderboard !== 'function') return { ok: false };
+  const scores = leaderboardScores(user, heroPowerFn);
+  for (const board of LEADERBOARD_BOARDS) {
+    const s = scores[board];
+    try {
+      if (s == null) await storage.zremLeaderboard(board, user.id);
+      else await storage.zaddLeaderboard(board, user.id, s);
+    } catch { /* best-effort */ }
+  }
+  return { ok: true };
+}
+
+/** Убрать игрока из всех ZSET-бордов (при удалении аккаунта). */
+async function removeUserFromLeaderboards(userId, storage) {
+  if (!userId || !storage || typeof storage.zremLeaderboard !== 'function') return { ok: false };
+  for (const board of LEADERBOARD_BOARDS) {
+    try { await storage.zremLeaderboard(board, userId); } catch { /* best-effort */ }
+  }
+  return { ok: true };
+}
+
+/**
+ * Миграция: разовое наполнение ZSET из полной карты игроков. Вызывается
+ * лениво при первом чтении пустого борта; можно вызвать и вручную из
+ * админки/скрипта. Возвращает счётчики записанных member'ов по бордам.
+ */
+async function backfillLeaderboards(usersMap, heroPowerFn, storage) {
+  const counts = { power: 0, floors: 0, wins: 0, prosperity: 0, aphrodites: 0 };
+  if (!storage || typeof storage.zaddLeaderboard !== 'function') return counts;
+  for (const u of Object.values(usersMap || {})) {
+    if (!u?.id) continue;
+    const scores = leaderboardScores(u, heroPowerFn);
+    for (const board of LEADERBOARD_BOARDS) {
+      if (scores[board] == null) continue;
+      try {
+        await storage.zaddLeaderboard(board, u.id, scores[board]);
+        counts[board] += 1;
+      } catch { /* best-effort */ }
+    }
+  }
+  return counts;
+}
+
+// Читатели бордов: фильтр членства + маппер записи (без rank — ставится по порядку).
+const ZSET_READERS = {
+  power: {
+    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id),
+    entry: (u, heroPowerFn) => powerEntry(u, heroPowerFn),
+  },
+  floors: {
+    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id),
+    entry: (u) => floorEntry(u),
+  },
+  wins: {
+    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id),
+    entry: (u) => winsEntry(u),
+  },
+  prosperity: {
+    eligible: (u) => {
+      const BP = require('./buildings-progression');
+      return !isTestAccount(u.id) && BP.calcProsperity(u) > 0;
+    },
+    entry: (u) => prosperityEntry(u),
+  },
+  aphrodites: {
+    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id) && u.gender === 'female',
+    entry: (u) => winsEntry(u),
+  },
+};
+
+/**
+ * Топ-N борта из ZSET. Возвращает null, если ZSET-инфраструктура недоступна
+ * или пуста после backfill — вызывающий падает обратно на legacy-строитель.
+ *
+ * Гидрация: сначала in-memory users (текущий инстанс), затем storage.loadUser
+ * по id — полный скан игроков на чтении не нужен. Порядок и скоры
+ * пересчитываются из свежих записей игроков (ZSET хранит лишь индекс), поэтому
+ * кратковременное расхождение скоров в ZSET не портит ответ; «призраки»
+ * удалённых аккаунтов отбрасываются.
+ */
+async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, storage, limit = 50 } = {}) {
+  const reader = ZSET_READERS[board];
+  if (!reader || !storage || typeof storage.ztopLeaderboard !== 'function') return null;
+  try {
+    let count = await storage.zcardLeaderboard(board);
+    let backfilled = null;
+    if (!count) {
+      // Ленивая миграция: первый читатель наполняет ZSET из полного снапшота.
+      const all = typeof loadAllUsers === 'function' ? await loadAllUsers() : users;
+      await backfillLeaderboards(all, heroPowerFn, storage);
+      backfilled = all; // без KV loadUser не работает — гидрируем из этого же снапшота
+      count = await storage.zcardLeaderboard(board);
+      if (!count) return null;
+    }
+    const top = await storage.ztopLeaderboard(board, limit);
+    if (!top.length) return null;
+    const rows = [];
+    for (const { member } of top) {
+      let u = users?.[member] || backfilled?.[member];
+      if (!u && typeof storage.loadUser === 'function') {
+        try { u = await storage.loadUser(member); } catch { u = null; }
+      }
+      if (!u || !reader.eligible(u)) continue; // удалённый/отфильтрованный — пропускаем
+      rows.push(u);
+    }
+    // Пересортировка по свежему скору из записей — самозалечивание дрейфа ZSET.
+    rows.sort((a, b) => {
+      const sa = leaderboardScores(a, heroPowerFn)[board] ?? 0;
+      const sb = leaderboardScores(b, heroPowerFn)[board] ?? 0;
+      return sb - sa;
+    });
+    return rows.map((u, i) => ({ ...reader.entry(u, heroPowerFn), rank: i + 1 }));
+  } catch (e) {
+    console.warn(`⚠️  leaderboard ZSET ${board}:`, e.message);
+    return null;
+  }
+}
+
+const getPowerLeaderboard = (opts) => getZsetLeaderboard('power', opts);
+const getFloorLeaderboard = (opts) => getZsetLeaderboard('floors', opts);
+const getWinsLeaderboard = (opts) => getZsetLeaderboard('wins', opts);
+const getProsperityLeaderboard = (opts) => getZsetLeaderboard('prosperity', opts);
+const getAphroditesLeaderboard = (opts) => getZsetLeaderboard('aphrodites', opts);
+
 module.exports = {
   DEFAULT_LORD_AVATAR,
   effectiveLordAvatarId,
@@ -159,4 +351,17 @@ module.exports = {
   buildAphroditesLeaderboard,
   buildGuildLeaderboard,
   mapStagesCleared,
+  floorSortScore,
+  winsSortScore,
+  LEADERBOARD_BOARDS,
+  leaderboardScores,
+  updateUserLeaderboards,
+  removeUserFromLeaderboards,
+  backfillLeaderboards,
+  getZsetLeaderboard,
+  getPowerLeaderboard,
+  getFloorLeaderboard,
+  getWinsLeaderboard,
+  getProsperityLeaderboard,
+  getAphroditesLeaderboard,
 };

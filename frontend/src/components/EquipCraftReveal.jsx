@@ -11,6 +11,8 @@ export default function EquipItemDetail({
   roll,
   onClose,
   onEquip,
+  onUnequip,
+  isEquipped = false,
   onSell,
   sellGold,
   equipBusy = false,
@@ -82,11 +84,11 @@ export default function EquipItemDetail({
           <div className="equip-reveal__actions">
             <button
               type="button"
-              className="equip-reveal__btn equip-reveal__btn--equip"
+              className={`equip-reveal__btn ${isEquipped ? 'equip-reveal__btn--unequip' : 'equip-reveal__btn--equip'}`}
               disabled={equipBusy}
-              onClick={() => onEquip?.(recipe)}
+              onClick={() => (isEquipped ? onUnequip?.(recipe) : onEquip?.(recipe))}
             >
-              {t('equipReveal.equip')}
+              {isEquipped ? t('equipReveal.unequip') : t('equipReveal.equip')}
             </button>
             <button
               type="button"
@@ -105,7 +107,7 @@ export default function EquipItemDetail({
   return createPortal(panel, document.body);
 }
 
-export function EquipCraftReveal({ item, onClose, onEquip, onSell, sellGold, equipBusy, sellBusy }) {
+export function EquipCraftReveal({ item, onClose, onEquip, onUnequip, isEquipped = false, onSell, sellGold, equipBusy, sellBusy }) {
   if (!item) return null;
   return (
     <EquipItemDetail
@@ -113,6 +115,8 @@ export function EquipCraftReveal({ item, onClose, onEquip, onSell, sellGold, equ
       roll={item.roll}
       onClose={onClose}
       onEquip={onEquip}
+      onUnequip={onUnequip}
+      isEquipped={isEquipped}
       onSell={onSell}
       sellGold={sellGold}
       equipBusy={equipBusy}

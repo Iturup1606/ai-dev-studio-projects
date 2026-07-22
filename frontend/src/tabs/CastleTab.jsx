@@ -128,6 +128,30 @@ export function CastleHubScreen({
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
   const [hubSquadsCollapsed, setHubSquadsCollapsed] = useState(true);
 
+  // ── Раскладка оверлеев хаба: постоянные позиции, расставленные владельцем ──
+  // Проценты от экрана; элемент крепится position: fixed по центру точки.
+  const HUB_LAYOUT = {
+    rating: { scale: 1, x: 49.1, y: 8.6 },
+    pass: { scale: 0.9, x: 90.2, y: 12.7 },
+    wallet: { scale: 0.8, x: 7.1, y: 58.2 },
+  };
+  const hubProps = (key, baseClass = '') => {
+    const o = HUB_LAYOUT[key];
+    return {
+      className: baseClass || undefined,
+      style: o ? {
+        position: 'fixed',
+        left: `${o.x}%`,
+        top: `${o.y}%`,
+        right: 'auto',
+        bottom: 'auto',
+        margin: 0,
+        transform: `translate(-50%, -50%) scale(${o.scale || 1})`,
+        zIndex: 40,
+      } : undefined,
+    };
+  };
+
   function heroStatus(hero) {
     if (activeSquad.includes(hero.uid)) return t('hub.heroInSquad');
     return t('hub.heroInCastle');
@@ -151,7 +175,7 @@ export function CastleHubScreen({
 
       <header className="castle-hub__top castle-hub__top--v2">
         {/* Ряд 1 — сырьё во всю ширину самого верха: золото/дерево/камень/руда */}
-        <div className="hub-strip hub-strip--res">
+        <div {...hubProps('resources', 'hub-strip hub-strip--res')}>
           {['gold', 'wood', 'stone', 'iron'].map((k) => {
             // income приходит в секунду — на плашке показываем привычный «в час»
             const perHour = Math.round((income?.[k] || 0) * 3600);
@@ -168,7 +192,7 @@ export function CastleHubScreen({
         </div>
 
         {/* Ряд 2 — круглый аватар без рамки-карточки + премиум-валюты и очки замка */}
-        <div className="hub-row2">
+        <div {...hubProps('profile', 'hub-row2')}>
           <button
             type="button"
             className="hub-avatar"
@@ -203,8 +227,8 @@ export function CastleHubScreen({
           </div>
         </div>
 
-        {/* Очки замка — отдельной узкой плашкой под аватаром */}
-        <div className="hub-prosperity" title={t('hub.prosperity')}>
+        {/* Очки замка / рейтинг — отдельной узкой плашкой под аватаром */}
+        <div {...hubProps('rating', 'hub-prosperity')} title={t('hub.prosperity')}>
           <img className="hub-prosperity__icon" src={TAB_ICONS.castle} alt="" />
           <b>{fmt(user?.prosperity || 0)}</b>
         </div>
@@ -213,7 +237,7 @@ export function CastleHubScreen({
       <div className="castle-hub__right-col">
         {/* Три отряда: лидер + мощь, как в референсных градостроях.
             Кнопка-стрелка прячет отряды 2–3. */}
-        <aside className="castle-hub__squad-panel castle-hub__squad-panel--v2" data-testid="hub-squad-panel">
+        <aside {...hubProps('squad', 'castle-hub__squad-panel castle-hub__squad-panel--v2')} data-testid="hub-squad-panel">
           {(hubSquadsCollapsed ? [0] : [0, 1, 2]).map((i) => {
             const uids = user?.squads?.[i] || (i === 0 ? activeSquad.filter(Boolean) : []);
             const leader = uids[0] ? heroes.find((h) => h.uid === uids[0]) : null;
@@ -248,7 +272,7 @@ export function CastleHubScreen({
         {onOpenSeasonPass && (
           <button
             type="button"
-            className="castle-hub__season-pass"
+            {...hubProps('pass', 'castle-hub__season-pass')}
             onClick={onOpenSeasonPass}
             aria-label="Season Pass"
           >
@@ -266,7 +290,7 @@ export function CastleHubScreen({
         )}
       </div>
 
-      <nav className="castle-hub__side-left">
+      <nav {...hubProps('wallet', 'castle-hub__side-left')}>
         {/* «Замок» убран: здание открывается прямо с карты. */}
         <button
           type="button"
@@ -285,7 +309,7 @@ export function CastleHubScreen({
 
       <div className="castle-hub__float-actions">
         {HOME_FLOAT_ACTIONS.map((action) => (
-          <div key={action.key} className="castle-hub__float-wrap">
+          <div key={action.key} {...hubProps(action.key, 'castle-hub__float-wrap')}>
             <button
               type="button"
               className="castle-hub__float-btn"

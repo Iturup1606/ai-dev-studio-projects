@@ -59,6 +59,7 @@
 
 .shop-reward-pop__close {
   width: 100%;
+  min-height: 44px; /* тач-таргет ≥44px */
   padding: 8px;
   border-radius: 10px;
   border: 1px solid var(--border-gold);

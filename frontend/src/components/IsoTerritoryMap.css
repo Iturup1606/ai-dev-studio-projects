@@ -214,6 +214,8 @@
   line-height: 1;
   cursor: pointer;
 }
+/* Тач-таргет ≥44px: зона тапа шире визуального крестика */
+.ter-sheet__close::after { content: ''; position: absolute; inset: -11px; }
 
 .ter-sheet__head {
   display: flex;

@@ -1,19 +1,22 @@
 // Релиз 1.4.5: withConflictRetry на оставшиеся траты ресурсов/ценностей.
-// Роуты живут inline в server.js, поэтому контракт проверяем по исходнику
-// (как в resource-spend-persistence.test.js), а поведение retry — живым
-// харнесом на createConflictRetry, повторяющим форму op из server.js.
+// Часть роутов живёт inline в server.js, craft- и guild-роуты вынесены в
+// routes/craft.js и routes/guild.js — контракт проверяем по объединённым
+// исходникам (как allianceSrc в request-replay.test.js), а поведение retry —
+// живым харнесом на createConflictRetry, повторяющим форму op из роутов.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConflictRetry } = require('../save-retry');
 const { StorageConflictError } = require('../storage');
 
-const src = require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8');
+const src = ['../server.js', '../routes/craft.js', '../routes/guild.js']
+  .map((p) => require('node:fs').readFileSync(require.resolve(p), 'utf8'))
+  .join('\n');
 
 const RETRY_ROUTES = [
   '/api/season/finale/attack',
   '/api/profile/rename',
   '/api/equipment/sell',
-  '/api/hero/stats/upgrade',
+  // /api/hero/stats/upgrade удалён в 1.4.7 как мёртвый код (фронт его не вызывал).
   '/api/chest/open',
   '/api/craft/reforge',
   '/api/craft/reforge-epic',
@@ -42,7 +45,7 @@ test('контракт: оставшиеся траты обёрнуты в with
 
 test('контракт: payCost больше не используется в server.js (только chargeResources)', () => {
   assert.ok(!/\bpayCost\(user/.test(src), 'payCost(user, ...) не должно остаться в server.js');
-  for (const actionType of ['equipment_craft', 'hero_stat_upgrade', 'hero_expertise_allocate', 'hero_star_up', 'backpack_expand', 'profile_rename', 'guild_create']) {
+  for (const actionType of ['equipment_craft', 'hero_expertise_allocate', 'hero_star_up', 'backpack_expand', 'profile_rename', 'guild_create']) {
     assert.ok(
       src.includes(`actionType: '${actionType}'`),
       `ожидается chargeResources с actionType '${actionType}'`,

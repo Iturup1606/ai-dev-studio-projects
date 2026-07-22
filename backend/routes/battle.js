@@ -5,6 +5,7 @@ const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
+const { pvpEnergy, dungeonEnergy, towerEnergy } = require('../battle-energy');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
 function registerBattleRoutes(app, deps) {
@@ -282,6 +283,10 @@ function registerBattleRoutes(app, deps) {
     if (!contextResult.ok) return res.status(400).json(contextResult);
     const ctx = contextResult.value;
 
+    // Подземелье тратит свой пул попыток (12, реген 12/час). Карта и башня —
+    // нет: у карты свой дневной лимит, у башни свой пул.
+    const isDungeon = ctx.type !== 'map' && ctx.type !== 'tower';
+
     if (ctx.type === 'map') {
       const selection = validateMapSelection(user, ctx.worldIdx, ctx.stageIdx);
       if (!selection.ok) return res.status(400).json(selection);
@@ -289,8 +294,13 @@ function registerBattleRoutes(app, deps) {
       return res.status(400).json({ error: 'Этот этаж подземелья уже пройден', code: 'PVE_FLOOR_COMPLETED' });
     }
 
+    if (isDungeon && dungeonEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Закончились бои подземелья', code: 'DUNGEON_ENERGY_EMPTY', msUntilNext: dungeonEnergy.msUntilNext(user) });
+    }
+
     applyPassiveIncome(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pve', battleId });
+    if (isDungeon) dungeonEnergy.spend(user);
 
     const built = buildPlayerBattleTeam(user, { isPvp: false });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
@@ -447,15 +457,15 @@ function registerBattleRoutes(app, deps) {
 
     applyPassiveIncome(user);
 
-    if (getArenaEnergy(user) <= 0) {
-      return res.status(400).json({ error: 'Закончилась энергия арены', msUntilNext: msUntilNextArenaEnergy(user) });
+    if (pvpEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Закончились бои арены', code: 'PVP_ENERGY_EMPTY', msUntilNext: pvpEnergy.msUntilNext(user) });
     }
 
     const opponentId = sessionResult.session.opponentId;
     const pvpCheck = ac.canStartPvp(user, opponentId);
     if (!pvpCheck.ok) return res.status(400).json(pvpCheck);
 
-    user.arenaEnergy -= 1;
+    pvpEnergy.spend(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pvp', pvpSessionId, opponentId });
 
     const built = buildPlayerBattleTeam(user, { isPvp: true });
@@ -589,11 +599,16 @@ function registerBattleRoutes(app, deps) {
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
     if (!sessionResult.ok) return res.status(400).json(sessionResult);
 
+    if (towerEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Закончились бои башни', code: 'TOWER_ENERGY_EMPTY', msUntilNext: towerEnergy.msUntilNext(user) });
+    }
+
     applyPassiveIncome(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'tower', battleId, floor });
 
     const currentFloor = user.towerFloor || 0;
     if (floor !== currentFloor + 1) return res.status(400).json({ error: 'Этот этаж башни уже пройден или ещё закрыт', code: 'TOWER_FLOOR_COMPLETED' });
+    towerEnergy.spend(user);
     if (sessionResult.session.floor != null && sessionResult.session.floor !== floor) {
       return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
     }

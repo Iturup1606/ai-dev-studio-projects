@@ -1415,7 +1415,7 @@ export default {
   expertiseStat: { str: '力量', int: '智力', sta: '耐力', agi: '敏捷', acc: '命中' },
   equipReveal: {
     close: '关闭', sharpenSection: '强化', sharpen: '强化', propsSection: '属性',
-    equip: '装备', sell: '出售', powerSuffix: '战力',
+    equip: '装备', unequip: '卸下', sell: '出售', powerSuffix: '战力',
   },
   info: { close: '关闭帮助', title: '帮助', help: '帮助：{title}', tip: '提示' },
   battleScene: {

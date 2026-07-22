@@ -65,7 +65,7 @@
 │   ├── load-env.js         # Загрузка .env для локальной разработки
 │   ├── env-guard.js        # Production env checks
 │   ├── auth/               # Telegram, session, accounts, admin-session
-│   ├── routes/             # Отдельные route-файлы (health, battle, alliance, quests, buildings, leaderboard, preregister)
+│   ├── routes/             # Отдельные route-файлы (health, battle, alliance, guild, territory, craft, quests, buildings, leaderboard, preregister, social)
 │   ├── tests/              # Backend тесты (node:test)
 │   └── *.js                # Модули игровой логики (economy, combat-engine, pve-monsters, shop-*, solana-*, etc.)
 ├── frontend/               # React + Vite SPA

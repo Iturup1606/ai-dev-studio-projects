@@ -5,6 +5,11 @@ const {
   buildWinsLeaderboard,
   buildAphroditesLeaderboard,
   buildGuildLeaderboard,
+  getPowerLeaderboard,
+  getFloorLeaderboard,
+  getProsperityLeaderboard,
+  getWinsLeaderboard,
+  getAphroditesLeaderboard,
 } = require('../leaderboards');
 
 const RANK_TIERS = [
@@ -14,6 +19,31 @@ const RANK_TIERS = [
   { id: 't4', minPower: 4400, name: 'Сундук Героя', icon: '🏆', gold: 25000, crystals: 120 },
   { id: 't5', minPower: 8800, name: 'Сундук Легенды', icon: '👑', gold: 50000, crystals: 250 },
 ];
+
+// ── TTL-кэш ответов лидербордов ──
+// Публичные борды — горячий read-путь (гидрация ZSET / полный скан игроков),
+// а мгновенная консистентность топам не нужна: 30 секунд устаревания для
+// игрока неотличимы, но срезают повторные пересчёты под нагрузкой. Ключ —
+// (board, limit): разные limit кэшируются раздельно. Инвалидация — только по
+// TTL; кэш лежит ПОВЕРХ ZSET/legacy-путей и не меняет их логику.
+const LEADERBOARD_CACHE_TTL_MS = 30_000;
+// Экспортирован для тестов (ручная инвалидация/сдвиг времени).
+const leaderboardResponseCache = new Map();
+
+function readLeaderboardCache(board, limit) {
+  const key = `${board}:${limit}`;
+  const hit = leaderboardResponseCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= LEADERBOARD_CACHE_TTL_MS) {
+    leaderboardResponseCache.delete(key);
+    return null;
+  }
+  return hit.payload;
+}
+
+function writeLeaderboardCache(board, limit, payload) {
+  leaderboardResponseCache.set(`${board}:${limit}`, { at: Date.now(), payload });
+}
 
 function registerLeaderboardRoutes(app, deps) {
   const {
@@ -38,42 +68,79 @@ function registerLeaderboardRoutes(app, deps) {
     return users;
   }
 
+  // Быстрый путь: топ из ZSET без полного скана. loadAllUsers нужен только
+  // для ленивого backfill при пустом ZSET. null → legacy-путь со сканом.
+  function zsetOpts(limit) {
+    return { users, loadAllUsers: allUsers, heroPowerFn: heroPower, storage, limit };
+  }
+
   app.get('/api/leaderboard', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildPowerLeaderboard(await allUsers(), heroPower, limit);
-    res.json({ leaderboard, mode: 'power' });
+    const cached = readLeaderboardCache('power', limit);
+    if (cached) return res.json(cached);
+    const fromZset = await getPowerLeaderboard(zsetOpts(limit));
+    const leaderboard = fromZset || buildPowerLeaderboard(await allUsers(), heroPower, limit);
+    const payload = { leaderboard, mode: 'power' };
+    writeLeaderboardCache('power', limit, payload);
+    res.json(payload);
   });
 
   // Сезонный рейтинг застройки — главный зачёт 30-дневного сезона.
   app.get('/api/leaderboard/prosperity', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildProsperityLeaderboard(await allUsers(), limit);
-    res.json({ leaderboard, mode: 'prosperity' });
+    const cached = readLeaderboardCache('prosperity', limit);
+    if (cached) return res.json(cached);
+    const fromZset = await getProsperityLeaderboard(zsetOpts(limit));
+    const leaderboard = fromZset || buildProsperityLeaderboard(await allUsers(), limit);
+    const payload = { leaderboard, mode: 'prosperity' };
+    writeLeaderboardCache('prosperity', limit, payload);
+    res.json(payload);
   });
 
   app.get('/api/leaderboard/floors', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildFloorLeaderboard(await allUsers(), limit);
-    res.json({ leaderboard, mode: 'floors' });
+    const cached = readLeaderboardCache('floors', limit);
+    if (cached) return res.json(cached);
+    const fromZset = await getFloorLeaderboard(zsetOpts(limit));
+    const leaderboard = fromZset || buildFloorLeaderboard(await allUsers(), limit);
+    const payload = { leaderboard, mode: 'floors' };
+    writeLeaderboardCache('floors', limit, payload);
+    res.json(payload);
   });
 
   app.get('/api/leaderboard/wins', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildWinsLeaderboard(await allUsers(), limit);
-    res.json({ leaderboard, mode: 'wins' });
+    const cached = readLeaderboardCache('wins', limit);
+    if (cached) return res.json(cached);
+    const fromZset = await getWinsLeaderboard(zsetOpts(limit));
+    const leaderboard = fromZset || buildWinsLeaderboard(await allUsers(), limit);
+    const payload = { leaderboard, mode: 'wins' };
+    writeLeaderboardCache('wins', limit, payload);
+    res.json(payload);
   });
 
   app.get('/api/leaderboard/aphrodites', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-    const leaderboard = buildAphroditesLeaderboard(await allUsers(), limit);
-    res.json({ leaderboard, mode: 'aphrodites' });
+    const cached = readLeaderboardCache('aphrodites', limit);
+    if (cached) return res.json(cached);
+    const fromZset = await getAphroditesLeaderboard(zsetOpts(limit));
+    const leaderboard = fromZset || buildAphroditesLeaderboard(await allUsers(), limit);
+    const payload = { leaderboard, mode: 'aphrodites' };
+    writeLeaderboardCache('aphrodites', limit, payload);
+    res.json(payload);
   });
 
+  // Гильдейский борт остаётся на legacy-пути: скор — живой агрегат по
+  // member'ам и boss-логу, топ мал (≤30), выгоды от ZSET нет (см. leaderboards.js).
   app.get('/api/leaderboard/guilds', async (req, res) => {
     const limit = Math.min(50, Math.max(10, parseInt(req.query.limit, 10) || 30));
+    const cached = readLeaderboardCache('guilds', limit);
+    if (cached) return res.json(cached);
     const guilds = getGuilds();
     const leaderboard = buildGuildLeaderboard(guilds, await allUsers(), heroPower, limit);
-    res.json({ leaderboard, mode: 'guilds' });
+    const payload = { leaderboard, mode: 'guilds' };
+    writeLeaderboardCache('guilds', limit, payload);
+    res.json(payload);
   });
 
   app.get('/api/rank/tiers/:userId', (req, res) => {
@@ -121,4 +188,9 @@ function registerLeaderboardRoutes(app, deps) {
   });
 }
 
-module.exports = { registerLeaderboardRoutes, RANK_TIERS };
+module.exports = {
+  registerLeaderboardRoutes,
+  RANK_TIERS,
+  LEADERBOARD_CACHE_TTL_MS,
+  leaderboardResponseCache,
+};

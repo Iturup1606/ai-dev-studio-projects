@@ -179,6 +179,7 @@ export default function GameTabContent(props) {
         onUseCrafted={handleUseCrafted}
         craftBuffs={user.craftBuffs || []}
         onEquip={handleEquip}
+        onUnequip={handleUnequip}
         onSell={handleSellEquip}
       />
     );
@@ -235,6 +236,8 @@ export default function GameTabContent(props) {
         arenaEnergy={user.arenaEnergy}
         arenaEnergyMax={user.arenaEnergyMax}
         msUntilNextArenaEnergy={user.msUntilNextArenaEnergy}
+        dungeonEnergy={user.dungeonEnergy}
+        towerEnergy={user.towerEnergy}
         battleTeam={battleTeam}
         season={user.season}
         seasonFinale={user.seasonFinale}

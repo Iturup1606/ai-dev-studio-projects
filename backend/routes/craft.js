@@ -1,0 +1,272 @@
+// Крафт (кузница: переплавка материалов, рецепты, расходники) — роуты вынесены из server.js.
+const { RECIPE_BY_ID, enrichRecipe } = require('../equipment-data');
+const { rollEquipmentItem, formatCombatBonus } = require('../equipment-roll');
+const { backpackAddItem } = require('../backpack');
+const {
+  ensureUserMaterials,
+  canPayMaterials,
+  payMaterials,
+  insufficientMaterialsError,
+  getRecipeById,
+} = require('../materials');
+const { ensureCraftBuffs, useCraftedItem, publicCraftedItemEffects } = require('../crafted-items');
+const {
+  reforgeCommonMaterials,
+  reforgeRareToEpic,
+  sellMaterials,
+  dustExchange,
+  RESOURCE_MATERIAL_CONVERTERS,
+  MATERIAL_SELL_GOLD,
+  MATERIAL_SELL_RATIO,
+  REFORGE_COMMON_COST,
+  REFORGE_EPIC_COST,
+  DUST_EXCHANGE_COST,
+  DUST_EXCHANGE_REWARD,
+} = require('../economy-features');
+const { questProgress } = require('../daily-quests');
+
+function registerCraftRoutes(app, deps) {
+  const {
+    ac,
+    publicState,
+    saveDataToDisk,
+    respondPersistError,
+    withConflictRetry,
+    withIdempotentResult,
+    applyPassiveIncome,
+    normalizeEquipment,
+    enrichedCraftConfig,
+  } = deps;
+
+  app.get('/api/craft/config', (_req, res) => {
+    res.json({
+      ...enrichedCraftConfig(),
+      converters: RESOURCE_MATERIAL_CONVERTERS,
+      sellPrices: MATERIAL_SELL_GOLD,
+      sellRatio: MATERIAL_SELL_RATIO,
+      reforgeCost: REFORGE_COMMON_COST,
+      epicReforgeCost: REFORGE_EPIC_COST,
+      dustExchangeCost: DUST_EXCHANGE_COST,
+      dustExchangeReward: DUST_EXCHANGE_REWARD,
+      craftedItemEffects: publicCraftedItemEffects(),
+    });
+  });
+
+  // Обмен ресурсов замка на материалы кузницы отключён: он делал материалы
+  // бесконечными (золото/дерево есть всегда), обесценивая и сундуки боссов, и
+  // покупку материалов. Материалы теперь добываются боями или покупаются.
+  app.post('/api/craft/convert-resource', (_req, res) => {
+    res.status(410).json({
+      error: 'Обмен ресурсов на материалы отключён. Материалы выпадают из сундуков боссов.',
+      code: 'RESOURCE_CONVERT_DISABLED',
+    });
+  });
+
+  app.post('/api/craft/reforge', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { materialId, times } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        ensureUserMaterials(user);
+        const forged = reforgeCommonMaterials(user, materialId, times);
+        if (!forged.ok) return { status: 400, body: { error: forged.error } };
+        const result = { status: 200, body: { results: forged.results, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/craft/reforge-epic', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { materialId, targetMaterialId, times } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        ensureUserMaterials(user);
+        const forged = reforgeRareToEpic(user, materialId, targetMaterialId, times);
+        if (!forged.ok) return { status: 400, body: { error: forged.error } };
+        const result = { status: 200, body: { ...forged, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/craft/sell-material', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { materialId, amount } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        ensureUserMaterials(user);
+        const sold = sellMaterials(user, materialId, amount);
+        if (!sold.ok) return { status: 400, body: { error: sold.error } };
+        const result = { status: 200, body: { gold: sold.gold, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/dust/exchange', async (req, res) => {
+    try {
+      const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const result = dustExchange(user);
+        if (!result.ok) return { status: 400, body: { error: result.error } };
+        await saveDataToDisk(user.id);
+        return { status: 200, body: { reward: result.reward, user: publicState(user) } };
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  function executeMaterialCraft(user, recipeId) {
+    ensureUserMaterials(user);
+    normalizeEquipment(user);
+
+    const recipe = getRecipeById(recipeId);
+    if (!recipe) return { ok: false, status: 400, error: 'Неизвестный рецепт' };
+
+    if (!canPayMaterials(user, recipe.cost)) {
+      return { ok: false, status: 400, error: insufficientMaterialsError(user, recipe.cost) };
+    }
+
+    if (recipe.outputType === 'equip') {
+      const equipRecipe = RECIPE_BY_ID[recipe.outputId];
+      if (!equipRecipe) return { ok: false, status: 400, error: 'Снаряжение не найдено' };
+      if (user.equipmentInventory.includes(recipe.outputId)) {
+        return { ok: false, status: 409, error: 'Такой предмет уже создан. Продайте его перед повторным крафтом.' };
+      }
+      const add = backpackAddItem(user, 'equip', recipe.outputId, 1);
+      if (!add.ok) return { ok: false, status: 400, error: 'Рюкзак полон — освободите место' };
+      payMaterials(user, recipe.cost);
+      const roll = rollEquipmentItem(enrichRecipe(equipRecipe));
+      user.equipmentRolls[recipe.outputId] = roll;
+      if (!user.equipmentInventory.includes(recipe.outputId)) {
+        user.equipmentInventory.push(recipe.outputId);
+      }
+      questProgress(user, 'crafts');
+      return {
+        ok: true,
+        recipeId,
+        itemName: recipe.name,
+        outputType: recipe.outputType,
+        outputId: recipe.outputId,
+        item: {
+          ...enrichRecipe(equipRecipe),
+          roll,
+          bonus: roll.bonus,
+          bonusText: formatCombatBonus(roll.bonus),
+          power: roll.power,
+          rolled: true,
+        },
+        costPaid: recipe.cost,
+      };
+    } else if (recipe.outputType === 'crafted') {
+      const add = backpackAddItem(user, 'crafted', recipe.outputId, 1);
+      if (!add.ok) return { ok: false, status: 400, error: 'Рюкзак полон — освободите место' };
+      payMaterials(user, recipe.cost);
+    } else {
+      return { ok: false, status: 400, error: 'Неизвестный тип результата' };
+    }
+
+    questProgress(user, 'crafts');
+    return {
+      ok: true,
+      recipeId,
+      itemName: recipe.name,
+      outputType: recipe.outputType,
+      outputId: recipe.outputId,
+      costPaid: recipe.cost,
+    };
+  }
+
+  app.post('/api/craft/create', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { recipeId } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+
+        const lock = ac.assertActionAllowed(user, 'rewards');
+        if (!lock.ok) return { status: 403, body: lock };
+
+        applyPassiveIncome(user);
+        const crafted = executeMaterialCraft(user, recipeId);
+        if (!crafted.ok) return { status: crafted.status || 400, body: { error: crafted.error } };
+
+        const result = { status: 200, body: { ...crafted, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/craft/material', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { recipeId } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+
+        const lock = ac.assertActionAllowed(user, 'rewards');
+        if (!lock.ok) return { status: 403, body: lock };
+
+        applyPassiveIncome(user);
+        const crafted = executeMaterialCraft(user, recipeId);
+        if (!crafted.ok) return { status: crafted.status || 400, body: { error: crafted.error } };
+
+        const result = { status: 200, body: { ...crafted, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  app.post('/api/crafted/use', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { itemId } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+
+        const lock = ac.assertActionAllowed(user, 'rewards');
+        if (!lock.ok) return { status: 403, body: lock };
+
+        applyPassiveIncome(user);
+        ensureCraftBuffs(user);
+        const used = useCraftedItem(user, itemId);
+        if (!used.ok) return { status: 400, body: { error: used.error } };
+
+        const result = { status: 200, body: { ...used, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+}
+
+module.exports = { registerCraftRoutes };
