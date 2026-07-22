@@ -9,6 +9,9 @@ const {
   GOLD_SUMMON_DAILY_LIMIT,
   PASSIVE_OFFLINE_CAP_HOURS,
   PASSIVE_OFFLINE_CAP_SECONDS,
+  PASSIVE_OFFLINE_CAP_HOURS_NEW,
+  PASSIVE_OFFLINE_CAP_SECONDS_NEW,
+  NEWCOMER_GRACE_DAYS,
   REFERRAL_QUALIFY_LEVEL,
   REFERRAL_QUALIFY_WINS,
   ensureCrystalEconomyDay,
@@ -18,6 +21,7 @@ const {
   goldSummonLeft,
   publicGoldSummonStatus,
   referralMeetsQualification,
+  isNewcomerAccount,
   capOfflineSeconds,
 } = require('../economy-limits');
 
@@ -151,12 +155,13 @@ describe('оффлайн-кап пассивного дохода — 12 час�
   });
 
   it('seconds above the cap are clipped, below pass through', () => {
-    assert.equal(capOfflineSeconds(13 * 3600), 12 * 3600);
-    assert.equal(capOfflineSeconds(7 * 24 * 3600), 12 * 3600, 'неделя оффлайна = те же 12ч');
-    assert.equal(capOfflineSeconds(3600), 3600);
-    assert.equal(capOfflineSeconds(0), 0);
-    assert.equal(capOfflineSeconds(-10), 0);
-    assert.equal(capOfflineSeconds(NaN), 0);
+    const user = {}; // без createdAt — обычный кап
+    assert.equal(capOfflineSeconds(user, 13 * 3600), 12 * 3600);
+    assert.equal(capOfflineSeconds(user, 7 * 24 * 3600), 12 * 3600, 'неделя оффлайна = те же 12ч');
+    assert.equal(capOfflineSeconds(user, 3600), 3600);
+    assert.equal(capOfflineSeconds(user, 0), 0);
+    assert.equal(capOfflineSeconds(user, -10), 0);
+    assert.equal(capOfflineSeconds(user, NaN), 0);
   });
 
   it('applyPassiveIncome applies the cap and exposes the clipped flag', () => {
@@ -173,5 +178,41 @@ describe('оффлайн-кап пассивного дохода — 12 час�
     const fn = SERVER_SRC.slice(fnStart, fnStart + 4000);
     assert.ok(fn.includes('goldSummonLeft'), 'altar remaining pulls go to the client');
     assert.ok(fn.includes('passiveIncomeCapped'), 'offline-cap flag goes to the client');
+  });
+});
+
+describe('newcomer grace (1.4.5) — аккаунтам младше 7 дней оффлайн-кап 24 часа', () => {
+  const NOW = Date.UTC(2026, 0, 15, 12);
+  const DAY_MS = 24 * 3600 * 1000;
+
+  it('grace constants: 24 hours for accounts younger than 7 days', () => {
+    assert.equal(PASSIVE_OFFLINE_CAP_HOURS_NEW, 24);
+    assert.equal(PASSIVE_OFFLINE_CAP_SECONDS_NEW, 24 * 3600);
+    assert.equal(NEWCOMER_GRACE_DAYS, 7);
+  });
+
+  it('isNewcomerAccount определяет возраст по user.createdAt', () => {
+    assert.equal(isNewcomerAccount({ createdAt: NOW - 3 * DAY_MS }, NOW), true, '3 дня — новичок');
+    assert.equal(isNewcomerAccount({ createdAt: NOW - (7 * DAY_MS - 1) }, NOW), true, 'почти 7 дней — ещё новичок');
+    assert.equal(isNewcomerAccount({ createdAt: NOW - 7 * DAY_MS }, NOW), false, 'ровно 7 дней — уже нет');
+    assert.equal(isNewcomerAccount({ createdAt: NOW - 30 * DAY_MS }, NOW), false, 'месяц — ветеран');
+    assert.equal(isNewcomerAccount({}, NOW), false, 'без createdAt — консервативно не новичок');
+    assert.equal(isNewcomerAccount(null, NOW), false);
+  });
+
+  it('новичку неделя оффлайна обрезается до 24ч, ветерану — до 12ч', () => {
+    const newcomer = { createdAt: NOW - 2 * DAY_MS };
+    const veteran = { createdAt: NOW - 30 * DAY_MS };
+    assert.equal(capOfflineSeconds(newcomer, 7 * 24 * 3600, NOW), 24 * 3600);
+    assert.equal(capOfflineSeconds(newcomer, 13 * 3600, NOW), 13 * 3600, '13ч целиком проходят новичку');
+    assert.equal(capOfflineSeconds(veteran, 7 * 24 * 3600, NOW), 12 * 3600);
+    assert.equal(capOfflineSeconds(veteran, 13 * 3600, NOW), 12 * 3600);
+  });
+
+  it('applyPassiveIncome передаёт user в capOfflineSeconds', () => {
+    const fnStart = SERVER_SRC.indexOf('function applyPassiveIncome(user)');
+    assert.ok(fnStart > 0);
+    const fn = SERVER_SRC.slice(fnStart, fnStart + 1200);
+    assert.ok(fn.includes('capOfflineSeconds(user, rawSec)'), 'offline cap must account for account age');
   });
 });

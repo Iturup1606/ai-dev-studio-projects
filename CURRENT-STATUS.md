@@ -1,6 +1,28 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-22 — версия **1.4.4**._
+_Last updated: 2026-07-22 — версия **1.4.5**._
+
+## 🔧 Версия 1.4.5 (2026-07-22) — идемпотентность выдачи, retry на все траты, баланс пыли
+
+- **Идемпотентность выдачи** (`backend/request-replay.js`): результат успешной
+  операции кэшируется по `requestId` в профиле (TTL 24ч, лимит 100) в том же
+  CAS-сохранении, что и выдача. Повтор запроса при потерянном ответе возвращает
+  сохранённый результат БЕЗ повторной выдачи (summon, summon/gold, buy-pack,
+  levelup, skill, amulets, equipment/craft). Раньше: списание no-op, а выдача
+  дублировалась (лишние герои/pity, двойной товар, +1 уровень бесплатно).
+- **withConflictRetry на все оставшиеся траты**: star-up, backpack expand/destroy,
+  hero/fuse, equipment/sell, hero/stats, craft/*, dust/exchange, castle/invest,
+  season-pass/buy, guild/create, chest/open, profile/rename, season/finale/attack.
+  Прямые списания переведены на `chargeResources` с requestId (payCost убран
+  из server.js).
+- **Guild CAS**: Lua CAS на guild blob с merge по-гильдии при конфликте;
+  дедуп сундука tier-5 через SET NX в KV (переживает cold start).
+- **Админка**: кнопка вайпа переименована в «☠️ ПОЛНЫЙ ВАЙП (все игроки)» +
+  явный confirm, что это НЕ сезонный ролловер.
+- **Баланс**: пыль ×1.5 (сундуки 6–15/18–38/45–83, экспедиция 21–36, бои +3) —
+  звёзды legendary 1→5 теперь ~3–6 сезонов; `xp_boost` — кулдаун 1 день
+  (скупка уровней лорда за золото закрыта); newcomer grace — оффлайн-кап
+  пассивки 24ч для аккаунтов младше 7 дней (было 12ч для всех).
 
 ## 🔧 Версия 1.4.4 (2026-07-22) — персистентность research/территорий, честный UI, лаборатория дешевле
 

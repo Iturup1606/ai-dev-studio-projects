@@ -193,6 +193,13 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   }
 
   async function resetSeason() {
+    if (!window.confirm(
+      'ПОЛНЫЙ ВАЙП ВСЕХ ИГРОКОВ.\n\n'
+      + 'Это НЕ обычный сезонный ролловер: у каждого игрока герои откатываются на 1 уровень, '
+      + 'экипировка, материалы и рюкзак стираются, здания и ресурсы сбрасываются к стартовым.\n\n'
+      + 'Действие необратимо (у каждого игрока останется только архив для ручного восстановления).\n\n'
+      + 'Продолжить?',
+    )) return;
     setBusy(true); setError(''); setSeasonResult(null);
     try {
       const data = await adminRequest('/api/admin/season/reset', { confirm: seasonConfirm });
@@ -689,13 +696,13 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
       <section className="admin-economy__panel admin-danger">
         <div className="admin-mail__heading">
-          <div><h2>⚠️ Сброс сезона (вживую)</h2><p>Сбрасывает сезонный прогресс <strong>ВСЕХ</strong> игроков (уровни, ресурсы, здания, PvP и т.д.). Герои и звёзды, покупки, косmetics — сохраняются. У каждого игрока создаётся архив для восстановления. <strong>Необратимо.</strong> Для подтверждения введите <code>RESET SEASON</code>.</p></div>
+          <div><h2>☠️ ПОЛНЫЙ ВАЙП (все игроки)</h2><p>Это <strong>НЕ</strong> обычный сезонный ролловер. Стирает прогресс <strong>ВСЕХ</strong> игроков до старта сезона: герои откатываются на 1 уровень, экипировка, материалы и рюкзак удаляются, здания и ресурсы сбрасываются к стартовым. Сохраняются только звёзды героев, покупки и косметика. У каждого игрока создаётся архив для ручного восстановления. <strong>Необратимо.</strong> Для подтверждения введите <code>RESET SEASON</code> и подтвердите диалог.</p></div>
         </div>
         <div className="admin-mod__lookup">
           <label>Подтверждение<input value={seasonConfirm} onChange={(e) => setSeasonConfirm(e.target.value)} placeholder="RESET SEASON" /></label>
-          <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON'} onClick={resetSeason}>Сбросить сезон</button>
+          <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON'} onClick={resetSeason}>☠️ ПОЛНЫЙ ВАЙП (все игроки)</button>
         </div>
-        {seasonResult && <div className="admin-mail__success"><strong>Сезон сброшен</strong><span>Игроков затронуто: {seasonResult.reset}</span></div>}
+        {seasonResult && <div className="admin-mail__success"><strong>Вайп выполнен</strong><span>Игроков затронуто: {seasonResult.reset}</span></div>}
       </section>
     </main>
   );

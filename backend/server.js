@@ -42,7 +42,6 @@ const {
   insufficientCostError,
   unknownResourceTypeError,
   canPayCost,
-  payCost,
 } = require('./resources');
 const { computeUserPower, heroPower: calcHeroPower } = require('./hero-power');
 const {
@@ -1411,10 +1410,11 @@ function applyPassiveIncome(user) {
   const now = Date.now();
   const rawSec = (now - user.lastUpdate) / 1000;
   if (!Number.isFinite(rawSec) || rawSec <= 0) return;
-  // Оффлайн-кап: доход начисляется максимум за PASSIVE_OFFLINE_CAP_HOURS (12ч).
+  // Оффлайн-кап: доход начисляется максимум за PASSIVE_OFFLINE_CAP_HOURS (12ч),
+  // новичкам (< NEWCOMER_GRACE_DAYS дней) — за 24ч (1.4.5, newcomer grace).
   // Флаг passiveIncomeCapped уходит в publicState — клиент может показать,
   // что доход обрезан капом.
-  const sec = capOfflineSeconds(rawSec);
+  const sec = capOfflineSeconds(user, rawSec);
   user.passiveIncomeCapped = rawSec > sec;
   const beforePassive = {
     gold: user.resources.gold || 0,
@@ -2536,15 +2536,21 @@ app.get('/api/season/finale', (req, res) => {
   return res.json({ finale: publicSeasonFinale(user, battleTeamPower(user)) });
 });
 
-app.post('/api/season/finale/attack', (req, res) => {
-  const user = users[req.body.userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const lock = ac.assertActionAllowed(user, 'battle');
-  if (!lock.ok) return res.status(403).json(lock);
-  const result = attackSeasonFinale(user, battleTeamPower(user));
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  saveDataToDisk();
-  return res.json({ ...result, user: publicState(user) });
+app.post('/api/season/finale/attack', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      const lock = ac.assertActionAllowed(user, 'battle');
+      if (!lock.ok) return { status: 403, body: lock };
+      const result = attackSeasonFinale(user, battleTeamPower(user));
+      if (!result.ok) return { status: 400, body: { error: result.error } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { ...result, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 app.get('/api/season/reset-preview/:userId', async (req, res) => {
@@ -2743,30 +2749,45 @@ app.post('/api/profile/nick', (req, res) => {
 
 // Платная смена ника: первая смена бесплатно, далее NICK_RENAME_COST алмазов.
 const NICK_RENAME_COST = 500;
-app.post('/api/profile/rename', (req, res) => {
-  const { userId, nick } = req.body || {};
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/profile/rename', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body?.userId, async (user) => {
+      const { nick } = req.body || {};
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const changes = user.nickChanges || 0;
-  const cost = changes === 0 ? 0 : NICK_RENAME_COST;
-  if (cost > 0 && (user.resources?.crystals || 0) < cost) {
-    return res.status(400).json({ error: `Нужно ${cost} алмазов для смены имени`, code: 'INSUFFICIENT_CRYSTALS', cost });
+      const changes = user.nickChanges || 0;
+      const cost = changes === 0 ? 0 : NICK_RENAME_COST;
+      if (cost > 0 && (user.resources?.crystals || 0) < cost) {
+        return { status: 400, body: { error: `Нужно ${cost} алмазов для смены имени`, code: 'INSUFFICIENT_CRYSTALS', cost } };
+      }
+
+      const result = applyLordName(user, nick, { force: true });
+      if (!result.ok) return { status: 400, body: { error: result.error, code: result.code } };
+
+      if (cost > 0) {
+        const charge = ac.chargeResources(user, { crystals: cost }, {
+          actionType: 'profile_rename',
+          requestId: req.securityContext?.requestId,
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      }
+      user.nickChanges = changes + 1;
+      await saveDataToDisk(user.id);
+      return {
+        status: 200,
+        body: {
+          firstName: user.firstName,
+          displayName: displayLordName(user),
+          charged: cost,
+          nextCost: NICK_RENAME_COST,
+          user: publicState(user),
+        },
+      };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-
-  const result = applyLordName(user, nick, { force: true });
-  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
-
-  if (cost > 0) user.resources.crystals -= cost;
-  user.nickChanges = changes + 1;
-  saveDataToDisk();
-  res.json({
-    firstName: user.firstName,
-    displayName: displayLordName(user),
-    charged: cost,
-    nextCost: NICK_RENAME_COST,
-    user: publicState(user),
-  });
 });
 
 // Надеть рамку/корону профиля (slot: 'frame' | 'crown').
@@ -2862,7 +2883,7 @@ app.get('/api/summon/odds', (_req, res) => {
 
 app.post('/api/summon', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { count } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       applyPassiveIncome(user);
@@ -2913,21 +2934,29 @@ app.post('/api/summon', async (req, res) => {
           // Guild blob пишется вне CAS игрока: при STORAGE_CONFLICT op
           // выполняется повторно, и без дедупа сундук задвоится. Ключ —
           // requestId запроса + номер пулла: ретрай того же HTTP-запроса
-          // повторно сундук не создаст. Best-effort (ключи живут в памяти
-          // инстанса и в guild blob): холодный старт между попытками теоретически
-          // может дать дубль — приемлемый остаточный риск без переархитектуры.
+          // повторно сундук не создаст. Дедуп двухуровневый: ключи в памяти
+          // и guild blob (могут быть затёрты last-write-wins при гонке
+          // инстансов) + атомарный SET NX в KV, переживающий cold start.
           const chestKey = `legendary_summon:${requestId || 'noreq'}:${i}`;
           ag.chestSpawnKeys = (ag.chestSpawnKeys || []).slice(-50);
           if (!ag.chestSpawnKeys.includes(chestKey)) {
-            ag.chestSpawnKeys.push(chestKey);
-            alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800 * ECON_SCALE, wood: 300 * ECON_SCALE, stone: 300 * ECON_SCALE, crystals: 5 });
+            const claim = await storage.claimGuildChestSpawn(chestKey);
+            // claim.claimed=false → тот же requestId уже создал сундук (retry
+            // после конфликта/таймаута): повторно не спавним. При недоступном
+            // KV claim деградирует до claimed=true — старое best-effort поведение.
+            if (claim.claimed) {
+              ag.chestSpawnKeys.push(chestKey);
+              alliance.spawnAllianceChest(ag, 'legendary_summon', { gold: 800 * ECON_SCALE, wood: 300 * ECON_SCALE, stone: 300 * ECON_SCALE, crystals: 5 });
+            }
           }
         }
       }
 
       questProgress(user, 'summons', n);
+      const result = { status: 200, body: { user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -2937,7 +2966,7 @@ app.post('/api/summon', async (req, res) => {
 
 app.post('/api/summon/gold', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { count } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       applyPassiveIncome(user);
@@ -2972,8 +3001,10 @@ app.post('/api/summon/gold', async (req, res) => {
       summonDay.pulls += n;
 
       questProgress(user, 'summons', n);
+      const result = { status: 200, body: { user: publicState(user), pulls, paidWith: 'gold', goldSummon: publicGoldSummonStatus(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user), pulls, paidWith: 'gold', goldSummon: publicGoldSummonStatus(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -2987,7 +3018,7 @@ app.get('/api/equipment/catalog', (_req, res) => {
 
 app.post('/api/equipment/craft', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { recipeId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       applyPassiveIncome(user);
@@ -3007,12 +3038,18 @@ app.post('/api/equipment/craft', async (req, res) => {
       const add = backpackAddItem(user, 'equip', recipeId, 1);
       if (!add.ok) return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
 
-      payCost(user, cost);
+      // chargeResources (а не payCost): requestId-дедуп списания + audit-лог,
+      // как в соседних тратах. canPayCost выше уже дал человеческую ошибку.
+      const charge = ac.chargeResources(user, cost, {
+        actionType: 'equipment_craft',
+        requestId: req.securityContext?.requestId,
+        meta: { recipeId },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
       const roll = rollEquipmentItem(enrichRecipe(recipe));
       user.equipmentRolls[recipeId] = roll;
       user.equipmentInventory.push(recipeId);
       questProgress(user, 'crafts');
-      await saveDataToDisk();
       const item = {
         ...enrichRecipe(recipe),
         roll,
@@ -3021,7 +3058,7 @@ app.post('/api/equipment/craft', async (req, res) => {
         power: roll.power,
         rolled: true,
       };
-      return {
+      const result = {
         status: 200,
         body: {
           user: publicState(user),
@@ -3029,6 +3066,9 @@ app.post('/api/equipment/craft', async (req, res) => {
           costPaid: cost,
         },
       };
+      markResult(result);
+      await saveDataToDisk();
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -3063,32 +3103,38 @@ app.post('/api/equipment/unequip', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
-app.post('/api/equipment/sell', (req, res) => {
-  const { userId, recipeId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  normalizeEquipment(user);
+app.post('/api/equipment/sell', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { recipeId } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      normalizeEquipment(user);
 
-  const recipe = RECIPE_BY_ID[recipeId];
-  if (!recipe) return res.status(400).json({ error: 'unknown recipe' });
-  if (!user.equipmentInventory.includes(recipeId)) {
-    return res.status(400).json({ error: 'Предмет не найден' });
+      const recipe = RECIPE_BY_ID[recipeId];
+      if (!recipe) return { status: 400, body: { error: 'unknown recipe' } };
+      if (!user.equipmentInventory.includes(recipeId)) {
+        return { status: 400, body: { error: 'Предмет не найден' } };
+      }
+      if (user.equipped[recipe.slot] === recipeId) {
+        delete user.equipped[recipe.slot];
+      }
+      user.equipmentInventory = user.equipmentInventory.filter((id) => id !== recipeId);
+      delete user.equipmentRolls[recipeId];
+      backpackRemoveItem(user, 'equip', recipeId, 1);
+      const gold = sellGoldForRecipe(recipe);
+      user.resources.gold = (user.resources.gold || 0) + gold;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { user: publicState(user), gold, recipeId } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-  if (user.equipped[recipe.slot] === recipeId) {
-    delete user.equipped[recipe.slot];
-  }
-  user.equipmentInventory = user.equipmentInventory.filter((id) => id !== recipeId);
-  delete user.equipmentRolls[recipeId];
-  backpackRemoveItem(user, 'equip', recipeId, 1);
-  const gold = sellGoldForRecipe(recipe);
-  user.resources.gold = (user.resources.gold || 0) + gold;
-  saveDataToDisk();
-  res.json({ user: publicState(user), gold, recipeId });
 });
 
 app.post('/api/hero/levelup', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       applyPassiveIncome(user);
@@ -3109,8 +3155,10 @@ app.post('/api/hero/levelup', async (req, res) => {
 
       hero.level += 1;
       questProgress(user, 'heroLevelUps');
+      const result = { status: 200, body: { user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk();
-      return { status: 200, body: { user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -3120,7 +3168,7 @@ app.post('/api/hero/levelup', async (req, res) => {
 
 app.post('/api/hero/skill/upgrade', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid, slot, currency = 'crystals' } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       applyPassiveIncome(user);
@@ -3150,8 +3198,7 @@ app.post('/api/hero/skill/upgrade', async (req, res) => {
       if (!charge.ok) return { status: 400, body: { error: charge.error, costOptions: skillUpgradeCostOptions(skill.level) } };
 
       skill.level += 1;
-      await saveDataToDisk(user.id);
-      return {
+      const result = {
         status: 200,
         body: {
           user: publicState(user),
@@ -3161,6 +3208,9 @@ app.post('/api/hero/skill/upgrade', async (req, res) => {
           nextCost: skillUpgradeCostOptions(skill.level),
         },
       };
+      markResult(result);
+      await saveDataToDisk(user.id);
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -3172,85 +3222,103 @@ app.get('/api/hero/stats/config', (req, res) => {
   res.json(publicHeroStatsConfig());
 });
 
-app.post('/api/hero/stats/upgrade', (req, res) => {
-  const { userId, heroUid, heroId, stat } = req.body;
-  const uid = heroUid || heroId;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ ok: false, error: 'not found' });
+app.post('/api/hero/stats/upgrade', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { heroUid, heroId, stat } = req.body;
+      const uid = heroUid || heroId;
+      if (!user) return { status: 404, body: { ok: false, error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'hero_upgrade');
-  if (!lock.ok) return res.status(403).json({ ok: false, ...lock });
+      const lock = ac.assertActionAllowed(user, 'hero_upgrade');
+      if (!lock.ok) return { status: 403, body: { ok: false, ...lock } };
 
-  if (!uid || !stat || !STAT_KEYS.includes(stat)) {
-    return res.status(400).json({ ok: false, error: 'invalid stat or heroId' });
-  }
+      if (!uid || !stat || !STAT_KEYS.includes(stat)) {
+        return { status: 400, body: { ok: false, error: 'invalid stat or heroId' } };
+      }
 
-  const hero = user.heroes.find((h) => h.uid === uid);
-  if (!hero) return res.status(404).json({ ok: false, error: 'hero not found' });
+      const hero = user.heroes.find((h) => h.uid === uid);
+      if (!hero) return { status: 404, body: { ok: false, error: 'hero not found' } };
 
-  applyPassiveIncome(user);
-  ensureHeroStatLevels(hero);
-  const currentLevel = hero.statLevels[stat];
-  if (currentLevel >= MAX_STAT_LEVEL) {
-    return res.status(400).json({ ok: false, error: 'max level' });
-  }
+      applyPassiveIncome(user);
+      ensureHeroStatLevels(hero);
+      const currentLevel = hero.statLevels[stat];
+      if (currentLevel >= MAX_STAT_LEVEL) {
+        return { status: 400, body: { ok: false, error: 'max level' } };
+      }
 
-  const cost = upgradeCostFor(stat, currentLevel);
-  const trainingDiscount = getResearchEffect(user, 'training');
-  const scaledCost = {};
-  Object.entries(cost).forEach(([k, v]) => {
-    scaledCost[k] = Math.max(1, Math.round(v * (1 - trainingDiscount)));
-  });
-  const miss = findMissingResource(user, scaledCost);
-  if (miss) {
-    const missing = {};
-    if (miss.invalid) {
-      return res.status(400).json({ ok: false, error: `unknown resource: ${miss.key}` });
-    }
-    missing[miss.key] = miss.need - miss.have;
-    for (const [k, need] of Object.entries(scaledCost)) {
-      const have = getResourceAmount(user, k);
-      if (have < need) missing[k] = need - have;
-    }
-    return res.status(400).json({
-      ok: false,
-      error: 'NOT_ENOUGH_RESOURCES',
-      missing,
-      message: insufficientCostError(user, scaledCost),
+      const cost = upgradeCostFor(stat, currentLevel);
+      const trainingDiscount = getResearchEffect(user, 'training');
+      const scaledCost = {};
+      Object.entries(cost).forEach(([k, v]) => {
+        scaledCost[k] = Math.max(1, Math.round(v * (1 - trainingDiscount)));
+      });
+      const miss = findMissingResource(user, scaledCost);
+      if (miss) {
+        const missing = {};
+        if (miss.invalid) {
+          return { status: 400, body: { ok: false, error: `unknown resource: ${miss.key}` } };
+        }
+        missing[miss.key] = miss.need - miss.have;
+        for (const [k, need] of Object.entries(scaledCost)) {
+          const have = getResourceAmount(user, k);
+          if (have < need) missing[k] = need - have;
+        }
+        return {
+          status: 400,
+          body: {
+            ok: false,
+            error: 'NOT_ENOUGH_RESOURCES',
+            missing,
+            message: insufficientCostError(user, scaledCost),
+          },
+        };
+      }
+
+      // chargeResources (а не payCost): requestId-дедуп списания + audit-лог.
+      const charge = ac.chargeResources(user, scaledCost, {
+        actionType: 'hero_stat_upgrade',
+        requestId: req.securityContext?.requestId,
+        meta: { heroUid: uid, stat },
+      });
+      if (!charge.ok) return { status: 400, body: { ok: false, error: charge.error } };
+      hero.statLevels[stat] = currentLevel + 1;
+      const newLevel = hero.statLevels[stat];
+      questProgress(user, 'heroLevelUps');
+      ac.runAntiAbuseChecks(user, 'hero_upgrade', req, { stat, level: newLevel });
+      await saveDataToDisk(user.id);
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          hero: {
+            ...hero,
+            stats: statsAtLevel(hero),
+            maxHp: heroMaxHp(hero, user.buildings.kazarma?.level || 1),
+            statLevels: { ...hero.statLevels },
+            statUpgrades: publicStatLevels(hero),
+          },
+          resources: {
+            gold: Math.floor(user.resources.gold),
+            wood: Math.floor(user.resources.wood),
+            stone: Math.floor(user.resources.stone),
+            iron: Math.floor(user.resources.iron || 0),
+            crystals: Math.floor(user.resources.crystals),
+          },
+          upgradedStat: {
+            stat,
+            level: newLevel,
+            bonus: getStatBonusValue(stat, newLevel),
+            bonusLabel: getStatBonusLabel(stat, newLevel),
+          },
+          user: publicState(user),
+        },
+      };
     });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-
-  payCost(user, scaledCost);
-  hero.statLevels[stat] = currentLevel + 1;
-  const newLevel = hero.statLevels[stat];
-  questProgress(user, 'heroLevelUps');
-  ac.runAntiAbuseChecks(user, 'hero_upgrade', req, { stat, level: newLevel });
-  saveDataToDisk();
-
-  res.json({
-    ok: true,
-    hero: {
-      ...hero,
-      stats: statsAtLevel(hero),
-      maxHp: heroMaxHp(hero, user.buildings.kazarma?.level || 1),
-      statLevels: { ...hero.statLevels },
-      statUpgrades: publicStatLevels(hero),
-    },
-    resources: {
-      gold: Math.floor(user.resources.gold),
-      wood: Math.floor(user.resources.wood),
-      stone: Math.floor(user.resources.stone),
-      iron: Math.floor(user.resources.iron || 0),
-      crystals: Math.floor(user.resources.crystals),
-    },
-    upgradedStat: {
-      stat,
-      level: newLevel,
-      bonus: getStatBonusValue(stat, newLevel),
-      bonusLabel: getStatBonusLabel(stat, newLevel),
-    },
-    user: publicState(user),
-  });
 });
 
 // ── Снаряжение лорда ──
@@ -3592,21 +3660,21 @@ function rollChestRewards(user, chestId) {
     rewards.gold = Math.round((rand(280, 520) + tier * 45) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(100, 180) + tier * 20) * tierBand) * ECON_SCALE;
     rewards.stone = Math.round((rand(80, 140) + tier * 15) * tierBand) * ECON_SCALE;
-    rewards.heroDust = rand(4, 10);
+    rewards.heroDust = rand(6, 15); // 1.4.5: ×1.5 (было 4–10)
     if (Math.random() < 0.18) rewards.crystals = rand(3, 8);
   } else if (chestId === 'iron') {
     rewards.gold = Math.round((rand(820, 1450) + tier * 115) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(260, 420) + tier * 45) * tierBand) * ECON_SCALE;
     rewards.stone = Math.round((rand(220, 340) + tier * 38) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(8, 18);
-    rewards.heroDust = rand(12, 25);
+    rewards.heroDust = rand(18, 38); // 1.4.5: ×1.5 (было 12–25)
     if (Math.random() < 0.3) rewards.summonCards = 1;
   } else if (chestId === 'gold') {
     rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand) * ECON_SCALE;
     rewards.stone = Math.round((rand(520, 880) + tier * 85) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(20, 45);
-    rewards.heroDust = rand(30, 55);
+    rewards.heroDust = rand(45, 83); // 1.4.5: ×1.5 (было 30–55)
     rewards.summonCards = rand(1, 2);
   }
   // 1.3.5: сундуки давали слишком много базовых ресурсов — режем золото/дерево/
@@ -3629,95 +3697,104 @@ function applyChestRewards(user, rewards) {
   user.heroDust = (user.heroDust || 0) + rewards.heroDust;
 }
 
-app.post('/api/chest/open', (req, res) => {
-  const { userId, chestId, count } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  if (!CHEST_TYPES[chestId]) return res.status(400).json({ error: 'Неизвестный тип сундука' });
+app.post('/api/chest/open', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { chestId, count } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      if (!CHEST_TYPES[chestId]) return { status: 400, body: { error: 'Неизвестный тип сундука' } };
 
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
 
-  applyPassiveIncome(user);
-  ensureUserMaterials(user);
+      applyPassiveIncome(user);
+      ensureUserMaterials(user);
 
-  const requestId = req.securityContext?.requestId;
+      const requestId = req.securityContext?.requestId;
 
-  if (isBossChestId(chestId)) {
-    const openClaimId = `boss_chest_open_${requestId}_${chestId}`;
-    const dup = ac.assertNotClaimed(user, 'boss_chest_open', openClaimId);
-    if (!dup.ok) return res.status(400).json(dup);
+      if (isBossChestId(chestId)) {
+        const openClaimId = `boss_chest_open_${requestId}_${chestId}`;
+        const dup = ac.assertNotClaimed(user, 'boss_chest_open', openClaimId);
+        if (!dup.ok) return { status: 400, body: dup };
 
-    const result = openBossChest(user, chestId);
-    if (!result.ok) return res.status(400).json({ error: result.error });
+        const result = openBossChest(user, chestId);
+        if (!result.ok) return { status: 400, body: { error: result.error } };
 
-    ensureAccountExpertise(user);
-    const bloodRubiesDrop = rollBloodRubyDrop('boss_chest', user.expertise);
-    if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'boss_chest');
+        ensureAccountExpertise(user);
+        const bloodRubiesDrop = rollBloodRubyDrop('boss_chest', user.expertise);
+        if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'boss_chest');
 
-    ac.recordClaim(user, 'boss_chest_open', openClaimId, { requestId, chestId });
-    questProgress(user, 'chestsOpened', 1);
-    ac.runAntiAbuseChecks(user, 'reward', req, { chestId, type: 'boss_chest' });
-    saveDataToDisk();
+        ac.recordClaim(user, 'boss_chest_open', openClaimId, { requestId, chestId });
+        questProgress(user, 'chestsOpened', 1);
+        ac.runAntiAbuseChecks(user, 'reward', req, { chestId, type: 'boss_chest' });
+        await saveDataToDisk(user.id);
 
-    const chestDef = CHEST_TYPES[chestId];
-    return res.json({
-      chestId,
-      chestName: chestDef?.name || chestId,
-      isBossChest: true,
-      drops: result.drops,
-      bloodRubiesDrop,
-      materials: { ...(user.materials || {}) },
-      user: publicState(user),
+        const chestDef = CHEST_TYPES[chestId];
+        return {
+          status: 200,
+          body: {
+            chestId,
+            chestName: chestDef?.name || chestId,
+            isBossChest: true,
+            drops: result.drops,
+            bloodRubiesDrop,
+            materials: { ...(user.materials || {}) },
+            user: publicState(user),
+          },
+        };
+      }
+
+      if (!CLASSIC_CHEST_IDS.has(chestId)) {
+        return { status: 400, body: { error: 'Неизвестный тип сундука' } };
+      }
+
+      const have = backpackCount(user, 'chest', chestId);
+      const toOpen = Math.max(1, Math.min(count || 1, have, 10));
+      if (have < 1) return { status: 400, body: { error: 'Нет такого сундука в рюкзаке' } };
+
+      const openClaimId = `chest_open_${requestId}`;
+      const dup = ac.assertNotClaimed(user, 'chest_open', openClaimId);
+      if (!dup.ok) return { status: 400, body: dup };
+
+      const total = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
+      const opened = [];
+      for (let i = 0; i < toOpen; i++) {
+        const r = rollChestRewards(user, chestId);
+        opened.push(r);
+        for (const k of Object.keys(total)) total[k] += r[k];
+      }
+      backpackRemoveItem(user, 'chest', chestId, toOpen);
+      ensureAccountExpertise(user);
+      const scaledTotal = scaleRewardsByAccountTalents({
+        gold: total.gold,
+        wood: total.wood,
+        stone: total.stone,
+        crystals: total.crystals,
+        summonCards: total.summonCards,
+        heroDust: total.heroDust,
+      }, user.expertise);
+      ac.applyResourceChange(user, scaledTotal, {
+        actionType: 'chest_open',
+        requestId,
+        meta: { chestId, count: toOpen, openClaimId },
+      });
+      const chestRubyKey = chestId === 'gold' ? 'chest_gold' : chestId === 'iron' ? 'chest_iron' : 'chest_wood';
+      let bloodRubiesDrop = 0;
+      for (let i = 0; i < toOpen; i++) {
+        bloodRubiesDrop += rollBloodRubyDrop(chestRubyKey, user.expertise);
+      }
+      if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, chestRubyKey);
+      ac.recordClaim(user, 'chest_open', openClaimId, { requestId, chestId, count: toOpen });
+      questProgress(user, 'chestsOpened', toOpen);
+      ac.runAntiAbuseChecks(user, 'reward', req, { chestId, count: toOpen });
+      await saveDataToDisk(user.id);
+
+      return { status: 200, body: { chestId, chestName: CHEST_TYPES[chestId].name, opened: toOpen, rewards: scaledTotal, bloodRubiesDrop, perChest: opened, user: publicState(user) } };
     });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-
-  if (!CLASSIC_CHEST_IDS.has(chestId)) {
-    return res.status(400).json({ error: 'Неизвестный тип сундука' });
-  }
-
-  const have = backpackCount(user, 'chest', chestId);
-  const toOpen = Math.max(1, Math.min(count || 1, have, 10));
-  if (have < 1) return res.status(400).json({ error: 'Нет такого сундука в рюкзаке' });
-
-  const openClaimId = `chest_open_${requestId}`;
-  const dup = ac.assertNotClaimed(user, 'chest_open', openClaimId);
-  if (!dup.ok) return res.status(400).json(dup);
-
-  const total = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
-  const opened = [];
-  for (let i = 0; i < toOpen; i++) {
-    const r = rollChestRewards(user, chestId);
-    opened.push(r);
-    for (const k of Object.keys(total)) total[k] += r[k];
-  }
-  backpackRemoveItem(user, 'chest', chestId, toOpen);
-  ensureAccountExpertise(user);
-  const scaledTotal = scaleRewardsByAccountTalents({
-    gold: total.gold,
-    wood: total.wood,
-    stone: total.stone,
-    crystals: total.crystals,
-    summonCards: total.summonCards,
-    heroDust: total.heroDust,
-  }, user.expertise);
-  ac.applyResourceChange(user, scaledTotal, {
-    actionType: 'chest_open',
-    requestId,
-    meta: { chestId, count: toOpen, openClaimId },
-  });
-  const chestRubyKey = chestId === 'gold' ? 'chest_gold' : chestId === 'iron' ? 'chest_iron' : 'chest_wood';
-  let bloodRubiesDrop = 0;
-  for (let i = 0; i < toOpen; i++) {
-    bloodRubiesDrop += rollBloodRubyDrop(chestRubyKey, user.expertise);
-  }
-  if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, chestRubyKey);
-  ac.recordClaim(user, 'chest_open', openClaimId, { requestId, chestId, count: toOpen });
-  questProgress(user, 'chestsOpened', toOpen);
-  ac.runAntiAbuseChecks(user, 'reward', req, { chestId, count: toOpen });
-  saveDataToDisk();
-
-  res.json({ chestId, chestName: CHEST_TYPES[chestId].name, opened: toOpen, rewards: scaledTotal, bloodRubiesDrop, perChest: opened, user: publicState(user) });
 });
 
 function resolveBossTier(ctx) {
@@ -3821,58 +3898,86 @@ app.post('/api/craft/convert-resource', (_req, res) => {
   });
 });
 
-app.post('/api/craft/reforge', (req, res) => {
-  const { userId, materialId, times } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  ensureUserMaterials(user);
-  const result = reforgeCommonMaterials(user, materialId, times);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  saveDataToDisk();
-  res.json({ results: result.results, user: publicState(user) });
+app.post('/api/craft/reforge', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { materialId, times } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      ensureUserMaterials(user);
+      const result = reforgeCommonMaterials(user, materialId, times);
+      if (!result.ok) return { status: 400, body: { error: result.error } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { results: result.results, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
-app.post('/api/craft/reforge-epic', (req, res) => {
-  const { userId, materialId, targetMaterialId, times } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  ensureUserMaterials(user);
-  const result = reforgeRareToEpic(user, materialId, targetMaterialId, times);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  saveDataToDisk();
-  res.json({ ...result, user: publicState(user) });
+app.post('/api/craft/reforge-epic', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { materialId, targetMaterialId, times } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      ensureUserMaterials(user);
+      const result = reforgeRareToEpic(user, materialId, targetMaterialId, times);
+      if (!result.ok) return { status: 400, body: { error: result.error } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { ...result, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
-app.post('/api/craft/sell-material', (req, res) => {
-  const { userId, materialId, amount } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  ensureUserMaterials(user);
-  const result = sellMaterials(user, materialId, amount);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  saveDataToDisk();
-  res.json({ gold: result.gold, user: publicState(user) });
+app.post('/api/craft/sell-material', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { materialId, amount } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      ensureUserMaterials(user);
+      const result = sellMaterials(user, materialId, amount);
+      if (!result.ok) return { status: 400, body: { error: result.error } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { gold: result.gold, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
-app.post('/api/dust/exchange', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const result = dustExchange(user);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  saveDataToDisk();
-  res.json({ reward: result.reward, user: publicState(user) });
+app.post('/api/dust/exchange', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      const result = dustExchange(user);
+      if (!result.ok) return { status: 400, body: { error: result.error } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { reward: result.reward, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
-app.post('/api/castle/invest', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  applyPassiveIncome(user);
-  const result = startCastleInvestment(user);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  saveDataToDisk();
-  res.json({ until: result.until, user: publicState(user) });
+app.post('/api/castle/invest', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      applyPassiveIncome(user);
+      const result = startCastleInvestment(user);
+      if (!result.ok) return { status: 400, body: { error: result.error } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { until: result.until, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 app.get('/api/shop/status/:userId', (req, res) => {
@@ -3974,53 +4079,71 @@ function executeMaterialCraft(user, recipeId) {
   };
 }
 
-app.post('/api/craft/create', (req, res) => {
-  const { userId, recipeId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/craft/create', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { recipeId } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
 
-  applyPassiveIncome(user);
-  const result = executeMaterialCraft(user, recipeId);
-  if (!result.ok) return res.status(result.status).json({ error: result.error });
+      applyPassiveIncome(user);
+      const result = executeMaterialCraft(user, recipeId);
+      if (!result.ok) return { status: result.status || 400, body: { error: result.error } };
 
-  saveDataToDisk();
-  res.json({ ...result, user: publicState(user) });
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { ...result, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
-app.post('/api/craft/material', (req, res) => {
-  const { userId, recipeId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/craft/material', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { recipeId } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
 
-  applyPassiveIncome(user);
-  const result = executeMaterialCraft(user, recipeId);
-  if (!result.ok) return res.status(result.status).json({ error: result.error });
+      applyPassiveIncome(user);
+      const result = executeMaterialCraft(user, recipeId);
+      if (!result.ok) return { status: result.status || 400, body: { error: result.error } };
 
-  saveDataToDisk();
-  res.json({ ...result, user: publicState(user) });
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { ...result, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
-app.post('/api/crafted/use', (req, res) => {
-  const { userId, itemId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/crafted/use', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { itemId } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
 
-  applyPassiveIncome(user);
-  ensureCraftBuffs(user);
-  const result = useCraftedItem(user, itemId);
-  if (!result.ok) return res.status(400).json({ error: result.error });
+      applyPassiveIncome(user);
+      ensureCraftBuffs(user);
+      const result = useCraftedItem(user, itemId);
+      if (!result.ok) return { status: 400, body: { error: result.error } };
 
-  saveDataToDisk();
-  res.json({ ...result, user: publicState(user) });
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { ...result, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 const IS_DEV_SERVER = process.env.NODE_ENV !== 'production'
@@ -4064,6 +4187,10 @@ guildsRef = guilds;        // связываем с автосохранение
 // выполняем валидацию+мутацию+сохранение заново (см. backend/save-retry.js).
 const { createConflictRetry } = require('./save-retry');
 const withConflictRetry = createConflictRetry({ users, storage, migratePlayerProfile });
+// Идемпотентность выдачи: повтор requestId возвращает сохранённый ответ
+// без повторной выдачи (см. backend/request-replay.js).
+const { createRequestReplay } = require('./request-replay');
+const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
 
 // Ошибка сохранения после исчерпания retry — честный 503 клиенту.
 // (function declaration — хойстится, доступна роутам, зарегистрированным выше.)
@@ -4212,36 +4339,47 @@ app.get('/api/guild/mine/:userId', (req, res) => {
 });
 
 // Создать альянс
-app.post('/api/guild/create', (req, res) => {
-  const { userId, name, icon, tag, emblem, joinMode } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  // Только реально существующая гильдия блокирует создание. «Висячий» guildId
-  // (гильдия пропала из хранилища — напр. после clobber blob'а на serverless)
-  // самоисцеляем: чистим ссылку, чтобы игрок не застревал между «создай заново»
-  // (mine/guildOf видят null) и «already in guild» (старый guard видел truthy).
-  if (user.guildId && guilds[user.guildId]) return res.status(400).json({ error: 'already in guild' });
-  if (user.guildId && !guilds[user.guildId]) user.guildId = null;
-  if (!name || !name.trim()) return res.status(400).json({ error: 'name required' });
+app.post('/api/guild/create', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { name, icon, tag, emblem, joinMode } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      // Только реально существующая гильдия блокирует создание. «Висячий» guildId
+      // (гильдия пропала из хранилища — напр. после clobber blob'а на serverless)
+      // самоисцеляем: чистим ссылку, чтобы игрок не застревал между «создай заново»
+      // (mine/guildOf видят null) и «already in guild» (старый guard видел truthy).
+      if (user.guildId && guilds[user.guildId]) return { status: 400, body: { error: 'already in guild' } };
+      if (user.guildId && !guilds[user.guildId]) user.guildId = null;
+      if (!name || !name.trim()) return { status: 400, body: { error: 'name required' } };
 
-  alliance.ensureUserAllianceFields(user);
-  const lordLevel = user.lordLevel || 1;
-  const freeCreate = lordLevel >= alliance.CREATE_FREE_LORD_LEVEL;
-  if (!freeCreate) {
-    const crystals = user.resources?.crystals || 0;
-    if (crystals < alliance.CREATE_COST_CRYSTALS) {
-      return res.status(400).json({
-        error: `Нужно ${alliance.CREATE_COST_CRYSTALS}💎 или уровень Лорда ${alliance.CREATE_FREE_LORD_LEVEL}+`,
-        code: 'ALLIANCE_CREATE_COST',
-      });
-    }
-    user.resources.crystals -= alliance.CREATE_COST_CRYSTALS;
+      alliance.ensureUserAllianceFields(user);
+      const lordLevel = user.lordLevel || 1;
+      const freeCreate = lordLevel >= alliance.CREATE_FREE_LORD_LEVEL;
+      if (!freeCreate) {
+        const charge = ac.chargeResources(user, { crystals: alliance.CREATE_COST_CRYSTALS }, {
+          actionType: 'guild_create',
+          requestId: req.securityContext?.requestId,
+        });
+        if (!charge.ok) {
+          return {
+            status: 400,
+            body: {
+              error: `Нужно ${alliance.CREATE_COST_CRYSTALS}💎 или уровень Лорда ${alliance.CREATE_FREE_LORD_LEVEL}+`,
+              code: 'ALLIANCE_CREATE_COST',
+            },
+          };
+        }
+      }
+
+      const guild = createGuild(name.trim(), icon, user.id, { tag, emblem, joinMode });
+      user.guildId = guild.id;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { guild: publicGuild(guild), user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-
-  const guild = createGuild(name.trim(), icon, userId, { tag, emblem, joinMode });
-  user.guildId = guild.id;
-  saveDataToDisk();
-  res.json({ guild: publicGuild(guild), user: publicState(user) });
 });
 
 // Вступить в альянс
@@ -4550,30 +4688,36 @@ app.get('/api/season-pass/:userId', (req, res) => {
   res.json({ seasonPass: publicSeasonPass(user), user: publicState(user) });
 });
 
-app.post('/api/season-pass/buy', (req, res) => {
-  const { userId, tier } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  ensureSeasonPassUser(user);
-  if (!['gold', 'diamond'].includes(tier)) return res.status(400).json({ error: 'Неизвестный пропуск' });
+app.post('/api/season-pass/buy', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { tier } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      ensureSeasonPassUser(user);
+      if (!['gold', 'diamond'].includes(tier)) return { status: 400, body: { error: 'Неизвестный пропуск' } };
 
-  const current = user.seasonPass.tier;
-  if (current === tier || (current === 'diamond')) {
-    return res.status(400).json({ error: 'Пропуск уже активен' });
+      const current = user.seasonPass.tier;
+      if (current === tier || (current === 'diamond')) {
+        return { status: 400, body: { error: 'Пропуск уже активен' } };
+      }
+      const price = passPrice(tier);
+      // Если у игрока Gold и он покупает Diamond — берём разницу.
+      const cost = (current === 'gold' && tier === 'diamond') ? Math.max(0, price - passPrice('gold')) : price;
+      const charge = ac.chargeResources(user, { crystals: cost }, {
+        actionType: 'season_pass_buy',
+        requestId: req.securityContext?.requestId,
+        meta: { tier },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
+
+      user.seasonPass.tier = tier;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { tier, seasonPass: publicSeasonPass(user), user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-  const price = passPrice(tier);
-  // Если у игрока Gold и он покупает Diamond — берём разницу.
-  const cost = (current === 'gold' && tier === 'diamond') ? Math.max(0, price - passPrice('gold')) : price;
-  const charge = ac.chargeResources(user, { crystals: cost }, {
-    actionType: 'season_pass_buy',
-    requestId: req.securityContext?.requestId,
-    meta: { tier },
-  });
-  if (!charge.ok) return res.status(400).json({ error: charge.error });
-
-  user.seasonPass.tier = tier;
-  saveDataToDisk();
-  res.json({ tier, seasonPass: publicSeasonPass(user), user: publicState(user) });
 });
 
 app.post('/api/season-pass/claim', (req, res) => {
@@ -5198,7 +5342,7 @@ app.post('/api/territory/attack', async (req, res) => {
 
   const result = simulateBattle(buffedSyn, guard, null, { seed: sessionResult.session.seed });
   applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
-  if (result.winner === 'A') { user.wins = (user.wins||0)+1; user.heroDust = (user.heroDust||0) + 2; } else user.losses = (user.losses||0)+1;
+  if (result.winner === 'A') { user.wins = (user.wins||0)+1; user.heroDust = (user.heroDust||0) + 3; } else user.losses = (user.losses||0)+1; // 1.4.5: пыль ×1.5 (было +2)
 
   let captured = false;
   let captureReward = 0;
@@ -5399,7 +5543,8 @@ const SHOP_CATALOG = {
   // Цены были написаны до ECON_SCALE и остались в «старых» числах: карта призыва
   // за 50 000 выходила дешевле пула золотого алтаря, а xp_boost стоил копейки.
   hero_shards: { price: { gold: 20000 * ECON_SCALE }, give: { summonCards: 1 }, cooldownDays: 1 },
-  xp_boost: { price: { gold: 400 * ECON_SCALE }, give: { lordXp: 50 } },
+  // 1.4.5: xp_boost получил дневной кулдаун — иначе уровни Лорда скупались за золото без предела.
+  xp_boost: { price: { gold: 400 * ECON_SCALE }, give: { lordXp: 50 }, cooldownDays: 1 },
 
 };
 
@@ -5412,7 +5557,7 @@ app.post('/api/shop/buy-crystals', (req, res) => {
 
 app.post('/api/shop/buy-pack', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { packId, dealId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       const pkg = SHOP_CATALOG[packId];
@@ -5463,8 +5608,10 @@ app.post('/api/shop/buy-pack', async (req, res) => {
       }
       if (lordXp) addLordXpServer(user, lordXp);
 
+      const result = { status: 200, body: { packId, dealId: dealId || null, user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk();
-      return { status: 200, body: { packId, dealId: dealId || null, user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
@@ -5562,7 +5709,13 @@ app.post('/api/hero/expertise/allocate', async (req, res) => {
         };
       }
 
-      payCost(user, cost);
+      // chargeResources (а не payCost): requestId-дедуп списания + audit-лог.
+      const charge = ac.chargeResources(user, cost, {
+        actionType: 'hero_expertise_allocate',
+        requestId: req.securityContext?.requestId,
+        meta: { heroUid, stat },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
       hero.expertise[stat] = current + 1;
       questProgress(user, 'heroLevelUps');
       await saveDataToDisk();
@@ -5609,24 +5762,34 @@ app.post('/api/hero/expertise/reset', async (req, res) => {
 // ============================================================
 //  ЗВЁЗДЫ ГЕРОЯ ЗА ПЫЛЬ — вручную, вместо автослияния дублей
 // ============================================================
-app.post('/api/hero/star-up', (req, res) => {
-  const { userId, heroUid } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/hero/star-up', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { heroUid } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const hero = user.heroes.find(h => h.uid === heroUid);
-  if (!hero) return res.status(404).json({ error: 'hero not found' });
-  if (hero.stars >= hero.maxStars) return res.status(400).json({ error: 'max stars' });
-  // Пыль работает только для обычных/редких (maxStars=5). Эпические и легендарные качаются только слиянием реальных дублей.
-  if (hero.maxStars > 5) return res.status(400).json({ error: 'Эпических и легендарных героев можно улучшать только слиянием карт из рюкзака' });
+      const hero = user.heroes.find(h => h.uid === heroUid);
+      if (!hero) return { status: 404, body: { error: 'hero not found' } };
+      if (hero.stars >= hero.maxStars) return { status: 400, body: { error: 'max stars' } };
+      // Пыль работает только для обычных/редких (maxStars=5). Эпические и легендарные качаются только слиянием реальных дублей.
+      if (hero.maxStars > 5) return { status: 400, body: { error: 'Эпических и легендарных героев можно улучшать только слиянием карт из рюкзака' } };
 
-  const cost = starUpCost(hero);
-  if ((user.heroDust || 0) < cost) return res.status(400).json({ error: 'Недостаточно пыли героев' });
+      const cost = starUpCost(hero);
+      const charge = ac.chargeResources(user, { heroDust: cost }, {
+        actionType: 'hero_star_up',
+        requestId: req.securityContext?.requestId,
+        meta: { heroUid },
+      });
+      if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев' } };
 
-  user.heroDust -= cost;
-  hero.stars += 1;
-  saveDataToDisk(user.id);
-  res.json({ user: publicState(user) });
+      hero.stars += 1;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 // ============================================================
@@ -5647,62 +5810,84 @@ app.get('/api/backpack/status/:userId', (req, res) => {
   });
 });
 
-app.post('/api/backpack/expand', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const cost = backpackExpandCost(user.backpackSlots || 40);
-  if (cost == null) {
-    return res.status(400).json({ error: 'Рюкзак расширен до максимума', code: 'BACKPACK_MAX_SLOTS' });
+app.post('/api/backpack/expand', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      const cost = backpackExpandCost(user.backpackSlots || 40);
+      if (cost == null) {
+        return { status: 400, body: { error: 'Рюкзак расширен до максимума', code: 'BACKPACK_MAX_SLOTS' } };
+      }
+      const charge = ac.chargeResources(user, { crystals: cost }, {
+        actionType: 'backpack_expand',
+        requestId: req.securityContext?.requestId,
+      });
+      if (!charge.ok) {
+        return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
+      }
+      user.backpackSlots = (user.backpackSlots || 40) + 10;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { cost, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-  if (getResourceAmount(user, 'crystals') < cost) return res.status(400).json({ error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) });
-  user.resources.crystals -= cost;
-  user.backpackSlots = (user.backpackSlots || 40) + 10;
-  saveDataToDisk(user.id);
-  res.json({ cost, user: publicState(user) });
 });
 
 // Слияние: тратим (currentStars+1) карт этого героя из рюкзака, звезда +1.
 // До 5 звёзд (золото) можно всем, дальше (синие, до 10) — только maxStars>5 (эпик/легендарный).
-app.post('/api/hero/fuse', (req, res) => {
-  const { userId, heroUid } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/hero/fuse', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { heroUid } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const hero = user.heroes.find(h => h.uid === heroUid);
-  if (!hero) return res.status(404).json({ error: 'hero not found' });
-  if (hero.stars >= hero.maxStars) return res.status(400).json({ error: 'max stars' });
+      const hero = user.heroes.find(h => h.uid === heroUid);
+      if (!hero) return { status: 404, body: { error: 'hero not found' } };
+      if (hero.stars >= hero.maxStars) return { status: 400, body: { error: 'max stars' } };
 
-  const need = fusionCardsNeeded(hero.stars);
-  const have = backpackCount(user, 'card', hero.templateId);
-  if (have < need) return res.status(400).json({ error: `Нужно ${need} карт в рюкзаке, есть ${have}` });
+      const need = fusionCardsNeeded(hero.stars);
+      const have = backpackCount(user, 'card', hero.templateId);
+      if (have < need) return { status: 400, body: { error: `Нужно ${need} карт в рюкзаке, есть ${have}` } };
 
-  backpackRemoveItem(user, 'card', hero.templateId, need);
-  hero.stars += 1;
-  saveDataToDisk(user.id);
-  res.json({ user: publicState(user), cardsUsed: need });
+      backpackRemoveItem(user, 'card', hero.templateId, need);
+      hero.stars += 1;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { user: publicState(user), cardsUsed: need } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 // Разрушение дублей на пыль — только для обычных/редких (у эпиков/легендарок ценность выше, только слияние)
-app.post('/api/backpack/destroy', (req, res) => {
-  const { userId, templateId, amount } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+app.post('/api/backpack/destroy', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { templateId, amount } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const template = HERO_TEMPLATES.find(t => t.id === templateId);
-  if (!template) return res.status(400).json({ error: 'unknown hero' });
-  if (template.maxStars > 5) return res.status(400).json({ error: 'Эпических и легендарных нельзя разрушать — только сливать' });
+      const template = HERO_TEMPLATES.find(t => t.id === templateId);
+      if (!template) return { status: 400, body: { error: 'unknown hero' } };
+      if (template.maxStars > 5) return { status: 400, body: { error: 'Эпических и легендарных нельзя разрушать — только сливать' } };
 
-  const have = backpackCount(user, 'card', templateId);
-  const n = Math.max(1, Math.min(amount || 1, have));
-  if (have < n) return res.status(400).json({ error: 'Недостаточно карт в рюкзаке' });
+      const have = backpackCount(user, 'card', templateId);
+      const n = Math.max(1, Math.min(amount || 1, have));
+      if (have < n) return { status: 400, body: { error: 'Недостаточно карт в рюкзаке' } };
 
-  backpackRemoveItem(user, 'card', templateId, n);
-  const dustPer = dustPerCard(template);
-  const dustGained = n * dustPer;
-  user.heroDust = (user.heroDust || 0) + dustGained;
-  saveDataToDisk(user.id);
-  res.json({ dustGained, user: publicState(user) });
+      backpackRemoveItem(user, 'card', templateId, n);
+      const dustPer = dustPerCard(template);
+      const dustGained = n * dustPer;
+      user.heroDust = (user.heroDust || 0) + dustGained;
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { dustGained, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
 });
 
 // ============================================================
@@ -5728,7 +5913,7 @@ app.get('/api/amulets/list/:userId', (req, res) => {
 
 app.post('/api/amulets/upgrade', async (req, res) => {
   try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { amuletId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
@@ -5762,8 +5947,10 @@ app.post('/api/amulets/upgrade', async (req, res) => {
       user.amulets = user.amulets || {};
       user.amulets[amuletId] = level + 1;
 
+      const result = { status: 200, body: { user: publicState(user) } };
+      markResult(result);
       await saveDataToDisk(user.id);
-      return { status: 200, body: { user: publicState(user) } };
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {

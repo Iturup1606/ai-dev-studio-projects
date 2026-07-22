@@ -44,6 +44,18 @@ describe('gold shop — catalog shape', () => {
     assert.ok(m, 'material_starter must keep cooldownDays: 3');
   });
 
+  // 1.4.5: xp_boost без кулдауна позволял скупать уровни Лорда за золото.
+  it('xp_boost has a 1-day cooldown (1.4.5)', () => {
+    const m = src.match(/xp_boost:\s*\{\s*price:\s*\{\s*gold:\s*400\s*\*\s*ECON_SCALE\s*\},\s*give:\s*\{\s*lordXp:\s*50\s*\},\s*cooldownDays:\s*1\s*\}/);
+    assert.ok(m, 'xp_boost: 50 lordXp за 400 gold, cooldownDays: 1');
+  });
+
+  it('buy-pack enforces cooldownDays generically for any pack', () => {
+    const route = src.match(/app\.post\('\/api\/shop\/buy-pack'[\s\S]*?\n\}\);/);
+    assert.ok(route, 'POST /api/shop/buy-pack must be defined in server.js');
+    assert.match(route[0], /if \(pkg\.cooldownDays\) \{[\s\S]*?minGap[\s\S]*?Набор будет доступен позже/);
+  });
+
   it('buy-pack records shopPackLastAt for cooldown packs', () => {
     assert.match(src, /user\.shopPackLastAt\[packId\] = Date\.now\(\)/);
   });

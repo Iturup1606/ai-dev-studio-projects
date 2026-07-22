@@ -94,7 +94,8 @@ export default function GoldShopPanel({ userId, resources, onBuy }) {
 
   useEffect(() => { load(); }, [load]);
 
-  // Перерендер для отсчёта кулдаунов (hero_shards 1/день, material_starter 1/3 дня).
+  // Перерендер для отсчёта кулдаунов: cooldownUntil приходит с backend
+  // для любого пакета с cooldownDays (hero_shards, material_starter, xp_boost, ...).
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);

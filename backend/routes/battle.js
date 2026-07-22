@@ -312,7 +312,7 @@ function registerBattleRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     if (result.winner === 'A') {
       user.wins = (user.wins || 0) + 1;
-      user.heroDust = (user.heroDust || 0) + 2;
+      user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'pve_win');
       if (isMap && worldIdx != null && stageIdx != null) {
@@ -504,7 +504,7 @@ function registerBattleRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     if (won) {
       user.wins = (user.wins || 0) + 1;
-      user.heroDust = (user.heroDust || 0) + 2;
+      user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'pvp_win');
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
@@ -612,7 +612,7 @@ function registerBattleRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     if (result.winner === 'A') {
       user.wins = (user.wins || 0) + 1;
-      user.heroDust = (user.heroDust || 0) + 2;
+      user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'tower_floor');
     } else user.losses = (user.losses || 0) + 1;
