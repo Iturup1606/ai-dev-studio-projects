@@ -14,6 +14,9 @@ const STAT_LEVEL_POWER = {
   health: 4,
 };
 
+// TODO(мертвый код): спец-свойства экипировки отключены (specialProp: null у всех
+// роллов, special вырезан из рецептов) — множители ниже не используются по сути.
+// См. TODO у SPECIAL_PROPS в equipment-roll.js.
 /** Equipment special effects → power points (values are 0–1 fractions). */
 const SPECIAL_POWER_MULT = {
   critDamage: 50,

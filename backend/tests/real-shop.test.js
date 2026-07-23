@@ -242,6 +242,8 @@ describe('real shop treasury & dry run', () => {
     process.env.REAL_SHOP_TREASURY_ADDRESS = TREASURY;
     const pub = publicRealShopConfig();
     assert.equal(pub.treasuryAddressShort, '4Xqq...kg2A');
+    // Приватный RPC (ключ Helius) не должен уходить в публичный /api/real-shop/catalog.
+    assert.equal('rpcUrl' in pub, false);
     process.env.REAL_SHOP_TREASURY_ADDRESS = prevTreasury;
     process.env.REAL_SHOP_ENABLED = prevEnabled;
     process.env.REAL_SHOP_RPC_URL = prevRpc;

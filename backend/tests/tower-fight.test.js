@@ -48,7 +48,8 @@ function makeHarness({ enemyFactory = WEAK_MOB, tokenEvents = [] } = {}) {
     ac: {
       assertActionAllowed: () => ({ ok: true }),
       // Сессия превью боя: floor не фиксируем (null), сид нужен симулятору.
-      consumePveBattleSession: async () => ({ ok: true, session: { seed: 'tower-test', floor: null } }),
+      // type обязателен: роут башни отклоняет сессии других типов (BATTLE_TYPE_MISMATCH).
+      consumePveBattleSession: async () => ({ ok: true, session: { seed: 'tower-test', floor: null, type: 'tower' } }),
       runAntiAbuseChecks: () => {},
       applyResourceChange: (user, deltas) => {
         for (const [k, v] of Object.entries(deltas)) {

@@ -73,6 +73,20 @@ describe('security regressions', () => {
     assert.equal(user.solana.tokenEvents['pvp_win:battle_1'].used, true);
   });
 
+  // Регрессия 1.4.9: клиентский floor из body перекрывал серверный контекст —
+  // клейм наград за непройденные этажи башни.
+  it('rejects tower milestone claim for a floor above towerFloor', () => {
+    const user = { id: 'guest_tower_test', towerFloor: 20, solana: {} };
+    assert.equal(verifyRewardEvent(user, 'tower_floor_milestone', { floor: 100 }).ok, false);
+    assert.equal(verifyRewardEvent(user, 'tower_floor_milestone', { floor: 30 }).ok, false);
+    const ok = verifyRewardEvent(user, 'tower_floor_milestone', { floor: 20 });
+    assert.equal(ok.ok, true);
+    assert.equal(ok.floor, 20);
+    // Без towerFloor вообще — тоже отказ.
+    const fresh = { id: 'guest_tower_zero', solana: {} };
+    assert.equal(verifyRewardEvent(fresh, 'tower_floor_milestone', { floor: 10 }).ok, false);
+  });
+
   it('builds bounded Redis claim keys', () => {
     const key = distributedClaimKey('token/reward', 'user with spaces', 'claim?unsafe');
     assert.match(key, /^aob:claim:[a-zA-Z0-9:_-]+$/);

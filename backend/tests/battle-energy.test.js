@@ -1,0 +1,268 @@
+// Пулы боевой энергии (battle-energy.js) и защита роутов от чужих сессий:
+// пустой пул → отказ spend, реген +1 за 5 минут (с подменой Date.now),
+// потолки 10/12/12, запуск таймера при трате из полного пула, кламп старых
+// сейвов. Роуты: /api/battle/pve принимает только pve/map-сессии,
+// /api/tower/fight — только tower (BATTLE_TYPE_MISMATCH), энергия башни не
+// списывается при 400-проверках этажа, сессия не сгорает при пустой энергии.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { REGEN_MS, pvpEnergy, dungeonEnergy, towerEnergy } = require('../battle-energy');
+const { registerBattleRoutes } = require('../routes/battle');
+const { createPveBattleSession, consumePveBattleSession } = require('../anti-cheat/battle-sessions');
+const { simulateBattle } = require('../combat-engine');
+
+const USER_ID = 'u1';
+
+// Подмена Date.now на время теста: advance(ms) двигает «текущее» время.
+function withMockedNow(fn) {
+  const realNow = Date.now;
+  let current = realNow();
+  Date.now = () => current;
+  try {
+    return fn({ advance: (ms) => { current += ms; }, now: () => current });
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+test('потолки пулов: PvP 10, подземелье 12, башня 12; новый игрок начинает с полным', () => {
+  assert.equal(pvpEnergy.max, 10);
+  assert.equal(dungeonEnergy.max, 12);
+  assert.equal(towerEnergy.max, 12);
+  assert.equal(pvpEnergy.get({}), 10);
+  assert.equal(dungeonEnergy.get({}), 12);
+  assert.equal(towerEnergy.get({}), 12);
+});
+
+test('пустой пул: spend возвращает false и не уходит в минус', () => {
+  const user = { arenaEnergy: 0, arenaEnergyUpdatedAt: Date.now() };
+  assert.equal(pvpEnergy.get(user), 0);
+  assert.equal(pvpEnergy.spend(user), false);
+  assert.equal(user.arenaEnergy, 0);
+  const ms = pvpEnergy.msUntilNext(user);
+  assert.ok(ms > 0 && ms <= REGEN_MS, `до следующей попытки <= интервала, получено ${ms}`);
+});
+
+test('реген +1 за каждый полный интервал 5 минут', () => {
+  withMockedNow(({ advance }) => {
+    const user = { arenaEnergy: 5, arenaEnergyUpdatedAt: Date.now() };
+    advance(REGEN_MS - 1);
+    assert.equal(pvpEnergy.get(user), 5, 'неполный интервал не даёт регена');
+    advance(1);
+    assert.equal(pvpEnergy.get(user), 6, '+1 за полный интервал');
+    advance(2 * REGEN_MS);
+    assert.equal(pvpEnergy.get(user), 8, '+2 за два интервала');
+  });
+});
+
+test('реген не поднимает запас выше потолка', () => {
+  withMockedNow(({ advance }) => {
+    const user = { arenaEnergy: 9, arenaEnergyUpdatedAt: Date.now() };
+    advance(10 * REGEN_MS);
+    assert.equal(pvpEnergy.get(user), 10);
+  });
+});
+
+test('spend из полного пула запускает таймер регена с момента траты', () => {
+  withMockedNow(({ advance, now }) => {
+    const user = {};
+    assert.equal(pvpEnergy.get(user), 10);
+    advance(REGEN_MS / 2);
+    assert.equal(pvpEnergy.spend(user), true);
+    assert.equal(user.arenaEnergy, 9);
+    // Таймер перезапущен на момент траты, а не тикает с инициализации пула.
+    assert.equal(user.arenaEnergyUpdatedAt, now());
+    assert.equal(pvpEnergy.msUntilNext(user), REGEN_MS);
+    advance(REGEN_MS / 2);
+    assert.equal(pvpEnergy.get(user), 9, 'полуинтервал после траты ещё не регенит');
+    advance(REGEN_MS / 2);
+    assert.equal(pvpEnergy.get(user), 10);
+  });
+});
+
+test('старые сейвы с запасом выше потолка клампятся вниз', () => {
+  withMockedNow(() => {
+    const longAgo = Date.now() - 100 * REGEN_MS;
+    assert.equal(pvpEnergy.get({ arenaEnergy: 25, arenaEnergyUpdatedAt: longAgo }), 10);
+    assert.equal(dungeonEnergy.get({ dungeonEnergy: 99, dungeonEnergyUpdatedAt: longAgo }), 12);
+    assert.equal(towerEnergy.get({ towerEnergy: 15, towerEnergyUpdatedAt: longAgo }), 12);
+  });
+});
+
+// --- Роуты: тип сессии и порядок списания энергии ---
+
+// Боец в форме combat-engine (как в tower-fight.test.js).
+function battler(name, stats, maxHp) {
+  return { name, templateId: name, role: 'mage', level: 10, stats, maxHp, skills: [] };
+}
+const STRONG = () => battler('hero_1', { str: 500, int: 500, sta: 500, agi: 500, acc: 500 }, 50000);
+const WEAK_MOB = () => battler('mob_1', { str: 1, int: 1, sta: 1, agi: 1, acc: 1 }, 50);
+
+function freshUser(over = {}) {
+  return {
+    id: USER_ID,
+    lordLevel: 5,
+    towerFloor: 0,
+    pveTier: 0,
+    wins: 0,
+    losses: 0,
+    heroDust: 0,
+    resources: { gold: 0, wood: 0, stone: 0, iron: 0, crystals: 0 },
+    ...over,
+  };
+}
+
+function makeHarness() {
+  const users = { [USER_ID]: freshUser() };
+  const routes = {};
+  const app = {
+    get: (p, h) => { routes[`GET ${p}`] = h; },
+    post: (p, h) => { routes[`POST ${p}`] = h; },
+  };
+
+  registerBattleRoutes(app, {
+    users,
+    ac: {
+      assertActionAllowed: () => ({ ok: true }),
+      // Настоящие боевые сессии: тестам нужны реальные типы и одноразовость.
+      consumePveBattleSession: (user, battleId) => consumePveBattleSession(user, battleId),
+      runAntiAbuseChecks: () => {},
+      applyResourceChange: (user, deltas) => {
+        for (const [k, v] of Object.entries(deltas)) {
+          user.resources[k] = (user.resources[k] || 0) + v;
+        }
+        return { ok: true };
+      },
+      recordClaim: () => {},
+    },
+    publicState: (u) => u,
+    saveDataToDisk: () => {},
+    applyPassiveIncome: () => {},
+    pveDifficulty: () => 'normal',
+    buildPveEnemies: () => [WEAK_MOB()],
+    enemyPreviewFromTeam: () => [],
+    battleBackgroundTheme: () => 'test',
+    chestDropForFloor: () => null,
+    chestTypeForFloor: () => null,
+    chestDropChance: () => 0,
+    CHEST_TYPES: {},
+    requireServerBattleTeam: () => ({ ok: true }),
+    buildPlayerBattleTeam: () => ({ ok: true, team: [STRONG()], heroUids: ['h1'] }),
+    simulateBattle,
+    applyBattleDmg: () => {},
+    questProgress: () => {},
+    addLordXpServer: () => {},
+    LORD_XP_PER_BATTLE: 25,
+    updateMapProgressOnWin: () => {},
+    recordTokenEvent: () => {},
+    scaleRewardsByAccountTalents: (reward) => reward,
+    ensureAccountExpertise: (u) => { u.expertise ||= {}; },
+    rollBloodRubyDrop: () => 0,
+    addBloodRubies: () => {},
+    resolvePveRubyContext: () => 'mob_normal',
+    backpackAddItem: () => ({ ok: true }),
+    capRewardCrystals: (u, v) => v,
+    ensureUserMaterials: () => {},
+    grantBossChestDrop: () => null,
+    appendBattleLog: () => {},
+    buildCombatReport: () => ({}),
+    buildBattleTeamSnapshot: () => ({}),
+  });
+
+  const call = (route, body) => {
+    const req = { body: { userId: USER_ID, ...body }, securityContext: {} };
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) { res.statusCode = code; return res; },
+      json(b) { res.body = b; return res; },
+    };
+    return routes[route](req, res).then(() => res);
+  };
+
+  return { users, call };
+}
+
+test('/api/battle/pve: tower-сессия отклоняется с 400 BATTLE_TYPE_MISMATCH', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  const session = await createPveBattleSession(user, { type: 'tower', floor: 1, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 1 });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'BATTLE_TYPE_MISMATCH');
+  assert.equal(dungeonEnergy.get(user), dungeonEnergy.max, 'энергия подземелья не списана');
+});
+
+test('/api/tower/fight: pve-сессия отклоняется с 400 BATTLE_TYPE_MISMATCH', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  const session = await createPveBattleSession(user, { type: 'pve', floor: 1, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/tower/fight', { battleId: session.battleId, floor: 1 });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'BATTLE_TYPE_MISMATCH');
+  assert.equal(towerEnergy.get(user), towerEnergy.max, 'энергия башни не списана');
+});
+
+test('/api/tower/fight: этаж не совпал с сессией — 400 BATTLE_FLOOR_MISMATCH, энергия НЕ списана', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.towerFloor = 1;
+  // Превью было создано под этаж 3, а в теле прислали этаж 2.
+  const session = await createPveBattleSession(user, { type: 'tower', floor: 3, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/tower/fight', { battleId: session.battleId, floor: 2 });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'BATTLE_FLOOR_MISMATCH');
+  assert.equal(towerEnergy.get(user), towerEnergy.max, 'энергия башни не списана при 400');
+});
+
+test('/api/tower/fight: повтор пройденного этажа — 400, энергия НЕ списана', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.towerFloor = 1;
+  const session = await createPveBattleSession(user, { type: 'tower', floor: 1, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/tower/fight', { battleId: session.battleId, floor: 1 });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'TOWER_FLOOR_COMPLETED');
+  assert.equal(towerEnergy.get(user), towerEnergy.max, 'энергия башни не списана при 400');
+});
+
+test('/api/tower/fight: успешный бой списывает ровно одну попытку башни', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  const session = await createPveBattleSession(user, { type: 'tower', floor: 1, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/tower/fight', { battleId: session.battleId, floor: 1 });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(user.towerFloor, 1);
+  assert.equal(towerEnergy.get(user), towerEnergy.max - 1, 'списана одна попытка');
+});
+
+test('/api/battle/pve: пустая энергия подземелья — 400, сессия НЕ сгорает', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.dungeonEnergy = 0;
+  user.dungeonEnergyUpdatedAt = Date.now();
+  const session = await createPveBattleSession(user, { type: 'pve', floor: 1, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 1 });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'DUNGEON_ENERGY_EMPTY');
+  assert.equal(user.security.battleSessions[session.battleId].consumed, false, 'сессия не поглощена');
+
+  // После восстановления энергии та же сессия доигрывается нормально.
+  dungeonEnergy.refill(user);
+  const retry = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 1 });
+  assert.equal(retry.statusCode, 200);
+  assert.equal(retry.body.result.winner, 'A');
+  assert.equal(dungeonEnergy.get(user), dungeonEnergy.max - 1, 'списана одна попытка');
+});

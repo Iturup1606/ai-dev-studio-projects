@@ -176,3 +176,12 @@ test('контракт server.js: сундук за tier-5 спавнится ч
   assert.match(src, /storage\.claimGuildChestSpawn\(chestKey\)/);
   assert.match(src, /if \(claim\.claimed\) \{/);
 });
+
+// Релиз 1.4.9: полный провал записи guild blob больше не тонет в warning —
+// saveGameData бросает GUILD_BLOB_SAVE_FAILED, чтобы persistMiddleware
+// ответил честным 503 (иначе босс/форты в KV устаревали молча).
+test('saveGameData эскалирует провал записи guild blob в ошибку', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../storage.js'), 'utf8');
+  assert.match(src, /GUILD_BLOB_SAVE_FAILED/);
+  assert.match(src, /saveGuildsBlob\(guilds\)\.then/);
+});

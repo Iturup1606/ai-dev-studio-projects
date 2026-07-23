@@ -27,6 +27,7 @@ export default {
     heroInSquad: 'В отряде',
     heroInCastle: 'В замке',
     lordProfile: 'Профиль лорда',
+    profile: 'Профиль',
     lordDefault: 'Лорд',
     lordLevel: 'Уровень {n}',
     lordXp: '{xp} / {max} опыта',
@@ -62,8 +63,8 @@ export default {
   loading: {
     castle: 'Загружаем замок, {name}…',
     warriorFallback: 'воин',
-    checkingSession: 'Loading your realm…',
-    version: 'Update {version}',
+    checkingSession: 'Загружаем твоё королевство…',
+    version: 'Обновление {version}',
     // errHintPre is a DEV-only hint — never rendered in production.
     errHintPre: 'Запустите бэкенд:',
     errConnect: 'Не удалось подключиться к игровому серверу. Повторите попытку через несколько секунд.',
@@ -95,6 +96,7 @@ export default {
   common: {
     error: 'Ошибка',
     backHome: 'На главную',
+    back: 'Назад',
     close: 'Закрыть',
     power: 'Мощь',
     level: 'Уровень',
@@ -138,6 +140,12 @@ export default {
     sellTitle: 'Продать предмет?',
     sellMsg: 'Продать «{name}»? Вернуть будет нельзя.',
     sellOk: 'Продать',
+    resetExpertiseTitle: 'Сбросить экспертизу?',
+    resetExpertiseMsg: 'Все очки экспертизы героя будут сняты. Стоимость сброса: {cost} 💎.',
+    resetExpertiseOk: 'Сбросить',
+    speedupTitle: 'Ускорить за алмазы?',
+    speedupMsg: 'Мгновенно завершить за {cost} 💎?',
+    speedupOk: 'Ускорить',
   },
   onboarding: {
     step: 'Шаг {current} из {total}',
@@ -150,6 +158,7 @@ export default {
   welcome: { title: 'Дары Алтаря', hint: 'Открой три билета и выбери лидера первого отряда.', open: 'Открыть', choose: 'Выбери лидера — он будет стоять первым в бою.' },
   quests: {
     title: 'Ежедневные задания', summary: 'Выполните любые {target} из {total}', optional: '{done} / {target} · остальные задания — по желанию',
+    dailyGoalAria: 'Дневная цель',
     battles: 'Проведи 3 боя', pveWins: 'Победи на этаже монстров', summons: 'Призови героя на Алтаре', crafts: 'Скрафтуй снаряжение', chestsOpened: 'Открой сундук', territoryCollects: 'Собери ресурсы с шахты', heroLevelUps: 'Прокачай героев 2 раза',
   },
   returning: {
@@ -800,6 +809,10 @@ export default {
   },
   wallet: {
     title: 'Кошелёк Solana',
+    chipTitle: 'Кошелёк Solana',
+    chipConnectTitle: 'Подключить кошелёк Solana',
+    chipLabel: 'Кошелёк',
+    connectError: 'Не удалось подключить кошелёк',
     lead: 'Подключите Phantom, Backpack или Solflare для управления Web3-наградами.',
     notConnected: 'Кошелёк не подключён',
     connectHint: 'Подключение используется для покупок за SOL / USDC. Поддерживаются Phantom, Backpack и Solflare.',
@@ -873,10 +886,10 @@ export default {
     walletTitle: 'Кошелёк',
     dailyCap: 'Лимит на сегодня: {used} / {cap} {symbol}',
     capTitle: 'Лимит выплат',
-    claim: 'Claim {symbol}',
+    claim: 'Получить {symbol}',
     disconnect: 'Отвязать',
     rewardsTitle: 'Награды токеном',
-    claimShort: 'Claim',
+    claimShort: 'Получить',
     hideHistory: 'Скрыть историю',
     history: 'История наград и транзакций',
     noHistory: 'Пока нет начислений',
@@ -1465,6 +1478,26 @@ export default {
     editCopied: 'Скопировано',
     enter: 'Войти', upgrade: 'Улучшить', queueBusy: 'Строительство уже идёт — дождитесь завершения',
     emptyPlot: 'Пустой участок', emptyPlotHint: 'Здесь можно будет построить новое здание в будущих обновлениях.',
+    // Подсказки новичку — что даёт здание (кнопка «i» на карте города).
+    info: {
+      button: 'Справка',
+      castle: 'Сердце города. Уровень замка открывает новые здания и повышает потолок их улучшений.',
+      institute: 'Исследования: постоянные бонусы к добыче, строительству и силе отряда.',
+      altar: 'Призыв героев по картам и алмазам. Здесь же собираются осколки и дубликаты.',
+      forge: 'Крафт снаряжения, амулетов и расходников из материалов кузницы.',
+      shop: 'Наборы за алмазы и золото, ежедневные скидки и премиум-товары.',
+      market: 'Обмен с другими игроками: продажа лишнего и покупка нужного.',
+      arena: 'Бои с другими лордами. Победы дают рейтинг, очки сезона и награды лиг.',
+      sawmill: 'Пассивная добыча дерева. Каждый уровень заметно повышает доход в час.',
+      quarry: 'Пассивная добыча камня. Каждый уровень заметно повышает доход в час.',
+      iron_mine: 'Пассивная добыча железа — самого дефицитного ресурса для крафта.',
+      gold_mine: 'Пассивная добыча золота, главной валюты улучшений и найма.',
+    },
+  },
+  errorBoundary: {
+    title: 'Что-то пошло не так',
+    text: 'Игра столкнулась с неожиданной ошибкой. Прогресс сохранён на сервере — обновите страницу.',
+    reload: 'Обновить игру',
   },
   profileExtra: {
     chestsTitle: '🎁 Сундуки за мощь', chestReq: 'Мощь {power}+', chestClaim: 'Забрать', chestGot: '✅ Получен {name}!',
@@ -1586,7 +1619,7 @@ export default {
       cosmetic_arena_crown: { name: 'Корона арены', desc: '' },
       cosmetic_exclusive_frame: { name: 'Эксклюзивная рамка', desc: '' },
       vip_bundle: { name: 'VIP-бандл', desc: '+500 алмазов и прогресс VIP' },
-      founder_pack: { name: 'Founder Pack', desc: '' },
+      founder_pack: { name: 'Набор основателя', desc: '' },
     },
     chest: {
       boss_common_chest: 'Обычный сундук босса',

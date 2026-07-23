@@ -281,7 +281,8 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     const rarityMeta = EQUIP_RARITY_META[rarity] || EQUIP_RARITY_META.common;
     const slotMeta = EQUIP_SLOT_META[recipe?.slot] || { icon: '⚔️', name: 'Снаряжение' };
     const bonusFromRoll = roll?.bonus;
-    const specialFromRecipe = !roll?.specialProp && recipe?.special?.type ? recipe.special : null;
+    // Спец-свойства отключены: recipe.special вырезан из каталога на бэкенде,
+    // roll.specialProp всегда null — блока спец-свойства в деталях предмета нет.
     return {
       ...base,
       id,
@@ -299,9 +300,9 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       rarityGlow: rarityMeta.glow,
       reqLevel: recipe?.reqLevel,
       bonusText: bonusFromRoll ? formatEquipBonus(bonusFromRoll) : '',
-      specialText: roll?.specialProp ? `${roll.specialProp.display} ${roll.specialProp.label}` : formatEquipSpecial(recipe?.special),
-      specialType: specialFromRecipe ? specialFromRecipe.type : null,
-      specialPct: specialFromRecipe ? Math.round((specialFromRecipe.value || 0) * 100) : null,
+      specialText: roll?.specialProp ? `${roll.specialProp.display} ${roll.specialProp.label}` : '',
+      specialType: null,
+      specialPct: null,
       power: roll?.power || 0,
       canDestroy: false,
       isEquipment: true,

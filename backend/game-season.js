@@ -45,6 +45,9 @@ const SEASONAL_BACKUP_FIELDS = [
   'seasonPremiumRewardsClaimed', 'seasonEliteRewardsClaimed', 'seasonPvpWins', 'seasonPvpLosses',
   'allianceGlory', 'allianceGloryDonated', 'dailyQuests', 'econCrystalDay', 'economyTelemetry',
   'expedition', 'lastUpdate', 'updatedAt', 'heroes', 'seasonPass', 'mailbox',
+  // 1.4.9: кампания возвращения и финал сезона обнуляются ролловером — без них
+  // в бэкапе откат архива восстанавливал протухшие состояния.
+  'returningCampaign', 'seasonFinale',
 ];
 
 function clone(value) {
@@ -233,6 +236,16 @@ function rolloverUserSeason(user, now = Date.now()) {
   const season = currentGameSeason(now);
   const previousSeasonId = user.gameSeasonId || null;
 
+  // 1.4.9: лёгкий архив ДО обнуления — раньше архив создавался только при
+  // полном вайпе (hardReset), и откатить ошибочный авторолловер было нечем.
+  // Повторный ролловер того же сезона (например, несохранённый GET на границе
+  // сезона) архив не дублирует.
+  const latestArchiveSeason = (user.seasonArchives || [])[0]?.seasonId || null;
+  let archive = null;
+  if (latestArchiveSeason !== previousSeasonId) {
+    archive = createSeasonArchive(user, now);
+  }
+
   // Сезон — гонка застройки: уровни зданий и мягкие ресурсы обнуляются,
   // очки процветания вместе с ними (они считаются ИЗ уровней). Герои,
   // экипировка, материалы и алмазы остаются у игрока.
@@ -285,7 +298,7 @@ function rolloverUserSeason(user, now = Date.now()) {
   user.lastUpdate = now;
   user.updatedAt = now;
 
-  return { reset: true, rollover: true, previousSeasonId, ...season };
+  return { reset: true, rollover: true, previousSeasonId, archiveId: archive?.archiveId || null, ...season };
 }
 
 function ensureUserGameSeason(user, now = Date.now()) {

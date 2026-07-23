@@ -91,7 +91,9 @@ function publicRealShopConfig() {
       ...(cfg.usdcEnabled ? ['USDC'] : []),
       ...(cfg.solEnabled ? ['SOL'] : []),
     ],
-    rpcUrl: cfg.paymentsReady ? cfg.rpcUrl : null,
+    // rpcUrl сюда НЕ включаем: /api/real-shop/catalog — публичный роут
+    // (auth/middleware.js PUBLIC_API_PATHS), а URL содержит приватный ключ Helius.
+    // RPC уходит только автору заказа в payment.rpcUrl при создании заказа.
     note: cfg.halted
       ? 'Покупки за SOL/USDC временно приостановлены на техобслуживание.'
       : (cfg.dryRun

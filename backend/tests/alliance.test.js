@@ -97,7 +97,8 @@ function resetOpenFort(overrides = {}) {
     contributions: {},
     lastSuccessfulAllianceId: null,
     defense: [],
-    attackerCooldowns: {},
+    processedSiege: {},
+    processedDamage: {},
     baseHp: 1000,
     garrisonHp: 1000,
     garrisonMaxHp: 1000,
@@ -348,6 +349,28 @@ describe('alliance war', () => {
     assert.ok(g1.activeWar);
     assert.equal(g2.activeWar.id, g1.activeWar.id);
   });
+
+  it('rejects declaring war on an already warring target', () => {
+    const g1 = alliance.ensureAllianceGuild({ ...mockGuild(), id: 'g1' });
+    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
+    const g3 = alliance.ensureAllianceGuild({ ...mockGuild('u3'), id: 'g3', ownerId: 'u3', members: ['u3'] });
+    const guilds = { g1, g2, g3 };
+    assert.equal(alliance.declareWar(g2, 'g3', guilds).ok, true);
+    const result = alliance.declareWar(g1, 'g2', guilds);
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'Противник уже воюет');
+    assert.equal(g1.activeWar, null, 'война не создана');
+    assert.equal(g2.activeWar.attackerId, 'g2', 'прежняя война цели не перезаписана');
+  });
+
+  it('allows declaring war on a target whose war has expired', () => {
+    const g1 = alliance.ensureAllianceGuild({ ...mockGuild(), id: 'g1' });
+    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
+    g2.activeWar = { id: 'w_old', attackerId: 'g9', defenderId: 'g2', endsAt: Date.now() - 1000, points: {} };
+    const result = alliance.declareWar(g1, 'g2', { g1, g2 });
+    assert.equal(result.ok, true);
+    assert.equal(g2.activeWar.attackerId, 'g1');
+  });
 });
 
 describe('alliance chat', () => {
@@ -425,6 +448,235 @@ describe('alliance chest claim route — дневной кап алмазов', 
       const body = await res.json();
       assert.equal(body.rewards.crystals, 1, 'сверх капа обрезано до остатка');
       assert.equal(user.resources.crystals, 1, 'начислен только остаток капа');
+    } finally {
+      server.close();
+    }
+  });
+});
+
+// ── Релиз 1.4.9: правки аудита альянсов ──
+
+describe('alliance role/set — whitelist ролей', () => {
+  const express = require('express');
+  const { registerAllianceRoutes } = require('../routes/alliance');
+
+  async function makeRoleServer() {
+    const owner = mockUser('owner');
+    owner.guildId = 'g1';
+    const member = mockUser('member');
+    member.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild({ ...mockGuild('owner'), members: ['owner', 'member'] });
+    const app = express();
+    app.use(express.json());
+    registerAllianceRoutes(app, {
+      users: { owner, member },
+      guilds: { g1: guild },
+      heroPower: () => 0,
+      publicState: (u) => ({ id: u.id }),
+      saveDataToDisk: () => {},
+    });
+    const server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    return { server, guild };
+  }
+
+  function postRole(port, body) {
+    return fetch(`http://127.0.0.1:${port}/api/alliance/role/set`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('отклоняет мусорную роль и роль Магистра', async () => {
+    const { server, guild } = await makeRoleServer();
+    try {
+      const port = server.address().port;
+      const junk = await postRole(port, { userId: 'owner', targetUserId: 'member', role: 'superadmin' });
+      assert.equal(junk.status, 400);
+      const magister = await postRole(port, { userId: 'owner', targetUserId: 'member', role: 'magister' });
+      assert.equal(magister.status, 400);
+      assert.equal(guild.memberRoles.member, 'recruit', 'роль не изменилась');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('принимает валидную роль из whitelist', async () => {
+    const { server, guild } = await makeRoleServer();
+    try {
+      const res = await postRole(server.address().port, { userId: 'owner', targetUserId: 'member', role: 'veteran' });
+      assert.equal(res.status, 200);
+      assert.equal(guild.memberRoles.member, 'veteran');
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('alliance donate — идемпотентность shared-мутаций при CAS-retry', () => {
+  const express = require('express');
+  const { registerAllianceRoutes } = require('../routes/alliance');
+  const { createConflictRetry } = require('../save-retry');
+  const { createRequestReplay } = require('../request-replay');
+
+  // saveDataToDisk падает STORAGE_CONFLICT на первом сохранении: withConflictRetry
+  // перечитывает профиль (user-side мутации откатываются), а guild blob в памяти
+  // уже мутирован. Без маркера processedRequests донат зачислялся в blob дважды.
+  async function makeRetryServer(pristine, guild) {
+    const users = { [pristine.id]: JSON.parse(JSON.stringify(pristine)) };
+    let saves = 0;
+    const storage = { async loadUser() { return JSON.parse(JSON.stringify(pristine)); } };
+    const withConflictRetry = createConflictRetry({ users, storage, migratePlayerProfile: () => {} });
+    const publicState = (u) => ({ id: u.id, resources: u.resources, allianceGlory: u.allianceGlory });
+    const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
+    async function saveDataToDisk() {
+      saves += 1;
+      if (saves === 1) {
+        const err = new Error('save conflict');
+        err.code = 'STORAGE_CONFLICT';
+        throw err;
+      }
+      return { ok: true };
+    }
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.securityContext = { requestId: req.headers['x-request-id'] };
+      next();
+    });
+    registerAllianceRoutes(app, {
+      users,
+      guilds: { g1: guild },
+      heroPower: () => 0,
+      publicState,
+      saveDataToDisk,
+      withIdempotentResult,
+      respondPersistError: (res, e) => res.status(503).json({ error: String(e?.message || e) }),
+    });
+    const server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    return { server, users, saves: () => saves };
+  }
+
+  it('донат в казну при conflict-retry зачисляется один раз', async () => {
+    const pristine = mockUser('retry_u1');
+    pristine.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild(mockGuild('retry_u1'));
+    const { server, users, saves } = await makeRetryServer(pristine, guild);
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/treasury/donate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-donate-retry-1' },
+        body: JSON.stringify({ userId: 'retry_u1', gold: 500 }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(saves(), 2, 'первое сохранение упало, повтор прошёл');
+      assert.equal(guild.treasury.gold, 500, 'казна пополнена один раз');
+      assert.equal(users.retry_u1.resources.gold, 500, 'с перечитанного профиля списано один раз');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('донат славы при conflict-retry не даёт двойной XP альянса', async () => {
+    const pristine = mockUser('retry_u2');
+    pristine.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild(mockGuild('retry_u2'));
+    const { server, users } = await makeRetryServer(pristine, guild);
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/donate-glory`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-glory-retry-1' },
+        body: JSON.stringify({ userId: 'retry_u2', amount: 200 }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(guild.gloryXp, 200, 'XP альянса начислен один раз');
+      assert.equal(guild.memberStats.retry_u2.gloryDonated, 200, 'статистика доната без дубля');
+      assert.equal(users.retry_u2.allianceGlory, 300, 'с перечитанного профиля списано один раз');
+      assert.equal(users.retry_u2.allianceGloryDonated, 200);
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('guild kick', () => {
+  const express = require('express');
+  const { registerGuildRoutes } = require('../routes/guild');
+
+  async function makeKickServer() {
+    const owner = mockUser('owner');
+    owner.guildId = 'g1';
+    const member = mockUser('member');
+    member.guildId = 'g1';
+    const third = mockUser('third');
+    third.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild({ ...mockGuild('owner'), members: ['owner', 'member', 'third'] });
+    const users = { owner, member, third };
+    const app = express();
+    app.use(express.json());
+    registerGuildRoutes(app, {
+      users,
+      guilds: { g1: guild },
+      heroPower: () => 0,
+      publicState: (u) => ({ id: u.id }),
+      saveDataToDisk: () => {},
+    });
+    const server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    return { server, users, guild };
+  }
+
+  function postKick(port, body) {
+    return fetch(`http://127.0.0.1:${port}/api/guild/kick`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('рекрут не может кикать — 403', async () => {
+    const { server } = await makeKickServer();
+    try {
+      const res = await postKick(server.address().port, { userId: 'member', targetUserId: 'third' });
+      assert.equal(res.status, 403);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('владелец кикает участника — тот выходит из гильдии', async () => {
+    const { server, users, guild } = await makeKickServer();
+    try {
+      const res = await postKick(server.address().port, { userId: 'owner', targetUserId: 'member' });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.ok, true);
+      assert.equal(users.member.guildId, null, 'цель вышла из гильдии');
+      assert.ok(!guild.members.includes('member'), 'цель удалена из members');
+      assert.equal(guild.memberRoles.member, undefined, 'роль цели удалена');
+      assert.equal(guild.memberStats.member, undefined, 'статистика цели удалена');
+      assert.ok(guild.members.includes('third'), 'остальные участники на месте');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('нельзя кикнуть себя и владельца — 400', async () => {
+    const { server, guild } = await makeKickServer();
+    try {
+      const port = server.address().port;
+      const self = await postKick(port, { userId: 'owner', targetUserId: 'owner' });
+      assert.equal(self.status, 400);
+      // Второй Магистр (не владелец) тоже не может кикнуть владельца.
+      guild.memberRoles.member = 'magister';
+      const kickOwner = await postKick(port, { userId: 'member', targetUserId: 'owner' });
+      assert.equal(kickOwner.status, 400);
+      assert.ok(guild.members.includes('owner'), 'владелец остался в гильдии');
     } finally {
       server.close();
     }

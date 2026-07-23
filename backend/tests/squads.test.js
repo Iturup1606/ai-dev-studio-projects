@@ -56,6 +56,43 @@ test('ensureSquads чинит форму и дубликаты', () => {
   assert.deepEqual(u.squads[2], []);
 });
 
+// Отряд на шахте нельзя пересобрать: герои уходили воевать, а шахта копала без них.
+const mkMiner = () => {
+  const u = mkUser();
+  updateSquads(u, [['a', 'b'], ['c', 'd'], ['e']]);
+  u.territory = { mine_1: { claimed: true, squadIndex: 1 } };
+  return u;
+};
+
+test('updateSquads: отряд на шахте заблокирован от пересборки', () => {
+  const u = mkMiner();
+  const r = updateSquads(u, [['a', 'b', 'c'], ['d'], ['e']]);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'SQUAD_MINING');
+  assert.deepEqual(u.squads[1], ['c', 'd'], 'состав занятого отряда не изменился');
+  assert.deepEqual(u.squads[0], ['a', 'b'], 'боевой отряд не изменился');
+});
+
+test('updateSquads: свободные отряды менять можно, занятый — без изменений', () => {
+  const u = mkMiner();
+  const r = updateSquads(u, [['a', 'b', 'f'], ['c', 'd'], ['e']]);
+  assert.equal(r.ok, true);
+  assert.deepEqual(u.squads[0], ['a', 'b', 'f']);
+  assert.deepEqual(u.squads[1], ['c', 'd']);
+});
+
+test('updateBattleTeam: боевой отряд на шахте заблокирован', () => {
+  const u = mkUser();
+  u.territory = { mine_2: { claimed: true, squadIndex: 0 } };
+  const r = updateBattleTeam(u, ['c', 'd']);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'SQUAD_MINING');
+  assert.deepEqual(u.battleTeam, ['a', 'b']);
+  // тот же состав — не ошибка (идемпотентный повтор от клиента)
+  const r2 = updateBattleTeam(u, ['a', 'b']);
+  assert.equal(r2.ok, true);
+});
+
 test('можно убрать всех трёх героев — автозаполнение не возвращает их', () => {
   const u = mkUser();
   updateSquads(u, [['a', 'b', 'c'], [], []]);

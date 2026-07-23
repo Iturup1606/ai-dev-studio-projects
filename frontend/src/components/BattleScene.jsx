@@ -139,6 +139,10 @@ function portraitForName(name, heroesCatalog, heroAssets) {
 }
 
 const MONSTER_BATTLE_ART_VERSION = '9';
+// Арт гильд-босса приходит с бэка голым путём /images/alliance/boss/*, а SW
+// кэширует /images/* CacheFirst на 30 дней — без cache-bust замена арта на
+// проде не доезжала бы до игроков. Бампить при замене varkhan-battle-stance.
+const BOSS_ART_VERSION = '1';
 /* Арт этих монстров нарисован мордой ВЛЕВО — на стороне врагов зеркалить их нельзя,
    иначе стоят спиной к героям. Герои и право-смотрящие монстры флипаются как раньше. */
 const MONSTER_ART_FACES_LEFT = new Set([
@@ -181,8 +185,10 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
   // спрайт. Путь /images/alliance/boss/* не проходит isBattleArtUrl, поэтому без
   // этой ветки босс падал в portraitForName и рендерился пустой заглушкой.
   if (unit.isBoss || meta?.isBoss) {
-    if (typeof unit.image === 'string' && unit.image) return unit.image;
-    if (typeof meta?.image === 'string' && meta.image) return meta.image;
+    const bossImg = (typeof unit.image === 'string' && unit.image)
+      || (typeof meta?.image === 'string' && meta.image)
+      || null;
+    if (bossImg) return bossImg.includes('?v=') ? bossImg : `${bossImg}?v=${BOSS_ART_VERSION}`;
   }
   if (unit.templateId) {
     const stance = heroBattleSpriteUrl(unit.templateId, heroAssets);
@@ -1459,7 +1465,30 @@ export default function BattleScene({
           const burstTone = kind === 'ultimate'
             ? 'ultimate'
             : (targetMaterial || vfx.impact || 'physical');
-          setBurst2dFx({ side: targetSide === 'A' ? 'left' : 'right', tone: burstTone, id: Date.now() + Math.random() });
+          // Вспышка — у самого бойца-цели (в % от .battle-field, как deathPoint
+          // выше), а не у края арены. Проценты переживают CSS-масштаб сцены.
+          let burstPoint = null;
+          try {
+            const arena = arenaRef.current;
+            const field = arena && arena.querySelector('.battle-field');
+            if (field) {
+              let tEl = null;
+              for (const el of arena.querySelectorAll('[data-vfxkey]')) {
+                if (el.dataset.vfxkey === targetKey) { tEl = el.querySelector('.battle-sprite-img') || el; break; }
+              }
+              if (tEl) {
+                const box = field.getBoundingClientRect();
+                const r = tEl.getBoundingClientRect();
+                if (r.width && box.width) {
+                  burstPoint = {
+                    x: ((r.left - box.left + r.width / 2) / box.width) * 100,
+                    y: ((r.top - box.top + r.height * 0.55) / box.height) * 100,
+                  };
+                }
+              }
+            }
+          } catch { /* ignore */ }
+          setBurst2dFx({ side: targetSide === 'A' ? 'left' : 'right', tone: burstTone, point: burstPoint, id: Date.now() + Math.random() });
           schedule(() => setBurst2dFx(null), Math.round((strongHit ? 260 : 190) / playbackSpeed));
         }
       }
@@ -1666,7 +1695,7 @@ export default function BattleScene({
                 <div className={`battle-field__telegraph battle-field__telegraph--${telegraphFx.side === 'A' ? 'left' : 'right'}`} />
               )}
               {burst2dFx && (
-                <ImpactBurst2DLive side={burst2dFx.side} tone={burst2dFx.tone} />
+                <ImpactBurst2DLive side={burst2dFx.side} tone={burst2dFx.tone} point={burst2dFx.point} />
               )}
               {rainFx && (
                 <div className={`battle-field__rain-slot battle-field__rain-slot--${rainFx.side === 'A' ? 'left' : 'right'}`}>

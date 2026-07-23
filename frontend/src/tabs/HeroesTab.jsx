@@ -644,7 +644,7 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
         })}
       </div>
       {spent > 0 && (
-        <button type="button" className="btn-tiny expertise-reset" onClick={() => onReset(hero.uid)}>
+        <button type="button" className="btn-tiny expertise-reset" onClick={() => onReset(hero.uid, resetCost)}>
           {t('heroes.expertiseReset', { cost: resetCost })}
         </button>
       )}

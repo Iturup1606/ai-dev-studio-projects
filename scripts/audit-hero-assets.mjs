@@ -72,7 +72,8 @@ const scanDirs = [
 ];
 
 const legacyPatterns = [
-  /bronislav|zhdan|istoma|battle-stance\/|thumbs\//,
+  // battle-stance/ — канонический путь боевых стоек (AGENTS.md), не legacy.
+  /bronislav|zhdan|istoma|thumbs\//,
 ];
 
 for (const dir of scanDirs) {
@@ -102,8 +103,8 @@ for (const dir of scanDirs) {
       }
       for (const pattern of legacyPatterns) {
         if (pattern.test(text) && !rel.includes('hero-migration') && !rel.includes('audit-hero-assets')) {
-          // only warn for battle-stance/thumbs paths in non-migration files
-          if (/\/battle-stance\/|\/thumbs\//.test(text)) {
+          // only warn for thumbs/ paths in non-migration files
+          if (/\/thumbs\//.test(text)) {
             warnings.push(`Legacy asset path pattern in ${rel}`);
           }
         }

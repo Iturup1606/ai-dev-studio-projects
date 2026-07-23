@@ -1,12 +1,16 @@
 // Релиз 1.4.7: атака гильд-босса — выбор отряда (squadIndex), battleMeta для
 // BattleScene и спрайт/флаг босса в teamBResult. Харнес: реальный express +
 // registerGuildRoutes на in-memory данных, simulateBattle — настоящий движок.
+// Релиз 1.4.9: rewardAll через findUser (serverless), награда через ledger
+// (ac.applyResourceChange) и replay-защита роута (withIdempotentResult).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 
 const { registerGuildRoutes } = require('../routes/guild');
 const { simulateBattle } = require('../combat-engine');
+const { createRequestReplay } = require('../request-replay');
+const { applyResourceChange } = require('../anti-cheat/resource-ledger');
 const alliance = require('../alliance');
 
 const RAID_BOSS_CYCLE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -87,17 +91,38 @@ function mkGuild(user) {
 function mkApp(user, guild, spy = {}, opts = {}) {
   const users = { [user.id]: user };
   const guilds = { [guild.id]: guild };
+  // «KV» участников рейда, чьи запросы не попадали на этот инстанс (serverless):
+  // in-memory users их не видит, findUser обязан подтянуть профиль отсюда.
+  const kv = opts.kv || {};
+  const saves = [];
+  const publicState = (u) => ({ id: u.id });
+  const withConflictRetry = async (id, fn) => fn(users[id]);
+  const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
   const app = express();
   app.use(express.json());
+  // requestId как в проде: auth-middleware кладёт его в req.securityContext.
+  app.use((req, _res, next) => {
+    req.securityContext = { requestId: req.headers['x-request-id'] || null };
+    next();
+  });
   registerGuildRoutes(app, {
     users,
     guilds,
-    ac: { runAntiAbuseChecks: () => {} },
+    ac: {
+      runAntiAbuseChecks: () => {},
+      applyResourceChange: (u, deltas, ctx) => applyResourceChange(u, deltas, ctx || {}),
+    },
     heroPower: () => 100,
-    publicState: (u) => ({ id: u.id }),
-    saveDataToDisk: () => {},
+    publicState,
+    saveDataToDisk: (...ids) => { saves.push(ids); },
     respondPersistError: (res, e) => res.status(500).json({ error: String(e && e.message || e) }),
-    withConflictRetry: async (_id, fn) => fn(users[_id]),
+    withConflictRetry,
+    withIdempotentResult,
+    findUser: async (uid) => {
+      if (users[uid]) return users[uid];
+      if (kv[uid]) { users[uid] = kv[uid]; return users[uid]; }
+      return null;
+    },
     applyPassiveIncome: () => {},
     requireServerBattleTeam: (u) => {
       const uids = u.battleTeam || [];
@@ -124,17 +149,18 @@ function mkApp(user, guild, spy = {}, opts = {}) {
     applyBattleDmg: () => {},
     grantBossChestDrop: () => null,
   });
+  app.locals.saves = saves;
   return app;
 }
 
-async function attack(app, body) {
+async function attack(app, body, headers = {}) {
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
   try {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/guild/boss/attack`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ userId: 'u1', ...body }),
     });
     return { status: res.status, body: await res.json() };
@@ -267,4 +293,47 @@ test('кап урона: одна атака снимает не больше 20
   assert.equal(body.defeated, false, 'босс пережил первый удар');
   assert.equal(guild.boss.hp, bossMaxHp - expectedDmg);
   assert.equal(body.guild.boss.active, true, 'рейд остаётся активным — попытки можно тратить дальше');
+});
+
+test('убийство босса: rewardAll достаётся участнику damageLog вне памяти (findUser) и сохраняется', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  // Второй участник рейда: его запросы шли на другой инстанс serverless —
+  // в in-memory users его нет, только в «KV». Раньше он терял rewardAll навсегда.
+  const other = { ...mkUser(), id: 'u2' };
+  guild.members.push('u2');
+  guild.boss.hp = 10; // добиваем одним ударом (урон капнут по maxHp, сам hp маленький)
+  guild.boss.damageLog = { u2: 5000 };
+  const app = mkApp(user, guild, {}, { kv: { u2: other }, bigDamage: true });
+  const goldBefore = other.resources.gold;
+  const crystalsBefore = other.resources.crystals;
+  const rubiesBefore = other.bloodRubies || 0;
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(body.defeated, true, 'босс добит');
+  assert.ok(body.rewardAll, ' rewardAll посчитан');
+  assert.equal(other.resources.gold - goldBefore, body.rewardAll.gold, 'rewardAll.gold начислен участнику вне памяти');
+  assert.ok(other.resources.crystals - crystalsBefore > 0, 'rewardAll.crystals начислены');
+  assert.ok((other.bloodRubies || 0) - rubiesBefore > 0, 'bloodRubies начислены');
+  const lastSave = app.locals.saves.at(-1) || [];
+  assert.ok(lastSave.includes('u1'), 'атакующий сохранён');
+  assert.ok(lastSave.includes('u2'), 'участник damageLog сохранён вместе с наградой');
+});
+
+test('replay: повтор с тем же requestId возвращает кэш без двойного урона и награды', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild);
+  const first = await attack(app, {}, { 'x-request-id': 'req-boss-1' });
+  assert.equal(first.status, 200);
+  assert.ok(user.processedRequests?.['req-boss-1'], 'ответ закэширован в processedRequests');
+  const hpAfterFirst = guild.boss.hp;
+  const goldAfterFirst = user.resources.gold;
+  const countAfterFirst = user.guildBossStats.dailyCount;
+  const second = await attack(app, {}, { 'x-request-id': 'req-boss-1' });
+  assert.equal(second.status, 200);
+  assert.equal(second.body.bossAttackId, first.body.bossAttackId, 'вернулся кэшированный ответ');
+  assert.equal(guild.boss.hp, hpAfterFirst, 'двойного урона по боссу нет');
+  assert.equal(user.resources.gold, goldAfterFirst, 'двойной награды нет');
+  assert.equal(user.guildBossStats.dailyCount, countAfterFirst, 'попытка не списана повторно');
 });

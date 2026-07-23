@@ -2,6 +2,7 @@ import React from 'react';
 import LazyImg from './LazyImg';
 import { HERO_LOCAL, heroPortraitUrl, heroCardThumbSrc, heroMissingAssetWarning } from '../data/heroesCatalog';
 import { formatHeroHp, heroMaxHpDisplay } from '../utils/heroDisplay';
+import { useI18n } from '../i18n';
 
 function StarRow({ stars, maxStars }) {
   const progress = Math.max(0, (stars || 1) - 1);
@@ -30,6 +31,7 @@ function StarRow({ stars, maxStars }) {
 }
 
 export default function HeroCard({ hero, onClick, selected, compact, codex, picker, disabled }) {
+  const { t } = useI18n();
   const local = HERO_LOCAL[hero.templateId] || {};
   const portrait = local.portrait || null;
   const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
@@ -66,7 +68,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
         )}
         <span className="hero-level-badge">Ур.{hero.level}</span>
         {!picker && !codex && (
-          <span className="hero-hp-badge" title="Здоровье">❤️ {formatHeroHp(maxHp)}</span>
+          <span className="hero-hp-badge" title={t('heroCard.hp')}>❤️ {formatHeroHp(maxHp)}</span>
         )}
       </div>
 

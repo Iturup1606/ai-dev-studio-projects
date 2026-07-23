@@ -22,6 +22,7 @@
 }
 
 .wallet-chip__btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -43,6 +44,13 @@
 .wallet-chip__btn:hover:not(:disabled) {
   border-color: rgba(201, 162, 39, 0.55);
   transform: translateY(-1px);
+}
+
+/* Тач-таргет ≥44px: визуал кнопки не меняем, расширяем зону тапа. */
+.wallet-chip__btn::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
 }
 
 .wallet-chip__btn--connected {

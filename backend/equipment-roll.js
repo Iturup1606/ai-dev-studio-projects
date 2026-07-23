@@ -35,6 +35,10 @@ const NORMAL_PROPS = [
   { key: 'critDamage', label: 'Урон крита', combat: false, percent: true, weight: 6 },
 ];
 
+// TODO(мертвый код): спец-свойства отключены — rollEquipmentItem всегда ставит
+// specialProp: null, rollSpecialProp/SPECIAL_PROPS нигде не вызываются.
+// Оставлено на случай возврата красных свойств легендарок; удалять вместе с
+// aggregateRollMeta/SPECIAL_POWER_MULT, если механика не вернётся.
 /** Красные свойства — только легендарки. */
 const SPECIAL_PROPS = [
   { key: 'critDamage', label: 'Урон крита', percent: true, weight: 25 },
@@ -54,6 +58,11 @@ const RARITY_CONFIG = {
 };
 
 const AFFINITY_LABELS = { warrior: 'Воин', mage: 'Маг', hybrid: 'Универсал' };
+
+// Версия формата ролла: v2 — плоские свойства без заточки (sharpen: null).
+// Роллы с актуальной версией НЕ проходят legacy-миграцию (иначе свежий крафт
+// получал фантомную Защиту и пересчёт power — см. migrateLegacyRoll).
+const ROLL_VERSION = 2;
 
 function emptyCombatBonus() {
   return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
@@ -293,6 +302,7 @@ function rollEquipmentItem(recipe, rng = Math.random) {
 
   return {
     itemUid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+    v: ROLL_VERSION,
     sharpen: null,
     props,
     specialProp: null,
@@ -343,6 +353,7 @@ function migrateLegacyRoll(roll, recipe) {
   const { bonus: b2, meta } = propsToBonus(sharpen, props, null);
   return {
     itemUid: roll?.itemUid || `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+    v: ROLL_VERSION,
     sharpen,
     props: props.slice(0, 3),
     specialProp: null,
@@ -359,6 +370,8 @@ function migrateLegacyRoll(roll, recipe) {
 
 function normalizeRoll(roll, recipe) {
   if (!roll) return null;
+  // Актуальная версия — возвращаем как есть: свежий крафт не должен мигрироваться.
+  if (roll.v === ROLL_VERSION) return roll;
   if (roll.sharpen && roll.props) return roll;
   return migrateLegacyRoll(roll, recipe);
 }
@@ -391,6 +404,8 @@ function calcCombatEquipBonus(equippedMap = {}) {
   return total;
 }
 
+// TODO(мертвый код): meta у роллов всегда нулевая (specialProp: null, процентных
+// свойств нет) — агрегат фактически возвращает нули. См. TODO у SPECIAL_PROPS.
 function aggregateRollMeta(equippedMap = {}) {
   const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 };
   Object.values(equippedMap || {}).forEach((item) => {
@@ -467,6 +482,7 @@ module.exports = {
   COMBAT_STAT_LABELS,
   AFFINITY_LABELS,
   RARITY_CONFIG,
+  ROLL_VERSION,
   emptyCombatBonus,
   compactCombatBonus,
   legacyToCombatMid,

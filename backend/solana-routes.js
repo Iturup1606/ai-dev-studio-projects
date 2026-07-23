@@ -389,11 +389,14 @@ function registerSolanaRoutes(app, deps) {
       return res.status(400).json({ error: eligibility.error });
     }
 
+    // Серверный контекст (pendingRewardContext) идёт ПОСЛЕДНИМ и перекрывает
+    // клиентские поля body: battleId/floor/bossAttackId из запроса не могут
+    // подменить реально записанное сервером игровое событие.
     const eventContext = {
-      ...(pendingRewardContext(user, rewardId) || {}),
       ...(battleId ? { battleId } : {}),
       ...(floor != null ? { floor } : {}),
       ...(bossAttackId ? { bossAttackId } : {}),
+      ...(pendingRewardContext(user, rewardId) || {}),
     };
     const eventCheck = verifyRewardEvent(user, rewardId, eventContext);
     if (!eventCheck.ok) {

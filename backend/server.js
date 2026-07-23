@@ -32,6 +32,7 @@ const {
   formatCombatBonus,
   aggregateRollMeta,
   sellGoldForRecipe,
+  ROLL_VERSION,
 } = require('./equipment-roll');
 const {
   normalizeResourceKey,
@@ -1174,7 +1175,11 @@ async function preloadUserMiddleware(req, res, next) {
     if (gameUser) {
       setRequestUserId(gameUser.id);
       const seasonResult = ensureUserGameSeason(gameUser);
-      if (seasonResult.reset) saveDataToDisk(gameUser.id);
+      // 1.4.9: на GET/HEAD ролловер применяем только в памяти, без сохранения —
+      // read-only запрос не должен падать 503 на границе сезона. Сохранение
+      // произойдёт на ближайшем mutating запросе; ролловер идемпотентен
+      // (рейтинг сбрасывается один раз по seasonId, архив не дублируется).
+      if (seasonResult.reset && mutating) saveDataToDisk(gameUser.id);
       ensureActiveHero(gameUser);
       ensureBattleTeam(gameUser);
     }
@@ -1545,8 +1550,8 @@ function sumEquipSpecials(base = {}, add = {}) {
   };
 }
 
-// Очков экспертизы — 1 за каждые 5 уровней героя (макс 10 на 50 уровне)
-function expertisePointsEarned(level) { return Math.floor(level / 5); }
+// Очки экспертизы покупаются за ресурсы (до EXPERTISE_MAX_PER_STAT=10 на стат) —
+// выдача за уровни героя убрана, см. expertise-config.js.
 function expertisePointsSpent(expertise) {
   if (!expertise) return 0;
   return Object.values(expertise).reduce((s,v) => s+v, 0);
@@ -1732,7 +1737,10 @@ function qualifyReferral(newUser) {
   referrer.resources.gold += REFERRAL_REWARD_GOLD * ECON_SCALE;
   checkReferralMilestones(referrer, (reward) => {
     if (reward.gold) referrer.resources.gold += reward.gold;
-    if (reward.crystals) referrer.resources.crystals += reward.crystals;
+    // 1.4.9: milestone-алмазы тоже через реферальный потолок (150💎/день +
+    // общий кап 200), как и основная награда строкой выше — иначе крупные
+    // milestone (30/60/120💎) шли в обход капа.
+    if (reward.crystals) referrer.resources.crystals += capReferralCrystals(referrer, reward.crystals);
     if (reward.summonCards) referrer.resources.summonCards = (referrer.resources.summonCards || 0) + reward.summonCards;
   });
 }
@@ -2232,7 +2240,8 @@ function addHeroToUser(user, template) {
     // Дубликат идёт в рюкзак — игрок сам решает, сливать ли его в звезду или разрушить на пыль (common/rare)
     const add = backpackAddItem(user, 'card', template.id, 1);
     if (!add.ok) {
-      const fallbackDust = 15;
+      // Рюкзак полон — дубликат сразу в пыль по tier-таблице (economy-features.dustPerCard), как при разрушении карты.
+      const fallbackDust = dustPerCard(template);
       user.heroDust = (user.heroDust || 0) + fallbackDust;
       return { ...existing, stats: statsAtLevel(existing), isDuplicate: true, wentToBackpack: false, backpackFull: true, dustGained: fallbackDust };
     }
@@ -3259,7 +3268,10 @@ function normalizeEquipment(user) {
   }
   // Миграция: старые фиксированные шмотки → mid-roll, чтобы UI/бой видели combat-статы.
   for (const recipeId of user.equipmentInventory) {
-    if (user.equipmentRolls[recipeId]?.sharpen && user.equipmentRolls[recipeId]?.itemUid) continue;
+    const existingRoll = user.equipmentRolls[recipeId];
+    // Роллы актуальной версии (и старые sharpen-роллы) не трогаем — свежий крафт
+    // не должен попадать в legacy-миграцию с фантомной Защитой.
+    if (existingRoll?.itemUid && (existingRoll.v === ROLL_VERSION || existingRoll.sharpen)) continue;
     const recipe = RECIPE_BY_ID[recipeId];
     if (!recipe) continue;
     if (user.equipmentRolls[recipeId]?.bonus) {
@@ -3929,6 +3941,8 @@ registerGuildRoutes(app, {
   saveDataToDisk,
   respondPersistError,
   withConflictRetry,
+  withIdempotentResult,
+  findUser,
   applyPassiveIncome,
   requireServerBattleTeam,
   buildPlayerBattleTeam,
@@ -4134,28 +4148,43 @@ app.post('/api/season-pass/claim', (req, res) => {
   res.json({ day: check.day, track, reward: check.reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) });
 });
 
-app.post('/api/season-pass/claim-all', (req, res) => {
-  const { userId } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+// 1.4.9: обёрнут в withConflictRetry (сохранение await-ится внутри op) и
+// дедупит каждый день через assertNotClaimed/recordClaim, как одиночный
+// claim — параллельные claim+claim-all больше не выдают награду дважды.
+app.post('/api/season-pass/claim-all', async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
-  ensureSeasonPassUser(user);
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
+      ensureSeasonPassUser(user);
 
-  const pending = pendingSeasonPassClaims(user);
-  if (!pending.length) return res.status(400).json({ error: 'Нет доступных наград' });
+      const pending = pendingSeasonPassClaims(user);
+      if (!pending.length) return { status: 400, body: { error: 'Нет доступных наград' } };
 
-  const requestId = req.securityContext?.requestId;
-  const grantedList = [];
-  for (const p of pending) {
-    const granted = grantSeasonPassReward(user, p.reward, requestId, { day: p.day, track: p.track, bulk: true });
-    markSeasonPassClaimed(user, p.day, p.track);
-    grantedList.push({ day: p.day, track: p.track, granted });
+      const info = seasonPassInfo();
+      const requestId = req.securityContext?.requestId;
+      const grantedList = [];
+      for (const p of pending) {
+        // Per-day дедуп, как в одиночном claim: уже зафиксированный клейм
+        // (параллельный запрос или replay) пропускаем, а не падаем пакетом.
+        const claimId = `seasonpass_${info.seasonPassId}_${p.track}_${p.day}`;
+        const dup = ac.assertNotClaimed(user, 'season_pass', claimId);
+        if (!dup.ok) continue;
+        const granted = grantSeasonPassReward(user, p.reward, requestId, { claimId, day: p.day, track: p.track, bulk: true });
+        markSeasonPassClaimed(user, p.day, p.track);
+        ac.recordClaim(user, 'season_pass', claimId, { requestId, day: p.day, track: p.track, bulk: true });
+        grantedList.push({ day: p.day, track: p.track, granted });
+      }
+      if (!grantedList.length) return { status: 400, body: { error: 'Награды уже получены' } };
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { claimedCount: grantedList.length, granted: grantedList, seasonPass: publicSeasonPass(user), user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
   }
-  saveDataToDisk();
-
-  res.json({ claimedCount: pending.length, granted: grantedList, seasonPass: publicSeasonPass(user), user: publicState(user) });
 });
 
 registerLeaderboardRoutes(app, {
@@ -4502,7 +4531,17 @@ app.post('/api/research/upgrade', async (req, res) => {
       const have = getResourceAmount(user, resKey);
       if (have < cost) return { status: 400, body: { error: notEnoughRes(resKey, cost, have), missingResource: resKey } };
 
-      user.resources[node.costRes] -= cost;
+      // 1.4.9: списание через resource-ledger (аудит-лог + дедуп по requestId)
+      // вместо прямого декремента. Ретрай того же запроса по-прежнему
+      // блокируется выше проверкой researchQueue — до леджера он не доходит.
+      const charge = ac.chargeResources(user, { [resKey]: cost }, {
+        actionType: 'research_upgrade',
+        requestId: req.securityContext?.requestId,
+        meta: { nodeId, targetTier: tier + 1 },
+      });
+      if (!charge.ok) {
+        return { status: 400, body: { error: charge.error || notEnoughRes(resKey, cost, have), missingResource: resKey } };
+      }
       const duration = researchUpgradeDuration(tier);
       user.researchQueue = { nodeId, targetTier: tier+1, finishAt: Date.now() + duration*1000 };
       if (user.guildId && guilds[user.guildId]) {
@@ -4750,6 +4789,8 @@ app.post('/api/hero/expertise/allocate', async (req, res) => {
   }
 });
 
+// Сброс экспертизы: платный (кристаллы за каждое вложенное очко), потраченные
+// на очки ресурсы НЕ возвращаются — это осознанный дизайн (ресурс-сток).
 app.post('/api/hero/expertise/reset', async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {

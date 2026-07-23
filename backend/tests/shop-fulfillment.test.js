@@ -326,3 +326,61 @@ describe('real shop level gate (Lord level 3)', () => {
     assert.equal(unlocked.ok, true);
   });
 });
+
+// 1.4.9: cosmetic_exclusive_frame ($8) выдаёт ту же founder_frame, что
+// Founder Pack ($40) — покупки взаимоисключающие в обе стороны.
+describe('cosmetic_exclusive_frame vs Founder Pack — взаимоисключение', () => {
+  const { canPurchaseProduct } = require('../shop-fulfillment');
+
+  it('рамка не продаётся владельцу Founder Pack', () => {
+    const user = { ownedCosmetics: ['founder_frame'], founderBadge: true };
+    const r = canPurchaseProduct(user, getRealShopProduct('cosmetic_exclusive_frame'));
+    assert.equal(r.ok, false);
+    assert.match(r.error, /Founder Pack/);
+  });
+
+  it('Founder Pack не продаётся при купленной отдельно рамке', () => {
+    const user = { ownedCosmetics: ['founder_frame'], founderBadge: false };
+    const r = canPurchaseProduct(user, getRealShopProduct('founder_pack'));
+    assert.equal(r.ok, false);
+    assert.match(r.error, /рамка/i);
+  });
+
+  it('без рамки оба товара доступны', () => {
+    const user = { ownedCosmetics: [] };
+    assert.equal(canPurchaseProduct(user, getRealShopProduct('cosmetic_exclusive_frame')).ok, true);
+    assert.equal(canPurchaseProduct(user, getRealShopProduct('founder_pack')).ok, true);
+  });
+});
+
+// 1.4.9: lifetimeCrystalsPurchased и meta.paidCrystals — только за реальные
+// деньги (solana SOL/USDC). Выдача за внутриигровые алмазы (pseudo-order из
+// /api/real-shop/buy-crystals) VIP-лестницу и purchased-баланс не двигает.
+describe('VIP-лестница и paidCrystals — только реальные деньги', () => {
+  it('solana-заказ (USDC) наращивает lifetimeCrystalsPurchased', () => {
+    const user = {};
+    const product = getRealShopProduct('diamonds_1000');
+    const r = fulfillRealShopOrder(user, makeOrder('diamonds_1000'), product, makeAc(), 'req', {});
+    assert.equal(r.ok, true);
+    assert.equal(user.lifetimeCrystalsPurchased, 1000);
+  });
+
+  it('CRYSTALS pseudo-order не двигает VIP и purchasedCrystalsBalance', () => {
+    const { applyResourceChange } = require('../anti-cheat/resource-ledger');
+    const ac = { ...makeAc(), applyResourceChange };
+    const user = { id: 'u_crystals_order' };
+    const product = getRealShopProduct('diamonds_1000');
+    const pseudoOrder = {
+      orderId: 'crystals_req-vip_diamonds_1000',
+      userId: user.id,
+      productId: 'diamonds_1000',
+      currency: 'CRYSTALS',
+      amount: 100,
+    };
+    const r = fulfillRealShopOrder(user, pseudoOrder, product, ac, 'req', {});
+    assert.equal(r.ok, true);
+    assert.equal(user.resources.crystals, 1000, 'награда выдана на баланс');
+    assert.ok(!user.lifetimeCrystalsPurchased, 'VIP не растёт от покупки за внутриигровые алмазы');
+    assert.ok(!user.purchasedCrystalsBalance, 'выданные за 💎 алмазы — заработанные, не покупные');
+  });
+});

@@ -28,6 +28,9 @@ const RETRY_ROUTES = [
   '/api/crafted/use',
   '/api/guild/create',
   '/api/season-pass/buy',
+  // 1.4.9: claim-all получил ту же обёртку и per-day recordClaim, что и одиночный claim.
+  '/api/season-pass/claim-all',
+  '/api/research/upgrade',
   '/api/hero/star-up',
   '/api/backpack/expand',
   '/api/hero/fuse',
@@ -51,6 +54,12 @@ test('контракт: payCost больше не используется в se
       `ожидается chargeResources с actionType '${actionType}'`,
     );
   }
+});
+
+test('контракт: research/upgrade списывает через resource-ledger, а не напрямую', () => {
+  // 1.4.9: прямой декремент user.resources[...] миновал аудит-леджер.
+  assert.ok(!src.includes('user.resources[node.costRes] -='), 'прямое списание в обход леджера');
+  assert.ok(src.includes("actionType: 'research_upgrade'"), 'ожидается chargeResources с actionType research_upgrade');
 });
 
 test('контракт: сохранение в новых op ждётся (await saveDataToDisk)', () => {

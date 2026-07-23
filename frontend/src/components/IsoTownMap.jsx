@@ -115,20 +115,7 @@ function fmtShort(n) {
   return String(v);
 }
 
-// Подсказка новичку — что даёт здание.
-const BUILDING_INFO = {
-  castle: 'Сердце города. Уровень замка открывает новые здания и повышает потолок их улучшений.',
-  institute: 'Исследования: постоянные бонусы к добыче, строительству и силе отряда.',
-  altar: 'Призыв героев по картам и алмазам. Здесь же собираются осколки и дубликаты.',
-  forge: 'Крафт снаряжения, амулетов и расходников из материалов кузницы.',
-  shop: 'Наборы за алмазы и золото, ежедневные скидки и премиум-товары.',
-  market: 'Обмен с другими игроками: продажа лишнего и покупка нужного.',
-  arena: 'Бои с другими лордами. Победы дают рейтинг, очки сезона и награды лиг.',
-  sawmill: 'Пассивная добыча дерева. Каждый уровень заметно повышает доход в час.',
-  quarry: 'Пассивная добыча камня. Каждый уровень заметно повышает доход в час.',
-  iron_mine: 'Пассивная добыча железа — самого дефицитного ресурса для крафта.',
-  gold_mine: 'Пассивная добыча золота, главной валюты улучшений и найма.',
-};
+// Подсказка новичку — что даёт здание. Тексты в локалях: isoTown.info.<id>.
 
 // Позиция карточки у здания: под основанием, а если снизу не помещается —
 // над крышей. По горизонтали прижимаем к краям вьюпорта.
@@ -379,7 +366,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               type="button"
               className="iso-town__act iso-town__act--info"
               onClick={() => setInfoFor(selBld)}
-              aria-label={t('isoTown.info')}
+              aria-label={t('isoTown.info.button')}
             >
               <span aria-hidden>i</span>
             </button>
@@ -429,7 +416,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
                 <span className="iso-town__info-lvl">{t('common.lvlShort', { n: buildingLevel(infoFor) })}</span>
               )}
             </p>
-            <p className="iso-town__info-text">{BUILDING_INFO[infoFor.id] || ''}</p>
+            <p className="iso-town__info-text">{t(`isoTown.info.${infoFor.id}`)}</p>
             <button type="button" className="iso-town__info-close" onClick={() => setInfoFor(null)}>
               {t('common.close')}
             </button>

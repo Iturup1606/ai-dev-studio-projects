@@ -100,6 +100,8 @@ const SKILL_OVERRIDES = {
   'Crimson Smoke': { groundFx: 'dark', status: 'evasion', duration: 1 },
   "Herald's Curse": { groundFx: 'dark', status: 'mark', duration: 3 },
   'Tide Slash': { groundFx: 'physical', status: null, duration: 0 },
+  // Self-бафф (ATK + lifesteal): "Blood Marks" в desc не должно инферить mark на себя
+  "Matriarch's Claim": { groundFx: 'buff', status: 'buff', duration: 2 },
 
   // Lightning / thunder catalog
   'Storm Charge': { groundFx: 'lightning', status: null, duration: 0 },

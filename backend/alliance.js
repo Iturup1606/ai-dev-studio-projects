@@ -16,9 +16,6 @@ const {
   TECH_TREE,
   FORTRESS_TEMPLATES,
   FORT_SHIELD_MS,
-  FORT_ASSAULT_COOLDOWN_MS,
-  FORT_HP_GROWTH_PER_ASSAULT,
-  FORT_HP_GROWTH_CAP,
   THRONE_CAPITALS_REQUIRED,
   SIEGE_ATTEMPTS_MAX,
   SIEGE_ATTEMPT_REGEN_MS,
@@ -67,9 +64,11 @@ function createFortState(template, previous = null) {
     lastSuccessfulAllianceId: sameFort ? (previous.lastSuccessfulAllianceId || null) : null,
     lastCapture: sameFort ? (previous.lastCapture || null) : null,
     defense: sameFort && Array.isArray(previous.defense) ? previous.defense : [],
-    attackerCooldowns: sameFort ? (previous.attackerCooldowns || {}) : {},
     // Siege v2: пул попыток осады по игрокам { [userId]: { count, regenAt } }
     attackerAttempts: sameFort ? (previous.attackerAttempts || {}) : {},
+    // Идемпотентность CAS-retry по requestId (см. startFortAttack/applyFortDamage)
+    processedSiege: sameFort ? (previous.processedSiege || {}) : {},
+    processedDamage: sameFort ? (previous.processedDamage || {}) : {},
   };
 }
 
@@ -298,7 +297,43 @@ function addAllianceXp(guild, amount) {
   return { leveled, level: guild.level };
 }
 
-function awardAllianceGlory(user, source, guilds, userGuildId) {
+// ── Идемпотентность shared-мутаций guild blob при CAS-retry ──
+// withConflictRetry при STORAGE_CONFLICT перечитывает только профиль игрока:
+// его мутации откатываются, а мутации общего guild blob (in-memory) — нет,
+// и повтор op зачислял донат/war-очки/урон форта дважды. Помечаем общую
+// часть операции requestId в самом blob (по образцу request-replay.js):
+// при повторе op применяет только user-side мутации.
+const GUILD_PROCESSED_TTL_MS = 24 * 60 * 60 * 1000;
+const GUILD_PROCESSED_MAX = 200;
+
+function pruneGuildProcessed(map, now = Date.now()) {
+  if (!map || typeof map !== 'object') return;
+  for (const [k, v] of Object.entries(map)) {
+    if (!v || typeof v !== 'object' || !v.at || now - v.at > GUILD_PROCESSED_TTL_MS) delete map[k];
+  }
+  const keys = Object.keys(map);
+  if (keys.length <= GUILD_PROCESSED_MAX) return;
+  keys.sort((a, b) => (map[a].at || 0) - (map[b].at || 0));
+  for (const k of keys.slice(0, keys.length - GUILD_PROCESSED_MAX)) delete map[k];
+}
+
+/** Запись об уже обработанном requestId или null. */
+function readGuildProcessed(guild, requestId) {
+  if (!guild || !requestId) return null;
+  pruneGuildProcessed(guild.processedRequests);
+  const rec = guild.processedRequests?.[requestId];
+  return rec && typeof rec === 'object' ? rec : null;
+}
+
+/** Пометить requestId как применённый к blob (вызывать ДО saveDataToDisk). */
+function markGuildProcessed(guild, requestId, data = {}) {
+  if (!guild || !requestId) return;
+  if (!guild.processedRequests || typeof guild.processedRequests !== 'object') guild.processedRequests = {};
+  guild.processedRequests[requestId] = { at: Date.now(), ...data };
+  pruneGuildProcessed(guild.processedRequests);
+}
+
+function awardAllianceGlory(user, source, guilds, userGuildId, { sharedApplied = false } = {}) {
   if (!user) return 0;
   ensureUserAllianceFields(user);
   const base = GLORY_SOURCES[source] || 0;
@@ -308,15 +343,17 @@ function awardAllianceGlory(user, source, guilds, userGuildId) {
     const g = ensureAllianceGuild(guilds[userGuildId]);
     const tech = allianceTechBonuses(g);
     amount = Math.round(amount * (1 + (tech.gloryGainPct || 0) / 100));
-    const stats = g.memberStats[user.id] || {};
-    stats.gloryEarned = (stats.gloryEarned || 0) + amount;
-    g.memberStats[user.id] = stats;
+    if (!sharedApplied) {
+      const stats = g.memberStats[user.id] || {};
+      stats.gloryEarned = (stats.gloryEarned || 0) + amount;
+      g.memberStats[user.id] = stats;
+    }
   }
   user.allianceGlory = (user.allianceGlory || 0) + amount;
   return amount;
 }
 
-function donateGlory(user, guild, amount) {
+function donateGlory(user, guild, amount, { sharedApplied = false } = {}) {
   ensureUserAllianceFields(user);
   const n = parseBoundedInt(amount, { min: 1, max: 1e9 });
   if (n == null) return { ok: false, error: 'Некорректная сумма пожертвования' };
@@ -324,6 +361,9 @@ function donateGlory(user, guild, amount) {
   if (donate <= 0) return { ok: false, error: 'Недостаточно Очков Славы' };
   user.allianceGlory -= donate;
   user.allianceGloryDonated = (user.allianceGloryDonated || 0) + donate;
+  // CAS-retry: слава уже зачислена в blob первой попыткой — повторяем
+  // только списание с перечитанного профиля (иначе двойной XP альянса).
+  if (sharedApplied) return { ok: true, donated: donate, leveled: false };
   const stats = guild.memberStats[user.id] || { joinedAt: Date.now() };
   stats.gloryDonated = (stats.gloryDonated || 0) + donate;
   guild.memberStats[user.id] = stats;
@@ -331,19 +371,25 @@ function donateGlory(user, guild, amount) {
   return { ok: true, donated: donate, ...levelResult };
 }
 
-function donateTreasury(user, guild, resources) {
+// applied (из маркера CAS-retry) — казна уже пополнена первой попыткой:
+// списываем с игрока ровно те же суммы, в казну не добавляем.
+// Возвращает фактически списанные суммы { [resource]: amount }.
+function donateTreasury(user, guild, resources, { applied = null } = {}) {
   const cap = 50000 + (guild.buildings?.treasury || 1) * 15000;
+  const donated = {};
   for (const [key, val] of Object.entries(resources || {})) {
     const n = Math.max(0, Math.floor(val));
     if (!n) continue;
     const have = user.resources?.[key] || 0;
-    const available = Math.max(0, cap - (guild.treasury[key] || 0));
-    const put = Math.min(n, have, available);
+    const put = applied
+      ? Math.min(applied[key] || 0, have)
+      : Math.min(n, have, Math.max(0, cap - (guild.treasury[key] || 0)));
     if (!put) continue;
     user.resources[key] = have - put;
-    guild.treasury[key] = Math.min(cap, (guild.treasury[key] || 0) + put);
+    if (!applied) guild.treasury[key] = Math.min(cap, (guild.treasury[key] || 0) + put);
+    donated[key] = put;
   }
-  return guild.treasury;
+  return donated;
 }
 
 function spawnAllianceChest(guild, reason, rewards) {
@@ -520,9 +566,6 @@ function refreshFortState(fort, now = Date.now()) {
       if (slot.maxHp) slot.hp = slot.maxHp;
     }
   }
-  for (const [uid, until] of Object.entries(fort.attackerCooldowns || {})) {
-    if (until <= now) delete fort.attackerCooldowns[uid];
-  }
   return fort;
 }
 
@@ -531,9 +574,14 @@ function controlledCapitalCount(allianceId) {
   return allianceWorld.forts.filter((f) => f.capital && f.ownerAllianceId === allianceId).length;
 }
 
-function startFortAttack(guild, fortId, userId, now = Date.now()) {
+function startFortAttack(guild, fortId, userId, now = Date.now(), requestId = null) {
   const fort = allianceWorld.forts.find((f) => f.id === fortId);
   if (!fort) return { ok: false, error: 'Крепость не найдена' };
+  // CAS-retry: попытка осады уже списана первой попыткой — возвращаем
+  // сохранённый старт штурма без повторной мутации форта.
+  if (requestId && fort.processedSiege?.[requestId]) {
+    return { ok: true, fort, ...fort.processedSiege[requestId].start, replayed: true };
+  }
   refreshFortState(fort, now);
   if (fort.ownerAllianceId === guild.id) return { ok: false, error: 'Крепость уже принадлежит вашему альянсу' };
   if (fort.shieldEndsAt) return { ok: false, error: 'Форт защищён щитом', retryAt: fort.shieldEndsAt };
@@ -549,14 +597,18 @@ function startFortAttack(guild, fortId, userId, now = Date.now()) {
   // Живой защитник в строю (с HP), иначе NPC-гарнизон (первый захват — PvE).
   const defender = (fort.defense || []).find((slot) => slot.userId
     && (slot.availableAt || 0) <= now && (slot.hp == null || slot.hp > 0)) || null;
-  return {
-    ok: true,
-    fort,
+  const start = {
     defenderUserId: defender?.userId || null,
     npc: !defender,
     attemptsLeft: spent.remaining,
     attemptsRegenAt: spent.nextAt,
   };
+  if (requestId) {
+    if (!fort.processedSiege || typeof fort.processedSiege !== 'object') fort.processedSiege = {};
+    fort.processedSiege[requestId] = { at: now, start };
+    pruneGuildProcessed(fort.processedSiege, now);
+  }
+  return { ok: true, fort, ...start };
 }
 
 function contributionRows(fort) {
@@ -581,7 +633,6 @@ function releaseFort(fort) {
   fort.lastSuccessfulAllianceId = null;
   fort.defense = [];
   fort.attackerAttempts = {};
-  fort.attackerCooldowns = {};
 }
 
 // Лимит владения: не больше MAX_CASTLES_PER_ALLIANCE обычных замков (+ трон отдельно).
@@ -608,7 +659,6 @@ function captureFortFor(fort, winnerAllianceId, ranking, powerLookup, now) {
   fort.contributions = {};
   fort.lastSuccessfulAllianceId = null;
   fort.defense = [];
-  fort.attackerCooldowns = {};
   fort.attackerAttempts = {};
   if (!fort.throne) enforceHoldingsCap(winnerAllianceId, fort.id);
 }
@@ -616,6 +666,13 @@ function captureFortFor(fort, winnerAllianceId, ranking, powerLookup, now) {
 function applyFortDamage(fortId, allianceId, userId, damage, options = {}) {
   const fort = allianceWorld.forts.find((f) => f.id === fortId);
   if (!fort) return { ok: false, error: 'Крепость не найдена' };
+  // CAS-retry: урон этого requestId уже применён — возвращаем сохранённый
+  // итог без повторной мутации форта (двойной урон/захват). Проверка до
+  // refreshFortState/щита: после захвата форт уже под щитом и принадлежит
+  // атакующему альянсу, но повтор op не должен падать с ошибкой.
+  if (options.requestId && fort.processedDamage?.[options.requestId]) {
+    return { ...fort.processedDamage[options.requestId].result, replayed: true };
+  }
   const now = Date.now();
   refreshFortState(fort, now);
   if (fort.shieldEndsAt) return { ok: false, error: 'Форт уже под щитом' };
@@ -660,11 +717,17 @@ function applyFortDamage(fortId, allianceId, userId, damage, options = {}) {
     captured = true;
   }
   allianceWorld.updatedAt = now;
-  return {
+  const result = {
     ok: true, captured, winnerAllianceId,
     damage: appliedDamage, hpLeft: fort.garrisonHp, damageCap,
     defenderKo, defenseBonusPct: Math.round(bonus * 100),
   };
+  if (options.requestId) {
+    if (!fort.processedDamage || typeof fort.processedDamage !== 'object') fort.processedDamage = {};
+    fort.processedDamage[options.requestId] = { at: now, result };
+    pruneGuildProcessed(fort.processedDamage, now);
+  }
+  return result;
 }
 
 // entries: [{ userId, power }] — каждый защитник получает HP из своей мощи.
@@ -700,6 +763,10 @@ function declareWar(guild, targetGuildId, guilds) {
   if (!target) return { ok: false, error: 'Противник не найден' };
   if (target.id === guild.id) return { ok: false, error: 'Нельзя объявить войну себе' };
   if (guild.activeWar) return { ok: false, error: 'Уже идёт война' };
+  // Цель уже воюет — нельзя перетянуть её во вторую войну (activeWar один).
+  if (target.activeWar && Date.now() < target.activeWar.endsAt) {
+    return { ok: false, error: 'Противник уже воюет' };
+  }
   const war = {
     id: `w_${Date.now()}`,
     attackerId: guild.id,
@@ -881,6 +948,8 @@ function validateTag(tag) {
 module.exports = {
   ensureUserAllianceFields,
   ensureAllianceGuild,
+  readGuildProcessed,
+  markGuildProcessed,
   getMemberRole,
   canManageAlliance,
   isMagister,

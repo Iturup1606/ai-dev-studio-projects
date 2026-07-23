@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { connectWallet, detectWalletProviders, WALLET_PROVIDERS, shortenAddress, signWalletMessage } from '../utils/solanaWallet';
+import { useI18n } from '../i18n';
 
 /**
  * ONE shared Mainnet wallet connection for the whole app — shop, the Solana
@@ -33,6 +34,7 @@ function readActivePublicKey(providerId) {
 }
 
 export function WalletProvider({ children }) {
+  const { t } = useI18n();
   const [walletAddress, setWalletAddress] = useState(null); // the CONFIRMED address
   const [providerId, setProviderId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -91,12 +93,12 @@ export function WalletProvider({ children }) {
       setAccountChanged(null);
       return { providerId: pid, publicKey };
     } catch (e) {
-      setError(e.message || 'Не удалось подключить кошелёк');
+      setError(e.message || t('wallet.connectError'));
       throw e;
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [t]);
 
   const disconnect = useCallback(async () => {
     const prov = providerObj(providerId);
@@ -122,9 +124,9 @@ export function WalletProvider({ children }) {
   /** Ask the connected wallet to sign a message (ownership proof for binding). */
   const signMessage = useCallback(async (message) => {
     const prov = providerObj(providerId);
-    if (!prov) throw new Error('Кошелёк не подключён');
+    if (!prov) throw new Error(t('wallet.notConnected'));
     return signWalletMessage(prov, message);
-  }, [providerId]);
+  }, [providerId, t]);
 
   const value = {
     walletAddress,

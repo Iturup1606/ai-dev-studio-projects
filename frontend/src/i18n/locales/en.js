@@ -27,6 +27,7 @@ export default {
     heroInSquad: 'In squad',
     heroInCastle: 'In castle',
     lordProfile: 'Lord profile',
+    profile: 'Profile',
     lordDefault: 'Lord',
     lordLevel: 'Level {n}',
     lordXp: '{xp} / {max} XP',
@@ -95,6 +96,7 @@ export default {
   common: {
     error: 'Error',
     backHome: 'Home',
+    back: 'Back',
     close: 'Close',
     power: 'Power',
     level: 'Level',
@@ -134,6 +136,12 @@ export default {
     sellTitle: 'Sell item?',
     sellMsg: 'Sell "{name}"? This cannot be undone.',
     sellOk: 'Sell',
+    resetExpertiseTitle: 'Reset mastery?',
+    resetExpertiseMsg: 'All mastery points will be removed from this hero. Reset cost: {cost} 💎.',
+    resetExpertiseOk: 'Reset',
+    speedupTitle: 'Speed up with diamonds?',
+    speedupMsg: 'Finish instantly for {cost} 💎?',
+    speedupOk: 'Speed up',
   },
   onboarding: {
     step: 'Step {current} of {total}',
@@ -146,6 +154,7 @@ export default {
   welcome: { title: 'Gifts of the Altar', hint: 'Open three tickets and choose the leader of your first squad.', open: 'Open', choose: 'Choose a leader — this hero will enter battle first.' },
   quests: {
     title: 'Daily quests', summary: 'Complete any {target} of {total}', optional: '{done} / {target} · the rest are optional',
+    dailyGoalAria: 'Daily goal',
     battles: 'Fight 3 battles', pveWins: 'Win a monster floor', summons: 'Summon a hero at the Altar', crafts: 'Craft equipment', chestsOpened: 'Open a chest', territoryCollects: 'Collect territory income', heroLevelUps: 'Level up heroes twice',
   },
   returning: {
@@ -796,6 +805,10 @@ export default {
   },
   wallet: {
     title: 'Solana Wallet',
+    chipTitle: 'Solana wallet',
+    chipConnectTitle: 'Connect Solana wallet',
+    chipLabel: 'Wallet',
+    connectError: 'Failed to connect wallet',
     lead: 'Connect Phantom, Backpack or Solflare to manage Web3 rewards.',
     notConnected: 'Wallet not connected',
     connectHint: 'The connection is used for SOL / USDC purchases. Phantom, Backpack and Solflare are supported.',
@@ -1461,6 +1474,26 @@ export default {
     editCopied: 'Copied',
     enter: 'Enter', upgrade: 'Upgrade', queueBusy: 'Construction already in progress — wait for it to finish',
     emptyPlot: 'Empty plot', emptyPlotHint: 'A new building can be constructed here in future updates.',
+    // Newbie hints — what each building does (the "i" button on the town map).
+    info: {
+      button: 'Info',
+      castle: 'Heart of the city. The castle level unlocks new buildings and raises their upgrade cap.',
+      institute: 'Research: permanent bonuses to gathering, construction and squad power.',
+      altar: 'Summon heroes with cards and diamonds. Shards and duplicates are collected here too.',
+      forge: 'Craft gear, amulets and consumables from forge materials.',
+      shop: 'Bundles for diamonds and gold, daily discounts and premium goods.',
+      market: 'Trade with other players: sell the surplus and buy what you need.',
+      arena: 'Battles against other lords. Victories grant rating, season points and league rewards.',
+      sawmill: 'Passive wood income. Each level noticeably raises the hourly yield.',
+      quarry: 'Passive stone income. Each level noticeably raises the hourly yield.',
+      iron_mine: 'Passive iron income — the scarcest resource for crafting.',
+      gold_mine: 'Passive gold income, the main currency for upgrades and hiring.',
+    },
+  },
+  errorBoundary: {
+    title: 'Something went wrong',
+    text: 'The game hit an unexpected error. Your progress is saved on the server — please reload the page.',
+    reload: 'Reload game',
   },
   profileExtra: {
     chestsTitle: '🎁 Power chests', chestReq: 'Power {power}+', chestClaim: 'Claim', chestGot: '✅ Received {name}!',

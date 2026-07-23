@@ -14,13 +14,13 @@ import EquipSprite from '../components/EquipSprite';
 // ── Кузница / крафт ──────────────────────────────────────────
 const MATERIAL_RARITY_ORDER = ['common', 'rare', 'epic'];
 
-function formatDustReward(reward) {
+function formatDustReward(reward, t) {
   if (!reward || typeof reward !== 'object') return '';
   const parts = [];
   if (reward.gold) parts.push(`${fmt(reward.gold)}🪙`);
   if (reward.crystals) parts.push(`${reward.crystals}💎`);
   if (reward.summonCards) parts.push(`${reward.summonCards}🃏`);
-  return parts.join(' · ') || 'награда';
+  return parts.join(' · ') || t('common.reward');
 }
 
 function MaterialInventoryGrid({ materials, materialsCatalog, rarityColors }) {
@@ -94,7 +94,7 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
       onUserUpdate(data.user);
       if (data.gold != null) onMsg?.(`+${data.gold} 🪙`);
       else if (data.gained != null) onMsg?.(`+${data.gained} ${matName(data.materialId)}`);
-      else if (data.reward) onMsg?.(t('material.received', { reward: formatDustReward(data.reward) }));
+      else if (data.reward) onMsg?.(t('material.received', { reward: formatDustReward(data.reward, t) }));
       else onMsg?.(t('common.done'));
     } catch (e) {
       onMsg?.(normalizeAppError(e, t));
@@ -116,7 +116,7 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
         </button>
         <button type="button" className="btn-tiny material-economy-btn" disabled={busy || (heroDust || 0) < dustCost}
           onClick={() => run('/api/dust/exchange', {})}>
-          {t('material.dustExchange', { n: dustCost, reward: formatDustReward(dustReward) })}
+          {t('material.dustExchange', { n: dustCost, reward: formatDustReward(dustReward, t) })}
         </button>
       </div>
       <div className="material-economy-extras__row" style={{ marginTop: 8 }}>

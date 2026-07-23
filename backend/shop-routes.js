@@ -127,6 +127,16 @@ function noticeForOrder(user, orderId) {
 
 /** Hard limits — the light path runs on every login and must stay cheap. */
 const LIGHT_RECONCILE_MAX_ORDERS = 3;
+// Сканируем только последние заказы пользователя: полный обход per-user
+// индекса на аккаунте с сотнями заказов делал /api/init дорогим (KV-read на
+// заказ). Заказы вне окна подхватывает тяжёлый reconcile / ручной recover.
+const LIGHT_RECONCILE_SCAN_LIMIT = 10;
+
+/** Timestamp, зашитый в orderId (`ord_<base36-ms>_<rand>`); 0 для легаси-форматов. */
+function orderIdTimestamp(orderId) {
+  const m = /^ord_([0-9a-z]+)_/i.exec(String(orderId || ''));
+  return m ? parseInt(m[1], 36) || 0 : 0;
+}
 
 /**
  * LIGHT reconcile — safe for the login hot path. KV reads ONLY: no RPC, no
@@ -143,7 +153,14 @@ const LIGHT_RECONCILE_MAX_ORDERS = 3;
  */
 async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}) {
   ensureRealShopUserFields(user);
-  const indexIds = await listUserOrderIds(userId);
+  const allIds = await listUserOrderIds(userId);
+  // Только последние LIGHT_RECONCILE_SCAN_LIMIT заказов (по timestamp в
+  // orderId) — лёгкий путь на логине не должен читать весь индекс.
+  const indexIds = allIds
+    .map((id) => ({ id, at: orderIdTimestamp(id) }))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, LIGHT_RECONCILE_SCAN_LIMIT)
+    .map((x) => x.id);
 
   const reconciled = [];
   let recoveryPending = false;
@@ -204,7 +221,8 @@ async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}
   if (reconciled.length || recoveryPending) {
     console.log('[shop-reconcile-light]', JSON.stringify({
       userIdShort: shortUser(userId),
-      indexCount: indexIds.length,
+      indexCount: allIds.length,
+      scannedCount: indexIds.length,
       pendingCount,
       recoveryPending,
       grantedCount: reconciled.filter((r) => r.result === 'granted').length,
@@ -744,6 +762,10 @@ function registerRealShopRoutes(app, deps) {
         usdcMint: result.order.usdcMint,
         memo: result.order.memo,
         network: result.order.network,
+        // RPC нужен фронту для сборки/отправки транзакции (solanaPay.js не имеет
+        // публичного fallback). Отдаём только автору заказа на этом защищённом
+        // роуте — НЕ в публичном /api/real-shop/catalog. Ключ Helius в
+        // REAL_SHOP_RPC_URL ОБЯЗАН быть domain-restricted, т.к. виден клиенту.
         rpcUrl: cfg.rpcUrl,
         dryRun: cfg.dryRun,
       },
@@ -1373,6 +1395,10 @@ function registerRealShopRoutes(app, deps) {
         if (!eligible.ok) return { status: 400, body: { error: eligible.error } };
 
         const requestId = req.securityContext?.requestId;
+        // Баланс покупных алмазов ДО списания: chargeResources тратит сначала
+        // заработанные, потом покупные (spendResource). Нужно, чтобы refund
+        // вернул paid-часть именно как покупные, а не как заработанные.
+        const paidBefore = Math.max(0, user.purchasedCrystalsBalance || 0);
         const charge = ac.chargeResources(user, { crystals: price }, {
           actionType: 'real_shop_crystals',
           requestId,
@@ -1396,11 +1422,25 @@ function registerRealShopRoutes(app, deps) {
 
         const fulfill = fulfillRealShopOrder(user, pseudoOrder, product, ac, requestId, deps.rewardDeps || {});
         if (!fulfill.ok) {
-          ac.applyResourceChange(user, { crystals: price }, {
-            actionType: 'real_shop_crystals_refund',
-            requestId,
-            meta: { productId },
-          });
+          // Refund: часть списания могла уйти из покупных алмазов
+          // (purchasedCrystalsBalance) — её возвращаем как покупные
+          // (флаг paidCrystals → grantPurchasedCrystals), остальное — как
+          // заработанные. Иначе покупные алмазы «обесценивались» в фармленые.
+          const paidSpent = Math.min(price, Math.max(0, paidBefore - Math.max(0, user.purchasedCrystalsBalance || 0)));
+          if (paidSpent > 0) {
+            ac.applyResourceChange(user, { crystals: paidSpent }, {
+              actionType: 'real_shop_crystals_refund',
+              requestId,
+              meta: { productId, paidCrystals: true },
+            });
+          }
+          if (price - paidSpent > 0) {
+            ac.applyResourceChange(user, { crystals: price - paidSpent }, {
+              actionType: 'real_shop_crystals_refund',
+              requestId,
+              meta: { productId },
+            });
+          }
           return { status: 400, body: { error: fulfill.error } };
         }
 

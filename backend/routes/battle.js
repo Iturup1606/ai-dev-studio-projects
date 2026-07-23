@@ -6,6 +6,7 @@ const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolve
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
 const { pvpEnergy, dungeonEnergy, towerEnergy } = require('../battle-energy');
+const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
 function registerBattleRoutes(app, deps) {
@@ -276,8 +277,21 @@ function registerBattleRoutes(app, deps) {
     const teamCheck = requireServerBattleTeam(user);
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
 
+    // Энергию подземелья проверяем ДО consume сессии (тип берём из превью,
+    // не из тела): при пустом пуле сессия не должна сгорать впустую.
+    const peeked = await getPveBattleSession(user, battleId);
+    if (peeked && peeked.type !== 'map' && peeked.type !== 'tower' && dungeonEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Закончились бои подземелья', code: 'DUNGEON_ENERGY_EMPTY', msUntilNext: dungeonEnergy.msUntilNext(user) });
+    }
+
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
     if (!sessionResult.ok) return res.status(400).json(sessionResult);
+
+    // Чужие типы сессий (башня, волны) этот роут не обслуживает — иначе бой
+    // башни через /api/battle/pve обходил бы пул towerEnergy.
+    if (sessionResult.session.type !== 'pve' && sessionResult.session.type !== 'map') {
+      return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
+    }
 
     const contextResult = resolveBattleContextFromSession(sessionResult.session, req.body);
     if (!contextResult.ok) return res.status(400).json(contextResult);
@@ -596,11 +610,19 @@ function registerBattleRoutes(app, deps) {
     const teamCheck = requireServerBattleTeam(user);
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
 
+    // Энергию башни проверяем ДО consume сессии: при пустом пуле сессия
+    // не должна сгорать впустую.
+    if (towerEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Закончились бои башни', code: 'TOWER_ENERGY_EMPTY', msUntilNext: towerEnergy.msUntilNext(user) });
+    }
+
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
     if (!sessionResult.ok) return res.status(400).json(sessionResult);
 
-    if (towerEnergy.get(user) <= 0) {
-      return res.status(400).json({ error: 'Закончились бои башни', code: 'TOWER_ENERGY_EMPTY', msUntilNext: towerEnergy.msUntilNext(user) });
+    // Роут башни принимает только сессии типа 'tower' — иначе бой подземелья
+    // через /api/tower/fight обходил бы пул dungeonEnergy.
+    if (sessionResult.session.type !== 'tower') {
+      return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
     }
 
     applyPassiveIncome(user);
@@ -608,10 +630,11 @@ function registerBattleRoutes(app, deps) {
 
     const currentFloor = user.towerFloor || 0;
     if (floor !== currentFloor + 1) return res.status(400).json({ error: 'Этот этаж башни уже пройден или ещё закрыт', code: 'TOWER_FLOOR_COMPLETED' });
-    towerEnergy.spend(user);
     if (sessionResult.session.floor != null && sessionResult.session.floor !== floor) {
       return res.status(400).json({ error: 'Этаж не совпадает с сессией боя', code: 'BATTLE_FLOOR_MISMATCH' });
     }
+    // Энергия списывается только после всех 400-проверок (как в PvP).
+    towerEnergy.spend(user);
 
     const built = buildPlayerBattleTeam(user, { isPvp: false });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });

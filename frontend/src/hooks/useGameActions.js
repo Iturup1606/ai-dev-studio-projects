@@ -149,7 +149,9 @@ export function useGameActions(ctx) {
     setUser(data.user);
   }
 
-  async function handleResetExpertise(heroUid) {
+  // Сброс экспертизы стоит алмазы — подтверждение с ценой, как у прочих трат.
+  async function handleResetExpertise(heroUid, cost) {
+    if (!(await confirm({ title: t('confirm.resetExpertiseTitle'), message: t('confirm.resetExpertiseMsg', { cost }), confirmLabel: t('confirm.resetExpertiseOk') }))) return;
     try {
       const data = await api('/api/hero/expertise/reset', { userId, heroUid });
       setUser(data.user);

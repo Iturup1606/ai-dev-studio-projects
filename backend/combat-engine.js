@@ -1251,12 +1251,27 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         }
       }
 
-      if (behavior.taunt) {
+      // Чисто-хильные навыки (damagePct=0, healPct>0) не проходят через
+      // applyGuardBuffsIfNeeded — behavior-баффы союзникам (shield/cleanse/ATK/
+      // CRIT/regen) и контроль по врагам применяем здесь (Sister's Ward,
+      // Saint's Light, Candle Benediction, Chain Drag, Matriarch's Claim, ...).
+      // Ударные навыки (damagePct>0) баффаются в power/hybrid-ветках — не дублируем.
+      const healUtility = !skillHasDamage(skill) && (behavior.shield || behavior.buffDef
+        || behavior.buffAtk || behavior.buffCrit || behavior.buffEvasion || behavior.regen
+        || behavior.cleanse || behavior.selfCurse || behavior.taunt || behavior.reflect
+        || behavior.slow || behavior.stun || behavior.freeze || behavior.silence
+        || behavior.blind || behavior.mark || behavior.antiHeal || behavior.curse);
+      if (healUtility) {
+        const util = applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
+        logBuffAction(skill, util.applied);
+      }
+      // taunt/reflect уже применены выше через applyUtilityBuffEffects
+      if (behavior.taunt && !healUtility) {
         applyStatusToTarget(fighter, 'taunt', 2, round, 1);
       }
       // Reflect на heal-навыке (Dragon Wing Guard): шипы союзникам вместе с
       // лечением — heal-путь не проходит через applyUtilityBuffEffects.
-      if (behavior.reflect && liveAllies.length) {
+      if (behavior.reflect && liveAllies.length && !healUtility) {
         const refDur = Math.max(1, Math.round(Number(behavior.reflect.duration) || 2));
         const refPow = Math.max(0.5, Math.min(2.5, Number(behavior.reflect.power) || 1));
         const applied = liveAllies.map((ally) => {

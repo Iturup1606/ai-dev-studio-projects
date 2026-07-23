@@ -50,8 +50,13 @@ function registerAllianceRoutes(app, deps) {
         const guild = guildOf(user);
         if (!user) return { status: 404, body: { error: 'not found' } };
         if (!guild) return { status: 400, body: { error: 'not in alliance' } };
-        const result = alliance.donateGlory(user, guild, amount);
+        // CAS-retry: blob уже получил славу — повторяем только user-side
+        // (иначе conflict-retry давал двойной XP альянса).
+        const requestId = req.securityContext?.requestId;
+        const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
+        const result = alliance.donateGlory(user, guild, amount, { sharedApplied });
         if (!result.ok) return { status: 400, body: { error: result.error } };
+        alliance.markGuildProcessed(guild, requestId);
         const response = { status: 200, body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) } };
         markResult(response);
         await saveDataToDisk();
@@ -69,7 +74,12 @@ function registerAllianceRoutes(app, deps) {
         const { userId, gold, wood, stone, iron } = req.body;
         const guild = guildOf(user);
         if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
-        alliance.donateTreasury(user, guild, { gold, wood, stone, iron });
+        // CAS-retry: казна уже пополнена первой попыткой — списываем с
+        // перечитанного профиля ровно те же суммы, казну не трогаем.
+        const requestId = req.securityContext?.requestId;
+        const prev = alliance.readGuildProcessed(guild, requestId);
+        const applied = alliance.donateTreasury(user, guild, { gold, wood, stone, iron }, prev ? { applied: prev.donated || {} } : {});
+        alliance.markGuildProcessed(guild, requestId, { donated: applied });
         const response = { status: 200, body: { treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) } };
         markResult(response);
         await saveDataToDisk();
@@ -150,6 +160,9 @@ function registerAllianceRoutes(app, deps) {
     if (!alliance.isMagister(guild, userId)) return res.status(403).json({ error: 'Только Магистр' });
     if (!guild.members.includes(targetUserId)) return res.status(400).json({ error: 'Не в альянсе' });
     if (targetUserId === guild.ownerId) return res.status(400).json({ error: 'Нельзя сменить роль Магистра' });
+    // Только известные роли; Магистр определяется владением, не этим роутом.
+    const allowedRoles = Object.values(alliance.ALLIANCE_ROLES).filter((r) => r !== alliance.ALLIANCE_ROLES.MAGISTER);
+    if (!allowedRoles.includes(role)) return res.status(400).json({ error: 'unknown role' });
     if (role === alliance.ALLIANCE_ROLES.OFFICER && alliance.officerCount(guild) >= alliance.MAX_OFFICERS) {
       return res.status(400).json({ error: 'Лимит офицеров' });
     }
@@ -253,7 +266,8 @@ function registerAllianceRoutes(app, deps) {
     const built = buildPlayerBattleTeam(user, { isPvp: false });
     if (!built.ok) return { status: built.status || 400, body: { error: built.error } };
 
-    const start = alliance.startFortAttack(guild, fortId, userId);
+    const requestId = req.securityContext?.requestId;
+    const start = alliance.startFortAttack(guild, fortId, userId, Date.now(), requestId);
     if (!start.ok) return { status: 400, body: { error: start.error, retryAt: start.retryAt } };
 
     let garrison = null;
@@ -313,16 +327,19 @@ function registerAllianceRoutes(app, deps) {
     }
 
     const result = simulateBattle(built.team, garrison, null, {
-      seed: `fort_${fortId}_${userId}_${Date.now()}`,
+      // requestId в seed: conflict-retry воспроизводит тот же бой,
+      // shared-часть (попытка/урон форта) повторно не применяется.
+      seed: `fort_${fortId}_${userId}_${requestId || Date.now()}`,
     });
     const successful = result.winner === 'A';
-    const defenderNames = new Set(garrison.map((fighter) => fighter.name));
+    // Урон по гарнизону — по стороне боя (B), а не по совпадению имён:
+    // имя героя игрока могло совпасть с именем NPC-защитника.
     const dmg = result.log
-      .filter((e) => defenderNames.has(e.target))
+      .filter((e) => e.targetSide === 'B')
       .reduce((s, e) => s + Math.max(0, e.damage), 0);
 
     applyBattleDmg(user, built.heroUids, 0.4, { won: successful });
-    if (successful) alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
+    if (successful) alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id, { sharedApplied: Boolean(start.replayed) });
 
     const cap = Math.round(start.fort.garrisonMaxHp * start.fort.damageCapPct);
     const siegeDamage = successful ? Math.max(Math.round(cap * 0.55), dmg) : 0;
@@ -330,6 +347,7 @@ function registerAllianceRoutes(app, deps) {
       successful,
       defenderUserId: start.defenderUserId,
       allianceTotalPower,
+      requestId,
     });
 
     const response = {
@@ -412,10 +430,13 @@ function registerAllianceRoutes(app, deps) {
 
   // Тело рейда вынесено в op для replay-обёртки (отступы тела сохранены).
   // Мутируются war-очки обоих guild blob (сохраняются вместе с guildsRef) и
-  // профиль атакующего — replay возвращает кэш, двойных очков войны нет.
+  // профиль атакующего. Дубль requestId возвращает replay-кэш, а CAS-retry
+  // (кэш теряется вместе с протухшим профилем) пропускает shared-часть по
+  // маркеру guild.processedRequests — двойных очков войны нет.
   // Цель (target) только ЧИТАЕТСЯ (команда защитника), её профиль не мутируется.
   async function warRaidOp(req, user, markResult) {
     const { userId, targetUserId } = req.body;
+    const requestId = req.securityContext?.requestId;
     const guild = guildOf(user);
     const target = users[targetUserId];
     if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
@@ -438,14 +459,22 @@ function registerAllianceRoutes(app, deps) {
     // Seed + хэш лога: рейд воспроизводим и проверяем, как ranked PvP
     // (раньше бой был недетерминированным — нельзя ни повторить, ни аудировать).
     const result = simulateBattle(built.team, defenders, null, {
-      seed: `raid_${war.id || 'war'}_${userId}_${targetUserId}_${Date.now()}`,
+      // requestId в seed: conflict-retry воспроизводит тот же бой.
+      seed: `raid_${war.id || 'war'}_${userId}_${targetUserId}_${requestId || Date.now()}`,
     });
     const won = result.winner === 'A';
     const battleLogHash = hashBattleLog(result);
     const points = won ? 25 + Math.floor(result.powerA / 5000) : 5;
-    alliance.addWarPoints(war, guild.id, points);
-    if (enemyGuild?.activeWar) alliance.addWarPoints(enemyGuild.activeWar, target.guildId, won ? 0 : 3);
-    alliance.awardAllianceGlory(user, won ? 'pvp_win' : 'pve_win', guilds, guild.id);
+    // War-очки обоих blob — shared-мутация: при CAS-retry профиль
+    // перечитывается свежим, а blob остаётся мутированным (двойные очки).
+    // Применяем один раз на requestId.
+    const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
+    if (!sharedApplied) {
+      alliance.addWarPoints(war, guild.id, points);
+      if (enemyGuild?.activeWar) alliance.addWarPoints(enemyGuild.activeWar, target.guildId, won ? 0 : 3);
+      alliance.markGuildProcessed(guild, requestId);
+    }
+    alliance.awardAllianceGlory(user, won ? 'pvp_win' : 'pve_win', guilds, guild.id, { sharedApplied });
     applyBattleDmg(user, built.heroUids, 0.5, { won });
 
     const response = {

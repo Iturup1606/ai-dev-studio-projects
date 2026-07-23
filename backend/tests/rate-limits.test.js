@@ -9,6 +9,7 @@ const {
   DEFAULT_LIMITS,
   AUTH_LIMITS,
   checkRateLimit,
+  rateLimitMiddleware,
   authRateLimitMiddleware,
 } = require('../anti-cheat/rate-limiter');
 
@@ -87,4 +88,63 @@ test('auth-лимиты не затрагивают обычные пути', as
   let next = false;
   await mw(req, makeRes(), () => { next = true; });
   assert.equal(next, true, 'путь без правила пропускается');
+});
+
+// Регрессия 1.4.9: правило '/api/real-shop/orders/:orderId/confirm' раньше никогда
+// не матчилось — lookup был точным, а реальный путь содержит конкретный orderId.
+test('orders/:orderId/confirm: правило матчится по паттерну, 10 проходят, 11-й — 429', async () => {
+  const uid = 'rl_test_confirm_user';
+  const limit = DEFAULT_LIMITS['/api/real-shop/orders/:orderId/confirm'].max;
+  for (let i = 0; i < limit; i += 1) {
+    const r = await checkRateLimit(uid, '/api/real-shop/orders/ord_123/confirm', '10.1.1.1');
+    assert.equal(r.ok, true, `confirm ${i + 1} должен пройти`);
+  }
+  const blocked = await checkRateLimit(uid, '/api/real-shop/orders/ord_123/confirm', '10.1.1.1');
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, limit);
+});
+
+test('orders/:orderId/confirm: разные orderId делят один бакет (нормализация пути)', async () => {
+  const uid = 'rl_test_confirm_multi';
+  const limit = DEFAULT_LIMITS['/api/real-shop/orders/:orderId/confirm'].max;
+  for (let i = 0; i < limit; i += 1) {
+    const r = await checkRateLimit(uid, `/api/real-shop/orders/ord_a${i}/confirm`, '10.1.1.2');
+    assert.equal(r.ok, true, `confirm ord_a${i} должен пройти`);
+  }
+  const blocked = await checkRateLimit(uid, '/api/real-shop/orders/ord_b0/confirm', '10.1.1.2');
+  assert.equal(blocked.ok, false, 'новый orderId не должен давать свежий бакет');
+});
+
+// Регрессия 1.4.9: IP в ключе per-user бакета позволял обходить лимит ротацией IP.
+test('per-user бакет не зависит от IP (ротация IP не обходит лимит)', async () => {
+  const uid = 'rl_test_ip_rotation';
+  const limit = DEFAULT_LIMITS['/api/token/claim'].max; // 5/мин
+  for (let i = 0; i < limit; i += 1) {
+    const r = await checkRateLimit(uid, '/api/token/claim', `10.2.2.${i}`);
+    assert.equal(r.ok, true, `запрос ${i + 1} должен пройти`);
+  }
+  const blocked = await checkRateLimit(uid, '/api/token/claim', '10.9.9.9');
+  assert.equal(blocked.ok, false, 'свежий IP не должен давать свежий бакет');
+});
+
+test('middleware: 429 после N на конкретном пути /orders/ord_777/confirm', async () => {
+  const mw = rateLimitMiddleware();
+  const limit = DEFAULT_LIMITS['/api/real-shop/orders/:orderId/confirm'].max;
+  const req = {
+    path: '/api/real-shop/orders/ord_777/confirm',
+    headers: { 'x-forwarded-for': '10.3.3.3' },
+    socket: {},
+    authenticatedUserId: 'rl_test_confirm_mw',
+  };
+  for (let i = 0; i < limit; i += 1) {
+    let next = false;
+    await mw(req, makeRes(), () => { next = true; });
+    assert.equal(next, true, `confirm ${i + 1} должен пройти без 429`);
+  }
+  const res = makeRes();
+  let next = false;
+  await mw(req, res, () => { next = true; });
+  assert.equal(next, false);
+  assert.equal(res.statusCode, 429);
+  assert.equal(res.body.code, 'RATE_LIMITED');
 });

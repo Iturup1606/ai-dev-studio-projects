@@ -378,9 +378,10 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
       // Дальше сравниваем с тем, что реально лежит в KV.
       syncedJson = remoteJson;
     }
-    // Не роняем сохранение игрока из-за guild blob: предупреждение в лог,
-    // следующее сохранение повторит попытку с актуальной версией.
-    console.warn('⚠️  saveGuildsBlob: конфликт версий после retry — blob не записан (прогресс игрока не затронут)');
+    // Retry исчерпан — сообщаем наверх ok:false; saveGameData превращает это
+    // в ошибку сохранения (клиент получит 503), чтобы blob в KV не расходился
+    // с памятью незамеченным.
+    console.warn('⚠️  saveGuildsBlob: конфликт версий после retry — blob не записан');
     return { ok: false, conflict: true };
   }
 
@@ -692,7 +693,20 @@ async function saveGameData(payload) {
           saves.push(saveUser(id, u));
         }
       }
-      if (guilds) saves.push(saveGuildsBlob(guilds));
+      if (guilds) {
+        // Полный провал записи blob после retry — ошибка наверх: сохранение
+        // игрока уже прошло, но молча устаревший blob хуже — после cold start
+        // босс «воскресал» и rewardAll выдавался повторно. persistMiddleware /
+        // respondPersistError ответят клиенту честным 503.
+        saves.push(saveGuildsBlob(guilds).then((r) => {
+          if (!r?.ok) {
+            const err = new Error('GUILD_BLOB_SAVE_FAILED: guild blob не записан после retry');
+            err.code = 'GUILD_BLOB_SAVE_FAILED';
+            throw err;
+          }
+          return r;
+        }));
+      }
       if (gameSecurity) saves.push(saveSecurityBlob(gameSecurity));
       await Promise.all(saves);
       return { ok: true, mode: 'kv-per-player', userCount: Object.keys(users || {}).length };

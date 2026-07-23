@@ -192,10 +192,14 @@ export function RainStrikeLive({ type = 'fire', count = 5 }) {
   );
 }
 
-/** 2D-слой удара по половине поля (вспышка + кольцо + частицы) */
-export function ImpactBurst2DLive({ side = 'right', tone = 'physical' }) {
+/** 2D-слой удара (вспышка + кольцо + частицы). С point ({x,y} в % от поля) —
+ * у самого бойца-цели, без point — старое поведение у края арены. */
+export function ImpactBurst2DLive({ side = 'right', tone = 'physical', point = null }) {
+  const style = point
+    ? { left: `${point.x}%`, top: `${point.y}%`, right: 'auto', transform: 'translate(-50%, -50%)' }
+    : undefined;
   return (
-    <div className={`battle-burst2d battle-burst2d--${side} battle-burst2d--${tone}`} aria-hidden>
+    <div className={`battle-burst2d battle-burst2d--${side} battle-burst2d--${tone}`} style={style} aria-hidden>
       <span className="battle-burst2d__flash" />
       <span className="battle-burst2d__ring" />
       {Array.from({ length: 10 }, (_, i) => (

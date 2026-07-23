@@ -3,6 +3,7 @@
  */
 
 const { STARTER_HERO_IDS } = require('./hero-migration');
+const { squadAssignments } = require('./territory-squads');
 
 const MAX_BATTLE_TEAM = 3;
 
@@ -106,6 +107,16 @@ function updateBattleTeam(user, heroIds) {
     if (!unique.includes(id)) unique.push(id);
   }
 
+  // Боевой отряд (= отряд 1) на шахте нельзя пересобрать — как и в updateSquads.
+  if (squadAssignments(user)[0] !== undefined && unique.join(',') !== (user.battleTeam || []).join(',')) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Отряд 1 добывает ресурсы на шахте — забери его с карты территорий, чтобы изменить состав',
+      code: 'SQUAD_MINING',
+    };
+  }
+
   user.battleTeam = unique;
   user.battleTeamCleared = unique.length === 0;
   user.activeSquad = battleTeamToSquad(unique);
@@ -168,6 +179,22 @@ function updateSquads(user, squads) {
       return { ok: false, error: 'В отряде максимум 3 героя', code: 'MAX_TEAM_SIZE_3' };
     }
     clean.push(arr);
+  }
+  // Отряд на шахте нельзя пересобрать: иначе его герои уходили воевать,
+  // а слот шахты продолжал копать без них (добыча чисто время-based).
+  const mining = squadAssignments(user);
+  for (const idxStr of Object.keys(mining)) {
+    const idx = Number(idxStr);
+    const before = (user.squads[idx] || []).join(',');
+    const after = (clean[idx] || []).join(',');
+    if (before !== after) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Отряд ${idx + 1} добывает ресурсы на шахте — забери его с карты территорий, чтобы изменить состав`,
+        code: 'SQUAD_MINING',
+      };
+    }
   }
   user.squads = clean.map((a2) => [...a2]);
   user.battleTeam = [...clean[0]];

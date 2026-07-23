@@ -40,7 +40,7 @@ import {
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
-import HubProfileCard from '../components/HubProfileCard';
+import { useConfirm } from '../components/ConfirmDialog';
 import HubSquadCard from '../components/HubSquadCard';
 import IsoTownMap from '../components/IsoTownMap';
 import ResourceBar from '../components/ResourceBar';
@@ -394,6 +394,7 @@ export function CastleMapBuilding({ building, onClick, expeditionReady }) {
 
 export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [secLeft, setSecLeft] = useState(Math.max(0, Math.round((finishAt - Date.now())/1000)));
 
   useEffect(() => {
@@ -416,7 +417,15 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
         <span className="queue-timer-time">{secLeft > 0 ? timeLabel : t('castle.queue.ready')}</span>
       </div>
       {secLeft > 0 && (
-        <button className="queue-speedup-btn" disabled={(resources.crystals||0) < speedupCost} onClick={onSpeedup}>
+        <button
+          className="queue-speedup-btn"
+          disabled={(resources.crystals||0) < speedupCost}
+          onClick={async () => {
+            // Ускорение тратит алмазы — подтверждаем с ценой, как прочие траты.
+            if (!(await confirm({ title: t('confirm.speedupTitle'), message: t('confirm.speedupMsg', { cost: speedupCost }), confirmLabel: t('confirm.speedupOk') }))) return;
+            onSpeedup();
+          }}
+        >
           {t('castle.queue.speedup', { n: speedupCost })} <ResourceIcon type="crystals" size="xs" />
         </button>
       )}

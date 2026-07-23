@@ -759,6 +759,10 @@ function calcEquipStatBonus(equippedMap = {}) {
   return compactCombatBonus(calcCombatEquipBonus(equippedMap));
 }
 
+// TODO(мертвый код): special снят со всех рецептов (см. CRAFT_RECIPES ниже —
+// поле вырезается при сборке каталога), а роллы всегда имеют specialProp: null,
+// поэтому агрегат фактически возвращает нули. Оставлено на случай возврата
+// спец-свойств легендарок; удалять вместе с SPECIAL_PROPS/aggregateRollMeta.
 /** Суммирует особые бонусы легендарок (по одному типу на предмет, стакаются между слотами) */
 function aggregateEquipSpecials(equippedMap = {}) {
   const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0 };

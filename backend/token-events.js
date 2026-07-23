@@ -38,8 +38,12 @@ function recordTokenEvent(user, eventType, eventId, meta = {}) {
   const key = `${eventType}:${eventId}`;
   sol.tokenEvents[key] = { eventType, eventId, at: Date.now(), ...meta };
   if (Object.keys(sol.tokenEvents).length > 200) {
-    const sorted = Object.entries(sol.tokenEvents).sort((a, b) => b[1].at - a[1].at);
-    sol.tokenEvents = Object.fromEntries(sorted.slice(0, 150));
+    // Прунинг: сначала выкидываем потреблённые (used) — непотреблённые
+    // события это ещё не забранные награды, терять их нельзя.
+    const entries = Object.entries(sol.tokenEvents);
+    const unused = entries.filter(([, ev]) => !ev.used).sort((a, b) => b[1].at - a[1].at);
+    const used = entries.filter(([, ev]) => ev.used).sort((a, b) => b[1].at - a[1].at);
+    sol.tokenEvents = Object.fromEntries([...unused, ...used].slice(0, 150));
   }
 }
 
@@ -116,6 +120,11 @@ function verifyRewardEvent(user, rewardId, context = {}) {
       const floor = context.floor ?? user.towerFloor;
       if (!floor || floor < 10 || floor % 10 !== 0) {
         return { ok: false, error: 'Нет подходящего этажа башни для награды' };
+      }
+      // Клиентский floor из body не может превышать реально пройденный этаж —
+      // иначе клейм наград за непройденные этажи.
+      if (floor > (user.towerFloor || 0)) {
+        return { ok: false, error: 'Этот этаж башни ещё не пройден' };
       }
       const milestones = user.solana?.claimedTowerMilestones || {};
       if (milestones[floor]) return { ok: false, error: `Награда за этаж ${floor} уже получена` };

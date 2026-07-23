@@ -195,8 +195,21 @@ function canPurchaseProduct(user, product) {
     }
     return { ok: true };
   }
+  if (product.productId === 'cosmetic_exclusive_frame') {
+    // Та же founder_frame, что в Founder Pack: владельцу пака продавать её
+    // за $8 отдельно нельзя (и наоборот — см. проверку founder_pack ниже).
+    if ((user.ownedCosmetics || []).includes('founder_frame')) {
+      return { ok: false, error: 'Рамка уже у вас — она входит в Founder Pack' };
+    }
+    return { ok: true };
+  }
   if (product.category === 'founder' || product.productId === 'founder_pack') {
     if (user.founderBadge) return { ok: false, error: 'Founder Pack уже куплен' };
+    // Рамка куплена отдельно — пак с той же рамкой не продаём, иначе игрок
+    // платит дважды за один и тот же cosmeticId.
+    if ((user.ownedCosmetics || []).includes('founder_frame')) {
+      return { ok: false, error: 'Эксклюзивная рамка уже куплена отдельно — Founder Pack недоступен' };
+    }
     return { ok: true };
   }
   if (product.productId === 'starter_epic_bundle' || product.productId === 'starter_summon_10') {
@@ -238,6 +251,11 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     if (reward[k]) resourceGive[k] = reward[k];
   });
 
+  // «Реальные деньги» — только on-chain оплата SOL/USDC. Покупки за
+  // внутриигровые алмазы (pseudo-order из /api/real-shop/buy-crystals) не
+  // должны двигать VIP-лестницу и баланс покупных алмазов.
+  const isRealMoney = order?.provider === 'solana' && ['SOL', 'USDC'].includes(order?.currency);
+
   if (Object.keys(resourceGive).length > 0) {
     ac.applyResourceChange(user, resourceGive, {
       actionType: 'real_shop_fulfill',
@@ -246,8 +264,9 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
       // grantPurchasedCrystals и нарастит purchasedCrystalsBalance — на него
       // опираются превью сезонного ролловера и админ-аномалия
       // paid_crystals_exceed_total. Без флага паки алмазов выглядели
-      // заработанными и ломали обе проверки.
-      meta: { orderId: order.orderId, productId: order.productId, paidCrystals: (resourceGive.crystals || 0) > 0 },
+      // заработанными и ломали обе проверки. Флаг ставим только за реальные
+      // деньги (1.4.9): выдача за внутриигровые алмазы — заработанные.
+      meta: { orderId: order.orderId, productId: order.productId, paidCrystals: isRealMoney && (resourceGive.crystals || 0) > 0 },
     });
     Object.assign(granted, resourceGive);
   }
@@ -368,7 +387,9 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
 
   // Купленные за реальные деньги кристаллы идут в VIP-лестницу 1:1
   // (см. комментарий у vipCredit выше — VIP растёт только от доната).
-  if (resourceGive.crystals) {
+  // 1.4.9: только реальные деньги — награды за внутриигровые алмазы
+  // (buy-crystals, CRYSTALS-заказы) VIP-прогресс не наращивают.
+  if (isRealMoney && resourceGive.crystals) {
     user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + resourceGive.crystals;
   }
 

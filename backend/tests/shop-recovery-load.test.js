@@ -62,12 +62,38 @@ describe('shop recovery — light path cost (/api/init)', () => {
       const r = await reconcileUserOrders(user, 'u_load', { saveDataToDisk: async () => {} });
       const ms = Date.now() - started;
 
+      // 1.4.9: лёгкий путь сканирует только последние 10 заказов индекса
+      // (LIGHT_RECONCILE_SCAN_LIMIT) — стоимость не растёт с числом заказов.
+      const scanned = Math.min(n, 10);
       assert.equal(r.reconciled.length, 0, 'unpaid pending orders are never granted here');
-      assert.equal(r.pendingCount, n, 'reports how many need the heavy path');
+      assert.equal(r.pendingCount, scanned, 'reports how many need the heavy path (within the scan window)');
       assert.equal(r.recoveryPending, n > 0, 'flags background recovery only when needed');
+      assert.ok(kvReads <= 11, `light reconcile must not read the whole index, got ${kvReads} KV reads`);
       assert.ok(ms < 1000, `light reconcile must be fast, took ${ms}ms`);
     });
   }
+
+  it('сканирует только последние 10 заказов индекса (по timestamp в orderId)', async () => {
+    // 15 заказов с возрастающими timestamp в orderId (формат ord_<base36-ms>_<rand>).
+    for (let i = 0; i < 15; i += 1) {
+      const orderId = `ord_${(1000000 + i).toString(36)}_x`;
+      ORDERS[orderId] = { orderId, userId: 'u_load', status: 'pending', productId: 'resources_starter', currency: 'SOL' };
+      USER_ORDER_IDS.push(orderId);
+    }
+    const readIds = [];
+    // getOrder деструктурирован при require — перевешиваем стаб и
+    // перезагружаем модуль (тот же паттерн, что в beforeEach).
+    shopOrders.getOrder = async (id) => { readIds.push(id); return ORDERS[id] || null; };
+    delete require.cache[require.resolve('../shop-routes')];
+    const { reconcileUserOrders: reconcileWithSpy } = require('../shop-routes');
+
+    const r = await reconcileWithSpy({}, 'u_load', { saveDataToDisk: async () => {} });
+
+    assert.equal(readIds.length, 10, 'прочитаны только 10 заказов');
+    assert.ok(!readIds.includes(USER_ORDER_IDS[0]), 'самый старый заказ вне окна');
+    assert.ok(readIds.includes(USER_ORDER_IDS[14]), 'самый свежий заказ в окне');
+    assert.equal(r.pendingCount, 10);
+  });
 
   it('grants at most 3 paid orders per call (bounded hot path)', async () => {
     makePendingOrders(10, { status: 'confirmed', txSignature: 'sigX' });

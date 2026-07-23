@@ -25,7 +25,7 @@ export default function EventsTab({ quests, onClaim, claimingId, onNavigate, ret
     <div className="tab-content events-tab">
       <TabTitleRow titleImg={TAB_ICONS.events} title={t('quests.title')} />
       <ReturningQuestsPanel campaign={returningCampaign} claimingId={returningClaimingId} onClaim={onReturningClaim} />
-      <section className="quest-daily-summary" aria-label="Дневная цель">
+      <section className="quest-daily-summary" aria-label={t('quests.dailyGoalAria')}>
         <strong>{t('quests.summary', { target: dailyTarget, total: quests.length })}</strong>
         <span>{t('quests.optional', { done: Math.min(completed, dailyTarget), target: dailyTarget })}</span>
       </section>

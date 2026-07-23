@@ -73,6 +73,8 @@ function registerGuildRoutes(app, deps) {
     saveDataToDisk,
     respondPersistError,
     withConflictRetry,
+    withIdempotentResult,
+    findUser,
     applyPassiveIncome,
     requireServerBattleTeam,
     buildPlayerBattleTeam,
@@ -254,39 +256,67 @@ function registerGuildRoutes(app, deps) {
     res.json({ ok: true });
   });
 
-  // Атаковать гильд-босса подземелья
-  app.post('/api/guild/boss/attack', (req, res) => {
-    const { userId } = req.body;
-    const user = req.gameUser || users[userId];
+  // Исключить участника из гильдии (только владелец/Магистр)
+  app.post('/api/guild/kick', (req, res) => {
+    const { userId, targetUserId } = req.body;
+    const user = users[userId];
+    const target = users[targetUserId];
     if (!user) return res.status(404).json({ error: 'not found' });
+    if (!target) return res.status(404).json({ error: 'target not found' });
     const guild = guilds[user.guildId];
     if (!guild) return res.status(400).json({ error: 'not in a guild' });
+    if (userId === targetUserId) return res.status(400).json({ error: 'Нельзя исключить себя' });
+    if (targetUserId === guild.ownerId) return res.status(400).json({ error: 'Нельзя исключить владельца' });
+    const ag = alliance.ensureAllianceGuild(guild);
+    if (!alliance.isMagister(ag, userId)) return res.status(403).json({ error: 'Только Магистр' });
+    if (target.guildId !== guild.id || !guild.members.includes(targetUserId)) {
+      return res.status(400).json({ error: 'Не в альянсе' });
+    }
+
+    guild.members = guild.members.filter(id => id !== targetUserId);
+    target.guildId = null;
+    delete ag.memberRoles[targetUserId];
+    delete ag.memberStats[targetUserId];
+
+    saveDataToDisk();
+    res.json({ ok: true, guild: publicGuild(guild) });
+  });
+
+  // Атаковать гильд-босса подземелья.
+  // Тело вынесено в op для replay-обёртки (как /api/alliance/forts/attack):
+  // повтор requestId возвращает кэшированный ответ без двойного урона и наград,
+  // а сохранение идёт через await — конфликт CAS честно уходит в respondPersistError.
+  async function guildBossAttackOp(req, user, markResult) {
+    const { userId } = req.body;
+    if (!user) return { status: 404, body: { error: 'not found' } };
+    const guild = guilds[user.guildId];
+    if (!guild) return { status: 400, body: { error: 'not in a guild' } };
 
     // Выбор отряда: 0 — боевой (user.battleTeam), 1–2 — отряды со вкладки «Герои».
     const rawSquad = req.body.squadIndex;
     const squadIndex = rawSquad === undefined || rawSquad === null ? 0 : Number(rawSquad);
     if (!Number.isInteger(squadIndex) || squadIndex < 0 || squadIndex > 2) {
-      return res.status(400).json({ error: 'Некорректный номер отряда', code: 'SQUAD_INDEX_INVALID' });
+      return { status: 400, body: { error: 'Некорректный номер отряда', code: 'SQUAD_INDEX_INVALID' } };
     }
 
     let squadUids;
     if (squadIndex === 0) {
       const teamCheck = requireServerBattleTeam(user);
-      if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
+      if (!teamCheck.ok) return { status: teamCheck.status, body: { error: teamCheck.error, code: teamCheck.code } };
       squadUids = teamCheck.heroUids;
     } else {
       const mining = requireSquadNotMining(user, squadIndex);
-      if (!mining.ok) return res.status(400).json({ error: mining.error, code: mining.code });
+      if (!mining.ok) return { status: 400, body: { error: mining.error, code: mining.code } };
       squadUids = ensureSquads(user)[squadIndex] || [];
       if (!squadUids.length) {
-        return res.status(400).json({ error: `Отряд ${squadIndex + 1} пуст — собери его во вкладке «Герои»`, code: 'SQUAD_EMPTY' });
+        return { status: 400, body: { error: `Отряд ${squadIndex + 1} пуст — собери его во вкладке «Герои»`, code: 'SQUAD_EMPTY' } };
       }
     }
 
     const now = Date.now();
     const boss = refreshRaidBoss(guild, now);
     if (!boss.active) {
-      return res.status(409).json({ error: boss.hp <= 0 ? 'Босс уже повержен. Новый рейд начнётся позже' : 'Рейдовый босс сейчас отсутствует', code: 'GUILD_BOSS_INACTIVE' });
+      return { status: 409, body: { error: boss.hp <= 0 ? 'Босс уже повержен. Новый рейд начнётся позже' : 'Рейдовый босс сейчас отсутствует', code: 'GUILD_BOSS_INACTIVE' } };
     }
     user.guildBossStats = user.guildBossStats || { lastAt: 0, dailyCount: 0, dailyDate: '' };
     const today = new Date().toISOString().slice(0, 10);
@@ -295,17 +325,17 @@ function registerGuildRoutes(app, deps) {
       user.guildBossStats.dailyDate = today;
     }
     if (user.guildBossStats.dailyCount >= GUILD_BOSS_DAILY_MAX) {
-      return res.status(429).json({ error: 'Дневной лимит ударов по боссу исчерпан', code: 'GUILD_BOSS_DAILY_LIMIT' });
+      return { status: 429, body: { error: 'Дневной лимит ударов по боссу исчерпан', code: 'GUILD_BOSS_DAILY_LIMIT' } };
     }
     if (now - (user.guildBossStats.lastAt || 0) < GUILD_BOSS_COOLDOWN_MS) {
       const waitSec = Math.ceil((GUILD_BOSS_COOLDOWN_MS - (now - user.guildBossStats.lastAt)) / 1000);
-      return res.status(429).json({ error: `Подождите ${waitSec} сек перед следующим ударом`, code: 'GUILD_BOSS_COOLDOWN' });
+      return { status: 429, body: { error: `Подождите ${waitSec} сек перед следующим ударом`, code: 'GUILD_BOSS_COOLDOWN' } };
     }
 
     applyPassiveIncome(user);
 
     const built = buildPlayerBattleTeam(user, { isPvp: false, heroUids: squadUids });
-    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+    if (!built.ok) return { status: built.status || 400, body: { error: built.error, code: built.code } };
     const { team: buffedTeamSyn, heroUids } = built;
 
     const bossTeam = [{
@@ -350,51 +380,78 @@ function registerGuildRoutes(app, deps) {
       defeated = true;
       boss.defeatedCount += 1;
       rewardAll = { gold: (500 + boss.level * 150) * ECON_SCALE, crystals: 10 + boss.level * 2, bloodRubies: 15 + boss.level * 3 };
-      Object.keys(boss.damageLog).forEach(uid => {
-        const m = users[uid];
-        if (!m) return;
+      // Награда за убийство — всем из damageLog. На serverless профиль участника
+      // мог ни разу не попасть на этот инстанс, поэтому грузим через findUser
+      // (KV/файл), а не только in-memory users[uid] — иначе награда терялась
+      // навсегда. Каждый получатель сохраняется в saveDataToDisk ниже.
+      for (const uid of Object.keys(boss.damageLog)) {
+        const m = uid === userId ? user : await findUser(uid);
+        if (!m) continue;
         m.resources.gold     += rewardAll.gold;
         m.resources.crystals += capRewardCrystals(m, rewardAll.crystals);
         addBloodRubies(m, rewardAll.bloodRubies, 'guild_boss_kill');
-      });
+      }
       ensureUserMaterials(user);
       bossChestDrop = grantBossChestDrop(user, 'enhanced');
       boss.active = false;
     }
 
-    const reward = { gold: Math.round(actualDmg / 8) * ECON_SCALE, crystals: capRewardCrystals(user, Math.round(actualDmg / 300)) };
-    user.resources.gold     += reward.gold;
-    user.resources.crystals += reward.crystals;
-
     const bossAttackId = `guild_boss_${userId}_${now}`;
+    const reward = { gold: Math.round(actualDmg / 8) * ECON_SCALE, crystals: capRewardCrystals(user, Math.round(actualDmg / 300)) };
+    // Награда за удар — через ledger (requestId/идемпотентность/телеметрия),
+    // как в боевых роутах; кристаллы уже капнуты capRewardCrystals выше.
+    ac.applyResourceChange(user, reward, {
+      actionType: 'guild_boss_hit',
+      requestId: req.securityContext?.requestId,
+      meta: { bossAttackId, damage: actualDmg, defeated },
+    });
+
     user.guildBossStats.lastAt = now;
     user.guildBossStats.dailyCount += 1;
     alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
     recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'guild_boss', damage: actualDmg, defeated });
+
+    const response = {
+      status: 200,
+      body: {
+        result,
+        battleMeta: {
+          mode: 'guild_boss',
+          backgroundTheme: 'siege-throne',
+          enemies: [{ name: boss.name, image: boss.battleImage || BOSS_BATTLE_IMAGE, icon: boss.icon, isBoss: true, level: 99 }],
+        },
+        reward,
+        damageDealt: actualDmg,
+        bossAttackId,
+        defeated,
+        rewardAll,
+        bossChestDrop,
+        attacksRemaining: Math.max(0, GUILD_BOSS_DAILY_MAX - user.guildBossStats.dailyCount),
+        guild: (() => { const g = publicGuild(guild); if (g.boss) g.boss.attacksRemaining = bossAttemptsRemaining(user); return g; })(),
+        user: publicState(user),
+      },
+    };
+    markResult(response);
     // Сохраняем не только атакующего, но и всех из damageLog — при убийстве
     // босса им уже начислены rewardAll, а босс в guild blob умирает персистентно.
     // При CAS-конфликте чужого профиля persistMiddleware ответит честным 503
     // (без молчаливого «успеха»), конфликтный профиль перечитывается свежим.
-    saveDataToDisk(userId, ...Object.keys(boss.damageLog));
+    await saveDataToDisk(userId, ...Object.keys(boss.damageLog));
+    return response;
+  }
 
-    res.json({
-      result,
-      battleMeta: {
-        mode: 'guild_boss',
-        backgroundTheme: 'siege-throne',
-        enemies: [{ name: boss.name, image: boss.battleImage || BOSS_BATTLE_IMAGE, icon: boss.icon, isBoss: true, level: 99 }],
-      },
-      reward,
-      damageDealt: actualDmg,
-      bossAttackId,
-      defeated,
-      rewardAll,
-      bossChestDrop,
-      attacksRemaining: Math.max(0, GUILD_BOSS_DAILY_MAX - user.guildBossStats.dailyCount),
-      guild: (() => { const g = publicGuild(guild); if (g.boss) g.boss.attacksRemaining = bossAttemptsRemaining(user); return g; })(),
-      user: publicState(user),
-    });
+  app.post('/api/guild/boss/attack', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(
+        req.body?.userId,
+        req.securityContext?.requestId,
+        (user, markResult) => guildBossAttackOp(req, user, markResult),
+      );
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 }
 

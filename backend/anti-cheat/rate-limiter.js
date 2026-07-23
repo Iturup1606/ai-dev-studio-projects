@@ -93,15 +93,42 @@ function clientIp(req) {
   return req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'noip';
 }
 
-function bucketKey(userId, path, ip) {
-  return `rl:${userId || 'anon'}:${ip || 'noip'}:${path}`;
+// Правила с ':param' (например /api/real-shop/orders/:orderId/confirm) никогда не
+// матчатся точным сравнением limits[path] — реальный путь содержит конкретный id.
+// Компилируем такие ключи в регэкспы по образцу ROUTE_FIELD_ALLOWLIST_PATTERNS
+// из client-guard.js и возвращаем КЛЮЧ правила, чтобы бакет был один на роут,
+// а не отдельный на каждый orderId.
+const patternCache = new Map();
+function resolveLimit(limits, path) {
+  const exact = limits[path];
+  if (exact) return { key: path, rule: exact };
+  for (const key of Object.keys(limits)) {
+    if (!key.includes(':')) continue;
+    let re = patternCache.get(key);
+    if (!re) {
+      const source = key
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/:[^/]+/g, '[^/]+');
+      re = new RegExp(`^${source}$`);
+      patternCache.set(key, re);
+    }
+    if (re.test(path)) return { key, rule: limits[key] };
+  }
+  return null;
+}
+
+// IP в ключ per-user бакета НЕ включаем: ротация IP не должна обходить лимит
+// пользователя. IP-лимиты auth-роутов ключуются самим IP как userId.
+function bucketKey(userId, path) {
+  return `rl:${userId || 'anon'}:${path}`;
 }
 
 function checkRateLimitMemory(userId, path, limits = DEFAULT_LIMITS) {
-  const rule = limits[path];
-  if (!rule || !userId) return { ok: true };
+  const found = resolveLimit(limits, path);
+  if (!found || !userId) return { ok: true };
+  const { key: ruleKey, rule } = found;
 
-  const key = `${userId}:${path}`;
+  const key = `${userId}:${ruleKey}`;
   const now = Date.now();
   let entry = buckets.get(key);
   if (!entry || now - entry.windowStart > rule.windowMs) {
@@ -120,13 +147,14 @@ function checkRateLimitMemory(userId, path, limits = DEFAULT_LIMITS) {
 }
 
 async function checkRateLimitRedis(userId, path, ip, limits = DEFAULT_LIMITS) {
-  const rule = limits[path];
-  if (!rule || !userId) return { ok: true };
+  const found = resolveLimit(limits, path);
+  if (!found || !userId) return { ok: true };
+  const { key: ruleKey, rule } = found;
 
   const redis = getRedis();
   if (!redis) return checkRateLimitMemory(userId, path, limits);
 
-  const key = bucketKey(userId, path, ip);
+  const key = bucketKey(userId, ruleKey);
   const windowSec = Math.ceil(rule.windowMs / 1000);
 
   try {
@@ -145,12 +173,14 @@ async function checkRateLimitRedis(userId, path, ip, limits = DEFAULT_LIMITS) {
 function rateLimitMiddleware(limits = DEFAULT_LIMITS) {
   return async (req, res, next) => {
     const path = req.path || req.url?.split('?')[0] || '';
-    const rule = limits[path];
-    if (!rule) return next();
+    const found = resolveLimit(limits, path);
+    if (!found) return next();
+    const { key: ruleKey, rule } = found;
 
     // Key strictly on the authenticated user id — never client-supplied body/query
     // userId (which could be spoofed to spread abuse across buckets). Requests with
     // no resolved authenticated user are rejected rather than passed through.
+    // IP в ключ не входит: per-user лимит не должен обходиться ротацией IP.
     const userId = req.authenticatedUserId;
     if (!userId) {
       return res.status(429).json({
@@ -161,7 +191,7 @@ function rateLimitMiddleware(limits = DEFAULT_LIMITS) {
     }
     const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || '';
 
-    const result = await checkRateLimitRedis(userId, path, ip, limits);
+    const result = await checkRateLimitRedis(userId, ruleKey, ip, limits);
     if (!result.ok) {
       return res.status(429).json({
         error: 'Слишком много запросов — подождите',

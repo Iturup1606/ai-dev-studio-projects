@@ -317,4 +317,46 @@ describe('сезонный ролловер: город обнуляется, к
   ensureUserGameSeason(user, now);
   assert.equal(user.arenaRating, 1300);
 });
+
+  it('авторолловер создаёт лёгкий архив с returningCampaign и seasonFinale (1.4.9)', () => {
+  const { rolloverUserSeason, restoreSeasonArchive } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    resources: { gold: 500000, crystals: 100 },
+    buildings: { kazarma: { level: 10 } },
+    returningCampaign: { startedAt: 123, quests: [{ id: 'return_battles', progress: 3 }] },
+    seasonFinale: { bossHp: 5000, attempts: 2 },
+  };
+  const result = rolloverUserSeason(user, Date.now());
+
+  assert.ok(result.archiveId, 'ролловер вернул archiveId');
+  assert.equal(user.seasonArchives.length, 1, 'архив создан при авторолловере');
+  const archive = user.seasonArchives[0];
+  assert.equal(archive.seasonId, 'gs0');
+  // 1.4.9: кампания возвращения и финал сезона попадают в бэкап — раньше
+  // SEASONAL_BACKUP_FIELDS их не включал, и откат терял оба состояния.
+  assert.deepEqual(archive.progress.returningCampaign, { startedAt: 123, quests: [{ id: 'return_battles', progress: 3 }] });
+  assert.deepEqual(archive.progress.seasonFinale, { bossHp: 5000, attempts: 2 });
+  assert.equal(archive.progress.castleLevel, undefined, 'castleLevel не был задан — клонируется как есть');
+  assert.equal(archive.progress.buildings.kazarma.level, 10, 'город сохранён до обнуления');
+
+  // Откат возвращает обнулённый ролловером финал.
+  assert.equal(user.seasonFinale, null, 'финал обнулён ролловером');
+  assert.equal(restoreSeasonArchive(user, result.archiveId), true);
+  assert.deepEqual(user.seasonFinale, { bossHp: 5000, attempts: 2 }, 'архив восстанавливает финал');
+});
+
+  it('повторный ролловер того же сезона не дублирует архив', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    seasonArchives: [{ archiveId: 'season_gs0_1', seasonId: 'gs0', progress: {} }],
+    resources: { gold: 500000 },
+  };
+  const result = rolloverUserSeason(user, Date.now());
+
+  assert.equal(result.archiveId, null, 'архив того же сезона уже есть — не дублируем');
+  assert.equal(user.seasonArchives.length, 1, 'дубля архива нет');
+  assert.equal(user.seasonArchives[0].archiveId, 'season_gs0_1', 'существующий архив не перезаписан');
+});
 });
