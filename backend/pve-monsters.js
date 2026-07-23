@@ -4,7 +4,7 @@
  */
 
 /** Bump when monster PNGs are regenerated (cache bust). */
-const MONSTER_ART_VER = '8';
+const MONSTER_ART_VER = '9';
 
 const DEFAULT_MONSTER_SKILLS = [
   { slot: 1, icon: '🗡️', name: 'Дикий Удар', unlockLevel: 1 },

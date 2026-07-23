@@ -22,12 +22,30 @@ const GUILD_BOSS_COOLDOWN_MS = 60 * 1000;
 const GUILD_BOSS_DAILY_MAX = 5;
 // Один удар не может снять больше этой доли от maxHp босса — иначе сильный
 // игрок заканчивал рейд первой же атакой и «попытки» фактически исчезали.
+// При HP, масштабированном от силы альянса, кап 20% даёт ≥5 капнутых ударов
+// на рейд — кап обратно не уменьшать.
 const GUILD_BOSS_MAX_DMG_PCT = 0.2;
+// HP босса растёт от суммарной силы альянса (мощь лучшего отряда каждого
+// члена): maxHp = base(level) * (1 + totalPower / GUILD_BOSS_POWER_REF).
+// Калибровка POWER_REF=1500: средний отряд середины игры ≈1200 мощи
+// (3 героя × ~400 по weightedStatsPower из hero-power.js) — соло-игрок
+// получает ~1.8× базы (цель 1.5–2×), альянс из 5 средних ~5× (цель 4–6×).
+const GUILD_BOSS_POWER_REF = 1500;
+// Поражение в бою с боссом: отряд восстанавливается 10 минут.
+const GUILD_BOSS_RECOVER_MS = 10 * 60 * 1000;
+// Статы босса ×1.3 от базовой формулы: при выросшем HP бой длится до лимита
+// раундов, и без усиления игрок почти всегда выигрывал по %HP — поражение
+// (и восстановление отряда) никогда не наступало.
+const GUILD_BOSS_STAT_MULT = 1.3;
 // Боевая стойка для BattleScene; boss.icon остаётся для карточки/панели альянса.
 const BOSS_BATTLE_IMAGE = '/images/alliance/boss/varkhan-battle-stance.webp';
 
+function raidBossBaseHp(level) {
+  return Math.round(80000 * Math.pow(1.35, level - 1));
+}
+
 function newRaidBoss(level) {
-  const maxHp = Math.round(80000 * Math.pow(1.35, level - 1));
+  const maxHp = raidBossBaseHp(level);
   const cycle = Math.max(0, Math.floor((Date.now() - RAID_BOSS_EPOCH) / RAID_BOSS_CYCLE_MS));
   const startsAt = RAID_BOSS_EPOCH + cycle * RAID_BOSS_CYCLE_MS;
   return {
@@ -40,6 +58,10 @@ function newRaidBoss(level) {
     endsAt: startsAt + RAID_BOSS_ACTIVE_MS,
     maxHp,
     hp: maxHp,
+    // HP спавнится по базе и лениво пересчитывается от силы альянса при первом
+    // async-контексте (/api/guild/mine, boss/attack) — см. scaleRaidBossHp.
+    scaledPower: 0,
+    powerPending: true,
     damageLog: {},   // userId -> total damage dealt this cycle
     defeatedCount: 0,
   };
@@ -75,6 +97,7 @@ function registerGuildRoutes(app, deps) {
     withConflictRetry,
     withIdempotentResult,
     findUser,
+    squadPowerFor,
     applyPassiveIncome,
     requireServerBattleTeam,
     buildPlayerBattleTeam,
@@ -82,6 +105,26 @@ function registerGuildRoutes(app, deps) {
     applyBattleDmg,
     grantBossChestDrop,
   } = deps;
+
+  // Ленивый пересчёт HP свежего босса от силы альянса. Вызывается только из
+  // async-контекстов (mine, attack) — в синхронных (createGuild, publicGuild)
+  // босс остаётся с базовым HP и флагом powerPending до первого пересчёта.
+  async function scaleRaidBossHp(guild, boss) {
+    if (!findUser || !squadPowerFor) { boss.powerPending = false; return; }
+    let totalPower = 0;
+    for (const mid of (guild.members || []).slice(0, GUILD_MAX_MEMBERS)) {
+      let m = null;
+      try { m = await findUser(mid); } catch { m = null; } // недоступный профиль — пропускаем
+      if (!m) continue;
+      let best = 0;
+      for (const sq of ensureSquads(m)) best = Math.max(best, squadPowerFor(m, sq) || 0);
+      totalPower += best;
+    }
+    boss.scaledPower = totalPower;
+    boss.maxHp = Math.round(raidBossBaseHp(boss.level) * (1 + totalPower / GUILD_BOSS_POWER_REF));
+    boss.hp = boss.maxHp;
+    boss.powerPending = false;
+  }
 
   function createGuild(name, icon, ownerId, opts = {}) {
     const id = 'g_' + Math.random().toString(36).slice(2, 9);
@@ -145,12 +188,18 @@ function registerGuildRoutes(app, deps) {
   });
 
   // Инфо о своей гильдии
-  app.get('/api/guild/mine/:userId', (req, res) => {
+  app.get('/api/guild/mine/:userId', async (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     if (!user.guildId || !guilds[user.guildId]) return res.json({ guild: null });
-    const guild = publicGuild(guilds[user.guildId]);
-    if (guild.boss) guild.boss.attacksRemaining = bossAttemptsRemaining(user);
+    const g = guilds[user.guildId];
+    // Свежий босс спавнится с базовым HP — пересчитываем от силы альянса один раз.
+    if (g.boss?.powerPending) await scaleRaidBossHp(g, g.boss);
+    const guild = publicGuild(g);
+    if (guild.boss) {
+      guild.boss.attacksRemaining = bossAttemptsRemaining(user);
+      guild.boss.recoverUntil = user.guildBossStats?.recoverUntil || 0;
+    }
     res.json({ guild });
   });
 
@@ -315,6 +364,8 @@ function registerGuildRoutes(app, deps) {
 
     const now = Date.now();
     const boss = refreshRaidBoss(guild, now);
+    // Свежий босс (новый цикл) — пересчитываем HP от силы альянса до проверок.
+    if (boss.powerPending) await scaleRaidBossHp(guild, boss);
     if (!boss.active) {
       return { status: 409, body: { error: boss.hp <= 0 ? 'Босс уже повержен. Новый рейд начнётся позже' : 'Рейдовый босс сейчас отсутствует', code: 'GUILD_BOSS_INACTIVE' } };
     }
@@ -323,6 +374,11 @@ function registerGuildRoutes(app, deps) {
     if (user.guildBossStats.dailyDate !== today) {
       user.guildBossStats.dailyCount = 0;
       user.guildBossStats.dailyDate = today;
+    }
+    // Отряд восстанавливается после поражения — бить босса им нельзя.
+    if ((user.guildBossStats.recoverUntil || 0) > now) {
+      const waitSec = Math.ceil((user.guildBossStats.recoverUntil - now) / 1000);
+      return { status: 429, body: { error: `Отряд восстанавливается после поражения. Повтор через ${waitSec} сек`, code: 'SQUAD_RECOVERING', waitSec, recoverUntil: user.guildBossStats.recoverUntil } };
     }
     if (user.guildBossStats.dailyCount >= GUILD_BOSS_DAILY_MAX) {
       return { status: 429, body: { error: 'Дневной лимит ударов по боссу исчерпан', code: 'GUILD_BOSS_DAILY_LIMIT' } };
@@ -338,11 +394,12 @@ function registerGuildRoutes(app, deps) {
     if (!built.ok) return { status: built.status || 400, body: { error: built.error, code: built.code } };
     const { team: buffedTeamSyn, heroUids } = built;
 
+    const bossStat = (v) => Math.round(v * GUILD_BOSS_STAT_MULT);
     const bossTeam = [{
       name: boss.name,
       image: boss.battleImage || BOSS_BATTLE_IMAGE, // боевая стойка; протекает в teamBResult через serializeSide → спрайт босса в BattleScene
       isBoss: true,
-      stats: { str: 40 + boss.level * 22, int: 20 + boss.level * 14, sta: 60 + boss.level * 30, agi: 15 + boss.level * 8, acc: 15 + boss.level * 8 },
+      stats: { str: bossStat(40 + boss.level * 22), int: bossStat(20 + boss.level * 14), sta: bossStat(60 + boss.level * 30), agi: bossStat(15 + boss.level * 8), acc: bossStat(15 + boss.level * 8) },
       maxHp: boss.hp, // текущее HP босса — общий пул на всю гильдию
       role: 'boss',
       level: 99,
@@ -359,6 +416,10 @@ function registerGuildRoutes(app, deps) {
       seed: crypto.randomBytes(8).toString('hex'),
     });
     applyBattleDmg(user, heroUids, 0.7, { won: true });
+
+    // Поражение — отряд уходит на восстановление. Попытка при этом расходуется
+    // (бой состоялся; иначе проигрыши были бы бесплатными разведками кулдауна).
+    user.guildBossStats.recoverUntil = result.winner !== 'A' ? now + GUILD_BOSS_RECOVER_MS : 0;
 
     // Считаем реальный урон, нанесённый боссу в этом бою (по логу — все удары от игрока по цели-боссу)
     const dmgDealt = result.log
@@ -428,7 +489,8 @@ function registerGuildRoutes(app, deps) {
         rewardAll,
         bossChestDrop,
         attacksRemaining: Math.max(0, GUILD_BOSS_DAILY_MAX - user.guildBossStats.dailyCount),
-        guild: (() => { const g = publicGuild(guild); if (g.boss) g.boss.attacksRemaining = bossAttemptsRemaining(user); return g; })(),
+        recoverUntil: user.guildBossStats.recoverUntil || 0,
+        guild: (() => { const g = publicGuild(guild); if (g.boss) { g.boss.attacksRemaining = bossAttemptsRemaining(user); g.boss.recoverUntil = user.guildBossStats.recoverUntil || 0; } return g; })(),
         user: publicState(user),
       },
     };

@@ -329,6 +329,21 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
     const fromServer = guild.boss?.attacksRemaining;
     if (typeof fromServer === 'number') setAttacksRemaining(fromServer);
   }, [guild.boss?.attacksRemaining]);
+  // Восстановление отряда после поражения (boss.recoverUntil с сервера).
+  const [recoverUntil, setRecoverUntil] = useState(guild.boss?.recoverUntil || 0);
+  useEffect(() => {
+    const fromServer = guild.boss?.recoverUntil;
+    if (typeof fromServer === 'number') setRecoverUntil(fromServer);
+  }, [guild.boss?.recoverUntil]);
+  const [nowTs, setNowTs] = useState(Date.now());
+  useEffect(() => {
+    if (!recoverUntil || recoverUntil <= Date.now()) return undefined;
+    const clock = window.setInterval(() => setNowTs(Date.now()), 1000);
+    return () => window.clearInterval(clock);
+  }, [recoverUntil]);
+  const recoverSec = Math.max(0, Math.ceil((recoverUntil - nowTs) / 1000));
+  const recovering = recoverSec > 0;
+  const recoverClock = `${Math.floor(recoverSec / 60)}:${String(recoverSec % 60).padStart(2, '0')}`;
   const [squadIdx, setSquadIdx] = useState(0);
   // Отряды: с сервера; fallback — боевой состав, если поле ещё не приехало.
   const squads = useMemo(() => (
@@ -349,6 +364,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
     try {
       const data = await api('/api/guild/boss/attack', { userId, squadIndex: squadIdx });
       setAttacksRemaining(data.attacksRemaining ?? 0);
+      setRecoverUntil(data.recoverUntil || 0);
       if (data.result) {
         // Результат и обновление профиля применим после закрытия оверлея боя.
         setBossBattle({
@@ -367,6 +383,8 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
         else onAfterAttack(data.guild);
       }
     } catch (e) {
+      // 429 SQUAD_RECOVERING — показываем таймер восстановления на кнопке.
+      if (e?.code === 'SQUAD_RECOVERING' && e.meta?.recoverUntil) setRecoverUntil(e.meta.recoverUntil);
       setError(normalizeAppError(e));
     }
     setFighting(false);
@@ -484,10 +502,10 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
       <button
         type="button"
         className="btn btn-red guild-boss-fight-btn"
-        disabled={!boss.active || !squadUids.length || squadBusy || fighting || attacksRemaining <= 0}
+        disabled={!boss.active || !squadUids.length || squadBusy || fighting || attacksRemaining <= 0 || recovering}
         onClick={handleAttack}
       >
-        {fighting ? t('alliance.boss.fighting') : boss.active ? t('alliance.boss.attackSquad', { n: squadIdx + 1 }) : t('alliance.boss.raidDone')}
+        {fighting ? t('alliance.boss.fighting') : recovering ? t('alliance.boss.recovering', { time: recoverClock }) : boss.active ? t('alliance.boss.attackSquad', { n: squadIdx + 1 }) : t('alliance.boss.raidDone')}
       </button>
     </div>
   );

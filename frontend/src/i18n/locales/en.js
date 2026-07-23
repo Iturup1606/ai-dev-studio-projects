@@ -444,6 +444,7 @@ export default {
       squadMining: '⛏ Squad is mining resources',
       squadEmpty: 'Squad is empty — assemble it in the Heroes tab',
       attackSquad: '⚔️ Attack with squad {n}',
+      recovering: '🛠 Squad recovering: {time}',
       backToBoss: 'Back to boss',
       loadingBattle: 'Loading battle…',
     },

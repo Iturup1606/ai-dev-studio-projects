@@ -3943,6 +3943,7 @@ registerGuildRoutes(app, {
   withConflictRetry,
   withIdempotentResult,
   findUser,
+  squadPowerFor,
   applyPassiveIncome,
   requireServerBattleTeam,
   buildPlayerBattleTeam,

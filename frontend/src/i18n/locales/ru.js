@@ -448,6 +448,7 @@ export default {
       squadMining: '⛏ Отряд добывает ресурсы на шахте',
       squadEmpty: 'Отряд пуст — собери его во вкладке «Герои»',
       attackSquad: '⚔️ В бой отрядом {n}',
+      recovering: '🛠 Отряд восстанавливается: {time}',
       backToBoss: 'К боссу',
       loadingBattle: 'Загрузка боя…',
     },

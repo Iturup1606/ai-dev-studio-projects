@@ -3,6 +3,9 @@
 // registerGuildRoutes на in-memory данных, simulateBattle — настоящий движок.
 // Релиз 1.4.9: rewardAll через findUser (serverless), награда через ledger
 // (ac.applyResourceChange) и replay-защита роута (withIdempotentResult).
+// Релиз 1.4.9 (босс-полировка): HP босса масштабируется от суммарной мощи
+// лучших отрядов членов альянса (powerPending при спавне), поражение отправляет
+// отряд на восстановление (429 SQUAD_RECOVERING, попытка расходуется).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -123,6 +126,8 @@ function mkApp(user, guild, spy = {}, opts = {}) {
       if (kv[uid]) { users[uid] = kv[uid]; return users[uid]; }
       return null;
     },
+    // Мощь отряда члена альянса — в проде squadPowerFor из server.js.
+    squadPowerFor: (u) => opts.squadPowers?.[u.id] || 0,
     applyPassiveIncome: () => {},
     requireServerBattleTeam: (u) => {
       const uids = u.battleTeam || [];
@@ -244,12 +249,14 @@ test('попытки: доступно 5 ударов в день, 6-й → 429 
   const expected = [4, 3, 2, 1, 0];
   for (let i = 0; i < 5; i++) {
     user.guildBossStats.lastAt = 0; // обходим 60-сек кулдаун — проверяем дневной лимит
+    user.guildBossStats.recoverUntil = 0; // обходим восстановление после поражения
     const { status, body } = await attack(app, {});
     assert.equal(status, 200, `атака ${i + 1} должна пройти`);
     assert.equal(body.attacksRemaining, expected[i], `после атаки ${i + 1}`);
     assert.equal(body.guild.boss.attacksRemaining, expected[i], 'остаток дублируется в guild.boss');
   }
   user.guildBossStats.lastAt = 0;
+  user.guildBossStats.recoverUntil = 0;
   const { status, body } = await attack(app, {});
   assert.equal(status, 429);
   assert.equal(body.code, 'GUILD_BOSS_DAILY_LIMIT');
@@ -269,6 +276,7 @@ test('остаток попыток отдаётся в /api/guild/mine (пер�
     // Тратим 2 попытки — mine должен показать 3.
     await attack(app, {});
     user.guildBossStats.lastAt = 0;
+    user.guildBossStats.recoverUntil = 0;
     await attack(app, {});
     res = await fetch(`http://127.0.0.1:${port}/api/guild/mine/u1`);
     data = await res.json();
@@ -336,4 +344,105 @@ test('replay: повтор с тем же requestId возвращает кэш 
   assert.equal(guild.boss.hp, hpAfterFirst, 'двойного урона по боссу нет');
   assert.equal(user.resources.gold, goldAfterFirst, 'двойной награды нет');
   assert.equal(user.guildBossStats.dailyCount, countAfterFirst, 'попытка не списана повторно');
+});
+
+test('HP босса масштабируется от суммарной силы альянса (powerPending при спавне)', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  // Второй член — только в «KV» (его запросы шли на другой инстанс serverless),
+  // третий недоступен вовсе — findUser вернёт null, он пропускается.
+  const other = { ...mkUser(), id: 'u2' };
+  guild.members.push('u2', 'u3');
+  // Свежий босс 1 уровня: спавнится с базовым HP и флагом powerPending —
+  // пересчёт от силы альянса лениво выполнит первая атака.
+  guild.boss = { ...mkBoss(1), maxHp: 80000, hp: 80000, scaledPower: 0, powerPending: true };
+  const app = mkApp(user, guild, {}, { kv: { u2: other }, squadPowers: { u1: 1200, u2: 1200 } });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.boss.scaledPower, 2400, 'недоступный член u3 не учтён');
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2400 / 1500)), 'maxHp = base * (1 + totalPower / POWER_REF)');
+  // hp перед боем был поднят до нового maxHp; после боя снят только урон этой атаки.
+  assert.equal(guild.boss.hp, guild.boss.maxHp - body.damageDealt, 'hp пересчитан вместе с maxHp');
+  assert.equal(guild.boss.powerPending, false, 'пересчёт одноразовый');
+});
+
+test('сила альянса влияет на HP: слабый соло-игрок vs сильный альянс', async () => {
+  const mkFreshBossGuild = (user) => {
+    const guild = mkGuild(user);
+    guild.boss = { ...mkBoss(1), maxHp: 80000, hp: 80000, scaledPower: 0, powerPending: true };
+    return guild;
+  };
+  const solo = mkUser();
+  const soloGuild = mkFreshBossGuild(solo);
+  const soloApp = mkApp(solo, soloGuild, {}, { squadPowers: { u1: 600 } });
+  await attack(soloApp, {});
+  const strong = mkUser();
+  const strongGuild = mkFreshBossGuild(strong);
+  const strongApp = mkApp(strong, strongGuild, {}, { squadPowers: { u1: 9000 } });
+  await attack(strongApp, {});
+  assert.equal(soloGuild.boss.maxHp, Math.round(80000 * (1 + 600 / 1500)), 'слабый соло-игрок — почти базовое HP');
+  assert.equal(strongGuild.boss.maxHp, Math.round(80000 * (1 + 9000 / 1500)), 'сильный альянс — кратно больше');
+  assert.ok(strongGuild.boss.maxHp > soloGuild.boss.maxHp * 3, 'HP растёт вместе с силой альянса');
+});
+
+test('поражение: recoverUntil выставлен, попытка списана, повтор → 429 SQUAD_RECOVERING', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild);
+  // Слабый отряд против босса с 10M HP — бой проигран.
+  const first = await attack(app, {});
+  assert.equal(first.status, 200);
+  assert.notEqual(first.body.result.winner, 'A', 'отряд проиграл бой');
+  assert.equal(user.guildBossStats.recoverUntil, FIXED_NOW + 10 * 60 * 1000, 'восстановление 10 минут');
+  assert.equal(first.body.recoverUntil, user.guildBossStats.recoverUntil, 'recoverUntil отдан в ответе');
+  assert.equal(first.body.guild.boss.recoverUntil, user.guildBossStats.recoverUntil, 'recoverUntil дублируется в guild.boss');
+  assert.equal(user.guildBossStats.dailyCount, 1, 'попытка при поражении расходуется');
+  assert.equal(first.body.attacksRemaining, 4);
+  user.guildBossStats.lastAt = 0; // обходим 60-сек кулдаун — проверяем именно восстановление
+  const second = await attack(app, {});
+  assert.equal(second.status, 429);
+  assert.equal(second.body.code, 'SQUAD_RECOVERING');
+  assert.ok(second.body.waitSec > 0 && second.body.waitSec <= 600, 'waitSec в пределах 10 минут');
+  assert.equal(user.guildBossStats.dailyCount, 1, 'попытка под восстановлением не тратится');
+});
+
+test('после истечения recoverUntil атака снова доступна', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild);
+  const first = await attack(app, {});
+  assert.equal(first.status, 200);
+  assert.ok(user.guildBossStats.recoverUntil > FIXED_NOW, 'отряд на восстановлении');
+  user.guildBossStats.lastAt = 0;
+  user.guildBossStats.recoverUntil = FIXED_NOW - 1; // таймер истёк
+  const second = await attack(app, {});
+  assert.equal(second.status, 200, 'атака снова доступна');
+});
+
+test('победа не отправляет отряд на восстановление', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  guild.boss.maxHp = 80000;
+  guild.boss.hp = 80000;
+  const app = mkApp(user, guild, {}, { bigDamage: true });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(body.result.winner, 'A', 'сильный отряд выиграл');
+  assert.equal(body.recoverUntil, 0);
+  assert.equal(user.guildBossStats.recoverUntil, 0);
+});
+
+test('/api/guild/mine отдаёт recoverUntil для таймера на фронте', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  user.guildBossStats.recoverUntil = FIXED_NOW + 5 * 60 * 1000;
+  const app = mkApp(user, guild);
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/guild/mine/u1`);
+    const data = await res.json();
+    assert.equal(data.guild.boss.recoverUntil, FIXED_NOW + 5 * 60 * 1000);
+  } finally {
+    server.close();
+  }
 });

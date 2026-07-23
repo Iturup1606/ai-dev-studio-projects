@@ -444,6 +444,7 @@ export default {
       squadMining: '⛏ 小队正在矿场采集资源',
       squadEmpty: '小队为空 — 请在英雄页组建',
       attackSquad: '⚔️ 用小队 {n} 进攻',
+      recovering: '🛠 小队恢复中：{time}',
       backToBoss: '返回首领',
       loadingBattle: '战斗加载中…',
     },
