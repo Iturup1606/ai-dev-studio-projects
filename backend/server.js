@@ -123,6 +123,15 @@ const {
   referralMeetsQualification,
   capOfflineSeconds,
 } = require('./economy-limits');
+const {
+  GOLD_SUMMON_COST,
+  GOLD_SUMMON_PITY_MAX,
+  GOLD_CARD_COST,
+  GOLD_CARD_COOLDOWN_MS,
+  goldOddsDisplay,
+  rollGoldHeroWithPity,
+  goldCardStatus,
+} = require('./gold-altar');
 const buildingsProgression = require('./buildings-progression');
 const { RESEARCH_NODES, RESEARCH_CATEGORIES, RESEARCH_UNLOCK_CASTLE_LVL, getResearchEffect } = require('./research');
 const {
@@ -2096,6 +2105,10 @@ function publicState(user, { lite = false } = {}) {
     dailyClaimedToday: !!user.dailyClaimedToday,
     // Остаток дневного лимита золотого алтаря и флаг обрезки оффлайн-дохода капом 12ч.
     goldSummonLeft: goldSummonLeft(user),
+    // Прогресс золотого пити 1/20 (1.4.8) — фронт рисует шкалу до гарант-эпика.
+    goldSummonPity: user.goldSummonPity || 0,
+    // Когда снова доступна покупка карты призыва за золото (кулдаун 2 дня).
+    goldCardNextAt: (user.goldCardLastAt || 0) + GOLD_CARD_COOLDOWN_MS,
     passiveIncomeCapped: !!user.passiveIncomeCapped,
     claimedRankTiers: user.claimedRankTiers || [],
     lastSpinAt: user.lastSpinAt || 0,
@@ -2829,32 +2842,9 @@ app.post('/api/profile/locale', (req, res) => {
 
 const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
 
-// Золотой алтарь: та же лестница common/uncommon/rare (55/27/15), но верхний тир — эпик 3% вместо тир5+6 (легенда/мифик недоступны).
-const GOLD_SUMMON_COST = { single: 50000, multi: 500000 };
-const GOLD_SUMMON_RATES = [
-  { rarity: 'epic', chance: 3 },
-  { tier: 4, chance: 15 },
-  { tier: 3, chance: 27 },
-  { tier: 2, chance: 55 },
-];
-
-// Tier→rarity for DISPLAY only (rolling still uses the tier pool above).
-const GOLD_TIER_RARITY = { 2: 'common', 3: 'uncommon', 4: 'rare' };
-function goldOddsDisplay() {
-  return GOLD_SUMMON_RATES.map((r) => ({
-    rarity: r.rarity || GOLD_TIER_RARITY[r.tier],
-    chance: r.chance,
-  }));
-}
-
-function rollGoldHero() {
-  let roll = Math.random() * 100, acc = 0;
-  for (const t of GOLD_SUMMON_RATES) {
-    acc += t.chance;
-    if (roll <= acc) return t.rarity ? pickFromRarityPool(t.rarity) : pickFromTierPool(t.tier);
-  }
-  return pickFromTierPool(2);
-}
+// Золотой алтарь: шансы, пити 1/20 и карта за золото живут в gold-altar.js
+// (там же GOLD_SUMMON_COST и goldOddsDisplay — импортированы выше).
+const GOLD_ALTAR_PICKERS = { pickFromRarityPool, pickFromTierPool };
 
 // Single source of truth for summon odds — the client renders exactly this.
 app.get('/api/summon/odds', (_req, res) => {
@@ -2976,12 +2966,63 @@ app.post('/api/summon/gold', async (req, res) => {
 
       const pulls = [];
       for (let i = 0; i < n; i += 1) {
-        pulls.push(addHeroToUser(user, rollGoldHero()));
+        // Пити 1/20 внутри rollGoldHeroWithPity: 20-й призыв — гарант-эпик,
+        // эпик/легенда сбрасывают счётчик (user.goldSummonPity).
+        pulls.push(addHeroToUser(user, rollGoldHeroWithPity(user, GOLD_ALTAR_PICKERS)));
       }
       summonDay.pulls += n;
 
       questProgress(user, 'summons', n);
       const result = { status: 200, body: { user: publicState(user), pulls, paidWith: 'gold', goldSummon: publicGoldSummonStatus(user) } };
+      markResult(result);
+      await saveDataToDisk(user.id);
+      return result;
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+});
+
+// Карта призыва за золото (1.4.8): 200k🪙, не чаще 1 раза в 2 дня —
+// возвращает сток удалённого золотого магазина без удвоения призывного ритма.
+// Трата ресурсов → withIdempotentResult + chargeResources с requestId,
+// как в остальных роутах трат (replay не даёт двойного списания/выдачи).
+app.post('/api/summon/buy-card-gold', async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      applyPassiveIncome(user);
+
+      const now = Date.now();
+      const cardGate = goldCardStatus(user, now);
+      if (!cardGate.available) {
+        return {
+          status: 429,
+          body: {
+            error: 'Карту призыва за золото можно купить раз в 2 дня',
+            code: 'GOLD_CARD_COOLDOWN',
+            nextAvailableAt: cardGate.nextAvailableAt,
+          },
+        };
+      }
+      const charge = ac.chargeResources(user, { gold: GOLD_CARD_COST }, {
+        actionType: 'summon_buy_card_gold',
+        requestId: req.securityContext?.requestId,
+        meta: { cards: 1 },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
+
+      user.resources.summonCards = (user.resources.summonCards || 0) + 1;
+      user.goldCardLastAt = now;
+      const result = {
+        status: 200,
+        body: {
+          user: publicState(user),
+          summonCards: Math.floor(user.resources.summonCards),
+          nextAvailableAt: now + GOLD_CARD_COOLDOWN_MS,
+        },
+      };
       markResult(result);
       await saveDataToDisk(user.id);
       return result;

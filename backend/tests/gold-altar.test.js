@@ -1,0 +1,105 @@
+// Релиз 1.4.8: золотой алтарь — легенда 0.3%, пити-страховка 1/20 (гарант-эпик),
+// карта призыва за золото 200k🪙 раз в 2 дня. Пити — отдельный счётчик
+// (goldSummonPity), с кристаллным summonPity не смешивается; мификов нет.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  GOLD_SUMMON_RATES,
+  GOLD_SUMMON_PITY_MAX,
+  GOLD_CARD_COST,
+  GOLD_CARD_COOLDOWN_MS,
+  goldOddsDisplay,
+  rollGoldHeroWithPity,
+  goldCardStatus,
+} = require('../gold-altar');
+
+// Харнесс-пулы: имитируют pickFromRarityPool/pickFromTierPool из server.js.
+const TIER_RARITY = { 2: 'common', 3: 'uncommon', 4: 'rare' };
+const pickers = {
+  pickFromRarityPool: (rarity) => ({ id: `hero_${rarity}`, rarity }),
+  pickFromTierPool: (tier) => ({ id: `hero_t${tier}`, rarity: TIER_RARITY[tier] }),
+};
+// rng → конкретная скобка: 0.001 — легенда, 0.01 — эпик, 0.5 — uncommon, 0.99 — common.
+const rngTo = (v) => () => v;
+
+test('шансы золотого алтаря суммируются ровно в 100%', () => {
+  const total = GOLD_SUMMON_RATES.reduce((s, r) => s + r.chance, 0);
+  assert.equal(Math.round(total * 1e6) / 1e6, 100, `сумма шансов ${total}, должна быть 100`);
+});
+
+test('таблица шансов соответствует решению владельца (легенда 0.3%, без мифика)', () => {
+  const table = Object.fromEntries(goldOddsDisplay().map((o) => [o.rarity, o.chance]));
+  assert.deepEqual(table, { legendary: 0.3, epic: 3, rare: 15, uncommon: 27, common: 54.7 });
+  assert.equal(table.mythic, undefined, 'мифики через золото не выдаются');
+});
+
+test('пити: 19 неудачных призывов счётчик растёт, 20-й — гарант-эпик со сбросом', () => {
+  const user = {};
+  for (let i = 0; i < GOLD_SUMMON_PITY_MAX - 1; i += 1) {
+    const t = rollGoldHeroWithPity(user, pickers, rngTo(0.99)); // common
+    assert.equal(t.rarity, 'common');
+    assert.equal(user.goldSummonPity, i + 1, `после призыва ${i + 1}`);
+  }
+  const guaranteed = rollGoldHeroWithPity(user, pickers, rngTo(0.99)); // rng игнорируется пити
+  assert.equal(guaranteed.rarity, 'epic', '20-й призыв — гарантированный эпик');
+  assert.equal(user.goldSummonPity, 0, 'счётчик сброшен гарантом');
+});
+
+test('пити сбрасывается естественным эпиком', () => {
+  const user = { goldSummonPity: 5 };
+  const t = rollGoldHeroWithPity(user, pickers, rngTo(0.01)); // скобка эпика
+  assert.equal(t.rarity, 'epic');
+  assert.equal(user.goldSummonPity, 0);
+});
+
+test('пити сбрасывается естественной легендой (0.3%)', () => {
+  const user = { goldSummonPity: 7 };
+  const t = rollGoldHeroWithPity(user, pickers, rngTo(0.001)); // скобка легенды
+  assert.equal(t.rarity, 'legendary');
+  assert.equal(user.goldSummonPity, 0);
+});
+
+test('обычный дроп пити не сбрасывает', () => {
+  const user = { goldSummonPity: 3 };
+  const t = rollGoldHeroWithPity(user, pickers, rngTo(0.3)); // uncommon (скобка 18.3–45.3)
+  assert.equal(t.rarity, 'uncommon');
+  assert.equal(user.goldSummonPity, 4);
+});
+
+test('золотое пити независимо от кристаллного summonPity', () => {
+  const user = { summonPity: 12 };
+  rollGoldHeroWithPity(user, pickers, rngTo(0.99));
+  assert.equal(user.goldSummonPity, 1);
+  assert.equal(user.summonPity, 12, 'кристаллный счётчик не тронут');
+});
+
+test('карта за золото: статус кулдауна 2 дня', () => {
+  const now = Date.now();
+  assert.equal(goldCardStatus({}, now).available, true, 'первая покупка доступна сразу');
+  const bought = { goldCardLastAt: now };
+  const gate = goldCardStatus(bought, now + 1000);
+  assert.equal(gate.available, false);
+  assert.equal(gate.nextAvailableAt, now + GOLD_CARD_COOLDOWN_MS);
+  assert.equal(goldCardStatus(bought, now + GOLD_CARD_COOLDOWN_MS).available, true, 'через 2 дня снова доступна');
+  assert.equal(GOLD_CARD_COST, 200000);
+  assert.equal(GOLD_CARD_COOLDOWN_MS, 2 * 24 * 60 * 60 * 1000);
+});
+
+test('контракт server.js: покупка карты — трата с replay-защитой', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routeStart = src.indexOf("app.post('/api/summon/buy-card-gold'");
+  assert.ok(routeStart > 0, 'роут /api/summon/buy-card-gold существует');
+  const route = src.slice(routeStart, routeStart + 3000);
+  assert.match(route, /withIdempotentResult/, 'результат кэшируется по requestId — повтор без двойной выдачи');
+  assert.match(route, /actionType: 'summon_buy_card_gold'/, 'списание через chargeResources с requestId-дедупом');
+  assert.match(route, /GOLD_CARD_COOLDOWN/, 'кулдаун 2 дня отдаёт 429');
+});
+
+test('контракт server.js: золотой призыв идёт через rollGoldHeroWithPity', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routeStart = src.indexOf("app.post('/api/summon/gold'");
+  const route = src.slice(routeStart, routeStart + 3000);
+  assert.match(route, /rollGoldHeroWithPity\(user, GOLD_ALTAR_PICKERS\)/, 'пити 1/20 применяется в роуте');
+});

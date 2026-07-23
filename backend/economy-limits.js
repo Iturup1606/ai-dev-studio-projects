@@ -19,6 +19,9 @@ const REFERRAL_DAILY_CRYSTAL_CAP = 150;
 // (призыв ×10 считается как 10). Иначе эпики фармятся за золото без предела.
 const GOLD_SUMMON_DAILY_LIMIT = 30;
 
+// Пити золотого алтаря (1/20) — константа и ролл живут в gold-altar.js.
+const { GOLD_SUMMON_PITY_MAX } = require('./gold-altar');
+
 // Пассивный доход начисляется максимум за 12 часов оффлайна — сверх этого
 // хранилища не раздуваются, а вернувшийся игрок не получает недели дохода.
 const PASSIVE_OFFLINE_CAP_HOURS = 12;
@@ -97,7 +100,14 @@ function goldSummonLeft(user, now = Date.now()) {
 /** Публичный статус золотого алтаря для ответов API. */
 function publicGoldSummonStatus(user, now = Date.now()) {
   const used = ensureGoldSummonDay(user, now).pulls;
-  return { limit: GOLD_SUMMON_DAILY_LIMIT, used, left: Math.max(0, GOLD_SUMMON_DAILY_LIMIT - used) };
+  return {
+    limit: GOLD_SUMMON_DAILY_LIMIT,
+    used,
+    left: Math.max(0, GOLD_SUMMON_DAILY_LIMIT - used),
+    // Пити 1/20 (1.4.8): фронт показывает прогресс до гарант-эпика.
+    pity: user.goldSummonPity || 0,
+    pityMax: GOLD_SUMMON_PITY_MAX,
+  };
 }
 
 /** true, если реферал реально играет: уровень Лорда 6+ и 5+ побед. */

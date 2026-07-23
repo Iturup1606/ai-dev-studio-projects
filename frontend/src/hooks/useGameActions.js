@@ -111,6 +111,18 @@ export function useGameActions(ctx) {
     }
   }
 
+  // Карта призыва за золото (1.4.8): 200k🪙, кулдаун 2 дня на backend.
+  async function handleBuyGoldCard() {
+    setError('');
+    try {
+      const data = await api('/api/summon/buy-card-gold', { userId });
+      setUser(data.user);
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e; // AltarPanel покажет текст ошибки в summonError
+    }
+  }
+
   async function handleLevelUp(heroUid) {
     try {
       const data = await api('/api/hero/levelup', { userId, heroUid });
@@ -460,5 +472,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
 }

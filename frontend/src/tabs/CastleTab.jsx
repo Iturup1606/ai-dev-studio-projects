@@ -69,6 +69,8 @@ import {
   CASTLE_ROOMS,
   SUMMON_COST,
   GOLD_SUMMON_COST,
+  GOLD_SUMMON_PITY_MAX,
+  GOLD_CARD_COST,
   SUMMON_PITY_MAX,
   ALTAR_CRYSTAL_PORTRAIT, ALTAR_GOLD_PORTRAIT,
   STAT_MAX,
@@ -1130,7 +1132,7 @@ export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSu
 
 const ALTAR_BANNERS = ['crystal', 'gold'];
 
-export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft }) {
+export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft, goldSummonPity = 0, goldCardNextAt = 0 }) {
   const { t } = useI18n();
   const [altarTab, setAltarTab] = useState('summon');
   const [summonBanner, setSummonBanner] = useState('crystal');
@@ -1178,6 +1180,25 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
       setBusy(false);
     }
   }
+
+  // Покупка карты призыва за золото (200k🪙, раз в 2 дня — кулдаун на backend).
+  async function handleBuyGoldCard() {
+    setBusy(true);
+    setSummonError('');
+    try {
+      await onBuyGoldCard();
+    } catch (e) {
+      setSummonError(e?.message || t('castle.altar.summonErr'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const goldPityPct = Math.min(100, Math.round((goldSummonPity / GOLD_SUMMON_PITY_MAX) * 100));
+  const goldCardCooldownLeft = Math.max(0, (goldCardNextAt || 0) - Date.now());
+  const goldCardTotalMin = Math.ceil(goldCardCooldownLeft / 60000);
+  const goldCardTimeLabel = `${Math.floor(goldCardTotalMin / 60)}:${String(goldCardTotalMin % 60).padStart(2, '0')}`;
+  const goldCardDisabled = busy || goldCardCooldownLeft > 0 || (resources?.gold || 0) < GOLD_CARD_COST;
 
   if (lastPulls && lastPulls.length > 0) {
     return (
@@ -1288,11 +1309,20 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                   </div>
                 </div>
 
+                <div className="altar-pity">
+                  <div className="altar-pity__bar">
+                    <div className="altar-pity__fill" style={{ width: `${Math.max(goldPityPct, goldPityPct > 0 ? 3 : 0)}%` }} />
+                    <span className="altar-pity__chest">🎁</span>
+                  </div>
+                  <span className="altar-pity__label">{goldSummonPity}/{GOLD_SUMMON_PITY_MAX}</span>
+                </div>
+
                 <div className="altar-guarantee">
                   <p className="altar-guarantee__main">
                     {t('castle.altar.goldMaxA')} <b>{t('castle.altar.goldMaxRarity')}</b>
                   </p>
                   <p className="altar-guarantee__sub">{t('castle.altar.goldEpicChance')}</p>
+                  <p className="altar-guarantee__sub">{t('castle.altar.goldPityGuarantee', { n: GOLD_SUMMON_PITY_MAX })}</p>
                   {goldSummonLeft != null && (
                     <p className="altar-guarantee__sub">{t('castle.altar.goldLeftToday', { n: goldSummonLeft })}</p>
                   )}
@@ -1303,6 +1333,28 @@ export function AltarPanel({ onSummon, onGoldSummon, onBack, lastPulls, onDismis
                 <div className="altar-summon-row">
                   <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} />
                   <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} />
+                </div>
+
+                <div className="altar-summon-row altar-summon-row--card">
+                  <div className="altar-summon-btn-wrap">
+                    <GameButton
+                      type="button"
+                      className={`altar-summon-btn altar-summon-btn--gold ${goldCardDisabled ? 'altar-summon-btn--disabled' : ''}`}
+                      disabled={goldCardDisabled}
+                      loading={busy}
+                      debounceMs={600}
+                      onClick={handleBuyGoldCard}
+                    >
+                      <span className="altar-summon-btn__label">{t('castle.altar.goldCardBuy')}</span>
+                      <span className="altar-summon-btn__cost">
+                        <NavIcon src={RES_ICON_PATHS.gold} alt="" className="altar-summon-btn__icon" />
+                        <span>{fmt(resources?.gold || 0)}/{fmt(GOLD_CARD_COST)}</span>
+                      </span>
+                    </GameButton>
+                    {goldCardCooldownLeft > 0 && (
+                      <p className="altar-guarantee__sub">{t('castle.altar.goldCardCooldown', { time: goldCardTimeLabel })}</p>
+                    )}
+                  </div>
                 </div>
               </>
             )}

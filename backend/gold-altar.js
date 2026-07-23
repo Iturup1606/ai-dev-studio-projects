@@ -1,0 +1,88 @@
+// Золотой алтарь: шансы, пити, карта призыва за золото (релиз 1.4.8).
+// Золото — «долгий путь» к тем же наградам: легенда 0.3% и пити-страховка
+// 1/20 делают алтарь осмысленным стоком золота, но кристаллы остаются
+// быстрым путём (мифики — эксклюзив кристаллов/платежей, здесь их нет).
+// Пити золотого алтаря — ОТДЕЛЬНЫЙ счётчик (user.goldSummonPity), с кристаллным
+// user.summonPity не смешивается.
+
+const GOLD_SUMMON_COST = { single: 50000, multi: 500000 };
+
+// Та же лестница common/uncommon/rare (тиры 2/3/4), верхние тиры — эпик 3%
+// и легенда 0.3%. Сумма шансов ровно 100 (инвариант, проверяется тестом).
+const GOLD_SUMMON_RATES = [
+  { rarity: 'legendary', chance: 0.3 },
+  { rarity: 'epic', chance: 3 },
+  { tier: 4, chance: 15 },
+  { tier: 3, chance: 27 },
+  { tier: 2, chance: 54.7 },
+];
+
+// Пити-страховка от невезения: каждый 20-й золотой призыв — гарантированный
+// эпик. Счётчик сбрасывает выпадение эпика или легенды (естественное или
+// гарантированное) — тот же паттерн, что у кристаллного пити.
+const GOLD_SUMMON_PITY_MAX = 20;
+
+// Карта призыва за золото: возвращает сток ~200k🪙, потерянный с удалением
+// золотого магазина, но с лимитом 1 карта в 2 дня — призывной ритм F2P
+// (~0.75–1 призыва/день) не удваивается.
+const GOLD_CARD_COST = 200000;
+const GOLD_CARD_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
+
+const GOLD_TIER_RARITY = { 2: 'common', 3: 'uncommon', 4: 'rare' };
+
+/** Публичная таблица шансов для /api/summon/odds — фронт рендерит её как есть. */
+function goldOddsDisplay() {
+  return GOLD_SUMMON_RATES.map((r) => ({
+    rarity: r.rarity || GOLD_TIER_RARITY[r.tier],
+    chance: r.chance,
+  }));
+}
+
+/**
+ * Один золотой призыв с пити. Пулы инжектируются (живут в server.js):
+ * pickers = { pickFromRarityPool, pickFromTierPool }.
+ * Мутирует user.goldSummonPity. Возвращает шаблон героя.
+ */
+function rollGoldHeroWithPity(user, pickers, rng = Math.random) {
+  const { pickFromRarityPool, pickFromTierPool } = pickers;
+  user.goldSummonPity = (user.goldSummonPity || 0) + 1;
+  let template;
+  if (user.goldSummonPity >= GOLD_SUMMON_PITY_MAX) {
+    template = pickFromRarityPool('epic');
+  } else {
+    let roll = rng() * 100;
+    let acc = 0;
+    template = null;
+    for (const t of GOLD_SUMMON_RATES) {
+      acc += t.chance;
+      if (roll <= acc) {
+        template = t.rarity ? pickFromRarityPool(t.rarity) : pickFromTierPool(t.tier);
+        break;
+      }
+    }
+    if (!template) template = pickFromTierPool(2);
+  }
+  // Сброс пити: эпик или легенда (естественные или гарантированные).
+  if (template.rarity === 'epic' || template.rarity === 'legendary') {
+    user.goldSummonPity = 0;
+  }
+  return template;
+}
+
+/** Статус покупки карты за золото: когда доступна следующая. */
+function goldCardStatus(user, now = Date.now()) {
+  const lastAt = user.goldCardLastAt || 0;
+  const nextAvailableAt = lastAt + GOLD_CARD_COOLDOWN_MS;
+  return { lastAt, nextAvailableAt, available: now >= nextAvailableAt };
+}
+
+module.exports = {
+  GOLD_SUMMON_COST,
+  GOLD_SUMMON_RATES,
+  GOLD_SUMMON_PITY_MAX,
+  GOLD_CARD_COST,
+  GOLD_CARD_COOLDOWN_MS,
+  goldOddsDisplay,
+  rollGoldHeroWithPity,
+  goldCardStatus,
+};

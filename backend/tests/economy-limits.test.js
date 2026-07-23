@@ -110,10 +110,12 @@ describe('золотой алтарь — дневной лимит 30 приз�
     assert.equal(goldSummonLeft(user, DAY2), 30);
   });
 
-  it('public status has limit/used/left', () => {
+  it('public status has limit/used/left + pity (1.4.8)', () => {
     const user = {};
     ensureGoldSummonDay(user, DAY1).pulls = 12;
-    assert.deepEqual(publicGoldSummonStatus(user, DAY1), { limit: 30, used: 12, left: 18 });
+    assert.deepEqual(publicGoldSummonStatus(user, DAY1), { limit: 30, used: 12, left: 18, pity: 0, pityMax: 20 });
+    user.goldSummonPity = 7;
+    assert.equal(publicGoldSummonStatus(user, DAY1).pity, 7);
   });
 
   it('route /api/summon/gold enforces the limit and returns GOLD_SUMMON_DAILY_LIMIT', () => {
