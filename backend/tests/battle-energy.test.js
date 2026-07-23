@@ -6,9 +6,9 @@
 // списывается при 400-проверках этажа, сессия не сгорает при пустой энергии.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { REGEN_MS, pvpEnergy, dungeonEnergy, towerEnergy } = require('../battle-energy');
+const { REGEN_MS, pvpEnergy, dungeonEnergy, towerEnergy, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
 const { registerBattleRoutes } = require('../routes/battle');
-const { createPveBattleSession, consumePveBattleSession } = require('../anti-cheat/battle-sessions');
+const { createPveBattleSession, consumePveBattleSession, createPvpSession, consumePvpSession } = require('../anti-cheat/battle-sessions');
 const { simulateBattle } = require('../combat-engine');
 
 const USER_ID = 'u1';
@@ -131,12 +131,18 @@ function makeHarness() {
     post: (p, h) => { routes[`POST ${p}`] = h; },
   };
 
+  // Дедуп списаний по requestId — как resource-ledger.chargeResources.
+  const chargedRequestIds = new Set();
+
   registerBattleRoutes(app, {
     users,
     ac: {
       assertActionAllowed: () => ({ ok: true }),
       // Настоящие боевые сессии: тестам нужны реальные типы и одноразовость.
       consumePveBattleSession: (user, battleId) => consumePveBattleSession(user, battleId),
+      consumePvpSession: (user, pvpSessionId) => consumePvpSession(user, pvpSessionId),
+      canStartPvp: () => ({ ok: true }),
+      recordPvpBattle: () => {},
       runAntiAbuseChecks: () => {},
       applyResourceChange: (user, deltas) => {
         for (const [k, v] of Object.entries(deltas)) {
@@ -144,11 +150,29 @@ function makeHarness() {
         }
         return { ok: true };
       },
+      chargeResources: (user, cost, ctx = {}) => {
+        if (ctx.requestId && chargedRequestIds.has(ctx.requestId)) {
+          return { ok: true, idempotentReplay: true, requestId: ctx.requestId };
+        }
+        for (const [k, v] of Object.entries(cost)) {
+          if ((user.resources[k] || 0) < v) return { ok: false, error: `Недостаточно ${k}` };
+        }
+        for (const [k, v] of Object.entries(cost)) user.resources[k] -= v;
+        if (ctx.requestId) chargedRequestIds.add(ctx.requestId);
+        return { ok: true };
+      },
       recordClaim: () => {},
     },
     publicState: (u) => u,
     saveDataToDisk: () => {},
+    // Стубы идемпотентной обёртки: replay-кэш проверен в request-replay.test.js,
+    // здесь важна ветка charge.idempotentReplay внутри op.
+    withIdempotentResult: (userId, requestId, op) => op(users[userId], () => {}),
+    respondPersistError: (res) => res.status(503).json({ code: 'PERSISTENCE_FAILED' }),
     applyPassiveIncome: () => {},
+    applyPvpSeasonOutcome: () => ({ ratingDelta: 0 }),
+    currentSeasonCombatModifier: () => null,
+    findUser: async () => null,
     pveDifficulty: () => 'normal',
     buildPveEnemies: () => [WEAK_MOB()],
     enemyPreviewFromTeam: () => [],
@@ -180,8 +204,8 @@ function makeHarness() {
     buildBattleTeamSnapshot: () => ({}),
   });
 
-  const call = (route, body) => {
-    const req = { body: { userId: USER_ID, ...body }, securityContext: {} };
+  const call = (route, body, { requestId } = {}) => {
+    const req = { body: { userId: USER_ID, ...body }, securityContext: { requestId } };
     const res = {
       statusCode: 200,
       body: null,
@@ -276,4 +300,76 @@ test('/api/battle/pve: пустая энергия подземелья — 400,
   assert.equal(retry.statusCode, 200);
   assert.equal(retry.body.result.winner, 'A');
   assert.equal(dungeonEnergy.get(user), dungeonEnergy.max - 1, 'списана одна попытка');
+});
+
+// --- 1.5.2: PvP — энергия проверяется ДО consume сессии ---
+
+test('/api/battle/pvp: пустая дневная энергия — 400, сессия НЕ сгорает', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.arenaEnergy = 0;
+  user.arenaEnergyDay = Math.floor(Date.now() / 86400000);
+  const session = await createPvpSession(user, {
+    opponentId: null, opponentName: 'Бот', opponentRating: 1000, userRating: 1000, power: 100,
+  });
+
+  const res = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'PVP_ENERGY_EMPTY');
+  assert.equal(user.security.pvpSessions[session.pvpSessionId].consumed, false, 'сессия не поглощена');
+
+  // На новые сутки пул восстановлен — та же сессия доигрывается нормально.
+  pvpEnergy.refill(user);
+  const retry = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
+  assert.equal(retry.statusCode, 200);
+  assert.equal(retry.body.result.winner, 'A');
+  assert.equal(pvpEnergy.get(user), pvpEnergy.max - 1, 'списана одна попытка');
+});
+
+// --- 1.5.2: buy-energy — повтор requestId не выдаёт бои повторно ---
+
+test('/api/battle/buy-energy: повтор requestId — ответ без grant, энергия не растёт', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.resources.crystals = 1000;
+
+  const first = await h.call('POST /api/battle/buy-energy', { mode: 'dungeon' }, { requestId: 'R-buy-1' });
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.granted, BUY_BATTLES_COUNT);
+  assert.equal(dungeonEnergy.get(user), dungeonEnergy.max + BUY_BATTLES_COUNT);
+  assert.equal(user.resources.crystals, 1000 - BUY_BATTLES_COST);
+
+  // Потерянный ответ → клиент повторяет с тем же requestId: chargeResources
+  // дедупит списание (idempotentReplay), но раньше grant всё равно выполнялся.
+  const replay = await h.call('POST /api/battle/buy-energy', { mode: 'dungeon' }, { requestId: 'R-buy-1' });
+  assert.equal(replay.statusCode, 200);
+  assert.equal(replay.body.granted, 0, 'повтор не выдаёт бои');
+  assert.equal(dungeonEnergy.get(user), dungeonEnergy.max + BUY_BATTLES_COUNT, 'энергия не удвоена');
+  assert.equal(user.resources.crystals, 1000 - BUY_BATTLES_COST, 'кристаллы не списаны дважды');
+});
+
+test('/api/battle/buy-energy: новый requestId — честная повторная покупка', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.resources.crystals = 1000;
+
+  await h.call('POST /api/battle/buy-energy', { mode: 'pvp' }, { requestId: 'R-buy-2' });
+  const second = await h.call('POST /api/battle/buy-energy', { mode: 'pvp' }, { requestId: 'R-buy-3' });
+
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.body.granted, BUY_BATTLES_COUNT);
+  assert.equal(pvpEnergy.get(user), pvpEnergy.max + 2 * BUY_BATTLES_COUNT);
+  assert.equal(user.resources.crystals, 1000 - 2 * BUY_BATTLES_COST);
+});
+
+test('/api/battle/buy-energy: нехватка кристаллов — 400, энергия не выдана', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.resources.crystals = 50;
+
+  const res = await h.call('POST /api/battle/buy-energy', { mode: 'tower' }, { requestId: 'R-buy-4' });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'NOT_ENOUGH_CRYSTALS');
+  assert.equal(towerEnergy.get(user), towerEnergy.max);
 });

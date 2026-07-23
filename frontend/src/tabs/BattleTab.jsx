@@ -677,7 +677,7 @@ export default function BattleTab({
                   </span>
                   <InfoTip helpId="resources.energy" title={t('battle.pvp.energyTitle')} />
                   {arenaEnergy < arenaEnergyMax && msUntilNextArenaEnergy > 0 && (
-                    <span className="arena-energy-timer">{t('battle.pvp.energyTimer', { n: Math.ceil(msUntilNextArenaEnergy/60000) })}</span>
+                    <span className="arena-energy-timer">{t('battle.pvp.energyReset', { n: Math.ceil(msUntilNextArenaEnergy/3600000) })}</span>
                   )}
                 </div>
               )}

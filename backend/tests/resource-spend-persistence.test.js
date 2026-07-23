@@ -28,7 +28,7 @@ const RETRY_ROUTES = [
 test('контракт: траты ресурсов обёрнуты в withConflictRetry / withIdempotentResult', () => {
   for (const route of RETRY_ROUTES) {
     const re = new RegExp(
-      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await (?:withConflictRetry|withIdempotentResult)\\(`,
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await (?:withConflictRetry|withIdempotentResult)\\(`,
     );
     assert.ok(re.test(src), `${route} должен быть обёрнут в withConflictRetry/withIdempotentResult`);
   }

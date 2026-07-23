@@ -166,8 +166,10 @@ export function useGameActions(ctx) {
   }
 
   // 1.4.9: докупка боёв — +10 попыток за 200 алмазов в выбранном режиме.
+  // PvP — дневной пул: купленный остаток сгорает в полночь UTC, предупреждаем.
   async function handleBuyBattles(mode) {
-    if (!(await confirm({ title: t('confirm.buyBattlesTitle'), message: t('confirm.buyBattlesMsg'), confirmLabel: t('confirm.buyBattlesOk') }))) return;
+    const msgKey = mode === 'pvp' ? 'confirm.buyBattlesMsgPvp' : 'confirm.buyBattlesMsg';
+    if (!(await confirm({ title: t('confirm.buyBattlesTitle'), message: t(msgKey), confirmLabel: t('confirm.buyBattlesOk') }))) return;
     try {
       const data = await api('/api/battle/buy-energy', { userId, mode });
       setUser(data.user);

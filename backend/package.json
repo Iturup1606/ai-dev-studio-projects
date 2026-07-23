@@ -1,12 +1,12 @@
 {
   "name": "age-of-blood-backend",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/achievements.test.js tests/admin-economy.test.js tests/admin-players.test.js tests/admin-session.test.js tests/alliance.test.js tests/auth-accounts.test.js tests/balance-targets.test.js tests/basic.test.js tests/beta-rewards.test.js tests/combat-anti-heal.test.js tests/combat-aoe-death.test.js tests/combat-cheat-death.test.js tests/combat-cleanse.test.js tests/combat-roles.test.js tests/combat-skill-mechanics.test.js tests/combat-weekly-and-saves.test.js tests/economy-balance.test.js tests/economy-coefficients.test.js tests/farm-limits.test.js tests/game-season.test.js tests/hero-star-up.test.js tests/init-account.test.js tests/mail-system.test.js tests/maintenance.test.js tests/preregister.test.js tests/profile-1_3_0.test.js tests/pvp-opponents.test.js tests/real-shop.test.js tests/request-persist.test.js tests/resource-idempotency.test.js tests/security.test.js tests/session-revocation.test.js tests/shop-commercial-balance.test.js tests/shop-fulfillment.test.js tests/shop-i18n.test.js tests/shop-my-orders.test.js tests/shop-recovery-load.test.js tests/buildings-progression.test.js tests/squads.test.js tests/social.test.js tests/solana-health.test.js tests/summon-odds.test.js tests/titles.test.js tests/tower-gate.test.js tests/vip-perks.test.js tests/wallet-bind.test.js tests/combat-synergy-lifesteal.test.js tests/economy-limits.test.js tests/research-tiers.test.js tests/save-retry.test.js tests/building-upgrade-persistence.test.js tests/resource-spend-persistence.test.js tests/research-territory-persistence.test.js tests/request-replay.test.js tests/spend-endpoints-retry.test.js tests/guild-blob-cas.test.js tests/real-shop-buy-crystals-replay.test.js tests/hero-star-up-replay.test.js tests/expertise-upgrade-replay.test.js tests/alliance-craft-replay.test.js tests/request-id-abuse.test.js tests/silent-catch-hardening.test.js tests/input-validation.test.js tests/leaderboard-zset.test.js tests/rate-limits.test.js tests/leaderboard-cache.test.js tests/tower-fight.test.js tests/guild-boss-attack.test.js tests/gold-altar.test.js tests/season-pass-claim-all.test.js tests/referral-milestones-cap.test.js tests/token-events.test.js tests/battle-energy.test.js tests/combat-heal-buffs.test.js tests/dungeon-lowfloor.test.js",
+    "test": "node --test 'tests/*.test.js'",
     "economy:simulate": "node ../scripts/simulate-season-economy.js",
     "session:simulate": "node ../scripts/simulate-first-session.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"

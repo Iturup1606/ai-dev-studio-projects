@@ -17,6 +17,32 @@ test('контракт: значения лимитов из утверждён�
   assert.deepEqual(AUTH_LIMITS['/api/init'], { windowMs: 60_000, max: 60 });
   assert.deepEqual(DEFAULT_LIMITS['/api/battle/combat-report/simulate'], { windowMs: 60_000, max: 10 });
   assert.deepEqual(DEFAULT_LIMITS['/api/players/search'], { windowMs: 60_000, max: 20 });
+  // 1.5.2: buy-energy — трата кристаллов; pvp-preview — KV-сессия + сохранение на вызов.
+  assert.deepEqual(DEFAULT_LIMITS['/api/battle/buy-energy'], { windowMs: 60_000, max: 10 });
+  assert.deepEqual(DEFAULT_LIMITS['/api/battle/pvp-preview/:userId'], { windowMs: 60_000, max: 30 });
+});
+
+test('buy-energy: 10 запросов проходят, 11-й — 429', async () => {
+  const uid = 'rl_test_buy_energy_user';
+  for (let i = 0; i < 10; i += 1) {
+    const r = await checkRateLimit(uid, '/api/battle/buy-energy', '10.4.4.1');
+    assert.equal(r.ok, true, `запрос ${i + 1} должен пройти`);
+  }
+  const blocked = await checkRateLimit(uid, '/api/battle/buy-energy', '10.4.4.1');
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 10);
+  assert.ok(blocked.retryAfterMs >= 1000);
+});
+
+test('pvp-preview: путь с :userId матчится по паттерну, 30 проходят, 31-й — 429', async () => {
+  const uid = 'rl_test_pvp_preview_user';
+  for (let i = 0; i < 30; i += 1) {
+    const r = await checkRateLimit(uid, `/api/battle/pvp-preview/${uid}`, '10.4.4.2');
+    assert.equal(r.ok, true, `preview ${i + 1} должен пройти`);
+  }
+  const blocked = await checkRateLimit(uid, `/api/battle/pvp-preview/${uid}`, '10.4.4.2');
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 30);
 });
 
 test('combat-report/simulate: 10 запросов проходят, 11-й — 429', async () => {
@@ -88,6 +114,36 @@ test('auth-лимиты не затрагивают обычные пути', as
   let next = false;
   await mw(req, makeRes(), () => { next = true; });
   assert.equal(next, true, 'путь без правила пропускается');
+});
+
+// 1.5.2: /api/admin/login без лимита позволял брутфорсить ADMIN_API_KEY —
+// 5 попыток в минуту по IP, 6-я отклоняется.
+test('/api/admin/login: 5 попыток проходят, 6-я — 429', async () => {
+  const mw = authRateLimitMiddleware();
+  const req = { path: '/api/admin/login', headers: { 'x-forwarded-for': '10.55.55.55' }, socket: {} };
+  for (let i = 0; i < 5; i += 1) {
+    let next = false;
+    await mw(req, makeRes(), () => { next = true; });
+    assert.equal(next, true, `login ${i + 1} должен пройти без 429`);
+  }
+  const res = makeRes();
+  let next = false;
+  await mw(req, res, () => { next = true; });
+  assert.equal(next, false);
+  assert.equal(res.statusCode, 429);
+  assert.equal(res.body.code, 'RATE_LIMITED');
+});
+
+// Контракт: лимит применён route-level в anti-cheat/index.js — роут
+// регистрируется раньше глобального authRateLimitMiddleware и без своего
+// middleware остался бы без тротлинга.
+test('контракт: /api/admin/login монтирует authRateLimitMiddleware route-level', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../anti-cheat/index.js'), 'utf8');
+  assert.match(
+    src,
+    /app\.post\('\/api\/admin\/login', authRateLimitMiddleware\(\),/,
+    'роут /api/admin/login должен монтировать authRateLimitMiddleware()',
+  );
 });
 
 // Регрессия 1.4.9: правило '/api/real-shop/orders/:orderId/confirm' раньше никогда

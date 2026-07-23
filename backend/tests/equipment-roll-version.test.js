@@ -7,7 +7,7 @@ const {
   migrateLegacyRoll,
 } = require('../equipment-roll');
 const { RECIPE_BY_ID, enrichRecipe } = require('../equipment-data');
-const { dustPerCard } = require('../economy-features');
+const { dustPerCard, duplicateOverflowDust } = require('../economy-features');
 
 const recipe = enrichRecipe(RECIPE_BY_ID.iron_sword);
 
@@ -54,6 +54,38 @@ describe('equipment roll versioning — свежий крафт не мигри�
     const migrated = migrateLegacyRoll({ bonus: { str: 12 } }, recipe);
     assert.equal(migrated.v, ROLL_VERSION);
   });
+
+  it('ролл окна 1.4.2–1.4.9 (itemUid + props, без v, sharpen: null) — актуальный, без миграции', () => {
+    // Так выглядел крафт между 1.4.2 и 1.4.9: версия ещё не проставлялась.
+    const roll = rollEquipmentItem(recipe);
+    delete roll.v;
+    const before = JSON.parse(JSON.stringify(roll));
+    const normalized = normalizeRoll(roll, recipe);
+    assert.equal(normalized.v, ROLL_VERSION, 'версия проставляется без миграции');
+    assert.equal(normalized.migrated, undefined);
+    const { v, ...rest } = normalized;
+    assert.deepEqual(rest, before, 'статы, пропсы и power не меняются');
+  });
+
+  it('окно 1.4.2–1.4.9: нет фантомной Защиты и дублей def ({int:58,def:36} не превращается в {int:58,def:54})', () => {
+    const windowRoll = {
+      itemUid: 'eq_1_4_9_window',
+      sharpen: null,
+      props: [
+        { key: 'int', label: 'Интеллект', value: 58, isPercent: false, tier: 'normal', display: '+58' },
+        { key: 'def', label: 'Защита', value: 36, isPercent: false, tier: 'normal', display: '+36' },
+      ],
+      specialProp: null,
+      bonus: { int: 58, def: 36 },
+      meta: { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 },
+      power: 460,
+    };
+    const normalized = normalizeRoll(windowRoll, recipe);
+    assert.equal(normalized.v, ROLL_VERSION);
+    assert.deepEqual(normalized.bonus, { int: 58, def: 36 });
+    assert.equal(normalized.props.filter((p) => p.key === 'def').length, 1, 'дублей def быть не должно');
+    assert.equal(normalized.power, 460, 'power не пересчитывается');
+  });
 });
 
 describe('dustPerCard — пыль за дубликат героя по tier', () => {
@@ -69,5 +101,19 @@ describe('dustPerCard — пыль за дубликат героя по tier', 
     assert.equal(dustPerCard({ tier: 2, maxStars: 5 }), 15);
     assert.equal(dustPerCard({ tier: 6, maxStars: 6 }), 0, 'эпики/леги в пыль не конвертируются');
     assert.equal(dustPerCard(null), 15);
+  });
+});
+
+describe('duplicateOverflowDust — пыль за дубликат при полном рюкзаке', () => {
+  it('обычные герои — как dustPerCard', () => {
+    assert.equal(duplicateOverflowDust({ tier: 3, maxStars: 5 }), 20);
+    assert.equal(duplicateOverflowDust({ tier: 6, maxStars: 5 }), 40);
+  });
+
+  it('эпик+/легендарный дубликат (maxStars>5) не пропадает бесплатно — 25/30/40 по tier', () => {
+    assert.equal(duplicateOverflowDust({ tier: 4, maxStars: 6 }), 25);
+    assert.equal(duplicateOverflowDust({ tier: 5, maxStars: 6 }), 30);
+    assert.equal(duplicateOverflowDust({ tier: 6, maxStars: 6 }), 40);
+    assert.ok(duplicateOverflowDust({ tier: 6, maxStars: 6 }) > 0, 'нулевая компенсация недопустима');
   });
 });

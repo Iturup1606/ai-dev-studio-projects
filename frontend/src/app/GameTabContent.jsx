@@ -199,6 +199,7 @@ export default function GameTabContent(props) {
                 squads={user.squads}
                 squadPowers={user.squadPowers}
                 onSquadsUpdate={updateHeroSquads}
+                research={user.research}
                 onTeamToggle={toggleHeroTeam} />
       </Suspense>
     );

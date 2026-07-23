@@ -40,13 +40,14 @@ const SEASONAL_BACKUP_FIELDS = [
   'equipmentInstances', 'equipped', 'craftBuffs', 'castleTreasury', 'castleInvestment', 'dustExchangeWeek',
   'materialShopLastAt', 'summonPity', 'lordLevel', 'lordXp', 'wins', 'losses',
   'claimedRankTiers', 'loginStreak', 'lastLoginDay', 'dailyClaimedToday', 'lastSpinAt', 'arenaEnergy',
-  'arenaEnergyUpdatedAt', 'dungeonEnergy', 'dungeonEnergyUpdatedAt', 'towerEnergy', 'towerEnergyUpdatedAt',
+  'dungeonEnergy', 'dungeonEnergyUpdatedAt', 'towerEnergy', 'towerEnergyUpdatedAt',
   'arenaRating', 'seasonId', 'seasonPoints', 'seasonRewardsClaimed',
   'seasonPremiumRewardsClaimed', 'seasonEliteRewardsClaimed', 'seasonPvpWins', 'seasonPvpLosses',
   'allianceGlory', 'allianceGloryDonated', 'dailyQuests', 'econCrystalDay', 'economyTelemetry',
   'expedition', 'lastUpdate', 'updatedAt', 'heroes', 'seasonPass', 'mailbox',
-  // 1.4.9: кампания возвращения и финал сезона обнуляются ролловером — без них
-  // в бэкапе откат архива восстанавливал протухшие состояния.
+  // 1.4.9: финал сезона обнуляется ролловером, кампания возвращения — только
+  // полным вайпом (hardReset). Без них в бэкапе откат архива восстанавливал
+  // протухшие состояния.
   'returningCampaign', 'seasonFinale',
 ];
 
@@ -104,10 +105,18 @@ function createSeasonArchive(user, now = Date.now()) {
   return archive;
 }
 
-function restoreSeasonArchive(user, archiveId) {
+function restoreSeasonArchive(user, archiveId, now = Date.now()) {
   const archive = (user?.seasonArchives || []).find((item) => item.archiveId === archiveId);
   if (!archive?.progress) return false;
   Object.assign(user, clone(archive.progress));
+  // Восстанавливаем КОНТЕНТ архива, но в ТЕКУЩЕМ сезоне: если оставить
+  // gameSeasonId/seasonId из бэкапа, следующий ensureUserGameSeason увидит
+  // «устаревший» сезон и сделает повторный ролловер, затирая откат (а дедуп
+  // архива не даст создать новый снапшот — восстановленное пропадёт бесследно).
+  const season = currentGameSeason(now);
+  user.gameSeasonId = season.seasonId;
+  user.gameSeasonStartedAt = season.startAt;
+  user.seasonId = season.seasonId;
   return true;
 }
 
@@ -196,7 +205,8 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   user.dailyClaimedToday = false;
   user.lastSpinAt = 0;
   user.arenaEnergy = 10;
-  user.arenaEnergyUpdatedAt = now;
+  // arenaEnergyUpdatedAt не выставляем: legacy-поле старого реген-пула,
+  // дневной пул арены (makeDailyPool) его не читает.
   user.dungeonEnergy = 12;
   user.dungeonEnergyUpdatedAt = now;
   user.towerEnergy = 12;
@@ -275,6 +285,11 @@ function rolloverUserSeason(user, now = Date.now()) {
   user.seasonRewardsClaimed = [];
   user.seasonPremiumRewardsClaimed = [];
   user.seasonEliteRewardsClaimed = [];
+
+  // Наградные письма с положительными наградами не переживают смену сезона —
+  // иначе неклеймленные награды старого сезона обходят сброс ресурсов.
+  // Тот же фильтр, что и в hardResetUserForGameSeason; новости без наград остаются.
+  user.mailbox = (user.mailbox || []).filter((mail) => !Object.values(mail?.rewards || {}).some((amount) => Number(amount) > 0));
 
   // Арена: очки в ноль, рейтинг подтягивается к базе наполовину.
   // Мягкий сброс неидемпотентен: если pvp-season уже перевёл игрока на этот

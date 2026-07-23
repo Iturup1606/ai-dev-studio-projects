@@ -2,7 +2,9 @@
  * Fulfill real shop orders — in-game rewards only (no BLOOD token).
  */
 const { currentSeasonInfo, hasSeasonPremium, hasSeasonElite } = require('./pvp-season');
-const { backpackAddItem } = require('./backpack');
+const {
+  backpackAddItem, backpackUsedSlots, ensureBackpackItems, itemKey, BACKPACK_DEFAULT_SLOTS,
+} = require('./backpack');
 const { purchaseDestination, describeGranted } = require('./shop-destination');
 const { SEASON_POINTS_PER_BONUS_LEVEL } = require('./shop-catalog');
 
@@ -246,6 +248,16 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     }
   }
 
+  // Состояние частичной выдачи с прошлых попыток (заказ сохраняется в KV при
+  // ошибке — см. grantPersistVerify): ретрай добивает ТОЛЬКО остаток, а не
+  // выдаёт уже начисленное заново.
+  const partial = (order && order.partialGrant && typeof order.partialGrant === 'object') ? order.partialGrant : {};
+  const markPartial = (key, value) => {
+    if (!order || !order.orderId) return;
+    if (!order.partialGrant || typeof order.partialGrant !== 'object') order.partialGrant = {};
+    order.partialGrant[key] = value;
+  };
+
   const resourceGive = {};
   ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust'].forEach((k) => {
     if (reward[k]) resourceGive[k] = reward[k];
@@ -256,7 +268,36 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
   // должны двигать VIP-лестницу и баланс покупных алмазов.
   const isRealMoney = order?.provider === 'solana' && ['SOL', 'USDC'].includes(order?.currency);
 
-  if (Object.keys(resourceGive).length > 0) {
+  // Пред-проверка вместимости рюкзака ДО любой выдачи: считаем НОВЫЕ gear-слоты,
+  // которые добавит награда (сундуки + эпик-снаряжение), против свободных слотов.
+  // Не влезает — fulfill НЕ начинается вообще: заказ остаётся оплаченным и
+  // восстановимым (reconcile/recheck повторит выдачу, когда игрок освободит
+  // место). Раньше алмазы начислялись первыми, а сундуки падали на полном
+  // рюкзаке без пометки fulfilled — каждый ретрай выдавал алмазы заново.
+  const newGearKeys = new Set();
+  if (reward.chests && typeof reward.chests === 'object') {
+    for (const [chestId, qty] of Object.entries(reward.chests)) {
+      const n = Math.max(0, Math.floor(Number(qty) || 0));
+      const already = (partial.chests && partial.chests[chestId]) || 0;
+      if (n - already <= 0) continue;
+      const k = itemKey('chest', chestId);
+      if (!((user.backpackItems || {})[k] > 0)) newGearKeys.add(k);
+    }
+  }
+  if (reward.epicEquipment && !partial.epicEquipment) newGearKeys.add('equip:__shop_pending__');
+  if (newGearKeys.size > 0) {
+    ensureBackpackItems(user);
+    const freeSlots = (user.backpackSlots || BACKPACK_DEFAULT_SLOTS) - backpackUsedSlots(user);
+    if (newGearKeys.size > freeSlots) {
+      return {
+        ok: false,
+        code: 'BACKPACK_FULL',
+        error: `Рюкзак полон: для выдачи нужно ${newGearKeys.size} свободн. слот(а). Освободите место — покупка будет выдана автоматически.`,
+      };
+    }
+  }
+
+  if (Object.keys(resourceGive).length > 0 && !partial.resources) {
     ac.applyResourceChange(user, resourceGive, {
       actionType: 'real_shop_fulfill',
       requestId,
@@ -269,18 +310,32 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
       meta: { orderId: order.orderId, productId: order.productId, paidCrystals: isRealMoney && (resourceGive.crystals || 0) > 0 },
     });
     Object.assign(granted, resourceGive);
+    // Купленные за реальные деньги кристаллы идут в VIP-лестницу 1:1 — в том
+    // же guarded-блоке, что и выдача ресурсов: начисляется ровно один раз,
+    // включая сценарий добивки после частичной выдачи (VIP растёт только от
+    // доната; CRYSTALS-заказы его не наращивают — см. isRealMoney выше).
+    if (isRealMoney && resourceGive.crystals) {
+      user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + resourceGive.crystals;
+    }
+    markPartial('resources', { ...resourceGive });
   }
 
   if (reward.chests && typeof reward.chests === 'object') {
     granted.chests = {};
     for (const [chestId, qty] of Object.entries(reward.chests)) {
       const n = Math.max(0, Math.floor(Number(qty) || 0));
-      if (n <= 0) continue;
-      const add = backpackAddItem(user, 'chest', chestId, n);
+      // Добивка: выдаём только остаток сверх выданного прошлыми попытками.
+      const already = (partial.chests && partial.chests[chestId]) || 0;
+      const remaining = n - already;
+      if (remaining <= 0) continue;
+      const add = backpackAddItem(user, 'chest', chestId, remaining);
       if (!add.ok) {
-        return { ok: false, error: add.error || `Не удалось выдать сундук ${chestId}` };
+        // После пред-проверки сюда почти не попадаем, но если слот всё же
+        // закончился — partialGrant уже записан, заказ уйдёт на добивку.
+        return { ok: false, code: 'BACKPACK_FULL', error: add.error || `Не удалось выдать сундук ${chestId}` };
       }
-      granted.chests[chestId] = n;
+      granted.chests[chestId] = remaining;
+      markPartial('chests', { ...((order.partialGrant && order.partialGrant.chests) || partial.chests || {}), [chestId]: n });
     }
   }
 
@@ -291,26 +346,31 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     granted.materials = {};
     for (const [mid, qty] of Object.entries(reward.materials)) {
       const n = Math.max(0, Math.floor(Number(qty) || 0));
-      if (n <= 0) continue;
-      addMaterial(user, mid, n);
-      granted.materials[mid] = n;
+      const already = (partial.materials && partial.materials[mid]) || 0;
+      const remaining = n - already;
+      if (remaining <= 0) continue;
+      addMaterial(user, mid, remaining);
+      granted.materials[mid] = remaining;
+      markPartial('materials', { ...((order.partialGrant && order.partialGrant.materials) || partial.materials || {}), [mid]: n });
     }
   }
 
   // Рубины живут отдельно от ресурсного леджера и имеют дневной потолок
   // заработка — покупка его не касается.
-  if (reward.bloodRubies) {
+  if (reward.bloodRubies && !partial.bloodRubies) {
     const { addBloodRubies } = require('./account-talents');
     granted.bloodRubies = addBloodRubies(user, reward.bloodRubies, 'shop_purchase');
+    markPartial('bloodRubies', granted.bloodRubies);
   }
 
   // VIP — это донат-лестница: она растёт ТОЛЬКО от реальных покупок за деньги
   // (vipCredit здесь и кристаллы из resourceGive ниже). Внутриигровые траты
   // фармленых алмазов (например, сезонный пропуск за 💎) VIP-кредит не дают
   // намеренно — иначе F2P бесплатно докачал бы VIP5 (+20% дохода).
-  if (reward.vipCredit) {
+  if (reward.vipCredit && !partial.vipCredit) {
     user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + reward.vipCredit;
     granted.vipCredit = reward.vipCredit;
+    markPartial('vipCredit', reward.vipCredit);
   }
 
   if (reward.battlePassPremium || reward.battlePassElite) {
@@ -334,13 +394,14 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
   // "Bonus pass levels" — the season has no level mechanic, it is points/tier
   // based, so these are granted as real season points (the closest existing,
   // player-visible effect). Idempotent per order via fulfilledOrderIds.
-  if (reward.battlePassBonusLevels) {
+  if (reward.battlePassBonusLevels && !partial.battlePassBonusLevels) {
     const levels = Math.max(0, Math.floor(Number(reward.battlePassBonusLevels) || 0));
     if (levels > 0) {
       const points = levels * SEASON_POINTS_PER_BONUS_LEVEL;
       user.seasonPoints = (user.seasonPoints || 0) + points;
       granted.battlePassBonusLevels = levels;
       granted.seasonPoints = points;
+      markPartial('battlePassBonusLevels', levels);
     }
   }
 
@@ -356,7 +417,7 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     granted.founderBadge = true;
   }
 
-  if (reward.epicHero) {
+  if (reward.epicHero && !partial.epicHero) {
     if (!addHeroToUser) return { ok: false, error: 'Hero grant unavailable' };
     const template = pickEpicHeroTemplate();
     if (!template) return { ok: false, error: 'Нет эпических героев в каталоге' };
@@ -366,9 +427,10 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
       name: template.name,
       isDuplicate: !!hero.isDuplicate,
     };
+    markPartial('epicHero', granted.epicHero);
   }
 
-  if (reward.epicEquipment) {
+  if (reward.epicEquipment && !partial.epicEquipment) {
     const equip = grantEpicEquipment(user, normalizeEquipment);
     if (!equip.ok) return equip;
     granted.epicEquipment = {
@@ -376,6 +438,7 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
       name: equip.name,
       slot: equip.slot,
     };
+    markPartial('epicEquipment', granted.epicEquipment);
   }
 
   const trackOneTime = product.oneTime
@@ -383,14 +446,6 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     || product.productId === 'starter_summon_10';
   if (trackOneTime && !user.realShopPurchases.includes(product.productId)) {
     user.realShopPurchases.push(product.productId);
-  }
-
-  // Купленные за реальные деньги кристаллы идут в VIP-лестницу 1:1
-  // (см. комментарий у vipCredit выше — VIP растёт только от доната).
-  // 1.4.9: только реальные деньги — награды за внутриигровые алмазы
-  // (buy-crystals, CRYSTALS-заказы) VIP-прогресс не наращивают.
-  if (isRealMoney && resourceGive.crystals) {
-    user.lifetimeCrystalsPurchased = (user.lifetimeCrystalsPurchased || 0) + resourceGive.crystals;
   }
 
   // Record the confirmed real-money purchase into the permanent registry.

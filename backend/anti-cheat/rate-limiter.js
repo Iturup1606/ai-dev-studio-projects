@@ -23,6 +23,10 @@ function getRedis() {
 const DEFAULT_LIMITS = {
   '/api/battle/pve': { windowMs: 60_000, max: 30 },
   '/api/battle/pve-preview': { windowMs: 60_000, max: 40 },
+  // Докупка боёв за кристаллы: трата валюты, жёстче обычных боевых роутов.
+  '/api/battle/buy-energy': { windowMs: 60_000, max: 10 },
+  // Превью арены создаёт KV-сессию и сохраняет профиль на каждый вызов.
+  '/api/battle/pvp-preview/:userId': { windowMs: 60_000, max: 30 },
   '/api/battle/waves-preview': { windowMs: 60_000, max: 20 },
   '/api/battle/waves': { windowMs: 60_000, max: 20 },
   '/api/battle/pvp': { windowMs: 60_000, max: 20 },
@@ -87,6 +91,10 @@ const AUTH_LIMITS = {
   // /api/init — вход в игру без обязательной сессии (гость), поэтому лимит по IP.
   // 60/мин — запас ×2 над e2e-трафиком (каждый e2e-тест делает init пару раз).
   '/api/init': { windowMs: 60_000, max: 60 },
+  // Брутфорс ADMIN_API_KEY: 5 попыток в минуту по IP. Лимит применяется
+  // route-level в anti-cheat/index.js (роут регистрируется ДО глобального
+  // authRateLimitMiddleware — глобальный его никогда не видит).
+  '/api/admin/login': { windowMs: 60_000, max: 5 },
 };
 
 function clientIp(req) {

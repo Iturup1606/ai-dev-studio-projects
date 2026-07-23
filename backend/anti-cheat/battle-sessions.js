@@ -114,6 +114,9 @@ async function createPveBattleSession(user, ctx) {
     slotKey: ctx.slotKey ?? null,
     resType: ctx.resType ?? null,
     slotIndex: ctx.slotIndex ?? null,
+    // Отряд territory-атаки: при commit сверяется с телом запроса,
+    // иначе превью одним отрядом, а бой — другим (обход SQUAD_BUSY).
+    squadIndex: ctx.squadIndex ?? null,
     createdAt: Date.now(),
     expiresAt: Date.now() + SESSION_TTL_MS,
     consumed: false,

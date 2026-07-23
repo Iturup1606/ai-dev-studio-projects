@@ -147,6 +147,37 @@ test('другой requestId — новая выдача (кэш не мешае
   assert.equal(h.users[USER_ID].gold, 800);
 });
 
+// 1.5.2: replay-кэш живёт как claims-дедуп списаний (90 дней, было 24ч).
+// Старый requestId через 25+ часов обязан получить СОХРАНЁННЫЙ ответ, а не
+// повторное исполнение op (иначе charge — no-op по живому claim, выдача —
+// бесплатная).
+test('replay через 25 часов: сохранённый ответ, повторной выдачи нет', async () => {
+  const h = makeSummonHarness();
+  const first = await h.withIdempotentResult(USER_ID, 'req-old', h.op);
+  assert.equal(first.status, 200);
+  assert.equal(h.users[USER_ID].gold, 900);
+
+  // Прошло 25 часов — при TTL 24ч кэш-запись уже была бы вычищена.
+  h.users[USER_ID].processedRequests['req-old'].at = Date.now() - 25 * 60 * 60 * 1000;
+
+  const second = await h.withIdempotentResult(USER_ID, 'req-old', h.op);
+  assert.equal(second.status, 200);
+  assert.equal(second.body.pull, 'hero_1', 'тот же сохранённый результат спустя 25ч');
+  assert.equal(h.opCalls(), 1, 'op не исполнялся повторно — бесплатной выдачи нет');
+  assert.equal(h.users[USER_ID].gold, 900, 'двойного списания нет');
+  assert.equal(h.users[USER_ID].heroes.length, 1, 'двойной выдачи нет');
+});
+
+// Контракт выравнивания: replay-кэш должен жить НЕ КОРОЧЕ claims-дедупа
+// списаний — иначе открывается окно «charge no-op + повторная выдача».
+test('контракт: REPLAY_TTL_MS не короче CLAIM_TTL_MS (90 дней)', () => {
+  const { CLAIM_TTL_MS } = require('../anti-cheat/idempotency');
+  assert.ok(
+    REPLAY_TTL_MS >= CLAIM_TTL_MS,
+    `REPLAY_TTL_MS (${REPLAY_TTL_MS}) < CLAIM_TTL_MS (${CLAIM_TTL_MS}) — окно бесплатной выдачи`,
+  );
+});
+
 test('STORAGE_CONFLICT: кэш не фиксирует несохранённую выдачу, retry чистый', async () => {
   const h = makeSummonHarness({ conflictTimes: 1 });
   const result = await h.withIdempotentResult(USER_ID, 'req-x', h.op);
@@ -220,7 +251,7 @@ const allianceSrc = require('node:fs').readFileSync(require.resolve('../routes/a
 test('контракт: alliance-роуты с тратами обёрнуты в withIdempotentResult', () => {
   for (const route of ALLIANCE_IDEMPOTENT_ROUTES) {
     const re = new RegExp(
-      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
     );
     assert.ok(re.test(allianceSrc), `${route} должен быть обёрнут в withIdempotentResult`);
   }
@@ -240,7 +271,7 @@ const buildingsSrc = require('node:fs').readFileSync(require.resolve('../routes/
 test('контракт: роуты зданий с оплатой обёрнуты в withIdempotentResult', () => {
   for (const route of BUILDINGS_IDEMPOTENT_ROUTES) {
     const re = new RegExp(
-      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
     );
     assert.ok(re.test(buildingsSrc), `${route} должен быть обёрнут в withIdempotentResult`);
   }
@@ -249,7 +280,7 @@ test('контракт: роуты зданий с оплатой обёрнут
 test('контракт: эндпоинты с выдачей обёрнуты в withIdempotentResult', () => {
   for (const route of IDEMPOTENT_ROUTES) {
     const re = new RegExp(
-      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
     );
     assert.ok(re.test(src), `${route} должен быть обёрнут в withIdempotentResult`);
   }

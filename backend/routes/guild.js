@@ -10,7 +10,6 @@ const { recordTokenEvent } = require('../token-events');
 const { ensureSquads } = require('../starter-heroes');
 const { requireSquadNotMining } = require('../territory-squads');
 
-const GUILD_MAX_MEMBERS = 20;
 const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
 
 const RAID_BOSS_CYCLE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -111,19 +110,32 @@ function registerGuildRoutes(app, deps) {
   // босс остаётся с базовым HP и флагом powerPending до первого пересчёта.
   async function scaleRaidBossHp(guild, boss) {
     if (!findUser || !squadPowerFor) { boss.powerPending = false; return; }
-    let totalPower = 0;
-    for (const mid of (guild.members || []).slice(0, GUILD_MAX_MEMBERS)) {
-      let m = null;
-      try { m = await findUser(mid); } catch { m = null; } // недоступный профиль — пропускаем
-      if (!m) continue;
-      let best = 0;
-      for (const sq of ensureSquads(m)) best = Math.max(best, squadPowerFor(m, sq) || 0);
-      totalPower += best;
-    }
-    boss.scaledPower = totalPower;
-    boss.maxHp = Math.round(raidBossBaseHp(boss.level) * (1 + totalPower / GUILD_BOSS_POWER_REF));
-    boss.hp = boss.maxHp;
-    boss.powerPending = false;
+    // Гонка двух параллельных пересчётов: оба видели powerPending и поздний
+    // перезаписывал boss.hp = maxHp (хил до full) уже после чужих ударов.
+    // Промис ставится в _scaling синхронно, до первого await; повторный вызов
+    // ждёт тот же пересчёт. Промис не переживает JSON-сериализацию blob'а
+    // (станет {}), поэтому проверка thenable — «протухший» флаг игнорируется.
+    if (typeof boss._scaling?.then === 'function') return boss._scaling;
+    const run = async () => {
+      let totalPower = 0;
+      // Полный список members: maxMembersForAlliance даёт до 50, срез по 20
+      // занижал HP босса для больших альянсов.
+      for (const mid of (guild.members || [])) {
+        let m = null;
+        try { m = await findUser(mid); } catch { m = null; } // недоступный профиль — пропускаем
+        if (!m) continue;
+        let best = 0;
+        for (const sq of ensureSquads(m)) best = Math.max(best, squadPowerFor(m, sq) || 0);
+        totalPower += best;
+      }
+      boss.scaledPower = totalPower;
+      boss.maxHp = Math.round(raidBossBaseHp(boss.level) * (1 + totalPower / GUILD_BOSS_POWER_REF));
+      boss.hp = boss.maxHp;
+      boss.powerPending = false;
+    };
+    const scaling = run().finally(() => { delete boss._scaling; });
+    boss._scaling = scaling;
+    return scaling;
   }
 
   function createGuild(name, icon, ownerId, opts = {}) {
@@ -161,6 +173,16 @@ function registerGuildRoutes(app, deps) {
   function publicGuild(guild) {
     refreshRaidBoss(guild);
     return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), users, heroPower);
+  }
+
+  // Вышедший/исключённый игрок не должен оставаться в гарнизоне фортов:
+  // «мёртвая душа» держала слот защиты и бонус защиты чужого альянса.
+  function removeFromFortDefense(userId) {
+    for (const fort of alliance.getAllianceWorld().forts) {
+      if (Array.isArray(fort.defense) && fort.defense.some((s) => s.userId === userId)) {
+        fort.defense = fort.defense.filter((s) => s.userId !== userId);
+      }
+    }
   }
 
   // Список гильдий для просмотра/вступления
@@ -216,6 +238,10 @@ function registerGuildRoutes(app, deps) {
         if (user.guildId && guilds[user.guildId]) return { status: 400, body: { error: 'already in guild' } };
         if (user.guildId && !guilds[user.guildId]) user.guildId = null;
         if (!name || !name.trim()) return { status: 400, body: { error: 'name required' } };
+        // Фильтр <> как в lord-name: название рендерится в чужих интерфейсах.
+        if (/[<>]/.test(name)) {
+          return { status: 400, body: { error: 'Недопустимые символы в названии', code: 'GUILD_NAME_INVALID' } };
+        }
 
         alliance.ensureUserAllianceFields(user);
         const lordLevel = user.lordLevel || 1;
@@ -291,6 +317,7 @@ function registerGuildRoutes(app, deps) {
 
     guild.members = guild.members.filter(id => id !== userId);
     user.guildId = null;
+    removeFromFortDefense(userId);
 
     // передаём владение следующему участнику, если владелец ушёл
     if (guild.ownerId === userId && guild.members.length > 0) {
@@ -326,6 +353,7 @@ function registerGuildRoutes(app, deps) {
     target.guildId = null;
     delete ag.memberRoles[targetUserId];
     delete ag.memberStats[targetUserId];
+    removeFromFortDefense(targetUserId);
 
     saveDataToDisk();
     res.json({ ok: true, guild: publicGuild(guild) });
@@ -366,7 +394,17 @@ function registerGuildRoutes(app, deps) {
     const boss = refreshRaidBoss(guild, now);
     // Свежий босс (новый цикл) — пересчитываем HP от силы альянса до проверок.
     if (boss.powerPending) await scaleRaidBossHp(guild, boss);
-    if (!boss.active) {
+    // CAS-retry: shared-мутации guild blob (урон по боссу, казна, слава,
+    // rewardAll участникам рейда) не откатываются вместе с профилем атакующего.
+    // Помечаем их requestId в blob (как war/raid): при повторе op применяются
+    // только user-side мутации, двойного урона/наград нет.
+    const ag = alliance.ensureAllianceGuild(guild);
+    const requestId = req.securityContext?.requestId;
+    const prevShared = alliance.readGuildProcessed(ag, requestId);
+    const sharedApplied = Boolean(prevShared);
+    // sharedApplied: босс мёртв от первой попытки — это retry, не новая атака,
+    // 409 отнимал бы у атакующего его rewardAll.
+    if (!boss.active && !sharedApplied) {
       return { status: 409, body: { error: boss.hp <= 0 ? 'Босс уже повержен. Новый рейд начнётся позже' : 'Рейдовый босс сейчас отсутствует', code: 'GUILD_BOSS_INACTIVE' } };
     }
     user.guildBossStats = user.guildBossStats || { lastAt: 0, dailyCount: 0, dailyDate: '' };
@@ -421,40 +459,65 @@ function registerGuildRoutes(app, deps) {
     // (бой состоялся; иначе проигрыши были бы бесплатными разведками кулдауна).
     user.guildBossStats.recoverUntil = result.winner !== 'A' ? now + GUILD_BOSS_RECOVER_MS : 0;
 
-    // Считаем реальный урон, нанесённый боссу в этом бою (по логу — все удары от игрока по цели-боссу)
+    // Считаем реальный урон, нанесённый боссу в этом бою — по стороне боя (B),
+    // а не по совпадению имени: имя героя игрока могло совпасть с именем босса
+    // (как в фортах, routes/alliance.js fortAttackOp).
     const dmgDealt = result.log
-      .filter(e => e.target === boss.name)
+      .filter(e => e.targetSide === 'B')
       .reduce((s, e) => s + e.damage, 0);
 
     // Кап на один удар — без него сильный отряд убивал босса 1 уровня первой
     // атакой (80k HP), рейд закрывался и «5 попыток» превращались в одну.
     const cappedDmg = Math.min(dmgDealt, Math.ceil(boss.maxHp * GUILD_BOSS_MAX_DMG_PCT));
-    const actualDmg = Math.min(cappedDmg, boss.hp);
-    boss.hp = Math.max(0, boss.hp - actualDmg);
-    boss.damageLog[userId] = (boss.damageLog[userId] || 0) + actualDmg;
 
+    let actualDmg;
     let defeated = false;
     let rewardAll = null;
     let bossChestDrop = null;
 
-    if (boss.hp <= 0) {
-      defeated = true;
-      boss.defeatedCount += 1;
-      rewardAll = { gold: (500 + boss.level * 150) * ECON_SCALE, crystals: 10 + boss.level * 2, bloodRubies: 15 + boss.level * 3 };
-      // Награда за убийство — всем из damageLog. На serverless профиль участника
-      // мог ни разу не попасть на этот инстанс, поэтому грузим через findUser
-      // (KV/файл), а не только in-memory users[uid] — иначе награда терялась
-      // навсегда. Каждый получатель сохраняется в saveDataToDisk ниже.
-      for (const uid of Object.keys(boss.damageLog)) {
-        const m = uid === userId ? user : await findUser(uid);
-        if (!m) continue;
-        m.resources.gold     += rewardAll.gold;
-        m.resources.crystals += capRewardCrystals(m, rewardAll.crystals);
-        addBloodRubies(m, rewardAll.bloodRubies, 'guild_boss_kill');
+    if (sharedApplied) {
+      // CAS-retry: урон по боссу, damageLog, казна, слава и rewardAll участникам
+      // уже применены первой попыткой и пережили конфликт в blob. Итог боя берём
+      // из маркера — ответ совпадает с первой попыткой. Атакующему доначисляем
+      // его долю rewardAll: его профиль перечитан свежим, награда в нём не
+      // сохранилась (иначе replay-кэш вернул бы ответ без повторного op).
+      actualDmg = prevShared.damage || 0;
+      defeated = Boolean(prevShared.defeated);
+      rewardAll = prevShared.rewardAll || null;
+      if (defeated && rewardAll) {
+        user.resources.gold     += rewardAll.gold;
+        user.resources.crystals += capRewardCrystals(user, rewardAll.crystals);
+        addBloodRubies(user, rewardAll.bloodRubies, 'guild_boss_kill');
+        ensureUserMaterials(user);
+        bossChestDrop = grantBossChestDrop(user, 'enhanced');
       }
-      ensureUserMaterials(user);
-      bossChestDrop = grantBossChestDrop(user, 'enhanced');
-      boss.active = false;
+    } else {
+      actualDmg = Math.min(cappedDmg, boss.hp);
+      boss.hp = Math.max(0, boss.hp - actualDmg);
+      boss.damageLog[userId] = (boss.damageLog[userId] || 0) + actualDmg;
+
+      if (boss.hp <= 0) {
+        defeated = true;
+        boss.defeatedCount += 1;
+        rewardAll = { gold: (500 + boss.level * 150) * ECON_SCALE, crystals: 10 + boss.level * 2, bloodRubies: 15 + boss.level * 3 };
+        // Уровень растёт после подсчёта награды: следующий цикл рейда
+        // (refreshRaidBoss → newRaidBoss) спавнит босса сильнее.
+        boss.level += 1;
+        // Награда за убийство — всем из damageLog. На serverless профиль участника
+        // мог ни разу не попасть на этот инстанс, поэтому грузим через findUser
+        // (KV/файл), а не только in-memory users[uid] — иначе награда терялась
+        // навсегда. Каждый получатель сохраняется в saveDataToDisk ниже.
+        for (const uid of Object.keys(boss.damageLog)) {
+          const m = uid === userId ? user : await findUser(uid);
+          if (!m) continue;
+          m.resources.gold     += rewardAll.gold;
+          m.resources.crystals += capRewardCrystals(m, rewardAll.crystals);
+          addBloodRubies(m, rewardAll.bloodRubies, 'guild_boss_kill');
+        }
+        ensureUserMaterials(user);
+        bossChestDrop = grantBossChestDrop(user, 'enhanced');
+        boss.active = false;
+      }
     }
 
     const bossAttackId = `guild_boss_${userId}_${now}`;
@@ -463,18 +526,25 @@ function registerGuildRoutes(app, deps) {
     // rewardAll при убийстве босса.
     const treasuryGold = Math.round(actualDmg / 8) * ECON_SCALE;
     const gloryGain = Math.max(1, Math.round(actualDmg / 200));
-    const ag = alliance.ensureAllianceGuild(guild);
-    ag.treasury = ag.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
-    ag.treasury.gold = (ag.treasury.gold || 0) + treasuryGold;
-    ag.gloryXp = (ag.gloryXp || 0) + gloryGain;
-    if (ag.memberStats?.[userId]) {
-      ag.memberStats[userId].gloryEarned = (ag.memberStats[userId].gloryEarned || 0) + gloryGain;
+    if (!sharedApplied) {
+      ag.treasury = ag.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
+      // Кап вместимости казны — тот же, что в donateTreasury/tickFortIncome
+      // (alliance.js): удар по боссу не должен переполнять склад.
+      const treasuryCap = 50000 + (ag.buildings?.treasury || 1) * 15000;
+      ag.treasury.gold = Math.min(treasuryCap, (ag.treasury.gold || 0) + treasuryGold);
+      ag.gloryXp = (ag.gloryXp || 0) + gloryGain;
+      if (ag.memberStats?.[userId]) {
+        ag.memberStats[userId].gloryEarned = (ag.memberStats[userId].gloryEarned || 0) + gloryGain;
+      }
+      // Маркер ДО saveDataToDisk: при CAS-retry shared-часть не применится
+      // второй раз, а итог боя восстановится из маркера.
+      alliance.markGuildProcessed(ag, requestId, { damage: actualDmg, defeated, rewardAll });
     }
     const reward = { treasuryGold, glory: gloryGain, toAlliance: true };
 
     user.guildBossStats.lastAt = now;
     user.guildBossStats.dailyCount += 1;
-    alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id);
+    alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id, { sharedApplied });
     recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'guild_boss', damage: actualDmg, defeated });
 

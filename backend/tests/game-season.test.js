@@ -359,4 +359,51 @@ describe('сезонный ролловер: город обнуляется, к
   assert.equal(user.seasonArchives.length, 1, 'дубля архива нет');
   assert.equal(user.seasonArchives[0].archiveId, 'season_gs0_1', 'существующий архив не перезаписан');
 });
+
+  it('откат архива привязывается к текущему сезону и не провоцирует повторный ролловер (1.5.2)', () => {
+  const { rolloverUserSeason, restoreSeasonArchive, ensureUserGameSeason, currentGameSeason } = require('../game-season');
+  const now = Date.now();
+  const season = currentGameSeason(now);
+  const user = {
+    gameSeasonId: 'gs0',
+    seasonId: 'gs0',
+    resources: { gold: 500000, crystals: 100 },
+    lordLevel: 20,
+  };
+
+  const rolled = rolloverUserSeason(user, now);
+  assert.equal(user.resources.gold, 12000, 'ролловер обнулил город');
+  assert.ok(rolled.archiveId, 'архив создан');
+
+  assert.equal(restoreSeasonArchive(user, rolled.archiveId, now), true);
+  assert.equal(user.resources.gold, 500000, 'контент архива восстановлен');
+  assert.equal(user.gameSeasonId, season.seasonId, 'restore штампует текущий gameSeasonId');
+  assert.equal(user.seasonId, season.seasonId, 'restore штампует текущий seasonId');
+
+  // Раньше следующий запрос видел «устаревший» gameSeasonId из бэкапа и делал
+  // повторный ролловер, затирая восстановленное (дедуп архива мешал спастись).
+  const ensured = ensureUserGameSeason(user, now);
+  assert.equal(ensured.reset, false, 'повторного ролловера после отката нет');
+  assert.equal(user.resources.gold, 500000, 'восстановленное не затирается');
+  assert.equal(user.seasonArchives.length, 1, 'архив не дублируется');
+});
+
+  it('сезонный ролловер удаляет наградные письма, новости остаются (1.5.2)', () => {
+  const { rolloverUserSeason } = require('../game-season');
+  const user = {
+    gameSeasonId: 'gs0',
+    resources: { gold: 500000 },
+    mailbox: [
+      { id: 'reward', title: 'Награда', rewards: { gold: 100000, crystals: 50 } },
+      { id: 'news', title: 'Новости', rewards: {} },
+      { id: 'negative', title: 'Штраф', rewards: { gold: -100 } },
+      { id: 'bare', title: 'Без поля rewards' },
+    ],
+  };
+  rolloverUserSeason(user, Date.now());
+
+  // Тот же фильтр, что у hardReset: письма с положительными наградами не
+  // переживают смену сезона — иначе неклеймленные награды обходят сброс ресурсов.
+  assert.deepEqual(user.mailbox.map((mail) => mail.id), ['news', 'negative', 'bare']);
+});
 });

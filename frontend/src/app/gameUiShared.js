@@ -111,6 +111,18 @@ export function sortedResourceEntries(reward) {
     });
 }
 
+// 1.5.2: награда за удар по гильд-боссу — не личные ресурсы, а вливание в
+// альянс ({ treasuryGold, glory, toAlliance }). RES_META таких ключей не знает,
+// поэтому ResourceRewardLine молча отдавал пустую строку (регрессия 1.5.0).
+// Возвращает { gold, glory } для строки «+X 🪙 в казну · +Y славы» или null.
+export function allianceHitReward(reward) {
+  if (!reward || !reward.toAlliance) return null;
+  const gold = Number(reward.treasuryGold) || 0;
+  const glory = Number(reward.glory) || 0;
+  if (gold <= 0 && glory <= 0) return null;
+  return { gold, glory };
+}
+
 export function resourceIconPath(type) {
   return RES_ICON_PATHS[type] || UI_ICON_PATHS[type] || RES_META[type]?.icon || null;
 }

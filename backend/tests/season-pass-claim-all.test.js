@@ -34,6 +34,17 @@ describe('контракт: claim-all защищён как одиночный c
   });
 });
 
+describe('контракт: одиночный claim защищён как claim-all (1.5.2)', () => {
+  const start = src.indexOf("app.post('/api/season-pass/claim'");
+  const chunk = src.slice(start, start + 3000);
+
+  it('роут обёрнут в withConflictRetry с await saveDataToDisk', () => {
+    assert.ok(start >= 0, 'роут не найден');
+    assert.ok(/await withConflictRetry\(/.test(chunk), 'нет withConflictRetry');
+    assert.ok(/await saveDataToDisk\(user\.id\)/.test(chunk), 'сохранение должно await-иться');
+  });
+});
+
 // ── Поведенческий харнес: повторяет форму op из /api/season-pass/claim-all ──
 
 function makeUser() {

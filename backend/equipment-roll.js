@@ -372,6 +372,14 @@ function normalizeRoll(roll, recipe) {
   if (!roll) return null;
   // Актуальная версия — возвращаем как есть: свежий крафт не должен мигрироваться.
   if (roll.v === ROLL_VERSION) return roll;
+  // Роллы окна 1.4.2–1.4.9: itemUid и flat-пропсы уже есть, v ещё не проставлен,
+  // заточки нет (sharpen: null). Это актуальный формат — проставляем версию без
+  // миграции, иначе migrateLegacyRoll добавляет фантомную Защиту. Легаси-роллы
+  // до flat-формата всегда имели truthy sharpen, поэтому пересечения нет.
+  if (roll.itemUid && Array.isArray(roll.props) && roll.sharpen == null) {
+    roll.v = ROLL_VERSION;
+    return roll;
+  }
   if (roll.sharpen && roll.props) return roll;
   return migrateLegacyRoll(roll, recipe);
 }

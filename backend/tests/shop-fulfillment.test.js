@@ -384,3 +384,85 @@ describe('VIP-лестница и paidCrystals — только реальные
     assert.ok(!user.purchasedCrystalsBalance, 'выданные за 💎 алмазы — заработанные, не покупные');
   });
 });
+
+
+// 1.5.2: неатомарная выдача — resourceGive применялся ПЕРВЫМ, при полном
+// рюкзаке сундуки падали без пометки fulfilled, и каждый ретрай (reconcile,
+// /api/init, recheck) начислял алмазы заново. Теперь: пред-проверка вместимости
+// ДО выдачи + частичная выдача фиксируется в заказе (partialGrant) и добивается
+// только остатком.
+describe('real shop fulfillment — атомарность выдачи (полный рюкзак)', () => {
+  const { BACKPACK_DEFAULT_SLOTS, backpackAddItem, backpackRemoveItem } = require('../backpack');
+
+  function userWithFullBackpack() {
+    const user = {};
+    // Заполняем все gear-слоты экипировкой.
+    for (let i = 0; i < BACKPACK_DEFAULT_SLOTS; i += 1) {
+      assert.equal(backpackAddItem(user, 'equip', `eq_${i}`, 1).ok, true);
+    }
+    return user;
+  }
+
+  it('полный рюкзак: fulfill не начинается, алмазы не начисляются ни разу', () => {
+    const user = userWithFullBackpack();
+    const product = getRealShopProduct('diamonds_1000');
+    const order = makeOrder('diamonds_1000', {
+      rewardSnapshot: { crystals: 500, chests: { boss_epic_chest: 1 } },
+    });
+    const r1 = fulfillRealShopOrder(user, order, product, makeAc(), 'req', {});
+    assert.equal(r1.ok, false);
+    assert.equal(r1.code, 'BACKPACK_FULL');
+    assert.equal(user.crystals || 0, 0, 'алмазы не должны начисляться при полном рюкзаке');
+
+    // Повторная попытка (reconcile) — тот же отказ, по-прежнему без начислений.
+    const r2 = fulfillRealShopOrder(user, order, product, makeAc(), 'req', {});
+    assert.equal(r2.ok, false);
+    assert.equal(r2.code, 'BACKPACK_FULL');
+    assert.equal(user.crystals || 0, 0, 'двойной fulfill не дублирует алмазы');
+    assert.equal(isOrderGranted(user, order.orderId), false, 'заказ не помечен выданным — остаётся восстановимым');
+  });
+
+  it('после освобождения слота выдача проходит ровно один раз', () => {
+    const user = userWithFullBackpack();
+    const product = getRealShopProduct('diamonds_1000');
+    const order = makeOrder('diamonds_1000', {
+      n: 2,
+      rewardSnapshot: { crystals: 500, chests: { boss_epic_chest: 1 } },
+    });
+    assert.equal(fulfillRealShopOrder(user, order, product, makeAc(), 'req', {}).ok, false);
+
+    backpackRemoveItem(user, 'equip', 'eq_0', 1); // освобождаем слот
+    const r = fulfillRealShopOrder(user, order, product, makeAc(), 'req', {});
+    assert.equal(r.ok, true);
+    assert.equal(user.crystals, 500);
+    assert.equal(backpackCount(user, 'chest', 'boss_epic_chest'), 1);
+
+    // Ретрай после успешной выдачи — alreadyGranted, ничего не дублируется.
+    const again = fulfillRealShopOrder(user, order, product, makeAc(), 'req', {});
+    assert.equal(again.ok, true);
+    assert.equal(again.alreadyGranted, true);
+    assert.equal(user.crystals, 500);
+    assert.equal(backpackCount(user, 'chest', 'boss_epic_chest'), 1);
+  });
+
+  it('ошибка после частичной выдачи: ретрай добивает только остаток', () => {
+    const user = {};
+    const product = getRealShopProduct('hero_pack_epic');
+    const order = makeOrder('hero_pack_epic', {
+      rewardSnapshot: { crystals: 300, epicHero: true },
+    });
+    // Первая попытка без addHeroToUser — падает ПОСЛЕ начисления алмазов.
+    const r1 = fulfillRealShopOrder(user, order, product, makeAc(), 'req', {});
+    assert.equal(r1.ok, false);
+    assert.equal(user.crystals, 300, 'алмазы начислены до ошибки');
+    assert.ok(order.partialGrant && order.partialGrant.resources, 'частичная выдача зафиксирована в заказе');
+
+    // Ретрай с рабочим dep: герой довыдаётся, алмазы НЕ дублируются.
+    const r2 = fulfillRealShopOrder(user, order, product, makeAc(), 'req', rewardDeps);
+    assert.equal(r2.ok, true);
+    assert.equal(user.crystals, 300, 'алмазы не задвоились при добивке');
+    assert.ok(r2.granted.epicHero, 'герой довыдан остатком');
+    assert.equal(isOrderGranted(user, order.orderId), true);
+    assert.equal(user.lifetimeCrystalsPurchased, 300, 'VIP-кредит тоже не дублируется');
+  });
+});

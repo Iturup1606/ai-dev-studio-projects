@@ -21,6 +21,7 @@ const {
   issueAdminSession, verifyAdminSession, checkAdminRequest,
   sessionCookies, clearCookies, readCookie, COOKIE_SESSION,
 } = require('../auth/admin-session');
+const { authRateLimitMiddleware } = require('./rate-limiter');
 
 const ADMIN_KEY = process.env.ADMIN_API_KEY || process.env.ANTI_CHEAT_ADMIN_KEY || '';
 
@@ -71,7 +72,10 @@ function adminAuth(req, res, next) {
 
 /** Login/logout/session probe. Mounted before the guarded routes. */
 function registerAdminAuthRoutes(app) {
-  app.post('/api/admin/login', (req, res) => {
+  // Роут регистрируется раньше глобального authRateLimitMiddleware (server.js),
+  // поэтому лимит вешаем route-level: 5 попыток/мин по IP против брутфорса
+  // ADMIN_API_KEY (правило '/api/admin/login' в AUTH_LIMITS).
+  app.post('/api/admin/login', authRateLimitMiddleware(), (req, res) => {
     if (!ADMIN_KEY) return res.status(503).json({ error: 'Admin API disabled — set ADMIN_API_KEY' });
     if (!keyMatches(req.body?.key)) {
       return res.status(401).json({ error: 'Неверный ключ', code: 'ADMIN_KEY_INVALID' });

@@ -4897,15 +4897,14 @@
           "slot": 4,
           "icon": "👑",
           "name": "Matriarch's Claim",
-          "desc": "Self ATK and lifesteal buff that scales with number of Blood Marks.",
+          "desc": "Self heal and ATK buff that scales with number of Blood Marks.",
           "unlockLevel": 10,
           "damagePct": 0,
           "healPct": 30,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "mark": true,
-            "lifesteal": true
+            "mark": true
           }
         }
       ],

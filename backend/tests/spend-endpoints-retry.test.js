@@ -1,14 +1,15 @@
 // Релиз 1.4.5: withConflictRetry на оставшиеся траты ресурсов/ценностей.
 // Часть роутов живёт inline в server.js, craft- и guild-роуты вынесены в
-// routes/craft.js и routes/guild.js — контракт проверяем по объединённым
-// исходникам (как allianceSrc в request-replay.test.js), а поведение retry —
-// живым харнесом на createConflictRetry, повторяющим форму op из роутов.
+// routes/craft.js и routes/guild.js, buy-energy — в routes/battle.js (1.5.2):
+// контракт проверяем по объединённым исходникам (как allianceSrc в
+// request-replay.test.js), а поведение retry — живым харнесом на
+// createConflictRetry, повторяющим форму op из роутов.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConflictRetry } = require('../save-retry');
 const { StorageConflictError } = require('../storage');
 
-const src = ['../server.js', '../routes/craft.js', '../routes/guild.js']
+const src = ['../server.js', '../routes/craft.js', '../routes/guild.js', '../routes/battle.js']
   .map((p) => require('node:fs').readFileSync(require.resolve(p), 'utf8'))
   .join('\n');
 
@@ -35,12 +36,14 @@ const RETRY_ROUTES = [
   '/api/backpack/expand',
   '/api/hero/fuse',
   '/api/backpack/destroy',
+  // 1.5.2: докупка боёв — повтор requestId не должен выдавать бои повторно.
+  '/api/battle/buy-energy',
 ];
 
 test('контракт: оставшиеся траты обёрнуты в withConflictRetry / withIdempotentResult', () => {
   for (const route of RETRY_ROUTES) {
     const re = new RegExp(
-      `app\\.post\\('${route.replace(/\//g, '\\/')}', async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await (?:withConflictRetry|withIdempotentResult)\\(`,
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await (?:withConflictRetry|withIdempotentResult)\\(`,
     );
     assert.ok(re.test(src), `${route} должен быть обёрнут в withConflictRetry/withIdempotentResult`);
   }

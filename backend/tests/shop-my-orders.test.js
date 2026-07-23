@@ -245,4 +245,21 @@ describe('my-orders — HTTP роуты', () => {
     const { status } = await post('/api/real-shop/my-orders/ord_missing/recheck', {}, 'guest_a');
     assert.equal(status, 404);
   });
+
+  it('1.5.2: создание заказа НЕ отдаёт приватный rpcUrl в payment payload', async () => {
+    // Приватный RPC (ключ Helius) не должен покидать сервер — фронт ходит
+    // через публичный mainnet RPC (solanaPay.js fallback).
+    // Тест последний в describe: создаёт лишний заказ guest_a, не ломая
+    // проверки количества заказов выше.
+    const { status, body } = await post(
+      '/api/real-shop/orders',
+      { userId: 'guest_a', productId: 'diamonds_1000', currency: 'USDC' },
+      'guest_a',
+    );
+    assert.equal(status, 200, JSON.stringify(body).slice(0, 200));
+    assert.ok(body.payment, 'есть payment payload');
+    assert.equal('rpcUrl' in body.payment, false, 'приватный RPC утёк клиенту');
+    assert.equal(body.payment.recipientAddress, '11111111111111111111111111111111');
+    assert.ok(body.payment.memo, 'memo на месте');
+  });
 });

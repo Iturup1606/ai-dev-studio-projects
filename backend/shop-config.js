@@ -93,7 +93,8 @@ function publicRealShopConfig() {
     ],
     // rpcUrl сюда НЕ включаем: /api/real-shop/catalog — публичный роут
     // (auth/middleware.js PUBLIC_API_PATHS), а URL содержит приватный ключ Helius.
-    // RPC уходит только автору заказа в payment.rpcUrl при создании заказа.
+    // Клиенту приватный RPC не отдаём вообще: фронт отправляет транзакцию через
+    // публичный mainnet RPC (solanaPay.js), верификация — на сервере.
     note: cfg.halted
       ? 'Покупки за SOL/USDC временно приостановлены на техобслуживание.'
       : (cfg.dryRun

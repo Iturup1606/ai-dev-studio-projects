@@ -14,6 +14,7 @@ const { registerGuildRoutes } = require('../routes/guild');
 const { simulateBattle } = require('../combat-engine');
 const { createRequestReplay } = require('../request-replay');
 const { applyResourceChange } = require('../anti-cheat/resource-ledger');
+const { ECON_SCALE } = require('../economy');
 const alliance = require('../alliance');
 
 const RAID_BOSS_CYCLE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -92,14 +93,15 @@ function mkGuild(user) {
 
 // Поднимает приложение с реальным роутом; возвращает helper для POST-атаки.
 function mkApp(user, guild, spy = {}, opts = {}) {
-  const users = { [user.id]: user };
+  // opts.users — общая карта пользователей (CAS-тесты откатывают профиль в ней).
+  const users = opts.users || { [user.id]: user, ...(opts.extraUsers || {}) };
   const guilds = { [guild.id]: guild };
   // «KV» участников рейда, чьи запросы не попадали на этот инстанс (serverless):
   // in-memory users их не видит, findUser обязан подтянуть профиль отсюда.
   const kv = opts.kv || {};
   const saves = [];
   const publicState = (u) => ({ id: u.id });
-  const withConflictRetry = async (id, fn) => fn(users[id]);
+  const withConflictRetry = opts.withConflictRetry || (async (id, fn) => fn(users[id]));
   const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
   const app = express();
   app.use(express.json());
@@ -117,15 +119,15 @@ function mkApp(user, guild, spy = {}, opts = {}) {
     },
     heroPower: () => 100,
     publicState,
-    saveDataToDisk: (...ids) => { saves.push(ids); },
+    saveDataToDisk: opts.saveDataToDisk || ((...ids) => { saves.push(ids); }),
     respondPersistError: (res, e) => res.status(500).json({ error: String(e && e.message || e) }),
     withConflictRetry,
     withIdempotentResult,
-    findUser: async (uid) => {
+    findUser: opts.findUser || (async (uid) => {
       if (users[uid]) return users[uid];
       if (kv[uid]) { users[uid] = kv[uid]; return users[uid]; }
       return null;
-    },
+    }),
     // Мощь отряда члена альянса — в проде squadPowerFor из server.js.
     squadPowerFor: (u) => opts.squadPowers?.[u.id] || 0,
     applyPassiveIncome: () => {},
@@ -445,4 +447,252 @@ test('/api/guild/mine отдаёт recoverUntil для таймера на фр�
   } finally {
     server.close();
   }
+});
+
+// Универсальный POST-хелпер для не-боссовых роутов гильдии (leave/kick/create).
+async function post(app, path, body, headers = {}) {
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  } finally {
+    server.close();
+  }
+}
+
+// Релиз 1.5.2: guildBossAttackOp помечает shared-мутации blob (урон/казна/слава)
+// requestId — при CAS-retry они не применяются дважды.
+// withConflictRetry с откатом профиля при STORAGE_CONFLICT — моделирует прод:
+// guild blob (in-memory) хранит мутации первой попытки, профиль «перечитан свежим».
+function mkCasHarness(user, usersMap) {
+  const snapshot = JSON.parse(JSON.stringify(user));
+  const cas = { calls: 0 };
+  cas.saveDataToDisk = () => {
+    cas.calls += 1;
+    if (cas.calls === 1) {
+      const e = new Error('conflict');
+      e.code = 'STORAGE_CONFLICT';
+      throw e;
+    }
+  };
+  cas.withConflictRetry = async (id, fn) => {
+    let lastErr = null;
+    for (let i = 0; i < 3; i++) {
+      try { return await fn(usersMap[id]); } catch (e) {
+        if (e?.code !== 'STORAGE_CONFLICT') throw e;
+        lastErr = e;
+        usersMap[id] = JSON.parse(JSON.stringify(snapshot));
+      }
+    }
+    throw lastErr;
+  };
+  return cas;
+}
+
+test('CAS-retry: урон по боссу, казна и слава не дублируются при конфликте сохранения', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const usersMap = { u1: user };
+  const cas = mkCasHarness(user, usersMap);
+  const app = mkApp(user, guild, {}, { users: usersMap, withConflictRetry: cas.withConflictRetry, saveDataToDisk: cas.saveDataToDisk, bigDamage: true });
+  const { status, body } = await attack(app, {}, { 'x-request-id': 'req-cas-1' });
+  assert.equal(status, 200);
+  assert.equal(cas.calls, 2, 'первая попытка упала на сохранении, retry сохранил');
+  const dmg = body.damageDealt;
+  assert.ok(dmg > 0);
+  assert.equal(guild.boss.hp, 10000000 - dmg, 'урон применён ровно один раз');
+  assert.equal(guild.boss.damageLog.u1, dmg, 'damageLog без дубля');
+  const treasuryCap = 50000 + guild.buildings.treasury * 15000;
+  assert.equal(guild.treasury.gold, Math.min(treasuryCap, Math.round(dmg / 8) * ECON_SCALE), 'казна пополнена один раз');
+  const glory = Math.max(1, Math.round(dmg / 200));
+  assert.equal(guild.gloryXp, glory, 'слава альянса начислена один раз');
+  assert.equal(guild.memberStats.u1.gloryEarned, glory + 6, 'gloryEarned без дубля (удар + boss_hit)');
+  const fresh = usersMap.u1;
+  assert.equal(fresh.guildBossStats.dailyCount, 1, 'попытка списана один раз (user-side)');
+  assert.equal(fresh.allianceGlory, 6, 'личная слава за удар — один раз (GLORY_SOURCES.boss_hit)');
+  assert.ok(alliance.readGuildProcessed(guild, 'req-cas-1'), 'маркер shared-мутации стоит в blob');
+});
+
+// Релиз 1.5.2: босс убит в попытке 1, сохранение упало — retry раньше отвечал
+// 409 «босс повержен» и атакующий терял rewardAll. Теперь итог берётся из маркера.
+test('CAS-retry при убийстве босса: retry возвращает 200 и rewardAll атакующего', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  guild.boss.hp = 10; // добиваем одним ударом
+  const usersMap = { u1: user };
+  const cas = mkCasHarness(user, usersMap);
+  const app = mkApp(user, guild, {}, { users: usersMap, withConflictRetry: cas.withConflictRetry, saveDataToDisk: cas.saveDataToDisk, bigDamage: true });
+  const { status, body } = await attack(app, {}, { 'x-request-id': 'req-cas-kill' });
+  assert.equal(status, 200, 'retry после убийства — не 409');
+  assert.equal(body.defeated, true);
+  assert.ok(body.rewardAll, 'rewardAll не потерян на retry');
+  const fresh = usersMap.u1;
+  assert.equal(fresh.resources.gold, body.rewardAll.gold, 'rewardAll.gold начислен ровно один раз');
+  assert.equal(guild.boss.defeatedCount, 1, 'убийство засчитано один раз');
+  assert.equal(guild.boss.hp, 0, 'урон не применён повторно');
+  assert.equal(guild.boss.damageLog.u1, body.damageDealt, 'damageLog без дубля');
+});
+
+// Релиз 1.5.2: уровень босса растёт при убийстве — следующий цикл спавнит сильнее.
+test('убийство босса поднимает его уровень; новый цикл спавнит босса выросшего уровня', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  guild.boss.hp = 10;
+  const app = mkApp(user, guild, {}, { bigDamage: true });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(body.defeated, true);
+  assert.equal(guild.boss.level, 4, 'уровень вырос сразу при убийстве (был 3)');
+  // Награда посчитана по старому уровню (3), а не по новому.
+  assert.equal(body.rewardAll.gold, (500 + 3 * 150) * ECON_SCALE);
+  // Имитация нового цикла: у сохранённого босса другой номер цикла → refreshRaidBoss
+  // пересоздаёт его через newRaidBoss(guild.boss.level).
+  guild.boss.cycle = -1;
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/guild/mine/u1`);
+    const data = await res.json();
+    assert.equal(data.guild.boss.level, 4, 'новый рейд — босс 4 уровня');
+    assert.ok(data.guild.boss.maxHp > Math.round(80000 * Math.pow(1.35, 2)), 'HP выросло от уровня');
+  } finally {
+    server.close();
+  }
+});
+
+// Релиз 1.5.2: HP босса считается по полному списку members (был срез slice(0, 20)).
+test('HP босса масштабируется по всем членам альянса, не по первым 20', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const kv = {};
+  const squadPowers = { u1: 100 };
+  for (let i = 2; i <= 25; i++) {
+    kv[`u${i}`] = { ...mkUser(), id: `u${i}` };
+    squadPowers[`u${i}`] = 100;
+    guild.members.push(`u${i}`);
+  }
+  guild.boss = { ...mkBoss(1), maxHp: 80000, hp: 80000, scaledPower: 0, powerPending: true };
+  const app = mkApp(user, guild, {}, { kv, squadPowers });
+  const { status } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.boss.scaledPower, 2500, 'учтены все 25 членов, не первые 20');
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2500 / 1500)));
+});
+
+// Релиз 1.5.2: параллельный пересчёт HP идёт один раз — синхронный флаг
+// boss._scaling до первого await; поздний вызов ждёт тот же промис и не
+// перезаписывает boss.hp = maxHp (хил до full) после чужих ударов.
+test('параллельные /api/guild/mine пересчитывают HP босса один раз', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const other = { ...mkUser(), id: 'u2' };
+  guild.members.push('u2');
+  guild.boss = { ...mkBoss(1), maxHp: 80000, hp: 80000, scaledPower: 0, powerPending: true };
+  let findUserCalls = 0;
+  const findUser = async (uid) => {
+    findUserCalls += 1;
+    await new Promise((r) => setTimeout(r, 20)); // медленный KV — окно для гонки
+    return uid === 'u2' ? other : user;
+  };
+  const app = mkApp(user, guild, {}, { findUser, squadPowers: { u1: 1200, u2: 1200 } });
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  try {
+    const port = server.address().port;
+    const [r1, r2] = await Promise.all([
+      fetch(`http://127.0.0.1:${port}/api/guild/mine/u1`),
+      fetch(`http://127.0.0.1:${port}/api/guild/mine/u1`),
+    ]);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(findUserCalls, 2, 'пересчёт один: каждый член прочитан по разу');
+    assert.equal(guild.boss.powerPending, false);
+    assert.equal(guild.boss.scaledPower, 2400);
+  } finally {
+    server.close();
+  }
+});
+
+// Релиз 1.5.2: золото за удар в казну капается вместимостью (как donateTreasury).
+test('золото за удар не переполняет казну сверх капа вместимости', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const cap = 50000 + (guild.buildings.treasury || 1) * 15000;
+  guild.treasury.gold = cap - 10;
+  const app = mkApp(user, guild, {}, { bigDamage: true });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.ok(body.reward.treasuryGold > 10, 'награда больше остатка вместимости');
+  assert.equal(guild.treasury.gold, cap, 'казна капнута вместимостью');
+});
+
+// Релиз 1.5.2: урон по боссу — по стороне боя (targetSide 'B'), не по имени цели.
+test('герой-тёзка босса не завышает урон: считается только сторона B', async () => {
+  const user = mkUser();
+  user.heroes[0].name = 'Вархан, Кровавый Колосс';
+  user.battleTeam = ['h1']; // один герой — босс гарантированно бьёт его
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild);
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  const bossHitsOnHero = body.result.log.filter((e) => e.targetSide === 'A' && e.target === 'Вархан, Кровавый Колосс');
+  assert.ok(bossHitsOnHero.length > 0, 'босс бил героя-тёзку — старый фильтр по имени завысил бы урон');
+  const sideBDmg = body.result.log
+    .filter((e) => e.targetSide === 'B')
+    .reduce((s, e) => s + e.damage, 0);
+  const expected = Math.min(sideBDmg, Math.ceil(guild.boss.maxHp * 0.2));
+  assert.equal(body.damageDealt, expected, 'урон — только удары по боссу (сторона B)');
+});
+
+// Релиз 1.5.2: leave/kick снимают игрока с гарнизона фортов.
+test('leave снимает игрока с защиты фортов', async () => {
+  const user = mkUser();
+  const other = { ...mkUser(), id: 'u2', guildId: 'g1' };
+  const guild = mkGuild(user);
+  guild.members.push('u2');
+  guild.memberStats.u2 = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+  alliance.loadAllianceWorld(null);
+  const fort = alliance.getAllianceWorld().forts[0];
+  fort.defense = [{ userId: 'u1', maxHp: 100, hp: 100, availableAt: 0 }];
+  const app = mkApp(user, guild, {}, { extraUsers: { u2: other } });
+  const { status } = await post(app, '/api/guild/leave', { userId: 'u1' });
+  assert.equal(status, 200);
+  assert.equal(fort.defense.length, 0, 'вышедший убран из гарнизона');
+});
+
+test('kick снимает исключённого с защиты фортов', async () => {
+  const user = mkUser();
+  const other = { ...mkUser(), id: 'u2', guildId: 'g1' };
+  const guild = mkGuild(user);
+  guild.members.push('u2');
+  guild.memberStats.u2 = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+  guild.memberRoles.u2 = 'recruit';
+  alliance.loadAllianceWorld(null);
+  const fort = alliance.getAllianceWorld().forts[0];
+  fort.defense = [{ userId: 'u2', maxHp: 100, hp: 100, availableAt: 0 }];
+  const app = mkApp(user, guild, {}, { extraUsers: { u2: other } });
+  const { status } = await post(app, '/api/guild/kick', { userId: 'u1', targetUserId: 'u2' });
+  assert.equal(status, 200);
+  assert.equal(fort.defense.length, 0, 'исключённый убран из гарнизона');
+});
+
+// Релиз 1.5.2: фильтр <> в названии гильдии (по образцу lord-name).
+test('создание гильдии с <> в названии → 400 GUILD_NAME_INVALID', async () => {
+  const user = { ...mkUser(), guildId: null, lordLevel: 15 }; // 15+ — создание бесплатно
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild);
+  const { status, body } = await post(app, '/api/guild/create', { userId: 'u1', name: '<b>Злой</b>' });
+  assert.equal(status, 400);
+  assert.equal(body.code, 'GUILD_NAME_INVALID');
+});
+
+test('создание гильдии с обычным названием по-прежнему работает', async () => {
+  const user = { ...mkUser(), guildId: null, lordLevel: 15 };
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild);
+  const { status, body } = await post(app, '/api/guild/create', { userId: 'u1', name: 'Кровавый Легион' });
+  assert.equal(status, 200);
+  assert.equal(body.guild.name, 'Кровавый Легион');
 });

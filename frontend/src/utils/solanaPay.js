@@ -7,6 +7,12 @@ import { api } from './api';
 
 const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 
+// Публичный mainnet RPC для сборки/отправки транзакции из браузера. Сервер
+// больше НЕ отдаёт приватный REAL_SHOP_RPC_URL (ключ Helius) в payload заказа;
+// серверная верификация и симуляция платежа по-прежнему ходят через приватный
+// RPC на бэкенде — клиенту достаточно публичного endpoint.
+const PUBLIC_MAINNET_RPC = 'https://api.mainnet-beta.solana.com';
+
 // Browser-safe base64 for a byte array — no Node Buffer / no CDN polyfill.
 function bytesToBase64(bytes) {
   let binary = '';
@@ -60,15 +66,14 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
   if (!recipientAddress || !amountRaw || !memo) {
     throw new Error('Неполные данные оплаты');
   }
-  // RPC must come from the backend config — no public RPC fallback on the client.
-  if (!rpcUrl) {
-    throw new Error('RPC не настроен на сервере — оплата временно недоступна');
-  }
+  // rpcUrl из payload заказа — опциональный (legacy): без него используем
+  // публичный mainnet RPC. Приватный RPC сервера клиенту не нужен.
+  const effectiveRpcUrl = rpcUrl || PUBLIC_MAINNET_RPC;
 
   const { provider, fromAddress } = await ensureProvider(providerId);
   const { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } = await import('@solana/web3.js');
 
-  const connection = new Connection(rpcUrl, 'confirmed');
+  const connection = new Connection(effectiveRpcUrl, 'confirmed');
   const fromPubkey = new PublicKey(fromAddress);
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
 

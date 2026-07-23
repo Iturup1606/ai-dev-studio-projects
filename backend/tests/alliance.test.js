@@ -682,3 +682,249 @@ describe('guild kick', () => {
     }
   });
 });
+
+
+// ── Релиз 1.5.2: правки аудита гильдий/альянсов ──
+
+describe('war/raid — конец войны и дневной лимит (1.5.2)', () => {
+  const express = require('express');
+  const { registerAllianceRoutes } = require('../routes/alliance');
+  const { createRequestReplay } = require('../request-replay');
+
+  async function makeWarServer({ warEndsAt = Date.now() + 3600e3 } = {}) {
+    const attacker = mockUser('att');
+    attacker.guildId = 'g1';
+    const defender = mockUser('def');
+    defender.guildId = 'g2';
+    const g1 = alliance.ensureAllianceGuild({ ...mockGuild('att'), id: 'g1' });
+    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('def'), id: 'g2', ownerId: 'def', members: ['def'] });
+    const war = { id: 'w1', attackerId: 'g1', defenderId: 'g2', startedAt: Date.now() - 1000, endsAt: warEndsAt, points: { g1: 0, g2: 0 }, battles: [] };
+    g1.activeWar = war;
+    g2.activeWar = war;
+    const users = { att: attacker, def: defender };
+    const publicState = (u) => ({ id: u.id });
+    const withConflictRetry = async (id, fn) => fn(users[id]);
+    const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.securityContext = { requestId: req.headers['x-request-id'] || null };
+      next();
+    });
+    registerAllianceRoutes(app, {
+      users,
+      guilds: { g1, g2 },
+      heroPower: () => 0,
+      publicState,
+      saveDataToDisk: () => {},
+      withIdempotentResult,
+      respondPersistError: (res, e) => res.status(500).json({ error: String(e && e.message || e) }),
+      BUILDINGS: alliance.BUILDINGS,
+      TECH_TREE: alliance.TECH_TREE,
+      requireServerBattleTeam: () => ({ ok: true, heroUids: ['h1'] }),
+      buildPlayerBattleTeam: (u) => ({ ok: true, team: [{ name: u.id, stats: {}, maxHp: 100 }], heroUids: ['h1'] }),
+      simulateBattle: () => ({ winner: 'A', powerA: 6000, powerB: 100, log: [] }),
+      applyBattleDmg: () => {},
+    });
+    const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    return { server, attacker, g1, g2 };
+  }
+
+  async function raid(server, requestId) {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/war/raid`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(requestId ? { 'x-request-id': requestId } : {}) },
+      body: JSON.stringify({ userId: 'att', targetUserId: 'def' }),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('рейд после endsAt → 400 WAR_ENDED, слава не начисляется', async () => {
+    const { server, attacker, g1 } = await makeWarServer({ warEndsAt: Date.now() - 1000 });
+    try {
+      const gloryBefore = attacker.allianceGlory;
+      const { status, body } = await raid(server);
+      assert.equal(status, 400);
+      assert.equal(body.code, 'WAR_ENDED');
+      assert.equal(attacker.allianceGlory, gloryBefore, 'слава не фармится после конца войны');
+      assert.equal(g1.activeWar.points.g1, 0, 'очки войны не начислены');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('дневной лимит: 10 рейдов ок, 11-й → 429 WAR_RAID_DAILY_LIMIT', async () => {
+    const { server, attacker } = await makeWarServer();
+    try {
+      for (let i = 0; i < 10; i++) {
+        const { status } = await raid(server, `raid-${i}`);
+        assert.equal(status, 200, `рейд ${i + 1}`);
+      }
+      assert.equal(attacker.warRaidStats.count, 10, 'счётчик по дню в профиле');
+      const { status, body } = await raid(server, 'raid-11');
+      assert.equal(status, 429);
+      assert.equal(body.code, 'WAR_RAID_DAILY_LIMIT');
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('alliance settings — whitelist joinMode и фильтр emblem (1.5.2)', () => {
+  const express = require('express');
+  const { registerAllianceRoutes } = require('../routes/alliance');
+
+  async function makeSettingsServer() {
+    const owner = mockUser('owner');
+    owner.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild(mockGuild('owner'));
+    const app = express();
+    app.use(express.json());
+    registerAllianceRoutes(app, {
+      users: { owner },
+      guilds: { g1: guild },
+      heroPower: () => 0,
+      publicState: (u) => ({ id: u.id }),
+      saveDataToDisk: () => {},
+    });
+    const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    return { server, guild };
+  }
+
+  async function postSettings(server, body) {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: 'owner', ...body }),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('неизвестный joinMode → 400, режим не меняется', async () => {
+    const { server, guild } = await makeSettingsServer();
+    try {
+      const { status } = await postSettings(server, { joinMode: 'openpls' });
+      assert.equal(status, 400);
+      assert.equal(guild.joinMode, 'open', 'режим остался прежним');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('joinMode из whitelist применяется', async () => {
+    const { server, guild } = await makeSettingsServer();
+    try {
+      const { status, body } = await postSettings(server, { joinMode: 'application' });
+      assert.equal(status, 200);
+      assert.equal(guild.joinMode, 'application');
+      assert.equal(body.alliance.joinMode, 'application');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('emblem фильтруется по SHIELD_SHAPES/EMBLEM_SYMBOLS/EMBLEM_COLORS', async () => {
+    const { server, guild } = await makeSettingsServer();
+    try {
+      const before = { ...guild.emblem };
+      const { status } = await postSettings(server, { emblem: { shield: 'dragon', symbol: '💣', color: '#fff' } });
+      assert.equal(status, 200);
+      assert.deepEqual(guild.emblem, before, 'мусорные значения не применились');
+      const ok = await postSettings(server, { emblem: { shield: 'round', symbol: '🐺', color: '#1a3a6b' } });
+      assert.equal(ok.status, 200);
+      assert.deepEqual(guild.emblem, { shield: 'round', symbol: '🐺', color: '#1a3a6b' }, 'валидные значения применились');
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('alliance tech/upgrade — withConflictRetry обёртка (1.5.2)', () => {
+  const express = require('express');
+  const { registerAllianceRoutes } = require('../routes/alliance');
+  const { createRequestReplay } = require('../request-replay');
+
+  async function makeTechServer() {
+    const owner = mockUser('owner');
+    owner.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild(mockGuild('owner'));
+    guild.gloryXp = 10000;
+    const users = { owner };
+    const publicState = (u) => ({ id: u.id });
+    const withConflictRetry = async (id, fn) => fn(users[id]);
+    const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.securityContext = { requestId: req.headers['x-request-id'] || null };
+      next();
+    });
+    registerAllianceRoutes(app, {
+      users,
+      guilds: { g1: guild },
+      heroPower: () => 0,
+      publicState,
+      saveDataToDisk: () => {},
+      withIdempotentResult,
+      respondPersistError: (res, e) => res.status(500).json({ error: String(e && e.message || e) }),
+      BUILDINGS: alliance.BUILDINGS,
+      TECH_TREE: alliance.TECH_TREE,
+    });
+    const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    return { server, guild, owner };
+  }
+
+  async function postTech(server, requestId) {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/tech/upgrade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(requestId ? { 'x-request-id': requestId } : {}) },
+      body: JSON.stringify({ userId: 'owner', techId: 'war_drill' }),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('апгрейд применяется, повтор requestId — replay без двойного списания', async () => {
+    const { server, guild, owner } = await makeTechServer();
+    try {
+      const first = await postTech(server, 'tech-1');
+      assert.equal(first.status, 200);
+      assert.equal(guild.tech.war_drill, 1);
+      const gloryAfter = guild.gloryXp;
+      assert.ok(gloryAfter < 10000, 'слава списана');
+      assert.ok(alliance.readGuildProcessed(guild, 'tech-1'), 'маркер в blob');
+      assert.ok(owner.processedRequests?.['tech-1'], 'ответ закэширован');
+      const second = await postTech(server, 'tech-1');
+      assert.equal(second.status, 200);
+      assert.equal(guild.tech.war_drill, 1, 'уровень не вырос повторно');
+      assert.equal(guild.gloryXp, gloryAfter, 'слава не списана дважды');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('новый requestId — следующий уровень tech', async () => {
+    const { server, guild } = await makeTechServer();
+    try {
+      await postTech(server, 'tech-a');
+      const second = await postTech(server, 'tech-b');
+      assert.equal(second.status, 200);
+      assert.equal(guild.tech.war_drill, 2);
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('alliance chat — cleanChatText (1.5.2)', () => {
+  it('санитизирует текст как world-chat', () => {
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const users = { u1: mockUser() };
+    const r = alliance.addChatMessage(guild, 'u1', '  привет\n\tмир  ', users);
+    assert.equal(r.ok, true);
+    assert.equal(r.message.text, 'привет мир', 'контрольные символы и пробелы схлопнуты');
+    const dirty = alliance.addChatMessage(guild, 'u1', 'fuck this', users);
+    assert.equal(dirty.message.text, '**** this', 'цензура применена');
+    assert.equal(alliance.addChatMessage(guild, 'u1', '   ', users).ok, false, 'пустое после чистки — отклонено');
+    assert.ok(alliance.addChatMessage(guild, 'u1', 'a'.repeat(500), users).message.text.length <= 280, 'лимит длины');
+  });
+});

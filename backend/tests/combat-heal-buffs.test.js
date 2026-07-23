@@ -43,8 +43,8 @@ function appliedOfType(result, skillName, type) {
 
 describe('heal-навыки применяют behavior-баффы (аудит 1.4.9)', () => {
   it("Matriarch's Claim: нет mark на себе/союзниках, есть self ATK-бафф", () => {
-    const skill = healUlt("Matriarch's Claim", { mark: true, lifesteal: true }, {
-      desc: 'Self ATK and lifesteal buff that scales with number of Blood Marks.',
+    const skill = healUlt("Matriarch's Claim", { mark: true }, {
+      desc: 'Self heal and ATK buff that scales with number of Blood Marks.',
       healPct: 30,
     });
     const result = simulateBattle(
@@ -197,9 +197,14 @@ describe('регресс: ударные навыки работают как р
       'hybrid should deal damage');
     assert.ok(result.log.some((e) => e.skillName === 'Vampiric Rally' && e.kind === 'heal'),
       'hybrid should heal');
-    // Heal-ветка не должна добавлять второй buff-лог для навыка с уроном:
-    // guard-лог для hybrid с healPct>0 исторически подавлен — записей нет.
-    assert.equal(buffEntries(result, 'Vampiric Rally').length, 0,
-      'no extra buff log entries from the heal path for damage skills');
+    // Guard-бафф (buffAtk) логируется и для hybrid с healPct>0 (1.5.2) —
+    // ровно одна buff-запись на каст: heal-ветка для damage-навыков buff-лог
+    // не пишет, двойного лога нет.
+    const healCasts = result.log.filter((e) => e.skillName === 'Vampiric Rally' && e.kind === 'heal');
+    const buffs = buffEntries(result, 'Vampiric Rally');
+    assert.ok(buffs.length > 0, 'guard-бафф hybrid с хилом должен логироваться');
+    assert.equal(buffs.length, healCasts.length, 'одна buff-запись на каст, без задвоения');
+    assert.ok(appliedOfType(result, 'Vampiric Rally', 'buff').some((s) => s.targetSide === 'A'),
+      'buffAtk должен лечь на союзника');
   });
 });

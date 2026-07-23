@@ -197,7 +197,7 @@ npm run simulate:all
 | `REAL_SHOP_USDC_ENABLED=1` / `REAL_SHOP_SOL_ENABLED=1` | Валюты |
 | `REAL_SHOP_DRY_RUN=1` | **Тестовый режим без реальных списаний** |
 
-**Важно:** в production `REAL_SHOP_DRY_RUN` принудительно игнорируется кодом (`shop-config.js`), если казна настроена на mainnet — реальные оплаты будут проверяться on-chain. Не выключайте dry-run без явного подтверждения владельца.
+**Важно:** в production `REAL_SHOP_DRY_RUN` принудительно игнорируется кодом (`shop-config.js`), если казна настроена на mainnet — реальные оплаты будут проверяться on-chain. Не выключайте dry-run без явного подтверждения владельца. Дополнительно confirm-гейт (`shop-routes.js`) всегда отклоняет dry-run на сети mainnet-beta (код `DRY_RUN_ON_MAINNET`) — бесплатная выдача на денежном сервере невозможна by design.
 
 ### BLOOD SPL-токен (отключён до задания Mainnet env)
 | Переменная | Назначение |
@@ -267,7 +267,7 @@ npm run simulate:all
   - `POST /api/real-shop/reconcile` — тяжёлый путь фоном (≤3 заказа, один `getSignaturesForAddress`, ≤40 parsed tx, дедлайн 12с).
   - Backoff в KV: 1м → 5м → 30м → `recoveryStatus=needs_review`.
 - **Каталог** (`backend/shop-catalog.js`) версионируется (`CATALOG_VERSION`), старые заказы выдаются по `rewardSnapshot`.
-- Проверка: `npm run check:real-shop` (должен вернуть `dryRun: true`, treasury `4Xqq...Kg2A`).
+- Проверка: `npm run check:real-shop` — сверяет конфиг (treasury `4Xqq...Kg2A`, mainnet-beta), что `payment.rpcUrl` не утекает клиенту, и что dry-run confirm на mainnet отклоняется (код `DRY_RUN_ON_MAINNET`). Полный dry-run прогон структурно невозможен: `createOrder` требует mainnet-beta, а гейт confirm запрещает dry-run на mainnet-beta.
 
 ---
 

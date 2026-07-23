@@ -33,7 +33,7 @@ import {
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
   EXPERTISE_MAX_PER_STAT, EXPERTISE_FLAT_PER_POINT, EXPERTISE_STAT_ORDER, expertiseCostFor,
-  expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
+  expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost, expertiseTrainingDiscount,
 } from '../utils/expertiseConfig';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import WalletConnectChip from '../components/WalletConnectChip';
@@ -602,13 +602,15 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
   );
 }
 
-export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
+export function ExpertiseSection({ hero, resources, onAllocate, onReset, research }) {
   const { t } = useI18n();
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(null);
   const expertise = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
   const spent = Object.values(expertise).reduce((s, v) => s + v, 0);
   const resetCost = expertiseResetCrystalCost(spent);
+  // Превью цены учитывает research-скидку training, как сервер (scaleExpertiseCost).
+  const trainingDiscount = expertiseTrainingDiscount(research);
 
   async function handleAllocate(stat) {
     setBusy(stat);
@@ -640,7 +642,7 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
           const meta = expertiseStatMeta(key);
           const points = expertise[key] || 0;
           const maxed = points >= EXPERTISE_MAX_PER_STAT;
-          const cost = maxed ? null : expertiseCostFor(key, points);
+          const cost = maxed ? null : expertiseCostFor(key, points, trainingDiscount);
           const missing = cost ? findMissingSpendableResource(resources, cost) : null;
           const canAfford = cost && !missing;
           return (
@@ -746,7 +748,7 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
 export default function HeroesTab({
   heroes: heroesProp, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
-  battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers,
+  battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
 }) {
   const { t } = useI18n();
   const heroes = heroesProp || [];
@@ -943,6 +945,7 @@ export default function HeroesTab({
             resources={resources}
             onAllocate={onAllocateExpertise}
             onReset={onResetExpertise}
+            research={research}
           />
         </div>
       </div>

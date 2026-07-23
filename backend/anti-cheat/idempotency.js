@@ -63,4 +63,5 @@ module.exports = {
   assertNotClaimed,
   recordClaim,
   wasClaimed,
+  CLAIM_TTL_MS,
 };

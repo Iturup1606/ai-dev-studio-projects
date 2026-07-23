@@ -696,11 +696,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
       <section className="admin-economy__panel admin-danger">
         <div className="admin-mail__heading">
-          <div><h2>☠️ ПОЛНЫЙ ВАЙП (все игроки)</h2><p>Это <strong>НЕ</strong> обычный сезонный ролловер. Стирает прогресс <strong>ВСЕХ</strong> игроков до старта сезона: герои откатываются на 1 уровень, экипировка, материалы и рюкзак удаляются, здания и ресурсы сбрасываются к стартовым. Сохраняются только звёзды героев, покупки и косметика. У каждого игрока создаётся архив для ручного восстановления. <strong>Необратимо.</strong> Для подтверждения введите <code>RESET SEASON</code> и подтвердите диалог.</p></div>
+          <div><h2>☠️ ПОЛНЫЙ ВАЙП (все игроки)</h2><p>Это <strong>НЕ</strong> обычный сезонный ролловер. Стирает прогресс <strong>ВСЕХ</strong> игроков до старта сезона: герои откатываются на 1 уровень, экипировка, материалы и рюкзак удаляются, здания и ресурсы сбрасываются к стартовым. Сохраняются только звёзды героев, покупки и косметика. У каждого игрока создаётся архив для ручного восстановления. <strong>Необратимо.</strong> Для подтверждения введите <code>RESET SEASON FULL WIPE</code> и подтвердите диалог.</p></div>
         </div>
         <div className="admin-mod__lookup">
-          <label>Подтверждение<input value={seasonConfirm} onChange={(e) => setSeasonConfirm(e.target.value)} placeholder="RESET SEASON" /></label>
-          <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON'} onClick={resetSeason}>☠️ ПОЛНЫЙ ВАЙП (все игроки)</button>
+          <label>Подтверждение<input value={seasonConfirm} onChange={(e) => setSeasonConfirm(e.target.value)} placeholder="RESET SEASON FULL WIPE" /></label>
+          <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON FULL WIPE'} onClick={resetSeason}>☠️ ПОЛНЫЙ ВАЙП (все игроки)</button>
         </div>
         {seasonResult && <div className="admin-mail__success"><strong>Вайп выполнен</strong><span>Игроков затронуто: {seasonResult.reset}</span></div>}
       </section>

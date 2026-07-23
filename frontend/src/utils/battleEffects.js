@@ -418,6 +418,16 @@ const SKILL_OVERRIDES = {
   'Землетрясение': { groundFx: 'earth', status: 'stun', duration: 2 },
   // Synced from backend/battle-effects.js
   'Кровавый Удар': { groundFx: 'physical', status: null, duration: 0 },
+  // Переделанные ex-"summon" навыки (1.4.9): бафф → союзники, curse/mark → цель-враг
+  'Crown of the Fallen': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Legion of the Crypt': { groundFx: 'buff', status: 'buff', duration: 3 },
+  'Crypt Aura': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Totem of Hunger': { groundFx: 'buff', status: 'buff', duration: 2 },
+  'Bone Chant': { groundFx: 'curse', status: 'curse', duration: 2 },
+  'Spirit Link': { groundFx: 'curse', status: 'curse', duration: 2 },
+  'Bone Servant': { groundFx: 'physical', status: 'mark', duration: 2 },
+  // Self-бафф (ATK + lifesteal): "Blood Marks" в desc не должно инферить mark на себя
+  "Matriarch's Claim": { groundFx: 'buff', status: 'buff', duration: 2 },
   'Ember Blessing': { groundFx: 'fire', status: 'burn', duration: 2 },
   'Ember Mending': { groundFx: 'heal', status: 'regen', duration: 2 },
   'Candle Blessing': { groundFx: 'heal', status: 'regen', duration: 2 },

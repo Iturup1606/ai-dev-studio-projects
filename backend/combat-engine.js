@@ -1382,7 +1382,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (skillHasHeal(action.skill)) applySupportHeal(action.skill, 0.14);
       const behavior = resolveSkillBehavior(action.skill);
       const guard = applyGuardBuffsIfNeeded(action.skill);
-      if (guard?.applied?.length && !skillHasHeal(action.skill)) {
+      // Логируем guard-баффы и для hybrid с healPct>0: heal-ветка (applySupportHeal)
+      // для damage-навыков buff-лог не пишет, так что двойной записи не будет.
+      if (guard?.applied?.length) {
         logBuffAction(action.skill, guard.applied);
       }
       const actionMult = skillDamageMultiplier(action.skill, 1.25) * skillLevelScale(action.skill, 0.03);

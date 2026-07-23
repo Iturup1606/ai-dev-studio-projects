@@ -82,6 +82,21 @@ function dustPerCard(template) {
   return 15;
 }
 
+/**
+ * Пыль за дубликат героя, потерянный из-за полного рюкзака. В отличие от
+ * dustPerCard (ручное разрушение: эпик+ с maxStars>5 даёт 0), потерянный
+ * дубликат компенсируем всегда по tier-таблице — иначе эпик/лега при
+ * переполнении исчезал бы с нулевой компенсацией.
+ */
+function duplicateOverflowDust(template) {
+  const dust = dustPerCard(template);
+  if (dust > 0) return dust;
+  if (!template) return 15;
+  if (template.tier >= 6) return 40;
+  if (template.tier >= 5) return 30;
+  return 25;
+}
+
 function ensureEconomyExtras(user) {
   migrateMaterialKeys(user);
   if (!user.referralMilestonesClaimed) user.referralMilestonesClaimed = [];
@@ -347,6 +362,7 @@ module.exports = {
   REFERRAL_MILESTONES,
   migrateMaterialKeys,
   dustPerCard,
+  duplicateOverflowDust,
   ensureEconomyExtras,
   applyPriceDiscount,
   NEVER_DISCOUNTED_PACKS,

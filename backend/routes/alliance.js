@@ -24,11 +24,15 @@ function registerAllianceRoutes(app, deps) {
   } = deps;
 
   const alliance = require('../alliance');
+  const { SHIELD_SHAPES, EMBLEM_SYMBOLS, EMBLEM_COLORS } = require('../alliance-config');
   // Берём функции напрямую из подмодулей: корневой anti-cheat/index.js
   // экспортирует только registerAntiCheat/adminAuth, а bound-объект `ac`
   // существует лишь в server.js — через него этот роут падал с TypeError.
   const { assertNotClaimed, recordClaim } = require('../anti-cheat/idempotency');
   const { applyResourceChange } = require('../anti-cheat/resource-ledger');
+
+  // Дневной лимит рейдов войны на игрока — без него слава фармилась без потолка.
+  const WAR_RAID_DAILY_MAX = 10;
 
   function guildOf(user) {
     if (!user?.guildId || !guilds[user.guildId]) return null;
@@ -111,24 +115,41 @@ function registerAllianceRoutes(app, deps) {
     res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
   });
 
-  app.post('/api/alliance/tech/upgrade', (req, res) => {
-    const { userId, techId } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Недостаточно прав' });
-    const tech = TECH_TREE.find((t) => t.id === techId);
-    if (!tech) return res.status(400).json({ error: 'unknown tech' });
-    const academy = guild.buildings?.academy || 1;
-    if (academy < tech.requiresAcademy) return res.status(400).json({ error: 'Нужна более высокая Академия' });
-    const cur = guild.tech[techId] || 0;
-    if (cur >= tech.maxLevel) return res.status(400).json({ error: 'max level' });
-    const cost = alliance.techUpgradeCost(techId, cur + 1);
-    if ((guild.gloryXp || 0) < cost) return res.status(400).json({ error: 'Недостаточно славы альянса' });
-    guild.gloryXp -= cost;
-    guild.tech[techId] = cur + 1;
-    saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
+  app.post('/api/alliance/tech/upgrade', async (req, res) => {
+    try {
+      // withConflictRetry-обёртка: tech мутирует общий guild blob, при CAS-retry
+      // без маркера слава списывалась бы с blob дважды (как donate/war).
+      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { userId, techId } = req.body;
+        const guild = guildOf(user);
+        if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
+        if (!alliance.canManageAlliance(guild, userId)) return { status: 403, body: { error: 'Недостаточно прав' } };
+        const tech = TECH_TREE.find((t) => t.id === techId);
+        if (!tech) return { status: 400, body: { error: 'unknown tech' } };
+        const academy = guild.buildings?.academy || 1;
+        if (academy < tech.requiresAcademy) return { status: 400, body: { error: 'Нужна более высокая Академия' } };
+        // CAS-retry: списание славы и уровень tech уже применены первой
+        // попыткой — проверки max level/славы и мутацию пропускаем, иначе
+        // retry спотыкался бы о собственный результат первой попытки.
+        const requestId = req.securityContext?.requestId;
+        if (!alliance.readGuildProcessed(guild, requestId)) {
+          const cur = guild.tech[techId] || 0;
+          if (cur >= tech.maxLevel) return { status: 400, body: { error: 'max level' } };
+          const cost = alliance.techUpgradeCost(techId, cur + 1);
+          if ((guild.gloryXp || 0) < cost) return { status: 400, body: { error: 'Недостаточно славы альянса' } };
+          guild.gloryXp -= cost;
+          guild.tech[techId] = cur + 1;
+          alliance.markGuildProcessed(guild, requestId);
+        }
+        const response = { status: 200, body: { alliance: alliance.publicAlliance(guild, users, heroPower) } };
+        markResult(response);
+        await saveDataToDisk();
+        return response;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   // ── Settings & roles ──
@@ -138,7 +159,13 @@ function registerAllianceRoutes(app, deps) {
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
     if (!alliance.isMagister(guild, userId)) return res.status(403).json({ error: 'Только Магистр' });
-    if (joinMode) guild.joinMode = joinMode;
+    if (joinMode) {
+      // Whitelist: всё, что не 'application', раньше молча работало как open.
+      if (!Object.values(alliance.JOIN_MODES).includes(joinMode)) {
+        return res.status(400).json({ error: 'unknown join mode' });
+      }
+      guild.joinMode = joinMode;
+    }
     if (minLordLevel != null) guild.minLordLevel = Math.max(1, Math.min(50, Math.floor(minLordLevel)));
     if (tag) {
       const t = alliance.validateTag(tag);
@@ -147,7 +174,14 @@ function registerAllianceRoutes(app, deps) {
       if (taken) return res.status(400).json({ error: 'Тег занят' });
       guild.tag = t;
     }
-    if (emblem) guild.emblem = { ...guild.emblem, ...emblem };
+    if (emblem) {
+      // Фильтр по допустимым значениям конфига — в emblem попадал любой мусор.
+      const next = { ...guild.emblem };
+      if (SHIELD_SHAPES.includes(emblem.shield)) next.shield = emblem.shield;
+      if (EMBLEM_SYMBOLS.includes(emblem.symbol)) next.symbol = emblem.symbol;
+      if (EMBLEM_COLORS.includes(emblem.color)) next.color = emblem.color;
+      guild.emblem = next;
+    }
     saveDataToDisk();
     res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
   });
@@ -444,6 +478,19 @@ function registerAllianceRoutes(app, deps) {
     if (!target?.guildId) return { status: 400, body: { error: 'Цель не в альянсе' } };
     const enemyGuild = guilds[target.guildId];
     const war = guild.activeWar;
+    // Война кончилась — рейды закрыты: очки addWarPoints уже не писал, а слава
+    // за бой продолжала начисляться бесплатно и без потолка.
+    if (Date.now() > war.endsAt) {
+      return { status: 400, body: { error: 'Война завершена', code: 'WAR_ENDED' } };
+    }
+    // Per-user дневной лимит рейдов (счётчик по дню в профиле) — потолок фарма славы.
+    const today = new Date().toISOString().slice(0, 10);
+    if (!user.warRaidStats || user.warRaidStats.dailyDate !== today) {
+      user.warRaidStats = { dailyDate: today, count: 0 };
+    }
+    if (user.warRaidStats.count >= WAR_RAID_DAILY_MAX) {
+      return { status: 429, body: { error: 'Дневной лимит рейдов исчерпан', code: 'WAR_RAID_DAILY_LIMIT' } };
+    }
     const isEnemy = war.attackerId === guild.id
       ? target.guildId === war.defenderId
       : target.guildId === war.attackerId;
@@ -476,6 +523,7 @@ function registerAllianceRoutes(app, deps) {
     }
     alliance.awardAllianceGlory(user, won ? 'pvp_win' : 'pve_win', guilds, guild.id, { sharedApplied });
     applyBattleDmg(user, built.heroUids, 0.5, { won });
+    user.warRaidStats.count += 1;
 
     const response = {
       status: 200,

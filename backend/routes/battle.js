@@ -16,6 +16,8 @@ function registerBattleRoutes(app, deps) {
     ac,
     publicState,
     saveDataToDisk,
+    respondPersistError,
+    withIdempotentResult,
     applyPassiveIncome,
     pickPvpOpponent,
     listPvpOpponents,
@@ -124,24 +126,39 @@ function registerBattleRoutes(app, deps) {
 
   // Докупка боёв (1.4.9): +10 попыток за 200 кристаллов, в любом режиме.
   // Запас может уйти выше капа; PvP-остаток сгорает в полночь (дневной пул).
-  app.post('/api/battle/buy-energy', guardAsync(async (req, res) => {
-    const { userId, mode } = req.body;
-    const user = req.gameUser || users[userId];
-    if (!user) return res.status(404).json({ error: 'not found' });
-    const pool = ENERGY_POOLS[mode];
-    if (!pool) return res.status(400).json({ error: 'Неизвестный режим', code: 'ENERGY_MODE_INVALID' });
+  // 1.5.2: обёрнут в withIdempotentResult — раньше повтор requestId давал
+  // chargeResources idempotentReplay (без списания), но pool.grant всё равно
+  // выполнялся: бесконечные бесплатные бои.
+  app.post('/api/battle/buy-energy', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { mode } = req.body;
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const pool = ENERGY_POOLS[mode];
+        if (!pool) return { status: 400, body: { error: 'Неизвестный режим', code: 'ENERGY_MODE_INVALID' } };
 
-    const charge = ac.chargeResources(user, { crystals: BUY_BATTLES_COST }, {
-      actionType: 'buy_battles',
-      requestId: req.securityContext?.requestId,
-      meta: { mode },
-    });
-    if (!charge.ok) return res.status(400).json({ error: charge.error, code: 'NOT_ENOUGH_CRYSTALS' });
+        const charge = ac.chargeResources(user, { crystals: BUY_BATTLES_COST }, {
+          actionType: 'buy_battles',
+          requestId: req.securityContext?.requestId,
+          meta: { mode },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'NOT_ENOUGH_CRYSTALS' } };
+        // Повтор requestId: списание задедуплено — выдачу боёв НЕ повторяем.
+        if (charge.idempotentReplay) {
+          return { status: 200, body: { mode, granted: 0, cost: BUY_BATTLES_COST, energy: pool.publicState(user), user: publicState(user) } };
+        }
 
-    pool.grant(user, BUY_BATTLES_COUNT);
-    saveDataToDisk();
-    res.json({ mode, granted: BUY_BATTLES_COUNT, cost: BUY_BATTLES_COST, energy: pool.publicState(user), user: publicState(user) });
-  }));
+        pool.grant(user, BUY_BATTLES_COUNT);
+        const result = { status: 200, body: { mode, granted: BUY_BATTLES_COUNT, cost: BUY_BATTLES_COST, energy: pool.publicState(user), user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
 
   app.get('/api/battle/combat-report/:userId', (req, res) => {
     const user = users[req.params.userId];
@@ -488,14 +505,16 @@ function registerBattleRoutes(app, deps) {
     const teamCheck = requireServerBattleTeam(user);
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
 
+    // Энергию арены проверяем ДО consume сессии (как в PvE и башне): при
+    // пустом дневном пуле сессия не должна сгорать впустую.
+    if (pvpEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Закончились бои арены', code: 'PVP_ENERGY_EMPTY', msUntilNext: pvpEnergy.msUntilNext(user) });
+    }
+
     const sessionResult = await ac.consumePvpSession(user, pvpSessionId);
     if (!sessionResult.ok) return res.status(400).json(sessionResult);
 
     applyPassiveIncome(user);
-
-    if (pvpEnergy.get(user) <= 0) {
-      return res.status(400).json({ error: 'Закончились бои арены', code: 'PVP_ENERGY_EMPTY', msUntilNext: pvpEnergy.msUntilNext(user) });
-    }
 
     const opponentId = sessionResult.session.opponentId;
     const pvpCheck = ac.canStartPvp(user, opponentId);

@@ -249,9 +249,10 @@ const {
   activeConstructionQueues,
   freeConstructionSlot,
   dustPerCard,
+  duplicateOverflowDust,
   tryAutoTreasuryOverflow,
 } = require('./economy-features');
-const { currentGameSeason, ensureUserGameSeason, buildSeasonResetPreview } = require('./game-season');
+const { currentGameSeason, ensureUserGameSeason } = require('./game-season');
 const { recordEconomyDelta, publicEconomyTelemetry } = require('./economy-telemetry');
 const {
   applyTerritoryAutoCollect,
@@ -806,7 +807,9 @@ function migratePlayerProfile(u) {
   migrateUserBackpack(u);
   ensureUserMaterials(u);
   ensureCraftBuffs(u);
-  if (u.arenaEnergy === undefined) { u.arenaEnergy = 10; u.arenaEnergyUpdatedAt = Date.now(); }
+  // arenaEnergyUpdatedAt — legacy-поле старого реген-пула арены: дневной пул
+  // (battle-energy.js makeDailyPool) его не читает, записи удалены в 1.5.2.
+  if (u.arenaEnergy === undefined) { u.arenaEnergy = 10; }
   if (u.dungeonEnergy === undefined) { u.dungeonEnergy = 12; u.dungeonEnergyUpdatedAt = Date.now(); }
   if (u.towerEnergy === undefined) { u.towerEnergy = 12; u.towerEnergyUpdatedAt = Date.now(); }
   ensureEconomyExtras(u);
@@ -1564,9 +1567,8 @@ function ensureUser(userId, profile = {}, refBy = null) {
     backpackItems: {},
     materials: defaultMaterialsMap(),
     backpackSlots: 40,
-    // ── Лимиты боёв: PvP 10, подземелье 12, башня 12 ──
+    // ── Лимиты боёв: PvP 10 (дневной пул), подземелье 12, башня 12 ──
     arenaEnergy: 10,
-    arenaEnergyUpdatedAt: Date.now(),
     dungeonEnergy: 12,
     dungeonEnergyUpdatedAt: Date.now(),
     towerEnergy: 12,
@@ -2147,8 +2149,10 @@ function addHeroToUser(user, template) {
     // Дубликат идёт в рюкзак — игрок сам решает, сливать ли его в звезду или разрушить на пыль (common/rare)
     const add = backpackAddItem(user, 'card', template.id, 1);
     if (!add.ok) {
-      // Рюкзак полон — дубликат сразу в пыль по tier-таблице (economy-features.dustPerCard), как при разрушении карты.
-      const fallbackDust = dustPerCard(template);
+      // Рюкзак полон — дубликат сразу в пыль. duplicateOverflowDust, а не dustPerCard:
+      // для эпик+/лег (maxStars>5) dustPerCard = 0, но потерянный дубликат
+      // компенсируем по tier-таблице (25/30/40), иначе герой исчезал бы бесплатно.
+      const fallbackDust = duplicateOverflowDust(template);
       user.heroDust = (user.heroDust || 0) + fallbackDust;
       return { ...existing, stats: statsAtLevel(existing), isDuplicate: true, wentToBackpack: false, backpackFull: true, dustGained: fallbackDust };
     }
@@ -2188,7 +2192,7 @@ function fusionCardsNeeded(currentStars) {
 //  РОУТЫ
 // ============================================================
 
-app.post('/api/init', async (req, res) => {
+app.post('/api/init', guardAsync(async (req, res) => {
   let userId;
   let profile = {};
   let ref = req.body.ref;
@@ -2380,7 +2384,7 @@ app.post('/api/init', async (req, res) => {
     // (never blocking the game) via POST /api/real-shop/reconcile.
     shopRecoveryPending,
   });
-});
+}));
 
 app.get('/api/game-config', (req, res) => {
   const clientVer = req.query.v;
@@ -2405,7 +2409,7 @@ function enrichedCraftConfig() {
   return cfg;
 }
 
-app.get('/api/economy/telemetry/:userId', async (req, res) => {
+app.get('/api/economy/telemetry/:userId', guardAsync(async (req, res) => {
   const user = req.gameUser || await findUser(req.params.userId);
   if (!user) return res.status(404).json({ error: 'not found' });
   applyPassiveIncome(user);
@@ -2428,7 +2432,7 @@ app.get('/api/economy/telemetry/:userId', async (req, res) => {
     incomePerSec: calcIncome(user.buildings, user),
     seasonTotals: publicEconomyTelemetry(user),
   });
-});
+}));
 
 app.get('/api/season/finale', (req, res) => {
   const user = users[req.query.userId || req.authenticatedUserId];
@@ -2436,7 +2440,7 @@ app.get('/api/season/finale', (req, res) => {
   return res.json({ finale: publicSeasonFinale(user, battleTeamPower(user)) });
 });
 
-app.post('/api/season/finale/attack', async (req, res) => {
+app.post('/api/season/finale/attack', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
@@ -2451,15 +2455,9 @@ app.post('/api/season/finale/attack', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
-app.get('/api/season/reset-preview/:userId', async (req, res) => {
-  const user = req.gameUser || await findUser(req.params.userId);
-  if (!user) return res.status(404).json({ error: 'not found' });
-  res.json({ preview: buildSeasonResetPreview(user, currentGameSeason().endAt + 1) });
-});
-
-app.get('/api/user/:userId', async (req, res) => {
+app.get('/api/user/:userId', guardAsync(async (req, res) => {
   const userId = req.params.userId;
   let user = req.gameUser || await getOrCreateUser(userId);
   if (!user) {
@@ -2474,7 +2472,7 @@ app.get('/api/user/:userId', async (req, res) => {
   // This endpoint is polled frequently. Persisting from a read causes KV lock
   // contention with battle previews; passive income is replayed on mutation.
   res.json({ user: publicState(user, { lite: true }) });
-});
+}));
 
 app.post('/api/hero/select', (req, res) => {
   const { userId, heroUid } = req.body;
@@ -2537,13 +2535,13 @@ app.post('/api/lord/add-xp', (_req, res) => {
 });
 
 // ── Поход героев (Маяк в Замке) ──
-app.get('/api/expedition/status/:userId', async (req, res) => {
+app.get('/api/expedition/status/:userId', guardAsync(async (req, res) => {
   const user = await findUser(req.params.userId);
   if (!user) return res.status(404).json({ error: 'not found' });
   res.json({ expedition: publicExpedition(user) });
-});
+}));
 
-app.post('/api/expedition/start', async (req, res) => {
+app.post('/api/expedition/start', guardAsync(async (req, res) => {
   const { userId } = req.body;
   const user = await findUser(userId);
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -2555,9 +2553,9 @@ app.post('/api/expedition/start', async (req, res) => {
   user.expedition = { readyAt: Date.now() + EXPEDITION_DURATION_MS };
   saveDataToDisk();
   res.json({ expedition: publicExpedition(user), user: publicState(user) });
-});
+}));
 
-app.post('/api/expedition/claim', async (req, res) => {
+app.post('/api/expedition/claim', guardAsync(async (req, res) => {
   const { userId } = req.body;
   const user = await findUser(userId);
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -2587,7 +2585,7 @@ app.post('/api/expedition/claim', async (req, res) => {
   user.expedition = null;
   saveDataToDisk();
   res.json({ reward, expedition: publicExpedition(user), user: publicState(user) });
-});
+}));
 
 // Single avatar endpoint — accepts EITHER a hero portrait (templateId) OR a
 // custom uploaded image (data URL). Previously a second handler in auth/accounts
@@ -2658,7 +2656,7 @@ app.post('/api/profile/nick', (req, res) => {
 
 // Платная смена ника: первая смена бесплатно, далее NICK_RENAME_COST алмазов.
 const NICK_RENAME_COST = 500;
-app.post('/api/profile/rename', async (req, res) => {
+app.post('/api/profile/rename', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body?.userId, async (user) => {
       const { nick } = req.body || {};
@@ -2697,7 +2695,7 @@ app.post('/api/profile/rename', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // Надеть рамку/корону профиля (slot: 'frame' | 'crown').
 app.post('/api/profile/cosmetic', (req, res) => {
@@ -2767,7 +2765,7 @@ app.get('/api/summon/odds', (_req, res) => {
   res.json({ ...summonOddsConfig(), goldOdds: goldOddsDisplay() });
 });
 
-app.post('/api/summon', async (req, res) => {
+app.post('/api/summon', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { count } = req.body;
@@ -2848,9 +2846,9 @@ app.post('/api/summon', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
-app.post('/api/summon/gold', async (req, res) => {
+app.post('/api/summon/gold', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { count } = req.body;
@@ -2898,13 +2896,13 @@ app.post('/api/summon/gold', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // Карта призыва за золото (1.4.8): 200k🪙, не чаще 1 раза в 2 дня —
 // возвращает сток удалённого золотого магазина без удвоения призывного ритма.
 // Трата ресурсов → withIdempotentResult + chargeResources с requestId,
 // как в остальных роутах трат (replay не даёт двойного списания/выдачи).
-app.post('/api/summon/buy-card-gold', async (req, res) => {
+app.post('/api/summon/buy-card-gold', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
@@ -2947,13 +2945,13 @@ app.post('/api/summon/buy-card-gold', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 app.get('/api/equipment/catalog', (_req, res) => {
   res.json({ recipes: CRAFT_RECIPES.map(enrichRecipe) });
 });
 
-app.post('/api/equipment/craft', async (req, res) => {
+app.post('/api/equipment/craft', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { recipeId } = req.body;
@@ -3011,7 +3009,7 @@ app.post('/api/equipment/craft', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 app.post('/api/equipment/equip', (req, res) => {
   const { userId, recipeId } = req.body;
@@ -3040,7 +3038,7 @@ app.post('/api/equipment/unequip', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
-app.post('/api/equipment/sell', async (req, res) => {
+app.post('/api/equipment/sell', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { recipeId } = req.body;
@@ -3069,9 +3067,9 @@ app.post('/api/equipment/sell', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
-app.post('/api/hero/levelup', async (req, res) => {
+app.post('/api/hero/levelup', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid } = req.body;
@@ -3103,9 +3101,9 @@ app.post('/api/hero/levelup', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
-app.post('/api/hero/skill/upgrade', async (req, res) => {
+app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid, slot, currency = 'crystals' } = req.body;
@@ -3155,7 +3153,7 @@ app.post('/api/hero/skill/upgrade', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ── Снаряжение лорда ──
 function normalizeEquipment(user) {
@@ -3528,7 +3526,13 @@ function rollChestRewards(user, chestId) {
   // 1.4.9: из четырёх ресурсов сундук отдаёт ДВА случайных — остальные
   // обнуляются. Так железо попадает в оборот, а сундук не сыплет всем сразу.
   const RES_KEYS = ['gold', 'wood', 'stone', 'iron'];
-  const keep = RES_KEYS.sort(() => Math.random() - 0.5).slice(0, 2);
+  // 1.5.2: sort(() => Math.random() - 0.5) — смещённый shuffle (пары ресурсов
+  // выпадали неравномерно). Выбираем два distinct индекса напрямую — каждая
+  // из 6 пар равновероятна.
+  const first = Math.floor(Math.random() * RES_KEYS.length);
+  let second = Math.floor(Math.random() * (RES_KEYS.length - 1));
+  if (second >= first) second += 1;
+  const keep = [RES_KEYS[first], RES_KEYS[second]];
   for (const k of RES_KEYS) if (!keep.includes(k)) rewards[k] = 0;
   return rewards;
 }
@@ -3545,7 +3549,7 @@ function applyChestRewards(user, rewards) {
   user.heroDust = (user.heroDust || 0) + rewards.heroDust;
 }
 
-app.post('/api/chest/open', async (req, res) => {
+app.post('/api/chest/open', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       const { chestId, count } = req.body;
@@ -3648,7 +3652,7 @@ app.post('/api/chest/open', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 function resolveBossTier(ctx) {
   if (ctx.worldIdx != null && ctx.stageIdx === 9) return 'enhanced';
@@ -3669,6 +3673,11 @@ registerBattleRoutes(app, {
   ac,
   publicState,
   saveDataToDisk,
+  // Лениво: withIdempotentResult создаётся ниже по файлу (const), но вызывается
+  // только в момент запроса — к этому времени инициализация завершена.
+  withIdempotentResult: (...args) => withIdempotentResult(...args),
+  // function declaration — хойстится, доступна до места определения.
+  respondPersistError,
   applyPassiveIncome,
   pickPvpOpponent,
   listPvpOpponents,
@@ -3728,7 +3737,7 @@ registerBattleRoutes(app, {
 });
 
 
-app.post('/api/castle/invest', async (req, res) => {
+app.post('/api/castle/invest', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
@@ -3742,7 +3751,7 @@ app.post('/api/castle/invest', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // 1.4.7: GET /api/shop/status/:userId удалён вместе с золотым магазином
 // (каталог пакетов и кулдауны shopPackLastAt больше не существуют).
@@ -3792,6 +3801,24 @@ const withConflictRetry = createConflictRetry({ users, storage, migratePlayerPro
 // без повторной выдачи (см. backend/request-replay.js).
 const { createRequestReplay } = require('./request-replay');
 const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
+
+// Обёртка inline async-хендлеров: Express 4 не ловит throw/reject из
+// async-функций — без обёртки необработанная ошибка (KV/хранилище) вешала
+// запрос (или роняла процесс на unhandled rejection) вместо честного 503.
+// function declaration — хойстится, доступна роутам выше по файлу.
+// (Тот же приём, что guardAsync в routes/battle.js.)
+function guardAsync(handler) {
+  return async (req, res, next) => {
+    try {
+      await handler(req, res, next);
+    } catch (e) {
+      console.error('⚠️  route error:', e?.message || e);
+      if (!res.headersSent) {
+        res.status(503).json({ error: 'Хранилище временно недоступно. Повторите попытку.', code: 'STORAGE_UNAVAILABLE' });
+      }
+    }
+  };
+}
 
 // Ошибка сохранения после исчерпания retry — честный 503 клиенту.
 // (function declaration — хойстится, доступна роутам, зарегистрированным выше.)
@@ -3898,7 +3925,7 @@ app.get('/api/pvp/season/:userId', (req, res) => {
   });
 });
 
-app.get('/api/pvp/leaderboard', async (req, res) => {
+app.get('/api/pvp/leaderboard', guardAsync(async (req, res) => {
   const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
   // На KV собираем всех игроков из индекса, накрывая свежими in-memory копиями.
   let pool = users;
@@ -3910,7 +3937,7 @@ app.get('/api/pvp/leaderboard', async (req, res) => {
   }
   const leaderboard = buildPvpLeaderboard(pool, heroPower, limit);
   res.json({ leaderboard, season: currentSeasonInfo() });
-});
+}));
 
 app.post('/api/pvp/season/claim', (req, res) => {
   const { userId, tierId, track = 'free' } = req.body;
@@ -4008,7 +4035,7 @@ app.get('/api/season-pass/:userId', (req, res) => {
   res.json({ seasonPass: publicSeasonPass(user), user: publicState(user) });
 });
 
-app.post('/api/season-pass/buy', async (req, res) => {
+app.post('/api/season-pass/buy', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       const { tier } = req.body;
@@ -4038,38 +4065,46 @@ app.post('/api/season-pass/buy', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
-app.post('/api/season-pass/claim', (req, res) => {
-  const { userId, day, track = 'free' } = req.body;
-  const user = users[userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
+// 1.5.2: одиночный claim обёрнут в withConflictRetry по образцу claim-all
+// (1.4.9) — сохранение await-ится внутри op, конфликт KV не затирает выдачу.
+app.post('/api/season-pass/claim', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      const { day, track = 'free' } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
 
-  const lock = ac.assertActionAllowed(user, 'rewards');
-  if (!lock.ok) return res.status(403).json(lock);
-  ensureSeasonPassUser(user);
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
+      ensureSeasonPassUser(user);
 
-  const check = canClaimSeasonPass(user, day, track);
-  if (!check.ok) return res.status(check.status || 400).json({ error: check.error });
+      const check = canClaimSeasonPass(user, day, track);
+      if (!check.ok) return { status: check.status || 400, body: { error: check.error } };
 
-  const info = seasonPassInfo();
-  const claimId = `seasonpass_${info.seasonPassId}_${track}_${check.day}`;
-  const dup = ac.assertNotClaimed(user, 'season_pass', claimId);
-  if (!dup.ok) return res.status(400).json(dup);
+      const info = seasonPassInfo();
+      const claimId = `seasonpass_${info.seasonPassId}_${track}_${check.day}`;
+      const dup = ac.assertNotClaimed(user, 'season_pass', claimId);
+      if (!dup.ok) return { status: 400, body: dup };
 
-  const requestId = req.securityContext?.requestId;
-  const granted = grantSeasonPassReward(user, check.reward, requestId, { claimId, day: check.day, track });
-  markSeasonPassClaimed(user, check.day, track);
-  ac.recordClaim(user, 'season_pass', claimId, { requestId, day: check.day, track });
-  saveDataToDisk();
+      const requestId = req.securityContext?.requestId;
+      const granted = grantSeasonPassReward(user, check.reward, requestId, { claimId, day: check.day, track });
+      markSeasonPassClaimed(user, check.day, track);
+      ac.recordClaim(user, 'season_pass', claimId, { requestId, day: check.day, track });
+      await saveDataToDisk(user.id);
 
-  res.json({ day: check.day, track, reward: check.reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) });
-});
+      return { status: 200, body: { day: check.day, track, reward: check.reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
 
 // 1.4.9: обёрнут в withConflictRetry (сохранение await-ится внутри op) и
 // дедупит каждый день через assertNotClaimed/recordClaim, как одиночный
 // claim — параллельные claim+claim-all больше не выдают награду дважды.
-app.post('/api/season-pass/claim-all', async (req, res) => {
+app.post('/api/season-pass/claim-all', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
@@ -4103,7 +4138,7 @@ app.post('/api/season-pass/claim-all', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 registerLeaderboardRoutes(app, {
   users,
@@ -4225,7 +4260,7 @@ app.post('/api/debug/give-resources', (req, res) => {
   res.json({ user: publicState(user) });
 });
 
-app.get('/api/debug/user/:userId', async (req, res) => {
+app.get('/api/debug/user/:userId', guardAsync(async (req, res) => {
   if (process.env.NODE_ENV === 'production') {
     return res.status(404).json({ error: 'not found' });
   }
@@ -4264,9 +4299,9 @@ app.get('/api/debug/user/:userId', async (req, res) => {
     claimHistoryRawCount: Object.keys(user.solana?.claimedRewards || {}).length,
     updatedAt: user.updatedAt || user.lastUpdate || null,
   });
-});
+}));
 
-app.get('/api/debug/storage', async (_req, res) => {
+app.get('/api/debug/storage', guardAsync(async (_req, res) => {
   if (process.env.NODE_ENV === 'production') {
     return res.status(404).json({ error: 'not found' });
   }
@@ -4293,7 +4328,7 @@ app.get('/api/debug/storage', async (_req, res) => {
       NODE_ENV: process.env.NODE_ENV || 'development',
     },
   });
-});
+}));
 
 function restoreCatalogHeroes(user) {
   const { purgeInvalidHeroes, syncHeroFromTemplate } = require('./hero-migration');
@@ -4426,7 +4461,7 @@ app.get('/api/research/list/:userId', (req, res) => {
   res.json({ nodes, unlocked, unlockCastleLevel: RESEARCH_UNLOCK_CASTLE_LVL, categories: RESEARCH_CATEGORIES });
 });
 
-app.post('/api/research/upgrade', async (req, res) => {
+app.post('/api/research/upgrade', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       const { nodeId } = req.body;
@@ -4475,9 +4510,9 @@ app.post('/api/research/upgrade', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
-app.post('/api/research/claim', async (req, res) => {
+app.post('/api/research/claim', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
@@ -4503,7 +4538,7 @@ app.post('/api/research/claim', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ============================================================
 //  ТЕРРИТОРИЯ (шахты без алмазов + расширение + автосбор)
@@ -4607,7 +4642,7 @@ app.get('/api/expertise', (req, res) => {
 // Идемпотентность: рубины — не ledger-ресурс (поле user.bloodRubies с
 // дневным капом), поэтому exactly-once даёт replay-кэш обёртки —
 // upgradeAccountTalent при повторе requestId не исполняется.
-app.post('/api/expertise/upgrade', async (req, res) => {
+app.post('/api/expertise/upgrade', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { talentId } = req.body;
@@ -4638,7 +4673,7 @@ app.post('/api/expertise/upgrade', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ============================================================
 //  ЭКСПЕРТИЗА ГЕРОЯ — усиление статов за ресурсы
@@ -4647,7 +4682,7 @@ app.get('/api/hero/expertise/config', (_req, res) => {
   res.json(publicExpertiseConfig());
 });
 
-app.post('/api/hero/expertise/allocate', async (req, res) => {
+app.post('/api/hero/expertise/allocate', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid, stat } = req.body;
@@ -4705,11 +4740,11 @@ app.post('/api/hero/expertise/allocate', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // Сброс экспертизы: платный (кристаллы за каждое вложенное очко), потраченные
 // на очки ресурсы НЕ возвращаются — это осознанный дизайн (ресурс-сток).
-app.post('/api/hero/expertise/reset', async (req, res) => {
+app.post('/api/hero/expertise/reset', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
       const { heroUid } = req.body;
@@ -4739,12 +4774,12 @@ app.post('/api/hero/expertise/reset', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ============================================================
 //  ЗВЁЗДЫ ГЕРОЯ ЗА ПЫЛЬ — вручную, вместо автослияния дублей
 // ============================================================
-app.post('/api/hero/star-up', async (req, res) => {
+app.post('/api/hero/star-up', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid } = req.body;
@@ -4774,7 +4809,7 @@ app.post('/api/hero/star-up', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ============================================================
 //  РЮКЗАК — дубликаты героев, слияние в звёзды, разрушение на пыль
@@ -4794,7 +4829,7 @@ app.get('/api/backpack/status/:userId', (req, res) => {
   });
 });
 
-app.post('/api/backpack/expand', async (req, res) => {
+app.post('/api/backpack/expand', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
@@ -4819,11 +4854,11 @@ app.post('/api/backpack/expand', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // Слияние: тратим (currentStars+1) карт этого героя из рюкзака, звезда +1.
 // До 5 звёзд (золото) можно всем, дальше (синие, до 10) — только maxStars>5 (эпик/легендарный).
-app.post('/api/hero/fuse', async (req, res) => {
+app.post('/api/hero/fuse', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { heroUid } = req.body;
@@ -4859,9 +4894,20 @@ app.post('/api/hero/fuse', async (req, res) => {
         }
       }
 
+      // 1.5.2: пыль/кристаллы списываем через леджер (аудит + requestId-дедуп),
+      // а не прямой мутацией мимо resource-ledger.
+      const cost = {};
+      if (dustUsed > 0) cost.heroDust = dustUsed;
+      if (crystalsUsed > 0) cost.crystals = crystalsUsed;
+      if (Object.keys(cost).length > 0) {
+        const charge = ac.chargeResources(user, cost, {
+          actionType: 'hero_fuse',
+          requestId: req.securityContext?.requestId,
+          meta: { heroUid, stars: hero.stars + 1, dustUsed, crystalsUsed },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      }
       backpackRemoveItem(user, 'card', hero.templateId, need);
-      if (dustUsed > 0) user.heroDust = Math.max(0, Number(user.heroDust || 0) - dustUsed);
-      if (crystalsUsed > 0) user.resources.crystals = Math.max(0, Number(user.resources.crystals || 0) - crystalsUsed);
       hero.stars += 1;
       const result = { status: 200, body: { user: publicState(user), cardsUsed: need, dustUsed, crystalsUsed } };
       markResult(result);
@@ -4872,10 +4918,10 @@ app.post('/api/hero/fuse', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // Разрушение дублей на пыль — только для обычных/редких (у эпиков/легендарок ценность выше, только слияние)
-app.post('/api/backpack/destroy', async (req, res) => {
+app.post('/api/backpack/destroy', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { templateId, amount } = req.body;
@@ -4905,7 +4951,7 @@ app.post('/api/backpack/destroy', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ============================================================
 //  АМУЛЕТЫ (раздел экипировки — Кузница)
@@ -4928,7 +4974,7 @@ app.get('/api/amulets/list/:userId', (req, res) => {
   res.json({ amulets, slotsUsed: usedAmuletSlots(user), maxSlots: AMULET_MAX_SLOTS });
 });
 
-app.post('/api/amulets/upgrade', async (req, res) => {
+app.post('/api/amulets/upgrade', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
       const { amuletId } = req.body;
@@ -4973,7 +5019,7 @@ app.post('/api/amulets/upgrade', async (req, res) => {
   } catch (e) {
     respondPersistError(res, e);
   }
-});
+}));
 
 // ============================================================
 //  ВОЛНЫ БОЯ — сражаешься с усложняющимися волнами подряд, пока не проиграешь.

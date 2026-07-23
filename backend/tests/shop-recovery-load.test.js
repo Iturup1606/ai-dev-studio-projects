@@ -95,6 +95,44 @@ describe('shop recovery — light path cost (/api/init)', () => {
     assert.equal(r.pendingCount, 10);
   });
 
+  it('1.5.2: оплаченный заказ глубже окна 10 подхватывается — скан продлевается', async () => {
+    // 12 заказов: 9 свежих pending (для скана «чистые»), затем 3 подряд
+    // confirmed+sig («грязные»). Базовое окно 10 без продления увидело бы
+    // только первый из них.
+    for (let i = 0; i < 12; i += 1) {
+      const orderId = `ord_${(2000000 + i).toString(36)}_x`;
+      const dirty = i < 3; // старейшие 3 — оплачены, но не выданы
+      ORDERS[orderId] = {
+        orderId,
+        userId: 'u_load',
+        status: dirty ? 'confirmed' : 'pending',
+        txSignature: dirty ? `sig_${i}` : null,
+        productId: 'resources_starter',
+        currency: 'SOL',
+      };
+      USER_ORDER_IDS.push(orderId);
+    }
+    const readIds = [];
+    shopOrders.getOrder = async (id) => { readIds.push(id); return ORDERS[id] || null; };
+    delete require.cache[require.resolve('../shop-routes')];
+    const { reconcileUserOrders: reconcileExt } = require('../shop-routes');
+
+    const user = {};
+    const r = await reconcileExt(user, 'u_load', {
+      saveDataToDisk: async () => {},
+      antiCheat: {
+        applyResourceChange(u, d) { for (const [k, v] of Object.entries(d)) u[k] = (u[k] || 0) + v; },
+        recordClaim() {},
+      },
+      rewardDeps: {},
+    });
+
+    const grantedIds = r.reconciled.filter((x) => x.result === 'granted').map((x) => x.orderId);
+    assert.equal(grantedIds.length, 3, `все 3 оплаченных заказа добиты, добито: ${grantedIds.length}`);
+    assert.ok(readIds.length > 10, `скан продлён за пределы окна 10 (прочитано ${readIds.length})`);
+    assert.ok((user.gold || 0) > 0, 'награда resources_starter реально начислена');
+  });
+
   it('grants at most 3 paid orders per call (bounded hot path)', async () => {
     makePendingOrders(10, { status: 'confirmed', txSignature: 'sigX' });
     const user = {};

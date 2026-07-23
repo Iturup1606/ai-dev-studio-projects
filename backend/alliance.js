@@ -1,5 +1,6 @@
 const { ECON_SCALE } = require('./economy');
 const { parseBoundedInt } = require('./validation');
+const { cleanChatText } = require('./social');
 /**
  * Alliance system — extends legacy guild objects in-place.
  */
@@ -507,7 +508,9 @@ function addChatMessage(guild, userId, text, users) {
     id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
     userId,
     userName: users[userId]?.firstName || 'Лорд',
-    text: String(text || '').trim().slice(0, 280),
+    // Санитизация как в world-chat (social.js): контрольные символы,
+    // схлопывание пробелов, лимит длины и цензура.
+    text: cleanChatText(text),
     at: Date.now(),
   };
   if (!msg.text) return { ok: false, error: 'empty message' };

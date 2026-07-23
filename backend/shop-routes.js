@@ -63,7 +63,10 @@ async function grantPersistVerify(order, product, user, deps, log) {
   const fulfill = fulfillRealShopOrder(user, order, product, ac, log?.requestId, deps.rewardDeps || {});
   if (!fulfill.ok) {
     if (log) log.grantResult = 'failed';
-    return { ok: false, stage: 'granting', reason: fulfill.error };
+    // Заказ несёт пометки частичной выдачи (partialGrant) — сохраняем их, чтобы
+    // после cold start ретрай добил ТОЛЬКО остаток, а не выдал награду заново.
+    try { await storage.saveShopOrder(order); } catch { /* best-effort */ }
+    return { ok: false, stage: 'granting', reason: fulfill.error, code: fulfill.code || null };
   }
   if (log) {
     log.grantResult = fulfill.alreadyGranted ? 'already_granted' : 'granted';
@@ -127,9 +130,11 @@ function noticeForOrder(user, orderId) {
 
 /** Hard limits — the light path runs on every login and must stay cheap. */
 const LIGHT_RECONCILE_MAX_ORDERS = 3;
-// Сканируем только последние заказы пользователя: полный обход per-user
-// индекса на аккаунте с сотнями заказов делал /api/init дорогим (KV-read на
-// заказ). Заказы вне окна подхватывает тяжёлый reconcile / ручной recover.
+// Базовое окно лёгкого reconcile: столько ПОДРЯД «чистых» заказов (не
+// требующих работы) завершает скан индекса. Оплаченный, но невыданный заказ
+// сбрасывает счётчик — окно продлевается, пока есть что добивать. Полный обход
+// per-user индекса на аккаунте с сотнями заказов по-прежнему исключён:
+// неоплаченные/завершённые заказы быстро останавливают скан.
 const LIGHT_RECONCILE_SCAN_LIMIT = 10;
 
 /** Timestamp, зашитый в orderId (`ord_<base36-ms>_<rand>`); 0 для легаси-форматов. */
@@ -154,22 +159,31 @@ function orderIdTimestamp(orderId) {
 async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}) {
   ensureRealShopUserFields(user);
   const allIds = await listUserOrderIds(userId);
-  // Только последние LIGHT_RECONCILE_SCAN_LIMIT заказов (по timestamp в
-  // orderId) — лёгкий путь на логине не должен читать весь индекс.
-  const indexIds = allIds
+  // Сканируем от самых свежих заказов (по timestamp в orderId). Базовое окно —
+  // LIGHT_RECONCILE_SCAN_LIMIT ПОДРЯД «чистых» заказов (не требующих работы).
+  // Оплаченный, но невыданный заказ сбрасывает счётчик и продлевает скан, так
+  // confirmed-but-ungranted заказ глубже первых 10 позиций всё равно добивается
+  // (каждый лишний заказ — один KV-read, копеечный трафик).
+  const sortedIds = allIds
     .map((id) => ({ id, at: orderIdTimestamp(id) }))
     .sort((a, b) => b.at - a.at)
-    .slice(0, LIGHT_RECONCILE_SCAN_LIMIT)
     .map((x) => x.id);
 
   const reconciled = [];
   let recoveryPending = false;
   let pendingCount = 0;
   let processed = 0;
+  let scanned = 0;
+  let cleanStreak = 0;
 
-  for (const orderId of indexIds) {
+  for (const orderId of sortedIds) {
+    scanned += 1;
     const order = await getOrder(orderId);
-    if (!order || order.userId !== userId) continue;
+    if (!order || order.userId !== userId) {
+      cleanStreak += 1;
+      if (cleanStreak >= LIGHT_RECONCILE_SCAN_LIMIT) break;
+      continue;
+    }
 
     const alreadyGranted = isOrderGranted(user, orderId);
     const paid = !!(order.txSignature || order.transactionSignature) || order.status === 'confirmed';
@@ -177,10 +191,14 @@ async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}
     if (!paid) {
       // Stuck-pending: only the heavy on-chain path can resolve it. Never do that
       // work here — just report that a background recovery is worth running.
+      // Для продления окна неоплаченный заказ — «чистый»: лёгкий путь с ним
+      // всё равно ничего не делает.
       if (order.status === 'pending') {
         pendingCount += 1;
         if (isRecoveryDue(order, now)) recoveryPending = true;
       }
+      cleanStreak += 1;
+      if (cleanStreak >= LIGHT_RECONCILE_SCAN_LIMIT) break;
       continue;
     }
 
@@ -189,8 +207,13 @@ async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}
         await markOrderFulfilled(orderId);
         reconciled.push({ orderId, productId: order.productId, result: 'finalized' });
       }
+      cleanStreak += 1;
+      if (cleanStreak >= LIGHT_RECONCILE_SCAN_LIMIT) break;
       continue;
     }
+
+    // Оплачен, но награды в профиле нет — «грязный» заказ: продлеваем скан.
+    cleanStreak = 0;
 
     if (processed >= LIGHT_RECONCILE_MAX_ORDERS) {
       // More paid work remains; the next call picks it up.
@@ -206,7 +229,7 @@ async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}
     const olog = {};
     const done = await grantPersistVerify(order, product, user, deps, olog);
     if (!done.ok) {
-      reconciled.push({ orderId, productId: order.productId, result: 'reconcile_pending', reason: done.reason });
+      reconciled.push({ orderId, productId: order.productId, result: 'reconcile_pending', reason: done.reason, code: done.code || null });
       continue;
     }
     await markOrderFulfilled(orderId); // only after a proven-persisted grant
@@ -222,7 +245,7 @@ async function reconcileUserOrders(user, userId, deps, { now = Date.now() } = {}
     console.log('[shop-reconcile-light]', JSON.stringify({
       userIdShort: shortUser(userId),
       indexCount: allIds.length,
-      scannedCount: indexIds.length,
+      scannedCount: scanned,
       pendingCount,
       recoveryPending,
       grantedCount: reconciled.filter((r) => r.result === 'granted').length,
@@ -762,11 +785,10 @@ function registerRealShopRoutes(app, deps) {
         usdcMint: result.order.usdcMint,
         memo: result.order.memo,
         network: result.order.network,
-        // RPC нужен фронту для сборки/отправки транзакции (solanaPay.js не имеет
-        // публичного fallback). Отдаём только автору заказа на этом защищённом
-        // роуте — НЕ в публичном /api/real-shop/catalog. Ключ Helius в
-        // REAL_SHOP_RPC_URL ОБЯЗАН быть domain-restricted, т.к. виден клиенту.
-        rpcUrl: cfg.rpcUrl,
+        // Приватный RPC (ключ Helius в REAL_SHOP_RPC_URL) клиенту НЕ отдаём —
+        // payload заказа доступен любому авторизованному игроку. Фронт собирает
+        // и отправляет транзакцию через публичный mainnet RPC (solanaPay.js),
+        // а серверная верификация/симуляция ходит через приватный RPC.
         dryRun: cfg.dryRun,
       },
     });
@@ -942,8 +964,10 @@ function registerRealShopRoutes(app, deps) {
       if (!done.ok) {
         console.error('[shop-confirm]', JSON.stringify(log));
         return res.status(202).json({
-          ok: false, orderId, stage: done.stage,
-          statusMessage: 'Платёж подтверждён. Покупка будет восстановлена автоматически',
+          ok: false, orderId, stage: done.stage, code: done.code || null,
+          statusMessage: done.code === 'BACKPACK_FULL'
+            ? 'Рюкзак полон — освободите слоты, покупка будет выдана автоматически'
+            : 'Платёж подтверждён. Покупка будет восстановлена автоматически',
         });
       }
       await markOrderFulfilled(orderId); // only after proven-persisted grant
@@ -970,6 +994,14 @@ function registerRealShopRoutes(app, deps) {
       dryRunPreview = verifyDryRunPayment(order, { walletAddress });
       if (!dryRunPreview.ok) return res.status(400).json({ error: dryRunPreview.error });
       sig = dryRunPreview.txSignature;
+    } else if (dryRunRequested === true) {
+      // Dry-run запрошен, но гейт не пропустил (сеть mainnet-beta и/или
+      // production): бесплатная выдача на денежном сервере невозможна by
+      // design — отвечаем явным кодом, а не «Не указана транзакция».
+      return res.status(400).json({
+        error: 'Dry-run недоступен: на mainnet оплата проверяется только on-chain',
+        code: 'DRY_RUN_ON_MAINNET',
+      });
     } else if (!sig) {
       return res.status(400).json({ error: 'Не указана транзакция' });
     } else if (cfg.dryRun) {
@@ -1017,6 +1049,10 @@ function registerRealShopRoutes(app, deps) {
         txSignature: sig,
         walletAddress: walletAddress || verified.payerAddress,
         receivedAmount: verified.receivedRaw,
+        // Оплата УЖЕ проверена on-chain (memo + сумма + получатель + возраст
+        // tx): истёкший expiresAt не должен хоронить реально оплаченный заказ.
+        // Без force такой заказ помечался 'expired' и становился невосстановим.
+        force: true,
       });
       if (!confirm.ok) {
         await releaseDistributedClaim(globalReservation);
@@ -1033,8 +1069,10 @@ function registerRealShopRoutes(app, deps) {
         // legitimately spent on this order and must not be reused.
         console.error('[shop-confirm]', JSON.stringify(log));
         return res.status(202).json({
-          ok: false, orderId, stage: done.stage,
-          statusMessage: 'Платёж подтверждён. Покупка будет восстановлена автоматически',
+          ok: false, orderId, stage: done.stage, code: done.code || null,
+          statusMessage: done.code === 'BACKPACK_FULL'
+            ? 'Рюкзак полон — освободите слоты, покупка будет выдана автоматически'
+            : 'Платёж подтверждён. Покупка будет восстановлена автоматически',
         });
       }
       log.fulfilled = true;

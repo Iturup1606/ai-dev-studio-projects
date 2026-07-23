@@ -8,7 +8,7 @@ const {
   markMailRead,
   claimMailReward,
 } = require('../mail-system');
-const { currentGameSeason, resetUserForGameSeason, restoreSeasonArchive } = require('../game-season');
+const { currentGameSeason, resetUserForGameSeason, restoreSeasonArchive, rolloverUserSeason } = require('../game-season');
 
 function user(id, lastUpdate = Date.now()) {
   const season = currentGameSeason();
@@ -102,5 +102,17 @@ describe('in-game mail campaigns', () => {
     assert.deepEqual(profile.mailbox.map((mail) => mail.id), ['news']);
     assert.equal(restoreSeasonArchive(profile, result.archiveId), true);
     assert.deepEqual(profile.mailbox.map((mail) => mail.id), ['reward', 'news']);
+  });
+
+  it('rollover also removes reward mail so old-season rewards cannot bypass the reset (1.5.2)', () => {
+    const season = currentGameSeason();
+    const profile = user('a', season.startAt + 1000);
+    profile.gameSeasonId = 'gs0';
+    profile.mailbox = [
+      { id: 'reward', title: 'Награда', rewards: { gold: 100 }, seasonId: 'gs0', createdAt: season.startAt + 1000 },
+      { id: 'news', title: 'Новости', rewards: {}, createdAt: season.startAt + 1000 },
+    ];
+    rolloverUserSeason(profile, season.endAt + 1);
+    assert.deepEqual(profile.mailbox.map((mail) => mail.id), ['news']);
   });
 });

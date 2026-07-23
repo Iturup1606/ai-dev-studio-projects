@@ -28,16 +28,35 @@ function expertiseGoldCost(currentPoints) {
   return Math.round((400 + n * 320 + n * n * 55) * ECON_SCALE);
 }
 
-export function expertiseCostFor(stat, currentPoints) {
+export function expertiseCostFor(stat, currentPoints, trainingDiscount = 0) {
   const meta = EXPERTISE_STAT_META[stat];
   if (!meta) return null;
   const n = Math.max(0, currentPoints);
   const secondaryRaw = meta.secondaryBase + n * meta.secondaryGrowth;
   const secondary = meta.secondary === 'crystals' ? secondaryRaw : secondaryRaw * ECON_SCALE;
-  return {
+  return scaleExpertiseCost({
     gold: expertiseGoldCost(n),
     [meta.secondary]: Math.round(secondary),
-  };
+  }, trainingDiscount);
+}
+
+// Зеркало backend/expertise-config.js scaleExpertiseCost: research «Подготовка
+// героев» (training) снижает цену до −50% (effectPerTier 0.05 × tier).
+export const EXPERTISE_TRAINING_DISCOUNT_PER_TIER = 0.05;
+
+export function scaleExpertiseCost(cost, trainingDiscount = 0) {
+  const discount = Math.max(0, Math.min(0.5, trainingDiscount));
+  const scaled = {};
+  for (const [k, v] of Object.entries(cost)) {
+    scaled[k] = Math.max(1, Math.round(v * (1 - discount)));
+  }
+  return scaled;
+}
+
+/** Скидка training из publicState user.research ({ nodeId: tier }). */
+export function expertiseTrainingDiscount(research) {
+  const tier = (research && research.training) || 0;
+  return tier * EXPERTISE_TRAINING_DISCOUNT_PER_TIER;
 }
 
 export function expertiseStatMeta(stat) {

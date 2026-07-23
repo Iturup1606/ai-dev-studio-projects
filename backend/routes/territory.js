@@ -19,7 +19,12 @@ const { territoryCollectBonus, territoryIncomeComparison } = require('../economy
 const { bumpDailyCounter, getDailyCounter } = require('../anti-cheat/security-profile');
 const { questProgress } = require('../daily-quests');
 
-const TERRITORY_COLLECT_ALL_DAILY_MAX = 24;
+// Единый дневной лимит сборов с шахт: одиночный /collect и /collect-all
+// инкрементят ОДИН счётчик 'territoryCollects' — раньше лимит 24 стоял только
+// на collect-all и обходился одиночными сборами. collect-all считается за
+// 1 сбор независимо от числа слотов (списывать по слотам — наказывать за
+// удобную кнопку относительно ручных кликов по каждой шахте).
+const TERRITORY_COLLECT_DAILY_MAX = 24;
 
 function registerTerritoryRoutes(app, deps) {
   const {
@@ -178,6 +183,7 @@ function registerTerritoryRoutes(app, deps) {
       sessionResult.session.slotKey !== slotKey
       || sessionResult.session.resType !== resType
       || sessionResult.session.slotIndex !== slotIndex
+      || sessionResult.session.squadIndex !== Number(req.body.squadIndex)
     ) {
       return res.status(400).json({ error: 'Участок не совпадает с сессией боя', code: 'BATTLE_SLOT_MISMATCH' });
     }
@@ -252,12 +258,12 @@ function registerTerritoryRoutes(app, deps) {
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
 
-    const collectAllToday = getDailyCounter(user, 'territoryCollectAll');
-    if (collectAllToday >= TERRITORY_COLLECT_ALL_DAILY_MAX) {
+    const collectsToday = getDailyCounter(user, 'territoryCollects');
+    if (collectsToday >= TERRITORY_COLLECT_DAILY_MAX) {
       return res.status(429).json({
-        error: 'Дневной лимит сбора со всех участков исчерпан',
-        code: 'TERRITORY_COLLECT_ALL_DAILY_LIMIT',
-        dailyCap: TERRITORY_COLLECT_ALL_DAILY_MAX,
+        error: 'Дневной лимит сбора с участков исчерпан',
+        code: 'TERRITORY_COLLECT_DAILY_LIMIT',
+        dailyCap: TERRITORY_COLLECT_DAILY_MAX,
       });
     }
 
@@ -287,7 +293,7 @@ function registerTerritoryRoutes(app, deps) {
     }
 
     if (slotsCollected > 0) {
-      bumpDailyCounter(user, 'territoryCollectAll');
+      bumpDailyCounter(user, 'territoryCollects');
       questProgress(user, 'territoryCollects');
     }
     saveDataToDisk();
@@ -299,6 +305,17 @@ function registerTerritoryRoutes(app, deps) {
     const { userId, slotKey } = req.body;
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
+
+    // Тот же дневной счётчик, что и у collect-all: иначе лимит 24 обходился
+    // одиночными сборами по каждой шахте.
+    const collectsToday = getDailyCounter(user, 'territoryCollects');
+    if (collectsToday >= TERRITORY_COLLECT_DAILY_MAX) {
+      return res.status(429).json({
+        error: 'Дневной лимит сбора с участков исчерпан',
+        code: 'TERRITORY_COLLECT_DAILY_LIMIT',
+        dailyCap: TERRITORY_COLLECT_DAILY_MAX,
+      });
+    }
 
     const slot = user.territory && user.territory[slotKey];
     if (!slot || !slot.claimed) return res.status(400).json({ error: 'not captured' });
@@ -319,6 +336,7 @@ function registerTerritoryRoutes(app, deps) {
     });
     slot.claimedAt = Date.now();
     slot.resType = resType;
+    bumpDailyCounter(user, 'territoryCollects');
     questProgress(user, 'territoryCollects');
     saveDataToDisk();
 

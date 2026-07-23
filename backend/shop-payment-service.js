@@ -214,8 +214,16 @@ async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false }
         payerAddress = payerAddress || info.source;
       }
       receivedRaw = matched;
-      if (matched !== expectedRaw) {
-        return { ok: false, error: 'Сумма SOL не совпадает с заказом' };
+      if (matched < expectedRaw) {
+        return { ok: false, error: 'Сумма SOL меньше суммы заказа' };
+      }
+      if (matched > expectedRaw) {
+        // Переплата принимается: деньги уже в казне, отказ лишь потерял бы их.
+        // Недоплата по-прежнему отклоняется (выше).
+        console.log('[shop-verify] overpayment', JSON.stringify({
+          orderId: order.orderId, currency: 'SOL',
+          expected: expectedRaw.toString(), received: matched.toString(),
+        }));
       }
     } else if (order.currency === 'USDC') {
       if (!order.usdcMint || !isValidSolanaAddress(order.usdcMint)) {
@@ -240,8 +248,16 @@ async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false }
       }
 
       receivedRaw = matched;
-      if (matched !== expectedRaw) {
-        return { ok: false, error: 'Сумма USDC не совпадает с заказом' };
+      if (matched < expectedRaw) {
+        return { ok: false, error: 'Сумма USDC меньше суммы заказа' };
+      }
+      if (matched > expectedRaw) {
+        // Переплата принимается: деньги уже в казне, отказ лишь потерял бы их.
+        // Недоплата по-прежнему отклоняется (выше).
+        console.log('[shop-verify] overpayment', JSON.stringify({
+          orderId: order.orderId, currency: 'USDC',
+          expected: expectedRaw.toString(), received: matched.toString(),
+        }));
       }
     } else {
       return { ok: false, error: 'Неподдерживаемая валюта' };

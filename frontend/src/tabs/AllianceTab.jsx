@@ -3,10 +3,10 @@ import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import AllianceOnboarding from '../components/AllianceOnboarding';
-import AllianceChatPanel from '../components/AllianceChatPanel';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
+import { allianceHitReward } from '../app/gameUiShared';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { HEROES_CATALOG, HERO_LOCAL, heroThumbSrc } from '../data/heroesCatalog';
 
@@ -286,12 +286,19 @@ const DATE_LOCALES = { ru: 'ru-RU', en: 'en-US', zh: 'zh-CN' };
 function GuildBossBattleOverlay({ battle, bossName, onClose }) {
   const { t } = useI18n();
   if (!battle?.result) return null;
+  // 1.5.2: награда за удар уходит альянсу ({ treasuryGold, glory, toAlliance }) —
+  // ResourceRewardLine её не видит (нет в RES_META), показываем отдельной строкой.
+  const hitReward = allianceHitReward(battle.reward);
   const resultInfo = (
     <div className={`siege-battle-outcome ${battle.defeated ? 'is-win' : ''}`}>
       <span className="siege-battle-outcome__kicker">{bossName}</span>
       <strong>{t('alliance.boss.damageDealt', { n: fmt(battle.damageDealt) })}</strong>
       <span className="guild-attack-reward">
-        <ResourceRewardLine reward={battle.reward} fmt={fmt} iconSize="xs" showPlus />
+        {hitReward ? (
+          <span>{t('alliance.boss.hitReward', { gold: fmt(hitReward.gold), glory: fmt(hitReward.glory) })}</span>
+        ) : (
+          <ResourceRewardLine reward={battle.reward} fmt={fmt} iconSize="xs" showPlus />
+        )}
       </span>
       {battle.defeated && (
         <span className="guild-attack-defeat-msg">

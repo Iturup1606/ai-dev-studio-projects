@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 /**
- * Проверка Real Shop в режиме DRY RUN после деплоя.
+ * Проверка Real Shop после деплоя.
  *
  *   API_URL=https://ageofblood.net npm run check:real-shop
  *
- * Не отправляет реальные on-chain платежи — только catalog + dry-run confirm.
+ * Не отправляет реальные on-chain платежи. Синхронизирован с реальным гейтом:
+ * dry-run confirm на сети mainnet-beta отклоняется ВСЕГДА (см. shop-routes.js,
+ * код DRY_RUN_ON_MAINNET), а createOrder работает только на mainnet-beta —
+ * поэтому «полный dry-run прогон» структурно невозможен, и скрипт проверяет:
+ *   1) конфиг (paymentsReady, network, treasury, валюты);
+ *   2) что приватный rpcUrl НЕ утекает в payment payload заказа;
+ *   3) что dry-run confirm на mainnet отклоняется (ожидаемое поведение
+ *      безопасности), а не выдаёт товар бесплатно.
  */
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
 const EXPECT_TREASURY = (process.env.REAL_SHOP_TREASURY_ADDRESS || '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A').trim();
@@ -25,6 +32,10 @@ function ok(msg) {
   console.log(`✅ ${msg}`);
 }
 
+function note(msg) {
+  console.log(`ℹ️  ${msg}`);
+}
+
 async function jsonFetch(path, opts = {}) {
   const res = await fetch(`${BASE}${path}`, opts);
   const text = await res.text();
@@ -35,7 +46,14 @@ async function jsonFetch(path, opts = {}) {
 
 async function ensureSession() {
   if (sessionToken) return sessionToken;
-  const body = { userId: smokeUserId, profile: { first_name: 'RealShopCheck' }, deviceId: smokeDeviceId };
+  // Новый гость создаётся только явным createGuest:true (см. /api/init в
+  // server.js) — без него сервер отвечает 401 AUTH_REQUIRED.
+  const body = {
+    userId: smokeUserId,
+    profile: { first_name: 'RealShopCheck' },
+    deviceId: smokeDeviceId,
+    createGuest: !guestSecret,
+  };
   if (guestSecret) body.guestSecret = guestSecret;
   const { res, data } = await jsonFetch('/api/init', {
     method: 'POST',
@@ -63,7 +81,7 @@ async function authJson(path, body) {
 }
 
 async function main() {
-  console.log(`\n🛒 Real Shop DRY RUN check: ${BASE}\n`);
+  console.log(`\n🛒 Real Shop check (config + safety gate): ${BASE}\n`);
 
   const { res: healthRes, data: health } = await jsonFetch('/api/health');
   if (!healthRes.ok || !health?.ok) {
@@ -79,15 +97,15 @@ async function main() {
   }
   ok('paymentsReady=true');
 
-  if (catalog.dryRun !== true) {
-    fail(`dryRun=${catalog.dryRun} — для безопасного теста нужен REAL_SHOP_DRY_RUN=1`);
-  }
-  ok('dryRun=true (реальные списания отключены)');
-
   if (catalog.network !== 'mainnet-beta') {
     fail(`network=${catalog.network}, ожидался mainnet-beta`);
   }
   ok('network=mainnet-beta');
+
+  // dryRun — информационно. В production NODE_ENV принудительно выключает его
+  // (shop-config.js); на mainnet-beta dry-run confirm отклоняется гейтом в
+  // любом случае — это проверяется ниже как ОЖИДАЕМОЕ поведение.
+  note(`dryRun=${catalog.dryRun} (на mainnet-beta dry-run confirm всё равно отклоняется)`);
 
   if (catalog.treasuryAddress !== EXPECT_TREASURY) {
     fail(`treasury mismatch: got ${catalog.treasuryAddress}, expected ${EXPECT_TREASURY}`);
@@ -104,6 +122,15 @@ async function main() {
     productId: PRODUCT_ID,
     currency: CURRENCY,
   });
+
+  if (orderData?.code === 'SHOP_LEVEL_REQUIRED') {
+    // Свежий гость ниже минимального уровня — гейт работает как задумано;
+    // проверки уровня оплаты на этом аккаунте невозможны, это норма.
+    ok(`level gate работает: создание заказа отклонено (нужен уровень ${orderData.requiredLevel})`);
+    console.log('\n✅ Real Shop config-check прошёл (payment-проверки пропущены: level gate)\n');
+    return;
+  }
+
   if (!orderRes.ok || !orderData?.order?.orderId) {
     fail(`create order failed: ${orderRes.status} ${JSON.stringify(orderData).slice(0, 200)}`);
   }
@@ -111,14 +138,20 @@ async function main() {
   const orderId = orderData.order.orderId;
   ok(`order created: ${orderId}`);
 
-  if (orderData.payment?.dryRun !== true) {
-    fail('payment.dryRun !== true в ответе create order');
+  if (!orderData.payment) {
+    fail('в ответе create order нет payment payload');
   }
-  if (orderData.payment?.recipientAddress !== EXPECT_TREASURY) {
-    fail(`order recipient != treasury (${orderData.payment?.recipientAddress})`);
+  if ('rpcUrl' in orderData.payment) {
+    fail('payment.rpcUrl утёк клиенту — приватный RPC (ключ Helius) не должен покидать сервер');
   }
-  ok('order payment targets treasury, dryRun flag set');
+  ok('payment payload без rpcUrl (приватный RPC не отдаётся)');
+  if (orderData.payment.recipientAddress !== EXPECT_TREASURY) {
+    fail(`order recipient != treasury (${orderData.payment.recipientAddress})`);
+  }
+  ok('order payment targets treasury');
 
+  // Гейт безопасности: dry-run confirm на mainnet-beta обязан быть отклонён.
+  // Успех здесь означал бы бесплатную выдачу на денежном сервере.
   const { res: confirmRes, data: confirmData } = await authJson(
     `/api/real-shop/orders/${orderId}/confirm`,
     {
@@ -128,16 +161,16 @@ async function main() {
     },
   );
 
-  if (!confirmRes.ok || !confirmData?.ok) {
-    fail(`dry-run confirm failed: ${confirmRes.status} ${JSON.stringify(confirmData).slice(0, 240)}`);
+  if (confirmRes.ok && confirmData?.ok) {
+    fail('dry-run confirm ПРОШЁЛ на mainnet — бесплатная выдача возможна, это критическая уязвимость');
   }
-  if (confirmData.dryRun !== true) {
-    fail('confirm response dryRun !== true');
+  if (confirmData?.code !== 'DRY_RUN_ON_MAINNET') {
+    fail(`dry-run confirm отклонён неожиданным кодом: ${confirmRes.status} ${JSON.stringify(confirmData).slice(0, 240)}`);
   }
-  ok(`dry-run confirm ok, granted: ${JSON.stringify(confirmData.granted || {})}`);
+  ok('dry-run confirm на mainnet отклонён (DRY_RUN_ON_MAINNET) — ожидаемое поведение');
 
-  console.log('\n✅ Real Shop DRY RUN полностью прошёл проверку\n');
-  console.log('REAL_SHOP_DRY_RUN=1 — реальные SOL/USDC не списывались.\n');
+  console.log('\n✅ Real Shop config + safety gate проверены\n');
+  console.log('Реальные SOL/USDC не списывались. Dry-run на mainnet невозможен by design.\n');
 }
 
 main().catch((e) => {

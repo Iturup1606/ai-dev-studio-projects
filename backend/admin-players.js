@@ -197,8 +197,8 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
   // created by resetUserForGameSeason so progress is restorable). Guarded by an
   // explicit confirm phrase like wipe-all. Heavy in serverless; fine for a small base.
   app.post('/api/admin/season/reset', adminAuth, async (req, res) => {
-    if ((req.body && req.body.confirm) !== 'RESET SEASON') {
-      return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON" }' });
+    if ((req.body && req.body.confirm) !== 'RESET SEASON FULL WIPE') {
+      return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON FULL WIPE" }' });
     }
     let map = null;
     if (storage && storage.useKv && storage.loadAllUsers) {
@@ -212,7 +212,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       users[u.id] = u; // ensure in-memory so the save picks it up
       try { resetUserForGameSeason(users[u.id], now); ids.push(u.id); } catch { /* skip a broken profile */ }
     }
-    saveDataToDisk(...ids);
+    await saveDataToDisk(...ids);
     return res.json({ ok: true, reset: ids.length });
   });
 
