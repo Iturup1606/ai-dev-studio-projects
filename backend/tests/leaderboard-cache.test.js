@@ -113,7 +113,8 @@ test('гильдейский борт тоже кэшируется', async () =
 
 test('контракт: saveDataToDisk в server.js пушит метрики в ZSET-лидерборды', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(src, /updateUserLeaderboards,\n\} = require\('\.\/leaderboards'\)/,
+  // \r?\n — на Windows checkout идёт с CRLF (core.autocrlf=true), regex не должен падать.
+  assert.match(src, /updateUserLeaderboards,\r?\n\} = require\('\.\/leaderboards'\)/,
     'updateUserLeaderboards должен импортироваться из ./leaderboards');
   // Хук — единая точка в saveDataToDisk (не обвязка каждого роута).
   const save = src.slice(src.indexOf('function saveDataToDisk'));

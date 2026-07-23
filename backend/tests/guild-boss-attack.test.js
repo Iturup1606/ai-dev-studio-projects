@@ -13,6 +13,18 @@ const RAID_BOSS_CYCLE_MS = 7 * 24 * 60 * 60 * 1000;
 const RAID_BOSS_ACTIVE_MS = 4 * 24 * 60 * 60 * 1000;
 const RAID_BOSS_EPOCH = Date.UTC(2026, 6, 12);
 
+// Детерминизм: босс активен только 4 дня из 7-дневного цикла, поэтому «сейчас»
+// фиксируем внутри активного окна цикла 0 — иначе в 3 «мёртвых» дня недели роут
+// честно отвечает 409 GUILD_BOSS_INACTIVE и тесты падают от календарной даты.
+// Мокается только время; бой по-прежнему идёт через реальный роут и simulateBattle.
+const FIXED_NOW = RAID_BOSS_EPOCH + 24 * 60 * 60 * 1000; // окно [EPOCH, EPOCH+4d)
+const RealDate = Date;
+class FixedDate extends RealDate {
+  constructor(...args) { super(...(args.length ? args : [FIXED_NOW])); }
+  static now() { return FIXED_NOW; }
+}
+global.Date = FixedDate;
+
 function mkBoss(level = 3) {
   const cycle = Math.max(0, Math.floor((Date.now() - RAID_BOSS_EPOCH) / RAID_BOSS_CYCLE_MS));
   const startsAt = RAID_BOSS_EPOCH + cycle * RAID_BOSS_CYCLE_MS;
