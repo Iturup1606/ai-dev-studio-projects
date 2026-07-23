@@ -34,58 +34,69 @@ test('потолки пулов: PvP 10, подземелье 12, башня 12;
   assert.equal(towerEnergy.get({}), 12);
 });
 
-test('пустой пул: spend возвращает false и не уходит в минус', () => {
-  const user = { arenaEnergy: 0, arenaEnergyUpdatedAt: Date.now() };
+test('пустой дневной пул PvP: spend=false, msUntilNext = время до полуночи UTC', () => {
+  // PvP — дневной пул (сброс в полночь UTC), внутридневного регена нет.
+  const today = Math.floor(Date.now() / 86400000);
+  const user = { arenaEnergy: 0, arenaEnergyDay: today };
   assert.equal(pvpEnergy.get(user), 0);
   assert.equal(pvpEnergy.spend(user), false);
   assert.equal(user.arenaEnergy, 0);
   const ms = pvpEnergy.msUntilNext(user);
-  assert.ok(ms > 0 && ms <= REGEN_MS, `до следующей попытки <= интервала, получено ${ms}`);
+  assert.ok(ms > 0 && ms <= 86400000, `до сброса <= суток, получено ${ms}`);
 });
 
-test('реген +1 за каждый полный интервал 5 минут', () => {
+test('новые сутки восстанавливают дневной пул PvP до максимума', () => {
+  // Смена UTC-суток: бесплатный запас восстановлен, купленный overflow сгорает.
+  assert.equal(pvpEnergy.get({ arenaEnergy: 0, arenaEnergyDay: -999 }), 10);
+  assert.equal(pvpEnergy.get({ arenaEnergy: 25, arenaEnergyDay: -999 }), 10);
+});
+
+test('реген подземелья +1 за каждый полный интервал 5 минут', () => {
   withMockedNow(({ advance }) => {
-    const user = { arenaEnergy: 5, arenaEnergyUpdatedAt: Date.now() };
+    const user = { dungeonEnergy: 5, dungeonEnergyUpdatedAt: Date.now() };
     advance(REGEN_MS - 1);
-    assert.equal(pvpEnergy.get(user), 5, 'неполный интервал не даёт регена');
+    assert.equal(dungeonEnergy.get(user), 5, 'неполный интервал не даёт регена');
     advance(1);
-    assert.equal(pvpEnergy.get(user), 6, '+1 за полный интервал');
+    assert.equal(dungeonEnergy.get(user), 6, '+1 за полный интервал');
     advance(2 * REGEN_MS);
-    assert.equal(pvpEnergy.get(user), 8, '+2 за два интервала');
+    assert.equal(dungeonEnergy.get(user), 8, '+2 за два интервала');
   });
 });
 
 test('реген не поднимает запас выше потолка', () => {
   withMockedNow(({ advance }) => {
-    const user = { arenaEnergy: 9, arenaEnergyUpdatedAt: Date.now() };
+    const user = { dungeonEnergy: 11, dungeonEnergyUpdatedAt: Date.now() };
     advance(10 * REGEN_MS);
-    assert.equal(pvpEnergy.get(user), 10);
+    assert.equal(dungeonEnergy.get(user), 12);
   });
 });
 
 test('spend из полного пула запускает таймер регена с момента траты', () => {
   withMockedNow(({ advance, now }) => {
     const user = {};
-    assert.equal(pvpEnergy.get(user), 10);
+    assert.equal(dungeonEnergy.get(user), 12);
     advance(REGEN_MS / 2);
-    assert.equal(pvpEnergy.spend(user), true);
-    assert.equal(user.arenaEnergy, 9);
+    assert.equal(dungeonEnergy.spend(user), true);
+    assert.equal(user.dungeonEnergy, 11);
     // Таймер перезапущен на момент траты, а не тикает с инициализации пула.
-    assert.equal(user.arenaEnergyUpdatedAt, now());
-    assert.equal(pvpEnergy.msUntilNext(user), REGEN_MS);
+    assert.equal(user.dungeonEnergyUpdatedAt, now());
+    assert.equal(dungeonEnergy.msUntilNext(user), REGEN_MS);
     advance(REGEN_MS / 2);
-    assert.equal(pvpEnergy.get(user), 9, 'полуинтервал после траты ещё не регенит');
+    assert.equal(dungeonEnergy.get(user), 11, 'полуинтервал после траты ещё не регенит');
     advance(REGEN_MS / 2);
-    assert.equal(pvpEnergy.get(user), 10);
+    assert.equal(dungeonEnergy.get(user), 12);
   });
 });
 
-test('старые сейвы с запасом выше потолка клампятся вниз', () => {
-  withMockedNow(() => {
+test('докупленный запас выше потолка НЕ срезается — overflow сохраняется, реген стоит', () => {
+  withMockedNow(({ advance }) => {
     const longAgo = Date.now() - 100 * REGEN_MS;
-    assert.equal(pvpEnergy.get({ arenaEnergy: 25, arenaEnergyUpdatedAt: longAgo }), 10);
-    assert.equal(dungeonEnergy.get({ dungeonEnergy: 99, dungeonEnergyUpdatedAt: longAgo }), 12);
-    assert.equal(towerEnergy.get({ towerEnergy: 15, towerEnergyUpdatedAt: longAgo }), 12);
+    // Подземелье/башня: докуп сверх капа сохраняется, реген не тикает пока выше max.
+    const dungeon = { dungeonEnergy: 99, dungeonEnergyUpdatedAt: longAgo };
+    assert.equal(dungeonEnergy.get(dungeon), 99);
+    advance(10 * REGEN_MS);
+    assert.equal(dungeonEnergy.get(dungeon), 99, 'реген не поднимает поверх overflow');
+    assert.equal(towerEnergy.get({ towerEnergy: 15, towerEnergyUpdatedAt: longAgo }), 15);
   });
 });
 
