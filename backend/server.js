@@ -69,7 +69,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS } = require('./pve-monsters');
+const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -482,111 +482,12 @@ const starterHeroDeps = () => ({
   starterTemplateIds: STARTER_HERO_IDS,
 });
 
-// ── Враги этажей/карты: герои каталога, редкость растёт со сложностью ──
-function pveDifficulty(user, ctx = {}) {
-  if (ctx.worldIdx != null && ctx.stageIdx != null) return ctx.worldIdx * 10 + ctx.stageIdx + 1;
-  if (ctx.floor != null) return ctx.floor;
-  if (ctx.waveNum != null) return 3 + ctx.waveNum * 2;
-  return Math.max(0, user.pveTier ?? user.wins ?? 0);
-}
-
-function enemyCountForDifficulty(d, ctx = {}) {
-  if (ctx.forceCount != null) return ctx.forceCount;
-  // Всегда 3 врага, начиная с 1 этажа (в т.ч. боссовые этажи собираются из 3 юнитов).
-  return 3;
-}
-
-/** Веса редкости врагов по сложности (этаж / карта). Mythic не в пуле. */
-function enemyRarityWeights(d) {
-  if (d < 8) return { common: 70, uncommon: 30 };
-  if (d < 15) return { common: 35, uncommon: 45, rare: 20 };
-  if (d < 25) return { uncommon: 25, rare: 45, epic: 30 };
-  if (d < 40) return { rare: 20, epic: 50, legendary: 30 };
-  return { rare: 10, epic: 40, legendary: 50 };
-}
-
-function pickWeightedRarity(weights, seed) {
-  const entries = Object.entries(weights).filter(([, w]) => w > 0);
-  if (!entries.length) return 'common';
-  const total = entries.reduce((s, [, w]) => s + w, 0);
-  let roll = Math.abs(seed * 1103515245 + 12345) % total;
-  for (const [rarity, w] of entries) {
-    if (roll < w) return rarity;
-    roll -= w;
-  }
-  return entries[entries.length - 1][0];
-}
-
-function buildEnemyHeroTeam(user, ctx = {}) {
-  const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
-  const count = enemyCountForDifficulty(difficulty, ctx);
-  const used = new Set();
-  const monsterIds = [];
-  const pool = pveEnemyPool(ctx.enemyArt);
-
-  // Форс-моб в центр (напр. босс-капитан Карты на 10-м этаже).
-  if (ctx.forceMonsterId && MONSTER_BASE_STATS[ctx.forceMonsterId]) {
-    monsterIds.push(ctx.forceMonsterId);
-    used.add(ctx.forceMonsterId);
-  }
-
-  for (let i = monsterIds.length; i < count; i++) {
-    const seed = difficulty * 17 + i * 31 + (Number(ctx.floor) || 0) * 7 + (Number(ctx.worldIdx) || 0) * 13;
-    const candidates = pool.filter((id) => !used.has(id));
-    if (!candidates.length) break;
-      // если редкость выбрана, но все уже заняты — берём любую доступную из пула
-    const id = candidates[Math.abs(seed) % candidates.length];
-    monsterIds.push(id);
-    used.add(id);
-  }
-
-  const level = Math.max(1, Math.floor(2 + difficulty * 0.55));
-  const powerMult = 1 + difficulty * 0.042;
-  const bossMult = ctx.isBoss ? 1.4 : 1;
-  const waveMult = ctx.waveScale || 1;
-
-  return monsterIds.map((monsterId, i) => {
-    const lvl = level + i;
-    const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
-    const dmgMult = 1 + difficulty * 0.02;
-    const base = MONSTER_BASE_STATS[monsterId];
-    const stats = {
-      str: Math.round(base.str * statMult * dmgMult),
-      int: Math.round(base.int * statMult * dmgMult),
-      sta: Math.round(base.sta * statMult),
-      agi: Math.round(base.agi * statMult),
-      acc: Math.round(base.acc * statMult),
-    };
-    const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
-    const monsterSkills = pveMonsterSkills(monsterId);
-    const typeMods = getMonsterTypeMods(monsterId);
-    const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
-    return {
-      templateId: monsterId,
-      monsterId,
-      unitType: 'monster',
-      name: pveMonsterDisplayName(monsterId),
-      element: base.element,
-      rarity: base.rarity,
-      level: lvl,
-      stats: {
-        ...stats,
-        agi: Math.round(stats.agi * (typeMods?.agiMult || 1)),
-      },
-      maxHp,
-      damageMult: (typeMods?.damageMult || 1),
-      critChanceBonus: typeMods?.critBonus || 0,
-      statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
-      role: base.role || inferRole(stats),
-      isBoss: !!ctx.isBoss,
-      image: pveMonsterBattleImageById(monsterId),
-      skills: monsterSkills.map(s => ({
-        ...s,
-        level: s.unlockLevel <= skillLvl ? skillLvl : 0,
-      })),
-    };
-  });
-}
+// ── Враги этажей/карты/башни ──
+// pveDifficulty / enemyCountForDifficulty / buildEnemyHeroTeam перенесены
+// в pve-monsters.js (1.5.0) — там же низкоэтажный демпфер подземелья.
+// Мёртвые enemyRarityWeights/pickWeightedRarity удалены (1.5.0): редкость
+// монстров не взвешивалась — этот код никогда не вызывался и вводил в
+// заблуждение.
 
 /** Допустимые редкости вражеских героев Башни по этажу (до легендарных, без мификов). */
 function towerHeroRarities(floor) {
