@@ -211,33 +211,6 @@ def draw_ghost(d: ImageDraw.ImageDraw) -> None:
         d.arc((x, 600, x + 40, 680), 0, 180, fill=(200, 220, 255, 160), width=8)
 
 
-def draw_boss_hydra(d: ImageDraw.ImageDraw) -> None:
-    d.ellipse((120, 480, 520, 680), fill='#2a5848')
-    for i, ox in enumerate([180, 280, 380]):
-        d.ellipse((ox, 120 + i * 30, ox + 120, 320 + i * 30), fill='#3a7868')
-        d.ellipse((ox + 35, 180 + i * 30, ox + 55, 205 + i * 30), fill='#101010')
-        d.ellipse((ox + 75, 180 + i * 30, ox + 95, 205 + i * 30), fill='#101010')
-
-
-def draw_boss_dragon(d: ImageDraw.ImageDraw) -> None:
-    d.ellipse((100, 420, 540, 680), fill='#4a1818')
-    d.ellipse((280, 80, 480, 380), fill='#6a2020')
-    d.polygon([(480, 200), (620, 160), (520, 300)], fill='#5a1818')
-    d.ellipse((340, 180, 375, 220), fill='#ffcc20')
-    d.ellipse((400, 180, 435, 220), fill='#ffcc20')
-    d.polygon([(300, 320), (260, 420), (340, 380)], fill='#3a1010')
-
-
-def draw_boss_lich(d: ImageDraw.ImageDraw) -> None:
-    d.polygon([(320, 60), (260, 200), (380, 200)], fill='#2a2040')
-    d.rectangle((290, 200, 350, 640), fill='#3a2850')
-    d.ellipse((300, 240, 325, 270), fill='#80c0ff')
-    d.ellipse((335, 240, 360, 270), fill='#80c0ff')
-    d.polygon([(250, 300), (180, 500), (260, 480)], fill='#4a3868')
-    d.polygon([(390, 300), (460, 500), (380, 480)], fill='#4a3868')
-    d.ellipse((260, 500, 380, 680), fill=(80, 60, 120, 120))
-
-
 DRAWERS = {
     'goblin': draw_goblin,
     'wolf': draw_wolf,
@@ -257,11 +230,7 @@ DRAWERS = {
     'ghost': draw_ghost,
 }
 
-BOSSES = {
-    'boss_swamp_hydra': draw_boss_hydra,
-    'boss_sand_colossus': draw_boss_dragon,
-    'boss_frost_lich': draw_boss_lich,
-}
+BOSSES = {}
 
 
 def render(name: str, drawer) -> None:

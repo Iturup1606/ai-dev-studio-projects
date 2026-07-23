@@ -25,8 +25,10 @@
     "frostfang": "ice-furred dire beast with crystal fangs, frozen mane and blizzard breath"
   },
   "bosses": {
-    "boss_swamp_hydra": "three-headed swamp hydra rising from murky scales, dripping jaws, toxic green mist",
-    "boss_sand_colossus": "colossal sand dragon golem with cracked sandstone armor, glowing amber eyes, desert storm dust",
-    "boss_frost_lich": "undead frost lich king in ice crown and rotting royal robes, blue necromantic aura, skeletal hands"
+    "boss_gravemaw_colossus": "colossal undead grave colossus in rusted tombstone armor, bone jawed maw, glowing red eyes, massive executioner blade",
+    "boss_bloodroot_matriarch": "monstrous bloodroot matriarch beast of twisted thorned vines and bark, glowing crimson sap core, root tendrils",
+    "boss_abyssal_chain_tyrant": "demonic abyssal chain tyrant warrior in spiked dark plate, wrapped in burning chains, huge hooked chain axe",
+    "boss_frosthorn_behemoth": "massive frost behemoth beast with ice crystal horns and glacial armor plates, frozen spiked tail, blizzard aura",
+    "boss_stormscale_devourer": "black storm dragon with crackling blue lightning veins, jagged thunder scales, spread wings and glowing electric eyes"
   }
 }

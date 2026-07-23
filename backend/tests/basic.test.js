@@ -994,7 +994,13 @@ describe('tower win-rate simulator', () => {
   });
 
   it('milestone bosses expose real battle sprites', () => {
-    for (const [floor, file] of [[10, 'boss_swamp_hydra.webp'], [20, 'boss_sand_colossus.webp'], [30, 'boss_frost_lich.webp']]) {
+    for (const [floor, file] of [
+      [10, 'boss_gravemaw_colossus.webp'],
+      [20, 'boss_bloodroot_matriarch.webp'],
+      [30, 'boss_abyssal_chain_tyrant.webp'],
+      [40, 'boss_frosthorn_behemoth.webp'],
+      [50, 'boss_stormscale_devourer.webp'],
+    ]) {
       const boss = buildSuperMonsterTeam(floor, 10)[0];
       const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', file);
       assert.equal(fs.existsSync(asset), true, `F${floor} boss sprite missing`);

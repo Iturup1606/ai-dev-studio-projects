@@ -14,42 +14,68 @@ const WEEKLY_BOSS_MODIFIERS = [
 
 const SUPER_MONSTER_TEMPLATES = {
   10: {
-    templateId: 'boss_swamp_hydra',
-    name: 'Пожиратель Топей',
+    templateId: 'boss_gravemaw_colossus',
+    name: 'Колосс Могильной Пасти',
     element: 'neutral',
     role: 'tank',
     base: { str: 24, int: 9, sta: 32, agi: 8, acc: 11 },
     skills: [
-      { slot: 1, icon: '🐊', name: 'Топейное Сокрушение', unlockLevel: 1 },
-      { slot: 2, icon: '☠️', name: 'Ядовитая Миазма', unlockLevel: 1, behavior: { mark: true, antiHeal: true } },
-      { slot: 3, icon: '🛡️', name: 'Чешуя Болота', unlockLevel: 1, behavior: { taunt: true } },
-      { slot: 4, icon: '🌊', name: 'Прилив Тьмы', unlockLevel: 1 },
+      { slot: 1, icon: '🪓', name: 'Могильный Разлом', unlockLevel: 1 },
+      { slot: 2, icon: '💀', name: 'Пасть Костяного Трона', unlockLevel: 1, behavior: { mark: true } },
+      { slot: 3, icon: '🛡️', name: 'Некротическая Броня', unlockLevel: 1, behavior: { taunt: true } },
+      { slot: 4, icon: '🔔', name: 'Погребальный Колокол', unlockLevel: 1 },
     ],
   },
   20: {
-    templateId: 'boss_sand_colossus',
-    name: 'Колосс Пустошей',
-    element: 'fire',
-    role: 'tank',
-    base: { str: 26, int: 11, sta: 30, agi: 10, acc: 13 },
-    skills: [
-      { slot: 1, icon: '🦂', name: 'Удар Песков', unlockLevel: 1 },
-      { slot: 2, icon: '🔥', name: 'Огненная Буря', unlockLevel: 1 },
-      { slot: 3, icon: '🪨', name: 'Каменная Броня', unlockLevel: 1, behavior: { taunt: true } },
-      { slot: 4, icon: '🌪️', name: 'Песчаный Вихрь', unlockLevel: 1 },
-    ],
-  },
-  30: {
-    templateId: 'boss_frost_lich',
-    name: 'Ледяной Лич',
-    element: 'ice',
+    templateId: 'boss_bloodroot_matriarch',
+    name: 'Матриарх Кровавых Корней',
+    element: 'neutral',
     role: 'mage',
     base: { str: 11, int: 30, sta: 18, agi: 14, acc: 20 },
     skills: [
-      { slot: 1, icon: '❄️', name: 'Ледяной Шип', unlockLevel: 1, behavior: { mark: true } },
-      { slot: 2, icon: '🌀', name: 'Метель', unlockLevel: 1 },
-      { slot: 3, icon: '💀', name: 'Проклятие Холода', unlockLevel: 1, behavior: { antiHeal: true } },
-      { slot: 4, icon: '🧊', name: 'Вечная Зима', unlockLevel: 1 },
+      { slot: 1, icon: '🌿', name: 'Кровавые Лозы', unlockLevel: 1, behavior: { mark: true } },
+      { slot: 2, icon: '☠️', name: 'Гнилостные Споры', unlockLevel: 1, behavior: { antiHeal: true } },
+      { slot: 3, icon: '🕸️', name: 'Корневой Плен', unlockLevel: 1, behavior: { slow: true } },
+      { slot: 4, icon: '🩸', name: 'Сердце Чащи', unlockLevel: 1 },
+    ],
+  },
+  30: {
+    templateId: 'boss_abyssal_chain_tyrant',
+    name: 'Тиран Бездонных Цепей',
+    element: 'fire',
+    role: 'warrior',
+    base: { str: 26, int: 11, sta: 30, agi: 10, acc: 13 },
+    skills: [
+      { slot: 1, icon: '⛓️', name: 'Цепной Рассекатель', unlockLevel: 1 },
+      { slot: 2, icon: '🔗', name: 'Кандалы Бездны', unlockLevel: 1, behavior: { stun: true } },
+      { slot: 3, icon: '🔥', name: 'Пылающие Оковы', unlockLevel: 1, behavior: { taunt: true } },
+      { slot: 4, icon: '🪓', name: 'Приговор Тирана', unlockLevel: 1 },
+    ],
+  },
+  40: {
+    templateId: 'boss_frosthorn_behemoth',
+    name: 'Мразорогий Бегемот',
+    element: 'ice',
+    role: 'tank',
+    base: { str: 25, int: 10, sta: 33, agi: 8, acc: 11 },
+    skills: [
+      { slot: 1, icon: '❄️', name: 'Ледяной Рог', unlockLevel: 1, behavior: { freeze: true } },
+      { slot: 2, icon: '🌨️', name: 'Метельная Ярость', unlockLevel: 1 },
+      { slot: 3, icon: '🧊', name: 'Ледниковый Панцирь', unlockLevel: 1, behavior: { taunt: true } },
+      { slot: 4, icon: '🏔️', name: 'Вечная Мерзлота', unlockLevel: 1 },
+    ],
+  },
+  50: {
+    templateId: 'boss_stormscale_devourer',
+    name: 'Грозошкурый Пожиратель',
+    element: 'lightning',
+    role: 'warrior',
+    base: { str: 27, int: 14, sta: 29, agi: 12, acc: 14 },
+    skills: [
+      { slot: 1, icon: '⚡', name: 'Грозовой Разряд', unlockLevel: 1 },
+      { slot: 2, icon: '🐉', name: 'Оглушающий Рёв', unlockLevel: 1, behavior: { silence: true } },
+      { slot: 3, icon: '🛡️', name: 'Штормовая Чешуя', unlockLevel: 1, behavior: { reflect: true } },
+      { slot: 4, icon: '🌩️', name: 'Пожирание Бури', unlockLevel: 1 },
     ],
   },
 };
@@ -60,7 +86,7 @@ function weeklyBossModifier(now = Date.now()) {
 }
 
 function superMonsterTemplateForFloor(floor, now = Date.now()) {
-  const key = floor <= 30 ? floor : (((Math.floor(floor / 10) - 1) % 3) + 1) * 10;
+  const key = floor <= 50 ? floor : (((Math.floor(floor / 10) - 1) % 5) + 1) * 10;
   const template = SUPER_MONSTER_TEMPLATES[key] || SUPER_MONSTER_TEMPLATES[10];
   return { ...template, weeklyModifier: weeklyBossModifier(now) };
 }
@@ -70,7 +96,7 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
  * are untouched, so this tunes the milestones without weakening anyone globally.
  *
  * Calibrated against tower-winrate-sim with the reference level-10 team
- * (600 runs/floor): F10 ≈ 82%, F20 ≈ 65%, F30 ≈ 52%. Previously F10 sat at ~98%
+ * (seeded runs/floor): F10 ≈ 87%, F20 ≈ 63%, F30 ≈ 41%. Previously F10 sat at ~98%
  * (a free win that made the first milestone meaningless) and F30 at ~62%, above
  * its intended 20–60% band. Re-check with tests/basic.test.js after any change to
  * hero stats, equipment rolls or the combat engine — those shift these numbers.
@@ -79,7 +105,10 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
 // Bumped at F20/F30 to offset the new front-line "cover" mechanic, which lets a
 // player's tanks shield their back row — without this compensation the milestone
 // win rates drifted above their bands.
-const BOSS_DIFF = { f10: 1.78, f20: 1.12, f30: 1.08 };
+// Recalibrated for the 5-boss roster (v1.4.9+): F20 got the control-mage
+// matriarch (offenseMult 0.5 → needed a higher budget), F30 got the full-offense
+// chain tyrant (stun + taunt → needed a lower budget to stay playable).
+const BOSS_DIFF = { f10: 1.78, f20: 1.5, f30: 0.8 };
 function bossDifficultyMult(floor) {
   if (floor <= 10) return BOSS_DIFF.f10;
   if (floor <= 20) return BOSS_DIFF.f20;
@@ -100,9 +129,9 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
     : 1 + 10 * 0.022 + (floor - 10) * 0.014;
   const statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
   const dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
-  // The lich is a control mage with several anti-heal effects; lower its raw
-  // damage budget so the mechanics add pressure without creating a wipe wall.
-  const offenseMult = def.templateId === 'boss_frost_lich' ? 0.5 : 1;
+  // Матриарх — контроль-босс с anti-heal/замедлением; занижаем её сырой урон,
+  // чтобы механики давили без вайп-стены (множитель переехал со старого Ледяного Лича).
+  const offenseMult = def.templateId === 'boss_bloodroot_matriarch' ? 0.5 : 1;
   const stats = {
     str: Math.round(def.base.str * statMult * dmgMult * offenseMult),
     int: Math.round(def.base.int * statMult * dmgMult * offenseMult),

@@ -62,15 +62,6 @@ JOBS = {
             'feathered body, sharp taloned bird legs, COMPLETE full body head wings torso legs talons visible'
         ),
     },
-    'boss_frost_lich': {
-        'style': STYLE_BOSS,
-        'subject': (
-            'frost lich king, undead sorcerer wearing ornate spiked ice crown, '
-            'heavy tattered dark blue and silver robes, glowing cyan eyes, frost staff, '
-            'SOLID OPAQUE body NOT translucent NOT ghostly NOT fading, '
-            'clear readable sharp silhouette, facing RIGHT'
-        ),
-    },
     'skeleton-archer': {
         'style': STYLE_MONSTER,
         'subject': (
