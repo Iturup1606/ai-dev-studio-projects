@@ -518,6 +518,128 @@ function bossStanceImage(templateId) {
   return `/images/monsters/battle-stance/${templateId}.webp?v=${MONSTER_ART_VER}`;
 }
 
+// ── Генерация вражеских команд PvE (перенесено из server.js, 1.5.0) ──
+const { inferRole } = require('./combat-engine');
+
+/** Сложность PvE по контексту: этаж подземелья / клетка карты / волна. */
+function pveDifficulty(user, ctx = {}) {
+  if (ctx.worldIdx != null && ctx.stageIdx != null) return ctx.worldIdx * 10 + ctx.stageIdx + 1;
+  if (ctx.floor != null) return ctx.floor;
+  if (ctx.waveNum != null) return 3 + ctx.waveNum * 2;
+  return Math.max(0, user.pveTier ?? user.wins ?? 0);
+}
+
+function enemyCountForDifficulty(d, ctx = {}) {
+  if (ctx.forceCount != null) return ctx.forceCount;
+  // Всегда 3 врага, начиная с 1 этажа (в т.ч. боссовые этажи собираются из 3 юнитов).
+  return 3;
+}
+
+/**
+ * Низкоэтажный демпфер подземелья (1.5.0). Пул монстров подземелья — mid-game
+ * по базам (str 24–40 против 7–13 у стартового отряда), слабых мобов в пуле
+ * нет, а редкость при выборе не учитывалась — на 1 этаже стояли эпик/легенда,
+ * непроходимые для новичка (0–22% винрейта). Множители подобраны симуляцией
+ * (1000 боёв/этаж, стартовый отряд 1 уровня) под целевую кривую
+ * F1 ~87% → F5 ~50% → F9 ~33%; значения немонотонны, т.к. компенсируют
+ * фиксированный микс монстров этажа (два танка на F7 vs один на F6).
+ * Только type 'pve' с floor < 10 — башня, карта, волны, PvP и боссы не затронуты.
+ */
+const DUNGEON_LOWFLOOR_STAT_MULT = {
+  1: 0.72, 2: 0.74, 3: 0.82, 4: 0.75, 5: 0.71, 6: 0.71, 7: 0.65, 8: 0.60, 9: 0.58,
+};
+/** Медленная кривая уровней на низких этажах: F1 → 1, F3 → 2, F6 → 3, F8 → 4. */
+const DUNGEON_LOWFLOOR_LEVEL_K = 0.4;
+
+function isLowDungeonFloor(ctx = {}) {
+  const floor = Number(ctx.floor);
+  return ctx.type === 'pve' && Number.isFinite(floor) && floor >= 1 && floor < 10;
+}
+
+function dungeonLowFloorStatMult(floor) {
+  return DUNGEON_LOWFLOOR_STAT_MULT[Number(floor)] ?? 1;
+}
+
+function dungeonLowFloorBaseLevel(floor) {
+  return Math.max(1, Math.round(1 + (Number(floor) - 1) * DUNGEON_LOWFLOOR_LEVEL_K));
+}
+
+function buildEnemyHeroTeam(user, ctx = {}) {
+  const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
+  const count = enemyCountForDifficulty(difficulty, ctx);
+  const used = new Set();
+  const monsterIds = [];
+  const pool = pveEnemyPool(ctx.enemyArt);
+
+  // Форс-моб в центр (напр. босс-капитан Карты на 10-м этаже).
+  if (ctx.forceMonsterId && MONSTER_BASE_STATS[ctx.forceMonsterId]) {
+    monsterIds.push(ctx.forceMonsterId);
+    used.add(ctx.forceMonsterId);
+  }
+
+  for (let i = monsterIds.length; i < count; i += 1) {
+    const seed = difficulty * 17 + i * 31 + (Number(ctx.floor) || 0) * 7 + (Number(ctx.worldIdx) || 0) * 13;
+    const candidates = pool.filter((id) => !used.has(id));
+    if (!candidates.length) break;
+      // если редкость выбрана, но все уже заняты — берём любую доступную из пула
+    const id = candidates[Math.abs(seed) % candidates.length];
+    monsterIds.push(id);
+    used.add(id);
+  }
+
+  // Низкие этажи подземелья: уровни и статы приглушены, чтобы стартовый
+  // отряд проходил вход в режим (см. DUNGEON_LOWFLOOR_STAT_MULT).
+  const lowDungeon = isLowDungeonFloor(ctx);
+  const level = lowDungeon
+    ? dungeonLowFloorBaseLevel(ctx.floor)
+    : Math.max(1, Math.floor(2 + difficulty * 0.55));
+  const powerMult = (1 + difficulty * 0.042) * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1);
+  const bossMult = ctx.isBoss ? 1.4 : 1;
+  const waveMult = ctx.waveScale || 1;
+
+  return monsterIds.map((monsterId, i) => {
+    const lvl = level + i;
+    const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
+    const dmgMult = 1 + difficulty * 0.02;
+    const base = MONSTER_BASE_STATS[monsterId];
+    const stats = {
+      str: Math.round(base.str * statMult * dmgMult),
+      int: Math.round(base.int * statMult * dmgMult),
+      sta: Math.round(base.sta * statMult),
+      agi: Math.round(base.agi * statMult),
+      acc: Math.round(base.acc * statMult),
+    };
+    const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
+    const monsterSkills = pveMonsterSkills(monsterId);
+    const typeMods = getMonsterTypeMods(monsterId);
+    const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
+    return {
+      templateId: monsterId,
+      monsterId,
+      unitType: 'monster',
+      name: pveMonsterDisplayName(monsterId),
+      element: base.element,
+      rarity: base.rarity,
+      level: lvl,
+      stats: {
+        ...stats,
+        agi: Math.round(stats.agi * (typeMods?.agiMult || 1)),
+      },
+      maxHp,
+      damageMult: (typeMods?.damageMult || 1),
+      critChanceBonus: typeMods?.critBonus || 0,
+      statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
+      role: base.role || inferRole(stats),
+      isBoss: !!ctx.isBoss,
+      image: pveMonsterBattleImageById(monsterId),
+      skills: monsterSkills.map(s => ({
+        ...s,
+        level: s.unlockLevel <= skillLvl ? skillLvl : 0,
+      })),
+    };
+  });
+}
+
 module.exports = {
   PVE_MONSTER_STANCES,
   MAP_UNDEAD_STANCES,
@@ -537,4 +659,11 @@ module.exports = {
   pveMonsterBattleImage,
   pveMonsterBattleImageById,
   bossStanceImage,
+  pveDifficulty,
+  enemyCountForDifficulty,
+  DUNGEON_LOWFLOOR_STAT_MULT,
+  isLowDungeonFloor,
+  dungeonLowFloorStatMult,
+  dungeonLowFloorBaseLevel,
+  buildEnemyHeroTeam,
 };
