@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
-  "installCommand": "npm install && npm install --prefix frontend && npm install --prefix backend",
+  "installCommand": "npm install && npm install --prefix frontend && npm install --prefix backend && (python3 -m pip install --quiet Pillow || pip3 install --quiet Pillow || true)",
   "headers": [
     {
       "source": "/images/(.*)",
