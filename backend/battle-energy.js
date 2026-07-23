@@ -1,30 +1,29 @@
 /**
- * Пулы попыток для боевых режимов: энергия копится со временем.
+ * Пулы попыток для боевых режимов.
  *
- * У каждого режима свой запас и своё поле в user:
- *   PvP        — arenaEnergy    (макс 10)
- *   Подземелье — dungeonEnergy  (макс 12)
- *   Башня      — towerEnergy    (макс 12)
- * Реген общий: +1 каждые 5 минут = 12 в час.
+ *   PvP        — arenaEnergy:   10 БЕСПЛАТНЫХ боёв В ДЕНЬ (сброс в полночь UTC),
+ *                дальше — только покупка. Купленные бои сгорают в полночь.
+ *   Подземелье — dungeonEnergy: 12, реген +1 каждые 5 минут (12/час).
+ *   Башня      — towerEnergy:   12, реген +1 каждые 5 минут (12/час).
+ *
+ * Покупка (все режимы): +10 боёв за 200 кристаллов, допускается запас
+ * СВЕРХ капа — реген при этом стоит, пока запас не опустится ниже max.
  */
 
 const REGEN_MS = 5 * 60 * 1000; // +1 попытка каждые 5 минут → 12/час
 
-/**
- * Фабрика пула. field — поле счётчика в user, updatedField — метка времени.
- * max — потолок запаса.
- */
+const BUY_BATTLES_COUNT = 10;
+const BUY_BATTLES_COST = 200; // кристаллы
+
+/** Пул с регеном по времени (подземелье, башня). */
 function makeEnergyPool({ field, updatedField, max, regenMs = REGEN_MS }) {
   function get(user) {
     if (user[field] === undefined) {
       user[field] = max;
       user[updatedField] = Date.now();
     }
-    // Клампим вниз, если потолок урезали (старые сейвы могли хранить больше).
-    if (user[field] >= max) {
-      user[field] = max;
-      return max;
-    }
+    // Запас может быть ВЫШЕ капа (докуплен) — не срезаем, реген просто стоит.
+    if (user[field] >= max) return user[field];
     const elapsed = Date.now() - (user[updatedField] || Date.now());
     const regen = Math.floor(elapsed / regenMs);
     if (regen > 0) {
@@ -39,14 +38,18 @@ function makeEnergyPool({ field, updatedField, max, regenMs = REGEN_MS }) {
     return regenMs - (Date.now() - user[updatedField]);
   }
 
-  // Списать одну попытку. Возвращает false, если пусто.
   function spend(user) {
     const cur = get(user);
     if (cur <= 0) return false;
-    // Если запас был полон — запускаем таймер регена от момента траты.
     if (user[field] >= max) user[updatedField] = Date.now();
     user[field] = cur - 1;
     return true;
+  }
+
+  function grant(user, amount) {
+    get(user);
+    user[field] += amount;
+    return user[field];
   }
 
   function refill(user) {
@@ -58,17 +61,69 @@ function makeEnergyPool({ field, updatedField, max, regenMs = REGEN_MS }) {
     return { current: get(user), max, msUntilNext: msUntilNext(user) };
   }
 
-  return { get, msUntilNext, spend, refill, publicState, max, field, updatedField };
+  return { get, msUntilNext, spend, grant, refill, publicState, max, field, updatedField };
 }
 
-const pvpEnergy = makeEnergyPool({ field: 'arenaEnergy', updatedField: 'arenaEnergyUpdatedAt', max: 10 });
+/** Дневной пул (PvP): max бесплатных в сутки, сброс в полночь UTC. */
+function makeDailyPool({ field, dayField, max }) {
+  const dayKey = (now = Date.now()) => Math.floor(now / 86400000);
+
+  function get(user) {
+    const today = dayKey();
+    if (user[dayField] !== today) {
+      // Новый день: бесплатный запас восстановлен, купленный остаток сгорает.
+      user[field] = max;
+      user[dayField] = today;
+    }
+    if (typeof user[field] !== 'number') user[field] = max;
+    return user[field];
+  }
+
+  function msUntilNext(user) {
+    if (get(user) > 0) return 0;
+    const now = Date.now();
+    return (dayKey(now) + 1) * 86400000 - now;
+  }
+
+  function spend(user) {
+    const cur = get(user);
+    if (cur <= 0) return false;
+    user[field] = cur - 1;
+    return true;
+  }
+
+  function grant(user, amount) {
+    get(user);
+    user[field] += amount;
+    return user[field];
+  }
+
+  function refill(user) {
+    user[field] = max;
+    user[dayField] = dayKey();
+  }
+
+  function publicState(user) {
+    return { current: get(user), max, msUntilNext: msUntilNext(user), daily: true };
+  }
+
+  return { get, msUntilNext, spend, grant, refill, publicState, max, field, dayField };
+}
+
+const pvpEnergy = makeDailyPool({ field: 'arenaEnergy', dayField: 'arenaEnergyDay', max: 10 });
 const dungeonEnergy = makeEnergyPool({ field: 'dungeonEnergy', updatedField: 'dungeonEnergyUpdatedAt', max: 12 });
 const towerEnergy = makeEnergyPool({ field: 'towerEnergy', updatedField: 'towerEnergyUpdatedAt', max: 12 });
 
+const ENERGY_POOLS = { pvp: pvpEnergy, dungeon: dungeonEnergy, tower: towerEnergy };
+
 module.exports = {
   REGEN_MS,
+  BUY_BATTLES_COUNT,
+  BUY_BATTLES_COST,
   makeEnergyPool,
+  makeDailyPool,
   pvpEnergy,
   dungeonEnergy,
   towerEnergy,
+  ENERGY_POOLS,
 };

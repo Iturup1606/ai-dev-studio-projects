@@ -211,7 +211,7 @@ export function BattleTeamPanel({ heroes, battleTeam }) {
 //  АРЕНА — этажи монстров + выбор отряда
 // ============================================================
 
-export function MonstersFloorList({ pveTier, energy, selectedFloor, onSelectFloor, renderFloorDetail }) {
+export function MonstersFloorList({ pveTier, energy, onBuyEnergy, selectedFloor, onSelectFloor, renderFloorDetail }) {
   const { t } = useI18n();
   const listRef = useRef(null);
   const [passedExpanded, setPassedExpanded] = useState(false);
@@ -286,6 +286,9 @@ export function MonstersFloorList({ pveTier, energy, selectedFloor, onSelectFloo
         {energy && (
           <span className={`battle-energy-badge${energy.current <= 0 ? ' battle-energy-badge--empty' : ''}`}>
             <span aria-hidden>⚔</span> {energy.current}/{energy.max}
+            {onBuyEnergy && (
+              <button type="button" className="battle-energy-badge__plus" onClick={onBuyEnergy} aria-label={t('battle.buyBattles')}>+</button>
+            )}
           </span>
         )}
       </div>
@@ -357,14 +360,66 @@ export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTi
   );
 }
 
+// История боёв арены: кого атаковал / кто атаковал меня.
+function PvpHistoryPanel({ pvpLog, t }) {
+  const [tab, setTab] = useState('attack'); // 'attack' | 'defense'
+  const log = Array.isArray(pvpLog) ? pvpLog : [];
+  const rows = log.filter((e) => e.dir === tab);
+
+  const fmtAgo = (ts) => {
+    const s = Math.max(0, Math.floor((Date.now() - (ts || 0)) / 1000));
+    if (s < 60) return t('pvpHistory.now');
+    const m = Math.floor(s / 60);
+    if (m < 60) return t('pvpHistory.minAgo', { n: m });
+    const h = Math.floor(m / 60);
+    if (h < 24) return t('pvpHistory.hourAgo', { n: h });
+    return t('pvpHistory.dayAgo', { n: Math.floor(h / 24) });
+  };
+
+  return (
+    <div className="pvp-history">
+      <div className="pvp-history__tabs">
+        <button type="button" className={`pvp-history__tab ${tab === 'attack' ? 'pvp-history__tab--active' : ''}`} onClick={() => setTab('attack')}>
+          {t('pvpHistory.attacks')}
+        </button>
+        <button type="button" className={`pvp-history__tab ${tab === 'defense' ? 'pvp-history__tab--active' : ''}`} onClick={() => setTab('defense')}>
+          {t('pvpHistory.defenses')}
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <p className="pvp-history__empty">{t('pvpHistory.empty')}</p>
+      ) : (
+        <ul className="pvp-history__list">
+          {rows.map((e, i) => (
+            <li key={i} className={`pvp-history__row ${e.won ? 'pvp-history__row--win' : 'pvp-history__row--loss'}`}>
+              <span className="pvp-history__res" aria-hidden>{e.won ? '🏆' : '💀'}</span>
+              <span className="pvp-history__text">
+                {tab === 'attack'
+                  ? t(e.won ? 'pvpHistory.attackWin' : 'pvpHistory.attackLoss', { name: e.name })
+                  : t(e.won ? 'pvpHistory.defenseWin' : 'pvpHistory.defenseLoss', { name: e.name })}
+              </span>
+              {typeof e.ratingDelta === 'number' && e.ratingDelta !== 0 && (
+                <span className={`pvp-history__rt ${e.ratingDelta > 0 ? 'is-up' : 'is-down'}`}>
+                  {e.ratingDelta > 0 ? '+' : ''}{e.ratingDelta}
+                </span>
+              )}
+              <span className="pvp-history__ago">{fmtAgo(e.ts)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function BattleTab({
   heroes, userId, pveTier, onPve, onPvp, onWaves,
   battleResult, battleMeta, battleChestDrop, battleBossChestDrop, battleReward, battleIsNewFloor, pvpOutcome,
   battleCombatReport, battleTeamSnapshot,
   wavesResult, opponentName,
   onResetResult, onResetWaves,
-  arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy,
-  dungeonEnergy, towerEnergy,
+  arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
+  dungeonEnergy, towerEnergy, onBuyBattles,
   battleTeam, season, seasonFinale, onUserUpdate,
   mapProgress, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
@@ -463,6 +518,7 @@ export default function BattleTab({
         lordLevel={lordLevel}
         pveTier={pveTier}
         energy={towerEnergy}
+        onBuyEnergy={onBuyBattles ? () => onBuyBattles('tower') : undefined}
         battleTeam={battleTeam}
         onFight={onTowerFight}
         towerResult={towerResult}
@@ -500,6 +556,7 @@ export default function BattleTab({
               <MonstersFloorList
                 pveTier={pveTier}
                 energy={dungeonEnergy}
+                onBuyEnergy={onBuyBattles ? () => onBuyBattles('dungeon') : undefined}
                 selectedFloor={selectedFloor}
                 onSelectFloor={handleSelectFloor}
                 renderFloorDetail={() => (
@@ -612,13 +669,20 @@ export default function BattleTab({
 
               {arenaEnergy !== undefined && (
                 <div className="arena-energy-row">
-                  <span className="arena-energy-label">{t('battle.pvp.energy', { n: arenaEnergy, max: arenaEnergyMax })}</span>
+                  <span className="arena-energy-label">
+                    {t('battle.pvp.energy', { n: arenaEnergy, max: arenaEnergyMax })}
+                    {onBuyBattles && (
+                      <button type="button" className="battle-energy-badge__plus" onClick={() => onBuyBattles('pvp')} aria-label={t('battle.buyBattles')}>+</button>
+                    )}
+                  </span>
                   <InfoTip helpId="resources.energy" title={t('battle.pvp.energyTitle')} />
                   {arenaEnergy < arenaEnergyMax && msUntilNextArenaEnergy > 0 && (
                     <span className="arena-energy-timer">{t('battle.pvp.energyTimer', { n: Math.ceil(msUntilNextArenaEnergy/60000) })}</span>
                   )}
                 </div>
               )}
+
+              <PvpHistoryPanel pvpLog={pvpLog} t={t} />
             </>
           )}
         </>
@@ -803,6 +867,7 @@ export function TowerTab({
   lordLevel = 1,
   pveTier = 0,
   energy,
+  onBuyEnergy,
   battleTeam,
   onFight,
   towerResult,
@@ -916,6 +981,9 @@ export function TowerTab({
         {energy && (
           <span className={`battle-energy-badge${energy.current <= 0 ? ' battle-energy-badge--empty' : ''}`}>
             <span aria-hidden>⚔</span> {energy.current}/{energy.max}
+            {onBuyEnergy && (
+              <button type="button" className="battle-energy-badge__plus" onClick={onBuyEnergy} aria-label={t('battle.buyBattles')}>+</button>
+            )}
           </span>
         )}
       </div>

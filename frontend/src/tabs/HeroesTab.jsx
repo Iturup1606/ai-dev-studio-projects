@@ -202,7 +202,7 @@ export function CodexDetail({ hero, onClose, owned = true }) {
               const v = combat[k] || 0;
               return (
                 <div key={k} className={`cdx-stat-row${k === 'hp' ? ' cdx-stat-row--hp' : ''}`}>
-                  <span className="cdx-stat-icon">{meta.icon}</span>
+                  <StatGlyph icon={meta.icon} className="cdx-stat-icon" />
                   <span className="cdx-stat-name">{meta.label}</span>
                   <div className="cdx-stat-track">
                     <div
@@ -375,12 +375,21 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
     </div>
   );
 }
+// Рендер иконки стата: путь ('/images/…') → <img>, иначе эмодзи-текст.
+export function StatGlyph({ icon, className = '' }) {
+  if (!icon) return null;
+  if (typeof icon === 'string' && icon.startsWith('/')) {
+    return <img src={icon} alt="" aria-hidden className={`stat-glyph-img ${className}`} />;
+  }
+  return <span className={className} aria-hidden>{icon}</span>;
+}
+
 export function StatBar({ label, value, max, color, statKey, showHelp = true, displayValue, icon }) {
   const num = typeof value === 'number' ? value : parseFloat(value) || 0;
   const pct = Math.min(100, Math.round((num / max) * 100));
   return (
     <div className="stat-bar-row">
-      {icon && <span className="stat-bar-icon" aria-hidden style={{ '--stat-color': color }}>{icon}</span>}
+      {icon && <StatGlyph icon={icon} className="stat-bar-icon" />}
       <span className="stat-bar-label">{label}</span>
       {showHelp && statKey && <InfoTip helpId={`hero.stat.${statKey}`} title={label} size="sm" className="stat-bar-info" />}
       <div className="stat-bar-track">
@@ -391,7 +400,7 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
   );
 }
 
-export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse }) {
+export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpackCount, onFuse }) {
   const { t } = useI18n();
   const [fusionOpen, setFusionOpen] = useState(false);
   const [selectedCards, setSelectedCards] = useState(0);
@@ -405,7 +414,14 @@ export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse 
   const canFuse   = haveCards >= needCards;
   const canInsertCard = selectedCards < needCards && selectedCards < haveCards;
   const canRemoveCard = selectedCards > 0;
-  const canCombine = selectedCards === needCards && canFuse;
+
+  // Эпик+ слияние стоит ещё и пыль; при нехватке — докупка за 💎.
+  const dustCost = hero.progression?.fusionDustCost || 0;
+  const topUpCrystals = hero.progression?.fusionDustTopUpCrystals || 0;
+  const hasDust = heroDust >= dustCost;
+  const canTopUp = topUpCrystals > 0 && crystals >= topUpCrystals;
+  const dustSatisfied = dustCost <= 0 || hasDust || canTopUp;
+  const canCombine = selectedCards === needCards && canFuse && dustSatisfied;
 
   useEffect(() => {
     // При смене героя/звезды/количества карт синхронизируем сессию слияния.
@@ -415,7 +431,7 @@ export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse 
 
   async function handleCombine() {
     if (!canCombine) return;
-    await onFuse(hero.uid);
+    await onFuse(hero.uid, { payDiamonds: dustCost > 0 && !hasDust });
     setFusionOpen(false);
     setSelectedCards(0);
   }
@@ -460,8 +476,23 @@ export function StarUpSection({ hero, heroDust, onStarUp, backpackCount, onFuse 
             <span>{t('heroes.selectedCards', { n: selectedCards, need: needCards })}</span>
             <span>{t('heroes.duplicates', { n: haveCards })}</span>
           </div>
+          {dustCost > 0 && (
+            <div className={`fusion-dust-cost ${hasDust ? '' : 'fusion-dust-cost--short'}`}>
+              <span className="fusion-dust-cost__row">
+                <ResourceIcon type="heroDust" size="xs" />
+                <span>{t('heroes.fusionDustNeed', { need: fmt(dustCost), have: fmt(heroDust) })}</span>
+              </span>
+              {!hasDust && (
+                <span className="fusion-dust-cost__topup">
+                  {canTopUp
+                    ? <>{t('heroes.fusionDustTopUp')} <ResourceIcon type="crystals" size="xs" /> {topUpCrystals}</>
+                    : t('heroes.fusionDustTopUpNo', { n: topUpCrystals })}
+                </span>
+              )}
+            </div>
+          )}
           <button className="btn btn-gold fusion-panel__combine" disabled={!canCombine} onClick={handleCombine}>
-            {t('heroes.merge')}
+            {dustCost > 0 && !hasDust && canTopUp ? t('heroes.mergeWithDiamonds', { n: topUpCrystals }) : t('heroes.merge')}
           </button>
         </div>
       )}
@@ -614,7 +645,7 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset }) {
           const canAfford = cost && !missing;
           return (
             <div key={key} className={`expertise-row ${maxed ? 'expertise-row--maxed' : ''}`}>
-              <span className="expertise-icon">{meta?.icon}</span>
+              <StatGlyph icon={meta?.icon} className="expertise-icon" />
               <div className="expertise-row__body">
                 <span className="expertise-label">{meta?.labelKey ? t(meta.labelKey) : meta?.label}</span>
                 <span className="expertise-points">
@@ -873,7 +904,7 @@ export default function HeroesTab({
           })()}
 
           <h4 className="section-title">⭐ {t('heroesUi.stars')}</h4>
-          <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
+          <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
             backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
 
           <h4 className="section-title">{t('heroesUi.stats')}</h4>

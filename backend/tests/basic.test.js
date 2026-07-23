@@ -615,18 +615,19 @@ describe('hero expertise (resource costs)', () => {
   it('expertiseCostFor grows per point', () => {
     const c0 = expertiseCostFor('str', 0);
     const c3 = expertiseCostFor('str', 3);
-    // Мягкая валюта масштабирована ×ECON_SCALE (=10).
-    assert.equal(c0.gold, 1200);
-    assert.equal(c0.iron, 100);
+    // Мягкая валюта масштабирована ×ECON_SCALE (=10). 1.5: цены подняты —
+    // экспертиза теперь долгий грайнд (≈1.7M золота на героя за все стойки).
+    assert.equal(c0.gold, 4000);
+    assert.equal(c0.iron, 900);
     assert.ok(c3.gold > c0.gold);
     assert.ok(c3.iron > c0.iron);
   });
 
   it('int uses crystals, sta uses wood', () => {
     // Кристаллы не масштабируются, прочие вторичные — ×ECON_SCALE.
-    assert.ok(expertiseCostFor('int', 0).crystals >= 2);
-    assert.ok(expertiseCostFor('sta', 0).wood >= 120);
-    assert.equal(expertiseCostFor('agi', 0).stone, 100);
+    assert.ok(expertiseCostFor('int', 0).crystals >= 4);
+    assert.ok(expertiseCostFor('sta', 0).wood >= 900);
+    assert.equal(expertiseCostFor('agi', 0).stone, 850);
   });
 
   it('training discount reduces gold cost', () => {

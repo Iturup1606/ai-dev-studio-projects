@@ -165,10 +165,19 @@ export function useGameActions(ctx) {
     } catch (e) { setError(normalizeAppError(e, t)); }
   }
 
-  async function handleFuse(heroUid) {
+  // 1.4.9: докупка боёв — +10 попыток за 200 алмазов в выбранном режиме.
+  async function handleBuyBattles(mode) {
+    if (!(await confirm({ title: t('confirm.buyBattlesTitle'), message: t('confirm.buyBattlesMsg'), confirmLabel: t('confirm.buyBattlesOk') }))) return;
+    try {
+      const data = await api('/api/battle/buy-energy', { userId, mode });
+      setUser(data.user);
+    } catch (e) { setError(normalizeAppError(e, t)); }
+  }
+
+  async function handleFuse(heroUid, opts = {}) {
     if (!(await confirm({ title: t('confirm.fuseTitle'), message: t('confirm.fuseMsg'), confirmLabel: t('confirm.fuseOk') }))) return;
     try {
-      const data = await api('/api/hero/fuse', { userId, heroUid });
+      const data = await api('/api/hero/fuse', { userId, heroUid, payDiamonds: !!opts.payDiamonds });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
   }
@@ -474,5 +483,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
 }

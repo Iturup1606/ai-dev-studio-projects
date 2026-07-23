@@ -20,13 +20,15 @@ export function formatHeroHp(value) {
 /** Display combat stats: HP / ATK / DEF / SPD / CRIT / INT */
 export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit', 'int'];
 
+// Иконки — готовые арты (mastery / material), а не эмодзи. Пути начинаются с '/'
+// → StatGlyph рендерит <img>, иначе — текст.
 export const COMBAT_STAT_META = {
-  hp:   { label: 'HP',   icon: '❤️', color: '#3dcf7a', max: 16000 },
-  atk:  { label: 'ATK',  icon: '⚔️', color: '#e88855', max: 550 },
-  def:  { label: 'DEF',  icon: '🛡️', color: '#6aa8e0', max: 300 },
-  spd:  { label: 'SPD',  icon: '💨', color: '#e0b040', max: 160 },
-  crit: { label: 'CRIT', icon: '💥', color: '#c86bff', max: 30 },
-  int:  { label: 'INT',  icon: '🔮', color: '#7ec8ff', max: 750 },
+  hp:   { label: 'HP',   icon: '/images/ui/mastery/mastery-vitality.webp',    color: '#3dcf7a', max: 16000 },
+  atk:  { label: 'ATK',  icon: '/images/ui/mastery/mastery-power.webp',       color: '#e88855', max: 550 },
+  def:  { label: 'DEF',  icon: '/images/ui/mastery/mastery-defense.webp',     color: '#6aa8e0', max: 300 },
+  spd:  { label: 'SPD',  icon: '/images/ui/mastery/mastery-agility.webp',     color: '#e0b040', max: 160 },
+  crit: { label: 'CRIT', icon: '/images/ui/mastery/mastery-crit-chance.webp', color: '#c86bff', max: 30 },
+  int:  { label: 'INT',  icon: '/images/materials/magic_essence.webp',        color: '#7ec8ff', max: 750 },
 };
 
 /**

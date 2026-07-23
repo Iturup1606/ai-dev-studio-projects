@@ -103,7 +103,9 @@ const RANK_REWARD_TIERS = [
 
 // Which leaderboards award the rank prizes above. prosperity — главный зачёт
 // 30-дневного сезона (рейтинг застройки), обязательно входит в раздачу.
-const REWARDED_LEADERBOARDS = ['power', 'floors', 'pvp', 'wins', 'prosperity'];
+// 1.5: призовые ТОЛЬКО у застройки и арены — прочие рейтинги без наград,
+// чтобы игроки не думали, что каждый зачёт оплачивается.
+const REWARDED_LEADERBOARDS = ['prosperity', 'pvp'];
 
 // Non-rank beta rewards (granted manually by admins during the beta).
 const SPECIAL_REWARDS = [
@@ -340,17 +342,44 @@ function grantTierRewards(user, tier, applyResourceChange, opts = {}) {
   return { granted, claimKey };
 }
 
+// 1.4.9: у каждого рейтинга СВОИ призовые. Застройка (prosperity) — главный
+// рейтинг с полными наградами; PvP — алмазы ×0.6 (топ‑1: 5000 → 3000) и без
+// эксклюзивной короны/роли; гильдии в бете не награждаются (их нет в
+// REWARDED_LEADERBOARDS, панель на фронте это уже скрывает).
+const PVP_CRYSTAL_SCALE = 0.6;
+
+function scaleTiersForPvp(tiers) {
+  return tiers.map((tier) => ({
+    ...tier,
+    rewards: tier.rewards
+      .filter((r) => r.type !== 'crown' && r.type !== 'role')
+      .map((r) => (r.type === 'crystals'
+        ? { ...r, amount: Math.round(r.amount * PVP_CRYSTAL_SCALE), text: `${Math.round(r.amount * PVP_CRYSTAL_SCALE)} алмазов` }
+        : r)),
+  }));
+}
+
+const RANK_TIERS_BY_MODE = {
+  prosperity: RANK_REWARD_TIERS,
+  power: RANK_REWARD_TIERS,
+  floors: scaleTiersForPvp(RANK_REWARD_TIERS),
+  wins: scaleTiersForPvp(RANK_REWARD_TIERS),
+  pvp: scaleTiersForPvp(RANK_REWARD_TIERS),
+};
+
 function publicBetaRewards() {
   return {
     rankTiers: RANK_REWARD_TIERS,
+    rankTiersByMode: RANK_TIERS_BY_MODE,
     rewardedLeaderboards: REWARDED_LEADERBOARDS,
     specialRewards: SPECIAL_REWARDS,
-    note: 'Награды беты. Карты героев — только топ‑5.',
+    note: 'Награды беты. Главный зачёт — рейтинг застройки: в нём максимальные призовые. Гильдии в бета‑тесте не награждаются.',
   };
 }
 
 module.exports = {
   RANK_REWARD_TIERS,
+  RANK_TIERS_BY_MODE,
   REWARDED_LEADERBOARDS,
   SPECIAL_REWARDS,
   rewardTierForRank,

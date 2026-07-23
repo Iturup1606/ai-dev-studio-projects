@@ -86,7 +86,8 @@ function metricFor(mode, entry) {
 
 function RewardsPanel({ t, data, mode, onClose }) {
   const showRanks = data.rewardedLeaderboards?.includes(mode);
-  const tiers = data.rankTiers || [];
+  // 1.4.9: у каждого рейтинга свои призовые (застройка > pvp; гильдии — без).
+  const tiers = data.rankTiersByMode?.[mode] || data.rankTiers || [];
   const special = data.specialRewards || [];
   return (
     <div className="rt-prizes-overlay" role="dialog" aria-modal="true" aria-label={t('rating.prizes.title')} onClick={onClose}>
@@ -230,7 +231,7 @@ export default function RatingTab({
 
       <div className="rt-subhead">
         <p className="rt-mode-hint">{t(`rating.hint.${mode}`)}</p>
-        {rewards && rewards.rewardedLeaderboards?.includes(mode) && (
+        {rewards && ['prosperity', 'pvp', 'guilds'].includes(mode) && (
           <button
             type="button"
             className="rt-prizes-btn"

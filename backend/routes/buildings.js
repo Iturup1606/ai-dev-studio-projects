@@ -92,7 +92,7 @@ function registerBuildingRoutes(app, deps) {
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
 
         const duration = Math.round(buildingUpgradeDuration(lvl) * (1 - discount));
-        user[slotKey] = { type: 'building', key: building, targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };
+        user[slotKey] = { type: 'building', key: building, targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000, duration };
         if (user.guildId && guilds?.[user.guildId]) {
           const alliance = require('../alliance');
           alliance.pushHelpRequest(user, alliance.ensureAllianceGuild(guilds[user.guildId]), 'building', slotKey);
@@ -186,7 +186,7 @@ function registerBuildingRoutes(app, deps) {
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
 
         const duration = castleUpgradeDuration(lvl);
-        user[slotKey] = { type: 'castle', key: 'castle', targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000 };
+        user[slotKey] = { type: 'castle', key: 'castle', targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000, duration };
         const result = { status: 200, body: { user: publicState(user) } };
         markResult(result);
         await saveDataToDisk();

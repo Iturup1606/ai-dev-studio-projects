@@ -66,11 +66,11 @@ const BUILDINGS = {
 };
 
 const TECH_TREE = [
-  { id: 'war_drill', name: 'Боевой Устав', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1 },
-  { id: 'harvest_rite', name: 'Ритуал Урожая', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2 },
-  { id: 'forge_pact', name: 'Клятва Кузни', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3 },
-  { id: 'glory_banner', name: 'Знамя Славы', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4 },
-  { id: 'war_horn', name: 'Рог Войны', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5 },
+  { id: 'war_drill', name: 'Боевой Устав', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', unit: '%' },
+  { id: 'harvest_rite', name: 'Ритуал Урожая', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', unit: '%' },
+  { id: 'forge_pact', name: 'Клятва Кузни', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', unit: '%' },
+  { id: 'glory_banner', name: 'Знамя Славы', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4, desc: 'Прирост Очков Славы альянса', unit: '%' },
+  { id: 'war_horn', name: 'Рог Войны', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5, desc: 'Очки в Войне Альянсов', unit: '%' },
 ];
 
 const FORTRESS_TEMPLATES = [

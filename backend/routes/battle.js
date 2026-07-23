@@ -5,7 +5,8 @@ const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
-const { pvpEnergy, dungeonEnergy, towerEnergy } = require('../battle-energy');
+const { pvpEnergy, dungeonEnergy, towerEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
+const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
@@ -120,6 +121,27 @@ function registerBattleRoutes(app, deps) {
       lordLevel: user.lordLevel || 1,
     });
   });
+
+  // Докупка боёв (1.4.9): +10 попыток за 200 кристаллов, в любом режиме.
+  // Запас может уйти выше капа; PvP-остаток сгорает в полночь (дневной пул).
+  app.post('/api/battle/buy-energy', guardAsync(async (req, res) => {
+    const { userId, mode } = req.body;
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const pool = ENERGY_POOLS[mode];
+    if (!pool) return res.status(400).json({ error: 'Неизвестный режим', code: 'ENERGY_MODE_INVALID' });
+
+    const charge = ac.chargeResources(user, { crystals: BUY_BATTLES_COST }, {
+      actionType: 'buy_battles',
+      requestId: req.securityContext?.requestId,
+      meta: { mode },
+    });
+    if (!charge.ok) return res.status(400).json({ error: charge.error, code: 'NOT_ENOUGH_CRYSTALS' });
+
+    pool.grant(user, BUY_BATTLES_COUNT);
+    saveDataToDisk();
+    res.json({ mode, granted: BUY_BATTLES_COUNT, cost: BUY_BATTLES_COST, energy: pool.publicState(user), user: publicState(user) });
+  }));
 
   app.get('/api/battle/combat-report/:userId', (req, res) => {
     const user = users[req.params.userId];
@@ -563,14 +585,23 @@ function registerBattleRoutes(app, deps) {
       userRating: userRatingAtStart,
     });
 
+    let oppOutcome = null;
     if (oppUser) {
-      applyPvpSeasonOutcome(oppUser, {
+      oppOutcome = applyPvpSeasonOutcome(oppUser, {
         won: !won,
         opponentId: userId,
         opponentRating: userRatingAtStart,
         userRating: oppRatingAtStart,
       });
     }
+
+    // История атак: «я напал на X» у атакующего и «X напал на меня» у защитника.
+    recordPvpAttack(user, oppUser, {
+      attackerWon: won,
+      opponentName,
+      attackerRatingDelta: pvpOutcome?.ratingDelta ?? 0,
+      defenderRatingDelta: oppOutcome?.ratingDelta ?? 0,
+    });
 
     const battleMeta = {
       battleId: pvpBattleId,

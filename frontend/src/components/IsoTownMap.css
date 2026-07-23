@@ -262,3 +262,86 @@
   color: #f2e6cf;
 }
 .iso-town__act-price span.is-poor { color: #ff8f8f; }
+
+/* Кнопка «нужен Замок N ур.» вместо улучшения, когда здание упёрлось в кап. */
+.iso-town__act--castlelock {
+  background: linear-gradient(180deg, #b98a3e, #7a5620);
+  gap: 1px;
+}
+.iso-town__act-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 220px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 8, 6, 0.9);
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  font-size: 10px;
+  font-weight: 700;
+  color: #f6cd5f;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.2;
+}
+.iso-town__act-hint--err {
+  color: #ff9a9a;
+  border-color: rgba(232, 136, 136, 0.5);
+}
+
+/* ── Стройка над зданием (1.4.9): полоска прогресса + оставшееся время ── */
+.iso-town__bld-build {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  margin-bottom: 26px; /* над плашкой названия */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 3;
+}
+.iso-town__bld-build-bar {
+  width: 74px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(8, 6, 4, 0.8);
+  border: 1px solid rgba(246, 205, 95, 0.55);
+  overflow: hidden;
+}
+.iso-town__bld-build-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f6cd5f, #c99a35);
+  box-shadow: 0 0 6px rgba(246, 205, 95, 0.6);
+}
+.iso-town__bld-build-eta {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #f6e6bb;
+  background: rgba(10, 8, 6, 0.85);
+  border: 1px solid rgba(246, 205, 95, 0.45);
+  white-space: nowrap;
+}
+
+/* Кнопка ускорения стройки (1.5) */
+.iso-town__speedup-btn {
+  width: 100%;
+  margin: 8px 0 6px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.6);
+  background: linear-gradient(180deg, #f6cd5f, #c99a35);
+  color: #1a1208;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.iso-town__speedup-btn:disabled { opacity: 0.45; cursor: default; }
+.iso-town__bld-build { pointer-events: auto; cursor: pointer; }

@@ -130,11 +130,12 @@ export function CastleHubScreen({
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
   const [hubSquadsCollapsed, setHubSquadsCollapsed] = useState(true);
 
-  // ── Раскладка оверлеев хаба: постоянные позиции, расставленные владельцем ──
-  // Проценты от экрана; элемент крепится position: fixed по центру точки.
+  // ── Раскладка оверлеев хаба ──
+  // Fixed-процентные позиции сломались на телефонах (другое соотношение
+  // сторон): рейтинг, пасс и отряд «слетали». Теперь рейтинг — чип в ряду
+  // валют, пасс и отряд — обычный поток правой колонки. Fixed остался только
+  // у кошелька (слева по центру, одинаково на всех экранах).
   const HUB_LAYOUT = {
-    rating: { scale: 1, x: 49.1, y: 8.6 },
-    pass: { scale: 0.9, x: 90.2, y: 12.7 },
     wallet: { scale: 0.8, x: 7.1, y: 58.2 },
   };
   const hubProps = (key, baseClass = '') => {
@@ -177,7 +178,7 @@ export function CastleHubScreen({
 
       <header className="castle-hub__top castle-hub__top--v2">
         {/* Ряд 1 — сырьё во всю ширину самого верха: золото/дерево/камень/руда */}
-        <div {...hubProps('resources', 'hub-strip hub-strip--res')}>
+        <div className="hub-strip hub-strip--res">
           {['gold', 'wood', 'stone', 'iron'].map((k) => {
             // income приходит в секунду — на плашке показываем привычный «в час»
             const perHour = Math.round((income?.[k] || 0) * 3600);
@@ -194,7 +195,7 @@ export function CastleHubScreen({
         </div>
 
         {/* Ряд 2 — круглый аватар без рамки-карточки + премиум-валюты и очки замка */}
-        <div {...hubProps('profile', 'hub-row2')}>
+        <div className="hub-row2">
           <button
             type="button"
             className="hub-avatar"
@@ -226,55 +227,20 @@ export function CastleHubScreen({
                 aria-label={t('hub.buyRubies')}
               >+</button>
             </span>
+            {/* Очки замка — третьим чипом в том же ряду: не «слетает» на мобиле */}
+            <span className="hub-chip hub-chip--prem hub-chip--prosperity" title={t('hub.prosperity')}>
+              <span className="hub-chip__icon"><img className="hub-prosperity__icon" src={TAB_ICONS.castle} alt="" /></span>
+              <b className="hub-chip__val">{fmt(user?.prosperity || 0)}</b>
+            </span>
           </div>
-        </div>
-
-        {/* Очки замка / рейтинг — отдельной узкой плашкой под аватаром */}
-        <div {...hubProps('rating', 'hub-prosperity')} title={t('hub.prosperity')}>
-          <img className="hub-prosperity__icon" src={TAB_ICONS.castle} alt="" />
-          <b>{fmt(user?.prosperity || 0)}</b>
         </div>
       </header>
 
       <div className="castle-hub__right-col">
-        {/* Три отряда: лидер + мощь, как в референсных градостроях.
-            Кнопка-стрелка прячет отряды 2–3. */}
-        <aside {...hubProps('squad', 'castle-hub__squad-panel castle-hub__squad-panel--v2')} data-testid="hub-squad-panel">
-          {(hubSquadsCollapsed ? [0] : [0, 1, 2]).map((i) => {
-            const uids = user?.squads?.[i] || (i === 0 ? activeSquad.filter(Boolean) : []);
-            const leader = uids[0] ? heroes.find((h) => h.uid === uids[0]) : null;
-            return (
-              <button key={i} type="button" className="hub-squad-row" onClick={() => onNavigate('heroes')}>
-                <span className="hub-squad-row__avatar">
-                  {leader ? (
-                    <img src={heroCodexPortraitSrc(leader)} alt="" onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
-                  ) : (
-                    <span className="hub-squad-row__q">?</span>
-                  )}
-                  {/* Номер отряда — угловой шеврон на квадратной рамке */}
-                  <i className="hub-squad-row__idx">{i + 1}</i>
-                </span>
-                <span className="hub-squad-row__meta" title={`${t('heroes.squadTab', { n: i + 1 })} · ${uids.length}/3`}>
-                  <b><span className="hub-squad-row__pw-icon" aria-hidden>🛡️</span>{fmt(user?.squadPowers?.[i] || 0)}</b>
-                  <span className="hub-squad-row__bar"><i style={{ width: uids.length ? '100%' : '0%' }} /></span>
-                </span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className="hub-squad-collapse"
-            onClick={() => setHubSquadsCollapsed((v) => !v)}
-            aria-label={hubSquadsCollapsed ? t('heroes.showSquads') : t('heroes.hideSquads')}
-          >
-            {hubSquadsCollapsed ? '▾' : '▴'}
-          </button>
-        </aside>
-
         {onOpenSeasonPass && (
           <button
             type="button"
-            {...hubProps('pass', 'castle-hub__season-pass')}
+            className="castle-hub__season-pass"
             onClick={onOpenSeasonPass}
             aria-label="Season Pass"
           >
@@ -290,6 +256,40 @@ export function CastleHubScreen({
             )}
           </button>
         )}
+
+        {/* Три отряда: лидер + мощь, как в референсных градостроях.
+            Кнопка-стрелка прячет отряды 2–3. */}
+        <aside className="castle-hub__squad-panel castle-hub__squad-panel--v2" data-testid="hub-squad-panel">
+          {(hubSquadsCollapsed ? [0] : [0, 1, 2]).map((i) => {
+            const uids = user?.squads?.[i] || (i === 0 ? activeSquad.filter(Boolean) : []);
+            const leader = uids[0] ? heroes.find((h) => h.uid === uids[0]) : null;
+            return (
+              <button key={i} type="button" className="hub-squad-row" onClick={() => onNavigate('heroes')}>
+                <span className="hub-squad-row__avatar">
+                  {leader ? (
+                    <img src={heroCodexPortraitSrc(leader)} alt="" onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+                  ) : (
+                    <span className="hub-squad-row__q">?</span>
+                  )}
+                  {/* Номер отряда — угловой шеврон на квадратной рамке */}
+                  <i className="hub-squad-row__idx">{i + 1}</i>
+                </span>
+                <span className="hub-squad-row__meta" title={`${t('heroes.squadTab', { n: i + 1 })} · ${uids.length}/3`}>
+                  <b><img className="hub-squad-row__pw-icon" src="/images/rating/icons/mode-power.webp" alt="" aria-hidden />{fmt(user?.squadPowers?.[i] || 0)}</b>
+                  <span className="hub-squad-row__bar"><i style={{ width: uids.length ? '100%' : '0%' }} /></span>
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="hub-squad-collapse"
+            onClick={() => setHubSquadsCollapsed((v) => !v)}
+            aria-label={hubSquadsCollapsed ? t('heroes.showSquads') : t('heroes.hideSquads')}
+          >
+            {hubSquadsCollapsed ? '▾' : '▴'}
+          </button>
+        </aside>
       </div>
 
       <nav {...hubProps('wallet', 'castle-hub__side-left')}>
@@ -322,6 +322,10 @@ export function CastleHubScreen({
               <span className="castle-hub__float-icon">
                 {action.img ? <NavIcon src={action.img} alt="" /> : action.icon}
               </span>
+              {action.key === 'events' && (() => {
+                const n = (user?.dailyQuests || []).filter((q) => q.claimable && !q.claimed).length;
+                return n > 0 ? <span className="castle-hub__mail-badge">+{Math.min(9, n)}</span> : null;
+              })()}
               {action.key === 'mail' && (() => {
                 const mailN = (mailSummary?.unreadCount || 0) + (mailSummary?.claimableCount || 0);
                 const socialN = (socialSummary?.requests || 0) + (socialSummary?.unreadDm || 0);

@@ -6,6 +6,8 @@ const {
   heroLevelUpCost,
   skillUpgradeCostOptions,
   starUpCost,
+  fusionDustCost,
+  fusionDustTopUpCrystals,
 } = require('./economy');
 const { getResearchEffect } = require('./research');
 
@@ -35,11 +37,17 @@ function heroProgressionCosts(h, user) {
       locked: h.level < s.unlockLevel,
     };
   });
+  // Пыль за слияние эпик+ (карты + пыль) и сколько 💎 нужно докупить при нехватке.
+  const fuseDust = fusionDustCost(h);
+  const ownedDust = Number(user.heroDust || 0);
+  const fuseDustShort = Math.max(0, fuseDust - ownedDust);
   return {
     levelUpCost,
     levelUpWoodCost,
     skillCosts,
     starUpCost: starUpCost(h),
+    fusionDustCost: fuseDust,
+    fusionDustTopUpCrystals: fusionDustTopUpCrystals(fuseDustShort),
     labDiscountPct: Math.round(labDiscount * 100),
   };
 }

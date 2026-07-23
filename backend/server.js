@@ -103,6 +103,8 @@ const {
   amuletUpgradeCost,
   backpackExpandCost,
   starUpCost,
+  fusionDustCost,
+  fusionDustTopUpCrystals,
   speedupCost,
   expeditionRewards,
   CASTLE_DONATE_MIN,
@@ -355,8 +357,10 @@ function castleGateError(needLvl) {
 }
 
 // ── Таймеры прокачки: длительность растёт с уровнем, ускоряется алмазами ──
-function buildingUpgradeDuration(level) { return 30 * level; }               // секунды
-function castleUpgradeDuration(castleLevel) { return 600 * castleLevel; }    // секунды
+// 1.5: первое улучшение — 1 минута, замок — 5 минут; время растёт ×1.35 за
+// уровень (20-й уровень здания ≈ 6.4 ч, замка ≈ 32 ч — ускорение за алмазы).
+function buildingUpgradeDuration(level) { return Math.round(60 * Math.pow(1.35, Math.max(0, level - 1))); }
+function castleUpgradeDuration(castleLevel) { return Math.round(300 * Math.pow(1.35, Math.max(0, castleLevel - 1))); }
 function researchUpgradeDuration(tier) { return 300 * (tier + 1); }          // секунды
 
 // ── Лимиты боёв: PvP (10), Подземелье (12), Башня (12); реген +1/5 мин = 12/час ──
@@ -2163,6 +2167,8 @@ function publicState(user, { lite = false } = {}) {
     researchQueue: user.researchQueue || null,
     summonPity: user.summonPity || 0,
     summonLog: Array.isArray(user.summonLog) ? user.summonLog.slice(0, 20) : [],
+    // История боёв арены: кого атаковал / кто атаковал меня (последние 30).
+    pvpLog: Array.isArray(user.pvpLog) ? user.pvpLog.slice(0, 30) : [],
     equipped: user.equipped || {},
     equipmentInventory: user.equipmentInventory || [],
     equipmentRolls: user.equipmentRolls || {},
@@ -3586,18 +3592,20 @@ function rollChestRewards(user, chestId) {
   const tier = Math.max(1, user.pveTier || 1);
   const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
   const tierBand = tier < 15 ? 1 : tier < 35 ? 1.2 : 1.4;
-  const rewards = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
+  const rewards = { gold: 0, wood: 0, stone: 0, iron: 0, crystals: 0, heroDust: 0, summonCards: 0 };
 
   if (chestId === 'wood') {
     rewards.gold = Math.round((rand(280, 520) + tier * 45) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(100, 180) + tier * 20) * tierBand) * ECON_SCALE;
     rewards.stone = Math.round((rand(80, 140) + tier * 15) * tierBand) * ECON_SCALE;
+    rewards.iron = Math.round((rand(65, 115) + tier * 12) * tierBand) * ECON_SCALE;
     rewards.heroDust = rand(6, 15); // 1.4.5: ×1.5 (было 4–10)
     if (Math.random() < 0.18) rewards.crystals = rand(3, 8);
   } else if (chestId === 'iron') {
     rewards.gold = Math.round((rand(820, 1450) + tier * 115) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(260, 420) + tier * 45) * tierBand) * ECON_SCALE;
     rewards.stone = Math.round((rand(220, 340) + tier * 38) * tierBand) * ECON_SCALE;
+    rewards.iron = Math.round((rand(180, 280) + tier * 30) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(8, 18);
     rewards.heroDust = rand(18, 38); // 1.4.5: ×1.5 (было 12–25)
     if (Math.random() < 0.3) rewards.summonCards = 1;
@@ -3605,6 +3613,7 @@ function rollChestRewards(user, chestId) {
     rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand) * ECON_SCALE;
     rewards.stone = Math.round((rand(520, 880) + tier * 85) * tierBand) * ECON_SCALE;
+    rewards.iron = Math.round((rand(420, 720) + tier * 70) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(20, 45);
     rewards.heroDust = rand(45, 83); // 1.4.5: ×1.5 (было 30–55)
     rewards.summonCards = rand(1, 2);
@@ -3614,6 +3623,12 @@ function rollChestRewards(user, chestId) {
   rewards.gold = Math.round(rewards.gold * 0.5);
   rewards.wood = Math.round(rewards.wood * 0.5);
   rewards.stone = Math.round(rewards.stone * 0.5);
+  rewards.iron = Math.round(rewards.iron * 0.5);
+  // 1.4.9: из четырёх ресурсов сундук отдаёт ДВА случайных — остальные
+  // обнуляются. Так железо попадает в оборот, а сундук не сыплет всем сразу.
+  const RES_KEYS = ['gold', 'wood', 'stone', 'iron'];
+  const keep = RES_KEYS.sort(() => Math.random() - 0.5).slice(0, 2);
+  for (const k of RES_KEYS) if (!keep.includes(k)) rewards[k] = 0;
   return rewards;
 }
 
@@ -3692,7 +3707,7 @@ app.post('/api/chest/open', async (req, res) => {
       const dup = ac.assertNotClaimed(user, 'chest_open', openClaimId);
       if (!dup.ok) return { status: 400, body: dup };
 
-      const total = { gold: 0, wood: 0, stone: 0, crystals: 0, heroDust: 0, summonCards: 0 };
+      const total = { gold: 0, wood: 0, stone: 0, iron: 0, crystals: 0, heroDust: 0, summonCards: 0 };
       const opened = [];
       for (let i = 0; i < toOpen; i++) {
         const r = rollChestRewards(user, chestId);
@@ -3705,6 +3720,7 @@ app.post('/api/chest/open', async (req, res) => {
         gold: total.gold,
         wood: total.wood,
         stone: total.stone,
+        iron: total.iron,
         crystals: total.crystals,
         summonCards: total.summonCards,
         heroDust: total.heroDust,
@@ -4920,9 +4936,33 @@ app.post('/api/hero/fuse', async (req, res) => {
       const have = backpackCount(user, 'card', hero.templateId);
       if (have < need) return { status: 400, body: { error: `Нужно ${need} карт в рюкзаке, есть ${have}` } };
 
+      // Эпик+ слияние дополнительно стоит пыль; при нехватке — докупка за 💎.
+      const dustCost = fusionDustCost(hero);
+      let dustUsed = 0;
+      let crystalsUsed = 0;
+      if (dustCost > 0) {
+        const ownedDust = Number(user.heroDust || 0);
+        if (ownedDust >= dustCost) {
+          dustUsed = dustCost;
+        } else if (req.body.payDiamonds) {
+          // Списываем всю пыль и докупаем нехватку кристаллами.
+          const short = dustCost - ownedDust;
+          const crystalsNeed = fusionDustTopUpCrystals(short);
+          if (Number(user.resources.crystals || 0) < crystalsNeed) {
+            return { status: 400, body: { error: `Нужно ${crystalsNeed}💎, чтобы докупить пыль` } };
+          }
+          dustUsed = ownedDust;
+          crystalsUsed = crystalsNeed;
+        } else {
+          return { status: 400, body: { error: `Нужно ${dustCost} пыли (есть ${ownedDust})`, code: 'NEED_DUST' } };
+        }
+      }
+
       backpackRemoveItem(user, 'card', hero.templateId, need);
+      if (dustUsed > 0) user.heroDust = Math.max(0, Number(user.heroDust || 0) - dustUsed);
+      if (crystalsUsed > 0) user.resources.crystals = Math.max(0, Number(user.resources.crystals || 0) - crystalsUsed);
       hero.stars += 1;
-      const result = { status: 200, body: { user: publicState(user), cardsUsed: need } };
+      const result = { status: 200, body: { user: publicState(user), cardsUsed: need, dustUsed, crystalsUsed } };
       markResult(result);
       await saveDataToDisk(user.id);
       return result;

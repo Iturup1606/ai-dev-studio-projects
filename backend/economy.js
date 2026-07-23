@@ -261,9 +261,36 @@ function starUpCost(hero) {
   return Math.round(STAR_UP_BASE * Math.max(1, hero.stars) * rarityMult);
 }
 
+// Пыль за слияние эпик+ героев (карты + пыль). Чем выше звезда — тем больше
+// пыли. Обычные/редкие (maxStars ≤ 5) слияние пылью не облагается (у них своя
+// «пыльная» альтернатива starUpCost).
+const FUSION_DUST_BASE = 60;
+// Курс докупки пыли за кристаллы: 1💎 = DUST_PER_CRYSTAL пыли.
+const FUSION_DUST_PER_CRYSTAL = 20;
+
+function fusionDustCost(hero) {
+  if (!hero || (hero.maxStars || 5) <= 5) return 0;
+  const rarity = String(hero.rarity || '').toLowerCase();
+  let mult = 1.6; // epic
+  if (rarity === 'legendary') mult = 2.4;
+  else if (rarity === 'mythic') mult = 3.4;
+  else if (!rarity) {
+    const tier = hero.tier || 4;
+    mult = tier >= 6 ? 3.4 : tier >= 5 ? 2.4 : 1.6;
+  }
+  const nextStar = Math.max(1, (hero.stars || 0) + 1);
+  return Math.round(FUSION_DUST_BASE * Math.pow(nextStar, 1.7) * mult);
+}
+
+// Сколько кристаллов нужно, чтобы покрыть нехватку пыли dustShort.
+function fusionDustTopUpCrystals(dustShort) {
+  return Math.max(0, Math.ceil(Math.max(0, dustShort) / FUSION_DUST_PER_CRYSTAL));
+}
+
 // ── Timers / speedup ─────────────────────────────────────────
 function speedupCost(secondsRemaining) {
-  return Math.max(5, Math.ceil(secondsRemaining / 60) * 2);
+  // 1.5: чем больше осталось — тем дороже: 2💎 за минуту, минимум 5💎.
+  return Math.max(5, Math.ceil(secondsRemaining / 30));
 }
 
 // ── Поход героев (Маяк) ─────────────────────────────────────
@@ -406,6 +433,9 @@ module.exports = {
   backpackExpandCost,
   BACKPACK_MAX_SLOTS,
   starUpCost,
+  fusionDustCost,
+  fusionDustTopUpCrystals,
+  FUSION_DUST_PER_CRYSTAL,
   speedupCost,
   EXPEDITION_BASE,
   expeditionRewards,

@@ -24,6 +24,8 @@ const ROLE_CLASS = {
 };
 
 const ALLIANCE_TAB_ICONS = {
+  overview: '/images/alliance/ui/tab-members.webp',
+  upgrade: '/images/alliance/ui/tab-hq.webp',
   hq: '/images/alliance/ui/tab-hq.webp',
   siege: '/images/alliance/ui/tab-war.webp',
   war: '/images/alliance/ui/tech-war-horn.webp',
@@ -709,6 +711,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
             <div key={b.id} className="alliance-building-card">
               <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
               <p className="alliance-building-name">{b.name}</p>
+              {b.desc && <p className="alliance-building-desc">{b.desc}</p>}
               <p className="alliance-building-lvl">{t('alliance.hq.buildingLvl', { n: lvl, max: b.maxLevel })}</p>
               {cost && (
                 <p className="alliance-building-cost">
@@ -732,12 +735,25 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
       <div className="alliance-tech-list">
         {techTree.map((tech) => {
           const lvl = guild.tech?.[tech.id] || 0;
+          const maxed = lvl >= tech.maxLevel;
+          const unit = tech.unit || '%';
+          const curBonus = lvl * (tech.perLevel || 0);
+          const nextBonus = curBonus + (tech.perLevel || 0);
+          const cost = maxed ? null : Math.round((tech.baseCost || 0) * Math.pow(tech.costScale || 1.5, lvl));
           return (
             <div key={tech.id} className="alliance-tech-row">
-              <span><AllianceIcon src={ALLIANCE_TECH_ICONS[tech.id] || tech.icon} className="alliance-tech-icon" /> {tech.name}</span>
-              <span>{lvl}/{tech.maxLevel}</span>
-              {canManage && lvl < tech.maxLevel && (
-                <button type="button" className="btn-tiny" disabled={busy} onClick={() => upgradeTech(tech.id)}>+</button>
+              <AllianceIcon src={ALLIANCE_TECH_ICONS[tech.id] || tech.icon} className="alliance-tech-icon" />
+              <div className="alliance-tech-body">
+                <p className="alliance-tech-name">{tech.name} <span className="alliance-tech-lvl">{lvl}/{tech.maxLevel}</span></p>
+                {tech.desc && <p className="alliance-tech-desc">{tech.desc}</p>}
+                <p className="alliance-tech-effect">
+                  {t('alliance.hq.techEffect', { cur: `+${curBonus}${unit}` })}
+                  {!maxed && <span className="alliance-tech-effect__next"> → +{nextBonus}{unit}</span>}
+                </p>
+                {cost != null && <p className="alliance-tech-cost">🏅 {fmt(cost)}</p>}
+              </div>
+              {canManage && !maxed && (
+                <button type="button" className="btn-tiny alliance-tech-btn" disabled={busy} onClick={() => upgradeTech(tech.id)}>+</button>
               )}
             </div>
           );
@@ -1303,7 +1319,7 @@ function AllianceScreen({
   onUserUpdate,
 }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState('hq');
+  const [tab, setTab] = useState('overview');
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -1341,7 +1357,7 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        {['hq', 'siege', 'war', 'boss', 'chat', 'members'].map((id) => (
+        {['overview', 'upgrade', 'siege', 'war', 'boss'].map((id) => (
           <button key={id} type="button" className={`cit-btn ${tab === id ? 'cit-active' : ''}`} onClick={() => setTab(id)}>
             <AllianceIcon src={ALLIANCE_TAB_ICONS[id]} className="alliance-tab-icon" />
             {t(`alliance.tabs.${id}`)}
@@ -1349,7 +1365,7 @@ function AllianceScreen({
         ))}
       </div>
 
-      {tab === 'hq' && (
+      {tab === 'upgrade' && (
         <AllianceHQPanel
           userId={userId}
           guild={guild}
@@ -1381,9 +1397,6 @@ function AllianceScreen({
           <p className="alliance-war-soon__text">{t('alliance.warSoon.text')}</p>
         </div>
       )}
-      {tab === 'chat' && (
-        <AllianceChatPanel userId={userId} />
-      )}
       {tab === 'boss' && (
         <AllianceBossPanel
           userId={userId}
@@ -1396,7 +1409,7 @@ function AllianceScreen({
           onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
         />
       )}
-      {tab === 'members' && (
+      {tab === 'overview' && (
         <AllianceMembersPanel
           userId={userId}
           guild={guild}

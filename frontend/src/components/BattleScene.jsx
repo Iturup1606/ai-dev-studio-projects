@@ -368,6 +368,12 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // «Смыкание рядов»: живые юниты занимают компактные, центрированные слоты,
   // чтобы после гибели соседей строй не рвался и атаки шли по оставшимся, а не в пустоту.
   const units = (team || []).slice(0, TEAM_SLOTS);
+  // Танк всегда в среднем слоте: он «лицо» строя и принимает удар по центру.
+  const tankIdx = units.findIndex((h) => battleRoleScaleClass(h, heroesCatalog) === 'tank');
+  if (tankIdx >= 0 && units.length >= 2 && tankIdx !== 1) {
+    const [tank] = units.splice(tankIdx, 1);
+    units.splice(1, 0, tank);
+  }
   // Per-unit state (HP, damage floats, FX) is keyed by the unique combatantId so
   // two same-named units on a side never collide. Fall back to name for older logs.
   const keyOf = (h) => h.combatantId || h.name;
@@ -464,11 +470,10 @@ export default function BattleScene({
     'B-1': { dx: -21, dy: -7 },
     'B-2': { dx: 0, dy: -1 },
   };
-  const BATTLE_SCALE = {
-    mawborn_executioner: 1.2,
-    blood_beast: 1.1,
-    bone_scorpion: 1.1,
-  };
+  // Пусто: прежние множители (mawborn 1.2, beast/scorpion 1.1) компенсировали
+  // зажим широких спрайтов по ширине контейнера. После нормализации по высоте
+  // (max-width: none в BattleScene.css) все бойцы одного роста без поправок.
+  const BATTLE_SCALE = {};
   const sceneUnitStyle = (side, slotIndex, heroKey) => {
     const p = BATTLE_POS[`${side}-${slotIndex}`];
     const s = BATTLE_SCALE[heroKey];

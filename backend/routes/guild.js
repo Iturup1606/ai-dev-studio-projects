@@ -458,14 +458,19 @@ function registerGuildRoutes(app, deps) {
     }
 
     const bossAttackId = `guild_boss_${userId}_${now}`;
-    const reward = { gold: Math.round(actualDmg / 8) * ECON_SCALE, crystals: capRewardCrystals(user, Math.round(actualDmg / 300)) };
-    // Награда за удар — через ledger (requestId/идемпотентность/телеметрия),
-    // как в боевых роутах; кристаллы уже капнуты capRewardCrystals выше.
-    ac.applyResourceChange(user, reward, {
-      actionType: 'guild_boss_hit',
-      requestId: req.securityContext?.requestId,
-      meta: { bossAttackId, damage: actualDmg, defeated },
-    });
+    // 1.5: награда за удар капает АЛЬЯНСУ, не лично: золото — в казну,
+    // слава — в копилку прокачки. Личной остаётся только общая выплата
+    // rewardAll при убийстве босса.
+    const treasuryGold = Math.round(actualDmg / 8) * ECON_SCALE;
+    const gloryGain = Math.max(1, Math.round(actualDmg / 200));
+    const ag = alliance.ensureAllianceGuild(guild);
+    ag.treasury = ag.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
+    ag.treasury.gold = (ag.treasury.gold || 0) + treasuryGold;
+    ag.gloryXp = (ag.gloryXp || 0) + gloryGain;
+    if (ag.memberStats?.[userId]) {
+      ag.memberStats[userId].gloryEarned = (ag.memberStats[userId].gloryEarned || 0) + gloryGain;
+    }
+    const reward = { treasuryGold, glory: gloryGain, toAlliance: true };
 
     user.guildBossStats.lastAt = now;
     user.guildBossStats.dailyCount += 1;

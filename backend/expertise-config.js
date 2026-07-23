@@ -10,18 +10,20 @@ const EXPERTISE_MAX_PER_STAT = 10;
 // Плоская прибавка к сырому стату за очко (одинаковая для всех героев).
 const EXPERTISE_FLAT_PER_POINT = 2;
 
+// 1.5: цены подняты ×5–6 — прокачка экспертизы это долгий вклад, а не пара
+// часов. Поздние очки заметно дороже (крутой квадратичный рост).
 const EXPERTISE_STAT_META = {
-  str: { secondary: 'iron', secondaryBase: 10, secondaryGrowth: 4 },
-  int: { secondary: 'crystals', secondaryBase: 2, secondaryGrowth: 2 },
-  sta: { secondary: 'wood', secondaryBase: 12, secondaryGrowth: 5 },
-  agi: { secondary: 'stone', secondaryBase: 10, secondaryGrowth: 4 },
-  acc: { secondary: 'iron', secondaryBase: 8, secondaryGrowth: 3 },
+  str: { secondary: 'iron', secondaryBase: 90, secondaryGrowth: 40 },
+  int: { secondary: 'crystals', secondaryBase: 4, secondaryGrowth: 3 },
+  sta: { secondary: 'wood', secondaryBase: 100, secondaryGrowth: 48 },
+  agi: { secondary: 'stone', secondaryBase: 85, secondaryGrowth: 40 },
+  acc: { secondary: 'iron', secondaryBase: 75, secondaryGrowth: 34 },
 };
 
 function expertiseGoldCost(currentPoints) {
   const n = Math.max(0, currentPoints);
   // ×ECON_SCALE — в масштабе экономики (мягкая валюта), иначе цена ничтожна.
-  return Math.round((120 + n * 70 + n * n * 4) * ECON_SCALE);
+  return Math.round((400 + n * 320 + n * n * 55) * ECON_SCALE);
 }
 
 function expertiseCostFor(stat, currentPoints) {

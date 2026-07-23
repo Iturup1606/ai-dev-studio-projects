@@ -992,11 +992,15 @@
     drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
 }
 .battle-sprite-img--stance {
-  max-height: 122%;
+  max-height: 83%;
   width: auto;
+  /* Спрайты разного формата (768×512, 282×512, 512×512…): зажим по ширине
+     контейнера (96px) делал широких бойцов вдвое мельче узких. Нормализуем
+     всех ПО ВЫСОТЕ — ширина свободна, силуэты получаются одного роста. */
+  max-width: none;
 }
 .battle-arena--cinematic .battle-sprite-img--stance {
-  max-height: 128%;
+  max-height: 86%;
   filter:
     brightness(1)
     saturate(1.08)
@@ -1005,7 +1009,10 @@
     drop-shadow(0 0 12px rgba(120, 20, 20, 0.12));
 }
 .battle-sprite-img--monster {
-  max-height: 106%;
+  /* Один рост с героями: раньше 106% против 122–128% у стоек — монстры
+     выглядели мельче даже без учёта зажима по ширине. */
+  max-height: 79%;
+  max-width: none;
   background: transparent !important;
   filter:
     brightness(0.97)
@@ -1015,7 +1022,9 @@
     drop-shadow(0 4px 8px rgba(0, 0, 0, 0.38));
 }
 .battle-sprite-img--boss {
-  max-height: 112%;
+  /* Босс чуть крупнее рядового монстра, но в одной системе высот. */
+  max-height: 86%;
+  max-width: none;
   background: transparent !important;
   filter:
     brightness(1.02)
@@ -3113,4 +3122,11 @@
     transform: none;
     filter: none;
   }
+}
+
+/* Rimehoof Vanguard нарисован в прыжке (копыта поджаты) — без поправки
+   всадник висит над линией земли. Прижимаем к земле отрицательным полем,
+   а не transform: transform занят idle-анимацией и flip'ом. */
+.battle-sprite-img[src*="rimehoof_vanguard"] {
+  margin-bottom: -12px;
 }

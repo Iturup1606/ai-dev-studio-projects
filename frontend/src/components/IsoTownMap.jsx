@@ -134,6 +134,27 @@ function popupAnchorStyle(anchor, vp) {
 
 export default function IsoTownMap({ user, userId, resources, onNavigate, onNavigateTo, onUserUpdate }) {
   const { t } = useI18n();
+
+  // ── Стройка (1.4.9): тикер раз в секунду, чтобы таймеры над зданиями шли ──
+  const [, setBuildTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setBuildTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  // Очередь этого здания: castle — по типу, остальные — по ключу постройки.
+  const queueFor = (b) => {
+    const queues = [user?.constructionQueue, user?.constructionQueue2].filter(Boolean);
+    if (b.upgrade?.kind === 'castle') return queues.find((q) => q.type === 'castle') || null;
+    const key = b.upgrade?.key;
+    return key ? queues.find((q) => q.type === 'building' && q.key === key) || null : null;
+  };
+  const [speedupFor, setSpeedupFor] = useState(null); // объект здания при открытом попапе ускорения
+  const fmtEta = (ms) => {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
+  };
   const isPc = usePcLayout();
   const SET = isPc ? PC_SET : MOBILE_SET;
   const BG_W = SET.w;
@@ -169,7 +190,9 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     const measure = () => {
       const vp = viewportRef.current;
       if (!vp) return;
-      const scale = Math.max(vp.clientWidth / BG_W, vp.clientHeight / BG_H) * 1.10;
+      // 1.5: запас прокрутки больше — алтарь можно вывести из-под панелей
+      // пасса/отряда, карта уходит «чуть за ворота» сверху/справа/снизу.
+      const scale = Math.max(vp.clientWidth / BG_W, vp.clientHeight / BG_H) * 1.3;
       setCanvasSize({ w: Math.round(BG_W * scale), h: Math.round(BG_H * scale) });
       setOffset((o) => clampOffset(o.x, o.y, vp, { w: Math.round(BG_W * scale), h: Math.round(BG_H * scale) }));
     };
@@ -266,6 +289,11 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     return user?.buildings?.[b.upgrade.key]?.level || 1;
   };
   const maxLevel = (b) => (user?.townBuildings || []).find((x) => x.id === b.id)?.maxLevel || 20;
+  // Здания карты не поднимаются выше уровня Замка ×4: у капа показываем не
+  // «улучшить», а подсказку с нужным уровнем Замка (иначе клик молча падал).
+  const castleCapLevel = Math.max(1, user?.castleLevel || 1) * 4;
+  const atCastleCap = (b) => b.upgrade?.kind === 'building' && buildingLevel(b) >= castleCapLevel;
+  const neededCastleFor = (b) => Math.ceil((buildingLevel(b) + 1) / 4);
   // Цена и очки приходят с сервера (user.townBuildings): считать их на клиенте
   // заново — верный способ разойтись с бэкендом после правки баланса.
   const townInfo = (b) => (user?.townBuildings || []).find((x) => x.id === b.id) || null;
@@ -295,7 +323,9 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     }
   };
 
-  const queueBusy = !!user?.constructionQueue;
+  // Занято только когда ОБА строительных слота заняты — иначе второй апгрейд
+  // блокировался, хотя слот свободен.
+  const queueBusy = !!(user?.constructionQueue && user?.constructionQueue2);
   const selBld = selected?.kind === 'bld' ? selected.data : null;
 
   return (
@@ -338,6 +368,24 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               {t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name}
               {buildingLevel(b) != null && <em>{t('common.lvlShort', { n: buildingLevel(b) })}</em>}
             </span>
+            {(() => {
+              const q = queueFor(b);
+              if (!q?.finishAt) return null;
+              const left = q.finishAt - Date.now();
+              if (left <= 0) return null;
+              const total = q.duration ? q.duration * 1000 : null;
+              const pct = total ? Math.min(100, Math.max(2, 100 - (left / total) * 100)) : 40;
+              return (
+                <span
+                  className="iso-town__bld-build"
+                  role="button"
+                  onClick={(e) => { e.stopPropagation(); setSpeedupFor(b); }}
+                >
+                  <span className="iso-town__bld-build-bar"><i style={{ width: `${pct}%` }} /></span>
+                  <span className="iso-town__bld-build-eta">⬆ {fmtEta(left)}</span>
+                </span>
+              );
+            })()}
           </button>
         ))}
         {ISO_TOWN_EMPTY_PLOTS.map((p) => (
@@ -371,7 +419,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               <span aria-hidden>i</span>
             </button>
 
-            {selBld.upgrade && buildingLevel(selBld) < maxLevel(selBld) && (
+            {selBld.upgrade && buildingLevel(selBld) < maxLevel(selBld) && !atCastleCap(selBld) && (
               <button
                 type="button"
                 className="iso-town__act iso-town__act--upgrade"
@@ -381,6 +429,20 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               >
                 <span className="iso-town__act-arrow" aria-hidden>▲</span>
                 <span className="iso-town__act-gain">+{fmtShort(upgradeGain(selBld))}</span>
+              </button>
+            )}
+
+            {/* У капа по Замку — вместо «улучшить» кнопка «Нужен Замок N ур.» */}
+            {selBld.upgrade && buildingLevel(selBld) < maxLevel(selBld) && atCastleCap(selBld) && (
+              <button
+                type="button"
+                className="iso-town__act iso-town__act--castlelock"
+                onClick={() => { closePopup(); onNavigateTo('castle', 'display'); }}
+                aria-label={t('isoTown.castleGate', { n: neededCastleFor(selBld) })}
+                title={t('isoTown.castleGate', { n: neededCastleFor(selBld) })}
+              >
+                <span aria-hidden>🏰</span>
+                <span className="iso-town__act-gain">{t('common.lvlShort', { n: neededCastleFor(selBld) })}</span>
               </button>
             )}
 
@@ -395,7 +457,7 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               </button>
             )}
 
-            {selBld.upgrade && upgradeCost(selBld) && (
+            {selBld.upgrade && !atCastleCap(selBld) && upgradeCost(selBld) && (
               <span className="iso-town__act-price">
                 {Object.entries(upgradeCost(selBld)).map(([res, amount]) => (
                   <span key={res} className={(user?.resources?.[res] || 0) >= amount ? '' : 'is-poor'}>
@@ -404,8 +466,48 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
                 ))}
               </span>
             )}
+            {selBld.upgrade && buildingLevel(selBld) < maxLevel(selBld) && atCastleCap(selBld) && (
+              <span className="iso-town__act-hint">{t('isoTown.castleGate', { n: neededCastleFor(selBld) })}</span>
+            )}
+            {upgradeError && <span className="iso-town__act-hint iso-town__act-hint--err">{upgradeError}</span>}
           </div>
       )}
+
+      {speedupFor && (() => {
+        const q = queueFor(speedupFor);
+        if (!q?.finishAt || q.finishAt <= Date.now()) { setSpeedupFor(null); return null; }
+        const leftSec = Math.max(1, Math.ceil((q.finishAt - Date.now()) / 1000));
+        // Зеркало backend speedupCost: 2💎/мин, минимум 5.
+        const cost = Math.max(5, Math.ceil(leftSec / 30));
+        const slot = q === user?.constructionQueue2 ? 2 : 1;
+        return (
+          <div className="iso-town__info-backdrop" onClick={() => setSpeedupFor(null)}>
+            <div className="iso-town__info" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+              <p className="iso-town__info-title">
+                {t(speedupFor.nameKey) !== speedupFor.nameKey ? t(speedupFor.nameKey) : speedupFor.name}
+              </p>
+              <p className="iso-town__info-text">{t('isoTown.speedupLeft', { time: fmtEta(q.finishAt - Date.now()) })}</p>
+              <button
+                type="button"
+                className="iso-town__speedup-btn"
+                disabled={(user?.resources?.crystals || 0) < cost}
+                onClick={async () => {
+                  try {
+                    const data = await api('/api/building/speedup', { userId, slot });
+                    onUserUpdate?.(data.user);
+                    setSpeedupFor(null);
+                  } catch { /* показывать нечего: цена меняется каждую секунду */ }
+                }}
+              >
+                ⚡ {t('isoTown.speedup')} · {cost} 💎
+              </button>
+              <button type="button" className="iso-town__info-close" onClick={() => setSpeedupFor(null)}>
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {infoFor && (
         <div className="iso-town__info-backdrop" onClick={() => setInfoFor(null)}>

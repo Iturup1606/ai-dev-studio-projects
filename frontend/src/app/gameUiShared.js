@@ -366,13 +366,20 @@ export const CODEX_FILTERS = [
   { key:'rare', label:'🟣 Редкие', labelKey:'codex.filter.rare' },
   { key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
   { key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
-  { key:'race:human', label:'⚔️ Люди', labelKey:'codex.filter.human' },
-  { key:'race:mage', label:'🔮 Маги', labelKey:'codex.filter.mage' },
+  // 1.5: вместо рас — фильтры по боевым классам героев.
+  { key:'class:танк', label:'🛡 Танк', labelKey:'codex.filter.tank' },
+  { key:'class:атакер', label:'⚔️ Атакер', labelKey:'codex.filter.attacker' },
+  { key:'class:маг', label:'🔮 Маг', labelKey:'codex.filter.mageClass' },
+  { key:'class:лучник', label:'🏹 Лучник', labelKey:'codex.filter.archer' },
+  { key:'class:ассасин', label:'🗡 Ассасин', labelKey:'codex.filter.assassin' },
+  { key:'class:конница', label:'🐎 Конница', labelKey:'codex.filter.cavalry' },
+  { key:'class:универсал', label:'✨ Универсал', labelKey:'codex.filter.universal' },
 ];
 
 export function heroMatchesCodexFilter(hero, filter) {
   if (!hero || !filter || filter === 'all') return true;
   if (filter.startsWith('race:')) return hero.race === filter.slice(5);
+  if (filter.startsWith('class:')) return String(hero.class || '').toLowerCase() === filter.slice(6);
   return normalizeHeroRarity(hero.rarity) === filter;
 }
 export const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };
@@ -387,6 +394,7 @@ export const CHEST_REWARD_META = [
   { key: 'gold', icon: '🪙', label: 'Золото', img: RES_ICON_PATHS.gold },
   { key: 'wood', icon: '🪵', label: 'Дерево', img: RES_ICON_PATHS.wood },
   { key: 'stone', icon: '🪨', label: 'Камень', img: RES_ICON_PATHS.stone },
+  { key: 'iron', icon: '⚙️', label: 'Железо', img: RES_ICON_PATHS.iron },
   { key: 'crystals', icon: '💎', label: 'Алмазы', img: RES_ICON_PATHS.crystals },
   { key: 'heroDust', icon: '🧪', label: 'Пыль героев', img: RES_ICON_PATHS.heroDust },
   { key: 'summonCards', icon: '🎴', label: 'Карты призыва', img: RES_ICON_PATHS.summonCards },

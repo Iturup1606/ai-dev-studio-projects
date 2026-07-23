@@ -161,13 +161,14 @@ describe('beta rank rewards — идемпотентность', () => {
 });
 
 describe('beta rank rewards — prosperity', () => {
-  it('prosperity входит в список рейтингов с призами', () => {
-    assert.ok(REWARDED_LEADERBOARDS.includes('prosperity'));
+  it('1.5: призовые только у застройки и арены', () => {
+    assert.deepEqual([...REWARDED_LEADERBOARDS].sort(), ['prosperity', 'pvp']);
     assert.ok(publicBetaRewards().rewardedLeaderboards.includes('prosperity'));
-    // Остальные рейтинги на месте.
-    for (const id of ['power', 'floors', 'pvp', 'wins']) {
-      assert.ok(REWARDED_LEADERBOARDS.includes(id), id);
-    }
+    // Топ-1 арены получает 3000 алмазов против 5000 у застройки.
+    const byMode = publicBetaRewards().rankTiersByMode;
+    const top = (mode) => byMode[mode][0].rewards.find((r) => r.type === 'crystals').amount;
+    assert.equal(top('prosperity'), 5000);
+    assert.equal(top('pvp'), 3000);
   });
 
   it('rewardTierForRank по-прежнему накрывает топ-100', () => {

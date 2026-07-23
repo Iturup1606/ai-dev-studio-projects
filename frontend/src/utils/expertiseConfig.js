@@ -5,12 +5,14 @@ export const EXPERTISE_MAX_PER_STAT = 10;
 // Фиксированная прибавка к стату за очко (не проценты).
 export const EXPERTISE_FLAT_PER_POINT = 2;
 
+// Метки совпадают с боевыми статами (Атака/Здоровье/…), иконки — арты, не эмодзи.
+// Вторичные ресурсы (iron/wood/stone) подняты — заметный ресурсный гейт.
 const EXPERTISE_STAT_META = {
-  str: { secondary: 'iron', secondaryBase: 10, secondaryGrowth: 4, label: 'Сила', labelKey: 'expertiseStat.str', icon: '💪' },
-  int: { secondary: 'crystals', secondaryBase: 2, secondaryGrowth: 2, label: 'Интеллект', labelKey: 'expertiseStat.int', icon: '🧠' },
-  sta: { secondary: 'wood', secondaryBase: 12, secondaryGrowth: 5, label: 'Выносливость', labelKey: 'expertiseStat.sta', icon: '❤️' },
-  agi: { secondary: 'stone', secondaryBase: 10, secondaryGrowth: 4, label: 'Ловкость', labelKey: 'expertiseStat.agi', icon: '🦵' },
-  acc: { secondary: 'iron', secondaryBase: 8, secondaryGrowth: 3, label: 'Точность', labelKey: 'expertiseStat.acc', icon: '🎯' },
+  str: { secondary: 'iron', secondaryBase: 90, secondaryGrowth: 40, label: 'Атака', labelKey: 'expertiseStat.str', icon: '/images/ui/mastery/mastery-power.webp' },
+  int: { secondary: 'crystals', secondaryBase: 4, secondaryGrowth: 3, label: 'Интеллект', labelKey: 'expertiseStat.int', icon: '/images/materials/magic_essence.webp' },
+  sta: { secondary: 'wood', secondaryBase: 100, secondaryGrowth: 48, label: 'Здоровье', labelKey: 'expertiseStat.sta', icon: '/images/ui/mastery/mastery-vitality.webp' },
+  agi: { secondary: 'stone', secondaryBase: 85, secondaryGrowth: 40, label: 'Скорость', labelKey: 'expertiseStat.agi', icon: '/images/ui/mastery/mastery-agility.webp' },
+  acc: { secondary: 'iron', secondaryBase: 75, secondaryGrowth: 34, label: 'Крит', labelKey: 'expertiseStat.acc', icon: '/images/ui/mastery/mastery-crit-chance.webp' },
 };
 
 const RES_EMOJI = {
@@ -23,7 +25,7 @@ const RES_EMOJI = {
 
 function expertiseGoldCost(currentPoints) {
   const n = Math.max(0, currentPoints);
-  return Math.round((120 + n * 70 + n * n * 4) * ECON_SCALE);
+  return Math.round((400 + n * 320 + n * n * 55) * ECON_SCALE);
 }
 
 export function expertiseCostFor(stat, currentPoints) {
