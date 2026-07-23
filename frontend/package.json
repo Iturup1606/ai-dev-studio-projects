@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "assets:generate": "python3 ../scripts/generate-misc-game-assets.py && node scripts/prune-hero-assets.js && node scripts/prune-png-duplicates.js",
-    "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-hero-battle-stances.mjs && node ../scripts/audit-equipment-assets.mjs && node ../scripts/audit-misc-assets.mjs && node ../scripts/audit-scene-assets.mjs && node ../scripts/audit-visual-catalog.js && python3 ../scripts/audit-battle-stance-bbox.py",
+    "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-hero-battle-stances.mjs && node ../scripts/audit-equipment-assets.mjs && node ../scripts/audit-misc-assets.mjs && node ../scripts/audit-scene-assets.mjs && node ../scripts/audit-visual-catalog.js && node ../scripts/run-bbox-audit.js",
     "predev": "npm run assets:audit",
     "dev": "vite",
     "optimize:assets": "python3 ../scripts/optimize-mobile-assets.py",
