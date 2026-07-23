@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../utils/api';
+import { useI18n } from '../i18n';
 import {
   buildWalletLinkMessage,
   connectWallet,
@@ -31,6 +32,7 @@ function fetchSolanaState() {
  * Shared Solana wallet connect / balance state for hub chip and profile panel.
  */
 export function useSolanaWallet(userId, solana, onUserUpdate) {
+  const { t } = useI18n();
   const [config, setConfig] = useState(null);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -112,11 +114,11 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
       });
       if (verified.user && onUserUpdate) onUserUpdate(verified.user);
     } catch (e) {
-      setError(e.message || 'Ошибка подключения кошелька');
+      setError(e.message || t('wallet.connectError'));
     } finally {
       setBusy(false);
     }
-  }, [config?.enabled, userId, onUserUpdate]);
+  }, [config?.enabled, userId, onUserUpdate, t]);
 
   const handleDisconnect = useCallback(async () => {
     setBusy(true);
@@ -141,7 +143,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     setClaimStatus(null);
     try {
       const data = await api('/api/token/claim', { userId, rewardId, ...claimContext });
-      setClaimStatus({ ok: true, message: `${data.title || 'Награда'} получена: +${data.amount} ${symbol}`, signature: data.signature });
+      setClaimStatus({ ok: true, message: t('web3.claimReceived', { title: data.title || t('web3.claimShort'), amount: data.amount, symbol }), signature: data.signature });
       if (data.user && onUserUpdate) onUserUpdate(data.user);
     } catch (e) {
       if (e?.meta) setClaimStatus({ ...e.meta, ok: false, message: e.meta.error || e.message });
@@ -149,7 +151,7 @@ export function useSolanaWallet(userId, solana, onUserUpdate) {
     } finally {
       setBusy(false);
     }
-  }, [userId, onUserUpdate, symbol]);
+  }, [userId, onUserUpdate, symbol, t]);
 
   const handleDailyClaim = useCallback(async () => {
     setBusy(true);

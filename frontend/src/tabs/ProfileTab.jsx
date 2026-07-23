@@ -866,6 +866,7 @@ const PROFILE_REDESIGN_CSS = `
 `;
 
 function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged }) {
+  const { t } = useI18n();
   const fileInputRef = useRef(null);
 
   const [email, setEmail] = useState(user?.email || '');
@@ -900,7 +901,7 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
     if (emailBusy) return;
     const value = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setEmailMsg('Please enter a valid email address');
+      setEmailMsg(t('profileSettings.errEmailInvalid'));
       return;
     }
     setEmailBusy(true);
@@ -909,9 +910,9 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
       const data = await api('/api/auth/set-email', { email: value });
       if (data?.user) onUserUpdate?.(data.user);
       else onUserUpdate?.((prev) => (prev ? { ...prev, email: value } : prev));
-      setEmailMsg('Email saved');
+      setEmailMsg(t('profileSettings.emailSaved'));
     } catch (e) {
-      setEmailMsg(e?.message || 'Could not save email');
+      setEmailMsg(e?.message || t('profileSettings.errEmailSave'));
     } finally {
       setEmailBusy(false);
     }
@@ -919,22 +920,22 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
 
   async function savePassword() {
     if (pwdBusy) return;
-    if (!oldPassword) { setPwdMsg('Enter your current password'); return; }
-    if (newPassword.length < 6) { setPwdMsg('New password must be at least 6 characters'); return; }
-    if (oldPassword === newPassword) { setPwdMsg('New password must be different'); return; }
+    if (!oldPassword) { setPwdMsg(t('profileSettings.errCurrentPasswordRequired')); return; }
+    if (newPassword.length < 6) { setPwdMsg(t('profileSettings.errPasswordMin')); return; }
+    if (oldPassword === newPassword) { setPwdMsg(t('profileSettings.errPasswordSame')); return; }
     setPwdBusy(true);
     setPwdMsg('');
     try {
       await api('/api/auth/change-password', { oldPassword, newPassword });
-      setPwdMsg('Password updated');
+      setPwdMsg(t('profileSettings.passwordUpdated'));
       setOldPassword('');
       setNewPassword('');
     } catch (e) {
       const low = (e?.message || '').toLowerCase();
       if (e?.status === 401 || low.includes('invalid') || low.includes('incorrect') || low.includes('wrong')) {
-        setPwdMsg('Current password is incorrect');
+        setPwdMsg(t('profileSettings.errPasswordCurrent'));
       } else {
-        setPwdMsg(e?.message || 'Could not update password');
+        setPwdMsg(e?.message || t('profileSettings.errPasswordSave'));
       }
     } finally {
       setPwdBusy(false);
@@ -946,7 +947,7 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
     if (!file.type?.startsWith('image/')) {
-      setAvatarMsg('Please choose an image file');
+      setAvatarMsg(t('profileSettings.errImageType'));
       return;
     }
     setAvatarBusy(true);
@@ -958,16 +959,16 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
         dataUrl = await resizeImageFileToDataUrl(file, 128, 0.6);
       }
       if (dataUrlByteSize(dataUrl) > AVATAR_MAX_BYTES) {
-        setAvatarMsg('Image is too large — please pick a simpler picture');
+        setAvatarMsg(t('profileSettings.errImageLarge'));
         return;
       }
       const data = await api('/api/profile/avatar', { userId, image: dataUrl });
       if (data?.user) onUserUpdate?.(data.user);
       else onUserUpdate?.((prev) => (prev ? { ...prev, avatarImage: dataUrl } : prev));
       onAvatarChanged?.();
-      setAvatarMsg('Avatar updated');
+      setAvatarMsg(t('profileSettings.avatarUpdated'));
     } catch (err) {
-      setAvatarMsg(err?.message || 'Could not upload avatar');
+      setAvatarMsg(err?.message || t('profileSettings.errAvatarUpload'));
     } finally {
       setAvatarBusy(false);
     }
@@ -983,19 +984,19 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
       <div className="profile-settings__row profile-settings__row--avatar">
         <div className="profile-settings__avatar-preview">
           {uploadedAvatar
-            ? <img src={uploadedAvatar} alt="Your avatar" />
+            ? <img src={uploadedAvatar} alt={t('profileSettings.avatarAlt')} />
             : <span className="profile-settings__avatar-fallback">👑</span>}
         </div>
         <div className="profile-settings__avatar-body">
-          <p className="profile-settings__label">Profile picture</p>
-          <p className="profile-settings__hint">Upload an image (resized to 128px, max 45&nbsp;KB).</p>
+          <p className="profile-settings__label">{t('profileSettings.picture')}</p>
+          <p className="profile-settings__hint">{t('profileSettings.pictureHint')}</p>
           <button
             type="button"
             className="btn-tiny"
             disabled={avatarBusy}
             onClick={() => fileInputRef.current?.click()}
           >
-            {avatarBusy ? 'Uploading…' : 'Upload image'}
+            {avatarBusy ? t('profileSettings.uploading') : t('profileSettings.uploadImage')}
           </button>
           <input
             ref={fileInputRef}
@@ -1010,7 +1011,7 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
 
       {/* Email */}
       <div className="profile-settings__row">
-        <label className="profile-settings__label" htmlFor="settings-email">Email</label>
+        <label className="profile-settings__label" htmlFor="settings-email">{t('profileSettings.email')}</label>
         <div className="profile-settings__inline">
           <input
             id="settings-email"
@@ -1023,7 +1024,7 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
             onChange={(ev) => { setEmail(ev.target.value); setEmailMsg(''); }}
           />
           <button type="button" className="btn-tiny" disabled={emailBusy} onClick={saveEmail}>
-            {emailBusy ? 'Saving…' : 'Save'}
+            {emailBusy ? t('profileSettings.saving') : t('profileSettings.save')}
           </button>
         </div>
         {emailMsg && <p className="profile-settings__msg">{emailMsg}</p>}
@@ -1031,12 +1032,12 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
 
       {/* Change password */}
       <div className="profile-settings__row">
-        <p className="profile-settings__label">Change password</p>
+        <p className="profile-settings__label">{t('profileSettings.changePassword')}</p>
         <input
           className="profile-settings__input"
           type="password"
           autoComplete="current-password"
-          placeholder="Current password"
+          placeholder={t('profileSettings.phCurrentPassword')}
           value={oldPassword}
           disabled={pwdBusy}
           onChange={(ev) => { setOldPassword(ev.target.value); setPwdMsg(''); }}
@@ -1046,13 +1047,13 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
             className="profile-settings__input"
             type="password"
             autoComplete="new-password"
-            placeholder="New password"
+            placeholder={t('profileSettings.phNewPassword')}
             value={newPassword}
             disabled={pwdBusy}
             onChange={(ev) => { setNewPassword(ev.target.value); setPwdMsg(''); }}
           />
           <button type="button" className="btn-tiny" disabled={pwdBusy} onClick={savePassword}>
-            {pwdBusy ? 'Saving…' : 'Save'}
+            {pwdBusy ? t('profileSettings.saving') : t('profileSettings.save')}
           </button>
         </div>
         {pwdMsg && <p className="profile-settings__msg">{pwdMsg}</p>}
@@ -1061,8 +1062,8 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
       {/* Sound toggle */}
       <div className="profile-settings__row profile-settings__row--toggle">
         <div>
-          <p className="profile-settings__label">Sound</p>
-          <p className="profile-settings__hint">Enable or mute game sound effects.</p>
+          <p className="profile-settings__label">{t('profileSettings.sound')}</p>
+          <p className="profile-settings__hint">{t('profileSettings.soundHint')}</p>
         </div>
         <button
           type="button"
@@ -1072,7 +1073,7 @@ function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged })
           onClick={toggleSound}
         >
           <span className="profile-settings__switch-knob" />
-          <span className="profile-settings__switch-label">{soundOn ? 'On' : 'Off'}</span>
+          <span className="profile-settings__switch-label">{soundOn ? t('profileSettings.on') : t('profileSettings.off')}</span>
         </button>
       </div>
     </div>

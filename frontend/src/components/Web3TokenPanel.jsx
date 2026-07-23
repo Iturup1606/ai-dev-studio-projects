@@ -57,12 +57,12 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   if (!config?.enabled) {
     return (
       <section className="web3-panel">
-        <h3 className="web3-panel__title">⛓️ Токен BLOOD</h3>
+        <h3 className="web3-panel__title">⛓️ {t('web3.disabledTitle')}</h3>
         <p className="web3-panel__hint">
-          Токен BLOOD в разработке — начисление наград на кошелёк откроется после его запуска.
+          {t('web3.disabledText')}
         </p>
         <p className="web3-panel__hint">
-          На покупки это не влияет: оплата в магазине через SOL и USDC работает отдельно и доступна уже сейчас.
+          {t('web3.disabledNote')}
         </p>
       </section>
     );
@@ -74,7 +74,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   if (runtimeUnavailable) {
     return (
       <section className="web3-panel">
-        <h3 className="web3-panel__title">⛓️ Токен BLOOD</h3>
+        <h3 className="web3-panel__title">⛓️ {t('web3.disabledTitle')}</h3>
         <p className="web3-panel__hint">
           {t('web3.mintNoRuntime')}
         </p>
@@ -129,15 +129,15 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
 
       <dl className="web3-panel__token-meta">
         <div className="web3-panel__token-row">
-          <dt>Network</dt>
+          <dt>{t('web3.labelNetwork')}</dt>
           <dd>{network}</dd>
         </div>
         <div className="web3-panel__token-row">
-          <dt>Token</dt>
+          <dt>{t('web3.labelToken')}</dt>
           <dd>{symbol}</dd>
         </div>
         <div className="web3-panel__token-row">
-          <dt>Mint</dt>
+          <dt>{t('web3.labelMint')}</dt>
           <dd className="web3-panel__mint" title={mintFull}>{mintDisplay}</dd>
         </div>
       </dl>

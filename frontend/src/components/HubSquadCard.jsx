@@ -1,7 +1,9 @@
 import React from 'react';
 import { heroThumbSrc } from '../data/heroesCatalog';
+import { useI18n } from '../i18n';
 
 export default function HubSquadCard({ hero, status, onClick }) {
+  const { t } = useI18n();
   const img = hero ? heroThumbSrc(hero.templateId) : null;
   return (
     <button
@@ -25,14 +27,14 @@ export default function HubSquadCard({ hero, status, onClick }) {
       </div>
       {hero ? (
         <>
-          <span className="hub-squad-card__lvl">Ур. {hero.level}</span>
+          <span className="hub-squad-card__lvl">{t('common.lvlShort', { n: hero.level })}</span>
           <span className="hub-squad-card__status">
             <span className="hub-squad-card__status-icon">📍</span>
             {status}
           </span>
         </>
       ) : (
-        <span className="hub-squad-card__placeholder">Пусто</span>
+        <span className="hub-squad-card__placeholder">{t('hub.slotEmpty')}</span>
       )}
     </button>
   );

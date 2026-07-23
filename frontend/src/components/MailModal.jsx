@@ -7,11 +7,6 @@ import DmPanel from './DmPanel';
 import FriendsPanel from './FriendsPanel';
 import PlayerSearchPanel from './PlayerSearchPanel';
 
-const MAIL_REWARD_LABELS = {
-  gold: 'Золото', wood: 'Дерево', stone: 'Камень', iron: 'Железо',
-  crystals: 'Алмазы', summonCards: 'Карты призыва', heroDust: 'Пыль героев',
-};
-
 const MAIL_TABS = [
   { key: 'news', icon: '📰' },
   { key: 'world', icon: '🌍' },

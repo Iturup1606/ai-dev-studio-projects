@@ -15,7 +15,7 @@ export const LOCALES = {
 export const SUPPORTED_LOCALE_IDS = Object.keys(LOCALES);
 
 const I18nContext = createContext({
-  locale: 'ru',
+  locale: 'en',
   setLocale: () => {},
   t: (key) => key,
   locales: LOCALE_OPTIONS,
@@ -66,7 +66,7 @@ export function I18nProvider({ children, initialLocale }) {
 
   const t = useCallback((key, params) => {
     const raw = getNested(LOCALES[locale]?.messages, key)
-      ?? getNested(ru, key)
+      ?? getNested(en, key)
       ?? key;
     return interpolate(raw, params);
   }, [locale]);

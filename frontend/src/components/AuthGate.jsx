@@ -2,12 +2,13 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { api, setSessionToken } from '../utils/api.js';
 import { setCanonicalUserId, getReferralFromStartParam, startFreshGuest } from '../platform';
 import { buildInitPayload } from '../app/buildInitPayload';
+import { useI18n } from '../i18n';
 import './AuthGate.css';
 
-const REASON_TEXT = {
-  SESSION_REVOKED: 'Your session ended. Please sign in again.',
-  ACCOUNT_NOT_FOUND: 'This account no longer exists. Please sign in.',
-  AUTH_REQUIRED: 'Session expired. Please sign in again.',
+const REASON_KEY = {
+  SESSION_REVOKED: 'sessionRevoked',
+  ACCOUNT_NOT_FOUND: 'accountNotFound',
+  AUTH_REQUIRED: 'authRequired',
 };
 
 const PASSWORD_MIN = 6;
@@ -22,6 +23,7 @@ const RESEND_COOLDOWN_SEC = 60;
  * @param {(data: { user: object, sessionToken: string, userId: string }) => void} onAuthed
  */
 export default function AuthGate({ onAuthed, reason }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState('login'); // login | register | verify | reset-request | reset-verify
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,7 +33,7 @@ export default function AuthGate({ onAuthed, reason }) {
   const [remember, setRemember] = useState(true);
   const [resetCode, setResetCode] = useState('');
   const [resetPassword, setResetPassword] = useState('');
-  const reasonText = reason ? (REASON_TEXT[reason] || REASON_TEXT.AUTH_REQUIRED) : '';
+  const reasonText = reason ? t(`authGate.${REASON_KEY[reason] || 'authRequired'}`) : '';
 
   // Verify step
   const [code, setCode] = useState('');
@@ -60,31 +62,31 @@ export default function AuthGate({ onAuthed, reason }) {
 
   const validateCredentials = useCallback(() => {
     const e = email.trim().toLowerCase();
-    if (!e) return 'Please enter your email';
-    if (e.length > 254 || !EMAIL_RE.test(e)) return 'Please enter a valid email address';
-    if (!password) return 'Please enter a password';
-    if (password.length < PASSWORD_MIN) return `Password must be at least ${PASSWORD_MIN} characters`;
+    if (!e) return t('authGate.errEmailRequired');
+    if (e.length > 254 || !EMAIL_RE.test(e)) return t('authGate.errEmailInvalid');
+    if (!password) return t('authGate.errPasswordRequired');
+    if (password.length < PASSWORD_MIN) return t('authGate.errPasswordMin', { min: PASSWORD_MIN });
     return '';
-  }, [email, password]);
+  }, [email, password, t]);
 
   const mapServerError = useCallback((e) => {
     const code = (e?.code || '').toString().toUpperCase();
     const raw = (e?.message || '').toString();
     const low = raw.toLowerCase();
     if (code === 'EMAIL_NOT_VERIFIED' || low.includes('verify your email')) {
-      return 'Please verify your email first';
+      return t('authGate.errVerifyFirst');
     }
-    if (low.includes('disposable')) return 'Disposable email addresses are not allowed';
+    if (low.includes('disposable')) return t('authGate.errDisposable');
     if (e?.status === 409 || low.includes('already registered') || low.includes('already')) {
-      return 'Email already registered';
+      return t('authGate.errEmailTaken');
     }
     if (e?.status === 401 || low.includes('invalid email or password')) {
-      return 'Invalid email or password';
+      return t('authGate.errInvalidCredentials');
     }
-    if (low.includes('valid email')) return 'Please enter a valid email address';
-    if (low.includes('password must')) return `Password must be at least ${PASSWORD_MIN} characters`;
-    return raw || 'Something went wrong. Please try again.';
-  }, []);
+    if (low.includes('valid email')) return t('authGate.errEmailInvalid');
+    if (low.includes('password must')) return t('authGate.errPasswordMin', { min: PASSWORD_MIN });
+    return raw || t('authGate.errGeneric');
+  }, [t]);
 
   // Move to the verify step for a given email, optionally prefilling a dev code.
   const goToVerify = useCallback((forEmail, dev) => {
@@ -93,9 +95,9 @@ export default function AuthGate({ onAuthed, reason }) {
     setDevCode(dev || '');
     setMode('verify');
     setError('');
-    setNotice(dev ? '' : 'We emailed you a 6-digit code.');
+    setNotice(dev ? '' : t('authGate.noticeCodeSent'));
     startCooldown();
-  }, [startCooldown]);
+  }, [startCooldown, t]);
 
   const submit = useCallback(async () => {
     if (busy) return;
@@ -119,13 +121,13 @@ export default function AuthGate({ onAuthed, reason }) {
           onAuthed?.(data);
           return;
         }
-        throw new Error('Unexpected server response. Please try again.');
+        throw new Error(t('authGate.errUnexpected'));
       }
 
       // Login
       const data = await api('/api/auth/login', { email: cleanEmail, password });
       if (!data?.sessionToken || !data?.userId) {
-        throw new Error('Unexpected server response. Please try again.');
+        throw new Error(t('authGate.errUnexpected'));
       }
       setSessionToken(data.sessionToken, remember);
       setCanonicalUserId(data.userId);
@@ -146,18 +148,18 @@ export default function AuthGate({ onAuthed, reason }) {
     } finally {
       setBusy(false);
     }
-  }, [busy, validateCredentials, isRegister, email, password, onAuthed, mapServerError, goToVerify]);
+  }, [busy, validateCredentials, isRegister, email, password, onAuthed, mapServerError, goToVerify, remember, t]);
 
   const submitVerify = useCallback(async () => {
     if (busy) return;
     const c = code.trim();
-    if (!/^\d{6}$/.test(c)) { setError('Enter the 6-digit code from your email'); return; }
+    if (!/^\d{6}$/.test(c)) { setError(t('authGate.errCodeFormat')); return; }
     setError('');
     setBusy(true);
     try {
       const data = await api('/api/auth/verify', { email: pendingEmail, code: c });
       if (!data?.sessionToken || !data?.userId) {
-        throw new Error('Unexpected server response. Please try again.');
+        throw new Error(t('authGate.errUnexpected'));
       }
       setSessionToken(data.sessionToken, remember);
       setCanonicalUserId(data.userId);
@@ -167,18 +169,18 @@ export default function AuthGate({ onAuthed, reason }) {
       const raw = (e?.message || '').toString();
       const low = raw.toLowerCase();
       if (e?.code === 'CODE_EXPIRED' || low.includes('expired')) {
-        setError('That code expired — tap Resend for a new one.');
+        setError(t('authGate.errCodeExpiredResend'));
       } else if (e?.code === 'TOO_MANY_ATTEMPTS' || e?.status === 429) {
-        setError('Too many attempts — tap Resend for a new code.');
+        setError(t('authGate.errTooManyResend'));
       } else if (low.includes('incorrect')) {
-        setError('Incorrect code — please check and try again.');
+        setError(t('authGate.errCodeIncorrect'));
       } else {
-        setError(raw || 'Could not verify the code. Please try again.');
+        setError(raw || t('authGate.errCodeVerifyFailed'));
       }
     } finally {
       setBusy(false);
     }
-  }, [busy, code, pendingEmail, onAuthed]);
+  }, [busy, code, pendingEmail, onAuthed, remember, t]);
 
   const resendCode = useCallback(async () => {
     if (busy || cooldown > 0) return;
@@ -188,19 +190,19 @@ export default function AuthGate({ onAuthed, reason }) {
     try {
       const r = await api('/api/auth/resend-code', { email: pendingEmail });
       if (r?.devCode) { setCode(r.devCode); setDevCode(r.devCode); }
-      setNotice('A new code is on its way.');
+      setNotice(t('authGate.noticeNewCode'));
       startCooldown();
     } catch (e) {
       if (e?.status === 429 && e?.meta?.retryAfter) {
         setCooldown(Number(e.meta.retryAfter) || RESEND_COOLDOWN_SEC);
-        setError('Please wait a moment before requesting another code.');
+        setError(t('authGate.errResendWait'));
       } else {
-        setError(e?.message || 'Could not resend the code.');
+        setError(e?.message || t('authGate.errResendFailed'));
       }
     } finally {
       setBusy(false);
     }
-  }, [busy, cooldown, pendingEmail, startCooldown]);
+  }, [busy, cooldown, pendingEmail, startCooldown, t]);
 
   const playAsGuest = useCallback(async () => {
     if (busy) return;
@@ -223,7 +225,7 @@ export default function AuthGate({ onAuthed, reason }) {
   const requestReset = useCallback(async () => {
     if (busy) return;
     const cleanEmail = email.trim().toLowerCase();
-    if (!EMAIL_RE.test(cleanEmail)) { setError('Please enter a valid email address'); return; }
+    if (!EMAIL_RE.test(cleanEmail)) { setError(t('authGate.errEmailInvalid')); return; }
     setError('');
     setBusy(true);
     try {
@@ -233,48 +235,48 @@ export default function AuthGate({ onAuthed, reason }) {
       setDevCode(r?.devCode || '');
       setResetPassword('');
       setMode('reset-verify');
-      setNotice(r?.devCode ? '' : 'If that email exists, a 6-digit code is on its way.');
+      setNotice(r?.devCode ? '' : t('authGate.noticeResetSent'));
       startCooldown();
     } catch (e) {
       if (e?.status === 429 && e?.meta?.retryAfter) {
         setCooldown(Number(e.meta.retryAfter) || RESEND_COOLDOWN_SEC);
-        setError('Please wait a moment before requesting another code.');
+        setError(t('authGate.errResendWait'));
       } else {
         setError(mapServerError(e));
       }
     } finally {
       setBusy(false);
     }
-  }, [busy, email, mapServerError, startCooldown]);
+  }, [busy, email, mapServerError, startCooldown, t]);
 
   const submitReset = useCallback(async () => {
     if (busy) return;
     const c = resetCode.trim();
-    if (!/^\d{6}$/.test(c)) { setError('Enter the 6-digit code from your email'); return; }
+    if (!/^\d{6}$/.test(c)) { setError(t('authGate.errCodeFormat')); return; }
     if (!resetPassword || resetPassword.length < PASSWORD_MIN) {
-      setError(`Password must be at least ${PASSWORD_MIN} characters`); return;
+      setError(t('authGate.errPasswordMin', { min: PASSWORD_MIN })); return;
     }
     setError('');
     setBusy(true);
     try {
       const data = await api('/api/auth/reset-password', { email: pendingEmail, code: c, newPassword: resetPassword });
-      if (!data?.sessionToken || !data?.userId) throw new Error('Unexpected server response. Please try again.');
+      if (!data?.sessionToken || !data?.userId) throw new Error(t('authGate.errUnexpected'));
       setSessionToken(data.sessionToken, remember);
       setCanonicalUserId(data.userId);
       onAuthed?.(data);
     } catch (e) {
       const low = (e?.message || '').toLowerCase();
       if (e?.code === 'CODE_EXPIRED' || low.includes('expired')) {
-        setError('That code expired — request a new one.');
+        setError(t('authGate.errCodeExpiredRequest'));
       } else if (e?.code === 'TOO_MANY_ATTEMPTS' || e?.status === 429) {
-        setError('Too many attempts — request a new code.');
+        setError(t('authGate.errTooManyRequest'));
       } else {
         setError(mapServerError(e));
       }
     } finally {
       setBusy(false);
     }
-  }, [busy, resetCode, resetPassword, pendingEmail, remember, onAuthed, mapServerError]);
+  }, [busy, resetCode, resetPassword, pendingEmail, remember, onAuthed, mapServerError, t]);
 
   function toggleMode() {
     setMode((m) => (m === 'login' ? 'register' : 'login'));
@@ -312,7 +314,7 @@ export default function AuthGate({ onAuthed, reason }) {
         ))}
       </div>
 
-      <div className="auth-gate__panel" role="dialog" aria-label="Sign in to Age of Blood">
+      <div className="auth-gate__panel" role="dialog" aria-label={t('authGate.ariaSignIn')}>
         <div className="auth-gate__logo">
           <h1 className="auth-gate__title">Age of<br />Blood</h1>
           <p className="auth-gate__subtitle">⚔ Battle for Eradon ⚔</p>
@@ -325,11 +327,11 @@ export default function AuthGate({ onAuthed, reason }) {
         {isResetVerify ? (
           <>
             <p className="auth-gate__lead">
-              Enter the 6-digit code we emailed to <strong>{pendingEmail}</strong> and choose a new password.
+              {t('authGate.leadCodeSentTo')} <strong>{pendingEmail}</strong> {t('authGate.leadResetB')}
             </p>
             <div className="auth-gate__form">
               <label className="auth-gate__field">
-                <span className="auth-gate__label">Reset code</span>
+                <span className="auth-gate__label">{t('authGate.labelResetCode')}</span>
                 <input
                   className="auth-gate__input"
                   type="text"
@@ -344,12 +346,12 @@ export default function AuthGate({ onAuthed, reason }) {
                 />
               </label>
               <label className="auth-gate__field">
-                <span className="auth-gate__label">New password</span>
+                <span className="auth-gate__label">{t('authGate.labelNewPassword')}</span>
                 <input
                   className="auth-gate__input"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  placeholder="Your new passphrase"
+                  placeholder={t('authGate.phNewPassword')}
                   value={resetPassword}
                   disabled={busy}
                   onChange={(e) => { setResetPassword(e.target.value); setError(''); }}
@@ -361,16 +363,16 @@ export default function AuthGate({ onAuthed, reason }) {
               {error && <p className="auth-gate__error" role="alert">{error}</p>}
               <div className="auth-gate__actions">
                 <button type="button" className="auth-gate__btn auth-gate__btn--primary" onClick={submitReset} disabled={busy}>
-                  {busy ? 'Saving…' : 'Set new password'}
+                  {busy ? t('authGate.saving') : t('authGate.setNewPassword')}
                 </button>
                 <button type="button" className="auth-gate__btn auth-gate__btn--secondary" onClick={requestReset} disabled={busy || cooldown > 0}>
-                  {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend code'}
+                  {cooldown > 0 ? t('authGate.resendCooldown', { s: cooldown }) : t('authGate.resendCode')}
                 </button>
               </div>
               <p className="auth-gate__hint">
                 <button type="button" onClick={backToLogin} disabled={busy}
                   style={{ background: 'none', border: 'none', color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>
-                  ‹ Back to login
+                  {t('authGate.backToLogin')}
                 </button>
               </p>
             </div>
@@ -378,12 +380,12 @@ export default function AuthGate({ onAuthed, reason }) {
         ) : isVerify ? (
           <>
             <p className="auth-gate__lead">
-              Enter the 6-digit code we emailed to <strong>{pendingEmail}</strong>.
+              {t('authGate.leadCodeSentTo')} <strong>{pendingEmail}</strong>{t('authGate.leadVerifyB')}
             </p>
 
             <div className="auth-gate__form">
               <label className="auth-gate__field">
-                <span className="auth-gate__label">Verification code</span>
+                <span className="auth-gate__label">{t('authGate.labelVerifyCode')}</span>
                 <input
                   className="auth-gate__input"
                   type="text"
@@ -415,7 +417,7 @@ export default function AuthGate({ onAuthed, reason }) {
                   onClick={submitVerify}
                   disabled={busy}
                 >
-                  {busy ? 'Verifying…' : 'Verify'}
+                  {busy ? t('authGate.verifying') : t('authGate.verify')}
                 </button>
                 <button
                   type="button"
@@ -423,7 +425,7 @@ export default function AuthGate({ onAuthed, reason }) {
                   onClick={resendCode}
                   disabled={busy || cooldown > 0}
                 >
-                  {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend code'}
+                  {cooldown > 0 ? t('authGate.resendCooldown', { s: cooldown }) : t('authGate.resendCode')}
                 </button>
               </div>
 
@@ -434,7 +436,7 @@ export default function AuthGate({ onAuthed, reason }) {
                   disabled={busy}
                   style={{ background: 'none', border: 'none', color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
                 >
-                  ‹ Back to login
+                  {t('authGate.backToLogin')}
                 </button>
               </p>
             </div>
@@ -442,14 +444,12 @@ export default function AuthGate({ onAuthed, reason }) {
         ) : (
           <>
             <p className="auth-gate__lead">
-              {isRegister
-                ? 'Forge your legend — create your commander account.'
-                : 'Welcome back, commander. Sign in to continue.'}
+              {isRegister ? t('authGate.leadRegister') : t('authGate.leadLogin')}
             </p>
 
             <div className="auth-gate__form">
               <label className="auth-gate__field">
-                <span className="auth-gate__label">Email</span>
+                <span className="auth-gate__label">{t('authGate.labelEmail')}</span>
                 <input
                   className="auth-gate__input"
                   type="email"
@@ -467,13 +467,13 @@ export default function AuthGate({ onAuthed, reason }) {
               </label>
 
               <label className="auth-gate__field">
-                <span className="auth-gate__label">Password</span>
+                <span className="auth-gate__label">{t('authGate.labelPassword')}</span>
                 <div className="auth-gate__password-wrap">
                   <input
                     className="auth-gate__input"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={isRegister ? 'new-password' : 'current-password'}
-                    placeholder="Your secret passphrase"
+                    placeholder={t('authGate.phPassword')}
                     value={password}
                     disabled={busy}
                     onChange={(e) => { setPassword(e.target.value); setError(''); }}
@@ -483,7 +483,7 @@ export default function AuthGate({ onAuthed, reason }) {
                     type="button"
                     className="auth-gate__reveal"
                     onClick={() => setShowPassword((s) => !s)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('authGate.ariaHidePassword') : t('authGate.ariaShowPassword')}
                     tabIndex={-1}
                   >
                     {showPassword ? '🙈' : '👁'}
@@ -495,7 +495,7 @@ export default function AuthGate({ onAuthed, reason }) {
 
               <label className="auth-gate__remember" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} />
-                <span className="auth-gate__label" style={{ margin: 0 }}>Remember me on this device</span>
+                <span className="auth-gate__label" style={{ margin: 0 }}>{t('authGate.rememberMe')}</span>
               </label>
 
               <div className="auth-gate__actions">
@@ -506,8 +506,8 @@ export default function AuthGate({ onAuthed, reason }) {
                   disabled={busy}
                 >
                   {busy
-                    ? (isRegister ? 'Creating…' : 'Signing in…')
-                    : (isRegister ? 'Register' : 'Login')}
+                    ? (isRegister ? t('authGate.busyRegister') : t('authGate.busyLogin'))
+                    : (isRegister ? t('authGate.register') : t('authGate.login'))}
                 </button>
                 <button
                   type="button"
@@ -515,7 +515,7 @@ export default function AuthGate({ onAuthed, reason }) {
                   onClick={toggleMode}
                   disabled={busy}
                 >
-                  {isRegister ? 'Login' : 'Register'}
+                  {isRegister ? t('authGate.login') : t('authGate.register')}
                 </button>
               </div>
 
@@ -527,15 +527,13 @@ export default function AuthGate({ onAuthed, reason }) {
                     disabled={busy}
                     style={{ background: 'none', border: 'none', color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
                   >
-                    Forgot password?
+                    {t('authGate.forgotPassword')}
                   </button>
                 </p>
               )}
 
               <p className="auth-gate__hint">
-                {isRegister
-                  ? 'Already have an account? Tap Login.'
-                  : 'New to Eradon? Tap Register to create an account.'}
+                {isRegister ? t('authGate.hintHaveAccount') : t('authGate.hintNewPlayer')}
               </p>
 
               <div className="auth-gate__actions">
@@ -545,11 +543,11 @@ export default function AuthGate({ onAuthed, reason }) {
                   onClick={playAsGuest}
                   disabled={busy}
                 >
-                  {busy ? 'Please wait…' : 'Play as guest'}
+                  {busy ? t('authGate.guestBusy') : t('authGate.playAsGuest')}
                 </button>
               </div>
               <p className="auth-gate__hint">
-                Guest progress lives on this device only. Add an email later to keep it safe and play on other devices.
+                {t('authGate.guestHint')}
               </p>
             </div>
           </>

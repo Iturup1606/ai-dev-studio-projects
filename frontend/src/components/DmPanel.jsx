@@ -55,7 +55,7 @@ export default function DmPanel({ userId, initialOther, onCloseThread }) {
   }
 
   if (open) {
-    const name = open.name || open.firstName || 'Лорд';
+    const name = open.name || open.firstName || t('hub.lordDefault');
     return (
       <div className="mm-chat">
         <div className="mm-thread-head">

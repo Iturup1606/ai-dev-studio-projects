@@ -187,7 +187,7 @@ export function CastleHubScreen({
                 <span className="hub-chip__icon"><ResourceIcon type={k} size="sm" /></span>
                 <span className="hub-chip__col">
                   <b className="hub-chip__val">{fmt(resources?.[k] || 0)}</b>
-                  {perHour > 0 && <em className="hub-chip__rate">+{fmt(perHour)}/ч</em>}
+                  {perHour > 0 && <em className="hub-chip__rate">+{fmt(perHour)}{t('common.perHourShort')}</em>}
                 </span>
               </span>
             );

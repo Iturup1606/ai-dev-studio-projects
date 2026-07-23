@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import './HeroPortrait.css';
 
 const PLACEHOLDER = '/images/heroes/placeholder.png';
@@ -12,6 +13,7 @@ export default function HeroPortrait({
   className = '',
   emptyGlyph = '⚔️',
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={[
@@ -32,7 +34,7 @@ export default function HeroPortrait({
       ) : (
         <span className="hero-portrait__ph">{emptyGlyph}</span>
       )}
-      {level != null && <span className="hero-portrait__lvl">Ур.{level}</span>}
+      {level != null && <span className="hero-portrait__lvl">{t('common.lvlShort', { n: level })}</span>}
     </div>
   );
 }

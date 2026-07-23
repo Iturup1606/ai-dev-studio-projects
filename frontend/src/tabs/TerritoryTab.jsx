@@ -14,7 +14,9 @@ function remainingLabel(state, t) {
   if (fill >= 100) return t('territory.filled');
   const leftMs = TERRITORY_CAP_HOURS_UI * 3600000 - (Date.now() - state.claimedAt);
   const min = Math.max(1, Math.ceil(leftMs / 60000));
-  return min >= 60 ? `${Math.floor(min / 60)}ч ${min % 60}м` : `${min}м`;
+  return min >= 60
+    ? `${Math.floor(min / 60)}${t('common.hShort')} ${min % 60}${t('common.mShort')}`
+    : `${min}${t('common.mShort')}`;
 }
 
 export default function TerritoryTab({
@@ -118,7 +120,7 @@ export default function TerritoryTab({
             </div>
             <span className="ter-sheet__yield">
               +{fmt(tierYield)}
-              <em>/{TERRITORY_CAP_HOURS_UI}ч</em>
+              <em>/{TERRITORY_CAP_HOURS_UI}{t('common.hShort')}</em>
             </span>
           </div>
 

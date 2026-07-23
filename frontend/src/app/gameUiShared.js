@@ -1,4 +1,5 @@
 import { uiAsset, buildingAsset } from '../utils/imageAssets';
+import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { HEROES_CATALOG, normalizeHeroRarity } from '../data/heroesCatalog';
 import VISUAL_CATALOG from '../data/visual-catalog.json';
@@ -422,11 +423,8 @@ export const PATH_POSITIONS = [
   { left: '50%', bottom: '83%' },
 ];
 export const TOWER_VISIBLE_RANGE = 15; // сколько этажей показываем за раз в ленте
-export function fmt(n) {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'М';
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'К';
-  return Math.floor(n).toString();
-}
+// fmt переехал в utils/gameFormat (локально-зависимые суффиксы К/М ↔ K/M) — реэкспорт для обратной совместимости.
+export { fmt };
 
 
 /** WebP-first CSS background-image value with PNG fallback (for inline styles). */

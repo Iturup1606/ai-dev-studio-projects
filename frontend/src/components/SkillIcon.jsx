@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { skillIconSrc, skillIconFallback } from '../utils/skillIcons';
+import { useI18n } from '../i18n';
 
 /**
  * Иконка навыка с «живой» анимацией и fallback на emoji.
@@ -12,6 +13,7 @@ export default function SkillIcon({
   className = '',
   showLevel,
 }) {
+  const { t } = useI18n();
   const [imgFailed, setImgFailed] = useState(false);
   const [usePng, setUsePng] = useState(false);
   const src = skill?.name ? (usePng ? skillIconFallback(skill.name) : skillIconSrc(skill.name)) : null;
@@ -46,7 +48,7 @@ export default function SkillIcon({
       )}
       {locked && <span className="skill-icon__lock" aria-hidden>🔒</span>}
       {showLevel != null && !locked && (
-        <span className="skill-icon__level">Ур.{showLevel}</span>
+        <span className="skill-icon__level">{t('common.lvlShort', { n: showLevel })}</span>
       )}
     </span>
   );

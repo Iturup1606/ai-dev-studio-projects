@@ -66,7 +66,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
         {local.element && (
           <span className="hero-card-element" title={local.elementLabel}>{local.element}</span>
         )}
-        <span className="hero-level-badge">Ур.{hero.level}</span>
+        <span className="hero-level-badge">{t('common.lvlShort', { n: hero.level })}</span>
         {!picker && !codex && (
           <span className="hero-hp-badge" title={t('heroCard.hp')}>❤️ {formatHeroHp(maxHp)}</span>
         )}
