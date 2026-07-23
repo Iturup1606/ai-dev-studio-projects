@@ -53,6 +53,29 @@ function rewardIconSrc(reward) {
   return REWARD_ICONS[reward?.type] || '/images/rating/icons/reward-grand-chest.webp';
 }
 
+// Локализованный текст награды из структурных полей (type/tier/amount).
+// Бэкенд шлёт ещё и r.text (RU) — используем как запасной вариант.
+function rewardLabel(t, r) {
+  if (!r) return '';
+  const n = r.amount;
+  switch (r.type) {
+    case 'crystals': return t('rating.prizes.reward.crystals', { n });
+    case 'chest': {
+      const tierLbl = t(`rating.prizes.reward.tier_${r.tier || 'common'}`);
+      return n && n > 1 ? t('rating.prizes.reward.chestN', { n, tier: tierLbl }) : tierLbl;
+    }
+    case 'heroCard': return t('rating.prizes.reward.heroCard');
+    case 'heroSkin': return t('rating.prizes.reward.heroSkin');
+    case 'frame': return t('rating.prizes.reward.frame');
+    case 'crown': return t('rating.prizes.reward.crown');
+    case 'role': return t('rating.prizes.reward.role');
+    case 'materials': return t('rating.prizes.reward.materials');
+    case 'badge': return t('rating.prizes.reward.badge');
+    case 'resources': return t('rating.prizes.reward.resources');
+    default: return r.text || '';
+  }
+}
+
 function rankMedal(rank) {
   return rank <= 3 ? String(rank) : `#${rank}`;
 }
@@ -113,7 +136,7 @@ function RewardsPanel({ t, data, mode, onClose }) {
                       {(tier.rewards || []).map((r, j) => (
                         <li key={j} className={`rt-tier__reward ${r.exclusive ? 'rt-tier__reward--excl' : ''}`}>
                           <span className="rt-tier__reward-icon"><RatingIcon src={rewardIconSrc(r)} /></span>
-                          <span className="rt-tier__reward-text">{r.text}</span>
+                          <span className="rt-tier__reward-text">{rewardLabel(t, r)}</span>
                         </li>
                       ))}
                     </ul>
@@ -131,8 +154,8 @@ function RewardsPanel({ t, data, mode, onClose }) {
                   <div key={s.id} className="rt-special__row">
                     <span className="rt-special__icon"><RatingIcon src={SPECIAL_ICONS[s.id] || '/images/rating/icons/reward-grand-chest.webp'} /></span>
                     <span className="rt-special__body">
-                      <span className="rt-special__title">{s.title}</span>
-                      <span className="rt-special__text">{s.text}</span>
+                      <span className="rt-special__title">{t(`rating.prizes.special_reward.${s.id}.title`) !== `rating.prizes.special_reward.${s.id}.title` ? t(`rating.prizes.special_reward.${s.id}.title`) : s.title}</span>
+                      <span className="rt-special__text">{t(`rating.prizes.special_reward.${s.id}.text`) !== `rating.prizes.special_reward.${s.id}.text` ? t(`rating.prizes.special_reward.${s.id}.text`) : s.text}</span>
                     </span>
                   </div>
                 ))}
@@ -140,7 +163,7 @@ function RewardsPanel({ t, data, mode, onClose }) {
             </>
           )}
 
-          {data.note && <p className="rt-prizes__note">{data.note}</p>}
+          {data.note && <p className="rt-prizes__note">{t('rating.prizes.note')}</p>}
         </div>
       </div>
     </div>

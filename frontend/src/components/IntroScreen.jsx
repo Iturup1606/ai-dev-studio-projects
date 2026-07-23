@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useI18n } from '../i18n';
+import { translateEn as t } from '../i18n';
 
 // ── modals/IntroScreen.jsx ──
+// Вступительный экран всегда на английском (единый язык лендинга для новых
+// игроков) — используем translateEn вместо локале-зависимого t.
 export default function IntroScreen({ onEnter }) {
-  const { t } = useI18n();
-  const loreLines = useMemo(() => Array.from({ length: 10 }, (_, i) => t(`intro.lore${i + 1}`)), [t]);
-  const loadingPhrases = useMemo(() => Array.from({ length: 8 }, (_, i) => t(`loading.phrase${i + 1}`)), [t]);
+  const loreLines = useMemo(() => Array.from({ length: 10 }, (_, i) => t(`intro.lore${i + 1}`)), []);
+  const loadingPhrases = useMemo(() => Array.from({ length: 8 }, (_, i) => t(`loading.phrase${i + 1}`)), []);
   const [phase, setPhase]       = useState('lore');    // lore | form | loading | done
   const [loreIdx, setLoreIdx]   = useState(0);
   const [nick, setNick]         = useState('');

@@ -329,7 +329,7 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
 
       {ctx.chestDrop && (
         <p className="battle-outcome-panel__chest">
-          🎁 {ctx.chestDrop.name}
+          🎁 {ctx.chestDrop.id && t(`chest.name.${ctx.chestDrop.id}`) !== `chest.name.${ctx.chestDrop.id}` ? t(`chest.name.${ctx.chestDrop.id}`) : ctx.chestDrop.name}
           {ctx.chestDrop.count > 1 ? ` ×${ctx.chestDrop.count}` : ''}
           <span className="battle-outcome-panel__chest-hint"> {t('battleReport.chestHint')}</span>
         </p>

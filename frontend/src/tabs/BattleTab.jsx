@@ -82,6 +82,13 @@ const GUILD_BOSS_ART = '/images/alliance/boss/varkhan-battle.webp';
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
 
+/** Локализованное имя сундука по id (бэкенд шлёт name на RU как запасной вариант). */
+function chestLabel(t, drop) {
+  if (!drop) return '';
+  const key = drop.id ? `chest.name.${drop.id}` : null;
+  return key && t(key) !== key ? t(key) : (drop.name || '');
+}
+
 /** Enemy preview line with rarity (API may send rarity from buildEnemyHeroTeam). */
 function formatEnemyPreviewName(enemy, t = null) {
   if (!enemy) return '';
@@ -137,7 +144,7 @@ export function WavesResultView({ result, onDone }) {
           </p>
           {result.chestDrop && (
             <p className="battle-chest-drop">
-              🎁 {result.chestDrop.name}{result.chestDrop.count > 1 ? ` ×${result.chestDrop.count}` : ''} {t('battle.waves.openInChest')}
+              🎁 {chestLabel(t, result.chestDrop)}{result.chestDrop.count > 1 ? ` ×${result.chestDrop.count}` : ''} {t('battle.waves.openInChest')}
             </p>
           )}
         </div>
@@ -591,8 +598,8 @@ export default function BattleTab({
                       {pvePreview?.floorReward && (
                         <p className="monsters-floor-reward">
                           {(pvePreview.floorReward.chance ?? 1) >= 1
-                            ? t('battle.firstClearReward', { name: pvePreview.floorReward.name })
-                            : t('battle.chestDropChance', { pct: Math.round((pvePreview.floorReward.chance || 0) * 100), name: pvePreview.floorReward.name })}
+                            ? t('battle.firstClearReward', { name: chestLabel(t, pvePreview.floorReward) })
+                            : t('battle.chestDropChance', { pct: Math.round((pvePreview.floorReward.chance || 0) * 100), name: chestLabel(t, pvePreview.floorReward) })}
                         </p>
                       )}
                     </div>

@@ -2067,21 +2067,21 @@
       "portrait": "/images/heroes/sanguine_bulwark.webp",
       "battleSide": "/images/heroes/battle-stance/sanguine_bulwark.webp",
       "class": "танк",
-      "rarity": "epic",
+      "rarity": "legendary",
       "stats": {
-        "str": 140,
-        "int": 54,
-        "sta": 276,
-        "agi": 60,
-        "acc": 93
+        "str": 168,
+        "int": 64,
+        "sta": 330,
+        "agi": 70,
+        "acc": 110
       },
       "combatProfile": {
-        "hp": 11640,
-        "atk": 140,
-        "def": 155,
-        "spd": 58,
-        "crit": 8,
-        "int": 54
+        "hp": 13800,
+        "atk": 170,
+        "def": 185,
+        "spd": 66,
+        "crit": 10,
+        "int": 64
       },
       "element": "🔴",
       "elementLabel": "Blood",

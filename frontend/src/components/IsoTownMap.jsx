@@ -98,7 +98,7 @@ export const ISO_TOWN_BUILDINGS = [
   { id: 'iron_mine', name: 'Железный рудник', nameKey: 'ui.upgradeName.iron_mine', img: '/images/town/bld-iron_mine.webp', x: 72.73, y: 63.7, w: 20, upgrade: { kind: 'building', key: 'iron_mine' } },
   { id: 'quarry',    name: 'Каменоломня',    nameKey: 'ui.upgradeName.quarry',    img: '/images/town/bld-quarry.webp',    x: 28.39, y: 63.84, w: 21, upgrade: { kind: 'building', key: 'quarry' } },
   { id: 'gold_mine', name: 'Золотой прииск', nameKey: 'ui.upgradeName.gold_mine', img: '/images/town/bld-gold_mine.webp', x: 19.28, y: 78.54, w: 20, upgrade: { kind: 'building', key: 'gold_mine' } },
-  { id: 'arena',     name: 'Арена',          nameKey: 'ui.homeNav.battle',        img: '/images/town/bld-arena.webp',    x: 18.73, y: 38.92, w: 22, enter: { tab: 'battle' }, upgrade: { kind: 'building', key: 'arena' } },
+  { id: 'arena',     name: 'Арена',          nameKey: 'ui.upgradeName.arena',     img: '/images/town/bld-arena.webp',    x: 18.73, y: 38.92, w: 22, enter: { tab: 'battle' }, upgrade: { kind: 'building', key: 'arena' } },
 ];
 
 // Пустые участки под будущие здания — ненавязчивые, маленький маркер

@@ -38,6 +38,16 @@ function readStoredLocale() {
   return null;
 }
 
+/**
+ * Перевод строго на английском, независимо от выбранной локали.
+ * Используется на вступительном (лендинг) экране — единый язык для новых
+ * игроков, дальше в игре работает выбранная локаль.
+ */
+export function translateEn(key, params) {
+  const raw = getNested(en, key) ?? key;
+  return interpolate(raw, params);
+}
+
 export function detectDefaultLocale(telegramLanguageCode) {
   const stored = readStoredLocale();
   if (stored) return stored;

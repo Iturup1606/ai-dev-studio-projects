@@ -26,6 +26,7 @@ import DisabledCtaHint, {
   altarGoldSummonDisabledReason,
 } from '../components/DisabledCtaHint';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
+import { amuletName, amuletDesc, amuletBonus } from '../utils/equipText';
 import {
   HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
   heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
@@ -717,11 +718,11 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
               </span>
               <div className="relic-info">
                 <p className="relic-name">
-                  {a.name} <span className="institute-tier">{t('castle.tierShort', { level: a.level, max: a.maxLevel })}</span>
+                  {amuletName(t, a.id, a.name)} <span className="institute-tier">{t('castle.tierShort', { level: a.level, max: a.maxLevel })}</span>
                   <span className="relic-slot-tag"> · {a.slots} {a.slots===1?t('castle.amulets.slotOne'):t('castle.amulets.slotMany')}</span>
                 </p>
-                <p className="relic-desc">{a.level > 0 ? a.desc : t('castle.amulets.notBought')}</p>
-                {a.level >= a.maxLevel && <p className="relic-bonus100">{a.bonusAtMax}</p>}
+                <p className="relic-desc">{a.level > 0 ? amuletDesc(t, a) : t('castle.amulets.notBought')}</p>
+                {a.level >= a.maxLevel && <p className="relic-bonus100">{amuletBonus(t, a.id, a.bonusAtMax)}</p>}
                 {locked && <p className="relic-locked-msg">{t('castle.amulets.needLord', { n: a.unlockLordLevel })}</p>}
                 {!locked && noSlots && <p className="relic-locked-msg">{t('castle.amulets.noSlots', { n: a.slots })}</p>}
               </div>

@@ -289,6 +289,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       recipe,
       roll,
       name: recipe?.name || id,
+      nameKey: `equip.name.${id}`,
       subtitle: slotMeta.name,
       subtitleKey: slotMeta.nameKey || 'backpack.sub.equip',
       slotIcon: slotMeta.icon,
@@ -333,7 +334,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       name: ci.name,
-      nameKey: ci.nameKey,
+      nameKey: ci.nameKey || `crafted.name.${id}`,
       subtitle: 'Созданный предмет',
       subtitleKey: 'backpack.sub.crafted',
       image: ci.image ? uiAsset(ci.image) : craftedAsset(id),
@@ -355,7 +356,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       name: mm.name,
-      nameKey: mm.nameKey,
+      nameKey: mm.nameKey || `material.name.${id}`,
       subtitle: 'Материал',
       subtitleKey: 'backpack.sub.material',
       image: mm.image ? uiAsset(mm.image) : materialAsset(id),

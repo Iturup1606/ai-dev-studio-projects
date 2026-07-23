@@ -3,6 +3,7 @@ import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import { api } from '../utils/api';
 import { TALENT_ORDER } from '../utils/accountTalentsConfig';
+import { talentName, talentDesc } from '../utils/equipText';
 import { useI18n } from '../i18n';
 import './ExpertiseTab.css';
 
@@ -99,10 +100,10 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
           <img src={TALENT_ICONS[selectedId]} alt="" className="mastery-detail__icon" />
           <div className="mastery-detail__body">
             <div className="mastery-detail__title">
-              <h2>{selectedTalent.name}</h2>
+              <h2>{talentName(t, selectedTalent)}</h2>
               {selectedTalent.maxed && <span className="mastery-detail__maxbadge">{t('expertise.max')}</span>}
             </div>
-            <p>{selectedTalent.description}</p>
+            <p>{talentDesc(t, selectedTalent)}</p>
             <div className="mastery-detail__bonus">
               {t('expertise.now')} <b>{selectedTalent.bonus}</b>
               {!selectedTalent.maxed && <span>{t('expertise.next')} <b>{selectedTalent.nextBonus}</b></span>}
@@ -135,13 +136,13 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
                         type="button"
                         className={`mastery-node__orb${selectedId === id ? ' mastery-node__orb--selected' : ''}`}
                         onClick={() => setSelectedId(id)}
-                        aria-label={t('expertise.detailsAria', { name: node.name })}
+                        aria-label={t('expertise.detailsAria', { name: talentName(t, node) })}
                       >
                         <img src={TALENT_ICONS[id]} alt="" />
                       </button>
                       <div className="mastery-node__body">
                         <div className="mastery-node__title-row">
-                          <h3>{node.name}</h3>
+                          <h3>{talentName(t, node)}</h3>
                           {node.maxed && <span className="mastery-node__maxbadge">{t('expertise.max')}</span>}
                         </div>
                         {node.maxed ? (

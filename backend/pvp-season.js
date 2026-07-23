@@ -378,6 +378,7 @@ function opponentCard(opp, myPower) {
     opponentRating: rating,
     seasonPoints: opp.seasonPoints || 0,
     tier: tierForPoints(opp.seasonPoints || 0).name,
+    tierId: tierForPoints(opp.seasonPoints || 0).id,
     lordAvatarTemplateId: effectiveLordAvatarId(opp),
     wins: opp.seasonPvpWins || 0,
     losses: opp.seasonPvpLosses || 0,

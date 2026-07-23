@@ -4273,7 +4273,9 @@ html, body, #root {
   background: linear-gradient(180deg, rgba(8,4,4,0.2) 0%, rgba(8,4,4,0.4) 50%, rgba(8,4,4,0.78) 100%);
   pointer-events: none;
 }
-.intro-screen > * { position: relative; z-index: 1; }
+/* Контент над фоном — но НЕ трогаем саму фоновую фотографию, иначе она
+   теряет position:fixed и схлопывается в обычный flex-элемент (баг с «фон не на весь экран»). */
+.intro-screen > *:not(.intro-bg-photo) { position: relative; z-index: 1; }
 
 /* Фоновые искры */
 .intro-embers { position: absolute; inset: 0; pointer-events: none; }

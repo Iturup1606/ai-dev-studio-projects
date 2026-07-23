@@ -15,6 +15,13 @@ function formatCountdown(ms, t) {
 
 const MATCH_KEYS = ['fair', 'good', 'wide', 'bot'];
 
+// Локализованное имя лиги по id (bronze/silver/…); бэкенд шлёт RU-name как фолбэк.
+function tierName(t, obj) {
+  const id = obj?.id;
+  const key = id ? `pvpSeason.tier.${id}` : null;
+  return key && t(key) !== key ? t(key) : (obj?.name || '');
+}
+
 export function PvpMatchBadge({ matchQuality }) {
   const { t } = useI18n();
   if (!matchQuality) return null;
@@ -105,7 +112,7 @@ export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, comp
       <div className="pvp-season-panel__tier-row">
         <span className="pvp-season-panel__tier-icon" aria-hidden>{season.tier?.icon}</span>
         <div className="pvp-season-panel__tier-body">
-          <span className="pvp-season-panel__tier-name">{season.tier?.name}</span>
+          <span className="pvp-season-panel__tier-name">{tierName(t, season.tier)}</span>
           <span className="pvp-season-panel__tier-points">{t('pvpSeason.seasonPoints', { n: season.points })}</span>
         </div>
         <span className="pvp-season-panel__wl">
@@ -119,7 +126,7 @@ export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, comp
         </div>
         <span className="pvp-season-panel__progress-text">
           {season.nextTier
-            ? t('pvpSeason.pointsToNext', { name: season.nextTier.name, points: season.nextTier.pointsNeeded })
+            ? t('pvpSeason.pointsToNext', { name: tierName(t, season.nextTier), points: season.nextTier.pointsNeeded })
             : t('pvpSeason.maxTier')}
         </span>
       </div>
@@ -133,7 +140,7 @@ export default function PvpSeasonPanel({ season, userId, fmt, onUserUpdate, comp
             >
               <span className="pvp-season-tier__icon">{tier.icon}</span>
               <div className="pvp-season-tier__info">
-                <span className="pvp-season-tier__name">{tier.name}</span>
+                <span className="pvp-season-tier__name">{tierName(t, tier)}</span>
                 <span className="pvp-season-tier__req">{t('pvpSeason.minPoints', { n: tier.minPoints })}</span>
                 <TierRewardRow
                   tier={tier}

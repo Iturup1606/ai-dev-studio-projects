@@ -23,6 +23,7 @@ import DisabledCtaHint, {
   towerFightDisabledReason,
 } from '../components/DisabledCtaHint';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc, MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
+import { equipName, talentName } from '../utils/equipText';
 import {
   HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
   heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
@@ -131,7 +132,7 @@ export function RankChestsSection({ userId, power, onClaimed }) {
   async function handleClaim(tierId) {
     try {
       const data = await api('/api/rank/claim', { userId, tierId });
-      setMsg(t('profileExtra.chestGot', { name: data.tier.name }));
+      setMsg(t('profileExtra.chestGot', { name: data.tier?.id && t(`profileExtra.powerChest.${data.tier.id}`) !== `profileExtra.powerChest.${data.tier.id}` ? t(`profileExtra.powerChest.${data.tier.id}`) : data.tier?.name }));
       setTimeout(() => setMsg(''), 2000);
       onClaimed(data);
       load();
@@ -149,7 +150,7 @@ export function RankChestsSection({ userId, power, onClaimed }) {
           <div key={tier.id} className={`rank-chest-card ${!tier.unlocked ? 'rank-chest-locked' : ''} ${tier.claimed ? 'rank-chest-claimed' : ''}`}>
             <span className="rank-chest-icon">{tier.icon}</span>
             <div className="rank-chest-info">
-              <p className="rank-chest-name">{tier.name}</p>
+              <p className="rank-chest-name">{t(`profileExtra.powerChest.${tier.id}`) !== `profileExtra.powerChest.${tier.id}` ? t(`profileExtra.powerChest.${tier.id}`) : tier.name}</p>
               <p className="rank-chest-req">{t('profileExtra.chestReq', { power: fmt(tier.minPower) })}</p>
               <p className="rank-chest-reward">🪙 {fmt(tier.gold)} · 💎 {fmt(tier.crystals)}</p>
             </div>
@@ -272,7 +273,7 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
               <EquipSprite src={equipImageSrc(equippedItem)} variant="backpack" className="backpack-slot__equip-img" />
             </div>
             <div className="equip-slot-picker__current-info">
-              <p className="equip-slot-picker__current-name">{equippedItem.name}</p>
+              <p className="equip-slot-picker__current-name">{equipName(t, equippedItem)}</p>
               {equippedItem.bonusText && <p className="equip-slot-picker__current-bonus">{equippedItem.bonusText}</p>}
             </div>
             <button type="button" className="btn-tiny" disabled={busy} onClick={onUnequip}>{t('profileExtra.unequip')}</button>
@@ -293,7 +294,7 @@ function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEqu
                   className={`backpack-slot backpack-slot--filled backpack-slot--equip backpack-slot--rarity-${item.rarity || 'common'}`}
                   disabled={busy || isWorn}
                   onClick={() => onEquip(item)}
-                  title={item.name}
+                  title={equipName(t, item)}
                 >
                   <EquipSprite src={equipImageSrc(item)} variant="backpack" className="backpack-slot__equip-img" />
                   {isWorn && <span className="equip-slot-picker__worn-tag">{t('profileExtra.worn')}</span>}
@@ -1210,7 +1211,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     }
     const talents = Object.entries(user?.accountTalents?.expertise || {}).filter(([, lv]) => (lv || 0) > 0);
     if (talents.length) {
-      const list = talents.map(([id, lv]) => `${user.accountTalents.talents?.[id]?.name || id} ${lv}`).join(', ');
+      const list = talents.map(([id, lv]) => `${talentName(t, { id, name: user.accountTalents.talents?.[id]?.name })} ${lv}`).join(', ');
       rows.push({ key: 'sbTalents', list });
     }
     return rows;
@@ -1781,7 +1782,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               {item ? (
                 <>
                   <EquipSprite src={equipImageSrc(item)} variant="backpack" className="profile-slot__img" />
-                  <p className="profile-slot-name">{item.name}</p>
+                  <p className="profile-slot-name">{equipName(t, item)}</p>
                   <p className="profile-slot-bonus">
                     {item.bonusText || (item.bonus
                       ? Object.entries(item.bonus)

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { fmt, normalizeAppError, findMissingSpendableResource, insufficientResourcesMessage, EQUIP_META, EQUIP_SLOTS } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
 import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipImageSrc } from '../utils/backpackItems';
+import { equipName, equipAffinityLabel, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
 import { materialAsset } from '../utils/imageAssets';
 import ResourceIcon from '../components/ResourceIcon';
 import { api } from '../utils/api.js';
@@ -53,12 +54,12 @@ function MaterialInventoryGrid({ materials, materialsCatalog, rarityColors }) {
                   key={mat.id}
                   className={`material-inventory__cell ${mat.count > 0 ? '' : 'material-inventory__cell--empty'}`}
                   style={{ '--mat-rarity-color': rarityColor }}
-                  title={(mat.descriptionKey ? t(mat.descriptionKey) : mat.description) || (mat.nameKey ? t(mat.nameKey) : mat.name)}
+                  title={materialDesc(t, mat.id, mat.descriptionKey ? t(mat.descriptionKey) : mat.description) || materialName(t, mat.id, mat.nameKey ? t(mat.nameKey) : mat.name)}
                 >
                   <span className="material-inventory__icon">
                     <img src={materialAsset(mat.id)} alt="" className="material-inventory__img" />
                   </span>
-                  <span className="material-inventory__name">{mat.nameKey ? t(mat.nameKey) : mat.name}</span>
+                  <span className="material-inventory__name">{materialName(t, mat.id, mat.nameKey ? t(mat.nameKey) : mat.name)}</span>
                   <span className="material-inventory__count">×{mat.count}</span>
                 </div>
               ))}
@@ -83,7 +84,7 @@ function MaterialEconomyExtras({ userId, resources, materials, craftConfig, hero
   const [rareSource, setRareSource] = useState('silver_shard');
   const [epicTarget, setEpicTarget] = useState('boss_heart');
 
-  const matName = (id) => materialsCatalog[id]?.name || id;
+  const matName = (id) => materialName(t, id, materialsCatalog[id]?.name || id);
 
 
   async function run(action, body) {
@@ -215,19 +216,19 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
             >
               <div className="material-craft-card__icon">{recipe.icon}</div>
               <div className="material-craft-card__body">
-                <p className="material-craft-card__name">{recipe.nameKey ? t(recipe.nameKey) : recipe.name}</p>
+                <p className="material-craft-card__name">{recipeName(t, recipe.id, recipe.nameKey ? t(recipe.nameKey) : recipe.name)}</p>
                 <p className="material-craft-card__rarity" style={{ color: rarityColor }}>{rarityMeta.labelKey ? t(rarityMeta.labelKey) : rarityMeta.label}</p>
-                {recipe.effectDesc ? (
-                  <p className="material-craft-card__effect">⚔️ {recipe.effectDesc}</p>
+                {(recipe.effectDesc || craftedEffect(t, recipe.id, '')) ? (
+                  <p className="material-craft-card__effect">⚔️ {craftedEffect(t, recipe.id, recipe.effectDesc)}</p>
                 ) : (recipe.descriptionKey || recipe.description) ? (
-                  <p className="material-craft-card__desc">{recipe.descriptionKey ? t(recipe.descriptionKey) : recipe.description}</p>
+                  <p className="material-craft-card__desc">{recipeDesc(t, recipe.id, recipe.descriptionKey ? t(recipe.descriptionKey) : recipe.description)}</p>
                 ) : null}
                 <div className="material-craft-card__cost">
                   {Object.entries(recipe.cost).map(([matId, need]) => {
                     const meta = materialsCatalog[matId] || { icon: '🧪', name: matId, image: null };
                     const have = materials?.[matId] || 0;
                     return (
-                      <span key={matId} className={`material-craft-cost${have >= need ? ' material-craft-cost--ok' : ' material-craft-cost--low'}`} title={meta.nameKey ? t(meta.nameKey) : meta.name}>
+                      <span key={matId} className={`material-craft-cost${have >= need ? ' material-craft-cost--ok' : ' material-craft-cost--low'}`} title={materialName(t, matId, meta.nameKey ? t(meta.nameKey) : meta.name)}>
                         <img
                           className="material-craft-cost__icon"
                           src={materialAsset(matId)}
@@ -300,7 +301,7 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
   async function handleMaterialCraft(recipe) {
     try {
       await onMaterialCraft(recipe);
-      setCraftMsg(t('forge.crafted', { name: recipe.nameKey ? t(recipe.nameKey) : recipe.name }));
+      setCraftMsg(t('forge.crafted', { name: recipe.nameKey ? t(recipe.nameKey) : equipName(t, recipe) }));
     } catch (e) {
       setCraftMsg(e.message || t('forge.craftError'));
     }
@@ -366,7 +367,7 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
           const imgSrc = equipImageSrc(recipe);
 
           const cost = discountedCost(recipe.cost || {});
-          const statText = recipe.bonusText || recipe.affinityLabel || '';
+          const statText = recipe.bonusText || equipAffinityLabel(t, recipe) || '';
           return (
             <div key={recipe.id} className={`forge-card forge-card-minimal forge-card-${recipe.rarity}`}>
               <div className="forge-card-thumb">
@@ -378,7 +379,7 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
                 <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
                 {recipe.grade && <span className="forge-card-grade">{recipe.grade}</span>}
               </div>
-              <p className="forge-card-name">{recipe.name}</p>
+              <p className="forge-card-name">{equipName(t, recipe)}</p>
               {statText && <p className="forge-card-stat">{statText}</p>}
               <div className="forge-card-cost" aria-label={t('forge.costAria')}>
                 {Object.entries(cost).map(([res, amount]) => {

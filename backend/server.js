@@ -2092,7 +2092,7 @@ function publicState(user, { lite = false } = {}) {
       vip: getVipTier(user).bonusCombat,
     },
     lordAvatarTemplateId: effectiveLordAvatarId(user),
-    locale: user.locale || 'ru',
+    locale: user.locale || 'en',
     castleTreasury: publicCastleTreasury(user),
     castleInvestment: publicCastleInvestment(user),
     lord: publicLordState(user),
@@ -4966,6 +4966,8 @@ app.get('/api/amulets/list/:userId', (req, res) => {
       ...a,
       image: `/images/amulets/${a.id}.webp`,
       desc: a.desc(level),
+      // Числовое значение эффекта (%) для локализованного шаблона на клиенте.
+      descValue: +(level * a.effectPerLevel * 100).toFixed(1),
       level,
       maxed: level >= a.maxLevel,
       nextCost: level < a.maxLevel ? amuletUpgradeCost(a, level) : null,

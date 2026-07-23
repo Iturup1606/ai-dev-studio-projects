@@ -81,7 +81,7 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
                       <div className="pvp-oppo__name">{o.opponentName}</div>
                       <div className="pvp-oppo__meta">
                         <span className="pvp-oppo__rating">🏅 {o.opponentRating}</span>
-                        <span className="pvp-oppo__tier">{o.tier}</span>
+                        <span className="pvp-oppo__tier">{o.tierId && t(`pvpSeason.tier.${o.tierId}`) !== `pvpSeason.tier.${o.tierId}` ? t(`pvpSeason.tier.${o.tierId}`) : o.tier}</span>
                         <span className="pvp-oppo__wl">{t('pvp.opponents.winLoss', { wins: o.wins, losses: o.losses })}</span>
                       </div>
                       <div className="pvp-oppo__heroes">
