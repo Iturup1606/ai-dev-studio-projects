@@ -910,6 +910,35 @@ async function loadDataFromDisk() {
   } catch (e) {
     console.error('⚠️  beta start load:', e.message);
   }
+
+  // Автораздача призов конкурса «Кровавый Призыв» за ЗАВЕРШЁННЫЙ месяц (идемпотентно
+  // по contestLastMonth в maintenance-blob). Ранжируем ВСЕХ игроков из KV.
+  try {
+    const blob = (await storage.loadMaintenanceBlob().catch(() => null)) || {};
+    const prevMonth = limitedOffer.monthIndex(Date.now()) - 1;
+    // Полный скан игроков делаем ТОЛЬКО когда месяц сменился и приз ещё не роздан.
+    if ((blob.contestLastMonth || 0) >= prevMonth) throw { __skip: true };
+    const state = { lastDistributedMonth: blob.contestLastMonth || 0 };
+    const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+    const pickRandomHero = (pool) => pool[Math.floor(Math.random() * pool.length)];
+    const awardFn = (u, { crystals, heroId }) => {
+      u.resources = u.resources || {};
+      if (crystals) u.resources.crystals = (u.resources.crystals || 0) + crystals;
+      if (heroId) { const tpl = HERO_TEMPLATES.find((t) => t.id === heroId); if (tpl) addHeroToUser(u, tpl); }
+    };
+    const result = limitedOffer.distributeContestPrizes(allUsers, pickRandomHero, awardFn, state, Date.now());
+    if (result.distributed) {
+      for (const a of result.awards) {
+        const winner = allUsers[a.userId];
+        if (winner && storage.saveUser) { try { await storage.saveUser(a.userId, winner); } catch { /* best-effort */ } }
+      }
+      blob.contestLastMonth = state.lastDistributedMonth;
+      await storage.saveMaintenanceBlob(blob).catch(() => {});
+      console.log(`🏆  Кровавый Призыв: раздано ${result.awards.length} призов за месяц ${result.month}`);
+    }
+  } catch (e) {
+    if (!e || !e.__skip) console.error('⚠️  contest distribute:', e && e.message);
+  }
 }
 
 let loadPromise = null;
@@ -2405,10 +2434,12 @@ app.post('/api/init', guardAsync(async (req, res) => {
 }));
 
 // Лимит-оффер (3 легендарки недели) + конкурс «Кровавый Призыв» (месячный).
-app.get('/api/limited-offer', (req, res) => {
+app.get('/api/limited-offer', guardAsync(async (req, res) => {
   const now = Date.now();
   const offer = limitedOffer.currentWeeklyOffer(now);
-  const leaderboard = limitedOffer.contestLeaderboard(users, now, 30);
+  // Лидерборд — по ВСЕМ игрокам (как обычные лидерборды), не только in-memory.
+  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  const leaderboard = limitedOffer.contestLeaderboard(allUsers, now, 30);
   const user = req.query.userId ? users[req.query.userId] : null;
   const myRefs = user ? limitedOffer.contestRefsFor(user, limitedOffer.monthIndex(now)) : 0;
   const myPurchases = (user && user.offerPurchases) || {};
@@ -2437,7 +2468,7 @@ app.get('/api/limited-offer', (req, res) => {
     commissionPct: Math.round(limitedOffer.REFERRAL_COMMISSION_PCT * 100),
     dryRun: !!require('./shop-config').publicRealShopConfig().dryRun,
   });
-});
+}));
 
 app.get('/api/game-config', (req, res) => {
   const clientVer = req.query.v;
