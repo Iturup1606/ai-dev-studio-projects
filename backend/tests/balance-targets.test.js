@@ -87,9 +87,9 @@ describe('BALANCE_TARGETS — shape of the refreshed reference', () => {
   });
 
   it('day1 pins the exact L1 base (unchanged by either coefficient)', () => {
-    assert.deepEqual(bt.day1.passiveTotalPerHour, [1000, 1000]);
-    assert.deepEqual(bt.day1.passiveGoldPerHour, [400, 400]);
-    assert.deepEqual(bt.day1.passiveIronPerHour, [150, 150]);
+    assert.deepEqual(bt.day1.passiveTotalPerHour, [12000, 12000]);
+    assert.deepEqual(bt.day1.passiveGoldPerHour, [3000, 3000]);
+    assert.deepEqual(bt.day1.passiveIronPerHour, [3000, 3000]);
   });
 
   it('income is given as ascending [min,max] ranges, rising day7→day14→day30', () => {
@@ -102,20 +102,20 @@ describe('BALANCE_TARGETS — shape of the refreshed reference', () => {
   });
 
   it('the ranges track the 1.45 curve (a mid building level lands inside)', () => {
-    const inc = (L) => 1000 * Math.pow(economy.RESOURCE_BUILDING_GROWTH, L - 1);
+    const inc = (L) => 12000 * Math.pow(economy.RESOURCE_BUILDING_GROWTH, L - 1);
     // day30 anchored around L12–14 → its midpoint income must sit in-range.
     const mid = inc(13);
     const [lo, hi] = bt.day30.passiveTotalPerHour;
     assert.ok(mid >= lo && mid <= hi, `L13 income ${Math.round(mid)} should fall in day30 range [${lo},${hi}]`);
   });
 
-  it('gold≈40% and iron≈15% of the total band', () => {
+  it('gold≈25% and iron≈25% of the total band (1.5.8: equal shares)', () => {
     for (const day of ['day7', 'day14', 'day30']) {
       const t = bt[day].passiveTotalPerHour;
       const g = bt[day].passiveGoldPerHour;
       const ir = bt[day].passiveIronPerHour;
-      assert.ok(Math.abs(g[1] / t[1] - 0.4) < 0.03, `${day} gold share ~40%`);
-      assert.ok(Math.abs(ir[1] / t[1] - 0.15) < 0.03, `${day} iron share ~15%`);
+      assert.ok(Math.abs(g[1] / t[1] - 0.25) < 0.03, `${day} gold share ~25%`);
+      assert.ok(Math.abs(ir[1] / t[1] - 0.25) < 0.03, `${day} iron share ~25%`);
     }
   });
 });

@@ -16,10 +16,18 @@ const PROSPERITY_TOTAL = 184000;
 
 // Единый рост цены на каждый уровень — предсказуемая кривая без ступеней.
 // 1.5 (был 1.45): активный F2P должен брать ~80% зданий за сезон, а не ~94%.
-// Фактические цифры симуляции (season-economy-simulator.js, прогон 1.5.4):
-// Новичок ~25%, Обычный F2P ~57%, Активный F2P ~80%, Платящий ~81%;
-// 100% (190/190) не достигает ни одна когорта.
+// С 1.5.8 итоговую доступность застройки держит связка COST_GROWTH_RATE ×
+// COST_SCALE (см. ниже) — базовый доход вырос ×15 по ресурсам зданий.
 const COST_GROWTH_RATE = 1.50;
+
+// 1.5.8: пассивный доход поднят до 3000/ч на ресурс (economy.js). Ресурсы,
+// которыми оплачиваются здания (wood/stone/iron), выросли с 600 до 9000/ч (×15).
+// Без компенсации любая когорта апает 100% зданий за сезон. COST_SCALE поднимает
+// стоимость всех апгрейдов, возвращая коридор застройки. Подобран по
+// season-economy-simulator.js (прогон 60 сезонов): новичок ~34%, обычный ~60%,
+// активный ~80%, платящий ~81%, 100% недостижимо ни для одной когорты.
+// Меняется в паре с базовым доходом (RESOURCE_PRODUCTION), не иначе.
+const COST_SCALE = 7;
 
 /**
  * weight — доля очков процветания. costBase — суммарная стоимость первого
@@ -128,7 +136,7 @@ function roundNice(value) {
 function upgradeCostFor(buildingId, level) {
   const def = BUILDINGS[buildingId];
   if (!def || level < 2 || level > MAX_BUILDING_LEVEL) return null;
-  const total = def.costBase * costMultiplier(level);
+  const total = def.costBase * COST_SCALE * costMultiplier(level);
   const [a, b] = def.res;
   return { [a]: roundNice(total * 0.6), [b]: roundNice(total * 0.4) };
 }

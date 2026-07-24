@@ -11,19 +11,20 @@
  */
 const ECON_SCALE = 10;
 
-/** Four dedicated production buildings; level 1 totals 1,000 resources/hour. */
-// Базовый пассивный доход на 1 уровне = 1000/час всего (gold 400 + wood 250 + stone 200
-// + iron 150). База НЕ масштабируется — вместо этого прокачка зданий добычи ощутимо
-// поднимает доход (см. RESOURCE_BUILDING_GROWTH ниже), закрывая разрыв с ×10 экономикой.
+/** Four dedicated production buildings; level 1 totals 12,000 resources/hour. */
+// 1.5.8: стартовый пассивный доход поднят до 3000/час на КАЖДЫЙ ресурс
+// (gold/wood/stone/iron), итого 12 000/час на 1 уровне. Доли ресурсов теперь
+// равные (по 25%). База НЕ масштабируется — вместо этого прокачка зданий добычи
+// ощутимо поднимает доход (см. RESOURCE_BUILDING_GROWTH ниже).
 const RESOURCE_PRODUCTION = {
-  gold:  { building: 'gold_mine', basePerHour: 400 },
-  wood:  { building: 'sawmill', basePerHour: 250 },
-  stone: { building: 'quarry', basePerHour: 200 },
-  iron:  { building: 'iron_mine', basePerHour: 150 },
+  gold:  { building: 'gold_mine', basePerHour: 3000 },
+  wood:  { building: 'sawmill', basePerHour: 3000 },
+  stone: { building: 'quarry', basePerHour: 3000 },
+  iron:  { building: 'iron_mine', basePerHour: 3000 },
 };
 // +45% добычи за уровень здания — прокачка заметно поднимает пассивный доход,
-// но мягче, чем 1.5: на L20 суммарный доход ~1.16М/ч вместо ~2.22М/ч, что
-// сдерживает профицит ресурсов в лейте (day30+). Не менять без данных.
+// но мягче, чем 1.5. С базой 12 000/ч (1.5.8) на L20 суммарный доход ~13.9М/ч.
+// Кривая роста не менялась — вырос только стартовый множитель. Не менять без данных.
 const RESOURCE_BUILDING_GROWTH = 1.45;
 
 function resourceProductionPerHour(buildings, resource) {
@@ -390,15 +391,15 @@ function publicCastleTreasury(user) {
  *
  * Пересчитаны под коэффициент RESOURCE_BUILDING_GROWTH=1.45 (рост дохода).
  * Цены апгрейдов добывающих зданий с 1.4.2 живут в buildings-progression.js
- * (карта города) и на эти ориентиры не влияют. Доход = 1000×1.45^(level−1),
- * доли gold=40% / iron=15% от суммарного. Диапазоны, а не жёсткие числа.
+ * (карта города) и на эти ориентиры не влияют. Доход = 12000×1.45^(level−1)
+ * (база 1.5.8 — по 3000/ч на ресурс), доли равные по 25%. Диапазоны, а не числа.
  */
 const BALANCE_TARGETS = {
   // day1 — точная база на L1 (обоими коэффициентами не масштабируется).
-  day1:  { buildingLevel: '1',     passiveTotalPerHour: [1000, 1000],    passiveGoldPerHour: [400, 400],     passiveIronPerHour: [150, 150],     freeCrystalsPerDay: 75,  summonsPerDay: 0.75 },
-  day7:  { buildingLevel: '5–7',   passiveTotalPerHour: [4400, 9300],    passiveGoldPerHour: [1760, 3720],   passiveIronPerHour: [660, 1390],    freeCrystalsPerDay: 90,  summonsPerDay: 0.9 },
-  day14: { buildingLevel: '8–10',  passiveTotalPerHour: [13500, 28300],  passiveGoldPerHour: [5400, 11300],  passiveIronPerHour: [2000, 4250],   freeCrystalsPerDay: 95,  summonsPerDay: 0.95 },
-  day30: { buildingLevel: '12–14', passiveTotalPerHour: [59600, 125300], passiveGoldPerHour: [23800, 50100], passiveIronPerHour: [8900, 18800],  freeCrystalsPerDay: 100, summonsPerDay: 1.0 },
+  day1:  { buildingLevel: '1',     passiveTotalPerHour: [12000, 12000],     passiveGoldPerHour: [3000, 3000],      passiveIronPerHour: [3000, 3000],      freeCrystalsPerDay: 75,  summonsPerDay: 0.75 },
+  day7:  { buildingLevel: '5–7',   passiveTotalPerHour: [53000, 111500],    passiveGoldPerHour: [13250, 27875],    passiveIronPerHour: [13250, 27875],    freeCrystalsPerDay: 90,  summonsPerDay: 0.9 },
+  day14: { buildingLevel: '8–10',  passiveTotalPerHour: [161500, 340000],   passiveGoldPerHour: [40375, 85000],    passiveIronPerHour: [40375, 85000],    freeCrystalsPerDay: 95,  summonsPerDay: 0.95 },
+  day30: { buildingLevel: '12–14', passiveTotalPerHour: [714500, 1503000],  passiveGoldPerHour: [178625, 375750],  passiveIronPerHour: [178625, 375750],  freeCrystalsPerDay: 100, summonsPerDay: 1.0 },
 };
 
 // ── Процветание (очки замка) ────────────────────────────────

@@ -22,7 +22,7 @@ describe('economy balance', () => {
     }
   });
 
-  it('starter production buildings yield 1,000 resources per hour total', () => {
+  it('starter production buildings yield 12,000 resources per hour total', () => {
     const buildings = {
       gold_mine: { level: 1 },
       sawmill: { level: 1 },
@@ -31,8 +31,8 @@ describe('economy balance', () => {
     };
     const perSec = resourceProductionIncome(buildings);
     const totalPerHour = Object.values(perSec).reduce((sum, value) => sum + value * 3600, 0);
-    assert.equal(Math.round(totalPerHour), 1000);
-    assert.equal(resourceProductionPerHour(buildings, 'gold'), 400);
+    assert.equal(Math.round(totalPerHour), 12000);
+    assert.equal(resourceProductionPerHour(buildings, 'gold'), 3000);
   });
 
   it('production grows with its building and has an affordable first upgrade', () => {
@@ -44,7 +44,9 @@ describe('economy balance', () => {
     const BP = require('../buildings-progression');
     const first = BP.upgradeCostFor('gold_mine', 2);
     const total = Object.values(first || {}).reduce((a, b) => a + b, 0);
-    assert.ok(total > 0 && total < 20000, `first upgrade total ${total} should stay affordable`);
+    // 1.5.8: цены зданий ×7 (COST_SCALE) под доход 3000/ч. Первый апгрейд ~40k
+    // при доходе стройресурсов 6000/ч — по-прежнему берётся за считанные часы.
+    assert.ok(total > 0 && total < 60000, `first upgrade total ${total} should stay affordable`);
   });
 
   it('daily quests grant 50 crystals total', () => {
