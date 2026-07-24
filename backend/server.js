@@ -1349,7 +1349,10 @@ function applyPassiveIncome(user) {
 
 function tierCombatMult(hero) {
   const tier = hero.tier ?? HERO_TIER_BY_ID[hero.templateId] ?? 2;
-  return 1 + Math.max(0, tier - 2) * 0.06;
+  // 0.10/тир (было 0.06): легендарка (tier 5) ≈ ×1.30 к статам коммона (tier 2) —
+  // высокая редкость заметно превосходит уже на старте (не в 2×), навыки добавляют
+  // сверху. Коммоны (tier 2) не меняются → стартовый коридор F1–9 не затронут.
+  return 1 + Math.max(0, tier - 2) * 0.10;
 }
 
 function baseStatsAtLevel(hero) {

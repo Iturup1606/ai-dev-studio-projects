@@ -1690,7 +1690,7 @@ export default {
       boss_epic_chest: '史诗首领宝箱',
     },
     success: {
-      title: '购买成功',
+      title: '🎉 恭喜！购买成功',
       granted: '✓ 商品已发放',
       youGot: '您获得了',
       paid: '已支付：',

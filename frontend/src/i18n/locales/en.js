@@ -1778,7 +1778,7 @@ export default {
       boss_epic_chest: 'Epic boss chest',
     },
     success: {
-      title: 'Purchase completed',
+      title: '🎉 Congratulations! Purchase successful',
       granted: '✓ Item delivered',
       youGot: 'You received',
       paid: 'Paid:',
