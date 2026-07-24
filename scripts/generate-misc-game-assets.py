@@ -252,6 +252,15 @@ def _star(d: 'ImageDraw.ImageDraw', cx: int, cy: int, outer: int, inner: int, fi
     d.polygon(pts, fill=fill)
 
 
+def _chest(d: 'ImageDraw.ImageDraw', cx: int, cy: int, wood, band, lock=(232, 195, 82)) -> None:
+    d.rounded_rectangle((cx - 24, cy - 2, cx + 24, cy + 24), radius=4, fill=wood)
+    d.pieslice((cx - 24, cy - 20, cx + 24, cy + 8), 180, 360, fill=tuple(min(255, c + 20) for c in wood))
+    d.rectangle((cx - 24, cy - 2, cx + 24, cy + 3), fill=band)
+    d.rectangle((cx - 3, cy - 16, cx + 3, cy + 24), fill=band)
+    d.rounded_rectangle((cx - 5, cy + 2, cx + 5, cy + 13), radius=2, fill=lock)
+    d.ellipse((cx - 2, cy + 5, cx + 2, cy + 9), fill=(90, 60, 30))
+
+
 def draw_ui_misc_icon(kind: str) -> Image.Image:
     """Shop packs, power/crown badges, territory UI — matches ui/res dark-framed style."""
     img = icon_canvas('common')
@@ -343,12 +352,47 @@ def draw_ui_misc_icon(kind: str) -> Image.Image:
         d.ellipse((cx - 11, cy + 1, cx + 11, cy + 23), fill=(255, 226, 132))
         _star(d, cx, cy + 12, 9, 4, (198, 150, 40))
     elif kind == 'chest':  # Power chests (замена 🎁)
-        d.rounded_rectangle((cx - 24, cy - 2, cx + 24, cy + 24), radius=4, fill=(120, 80, 45))
-        d.pieslice((cx - 24, cy - 20, cx + 24, cy + 8), 180, 360, fill=(142, 96, 56))  # domed lid
-        d.rectangle((cx - 24, cy - 2, cx + 24, cy + 3), fill=(224, 182, 72))           # gold band
-        d.rectangle((cx - 3, cy - 16, cx + 3, cy + 24), fill=(224, 182, 72))           # gold strap
-        d.rounded_rectangle((cx - 5, cy + 2, cx + 5, cy + 13), radius=2, fill=(232, 195, 82))  # lock
-        d.ellipse((cx - 2, cy + 5, cx + 2, cy + 9), fill=(90, 60, 30))
+        _chest(d, cx, cy, (120, 80, 45), (224, 182, 72))
+    elif kind == 'chest_bronze':
+        _chest(d, cx, cy, (120, 74, 44), (196, 122, 66), lock=(210, 140, 80))
+    elif kind == 'chest_silver':
+        _chest(d, cx, cy, (96, 104, 116), (198, 206, 216), lock=(224, 230, 238))
+    elif kind == 'chest_gold':
+        _chest(d, cx, cy, (128, 92, 40), (236, 196, 82), lock=(255, 224, 130))
+    elif kind == 'chest_hero':  # эпик — фиолетовый
+        _chest(d, cx, cy, (70, 52, 96), (170, 120, 240), lock=(210, 180, 255))
+        _star(d, cx, cy + 7, 5, 2, (255, 240, 200))
+    elif kind == 'chest_legend':  # легенда — золото + корона
+        _chest(d, cx, cy, (128, 92, 40), (240, 200, 72), lock=(255, 226, 132))
+        d.polygon([(cx - 12, cy - 12), (cx - 8, cy - 22), (cx - 2, cy - 14),
+                   (cx + 2, cy - 24), (cx + 8, cy - 14), (cx + 12, cy - 22), (cx + 12, cy - 12)],
+                  fill=(255, 216, 96))
+    elif kind == 'hero':  # Heroes collected (замена 🦸) — бюст в шлеме
+        d.pieslice((cx - 22, cy + 2, cx + 22, cy + 42), 180, 360, fill=(92, 112, 152))
+        d.ellipse((cx - 14, cy - 20, cx + 14, cy + 6), fill=(206, 178, 150))          # face
+        d.chord((cx - 15, cy - 24, cx + 15, cy - 2), 180, 360, fill=(120, 130, 146))  # helmet dome
+        d.rectangle((cx - 15, cy - 6, cx + 15, cy - 1), fill=(120, 130, 146))         # brim
+        d.rectangle((cx - 2, cy - 6, cx + 2, cy + 4), fill=(120, 130, 146))           # nose guard
+        d.polygon([(cx - 3, cy - 24), (cx + 3, cy - 24), (cx, cy - 36)], fill=(200, 70, 70))  # plume
+    elif kind == 'map':  # Floors cleared (замена 🗺️) — карта с меткой
+        d.polygon([(cx - 24, cy - 16), (cx - 8, cy - 20), (cx + 8, cy - 14), (cx + 24, cy - 18),
+                   (cx + 22, cy + 20), (cx + 8, cy + 24), (cx - 8, cy + 18), (cx - 22, cy + 22)],
+                  fill=(212, 192, 142))
+        d.line((cx - 8, cy - 18, cx - 8, cy + 20), fill=(168, 140, 92), width=2)
+        d.line((cx + 8, cy - 15, cx + 8, cy + 23), fill=(168, 140, 92), width=2)
+        for yy in range(cy - 10, cy + 16, 7):                                          # пунктирный маршрут
+            d.line((cx - 16, yy, cx - 10, yy + 3), fill=(150, 90, 60), width=2)
+        d.polygon([(cx + 10, cy - 6), (cx + 18, cy - 6), (cx + 14, cy + 6)], fill=(200, 60, 60))  # pin
+        d.ellipse((cx + 11, cy - 10, cx + 17, cy - 4), fill=(200, 60, 60))
+        d.ellipse((cx + 13, cy - 8, cx + 15, cy - 6), fill=(255, 220, 220))
+    elif kind == 'tower':  # Tower floor (замена 🏯) — башня
+        d.rectangle((cx - 12, cy - 16, cx + 12, cy + 22), fill=(140, 128, 138))
+        for bx in (-12, -4, 4):
+            d.rectangle((cx + bx, cy - 24, cx + bx + 6, cy - 16), fill=(140, 128, 138))
+        d.polygon([(cx - 16, cy - 16), (cx + 16, cy - 16), (cx, cy - 34)], fill=(190, 70, 70))  # roof
+        d.rectangle((cx - 3, cy - 8, cx + 3, cy + 2), fill=(58, 46, 38))               # window
+        d.rounded_rectangle((cx - 5, cy + 8, cx + 5, cy + 22), radius=3, fill=(58, 46, 38))  # door
+        d.rectangle((cx - 18, cy + 20, cx + 18, cy + 26), fill=(112, 102, 112))        # base
     elif kind == 'friends':  # Friends (замена 👥) — две фигуры
         d.pieslice((cx - 26, cy + 2, cx + 4, cy + 40), 180, 360, fill=(86, 176, 168))  # back body
         d.ellipse((cx - 20, cy - 18, cx - 2, cy), fill=(86, 176, 168))                 # back head
@@ -400,6 +444,8 @@ def main() -> None:
         'resource_box', 'material_pack', 'xp_scroll', 'crown', 'power',
         'vip', 'gears', 'pickaxe', 'locked', 'sword',
         'potion', 'castle', 'token', 'medal', 'chest', 'friends',
+        'hero', 'map', 'tower',
+        'chest_bronze', 'chest_silver', 'chest_gold', 'chest_hero', 'chest_legend',
     ]
     for kind in ui_misc:
         save_webp(draw_ui_misc_icon(kind), PUB / 'ui' / 'misc' / f'icon-{kind.replace("_", "-")}.webp')

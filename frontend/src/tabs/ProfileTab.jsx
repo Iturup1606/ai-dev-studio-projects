@@ -82,6 +82,18 @@ import {
 
 const LazyWeb3TokenPanel = lazy(() => import('../components/Web3TokenPanel'));
 
+// Сгенерированные иконки (1.5.8) вместо emoji: достижения и Power chests.
+const ACH_ICON_NAME = {
+  battles_won: 'sword', heroes_collected: 'hero', lord_level: 'crown',
+  floors_cleared: 'map', tower_floor: 'tower', friends_invited: 'friends',
+};
+const CHEST_TIER_ICON_NAME = {
+  t1: 'chest-bronze', t2: 'chest-silver', t3: 'chest-gold', t4: 'chest-hero', t5: 'chest-legend',
+};
+const miscIcon = (name, cls) => (
+  <img className={cls} src={assetUrl(`/images/ui/misc/icon-${name}.webp`)} alt="" aria-hidden loading="lazy" />
+);
+
 const BattleScene = lazy(() => import('../components/BattleScene'));
 
 // Full player id for display. Numeric guest ids (`guest_10000001`) are shown as
@@ -148,18 +160,22 @@ export function RankChestsSection({ userId, power, onClaimed }) {
       <div className="rank-chest-list">
         {tiers.map(tier => (
           <div key={tier.id} className={`rank-chest-card ${!tier.unlocked ? 'rank-chest-locked' : ''} ${tier.claimed ? 'rank-chest-claimed' : ''}`}>
-            <span className="rank-chest-icon">{tier.icon}</span>
+            {CHEST_TIER_ICON_NAME[tier.id]
+              ? miscIcon(CHEST_TIER_ICON_NAME[tier.id], 'rank-chest-iconimg')
+              : <span className="rank-chest-icon">{tier.icon}</span>}
             <div className="rank-chest-info">
               <p className="rank-chest-name">{t(`profileExtra.powerChest.${tier.id}`) !== `profileExtra.powerChest.${tier.id}` ? t(`profileExtra.powerChest.${tier.id}`) : tier.name}</p>
               <p className="rank-chest-req">{t('profileExtra.chestReq', { power: fmt(tier.minPower) })}</p>
-              <p className="rank-chest-reward">🪙 {fmt(tier.gold)} · 💎 {fmt(tier.crystals)}</p>
+              <p className="rank-chest-reward">
+                <ResourceIcon type="gold" size="sm" /> {fmt(tier.gold)} · <ResourceIcon type="crystals" size="sm" /> {fmt(tier.crystals)}
+              </p>
             </div>
             {tier.claimed ? (
               <span className="rank-chest-done">✓</span>
             ) : tier.unlocked ? (
               <button className="btn-tiny" onClick={() => handleClaim(tier.id)}>{t('profileExtra.chestClaim')}</button>
             ) : (
-              <span className="rank-chest-lock">🔒</span>
+              miscIcon('locked', 'rank-chest-lockimg')
             )}
           </div>
         ))}
@@ -681,6 +697,7 @@ const PROFILE_REDESIGN_CSS = `
 }
 .profile-ach--maxed { border-color: rgba(232,185,77,0.4); background: rgba(40,32,14,0.45); }
 .profile-ach__icon { font-size: 22px; flex-shrink: 0; }
+.profile-ach__iconimg { width: 30px; height: 30px; object-fit: contain; flex-shrink: 0; }
 .profile-ach__body { flex: 1; min-width: 0; }
 .profile-ach__name { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text-primary, #e8edf7); }
 .profile-ach__tier { font-weight: 400; color: var(--text-muted, #9aa6bf); font-size: 11px; }
@@ -691,7 +708,7 @@ const PROFILE_REDESIGN_CSS = `
   flex-shrink: 0; background: linear-gradient(135deg, #f6cd5f, #e8a63a); color: #1a1226; font-weight: 700;
 }
 .profile-ach__check { flex-shrink: 0; color: #6fcf97; font-size: 18px; font-weight: 700; }
-.profile-ach__reward { flex-shrink: 0; font-size: 12px; color: var(--text-muted, #9aa6bf); }
+.profile-ach__reward { flex-shrink: 0; font-size: 12px; color: var(--text-muted, #9aa6bf); display: inline-flex; align-items: center; gap: 3px; }
 
 /* Титул под ником + пикер титулов */
 .profile-rok-title {
@@ -1906,7 +1923,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           <div className="profile-achievements">
             {achievements.map((a) => (
               <div key={a.id} className={`profile-ach${a.maxed ? ' profile-ach--maxed' : ''}`}>
-                <span className="profile-ach__icon">{a.icon}</span>
+                {ACH_ICON_NAME[a.id]
+                  ? miscIcon(ACH_ICON_NAME[a.id], 'profile-ach__iconimg')
+                  : <span className="profile-ach__icon">{a.icon}</span>}
                 <div className="profile-ach__body">
                   <p className="profile-ach__name">
                     {t(`profile.achievements.name.${a.id}`)}
@@ -1925,7 +1944,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
                   <span className="profile-ach__check">✓</span>
                 ) : (
                   <span className="profile-ach__reward">
-                    {a.reward?.crystals ? `💎${a.reward.crystals}` : a.reward?.gold ? `🪙${fmt(a.reward.gold)}` : ''}
+                    {a.reward?.crystals ? (
+                      <><ResourceIcon type="crystals" size="sm" />{a.reward.crystals}</>
+                    ) : a.reward?.gold ? (
+                      <><ResourceIcon type="gold" size="sm" />{fmt(a.reward.gold)}</>
+                    ) : ''}
                   </span>
                 )}
               </div>
