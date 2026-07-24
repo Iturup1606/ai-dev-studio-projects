@@ -166,6 +166,13 @@ function isPassUpgrade(user, product) {
 
 function canPurchaseProduct(user, product) {
   if (product.retired) return { ok: false, error: 'Товар больше не продаётся' };
+  // Лимит-оффер: 1 покупка каждого героя за неделю (productId содержит номер недели).
+  if (product.reward && product.reward.heroId && product.reward.offerWeek != null) {
+    if (user.offerPurchases && user.offerPurchases[product.productId]) {
+      return { ok: false, error: 'Этот герой уже куплен на этой неделе', code: 'OFFER_ALREADY_BOUGHT' };
+    }
+    return { ok: true };
+  }
   if (!product.oneTime) return { ok: true };
   const season = currentSeasonInfo();
 
@@ -428,6 +435,24 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
       isDuplicate: !!hero.isDuplicate,
     };
     markPartial('epicHero', granted.epicHero);
+  }
+
+  // Конкретный герой по heroId (лимит-оффер недели). Отмечаем покупку оффера,
+  // чтобы за неделю нельзя было купить того же героя повторно (лимит 1).
+  if (reward.heroId && !partial.heroId) {
+    if (!addHeroToUser) return { ok: false, error: 'Hero grant unavailable' };
+    const { getHeroTemplateById } = require('./shop-rewards');
+    const template = getHeroTemplateById(reward.heroId);
+    if (!template) return { ok: false, error: 'Герой не найден' };
+    const hero = addHeroToUser(user, template);
+    if (!user.offerPurchases) user.offerPurchases = {};
+    if (order && order.productId) user.offerPurchases[order.productId] = true;
+    granted.hero = {
+      templateId: template.id,
+      name: template.name,
+      isDuplicate: !!hero.isDuplicate,
+    };
+    markPartial('heroId', granted.hero);
   }
 
   if (reward.epicEquipment && !partial.epicEquipment) {

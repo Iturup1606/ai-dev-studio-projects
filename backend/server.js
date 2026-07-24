@@ -2435,6 +2435,7 @@ app.get('/api/limited-offer', (req, res) => {
       leaderboard: leaderboard.rows,
     },
     commissionPct: Math.round(limitedOffer.REFERRAL_COMMISSION_PCT * 100),
+    dryRun: !!require('./shop-config').publicRealShopConfig().dryRun,
   });
 });
 

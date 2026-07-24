@@ -382,7 +382,7 @@ export default function GameTabContent(props) {
         <LazyLimitedOfferTab
           userId={userId}
           onInvite={() => navigateTo('profile')}
-          onBuyOffer={handleShopNavigate}
+          onUserUpdate={setUser}
         />
       </Suspense>
     );

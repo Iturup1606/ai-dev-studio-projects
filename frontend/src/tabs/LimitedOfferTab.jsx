@@ -3,6 +3,8 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { assetUrl } from '../utils/imageAssets';
 import { heroCodexPortraitSrc, HEROES_CATALOG } from '../data/heroesCatalog';
+import { useMainnetWallet } from '../hooks/useMainnetWallet';
+import { runRealShopPurchase } from '../utils/realShopPurchase';
 import TabTitleRow from '../components/TabTitleRow';
 import './LimitedOfferTab.css';
 
@@ -29,11 +31,15 @@ function prizeLabel(p, t) {
   return { rank, text: parts.join(' + ') };
 }
 
-export default function LimitedOfferTab({ userId, onBuyOffer, onInvite }) {
+export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
   const { t } = useI18n();
+  const wallet = useMainnetWallet();
   const [data, setData] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [err, setErr] = useState('');
+  const [buyErr, setBuyErr] = useState('');
+  const [status, setStatus] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -44,6 +50,21 @@ export default function LimitedOfferTab({ userId, onBuyOffer, onInvite }) {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+
+  const buy = useCallback(async (productId, name) => {
+    setBuyErr('');
+    await runRealShopPurchase({
+      productId, productName: name, currency: 'USDC', userId, wallet,
+      isDryRun: !!data?.dryRun, t,
+      cb: {
+        onBusy: setBusyId,
+        onError: setBuyErr,
+        onStatus: setStatus,
+        onUserUpdate,
+        onSuccess: () => { setStatus(''); load(); },
+      },
+    });
+  }, [userId, wallet, data, t, onUserUpdate, load]);
 
   if (err) return <div className="tab-content"><p className="empty-text">{err}</p></div>;
   if (!data) return <div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>;
@@ -62,6 +83,8 @@ export default function LimitedOfferTab({ userId, onBuyOffer, onInvite }) {
         </div>
         <h3 className="lo-section__title">{t('offer.weeklyTitle')}</h3>
         <p className="lo-section__sub">{t('offer.weeklySub')}</p>
+        {status && <p className="lo-status">{status}</p>}
+        {buyErr && <p className="lo-status lo-status--err">{buyErr}</p>}
 
         <div className="lo-cards">
           {offer.heroes.map((h) => {
@@ -80,10 +103,10 @@ export default function LimitedOfferTab({ userId, onBuyOffer, onInvite }) {
                 <button
                   type="button"
                   className="lo-card__buy"
-                  disabled={h.bought}
-                  onClick={() => onBuyOffer && onBuyOffer(h.productId, h.heroId)}
+                  disabled={h.bought || busyId === h.productId}
+                  onClick={() => buy(h.productId, name)}
                 >
-                  {h.bought ? t('offer.bought') : t('offer.buy')}
+                  {h.bought ? t('offer.bought') : busyId === h.productId ? '…' : t('offer.buy')}
                 </button>
                 <div className="lo-card__limit">{t('offer.limitOne')}</div>
               </div>

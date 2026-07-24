@@ -297,8 +297,30 @@ function listRealShopProducts() {
   return Object.values(REAL_SHOP_CATALOG);
 }
 
+// Динамические продукты лимит-оффера: offer_w<week>_<heroId>. Валидируем, что
+// это герой ТЕКУЩЕЙ недели по фикс-ротации (цена/лимит с сервера) — нельзя
+// купить произвольного/просроченного героя за $30.
+function resolveOfferProduct(productId) {
+  if (typeof productId !== 'string' || !productId.startsWith('offer_w')) return null;
+  const limitedOffer = require('./limited-offer');
+  const offer = limitedOffer.currentWeeklyOffer();
+  for (const heroId of offer.heroes) {
+    if (limitedOffer.offerProductId(offer.weekId, heroId) === productId) {
+      return {
+        productId,
+        name: 'Легендарка недели',
+        nameEn: 'Legendary of the Week',
+        category: 'hero_packs',
+        priceUsd: offer.priceUsd,
+        reward: { heroId, offerWeek: offer.weekId },
+      };
+    }
+  }
+  return null;
+}
+
 function getRealShopProduct(productId) {
-  return REAL_SHOP_CATALOG[productId] || null;
+  return REAL_SHOP_CATALOG[productId] || resolveOfferProduct(productId) || null;
 }
 
 function publicProduct(product) {

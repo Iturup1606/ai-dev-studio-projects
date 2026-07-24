@@ -73,6 +73,24 @@ async function grantPersistVerify(order, product, user, deps, log) {
     log.grantResult = fulfill.alreadyGranted ? 'already_granted' : 'granted';
     log.grantedItems = Object.keys(fulfill.granted || {});
   }
+
+  // Реф-комиссия 5% АЛМАЗАМИ: за реальную покупку приглашённого игрока кредитуем
+  // рефереру. Один раз на заказ (order.commissionPaid), реферера сохраняем ниже.
+  let commissionReferrerId = null;
+  if (!fulfill.alreadyGranted && !order.commissionPaid && user.referredBy && deps.users) {
+    const referrer = deps.users[user.referredBy];
+    const priceUsd = Number(product.priceUsd || 0);
+    if (referrer && referrer.id !== user.id && priceUsd > 0) {
+      const bonus = require('./limited-offer').referralCommissionCrystals(priceUsd);
+      if (bonus > 0) {
+        referrer.resources = referrer.resources || {};
+        referrer.resources.crystals = (referrer.resources.crystals || 0) + bonus;
+        order.commissionPaid = bonus;
+        commissionReferrerId = referrer.id;
+        if (log) log.referralCommission = bonus;
+      }
+    }
+  }
   try {
     const sig = order.txSignature || order.transactionSignature;
     if (sig) ac.recordClaim(user, 'real_shop', sig, {
@@ -87,6 +105,8 @@ async function grantPersistVerify(order, product, user, deps, log) {
     if (log) log.kvSaveResult = `error:${e.message}`;
     return { ok: false, stage: 'reconciliation_required', reason: `kv_save_failed:${e.message}`, granted: fulfill.granted };
   }
+  // Персистим реферера отдельно (его профиль не входит в save покупателя).
+  if (commissionReferrerId) { try { await saveDataToDisk(commissionReferrerId); } catch { /* best-effort */ } }
 
   // READ BACK from KV and prove this order's grant is durable. fulfilledOrderIds
   // is a universal proof (set inside fulfill, persisted with the whole profile).

@@ -62,9 +62,16 @@ function grantEpicEquipment(user, normalizeEquipment) {
   };
 }
 
+/** Шаблон героя по heroId — для наград с конкретным героем (лимит-оффер). */
+function getHeroTemplateById(heroId) {
+  return HERO_TEMPLATES.find((h) => h.id === heroId) || null;
+}
+
 module.exports = {
   pickEpicHeroTemplate,
   pickEpicEquipmentRecipe,
   grantEpicEquipment,
+  getHeroTemplateById,
+  HERO_TEMPLATES,
   EPIC_HERO_POOL,
 };
