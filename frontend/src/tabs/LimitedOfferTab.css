@@ -1,0 +1,74 @@
+.limited-offer-tab { position: relative; }
+
+.lo-section {
+  margin: 14px 0;
+  padding: 16px 14px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(232, 185, 77, 0.34);
+  background: linear-gradient(165deg, rgba(40, 26, 14, 0.9) 0%, rgba(18, 12, 8, 0.96) 60%);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+.lo-section--contest {
+  border-color: rgba(196, 40, 58, 0.4);
+  background: linear-gradient(165deg, rgba(44, 16, 20, 0.92) 0%, rgba(16, 8, 10, 0.96) 60%);
+}
+.lo-section__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.lo-section__badge--hot {
+  font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #1a0f08;
+  background: linear-gradient(135deg, #f6cd5f, #e05a2a); padding: 4px 12px; border-radius: 999px;
+}
+.lo-section__timer { font-size: 12px; color: #e8b94d; font-weight: 700; }
+.lo-contest-icon { width: 30px; height: 30px; }
+.lo-section__title { margin: 0 0 4px; font-family: var(--font-display, Georgia, serif); font-size: 19px; color: #f6cd5f; }
+.lo-section__sub { margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; color: #c9b79a; }
+
+/* Карточки оффера */
+.lo-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.lo-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 10px 8px 12px; border-radius: 14px;
+  border: 1px solid rgba(232, 185, 77, 0.28); background: rgba(10, 8, 6, 0.55);
+}
+.lo-card--bought { opacity: 0.6; }
+.lo-card__portrait { position: relative; width: 100%; aspect-ratio: 3/4; border-radius: 10px; overflow: hidden; border: 1px solid rgba(232,185,77,0.3); }
+.lo-card__portrait img { width: 100%; height: 100%; object-fit: cover; }
+.lo-card__rarity {
+  position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+  font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+  color: #1a0f08; background: linear-gradient(135deg, #f6cd5f, #c99a35); padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+}
+.lo-card__name { margin: 7px 0 5px; font-size: 11px; font-weight: 700; color: #eee; line-height: 1.15; min-height: 26px; display: flex; align-items: center; }
+.lo-card__price { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+.lo-card__price-old { font-size: 12px; color: #8a7c66; text-decoration: line-through; }
+.lo-card__price-new { font-size: 18px; font-weight: 800; color: #6fcf97; }
+.lo-card__buy {
+  width: 100%; padding: 9px; border: none; border-radius: 9px; font-weight: 800; font-size: 12px; cursor: pointer;
+  color: #2a1c08; background: linear-gradient(180deg, #f6cd5f, #b9892b);
+}
+.lo-card__buy:disabled { background: #3a3326; color: #7a7060; cursor: default; }
+.lo-card__limit { margin-top: 5px; font-size: 9px; color: #8a7c66; }
+
+/* Конкурс */
+.lo-myrank { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,0.28); margin-bottom: 12px; }
+.lo-myrank span { font-size: 12px; color: #c9b79a; }
+.lo-myrank b { font-size: 18px; color: #f6cd5f; }
+.lo-invite-btn { margin-left: auto; padding: 7px 14px; border: none; border-radius: 9px; font-weight: 800; font-size: 12px; color: #fff; background: linear-gradient(180deg, #e05a5a, #a2282a); cursor: pointer; }
+.lo-prizes { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.lo-prize { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(200,212,232,0.12); background: rgba(12,10,8,0.5); }
+.lo-prize--1 { border-color: rgba(184,240,255,0.5); background: rgba(30,40,50,0.5); }
+.lo-prize--2, .lo-prize--3 { border-color: rgba(232,185,77,0.45); }
+.lo-prize__rank { min-width: 54px; font-weight: 800; font-size: 13px; color: #f6cd5f; }
+.lo-prize__reward { font-size: 12.5px; color: #eae0cf; }
+
+.lo-lb-title { margin: 6px 0 8px; font-size: 13px; color: #e8b94d; }
+.lo-lb { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lo-lb__row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; background: rgba(12,10,8,0.5); }
+.lo-lb__row--me { border: 1px solid rgba(246,205,95,0.55); background: rgba(40,30,14,0.6); }
+.lo-lb__rank { min-width: 26px; font-weight: 800; color: #e8b94d; }
+.lo-lb__nick { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #eee; font-size: 12.5px; }
+.lo-lb__refs { font-size: 12px; color: #c9b79a; font-weight: 700; }
+
+@media (max-width: 380px) {
+  .lo-card__name { font-size: 10px; }
+  .lo-card__price-new { font-size: 16px; }
+}

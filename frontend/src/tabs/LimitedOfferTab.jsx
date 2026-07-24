@@ -1,0 +1,139 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { useI18n } from '../i18n';
+import { api } from '../utils/api';
+import { assetUrl } from '../utils/imageAssets';
+import { heroCodexPortraitSrc, HEROES_CATALOG } from '../data/heroesCatalog';
+import TabTitleRow from '../components/TabTitleRow';
+import './LimitedOfferTab.css';
+
+const HERO_NAME = Object.fromEntries(HEROES_CATALOG.map((h) => [h.templateId, h.name]));
+
+const OFFER_ICON = '/images/ui/offer/limited-offer.svg';
+const CONTEST_ICON = '/images/ui/offer/contest.svg';
+
+function fmtLeft(ms, t) {
+  if (!ms || ms <= 0) return t('offer.ended');
+  const d = Math.floor(ms / 86400000);
+  const h = Math.floor((ms % 86400000) / 3600000);
+  if (d > 0) return t('offer.leftDH', { d, h });
+  const m = Math.floor((ms % 3600000) / 60000);
+  return t('offer.leftHM', { h, m });
+}
+
+function prizeLabel(p, t) {
+  const rank = p.rank ? `#${p.rank}` : `#${p.from}–${p.to}`;
+  const parts = [];
+  if (p.card === 'mythic') parts.push(t('offer.prize.mythicCard'));
+  if (p.card === 'legendary') parts.push(t('offer.prize.legendaryCard'));
+  if (p.crystals) parts.push(`💎 ${p.crystals.toLocaleString()}`);
+  return { rank, text: parts.join(' + ') };
+}
+
+export default function LimitedOfferTab({ userId, onBuyOffer, onInvite }) {
+  const { t } = useI18n();
+  const [data, setData] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const [err, setErr] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api(`/api/limited-offer?userId=${encodeURIComponent(userId || '')}`);
+      setData(d);
+    } catch (e) { setErr(e?.message || t('offer.loadError')); }
+  }, [userId, t]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
+
+  if (err) return <div className="tab-content"><p className="empty-text">{err}</p></div>;
+  if (!data) return <div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>;
+
+  const { offer, contest } = data;
+
+  return (
+    <div className="tab-content limited-offer-tab">
+      <TabTitleRow titleImg={OFFER_ICON} title={t('offer.title')} />
+
+      {/* ── Недельный оффер легендарок ── */}
+      <div className="lo-section">
+        <div className="lo-section__head">
+          <span className="lo-section__badge lo-section__badge--hot">🔥 −{offer.discountPercent}%</span>
+          <span className="lo-section__timer">⏳ {fmtLeft(offer.endAt - now, t)}</span>
+        </div>
+        <h3 className="lo-section__title">{t('offer.weeklyTitle')}</h3>
+        <p className="lo-section__sub">{t('offer.weeklySub')}</p>
+
+        <div className="lo-cards">
+          {offer.heroes.map((h) => {
+            const name = HERO_NAME[h.heroId] || h.heroId;
+            return (
+              <div key={h.productId} className={`lo-card${h.bought ? ' lo-card--bought' : ''}`}>
+                <div className="lo-card__portrait">
+                  <img src={heroCodexPortraitSrc(h.heroId)} alt={name} loading="lazy" />
+                  <span className="lo-card__rarity">{t('market.rarity.legendary')}</span>
+                </div>
+                <div className="lo-card__name">{name}</div>
+                <div className="lo-card__price">
+                  <span className="lo-card__price-old">${offer.anchorUsd}</span>
+                  <span className="lo-card__price-new">${offer.priceUsd}</span>
+                </div>
+                <button
+                  type="button"
+                  className="lo-card__buy"
+                  disabled={h.bought}
+                  onClick={() => onBuyOffer && onBuyOffer(h.productId, h.heroId)}
+                >
+                  {h.bought ? t('offer.bought') : t('offer.buy')}
+                </button>
+                <div className="lo-card__limit">{t('offer.limitOne')}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Конкурс «Кровавый Призыв» ── */}
+      <div className="lo-section lo-section--contest">
+        <div className="lo-section__head">
+          <img className="lo-contest-icon" src={assetUrl(CONTEST_ICON)} alt="" />
+          <span className="lo-section__timer">⏳ {fmtLeft(contest.endAt - now, t)}</span>
+        </div>
+        <h3 className="lo-section__title">{t('offer.contestTitle')}</h3>
+        <p className="lo-section__sub">{t('offer.contestSub', { pct: data.commissionPct })}</p>
+
+        <div className="lo-myrank">
+          <span>{t('offer.myInvites')}</span>
+          <b>{contest.myRefs}</b>
+          <button type="button" className="lo-invite-btn" onClick={() => onInvite && onInvite()}>{t('offer.inviteCta')}</button>
+        </div>
+
+        <div className="lo-prizes">
+          {contest.prizes.map((p, i) => {
+            const { rank, text } = prizeLabel(p, t);
+            return (
+              <div key={i} className={`lo-prize lo-prize--${p.rank || 'tier'}`}>
+                <span className="lo-prize__rank">{rank}</span>
+                <span className="lo-prize__reward">{text}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <h4 className="lo-lb-title">{t('offer.leaderboard')}</h4>
+        {contest.leaderboard.length === 0 ? (
+          <p className="empty-text">{t('offer.lbEmpty')}</p>
+        ) : (
+          <ul className="lo-lb">
+            {contest.leaderboard.map((r) => (
+              <li key={r.userId} className={`lo-lb__row${r.userId === userId ? ' lo-lb__row--me' : ''}`}>
+                <span className="lo-lb__rank">{r.rank}</span>
+                <span className="lo-lb__nick">{r.nick || t('offer.anonLord')}</span>
+                <span className="lo-lb__refs">{r.refs} 🤝</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

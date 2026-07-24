@@ -9,7 +9,7 @@ import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
-import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab } from './lazyTabs';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
@@ -374,6 +374,16 @@ export default function GameTabContent(props) {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
         <LazyMarketTab />
+      </Suspense>
+    );
+  } else if (activeTab === 'offer') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyLimitedOfferTab
+          userId={userId}
+          onInvite={() => navigateTo('profile')}
+          onBuyOffer={handleShopNavigate}
+        />
       </Suspense>
     );
   } else if (activeTab === 'rating') {

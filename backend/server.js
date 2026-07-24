@@ -253,6 +253,7 @@ const {
   tryAutoTreasuryOverflow,
 } = require('./economy-features');
 const { currentGameSeason, ensureUserGameSeason } = require('./game-season');
+const limitedOffer = require('./limited-offer');
 const { recordEconomyDelta, publicEconomyTelemetry } = require('./economy-telemetry');
 const {
   applyTerritoryAutoCollect,
@@ -1665,6 +1666,8 @@ function qualifyReferral(newUser) {
     if (reward.crystals) referrer.resources.crystals += capReferralCrystals(referrer, reward.crystals);
     if (reward.summonCards) referrer.resources.summonCards = (referrer.resources.summonCards || 0) + reward.summonCards;
   });
+  // Конкурс «Кровавый Призыв»: засчитываем квалифицированного реферала в текущий месяц.
+  limitedOffer.bumpContestReferral(referrer);
 }
 
 // ── Дневной вход: строка сегодняшней даты по UTC ──
@@ -2400,6 +2403,40 @@ app.post('/api/init', guardAsync(async (req, res) => {
     shopRecoveryPending,
   });
 }));
+
+// Лимит-оффер (3 легендарки недели) + конкурс «Кровавый Призыв» (месячный).
+app.get('/api/limited-offer', (req, res) => {
+  const now = Date.now();
+  const offer = limitedOffer.currentWeeklyOffer(now);
+  const leaderboard = limitedOffer.contestLeaderboard(users, now, 30);
+  const user = req.query.userId ? users[req.query.userId] : null;
+  const myRefs = user ? limitedOffer.contestRefsFor(user, limitedOffer.monthIndex(now)) : 0;
+  const myPurchases = (user && user.offerPurchases) || {};
+  res.json({
+    offer: {
+      weekId: offer.weekId,
+      endAt: offer.endAt,
+      priceUsd: offer.priceUsd,
+      anchorUsd: offer.anchorUsd,
+      discountPercent: offer.discountPercent,
+      purchaseLimit: offer.purchaseLimit,
+      heroes: offer.heroes.map((heroId) => ({
+        heroId,
+        productId: limitedOffer.offerProductId(offer.weekId, heroId),
+        bought: !!myPurchases[limitedOffer.offerProductId(offer.weekId, heroId)],
+      })),
+    },
+    contest: {
+      name: 'blood_rally',
+      monthId: leaderboard.monthId,
+      endAt: leaderboard.endAt,
+      myRefs,
+      prizes: limitedOffer.CONTEST_PRIZES,
+      leaderboard: leaderboard.rows,
+    },
+    commissionPct: Math.round(limitedOffer.REFERRAL_COMMISSION_PCT * 100),
+  });
+});
 
 app.get('/api/game-config', (req, res) => {
   const clientVer = req.query.v;

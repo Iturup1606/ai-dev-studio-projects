@@ -66,6 +66,7 @@ export const HOME_LEFT_NAV = [
 ];
 
 export const HOME_FLOAT_ACTIONS = [
+  { key: 'offer', img: '/images/ui/offer/limited-offer.svg', label: 'Оффер', labelKey: 'ui.homeNav.offer' },
   { key: 'mines', img: uiAsset('/images/ui/hub/hub-map.png'), label: 'Территории', labelKey: 'ui.homeNav.mines' },
   { key: 'events', img: uiAsset('/images/ui/hub/hub-events.png'), label: 'События', labelKey: 'ui.homeNav.events' },
   { key: 'mail', img: uiAsset('/images/ui/hub/hub-mail.png'), label: 'Почта', labelKey: 'ui.homeNav.mail' },
