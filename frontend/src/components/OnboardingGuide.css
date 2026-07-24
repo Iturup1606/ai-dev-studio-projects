@@ -1,3 +1,14 @@
 .onboarding-guide {
   z-index: 2500;
 }
+
+/* Кнопки действий онбординга: .btn-tiny наследует width:100% от .btn (в отличие
+   от .btn-small) и имеет flex-shrink:0 — в ряду .tutorial-card__actions две такие
+   кнопки не сжимались и «Пропустить» выдавливалась за край экрана. Ширина по
+   контенту чинит это; тач-таргет (min-height:44px) не трогаем. */
+.onboarding-guide .tutorial-card__actions .btn-tiny {
+  width: auto;
+  margin-top: 0;
+  flex: 0 1 auto; /* по контенту, но может сжаться при длинном переводе — не вылезает */
+  min-width: 0;
+}

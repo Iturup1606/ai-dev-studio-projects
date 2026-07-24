@@ -643,6 +643,7 @@ export default {
       energyReset: '00:00 UTC 重置（约 {n} 小时后）',
       cta: '🏆 PvP：竞技场',
       noEnergySuffix: '（无能量）',
+      lordLockedShort: '领主 {level} 级',
     },
     tower: {
       title: '爬塔',

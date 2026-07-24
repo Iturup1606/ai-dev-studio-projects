@@ -339,6 +339,7 @@ export function MonstersFloorList({ pveTier, energy, onBuyEnergy, selectedFloor,
 export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTier = 0, lordLevel = 1, compact = false }) {
   const { t } = useI18n();
   const towerLordLocked = (lordLevel || 1) < 2;
+  const pvpLordLocked = (lordLevel || 1) < 6;
   return (
     <div className={`battle-mode-tabs battle-mode-tabs--scroll${compact ? ' battle-mode-tabs--compact' : ''}`}>
       <button type="button" className={`battle-mode-tab ${battleMode === 'monsters' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('monsters')}>
@@ -346,9 +347,12 @@ export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTi
         <span className="battle-mode-tab__label">{t('battle.mode.dungeon')}</span>
         {!compact && <span className="battle-mode-tab__sub">{t('battle.mode.floorShort', { n: (pveTier || 0) + 1 })}</span>}
       </button>
-      <button type="button" className={`battle-mode-tab ${battleMode === 'pvp' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('pvp')}>
+      <button type="button" className={`battle-mode-tab ${battleMode === 'pvp' ? 'battle-mode-tab--active' : ''}${pvpLordLocked ? ' battle-mode-tab--locked' : ''}`} onClick={() => { if (!pvpLordLocked) onChange('pvp'); }}>
         <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.battle} alt="" /></span>
         <span className="battle-mode-tab__label">{t('battle.mode.pvp')}</span>
+        {!compact && pvpLordLocked && (
+          <span className="battle-mode-tab__sub">🔒 {t('battle.pvp.lordLockedShort', { level: 6 })}</span>
+        )}
       </button>
       <button type="button" className={`battle-mode-tab ${battleMode === 'world' ? 'battle-mode-tab--active' : ''}`} onClick={() => onChange('world')}>
         <span className="battle-mode-tab__icon-wrap"><NavIcon src={TAB_ICONS.map} alt="" /></span>
@@ -547,7 +551,7 @@ export default function BattleTab({
 
       {!battleResult && !wavesResult ? (
         <>
-          <BattleModeSwitcher battleMode={battleMode} onChange={setBattleMode} towerFloor={towerFloor} pveTier={pveTier} />
+          <BattleModeSwitcher battleMode={battleMode} onChange={setBattleMode} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} />
 
           <BattleTeamPanel heroes={heroes} battleTeam={selected} />
 

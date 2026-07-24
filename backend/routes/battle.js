@@ -104,6 +104,17 @@ function registerBattleRoutes(app, deps) {
     minLordLevel: TOWER_MIN_LORD_LEVEL,
   };
 
+  // PvP-арена открывается на 6 уровне ПЕРСОНАЖА (Лорда) — проверка по серверному
+  // профилю, клиентскому уровню не доверяем. Фронт прячет вкладку, но роуты —
+  // авторитетный барьер (превью/список соперников/атака).
+  const PVP_MIN_LORD_LEVEL = 6;
+  const pvpLocked = (user) => (user.lordLevel || 1) < PVP_MIN_LORD_LEVEL;
+  const pvpLockPayload = {
+    error: 'Арена откроется на 6 уровне Лорда',
+    code: 'PVP_LOCKED_LORD_LEVEL',
+    minLordLevel: PVP_MIN_LORD_LEVEL,
+  };
+
   // Оборачивает async-хендлер боя: любая необработанная ошибка (KV/хранилище)
   // превращается в 503, а не в 500/падение процесса.
   const guardAsync = (handler) => async (req, res, next) => {
@@ -217,6 +228,7 @@ function registerBattleRoutes(app, deps) {
     if (!user) return res.status(404).json({ error: 'not found' });
     const lock = ac.assertActionAllowed(user, 'pvp');
     if (!lock.ok) return res.status(403).json(lock);
+    if (pvpLocked(user)) return res.status(403).json(pvpLockPayload);
     ensurePvpSeasonUser(user);
     // Игрок может выбрать соперника из списка (?opponentId=). Сервер всё равно
     // перепроверяет бракет — клиенту тут доверять нельзя.
@@ -238,6 +250,7 @@ function registerBattleRoutes(app, deps) {
     if (!user) return res.status(404).json({ error: 'not found' });
     const lock = ac.assertActionAllowed(user, 'pvp');
     if (!lock.ok) return res.status(403).json(lock);
+    if (pvpLocked(user)) return res.status(403).json(pvpLockPayload);
     const limit = Math.min(100, Math.max(10, Number(req.query?.limit) || 60));
     res.json(listPvpOpponents(req.params.userId, { limit }));
   });
@@ -530,6 +543,7 @@ function registerBattleRoutes(app, deps) {
 
     const lock = ac.assertActionAllowed(user, 'pvp');
     if (!lock.ok) return res.status(403).json(lock);
+    if (pvpLocked(user)) return res.status(403).json(pvpLockPayload);
     if (!pvpSessionId) {
       return res.status(400).json({ error: 'pvpSessionId required — обновите превью арены', code: 'PVP_SESSION_REQUIRED' });
     }

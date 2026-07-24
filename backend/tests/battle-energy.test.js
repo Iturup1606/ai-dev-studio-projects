@@ -112,7 +112,7 @@ const WEAK_MOB = () => battler('mob_1', { str: 1, int: 1, sta: 1, agi: 1, acc: 1
 function freshUser(over = {}) {
   return {
     id: USER_ID,
-    lordLevel: 5,
+    lordLevel: 6, // PvP-арена открыта с 6 ур. Лорда (см. PVP_MIN_LORD_LEVEL)
     towerFloor: 0,
     pveTier: 0,
     wins: 0,

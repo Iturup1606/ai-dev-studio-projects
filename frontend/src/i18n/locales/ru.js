@@ -647,6 +647,7 @@ export default {
       energyReset: 'Сброс в 00:00 UTC (через {n} ч)',
       cta: '🏆 PvP: Арена',
       noEnergySuffix: '(нет энергии)',
+      lordLockedShort: 'С {level} ур. Лорда',
     },
     tower: {
       title: 'Башня',

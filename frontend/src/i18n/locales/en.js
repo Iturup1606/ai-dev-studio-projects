@@ -643,6 +643,7 @@ export default {
       energyReset: 'Resets at 00:00 UTC (in {n} h)',
       cta: '🏆 PvP: Arena',
       noEnergySuffix: '(no energy)',
+      lordLockedShort: 'Lord Lv {level}',
     },
     tower: {
       title: 'Tower',

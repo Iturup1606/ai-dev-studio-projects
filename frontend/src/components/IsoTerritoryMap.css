@@ -394,3 +394,20 @@
   border: 1px solid rgba(198, 60, 48, 0.45);
 }
 
+
+/* Экран территорий на всю высоту (1.5.7): карта тянется по ширине, а нижняя
+   зона заполняется «продолжением долины» — тёмно-зелёным градиентом вместо
+   чёрной полосы. Плитки-рудники позиционируются в % от canvas, поэтому саму
+   карту не растягиваем/не кропим (иначе точки рудников уедут) — заполняем фон. */
+.ter-screen {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 100%, rgba(30, 50, 24, 0.55), transparent 70%),
+    linear-gradient(180deg, #12190f 0%, #0d140b 55%, #080d07 100%);
+}
+.ter-screen .iso-ter {
+  flex: 1 1 auto;
+}
