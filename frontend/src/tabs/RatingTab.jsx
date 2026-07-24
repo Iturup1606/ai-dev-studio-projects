@@ -101,7 +101,7 @@ function metricFor(mode, entry) {
   let value = entry.wins ?? 0;
   if (mode === 'prosperity') value = entry.prosperity ?? 0;
   if (mode === 'power') value = entry.power;
-  if (mode === 'floors') value = entry.towerFloor ?? 0;
+  if (mode === 'floors') value = entry.pveTier ?? 0; // рейтинг «Данж» — глубина подземелья
   if (mode === 'pvp') value = entry.arenaRating ?? 0;
   if (mode === 'guilds') value = entry.totalPower;
   return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(value)}</>;

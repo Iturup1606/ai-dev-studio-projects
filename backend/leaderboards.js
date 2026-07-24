@@ -26,11 +26,14 @@ function mapStagesCleared(mapProgress) {
   return Object.values(mp).reduce((sum, v) => sum + Math.max(0, (v ?? -1) + 1), 0);
 }
 
+// Рейтинг «Данж» (1.5.8): сортировка по ГЛУБИНЕ подземелья (pveTier), а не по
+// победам/башне. Башня и карта — только тай-брейки при равной глубине. Множители
+// подобраны так, что глубина всегда доминирует (pveTier·1e6 ≫ towerFloor·1e3).
 function floorSortScore(user) {
   const tower = user.towerFloor || 0;
   const pve = user.pveTier || 0;
   const map = mapStagesCleared(user.mapProgress);
-  return tower * 10000 + pve * 100 + map;
+  return pve * 1_000_000 + tower * 1_000 + map;
 }
 
 // Композитный скор PvP-борда: сохраняет tie-break старой сортировки
