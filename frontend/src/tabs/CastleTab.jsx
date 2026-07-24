@@ -577,7 +577,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             >
               {/* Иконка типа буста */}
               <div className="cds-slot-type">
-                <span>{slot.icon}</span>
+                {slot.img ? <NavIcon src={slot.img} alt="" className="cds-slot-typeimg" /> : <span>{slot.icon}</span>}
               </div>
 
               {/* Портрет или пустое */}
@@ -615,7 +615,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             if (!val) return null;
             return (
               <div key={slot.id} className="cds-total-row">
-                <span>{slot.icon} {slot.nameKey ? t(slot.nameKey) : slot.name}</span>
+                <span className="cds-total-label">{slot.img ? <NavIcon src={slot.img} alt="" className="cds-inline-icon" /> : slot.icon} {slot.nameKey ? t(slot.nameKey) : slot.name}</span>
                 <span style={{color:slot.color}}>+{val}% {slot.descKey ? t(slot.descKey) : slot.desc}</span>
               </div>
             );
@@ -637,8 +637,8 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             >
               ✕
             </button>
-            <h3 style={{fontFamily:'Cinzel',color:'var(--gold-bright)',margin:'0 0 6px'}}>
-              {DISPLAY_SLOTS.find(s=>s.id===pickingSlot)?.icon} {t('castle.display.pickHeroTitle')}
+            <h3 style={{fontFamily:'Cinzel',color:'var(--gold-bright)',margin:'0 0 6px',display:'inline-flex',alignItems:'center',gap:6}}>
+              {(() => { const sl = DISPLAY_SLOTS.find(s=>s.id===pickingSlot); return sl?.img ? <NavIcon src={sl.img} alt="" className="cds-inline-icon" /> : sl?.icon; })()} {t('castle.display.pickHeroTitle')}
             </h3>
             <p style={{fontSize:11,color:'var(--text-dim)',margin:'0 0 12px'}}>
               {(() => { const sl = DISPLAY_SLOTS.find(s=>s.id===pickingSlot); return sl ? (sl.descKey ? t(sl.descKey) : sl.desc) : ''; })()}

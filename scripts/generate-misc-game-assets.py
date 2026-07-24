@@ -398,6 +398,72 @@ def draw_ui_misc_icon(kind: str) -> Image.Image:
         d.ellipse((cx - 20, cy - 18, cx - 2, cy), fill=(86, 176, 168))                 # back head
         d.pieslice((cx - 4, cy + 4, cx + 30, cy + 44), 180, 360, fill=(232, 190, 90))  # front body
         d.ellipse((cx + 2, cy - 16, cx + 22, cy + 4), fill=(232, 190, 90))             # front head
+    elif kind == 'shield':  # броня / защита (🛡️)
+        d.polygon([(cx - 20, cy - 22), (cx + 20, cy - 22), (cx + 20, cy + 2), (cx, cy + 26), (cx - 20, cy + 2)], fill=(88, 138, 200))
+        d.polygon([(cx - 13, cy - 15), (cx + 13, cy - 15), (cx + 13, cy), (cx, cy + 16), (cx - 13, cy)], fill=(124, 172, 232))
+        d.rectangle((cx - 2, cy - 12, cx + 2, cy + 10), fill=(240, 230, 200))
+        d.rectangle((cx - 9, cy - 4, cx + 9, cy), fill=(240, 230, 200))
+    elif kind == 'helm':  # шлем (⛑️)
+        d.chord((cx - 18, cy - 24, cx + 18, cy + 12), 180, 360, fill=(150, 158, 170))
+        d.rectangle((cx - 18, cy - 4, cx + 18, cy + 4), fill=(150, 158, 170))
+        d.rectangle((cx - 10, cy + 4, cx + 10, cy + 18), fill=(120, 128, 140))
+        d.rectangle((cx - 2, cy + 4, cx + 2, cy + 18), fill=(58, 62, 70))
+        d.rectangle((cx - 10, cy + 9, cx + 10, cy + 11), fill=(58, 62, 70))
+        d.polygon([(cx - 3, cy - 24), (cx + 3, cy - 24), (cx, cy - 36)], fill=(200, 70, 70))
+    elif kind == 'boots':  # сапоги (👢)
+        d.polygon([(cx - 10, cy - 22), (cx + 2, cy - 22), (cx + 2, cy + 8), (cx + 18, cy + 8), (cx + 18, cy + 22), (cx - 10, cy + 22)], fill=(120, 85, 55))
+        d.rectangle((cx - 10, cy + 16, cx + 18, cy + 22), fill=(78, 56, 36))
+        d.rectangle((cx - 10, cy - 12, cx + 2, cy - 8), fill=(150, 108, 70))
+    elif kind == 'ring':  # кольцо (💍)
+        d.ellipse((cx - 15, cy - 6, cx + 15, cy + 22), outline=(230, 190, 72), width=6)
+        d.polygon([(cx, cy - 24), (cx + 11, cy - 12), (cx, cy - 2), (cx - 11, cy - 12)], fill=(120, 200, 255))
+        d.polygon([(cx, cy - 20), (cx + 5, cy - 12), (cx, cy - 6), (cx - 5, cy - 12)], fill=(205, 240, 255))
+    elif kind == 'amulet':  # амулет (📿)
+        d.arc((cx - 20, cy - 30, cx + 20, cy + 8), 200, 340, fill=(200, 200, 210), width=3)
+        d.ellipse((cx - 12, cy - 2, cx + 12, cy + 22), fill=(150, 60, 160))
+        d.ellipse((cx - 12, cy - 2, cx + 12, cy + 22), outline=(230, 190, 72), width=3)
+        d.ellipse((cx - 5, cy + 5, cx + 5, cy + 15), fill=(230, 140, 255))
+    elif kind == 'heart':  # выносливость / витальность (❤️)
+        d.ellipse((cx - 16, cy - 14, cx, cy + 2), fill=(220, 60, 70))
+        d.ellipse((cx, cy - 14, cx + 16, cy + 2), fill=(220, 60, 70))
+        d.polygon([(cx - 16, cy - 6), (cx + 16, cy - 6), (cx, cy + 22)], fill=(220, 60, 70))
+        d.ellipse((cx - 11, cy - 10, cx - 5, cy - 4), fill=(255, 150, 150))
+    elif kind == 'brain':  # интеллект (🧠)
+        d.ellipse((cx - 17, cy - 15, cx + 17, cy + 15), fill=(228, 150, 170))
+        d.arc((cx - 12, cy - 10, cx + 2, cy + 4), 0, 360, fill=(196, 110, 140), width=2)
+        d.arc((cx - 2, cy - 8, cx + 12, cy + 6), 0, 360, fill=(196, 110, 140), width=2)
+        d.line((cx, cy - 14, cx, cy + 14), fill=(196, 110, 140), width=2)
+    elif kind == 'muscle':  # сила (💪) — гантель
+        d.rectangle((cx - 16, cy - 4, cx + 16, cy + 4), fill=(120, 125, 135))
+        for bx in (-20, -12, 12, 20):
+            d.rounded_rectangle((cx + bx - 3, cy - 13, cx + bx + 3, cy + 13), radius=3, fill=(88, 93, 103))
+    elif kind == 'target':  # точность / крит-шанс (🎯)
+        d.ellipse((cx - 18, cy - 18, cx + 18, cy + 18), outline=(90, 200, 220), width=4)
+        d.line((cx, cy - 24, cx, cy - 6), fill=(90, 200, 220), width=3)
+        d.line((cx, cy + 6, cx, cy + 24), fill=(90, 200, 220), width=3)
+        d.line((cx - 24, cy, cx - 6, cy), fill=(90, 200, 220), width=3)
+        d.line((cx + 6, cy, cx + 24, cy), fill=(90, 200, 220), width=3)
+        d.ellipse((cx - 4, cy - 4, cx + 4, cy + 4), fill=(220, 70, 70))
+    elif kind == 'clover':  # удача (🍀)
+        for ox, oy in ((-7, -7), (7, -7), (-7, 7), (7, 7)):
+            d.ellipse((cx + ox - 10, cy + oy - 10, cx + ox + 10, cy + oy + 10), fill=(70, 180, 90))
+        d.ellipse((cx - 4, cy - 4, cx + 4, cy + 4), fill=(60, 150, 78))
+    elif kind == 'monster':  # PvE-бой (👹) — рогатая морда
+        d.ellipse((cx - 18, cy - 16, cx + 18, cy + 14), fill=(150, 120, 170))
+        d.polygon([(cx - 16, cy - 12), (cx - 23, cy - 26), (cx - 9, cy - 16)], fill=(120, 95, 140))
+        d.polygon([(cx + 16, cy - 12), (cx + 23, cy - 26), (cx + 9, cy - 16)], fill=(120, 95, 140))
+        d.ellipse((cx - 11, cy - 8, cx - 3, cy), fill=(232, 82, 60))
+        d.ellipse((cx + 3, cy - 8, cx + 11, cy), fill=(232, 82, 60))
+        d.polygon([(cx - 10, cy + 4), (cx + 10, cy + 4), (cx + 6, cy + 14), (cx + 3, cy + 6), (cx, cy + 14), (cx - 3, cy + 6), (cx - 6, cy + 14)], fill=(40, 30, 45))
+    elif kind == 'anvil':  # крафт (⚒️/⚒)
+        d.polygon([(cx - 20, cy - 8), (cx + 14, cy - 8), (cx + 14, cy - 3), (cx + 22, cy - 3), (cx + 12, cy + 6), (cx - 8, cy + 6), (cx - 8, cy + 2), (cx - 20, cy - 2)], fill=(92, 97, 107))
+        d.rectangle((cx - 6, cy + 6, cx + 6, cy + 16), fill=(80, 84, 94))
+        d.rectangle((cx - 14, cy + 16, cx + 14, cy + 22), fill=(92, 97, 107))
+    elif kind == 'star':  # призыв / награда (✨) — звезда
+        _star(d, cx, cy, 22, 9, (240, 210, 90))
+        _star(d, cx, cy, 12, 5, (255, 242, 182))
+    elif kind == 'levelup':  # прокачка (📈/⬆) — стрелка вверх
+        d.polygon([(cx, cy - 22), (cx + 18, cy - 2), (cx + 7, cy - 2), (cx + 7, cy + 20), (cx - 7, cy + 20), (cx - 7, cy - 2), (cx - 18, cy - 2)], fill=(90, 200, 120))
     else:
         d.ellipse((cx - 20, cy - 20, cx + 20, cy + 20), fill=(100, 100, 110))
     return img
@@ -446,6 +512,8 @@ def main() -> None:
         'potion', 'castle', 'token', 'medal', 'chest', 'friends',
         'hero', 'map', 'tower',
         'chest_bronze', 'chest_silver', 'chest_gold', 'chest_hero', 'chest_legend',
+        'shield', 'helm', 'boots', 'ring', 'amulet', 'heart', 'brain', 'muscle',
+        'target', 'clover', 'monster', 'anvil', 'star', 'levelup',
     ]
     for kind in ui_misc:
         save_webp(draw_ui_misc_icon(kind), PUB / 'ui' / 'misc' / f'icon-{kind.replace("_", "-")}.webp')

@@ -135,12 +135,12 @@ const SPECIAL_LABELS = {
 export { SPECIAL_LABELS };
 
 export const EQUIP_META = {
-  weapon: { icon: '⚔️', name: 'Оружие', nameKey: 'equip.weapon', stat: 'str' },
-  armor: { icon: '🛡️', name: 'Броня', nameKey: 'equip.armor', stat: 'sta' },
-  helm: { icon: '⛑️', name: 'Шлем', nameKey: 'equip.helm', stat: 'sta' },
-  boots: { icon: '👢', name: 'Сапоги', nameKey: 'equip.boots', stat: 'agi' },
-  ring: { icon: '💍', name: 'Кольцо', nameKey: 'equip.ring', stat: 'int' },
-  amulet: { icon: '📿', name: 'Амулет', nameKey: 'equip.amulet', stat: 'acc' },
+  weapon: { icon: '⚔️', img: uiAsset('/images/ui/misc/icon-sword.webp'), name: 'Оружие', nameKey: 'equip.weapon', stat: 'str' },
+  armor: { icon: '🛡️', img: uiAsset('/images/ui/misc/icon-shield.webp'), name: 'Броня', nameKey: 'equip.armor', stat: 'sta' },
+  helm: { icon: '⛑️', img: uiAsset('/images/ui/misc/icon-helm.webp'), name: 'Шлем', nameKey: 'equip.helm', stat: 'sta' },
+  boots: { icon: '👢', img: uiAsset('/images/ui/misc/icon-boots.webp'), name: 'Сапоги', nameKey: 'equip.boots', stat: 'agi' },
+  ring: { icon: '💍', img: uiAsset('/images/ui/misc/icon-ring.webp'), name: 'Кольцо', nameKey: 'equip.ring', stat: 'int' },
+  amulet: { icon: '📿', img: uiAsset('/images/ui/misc/icon-amulet.webp'), name: 'Амулет', nameKey: 'equip.amulet', stat: 'acc' },
 };
 export const RARITY_LABEL = { mythic: 'Мифик', legendary: 'Легенд.', epic: 'Эпик', rare: 'Редкий', uncommon: 'Необычн.', common: 'Обычный', gold: 'Золотой', purple: 'Фиолет.', blue: 'Синий', diamond: 'Мифик' };
 export const RARITY_STARS = { mythic: 5, legendary: 5, epic: 4, rare: 3, uncommon: 3, common: 2, gold: 5, purple: 4, blue: 3 };
@@ -364,12 +364,12 @@ export const CASTLE_UPGRADES = [
 
 // Слоты витрины: тип → какой стат героя усиливает буст
 export const DISPLAY_SLOTS = [
-  { id: 'slot_str',  icon: '💪', name: 'Сила воинов',   nameKey: 'ui.slot.slot_str.name',  boost: 'str', desc: 'Увеличивает ATK отряда',      descKey: 'ui.slot.slot_str.desc',  color: '#e05555' },
-  { id: 'slot_int',  icon: '🧠', name: 'Мудрость магов', nameKey: 'ui.slot.slot_int.name',  boost: 'int', desc: 'Увеличивает магический урон', descKey: 'ui.slot.slot_int.desc',  color: '#7b7bff' },
-  { id: 'slot_sta',  icon: '❤️', name: 'Железная воля', nameKey: 'ui.slot.slot_sta.name',  boost: 'sta', desc: 'Увеличивает HP отряда',        descKey: 'ui.slot.slot_sta.desc',  color: '#55b855' },
-  { id: 'slot_agi',  icon: '🦵', name: 'Скорость',       nameKey: 'ui.slot.slot_agi.name',  boost: 'agi', desc: 'Ускоряет экспедиции',         descKey: 'ui.slot.slot_agi.desc',  color: '#e0b040' },
-  { id: 'slot_prod', icon: '⚙️', name: 'Производство',   nameKey: 'ui.slot.slot_prod.name', boost: 'acc', desc: 'Бонус к добыче ресурсов',     descKey: 'ui.slot.slot_prod.desc', color: '#40c0e0' },
-  { id: 'slot_def',  icon: '🛡️', name: 'Страж',          nameKey: 'ui.slot.slot_def.name',  boost: 'sta', desc: 'Снижает урон в бою на %',     descKey: 'ui.slot.slot_def.desc',  color: '#9aa3ad' },
+  { id: 'slot_str',  icon: '💪', img: uiAsset('/images/ui/misc/icon-muscle.webp'), name: 'Сила воинов',   nameKey: 'ui.slot.slot_str.name',  boost: 'str', desc: 'Увеличивает ATK отряда',      descKey: 'ui.slot.slot_str.desc',  color: '#e05555' },
+  { id: 'slot_int',  icon: '🧠', img: uiAsset('/images/ui/misc/icon-brain.webp'),  name: 'Мудрость магов', nameKey: 'ui.slot.slot_int.name',  boost: 'int', desc: 'Увеличивает магический урон', descKey: 'ui.slot.slot_int.desc',  color: '#7b7bff' },
+  { id: 'slot_sta',  icon: '❤️', img: uiAsset('/images/ui/misc/icon-heart.webp'),  name: 'Железная воля', nameKey: 'ui.slot.slot_sta.name',  boost: 'sta', desc: 'Увеличивает HP отряда',        descKey: 'ui.slot.slot_sta.desc',  color: '#55b855' },
+  { id: 'slot_agi',  icon: '🦵', img: uiAsset('/images/ui/misc/icon-boots.webp'),  name: 'Скорость',       nameKey: 'ui.slot.slot_agi.name',  boost: 'agi', desc: 'Ускоряет экспедиции',         descKey: 'ui.slot.slot_agi.desc',  color: '#e0b040' },
+  { id: 'slot_prod', icon: '⚙️', img: uiAsset('/images/ui/misc/icon-gears.webp'),  name: 'Производство',   nameKey: 'ui.slot.slot_prod.name', boost: 'acc', desc: 'Бонус к добыче ресурсов',     descKey: 'ui.slot.slot_prod.desc', color: '#40c0e0' },
+  { id: 'slot_def',  icon: '🛡️', img: uiAsset('/images/ui/misc/icon-shield.webp'), name: 'Страж',          nameKey: 'ui.slot.slot_def.name',  boost: 'sta', desc: 'Снижает урон в бою на %',     descKey: 'ui.slot.slot_def.desc',  color: '#9aa3ad' },
 ];
 export const CODEX_FILTERS = [
   { key:'all', label:'Все', labelKey:'codex.filter.all' },

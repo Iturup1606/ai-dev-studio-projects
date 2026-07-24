@@ -5,6 +5,7 @@ import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipIma
 import { equipName, equipAffinityLabel, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
 import { materialAsset } from '../utils/imageAssets';
 import ResourceIcon from '../components/ResourceIcon';
+import NavIcon from '../components/NavIcon';
 import { api } from '../utils/api.js';
 import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 import TabTitleRow from '../components/TabTitleRow';
@@ -348,7 +349,7 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
             onClick={() => setFilterSlot(s)}>
             {s === 'all' ? t('common.all') : (
               <>
-                <span className="forge-filter-btn__icon">{EQUIP_META[s].icon}</span>
+                <span className="forge-filter-btn__icon">{EQUIP_META[s].img ? <NavIcon src={EQUIP_META[s].img} alt="" className="forge-filter-btn__iconimg" /> : EQUIP_META[s].icon}</span>
                 <span>{t(`equip.${s}`)}</span>
               </>
             )}
@@ -376,7 +377,7 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
                   className="forge-card-img"
                   onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
                 />
-                <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot].icon}</span>
+                <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot]?.img ? <NavIcon src={EQUIP_META[recipe.slot].img} alt="" className="forge-card-icon-fallbackimg" /> : EQUIP_META[recipe.slot]?.icon}</span>
                 {recipe.grade && <span className="forge-card-grade">{recipe.grade}</span>}
               </div>
               <p className="forge-card-name">{equipName(t, recipe)}</p>

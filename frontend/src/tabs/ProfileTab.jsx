@@ -1818,7 +1818,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
                 </>
               ) : (
                 <>
-                  <span className="profile-slot-icon">➕</span>
+                  {meta.img
+                    ? <NavIcon src={meta.img} alt="" className="profile-slot-iconimg" />
+                    : <span className="profile-slot-icon">➕</span>}
                   <p className="profile-slot-empty-label">{meta.nameKey ? t(meta.nameKey) : meta.name}</p>
                 </>
               )}
