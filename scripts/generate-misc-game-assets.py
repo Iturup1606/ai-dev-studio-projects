@@ -243,6 +243,15 @@ def draw_building(kind: str) -> Image.Image:
     return img
 
 
+def _star(d: 'ImageDraw.ImageDraw', cx: int, cy: int, outer: int, inner: int, fill) -> None:
+    pts = []
+    for i in range(10):
+        r = outer if i % 2 == 0 else inner
+        a = math.radians(-90 + i * 36)
+        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+    d.polygon(pts, fill=fill)
+
+
 def draw_ui_misc_icon(kind: str) -> Image.Image:
     """Shop packs, power/crown badges, territory UI — matches ui/res dark-framed style."""
     img = icon_canvas('common')
@@ -300,6 +309,51 @@ def draw_ui_misc_icon(kind: str) -> Image.Image:
         d.polygon([(cx - 4, cy - 24), (cx + 4, cy - 24), (cx + 3, cy + 10), (cx - 3, cy + 10)], fill=(200, 205, 215))
         d.rectangle((cx - 12, cy + 8, cx + 12, cy + 14), fill=(180, 140, 60))
         d.rectangle((cx - 2, cy + 14, cx + 2, cy + 24), fill=(120, 85, 50))
+    elif kind == 'potion':  # Consumables & buffs (замена 🧪)
+        d.rectangle((cx - 6, cy - 34, cx + 6, cy - 26), fill=(120, 80, 50))            # cork
+        d.rectangle((cx - 5, cy - 28, cx + 5, cy - 12), fill=(150, 160, 175, 230))     # neck
+        d.ellipse((cx - 20, cy - 14, cx + 20, cy + 26), fill=(150, 160, 175, 205))     # glass body
+        d.ellipse((cx - 16, cy - 2, cx + 16, cy + 22), fill=(150, 95, 255, 235))       # liquid
+        d.ellipse((cx - 16, cy - 4, cx + 16, cy + 6), fill=(190, 140, 255, 235))       # surface
+        d.ellipse((cx - 12, cy - 8, cx - 4, cy + 2), fill=(255, 255, 255, 90))         # highlight
+        d.ellipse((cx + 3, cy + 6, cx + 8, cy + 11), fill=(210, 175, 255, 190))        # bubble
+    elif kind == 'castle':  # Castle bonuses (замена 🏰)
+        d.rectangle((cx - 22, cy - 4, cx + 22, cy + 24), fill=(122, 112, 122))         # wall
+        for bx in (-22, -10, 2, 14):
+            d.rectangle((cx + bx, cy - 12, cx + bx + 8, cy - 4), fill=(122, 112, 122))  # battlements
+        d.rectangle((cx - 27, cy - 14, cx - 14, cy + 24), fill=(142, 130, 140))        # left tower
+        d.rectangle((cx + 14, cy - 14, cx + 27, cy + 24), fill=(142, 130, 140))        # right tower
+        d.polygon([(cx - 27, cy - 14), (cx - 14, cy - 14), (cx - 20, cy - 30)], fill=(190, 70, 70))
+        d.polygon([(cx + 14, cy - 14), (cx + 27, cy - 14), (cx + 20, cy - 30)], fill=(190, 70, 70))
+        d.line((cx, cy - 12, cx, cy - 34), fill=(150, 150, 160), width=2)              # flag pole
+        d.polygon([(cx, cy - 34), (cx + 13, cy - 30), (cx, cy - 26)], fill=(235, 190, 70))
+        d.rounded_rectangle((cx - 6, cy + 8, cx + 6, cy + 24), radius=5, fill=(58, 44, 34))  # door
+    elif kind == 'token':  # BLOOD Token (замена ⛓️) — золотая монета с каплей крови
+        d.ellipse((cx - 24, cy - 24, cx + 24, cy + 24), fill=(232, 190, 72))
+        d.ellipse((cx - 24, cy - 24, cx + 24, cy + 24), outline=(178, 138, 45), width=3)
+        d.ellipse((cx - 18, cy - 18, cx + 18, cy + 18), outline=(255, 226, 132), width=2)
+        d.polygon([(cx, cy - 13), (cx + 8, cy + 4), (cx - 8, cy + 4)], fill=(198, 40, 50))
+        d.ellipse((cx - 9, cy - 2, cx + 9, cy + 15), fill=(198, 40, 50))               # blood drop
+        d.ellipse((cx - 5, cy + 2, cx, cy + 8), fill=(255, 150, 150, 170))             # drop highlight
+    elif kind == 'medal':  # Achievements (замена 🏅)
+        d.polygon([(cx - 13, cy - 30), (cx - 2, cy - 30), (cx - 6, cy - 4), (cx - 17, cy - 4)], fill=(70, 110, 200))
+        d.polygon([(cx + 2, cy - 30), (cx + 13, cy - 30), (cx + 17, cy - 4), (cx + 6, cy - 4)], fill=(200, 70, 80))
+        d.ellipse((cx - 18, cy - 6, cx + 18, cy + 30), fill=(240, 200, 72))
+        d.ellipse((cx - 18, cy - 6, cx + 18, cy + 30), outline=(178, 138, 45), width=3)
+        d.ellipse((cx - 11, cy + 1, cx + 11, cy + 23), fill=(255, 226, 132))
+        _star(d, cx, cy + 12, 9, 4, (198, 150, 40))
+    elif kind == 'chest':  # Power chests (замена 🎁)
+        d.rounded_rectangle((cx - 24, cy - 2, cx + 24, cy + 24), radius=4, fill=(120, 80, 45))
+        d.pieslice((cx - 24, cy - 20, cx + 24, cy + 8), 180, 360, fill=(142, 96, 56))  # domed lid
+        d.rectangle((cx - 24, cy - 2, cx + 24, cy + 3), fill=(224, 182, 72))           # gold band
+        d.rectangle((cx - 3, cy - 16, cx + 3, cy + 24), fill=(224, 182, 72))           # gold strap
+        d.rounded_rectangle((cx - 5, cy + 2, cx + 5, cy + 13), radius=2, fill=(232, 195, 82))  # lock
+        d.ellipse((cx - 2, cy + 5, cx + 2, cy + 9), fill=(90, 60, 30))
+    elif kind == 'friends':  # Friends (замена 👥) — две фигуры
+        d.pieslice((cx - 26, cy + 2, cx + 4, cy + 40), 180, 360, fill=(86, 176, 168))  # back body
+        d.ellipse((cx - 20, cy - 18, cx - 2, cy), fill=(86, 176, 168))                 # back head
+        d.pieslice((cx - 4, cy + 4, cx + 30, cy + 44), 180, 360, fill=(232, 190, 90))  # front body
+        d.ellipse((cx + 2, cy - 16, cx + 22, cy + 4), fill=(232, 190, 90))             # front head
     else:
         d.ellipse((cx - 20, cy - 20, cx + 20, cy + 20), fill=(100, 100, 110))
     return img
@@ -345,6 +399,7 @@ def main() -> None:
     ui_misc = [
         'resource_box', 'material_pack', 'xp_scroll', 'crown', 'power',
         'vip', 'gears', 'pickaxe', 'locked', 'sword',
+        'potion', 'castle', 'token', 'medal', 'chest', 'friends',
     ]
     for kind in ui_misc:
         save_webp(draw_ui_misc_icon(kind), PUB / 'ui' / 'misc' / f'icon-{kind.replace("_", "-")}.webp')

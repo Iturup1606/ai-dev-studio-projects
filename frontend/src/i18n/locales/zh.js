@@ -368,7 +368,7 @@ export default {
     equipSection: '🛡️ 装备',
     equipBonusTitle: '装备属性加成',
     equipSpecialTitle: '传说特殊加成（战斗中）',
-    castleBonuses: '🏰 城堡加成',
+    castleBonuses: '城堡加成',
     incomeBonus: '+{pct}% 收入',
     combatBonus: '+{pct}% 伤害',
     buildings: {

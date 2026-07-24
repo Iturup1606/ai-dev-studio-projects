@@ -372,7 +372,7 @@ export default {
     equipSection: '🛡️ Снаряжение',
     equipBonusTitle: 'Бонус снаряжения к характеристикам',
     equipSpecialTitle: 'Особые бонусы легендарок (в бою)',
-    castleBonuses: '🏰 Бонусы замка',
+    castleBonuses: 'Бонусы замка',
     incomeBonus: '+{pct}% доход',
     combatBonus: '+{pct}% урон',
     buildings: {

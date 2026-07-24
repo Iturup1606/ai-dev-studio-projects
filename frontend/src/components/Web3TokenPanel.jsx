@@ -4,7 +4,18 @@ import { shortenAddress, explorerTxUrl, explorerAddressUrl, isTelegramWebView, o
 import { useSolanaWallet } from '../hooks/useSolanaWallet';
 import { HelpButton, InfoTip } from './InfoTooltip';
 import { useI18n } from '../i18n';
+import { assetUrl } from '../utils/imageAssets';
 import './Web3TokenPanel.css';
+
+// Сгенерированная иконка BLOOD-токена вместо ⛓️ (1.5.8).
+const tokenIcon = (
+  <img
+    src={assetUrl('/images/ui/misc/icon-token.webp')}
+    alt=""
+    aria-hidden
+    style={{ width: 20, height: 20, verticalAlign: -4, marginRight: 4 }}
+  />
+);
 
 /**
  * Web3 / SPL-token block in player profile.
@@ -57,7 +68,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   if (!config?.enabled) {
     return (
       <section className="web3-panel">
-        <h3 className="web3-panel__title">⛓️ {t('web3.disabledTitle')}</h3>
+        <h3 className="web3-panel__title">{tokenIcon}{t('web3.disabledTitle')}</h3>
         <p className="web3-panel__hint">
           {t('web3.disabledText')}
         </p>
@@ -74,7 +85,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
   if (runtimeUnavailable) {
     return (
       <section className="web3-panel">
-        <h3 className="web3-panel__title">⛓️ {t('web3.disabledTitle')}</h3>
+        <h3 className="web3-panel__title">{tokenIcon}{t('web3.disabledTitle')}</h3>
         <p className="web3-panel__hint">
           {t('web3.mintNoRuntime')}
         </p>
@@ -116,7 +127,7 @@ export default function Web3TokenPanel({ userId, solana, onUserUpdate, embedded 
     <section className={`web3-panel${embedded ? ' web3-panel--embedded' : ''}`} id="profile-web3">
       {!embedded && (
         <div className="web3-panel__title-row">
-          <h3 className="web3-panel__title">⛓️ Web3 / Token</h3>
+          <h3 className="web3-panel__title">{tokenIcon}Web3 / Token</h3>
           <HelpButton helpId="web3.token" title={t('web3.tokenTitle')} />
         </div>
       )}

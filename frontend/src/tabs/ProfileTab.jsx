@@ -557,7 +557,8 @@ const PROFILE_REDESIGN_CSS = `
   text-align: left;
 }
 .profile-collapse__title { flex: 1; display: flex; align-items: center; gap: 8px; }
-.profile-collapse__icon { font-size: 17px; }
+.profile-collapse__icon { font-size: 17px; display: inline-flex; align-items: center; }
+.profile-collapse__iconimg { width: 22px; height: 22px; object-fit: contain; display: block; }
 .profile-collapse__badge {
   font-size: 12px;
   font-weight: 700;
@@ -1398,6 +1399,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     .map((r) => ({ ...r, count: (backpackItems || {})[`crafted:${r.id}`] || 0 }))
     .filter((c) => c.count > 0);
 
+  // Сгенерированные иконки секций вместо emoji (1.5.8) — см. scripts/generate-misc-game-assets.py.
+  const sectionIcon = (name) => (
+    <img className="profile-collapse__iconimg" src={assetUrl(`/images/ui/misc/icon-${name}.webp`)} alt="" aria-hidden loading="lazy" />
+  );
+
   const profileMenu = [
     { id: 'expertise', img: '/images/ui/misc/icon-power.webp', action: onNavigateExpertise },
     { id: 'chests', img: '/images/ui/chest/chest-gold.webp', anchor: 'profile-rank-chests' },
@@ -1430,10 +1436,10 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     { img:'/images/materials/magic_essence.webp', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
     { img:'/images/rating/icons/mode-pvp.webp', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },
     { img:'/images/ui/misc/icon-resource-box.webp', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ pct:Math.max(0, sokrovLvl-1)*3 } },
-    { img:'/images/ui/res/res-gold.webp', key:'gold_mine', lvl:goldMineLvl, params:{ rate:productionRate(400, goldMineLvl) } },
-    { img:'/images/ui/res/res-wood.webp', key:'sawmill', lvl:sawmillLvl, params:{ rate:productionRate(250, sawmillLvl) } },
-    { img:'/images/ui/res/res-stone.webp', key:'quarry', lvl:quarryLvl, params:{ rate:productionRate(200, quarryLvl) } },
-    { img:'/images/ui/res/res-iron.webp', key:'iron_mine', lvl:ironMineLvl, params:{ rate:productionRate(150, ironMineLvl) } },
+    { img:'/images/ui/res/res-gold.webp', key:'gold_mine', lvl:goldMineLvl, params:{ rate:productionRate(3000, goldMineLvl) } },
+    { img:'/images/ui/res/res-wood.webp', key:'sawmill', lvl:sawmillLvl, params:{ rate:productionRate(3000, sawmillLvl) } },
+    { img:'/images/ui/res/res-stone.webp', key:'quarry', lvl:quarryLvl, params:{ rate:productionRate(3000, quarryLvl) } },
+    { img:'/images/ui/res/res-iron.webp', key:'iron_mine', lvl:ironMineLvl, params:{ rate:productionRate(3000, ironMineLvl) } },
   ];
 
   return (
@@ -1828,7 +1834,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       </CollapsibleSection>
 
       <style>{PROFILE_CONSUMABLES_CSS}</style>
-      <CollapsibleSection icon="🧪" title={t('buffs.consumablesTitle')} defaultOpen>
+      <CollapsibleSection icon={sectionIcon('potion')} title={t('buffs.consumablesTitle')} defaultOpen>
       {craftBuffs?.length > 0 && (
         <div className="profile-craftbuffs">
           <p className="profile-craftbuffs__title">{t('buffs.active')}</p>
@@ -1873,7 +1879,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
 
       </CollapsibleSection>
 
-      <CollapsibleSection title={t('profile.castleBonuses')}>
+      <CollapsibleSection icon={sectionIcon('castle')} title={t('profile.castleBonuses')}>
       <div className="castle-bonus-list">
         {castleBonuses.map(b => (
           <div key={b.key} className="castle-bonus-row">
@@ -1896,7 +1902,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       </ProfileSubtreeBoundary>
 
       {achievements.length > 0 && (
-        <CollapsibleSection icon="🏅" title={t('profile.achievements.title')} badge={achievementsClaimable > 0 ? achievementsClaimable : null}>
+        <CollapsibleSection icon={sectionIcon('medal')} title={t('profile.achievements.title')} badge={achievementsClaimable > 0 ? achievementsClaimable : null}>
           <div className="profile-achievements">
             {achievements.map((a) => (
               <div key={a.id} className={`profile-ach${a.maxed ? ' profile-ach--maxed' : ''}`}>
@@ -1928,7 +1934,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         </CollapsibleSection>
       )}
 
-      <CollapsibleSection id="profile-rank-chests" icon="🎁" title={t('profile.menu.chests')}>
+      <CollapsibleSection id="profile-rank-chests" icon={sectionIcon('chest')} title={t('profile.menu.chests')}>
         <ProfileSubtreeBoundary>
           <RankChestsSection userId={userId} power={totalPower} onClaimed={(tier) => onLocalReward(tier)} />
         </ProfileSubtreeBoundary>
@@ -1938,7 +1944,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <PurchaseHistorySection userId={userId} onNavigate={onNavigateShopArea} />
       </ProfileSubtreeBoundary>
 
-      <CollapsibleSection id="profile-friends" icon="👥" title={t('profile.friends')}>
+      <CollapsibleSection id="profile-friends" icon={sectionIcon('friends')} title={t('profile.friends')}>
         <InviteFriendSection referralCount={referralCount} userId={userId} />
       </CollapsibleSection>
 

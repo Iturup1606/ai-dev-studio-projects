@@ -368,7 +368,7 @@ export default {
     equipSection: '🛡️ Equipment',
     equipBonusTitle: 'Gear stat bonuses',
     equipSpecialTitle: 'Legendary special bonuses (in battle)',
-    castleBonuses: '🏰 Castle bonuses',
+    castleBonuses: 'Castle bonuses',
     incomeBonus: '+{pct}% income',
     combatBonus: '+{pct}% damage',
     buildings: {
