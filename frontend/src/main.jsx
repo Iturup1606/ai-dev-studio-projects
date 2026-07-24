@@ -13,9 +13,13 @@ import { ConfirmProvider } from './components/ConfirmDialog.jsx';
 import { WalletProvider } from './context/WalletContext.jsx';
 import { I18nProvider, detectDefaultLocale } from './i18n';
 import { getTelegramProfile } from './platform';
+import { installChunkReloadGuard } from './utils/chunkReload';
 import '@fontsource-variable/manrope';
 import './index.css';
 import './components/HeroPortrait.css';
+
+// Ловим сбой загрузки lazy-чанка (старый кеш после редеплоя) → один мягкий релоуд.
+installChunkReloadGuard();
 
 // Cinzel — display font only; load after first paint to shorten critical path.
 if (typeof window !== 'undefined') {

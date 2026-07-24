@@ -47,6 +47,12 @@ export default defineConfig({
         mode: 'production',
         globPatterns: PWA_PRECACHE,
         globIgnores: ['**/battle-*.js', '**/battle-*.css', '**/web3-*.js'],
+        // Гигиена SW: новый воркер активируется сразу и берёт управление, старый
+        // precache вычищается. Иначе после редеплоя старый SW продолжал отдавать
+        // прежний index.html со ссылками на удалённые чанки → «временный сбой».
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         // /admin is excluded so the service worker never serves a stale cached
         // app-shell there — the admin route must always hit the network for the
         // current index.html, or a returning player's old SW renders the game

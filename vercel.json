@@ -21,6 +21,6 @@
     { "source": "/health", "destination": "/api/health" },
     { "source": "/landing", "destination": "/landing.html" },
     { "source": "/api/(.*)", "destination": "/api/[...path]" },
-    { "source": "/((?!api/|landing\\.html).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|.*\\.).*)", "destination": "/index.html" }
   ]
 }
