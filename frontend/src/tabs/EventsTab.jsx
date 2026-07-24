@@ -6,6 +6,13 @@ import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { useI18n } from '../i18n';
 import ReturningQuestsPanel from '../components/ReturningQuestsPanel';
+import { assetUrl } from '../utils/imageAssets';
+
+// Сгенерированные иконки ежедневок (1.5.8) по id квеста; фолбэк — emoji q.icon.
+const QUEST_ICON = {
+  battles3: 'sword', pveWin1: 'monster', summon1: 'star', craft1: 'anvil',
+  chest1: 'chest', collect1: 'pickaxe', levelup2: 'levelup',
+};
 
 const QUEST_DESTINATIONS = {
   battles: ['battle', null],
@@ -35,7 +42,11 @@ export default function EventsTab({ quests, onClaim, claimingId, onNavigate, ret
             key={q.id}
             className={`quest-card ${q.claimed ? 'quest-done' : ''} ${q.claimable ? 'quest-claimable' : ''}`}
           >
-            <span className="quest-icon" aria-hidden>{q.icon}</span>
+            <span className="quest-icon" aria-hidden>
+              {QUEST_ICON[q.id]
+                ? <img src={assetUrl(`/images/ui/misc/icon-${QUEST_ICON[q.id]}.webp`)} alt="" className="quest-iconimg" />
+                : q.icon}
+            </span>
             <div className="quest-info">
               <p className="quest-title">{t(`quests.${q.metric}`)}</p>
               <div className="quest-progress">

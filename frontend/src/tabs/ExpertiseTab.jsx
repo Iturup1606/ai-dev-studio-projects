@@ -8,9 +8,9 @@ import { useI18n } from '../i18n';
 import './ExpertiseTab.css';
 
 const MASTERY_BRANCHES = [
-  { id: 'assault', icon: '⚔️', talents: ['power', 'critDamage', 'critChance'] },
-  { id: 'guard', icon: '🛡️', talents: ['vitality', 'defense', 'agility'] },
-  { id: 'fortune', icon: '✦', talents: ['resourceGain', 'luck'] },
+  { id: 'assault', icon: '⚔️', img: '/images/ui/misc/icon-sword.webp', talents: ['power', 'critDamage', 'critChance'] },
+  { id: 'guard', icon: '🛡️', img: '/images/ui/misc/icon-shield.webp', talents: ['vitality', 'defense', 'agility'] },
+  { id: 'fortune', icon: '✦', img: '/images/ui/misc/icon-clover.webp', talents: ['resourceGain', 'luck'] },
 ];
 
 const TALENT_ICONS = {
@@ -119,7 +119,9 @@ export default function ExpertiseTab({ userId, onUserUpdate }) {
           {MASTERY_BRANCHES.map((branch) => (
             <section key={branch.id} className={`mastery-branch mastery-branch--${branch.id}`}>
               <header className="mastery-branch__head">
-                <span aria-hidden>{branch.icon}</span>
+                {branch.img
+                  ? <img src={branch.img} alt="" aria-hidden className="mastery-branch__icon" />
+                  : <span aria-hidden>{branch.icon}</span>}
                 <h2>{t(`expertise.branch.${branch.id}`)}</h2>
               </header>
               <div className="mastery-branch__nodes">

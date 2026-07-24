@@ -3543,6 +3543,8 @@ html, body, #root {
   width: 28px;
   text-align: center;
 }
+.quest-iconimg { width: 28px; height: 28px; object-fit: contain; display: inline-block; vertical-align: middle; }
+.mastery-branch__icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }
 .quest-info {
   flex: 1;
   min-width: 0;
