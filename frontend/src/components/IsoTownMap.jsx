@@ -214,11 +214,15 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
 
   function clampOffset(nx, ny, vp = viewportRef.current, size = canvasSize) {
     if (!vp || !size.w) return { x: 0, y: 0 };
+    // Небольшой оверскролл за края карты со всех сторон: прокрутка выходит
+    // «чуть за ворота», а не упирается ровно в кромку зданий (1.5.7).
+    const padX = Math.min(Math.round(vp.clientWidth * 0.14), 110);
+    const padY = Math.min(Math.round(vp.clientHeight * 0.12), 110);
     const maxX = Math.max(0, size.w - vp.clientWidth);
     const maxY = Math.max(0, size.h - vp.clientHeight);
     return {
-      x: Math.min(0, Math.max(-maxX, nx)),
-      y: Math.min(0, Math.max(-maxY, ny)),
+      x: Math.min(padX, Math.max(-maxX - padX, nx)),
+      y: Math.min(padY, Math.max(-maxY - padY, ny)),
     };
   }
 

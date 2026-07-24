@@ -1399,9 +1399,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     .filter((c) => c.count > 0);
 
   const profileMenu = [
-    { id: 'expertise', icon: '💎', action: onNavigateExpertise },
-    { id: 'chests', icon: '🎁', anchor: 'profile-rank-chests' },
-    { id: 'friends', icon: '👥', anchor: 'profile-friends' },
+    { id: 'expertise', img: '/images/ui/misc/icon-power.webp', action: onNavigateExpertise },
+    { id: 'chests', img: '/images/ui/chest/chest-gold.webp', anchor: 'profile-rank-chests' },
+    { id: 'friends', img: '/images/ui/misc/icon-vip.webp', anchor: 'profile-friends' },
   ];
 
   function scrollToAnchor(id) {
@@ -1422,17 +1422,18 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   // Зеркало backend RESOURCE_BUILDING_GROWTH (economy.js): +45% добычи за уровень.
   const productionRate = (base, level) => Math.round(base * Math.pow(1.45, level - 1));
 
+  // Сгенерированные иконки вместо emoji (1.5.7) — все прозрачные, без чёрных боксов.
   const castleBonuses = [
-    { icon:'⚔️', key:'kazarma', lvl:kazarmaLvl, params:{ dmg:kazarmaLvl*3, hp:kazarmaLvl*5 } },
-    { icon:'⚒️', key:'kuznitsa', lvl:kuznitsaLvl, params:{ pct:Math.min(Math.max(0, kuznitsaLvl-1)*4,60) } },
-    { icon:'📜', key:'akademiya', lvl:akademiyaLvl, params:{ xp:akademiyaLvl*6 } },
-    { icon:'🧪', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
-    { icon:'🏟️', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },
-    { icon:'💰', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ pct:Math.max(0, sokrovLvl-1)*3 } },
-    { icon:'⛏️', key:'gold_mine', lvl:goldMineLvl, params:{ rate:productionRate(400, goldMineLvl) } },
-    { icon:'🌲', key:'sawmill', lvl:sawmillLvl, params:{ rate:productionRate(250, sawmillLvl) } },
-    { icon:'🪨', key:'quarry', lvl:quarryLvl, params:{ rate:productionRate(200, quarryLvl) } },
-    { icon:'⚙️', key:'iron_mine', lvl:ironMineLvl, params:{ rate:productionRate(150, ironMineLvl) } },
+    { img:'/images/ui/misc/icon-sword.webp', key:'kazarma', lvl:kazarmaLvl, params:{ dmg:kazarmaLvl*3, hp:kazarmaLvl*5 } },
+    { img:'/images/ui/misc/icon-gears.webp', key:'kuznitsa', lvl:kuznitsaLvl, params:{ pct:Math.min(Math.max(0, kuznitsaLvl-1)*4,60) } },
+    { img:'/images/ui/misc/icon-xp-scroll.webp', key:'akademiya', lvl:akademiyaLvl, params:{ xp:akademiyaLvl*6 } },
+    { img:'/images/materials/magic_essence.webp', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
+    { img:'/images/rating/icons/mode-pvp.webp', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },
+    { img:'/images/ui/misc/icon-resource-box.webp', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ pct:Math.max(0, sokrovLvl-1)*3 } },
+    { img:'/images/ui/res/res-gold.webp', key:'gold_mine', lvl:goldMineLvl, params:{ rate:productionRate(400, goldMineLvl) } },
+    { img:'/images/ui/res/res-wood.webp', key:'sawmill', lvl:sawmillLvl, params:{ rate:productionRate(250, sawmillLvl) } },
+    { img:'/images/ui/res/res-stone.webp', key:'quarry', lvl:quarryLvl, params:{ rate:productionRate(200, quarryLvl) } },
+    { img:'/images/ui/res/res-iron.webp', key:'iron_mine', lvl:ironMineLvl, params:{ rate:productionRate(150, ironMineLvl) } },
   ];
 
   return (
@@ -1705,7 +1706,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             className="profile-rok-menu-row"
             onClick={() => (item.action ? item.action() : scrollToAnchor(item.anchor))}
           >
-            <span className="profile-rok-menu-icon">{item.icon}</span>
+            <img className="profile-rok-menu-icon" src={assetUrl(item.img)} alt="" aria-hidden loading="lazy" />
             <span className="profile-rok-menu-text">
               <span className="profile-rok-menu-label">{t(`profile.menu.${item.id}`)}</span>
               <span className="profile-rok-menu-sub">
@@ -1876,7 +1877,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       <div className="castle-bonus-list">
         {castleBonuses.map(b => (
           <div key={b.key} className="castle-bonus-row">
-            <span className="castle-bonus-icon">{b.icon}</span>
+            <img className="castle-bonus-icon" src={assetUrl(b.img)} alt="" aria-hidden loading="lazy" />
             <div className="castle-bonus-info">
               <p className="castle-bonus-name">
                 {t(`profile.buildings.${b.key}`)} <span className="castle-bonus-lvl">{t('profileExtra.buildingLevelShort', { lvl: b.lvl })}</span>

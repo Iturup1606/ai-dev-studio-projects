@@ -10,6 +10,22 @@ const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
+// Карта выдаёт 2 случайных ресурса из 4 (+ алмазы отдельно). Выбор детерминирован
+// по battleId, чтобы повтор идемпотентного запроса дал ту же награду (1.5.7).
+const MAP_RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron'];
+function pickTwoMapResources(seedStr) {
+  let h = 2166136261;
+  const s = String(seedStr || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const a = Math.abs(h) % 4;
+  let b = Math.abs(Math.imul(h ^ 0x9e3779b9, 2654435761)) % 3;
+  if (b >= a) b += 1; // равномерно по оставшимся 3 → b != a
+  return [MAP_RESOURCE_KEYS[a], MAP_RESOURCE_KEYS[b]];
+}
+
 function registerBattleRoutes(app, deps) {
   const {
     users,
@@ -405,8 +421,23 @@ function registerBattleRoutes(app, deps) {
     let bossTier = null;
     if (result.winner === 'A') {
       reward = isMap
-        // 1.5.7: сложность карты поднята → награда ×1.5.
-        ? { gold: Math.round((80 + worldIdx * 80 + stageIdx * 40) * 1.5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, wood: Math.round((20 + stageIdx * 5) * 1.5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: Math.round((stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) * 1.5) }
+        // 1.5.7: сложность карты поднята → награда ×1.5. Ресурсы — 2 случайных
+        // из 4 (gold/wood/stone/iron) + алмазы всегда.
+        ? (() => {
+          const s = 1.5 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER;
+          const amounts = {
+            gold: Math.round((80 + worldIdx * 80 + stageIdx * 40) * s),
+            wood: Math.round((28 + worldIdx * 12 + stageIdx * 6) * s),
+            stone: Math.round((24 + worldIdx * 12 + stageIdx * 6) * s),
+            iron: Math.round((16 + worldIdx * 8 + stageIdx * 4) * s),
+          };
+          const [r1, r2] = pickTwoMapResources(battleId || `${worldIdx}-${stageIdx}-${requestId || ''}`);
+          return {
+            [r1]: amounts[r1],
+            [r2]: amounts[r2],
+            crystals: Math.round((stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) * 1.5),
+          };
+        })()
         : {
           gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
           wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,

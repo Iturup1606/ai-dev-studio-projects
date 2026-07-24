@@ -7910,6 +7910,8 @@ html, body, #root {
   justify-content: center;
   font-size: 18px;
   flex-shrink: 0;
+  object-fit: contain;
+  padding: 4px;
 }
 
 .profile-rok-menu-text {
@@ -8058,7 +8060,7 @@ html, body, #root {
   border-radius: 10px;
   padding: 8px 12px;
 }
-.castle-bonus-icon { font-size: 20px; flex-shrink: 0; }
+.castle-bonus-icon { width: 30px; height: 30px; flex-shrink: 0; object-fit: contain; background: transparent; }
 .castle-bonus-info { flex: 1; min-width: 0; }
 .castle-bonus-name { margin: 0 0 1px; font-size: 11px; font-weight: 700; color: var(--text-main); }
 .castle-bonus-lvl { font-size: 9px; color: var(--gold); font-weight: 400; }
