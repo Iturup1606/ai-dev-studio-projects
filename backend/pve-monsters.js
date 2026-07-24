@@ -553,12 +553,22 @@ function enemyCountForDifficulty(d, ctx = {}) {
  */
 const DUNGEON_EASY_FLOORS = 10;   // сколько стартовых этажей держим тривиальными
 const DUNGEON_EASY_SLOPE = 0.30;  // прирост dd на этаж в лёгкой зоне (F1–10)
-const DUNGEON_RAMP_SLOPE = 0.29;  // прирост dd на этаж после лёгкой зоны
+const DUNGEON_RAMP_SLOPE = 0.29;  // прирост dd на этаж в средней зоне (F10–80)
+// Глубокая зона (F>80): более пологий рост, чтобы «стена» для полностью прокачанного
+// игрока (50 ур., 5★, легендарки, шмот) приходилась примерно на F350, а не на ~F260.
+// Старт (F1–10) и «средняя» зона (60–80) не меняются. Калибровка — симуляция макс-отряда.
+const DUNGEON_DEEP_FLOOR = 80;
+const DUNGEON_DEEP_SLOPE = 0.191;
 
 function dungeonEffectiveDifficulty(floor) {
   const f = Math.max(1, Number(floor) || 1);
   if (f <= DUNGEON_EASY_FLOORS) return f * DUNGEON_EASY_SLOPE;
-  return DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE + (f - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
+  const ddAtDeep = DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE
+    + (DUNGEON_DEEP_FLOOR - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
+  if (f <= DUNGEON_DEEP_FLOOR) {
+    return DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE + (f - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
+  }
+  return ddAtDeep + (f - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
 }
 
 /** Уровень/демпфер статов/множитель урона врага для этажа подземелья. */

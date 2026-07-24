@@ -25,6 +25,15 @@ test('эффективная сложность: лёгкая зона F1–10, 
   assert.ok(Math.abs(dungeonEffectiveDifficulty(11) - 3.29) < 1e-9);
   // Ramp: dd(F70) = 3 + 60×0.29 = 20.4 — «средняя» зона (уровень старого F21+).
   assert.ok(Math.abs(dungeonEffectiveDifficulty(70) - 20.4) < 1e-9);
+  // Глубокая зона (F>80): более пологий рост (0.191/этаж), стык на F80 без скачка.
+  // dd(F80)=23.3; dd(F81)=23.3+0.191; «стена» макс-игрока сдвинута к ~F350.
+  const dd80 = dungeonEffectiveDifficulty(80);
+  assert.ok(Math.abs(dd80 - 23.3) < 1e-9, `dd(80)=${dd80}`);
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(81) - (23.3 + 0.191)) < 1e-9);
+  // Пологее средней зоны: прирост за этаж в глубине < прироста в ramp.
+  const deepStep = dungeonEffectiveDifficulty(200) - dungeonEffectiveDifficulty(199);
+  const rampStep = dungeonEffectiveDifficulty(50) - dungeonEffectiveDifficulty(49);
+  assert.ok(deepStep < rampStep, `deep ${deepStep} должен быть пологее ramp ${rampStep}`);
   // Монотонно неубывающая.
   let prev = -1;
   for (let f = 1; f <= 200; f += 1) {
