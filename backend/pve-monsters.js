@@ -563,7 +563,7 @@ const DUNGEON_LOWFLOOR_LEVEL_K = 0.4;
  * коридор F1–9 и Башня/Карта/волны не затронуты. Данж бесконечный (потолка
  * этажей нет) — нёрф просто позволяет каждому дойти глубже по своей силе.
  */
-const DUNGEON_MIDGAME_NERF = 0.70;
+const DUNGEON_MIDGAME_NERF = 0.60;
 
 function isLowDungeonFloor(ctx = {}) {
   const floor = Number(ctx.floor);

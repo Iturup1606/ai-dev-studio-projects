@@ -7,6 +7,7 @@
   inset: 0;
   z-index: 1000;
   display: flex;
+  flex-direction: column; /* карточка, затем футер-ссылки ПОД ней (а не сбоку) */
   align-items: center;
   justify-content: center;
   padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
