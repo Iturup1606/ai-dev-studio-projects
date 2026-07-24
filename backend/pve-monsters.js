@@ -555,6 +555,16 @@ const DUNGEON_LOWFLOOR_STAT_MULT = {
 /** Медленная кривая уровней на низких этажах: F1 → 1, F3 → 2, F6 → 3, F8 → 4. */
 const DUNGEON_LOWFLOOR_LEVEL_K = 0.4;
 
+/**
+ * Нёрф статов врага в мид-гейме подземелья (этажи ≥10, только type 'pve').
+ * Флоу «сила врага ×2 за 3 этажа» упирал игрока в стену задолго до паритета по
+ * силе. ×0.75 нелинейно облегчает бой (падает и HP=sta·40, и урон → отряд
+ * убивает быстрее), сдвигая полосу победы к ~1.3–1.5× силы игрока. Стартовый
+ * коридор F1–9 и Башня/Карта/волны не затронуты. Данж бесконечный (потолка
+ * этажей нет) — нёрф просто позволяет каждому дойти глубже по своей силе.
+ */
+const DUNGEON_MIDGAME_NERF = 0.70;
+
 function isLowDungeonFloor(ctx = {}) {
   const floor = Number(ctx.floor);
   return ctx.type === 'pve' && Number.isFinite(floor) && floor >= 1 && floor < 21;
@@ -616,7 +626,13 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   // Карта была слишком лёгкой (проходилась стартовыми героями без прокачки) —
   // множитель ×1.7 делает нежить ощутимо сильнее.
   const mapMult = ctx.type === 'map' ? 1.7 : 1;
-  const powerMult = baseGrowth * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1) * mapMult;
+  // Мид-гейм подземелья был слишком крутым: сила врага скакала ×2 за 3 этажа,
+  // и отряд упирался в стену задолго до паритета по силе (игрок ~500 еле бил
+  // «300»). Ослабляем статы врага на этажах ≥10 (стартовый коридор F1–9 не
+  // трогаем — он откалиброван под новичка), чтобы игрок уверенно бил врагов
+  // вплоть до ~1.3–1.5× своей силы + за счёт навыков (1.5.7).
+  const midDungeonNerf = (ctx.type === 'pve' && Number(ctx.floor) >= 10) ? DUNGEON_MIDGAME_NERF : 1;
+  const powerMult = baseGrowth * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1) * mapMult * midDungeonNerf;
   const bossMult = ctx.isBoss ? 1.4 : 1;
   const waveMult = ctx.waveScale || 1;
   const dmgMult = softHighFloor ? 1.4 + (difficulty - 20) * 0.009 : 1 + difficulty * 0.02;

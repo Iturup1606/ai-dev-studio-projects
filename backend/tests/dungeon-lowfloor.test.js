@@ -66,18 +66,19 @@ test('изоляция: этажи 10–20 приглушены демпферо
   const f21 = buildEnemyHeroTeam({}, { type: 'pve', floor: 21, difficulty: 21, isBoss: false, forceCount: 2 });
   assert.deepEqual(f21.map((e) => e.level), [13, 14]);
   const base21 = MONSTER_BASE_STATS[f21[0].templateId];
-  const expected21 = Math.round(base21.str * ((1 + 12 * 0.055) * (1.84 + 1 * 0.018)) * (1.4 + 1 * 0.009));
+  // Этаж ≥10 → мид-гейм-нёрф статов ×0.70 (см. DUNGEON_MIDGAME_NERF).
+  const expected21 = Math.round(base21.str * ((1 + 12 * 0.055) * (1.84 + 1 * 0.018) * 0.70) * (1.4 + 1 * 0.009));
   assert.equal(f21[0].stats.str, expected21);
 
   // Высокий этаж (F120): уровень асимптотически подходит к капу героев (~13+100·0.28=41).
   const f120 = buildEnemyHeroTeam({}, { type: 'pve', floor: 120, difficulty: 120, isBoss: false, forceCount: 1 });
   assert.equal(f120[0].level, Math.round(13 + (120 - 20) * 0.28));
 
-  // F10 теперь в диапазоне демпфера (1.5.7): уровни 5/6, powerMult × 0.60
+  // F10: демпфер 0.60 (уровни 5/6) + мид-гейм-нёрф ×0.70 (этаж ≥10).
   const f10 = buildEnemyHeroTeam({}, { type: 'pve', floor: 10, difficulty: 10, isBoss: false, forceCount: 2 });
   assert.deepEqual(f10.map((e) => e.level), [5, 6]);
   const base10 = MONSTER_BASE_STATS[f10[0].templateId];
-  const expected10 = Math.round(base10.str * ((1 + 4 * 0.055) * (1 + 10 * 0.042) * 0.6) * (1 + 10 * 0.02));
+  const expected10 = Math.round(base10.str * ((1 + 4 * 0.055) * (1 + 10 * 0.042) * 0.6 * 0.70) * (1 + 10 * 0.02));
   assert.equal(f10[0].stats.str, expected10);
 
   // Карта (undead): демпфер не применяется даже с floor в ctx
