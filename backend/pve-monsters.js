@@ -536,61 +536,45 @@ function enemyCountForDifficulty(d, ctx = {}) {
 }
 
 /**
- * Низкоэтажный демпфер подземелья (1.5.0, расширен до 20 этажей в 1.5.7). Пул
- * монстров подземелья — mid-game по базам (str 24–40 против 7–13 у стартового
- * отряда), слабых мобов в пуле нет, а редкость при выборе не учитывалась — на
- * 1 этаже стояли эпик/легенда, непроходимые для новичка (0–22% винрейта).
- * Этажи 1–9 подобраны симуляцией (1000 боёв/этаж, стартовый отряд 1 уровня) под
- * целевую кривую F1 ~87% → F5 ~50% → F9 ~33%; значения немонотонны, т.к.
- * компенсируют фиксированный микс монстров этажа (два танка на F7 vs один на F6).
- * Этажи 10–20 (1.5.7): игрок жаловался, что ранние этажи уже слишком сильные —
- * демпфер продлён и плавно возвращается к 1.0 к F20, после чего с F21 работает
- * штатный коэффициент без демпфера.
- * Только type 'pve' с floor 1–20 — башня, карта, волны, PvP не затронуты.
+ * Пологая кривая сложности подземелья (1.5.8). Только type 'pve' с floor ≥ 1 —
+ * Башня, Карта, волны, PvP используют свою прежнюю формулу и НЕ затронуты.
+ *
+ * Игрок: «данж слишком сильный — первые 10 этажей должны быть совсем лёгкими,
+ * дальше плавный подъём коэффициента, а средняя сложность — только к 60–80».
+ *
+ * Пул монстров подземелья — mid-game по базам (str 24–40 против 7–13 у стартового
+ * отряда). Вместо ступенчатого демпфера F1–20 + стены F21+ теперь одна гладкая
+ * «эффективная сложность» dd, растущая медленно:
+ *   F1–10   → dd 0.30…3.0   (тривиально; демпфер силы ~0.41→0.48)
+ *   F10–70  → dd 3.0…20.4   (плавный подъём; ~F70 «средняя» зона, демпфер ~0.97)
+ *   дальше  → dd растёт линейно (данж бесконечный, потолка этажей нет)
+ * dd задаёт уровень врага, множитель статов (демпфер) и множитель урона — всё
+ * монотонно и без ступеней. Калибровка: см. tests/dungeon-lowfloor.test.js.
  */
-const DUNGEON_LOWFLOOR_STAT_MULT = {
-  1: 0.72, 2: 0.74, 3: 0.82, 4: 0.75, 5: 0.71, 6: 0.71, 7: 0.65, 8: 0.60, 9: 0.58,
-  10: 0.60, 11: 0.63, 12: 0.66, 13: 0.70, 14: 0.74, 15: 0.78, 16: 0.82, 17: 0.86, 18: 0.90, 19: 0.95, 20: 1.00,
-};
-/** Медленная кривая уровней на низких этажах: F1 → 1, F3 → 2, F6 → 3, F8 → 4. */
-const DUNGEON_LOWFLOOR_LEVEL_K = 0.4;
+const DUNGEON_EASY_FLOORS = 10;   // сколько стартовых этажей держим тривиальными
+const DUNGEON_EASY_SLOPE = 0.30;  // прирост dd на этаж в лёгкой зоне (F1–10)
+const DUNGEON_RAMP_SLOPE = 0.29;  // прирост dd на этаж после лёгкой зоны
 
-/**
- * Нёрф статов врага в мид-гейме подземелья (этажи ≥10, только type 'pve').
- * Флоу «сила врага ×2 за 3 этажа» упирал игрока в стену задолго до паритета по
- * силе. ×0.75 нелинейно облегчает бой (падает и HP=sta·40, и урон → отряд
- * убивает быстрее), сдвигая полосу победы к ~1.3–1.5× силы игрока. Стартовый
- * коридор F1–9 и Башня/Карта/волны не затронуты. Данж бесконечный (потолка
- * этажей нет) — нёрф просто позволяет каждому дойти глубже по своей силе.
- */
-const DUNGEON_MIDGAME_NERF = 0.60;
+function dungeonEffectiveDifficulty(floor) {
+  const f = Math.max(1, Number(floor) || 1);
+  if (f <= DUNGEON_EASY_FLOORS) return f * DUNGEON_EASY_SLOPE;
+  return DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE + (f - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
+}
 
-/**
- * Доп. ослабление стартового коридора (этажи 1–9): игрок жаловался, что вход в
- * подземелье слишком сильный. ×0.75 к демпферу делает F1–9 заметно проходимее
- * стартовым отрядом (винрейт-коридор поднимается, F9 ~23%→~76%), сохраняя
- * плавную кривую сложности. Этажи ≥10 не затронуты (у них свой мид-гейм-нёрф).
- */
-const DUNGEON_LOWFLOOR_NERF = 0.75;
+/** Уровень/демпфер статов/множитель урона врага для этажа подземелья. */
+function dungeonScaling(floor) {
+  const dd = dungeonEffectiveDifficulty(floor);
+  return {
+    dd,
+    level: Math.max(1, Math.round(1 + dd * 0.68)),
+    powerMult: 0.40 + dd * 0.028,   // демпфер статов: ~0.41 (F1, легко) → ~0.97 (F70, средне)
+    dmgMult: 0.85 + dd * 0.012,     // множитель урона: ~0.85 (F1) → ~1.09 (F70)
+  };
+}
 
-function isLowDungeonFloor(ctx = {}) {
+function isDungeonFloor(ctx = {}) {
   const floor = Number(ctx.floor);
-  return ctx.type === 'pve' && Number.isFinite(floor) && floor >= 1 && floor < 21;
-}
-
-function dungeonLowFloorStatMult(floor) {
-  const f = Number(floor);
-  const base = DUNGEON_LOWFLOOR_STAT_MULT[f] ?? 1;
-  return f >= 1 && f <= 9 ? base * DUNGEON_LOWFLOOR_NERF : base;
-}
-
-function dungeonLowFloorBaseLevel(floor) {
-  const f = Number(floor);
-  // Этажи 1–9 — прежняя пологая кривая (K=0.4), калибровка винрейта не меняется.
-  if (f <= 9) return Math.max(1, Math.round(1 + (f - 1) * DUNGEON_LOWFLOOR_LEVEL_K));
-  // Этажи 10–20 — уровни растут быстрее и сходятся к штатной кривой у F20 (≈12),
-  // чтобы переход на F21 (штатная формула, ≈13) не был резкой стеной.
-  return Math.round(4.2 + (f - 9) * 0.72);
+  return ctx.type === 'pve' && Number.isFinite(floor) && floor >= 1;
 }
 
 function buildEnemyHeroTeam(user, ctx = {}) {
@@ -616,36 +600,38 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     used.add(id);
   }
 
-  // Низкие этажи подземелья: уровни и статы приглушены, чтобы стартовый
-  // отряд проходил вход в режим (см. DUNGEON_LOWFLOOR_STAT_MULT).
-  const lowDungeon = isLowDungeonFloor(ctx);
-  // Высокоэтажный демпфер роста (1.5.7): у Башни/Подземелья кривая была слишком
-  // крутой — даже полностью прокачанный отряд упирался в стену на ~80 этаже
-  // (уровень врага улетал за 70 при капе героев 50). С 21 этажа рост уровня/силы/
-  // урона замедляется, кривая сходится к капу ~50 у ~F150, чтобы максовый игрок
-  // доходил до ~150 в Подземелье и ~130–140 в Башне (там ×1.4 боссы каждые 10).
-  // Стык на F20→F21 бесшовный. Этажи 1–20, Карта и волны не затронуты.
-  const softHighFloor = (ctx.type === 'pve' || ctx.type === 'tower') && !lowDungeon && difficulty > 20;
+  // Подземелье (type 'pve' с floor): пологая кривая dungeonScaling — F1–10
+  // тривиальны, плавный подъём, «средне» к F60–80 (см. коммент выше).
+  const dungeon = isDungeonFloor(ctx);
+  // Высокоэтажный демпфер роста Башни (1.5.7): кривая была слишком крутой — даже
+  // максовый отряд упирался в стену на ~80 этаже. С 21 этажа рост уровня/силы/
+  // урона замедляется. Подземелье теперь идёт своей кривой; Карта и волны — нет.
+  const softHighFloor = ctx.type === 'tower' && difficulty > 20;
   let level;
-  if (lowDungeon) level = dungeonLowFloorBaseLevel(ctx.floor);
-  else if (softHighFloor) level = Math.round(13 + (difficulty - 20) * 0.28);
-  else level = Math.max(1, Math.floor(2 + difficulty * 0.55));
-  const baseGrowth = softHighFloor
-    ? 1.84 + (difficulty - 20) * 0.018
-    : 1 + difficulty * 0.042;
+  let baseGrowth;
+  let dmgMult;
+  let dungeonPower = 1;
+  if (dungeon) {
+    const s = dungeonScaling(ctx.floor);
+    level = s.level;
+    baseGrowth = 1;            // весь рост силы подземелья заложен в демпфер s.powerMult
+    dungeonPower = s.powerMult;
+    dmgMult = s.dmgMult;
+  } else if (softHighFloor) {
+    level = Math.round(13 + (difficulty - 20) * 0.28);
+    baseGrowth = 1.84 + (difficulty - 20) * 0.018;
+    dmgMult = 1.4 + (difficulty - 20) * 0.009;
+  } else {
+    level = Math.max(1, Math.floor(2 + difficulty * 0.55));
+    baseGrowth = 1 + difficulty * 0.042;
+    dmgMult = 1 + difficulty * 0.02;
+  }
   // Карта была слишком лёгкой (проходилась стартовыми героями без прокачки) —
   // множитель ×1.7 делает нежить ощутимо сильнее.
   const mapMult = ctx.type === 'map' ? 1.7 : 1;
-  // Мид-гейм подземелья был слишком крутым: сила врага скакала ×2 за 3 этажа,
-  // и отряд упирался в стену задолго до паритета по силе (игрок ~500 еле бил
-  // «300»). Ослабляем статы врага на этажах ≥10 (стартовый коридор F1–9 не
-  // трогаем — он откалиброван под новичка), чтобы игрок уверенно бил врагов
-  // вплоть до ~1.3–1.5× своей силы + за счёт навыков (1.5.7).
-  const midDungeonNerf = (ctx.type === 'pve' && Number(ctx.floor) >= 10) ? DUNGEON_MIDGAME_NERF : 1;
-  const powerMult = baseGrowth * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1) * mapMult * midDungeonNerf;
+  const powerMult = baseGrowth * mapMult * dungeonPower;
   const bossMult = ctx.isBoss ? 1.4 : 1;
   const waveMult = ctx.waveScale || 1;
-  const dmgMult = softHighFloor ? 1.4 + (difficulty - 20) * 0.009 : 1 + difficulty * 0.02;
 
   return monsterIds.map((monsterId, i) => {
     const lvl = level + i;
@@ -710,9 +696,8 @@ module.exports = {
   bossStanceImage,
   pveDifficulty,
   enemyCountForDifficulty,
-  DUNGEON_LOWFLOOR_STAT_MULT,
-  isLowDungeonFloor,
-  dungeonLowFloorStatMult,
-  dungeonLowFloorBaseLevel,
+  isDungeonFloor,
+  dungeonEffectiveDifficulty,
+  dungeonScaling,
   buildEnemyHeroTeam,
 };

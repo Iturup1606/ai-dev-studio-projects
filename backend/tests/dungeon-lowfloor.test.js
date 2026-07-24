@@ -1,98 +1,106 @@
-// Низкоэтажный демпфер подземелья (1.5.0): на этажах 1–9 уровни и статы
-// монстров приглушены (DUNGEON_LOWFLOOR_STAT_MULT), чтобы стартовый отряд
-// проходил вход в режим. Тесты: значения демпфера, кривая уровней, изоляция
-// других режимов (башня/карта/волны/боссы без изменений) и винрейт-коридор
-// стартового отряда против РЕАЛЬНОГО buildEnemyHeroTeam + simulateBattle.
+// Пологая кривая сложности подземелья (1.5.8): вместо ступенчатого демпфера
+// F1–20 + стены F21+ — одна гладкая «эффективная сложность» dd, растущая
+// медленно (dungeonEffectiveDifficulty / dungeonScaling). Игрок: «первые 10
+// этажей совсем лёгкие, дальше плавный подъём, средняя сложность к F60–80».
+// Тесты: формулы кривой, изоляция других режимов (башня/карта/волны без
+// изменений) и винрейт-коридор стартового отряда против РЕАЛЬНОГО
+// buildEnemyHeroTeam + simulateBattle.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   buildEnemyHeroTeam,
-  isLowDungeonFloor,
-  dungeonLowFloorStatMult,
-  dungeonLowFloorBaseLevel,
-  DUNGEON_LOWFLOOR_STAT_MULT,
+  isDungeonFloor,
+  dungeonEffectiveDifficulty,
+  dungeonScaling,
   MONSTER_BASE_STATS,
 } = require('../pve-monsters');
 const { simulateBattle } = require('../combat-engine');
 const HEROES_CFG = require('../../shared/heroes-config.json');
 
-test('демпфер: точные значения по этажам 1–20, identity вне диапазона', () => {
-  assert.deepEqual(DUNGEON_LOWFLOOR_STAT_MULT, {
-    1: 0.72, 2: 0.74, 3: 0.82, 4: 0.75, 5: 0.71, 6: 0.71, 7: 0.65, 8: 0.6, 9: 0.58,
-    10: 0.6, 11: 0.63, 12: 0.66, 13: 0.7, 14: 0.74, 15: 0.78, 16: 0.82, 17: 0.86, 18: 0.9, 19: 0.95, 20: 1,
-  });
-  assert.equal(dungeonLowFloorStatMult(21), 1);
-  assert.equal(dungeonLowFloorStatMult(30), 1);
-  assert.equal(dungeonLowFloorStatMult(undefined), 1);
+test('эффективная сложность: лёгкая зона F1–10, плавный подъём дальше, непрерывность на стыке', () => {
+  // Лёгкая зона: dd = floor × 0.30.
+  assert.equal(dungeonEffectiveDifficulty(1), 0.3);
+  assert.equal(dungeonEffectiveDifficulty(10), 3);
+  // Стык F10→F11 без скачка (10×0.30 = 3.0, затем +0.29/этаж).
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(11) - 3.29) < 1e-9);
+  // Ramp: dd(F70) = 3 + 60×0.29 = 20.4 — «средняя» зона (уровень старого F21+).
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(70) - 20.4) < 1e-9);
+  // Монотонно неубывающая.
+  let prev = -1;
+  for (let f = 1; f <= 200; f += 1) {
+    const dd = dungeonEffectiveDifficulty(f);
+    assert.ok(dd >= prev, `dd должна расти: F${f}`);
+    prev = dd;
+  }
+  // Вне подземелья (без floor) — база лёгкой зоны.
+  assert.equal(dungeonEffectiveDifficulty(undefined), 0.3);
 });
 
-test('кривая уровней низких этажей: F1→1, F3→2, F6→3, F8→4, F10→5, F20→12', () => {
-  assert.equal(dungeonLowFloorBaseLevel(1), 1);
-  assert.equal(dungeonLowFloorBaseLevel(3), 2);
-  assert.equal(dungeonLowFloorBaseLevel(5), 3);
-  assert.equal(dungeonLowFloorBaseLevel(6), 3);
-  assert.equal(dungeonLowFloorBaseLevel(8), 4);
-  assert.equal(dungeonLowFloorBaseLevel(10), 5);
-  assert.equal(dungeonLowFloorBaseLevel(20), 12);
+test('dungeonScaling: уровень, демпфер статов и множитель урона по формулам', () => {
+  const s1 = dungeonScaling(1);
+  assert.equal(s1.level, 1);
+  assert.ok(Math.abs(s1.powerMult - (0.40 + 0.3 * 0.028)) < 1e-9);
+  assert.ok(Math.abs(s1.dmgMult - (0.85 + 0.3 * 0.012)) < 1e-9);
+
+  const s70 = dungeonScaling(70);
+  assert.equal(s70.level, 15);                 // round(1 + 20.4×0.68)
+  assert.ok(Math.abs(s70.powerMult - 0.9712) < 1e-4);  // средняя зона ~0.97
+  assert.ok(Math.abs(s70.dmgMult - 1.0948) < 1e-4);
+
+  // Демпфер и урон монотонно растут с этажом.
+  let pp = -1, pd = -1;
+  for (let f = 1; f <= 200; f += 1) {
+    const s = dungeonScaling(f);
+    assert.ok(s.powerMult >= pp && s.dmgMult >= pd, `монотонность F${f}`);
+    pp = s.powerMult; pd = s.dmgMult;
+  }
 });
 
-test('isLowDungeonFloor: только type=pve с этажом 1–20', () => {
-  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 1 }), true);
-  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 20 }), true);
-  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 21 }), false);
-  assert.equal(isLowDungeonFloor({ type: 'map', floor: 3 }), false);
-  assert.equal(isLowDungeonFloor({ type: 'tower', floor: 3 }), false);
-  assert.equal(isLowDungeonFloor({ waveNum: 2 }), false, 'волны без type — не подземелье');
-  assert.equal(isLowDungeonFloor({ type: 'pve' }), false, 'без floor — не низкий этаж');
+test('isDungeonFloor: только type=pve с floor≥1', () => {
+  assert.equal(isDungeonFloor({ type: 'pve', floor: 1 }), true);
+  assert.equal(isDungeonFloor({ type: 'pve', floor: 200 }), true);
+  assert.equal(isDungeonFloor({ type: 'map', floor: 3 }), false);
+  assert.equal(isDungeonFloor({ type: 'tower', floor: 3 }), false);
+  assert.equal(isDungeonFloor({ waveNum: 2 }), false, 'волны без type — не подземелье');
+  assert.equal(isDungeonFloor({ type: 'pve' }), false, 'без floor — не подземелье');
 });
 
-test('F1: уровни 1/2/3 и статы приглушены демпфером 0.72 × нёрф 0.75', () => {
+test('F1: уровни 1/2/3, статы приглушены пологой кривой (легко)', () => {
   const team = buildEnemyHeroTeam({}, { type: 'pve', floor: 1, difficulty: 1 });
   assert.equal(team.length, 3);
   assert.deepEqual(team.map((e) => e.level), [1, 2, 3]);
-  // Первый монстр — infernal_rift_demon (детерминированный сид), str из базы 34:
-  // lvl 1 → statMult 1.0, powerMult 1.042 × 0.72 × 0.75 (LOWFLOOR_NERF), dmgMult 1.02
-  const expected = Math.round(34 * (1.042 * 0.72 * 0.75) * 1.02);
+  // Первый монстр — infernal_rift_demon (детерминированный сид), str из базы 34.
+  // dd=0.3 → level 1, powerMult=0.4084, dmgMult=0.8536; statMult(lvl1)=powerMult.
+  const s = dungeonScaling(1);
+  const expected = Math.round(34 * (1 * s.powerMult) * s.dmgMult);
   assert.equal(team[0].templateId, 'infernal_rift_demon');
   assert.equal(team[0].stats.str, expected);
-  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str,
-    'статы ниже «сырой» базы mid-game монстра');
+  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5,
+    'вход в подземелье заметно слабее «сырой» базы mid-game монстра');
 });
 
-test('изоляция: этажи 10–20 приглушены демпфером; с F21 — смягчённый рост', () => {
-  // F21+ (1.5.7) — смягчённая высокоэтажная кривая: level = 13 + (d-20)·0.28,
-  // baseGrowth = 1.84 + (d-20)·0.018, dmgMult = 1.4 + (d-20)·0.009. Стык с F20
-  // бесшовный (уровни 13/14 сохраняются).
-  const f21 = buildEnemyHeroTeam({}, { type: 'pve', floor: 21, difficulty: 21, isBoss: false, forceCount: 2 });
-  assert.deepEqual(f21.map((e) => e.level), [13, 14]);
-  const base21 = MONSTER_BASE_STATS[f21[0].templateId];
-  // Этаж ≥10 → мид-гейм-нёрф статов ×0.60 (см. DUNGEON_MIDGAME_NERF).
-  const expected21 = Math.round(base21.str * ((1 + 12 * 0.055) * (1.84 + 1 * 0.018) * 0.60) * (1.4 + 1 * 0.009));
-  assert.equal(f21[0].stats.str, expected21);
+test('изоляция: башня/карта/волны используют прежнюю формулу, не кривую подземелья', () => {
+  // Башня F30 (>20): softHighFloor → level = round(13 + 10×0.28) = 16.
+  const tower = buildEnemyHeroTeam({}, { type: 'tower', floor: 30, difficulty: 30, forceCount: 1 });
+  assert.equal(tower[0].level, 16);
+  const baseT = MONSTER_BASE_STATS[tower[0].templateId];
+  const expT = Math.round(baseT.str * ((1 + 15 * 0.055) * (1.84 + 10 * 0.018)) * (1.4 + 10 * 0.009));
+  assert.equal(tower[0].stats.str, expT);
 
-  // Высокий этаж (F120): уровень асимптотически подходит к капу героев (~13+100·0.28=41).
-  const f120 = buildEnemyHeroTeam({}, { type: 'pve', floor: 120, difficulty: 120, isBoss: false, forceCount: 1 });
-  assert.equal(f120[0].level, Math.round(13 + (120 - 20) * 0.28));
+  // Башня F10 (≤20): базовая формула level = floor(2 + 10×0.55) = 7.
+  const towerLow = buildEnemyHeroTeam({}, { type: 'tower', floor: 10, difficulty: 10, forceCount: 1 });
+  assert.equal(towerLow[0].level, 7);
 
-  // F10: демпфер 0.60 (уровни 5/6) + мид-гейм-нёрф ×0.60 (этаж ≥10).
-  const f10 = buildEnemyHeroTeam({}, { type: 'pve', floor: 10, difficulty: 10, isBoss: false, forceCount: 2 });
-  assert.deepEqual(f10.map((e) => e.level), [5, 6]);
-  const base10 = MONSTER_BASE_STATS[f10[0].templateId];
-  const expected10 = Math.round(base10.str * ((1 + 4 * 0.055) * (1 + 10 * 0.042) * 0.6 * 0.60) * (1 + 10 * 0.02));
-  assert.equal(f10[0].stats.str, expected10);
-
-  // Карта (undead): демпфер не применяется даже с floor в ctx
+  // Карта (undead): своя формула + ×1.7, демпфер подземелья не применяется.
   const map = buildEnemyHeroTeam({}, { type: 'map', worldIdx: 0, stageIdx: 0, enemyArt: 'undead', difficulty: 1 });
   assert.deepEqual(map.map((e) => e.level), [2, 3, 4]);
 
-  // Волны (без type): прежняя формула
+  // Волны (без type): прежняя формула.
   const waves = buildEnemyHeroTeam({}, { waveNum: 1, difficulty: 5 });
   assert.deepEqual(waves.map((e) => e.level), [4, 5, 6]);
 });
 
 // ── Винрейт-коридор: стартовый отряд свежего гостя vs реальные враги этажей ──
-// Стартовый отряд: level 1, казарма 1 (×1.03 str/int, ×1.05 hp),
-// парная синергия tank+archer (×1.04 str/int) — как heroToBattler для новичка.
 function buildStarterTeam() {
   const ids = ['bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte'];
   return ids.map((id) => {
@@ -130,32 +138,26 @@ function centerFeatured(team) {
   return out;
 }
 
-// Коридоры под целевую кривую после DUNGEON_LOWFLOOR_NERF 0.75 (вход стал заметно
-// легче: ~99.7/97/97/92/92/83/83/79/82). Сиды фиксированы → прогон детерминирован;
-// коридоры шире статистического шума, чтобы ловить регрессии баланса, а не флаки.
-const WINRATE_BANDS = {
-  1: [90, 100], 2: [88, 100], 3: [88, 100], 4: [82, 99], 5: [82, 99],
-  6: [72, 91], 7: [72, 91], 8: [68, 89], 9: [72, 91],
-};
-
-test('винрейт-коридор: стартовый отряд плавно упирается в этажи 1–9', () => {
+test('винрейт-коридор: стартовый отряд легко проходит вход, сложность растёт по восходящей', () => {
   const starters = buildStarterTeam();
-  const RUNS = 300;
-  const winrates = {};
-  for (let floor = 1; floor <= 9; floor++) {
+  const RUNS = 200;
+  const wr = (floor) => {
     const enemies = centerFeatured(buildEnemyHeroTeam({}, { type: 'pve', floor, difficulty: floor }));
     let wins = 0;
     for (let r = 0; r < RUNS; r++) {
-      const res = simulateBattle(starters, enemies, null, { seed: `lowfloor-f${floor}-r${r}` });
+      const res = simulateBattle(starters, enemies, null, { seed: `dungeon-f${floor}-r${r}` });
       if (res.winner === 'A') wins += 1;
     }
-    winrates[floor] = (wins / RUNS) * 100;
-    const [lo, hi] = WINRATE_BANDS[floor];
-    assert.ok(winrates[floor] >= lo && winrates[floor] <= hi,
-      `F${floor}: винрейт ${winrates[floor].toFixed(1)}% вне коридора ${lo}–${hi}%`);
+    return (wins / RUNS) * 100;
+  };
+
+  // Первые 10 этажей — тривиальны (совсем лёгкие): винрейт очень высокий.
+  for (let floor = 1; floor <= 10; floor += 1) {
+    assert.ok(wr(floor) >= 90, `F${floor}: вход должен быть лёгким (винрейт ≥90%)`);
   }
-  // Кривая после нёрфа плоская и высокая, но всё ещё трендует вниз: вход не
-  // сложнее глубоких этажей.
-  assert.ok(winrates[1] >= winrates[9], `F1 (${winrates[1]}) не должен быть сложнее F9 (${winrates[9]})`);
-  assert.ok(winrates[3] >= winrates[9] - 3, `F3 (${winrates[3]}) не сложнее F9 (${winrates[9]})`);
+  // Сложность растёт по восходящей: глубокие этажи заметно тяжелее входа.
+  const wF10 = wr(10);
+  const wF40 = wr(40);
+  assert.ok(wF40 < wF10, `F40 (${wF40.toFixed(0)}%) должен быть тяжелее F10 (${wF10.toFixed(0)}%)`);
+  assert.ok(wF40 <= 75, `F40 (${wF40.toFixed(0)}%) для стартового отряда уже не «лёгкий»`);
 });
