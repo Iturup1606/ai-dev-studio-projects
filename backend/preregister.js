@@ -36,6 +36,21 @@ function getPreregEnv() {
   };
 }
 
+// Безопасная сводка готовности почтовой доставки — только булевы флаги и домен
+// отправителя, без ключей и адресов. Нужна, чтобы в /api/health сразу видеть,
+// почему инвайты не уходят (нет ключа Resend / нет FROM / домен не тот).
+function getPreregReadiness() {
+  const { apiKey, fromEmail, adminEmail } = getPreregEnv();
+  const fromDomain = fromEmail.includes('@') ? fromEmail.split('@')[1] : null;
+  return {
+    resendConfigured: !!apiKey,
+    fromEmailConfigured: !!fromEmail,
+    adminEmailConfigured: !!adminEmail,
+    fromDomain,                                   // домен отправителя — должен быть верифицирован в Resend
+    ready: !!(apiKey && fromEmail),               // минимум для отправки инвайта игроку
+  };
+}
+
 function maskEmailForLog(email) {
   if (!email || !email.includes('@')) return null;
   const [local, domain] = email.split('@');
@@ -512,6 +527,7 @@ module.exports = {
   logPreregEmailResult,
   maskEmailForLog,
   getPreregEnv,
+  getPreregReadiness,
   findExisting,
   saveEntry,
   checkIpRateLimit,

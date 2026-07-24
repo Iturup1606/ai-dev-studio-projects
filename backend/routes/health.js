@@ -3,6 +3,7 @@ const { isSolanaRuntimeLoaded, getTreasuryStatusSafe } = require('../solana-load
 const { getSolanaProductionReadiness } = require('../solana-config');
 const { CRITICAL_API_ROUTES } = require('../api-routes-manifest');
 const { getAuthMode } = require('../env-guard');
+const { getPreregReadiness } = require('../preregister');
 // Версия API — из package.json (единый источник), с возможностью переопределения через env.
 const API_VERSION = process.env.APP_VERSION || require('../package.json').version;
 
@@ -48,6 +49,13 @@ async function buildHealthPayload(deps) {
     productionReady: authMode !== 'none',
   };
 
+  let preregEmail = { ready: false };
+  try {
+    preregEmail = getPreregReadiness();
+  } catch (e) {
+    preregEmail = { ready: false, error: e.message };
+  }
+
   return {
     ok: !storageBlocked,
     service: 'age-of-blood-api',
@@ -61,6 +69,7 @@ async function buildHealthPayload(deps) {
     },
     auth,
     solana,
+    preregEmail,
     // Точные счётчики игроков/гильдий (популяция) — разведданные, не отдаём публично.
     timestamp: Date.now(),
   };

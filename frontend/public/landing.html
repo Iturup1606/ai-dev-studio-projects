@@ -338,13 +338,23 @@
               resendBtn.hidden = false;
             }
           } else if (res.ok && data.ok) {
-            showMessage(
-              data.message || 'Заявка принята. Мы свяжемся с вами, если вы будете выбраны для участия в бета-тесте.',
-              'success'
-            );
-            form.reset();
-            resendBtn.hidden = true;
-            lastPayload = null;
+            // Если игрок оставил email, но письмо с кодом не ушло (сбой доставки) —
+            // не выдаём ложный «успех»: честно сообщаем и оставляем кнопку повтора.
+            if (email && data.userEmailSent === false) {
+              showMessage(
+                'Заявка сохранена, но письмо с кодом не удалось отправить. Нажмите «Отправить письмо повторно», а если код так и не придёт — напишите нам.',
+                'error'
+              );
+              resendBtn.hidden = false;
+            } else {
+              showMessage(
+                data.message || 'Заявка принята. Мы свяжемся с вами, если вы будете выбраны для участия в бета-тесте.',
+                'success'
+              );
+              form.reset();
+              resendBtn.hidden = true;
+              lastPayload = null;
+            }
           } else {
             showMessage(data.error || 'Не удалось отправить заявку. Попробуйте ещё раз.', 'error');
           }
