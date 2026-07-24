@@ -225,7 +225,7 @@
           "damagePct": 0,
           "healPct": 54,
           "durationTurns": 1,
-          "cooldown": 0,
+          "cooldown": 2,
           "behavior": {
             "teamHeal": false,
             "buffAtk": false
@@ -685,7 +685,7 @@
           "damagePct": 0,
           "healPct": 58,
           "durationTurns": 1,
-          "cooldown": 0,
+          "cooldown": 2,
           "behavior": {
             "buffAtk": true
           }
