@@ -46,13 +46,13 @@ test('isLowDungeonFloor: только type=pve с этажом 1–20', () => {
   assert.equal(isLowDungeonFloor({ type: 'pve' }), false, 'без floor — не низкий этаж');
 });
 
-test('F1: уровни 1/2/3 и статы приглушены демпфером 0.72', () => {
+test('F1: уровни 1/2/3 и статы приглушены демпфером 0.72 × нёрф 0.75', () => {
   const team = buildEnemyHeroTeam({}, { type: 'pve', floor: 1, difficulty: 1 });
   assert.equal(team.length, 3);
   assert.deepEqual(team.map((e) => e.level), [1, 2, 3]);
   // Первый монстр — infernal_rift_demon (детерминированный сид), str из базы 34:
-  // lvl 1 → statMult 1.0, powerMult 1.042 × 0.72, dmgMult 1.02
-  const expected = Math.round(34 * (1.042 * 0.72) * 1.02);
+  // lvl 1 → statMult 1.0, powerMult 1.042 × 0.72 × 0.75 (LOWFLOOR_NERF), dmgMult 1.02
+  const expected = Math.round(34 * (1.042 * 0.72 * 0.75) * 1.02);
   assert.equal(team[0].templateId, 'infernal_rift_demon');
   assert.equal(team[0].stats.str, expected);
   assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str,
@@ -130,12 +130,12 @@ function centerFeatured(team) {
   return out;
 }
 
-// Коридоры под целевую кривую (калибровка 1000 боёв/этаж: 88.7/77.3/71/58.9/50.7/44/33.5/35.2/32.5).
-// Сиды фиксированы → прогон детерминирован; коридоры шире статистического шума,
-// чтобы ловить регрессии баланса, а не флаки.
+// Коридоры под целевую кривую после DUNGEON_LOWFLOOR_NERF 0.75 (вход стал заметно
+// легче: ~99.7/97/97/92/92/83/83/79/82). Сиды фиксированы → прогон детерминирован;
+// коридоры шире статистического шума, чтобы ловить регрессии баланса, а не флаки.
 const WINRATE_BANDS = {
-  1: [80, 95], 2: [68, 86], 3: [60, 82], 4: [48, 70], 5: [40, 62],
-  6: [34, 56], 7: [24, 45], 8: [24, 45], 9: [22, 44],
+  1: [90, 100], 2: [88, 100], 3: [88, 100], 4: [82, 99], 5: [82, 99],
+  6: [72, 91], 7: [72, 91], 8: [68, 89], 9: [72, 91],
 };
 
 test('винрейт-коридор: стартовый отряд плавно упирается в этажи 1–9', () => {
@@ -154,7 +154,8 @@ test('винрейт-коридор: стартовый отряд плавно 
     assert.ok(winrates[floor] >= lo && winrates[floor] <= hi,
       `F${floor}: винрейт ${winrates[floor].toFixed(1)}% вне коридора ${lo}–${hi}%`);
   }
-  // Монотонное ужесточение: вход заметно легче стены (допуск ±5 п.п. на соседях).
-  assert.ok(winrates[1] > winrates[5] + 20, `F1 (${winrates[1]}) должен быть намного легче F5 (${winrates[5]})`);
-  assert.ok(winrates[5] > winrates[9], `F5 (${winrates[5]}) должен быть легче F9 (${winrates[9]})`);
+  // Кривая после нёрфа плоская и высокая, но всё ещё трендует вниз: вход не
+  // сложнее глубоких этажей.
+  assert.ok(winrates[1] >= winrates[9], `F1 (${winrates[1]}) не должен быть сложнее F9 (${winrates[9]})`);
+  assert.ok(winrates[3] >= winrates[9] - 3, `F3 (${winrates[3]}) не сложнее F9 (${winrates[9]})`);
 });

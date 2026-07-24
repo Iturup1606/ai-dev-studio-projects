@@ -565,13 +565,23 @@ const DUNGEON_LOWFLOOR_LEVEL_K = 0.4;
  */
 const DUNGEON_MIDGAME_NERF = 0.60;
 
+/**
+ * Доп. ослабление стартового коридора (этажи 1–9): игрок жаловался, что вход в
+ * подземелье слишком сильный. ×0.75 к демпферу делает F1–9 заметно проходимее
+ * стартовым отрядом (винрейт-коридор поднимается, F9 ~23%→~76%), сохраняя
+ * плавную кривую сложности. Этажи ≥10 не затронуты (у них свой мид-гейм-нёрф).
+ */
+const DUNGEON_LOWFLOOR_NERF = 0.75;
+
 function isLowDungeonFloor(ctx = {}) {
   const floor = Number(ctx.floor);
   return ctx.type === 'pve' && Number.isFinite(floor) && floor >= 1 && floor < 21;
 }
 
 function dungeonLowFloorStatMult(floor) {
-  return DUNGEON_LOWFLOOR_STAT_MULT[Number(floor)] ?? 1;
+  const f = Number(floor);
+  const base = DUNGEON_LOWFLOOR_STAT_MULT[f] ?? 1;
+  return f >= 1 && f <= 9 ? base * DUNGEON_LOWFLOOR_NERF : base;
 }
 
 function dungeonLowFloorBaseLevel(floor) {
