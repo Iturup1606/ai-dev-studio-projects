@@ -120,6 +120,15 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
 
+  async function startBetaTest() {
+    if (!window.confirm('Начать 30-дневный БЕТА-ТЕСТ сейчас?\n\nСезон стартует заново (День 1/30), у ВСЕХ игроков сбросятся рейтинг и ресурсы. Герои, здания, прокачка, кристаллы и покупки сохранятся.\n\nДействие необратимо.')) return;
+    setBusy(true); setError('');
+    try {
+      const r = await adminRequest('/api/admin/beta/start', { confirm: 'START BETA TEST' });
+      window.alert(`Бета запущена. Старт: ${new Date(r.betaStartAt).toLocaleString('ru-RU')}. Сброшено профилей: ${r.reset}.`);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }
+
   async function loadAnalytics() {
     setBusy(true); setError('');
     try {
@@ -344,6 +353,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         {maint?.active && maint.since && (
           <p className="admin-maint__since">Включён {new Date(maint.since).toLocaleString('ru-RU')}</p>
         )}
+        <div className="admin-maint__actions" style={{ marginTop: 12, borderTop: '1px solid rgba(246,205,95,0.25)', paddingTop: 12 }}>
+          <button type="button" className="is-danger" disabled={busy} onClick={startBetaTest}>
+            🧪 Начать бета-тест (30 дней, сброс рейтинга и ресурсов)
+          </button>
+        </div>
       </section>
 
       {report && (

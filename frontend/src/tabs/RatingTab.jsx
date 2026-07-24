@@ -170,11 +170,28 @@ function RewardsPanel({ t, data, mode, onClose }) {
   );
 }
 
+// Форматирует оставшееся время сезона: «Xд Yч» / «Yч Zм» / «Zм».
+function fmtSeasonLeft(ms, t) {
+  const totalMin = Math.max(0, Math.ceil(ms / 60000));
+  const d = Math.floor(totalMin / (60 * 24));
+  const h = Math.floor((totalMin % (60 * 24)) / 60);
+  const m = totalMin % 60;
+  if (d > 0) return t('rating.seasonTimerDH', { d, h });
+  if (h > 0) return t('rating.seasonTimerHM', { h, m });
+  return t('rating.seasonTimerM', { m });
+}
+
 export default function RatingTab({
-  userId, guildId, lordAvatarTemplateId, avatarRevision = 0,
+  userId, guildId, lordAvatarTemplateId, avatarRevision = 0, seasonEndAt = null,
 }) {
   const { t } = useI18n();
   const [mode, setMode] = useState('power');
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!seasonEndAt) return undefined;
+    const id = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, [seasonEndAt]);
   const [cache, setCache] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -235,6 +252,12 @@ export default function RatingTab({
   return (
     <div className="tab-content">
       <TabTitleRow titleImg={TAB_ICONS.rating} title={t('rating.title')} helpId="tabs.rating" />
+
+      {seasonEndAt && (
+        <div className="rt-season-timer">
+          ⏳ {t('rating.seasonEndsIn')} <b>{fmtSeasonLeft(seasonEndAt - nowTick, t)}</b>
+        </div>
+      )}
 
       <div className="rt-mode-tabs" role="tablist" aria-label={t('rating.typeAria')}>
         {MODES.map((m) => (

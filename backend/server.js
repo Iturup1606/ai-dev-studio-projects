@@ -897,6 +897,18 @@ async function loadDataFromDisk() {
   } catch (e) {
     console.error('⚠️  Не удалось загрузить сохранение:', e.message);
   }
+  // Подхватываем сохранённый старт беты (кнопка «Start Beta Test»), чтобы сезон
+  // считался от него после рестарта сервера.
+  try {
+    const blob = await storage.loadMaintenanceBlob().catch(() => null);
+    if (blob && blob.betaStartAt) {
+      const { setGameSeasonEpoch } = require('./game-season');
+      setGameSeasonEpoch(blob.betaStartAt);
+      console.log(`🧪  Бета-старт из блоба: ${new Date(blob.betaStartAt).toISOString()}`);
+    }
+  } catch (e) {
+    console.error('⚠️  beta start load:', e.message);
+  }
 }
 
 let loadPromise = null;

@@ -3,6 +3,19 @@
    Mobile-first (~380px), dark blood theme, red/gold accents
    ============================================================ */
 
+/* --- Таймер сезона --- */
+.rt-season-timer {
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-gold);
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+.rt-season-timer b { color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+
 /* --- Mode switcher (segmented control) --- */
 .rt-mode-tabs {
   display: flex;

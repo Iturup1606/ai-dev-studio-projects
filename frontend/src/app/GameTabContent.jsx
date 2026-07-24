@@ -381,6 +381,7 @@ export default function GameTabContent(props) {
       <Suspense fallback={<TabLoadingFallback />}>
         <LazyRatingTab
           userId={userId}
+          seasonEndAt={user.gameSeason?.endAt}
           lordNick={lordNick}
           lord={lord}
           wins={winsDisplay}

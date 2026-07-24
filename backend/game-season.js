@@ -128,9 +128,22 @@ function restoreSeasonArchive(user, archiveId, now = Date.now()) {
   return true;
 }
 
+// Рантайм-override эпохи (кнопка «Start Beta Test» в админке). Персистится в
+// maintenance-блоб и подгружается на старте сервера. null → берётся дефолт/env.
+let epochOverride = null;
+function setGameSeasonEpoch(ts) {
+  const n = Number(ts);
+  epochOverride = Number.isFinite(n) && n > 0 ? n : null;
+  return epochOverride;
+}
+function getGameSeasonEpoch() {
+  return epochOverride != null ? epochOverride : GAME_SEASON_EPOCH;
+}
+
 function currentGameSeason(now = Date.now()) {
-  const index = Math.max(0, Math.floor((now - GAME_SEASON_EPOCH) / GAME_SEASON_LENGTH_MS));
-  const startAt = GAME_SEASON_EPOCH + index * GAME_SEASON_LENGTH_MS;
+  const epoch = getGameSeasonEpoch();
+  const index = Math.max(0, Math.floor((now - epoch) / GAME_SEASON_LENGTH_MS));
+  const startAt = epoch + index * GAME_SEASON_LENGTH_MS;
   const endAt = startAt + GAME_SEASON_LENGTH_MS;
   return {
     seasonId: `gs${index}`,
@@ -336,7 +349,36 @@ function ensureUserGameSeason(user, now = Date.now()) {
   return { reset: false, ...season };
 }
 
+// Бета-сброс игрока: сохраняем ВСЁ (герои, здания, прокачка, кристаллы,
+// покупки), сбрасываем только рейтинг и мягкие ресурсы (как в сезонной
+// политике). Кристаллы/премиум не трогаем.
+const BETA_DEFAULT_RATING = 1000;
+const BETA_START_RESOURCES = { gold: 1200 * 10, wood: 600 * 10, stone: 450 * 10, iron: 0 };
+function resetUserForBeta(user, now = Date.now()) {
+  if (!user) return;
+  // Рейтинг и сезонный зачёт арены → в базу.
+  user.arenaRating = BETA_DEFAULT_RATING;
+  user.seasonPoints = 0;
+  user.seasonPvpWins = 0;
+  user.seasonPvpLosses = 0;
+  // Мягкие ресурсы → стартовые (крист./карты призыва остаются).
+  user.resources = user.resources || {};
+  user.resources.gold = BETA_START_RESOURCES.gold;
+  user.resources.wood = BETA_START_RESOURCES.wood;
+  user.resources.stone = BETA_START_RESOURCES.stone;
+  user.resources.iron = BETA_START_RESOURCES.iron;
+  // Привязываем к текущему сезону, чтобы ensureUserGameSeason не устроил ещё
+  // один ролловер поверх.
+  const season = currentGameSeason(now);
+  user.gameSeasonId = season.seasonId;
+  user.gameSeasonStartedAt = season.startAt;
+  user.seasonId = season.seasonId;
+}
+
 module.exports = {
+  setGameSeasonEpoch,
+  getGameSeasonEpoch,
+  resetUserForBeta,
   GAME_SEASON_LENGTH_DAYS,
   GAME_SEASON_LENGTH_MS,
   GAME_SEASON_EPOCH,

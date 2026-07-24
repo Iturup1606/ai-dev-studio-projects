@@ -13,17 +13,18 @@ const EXPERTISE_FLAT_PER_POINT = 2;
 // 1.5: цены подняты ×5–6 — прокачка экспертизы это долгий вклад, а не пара
 // часов. Поздние очки заметно дороже (крутой квадратичный рост).
 const EXPERTISE_STAT_META = {
-  str: { secondary: 'iron', secondaryBase: 90, secondaryGrowth: 40 },
-  int: { secondary: 'crystals', secondaryBase: 4, secondaryGrowth: 3 },
-  sta: { secondary: 'wood', secondaryBase: 100, secondaryGrowth: 48 },
-  agi: { secondary: 'stone', secondaryBase: 85, secondaryGrowth: 40 },
-  acc: { secondary: 'iron', secondaryBase: 75, secondaryGrowth: 34 },
+  str: { secondary: 'iron', secondaryBase: 300, secondaryGrowth: 130 },
+  int: { secondary: 'crystals', secondaryBase: 6, secondaryGrowth: 4 },
+  sta: { secondary: 'wood', secondaryBase: 330, secondaryGrowth: 150 },
+  agi: { secondary: 'stone', secondaryBase: 280, secondaryGrowth: 130 },
+  acc: { secondary: 'iron', secondaryBase: 250, secondaryGrowth: 110 },
 };
 
 function expertiseGoldCost(currentPoints) {
   const n = Math.max(0, currentPoints);
-  // ×ECON_SCALE — в масштабе экономики (мягкая валюта), иначе цена ничтожна.
-  return Math.round((400 + n * 320 + n * n * 55) * ECON_SCALE);
+  // ×ECON_SCALE — в масштабе экономики. 1.5.5: цены ×~3.5 — экспертиза это
+  // долгий грайнд на недели, а не пара дней (полная прокачка героя ≈ 6М золота).
+  return Math.round((1400 + n * 1000 + n * n * 180) * ECON_SCALE);
 }
 
 function expertiseCostFor(stat, currentPoints) {

@@ -775,6 +775,10 @@ export default {
   },
   rating: {
     title: 'Рейтинг',
+    seasonEndsIn: 'До конца сезона',
+    seasonTimerDH: '{d}д {h}ч',
+    seasonTimerHM: '{h}ч {m}м',
+    seasonTimerM: '{m}м',
     typeAria: 'Тип рейтинга',
     loading: 'Загрузка рейтинга…',
     empty: 'Пока нет записей — сыграй и попади в таблицу!',

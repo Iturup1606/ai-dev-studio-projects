@@ -771,6 +771,10 @@ export default {
   },
   rating: {
     title: '排行榜',
+    seasonEndsIn: '赛季剩余',
+    seasonTimerDH: '{d}天 {h}小时',
+    seasonTimerHM: '{h}小时 {m}分',
+    seasonTimerM: '{m}分',
     typeAria: '排行榜类型',
     loading: '正在加载排行榜…',
     empty: '暂无记录——快去游戏登上榜单吧！',

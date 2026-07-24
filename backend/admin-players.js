@@ -3,7 +3,7 @@
 const { addBloodRubies } = require('./account-talents');
 const { displayLordName } = require('./lord-name');
 const { isTestAccount } = require('./guest-auth');
-const { resetUserForGameSeason } = require('./game-season');
+const { resetUserForGameSeason, setGameSeasonEpoch, resetUserForBeta } = require('./game-season');
 const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
@@ -214,6 +214,43 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
     }
     await saveDataToDisk(...ids);
     return res.json({ ok: true, reset: ids.length });
+  });
+
+  // ── СТАРТ БЕТА-ТЕСТА ──────────────────────────────────────────────────────
+  // Кнопка в админке: начинает 30-дневную бету «сейчас» (сезон gs с этой даты,
+  // Season Pass → День 1/30) и сбрасывает ВСЕМ игрокам рейтинг + мягкие ресурсы,
+  // сохраняя всё остальное (герои, здания, прокачка, кристаллы, покупки).
+  // Старт персистится в maintenance-блоб (betaStartAt) и подхватывается на бусте.
+  app.post('/api/admin/beta/start', adminAuth, async (req, res) => {
+    if ((req.body && req.body.confirm) !== 'START BETA TEST') {
+      return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "START BETA TEST" }' });
+    }
+    const now = Date.now();
+    setGameSeasonEpoch(now);
+    // Персист старта беты в maintenance-блоб.
+    try {
+      if (storage && storage.loadMaintenanceBlob && storage.saveMaintenanceBlob) {
+        const blob = (await storage.loadMaintenanceBlob().catch(() => null)) || {};
+        blob.betaStartAt = now;
+        await storage.saveMaintenanceBlob(blob);
+      }
+    } catch (e) {
+      console.error('⚠️  beta/start persist:', e.message);
+    }
+    // Сброс всех профилей (рейтинг + мягкие ресурсы).
+    let map = null;
+    if (storage && storage.useKv && storage.loadAllUsers) {
+      try { map = await storage.loadAllUsers(); } catch { map = null; }
+    }
+    const allUsers = map ? Object.values(map) : Object.values(users);
+    const ids = [];
+    for (const u of allUsers) {
+      if (!u || !u.id) continue;
+      users[u.id] = u;
+      try { resetUserForBeta(users[u.id], now); ids.push(u.id); } catch { /* skip broken profile */ }
+    }
+    await saveDataToDisk(...ids);
+    return res.json({ ok: true, betaStartAt: now, reset: ids.length });
   });
 
   // Grant / adjust resources through the audited resource ledger.

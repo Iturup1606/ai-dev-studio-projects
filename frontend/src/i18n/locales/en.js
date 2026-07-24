@@ -771,6 +771,10 @@ export default {
   },
   rating: {
     title: 'Rating',
+    seasonEndsIn: 'Season ends in',
+    seasonTimerDH: '{d}d {h}h',
+    seasonTimerHM: '{h}h {m}m',
+    seasonTimerM: '{m}m',
     typeAria: 'Rating type',
     loading: 'Loading rating…',
     empty: 'No entries yet — play and get on the board!',
