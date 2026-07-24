@@ -453,7 +453,8 @@ function registerBattleRoutes(app, deps) {
         })()
         : {
           gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-          wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
+          // 1.5.8: дерево подтянуто примерно к уровню золота (было ~25+floor·2.5).
+          wood: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
           iron: ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
           crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
         };

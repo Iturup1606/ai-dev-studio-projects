@@ -785,7 +785,7 @@ export default {
     mode: {
       prosperity: '建设',
       power: '战力',
-      floors: '楼层',
+      floors: '地牢',
       pvp: '竞技场',
       guilds: '公会',
       wins: '胜利者',
@@ -794,7 +794,7 @@ export default {
     hint: {
       prosperity: '城市建设点数——30 天赛季的主要排名依据。',
       power: '小队全部英雄属性之和。',
-      floors: '试炼之塔楼层——看谁爬得最高。',
+      floors: '地牢深度、爬塔与世界地图关卡。',
       pvp: '竞技场评分——本赛季最强的 PvP 战士。',
       guilds: '联盟实力：成员总战力。',
       wins: '战斗胜场最多的领主。',
@@ -1285,7 +1285,7 @@ export default {
   leaderboards: {
     mode: {
       power: '战力',
-      floors: '层数',
+      floors: '地牢',
       pvp: 'PvP',
       guilds: '公会',
     },

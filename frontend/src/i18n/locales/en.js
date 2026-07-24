@@ -785,7 +785,7 @@ export default {
     mode: {
       prosperity: 'City',
       power: 'Power',
-      floors: 'Floors',
+      floors: 'Dungeon',
       pvp: 'Arena',
       guilds: 'Guilds',
       wins: 'Champions',
@@ -794,7 +794,7 @@ export default {
     hint: {
       prosperity: 'City development points — the main score of the 30-day season.',
       power: 'Sum of all hero stats in the squad.',
-      floors: 'Trials Tower floor — who climbed the highest.',
+      floors: 'Dungeon depth, tower and world-map stages.',
       pvp: 'Arena rating — the best PvP fighters of the season.',
       guilds: 'Alliance strength: total power of its members.',
       wins: 'Lords with the most battle victories.',
@@ -1357,7 +1357,7 @@ export default {
   leaderboards: {
     mode: {
       power: 'Power',
-      floors: 'Floors',
+      floors: 'Dungeon',
       pvp: 'PvP',
       guilds: 'Guilds',
     },
