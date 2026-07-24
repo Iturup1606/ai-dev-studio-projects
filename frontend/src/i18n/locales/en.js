@@ -1604,6 +1604,7 @@ export default {
     powerTip: 'A rough estimate from stats. It does not predict the outcome — victory depends on skills, synergy and the flow of battle.',
     yourPower: 'Your power (estimate)', enemyPower: 'Enemy power (estimate)', skipAnim: 'Skip battle animation', round: 'Round {n}',
     win: '🏆 Victory!', draw: '⚖️ Draw', lose: '💀 Defeat', backArena: 'Back to arena', next: '➡️ Next', nextFloor: '➡️ Next — floor {n}',
+    skip: 'Skip',
   },
   ui: {
     room: { upgrades: 'Upgrades', display: 'Display', institute: 'Institute', altar: 'Altar', forge: 'Forge', shop: 'Shop', market: 'Market' },

@@ -1527,6 +1527,41 @@ export default function BattleScene({
   if (!battleResult) return null;
 
   const playbackDone = animIndex >= (battleResult.log?.length || 0);
+
+  // «Пропустить»: мгновенно доигрываем бой до финала — гасим таймеры и транзиентные
+  // эффекты, проставляем финальные HP из лога и прыгаем к экрану результата.
+  function skipToEnd() {
+    const log = battleResult.log || [];
+    clearScheduled();
+    const finalA = {};
+    const finalB = {};
+    battleResult.teamAResult.forEach((h) => { finalA[h.combatantId || h.name] = h.maxHp; });
+    battleResult.teamBResult.forEach((h) => { finalB[h.combatantId || h.name] = h.maxHp; });
+    let lastRound = 1;
+    for (const entry of log) {
+      if (entry.round) lastRound = entry.round;
+      if (!Number.isFinite(entry.targetHpLeft)) continue;
+      const attackerSide = entry.attackerSide
+        || (battleResult.teamAResult.some((h) => h.name === entry.attacker) ? 'A' : 'B');
+      const targetSide = entry.targetSide || (attackerSide === 'A' ? 'B' : 'A');
+      const targetId = entry.targetId || entry.target;
+      if (targetSide === 'B') finalB[targetId] = entry.targetHpLeft;
+      else finalA[targetId] = entry.targetHpLeft;
+    }
+    setHpA(finalA);
+    setHpB(finalB);
+    setCurrentRound(lastRound);
+    // Отложенная очистка эффектов отменена вместе с таймерами — гасим вручную.
+    setDamageNumbers([]); setActive(null); setHit(null); setHealing(null); setShake(false);
+    setSkillFlash(null); setProjectile(null); setLineFx(null); setRainFx(null);
+    setTelegraphFx(null); setBurst2dFx(null); setCameraZoom(false); setHitStop(false);
+    setComboFx(null); setUltimateSceneClass(null); setUltimateGlow(false); setBossCameraSide(null);
+    setAttackPhase({ side: null, id: null, phase: null }); setApproachMotion({ side: null, id: null });
+    setCcKeys({}); setGroundFxMap({}); setImpactFxMap({}); setSlashMap({}); setUnitStatuses({});
+    setIsPaused(false);
+    setAnimIndex(log.length);
+  }
+
   function damagesFor(side, name) {
     const key = `${side}-${name}`;
     return damageNumbers.filter((d) => d.unitKey === key);
@@ -1628,6 +1663,15 @@ export default function BattleScene({
               {s}
             </button>
           ))}
+          {!playbackDone && (
+            <button
+              type="button"
+              className="battle-scene__skip-btn"
+              onClick={skipToEnd}
+            >
+              {t('battleScene.skip')}
+            </button>
+          )}
         </div>
 
         {skillFlash && (

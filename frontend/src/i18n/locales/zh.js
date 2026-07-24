@@ -1532,6 +1532,7 @@ export default {
     powerTip: '基于属性的粗略估算。并不预测战斗结果——胜负取决于技能、协同和战斗过程。',
     yourPower: '你的战力（估算）', enemyPower: '敌方战力（估算）', skipAnim: '跳过战斗动画', round: '第 {n} 回合',
     win: '🏆 胜利！', draw: '⚖️ 平局', lose: '💀 失败', backArena: '返回竞技场', next: '➡️ 下一个', nextFloor: '➡️ 下一个 — 楼层 {n}',
+    skip: '跳过',
   },
   ui: {
     room: { upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },
