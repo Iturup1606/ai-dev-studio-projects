@@ -6,7 +6,15 @@ const { defaultStatLevels } = require('./hero-stats');
 
 const GAME_SEASON_LENGTH_DAYS = 30;
 const GAME_SEASON_LENGTH_MS = GAME_SEASON_LENGTH_DAYS * 24 * 60 * 60 * 1000;
-const GAME_SEASON_EPOCH = Date.parse('2026-01-01T00:00:00Z');
+// Старт отсчёта сезонов. Настраивается через env GAME_SEASON_EPOCH (ISO-дата),
+// чтобы выравнивать запуск беты без правок кода. Дефолт — старт бета-теста
+// (сезон gs0 идёт с этой даты +30 дней; Season Pass покажет «День 1/30»).
+const GAME_SEASON_EPOCH = (() => {
+  const raw = (process.env.GAME_SEASON_EPOCH || '').trim();
+  const parsed = raw ? Date.parse(raw) : NaN;
+  if (Number.isFinite(parsed)) return parsed;
+  return Date.parse('2026-07-24T00:00:00Z');
+})();
 const BUILDING_IDS = [
   'kazarma', 'kuznitsa', 'akademiya', 'sokrovischnitsa', 'laboratoriya', 'arena',
   'gold_mine', 'sawmill', 'quarry', 'iron_mine',

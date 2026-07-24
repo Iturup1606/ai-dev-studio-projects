@@ -14,6 +14,11 @@ const {
   seasonPassInfo,
 } = require('../season-pass');
 const { assertNotClaimed, recordClaim } = require('../anti-cheat/idempotency');
+const { currentGameSeason } = require('../game-season');
+
+// Пинним «сейчас» на день 21 текущего сезона — тест не зависит от эпохи/живого
+// дня (иначе при старте сезона на дне 1 забирать было бы нечего).
+const NOW = currentGameSeason(Date.now()).startAt + 20 * 86400000;
 
 const src = fs.readFileSync(require.resolve('../server.js'), 'utf8');
 
@@ -51,7 +56,7 @@ function makeUser() {
   const user = {
     id: 'u_pass',
     resources: { gold: 0 },
-    seasonPass: { seasonId: seasonPassInfo().seasonPassId, tier: 'free', claimed: { free: [], gold: [], diamond: [] } },
+    seasonPass: { seasonId: seasonPassInfo(NOW).seasonPassId, tier: 'free', claimed: { free: [], gold: [], diamond: [] } },
   };
   return user;
 }
@@ -59,10 +64,10 @@ function makeUser() {
 // Точная копия цикла из роута: per-day дедуп + упрощённый grant (только
 // золото — для проверки двойной выдачи этого достаточно).
 function claimAll(user, requestId, stalePending = null) {
-  ensureSeasonPassUser(user);
-  const pending = stalePending || pendingSeasonPassClaims(user);
+  ensureSeasonPassUser(user, NOW);
+  const pending = stalePending || pendingSeasonPassClaims(user, NOW);
   if (!pending.length) return { status: 400, granted: [] };
-  const info = seasonPassInfo();
+  const info = seasonPassInfo(NOW);
   const grantedList = [];
   for (const p of pending) {
     const claimId = `seasonpass_${info.seasonPassId}_${p.track}_${p.day}`;
@@ -94,7 +99,7 @@ describe('claim-all — идемпотентность', () => {
   it('параллельный claim-all со «стейлым» списком pending пропускает уже выданные дни', () => {
     const user = makeUser();
     // Два параллельных запроса вычислили один и тот же pending ДО выдачи.
-    const stalePending = pendingSeasonPassClaims(user);
+    const stalePending = pendingSeasonPassClaims(user, NOW);
     const first = claimAll(user, 'req-1');
     assert.equal(first.status, 200);
     const goldAfterFirst = user.resources.gold;
@@ -109,12 +114,12 @@ describe('claim-all — идемпотентность', () => {
 
   it('одиночный claim дня + claim-all со стейлым списком: день не выдаётся повторно', () => {
     const user = makeUser();
-    const stalePending = pendingSeasonPassClaims(user);
+    const stalePending = pendingSeasonPassClaims(user, NOW);
     const dayOne = stalePending.find((p) => p.reward.gold);
     assert.ok(dayOne, 'в пропуске есть день с золотом');
 
     // Одиночный claim (форма из /api/season-pass/claim): тот же claimId.
-    const info = seasonPassInfo();
+    const info = seasonPassInfo(NOW);
     const claimId = `seasonpass_${info.seasonPassId}_${dayOne.track}_${dayOne.day}`;
     assert.equal(assertNotClaimed(user, 'season_pass', claimId).ok, true);
     user.resources.gold += dayOne.reward.gold;
