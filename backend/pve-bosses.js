@@ -115,23 +115,41 @@ function bossDifficultyMult(floor) {
   return BOSS_DIFF.f30;
 }
 
-function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
+function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts = {}) {
   const def = superMonsterTemplateForFloor(floor, now);
   const weekly = def.weeklyModifier || weeklyBossModifier(now);
   const bossTier = Math.floor(floor / 10);
-  // A gentle growth curve leaves room for hero upgrades between milestones.
-  const scale = Math.pow(1.02, Math.max(0, floor - 10));
   const heroCurve = 1 + teamAvgLevel * 0.014;
-  const diffMult = bossDifficultyMult(floor) * (weekly.bossHpMult || 1);
-  const lvl = Math.max(1, Math.floor(4 + floor * 0.52));
-  const floorCurve = floor <= 10
-    ? 1 + floor * 0.022
-    : 1 + 10 * 0.022 + (floor - 10) * 0.014;
-  const statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
-  const dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
   // Матриарх — контроль-босс с anti-heal/замедлением; занижаем её сырой урон,
   // чтобы механики давили без вайп-стены (множитель переехал со старого Ледяного Лича).
   const offenseMult = def.templateId === 'boss_bloodroot_matriarch' ? 0.5 : 1;
+
+  let lvl;
+  let statMult;
+  let dmgMult;
+  let hpBudget;
+  if (opts.scale) {
+    // 1.5.8: подземелье передаёт пологую кривую (dungeonScaling) — босс идёт тем же
+    // «эффективным» ростом, что и обычные этажи, только усиленный. Это убирает
+    // экспоненциальный шип (F10 непроходим для новичка, F350-босс = 118М HP) и
+    // выравнивает стену босс-этажей с калибровкой обычных этажей. Башня/симы/тесты
+    // зовут без opts.scale — их формула ниже не меняется.
+    lvl = opts.scale.level;
+    statMult = opts.scale.statMult;
+    dmgMult = opts.scale.dmgMult * (weekly.bossDamageMult || 1);
+    hpBudget = opts.scale.hpMult;
+  } else {
+    // A gentle growth curve leaves room for hero upgrades between milestones.
+    const scale = Math.pow(1.02, Math.max(0, floor - 10));
+    const diffMult = bossDifficultyMult(floor) * (weekly.bossHpMult || 1);
+    lvl = Math.max(1, Math.floor(4 + floor * 0.52));
+    const floorCurve = floor <= 10
+      ? 1 + floor * 0.022
+      : 1 + 10 * 0.022 + (floor - 10) * 0.014;
+    statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
+    dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
+    hpBudget = scale * diffMult;
+  }
   const stats = {
     str: Math.round(def.base.str * statMult * dmgMult * offenseMult),
     int: Math.round(def.base.int * statMult * dmgMult * offenseMult),
@@ -139,7 +157,7 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now()) {
     agi: Math.round(def.base.agi * statMult),
     acc: Math.round(def.base.acc * statMult),
   };
-  const maxHp = Math.round((stats.sta * 48 + 620 + 260 * bossTier) * scale * diffMult);
+  const maxHp = Math.round((stats.sta * 48 + 620 + 260 * bossTier) * hpBudget);
   const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
   const skillDamagePctBySlot = { 1: 150, 2: 85, 3: 180, 4: 255 };
   const skillCdBySlot = { 1: 3, 2: 4, 3: 5, 4: 0 };

@@ -69,7 +69,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam } = require('./pve-monsters');
+const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -636,6 +636,25 @@ function centerFeaturedEnemy(team) {
   return ordered;
 }
 
+// 1.5.8: боссы подземелья идут по той же пологой кривой (dungeonScaling), что и
+// обычные этажи — усиленный «шаг», а не экспоненциальный шип. Это чинит непроходимый
+// F10-босс для новичка и убирает 118М-HP боссов на глубине. Калибровка (симуляция):
+// F10 лёгкий (L5 ~100%), стена макс-игрока ~F320-340. Башня/симы/тесты зовут
+// buildSuperMonsterTeam без scale — их прежняя формула не меняется.
+const DUNGEON_BOSS_POWER = 1.9;   // во сколько раз босс сильнее обычного моба этажа
+const DUNGEON_BOSS_HP = 2.7;      // множитель HP-бюджета босса
+const DUNGEON_BOSS_LEVEL_BONUS = 4;
+function dungeonBossScale(floor) {
+  const s = dungeonScaling(floor);
+  const level = s.level + DUNGEON_BOSS_LEVEL_BONUS;
+  return {
+    level,
+    statMult: (1 + (level - 1) * 0.055) * s.powerMult * DUNGEON_BOSS_POWER,
+    dmgMult: s.dmgMult,
+    hpMult: DUNGEON_BOSS_HP,
+  };
+}
+
 function buildPveEnemies(user, ctx, teamAvgLevel) {
   const enemyArt = resolvePveEnemyArt(ctx);
   const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
@@ -649,7 +668,7 @@ function buildPveEnemies(user, ctx, teamAvgLevel) {
       minions = buildTowerHeroTeam(user, { ...ctx, difficulty, isBoss: false, forceCount: 2 });
     } else {
       boss = (enemyArt === 'monsters' && ctx.type === 'pve' && ctx.floor != null)
-        ? buildSuperMonsterTeam(ctx.floor, teamAvgLevel)
+        ? buildSuperMonsterTeam(ctx.floor, teamAvgLevel, Date.now(), { scale: dungeonBossScale(ctx.floor) })
         : buildEnemyHeroTeam(user, {
           ...ctx, difficulty, enemyArt, forceCount: 1,
           forceMonsterId: enemyArt === 'undead' ? MAP_UNDEAD_BOSS : undefined,
