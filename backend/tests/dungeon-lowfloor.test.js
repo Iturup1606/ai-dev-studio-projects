@@ -59,13 +59,19 @@ test('F1: уровни 1/2/3 и статы приглушены демпферо
     'статы ниже «сырой» базы mid-game монстра');
 });
 
-test('изоляция: этаж ≥21 — штатная формула; этажи 10–20 приглушены демпфером', () => {
-  // F21+ — штатная формула: уровни 13/14 и powerMult без демпфера
+test('изоляция: этажи 10–20 приглушены демпфером; с F21 — смягчённый рост', () => {
+  // F21+ (1.5.7) — смягчённая высокоэтажная кривая: level = 13 + (d-20)·0.28,
+  // baseGrowth = 1.84 + (d-20)·0.018, dmgMult = 1.4 + (d-20)·0.009. Стык с F20
+  // бесшовный (уровни 13/14 сохраняются).
   const f21 = buildEnemyHeroTeam({}, { type: 'pve', floor: 21, difficulty: 21, isBoss: false, forceCount: 2 });
   assert.deepEqual(f21.map((e) => e.level), [13, 14]);
   const base21 = MONSTER_BASE_STATS[f21[0].templateId];
-  const expected21 = Math.round(base21.str * ((1 + 12 * 0.055) * (1 + 21 * 0.042)) * (1 + 21 * 0.02));
+  const expected21 = Math.round(base21.str * ((1 + 12 * 0.055) * (1.84 + 1 * 0.018)) * (1.4 + 1 * 0.009));
   assert.equal(f21[0].stats.str, expected21);
+
+  // Высокий этаж (F120): уровень асимптотически подходит к капу героев (~13+100·0.28=41).
+  const f120 = buildEnemyHeroTeam({}, { type: 'pve', floor: 120, difficulty: 120, isBoss: false, forceCount: 1 });
+  assert.equal(f120[0].level, Math.round(13 + (120 - 20) * 0.28));
 
   // F10 теперь в диапазоне демпфера (1.5.7): уровни 5/6, powerMult × 0.60
   const f10 = buildEnemyHeroTeam({}, { type: 'pve', floor: 10, difficulty: 10, isBoss: false, forceCount: 2 });

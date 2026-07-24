@@ -599,20 +599,31 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   // Низкие этажи подземелья: уровни и статы приглушены, чтобы стартовый
   // отряд проходил вход в режим (см. DUNGEON_LOWFLOOR_STAT_MULT).
   const lowDungeon = isLowDungeonFloor(ctx);
-  const level = lowDungeon
-    ? dungeonLowFloorBaseLevel(ctx.floor)
-    : Math.max(1, Math.floor(2 + difficulty * 0.55));
+  // Высокоэтажный демпфер роста (1.5.7): у Башни/Подземелья кривая была слишком
+  // крутой — даже полностью прокачанный отряд упирался в стену на ~80 этаже
+  // (уровень врага улетал за 70 при капе героев 50). С 21 этажа рост уровня/силы/
+  // урона замедляется, кривая сходится к капу ~50 у ~F150, чтобы максовый игрок
+  // доходил до ~150 в Подземелье и ~130–140 в Башне (там ×1.4 боссы каждые 10).
+  // Стык на F20→F21 бесшовный. Этажи 1–20, Карта и волны не затронуты.
+  const softHighFloor = (ctx.type === 'pve' || ctx.type === 'tower') && !lowDungeon && difficulty > 20;
+  let level;
+  if (lowDungeon) level = dungeonLowFloorBaseLevel(ctx.floor);
+  else if (softHighFloor) level = Math.round(13 + (difficulty - 20) * 0.28);
+  else level = Math.max(1, Math.floor(2 + difficulty * 0.55));
+  const baseGrowth = softHighFloor
+    ? 1.84 + (difficulty - 20) * 0.018
+    : 1 + difficulty * 0.042;
   // Карта была слишком лёгкой (проходилась стартовыми героями без прокачки) —
   // множитель ×1.7 делает нежить ощутимо сильнее.
   const mapMult = ctx.type === 'map' ? 1.7 : 1;
-  const powerMult = (1 + difficulty * 0.042) * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1) * mapMult;
+  const powerMult = baseGrowth * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1) * mapMult;
   const bossMult = ctx.isBoss ? 1.4 : 1;
   const waveMult = ctx.waveScale || 1;
+  const dmgMult = softHighFloor ? 1.4 + (difficulty - 20) * 0.009 : 1 + difficulty * 0.02;
 
   return monsterIds.map((monsterId, i) => {
     const lvl = level + i;
     const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
-    const dmgMult = 1 + difficulty * 0.02;
     const base = MONSTER_BASE_STATS[monsterId];
     const stats = {
       str: Math.round(base.str * statMult * dmgMult),
