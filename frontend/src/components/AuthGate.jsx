@@ -553,6 +553,15 @@ export default function AuthGate({ onAuthed, reason }) {
           </>
         )}
       </div>
+      <footer className="auth-gate__legal">
+        <a href="/about" target="_blank" rel="noopener">About</a>
+        <span aria-hidden="true">·</span>
+        <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+        <span aria-hidden="true">·</span>
+        <a href="/terms" target="_blank" rel="noopener">Terms</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://t.me/ageofblood_game" target="_blank" rel="noopener">Telegram</a>
+      </footer>
     </div>
   );
 }

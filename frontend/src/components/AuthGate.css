@@ -226,3 +226,22 @@
   .auth-gate__lead { margin-bottom: 12px; }
   .auth-gate__form { gap: 11px; }
 }
+
+/* Юридический футер экрана входа (сигналы легитимности + сообщество). */
+.auth-gate__legal {
+  margin: 18px auto 6px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  color: rgba(168, 148, 122, 0.75);
+}
+.auth-gate__legal a {
+  color: rgba(212, 162, 74, 0.85);
+  text-decoration: none;
+  letter-spacing: 0.3px;
+}
+.auth-gate__legal a:hover { color: #f0c878; text-decoration: underline; }
+.auth-gate__legal span { opacity: 0.5; }

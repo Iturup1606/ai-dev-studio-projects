@@ -20,6 +20,9 @@
   "rewrites": [
     { "source": "/health", "destination": "/api/health" },
     { "source": "/landing", "destination": "/landing.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
     { "source": "/api/(.*)", "destination": "/api/[...path]" },
     { "source": "/((?!api/|.*\\.).*)", "destination": "/index.html" }
   ]
