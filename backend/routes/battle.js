@@ -405,7 +405,8 @@ function registerBattleRoutes(app, deps) {
     let bossTier = null;
     if (result.winner === 'A') {
       reward = isMap
-        ? { gold: (80 + worldIdx * 80 + stageIdx * 40) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, wood: (20 + stageIdx * 5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2 }
+        // 1.5.7: сложность карты поднята → награда ×1.5.
+        ? { gold: Math.round((80 + worldIdx * 80 + stageIdx * 40) * 1.5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, wood: Math.round((20 + stageIdx * 5) * 1.5) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: Math.round((stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) * 1.5) }
         : {
           gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
           wood: (25 + Math.floor(resolvedFloor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,

@@ -87,7 +87,7 @@ const MONSTER_DEFS = {
     ],
   },
   wraith: {
-    name: 'Дух',
+    name: 'Wraith',
     skills: [
       { slot: 1, icon: '👻', name: 'Призрачный Каскад', unlockLevel: 1 },
       { slot: 2, icon: '🌫️', name: 'Туман Ужаса', unlockLevel: 1 },
@@ -252,7 +252,7 @@ const MONSTER_DEFS = {
     { slot: 4, icon: '💥', name: 'Cavern Collapse', unlockLevel: 30 },
   ] },
   'undead-pirate-captain': {
-    name: 'Капитан Проклятых',
+    name: 'Cursed Captain',
     skills: [
       { slot: 1, icon: '🗡️', name: 'Клинок Мертвеца', unlockLevel: 1 },
       { slot: 2, icon: '☠️', name: 'Проклятие Глубин', unlockLevel: 1 },
@@ -261,7 +261,7 @@ const MONSTER_DEFS = {
     ],
   },
   'skeleton-archer': {
-    name: 'Скелет-Лучник',
+    name: 'Skeleton Archer',
     skills: [
       { slot: 1, icon: '🏹', name: 'Костяная Стрела', unlockLevel: 1 },
       { slot: 2, icon: '☠️', name: 'Отравленный Наконечник', unlockLevel: 1 },
@@ -270,7 +270,7 @@ const MONSTER_DEFS = {
     ],
   },
   'skeleton-shield-warrior': {
-    name: 'Скелет-Страж',
+    name: 'Skeleton Guard',
     skills: [
       { slot: 1, icon: '🛡️', name: 'Удар Щитом', unlockLevel: 1 },
       { slot: 2, icon: '⚔️', name: 'Костяной Клинок', unlockLevel: 1 },
@@ -279,7 +279,7 @@ const MONSTER_DEFS = {
     ],
   },
   'undead-foot-soldier': {
-    name: 'Мёртвый Пехотинец',
+    name: 'Undead Footman',
     skills: [
       { slot: 1, icon: '⚔️', name: 'Ржавый Клинок', unlockLevel: 1 },
       { slot: 2, icon: '🩸', name: 'Гнилая Хватка', unlockLevel: 1 },
@@ -288,7 +288,7 @@ const MONSTER_DEFS = {
     ],
   },
   'skeleton-vanguard': {
-    name: 'Скелет-Авангард',
+    name: 'Skeleton Vanguard',
     skills: [
       { slot: 1, icon: '⚔️', name: 'Костяной Выпад', unlockLevel: 1 },
       { slot: 2, icon: '🛡️', name: 'Щит Мертвецов', unlockLevel: 1 },
@@ -297,7 +297,7 @@ const MONSTER_DEFS = {
     ],
   },
   'graveyard-archer': {
-    name: 'Кладбищенный Лучник',
+    name: 'Graveyard Archer',
     skills: [
       { slot: 1, icon: '🏹', name: 'Стрела Могилы', unlockLevel: 1 },
       { slot: 2, icon: '☠️', name: 'Ядовитый Наконечник', unlockLevel: 1 },
@@ -306,7 +306,7 @@ const MONSTER_DEFS = {
     ],
   },
   'crypt-reaper': {
-    name: 'Жнец Склепа',
+    name: 'Crypt Reaper',
     skills: [
       { slot: 1, icon: '🌾', name: 'Коса Смерти', unlockLevel: 1 },
       { slot: 2, icon: '💀', name: 'Жатва Костей', unlockLevel: 1 },
@@ -315,7 +315,7 @@ const MONSTER_DEFS = {
     ],
   },
   'bone-berserker': {
-    name: 'Костяной Берсерк',
+    name: 'Bone Berserker',
     skills: [
       { slot: 1, icon: '🗡️', name: 'Двойной Разрез', unlockLevel: 1 },
       { slot: 2, icon: '💢', name: 'Ярость Костей', unlockLevel: 1 },
@@ -324,7 +324,7 @@ const MONSTER_DEFS = {
     ],
   },
   'ossuary-spearman': {
-    name: 'Копейщик Оссуария',
+    name: 'Ossuary Spearman',
     skills: [
       { slot: 1, icon: '🔱', name: 'Костяное Копьё', unlockLevel: 1 },
       { slot: 2, icon: '🏴', name: 'Знамя Мёртвых', unlockLevel: 1 },
@@ -333,7 +333,7 @@ const MONSTER_DEFS = {
     ],
   },
   'fallen-templar': {
-    name: 'Павший Храмовник',
+    name: 'Fallen Templar',
     skills: [
       { slot: 1, icon: '⚔️', name: 'Клинок Ордена', unlockLevel: 1 },
       { slot: 2, icon: '🔥', name: 'Пепел Креста', unlockLevel: 1 },
@@ -342,7 +342,7 @@ const MONSTER_DEFS = {
     ],
   },
   'bone-hexer': {
-    name: 'Костяной Колдун',
+    name: 'Bone Hexer',
     skills: [
       { slot: 1, icon: '🔮', name: 'Проклятие Склепа', unlockLevel: 1 },
       { slot: 2, icon: '💚', name: 'Некро-Искра', unlockLevel: 1 },
@@ -351,7 +351,7 @@ const MONSTER_DEFS = {
     ],
   },
   'crypt-duelist': {
-    name: 'Дуэлянт Склепа',
+    name: 'Crypt Duelist',
     skills: [
       { slot: 1, icon: '🗡️', name: 'Изогнутый Удар', unlockLevel: 1 },
       { slot: 2, icon: '💨', name: 'Шаг Тени', unlockLevel: 1 },
@@ -360,7 +360,7 @@ const MONSTER_DEFS = {
     ],
   },
   'tomb-guardian': {
-    name: 'Страж Гробницы',
+    name: 'Tomb Guardian',
     skills: [
       { slot: 1, icon: '🛡️', name: 'Удар Щитом', unlockLevel: 1 },
       { slot: 2, icon: '🔨', name: 'Костяная Булава', unlockLevel: 1 },
@@ -593,7 +593,10 @@ function buildEnemyHeroTeam(user, ctx = {}) {
   const level = lowDungeon
     ? dungeonLowFloorBaseLevel(ctx.floor)
     : Math.max(1, Math.floor(2 + difficulty * 0.55));
-  const powerMult = (1 + difficulty * 0.042) * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1);
+  // Карта была слишком лёгкой (проходилась стартовыми героями без прокачки) —
+  // множитель ×1.7 делает нежить ощутимо сильнее.
+  const mapMult = ctx.type === 'map' ? 1.7 : 1;
+  const powerMult = (1 + difficulty * 0.042) * (lowDungeon ? dungeonLowFloorStatMult(ctx.floor) : 1) * mapMult;
   const bossMult = ctx.isBoss ? 1.4 : 1;
   const waveMult = ctx.waveScale || 1;
 

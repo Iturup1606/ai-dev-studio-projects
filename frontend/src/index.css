@@ -11960,6 +11960,10 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   height: 18px;
   object-fit: contain;
 }
+/* Убираем тёмный бокс-подложку под иконкой рейтинга застройки (чёрный квадрат). */
+.hub-chip--prosperity .hub-chip__icon {
+  background: transparent;
+}
 
 /* Плюсик докупки боёв (1.4.9): +10 за 200 алмазов. */
 .battle-energy-badge__plus {
