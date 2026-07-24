@@ -91,6 +91,10 @@ const AUTH_LIMITS = {
   // /api/init — вход в игру без обязательной сессии (гость), поэтому лимит по IP.
   // 60/мин — запас ×2 над e2e-трафиком (каждый e2e-тест делает init пару раз).
   '/api/init': { windowMs: 60_000, max: 60 },
+  // RPC-прокси Solana: web3.js ходит БЕЗ нашей сессии → лимит по IP (не по юзеру,
+  // иначе DEFAULT_LIMITS отклонял бы каждый анонимный запрос). 150/мин с запасом
+  // покрывает blockhash+ATA+send+confirm одной покупки, но защищает квоту Helius.
+  '/api/real-shop/rpc': { windowMs: 60_000, max: 150 },
   // Брутфорс ADMIN_API_KEY: 5 попыток в минуту по IP. Лимит применяется
   // route-level в anti-cheat/index.js (роут регистрируется ДО глобального
   // authRateLimitMiddleware — глобальный его никогда не видит).

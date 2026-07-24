@@ -2,6 +2,7 @@
  * Real-money shop API — Mainnet USDC/SOL, separate from BLOOD devnet.
  */
 const { publicRealShopConfig, getRealShopConfig } = require('./shop-config');
+const { createRpcProxyHandler } = require('./rpc-proxy');
 const {
   listPublicCatalog, getRealShopProduct, isCryptoProduct, CATALOG_VERSION,
 } = require('./shop-catalog');
@@ -553,6 +554,18 @@ async function rpcSimulateTransaction(rpcUrl, base64Tx) {
 
 function registerRealShopRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress, withIdempotentResult, respondPersistError } = deps;
+
+  // Серверный JSON-RPC прокси: браузерный web3.js Connection ходит сюда за
+  // blockhash/getAccountInfo/sendTransaction/confirm. Форвардит в приватный
+  // Helius с ключом на сервере (ключ во фронт не попадает), whitelist методов
+  // + rate-limit (см. anti-cheat/rate-limiter ROUTE_LIMITS). Публичный путь
+  // (auth/middleware PUBLIC_API_PATHS): web3.js не шлёт наши auth-заголовки.
+  app.post('/api/real-shop/rpc', createRpcProxyHandler({
+    getRpcUrl: () => {
+      const cfg = getRealShopConfig();
+      return cfg.enabled ? cfg.rpcUrl : '';
+    },
+  }));
 
   app.get('/api/real-shop/catalog', async (req, res) => {
     const cfg = getRealShopConfig();

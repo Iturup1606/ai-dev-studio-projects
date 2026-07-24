@@ -3,15 +3,20 @@
  * Separate from BLOOD devnet wallet flow.
  */
 import { connectWallet, detectWalletProviders } from './solanaWallet';
-import { api } from './api';
+import { api, API_URL } from './api';
 
 const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 
-// Публичный mainnet RPC для сборки/отправки транзакции из браузера. Сервер
-// больше НЕ отдаёт приватный REAL_SHOP_RPC_URL (ключ Helius) в payload заказа;
-// серверная верификация и симуляция платежа по-прежнему ходят через приватный
-// RPC на бэкенде — клиенту достаточно публичного endpoint.
-const PUBLIC_MAINNET_RPC = 'https://api.mainnet-beta.solana.com';
+// RPC для сборки/отправки транзакции из браузера идёт через СЕРВЕРНЫЙ прокси
+// (/api/real-shop/rpc): он форвардит в приватный Helius с ключом на сервере.
+// Раньше здесь стоял публичный узел api.mainnet-beta.solana.com — он отдавал
+// «403 Access forbidden» и любая покупка падала на getLatestBlockhash (ключ
+// Helius убрали из payload в аудите 1.5.2, но прокси не сделали — регрессия).
+function rpcProxyUrl() {
+  const base = (API_URL && API_URL.trim())
+    || (typeof window !== 'undefined' ? window.location.origin : '');
+  return `${String(base).replace(/\/$/, '')}/api/real-shop/rpc`;
+}
 
 // Browser-safe base64 for a byte array — no Node Buffer / no CDN polyfill.
 function bytesToBase64(bytes) {
@@ -66,9 +71,9 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
   if (!recipientAddress || !amountRaw || !memo) {
     throw new Error('Неполные данные оплаты');
   }
-  // rpcUrl из payload заказа — опциональный (legacy): без него используем
-  // публичный mainnet RPC. Приватный RPC сервера клиенту не нужен.
-  const effectiveRpcUrl = rpcUrl || PUBLIC_MAINNET_RPC;
+  // rpcUrl из payload заказа — опциональный legacy (сейчас не приходит):
+  // по умолчанию ходим через серверный RPC-прокси, а не в блокчейн напрямую.
+  const effectiveRpcUrl = rpcUrl || rpcProxyUrl();
 
   const { provider, fromAddress } = await ensureProvider(providerId);
   const { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } = await import('@solana/web3.js');
@@ -177,7 +182,15 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
     throw new Error('Кошелёk не поддерживает отправку транзакций');
   }
 
-  await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
+  // Подтверждение — best-effort: транзакция уже отправлена (signature получен),
+  // а авторитетную верификацию on-chain делает сервер (/confirm, /reconcile).
+  // Прокси не обслуживает websocket-подписки, поэтому возможный сбой ws-пути
+  // confirmTransaction не должен рушить уже успешную покупку.
+  try {
+    await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
+  } catch (e) {
+    console.warn('[solanaPay] confirmTransaction fallback (server verifies):', e?.message);
+  }
   return { signature, fromAddress };
 }
 

@@ -26,6 +26,7 @@ const PUBLIC_API_PATHS = new Set([
   '/api/mainnet/readiness',
   '/api/equipment/catalog',
   '/api/real-shop/catalog',
+  '/api/real-shop/rpc',
   '/api/leaderboard',
   '/api/leaderboard/floors',
   '/api/leaderboard/guilds',
