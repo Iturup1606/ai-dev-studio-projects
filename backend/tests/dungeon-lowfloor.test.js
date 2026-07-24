@@ -16,27 +16,30 @@ const {
 const { simulateBattle } = require('../combat-engine');
 const HEROES_CFG = require('../../shared/heroes-config.json');
 
-test('демпфер: точные значения по этажам 1–9, identity вне диапазона', () => {
+test('демпфер: точные значения по этажам 1–20, identity вне диапазона', () => {
   assert.deepEqual(DUNGEON_LOWFLOOR_STAT_MULT, {
     1: 0.72, 2: 0.74, 3: 0.82, 4: 0.75, 5: 0.71, 6: 0.71, 7: 0.65, 8: 0.6, 9: 0.58,
+    10: 0.6, 11: 0.63, 12: 0.66, 13: 0.7, 14: 0.74, 15: 0.78, 16: 0.82, 17: 0.86, 18: 0.9, 19: 0.95, 20: 1,
   });
-  assert.equal(dungeonLowFloorStatMult(10), 1);
-  assert.equal(dungeonLowFloorStatMult(15), 1);
+  assert.equal(dungeonLowFloorStatMult(21), 1);
+  assert.equal(dungeonLowFloorStatMult(30), 1);
   assert.equal(dungeonLowFloorStatMult(undefined), 1);
 });
 
-test('кривая уровней низких этажей: F1→1, F3→2, F6→3, F8→4', () => {
+test('кривая уровней низких этажей: F1→1, F3→2, F6→3, F8→4, F10→5, F20→12', () => {
   assert.equal(dungeonLowFloorBaseLevel(1), 1);
   assert.equal(dungeonLowFloorBaseLevel(3), 2);
   assert.equal(dungeonLowFloorBaseLevel(5), 3);
   assert.equal(dungeonLowFloorBaseLevel(6), 3);
   assert.equal(dungeonLowFloorBaseLevel(8), 4);
+  assert.equal(dungeonLowFloorBaseLevel(10), 5);
+  assert.equal(dungeonLowFloorBaseLevel(20), 12);
 });
 
-test('isLowDungeonFloor: только type=pve с этажом 1–9', () => {
+test('isLowDungeonFloor: только type=pve с этажом 1–20', () => {
   assert.equal(isLowDungeonFloor({ type: 'pve', floor: 1 }), true);
-  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 9 }), true);
-  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 10 }), false);
+  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 20 }), true);
+  assert.equal(isLowDungeonFloor({ type: 'pve', floor: 21 }), false);
   assert.equal(isLowDungeonFloor({ type: 'map', floor: 3 }), false);
   assert.equal(isLowDungeonFloor({ type: 'tower', floor: 3 }), false);
   assert.equal(isLowDungeonFloor({ waveNum: 2 }), false, 'волны без type — не подземелье');
@@ -56,13 +59,20 @@ test('F1: уровни 1/2/3 и статы приглушены демпферо
     'статы ниже «сырой» базы mid-game монстра');
 });
 
-test('изоляция: этаж ≥10, карта и волны — прежняя формула без демпфера', () => {
-  // F10 миньоны босса: старая кривая уровней 7/8 и powerMult без демпфера
+test('изоляция: этаж ≥21 — штатная формула; этажи 10–20 приглушены демпфером', () => {
+  // F21+ — штатная формула: уровни 13/14 и powerMult без демпфера
+  const f21 = buildEnemyHeroTeam({}, { type: 'pve', floor: 21, difficulty: 21, isBoss: false, forceCount: 2 });
+  assert.deepEqual(f21.map((e) => e.level), [13, 14]);
+  const base21 = MONSTER_BASE_STATS[f21[0].templateId];
+  const expected21 = Math.round(base21.str * ((1 + 12 * 0.055) * (1 + 21 * 0.042)) * (1 + 21 * 0.02));
+  assert.equal(f21[0].stats.str, expected21);
+
+  // F10 теперь в диапазоне демпфера (1.5.7): уровни 5/6, powerMult × 0.60
   const f10 = buildEnemyHeroTeam({}, { type: 'pve', floor: 10, difficulty: 10, isBoss: false, forceCount: 2 });
-  assert.deepEqual(f10.map((e) => e.level), [7, 8]);
-  const base = MONSTER_BASE_STATS[f10[0].templateId];
-  const expectedStr = Math.round(base.str * ((1 + 6 * 0.055) * 1.42) * 1.2);
-  assert.equal(f10[0].stats.str, expectedStr);
+  assert.deepEqual(f10.map((e) => e.level), [5, 6]);
+  const base10 = MONSTER_BASE_STATS[f10[0].templateId];
+  const expected10 = Math.round(base10.str * ((1 + 4 * 0.055) * (1 + 10 * 0.042) * 0.6) * (1 + 10 * 0.02));
+  assert.equal(f10[0].stats.str, expected10);
 
   // Карта (undead): демпфер не применяется даже с floor в ctx
   const map = buildEnemyHeroTeam({}, { type: 'map', worldIdx: 0, stageIdx: 0, enemyArt: 'undead', difficulty: 1 });
