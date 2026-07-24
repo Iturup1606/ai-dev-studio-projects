@@ -306,6 +306,17 @@ export function CastleHubScreen({
           </span>
           <span className="castle-hub__side-label">{t('hub.wallet')}</span>
         </button>
+        <button
+          type="button"
+          className="castle-hub__side-btn"
+          onClick={() => onNavigate('offer')}
+          data-testid="hub-offer-btn"
+        >
+          <span className="castle-hub__side-icon-wrap">
+            <NavIcon src="/images/ui/offer/limited-offer.svg" alt="" />
+          </span>
+          <span className="castle-hub__side-label">{t('hub.offer')}</span>
+        </button>
       </nav>
 
       {/* CTA «В бой» убрана: вход в бой — через арену на карте. */}
