@@ -202,6 +202,7 @@ function simulateSeasonEconomy({ seed = 113 } = {}) {
     { id: 'buildings_no_full', label: 'Здания: 100% улучшений недостижимо ни для одной когорты', value: Number(maxBuildingPct.toFixed(1)), pass: maxBuildingPct < 100 },
     { id: 'buildings_newcomer_min', label: 'Здания: новичок ≥10% улучшений за сезон', value: Number(cohorts.newcomer.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.newcomer.medianBuildingUpgradesPct >= 10 },
     { id: 'buildings_regular_max', label: 'Здания: обычный F2P ≤85% улучшений за сезон', value: Number(cohorts.regular.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.regular.medianBuildingUpgradesPct <= 85 },
+    { id: 'buildings_active_target', label: 'Здания: активный F2P ≈80% (75–85%) улучшений за сезон', value: Number(cohorts.active.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.active.medianBuildingUpgradesPct >= 75 && cohorts.active.medianBuildingUpgradesPct <= 85 },
   ];
   return {
     seasonDays: SEASON_DAYS,

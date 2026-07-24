@@ -350,11 +350,15 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
         }}
       >
         <img className="iso-town__bg" src={SET.bg} alt="" draggable={false} />
-        {buildings.map((b) => (
+        {buildings.map((b) => {
+          const buildQ = queueFor(b);
+          const buildLeft = buildQ?.finishAt ? buildQ.finishAt - Date.now() : 0;
+          const isBuilding = buildLeft > 0;
+          return (
           <button
             key={b.id}
             type="button"
-            className={`iso-town__bld${selBld?.id === b.id ? ' iso-town__bld--active' : ''}`}
+            className={`iso-town__bld${selBld?.id === b.id ? ' iso-town__bld--active' : ''}${isBuilding ? ' iso-town__bld--building' : ''}`}
             data-bid={b.id}
             style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%` }}
             onClick={(e) => openBuilding(b, e)}
@@ -368,13 +372,9 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
               {t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name}
               {buildingLevel(b) != null && <em>{t('common.lvlShort', { n: buildingLevel(b) })}</em>}
             </span>
-            {(() => {
-              const q = queueFor(b);
-              if (!q?.finishAt) return null;
-              const left = q.finishAt - Date.now();
-              if (left <= 0) return null;
-              const total = q.duration ? q.duration * 1000 : null;
-              const pct = total ? Math.min(100, Math.max(2, 100 - (left / total) * 100)) : 40;
+            {isBuilding && (() => {
+              const total = buildQ.duration ? buildQ.duration * 1000 : null;
+              const pct = total ? Math.min(100, Math.max(2, 100 - (buildLeft / total) * 100)) : 40;
               return (
                 <span
                   className="iso-town__bld-build"
@@ -382,12 +382,13 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
                   onClick={(e) => { e.stopPropagation(); setSpeedupFor(b); }}
                 >
                   <span className="iso-town__bld-build-bar"><i style={{ width: `${pct}%` }} /></span>
-                  <span className="iso-town__bld-build-eta">⬆ {fmtEta(left)}</span>
+                  <span className="iso-town__bld-build-eta">⬆ {fmtEta(buildLeft)}</span>
                 </span>
               );
             })()}
           </button>
-        ))}
+          );
+        })}
         {ISO_TOWN_EMPTY_PLOTS.map((p) => (
           <button
             key={p.id}
