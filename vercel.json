@@ -24,6 +24,6 @@
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/api/(.*)", "destination": "/api/[...path]" },
-    { "source": "/((?!api/|.*\\.).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|images/).*)", "destination": "/index.html" }
   ]
 }
