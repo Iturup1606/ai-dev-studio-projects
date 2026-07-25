@@ -602,6 +602,8 @@ export default {
       opponentLoad: 'Failed to load the opponent.',
     },
     waves: {
+      dailyLimit: 'Once per day · {n} left today',
+      dailyDone: 'Waves done for today — resets at 00:00 UTC',
       title: '🌊 Battle waves',
       passed: 'Waves cleared:',
       wave: 'Wave {n}',
@@ -666,6 +668,7 @@ export default {
       title: 'World Map',
       subtitle: 'Fight enemies and unlock new lands of Eradon',
       mapLabel: '— World Map —',
+      dailyLimit: 'Each stage — once per day',
       bossBattle: '⚠️ Boss battle',
       bossShort: 'BOSS',
       legendaryReward: '✨ Legendary reward!',

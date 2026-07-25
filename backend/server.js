@@ -366,7 +366,7 @@ function castleUpgradeDuration(castleLevel) { return Math.round(300 * Math.pow(1
 function researchUpgradeDuration(tier) { return 300 * (tier + 1); }          // секунды
 
 // ── Лимиты боёв: PvP (10), Подземелье (12), Башня (12); реген +1/5 мин = 12/час ──
-const { pvpEnergy, dungeonEnergy, towerEnergy } = require('./battle-energy');
+const { pvpEnergy, dungeonEnergy, towerEnergy, wavesEnergy } = require('./battle-energy');
 const ARENA_ENERGY_MAX = pvpEnergy.max;
 const getArenaEnergy = (user) => pvpEnergy.get(user);
 const msUntilNextArenaEnergy = (user) => pvpEnergy.msUntilNext(user);
@@ -2127,9 +2127,10 @@ function publicState(user, { lite = false } = {}) {
     arenaEnergy: getArenaEnergy(user),
     arenaEnergyMax: ARENA_ENERGY_MAX,
     msUntilNextArenaEnergy: msUntilNextArenaEnergy(user),
-    // Отдельные пулы попыток: подземелье и башня по 12, реген 12/час.
+    // Отдельные пулы попыток: подземелье и башня по 12, реген 12/час; волны 1/сутки.
     dungeonEnergy: dungeonEnergy.publicState(user),
     towerEnergy: towerEnergy.publicState(user),
+    wavesEnergy: wavesEnergy.publicState(user),
     constructionQueue: user.constructionQueue || null,
     constructionQueue2: user.constructionQueue2 || null,
     constructionSlotsMax: maxConstructionSlots(user),

@@ -430,7 +430,7 @@ export default function BattleTab({
   wavesResult, opponentName,
   onResetResult, onResetWaves,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
-  dungeonEnergy, towerEnergy, onBuyBattles,
+  dungeonEnergy, towerEnergy, wavesEnergy, onBuyBattles,
   battleTeam, season, seasonFinale, onUserUpdate,
   mapProgress, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
@@ -646,18 +646,29 @@ export default function BattleTab({
                         </GameButton>
                       )}
                     </div>
-                    <GameButton
-                      type="button"
-                      className="btn btn-ghost"
-                      style={{marginTop:8}}
-                      disabled={selected.length===0 || fightBusy}
-                      loading={fightBusy}
-                      debounceMs={800}
-                      onClick={() => onWaves()}
-                    >
-                      {t('battle.wavesCta')}
-                    </GameButton>
-                    <DisabledCtaHint reason={wavesHint} />
+                    {(() => {
+                      const wavesLeft = wavesEnergy ? wavesEnergy.current : 1;
+                      const wavesDone = wavesLeft <= 0;
+                      return (
+                        <>
+                          <GameButton
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{marginTop:8}}
+                            disabled={selected.length===0 || fightBusy || wavesDone}
+                            loading={fightBusy}
+                            debounceMs={800}
+                            onClick={() => onWaves()}
+                          >
+                            {t('battle.wavesCta')}
+                          </GameButton>
+                          <p className="waves-daily-note">
+                            {wavesDone ? t('battle.waves.dailyDone') : t('battle.waves.dailyLimit', { n: wavesLeft })}
+                          </p>
+                          <DisabledCtaHint reason={wavesHint} />
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
               />
@@ -783,6 +794,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
         <p className="world-title-sub">{t('battle.world.mapLabel')}</p>
         <h2 className="world-title-name">{t(`worldsMap.${world.id}.name`)}</h2>
         <p className="world-title-sub">{t(`worldsMap.${world.id}.subtitle`)}</p>
+        <p className="world-daily-note">{t('battle.world.dailyLimit')}</p>
       </div>
 
       {/* Путь со ступеньками */}

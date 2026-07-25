@@ -113,8 +113,11 @@ function makeDailyPool({ field, dayField, max }) {
 const pvpEnergy = makeDailyPool({ field: 'arenaEnergy', dayField: 'arenaEnergyDay', max: 10 });
 const dungeonEnergy = makeEnergyPool({ field: 'dungeonEnergy', updatedField: 'dungeonEnergyUpdatedAt', max: 12 });
 const towerEnergy = makeEnergyPool({ field: 'towerEnergy', updatedField: 'towerEnergyUpdatedAt', max: 12 });
+// Волны (1.5.8): 1 попытка в сутки — раньше режим был безлимитным и позволял
+// накручивать победы (см. аудит). Сброс в полночь UTC.
+const wavesEnergy = makeDailyPool({ field: 'wavesAttempts', dayField: 'wavesAttemptsDay', max: 1 });
 
-const ENERGY_POOLS = { pvp: pvpEnergy, dungeon: dungeonEnergy, tower: towerEnergy };
+const ENERGY_POOLS = { pvp: pvpEnergy, dungeon: dungeonEnergy, tower: towerEnergy, waves: wavesEnergy };
 
 module.exports = {
   REGEN_MS,
@@ -125,5 +128,6 @@ module.exports = {
   pvpEnergy,
   dungeonEnergy,
   towerEnergy,
+  wavesEnergy,
   ENERGY_POOLS,
 };

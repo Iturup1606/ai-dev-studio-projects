@@ -5408,6 +5408,8 @@ html, body, #root {
   backdrop-filter: blur(4px);
 }
 .world-title-sub  { margin:0; font-size:9px; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; }
+.world-daily-note { margin:4px 0 0; font-size:10px; color:var(--gold, #e8b94d); opacity:0.85; }
+.waves-daily-note { margin:6px 0 0; font-size:10px; color:var(--text-dim); text-align:center; }
 .world-title-name { margin:4px 0 2px; font-family:'Cinzel',serif; color:var(--gold-bright); font-size:16px; }
 
 /* ── Путь (ступеньки) ── */

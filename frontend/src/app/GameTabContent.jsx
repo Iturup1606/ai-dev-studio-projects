@@ -243,6 +243,7 @@ export default function GameTabContent(props) {
         pvpLog={user.pvpLog}
         dungeonEnergy={user.dungeonEnergy}
         towerEnergy={user.towerEnergy}
+        wavesEnergy={user.wavesEnergy}
         onBuyBattles={handleBuyBattles}
         battleTeam={battleTeam}
         season={user.season}

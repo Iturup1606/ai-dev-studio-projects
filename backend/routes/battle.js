@@ -5,7 +5,7 @@ const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
-const { pvpEnergy, dungeonEnergy, towerEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
+const { pvpEnergy, dungeonEnergy, towerEnergy, wavesEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
 const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const ACTIVE_REWARD_MULTIPLIER = 3;
@@ -853,11 +853,17 @@ function registerBattleRoutes(app, deps) {
     const teamCheck = requireServerBattleTeam(user);
     if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
 
+    // Волны — 1 попытка в сутки (1.5.8, анти-накрутка). Не даём даже начать бой.
+    if (wavesEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Волны на сегодня пройдены — 1 раз в день', code: 'WAVES_DAILY_DONE', msUntilNext: wavesEnergy.msUntilNext(user) });
+    }
+
     const session = await ac.createPveBattleSession(user, { type: 'waves' });
     res.json({
       battleId: session.battleId,
       battleExpiresAt: session.expiresAt,
       maxWaves: WAVES_MAX,
+      wavesEnergy: wavesEnergy.publicState(user),
     });
   });
 
@@ -880,6 +886,12 @@ function registerBattleRoutes(app, deps) {
     if (sessionResult.session.type !== 'waves') {
       return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
     }
+
+    // Волны — 1 попытка в сутки (расходуется на попытку, победа или нет).
+    if (wavesEnergy.get(user) <= 0) {
+      return res.status(400).json({ error: 'Волны на сегодня пройдены — 1 раз в день', code: 'WAVES_DAILY_DONE', msUntilNext: wavesEnergy.msUntilNext(user) });
+    }
+    wavesEnergy.spend(user);
 
     applyPassiveIncome(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'waves', battleId });
@@ -941,7 +953,7 @@ function registerBattleRoutes(app, deps) {
     ac.recordClaim(user, 'battle', battleId, { requestId, waves: true, wavesWon });
     finalizeBattleConsumables(user, { won: wavesWon > 0 });
     saveDataToDisk(userId);
-    res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, user: publicState(user) });
+    res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, wavesEnergy: wavesEnergy.publicState(user), user: publicState(user) });
   }));
 }
 

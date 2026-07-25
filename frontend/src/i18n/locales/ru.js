@@ -606,6 +606,8 @@ export default {
       opponentLoad: 'Не удалось загрузить соперника.',
     },
     waves: {
+      dailyLimit: '1 раз в день · осталось сегодня: {n}',
+      dailyDone: 'Волны на сегодня пройдены — сброс в 00:00 UTC',
       title: '🌊 Волны боя',
       passed: 'Пройдено волн:',
       wave: 'Волна {n}',
@@ -670,6 +672,7 @@ export default {
       title: 'Карта мира',
       subtitle: 'Сразись с врагами и открой новые земли Эрадона',
       mapLabel: '— Карта мира —',
+      dailyLimit: 'Каждый этап — 1 раз в день',
       bossBattle: '⚠️ Босс-битва',
       bossShort: 'БОСС',
       legendaryReward: '✨ Легендарная награда!',

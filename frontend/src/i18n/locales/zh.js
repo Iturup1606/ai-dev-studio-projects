@@ -602,6 +602,8 @@ export default {
       opponentLoad: '加载对手失败。',
     },
     waves: {
+      dailyLimit: '每日一次 · 今日剩余 {n}',
+      dailyDone: '今日波次已完成 — 00:00 UTC 重置',
       title: '🌊 战斗波次',
       passed: '已通过波次：',
       wave: '第{n}波',
@@ -666,6 +668,7 @@ export default {
       title: '世界地图',
       subtitle: '击败敌人，解锁埃拉多恩的新领地',
       mapLabel: '— 世界地图 —',
+      dailyLimit: '每个关卡每日一次',
       bossBattle: '⚠️ 首领战',
       bossShort: '首领',
       legendaryReward: '✨ 传说奖励！',
