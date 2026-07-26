@@ -186,6 +186,7 @@ const { registerAdminPlayerRoutes } = require('./admin-players');
 const { registerWalletBindRoutes } = require('./wallet-bind');
 const {
   ensureMailbox,
+  deliverRewardMail,
   publicMailSummary,
   registerAdminMailRoutes,
   registerPlayerMailRoutes,
@@ -942,7 +943,8 @@ async function loadDataFromDisk() {
     const pickRandomHero = (pool) => pool[Math.floor(Math.random() * pool.length)];
     const awardFn = (u, { crystals, heroId }) => {
       u.resources = u.resources || {};
-      if (crystals) u.resources.crystals = (u.resources.crystals || 0) + crystals;
+      // 1.5.8: кристаллы-приз приходят письмом с кнопкой «Забрать» (игрок офлайн).
+      if (crystals) deliverRewardMail(u, { title: 'Приз «Кровавый Призыв»', body: 'Награда за место в месячном конкурсе рефералов. Заберите приз!', rewards: { crystals }, source: 'contest' });
       if (heroId) { const tpl = HERO_TEMPLATES.find((t) => t.id === heroId); if (tpl) addHeroToUser(u, tpl); }
     };
     const result = limitedOffer.distributeContestPrizes(allUsers, pickRandomHero, awardFn, state, Date.now());
@@ -1704,16 +1706,17 @@ function qualifyReferral(newUser) {
   if (dev) referrer.referralDevices.push(dev);
   referrer.referralRewardCount = (referrer.referralRewardCount || 0) + 1;
   referrer.referralCount = (referrer.referralCount || 0) + 1;
-  referrer.resources.crystals += capReferralCrystals(referrer, REFERRAL_REWARD_CRYSTALS);
-  referrer.resources.gold += REFERRAL_REWARD_GOLD * ECON_SCALE;
+  // 1.5.8: реф-награда приходит письмом с кнопкой «Забрать» (реферер обычно офлайн
+  // в момент квалификации друга). Кап 💎 применяется при доставке (счётчик тратится).
+  const refRewards = { crystals: 0, gold: 0, summonCards: 0 };
+  refRewards.crystals += capReferralCrystals(referrer, REFERRAL_REWARD_CRYSTALS);
+  refRewards.gold += REFERRAL_REWARD_GOLD * ECON_SCALE;
   checkReferralMilestones(referrer, (reward) => {
-    if (reward.gold) referrer.resources.gold += reward.gold;
-    // 1.4.9: milestone-алмазы тоже через реферальный потолок (150💎/день +
-    // общий кап 200), как и основная награда строкой выше — иначе крупные
-    // milestone (30/60/120💎) шли в обход капа.
-    if (reward.crystals) referrer.resources.crystals += capReferralCrystals(referrer, reward.crystals);
-    if (reward.summonCards) referrer.resources.summonCards = (referrer.resources.summonCards || 0) + reward.summonCards;
+    if (reward.gold) refRewards.gold += reward.gold;
+    if (reward.crystals) refRewards.crystals += capReferralCrystals(referrer, reward.crystals);
+    if (reward.summonCards) refRewards.summonCards += reward.summonCards;
   });
+  deliverRewardMail(referrer, { title: 'Награда за приглашённого друга', body: 'Ваш друг достиг нужного уровня — заберите награду!', rewards: refRewards, source: 'referral' });
   // Конкурс «Кровавый Призыв»: засчитываем квалифицированного реферала в текущий месяц.
   limitedOffer.bumpContestReferral(referrer);
 }

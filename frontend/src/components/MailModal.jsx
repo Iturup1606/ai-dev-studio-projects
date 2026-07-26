@@ -15,11 +15,19 @@ const MAIL_TABS = [
   { key: 'search', icon: '🔍' },
 ];
 
-export default function MailModal({ userId, onClose, onUserUpdate }) {
+export default function MailModal({ userId, onClose, onUserUpdate, mailSummary, socialSummary }) {
   const { t } = useI18n();
   useBodyScrollLock(true);
   const [tab, setTab] = useState('news');
   const [dmTarget, setDmTarget] = useState(null);
+
+  // 1.5.8: бейдж-счётчик на каждой вкладке — сразу видно, где именно сообщение.
+  const tabBadge = (key) => {
+    if (key === 'news') return (mailSummary?.unreadCount || 0) + (mailSummary?.claimableCount || 0);
+    if (key === 'dm') return socialSummary?.unreadDm || 0;
+    if (key === 'friends') return socialSummary?.requests || 0;
+    return 0;
+  };
 
   const openDm = useCallback((player) => {
     setDmTarget(player);
@@ -41,17 +49,23 @@ export default function MailModal({ userId, onClose, onUserUpdate }) {
           {tab === 'search' && <PlayerSearchPanel userId={userId} onOpenDm={openDm} />}
         </div>
         <div className="mm-tabs mm-tabs--bottom">
-          {MAIL_TABS.map((tb) => (
-            <button
-              key={tb.key}
-              type="button"
-              className={`mm-tab ${tab === tb.key ? 'mm-tab--active' : ''}`}
-              onClick={() => setTab(tb.key)}
-            >
-              <span className="mm-tab__icon">{tb.icon}</span>
-              <span className="mm-tab__label">{t(`social.tabs.${tb.key}`)}</span>
-            </button>
-          ))}
+          {MAIL_TABS.map((tb) => {
+            const badge = tabBadge(tb.key);
+            return (
+              <button
+                key={tb.key}
+                type="button"
+                className={`mm-tab ${tab === tb.key ? 'mm-tab--active' : ''}`}
+                onClick={() => setTab(tb.key)}
+              >
+                <span className="mm-tab__icon">
+                  {tb.icon}
+                  {badge > 0 && <span className="mm-tab__badge">{badge > 99 ? '99+' : badge}</span>}
+                </span>
+                <span className="mm-tab__label">{t(`social.tabs.${tb.key}`)}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

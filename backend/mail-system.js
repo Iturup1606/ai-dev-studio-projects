@@ -192,6 +192,35 @@ function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(),
   return { campaignId, delivered, alreadyDelivered: recipients.length - delivered, recipientIds, expiresAt };
 }
 
+// 1.5.8: доставить ОДНОМУ игроку награду как письмо-подарок (новость с кнопкой
+// «Забрать») вместо прямого начисления. Используется для офлайн-пушей: призы
+// конкурса, реф-награды и т.п. Возвращает id письма или null (если наград нет).
+let rewardMailSeq = 0;
+function deliverRewardMail(user, { title, body = '', rewards, source = 'reward', now = Date.now(), expiresDays = 30 } = {}) {
+  if (!user) return null;
+  const norm = normalizeRewards(rewards);
+  if (!hasRewards(norm)) return null;
+  const mailbox = ensureMailbox(user);
+  rewardMailSeq += 1;
+  const id = `rw_${source}_${now.toString(36)}_${rewardMailSeq.toString(36)}`;
+  mailbox.unshift({
+    id,
+    campaignId: null,
+    type: 'gift',
+    title: cleanText(title, 80) || 'Награда',
+    body: cleanText(body, 2000) || '',
+    rewards: norm,
+    source,
+    seasonId: null,
+    createdAt: now,
+    expiresAt: now + Math.max(1, expiresDays) * 86400000,
+    readAt: null,
+    claimedAt: null,
+  });
+  user.mailbox = mailbox.slice(0, MAX_MAILBOX_SIZE);
+  return id;
+}
+
 function markMailRead(user, mailId, now = Date.now()) {
   const mail = ensureMailbox(user).find((item) => item.id === mailId);
   if (!mail) throw new Error('Письмо не найдено');
@@ -289,6 +318,7 @@ module.exports = {
   resolveRecipients,
   buildMailPreview,
   deliverMailCampaign,
+  deliverRewardMail,
   ensureMailbox,
   publicMailbox,
   publicMailSummary,
