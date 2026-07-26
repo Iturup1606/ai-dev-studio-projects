@@ -41,7 +41,6 @@ function registerTerritoryRoutes(app, deps) {
     buildPlayerBattleTeam,
     simulateBattle,
     applyBattleDmg,
-    addLordXpServer,
   } = deps;
 
   app.get('/api/territory/status/:userId', (req, res) => {
@@ -225,7 +224,9 @@ function registerTerritoryRoutes(app, deps) {
 
     const result = simulateBattle(buffedSyn, guard, null, { seed: sessionResult.session.seed });
     applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
-    if (result.winner === 'A') { user.wins = (user.wins||0)+1; user.heroDust = (user.heroDust||0) + 3; } else user.losses = (user.losses||0)+1; // 1.4.5: пыль ×1.5 (было +2)
+    // 1.5.8: территория — только захват шахты. Победа НЕ учитывается в статистике,
+    // опыт Лорда и пыль НЕ начисляются (иначе это была неограниченная ферма
+    // побед/LordXP/пыли — см. аудит). Смысл боя — посадить отряд в шахту.
 
     let captured = false;
     let captureReward = 0;
@@ -239,7 +240,6 @@ function registerTerritoryRoutes(app, deps) {
         requestId: req.securityContext?.requestId,
         meta: { slotKey, resType },
       });
-      addLordXpServer(user, 20);
     }
 
     ac.recordClaim(user, 'battle', battleId, { requestId: req.securityContext?.requestId, territory: true, captured });

@@ -1,4 +1,6 @@
-export const APP_VERSION = '1.5.7';
+// Версия из package.json (vite define __APP_VERSION__) — не хардкод, чтобы
+// экран загрузки и прочее автоматически обновлялись при каждом бампе версии.
+export const APP_VERSION = __APP_VERSION__;
 
 export const IS_DEV = import.meta.env.VITE_ENABLE_DEV_TOOLS === '1'
   && typeof window !== 'undefined'
