@@ -711,6 +711,7 @@ export default {
       needCastle: 'Castle Lv. {n}',
       activeBonuses: 'Active castle bonuses',
       pickHeroTitle: 'Pick a hero for the display',
+      limit: 'Placed {placed}/{max} — only {max} heroes at once',
       remove: '✕ Remove',
     },
     amulets: {

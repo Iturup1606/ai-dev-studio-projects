@@ -571,9 +571,14 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
     return Math.floor(stat / 3); // усилено — раньше было /8, слоты теперь ощутимо мощнее
   }
 
+  const DISPLAY_MAX = 2; // 1.5.8: одновременно можно выставить только 2 героев
+  const placedCount = Object.values(displaySlots).filter(Boolean).length;
+  const atLimit = placedCount >= DISPLAY_MAX;
+
   return (
     <div className="cds-wrap">
       <p className="cds-hint">{t('castle.display.hint')}</p>
+      <p className="cds-limit">{t('castle.display.limit', { placed: placedCount, max: DISPLAY_MAX })}</p>
 
       <div className="cds-grid">
         {DISPLAY_SLOTS.map((slot, idx) => {
@@ -593,11 +598,14 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             );
           }
 
+          // Лимит 2/2: пустые слоты неактивны, пока не снимут героя. Занятые — тапаются (снять/сменить).
+          const blockedByLimit = !assignedHero && atLimit;
           return (
             <button
               key={slot.id}
-              className={`cds-slot ${assignedHero ? 'cds-slot-filled' : 'cds-slot-empty'}`}
+              className={`cds-slot ${assignedHero ? 'cds-slot-filled' : 'cds-slot-empty'}${blockedByLimit ? ' cds-slot-limited' : ''}`}
               style={{ '--slot-color': slot.color }}
+              disabled={blockedByLimit}
               onClick={() => setPickingSlot(slot.id)}
             >
               {/* Иконка типа буста */}

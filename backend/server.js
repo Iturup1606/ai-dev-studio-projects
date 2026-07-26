@@ -2662,6 +2662,11 @@ app.post('/api/castle/display', (req, res) => {
     for (const k of Object.keys(user.displaySlots)) {
       if (user.displaySlots[k] === heroUid) delete user.displaySlots[k];
     }
+    // Лимит: одновременно не больше MAX_DISPLAY_HEROES выставленных героев.
+    const filledOther = Object.keys(user.displaySlots).filter((k) => k !== slotId && user.displaySlots[k]).length;
+    if (filledOther >= MAX_DISPLAY_HEROES) {
+      return res.status(400).json({ error: `Можно выставить только ${MAX_DISPLAY_HEROES} героя — сначала снимите одного`, code: 'DISPLAY_LIMIT' });
+    }
     user.displaySlots[slotId] = heroUid;
   }
   saveDataToDisk(user.id);
@@ -3500,6 +3505,9 @@ const DISPLAY_SLOT_DEFS = [
   { id: 'slot_prod', boost: 'acc' },
   { id: 'slot_def', boost: 'sta' },
 ];
+// Слоты открываются по уровню замка, но одновременно можно выставить не больше
+// MAX_DISPLAY_HEROES героев (1.5.8: 2 из 6).
+const MAX_DISPLAY_HEROES = 2;
 function displaySlotsUnlocked(user) {
   return Math.min(DISPLAY_SLOT_DEFS.length, 2 + ((user.castleLevel || 1) - 1) * 2);
 }

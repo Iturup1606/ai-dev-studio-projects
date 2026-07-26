@@ -6715,7 +6715,9 @@ html, body, #root {
 
 /* ── Витрина ── */
 .cds-wrap { padding-bottom: 20px; }
-.cds-hint { font-size: 11px; color: var(--text-dim); text-align: center; margin: 0 0 14px; }
+.cds-hint { font-size: 11px; color: var(--text-dim); text-align: center; margin: 0 0 6px; }
+.cds-limit { font-size: 11px; font-weight: 700; color: var(--gold, #e8b94d); text-align: center; margin: 0 0 12px; }
+.cds-slot-limited { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5); }
 .cds-grid {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;
 }

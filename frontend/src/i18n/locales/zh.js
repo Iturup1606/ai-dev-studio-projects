@@ -711,6 +711,7 @@ export default {
       needCastle: '城堡{n}级',
       activeBonuses: '生效的城堡加成',
       pickHeroTitle: '选择展示英雄',
+      limit: '已放置 {placed}/{max} — 同时最多 {max} 名英雄',
       remove: '✕ 移除',
     },
     amulets: {

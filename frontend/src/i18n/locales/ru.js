@@ -715,6 +715,7 @@ export default {
       needCastle: 'Замок {n} ур.',
       activeBonuses: 'Активные бонусы замка',
       pickHeroTitle: 'Выбери героя для витрины',
+      limit: 'Выставлено {placed}/{max} — одновременно можно только {max} героя',
       remove: '✕ Убрать',
     },
     amulets: {
