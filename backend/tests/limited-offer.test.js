@@ -33,17 +33,19 @@ test('призы топ-30 по рангам', () => {
   assert.equal(lo.prizeForRank(31), null);
 });
 
-test('месячный счётчик: сброс при смене месяца', () => {
-  const jan = Date.UTC(2026, 0, 15);
-  const feb = Date.UTC(2026, 1, 15);
+test('счётчик цикла: сброс при смене 30-дневного цикла', () => {
+  // Эпоха конкурса — 20 июля 2026; берём даты в разных 30-дневных циклах.
+  const p1 = Date.UTC(2026, 6, 25); // цикл 0 (Jul 20 – Aug 19)
+  const p2 = Date.UTC(2026, 8, 1);  // цикл 1 (Aug 19 – Sep 18)
+  assert.notEqual(lo.monthIndex(p1), lo.monthIndex(p2));
   const u = {};
-  lo.bumpContestReferral(u, jan);
-  lo.bumpContestReferral(u, jan);
+  lo.bumpContestReferral(u, p1);
+  lo.bumpContestReferral(u, p1);
   assert.equal(u.contestRefs, 2);
-  assert.equal(lo.contestRefsFor(u, lo.monthIndex(jan)), 2);
-  lo.bumpContestReferral(u, feb); // новый месяц → сброс на 0, затем +1
+  assert.equal(lo.contestRefsFor(u, lo.monthIndex(p1)), 2);
+  lo.bumpContestReferral(u, p2); // новый цикл → сброс на 0, затем +1
   assert.equal(u.contestRefs, 1);
-  assert.equal(lo.contestRefsFor(u, lo.monthIndex(jan)), 0, 'прошлый месяц уже не учитывается');
+  assert.equal(lo.contestRefsFor(u, lo.monthIndex(p1)), 0, 'прошлый цикл уже не учитывается');
 });
 
 test('лидерборд: сортировка по рефералам за текущий месяц + призы', () => {
@@ -70,18 +72,19 @@ test('комиссия 5% алмазами', () => {
   assert.equal(lo.referralCommissionCrystals(0), 0);
 });
 
-test('автораздача: идемпотентна, ранжирует завершённый месяц', () => {
-  const now = Date.UTC(2026, 3, 2); // апрель → раздаём за март
-  const marchMid = lo.monthIndex(now) - 1;
+test('автораздача: идемпотентна, ранжирует завершённый цикл', () => {
+  const now = Date.UTC(2026, 9, 1); // октябрь → цикл ≥2, раздаём за прошлый цикл
+  const prevMid = lo.monthIndex(now) - 1;
+  assert.ok(prevMid >= 1, 'прошлый цикл — положительный индекс');
   const users = {
-    a: { id: 'a', contestMonth: marchMid, contestRefs: 40 },
-    b: { id: 'b', contestMonth: marchMid, contestRefs: 20 },
+    a: { id: 'a', contestMonth: prevMid, contestRefs: 40 },
+    b: { id: 'b', contestMonth: prevMid, contestRefs: 20 },
   };
   const state = {};
   const awarded = [];
   const res = lo.distributeContestPrizes(users, (pool) => pool[0], (u, p) => awarded.push({ id: u.id, ...p }), state, now);
   assert.equal(res.distributed, true);
-  assert.equal(res.month, marchMid);
+  assert.equal(res.month, prevMid);
   assert.equal(awarded.length, 2);
   assert.equal(awarded[0].crystals, 5000);
   assert.ok(awarded[0].heroId, 'первому — миф-карта');
