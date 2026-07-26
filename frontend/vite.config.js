@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' assert { type: 'json' };
 
 const API_TARGET = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:3001';
+// Версия приложения — из package.json, показывается игроку на экране входа (1.5.8).
+const APP_VERSION = pkg.version;
 
 /** Shell-only precache — scene/UI art loads on demand via runtime cache. */
 const PWA_PRECACHE = [
@@ -29,6 +32,9 @@ const PWA_PRECACHE = [
 ];
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   plugins: [
     react(),
     VitePWA({

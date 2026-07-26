@@ -318,6 +318,7 @@ export default function AuthGate({ onAuthed, reason }) {
         <div className="auth-gate__logo">
           <h1 className="auth-gate__title">Age of<br />Blood</h1>
           <p className="auth-gate__subtitle">⚔ Battle for Eradon ⚔</p>
+          <p className="auth-gate__version">v{__APP_VERSION__}</p>
         </div>
 
         {reasonText && !error && (

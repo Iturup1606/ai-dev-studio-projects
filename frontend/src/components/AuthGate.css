@@ -92,6 +92,12 @@
   text-transform: uppercase;
   color: var(--gold, #e8b94d);
 }
+.auth-gate__version {
+  margin: 6px 0 0;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: rgba(232, 185, 77, 0.55);
+}
 
 .auth-gate__lead {
   margin: 0 0 18px;
