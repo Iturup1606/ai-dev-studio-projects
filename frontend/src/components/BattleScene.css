@@ -1034,16 +1034,19 @@
     drop-shadow(0 4px 8px rgba(0, 0, 0, 0.38));
 }
 .battle-sprite-img--boss {
-  /* Босс чуть крупнее рядового монстра, но в одной системе высот. */
-  max-height: 86%;
+  /* Рейд-босс альянса должен возвышаться над героями (стойки ~83–86%):
+     заметно выше, чтобы читался как колосс. Растёт вверх от земли. */
+  max-height: 122%;
   max-width: none;
+  transform-origin: bottom center;
   background: transparent !important;
   filter:
     brightness(1.02)
     saturate(1.1)
     contrast(1.06)
-    drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+    drop-shadow(0 10px 20px rgba(0, 0, 0, 0.6));
 }
+.battle-arena--cinematic .battle-sprite-img--boss { max-height: 126%; }
 .battle-sprite-fallback {
   position: relative;
   z-index: 1;

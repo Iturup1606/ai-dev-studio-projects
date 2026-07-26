@@ -472,6 +472,7 @@ export default {
       yourGlory: '📊 Your glory: {n}',
       amountPh: 'Amount',
       chests: '🎁 Alliance chests',
+      claimAllChests: 'Claim all',
       settings: '👑 Alliance settings',
       tagPh: 'Tag',
       minLordPh: 'Min Lord level',

@@ -476,6 +476,7 @@ export default {
       yourGlory: '📊 Твоя слава: {n}',
       amountPh: 'Сумма',
       chests: '🎁 Сундуки альянса',
+      claimAllChests: 'Забрать все',
       settings: '👑 Настройки альянса',
       tagPh: 'Тег',
       minLordPh: 'Мин. уровень Лорда',

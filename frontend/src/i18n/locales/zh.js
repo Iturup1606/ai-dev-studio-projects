@@ -472,6 +472,7 @@ export default {
       yourGlory: '📊 你的荣耀：{n}',
       amountPh: '数量',
       chests: '🎁 联盟宝箱',
+      claimAllChests: '全部领取',
       settings: '👑 联盟设置',
       tagPh: '标签',
       minLordPh: '最低领主等级',

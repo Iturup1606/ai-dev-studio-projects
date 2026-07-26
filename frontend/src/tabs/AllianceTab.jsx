@@ -627,6 +627,29 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
     setBusy(false);
   }
 
+  // 1.5.8: сундук исчезает из списка после того, как ИМЕННО этот игрок его
+  // забрал (сундук общий для альянса — claimedBy хранит id всех получивших).
+  const unclaimedChests = (guild.chests || []).filter((c) => !(c.claimedBy || []).includes(userId));
+
+  async function claimAllChests() {
+    setBusy(true);
+    setError('');
+    try {
+      let lastAlliance = null;
+      let lastUser = null;
+      for (const c of unclaimedChests) {
+        const data = await api('/api/alliance/chest/claim', { userId, chestId: c.id });
+        lastAlliance = data.alliance;
+        lastUser = data.user;
+      }
+      if (lastAlliance) onUpdate(lastAlliance);
+      if (lastUser) onUserUpdate?.(lastUser);
+    } catch (e) {
+      setError(normalizeAppError(e));
+    }
+    setBusy(false);
+  }
+
   const buildings = config?.buildings || {};
   const techTree = config?.techTree || [];
 
@@ -658,10 +681,17 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         <button type="button" className="btn btn-ghost btn-tiny" disabled={busy} onClick={helpAll}>{t('alliance.helpAll')}</button>
       </div>
 
-      {guild.chests?.length > 0 && (
+      {unclaimedChests.length > 0 && (
         <div className="alliance-chests">
-          <h4 className="section-title">{t('alliance.hq.chests')}</h4>
-          {guild.chests.map((c) => (
+          <div className="alliance-chests-head">
+            <h4 className="section-title">{t('alliance.hq.chests')}</h4>
+            {unclaimedChests.length > 1 && (
+              <button type="button" className="btn btn-gold btn-tiny" disabled={busy} onClick={claimAllChests}>
+                {t('alliance.hq.claimAllChests')}
+              </button>
+            )}
+          </div>
+          {unclaimedChests.map((c) => (
             <AllianceChestRow key={c.id} chest={c} userId={userId} onClaim={(a, u) => { onUpdate(a); onUserUpdate?.(u); }} />
           ))}
         </div>
