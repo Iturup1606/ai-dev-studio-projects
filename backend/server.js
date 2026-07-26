@@ -2074,6 +2074,7 @@ function publicState(user, { lite = false } = {}) {
     heroes: user.heroes.map((h) => mapHeroForPublic(h, user, { lite })),
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
     battleTeam: user.battleTeam || [],
+    displaySlots: user.displaySlots || {},
     squads: ensureSquads(user).map((sq) => [...sq]),
     squadPowers: ensureSquads(user).map((sq) => squadPowerFor(user, sq)),
     activeSquad: user.activeSquad || [null, null, null],
@@ -2639,6 +2640,32 @@ app.post('/api/hero/team/update', (req, res) => {
   if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
   saveDataToDisk();
   res.json({ ok: true, battleTeam: result.battleTeam, user: publicState(user) });
+});
+
+// Витрина замка: поставить/снять героя в слот (1.5.8 — раньше жило только в стейте
+// фронта и слетало при обновлении данных; теперь персистится в user.displaySlots).
+app.post('/api/castle/display', (req, res) => {
+  const { userId, slotId, heroUid } = req.body;
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  const slotIdx = DISPLAY_SLOT_DEFS.findIndex((s) => s.id === slotId);
+  if (slotIdx < 0) return res.status(400).json({ error: 'Неизвестный слот', code: 'DISPLAY_SLOT_INVALID' });
+  if (slotIdx >= displaySlotsUnlocked(user)) return res.status(400).json({ error: 'Слот ещё закрыт', code: 'DISPLAY_SLOT_LOCKED' });
+  user.displaySlots = user.displaySlots || {};
+  if (heroUid == null) {
+    delete user.displaySlots[slotId];
+  } else {
+    if (!(user.heroes || []).some((h) => h.uid === heroUid)) {
+      return res.status(400).json({ error: 'Героя нет в коллекции', code: 'DISPLAY_HERO_INVALID' });
+    }
+    // Один герой — только в одном слоте: снимаем его с остальных.
+    for (const k of Object.keys(user.displaySlots)) {
+      if (user.displaySlots[k] === heroUid) delete user.displaySlots[k];
+    }
+    user.displaySlots[slotId] = heroUid;
+  }
+  saveDataToDisk(user.id);
+  res.json({ ok: true, displaySlots: user.displaySlots, user: publicState(user) });
 });
 
 // Lord XP is granted server-side after battles — client cannot add XP directly.
@@ -3461,6 +3488,46 @@ function teamPowerSum(team) {
 
 // heroUids передаётся, когда бой ведёт не боевой отряд, а конкретный отряд
 // со вкладки «Герои» — например при захвате шахты вторым или третьим отрядом.
+// ── Витрина замка (display slots) ────────────────────────────────────────────
+// 1.5.8: раньше витрина жила только во фронтовом стейте — не сохранялась и бонус в
+// бою не применялся. Теперь user.displaySlots персистится, а бонус (+floor(стат/3)
+// от выставленного героя по стату слота) прибавляется всему боевому отряду.
+const DISPLAY_SLOT_DEFS = [
+  { id: 'slot_str', boost: 'str' },
+  { id: 'slot_int', boost: 'int' },
+  { id: 'slot_sta', boost: 'sta' },
+  { id: 'slot_agi', boost: 'agi' },
+  { id: 'slot_prod', boost: 'acc' },
+  { id: 'slot_def', boost: 'sta' },
+];
+function displaySlotsUnlocked(user) {
+  return Math.min(DISPLAY_SLOT_DEFS.length, 2 + ((user.castleLevel || 1) - 1) * 2);
+}
+function computeDisplayBonus(user) {
+  const slots = user.displaySlots || {};
+  const unlocked = displaySlotsUnlocked(user);
+  const bonus = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  DISPLAY_SLOT_DEFS.forEach((slot, idx) => {
+    if (idx >= unlocked) return;
+    const uid = slots[slot.id];
+    if (!uid) return;
+    const hero = (user.heroes || []).find((h) => h.uid === uid);
+    if (!hero) return;
+    const stats = statsAtLevel(hero, user);
+    bonus[slot.boost] += Math.floor((stats[slot.boost] || 0) / 3);
+  });
+  return bonus;
+}
+function applyDisplayBonus(team, user) {
+  const b = computeDisplayBonus(user);
+  if (!['str', 'int', 'sta', 'agi', 'acc'].some((k) => b[k] > 0)) return team;
+  return team.map((f) => {
+    const stats = { ...f.stats };
+    for (const k of ['str', 'int', 'sta', 'agi', 'acc']) stats[k] = (stats[k] || 0) + (b[k] || 0);
+    return { ...f, stats, maxHp: f.maxHp + (b.sta || 0) * 40 };
+  });
+}
+
 function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = null } = {}) {
   let heroUids = forcedUids;
   if (!heroUids) {
@@ -3481,6 +3548,7 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
     allianceBonus: allianceCombatBonusForUser(user),
   });
   team = applyEquipmentToTeam(team, user);
+  team = applyDisplayBonus(team, user);
   team = applyCraftedBuffsToTeam(team, user);
   team = applySquadSynergy(team);
   return { ok: true, team, heroUids };
@@ -3507,7 +3575,8 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
     allianceBonus: allianceCombatBonusForUser(user),
   });
   const afterEquipment = applyEquipmentToTeam(afterBuildings, user);
-  const afterCrafted = applyCraftedBuffsToTeam(afterEquipment, user);
+  const afterDisplay = applyDisplayBonus(afterEquipment, user);
+  const afterCrafted = applyCraftedBuffsToTeam(afterDisplay, user);
   const final = applySquadSynergy(afterCrafted);
   const equipped = getEquippedItems(user);
   const kazarmaLvl = user.buildings?.kazarma?.level || 1;

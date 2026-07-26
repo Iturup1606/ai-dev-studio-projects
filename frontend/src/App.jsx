@@ -163,6 +163,18 @@ function GameApp() {
     }
   }, [user?.id, clientUserId]);
 
+  // Витрина замка: поставить/снять героя — сохраняем на сервер (1.5.8), иначе слетает.
+  const handleDisplayAssign = useCallback(async (slotId, heroUid) => {
+    const uid = user?.id ?? clientUserId;
+    if (!uid) return;
+    try {
+      const data = await api('/api/castle/display', { userId: uid, slotId, heroUid: heroUid ?? null });
+      if (data?.user) setUser(data.user);
+    } catch (e) {
+      setError(e.message || t('common.error'));
+    }
+  }, [user?.id, clientUserId]);
+
   const battleTeam = useMemo(() => battleTeamFromSquad(activeSquad), [activeSquad]);
   const [mapBattleResult, setMapBattleResult] = useState(null);
   const [mapBattleMeta, setMapBattleMeta] = useState(null);
@@ -495,6 +507,7 @@ function GameApp() {
         dailyQuests,
         displayResources,
         displaySlots,
+        handleDisplayAssign,
         equipBonus,
         equipSpecials,
         equipmentCatalog,
