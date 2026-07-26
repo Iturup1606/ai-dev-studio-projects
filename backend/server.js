@@ -991,7 +991,7 @@ function saveDataToDisk(...explicitUserIds) {
   // (power) меняют метрики через saveDataToDisk, обвязывать каждый роут не
   // нужно. Fire-and-forget: ошибки логируем, игровой ответ не блокируем.
   for (const u of Object.values(usersPayload)) {
-    updateUserLeaderboards(u, battleTeamPower, storage)
+    updateUserLeaderboards(u, heroPower, storage)
       .catch((e) => console.warn('⚠️  leaderboard hook:', e.message));
   }
 
@@ -1746,7 +1746,7 @@ function touchDailyLogin(user) {
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 registerMaintenanceRoutes(app, { adminAuth });
 registerAdminEconomyRoutes(app, { users, adminAuth });
-registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES });
+registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
@@ -1782,10 +1782,10 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
 
   let board;
   switch (leaderboard) {
-    case 'power': board = buildPowerLeaderboard(pool, battleTeamPower, 100); break;
+    case 'power': board = buildPowerLeaderboard(pool, heroPower, 100); break;
     case 'floors': board = buildFloorLeaderboard(pool, 100); break;
     case 'wins': board = buildWinsLeaderboard(pool, 100); break;
-    case 'pvp': board = buildPvpLeaderboard(pool, battleTeamPower, 100); break;
+    case 'pvp': board = buildPvpLeaderboard(pool, heroPower, 100); break;
     case 'prosperity': board = buildProsperityLeaderboard(pool, 100); break;
     default: board = [];
   }
@@ -2075,7 +2075,7 @@ function publicState(user, { lite = false } = {}) {
     // ── новое ──
     wins: user.wins || 0,
     losses: user.losses || 0,
-    power: battleTeamPower(user),
+    power: heroPower(user),
     prosperity: buildingsProgression.calcProsperity(user),
     prosperityTotal: buildingsProgression.PROSPERITY_TOTAL,
     townBuildings: buildingsProgression.BUILDING_IDS.map(
@@ -2202,15 +2202,15 @@ function publicState(user, { lite = false } = {}) {
 }
 
 function pickPvpOpponent(userId) {
-  return pickPvpOpponentSeason(userId, users, battleTeamPower);
+  return pickPvpOpponentSeason(userId, users, heroPower);
 }
 
 function listPvpOpponents(userId, opts) {
-  return listPvpOpponentsSeason(userId, users, battleTeamPower, opts);
+  return listPvpOpponentsSeason(userId, users, heroPower, opts);
 }
 
 function previewPvpOpponent(userId, opponentId) {
-  return previewPvpOpponentSeason(userId, opponentId, users, battleTeamPower);
+  return previewPvpOpponentSeason(userId, opponentId, users, heroPower);
 }
 
 function addHeroToUser(user, template) {
@@ -4042,7 +4042,7 @@ app.get('/api/pvp/leaderboard', guardAsync(async (req, res) => {
   } catch (e) {
     console.error('⚠️  loadAllUsers pvp leaderboard:', e.message);
   }
-  const leaderboard = buildPvpLeaderboard(pool, battleTeamPower, limit);
+  const leaderboard = buildPvpLeaderboard(pool, heroPower, limit);
   res.json({ leaderboard, season: currentSeasonInfo() });
 }));
 

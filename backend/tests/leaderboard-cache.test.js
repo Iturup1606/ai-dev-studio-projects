@@ -118,8 +118,8 @@ test('контракт: saveDataToDisk в server.js пушит метрики в
     'updateUserLeaderboards должен импортироваться из ./leaderboards');
   // Хук — единая точка в saveDataToDisk (не обвязка каждого роута).
   const save = src.slice(src.indexOf('function saveDataToDisk'));
-  assert.match(save.slice(0, 1500), /updateUserLeaderboards\(u, battleTeamPower, storage\)/,
-    'saveDataToDisk должен вызывать updateUserLeaderboards по сохраняемым игрокам (мощь боевого отряда, 1.5.8)');
+  assert.match(save.slice(0, 1500), /updateUserLeaderboards\(u, heroPower, storage\)/,
+    'saveDataToDisk должен вызывать updateUserLeaderboards по сохраняемым игрокам (общая сила игрока)');
   assert.match(save.slice(0, 1500), /\.catch\(/,
     'хук best-effort: ошибки гасятся и не блокируют сохранение');
 });

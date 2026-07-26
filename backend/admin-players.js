@@ -138,7 +138,7 @@ async function resolvePlayer(users, storage, rawId) {
   return null;
 }
 
-function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [] }) {
+function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null }) {
   // List / search players so the admin can discover ids (name/email/id substring).
   // Reads the KV user index in production, falls back to the in-memory map locally.
   app.get('/api/admin/players', adminAuth, async (req, res) => {
@@ -305,8 +305,17 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
     // level and is mutated via addBloodRubies. Split it out so the grant actually
     // applies, while still routing the ledger-tracked keys through applyResourceChange.
     const { bloodRubies, ...ledgerDeltas } = deltas;
-    if (Object.keys(ledgerDeltas).length > 0) {
-      ac.applyResourceChange(user, ledgerDeltas, {
+    // 1.5.8: ПОЛОЖИТЕЛЬНЫЕ награды администрации приходят игроку письмом с кнопкой
+    // «Забрать» (причина = источник, чтобы игрок понимал, откуда награда). Списания
+    // (отрицательные дельты) и рубины применяются напрямую.
+    const mailRewards = {};
+    const directDeltas = {};
+    for (const [k, v] of Object.entries(ledgerDeltas)) {
+      if (v > 0 && deliverRewardMail) mailRewards[k] = v;
+      else directDeltas[k] = v;
+    }
+    if (Object.keys(directDeltas).length > 0) {
+      ac.applyResourceChange(user, directDeltas, {
         actionType: 'admin_grant',
         requestId: ac.makeRequestId(),
         meta: { adminReason: reason },
@@ -316,9 +325,18 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       addBloodRubies(user, bloodRubies, `admin_grant:${reason}`);
       user.bloodRubies = Math.max(0, Number(user.bloodRubies) || 0);
     }
-    saveDataToDisk();
+    let mailed = false;
+    if (Object.keys(mailRewards).length > 0) {
+      mailed = !!deliverRewardMail(user, {
+        title: 'Награда от администрации',
+        body: reason || 'Вам начислена награда.',
+        rewards: mailRewards,
+        source: 'admin',
+      });
+    }
+    saveDataToDisk(user.id);
 
-    return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas });
+    return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas, mailed });
   });
   // Заблокировать / разблокировать аккаунт. { banned, hours?, reason }
   // hours отсутствует / 0 → перманентная блокировка; hours>0 → временная.
