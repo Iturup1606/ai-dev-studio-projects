@@ -424,7 +424,8 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   const m = Math.floor((secLeft % 3600) / 60);
   const s = secLeft % 60;
   const timeLabel = h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}` : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;
-  const speedupCost = Math.max(5, Math.ceil(secLeft / 60) * 2);
+  // Зеркало backend economy.speedupCost (1.5.8): ~6💎/мин, минимум 10💎.
+  const speedupCost = Math.max(10, Math.ceil(secLeft / 10));
 
   return (
     <div className="queue-timer">
@@ -452,8 +453,18 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
 // Здания, которые улучшаются прямо на карте города.
 const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine', 'arena', 'kuznitsa']);
 
+// Зеркало backend: время стройки = 60×1.35^(lvl-1) сек; ускорение = economy.speedupCost.
+function buildingUpgradeSeconds(level) { return Math.round(60 * Math.pow(1.35, Math.max(0, level - 1))); }
+function fmtDurShort(sec, t) {
+  const h = Math.floor(sec / 3600); const m = Math.floor((sec % 3600) / 60); const s = sec % 60;
+  if (h > 0) return `${h}${t('common.hShort')} ${m}${t('common.mShort')}`;
+  if (m > 0) return `${m}${t('common.mShort')} ${s}${t('common.sShort')}`;
+  return `${s}${t('common.sShort')}`;
+}
+
 export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const castleCap = (castleLevel || 1) * 4;
 
   return (
@@ -515,7 +526,21 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
               ) : (
                 <button
                   className={`cu-btn ${canAfford ? 'cu-btn-active' : 'cu-btn-locked'}`}
-                  onClick={() => canAfford && onUpgrade(upg.id)}
+                  onClick={async () => {
+                    if (!canAfford) return;
+                    const dur = buildingUpgradeSeconds(lvl);
+                    const ok = await confirm({
+                      title: t('confirm.buildUpgradeTitle'),
+                      message: t('confirm.buildUpgradeMsg', {
+                        cost: fmt(cost),
+                        res: t(`resources.${upg.resource}`),
+                        time: fmtDurShort(dur, t),
+                        speedup: Math.max(10, Math.ceil(dur / 10)),
+                      }),
+                      confirmLabel: t('confirm.buildUpgradeOk'),
+                    });
+                    if (ok) onUpgrade(upg.id);
+                  }}
                   disabled={!canAfford}
                 >
                   <NavIcon src={RES_ICON_PATHS[upg.resource]} alt="" className="cu-btn__res-icon" />

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useI18n } from '../i18n';
+import { useConfirm } from './ConfirmDialog';
 import { api } from '../utils/api.js';
 import ResourceIcon from './ResourceIcon';
 import './IsoTownMap.css';
@@ -134,6 +135,7 @@ function popupAnchorStyle(anchor, vp) {
 
 export default function IsoTownMap({ user, userId, resources, onNavigate, onNavigateTo, onUserUpdate }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
 
   // ── Стройка (1.4.9): тикер раз в секунду, чтобы таймеры над зданиями шли ──
   const [, setBuildTick] = useState(0);
@@ -314,6 +316,20 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
 
   const handleUpgrade = async (b) => {
     if (!b.upgrade || upgradeBusy) return;
+    // Подтверждение апгрейда (1.5.8): время стройки + цена мгновенной достройки.
+    const lvl = buildingLevel(b);
+    const dur = b.upgrade.kind === 'castle'
+      ? Math.round(300 * Math.pow(1.35, Math.max(0, lvl - 1)))
+      : Math.round(60 * Math.pow(1.35, Math.max(0, lvl - 1)));
+    const h = Math.floor(dur / 3600); const m = Math.floor((dur % 3600) / 60); const s = dur % 60;
+    const time = h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}`
+      : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;
+    const okConfirm = await confirm({
+      title: t('confirm.buildUpgradeTitle'),
+      message: t('confirm.buildUpgradeMapMsg', { name: b.nameKey ? t(b.nameKey) : b.name, time, speedup: Math.max(10, Math.ceil(dur / 10)) }),
+      confirmLabel: t('confirm.buildUpgradeOk'),
+    });
+    if (!okConfirm) return;
     setUpgradeBusy(true);
     setUpgradeError('');
     try {

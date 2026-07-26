@@ -152,6 +152,13 @@ export default {
     speedupTitle: 'Ускорить за алмазы?',
     speedupMsg: 'Мгновенно завершить за {cost} 💎?',
     speedupOk: 'Ускорить',
+    buildUpgradeTitle: 'Улучшить здание?',
+    buildUpgradeMsg: 'Цена: {cost} {res}\nВремя стройки: {time}\nМгновенно достроить: {speedup} 💎',
+    buildUpgradeOk: 'Улучшить',
+    buildUpgradeMapMsg: '{name}\nВремя стройки: {time}\nМгновенно достроить: {speedup} 💎',
+    buyGearTitle: 'Скрафтить предмет?',
+    buyGearMsg: 'Потратить ресурсы на «{name}»?',
+    buyGearOk: 'Скрафтить',
   },
   onboarding: {
     step: 'Шаг {current} из {total}',

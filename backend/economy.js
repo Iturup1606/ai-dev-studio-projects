@@ -290,8 +290,9 @@ function fusionDustTopUpCrystals(dustShort) {
 
 // ── Timers / speedup ─────────────────────────────────────────
 function speedupCost(secondsRemaining) {
-  // 1.5: чем больше осталось — тем дороже: 2💎 за минуту, минимум 5💎.
-  return Math.max(5, Math.ceil(secondsRemaining / 30));
+  // 1.5.8: цена ускорения поднята (была 2💎/мин — слишком дёшево). Теперь ~6💎 за
+  // минуту, минимум 10💎: мгновенная достройка ощутимо стоит алмазов.
+  return Math.max(10, Math.ceil(secondsRemaining / 10));
 }
 
 // ── Поход героев (Маяк) ─────────────────────────────────────

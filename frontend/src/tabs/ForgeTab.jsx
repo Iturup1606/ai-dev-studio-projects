@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { fmt, normalizeAppError, findMissingSpendableResource, insufficientResourcesMessage, EQUIP_META, EQUIP_SLOTS } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
+import { useConfirm } from '../components/ConfirmDialog';
 import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipImageSrc } from '../utils/backpackItems';
 import { equipName, equipAffinityLabel, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
 import { materialAsset } from '../utils/imageAssets';
@@ -260,6 +261,7 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
 
 export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, embedded = false }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [filterSlot, setFilterSlot] = useState('all');
   const [craftMsg,   setCraftMsg]   = useState('');
   const [craftBusy, setCraftBusy] = useState(false);
@@ -288,6 +290,7 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
       setTimeout(() => setCraftMsg(''), 2500);
       return;
     }
+    if (!(await confirm({ title: t('confirm.buyGearTitle'), message: t('confirm.buyGearMsg', { name: recipeName(t, recipe.id, recipe.name) || equipName(t, recipe) }), confirmLabel: t('confirm.buyGearOk') }))) return;
     setCraftBusy(true);
     try {
       await onCraft(recipe);

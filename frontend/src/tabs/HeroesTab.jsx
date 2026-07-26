@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
+import { useConfirm } from '../components/ConfirmDialog';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
@@ -402,6 +403,7 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
 
 export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpackCount, onFuse }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [fusionOpen, setFusionOpen] = useState(false);
   const [selectedCards, setSelectedCards] = useState(0);
 
@@ -431,6 +433,7 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
 
   async function handleCombine() {
     if (!canCombine) return;
+    if (!(await confirm({ title: t('confirm.fuseTitle'), message: t('confirm.fuseMsg'), confirmLabel: t('confirm.fuseOk') }))) return;
     await onFuse(hero.uid, { payDiamonds: dustCost > 0 && !hasDust });
     setFusionOpen(false);
     setSelectedCards(0);

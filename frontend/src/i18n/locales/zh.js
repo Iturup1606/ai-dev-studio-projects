@@ -148,6 +148,13 @@ export default {
     speedupTitle: '使用钻石加速？',
     speedupMsg: '立即完成，花费 {cost} 💎？',
     speedupOk: '加速',
+    buildUpgradeTitle: '升级建筑？',
+    buildUpgradeMsg: '花费：{cost} {res}\n建造时间：{time}\n立即完成：{speedup} 💎',
+    buildUpgradeOk: '升级',
+    buildUpgradeMapMsg: '{name}\n建造时间：{time}\n立即完成：{speedup} 💎',
+    buyGearTitle: '打造装备？',
+    buyGearMsg: '花费资源打造「{name}」？',
+    buyGearOk: '打造',
   },
   onboarding: {
     step: '第{current}/{total}步',

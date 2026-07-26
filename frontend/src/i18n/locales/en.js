@@ -148,6 +148,13 @@ export default {
     speedupTitle: 'Speed up with diamonds?',
     speedupMsg: 'Finish instantly for {cost} 💎?',
     speedupOk: 'Speed up',
+    buildUpgradeTitle: 'Upgrade building?',
+    buildUpgradeMsg: 'Cost: {cost} {res}\nBuild time: {time}\nInstant finish: {speedup} 💎',
+    buildUpgradeOk: 'Upgrade',
+    buildUpgradeMapMsg: '{name}\nBuild time: {time}\nInstant finish: {speedup} 💎',
+    buyGearTitle: 'Craft item?',
+    buyGearMsg: 'Spend resources to craft "{name}"?',
+    buyGearOk: 'Craft',
   },
   onboarding: {
     step: 'Step {current} of {total}',
