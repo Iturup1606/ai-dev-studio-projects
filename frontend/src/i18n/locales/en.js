@@ -1317,7 +1317,7 @@ export default {
   },
   codex: {
     filter: {
-      tank: '🛡 Tank', attacker: '⚔️ Attacker', mageClass: '🔮 Mage', archer: '🏹 Archer', assassin: '🗡 Assassin', cavalry: '🐎 Cavalry', universal: '✨ Versatile',
+      tank: 'Tank', attacker: 'Attacker', mageClass: 'Mage', archer: 'Archer', assassin: 'Assassin', cavalry: 'Cavalry', universal: 'Versatile',
       all: 'All',
       mythic: '💎 Mythic',
       legendary: '🔴 Legendary',

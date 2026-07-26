@@ -1245,7 +1245,7 @@ export default {
   },
   codex: {
     filter: {
-      tank: '🛡 坦克', attacker: '⚔️ 输出', mageClass: '🔮 法师', archer: '🏹 弓手', assassin: '🗡 刺客', cavalry: '🐎 骑兵', universal: '✨ 全能',
+      tank: '坦克', attacker: '输出', mageClass: '法师', archer: '弓手', assassin: '刺客', cavalry: '骑兵', universal: '全能',
       all: '全部',
       mythic: '💎 神话',
       legendary: '🔴 传说',

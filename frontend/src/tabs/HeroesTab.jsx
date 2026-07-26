@@ -352,7 +352,7 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
       <div className="codex-filter-row">
         {CODEX_FILTERS.map(f => (
           <button key={f.key} className={`cdx-filter-btn ${filter===f.key?'cdx-filter-active':''}`}
-            onClick={() => setFilter(f.key)}>{f.labelKey ? t(f.labelKey) : f.label}</button>
+            onClick={() => setFilter(f.key)}>{f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}{f.labelKey ? t(f.labelKey) : f.label}</button>
         ))}
       </div>
       <div className="codex-grid">
@@ -1095,6 +1095,7 @@ export default function HeroesTab({
             className={`cdx-filter-btn ${filter === f.key ? 'cdx-filter-active' : ''}`}
             onClick={() => setFilter(f.key)}
           >
+            {f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}
             {f.labelKey ? t(f.labelKey) : f.label}
           </button>
         ))}

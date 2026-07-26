@@ -464,6 +464,30 @@ def draw_ui_misc_icon(kind: str) -> Image.Image:
         _star(d, cx, cy, 12, 5, (255, 242, 182))
     elif kind == 'levelup':  # прокачка (📈/⬆) — стрелка вверх
         d.polygon([(cx, cy - 22), (cx + 18, cy - 2), (cx + 7, cy - 2), (cx + 7, cy + 20), (cx - 7, cy + 20), (cx - 7, cy - 2), (cx - 18, cy - 2)], fill=(90, 200, 120))
+    elif kind == 'mage':  # класс Маг (🔮) — магический шар
+        d.polygon([(cx - 18, cy + 14), (cx + 18, cy + 14), (cx + 12, cy + 24), (cx - 12, cy + 24)], fill=(88, 68, 118))  # подставка
+        d.ellipse((cx - 16, cy - 18, cx + 16, cy + 14), fill=(120, 90, 205))
+        d.ellipse((cx - 16, cy - 18, cx + 16, cy + 14), outline=(182, 152, 255), width=2)
+        d.ellipse((cx - 10, cy - 13, cx - 2, cy - 5), fill=(215, 195, 255, 190))
+        _star(d, cx + 12, cy - 14, 5, 2, (255, 242, 182))
+    elif kind == 'archer':  # класс Лучник (🏹) — лук со стрелой
+        d.arc((cx - 8, cy - 24, cx + 20, cy + 24), 120, 240, fill=(152, 112, 62), width=4)
+        d.line((cx - 4, cy - 22, cx - 4, cy + 22), fill=(220, 220, 210), width=2)
+        d.line((cx - 20, cy, cx + 16, cy), fill=(182, 142, 92), width=2)
+        d.polygon([(cx + 15, cy - 5), (cx + 24, cy), (cx + 15, cy + 5)], fill=(202, 207, 217))
+        d.polygon([(cx - 20, cy - 4), (cx - 13, cy), (cx - 20, cy + 4)], fill=(200, 70, 70))
+    elif kind == 'assassin':  # класс Ассасин (🗡) — кинжал
+        d.polygon([(cx - 3, cy - 22), (cx + 3, cy - 22), (cx + 2, cy + 8), (cx - 2, cy + 8)], fill=(202, 207, 217))
+        d.polygon([(cx - 3, cy - 22), (cx + 3, cy - 22), (cx, cy - 30)], fill=(232, 237, 247))
+        d.rectangle((cx - 10, cy + 6, cx + 10, cy + 11), fill=(120, 90, 60))
+        d.rectangle((cx - 2, cy + 11, cx + 2, cy + 24), fill=(80, 60, 45))
+        d.ellipse((cx - 3, cy + 22, cx + 3, cy + 28), fill=(200, 70, 70))
+    elif kind == 'cavalry':  # класс Конница (🐎) — подкова
+        d.arc((cx - 15, cy - 16, cx + 15, cy + 16), 150, 30, fill=(162, 132, 76), width=8)
+        for a in (160, 200, 340, 20):
+            rad = math.radians(a)
+            hx = cx + int(math.cos(rad) * 11); hy = cy + int(math.sin(rad) * 11)
+            d.ellipse((hx - 2, hy - 2, hx + 2, hy + 2), fill=(70, 55, 32))
     else:
         d.ellipse((cx - 20, cy - 20, cx + 20, cy + 20), fill=(100, 100, 110))
     return img
@@ -514,6 +538,7 @@ def main() -> None:
         'chest_bronze', 'chest_silver', 'chest_gold', 'chest_hero', 'chest_legend',
         'shield', 'helm', 'boots', 'ring', 'amulet', 'heart', 'brain', 'muscle',
         'target', 'clover', 'monster', 'anvil', 'star', 'levelup',
+        'mage', 'archer', 'assassin', 'cavalry',
     ]
     for kind in ui_misc:
         save_webp(draw_ui_misc_icon(kind), PUB / 'ui' / 'misc' / f'icon-{kind.replace("_", "-")}.webp')

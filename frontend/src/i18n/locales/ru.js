@@ -1321,7 +1321,7 @@ export default {
   },
   codex: {
     filter: {
-      tank: '🛡 Танк', attacker: '⚔️ Атакер', mageClass: '🔮 Маг', archer: '🏹 Лучник', assassin: '🗡 Ассасин', cavalry: '🐎 Конница', universal: '✨ Универсал',
+      tank: 'Танк', attacker: 'Атакер', mageClass: 'Маг', archer: 'Лучник', assassin: 'Ассасин', cavalry: 'Конница', universal: 'Универсал',
       all: 'Все',
       mythic: '💎 Мифик',
       legendary: '🔴 Легенд.',

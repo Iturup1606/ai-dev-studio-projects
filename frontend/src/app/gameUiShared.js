@@ -379,14 +379,14 @@ export const CODEX_FILTERS = [
   { key:'rare', label:'🟣 Редкие', labelKey:'codex.filter.rare' },
   { key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
   { key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
-  // 1.5: вместо рас — фильтры по боевым классам героев.
-  { key:'class:танк', label:'🛡 Танк', labelKey:'codex.filter.tank' },
-  { key:'class:атакер', label:'⚔️ Атакер', labelKey:'codex.filter.attacker' },
-  { key:'class:маг', label:'🔮 Маг', labelKey:'codex.filter.mageClass' },
-  { key:'class:лучник', label:'🏹 Лучник', labelKey:'codex.filter.archer' },
-  { key:'class:ассасин', label:'🗡 Ассасин', labelKey:'codex.filter.assassin' },
-  { key:'class:конница', label:'🐎 Конница', labelKey:'codex.filter.cavalry' },
-  { key:'class:универсал', label:'✨ Универсал', labelKey:'codex.filter.universal' },
+  // 1.5: вместо рас — фильтры по боевым классам героев. img (1.5.8) — иконки классов.
+  { key:'class:танк', label:'🛡 Танк', labelKey:'codex.filter.tank', img: uiAsset('/images/ui/misc/icon-shield.webp') },
+  { key:'class:атакер', label:'⚔️ Атакер', labelKey:'codex.filter.attacker', img: uiAsset('/images/ui/misc/icon-sword.webp') },
+  { key:'class:маг', label:'🔮 Маг', labelKey:'codex.filter.mageClass', img: uiAsset('/images/ui/misc/icon-mage.webp') },
+  { key:'class:лучник', label:'🏹 Лучник', labelKey:'codex.filter.archer', img: uiAsset('/images/ui/misc/icon-archer.webp') },
+  { key:'class:ассасин', label:'🗡 Ассасин', labelKey:'codex.filter.assassin', img: uiAsset('/images/ui/misc/icon-assassin.webp') },
+  { key:'class:конница', label:'🐎 Конница', labelKey:'codex.filter.cavalry', img: uiAsset('/images/ui/misc/icon-cavalry.webp') },
+  { key:'class:универсал', label:'✨ Универсал', labelKey:'codex.filter.universal', img: uiAsset('/images/ui/misc/icon-star.webp') },
 ];
 
 export function heroMatchesCodexFilter(hero, filter) {
