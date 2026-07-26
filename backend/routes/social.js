@@ -40,9 +40,11 @@ function registerSocialRoutes(app, deps) {
 
   // Load a target that may not be in this instance's memory (KV), and cache it
   // into `users` so saveDataToDisk(...) persists the mutation.
+  // 1.5.8 (баг «не добавляются друзья»): ВСЕГДА перезагружаем цель из KV, а не
+  // отдаём закэшированный users[id] со устаревшей версией — иначе CAS-сохранение
+  // цели (saveUser по _storageVersion) конфликтует и запрос дружбы падает.
   async function loadTarget(id) {
     if (!id) return null;
-    if (users[id]) return users[id];
     if (storage && storage.loadUser) {
       try {
         const u = await storage.loadUser(id);
@@ -51,7 +53,7 @@ function registerSocialRoutes(app, deps) {
         console.error('⚠️  loadTarget social:', e.message);
       }
     }
-    return null;
+    return users[id] || null;
   }
 
   const powerOf = (u) => { try { return heroPower(u); } catch { return 0; } };
