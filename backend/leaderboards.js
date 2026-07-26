@@ -149,9 +149,11 @@ function buildFloorLeaderboard(users, limit = 50) {
 }
 
 function buildWinsLeaderboard(users, limit = 50) {
+  // Сортировка по PvP-победам (как и отображение winsEntry) — раньше сортировали
+  // по ОБЩИМ победам, и данж-гриндер обгонял топ PvP при выводе PvP-чисел.
   return Object.values(users)
     .filter((u) => hasHeroes(u) && !isTestAccount(u.id))
-    .sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.pveTier || 0) - (a.pveTier || 0))
+    .sort((a, b) => pvpWinsOf(b) - pvpWinsOf(a) || (b.pveTier || 0) - (a.pveTier || 0))
     .slice(0, limit)
     .map((u, i) => ({ ...winsEntry(u), rank: i + 1 }));
 }
@@ -159,7 +161,7 @@ function buildWinsLeaderboard(users, limit = 50) {
 function buildAphroditesLeaderboard(users, limit = 50) {
   return Object.values(users)
     .filter((u) => hasHeroes(u) && !isTestAccount(u.id) && u.gender === 'female')
-    .sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.pveTier || 0) - (a.pveTier || 0))
+    .sort((a, b) => pvpWinsOf(b) - pvpWinsOf(a) || (b.pveTier || 0) - (a.pveTier || 0))
     .slice(0, limit)
     .map((u, i) => ({ ...winsEntry(u), rank: i + 1 }));
 }

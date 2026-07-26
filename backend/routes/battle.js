@@ -623,6 +623,12 @@ function registerBattleRoutes(app, deps) {
     }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';
+    // Бой против «тренировочного манекена» (нет реального соперника в бракете):
+    // враг — ослабленный клон самого игрока. Такой бой НЕ влияет на рейтинг арены
+    // и НЕ засчитывается в PvP-лидерборд (Champions/Aphrodites) — иначе в бете
+    // манекен = гарант-победы и накрутка топа (см. аудит). Тренировочная награда
+    // остаётся.
+    const isBot = !opponentId;
     applyBattleDmg(user, heroUids, 1, { won });
     questProgress(user, 'battles');
     const requestId = req.securityContext?.requestId;
@@ -631,7 +637,7 @@ function registerBattleRoutes(app, deps) {
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'pvp_win');
-      bumpModeWin(user, 'pvp');
+      if (!isBot) bumpModeWin(user, 'pvp'); // Champions/Aphrodites — только реальные PvP-победы
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
 
@@ -657,7 +663,20 @@ function registerBattleRoutes(app, deps) {
 
     const userRatingAtStart = sessionResult.session.userRating ?? user.arenaRating ?? 1000;
     const oppRatingAtStart = sessionResult.session.opponentRating ?? userRatingAtStart;
-    const pvpOutcome = applyPvpSeasonOutcome(user, {
+    // Манекен не меняет рейтинг/сезонные очки/seasonPvpWins — no-op outcome.
+    const pvpOutcome = isBot ? {
+      ratingBefore: userRatingAtStart,
+      ratingAfter: user.arenaRating ?? userRatingAtStart,
+      ratingDelta: 0,
+      seasonPointsBefore: user.seasonPoints || 0,
+      seasonPointsAfter: user.seasonPoints || 0,
+      seasonPointsDelta: 0,
+      tierBefore: null,
+      tierAfter: null,
+      tierPromoted: false,
+      opponentRating: oppRatingAtStart,
+      bot: true,
+    } : applyPvpSeasonOutcome(user, {
       won,
       opponentId,
       opponentRating: oppRatingAtStart,
