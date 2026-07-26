@@ -943,9 +943,17 @@ async function loadDataFromDisk() {
     const pickRandomHero = (pool) => pool[Math.floor(Math.random() * pool.length)];
     const awardFn = (u, { crystals, heroId }) => {
       u.resources = u.resources || {};
-      // 1.5.8: кристаллы-приз приходят письмом с кнопкой «Забрать» (игрок офлайн).
-      if (crystals) deliverRewardMail(u, { title: 'Приз «Кровавый Призыв»', body: 'Награда за место в месячном конкурсе рефералов. Заберите приз!', rewards: { crystals }, source: 'contest' });
-      if (heroId) { const tpl = HERO_TEMPLATES.find((t) => t.id === heroId); if (tpl) addHeroToUser(u, tpl); }
+      // 1.5.8: приз приходит письмом с кнопкой «Забрать» (игрок офлайн). Герой
+      // добавляется сразу в коллекцию, но упомянут в письме — чтобы игрок понимал,
+      // откуда у него герой (клейм-почта не умеет выдавать героев).
+      let heroName = null;
+      if (heroId) { const tpl = HERO_TEMPLATES.find((t) => t.id === heroId); if (tpl) { addHeroToUser(u, tpl); heroName = tpl.name || tpl.id; } }
+      if (crystals || heroName) {
+        const body = heroName
+          ? `Награда за место в месячном конкурсе рефералов «Кровавый Призыв»: ${crystals ? crystals + '💎 и ' : ''}герой «${heroName}» (уже в вашей коллекции)${crystals ? '. Заберите алмазы!' : '.'}`
+          : 'Награда за место в месячном конкурсе рефералов «Кровавый Призыв». Заберите приз!';
+        deliverRewardMail(u, { title: 'Приз «Кровавый Призыв»', body, rewards: crystals ? { crystals } : {}, source: 'contest' });
+      }
     };
     const result = limitedOffer.distributeContestPrizes(allUsers, pickRandomHero, awardFn, state, Date.now());
     if (result.distributed) {

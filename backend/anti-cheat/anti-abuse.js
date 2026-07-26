@@ -101,6 +101,11 @@ function runAntiAbuseChecks(deps, user, action, req, meta = {}) {
   return flags;
 }
 
+// 1.5.8: дневной ЖЁСТКИЙ потолок боёв (анти-бот). Все режимы уже гейтятся
+// (данж/башня — по глубине, волны 1/день, карта 1/этап/день, PvP 10/день), поэтому
+// живой игрок физически не делает столько; порог с большим запасом ловит только
+// автоматизацию. В отличие от velocity-флага (только лог) — это реальный блок на день.
+const DAILY_BATTLE_HARD_CAP = 1200;
 function assertActionAllowed(user, area) {
   const { isSoftLocked } = require('./security-profile');
   if (isSoftLocked(user, area)) {
@@ -110,6 +115,16 @@ function assertActionAllowed(user, area) {
       code: 'SOFT_LOCKED',
       area,
     };
+  }
+  if (area === 'battles' || area === 'pvp') {
+    if (getDailyCounter(user, 'battlesRecent') >= DAILY_BATTLE_HARD_CAP) {
+      return {
+        ok: false,
+        error: 'Дневной лимит боёв достигнут — возвращайтесь завтра',
+        code: 'DAILY_BATTLE_CAP',
+        area,
+      };
+    }
   }
   return { ok: true };
 }
