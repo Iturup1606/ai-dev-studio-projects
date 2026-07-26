@@ -607,7 +607,11 @@ test('параллельные /api/guild/mine пересчитывают HP б�
     ]);
     assert.equal(r1.status, 200);
     assert.equal(r2.status, 200);
-    assert.equal(findUserCalls, 2, 'пересчёт один: каждый член прочитан по разу');
+    // 4 = 2 (пересчёт HP босса, по разу на члена, дедуп через _scaling)
+    //   + 2 (предзагрузка ростера: оба параллельных /mine грузят отсутствующего
+    //     u2 из KV в свою локальную карту — см. guild.js). Дедуп самого пересчёта
+    //     подтверждён powerPending=false и scaledPower=2400 ниже.
+    assert.equal(findUserCalls, 4, 'HP-пересчёт (2) + предзагрузка ростера обоими запросами (2)');
     assert.equal(guild.boss.powerPending, false);
     assert.equal(guild.boss.scaledPower, 2400);
   } finally {

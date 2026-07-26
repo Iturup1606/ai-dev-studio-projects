@@ -2210,16 +2210,19 @@ function publicState(user, { lite = false } = {}) {
   };
 }
 
+// Арена/PvP оперирует силой БОЕВОГО ОТРЯДА (3 героя, что реально дерутся), а не
+// всего ростера — чтобы «оценка силы отряда» на арене совпадала с главной и
+// профилем (там показывается отряд), и подбор шёл по реальной боевой силе.
 function pickPvpOpponent(userId) {
-  return pickPvpOpponentSeason(userId, users, heroPower);
+  return pickPvpOpponentSeason(userId, users, battleTeamPower);
 }
 
 function listPvpOpponents(userId, opts) {
-  return listPvpOpponentsSeason(userId, users, heroPower, opts);
+  return listPvpOpponentsSeason(userId, users, battleTeamPower, opts);
 }
 
 function previewPvpOpponent(userId, opponentId) {
-  return previewPvpOpponentSeason(userId, opponentId, users, heroPower);
+  return previewPvpOpponentSeason(userId, opponentId, users, battleTeamPower);
 }
 
 function addHeroToUser(user, template) {

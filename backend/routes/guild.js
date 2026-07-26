@@ -32,11 +32,12 @@ const GUILD_BOSS_MAX_DMG_PCT = 0.2;
 const GUILD_BOSS_POWER_REF = 1500;
 // Поражение в бою с боссом: отряд восстанавливается 10 минут.
 const GUILD_BOSS_RECOVER_MS = 10 * 60 * 1000;
-// Статы босса ×2.1 от базовой формулы (1.5.8: было 1.3 — босс почти не наносил
-// урона героям и не ощущался угрозой). Теперь бьёт заметно, поражение и
-// восстановление отряда реальны; %HP-кап (GUILD_BOSS_MAX_DMG_PCT) не даёт
+// Статы босса ×1.7 от базовой формулы (1.5.8: было 1.3 — босс почти не наносил
+// урона героям и не ощущался угрозой; ×2.1 в свою очередь ваншотил слабые отряды
+// новичков — см. аудит). 1.7 — компромисс: заметный урон и реальное поражение,
+// но не мгновенный вайп на 1-м уровне. %HP-кап (GUILD_BOSS_MAX_DMG_PCT) не даёт
 // сильному отряду закрыть рейд одним ударом.
-const GUILD_BOSS_STAT_MULT = 2.1;
+const GUILD_BOSS_STAT_MULT = 1.7;
 // Боевая стойка для BattleScene; boss.icon остаётся для карточки/панели альянса.
 const BOSS_BATTLE_IMAGE = '/images/alliance/boss/varkhan-battle-stance.webp';
 
@@ -171,9 +172,9 @@ function registerGuildRoutes(app, deps) {
     return guilds[id];
   }
 
-  function publicGuild(guild) {
+  function publicGuild(guild, usersOverride) {
     refreshRaidBoss(guild);
-    return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), users, heroPower);
+    return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), usersOverride || users, heroPower);
   }
 
   // Вышедший/исключённый игрок не должен оставаться в гарнизоне фортов:
@@ -218,7 +219,17 @@ function registerGuildRoutes(app, deps) {
     const g = guilds[user.guildId];
     // Свежий босс спавнится с базовым HP — пересчитываем от силы альянса один раз.
     if (g.boss?.powerPending) await scaleRaidBossHp(g, g.boss);
-    const guild = publicGuild(g);
+    // Serverless: профили части участников могли не попасть в память этого
+    // инстанса — publicAlliance их отфильтровывал (.filter(Boolean)) и ростер
+    // выглядел неполным. Подгружаем недостающих из KV в локальную карту (без
+    // мутации глобального users), чтобы список участников был полным.
+    const memberUsers = { ...users };
+    await Promise.all((g.members || [])
+      .filter((uid) => !memberUsers[uid])
+      .map(async (uid) => {
+        try { const m = await findUser(uid); if (m) memberUsers[uid] = m; } catch { /* недоступный профиль — пропускаем */ }
+      }));
+    const guild = publicGuild(g, memberUsers);
     if (guild.boss) {
       guild.boss.attacksRemaining = bossAttemptsRemaining(user);
       guild.boss.recoverUntil = user.guildBossStats?.recoverUntil || 0;
