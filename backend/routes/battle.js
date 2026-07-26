@@ -89,6 +89,7 @@ function registerBattleRoutes(app, deps) {
     capRewardCrystals,
     buildPlayerBattleTeam,
     buildBattleTeamSnapshot,
+    heroPower,
     buildCombatReport,
     awardAllianceGlory,
     spawnAllianceChest,
@@ -200,7 +201,9 @@ function registerBattleRoutes(app, deps) {
     const isPvp = req.query.mode === 'pvp';
     const snapshot = buildBattleTeamSnapshot(user, { isPvp });
     if (!snapshot.ok) return res.status(snapshot.status || 400).json({ error: snapshot.error, code: snapshot.code });
-    res.json(snapshot);
+    // accountPower — ПОЛНАЯ мощь игрока (весь ростер + все бонусы), показывается в
+    // шапке панели; разбивка ниже остаётся по боевому отряду.
+    res.json({ ...snapshot, accountPower: heroPower(user) });
   });
 
   app.post('/api/battle/combat-report/simulate', (req, res) => {

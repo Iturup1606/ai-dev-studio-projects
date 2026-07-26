@@ -1209,7 +1209,10 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const { openInfo } = useInfo();
   const heroesPower = powerBreakdown?.heroes ?? power;
   const equipPower = powerBreakdown?.equipment ?? Object.values(equipBonus || {}).reduce((s, v) => s + v, 0) * 3;
-  const totalPower = powerBreakdown?.total ?? (power + equipPower);
+  // Заголовок мощи = ПОЛНАЯ мощь игрока (user.power: отряд со всеми бонусами +
+  // резерв), как на главной/арене/в рейтинге. powerBreakdown ниже — детализация
+  // боевого отряда (герои/экипировка), поэтому сумма полос может быть меньше.
+  const totalPower = power ?? powerBreakdown?.total ?? (heroesPower + equipPower);
   const combatRating = powerBreakdown?.combatRating;
   // Общие (отрядные) бонусы — таланты/исследования/здания, display-only (user.squadBonuses с бэка).
   const sharedBonusRows = (() => {

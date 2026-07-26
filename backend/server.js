@@ -1926,8 +1926,25 @@ registerQuestRoutes(app, {
 // registerBuildingRoutes — после объявления guilds (см. ниже)
 
 // ── Общая мощь игрока — герои + прокачка статов + снаряжение лорда ──
+// Полная мощь игрока (единое число на главной, арене, в рейтинге, профиле):
+// боевой отряд со ВСЕМИ бонусами (здания/исследования, экипировка лорда, витрина,
+// крафт-бусты, синергия) + базовая мощь остальных героев ростера. Фолбэк на
+// базовую формулу, если отряд не собран/копает или профиль неполный.
 function heroPower(user) {
-  return calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems);
+  const heroes = user?.heroes || [];
+  if (!heroes.length) return 0;
+  try {
+    const snap = buildBattleTeamSnapshot(user, { isPvp: false });
+    if (snap.ok) {
+      const teamSet = new Set(snap.heroUids);
+      const kazarmaLvl = user.buildings?.kazarma?.level || 1;
+      const reserve = heroes
+        .filter((h) => !teamSet.has(h.uid))
+        .map((h) => heroToBattler(h, kazarmaLvl, user));
+      return Math.round(snap.power.final + teamPowerSum(reserve));
+    }
+  } catch { /* неполный профиль/отряд копает — базовый расчёт ниже */ }
+  return Math.round(calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems));
 }
 
 function battleTeamPower(user) {
@@ -3921,6 +3938,7 @@ registerBattleRoutes(app, {
   capRewardCrystals,
   buildPlayerBattleTeam,
   buildBattleTeamSnapshot,
+  heroPower,
   buildCombatReport,
   awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
   spawnAllianceChest: (guild, reason, rewards) => alliance.spawnAllianceChest(guild, reason, rewards),

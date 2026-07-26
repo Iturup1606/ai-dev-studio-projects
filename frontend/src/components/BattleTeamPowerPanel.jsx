@@ -30,7 +30,9 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
   if (!teamKey) return null;
 
   const layers = teamPowerLayerRows(snapshot);
-  const finalPower = snapshot?.power?.final;
+  // Шапка — ПОЛНАЯ мощь игрока (весь ростер + все бонусы), как на главной/арене/
+  // в рейтинге. Разбивка в теле остаётся по боевому отряду.
+  const finalPower = snapshot?.accountPower ?? snapshot?.power?.final;
 
   return (
     <div className="battle-team-power">
