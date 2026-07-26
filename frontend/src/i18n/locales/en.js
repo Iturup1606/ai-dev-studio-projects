@@ -1275,6 +1275,7 @@ export default {
     mineLevel: 'Mine lv. {n}',
     collectShort: 'Collect',
     collectAllShort: 'Collect all',
+    notice: { noFreeSquads: 'No free squads — all are working in the mines', allOwned: 'All mines captured — squads are gathering resources' },
     filled: 'Full',
     lvlShort: 'Lv.{n}',
     squadN: 'Squad {n}',

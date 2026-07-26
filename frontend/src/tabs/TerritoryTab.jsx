@@ -68,6 +68,13 @@ export default function TerritoryTab({
   const pendingHere = state?.claimed ? territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult) : 0;
   const recallPenalty = state?.claimed ? recallPenaltyPctUI(state) : 0;
 
+  // 1.5.8: заметный статус на уровне глаз (центр экрана) — раньше инфо была только
+  // в HUD сверху и в карточке шахты, игроки не замечали, что отряды заняты/боёв нет.
+  const allMinesOwned = ownedCount >= TERRITORY_PLOTS.length;
+  const eyeNotice = allMinesOwned
+    ? t('territory.notice.allOwned')
+    : (freeList.length === 0 ? t('territory.notice.noFreeSquads') : null);
+
   async function handleCollectAll() {
     if (!hasCollectable || collectAllBusy) return;
     setCollectAllBusy(true);
@@ -98,6 +105,10 @@ export default function TerritoryTab({
           {collectAllBusy ? '…' : t('territory.collectAllShort')}
         </button>
       </div>
+
+      {eyeNotice && !plot && (
+        <div className="ter-eye-notice" role="status">{eyeNotice}</div>
+      )}
 
       <IsoTerritoryMap
         territory={territory}

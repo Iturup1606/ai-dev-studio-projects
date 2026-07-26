@@ -1,19 +1,29 @@
 /* Изометрическая карта территорий: фон-долина + восемь площадок-рудников. */
 .iso-ter {
   width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
 }
 
-/* Холст во всю ширину экрана, без рамок и скруглений — чистая карта. */
+/* 1.5.8: холст масштабируется по ВЫСОТЕ экрана с сохранением пропорций карты
+   (1024×1536). Плашки-рудники позиционируются в % от холста, поэтому уменьшение/
+   увеличение холста их не сдвигает — карта заполняет экран без тёмной полосы снизу
+   (по бокам портретная карта чуть выходит за края, рудники остаются в кадре). */
 .iso-ter__canvas {
   position: relative;
-  width: 100%;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1024 / 1536;
   line-height: 0;
 }
 
 .iso-ter__bg {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -399,15 +409,40 @@
    зона заполняется «продолжением долины» — тёмно-зелёным градиентом вместо
    чёрной полосы. Плитки-рудники позиционируются в % от canvas, поэтому саму
    карту не растягиваем/не кропим (иначе точки рудников уедут) — заполняем фон. */
+/* 1.5.8: карта заполняет весь экран по высоте — держим определённую высоту
+   (absolute inset:0) и flex-колонку, чтобы .iso-ter получил высоту, а холст
+   отмасштабировался по ней. Фон-подложка под боковым выходом портретной карты. */
 .ter-screen {
-  position: relative;
-  min-height: 100%;
+  position: absolute;
+  inset: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(ellipse 120% 60% at 50% 100%, rgba(30, 50, 24, 0.55), transparent 70%),
-    linear-gradient(180deg, #12190f 0%, #0d140b 55%, #080d07 100%);
+  overflow: hidden;
+  background: linear-gradient(180deg, #12190f 0%, #0d140b 55%, #080d07 100%);
 }
 .ter-screen .iso-ter {
   flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 1.5.8: заметный статус на уровне глаз (по центру), не блокирует тапы по карте. */
+.ter-eye-notice {
+  position: absolute;
+  z-index: 6;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 82%;
+  padding: 10px 16px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f6e2b0;
+  background: rgba(12, 9, 6, 0.82);
+  border: 1px solid rgba(214, 168, 84, 0.5);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
 }

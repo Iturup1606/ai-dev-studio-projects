@@ -1203,6 +1203,7 @@ export default {
     mineLevel: '矿场 {n} 级',
     collectShort: '收取',
     collectAllShort: '全部收取',
+    notice: { noFreeSquads: '没有空闲小队——全部在矿场作业', allOwned: '所有矿场已占领——小队正在采集资源' },
     filled: '已满',
     lvlShort: '{n}级',
     squadN: '第{n}队',

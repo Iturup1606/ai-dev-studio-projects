@@ -1279,6 +1279,7 @@ export default {
     mineLevel: 'Шахта ур. {n}',
     collectShort: 'Собрать',
     collectAllShort: 'Собрать всё',
+    notice: { noFreeSquads: 'Нет свободных отрядов — все заняты в шахтах', allOwned: 'Все шахты захвачены — отряды добывают ресурсы' },
     filled: 'Заполнена',
     lvlShort: 'Ур.{n}',
     squadN: 'Отряд {n}',
