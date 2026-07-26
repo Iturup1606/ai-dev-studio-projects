@@ -62,6 +62,23 @@ function playerReport(user, helpers = {}) {
       hasCustomImage: !!user.avatarImage,
     },
     title: currentTitle(user),
+    // 1.5.8: прогресс и победы по режимам (для аудита накрутки).
+    progress: {
+      lordLevel: user.lordLevel ?? user.level ?? 1,
+      dungeonFloor: Number(user.pveTier || 0),
+      towerFloor: Number(user.towerFloor || 0),
+      mapStagesCleared: Object.values(user.mapProgress || {}).reduce((s, v) => s + Math.max(0, (Number(v) ?? -1) + 1), 0),
+      totalWins: Number(user.wins || 0),
+      totalLosses: Number(user.losses || 0),
+      winsByMode: {
+        dungeon: Number(user.winsByMode?.dungeon || 0),
+        tower: Number(user.winsByMode?.tower || 0),
+        map: Number(user.winsByMode?.map || 0),
+        waves: Number(user.winsByMode?.waves || 0),
+        pvp: Number(user.winsByMode?.pvp || 0),
+      },
+      arenaRating: Number(user.arenaRating || 0),
+    },
     achievements: {
       completed: completedAchievementsCount(user),
       claimedIds: Object.keys(user.achievementsClaimed || {}),

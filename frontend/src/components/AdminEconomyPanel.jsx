@@ -621,6 +621,27 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               ))}
             </div>
 
+            {player.progress && (
+              <>
+                <h3>Прогресс и победы по режимам</h3>
+                <div className="admin-economy__cards admin-retention__cards">
+                  <article><span>🕳 Данж (глубина)</span><strong>{player.progress.dungeonFloor}</strong></article>
+                  <article><span>🗼 Башня (этаж)</span><strong>{player.progress.towerFloor}</strong></article>
+                  <article><span>🗺 Карта (этапов)</span><strong>{player.progress.mapStagesCleared}</strong></article>
+                  <article><span>🏅 Рейтинг арены</span><strong>{fmt(player.progress.arenaRating)}</strong></article>
+                </div>
+                <div className="admin-mail__rewards admin-player__resources">
+                  <div className="admin-economy__metric"><span>Всего побед</span><b>{fmt(player.progress.totalWins)}</b></div>
+                  <div className="admin-economy__metric"><span>Поражений</span><b>{fmt(player.progress.totalLosses)}</b></div>
+                  <div className="admin-economy__metric"><span>🕳 Побед в данже</span><b>{fmt(player.progress.winsByMode.dungeon)}</b></div>
+                  <div className="admin-economy__metric"><span>🗼 Побед в башне</span><b>{fmt(player.progress.winsByMode.tower)}</b></div>
+                  <div className="admin-economy__metric"><span>🗺 Побед на карте</span><b>{fmt(player.progress.winsByMode.map)}</b></div>
+                  <div className="admin-economy__metric"><span>🌊 Побед в волнах</span><b>{fmt(player.progress.winsByMode.waves)}</b></div>
+                  <div className="admin-economy__metric"><span>⚔ Побед в PvP</span><b>{fmt(player.progress.winsByMode.pvp)}</b></div>
+                </div>
+              </>
+            )}
+
             <h3>Кошелёк и реальные деньги</h3>
             <div className="admin-economy__cards admin-retention__cards">
               <article><span>💵 Занёс реальных денег</span><strong>${(player.realMoneyUsd ?? 0).toFixed(2)}</strong></article>

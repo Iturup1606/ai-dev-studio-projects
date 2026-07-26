@@ -10,6 +10,13 @@ const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
+// 1.5.8: учёт побед по режимам (данж/башня/карта/волны/PvP) — для админ-панели и
+// рейтинга «Чемпионы»/«Афродиты» (там теперь считаются ТОЛЬКО победы в PvP).
+function bumpModeWin(user, mode) {
+  if (!user.winsByMode || typeof user.winsByMode !== 'object') user.winsByMode = {};
+  user.winsByMode[mode] = (user.winsByMode[mode] || 0) + 1;
+}
+
 // Карта выдаёт 2 случайных ресурса из 4 (+ алмазы отдельно). Выбор детерминирован
 // по battleId, чтобы повтор идемпотентного запроса дал ту же награду (1.5.7).
 const MAP_RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron'];
@@ -407,6 +414,7 @@ function registerBattleRoutes(app, deps) {
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'pve_win');
+      bumpModeWin(user, isMap ? 'map' : 'dungeon');
       if (isMap && worldIdx != null && stageIdx != null) {
         updateMapProgressOnWin(user, worldIdx, stageIdx);
         markMapStageCompletedToday(user, worldIdx, stageIdx);
@@ -619,6 +627,7 @@ function registerBattleRoutes(app, deps) {
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'pvp_win');
+      bumpModeWin(user, 'pvp');
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
 
@@ -750,6 +759,7 @@ function registerBattleRoutes(app, deps) {
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
       awardAllianceGlory?.(user, 'tower_floor');
+      bumpModeWin(user, 'tower');
     } else user.losses = (user.losses || 0) + 1;
 
     const isNewFloor = result.winner === 'A' && floor === currentFloor + 1;
@@ -918,7 +928,7 @@ function registerBattleRoutes(app, deps) {
 
     applyBattleDmg(user, heroUids, 0.5, { won: wavesWon > 0 });
     questProgress(user, 'battles');
-    if (wavesWon > 0) user.wins = (user.wins || 0) + 1;
+    if (wavesWon > 0) { user.wins = (user.wins || 0) + 1; bumpModeWin(user, 'waves'); }
     else user.losses = (user.losses || 0) + 1;
 
     // Поражение (0 выигранных волн) — без наград; иначе награда за выигранные волны.

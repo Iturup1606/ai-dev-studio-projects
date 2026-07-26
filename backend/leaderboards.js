@@ -36,12 +36,16 @@ function floorSortScore(user) {
   return pve * 1_000_000 + tower * 1_000 + map;
 }
 
-// Композитный скор PvP-борда: сохраняет tie-break старой сортировки
-// (wins desc, затем pveTier desc) в одном числе для ZSET.
+// Рейтинг «Чемпионы»/«Афродиты» (1.5.8): считаются ТОЛЬКО победы в PvP
+// (user.winsByMode.pvp), а не суммарные. Tie-break — глубина данжа. Композит в
+// одно число для ZSET.
 const WINS_TIER_FACTOR = 1000;
+function pvpWinsOf(user) {
+  return (user.winsByMode && Number(user.winsByMode.pvp)) || 0;
+}
 function winsSortScore(user) {
   const tier = Math.min(Math.max(user.pveTier || 0, 0), WINS_TIER_FACTOR - 1);
-  return (user.wins || 0) * WINS_TIER_FACTOR + tier;
+  return pvpWinsOf(user) * WINS_TIER_FACTOR + tier;
 }
 
 const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
@@ -102,7 +106,7 @@ function winsEntry(u) {
     id: u.id,
     firstName: displayLordName(u),
     lordAvatarTemplateId: effectiveLordAvatarId(u),
-    wins: u.wins || 0,
+    wins: pvpWinsOf(u),           // «Чемпионы» ранжируются по PvP-победам
     gender: u.gender || 'male',
   };
 }

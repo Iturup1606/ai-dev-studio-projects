@@ -989,7 +989,7 @@ function saveDataToDisk(...explicitUserIds) {
   // (power) меняют метрики через saveDataToDisk, обвязывать каждый роут не
   // нужно. Fire-and-forget: ошибки логируем, игровой ответ не блокируем.
   for (const u of Object.values(usersPayload)) {
-    updateUserLeaderboards(u, heroPower, storage)
+    updateUserLeaderboards(u, battleTeamPower, storage)
       .catch((e) => console.warn('⚠️  leaderboard hook:', e.message));
   }
 
@@ -1779,10 +1779,10 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
 
   let board;
   switch (leaderboard) {
-    case 'power': board = buildPowerLeaderboard(pool, heroPower, 100); break;
+    case 'power': board = buildPowerLeaderboard(pool, battleTeamPower, 100); break;
     case 'floors': board = buildFloorLeaderboard(pool, 100); break;
     case 'wins': board = buildWinsLeaderboard(pool, 100); break;
-    case 'pvp': board = buildPvpLeaderboard(pool, heroPower, 100); break;
+    case 'pvp': board = buildPvpLeaderboard(pool, battleTeamPower, 100); break;
     case 'prosperity': board = buildProsperityLeaderboard(pool, 100); break;
     default: board = [];
   }
@@ -4039,7 +4039,7 @@ app.get('/api/pvp/leaderboard', guardAsync(async (req, res) => {
   } catch (e) {
     console.error('⚠️  loadAllUsers pvp leaderboard:', e.message);
   }
-  const leaderboard = buildPvpLeaderboard(pool, heroPower, limit);
+  const leaderboard = buildPvpLeaderboard(pool, battleTeamPower, limit);
   res.json({ leaderboard, season: currentSeasonInfo() });
 }));
 

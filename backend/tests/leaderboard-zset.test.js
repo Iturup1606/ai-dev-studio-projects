@@ -17,6 +17,7 @@ function makeUser(n, overrides = {}) {
     heroes: [{ templateId: 'orc_warrior' }],
     power: n * 100,
     wins: n * 3,
+    winsByMode: { pvp: n * 3 }, // «Чемпионы»/«Афродиты» — по PvP-победам (1.5.8)
     losses: n,
     pveTier: (n * 7) % 11,
     towerFloor: n * 2,
