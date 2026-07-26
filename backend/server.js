@@ -3948,8 +3948,13 @@ app.post('/api/castle/invest', guardAsync(async (req, res) => {
 // 1.4.7: GET /api/shop/status/:userId удалён вместе с золотым магазином
 // (каталог пакетов и кулдауны shopPackLastAt больше не существуют).
 
+// Dev-инструменты (в т.ч. debug-фаусеты ресурсов) доступны ТОЛЬКО на локальной
+// машине. На любом Vercel-деплое (VERCEL=1 — прод/превью/бета) они закрыты,
+// даже если NODE_ENV не выставлен строго в 'production'. Это защита от
+// открытого принтера ресурсов /api/debug/give-resources на бете.
 const IS_DEV_SERVER = process.env.NODE_ENV !== 'production'
-  && process.env.DEV_TOOLS !== '0';
+  && process.env.DEV_TOOLS !== '0'
+  && !process.env.VERCEL;
 
 app.post('/api/dev/boss-victory', (req, res) => {
   if (!IS_DEV_SERVER) return res.status(403).json({ error: 'Dev only' });
@@ -4438,7 +4443,7 @@ app.post('/api/wheel/spin', (req, res) => {
 //  DEBUG — только для тестирования, потом можно убрать
 // ============================================================
 app.post('/api/debug/give-resources', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!IS_DEV_SERVER) {
     return res.status(404).json({ error: 'not found' });
   }
   const { userId, gold=0, wood=0, stone=0, crystals=0, bloodRubies=0 } = req.body;
@@ -4453,7 +4458,7 @@ app.post('/api/debug/give-resources', (req, res) => {
 });
 
 app.get('/api/debug/user/:userId', guardAsync(async (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!IS_DEV_SERVER) {
     return res.status(404).json({ error: 'not found' });
   }
   const userId = String(req.params.userId || '');
@@ -4494,7 +4499,7 @@ app.get('/api/debug/user/:userId', guardAsync(async (req, res) => {
 }));
 
 app.get('/api/debug/storage', guardAsync(async (_req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!IS_DEV_SERVER) {
     return res.status(404).json({ error: 'not found' });
   }
   let ping = { ok: false, error: 'ping_failed' };
@@ -4575,7 +4580,7 @@ function ensureCatalogSync(user) {
 }
 
 app.post('/api/debug/restore-new-heroes', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!IS_DEV_SERVER) {
     return res.status(404).json({ error: 'not found' });
   }
   const { userId } = req.body || {};

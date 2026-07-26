@@ -258,7 +258,8 @@ function registerBattleRoutes(app, deps) {
     const lock = ac.assertActionAllowed(user, 'pvp');
     if (!lock.ok) return res.status(403).json(lock);
     if (pvpLocked(user)) return res.status(403).json(pvpLockPayload);
-    const limit = Math.min(100, Math.max(10, Number(req.query?.limit) || 60));
+    // Список = 10 соперников выше по рейтингу + 10 ниже (limit делится пополам).
+    const limit = Math.min(40, Math.max(2, Number(req.query?.limit) || 20));
     res.json(listPvpOpponents(req.params.userId, { limit }));
   });
 

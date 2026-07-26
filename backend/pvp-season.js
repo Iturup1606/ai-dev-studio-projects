@@ -392,15 +392,21 @@ function opponentCard(opp, myPower) {
   };
 }
 
-function listPvpOpponents(userId, users, heroPowerFn, { limit = 60 } = {}) {
+// Сколько соперников показывать по каждую сторону рейтинга (выше/ниже игрока).
+const PVP_LIST_PER_SIDE = 10;
+
+function listPvpOpponents(userId, users, heroPowerFn, { limit } = {}) {
   const { isTestAccount } = require('./guest-auth');
   const user = users[userId];
   if (!user) return { myRating: DEFAULT_RATING, myPower: 0, opponents: [] };
   ensurePvpSeasonUser(user);
   const myRating = user.arenaRating || DEFAULT_RATING;
   const myPower = Math.max(1, heroPowerFn(user));
+  // По запросу: список = 10 соперников ВЫШЕ по рейтингу + 10 НИЖЕ (ближайшие
+  // соседи по очкам). limit (если задан) делится поровну на обе стороны.
+  const perSide = limit ? Math.max(1, Math.floor(limit / 2)) : PVP_LIST_PER_SIDE;
 
-  const opponents = Object.values(users)
+  const all = Object.values(users)
     .filter((u) => u.id !== userId && (u.heroes || []).length > 0 && !isTestAccount(u.id))
     .map((u) => {
       const power = heroPowerFn(u);
@@ -416,9 +422,20 @@ function listPvpOpponents(userId, users, heroPowerFn, { limit = 60 } = {}) {
         matchQuality: Math.abs(card.opponentRating - myRating) <= 80 ? 'fair'
           : Math.abs(card.opponentRating - myRating) <= MATCH_RATING_WINDOW ? 'good' : 'wide',
       };
-    })
+    });
+
+  // Ближайшие ВЫШЕ по рейтингу (rating > myRating), от самого близкого.
+  const above = all
+    .filter((c) => c.opponentRating > myRating)
+    .sort((a, b) => (a.opponentRating - b.opponentRating) || (b.seasonPoints - a.seasonPoints))
+    .slice(0, perSide);
+  // Ближайшие НИЖЕ или равные, от самого близкого вниз.
+  const below = all
+    .filter((c) => c.opponentRating <= myRating)
     .sort((a, b) => (b.opponentRating - a.opponentRating) || (b.seasonPoints - a.seasonPoints))
-    .slice(0, limit);
+    .slice(0, perSide);
+  // Итог — сверху вниз по рейтингу: сначала те, кто выше игрока, потом ниже.
+  const opponents = [...above.reverse(), ...below];
 
   return { myRating, myPower, opponents };
 }
