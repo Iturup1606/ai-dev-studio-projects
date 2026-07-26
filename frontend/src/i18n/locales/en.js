@@ -1014,6 +1014,7 @@ export default {
     empty: 'No new mail',
     unread: 'Unread',
     markRead: 'Mark read',
+    tapToOpen: 'Tap to read',
     claiming: 'Claiming…',
     until: 'until',
   },

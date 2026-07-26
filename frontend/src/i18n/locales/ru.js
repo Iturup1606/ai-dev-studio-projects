@@ -1018,6 +1018,7 @@ export default {
     empty: 'Новых писем нет',
     unread: 'Не прочитано',
     markRead: 'Прочитано',
+    tapToOpen: 'Открыть',
     claiming: 'Получение…',
     until: 'до',
   },

@@ -1004,6 +1004,7 @@ export default {
     empty: '暂无新邮件',
     unread: '未读',
     markRead: '标为已读',
+    tapToOpen: '点击查看',
     claiming: '领取中…',
     until: '至',
   },

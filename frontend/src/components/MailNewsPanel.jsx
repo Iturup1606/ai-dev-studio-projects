@@ -1,8 +1,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
-import ResourceIcon from './ResourceIcon';
-import { fmt } from '../app/gameUiShared';
+import { fmt, resourceIconPath, RES_META } from '../app/gameUiShared';
+
+// Иконка награды: обычный <img> из res-webp (без canvas-обработки NavIcon, из-за
+// которой на xs-размере получались «пустые кружки»). Фолбэк — emoji ресурса.
+function RewardChip({ resKey, amount, t }) {
+  const src = resourceIconPath(resKey);
+  return (
+    <span className="mail-reward-chip">
+      {src
+        ? <img className="mail-reward-ic" src={src} alt="" aria-hidden loading="lazy" />
+        : <span className="mail-reward-emoji">{RES_META[resKey]?.emoji || '🎁'}</span>}
+      <b>+{fmt(amount)}</b>
+      <span className="mail-reward-name">{t(`resources.${resKey}`)}</span>
+    </span>
+  );
+}
 
 // ── News (the original in-game mailbox: system/gift/compensation letters) ──
 export default function MailNewsPanel({ userId, onUserUpdate }) {
@@ -11,6 +25,7 @@ export default function MailNewsPanel({ userId, onUserUpdate }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [claimingId, setClaimingId] = useState(null);
+  const [openId, setOpenId] = useState(null); // 1.5.8: открытая новость (полный текст + награда)
 
   const syncMailData = useCallback((data) => {
     setMessages(data.messages || []);
@@ -45,6 +60,14 @@ export default function MailNewsPanel({ userId, onUserUpdate }) {
     finally { setClaimingId(null); }
   }
 
+  function openMail(mail) {
+    setOpenId(mail.id);
+    if (!mail.readAt) markRead(mail);
+  }
+
+  const rewardEntries = (m) => Object.entries(m.rewards || {}).filter(([, v]) => Number(v) > 0);
+  const opened = messages.find((m) => m.id === openId) || null;
+
   return (
     <>
       {error && <p className="mail-error">{error}</p>}
@@ -52,35 +75,61 @@ export default function MailNewsPanel({ userId, onUserUpdate }) {
         {loading && <p className="mail-empty">{t('mail.loading')}</p>}
         {!loading && !messages.length && <p className="mail-empty">{t('mail.empty')}</p>}
         {messages.map((m) => (
-          <div key={m.id} className={`mail-item mail-item--${m.type || 'system'} ${m.readAt ? '' : 'mail-item--unread'}`}>
+          <button
+            type="button"
+            key={m.id}
+            className={`mail-item mail-item--${m.type || 'system'} ${m.readAt ? '' : 'mail-item--unread'}`}
+            onClick={() => openMail(m)}
+          >
             <div className="mail-item-head">
               <p className="mail-item-title">{m.title}</p>
               {!m.readAt && <span className="mail-unread-dot" title={t('mail.unread')} />}
             </div>
-            <p className="mail-item-text">{m.body}</p>
+            <p className="mail-item-preview">{m.body}</p>
             {m.hasReward && (
-              <div className="mail-rewards">
-                {Object.entries(m.rewards || {}).map(([key, amount]) => (
-                  <span key={key}><ResourceIcon type={key} size="xs" /> {t(`resources.${key}`)}: +{fmt(amount)}</span>
+              <div className="mail-rewards mail-rewards--preview">
+                {rewardEntries(m).map(([key, amount]) => (
+                  <RewardChip key={key} resKey={key} amount={amount} t={t} />
                 ))}
+                {m.claimedAt && <span className="mail-claimed-tag">✓ {t('common.claimed')}</span>}
               </div>
             )}
-            <div className="mail-item-footer">
-              <span className="mail-item-time">
-                {new Date(m.createdAt).toLocaleDateString('ru-RU')} · {t('mail.until')} {new Date(m.expiresAt).toLocaleDateString('ru-RU')}
-              </span>
-              <div className="mail-item-actions">
-                {!m.readAt && <button type="button" className="mail-read-btn" onClick={() => markRead(m)}>{t('mail.markRead')}</button>}
-                {m.hasReward && (
-                  <button type="button" className="mail-claim-btn" disabled={!!m.claimedAt || claimingId === m.id} onClick={() => claim(m)}>
-                    {m.claimedAt ? t('common.claimed') : claimingId === m.id ? t('mail.claiming') : t('common.claim')}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+            <span className="mail-item-open-hint">{t('mail.tapToOpen')} ›</span>
+          </button>
         ))}
       </div>
+
+      {/* Полная новость: весь текст + награда + кнопка «Забрать» */}
+      {opened && (
+        <div className="mail-detail-overlay" onClick={() => setOpenId(null)}>
+          <div className={`mail-detail mail-item--${opened.type || 'system'}`} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="mail-detail__close" onClick={() => setOpenId(null)} aria-label={t('common.close')}>✕</button>
+            <h3 className="mail-detail__title">{opened.title}</h3>
+            <span className="mail-detail__time">
+              {new Date(opened.createdAt).toLocaleDateString('ru-RU')} · {t('mail.until')} {new Date(opened.expiresAt).toLocaleDateString('ru-RU')}
+            </span>
+            <p className="mail-detail__body">{opened.body}</p>
+            {opened.hasReward && (
+              <div className="mail-detail__rewards">
+                <p className="mail-detail__rewards-title">{t('common.reward')}</p>
+                <div className="mail-rewards">
+                  {rewardEntries(opened).map(([key, amount]) => (
+                    <RewardChip key={key} resKey={key} amount={amount} t={t} />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="mail-claim-btn mail-detail__claim"
+                  disabled={!!opened.claimedAt || claimingId === opened.id}
+                  onClick={() => claim(opened)}
+                >
+                  {opened.claimedAt ? t('common.claimed') : claimingId === opened.id ? t('mail.claiming') : t('common.claim')}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
