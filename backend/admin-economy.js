@@ -58,6 +58,18 @@ function buildEconomyAdminReport(users, now = Date.now()) {
     if (inventory.some((id) => RECIPE_BY_ID[id]?.rarity === 'legendary')) legendaryEquipmentOwners += 1;
   }
 
+  // 1.5.8: статистика регистраций (всего / за неделю / за день) по createdAt.
+  const weekAgo = now - 7 * 86400000;
+  const dayAgo = now - 86400000;
+  let regWeek = 0;
+  let regDay = 0;
+  for (const user of rows) {
+    const created = Number(user.createdAt || user.lastUpdate || 0);
+    if (created >= weekAgo) regWeek += 1;
+    if (created >= dayAgo) regDay += 1;
+  }
+  const registrations = { total: rows.length, week: regWeek, day: regDay };
+
   const leadLevels = rows.map((user) => Math.max(1, ...(user.heroes || []).map((hero) => hero.level || 1)));
   const rosterSizes = rows.map((user) => (user.heroes || []).length);
   const simulation = simulateSeasonEconomy({ seed: 113 });
@@ -66,6 +78,7 @@ function buildEconomyAdminReport(users, now = Date.now()) {
     generatedAt: now,
     season: currentGameSeason(now),
     players: rows.length,
+    registrations,
     progression: {
       medianLeadHeroLevel: median(leadLevels),
       medianRosterSize: median(rosterSizes),
@@ -161,9 +174,15 @@ function runSeasonResetDrill(users, { sampleSize = 20, now = Date.now() } = {}) 
   };
 }
 
-function registerAdminEconomyRoutes(app, { users, adminAuth }) {
-  app.get('/api/admin/economy/report', adminAuth, (_req, res) => {
-    res.json({ report: buildEconomyAdminReport(users) });
+function registerAdminEconomyRoutes(app, { users, adminAuth, storage = null }) {
+  app.get('/api/admin/economy/report', adminAuth, async (_req, res) => {
+    // 1.5.8: на serverless in-memory users неполный — грузим всех из KV, чтобы
+    // статистика (в т.ч. регистрации) была по всей базе.
+    let all = users;
+    if (storage && storage.useKv && storage.loadAllUsers) {
+      try { all = await storage.loadAllUsers(); } catch { all = users; }
+    }
+    res.json({ report: buildEconomyAdminReport(all) });
   });
   app.post('/api/admin/economy/season-drill', adminAuth, (req, res) => {
     const sampleSize = Math.max(1, Math.min(50, Number(req.body?.sampleSize) || 20));

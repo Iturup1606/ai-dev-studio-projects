@@ -309,6 +309,17 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       </section>
       {error && <p className="admin-economy__error">{error}</p>}
 
+      {report?.registrations && (
+        <section className="admin-economy__panel">
+          <h2>Регистрации игроков</h2>
+          <div className="admin-economy__cards admin-retention__cards">
+            <article><span>Всего за всё время</span><strong>{fmt(report.registrations.total)}</strong></article>
+            <article><span>За неделю</span><strong>{fmt(report.registrations.week)}</strong></article>
+            <article><span>За день</span><strong>{fmt(report.registrations.day)}</strong></article>
+          </div>
+        </section>
+      )}
+
       <section className={`admin-economy__panel admin-maint ${maint?.active ? 'is-live' : ''}`}>
         <div className="admin-mail__heading">
           <div>
