@@ -12039,3 +12039,41 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   pointer-events: auto;
 }
 img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
+
+/* ============================================================
+   ДЕСКТОП: приложение — центрированная «телефонная» колонка.
+   Игра mobile-first; на широких экранах вкладки показываем узкой колонкой по
+   центру. ИСКЛЮЧЕНИЕ: экран загрузки и ГЛАВНАЯ (карта города) остаются на весь
+   экран. По бокам колонки — не чёрный, а атмосферный цветной фон игры.
+   ============================================================ */
+@media (min-width: 768px) {
+  /* Поля по бокам колонки — атмосферный фон игры (мягкое сине-багровое свечение
+     поверх глубокого градиента), на всю ширину экрана вместо плоского чёрного. */
+  html {
+    background:
+      radial-gradient(ellipse 60% 60% at 20% 0%, rgba(58, 108, 184, 0.22) 0%, transparent 60%),
+      radial-gradient(ellipse 55% 55% at 82% 100%, rgba(139, 26, 42, 0.20) 0%, transparent 60%),
+      radial-gradient(ellipse 90% 70% at 50% 45%, rgba(10, 16, 32, 0) 0%, rgba(4, 6, 12, 0.5) 100%),
+      linear-gradient(180deg, #0b1224 0%, #05070d 100%);
+    background-attachment: fixed;
+  }
+  /* САМ body — колонка 480px по центру. transform создаёт containing block, поэтому
+     ВСЕ position:fixed на странице (навигация, боковые кнопки, липкая панель И
+     оверлеи-порталы: бой, модалки, превью — уходят в document.body) привязаны к
+     этой колонке, а не к вьюпорту. Один приём центрирует вообще всё. */
+  body {
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+    transform: translateZ(0);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 14px 70px rgba(0, 0, 0, 0.7);
+  }
+  /* ГЛАВНАЯ (карта города) и ЭКРАН ЗАГРУЗКИ — на весь экран, без колонки и рамки.
+     :has() смотрит, какой экран сейчас смонтирован внутри body. */
+  body:has(.app--tab-home),
+  body:has(.loading-screen) {
+    max-width: none;
+    transform: none;
+    box-shadow: none;
+  }
+}

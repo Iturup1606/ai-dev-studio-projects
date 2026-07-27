@@ -39,7 +39,7 @@ export default function GameLayout(props) {
   const SHOW_SUBPAGE_TOP_PANEL = false;
 
   return (
-    <div className={`app ${inBattle ? 'app--in-battle' : ''}`}>
+    <div className={`app app--tab-${activeTab} ${inBattle ? 'app--in-battle' : ''}`}>
       <div
         className={`scene-bg scene-${sceneKey} ${activeTab === 'home' ? 'scene-bg--hidden' : ''}`}
         style={activeTab === 'home' ? undefined : sceneBackgroundStyle(sceneKey)}
