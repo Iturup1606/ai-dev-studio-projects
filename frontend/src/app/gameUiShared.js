@@ -467,6 +467,14 @@ export function normalizeAppError(e, t) {
   if (meta?.action === 'castle_upgrade' || meta?.needCastleLevel) {
     return { message: e.message, action: 'castle_upgrade', needCastleLevel: meta.needCastleLevel };
   }
+  // Локализация по коду ошибки: если есть ключ errors.<code> — берём его (параметры
+  // из meta, напр. needForgeLevel/waitSec). Иначе — исходное сообщение с сервера.
+  const code = e?.code || meta?.code;
+  if (code && t) {
+    const key = `errors.${code}`;
+    const localized = t(key, meta || {});
+    if (localized !== key) return localized;
+  }
   return e?.message || (t ? t('common.error') : 'Ошибка');
 }
 
@@ -511,11 +519,21 @@ export function insufficientResourcesMessage(resources, cost, t) {
   return `Недостаточно ${label} (нужно ${miss.need}, есть ${Math.floor(miss.have)})`;
 }
 
+// Пороговый гейт зданий по замку (синхронно с backend): 1–5 свободно, 6–10 нужен
+// замок 5, 11+ нужен замок 10 (после чего без ограничений).
 export function requiredCastleLevelForBuilding(buildingLevel) {
-  return Math.ceil((buildingLevel + 1) / 4);
+  const target = (buildingLevel || 1) + 1;
+  if (target <= 5) return 1;
+  if (target <= 10) return 5;
+  return 10;
 }
+// Расписание слотов витрины: 2 с замка 1, 3-й с 4, 4-й с 7, 5-й с 10, 6-й с 13.
 export function requiredCastleLevelForDisplaySlot(slotIndex) {
-  return Math.ceil((slotIndex + 1) / 2);
+  if (slotIndex <= 1) return 1;
+  if (slotIndex === 2) return 4;
+  if (slotIndex === 3) return 7;
+  if (slotIndex === 4) return 10;
+  return 13;
 }
 
 export function rarityOf(hero) {

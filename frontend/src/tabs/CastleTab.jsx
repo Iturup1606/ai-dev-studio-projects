@@ -465,7 +465,6 @@ function fmtDurShort(sec, t) {
 export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade }) {
   const { t } = useI18n();
   const confirm = useConfirm();
-  const castleCap = (castleLevel || 1) * 4;
 
   return (
     <div className="cu-list">
@@ -487,7 +486,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
         const rawCost = buildingUpgradeCostDisplay(lvl, upg.id);
         const cost = Math.round(rawCost * (1 - (constructionDiscount || 0)));
         const maxed = lvl >= 20;
-        const gated = lvl >= castleCap;
+        const gated = (castleLevel || 1) < requiredCastleLevelForBuilding(lvl);
         const busy  = !!constructionQueue;
         const canAfford = !gated && !busy && (resources[upg.resource] || 0) >= cost;
 
@@ -1030,7 +1029,10 @@ export function CastleHubTab({
 }) {
   const { t } = useI18n();
   const castleUpgradeCost = castleUpgradeCostDisplay(castleLevel);
-  const castleMaxed = (castleLevel || 1) >= 5;
+  // Замок качается до 20 (backend MAX_CASTLE_LEVEL): нужен для гейтов зданий
+  // (замок 10) и слотов витрины (замок 13). Раньше UI капил на 5 — гейты были
+  // недостижимы. Каждый уровень даёт +1% защиты отряду (см. подпись ниже).
+  const castleMaxed = (castleLevel || 1) >= 20;
 
   function openRoom(room) {
     if (room.navigate) {
@@ -1058,6 +1060,7 @@ export function CastleHubTab({
             <div>
               <p className="castle-level-title">{t('castle.levelTitle', { n: castleLevel || 1 })}</p>
               <p className="castle-level-sub">{t('castle.levelSub')}</p>
+              <p className="castle-level-bonus">🛡️ {t('castle.defenseBonus', { pct: Math.max(0, (castleLevel || 1) - 1) })}</p>
             </div>
           </div>
           {castleMaxed ? (

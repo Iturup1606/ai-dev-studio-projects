@@ -14,6 +14,10 @@ import { TAB_ICONS } from '../constants/tabIcons';
 import { AmuletsSection } from './CastleTab';
 import EquipSprite from '../components/EquipSprite';
 
+// Требуемый уровень ЗДАНИЯ КУЗНИЦЫ для крафта по редкости (синхронно с backend
+// CRAFT_RARITY_FORGE_LVL в server.js).
+const FORGE_RARITY_LEVEL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
+
 // ── Кузница / крафт ──────────────────────────────────────────
 const MATERIAL_RARITY_ORDER = ['common', 'rare', 'epic'];
 
@@ -369,6 +373,11 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
         {recipesFiltered.map(recipe => {
           const affordable = canAfford(recipe.cost);
           const imgSrc = equipImageSrc(recipe);
+          // Гейт по уровню КУЗНИЦЫ: пока кузница ниже нужного — крафт заблокирован
+          // (кнопку нельзя нажать), пишем требуемый уровень. Синхронно с backend
+          // CRAFT_RARITY_FORGE_LVL.
+          const forgeNeed = FORGE_RARITY_LEVEL[recipe.rarity] || 1;
+          const forgeLocked = (kuznitsaLevel || 1) < forgeNeed;
 
           const cost = discountedCost(recipe.cost || {});
           const statText = recipe.bonusText || equipAffinityLabel(t, recipe) || '';
@@ -397,11 +406,11 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
               </div>
               <button
                 type="button"
-                className={`forge-card-craft-btn ${affordable && !craftBusy ? '' : 'forge-btn-locked'}`}
-                disabled={craftBusy || !affordable}
-                onClick={() => handleCraft(recipe)}
+                className={`forge-card-craft-btn ${(affordable && !forgeLocked && !craftBusy) ? '' : 'forge-btn-locked'}`}
+                disabled={craftBusy || !affordable || forgeLocked}
+                onClick={() => { if (!forgeLocked) handleCraft(recipe); }}
               >
-                {affordable ? t('forge.craft') : t('forge.notEnoughRes')}
+                {forgeLocked ? `🔒 ${t('forge.needForgeLevel', { level: forgeNeed })}` : affordable ? t('forge.craft') : t('forge.notEnoughRes')}
               </button>
             </div>
           );
