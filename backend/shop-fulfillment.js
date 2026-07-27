@@ -161,6 +161,12 @@ function battlePassState(user, seasonId = currentSeasonInfo().seasonId) {
  */
 function isPassUpgrade(user, product) {
   if (!product?.upgradePriceUsd || !product.upgradeFrom) return false;
+  // Дневной сезонный пропуск: апгрейд Gold→Diamond, если уже куплен Gold-тир.
+  if (product.upgradeFrom === 'season_pass_gold') {
+    const { ensureSeasonPassUser } = require('./season-pass');
+    ensureSeasonPassUser(user);
+    return (user.seasonPass?.tier || 'free') === 'gold';
+  }
   return battlePassState(user) === 'standard_owned';
 }
 
@@ -226,6 +232,17 @@ function canPurchaseProduct(user, product) {
       return { ok: false, error: 'Стартовый набор уже куплен' };
     }
     return { ok: true };
+  }
+  // Дневной сезонный пропуск — раз в сезон, с апгрейдом Gold→Diamond.
+  if (product.productId === 'season_pass_gold' || product.productId === 'season_pass_diamond') {
+    const { ensureSeasonPassUser } = require('./season-pass');
+    ensureSeasonPassUser(user);
+    const t = user.seasonPass?.tier || 'free';
+    if (t === 'diamond') return { ok: false, error: 'Пропуск уже активен в этом сезоне' };
+    if (product.productId === 'season_pass_gold' && t === 'gold') {
+      return { ok: false, error: 'Золотой пропуск уже активен в этом сезоне' };
+    }
+    return { ok: true }; // Diamond при Gold — оплачивается как апгрейд (разница)
   }
   if (hasOneTimeProduct(user, product.productId)) {
     return { ok: false, error: 'Товар уже был куплен' };
@@ -396,6 +413,19 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     if (reward.battlePassPremium) {
       granted.battlePassPremium = season.seasonId;
     }
+  }
+
+  // Дневной сезонный пропуск (Gold/Diamond) — теперь покупается за реальные деньги
+  // через магазин. Фулфилл выставляет тир дорожки дневного пасса.
+  if (reward.seasonPassTier) {
+    const { ensureSeasonPassUser } = require('./season-pass');
+    ensureSeasonPassUser(user);
+    const rank = { free: 0, gold: 1, diamond: 2 };
+    // Не понижаем тир: купленный Diamond не заменяется на Gold.
+    if ((rank[reward.seasonPassTier] || 0) > (rank[user.seasonPass.tier] || 0)) {
+      user.seasonPass.tier = reward.seasonPassTier;
+    }
+    granted.seasonPassTier = reward.seasonPassTier;
   }
 
   // "Bonus pass levels" — the season has no level mechanic, it is points/tier

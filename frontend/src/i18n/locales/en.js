@@ -1809,6 +1809,8 @@ export default {
       diamonds_5000: { name: '7,500 Diamonds', desc: '' },
       season_pass_standard: { name: 'Standard Battle Pass', desc: 'Premium season reward track, 4 bonus levels (200 points) and 2 rare chests.' },
       battle_pass_premium: { name: 'Elite Battle Pass', desc: 'Premium + elite tracks, 12 bonus levels (600 points), 500 diamonds, 500 hero dust, an epic chest and an exclusive frame.' },
+      season_pass_gold: { name: 'Gold Season Pass', desc: 'Gold daily pass track: x2 rewards every day of the season.' },
+      season_pass_diamond: { name: 'Diamond Season Pass', desc: 'Diamond daily pass track: top x3 rewards every day of the season.' },
       season_pass_elite: { name: 'Elite Season Pass', desc: 'Premium + elite rewards and 500 diamonds' },
       hero_pack_epic: { name: 'Hero Pack (Epic)', desc: '1 epic hero + 5 summon cards' },
       chest_epic: { name: 'Epic Boss Chest', desc: '4–7 forge materials, high epic chance' },

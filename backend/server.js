@@ -4321,23 +4321,13 @@ app.post('/api/season-pass/buy', guardAsync(async (req, res) => {
       ensureSeasonPassUser(user);
       if (!['gold', 'diamond'].includes(tier)) return { status: 400, body: { error: 'Неизвестный пропуск' } };
 
-      const current = user.seasonPass.tier;
-      if (current === tier || (current === 'diamond')) {
-        return { status: 400, body: { error: 'Пропуск уже активен' } };
-      }
-      const price = passPrice(tier);
-      // Если у игрока Gold и он покупает Diamond — берём разницу.
-      const cost = (current === 'gold' && tier === 'diamond') ? Math.max(0, price - passPrice('gold')) : price;
-      const charge = ac.chargeResources(user, { crystals: cost }, {
-        actionType: 'season_pass_buy',
-        requestId: req.securityContext?.requestId,
-        meta: { tier },
-      });
-      if (!charge.ok) return { status: 400, body: { error: charge.error } };
-
-      user.seasonPass.tier = tier;
-      await saveDataToDisk(user.id);
-      return { status: 200, body: { tier, seasonPass: publicSeasonPass(user), user: publicState(user) } };
+      // 1.5.8: дневной пропуск покупается за РЕАЛЬНЫЕ деньги через магазин
+      // (товары season_pass_gold $10 / season_pass_diamond $30). Покупку за алмазы
+      // отключили — направляем в магазин.
+      return { status: 400, body: {
+        error: 'Сезонный пропуск теперь покупается в магазине за реальные деньги ($).',
+        code: 'SEASON_PASS_USE_SHOP',
+      } };
     });
     res.status(status).json(body);
   } catch (e) {

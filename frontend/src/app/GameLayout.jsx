@@ -94,7 +94,7 @@ export default function GameLayout(props) {
       {showMail && <MailModal userId={userId} onClose={() => setShowMail(false)} onUserUpdate={setUser} mailSummary={user?.mail} socialSummary={user?.social} />}
       {showSeasonPass && (
         <Suspense fallback={null}>
-          <LazySeasonPassModal userId={userId} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} />
+          <LazySeasonPassModal userId={userId} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} navigate={navigate} />
         </Suspense>
       )}
 

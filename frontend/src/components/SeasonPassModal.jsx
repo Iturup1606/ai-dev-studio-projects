@@ -79,7 +79,11 @@ function RewardBits({ reward, track }) {
   return <>{bits}</>;
 }
 
-export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
+// Цена дневного пропуска — реальные деньги (совпадает с shop-catalog: season_pass_gold
+// $10 / season_pass_diamond $30). Оплата идёт через магазин (Solana/USDC).
+const PASS_USD_PRICE = { gold: 10, diamond: 30 };
+
+export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigate }) {
   const { t } = useI18n();
   useBodyScrollLock(true);
   const [sp, setSp] = useState(null);
@@ -126,17 +130,12 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
     setBusy(false);
   }
 
-  async function buyPass(tier) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const d = await api('/api/season-pass/buy', { userId, tier });
-      trackGameEvent(userId, 'season_pass_buy', { tier });
-      setSp(d.seasonPass);
-      if (d.user) onUserUpdate?.(d.user);
-      toast(tier === 'diamond' ? t('seasonPass.diamondActivated') : t('seasonPass.goldActivated'));
-    } catch (e) { toast(e.message || t('seasonPass.buyFailed')); }
-    setBusy(false);
+  // Покупка дневного пропуска теперь за реальные деньги — ведём в магазин, где
+  // оформляется крипто-платёж (Solana/USDC) за товар season_pass_gold/diamond.
+  function buyPass(tier) {
+    trackGameEvent(userId, 'season_pass_buy_intent', { tier });
+    onClose?.();
+    navigate?.('shop');
   }
 
   async function claimAll() {
@@ -185,7 +184,6 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
               <div className="sp-track-col sp-track-col--daylabel" />
               {TRACKS.map((tr) => {
                 const owned = tr.key === 'free' ? true : (tr.key === 'gold' ? sp.goldOwned : sp.diamondOwned);
-                const price = tr.key === 'gold' ? sp.goldPrice : sp.diamondPrice;
                 return (
                   <div key={tr.key} className={`sp-track-col sp-track-col--${tr.key} ${owned ? 'sp-track-col--owned' : ''}`}>
                     <img className="sp-track-art" src={tr.art} alt="" aria-hidden />
@@ -195,7 +193,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate }) {
                         <div className="sp-track-owned">✓ {t('seasonPass.active')}</div>
                       ) : (
                         <button type="button" className={`sp-buy-btn sp-buy-btn--${tr.key}`} disabled={busy} onClick={() => buyPass(tr.key)}>
-                          <ResourceIcon type="crystals" size="xs" /> {fmt(price)}
+                          ${PASS_USD_PRICE[tr.key]}
                         </button>
                       )
                     )}

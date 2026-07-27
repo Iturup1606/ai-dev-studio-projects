@@ -1721,6 +1721,8 @@ export default {
       diamonds_5000: { name: '7,500 钻石', desc: '' },
       season_pass_standard: { name: '标准战令', desc: '解锁本赛季高级奖励线，附赠 4 个奖励等级（200 点）和 2 个稀有宝箱。' },
       battle_pass_premium: { name: '精英战令', desc: '高级+精英奖励线、12 个奖励等级（600 点）、500 钻石、500 英雄之尘、1 个史诗宝箱和专属头像框。' },
+      season_pass_gold: { name: '黄金赛季通行证', desc: '黄金每日通行证线：赛季每天获得 ×2 奖励。' },
+      season_pass_diamond: { name: '钻石赛季通行证', desc: '钻石每日通行证线：赛季每天获得最高 ×3 奖励。' },
       season_pass_elite: { name: '精英赛季通行证', desc: '高级奖励 + 精英奖励和 500 钻石' },
       hero_pack_epic: { name: '英雄礼包（史诗）', desc: '1 名史诗英雄 + 5 张召唤卡' },
       chest_epic: { name: '史诗首领宝箱', desc: '4–7 个锻造材料，史诗掉率高' },

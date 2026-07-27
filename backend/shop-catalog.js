@@ -164,6 +164,35 @@ const REAL_SHOP_CATALOG = {
     oneTime: true,
     desc: 'Премиум + элитные награды и 500 алмазов',
   },
+  // Дневной сезонный пропуск (Season Pass, экран «Season Pass») — теперь за
+  // реальные деньги. Открывает дорожку наград на каждый день сезона.
+  season_pass_gold: {
+    productId: 'season_pass_gold',
+    name: 'Золотой сезонный пропуск',
+    nameEn: 'Gold Season Pass',
+    category: 'season_pass',
+    priceUsd: 10,
+    reward: { seasonPassTier: 'gold' },
+    oneTime: true,
+    tag: 'popular',
+    desc: 'Золотая дорожка дневного пропуска: награды ×2 каждый день сезона.',
+    descEn: 'Gold daily pass track: ×2 rewards every day of the season.',
+  },
+  season_pass_diamond: {
+    productId: 'season_pass_diamond',
+    name: 'Алмазный сезонный пропуск',
+    nameEn: 'Diamond Season Pass',
+    category: 'season_pass',
+    priceUsd: 30,
+    // Владельцы Gold доплачивают только разницу.
+    upgradePriceUsd: 20,
+    upgradeFrom: 'season_pass_gold',
+    reward: { seasonPassTier: 'diamond' },
+    oneTime: true,
+    tag: 'best',
+    desc: 'Алмазная дорожка дневного пропуска: максимальные награды ×3 каждый день.',
+    descEn: 'Diamond daily pass track: top ×3 rewards every day of the season.',
+  },
   hero_pack_epic: {
     productId: 'hero_pack_epic',
     name: 'Набор героя (эпик)',
