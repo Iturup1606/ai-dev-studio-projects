@@ -11,24 +11,32 @@ const {
 const { recordClaim, assertNotClaimed } = require('./idempotency');
 
 const MAX_PVP_PER_DAY = 80;
-const MAX_SAME_OPPONENT_PER_DAY = 5;
+// Одного и того же соперника можно атаковать не чаще раза в минуту (анти-спам).
+// Заменяет прежний дневной лимит «5 боёв на цель» — по запросу: атаковать можно
+// любого (в т.ч. с равным рейтингом), но не чаще 1 раза в минуту на одну цель.
+const PVP_SAME_OPPONENT_COOLDOWN_MS = 60 * 1000;
 const PVP_ENERGY_COST = 1;
 
-function countPvpVsOpponentToday(user, opponentId) {
+// Сколько мс осталось до следующей возможной атаки на этого же соперника (0 — можно).
+function sameOpponentCooldownLeft(user, opponentId, now = Date.now()) {
   if (!opponentId) return 0;
   const s = ensureSecurityProfile(user);
-  const dayKey = new Date().toISOString().slice(0, 10);
-  return s.pvpLog.filter(
-    (e) => e.opponentId === opponentId && e.dayKey === dayKey,
-  ).length;
+  let lastTs = 0;
+  for (const e of s.pvpLog || []) {
+    if (e.opponentId === opponentId && (e.ts || 0) > lastTs) lastTs = e.ts || 0;
+  }
+  if (!lastTs) return 0;
+  return Math.max(0, PVP_SAME_OPPONENT_COOLDOWN_MS - (now - lastTs));
 }
 
 function canStartPvp(user, opponentId) {
   if (getDailyCounter(user, 'pvpBattles') >= MAX_PVP_PER_DAY) {
     return { ok: false, error: 'Дневной лимит PvP-боёв исчерпан', code: 'PVP_DAILY_LIMIT' };
   }
-  if (opponentId && countPvpVsOpponentToday(user, opponentId) >= MAX_SAME_OPPONENT_PER_DAY) {
-    return { ok: false, error: 'Слишком много боёв с этим соперником сегодня', code: 'PVP_OPPONENT_FARM' };
+  const cdLeft = sameOpponentCooldownLeft(user, opponentId);
+  if (cdLeft > 0) {
+    const sec = Math.ceil(cdLeft / 1000);
+    return { ok: false, error: `Этого соперника можно атаковать снова через ${sec} сек`, code: 'PVP_OPPONENT_COOLDOWN', waitSec: sec };
   }
   return { ok: true };
 }
@@ -50,6 +58,7 @@ function recordPvpBattle(user, data) {
     won: data.won,
     reward: data.reward,
     dayKey,
+    ts: Date.now(), // для кулдауна «1 мин на одну цель» (sameOpponentCooldownLeft)
     requestId: data.requestId,
   });
 
@@ -58,9 +67,9 @@ function recordPvpBattle(user, data) {
 
 module.exports = {
   MAX_PVP_PER_DAY,
-  MAX_SAME_OPPONENT_PER_DAY,
+  PVP_SAME_OPPONENT_COOLDOWN_MS,
   PVP_ENERGY_COST,
   canStartPvp,
   recordPvpBattle,
-  countPvpVsOpponentToday,
+  sameOpponentCooldownLeft,
 };

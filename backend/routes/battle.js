@@ -243,6 +243,14 @@ function registerBattleRoutes(app, deps) {
     // Игрок может выбрать соперника из списка (?opponentId=). Сервер всё равно
     // перепроверяет бракет — клиенту тут доверять нельзя.
     const wanted = req.query?.opponentId ? String(req.query.opponentId) : null;
+    // Кулдаун «1 мин на одну цель» проверяем ДО создания сессии — иначе игрок
+    // тратил бы попытку/сессию и упирался в блок только на этапе боя.
+    if (wanted) {
+      const cdLeft = ac.sameOpponentCooldownLeft(user, wanted);
+      if (cdLeft > 0) {
+        return res.status(400).json({ error: `Этого соперника можно атаковать снова через ${Math.ceil(cdLeft / 1000)} сек`, code: 'PVP_OPPONENT_COOLDOWN', waitSec: Math.ceil(cdLeft / 1000) });
+      }
+    }
     const preview = (wanted && previewPvpOpponent(req.params.userId, wanted))
       || (wanted ? null : pickPvpOpponent(req.params.userId));
     if (!preview) {

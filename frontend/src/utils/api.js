@@ -168,11 +168,14 @@ export async function api(path, body, opts = {}) {
       return api(path, body, { ...opts, _guestRetried: true });
     }
 
+    // noStorageRetry: для НЕидемпотентных боёв (PvP consume сессии). Автоповтор
+    // после того, как сессия уже поглощена на сервере, давал «этот бой уже
+    // завершён». Такие вызовы не ретраим — игрок просто жмёт «атаковать» заново.
     const needsStorageRetry =
       ((res.status === 503 && data?.code === 'STORAGE_CONFLICT') ||
        (res.status === 503 && data?.code === 'PERSISTENCE_FAILED') ||
        (res.status === 409 && data?.code === 'USER_BUSY')) &&
-      !opts._storageRetried;
+      !opts._storageRetried && !opts.noStorageRetry;
 
     if (needsStorageRetry) {
       await new Promise((r) => setTimeout(r, 350));

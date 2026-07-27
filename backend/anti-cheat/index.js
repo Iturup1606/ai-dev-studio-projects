@@ -15,7 +15,7 @@ const {
   createPvpSession,
   consumePvpSession,
 } = require('./battle-sessions');
-const { canStartPvp, recordPvpBattle } = require('./pvp-guard');
+const { canStartPvp, recordPvpBattle, sameOpponentCooldownLeft } = require('./pvp-guard');
 
 const {
   issueAdminSession, verifyAdminSession, checkAdminRequest,
@@ -195,6 +195,7 @@ function registerAntiCheat(app, deps) {
     consumePvpSession,
     canStartPvp,
     recordPvpBattle,
+    sameOpponentCooldownLeft,
     logSuspicious: (event) => logSuspiciousEvent(gameSecurity, event),
     extractRequestMeta,
   };

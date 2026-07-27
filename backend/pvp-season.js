@@ -363,7 +363,14 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
 // pvp-guard.js и здесь не дублируется.
 
 /** Почему по этому сопернику нельзя нажать «Атаковать» (null — можно). */
-function opponentBlockReason(powerRatio) {
+// Порог «равные очки»: при разнице рейтинга не больше этого соперника можно
+// атаковать при любой разнице силы (по запросу «при одинаковых очках — любого»).
+const EQUAL_RATING_BAND = 80;
+function opponentBlockReason(powerRatio, ratingDist = Infinity) {
+  // Рейтинг — главная метрика честности: при близком (≈равном) рейтинге бьём
+  // любого. Блок «слишком слабый» по силе остаётся только для заметно
+  // более низкорейтинговых целей (защита новичков от буллинга).
+  if (ratingDist <= EQUAL_RATING_BAND) return null;
   if (powerRatio < MATCH_POWER_RATIO_MIN) return 'too_weak';
   return null;
 }
@@ -411,16 +418,17 @@ function listPvpOpponents(userId, users, heroPowerFn, { limit } = {}) {
     .map((u) => {
       const power = heroPowerFn(u);
       const powerRatio = power / myPower;
-      const blockedReason = opponentBlockReason(powerRatio);
       const { _myPower, ...card } = opponentCard(u, myPower);
+      const ratingDist = Math.abs(card.opponentRating - myRating);
+      const blockedReason = opponentBlockReason(powerRatio, ratingDist);
       return {
         ...card,
         power,
         powerRatio: Math.round(powerRatio * 100) / 100,
         canAttack: !blockedReason,
         blockedReason,
-        matchQuality: Math.abs(card.opponentRating - myRating) <= 80 ? 'fair'
-          : Math.abs(card.opponentRating - myRating) <= MATCH_RATING_WINDOW ? 'good' : 'wide',
+        matchQuality: ratingDist <= 80 ? 'fair'
+          : ratingDist <= MATCH_RATING_WINDOW ? 'good' : 'wide',
       };
     });
 
@@ -449,7 +457,8 @@ function previewPvpOpponent(userId, opponentId, users, heroPowerFn) {
   const myRating = user.arenaRating || DEFAULT_RATING;
   const myPower = Math.max(1, heroPowerFn(user));
   const power = heroPowerFn(opp);
-  if (opponentBlockReason(power / myPower)) return null;
+  const ratingDist = Math.abs((opp.arenaRating || DEFAULT_RATING) - myRating);
+  if (opponentBlockReason(power / myPower, ratingDist)) return null;
 
   const { _myPower, seasonPoints, tier, lordAvatarTemplateId, wins, losses, ...base } = opponentCard(opp, myPower);
   const dist = Math.abs(base.opponentRating - myRating);

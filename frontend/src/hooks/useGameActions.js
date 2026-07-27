@@ -238,7 +238,8 @@ export function useGameActions(ctx) {
     if (!pvpSessionId) { setError(t('errors.waitOpponent')); return; }
     setFightBusy(true);
     try {
-      const data = await api('/api/battle/pvp', { userId, pvpSessionId });
+      // noStorageRetry: сессия боя одноразовая — автоповтор давал «бой уже завершён».
+      const data = await api('/api/battle/pvp', { userId, pvpSessionId }, { noStorageRetry: true });
       trackGameEvent(userId, 'battle_complete', { mode: 'pvp', won: data.result?.winner === 'A' });
       setUser(data.user);
       setBattleResult(data.result);
