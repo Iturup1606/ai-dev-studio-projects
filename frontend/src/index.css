@@ -12110,10 +12110,13 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
     transform: translateZ(0);
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 14px 70px rgba(0, 0, 0, 0.7);
   }
-  /* ГЛАВНАЯ (карта города) и ЭКРАН ЗАГРУЗКИ — на весь экран, без колонки и рамки.
+  /* ГЛАВНАЯ (карта города), ЭКРАН ЗАГРУЗКИ и БОЙ (анимация + экран победы) — на
+     весь экран, без колонки. Бой — иммерсивный полноэкранный оверлей, в узкую
+     колонку не помещался (сцена уходила за край, оставляя чёрное поле).
      :has() смотрит, какой экран сейчас смонтирован внутри body. */
   body:has(.app--tab-home),
-  body:has(.loading-screen) {
+  body:has(.loading-screen),
+  body:has(.app--in-battle) {
     max-width: none;
     transform: none;
     box-shadow: none;
