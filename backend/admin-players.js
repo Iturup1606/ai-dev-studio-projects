@@ -153,13 +153,18 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       if (!q) return true;
       const id = String(u.id || '').toLowerCase();
       const name = String(displayLordName(u) || '').toLowerCase();
+      const first = String(u.firstName || '').toLowerCase();
       const email = String(u.email || u.emailLower || '').toLowerCase();
-      return id.includes(q) || name.includes(q) || email.includes(q);
+      // Также ищем по Telegram-нику (username) — админ часто знает игрока по нему,
+      // а в игре firstName может отличаться (напр. «Maksimus» — это username).
+      const username = String(u.username || u.usernameLower || '').toLowerCase();
+      return id.includes(q) || name.includes(q) || first.includes(q) || email.includes(q) || username.includes(q);
     });
     matches.sort((a, b) => (b.lastUpdate || b.updatedAt || 0) - (a.lastUpdate || a.updatedAt || 0));
     const players = matches.slice(0, limit).map((u) => ({
       id: u.id,
       lordName: displayLordName(u),
+      username: u.username || null,
       email: u.email || null,
       lordLevel: u.lordLevel ?? u.level ?? null,
       lastActive: u.lastUpdate || u.updatedAt || null,

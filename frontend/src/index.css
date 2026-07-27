@@ -12121,7 +12121,8 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
      :has() смотрит, какой экран сейчас смонтирован внутри body. */
   body:has(.app--tab-home),
   body:has(.loading-screen),
-  body:has(.app--in-battle) {
+  body:has(.app--in-battle),
+  body:has(.battle-result) {
     max-width: none;
     transform: none;
     box-shadow: none;

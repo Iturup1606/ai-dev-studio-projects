@@ -247,13 +247,28 @@ function registerGuildRoutes(app, deps) {
     // раньше все члены читались из KV на КАЖДЫЙ показ). Троттлинг ≤1 раза/60с
     // на гильдию — на случай новых участников между запросами.
     const nowTs = Date.now();
-    if ((g.members || []).some((uid) => !users[uid]) && nowTs - (g._membersLoadedAt || 0) > 60000) {
+    // Догружаем недостающих: и участников (g.members), и тех, кто бил босса
+    // (damageLog) — вторые могли выпасть из members (десинк) и не отображаться.
+    const needIds = [...new Set([...(g.members || []), ...Object.keys(g.boss?.damageLog || {})])];
+    if (needIds.some((uid) => !users[uid]) && nowTs - (g._membersLoadedAt || 0) > 60000) {
       g._membersLoadedAt = nowTs;
-      await Promise.all((g.members || [])
+      await Promise.all(needIds
         .filter((uid) => !users[uid])
         .map(async (uid) => {
           try { const m = await findUser(uid); if (m) users[uid] = m; } catch { /* недоступный профиль — пропускаем */ }
         }));
+    }
+    // Реконсил ростера: кто состоит в этой гильдии (guildId), но выпал из members —
+    // возвращаем, чтобы список участников был полным.
+    for (const uid of needIds) {
+      const u = users[uid];
+      if (u && u.guildId === g.id && !(g.members || []).includes(uid)) {
+        g.members = g.members || [];
+        g.members.push(uid);
+        const ag = alliance.ensureAllianceGuild(g);
+        if (!ag.memberRoles[uid]) ag.memberRoles[uid] = alliance.ALLIANCE_ROLES.RECRUIT;
+        if (!ag.memberStats[uid]) ag.memberStats[uid] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+      }
     }
     const guild = publicGuild(g);
     if (guild.boss) {
@@ -419,6 +434,16 @@ function registerGuildRoutes(app, deps) {
     if (!user) return { status: 404, body: { error: 'not found' } };
     const guild = guilds[user.guildId];
     if (!guild) return { status: 400, body: { error: 'not in a guild' } };
+    // Самоисцеление ростера: игрок бьёт босса по своему guildId, но мог выпасть из
+    // guild.members (десинк после clobber blob'а) — тогда он не отображался среди
+    // участников. Возвращаем его в members, чтобы альянс видел всех, кто состоит.
+    if (!(guild.members || []).includes(userId)) {
+      guild.members = guild.members || [];
+      guild.members.push(userId);
+      const ag = alliance.ensureAllianceGuild(guild);
+      if (!ag.memberRoles[userId]) ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
+      if (!ag.memberStats[userId]) ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+    }
 
     // Выбор отряда: 0 — боевой (user.battleTeam), 1–2 — отряды со вкладки «Герои».
     const rawSquad = req.body.squadIndex;
