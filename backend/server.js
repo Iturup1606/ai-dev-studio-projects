@@ -2260,8 +2260,18 @@ function pickPvpOpponent(userId) {
   return pickPvpOpponentSeason(userId, users, heroPower);
 }
 
-function listPvpOpponents(userId, opts) {
-  return listPvpOpponentsSeason(userId, users, heroPower, opts);
+async function listPvpOpponents(userId, opts) {
+  // Serverless: in-memory `users` содержит лишь пару активных игроков, поэтому
+  // список соперников выходил из 2–3 человек. Догружаем ВСЕХ из KV (как лидерборд/
+  // админка), чтобы показать полные 10 выше + 10 ниже по рейтингу.
+  let allUsers = users;
+  if (storage.loadAllUsers) {
+    try {
+      const kv = await storage.loadAllUsers();
+      if (kv) allUsers = { ...kv, ...users }; // in-memory (свежее) поверх KV-снапшота
+    } catch { /* fallback — in-memory */ }
+  }
+  return listPvpOpponentsSeason(userId, allUsers, heroPower, opts);
 }
 
 function previewPvpOpponent(userId, opponentId) {

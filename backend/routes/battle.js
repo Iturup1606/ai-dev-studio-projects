@@ -263,7 +263,7 @@ function registerBattleRoutes(app, deps) {
   });
 
   // Список соперников по рейтингу — для ручного выбора цели на арене.
-  app.get('/api/battle/pvp-opponents/:userId', (req, res) => {
+  app.get('/api/battle/pvp-opponents/:userId', async (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     const lock = ac.assertActionAllowed(user, 'pvp');
@@ -271,7 +271,7 @@ function registerBattleRoutes(app, deps) {
     if (pvpLocked(user)) return res.status(403).json(pvpLockPayload);
     // Список = 10 соперников выше по рейтингу + 10 ниже (limit делится пополам).
     const limit = Math.min(40, Math.max(2, Number(req.query?.limit) || 20));
-    res.json(listPvpOpponents(req.params.userId, { limit }));
+    res.json(await listPvpOpponents(req.params.userId, { limit }));
   });
 
   app.post('/api/battle/pve-preview', async (req, res) => {
@@ -597,7 +597,10 @@ function registerBattleRoutes(app, deps) {
 
     let enemyTeam;
     const opponentName = sessionResult.session.opponentName;
-    const oppUser = opponentId ? (users[opponentId] || await findUser(opponentId)) : null;
+    // Соперника грузим СВЕЖИМ из KV (fresh): устаревшая in-memory-копия имела
+    // старый _storageVersion, из-за чего сохранение рейтинга защитника падало с
+    // STORAGE_CONFLICT («Save conflict») и вся атака срывалась.
+    const oppUser = opponentId ? await findUser(opponentId, { fresh: true }) : null;
     if (oppUser) {
       const oppBuilt = buildPlayerBattleTeam(oppUser, { isPvp: true });
       if (oppBuilt.ok) {
