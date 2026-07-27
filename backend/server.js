@@ -348,13 +348,17 @@ for (const dir of imageDirs) {
 // ============================================================
 const MAX_BUILDING_LEVEL = 20;
 const MAX_CASTLE_LEVEL = 20;
-// Крафт по редкости открывается уровнем замка (1.5.8): common@1, uncommon@3,
-// rare@5, epic@7, legendary@10, mythic@13.
-const CRAFT_RARITY_CASTLE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
-// 1.5.8: здания завязаны на замок 1:1 — здание нельзя улучшить выше уровня замка.
-// Чтобы поднять здание до L+1, замок должен быть уже L+1 (замок — главный гейт).
+// Крафт по редкости открывается уровнем ЗДАНИЯ КУЗНИЦЫ (user.buildings.kuznitsa),
+// не замка (1.5.8): common@1, uncommon@3, rare@5, epic@7, legendary@10, mythic@13.
+const CRAFT_RARITY_FORGE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
+// 1.5.8: мягкий пороговый гейт зданий по замку. До 5 уровня — свободно; чтобы
+// поднять здание выше 5 (до 10) — нужен Замок 5; выше 10 — нужен Замок 10, после
+// чего лимитов нет. buildingLevel — текущий уровень здания (апаем до +1).
 function requiredCastleLevelForBuilding(buildingLevel) {
-  return buildingLevel + 1;
+  const target = buildingLevel + 1;
+  if (target <= 5) return 1;   // 1–5: без требований
+  if (target <= 10) return 5;  // 6–10: нужен замок 5
+  return 10;                   // 11+: нужен замок 10 (дальше без ограничений)
 }
 function castleGateError(needLvl) {
   return {
@@ -3133,11 +3137,12 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       const recipe = RECIPE_BY_ID[recipeId];
       if (!recipe) return { status: 400, body: { error: 'unknown recipe' } };
 
-      // 1.5.8: редкость крафта завязана на уровень замка (кузница = гейт).
+      // 1.5.8: редкость крафта завязана на уровень ЗДАНИЯ КУЗНИЦЫ (не замка).
       // common — с 1, uncommon — с 3, rare — с 5, epic — с 7, legendary — с 10.
-      const needCastle = CRAFT_RARITY_CASTLE_LVL[recipe.rarity] || 1;
-      if ((user.castleLevel || 1) < needCastle) {
-        return { status: 400, body: { error: `Нужен Замок ${needCastle} уровня, чтобы ковать предметы этой редкости`, code: 'FORGE_RARITY_LOCKED', needCastleLevel: needCastle } };
+      const forgeLvl = user.buildings?.kuznitsa?.level || 1;
+      const needForge = CRAFT_RARITY_FORGE_LVL[recipe.rarity] || 1;
+      if (forgeLvl < needForge) {
+        return { status: 400, body: { error: `Нужна Кузница ${needForge} уровня, чтобы ковать предметы этой редкости`, code: 'FORGE_RARITY_LOCKED', needForgeLevel: needForge } };
       }
 
       const discount = kuznitsaDiscount(user);
