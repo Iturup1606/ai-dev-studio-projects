@@ -362,7 +362,7 @@ test('HP босса масштабируется от суммарной сил�
   const { status, body } = await attack(app, {});
   assert.equal(status, 200);
   assert.equal(guild.boss.scaledPower, 2400, 'недоступный член u3 не учтён');
-  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2400 / 1500)), 'maxHp = base * (1 + totalPower / POWER_REF)');
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2400 / 230)), 'maxHp = base * (1 + totalPower / POWER_REF)');
   // hp перед боем был поднят до нового maxHp; после боя снят только урон этой атаки.
   assert.equal(guild.boss.hp, guild.boss.maxHp - body.damageDealt, 'hp пересчитан вместе с maxHp');
   assert.equal(guild.boss.powerPending, false, 'пересчёт одноразовый');
@@ -382,8 +382,8 @@ test('сила альянса влияет на HP: слабый соло-игр
   const strongGuild = mkFreshBossGuild(strong);
   const strongApp = mkApp(strong, strongGuild, {}, { squadPowers: { u1: 9000 } });
   await attack(strongApp, {});
-  assert.equal(soloGuild.boss.maxHp, Math.round(80000 * (1 + 600 / 1500)), 'слабый соло-игрок — почти базовое HP');
-  assert.equal(strongGuild.boss.maxHp, Math.round(80000 * (1 + 9000 / 1500)), 'сильный альянс — кратно больше');
+  assert.equal(soloGuild.boss.maxHp, Math.round(80000 * (1 + 600 / 230)), 'слабый соло-игрок — почти базовое HP');
+  assert.equal(strongGuild.boss.maxHp, Math.round(80000 * (1 + 9000 / 230)), 'сильный альянс — кратно больше');
   assert.ok(strongGuild.boss.maxHp > soloGuild.boss.maxHp * 3, 'HP растёт вместе с силой альянса');
 });
 
@@ -579,7 +579,7 @@ test('HP босса масштабируется по всем членам ал
   const { status } = await attack(app, {});
   assert.equal(status, 200);
   assert.equal(guild.boss.scaledPower, 2500, 'учтены все 25 членов, не первые 20');
-  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2500 / 1500)));
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2500 / 230)));
 });
 
 // Релиз 1.5.2: параллельный пересчёт HP идёт один раз — синхронный флаг

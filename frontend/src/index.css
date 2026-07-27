@@ -2400,8 +2400,8 @@ html, body, #root {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 5px 12px;
+  min-height: 36px;
+  padding: 6px 14px;
   border-radius: 8px;
   background: linear-gradient(180deg, var(--gold-bright), #b9892b);
   color: #2a1c08;
@@ -2409,6 +2409,15 @@ html, body, #root {
   font-size: 11px;
   border: none;
   flex-shrink: 0;
+}
+/* Комбо .btn.btn-tiny (Donate/Help all/Claim all/сохранить настройки и т.п.):
+   базовый .btn задаёт width:100% → кнопки растягивались во всю ширину. Делаем
+   их компактными inline-кнопками. Специфичность .btn.btn-tiny перебивает .btn. */
+.btn.btn-tiny {
+  width: auto;
+  margin-top: 0;
+  padding: 6px 14px;
+  font-size: 12px;
 }
 .btn-tiny:disabled {
   opacity: 0.4;
