@@ -273,8 +273,10 @@ function registerGuildRoutes(app, deps) {
         // (гильдия пропала из хранилища — напр. после clobber blob'а на serverless)
         // самоисцеляем: чистим ссылку, чтобы игрок не застревал между «создай заново»
         // (mine/guildOf видят null) и «already in guild» (старый guard видел truthy).
-        if (user.guildId && guilds[user.guildId]) return { status: 400, body: { error: 'already in guild' } };
-        if (user.guildId && !guilds[user.guildId]) user.guildId = null;
+        if (user.guildId && guilds[user.guildId] && (guilds[user.guildId].members || []).includes(user.id)) {
+          return { status: 400, body: { error: 'already in guild' } };
+        }
+        if (user.guildId) user.guildId = null;
         if (!name || !name.trim()) return { status: 400, body: { error: 'name required' } };
         // Фильтр <> как в lord-name: название рендерится в чужих интерфейсах.
         if (/[<>]/.test(name)) {
@@ -318,7 +320,14 @@ function registerGuildRoutes(app, deps) {
     const guild = guilds[guildId];
     if (!user) return res.status(404).json({ error: 'user not found' });
     if (!guild) return res.status(404).json({ error: 'guild not found' });
-    if (user.guildId) return res.status(400).json({ error: 'already in guild' });
+    // Самоисцеление «висячего» guildId (как в /create): блокируем вступление ТОЛЬКО
+    // если игрок реально состоит в существующей гильдии. Если гильдия пропала или
+    // игрока в ней нет (десинк после clobber blob'а) — чистим ссылку, иначе игрок
+    // застревал на «already in guild» и не мог вступить никуда.
+    if (user.guildId && guilds[user.guildId] && (guilds[user.guildId].members || []).includes(user.id)) {
+      return res.status(400).json({ error: 'already in guild' });
+    }
+    if (user.guildId) user.guildId = null;
 
     const ag = alliance.ensureAllianceGuild(guild);
     if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
@@ -351,7 +360,11 @@ function registerGuildRoutes(app, deps) {
     const user = users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     const guild = guilds[user.guildId];
-    if (!guild) return res.status(400).json({ error: 'not in a guild' });
+    if (!guild) {
+      // Висячий guildId (гильдия пропала) — чистим ссылку, чтобы игрок не застрял.
+      if (user.guildId) { user.guildId = null; saveDataToDisk(); }
+      return res.json({ ok: true });
+    }
 
     guild.members = guild.members.filter(id => id !== userId);
     user.guildId = null;

@@ -105,7 +105,15 @@ function battleTeamSize(user) {
  * @param {(user: object) => object} getEquippedItemsFn
  */
 function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
-  const heroes = user?.heroes || [];
+  const allHeroes = user?.heroes || [];
+  // 1.5.8: «Разбивка мощи» — детализация БОЕВОГО ОТРЯДА (3 героя), а не всей
+  // коллекции. Раньше суммировались ВСЕ герои (резерв), из-за чего разбивка
+  // показывала завышенное число (напр. 3.1K), не совпадающее с силой отряда/боя.
+  const teamUidList = (Array.isArray(user?.battleTeam) && user.battleTeam.filter(Boolean).length)
+    ? user.battleTeam.filter(Boolean)
+    : (Array.isArray(user?.activeSquad) ? user.activeSquad.filter(Boolean) : []);
+  const teamUids = teamUidList.length ? new Set(teamUidList) : null;
+  const heroes = teamUids ? allHeroes.filter((h) => teamUids.has(h.uid)) : allHeroes;
   const heroesPower = heroes.reduce((sum, h) => {
     const stats = statsAtLevelFn(h);
     return sum + heroCombatPower(h, stats);

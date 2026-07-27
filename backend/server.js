@@ -1955,12 +1955,11 @@ function heroPower(user) {
   try {
     const snap = buildBattleTeamSnapshot(user, { isPvp: false });
     if (snap.ok) {
-      const teamSet = new Set(snap.heroUids);
-      const kazarmaLvl = user.buildings?.kazarma?.level || 1;
-      const reserve = heroes
-        .filter((h) => !teamSet.has(h.uid))
-        .map((h) => heroToBattler(h, kazarmaLvl, user));
-      return Math.round(snap.power.final + teamPowerSum(reserve));
+      // 1.5.8: «Боевая сила» = сила БОЕВОГО ОТРЯДА (3 героя), как в оценке боя.
+      // Раньше сюда прибавлялась сила ВСЕХ резервных героев — из-за чего профиль
+      // показывал, напр., 2.8K, а бой — 1.6K (игроки путались). Резерв не воюет,
+      // поэтому в силу не входит.
+      return Math.round(snap.power.final);
     }
   } catch { /* неполный профиль/отряд копает — базовый расчёт ниже */ }
   return Math.round(calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems));
@@ -2118,7 +2117,9 @@ function publicState(user, { lite = false } = {}) {
     squadPowers: ensureSquads(user).map((sq) => squadPowerFor(user, sq)),
     activeSquad: user.activeSquad || [null, null, null],
     firstLogin: user.firstLogin,
-    guildId: user.guildId || null,
+    // Висячий guildId (гильдия пропала) отдаём как null, иначе фронт показывал
+    // «already in guild» и блокировал создание/вступление, хотя гильдии уже нет.
+    guildId: (user.guildId && guildsRef && guildsRef[user.guildId]) ? user.guildId : null,
     gender: user.gender || 'male',
     // ── новое ──
     wins: user.wins || 0,
@@ -3787,6 +3788,10 @@ function rollChestRewards(user, chestId) {
   if (second >= first) second += 1;
   const keep = [RES_KEYS[first], RES_KEYS[second]];
   for (const k of RES_KEYS) if (!keep.includes(k)) rewards[k] = 0;
+  // 1.5.8: сундуки больше НЕ выпадают картами призыва, а алмазов дают не более 15
+  // за сундук (по просьбе баланса).
+  rewards.summonCards = 0;
+  rewards.crystals = Math.min(15, rewards.crystals || 0);
   return rewards;
 }
 
