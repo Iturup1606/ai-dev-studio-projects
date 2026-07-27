@@ -590,7 +590,9 @@ html, body, #root {
 }
 .content-area--castle-room {
   padding: 0;
-  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  /* Нижней навигации на под-экранах замка нет — не резервируем 72px под неё,
+     иначе снизу оставался чёрный провал. Оставляем только safe-area. */
+  padding-bottom: env(safe-area-inset-bottom);
   overflow: hidden;
   background-color: #120c08;
   background-attachment: fixed;
@@ -3391,6 +3393,22 @@ html, body, #root {
 .battle-result--immersive .battle-log {
   max-height: 28vh;
   overflow-y: auto;
+}
+/* После завершения анимации боя: панель результата может быть выше экрана.
+   Делаем её прокручиваемой, а кнопки «Назад»/«Следующий» закрепляем снизу —
+   иначе на невысоких мобильных экранах кнопки обрезались (overflow:hidden) и
+   их нельзя было нажать (приходилось перезагружать страницу). */
+.battle-result--done .battle-scene--immersive {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
+}
+.battle-result--done .battle-banner-wrap {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .battle-result__opponent {
   flex-shrink: 0;
@@ -6427,6 +6445,9 @@ html, body, #root {
 .castle-room {
   position: relative;
   min-height: calc(100dvh - 160px);
+  /* Заполняем всю flex-колонку контент-области: на под-экранах замка нижней
+     навигации нет, иначе фон комнаты обрывался и снизу оставался чёрный провал. */
+  flex: 1 1 auto;
   border-radius: 18px;
   overflow: hidden;
 }

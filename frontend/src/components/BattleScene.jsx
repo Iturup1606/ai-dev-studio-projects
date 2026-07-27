@@ -1629,7 +1629,7 @@ export default function BattleScene({
   }
 
   const overlay = (
-    <div className="battle-result battle-result--immersive">
+    <div className={`battle-result battle-result--immersive ${playbackDone ? 'battle-result--done' : ''}`}>
       {opponentName && <p className="battle-result__opponent">{t('battleScene.opponent', { name: opponentName })}</p>}
 
       {battleResult.powerA !== undefined && playbackDone && (
