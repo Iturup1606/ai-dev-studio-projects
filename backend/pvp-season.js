@@ -366,12 +366,10 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
 // Порог «равные очки»: при разнице рейтинга не больше этого соперника можно
 // атаковать при любой разнице силы (по запросу «при одинаковых очках — любого»).
 const EQUAL_RATING_BAND = 80;
-function opponentBlockReason(powerRatio, ratingDist = Infinity) {
-  // Рейтинг — главная метрика честности: при близком (≈равном) рейтинге бьём
-  // любого. Блок «слишком слабый» по силе остаётся только для заметно
-  // более низкорейтинговых целей (защита новичков от буллинга).
-  if (ratingDist <= EQUAL_RATING_BAND) return null;
-  if (powerRatio < MATCH_POWER_RATIO_MIN) return 'too_weak';
+function opponentBlockReason(/* powerRatio, ratingDist */) {
+  // По просьбе: список арены — это ближайшие 10 соперников ВЫШЕ по рейтингу и 10
+  // НИЖЕ, и атаковать можно ЛЮБОГО из них, без разницы разрыв в очках/силе.
+  // (Раньше «слишком слабых» по силе блокировали от буллинга — убрано.)
   return null;
 }
 
@@ -433,15 +431,27 @@ function listPvpOpponents(userId, users, heroPowerFn, { limit } = {}) {
     });
 
   // Ближайшие ВЫШЕ по рейтингу (rating > myRating), от самого близкого.
-  const above = all
+  const aboveAll = all
     .filter((c) => c.opponentRating > myRating)
-    .sort((a, b) => (a.opponentRating - b.opponentRating) || (b.seasonPoints - a.seasonPoints))
-    .slice(0, perSide);
+    .sort((a, b) => (a.opponentRating - b.opponentRating) || (b.seasonPoints - a.seasonPoints));
   // Ближайшие НИЖЕ или равные, от самого близкого вниз.
-  const below = all
+  const belowAll = all
     .filter((c) => c.opponentRating <= myRating)
-    .sort((a, b) => (b.opponentRating - a.opponentRating) || (b.seasonPoints - a.seasonPoints))
-    .slice(0, perSide);
+    .sort((a, b) => (b.opponentRating - a.opponentRating) || (b.seasonPoints - a.seasonPoints));
+  // Цель — 20 соперников: 10 выше + 10 ниже. Если у края рейтинга с одной стороны
+  // меньше 10 — добираем недостачу с другой стороны, чтобы список всё равно был 20.
+  const target = perSide * 2;
+  let aboveN = Math.min(perSide, aboveAll.length);
+  let belowN = Math.min(perSide, belowAll.length);
+  let deficit = target - aboveN - belowN;
+  if (deficit > 0) {
+    const addBelow = Math.min(deficit, belowAll.length - belowN);
+    belowN += addBelow; deficit -= addBelow;
+    const addAbove = Math.min(deficit, aboveAll.length - aboveN);
+    aboveN += addAbove;
+  }
+  const above = aboveAll.slice(0, aboveN);
+  const below = belowAll.slice(0, belowN);
   // Итог — сверху вниз по рейтингу: сначала те, кто выше игрока, потом ниже.
   const opponents = [...above.reverse(), ...below];
 

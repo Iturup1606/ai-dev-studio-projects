@@ -39,11 +39,11 @@ test('pvp-список: показывает силу, лигу и счёт, б�
   assert.equal(top.heroes.length, 1);
 });
 
-test('pvp-список: сильно слабых бить нельзя — иначе топ фармит новичков', () => {
+test('pvp-список: атаковать можно ЛЮБОГО из списка (10 выше + 10 ниже), без блока по силе', () => {
   const { opponents } = listPvpOpponents('me', makeUsers(), powerFn);
   const weak = opponents.find((o) => o.opponentId === 'weak');
-  assert.equal(weak.canAttack, false);
-  assert.equal(weak.blockedReason, 'too_weak');
+  assert.equal(weak.canAttack, true);
+  assert.ok(!weak.blockedReason);
 });
 
 test('pvp-превью: выдаёт цель для разрешённого соперника', () => {
@@ -55,9 +55,9 @@ test('pvp-превью: выдаёт цель для разрешённого с
   assert.equal(preview.matchQuality, 'fair');
 });
 
-test('pvp-превью: отказывает по запрещённой цели, себе и несуществующему', () => {
+test('pvp-превью: слабого теперь можно, но себе/без героев/несуществующему — отказ', () => {
   const users = makeUsers();
-  assert.equal(previewPvpOpponent('me', 'weak', users, powerFn), null);
+  assert.ok(previewPvpOpponent('me', 'weak', users, powerFn), 'слабого бить можно (блок убран)');
   assert.equal(previewPvpOpponent('me', 'me', users, powerFn), null);
   assert.equal(previewPvpOpponent('me', 'empty', users, powerFn), null);
   assert.equal(previewPvpOpponent('me', 'нет-такого', users, powerFn), null);
