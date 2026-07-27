@@ -1007,7 +1007,7 @@ function saveDataToDisk(...explicitUserIds) {
     users: usersPayload,
     guilds: guildsPayload,
     gameSecurity,
-  })
+  }, { liveGuilds: guildsRef }) // синхронизируем in-memory guildsRef со свежим KV после записи (анти-клобер доната/славы)
     .catch(async (e) => {
       console.error('⚠️  Не удалось сохранить прогресс:', e.message);
       if (e.code === 'STORAGE_CONFLICT' && e.userId && storage.useKv) {

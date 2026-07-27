@@ -334,7 +334,27 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     return parsed;
   }
 
-  async function save(guilds, { retries = 2 } = {}) {
+  // После записи blob'а синхронизируем ЖИВУЮ карту гильдий (liveGuilds ===
+  // guildsRef инстанса) со свежими данными из KV. Без этого stale-гильдия
+  // оставалась в памяти инстанса и при следующем ЧИСТОМ сохранении (без CAS-
+  // конфликта) затирала свежий KV старьём — донат/слава/уровень откатывались.
+  // Гонка исключена: подтягиваем remote-версию гильдии ТОЛЬКО если её in-memory
+  // JSON всё ещё равен снимку на момент старта записи (не мутирована другим
+  // запросом с тех пор) — иначе более новую мутацию не трогаем.
+  function reconcileLiveGuilds(liveGuilds, persisted, startSnapshot) {
+    if (!liveGuilds) return;
+    for (const [k, v] of Object.entries(persisted || {})) {
+      if (k === '_savedAt') continue;
+      const startJson = startSnapshot[k];
+      if (startJson === undefined) continue; // не было при старте (напр. _allianceWorld) — не трогаем
+      let liveJson;
+      try { liveJson = JSON.stringify(liveGuilds[k]); } catch { continue; }
+      if (liveJson === startJson) liveGuilds[k] = v; // не мутирована локально — берём свежую
+    }
+  }
+
+  async function save(guilds, { retries = 2, liveGuilds = null } = {}) {
+    const startSnapshot = snapshotOf(guilds); // глубокий снимок на момент старта записи
     let payloadObj = { ...(guilds || {}), _savedAt: Date.now() };
     for (let attempt = 0; attempt <= retries; attempt++) {
       const expected = version;
@@ -346,6 +366,7 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
       if (Number(saved) === 1) {
         version = expected + 1;
         syncedJson = snapshotOf(payloadObj);
+        reconcileLiveGuilds(liveGuilds, payloadObj, startSnapshot);
         return { ok: true, version };
       }
       // Конфликт: другой инстанс успел записать blob. Перечитываем и мержим.
@@ -404,9 +425,9 @@ async function loadGuildsBlob() {
   }
 }
 
-async function saveGuildsBlob(guilds) {
+async function saveGuildsBlob(guilds, opts = {}) {
   if (!useKv) return { ok: false };
-  return getGuildBlobStore().save(guilds);
+  return getGuildBlobStore().save(guilds, opts);
 }
 
 /**
@@ -681,7 +702,7 @@ async function migrateMonolithToPerPlayer(users) {
 /**
  * Save full snapshot — local file OR per-player KV writes.
  */
-async function saveGameData(payload) {
+async function saveGameData(payload, { liveGuilds = null } = {}) {
   const body = { ...payload, savedAt: Date.now(), storageVersion: 2 };
 
   if (useKv) {
@@ -698,7 +719,7 @@ async function saveGameData(payload) {
         // игрока уже прошло, но молча устаревший blob хуже — после cold start
         // босс «воскресал» и rewardAll выдавался повторно. persistMiddleware /
         // respondPersistError ответят клиенту честным 503.
-        saves.push(saveGuildsBlob(guilds).then((r) => {
+        saves.push(saveGuildsBlob(guilds, { liveGuilds }).then((r) => {
           if (!r?.ok) {
             const err = new Error('GUILD_BLOB_SAVE_FAILED: guild blob не записан после retry');
             err.code = 'GUILD_BLOB_SAVE_FAILED';

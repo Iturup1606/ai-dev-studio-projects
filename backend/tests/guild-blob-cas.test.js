@@ -105,6 +105,53 @@ test('конфликт: локально НЕ тронутая гильдия б
   assert.equal(blob.g2.gloryXp, 777, 'g2 — мутация B');
 });
 
+test('анти-клобер: stale-инстанс НЕ затирает свежую гильдию чистым сохранением после merge', async () => {
+  // Баг: B делает merge (узнаёт про свежий g1 в syncedJson, но не в guildsRef),
+  // затем ЧИСТОЕ сохранение из stale-guildsRef затирало свежий g1 старьём
+  // (донат/слава откатывались). reconcile liveGuilds синхронизирует карту.
+  const redis = makeFakeRedis();
+  const A = createGuildBlobStore(redis);
+  const B = createGuildBlobStore(redis);
+
+  await A.save({ g1: { id: 'g1', gloryXp: 0 }, g2: { id: 'g2', x: 0 } });
+  const BLive = { g1: { id: 'g1', gloryXp: 0 }, g2: { id: 'g2', x: 0 } }; // «guildsRef» инстанса B
+  await B.load(); // B синхронизирован на v1
+
+  // A донатит g1 → v2 (KV: g1.gloryXp = 500).
+  await A.save({ g1: { id: 'g1', gloryXp: 500 }, g2: { id: 'g2', x: 0 } });
+
+  // B (stale) меняет только g2 (мутация in-place в своей карте) → конфликт → merge.
+  BLive.g2.x = 1;
+  const r1 = await B.save({ g1: BLive.g1, g2: BLive.g2 }, { liveGuilds: BLive });
+  assert.equal(r1.ok, true);
+  assert.equal(BLive.g1.gloryXp, 500, 'reconcile: liveGuilds.g1 подтянут до свежего KV (B её не менял)');
+
+  // B делает ЧИСТОЕ сохранение из своей карты — донат A НЕ должен затереться.
+  const r2 = await B.save({ ...BLive }, { liveGuilds: BLive });
+  assert.equal(r2.ok, true);
+  const blob = readBlob(redis);
+  assert.equal(blob.g1.gloryXp, 500, 'донат не затёрт последующим сохранением stale-инстанса');
+  assert.equal(blob.g2.x, 1, 'мутация B сохранена');
+});
+
+test('reconcile НЕ трогает гильдию, мутированную локально во время записи (гонка)', async () => {
+  const redis = makeFakeRedis();
+  const A = createGuildBlobStore(redis);
+  const B = createGuildBlobStore(redis);
+  await A.save({ g1: { id: 'g1', gloryXp: 0 } });
+  const BLive = { g1: { id: 'g1', gloryXp: 0 } };
+  await B.load();
+  await A.save({ g1: { id: 'g1', gloryXp: 500 } }); // remote v2
+
+  // Стартуем сохранение B со снимком gloryXp:0, но во время merge BLive.g1
+  // «мутируется» до 999 (другой запрос) — reconcile НЕ должен откатить его.
+  const sent = { g1: { id: 'g1', gloryXp: 0 } };
+  const p = B.save(sent, { liveGuilds: BLive });
+  BLive.g1.gloryXp = 999; // локальная мутация после старта записи
+  await p;
+  assert.equal(BLive.g1.gloryXp, 999, 'более новая локальная мутация не затёрта reconcile');
+});
+
 test('конфликт: локальное удаление гильдии побеждает, если remote её не менял', async () => {
   const redis = makeFakeRedis();
   const A = createGuildBlobStore(redis);
@@ -183,5 +230,5 @@ test('контракт server.js: сундук за tier-5 спавнится ч
 test('saveGameData эскалирует провал записи guild blob в ошибку', () => {
   const src = require('node:fs').readFileSync(require.resolve('../storage.js'), 'utf8');
   assert.match(src, /GUILD_BLOB_SAVE_FAILED/);
-  assert.match(src, /saveGuildsBlob\(guilds\)\.then/);
+  assert.match(src, /saveGuildsBlob\(guilds,\s*\{[^)]*\}\)\.then/);
 });
