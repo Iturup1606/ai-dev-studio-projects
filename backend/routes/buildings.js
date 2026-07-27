@@ -59,7 +59,8 @@ function registerBuildingRoutes(app, deps) {
         const lvl = user.buildings[building].level;
         if (lvl >= MAX_BUILDING_LEVEL) return { status: 400, body: { error: 'max level' } };
 
-        const castleCap = (user.castleLevel || 1) * 4;
+        // 1.5.8: здание нельзя поднять выше уровня замка (1:1). Замок — гейт.
+        const castleCap = (user.castleLevel || 1);
         if (lvl >= castleCap) {
           return { status: 400, body: castleGateError(requiredCastleLevelForBuilding(lvl)) };
         }

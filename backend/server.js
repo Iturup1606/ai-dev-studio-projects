@@ -348,8 +348,13 @@ for (const dir of imageDirs) {
 // ============================================================
 const MAX_BUILDING_LEVEL = 20;
 const MAX_CASTLE_LEVEL = 20;
+// Крафт по редкости открывается уровнем замка (1.5.8): common@1, uncommon@3,
+// rare@5, epic@7, legendary@10, mythic@13.
+const CRAFT_RARITY_CASTLE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
+// 1.5.8: здания завязаны на замок 1:1 — здание нельзя улучшить выше уровня замка.
+// Чтобы поднять здание до L+1, замок должен быть уже L+1 (замок — главный гейт).
 function requiredCastleLevelForBuilding(buildingLevel) {
-  return Math.ceil((buildingLevel + 1) / 4);
+  return buildingLevel + 1;
 }
 function castleGateError(needLvl) {
   return {
@@ -3128,6 +3133,13 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       const recipe = RECIPE_BY_ID[recipeId];
       if (!recipe) return { status: 400, body: { error: 'unknown recipe' } };
 
+      // 1.5.8: редкость крафта завязана на уровень замка (кузница = гейт).
+      // common — с 1, uncommon — с 3, rare — с 5, epic — с 7, legendary — с 10.
+      const needCastle = CRAFT_RARITY_CASTLE_LVL[recipe.rarity] || 1;
+      if ((user.castleLevel || 1) < needCastle) {
+        return { status: 400, body: { error: `Нужен Замок ${needCastle} уровня, чтобы ковать предметы этой редкости`, code: 'FORGE_RARITY_LOCKED', needCastleLevel: needCastle } };
+      }
+
       const discount = kuznitsaDiscount(user);
       const cost = applyCraftCost(recipe.cost, discount);
       if (!canPayCost(user, cost)) return { status: 400, body: { error: insufficientCostError(user, cost) } };
@@ -3459,7 +3471,10 @@ function applyBuildingCombatBonus(team, buildings, isPvp, researchBonus = 0, vip
   // VIP combat bonus is PvE-only — ranked PvP must stay pay-to-win-free.
   const effectiveVip = isPvp ? 0 : vipBonus;
   const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + effectiveVip + allianceBonus);
-  const defMult = 1 + (extra.defense || 0);
+  // 1.5.8: каждый уровень замка даёт +1% защиты (эффективного HP отряда) —
+  // улучшение замка стало значимым для боя. Замок 1 = +0%, замок 10 = +9%.
+  const castleDefense = (Math.max(1, extra.castleLevel || 1) - 1) * 0.01;
+  const defMult = 1 + (extra.defense || 0) + castleDefense;
   const accMult = 1 + (extra.precision || 0);
   const agiMult = 1 + (extra.evasion || 0);
   return team.map(f => ({
@@ -3516,19 +3531,26 @@ function teamPowerSum(team) {
 // 1.5.8: раньше витрина жила только во фронтовом стейте — не сохранялась и бонус в
 // бою не применялся. Теперь user.displaySlots персистится, а бонус (+floor(стат/3)
 // от выставленного героя по стату слота) прибавляется всему боевому отряду.
+// Порядок = приоритет открытия: первые (ранние) слоты — утилитарные (acc/int),
+// поздние (замок 10/13) — самые ценные (sta/str). «Что выгоднее — доступно позже».
 const DISPLAY_SLOT_DEFS = [
-  { id: 'slot_str', boost: 'str' },
-  { id: 'slot_int', boost: 'int' },
-  { id: 'slot_sta', boost: 'sta' },
-  { id: 'slot_agi', boost: 'agi' },
-  { id: 'slot_prod', boost: 'acc' },
-  { id: 'slot_def', boost: 'sta' },
+  { id: 'slot_prod', boost: 'acc' }, // замок 1
+  { id: 'slot_int', boost: 'int' },  // замок 1
+  { id: 'slot_agi', boost: 'agi' },  // замок 4
+  { id: 'slot_sta', boost: 'sta' },  // замок 7
+  { id: 'slot_def', boost: 'sta' },  // замок 10
+  { id: 'slot_str', boost: 'str' },  // замок 13 (лучший — последним)
 ];
-// Слоты открываются по уровню замка, но одновременно можно выставить не больше
-// MAX_DISPLAY_HEROES героев (1.5.8: 2 из 6).
+// Расписание открытия по уровню замка: 2 слота с 1, 3-й с 4, 4-й с 7, 5-й с 10,
+// 6-й с 13. Одновременно выставить можно не больше MAX_DISPLAY_HEROES (2 из 6).
 const MAX_DISPLAY_HEROES = 2;
 function displaySlotsUnlocked(user) {
-  return Math.min(DISPLAY_SLOT_DEFS.length, 2 + ((user.castleLevel || 1) - 1) * 2);
+  const lvl = user.castleLevel || 1;
+  if (lvl >= 13) return 6;
+  if (lvl >= 10) return 5;
+  if (lvl >= 7) return 4;
+  if (lvl >= 4) return 3;
+  return 2;
 }
 function computeDisplayBonus(user) {
   const slots = user.displaySlots || {};
@@ -3573,6 +3595,7 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
     precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'),
     evasion: getResearchEffect(user, 'evasion'),
     allianceBonus: allianceCombatBonusForUser(user),
+    castleLevel: user.castleLevel || 1,
   });
   team = applyEquipmentToTeam(team, user);
   team = applyDisplayBonus(team, user);
@@ -3596,6 +3619,7 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
     defense: getResearchEffect(user, 'defense'),
     precision: getResearchEffect(user, 'precision') + getAmuletEffect(user, 'seal_piercing'),
     evasion: getResearchEffect(user, 'evasion'),
+    castleLevel: user.castleLevel || 1,
   };
   const afterBuildings = applyBuildingCombatBonus(base, user.buildings, isPvp, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, {
     ...buildingOpts,

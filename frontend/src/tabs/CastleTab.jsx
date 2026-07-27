@@ -561,7 +561,8 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
 export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLevel }) {
   const { t } = useI18n();
   const [pickingSlot, setPickingSlot] = useState(null);
-  const unlockedCount = Math.min(DISPLAY_SLOTS.length, 2 + (castleLevel - 1) * 2); // 2 слота за уровень замка
+  // Расписание: 2 слота с замка 1, 3-й с 4, 4-й с 7, 5-й с 10, 6-й с 13 (синхронно с backend).
+  const unlockedCount = castleLevel >= 13 ? 6 : castleLevel >= 10 ? 5 : castleLevel >= 7 ? 4 : castleLevel >= 4 ? 3 : 2;
 
   function getBoostValue(slotDef, heroUid) {
     if (!heroUid) return 0;
