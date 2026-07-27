@@ -559,6 +559,11 @@ const DUNGEON_RAMP_SLOPE = 0.29;  // прирост dd на этаж в сред
 // Старт (F1–10) и «средняя» зона (60–80) не меняются. Калибровка — симуляция макс-отряда.
 const DUNGEON_DEEP_FLOOR = 80;
 const DUNGEON_DEEP_SLOPE = 0.191;
+// 1.5.8: после F110 данж был слишком лёгким (игроки доходили до 335+, монстры
+// сильно слабее отряда). Добавлена «крутая» зона: с F110 коэффициент растёт
+// заметно быстрее (×~2.6), создавая реальную стену сложности.
+const DUNGEON_HARD_FLOOR = 110;
+const DUNGEON_HARD_SLOPE = 0.5;
 
 function dungeonEffectiveDifficulty(floor) {
   const f = Math.max(1, Number(floor) || 1);
@@ -568,7 +573,11 @@ function dungeonEffectiveDifficulty(floor) {
   if (f <= DUNGEON_DEEP_FLOOR) {
     return DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE + (f - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
   }
-  return ddAtDeep + (f - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
+  const ddAtHard = ddAtDeep + (DUNGEON_HARD_FLOOR - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
+  if (f <= DUNGEON_HARD_FLOOR) {
+    return ddAtDeep + (f - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
+  }
+  return ddAtHard + (f - DUNGEON_HARD_FLOOR) * DUNGEON_HARD_SLOPE;
 }
 
 /** Уровень/демпфер статов/множитель урона врага для этажа подземелья. */

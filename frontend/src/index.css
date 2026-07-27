@@ -5096,6 +5096,10 @@ html, body, #root {
   font-weight: 700;
   color: var(--silver-bright);
 }
+/* Материалы крафта (из боссовых сундуков) на карточке рецепта. */
+.forge-card-mats { margin-top: 3px; }
+.forge-card-mat-icon { width: 14px; height: 14px; object-fit: contain; vertical-align: middle; }
+.forge-card-cost__item--low { color: #e06a6a; }
 .forge-card-cost__item--low { color: #e06060; }
 .forge-card-cost__item .resource-icon-wrap { width: 13px; height: 13px; }
 .forge-card-grade {

@@ -107,8 +107,20 @@ function upgradeCost(building, level) {
 
 // ── Forge / equipment craft ──────────────────────────────────
 // Common tier-1 gear ≈ 25k total; scales by rarity × tier within slot line
-const GEAR_BASE_TOTAL = 25000;
-const GEAR_RARITY_MULT = { common: 1, rare: 2.5, epic: 5, legendary: 10 };
+// 1.5.8: крафт был слишком дешёвым/частым — игроки быстро ковали эпик. Поднимаем
+// базу и множители редкости (эпик ×5→×9, легенда ×10→×20). Плюс к цене добавлены
+// материалы из боссовых сундуков (GEAR_MATERIAL_REQ ниже) — крафт стал редким.
+const GEAR_BASE_TOTAL = 40000;
+const GEAR_RARITY_MULT = { common: 1, rare: 3, epic: 9, legendary: 20 };
+// Материалы, требуемые для крафта по редкости (фармятся из боссовых сундуков —
+// заставляют копить). common — без материалов, дальше по нарастающей.
+const GEAR_MATERIAL_REQ = {
+  common: {},
+  uncommon: { magic_essence: 2 },
+  rare: { magic_essence: 4, silver_shard: 2 },
+  epic: { magic_essence: 6, dragon_shard: 2, dark_relic: 1 },
+  legendary: { dragon_shard: 4, boss_heart: 2, ancient_seal: 1 },
+};
 const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
 // Компромисс: ×2 ниже исходных .004/.008/.012 (эпик/легенда были пейволлом при
 // капе 200💎/день), но НЕ ×5, как предлагала 1.1.9 — при ×5 кристаллы почти
@@ -164,6 +176,7 @@ function attachGearCosts(recipes) {
   return recipes.map(r => ({
     ...r,
     cost: gearCraftCost(r, gearTierIndex(r, bySlot[r.slot] || [])),
+    materials: GEAR_MATERIAL_REQ[r.rarity] || {},
   }));
 }
 
@@ -208,9 +221,10 @@ function skillUpgradeCostOptions(skillLevel) {
 }
 
 // ── Amulets (gold) ───────────────────────────────────────────
-// Level L cost = 5000 × 2^L
-const AMULET_BASE = 5000 * ECON_SCALE;
-const AMULET_GROWTH = 2;
+// 1.5.8: 1-й уровень = 500K (было 50K — слишком дёшево), дальше ×1.9 по нарастающей.
+// Level L cost = 50000 × ECON_SCALE × 1.9^L
+const AMULET_BASE = 50000 * ECON_SCALE;
+const AMULET_GROWTH = 1.9;
 
 function amuletUpgradeCost(_amulet, currentLevel) {
   return roundNice(AMULET_BASE * Math.pow(AMULET_GROWTH, currentLevel), 500);

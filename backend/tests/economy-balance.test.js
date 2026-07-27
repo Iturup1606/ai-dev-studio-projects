@@ -112,18 +112,18 @@ describe('gear crafting — crystal share (economy compromise)', () => {
 
   const firstOf = (rarity) => CRAFT_RECIPES.find((r) => r.rarity === rarity);
 
-  it('crystal cost per rarity is the agreed compromise (2× cheaper, not 5×)', () => {
+  it('crystal cost per rarity (1.5.8: цены крафта подняты)', () => {
     assert.equal(gearCraftCost(firstOf('common'), 0).crystals, undefined, 'common costs no crystals');
-    assert.equal(gearCraftCost(firstOf('rare'), 0).crystals, 130);
-    assert.equal(gearCraftCost(firstOf('epic'), 0).crystals, 500);
-    assert.equal(gearCraftCost(firstOf('legendary'), 0).crystals, 1500);
+    assert.equal(gearCraftCost(firstOf('rare'), 0).crystals, 240);
+    assert.equal(gearCraftCost(firstOf('epic'), 0).crystals, 1440);
+    assert.equal(gearCraftCost(firstOf('legendary'), 0).crystals, 4800);
   });
 
-  it('costs stay roughly half of the pre-1.1.9 values (not a fifth)', () => {
-    // Old: rare ~260, epic ~1000, legendary ~3000.
+  it('крафт стал дороже — эпик/легенда заметно выросли', () => {
+    const epic = gearCraftCost(firstOf('epic'), 0).crystals;
     const legendary = gearCraftCost(firstOf('legendary'), 0).crystals;
-    assert.ok(legendary > 3000 / 5 * 1.5, `legendary ${legendary} must not collapse to the ×5 cut (~600)`);
-    assert.ok(legendary <= 3000 / 2, `legendary ${legendary} must be at most half of the old 3000`);
+    assert.ok(epic >= 1000, `epic ${epic} должен быть дорогим`);
+    assert.ok(legendary >= 3000, `legendary ${legendary} должен быть дорогим`);
   });
 
   it('crystal cost rises with rarity', () => {

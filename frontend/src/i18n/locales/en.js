@@ -1061,6 +1061,7 @@ export default {
     discount: '🏗️ Forge Lv.{level}: craft discount −{pct}%',
     loadingCatalog: 'Loading gear catalog…',
     costAria: 'Craft cost',
+    materialsAria: 'Craft materials',
     craft: 'Craft',
     notEnoughRes: 'Not enough resources',
     needForgeLevel: 'Forge Lv.{level}',

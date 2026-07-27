@@ -1051,6 +1051,7 @@ export default {
     discount: '🏗️ 铁匠铺 {level} 级：锻造折扣 −{pct}%',
     loadingCatalog: '正在加载装备目录…',
     costAria: '锻造所需',
+    materialsAria: '锻造材料',
     craft: '锻造',
     notEnoughRes: '资源不足',
     needForgeLevel: '锻炉{level}级',

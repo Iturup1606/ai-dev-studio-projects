@@ -167,16 +167,25 @@ function buildAphroditesLeaderboard(users, limit = 50) {
 }
 
 function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
+  // Ростер строим по guildId (авторитетно) из ВСЕХ юзеров — g.members мог быть
+  // неполным (десинк guildId/members или незагруженные из KV), из-за чего «мощь
+  // всего состава» занижалась. Fallback на g.members, если по guildId никого нет.
+  const byGuild = {};
+  for (const u of Object.values(users || {})) {
+    if (u && u.guildId) (byGuild[u.guildId] = byGuild[u.guildId] || []).push(u);
+  }
   return Object.values(guilds || {})
     .map((g) => {
-      const memberUsers = (g.members || []).map((id) => users[id]).filter(Boolean);
+      const memberUsers = (byGuild[g.id] && byGuild[g.id].length)
+        ? byGuild[g.id]
+        : (g.members || []).map((id) => users[id]).filter(Boolean);
       const totalPower = memberUsers.reduce((sum, u) => sum + heroPowerFn(u), 0);
       const totalDamage = Object.values(g.boss?.damageLog || {}).reduce((s, v) => s + (v || 0), 0);
       return {
         id: g.id,
         name: g.name,
         icon: g.icon || '🛡️',
-        memberCount: g.members?.length || 0,
+        memberCount: Math.max(memberUsers.length, g.members?.length || 0),
         maxMembers: g.maxMembers || 20,
         totalPower,
         avgPower: memberUsers.length ? Math.round(totalPower / memberUsers.length) : 0,

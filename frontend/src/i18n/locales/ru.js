@@ -1065,6 +1065,7 @@ export default {
     discount: '🏗️ Кузница ур.{level}: скидка на крафт −{pct}%',
     loadingCatalog: 'Загрузка каталога снаряжения…',
     costAria: 'Нужно для крафта',
+    materialsAria: 'Материалы для крафта',
     craft: 'Скрафтовать',
     notEnoughRes: 'Не хватает ресурсов',
     needForgeLevel: 'Кузница {level} ур.',

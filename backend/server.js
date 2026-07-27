@@ -232,6 +232,9 @@ const {
   isBossChestId,
   openBossChest,
   addMaterial,
+  canPayMaterials,
+  payMaterials,
+  insufficientMaterialsError,
 } = require('./materials');
 const {
   ensureCraftBuffs,
@@ -3176,6 +3179,15 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       const discount = kuznitsaDiscount(user);
       const cost = applyCraftCost(recipe.cost, discount);
       if (!canPayCost(user, cost)) return { status: 400, body: { error: insufficientCostError(user, cost) } };
+      // 1.5.8: крафт требует материалы из боссовых сундуков (по редкости) — чтобы
+      // редкую экипировку нельзя было ковать пачками, а копить материалы.
+      const craftMaterials = recipe.materials || {};
+      if (Object.keys(craftMaterials).length) {
+        ensureUserMaterials(user);
+        if (!canPayMaterials(user, craftMaterials)) {
+          return { status: 400, body: { error: insufficientMaterialsError(user, craftMaterials), code: 'CRAFT_NEED_MATERIALS' } };
+        }
+      }
 
       const alreadyOwned = user.equipmentInventory.includes(recipeId);
       if (alreadyOwned) {
@@ -3192,6 +3204,7 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
         meta: { recipeId },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
       const roll = rollEquipmentItem(enrichRecipe(recipe));
       user.equipmentRolls[recipeId] = roll;
       user.equipmentInventory.push(recipeId);

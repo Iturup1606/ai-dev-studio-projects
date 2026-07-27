@@ -371,7 +371,10 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
           <p className="forge-msg">{t('forge.loadingCatalog')}</p>
         )}
         {recipesFiltered.map(recipe => {
-          const affordable = canAfford(recipe.cost);
+          // Крафт требует и ресурсы, и материалы (боссовые сундуки) — учитываем оба.
+          const recipeMats = recipe.materials || {};
+          const matsAffordable = !Object.entries(recipeMats).some(([k, v]) => (materials?.[k] || 0) < v);
+          const affordable = canAfford(recipe.cost) && matsAffordable;
           const imgSrc = equipImageSrc(recipe);
           // Гейт по уровню КУЗНИЦЫ: пока кузница ниже нужного — крафт заблокирован
           // (кнопку нельзя нажать), пишем требуемый уровень. Синхронно с backend
@@ -404,6 +407,19 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
                   );
                 })}
               </div>
+              {Object.keys(recipeMats).length > 0 && (
+                <div className="forge-card-cost forge-card-mats" aria-label={t('forge.materialsAria')}>
+                  {Object.entries(recipeMats).map(([mid, amount]) => {
+                    const have = materials?.[mid] || 0;
+                    const meta = (craftConfig?.materials || CRAFT_MATERIALS)[mid] || {};
+                    return (
+                      <span key={mid} className={`forge-card-cost__item${have < amount ? ' forge-card-cost__item--low' : ''}`} title={meta.name || mid}>
+                        <img src={`/images/materials/${mid}.webp`} alt="" className="forge-card-mat-icon" onError={(e) => { e.target.style.display = 'none'; }} /> {have}/{amount}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               <button
                 type="button"
                 className={`forge-card-craft-btn ${(affordable && !forgeLocked && !craftBusy) ? '' : 'forge-btn-locked'}`}

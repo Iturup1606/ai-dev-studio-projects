@@ -30,10 +30,13 @@ test('эффективная сложность: лёгкая зона F1–10, 
   const dd80 = dungeonEffectiveDifficulty(80);
   assert.ok(Math.abs(dd80 - 23.3) < 1e-9, `dd(80)=${dd80}`);
   assert.ok(Math.abs(dungeonEffectiveDifficulty(81) - (23.3 + 0.191)) < 1e-9);
-  // Пологее средней зоны: прирост за этаж в глубине < прироста в ramp.
-  const deepStep = dungeonEffectiveDifficulty(200) - dungeonEffectiveDifficulty(199);
+  // Пологее средней зоны В ЗОНЕ F80–110 (0.191/этаж): прирост < ramp.
+  const deepStep = dungeonEffectiveDifficulty(100) - dungeonEffectiveDifficulty(99);
   const rampStep = dungeonEffectiveDifficulty(50) - dungeonEffectiveDifficulty(49);
   assert.ok(deepStep < rampStep, `deep ${deepStep} должен быть пологее ramp ${rampStep}`);
+  // 1.5.8: после F110 — крутая стена сложности (0.5/этаж), заметно круче ramp.
+  const hardStep = dungeonEffectiveDifficulty(150) - dungeonEffectiveDifficulty(149);
+  assert.ok(hardStep > rampStep, `hard ${hardStep} должен быть круче ramp ${rampStep}`);
   // Монотонно неубывающая.
   let prev = -1;
   for (let f = 1; f <= 200; f += 1) {
