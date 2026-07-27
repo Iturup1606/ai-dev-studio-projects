@@ -2707,6 +2707,10 @@ app.post('/api/castle/display', (req, res) => {
   const { userId, slotId, heroUid } = req.body;
   const user = req.gameUser || users[userId];
   if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  // Применяем завершённый апгрейд замка (таймер вышел, но castleLevel ещё не
+  // инкрементнулся) — иначе слот витрины считался закрытым, хотя замок уже вырос
+  // (игрок с замком 7 не мог поставить героя в слот, требующий замок 7).
+  autoClaimConstruction(user);
   const slotIdx = DISPLAY_SLOT_DEFS.findIndex((s) => s.id === slotId);
   if (slotIdx < 0) return res.status(400).json({ error: 'Неизвестный слот', code: 'DISPLAY_SLOT_INVALID' });
   if (slotIdx >= displaySlotsUnlocked(user)) return res.status(400).json({ error: 'Слот ещё закрыт', code: 'DISPLAY_SLOT_LOCKED' });
