@@ -2069,7 +2069,7 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 168,
+        "str": 270,
         "int": 64,
         "sta": 330,
         "agi": 70,
@@ -2077,7 +2077,7 @@
       },
       "combatProfile": {
         "hp": 13800,
-        "atk": 170,
+        "atk": 270,
         "def": 185,
         "spd": 66,
         "crit": 10,
@@ -2093,7 +2093,7 @@
           "name": "Blood Barrier",
           "desc": "Shields all allies and redirects part of incoming damage to himself for 1 turn.",
           "unlockLevel": 1,
-          "damagePct": 105,
+          "damagePct": 135,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 1,
@@ -2110,7 +2110,7 @@
           "name": "Blood Wall",
           "desc": "Shield that scales with missing HP.",
           "unlockLevel": 1,
-          "damagePct": 89,
+          "damagePct": 135,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -2126,7 +2126,7 @@
           "desc": "Taunts and raises DEF of adjacent allies.",
           "unlockLevel": 5,
           "damagePct": 0,
-          "healPct": 30,
+          "healPct": 42,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
@@ -2144,7 +2144,7 @@
           },
           "desc": "Converts excess DEF into a damage reflection.",
           "unlockLevel": 10,
-          "damagePct": 152,
+          "damagePct": 245,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4
@@ -2154,7 +2154,7 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 12,
+        "str": 19,
         "int": 8,
         "sta": 24,
         "agi": 7,
