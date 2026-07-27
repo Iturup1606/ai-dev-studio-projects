@@ -222,16 +222,20 @@ function registerGuildRoutes(app, deps) {
     // Свежий босс спавнится с базовым HP — пересчитываем от силы альянса один раз.
     if (g.boss?.powerPending) await scaleRaidBossHp(g, g.boss);
     // Serverless: профили части участников могли не попасть в память этого
-    // инстанса — publicAlliance их отфильтровывал (.filter(Boolean)) и ростер
-    // выглядел неполным. Подгружаем недостающих из KV в локальную карту (без
-    // мутации глобального users), чтобы список участников был полным.
-    const memberUsers = { ...users };
-    await Promise.all((g.members || [])
-      .filter((uid) => !memberUsers[uid])
-      .map(async (uid) => {
-        try { const m = await findUser(uid); if (m) memberUsers[uid] = m; } catch { /* недоступный профиль — пропускаем */ }
-      }));
-    const guild = publicGuild(g, memberUsers);
+    // инстанса. Подгружаем недостающих из KV ОДИН раз и кешируем в users —
+    // последующие опросы /mine их уже не читают из KV (экономия KV-запросов:
+    // раньше все члены читались из KV на КАЖДЫЙ показ). Троттлинг ≤1 раза/60с
+    // на гильдию — на случай новых участников между запросами.
+    const nowTs = Date.now();
+    if ((g.members || []).some((uid) => !users[uid]) && nowTs - (g._membersLoadedAt || 0) > 60000) {
+      g._membersLoadedAt = nowTs;
+      await Promise.all((g.members || [])
+        .filter((uid) => !users[uid])
+        .map(async (uid) => {
+          try { const m = await findUser(uid); if (m) users[uid] = m; } catch { /* недоступный профиль — пропускаем */ }
+        }));
+    }
+    const guild = publicGuild(g);
     if (guild.boss) {
       guild.boss.attacksRemaining = bossAttemptsRemaining(user);
       guild.boss.recoverUntil = user.guildBossStats?.recoverUntil || 0;
