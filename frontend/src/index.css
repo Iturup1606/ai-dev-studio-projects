@@ -593,6 +593,11 @@ html, body, #root {
   /* Нижней навигации на под-экранах замка нет — не резервируем 72px под неё,
      иначе снизу оставался чёрный провал. Оставляем только safe-area. */
   padding-bottom: env(safe-area-inset-bottom);
+  /* flex-колонка: без неё .tab-transition и .castle-room (у них flex:1) НЕ
+     растягивались (родитель был block) и комната была высотой контента — снизу
+     оставался чёрный провал. Теперь комната заполняет весь экран. */
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background-color: #120c08;
   background-attachment: fixed;
@@ -605,6 +610,11 @@ html, body, #root {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* Скроллер вкладки: без этого высокий контент (Герои и др.) зажимался flex-ом
+     и обрезался снизу без возможности прокрутки. Если контент влезает —
+     прокрутки нет (не мешает). Комнаты замка заполняют tab-transition целиком,
+     так что двойного скролла не возникает. */
+  overflow-y: auto;
   animation: tab-enter 0.38s var(--ease-premium) both;
 }
 @keyframes tab-enter {
@@ -3011,7 +3021,9 @@ html, body, #root {
   position: relative;
   min-height: calc(100dvh - 72px - env(safe-area-inset-bottom));
   margin: 0;
-  overflow: hidden;
+  /* Контент алтаря (портрет + шансы призыва) выше экрана — прокручиваем, иначе
+     нижние строки шансов обрезались (было overflow:hidden). */
+  overflow-y: auto;
   border-radius: 0;
 }
 .altar-screen--reveal {
@@ -6446,8 +6458,12 @@ html, body, #root {
   position: relative;
   min-height: calc(100dvh - 160px);
   /* Заполняем всю flex-колонку контент-области: на под-экранах замка нижней
-     навигации нет, иначе фон комнаты обрывался и снизу оставался чёрный провал. */
+     навигации нет, иначе фон комнаты обрывался и снизу оставался чёрный провал.
+     display:flex — чтобы внутренний контент (панель) тянулся до низа и прокручивался. */
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-radius: 18px;
   overflow: hidden;
 }
@@ -6471,14 +6487,17 @@ html, body, #root {
   background: linear-gradient(180deg, rgba(24, 14, 6, 0.38) 0%, rgba(18, 10, 6, 0.48) 100%);
 }
 .castle-room__panel {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   background: linear-gradient(165deg, rgba(32, 18, 8, 0.88), rgba(18, 10, 6, 0.92));
   border: 1px solid rgba(196, 120, 60, 0.28);
   border-radius: 16px;
   padding: 12px;
   backdrop-filter: blur(8px);
+  /* Тянется до низа комнаты и прокручивается внутри (раньше max-height обрезала
+     рамку высоко, оставляя пустой фон снизу; overflow комнаты резал остальное). */
   overflow-y: auto;
-  max-height: calc(100dvh - 260px);
+  -webkit-overflow-scrolling: touch;
 }
 .castle-room__content {
   position: relative;
@@ -6486,7 +6505,9 @@ html, body, #root {
   padding: 12px 14px 20px;
   display: flex;
   flex-direction: column;
-  min-height: inherit;
+  /* Заполняет комнату по высоте и разрешает внутреннюю прокрутку панели. */
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .castle-room__back {
   align-self: flex-start;
