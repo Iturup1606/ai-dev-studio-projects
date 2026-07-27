@@ -353,8 +353,21 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     }
   }
 
+  function snapshotsEqual(a, b) {
+    const ak = Object.keys(a);
+    if (ak.length !== Object.keys(b).length) return false;
+    for (const k of ak) if (a[k] !== b[k]) return false;
+    return true;
+  }
+
   async function save(guilds, { retries = 2, liveGuilds = null } = {}) {
     const startSnapshot = snapshotOf(guilds); // глубокий снимок на момент старта записи
+    // 1.5.8: блоб не изменился с последней синхронизации → НЕ пишем в KV вовсе.
+    // Большинство сохранений меняют профиль игрока, а не гильдию — это убирает
+    // лишнюю CAS-запись гильд-блоба на каждое действие (экономия KV-лимита).
+    if (snapshotsEqual(startSnapshot, syncedJson)) {
+      return { ok: true, version, unchanged: true };
+    }
     let payloadObj = { ...(guilds || {}), _savedAt: Date.now() };
     for (let attempt = 0; attempt <= retries; attempt++) {
       const expected = version;

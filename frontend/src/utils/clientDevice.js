@@ -7,7 +7,9 @@ export function isMobileClient() {
   return !!(coarse || narrow || ua);
 }
 
-/** Poll interval for /api/user — slower on mobile to save bandwidth & cold starts. */
+/** Poll interval for /api/user. 1.5.8: сильно увеличен для экономии KV-запросов
+ * (Upstash-лимит) — действия обновляют состояние сразу из своего ответа, фоновый
+ * опрос нужен лишь для чужих изменений/пассивки, которые медленные. */
 export function userPollIntervalMs() {
-  return isMobileClient() ? 30_000 : 5_000;
+  return isMobileClient() ? 60_000 : 30_000;
 }

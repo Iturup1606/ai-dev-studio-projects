@@ -228,13 +228,21 @@ function leaderboardScores(user, heroPowerFn) {
 async function updateUserLeaderboards(user, heroPowerFn, storage) {
   if (!user?.id || !storage || typeof storage.zaddLeaderboard !== 'function') return { ok: false };
   const scores = leaderboardScores(user, heroPowerFn);
+  // 1.5.8: пишем в ZSET ТОЛЬКО изменившиеся борды. Раньше каждое сохранение
+  // (в т.ч. сбор ресурсов, не меняющий power/wins) слало 5 KV-записей — большой
+  // расход на Upstash-лимите. _lbScores — последние запушенные скоры (в профиле).
+  const prev = user._lbScores || {};
+  let changed = false;
   for (const board of LEADERBOARD_BOARDS) {
     const s = scores[board];
+    if (prev[board] === s) continue; // скор борда не изменился — KV не трогаем
     try {
       if (s == null) await storage.zremLeaderboard(board, user.id);
       else await storage.zaddLeaderboard(board, user.id, s);
+      changed = true;
     } catch { /* best-effort */ }
   }
+  if (changed) user._lbScores = scores;
   return { ok: true };
 }
 
