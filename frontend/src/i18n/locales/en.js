@@ -423,6 +423,7 @@ export default {
     lvlShort: 'Lv.{n}',
     emblem: { shape: 'Shield shape', symbol: 'Symbol', color: 'Color' },
     roles: { officer: 'Officer', veteran: 'Veteran', recruit: 'Recruit' },
+    chestReason: { legendary_summon: 'Ally legendary summon', default: 'Alliance reward' },
     browser: {
       applied: 'Application sent',
       needName: 'Enter an alliance name',
@@ -473,6 +474,7 @@ export default {
       amountPh: 'Amount',
       chests: '🎁 Alliance chests',
       claimAllChests: 'Claim all',
+      claimAllFailed: 'Could not claim chests — try again',
       settings: '👑 Alliance settings',
       tagPh: 'Tag',
       minLordPh: 'Min Lord level',

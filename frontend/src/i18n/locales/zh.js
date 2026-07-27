@@ -423,6 +423,7 @@ export default {
     lvlShort: '{n}级',
     emblem: { shape: '盾牌形状', symbol: '徽记', color: '颜色' },
     roles: { officer: '官员', veteran: '老兵', recruit: '新兵' },
+    chestReason: { legendary_summon: '盟友传说召唤', default: '联盟奖励' },
     browser: {
       applied: '申请已发送',
       needName: '请输入联盟名称',
@@ -473,6 +474,7 @@ export default {
       amountPh: '数量',
       chests: '🎁 联盟宝箱',
       claimAllChests: '全部领取',
+      claimAllFailed: '领取失败——请重试',
       settings: '👑 联盟设置',
       tagPh: '标签',
       minLordPh: '最低领主等级',

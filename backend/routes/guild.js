@@ -474,9 +474,13 @@ function registerGuildRoutes(app, deps) {
     // Считаем реальный урон, нанесённый боссу в этом бою — по стороне боя (B),
     // а не по совпадению имени: имя героя игрока могло совпасть с именем босса
     // (как в фортах, routes/alliance.js fortAttackOp).
+    // ТОЛЬКО положительный урон по боссу. Раньше суммировались все события стороны
+    // B, включая САМОЛЕЧЕНИЕ босса («Сердце колосса») — при активном хиле сумма
+    // становилась отрицательной → actualDmg<0 → boss.hp РОС (доходил до миллионов),
+    // а вклад в damageLog уходил в минус. Хил/щиты не уменьшают нанесённый урон.
     const dmgDealt = result.log
       .filter(e => e.targetSide === 'B')
-      .reduce((s, e) => s + e.damage, 0);
+      .reduce((s, e) => s + Math.max(0, Number(e.damage) || 0), 0);
 
     // Кап на один удар — без него сильный отряд убивал босса 1 уровня первой
     // атакой (80k HP), рейд закрывался и «5 попыток» превращались в одну.
@@ -504,9 +508,9 @@ function registerGuildRoutes(app, deps) {
         bossChestDrop = grantBossChestDrop(user, 'enhanced');
       }
     } else {
-      actualDmg = Math.min(cappedDmg, boss.hp);
-      boss.hp = Math.max(0, boss.hp - actualDmg);
-      boss.damageLog[userId] = (boss.damageLog[userId] || 0) + actualDmg;
+      actualDmg = Math.max(0, Math.min(cappedDmg, boss.hp)); // урон боссу не бывает отрицательным
+      boss.hp = Math.max(0, Math.min(boss.maxHp, boss.hp - actualDmg)); // HP не превышает maxHp и не уходит в минус
+      boss.damageLog[userId] = Math.max(0, (boss.damageLog[userId] || 0) + actualDmg);
 
       if (boss.hp <= 0) {
         defeated = true;

@@ -634,19 +634,21 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
   async function claimAllChests() {
     setBusy(true);
     setError('');
-    try {
-      let lastAlliance = null;
-      let lastUser = null;
-      for (const c of unclaimedChests) {
+    let lastAlliance = null;
+    let lastUser = null;
+    let failed = 0;
+    // Забираем каждый сундук независимо: сбой одного (гонка/уже забран) не должен
+    // прерывать остальные — раньше первая ошибка оставляла «висящие» сундуки.
+    for (const c of unclaimedChests) {
+      try {
         const data = await api('/api/alliance/chest/claim', { userId, chestId: c.id });
-        lastAlliance = data.alliance;
-        lastUser = data.user;
-      }
-      if (lastAlliance) onUpdate(lastAlliance);
-      if (lastUser) onUserUpdate?.(lastUser);
-    } catch (e) {
-      setError(normalizeAppError(e));
+        if (data.alliance) lastAlliance = data.alliance;
+        if (data.user) lastUser = data.user;
+      } catch { failed += 1; }
     }
+    if (lastAlliance) onUpdate(lastAlliance);
+    if (lastUser) onUserUpdate?.(lastUser);
+    if (failed && failed === unclaimedChests.length) setError(t('alliance.hq.claimAllFailed'));
     setBusy(false);
   }
 
@@ -844,11 +846,16 @@ function AllianceChestRow({ chest, userId, onClaim }) {
     } catch { /* ignore */ }
     setBusy(false);
   }
-  const rewards = Object.entries(chest.rewards || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ');
+  const rewards = Object.entries(chest.rewards || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${t(`resources.${k}`) || k}`).join(', ');
+  // chest.reason — сырой ключ события (напр. legendary_summon). Показываем
+  // человекочитаемую подпись; для неизвестных причин — общий заголовок.
+  const reasonKey = `alliance.chestReason.${chest.reason}`;
+  const reasonText = t(reasonKey);
+  const reasonLabel = (!chest.reason || reasonText === reasonKey) ? t('alliance.chestReason.default') : reasonText;
   return (
     <div className="alliance-chest-row">
       <AllianceIcon src={ALLIANCE_HQ_ICONS.rewardChest} className="alliance-chest-icon" />
-      <span>{chest.reason}</span>
+      <span>{reasonLabel}</span>
       <span className="cds-hint">{rewards}</span>
       <button type="button" className="btn-tiny" disabled={busy} onClick={claim}>{t('common.claim')}</button>
     </div>

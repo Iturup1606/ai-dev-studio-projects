@@ -875,7 +875,9 @@ function publicAlliance(guild, users, heroPowerFn) {
       level: guild.boss.level,
       name: guild.boss.name,
       icon: guild.boss.icon,
-      hp: Math.max(0, Math.round(guild.boss.hp)),
+      // hp клампится в [0, maxHp] — на случай уже испорченных данных прошлого бага
+      // (hp раздувался выше maxHp из-за отрицательного урона от самолечения).
+      hp: Math.max(0, Math.min(guild.boss.maxHp || 0, Math.round(guild.boss.hp || 0))),
       maxHp: guild.boss.maxHp,
       defeatedCount: guild.boss.defeatedCount,
       active: Boolean(guild.boss.active),
@@ -890,7 +892,7 @@ function publicAlliance(guild, users, heroPowerFn) {
         { id: 'heart', name: 'Сердце колосса', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждый пятый ход получает щит.' },
       ],
       rewards: { gold: (500 + guild.boss.level * 150), crystals: 10 + guild.boss.level * 2, bloodRubies: 15 + guild.boss.level * 3, chest: 'Усиленный сундук босса' },
-      damageLog: Object.entries(guild.boss.damageLog || {}).map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage })).sort((a, b) => b.damage - a.damage).slice(0, 10),
+      damageLog: Object.entries(guild.boss.damageLog || {}).map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage: Math.max(0, Number(damage) || 0) })).sort((a, b) => b.damage - a.damage).slice(0, 10),
     } : null,
     ownedForts: allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id).map((f) => f.id),
   };

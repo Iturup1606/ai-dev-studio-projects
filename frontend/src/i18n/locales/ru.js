@@ -427,6 +427,7 @@ export default {
     lvlShort: 'ур.{n}',
     emblem: { shape: 'Форма щита', symbol: 'Символ', color: 'Цвет' },
     roles: { officer: 'Офицер', veteran: 'Ветеран', recruit: 'Рекрут' },
+    chestReason: { legendary_summon: 'Легендарный призыв союзника', default: 'Награда альянса' },
     browser: {
       applied: 'Заявка отправлена',
       needName: 'Введи название альянса',
@@ -477,6 +478,7 @@ export default {
       amountPh: 'Сумма',
       chests: '🎁 Сундуки альянса',
       claimAllChests: 'Забрать все',
+      claimAllFailed: 'Не удалось забрать сундуки — попробуйте ещё раз',
       settings: '👑 Настройки альянса',
       tagPh: 'Тег',
       minLordPh: 'Мин. уровень Лорда',
