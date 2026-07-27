@@ -8,7 +8,10 @@
   --bg-panel-glass: rgba(12, 18, 36, 0.88);
   --gold: #e8b94d;
   --gold-bright: #f6cd5f;
-  --content-pad-bottom: calc(104px + env(safe-area-inset-bottom));
+  /* Нижняя навигация видна ТОЛЬКО на главной (там full-bleed, padding:0). На всех
+     остальных вкладках навигация скрыта, поэтому большой резерв снизу не нужен —
+     он создавал тёмные пустые провалы под контентом. Оставляем небольшой отступ. */
+  --content-pad-bottom: calc(20px + env(safe-area-inset-bottom));
   --gold-dim: #a07828;
   --silver: #c8d4e8;
   --silver-bright: #e8f0ff;
@@ -501,7 +504,10 @@ html, body, #root {
   min-height: 0;
 }
 .content-area--heroes {
-  padding: 14px 14px calc(86px + env(safe-area-inset-bottom));
+  /* Нижняя навигация на вкладке Героев СКРЫТА — не резервируем под неё 86px,
+     иначе после включения прокрутки снизу появлялся тёмный отступ (пустой фон).
+     Оставляем небольшой отступ + safe-area, контент доходит до низа. */
+  padding: 14px 14px calc(12px + env(safe-area-inset-bottom));
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
@@ -576,10 +582,9 @@ html, body, #root {
 .content-area--arena-lobby {
   padding: 0;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  background-color: #120c08;
-  background-attachment: fixed;
-  background-repeat: no-repeat;
-  background-size: cover;
+  /* Прозрачный фон вместо непрозрачного #120c08 — иначе плоская тёмная заливка
+     перекрывала красивый фон арены (scene-bg) и снизу выглядела как чёрное поле. */
+  background-color: transparent;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -11293,7 +11298,7 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
    nav height plus a small margin and already accounts for the safe-area inset.
    Home and battle are full-bleed; altar (summon) and castle-room manage their
    own inner scroll region, so they keep their bespoke padding. */
-.content-area:not(.content-area--home):not(.content-area--battle):not(.content-area--altar):not(.content-area--castle-room) {
+.content-area:not(.content-area--home):not(.content-area--battle):not(.content-area--altar):not(.content-area--castle-room):not(.content-area--heroes) {
   padding-bottom: var(--content-pad-bottom);
 }
 
