@@ -108,14 +108,17 @@ function ensureHeroStatLevels(hero) {
   return hero.statLevels;
 }
 
+// 1.5.8: цены улучшения характеристик подняты на +50% (STAT_COST_MULT) — иначе
+// игроки прокачивали характеристики за сезон.
+const STAT_COST_MULT = 1.5;
 function upgradeCostFor(statKey, currentLevel) {
   const def = HERO_STAT_DEFS[statKey];
   if (!def) return null;
   const exp = Math.max(0, currentLevel - 1);
-  const cost = { gold: Math.round(def.baseGold * Math.pow(COST_GROWTH, exp)) };
+  const cost = { gold: Math.round(def.baseGold * Math.pow(COST_GROWTH, exp) * STAT_COST_MULT) };
   for (const [res, base] of Object.entries(def.resources)) {
     const growth = PREMIUM_RESOURCES.has(res) ? PREMIUM_COST_GROWTH : COST_GROWTH;
-    cost[res] = Math.round(base * Math.pow(growth, exp));
+    cost[res] = Math.round(base * Math.pow(growth, exp) * STAT_COST_MULT);
   }
   return cost;
 }

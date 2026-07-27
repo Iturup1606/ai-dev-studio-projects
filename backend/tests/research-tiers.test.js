@@ -10,11 +10,11 @@ test('every research node has 6 tiers (index 0..5)', () => {
   }
 });
 
-test('tier cost = 50000 × 3^tier; 6th tier costs 12 150 000', () => {
+test('tier cost = 75000 × 3^tier (1.5.8: +50%); 6th tier costs 18 225 000', () => {
   const node = RESEARCH_NODES[0];
-  assert.equal(researchCost(node, 0), 50000);
-  assert.equal(researchCost(node, 1), 150000);
-  assert.equal(researchCost(node, 5), 12150000);
+  assert.equal(researchCost(node, 0), 75000);
+  assert.equal(researchCost(node, 1), 225000);
+  assert.equal(researchCost(node, 5), 18225000);
 });
 
 test('effect per tier stays linear through the 6th tier', () => {

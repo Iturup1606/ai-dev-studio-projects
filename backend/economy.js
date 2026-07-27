@@ -47,7 +47,8 @@ function roundNice(value, step = 500) {
 
 // ── Institute (research tiers) ───────────────────────────────
 // Tier N cost = 50 000 × 3^N  →  50k, 150k, 450k, 1.35M, 4.05M, 12.15M (6 тиров)
-const RESEARCH_BASE = 5000 * ECON_SCALE;
+// 1.5.8: +50% (было 5000) — исследования института не должны прокачиваться за сезон.
+const RESEARCH_BASE = 7500 * ECON_SCALE;
 const RESEARCH_GROWTH = 3;
 
 function researchCost(_node, currentTier) {

@@ -13,20 +13,20 @@ const EXPERTISE_FLAT_PER_POINT = 2;
 // 1.5: цены подняты ×5–6 — прокачка экспертизы это долгий вклад, а не пара
 // часов. Поздние очки заметно дороже (крутой квадратичный рост).
 const EXPERTISE_STAT_META = {
-  // 1.5.8: экспертиза дорогая (долгий грайнд). Вторичный ресурс — НЕ алмазы:
-  // int переведён с crystals на stone, чтобы прокачка шла за мягкие ресурсы.
-  str: { secondary: 'iron', secondaryBase: 800, secondaryGrowth: 400 },
-  int: { secondary: 'stone', secondaryBase: 800, secondaryGrowth: 400 },
-  sta: { secondary: 'wood', secondaryBase: 800, secondaryGrowth: 400 },
-  agi: { secondary: 'stone', secondaryBase: 800, secondaryGrowth: 400 },
-  acc: { secondary: 'iron', secondaryBase: 800, secondaryGrowth: 400 },
+  // 1.5.8: экспертиза дорогая (долгий грайнд, +50% сверху). Вторичный ресурс — НЕ
+  // алмазы: int переведён с crystals на stone — прокачка за мягкие ресурсы.
+  str: { secondary: 'iron', secondaryBase: 1200, secondaryGrowth: 600 },
+  int: { secondary: 'stone', secondaryBase: 1200, secondaryGrowth: 600 },
+  sta: { secondary: 'wood', secondaryBase: 1200, secondaryGrowth: 600 },
+  agi: { secondary: 'stone', secondaryBase: 1200, secondaryGrowth: 600 },
+  acc: { secondary: 'iron', secondaryBase: 1200, secondaryGrowth: 600 },
 };
 
 function expertiseGoldCost(currentPoints) {
   const n = Math.max(0, currentPoints);
-  // 1.5.8: 1-й уровень = 100K золота (было 14K — качалось слишком быстро), дальше
-  // по нарастающей. ×ECON_SCALE — в масштабе экономики.
-  return Math.round((10000 + n * 4000 + n * n * 600) * ECON_SCALE);
+  // 1.5.8: 1-й уровень = 150K золота (было 14K — качалось слишком быстро; +50%
+  // сверху, чтобы не прокачивались за сезон), дальше по нарастающей.
+  return Math.round((15000 + n * 6000 + n * n * 900) * ECON_SCALE);
 }
 
 function expertiseCostFor(stat, currentPoints) {
