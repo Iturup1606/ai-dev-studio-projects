@@ -424,7 +424,7 @@ function PvpHistoryPanel({ pvpLog, t }) {
 }
 
 export default function BattleTab({
-  heroes, userId, pveTier, onPve, onPvp, onWaves,
+  heroes, userId, pveTier, onPve, onPvp, onWaves, myPower,
   battleResult, battleMeta, battleChestDrop, battleBossChestDrop, battleReward, battleIsNewFloor, pvpOutcome,
   battleCombatReport, battleTeamSnapshot,
   wavesResult, opponentName,
@@ -525,6 +525,7 @@ export default function BattleTab({
       <TowerTab
         heroes={heroes}
         userId={userId}
+        myPower={myPower}
         towerFloor={towerFloor}
         lordLevel={lordLevel}
         pveTier={pveTier}
@@ -720,6 +721,7 @@ export default function BattleTab({
           onNext={battleResult?.winner === 'A' && !opponentName ? handleNextFloor : undefined}
           outcomeContext={{
             mode: opponentName ? 'pvp' : 'pve',
+            myPower,
             floor: battleMeta?.floor,
             isBoss: battleMeta?.isBoss,
             rewards: battleReward,
@@ -886,6 +888,7 @@ const TOWER_MIN_LORD_LEVEL = 2;
 export function TowerTab({
   heroes,
   userId,
+  myPower,
   towerFloor,
   lordLevel = 1,
   pveTier = 0,
@@ -1160,6 +1163,7 @@ export function TowerTab({
           } : undefined}
           outcomeContext={{
             mode: 'tower',
+            myPower,
             floor: selectedFloor,
             isBoss: towerResult.isBoss,
             rewards: towerResult.result?.winner === 'A' ? towerResult.reward : null,

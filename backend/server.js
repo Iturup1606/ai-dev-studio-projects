@@ -1955,11 +1955,15 @@ function heroPower(user) {
   try {
     const snap = buildBattleTeamSnapshot(user, { isPvp: false });
     if (snap.ok) {
-      // 1.5.8: «Боевая сила» = сила БОЕВОГО ОТРЯДА (3 героя), как в оценке боя.
-      // Раньше сюда прибавлялась сила ВСЕХ резервных героев — из-за чего профиль
-      // показывал, напр., 2.8K, а бой — 1.6K (игроки путались). Резерв не воюет,
-      // поэтому в силу не входит.
-      return Math.round(snap.power.final);
+      // «Мощь» = ВСЯ мощь игрока: боевой отряд (со всеми бонусами) + резерв (все
+      // остальные герои). Одно и то же число на главной/профиле/рейтинге И в оценке
+      // боя (см. combat-engine: powerA = heroPowerFull).
+      const teamSet = new Set(snap.heroUids);
+      const kazarmaLvl = user.buildings?.kazarma?.level || 1;
+      const reserve = heroes
+        .filter((h) => !teamSet.has(h.uid))
+        .map((h) => heroToBattler(h, kazarmaLvl, user));
+      return Math.round(snap.power.final + teamPowerSum(reserve));
     }
   } catch { /* неполный профиль/отряд копает — базовый расчёт ниже */ }
   return Math.round(calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems));

@@ -209,6 +209,7 @@ export default function GameTabContent(props) {
       <LazyBattleTab
         heroes={user.heroes}
         userId={userId}
+        myPower={power}
         pveTier={user.pveTier || 0}
         onPve={handlePve}
         onPvp={handlePvp}

@@ -1632,24 +1632,30 @@ export default function BattleScene({
     <div className={`battle-result battle-result--immersive ${playbackDone ? 'battle-result--done' : ''}`}>
       {opponentName && <p className="battle-result__opponent">{t('battleScene.opponent', { name: opponentName })}</p>}
 
-      {battleResult.powerA !== undefined && playbackDone && (
+      {battleResult.powerA !== undefined && playbackDone && (() => {
+        // «Твоя сила» = ВСЯ мощь игрока (как в профиле/на главной/в рейтинге), а не
+        // только боевой отряд — чтобы число совпадало везде. myPower приходит из
+        // стейта аккаунта; фолбэк — powerA (мощь отряда).
+        const myA = outcomeContext?.myPower ?? battleResult.powerA;
+        return (
         <div
           className="power-vs-row"
           title={t('battleScene.powerTip')}
         >
           <div className="power-vs-side">
             <span className="power-vs-label">{t('battleScene.yourPower')}</span>
-            <span className="power-vs-val power-vs-val-a">⚡ ~{fmt(battleResult.powerA)}</span>
+            <span className="power-vs-val power-vs-val-a">⚡ ~{fmt(myA)}</span>
           </div>
           <span className="power-vs-mid">
-            {battleResult.powerA > battleResult.powerB ? '🔺' : battleResult.powerA < battleResult.powerB ? '🔻' : '➖'}
+            {myA > battleResult.powerB ? '🔺' : myA < battleResult.powerB ? '🔻' : '➖'}
           </span>
           <div className="power-vs-side">
             <span className="power-vs-label">{t('battleScene.enemyPower')}</span>
             <span className="power-vs-val power-vs-val-b">⚡ ~{fmt(battleResult.powerB)}</span>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       <div className="battle-scene battle-scene--immersive battle-scene--3d">
         <div className="battle-scene__controls">
