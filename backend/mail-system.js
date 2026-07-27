@@ -243,23 +243,39 @@ function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
   return { mail, rewards: { ...mail.rewards } };
 }
 
-function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataToDisk, currentSeason }) {
-  app.post('/api/admin/mail/preview', adminAuth, (req, res) => {
+function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataToDisk, currentSeason, storage = null }) {
+  // Получатели рассылки — ВСЕ игроки из KV, а не только те, кто оказался в памяти
+  // этого serverless-инстанса (раньше рассылка/превью видели 1–2 игроков вместо
+  // всех). Догружаем недостающих в общий users, чтобы deliver + saveDataToDisk
+  // видели и мутировали их. Фолбэк на in-memory, если KV недоступен.
+  async function withAllPlayers() {
+    if (storage?.useKv && typeof storage.loadAllUsers === 'function') {
+      try {
+        const map = await storage.loadAllUsers();
+        if (map) for (const [id, u] of Object.entries(map)) { if (!users[id] && u?.id) users[id] = u; }
+      } catch { /* KV недоступен (напр. лимит) — работаем по in-memory */ }
+    }
+    return users;
+  }
+
+  app.post('/api/admin/mail/preview', adminAuth, async (req, res) => {
     try {
-      const prepared = buildMailPreview(users, req.body, adminSecret);
+      const all = await withAllPlayers();
+      const prepared = buildMailPreview(all, req.body, adminSecret);
       res.json({ draft: prepared.draft, preview: prepared.preview, previewToken: prepared.previewToken });
     } catch (error) {
       res.status(400).json({ error: error.message });
     }
   });
 
-  app.post('/api/admin/mail/send', adminAuth, (req, res) => {
+  app.post('/api/admin/mail/send', adminAuth, async (req, res) => {
     try {
-      const prepared = buildMailPreview(users, req.body?.draft, adminSecret);
-      const result = deliverMailCampaign(users, prepared, req.body?.previewToken, adminSecret, {
+      const all = await withAllPlayers();
+      const prepared = buildMailPreview(all, req.body?.draft, adminSecret);
+      const result = deliverMailCampaign(all, prepared, req.body?.previewToken, adminSecret, {
         seasonId: currentSeason().seasonId,
       });
-      saveDataToDisk(...result.recipientIds);
+      await saveDataToDisk(...result.recipientIds); // сохраняем каждого получателя в KV
       res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, expiresAt: result.expiresAt } });
     } catch (error) {
       res.status(400).json({ error: error.message });

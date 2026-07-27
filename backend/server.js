@@ -1770,6 +1770,7 @@ registerAdminMailRoutes(app, {
   adminSecret: ADMIN_KEY,
   saveDataToDisk,
   currentSeason: currentGameSeason,
+  storage,
 });
 
 // ── Admin: actually distribute beta leaderboard rank rewards ──
