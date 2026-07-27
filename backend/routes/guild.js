@@ -65,14 +65,33 @@ function newRaidBoss(level) {
     // async-контексте (/api/guild/mine, boss/attack) — см. scaleRaidBossHp.
     scaledPower: 0,
     powerPending: true,
+    hpFormulaVersion: BOSS_HP_FORMULA_VERSION,
     damageLog: {},   // userId -> total damage dealt this cycle
     defeatedCount: 0,
   };
 }
 
+// Версия формулы HP босса. При смене (напр. новый GUILD_BOSS_POWER_REF) уже
+// заспавненный босс пересчитывается на лету, без ожидания следующего 7-дневного
+// цикла и БЕЗ KV-чтений — используем сохранённый scaledPower. % прогресса (hp)
+// сохраняется пропорционально.
+const BOSS_HP_FORMULA_VERSION = 2;
+function recomputeBossHpIfStale(boss) {
+  if (!boss || boss.hpFormulaVersion === BOSS_HP_FORMULA_VERSION) return;
+  // Ещё не масштабирован от силы альянса — версию проставим после scaleRaidBossHp.
+  if (boss.powerPending || !boss.scaledPower) return;
+  const oldMax = boss.maxHp || 1;
+  const newMax = Math.round(raidBossBaseHp(boss.level) * (1 + boss.scaledPower / GUILD_BOSS_POWER_REF));
+  const pct = Math.max(0, Math.min(1, (boss.hp || 0) / oldMax));
+  boss.maxHp = newMax;
+  boss.hp = Math.round(newMax * pct); // тот же % прогресса на новой шкале
+  boss.hpFormulaVersion = BOSS_HP_FORMULA_VERSION;
+}
+
 function refreshRaidBoss(guild, now = Date.now()) {
   const cycle = Math.max(0, Math.floor((now - RAID_BOSS_EPOCH) / RAID_BOSS_CYCLE_MS));
   if (!guild.boss || guild.boss.cycle !== cycle) guild.boss = newRaidBoss(Math.max(1, guild.boss?.level || 1));
+  recomputeBossHpIfStale(guild.boss); // применить новую формулу HP к уже заспавненному боссу
   guild.boss.active = now >= guild.boss.startsAt && now < guild.boss.endsAt && guild.boss.hp > 0;
   guild.boss.nextStartsAt = guild.boss.startsAt + RAID_BOSS_CYCLE_MS;
   return guild.boss;
@@ -136,6 +155,7 @@ function registerGuildRoutes(app, deps) {
       boss.maxHp = Math.round(raidBossBaseHp(boss.level) * (1 + totalPower / GUILD_BOSS_POWER_REF));
       boss.hp = boss.maxHp;
       boss.powerPending = false;
+      boss.hpFormulaVersion = BOSS_HP_FORMULA_VERSION; // посчитан текущей формулой
     };
     const scaling = run().finally(() => { delete boss._scaling; });
     boss._scaling = scaling;
