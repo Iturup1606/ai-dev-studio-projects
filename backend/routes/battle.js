@@ -349,6 +349,7 @@ function registerBattleRoutes(app, deps) {
       enemies: enemyPreviewFromTeam(enemies),
       backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
       floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name, chance: chestPreviewChance } : null,
+      crystalDayLeft: require('../economy-limits').crystalDayRemaining(user), // 0 → дневной лимит алмазов исчерпан (подсказка в UI)
     });
   });
 

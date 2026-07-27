@@ -418,8 +418,8 @@ describe('alliance chest claim route — дневной кап алмазов', 
     const user = mockUser('cap_u1');
     user.resources.crystals = 0;
     user.guildId = 'g1';
-    // Кап 200/день почти исчерпан: из 5 алмазов сундука доступен только 1.
-    user.econCrystalDay = { day: economyDayKey(), total: 199 };
+    // Кап 500/день почти исчерпан: из 5 алмазов сундука доступен только 1.
+    user.econCrystalDay = { day: economyDayKey(), total: 499 };
     const guild = alliance.ensureAllianceGuild(mockGuild('cap_u1'));
     const chest = alliance.spawnAllianceChest(guild, 'test', { crystals: 5 });
     const users = { [user.id]: user };

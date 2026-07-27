@@ -8,7 +8,7 @@
 // Единый дневной кап наградных алмазов. 1.4.2: корзины по источникам
 // (wheel/pve/pvp/chest/quests/daily/guild) удалены — связывал экономику всё
 // равно только общий кап, корзины были декоративными.
-const ECON_DAY_CRYSTAL_CAP_TOTAL = 200;
+const ECON_DAY_CRYSTAL_CAP_TOTAL = 500; // 1.5.8: 200→500 — щедрее для беты (гриндеры упирались в лимит быстро)
 
 // Реферальные алмазы — САМОСТОЯТЕЛЬНЫЙ жёсткий дневной потолок против фарма
 // фейковыми аккаунтами. Действует вместе с общим капом 200 (срабатывает
@@ -64,6 +64,12 @@ function capRewardCrystals(user, requested, now = Date.now()) {
   const grant = Math.max(0, Math.min(amount, ECON_DAY_CRYSTAL_CAP_TOTAL - (day.total || 0)));
   if (grant > 0) day.total += grant;
   return grant;
+}
+
+/** Сколько наградных алмазов ещё можно получить сегодня (для подсказки в UI). */
+function crystalDayRemaining(user, now = Date.now()) {
+  const day = ensureCrystalEconomyDay(user, now);
+  return Math.max(0, ECON_DAY_CRYSTAL_CAP_TOTAL - (day.total || 0));
 }
 
 /**
@@ -152,6 +158,7 @@ module.exports = {
   economyDayKey,
   ensureCrystalEconomyDay,
   capRewardCrystals,
+  crystalDayRemaining,
   capReferralCrystals,
   ensureGoldSummonDay,
   goldSummonLeft,

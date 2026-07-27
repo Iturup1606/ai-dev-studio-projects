@@ -603,6 +603,7 @@ export default {
     chestDropChance: '🎁 Шанс {pct}%: {name}',
     bossBadge: 'Босс',
     floorPassed: '✓ пройден',
+    crystalDayLimit: '💎 дневной лимит исчерпан',
     floorCurrent: '▶ текущий',
     fightFloorAria: 'Бой — этаж {n}',
     varkhanAlt: 'Вархан',

@@ -599,6 +599,7 @@ export default {
     chestDropChance: '🎁 {pct}% chance: {name}',
     bossBadge: 'Boss',
     floorPassed: '✓ cleared',
+    crystalDayLimit: '💎 daily limit reached',
     floorCurrent: '▶ current',
     fightFloorAria: 'Fight — floor {n}',
     varkhanAlt: 'Varkhan',

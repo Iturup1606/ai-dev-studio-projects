@@ -30,25 +30,25 @@ const SERVER_SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf
 const DAY1 = Date.UTC(2026, 0, 15, 12);
 const DAY2 = Date.UTC(2026, 0, 16, 1);
 
-describe('единый дневной кап наградных алмазов (200💎, без корзин)', () => {
-  it('кap is exactly 200 per day', () => {
-    assert.equal(ECON_DAY_CRYSTAL_CAP_TOTAL, 200);
+describe('единый дневной кап наградных алмазов (500💎, без корзин)', () => {
+  it('кap is exactly 500 per day', () => {
+    assert.equal(ECON_DAY_CRYSTAL_CAP_TOTAL, 500);
   });
 
   it('grants up to the cap, then stops — источник не имеет значения', () => {
     const user = {};
     // Раньше это были разные «корзины» (pve/wheel/quests) — теперь один общий кап.
-    assert.equal(capRewardCrystals(user, 50, DAY1), 50);   // pve
-    assert.equal(capRewardCrystals(user, 30, DAY1), 30);   // wheel
-    assert.equal(capRewardCrystals(user, 100, DAY1), 100); // quests
-    assert.equal(capRewardCrystals(user, 50, DAY1), 20, 'сверх 200 обрезается до остатка');
+    assert.equal(capRewardCrystals(user, 50, DAY1), 50);   // 50
+    assert.equal(capRewardCrystals(user, 30, DAY1), 30);   // 80
+    assert.equal(capRewardCrystals(user, 400, DAY1), 400); // 480
+    assert.equal(capRewardCrystals(user, 50, DAY1), 20, 'сверх 500 обрезается до остатка'); // 500
     assert.equal(capRewardCrystals(user, 10, DAY1), 0, 'кап исчерпан');
-    assert.equal(ensureCrystalEconomyDay(user, DAY1).total, 200);
+    assert.equal(ensureCrystalEconomyDay(user, DAY1).total, 500);
   });
 
   it('resets on the next UTC day', () => {
     const user = {};
-    capRewardCrystals(user, 200, DAY1);
+    capRewardCrystals(user, 500, DAY1);
     assert.equal(capRewardCrystals(user, 1, DAY1), 0);
     assert.equal(capRewardCrystals(user, 50, DAY2), 50);
   });
@@ -74,10 +74,10 @@ describe('реферальный потолок 150💎/день — самос�
     assert.equal(capReferralCrystals(user, 50, DAY1), 0, 'потолок 150💎/день');
   });
 
-  it('is additionally bounded by the shared 200/day cap', () => {
+  it('is additionally bounded by the shared 500/day cap', () => {
     const user = {};
-    capRewardCrystals(user, 180, DAY1); // заработано из других источников
-    assert.equal(capReferralCrystals(user, 50, DAY1), 20, 'общий кап 200 строже реферального');
+    capRewardCrystals(user, 480, DAY1); // заработано из других источников
+    assert.equal(capReferralCrystals(user, 50, DAY1), 20, 'общий кап 500 строже реферального');
   });
 
   it('resets on the next UTC day', () => {

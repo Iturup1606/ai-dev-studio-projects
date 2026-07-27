@@ -599,6 +599,7 @@ export default {
     chestDropChance: '🎁 {pct}% 概率：{name}',
     bossBadge: '首领',
     floorPassed: '✓ 已通关',
+    crystalDayLimit: '💎 已达每日上限',
     floorCurrent: '▶ 当前',
     fightFloorAria: '战斗 — 第{n}层',
     varkhanAlt: '瓦坎',

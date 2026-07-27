@@ -119,6 +119,7 @@ const {
   GOLD_SUMMON_DAILY_LIMIT,
   ensureCrystalEconomyDay,
   capRewardCrystals,
+  crystalDayRemaining,
   capReferralCrystals,
   ensureGoldSummonDay,
   goldSummonLeft,
@@ -2093,6 +2094,9 @@ function publicState(user, { lite = false } = {}) {
       earnedCrystals: Math.max(0, Math.floor((user.resources.crystals || 0) - (user.purchasedCrystalsBalance || 0))),
       summonCards: Math.floor(user.resources.summonCards || 0),
     },
+    // Остаток дневного лимита наградных алмазов (для подсказки «лимит исчерпан»).
+    crystalDayLeft: crystalDayRemaining(user),
+    crystalDayCap: ECON_DAY_CRYSTAL_CAP_TOTAL,
     income: mergeIncomeWithTerritory(
       calcIncome(user.buildings, user),
       calcTerritoryPassivePerSec(user, territoryHelpers()),

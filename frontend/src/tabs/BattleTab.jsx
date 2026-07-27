@@ -1066,7 +1066,8 @@ export function TowerTab({
                 </div>
                 <div className="stage-card-rewards">
                   <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((70 + selectedFloor * 15) * ECON_SCALE_UI)}</span>
-                  <span className="stage-card-reward"><ResourceIcon type="crystals" size="sm" /> {isBossFloor ? 15 : 5}</span>
+                  <span className={`stage-card-reward${floorPreview?.crystalDayLeft === 0 ? ' stage-card-reward--capped' : ''}`}><ResourceIcon type="crystals" size="sm" /> {isBossFloor ? 15 : 5}</span>
+                  {floorPreview?.crystalDayLeft === 0 && <span className="stage-card-crystal-cap">{t('battle.crystalDayLimit')}</span>}
                   {isBossFloor && <span className="stage-card-reward"><ResourceIcon type="iron" size="sm" /> {fmt(Math.floor(5 + selectedFloor * 0.8) * ECON_SCALE_UI)}</span>}
                   {isBossFloor && <span className="stage-boss-reward">{t('battle.tower.bossChest')}</span>}
                 </div>
