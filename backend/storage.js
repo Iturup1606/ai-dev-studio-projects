@@ -268,19 +268,37 @@ async function loadAllUsers() {
   if (!ids || ids.length === 0) {
     ids = await rebuildUserIndex(redis);
   }
-  if (!ids || ids.length === 0) {
-    allUsersCache = null;
-    allUsersCacheAt = now;
-    return null;
-  }
-  const keys = ids.map((id) => userKey(id));
-  const raw = await redis.mget(...keys);
+  const keys = (ids || []).map((id) => userKey(id));
+  const raw = keys.length ? await redis.mget(...keys) : [];
   const map = {};
-  ids.forEach((id, i) => {
+  (ids || []).forEach((id, i) => {
     const data = raw[i];
     if (data == null) return;
     map[id] = typeof data === 'string' ? JSON.parse(data) : data;
   });
+  // Монолит (legacy-реестр времён до per-player): игроки, у которых нет
+  // per-player ключа (не сохранялись с эпохи миграции) или кого потерял
+  // неполный индекс, — невидимы для рассылки/конкурса/статистики. Сливаем:
+  // свежие per-player записи важнее, монолит только дополняет недостающих.
+  // Побочно дозаполняем индекс, чтобы следующие чтения не дёргали монолит.
+  try {
+    const mono = await loadGameData();
+    const monoUsers = mono?.users || {};
+    const missing = [];
+    for (const [id, u] of Object.entries(monoUsers)) {
+      if (!id || !u?.id) continue;
+      if (!map[id]) { map[id] = u; missing.push(id); }
+    }
+    if (missing.length) {
+      try { await redis.sadd(USER_INDEX_KEY, ...missing); } catch { /* best-effort */ }
+      console.log(`💾  loadAllUsers: +${missing.length} id из монолита (индекс дозаполнен)`);
+    }
+  } catch { /* монолит недоступен/отсутствует — работаем по индексу */ }
+  if (!Object.keys(map).length) {
+    allUsersCache = null;
+    allUsersCacheAt = now;
+    return null;
+  }
   allUsersCache = map;
   allUsersCacheAt = now;
   return map;

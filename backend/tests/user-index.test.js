@@ -149,6 +149,34 @@ test('совсем пустое KV: loadAllUsers возвращает null (а �
   assert.equal(map, null);
 });
 
+test('частичный индекс: loadAllUsers дотягивает игроков из монолита и дозаполняет индекс', async () => {
+  const redis = makeFakeRedis();
+  // Индекс НЕпуст (rebuild не запускается), но в нём только 1 id — частичная
+  // деградация. Ещё 2 игрока существуют только в монолите (legacy-реестр).
+  seedProfile(redis, 'guest_10000030');
+  await redis.sadd('aob:user:index', 'guest_10000030');
+  await redis.set('age-of-blood:game-data', JSON.stringify({
+    users: {
+      guest_10000030: { id: 'guest_10000030', heroes: [], stale: true }, // старая копия — не должна победить
+      guest_10000031: { id: 'guest_10000031', heroes: [] },
+      guest_10000032: { id: 'guest_10000032', heroes: [] },
+    },
+    guilds: {},
+    gameSecurity: null,
+  }));
+
+  const storage = freshStorage(redis);
+  const map = await storage.loadAllUsers();
+
+  assert.equal(Object.keys(map).length, 3, 'монолит дополнил индекс');
+  assert.ok(map.guest_10000031 && map.guest_10000032, 'legacy-игроки видны');
+  assert.equal(map.guest_10000030.stale, undefined, 'per-player запись свежее монолита');
+
+  // Индекс дозаполнен монолитными id.
+  const ids = await redis.smembers('aob:user:index');
+  assert.deepEqual([...ids].sort(), ['guest_10000030', 'guest_10000031', 'guest_10000032']);
+});
+
 test('сохранение профиля атомарно пишет id в индекс (saveUser → smembers)', async () => {
   const redis = makeFakeRedis();
   const storage = freshStorage(redis);
