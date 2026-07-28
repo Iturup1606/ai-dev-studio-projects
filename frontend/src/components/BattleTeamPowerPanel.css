@@ -79,3 +79,17 @@
   font-size: 11px;
   color: #d8dce2;
 }
+
+.battle-team-power__hero-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.battle-team-power__hero-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 10px;
+  color: var(--text-dim, #9aa3ad);
+}

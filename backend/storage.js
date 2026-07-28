@@ -198,27 +198,80 @@ async function loadUser(userId) {
 }
 
 // Небольшой in-process кэш собранной карты игроков — чтобы всплеск запросов
-// лидерборда не дёргал smembers+mget на каждый запрос.
+// лидерборда не дёргал smembers+mget на каждый запрос. Маркер валидности —
+// allUsersCacheAt: кэшированное «пусто» тоже валидно (null = нет KV-игроков).
 const ALL_USERS_CACHE_TTL_MS = 25000;
 let allUsersCache = null;
 let allUsersCacheAt = 0;
 
+function invalidateAllUsersCache() {
+  allUsersCache = null;
+  allUsersCacheAt = 0;
+}
+
+// Потолок прохода SCAN при перестройке индекса: 100 страниц × 500 ключей —
+// до ~25k профилей (user-key + :ver на каждого) за одно самозалечение.
+const USER_INDEX_REBUILD_MAX_PAGES = 100;
+
+/**
+ * Самозалечение индекса игроков: bounded SCAN по aob:user:* (без :ver и самого
+ * индекса) + SADD найденных id обратно. Нужен, когда профили в KV есть, а индекс
+ * пуст/утрачен (см. loadAllUsers). Возвращает найденные id (при сбое — что успели).
+ */
+async function rebuildUserIndex(redis) {
+  const ids = [];
+  try {
+    let cursor = 0;
+    let pages = 0;
+    do {
+      const [next, keys] = await redis.scan(cursor, { match: `${USER_KEY_PREFIX}*`, count: 500 });
+      cursor = Number(next) || 0;
+      pages += 1;
+      for (const k of keys || []) {
+        const key = String(k);
+        if (key === USER_INDEX_KEY || !key.startsWith(USER_KEY_PREFIX)) continue;
+        const id = key.slice(USER_KEY_PREFIX.length);
+        if (!id || id.endsWith(':ver')) continue;
+        ids.push(id);
+      }
+    } while (cursor !== 0 && pages < USER_INDEX_REBUILD_MAX_PAGES);
+    if (ids.length > 0) {
+      await redis.sadd(USER_INDEX_KEY, ...ids);
+      console.log(`💾  user index rebuild: восстановлено ${ids.length} id SCAN-ом по ${USER_KEY_PREFIX}*`);
+    }
+  } catch (e) {
+    console.error('⚠️  rebuildUserIndex:', e.message);
+  }
+  return ids;
+}
+
 /**
  * Загрузить всех игроков (KV): smembers индекса → mget по userKey.
  * Локально/без KV возвращает null (вызывающий использует in-memory users).
+ *
+ * Если индекс пуст, сначала самозалечение: профили могли быть записаны мимо
+ * индекса (раньше sadd шёл отдельным best-effort запросом после CAS-записи и его
+ * ошибки глотались; флаг миграции монолита ставился даже при провале индексной
+ * записи; wipe-all удаляет индекс). Пустой индекс при живых профилях — это
+ * «рассылка нашла 7 получателей»: {} truthy, фолбэк на in-memory не срабатывал.
+ * Когда и SCAN никого не нашёл — возвращаем null (а не {}), чтобы вызывающий
+ * честно упал обратно на in-memory карту.
  */
 async function loadAllUsers() {
   if (!useKv) return null;
   const now = Date.now();
-  if (allUsersCache && now - allUsersCacheAt < ALL_USERS_CACHE_TTL_MS) {
+  if (allUsersCacheAt !== 0 && now - allUsersCacheAt < ALL_USERS_CACHE_TTL_MS) {
     return allUsersCache;
   }
   const redis = getRedis();
-  const ids = await redis.smembers(USER_INDEX_KEY);
+  let ids = await redis.smembers(USER_INDEX_KEY);
   if (!ids || ids.length === 0) {
-    allUsersCache = {};
+    ids = await rebuildUserIndex(redis);
+  }
+  if (!ids || ids.length === 0) {
+    allUsersCache = null;
     allUsersCacheAt = now;
-    return allUsersCache;
+    return null;
   }
   const keys = ids.map((id) => userKey(id));
   const raw = await redis.mget(...keys);
@@ -243,27 +296,30 @@ async function saveUserCas(userId, userData) {
   const payload = { ...userData, _storageVersion: nextVersion, _savedAt: savedAt, updatedAt: savedAt };
   const payloadStr = JSON.stringify(payload);
 
+  // SADD в индекс всех игроков — ВНУТРИ того же Lua-скрипта: раньше индекс
+  // писался отдельным best-effort запросом после CAS, его ошибки глотались, и
+  // профиль оказывался сохранён, но невидим для loadAllUsers (рассылка, конкурс
+  // «Кровавый Призыв», админ-статистика) до следующего удачного сохранения.
   const saved = await redis.eval(
     `local verKey = KEYS[2]
 local dataKey = KEYS[1]
+local indexKey = KEYS[3]
 local expected = tonumber(ARGV[1])
 local payload = ARGV[2]
 local current = tonumber(redis.call('GET', verKey) or '0')
 if current ~= expected then return 0 end
 redis.call('SET', dataKey, payload)
 redis.call('SET', verKey, tostring(expected + 1))
+redis.call('SADD', indexKey, ARGV[3])
 return 1`,
-    [userKey(userId), userVersionKey(userId)],
-    [String(expected), payloadStr],
+    [userKey(userId), userVersionKey(userId), USER_INDEX_KEY],
+    [String(expected), payloadStr, String(userId)],
   );
 
   if (Number(saved) === 1) {
     userData._storageVersion = nextVersion;
     userData._savedAt = payload._savedAt;
     userData.updatedAt = savedAt;
-    // Индекс всех id — чтобы лидерборд мог собрать всех игроков (не только тех,
-    // кто попал в текущий serverless-инстанс). Best-effort: не роняем сохранение.
-    try { await redis.sadd(USER_INDEX_KEY, userId); } catch { /* index best-effort */ }
     return { ok: true, mode: 'kv-per-player', version: nextVersion };
   }
 
@@ -706,10 +762,11 @@ async function migrateMonolithToPerPlayer(users) {
 
   const ids = Object.keys(users);
   console.log(`💾  KV migration: writing ${ids.length} users to per-player keys…`);
+  // saveUser атомарно пишет каждый профиль И его id в индекс (SADD внутри Lua),
+  // поэтому отдельный bulk-sadd не нужен. Флаг ставим ТОЛЬКО после полного успеха:
+  // раньше индексная запись была best-effort, флаг ставился всегда — при сбое
+  // индекс оставался пустым навсегда, а миграция не повторялась.
   await Promise.all(ids.map((id) => saveUser(id, users[id])));
-  if (ids.length > 0) {
-    try { await redis.sadd(USER_INDEX_KEY, ...ids); } catch { /* index best-effort */ }
-  }
   await redis.set('aob:migrated_per_player', '1');
   return true;
 }
@@ -1062,7 +1119,7 @@ async function zremFromAllLeaderboards(member) {
 // username index + ZSET-борды). Local file mode: caller removes from the
 // users map and saves; ZSET-fallback чистится здесь же.
 async function deleteUser(userId, { usernameLower, emailLower } = {}) {
-  allUsersCache = null; // invalidate leaderboard cache
+  invalidateAllUsersCache(); // invalidate leaderboard cache
   if (!useKv || !userId) {
     if (userId) await zremFromAllLeaderboards(userId);
     return { ok: true, mode: 'local' };
@@ -1085,7 +1142,7 @@ async function deleteUser(userId, { usernameLower, emailLower } = {}) {
 // the legacy monolith blob + ZSET-борды. Local file mode: caller clears the
 // users map + saves; ZSET-fallback чистится здесь же.
 async function deleteAllUsers() {
-  allUsersCache = null;
+  invalidateAllUsersCache();
   if (!useKv) {
     localLeaderboardZsets.clear();
     return { ok: true, mode: 'local', deleted: 0 };

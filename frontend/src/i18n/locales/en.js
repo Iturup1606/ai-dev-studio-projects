@@ -1593,6 +1593,13 @@ export default {
     hint: 'Approximate estimate based on stats — does not predict the winner.',
     loadError: 'Failed to load the report',
     synergy: 'Synergy: +{pct}% to STR/INT',
+    partBase: 'base',
+    partLevel: 'from level',
+    partStars: 'from stars',
+    partRarity: 'from rarity',
+    partExpertise: 'expertise',
+    partTalents: 'talents',
+    partStatLevels: 'upgrades',
   },
   summonReveal: {
     counter: '{current} of {total}',

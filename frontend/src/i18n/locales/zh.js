@@ -1593,6 +1593,13 @@ export default {
     hint: '基于属性的粗略估算——不预测胜者。',
     loadError: '加载报告失败',
     synergy: '协同：+{pct}% 力量/智力',
+    partBase: '基础',
+    partLevel: '等级加成',
+    partStars: '星级加成',
+    partRarity: '稀有度加成',
+    partExpertise: '专精',
+    partTalents: '天赋',
+    partStatLevels: '强化',
   },
   summonReveal: {
     counter: '{current} / {total}',

@@ -1597,6 +1597,13 @@ export default {
     hint: 'Приблизительная оценка по характеристикам — не предсказывает победителя.',
     loadError: 'Не удалось загрузить отчёт',
     synergy: 'Синергия: +{pct}% к STR/INT',
+    partBase: 'база',
+    partLevel: 'за уровень',
+    partStars: 'за звёзды',
+    partRarity: 'за редкость',
+    partExpertise: 'экспертиза',
+    partTalents: 'таланты',
+    partStatLevels: 'прокачка',
   },
   summonReveal: {
     counter: '{current} из {total}',

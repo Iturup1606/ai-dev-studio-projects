@@ -281,9 +281,14 @@ export function useGameActions(ctx) {
   }
 
   async function handleMapBattle(worldIdx, stageIdx) {
+    // Гейт как у handlePve/handleTowerFight: двойной клик не должен плодить
+    // параллельные бои одного этапа (сервер и так отклонит второй, но лишний
+    // запрос и ошибка-тост игроку не нужны).
+    if (fightBusy) return;
     if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
 
     setMapContext({ worldIdx, stageIdx });
+    setFightBusy(true);
     try {
       const preview = await api('/api/battle/pve-preview', { userId, worldIdx, stageIdx });
       const data = await api('/api/battle/pve', { userId, worldIdx, stageIdx, battleId: preview.battleId });
@@ -303,6 +308,7 @@ export function useGameActions(ctx) {
         } catch { /* shard already claimed or event missing */ }
       }
     } catch (e) { setError(normalizeAppError(e, t)); }
+    finally { setFightBusy(false); }
   }
 
   function resetMapBattle() {

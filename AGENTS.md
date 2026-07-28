@@ -238,7 +238,7 @@ npm run simulate:all
 
 - **KV mode** (`KV_REST_API_URL` + `KV_REST_API_TOKEN`):
   - Каждый игрок — отдельный ключ `aob:user:<id>` + `aob:user:<id>:ver` (optimistic concurrency).
-  - Индекс `aob:user:index` для лидербордов.
+  - Индекс `aob:user:index` для лидербордов. SADD идёт атомарно внутри Lua CAS-записи профиля; при пустом индексе `loadAllUsers` сам перестраивает его bounded SCAN-ом по `aob:user:*` (профили есть, индекса нет — наследие best-effort sadd и wipe-all).
   - Гильдии — `aob:guilds`, security — `aob:security`.
   - Shop-заказы — `aob:shop:order:<orderId>` + per-user индекс.
   - Tx signature → order index (`aob:shop:txsig:<sig>`) предотвращает двойную трату.

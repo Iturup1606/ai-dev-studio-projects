@@ -43,7 +43,7 @@ const {
   insufficientCostError,
   canPayCost,
 } = require('./resources');
-const { computeUserPower, heroPower: calcHeroPower } = require('./hero-power');
+const { computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower } = require('./hero-power');
 const {
   EXPERTISE_STATS,
   EXPERTISE_MAX_PER_STAT,
@@ -1473,6 +1473,54 @@ function statsAtLevel(hero, user = null) {
     stats = applyAccountTalentsToStats(stats, user.expertise);
   }
   return stats;
+}
+
+// Честный разбор стат-мощи героя по составляющим — для UI (жалоба «уровень не
+// влияет на CP»: влияет, но игрок этого не видел). Порядок разложения повторяет
+// порядок множителей в baseStatsAtLevel: уровень → звёзды → редкость, дальше
+// аддитивные прибавки (экспертиза, прокачка статов, таланты аккаунта). Сумма
+// частей === heroCombatPower (±1 на округления), т.е. разбор не врёт игроку.
+function heroPowerParts(hero, user = null) {
+  ensureHeroStatLevels(hero);
+  const b = hero.base;
+  const lvlM = 1 + (hero.level - 1) * 0.06;
+  const starM = 1 + (hero.stars - 1) * 0.12;
+  const tierM = tierCombatMult(hero);
+  const F = EXPERTISE_FLAT_PER_POINT;
+  const exp = hero.expertise || { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  const mk = (m) => ({
+    str: Math.round(b.str * m), int: Math.round(b.int * m), sta: Math.round(b.sta * m),
+    agi: Math.round(b.agi * m), acc: Math.round(b.acc * m),
+  });
+  const pBase = weightedStatsPower(mk(1));
+  const pLvl = weightedStatsPower(mk(lvlM));
+  const pStar = weightedStatsPower(mk(lvlM * starM));
+  const pTier = weightedStatsPower(mk(lvlM * starM * tierM));
+  const withExp = applyStatLevelsToStats({
+    str: Math.round(b.str * lvlM * starM * tierM) + (exp.str || 0) * F,
+    int: Math.round(b.int * lvlM * starM * tierM) + (exp.int || 0) * F,
+    sta: Math.round(b.sta * lvlM * starM * tierM) + (exp.sta || 0) * F,
+    agi: Math.round(b.agi * lvlM * starM * tierM) + (exp.agi || 0) * F,
+    acc: Math.round(b.acc * lvlM * starM * tierM) + (exp.acc || 0) * F,
+  }, hero.statLevels);
+  const pExp = weightedStatsPower(withExp);
+  let finalStats = withExp;
+  if (user) {
+    ensureAccountExpertise(user);
+    finalStats = applyAccountTalentsToStats(withExp, user.expertise);
+  }
+  const pFinal = weightedStatsPower(finalStats);
+  const pStatLevels = statLevelsPower(hero.statLevels);
+  return {
+    base: Math.round(pBase),
+    level: Math.round(pLvl - pBase),
+    stars: Math.round(pStar - pLvl),
+    rarity: Math.round(pTier - pStar),
+    expertise: Math.round(pExp - pTier),
+    accountTalents: Math.round(pFinal - pExp),
+    statLevels: Math.round(pStatLevels),
+    total: Math.round(pFinal + pStatLevels),
+  };
 }
 
 const { getHeroBalanceMods } = require('./hero-balance');
@@ -3773,6 +3821,9 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       stats: h.stats,
       maxHp: h.maxHp,
       power: estimateBattlerPower(h),
+      // Разбор стат-мощи героя (уровень/звёзды/редкость/экспертиза) — UI-панель
+      // «из чего складывается CP»; сумма частей = стат-часть power выше.
+      powerParts: heroPowerParts(h, user),
       equipSpecials: h.equipSpecials || {},
       statBonuses: h.statBonuses || {},
       critChanceBonus: h.critChanceBonus || 0,

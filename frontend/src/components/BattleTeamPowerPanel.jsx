@@ -80,9 +80,34 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
           {snapshot?.heroes?.length > 0 && (
             <div className="battle-team-power__heroes">
               {snapshot.heroes.map((h) => (
-                <div key={h.templateId || h.name} className="battle-team-power__hero">
-                  <span>{h.name}</span>
-                  <b>{fmt(h.power || 0)}</b>
+                <div key={h.templateId || h.name} className="battle-team-power__hero-block">
+                  <div className="battle-team-power__hero">
+                    <span>{h.name}</span>
+                    <b>{fmt(h.power || 0)}</b>
+                  </div>
+                  {h.powerParts && (
+                    <div className="battle-team-power__hero-parts">
+                      <span>{t('teamPower.partBase')} {fmt(h.powerParts.base)}</span>
+                      {h.powerParts.level > 0 && (
+                        <span>+{fmt(h.powerParts.level)} {t('teamPower.partLevel')}</span>
+                      )}
+                      {h.powerParts.stars > 0 && (
+                        <span>+{fmt(h.powerParts.stars)} {t('teamPower.partStars')}</span>
+                      )}
+                      {h.powerParts.rarity > 0 && (
+                        <span>+{fmt(h.powerParts.rarity)} {t('teamPower.partRarity')}</span>
+                      )}
+                      {h.powerParts.expertise > 0 && (
+                        <span>+{fmt(h.powerParts.expertise)} {t('teamPower.partExpertise')}</span>
+                      )}
+                      {h.powerParts.accountTalents > 0 && (
+                        <span>+{fmt(h.powerParts.accountTalents)} {t('teamPower.partTalents')}</span>
+                      )}
+                      {h.powerParts.statLevels > 0 && (
+                        <span>+{fmt(h.powerParts.statLevels)} {t('teamPower.partStatLevels')}</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
