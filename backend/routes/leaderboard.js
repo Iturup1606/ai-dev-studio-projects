@@ -68,10 +68,26 @@ function registerLeaderboardRoutes(app, deps) {
     return users;
   }
 
+  // Строгий вариант allUsers для ленивого backfill ZSET: при сбое KV-снапшота
+  // возвращает null — getZsetLeaderboard прервёт миграцию и читатель упадёт на
+  // legacy-путь, вместо того чтобы навсегда наполнить борт из разреженной
+  // in-memory карты этого инстанса (на KV в users лишь игроки текущих запросов).
+  async function allUsersStrict() {
+    if (!storage || typeof storage.loadAllUsers !== 'function') return users;
+    try {
+      const all = await storage.loadAllUsers();
+      if (!all) return null;
+      return { ...all, ...users };
+    } catch (e) {
+      console.error('⚠️  loadAllUsers leaderboard (zset backfill):', e.message);
+      return null;
+    }
+  }
+
   // Быстрый путь: топ из ZSET без полного скана. loadAllUsers нужен только
   // для ленивого backfill при пустом ZSET. null → legacy-путь со сканом.
   function zsetOpts(limit) {
-    return { users, loadAllUsers: allUsers, heroPowerFn: heroPower, storage, limit };
+    return { users, loadAllUsers: allUsersStrict, heroPowerFn: heroPower, storage, limit };
   }
 
   app.get('/api/leaderboard', async (req, res) => {

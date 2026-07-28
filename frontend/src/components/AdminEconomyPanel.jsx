@@ -18,6 +18,7 @@ const emptyGrant = () => Object.fromEntries(GRANT_FIELDS.map((key) => [key, 0]))
 
 export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [report, setReport] = useState(null);
+  const [stats, setStats] = useState(null);
   const [drill, setDrill] = useState(null);
   const [sampleSize, setSampleSize] = useState(20);
   const [busy, setBusy] = useState(false);
@@ -102,7 +103,14 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
-  useEffect(() => { loadMaintenance(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { loadMaintenance(); loadStats(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  async function loadStats() {
+    try {
+      const data = await adminGet('/api/admin/stats/overview');
+      setStats(data.stats);
+    } catch (e) { fail(e); }
+  }
 
   async function loadMaintenance() {
     try { setMaint(await adminRequest('/api/admin/maintenance')); } catch (e) { fail(e); }
@@ -281,11 +289,18 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
   async function sendMail() {
     if (!mailPreview) return;
+    // Сверх лимита получателей backend требует явного подтверждения массовой
+    // рассылки (защита от случайной отправки на сотни игроков).
+    const overLimit = !!mailPreview.preview?.overLimit;
+    if (overLimit && !window.confirm(
+      `МАССОВАЯ РАССЫЛКА: получателей ${mailPreview.preview.recipientCount} — больше лимита ${mailPreview.preview.maxRecipients}.\n\nТочно отправить всем?`,
+    )) return;
     setBusy(true); setError('');
     try {
       const data = await adminRequest('/api/admin/mail/send', {
         draft: mailPreview.draft,
         previewToken: mailPreview.previewToken,
+        confirmLargeCampaign: overLimit || undefined,
       });
       setMailResult(data.result); setMailPreview(null);
     } catch (e) { fail(e); }
@@ -308,6 +323,30 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         <button type="button" className="admin-economy__logout" onClick={onLogout}>Выйти из админки</button>
       </section>
       {error && <p className="admin-economy__error">{error}</p>}
+
+      <section className="admin-economy__panel">
+        <div className="admin-mail__heading">
+          <div><h2>Обзор: регистрации и деньги</h2><p>Вся база из KV. «Месяц» — скользящие 30 дней. Кэш 60 секунд.</p></div>
+          <button type="button" disabled={busy} onClick={loadStats}>Обновить</button>
+        </div>
+        {stats ? (
+          <>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>Регистрации за день</span><strong>{fmt(stats.registeredDay)}</strong></article>
+              <article><span>За неделю</span><strong>{fmt(stats.registeredWeek)}</strong></article>
+              <article><span>За 30 дней</span><strong>{fmt(stats.registeredMonth)}</strong></article>
+              <article><span>Всего игроков</span><strong>{fmt(stats.totalUsers)}</strong></article>
+            </div>
+            <div className="admin-economy__cards admin-retention__cards" style={{ marginTop: 8 }}>
+              <article><span>💵 Выручка всего</span><strong>${(stats.revenueUsdTotal ?? 0).toFixed(2)}</strong></article>
+              <article><span>💵 Выручка за 30 дней</span><strong>${(stats.revenueUsdMonth ?? 0).toFixed(2)}</strong></article>
+              <article><span>Оплаченных заказов</span><strong>{fmt(stats.ordersPaidCount)}</strong></article>
+            </div>
+          </>
+        ) : (
+          <p className="admin-mod__empty">Загрузка статистики…</p>
+        )}
+      </section>
 
       {report?.registrations && (
         <section className="admin-economy__panel">
@@ -458,6 +497,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         {mailPreview && (
           <div className="admin-mail__preview">
             <strong>Получателей: {mailPreview.preview.recipientCount}</strong>
+            {mailPreview.preview.overLimit && (
+              <small className="is-negative">
+                ⚠ Больше лимита {mailPreview.preview.maxRecipients} — отправка потребует отдельного подтверждения.
+              </small>
+            )}
             <div>{Object.entries(mailPreview.preview.rewardTotals || {}).length
               ? Object.entries(mailPreview.preview.rewardTotals).map(([key, amount]) => <span key={key}>{RESOURCE_LABELS[key] || key}: {fmt(amount)}</span>)
               : <span>Без награды</span>}</div>

@@ -120,7 +120,6 @@ const {
   ensureCrystalEconomyDay,
   capRewardCrystals,
   crystalDayRemaining,
-  capReferralCrystals,
   ensureGoldSummonDay,
   goldSummonLeft,
   publicGoldSummonStatus,
@@ -182,6 +181,7 @@ const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = req
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
+const { registerAdminStatsRoutes } = require('./admin-stats');
 const { registerAdminPlayerRoutes } = require('./admin-players');
 const { registerWalletBindRoutes } = require('./wallet-bind');
 const {
@@ -248,7 +248,6 @@ const {
   startCastleInvestment,
   castleInvestmentBonus,
   publicCastleInvestment,
-  checkReferralMilestones,
   maxConstructionSlots,
   activeConstructionQueues,
   freeConstructionSlot,
@@ -258,6 +257,7 @@ const {
 } = require('./economy-features');
 const { currentGameSeason, ensureUserGameSeason } = require('./game-season');
 const limitedOffer = require('./limited-offer');
+const { createReferralQualifier } = require('./referral-qualify');
 const { recordEconomyDelta, publicEconomyTelemetry } = require('./economy-telemetry');
 const {
   applyTerritoryAutoCollect,
@@ -1726,45 +1726,22 @@ function ensureUser(userId, profile = {}, refBy = null) {
  * квалификации (уровень Лорда 6 + 5 побед). Защита: дедуп по устройству
  * (нельзя фармить со своего девайса / повторно), дневной кап засчитанных
  * рефералов, и алмазы через отдельный реферальный потолок 150💎/день
- * (плюс общий дневной кап 200).
+ * (плюс общий дневной кап 200). Реализация — backend/referral-qualify.js:
+ * на KV-инстансе реферер догружается из хранилища, pending не теряется.
  */
-function qualifyReferral(newUser) {
-  if (!newUser?.referralPending) return;
-  newUser.referralPending = false; // срабатывает один раз, независимо от исхода
-  const referrer = users[newUser.referredBy];
-  if (!referrer || referrer.id === newUser.id) return;
-
-  const dev = String(newUser.guestDeviceId || '').trim();
-  if (!Array.isArray(referrer.referralDevices)) referrer.referralDevices = [];
-  if (dev) {
-    if (dev === String(referrer.guestDeviceId || '').trim()) return; // сам себя со своего девайса
-    if (referrer.referralDevices.includes(dev)) return;              // это устройство уже засчитано
-  }
-
-  const today = todayStr();
-  if (referrer.referralRewardDay !== today) {
-    referrer.referralRewardDay = today;
-    referrer.referralRewardCount = 0;
-  }
-  if ((referrer.referralRewardCount || 0) >= REFERRAL_DAILY_QUALIFIED_CAP) return;
-
-  if (dev) referrer.referralDevices.push(dev);
-  referrer.referralRewardCount = (referrer.referralRewardCount || 0) + 1;
-  referrer.referralCount = (referrer.referralCount || 0) + 1;
-  // 1.5.8: реф-награда приходит письмом с кнопкой «Забрать» (реферер обычно офлайн
-  // в момент квалификации друга). Кап 💎 применяется при доставке (счётчик тратится).
-  const refRewards = { crystals: 0, gold: 0, summonCards: 0 };
-  refRewards.crystals += capReferralCrystals(referrer, REFERRAL_REWARD_CRYSTALS);
-  refRewards.gold += REFERRAL_REWARD_GOLD * ECON_SCALE;
-  checkReferralMilestones(referrer, (reward) => {
-    if (reward.gold) refRewards.gold += reward.gold;
-    if (reward.crystals) refRewards.crystals += capReferralCrystals(referrer, reward.crystals);
-    if (reward.summonCards) refRewards.summonCards += reward.summonCards;
-  });
-  deliverRewardMail(referrer, { title: 'Награда за приглашённого друга', body: 'Ваш друг достиг нужного уровня — заберите награду!', rewards: refRewards, source: 'referral' });
-  // Конкурс «Кровавый Призыв»: засчитываем квалифицированного реферала в текущий месяц.
-  limitedOffer.bumpContestReferral(referrer);
-}
+const { qualifyReferral } = createReferralQualifier({
+  users,
+  findUser,
+  useKv: () => storage.useKv,
+  saveDataToDisk,
+  deliverRewardMail,
+  bumpContestReferral: (referrer) => limitedOffer.bumpContestReferral(referrer),
+  REFERRAL_DAILY_QUALIFIED_CAP,
+  REFERRAL_REWARD_CRYSTALS,
+  REFERRAL_REWARD_GOLD,
+  ECON_SCALE,
+  todayStr,
+});
 
 // ── Дневной вход: строка сегодняшней даты по UTC ──
 function todayStr() {
@@ -1791,6 +1768,7 @@ function touchDailyLogin(user) {
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 registerMaintenanceRoutes(app, { adminAuth });
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
+registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
 registerAdminMailRoutes(app, {
   users,
@@ -2474,6 +2452,16 @@ app.post('/api/init', guardAsync(async (req, res) => {
         userId = await storage.mintPlayerId(Object.keys(users).length);
       } catch (e) {
         console.error('⚠️  mintPlayerId failed, keeping client id:', e.message);
+      }
+    }
+    // Реферер мог быть не загружен в память этого инстанса (KV/serverless держит
+    // в users только игроков текущих запросов). Без догрузки ensureUser молча
+    // не создавал связь (users[refBy] === undefined) — реф-ссылка «не работала».
+    if (ref && ref !== userId && !users[ref]) {
+      try {
+        await findUser(ref);
+      } catch (e) {
+        console.warn('⚠️  init: не удалось загрузить реферера', ref, e.message);
       }
     }
     user = ensureUser(userId, profile, ref);

@@ -2,6 +2,8 @@
 // capReferralCrystals — реферальный потолок 150💎/день плюс общий кап 200.
 // Раньше основная награда за реферала капалась, а milestone начислялся
 // напрямую referrer.resources.crystals += в обход обоих капов.
+// 1.6.x: квалификация вынесена из server.js в referral-qualify.js — контракт
+// привязан к новому модулю.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,10 +11,10 @@ const fs = require('node:fs');
 const { checkReferralMilestones, REFERRAL_MILESTONES } = require('../economy-features');
 const { capReferralCrystals, REFERRAL_DAILY_CRYSTAL_CAP } = require('../economy-limits');
 
-const src = fs.readFileSync(require.resolve('../server.js'), 'utf8');
+const src = fs.readFileSync(require.resolve('../referral-qualify.js'), 'utf8');
 
-// Точная копия applyReward-колбэка из qualifyReferral (server.js) — привязка
-// к реальному коду контрактным тестом ниже.
+// Точная копия applyReward-колбэка из settleReferral (referral-qualify.js) —
+// привязка к реальному коду контрактным тестом ниже.
 function applyMilestoneRewards(referrer) {
   return checkReferralMilestones(referrer, (reward) => {
     if (reward.gold) referrer.resources.gold += reward.gold;
@@ -21,8 +23,8 @@ function applyMilestoneRewards(referrer) {
   });
 }
 
-describe('контракт: milestone-алмазы капнуты в qualifyReferral', () => {
-  it('server.js начисляет milestone-кристаллы через capReferralCrystals', () => {
+describe('контракт: milestone-алмазы капнуты в settleReferral', () => {
+  it('referral-qualify.js начисляет milestone-кристаллы через capReferralCrystals', () => {
     const start = src.indexOf('checkReferralMilestones(referrer');
     assert.ok(start >= 0, 'колбэк checkReferralMilestones не найден');
     const chunk = src.slice(start, start + 800);

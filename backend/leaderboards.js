@@ -241,17 +241,25 @@ async function updateUserLeaderboards(user, heroPowerFn, storage) {
   // (в т.ч. сбор ресурсов, не меняющий power/wins) слало 5 KV-записей — большой
   // расход на Upstash-лимите. _lbScores — последние запушенные скоры (в профиле).
   const prev = user._lbScores || {};
+  const synced = { ...prev };
   let changed = false;
   for (const board of LEADERBOARD_BOARDS) {
     const s = scores[board];
     if (prev[board] === s) continue; // скор борда не изменился — KV не трогаем
     try {
-      if (s == null) await storage.zremLeaderboard(board, user.id);
-      else await storage.zaddLeaderboard(board, user.id, s);
+      const r = s == null
+        ? await storage.zremLeaderboard(board, user.id)
+        : await storage.zaddLeaderboard(board, user.id, s);
+      // storage-функции best-effort и НЕ бросают — смотрим на {ok}. Без этой
+      // проверки transient-сбой Upstash навсегда помечал борт синхронизированным
+      // (prev[board] === s → пропуск), и игрок пропадал из рейтинга до тех пор,
+      // пока его скор снова не изменится.
+      if (r?.ok === false) continue; // не записалось — повторим при следующем сейве
+      synced[board] = s;
       changed = true;
-    } catch { /* best-effort */ }
+    } catch { /* best-effort: борт повторим при следующем сохранении */ }
   }
-  if (changed) user._lbScores = scores;
+  if (changed) user._lbScores = synced;
   return { ok: true };
 }
 
@@ -332,6 +340,10 @@ async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, sto
     if (!count) {
       // Ленивая миграция: первый читатель наполняет ZSET из полного снапшота.
       const all = typeof loadAllUsers === 'function' ? await loadAllUsers() : users;
+      // Снапшот недоступен (null) — НЕ наполняем из разреженной in-memory карты:
+      // одна transient-ошибка KV на момент миграции раньше навсегда оставляла
+      // в ZSET лишь горсть игроков (повторный backfill при count>0 не запускался).
+      if (!all) return null;
       await backfillLeaderboards(all, heroPowerFn, storage);
       backfilled = all; // без KV loadUser не работает — гидрируем из этого же снапшота
       count = await storage.zcardLeaderboard(board);

@@ -14,6 +14,12 @@ const REWARD_LIMITS = Object.freeze({
   heroDust: 100_000,
 });
 const MAX_MAILBOX_SIZE = 100;
+// Рассылка по сотням профилей = сотня KV-записей: сохраняем получателей
+// батчами, чтобы не ударить в KV всеми CAS-записями одновременно.
+const MAIL_SAVE_BATCH = 25;
+// Сверх этого числа получателей рассылку нужно явно подтвердить
+// (confirmLargeCampaign) — защита от случайной мега-рассылки.
+const MAX_CAMPAIGN_RECIPIENTS = 500;
 
 function cleanText(value, maxLength) {
   return String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, maxLength);
@@ -262,7 +268,15 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataT
     try {
       const all = await withAllPlayers();
       const prepared = buildMailPreview(all, req.body, adminSecret);
-      res.json({ draft: prepared.draft, preview: prepared.preview, previewToken: prepared.previewToken });
+      res.json({
+        draft: prepared.draft,
+        preview: {
+          ...prepared.preview,
+          maxRecipients: MAX_CAMPAIGN_RECIPIENTS,
+          overLimit: prepared.preview.recipientCount > MAX_CAMPAIGN_RECIPIENTS,
+        },
+        previewToken: prepared.previewToken,
+      });
     } catch (error) {
       res.status(400).json({ error: error.message });
     }
@@ -272,10 +286,24 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataT
     try {
       const all = await withAllPlayers();
       const prepared = buildMailPreview(all, req.body?.draft, adminSecret);
+      // Сверх лимита — только с явным подтверждением массовой рассылки
+      // (фронт показывает отдельное предупреждение и шлёт confirmLargeCampaign).
+      if (prepared.preview.recipientCount > MAX_CAMPAIGN_RECIPIENTS && req.body?.confirmLargeCampaign !== true) {
+        return res.status(400).json({
+          error: `Получателей ${prepared.preview.recipientCount} — больше лимита ${MAX_CAMPAIGN_RECIPIENTS}. Подтвердите массовую рассылку.`,
+          code: 'LARGE_CAMPAIGN_CONFIRM_REQUIRED',
+          recipientCount: prepared.preview.recipientCount,
+          maxRecipients: MAX_CAMPAIGN_RECIPIENTS,
+        });
+      }
       const result = deliverMailCampaign(all, prepared, req.body?.previewToken, adminSecret, {
         seasonId: currentSeason().seasonId,
       });
-      await saveDataToDisk(...result.recipientIds); // сохраняем каждого получателя в KV
+      // Сохраняем каждого получателя в KV батчами: сотни профилей — сотни
+      // CAS-записей, без батчирования они уходят в KV все одновременно.
+      for (let i = 0; i < result.recipientIds.length; i += MAIL_SAVE_BATCH) {
+        await saveDataToDisk(...result.recipientIds.slice(i, i + MAIL_SAVE_BATCH));
+      }
       res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, expiresAt: result.expiresAt } });
     } catch (error) {
       res.status(400).json({ error: error.message });
@@ -329,6 +357,8 @@ function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk 
 
 module.exports = {
   REWARD_LIMITS,
+  MAIL_SAVE_BATCH,
+  MAX_CAMPAIGN_RECIPIENTS,
   normalizeRewards,
   normalizeMailDraft,
   resolveRecipients,
