@@ -1116,6 +1116,7 @@ export default {
     nav: { hero: 'Hero', skills: 'Skills', stars: 'Stars', expertise: 'Expertise' },
     upgrade: 'Upgrade',
     destroy: 'Destroy',
+    unequipAll: 'Unequip all',
     destroyLockedEpic: 'Epic and legendary heroes cannot be destroyed — fusion only',
     destroyNoCards: 'No duplicate cards of this hero',
     codex: 'Hero codex',

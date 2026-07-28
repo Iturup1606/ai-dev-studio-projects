@@ -1120,6 +1120,7 @@ export default {
     nav: { hero: 'Герой', skills: 'Навыки', stars: 'Звёзды', expertise: 'Экспертиза' },
     upgrade: 'Обновление',
     destroy: 'Удалить',
+    unequipAll: 'Снять всё',
     destroyLockedEpic: 'Эпических и легендарных нельзя разрушать — только слияние',
     destroyNoCards: 'Нет карт-дублей этого героя',
     codex: 'Кодекс героя',

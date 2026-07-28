@@ -1116,6 +1116,7 @@ export default {
     nav: { hero: '英雄', skills: '技能', stars: '星级', expertise: '精通' },
     upgrade: '升级',
     destroy: '销毁',
+    unequipAll: '卸下全部',
     destroyLockedEpic: '史诗和传说英雄无法销毁——只能融合',
     destroyNoCards: '没有该英雄的重复卡牌',
     codex: '英雄图鉴',

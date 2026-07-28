@@ -1,10 +1,11 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 // api is imported at module load; stub it so nothing hits the network.
 vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
 
+import { api } from '../utils/api.js';
 import HeroDetailPage from './HeroDetailPage';
 import HeroesTab from '../tabs/HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
@@ -37,58 +38,109 @@ const wrap = (node) => render(
 );
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  api.mockReset();
+  api.mockResolvedValue({ user: { id: 'u1' } });
 });
 
-describe('HeroDetailPage · layout (референс Apollo)', () => {
-  it('слоты по бокам: слева weapon/helm/ring, справа armor/boots', () => {
+describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', () => {
+  it('слоты: слева weapon/helm, справа armor/boots + ring мелким', () => {
     wrap(<HeroDetailPage hero={makeOwnedHero()} rarity="rare" />);
     const left = document.querySelector('.hdp-slots--left');
     const right = document.querySelector('.hdp-slots--right');
     expect(left.querySelector('[data-testid="gear-slot-weapon"]')).toBeTruthy();
     expect(left.querySelector('[data-testid="gear-slot-helm"]')).toBeTruthy();
-    expect(left.querySelector('[data-testid="gear-slot-ring"]')).toBeTruthy();
     expect(right.querySelector('[data-testid="gear-slot-armor"]')).toBeTruthy();
     expect(right.querySelector('[data-testid="gear-slot-boots"]')).toBeTruthy();
+    const ring = right.querySelector('[data-testid="gear-slot-ring"]');
+    expect(ring).toBeTruthy();
+    expect(ring.className).toMatch(/hdp-slot--sm/);
   });
 
-  it('пустой слот — «＋», заполненный — предмет; красная точка при hint', () => {
+  it('слоты-карточки: подпись имени предмета / имени слота, рамка редкости', () => {
     wrap(
       <HeroDetailPage
         hero={makeOwnedHero()}
-        gear={{ weapon: { name: 'Железный Меч', rarity: 'common', power: 42 } }}
+        gear={{ weapon: { name: 'Железный Меч', rarity: 'rare', power: 42 } }}
         gearHints={{ boots: true }}
       />,
     );
-    expect(screen.getByTestId('gear-slot-helm').textContent).toContain('＋');
-    expect(screen.getByTestId('gear-slot-weapon').textContent).toContain('42');
+    const weapon = screen.getByTestId('gear-slot-weapon');
+    expect(weapon.querySelector('.hdp-slot__caption').textContent).toBe('Железный Меч');
+    expect(weapon.className).toMatch(/hdp-slot--rarity-rare/);
+    expect(weapon.textContent).toContain('42');
+    // Пустой слот — «＋» и подпись слота.
+    const helm = screen.getByTestId('gear-slot-helm');
+    expect(helm.textContent).toContain('＋');
+    expect(helm.querySelector('.hdp-slot__caption').textContent).toBe('Шлем');
     expect(screen.getByTestId('gear-slot-boots').querySelector('.hdp-slot__dot')).toBeTruthy();
   });
 
-  it('баннер мощи, строка статов (LV/HP/ATK/SPD), имя и звёзды', () => {
-    wrap(<HeroDetailPage hero={makeOwnedHero({ power: 777 })} rarity="epic" />);
-    const banner = screen.getByTestId('hero-power-banner');
-    expect(banner.textContent).toMatch(/Мощь/);
-    expect(banner.textContent).toContain('777');
-    const stats = document.querySelector('.hdp-stats');
-    ['УР', 'HP', 'ATK', 'SPD'].forEach((label) => {
-      expect(stats.textContent).toContain(label);
-    });
-    expect(document.querySelector('.hdp-name').textContent).toBe(catalogHero.name);
-    expect(document.querySelector('.hdp-stars .star-row')).toBeTruthy();
+  it('верх: имя с эмблемой, Lock недоступен, Reborn зовёт onCodex', () => {
+    const onCodex = vi.fn();
+    wrap(<HeroDetailPage hero={makeOwnedHero()} onCodex={onCodex} />);
+    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
+    expect(document.querySelector('.hdp-name__emblem')).toBeTruthy();
+    expect(screen.getByTestId('hero-lock').disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('hero-codex-open'));
+    expect(onCodex).toHaveBeenCalledTimes(1);
   });
 
-  it('стрелки prev/next вызывают колбэки', () => {
+  it('порядок блоков панели: шапка → статы → навыки → цена → кнопки', () => {
+    wrap(
+      <HeroDetailPage
+        hero={makeOwnedHero({ power: 777 })}
+        skills={catalogHero.skills || []}
+        levelUp={{ cost: 100, woodCost: 0, canAfford: true, have: { gold: 500, wood: 0 }, onLevelUp: () => {} }}
+        destroy={{ canDestroy: true, title: '', onDestroy: () => {} }}
+      />,
+    );
+    const panel = document.querySelector('.hdp-panel');
+    const order = [...panel.children].map((el) => el.className.split(' ')[0]);
+    expect(order).toEqual(['hdp-meta', 'hdp-stats', 'hdp-skills', 'hdp-cost', 'hdp-actions']);
+  });
+
+  it('шапка: редкость со звёздами, уровень; статы ATK/DEF/SPD; навыки с меткой A', () => {
+    wrap(
+      <HeroDetailPage
+        hero={makeOwnedHero({ power: 777 })}
+        skills={catalogHero.skills || []}
+        rarity="epic"
+      />,
+    );
+    const meta = screen.getByTestId('hero-meta');
+    expect(meta.textContent).toMatch(/★/);
+    expect(meta.textContent).toMatch(/10/); // уровень
+    const stats = screen.getByTestId('hero-stats');
+    ['ATK', 'DEF', 'SPD'].forEach((label) => {
+      expect(stats.textContent).toContain(label);
+    });
+    const banner = screen.getByTestId('hero-power-banner');
+    expect(banner.textContent).toContain('777');
+    const skillsRow = screen.getByTestId('hero-skills');
+    expect(skillsRow.querySelector('.hdp-skill__ult')).toBeTruthy();
+  });
+
+  it('цена апгрейда: текущее/нужно, нехватка подсвечена', () => {
+    wrap(
+      <HeroDetailPage
+        hero={makeOwnedHero()}
+        levelUp={{ cost: 1000, woodCost: 0, canAfford: false, have: { gold: 300, wood: 0 }, onLevelUp: () => {} }}
+      />,
+    );
+    const cost = screen.getByTestId('hero-upcost');
+    expect(cost.textContent).toContain('300/1');
+    expect(cost.querySelector('.hdp-cost__lack')).toBeTruthy();
+  });
+
+  it('стрелки prev/next вызывают колбэки; без колбэков не рендерятся', () => {
     const onPrev = vi.fn();
     const onNext = vi.fn();
-    wrap(<HeroDetailPage hero={makeOwnedHero()} onPrev={onPrev} onNext={onNext} />);
+    const { unmount } = wrap(<HeroDetailPage hero={makeOwnedHero()} onPrev={onPrev} onNext={onNext} />);
     fireEvent.click(screen.getByTestId('hero-prev'));
     fireEvent.click(screen.getByTestId('hero-next'));
     expect(onPrev).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
-  });
-
-  it('без колбэков стрелки не рендерятся', () => {
+    unmount();
     wrap(<HeroDetailPage hero={makeOwnedHero()} />);
     expect(screen.queryByTestId('hero-prev')).toBeNull();
     expect(screen.queryByTestId('hero-next')).toBeNull();
@@ -118,18 +170,40 @@ describe('HeroDetailPage · layout (референс Apollo)', () => {
     expect(locked).not.toHaveBeenCalled();
   });
 
-  it('«Обновление» (hero-levelup) вызывает onLevelUp, цена видна', () => {
+  it('«Снять всё» видна только с unequipAll.visible и зовёт обработчик', () => {
+    const onUnequipAll = vi.fn();
+    wrap(
+      <HeroDetailPage
+        hero={makeOwnedHero()}
+        unequipAll={{ visible: true, busy: false, onUnequipAll }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('hero-unequip-all'));
+    expect(onUnequipAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Обновление» (hero-levelup) вызывает onLevelUp', () => {
     const onLevelUp = vi.fn();
     wrap(
       <HeroDetailPage
         hero={makeOwnedHero()}
-        levelUp={{ cost: 100, woodCost: 0, canAfford: true, onLevelUp }}
+        levelUp={{ cost: 100, woodCost: 0, canAfford: true, have: { gold: 500, wood: 0 }, onLevelUp }}
       />,
     );
     const btn = screen.getByTestId('hero-levelup');
     expect(btn.textContent).toMatch(/Обновление/);
     fireEvent.click(btn);
     expect(onLevelUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('нижняя навигация подсвечивает активный раздел и зовёт onSection', () => {
+    const onSection = vi.fn();
+    wrap(<HeroDetailPage hero={makeOwnedHero()} onSection={onSection} />);
+    expect(screen.getByTestId('hero-nav-hero').className).toMatch(/hdp-nav__btn--active/);
+    fireEvent.click(screen.getByTestId('hero-nav-skills'));
+    expect(onSection).toHaveBeenCalledWith('skills');
+    expect(screen.getByTestId('hero-nav-skills').className).toMatch(/hdp-nav__btn--active/);
+    expect(screen.getByTestId('hero-nav-hero').className).not.toMatch(/hdp-nav__btn--active/);
   });
 });
 
@@ -168,11 +242,30 @@ describe('HeroesTab · детальная страница (интеграция
     const h2 = { ...makeOwnedHero(), ...catalogHero2, uid: 'h2', templateId: catalogHero2.templateId };
     renderTab([h1, h2]);
     await openDetail(catalogHero.name);
-    expect(document.querySelector('.hdp-name').textContent).toBe(catalogHero.name);
+    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
     fireEvent.click(screen.getByTestId('hero-next'));
-    expect(document.querySelector('.hdp-name').textContent).toBe(catalogHero2.name);
+    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero2.name);
     fireEvent.click(screen.getByTestId('hero-prev'));
-    expect(document.querySelector('.hdp-name').textContent).toBe(catalogHero.name);
+    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
+  });
+
+  it('«Снять всё» последовательно зовёт /api/hero/gear/unequip по надетым слотам', async () => {
+    const hero = makeOwnedHero({ gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: 'eq_2' } });
+    renderTab([hero]);
+    await openDetail(catalogHero.name);
+    fireEvent.click(screen.getByTestId('hero-unequip-all'));
+    await waitFor(() => {
+      expect(api).toHaveBeenCalledWith('/api/hero/gear/unequip', { userId: 'u1', heroUid: 'h1', slot: 'weapon' });
+      expect(api).toHaveBeenCalledWith('/api/hero/gear/unequip', { userId: 'u1', heroUid: 'h1', slot: 'ring' });
+    });
+    // Только надетые слоты — ровно 2 вызова.
+    expect(api.mock.calls.filter(([url]) => url === '/api/hero/gear/unequip').length).toBe(2);
+  });
+
+  it('«Снять всё» скрыта, когда снаряжения нет', async () => {
+    renderTab([makeOwnedHero()]);
+    await openDetail(catalogHero.name);
+    expect(screen.queryByTestId('hero-unequip-all')).toBeNull();
   });
 
   it('«Удалить» недоступна для эпика (maxStars > 5)', async () => {

@@ -996,6 +996,25 @@ export default function HeroesTab({
     document.getElementById(`hero-section-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // «Снять всё»: последовательно снимаем все надетые предметы героя.
+  const [unequipAllBusy, setUnequipAllBusy] = useState(false);
+  async function handleUnequipAll() {
+    if (!userId || !onUserUpdate || !hero || unequipAllBusy || gearBusy) return;
+    setUnequipAllBusy(true);
+    setGearError('');
+    try {
+      for (const slot of HERO_GEAR_SLOTS) {
+        if (!hero.gear?.[slot]) continue;
+        const data = await api('/api/hero/gear/unequip', { userId, heroUid: hero.uid, slot });
+        if (data?.user) onUserUpdate(data.user);
+      }
+    } catch (e) {
+      setGearError(e?.message || t('gear.error'));
+    } finally {
+      setUnequipAllBusy(false);
+    }
+  }
+
   if (hero) {
     // Порядок prev/next — текущий список кодекса (фильтр/поиск/сортировка), только owned.
     const detailOrder = catalogList.map((c) => ownedByTemplate.get(c.templateId)).filter(Boolean);
@@ -1031,11 +1050,18 @@ export default function HeroesTab({
                 gearHints={gearHints}
                 gearBusy={gearBusy}
                 onGearSlot={handleGearSlotClick}
+                skills={skills}
                 levelUp={{
                   cost: levelCost,
                   woodCost,
                   canAfford,
+                  have: { gold: resources?.gold ?? 0, wood: resources?.wood ?? 0 },
                   onLevelUp: () => onLevelUp(hero.uid),
+                }}
+                unequipAll={{
+                  visible: !!userId && !!onUserUpdate && HERO_GEAR_SLOTS.some((s) => !!hero.gear?.[s]),
+                  busy: unequipAllBusy,
+                  onUnequipAll: handleUnequipAll,
                 }}
                 destroy={onDestroy ? {
                   canDestroy: canDestroyHero,
