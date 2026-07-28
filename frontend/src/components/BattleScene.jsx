@@ -1633,10 +1633,11 @@ export default function BattleScene({
       {opponentName && <p className="battle-result__opponent">{t('battleScene.opponent', { name: opponentName })}</p>}
 
       {battleResult.powerA !== undefined && playbackDone && (() => {
-        // «Твоя сила» = ВСЯ мощь игрока (как в профиле/на главной/в рейтинге), а не
-        // только боевой отряд — чтобы число совпадало везде. myPower приходит из
-        // стейта аккаунта; фолбэк — powerA (мощь отряда).
-        const myA = outcomeContext?.myPower ?? battleResult.powerA;
+        // «Твоя сила» в бою = мощь БОЕВОГО ОТРЯДА (3 героя, powerA), а не всего
+        // аккаунта с резервом. Иначе выходило «6K против 3K, но проиграл» — резерв
+        // не воюет, реально дрался отряд ~3K против босса 3K. Сравнение с врагом
+        // теперь честное: отряд vs враг.
+        const myA = battleResult.powerA;
         return (
         <div
           className="power-vs-row"

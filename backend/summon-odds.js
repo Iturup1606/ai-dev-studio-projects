@@ -20,10 +20,8 @@ const SUMMON_ODDS = [
 /** Worst→best. Lets forceMin floors compare and the client order the table. */
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 
-// 1.5.8: 30→60. Пити гарантирует легенду и заметно повышал ЭФФЕКТИВНЫЙ рейт легенд
-// сверх базовых 2.6% (казалось «часто»). Реже гарант → эффективный рейт ближе к
-// заявленному. Mythic pity НЕ имеет — он строго 0.4% (усилителя нет).
-const SUMMON_PITY_MAX = 60;
+// Гарантированная легенда каждые 30 призывов (по просьбе — вернули с 60 на 30).
+const SUMMON_PITY_MAX = 30;
 
 /** @param {() => number} rng injectable for deterministic tests */
 function rollRarity(rng = Math.random) {
