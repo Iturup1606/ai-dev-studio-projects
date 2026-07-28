@@ -1112,6 +1112,18 @@ export default {
     power: '战力',
     error: '无法更换装备',
   },
+  heroDetail: {
+    nav: { hero: '英雄', skills: '技能', stars: '星级', expertise: '精通' },
+    upgrade: '升级',
+    destroy: '销毁',
+    destroyLockedEpic: '史诗和传说英雄无法销毁——只能融合',
+    destroyNoCards: '没有该英雄的重复卡牌',
+    codex: '英雄图鉴',
+    favoriteSoon: '收藏——敬请期待',
+    prevHero: '上一个英雄',
+    nextHero: '下一个英雄',
+    statLevel: '等级',
+  },
   soon: {
     text: '敬请期待',
   },

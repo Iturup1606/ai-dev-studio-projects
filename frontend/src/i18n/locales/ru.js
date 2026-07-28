@@ -1116,6 +1116,18 @@ export default {
     power: 'Мощь',
     error: 'Не удалось изменить снаряжение',
   },
+  heroDetail: {
+    nav: { hero: 'Герой', skills: 'Навыки', stars: 'Звёзды', expertise: 'Экспертиза' },
+    upgrade: 'Обновление',
+    destroy: 'Удалить',
+    destroyLockedEpic: 'Эпических и легендарных нельзя разрушать — только слияние',
+    destroyNoCards: 'Нет карт-дублей этого героя',
+    codex: 'Кодекс героя',
+    favoriteSoon: 'Избранное — скоро',
+    prevHero: 'Предыдущий герой',
+    nextHero: 'Следующий герой',
+    statLevel: 'УР',
+  },
   soon: {
     text: 'Скоро',
   },

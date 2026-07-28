@@ -1112,6 +1112,18 @@ export default {
     power: 'Power',
     error: 'Failed to change gear',
   },
+  heroDetail: {
+    nav: { hero: 'Hero', skills: 'Skills', stars: 'Stars', expertise: 'Expertise' },
+    upgrade: 'Upgrade',
+    destroy: 'Destroy',
+    destroyLockedEpic: 'Epic and legendary heroes cannot be destroyed — fusion only',
+    destroyNoCards: 'No duplicate cards of this hero',
+    codex: 'Hero codex',
+    favoriteSoon: 'Favorites — coming soon',
+    prevHero: 'Previous hero',
+    nextHero: 'Next hero',
+    statLevel: 'LV',
+  },
   soon: {
     text: 'Coming soon',
   },

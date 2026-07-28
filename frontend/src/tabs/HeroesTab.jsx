@@ -15,7 +15,8 @@ import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
-import { HeroDetailCard, HeroGearSheet, normalizeHeroRace, HERO_GEAR_SLOTS } from '../components/HeroCard';
+import { HeroGearSheet, normalizeHeroRace, HERO_GEAR_SLOTS } from '../components/HeroCard';
+import HeroDetailPage from '../components/HeroDetailPage';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
   pveFightDisabledReason,
@@ -930,6 +931,30 @@ export default function HeroesTab({
     }
     return out.sort((a, b) => (b.power || 0) - (a.power || 0));
   }, [gearSlot, backpackItems, equipDisplayCtx, gearTakenElsewhere]);
+  // Красная точка на слоте: в рюкзаке есть предмет этого слота, доступный
+  // (не надет на другого героя) и лучше надетого / слот пуст.
+  const gearHints = useMemo(() => {
+    const out = {};
+    if (!hero) return out;
+    const bestBySlot = {};
+    for (const [key, count] of Object.entries(backpackItems || {})) {
+      if (!key.startsWith('equip:') || !(count > 0)) continue;
+      const recipeId = key.slice('equip:'.length);
+      if (gearTakenElsewhere.has(recipeId)) continue;
+      const display = resolveBackpackItemDisplay({ type: 'equip', id: recipeId, count }, equipDisplayCtx);
+      if (!display?.recipe || !HERO_GEAR_SLOTS.includes(display.recipe.slot)) continue;
+      const slot = display.recipe.slot;
+      if (!bestBySlot[slot] || (display.power || 0) > (bestBySlot[slot].power || 0)) bestBySlot[slot] = display;
+    }
+    for (const slot of HERO_GEAR_SLOTS) {
+      const best = bestBySlot[slot];
+      const equipped = gearDisplays[slot];
+      out[slot] = !!best && (!equipped || (best.power || 0) > (equipped.power || 0));
+    }
+    return out;
+  }, [hero, backpackItems, equipDisplayCtx, gearTakenElsewhere, gearDisplays]);
+  // Кодекс героя, открываемый по кнопке 📖 на детальной странице.
+  const [detailCodexOpen, setDetailCodexOpen] = useState(false);
 
   const handleGearSlotClick = (slot) => {
     if (!userId || !onUserUpdate || gearBusy) return; // без привязки к пользователю слоты — только обзор
@@ -972,36 +997,68 @@ export default function HeroesTab({
   };
 
   if (hero) {
+    // Порядок prev/next — текущий список кодекса (фильтр/поиск/сортировка), только owned.
+    const detailOrder = catalogList.map((c) => ownedByTemplate.get(c.templateId)).filter(Boolean);
+    const detailIdx = detailOrder.findIndex((h) => h.uid === active);
+    const prevHero = detailOrder.length > 1 && detailIdx >= 0
+      ? detailOrder[(detailIdx - 1 + detailOrder.length) % detailOrder.length] : null;
+    const nextHero = detailOrder.length > 1 && detailIdx >= 0
+      ? detailOrder[(detailIdx + 1) % detailOrder.length] : null;
+    const switchHero = (next) => { setGearSlot(null); setGearError(''); setActive(next.uid); };
+    // «Удалить» — разрушение карты-дубля в пыль; бэкенд разрешает только
+    // обычных/редких (maxStars ≤ 5) и только при наличии дублей в рюкзаке.
+    const dupCards = (cardBackpack && cardBackpack[hero.templateId]) || 0;
+    const destroyableRarity = (hero.maxStars || 5) <= 5;
+    const canDestroyHero = !!onDestroy && destroyableRarity && dupCards > 0;
+    const destroyTitle = !destroyableRarity
+      ? t('heroDetail.destroyLockedEpic')
+      : (dupCards === 0 ? t('heroDetail.destroyNoCards') : '');
     return (
       <div className="tab-content tab-content--hero-detail">
         <div className="hero-detail">
-          <button className="back-btn" onClick={() => setActive(null)}>‹ {t('heroesUi.back')}</button>
-
           {(() => {
             const levelCost = hero.progression?.levelUpCost ?? null;
             const woodCost = hero.progression?.levelUpWoodCost ?? 0;
             const canAfford = levelCost == null
               || ((resources?.gold ?? 0) >= levelCost && (resources?.wood ?? 0) >= woodCost);
             return (
-              <HeroDetailCard
+              <HeroDetailPage
                 hero={hero}
                 local={local}
                 rarity={rarity}
                 portrait={portrait}
                 gear={gearDisplays}
+                gearHints={gearHints}
                 gearBusy={gearBusy}
                 onGearSlot={handleGearSlotClick}
-                skills={skills}
                 levelUp={{
                   cost: levelCost,
                   woodCost,
                   canAfford,
                   onLevelUp: () => onLevelUp(hero.uid),
                 }}
+                destroy={onDestroy ? {
+                  canDestroy: canDestroyHero,
+                  title: destroyTitle,
+                  onDestroy: () => onDestroy(hero.templateId, 1),
+                } : null}
+                onBack={() => setActive(null)}
+                onCodex={() => setDetailCodexOpen(true)}
+                onPrev={prevHero ? () => switchHero(prevHero) : null}
+                onNext={nextHero ? () => switchHero(nextHero) : null}
                 onSection={scrollToHeroSection}
               />
             );
           })()}
+
+          {detailCodexOpen && createPortal(
+            <CodexDetail
+              hero={HEROES_CATALOG.find((c) => c.templateId === hero.templateId) || hero}
+              owned
+              onClose={() => setDetailCodexOpen(false)}
+            />,
+            document.body
+          )}
 
           <h4 className="section-title" id="hero-section-stars">⭐ {t('heroesUi.stars')}</h4>
           <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
