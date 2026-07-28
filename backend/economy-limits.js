@@ -11,7 +11,7 @@
 const ECON_DAY_CRYSTAL_CAP_TOTAL = 500; // 1.5.8: 200→500 — щедрее для беты (гриндеры упирались в лимит быстро)
 
 // Реферальные алмазы — САМОСТОЯТЕЛЬНЫЙ жёсткий дневной потолок против фарма
-// фейковыми аккаунтами. Действует вместе с общим капом 200 (срабатывает
+// фейковыми аккаунтами. Действует вместе с общим капом 500 (срабатывает
 // более строгий из двух).
 const REFERRAL_DAILY_CRYSTAL_CAP = 150;
 
@@ -19,7 +19,7 @@ const REFERRAL_DAILY_CRYSTAL_CAP = 150;
 // (призыв ×10 считается как 10). Иначе эпики фармятся за золото без предела.
 const GOLD_SUMMON_DAILY_LIMIT = 30;
 
-// Пити золотого алтаря (1/20) — константа и ролл живут в gold-altar.js.
+// Пити золотого алтаря (1/40) — константа и ролл живут в gold-altar.js.
 const { GOLD_SUMMON_PITY_MAX } = require('./gold-altar');
 
 // Пассивный доход начисляется максимум за 12 часов оффлайна — сверх этого
@@ -54,7 +54,7 @@ function ensureCrystalEconomyDay(user, now = Date.now()) {
 }
 
 /**
- * Обрезает наградные алмазы единым дневным капом 200.
+ * Обрезает наградные алмазы единым дневным капом 500.
  * Возвращает, сколько алмазов реально выдать (0..requested).
  */
 function capRewardCrystals(user, requested, now = Date.now()) {
@@ -73,7 +73,7 @@ function crystalDayRemaining(user, now = Date.now()) {
 }
 
 /**
- * Реферальные алмазы: свой дневной потолок 150 плюс общий кап 200.
+ * Реферальные алмазы: свой дневной потолок 150 плюс общий кап 500.
  * Отдельный анти-абьюз лимит — НЕ часть удалённой системы корзин.
  */
 function capReferralCrystals(user, requested, now = Date.now()) {
@@ -110,7 +110,7 @@ function publicGoldSummonStatus(user, now = Date.now()) {
     limit: GOLD_SUMMON_DAILY_LIMIT,
     used,
     left: Math.max(0, GOLD_SUMMON_DAILY_LIMIT - used),
-    // Пити 1/20 (1.4.8): фронт показывает прогресс до гарант-эпика.
+    // Пити 1/40: фронт показывает прогресс до гарант-эпика.
     pity: user.goldSummonPity || 0,
     pityMax: GOLD_SUMMON_PITY_MAX,
   };

@@ -559,10 +559,12 @@ html, body, #root {
 .content-area--scene {
   padding: 0;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  background-color: #120c08;
-  background-attachment: fixed;
-  background-repeat: no-repeat;
-  background-size: cover;
+  /* 1.6: непрозрачная заливка #120c08 полностью прятала сценовый арт (scene-bg
+     из sceneBackgrounds.js) — вкладки выглядели плоскими. Делаем прозрачно и
+     кладём лёгкое затемнение для читаемости текста между карточками (основной
+     overlay уже лежит в sceneBackgrounds.js, карточки tab-content и так
+     задуманы просвечивающими). */
+  background: linear-gradient(180deg, rgba(14, 9, 6, 0.16) 0%, rgba(10, 6, 4, 0.30) 100%);
   overflow-x: hidden;
 }
 .content-area--scene .tab-back-bar {
@@ -1466,7 +1468,10 @@ html, body, #root {
 .content-area--chest {
   padding: 0;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  overflow: hidden;
+  /* 1.6: overflow:hidden обрезал контент ниже вьюпорта — ряд босс-сундуков
+     был недостижим. Вертикально скроллим. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .content-area--chest .tab-content.chest-tab {
   margin: 0;
@@ -3756,8 +3761,22 @@ html, body, #root {
 .codex-filter-row {
   display: flex;
   gap: 5px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
+  /* 1.6: 14 чипов переносились на ~5 строк и съедали пол-экрана мобилы.
+     Теперь один горизонтальный скролл-ряд со snap (редкости + классы). */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* Вертикальный padding внутри скроллера: ::after-тач-зона чипов
+     (inset: -10px 0) не должна обрезаться краем прокрутки. */
+  padding: 10px 2px;
+  margin: -10px -2px -4px;
+}
+.codex-filter-row::-webkit-scrollbar { display: none; }
+.codex-filter-row .cdx-filter-btn {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
 }
 .cdx-filter-btn {
   position: relative;
@@ -6779,6 +6798,16 @@ html, body, #root {
 
 /* ── Витрина ── */
 .cds-wrap { padding-bottom: 20px; }
+/* 1.6: витрина — контент прижимался к верху панели, снизу пустовал.
+   Центрируем сетку слотов по вертикали (при переполнении панель скроллится). */
+.castle-room--display .castle-room__panel {
+  display: flex;
+  flex-direction: column;
+}
+.castle-room--display .cds-wrap {
+  margin-top: auto;
+  margin-bottom: auto;
+}
 .cds-hint { font-size: 11px; color: var(--text-dim); text-align: center; margin: 0 0 6px; }
 .cds-limit { font-size: 11px; font-weight: 700; color: var(--gold, #e8b94d); text-align: center; margin: 0 0 12px; }
 .cds-slot-limited { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5); }
@@ -10862,7 +10891,9 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   align-items: end;
   gap: 4px 6px;
   padding: 8px 2px 0;
-  min-height: 52vh;
+  /* 1.6: 52vh × 2 ряда + шапка не влезали в вьюпорт — босс-сундуки уезжали
+     за экран. Снижаем минимум, чтобы оба ряда помещались (или скроллились). */
+  min-height: 34vh;
 }
 .chest-vault-screen__hint {
   position: relative;
@@ -11007,6 +11038,13 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   color: #ffe9b0;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   line-height: 1.2;
+  /* 1.6: InfoTip «?» переносился на вторую строку — имя и иконка в одной строке */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 4px;
 }
 .chest-vault-item__desc {
   margin: 0;

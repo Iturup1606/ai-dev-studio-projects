@@ -1,0 +1,310 @@
+/* Редизайн альянса 1.6.0 (RAID-стиль в тёмной теме проекта):
+   браузер-таблица, инфо-вид, участники, активность, война. */
+
+/* ── Браузер альянсов ── */
+.alliance-browser-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.alliance-search-input { margin-bottom: 10px; }
+
+.alliance-quick-join {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.alliance-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alliance-table-row {
+  display: grid;
+  grid-template-columns: 26px 38px 1fr 52px 56px 56px 44px 62px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-silver);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.alliance-table-row--head {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.alliance-table-rank { color: var(--gold); font-weight: 700; text-align: center; }
+.alliance-table-emblem { display: flex; justify-content: center; }
+
+.alliance-table-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.alliance-table-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.alliance-table-name small { color: var(--text-dim); }
+
+.alliance-table-members,
+.alliance-table-power,
+.alliance-table-rating,
+.alliance-table-activity { text-align: center; color: var(--text-main); }
+.alliance-table-activity { color: var(--gold-bright); }
+
+.alliance-table-join { justify-self: end; }
+
+/* ── Инфо-вид ── */
+.alliance-overview-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-panel);
+  margin-bottom: 12px;
+}
+
+.alliance-overview-title { flex: 1; min-width: 0; }
+
+.alliance-overview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alliance-overview-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.alliance-overview-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-silver);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.alliance-overview-row span { color: var(--text-dim); }
+.alliance-overview-row strong { color: var(--text-main); }
+
+/* ── Benefits-модалка ── */
+.alliance-benefits-sheet { max-width: 420px; }
+.alliance-benefits-title { margin: 0 0 10px; color: var(--gold-bright); }
+
+.alliance-benefits-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.alliance-benefits-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 1fr 1fr;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-panel-2);
+  font-size: 12px;
+}
+
+.alliance-benefits-row--head {
+  background: transparent;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  font-size: 11px;
+}
+
+.alliance-benefits-row--current {
+  border: 1px solid var(--border-gold);
+  box-shadow: var(--shadow-gold);
+}
+
+.alliance-benefits-current { color: var(--gold-bright); font-style: normal; }
+
+/* ── Активность ── */
+.alliance-activity {
+  padding: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-panel);
+}
+
+.alliance-activity-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.alliance-activity-track {
+  height: 10px;
+  border-radius: 6px;
+  background: var(--bg-panel-2);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.alliance-activity-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--gold-dim), var(--gold-bright));
+  transition: width 0.4s var(--ease-premium);
+}
+
+/* ── Участники ── */
+.alliance-member-role-icon {
+  font-style: normal;
+  font-size: 10px;
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+}
+.alliance-member-avatar { position: relative; }
+
+.alliance-member-stars { color: var(--gold-bright); font-style: normal; }
+.alliance-member-seen { color: var(--text-dim); font-style: normal; }
+
+.alliance-member-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.alliance-member-kick { color: var(--hp-red); }
+
+.alliance-role-sheet { max-width: 360px; }
+.alliance-role-sheet__title { margin: 0 0 6px; color: var(--gold-bright); }
+
+.alliance-role-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+
+.alliance-role-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border-silver);
+  border-radius: 10px;
+  color: var(--text-main);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.alliance-role-option--active {
+  border-color: var(--border-gold);
+  box-shadow: var(--shadow-gold);
+}
+
+.alliance-role-option__icon { font-size: 18px; }
+
+/* ── Война ── */
+.alliance-war-card {
+  padding: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--crimson-bright);
+  border-radius: var(--radius-panel);
+  margin-bottom: 12px;
+}
+
+.alliance-war-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.alliance-war-card__timer { color: var(--gold-bright); font-size: 13px; }
+
+.alliance-war-card__score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.alliance-war-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.alliance-war-side b {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.alliance-war-side strong { font-size: 20px; color: var(--gold-bright); }
+.alliance-war-side--foe strong { color: var(--crimson-bright); }
+
+.alliance-war-vs {
+  font-weight: 900;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.alliance-war-raid-row,
+.alliance-war-declare {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.alliance-war-raid-row .intro-input,
+.alliance-war-declare .intro-input { flex: 1; }
+
+.alliance-war-history,
+.alliance-war-board { margin-top: 12px; }
+
+.alliance-war-history-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-silver);
+  border-radius: 10px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.alliance-war-history-row .is-win { color: var(--hp-green); }
+.alliance-war-history-row .is-loss { color: var(--hp-red); }
+
+/* Узкие экраны: прячем вторичные колонки таблицы, как в RAID-листах. */
+@media (max-width: 480px) {
+  .alliance-table-row {
+    grid-template-columns: 22px 34px 1fr 46px 60px;
+  }
+  .alliance-table-power,
+  .alliance-table-rating,
+  .alliance-table-activity { display: none; }
+}

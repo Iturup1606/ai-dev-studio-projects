@@ -24,6 +24,12 @@ describe('summon odds', () => {
     assert.deepEqual(idx, [...idx].sort((a, b) => b - a), 'table should read best→worst');
   });
 
+  it('pity is pinned at 30 pulls (guaranteed legendary)', () => {
+    // Пин 1.6.0: изменение pity ломает экономику призыва — правится только
+    // осознанно, вместе с этим тестом.
+    assert.equal(SUMMON_PITY_MAX, 30);
+  });
+
   it('exposes a coherent public config', () => {
     const cfg = summonOddsConfig();
     assert.equal(cfg.odds.length, SUMMON_ODDS.length);

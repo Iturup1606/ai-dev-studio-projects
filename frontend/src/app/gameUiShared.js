@@ -153,9 +153,10 @@ export const SUMMON_COST = {
   multi: { cards: 10, crystals: 900 },
 };
 export const GOLD_SUMMON_COST = { single: 50000, multi: 500000 };
-// 1.4.8: золотое пити 1/20 (гарант-эпик) и карта призыва за золото раз в 2 дня.
-// Зеркалит backend/gold-altar.js — при смене менять оба места.
-export const GOLD_SUMMON_PITY_MAX = 20;
+// 1.4.8: золотое пити (гарант-эпик) и карта призыва за золото раз в 2 дня.
+// 1.5.8: пити 20→40. Это только ФОЛБЭК на случай старого backend — источник
+// истины backend/gold-altar.js, актуальный pityMax приходит в user.goldSummonPityMax.
+export const DEFAULT_GOLD_SUMMON_PITY_MAX = 40;
 export const GOLD_CARD_COST = 200000;
 export const GOLD_CARD_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
 

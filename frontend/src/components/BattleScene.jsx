@@ -1659,6 +1659,11 @@ export default function BattleScene({
       })()}
 
       <div className="battle-scene battle-scene--immersive battle-scene--3d">
+        {/* 1.6: размытая копия фона боя на весь экран — на desktop portrait-вьюпорт
+            470×625 оставлял по бокам плоские чёрные полосы (#0a0e0a). */}
+        <div className="battle-scene__letterbox" aria-hidden>
+          <img src={bgSrc} alt="" decoding="async" draggable={false} />
+        </div>
         <div className="battle-scene__controls">
           {[1, 2, 3].map((s) => (
             <button
@@ -1675,6 +1680,7 @@ export default function BattleScene({
               type="button"
               className="battle-scene__skip-btn"
               onClick={skipToEnd}
+              aria-label={t('battleScene.skipAnim')}
             >
               {t('battleScene.skip')}
             </button>

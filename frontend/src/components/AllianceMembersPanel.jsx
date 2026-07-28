@@ -1,0 +1,216 @@
+import React, { useState, useMemo } from 'react';
+import ResourceIcon from './ResourceIcon';
+import { useI18n } from '../i18n';
+import { api } from '../utils/api.js';
+import { fmt } from '../utils/gameFormat';
+
+const ROLE_CLASS = {
+  magister: 'alliance-role--magister',
+  officer: 'alliance-role--officer',
+  veteran: 'alliance-role--veteran',
+  recruit: 'alliance-role--recruit',
+};
+
+// Иконки ролей в стиле RAID (Clan Leader/Deputy/Lieutenant/Soldier → наши роли).
+const ROLE_ICONS = { magister: '👑', officer: '⭐', veteran: '⚔️', recruit: '🛡️' };
+const ASSIGNABLE_ROLES = ['officer', 'veteran', 'recruit'];
+
+// Подпись «в игре / был N назад» по lastSeenAt.
+export function lastSeenLabel(ts, now, t) {
+  if (!ts) return '';
+  const diffMin = Math.floor((now - ts) / 60000);
+  if (diffMin < 2) return t('alliance.members.online');
+  if (diffMin < 60) return t('alliance.members.lastSeenM', { m: diffMin });
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return t('alliance.members.lastSeenH', { h: diffH });
+  return t('alliance.members.lastSeenD', { d: Math.floor(diffH / 24) });
+}
+
+// Звёзды активности за сегодня: ★☆☆ … ★★★ (до 3).
+export function starsLabel(stars) {
+  const n = Math.max(0, Math.min(3, stars || 0));
+  return '★'.repeat(n) + '☆'.repeat(3 - n);
+}
+
+// Модалка смены роли с подтверждением (как в RAID: выбор роли → Confirm).
+export function AllianceRoleModal({ member, onConfirm, onClose, t }) {
+  const [role, setRole] = useState(member.role === 'magister' ? 'officer' : member.role);
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet alliance-role-sheet" onClick={(e) => e.stopPropagation()}>
+        <h3 className="alliance-role-sheet__title">{t('alliance.members.roleTitle')}</h3>
+        <p className="cds-hint">{member.firstName}</p>
+        <div className="alliance-role-options">
+          {ASSIGNABLE_ROLES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              className={`alliance-role-option ${role === r ? 'alliance-role-option--active' : ''}`}
+              onClick={() => setRole(r)}
+            >
+              <span className="alliance-role-option__icon">{ROLE_ICONS[r]}</span>
+              {t(`alliance.roles.${r}`)}
+            </button>
+          ))}
+        </div>
+        <div className="confirm-sheet__actions">
+          <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className="btn confirm-sheet__ok"
+            disabled={role === member.role}
+            onClick={() => onConfirm(role)}
+          >
+            {t('alliance.members.roleConfirm')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Модалка подтверждения кика.
+function KickConfirmModal({ member, onConfirm, onClose, t }) {
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet confirm-sheet" onClick={(e) => e.stopPropagation()}>
+        <h3 className="confirm-sheet__title">{t('alliance.members.kickConfirmTitle')}</h3>
+        <p className="confirm-sheet__msg">{t('alliance.members.kickConfirmMsg', { name: member.firstName })}</p>
+        <div className="confirm-sheet__actions">
+          <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn confirm-sheet__ok confirm-sheet__ok--danger" onClick={onConfirm} autoFocus>
+            {t('alliance.members.kick')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AllianceMembersPanel({ userId, guild, isMagister, onUpdate, onLeave }) {
+  const { t } = useI18n();
+  const [roleTarget, setRoleTarget] = useState(null);
+  const [kickTarget, setKickTarget] = useState(null);
+  const [now] = useState(Date.now());
+
+  // Активность членов: { userId, stars, lastSeenAt } — индексируем по userId.
+  const activityByUser = useMemo(() => {
+    const map = {};
+    for (const row of guild.activity?.members || []) map[row.userId] = row;
+    return map;
+  }, [guild.activity]);
+
+  async function setRole(targetUserId, role) {
+    setRoleTarget(null);
+    try {
+      const data = await api('/api/alliance/role/set', { userId, targetUserId, role });
+      onUpdate(data.alliance);
+    } catch { /* ignore */ }
+  }
+
+  async function kick(targetUserId) {
+    setKickTarget(null);
+    try {
+      // Ответ /api/guild/kick — { ok, guild } (не alliance, как у остальных).
+      const data = await api('/api/guild/kick', { userId, targetUserId });
+      if (data.guild) onUpdate(data.guild);
+    } catch { /* ignore */ }
+  }
+
+  async function resolveApp(applicantId, accept) {
+    try {
+      const data = await api('/api/alliance/application/resolve', { userId, applicantId, accept });
+      onUpdate(data.alliance);
+    } catch { /* ignore */ }
+  }
+
+  async function handleLeave() {
+    if (!window.confirm(t('alliance.members.leaveConfirm'))) return;
+    try {
+      await api('/api/guild/leave', { userId });
+      onLeave();
+    } catch { /* ignore */ }
+  }
+
+  return (
+    <div className="guild-members-list">
+      {roleTarget && (
+        <AllianceRoleModal
+          member={roleTarget}
+          t={t}
+          onClose={() => setRoleTarget(null)}
+          onConfirm={(role) => setRole(roleTarget.id, role)}
+        />
+      )}
+      {kickTarget && (
+        <KickConfirmModal
+          member={kickTarget}
+          t={t}
+          onClose={() => setKickTarget(null)}
+          onConfirm={() => kick(kickTarget.id)}
+        />
+      )}
+
+      {guild.applications?.length > 0 && (
+        <>
+          <h4 className="section-title">{t('alliance.members.applications')}</h4>
+          {guild.applications.map((a) => (
+            <div key={a.userId} className="guild-member-row">
+              <span className="guild-member-name">{t('alliance.members.applicant', { name: a.userName, n: a.lordLevel })}</span>
+              <button type="button" className="btn-tiny" onClick={() => resolveApp(a.userId, true)}>✓</button>
+              <button type="button" className="btn-tiny" onClick={() => resolveApp(a.userId, false)}>✗</button>
+            </div>
+          ))}
+        </>
+      )}
+
+      <h4 className="section-title">{t('alliance.members.title')}</h4>
+      {(guild.members || []).map((m, i) => {
+        const act = activityByUser[m.id];
+        const seen = act?.lastSeenAt ? lastSeenLabel(act.lastSeenAt, now, t) : '';
+        const manageable = isMagister && m.id !== guild.ownerId;
+        return (
+          <div key={m.id} className={`guild-member-row ${ROLE_CLASS[m.role] || ''}`}>
+            <span className="guild-member-rank">#{i + 1}</span>
+            <span className={`alliance-member-avatar ${ROLE_CLASS[m.role] || ''}`}>
+              <i className="alliance-member-role-icon">{ROLE_ICONS[m.role] || '🛡️'}</i>
+              {m.firstName?.[0] || '?'}
+            </span>
+            <div className="guild-member-info">
+              <span className="guild-member-name">{m.roleLabel || m.role} {m.firstName}</span>
+              <span className="cds-hint">
+                {act && <em className="alliance-member-stars" title={t('alliance.members.starsToday', { n: act.stars || 0 })}>{starsLabel(act.stars)}</em>}
+                {seen && <em className="alliance-member-seen"> · {seen}</em>}
+                {!act && t('alliance.members.glory', { n: fmt(m.gloryDonated) })}
+              </span>
+            </div>
+            <span className="guild-member-power"><ResourceIcon type="power" size="xs" /> {fmt(m.power)}</span>
+            {manageable && (
+              <span className="alliance-member-actions">
+                <button type="button" className="btn-tiny" onClick={() => setRoleTarget(m)}>
+                  {ROLE_ICONS[m.role] || '🛡️'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-tiny alliance-member-kick"
+                  title={t('alliance.members.kick')}
+                  onClick={() => setKickTarget(m)}
+                >
+                  ✕
+                </button>
+              </span>
+            )}
+          </div>
+        );
+      })}
+
+      <button type="button" className="btn btn-ghost" style={{ marginTop: 16 }} onClick={handleLeave}>
+        {t('alliance.leave')}
+      </button>
+    </div>
+  );
+}

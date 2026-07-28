@@ -67,16 +67,24 @@ function registerBuildingRoutes(app, deps) {
         }
 
         const discount = getResearchEffect(user, 'construction');
+        // 1.6.0: тех альянса forge_pact (buildDiscountPct) — скидка на улучшение
+        // зданий игрока. Раньше эффект считался в techBonuses, но не применялся.
+        let allianceDiscount = 0;
+        if (user.guildId && guilds?.[user.guildId]) {
+          const alliance = require('../alliance');
+          allianceDiscount = alliance.allianceTechBonuses(alliance.ensureAllianceGuild(guilds[user.guildId])).buildDiscountPct || 0;
+        }
+        const totalDiscount = 1 - (1 - discount) * (1 - allianceDiscount / 100);
         // 1.4.1: здания карты города считаются по новой сезонной прогрессии —
         // цена в ДВУХ ресурсах (дерево/камень/железо), золото не участвует.
         const mapId = BP.BUILDING_IDS.find((id) => BP.STORAGE_KEY[id] === building);
         let cost;
         if (mapId) {
           const raw = BP.upgradeCostFor(mapId, lvl + 1) || {};
-          cost = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * (1 - discount))]));
+          cost = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * (1 - totalDiscount))]));
         } else {
           const resKey = BUILDINGS_META[building].resource;
-          cost = { [resKey]: Math.round(upgradeCost(building, lvl) * (1 - discount)) };
+          cost = { [resKey]: Math.round(upgradeCost(building, lvl) * (1 - totalDiscount)) };
         }
 
         for (const [resKey, amount] of Object.entries(cost)) {

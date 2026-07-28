@@ -132,10 +132,9 @@ export default function GameLayout(props) {
 
       <div
         className={contentAreaClass}
-        // The chest tab has fully transparent content, so let its scene-bg
-        // (chest-vault-bg.webp) show through instead of the opaque
-        // `.content-area--scene` fill that other tabs paint over.
-        style={activeTab === 'chest' ? { backgroundColor: 'transparent' } : undefined}
+        // 1.6: `.content-area--scene` больше не красит непрозрачный фон —
+        // сценовый арт виден на всех вкладках, отдельный override для chest
+        // (полностью прозрачный контент) не нужен.
       >
         {error && !inBattle && (
           <div className={`global-error-wrap${typeof error === 'object' && error.action ? ' global-error-wrap--actionable' : ''}`}>

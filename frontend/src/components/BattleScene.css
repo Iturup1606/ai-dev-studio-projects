@@ -44,6 +44,25 @@
   pointer-events: none;
 }
 
+/* 1.6: размытая подложка под ареной — на широком экране вьюпорт 470×625
+   оставлял по бокам плоские чёрные полосы. Тянем тот же фон боя на весь
+   экран под вьюпортом (z-index ниже .battle-scene__viewport). */
+.battle-scene__letterbox {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.battle-scene__letterbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* scale прячет размытые края blur */
+  transform: scale(1.12);
+  filter: blur(26px) brightness(0.5) saturate(1.15);
+}
+
 /* Фон + герои в одном масштабируемом контейнере */
 .battle-scene__viewport {
   position: absolute;

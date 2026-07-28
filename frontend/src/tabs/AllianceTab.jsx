@@ -1,29 +1,23 @@
 import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
-import TabTitleRow from '../components/TabTitleRow';
 import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import AllianceOnboarding from '../components/AllianceOnboarding';
+import AllianceBrowser from '../components/AllianceBrowser';
+import AllianceOverview from '../components/AllianceOverview';
+import AllianceMembersPanel from '../components/AllianceMembersPanel';
+import AllianceWarRoom from '../components/AllianceWarRoom';
+import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { allianceHitReward } from '../app/gameUiShared';
-import { TAB_ICONS } from '../constants/tabIcons';
 import { HEROES_CATALOG, HERO_LOCAL, heroThumbSrc } from '../data/heroesCatalog';
+import './AllianceTab.css';
 
 const SiegeBattleScene = lazy(() => import('../components/BattleScene'));
 
-const SHIELD_SHAPES = ['kite', 'heater', 'round', 'wing'];
-const EMBLEM_SYMBOLS = ['🐉', '⚔️', '🛡️', '👑', '🔥', '⚡', '💀', '🦅', '🌙', '🗡️', '🐺', '☠️'];
-const EMBLEM_COLORS = ['#8b1a1a', '#1a3a6b', '#1a5c3a', '#5c3a1a', '#3a1a5c', '#8b6914', '#2a2a2a', '#6b1a4a'];
-
-const ROLE_CLASS = {
-  magister: 'alliance-role--magister',
-  officer: 'alliance-role--officer',
-  veteran: 'alliance-role--veteran',
-  recruit: 'alliance-role--recruit',
-};
-
 const ALLIANCE_TAB_ICONS = {
+  info: '/images/alliance/ui/tab-members.webp',
   overview: '/images/alliance/ui/tab-members.webp',
   upgrade: '/images/alliance/ui/tab-hq.webp',
   hq: '/images/alliance/ui/tab-hq.webp',
@@ -54,231 +48,6 @@ const ALLIANCE_HQ_ICONS = {
   rewardChest: '/images/alliance/ui/reward-chest.webp',
   treasuryVault: '/images/alliance/ui/treasury-vault.webp',
 };
-
-function AllianceIcon({ src, alt = '', className = '' }) {
-  return <img src={src} alt={alt} className={`alliance-ui-icon ${className}`.trim()} draggable={false} />;
-}
-
-function AllianceEmblem({ emblem, size = 48 }) {
-  const e = emblem || { shield: 'kite', symbol: '🛡️', color: '#8b1a1a' };
-  return (
-    <span
-      className={`alliance-emblem alliance-emblem--${e.shield || 'kite'}`}
-      style={{ width: size, height: size, background: e.color }}
-      title={e.symbol}
-    >
-      <span className="alliance-emblem__symbol">{e.symbol || '🛡️'}</span>
-    </span>
-  );
-}
-
-function EmblemBuilder({ emblem, onChange }) {
-  const { t } = useI18n();
-  const e = emblem || { shield: 'kite', symbol: '🛡️', color: EMBLEM_COLORS[0] };
-  return (
-    <div className="alliance-emblem-builder">
-      <div className="alliance-emblem-preview">
-        <AllianceEmblem emblem={e} size={64} />
-      </div>
-      <p className="cds-hint">{t('alliance.emblem.shape')}</p>
-      <div className="alliance-picker-row">
-        {SHIELD_SHAPES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`alliance-picker-btn ${e.shield === s ? 'alliance-picker-active' : ''}`}
-            onClick={() => onChange({ ...e, shield: s })}
-          >
-            <span className={`alliance-emblem alliance-emblem--${s}`} style={{ width: 28, height: 28, background: e.color }} />
-          </button>
-        ))}
-      </div>
-      <p className="cds-hint">{t('alliance.emblem.symbol')}</p>
-      <div className="alliance-picker-row">
-        {EMBLEM_SYMBOLS.map((sym) => (
-          <button
-            key={sym}
-            type="button"
-            className={`guild-emblem-btn ${e.symbol === sym ? 'guild-emblem-active' : ''}`}
-            onClick={() => onChange({ ...e, symbol: sym })}
-          >
-            {sym}
-          </button>
-        ))}
-      </div>
-      <p className="cds-hint">{t('alliance.emblem.color')}</p>
-      <div className="alliance-picker-row">
-        {EMBLEM_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`alliance-color-btn ${e.color === c ? 'alliance-picker-active' : ''}`}
-            style={{ background: c }}
-            onClick={() => onChange({ ...e, color: c })}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
-  const { t } = useI18n();
-  const [list, setList] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-  const [tag, setTag] = useState('');
-  const [joinMode, setJoinMode] = useState('open');
-  const [emblem, setEmblem] = useState({ shield: 'kite', symbol: '🛡️', color: EMBLEM_COLORS[0] });
-  const [config, setConfig] = useState(null);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
-
-  const loadList = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [listData, cfg] = await Promise.all([
-        api('/api/guild/list'),
-        api('/api/alliance/config'),
-      ]);
-      setList(listData.guilds);
-      setConfig(cfg);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => { loadList(); }, [loadList]);
-
-  async function handleJoin(guildId) {
-    setError('');
-    setInfo('');
-    try {
-      const data = await api('/api/guild/join', { userId, guildId });
-      if (data.pending) {
-        setInfo(data.message || t('alliance.browser.applied'));
-        return;
-      }
-      onJoined(data.guild);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-  }
-
-  async function handleCreate() {
-    if (!name.trim()) {
-      setError(t('alliance.browser.needName'));
-      return;
-    }
-    setError('');
-    try {
-      const data = await api('/api/guild/create', {
-        userId,
-        name: name.trim(),
-        icon: emblem.symbol,
-        tag: tag.trim() || undefined,
-        emblem,
-        joinMode,
-      });
-      if (data.user) onUserUpdate?.(data.user);
-      onJoined(data.guild);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-  }
-
-  const createCost = config?.createCostCrystals ?? 500;
-  const freeLevel = config?.createFreeLordLevel ?? 15;
-  const canFreeCreate = lordLevel >= freeLevel;
-
-  return (
-    <div className="tab-content alliance-tab">
-      <TabTitleRow titleImg={TAB_ICONS.guild} title={t('alliance.title')} helpId="tabs.guild" />
-      <p className="altar-desc">{t('alliance.subtitle')}</p>
-
-      {error && <p className="sheet-error">{error}</p>}
-      {info && <p className="alliance-info-msg">{info}</p>}
-
-      {!creating ? (
-        <button type="button" className="btn btn-gold" onClick={() => setCreating(true)}>
-          ➕ {t('alliance.create')}
-          {!canFreeCreate && (
-            <span className="alliance-create-cost">
-              {' · '}{createCost}<ResourceIcon type="crystals" size="xs" />
-            </span>
-          )}
-          {canFreeCreate && <span className="alliance-create-cost">{t('alliance.browser.freeCreate', { n: freeLevel })}</span>}
-        </button>
-      ) : (
-        <div className="guild-create-box alliance-create-box">
-          <EmblemBuilder emblem={emblem} onChange={setEmblem} />
-          <input
-            className="intro-input"
-            style={{ marginTop: 10 }}
-            placeholder={t('alliance.browser.namePh')}
-            maxLength={24}
-            value={name}
-            onChange={(ev) => setName(ev.target.value)}
-          />
-          <input
-            className="intro-input"
-            style={{ marginTop: 8 }}
-            placeholder={t('alliance.browser.tagPh')}
-            maxLength={4}
-            value={tag}
-            onChange={(ev) => setTag(ev.target.value.toUpperCase())}
-          />
-          <div className="alliance-join-mode" style={{ marginTop: 10 }}>
-            <label className="cds-hint">{t('alliance.browser.joinMode')}</label>
-            <select className="intro-input" value={joinMode} onChange={(ev) => setJoinMode(ev.target.value)}>
-              <option value="open">{t('alliance.browser.joinOpen')}</option>
-              <option value="application">{t('alliance.browser.joinApp')}</option>
-            </select>
-          </div>
-          <div className="summon-buttons" style={{ marginTop: 10 }}>
-            <button type="button" className="btn btn-gold" onClick={handleCreate}>{t('alliance.browser.createBtn')}</button>
-            <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>{t('common.cancel')}</button>
-          </div>
-        </div>
-      )}
-
-      <h4 className="section-title">{t('alliance.browser.existing')}</h4>
-      {loading ? (
-        <p className="empty-text">{t('common.loading')}</p>
-      ) : list?.length === 0 ? (
-        <p className="empty-text">{t('alliance.browser.empty')}</p>
-      ) : (
-        <div className="guild-list">
-          {list?.map((g) => (
-            <div key={g.id} className="guild-list-row">
-              <AllianceEmblem emblem={g.emblem || { symbol: g.icon }} size={40} />
-              <div className="guild-list-info">
-                <p className="guild-list-name">
-                  [{g.tag || '???'}] {g.name}
-                  <span className="alliance-lvl-badge"> {t('alliance.lvlShort', { n: g.level || 1 })}</span>
-                </p>
-                <p className="guild-list-sub">
-                  {t('alliance.browser.rowMeta', { count: g.memberCount, max: g.maxMembers, lvl: g.minLordLevel || 1 })}
-                  {g.joinMode === 'application' ? t('alliance.browser.byApp') : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn-tiny"
-                disabled={g.memberCount >= g.maxMembers}
-                onClick={() => handleJoin(g.id)}
-              >
-                {g.memberCount >= g.maxMembers ? t('alliance.full') : g.joinMode === 'application' ? t('alliance.apply') : t('alliance.join')}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 const DATE_LOCALES = { ru: 'ru-RU', en: 'en-US', zh: 'zh-CN' };
 
@@ -410,6 +179,8 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
 
   const boss = guild.boss;
   if (!boss) return <p className="empty-text">{t('alliance.boss.unavailable')}</p>;
+  // nameKey приезжает с бэка (1.6.0) — локализуем, name остаётся русским фолбэком.
+  const bossName = boss.nameKey ? t(boss.nameKey) : boss.name;
   const hpPct = Math.max(0, Math.min(100, boss.maxHp ? (boss.hp / boss.maxHp) * 100 : 0));
   const eventAt = boss.active ? boss.endsAt : boss.nextStartsAt;
   const eventLabel = boss.active ? t('alliance.boss.tillGone') : boss.hp <= 0 ? t('alliance.boss.defeatedNext') : t('alliance.boss.nextRaid');
@@ -418,13 +189,13 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
   return (
     <div className="guild-boss-wrap">
       {bossBattle?.result && (
-        <GuildBossBattleOverlay battle={bossBattle} bossName={boss.name} onClose={closeBattle} />
+        <GuildBossBattleOverlay battle={bossBattle} bossName={bossName} onClose={closeBattle} />
       )}
       <div className="guild-boss-card">
         <div className="guild-boss-art-wrap">
-          <img className="guild-boss-art" src={boss.icon} alt={boss.name} />
+          <img className="guild-boss-art" src={boss.icon} alt={bossName} />
         </div>
-        <p className="guild-boss-name">{boss.name}</p>
+        <p className="guild-boss-name">{bossName}</p>
         <p className="guild-boss-lvl">{t('alliance.boss.raidLevel', { n: boss.level })}</p>
         <div className="guild-boss-event-meta">
           <span>⏳ {eventLabel}: <b>{eventDate}</b></span>
@@ -440,7 +211,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
         {boss.skills?.map((skill) => (
           <div className="guild-boss-skill" key={skill.id} title={skill.desc}>
             <img src={skill.icon} alt="" />
-            <div><b>{skill.name}</b><span>{skill.desc}</span></div>
+            <div><b>{skill.nameKey ? t(skill.nameKey) : skill.name}</b><span>{skill.desc}</span></div>
           </div>
         ))}
       </div>
@@ -749,7 +520,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           return (
             <div key={b.id} className="alliance-building-card">
               <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
-              <p className="alliance-building-name">{b.name}</p>
+              <p className="alliance-building-name">{b.nameKey ? t(b.nameKey) : b.name}</p>
               {b.desc && <p className="alliance-building-desc">{b.desc}</p>}
               <p className="alliance-building-lvl">{t('alliance.hq.buildingLvl', { n: lvl, max: b.maxLevel })}</p>
               {cost && (
@@ -1278,76 +1049,6 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
   );
 }
 
-function AllianceMembersPanel({ userId, guild, isMagister, onUpdate, onLeave }) {
-  const { t } = useI18n();
-  async function setRole(targetUserId, role) {
-    try {
-      const data = await api('/api/alliance/role/set', { userId, targetUserId, role });
-      onUpdate(data.alliance);
-    } catch { /* ignore */ }
-  }
-
-  async function resolveApp(applicantId, accept) {
-    try {
-      const data = await api('/api/alliance/application/resolve', { userId, applicantId, accept });
-      onUpdate(data.alliance);
-    } catch { /* ignore */ }
-  }
-
-  async function handleLeave() {
-    if (!window.confirm(t('alliance.members.leaveConfirm'))) return;
-    try {
-      await api('/api/guild/leave', { userId });
-      onLeave();
-    } catch { /* ignore */ }
-  }
-
-  return (
-    <div className="guild-members-list">
-      {guild.applications?.length > 0 && (
-        <>
-          <h4 className="section-title">{t('alliance.members.applications')}</h4>
-          {guild.applications.map((a) => (
-            <div key={a.userId} className="guild-member-row">
-              <span className="guild-member-name">{t('alliance.members.applicant', { name: a.userName, n: a.lordLevel })}</span>
-              <button type="button" className="btn-tiny" onClick={() => resolveApp(a.userId, true)}>✓</button>
-              <button type="button" className="btn-tiny" onClick={() => resolveApp(a.userId, false)}>✗</button>
-            </div>
-          ))}
-        </>
-      )}
-
-      <h4 className="section-title">{t('alliance.members.title')}</h4>
-      {(guild.members || []).map((m, i) => (
-        <div key={m.id} className={`guild-member-row ${ROLE_CLASS[m.role] || ''}`}>
-          <span className="guild-member-rank">#{i + 1}</span>
-          <span className={`alliance-member-avatar ${ROLE_CLASS[m.role] || ''}`}>{m.firstName?.[0] || '?'}</span>
-          <div className="guild-member-info">
-            <span className="guild-member-name">{m.roleLabel || m.role} {m.firstName}</span>
-            <span className="cds-hint">{t('alliance.members.glory', { n: fmt(m.gloryDonated) })}</span>
-          </div>
-          <span className="guild-member-power"><ResourceIcon type="power" size="xs" /> {fmt(m.power)}</span>
-          {isMagister && m.id !== guild.ownerId && (
-            <select
-              className="alliance-role-select"
-              value={m.role}
-              onChange={(ev) => setRole(m.id, ev.target.value)}
-            >
-              <option value="officer">{t('alliance.roles.officer')}</option>
-              <option value="veteran">{t('alliance.roles.veteran')}</option>
-              <option value="recruit">{t('alliance.roles.recruit')}</option>
-            </select>
-          )}
-        </div>
-      ))}
-
-      <button type="button" className="btn btn-ghost" style={{ marginTop: 16 }} onClick={handleLeave}>
-        {t('alliance.leave')}
-      </button>
-    </div>
-  );
-}
-
 function AllianceScreen({
   userId,
   guild: initialGuild,
@@ -1363,7 +1064,7 @@ function AllianceScreen({
   onUserUpdate,
 }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState('info');
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -1401,7 +1102,7 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        {['overview', 'upgrade', 'siege', 'war', 'boss'].map((id) => (
+        {['info', 'members', 'hq', 'siege', 'boss', 'war'].map((id) => (
           <button key={id} type="button" className={`cit-btn ${tab === id ? 'cit-active' : ''}`} onClick={() => setTab(id)}>
             <AllianceIcon src={ALLIANCE_TAB_ICONS[id]} className="alliance-tab-icon" />
             {t(`alliance.tabs.${id}`)}
@@ -1409,7 +1110,17 @@ function AllianceScreen({
         ))}
       </div>
 
-      {tab === 'upgrade' && (
+      {tab === 'info' && (
+        <AllianceOverview
+          userId={userId}
+          guild={guild}
+          isMagister={isMagister}
+          onOpenSettings={() => setTab('hq')}
+          onUpdate={updateGuild}
+          onUserUpdate={onUserUpdate}
+        />
+      )}
+      {tab === 'hq' && (
         <AllianceHQPanel
           userId={userId}
           guild={guild}
@@ -1435,11 +1146,15 @@ function AllianceScreen({
         />
       )}
       {tab === 'war' && (
-        <div className="alliance-war-soon">
-          <div className="alliance-war-soon__badge">⚔️</div>
-          <h3 className="alliance-war-soon__title">{t('alliance.warSoon.title')}</h3>
-          <p className="alliance-war-soon__text">{t('alliance.warSoon.text')}</p>
-        </div>
+        <AllianceWarRoom
+          userId={userId}
+          guild={guild}
+          canManage={canManage}
+          guildList={guildList}
+          warBoard={warBoard}
+          onUpdate={updateGuild}
+          onUserUpdate={onUserUpdate}
+        />
       )}
       {tab === 'boss' && (
         <AllianceBossPanel
@@ -1453,7 +1168,7 @@ function AllianceScreen({
           onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
         />
       )}
-      {tab === 'overview' && (
+      {tab === 'members' && (
         <AllianceMembersPanel
           userId={userId}
           guild={guild}

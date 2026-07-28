@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { hashBattleLog } = require('../battle-log');
+const storage = require('../storage');
 const { battleSimOpts } = require('../battle-utils');
 const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
@@ -146,6 +147,35 @@ function registerBattleRoutes(app, deps) {
     return { materialId: 'beast_leather', count: qty, name: 'Кожа зверя' };
   }
 
+  // 1.6.0: сохранение ЗАЩИТНИКА после PvP-боя — best-effort, отдельно от
+  // атакующего. Раньше оба сохранялись одним saveGameData: CAS-конфликт чужого
+  // профиля реджектил весь сейв, persistMiddleware отвечал 503 — хотя бой уже
+  // сыгран, а энергия/награда атакующего персистированы (дедуп не сработает).
+  // Идём в storage напрямую, минуя enqueueSave: реджект сохранения чужого
+  // профиля не должен доходить до ответа атакующему. При конфликте —
+  // fresh-reload защитника и повтор outcome поверх актуальной версии (1 раз).
+  async function savePvpDefenderBestEffort(oppId, outcomeArgs) {
+    const opp = users[oppId];
+    if (!opp) return;
+    try {
+      await storage.saveUser(oppId, opp);
+      return;
+    } catch (e) {
+      if (e?.code !== 'STORAGE_CONFLICT') {
+        console.error('⚠️  pvp: сохранение защитника не удалось:', e?.message || e);
+        return;
+      }
+    }
+    try {
+      const fresh = await findUser(oppId, { fresh: true });
+      if (!fresh) return;
+      applyPvpSeasonOutcome(fresh, outcomeArgs);
+      await storage.saveUser(oppId, fresh);
+    } catch (e2) {
+      console.error('⚠️  pvp: повторное сохранение защитника не удалось:', e2?.message || e2);
+    }
+  }
+
   app.get('/api/tower/status/:userId', (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -233,7 +263,7 @@ function registerBattleRoutes(app, deps) {
     });
   });
 
-  app.get('/api/battle/pvp-preview/:userId', async (req, res) => {
+  app.get('/api/battle/pvp-preview/:userId', guardAsync(async (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     const lock = ac.assertActionAllowed(user, 'pvp');
@@ -250,6 +280,10 @@ function registerBattleRoutes(app, deps) {
       if (cdLeft > 0) {
         return res.status(400).json({ error: `Этого соперника можно атаковать снова через ${Math.ceil(cdLeft / 1000)} сек`, code: 'PVP_OPPONENT_COOLDOWN', waitSec: Math.ceil(cdLeft / 1000) });
       }
+      // 1.6.0: список соперников строится по KV, а previewPvpOpponent читает
+      // in-memory users — на serverless выбранной цели в памяти могло не быть,
+      // и превью всегда падало с PVP_OPPONENT_NOT_ALLOWED. Догружаем профиль.
+      await findUser(wanted);
     }
     const preview = (wanted && previewPvpOpponent(req.params.userId, wanted))
       || (wanted ? null : pickPvpOpponent(req.params.userId));
@@ -260,7 +294,7 @@ function registerBattleRoutes(app, deps) {
     const session = await ac.createPvpSession(user, preview);
     saveDataToDisk();
     res.json({ ...preview, pvpSessionId: session.pvpSessionId, pvpExpiresAt: session.expiresAt });
-  });
+  }));
 
   // Список соперников по рейтингу — для ручного выбора цели на арене.
   app.get('/api/battle/pvp-opponents/:userId', async (req, res) => {
@@ -673,8 +707,11 @@ function registerBattleRoutes(app, deps) {
       requestId,
     });
 
-    const userRatingAtStart = sessionResult.session.userRating ?? user.arenaRating ?? 1000;
-    const oppRatingAtStart = sessionResult.session.opponentRating ?? userRatingAtStart;
+    // 1.6.0: базу ELO берём из СВЕЖИХ профилей на момент боя, а не из сессии
+    // превью (TTL 45 мин — за это время рейтинги могли уйти, и дельта
+    // считалась от устаревших чисел). Сессия — только фолбэк.
+    const userRatingAtStart = user.arenaRating ?? sessionResult.session.userRating ?? 1000;
+    const oppRatingAtStart = oppUser?.arenaRating ?? sessionResult.session.opponentRating ?? userRatingAtStart;
     // Манекен не меняет рейтинг/сезонные очки/seasonPvpWins — no-op outcome.
     const pvpOutcome = isBot ? {
       ratingBefore: userRatingAtStart,
@@ -722,7 +759,21 @@ function registerBattleRoutes(app, deps) {
 
     finalizeBattleConsumables(user, { won });
 
-    saveDataToDisk(userId, oppUser?.id || opponentId);
+    // Атакующий — обычный persist (ошибка = честный 503 ДО ответа через
+    // persistMiddleware). Защитник в KV-режиме — best-effort с fresh-reload
+    // retry: бой уже сыгран, и ответ атакующему не должен падать из-за
+    // CAS-конфликта чужого профиля (1.6.0, частичный коммит). В файловом
+    // режиме per-user записи нет — сохраняем обоих одним сейвом, как раньше.
+    if (oppUser && storage.useKv) {
+      saveDataToDisk(userId);
+      await savePvpDefenderBestEffort(oppUser.id, {
+        won: !won,
+        opponentId: userId,
+        opponentRating: userRatingAtStart,
+      });
+    } else {
+      saveDataToDisk(userId, oppUser?.id || opponentId);
+    }
     res.json({
       result,
       reward,

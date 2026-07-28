@@ -79,14 +79,16 @@ function RewardBits({ reward, track }) {
   return <>{bits}</>;
 }
 
-// Цена дневного пропуска — реальные деньги (совпадает с shop-catalog: season_pass_gold
-// $10 / season_pass_diamond $30). Оплата идёт через магазин (Solana/USDC).
+// Фолбэк-цены пропуска на случай, если каталог магазина недоступен. Основной
+// источник — /api/real-shop/catalog (finalPriceUsd учитывает апгрейд
+// Gold→Diamond за $20 для владельца Gold).
 const PASS_USD_PRICE = { gold: 10, diamond: 30 };
 
 export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigate }) {
   const { t } = useI18n();
   useBodyScrollLock(true);
   const [sp, setSp] = useState(null);
+  const [passPrices, setPassPrices] = useState(null); // { gold, diamond } из каталога магазина
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [flash, setFlash] = useState(null); // {day, track}
@@ -105,6 +107,22 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigat
     trackGameEvent(userId, 'season_pass_open');
     load();
   }, [load, userId]);
+
+  // Цены пассов — из публичного каталога магазина (тот же источник, что и Real
+  // Shop). Сервер отдаёт finalPriceUsd с учётом владения Gold (апгрейд
+  // Diamond за разницу), поэтому здесь апгрейд-цена не вычисляется вручную.
+  useEffect(() => {
+    api('/api/real-shop/catalog')
+      .then((d) => {
+        const prices = {};
+        for (const p of d.products || []) {
+          if (p.productId === 'season_pass_gold') prices.gold = p.finalPriceUsd ?? p.priceUsd;
+          if (p.productId === 'season_pass_diamond') prices.diamond = p.finalPriceUsd ?? p.priceUsd;
+        }
+        setPassPrices(prices);
+      })
+      .catch(() => { /* остаётся фолбэк PASS_USD_PRICE */ });
+  }, []);
 
   // Проскроллить к текущему дню при открытии.
   useEffect(() => {
@@ -193,7 +211,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigat
                         <div className="sp-track-owned">✓ {t('seasonPass.active')}</div>
                       ) : (
                         <button type="button" className={`sp-buy-btn sp-buy-btn--${tr.key}`} disabled={busy} onClick={() => buyPass(tr.key)}>
-                          ${PASS_USD_PRICE[tr.key]}
+                          ${passPrices?.[tr.key] ?? PASS_USD_PRICE[tr.key]}
                         </button>
                       )
                     )}

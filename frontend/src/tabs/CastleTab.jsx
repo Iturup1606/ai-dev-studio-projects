@@ -70,7 +70,7 @@ import {
   CASTLE_ROOMS,
   SUMMON_COST,
   GOLD_SUMMON_COST,
-  GOLD_SUMMON_PITY_MAX,
+  DEFAULT_GOLD_SUMMON_PITY_MAX,
   GOLD_CARD_COST,
   SUMMON_PITY_MAX,
   ALTAR_CRYSTAL_PORTRAIT, ALTAR_GOLD_PORTRAIT,
@@ -1194,7 +1194,7 @@ export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSu
 
 const ALTAR_BANNERS = ['crystal', 'gold'];
 
-export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft, goldSummonPity = 0, goldCardNextAt = 0 }) {
+export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft, goldSummonPity = 0, goldSummonPityMax, goldCardNextAt = 0 }) {
   const { t } = useI18n();
   const [altarTab, setAltarTab] = useState('summon');
   const [summonBanner, setSummonBanner] = useState('crystal');
@@ -1256,7 +1256,9 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
     }
   }
 
-  const goldPityPct = Math.min(100, Math.round((goldSummonPity / GOLD_SUMMON_PITY_MAX) * 100));
+  // pityMax приходит с backend (user.goldSummonPityMax); фолбэк — 40.
+  const goldPityMax = goldSummonPityMax > 0 ? goldSummonPityMax : DEFAULT_GOLD_SUMMON_PITY_MAX;
+  const goldPityPct = Math.min(100, Math.round((goldSummonPity / goldPityMax) * 100));
   const goldCardCooldownLeft = Math.max(0, (goldCardNextAt || 0) - Date.now());
   const goldCardTotalMin = Math.ceil(goldCardCooldownLeft / 60000);
   const goldCardTimeLabel = `${Math.floor(goldCardTotalMin / 60)}:${String(goldCardTotalMin % 60).padStart(2, '0')}`;
@@ -1376,7 +1378,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
                     <div className="altar-pity__fill" style={{ width: `${Math.max(goldPityPct, goldPityPct > 0 ? 3 : 0)}%` }} />
                     <span className="altar-pity__chest">🎁</span>
                   </div>
-                  <span className="altar-pity__label">{goldSummonPity}/{GOLD_SUMMON_PITY_MAX}</span>
+                  <span className="altar-pity__label">{goldSummonPity}/{goldPityMax}</span>
                 </div>
 
                 <div className="altar-guarantee">
@@ -1384,7 +1386,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
                     {t('castle.altar.goldMaxA')} <b>{t('castle.altar.goldMaxRarity')}</b>
                   </p>
                   <p className="altar-guarantee__sub">{t('castle.altar.goldEpicChance')}</p>
-                  <p className="altar-guarantee__sub">{t('castle.altar.goldPityGuarantee', { n: GOLD_SUMMON_PITY_MAX })}</p>
+                  <p className="altar-guarantee__sub">{t('castle.altar.goldPityGuarantee', { n: goldPityMax })}</p>
                   {goldSummonLeft != null && (
                     <p className="altar-guarantee__sub">{t('castle.altar.goldLeftToday', { n: goldSummonLeft })}</p>
                   )}

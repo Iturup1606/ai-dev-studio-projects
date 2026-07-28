@@ -10,7 +10,7 @@ export const EXPERTISE_FLAT_PER_POINT = 2;
 const EXPERTISE_STAT_META = {
   // Синхронно с backend/expertise-config.js (1.5.8: дороже, int на камне, не алмазы).
   str: { secondary: 'iron', secondaryBase: 1200, secondaryGrowth: 600, label: 'Атака', labelKey: 'expertiseStat.str', icon: '/images/vfx/effects/ic_atk_up.webp' },
-  int: { secondary: 'stone', secondaryBase: 1200, secondaryGrowth: 600, label: 'Интеллект', labelKey: 'expertiseStat.int', icon: '/images/vfx/effects/ic_spd_up.webp' },
+  int: { secondary: 'stone', secondaryBase: 1200, secondaryGrowth: 600, label: 'Интеллект', labelKey: 'expertiseStat.int', icon: '/images/materials/magic_essence.webp' },
   sta: { secondary: 'wood', secondaryBase: 1200, secondaryGrowth: 600, label: 'Здоровье', labelKey: 'expertiseStat.sta', icon: '/images/vfx/effects/ic_heal.webp' },
   agi: { secondary: 'stone', secondaryBase: 1200, secondaryGrowth: 600, label: 'Скорость', labelKey: 'expertiseStat.agi', icon: '/images/vfx/effects/ic_spd_up.webp' },
   acc: { secondary: 'iron', secondaryBase: 1200, secondaryGrowth: 600, label: 'Крит', labelKey: 'expertiseStat.acc', icon: '/images/vfx/effects/ic_crit_up.webp' },

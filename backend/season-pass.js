@@ -1,7 +1,9 @@
 /**
  * Дневной сезонный пропуск (Season Pass) — 30 дней × 3 дорожки (FREE / GOLD / DIAMOND).
  * По образцу Pixlands: каждый день открывает награду в каждой купленной дорожке.
- * Валюты: gold 🪙 (мягкая), crystals 💎 (алмазы, премиум). Пассы покупаются за алмазы.
+ * Валюты наград: gold 🪙 (мягкая), crystals 💎 (алмазы, премиум).
+ * Пассы покупаются за РЕАЛЬНЫЕ деньги (USD) в Real Shop — товары
+ * season_pass_gold/season_pass_diamond в shop-catalog.js; цен в алмазах нет.
  *
  * Server-authoritative: текущий день, владение пассом и отметки «получено» живут на бэкенде.
  * Модуль — чистый (конфиг + учёт); фактическая выдача героев/шмота/ресурсов — в server.js.
@@ -10,17 +12,21 @@
 const { currentGameSeason, buildSeasonResetPreview } = require('./game-season');
 const SEASON_PASS_LENGTH = 30;
 
-const GOLD_PASS_PRICE = 900;      // 💎
-const DIAMOND_PASS_PRICE = 2400;  // 💎
+// НЕ цена продажи (пассы продаются за USD в магазине) — экономический бюджет
+// дорожки в 💎 для гейта «пропуск не печатает премиум-валюту»: симулятор
+// (season-economy-simulator.js) и game-season.test.js держат возврат алмазов
+// ниже 25% от этой величины.
+const GOLD_PASS_PRICE = 900;      // 💎-бюджет дорожки gold
+const DIAMOND_PASS_PRICE = 2400;  // 💎-бюджет дорожки diamond
 const CLAIM_ALL_COST = 0;         // Получение уже заработанных наград всегда бесплатно.
 
 /** Собирает таблицу 30 дней. Вехи по ТЗ: день 1 — герои, 10 — шмот, 20 — призывы, 30 — финал. */
 function buildSeasonPassDays() {
   const days = [];
-  // Возврат алмазов держим ниже 25% от цены пасса — это защитный гейт в
+  // Возврат алмазов держим ниже 25% от 💎-бюджета дорожки — это защитный гейт в
   // season-economy-simulator: пропуск не должен печатать премиум-валюту.
   // Diamond: 550 из 2400 вместе с днём 20 (22,9%). Gold не возвращал НИЧЕГО — теперь
-  // 200 из 900 (22,2%), иначе покупка за алмазы не окупается ничем премиальным.
+  // 200 из 900 (22,2%), иначе покупка не окупается ничем премиальным.
   const diamondCrystalByDay = { 5: 75, 8: 75, 12: 75, 18: 75, 25: 75, 28: 75 };
   const goldCrystalByDay = { 6: 40, 13: 40, 19: 40, 24: 40, 27: 40 };
 
@@ -176,8 +182,6 @@ function publicSeasonPass(user, now = Date.now()) {
     tier: sp.tier,
     goldOwned: ownsGold(user),
     diamondOwned: ownsDiamond(user),
-    goldPrice: GOLD_PASS_PRICE,
-    diamondPrice: DIAMOND_PASS_PRICE,
     claimAllCost: CLAIM_ALL_COST,
     unclaimedCount: unclaimed,
     resetPreview: buildSeasonResetPreview(user, info.endAt + 1),
@@ -241,12 +245,6 @@ function pendingSeasonPassClaims(user, now = Date.now()) {
   return out;
 }
 
-function passPrice(tier) {
-  if (tier === 'gold') return GOLD_PASS_PRICE;
-  if (tier === 'diamond') return DIAMOND_PASS_PRICE;
-  return null;
-}
-
 module.exports = {
   SEASON_PASS_DAYS,
   SEASON_PASS_LENGTH,
@@ -264,5 +262,4 @@ module.exports = {
   ownsGold,
   ownsDiamond,
   rewardForDay,
-  passPrice,
 };

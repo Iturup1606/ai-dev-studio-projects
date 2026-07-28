@@ -71,6 +71,7 @@ export default function GameTabContent(props) {
           heroes={user.heroes}
           goldSummonLeft={user.goldSummonLeft}
           goldSummonPity={user.goldSummonPity || 0}
+          goldSummonPityMax={user.goldSummonPityMax || 0}
           goldCardNextAt={user.goldCardNextAt || 0}
           onBuyGoldCard={handleBuyGoldCard}
         />

@@ -167,7 +167,6 @@ const {
   canClaimSeasonPass,
   markSeasonPassClaimed,
   pendingSeasonPassClaims,
-  passPrice,
   seasonPassInfo,
 } = require('./season-pass');
 const {
@@ -1394,6 +1393,21 @@ function applyPassiveIncome(user) {
     iron: user.resources.iron || 0,
   };
   const income = calcIncome(user.buildings, user);
+  // 1.6.0: альянс-бонус к пассивному доходу — тех harvest_rite (incomePct)
+  // + бонус уровня альянса (ALLIANCE_LEVEL_BENEFITS). Раньше incomePct
+  // начислялся в techBonuses, но ни на что не влиял.
+  if (user.guildId && guildsRef?.[user.guildId]) {
+    const ag = alliance.ensureAllianceGuild(guildsRef[user.guildId]);
+    const incomePct = alliance.allianceIncomeBonusPct(ag);
+    if (incomePct > 0) {
+      const mult = 1 + incomePct / 100;
+      for (const key of Object.keys(income)) {
+        if (typeof income[key] === 'number') income[key] = Math.round(income[key] * mult);
+      }
+    }
+    // «Был онлайн» для списка активности альянса.
+    alliance.touchAllianceActivity(user, now);
+  }
   // Пассивный доход начисляется только до капа. Баланс выше капа (награды,
   // сбор с территорий) НЕ срезается — честно заработанное больше не сгорает.
   const creditCapped = (key, delta, cap) => {
@@ -1950,8 +1964,9 @@ registerQuestRoutes(app, {
 // ── Общая мощь игрока — герои + прокачка статов + снаряжение лорда ──
 // Полная мощь игрока (единое число на главной, арене, в рейтинге, профиле):
 // боевой отряд со ВСЕМИ бонусами (здания/исследования, экипировка лорда, витрина,
-// крафт-бусты, синергия) + базовая мощь остальных героев ростера. Фолбэк на
-// базовую формулу, если отряд не собран/копает или профиль неполный.
+// крафт-бусты, синергия) + базовая мощь остальных героев ростера. Снапшот
+// считается и когда отряд копает шахту (мощь ≠ доступность, 1.6.0); фолбэк на
+// базовую формулу — только если отряд не собран или профиль неполный.
 function heroPower(user) {
   const heroes = user?.heroes || [];
   if (!heroes.length) return 0;
@@ -1964,7 +1979,7 @@ function heroPower(user) {
       // (совпадает с powerA боевого отряда), чтобы «мощь» = реальная боевая сила.
       return Math.round(snap.power.final);
     }
-  } catch { /* неполный профиль/отряд копает — базовый расчёт ниже */ }
+  } catch { /* неполный профиль — базовый расчёт ниже */ }
   return Math.round(calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems));
 }
 
@@ -2141,8 +2156,10 @@ function publicState(user, { lite = false } = {}) {
     dailyClaimedToday: !!user.dailyClaimedToday,
     // Остаток дневного лимита золотого алтаря и флаг обрезки оффлайн-дохода капом 12ч.
     goldSummonLeft: goldSummonLeft(user),
-    // Прогресс золотого пити 1/20 (1.4.8) — фронт рисует шкалу до гарант-эпика.
+    // Прогресс золотого пити 1/40 — фронт рисует шкалу до гарант-эпика;
+    // pityMax отдаём явно, чтобы клиент не зеркалил константу.
     goldSummonPity: user.goldSummonPity || 0,
+    goldSummonPityMax: GOLD_SUMMON_PITY_MAX,
     // Когда снова доступна покупка карты призыва за золото (кулдаун 2 дня).
     goldCardNextAt: (user.goldCardLastAt || 0) + GOLD_CARD_COOLDOWN_MS,
     passiveIncomeCapped: !!user.passiveIncomeCapped,
@@ -2259,6 +2276,23 @@ function pickPvpOpponent(userId) {
   return pickPvpOpponentSeason(userId, users, heroPower);
 }
 
+// 1.6.0: /api/battle/pvp-opponents считал heroPower для ВСЕХ игроков на каждый
+// запрос — самый дорогой расчёт роута поверх полного KV-скана. Кэшируем
+// power-снапшот на 45с; инвалидация по updatedAt/_savedAt профиля, чтобы свежие
+// изменения отряда/шмота не висели дольше TTL.
+const PVP_POWER_CACHE_TTL_MS = 45_000;
+const pvpPowerCache = new Map();
+function heroPowerCached(user) {
+  if (!user?.id) return heroPower(user);
+  const stamp = user.updatedAt || user._savedAt || 0;
+  const now = Date.now();
+  const hit = pvpPowerCache.get(user.id);
+  if (hit && hit.stamp === stamp && now - hit.at < PVP_POWER_CACHE_TTL_MS) return hit.power;
+  const power = heroPower(user);
+  pvpPowerCache.set(user.id, { power, at: now, stamp });
+  return power;
+}
+
 async function listPvpOpponents(userId, opts) {
   // Serverless: in-memory `users` содержит лишь пару активных игроков, поэтому
   // список соперников выходил из 2–3 человек. Догружаем ВСЕХ из KV (как лидерборд/
@@ -2270,7 +2304,7 @@ async function listPvpOpponents(userId, opts) {
       if (kv) allUsers = { ...kv, ...users }; // in-memory (свежее) поверх KV-снапшота
     } catch { /* fallback — in-memory */ }
   }
-  return listPvpOpponentsSeason(userId, allUsers, heroPower, opts);
+  return listPvpOpponentsSeason(userId, allUsers, heroPowerCached, opts);
 }
 
 function previewPvpOpponent(userId, opponentId) {
@@ -2962,13 +2996,13 @@ app.post('/api/profile/locale', (req, res) => {
 
 const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
 
-// Золотой алтарь: шансы, пити 1/20 и карта за золото живут в gold-altar.js
+// Золотой алтарь: шансы, пити 1/40 и карта за золото живут в gold-altar.js
 // (там же GOLD_SUMMON_COST и goldOddsDisplay — импортированы выше).
 const GOLD_ALTAR_PICKERS = { pickFromRarityPool, pickFromTierPool };
 
 // Single source of truth for summon odds — the client renders exactly this.
 app.get('/api/summon/odds', (_req, res) => {
-  res.json({ ...summonOddsConfig(), goldOdds: goldOddsDisplay() });
+  res.json({ ...summonOddsConfig(), goldOdds: goldOddsDisplay(), goldPityMax: GOLD_SUMMON_PITY_MAX });
 });
 
 app.post('/api/summon', guardAsync(async (req, res) => {
@@ -3007,6 +3041,8 @@ app.post('/api/summon', guardAsync(async (req, res) => {
       }
 
       const pulls = [];
+      // Счётчик для ключа гильд-сундука, когда у запроса нет requestId (см. ниже).
+      if (!requestId) user.summonChestSeq = (user.summonChestSeq || 0) + 1;
       for (let i = 0; i < n; i += 1) {
         user.summonPity = (user.summonPity || 0) + 1;
         const forceLegendary = user.summonPity >= SUMMON_PITY_MAX;
@@ -3027,7 +3063,11 @@ app.post('/api/summon', guardAsync(async (req, res) => {
           // повторно сундук не создаст. Дедуп двухуровневый: ключи в памяти
           // и guild blob (могут быть затёрты last-write-wins при гонке
           // инстансов) + атомарный SET NX в KV, переживающий cold start.
-          const chestKey = `legendary_summon:${requestId || 'noreq'}:${i}`;
+          // 1.6.0: без requestId все запросы делили ключ 'noreq' — дедуп резал
+          // ЛЕГИТИМНЫЕ сундуки разных призывов. Подставляем user.id + счётчик
+          // призывов игрока (инкремент — один раз на запрос перед циклом):
+          // ключ уникален на запрос и стабилен внутри него.
+          const chestKey = `legendary_summon:${requestId || `${user.id}:${user.summonChestSeq || 0}`}:${i}`;
           ag.chestSpawnKeys = (ag.chestSpawnKeys || []).slice(-50);
           if (!ag.chestSpawnKeys.includes(chestKey)) {
             const claim = await storage.claimGuildChestSpawn(chestKey);
@@ -3086,7 +3126,7 @@ app.post('/api/summon/gold', guardAsync(async (req, res) => {
 
       const pulls = [];
       for (let i = 0; i < n; i += 1) {
-        // Пити 1/20 внутри rollGoldHeroWithPity: 20-й призыв — гарант-эпик,
+        // Пити 1/40 внутри rollGoldHeroWithPity: 40-й призыв — гарант-эпик,
         // эпик/легенда сбрасывают счётчик (user.goldSummonPity).
         pulls.push(addHeroToUser(user, rollGoldHeroWithPity(user, GOLD_ALTAR_PICKERS)));
       }
@@ -3651,11 +3691,19 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
 }
 
 function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
-  const teamCheck = requireServerBattleTeam(user);
-  if (!teamCheck.ok) {
-    return { ok: false, error: teamCheck.error, code: teamCheck.code, status: teamCheck.status };
+  // 1.6.0: мощь ≠ доступность. Снапшот считаем напрямую по отряду, БЕЗ
+  // requireServerBattleTeam: его проверка requireSquadNotMining отвечает за
+  // ДОПУСК отряда в бой, а здесь нужна только сила. Иначе heroPower «флапал»,
+  // пока отряд копал шахту (фолбэк на старую формулу давал другое число).
+  const heroUids = resolveBattleTeamUids(user);
+  if (!heroUids.length) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Сначала собери боевой отряд во вкладке «Герои»',
+      code: 'BATTLE_TEAM_EMPTY',
+    };
   }
-  const heroUids = teamCheck.heroUids;
   const base = user.heroes
     .filter((h) => heroUids.includes(h.uid))
     .map((h) => heroToBattler(h, user.buildings.kazarma.level, user));
@@ -3788,7 +3836,6 @@ function rollChestRewards(user, chestId) {
     rewards.iron = Math.round((rand(180, 280) + tier * 30) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(8, 18);
     rewards.heroDust = rand(18, 38); // 1.4.5: ×1.5 (было 12–25)
-    if (Math.random() < 0.3) rewards.summonCards = 1;
   } else if (chestId === 'gold') {
     rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand) * ECON_SCALE;
     rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand) * ECON_SCALE;
@@ -3796,7 +3843,6 @@ function rollChestRewards(user, chestId) {
     rewards.iron = Math.round((rand(420, 720) + tier * 70) * tierBand) * ECON_SCALE;
     rewards.crystals = rand(20, 45);
     rewards.heroDust = rand(45, 83); // 1.4.5: ×1.5 (было 30–55)
-    rewards.summonCards = rand(1, 2);
   }
   // 1.3.5: сундуки давали слишком много базовых ресурсов — режем золото/дерево/
   // камень вдвое (кристаллы/пыль/карты не трогаем), чтобы не разгонять экономику.
@@ -3815,23 +3861,10 @@ function rollChestRewards(user, chestId) {
   if (second >= first) second += 1;
   const keep = [RES_KEYS[first], RES_KEYS[second]];
   for (const k of RES_KEYS) if (!keep.includes(k)) rewards[k] = 0;
-  // 1.5.8: сундуки больше НЕ выпадают картами призыва, а алмазов дают не более 15
-  // за сундук (по просьбе баланса).
-  rewards.summonCards = 0;
-  rewards.crystals = Math.min(15, rewards.crystals || 0);
+  // 1.5.8/1.6.0: сундуки НЕ выпадают картами призыва (summonCards всегда 0).
+  // Кап 15💎/сундук применяется в /api/chest/open ПОСЛЕ талант-скейлинга —
+  // здесь его быть не должно, иначе скейлинг выталкивал награду выше лимита.
   return rewards;
-}
-
-function applyChestRewards(user, rewards) {
-  normalizeUserResources(user);
-  const grantedCrystals = capRewardCrystals(user, rewards.crystals || 0);
-  rewards.crystals = grantedCrystals;
-  user.resources.gold += rewards.gold;
-  user.resources.wood += rewards.wood;
-  user.resources.stone += rewards.stone;
-  user.resources.crystals += grantedCrystals;
-  user.resources.summonCards = (user.resources.summonCards || 0) + rewards.summonCards;
-  user.heroDust = (user.heroDust || 0) + rewards.heroDust;
 }
 
 app.post('/api/chest/open', guardAsync(async (req, res) => {
@@ -3915,6 +3948,12 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
         summonCards: total.summonCards,
         heroDust: total.heroDust,
       }, user.expertise);
+      // 1.6.0: кап 15💎/сундук — ПОСЛЕ талант-скейлинга (раньше резался в
+      // rollChestRewards до скейлинга, и скейлинг выталкивал награду выше
+      // лимита), затем обязательный дневной кап наградных алмазов — сундуки
+      // его раньше обходили.
+      scaledTotal.crystals = Math.min(15 * toOpen, scaledTotal.crystals || 0);
+      scaledTotal.crystals = capRewardCrystals(user, scaledTotal.crystals);
       ac.applyResourceChange(user, scaledTotal, {
         actionType: 'chest_open',
         requestId,
@@ -4199,6 +4238,7 @@ registerAllianceRoutes(app, {
   applyBattleDmg,
   withIdempotentResult,
   respondPersistError,
+  findUser,
   BUILDINGS: ALLIANCE_BUILDINGS,
   TECH_TREE: ALLIANCE_TECH_TREE,
 });

@@ -325,7 +325,7 @@ npm run simulate:all
 - **ADMIN_API_KEY** — для admin routes; не используйте слабые или дефолтные значения.
 - **CORS**: в production без `CORS_ORIGINS` CORS отключен (`origin: false`).
 - **Rate limiting**: `anti-cheat/rate-limiter.js` для auth и общих endpoint.
-- **Anti-cheat**: `registerAntiCheat`, `createGameSecurityState`, лимиты ресурсов, ежедневные капы (`backend/economy-limits.js` — единый кап алмазов 200/день, реферальный потолок 150/день, лимит золотого алтаря 30/день, оффлайн-кап пассивки 12ч), security profile.
+- **Anti-cheat**: `registerAntiCheat`, `createGameSecurityState`, лимиты ресурсов, ежедневные капы (`backend/economy-limits.js` — единый кап алмазов 500/день, реферальный потолок 150/день, лимит золотого алтаря 30/день, оффлайн-кап пассивки 12ч), security profile.
 - **IDOR guard**: параметр `:userId` проверяется на совпадение с сессией.
 - **Real Shop**:
   - Только pubkey казны в env, private key не нужен для приёма платежей.

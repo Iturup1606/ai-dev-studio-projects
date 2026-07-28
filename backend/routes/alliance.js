@@ -19,6 +19,7 @@ function registerAllianceRoutes(app, deps) {
     applyBattleDmg,
     withIdempotentResult,
     respondPersistError,
+    findUser,
     BUILDINGS,
     TECH_TREE,
   } = deps;
@@ -61,7 +62,7 @@ function registerAllianceRoutes(app, deps) {
         const result = alliance.donateGlory(user, guild, amount, { sharedApplied });
         if (!result.ok) return { status: 400, body: { error: result.error } };
         alliance.markGuildProcessed(guild, requestId);
-        const response = { status: 200, body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) } };
+        const response = { status: 200, body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }), user: publicState(user) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -84,7 +85,7 @@ function registerAllianceRoutes(app, deps) {
         const prev = alliance.readGuildProcessed(guild, requestId);
         const applied = alliance.donateTreasury(user, guild, { gold, wood, stone, iron }, prev ? { applied: prev.donated || {} } : {});
         alliance.markGuildProcessed(guild, requestId, { donated: applied });
-        const response = { status: 200, body: { treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower), user: publicState(user) } };
+        const response = { status: 200, body: { treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }), user: publicState(user) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -107,12 +108,21 @@ function registerAllianceRoutes(app, deps) {
     if (cur >= meta.maxLevel) return res.status(400).json({ error: 'max level' });
     const cost = alliance.buildingUpgradeCost(buildingId, cur + 1);
     if ((guild.gloryXp || 0) < cost.glory) return res.status(400).json({ error: 'Недостаточно славы альянса' });
-    if ((guild.treasury?.gold || 0) < cost.gold) return res.status(400).json({ error: 'Недостаточно золота в казне' });
+    // 1.6.0: апгрейд тратит не только золото — казна принимает 4 ресурса.
+    const RES_LABELS = { gold: 'золота', wood: 'дерева', stone: 'камня', iron: 'железа' };
+    for (const key of ['gold', 'wood', 'stone', 'iron']) {
+      if (!cost[key]) continue;
+      if ((guild.treasury?.[key] || 0) < cost[key]) {
+        return res.status(400).json({ error: `Недостаточно ${RES_LABELS[key]} в казне`, missingResource: key });
+      }
+    }
     guild.gloryXp -= cost.glory;
-    guild.treasury.gold -= cost.gold;
+    for (const key of ['gold', 'wood', 'stone', 'iron']) {
+      if (cost[key]) guild.treasury[key] -= cost[key];
+    }
     guild.buildings[buildingId] = cur + 1;
     saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   app.post('/api/alliance/tech/upgrade', async (req, res) => {
@@ -137,11 +147,21 @@ function registerAllianceRoutes(app, deps) {
           if (cur >= tech.maxLevel) return { status: 400, body: { error: 'max level' } };
           const cost = alliance.techUpgradeCost(techId, cur + 1);
           if ((guild.gloryXp || 0) < cost) return { status: 400, body: { error: 'Недостаточно славы альянса' } };
+          // 1.6.0: тех тратит и ресурсы казны (resCost в TECH_TREE).
+          const resCost = alliance.techResourceCost ? alliance.techResourceCost(techId, cur + 1) : {};
+          for (const [key, amount] of Object.entries(resCost)) {
+            if ((guild.treasury?.[key] || 0) < amount) {
+              return { status: 400, body: { error: 'Недостаточно ресурсов в казне', missingResource: key } };
+            }
+          }
           guild.gloryXp -= cost;
+          for (const [key, amount] of Object.entries(resCost)) {
+            guild.treasury[key] -= amount;
+          }
           guild.tech[techId] = cur + 1;
           alliance.markGuildProcessed(guild, requestId);
         }
-        const response = { status: 200, body: { alliance: alliance.publicAlliance(guild, users, heroPower) } };
+        const response = { status: 200, body: { alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -154,7 +174,7 @@ function registerAllianceRoutes(app, deps) {
 
   // ── Settings & roles ──
   app.post('/api/alliance/settings', (req, res) => {
-    const { userId, joinMode, minLordLevel, tag, emblem } = req.body;
+    const { userId, joinMode, minLordLevel, tag, emblem, language } = req.body;
     const user = users[userId];
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
@@ -167,6 +187,13 @@ function registerAllianceRoutes(app, deps) {
       guild.joinMode = joinMode;
     }
     if (minLordLevel != null) guild.minLordLevel = Math.max(1, Math.min(50, Math.floor(minLordLevel)));
+    if (language != null) {
+      // Язык альянса — только из локалей игры (frontend/src/i18n: en/ru/zh).
+      if (!alliance.GUILD_LANGUAGES.includes(language)) {
+        return res.status(400).json({ error: 'unknown language' });
+      }
+      guild.language = language;
+    }
     if (tag) {
       const t = alliance.validateTag(tag);
       if (!t) return res.status(400).json({ error: 'Тег 2-4 символа A-Z' });
@@ -183,7 +210,7 @@ function registerAllianceRoutes(app, deps) {
       guild.emblem = next;
     }
     saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   app.post('/api/alliance/role/set', (req, res) => {
@@ -202,30 +229,38 @@ function registerAllianceRoutes(app, deps) {
     }
     guild.memberRoles[targetUserId] = role;
     saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
-  app.post('/api/alliance/application/resolve', (req, res) => {
-    const { userId, applicantId, accept } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Недостаточно прав' });
-    const idx = (guild.applications || []).findIndex((a) => a.userId === applicantId);
-    if (idx < 0) return res.status(404).json({ error: 'Заявка не найдена' });
-    guild.applications.splice(idx, 1);
-    if (accept) {
-      const applicant = users[applicantId];
-      if (!applicant) return res.status(404).json({ error: 'Игрок не найден' });
-      if (applicant.guildId) return res.status(400).json({ error: 'Уже в альянсе' });
-      if (guild.members.length >= alliance.maxMembersForAlliance(guild)) return res.status(400).json({ error: 'Альянс полон' });
-      guild.members.push(applicantId);
-      applicant.guildId = guild.id;
-      guild.memberRoles[applicantId] = alliance.ALLIANCE_ROLES.RECRUIT;
-      guild.memberStats[applicantId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+  app.post('/api/alliance/application/resolve', async (req, res) => {
+    try {
+      const { userId, applicantId, accept } = req.body;
+      const user = users[userId];
+      const guild = guildOf(user);
+      if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+      if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Недостаточно прав' });
+      const idx = (guild.applications || []).findIndex((a) => a.userId === applicantId);
+      if (idx < 0) return res.status(404).json({ error: 'Заявка не найдена' });
+      guild.applications.splice(idx, 1);
+      if (accept) {
+        const applicant = users[applicantId];
+        if (!applicant) return res.status(404).json({ error: 'Игрок не найден' });
+        if (applicant.guildId) return res.status(400).json({ error: 'Уже в альянсе' });
+        // 1.6.0: tombstone — исключённого не принимаем обратно заявкой.
+        if (guild.kicked?.[applicantId]) return res.status(403).json({ error: 'Игрок исключён из этого альянса', code: 'GUILD_KICKED' });
+        if (guild.members.length >= alliance.maxMembersForAlliance(guild)) return res.status(400).json({ error: 'Альянс полон' });
+        guild.members.push(applicantId);
+        applicant.guildId = guild.id;
+        guild.memberRoles[applicantId] = alliance.ALLIANCE_ROLES.RECRUIT;
+        guild.memberStats[applicantId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+      }
+      // 1.6.0: accept мутирует ДВА профиля (офицер + заявитель) — сохраняем оба
+      // с await, иначе guildId заявителя терялся после cold start.
+      await saveDataToDisk(userId, ...(accept ? [applicantId] : []));
+      res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+    } catch (e) {
+      respondPersistError(res, e);
     }
-    saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower) });
   });
 
   // ── Help & chests ──
@@ -237,7 +272,7 @@ function registerAllianceRoutes(app, deps) {
     const result = alliance.clickHelp(user, guild, users);
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
-    res.json({ ...result, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ ...result, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   app.post('/api/alliance/chest/claim', (req, res) => {
@@ -275,7 +310,38 @@ function registerAllianceRoutes(app, deps) {
     recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
 
     saveDataToDisk();
-    res.json({ rewards, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ rewards, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+  });
+
+  // ── Звёзды активности: клейм недельного сундука (1.6.0) ──
+  // Магистр клеймит сундук для ВСЕХ членов (падает в общие сундуки альянса),
+  // один раз за неделю. Идемпотентно: флаг chestClaimedWeek в blob + маркер
+  // processedRequests для CAS-retry.
+  app.post('/api/alliance/activity/claim', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const guild = guildOf(user);
+        if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
+        const requestId = req.securityContext?.requestId;
+        const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
+        const result = alliance.claimActivityChest(guild, user.id, { sharedApplied });
+        if (!result.ok) {
+          const errStatus = result.code === 'ACTIVITY_NOT_MAGISTER' ? 403 : 400;
+          return { status: errStatus, body: { error: result.error, code: result.code } };
+        }
+        alliance.markGuildProcessed(guild, requestId);
+        const response = {
+          status: 200,
+          body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: user.id }) },
+        };
+        markResult(response);
+        await saveDataToDisk();
+        return response;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   // ── Forts ──
@@ -306,8 +372,13 @@ function registerAllianceRoutes(app, deps) {
 
     let garrison = null;
     let defenderName = 'NPC-гарнизон';
-    if (start.defenderUserId && users[start.defenderUserId]) {
-      const defender = users[start.defenderUserId];
+    // 1.6.0: защитник мог не попасть в память этого инстанса (serverless) —
+    // грузим из KV, иначе живой игрок подменялся слабым NPC-гарнизоном.
+    const defender = start.defenderUserId
+      ? (users[start.defenderUserId] || (findUser ? await findUser(start.defenderUserId) : null))
+      : null;
+    if (defender) {
+      users[start.defenderUserId] = defender;
       const defenderBuilt = buildPlayerBattleTeam(defender, { isPvp: true });
       if (defenderBuilt.ok && defenderBuilt.team.length) {
         garrison = defenderBuilt.team;
@@ -414,7 +485,7 @@ function registerAllianceRoutes(app, deps) {
         winnerAllianceId: fortResult.winnerAllianceId,
         hpLeft: fortResult.hpLeft,
         forts: alliance.publicFortMap(guild.id, userId),
-        alliance: alliance.publicAlliance(guild, users, heroPower),
+        alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }),
         user: publicState(user),
       },
     };
@@ -446,7 +517,7 @@ function registerAllianceRoutes(app, deps) {
     const result = alliance.setFortDefense(guild, fortId, entries);
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
-    res.json({ forts: alliance.publicFortMap(guild.id, userId), alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ forts: alliance.publicFortMap(guild.id, userId), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   // ── Wars ──
@@ -459,7 +530,7 @@ function registerAllianceRoutes(app, deps) {
     const result = alliance.declareWar(guild, targetAllianceId, guilds);
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
-    res.json({ war: result.war, alliance: alliance.publicAlliance(guild, users, heroPower) });
+    res.json({ war: result.war, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   // Тело рейда вынесено в op для replay-обёртки (отступы тела сохранены).
@@ -511,7 +582,10 @@ function registerAllianceRoutes(app, deps) {
     });
     const won = result.winner === 'A';
     const battleLogHash = hashBattleLog(result);
-    const points = won ? 25 + Math.floor(result.powerA / 5000) : 5;
+    // 1.6.0: тех war_horn (warPointsPct) реально усиливает очки войны —
+    // раньше эффект начислялся в techBonuses, но нигде не применялся.
+    const warPointsPct = alliance.allianceTechBonuses(guild).warPointsPct || 0;
+    const points = Math.round((won ? 25 + Math.floor(result.powerA / 5000) : 5) * (1 + warPointsPct / 100));
     // War-очки обоих blob — shared-мутация: при CAS-retry профиль
     // перечитывается свежим, а blob остаётся мутированным (двойные очки).
     // Применяем один раз на requestId.
@@ -534,7 +608,7 @@ function registerAllianceRoutes(app, deps) {
         result: { winner: result.winner, powerA: result.powerA, powerB: result.powerB },
         battleLogHash,
         user: publicState(user),
-        alliance: alliance.publicAlliance(guild, users, heroPower),
+        alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }),
       },
     };
     markResult(response);

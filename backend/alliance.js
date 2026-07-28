@@ -13,6 +13,7 @@ const {
   VETERAN_DAYS,
   MAX_ALLIANCE_LEVEL,
   JOIN_MODES,
+  GUILD_LANGUAGES,
   BUILDINGS,
   TECH_TREE,
   FORTRESS_TEMPLATES,
@@ -31,11 +32,22 @@ const {
   HELP_CLICK_SEC,
   HELP_DAILY_MAX,
   ALLIANCE_CHEST_TTL_MS,
+  HELP_REQUEST_TTL_MS,
+  GUILD_BOSS_DAILY_MAX,
+  ACTIVITY_STARS_DAILY_MAX,
+  ACTIVITY_WEEK_TARGET,
+  ACTIVITY_CHEST_REWARDS,
+  WAR_WIN_GLORY,
+  WAR_WIN_CHEST,
+  WAR_LOSE_CHEST,
+  ALLIANCE_LEVEL_BENEFITS,
+  levelBenefitsFor,
   GLORY_SOURCES,
   allianceXpForLevel,
   maxMembersForAlliance,
   buildingUpgradeCost,
   techUpgradeCost,
+  techResourceCost,
 } = require('./alliance-config');
 const { currentGameSeason } = require('./game-season');
 
@@ -154,6 +166,95 @@ function ensureUserAllianceFields(user) {
   if (user.allianceGlory == null) user.allianceGlory = 0;
   if (user.allianceGloryDonated == null) user.allianceGloryDonated = 0;
   if (!user.allianceHelpStats) user.allianceHelpStats = { dailyDate: '', clicks: 0 };
+  // 1.6.0: звёзды активности — dayKey/stars (0..3) по дню, weekStars по неделе.
+  if (!user.allianceActivity) {
+    user.allianceActivity = { dayKey: '', stars: 0, kinds: {}, weekKey: '', weekStars: 0, lastSeenAt: 0 };
+  }
+}
+
+// ── Звёзды активности (1.6.0) ──
+function activityDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+// ISO-неделя как ключ (YYYY-Www) — общий сундук клеймится раз за неделю.
+function activityWeekKey(now = Date.now()) {
+  const d = new Date(now);
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d - yearStart) / MS_PER_DAY + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+function ensureGuildActivity(guild, now = Date.now()) {
+  const weekKey = activityWeekKey(now);
+  if (!guild.activity || typeof guild.activity !== 'object') {
+    guild.activity = { weekKey, stars: 0, target: ACTIVITY_WEEK_TARGET, chestClaimedWeek: '' };
+  }
+  if (guild.activity.weekKey !== weekKey) {
+    // Новая неделя — счётчик обнуляется, факт клейма прошлой недели сохраняется.
+    guild.activity.weekKey = weekKey;
+    guild.activity.stars = 0;
+  }
+  if (!guild.activity.target) guild.activity.target = ACTIVITY_WEEK_TARGET;
+  return guild.activity;
+}
+
+// «Был онлайн» — lastSeenAt для списка активности. Вызывается из applyPassiveIncome.
+function touchAllianceActivity(user, now = Date.now()) {
+  if (!user) return;
+  ensureUserAllianceFields(user);
+  user.allianceActivity.lastSeenAt = now;
+}
+
+// Начислить звезду активности за вид действия: 'battle' | 'boss' | 'social'.
+// Одна звезда на вид в день, всего ≤ ACTIVITY_STARS_DAILY_MAX (3) в день.
+// guild может быть null (игрок без альянса — просто отметка в профиле).
+// sharedApplied (CAS-retry): общий счётчик guild.activity уже получил звезду
+// первой попыткой — повторяем только user-side часть.
+function awardActivityStar(user, guild, kind, { sharedApplied = false, now = Date.now() } = {}) {
+  if (!user) return false;
+  ensureUserAllianceFields(user);
+  const act = user.allianceActivity;
+  const dayKey = activityDayKey(now);
+  const weekKey = activityWeekKey(now);
+  if (act.dayKey !== dayKey) {
+    act.dayKey = dayKey;
+    act.stars = 0;
+    act.kinds = {};
+  }
+  if (act.weekKey !== weekKey) {
+    act.weekKey = weekKey;
+    act.weekStars = 0;
+  }
+  act.lastSeenAt = now;
+  if (act.kinds[kind]) return false; // вид уже засчитан сегодня
+  if (act.stars >= ACTIVITY_STARS_DAILY_MAX) return false;
+  act.kinds[kind] = true;
+  act.stars = Math.min(ACTIVITY_STARS_DAILY_MAX, act.stars + 1);
+  act.weekStars += 1;
+  if (guild && !sharedApplied) {
+    const ga = ensureGuildActivity(guild, now);
+    ga.stars += 1;
+  }
+  return true;
+}
+
+// Клейм недельного сундука активности — только Магистр, один раз за неделю.
+// Сундук падает в общие сундуки альянса (забирает каждый член сам).
+function claimActivityChest(guild, userId, { sharedApplied = false } = {}) {
+  ensureAllianceGuild(guild);
+  const ga = ensureGuildActivity(guild);
+  if (!isMagister(guild, userId)) return { ok: false, error: 'Только Магистр', code: 'ACTIVITY_NOT_MAGISTER' };
+  if ((ga.stars || 0) < ga.target) return { ok: false, error: 'Не хватает звёзд активности', code: 'ACTIVITY_NOT_READY' };
+  if (ga.chestClaimedWeek === ga.weekKey) return { ok: false, error: 'Сундук этой недели уже получен', code: 'ACTIVITY_CLAIMED' };
+  if (!sharedApplied) {
+    ga.chestClaimedWeek = ga.weekKey;
+    const chest = spawnAllianceChest(guild, 'activity_week', { ...ACTIVITY_CHEST_REWARDS });
+    return { ok: true, chestId: chest.id, weekKey: ga.weekKey };
+  }
+  return { ok: true, weekKey: ga.weekKey };
 }
 
 function ensureAllianceWorldSeason() {
@@ -172,6 +273,7 @@ function resetAllianceProgress(guild, seasonId) {
   guild.chests = [];
   guild.activeWar = null;
   guild.warHistory = [];
+  guild.activity = { weekKey: activityWeekKey(), stars: 0, target: ACTIVITY_WEEK_TARGET, chestClaimedWeek: '' };
   guild.boss = { level: 1 };
   guild._fortIncomeLastTick = Date.now();
   for (const stats of Object.values(guild.memberStats || {})) {
@@ -187,6 +289,9 @@ function ensureAllianceGuild(guild) {
   const seasonId = currentGameSeason().seasonId;
   if (guild._allianceV2) {
     if (guild.allianceSeasonId !== seasonId) resetAllianceProgress(guild, seasonId);
+    // 1.6.0: ленивые поля для уже существующих v2-гильдий.
+    guild.kicked = guild.kicked || {};
+    ensureGuildActivity(guild);
     return guild;
   }
 
@@ -207,6 +312,9 @@ function ensureAllianceGuild(guild) {
   guild.chat = guild.chat || [];
   guild.activeWar = guild.activeWar || null;
   guild.warHistory = guild.warHistory || [];
+  // 1.6.0: tombstone исключённых — self-heal ростера не воскрешает кикнутых.
+  guild.kicked = guild.kicked || {};
+  ensureGuildActivity(guild);
 
   guild.memberRoles[guild.ownerId] = ALLIANCE_ROLES.MAGISTER;
   for (const uid of guild.members || []) {
@@ -261,7 +369,9 @@ function allianceCombatBonus(guild) {
   const barracks = guild.buildings?.barracks || 1;
   const warTech = (guild.tech?.war_drill || 0) * 2;
   const fortBonus = countFortCombatBonus(guild.id);
-  return (barracks - 1) * 1.5 + warTech + fortBonus;
+  // 1.6.0: бонус уровня альянса (ALLIANCE_LEVEL_BENEFITS).
+  const levelBonus = levelBenefitsFor(guild.level).combatPct;
+  return (barracks - 1) * 1.5 + warTech + fortBonus + levelBonus;
 }
 
 function countFortCombatBonus(allianceId) {
@@ -282,6 +392,14 @@ function allianceTechBonuses(guild) {
     out[t.effect] = (out[t.effect] || 0) + t.perLevel * lvl;
   }
   return out;
+}
+
+// Суммарный % бонуса к пассивному доходу членов: тех harvest_rite + уровень
+// альянса (1.6.0 — раньше incomePct ни на что не влиял).
+function allianceIncomeBonusPct(guild) {
+  if (!guild) return 0;
+  const tech = allianceTechBonuses(guild);
+  return (tech.incomePct || 0) + levelBenefitsFor(guild.level).incomePct;
 }
 
 function addAllianceXp(guild, amount) {
@@ -340,8 +458,10 @@ function awardAllianceGlory(user, source, guilds, userGuildId, { sharedApplied =
   const base = GLORY_SOURCES[source] || 0;
   if (!base) return 0;
   let amount = base;
+  let guild = null;
   if (userGuildId && guilds?.[userGuildId]) {
     const g = ensureAllianceGuild(guilds[userGuildId]);
+    guild = g;
     const tech = allianceTechBonuses(g);
     amount = Math.round(amount * (1 + (tech.gloryGainPct || 0) / 100));
     if (!sharedApplied) {
@@ -350,6 +470,9 @@ function awardAllianceGlory(user, source, guilds, userGuildId, { sharedApplied =
       g.memberStats[user.id] = stats;
     }
   }
+  // 1.6.0: звезда активности — бой (PvE/PvP/башня) или удар по боссу/осада.
+  const starKind = source === 'boss_hit' ? 'boss' : (source === 'daily_quest' ? null : 'battle');
+  if (starKind) awardActivityStar(user, guild, starKind, { sharedApplied });
   user.allianceGlory = (user.allianceGlory || 0) + amount;
   return amount;
 }
@@ -362,6 +485,8 @@ function donateGlory(user, guild, amount, { sharedApplied = false } = {}) {
   if (donate <= 0) return { ok: false, error: 'Недостаточно Очков Славы' };
   user.allianceGlory -= donate;
   user.allianceGloryDonated = (user.allianceGloryDonated || 0) + donate;
+  // 1.6.0: звезда активности за донат.
+  awardActivityStar(user, guild, 'social', { sharedApplied });
   // CAS-retry: слава уже зачислена в blob первой попыткой — повторяем
   // только списание с перечитанного профиля (иначе двойной XP альянса).
   if (sharedApplied) return { ok: true, donated: donate, leveled: false };
@@ -390,6 +515,8 @@ function donateTreasury(user, guild, resources, { applied = null } = {}) {
     if (!applied) guild.treasury[key] = Math.min(cap, (guild.treasury[key] || 0) + put);
     donated[key] = put;
   }
+  // 1.6.0: звезда активности за донат в казну (если что-то реально зачислено).
+  if (Object.keys(donated).length) awardActivityStar(user, guild, 'social', { sharedApplied: Boolean(applied) });
   return donated;
 }
 
@@ -430,9 +557,19 @@ function createHelpRequest(user, kind, targetId) {
   };
 }
 
+// 1.6.0: чистка help-заявок — TTL 24ч и набравшие все клики. Без TTL список
+// разрастался мёртвыми записями, а клики уходили в протухшие заявки.
+function pruneHelpRequests(guild, now = Date.now()) {
+  guild.helpRequests = (guild.helpRequests || []).filter(
+    (r) => (r.clicks || 0) < (r.maxClicks || 0) && now - (r.createdAt || 0) < HELP_REQUEST_TTL_MS,
+  );
+  return guild.helpRequests;
+}
+
 function pushHelpRequest(user, guild, kind, targetId) {
   if (!user?.id || !guild) return null;
   ensureAllianceGuild(guild);
+  pruneHelpRequests(guild);
   guild.helpRequests = (guild.helpRequests || []).filter(
     (r) => !(r.userId === user.id && r.kind === kind),
   );
@@ -473,10 +610,16 @@ function clickHelp(user, guild, users = {}) {
       req.clicks += 1;
       helped += 1;
       user.allianceHelpStats.clicks += 1;
+    } else if (owner) {
+      // Здание/исследование владельца уже завершено — заявку снимаем, чтобы
+      // клики не уходили в мёртвую запись (часть TTL-фикса 1.6.0).
+      req.clicks = req.maxClicks;
     }
     if (user.allianceHelpStats.clicks >= HELP_DAILY_MAX) break;
   }
-  guild.helpRequests = (guild.helpRequests || []).filter((r) => r.clicks < r.maxClicks);
+  pruneHelpRequests(guild);
+  // 1.6.0: звезда активности за помощь соратникам.
+  if (helped > 0) awardActivityStar(user, guild, 'social');
   return { ok: true, helped, secReduced: helped * HELP_CLICK_SEC };
 }
 
@@ -789,6 +932,21 @@ function addWarPoints(war, allianceId, points) {
   war.points[allianceId] = (war.points[allianceId] || 0) + points;
 }
 
+// 1.6.0: награды за войну. Победителю — слава альянса + сундук всем членам,
+// проигравшему — мелкий утешительный сундук. Идемпотентно: флаг
+// warRewardsResolved хранится в blob гильдии, повторный резолв (напр. со
+// stale-копии activeWar на другом serverless-инстансе) наград не дублирует.
+function grantWarRewards(g, war, winnerId) {
+  if (!g || g.warRewardsResolved === war.id) return;
+  g.warRewardsResolved = war.id;
+  if (g.id === winnerId) {
+    addAllianceXp(g, WAR_WIN_GLORY);
+    spawnAllianceChest(g, 'war_victory', { ...WAR_WIN_CHEST });
+  } else {
+    spawnAllianceChest(g, 'war_defeat', { ...WAR_LOSE_CHEST });
+  }
+}
+
 function resolveWarIfEnded(guild, guilds) {
   const war = guild.activeWar;
   if (!war || Date.now() < war.endsAt) return null;
@@ -798,13 +956,16 @@ function resolveWarIfEnded(guild, guilds) {
     ? war.attackerId
     : war.defenderId;
   const result = { ...war, winnerId, resolvedAt: Date.now() };
-  if (attacker) {
-    attacker.activeWar = null;
-    attacker.warHistory = [...(attacker.warHistory || []), result].slice(-10);
-  }
-  if (defender) {
-    defender.activeWar = null;
-    defender.warHistory = [...(defender.warHistory || []), result].slice(-10);
+  // Резолвим ОБЕ стороны: раньше сюда передавали карту только с одной
+  // гильдией — противник навсегда оставался с activeWar и не мог воевать.
+  for (const g of [attacker, defender]) {
+    if (!g) continue;
+    grantWarRewards(g, war, winnerId);
+    g.activeWar = null;
+    // Повторный резолв со stale-копии не дублирует запись в истории.
+    if (!(g.warHistory || []).some((w) => w.id === war.id)) {
+      g.warHistory = [...(g.warHistory || []), result].slice(-10);
+    }
   }
   return result;
 }
@@ -827,10 +988,11 @@ function publicAllianceMember(u, guild, heroPowerFn) {
   };
 }
 
-function publicAlliance(guild, users, heroPowerFn) {
+function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = null } = {}) {
   ensureAllianceGuild(guild);
   refreshVeterans(guild);
-  resolveWarIfEnded(guild, { [guild.id]: guild });
+  // 1.6.0: резолв войны обеих сторон — карта всех гильдий, если роут её дал.
+  resolveWarIfEnded(guild, guilds || { [guild.id]: guild });
 
   const members = (guild.members || [])
     .map((uid) => users[uid])
@@ -840,6 +1002,15 @@ function publicAlliance(guild, users, heroPowerFn) {
 
   const techBonuses = allianceTechBonuses(guild);
   const xpNext = allianceXpForLevel(guild.level + 1);
+  const activity = ensureGuildActivity(guild);
+  const dayKey = activityDayKey();
+  const activityMembers = (guild.members || [])
+    .map((uid) => {
+      const act = users[uid]?.allianceActivity;
+      return { userId: uid, stars: act?.weekStars || 0, lastSeenAt: act?.lastSeenAt || 0 };
+    })
+    .sort((a, b) => b.stars - a.stars);
+  const myAct = forUserId ? users[forUserId]?.allianceActivity : null;
 
   return {
     id: guild.id,
@@ -850,6 +1021,8 @@ function publicAlliance(guild, users, heroPowerFn) {
     ownerId: guild.ownerId,
     joinMode: guild.joinMode,
     minLordLevel: guild.minLordLevel,
+    // Язык альянса (settings), дефолт 'en' для старых гильдий без поля.
+    language: guild.language || 'en',
     level: guild.level,
     gloryXp: guild.gloryXp,
     gloryXpNext: xpNext,
@@ -862,18 +1035,35 @@ function publicAlliance(guild, users, heroPowerFn) {
     tech: guild.tech,
     techBonuses,
     combatBonusPct: allianceCombatBonus(guild),
+    // 1.6.0: таблица бонусов уровней для экрана альянса (RAID-style perks).
+    benefits: ALLIANCE_LEVEL_BENEFITS.map((b) => ({ ...b, current: b.level === guild.level })),
+    // 1.6.0: звёзды активности — недельная цель и вклад членов.
+    activity: {
+      myStars: myAct?.weekStars || 0,
+      myToday: myAct && myAct.dayKey === dayKey ? (myAct.stars || 0) : 0,
+      totalStars: activity.stars || 0,
+      target: activity.target,
+      weekKey: activity.weekKey,
+      chestClaimed: activity.chestClaimedWeek === activity.weekKey,
+      members: activityMembers,
+    },
     treasury: guild.treasury,
     applications: (guild.applications || []).map((a) => ({
       ...a,
       userName: users[a.userId]?.firstName || 'Лорд',
       lordLevel: users[a.userId]?.lordLevel || 1,
     })),
-    helpRequests: (guild.helpRequests || []).length,
+    helpRequests: pruneHelpRequests(guild).length,
     chests: (guild.chests || []).filter((c) => c.expiresAt > Date.now()),
     activeWar: guild.activeWar,
+    // История войн (последние 10, режется в resolveWarIfEnded) — фронт
+    // AllianceWarRoom ждёт warHistory в публичном ответе.
+    warHistory: guild.warHistory || [],
     boss: guild.boss ? {
       level: guild.boss.level,
       name: guild.boss.name,
+      // nameKey — ключ i18n (фолбэк для боссов, заспавненных до появления поля).
+      nameKey: guild.boss.nameKey || 'alliance.bossNames.varkhan',
       icon: guild.boss.icon,
       // hp клампится в [0, maxHp] — на случай уже испорченных данных прошлого бага
       // (hp раздувался выше maxHp из-за отрицательного урона от самолечения).
@@ -884,14 +1074,15 @@ function publicAlliance(guild, users, heroPowerFn) {
       startsAt: guild.boss.startsAt || null,
       endsAt: guild.boss.endsAt || null,
       nextStartsAt: guild.boss.nextStartsAt || null,
-      dailyLimit: 5,
+      dailyLimit: GUILD_BOSS_DAILY_MAX,
       skills: [
-        { id: 'cleave', name: 'Кровокованный раскол', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар по переднему ряду.' },
-        { id: 'chains', name: 'Цепи погибели', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Поражает весь отряд и снижает скорость.' },
-        { id: 'rage', name: 'Багровая ярость', icon: '/images/alliance/boss/skill-rage.webp', desc: 'На 50% здоровья усиливает урон.' },
-        { id: 'heart', name: 'Сердце колосса', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждый пятый ход получает щит.' },
+        { id: 'cleave', name: 'Кровокованный раскол', nameKey: 'alliance.bossSkills.cleave', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар по переднему ряду.' },
+        { id: 'chains', name: 'Цепи погибели', nameKey: 'alliance.bossSkills.chains', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Поражает весь отряд и снижает скорость.' },
+        { id: 'rage', name: 'Багровая ярость', nameKey: 'alliance.bossSkills.rage', icon: '/images/alliance/boss/skill-rage.webp', desc: 'На 50% здоровья усиливает урон.' },
+        { id: 'heart', name: 'Сердце колосса', nameKey: 'alliance.bossSkills.heart', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждый пятый ход получает щит.' },
       ],
-      rewards: { gold: (500 + guild.boss.level * 150), crystals: 10 + guild.boss.level * 2, bloodRubies: 15 + guild.boss.level * 3, chest: 'Усиленный сундук босса' },
+      // 1.6.0: gold × ECON_SCALE — UI показывал реальную награду в 10 раз меньше.
+      rewards: { gold: (500 + guild.boss.level * 150) * ECON_SCALE, crystals: 10 + guild.boss.level * 2, bloodRubies: 15 + guild.boss.level * 3, chest: 'Усиленный сундук босса' },
       damageLog: Object.entries(guild.boss.damageLog || {}).map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage: Math.max(0, Number(damage) || 0) })).sort((a, b) => b.damage - a.damage).slice(0, 10),
     } : null,
     ownedForts: allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id).map((f) => f.id),
@@ -965,13 +1156,20 @@ module.exports = {
   initAllianceWorld,
   allianceCombatBonus,
   allianceTechBonuses,
+  allianceIncomeBonusPct,
   awardAllianceGlory,
+  awardActivityStar,
+  touchAllianceActivity,
+  ensureGuildActivity,
+  activityWeekKey,
+  claimActivityChest,
   donateGlory,
   donateTreasury,
   spawnAllianceChest,
   claimAllianceChest,
   createHelpRequest,
   pushHelpRequest,
+  pruneHelpRequests,
   clickHelp,
   tickFortIncome,
   addChatMessage,
@@ -991,10 +1189,16 @@ module.exports = {
   maxMembersForAlliance,
   buildingUpgradeCost,
   techUpgradeCost,
+  techResourceCost,
+  levelBenefitsFor,
+  ALLIANCE_LEVEL_BENEFITS,
+  ACTIVITY_WEEK_TARGET,
+  GUILD_BOSS_DAILY_MAX,
   CREATE_COST_CRYSTALS,
   CREATE_FREE_LORD_LEVEL,
   ALLIANCE_ROLES,
   JOIN_MODES,
+  GUILD_LANGUAGES,
   BUILDINGS,
   TECH_TREE,
   MAX_OFFICERS,

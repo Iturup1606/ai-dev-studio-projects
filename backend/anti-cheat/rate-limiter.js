@@ -27,6 +27,9 @@ const DEFAULT_LIMITS = {
   '/api/battle/buy-energy': { windowMs: 60_000, max: 10 },
   // Превью арены создаёт KV-сессию и сохраняет профиль на каждый вызов.
   '/api/battle/pvp-preview/:userId': { windowMs: 60_000, max: 30 },
+  // Список соперников арены: полный KV-скан игроков + heroPower для каждого —
+  // самый дорогой read-only роут, без лимита его дёшево абьюзить в цикле.
+  '/api/battle/pvp-opponents/:userId': { windowMs: 60_000, max: 10 },
   '/api/battle/waves-preview': { windowMs: 60_000, max: 20 },
   '/api/battle/waves': { windowMs: 60_000, max: 20 },
   '/api/battle/pvp': { windowMs: 60_000, max: 20 },

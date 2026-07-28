@@ -230,13 +230,34 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
     };
   }
 
-  // Стартовый вид: по горизонтали центр, по вертикали — от верхнего края,
-  // чтобы верхний ряд зданий был виден и кликабелен без панорамы
+  // Стартовый вид (1.6): центрируем камеру на центр города по обеим осям —
+  // раньше карта прижималась к верхнему краю и нижний ряд зданий с подписями
+  // уходил за экран. Если при центровке центр здания попадает под фиксированный
+  // UI хаба (кошелёк, плавающие кнопки, панели), сдвигаем камеру по вертикали
+  // на минимально нужную величину, чтобы здание осталось тапабельным.
   useEffect(() => {
-    if (canvasSize.w && offset.x === 0 && offset.y === 0) {
-      const vp = viewportRef.current;
-      if (vp) setOffset(clampOffset(-(canvasSize.w - vp.clientWidth) / 2, 0));
+    if (!(canvasSize.w && offset.x === 0 && offset.y === 0)) return;
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const ox = -(canvasSize.w - vp.clientWidth) / 2;
+    const oy = -(canvasSize.h - vp.clientHeight) / 2;
+    const blockers = [...document.querySelectorAll(
+      '.castle-hub__side-left, .castle-hub__float-wrap, .castle-hub__top, .castle-hub__squad-panel, .castle-hub__season-pass, .bottom-nav',
+    )].map((el) => el.getBoundingClientRect());
+    let dy = 0;
+    for (const b of vp.querySelectorAll('.iso-town__bld')) {
+      const r = b.getBoundingClientRect(); // сейчас трансформ (0,0) — целевой = сдвиг на (ox, oy)
+      const cx = r.left + r.width / 2 + ox;
+      const cy = r.top + r.height / 2 + oy;
+      if (cx < 0 || cy < 0 || cx > vp.clientWidth || cy > vp.clientHeight) continue;
+      for (const br of blockers) {
+        if (cx < br.left || cx > br.right || cy < br.top || cy > br.bottom) continue;
+        // Перекрытие в нижней половине экрана — уходим вверх, в верхней — вниз.
+        const shift = br.top > vp.clientHeight / 2 ? br.top - 8 - cy : br.bottom + 8 - cy;
+        if (Math.abs(shift) > Math.abs(dy)) dy = shift;
+      }
     }
+    setOffset(clampOffset(ox, oy + dy));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasSize.w]);
 

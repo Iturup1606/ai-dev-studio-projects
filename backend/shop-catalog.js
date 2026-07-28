@@ -15,7 +15,7 @@ const { computeFinalPriceUsd } = require('./shop-pricing');
  * so an order created under an older catalog is always fulfilled with the reward
  * it was sold with — new values are never applied retroactively.
  */
-const CATALOG_VERSION = '2026-07-21-war-chest-v6';
+const CATALOG_VERSION = '2026-07-28-pass-vip-v7';
 
 /**
  * Season points granted per "bonus pass level" — the season has no level mechanic,
@@ -172,7 +172,9 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Gold Season Pass',
     category: 'season_pass',
     priceUsd: 10,
-    reward: { seasonPassTier: 'gold' },
+    // 1.6.0: vipCredit — пропуск за реальные деньги должен двигать VIP-лестницу
+    // (по аналогии с vip_bundle/founder_pack), иначе покупка $10/$30 давала 0 VIP.
+    reward: { seasonPassTier: 'gold', vipCredit: 500 },
     oneTime: true,
     tag: 'popular',
     desc: 'Золотая дорожка дневного пропуска: награды ×2 каждый день сезона.',
@@ -187,7 +189,7 @@ const REAL_SHOP_CATALOG = {
     // Владельцы Gold доплачивают только разницу.
     upgradePriceUsd: 20,
     upgradeFrom: 'season_pass_gold',
-    reward: { seasonPassTier: 'diamond' },
+    reward: { seasonPassTier: 'diamond', vipCredit: 1500 },
     oneTime: true,
     tag: 'best',
     desc: 'Алмазная дорожка дневного пропуска: максимальные награды ×3 каждый день.',

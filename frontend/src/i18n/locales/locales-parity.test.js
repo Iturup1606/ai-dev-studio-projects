@@ -258,3 +258,38 @@ describe('locales · ru без непереведённых английских
     expect(ru.shop.products.founder_pack.name).not.toBe('Founder Pack');
   });
 });
+
+// Строгий паритет множеств ключей ru = en = zh (1.6.0): дыра zh на 93 ключа
+// закрыта, тест не даёт ей расти дальше. При расхождении выводит списки ключей.
+function flattenKeys(obj, prefix = '', out = []) {
+  for (const [key, value] of Object.entries(obj)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === 'object' && !Array.isArray(value)) flattenKeys(value, path, out);
+    else out.push(path);
+  }
+  return out;
+}
+
+function parityDiffReport(baseName, base, otherName, other) {
+  const missing = [...base].filter((k) => !other.has(k));
+  const extra = [...other].filter((k) => !base.has(k));
+  if (!missing.length && !extra.length) return '';
+  const lines = [`Локаль ${otherName} расходится с ${baseName}:`];
+  if (missing.length) lines.push(`  нет ключей (${missing.length}):\n    ${missing.join('\n    ')}`);
+  if (extra.length) lines.push(`  лишние ключи (${extra.length}):\n    ${extra.join('\n    ')}`);
+  return lines.join('\n');
+}
+
+describe('locales · строгий паритет множеств ключей ru = en = zh', () => {
+  const sets = { ru: new Set(flattenKeys(ru)), en: new Set(flattenKeys(en)), zh: new Set(flattenKeys(zh)) };
+
+  it('en содержит ровно те же ключи, что ru', () => {
+    const report = parityDiffReport('ru', sets.ru, 'en', sets.en);
+    expect(report, report).toBe('');
+  });
+
+  it('zh содержит ровно те же ключи, что ru', () => {
+    const report = parityDiffReport('ru', sets.ru, 'zh', sets.zh);
+    expect(report, report).toBe('');
+  });
+});

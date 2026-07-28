@@ -1,4 +1,4 @@
-// Релиз 1.4.8: золотой алтарь — легенда 0.3%, пити-страховка 1/20 (гарант-эпик),
+// Релиз 1.4.8: золотой алтарь — легенда 0.3%, пити-страховка 1/40 (гарант-эпик),
 // карта призыва за золото 200k🪙 раз в 2 дня. Пити — отдельный счётчик
 // (goldSummonPity), с кристаллным summonPity не смешивается; мификов нет.
 const test = require('node:test');
@@ -35,7 +35,7 @@ test('таблица шансов соответствует решению вл
   assert.equal(table.mythic, undefined, 'мифики через золото не выдаются');
 });
 
-test('пити: 19 неудачных призывов счётчик растёт, 20-й — гарант-эпик со сбросом', () => {
+test('пити: 39 неудачных призывов счётчик растёт, 40-й — гарант-эпик со сбросом', () => {
   const user = {};
   for (let i = 0; i < GOLD_SUMMON_PITY_MAX - 1; i += 1) {
     const t = rollGoldHeroWithPity(user, pickers, rngTo(0.99)); // common
@@ -43,7 +43,7 @@ test('пити: 19 неудачных призывов счётчик растё
     assert.equal(user.goldSummonPity, i + 1, `после призыва ${i + 1}`);
   }
   const guaranteed = rollGoldHeroWithPity(user, pickers, rngTo(0.99)); // rng игнорируется пити
-  assert.equal(guaranteed.rarity, 'epic', '20-й призыв — гарантированный эпик');
+  assert.equal(guaranteed.rarity, 'epic', '40-й призыв — гарантированный эпик');
   assert.equal(user.goldSummonPity, 0, 'счётчик сброшен гарантом');
 });
 
@@ -101,5 +101,11 @@ test('контракт server.js: золотой призыв идёт чере�
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const routeStart = src.indexOf("app.post('/api/summon/gold'");
   const route = src.slice(routeStart, routeStart + 3000);
-  assert.match(route, /rollGoldHeroWithPity\(user, GOLD_ALTAR_PICKERS\)/, 'пити 1/20 применяется в роуте');
+  assert.match(route, /rollGoldHeroWithPity\(user, GOLD_ALTAR_PICKERS\)/, 'пити 1/40 применяется в роуте');
+});
+
+test('контракт server.js: publicState отдаёт клиенту goldSummonPityMax', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(src, /goldSummonPityMax:\s*GOLD_SUMMON_PITY_MAX/,
+    'фронт берёт pityMax с сервера, ручное зеркало константы удалено');
 });

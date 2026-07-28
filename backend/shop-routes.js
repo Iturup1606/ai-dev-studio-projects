@@ -79,7 +79,9 @@ async function grantPersistVerify(order, product, user, deps, log) {
   let commissionReferrerId = null;
   if (!fulfill.alreadyGranted && !order.commissionPaid && user.referredBy && deps.users) {
     const referrer = deps.users[user.referredBy];
-    const priceUsd = Number(product.priceUsd || 0);
+    // 1.6.0: комиссия — от ФАКТИЧЕСКИ оплаченной цены (апгрейд пасса платит
+    // только разницу), а не от базового priceUsd каталога.
+    const priceUsd = Number(order.finalPriceUsd ?? product.priceUsd ?? 0);
     if (referrer && referrer.id !== user.id && priceUsd > 0) {
       const bonus = require('./limited-offer').referralCommissionCrystals(priceUsd);
       if (bonus > 0) {

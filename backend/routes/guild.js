@@ -1,8 +1,9 @@
 // Гильдии + подземелье (совместный рейд-босс) — роуты вынесены из server.js.
 // Расширенная альянс-система (/api/alliance/*) живёт в routes/alliance.js.
-const crypto = require('crypto');
 const alliance = require('../alliance');
+const { buildGuildLeaderboard } = require('../leaderboards');
 const { ECON_SCALE } = require('../economy');
+const { hashBattleLog } = require('../battle-log');
 const { capRewardCrystals } = require('../economy-limits');
 const { addBloodRubies } = require('../account-talents');
 const { ensureUserMaterials } = require('../materials');
@@ -18,7 +19,8 @@ const RAID_BOSS_ACTIVE_MS = 4 * 24 * 60 * 60 * 1000;
 const RAID_BOSS_EPOCH = Date.UTC(2026, 6, 12);
 
 const GUILD_BOSS_COOLDOWN_MS = 60 * 1000;
-const GUILD_BOSS_DAILY_MAX = 5;
+// 1.6.0: константа переехала в alliance-config (publicAlliance отдаёт её в UI).
+const GUILD_BOSS_DAILY_MAX = alliance.GUILD_BOSS_DAILY_MAX;
 // Один удар не может снять больше этой доли от maxHp босса — иначе сильный
 // игрок заканчивал рейд первой же атакой и «попытки» фактически исчезали.
 // При HP, масштабированном от силы альянса, кап 20% даёт ≥5 капнутых ударов
@@ -54,6 +56,8 @@ function newRaidBoss(level) {
   return {
     level,
     name: 'Вархан, Кровавый Колосс',
+    // nameKey — ключ i18n; name остаётся русским фолбэком для старых клиентов.
+    nameKey: 'alliance.bossNames.varkhan',
     icon: '/images/alliance/boss/varkhan-battle.webp',
     battleImage: BOSS_BATTLE_IMAGE,
     cycle,
@@ -194,9 +198,9 @@ function registerGuildRoutes(app, deps) {
     return guilds[id];
   }
 
-  function publicGuild(guild, usersOverride) {
+  function publicGuild(guild, usersOverride, forUserId = null) {
     refreshRaidBoss(guild);
-    return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), usersOverride || users, heroPower);
+    return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), usersOverride || users, heroPower, { guilds, forUserId });
   }
 
   // Вышедший/исключённый игрок не должен оставаться в гарнизоне фортов:
@@ -211,6 +215,14 @@ function registerGuildRoutes(app, deps) {
 
   // Список гильдий для просмотра/вступления
   app.get('/api/guild/list', (req, res) => {
+    // Мощь гильдии считаем тем же способом, что и гильд-лидерборд
+    // (buildGuildLeaderboard: ростер по guildId из всех юзеров, fallback на
+    // g.members, сумма heroPower членов). Один проход по юзерам на весь список —
+    // индексируем по id, чтобы не было O(гильдии × юзеры).
+    const powerByGuild = {};
+    for (const row of buildGuildLeaderboard(guilds, users, heroPower, Number.MAX_SAFE_INTEGER)) {
+      powerByGuild[row.id] = row.totalPower;
+    }
     const list = Object.values(guilds)
       .filter((g) => g.id)
       .map((g) => {
@@ -227,6 +239,12 @@ function registerGuildRoutes(app, deps) {
           level: ag.level,
           joinMode: ag.joinMode,
           minLordLevel: ag.minLordLevel,
+          totalPower: powerByGuild[g.id] || 0,
+          // Военные очки текущей войны (guild.warPoints как поля в модели нет —
+          // очки живут в activeWar.points). Нет активной войны → 0.
+          ratingPoints: g.activeWar?.points?.[g.id] || 0,
+          activityStars: alliance.ensureGuildActivity(ag).stars || 0,
+          language: g.language || 'en',
         };
       })
       .sort((a, b) => b.memberCount - a.memberCount);
@@ -259,10 +277,12 @@ function registerGuildRoutes(app, deps) {
         }));
     }
     // Реконсил ростера: кто состоит в этой гильдии (guildId), но выпал из members —
-    // возвращаем, чтобы список участников был полным.
+    // возвращаем, чтобы список участников был полным. Кикнутых (tombstone
+    // guild.kicked) НЕ воскрешаем — исключение осознанное (1.6.0).
+    const agSelfHeal = alliance.ensureAllianceGuild(g);
     for (const uid of needIds) {
       const u = users[uid];
-      if (u && u.guildId === g.id && !(g.members || []).includes(uid)) {
+      if (u && u.guildId === g.id && !(g.members || []).includes(uid) && !agSelfHeal.kicked?.[uid]) {
         g.members = g.members || [];
         g.members.push(uid);
         const ag = alliance.ensureAllianceGuild(g);
@@ -270,7 +290,7 @@ function registerGuildRoutes(app, deps) {
         if (!ag.memberStats[uid]) ag.memberStats[uid] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
       }
     }
-    const guild = publicGuild(g);
+    const guild = publicGuild(g, null, user.id);
     if (guild.boss) {
       guild.boss.attacksRemaining = bossAttemptsRemaining(user);
       guild.boss.recoverUntil = user.guildBossStats?.recoverUntil || 0;
@@ -345,6 +365,10 @@ function registerGuildRoutes(app, deps) {
     if (user.guildId) user.guildId = null;
 
     const ag = alliance.ensureAllianceGuild(guild);
+    // 1.6.0: tombstone — исключённый Магистром не возвращается самовступлением.
+    if (ag.kicked?.[userId]) {
+      return res.status(403).json({ error: 'Вы исключены из этого альянса', code: 'GUILD_KICKED' });
+    }
     if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
       return res.status(400).json({ error: `Минимальный уровень Лорда: ${ag.minLordLevel}` });
     }
@@ -399,30 +423,40 @@ function registerGuildRoutes(app, deps) {
   });
 
   // Исключить участника из гильдии (только владелец/Магистр)
-  app.post('/api/guild/kick', (req, res) => {
-    const { userId, targetUserId } = req.body;
-    const user = users[userId];
-    const target = users[targetUserId];
-    if (!user) return res.status(404).json({ error: 'not found' });
-    if (!target) return res.status(404).json({ error: 'target not found' });
-    const guild = guilds[user.guildId];
-    if (!guild) return res.status(400).json({ error: 'not in a guild' });
-    if (userId === targetUserId) return res.status(400).json({ error: 'Нельзя исключить себя' });
-    if (targetUserId === guild.ownerId) return res.status(400).json({ error: 'Нельзя исключить владельца' });
-    const ag = alliance.ensureAllianceGuild(guild);
-    if (!alliance.isMagister(ag, userId)) return res.status(403).json({ error: 'Только Магистр' });
-    if (target.guildId !== guild.id || !guild.members.includes(targetUserId)) {
-      return res.status(400).json({ error: 'Не в альянсе' });
+  app.post('/api/guild/kick', async (req, res) => {
+    try {
+      const { userId, targetUserId } = req.body;
+      const user = users[userId];
+      const target = users[targetUserId];
+      if (!user) return res.status(404).json({ error: 'not found' });
+      if (!target) return res.status(404).json({ error: 'target not found' });
+      const guild = guilds[user.guildId];
+      if (!guild) return res.status(400).json({ error: 'not in a guild' });
+      if (userId === targetUserId) return res.status(400).json({ error: 'Нельзя исключить себя' });
+      if (targetUserId === guild.ownerId) return res.status(400).json({ error: 'Нельзя исключить владельца' });
+      const ag = alliance.ensureAllianceGuild(guild);
+      if (!alliance.isMagister(ag, userId)) return res.status(403).json({ error: 'Только Магистр' });
+      if (target.guildId !== guild.id || !guild.members.includes(targetUserId)) {
+        return res.status(400).json({ error: 'Не в альянсе' });
+      }
+
+      guild.members = guild.members.filter(id => id !== targetUserId);
+      target.guildId = null;
+      delete ag.memberRoles[targetUserId];
+      delete ag.memberStats[targetUserId];
+      // 1.6.0: tombstone — self-heal ростера (/mine, boss/attack), самовступление
+      // (join) и приём заявки (application/resolve) не воскрешают исключённого.
+      ag.kicked[targetUserId] = Date.now();
+      removeFromFortDefense(targetUserId);
+
+      // 1.6.0: кик персистится ОБОИМ профилям с await — раньше saveDataToDisk()
+      // без аргументов сохранял только профиль запросившего, цель теряла
+      // guildId=null после cold start, а self-heal возвращал её в members.
+      await saveDataToDisk(userId, targetUserId);
+      res.json({ ok: true, guild: publicGuild(guild) });
+    } catch (e) {
+      respondPersistError(res, e);
     }
-
-    guild.members = guild.members.filter(id => id !== targetUserId);
-    target.guildId = null;
-    delete ag.memberRoles[targetUserId];
-    delete ag.memberStats[targetUserId];
-    removeFromFortDefense(targetUserId);
-
-    saveDataToDisk();
-    res.json({ ok: true, guild: publicGuild(guild) });
   });
 
   // Атаковать гильд-босса подземелья.
@@ -437,7 +471,8 @@ function registerGuildRoutes(app, deps) {
     // Самоисцеление ростера: игрок бьёт босса по своему guildId, но мог выпасть из
     // guild.members (десинк после clobber blob'а) — тогда он не отображался среди
     // участников. Возвращаем его в members, чтобы альянс видел всех, кто состоит.
-    if (!(guild.members || []).includes(userId)) {
+    // 1.6.0: кикнутых (tombstone guild.kicked) не воскрешаем.
+    if (!(guild.members || []).includes(userId) && !alliance.ensureAllianceGuild(guild).kicked?.[userId]) {
       guild.members = guild.members || [];
       guild.members.push(userId);
       const ag = alliance.ensureAllianceGuild(guild);
@@ -519,16 +554,19 @@ function registerGuildRoutes(app, deps) {
       level: 99,
       // 4 скила — синхронно с теми, что показывает publicAlliance (alliance.js boss.skills)
       skills: [
-        { slot: 1, id: 'cleave', name: 'Кровокованный раскол', icon: '/images/alliance/boss/skill-cleave.webp', unlockLevel: 1, damagePct: 175, healPct: 0, cooldown: 2, level: Math.min(20, boss.level) },
-        { slot: 2, id: 'chains', name: 'Цепи погибели', icon: '/images/alliance/boss/skill-chains.webp', unlockLevel: 1, damagePct: 120, healPct: 0, cooldown: 3, level: Math.min(20, boss.level) },
-        { slot: 3, id: 'rage', name: 'Багровая ярость', icon: '/images/alliance/boss/skill-rage.webp', unlockLevel: 1, damagePct: 150, healPct: 0, cooldown: 4, level: Math.min(20, boss.level) },
-        { slot: 4, id: 'heart', name: 'Сердце колосса', icon: '/images/alliance/boss/skill-heart.webp', unlockLevel: 1, damagePct: 0, healPct: 12, cooldown: 5, level: Math.min(20, boss.level) },
+        { slot: 1, id: 'cleave', name: 'Кровокованный раскол', nameKey: 'alliance.bossSkills.cleave', icon: '/images/alliance/boss/skill-cleave.webp', unlockLevel: 1, damagePct: 175, healPct: 0, cooldown: 2, level: Math.min(20, boss.level) },
+        { slot: 2, id: 'chains', name: 'Цепи погибели', nameKey: 'alliance.bossSkills.chains', icon: '/images/alliance/boss/skill-chains.webp', unlockLevel: 1, damagePct: 120, healPct: 0, cooldown: 3, level: Math.min(20, boss.level) },
+        { slot: 3, id: 'rage', name: 'Багровая ярость', nameKey: 'alliance.bossSkills.rage', icon: '/images/alliance/boss/skill-rage.webp', unlockLevel: 1, damagePct: 150, healPct: 0, cooldown: 4, level: Math.min(20, boss.level) },
+        { slot: 4, id: 'heart', name: 'Сердце колосса', nameKey: 'alliance.bossSkills.heart', icon: '/images/alliance/boss/skill-heart.webp', unlockLevel: 1, damagePct: 0, healPct: 12, cooldown: 5, level: Math.min(20, boss.level) },
       ],
     }];
 
+    // Детерминированный seed (как в фортах/рейдах): requestId делает бой
+    // воспроизводимым при conflict-retry, battleLogHash — аудируемым.
     const result = simulateBattle(buffedTeamSyn, bossTeam, null, {
-      seed: crypto.randomBytes(8).toString('hex'),
+      seed: `guild_boss_${userId}_${requestId || now}`,
     });
+    const battleLogHash = hashBattleLog(result);
     applyBattleDmg(user, heroUids, 0.7, { won: true });
 
     // Поражение — отряд уходит на восстановление. Попытка при этом расходуется
@@ -640,12 +678,13 @@ function registerGuildRoutes(app, deps) {
         reward,
         damageDealt: actualDmg,
         bossAttackId,
+        battleLogHash,
         defeated,
         rewardAll,
         bossChestDrop,
         attacksRemaining: Math.max(0, GUILD_BOSS_DAILY_MAX - user.guildBossStats.dailyCount),
         recoverUntil: user.guildBossStats.recoverUntil || 0,
-        guild: (() => { const g = publicGuild(guild); if (g.boss) { g.boss.attacksRemaining = bossAttemptsRemaining(user); g.boss.recoverUntil = user.guildBossStats.recoverUntil || 0; } return g; })(),
+        guild: (() => { const g = publicGuild(guild, null, userId); if (g.boss) { g.boss.attacksRemaining = bossAttemptsRemaining(user); g.boss.recoverUntil = user.guildBossStats.recoverUntil || 0; } return g; })(),
         user: publicState(user),
       },
     };
