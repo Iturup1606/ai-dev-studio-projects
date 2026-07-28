@@ -1958,15 +1958,11 @@ function heroPower(user) {
   try {
     const snap = buildBattleTeamSnapshot(user, { isPvp: false });
     if (snap.ok) {
-      // «Мощь» = ВСЯ мощь игрока: боевой отряд (со всеми бонусами) + резерв (все
-      // остальные герои). Одно и то же число на главной/профиле/рейтинге И в оценке
-      // боя (см. combat-engine: powerA = heroPowerFull).
-      const teamSet = new Set(snap.heroUids);
-      const kazarmaLvl = user.buildings?.kazarma?.level || 1;
-      const reserve = heroes
-        .filter((h) => !teamSet.has(h.uid))
-        .map((h) => heroToBattler(h, kazarmaLvl, user));
-      return Math.round(snap.power.final + teamPowerSum(reserve));
+      // «Мощь» = мощь ПЕРВОГО (боевого) отряда из 3 героев СО ВСЕМИ бонусами
+      // (здания/исследования, экипировка лорда, витрина, крафт-бусты, синергия).
+      // Резерв НЕ входит — это одно число везде: главная/профиль/рейтинг И бой
+      // (совпадает с powerA боевого отряда), чтобы «мощь» = реальная боевая сила.
+      return Math.round(snap.power.final);
     }
   } catch { /* неполный профиль/отряд копает — базовый расчёт ниже */ }
   return Math.round(calcHeroPower(user, (h) => statsAtLevel(h, user), getEquippedItems));

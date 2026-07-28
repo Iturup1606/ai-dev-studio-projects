@@ -105,7 +105,14 @@ function battleTeamSize(user) {
  * @param {(user: object) => object} getEquippedItemsFn
  */
 function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
-  const heroes = user?.heroes || [];
+  const allHeroes = user?.heroes || [];
+  // «Разбивка мощи» — детализация ПЕРВОГО (боевого) отряда из 3 героев, а не всей
+  // коллекции. Резерв не воюет и в мощь не входит (одно число везде).
+  const teamUidList = (Array.isArray(user?.battleTeam) && user.battleTeam.filter(Boolean).length)
+    ? user.battleTeam.filter(Boolean)
+    : (Array.isArray(user?.activeSquad) ? user.activeSquad.filter(Boolean) : []);
+  const teamUids = teamUidList.length ? new Set(teamUidList) : null;
+  const heroes = teamUids ? allHeroes.filter((h) => teamUids.has(h.uid)) : allHeroes;
   const heroesPower = heroes.reduce((sum, h) => {
     const stats = statsAtLevelFn(h);
     return sum + heroCombatPower(h, stats);
