@@ -470,27 +470,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-
-  async function handleEquip(item) {
-    try {
-      const data = await api('/api/equipment/equip', { userId, recipeId: item.id });
-      setUser(data.user);
-      setError('');
-    } catch (e) {
-      setError(normalizeAppError(e, t));
-      throw e;
-    }
-  }
-
-  async function handleUnequip(slot) {
-    try {
-      const data = await api('/api/equipment/unequip', { userId, slot });
-      setUser(data.user);
-      setError('');
-    } catch (e) {
-      setError(normalizeAppError(e, t));
-      throw e;
-    }
-  }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip, handleEquip, handleUnequip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip };
 }

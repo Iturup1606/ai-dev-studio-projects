@@ -35,6 +35,14 @@ const {
   ROLL_VERSION,
 } = require('./equipment-roll');
 const {
+  GEAR_SLOTS,
+  ensureHeroGear,
+  migrateLordGearV1,
+  equipHeroGear,
+  unequipHeroGear,
+  equippedGearItemIds,
+} = require('./hero-gear');
+const {
   normalizeResourceKey,
   normalizeUserResources,
   getResourceAmount,
@@ -431,6 +439,7 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   tier: h.tier,
   rarity: h.rarity || 'common',
   role: h.combatRole || CLASS_COMBAT_ROLE[h.class] || undefined,
+  race: h.race || null,
   element: h.backendElement,
   base: h.base,
   portrait: h.portrait,
@@ -456,6 +465,9 @@ const HERO_TIER_BY_ID = Object.fromEntries(
 );
 const HERO_ROLE_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.filter((t) => t.role).map((t) => [t.id, t.role]),
+);
+const HERO_RACE_BY_ID = Object.fromEntries(
+  HERO_TEMPLATES.filter((t) => t.race).map((t) => [t.id, t.race]),
 );
 const HERO_COMBAT_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.filter((t) => t.combatProfile).map((t) => [t.id, t.combatProfile]),
@@ -564,6 +576,7 @@ function buildTowerHeroTeam(user, ctx = {}) {
       unitType: 'hero',
       name: tpl.name,
       element: tpl.element || 'neutral',
+      race: tpl.race || null,
       rarity: tpl.rarity,
       level: lvl,
       stats,
@@ -613,6 +626,7 @@ function enemyPreviewFromTeam(team) {
     monsterId: e.monsterId || null,
     unitType: e.unitType || (e.monsterId ? 'monster' : null),
     rarity: e.rarity || null,
+    race: e.race || null,
     level: e.level,
     image: e.image || null,
     isBoss: !!e.isBoss,
@@ -1583,6 +1597,9 @@ function heroToBattler(h, kazarmaLvl, user = null) {
     // engine's stat inference for attacker/universal). Ensures STR-heavy tanks
     // are recognised as the front line.
     role: HERO_ROLE_BY_ID[h.templateId] || h.role || undefined,
+    // Раса из каталога (круг humans > beasts > mages > humans); у старых сохранений
+    // race в объекте героя ещё нет — берём из HERO_RACE_BY_ID.
+    race: h.race || HERO_RACE_BY_ID[h.templateId] || null,
     skills: syncHeroSkillCombatStats(h),
     stats,
     maxHp,
@@ -1989,9 +2006,9 @@ registerQuestRoutes(app, {
 
 // registerBuildingRoutes — после объявления guilds (см. ниже)
 
-// ── Общая мощь игрока — герои + прокачка статов + снаряжение лорда ──
+// ── Общая мощь игрока — герои + прокачка статов + снаряжение героев ──
 // Полная мощь игрока (единое число на главной, арене, в рейтинге, профиле):
-// боевой отряд со ВСЕМИ бонусами (здания/исследования, экипировка лорда, витрина,
+// боевой отряд со ВСЕМИ бонусами (здания/исследования, экипировка героев, витрина,
 // крафт-бусты, синергия) + базовая мощь остальных героев ростера. Снапшот
 // считается и когда отряд копает шахту (мощь ≠ доступность, 1.6.0); фолбэк на
 // базовую формулу — только если отряд не собран или профиль неполный.
@@ -2002,7 +2019,7 @@ function heroPower(user) {
     const snap = buildBattleTeamSnapshot(user, { isPvp: false });
     if (snap.ok) {
       // «Мощь» = мощь ПЕРВОГО (боевого) отряда из 3 героев СО ВСЕМИ бонусами
-      // (здания/исследования, экипировка лорда, витрина, крафт-бусты, синергия).
+      // (здания/исследования, экипировка героев, витрина, крафт-бусты, синергия).
       // Резерв НЕ входит — это одно число везде: главная/профиль/рейтинг И бой
       // (совпадает с powerA боевого отряда), чтобы «мощь» = реальная боевая сила.
       return Math.round(snap.power.final);
@@ -2024,7 +2041,7 @@ function battleTeamPower(user) {
 // Мощь конкретного отряда (панель отрядов на главной, вкладка «Герои», пикер
 // отрядов гильд-босса, скейлинг HP гильд-босса). 1.6.0: ЕДИНАЯ шкала — тот же
 // боевой пайплайн, что heroPower и бой (buildPlayerBattleTeam со ВСЕМИ бонусами:
-// здания/исследования, экипировка лорда, витрина, крафт-бусты, синергия), а не
+// здания/исследования, экипировка героев, витрина, крафт-бусты, синергия), а не
 // отдельная формула calcHeroPower. Итог: squadPowerFor(боевой отряд) ===
 // heroPower === powerA боя (±округление). Фолбэк на базовую формулу — только
 // если отряд не собран или профиль неполный.
@@ -2111,6 +2128,8 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
   };
   const row = {
     ...h,
+    // Раса из каталога — в publicState всегда актуальная, даже для старых сохранений.
+    race: h.race || HERO_RACE_BY_ID[h.templateId] || null,
     skills: syncHeroSkillCombatStats(h),
     stats: computedStats,
     maxHp,
@@ -2254,6 +2273,10 @@ function publicState(user, { lite = false } = {}) {
     equipmentRolls: user.equipmentRolls || {},
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
+    // 1.7.0: персональная экипировка героев — список слотов и предметов,
+    // надетых на героев (рюкзак помечает их «занято»; сами ссылки — hero.gear).
+    gearSlots: GEAR_SLOTS,
+    gearEquippedItems: equippedGearItemIds(user),
     // Общие (отрядные) % бонусы — display-only для разделения «личное vs общее» в профиле.
     squadBonuses: {
       research: {
@@ -2378,6 +2401,7 @@ function addHeroToUser(user, template) {
     image:      HERO_PORTRAIT_BY_ID[template.id] || `/images/heroes/${template.id}.png`,
     base:       template.base,
     element:    template.element || 'neutral',
+    race:       template.race || null,
     skills:     (template.skills || SKILL_NAMES.map((n,i) => ({ name:n, slot:i+1, unlockLevel:SKILL_UNLOCK[i] })))
                   .map(s => ({ ...s, level: 0 })),
     expertise:  { str:0, int:0, sta:0, agi:0, acc:0 },
@@ -3323,32 +3347,80 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
   }
 }));
 
+// 1.7.0: комплект лорда удалён — экипировка стала персональной (hero.gear).
+// Лорд-роуты оставлены как no-op, чтобы старый фронт не падал; фронту
+// переключиться на /api/hero/gear/equip|unequip (BackpackTab onEquip/onUnequip).
 app.post('/api/equipment/equip', (req, res) => {
-  const { userId, recipeId } = req.body;
-  const user = users[userId];
+  const user = users[req.body?.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   normalizeEquipment(user);
-
-  const recipe = RECIPE_BY_ID[recipeId];
-  if (!recipe) return res.status(400).json({ error: 'unknown recipe' });
-  if (!user.equipmentInventory.includes(recipeId)) return res.status(400).json({ error: 'item not owned' });
-
-  user.equipped[recipe.slot] = recipeId;
-  saveDataToDisk();
-  res.json({ user: publicState(user) });
+  res.json({
+    user: publicState(user),
+    code: 'LORD_GEAR_REMOVED',
+    message: 'Комплект лорда упразднён: экипировка надевается на героев — используйте /api/hero/gear/equip',
+  });
 });
 
 app.post('/api/equipment/unequip', (req, res) => {
-  const { userId, slot } = req.body;
-  const user = users[userId];
+  const user = users[req.body?.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
   normalizeEquipment(user);
-
-  if (!user.equipped[slot]) return res.status(400).json({ error: 'slot empty' });
-  delete user.equipped[slot];
-  saveDataToDisk();
-  res.json({ user: publicState(user) });
+  res.json({
+    user: publicState(user),
+    code: 'LORD_GEAR_REMOVED',
+    message: 'Комплект лорда упразднён: экипировка снимается с героев — используйте /api/hero/gear/unequip',
+  });
 });
+
+// ── Персональная экипировка героя (1.7.0) ──
+app.post('/api/hero/gear/equip', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+      const { heroUid, itemUid } = req.body || {};
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      normalizeEquipment(user);
+      const r = equipHeroGear(user, heroUid, itemUid);
+      if (!r.ok) {
+        return {
+          status: r.status,
+          body: { error: r.error, code: r.code, ...(r.holderUid ? { holderUid: r.holderUid } : {}) },
+        };
+      }
+      const result = {
+        status: 200,
+        body: { user: publicState(user), heroUid, itemUid, slot: r.slot, replaced: r.replaced },
+      };
+      markResult(result);
+      await saveDataToDisk(user.id);
+      return result;
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+app.post('/api/hero/gear/unequip', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+      const { heroUid, slot } = req.body || {};
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      normalizeEquipment(user);
+      const r = unequipHeroGear(user, heroUid, slot);
+      if (!r.ok) return { status: r.status, body: { error: r.error, code: r.code } };
+      const result = {
+        status: 200,
+        body: { user: publicState(user), heroUid, slot: r.slot, removed: r.removed },
+      };
+      markResult(result);
+      await saveDataToDisk(user.id);
+      return result;
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
 
 app.post('/api/equipment/sell', guardAsync(async (req, res) => {
   try {
@@ -3362,11 +3434,10 @@ app.post('/api/equipment/sell', guardAsync(async (req, res) => {
       if (!user.equipmentInventory.includes(recipeId)) {
         return { status: 400, body: { error: 'Предмет не найден' } };
       }
-      if (user.equipped[recipe.slot] === recipeId) {
-        delete user.equipped[recipe.slot];
-      }
       user.equipmentInventory = user.equipmentInventory.filter((id) => id !== recipeId);
       delete user.equipmentRolls[recipeId];
+      // 1.7.0: если предмет был надет на героя — снимаем (ensure вычищает битую ссылку).
+      ensureHeroGear(user);
       backpackRemoveItem(user, 'equip', recipeId, 1);
       const gold = sellGoldForRecipe(recipe);
       user.resources.gold = (user.resources.gold || 0) + gold;
@@ -3467,7 +3538,7 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
   }
 }));
 
-// ── Снаряжение лорда ──
+// ── Снаряжение героев ──
 function normalizeEquipment(user) {
   if (!user.equipped) user.equipped = {};
   if (!Array.isArray(user.equipmentInventory)) user.equipmentInventory = [];
@@ -3500,6 +3571,10 @@ function normalizeEquipment(user) {
       user.equipmentRolls[recipeId].itemUid = `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     }
   }
+  // 1.7.0: комплект лорда расформирован (предметы остаются в рюкзаке), дальше
+  // экипировка персональная — hero.gear. ensure вычищает битые ссылки и дубли.
+  migrateLordGearV1(user);
+  ensureHeroGear(user);
 }
 
 function getRolledEquipBonus(user, recipeId) {
@@ -3521,10 +3596,10 @@ function getRollData(user, recipeId) {
   return roll;
 }
 
-function getEquippedItems(user) {
-  normalizeEquipment(user);
+/** Обогащённые предметы, надетые на конкретного героя: { slot: item }. */
+function getHeroGearItems(user, hero) {
   const out = {};
-  Object.entries(user.equipped).forEach(([slot, id]) => {
+  Object.entries(hero?.gear || {}).forEach(([slot, id]) => {
     if (!id) return;
     const recipe = RECIPE_BY_ID[id];
     if (!recipe) return;
@@ -3544,25 +3619,60 @@ function getEquippedItems(user) {
   return out;
 }
 
+/**
+ * Все надетые предметы игрока (по героям), ключи «heroUid:slot» — агрегат для
+ * отображения (equipmentBonus в publicState) и рейтингового фолбэка.
+ * 1.7.0: раньше возвращал комплект лорда (user.equipped), теперь экипировка
+ * персональная — сумма по всем носителям.
+ */
+function getEquippedItems(user) {
+  normalizeEquipment(user);
+  const out = {};
+  for (const hero of user.heroes || []) {
+    Object.entries(getHeroGearItems(user, hero)).forEach(([slot, item]) => {
+      out[`${hero.uid}:${slot}`] = item;
+    });
+  }
+  return out;
+}
+
+/** Надетые предметы ТОЛЬКО указанных героев (снапшот мощи отряда). */
+function getTeamGearItems(user, heroUids) {
+  normalizeEquipment(user);
+  const out = {};
+  for (const hero of (user.heroes || []).filter((h) => heroUids.includes(h.uid))) {
+    Object.entries(getHeroGearItems(user, hero)).forEach(([slot, item]) => {
+      out[`${hero.uid}:${slot}`] = item;
+    });
+  }
+  return out;
+}
+
 function applyEquipmentToTeam(team, user) {
-  const equipped = getEquippedItems(user);
-  const combatBonus = calcEquipStatBonus(equipped);
-  const mods = combatBonusToFighterMods(combatBonus);
-  const equipSpecials = aggregateEquipSpecials(equipped);
-  const rollMeta = aggregateRollMeta(equipped);
-  return team.map(f => ({
-    ...f,
-    stats: {
-      str: f.stats.str + mods.stats.str,
-      int: f.stats.int + mods.stats.int,
-      sta: f.stats.sta + mods.stats.sta,
-      agi: f.stats.agi + mods.stats.agi,
-      acc: f.stats.acc + mods.stats.acc,
-    },
-    maxHp: f.maxHp + mods.flatHp,
-    critChanceBonus: (f.critChanceBonus || 0) + mods.critChanceBonus,
-    equipSpecials: sumEquipSpecials(sumEquipSpecials(f.equipSpecials || {}, equipSpecials), rollMeta),
-  }));
+  ensureHeroGear(user);
+  // 1.7.0: экипировка персональная — предметы героя усиливают ТОЛЬКО его,
+  // чужой шмот на бойца не действует (раньше комплект лорда давали всем).
+  return team.map((f) => {
+    const hero = (user.heroes || []).find((h) => h.uid === f.uid);
+    const equipped = hero ? getHeroGearItems(user, hero) : {};
+    const combatBonus = calcEquipStatBonus(equipped);
+    const mods = combatBonusToFighterMods(combatBonus);
+    const equipSpecials = aggregateEquipSpecials(equipped);
+    const rollMeta = aggregateRollMeta(equipped);
+    return {
+      ...f,
+      stats: {
+        str: f.stats.str + mods.stats.str,
+        int: f.stats.int + mods.stats.int,
+        sta: f.stats.sta + mods.stats.sta,
+        agi: f.stats.agi + mods.stats.agi,
+        acc: f.stats.acc + mods.stats.acc,
+      },
+      maxHp: f.maxHp + mods.flatHp,
+      critChanceBonus: (f.critChanceBonus || 0) + mods.critChanceBonus,
+      equipSpecials: sumEquipSpecials(sumEquipSpecials(f.equipSpecials || {}, equipSpecials), rollMeta),
+    };
+  });
 }
 
 function kuznitsaDiscount(user) {
@@ -3771,7 +3881,9 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
   const afterDisplay = applyDisplayBonus(afterEquipment, user);
   const afterCrafted = applyCraftedBuffsToTeam(afterDisplay, user);
   const final = applySquadSynergy(afterCrafted);
-  const equipped = getEquippedItems(user);
+  // Бонус экипировки в разборе — только предметы бойцов ЭТОГО отряда (1.7.0,
+  // персональная экипировка), чтобы панель совпадала с дельтой мощи.
+  const equipped = getTeamGearItems(user, heroUids);
   const kazarmaLvl = user.buildings?.kazarma?.level || 1;
   const arenaLvl = user.buildings?.arena?.level || 1;
 
@@ -3818,6 +3930,7 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       stars: h.stars,
       role: h.role,
       element: h.element,
+      race: h.race || null,
       stats: h.stats,
       maxHp: h.maxHp,
       power: estimateBattlerPower(h),

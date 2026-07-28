@@ -82,14 +82,18 @@ export default function EquipItemDetail({
 
         {showActions && (
           <div className="equip-reveal__actions">
-            <button
-              type="button"
-              className={`equip-reveal__btn ${isEquipped ? 'equip-reveal__btn--unequip' : 'equip-reveal__btn--equip'}`}
-              disabled={equipBusy}
-              onClick={() => (isEquipped ? onUnequip?.(recipe) : onEquip?.(recipe))}
-            >
-              {isEquipped ? t('equipReveal.unequip') : t('equipReveal.equip')}
-            </button>
+            {/* 1.7.0: без onEquip кнопку надевания не рисуем — комплект лорда
+                упразднён, экипировка надевается в карточке героя. */}
+            {(onEquip || isEquipped) && (
+              <button
+                type="button"
+                className={`equip-reveal__btn ${isEquipped ? 'equip-reveal__btn--unequip' : 'equip-reveal__btn--equip'}`}
+                disabled={equipBusy}
+                onClick={() => (isEquipped ? onUnequip?.(recipe) : onEquip?.(recipe))}
+              >
+                {isEquipped ? t('equipReveal.unequip') : t('equipReveal.equip')}
+              </button>
+            )}
             <button
               type="button"
               className="equip-reveal__btn equip-reveal__btn--sell"

@@ -1,6 +1,6 @@
 /**
  * Unified hero / account power — used for leaderboards, rank chests, and UI.
- * Includes combat stats, stat-level upgrades, and lord equipment.
+ * Includes combat stats, stat-level upgrades, and hero gear (1.7.0).
  */
 const { ensureHeroStatLevels } = require('./hero-stats');
 const { calcEquipStatBonus, aggregateEquipSpecials } = require('./equipment-data');
@@ -85,24 +85,10 @@ function heroCombatRating(hero, stats) {
 }
 
 /**
- * Размер боевого отряда для рейтинга экипировки Лорда.
- * Экипировка Лорда по дизайну усиливает ВЕСЬ отряд: в бою полный бонус
- * получает каждый боец (applyEquipmentToTeam, server.js). Рейтинг обязан
- * отражать ту же боевую силу — поэтому масштабируем по числу бойцов (1..3).
- */
-const BATTLE_TEAM_MAX = 3;
-function battleTeamSize(user) {
-  const bt = Array.isArray(user?.battleTeam) ? user.battleTeam.filter(Boolean).length : 0;
-  if (bt) return Math.min(BATTLE_TEAM_MAX, bt);
-  const squad = Array.isArray(user?.activeSquad) ? user.activeSquad.filter(Boolean).length : 0;
-  if (squad) return Math.min(BATTLE_TEAM_MAX, squad);
-  return BATTLE_TEAM_MAX;
-}
-
-/**
  * @param {object} user
  * @param {(hero: object) => object} statsAtLevelFn — server statsAtLevel
- * @param {(user: object) => object} getEquippedItemsFn
+ * @param {(user: object) => object} getEquippedItemsFn — агрегат надетых
+ *   предметов (1.7.0: персональная экипировка героев, ключи «heroUid:slot»)
  */
 function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
   const allHeroes = user?.heroes || [];
@@ -127,10 +113,10 @@ function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
   const equipSpecials = aggregateEquipSpecials(equipped);
   const equipStatPow = equipmentStatPower(equipBonus);
   const equipSpecPow = equipmentSpecialPower(equipSpecials);
-  // Экипировка Лорда работает на каждого бойца отряда — рейтинг ×размер отряда,
-  // чтобы совпадать с боевым снапшотом (buildBattleTeamSnapshot, server.js).
-  const teamSize = battleTeamSize(user);
-  const equipmentPower = (equipStatPow + equipSpecPow) * teamSize;
+  // 1.7.0: экипировка персональная — equipped уже содержит предметы КАЖДОГО
+  // носителя по одному разу, умножения на размер отряда больше нет (раньше
+  // комплект лорда действовал на всех бойцов — был ×teamSize).
+  const equipmentPower = equipStatPow + equipSpecPow;
 
   return {
     total: heroesPower + equipmentPower,
@@ -138,10 +124,11 @@ function computeUserPower(user, statsAtLevelFn, getEquippedItemsFn) {
     heroes: heroesPower,
     heroesCombatRating,
     equipment: equipmentPower,
-    equipmentStats: equipStatPow * teamSize,
-    equipmentSpecials: equipSpecPow * teamSize,
+    equipmentStats: equipStatPow,
+    equipmentSpecials: equipSpecPow,
     equipmentPerHero: equipStatPow + equipSpecPow,
-    equipmentTeamSize: teamSize,
+    // legacy-поле для фронта (ProfileTab «×N»): множитель отряда упразднён.
+    equipmentTeamSize: 1,
   };
 }
 

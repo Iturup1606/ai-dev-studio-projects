@@ -126,6 +126,10 @@ function syncHeroFromTemplate(hero, template) {
     hero.element = template.element;
     changed = true;
   }
+  if (template.race && hero.race !== template.race) {
+    hero.race = template.race;
+    changed = true;
+  }
   if (template.base) {
     const nextBase = { ...template.base };
     if (JSON.stringify(hero.base) !== JSON.stringify(nextBase)) {

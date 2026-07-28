@@ -1092,6 +1092,25 @@ export default {
   },
   heroCard: {
     hp: '生命',
+    power: '战力',
+  },
+  race: {
+    humans: '人类',
+    beasts: '猛兽',
+    mages: '法师',
+    bonus: '对{race}伤害 +10%',
+    circleTip: '种族克制环：人类 → 猛兽 → 法师 → 人类。英雄对箭头指向的种族造成 +10% 伤害。',
+  },
+  gear: {
+    title: '装备',
+    slot: { weapon: '武器', helm: '头盔', armor: '护甲', boots: '靴子', ring: '戒指' },
+    empty: '空',
+    equip: '装备',
+    unequip: '卸下',
+    pickerTitle: '槽位：{slot}',
+    noItems: '背包中没有该槽位的物品',
+    power: '战力',
+    error: '无法更换装备',
   },
   soon: {
     text: '敬请期待',
@@ -1261,7 +1280,7 @@ export default {
     forgeMaterials: '铁匠铺材料',
     chestHint: '击败竞技场首领可获得首领宝箱',
     reqLevel: '{n}级+',
-    equipInForge: '可在铁匠铺装备',
+    equipInForge: '在英雄卡片中为英雄装备',
     consumableHint: '消耗品：效果持续数场战斗',
   },
   offer: {

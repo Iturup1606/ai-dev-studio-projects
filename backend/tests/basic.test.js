@@ -822,7 +822,7 @@ describe('hero power', () => {
     assert.ok(weightedStatsPower(bruiser) > weightedStatsPower(tank));
   });
 
-  it('computeUserPower adds equipment to heroes (squad-wide ×3 by design)', () => {
+  it('computeUserPower adds equipment to heroes (1.7.0: per-hero gear, counted once)', () => {
     const user = {
       heroes: [{
         level: 1, stars: 1,
@@ -833,18 +833,19 @@ describe('hero power', () => {
     };
     const empty = computeUserPower(user, statsAtLevel, () => ({}));
     const withGear = computeUserPower(user, statsAtLevel, () => ({
-      weapon: { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
+      'h1:weapon': { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
     }));
     assert.ok(withGear.total > empty.total);
-    // Экипировка Лорда усиливает весь отряд: рейтинг = бонус × размер отряда (3 по умолчанию).
-    assert.equal(withGear.equipment, 90);
+    // 1.7.0: экипировка персональная — предмет действует только на носителя,
+    // в рейтинге учитывается ОДИН раз (множитель ×размер отряда упразднён).
+    assert.equal(withGear.equipment, 30);
     assert.equal(withGear.equipmentPerHero, 30);
-    assert.equal(withGear.equipmentTeamSize, 3);
+    assert.equal(withGear.equipmentTeamSize, 1);
     assert.ok(withGear.combatRating > empty.combatRating);
     assert.ok(heroCombatRating(user.heroes[0], statsAtLevel(user.heroes[0])) >= heroCombatPower(user.heroes[0], statsAtLevel(user.heroes[0])));
   });
 
-  it('computeUserPower scales equipment by actual battle team size', () => {
+  it('computeUserPower суммирует предметы разных носителей по одному разу', () => {
     const user = {
       battleTeam: ['a', 'b'],
       heroes: [{
@@ -855,10 +856,12 @@ describe('hero power', () => {
       }],
     };
     const withGear = computeUserPower(user, statsAtLevel, () => ({
-      weapon: { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
+      'a:weapon': { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
+      'b:weapon': { bonus: { str: 10, int: 0, sta: 0, agi: 0, acc: 0 } },
     }));
+    // Два носителя × меч (+10 str) = 2 × 30, без дополнительного ×teamSize.
     assert.equal(withGear.equipment, 60);
-    assert.equal(withGear.equipmentTeamSize, 2);
+    assert.equal(withGear.equipmentTeamSize, 1);
   });
 });
 

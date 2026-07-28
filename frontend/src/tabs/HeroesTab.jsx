@@ -15,6 +15,7 @@ import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
+import { HeroDetailCard, HeroGearSheet, normalizeHeroRace, HERO_GEAR_SLOTS } from '../components/HeroCard';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
   pveFightDisabledReason,
@@ -82,6 +83,40 @@ import {
 } from '../app/gameUiShared';
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
+
+// Чипы фильтра по расе (круг humans > beasts > mages > humans, +10% урона).
+const RACE_FILTER_KEYS = ['humans', 'beasts', 'mages'];
+const RACE_FILTER_ICONS = { humans: '🛡', beasts: '🐺', mages: '🔮' };
+
+// Фильтр кодекса + раса: каталог пока отдаёт старые значения (human/mage),
+// поэтому значение героя нормализуем перед сравнением.
+function matchesHeroFilter(hero, filter) {
+  if (filter && filter.startsWith('race:')) return normalizeHeroRace(hero?.race) === filter.slice(5);
+  return heroMatchesCodexFilter(hero, filter);
+}
+
+/** Ряд чипов расы — общий для кодекса и экрана героев. */
+function RaceFilterRow({ filter, onChange }) {
+  const { t } = useI18n();
+  return (
+    <div className="codex-filter-row codex-filter-row--race">
+      {RACE_FILTER_KEYS.map((race) => {
+        const key = `race:${race}`;
+        const activeFilter = filter === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`cdx-filter-btn ${activeFilter ? 'cdx-filter-active' : ''}`}
+            onClick={() => onChange(activeFilter ? 'all' : key)}
+          >
+            {RACE_FILTER_ICONS[race]} {t(`race.${race}`)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function CodexDetail({ hero, onClose, owned = true }) {
   const { t } = useI18n();
@@ -341,7 +376,7 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
   const { t } = useI18n();
   const [filter, setFilter]     = useState('all');
   const [selected, setSelected] = useState(null);
-  const list = HEROES_CATALOG.filter((h) => heroMatchesCodexFilter(h, filter));
+  const list = HEROES_CATALOG.filter((h) => matchesHeroFilter(h, filter));
   const ownedCount = HEROES_CATALOG.filter((h) => ownedTemplateIds.has(h.templateId)).length;
   return (
     <div className="codex-wrap">
@@ -355,6 +390,7 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
             onClick={() => setFilter(f.key)}>{f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}{f.labelKey ? t(f.labelKey) : f.label}</button>
         ))}
       </div>
+      <RaceFilterRow filter={filter} onChange={setFilter} />
       <div className="codex-grid">
         {list.map(h => (
           <CodexCard
@@ -752,6 +788,7 @@ export default function HeroesTab({
   heroes: heroesProp, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
+  userId, equipmentCatalog, equipmentRolls, onUserUpdate,
 }) {
   const { t } = useI18n();
   const heroes = heroesProp || [];
@@ -815,7 +852,7 @@ export default function HeroesTab({
   };
   const searchQuery = search.trim().toLowerCase();
   const catalogList = HEROES_CATALOG.filter((catalogHero) => (
-    heroMatchesCodexFilter(catalogHero, filter)
+    matchesHeroFilter(catalogHero, filter)
     && (showFullCollection || ownedByTemplate.has(catalogHero.templateId))
     && (!searchQuery || String(catalogHero.name || '').toLowerCase().includes(searchQuery))
   )).slice().sort((a, b) => {
@@ -836,7 +873,103 @@ export default function HeroesTab({
   const skills = local.skills || (hero ? hero.skills : []);
   const starRarity2 = { 5:'legendary', 4:'epic', 3:'rare', 2:'common' };
   const rarity = hero ? (local.rarity || starRarity2[hero.maxStars] || 'common') : 'common';
-  const heroHp = hero ? heroMaxHpDisplay(hero) : 0;
+
+  // ── Экипировка героя (1.7.0) ──────────────────────────────
+  // hero.gear = { weapon, helm, armor, boots, ring } — recipeId (ключ ролла
+  // в equipmentRolls) | null, см. backend/hero-gear.js. Предмет остаётся
+  // в рюкзаке; бэкенд — источник истины, UI лишь резолвит отображение.
+  const [gearSlot, setGearSlot] = useState(null);   // открытый слот в шите выбора
+  const [gearBusy, setGearBusy] = useState(null);   // слот, по которому идёт запрос
+  const [gearError, setGearError] = useState('');
+  const equipDisplayCtx = useMemo(
+    () => ({ heroesCatalog: HEROES_CATALOG, heroLocal: HERO_LOCAL, equipmentCatalog, equipmentRolls }),
+    [equipmentCatalog, equipmentRolls],
+  );
+  // Значение слота по контракту — recipeId; на всякий случай принимаем и itemUid ролла.
+  const resolveGearRecipeId = useCallback((val) => {
+    if (!val) return null;
+    if (equipmentRolls && equipmentRolls[val]) return val;
+    const hit = Object.entries(equipmentRolls || {}).find(([, r]) => r?.itemUid === val);
+    return hit ? hit[0] : null;
+  }, [equipmentRolls]);
+  const gearDisplays = useMemo(() => {
+    const out = {};
+    for (const slot of HERO_GEAR_SLOTS) {
+      const recipeId = resolveGearRecipeId(hero?.gear?.[slot]);
+      if (!recipeId) { out[slot] = null; continue; }
+      const display = resolveBackpackItemDisplay({ type: 'equip', id: recipeId, count: 1 }, equipDisplayCtx);
+      out[slot] = display ? { ...display, itemUid: recipeId } : null;
+    }
+    return out;
+  }, [hero?.gear, resolveGearRecipeId, equipDisplayCtx]);
+  // Предметы, надетые на ДРУГИХ героев, не предлагаем (бэкенд отклонит GEAR_ITEM_ON_OTHER_HERO).
+  const gearTakenElsewhere = useMemo(() => {
+    const set = new Set();
+    (heroes || []).forEach((h) => {
+      if (!h || h.uid === active) return;
+      for (const slot of HERO_GEAR_SLOTS) {
+        const v = h.gear?.[slot];
+        if (!v) continue;
+        set.add(v);
+        const rid = resolveGearRecipeId(v);
+        if (rid) set.add(rid);
+      }
+    });
+    return set;
+  }, [heroes, active, resolveGearRecipeId]);
+  const gearCandidates = useMemo(() => {
+    if (!gearSlot) return [];
+    const out = [];
+    for (const [key, count] of Object.entries(backpackItems || {})) {
+      if (!key.startsWith('equip:') || !(count > 0)) continue;
+      const recipeId = key.slice('equip:'.length);
+      const display = resolveBackpackItemDisplay({ type: 'equip', id: recipeId, count }, equipDisplayCtx);
+      if (!display?.recipe || display.recipe.slot !== gearSlot) continue;
+      if (gearTakenElsewhere.has(recipeId)) continue;
+      out.push({ ...display, itemUid: recipeId });
+    }
+    return out.sort((a, b) => (b.power || 0) - (a.power || 0));
+  }, [gearSlot, backpackItems, equipDisplayCtx, gearTakenElsewhere]);
+
+  const handleGearSlotClick = (slot) => {
+    if (!userId || !onUserUpdate || gearBusy) return; // без привязки к пользователю слоты — только обзор
+    setGearError('');
+    setGearSlot(slot);
+  };
+
+  async function handleGearEquip(item) {
+    if (!userId || !onUserUpdate || !hero || !gearSlot || gearBusy) return;
+    setGearBusy(gearSlot);
+    setGearError('');
+    try {
+      const data = await api('/api/hero/gear/equip', { userId, heroUid: hero.uid, itemUid: item.itemUid });
+      if (data?.user) onUserUpdate(data.user);
+      setGearSlot(null);
+    } catch (e) {
+      setGearError(e?.message || t('gear.error'));
+    } finally {
+      setGearBusy(null);
+    }
+  }
+
+  async function handleGearUnequip() {
+    if (!userId || !onUserUpdate || !hero || !gearSlot || gearBusy) return;
+    setGearBusy(gearSlot);
+    setGearError('');
+    try {
+      const data = await api('/api/hero/gear/unequip', { userId, heroUid: hero.uid, slot: gearSlot });
+      if (data?.user) onUserUpdate(data.user);
+      setGearSlot(null);
+    } catch (e) {
+      setGearError(e?.message || t('gear.error'));
+    } finally {
+      setGearBusy(null);
+    }
+  }
+
+  const scrollToHeroSection = (id) => {
+    document.getElementById(`hero-section-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   if (hero) {
     return (
@@ -844,75 +977,37 @@ export default function HeroesTab({
         <div className="hero-detail">
           <button className="back-btn" onClick={() => setActive(null)}>‹ {t('heroesUi.back')}</button>
 
-          <div className={`hero-detail-banner hero-detail-${rarity}`}>
-            <div className="hero-detail-portrait">
-              <img
-                src={portrait}
-                alt={hero.name}
-                onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-              />
-            </div>
-            <div className="hero-detail-meta">
-              <div className="hero-detail-badges">
-                {local.element && (
-                  <span className="hero-badge hero-badge-element">{local.element} {local.elementLabel}</span>
-                )}
-                {local.role && (
-                  <span className="hero-badge hero-badge-role">{local.role}</span>
-                )}
-              </div>
-              <h3 className="hero-detail-name">{hero.name}</h3>
-              <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-              <p className="hero-detail-lvl">{t('heroesUi.level', { level: hero.level })}</p>
-              <div className="hero-hp-bar-row hero-hp-bar-row--detail">
-                <span className="hero-hp-bar-row__label">❤️ HP</span>
-                <div className="hp-bar-track">
-                  <div className="hp-bar-fill" style={{ width: '100%' }} />
-                </div>
-                <span className="hero-hp-bar-row__value">{formatHeroHp(heroHp)}</span>
-              </div>
-            </div>
-          </div>
-
           {(() => {
             const levelCost = hero.progression?.levelUpCost ?? null;
             const woodCost = hero.progression?.levelUpWoodCost ?? 0;
             const canAfford = levelCost == null
               || ((resources?.gold ?? 0) >= levelCost && (resources?.wood ?? 0) >= woodCost);
             return (
-              <button
-                type="button"
-                data-testid="hero-levelup"
-                className={`btn btn-gold hero-levelup-btn${!canAfford ? ' hero-levelup-btn--poor' : ''}`}
-                onClick={() => onLevelUp(hero.uid)}
-                disabled={hero.level >= 50 || !canAfford}
-              >
-                {hero.level >= 50 ? (
-                  t('heroesUi.maxLevel')
-                ) : (
-                  <>
-                    <span className="hero-levelup-btn__label">{t('heroesUi.levelUp', { from: hero.level, to: hero.level + 1 })}</span>
-                    {levelCost != null && (
-                      <span className="hero-levelup-btn__cost">
-                        <img src={RES_ICON_PATHS.gold} alt="" className="hero-cost-icon" /> {fmt(levelCost)}
-                        {woodCost > 0 && (
-                          <>
-                            {' '}<img src={RES_ICON_PATHS.wood} alt="" className="hero-cost-icon" /> {fmt(woodCost)}
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </>
-                )}
-              </button>
+              <HeroDetailCard
+                hero={hero}
+                local={local}
+                rarity={rarity}
+                portrait={portrait}
+                gear={gearDisplays}
+                gearBusy={gearBusy}
+                onGearSlot={handleGearSlotClick}
+                skills={skills}
+                levelUp={{
+                  cost: levelCost,
+                  woodCost,
+                  canAfford,
+                  onLevelUp: () => onLevelUp(hero.uid),
+                }}
+                onSection={scrollToHeroSection}
+              />
             );
           })()}
 
-          <h4 className="section-title">⭐ {t('heroesUi.stars')}</h4>
+          <h4 className="section-title" id="hero-section-stars">⭐ {t('heroesUi.stars')}</h4>
           <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
             backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
 
-          <h4 className="section-title">{t('heroesUi.stats')}</h4>
+          <h4 className="section-title" id="hero-section-stats">{t('heroesUi.stats')}</h4>
           <div className="stats-bars">
             {(() => {
               const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
@@ -939,16 +1034,27 @@ export default function HeroesTab({
             })()}
           </div>
 
-          <h4 className="section-title">{t('heroes.skills')}</h4>
+          <h4 className="section-title" id="hero-section-skills">{t('heroes.skills')}</h4>
           <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources} />
 
-          <h4 className="section-title">{t('heroes.expertiseTitle')}</h4>
+          <h4 className="section-title" id="hero-section-expertise">{t('heroes.expertiseTitle')}</h4>
           <ExpertiseSection
             hero={hero}
             resources={resources}
             onAllocate={onAllocateExpertise}
             onReset={onResetExpertise}
             research={research}
+          />
+
+          <HeroGearSheet
+            slot={gearSlot}
+            equipped={gearSlot ? gearDisplays[gearSlot] : null}
+            items={gearCandidates}
+            busy={!!gearBusy}
+            error={gearError}
+            onEquip={handleGearEquip}
+            onUnequip={handleGearUnequip}
+            onClose={() => setGearSlot(null)}
           />
         </div>
       </div>
@@ -1100,6 +1206,7 @@ export default function HeroesTab({
           </button>
         ))}
       </div>
+      <RaceFilterRow filter={filter} onChange={setFilter} />
       <div className="codex-grid heroes-codex-screen__grid">
         {heroes.length === 0 && (
           <p className="heroes-codex-screen__empty">{t('heroes.summonHint')}</p>

@@ -1092,6 +1092,25 @@ export default {
   },
   heroCard: {
     hp: 'Health',
+    power: 'Power',
+  },
+  race: {
+    humans: 'Humans',
+    beasts: 'Beasts',
+    mages: 'Mages',
+    bonus: '+10% damage vs: {race}',
+    circleTip: 'Race circle: Humans → Beasts → Mages → Humans. A hero deals +10% damage to the race the arrow points to.',
+  },
+  gear: {
+    title: 'Gear',
+    slot: { weapon: 'Weapon', helm: 'Helmet', armor: 'Armor', boots: 'Boots', ring: 'Ring' },
+    empty: 'Empty',
+    equip: 'Equip',
+    unequip: 'Unequip',
+    pickerTitle: 'Slot: {slot}',
+    noItems: 'No items for this slot in the backpack',
+    power: 'Power',
+    error: 'Failed to change gear',
   },
   soon: {
     text: 'Coming soon',
@@ -1261,7 +1280,7 @@ export default {
     forgeMaterials: 'Forge materials',
     chestHint: 'Boss chests drop from defeating Arena bosses',
     reqLevel: 'Lv.{n}+',
-    equipInForge: 'Equip in the Forge',
+    equipInForge: 'Equip on a hero in the hero card',
     consumableHint: 'Consumable: effect lasts several battles',
   },
   offer: {

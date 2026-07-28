@@ -75,8 +75,6 @@ import {
   DISPLAY_SLOTS,
   TREE_POSITIONS,
   layeredSceneBgStyle,
-  EQUIP_SLOTS,
-  EQUIP_META,
   SPECIAL_LABELS,
 } from '../app/gameUiShared';
 
@@ -272,62 +270,6 @@ export function VipPrivilegesBody({ levels, vip }) {
         );
       })}
     </div>
-  );
-}
-
-function EquipSlotPicker({ slot, meta, equippedItem, items, busy, onClose, onEquip, onUnequip, onNavigateForge }) {
-  const { t } = useI18n();
-  return createPortal(
-    <div className="help-modal-overlay" onClick={onClose}>
-      <div className="help-modal" style={{ maxWidth: 380, maxHeight: '80vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="help-modal-close" onClick={onClose} aria-label={t('profileExtra.slotClose')}>✕</button>
-        <h3 className="help-modal-title">{meta.icon} {meta.nameKey ? t(meta.nameKey) : meta.name}</h3>
-
-        {equippedItem && (
-          <div className="equip-slot-picker__current">
-            <div className="equip-slot-picker__current-img">
-              <EquipSprite src={equipImageSrc(equippedItem)} variant="backpack" className="backpack-slot__equip-img" />
-            </div>
-            <div className="equip-slot-picker__current-info">
-              <p className="equip-slot-picker__current-name">{equipName(t, equippedItem)}</p>
-              {equippedItem.bonusText && <p className="equip-slot-picker__current-bonus">{equippedItem.bonusText}</p>}
-            </div>
-            <button type="button" className="btn-tiny" disabled={busy} onClick={onUnequip}>{t('profileExtra.unequip')}</button>
-          </div>
-        )}
-
-        <p className="equip-slot-picker__label">{t('profileExtra.backpackAvail')}</p>
-        {items.length === 0 ? (
-          <p className="empty-text" style={{ margin: '0 0 10px' }}>{t('profileExtra.noItems')}</p>
-        ) : (
-          <div className="equip-slot-picker__grid">
-            {items.map((item) => {
-              const isWorn = equippedItem?.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`backpack-slot backpack-slot--filled backpack-slot--equip backpack-slot--rarity-${item.rarity || 'common'}`}
-                  disabled={busy || isWorn}
-                  onClick={() => onEquip(item)}
-                  title={equipName(t, item)}
-                >
-                  <EquipSprite src={equipImageSrc(item)} variant="backpack" className="backpack-slot__equip-img" />
-                  {isWorn && <span className="equip-slot-picker__worn-tag">{t('profileExtra.worn')}</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {onNavigateForge && (
-          <button type="button" className="btn btn-ghost" style={{ marginTop: 12, width: '100%' }} onClick={() => { onClose(); onNavigateForge(); }}>
-            {t('profileExtra.toForge')}
-          </button>
-        )}
-      </div>
-    </div>,
-    document.body,
   );
 }
 
@@ -1203,7 +1145,7 @@ function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, child
   );
 }
 
-export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, onEquip, onUnequip, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
+export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -1242,8 +1184,6 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [localeBusy, setLocaleBusy] = useState(false);
   const [vipLevels, setVipLevels] = useState(null);
-  const [activeSlot, setActiveSlot] = useState(null);
-  const [equipBusy, setEquipBusy] = useState(false);
   const equippedFrame = user?.equippedFrame || 'frame_none';
   const equippedCrown = user?.equippedCrown || 'crown_none';
   const unlockedFrames = new Set(user?.unlockedCosmetics?.frames || ['frame_none']);
@@ -1381,26 +1321,6 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       onUserUpdate(data.user);
     } catch { /* ошибка показана глобально */ }
     setTitleBusy(false);
-  }
-
-  async function handleEquipItem(item) {
-    if (equipBusy || !item?.id) return;
-    setEquipBusy(true);
-    try {
-      await onEquip?.(item);
-      setActiveSlot(null);
-    } catch { /* ошибка уже показана глобальным баннером */ }
-    setEquipBusy(false);
-  }
-
-  async function handleUnequipSlot() {
-    if (equipBusy || !activeSlot) return;
-    setEquipBusy(true);
-    try {
-      await onUnequip?.(activeSlot);
-      setActiveSlot(null);
-    } catch { /* ошибка уже показана глобальным баннером */ }
-    setEquipBusy(false);
   }
 
   const [consumableBusy, setConsumableBusy] = useState(null);
@@ -1795,43 +1715,6 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       </div>
 
       <CollapsibleSection title={t('profile.equipSection')} defaultOpen>
-      <div className="profile-equip-grid">
-        {EQUIP_SLOTS.map(slot => {
-          const item = (equipped || {})[slot];
-          const meta = EQUIP_META[slot];
-          return (
-            <button
-              type="button"
-              key={slot}
-              className={`profile-slot profile-slot--clickable ${item ? 'profile-slot-filled profile-slot-'+item.rarity : 'profile-slot-empty'}`}
-              onClick={() => setActiveSlot(slot)}
-            >
-              {item ? (
-                <>
-                  <EquipSprite src={equipImageSrc(item)} variant="backpack" className="profile-slot__img" />
-                  <p className="profile-slot-name">{equipName(t, item)}</p>
-                  <p className="profile-slot-bonus">
-                    {item.bonusText || (item.bonus
-                      ? Object.entries(item.bonus)
-                        .filter(([, v]) => Number(v) > 0)
-                        .map(([k, v]) => `+${v}${k === 'crit' ? '%' : ''} ${k.toUpperCase()}`)
-                        .join(' ')
-                      : '')}
-                  </p>
-                </>
-              ) : (
-                <>
-                  {meta.img
-                    ? <NavIcon src={meta.img} alt="" className="profile-slot-iconimg" />
-                    : <span className="profile-slot-icon">➕</span>}
-                  <p className="profile-slot-empty-label">{meta.nameKey ? t(meta.nameKey) : meta.name}</p>
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
       {Object.values(equipBonus || {}).some(v=>v>0) && (
         <div className="profile-equip-bonus">
           <p className="profile-equip-bonus-title">{t('profile.equipBonusTitle')}</p>
@@ -2008,19 +1891,6 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         </div>
       )}
 
-      {activeSlot && (
-        <EquipSlotPicker
-          slot={activeSlot}
-          meta={EQUIP_META[activeSlot]}
-          equippedItem={(equipped || {})[activeSlot]}
-          items={(inventory || []).filter((i) => i.slot === activeSlot)}
-          busy={equipBusy}
-          onClose={() => setActiveSlot(null)}
-          onEquip={handleEquipItem}
-          onUnequip={handleUnequipSlot}
-          onNavigateForge={onNavigateForge}
-        />
-      )}
     </div>
   );
 }

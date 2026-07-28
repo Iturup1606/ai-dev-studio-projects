@@ -1,0 +1,370 @@
+/* ============================================================
+   Детальная карточка героя (1.7.0) — фигура по центру,
+   слоты экипировки по бокам (референсы Apollo/Fingers of Twilight).
+   ============================================================ */
+
+.hdc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--bg-panel-2), var(--bg-panel));
+  border: 1px solid rgba(232, 185, 77, 0.18);
+}
+
+.hdc-stage {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+}
+
+.hdc-gear-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Слот экипировки */
+.hdc-slot {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  border: 1px dashed rgba(200, 212, 232, 0.35);
+  background: rgba(6, 10, 20, 0.55);
+  color: var(--silver);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.hdc-slot--filled {
+  border-style: solid;
+  border-color: var(--slot-rarity-color, #8a939c);
+  box-shadow: 0 0 8px var(--slot-rarity-glow, rgba(138, 147, 156, 0.3));
+}
+
+.hdc-slot:disabled { opacity: 0.6; cursor: wait; }
+
+.hdc-slot__plus {
+  font-size: 22px;
+  color: rgba(200, 212, 232, 0.55);
+}
+
+.hdc-slot__img,
+.hdc-slot__emoji {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  font-size: 30px;
+}
+
+.hdc-slot__power {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: rgba(6, 10, 20, 0.85);
+  color: var(--gold-bright);
+}
+
+.hdc-slot__tag {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+/* Центральная фигура */
+.hdc-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hdc-art {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #8a939c;
+  background: radial-gradient(ellipse at 50% 30%, rgba(58, 108, 184, 0.25), rgba(6, 10, 20, 0.6));
+}
+
+.hdc-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hdc-art-legendary,
+.hdc-art-mythic { border-color: #c0392b; box-shadow: 0 0 16px rgba(192, 57, 43, 0.35); }
+.hdc-art-epic { border-color: #f6cd5f; box-shadow: 0 0 14px rgba(246, 205, 95, 0.35); }
+.hdc-art-rare { border-color: #b27cff; box-shadow: 0 0 12px rgba(178, 124, 255, 0.3); }
+.hdc-art-uncommon { border-color: #5aa7e0; box-shadow: 0 0 10px rgba(90, 167, 224, 0.25); }
+
+.hdc-name {
+  margin: 6px 0 0;
+  font-size: 18px;
+  color: var(--silver-bright);
+  text-align: center;
+}
+
+.hdc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hdc-lvl {
+  margin: 0;
+  font-size: 12px;
+  color: var(--silver);
+  opacity: 0.8;
+}
+
+/* Бейдж расы + тултип */
+.hdc-race { position: relative; display: inline-flex; }
+
+.hdc-race__badge {
+  border: 1px solid rgba(232, 185, 77, 0.35);
+  background: rgba(6, 10, 20, 0.6);
+  color: var(--gold-bright);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hdc-race__tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: 220px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-panel-glass);
+  border: 1px solid rgba(232, 185, 77, 0.35);
+  color: var(--silver-bright);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hdc-race__tip small { opacity: 0.8; line-height: 1.35; }
+
+/* Мощь, статы, навыки */
+/* Мощь + слот кольца */
+.hdc-power-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.hdc-power-row .hdc-slot {
+  width: 44px;
+  height: 44px;
+}
+
+.hdc-power-row .hdc-slot__img,
+.hdc-power-row .hdc-slot__emoji {
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+}
+
+.hdc-power-row .hdc-slot__plus { font-size: 16px; }
+
+.hdc-power {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--silver);
+}
+
+.hdc-power b {
+  color: var(--gold-bright);
+  font-size: 18px;
+  margin-left: 4px;
+}
+
+.hdc-stats {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hdc-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--silver-bright);
+}
+
+.hdc-stat__icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.hdc-skills {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Кнопки действий */
+.hdc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hdc-actions .hero-levelup-btn { width: 100%; }
+
+/* Шит выбора предмета */
+.gear-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(4, 7, 14, 0.7);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.gear-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 75vh;
+  overflow-y: auto;
+  border-radius: 16px 16px 0 0;
+  background: var(--bg-panel);
+  border: 1px solid rgba(232, 185, 77, 0.25);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gear-sheet__title {
+  margin: 0;
+  font-size: 15px;
+  color: var(--silver-bright);
+  text-align: center;
+}
+
+.gear-sheet__error {
+  margin: 0;
+  font-size: 12px;
+  color: #e05555;
+  text-align: center;
+}
+
+.gear-sheet__equipped {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(6, 10, 20, 0.5);
+  border: 1px solid rgba(200, 212, 232, 0.2);
+}
+
+.gear-sheet__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gear-sheet__empty {
+  margin: 6px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--silver);
+  opacity: 0.75;
+}
+
+.gear-sheet__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(6, 10, 20, 0.5);
+  border: 1px solid var(--slot-rarity-color, rgba(200, 212, 232, 0.2));
+  box-shadow: 0 0 6px var(--slot-rarity-glow, transparent);
+  color: var(--silver-bright);
+  cursor: pointer;
+  text-align: left;
+}
+
+.gear-sheet__item:disabled { opacity: 0.6; cursor: wait; }
+
+.gear-sheet__item-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+
+.gear-sheet__img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.gear-sheet__item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gear-sheet__item-info small { opacity: 0.75; font-size: 11px; }
+
+.gear-sheet__item-power {
+  color: var(--gold-bright);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gear-sheet__close {
+  border: 1px solid rgba(200, 212, 232, 0.3);
+  background: transparent;
+  color: var(--silver);
+  border-radius: 10px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+/* Компактный режим (≤390px): слоты чуть меньше, но остаются по бокам фигуры */
+@media (max-width: 390px) {
+  .hdc-stage { grid-template-columns: 56px 1fr 56px; gap: 6px; }
+  .hdc-slot { width: 56px; height: 56px; }
+  .hdc-slot__img,
+  .hdc-slot__emoji { width: 38px; height: 38px; font-size: 26px; }
+}

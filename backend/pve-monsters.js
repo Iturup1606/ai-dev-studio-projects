@@ -450,6 +450,61 @@ const MONSTER_TYPE_MODS = {
   'tomb-guardian': { hpMult: 1.15, defPct: 0.06 },
 };
 
+/**
+ * Расы монстров для круга humans > beasts > mages > humans (бонус +10% в combat-engine).
+ * Звери/демоны/монстры → beasts; духи/ведьмы/некро-кастеры → mages;
+ * скелеты-воины/проклятые люди/бандиты → humans.
+ */
+const MONSTER_RACES = {
+  goblin: 'beasts',
+  wolf: 'beasts',
+  skeleton: 'humans',
+  slime: 'beasts',
+  spider: 'beasts',
+  orc: 'beasts',
+  bat: 'beasts',
+  zombie: 'beasts',
+  wraith: 'mages',
+  troll: 'beasts',
+  imp: 'beasts',
+  bear: 'beasts',
+  bandit: 'humans',
+  lizardman: 'beasts',
+  mushroom: 'beasts',
+  ghost: 'mages',
+  harpy: 'beasts',
+  minotaur: 'beasts',
+  gargoyle: 'beasts',
+  swamp_hag: 'mages',
+  frostfang: 'beasts',
+  infernal_rift_demon: 'beasts',
+  shadow_wolf: 'beasts',
+  bloodwing_spider: 'beasts',
+  blood_beast: 'beasts',
+  mire_hydra: 'beasts',
+  bone_scorpion: 'beasts',
+  void_jelly: 'mages',
+  cavern_maw: 'beasts',
+  'undead-pirate-captain': 'humans',
+  'skeleton-archer': 'humans',
+  'skeleton-shield-warrior': 'humans',
+  'undead-foot-soldier': 'humans',
+  'skeleton-vanguard': 'humans',
+  'graveyard-archer': 'humans',
+  'crypt-reaper': 'beasts',
+  'bone-berserker': 'humans',
+  'ossuary-spearman': 'humans',
+  'fallen-templar': 'humans',
+  'bone-hexer': 'mages',
+  'crypt-duelist': 'humans',
+  'tomb-guardian': 'humans',
+};
+
+/** Раса монстра по id (null, если монстр вне каталога — движок тогда бонус не даёт). */
+function pveMonsterRace(id) {
+  return MONSTER_RACES[id] || null;
+}
+
 function getMonsterTypeMods(monsterId) {
   return MONSTER_TYPE_MODS[monsterId] || { damageMult: 1, hpMult: 1 };
 }
@@ -683,6 +738,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       unitType: 'monster',
       name: pveMonsterDisplayName(monsterId),
       element: base.element,
+      race: pveMonsterRace(monsterId),
       rarity: base.rarity,
       level: lvl,
       stats: {
@@ -711,6 +767,8 @@ module.exports = {
   UNDEAD_MONSTER_IDS,
   MONSTER_TYPE_MODS,
   MONSTER_BASE_STATS,
+  MONSTER_RACES,
+  pveMonsterRace,
   getMonsterTypeMods,
   resolvePveEnemyArt,
   pickMonsterIdForArt,

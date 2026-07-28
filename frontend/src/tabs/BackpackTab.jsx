@@ -9,7 +9,7 @@ import { IS_DEV } from '../app/appConstants';
 import { api } from '../utils/api.js';
 import { EquipCraftReveal } from '../components/EquipCraftReveal';
 
-export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, equipped, onExpand, onUseCrafted, onEquip, onUnequip, onSell, craftBuffs, userId, onUserUpdate, onError }) {
+export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, onExpand, onUseCrafted, onSell, craftBuffs, userId, onUserUpdate, onError }) {
   const { t } = useI18n();
   const [bpTab, setBpTab] = useState('items');
   const [selected, setSelected] = useState(null);
@@ -35,44 +35,9 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
     ? resolveBackpackItemDisplay(selected, displayCtx)
     : null;
 
-  // Одетый предмет остаётся в рюкзаке; ищем слот, в котором он сейчас стоит.
-  // equipped — это { слот: объект-предмет | null }, поэтому сравниваем по .id.
-  const selectedItemId = selectedDisplay?.recipe?.id || selectedDisplay?.id || null;
-  const equippedSlot = selectedItemId && equipped
-    ? Object.keys(equipped).find((s) => {
-      const e = equipped[s];
-      const eid = e && typeof e === 'object' ? e.id : e;
-      return eid === selectedItemId;
-    })
-    : null;
-  const selectedIsEquipped = !!equippedSlot;
-
-  async function handleEquipFromBackpack() {
-    const recipe = selectedDisplay?.recipe || (selectedDisplay?.id ? { id: selectedDisplay.id, name: selectedDisplay.name, slot: selectedDisplay.subtitle } : null);
-    if (!recipe?.id || actionBusy) return;
-    setActionBusy(true);
-    try {
-      await onEquip?.(recipe);
-      setSelected(null);
-    } catch (e) {
-      onError?.(e);
-    } finally {
-      setActionBusy(false);
-    }
-  }
-
-  async function handleUnequipFromBackpack() {
-    if (!equippedSlot || actionBusy) return;
-    setActionBusy(true);
-    try {
-      await onUnequip?.(equippedSlot);
-      setSelected(null);
-    } catch (e) {
-      onError?.(e);
-    } finally {
-      setActionBusy(false);
-    }
-  }
+  // 1.7.0: комплект лорда упразднён (backend отвечает LORD_GEAR_REMOVED) —
+  // экипировка надевается на героев в карточке героя, здесь предметы только
+  // просматриваются и продаются.
 
   async function handleSellFromBackpack() {
     const recipe = selectedDisplay?.recipe || (selectedDisplay?.id ? { id: selectedDisplay.id } : null);
@@ -268,12 +233,8 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
             roll: selectedDisplay.roll,
           }}
           onClose={() => setSelected(null)}
-          onEquip={handleEquipFromBackpack}
-          onUnequip={handleUnequipFromBackpack}
-          isEquipped={selectedIsEquipped}
           onSell={handleSellFromBackpack}
           sellGold={EQUIP_SELL_GOLD[selectedDisplay.rarity] || 400}
-          equipBusy={actionBusy}
           sellBusy={actionBusy}
         />
       )}

@@ -27,7 +27,7 @@ const LazyOnboardingGuide = lazy(() => import('../components/OnboardingGuide'));
 
 // Корневой layout GameApp (scene, модалки, TopPanel, BottomNav) — перенесён как есть.
 export default function GameLayout(props) {
-  const { activeSquad, activeTab, castleSubView, claimExpedition, content, contentAreaClass, craftReveal, dailyClaimBusy, displayResources, error, expedition, expeditionTimeLeft, goToCastleUpgrade, handleDailyClaim, handleEquip, handleOnboardingNext, handleOnboardingSkip, handleSellEquip, inBattle, lord, lordAvatarSrc, lordNick, navReturnRef, navigate, offlineIncome, onboardingStep, persistBattleTeam, resourceFloats, scene, sceneKey, setActiveSquadRaw, setActiveTab, setCastleSubView, setCraftReveal, setError, setOfflineIncome, setShardResult, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setStarterPulls, setUser, shardResult, showDaily, showMail, showOnboarding, showSeasonPass, soonModal, starterPulls, user, userId } = props;
+  const { activeSquad, activeTab, castleSubView, claimExpedition, content, contentAreaClass, craftReveal, dailyClaimBusy, displayResources, error, expedition, expeditionTimeLeft, goToCastleUpgrade, handleDailyClaim, handleOnboardingNext, handleOnboardingSkip, handleSellEquip, inBattle, lord, lordAvatarSrc, lordNick, navReturnRef, navigate, offlineIncome, onboardingStep, persistBattleTeam, resourceFloats, scene, sceneKey, setActiveSquadRaw, setActiveTab, setCastleSubView, setCraftReveal, setError, setOfflineIncome, setShardResult, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setStarterPulls, setUser, shardResult, showDaily, showMail, showOnboarding, showSeasonPass, soonModal, starterPulls, user, userId } = props;
   const { t } = useI18n();
 
   // The standalone home-style TopPanel (lord strip + hub ResourceBar) used to
@@ -102,10 +102,6 @@ export default function GameLayout(props) {
         <EquipCraftReveal
           item={craftReveal}
           onClose={() => setCraftReveal(null)}
-          onEquip={async (recipe) => {
-            await handleEquip(recipe);
-            setCraftReveal(null);
-          }}
           onSell={async (recipe) => {
             await handleSellEquip(recipe);
             setCraftReveal(null);
