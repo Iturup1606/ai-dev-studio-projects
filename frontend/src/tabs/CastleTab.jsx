@@ -276,7 +276,9 @@ export function CastleHubScreen({
                   <i className="hub-squad-row__idx">{i + 1}</i>
                 </span>
                 <span className="hub-squad-row__meta" title={`${t('heroes.squadTab', { n: i + 1 })} · ${uids.length}/3`}>
-                  <b><img className="hub-squad-row__pw-icon" src="/images/rating/icons/mode-power.webp" alt="" aria-hidden />{fmt(power || user?.squadPowers?.[i] || 0)}</b>
+                  {/* Мощь ЭТОГО отряда (squadPowers[i], единая шкала сервера);
+                      аккаунтный power — только фолбэк для боевого отряда 1. */}
+                  <b><img className="hub-squad-row__pw-icon" src="/images/rating/icons/mode-power.webp" alt="" aria-hidden />{fmt(user?.squadPowers?.[i] || (i === 0 ? power : 0) || 0)}</b>
                   <span className="hub-squad-row__bar"><i style={{ width: uids.length ? '100%' : '0%' }} /></span>
                 </span>
               </button>

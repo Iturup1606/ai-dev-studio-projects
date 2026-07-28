@@ -28,12 +28,14 @@ const GUILD_BOSS_DAILY_MAX = alliance.GUILD_BOSS_DAILY_MAX;
 const GUILD_BOSS_MAX_DMG_PCT = 0.2;
 // HP босса растёт от суммарной силы ВСЕХ членов альянса (мощь лучшего отряда
 // каждого): maxHp = base(level) * (1 + totalPower / GUILD_BOSS_POWER_REF).
-// 1.5.8: POWER_REF 1500→230 — босс общий на весь клан, и один игрок сносил его
-// за 5 ударов даже в альянсе из 8 человек. Новая калибровка привязана к урону:
-// отряд наносит ≈×126 своей «силы» за удар × 5 ударов/день ⇒ чтобы требовалось
-// ~80% состава, maxHp ≈ 350×totalPower (при больших альянсах формула это и даёт),
+// 1.6.0: squadPowerFor переехал на единую боевую шкалу (= heroPower = powerA
+// боя), REF перекалиброван под неё. Замеры на dev-данных: свежий гость ~290,
+// активный mid-игрок ~1000, прокачанный прод-аккаунт ~15000. За «типичного
+// активного члена» взята мощь ~1000 ⇒ REF = 1000 / 0.8 = 1250:
+//   соло-игрок   → maxHp ≈ 1.8× базы (1 + 1000/1250),
+//   5 членов     → maxHp ≈ 5× базы   (1 + 5000/1250),
 // с полом raidBossBaseHp для слабых/новых кланов. Тюнится одним числом.
-const GUILD_BOSS_POWER_REF = 230;
+const GUILD_BOSS_POWER_REF = 1250;
 // Поражение в бою с боссом: отряд восстанавливается 10 минут.
 const GUILD_BOSS_RECOVER_MS = 10 * 60 * 1000;
 // Статы босса ×1.7 от базовой формулы (1.5.8: было 1.3 — босс почти не наносил
@@ -77,13 +79,23 @@ function newRaidBoss(level) {
 
 // Версия формулы HP босса. При смене (напр. новый GUILD_BOSS_POWER_REF) уже
 // заспавненный босс пересчитывается на лету, без ожидания следующего 7-дневного
-// цикла и БЕЗ KV-чтений — используем сохранённый scaledPower. % прогресса (hp)
-// сохраняется пропорционально.
-const BOSS_HP_FORMULA_VERSION = 2;
+// цикла. % прогресса (hp) сохраняется пропорционально.
+// v3: шкала squadPowerFor сменилась (единая боевая, как heroPower). Сохранённый
+// scaledPower версий <3 посчитан в СТАРОЙ шкале — переиспользовать его в новой
+// формуле нельзя: форсим полный пересчёт от состава (powerPending), % прогресса
+// переносим через _hpPctKept.
+const BOSS_HP_FORMULA_VERSION = 3;
 function recomputeBossHpIfStale(boss) {
   if (!boss || boss.hpFormulaVersion === BOSS_HP_FORMULA_VERSION) return;
   // Ещё не масштабирован от силы альянса — версию проставим после scaleRaidBossHp.
   if (boss.powerPending || !boss.scaledPower) return;
+  if (boss.hpFormulaVersion < 3) {
+    // Старая шкала scaledPower — полный пересчёт от состава (лениво, в async-
+    // контексте mine/attack), % прогресса сохраняем.
+    boss._hpPctKept = Math.max(0, Math.min(1, (boss.hp || 0) / (boss.maxHp || 1)));
+    boss.powerPending = true;
+    return;
+  }
   const oldMax = boss.maxHp || 1;
   const newMax = Math.round(raidBossBaseHp(boss.level) * (1 + boss.scaledPower / GUILD_BOSS_POWER_REF));
   const pct = Math.max(0, Math.min(1, (boss.hp || 0) / oldMax));
@@ -157,7 +169,11 @@ function registerGuildRoutes(app, deps) {
       }
       boss.scaledPower = totalPower;
       boss.maxHp = Math.round(raidBossBaseHp(boss.level) * (1 + totalPower / GUILD_BOSS_POWER_REF));
-      boss.hp = boss.maxHp;
+      // Пересчёт после смены шкалы (v3): переносим % прогресса, а не хилим до full.
+      boss.hp = boss._hpPctKept != null
+        ? Math.round(boss.maxHp * boss._hpPctKept)
+        : boss.maxHp;
+      delete boss._hpPctKept;
       boss.powerPending = false;
       boss.hpFormulaVersion = BOSS_HP_FORMULA_VERSION; // посчитан текущей формулой
     };

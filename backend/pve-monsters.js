@@ -546,10 +546,12 @@ function enemyCountForDifficulty(d, ctx = {}) {
  * отряда). Вместо ступенчатого демпфера F1–20 + стены F21+ теперь одна гладкая
  * «эффективная сложность» dd, растущая медленно:
  *   F1–10   → dd 0.30…3.0   (тривиально; демпфер силы ~0.41→0.48)
- *   F10–70  → dd 3.0…20.4   (плавный подъём; ~F70 «средняя» зона, демпфер ~0.97)
+ *   F10–70  → dd 3.0…20.4   (плавный подъём; ~F70 «средняя» зона, демпфер ~0.87)
  *   дальше  → dd растёт линейно (данж бесконечный, потолка этажей нет)
  * dd задаёт уровень врага, множитель статов (демпфер) и множитель урона — всё
  * монотонно и без ступеней. Калибровка: см. tests/dungeon-lowfloor.test.js.
+ * 1.6.0: мид-гейм приглушён (демпфер F70 0.97→0.87, урон 1.09→1.06) — см.
+ * DUNGEON_MID_STAT_SLOPE/DUNGEON_MID_DMG_SLOPE ниже.
  */
 const DUNGEON_EASY_FLOORS = 10;   // сколько стартовых этажей держим тривиальными
 const DUNGEON_EASY_SLOPE = 0.30;  // прирост dd на этаж в лёгкой зоне (F1–10)
@@ -581,13 +583,21 @@ function dungeonEffectiveDifficulty(floor) {
 }
 
 /** Уровень/демпфер статов/множитель урона врага для этажа подземелья. */
+// 1.6.0: нёрф мид-гейма (владелец: «монстры стали слишком сильными»). Стартовая
+// зона (dd≤3, F1–10) НЕ тронута; дальше демпфер и урон растут медленнее
+// (0.028→0.022 и 0.012→0.010 за dd). Стена F110+ сохраняется: крутой рост dd
+// (0.5/этаж) никуда не делся, множители монотонны и на глубине >1.
+const DUNGEON_MID_STAT_SLOPE = 0.022; // было 0.028 — мид-гейм (F30–100) полегче
+const DUNGEON_MID_DMG_SLOPE = 0.010;  // было 0.012
 function dungeonScaling(floor) {
   const dd = dungeonEffectiveDifficulty(floor);
+  const easyDd = Math.min(dd, DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE);
+  const midDd = Math.max(0, dd - DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE);
   return {
     dd,
     level: Math.max(1, Math.round(1 + dd * 0.68)),
-    powerMult: 0.40 + dd * 0.028,   // демпфер статов: ~0.41 (F1, легко) → ~0.97 (F70, средне)
-    dmgMult: 0.85 + dd * 0.012,     // множитель урона: ~0.85 (F1) → ~1.09 (F70)
+    powerMult: 0.40 + easyDd * 0.028 + midDd * DUNGEON_MID_STAT_SLOPE, // ~0.41 (F1) → ~0.87 (F70)
+    dmgMult: 0.85 + easyDd * 0.012 + midDd * DUNGEON_MID_DMG_SLOPE,    // ~0.85 (F1) → ~1.06 (F70)
   };
 }
 

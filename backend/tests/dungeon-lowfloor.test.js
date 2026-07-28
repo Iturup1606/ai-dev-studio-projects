@@ -56,8 +56,9 @@ test('dungeonScaling: уровень, демпфер статов и множи�
 
   const s70 = dungeonScaling(70);
   assert.equal(s70.level, 15);                 // round(1 + 20.4×0.68)
-  assert.ok(Math.abs(s70.powerMult - 0.9712) < 1e-4);  // средняя зона ~0.97
-  assert.ok(Math.abs(s70.dmgMult - 1.0948) < 1e-4);
+  // 1.6.0 (нёрф мид-гейма): 0.40 + 3×0.028 + 17.4×0.022 — средняя зона ~0.87 (было ~0.97).
+  assert.ok(Math.abs(s70.powerMult - 0.8668) < 1e-4);
+  assert.ok(Math.abs(s70.dmgMult - 1.06) < 1e-4); // 0.85 + 3×0.012 + 17.4×0.010 (было ~1.09)
 
   // Демпфер и урон монотонно растут с этажом.
   let pp = -1, pd = -1;

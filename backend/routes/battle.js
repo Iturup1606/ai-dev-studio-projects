@@ -228,8 +228,12 @@ function registerBattleRoutes(app, deps) {
   app.get('/api/battle/combat-report/:userId', (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
-    const isPvp = req.query.mode === 'pvp';
-    const snapshot = buildBattleTeamSnapshot(user, { isPvp });
+    // Единое число мощи в превью/профиле/на главной: снапшот всегда без
+    // PvP-бонуса арены (isPvp:false), как heroPower. Параметр ?mode=pvp
+    // больше не раздваивает шкалу: в самом PvP-бою buildPlayerBattleTeam идёт
+    // с isPvp:true (арена +4% атаки/ур., VIP глушится) — это боевая ситуация,
+    // и её powerA честно показывается в результате боя, а не в «паспорте» отряда.
+    const snapshot = buildBattleTeamSnapshot(user, { isPvp: false });
     if (!snapshot.ok) return res.status(snapshot.status || 400).json({ error: snapshot.error, code: snapshot.code });
     // accountPower — ПОЛНАЯ мощь игрока (весь ростер + все бонусы), показывается в
     // шапке панели; разбивка ниже остаётся по боевому отряду.
@@ -625,6 +629,10 @@ function registerBattleRoutes(app, deps) {
     pvpEnergy.spend(user);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'pvp', pvpSessionId, opponentId });
 
+    // isPvp:true — боевая ситуация: здание арены даёт +4% атаки/ур., VIP-бонус
+    // глушится. Поэтому powerA PvP-боя может быть выше «паспортной» мощи отряда
+    // (heroPower/превью считаются с isPvp:false) ровно на бонус арены — это
+    // осознанная разница «поле боя vs паспорт», а не рассинхрон формул.
     const built = buildPlayerBattleTeam(user, { isPvp: true });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
     const { team, heroUids } = built;

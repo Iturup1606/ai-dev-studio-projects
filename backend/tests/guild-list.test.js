@@ -48,7 +48,7 @@ function mkBoss() {
     defeatedCount: 0,
     scaledPower: 200,
     powerPending: false,
-    hpFormulaVersion: 2,
+    hpFormulaVersion: 3,
   };
 }
 

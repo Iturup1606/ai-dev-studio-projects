@@ -362,7 +362,7 @@ test('HP босса масштабируется от суммарной сил�
   const { status, body } = await attack(app, {});
   assert.equal(status, 200);
   assert.equal(guild.boss.scaledPower, 2400, 'недоступный член u3 не учтён');
-  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2400 / 230)), 'maxHp = base * (1 + totalPower / POWER_REF)');
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2400 / 1250)), 'maxHp = base * (1 + totalPower / POWER_REF), REF=1250 (шкала 1.6.0)');
   // hp перед боем был поднят до нового maxHp; после боя снят только урон этой атаки.
   assert.equal(guild.boss.hp, guild.boss.maxHp - body.damageDealt, 'hp пересчитан вместе с maxHp');
   assert.equal(guild.boss.powerPending, false, 'пересчёт одноразовый');
@@ -376,15 +376,44 @@ test('сила альянса влияет на HP: слабый соло-игр
   };
   const solo = mkUser();
   const soloGuild = mkFreshBossGuild(solo);
-  const soloApp = mkApp(solo, soloGuild, {}, { squadPowers: { u1: 600 } });
+  // Калибровка 1.6.0 (единая боевая шкала): «типичный активный член» ~1000 мощи
+  // ⇒ соло maxHp ≈ 1.8× базы, REF=1250.
+  const soloApp = mkApp(solo, soloGuild, {}, { squadPowers: { u1: 1000 } });
   await attack(soloApp, {});
   const strong = mkUser();
   const strongGuild = mkFreshBossGuild(strong);
   const strongApp = mkApp(strong, strongGuild, {}, { squadPowers: { u1: 9000 } });
   await attack(strongApp, {});
-  assert.equal(soloGuild.boss.maxHp, Math.round(80000 * (1 + 600 / 230)), 'слабый соло-игрок — почти базовое HP');
-  assert.equal(strongGuild.boss.maxHp, Math.round(80000 * (1 + 9000 / 230)), 'сильный альянс — кратно больше');
+  assert.equal(soloGuild.boss.maxHp, Math.round(80000 * (1 + 1000 / 1250)), 'соло ~1000 мощи — 1.8× базы HP');
+  assert.equal(strongGuild.boss.maxHp, Math.round(80000 * (1 + 9000 / 1250)), 'сильный альянс — кратно больше');
   assert.ok(strongGuild.boss.maxHp > soloGuild.boss.maxHp * 3, 'HP растёт вместе с силой альянса');
+});
+
+// 1.6.0: переход на единую боевую шкалу мощи (v2→v3). scaledPower старой шкалы
+// переиспользовать нельзя — босс уходит на полный пересчёт от состава,
+// % прогресса сохраняется.
+test('миграция v2→v3: старый scaledPower отбрасывается, % прогресса сохранён', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const other = { ...mkUser(), id: 'u2' };
+  guild.members.push('u2');
+  guild.boss = {
+    ...mkBoss(1),
+    maxHp: 200000,
+    hp: 100000, // 50% прогресса
+    scaledPower: 4600, // старая шкала — не должна попасть в новую формулу
+    powerPending: false,
+    hpFormulaVersion: 2,
+  };
+  const app = mkApp(user, guild, {}, { kv: { u2: other }, squadPowers: { u1: 1200, u2: 1200 } });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.boss.hpFormulaVersion, 3, 'босс пересчитан текущей формулой');
+  assert.equal(guild.boss.scaledPower, 2400, 'scaledPower пересчитан от состава в новой шкале');
+  const expectedMax = Math.round(80000 * (1 + 2400 / 1250));
+  assert.equal(guild.boss.maxHp, expectedMax);
+  // hp = 50% нового maxHp минус урон этой атаки (пересчёт до боя).
+  assert.equal(guild.boss.hp, Math.round(expectedMax * 0.5) - body.damageDealt, '% прогресса перенесён на новую шкалу');
 });
 
 test('поражение: recoverUntil выставлен, попытка списана, повтор → 429 SQUAD_RECOVERING', async () => {
@@ -579,7 +608,7 @@ test('HP босса масштабируется по всем членам ал
   const { status } = await attack(app, {});
   assert.equal(status, 200);
   assert.equal(guild.boss.scaledPower, 2500, 'учтены все 25 членов, не первые 20');
-  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2500 / 230)));
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 2500 / 1250)));
 });
 
 // Релиз 1.5.2: параллельный пересчёт HP идёт один раз — синхронный флаг

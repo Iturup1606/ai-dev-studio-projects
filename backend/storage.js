@@ -17,7 +17,9 @@ const GUILD_CHEST_SPAWN_PREFIX = 'aob:guild:chestspawn:';
 const SECURITY_KEY = 'aob:security';
 const SHOP_ORDER_KEY_PREFIX = 'aob:shop:order:';
 const HEALTH_PING_KEY = 'age-of-blood:health-ping';
-const LOCAL_DATA_FILE = path.join(__dirname, 'game-data.json');
+// AOB_LOCAL_DATA_FILE — override пути локального сейва (тесты/временные инстансы),
+// чтобы не трогать боевой game-data.json.
+const LOCAL_DATA_FILE = process.env.AOB_LOCAL_DATA_FILE || path.join(__dirname, 'game-data.json');
 
 function getKvCredentials() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;

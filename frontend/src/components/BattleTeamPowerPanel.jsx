@@ -19,8 +19,9 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
     }
     let cancelled = false;
     setLoading(true);
-    const qs = battleMode === 'pvp' ? '?mode=pvp' : '';
-    api(`/api/battle/combat-report/${userId}${qs}`)
+    // Единая шкала: сервер всегда отдаёт снапшот без PvP-бонуса арены
+    // (как heroPower на главной), поэтому mode в запросе больше не нужен.
+    api(`/api/battle/combat-report/${userId}`)
       .then((data) => { if (!cancelled) setSnapshot(data); })
       .catch(() => { if (!cancelled) setSnapshot(null); })
       .finally(() => { if (!cancelled) setLoading(false); });

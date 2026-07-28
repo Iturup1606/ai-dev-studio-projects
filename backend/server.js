@@ -654,8 +654,10 @@ function centerFeaturedEnemy(team) {
 // F10-босс для новичка и убирает 118М-HP боссов на глубине. Калибровка (симуляция):
 // F10 лёгкий (L5 ~100%), стена макс-игрока ~F320-340. Башня/симы/тесты зовут
 // buildSuperMonsterTeam без scale — их прежняя формула не меняется.
-const DUNGEON_BOSS_POWER = 1.9;   // во сколько раз босс сильнее обычного моба этажа
-const DUNGEON_BOSS_HP = 2.7;      // множитель HP-бюджета босса
+// 1.6.0: боссы были острыми «шипами» мид-гейма (стартовый отряд: F20 92% → F30 2%).
+// Смягчены вместе с общим нёрфом монстров: POWER 1.9→1.6, HP 2.7→2.3.
+const DUNGEON_BOSS_POWER = 1.6;   // во сколько раз босс сильнее обычного моба этажа
+const DUNGEON_BOSS_HP = 2.3;      // множитель HP-бюджета босса
 const DUNGEON_BOSS_LEVEL_BONUS = 4;
 function dungeonBossScale(floor) {
   const s = dungeonScaling(floor);
@@ -1993,10 +1995,20 @@ function battleTeamPower(user) {
   return calcHeroPower(teamUser, (h) => statsAtLevel(h, user), getEquippedItems);
 }
 
-// Мощь конкретного отряда (для панели трёх отрядов на главной).
+// Мощь конкретного отряда (панель отрядов на главной, вкладка «Герои», пикер
+// отрядов гильд-босса, скейлинг HP гильд-босса). 1.6.0: ЕДИНАЯ шкала — тот же
+// боевой пайплайн, что heroPower и бой (buildPlayerBattleTeam со ВСЕМИ бонусами:
+// здания/исследования, экипировка лорда, витрина, крафт-бусты, синергия), а не
+// отдельная формула calcHeroPower. Итог: squadPowerFor(боевой отряд) ===
+// heroPower === powerA боя (±округление). Фолбэк на базовую формулу — только
+// если отряд не собран или профиль неполный.
 function squadPowerFor(user, uids) {
   const ids = (uids || []).filter(Boolean);
   if (!ids.length) return 0;
+  try {
+    const built = buildPlayerBattleTeam(user, { isPvp: false, heroUids: ids });
+    if (built.ok) return Math.round(teamPowerSum(built.team));
+  } catch { /* неполный профиль — базовый расчёт ниже */ }
   const teamUser = {
     ...user,
     heroes: (user.heroes || []).filter((h) => ids.includes(h.uid)),
