@@ -60,6 +60,8 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [config, setConfig] = useState(null);
   const [configDraft, setConfigDraft] = useState({});
   const [configResult, setConfigResult] = useState(null);
+  const [alliances, setAlliances] = useState(null);
+  const [segments, setSegments] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
@@ -181,6 +183,42 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Кто сколько вложил реальных денег (сводка по никам).
   async function loadRole() {
     try { const d = await adminGet('/api/admin/session'); setRole(d?.role || null); } catch { /* не критично */ }
+  }
+
+  async function loadAlliances() {
+    setBusy(true); setError('');
+    try { setAlliances(await adminGet('/api/admin/alliances')); } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function disbandAlliance(id, name) {
+    if (!window.confirm(`Распустить альянс «${name}» (${id})? Участники останутся без клана. Действие необратимо.`)) return;
+    setBusy(true); setError('');
+    try { await adminRequest(`/api/admin/alliances/${encodeURIComponent(id)}/disband`, {}); await loadAlliances(); }
+    catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function transferAlliance(id) {
+    const userId = window.prompt('ID нового магистра (должен состоять в альянсе):');
+    if (!userId) return;
+    setBusy(true); setError('');
+    try { await adminRequest(`/api/admin/alliances/${encodeURIComponent(id)}/transfer`, { userId: userId.trim() }); await loadAlliances(); }
+    catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function loadSegments() {
+    setBusy(true); setError('');
+    try { setSegments(await adminGet('/api/admin/segments')); } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  /** Подставляет сегмент в форму рассылки: аудитория = список ID. */
+  function mailToSegment(seg) {
+    changeMailDraft({ audience: { type: 'user_ids', userIds: (seg.userIds || []).join(', ') } });
+    setNav('content');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function loadConfig() {
@@ -457,6 +495,70 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             </div>
           </>
         ) : <p className="admin-mod__empty">Нажми «Обновить», чтобы увидеть текущее состояние.</p>}
+      </section>
+
+      <section className="admin-economy__panel admin-alliances" data-group="players">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Альянсы</h2>
+            <p>Состав, казна, босс и активные войны. «Загружено» меньше «в списке» — часть профилей не найдена (десинк).</p>
+          </div>
+          <button type="button" disabled={busy} onClick={loadAlliances}>Загрузить</button>
+        </div>
+        {alliances && (
+          <div className="admin-economy__table-wrap">
+            <p className="admin-player__hint">Альянсов: {alliances.total}</p>
+            <table>
+              <thead><tr><th>Название</th><th>Ур.</th><th>Состав</th><th>Магистр</th><th>Босс</th><th>Война</th><th>Действия</th></tr></thead>
+              <tbody>
+                {(alliances.alliances || []).map((a) => (
+                  <tr key={a.id}>
+                    <td>{a.tag ? `[${a.tag}] ` : ''}{a.name}</td>
+                    <td>{a.level}</td>
+                    <td>{a.membersLoaded}/{a.memberCount}</td>
+                    <td>{a.ownerName || a.ownerId}</td>
+                    <td>{a.boss ? `ур.${a.boss.level} · ${Math.round((a.boss.hp / (a.boss.maxHp || 1)) * 100)}%` : '—'}</td>
+                    <td>{a.war ? `с ${a.war.opponentId}` : '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <button type="button" className="btn-tiny" disabled={busy || role !== 'owner'} onClick={() => transferAlliance(a.id)}>Магистр</button>
+                      {' '}
+                      <button type="button" className="btn-tiny" disabled={busy || role !== 'owner'} onClick={() => disbandAlliance(a.id, a.name)}>Распустить</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(alliances.alliances || []).length && <p className="admin-mod__empty">Альянсов пока нет.</p>}
+          </div>
+        )}
+      </section>
+
+      <section className="admin-economy__panel admin-segments" data-group="content">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Сегменты игроков</h2>
+            <p>Готовые выборки для адресной рассылки — вместо письма всей базе. «Написать» подставит список ID в форму почты.</p>
+          </div>
+          <button type="button" disabled={busy} onClick={loadSegments}>Загрузить</button>
+        </div>
+        {segments && (
+          <div className="admin-economy__table-wrap">
+            <p className="admin-player__hint">Всего игроков: {segments.totalPlayers}</p>
+            <table>
+              <thead><tr><th>Сегмент</th><th>Игроков</th><th>Примеры</th><th></th></tr></thead>
+              <tbody>
+                {(segments.segments || []).map((seg) => (
+                  <tr key={seg.id}>
+                    <td>{seg.label}<br /><small style={{ opacity: 0.6 }}>{seg.hint}</small></td>
+                    <td><b>{fmt(seg.count)}</b></td>
+                    <td style={{ fontSize: 11, opacity: 0.75 }}>{(seg.sample || []).map((p) => p.name).join(', ') || '—'}</td>
+                    <td><button type="button" className="btn-tiny" disabled={!seg.count} onClick={() => mailToSegment(seg)}>Написать</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="admin-economy__panel admin-config" data-group="system">

@@ -191,6 +191,7 @@ const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLE
 const { createAdminAudit } = require('./admin-audit');
 const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const remoteConfig = require('./remote-config');
+const { registerAdminAllianceRoutes } = require('./admin-alliances');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
@@ -1870,6 +1871,13 @@ app.get('/api/admin/liveops', adminAuth, guardAsync(async (req, res) => {
   const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
   res.json(await buildLiveops(allUsers, { storage }));
 }));
+registerAdminAllianceRoutes(app, {
+  // guilds объявлен ниже по файлу — передаём геттер (роуты читают его уже в
+  // рантайме запроса, когда карта гильдий инициализирована).
+  adminAuth, getGuilds: () => guildsRef || {}, users, storage, saveDataToDisk,
+  gate: (role) => requireRole(role === 'owner' ? ROLES.OWNER : ROLES.SUPPORT),
+  audit: (req, action, target, meta) => adminAudit.record(req, { action, target, meta }),
+});
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
