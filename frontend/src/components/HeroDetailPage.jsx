@@ -107,7 +107,7 @@ export default function HeroDetailPage({
   onBack, onCodex, onPrev, onNext,
 }) {
   const { t } = useI18n();
-  const power = estimateHeroPower(hero);
+  // gearAdd объявлен ниже — считаем мощь после него (см. ниже по функции).
   const rarityStyle = RARITY_STYLES[rarity] || RARITY_STYLES.common;
   const catalogEntry = HEROES_CATALOG.find((c) => c.templateId === hero.templateId);
   const maxLevel = hero.level >= 50;
@@ -117,13 +117,18 @@ export default function HeroDetailPage({
   // Ключ стихии для иконки-бейджа (fire/ice/lightning/neutral).
   const rawElementKey = local.elementKey || catalogEntry?.elementKey || null;
   const elementKey = ['fire', 'ice', 'lightning', 'neutral'].includes(rawElementKey) ? rawElementKey : null;
-  // Отображаемые боевые статы — как в кодексе (CodexDetail): приоритет у
-  // каталожного combatProfile (дизайн-статы героя), серверный per-level —
-  // фолбэк, если у шаблона нет профиля. Экипировка докидывается дельтой
-  // боевых формул mapHeroForPublic.
+  // Отображаемые боевые статы: приоритет у СЕРВЕРНОГО combatProfile (он считается
+  // от реальных статов героя — уровень, звёзды, экспертиза, прокачка), каталог —
+  // фолбэк для полей, которых сервер не прислал. Экипировка докидывается дельтой.
   const stats = hero.stats || hero.base || {};
   const gearAdd = gearStats || { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
-  const mergedCp = { ...hero.combatProfile, ...catalogEntry?.combatProfile };
+  // Мощь = герой + вклад надетой экипировки (иначе цифра не реагировала на вещи).
+  const power = estimateHeroPower(hero, gearAdd);
+  // Порядок важен: СЕРВЕРНЫЙ профиль перекрывает каталожный, а не наоборот.
+  // Каталог статичен, поэтому при обратном порядке уровни, звёзды, экспертиза и
+  // прокачка характеристик не меняли показанные ATK/DEF/SPD — игрок вкладывался,
+  // а цифры стояли. Каталог остаётся фолбэком для полей, которых нет у сервера.
+  const mergedCp = { ...catalogEntry?.combatProfile, ...hero.combatProfile };
   const combat = resolveCombatProfile({
     ...hero,
     // resolveCombatProfile берёт hero.maxHp раньше cp.hp — отдаём ему HP каталога.

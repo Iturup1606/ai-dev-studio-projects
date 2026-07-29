@@ -80,6 +80,18 @@ function registerAllianceRoutes(app, deps) {
         const requestId = req.securityContext?.requestId;
         const prev = alliance.readGuildProcessed(guild, requestId);
         const applied = alliance.donateTreasury(user, guild, { gold, wood, stone, iron }, prev ? { applied: prev.donated || {} } : {});
+        // Раньше при нулевом зачислении роут отвечал 200 и «ничего не происходило»:
+        // игрок не понимал, что казна уже полна или ресурсов не хватает.
+        if (!prev && !Object.keys(applied).length) {
+          return {
+            status: 400,
+            body: {
+              error: 'Ничего не зачислено: казна уже заполнена по этим ресурсам или их не хватает',
+              code: 'TREASURY_NOTHING_DONATED',
+              treasury: guild.treasury,
+            },
+          };
+        }
         alliance.markGuildProcessed(guild, requestId, { donated: applied });
         const response = { status: 200, body: { treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }), user: publicState(user) } };
         markResult(response);

@@ -99,17 +99,23 @@ export const GEAR_SLOT_ICONS = { weapon: '⚔️', helm: '⛑️', armor: '🛡�
 // Зеркало backend/hero-power.js: взвешенные статы + уровни статов. Клиентская
 // оценка без талантов аккаунта; если сервер прислал hero.power — берём его.
 const STAT_LEVEL_POWER_UI = { defense: 8, critChance: 12, critDamage: 6, attackSpeed: 10, health: 4 };
-export function estimateHeroPower(hero) {
+export function estimateHeroPower(hero, gearAdd = null) {
   if (!hero) return 0;
+  // Вклад экипировки Лорда в статы этого героя (str/int/sta/agi/acc) — те же
+  // веса, что у базовых статов. Без него мощь в карточке не менялась при
+  // надевании вещей, хотя статы ниже росли.
+  const g = gearAdd || {};
+  const gearPower = (g.str || 0) * 2.2 + (g.int || 0) * 1.4 + (g.sta || 0)
+    + (g.agi || 0) * 0.9 + (g.acc || 0);
   const fromServer = Number(hero.power);
-  if (Number.isFinite(fromServer) && fromServer > 0) return Math.round(fromServer);
+  if (Number.isFinite(fromServer) && fromServer > 0) return Math.round(fromServer + gearPower);
   const s = hero.stats || hero.base || {};
   let p = (s.str || 0) * 2.2 + (s.int || 0) * 1.4 + (s.sta || 0) + (s.agi || 0) * 0.9 + (s.acc || 0);
   const lv = hero.statLevels || {};
   for (const [k, mult] of Object.entries(STAT_LEVEL_POWER_UI)) {
     p += Math.max(0, (lv[k] || 1) - 1) * mult;
   }
-  return Math.round(p);
+  return Math.round(p + gearPower);
 }
 
 /** Слот экипировки сбоку от фигуры: заполненный — иконка с рамкой редкости, пустой — «+». */

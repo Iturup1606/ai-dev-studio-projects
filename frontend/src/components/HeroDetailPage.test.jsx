@@ -148,26 +148,32 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(skillsRow.querySelector('.hdp-skill__ult')).toBeTruthy();
   });
 
-  it('статы страницы == resolveCombatProfile с мерджем каталога (как в кодексе)', () => {
-    // maxHp/combatProfile сервера (per-level) не должны перекрывать каталог.
-    const hero = makeOwnedHero({
-      maxHp: 1600,
-      combatProfile: { hp: 1600, atk: 43, def: 18, spd: 10, crit: 6, int: 10 },
-    });
+  it('статы страницы берутся с СЕРВЕРА, а не из статичного каталога', () => {
+    // Регрессия: каталожный combatProfile перекрывал серверный, поэтому уровни,
+    // звёзды, экспертиза и прокачка характеристик не меняли ATK/DEF/SPD —
+    // игрок вкладывал ресурсы, а цифры на карточке стояли на месте.
+    const serverCp = { hp: 1600, atk: 43, def: 18, spd: 10, crit: 6, int: 10 };
+    const hero = makeOwnedHero({ maxHp: 1600, combatProfile: serverCp });
     wrap(<HeroDetailPage hero={hero} />);
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
-    // Эталон — тот же мердж, что показывает кодекс (каталожный combatProfile
-    // приоритетнее серверного per-level, включая HP).
-    const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
     expect(values).toEqual([
-      String(catalogCp.atk),
-      String(catalogCp.int),
-      String(catalogCp.def),
-      String(catalogCp.spd),
-      `${catalogCp.crit}%`,
-      formatHeroHp(catalogCp.hp),
+      String(serverCp.atk),
+      String(serverCp.int),
+      String(serverCp.def),
+      String(serverCp.spd),
+      `${serverCp.crit}%`,
+      formatHeroHp(serverCp.hp),
     ]);
+  });
+
+  it('каталог остаётся фолбэком, если сервер профиль не прислал', () => {
+    const hero = makeOwnedHero({ combatProfile: undefined });
+    wrap(<HeroDetailPage hero={hero} />);
+    const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
+    const stats = screen.getByTestId('hero-stats');
+    const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
+    expect(values[0]).toBe(String(catalogCp.atk));
   });
 
   it('статы включают бонус экипировки (gearStats) боевыми формулами бэка', () => {

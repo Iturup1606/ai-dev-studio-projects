@@ -511,7 +511,11 @@ function donateGlory(user, guild, amount, { sharedApplied = false } = {}) {
 // списываем с игрока ровно те же суммы, в казну не добавляем.
 // Возвращает фактически списанные суммы { [resource]: amount }.
 function donateTreasury(user, guild, resources, { applied = null } = {}) {
-  const cap = 50000 + (guild.buildings?.treasury || 1) * 15000;
+  // 1.8.1: лимит казны не был умножен на ECON_SCALE, хотя вся остальная
+  // экономика файла в нём (награды босса, сундуки). Потолок 65 000 при ресурсах
+  // игроков в сотни тысяч забивался мгновенно, и вклад молча отклонялся —
+  // игроки жаловались «не получается вложить ресурсы».
+  const cap = (50000 + (guild.buildings?.treasury || 1) * 15000) * ECON_SCALE;
   const donated = {};
   for (const [key, val] of Object.entries(resources || {})) {
     const n = Math.max(0, Math.floor(val));

@@ -887,3 +887,40 @@ describe('alliance chat — cleanChatText (1.5.2)', () => {
     assert.ok(alliance.addChatMessage(guild, 'u1', 'a'.repeat(500), users).message.text.length <= 280, 'лимит длины');
   });
 });
+
+describe('казна альянса — лимит вклада (1.8.1)', () => {
+  it('лимит масштабирован экономикой: вклад в сотни тысяч проходит', () => {
+    const user = mockUser();
+    user.resources.gold = 500_000;
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    guild.treasury = { gold: 0, wood: 0, stone: 0, iron: 0 };
+
+    const donated = alliance.donateTreasury(user, guild, { gold: 300_000 });
+    assert.equal(donated.gold, 300_000, 'вклад не должен упираться в старый потолок 65k');
+    assert.equal(guild.treasury.gold, 300_000);
+    assert.equal(user.resources.gold, 200_000, 'ресурсы списаны ровно на зачисленное');
+  });
+
+  it('при полной казне ничего не списывается с игрока', () => {
+    const user = mockUser();
+    user.resources.gold = 100_000;
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    // Забиваем казну выше потолка — дальнейший вклад невозможен.
+    guild.treasury = { gold: 99_999_999, wood: 0, stone: 0, iron: 0 };
+
+    const donated = alliance.donateTreasury(user, guild, { gold: 50_000 });
+    assert.deepEqual(donated, {}, 'зачислять нечего');
+    assert.equal(user.resources.gold, 100_000, 'золото игрока не должно пропасть');
+  });
+
+  it('вклад ограничен тем, что реально есть у игрока', () => {
+    const user = mockUser();
+    user.resources.gold = 1_000;
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    guild.treasury = { gold: 0, wood: 0, stone: 0, iron: 0 };
+
+    const donated = alliance.donateTreasury(user, guild, { gold: 999_999 });
+    assert.equal(donated.gold, 1_000);
+    assert.equal(user.resources.gold, 0);
+  });
+});
