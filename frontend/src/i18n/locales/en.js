@@ -1124,6 +1124,7 @@ export default {
     prevHero: 'Previous hero',
     nextHero: 'Next hero',
     statLevel: 'LV',
+    lockedSlot: 'Soon',
   },
   soon: {
     text: 'Coming soon',

@@ -1124,6 +1124,7 @@ export default {
     prevHero: '上一个英雄',
     nextHero: '下一个英雄',
     statLevel: '等级',
+    lockedSlot: '敬请期待',
   },
   soon: {
     text: '敬请期待',

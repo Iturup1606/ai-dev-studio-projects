@@ -43,17 +43,20 @@ beforeEach(() => {
 });
 
 describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', () => {
-  it('слоты: слева weapon/helm, справа armor/boots + ring мелким', () => {
+  it('6 ячеек 3+3: слева weapon/helm/ring, справа armor/boots + закрытая', () => {
     wrap(<HeroDetailPage hero={makeOwnedHero()} rarity="rare" />);
     const left = document.querySelector('.hdp-slots--left');
     const right = document.querySelector('.hdp-slots--right');
-    expect(left.querySelector('[data-testid="gear-slot-weapon"]')).toBeTruthy();
-    expect(left.querySelector('[data-testid="gear-slot-helm"]')).toBeTruthy();
-    expect(right.querySelector('[data-testid="gear-slot-armor"]')).toBeTruthy();
-    expect(right.querySelector('[data-testid="gear-slot-boots"]')).toBeTruthy();
-    const ring = right.querySelector('[data-testid="gear-slot-ring"]');
-    expect(ring).toBeTruthy();
-    expect(ring.className).toMatch(/hdp-slot--sm/);
+    ['weapon', 'helm', 'ring'].forEach((s) => {
+      expect(left.querySelector(`[data-testid="gear-slot-${s}"]`)).toBeTruthy();
+    });
+    ['armor', 'boots'].forEach((s) => {
+      expect(right.querySelector(`[data-testid="gear-slot-${s}"]`)).toBeTruthy();
+    });
+    const locked = screen.getByTestId('gear-slot-locked');
+    expect(right.contains(locked)).toBe(true);
+    expect(locked.disabled).toBe(true);
+    expect(locked.textContent).toMatch(/Скоро/);
   });
 
   it('слоты-карточки: подпись имени предмета / имени слота, рамка редкости', () => {
@@ -99,7 +102,7 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(order).toEqual(['hdp-meta', 'hdp-stats', 'hdp-skills', 'hdp-cost', 'hdp-actions']);
   });
 
-  it('шапка: редкость со звёздами, уровень; статы ATK/DEF/SPD; навыки с меткой A', () => {
+  it('шапка: редкость со звёздами, уровень; ВСЕ статы STR/INT/STA/AGI/ACC; навыки с меткой A', () => {
     wrap(
       <HeroDetailPage
         hero={makeOwnedHero({ power: 777 })}
@@ -111,7 +114,8 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(meta.textContent).toMatch(/★/);
     expect(meta.textContent).toMatch(/10/); // уровень
     const stats = screen.getByTestId('hero-stats');
-    ['ATK', 'DEF', 'SPD'].forEach((label) => {
+    expect(stats.querySelectorAll('.hdp-stat').length).toBe(5);
+    ['Атака', 'Интеллект', 'Здоровье', 'Скорость', 'Крит'].forEach((label) => {
       expect(stats.textContent).toContain(label);
     });
     const banner = screen.getByTestId('hero-power-banner');
@@ -196,14 +200,34 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(onLevelUp).toHaveBeenCalledTimes(1);
   });
 
-  it('нижняя навигация подсвечивает активный раздел и зовёт onSection', () => {
-    const onSection = vi.fn();
-    wrap(<HeroDetailPage hero={makeOwnedHero()} onSection={onSection} />);
+  it('нижние вкладки переключают страницы (не скролл-якоря)', () => {
+    wrap(
+      <HeroDetailPage
+        hero={makeOwnedHero()}
+        pages={{
+          stars: <div data-testid="page-stars-content">STARS</div>,
+          skills: <div>SKILLS</div>,
+          expertise: <div>EXP</div>,
+        }}
+      />,
+    );
+    // По умолчанию — страница «Герой».
+    expect(screen.getByTestId('hero-power-banner')).toBeTruthy();
     expect(screen.getByTestId('hero-nav-hero').className).toMatch(/hdp-nav__btn--active/);
+    // «Старс» — страница слияния вместо layout героя.
+    fireEvent.click(screen.getByTestId('hero-nav-stars'));
+    expect(screen.queryByTestId('hero-power-banner')).toBeNull();
+    expect(screen.getByTestId('hero-page-stars')).toBeTruthy();
+    expect(screen.getByTestId('page-stars-content')).toBeTruthy();
+    expect(screen.getByTestId('hero-nav-stars').className).toMatch(/hdp-nav__btn--active/);
+    // «Скилы» / «Мастерство» — свои страницы.
     fireEvent.click(screen.getByTestId('hero-nav-skills'));
-    expect(onSection).toHaveBeenCalledWith('skills');
-    expect(screen.getByTestId('hero-nav-skills').className).toMatch(/hdp-nav__btn--active/);
-    expect(screen.getByTestId('hero-nav-hero').className).not.toMatch(/hdp-nav__btn--active/);
+    expect(screen.getByTestId('hero-page-skills')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('hero-nav-expertise'));
+    expect(screen.getByTestId('hero-page-expertise')).toBeTruthy();
+    // Назад на «Герой».
+    fireEvent.click(screen.getByTestId('hero-nav-hero'));
+    expect(screen.getByTestId('hero-power-banner')).toBeTruthy();
   });
 });
 
@@ -303,5 +327,18 @@ describe('HeroesTab · детальная страница (интеграция
     await openDetail(catalogHero.name);
     fireEvent.click(screen.getByTestId('hero-back'));
     expect(screen.queryByTestId('hero-power-banner')).toBeNull();
+  });
+
+  it('вкладки рендерят реальные секции: Старс / Скилы / Мастерство', async () => {
+    renderTab([makeOwnedHero()]);
+    await openDetail(catalogHero.name);
+    fireEvent.click(screen.getByTestId('hero-nav-stars'));
+    expect(document.querySelector('[data-testid="hero-page-stars"] .star-up-wrap, [data-testid="hero-page-stars"] .empty-text')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('hero-nav-skills'));
+    expect(document.querySelector('[data-testid="hero-page-skills"] .skills-list')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('hero-nav-expertise'));
+    expect(document.querySelector('[data-testid="hero-page-expertise"] .expertise-wrap')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('hero-nav-hero'));
+    expect(screen.getByTestId('hero-power-banner')).toBeTruthy();
   });
 });

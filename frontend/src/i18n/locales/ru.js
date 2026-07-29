@@ -1128,6 +1128,7 @@ export default {
     prevHero: 'Предыдущий герой',
     nextHero: 'Следующий герой',
     statLevel: 'УР',
+    lockedSlot: 'Скоро',
   },
   soon: {
     text: 'Скоро',

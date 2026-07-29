@@ -157,17 +157,23 @@
 
 .hdp-slot--filled .hdp-slot__caption { color: #e8dcc0; }
 
-.hdp-slot--sm { width: 52px; }
-.hdp-slot--sm .hdp-slot__icon { width: 42px; height: 42px; }
-.hdp-slot--sm .hdp-slot__img,
-.hdp-slot--sm .hdp-slot__emoji { width: 30px; height: 30px; font-size: 22px; }
-.hdp-slot--sm .hdp-slot__plus { font-size: 20px; }
-
 .hdp-slot__plus {
   font-size: 26px;
   color: rgba(200, 212, 232, 0.5);
   line-height: 1;
 }
+
+/* Закрытая ячейка (будущий 6-й слот): замок + «Скоро», недоступна */
+.hdp-slot--locked { cursor: default; }
+
+.hdp-slot--locked .hdp-slot__icon {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.hdp-slot__lock { font-size: 22px; }
+
+.hdp-slot--locked .hdp-slot__caption { color: rgba(200, 212, 232, 0.45); }
 
 .hdp-slot__img,
 .hdp-slot__emoji {
@@ -330,6 +336,36 @@
   object-fit: contain;
 }
 
+.hdp-stat__icon--emoji {
+  font-size: 18px;
+  line-height: 20px;
+}
+
+/* ── Страницы вкладок (Мастерство / Старс / Скилы) ── */
+.hdp-page {
+  width: 100%;
+  padding: 6px 2px 10px;
+}
+
+.hdp-page__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.hdp-page__name {
+  font-size: 12px;
+  color: rgba(200, 212, 232, 0.6);
+}
+
+.hdp-page__title {
+  margin: 0;
+  font-size: 20px;
+  color: #f2e7c8;
+}
+
 .hdp-stat b {
   font-size: 17px;
   color: #f2e7c8;
@@ -465,8 +501,6 @@
   .hdp-slot { width: 60px; }
   .hdp-slot__icon { width: 50px; height: 50px; }
   .hdp-slot__img, .hdp-slot__emoji { width: 36px; height: 36px; font-size: 25px; }
-  .hdp-slot--sm { width: 46px; }
-  .hdp-slot--sm .hdp-slot__icon { width: 38px; height: 38px; }
   .hdp-arrow { width: 36px; height: 36px; font-size: 22px; }
   .hdp-power b { font-size: 30px; }
   .hdp-panel { padding: 8px 10px 10px; gap: 8px; }

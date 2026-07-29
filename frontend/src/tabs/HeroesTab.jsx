@@ -992,10 +992,6 @@ export default function HeroesTab({
     }
   }
 
-  const scrollToHeroSection = (id) => {
-    document.getElementById(`hero-section-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   // «Снять всё»: последовательно снимаем все надетые предметы героя.
   const [unequipAllBusy, setUnequipAllBusy] = useState(false);
   async function handleUnequipAll() {
@@ -1072,7 +1068,24 @@ export default function HeroesTab({
                 onCodex={() => setDetailCodexOpen(true)}
                 onPrev={prevHero ? () => switchHero(prevHero) : null}
                 onNext={nextHero ? () => switchHero(nextHero) : null}
-                onSection={scrollToHeroSection}
+                pages={{
+                  stars: (
+                    <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
+                      backpackCount={dupCards} onFuse={onFuse} />
+                  ),
+                  skills: (
+                    <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources} />
+                  ),
+                  expertise: (
+                    <ExpertiseSection
+                      hero={hero}
+                      resources={resources}
+                      onAllocate={onAllocateExpertise}
+                      onReset={onResetExpertise}
+                      research={research}
+                    />
+                  ),
+                }}
               />
             );
           })()}
@@ -1085,49 +1098,6 @@ export default function HeroesTab({
             />,
             document.body
           )}
-
-          <h4 className="section-title" id="hero-section-stars">⭐ {t('heroesUi.stars')}</h4>
-          <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
-            backpackCount={(cardBackpack && cardBackpack[hero.templateId]) || 0} onFuse={onFuse} />
-
-          <h4 className="section-title" id="hero-section-stats">{t('heroesUi.stats')}</h4>
-          <div className="stats-bars">
-            {(() => {
-              const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
-              const combat = resolveCombatProfile({
-                ...hero,
-                combatProfile: { ...catalogCp, ...hero.combatProfile },
-              });
-              return COMBAT_STAT_ORDER.map((k) => {
-                const meta = COMBAT_STAT_META[k];
-                return (
-                  <StatBar
-                    key={k}
-                    label={meta.label}
-                    icon={meta.icon}
-                    value={combat[k]}
-                    displayValue={formatCombatStat(k, combat[k])}
-                    max={meta.max}
-                    color={meta.color}
-                    statKey={k}
-                    showHelp
-                  />
-                );
-              });
-            })()}
-          </div>
-
-          <h4 className="section-title" id="hero-section-skills">{t('heroes.skills')}</h4>
-          <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources} />
-
-          <h4 className="section-title" id="hero-section-expertise">{t('heroes.expertiseTitle')}</h4>
-          <ExpertiseSection
-            hero={hero}
-            resources={resources}
-            onAllocate={onAllocateExpertise}
-            onReset={onResetExpertise}
-            research={research}
-          />
 
           <HeroGearSheet
             slot={gearSlot}
