@@ -450,61 +450,6 @@ const MONSTER_TYPE_MODS = {
   'tomb-guardian': { hpMult: 1.15, defPct: 0.06 },
 };
 
-/**
- * Расы монстров для круга humans > beasts > mages > humans (бонус +10% в combat-engine).
- * Звери/демоны/монстры → beasts; духи/ведьмы/некро-кастеры → mages;
- * скелеты-воины/проклятые люди/бандиты → humans.
- */
-const MONSTER_RACES = {
-  goblin: 'beasts',
-  wolf: 'beasts',
-  skeleton: 'humans',
-  slime: 'beasts',
-  spider: 'beasts',
-  orc: 'beasts',
-  bat: 'beasts',
-  zombie: 'beasts',
-  wraith: 'mages',
-  troll: 'beasts',
-  imp: 'beasts',
-  bear: 'beasts',
-  bandit: 'humans',
-  lizardman: 'beasts',
-  mushroom: 'beasts',
-  ghost: 'mages',
-  harpy: 'beasts',
-  minotaur: 'beasts',
-  gargoyle: 'beasts',
-  swamp_hag: 'mages',
-  frostfang: 'beasts',
-  infernal_rift_demon: 'beasts',
-  shadow_wolf: 'beasts',
-  bloodwing_spider: 'beasts',
-  blood_beast: 'beasts',
-  mire_hydra: 'beasts',
-  bone_scorpion: 'beasts',
-  void_jelly: 'mages',
-  cavern_maw: 'beasts',
-  'undead-pirate-captain': 'humans',
-  'skeleton-archer': 'humans',
-  'skeleton-shield-warrior': 'humans',
-  'undead-foot-soldier': 'humans',
-  'skeleton-vanguard': 'humans',
-  'graveyard-archer': 'humans',
-  'crypt-reaper': 'beasts',
-  'bone-berserker': 'humans',
-  'ossuary-spearman': 'humans',
-  'fallen-templar': 'humans',
-  'bone-hexer': 'mages',
-  'crypt-duelist': 'humans',
-  'tomb-guardian': 'humans',
-};
-
-/** Раса монстра по id (null, если монстр вне каталога — движок тогда бонус не даёт). */
-function pveMonsterRace(id) {
-  return MONSTER_RACES[id] || null;
-}
-
 function getMonsterTypeMods(monsterId) {
   return MONSTER_TYPE_MODS[monsterId] || { damageMult: 1, hpMult: 1 };
 }
@@ -644,6 +589,14 @@ function dungeonEffectiveDifficulty(floor) {
 // (0.5/этаж) никуда не делся, множители монотонны и на глубине >1.
 const DUNGEON_MID_STAT_SLOPE = 0.022; // было 0.028 — мид-гейм (F30–100) полегче
 const DUNGEON_MID_DMG_SLOPE = 0.010;  // было 0.012
+// 1.7.0: владелец — «монстров подземелья уменьшить на 15%». Глобальный ×0.85 к
+// демпферу статов (HP через sta и урон через str/int — оба идут от statMult,
+// поэтому минус ровно 15% «силы»). Форма кривой (тривиальный старт F1–10, средняя
+// зона к F60–80, стена F110+) сохранена — множитель идёт «поверх», slope'ы и dd
+// не тронуты. dmgMult-кривую НЕ множим, иначе статы урона (statMult × dmgMult)
+// получили бы двойной нёрф ×0.72. Боссы данжа — тот же ×0.85 через
+// DUNGEON_BOSS_POWER в server.js (1.6→1.36); HP-бюджет босса сохранён.
+const DUNGEON_MONSTER_NERF = 0.85;
 function dungeonScaling(floor) {
   const dd = dungeonEffectiveDifficulty(floor);
   const easyDd = Math.min(dd, DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE);
@@ -699,7 +652,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     const s = dungeonScaling(ctx.floor);
     level = s.level;
     baseGrowth = 1;            // весь рост силы подземелья заложен в демпфер s.powerMult
-    dungeonPower = s.powerMult;
+    dungeonPower = s.powerMult * DUNGEON_MONSTER_NERF; // 1.7.0: монстры данжа −15%
     dmgMult = s.dmgMult;
   } else if (softHighFloor) {
     level = Math.round(13 + (difficulty - 20) * 0.28);
@@ -738,7 +691,6 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       unitType: 'monster',
       name: pveMonsterDisplayName(monsterId),
       element: base.element,
-      race: pveMonsterRace(monsterId),
       rarity: base.rarity,
       level: lvl,
       stats: {
@@ -767,8 +719,6 @@ module.exports = {
   UNDEAD_MONSTER_IDS,
   MONSTER_TYPE_MODS,
   MONSTER_BASE_STATS,
-  MONSTER_RACES,
-  pveMonsterRace,
   getMonsterTypeMods,
   resolvePveEnemyArt,
   pickMonsterIdForArt,
@@ -786,5 +736,6 @@ module.exports = {
   isDungeonFloor,
   dungeonEffectiveDifficulty,
   dungeonScaling,
+  DUNGEON_MONSTER_NERF,
   buildEnemyHeroTeam,
 };

@@ -12,6 +12,7 @@ const {
   isDungeonFloor,
   dungeonEffectiveDifficulty,
   dungeonScaling,
+  DUNGEON_MONSTER_NERF,
   MONSTER_BASE_STATS,
 } = require('../pve-monsters');
 const { simulateBattle } = require('../combat-engine');
@@ -84,8 +85,10 @@ test('F1: уровни 1/2/3, статы приглушены пологой к�
   assert.deepEqual(team.map((e) => e.level), [1, 2, 3]);
   // Первый монстр — infernal_rift_demon (детерминированный сид), str из базы 34.
   // dd=0.3 → level 1, powerMult=0.4084, dmgMult=0.8536; statMult(lvl1)=powerMult.
+  // 1.7.0: поверх — глобальный нёрф монстров данжа ×0.85 (DUNGEON_MONSTER_NERF).
   const s = dungeonScaling(1);
-  const expected = Math.round(34 * (1 * s.powerMult) * s.dmgMult);
+  const expected = Math.round(34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF) * s.dmgMult);
+  assert.equal(DUNGEON_MONSTER_NERF, 0.85);
   assert.equal(team[0].templateId, 'infernal_rift_demon');
   assert.equal(team[0].stats.str, expected);
   assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5,
@@ -169,8 +172,11 @@ test('винрейт-коридор: стартовый отряд легко п
     assert.ok(wr(floor) >= 90, `F${floor}: вход должен быть лёгким (винрейт ≥90%)`);
   }
   // Сложность растёт по восходящей: глубокие этажи заметно тяжелее входа.
+  // 1.7.0 (нёрф монстров ×0.85): коридор сместился на ~10 этажей вниз по сложности —
+  // «уже не лёгкий» для стартового отряда теперь F50 (~60%), а не F40 (~75%).
   const wF10 = wr(10);
   const wF40 = wr(40);
+  const wF50 = wr(50);
   assert.ok(wF40 < wF10, `F40 (${wF40.toFixed(0)}%) должен быть тяжелее F10 (${wF10.toFixed(0)}%)`);
-  assert.ok(wF40 <= 75, `F40 (${wF40.toFixed(0)}%) для стартового отряда уже не «лёгкий»`);
+  assert.ok(wF50 <= 75, `F50 (${wF50.toFixed(0)}%) для стартового отряда уже не «лёгкий»`);
 });

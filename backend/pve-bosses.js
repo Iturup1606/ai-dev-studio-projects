@@ -18,7 +18,6 @@ const SUPER_MONSTER_TEMPLATES = {
     name: 'Колосс Могильной Пасти',
     element: 'neutral',
     role: 'tank',
-    race: 'beasts',
     base: { str: 24, int: 9, sta: 32, agi: 8, acc: 11 },
     skills: [
       { slot: 1, icon: '🪓', name: 'Могильный Разлом', unlockLevel: 1 },
@@ -32,7 +31,6 @@ const SUPER_MONSTER_TEMPLATES = {
     name: 'Матриарх Кровавых Корней',
     element: 'neutral',
     role: 'mage',
-    race: 'mages',
     base: { str: 11, int: 30, sta: 18, agi: 14, acc: 20 },
     skills: [
       { slot: 1, icon: '🌿', name: 'Кровавые Лозы', unlockLevel: 1, behavior: { mark: true } },
@@ -46,7 +44,6 @@ const SUPER_MONSTER_TEMPLATES = {
     name: 'Тиран Бездонных Цепей',
     element: 'fire',
     role: 'warrior',
-    race: 'beasts',
     base: { str: 26, int: 11, sta: 30, agi: 10, acc: 13 },
     skills: [
       { slot: 1, icon: '⛓️', name: 'Цепной Рассекатель', unlockLevel: 1 },
@@ -60,7 +57,6 @@ const SUPER_MONSTER_TEMPLATES = {
     name: 'Мразорогий Бегемот',
     element: 'ice',
     role: 'tank',
-    race: 'beasts',
     base: { str: 25, int: 10, sta: 33, agi: 8, acc: 11 },
     skills: [
       { slot: 1, icon: '❄️', name: 'Ледяной Рог', unlockLevel: 1, behavior: { freeze: true } },
@@ -74,7 +70,6 @@ const SUPER_MONSTER_TEMPLATES = {
     name: 'Грозошкурый Пожиратель',
     element: 'lightning',
     role: 'warrior',
-    race: 'beasts',
     base: { str: 27, int: 14, sta: 29, agi: 12, acc: 14 },
     skills: [
       { slot: 1, icon: '⚡', name: 'Грозовой Разряд', unlockLevel: 1 },
@@ -172,7 +167,6 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     unitType: 'monster',
     name: def.name,
     element: def.element,
-    race: def.race || null,
     level: lvl,
     stats,
     maxHp,

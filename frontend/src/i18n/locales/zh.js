@@ -1094,13 +1094,6 @@ export default {
     hp: '生命',
     power: '战力',
   },
-  race: {
-    humans: '人类',
-    beasts: '猛兽',
-    mages: '法师',
-    bonus: '对{race}伤害 +10%',
-    circleTip: '种族克制环：人类 → 猛兽 → 法师 → 人类。英雄对箭头指向的种族造成 +10% 伤害。',
-  },
   gear: {
     title: '装备',
     slot: { weapon: '武器', helm: '头盔', armor: '护甲', boots: '靴子', ring: '戒指' },

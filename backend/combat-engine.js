@@ -38,18 +38,6 @@ const ELEMENT_COUNTER_BONUS = 1.15;
 /** Elemental attackers get a small edge vs neutral (15 heroes outside the triangle). */
 const ELEMENT_VS_NEUTRAL_BONUS = 1.08;
 
-// Круг рас (камень-ножницы-бумага, 1.7.0): humans > beasts > mages > humans.
-// Если раса атакующего бьёт расу защитника — урон атакующего ×1.1 в этом бою.
-// Это матчап-зависимый боевой бонус (как ролевой/стихийный контр), поэтому он
-// применяется в pushHit, а НЕ в мощи/снапшоте отряда.
-const RACE_ADVANTAGE = { humans: 'beasts', beasts: 'mages', mages: 'humans' };
-const RACE_ADVANTAGE_BONUS = 1.1;
-
-function raceAdvantageMultiplier(attackerRace, defenderRace) {
-  if (!attackerRace || !defenderRace) return 1;
-  return RACE_ADVANTAGE[attackerRace] === defenderRace ? RACE_ADVANTAGE_BONUS : 1;
-}
-
 function elementCounterMultiplier(attackerElement, defenderElement) {
   if (!attackerElement || !defenderElement) return 1;
   if (defenderElement === 'neutral' && attackerElement !== 'neutral') {
@@ -252,7 +240,6 @@ function emptySideCombatStats() {
     attacks: 0,
     skillUses: {},
     statusTicks: 0,
-    raceAdvantageHits: 0,
   };
 }
 
@@ -281,7 +268,6 @@ function buildCombatReport(result) {
 
     const atkSide = sideOf(e.attacker);
     const tgtSide = atkSide === 'A' ? 'B' : 'A';
-    if (e.raceAdvantage) sides[atkSide].raceAdvantageHits += 1;
     if (e.damage > 0) {
       sides[atkSide].directDamage += e.damage;
       sides[tgtSide].damageTaken += e.damage;
@@ -665,7 +651,6 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
     const roleMult = roleCounterMultiplier(attacker.role, target.role);
     const elemMult = elementCounterMultiplier(attacker.element, target.element);
-    const raceMult = raceAdvantageMultiplier(attacker.race, target.race);
     const counterMult = roleMult * elemMult;
     const buffPow = statusPower(attacker, 'buff', round);
     const buffMult = buffPow > 0 ? 1 + buffPow * 0.08 : 1;
@@ -675,7 +660,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const markMult = markPow > 0 ? 1 + Math.min(0.35, 0.12 * markPow) : 1;
     const cursePow = statusPower(target, 'curse', round);
     const curseMult = cursePow > 0 ? 1 + Math.min(0.25, 0.1 * cursePow) : 1;
-    let dmg = Math.max(1, Math.round(dmgRaw * counterMult * raceMult * buffMult * markMult * curseMult * slowDmgMult));
+    let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult));
     // Пороговые/условные множители навыков — все строго ДО HIT_CAP (кап остаётся
     // финальной линией защиты баланса). Клампы: mult ≤ 2, pct от maxHp ≤ 0.15.
     const execute = skillBehavior.execute;
@@ -922,7 +907,6 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       isCounter: counterMult > 1,
       elementCounter: elemMult > 1, // стихийное преимущество (×1.15) — для плашки «⚡ Эффективно»
       roleCounter: roleMult > 1,    // ролевое преимущество (×) — для плашки «🔰 Контра»
-      raceAdvantage: raceMult > 1 || undefined, // расовое преимущество (×1.1) — отметка в combat-report
       attackerRage: attacker.rage, targetRage: target.rage,
       fxType: fx.groundFx,
       statusApply: logStatus,
@@ -1581,8 +1565,5 @@ module.exports = {
   classifySkillAction,
   supportHealFactor,
   COMBAT_TARGETING,
-  RACE_ADVANTAGE,
-  RACE_ADVANTAGE_BONUS,
-  raceAdvantageMultiplier,
   pickTarget,
 };

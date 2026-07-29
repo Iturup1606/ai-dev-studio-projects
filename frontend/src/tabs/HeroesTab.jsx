@@ -15,7 +15,7 @@ import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
-import { HeroGearSheet, normalizeHeroRace, HERO_GEAR_SLOTS } from '../components/HeroCard';
+import { HeroGearSheet, HERO_GEAR_SLOTS } from '../components/HeroCard';
 import HeroDetailPage from '../components/HeroDetailPage';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
@@ -84,40 +84,6 @@ import {
 } from '../app/gameUiShared';
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
-
-// Чипы фильтра по расе (круг humans > beasts > mages > humans, +10% урона).
-const RACE_FILTER_KEYS = ['humans', 'beasts', 'mages'];
-const RACE_FILTER_ICONS = { humans: '🛡', beasts: '🐺', mages: '🔮' };
-
-// Фильтр кодекса + раса: каталог пока отдаёт старые значения (human/mage),
-// поэтому значение героя нормализуем перед сравнением.
-function matchesHeroFilter(hero, filter) {
-  if (filter && filter.startsWith('race:')) return normalizeHeroRace(hero?.race) === filter.slice(5);
-  return heroMatchesCodexFilter(hero, filter);
-}
-
-/** Ряд чипов расы — общий для кодекса и экрана героев. */
-function RaceFilterRow({ filter, onChange }) {
-  const { t } = useI18n();
-  return (
-    <div className="codex-filter-row codex-filter-row--race">
-      {RACE_FILTER_KEYS.map((race) => {
-        const key = `race:${race}`;
-        const activeFilter = filter === key;
-        return (
-          <button
-            key={key}
-            type="button"
-            className={`cdx-filter-btn ${activeFilter ? 'cdx-filter-active' : ''}`}
-            onClick={() => onChange(activeFilter ? 'all' : key)}
-          >
-            {RACE_FILTER_ICONS[race]} {t(`race.${race}`)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function CodexDetail({ hero, onClose, owned = true }) {
   const { t } = useI18n();
@@ -377,7 +343,7 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
   const { t } = useI18n();
   const [filter, setFilter]     = useState('all');
   const [selected, setSelected] = useState(null);
-  const list = HEROES_CATALOG.filter((h) => matchesHeroFilter(h, filter));
+  const list = HEROES_CATALOG.filter((h) => heroMatchesCodexFilter(h, filter));
   const ownedCount = HEROES_CATALOG.filter((h) => ownedTemplateIds.has(h.templateId)).length;
   return (
     <div className="codex-wrap">
@@ -391,7 +357,6 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
             onClick={() => setFilter(f.key)}>{f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}{f.labelKey ? t(f.labelKey) : f.label}</button>
         ))}
       </div>
-      <RaceFilterRow filter={filter} onChange={setFilter} />
       <div className="codex-grid">
         {list.map(h => (
           <CodexCard
@@ -853,7 +818,7 @@ export default function HeroesTab({
   };
   const searchQuery = search.trim().toLowerCase();
   const catalogList = HEROES_CATALOG.filter((catalogHero) => (
-    matchesHeroFilter(catalogHero, filter)
+    heroMatchesCodexFilter(catalogHero, filter)
     && (showFullCollection || ownedByTemplate.has(catalogHero.templateId))
     && (!searchQuery || String(catalogHero.name || '').toLowerCase().includes(searchQuery))
   )).slice().sort((a, b) => {
@@ -1259,7 +1224,6 @@ export default function HeroesTab({
           </button>
         ))}
       </div>
-      <RaceFilterRow filter={filter} onChange={setFilter} />
       <div className="codex-grid heroes-codex-screen__grid">
         {heroes.length === 0 && (
           <p className="heroes-codex-screen__empty">{t('heroes.summonHint')}</p>

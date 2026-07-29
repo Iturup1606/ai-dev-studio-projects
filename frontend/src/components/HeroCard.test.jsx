@@ -6,8 +6,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
 
 import { api } from '../utils/api.js';
-import { HeroDetailCard, HeroGearSheet, normalizeHeroRace, estimateHeroPower } from './HeroCard';
-import HeroesTab, { HeroCodex } from '../tabs/HeroesTab';
+import { HeroDetailCard, HeroGearSheet, estimateHeroPower } from './HeroCard';
+import HeroesTab from '../tabs/HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import { I18nProvider } from '../i18n';
 import { InfoProvider } from '../components/InfoTooltip';
@@ -41,14 +41,7 @@ beforeEach(() => {
   api.mockResolvedValue({ user: { id: 'u1' } });
 });
 
-describe('HeroCard · helpers (раса и мощь)', () => {
-  it('normalizeHeroRace сводит старые значения каталога к новым', () => {
-    expect(normalizeHeroRace('human')).toBe('humans');
-    expect(normalizeHeroRace('mage')).toBe('mages');
-    expect(normalizeHeroRace('beasts')).toBe('beasts');
-    expect(normalizeHeroRace(undefined)).toBe(null);
-  });
-
+describe('HeroCard · helpers (мощь)', () => {
   it('estimateHeroPower считает взвешенную сумму статов', () => {
     const hero = makeOwnedHero();
     // 20*2.2 + 10*1.4 + 15 + 12*0.9 + 8 = 91.8 → 92
@@ -61,14 +54,13 @@ describe('HeroCard · helpers (раса и мощь)', () => {
 });
 
 describe('HeroCard · HeroDetailCard (layout)', () => {
-  it('рендерит 4 слота экипировки, бейдж расы, мощь и кнопки действий', () => {
-    const hero = makeOwnedHero({ race: 'beasts' });
+  it('рендерит 4 слота экипировки, мощь и кнопки действий', () => {
+    const hero = makeOwnedHero();
     wrap(<HeroDetailCard hero={hero} rarity="rare" levelUp={{ cost: 100, woodCost: 0, canAfford: true, onLevelUp: () => {} }} />);
     expect(screen.getByTestId('gear-slot-weapon')).toBeTruthy();
     expect(screen.getByTestId('gear-slot-helm')).toBeTruthy();
     expect(screen.getByTestId('gear-slot-armor')).toBeTruthy();
     expect(screen.getByTestId('gear-slot-boots')).toBeTruthy();
-    expect(screen.getByText(/Чудовища/)).toBeTruthy();
     expect(screen.getByText(/Мощь/)).toBeTruthy();
     expect(screen.getByTestId('hero-levelup')).toBeTruthy();
   });
@@ -86,14 +78,6 @@ describe('HeroCard · HeroDetailCard (layout)', () => {
     fireEvent.click(screen.getByTestId('gear-slot-boots'));
     expect(onGearSlot).toHaveBeenCalledWith('boots');
     expect(screen.getByText('42')).toBeTruthy();
-  });
-
-  it('бейдж расы открывает тултип с кругом +10%', () => {
-    const hero = makeOwnedHero({ race: 'humans' });
-    wrap(<HeroDetailCard hero={hero} />);
-    fireEvent.click(screen.getByText(/Люди/));
-    expect(screen.getByRole('tooltip').textContent).toMatch(/\+10%/);
-    expect(screen.getByRole('tooltip').textContent).toMatch(/Чудовища/);
   });
 });
 
@@ -189,19 +173,5 @@ describe('HeroesTab · экипировка героя (флоу с api)', () =>
     fireEvent.click(itemBtn);
     await screen.findByText('GEAR_ROUTE_MISSING');
     expect(document.querySelector('.gear-sheet')).toBeTruthy();
-  });
-});
-
-describe('HeroesTab · кодекс — фильтр по расе', () => {
-  it('чип расы сужает список до героев этой расы', () => {
-    render(
-      <I18nProvider initialLocale="ru">
-        <InfoProvider><HeroCodex ownedTemplateIds={new Set()} /></InfoProvider>
-      </I18nProvider>,
-    );
-    fireEvent.click(screen.getByText(/Люди/));
-    const expected = HEROES_CATALOG.filter((h) => normalizeHeroRace(h.race) === 'humans').length;
-    expect(document.querySelectorAll('.cdx-card').length).toBe(expected);
-    expect(expected).toBeGreaterThan(0);
   });
 });

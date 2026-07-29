@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
 import LazyImg from './LazyImg';
 import SkillIcon from './SkillIcon';
@@ -87,7 +87,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
 
 // ============================================================
 //  Детальная карточка героя (1.7.0): фигура по центру, слоты
-//  экипировки по бокам, бейдж расы, мощь, статы, навыки, действия.
+//  экипировки по бокам, мощь, статы, навыки, действия.
 // ============================================================
 
 // Слоты — как в backend/hero-gear.js (слоты каталога кузницы). Значение
@@ -95,22 +95,6 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
 export const HERO_GEAR_SLOTS = ['weapon', 'helm', 'armor', 'boots', 'ring'];
 
 export const GEAR_SLOT_ICONS = { weapon: '⚔️', helm: '⛑️', armor: '🛡️', boots: '👢', ring: '💍' };
-
-// Круг рас (камень-ножницы-бумага): humans > beasts > mages > humans, +10% урона.
-export const HERO_RACE_UI = {
-  humans: { icon: '🛡', labelKey: 'race.humans', strongVs: 'beasts' },
-  beasts: { icon: '🐺', labelKey: 'race.beasts', strongVs: 'mages' },
-  mages: { icon: '🔮', labelKey: 'race.mages', strongVs: 'humans' },
-};
-
-/** Нормализация расы: старые значения каталога (human/mage) → новые (humans/mages). */
-export function normalizeHeroRace(race) {
-  const r = String(race || '').toLowerCase();
-  if (r === 'human' || r === 'humans') return 'humans';
-  if (r === 'beast' || r === 'beasts') return 'beasts';
-  if (r === 'mage' || r === 'mages') return 'mages';
-  return null;
-}
 
 // Зеркало backend/hero-power.js: взвешенные статы + уровни статов. Клиентская
 // оценка без талантов аккаунта; если сервер прислал hero.power — берём его.
@@ -126,33 +110,6 @@ export function estimateHeroPower(hero) {
     p += Math.max(0, (lv[k] || 1) - 1) * mult;
   }
   return Math.round(p);
-}
-
-/** Бейдж расы с тултипом про круг (+10% против следующей расы). */
-export function HeroRaceBadge({ race }) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const norm = normalizeHeroRace(race);
-  if (!norm) return null;
-  const meta = HERO_RACE_UI[norm];
-  return (
-    <span className={`hdc-race hdc-race--${norm}`}>
-      <button
-        type="button"
-        className="hdc-race__badge"
-        aria-expanded={open}
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-      >
-        <span aria-hidden>{meta.icon}</span> {t(meta.labelKey)}
-      </button>
-      {open && (
-        <span className="hdc-race__tip" role="tooltip">
-          <b>{t('race.bonus', { race: t(`race.${meta.strongVs}`) })}</b>
-          <small>{t('race.circleTip')}</small>
-        </span>
-      )}
-    </span>
-  );
 }
 
 /** Слот экипировки сбоку от фигуры: заполненный — иконка с рамкой редкости, пустой — «+». */
@@ -251,7 +208,7 @@ export function HeroGearSheet({ slot, equipped, items = [], busy = false, error 
 
 /**
  * Детальная карточка героя: фигура по центру, 4 слота экипировки по бокам,
- * имя + звёзды + раса, мощь, статы, ряд навыков и кнопки действий.
+ * имя + звёзды, мощь, статы, ряд навыков и кнопки действий.
  */
 export function HeroDetailCard({
   hero, local = {}, rarity = 'common', portrait,
@@ -259,7 +216,6 @@ export function HeroDetailCard({
   skills = [], levelUp = null, onSection,
 }) {
   const { t } = useI18n();
-  const race = normalizeHeroRace(hero.race) || normalizeHeroRace(local.race);
   const power = estimateHeroPower(hero);
   const stats = hero.stats || hero.base || {};
   const gearBusySlot = gearBusy || null;
@@ -284,7 +240,6 @@ export function HeroDetailCard({
           <h3 className="hdc-name">{hero.name}</h3>
           <div className="hdc-title-row">
             <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-            <HeroRaceBadge race={race} />
           </div>
           <p className="hdc-lvl">{t('heroesUi.level', { level: hero.level })}</p>
         </div>

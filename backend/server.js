@@ -439,7 +439,6 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   tier: h.tier,
   rarity: h.rarity || 'common',
   role: h.combatRole || CLASS_COMBAT_ROLE[h.class] || undefined,
-  race: h.race || null,
   element: h.backendElement,
   base: h.base,
   portrait: h.portrait,
@@ -465,9 +464,6 @@ const HERO_TIER_BY_ID = Object.fromEntries(
 );
 const HERO_ROLE_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.filter((t) => t.role).map((t) => [t.id, t.role]),
-);
-const HERO_RACE_BY_ID = Object.fromEntries(
-  HERO_TEMPLATES.filter((t) => t.race).map((t) => [t.id, t.race]),
 );
 const HERO_COMBAT_BY_ID = Object.fromEntries(
   HERO_TEMPLATES.filter((t) => t.combatProfile).map((t) => [t.id, t.combatProfile]),
@@ -576,7 +572,6 @@ function buildTowerHeroTeam(user, ctx = {}) {
       unitType: 'hero',
       name: tpl.name,
       element: tpl.element || 'neutral',
-      race: tpl.race || null,
       rarity: tpl.rarity,
       level: lvl,
       stats,
@@ -626,7 +621,6 @@ function enemyPreviewFromTeam(team) {
     monsterId: e.monsterId || null,
     unitType: e.unitType || (e.monsterId ? 'monster' : null),
     rarity: e.rarity || null,
-    race: e.race || null,
     level: e.level,
     image: e.image || null,
     isBoss: !!e.isBoss,
@@ -670,7 +664,10 @@ function centerFeaturedEnemy(team) {
 // buildSuperMonsterTeam без scale — их прежняя формула не меняется.
 // 1.6.0: боссы были острыми «шипами» мид-гейма (стартовый отряд: F20 92% → F30 2%).
 // Смягчены вместе с общим нёрфом монстров: POWER 1.9→1.6, HP 2.7→2.3.
-const DUNGEON_BOSS_POWER = 1.6;   // во сколько раз босс сильнее обычного моба этажа
+// 1.7.0: общий нёрф «монстры −15%» коснулся и боссов (владелец: «боссов считай
+// монстрами»): POWER 1.6→1.36 (= ×0.85). HP-бюджет сознательно сохранён (2.3) —
+// босс-файты не должны схлопнуться по длительности; снижается только сила ударов.
+const DUNGEON_BOSS_POWER = 1.36;  // во сколько раз босс сильнее обычного моба этажа
 const DUNGEON_BOSS_HP = 2.3;      // множитель HP-бюджета босса
 const DUNGEON_BOSS_LEVEL_BONUS = 4;
 function dungeonBossScale(floor) {
@@ -1597,9 +1594,6 @@ function heroToBattler(h, kazarmaLvl, user = null) {
     // engine's stat inference for attacker/universal). Ensures STR-heavy tanks
     // are recognised as the front line.
     role: HERO_ROLE_BY_ID[h.templateId] || h.role || undefined,
-    // Раса из каталога (круг humans > beasts > mages > humans); у старых сохранений
-    // race в объекте героя ещё нет — берём из HERO_RACE_BY_ID.
-    race: h.race || HERO_RACE_BY_ID[h.templateId] || null,
     skills: syncHeroSkillCombatStats(h),
     stats,
     maxHp,
@@ -2128,8 +2122,6 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
   };
   const row = {
     ...h,
-    // Раса из каталога — в publicState всегда актуальная, даже для старых сохранений.
-    race: h.race || HERO_RACE_BY_ID[h.templateId] || null,
     skills: syncHeroSkillCombatStats(h),
     stats: computedStats,
     maxHp,
@@ -2401,7 +2393,6 @@ function addHeroToUser(user, template) {
     image:      HERO_PORTRAIT_BY_ID[template.id] || `/images/heroes/${template.id}.png`,
     base:       template.base,
     element:    template.element || 'neutral',
-    race:       template.race || null,
     skills:     (template.skills || SKILL_NAMES.map((n,i) => ({ name:n, slot:i+1, unlockLevel:SKILL_UNLOCK[i] })))
                   .map(s => ({ ...s, level: 0 })),
     expertise:  { str:0, int:0, sta:0, agi:0, acc:0 },
@@ -3930,7 +3921,6 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       stars: h.stars,
       role: h.role,
       element: h.element,
-      race: h.race || null,
       stats: h.stats,
       maxHp: h.maxHp,
       power: estimateBattlerPower(h),

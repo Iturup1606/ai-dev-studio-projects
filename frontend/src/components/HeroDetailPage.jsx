@@ -6,7 +6,7 @@ import SkillIcon from './SkillIcon';
 import { HEROES_CATALOG, heroBattleSpriteUrl, heroPortraitUrl } from '../data/heroesCatalog';
 import { resolveCombatProfile } from '../utils/heroDisplay';
 import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfig';
-import { GEAR_SLOT_ICONS, HERO_RACE_UI, normalizeHeroRace, estimateHeroPower } from './HeroCard';
+import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
 import './HeroDetailPage.css';
 
@@ -97,8 +97,6 @@ export default function HeroDetailPage({
   onBack, onCodex, onPrev, onNext,
 }) {
   const { t } = useI18n();
-  const race = normalizeHeroRace(hero.race) || normalizeHeroRace(local.race);
-  const raceMeta = race ? HERO_RACE_UI[race] : null;
   const power = estimateHeroPower(hero);
   const rarityStyle = RARITY_STYLES[rarity] || RARITY_STYLES.common;
   const catalogEntry = HEROES_CATALOG.find((c) => c.templateId === hero.templateId);
@@ -150,11 +148,6 @@ export default function HeroDetailPage({
               <span className="hdp-circle hdp-circle--sm" title={local.elementLabel}>{local.element}</span>
             )}
             <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-            {raceMeta && (
-              <span className={`hdp-circle hdp-circle--sm hdp-circle--race-${race}`} title={t(raceMeta.labelKey)}>
-                {raceMeta.icon}
-              </span>
-            )}
           </div>
 
           {/* ── Центр: 3 слота слева, фигура, 2 слота + закрытая ячейка справа ── */}

@@ -394,7 +394,6 @@ export const CODEX_FILTERS = [
 
 export function heroMatchesCodexFilter(hero, filter) {
   if (!hero || !filter || filter === 'all') return true;
-  if (filter.startsWith('race:')) return hero.race === filter.slice(5);
   if (filter.startsWith('class:')) return String(hero.class || '').toLowerCase() === filter.slice(6);
   return normalizeHeroRarity(hero.rarity) === filter;
 }

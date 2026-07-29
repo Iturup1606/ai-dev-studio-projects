@@ -15,26 +15,10 @@ function warnMissingAsset(templateId, kind) {
   console.warn(`Missing hero asset: ${templateId} ${kind}`);
 }
 
-export const HERO_RACE_META = {
-  human: { key: 'human', label: 'Люди-герои' },
-  mage: { key: 'mage', label: 'Маги-герои' },
-};
-
-export function resolveHeroRace(heroLike = {}) {
-  const heroClass = (heroLike.class || '').toLowerCase();
-  if (heroClass === 'маг') return 'mage';
-  return 'human';
-}
-
-export function heroRaceLabel(race) {
-  return HERO_RACE_META[race]?.label || HERO_RACE_META.human.label;
-}
-
 export const HEROES_CATALOG = heroesConfig.heroes.map((h) => ({
   id: h.catalogId,
   templateId: h.heroId,
   name: h.name,
-  race: resolveHeroRace(h),
   rarity: h.rarity,
   class: h.class,
   element: h.element,
@@ -54,7 +38,6 @@ export const HERO_LOCAL = Object.fromEntries(
     {
       portrait: assetUrl(h.portrait),
       battleStance: assetUrl(h.battleSide),
-      race: resolveHeroRace(h),
       element: h.element,
       elementLabel: h.elementLabel,
       role: h.role,

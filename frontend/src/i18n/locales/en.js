@@ -1094,13 +1094,6 @@ export default {
     hp: 'Health',
     power: 'Power',
   },
-  race: {
-    humans: 'Humans',
-    beasts: 'Beasts',
-    mages: 'Mages',
-    bonus: '+10% damage vs: {race}',
-    circleTip: 'Race circle: Humans → Beasts → Mages → Humans. A hero deals +10% damage to the race the arrow points to.',
-  },
   gear: {
     title: 'Gear',
     slot: { weapon: 'Weapon', helm: 'Helmet', armor: 'Armor', boots: 'Boots', ring: 'Ring' },

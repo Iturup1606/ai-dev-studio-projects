@@ -9,7 +9,6 @@
       "battleSide": "/images/heroes/battle-stance/bloodline_militia_spearman_v4.webp",
       "class": "танк",
       "rarity": "common",
-      "race": "humans",
       "stats": {
         "str": 84,
         "int": 33,
@@ -109,7 +108,6 @@
       "battleSide": "/images/heroes/battle-stance/ash_village_archer_v4.webp",
       "class": "лучник",
       "rarity": "common",
-      "race": "humans",
       "stats": {
         "str": 85,
         "int": 42,
@@ -199,7 +197,6 @@
       "battleSide": "/images/heroes/battle-stance/candle_acolyte_v4.webp",
       "class": "универсал",
       "rarity": "common",
-      "race": "mages",
       "stats": {
         "str": 90,
         "int": 67,
@@ -296,7 +293,6 @@
       "battleSide": "/images/heroes/battle-stance/graveyard_brawler_v4.webp",
       "class": "атакер",
       "rarity": "common",
-      "race": "humans",
       "stats": {
         "str": 125,
         "int": 37,
@@ -385,7 +381,6 @@
       "battleSide": "/images/heroes/battle-stance/rust_guard_recruit_v4.webp",
       "class": "танк",
       "rarity": "common",
-      "race": "humans",
       "stats": {
         "str": 87,
         "int": 32,
@@ -474,7 +469,6 @@
       "battleSide": "/images/heroes/battle-stance/iron_chapel_guard_v4.webp",
       "class": "танк",
       "rarity": "uncommon",
-      "race": "humans",
       "stats": {
         "str": 104,
         "int": 37,
@@ -572,7 +566,6 @@
       "battleSide": "/images/heroes/battle-stance/blackwood_crossbowman_v3.webp",
       "class": "лучник",
       "rarity": "uncommon",
-      "race": "humans",
       "stats": {
         "str": 105,
         "int": 50,
@@ -664,7 +657,6 @@
       "battleSide": "/images/heroes/battle-stance/blood_candle_sister_v4.webp",
       "class": "универсал",
       "rarity": "uncommon",
-      "race": "mages",
       "stats": {
         "str": 114,
         "int": 90,
@@ -764,7 +756,6 @@
       "battleSide": "/images/heroes/battle-stance/grave_mist_adept_v4.webp",
       "class": "маг",
       "rarity": "uncommon",
-      "race": "mages",
       "stats": {
         "str": 66,
         "int": 190,
@@ -858,7 +849,6 @@
       "battleSide": "/images/heroes/battle-stance/alley_bloodknife_v3.webp",
       "class": "ассасин",
       "rarity": "uncommon",
-      "race": "humans",
       "stats": {
         "str": 154,
         "int": 39,
@@ -946,7 +936,6 @@
       "battleSide": "/images/heroes/battle-stance/red_anvil_veteran_v4.webp",
       "class": "атакер",
       "rarity": "uncommon",
-      "race": "humans",
       "stats": {
         "str": 155,
         "int": 45,
@@ -1039,7 +1028,6 @@
       "battleSide": "/images/heroes/battle-stance/frost_guard_knight_v4.webp",
       "class": "танк",
       "rarity": "rare",
-      "race": "humans",
       "stats": {
         "str": 115,
         "int": 46,
@@ -1135,7 +1123,6 @@
       "battleSide": "/images/heroes/battle-stance/ember_battle_priest.webp",
       "class": "универсал",
       "rarity": "rare",
-      "race": "mages",
       "stats": {
         "str": 137,
         "int": 64,
@@ -1231,7 +1218,6 @@
       "battleSide": "/images/heroes/battle-stance/crimson_rune_seer_v4.webp",
       "class": "маг",
       "rarity": "rare",
-      "race": "mages",
       "stats": {
         "str": 69,
         "int": 209,
@@ -1323,7 +1309,6 @@
       "battleSide": "/images/heroes/battle-stance/silver_fang_ranger.webp",
       "class": "лучник",
       "rarity": "rare",
-      "race": "humans",
       "stats": {
         "str": 136,
         "int": 72,
@@ -1417,7 +1402,6 @@
       "battleSide": "/images/heroes/battle-stance/veilblade_duelist.webp",
       "class": "ассасин",
       "rarity": "rare",
-      "race": "humans",
       "stats": {
         "str": 181,
         "int": 65,
@@ -1518,7 +1502,6 @@
       "battleSide": "/images/heroes/battle-stance/dusk_lancer.webp",
       "class": "конница",
       "rarity": "rare",
-      "race": "humans",
       "stats": {
         "str": 183,
         "int": 61,
@@ -1609,7 +1592,6 @@
       "battleSide": "/images/heroes/battle-stance/bone_choir_necromancer.webp",
       "class": "маг",
       "rarity": "rare",
-      "race": "mages",
       "stats": {
         "str": 65,
         "int": 198,
@@ -1706,7 +1688,6 @@
       "battleSide": "/images/heroes/battle-stance/cinder_axe_marauder.webp",
       "class": "атакер",
       "rarity": "rare",
-      "race": "humans",
       "stats": {
         "str": 202,
         "int": 69,
@@ -1798,7 +1779,6 @@
       "battleSide": "/images/heroes/battle-stance/pale_frost_shaman.webp",
       "class": "маг",
       "rarity": "rare",
-      "race": "mages",
       "stats": {
         "str": 59,
         "int": 188,
@@ -1896,7 +1876,6 @@
       "battleSide": "/images/heroes/battle-stance/plague_hex_witch.webp",
       "class": "маг",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 94,
         "int": 281,
@@ -1991,7 +1970,6 @@
       "battleSide": "/images/heroes/battle-stance/thunder_oath_rider.webp",
       "class": "конница",
       "rarity": "epic",
-      "race": "humans",
       "stats": {
         "str": 258,
         "int": 89,
@@ -2090,7 +2068,6 @@
       "battleSide": "/images/heroes/battle-stance/sanguine_bulwark.webp",
       "class": "танк",
       "rarity": "legendary",
-      "race": "humans",
       "stats": {
         "str": 270,
         "int": 64,
@@ -2193,7 +2170,6 @@
       "battleSide": "/images/heroes/battle-stance/crimson_veil_assassin_v4.webp",
       "class": "ассасин",
       "rarity": "epic",
-      "race": "humans",
       "stats": {
         "str": 257,
         "int": 93,
@@ -2286,7 +2262,6 @@
       "battleSide": "/images/heroes/battle-stance/bone_crown_herald.webp",
       "class": "маг",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 87,
         "int": 265,
@@ -2386,7 +2361,6 @@
       "battleSide": "/images/heroes/battle-stance/red_grail_saint.webp",
       "class": "универсал",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 162,
         "int": 76,
@@ -2479,7 +2453,6 @@
       "battleSide": "/images/heroes/battle-stance/ashchain_pyromancer.webp",
       "class": "маг",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 115,
         "int": 334,
@@ -2579,7 +2552,6 @@
       "battleSide": "/images/heroes/battle-stance/bloodtide_corsair.webp",
       "class": "атакер",
       "rarity": "epic",
-      "race": "humans",
       "stats": {
         "str": 267,
         "int": 92,
@@ -2670,7 +2642,6 @@
       "battleSide": "/images/heroes/battle-stance/crimson_totem_shaman.webp",
       "class": "маг",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 81,
         "int": 255,
@@ -2764,7 +2735,6 @@
       "battleSide": "/images/heroes/battle-stance/velvet_blood_oracle.webp",
       "class": "маг",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 107,
         "int": 317,
@@ -2863,7 +2833,6 @@
       "battleSide": "/images/heroes/battle-stance/mawborn_executioner.webp",
       "class": "атакер",
       "rarity": "epic",
-      "race": "beasts",
       "stats": {
         "str": 270,
         "int": 92,
@@ -2955,7 +2924,6 @@
       "battleSide": "/images/heroes/battle-stance/icebound_siren.webp",
       "class": "маг",
       "rarity": "epic",
-      "race": "mages",
       "stats": {
         "str": 99,
         "int": 297,
@@ -3050,7 +3018,6 @@
       "battleSide": "/images/heroes/battle-stance/frostmark_deadeye.webp",
       "class": "лучник",
       "rarity": "epic",
-      "race": "humans",
       "stats": {
         "str": 220,
         "int": 80,
@@ -3144,7 +3111,6 @@
       "battleSide": "/images/heroes/battle-stance/rimehoof_vanguard_v4.webp",
       "class": "конница",
       "rarity": "epic",
-      "race": "beasts",
       "stats": {
         "str": 235,
         "int": 70,
@@ -3244,7 +3210,6 @@
       "battleSide": "/images/heroes/battle-stance/infernal_war_god.webp",
       "class": "атакер",
       "rarity": "legendary",
-      "race": "beasts",
       "stats": {
         "str": 471,
         "int": 165,
@@ -3335,7 +3300,6 @@
       "battleSide": "/images/heroes/battle-stance/moon_crown_valkyrie.webp",
       "class": "универсал",
       "rarity": "legendary",
-      "race": "mages",
       "stats": {
         "str": 322,
         "int": 148,
@@ -3428,7 +3392,6 @@
       "battleSide": "/images/heroes/battle-stance/crimson_throne_queen.webp",
       "class": "маг",
       "rarity": "legendary",
-      "race": "mages",
       "stats": {
         "str": 157,
         "int": 463,
@@ -3529,7 +3492,6 @@
       "battleSide": "/images/heroes/battle-stance/dragonblood_warden.webp",
       "class": "танк",
       "rarity": "legendary",
-      "race": "humans",
       "stats": {
         "str": 260,
         "int": 96,
@@ -3631,7 +3593,6 @@
       "battleSide": "/images/heroes/battle-stance/grave_king_malachar.webp",
       "class": "маг",
       "rarity": "legendary",
-      "race": "mages",
       "stats": {
         "str": 145,
         "int": 428,
@@ -3729,7 +3690,6 @@
       "battleSide": "/images/heroes/battle-stance/seraph_of_judgment.webp",
       "class": "атакер",
       "rarity": "legendary",
-      "race": "mages",
       "stats": {
         "str": 488,
         "int": 171,
@@ -3824,7 +3784,6 @@
       "battleSide": "/images/heroes/battle-stance/velvet_hellblade.webp",
       "class": "ассасин",
       "rarity": "legendary",
-      "race": "beasts",
       "stats": {
         "str": 459,
         "int": 165,
@@ -3913,7 +3872,6 @@
       "battleSide": "/images/heroes/battle-stance/blood_titan_arvok_v4.webp",
       "class": "танк",
       "rarity": "legendary",
-      "race": "beasts",
       "stats": {
         "str": 322,
         "int": 130,
@@ -4005,7 +3963,6 @@
       "battleSide": "/images/heroes/battle-stance/lord_veyr_the_crimson.webp",
       "class": "ассасин",
       "rarity": "legendary",
-      "race": "humans",
       "stats": {
         "str": 396,
         "int": 141,
@@ -4105,7 +4062,6 @@
       "battleSide": "/images/heroes/battle-stance/frostmourne_empress.webp",
       "class": "маг",
       "rarity": "legendary",
-      "race": "mages",
       "stats": {
         "str": 153,
         "int": 450,
@@ -4200,7 +4156,6 @@
       "battleSide": "/images/heroes/battle-stance/bloodglass_chronomancer.webp",
       "class": "маг",
       "rarity": "legendary",
-      "race": "mages",
       "stats": {
         "str": 144,
         "int": 426,
@@ -4291,7 +4246,6 @@
       "battleSide": "/images/heroes/battle-stance/ashen_dragon_hunter.webp",
       "class": "лучник",
       "rarity": "legendary",
-      "race": "humans",
       "stats": {
         "str": 369,
         "int": 198,
@@ -4387,7 +4341,6 @@
       "battleSide": "/images/heroes/battle-stance/widow_matriarch.webp",
       "class": "ассасин",
       "rarity": "legendary",
-      "race": "beasts",
       "stats": {
         "str": 399,
         "int": 143,
@@ -4484,7 +4437,6 @@
       "battleSide": "/images/heroes/battle-stance/ironblood_marshal.webp",
       "class": "универсал",
       "rarity": "legendary",
-      "race": "humans",
       "stats": {
         "str": 322,
         "int": 147,
@@ -4573,7 +4525,6 @@
       "battleSide": "/images/heroes/battle-stance/ravager_king_tharn.webp",
       "class": "атакер",
       "rarity": "legendary",
-      "race": "beasts",
       "stats": {
         "str": 461,
         "int": 160,
@@ -4674,7 +4625,6 @@
       "battleSide": "/images/heroes/battle-stance/stormwrath_dreadknight_v4.webp",
       "class": "конница",
       "rarity": "legendary",
-      "race": "humans",
       "stats": {
         "str": 375,
         "int": 100,
@@ -4770,7 +4720,6 @@
       "battleSide": "/images/heroes/battle-stance/chronarch_of_the_void.webp",
       "class": "маг",
       "rarity": "mythic",
-      "race": "mages",
       "stats": {
         "str": 235,
         "int": 701,
@@ -4877,7 +4826,6 @@
       "battleSide": "/images/heroes/battle-stance/first_blood_matriarch.webp",
       "class": "маг",
       "rarity": "mythic",
-      "race": "mages",
       "stats": {
         "str": 247,
         "int": 719,
@@ -4984,7 +4932,6 @@
       "battleSide": "/images/heroes/battle-stance/abyssal_crown_leviathan.webp",
       "class": "танк",
       "rarity": "mythic",
-      "race": "beasts",
       "stats": {
         "str": 456,
         "int": 172,
