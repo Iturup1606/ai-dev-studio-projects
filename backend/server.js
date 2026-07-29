@@ -1472,16 +1472,27 @@ function tierCombatMult(hero) {
   return 1 + Math.max(0, tier - 2) * 0.10;
 }
 
+// 1.8.1 (решение владельца): общий подъём боевых характеристик — обычным
+// +50%, легендарным +60%, мифическим +70%. ЗДОРОВЬЕ НЕ ТРОГАЕМ: за HP отвечает
+// sta (heroMaxHp = sta*40 + 600), поэтому множитель идёт только на str/int/agi/acc.
+const RARITY_STAT_BOOST = { legendary: 1.6, mythic: 1.7 };
+const RARITY_STAT_BOOST_DEFAULT = 1.5;
+function rarityStatBoost(hero) {
+  const rarity = String(hero?.rarity || '').toLowerCase();
+  return RARITY_STAT_BOOST[rarity] || RARITY_STAT_BOOST_DEFAULT;
+}
+
 function baseStatsAtLevel(hero) {
   const mult = (1 + (hero.level-1)*0.06) * (1 + (hero.stars-1)*0.12) * tierCombatMult(hero);
   const b = hero.base;
   const exp = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
   // Экспертиза — ФИКСИРОВАННАЯ прибавка (+EXPERTISE_FLAT_PER_POINT за очко), не проценты.
   const F = EXPERTISE_FLAT_PER_POINT;
+  const boost = rarityStatBoost(hero);
   const base = {
-    str:Math.round(b.str*mult) + (exp.str||0)*F, int:Math.round(b.int*mult) + (exp.int||0)*F,
-    sta:Math.round(b.sta*mult) + (exp.sta||0)*F, agi:Math.round(b.agi*mult) + (exp.agi||0)*F,
-    acc:Math.round(b.acc*mult) + (exp.acc||0)*F,
+    str:Math.round(b.str*mult*boost) + (exp.str||0)*F, int:Math.round(b.int*mult*boost) + (exp.int||0)*F,
+    sta:Math.round(b.sta*mult) + (exp.sta||0)*F, agi:Math.round(b.agi*mult*boost) + (exp.agi||0)*F,
+    acc:Math.round(b.acc*mult*boost) + (exp.acc||0)*F,
   };
   ensureHeroStatLevels(hero);
   return applyStatLevelsToStats(base, hero.statLevels);
@@ -1509,20 +1520,23 @@ function heroPowerParts(hero, user = null) {
   const tierM = tierCombatMult(hero);
   const F = EXPERTISE_FLAT_PER_POINT;
   const exp = hero.expertise || { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  // Тот же подъём редкости, что в baseStatsAtLevel (sta не трогаем — это HP),
+  // иначе разбор мощи разойдётся с реальными статами и начнёт врать игроку.
+  const rb = rarityStatBoost(hero);
   const mk = (m) => ({
-    str: Math.round(b.str * m), int: Math.round(b.int * m), sta: Math.round(b.sta * m),
-    agi: Math.round(b.agi * m), acc: Math.round(b.acc * m),
+    str: Math.round(b.str * m * rb), int: Math.round(b.int * m * rb), sta: Math.round(b.sta * m),
+    agi: Math.round(b.agi * m * rb), acc: Math.round(b.acc * m * rb),
   });
   const pBase = weightedStatsPower(mk(1));
   const pLvl = weightedStatsPower(mk(lvlM));
   const pStar = weightedStatsPower(mk(lvlM * starM));
   const pTier = weightedStatsPower(mk(lvlM * starM * tierM));
   const withExp = applyStatLevelsToStats({
-    str: Math.round(b.str * lvlM * starM * tierM) + (exp.str || 0) * F,
-    int: Math.round(b.int * lvlM * starM * tierM) + (exp.int || 0) * F,
+    str: Math.round(b.str * lvlM * starM * tierM * rb) + (exp.str || 0) * F,
+    int: Math.round(b.int * lvlM * starM * tierM * rb) + (exp.int || 0) * F,
     sta: Math.round(b.sta * lvlM * starM * tierM) + (exp.sta || 0) * F,
-    agi: Math.round(b.agi * lvlM * starM * tierM) + (exp.agi || 0) * F,
-    acc: Math.round(b.acc * lvlM * starM * tierM) + (exp.acc || 0) * F,
+    agi: Math.round(b.agi * lvlM * starM * tierM * rb) + (exp.agi || 0) * F,
+    acc: Math.round(b.acc * lvlM * starM * tierM * rb) + (exp.acc || 0) * F,
   }, hero.statLevels);
   const pExp = weightedStatsPower(withExp);
   let finalStats = withExp;
@@ -2716,12 +2730,11 @@ app.post('/api/init', guardAsync(async (req, res) => {
 // serverless список был бы пуст. Фильтр по referredBy — авторитетная связь,
 // имена и прогресс всегда актуальные (без дублирования данных у реферера).
 app.get('/api/referral/friends/:userId', guardAsync(async (req, res) => {
-  const userId = req.params.userId;
-  // Свой список рефералов может смотреть только сам игрок: иначе по чужому id
-  // можно было бы вытащить имена приглашённых другого игрока.
-  if (req.authenticatedUserId && req.authenticatedUserId !== userId) {
-    return res.status(403).json({ error: 'forbidden', code: 'FORBIDDEN' });
-  }
+  // Всегда отдаём список ТОГО, КТО СПРАШИВАЕТ. Глобальный authMiddleware
+  // выполняется раньше, чем Express заполняет req.params, поэтому id из пути
+  // может не совпасть с каноническим (переименование гостя при первом входе) —
+  // прежний строгий 403 в этом случае показывал игроку пустой список.
+  const userId = req.authenticatedUserId || req.params.userId;
   const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
   const friends = Object.values(allUsers)
     .filter((u) => u && u.referredBy === userId && u.id !== userId)

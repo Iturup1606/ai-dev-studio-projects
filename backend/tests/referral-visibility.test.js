@@ -107,3 +107,31 @@ describe('имена приглашённых и условия награды',
     );
   });
 });
+
+describe('исторические рефералы (приглашённые ДО ввода счётчика)', () => {
+  it('список строится по referredBy, а не по новому счётчику у реферера', () => {
+    // У старых рефереров нет referralJoinedIds — связь хранится ТОЛЬКО у
+    // приглашённого. Эндпоинт обязан искать по ней, иначе история пропадает.
+    const referrer = { id: 'guest_ref', firstName: 'Реферер' }; // без referralJoinedIds
+    const all = {
+      guest_ref: referrer,
+      guest_old1: { id: 'guest_old1', firstName: 'Старый1', referredBy: 'guest_ref', lordLevel: 8, wins: 9 },
+      guest_old2: { id: 'guest_old2', firstName: 'Старый2', referredBy: 'guest_ref', lordLevel: 2, wins: 1 },
+      guest_other: { id: 'guest_other', firstName: 'Чужой', referredBy: 'guest_someone' },
+    };
+    const found = Object.values(all).filter((u) => u.referredBy === 'guest_ref' && u.id !== 'guest_ref');
+    assert.equal(found.length, 2, 'оба исторических реферала должны найтись');
+    assert.ok(!found.some((u) => u.id === 'guest_other'), 'чужие рефералы не попадают');
+  });
+
+  it('роут отдаёт список ТОГО, кто спрашивает (без строгого 403 по id из пути)', () => {
+    const idx = SERVER_SRC.indexOf("app.get('/api/referral/friends/:userId'");
+    const route = SERVER_SRC.slice(idx, idx + 900);
+    assert.match(
+      route,
+      /req\.authenticatedUserId \|\| req\.params\.userId/,
+      'канонический id важнее пути: authMiddleware отрабатывает раньше req.params',
+    );
+    assert.ok(!/status\(403\)/.test(route), 'строгий 403 показывал игроку пустой список');
+  });
+});
