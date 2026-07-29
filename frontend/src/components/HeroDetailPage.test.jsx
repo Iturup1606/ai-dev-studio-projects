@@ -112,7 +112,7 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(order).toEqual(['hdp-meta', 'hdp-stats', 'hdp-skills', 'hdp-cost', 'hdp-actions']);
   });
 
-  it('шапка: редкость со звёздами, уровень; 6 статов STR/INT/STA/AGI/ACC/HP; навыки с меткой A', () => {
+  it('шапка: редкость со звёздами, уровень; 6 боевых статов + HP; навыки с меткой A', () => {
     wrap(
       <HeroDetailPage
         hero={makeOwnedHero({ power: 777, maxHp: 5200 })}
@@ -136,17 +136,30 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(skillsRow.querySelector('.hdp-skill__ult')).toBeTruthy();
   });
 
-  it('статы включают бонус экипировки (gearStats), как в боевом снапшоте', () => {
+  it('статы страницы совпадают с кодексом (тот же combatProfile)', () => {
+    const hero = makeOwnedHero({
+      combatProfile: { hp: 8100, atk: 115, def: 95, spd: 65, crit: 6, int: 46 },
+    });
+    wrap(<HeroDetailPage hero={hero} />);
+    const stats = screen.getByTestId('hero-stats');
+    const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
+    // Как в кодексе: ATK 115, INT 46, DEF 95, SPD 65, CRIT 6%, HP 8.1K
+    expect(values).toEqual(['115', '46', '95', '65', '6%', '8.1K']);
+  });
+
+  it('статы включают бонус экипировки (gearStats) боевыми формулами бэка', () => {
     wrap(
       <HeroDetailPage
-        hero={makeOwnedHero({ maxHp: 1000 })}
+        hero={makeOwnedHero({
+          combatProfile: { hp: 1000, atk: 47, def: 11, spd: 12, crit: 3, int: 10 },
+        })}
         gearStats={{ str: 5, int: 2, sta: 1, agi: 3, acc: 4, hp: 350 }}
       />,
     );
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
-    // str 20+5, int 10+2, sta 15+1, agi 12+3, acc 8+4, hp 1000+350 → 1.4K
-    expect(values).toEqual(['25', '12', '16', '15', '12', '1.4K']);
+    // Δatk=5*1.8+2*1.1→11, Δint=2, Δdef=4*0.6+1*0.4→3, Δspd=3, Δcrit=4*0.4→2, Δhp=350
+    expect(values).toEqual(['58', '12', '14', '15', '5%', '1.4K']);
   });
 
   it('цена апгрейда: текущее/нужно, нехватка подсвечена', () => {
@@ -313,8 +326,9 @@ describe('HeroesTab · детальная страница (интеграция
     });
     await openDetail(catalogHero.name);
     const stats = screen.getByTestId('hero-stats');
-    // STR = 20 (hero.stats) + 5 (atk с оружия → str)
-    expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent).toBe('25');
+    // ATK = combatProfile каталога + 5*1.8 (atk с оружия → str)
+    const expected = String(Math.round(catalogHero.combatProfile.atk) + 9);
+    expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent).toBe(expected);
   });
 
   it('«Обновление» вызывает onLevelUp(uid), testid сохранён для онбординга', async () => {
@@ -337,7 +351,13 @@ describe('HeroesTab · детальная страница (интеграция
     fireEvent.click(screen.getByTestId('hero-nav-stars'));
     expect(document.querySelector('[data-testid="hero-page-stars"] .star-up-wrap, [data-testid="hero-page-stars"] .empty-text')).toBeTruthy();
     fireEvent.click(screen.getByTestId('hero-nav-skills'));
-    expect(document.querySelector('[data-testid="hero-page-skills"] .skills-list')).toBeTruthy();
+    const skillsPage = document.querySelector('[data-testid="hero-page-skills"] .skills-list');
+    expect(skillsPage).toBeTruthy();
+    // Способности с именами и описаниями из heroes-config.
+    const names = [...skillsPage.querySelectorAll('.skill-name')].map((el) => el.textContent.trim());
+    expect(names.length).toBeGreaterThan(0);
+    names.forEach((n) => expect(n.length).toBeGreaterThan(1));
+    expect(skillsPage.querySelector('.skill-sub')?.textContent.trim().length).toBeGreaterThan(3);
     fireEvent.click(screen.getByTestId('hero-nav-expertise'));
     expect(document.querySelector('[data-testid="hero-page-expertise"] .expertise-wrap')).toBeTruthy();
     fireEvent.click(screen.getByTestId('hero-nav-hero'));

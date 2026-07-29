@@ -9,11 +9,13 @@ import {
   heroCardInsertSrc,
   heroPortraitUrl,
 } from '../data/heroesCatalog';
-import { COMBAT_STAT_META, formatHeroHp, heroMaxHpDisplay } from '../utils/heroDisplay';
+import {
+  COMBAT_STAT_META, formatCombatStat, formatHeroHp, resolveCombatProfile,
+} from '../utils/heroDisplay';
 import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfig';
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
-import { assetUrl } from '../utils/imageAssets';
+import { assetUrl, uiAsset } from '../utils/imageAssets';
 import './HeroDetailPage.css';
 
 const HERO_DETAIL_BACKGROUND = assetUrl('/images/backgrounds/hero-detail-chamber-bg-v1.webp');
@@ -112,19 +114,31 @@ export default function HeroDetailPage({
   const gearBusySlot = gearBusy || null;
   const combatRole = hero.combatRole || catalogEntry?.combatRole || null;
   const roleLabel = combatRole ? t(`synergy.class.${combatRole}`) : (hero.role || local.role || '');
-  // Боевые статы: hero.stats уже посчитан сервером (уровень+звёзды+экспертиза+
-  // таланты), gearStats — добавка надетой экипировки (как в боевом снапшоте).
+  // Боевые статы как в кодексе: тот же resolveCombatProfile, что CodexDetail
+  // (серверный combatProfile + каталог), плюс добавка экипировки gearStats
+  // теми же формулами, что mapHeroForPublic на бэке.
   const stats = hero.stats || hero.base || {};
   const gearAdd = gearStats || { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
-  const displayMaxHp = (Number(hero.maxHp) > 0 ? Math.round(hero.maxHp) : heroMaxHpDisplay(hero)) + (gearAdd.hp || 0);
+  const combat = resolveCombatProfile({ ...hero, combatProfile: { ...catalogEntry?.combatProfile, ...hero.combatProfile } });
+  const heroRole = String(hero.role || '').toLowerCase();
+  const magePrimary = heroRole === 'mage' || heroRole === 'support'
+    || ((Number(stats.int) || 0) + gearAdd.int) > ((Number(stats.str) || 0) + gearAdd.str) * 1.05;
+  const combatStats = {
+    str: combat.atk + Math.round(magePrimary ? gearAdd.int * 1.8 + gearAdd.str * 1.1 : gearAdd.str * 1.8 + gearAdd.int * 1.1),
+    int: combat.int + gearAdd.int,
+    sta: combat.def + Math.round(gearAdd.acc * 0.6 + gearAdd.sta * 0.4),
+    agi: combat.spd + gearAdd.agi,
+    acc: Math.min(50, combat.crit + Math.round(gearAdd.acc * 0.4)),
+  };
+  const displayMaxHp = combat.hp + (gearAdd.hp || 0);
   // Активная вкладка-страница нижней навигации.
   const [activeSection, setActiveSection] = useState('hero');
 
   const NAV_TABS = [
-    { id: 'hero', icon: '🛡' },
-    { id: 'expertise', icon: '🎓' },
-    { id: 'stars', icon: '⭐' },
-    { id: 'skills', icon: '✨' },
+    { id: 'hero', img: uiAsset('/images/ui/hero-tab-hero.webp') },
+    { id: 'expertise', img: uiAsset('/images/ui/hero-tab-expertise.webp') },
+    { id: 'stars', img: uiAsset('/images/ui/hero-tab-stars.webp') },
+    { id: 'skills', img: uiAsset('/images/ui/hero-tab-skills.webp') },
   ];
 
   return (
@@ -159,10 +173,14 @@ export default function HeroDetailPage({
           </header>
 
           <div className="hdp-subrow">
+            <div className="hdp-stars-lg">
+              <StarRow stars={hero.stars} maxStars={hero.maxStars} />
+            </div>
             {local.element && (
-              <span className="hdp-circle hdp-circle--sm" title={local.elementLabel}>{local.element}</span>
+              <span className="hdp-elem-badge" title={local.elementLabel}>
+                <span className="hdp-elem-badge__icon" aria-hidden>{local.element}</span>
+              </span>
             )}
-            <StarRow stars={hero.stars} maxStars={hero.maxStars} />
           </div>
 
           {/* ── Центр: 3 слота слева, фигура, 2 слота + закрытая ячейка справа ── */}
@@ -242,14 +260,14 @@ export default function HeroDetailPage({
               {roleLabel && <span className="hdp-meta__cell">{roleLabel}</span>}
             </div>
 
-            {/* 2. Все характеристики: STR/INT/STA/AGI/ACC + HP (с экипировкой) */}
+            {/* 2. Боевые характеристики как в кодексе: ATK/INT/DEF/SPD/CRIT + HP */}
             <div className="hdp-stats" data-testid="hero-stats">
               {EXPERTISE_STAT_ORDER.map((k) => {
                 const meta = expertiseStatMeta(k);
                 return (
                   <span key={k} className="hdp-stat">
                     <StatIcon icon={meta?.icon} />
-                    <b>{Math.round(Number(stats[k]) || 0) + (gearAdd[k] || 0)}</b>
+                    <b>{k === 'acc' ? formatCombatStat('crit', combatStats.acc) : combatStats[k]}</b>
                     <small>{meta?.labelKey ? t(meta.labelKey) : meta?.label}</small>
                   </span>
                 );
@@ -336,7 +354,7 @@ export default function HeroDetailPage({
           data-testid="hero-back"
           aria-label={t('heroesUi.back')}
         >‹</button>
-        {NAV_TABS.map(({ id, icon }) => (
+        {NAV_TABS.map(({ id, img }) => (
           <button
             key={id}
             type="button"
@@ -345,7 +363,8 @@ export default function HeroDetailPage({
             aria-pressed={activeSection === id}
             onClick={() => setActiveSection(id)}
           >
-            <span aria-hidden>{icon}</span><small>{t(`heroDetail.nav.${id}`)}</small>
+            <img src={img} alt="" aria-hidden className="hdp-nav__img" />
+            <small>{t(`heroDetail.nav.${id}`)}</small>
           </button>
         ))}
       </nav>
