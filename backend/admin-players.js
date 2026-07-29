@@ -38,6 +38,15 @@ function safePurchase(p) {
   };
 }
 
+/** Сколько реальных денег занёс игрок (сумма оплаченных покупок, USD). */
+function realMoneyUsdOf(user) {
+  const history = Array.isArray(user?.purchaseHistory) ? user.purchaseHistory : [];
+  const sum = history
+    .filter((p) => (p.status || '') === 'fulfilled')
+    .reduce((acc, p) => acc + (Number(p.finalPriceUsd ?? p.priceUsd) || 0), 0);
+  return Math.round(sum * 100) / 100;
+}
+
 // getVipProgress lives in server.js; pass it in via `helpers` so VIP shows in the
 // report without duplicating the tier thresholds here.
 function playerReport(user, helpers = {}) {
@@ -99,11 +108,7 @@ function playerReport(user, helpers = {}) {
       tokenBalance: user.solana?.tokenBalanceCached ?? null,
     },
     // Сколько реальных денег занёс игрок (сумма оплаченных покупок, USD).
-    realMoneyUsd: Math.round(
-      history
-        .filter((p) => (p.status || '') === 'fulfilled')
-        .reduce((sum, p) => sum + (Number(p.finalPriceUsd ?? p.priceUsd) || 0), 0) * 100,
-    ) / 100,
+    realMoneyUsd: realMoneyUsdOf(user),
     ban: adminBanStatus(user),
   };
   // Include identity/progression fields only when they actually exist on the profile.
@@ -170,8 +175,51 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       lastActive: u.lastUpdate || u.updatedAt || null,
       crystals: Number(u.resources?.crystals || 0),
       heroesCount: Array.isArray(u.heroes) ? u.heroes.length : 0,
+      realMoneyUsd: realMoneyUsdOf(u),
     }));
-    return res.json({ total: matches.length, shown: players.length, players });
+    return res.json({
+      total: matches.length,
+      shown: players.length,
+      // Сколько всего игроков видит сервер — чтобы сразу было заметно, если
+      // индекс KV неполный (раньше админка молча показывала 6 из 100+).
+      totalPlayers: all.length,
+      source: map ? 'kv' : 'memory',
+      players,
+    });
+  });
+
+  // Кто сколько вложил реальных денег — сводка по никам (топ плательщиков).
+  app.get('/api/admin/deposits', adminAuth, async (req, res) => {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
+    let map = null;
+    if (storage && storage.useKv && storage.loadAllUsers) {
+      try { map = await storage.loadAllUsers(); } catch { map = null; }
+    }
+    const all = map ? Object.values(map) : Object.values(users);
+    const payers = all
+      .map((u) => {
+        const history = Array.isArray(u.purchaseHistory) ? u.purchaseHistory : [];
+        const paid = history.filter((p) => (p.status || '') === 'fulfilled');
+        return {
+          id: u.id,
+          lordName: displayLordName(u),
+          username: u.username || null,
+          usd: realMoneyUsdOf(u),
+          purchases: paid.length,
+          lifetimeDiamonds: Number(u.lifetimeCrystalsPurchased || 0),
+          lastPurchaseAt: paid.reduce((mx, p) => Math.max(mx, Number(p.at || p.fulfilledAt || 0)), 0) || null,
+        };
+      })
+      .filter((p) => p.usd > 0 || p.purchases > 0)
+      .sort((a, b) => b.usd - a.usd);
+    const totalUsd = Math.round(payers.reduce((s, p) => s + p.usd, 0) * 100) / 100;
+    return res.json({
+      totalUsd,
+      payersCount: payers.length,
+      totalPlayers: all.length,
+      source: map ? 'kv' : 'memory',
+      payers: payers.slice(0, limit),
+    });
   });
 
   // Read-only player inspection (KV-aware).

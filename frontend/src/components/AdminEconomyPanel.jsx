@@ -51,6 +51,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [grantResult, setGrantResult] = useState(null);
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerList, setPlayerList] = useState(null);
+  const [deposits, setDeposits] = useState(null);
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
   const [seasonConfirm, setSeasonConfirm] = useState('');
@@ -165,6 +166,15 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       const data = await adminGet(`/api/admin/players?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`);
       setPlayerList(data);
     } catch (e) { fail(e); setPlayerList(null); }
+    setBusy(false);
+  }
+
+  // Кто сколько вложил реальных денег (сводка по никам).
+  async function loadDeposits() {
+    setBusy(true); setError('');
+    try {
+      setDeposits(await adminGet('/api/admin/deposits?limit=200'));
+    } catch (e) { fail(e); setDeposits(null); }
     setBusy(false);
   }
 
@@ -630,22 +640,58 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
         {playerList && (
           <div className="admin-economy__table-wrap" style={{ marginBottom: 12 }}>
-            <p className="admin-player__hint">Найдено {playerList.total}, показано {playerList.shown}. Клик — открыть.</p>
+            <p className="admin-player__hint">
+              Найдено {playerList.total}, показано {playerList.shown}
+              {playerList.totalPlayers != null && ` · всего в базе ${playerList.totalPlayers}`}
+              {playerList.source === 'memory' && ' ⚠️ только память инстанса'}. Клик — открыть.
+            </p>
             <table>
-              <thead><tr><th>Ник</th><th>ID</th><th>Ур.</th><th>💎</th><th>Email</th></tr></thead>
+              <thead><tr><th>Ник</th><th>TG</th><th>ID</th><th>Ур.</th><th>💎</th><th>Вложил $</th><th>Email</th></tr></thead>
               <tbody>
                 {(playerList.players || []).map((p) => (
                   <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => loadPlayer(p.id)}>
                     <td>{p.lordName || '—'}</td>
+                    <td>{p.username ? `@${p.username}` : '—'}</td>
                     <td><code>{p.id}</code></td>
                     <td>{p.lordLevel ?? '—'}</td>
                     <td>{fmt(p.crystals || 0)}</td>
+                    <td>{p.realMoneyUsd ? `$${p.realMoneyUsd}` : '—'}</td>
                     <td>{p.email || '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!(playerList.players || []).length && <p className="admin-mod__empty">Игроки не найдены.</p>}
+          </div>
+        )}
+
+        {/* Кто сколько вложил реальных денег — сводка по никам. */}
+        <div className="admin-mod__lookup">
+          <button type="button" disabled={busy} onClick={loadDeposits}>💰 Кто сколько вложил</button>
+        </div>
+        {deposits && (
+          <div className="admin-economy__table-wrap" style={{ marginBottom: 12 }}>
+            <p className="admin-player__hint">
+              Плательщиков {deposits.payersCount} из {deposits.totalPlayers} · всего ${deposits.totalUsd}
+              {deposits.source === 'memory' && ' ⚠️ только память инстанса'}
+            </p>
+            <table>
+              <thead><tr><th>#</th><th>Ник</th><th>TG</th><th>Вложил $</th><th>Покупок</th><th>💎 куплено</th><th>Последняя</th></tr></thead>
+              <tbody>
+                {(deposits.payers || []).map((p, i) => (
+                  <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => loadPlayer(p.id)}>
+                    <td>{i + 1}</td>
+                    <td>{p.lordName || '—'}</td>
+                    <td>{p.username ? `@${p.username}` : '—'}</td>
+                    <td><b>${p.usd}</b></td>
+                    <td>{p.purchases}</td>
+                    <td>{fmt(p.lifetimeDiamonds || 0)}</td>
+                    <td>{p.lastPurchaseAt ? new Date(p.lastPurchaseAt).toLocaleDateString('ru-RU') : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(deposits.payers || []).length && <p className="admin-mod__empty">Платежей пока нет.</p>}
           </div>
         )}
 

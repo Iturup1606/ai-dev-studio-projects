@@ -203,6 +203,11 @@ async function loadUser(userId) {
 const ALL_USERS_CACHE_TTL_MS = 25000;
 let allUsersCache = null;
 let allUsersCacheAt = 0;
+// Периодическая сверка индекса игроков со SCAN-ом: индекс мог остаться НЕПОЛНЫМ
+// (sadd best-effort). Раз в 5 минут догоняем пропущенные профили — иначе админка
+// и рассылка показывают лишь часть игроков.
+const INDEX_VERIFY_INTERVAL_MS = 5 * 60 * 1000;
+let lastIndexVerifyAt = 0;
 
 function invalidateAllUsersCache() {
   allUsersCache = null;
@@ -267,6 +272,18 @@ async function loadAllUsers() {
   let ids = await redis.smembers(USER_INDEX_KEY);
   if (!ids || ids.length === 0) {
     ids = await rebuildUserIndex(redis);
+  } else if (now - lastIndexVerifyAt > INDEX_VERIFY_INTERVAL_MS) {
+    // Индекс может быть НЕПОЛНЫМ, а не пустым: часть профилей писалась мимо него
+    // (sadd — best-effort и его ошибки глотались). Тогда админка/рассылка видели
+    // «6 игроков из 100+». Периодически сверяем индекс со SCAN-ом по профилям и
+    // объединяем — rebuildUserIndex сам дозаписывает найденное обратно в индекс.
+    lastIndexVerifyAt = now;
+    try {
+      const scanned = await rebuildUserIndex(redis);
+      if (scanned && scanned.length > ids.length) {
+        ids = [...new Set([...ids, ...scanned])];
+      }
+    } catch { /* SCAN недоступен — работаем по индексу */ }
   }
   const keys = (ids || []).map((id) => userKey(id));
   const raw = keys.length ? await redis.mget(...keys) : [];
