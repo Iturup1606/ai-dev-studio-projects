@@ -143,7 +143,11 @@ async function resolvePlayer(users, storage, rawId) {
   return null;
 }
 
-function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null }) {
+function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, ROLES = null, adminAudit = null,
+  ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null }) {
+  // Гейт роли: без переданного requireRole ведём себя как раньше (всё владельцу).
+  const gate = (role) => (requireRole && ROLES ? requireRole(role) : (_req, _res, next) => next());
+  const audit = (req, action, target, meta) => { if (adminAudit) adminAudit.record(req, { action, target, meta }); };
   // List / search players so the admin can discover ids (name/email/id substring).
   // Reads the KV user index in production, falls back to the in-memory map locally.
   app.get('/api/admin/players', adminAuth, async (req, res) => {
@@ -230,7 +234,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
   });
 
   // Delete ONE account by id (KV keys + index + username index + in-memory).
-  app.delete('/api/admin/players/:userId', adminAuth, async (req, res) => {
+  app.delete('/api/admin/players/:userId', adminAuth, gate('owner'), async (req, res) => {
     const id = req.params.userId;
     const user = await resolvePlayer(users, storage, id);
     const usernameLower = user && user.usernameLower;
@@ -241,11 +245,12 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       return res.status(500).json({ error: e.message });
     }
     saveDataToDisk();
+    audit(req, 'player.delete', id, {});
     return res.json({ ok: true, deleted: id });
   });
 
   // Wipe ALL accounts — guarded by an explicit confirmation phrase.
-  app.post('/api/admin/players/wipe-all', adminAuth, async (req, res) => {
+  app.post('/api/admin/players/wipe-all', adminAuth, gate('owner'), async (req, res) => {
     if ((req.body && req.body.confirm) !== 'WIPE ALL ACCOUNTS') {
       return res.status(400).json({
         error: 'confirm required',
@@ -260,13 +265,14 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       return res.status(500).json({ error: e.message });
     }
     saveDataToDisk();
+    audit(req, 'players.wipe_all', null, { wiped: count });
     return res.json({ ok: true, wiped: count });
   });
 
   // LIVE season reset for ALL players — irreversible mass op (per-user archive is
   // created by resetUserForGameSeason so progress is restorable). Guarded by an
   // explicit confirm phrase like wipe-all. Heavy in serverless; fine for a small base.
-  app.post('/api/admin/season/reset', adminAuth, async (req, res) => {
+  app.post('/api/admin/season/reset', adminAuth, gate('owner'), async (req, res) => {
     if ((req.body && req.body.confirm) !== 'RESET SEASON FULL WIPE') {
       return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON FULL WIPE" }' });
     }
@@ -283,6 +289,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       try { resetUserForGameSeason(users[u.id], now); ids.push(u.id); } catch { /* skip a broken profile */ }
     }
     await saveDataToDisk(...ids);
+    audit(req, 'season.reset', null, { reset: ids.length });
     return res.json({ ok: true, reset: ids.length });
   });
 
@@ -291,7 +298,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
   // Season Pass → День 1/30) и сбрасывает ВСЕМ игрокам рейтинг + мягкие ресурсы,
   // сохраняя всё остальное (герои, здания, прокачка, кристаллы, покупки).
   // Старт персистится в maintenance-блоб (betaStartAt) и подхватывается на бусте.
-  app.post('/api/admin/beta/start', adminAuth, async (req, res) => {
+  app.post('/api/admin/beta/start', adminAuth, gate('owner'), async (req, res) => {
     if ((req.body && req.body.confirm) !== 'START BETA TEST') {
       return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "START BETA TEST" }' });
     }
@@ -320,11 +327,12 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       try { resetUserForBeta(users[u.id], now); ids.push(u.id); } catch { /* skip broken profile */ }
     }
     await saveDataToDisk(...ids);
+    audit(req, 'beta.start', null, { reset: ids.length });
     return res.json({ ok: true, betaStartAt: now, reset: ids.length });
   });
 
   // Grant / adjust resources through the audited resource ledger.
-  app.post('/api/admin/players/:userId/grant', adminAuth, async (req, res) => {
+  app.post('/api/admin/players/:userId/grant', adminAuth, gate('support'), async (req, res) => {
     const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
 
@@ -389,12 +397,13 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
     }
     saveDataToDisk(user.id);
 
+    audit(req, 'player.grant', user.id, { applied: deltas, reason, mailed });
     return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas, mailed });
   });
   // Заблокировать / разблокировать аккаунт. { banned, hours?, reason }
   // hours отсутствует / 0 → перманентная блокировка; hours>0 → временная.
   // Полный бан рубит ВСЕ действия игрока (через isSoftLocked).
-  app.post('/api/admin/players/:userId/ban', adminAuth, async (req, res) => {
+  app.post('/api/admin/players/:userId/ban', adminAuth, gate('support'), async (req, res) => {
     const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
     const body = req.body || {};
@@ -404,12 +413,13 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
     if (banned && !reason) return res.status(400).json({ error: 'reason обязателен при блокировке' });
     const status = setAdminBan(user, { banned, hours, reason });
     saveDataToDisk(user.id);
+    audit(req, 'player.ban', req.params.userId, { ban: status });
     return res.json({ ok: true, ban: status });
   });
 
   // Выдать героев игроку (для теста). { rarity?: 'legendary'|'mythic'|..., heroIds?: [...] }
   // По умолчанию — все легендарки. Уже имеющиеся пропускаем (не плодим дубли-карты).
-  app.post('/api/admin/players/:userId/grant-heroes', adminAuth, async (req, res) => {
+  app.post('/api/admin/players/:userId/grant-heroes', adminAuth, gate('support'), async (req, res) => {
     if (typeof addHeroToUser !== 'function') {
       return res.status(500).json({ error: 'grant-heroes недоступен' });
     }
@@ -439,6 +449,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, 
       }
     }
     saveDataToDisk(user.id);
+    audit(req, 'player.grant_heroes', user.id, { count: granted.length, rarity: wantIds ? null : rarity });
     return res.json({
       ok: true,
       rarity: wantIds ? null : rarity,

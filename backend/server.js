@@ -187,7 +187,8 @@ const {
   buildProsperityLeaderboard,
   updateUserLeaderboards,
 } = require('./leaderboards');
-const { registerAntiCheat, createGameSecurityState, adminAuth, ADMIN_KEY } = require('./anti-cheat');
+const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
+const { createAdminAudit } = require('./admin-audit');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
@@ -1839,12 +1840,23 @@ function touchDailyLogin(user) {
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
 registerMaintenanceRoutes(app, { adminAuth });
+// Журнал действий админов: пишется из мутирующих админ-роутов, читается панелью.
+const adminAudit = createAdminAudit({ storage });
+app.get('/api/admin/audit', adminAuth, guardAsync(async (req, res) => {
+  const data = await adminAudit.list({
+    limit: req.query.limit,
+    action: req.query.action,
+    target: req.query.target,
+  });
+  res.json({ ...data, role: req.adminRole || null });
+}));
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
-registerAdminPlayerRoutes(app, { users, adminAuth, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
+registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
+  adminAudit,
   adminSecret: ADMIN_KEY,
   saveDataToDisk,
   currentSeason: currentGameSeason,

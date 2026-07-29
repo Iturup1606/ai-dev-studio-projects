@@ -20,10 +20,15 @@ const { canStartPvp, recordPvpBattle, sameOpponentCooldownLeft } = require('./pv
 const {
   issueAdminSession, verifyAdminSession, checkAdminRequest,
   sessionCookies, clearCookies, readCookie, COOKIE_SESSION,
+  ROLES, roleAtLeast,
 } = require('../auth/admin-session');
 const { authRateLimitMiddleware } = require('./rate-limiter');
 
 const ADMIN_KEY = process.env.ADMIN_API_KEY || process.env.ANTI_CHEAT_ADMIN_KEY || '';
+// Отдельные ключи для ролей: саппорт работает с игроками, аналитик — только
+// читает. Не заданы — вход только владельцем (прежнее поведение).
+const SUPPORT_KEY = process.env.ADMIN_SUPPORT_KEY || '';
+const ANALYST_KEY = process.env.ADMIN_ANALYST_KEY || '';
 
 // Клиентский x-request-id принимаем только в безопасной форме: он нужен для
 // идемпотентности ретраев (один UUID на логическое действие), но без валидации
@@ -45,11 +50,23 @@ function attachRequestContext(req, _res, next) {
 }
 
 /** Constant-time and length-blind: hashing first hides the key's length. */
-function keyMatches(candidate) {
-  if (!candidate || typeof candidate !== 'string' || !ADMIN_KEY) return false;
+function sameKey(candidate, expected) {
+  if (!candidate || typeof candidate !== 'string' || !expected) return false;
   const a = crypto.createHash('sha256').update(candidate).digest();
-  const b = crypto.createHash('sha256').update(ADMIN_KEY).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
   return crypto.timingSafeEqual(a, b);
+}
+
+function keyMatches(candidate) {
+  return sameKey(candidate, ADMIN_KEY);
+}
+
+/** Какая роль стоит за введённым ключом (null — ключ не подошёл). */
+function roleForKey(candidate) {
+  if (sameKey(candidate, ADMIN_KEY)) return ROLES.OWNER;
+  if (sameKey(candidate, SUPPORT_KEY)) return ROLES.SUPPORT;
+  if (sameKey(candidate, ANALYST_KEY)) return ROLES.ANALYST;
+  return null;
 }
 
 /**
@@ -63,11 +80,30 @@ function adminAuth(req, res, next) {
   if (!ADMIN_KEY) {
     return res.status(503).json({ error: 'Admin API disabled — set ADMIN_API_KEY' });
   }
-  if (keyMatches(req.headers['x-admin-key'])) return next();
+  // CLI/автоматизация по заголовку — роль определяем по самому ключу.
+  const headerRole = roleForKey(req.headers['x-admin-key']);
+  if (headerRole) { req.adminRole = headerRole; return next(); }
 
   const verdict = checkAdminRequest(req);
-  if (verdict.ok) return next();
+  if (verdict.ok) { req.adminRole = verdict.role || ROLES.OWNER; return next(); }
   return res.status(verdict.status).json({ error: verdict.error, code: verdict.code });
+}
+
+/**
+ * Гейт по роли для опасных операций. Ставится ПОСЛЕ adminAuth:
+ *   app.post('/api/admin/players/wipe-all', adminAuth, requireRole(ROLES.OWNER), ...)
+ * Аналитик не должен ничего менять, саппорт — сносить сезон и всех игроков.
+ */
+function requireRole(minimum) {
+  return function roleGate(req, res, next) {
+    if (roleAtLeast(req.adminRole || ROLES.OWNER, minimum)) return next();
+    return res.status(403).json({
+      error: `Недостаточно прав: нужна роль «${minimum}» или выше`,
+      code: 'ADMIN_ROLE_FORBIDDEN',
+      role: req.adminRole || null,
+      required: minimum,
+    });
+  };
 }
 
 /** Login/logout/session probe. Mounted before the guarded routes. */
@@ -77,12 +113,13 @@ function registerAdminAuthRoutes(app) {
   // ADMIN_API_KEY (правило '/api/admin/login' в AUTH_LIMITS).
   app.post('/api/admin/login', authRateLimitMiddleware(), (req, res) => {
     if (!ADMIN_KEY) return res.status(503).json({ error: 'Admin API disabled — set ADMIN_API_KEY' });
-    if (!keyMatches(req.body?.key)) {
+    const role = roleForKey(req.body?.key);
+    if (!role) {
       return res.status(401).json({ error: 'Неверный ключ', code: 'ADMIN_KEY_INVALID' });
     }
-    const session = issueAdminSession();
+    const session = issueAdminSession(role);
     res.setHeader('Set-Cookie', sessionCookies(session));
-    return res.json({ ok: true, expiresAt: session.exp });
+    return res.json({ ok: true, expiresAt: session.exp, role: session.role });
   });
 
   app.post('/api/admin/logout', (req, res) => {
@@ -94,7 +131,7 @@ function registerAdminAuthRoutes(app) {
   app.get('/api/admin/session', (req, res) => {
     const session = verifyAdminSession(readCookie(req, COOKIE_SESSION));
     if (!session) return res.status(401).json({ ok: false, code: 'ADMIN_SESSION_REQUIRED' });
-    return res.json({ ok: true, expiresAt: session.exp });
+    return res.json({ ok: true, expiresAt: session.exp, role: session.role });
   });
 }
 
@@ -214,6 +251,8 @@ module.exports = {
   registerAntiCheat,
   createGameSecurityState,
   adminAuth,
+  requireRole,
+  ROLES,
   sanitizeRequestId,
   ADMIN_KEY,
 };

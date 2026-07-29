@@ -52,6 +52,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerList, setPlayerList] = useState(null);
   const [deposits, setDeposits] = useState(null);
+  // Навигация по разделам (сайдбар) + роль сессии + журнал действий.
+  const [nav, setNav] = useState('dashboard');
+  const [role, setRole] = useState(null);
+  const [audit, setAudit] = useState(null);
+  const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
   const [seasonConfirm, setSeasonConfirm] = useState('');
@@ -104,7 +109,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
-  useEffect(() => { loadMaintenance(); loadStats(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { loadMaintenance(); loadStats(); loadRole(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function loadStats() {
     try {
@@ -170,6 +175,19 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   }
 
   // Кто сколько вложил реальных денег (сводка по никам).
+  async function loadRole() {
+    try { const d = await adminGet('/api/admin/session'); setRole(d?.role || null); } catch { /* не критично */ }
+  }
+
+  async function loadAudit() {
+    setBusy(true); setError('');
+    try {
+      const q = auditFilter.trim();
+      setAudit(await adminGet(`/api/admin/audit?limit=200${q ? `&action=${encodeURIComponent(q)}` : ''}`));
+    } catch (e) { fail(e); setAudit(null); }
+    setBusy(false);
+  }
+
   async function loadDeposits() {
     setBusy(true); setError('');
     try {
@@ -318,14 +336,40 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   }
 
   const resources = report ? Object.keys(report.economy.balances) : [];
+  const NAV_GROUPS = [
+    { id: 'dashboard', label: 'Дашборд', items: 'Обзор · регистрации · аналитика' },
+    { id: 'players', label: 'Игроки', items: 'Поиск · модерация · выдача' },
+    { id: 'content', label: 'Рассылки', items: 'Почта игрокам' },
+    { id: 'economy', label: 'Экономика', items: 'Ресурсы · воронка · гейты' },
+    { id: 'system', label: 'Система', items: 'Журнал · обслуживание · сезон' },
+  ];
+  const ROLE_LABEL = { owner: 'Владелец', support: 'Саппорт', analyst: 'Аналитик' };
+
   return (
-    <main className="admin-economy">
+    <main className="admin-economy admin-shell" data-nav={nav}>
       <header className="admin-economy__head">
-        <div><span className="admin-economy__eyebrow">AGE OF BLOOD · ADMIN</span><h1>Экономика сезона</h1></div>
-        <span className={`admin-economy__status ${report?.syntheticGate?.passed ? 'is-ok' : ''}`}>
-          {report ? (report.syntheticGate.passed ? 'Баланс-гейт: PASS' : 'Баланс-гейт: FAIL') : 'Ожидание отчёта'}
-        </span>
+        <div><span className="admin-economy__eyebrow">AGE OF BLOOD · ADMIN</span><h1>Панель управления</h1></div>
+        <div className="admin-shell__status">
+          {role && <span className={`admin-shell__role is-${role}`}>{ROLE_LABEL[role] || role}</span>}
+          <span className={`admin-economy__status ${report?.syntheticGate?.passed ? 'is-ok' : ''}`}>
+            {report ? (report.syntheticGate.passed ? 'Баланс-гейт: PASS' : 'Баланс-гейт: FAIL') : 'Ожидание отчёта'}
+          </span>
+        </div>
       </header>
+
+      <nav className="admin-shell__nav" aria-label="Разделы панели">
+        {NAV_GROUPS.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={`admin-shell__navbtn${nav === g.id ? ' is-active' : ''}`}
+            onClick={() => setNav(g.id)}
+          >
+            <b>{g.label}</b>
+            <small>{g.items}</small>
+          </button>
+        ))}
+      </nav>
 
       <section className="admin-economy__auth">
         <span className="admin-economy__session">Сессия активна · ключ в браузере не хранится</span>
@@ -334,7 +378,40 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       </section>
       {error && <p className="admin-economy__error">{error}</p>}
 
-      <section className="admin-economy__panel">
+      <section className="admin-economy__panel admin-audit" data-group="system">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Журнал действий администраторов</h2>
+            <p>Кто, когда и что сделал: выдачи, баны, рассылки, сброс сезона, вайп. Секреты не пишутся.</p>
+          </div>
+          <button type="button" disabled={busy} onClick={loadAudit}>Загрузить</button>
+        </div>
+        <div className="admin-mod__lookup">
+          <label>Фильтр по действию<input value={auditFilter} placeholder="ban, grant, mail…" onChange={(e) => setAuditFilter(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadAudit()} /></label>
+        </div>
+        {audit && (
+          <div className="admin-economy__table-wrap">
+            <p className="admin-player__hint">Записей: {audit.total}</p>
+            <table>
+              <thead><tr><th>Когда</th><th>Роль</th><th>Действие</th><th>Кому</th><th>Детали</th></tr></thead>
+              <tbody>
+                {(audit.entries || []).map((e, i) => (
+                  <tr key={`${e.at}-${i}`}>
+                    <td>{new Date(e.at).toLocaleString('ru-RU')}</td>
+                    <td>{ROLE_LABEL[e.role] || e.role}</td>
+                    <td><code>{e.action}</code></td>
+                    <td>{e.target ? <code>{e.target}</code> : '—'}</td>
+                    <td className="admin-audit__meta">{Object.keys(e.meta || {}).length ? JSON.stringify(e.meta) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(audit.entries || []).length && <p className="admin-mod__empty">Записей пока нет.</p>}
+          </div>
+        )}
+      </section>
+
+      <section data-group="dashboard" className="admin-economy__panel">
         <div className="admin-mail__heading">
           <div><h2>Обзор: регистрации и деньги</h2><p>Вся база из KV. «Месяц» — скользящие 30 дней. Кэш 60 секунд.</p></div>
           <button type="button" disabled={busy} onClick={loadStats}>Обновить</button>
@@ -359,7 +436,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       </section>
 
       {report?.registrations && (
-        <section className="admin-economy__panel">
+        <section data-group="dashboard" className="admin-economy__panel">
           <h2>Регистрации игроков</h2>
           <div className="admin-economy__cards admin-retention__cards">
             <article><span>Всего за всё время</span><strong>{fmt(report.registrations.total)}</strong></article>
@@ -369,7 +446,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         </section>
       )}
 
-      <section className={`admin-economy__panel admin-maint ${maint?.active ? 'is-live' : ''}`}>
+      <section data-group="system" className={`admin-economy__panel admin-maint ${maint?.active ? 'is-live' : ''}`}>
         <div className="admin-mail__heading">
           <div>
             <h2>Режим обслуживания</h2>
@@ -422,28 +499,28 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
       {report && (
         <>
-          <section className="admin-economy__cards">
+          <section data-group="economy" className="admin-economy__cards">
             <article><span>Игроков</span><strong>{report.players}</strong></article>
             <article><span>Медианный герой</span><strong>{report.progression.medianLeadHeroLevel}</strong></article>
             <article><span>Телеметрия</span><strong>{report.economy.telemetryPlayers}/{report.players}</strong></article>
             <article className={report.anomalies.total ? 'is-danger' : 'is-ok'}><span>Аномалии</span><strong>{report.anomalies.total}</strong></article>
           </section>
 
-          <section className="admin-economy__panel">
+          <section data-group="economy" className="admin-economy__panel">
             <h2>Потоки ресурсов</h2>
             <div className="admin-economy__table-wrap"><table><thead><tr><th>Ресурс</th><th>Баланс</th><th>Источники</th><th>Расходы</th><th>Net</th></tr></thead>
               <tbody>{resources.map((key) => <tr key={key}><td>{RESOURCE_LABELS[key] || key}</td><td>{fmt(report.economy.balances[key])}</td><td className="is-positive">+{fmt(report.economy.sources[key])}</td><td className="is-negative">−{fmt(report.economy.sinks[key])}</td><td>{fmt(report.economy.net[key])}</td></tr>)}</tbody>
             </table></div>
           </section>
 
-          <section className="admin-economy__split">
+          <section data-group="economy" className="admin-economy__split">
             <article className="admin-economy__panel"><h2>PvP-лиги</h2>{Object.entries(report.progression.pvpTiers).map(([tier, count]) => <div className="admin-economy__metric" key={tier}><span>{tier}</span><b>{count}</b></div>)}</article>
             <article className="admin-economy__panel"><h2>Синтетический контроль</h2>{report.syntheticGate.gates.map((gate) => <div className="admin-economy__metric" key={gate.id}><span>{gate.label}</span><b className={gate.pass ? 'is-positive' : 'is-negative'}>{gate.value} · {gate.pass ? 'PASS' : 'FAIL'}</b></div>)}</article>
           </section>
 
-          <section className="admin-economy__panel"><h2>Первые 60 минут</h2>{report.firstSessionGate.gates.map((gate) => <div className="admin-economy__metric" key={gate.id}><span>{gate.label}</span><b className={gate.pass ? 'is-positive' : 'is-negative'}>{gate.value} · {gate.pass ? 'PASS' : 'FAIL'}</b></div>)}</section>
+          <section data-group="economy" className="admin-economy__panel"><h2>Первые 60 минут</h2>{report.firstSessionGate.gates.map((gate) => <div className="admin-economy__metric" key={gate.id}><span>{gate.label}</span><b className={gate.pass ? 'is-positive' : 'is-negative'}>{gate.value} · {gate.pass ? 'PASS' : 'FAIL'}</b></div>)}</section>
 
-          <section className="admin-economy__panel admin-retention">
+          <section data-group="economy" className="admin-economy__panel admin-retention">
             <div className="admin-mail__heading"><div><h2>Удержание и воронка</h2><p>Профильная аналитика: переживает перезапуск сервера и не показывается игрокам.</p></div><span className="admin-economy__status">{report.retention.players} профилей</span></div>
             <div className="admin-economy__cards admin-retention__cards">
               <article><span>Обучение завершили</span><strong>{report.retention.funnel.tutorialCompleted}</strong></article>
@@ -459,14 +536,14 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         </>
       )}
 
-      <section className="admin-economy__panel admin-economy__drill">
+      <section data-group="system" className="admin-economy__panel admin-economy__drill">
         <div><h2>Репетиция сезонного сброса</h2><p>Только копии профилей. Живые данные и хранилище не изменяются.</p></div>
         <label>Профилей<input type="number" min="1" max="50" value={sampleSize} onChange={(e) => setSampleSize(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} /></label>
         <button type="button" disabled={busy} onClick={runDrill}>Запустить copy-only drill</button>
         {drill && <div className={`admin-economy__drill-result ${drill.passed ? 'is-ok' : 'is-danger'}`}><strong>{drill.passed ? 'PASS' : 'FAIL'}</strong><span>Проверено {drill.tested}/{drill.requested}</span><span>Live mutation: {String(drill.liveDataMutated)}</span><span>{drill.fromSeasonId} → {drill.toSeasonId}</span></div>}
       </section>
 
-      <section className="admin-economy__panel admin-mail">
+      <section data-group="content" className="admin-economy__panel admin-mail">
         <div className="admin-mail__heading">
           <div><h2>Рассылки в игровую почту</h2><p>Сначала рассчитайте получателей и общий объём наград. После любого изменения нужен новый расчёт.</p></div>
           <span className="admin-economy__status">Двухэтапная отправка</span>
@@ -522,7 +599,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         {mailResult && <div className="admin-mail__success"><strong>Рассылка отправлена</strong><span>Доставлено: {mailResult.delivered}</span>{mailResult.alreadyDelivered > 0 && <span>Уже было доставлено: {mailResult.alreadyDelivered}</span>}<span>ID: {mailResult.campaignId}</span></div>}
       </section>
 
-      <section className="admin-economy__panel admin-mod">
+      <section data-group="players" className="admin-economy__panel admin-mod">
         <div className="admin-mail__heading">
           <div><h2>Модерация игроков</h2><p>Подозрительные события, профиль безопасности и защитные действия.</p></div>
           <button type="button" disabled={busy} onClick={loadSecurityEvents}>Загрузить события</button>
@@ -604,7 +681,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         )}
       </section>
 
-      <section className="admin-economy__panel admin-analytics">
+      <section data-group="dashboard" className="admin-economy__panel admin-analytics">
         <div className="admin-mail__heading">
           <div><h2>Аналитика / мониторинг</h2><p>Последние события телеметрии, новые сверху.</p></div>
           <button type="button" disabled={busy} onClick={loadAnalytics}>Загрузить события</button>
@@ -629,7 +706,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         )}
       </section>
 
-      <section className="admin-economy__panel admin-player">
+      <section data-group="players" className="admin-economy__panel admin-player">
         <div className="admin-mail__heading">
           <div><h2>Управление игроком</h2><p>Просмотр профиля и начисление ресурсов (дельты, могут быть отрицательными).</p></div>
         </div>
@@ -830,7 +907,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         )}
       </section>
 
-      <section className="admin-economy__panel admin-danger">
+      <section data-group="system" className="admin-economy__panel admin-danger">
         <div className="admin-mail__heading">
           <div><h2>☠️ ПОЛНЫЙ ВАЙП (все игроки)</h2><p>Это <strong>НЕ</strong> обычный сезонный ролловер. Стирает прогресс <strong>ВСЕХ</strong> игроков до старта сезона: герои откатываются на 1 уровень, экипировка, материалы и рюкзак удаляются, здания и ресурсы сбрасываются к стартовым. Сохраняются только звёзды героев, покупки и косметика. У каждого игрока создаётся архив для ручного восстановления. <strong>Необратимо.</strong> Для подтверждения введите <code>RESET SEASON FULL WIPE</code> и подтвердите диалог.</p></div>
         </div>

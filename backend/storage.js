@@ -1221,6 +1221,9 @@ async function deleteAllUsers() {
 }
 
 module.exports = {
+  // Прямой доступ к клиенту нужен модулям со своими структурами (журнал
+  // действий админов — список aob:admin:audit). Возвращает null без KV.
+  getRedis,
   deleteUser,
   deleteAllUsers,
   loadGameData,

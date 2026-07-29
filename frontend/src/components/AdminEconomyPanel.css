@@ -136,3 +136,67 @@
   font-size: 12px;
   opacity: 0.7;
 }
+
+/* ── Навигация по разделам (1.8.1) ─────────────────────────────────────────
+   Панель выросла до 15+ блоков в одну ленту — нужный раздел приходилось
+   искать скроллом. Группы переключаются по data-nav на корне: разделы с
+   несовпадающей data-group скрываются, разметка при этом не переписывается. */
+.admin-shell__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.admin-shell__navbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.admin-shell__navbtn b { font-size: 14px; font-weight: 600; }
+.admin-shell__navbtn small { font-size: 11px; opacity: 0.65; }
+.admin-shell__navbtn:hover { background: rgba(255, 255, 255, 0.08); }
+.admin-shell__navbtn.is-active {
+  border-color: rgba(232, 185, 77, 0.7);
+  background: rgba(232, 185, 77, 0.14);
+}
+
+/* Скрываем разделы, не принадлежащие активной группе. */
+.admin-shell[data-nav="dashboard"] [data-group]:not([data-group="dashboard"]),
+.admin-shell[data-nav="players"]   [data-group]:not([data-group="players"]),
+.admin-shell[data-nav="content"]   [data-group]:not([data-group="content"]),
+.admin-shell[data-nav="economy"]   [data-group]:not([data-group="economy"]),
+.admin-shell[data-nav="system"]    [data-group]:not([data-group="system"]) {
+  display: none;
+}
+
+.admin-shell__status { display: flex; align-items: center; gap: 10px; }
+.admin-shell__role {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.admin-shell__role.is-owner   { color: #f6cd5f; border-color: rgba(246, 205, 95, 0.5); }
+.admin-shell__role.is-support { color: #7fc8ff; border-color: rgba(127, 200, 255, 0.5); }
+.admin-shell__role.is-analyst { color: #9aa6bf; }
+
+.admin-audit__meta {
+  max-width: 320px;
+  font-size: 11px;
+  opacity: 0.75;
+  word-break: break-all;
+}
+
+@media (max-width: 640px) {
+  .admin-shell__navbtn { flex: 1 1 45%; }
+  .admin-shell__navbtn small { display: none; }
+}

@@ -56,7 +56,9 @@ describe('admin session', () => {
   it('a GET with a valid session passes', () => {
     const s = issueAdminSession();
     const verdict = checkAdminRequest(reqFromLogin(s, { method: 'GET' }));
-    assert.deepEqual(verdict, { ok: true });
+    // 1.8.1: verdict несёт ещё и роль сессии (см. admin-roles-audit.test.js).
+    assert.equal(verdict.ok, true);
+    assert.equal(verdict.role, 'owner');
   });
 
   it('an unsafe method without the CSRF header is 403', () => {
@@ -70,7 +72,9 @@ describe('admin session', () => {
   it('an unsafe method with the matching CSRF header passes', () => {
     const s = issueAdminSession();
     const verdict = checkAdminRequest(reqFromLogin(s, { method: 'POST', csrfHeader: s.csrf }));
-    assert.deepEqual(verdict, { ok: true });
+    // 1.8.1: verdict несёт ещё и роль сессии (см. admin-roles-audit.test.js).
+    assert.equal(verdict.ok, true);
+    assert.equal(verdict.role, 'owner');
   });
 
   it('an unsafe method with a wrong CSRF header is 403', () => {

@@ -249,7 +249,7 @@ function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
   return { mail, rewards: { ...mail.rewards } };
 }
 
-function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataToDisk, currentSeason, storage = null }) {
+function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adminSecret, saveDataToDisk, currentSeason, storage = null }) {
   // Получатели рассылки — ВСЕ игроки из KV, а не только те, кто оказался в памяти
   // этого serverless-инстанса (раньше рассылка/превью видели 1–2 игроков вместо
   // всех). Догружаем недостающих в общий users, чтобы deliver + saveDataToDisk
@@ -303,6 +303,18 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminSecret, saveDataT
       // CAS-записей, без батчирования они уходят в KV все одновременно.
       for (let i = 0; i < result.recipientIds.length; i += MAIL_SAVE_BATCH) {
         await saveDataToDisk(...result.recipientIds.slice(i, i + MAIL_SAVE_BATCH));
+      }
+      if (adminAudit) {
+        adminAudit.record(req, {
+          action: 'mail.send',
+          target: null,
+          meta: {
+            campaignId: result.campaignId,
+            delivered: result.delivered,
+            title: prepared.draft.title,
+            audience: prepared.draft.audience?.type,
+          },
+        });
       }
       res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, expiresAt: result.expiresAt } });
     } catch (error) {

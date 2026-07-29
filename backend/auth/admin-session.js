@@ -38,23 +38,39 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-function issueAdminSession() {
+/**
+ * Роли доступа. owner — всё; support — работа с игроками (выдача/бан/почта),
+ * без разрушающих операций; analyst — только чтение.
+ * Роль подписана В ТОКЕНЕ: подменить её в браузере нельзя.
+ */
+const ROLES = Object.freeze({ OWNER: 'owner', SUPPORT: 'support', ANALYST: 'analyst' });
+const KNOWN_ROLES = new Set(Object.values(ROLES));
+
+function issueAdminSession(role = ROLES.OWNER) {
   const exp = Date.now() + TTL_MS;
   const csrf = crypto.randomBytes(18).toString('base64url');
-  const payload = `admin.${exp}.${csrf}`;
-  return { token: `${payload}.${sign(payload)}`, csrf, exp };
+  const safeRole = KNOWN_ROLES.has(role) ? role : ROLES.OWNER;
+  const payload = `admin.${exp}.${csrf}.${safeRole}`;
+  return { token: `${payload}.${sign(payload)}`, csrf, exp, role: safeRole };
 }
 
 function verifyAdminSession(token) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
-  if (parts.length !== 4) return null;
-  const [tag, expRaw, csrf, sig] = parts;
+  // 5 частей — токен с ролью; 4 — токен прежнего формата (выданные до ролей
+  // сессии не рвём, считаем их владельцем до истечения TTL).
+  if (parts.length !== 5 && parts.length !== 4) return null;
+  const withRole = parts.length === 5;
+  const [tag, expRaw, csrf] = parts;
+  const role = withRole ? parts[3] : ROLES.OWNER;
+  const sig = withRole ? parts[4] : parts[3];
   if (tag !== 'admin') return null;
+  if (withRole && !KNOWN_ROLES.has(role)) return null;
   const exp = Number(expRaw);
   if (!Number.isFinite(exp) || Date.now() > exp) return null;
-  if (!safeEqual(sign(`admin.${expRaw}.${csrf}`), sig)) return null;
-  return { csrf, exp };
+  const payload = withRole ? `admin.${expRaw}.${csrf}.${role}` : `admin.${expRaw}.${csrf}`;
+  if (!safeEqual(sign(payload), sig)) return null;
+  return { csrf, exp, role };
 }
 
 /** Minimal cookie reader — Express ships no parser and we need exactly two names. */
@@ -104,7 +120,13 @@ function checkAdminRequest(req) {
       return { ok: false, status: 403, error: 'CSRF token mismatch', code: 'ADMIN_CSRF_INVALID' };
     }
   }
-  return { ok: true };
+  return { ok: true, role: session.role };
+}
+
+/** Что разрешено роли: analyst — только чтение, support — без разрушающего. */
+const ROLE_RANK = { [ROLES.ANALYST]: 1, [ROLES.SUPPORT]: 2, [ROLES.OWNER]: 3 };
+function roleAtLeast(role, minimum) {
+  return (ROLE_RANK[role] || 0) >= (ROLE_RANK[minimum] || 99);
 }
 
 module.exports = {
@@ -114,6 +136,8 @@ module.exports = {
   sessionCookies,
   clearCookies,
   readCookie,
+  ROLES,
+  roleAtLeast,
   COOKIE_SESSION,
   COOKIE_CSRF,
   TTL_MS,
