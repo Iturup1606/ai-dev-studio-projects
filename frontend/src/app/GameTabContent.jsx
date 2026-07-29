@@ -9,14 +9,14 @@ import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
-import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab } from './lazyTabs';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyDailyBossTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
 
 // Контент-цепочка вкладок GameApp — перенесена как есть.
 export default function GameTabContent(props) {
-  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleAllocateExpertise, handleBuyBattles, handleCraft, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleResetExpertise, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, handleWaves, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
+  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleAllocateExpertise, handleBuyBattles, handleCraft, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleResetExpertise, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, handleWaves, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
 
   let content;
   if (activeTab === 'home') {
@@ -45,6 +45,7 @@ export default function GameTabContent(props) {
         userId={userId}
         solana={user.solana}
         onUserUpdate={setUser}
+        onLockedNav={setSoonModal}
         power={user.power}
         vip={user.vip}
         vipNotify={canShowDailyLogin(user) && !user.dailyClaimedToday}
@@ -460,6 +461,16 @@ export default function GameTabContent(props) {
           freeSquads={user.freeSquads}
           lordLevel={lord.level}
           allianceGlory={user.allianceGlory || 0}
+          onUserUpdate={setUser}
+        />
+      </Suspense>
+    );
+  } else if (activeTab === 'dailyBoss') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyDailyBossTab
+          userId={userId}
+          lordLevel={lord.level}
           onUserUpdate={setUser}
         />
       </Suspense>

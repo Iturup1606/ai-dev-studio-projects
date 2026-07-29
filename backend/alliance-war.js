@@ -229,6 +229,12 @@ function groupBonusInfo(war, side, now = Date.now()) {
 function recordWarBattle(war, { side, userId, targetUserId, damage, won, now = Date.now() }) {
   if (!war.damage || typeof war.damage !== 'object') war.damage = {};
   war.damage[side] = (war.damage[side] || 0) + Math.max(0, Math.round(damage));
+  // Урон по игрокам (1.8.1) — вклад каждого участника войны (members + allies);
+  // отдаётся в GET /api/alliance/war/state как war.contributors.
+  if (userId) {
+    if (!war.damageByUser || typeof war.damageByUser !== 'object') war.damageByUser = {};
+    war.damageByUser[userId] = (war.damageByUser[userId] || 0) + Math.max(0, Math.round(damage));
+  }
   if (won && targetUserId) {
     const progress = progressFor(war, userId);
     if (!progress.beatenIds.includes(targetUserId)) progress.beatenIds.push(targetUserId);
@@ -236,6 +242,105 @@ function recordWarBattle(war, { side, userId, targetUserId, damage, won, now = D
   if (!Array.isArray(war.battles)) war.battles = [];
   war.battles.push({ userId, side, targetUserId, damage: Math.max(0, Math.round(damage)), won: Boolean(won), at: now });
   war.battles = war.battles.slice(-50);
+}
+
+// ── Deep-merge activeWar при CAS-merge guild blob (1.8.1) ──
+// Война — shared-объект в blob ОБЕИХ гильдий; по-гильдейный last-write-wins
+// затирал свежий урон старой in-memory копией другого serverless-инстанса.
+// Правила (спека владельца):
+//   war.damage       — max на КАЖДУЮ сторону (урон не откатывается);
+//   war.damageByUser — max на игрока (консистентно с damage);
+//   warProgress      — union по игроку: beatenIds объединяются, cycle — max;
+//   battleLimits     — union по игроку: запись с бОльшим count, при равном —
+//                      более поздний windowStart (консервативно, лимит не сбрасывается);
+//   recentAttackers  — union по стороне/игроку, timestamp — max;
+//   allies           — union по userId (при дубле — запись с max at);
+//   battles          — union по ключу (userId+targetUserId+at), сортировка по at,
+//                      те же последние 50;
+//   timestamps       — max (declaredAt/startedAt/prepEndsAt/endsAt).
+// Разные войны (id не совпал) — свежая (позже объявленная) важнее.
+function mergeWarState(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  if (a.id !== b.id) {
+    const aTs = a.declaredAt || a.startedAt || 0;
+    const bTs = b.declaredAt || b.startedAt || 0;
+    return bTs > aTs ? b : a;
+  }
+  const out = { ...a };
+  for (const k of ['declaredAt', 'startedAt', 'prepEndsAt', 'endsAt']) {
+    const ts = Math.max(Number(a[k]) || 0, Number(b[k]) || 0);
+    if (ts) out[k] = ts;
+  }
+
+  const maxNumMap = (ma, mb) => {
+    const res = { ...(ma || {}) };
+    for (const [k, v] of Object.entries(mb || {})) {
+      res[k] = Math.max(Number(res[k]) || 0, Number(v) || 0);
+    }
+    return res;
+  };
+  out.damage = maxNumMap(a.damage, b.damage);
+  if (a.damageByUser || b.damageByUser) out.damageByUser = maxNumMap(a.damageByUser, b.damageByUser);
+
+  // warProgress: union beatenIds, max cycle.
+  const progress = { ...(a.warProgress || {}) };
+  for (const [uid, pb] of Object.entries(b.warProgress || {})) {
+    const pa = progress[uid];
+    if (!pa) { progress[uid] = pb; continue; }
+    progress[uid] = {
+      beatenIds: [...new Set([...(pa.beatenIds || []), ...(pb.beatenIds || [])])],
+      cycle: Math.max(pa.cycle || 0, pb.cycle || 0),
+    };
+  }
+  out.warProgress = progress;
+
+  // battleLimits: union; для одного игрока — бОльший count (окно с max
+  // windowStart при равенстве): retry на другом инстансе не обнуляет лимит.
+  const limits = { ...(a.battleLimits || {}) };
+  for (const [uid, lb] of Object.entries(b.battleLimits || {})) {
+    const la = limits[uid];
+    if (!la || (lb.count || 0) > (la.count || 0)
+      || ((lb.count || 0) === (la.count || 0) && (lb.windowStart || 0) > (la.windowStart || 0))) {
+      limits[uid] = lb;
+    }
+  }
+  out.battleLimits = limits;
+
+  // recentAttackers: union по стороне/игроку, max timestamp.
+  const attackers = { ...(a.recentAttackers || {}) };
+  for (const [side, rec] of Object.entries(b.recentAttackers || {})) {
+    const base = { ...(attackers[side] || {}) };
+    for (const [uid, at] of Object.entries(rec || {})) {
+      base[uid] = Math.max(Number(base[uid]) || 0, Number(at) || 0);
+    }
+    attackers[side] = base;
+  }
+  out.recentAttackers = attackers;
+
+  // allies: union по userId.
+  const allies = [...(a.allies || [])];
+  for (const ab of b.allies || []) {
+    const idx = allies.findIndex((x) => x.userId === ab.userId);
+    if (idx === -1) allies.push(ab);
+    else if ((ab.at || 0) > (allies[idx].at || 0)) allies[idx] = ab;
+  }
+  out.allies = allies;
+
+  // battles: union по ключу, хронология, последние 50 (как recordWarBattle).
+  const battleKey = (e) => `${e.userId}|${e.targetUserId || ''}|${e.at}|${e.damage}`;
+  const seen = new Set();
+  const battles = [];
+  for (const e of [...(a.battles || []), ...(b.battles || [])]) {
+    const k = battleKey(e);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    battles.push(e);
+  }
+  battles.sort((x, y) => (x.at || 0) - (y.at || 0));
+  out.battles = battles.slice(-50);
+
+  return out;
 }
 
 // ── Союзники ──
@@ -384,6 +489,7 @@ module.exports = {
   touchAttacker,
   groupBonusInfo,
   recordWarBattle,
+  mergeWarState,
   joinWarAssist,
   warRewardScale,
   scaleChestRewards,

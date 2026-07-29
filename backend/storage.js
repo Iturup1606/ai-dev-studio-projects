@@ -398,6 +398,23 @@ redis.call('SET', dataKey, payload)
 redis.call('SET', verKey, tostring(expected + 1))
 return 1`;
 
+// 1.8.1: deep-merge activeWar при конфликте ОДНОЙ гильдии на двух инстансах.
+// Война — shared-объект в blob обеих воюющих гильдий: по-гильдейный
+// last-write-wins затирал свежий урон старой in-memory копией другого
+// serverless-инстанса. Ленивый require — storage.js загружается раньше
+// alliance-war.js (а alliance.js сам тянет storage), прямой require наверху
+// дал бы циклическую зависимость с неполными exports.
+function mergeGuildWarStates(localGuild, remoteGuild) {
+  try {
+    if (!localGuild?.activeWar || !remoteGuild?.activeWar) return localGuild;
+    const { mergeWarState } = require('./alliance-war');
+    return { ...localGuild, activeWar: mergeWarState(localGuild.activeWar, remoteGuild.activeWar) };
+  } catch (e) {
+    console.error('⚠️  mergeGuildWarStates:', e.message);
+    return localGuild; // деградация до прежнего last-write-wins
+  }
+}
+
 function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER_KEY } = {}) {
   let version = 0;
   let syncedJson = {}; // key → JSON-снимок при последней синхронизации с KV
@@ -489,7 +506,12 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
         const remoteHas = Object.prototype.hasOwnProperty.call(remoteJson, k);
         const synced = syncedJson[k];
         if (localHas && (synced === undefined || localJson[k] !== synced)) {
-          merged[k] = payloadObj[k]; // создана или изменена локально — локальная важнее
+          // Гильдия изменена локально — локальная важнее. Но если remote её
+          // ТОЖЕ менял (другой инстанс), activeWar мержим глубоко: урон войны
+          // не должен откатываться stale-копией (mergeGuildWarStates).
+          merged[k] = (remoteHas && remoteJson[k] !== synced)
+            ? mergeGuildWarStates(payloadObj[k], remote[k])
+            : payloadObj[k];
         } else if (!localHas && synced !== undefined && remoteHas && remoteJson[k] === synced) {
           continue; // удалена локально, remote её не менял — удаляем
         } else if (remoteHas) {

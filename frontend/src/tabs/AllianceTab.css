@@ -399,6 +399,51 @@
 }
 .war-ally-row .btn-tiny { margin-left: auto; }
 
+/* Вклад сторон (1.8.1): сворачиваемые «Игроки клана» / «Союзники» */
+.war-contributors {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.war-contrib__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-silver);
+  border-radius: 10px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.war-contrib__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 2px 0;
+}
+.war-contrib__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-silver);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.war-contrib__ally {
+  color: var(--text-dim, #b8b0a0);
+  font-style: normal;
+  margin-left: 4px;
+}
+.war-contrib__damage { font-variant-numeric: tabular-nums; }
+
 .war-declare { margin-top: 10px; }
 .war-declare-row {
   display: flex;

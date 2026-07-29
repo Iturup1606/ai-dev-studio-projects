@@ -122,6 +122,28 @@ function registerAllianceWarRoutes(app, deps) {
       allies.push({ userId: a.userId, nick: allyUser ? displayLordName(allyUser) : 'Лорд', side: a.side });
     }
 
+    // Урон по игрокам (1.8.1): war.damageByUser копится в recordWarBattle.
+    // Сторона игрока — по членству в воюющих кланах, союзники — по записи
+    // в war.allies (isAlly). ours/theirs — относительно стороны запросившего.
+    const contributors = { ours: [], theirs: [] };
+    for (const [uid, dmg] of Object.entries(war.damageByUser || {})) {
+      const damage = Math.max(0, Math.round(Number(dmg) || 0));
+      if (damage <= 0) continue;
+      const allyEntry = (war.allies || []).find((a) => a.userId === uid);
+      const isOurs = allyEntry
+        ? allyEntry.side === side
+        : (guild?.members || []).includes(uid);
+      const contributorUser = await loadUser(uid);
+      contributors[isOurs ? 'ours' : 'theirs'].push({
+        userId: uid,
+        nick: contributorUser ? displayLordName(contributorUser) : 'Лорд',
+        damage,
+        isAlly: Boolean(allyEntry),
+      });
+    }
+    contributors.ours.sort((a, b) => b.damage - a.damage);
+    contributors.theirs.sort((a, b) => b.damage - a.damage);
+
     return {
       phase: war2.warPhase(war, now),
       war: {
@@ -146,6 +168,7 @@ function registerAllianceWarRoutes(app, deps) {
         },
         groupBonus,
         allies,
+        contributors,
         canDeclare: canDeclareNow(guild, user.id),
       },
       canDeclare: canDeclareNow(guild, user.id),

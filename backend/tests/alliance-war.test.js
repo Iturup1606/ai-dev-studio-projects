@@ -725,3 +725,75 @@ describe('war v2 — GET /api/alliance/war/state/:userId', () => {
     }
   });
 });
+
+// ── Урон по игрокам (contributors, 1.8.1) ──
+
+describe('war v2 — урон по игрокам (contributors)', () => {
+  it('recordWarBattle копит war.damageByUser по атакующему', () => {
+    const war = { damage: {}, battles: [] };
+    war2.recordWarBattle(war, { side: 'g1', userId: 'a1', targetUserId: 'b1', damage: 500, won: true });
+    war2.recordWarBattle(war, { side: 'g1', userId: 'a1', targetUserId: 'b2', damage: 300.4, won: false });
+    war2.recordWarBattle(war, { side: 'g2', userId: 'b1', targetUserId: 'a1', damage: 700, won: true });
+    assert.equal(war.damageByUser.a1, 800, 'сумма боёв игрока, округление');
+    assert.equal(war.damageByUser.b1, 700);
+    assert.deepEqual(war.damage, { g1: 800, g2: 700 }, 'урон сторон не изменился');
+  });
+
+  it('GET state отдаёт war.contributors: ours/theirs, урон, ник, isAlly, сортировка', async () => {
+    const { server, g1, g2, post, get } = await makeWarServer({ battleDamage: 1000 });
+    try {
+      const war = mkActiveWar(g1, g2, {
+        allies: [{ userId: 'ally1', side: 'g1', at: Date.now() }],
+      });
+      // Атаки: a1 и a2 — члены g1, ally1 — союзник стороны g1, b1 — враг (g2).
+      assert.equal((await post('/api/alliance/war/attack', { userId: 'a1', targetUserId: 'b1' }, 'c-1')).status, 200);
+      assert.equal((await post('/api/alliance/war/attack', { userId: 'a2', targetUserId: 'b2' }, 'c-2')).status, 200);
+      assert.equal((await post('/api/alliance/war/attack', { userId: 'ally1', targetUserId: 'b3' }, 'c-3')).status, 200);
+      assert.equal((await post('/api/alliance/war/attack', { userId: 'b1', targetUserId: 'a1' }, 'c-4')).status, 200);
+
+      const r = await get('/api/alliance/war/state/a1');
+      assert.equal(r.status, 200);
+      const contributors = r.body.war.contributors;
+      assert.ok(contributors, 'contributors отданы в state');
+      // ours: три атакующих стороны g1, по убыванию урона (групповой бонус
+      // растёт с каждым атакующим в окне → поздние удары сильнее).
+      assert.equal(contributors.ours.length, 3);
+      assert.deepEqual(
+        contributors.ours.map((c) => c.userId),
+        ['ally1', 'a2', 'a1'],
+        'сортировка по убыванию урона',
+      );
+      const a1row = contributors.ours.find((c) => c.userId === 'a1');
+      assert.equal(a1row.damage, Math.round(1000 * 1.05), 'урон a1 = база × групповой бонус');
+      assert.equal(a1row.isAlly, false, 'a1 — член клана, не союзник');
+      assert.equal(contributors.ours.find((c) => c.userId === 'ally1').isAlly, true);
+      assert.ok(a1row.nick && typeof a1row.nick === 'string', 'ник через displayLordName');
+      // theirs: один вражеский атакующий.
+      assert.deepEqual(
+        contributors.theirs.map((c) => ({ userId: c.userId, isAlly: c.isAlly })),
+        [{ userId: 'b1', isAlly: false }],
+      );
+      assert.equal(contributors.theirs[0].damage, Math.round(1000 * 1.05));
+      // Сумма contributors стороны = счёт войны стороны.
+      const oursSum = contributors.ours.reduce((s, c) => s + c.damage, 0);
+      assert.equal(oursSum, r.body.war.damage.ours);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('contributors для игрока стороны g2: ours/theirs зеркалятся', async () => {
+    const { server, g1, g2, post, get } = await makeWarServer({ battleDamage: 500 });
+    try {
+      mkActiveWar(g1, g2);
+      await post('/api/alliance/war/attack', { userId: 'a1', targetUserId: 'b1' }, 'm-1');
+      await post('/api/alliance/war/attack', { userId: 'b1', targetUserId: 'a1' }, 'm-2');
+      const r = await get('/api/alliance/war/state/b1');
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.body.war.contributors.ours.map((c) => c.userId), ['b1']);
+      assert.deepEqual(r.body.war.contributors.theirs.map((c) => c.userId), ['a1']);
+    } finally {
+      server.close();
+    }
+  });
+});

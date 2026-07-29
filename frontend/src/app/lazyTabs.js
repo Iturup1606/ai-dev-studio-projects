@@ -15,5 +15,6 @@ const LazyBattleAnimationView = lazy(() =>
   import('../tabs/BattleTab').then((m) => ({ default: m.BattleAnimationView })));
 const LazyHeroesTab = lazy(() => import('../tabs/HeroesTab'));
 const LazyProfileTab = lazy(() => import('../tabs/ProfileTab'));
+const LazyDailyBossTab = lazy(() => import('../tabs/DailyBossTab'));
 
-export { LazyWalletTab, LazyAllianceTab, LazyExpertiseTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyEventsTab, LazyBattleTab, LazyBattleAnimationView, LazyHeroesTab, LazyProfileTab };
+export { LazyWalletTab, LazyAllianceTab, LazyExpertiseTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyEventsTab, LazyBattleTab, LazyBattleAnimationView, LazyHeroesTab, LazyProfileTab, LazyDailyBossTab };

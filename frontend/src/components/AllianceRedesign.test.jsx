@@ -343,12 +343,14 @@ describe('AllianceWarRoom · война 1.8.0 (фазы по спеке)', () =>
     api.mockImplementation((url) => {
       if (url.startsWith('/api/alliance/war/state/')) return Promise.resolve(ACTIVE_STATE);
       if (url === '/api/alliance/war/attack') {
+        // Контракт бэкенда: damage / target.beaten / groupBonus.mult —
+        // оверлей сам приводит поля (фикс 1.8.1 в AllianceWarRoom).
         return Promise.resolve({
           result: { winner: 'A', rounds: [] },
           battleMeta: { theme: 'war' },
-          damageDealt: 5000,
-          groupBonusMult: 1.5,
-          targetBeaten: true,
+          damage: 5000,
+          groupBonus: { mult: 0.5 },
+          target: { beaten: true },
           war: ACTIVE_STATE.war,
         });
       }
@@ -503,5 +505,107 @@ describe('AllianceWarRoom · война 1.8.0 (фазы по спеке)', () =>
     );
     await screen.findByTestId('war-phase-none');
     expect(screen.queryByTestId('war-assistable')).toBeNull();
+  });
+});
+
+
+describe('AllianceWarRoom · вклад сторон 1.8.1 (сворачиваемые секции)', () => {
+  const OPPONENT = { id: 'g2', name: 'Iron Pact', tag: 'IP', emblem: { shield: 'round', symbol: '⚔️', color: '#1a3a6b' } };
+  const LIST = [
+    { id: 'g1', name: 'Blood Wolves', tag: 'BW', level: 5, memberCount: 12 },
+    { id: 'g2', name: 'Iron Pact', tag: 'IP', level: 3, memberCount: 30 },
+  ];
+  const ACTIVE_WITH_CONTRIBUTORS = {
+    phase: 'active',
+    war: {
+      opponent: OPPONENT,
+      endsAt: Date.now() + 7200000,
+      damage: { ours: 950, theirs: 800 },
+      targets: [],
+      myProgress: { beatenCount: 0, totalTargets: 0, cycle: 1, battlesLeft: 3, hourResetsAt: 0 },
+      contributors: {
+        // ours — все, кто бил ЗА нас: члены клана (isAlly=false) + союзники.
+        // theirs — вражеская сторона, в секциях «Игроки клана»/«Союзники» не показывается.
+        ours: [
+          { userId: 'u2', nick: 'Bravo', damage: 300, isAlly: false },
+          { userId: 'u1', nick: 'Alpha', damage: 1200, isAlly: false },
+          { userId: 'a9', nick: 'Friendly Hand', damage: 450, isAlly: true },
+        ],
+        theirs: [
+          { userId: 'e7', nick: 'Enemy Blade', damage: 900, isAlly: false },
+        ],
+      },
+    },
+  };
+
+  it('секции свёрнуты по умолчанию, раскрываются по клику, сортировка по урону', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) return Promise.resolve(ACTIVE_WITH_CONTRIBUTORS);
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-active');
+
+    // Обе секции есть, строки скрыты (свёрнуто по умолчанию).
+    const clan = screen.getByTestId('war-contributors-clan');
+    const allies = screen.getByTestId('war-contributors-allies');
+    expect(clan.textContent).toContain('Clan players');
+    expect(allies.textContent).toContain('Allies');
+    expect(screen.queryByTestId('war-contributor-clan-u1')).toBeNull();
+    expect(screen.queryByTestId('war-contributor-allies-a9')).toBeNull();
+
+    // Раскрыли «Игроки клана» — только свои (isAlly=false), по убыванию урона.
+    fireEvent.click(screen.getByTestId('war-contributors-toggle-clan'));
+    const rowAlpha = await screen.findByTestId('war-contributor-clan-u1');
+    const rowBravo = screen.getByTestId('war-contributor-clan-u2');
+    expect(rowAlpha.compareDocumentPosition(rowBravo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rowAlpha.textContent).toContain('Alpha');
+    expect(rowAlpha.textContent).toContain('1.2K');
+    // Вражеский вкладчик (contributors.theirs) нигде не отображается.
+    expect(screen.queryByText(/Enemy Blade/)).toBeNull();
+
+    // Раскрыли «Союзники» — пометка (ally) у союзного вкладчика.
+    fireEvent.click(screen.getByTestId('war-contributors-toggle-allies'));
+    const rowAlly = await screen.findByTestId('war-contributor-allies-a9');
+    expect(rowAlly.textContent).toContain('Friendly Hand');
+    expect(rowAlly.textContent).toContain('(ally)');
+    expect(rowAlly.textContent).toContain('450');
+  });
+
+  it('без war.contributors блок не рендерится', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({
+          phase: 'active',
+          war: { ...ACTIVE_WITH_CONTRIBUTORS.war, contributors: undefined },
+        });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-active');
+    expect(screen.queryByTestId('war-contributors')).toBeNull();
+  });
+
+  it('пустая секция показывает «No damage dealt yet» при раскрытии', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({
+          phase: 'active',
+          war: { ...ACTIVE_WITH_CONTRIBUTORS.war, contributors: { ours: [], theirs: [] } },
+        });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-active');
+    fireEvent.click(screen.getByTestId('war-contributors-toggle-clan'));
+    expect(screen.getByTestId('war-contributors-clan').textContent).toContain('No damage dealt yet');
   });
 });

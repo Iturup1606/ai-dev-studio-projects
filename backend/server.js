@@ -216,6 +216,7 @@ const { registerBattleRoutes } = require('./routes/battle');
 const { ensureMapDailyAttempts } = require('./battle-context');
 const { registerAllianceRoutes } = require('./routes/alliance');
 const { registerAllianceWarRoutes } = require('./routes/alliance-war');
+const { registerDailyBossRoutes } = require('./routes/daily-boss');
 const { registerSocialRoutes } = require('./routes/social');
 const { registerCraftRoutes } = require('./routes/craft');
 const { registerGuildRoutes } = require('./routes/guild');
@@ -4557,6 +4558,25 @@ registerAllianceWarRoutes(app, {
   applyBattleDmg,
   withIdempotentResult,
   respondPersistError,
+  findUser,
+});
+
+// 1.8.1: ежедневный босс — state/attack (логика в daily-boss.js).
+registerDailyBossRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  respondPersistError,
+  withIdempotentResult,
+  requireServerBattleTeam,
+  buildPlayerBattleTeam,
+  simulateBattle,
+  applyBattleDmg,
+  applyPassiveIncome,
+  capRewardCrystals,
+  backpackAddItem,
+  CHEST_TYPES,
   findUser,
 });
 

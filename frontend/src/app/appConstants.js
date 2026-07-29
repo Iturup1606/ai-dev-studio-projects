@@ -12,6 +12,7 @@ export const SCENE_META = {
   altar:   { variant: 'mote',  count: 18 },
   heroes:  { variant: 'dust',  count: 0 },
   battle:  { variant: 'ember', count: 16 },
+  dailyBoss: { variant: 'ember', count: 14 },
   profile: { variant: 'mote',  count: 12 },
   wallet:  { variant: 'mote',  count: 12 },
   expertise: { variant: 'mote', count: 12 },

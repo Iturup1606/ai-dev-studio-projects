@@ -574,6 +574,7 @@ function GameApp() {
         setShowDaily,
         setShowMail,
         setShowSeasonPass,
+        setSoonModal,
         setTowerFightError,
         setUser,
         setWavesResult,

@@ -75,6 +75,41 @@ function WarBattleOverlay({ battle, onClose }) {
   );
 }
 
+// Сворачиваемая секция вклада (1.8.1): «Игроки клана» / «Союзники».
+// Свёрнута по умолчанию, строки отсортированы по урону (сортировка — у родителя).
+function WarContributorsSection({ testid, title, rows }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="war-contrib" data-testid={`war-contributors-${testid}`}>
+      <button
+        type="button"
+        className="war-contrib__head"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        data-testid={`war-contributors-toggle-${testid}`}
+      >
+        <span>{title} · {rows.length}</span>
+        <span aria-hidden>{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="war-contrib__list">
+          {rows.length === 0 && <p className="cds-hint">{t('alliance.warRoom.contributorsEmpty')}</p>}
+          {rows.map((row, i) => (
+            <div key={row.userId || i} className="war-contrib__row" data-testid={`war-contributor-${testid}-${row.userId}`}>
+              <span className="war-contrib__nick">
+                {i + 1}. {row.nick}
+                {row.isAlly && <em className="war-contrib__ally">({t('alliance.warRoom.allyBadge')})</em>}
+              </span>
+              <span className="war-contrib__damage">⚔ {fmt(row.damage || 0)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Вкладка «Война» (1.8.0): состояние приезжает с GET /api/alliance/war/state.
 // Фазы: none (список кланов для объявления), preparing (обратный отсчёт),
 // active (полоса урона, цели, групповой бонус, союзники). Атака возвращает
@@ -121,7 +156,17 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
       const data = await api('/api/alliance/war/attack', { userId, targetUserId: target.userId });
       if (data.result) {
         // Бой показываем оверлеем; состояние войны обновим после закрытия.
-        setBattle({ ...data, targetNick: target.nick });
+        // Приводим поля ответа к тем, что читает оверлей: бэкенд отдаёт
+        // damage / target.beaten / groupBonus.mult, а оверлей ждал
+        // damageDealt / targetBeaten / groupBonusMult — из-за расхождения
+        // урон и групповой бонус после боя не показывались вовсе.
+        setBattle({
+          ...data,
+          targetNick: target.nick,
+          damageDealt: Number(data.damage) || 0,
+          targetBeaten: Boolean(data.target?.beaten ?? data.won),
+          groupBonusMult: 1 + (Number(data.groupBonus?.mult) || 0),
+        });
       } else {
         await loadState();
       }
@@ -165,6 +210,14 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
   const groupBonus = war?.groupBonus || null;
   const groupBonusActive = groupBonus && (groupBonus.expiresAt || 0) > now && (groupBonus.mult || 1) > 1;
   const targets = [...(war?.targets || [])].sort((a, b) => (b.power || 0) - (a.power || 0));
+  // Вклад сторон (1.8.1): contributors.ours — все, кто бил ЗА нас: игроки
+  // клана (isAlly=false) и союзники (isAlly=true). theirs — вражеская сторона,
+  // в двух секциях не показывается. Сортировка по урону (бэкенд уже сортирует,
+  // но не полагаемся на это).
+  const contributors = war?.contributors || null;
+  const contributorsOurs = [...(contributors?.ours || [])].sort((a, b) => (b.damage || 0) - (a.damage || 0));
+  const contributorsClan = contributorsOurs.filter((c) => !c.isAlly);
+  const contributorsAllies = contributorsOurs.filter((c) => c.isAlly);
   const allies = war?.allies || [];
   const battlesLeft = progress?.battlesLeft ?? 0;
   // Войны чужих кланов, к которым можно присоединиться союзником (фаза none).
@@ -275,6 +328,13 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
               </div>
             ))}
           </div>
+
+          {contributors && (
+            <div className="war-contributors" data-testid="war-contributors">
+              <WarContributorsSection testid="clan" title={t('alliance.warRoom.contributorsClan')} rows={contributorsClan} />
+              <WarContributorsSection testid="allies" title={t('alliance.warRoom.contributorsAllies')} rows={contributorsAllies} />
+            </div>
+          )}
 
           {allies.length > 0 && (
             <div className="war-allies" data-testid="war-allies">

@@ -21,6 +21,7 @@ export const SCENE_BACKGROUND_STYLES = {
   altar: bg('/images/backgrounds/altar-summoning-bg.webp'),
   heroes: bg('/images/backgrounds/home-hub-bg.webp'),
   battle: bg('/images/battle-bg/blood-arena.webp', OVERLAY_BATTLE, 'center'),
+  dailyBoss: bg('/images/battle-bg/blood-arena.webp', OVERLAY_BATTLE, 'center'),
   profile: bg('/images/backgrounds/profile-lord-chamber-bg.webp'),
   wallet: bg('/images/backgrounds/profile-lord-chamber-bg.webp'),
   expertise: bg('/images/backgrounds/institute-library-bg.webp'),

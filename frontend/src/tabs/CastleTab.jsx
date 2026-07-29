@@ -98,6 +98,11 @@ const HeroCodex = lazy(() => import('./HeroesTab').then((mod) => ({ default: mod
 const BattleScene = lazy(() => import('../components/BattleScene'));
 const LazyHomeHubAtmosphere = lazy(() => import('../components/HomeHubAtmosphere'));
 
+// Босс дня (1.8.1) открывается с 3 уровня Лорда — как рейтинг (NAV_TABS).
+export const DAILY_BOSS_UNLOCK_LEVEL = 3;
+// Арт кнопки на хабе — готовая стойка босса (новый арт не генерируем).
+export const DAILY_BOSS_BTN_ART = '/images/monsters/battle-stance/boss_gravemaw_colossus.webp';
+
 export function CastleHubScreen({
   onNavigate,
   onNavigateTo,
@@ -122,6 +127,7 @@ export function CastleHubScreen({
   userId,
   solana,
   onUserUpdate,
+  onLockedNav,
   power = 0,
   vip,
   vipNotify = false,
@@ -297,6 +303,26 @@ export function CastleHubScreen({
 
       <nav {...hubProps('wallet', 'castle-hub__side-left')}>
         {/* «Замок» убран: здание открывается прямо с карты. */}
+        {/* Босс дня (1.8.1) — над кошельком; до 3 уровня Лорда — замок и SoonModal. */}
+        {(() => {
+          const bossLocked = (lordLevel || 1) < DAILY_BOSS_UNLOCK_LEVEL;
+          return (
+            <button
+              type="button"
+              className={`castle-hub__side-btn${bossLocked ? ' castle-hub__side-btn--locked' : ''}`}
+              onClick={() => (bossLocked
+                ? onLockedNav?.(t('hub.navLocked', { tab: t('hub.dailyBoss'), level: DAILY_BOSS_UNLOCK_LEVEL }))
+                : onNavigate('dailyBoss'))}
+              data-testid="hub-daily-boss-btn"
+            >
+              <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--daily-boss">
+                <img className="castle-hub__side-img" src={DAILY_BOSS_BTN_ART} alt="" />
+                {bossLocked && <span className="castle-hub__side-lock" aria-hidden>🔒</span>}
+              </span>
+              <span className="castle-hub__side-label">{t('hub.dailyBoss')}</span>
+            </button>
+          );
+        })()}
         <button
           type="button"
           className="castle-hub__side-btn"
