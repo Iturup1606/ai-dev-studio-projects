@@ -20,6 +20,7 @@ const REFERRAL_DAILY_CRYSTAL_CAP = 150;
 const GOLD_SUMMON_DAILY_LIMIT = 30;
 
 // Пити золотого алтаря (1/40) — константа и ролл живут в gold-altar.js.
+const { cfg } = require('./remote-config');
 const { GOLD_SUMMON_PITY_MAX } = require('./gold-altar');
 
 // Пассивный доход начисляется максимум за 12 часов оффлайна — сверх этого
@@ -61,7 +62,8 @@ function capRewardCrystals(user, requested, now = Date.now()) {
   const amount = Math.max(0, Math.floor(requested || 0));
   if (amount <= 0) return 0;
   const day = ensureCrystalEconomyDay(user, now);
-  const grant = Math.max(0, Math.min(amount, ECON_DAY_CRYSTAL_CAP_TOTAL - (day.total || 0)));
+  const cap = cfg('economy.crystalDayCap', ECON_DAY_CRYSTAL_CAP_TOTAL);
+  const grant = Math.max(0, Math.min(amount, cap - (day.total || 0)));
   if (grant > 0) day.total += grant;
   return grant;
 }
@@ -69,7 +71,7 @@ function capRewardCrystals(user, requested, now = Date.now()) {
 /** Сколько наградных алмазов ещё можно получить сегодня (для подсказки в UI). */
 function crystalDayRemaining(user, now = Date.now()) {
   const day = ensureCrystalEconomyDay(user, now);
-  return Math.max(0, ECON_DAY_CRYSTAL_CAP_TOTAL - (day.total || 0));
+  return Math.max(0, cfg('economy.crystalDayCap', ECON_DAY_CRYSTAL_CAP_TOTAL) - (day.total || 0));
 }
 
 /**

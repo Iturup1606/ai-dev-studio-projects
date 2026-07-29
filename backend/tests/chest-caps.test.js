@@ -43,13 +43,16 @@ describe('контракт server.js: /api/chest/open — капы после с
   const start = src.indexOf("app.post('/api/chest/open'");
   const chunk = src.slice(start, start + 6000);
   const scaleIdx = chunk.indexOf('scaleRewardsByAccountTalents({');
-  const perChestIdx = chunk.indexOf('Math.min(15 * toOpen');
+  // 1.8.1: кап стал настраиваемым из админки (economy.chestCrystalMax,
+  // фолбэк 15). Проверяем ПОРЯДОК применения, а не литерал.
+  const perChestIdx = chunk.indexOf('scaledTotal.crystals = Math.min(');
   const dayCapIdx = chunk.indexOf('capRewardCrystals(user, scaledTotal.crystals)');
   const grantIdx = chunk.indexOf("actionType: 'chest_open'");
 
-  it('кап 15💎/сундук применяется ПОСЛЕ scaleRewardsByAccountTalents, до выдачи', () => {
+  it('кап 💎/сундук применяется ПОСЛЕ scaleRewardsByAccountTalents, до выдачи', () => {
     assert.ok(scaleIdx >= 0, 'нет талант-скейлинга');
-    assert.ok(perChestIdx > scaleIdx, 'кап 15/сундук должен идти после скейлинга');
+    assert.ok(perChestIdx > scaleIdx, 'кап 💎/сундук должен идти после скейлинга');
+    assert.match(chunk.slice(perChestIdx - 160, perChestIdx), /chestCrystalMax/, 'кап берётся из настройки с фолбэком 15');
     assert.ok(perChestIdx < grantIdx, 'кап 15/сундук должен быть до applyResourceChange');
   });
 

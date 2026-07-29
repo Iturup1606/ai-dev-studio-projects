@@ -190,6 +190,7 @@ const {
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
 const { createAdminAudit } = require('./admin-audit');
 const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
+const remoteConfig = require('./remote-config');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
@@ -1853,6 +1854,17 @@ app.get('/api/admin/audit', adminAuth, guardAsync(async (req, res) => {
   });
   res.json({ ...data, role: req.adminRole || null });
 }));
+// Правка баланса без деплоя: оверрайды поверх констант (KV, кэш 30с).
+remoteConfig.init(storage);
+app.get('/api/admin/config', adminAuth, guardAsync(async (_req, res) => {
+  res.json(await remoteConfig.readAll());
+}));
+app.post('/api/admin/config', adminAuth, requireRole(ROLES.OWNER), guardAsync(async (req, res) => {
+  const result = await remoteConfig.writeAll(req.body?.values || {});
+  adminAudit.record(req, { action: 'config.update', target: null, meta: { applied: result.applied, rejected: result.rejected } });
+  res.json(result);
+}));
+
 // Live-ops: онлайн сейчас, здоровье инстанса, задержка KV и алерты.
 app.get('/api/admin/liveops', adminAuth, guardAsync(async (req, res) => {
   const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
@@ -3184,7 +3196,7 @@ app.post('/api/summon', guardAsync(async (req, res) => {
       if (!requestId) user.summonChestSeq = (user.summonChestSeq || 0) + 1;
       for (let i = 0; i < n; i += 1) {
         user.summonPity = (user.summonPity || 0) + 1;
-        const forceLegendary = user.summonPity >= SUMMON_PITY_MAX;
+        const forceLegendary = user.summonPity >= remoteConfig.cfg('summon.pityMax', SUMMON_PITY_MAX);
         // Pity guarantees legendary rarity (not any tier-5 epic).
         const template = rollHero(false, null, forceLegendary ? 'legendary' : null);
         // Reset rule: only a LEGENDARY clears the counter. A mythic (rarer than
@@ -4182,7 +4194,8 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
       // rollChestRewards до скейлинга, и скейлинг выталкивал награду выше
       // лимита), затем обязательный дневной кап наградных алмазов — сундуки
       // его раньше обходили.
-      scaledTotal.crystals = Math.min(15 * toOpen, scaledTotal.crystals || 0);
+      const chestCrystalMax = remoteConfig.cfg('economy.chestCrystalMax', 15);
+      scaledTotal.crystals = Math.min(chestCrystalMax * toOpen, scaledTotal.crystals || 0);
       scaledTotal.crystals = capRewardCrystals(user, scaledTotal.crystals);
       ac.applyResourceChange(user, scaledTotal, {
         actionType: 'chest_open',

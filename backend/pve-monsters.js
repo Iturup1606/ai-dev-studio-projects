@@ -519,6 +519,7 @@ function bossStanceImage(templateId) {
 }
 
 // ── Генерация вражеских команд PvE (перенесено из server.js, 1.5.0) ──
+const { cfg } = require('./remote-config');
 const { inferRole } = require('./combat-engine');
 
 /** Сложность PvE по контексту: этаж подземелья / клетка карты / волна. */
@@ -575,11 +576,13 @@ function dungeonEffectiveDifficulty(floor) {
   if (f <= DUNGEON_DEEP_FLOOR) {
     return DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE + (f - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
   }
-  const ddAtHard = ddAtDeep + (DUNGEON_HARD_FLOOR - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
-  if (f <= DUNGEON_HARD_FLOOR) {
+  const hardFloor = cfg('dungeon.hardFloor', DUNGEON_HARD_FLOOR);
+  const hardSlope = cfg('dungeon.hardSlope', DUNGEON_HARD_SLOPE);
+  const ddAtHard = ddAtDeep + (hardFloor - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
+  if (f <= hardFloor) {
     return ddAtDeep + (f - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
   }
-  return ddAtHard + (f - DUNGEON_HARD_FLOOR) * DUNGEON_HARD_SLOPE;
+  return ddAtHard + (f - hardFloor) * hardSlope;
 }
 
 /** Уровень/демпфер статов/множитель урона врага для этажа подземелья. */

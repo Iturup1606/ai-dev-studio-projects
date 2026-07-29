@@ -57,6 +57,9 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [role, setRole] = useState(null);
   const [audit, setAudit] = useState(null);
   const [liveops, setLiveops] = useState(null);
+  const [config, setConfig] = useState(null);
+  const [configDraft, setConfigDraft] = useState({});
+  const [configResult, setConfigResult] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
@@ -178,6 +181,28 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Кто сколько вложил реальных денег (сводка по никам).
   async function loadRole() {
     try { const d = await adminGet('/api/admin/session'); setRole(d?.role || null); } catch { /* не критично */ }
+  }
+
+  async function loadConfig() {
+    setBusy(true); setError('');
+    try {
+      const d = await adminGet('/api/admin/config');
+      setConfig(d);
+      setConfigDraft(Object.fromEntries(Object.entries(d.schema || {}).map(([k]) => [k, d.overrides?.[k] ?? ''])));
+      setConfigResult(null);
+    } catch (e) { fail(e); setConfig(null); }
+    setBusy(false);
+  }
+
+  async function saveConfig() {
+    setBusy(true); setError('');
+    try {
+      // Пустое поле = сброс к значению из кода (бэкенд трактует '' как null).
+      const r = await adminRequest('/api/admin/config', { values: configDraft });
+      setConfigResult(r);
+      setConfig((prev) => (prev ? { ...prev, overrides: r.overrides } : prev));
+    } catch (e) { fail(e); }
+    setBusy(false);
   }
 
   async function loadLiveops() {
@@ -432,6 +457,69 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             </div>
           </>
         ) : <p className="admin-mod__empty">Нажми «Обновить», чтобы увидеть текущее состояние.</p>}
+      </section>
+
+      <section className="admin-economy__panel admin-config" data-group="system">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Баланс без деплоя</h2>
+            <p>Значения применяются на всех инстансах в течение 30 секунд. Пустое поле — вернуть значение из кода. Менять может только владелец.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" disabled={busy} onClick={loadConfig}>Загрузить</button>
+            {config && <button type="button" disabled={busy || role !== 'owner'} onClick={saveConfig}>Применить</button>}
+          </div>
+        </div>
+        {config ? (
+          <>
+            {Object.entries(
+              Object.entries(config.schema || {}).reduce((acc, [key, meta]) => {
+                (acc[meta.group] = acc[meta.group] || []).push([key, meta]);
+                return acc;
+              }, {}),
+            ).map(([group, items]) => (
+              <div key={group} className="admin-config__group">
+                <h3>{group}</h3>
+                {items.map(([key, meta]) => (
+                  <label key={key} className="admin-config__row">
+                    <span className="admin-config__label">
+                      {meta.label}
+                      <small>{meta.hint}</small>
+                    </span>
+                    {meta.type === 'boolean' ? (
+                      <select
+                        value={String(configDraft[key] ?? '')}
+                        onChange={(e) => setConfigDraft((d) => ({ ...d, [key]: e.target.value }))}
+                      >
+                        <option value="">из кода</option>
+                        <option value="true">да</option>
+                        <option value="false">нет</option>
+                      </select>
+                    ) : (
+                      <input
+                        type="number"
+                        step="any"
+                        min={meta.min}
+                        max={meta.max}
+                        placeholder={`из кода (${meta.min}…${meta.max})`}
+                        value={configDraft[key] ?? ''}
+                        onChange={(e) => setConfigDraft((d) => ({ ...d, [key]: e.target.value }))}
+                      />
+                    )}
+                  </label>
+                ))}
+              </div>
+            ))}
+            {configResult && (
+              <p className={Object.keys(configResult.rejected || {}).length ? 'admin-economy__error' : 'admin-player__hint'}>
+                Применено: {Object.keys(configResult.applied || {}).length}
+                {Object.keys(configResult.rejected || {}).length
+                  ? ` · отклонено: ${Object.entries(configResult.rejected).map(([k, v]) => `${k} (${v})`).join(', ')}`
+                  : ''}
+              </p>
+            )}
+          </>
+        ) : <p className="admin-mod__empty">Нажми «Загрузить», чтобы увидеть текущие настройки.</p>}
       </section>
 
       <section className="admin-economy__panel admin-audit" data-group="system">

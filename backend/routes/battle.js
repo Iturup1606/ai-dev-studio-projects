@@ -9,7 +9,10 @@ const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
 const { pvpEnergy, dungeonEnergy, towerEnergy, wavesEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
 const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
+const { cfg } = require('../remote-config');
 const ACTIVE_REWARD_MULTIPLIER = 3;
+/** Множитель наград ивента («x2 дропа»), пока ивент включён. */
+const eventMult = () => (cfg('events.active', false) ? cfg('events.dropMultiplier', 1) : 1);
 
 // 1.7.0: лестница золота подземелья (решение владельца): ~10К до F200,
 // 15К на F200–299, 20К на F300–399, 25К с F400. База ×ECON_SCALE. Дерево
@@ -896,10 +899,12 @@ function registerBattleRoutes(app, deps) {
     }
 
     if (result.winner === 'A') {
+      // Множитель ивента («x2 дропа») включается из админ-панели без деплоя.
+      const em = eventMult();
       reward = {
-        gold: (70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-        wood: (25 + Math.floor(floor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-        iron: ctx.isBoss ? Math.floor(5 + floor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
+        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em),
+        wood: Math.round((25 + Math.floor(floor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em),
+        iron: ctx.isBoss ? Math.round(Math.floor(5 + floor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em) : 0,
         crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
       };
       ensureAccountExpertise(user);

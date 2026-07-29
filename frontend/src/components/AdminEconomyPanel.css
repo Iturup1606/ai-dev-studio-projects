@@ -217,3 +217,18 @@
 .admin-liveops__alert p { margin: 4px 0 0; font-size: 12px; opacity: 0.75; }
 .admin-liveops__alert ul { margin: 6px 0 0; padding-left: 16px; font-size: 12px; opacity: 0.85; }
 .admin-liveops__alert li { margin: 2px 0; }
+
+/* ── Редактор баланса ─────────────────────────────────────────────────────── */
+.admin-config__group { margin-top: 14px; }
+.admin-config__group h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
+.admin-config__row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.admin-config__label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.admin-config__label small { font-size: 11px; opacity: 0.6; }
+.admin-config__row input, .admin-config__row select { max-width: 190px; }
+@media (max-width: 640px) {
+  .admin-config__row { flex-direction: column; align-items: stretch; }
+  .admin-config__row input, .admin-config__row select { max-width: none; }
+}
