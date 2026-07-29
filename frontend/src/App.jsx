@@ -25,7 +25,7 @@ import { resolveLordAvatar } from './data/heroesCatalog';
 import { useConfirm } from './components/ConfirmDialog';
 
 
-import { normalizeAppError, calcEquipBonus, calcEquipSpecials, squadFromBattleTeam, battleTeamFromSquad } from './app/gameUiShared';
+import { normalizeAppError, calcEquipBonus, squadFromBattleTeam, battleTeamFromSquad } from './app/gameUiShared';
 
 
 // ============================================================
@@ -469,7 +469,6 @@ function GameApp() {
   // (перенесено выше, до раннего return)
 
   const equipBonus = calcEquipBonus(equipped);
-  const equipSpecials = calcEquipSpecials(equipped);
   const power = user.power ?? (user.heroes || []).reduce(
     (sum, h) => sum + (h.stats?.str || 0) + (h.stats?.int || 0) + (h.stats?.sta || 0) + (h.stats?.agi || 0) + (h.stats?.acc || 0),
     0
@@ -507,7 +506,6 @@ function GameApp() {
         displaySlots,
         handleDisplayAssign,
         equipBonus,
-        equipSpecials,
         equipmentCatalog,
         equipped,
         expedition,

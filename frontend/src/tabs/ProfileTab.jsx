@@ -1,82 +1,20 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useI18n } from '../i18n';
 import { LOCALE_OPTIONS } from '../i18n/localeOptions';
 import { api } from '../utils/api.js';
-import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
-import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
+import { assetUrl } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
-import NavIcon from '../components/NavIcon';
 import ResourceIcon from '../components/ResourceIcon';
-import SkillIcon from '../components/SkillIcon';
-import EquipSprite from '../components/EquipSprite';
-import GameButton from '../components/GameButton';
-import LazyImg from '../components/LazyImg';
-import StarRow from '../components/StarRow';
-import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
-import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
-import PvpSeasonPanel from '../components/PvpSeasonPanel';
-import DisabledCtaHint, {
-  pveFightDisabledReason,
-  wavesDisabledReason,
-  pvpFightDisabledReason,
-  towerFightDisabledReason,
-} from '../components/DisabledCtaHint';
-import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc, MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
-import { equipName, talentName } from '../utils/equipText';
+import { InfoTip, useInfo } from '../components/InfoTooltip';
+import DisabledCtaHint from '../components/DisabledCtaHint';
+import { MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
+import { talentName } from '../utils/equipText';
 import {
-  HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
-  heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
-  resolveLordAvatar, resolveLordAvatarTemplateId,
+  heroCodexPortraitSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
 } from '../data/heroesCatalog';
-import {
-  formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
-} from '../utils/heroDisplay';
-import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
-import {
-  EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
-  expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
-} from '../utils/expertiseConfig';
-import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
-import WalletConnectChip from '../components/WalletConnectChip';
 import TabTitleRow from '../components/TabTitleRow';
 import PurchaseHistorySection from '../components/PurchaseHistorySection';
-import {
-  fmt,
-  fmtIncPerSec,
-  buildResourceRows,
-  castleUpgradeCostDisplay,
-  buildingUpgradeCostDisplay,
-  bossImageForFloor,
-  floorPreviewImage,
-  isLockedFloor,
-  heroMatchesCodexFilter,
-  WORLDS,
-  PATH_POSITIONS,
-  TOWER_VISIBLE_RANGE,
-  PVE_FLOOR_VISIBLE,
-  BOSS_FLOOR_IMAGES,
-  CASTLE_BUILDINGS,
-  MAP_W,
-  MAP_H,
-  CASTLE_ROOMS,
-  SUMMON_COST,
-  SUMMON_PITY_MAX,
-  STAT_MAX,
-  STAT_COLOR,
-  HERO_CODEX_FILTERS,
-  RARITY_STYLES,
-  RARITY_LABEL,
-  CDX_STAT_MAX,
-  CDX_STAT_CLR,
-  CDX_STAT_ICON,
-  CDX_STAT_NAME,
-  CASTLE_UPGRADES,
-  DISPLAY_SLOTS,
-  TREE_POSITIONS,
-  layeredSceneBgStyle,
-  SPECIAL_LABELS,
-} from '../app/gameUiShared';
+import { fmt } from '../app/gameUiShared';
 
 const LazyWeb3TokenPanel = lazy(() => import('../components/Web3TokenPanel'));
 
@@ -1145,7 +1083,7 @@ function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, child
   );
 }
 
-export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, equipSpecials, equipped, inventory, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
+export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -1713,30 +1651,6 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           </div>
         )}
       </div>
-
-      <CollapsibleSection title={t('profile.equipSection')} defaultOpen>
-      {Object.values(equipBonus || {}).some(v=>v>0) && (
-        <div className="profile-equip-bonus">
-          <p className="profile-equip-bonus-title">{t('profile.equipBonusTitle')}</p>
-          <div className="profile-bonus-row">
-            {Object.entries(equipBonus || {}).filter(([,v])=>v>0).map(([k,v])=>(
-              <span key={k} className="profile-bonus-chip">+{v}{k === 'crit' ? '%' : ''} {k.toUpperCase()}</span>
-            ))}
-          </div>
-        </div>
-      )}
-      {Object.values(equipSpecials || {}).some(v => v > 0) && (
-        <div className="profile-equip-bonus profile-equip-bonus--special">
-          <p className="profile-equip-bonus-title">{t('profile.equipSpecialTitle')}</p>
-          <div className="profile-bonus-row">
-            {Object.entries(equipSpecials).filter(([,v]) => v > 0).map(([k, v]) => (
-              <span key={k} className="profile-bonus-chip profile-bonus-chip--legend">+{Math.round(v * 100)}% {t(`ui.special.${k}`)}</span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      </CollapsibleSection>
 
       <style>{PROFILE_CONSUMABLES_CSS}</style>
       <CollapsibleSection icon={sectionIcon('potion')} title={t('buffs.consumablesTitle')} defaultOpen>

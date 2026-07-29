@@ -115,19 +115,21 @@ const GEAR_BASE_TOTAL = 40000;
 const GEAR_RARITY_MULT = { common: 1, rare: 3, epic: 9, legendary: 20 };
 // Материалы, требуемые для крафта по редкости (фармятся из боссовых сундуков —
 // заставляют копить). common — без материалов, дальше по нарастающей.
+// 1.7.0 (решение владельца): шмотки были недоступны — материалы удешевлены
+// на ~30–40% (эпик: эссенция 6→4, осколок дракона 2→1; легенда: сердце 2→1).
 const GEAR_MATERIAL_REQ = {
   common: {},
-  uncommon: { magic_essence: 2 },
-  rare: { magic_essence: 4, silver_shard: 2 },
-  epic: { magic_essence: 6, dragon_shard: 2, dark_relic: 1 },
-  legendary: { dragon_shard: 4, boss_heart: 2, ancient_seal: 1 },
+  uncommon: { magic_essence: 1 },
+  rare: { magic_essence: 3, silver_shard: 1 },
+  epic: { magic_essence: 4, dragon_shard: 1, dark_relic: 1 },
+  legendary: { dragon_shard: 3, boss_heart: 1, ancient_seal: 1 },
 };
 const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
-// Компромисс: ×2 ниже исходных .004/.008/.012 (эпик/легенда были пейволлом при
-// капе 200💎/день), но НЕ ×5, как предлагала 1.1.9 — при ×5 кристаллы почти
-// перестают быть барьером и обесценивают алмазные паки магазина.
+// 1.7.0 (решение владельца): до эпика включительно алмазы за крафт не берём
+// (rare/epic → 0), у легендарок цена в алмазах ограничена капом 3000💎.
 // Источник истины — сервер: клиент цену крафта не считает.
-const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0.002, epic: 0.004, legendary: 0.006 };
+const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0, epic: 0, legendary: 0.006 };
+const GEAR_CRYSTAL_CAP = 3000; // максимум алмазов за один крафт (легендарки)
 /** Доля железа в стоимости эпика/легенды (остальное — дерево/камень/золото). */
 const GEAR_IRON_SHARE = { common: 0, rare: 0, epic: 0.10, legendary: 0.14 };
 
@@ -153,7 +155,8 @@ function gearCraftCost(recipe, tierIndex = 0) {
   const crystalShare = GEAR_CRYSTAL_SHARE[recipe.rarity] || 0;
   const ironShare = GEAR_IRON_SHARE[recipe.rarity] || 0;
   // Кристаллы НЕ масштабируем (привязка к $), считаем от нескалированной базы.
-  const crystals = crystalShare > 0 ? roundNice(total * crystalShare, 10) : 0;
+  // 1.7.0: цена в алмазах ограничена капом (легендарки ≤ 3000💎).
+  const crystals = crystalShare > 0 ? Math.min(roundNice(total * crystalShare, 10), GEAR_CRYSTAL_CAP) : 0;
   const iron = ironShare > 0 ? roundNice(total * ironShare, 50) : 0;
   const materialPool = total - crystals - iron;
   const splits = GEAR_SLOT_SPLITS[recipe.slot] || GEAR_SLOT_SPLITS.weapon;
@@ -465,4 +468,6 @@ module.exports = {
   treasuryWeekKey,
   BALANCE_TARGETS,
   GEAR_IRON_SHARE,
+  GEAR_MATERIAL_REQ,
+  GEAR_CRYSTAL_CAP,
 };

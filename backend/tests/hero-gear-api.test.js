@@ -199,10 +199,19 @@ test('hero gear API: миграция лорда, equip/unequip, per-hero бон
   }
 
   // (7) unequip: снял — мощь упала обратно, предмет вернулся в «свободные».
+  // Изоляция (запрос владельца): у героев A и B надето по предмету; снятие
+  // с A не трогает B — у B предмет остался, у A слот пуст, снятый предмет
+  // остался в рюкзаке (владение не теряется).
   const un = await gearUnequip(userId, token, { heroUid: heroA, slot: 'weapon' });
   assert.equal(un.status, 200);
   assert.equal(un.body.removed, 'rusty_axe');
   assert.deepEqual(un.body.user.gearEquippedItems, ['iron_sword']);
+  const unHeroA = un.body.user.heroes.find((h) => h.uid === heroA);
+  const unHeroB = un.body.user.heroes.find((h) => h.uid === heroB);
+  assert.equal(unHeroA.gear.weapon, null, 'у A слот пуст после снятия');
+  assert.equal(unHeroB.gear.weapon, 'iron_sword', 'у B предмет остался — снятие с A его не тронуло');
+  assert.ok(un.body.user.equipmentInventory.includes('rusty_axe'), 'снятый предмет остался в рюкзаке');
+  assert.ok(un.body.user.equipmentInventory.includes('iron_sword'), 'предмет B остался в рюкзаке');
   const unReport = await combatReport(userId, token);
   assert.ok(unReport.power.final < gearedReport.power.final, 'снятие предмета снижает мощь');
   const emptySlot = await gearUnequip(userId, token, { heroUid: heroA, slot: 'weapon' });

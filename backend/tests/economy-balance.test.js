@@ -101,35 +101,35 @@ describe('economy balance', () => {
   });
 });
 
-// The crystal share of gear crafting is a deliberate compromise: ×2 below the
-// original .004/.008/.012 (epic/legendary were a paywall at the 200💎/day cap),
-// but NOT the ×5 cut proposed in 1.1.9 — at ×5 crystals stop being a barrier and
-// devalue the shop's diamond packs. Server is the only source of truth: the client
-// never computes craft cost.
+// 1.7.0 (решение владельца): шмотки были недоступны — до эпика включительно
+// алмазы за крафт не берём, у легендарок цена ограничена капом 3000💎.
+// Server is the only source of truth: the client never computes craft cost.
 describe('gear crafting — crystal share (economy compromise)', () => {
-  const { gearCraftCost } = require('../economy');
+  const { gearCraftCost, GEAR_CRYSTAL_CAP } = require('../economy');
   const { CRAFT_RECIPES } = require('../equipment-data');
 
   const firstOf = (rarity) => CRAFT_RECIPES.find((r) => r.rarity === rarity);
 
-  it('crystal cost per rarity (1.5.8: цены крафта подняты)', () => {
+  it('crystal cost per rarity (1.7.0: алмазы только у легендарок)', () => {
     assert.equal(gearCraftCost(firstOf('common'), 0).crystals, undefined, 'common costs no crystals');
-    assert.equal(gearCraftCost(firstOf('rare'), 0).crystals, 240);
-    assert.equal(gearCraftCost(firstOf('epic'), 0).crystals, 1440);
-    assert.equal(gearCraftCost(firstOf('legendary'), 0).crystals, 4800);
+    assert.equal(gearCraftCost(firstOf('rare'), 0).crystals, undefined, 'rare costs no crystals (1.7.0)');
+    assert.equal(gearCraftCost(firstOf('epic'), 0).crystals, undefined, 'epic costs no crystals (1.7.0)');
+    assert.equal(gearCraftCost(firstOf('legendary'), 0).crystals, GEAR_CRYSTAL_CAP);
   });
 
-  it('крафт стал дороже — эпик/легенда заметно выросли', () => {
-    const epic = gearCraftCost(firstOf('epic'), 0).crystals;
-    const legendary = gearCraftCost(firstOf('legendary'), 0).crystals;
-    assert.ok(epic >= 1000, `epic ${epic} должен быть дорогим`);
-    assert.ok(legendary >= 3000, `legendary ${legendary} должен быть дорогим`);
+  it('легендарки не дороже капа 3000💎 за шмот', () => {
+    const legendaries = CRAFT_RECIPES.filter((r) => r.rarity === 'legendary');
+    assert.ok(legendaries.length > 0, 'легендарные рецепты есть');
+    for (const r of legendaries) {
+      const crystals = gearCraftCost(r, 0).crystals;
+      assert.ok(crystals > 0 && crystals <= GEAR_CRYSTAL_CAP, `${r.id}: ${crystals}💎 вне (0, ${GEAR_CRYSTAL_CAP}]`);
+    }
   });
 
   it('crystal cost rises with rarity', () => {
-    const rare = gearCraftCost(firstOf('rare'), 0).crystals;
-    const epic = gearCraftCost(firstOf('epic'), 0).crystals;
+    const rare = gearCraftCost(firstOf('rare'), 0).crystals || 0;
+    const epic = gearCraftCost(firstOf('epic'), 0).crystals || 0;
     const leg = gearCraftCost(firstOf('legendary'), 0).crystals;
-    assert.ok(rare < epic && epic < leg, 'rarity ladder must stay monotonic');
+    assert.ok(rare <= epic && epic < leg, 'rarity ladder must stay monotonic');
   });
 });

@@ -1,12 +1,13 @@
 // Пулы боевой энергии (battle-energy.js) и защита роутов от чужих сессий:
-// пустой пул → отказ spend, реген +1 за 5 минут (с подменой Date.now),
-// потолки 10/12/12, запуск таймера при трате из полного пула, кламп старых
-// сейвов. Роуты: /api/battle/pve принимает только pve/map-сессии,
-// /api/tower/fight — только tower (BATTLE_TYPE_MISMATCH), энергия башни не
-// списывается при 400-проверках этажа, сессия не сгорает при пустой энергии.
+// пустой пул → отказ spend, реген данжа +1 за 10 минут / башни +1 за 5 минут
+// (с подменой Date.now), потолки 10/12/12, запуск таймера при трате из
+// полного пула, кламп старых сейвов. Роуты: /api/battle/pve принимает только
+// pve/map-сессии, /api/tower/fight — только tower (BATTLE_TYPE_MISMATCH),
+// энергия башни не списывается при 400-проверках этажа, сессия не сгорает
+// при пустой энергии.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { REGEN_MS, pvpEnergy, dungeonEnergy, towerEnergy, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
+const { REGEN_MS, DUNGEON_REGEN_MS, pvpEnergy, dungeonEnergy, towerEnergy, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
 const { registerBattleRoutes } = require('../routes/battle');
 const { createPveBattleSession, consumePveBattleSession, createPvpSession, consumePvpSession } = require('../anti-cheat/battle-sessions');
 const { simulateBattle } = require('../combat-engine');
@@ -51,22 +52,37 @@ test('новые сутки восстанавливают дневной пул
   assert.equal(pvpEnergy.get({ arenaEnergy: 25, arenaEnergyDay: -999 }), 10);
 });
 
-test('реген подземелья +1 за каждый полный интервал 5 минут', () => {
+test('реген подземелья +1 за каждый полный интервал 10 минут', () => {
   withMockedNow(({ advance }) => {
     const user = { dungeonEnergy: 5, dungeonEnergyUpdatedAt: Date.now() };
-    advance(REGEN_MS - 1);
+    advance(DUNGEON_REGEN_MS - 1);
     assert.equal(dungeonEnergy.get(user), 5, 'неполный интервал не даёт регена');
     advance(1);
     assert.equal(dungeonEnergy.get(user), 6, '+1 за полный интервал');
-    advance(2 * REGEN_MS);
+    advance(2 * DUNGEON_REGEN_MS);
     assert.equal(dungeonEnergy.get(user), 8, '+2 за два интервала');
+  });
+});
+
+test('подземелье: полные 12 боёв восстанавливаются за 2 часа, башня — за 1 час', () => {
+  // Решение владельца: реген данжа 1 заряд / 10 минут (6/час).
+  assert.equal(DUNGEON_REGEN_MS, 10 * 60 * 1000);
+  assert.equal(dungeonEnergy.max * DUNGEON_REGEN_MS, 2 * 60 * 60 * 1000);
+  withMockedNow(({ advance }) => {
+    const user = { dungeonEnergy: 0, dungeonEnergyUpdatedAt: Date.now() };
+    advance(2 * 60 * 60 * 1000);
+    assert.equal(dungeonEnergy.get(user), 12, '12 зарядов за 2 часа');
+    // Башня осталась на прежнем регене +1/5 минут.
+    const tower = { towerEnergy: 0, towerEnergyUpdatedAt: Date.now() };
+    advance(60 * 60 * 1000);
+    assert.equal(towerEnergy.get(tower), 12, 'башня: 12 зарядов за час');
   });
 });
 
 test('реген не поднимает запас выше потолка', () => {
   withMockedNow(({ advance }) => {
     const user = { dungeonEnergy: 11, dungeonEnergyUpdatedAt: Date.now() };
-    advance(10 * REGEN_MS);
+    advance(10 * DUNGEON_REGEN_MS);
     assert.equal(dungeonEnergy.get(user), 12);
   });
 });
@@ -75,26 +91,26 @@ test('spend из полного пула запускает таймер рег�
   withMockedNow(({ advance, now }) => {
     const user = {};
     assert.equal(dungeonEnergy.get(user), 12);
-    advance(REGEN_MS / 2);
+    advance(DUNGEON_REGEN_MS / 2);
     assert.equal(dungeonEnergy.spend(user), true);
     assert.equal(user.dungeonEnergy, 11);
     // Таймер перезапущен на момент траты, а не тикает с инициализации пула.
     assert.equal(user.dungeonEnergyUpdatedAt, now());
-    assert.equal(dungeonEnergy.msUntilNext(user), REGEN_MS);
-    advance(REGEN_MS / 2);
+    assert.equal(dungeonEnergy.msUntilNext(user), DUNGEON_REGEN_MS);
+    advance(DUNGEON_REGEN_MS / 2);
     assert.equal(dungeonEnergy.get(user), 11, 'полуинтервал после траты ещё не регенит');
-    advance(REGEN_MS / 2);
+    advance(DUNGEON_REGEN_MS / 2);
     assert.equal(dungeonEnergy.get(user), 12);
   });
 });
 
 test('докупленный запас выше потолка НЕ срезается — overflow сохраняется, реген стоит', () => {
   withMockedNow(({ advance }) => {
-    const longAgo = Date.now() - 100 * REGEN_MS;
+    const longAgo = Date.now() - 100 * DUNGEON_REGEN_MS;
     // Подземелье/башня: докуп сверх капа сохраняется, реген не тикает пока выше max.
     const dungeon = { dungeonEnergy: 99, dungeonEnergyUpdatedAt: longAgo };
     assert.equal(dungeonEnergy.get(dungeon), 99);
-    advance(10 * REGEN_MS);
+    advance(10 * DUNGEON_REGEN_MS);
     assert.equal(dungeonEnergy.get(dungeon), 99, 'реген не поднимает поверх overflow');
     assert.equal(towerEnergy.get({ towerEnergy: 15, towerEnergyUpdatedAt: longAgo }), 15);
   });
@@ -199,6 +215,7 @@ function makeHarness() {
     capRewardCrystals: (u, v) => v,
     ensureUserMaterials: () => {},
     grantBossChestDrop: () => null,
+    resolveBossTier: () => 'normal',
     appendBattleLog: () => {},
     buildCombatReport: () => ({}),
     buildBattleTeamSnapshot: () => ({}),
@@ -372,4 +389,91 @@ test('/api/battle/buy-energy: нехватка кристаллов — 400, э�
   assert.equal(res.statusCode, 400);
   assert.equal(res.body.code, 'NOT_ENOUGH_CRYSTALS');
   assert.equal(towerEnergy.get(user), towerEnergy.max);
+});
+
+// --- 1.7.0: рефарм пройденных этажей подземелья + лестница наград ---
+
+const { dungeonGoldForFloor } = require('../routes/battle');
+
+test('лестница золота подземелья: 10К до F200, 15К F200–299, 20К F300–399, 25К с F400', () => {
+  assert.equal(dungeonGoldForFloor(1), 10000);
+  assert.equal(dungeonGoldForFloor(150), 10000);
+  assert.equal(dungeonGoldForFloor(199), 10000);
+  assert.equal(dungeonGoldForFloor(200), 15000);
+  assert.equal(dungeonGoldForFloor(250), 15000);
+  assert.equal(dungeonGoldForFloor(299), 15000);
+  assert.equal(dungeonGoldForFloor(300), 20000);
+  assert.equal(dungeonGoldForFloor(399), 20000);
+  assert.equal(dungeonGoldForFloor(400), 25000);
+  assert.equal(dungeonGoldForFloor(450), 25000);
+});
+
+test('/api/battle/pve: рефарм пройденного этажа разрешён — 200, тир не растёт, награда по этажу', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.pveTier = 5;
+  const session = await createPveBattleSession(user, { type: 'pve', floor: 3, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 3 });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.result.winner, 'A');
+  assert.equal(res.body.isNewFloor, false, 'пройденный этаж — не новый');
+  assert.equal(user.pveTier, 5, 'тир не вырос на рефарме');
+  assert.equal(res.body.reward.gold, 10000, 'золото по лестнице этажа F3');
+  assert.equal(res.body.reward.wood, 10000, 'дерево наравне с золотом');
+  assert.equal(res.body.reward.iron, 0, 'железо только на боссах');
+  assert.equal(res.body.reward.crystals, 2, 'повторный этаж — урезанные кристаллы');
+  assert.equal(dungeonEnergy.get(user), dungeonEnergy.max - 1, 'списана одна попытка');
+});
+
+test('/api/battle/pve: этаж выше тира+1 по-прежнему закрыт — 400 PVE_FLOOR_INVALID', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.pveTier = 5;
+  // Сессию на закрытый этаж превью бы не выдало, но роут обязан проверять сам.
+  const session = await createPveBattleSession(user, { type: 'pve', floor: 7, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 7 });
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'PVE_FLOOR_INVALID');
+  assert.equal(dungeonEnergy.get(user), dungeonEnergy.max, 'энергия не списана при 400');
+});
+
+test('/api/battle/pve: новые этажи платят по лестнице — F251=15К, F300 босс=20К+железо, F450 босс=25К', async () => {
+  const run = async (pveTier, floor, expected) => {
+    const h = makeHarness();
+    const user = h.users[USER_ID];
+    user.pveTier = pveTier;
+    const isBoss = floor % 10 === 0;
+    const session = await createPveBattleSession(user, { type: 'pve', floor, isBoss, difficulty: 'normal' });
+    const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor });
+    assert.equal(res.statusCode, 200, `F${floor}: бой прошёл`);
+    assert.equal(res.body.isNewFloor, true, `F${floor}: новый этаж`);
+    assert.equal(res.body.reward.gold, expected.gold, `F${floor}: золото`);
+    assert.equal(res.body.reward.iron, expected.iron, `F${floor}: железо`);
+    assert.equal(res.body.reward.crystals, expected.crystals, `F${floor}: кристаллы`);
+  };
+
+  await run(149, 150, { gold: 10000, iron: 2500, crystals: 15 }); // босс F150, тир до 200
+  await run(250, 251, { gold: 15000, iron: 0, crystals: 5 });
+  await run(299, 300, { gold: 20000, iron: 5000, crystals: 15 }); // босс F300
+  await run(449, 450, { gold: 25000, iron: 6250, crystals: 15 }); // босс F450
+});
+
+test('/api/battle/pve: рефарм с затуханием за гринд — мягкие ресурсы урезаны, кристаллы нет', async () => {
+  const h = makeHarness();
+  const user = h.users[USER_ID];
+  user.pveTier = 5;
+  // 25 боёв за день уже сделано → коэффициент 0.35 (см. farm-limits.js).
+  user.farmCounters = { day: new Date().toISOString().slice(0, 10), pve: 25 };
+  const session = await createPveBattleSession(user, { type: 'pve', floor: 3, isBoss: false, difficulty: 'normal' });
+
+  const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 3 });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.reward.gold, Math.floor(10000 * 0.35), 'золото с затуханием 0.35');
+  assert.equal(res.body.reward.wood, Math.floor(10000 * 0.35), 'дерево с затуханием 0.35');
+  assert.equal(res.body.reward.crystals, 2, 'кристаллы затухание не трогает');
 });

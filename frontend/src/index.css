@@ -12078,7 +12078,7 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   cursor: pointer;
 }
 
-/* Бейдж оставшихся боёв на баннере подземелья/башни (12 макс, реген 12/час). */
+/* Бейдж оставшихся боёв на баннере подземелья/башни (12 макс; реген: данж 6/час, башня 12/час). */
 .battle-energy-badge {
   margin-left: auto;
   align-self: flex-start;

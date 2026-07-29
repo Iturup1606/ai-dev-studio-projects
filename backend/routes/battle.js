@@ -11,6 +11,24 @@ const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const ACTIVE_REWARD_MULTIPLIER = 3;
 
+// 1.7.0: лестница золота подземелья (решение владельца): ~10К до F200,
+// 15К на F200–299, 20К на F300–399, 25К с F400. База ×ECON_SCALE. Дерево
+// платится наравне с золотом, железо (только боссы) — четверть золота.
+// Рефарм пройденных этажей платит по этажу боя; затухание за гринд —
+// farm-limits.js (кристаллы и пыль не затухают).
+const DUNGEON_GOLD_TIERS = [
+  { minFloor: 400, base: 2500 },
+  { minFloor: 300, base: 2000 },
+  { minFloor: 200, base: 1500 },
+  { minFloor: 1, base: 1000 },
+];
+function dungeonGoldForFloor(floor) {
+  for (const tier of DUNGEON_GOLD_TIERS) {
+    if (floor >= tier.minFloor) return tier.base * ECON_SCALE;
+  }
+  return DUNGEON_GOLD_TIERS[DUNGEON_GOLD_TIERS.length - 1].base * ECON_SCALE;
+}
+
 // 1.5.8: учёт побед по режимам (данж/башня/карта/волны/PvP) — для админ-панели и
 // рейтинга «Чемпионы»/«Афродиты» (там теперь считаются ТОЛЬКО победы в PvP).
 function bumpModeWin(user, mode) {
@@ -348,7 +366,9 @@ function registerBattleRoutes(app, deps) {
     } else {
       const resolvedFloor = floor ?? ((user.pveTier || 0) + 1);
       const parsedFloor = strictInteger(resolvedFloor);
-      if (parsedFloor == null || parsedFloor !== (user.pveTier || 0) + 1) {
+      // Рефарм (1.7.0): разрешён любой этаж до текущего тира+1 включительно —
+      // застрявший игрок может бить уже пройденные этажи (награды с затуханием).
+      if (parsedFloor == null || parsedFloor < 1 || parsedFloor > (user.pveTier || 0) + 1) {
         return res.status(400).json({ error: 'invalid or locked floor', code: 'PVE_FLOOR_INVALID' });
       }
       ctx = {
@@ -423,15 +443,16 @@ function registerBattleRoutes(app, deps) {
     if (!contextResult.ok) return res.status(400).json(contextResult);
     const ctx = contextResult.value;
 
-    // Подземелье тратит свой пул попыток (12, реген 12/час). Карта и башня —
+    // Подземелье тратит свой пул попыток (12, реген 6/час). Карта и башня —
     // нет: у карты свой дневной лимит, у башни свой пул.
     const isDungeon = ctx.type !== 'map' && ctx.type !== 'tower';
 
     if (ctx.type === 'map') {
       const selection = validateMapSelection(user, ctx.worldIdx, ctx.stageIdx);
       if (!selection.ok) return res.status(400).json(selection);
-    } else if (ctx.type !== 'tower' && ctx.floor !== (user.pveTier || 0) + 1) {
-      return res.status(400).json({ error: 'Этот этаж подземелья уже пройден', code: 'PVE_FLOOR_COMPLETED' });
+    } else if (ctx.type !== 'tower' && (ctx.floor < 1 || ctx.floor > (user.pveTier || 0) + 1)) {
+      // Закрыт только этаж ВЫШЕ текущего тира+1; пройденные — рефарм (1.7.0).
+      return res.status(400).json({ error: 'Этот этаж подземелья ещё закрыт', code: 'PVE_FLOOR_INVALID' });
     }
 
     if (isDungeon && dungeonEnergy.get(user) <= 0) {
@@ -510,13 +531,17 @@ function registerBattleRoutes(app, deps) {
             crystals: Math.round((stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) * 1.5),
           };
         })()
-        : {
-          gold: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-          // 1.5.8: дерево подтянуто примерно к уровню золота (было ~25+floor·2.5).
-          wood: (70 + resolvedFloor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-          iron: ctx.isBoss ? Math.floor(5 + resolvedFloor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER : 0,
-          crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
-        };
+        : (() => {
+          // 1.7.0: лестница по этажу вместо линейной формулы (70+F·15+avg·4)×30 —
+          // игроки жаловались на маленькие награды глубоких этажей.
+          const gold = dungeonGoldForFloor(resolvedFloor);
+          return {
+            gold,
+            wood: gold, // дерево наравне с золотом (как было с 1.5.8)
+            iron: ctx.isBoss ? Math.floor(gold / 4) : 0,
+            crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
+          };
+        })();
       ensureAccountExpertise(user);
       // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются
       // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
@@ -1061,4 +1086,4 @@ function registerBattleRoutes(app, deps) {
   }));
 }
 
-module.exports = { registerBattleRoutes };
+module.exports = { registerBattleRoutes, dungeonGoldForFloor, DUNGEON_GOLD_TIERS };

@@ -257,7 +257,7 @@ export function MonstersFloorList({ pveTier, energy, onBuyEnergy, selectedFloor,
           isBoss ? 'tower-floor-boss' : '',
           selectedFloor === floor ? 'tower-floor-selected' : '',
         ].filter(Boolean).join(' ')}
-        disabled={isLocked || isDone}
+        disabled={isLocked}
         onClick={() => onSelectFloor(floor)}
       >
         <span className="monsters-floor-row__left">
@@ -490,7 +490,8 @@ export default function BattleTab({
   const enemyPreview = pvePreview?.enemies || [];
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
   const dungeonEmpty = !!dungeonEnergy && dungeonEnergy.current <= 0;
-  const pveFightDisabled = selected.length === 0 || selectedFloor !== maxUnlocked || !pvePreview?.battleId || dungeonEmpty;
+  // Рефарм (1.7.0): бой доступен на любом этаже до maxUnlocked включительно.
+  const pveFightDisabled = selected.length === 0 || selectedFloor == null || selectedFloor > maxUnlocked || !pvePreview?.battleId || dungeonEmpty;
   const pveFightHint = pveFightDisabled
     ? (dungeonEmpty ? t('battle.energyEmpty') : pveFightDisabledReason({
       selectedCount: selected.length,

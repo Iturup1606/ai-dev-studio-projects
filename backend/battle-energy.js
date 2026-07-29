@@ -3,14 +3,16 @@
  *
  *   PvP        — arenaEnergy:   10 БЕСПЛАТНЫХ боёв В ДЕНЬ (сброс в полночь UTC),
  *                дальше — только покупка. Купленные бои сгорают в полночь.
- *   Подземелье — dungeonEnergy: 12, реген +1 каждые 5 минут (12/час).
+ *   Подземелье — dungeonEnergy: 12, реген +1 каждые 10 минут (6/час) —
+ *                полные 12 боёв восстанавливаются за 2 часа (решение владельца).
  *   Башня      — towerEnergy:   12, реген +1 каждые 5 минут (12/час).
  *
  * Покупка (все режимы): +10 боёв за 200 кристаллов, допускается запас
  * СВЕРХ капа — реген при этом стоит, пока запас не опустится ниже max.
  */
 
-const REGEN_MS = 5 * 60 * 1000; // +1 попытка каждые 5 минут → 12/час
+const REGEN_MS = 5 * 60 * 1000; // +1 попытка каждые 5 минут → 12/час (башня)
+const DUNGEON_REGEN_MS = 10 * 60 * 1000; // подземелье: +1 каждые 10 минут → 12 боёв за 2 часа
 
 const BUY_BATTLES_COUNT = 10;
 const BUY_BATTLES_COST = 200; // кристаллы
@@ -111,7 +113,7 @@ function makeDailyPool({ field, dayField, max }) {
 }
 
 const pvpEnergy = makeDailyPool({ field: 'arenaEnergy', dayField: 'arenaEnergyDay', max: 10 });
-const dungeonEnergy = makeEnergyPool({ field: 'dungeonEnergy', updatedField: 'dungeonEnergyUpdatedAt', max: 12 });
+const dungeonEnergy = makeEnergyPool({ field: 'dungeonEnergy', updatedField: 'dungeonEnergyUpdatedAt', max: 12, regenMs: DUNGEON_REGEN_MS });
 const towerEnergy = makeEnergyPool({ field: 'towerEnergy', updatedField: 'towerEnergyUpdatedAt', max: 12 });
 // Волны (1.5.8): 1 попытка в сутки — раньше режим был безлимитным и позволял
 // накручивать победы (см. аудит). Сброс в полночь UTC.
@@ -121,6 +123,7 @@ const ENERGY_POOLS = { pvp: pvpEnergy, dungeon: dungeonEnergy, tower: towerEnerg
 
 module.exports = {
   REGEN_MS,
+  DUNGEON_REGEN_MS,
   BUY_BATTLES_COUNT,
   BUY_BATTLES_COST,
   makeEnergyPool,
