@@ -918,6 +918,32 @@ export default function HeroesTab({
     }
     return out;
   }, [hero, backpackItems, equipDisplayCtx, gearTakenElsewhere, gearDisplays]);
+  // Добавка экипировки к боевым статам страницы героя: сервер отдаёт
+  // hero.stats без шмота, а бой докидывает бонусы предметов тем же пересчётом
+  // (combatBonusToFighterMods, backend/equipment-roll.js) — зеркалим на клиенте.
+  const gearBattleStats = useMemo(() => {
+    const out = { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
+    if (!hero?.gear) return out;
+    let atk = 0; let intB = 0; let hp = 0; let def = 0; let spd = 0; let crit = 0;
+    for (const slot of HERO_GEAR_SLOTS) {
+      const recipeId = resolveGearRecipeId(hero.gear[slot]);
+      if (!recipeId) continue;
+      const b = equipmentRolls?.[recipeId]?.bonus || {};
+      atk += Math.round(Number(b.atk) || 0);
+      intB += Math.round(Number(b.int) || 0);
+      hp += Math.round(Number(b.hp) || 0);
+      def += Math.round(Number(b.def) || 0);
+      spd += Math.round(Number(b.spd) || 0);
+      crit += Math.round(Number(b.crit) || 0);
+    }
+    out.str = atk;
+    out.int = intB;
+    out.sta = Math.round(hp / 35) + Math.round(def * 0.4);
+    out.agi = spd;
+    out.acc = Math.round(crit * 2.5) + Math.round(def * 0.5);
+    out.hp = hp;
+    return out;
+  }, [hero?.gear, resolveGearRecipeId, equipmentRolls]);
   // Кодекс героя, открываемый по кнопке 📖 на детальной странице.
   const [detailCodexOpen, setDetailCodexOpen] = useState(false);
 
@@ -985,14 +1011,7 @@ export default function HeroesTab({
     const nextHero = detailOrder.length > 1 && detailIdx >= 0
       ? detailOrder[(detailIdx + 1) % detailOrder.length] : null;
     const switchHero = (next) => { setGearSlot(null); setGearError(''); setActive(next.uid); };
-    // «Удалить» — разрушение карты-дубля в пыль; бэкенд разрешает только
-    // обычных/редких (maxStars ≤ 5) и только при наличии дублей в рюкзаке.
     const dupCards = (cardBackpack && cardBackpack[hero.templateId]) || 0;
-    const destroyableRarity = (hero.maxStars || 5) <= 5;
-    const canDestroyHero = !!onDestroy && destroyableRarity && dupCards > 0;
-    const destroyTitle = !destroyableRarity
-      ? t('heroDetail.destroyLockedEpic')
-      : (dupCards === 0 ? t('heroDetail.destroyNoCards') : '');
     return (
       <div className="tab-content tab-content--hero-detail">
         <div className="hero-detail">
@@ -1024,11 +1043,7 @@ export default function HeroesTab({
                   busy: unequipAllBusy,
                   onUnequipAll: handleUnequipAll,
                 }}
-                destroy={onDestroy ? {
-                  canDestroy: canDestroyHero,
-                  title: destroyTitle,
-                  onDestroy: () => onDestroy(hero.templateId, 1),
-                } : null}
+                gearStats={gearBattleStats}
                 onBack={() => setActive(null)}
                 onCodex={() => setDetailCodexOpen(true)}
                 onPrev={prevHero ? () => switchHero(prevHero) : null}

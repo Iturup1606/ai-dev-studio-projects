@@ -105,7 +105,6 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
         hero={makeOwnedHero({ power: 777 })}
         skills={catalogHero.skills || []}
         levelUp={{ cost: 100, woodCost: 0, canAfford: true, have: { gold: 500, wood: 0 }, onLevelUp: () => {} }}
-        destroy={{ canDestroy: true, title: '', onDestroy: () => {} }}
       />,
     );
     const panel = document.querySelector('.hdp-panel');
@@ -113,10 +112,10 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(order).toEqual(['hdp-meta', 'hdp-stats', 'hdp-skills', 'hdp-cost', 'hdp-actions']);
   });
 
-  it('шапка: редкость со звёздами, уровень; ВСЕ статы STR/INT/STA/AGI/ACC; навыки с меткой A', () => {
+  it('шапка: редкость со звёздами, уровень; 6 статов STR/INT/STA/AGI/ACC/HP; навыки с меткой A', () => {
     wrap(
       <HeroDetailPage
-        hero={makeOwnedHero({ power: 777 })}
+        hero={makeOwnedHero({ power: 777, maxHp: 5200 })}
         skills={catalogHero.skills || []}
         rarity="epic"
       />,
@@ -125,14 +124,29 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(meta.textContent).toMatch(/★/);
     expect(meta.textContent).toMatch(/10/); // уровень
     const stats = screen.getByTestId('hero-stats');
-    expect(stats.querySelectorAll('.hdp-stat').length).toBe(5);
-    ['Атака', 'Интеллект', 'Здоровье', 'Скорость', 'Крит'].forEach((label) => {
+    expect(stats.querySelectorAll('.hdp-stat').length).toBe(6);
+    ['Атака', 'Интеллект', 'Здоровье', 'Скорость', 'Крит', 'HP'].forEach((label) => {
       expect(stats.textContent).toContain(label);
     });
+    // maxHp с сервера — k-формат.
+    expect(stats.querySelector('.hdp-stat--hp').textContent).toContain('5.2K');
     const banner = screen.getByTestId('hero-power-banner');
     expect(banner.textContent).toContain('777');
     const skillsRow = screen.getByTestId('hero-skills');
     expect(skillsRow.querySelector('.hdp-skill__ult')).toBeTruthy();
+  });
+
+  it('статы включают бонус экипировки (gearStats), как в боевом снапшоте', () => {
+    wrap(
+      <HeroDetailPage
+        hero={makeOwnedHero({ maxHp: 1000 })}
+        gearStats={{ str: 5, int: 2, sta: 1, agi: 3, acc: 4, hp: 350 }}
+      />,
+    );
+    const stats = screen.getByTestId('hero-stats');
+    const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
+    // str 20+5, int 10+2, sta 15+1, agi 12+3, acc 8+4, hp 1000+350 → 1.4K
+    expect(values).toEqual(['25', '12', '16', '15', '12', '1.4K']);
   });
 
   it('цена апгрейда: текущее/нужно, нехватка подсвечена', () => {
@@ -147,10 +161,14 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(cost.querySelector('.hdp-cost__lack')).toBeTruthy();
   });
 
-  it('стрелки prev/next вызывают колбэки; без колбэков не рендерятся', () => {
+  it('стрелки prev/next — у бейджа мощи, вызывают колбэки; без колбэков — заглушки', () => {
     const onPrev = vi.fn();
     const onNext = vi.fn();
     const { unmount } = wrap(<HeroDetailPage hero={makeOwnedHero()} onPrev={onPrev} onNext={onNext} />);
+    const powerRow = document.querySelector('.hdp-power-row');
+    expect(powerRow.querySelector('[data-testid="hero-prev"]')).toBeTruthy();
+    expect(powerRow.querySelector('[data-testid="hero-next"]')).toBeTruthy();
+    expect(powerRow.querySelector('[data-testid="hero-power-banner"]')).toBeTruthy();
     fireEvent.click(screen.getByTestId('hero-prev'));
     fireEvent.click(screen.getByTestId('hero-next'));
     expect(onPrev).toHaveBeenCalledTimes(1);
@@ -159,30 +177,8 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     wrap(<HeroDetailPage hero={makeOwnedHero()} />);
     expect(screen.queryByTestId('hero-prev')).toBeNull();
     expect(screen.queryByTestId('hero-next')).toBeNull();
-  });
-
-  it('«Удалить» вызывает onDestroy; недоступна при canDestroy=false', () => {
-    const onDestroy = vi.fn();
-    wrap(
-      <HeroDetailPage
-        hero={makeOwnedHero()}
-        destroy={{ canDestroy: true, title: '', onDestroy }}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('hero-destroy'));
-    expect(onDestroy).toHaveBeenCalledTimes(1);
-
-    const locked = vi.fn();
-    wrap(
-      <HeroDetailPage
-        hero={makeOwnedHero({ maxStars: 8 })}
-        destroy={{ canDestroy: false, title: 'Нельзя', onDestroy: locked }}
-      />,
-    );
-    const btn = screen.getAllByTestId('hero-destroy')[1];
-    expect(btn.disabled).toBe(true);
-    fireEvent.click(btn);
-    expect(locked).not.toHaveBeenCalled();
+    // Бейдж остаётся отцентрован — ghost-заглушки вместо стрелок.
+    expect(document.querySelectorAll('.hdp-power-row .hdp-arrow--ghost').length).toBe(2);
   });
 
   it('«Снять всё» видна только с unequipAll.visible и зовёт обработчик', () => {
@@ -303,27 +299,22 @@ describe('HeroesTab · детальная страница (интеграция
     expect(screen.queryByTestId('hero-unequip-all')).toBeNull();
   });
 
-  it('«Удалить» недоступна для эпика (maxStars > 5)', async () => {
-    const epic = makeOwnedHero({ maxStars: 8, stars: 6 });
-    renderTab([epic], { backpack: { [epic.templateId]: 3 } });
+  it('кнопки «Удалить» на странице нет', async () => {
+    renderTab([makeOwnedHero()], { backpack: { [catalogHero.templateId]: 3 } });
     await openDetail(catalogHero.name);
-    expect(screen.getByTestId('hero-destroy').disabled).toBe(true);
+    expect(screen.queryByTestId('hero-destroy')).toBeNull();
   });
 
-  it('«Удалить» для common с дублями вызывает onDestroy(templateId, 1)', async () => {
-    const hero = makeOwnedHero();
-    const { onDestroy } = renderTab([hero], { backpack: { [hero.templateId]: 2 } });
+  it('статы страницы включают бонус надетой экипировки', async () => {
+    const hero = makeOwnedHero({ gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: null } });
+    renderTab([hero], {
+      equipmentRolls: { eq_1: { itemUid: 'eq_1', bonus: { atk: 5 }, power: 42 } },
+      backpackItems: { 'equip:eq_1': 1 },
+    });
     await openDetail(catalogHero.name);
-    const btn = screen.getByTestId('hero-destroy');
-    expect(btn.disabled).toBe(false);
-    fireEvent.click(btn);
-    expect(onDestroy).toHaveBeenCalledWith(hero.templateId, 1);
-  });
-
-  it('«Удалить» недоступна без карт-дублей в рюкзаке', async () => {
-    renderTab([makeOwnedHero()], { backpack: {} });
-    await openDetail(catalogHero.name);
-    expect(screen.getByTestId('hero-destroy').disabled).toBe(true);
+    const stats = screen.getByTestId('hero-stats');
+    // STR = 20 (hero.stats) + 5 (atk с оружия → str)
+    expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent).toBe('25');
   });
 
   it('«Обновление» вызывает onLevelUp(uid), testid сохранён для онбординга', async () => {

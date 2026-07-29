@@ -9,7 +9,7 @@ import {
   heroCardInsertSrc,
   heroPortraitUrl,
 } from '../data/heroesCatalog';
-import { resolveCombatProfile } from '../utils/heroDisplay';
+import { COMBAT_STAT_META, formatHeroHp, heroMaxHpDisplay } from '../utils/heroDisplay';
 import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfig';
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
@@ -100,7 +100,7 @@ function StatIcon({ icon }) {
 export default function HeroDetailPage({
   hero, local = {}, rarity = 'common', portrait,
   gear = {}, gearHints = {}, gearBusy = null, onGearSlot,
-  skills = [], levelUp = null, destroy = null, unequipAll = null,
+  skills = [], levelUp = null, unequipAll = null, gearStats = null,
   pages = null,
   onBack, onCodex, onPrev, onNext,
 }) {
@@ -108,12 +108,15 @@ export default function HeroDetailPage({
   const power = estimateHeroPower(hero);
   const rarityStyle = RARITY_STYLES[rarity] || RARITY_STYLES.common;
   const catalogEntry = HEROES_CATALOG.find((c) => c.templateId === hero.templateId);
-  const combat = resolveCombatProfile({ ...hero, combatProfile: { ...catalogEntry?.combatProfile, ...hero.combatProfile } });
   const maxLevel = hero.level >= 50;
   const gearBusySlot = gearBusy || null;
   const combatRole = hero.combatRole || catalogEntry?.combatRole || null;
   const roleLabel = combatRole ? t(`synergy.class.${combatRole}`) : (hero.role || local.role || '');
+  // Боевые статы: hero.stats уже посчитан сервером (уровень+звёзды+экспертиза+
+  // таланты), gearStats — добавка надетой экипировки (как в боевом снапшоте).
   const stats = hero.stats || hero.base || {};
+  const gearAdd = gearStats || { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
+  const displayMaxHp = (Number(hero.maxHp) > 0 ? Math.round(hero.maxHp) : heroMaxHpDisplay(hero)) + (gearAdd.hp || 0);
   // Активная вкладка-страница нижней навигации.
   const [activeSection, setActiveSection] = useState('hero');
 
@@ -164,15 +167,6 @@ export default function HeroDetailPage({
 
           {/* ── Центр: 3 слота слева, фигура, 2 слота + закрытая ячейка справа ── */}
           <div className="hdp-stage">
-            {onPrev && (
-              <button
-                type="button"
-                className="hdp-arrow hdp-arrow--prev"
-                onClick={onPrev}
-                aria-label={t('heroDetail.prevHero')}
-                data-testid="hero-prev"
-              >‹</button>
-            )}
             <div className="hdp-slots hdp-slots--left">
               {DETAIL_LEFT_SLOTS.map((slot) => (
                 <DetailGearSlot key={slot} slot={slot} item={gear[slot] || null}
@@ -210,21 +204,32 @@ export default function HeroDetailPage({
               ))}
               <LockedGearSlot />
             </div>
-            {onNext && (
+          </div>
+
+          {/* ── Мощь: стрелки prev/next по бокам бейджа ── */}
+          <div className="hdp-power-row">
+            {onPrev ? (
               <button
                 type="button"
-                className="hdp-arrow hdp-arrow--next"
+                className="hdp-arrow"
+                onClick={onPrev}
+                aria-label={t('heroDetail.prevHero')}
+                data-testid="hero-prev"
+              >‹</button>
+            ) : <span className="hdp-arrow hdp-arrow--ghost" aria-hidden />}
+            <p className="hdp-power" data-testid="hero-power-banner">
+              <span aria-hidden>⚡</span> <b>{fmt(power)}</b>
+            </p>
+            {onNext ? (
+              <button
+                type="button"
+                className="hdp-arrow"
                 onClick={onNext}
                 aria-label={t('heroDetail.nextHero')}
                 data-testid="hero-next"
               >›</button>
-            )}
+            ) : <span className="hdp-arrow hdp-arrow--ghost" aria-hidden />}
           </div>
-
-          {/* ── Мощь — огромная, золотая, по центру ── */}
-          <p className="hdp-power" data-testid="hero-power-banner">
-            ⚡ <b>{fmt(power)}</b>
-          </p>
 
           {/* ── Панель: шапка → все статы → навыки → цена → кнопки ── */}
           <div className="hdp-panel">
@@ -237,18 +242,24 @@ export default function HeroDetailPage({
               {roleLabel && <span className="hdp-meta__cell">{roleLabel}</span>}
             </div>
 
-            {/* 2. Все характеристики: STR/INT/STA/AGI/ACC с иконками */}
+            {/* 2. Все характеристики: STR/INT/STA/AGI/ACC + HP (с экипировкой) */}
             <div className="hdp-stats" data-testid="hero-stats">
               {EXPERTISE_STAT_ORDER.map((k) => {
                 const meta = expertiseStatMeta(k);
                 return (
                   <span key={k} className="hdp-stat">
                     <StatIcon icon={meta?.icon} />
-                    <b>{Math.round(Number(stats[k]) || 0)}</b>
+                    <b>{Math.round(Number(stats[k]) || 0) + (gearAdd[k] || 0)}</b>
                     <small>{meta?.labelKey ? t(meta.labelKey) : meta?.label}</small>
                   </span>
                 );
               })}
+              <span className="hdp-stat hdp-stat--hp">
+                {/* Сердечко, а не ic_heal — у STA та же иконка, иначе дубль */}
+                <StatIcon icon="❤️" />
+                <b>{formatHeroHp(displayMaxHp)}</b>
+                <small>{COMBAT_STAT_META.hp.label}</small>
+              </span>
             </div>
 
             {/* 3. Ряд навыков: 4 иконки с уровнями, «A» — ульта на первом */}
@@ -278,7 +289,7 @@ export default function HeroDetailPage({
               </p>
             )}
 
-            {/* 5. Кнопки: Обновление — главная; Снять всё / Удалить — вторичные */}
+            {/* 5. Кнопки: Обновление — главная; Снять всё — вторичная */}
             <div className="hdp-actions">
               {levelUp && (
                 <button
@@ -300,18 +311,6 @@ export default function HeroDetailPage({
                   onClick={unequipAll.onUnequipAll}
                 >
                   {unequipAll.busy ? '…' : t('heroDetail.unequipAll')}
-                </button>
-              )}
-              {destroy && (
-                <button
-                  type="button"
-                  className="btn btn-small hdp-destroy"
-                  data-testid="hero-destroy"
-                  disabled={!destroy.canDestroy}
-                  title={destroy.title || undefined}
-                  onClick={destroy.onDestroy}
-                >
-                  {t('heroDetail.destroy')}
                 </button>
               )}
             </div>

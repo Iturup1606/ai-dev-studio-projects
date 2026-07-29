@@ -9,6 +9,28 @@
   max-width: 560px;
   margin: 0 auto;
   padding: 4px 8px 0;
+  isolation: isolate;
+}
+
+/* Фон страницы: зал героя (cover) + тёмный overlay для читаемости */
+.hdp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-image: var(--hdp-stage-bg);
+  background-size: cover;
+  background-position: center top;
+  filter: saturate(0.95) contrast(1.03);
+}
+
+.hdp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 10, 16, 0.55), rgba(8, 10, 16, 0.72) 55%, rgba(8, 10, 16, 0.85));
 }
 
 /* ── Верх: Lock | имя с эмблемой | Reborn ── */
@@ -91,42 +113,15 @@
   border-width: 1px;
 }
 
-/* ── Центр: слоты-карточки + фигура ── */
+/* ── Центр: слоты-карточки + фигура (прозрачная сцена поверх фона страницы) ── */
 .hdp-stage {
   position: relative;
   width: 100%;
-  height: 390px;
-  margin-top: 4px;
+  height: 300px;
+  margin-top: 2px;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 18px;
-  border: 1px solid rgba(116, 83, 53, 0.36);
-  box-shadow:
-    inset 0 0 42px rgba(0, 0, 0, 0.8),
-    0 12px 28px rgba(0, 0, 0, 0.36);
-}
-
-.hdp-stage::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: -56px -8px -18px;
-  background-image: var(--hdp-stage-bg);
-  background-repeat: no-repeat;
-  background-position: center 72%;
-  background-size: 100% auto;
-  filter: saturate(0.92) contrast(1.04);
-}
-
-.hdp-stage::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(5, 5, 8, 0.26), transparent 22%, transparent 72%, rgba(5, 4, 7, 0.58)),
-    radial-gradient(ellipse at 50% 55%, transparent 28%, rgba(5, 4, 8, 0.42) 100%);
+  border-radius: 14px;
 }
 
 .hdp-slots {
@@ -134,13 +129,13 @@
   top: 50%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   z-index: 3;
   transform: translateY(-50%);
 }
 
-.hdp-slots--left { left: 44px; }
-.hdp-slots--right { right: 44px; }
+.hdp-slots--left { left: 10px; }
+.hdp-slots--right { right: 10px; }
 
 .hdp-slot {
   position: relative;
@@ -246,7 +241,7 @@
   justify-content: center;
   width: 100%;
   height: 100%;
-  padding: 16px 0 8px;
+  padding: 10px 0 4px;
 }
 
 .hdp-figure__glow {
@@ -270,15 +265,19 @@
     drop-shadow(0 0 9px var(--hdp-glow, rgba(138, 147, 156, 0.24)));
 }
 
-/* Стрелки prev/next: круглые, контрастные, полупрозрачные у краёв —
-   визуально не путаются с квадратными слотами экипировки. */
+/* Стрелки prev/next: круглые, золотые — по бокам бейджа мощи, в одну линию. */
+.hdp-power-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+}
+
 .hdp-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 4;
-  width: 40px;
-  height: 40px;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 2px solid rgba(255, 215, 106, 0.65);
   background: rgba(10, 13, 20, 0.55);
@@ -296,21 +295,34 @@
 
 .hdp-arrow:active { background: rgba(60, 48, 16, 0.75); }
 
-.hdp-arrow--prev { left: 2px; }
-.hdp-arrow--next { right: 2px; }
+.hdp-arrow--ghost {
+  visibility: hidden;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
 
-/* ── Мощь — огромная ── */
+/* ── Мощь — бейдж с золотой окантовкой и табличными цифрами ── */
 .hdp-power {
-  margin: 4px 0 8px;
-  font-size: 20px;
+  margin: 0;
+  min-width: 148px;
+  padding: 3px 18px 5px;
+  text-align: center;
+  font-size: 18px;
   color: #ffe9a8;
+  border: 1px solid rgba(255, 215, 106, 0.45);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(52, 40, 14, 0.6), rgba(22, 17, 8, 0.7));
+  box-shadow: 0 0 14px rgba(255, 215, 106, 0.12), inset 0 1px 0 rgba(255, 233, 168, 0.18);
+  font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 
 .hdp-power b {
-  font-size: 34px;
+  font-size: 30px;
   color: #ffd76a;
   margin-left: 6px;
+  font-variant-numeric: tabular-nums;
   text-shadow: 0 0 14px rgba(255, 215, 106, 0.35), 0 2px 6px rgba(0, 0, 0, 0.8);
 }
 
@@ -319,12 +331,12 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 10px 14px 12px;
+  gap: 7px;
+  padding: 8px 12px 10px;
   border-radius: 14px;
   background: rgba(14, 17, 26, 0.72);
   border: 1px solid rgba(200, 212, 232, 0.14);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 /* 1. Шапка: редкость/звёзды | уровень | роль */
@@ -472,14 +484,8 @@
   max-width: 300px;
 }
 
-.hdp-destroy,
 .hdp-unequip-all {
   flex: 0 0 auto;
-}
-
-.hdp-destroy:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 /* ── 6. Нижняя навигация ── */
@@ -529,23 +535,38 @@
   padding-bottom: 10px;
 }
 
-/* ── Мобила 390px: всё в один экран, без горизонтального скролла ── */
+/* ── Мобила 390px: вся страница в один экран 390×844 без вертикального скролла ── */
 @media (max-width: 420px) {
   .hdp { padding: 2px 4px 0; }
-  .hdp-name { font-size: 21px; }
-  .hdp-stage { height: 320px; }
-  .hdp-stage::before {
-    inset: -36px -6px -12px;
-    background-position: center 70%;
-  }
-  .hdp-slots--left { left: 28px; }
-  .hdp-slots--right { right: 28px; }
-  .hdp-figure { padding: 12px 0 6px; }
-  .hdp-figure__img { max-width: 78%; }
-  .hdp-slot { width: 60px; }
-  .hdp-slot__icon { width: 50px; height: 50px; }
-  .hdp-slot__img, .hdp-slot__emoji { width: 36px; height: 36px; font-size: 25px; }
-  .hdp-arrow { width: 36px; height: 36px; font-size: 22px; }
-  .hdp-power b { font-size: 30px; }
-  .hdp-panel { padding: 8px 10px 10px; gap: 8px; }
+  .hdp-top { min-height: 36px; }
+  .hdp-round { width: 32px; height: 32px; font-size: 14px; }
+  .hdp-name { font-size: 19px; }
+  .hdp-subrow { font-size: 13px; margin: 0 0 2px; }
+  .hdp-circle--sm { width: 24px; height: 24px; font-size: 12px; }
+  .hdp-stage { height: 218px; }
+  .hdp-slots { gap: 6px; }
+  .hdp-slots--left { left: 6px; }
+  .hdp-slots--right { right: 6px; }
+  .hdp-figure { padding: 8px 0 2px; }
+  .hdp-figure__img { max-width: 72%; }
+  .hdp-slot { width: 54px; gap: 2px; }
+  .hdp-slot__icon { width: 46px; height: 46px; }
+  .hdp-slot__img, .hdp-slot__emoji { width: 32px; height: 32px; font-size: 22px; }
+  .hdp-slot__plus { font-size: 22px; }
+  .hdp-slot__caption { font-size: 8px; }
+  .hdp-power-row { gap: 10px; margin: 2px 0 6px; }
+  .hdp-arrow { width: 34px; height: 34px; font-size: 21px; }
+  .hdp-power { min-width: 132px; font-size: 15px; }
+  .hdp-power b { font-size: 25px; }
+  .hdp-panel { padding: 6px 8px 8px; gap: 6px; margin-bottom: 6px; }
+  .hdp-meta__cell { font-size: 12px; }
+  .hdp-stat { gap: 1px; padding: 1px 2px; }
+  .hdp-stat__icon { width: 16px; height: 16px; }
+  .hdp-stat__icon--emoji { font-size: 15px; line-height: 16px; }
+  .hdp-stat b { font-size: 14px; }
+  .hdp-stat small { font-size: 8px; }
+  .hdp-skills { gap: 10px; }
+  .hdp-cost { font-size: 12px; }
+  .hdp-nav { padding-top: 4px; }
+  .hdp-nav__btn { padding: 5px 2px; font-size: 15px; }
 }
