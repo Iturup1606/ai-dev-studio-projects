@@ -349,22 +349,12 @@ function registerGuildRoutes(app, deps) {
     // Свежий босс спавнится с базовым HP — пересчитываем от силы альянса один раз.
     if (g.boss?.powerPending) await scaleRaidBossHp(g, g.boss);
     // Serverless: профили части участников могли не попасть в память этого
-    // инстанса. Подгружаем недостающих из KV ОДИН раз и кешируем в users —
-    // последующие опросы /mine их уже не читают из KV (экономия KV-запросов:
-    // раньше все члены читались из KV на КАЖДЫЙ показ). Троттлинг ≤1 раза/60с
-    // на гильдию — на случай новых участников между запросами.
-    const nowTs = Date.now();
-    // Догружаем недостающих: и участников (g.members), и тех, кто бил босса
-    // (damageLog) — вторые могли выпасть из members (десинк) и не отображаться.
+    // инстанса. Догружаем недостающих из KV через общий хелпер (кэш в users,
+    // троттлинг 45с на гильдию — см. alliance.ensureGuildMembersLoaded):
+    // и участников (g.members), и тех, кто бил босса (damageLog) — вторые могли
+    // выпасть из members (десинк) и не отображаться.
     const needIds = [...new Set([...(g.members || []), ...Object.keys(g.boss?.damageLog || {})])];
-    if (needIds.some((uid) => !users[uid]) && nowTs - (g._membersLoadedAt || 0) > 60000) {
-      g._membersLoadedAt = nowTs;
-      await Promise.all(needIds
-        .filter((uid) => !users[uid])
-        .map(async (uid) => {
-          try { const m = await findUser(uid); if (m) users[uid] = m; } catch { /* недоступный профиль — пропускаем */ }
-        }));
-    }
+    await alliance.ensureGuildMembersLoaded(g, users, findUser, { extraIds: Object.keys(g.boss?.damageLog || {}) });
     // Реконсил ростера: кто состоит в этой гильдии (guildId), но выпал из members —
     // возвращаем, чтобы список участников был полным. Кикнутых (tombstone
     // guild.kicked) НЕ воскрешаем — исключение осознанное (1.6.0).
@@ -429,6 +419,7 @@ function registerGuildRoutes(app, deps) {
         const guild = createGuild(name.trim(), icon, user.id, { tag, emblem, joinMode });
         user.guildId = guild.id;
         await saveDataToDisk(user.id);
+        await alliance.ensureGuildMembersLoaded(guild, users, findUser);
         return { status: 200, body: { guild: publicGuild(guild), user: publicState(user) } };
       });
       res.status(status).json(body);
@@ -438,48 +429,55 @@ function registerGuildRoutes(app, deps) {
   });
 
   // Вступить в альянс
-  app.post('/api/guild/join', (req, res) => {
-    const { userId, guildId } = req.body;
-    const user = users[userId];
-    const guild = guilds[guildId];
-    if (!user) return res.status(404).json({ error: 'user not found' });
-    if (!guild) return res.status(404).json({ error: 'guild not found' });
-    // Самоисцеление «висячего» guildId (как в /create): блокируем вступление ТОЛЬКО
-    // если игрок реально состоит в существующей гильдии. Если гильдия пропала или
-    // игрока в ней нет (десинк после clobber blob'а) — чистим ссылку, иначе игрок
-    // застревал на «already in guild» и не мог вступить никуда.
-    if (user.guildId && guilds[user.guildId] && (guilds[user.guildId].members || []).includes(user.id)) {
-      return res.status(400).json({ error: 'already in guild' });
-    }
-    if (user.guildId) user.guildId = null;
-
-    const ag = alliance.ensureAllianceGuild(guild);
-    // 1.6.0: tombstone — исключённый Магистром не возвращается самовступлением.
-    if (ag.kicked?.[userId]) {
-      return res.status(403).json({ error: 'Вы исключены из этого альянса', code: 'GUILD_KICKED' });
-    }
-    if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
-      return res.status(400).json({ error: `Минимальный уровень Лорда: ${ag.minLordLevel}` });
-    }
-    if (guild.members.length >= alliance.maxMembersForAlliance(ag)) {
-      return res.status(400).json({ error: 'guild full' });
-    }
-
-    if (ag.joinMode === alliance.JOIN_MODES.APPLICATION) {
-      if ((ag.applications || []).some((a) => a.userId === userId)) {
-        return res.status(400).json({ error: 'Заявка уже отправлена' });
+  app.post('/api/guild/join', async (req, res) => {
+    try {
+      const { userId, guildId } = req.body;
+      const user = users[userId];
+      const guild = guilds[guildId];
+      if (!user) return res.status(404).json({ error: 'user not found' });
+      if (!guild) return res.status(404).json({ error: 'guild not found' });
+      // Самоисцеление «висячего» guildId (как в /create): блокируем вступление ТОЛЬКО
+      // если игрок реально состоит в существующей гильдии. Если гильдия пропала или
+      // игрока в ней нет (десинк после clobber blob'а) — чистим ссылку, иначе игрок
+      // застревал на «already in guild» и не мог вступить никуда.
+      if (user.guildId && guilds[user.guildId] && (guilds[user.guildId].members || []).includes(user.id)) {
+        return res.status(400).json({ error: 'already in guild' });
       }
-      ag.applications.push({ userId, at: Date.now() });
-      saveDataToDisk();
-      return res.json({ pending: true, message: 'Заявка отправлена' });
-    }
+      if (user.guildId) user.guildId = null;
 
-    guild.members.push(userId);
-    user.guildId = guild.id;
-    ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
-    ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
-    saveDataToDisk();
-    res.json({ guild: publicGuild(guild) });
+      const ag = alliance.ensureAllianceGuild(guild);
+      // 1.6.0: tombstone — исключённый Магистром не возвращается самовступлением.
+      if (ag.kicked?.[userId]) {
+        return res.status(403).json({ error: 'Вы исключены из этого альянса', code: 'GUILD_KICKED' });
+      }
+      if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
+        return res.status(400).json({ error: `Минимальный уровень Лорда: ${ag.minLordLevel}` });
+      }
+      if (guild.members.length >= alliance.maxMembersForAlliance(ag)) {
+        return res.status(400).json({ error: 'guild full' });
+      }
+
+      if (ag.joinMode === alliance.JOIN_MODES.APPLICATION) {
+        if ((ag.applications || []).some((a) => a.userId === userId)) {
+          return res.status(400).json({ error: 'Заявка уже отправлена' });
+        }
+        ag.applications.push({ userId, at: Date.now() });
+        saveDataToDisk();
+        return res.json({ pending: true, message: 'Заявка отправлена' });
+      }
+
+      guild.members.push(userId);
+      user.guildId = guild.id;
+      ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
+      ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+      saveDataToDisk();
+      // Вступивший сразу видит ПОЛНЫЙ состав: догружаем профили членов из KV
+      // (serverless-память видит не всех) — см. alliance.ensureGuildMembersLoaded.
+      await alliance.ensureGuildMembersLoaded(guild, users, findUser);
+      res.json({ guild: publicGuild(guild) });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   // Покинуть гильдию
@@ -542,6 +540,7 @@ function registerGuildRoutes(app, deps) {
       // без аргументов сохранял только профиль запросившего, цель теряла
       // guildId=null после cold start, а self-heal возвращал её в members.
       await saveDataToDisk(userId, targetUserId);
+      await alliance.ensureGuildMembersLoaded(guild, users, findUser);
       res.json({ ok: true, guild: publicGuild(guild) });
     } catch (e) {
       respondPersistError(res, e);
@@ -643,6 +642,7 @@ function registerGuildRoutes(app, deps) {
     const bossStat = (v) => Math.round(v * GUILD_BOSS_STAT_MULT);
     const bossTeam = [{
       name: boss.name,
+      nameKey: boss.nameKey || null,
       image: boss.battleImage || BOSS_BATTLE_IMAGE, // боевая стойка; протекает в teamBResult через serializeSide → спрайт босса в BattleScene
       isBoss: true,
       stats: { str: bossStat(40 + boss.level * 22), int: bossStat(20 + boss.level * 14), sta: bossStat(60 + boss.level * 30), agi: bossStat(15 + boss.level * 8), acc: bossStat(15 + boss.level * 8) },
@@ -799,6 +799,8 @@ function registerGuildRoutes(app, deps) {
     recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'guild_boss', damage: actualDmg, defeated });
 
+    // Состав в ответе — полный: догружаем профили членов из KV (serverless).
+    await alliance.ensureGuildMembersLoaded(guild, users, findUser);
     const response = {
       status: 200,
       body: {
@@ -806,7 +808,7 @@ function registerGuildRoutes(app, deps) {
         battleMeta: {
           mode: 'guild_boss',
           backgroundTheme: 'siege-throne',
-          enemies: [{ name: boss.name, image: boss.battleImage || BOSS_BATTLE_IMAGE, icon: boss.icon, isBoss: true, level: 99 }],
+          enemies: [{ name: boss.name, nameKey: boss.nameKey || null, image: boss.battleImage || BOSS_BATTLE_IMAGE, icon: boss.icon, isBoss: true, level: 99 }],
         },
         reward,
         damageDealt: actualDmg,

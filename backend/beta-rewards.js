@@ -116,6 +116,12 @@ const SPECIAL_REWARDS = [
   { id: 'beta_finisher', icon: '🏁', title: 'За прохождение всех этапов беты', text: 'Эксклюзивный сундук + значок «Первопроходец»' },
 ];
 
+// i18n (1.8.2): labelKey — ключ перевода подписи тира (rating.prizes.tier.<id>);
+// label — русский фолбэк. Тексты наград фронт собирает из type/tier/amount.
+for (const tier of RANK_REWARD_TIERS) {
+  tier.labelKey = `rating.prizes.tier.${tier.id}`;
+}
+
 function rewardTierForRank(rank) {
   return RANK_REWARD_TIERS.find((t) => rank >= t.minRank && rank <= t.maxRank) || null;
 }

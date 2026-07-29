@@ -92,10 +92,12 @@ function chestLabel(t, drop) {
 /** Enemy preview line with rarity (API may send rarity from buildEnemyHeroTeam). */
 function formatEnemyPreviewName(enemy, t = null) {
   if (!enemy) return '';
-  if (!enemy.rarity) return enemy.name;
+  // nameKey приезжает с бэка (1.8.2) — локализуем, name остаётся фолбэком.
+  const displayName = (t && enemy.nameKey) ? t(enemy.nameKey) : enemy.name;
+  if (!enemy.rarity) return displayName;
   const rarityKey = normalizeHeroRarity(enemy.rarity);
   const label = t ? t(`ui.rarity.${rarityKey}`) : (RARITY_LABEL[rarityKey] || rarityKey);
-  return `${enemy.name} · ${label}`;
+  return `${displayName} · ${label}`;
 }
 
 function formatEnemyPreviewList(enemies, t = null) {

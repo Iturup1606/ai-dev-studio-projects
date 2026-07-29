@@ -51,6 +51,8 @@ function publicDailyQuests(user) {
       metric: q.metric,
       icon: q.icon,
       title: q.title,
+      // titleKey — ключ i18n (quests.<metric>, как рендерит EventsTab); title — русский фолбэк.
+      titleKey: `quests.${q.metric}`,
       target: q.target,
       progress,
       claimed,

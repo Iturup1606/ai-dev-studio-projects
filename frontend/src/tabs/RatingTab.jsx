@@ -131,7 +131,7 @@ function RewardsPanel({ t, data, mode, onClose }) {
                     style={{ '--tier-accent': tier.accent || 'var(--gold-bright)' }}
                   >
                     {i === 0 && <RatingIcon src="/images/rating/icons/reward-beta-crown.webp" className="rt-tier__crown-art" />}
-                    <span className="rt-tier__badge">{tier.label}</span>
+                    <span className="rt-tier__badge">{tier.labelKey ? t(tier.labelKey) : tier.label}</span>
                     <ul className="rt-tier__rewards">
                       {(tier.rewards || []).map((r, j) => (
                         <li key={j} className={`rt-tier__reward ${r.exclusive ? 'rt-tier__reward--excl' : ''}`}>

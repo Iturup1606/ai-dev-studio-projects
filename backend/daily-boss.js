@@ -76,6 +76,8 @@ function dailyBossInfo(now = Date.now()) {
     date: utcDateKey(now),
     bossId: templateId,
     name: def.name,
+    // nameKey — ключ i18n (monster.name.*); name — русский фолбэк.
+    nameKey: def.nameKey || null,
     element: def.element,
     role: def.role,
     image: bossStanceImage(templateId),
@@ -168,6 +170,7 @@ function buildDailyBossTeam(templateId, playerTeam, { mult = DAILY_BOSS_POWER_MU
     monsterId: def.templateId,
     unitType: 'monster',
     name: def.name,
+    nameKey: def.nameKey || null,
     element: def.element,
     level,
     stats,

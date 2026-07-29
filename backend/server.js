@@ -2317,6 +2317,9 @@ function publicState(user, { lite = false } = {}) {
     // pityMax отдаём явно, чтобы клиент не зеркалил константу.
     goldSummonPity: user.goldSummonPity || 0,
     goldSummonPityMax: GOLD_SUMMON_PITY_MAX,
+    // Цена золотого призыва — с сервера (как pityMax), чтобы клиент не
+    // зеркалил константу. Фолбэк на клиенте — gameUiShared.GOLD_SUMMON_COST.
+    goldSummonCost: { single: GOLD_SUMMON_COST.single, multi: GOLD_SUMMON_COST.multi },
     // Когда снова доступна покупка карты призыва за золото (кулдаун 2 дня).
     goldCardNextAt: (user.goldCardLastAt || 0) + GOLD_CARD_COOLDOWN_MS,
     passiveIncomeCapped: !!user.passiveIncomeCapped,
@@ -3356,6 +3359,9 @@ app.post('/api/summon/gold', guardAsync(async (req, res) => {
 
 // Карта призыва за золото (1.4.8): 200k🪙, не чаще 1 раза в 2 дня —
 // возвращает сток удалённого золотого магазина без удвоения призывного ритма.
+// @deprecated 1.8.2: при цене золотого призыва 200К🪙 (GOLD_SUMMON_COST.single)
+// карта избыточна — кнопка покупки скрыта в UI. Роут оставлен работающим для
+// совместимости старых клиентов: кулдаун и списание действуют как раньше.
 // Трата ресурсов → withIdempotentResult + chargeResources с requestId,
 // как в остальных роутах трат (replay не даёт двойного списания/выдачи).
 app.post('/api/summon/buy-card-gold', guardAsync(async (req, res) => {
@@ -4086,11 +4092,12 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
 //  СУНДУКИ — дроп из боёв, открытие через вкладку «Сундук»
 // ============================================================
 const CHEST_TYPES = {
-  wood: { id: 'wood', name: 'Деревянный сундук' },
-  iron: { id: 'iron', name: 'Железный сундук' },
-  gold: { id: 'gold', name: 'Золотой сундук' },
+  // nameKey — ключ i18n (chest.name.*); name — русский фолбэк.
+  wood: { id: 'wood', name: 'Деревянный сундук', nameKey: 'chest.name.wood' },
+  iron: { id: 'iron', name: 'Железный сундук', nameKey: 'chest.name.iron' },
+  gold: { id: 'gold', name: 'Золотой сундук', nameKey: 'chest.name.gold' },
   ...Object.fromEntries(
-    Object.entries(BOSS_CHEST_TYPES).map(([id, c]) => [id, { id, name: c.name, icon: c.icon, isBossChest: true }]),
+    Object.entries(BOSS_CHEST_TYPES).map(([id, c]) => [id, { id, name: c.name, nameKey: c.nameKey || `chest.name.${id}`, icon: c.icon, isBossChest: true }]),
   ),
 };
 
@@ -4206,6 +4213,8 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
           body: {
             chestId,
             chestName: chestDef?.name || chestId,
+            // Ключ i18n (chest.name.*); chestName — русский фолбэк.
+            chestNameKey: chestDef?.nameKey || `chest.name.${chestId}`,
             isBossChest: true,
             drops: result.drops,
             bloodRubiesDrop,
@@ -4272,7 +4281,7 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
       ac.runAntiAbuseChecks(user, 'reward', req, { chestId, count: toOpen });
       await saveDataToDisk(user.id);
 
-      return { status: 200, body: { chestId, chestName: CHEST_TYPES[chestId].name, opened: toOpen, rewards: scaledTotal, bloodRubiesDrop, perChest: opened, user: publicState(user) } };
+      return { status: 200, body: { chestId, chestName: CHEST_TYPES[chestId].name, chestNameKey: CHEST_TYPES[chestId].nameKey || `chest.name.${chestId}`, opened: toOpen, rewards: scaledTotal, bloodRubiesDrop, perChest: opened, user: publicState(user) } };
     });
     res.status(status).json(body);
   } catch (e) {
@@ -4291,7 +4300,7 @@ function grantBossChestDrop(user, bossTier) {
   const add = backpackAddItem(user, 'chest', chestId, 1);
   if (!add.ok) return null;
   const chestDef = publicCraftConfig().bossChests[chestId];
-  return { id: chestId, name: chestDef?.name || chestId, bossTier };
+  return { id: chestId, name: chestDef?.name || chestId, nameKey: chestDef?.nameKey || `chest.name.${chestId}`, bossTier };
 }
 
 registerBattleRoutes(app, {

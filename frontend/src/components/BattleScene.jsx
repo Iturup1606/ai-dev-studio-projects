@@ -25,6 +25,7 @@ import {
   ImpactBurst2DLive,
 } from './BattleFxLive';
 import BattleOutcomePanel from './BattleOutcomePanel';
+import { entrySkillName, buildBattleNameResolver } from '../utils/battleLog';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import { initVfx, playVfx, playVfxOnEach, playVfxTravel, playVfxDecal, playVfxFlash, playVfxGlow, configureVfx } from '../utils/vfx';
@@ -407,7 +408,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
       <BattleUnit
         key={unitKey}
         unitKey={`${side}-${unitKey}`}
-        name={h.name}
+        name={ctx.displayNameFor ? ctx.displayNameFor(h) : h.name}
         hp={curHp}
         maxHp={h.maxHp}
         image={img}
@@ -1258,7 +1259,7 @@ export default function BattleScene({
         // перекрывает число над целью, а тут оно всегда читается «сверху».
         const flashDmg = offensive && Number(entry.damage) > 0 ? Number(entry.damage) : null;
         const flashHeal = entry.kind === 'heal' && Number(entry.damage) < 0 ? Math.abs(Number(entry.damage)) : null;
-        setSkillFlash({ name: entry.skillName, side: attackerIsA ? 'A' : 'B', dmg: flashDmg, heal: flashHeal });
+        setSkillFlash({ name: entrySkillName(entry, t), side: attackerIsA ? 'A' : 'B', dmg: flashDmg, heal: flashHeal });
         schedule(() => setSkillFlash(null), 700 / playbackSpeed);
       }
 
@@ -1775,6 +1776,8 @@ export default function BattleScene({
                     active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                     styleFor: sceneUnitStyle,
+                    // Отображаемое имя юнита: nameKey (монстры/боссы) → перевод.
+                    displayNameFor: (h) => (h?.nameKey ? t(h.nameKey) : h?.name),
                   })}
                 </div>
               </div>
@@ -1787,6 +1790,7 @@ export default function BattleScene({
                     active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                     styleFor: sceneUnitStyle,
+                    displayNameFor: (h) => (h?.nameKey ? t(h.nameKey) : h?.name),
                   }, battleMeta?.enemies)}
                 </div>
               </div>

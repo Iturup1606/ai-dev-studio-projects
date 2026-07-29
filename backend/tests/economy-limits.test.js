@@ -110,10 +110,18 @@ describe('золотой алтарь — дневной лимит 30 приз�
     assert.equal(goldSummonLeft(user, DAY2), 30);
   });
 
-  it('public status has limit/used/left + pity (1.4.8)', () => {
+  it('public status has limit/used/left + pity (1.4.8) + cost (1.8.2)', () => {
     const user = {};
     ensureGoldSummonDay(user, DAY1).pulls = 12;
-    assert.deepEqual(publicGoldSummonStatus(user, DAY1), { limit: 30, used: 12, left: 18, pity: 0, pityMax: 40 });
+    assert.deepEqual(publicGoldSummonStatus(user, DAY1), {
+      limit: 30,
+      used: 12,
+      left: 18,
+      pity: 0,
+      pityMax: 40,
+      // 1.8.2: цена призыва с сервера (200К/2М🪙), клиент не зеркалит константу.
+      cost: { single: 200000, multi: 2000000 },
+    });
     user.goldSummonPity = 7;
     assert.equal(publicGoldSummonStatus(user, DAY1).pity, 7);
   });

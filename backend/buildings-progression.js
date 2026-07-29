@@ -34,16 +34,17 @@ const COST_SCALE = 7;
  * улучшения (1→2) в двух ресурсах, делится между ними как 60/40.
  */
 const BUILDINGS = {
-  castle:    { weight: 2.40, costBase: 15000, res: ['stone', 'iron'], label: 'Замок' },
-  institute: { weight: 1.30, costBase: 8000, res: ['stone', 'wood'], label: 'Институт' },
-  arena:     { weight: 1.20, costBase: 7500, res: ['stone', 'iron'], label: 'Арена' },
-  market:    { weight: 1.10, costBase: 7000, res: ['wood', 'stone'], label: 'Рынок' },
-  forge:     { weight: 1.00, costBase: 6500, res: ['iron', 'wood'], label: 'Кузница' },
-  shop:      { weight: 0.90, costBase: 6000, res: ['wood', 'iron'], label: 'Магазин' },
-  gold_mine: { weight: 0.85, costBase: 5800, res: ['wood', 'stone'], label: 'Золотой прииск' },
-  sawmill:   { weight: 0.80, costBase: 5500, res: ['stone', 'iron'], label: 'Лесопилка' },
-  quarry:    { weight: 0.80, costBase: 5500, res: ['wood', 'iron'], label: 'Каменоломня' },
-  iron_mine: { weight: 0.65, costBase: 5000, res: ['wood', 'stone'], label: 'Железный рудник' },
+  // labelKey — ключ i18n (townBuilding.name.*); label — русский фолбэк.
+  castle:    { weight: 2.40, costBase: 15000, res: ['stone', 'iron'], label: 'Замок', labelKey: 'townBuilding.name.castle' },
+  institute: { weight: 1.30, costBase: 8000, res: ['stone', 'wood'], label: 'Институт', labelKey: 'townBuilding.name.institute' },
+  arena:     { weight: 1.20, costBase: 7500, res: ['stone', 'iron'], label: 'Арена', labelKey: 'townBuilding.name.arena' },
+  market:    { weight: 1.10, costBase: 7000, res: ['wood', 'stone'], label: 'Рынок', labelKey: 'townBuilding.name.market' },
+  forge:     { weight: 1.00, costBase: 6500, res: ['iron', 'wood'], label: 'Кузница', labelKey: 'townBuilding.name.forge' },
+  shop:      { weight: 0.90, costBase: 6000, res: ['wood', 'iron'], label: 'Магазин', labelKey: 'townBuilding.name.shop' },
+  gold_mine: { weight: 0.85, costBase: 5800, res: ['wood', 'stone'], label: 'Золотой прииск', labelKey: 'townBuilding.name.gold_mine' },
+  sawmill:   { weight: 0.80, costBase: 5500, res: ['stone', 'iron'], label: 'Лесопилка', labelKey: 'townBuilding.name.sawmill' },
+  quarry:    { weight: 0.80, costBase: 5500, res: ['wood', 'iron'], label: 'Каменоломня', labelKey: 'townBuilding.name.quarry' },
+  iron_mine: { weight: 0.65, costBase: 5000, res: ['wood', 'stone'], label: 'Железный рудник', labelKey: 'townBuilding.name.iron_mine' },
 };
 
 // Ключ в user.buildings. Часть зданий исторически называется иначе, а замок
@@ -159,6 +160,7 @@ function publicBuildingInfo(user, buildingId) {
   return {
     id: buildingId,
     label: def.label,
+    labelKey: def.labelKey || null,
     level,
     maxLevel: MAX_BUILDING_LEVEL,
     prosperity: prosperityOfBuilding(buildingId, level),

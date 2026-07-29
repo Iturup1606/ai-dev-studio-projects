@@ -152,11 +152,15 @@ export const SUMMON_COST = {
   single: { cards: 1, crystals: 100 },
   multi: { cards: 10, crystals: 900 },
 };
-export const GOLD_SUMMON_COST = { single: 50000, multi: 500000 };
+// 1.8.2: 200К🪙 за призыв, 2М🪙 за ×10 (было 50К/500К — «дешёвая» вкладка
+// убрана). Это ФОЛБЭК: актуальная цена приходит с сервера в user.goldSummonCost.
+export const GOLD_SUMMON_COST = { single: 200000, multi: 2000000 };
 // 1.4.8: золотое пити (гарант-эпик) и карта призыва за золото раз в 2 дня.
 // 1.5.8: пити 20→40. Это только ФОЛБЭК на случай старого backend — источник
 // истины backend/gold-altar.js, актуальный pityMax приходит в user.goldSummonPityMax.
 export const DEFAULT_GOLD_SUMMON_PITY_MAX = 40;
+// @deprecated 1.8.2: кнопка покупки карты скрыта (избыточна при цене призыва
+// 200К🪙); backend-роут /api/summon/buy-card-gold оставлен для совместимости.
 export const GOLD_CARD_COST = 200000;
 export const GOLD_CARD_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
 

@@ -21,7 +21,7 @@ const GOLD_SUMMON_DAILY_LIMIT = 30;
 
 // Пити золотого алтаря (1/40) — константа и ролл живут в gold-altar.js.
 const { cfg } = require('./remote-config');
-const { GOLD_SUMMON_PITY_MAX } = require('./gold-altar');
+const { GOLD_SUMMON_PITY_MAX, GOLD_SUMMON_COST } = require('./gold-altar');
 
 // Пассивный доход начисляется максимум за 12 часов оффлайна — сверх этого
 // хранилища не раздуваются, а вернувшийся игрок не получает недели дохода.
@@ -115,6 +115,8 @@ function publicGoldSummonStatus(user, now = Date.now()) {
     // Пити 1/40: фронт показывает прогресс до гарант-эпика.
     pity: user.goldSummonPity || 0,
     pityMax: GOLD_SUMMON_PITY_MAX,
+    // Цена призыва — с сервера, чтобы клиент не зеркалил константу (1.8.2).
+    cost: { single: GOLD_SUMMON_COST.single, multi: GOLD_SUMMON_COST.multi },
   };
 }
 

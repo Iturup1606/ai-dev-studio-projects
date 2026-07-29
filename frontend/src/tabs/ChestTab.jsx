@@ -35,7 +35,7 @@ function BossChestOpenModal({ result, onClose }) {
           <span className="boss-chest-burst__icon">🎁</span>
         </div>
         <h3 className="chest-reward-title">{t('chest.opened')}</h3>
-        <p className="boss-chest-subtitle">{result?.chestName}</p>
+        <p className="boss-chest-subtitle">{result?.chestNameKey ? t(result.chestNameKey) : result?.chestName}</p>
         <div className="boss-chest-drops">
           {drops.map((d, i) => {
             const meta = CRAFT_MATERIALS[d.materialId] || { name: d.materialId, icon: '🧪', rarity: 'common' };
@@ -88,7 +88,7 @@ function ChestRewardModal({ result, onClose, chestImg }) {
           )}
         </div>
         <h3 className="chest-reward-title">
-          {result.chestName}{result.opened > 1 ? ` ×${result.opened}` : ''}
+          {result.chestNameKey ? t(result.chestNameKey) : result.chestName}{result.opened > 1 ? ` ×${result.opened}` : ''}
         </h3>
         <div className="chest-reward-list">
           {rewards.map((m, i) => (

@@ -61,7 +61,8 @@ export function outcomeModeLabel(mode, floor, isBoss, extra, t) {
       ? t(`battleReport.res.${extra.resType}`)
       : t('battleReport.res.default');
     return extra?.guardName
-      ? t('battleReport.modeTerritoryGuard', { guard: extra.guardName })
+      // guardNameKey — ключ i18n имени стража (territory.guard.*, 1.8.2).
+      ? t('battleReport.modeTerritoryGuard', { guard: extra?.guardNameKey ? t(extra.guardNameKey) : extra.guardName })
       : t('battleReport.modeTerritoryRes', { res });
   }
   if (floor) return isBoss ? t('battleReport.modeBossFloor', { floor }) : t('battleReport.modeDungeonFloor', { floor });

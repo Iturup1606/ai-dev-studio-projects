@@ -209,18 +209,22 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
       </div>
 
       <div className="guild-boss-skills">
-        {boss.skills?.map((skill) => (
-          <div className="guild-boss-skill" key={skill.id} title={skill.desc}>
-            <img src={skill.icon} alt="" />
-            <div><b>{skill.nameKey ? t(skill.nameKey) : skill.name}</b><span>{skill.desc}</span></div>
-          </div>
-        ))}
+        {boss.skills?.map((skill) => {
+          // descKey приезжает с бэка (1.8.2) — локализуем, desc остаётся фолбэком.
+          const skillDesc = skill.descKey ? t(skill.descKey) : skill.desc;
+          return (
+            <div className="guild-boss-skill" key={skill.id} title={skillDesc}>
+              <img src={skill.icon} alt="" />
+              <div><b>{skill.nameKey ? t(skill.nameKey) : skill.name}</b><span>{skillDesc}</span></div>
+            </div>
+          );
+        })}
       </div>
 
       <div className="guild-boss-rewards">
         <b>{t('alliance.boss.killReward')}</b>
         <ResourceRewardLine reward={boss.rewards} fmt={fmt} iconSize="xs" />
-        <span>🎁 {boss.rewards?.chest}</span>
+        <span>🎁 {boss.rewards?.chestKey ? t(boss.rewards.chestKey) : boss.rewards?.chest}</span>
       </div>
 
       {boss.damageLog?.length > 0 && (
@@ -524,7 +528,7 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
             <div key={b.id} className="alliance-building-card">
               <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
               <p className="alliance-building-name">{b.nameKey ? t(b.nameKey) : b.name}</p>
-              {b.desc && <p className="alliance-building-desc">{b.desc}</p>}
+              {(b.descKey || b.desc) && <p className="alliance-building-desc">{b.descKey ? t(b.descKey) : b.desc}</p>}
               <p className="alliance-building-lvl">{t('alliance.hq.buildingLvl', { n: lvl, max: b.maxLevel })}</p>
               {cost && (
                 <p className="alliance-building-cost">
@@ -567,8 +571,8 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
             <div key={tech.id} className="alliance-tech-row">
               <AllianceIcon src={ALLIANCE_TECH_ICONS[tech.id] || tech.icon} className="alliance-tech-icon" />
               <div className="alliance-tech-body">
-                <p className="alliance-tech-name">{tech.name} <span className="alliance-tech-lvl">{lvl}/{tech.maxLevel}</span></p>
-                {tech.desc && <p className="alliance-tech-desc">{tech.desc}</p>}
+                <p className="alliance-tech-name">{tech.nameKey ? t(tech.nameKey) : tech.name} <span className="alliance-tech-lvl">{lvl}/{tech.maxLevel}</span></p>
+                {(tech.descKey || tech.desc) && <p className="alliance-tech-desc">{tech.descKey ? t(tech.descKey) : tech.desc}</p>}
                 <p className="alliance-tech-effect">
                   {t('alliance.hq.techEffect', { cur: `+${curBonus}${unit}` })}
                   {!maxed && <span className="alliance-tech-effect__next"> → +{nextBonus}{unit}</span>}
@@ -690,7 +694,7 @@ function SiegeBattleOverlay({ assault, onClose }) {
   if (!assault?.result) return null;
   const resultInfo = (
     <div className={`siege-battle-outcome ${assault.won ? 'is-win' : 'is-loss'}`}>
-      <span className="siege-battle-outcome__kicker">{assault.battleMeta?.territory}</span>
+      <span className="siege-battle-outcome__kicker">{assault.battleMeta?.territoryKey ? t(assault.battleMeta.territoryKey) : assault.battleMeta?.territory}</span>
       <strong>{assault.won ? t('alliance.warMap.wallLostHp', { dmg: fmt(assault.damage) }) : t('alliance.warMap.wallHeld')}</strong>
       <span>
         {assault.captured
@@ -899,8 +903,8 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
             <div className="war-fort-sheet__title">
               <span className="war-fort-sheet__crest">{openedFort.icon}</span>
               <div>
-                <p>{openedFort.territory} · {openedFort.biome}</p>
-                <h4>{openedFort.name}</h4>
+                <p>{openedFort.territoryKey ? t(openedFort.territoryKey) : openedFort.territory} · {openedFort.biomeKey ? t(openedFort.biomeKey) : openedFort.biome}</p>
+                <h4>{openedFort.nameKey ? t(openedFort.nameKey) : openedFort.name}</h4>
               </div>
               <span className={`war-state-badge state-${openedFort.state}`}>
                 {openedFort.state === 'shield' ? t('alliance.warMap.stateShield') : openedFort.state === 'siege' ? t('alliance.warMap.stateSiege') : t('alliance.warMap.stateOpen')}

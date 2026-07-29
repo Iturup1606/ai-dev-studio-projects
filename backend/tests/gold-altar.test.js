@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
+  GOLD_SUMMON_COST,
   GOLD_SUMMON_RATES,
   GOLD_SUMMON_PITY_MAX,
   GOLD_CARD_COST,
@@ -14,6 +15,7 @@ const {
   rollGoldHeroWithPity,
   goldCardStatus,
 } = require('../gold-altar');
+const { publicGoldSummonStatus } = require('../economy-limits');
 
 // Харнесс-пулы: имитируют pickFromRarityPool/pickFromTierPool из server.js.
 const TIER_RARITY = { 2: 'common', 3: 'uncommon', 4: 'rare' };
@@ -27,6 +29,20 @@ const rngTo = (v) => () => v;
 test('шансы золотого алтаря суммируются ровно в 100%', () => {
   const total = GOLD_SUMMON_RATES.reduce((s, r) => s + r.chance, 0);
   assert.equal(Math.round(total * 1e6) / 1e6, 100, `сумма шансов ${total}, должна быть 100`);
+});
+
+test('цена золотого призыва 1.8.2: 200К🪙 за 1, 2М🪙 за ×10; пити 1/40 сохранено', () => {
+  assert.equal(GOLD_SUMMON_COST.single, 200000, 'один призыв — 200К золота (вкладка за 50К убрана)');
+  assert.equal(GOLD_SUMMON_COST.multi, 2000000, '×10 — 2М золота');
+  assert.equal(GOLD_SUMMON_COST.multi, GOLD_SUMMON_COST.single * 10, '×10 — ровно десять одиночных');
+  assert.equal(GOLD_SUMMON_PITY_MAX, 40, 'пити-страховка 1/40 не тронута сменой цены');
+});
+
+test('publicGoldSummonStatus отдаёт цену с сервера (клиент не зеркалит константу)', () => {
+  const st = publicGoldSummonStatus({});
+  assert.deepEqual(st.cost, { single: 200000, multi: 2000000 });
+  assert.equal(st.pity, 0);
+  assert.equal(st.pityMax, 40);
 });
 
 test('таблица шансов соответствует решению владельца (легенда 0.3%, без мифика)', () => {
@@ -102,6 +118,22 @@ test('контракт server.js: золотой призыв идёт чере�
   const routeStart = src.indexOf("app.post('/api/summon/gold'");
   const route = src.slice(routeStart, routeStart + 3000);
   assert.match(route, /rollGoldHeroWithPity\(user, GOLD_ALTAR_PICKERS\)/, 'пити 1/40 применяется в роуте');
+});
+
+test('контракт server.js: списание — GOLD_SUMMON_COST.single/multi через chargeResources', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const routeStart = src.indexOf("app.post('/api/summon/gold'");
+  const route = src.slice(routeStart, routeStart + 3000);
+  assert.match(route, /n === 10 \? GOLD_SUMMON_COST\.multi : GOLD_SUMMON_COST\.single/,
+    'цена берётся из единого источника gold-altar.js, а не литералом');
+  assert.match(route, /chargeResources\(user, \{ gold: cost \}/,
+    'списание золота — через anti-cheat ledger с requestId-дедупом');
+});
+
+test('контракт server.js: publicState отдаёт клиенту goldSummonCost', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(src, /goldSummonCost:\s*\{\s*single: GOLD_SUMMON_COST\.single, multi: GOLD_SUMMON_COST\.multi \}/,
+    'фронт берёт цену призыва с сервера, ручное зеркало — только фолбэк');
 });
 
 test('контракт server.js: publicState отдаёт клиенту goldSummonPityMax', () => {

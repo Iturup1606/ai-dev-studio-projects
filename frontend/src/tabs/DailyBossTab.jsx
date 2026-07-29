@@ -18,13 +18,13 @@ const FALLBACK_BOSS_ART = '/images/monsters/battle-stance/boss_gravemaw_colossus
 
 // Ротация босса дня — зеркало backend/daily-boss.js (DAILY_BOSS_FLOORS):
 // день года UTC % 5. Нужна для строк «вчера/завтра», когда backend не прислал
-// yesterdayBoss/tomorrowBoss. Имена русские — как boss.name у бэкенда.
+// yesterdayBoss/tomorrowBoss. Имена русские — фолбэк, перевод по nameKey.
 export const DAILY_BOSS_ROTATION = [
-  { id: 'boss_gravemaw_colossus', name: 'Колосс Могильной Пасти' },
-  { id: 'boss_bloodroot_matriarch', name: 'Матриарх Кровавых Корней' },
-  { id: 'boss_abyssal_chain_tyrant', name: 'Тиран Бездонных Цепей' },
-  { id: 'boss_frosthorn_behemoth', name: 'Мразорогий Бегемот' },
-  { id: 'boss_stormscale_devourer', name: 'Грозошкурый Пожиратель' },
+  { id: 'boss_gravemaw_colossus', name: 'Колосс Могильной Пасти', nameKey: 'monster.name.boss_gravemaw_colossus' },
+  { id: 'boss_bloodroot_matriarch', name: 'Матриарх Кровавых Корней', nameKey: 'monster.name.boss_bloodroot_matriarch' },
+  { id: 'boss_abyssal_chain_tyrant', name: 'Тиран Бездонных Цепей', nameKey: 'monster.name.boss_abyssal_chain_tyrant' },
+  { id: 'boss_frosthorn_behemoth', name: 'Мразорогий Бегемот', nameKey: 'monster.name.boss_frosthorn_behemoth' },
+  { id: 'boss_stormscale_devourer', name: 'Грозошкурый Пожиратель', nameKey: 'monster.name.boss_stormscale_devourer' },
 ];
 
 // Индекс ротации по UTC-дате вида 'YYYY-MM-DD' (зеркало dayOfYear бэкенда).
@@ -249,12 +249,16 @@ export default function DailyBossTab({ userId, lordLevel = 1, onUserUpdate }) {
 
       {boss.skills?.length > 0 && (
         <div className="dboss-skills" data-testid="daily-boss-skills">
-          {boss.skills.map((skill) => (
-            <div className="dboss-skill" key={skill.id || skill.name} title={skill.desc}>
-              {skill.icon && <img src={skill.icon} alt="" />}
-              <div><b>{skill.nameKey ? t(skill.nameKey) : skill.name}</b>{skill.desc && <span>{skill.desc}</span>}</div>
-            </div>
-          ))}
+          {boss.skills.map((skill) => {
+            // descKey приезжает с бэка — локализуем, desc остаётся фолбэком.
+            const skillDesc = skill.descKey ? t(skill.descKey) : skill.desc;
+            return (
+              <div className="dboss-skill" key={skill.id || skill.name} title={skillDesc}>
+                {skill.icon && <img src={skill.icon} alt="" />}
+                <div><b>{skill.nameKey ? t(skill.nameKey) : skill.name}</b>{skillDesc && <span>{skillDesc}</span>}</div>
+              </div>
+            );
+          })}
         </div>
       )}
 

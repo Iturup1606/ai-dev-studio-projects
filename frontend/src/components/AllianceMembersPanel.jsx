@@ -185,7 +185,7 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
               {m.firstName?.[0] || '?'}
             </span>
             <div className="guild-member-info">
-              <span className="guild-member-name">{m.roleLabel || m.role} {m.firstName}</span>
+              <span className="guild-member-name">{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)} {m.firstName}</span>
               <span className="cds-hint">
                 {act && (
                   <em className="alliance-member-stars" title={t('alliance.members.starsToday', { n: starsToday })}>

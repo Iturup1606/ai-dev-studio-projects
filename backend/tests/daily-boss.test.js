@@ -325,7 +325,8 @@ describe('daily-boss — роут attack', () => {
     assert.equal(status, 200);
     assert.equal(body.summonCardDrop, true);
     assert.equal(user.resources.summonCards, 1, '+1 карта призыва');
-    assert.deepEqual(body.chestDrop, { id: 'iron', name: 'Железный сундук' });
+    // name/nameKey: русский фолбэк + ключ i18n (1.8.2).
+    assert.deepEqual(body.chestDrop, { id: 'iron', name: 'Железный сундук', nameKey: 'chest.name.iron' });
   });
 
   it('пустой пул → 429 DAILY_BOSS_EMPTY с msUntilNext, наград нет', async () => {

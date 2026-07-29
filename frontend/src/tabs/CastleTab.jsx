@@ -71,7 +71,6 @@ import {
   SUMMON_COST,
   GOLD_SUMMON_COST,
   DEFAULT_GOLD_SUMMON_PITY_MAX,
-  GOLD_CARD_COST,
   SUMMON_PITY_MAX,
   ALTAR_CRYSTAL_PORTRAIT, ALTAR_GOLD_PORTRAIT,
   STAT_MAX,
@@ -1187,9 +1186,13 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
   );
 }
 
-export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSummonLeft }) {
+export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSummonLeft, goldSummonCost }) {
   const { t } = useI18n();
-  const cost = count === 10 ? GOLD_SUMMON_COST.multi : GOLD_SUMMON_COST.single;
+  // Цена — с сервера (user.goldSummonCost из publicState, 1.8.2); фолбэк —
+  // локальная константа gameUiShared на случай старого backend.
+  const cost = count === 10
+    ? (goldSummonCost?.multi || GOLD_SUMMON_COST.multi)
+    : (goldSummonCost?.single || GOLD_SUMMON_COST.single);
   const gold = resources?.gold || 0;
   const canAfford = gold >= cost;
   // Дневной лимит золотого алтаря (backend GOLD_SUMMON_DAILY_LIMIT = 30):
@@ -1222,7 +1225,11 @@ export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSu
 
 const ALTAR_BANNERS = ['crystal', 'gold'];
 
-export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft, goldSummonPity = 0, goldSummonPityMax, goldCardNextAt = 0 }) {
+// 1.8.2: карта призыва за 200К🪙/48ч избыточна при цене призыва 200К🪙 — кнопка
+// покупки скрыта. Пропы onBuyGoldCard/goldCardNextAt оставлены в сигнатуре для
+// совместимости вызовов; backend-роут /api/summon/buy-card-gold продолжает
+// работать (deprecated) для старых клиентов.
+export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, lastPulls, onDismissPulls, resources, summonPity = 0, heroes = [], goldSummonLeft, goldSummonPity = 0, goldSummonPityMax, goldCardNextAt = 0, goldSummonCost }) {
   const { t } = useI18n();
   const [altarTab, setAltarTab] = useState('summon');
   const [summonBanner, setSummonBanner] = useState('crystal');
@@ -1271,26 +1278,9 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
     }
   }
 
-  // Покупка карты призыва за золото (200k🪙, раз в 2 дня — кулдаун на backend).
-  async function handleBuyGoldCard() {
-    setBusy(true);
-    setSummonError('');
-    try {
-      await onBuyGoldCard();
-    } catch (e) {
-      setSummonError(e?.message || t('castle.altar.summonErr'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   // pityMax приходит с backend (user.goldSummonPityMax); фолбэк — 40.
   const goldPityMax = goldSummonPityMax > 0 ? goldSummonPityMax : DEFAULT_GOLD_SUMMON_PITY_MAX;
   const goldPityPct = Math.min(100, Math.round((goldSummonPity / goldPityMax) * 100));
-  const goldCardCooldownLeft = Math.max(0, (goldCardNextAt || 0) - Date.now());
-  const goldCardTotalMin = Math.ceil(goldCardCooldownLeft / 60000);
-  const goldCardTimeLabel = `${Math.floor(goldCardTotalMin / 60)}:${String(goldCardTotalMin % 60).padStart(2, '0')}`;
-  const goldCardDisabled = busy || goldCardCooldownLeft > 0 || (resources?.gold || 0) < GOLD_CARD_COST;
 
   if (lastPulls && lastPulls.length > 0) {
     return (
@@ -1423,30 +1413,8 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
                 <SummonOddsTable variant="gold" />
 
                 <div className="altar-summon-row">
-                  <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} />
-                  <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} />
-                </div>
-
-                <div className="altar-summon-row altar-summon-row--card">
-                  <div className="altar-summon-btn-wrap">
-                    <GameButton
-                      type="button"
-                      className={`altar-summon-btn altar-summon-btn--gold ${goldCardDisabled ? 'altar-summon-btn--disabled' : ''}`}
-                      disabled={goldCardDisabled}
-                      loading={busy}
-                      debounceMs={600}
-                      onClick={handleBuyGoldCard}
-                    >
-                      <span className="altar-summon-btn__label">{t('castle.altar.goldCardBuy')}</span>
-                      <span className="altar-summon-btn__cost">
-                        <NavIcon src={RES_ICON_PATHS.gold} alt="" className="altar-summon-btn__icon" />
-                        <span>{fmt(resources?.gold || 0)}/{fmt(GOLD_CARD_COST)}</span>
-                      </span>
-                    </GameButton>
-                    {goldCardCooldownLeft > 0 && (
-                      <p className="altar-guarantee__sub">{t('castle.altar.goldCardCooldown', { time: goldCardTimeLabel })}</p>
-                    )}
-                  </div>
+                  <AltarGoldSummonButton count={1} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} goldSummonCost={goldSummonCost} />
+                  <AltarGoldSummonButton count={10} resources={resources} onSummon={handleGoldSummon} busy={busy} goldSummonLeft={goldSummonLeft} goldSummonCost={goldSummonCost} />
                 </div>
               </>
             )}

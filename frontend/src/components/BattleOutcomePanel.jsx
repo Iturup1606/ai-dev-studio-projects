@@ -15,6 +15,7 @@ import {
   formatBattleLogEntry,
   battleLogRowClass,
   battleLogDamageText,
+  buildBattleNameResolver,
 } from '../utils/battleLog';
 import { useI18n } from '../i18n';
 import './BattleOutcomePanel.css';
@@ -257,6 +258,8 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
 
   const fullLog = battleResult?.log || [];
   const modeLabel = outcomeModeLabel(ctx.mode, ctx.floor, ctx.isBoss, ctx, t);
+  // Имена юнитов в строках лога (монстры/боссы/стражи) — по nameKey с бэка.
+  const resolveBattleName = buildBattleNameResolver(battleResult, t);
 
   return (
     <>
@@ -362,7 +365,7 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
                       key={`${i}-${e.attacker}-${e.target}`}
                       className={`battle-log-row ${battleLogRowClass(e)}`}
                     >
-                      <span className="battle-log-row__text">{formatLineNoRound(e, t)}</span>
+                      <span className="battle-log-row__text">{formatLineNoRound(e, t, resolveBattleName)}</span>
                       <span className="battle-log-row__dmg" style={{ color: classifyHitColor(e) }}>
                         {battleLogDamageText(e, t)}
                       </span>
@@ -392,7 +395,7 @@ function groupLogByRound(log) {
 }
 
 /** Строка лога без префикса «[Раунд N]» — раунд показан заголовком группы. */
-function formatLineNoRound(entry, t) {
+function formatLineNoRound(entry, t, resolveName) {
   const tNoRound = (key, opts) => (key === 'battleLog.round' ? '' : t(key, opts));
-  return formatBattleLogEntry(entry, tNoRound).trim();
+  return formatBattleLogEntry(entry, tNoRound, resolveName).trim();
 }

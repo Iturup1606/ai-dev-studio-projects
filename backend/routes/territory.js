@@ -205,6 +205,8 @@ function registerTerritoryRoutes(app, deps) {
       const sm = tier.statMult * (i === 0 ? 1 : 0.85);
       return {
         name: i === 0 ? guardName : TERRITORY_GUARD_NAMES[nameIdx],
+        // nameKey — ключ i18n (territory.guard.<idx>); name — русский фолбэк.
+        nameKey: `territory.guard.${nameIdx}`,
         role: i === 0 ? 'tank' : 'dps',
         // Боевой спрайт из имеющихся монстров — без него страж был чёрным квадратом.
         monsterId: TERRITORY_GUARD_MONSTERS[nameIdx % TERRITORY_GUARD_MONSTERS.length],
@@ -248,7 +250,7 @@ function registerTerritoryRoutes(app, deps) {
       result,
       captured,
       captureReward: captured ? { resource: resType, amount: captureReward } : null,
-      battleMeta: { mode: 'territory', resType, slotIndex, guardName, captured, battleId },
+      battleMeta: { mode: 'territory', resType, slotIndex, guardName, guardNameKey: `territory.guard.${slotIndex % TERRITORY_GUARD_NAMES.length}`, captured, battleId },
       user: publicState(user),
     });
   });

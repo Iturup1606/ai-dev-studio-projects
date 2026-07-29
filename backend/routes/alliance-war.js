@@ -46,6 +46,13 @@ function registerAllianceWarRoutes(app, deps) {
     return users[userId] || (findUser ? await findUser(userId) : null);
   }
 
+  // publicAlliance с гарантированно полным составом (serverless): догружаем
+  // профили членов из KV до рендера — см. alliance.ensureGuildMembersLoaded.
+  async function publicAllianceFull(guild, forUserId) {
+    await alliance.ensureGuildMembersLoaded(guild, users, findUser);
+    return alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId });
+  }
+
   // Может ли клан игрока объявить войну прямо сейчас (для кнопки на фронте).
   function canDeclareNow(guild, userId) {
     if (!guild) return false;
@@ -203,7 +210,7 @@ function registerAllianceWarRoutes(app, deps) {
           if (war) {
             const response = {
               status: 200,
-              body: { war, replayed: true, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) },
+              body: { war, replayed: true, alliance: await publicAllianceFull(guild, userId) },
             };
             markResult(response);
             return response;
@@ -214,7 +221,7 @@ function registerAllianceWarRoutes(app, deps) {
         alliance.markGuildProcessed(guild, requestId, { warId: result.war.id });
         const response = {
           status: 200,
-          body: { war: result.war, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) },
+          body: { war: result.war, alliance: await publicAllianceFull(guild, userId) },
         };
         markResult(response);
         await saveDataToDisk();
@@ -355,7 +362,7 @@ function registerAllianceWarRoutes(app, deps) {
           hourResetsAt: budget.resetsAt,
         },
         user: publicState(user),
-        alliance: guild ? alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) : null,
+        alliance: guild ? await publicAllianceFull(guild, userId) : null,
       },
     };
     markResult(response);

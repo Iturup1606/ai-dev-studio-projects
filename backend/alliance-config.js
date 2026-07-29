@@ -41,6 +41,7 @@ const BUILDINGS = {
     nameKey: 'alliance.buildings.councilHall',
     icon: '/images/alliance/ui/building-council.webp',
     desc: 'Лимит участников и скорость Очков Славы',
+    descKey: 'alliance.buildingDesc.councilHall',
     maxLevel: 10,
     baseCost: { glory: 800, gold: 5000, wood: 2500, stone: 2000, iron: 800 },
     costScale: 1.45,
@@ -51,6 +52,7 @@ const BUILDINGS = {
     nameKey: 'alliance.buildings.barracks',
     icon: '/images/alliance/ui/building-barracks.webp',
     desc: 'Бонус к силе всех членов в боях',
+    descKey: 'alliance.buildingDesc.barracks',
     maxLevel: 10,
     baseCost: { glory: 600, gold: 4000, wood: 2000, stone: 1500, iron: 1200 },
     costScale: 1.4,
@@ -61,6 +63,7 @@ const BUILDINGS = {
     nameKey: 'alliance.buildings.treasury',
     icon: '/images/alliance/ui/building-treasury.webp',
     desc: 'Вместимость общего склада ресурсов',
+    descKey: 'alliance.buildingDesc.treasury',
     maxLevel: 10,
     baseCost: { glory: 500, gold: 6000, wood: 1800, stone: 2200, iron: 600 },
     costScale: 1.38,
@@ -71,6 +74,7 @@ const BUILDINGS = {
     nameKey: 'alliance.buildings.academy',
     icon: '/images/alliance/ui/building-academy.webp',
     desc: 'Открывает технологии альянса',
+    descKey: 'alliance.buildingDesc.academy',
     maxLevel: 10,
     baseCost: { glory: 700, gold: 4500, wood: 2200, stone: 1800, iron: 900 },
     costScale: 1.42,
@@ -79,41 +83,44 @@ const BUILDINGS = {
 
 const TECH_TREE = [
   // resCost — стоимость в ресурсах казны (масштабируется costScale, как glory baseCost).
-  { id: 'war_drill', name: 'Боевой Устав', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', unit: '%', resCost: { wood: 300, iron: 200 } },
-  { id: 'harvest_rite', name: 'Ритуал Урожая', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', unit: '%', resCost: { wood: 250, stone: 150 } },
-  { id: 'forge_pact', name: 'Клятва Кузни', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', unit: '%', resCost: { stone: 200, iron: 250 } },
-  { id: 'glory_banner', name: 'Знамя Славы', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4, desc: 'Прирост Очков Славы альянса', unit: '%', resCost: { wood: 200, stone: 200, iron: 100 } },
-  { id: 'war_horn', name: 'Рог Войны', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', unit: '%', resCost: { wood: 400, stone: 300, iron: 300 } },
+  // nameKey/descKey — ключи i18n (alliance.techNames.*/alliance.techDesc.*); name/desc — русский фолбэк.
+  { id: 'war_drill', name: 'Боевой Устав', nameKey: 'alliance.techNames.war_drill', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', descKey: 'alliance.techDesc.war_drill', unit: '%', resCost: { wood: 300, iron: 200 } },
+  { id: 'harvest_rite', name: 'Ритуал Урожая', nameKey: 'alliance.techNames.harvest_rite', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', descKey: 'alliance.techDesc.harvest_rite', unit: '%', resCost: { wood: 250, stone: 150 } },
+  { id: 'forge_pact', name: 'Клятва Кузни', nameKey: 'alliance.techNames.forge_pact', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', descKey: 'alliance.techDesc.forge_pact', unit: '%', resCost: { stone: 200, iron: 250 } },
+  { id: 'glory_banner', name: 'Знамя Славы', nameKey: 'alliance.techNames.glory_banner', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4, desc: 'Прирост Очков Славы альянса', descKey: 'alliance.techDesc.glory_banner', unit: '%', resCost: { wood: 200, stone: 200, iron: 100 } },
+  { id: 'war_horn', name: 'Рог Войны', nameKey: 'alliance.techNames.war_horn', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', descKey: 'alliance.techDesc.war_horn', unit: '%', resCost: { wood: 400, stone: 300, iron: 300 } },
 ];
 
 const FORTRESS_TEMPLATES = [
+  // nameKey/territoryKey/biomeKey — ключи i18n (alliance.fortNames/fortTerritory/fortBiome);
+  // name/territory/biome — русский фолбэк.
   {
-    id: 'frost_spire', name: 'Ледяной Шпиль', territory: 'Морозный Хребет', biome: 'Лёд и горы',
+    id: 'frost_spire', name: 'Ледяной Шпиль', nameKey: 'alliance.fortNames.frost_spire', territory: 'Морозный Хребет', territoryKey: 'alliance.fortTerritory.frost_spire', biome: 'Лёд и горы', biomeKey: 'alliance.fortBiome.frost_spire',
     icon: '❄️', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
     capital: true, battleTheme: 'siege-frost', position: { x: 31, y: 24 }, bonus: { iron: 70, combatPct: 1 },
   },
   {
-    id: 'ash_bastion', name: 'Пепельный Оплот', territory: 'Пепельные Пустоши', biome: 'Лава и пепел',
+    id: 'ash_bastion', name: 'Пепельный Оплот', nameKey: 'alliance.fortNames.ash_bastion', territory: 'Пепельные Пустоши', territoryKey: 'alliance.fortTerritory.ash_bastion', biome: 'Лава и пепел', biomeKey: 'alliance.fortBiome.ash_bastion',
     icon: '🔥', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
     capital: true, battleTheme: 'siege-ash', position: { x: 72, y: 24 }, bonus: { stone: 90, combatPct: 1 },
   },
   {
-    id: 'violet_pagoda', name: 'Фиолетовая Пагода', territory: 'Сумрачная Роща', biome: 'Тёмный лес',
+    id: 'violet_pagoda', name: 'Фиолетовая Пагода', nameKey: 'alliance.fortNames.violet_pagoda', territory: 'Сумрачная Роща', territoryKey: 'alliance.fortTerritory.violet_pagoda', biome: 'Тёмный лес', biomeKey: 'alliance.fortBiome.violet_pagoda',
     icon: '🌙', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
     capital: true, battleTheme: 'siege-grove', position: { x: 25, y: 66 }, bonus: { wood: 110, combatPct: 1 },
   },
   {
-    id: 'harbor_citadel', name: 'Гаванная Цитадель', territory: 'Корона Прилива', biome: 'Порт и каменный город',
+    id: 'harbor_citadel', name: 'Гаванная Цитадель', nameKey: 'alliance.fortNames.harbor_citadel', territory: 'Корона Прилива', territoryKey: 'alliance.fortTerritory.harbor_citadel', biome: 'Порт и каменный город', biomeKey: 'alliance.fortBiome.harbor_citadel',
     icon: '⚓', tier: 'fortified', baseHp: 90000, defenseSlots: 4, damageCapPct: 0.07,
     capital: true, battleTheme: 'siege-harbor', position: { x: 73, y: 66 }, bonus: { gold: 120, combatPct: 1 },
   },
   {
-    id: 'blood_crossroads', name: 'Кровавый Перекрёсток', territory: 'Золотой Тракт', biome: 'Укреплённый перекрёсток',
+    id: 'blood_crossroads', name: 'Кровавый Перекрёсток', nameKey: 'alliance.fortNames.blood_crossroads', territory: 'Золотой Тракт', territoryKey: 'alliance.fortTerritory.blood_crossroads', biome: 'Укреплённый перекрёсток', biomeKey: 'alliance.fortBiome.blood_crossroads',
     icon: '⚔️', tier: 'outpost', baseHp: 55000, defenseSlots: 3, damageCapPct: 0.09,
     capital: false, battleTheme: 'siege-crossroads', position: { x: 49, y: 73 }, bonus: { gold: 70, wood: 45 },
   },
   {
-    id: 'crimson_throne', name: 'Багровый Трон', territory: 'Сердце Континента', biome: 'Готическая цитадель',
+    id: 'crimson_throne', name: 'Багровый Трон', nameKey: 'alliance.fortNames.crimson_throne', territory: 'Сердце Континента', territoryKey: 'alliance.fortTerritory.crimson_throne', biome: 'Готическая цитадель', biomeKey: 'alliance.fortBiome.crimson_throne',
     icon: '👑', tier: 'citadel', baseHp: 160000, defenseSlots: 5, damageCapPct: 0.05,
     capital: false, throne: true, battleTheme: 'siege-throne', position: { x: 50, y: 44 }, bonus: { gold: 180, combatPct: 3 },
   },

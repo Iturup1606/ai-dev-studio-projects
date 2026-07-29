@@ -926,6 +926,8 @@ function publicAllianceMember(u, guild, heroPowerFn) {
     power: heroPowerFn(u),
     role,
     roleLabel: ROLE_LABELS[role] || role,
+    // roleKey — ключ i18n (alliance.roles.*); roleLabel — русский фолбэк с эмодзи.
+    roleKey: `alliance.roles.${role}`,
     isOwner: u.id === guild.ownerId,
     gloryDonated: stats.gloryDonated || 0,
     gloryEarned: stats.gloryEarned || 0,
@@ -1035,18 +1037,45 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
       // 1.8.0: описания приведены к реальным эффектам боевых скилов
       // (damagePct/healPct/cooldown из boss/attack в routes/guild.js).
       skills: [
-        { id: 'cleave', name: 'Кровокованный раскол', nameKey: 'alliance.bossSkills.cleave', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар: 175% урона. Перезарядка 2 хода.' },
-        { id: 'chains', name: 'Цепи погибели', nameKey: 'alliance.bossSkills.chains', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Удар цепями: 120% урона. Перезарядка 3 хода.' },
-        { id: 'rage', name: 'Багровая ярость', nameKey: 'alliance.bossSkills.rage', icon: '/images/alliance/boss/skill-rage.webp', desc: 'Яростный удар: 150% урона. Перезарядка 4 хода.' },
-        { id: 'heart', name: 'Сердце колосса', nameKey: 'alliance.bossSkills.heart', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждые 5 ходов восстанавливает себе 12% здоровья.' },
+        { id: 'cleave', name: 'Кровокованный раскол', nameKey: 'alliance.bossSkills.cleave', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар: 175% урона. Перезарядка 2 хода.', descKey: 'alliance.bossSkillDesc.cleave' },
+        { id: 'chains', name: 'Цепи погибели', nameKey: 'alliance.bossSkills.chains', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Удар цепями: 120% урона. Перезарядка 3 хода.', descKey: 'alliance.bossSkillDesc.chains' },
+        { id: 'rage', name: 'Багровая ярость', nameKey: 'alliance.bossSkills.rage', icon: '/images/alliance/boss/skill-rage.webp', desc: 'Яростный удар: 150% урона. Перезарядка 4 хода.', descKey: 'alliance.bossSkillDesc.rage' },
+        { id: 'heart', name: 'Сердце колосса', nameKey: 'alliance.bossSkills.heart', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждые 5 ходов восстанавливает себе 12% здоровья.', descKey: 'alliance.bossSkillDesc.heart' },
       ],
       // Награда за убийство (1.8.0): формула совпадает с routes/guild.js —
       // топ-1 по урону получает +50%, топ-2-3 — +25%, сундук — топ-3.
-      rewards: { gold: (2000 + guild.boss.level * 800) * ECON_SCALE, crystals: 15 + guild.boss.level * 3, bloodRubies: 20 + guild.boss.level * 5, chest: 'Усиленный сундук босса' },
+      // chestKey — ключ i18n названия сундука; chest — русский фолбэк.
+      rewards: { gold: (2000 + guild.boss.level * 800) * ECON_SCALE, crystals: 15 + guild.boss.level * 3, bloodRubies: 20 + guild.boss.level * 5, chest: 'Усиленный сундук босса', chestKey: 'alliance.bossRewardChest' },
       damageLog: Object.entries(guild.boss.damageLog || {}).map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage: Math.max(0, Number(damage) || 0) })).sort((a, b) => b.damage - a.damage).slice(0, 10),
     } : null,
     ownedForts: allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id).map((f) => f.id),
   };
+}
+
+// Троттлинг догрузки состава из KV на одну гильдию: догруженные профили
+// кэшируются в in-memory users инстанса, поэтому повторные запросы KV не жгут;
+// окно — на случай новых участников между запросами.
+const GUILD_MEMBERS_LOAD_THROTTLE_MS = 45 * 1000;
+
+// Догрузка профилей членов альянса в in-memory users ДО publicAlliance.
+// Serverless-инстанс видит в памяти только профили, проходившие через него,
+// поэтому без догрузки publicAlliance «терял» часть состава через
+// .filter(Boolean) — «должно быть 4, показывает 3». Вызывать из async-роутов,
+// отдающих состав (mine, alliance/*, war/*). Недоступный профиль (ошибка KV)
+// пропускаем — показываем состав без него, запрос не роняем.
+async function ensureGuildMembersLoaded(guild, users, findUser, { throttleMs = GUILD_MEMBERS_LOAD_THROTTLE_MS, extraIds = [] } = {}) {
+  if (!guild || !findUser) return;
+  const missing = [...new Set([...(guild.members || []), ...extraIds])].filter((uid) => !users[uid]);
+  if (!missing.length) return;
+  const nowTs = Date.now();
+  if (nowTs - (guild._membersLoadedAt || 0) < throttleMs) return;
+  guild._membersLoadedAt = nowTs;
+  await Promise.all(missing.map(async (uid) => {
+    try {
+      const m = await findUser(uid);
+      if (m) users[uid] = m;
+    } catch { /* недоступный профиль — пропускаем */ }
+  }));
 }
 
 function publicFortMap(forUserGuildId, userId = null) {
@@ -1143,6 +1172,8 @@ module.exports = {
   declareWar,
   resolveWarIfEnded,
   publicAlliance,
+  ensureGuildMembersLoaded,
+  GUILD_MEMBERS_LOAD_THROTTLE_MS,
   publicFortMap,
   validateTag,
   defaultEmblem,

@@ -108,6 +108,14 @@ const MATERIAL_KEYS = [
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
 ];
 
+// i18n (1.8.2): каждая контентная запись отдаёт ключ перевода — фронт рендерит
+// t(nameKey) с русским name/description как фолбэком. Ключи уже заведены в
+// frontend/src/i18n/locales (material.*, recipe.*, crafted.*, chest.name.*).
+for (const [id, m] of Object.entries(MATERIALS)) {
+  m.nameKey = `material.name.${id}`;
+  m.descriptionKey = `material.desc.${id}`;
+}
+
 const MATERIALS_BY_RARITY = {
   common: ['iron_ore', 'wood_mat', 'stone_dust', 'beast_leather'],
   rare: ['silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence'],
@@ -143,6 +151,10 @@ const BOSS_DROP_RATES = {
   enhanced: { boss_common_chest: 0.40, boss_rare_chest: 0.45, boss_epic_chest: 0.15 },
   world: { boss_common_chest: 0.20, boss_rare_chest: 0.50, boss_epic_chest: 0.30 },
 };
+
+for (const [id, chest] of Object.entries(BOSS_CHEST_TYPES)) {
+  chest.nameKey = `chest.name.${id}`;
+}
 
 const MATERIAL_CRAFT_RECIPES = [
   {
@@ -267,6 +279,15 @@ const RARITY_COLORS = {
   rare: '#5aa7e0',
   epic: '#f6cd5f',
 };
+
+for (const recipe of MATERIAL_CRAFT_RECIPES) {
+  recipe.nameKey = `recipe.name.${recipe.id}`;
+  recipe.descriptionKey = `recipe.desc.${recipe.id}`;
+}
+for (const [id, item] of Object.entries(CRAFTED_ITEMS)) {
+  item.nameKey = `crafted.name.${id}`;
+  item.descriptionKey = `crafted.desc.${id}`;
+}
 
 function defaultMaterialsMap() {
   const out = {};

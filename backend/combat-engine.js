@@ -635,6 +635,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         attackerId: attacker.combatantId, targetId: target.combatantId,
         attackerSide: attacker.side, targetSide: target.side,
         kind: 'dodge', skillName: skillName || null, actionType: actionType || kind,
+        // Ключ i18n скилла (монстры/боссы); фронт: t(skillNameKey) || skillName.
+        skillNameKey: skill?.nameKey || null,
         attackerRage: attacker.rage, targetRage: target.rage,
         fxType: fx.groundFx,
         statusApply: dodgeStatus,
@@ -902,6 +904,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       attackerSide: attacker.side, targetSide: target.side,
       damage: dmg, targetHpLeft: target.curHp,
       kind: isCrit ? 'crit' : kind, skillName: skillName || null,
+      skillNameKey: skill?.nameKey || null,
       actionType: actionType || kind,
       isUltimate: kind === 'ultimate' || undefined, // крит ульты не должен терять кинематику
       isCounter: counterMult > 1,
@@ -928,6 +931,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         targetHpLeft: attacker.curHp,
         kind: 'heal',
         skillName: skillName || null,
+        skillNameKey: skill?.nameKey || null,
         actionType: 'lifesteal',
         attackerRage: attacker.rage,
         targetRage: attacker.rage,
@@ -1164,6 +1168,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         attackerId: fighter.combatantId, targetId: target.combatantId,
         attackerSide: fighter.side, targetSide: target.side,
         damage: -effectiveHeal, targetHpLeft: target.curHp, kind: 'heal', skillName: skill.name,
+        skillNameKey: skill.nameKey || null,
         actionType: 'support',
         attackerRage: fighter.rage, targetRage: target.rage,
         fxType: fx.groundFx, statusApply: fx.statusApply, statusDuration: fx.statusDuration,
@@ -1201,6 +1206,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         targetHpLeft: fighter.curHp,
         kind: 'buff',
         skillName: skill.name,
+        skillNameKey: skill.nameKey || null,
         actionType: 'buff',
         attackerRage: fighter.rage,
         targetRage: fighter.rage,
@@ -1529,6 +1535,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const serializeSide = (side) => side.map((h) => ({
     combatantId: h.combatantId,
     name: h.name,
+    // Ключ i18n имени юнита (монстры/боссы/стражи); фронт: t(nameKey) || name.
+    nameKey: h.nameKey || null,
     templateId: h.templateId,
     monsterId: h.monsterId || null,
     unitType: h.unitType || (h.monsterId ? 'monster' : null),

@@ -129,7 +129,7 @@ function registerDailyBossRoutes(app, deps) {
       if (rolls.chest) {
         const add = backpackAddItem(user, 'chest', dailyBoss.DAILY_BOSS_CHEST_ID, 1);
         if (add.ok) {
-          chestDrop = { id: dailyBoss.DAILY_BOSS_CHEST_ID, name: CHEST_TYPES[dailyBoss.DAILY_BOSS_CHEST_ID]?.name || dailyBoss.DAILY_BOSS_CHEST_ID };
+          chestDrop = { id: dailyBoss.DAILY_BOSS_CHEST_ID, name: CHEST_TYPES[dailyBoss.DAILY_BOSS_CHEST_ID]?.name || dailyBoss.DAILY_BOSS_CHEST_ID, nameKey: `chest.name.${dailyBoss.DAILY_BOSS_CHEST_ID}` };
         }
       }
     } else {
@@ -148,6 +148,7 @@ function registerDailyBossRoutes(app, deps) {
           backgroundTheme: 'siege-throne',
           enemies: [{
             name: bossUnit.name,
+            nameKey: bossUnit.nameKey || null,
             image: bossUnit.image,
             templateId: bossUnit.templateId,
             monsterId: bossUnit.monsterId,

@@ -12,6 +12,14 @@ const WEEKLY_BOSS_MODIFIERS = [
   { id: 'regen_shell', name: 'Регенеративная чешуя', icon: '💚', bossHpMult: 1.12 },
 ];
 
+// i18n (1.8.2): имена/скилы — русский фолбэк, перевод по ключу
+// (frontend: t(nameKey) || name). Ключи monster.name.*/monster.skill.*/monster.modifier.*
+// лежат в frontend/src/i18n/locales. Поле name НЕ переименовывать: на нём
+// завязаны battle-effects (SKILL_OVERRIDES) и тесты.
+for (const mod of WEEKLY_BOSS_MODIFIERS) {
+  mod.nameKey = `monster.modifier.${mod.id}`;
+}
+
 const SUPER_MONSTER_TEMPLATES = {
   10: {
     templateId: 'boss_gravemaw_colossus',
@@ -79,6 +87,16 @@ const SUPER_MONSTER_TEMPLATES = {
     ],
   },
 };
+
+// Ключи i18n для имён боссов и их скилов (monster.name.<templateId>,
+// monster.skill.<templateId>.<slot>) — проставляются программно, чтобы не
+// расписывать 25 полей вручную; русские name остаются фолбэком.
+for (const def of Object.values(SUPER_MONSTER_TEMPLATES)) {
+  def.nameKey = `monster.name.${def.templateId}`;
+  for (const skill of def.skills || []) {
+    skill.nameKey = `monster.skill.${def.templateId}.${skill.slot}`;
+  }
+}
 
 function weeklyBossModifier(now = Date.now()) {
   const week = Math.floor(now / (7 * 24 * 60 * 60 * 1000));
@@ -166,6 +184,7 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     monsterId: def.templateId,
     unitType: 'monster',
     name: def.name,
+    nameKey: def.nameKey || null,
     element: def.element,
     level: lvl,
     stats,

@@ -370,6 +370,26 @@ const MONSTER_DEFS = {
   },
 };
 
+// i18n (1.8.2): ключи переводов проставляются программно — monster.name.<id> и
+// monster.skill.<id>.<slot> (default-скилы — monster.skill.default.<slot>).
+// Русские/английские name остаются фолбэком; фронт рендерит t(nameKey) || name.
+// Поле name НЕ переименовывать: на точных строках завязаны battle-effects
+// (SKILL_OVERRIDES/inferFromName) и backend-тесты.
+for (const [id, def] of Object.entries(MONSTER_DEFS)) {
+  def.nameKey = `monster.name.${id}`;
+  for (const skill of def.skills || []) {
+    skill.nameKey = `monster.skill.${id}.${skill.slot}`;
+  }
+}
+for (const skill of DEFAULT_MONSTER_SKILLS) {
+  skill.nameKey = `monster.skill.default.${skill.slot}`;
+}
+
+/** Ключ i18n имени монстра (null, если монстр неизвестен). */
+function pveMonsterNameKey(id) {
+  return MONSTER_DEFS[id]?.nameKey || null;
+}
+
 // Only monsters with complete combat stats may enter the server-authoritative PvE pool.
 const PVE_MONSTER_STANCES = [
   'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
@@ -693,6 +713,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       monsterId,
       unitType: 'monster',
       name: pveMonsterDisplayName(monsterId),
+      nameKey: pveMonsterNameKey(monsterId),
       element: base.element,
       rarity: base.rarity,
       level: lvl,
@@ -720,6 +741,8 @@ module.exports = {
   MAP_UNDEAD_STANCES,
   MAP_UNDEAD_BOSS,
   UNDEAD_MONSTER_IDS,
+  MONSTER_DEFS,
+  DEFAULT_MONSTER_SKILLS,
   MONSTER_TYPE_MODS,
   MONSTER_BASE_STATS,
   getMonsterTypeMods,
@@ -730,6 +753,7 @@ module.exports = {
   pveMonsterId,
   pveUndeadMonsterId,
   pveMonsterDisplayName,
+  pveMonsterNameKey,
   pveMonsterSkills,
   pveMonsterBattleImage,
   pveMonsterBattleImageById,

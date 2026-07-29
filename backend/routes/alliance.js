@@ -43,6 +43,15 @@ function registerAllianceRoutes(app, deps) {
     return (g.members || []).reduce((s, mid) => s + (users[mid] ? heroPower(users[mid]) : 0), 0);
   }
 
+  // publicAlliance с гарантированно полным составом (serverless): догружаем
+  // профили членов из KV до рендера, иначе ответ «терял» часть участников
+  // и перезаписывал полный ростер на фронте неполным. Вызывать только из
+  // async-контекста — см. alliance.ensureGuildMembersLoaded.
+  async function publicAllianceFull(guild, forUserId) {
+    await alliance.ensureGuildMembersLoaded(guild, users, findUser);
+    return alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId });
+  }
+
   // ── Glory & donate ──
   app.post('/api/alliance/donate-glory', async (req, res) => {
     try {
@@ -58,7 +67,7 @@ function registerAllianceRoutes(app, deps) {
         const result = alliance.donateGlory(user, guild, amount, { sharedApplied });
         if (!result.ok) return { status: 400, body: { error: result.error } };
         alliance.markGuildProcessed(guild, requestId);
-        const response = { status: 200, body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }), user: publicState(user) } };
+        const response = { status: 200, body: { ...result, alliance: await publicAllianceFull(guild, userId), user: publicState(user) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -93,7 +102,7 @@ function registerAllianceRoutes(app, deps) {
           };
         }
         alliance.markGuildProcessed(guild, requestId, { donated: applied });
-        const response = { status: 200, body: { treasury: guild.treasury, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }), user: publicState(user) } };
+        const response = { status: 200, body: { treasury: guild.treasury, alliance: await publicAllianceFull(guild, userId), user: publicState(user) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -138,7 +147,7 @@ function registerAllianceRoutes(app, deps) {
           guild.buildings[buildingId] = cur + 1;
           alliance.markGuildProcessed(guild, requestId);
         }
-        const response = { status: 200, body: { alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) } };
+        const response = { status: 200, body: { alliance: await publicAllianceFull(guild, userId) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -185,7 +194,7 @@ function registerAllianceRoutes(app, deps) {
           guild.tech[techId] = cur + 1;
           alliance.markGuildProcessed(guild, requestId);
         }
-        const response = { status: 200, body: { alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) } };
+        const response = { status: 200, body: { alliance: await publicAllianceFull(guild, userId) } };
         markResult(response);
         await saveDataToDisk();
         return response;
@@ -197,7 +206,7 @@ function registerAllianceRoutes(app, deps) {
   });
 
   // ── Settings & roles ──
-  app.post('/api/alliance/settings', (req, res) => {
+  app.post('/api/alliance/settings', async (req, res) => {
     const { userId, joinMode, minLordLevel, tag, emblem, language } = req.body;
     const user = users[userId];
     const guild = guildOf(user);
@@ -234,10 +243,10 @@ function registerAllianceRoutes(app, deps) {
       guild.emblem = next;
     }
     saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+    res.json({ alliance: await publicAllianceFull(guild, userId) });
   });
 
-  app.post('/api/alliance/role/set', (req, res) => {
+  app.post('/api/alliance/role/set', async (req, res) => {
     const { userId, targetUserId, role } = req.body;
     const user = users[userId];
     const guild = guildOf(user);
@@ -253,7 +262,7 @@ function registerAllianceRoutes(app, deps) {
     }
     guild.memberRoles[targetUserId] = role;
     saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+    res.json({ alliance: await publicAllianceFull(guild, userId) });
   });
 
   app.post('/api/alliance/application/resolve', async (req, res) => {
@@ -281,14 +290,14 @@ function registerAllianceRoutes(app, deps) {
       // 1.6.0: accept мутирует ДВА профиля (офицер + заявитель) — сохраняем оба
       // с await, иначе guildId заявителя терялся после cold start.
       await saveDataToDisk(userId, ...(accept ? [applicantId] : []));
-      res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+      res.json({ alliance: await publicAllianceFull(guild, userId) });
     } catch (e) {
       respondPersistError(res, e);
     }
   });
 
   // ── Help & chests ──
-  app.post('/api/alliance/help/click', (req, res) => {
+  app.post('/api/alliance/help/click', async (req, res) => {
     const { userId } = req.body;
     const user = users[userId];
     const guild = guildOf(user);
@@ -296,10 +305,10 @@ function registerAllianceRoutes(app, deps) {
     const result = alliance.clickHelp(user, guild, users);
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
-    res.json({ ...result, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+    res.json({ ...result, user: publicState(user), alliance: await publicAllianceFull(guild, userId) });
   });
 
-  app.post('/api/alliance/chest/claim', (req, res) => {
+  app.post('/api/alliance/chest/claim', async (req, res) => {
     const { userId, chestId } = req.body;
     const user = users[userId];
     const guild = guildOf(user);
@@ -334,7 +343,7 @@ function registerAllianceRoutes(app, deps) {
     recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
 
     saveDataToDisk();
-    res.json({ rewards, user: publicState(user), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+    res.json({ rewards, user: publicState(user), alliance: await publicAllianceFull(guild, userId) });
   });
 
   // ── Звёзды активности: клейм недельного сундука (1.6.0) ──
@@ -356,7 +365,7 @@ function registerAllianceRoutes(app, deps) {
         alliance.markGuildProcessed(guild, requestId);
         const response = {
           status: 200,
-          body: { ...result, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: user.id }) },
+          body: { ...result, alliance: await publicAllianceFull(guild, user.id) },
         };
         markResult(response);
         await saveDataToDisk();
@@ -488,7 +497,10 @@ function registerAllianceRoutes(app, deps) {
           mode: 'siege',
           fortId: start.fort.id,
           fortName: start.fort.name,
+          // Ключи i18n (alliance.fortNames.*/alliance.fortTerritory.*); name/territory — русский фолбэк.
+          fortNameKey: start.fort.nameKey || null,
           territory: start.fort.territory,
+          territoryKey: start.fort.territoryKey || null,
           backgroundTheme: start.fort.battleTheme || 'siege-crossroads',
           enemies: garrison.map((fighter) => ({
             name: fighter.name,
@@ -509,7 +521,7 @@ function registerAllianceRoutes(app, deps) {
         winnerAllianceId: fortResult.winnerAllianceId,
         hpLeft: fortResult.hpLeft,
         forts: alliance.publicFortMap(guild.id, userId),
-        alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }),
+        alliance: await publicAllianceFull(guild, userId),
         user: publicState(user),
       },
     };
@@ -531,7 +543,7 @@ function registerAllianceRoutes(app, deps) {
     }
   });
 
-  app.post('/api/alliance/forts/defense', (req, res) => {
+  app.post('/api/alliance/forts/defense', async (req, res) => {
     const { userId, fortId, defenderUserIds } = req.body;
     const user = users[userId];
     const guild = guildOf(user);
@@ -541,7 +553,7 @@ function registerAllianceRoutes(app, deps) {
     const result = alliance.setFortDefense(guild, fortId, entries);
     if (!result.ok) return res.status(400).json({ error: result.error, retryAt: result.retryAt });
     saveDataToDisk();
-    res.json({ forts: alliance.publicFortMap(guild.id, userId), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
+    res.json({ forts: alliance.publicFortMap(guild.id, userId), alliance: await publicAllianceFull(guild, userId) });
   });
 
   // ── Wars ──

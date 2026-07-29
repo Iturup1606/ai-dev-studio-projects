@@ -73,6 +73,7 @@ export default function GameTabContent(props) {
           goldSummonLeft={user.goldSummonLeft}
           goldSummonPity={user.goldSummonPity || 0}
           goldSummonPityMax={user.goldSummonPityMax || 0}
+          goldSummonCost={user.goldSummonCost}
           goldCardNextAt={user.goldCardNextAt || 0}
           onBuyGoldCard={handleBuyGoldCard}
         />
@@ -423,6 +424,7 @@ export default function GameTabContent(props) {
             mode: 'territory',
             resType: territoryBattleMeta?.resType,
             guardName: territoryBattleMeta?.guardName,
+            guardNameKey: territoryBattleMeta?.guardNameKey,
             captured: territoryBattleMeta?.captured,
             lordXp: territoryBattleResult?.winner === 'A' ? 20 : 0,
             heroDust: territoryBattleResult?.winner === 'A' ? 2 : 0,
