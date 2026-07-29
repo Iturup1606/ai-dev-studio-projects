@@ -114,12 +114,22 @@ export default function HeroDetailPage({
   const gearBusySlot = gearBusy || null;
   const combatRole = hero.combatRole || catalogEntry?.combatRole || null;
   const roleLabel = combatRole ? t(`synergy.class.${combatRole}`) : (hero.role || local.role || '');
-  // Боевые статы как в кодексе: тот же resolveCombatProfile, что CodexDetail
-  // (серверный combatProfile + каталог), плюс добавка экипировки gearStats
-  // теми же формулами, что mapHeroForPublic на бэке.
+  // Ключ стихии для иконки-бейджа (fire/ice/lightning/neutral).
+  const rawElementKey = local.elementKey || catalogEntry?.elementKey || null;
+  const elementKey = ['fire', 'ice', 'lightning', 'neutral'].includes(rawElementKey) ? rawElementKey : null;
+  // Отображаемые боевые статы — как в кодексе (CodexDetail): приоритет у
+  // каталожного combatProfile (дизайн-статы героя), серверный per-level —
+  // фолбэк, если у шаблона нет профиля. Экипировка докидывается дельтой
+  // боевых формул mapHeroForPublic.
   const stats = hero.stats || hero.base || {};
   const gearAdd = gearStats || { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
-  const combat = resolveCombatProfile({ ...hero, combatProfile: { ...catalogEntry?.combatProfile, ...hero.combatProfile } });
+  const mergedCp = { ...hero.combatProfile, ...catalogEntry?.combatProfile };
+  const combat = resolveCombatProfile({
+    ...hero,
+    // resolveCombatProfile берёт hero.maxHp раньше cp.hp — отдаём ему HP каталога.
+    maxHp: mergedCp.hp ?? hero.maxHp,
+    combatProfile: mergedCp,
+  });
   const heroRole = String(hero.role || '').toLowerCase();
   const magePrimary = heroRole === 'mage' || heroRole === 'support'
     || ((Number(stats.int) || 0) + gearAdd.int) > ((Number(stats.str) || 0) + gearAdd.str) * 1.05;
@@ -157,9 +167,11 @@ export default function HeroDetailPage({
           <header className="hdp-top">
             <div className="hdp-top-side">
               {/* Избранного пока нет — декоративная недоступная кнопка */}
-              <button type="button" className="hdp-round" disabled title={t('heroDetail.favoriteSoon')} data-testid="hero-lock">🔒</button>
+              <button type="button" className="hdp-round" disabled title={t('heroDetail.favoriteSoon')} data-testid="hero-lock">
+                <img src={uiAsset('/images/ui/hero-lock.webp')} alt="" aria-hidden className="hdp-round__img" />
+              </button>
             </div>
-            <h2 className="hdp-name"><span className="hdp-name__emblem" aria-hidden>🛡</span> {hero.name}</h2>
+            <h2 className="hdp-name">{hero.name}</h2>
             <div className="hdp-top-side hdp-top-side--right">
               <button
                 type="button"
@@ -168,7 +180,9 @@ export default function HeroDetailPage({
                 aria-label={t('heroDetail.codex')}
                 data-testid="hero-codex-open"
                 onClick={onCodex}
-              >📖</button>
+              >
+                <img src={uiAsset('/images/ui/hero-codex.webp')} alt="" aria-hidden className="hdp-round__img" />
+              </button>
             </div>
           </header>
 
@@ -176,9 +190,13 @@ export default function HeroDetailPage({
             <div className="hdp-stars-lg">
               <StarRow stars={hero.stars} maxStars={hero.maxStars} />
             </div>
-            {local.element && (
+            {elementKey && (
               <span className="hdp-elem-badge" title={local.elementLabel}>
-                <span className="hdp-elem-badge__icon" aria-hidden>{local.element}</span>
+                <img
+                  src={uiAsset(`/images/ui/element-${elementKey}.webp`)}
+                  alt={local.elementLabel || elementKey}
+                  className="hdp-elem-badge__img"
+                />
               </span>
             )}
           </div>
@@ -236,7 +254,12 @@ export default function HeroDetailPage({
               >‹</button>
             ) : <span className="hdp-arrow hdp-arrow--ghost" aria-hidden />}
             <p className="hdp-power" data-testid="hero-power-banner">
-              <span aria-hidden>⚡</span> <b>{fmt(power)}</b>
+              <i className="hdp-power__corner hdp-power__corner--tl" aria-hidden />
+              <i className="hdp-power__corner hdp-power__corner--tr" aria-hidden />
+              <i className="hdp-power__corner hdp-power__corner--bl" aria-hidden />
+              <i className="hdp-power__corner hdp-power__corner--br" aria-hidden />
+              <span className="hdp-power__medal" aria-hidden>⚡</span>
+              <b>{fmt(power)}</b>
             </p>
             {onNext ? (
               <button

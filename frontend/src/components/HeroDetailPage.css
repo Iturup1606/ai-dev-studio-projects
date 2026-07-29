@@ -72,8 +72,8 @@
 .hdp-name {
   flex: 1;
   margin: 0;
-  font-size: 24px;
-  line-height: 1.15;
+  font-size: 17px;
+  line-height: 1.2;
   text-align: center;
   color: #f2e7c8;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
@@ -118,24 +118,26 @@
   text-shadow: 0 0 10px rgba(111, 196, 255, 0.5);
 }
 
-/* Ромб-бейдж стихии справа от звёзд */
+/* Ромб-бейдж стихии справа от звёзд — сгенерированная иконка со своей рамкой */
 .hdp-elem-badge {
-  width: 26px;
-  height: 26px;
-  transform: rotate(45deg);
-  border-radius: 6px;
-  border: 2px solid var(--hdp-rarity, rgba(200, 212, 232, 0.4));
-  background: radial-gradient(circle at 35% 30%, rgba(60, 70, 92, 0.95), rgba(14, 17, 26, 0.95));
-  box-shadow: 0 0 10px var(--hdp-glow, transparent);
+  width: 30px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
+  filter: drop-shadow(0 0 6px var(--hdp-glow, rgba(0, 0, 0, 0.6)));
 }
 
-.hdp-elem-badge__icon {
-  transform: rotate(-45deg);
-  font-size: 14px;
-  line-height: 1;
+.hdp-elem-badge__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.hdp-round__img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
 
 .hdp-circle {
@@ -310,12 +312,12 @@
     drop-shadow(0 0 9px var(--hdp-glow, rgba(138, 147, 156, 0.24)));
 }
 
-/* Стрелки prev/next: круглые, золотые — по бокам бейджа мощи, в одну линию. */
+/* Стрелки prev/next: круглые, золотые — по бокам бейджа мощи, подальше от него. */
 .hdp-power-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 30px;
   margin: 4px 0 8px;
 }
 
@@ -347,26 +349,64 @@
   box-shadow: none;
 }
 
-/* ── Мощь — бейдж с золотой окантовкой и табличными цифрами ── */
+/* ── Мощь — орнаментный золотой бейдж с угловыми ромбами ── */
 .hdp-power {
+  position: relative;
   margin: 0;
   min-width: 148px;
-  padding: 3px 18px 5px;
-  text-align: center;
+  padding: 4px 20px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   font-size: 18px;
   color: #ffe9a8;
-  border: 1px solid rgba(255, 215, 106, 0.45);
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(52, 40, 14, 0.6), rgba(22, 17, 8, 0.7));
-  box-shadow: 0 0 14px rgba(255, 215, 106, 0.12), inset 0 1px 0 rgba(255, 233, 168, 0.18);
+  border: 1px solid rgba(255, 215, 106, 0.6);
+  outline: 1px solid rgba(255, 215, 106, 0.2);
+  outline-offset: 3px;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 90% 130% at 50% 0%, rgba(120, 88, 24, 0.5), transparent 70%),
+    linear-gradient(180deg, rgba(52, 40, 14, 0.72), rgba(20, 15, 7, 0.85));
+  box-shadow:
+    0 0 18px rgba(255, 215, 106, 0.16),
+    inset 0 1px 0 rgba(255, 233, 168, 0.22),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.45);
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+}
+
+.hdp-power__corner {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #1c1408;
+  border: 1px solid rgba(255, 215, 106, 0.85);
+  box-shadow: 0 0 6px rgba(255, 215, 106, 0.45);
+}
+
+.hdp-power__corner--tl { top: -5px; left: -5px; }
+.hdp-power__corner--tr { top: -5px; right: -5px; }
+.hdp-power__corner--bl { bottom: -5px; left: -5px; }
+.hdp-power__corner--br { bottom: -5px; right: -5px; }
+
+.hdp-power__medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 215, 106, 0.7);
+  background: radial-gradient(circle at 35% 30%, rgba(120, 88, 24, 0.9), rgba(24, 18, 8, 0.95));
+  box-shadow: 0 0 8px rgba(255, 215, 106, 0.35), inset 0 1px 2px rgba(255, 233, 168, 0.3);
+  font-size: 14px;
 }
 
 .hdp-power b {
   font-size: 30px;
   color: #ffd76a;
-  margin-left: 6px;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 14px rgba(255, 215, 106, 0.35), 0 2px 6px rgba(0, 0, 0, 0.8);
 }
@@ -592,9 +632,11 @@
   .hdp { padding: 2px 4px 0; }
   .hdp-top { min-height: 36px; }
   .hdp-round { width: 32px; height: 32px; font-size: 14px; }
-  .hdp-name { font-size: 19px; }
+  .hdp-round__img { width: 19px; height: 19px; }
+  .hdp-name { font-size: 16px; }
   .hdp-subrow { font-size: 13px; margin: 0 0 2px; }
-  .hdp-circle--sm { width: 24px; height: 24px; font-size: 12px; }
+  .hdp-stars-lg .star { font-size: 21px; }
+  .hdp-elem-badge { width: 26px; height: 26px; }
   .hdp-stage { height: 218px; }
   .hdp-slots { gap: 6px; }
   .hdp-slots--left { left: 6px; }
@@ -606,7 +648,7 @@
   .hdp-slot__img, .hdp-slot__emoji { width: 32px; height: 32px; font-size: 22px; }
   .hdp-slot__plus { font-size: 22px; }
   .hdp-slot__caption { font-size: 8px; }
-  .hdp-power-row { gap: 10px; margin: 2px 0 6px; }
+  .hdp-power-row { gap: 18px; margin: 2px 0 6px; }
   .hdp-arrow { width: 34px; height: 34px; font-size: 21px; }
   .hdp-power { min-width: 132px; font-size: 15px; }
   .hdp-power b { font-size: 25px; }

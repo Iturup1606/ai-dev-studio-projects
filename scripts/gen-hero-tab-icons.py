@@ -48,6 +48,31 @@ JOBS = {
         'a swirling arcane spell orb of violet and crimson energy with '
         'crackling lightning arcs, dark sorcery power icon'
     ),
+    # Стихии (бейдж возле звёзд) и кнопки возле имени (1.7.0).
+    'element-fire': (
+        'a fire sigil: ornate dark metal diamond-shaped frame with a roaring '
+        'crimson-orange flame crystal burning in the center, ember sparks'
+    ),
+    'element-ice': (
+        'an ice sigil: ornate dark metal diamond-shaped frame with a glowing '
+        'pale-blue frozen snowflake crystal in the center, sharp frost shards'
+    ),
+    'element-lightning': (
+        'a storm sigil: ornate dark metal diamond-shaped frame with a '
+        'crackling golden-violet lightning bolt crystal in the center, electric arcs'
+    ),
+    'element-neutral': (
+        'an earth sigil: ornate dark metal diamond-shaped frame with a rugged '
+        'grey rune-carved stone crystal in the center, dust and moss'
+    ),
+    'hero-lock': (
+        'an ornate dark iron padlock with a brass keyhole and gothic filigree, '
+        'aged medieval lock, slightly rusted metal'
+    ),
+    'hero-codex': (
+        'an open ancient codex book with glowing golden pages, dark leather '
+        'cover with metal corners, gothic bookmark ribbon'
+    ),
 }
 
 

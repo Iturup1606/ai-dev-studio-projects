@@ -9,6 +9,7 @@ import { api } from '../utils/api.js';
 import HeroDetailPage from './HeroDetailPage';
 import HeroesTab from '../tabs/HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
+import { formatHeroHp, resolveCombatProfile } from '../utils/heroDisplay';
 import { I18nProvider } from '../i18n';
 import { InfoProvider } from '../components/InfoTooltip';
 
@@ -89,14 +90,24 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(screen.getByTestId('gear-slot-boots').querySelector('.hdp-slot__dot')).toBeTruthy();
   });
 
-  it('верх: имя с эмблемой, Lock недоступен, Reborn зовёт onCodex', () => {
+  it('верх: имя по центру, Lock недоступен, Reborn зовёт onCodex', () => {
     const onCodex = vi.fn();
     wrap(<HeroDetailPage hero={makeOwnedHero()} onCodex={onCodex} />);
     expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
-    expect(document.querySelector('.hdp-name__emblem')).toBeTruthy();
-    expect(screen.getByTestId('hero-lock').disabled).toBe(true);
-    fireEvent.click(screen.getByTestId('hero-codex-open'));
+    const lock = screen.getByTestId('hero-lock');
+    expect(lock.disabled).toBe(true);
+    expect(lock.querySelector('img').getAttribute('src')).toContain('hero-lock.webp');
+    const codexBtn = screen.getByTestId('hero-codex-open');
+    expect(codexBtn.querySelector('img').getAttribute('src')).toContain('hero-codex.webp');
+    fireEvent.click(codexBtn);
     expect(onCodex).toHaveBeenCalledTimes(1);
+  });
+
+  it('бейдж стихии — сгенерированная иконка по elementKey', () => {
+    wrap(<HeroDetailPage hero={makeOwnedHero()} />);
+    const badge = document.querySelector('.hdp-elem-badge img');
+    expect(badge).toBeTruthy();
+    expect(badge.getAttribute('src')).toMatch(/\/images\/ui\/element-(fire|ice|lightning|neutral)\.webp/);
   });
 
   it('порядок блоков панели: шапка → статы → навыки → цена → кнопки', () => {
@@ -128,38 +139,57 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     ['Атака', 'Интеллект', 'Здоровье', 'Скорость', 'Крит', 'HP'].forEach((label) => {
       expect(stats.textContent).toContain(label);
     });
-    // maxHp с сервера — k-формат.
-    expect(stats.querySelector('.hdp-stat--hp').textContent).toContain('5.2K');
+    // HP — каталожный combatProfile (как в кодексе), k-формат.
+    const catalogCp = HEROES_CATALOG.find((c) => c.templateId === catalogHero.templateId)?.combatProfile;
+    expect(stats.querySelector('.hdp-stat--hp').textContent).toContain(formatHeroHp(catalogCp.hp));
     const banner = screen.getByTestId('hero-power-banner');
     expect(banner.textContent).toContain('777');
     const skillsRow = screen.getByTestId('hero-skills');
     expect(skillsRow.querySelector('.hdp-skill__ult')).toBeTruthy();
   });
 
-  it('статы страницы совпадают с кодексом (тот же combatProfile)', () => {
+  it('статы страницы == resolveCombatProfile с мерджем каталога (как в кодексе)', () => {
+    // maxHp/combatProfile сервера (per-level) не должны перекрывать каталог.
     const hero = makeOwnedHero({
-      combatProfile: { hp: 8100, atk: 115, def: 95, spd: 65, crit: 6, int: 46 },
+      maxHp: 1600,
+      combatProfile: { hp: 1600, atk: 43, def: 18, spd: 10, crit: 6, int: 10 },
     });
     wrap(<HeroDetailPage hero={hero} />);
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
-    // Как в кодексе: ATK 115, INT 46, DEF 95, SPD 65, CRIT 6%, HP 8.1K
-    expect(values).toEqual(['115', '46', '95', '65', '6%', '8.1K']);
+    // Эталон — тот же мердж, что показывает кодекс (каталожный combatProfile
+    // приоритетнее серверного per-level, включая HP).
+    const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
+    expect(values).toEqual([
+      String(catalogCp.atk),
+      String(catalogCp.int),
+      String(catalogCp.def),
+      String(catalogCp.spd),
+      `${catalogCp.crit}%`,
+      formatHeroHp(catalogCp.hp),
+    ]);
   });
 
   it('статы включают бонус экипировки (gearStats) боевыми формулами бэка', () => {
+    const hero = makeOwnedHero();
+    const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
     wrap(
       <HeroDetailPage
-        hero={makeOwnedHero({
-          combatProfile: { hp: 1000, atk: 47, def: 11, spd: 12, crit: 3, int: 10 },
-        })}
+        hero={hero}
         gearStats={{ str: 5, int: 2, sta: 1, agi: 3, acc: 4, hp: 350 }}
       />,
     );
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
     // Δatk=5*1.8+2*1.1→11, Δint=2, Δdef=4*0.6+1*0.4→3, Δspd=3, Δcrit=4*0.4→2, Δhp=350
-    expect(values).toEqual(['58', '12', '14', '15', '5%', '1.4K']);
+    expect(values).toEqual([
+      String(catalogCp.atk + 11),
+      String(catalogCp.int + 2),
+      String(catalogCp.def + 3),
+      String(catalogCp.spd + 3),
+      `${Math.min(50, catalogCp.crit + 2)}%`,
+      formatHeroHp(catalogCp.hp + 350),
+    ]);
   });
 
   it('цена апгрейда: текущее/нужно, нехватка подсвечена', () => {

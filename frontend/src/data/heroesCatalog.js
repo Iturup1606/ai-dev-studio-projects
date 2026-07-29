@@ -23,6 +23,8 @@ export const HEROES_CATALOG = heroesConfig.heroes.map((h) => ({
   class: h.class,
   element: h.element,
   elementLabel: h.elementLabel,
+  // Ключ стихии для иконок (fire/ice/lightning/neutral) — как в combat-engine.
+  elementKey: h.backendElement || null,
   role: h.role,
   // Явная боевая роль из конфига (может отличаться от flavor-поля role)
   combatRole: h.combatRole || null,
@@ -40,6 +42,8 @@ export const HERO_LOCAL = Object.fromEntries(
       battleStance: assetUrl(h.battleSide),
       element: h.element,
       elementLabel: h.elementLabel,
+      // Ключ стихии для иконок (fire/ice/lightning/neutral).
+      elementKey: h.backendElement || null,
       role: h.role,
       class: h.class,
       rarity: h.rarity,
