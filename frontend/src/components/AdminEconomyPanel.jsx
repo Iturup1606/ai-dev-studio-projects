@@ -56,6 +56,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [nav, setNav] = useState('dashboard');
   const [role, setRole] = useState(null);
   const [audit, setAudit] = useState(null);
+  const [liveops, setLiveops] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
@@ -109,7 +110,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
-  useEffect(() => { loadMaintenance(); loadStats(); loadRole(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { loadMaintenance(); loadStats(); loadRole(); loadLiveops(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function loadStats() {
     try {
@@ -177,6 +178,12 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Кто сколько вложил реальных денег (сводка по никам).
   async function loadRole() {
     try { const d = await adminGet('/api/admin/session'); setRole(d?.role || null); } catch { /* не критично */ }
+  }
+
+  async function loadLiveops() {
+    setBusy(true); setError('');
+    try { setLiveops(await adminGet('/api/admin/liveops')); } catch (e) { fail(e); }
+    setBusy(false);
   }
 
   async function loadAudit() {
@@ -377,6 +384,55 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         <button type="button" className="admin-economy__logout" onClick={onLogout}>Выйти из админки</button>
       </section>
       {error && <p className="admin-economy__error">{error}</p>}
+
+      <section className="admin-economy__panel admin-liveops" data-group="dashboard">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Что происходит сейчас</h2>
+            <p>Онлайн и алерты — по всей базе. Запросы и ошибки — по текущему инстансу (на serverless их несколько).</p>
+          </div>
+          <button type="button" disabled={busy} onClick={loadLiveops}>Обновить</button>
+        </div>
+        {liveops ? (
+          <>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>Онлайн (5 мин)</span><strong>{fmt(liveops.online5m)}</strong></article>
+              <article><span>Онлайн (30 мин)</span><strong>{fmt(liveops.online30m)}</strong></article>
+              <article><span>Активны за сутки</span><strong>{fmt(liveops.activeDay)}</strong></article>
+              <article><span>Всего игроков</span><strong>{fmt(liveops.totalPlayers)}</strong></article>
+            </div>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>Запросов / мин</span><strong>{fmt(liveops.instance?.requests1m || 0)}</strong></article>
+              <article><span>Ошибок за 5 мин</span><strong className={liveops.instance?.errors5m ? 'is-negative' : ''}>{fmt(liveops.instance?.errors5m || 0)}</strong></article>
+              <article><span>KV</span><strong className={liveops.kv?.ok ? 'is-positive' : 'is-negative'}>{liveops.kv?.ok ? `${liveops.kv.latencyMs} мс` : 'сбой'}</strong></article>
+              <article><span>Аптайм инстанса</span><strong>{Math.round((liveops.instance?.uptimeSec || 0) / 60)} мин</strong></article>
+            </div>
+            <div className="admin-liveops__alerts">
+              {(liveops.alerts || []).length === 0 && <p className="admin-mod__empty">Проблем не обнаружено.</p>}
+              {(liveops.alerts || []).map((a) => (
+                <div key={a.code} className={`admin-liveops__alert is-${a.level}`}>
+                  <div className="admin-liveops__alert-head">
+                    <b>{a.title}</b><span>{fmt(a.count)}</span>
+                  </div>
+                  <p>{a.hint}</p>
+                  {!!(a.items || []).length && (
+                    <ul>
+                      {a.items.slice(0, 5).map((it, i) => (
+                        <li key={i}>
+                          <code>{it.userId}</code>
+                          {it.orderId ? ` · заказ ${it.orderId}` : ''}
+                          {it.usd ? ` · $${it.usd}` : ''}
+                          {it.reason ? ` · ${it.reason}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        ) : <p className="admin-mod__empty">Нажми «Обновить», чтобы увидеть текущее состояние.</p>}
+      </section>
 
       <section className="admin-economy__panel admin-audit" data-group="system">
         <div className="admin-mail__heading">

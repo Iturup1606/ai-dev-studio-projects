@@ -200,3 +200,20 @@
   .admin-shell__navbtn { flex: 1 1 45%; }
   .admin-shell__navbtn small { display: none; }
 }
+
+/* ── Live-ops: алерты ────────────────────────────────────────────────────── */
+.admin-liveops__alerts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.admin-liveops__alert {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+.admin-liveops__alert.is-danger { border-color: rgba(226, 75, 74, 0.55); background: rgba(226, 75, 74, 0.10); }
+.admin-liveops__alert.is-info   { border-color: rgba(127, 200, 255, 0.4); }
+.admin-liveops__alert-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.admin-liveops__alert-head b { font-size: 14px; }
+.admin-liveops__alert-head span { font-size: 15px; font-weight: 700; }
+.admin-liveops__alert p { margin: 4px 0 0; font-size: 12px; opacity: 0.75; }
+.admin-liveops__alert ul { margin: 6px 0 0; padding-left: 16px; font-size: 12px; opacity: 0.85; }
+.admin-liveops__alert li { margin: 2px 0; }

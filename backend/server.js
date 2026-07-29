@@ -189,6 +189,7 @@ const {
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
 const { createAdminAudit } = require('./admin-audit');
+const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
@@ -317,6 +318,8 @@ if (corsOrigins) {
 }
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '256kb' }));
+// Счётчики запросов/ошибок для раздела Live-ops (в памяти инстанса).
+app.use(liveopsMiddleware());
 app.use(persistMiddleware);
 
 // Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
@@ -1849,6 +1852,11 @@ app.get('/api/admin/audit', adminAuth, guardAsync(async (req, res) => {
     target: req.query.target,
   });
   res.json({ ...data, role: req.adminRole || null });
+}));
+// Live-ops: онлайн сейчас, здоровье инстанса, задержка KV и алерты.
+app.get('/api/admin/liveops', adminAuth, guardAsync(async (req, res) => {
+  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  res.json(await buildLiveops(allUsers, { storage }));
 }));
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
