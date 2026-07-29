@@ -55,6 +55,18 @@ export function heroPortraitUrl(templateId) {
   return PLACEHOLDER;
 }
 
+/** Полнофигурная вырезка для страницы героя — без рамки и фона. */
+export function heroCardInsertSrc(templateIdOrHero) {
+  const templateId = typeof templateIdOrHero === 'string'
+    ? templateIdOrHero
+    : templateIdOrHero?.templateId;
+  if (!templateId || !HERO_LOCAL[templateId]) {
+    warnMissingAsset(templateId, 'card-insert');
+    return PLACEHOLDER;
+  }
+  return assetUrl(`/images/heroes/card-inserts/${templateId}_v1.webp`);
+}
+
 /** Lightweight card thumbnail — same portrait webp as codex (single source in /images/heroes/). */
 export function heroCardThumbSrc(templateIdOrHero) {
   return heroCodexPortraitSrc(templateIdOrHero);

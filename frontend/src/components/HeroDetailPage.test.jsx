@@ -43,6 +43,17 @@ beforeEach(() => {
 });
 
 describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', () => {
+  it('показывает полнофигурную вырезку героя поверх фоновой сцены', () => {
+    wrap(<HeroDetailPage hero={makeOwnedHero()} rarity="rare" />);
+    const image = screen.getByTestId('hero-card-insert');
+    expect(image.getAttribute('src')).toContain(
+      `/images/heroes/card-inserts/${catalogHero.templateId}_v1.webp`,
+    );
+    expect(image.getAttribute('src')).not.toContain('/battle-stance/');
+    expect(document.querySelector('.hdp').style.getPropertyValue('--hdp-stage-bg'))
+      .toContain('/images/backgrounds/hero-detail-chamber-bg-v1.webp');
+  });
+
   it('6 ячеек 3+3: слева weapon/helm/ring, справа armor/boots + закрытая', () => {
     wrap(<HeroDetailPage hero={makeOwnedHero()} rarity="rare" />);
     const left = document.querySelector('.hdp-slots--left');

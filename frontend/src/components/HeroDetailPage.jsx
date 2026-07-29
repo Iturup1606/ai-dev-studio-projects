@@ -3,12 +3,20 @@ import { useI18n } from '../i18n';
 import StarRow from './StarRow';
 import EquipSprite from './EquipSprite';
 import SkillIcon from './SkillIcon';
-import { HEROES_CATALOG, heroBattleSpriteUrl, heroPortraitUrl } from '../data/heroesCatalog';
+import {
+  HEROES_CATALOG,
+  heroBattleSpriteUrl,
+  heroCardInsertSrc,
+  heroPortraitUrl,
+} from '../data/heroesCatalog';
 import { resolveCombatProfile } from '../utils/heroDisplay';
 import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfig';
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
+import { assetUrl } from '../utils/imageAssets';
 import './HeroDetailPage.css';
+
+const HERO_DETAIL_BACKGROUND = assetUrl('/images/backgrounds/hero-detail-chamber-bg-v1.webp');
 
 // 6 ячеек экипировки 3+3 как в референсе: слева weapon/helm/ring,
 // справа armor/boots + закрытая заглушка под будущий 6-й тип предмета.
@@ -120,7 +128,11 @@ export default function HeroDetailPage({
     <div
       className={`hdp hdp--${rarity}`}
       id="hero-section-hero"
-      style={{ '--hdp-rarity': rarityStyle.color, '--hdp-glow': rarityStyle.glow }}
+      style={{
+        '--hdp-rarity': rarityStyle.color,
+        '--hdp-glow': rarityStyle.glow,
+        '--hdp-stage-bg': `url("${HERO_DETAIL_BACKGROUND}")`,
+      }}
     >
       {activeSection === 'hero' ? (
         <>
@@ -171,14 +183,23 @@ export default function HeroDetailPage({
               <div className="hdp-figure__glow" aria-hidden />
               <img
                 className="hdp-figure__img"
-                src={heroBattleSpriteUrl(hero.templateId)}
+                src={heroCardInsertSrc(hero)}
                 alt={hero.name}
                 draggable={false}
+                data-testid="hero-card-insert"
                 onError={(e) => {
                   const img = e.target;
-                  if (img.dataset.fallback === '1') { img.src = '/images/heroes/placeholder.png'; return; }
-                  img.dataset.fallback = '1';
-                  img.src = portrait || heroPortraitUrl(hero.templateId);
+                  if (!img.dataset.fallback) {
+                    img.dataset.fallback = 'battle';
+                    img.src = heroBattleSpriteUrl(hero.templateId);
+                    return;
+                  }
+                  if (img.dataset.fallback === 'battle') {
+                    img.dataset.fallback = 'portrait';
+                    img.src = portrait || heroPortraitUrl(hero.templateId);
+                    return;
+                  }
+                  img.src = '/images/heroes/placeholder.png';
                 }}
               />
             </div>

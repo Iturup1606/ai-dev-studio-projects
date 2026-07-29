@@ -25,6 +25,9 @@ frontend/public/images/heroes/*
 !frontend/public/images/heroes/battle-stance/
 frontend/public/images/heroes/battle-stance/*
 !frontend/public/images/heroes/battle-stance/*.webp
+!frontend/public/images/heroes/card-inserts/
+frontend/public/images/heroes/card-inserts/*
+!frontend/public/images/heroes/card-inserts/*.webp
 
 # Legacy 3D reference copies (optional, large)
 frontend/references/heroes-3d/
