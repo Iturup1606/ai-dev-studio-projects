@@ -171,6 +171,10 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
       <h4 className="section-title">{t('alliance.members.title')}</h4>
       {(guild.members || []).map((m, i) => {
         const act = activityByUser[m.id];
+        // 1.8.0: activity.members несут starsToday (0..3 за день) и weekStars
+        // (сумма за неделю). Фолбэк на act.stars — старый контракт (недельные).
+        const starsToday = act?.starsToday ?? act?.stars ?? 0;
+        const weekStars = act?.weekStars ?? act?.stars ?? 0;
         const seen = act?.lastSeenAt ? lastSeenLabel(act.lastSeenAt, now, t) : '';
         const manageable = isMagister && m.id !== guild.ownerId;
         return (
@@ -183,7 +187,12 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
             <div className="guild-member-info">
               <span className="guild-member-name">{m.roleLabel || m.role} {m.firstName}</span>
               <span className="cds-hint">
-                {act && <em className="alliance-member-stars" title={t('alliance.members.starsToday', { n: act.stars || 0 })}>{starsLabel(act.stars)}</em>}
+                {act && (
+                  <em className="alliance-member-stars" title={t('alliance.members.starsToday', { n: starsToday })}>
+                    {starsLabel(starsToday)}
+                  </em>
+                )}
+                {act && <em className="alliance-member-week"> · {t('alliance.members.weekStars', { n: weekStars })}</em>}
                 {seen && <em className="alliance-member-seen"> · {seen}</em>}
                 {!act && t('alliance.members.glory', { n: fmt(m.gloryDonated) })}
               </span>

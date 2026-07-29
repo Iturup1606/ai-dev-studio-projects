@@ -1,7 +1,6 @@
 /**
  * Alliance API routes — extends guild system.
  */
-const { hashBattleLog } = require('../battle-log');
 const { capRewardCrystals } = require('../economy-limits');
 
 function registerAllianceRoutes(app, deps) {
@@ -31,9 +30,6 @@ function registerAllianceRoutes(app, deps) {
   // существует лишь в server.js — через него этот роут падал с TypeError.
   const { assertNotClaimed, recordClaim } = require('../anti-cheat/idempotency');
   const { applyResourceChange } = require('../anti-cheat/resource-ledger');
-
-  // Дневной лимит рейдов войны на игрока — без него слава фармилась без потолка.
-  const WAR_RAID_DAILY_MAX = 10;
 
   function guildOf(user) {
     if (!user?.guildId || !guilds[user.guildId]) return null;
@@ -96,33 +92,49 @@ function registerAllianceRoutes(app, deps) {
     }
   });
 
-  app.post('/api/alliance/building/upgrade', (req, res) => {
-    const { userId, buildingId } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Недостаточно прав' });
-    const meta = BUILDINGS[buildingId];
-    if (!meta) return res.status(400).json({ error: 'unknown building' });
-    const cur = guild.buildings[buildingId] || 1;
-    if (cur >= meta.maxLevel) return res.status(400).json({ error: 'max level' });
-    const cost = alliance.buildingUpgradeCost(buildingId, cur + 1);
-    if ((guild.gloryXp || 0) < cost.glory) return res.status(400).json({ error: 'Недостаточно славы альянса' });
-    // 1.6.0: апгрейд тратит не только золото — казна принимает 4 ресурса.
-    const RES_LABELS = { gold: 'золота', wood: 'дерева', stone: 'камня', iron: 'железа' };
-    for (const key of ['gold', 'wood', 'stone', 'iron']) {
-      if (!cost[key]) continue;
-      if ((guild.treasury?.[key] || 0) < cost[key]) {
-        return res.status(400).json({ error: `Недостаточно ${RES_LABELS[key]} в казне`, missingResource: key });
-      }
+  app.post('/api/alliance/building/upgrade', async (req, res) => {
+    try {
+      // withConflictRetry-обёртка: апгрейд мутирует общий guild blob, при
+      // CAS-retry без маркера слава/ресурсы списывались бы дважды (как tech).
+      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { userId, buildingId } = req.body;
+        const guild = guildOf(user);
+        if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
+        if (!alliance.canManageAlliance(guild, userId)) return { status: 403, body: { error: 'Недостаточно прав' } };
+        const meta = BUILDINGS[buildingId];
+        if (!meta) return { status: 400, body: { error: 'unknown building' } };
+        // CAS-retry: списание славы/ресурсов и уровень здания уже применены
+        // первой попыткой — проверки и мутацию пропускаем (как tech/upgrade).
+        const requestId = req.securityContext?.requestId;
+        if (!alliance.readGuildProcessed(guild, requestId)) {
+          const cur = guild.buildings[buildingId] || 1;
+          if (cur >= meta.maxLevel) return { status: 400, body: { error: 'max level' } };
+          const cost = alliance.buildingUpgradeCost(buildingId, cur + 1);
+          if ((guild.gloryXp || 0) < cost.glory) return { status: 400, body: { error: 'Недостаточно славы альянса' } };
+          // 1.6.0: апгрейд тратит не только золото — казна принимает 4 ресурса.
+          const RES_LABELS = { gold: 'золота', wood: 'дерева', stone: 'камня', iron: 'железа' };
+          for (const key of ['gold', 'wood', 'stone', 'iron']) {
+            if (!cost[key]) continue;
+            if ((guild.treasury?.[key] || 0) < cost[key]) {
+              return { status: 400, body: { error: `Недостаточно ${RES_LABELS[key]} в казне`, missingResource: key } };
+            }
+          }
+          guild.gloryXp -= cost.glory;
+          for (const key of ['gold', 'wood', 'stone', 'iron']) {
+            if (cost[key]) guild.treasury[key] -= cost[key];
+          }
+          guild.buildings[buildingId] = cur + 1;
+          alliance.markGuildProcessed(guild, requestId);
+        }
+        const response = { status: 200, body: { alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) } };
+        markResult(response);
+        await saveDataToDisk();
+        return response;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
     }
-    guild.gloryXp -= cost.glory;
-    for (const key of ['gold', 'wood', 'stone', 'iron']) {
-      if (cost[key]) guild.treasury[key] -= cost[key];
-    }
-    guild.buildings[buildingId] = cur + 1;
-    saveDataToDisk();
-    res.json({ alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   app.post('/api/alliance/tech/upgrade', async (req, res) => {
@@ -314,9 +326,9 @@ function registerAllianceRoutes(app, deps) {
   });
 
   // ── Звёзды активности: клейм недельного сундука (1.6.0) ──
-  // Магистр клеймит сундук для ВСЕХ членов (падает в общие сундуки альянса),
-  // один раз за неделю. Идемпотентно: флаг chestClaimedWeek в blob + маркер
-  // processedRequests для CAS-retry.
+  // Офицеры и Магистр клеймят сундук для ВСЕХ членов (падает в общие сундуки
+  // альянса), один раз за неделю. Идемпотентно: флаг chestClaimedWeek в blob +
+  // маркер processedRequests для CAS-retry.
   app.post('/api/alliance/activity/claim', async (req, res) => {
     try {
       const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
@@ -326,7 +338,7 @@ function registerAllianceRoutes(app, deps) {
         const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
         const result = alliance.claimActivityChest(guild, user.id, { sharedApplied });
         if (!result.ok) {
-          const errStatus = result.code === 'ACTIVITY_NOT_MAGISTER' ? 403 : 400;
+          const errStatus = (result.code === 'ACTIVITY_NOT_MAGISTER' || result.code === 'ACTIVITY_NOT_MANAGER') ? 403 : 400;
           return { status: errStatus, body: { error: result.error, code: result.code } };
         }
         alliance.markGuildProcessed(guild, requestId);
@@ -515,123 +527,14 @@ function registerAllianceRoutes(app, deps) {
     if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Только офицеры и Магистр' });
     const entries = (defenderUserIds || []).map((id) => ({ userId: id, power: users[id] ? heroPower(users[id]) : 0 }));
     const result = alliance.setFortDefense(guild, fortId, entries);
-    if (!result.ok) return res.status(400).json({ error: result.error });
+    if (!result.ok) return res.status(400).json({ error: result.error, retryAt: result.retryAt });
     saveDataToDisk();
     res.json({ forts: alliance.publicFortMap(guild.id, userId), alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
   });
 
   // ── Wars ──
-  app.post('/api/alliance/war/declare', (req, res) => {
-    const { userId, targetAllianceId } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Только офицеры и Магистр' });
-    const result = alliance.declareWar(guild, targetAllianceId, guilds);
-    if (!result.ok) return res.status(400).json({ error: result.error });
-    saveDataToDisk();
-    res.json({ war: result.war, alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }) });
-  });
-
-  // Тело рейда вынесено в op для replay-обёртки (отступы тела сохранены).
-  // Мутируются war-очки обоих guild blob (сохраняются вместе с guildsRef) и
-  // профиль атакующего. Дубль requestId возвращает replay-кэш, а CAS-retry
-  // (кэш теряется вместе с протухшим профилем) пропускает shared-часть по
-  // маркеру guild.processedRequests — двойных очков войны нет.
-  // Цель (target) только ЧИТАЕТСЯ (команда защитника), её профиль не мутируется.
-  async function warRaidOp(req, user, markResult) {
-    const { userId, targetUserId } = req.body;
-    const requestId = req.securityContext?.requestId;
-    const guild = guildOf(user);
-    const target = users[targetUserId];
-    if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
-    if (!guild.activeWar) return { status: 400, body: { error: 'Нет активной войны' } };
-    if (!target?.guildId) return { status: 400, body: { error: 'Цель не в альянсе' } };
-    const enemyGuild = guilds[target.guildId];
-    const war = guild.activeWar;
-    // Война кончилась — рейды закрыты: очки addWarPoints уже не писал, а слава
-    // за бой продолжала начисляться бесплатно и без потолка.
-    if (Date.now() > war.endsAt) {
-      return { status: 400, body: { error: 'Война завершена', code: 'WAR_ENDED' } };
-    }
-    // Per-user дневной лимит рейдов (счётчик по дню в профиле) — потолок фарма славы.
-    const today = new Date().toISOString().slice(0, 10);
-    if (!user.warRaidStats || user.warRaidStats.dailyDate !== today) {
-      user.warRaidStats = { dailyDate: today, count: 0 };
-    }
-    if (user.warRaidStats.count >= WAR_RAID_DAILY_MAX) {
-      return { status: 429, body: { error: 'Дневной лимит рейдов исчерпан', code: 'WAR_RAID_DAILY_LIMIT' } };
-    }
-    const isEnemy = war.attackerId === guild.id
-      ? target.guildId === war.defenderId
-      : target.guildId === war.attackerId;
-    if (!isEnemy) return { status: 400, body: { error: 'Цель не из вражеского альянса' } };
-
-    const teamCheck = requireServerBattleTeam(user);
-    if (!teamCheck.ok) return { status: teamCheck.status, body: { error: teamCheck.error } };
-    const built = buildPlayerBattleTeam(user, { isPvp: true });
-    if (!built.ok) return { status: 400, body: { error: built.error } };
-
-    const defBuilt = buildPlayerBattleTeam(target, { isPvp: true });
-    const defenders = defBuilt.ok ? defBuilt.team : [];
-    // Seed + хэш лога: рейд воспроизводим и проверяем, как ranked PvP
-    // (раньше бой был недетерминированным — нельзя ни повторить, ни аудировать).
-    const result = simulateBattle(built.team, defenders, null, {
-      // requestId в seed: conflict-retry воспроизводит тот же бой.
-      seed: `raid_${war.id || 'war'}_${userId}_${targetUserId}_${requestId || Date.now()}`,
-    });
-    const won = result.winner === 'A';
-    const battleLogHash = hashBattleLog(result);
-    // 1.6.0: тех war_horn (warPointsPct) реально усиливает очки войны —
-    // раньше эффект начислялся в techBonuses, но нигде не применялся.
-    const warPointsPct = alliance.allianceTechBonuses(guild).warPointsPct || 0;
-    const points = Math.round((won ? 25 + Math.floor(result.powerA / 5000) : 5) * (1 + warPointsPct / 100));
-    // War-очки обоих blob — shared-мутация: при CAS-retry профиль
-    // перечитывается свежим, а blob остаётся мутированным (двойные очки).
-    // Применяем один раз на requestId.
-    const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
-    if (!sharedApplied) {
-      alliance.addWarPoints(war, guild.id, points);
-      if (enemyGuild?.activeWar) alliance.addWarPoints(enemyGuild.activeWar, target.guildId, won ? 0 : 3);
-      alliance.markGuildProcessed(guild, requestId);
-    }
-    alliance.awardAllianceGlory(user, won ? 'pvp_win' : 'pve_win', guilds, guild.id, { sharedApplied });
-    applyBattleDmg(user, built.heroUids, 0.5, { won });
-    user.warRaidStats.count += 1;
-
-    const response = {
-      status: 200,
-      body: {
-        won,
-        warPoints: points,
-        war: guild.activeWar,
-        result: { winner: result.winner, powerA: result.powerA, powerB: result.powerB },
-        battleLogHash,
-        user: publicState(user),
-        alliance: alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId: userId }),
-      },
-    };
-    markResult(response);
-    await saveDataToDisk();
-    return response;
-  }
-
-  app.post('/api/alliance/war/raid', async (req, res) => {
-    try {
-      const { status, body } = await withIdempotentResult(
-        req.body?.userId,
-        req.securityContext?.requestId,
-        (user, markResult) => warRaidOp(req, user, markResult),
-      );
-      res.status(status).json(body);
-    } catch (e) {
-      respondPersistError(res, e);
-    }
-  });
-
-  app.get('/api/alliance/war/leaderboard', (_req, res) => {
-    res.json({ wars: alliance.buildWarLeaderboard(guilds) });
-  });
+  // 1.8.0: система войн вынесена в routes/alliance-war.js + alliance-war.js
+  // (declare/attack/assist/state/leaderboard). Здесь войн больше нет.
 
   app.get('/api/alliance/chat/:userId', (req, res) => {
     const user = users[req.params.userId];
@@ -649,30 +552,6 @@ function registerAllianceRoutes(app, deps) {
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
     res.json({ message: result.message, messages: alliance.publicChat(guild, users) });
-  });
-
-  app.get('/api/alliance/war/targets/:userId', (req, res) => {
-    const user = users[req.params.userId];
-    const guild = guildOf(user);
-    if (!user || !guild?.activeWar) return res.json({ targets: [] });
-    const war = guild.activeWar;
-    const enemyGuildId = war.attackerId === guild.id ? war.defenderId : war.attackerId;
-    const enemy = guilds[enemyGuildId];
-    if (!enemy) return res.json({ targets: [] });
-    const targets = (enemy.members || [])
-      .map((uid) => users[uid])
-      .filter(Boolean)
-      .map((u) => {
-        const { displayLordName } = require('../lord-name');
-        return {
-          id: u.id,
-          firstName: displayLordName(u),
-          lordLevel: u.lordLevel || 1,
-          power: heroPower(u),
-        };
-      })
-      .sort((a, b) => b.power - a.power);
-    res.json({ targets, enemyGuildId, war });
   });
 
   app.get('/api/alliance/config', (_req, res) => {

@@ -28,7 +28,7 @@ const {
   DEFENSE_BONUS_PER_DEFENDER,
   DEFENSE_BONUS_CAP,
   MAX_CASTLES_PER_ALLIANCE,
-  ALLIANCE_WAR_DURATION_MS,
+  DEFENSE_CHANGE_CD_MS,
   HELP_CLICK_SEC,
   HELP_DAILY_MAX,
   ALLIANCE_CHEST_TTL_MS,
@@ -37,9 +37,6 @@ const {
   ACTIVITY_STARS_DAILY_MAX,
   ACTIVITY_WEEK_TARGET,
   ACTIVITY_CHEST_REWARDS,
-  WAR_WIN_GLORY,
-  WAR_WIN_CHEST,
-  WAR_LOSE_CHEST,
   ALLIANCE_LEVEL_BENEFITS,
   levelBenefitsFor,
   GLORY_SOURCES,
@@ -77,6 +74,8 @@ function createFortState(template, previous = null) {
     lastSuccessfulAllianceId: sameFort ? (previous.lastSuccessfulAllianceId || null) : null,
     lastCapture: sameFort ? (previous.lastCapture || null) : null,
     defense: sameFort && Array.isArray(previous.defense) ? previous.defense : [],
+    // КД смены гарнизона (1.8.0) — переживает перезагрузку мира из blob'а.
+    defenseChangedAt: sameFort ? (previous.defenseChangedAt || null) : null,
     // Siege v2: пул попыток осады по игрокам { [userId]: { count, regenAt } }
     attackerAttempts: sameFort ? (previous.attackerAttempts || {}) : {},
     // Идемпотентность CAS-retry по requestId (см. startFortAttack/applyFortDamage)
@@ -187,6 +186,16 @@ function activityWeekKey(now = Date.now()) {
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
+// Конец ISO-недели (следующий понедельник 00:00 UTC) — TTL недельного
+// сундука активности: он живёт до конца недели, а не стандартные сутки.
+function activityWeekEndAt(now = Date.now()) {
+  const d = new Date(now);
+  d.setUTCHours(0, 0, 0, 0);
+  const dow = d.getUTCDay() || 7; // пн=1 … вс=7
+  d.setUTCDate(d.getUTCDate() + (8 - dow));
+  return d.getTime();
+}
+
 function ensureGuildActivity(guild, now = Date.now()) {
   const weekKey = activityWeekKey(now);
   if (!guild.activity || typeof guild.activity !== 'object') {
@@ -241,12 +250,13 @@ function awardActivityStar(user, guild, kind, { sharedApplied = false, now = Dat
   return true;
 }
 
-// Клейм недельного сундука активности — только Магистр, один раз за неделю.
-// Сундук падает в общие сундуки альянса (забирает каждый член сам).
+// Клейм недельного сундука активности — офицеры и Магистр, один раз за неделю.
+// Сундук падает в общие сундуки альянса (забирает каждый член сам) и живёт
+// до конца недели (см. spawnAllianceChest), а не стандартные сутки.
 function claimActivityChest(guild, userId, { sharedApplied = false } = {}) {
   ensureAllianceGuild(guild);
   const ga = ensureGuildActivity(guild);
-  if (!isMagister(guild, userId)) return { ok: false, error: 'Только Магистр', code: 'ACTIVITY_NOT_MAGISTER' };
+  if (!canManageAlliance(guild, userId)) return { ok: false, error: 'Только офицеры и Магистр', code: 'ACTIVITY_NOT_MANAGER' };
   if ((ga.stars || 0) < ga.target) return { ok: false, error: 'Не хватает звёзд активности', code: 'ACTIVITY_NOT_READY' };
   if (ga.chestClaimedWeek === ga.weekKey) return { ok: false, error: 'Сундук этой недели уже получен', code: 'ACTIVITY_CLAIMED' };
   if (!sharedApplied) {
@@ -526,7 +536,9 @@ function spawnAllianceChest(guild, reason, rewards) {
     reason,
     rewards: rewards || { gold: 500 * ECON_SCALE, wood: 200 * ECON_SCALE, stone: 200 * ECON_SCALE },
     createdAt: Date.now(),
-    expiresAt: Date.now() + ALLIANCE_CHEST_TTL_MS,
+    // Недельный сундук активности живёт до конца недели — иначе клейм
+    // в конце недели сгорал за сутки, не дав членам его забрать.
+    expiresAt: reason === 'activity_week' ? activityWeekEndAt() : Date.now() + ALLIANCE_CHEST_TTL_MS,
     claimedBy: [],
   };
   guild.chests = (guild.chests || []).filter((c) => c.expiresAt > Date.now()).slice(-20);
@@ -668,31 +680,6 @@ function publicChat(guild, users) {
   }));
 }
 
-function buildWarLeaderboard(guildsMap) {
-  const entries = [];
-  for (const g of Object.values(guildsMap || {})) {
-    if (!g?.activeWar) continue;
-    const war = g.activeWar;
-    if (Date.now() > war.endsAt) continue;
-    entries.push({
-      warId: war.id,
-      allianceId: g.id,
-      tag: g.tag,
-      name: g.name,
-      points: war.points?.[g.id] || 0,
-      opponentId: war.attackerId === g.id ? war.defenderId : war.attackerId,
-      endsAt: war.endsAt,
-    });
-  }
-  const seen = new Set();
-  return entries.filter((e) => {
-    const key = e.warId;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).sort((a, b) => b.points - a.points);
-}
-
 function refreshFortState(fort, now = Date.now()) {
   if (fort.shieldEndsAt && now >= fort.shieldEndsAt) {
     // Щит спал — замок снова осаждаем. HP берём из ростера владельца (или база тира).
@@ -778,6 +765,7 @@ function releaseFort(fort) {
   fort.contributions = {};
   fort.lastSuccessfulAllianceId = null;
   fort.defense = [];
+  fort.defenseChangedAt = null;
   fort.attackerAttempts = {};
 }
 
@@ -805,6 +793,7 @@ function captureFortFor(fort, winnerAllianceId, ranking, powerLookup, now) {
   fort.contributions = {};
   fort.lastSuccessfulAllianceId = null;
   fort.defense = [];
+  fort.defenseChangedAt = null; // новый владелец выставляет гарнизон без КД
   fort.attackerAttempts = {};
   if (!fort.throne) enforceHoldingsCap(winnerAllianceId, fort.id);
 }
@@ -877,12 +866,22 @@ function applyFortDamage(fortId, allianceId, userId, damage, options = {}) {
 }
 
 // entries: [{ userId, power }] — каждый защитник получает HP из своей мощи.
+// 1.8.0: гарнизон можно менять всегда (не только под щитом после захвата) —
+// иначе после спада щита выбитый гарнизон нельзя было заменить. Ограничение —
+// КД 1ч (defenseChangedAt), чтобы защита не перетасовывалась под каждый штурм.
 function setFortDefense(guild, fortId, entries) {
   const fort = allianceWorld.forts.find((f) => f.id === fortId);
   if (!fort) return { ok: false, error: 'Крепость не найдена' };
   refreshFortState(fort);
   if (fort.ownerAllianceId !== guild.id) return { ok: false, error: 'Форт не принадлежит вашему альянсу' };
-  if (!fort.shieldEndsAt) return { ok: false, error: 'Менять защиту можно только под щитом (после захвата)' };
+  const now = Date.now();
+  if (fort.defenseChangedAt && now - fort.defenseChangedAt < DEFENSE_CHANGE_CD_MS) {
+    return {
+      ok: false,
+      error: 'Гарнизон можно менять не чаще раза в час',
+      retryAt: fort.defenseChangedAt + DEFENSE_CHANGE_CD_MS,
+    };
+  }
   const memberIds = new Set(guild.members || []);
   const prev = new Map((fort.defense || []).map((s) => [s.userId, s]));
   const seen = new Set();
@@ -900,75 +899,17 @@ function setFortDefense(guild, fortId, entries) {
         availableAt: existing?.availableAt || 0,
       };
     });
-  allianceWorld.updatedAt = Date.now();
+  fort.defenseChangedAt = now;
+  allianceWorld.updatedAt = now;
   return { ok: true, fort };
 }
 
-function declareWar(guild, targetGuildId, guilds) {
-  const target = guilds[targetGuildId];
-  if (!target) return { ok: false, error: 'Противник не найден' };
-  if (target.id === guild.id) return { ok: false, error: 'Нельзя объявить войну себе' };
-  if (guild.activeWar) return { ok: false, error: 'Уже идёт война' };
-  // Цель уже воюет — нельзя перетянуть её во вторую войну (activeWar один).
-  if (target.activeWar && Date.now() < target.activeWar.endsAt) {
-    return { ok: false, error: 'Противник уже воюет' };
-  }
-  const war = {
-    id: `w_${Date.now()}`,
-    attackerId: guild.id,
-    defenderId: target.id,
-    startedAt: Date.now(),
-    endsAt: Date.now() + ALLIANCE_WAR_DURATION_MS,
-    points: { [guild.id]: 0, [target.id]: 0 },
-    battles: [],
-  };
-  guild.activeWar = war;
-  target.activeWar = war;
-  return { ok: true, war };
-}
-
-function addWarPoints(war, allianceId, points) {
-  if (!war || Date.now() > war.endsAt) return;
-  war.points[allianceId] = (war.points[allianceId] || 0) + points;
-}
-
-// 1.6.0: награды за войну. Победителю — слава альянса + сундук всем членам,
-// проигравшему — мелкий утешительный сундук. Идемпотентно: флаг
-// warRewardsResolved хранится в blob гильдии, повторный резолв (напр. со
-// stale-копии activeWar на другом serverless-инстансе) наград не дублирует.
-function grantWarRewards(g, war, winnerId) {
-  if (!g || g.warRewardsResolved === war.id) return;
-  g.warRewardsResolved = war.id;
-  if (g.id === winnerId) {
-    addAllianceXp(g, WAR_WIN_GLORY);
-    spawnAllianceChest(g, 'war_victory', { ...WAR_WIN_CHEST });
-  } else {
-    spawnAllianceChest(g, 'war_defeat', { ...WAR_LOSE_CHEST });
-  }
-}
-
-function resolveWarIfEnded(guild, guilds) {
-  const war = guild.activeWar;
-  if (!war || Date.now() < war.endsAt) return null;
-  const attacker = guilds[war.attackerId];
-  const defender = guilds[war.defenderId];
-  const winnerId = (war.points[war.attackerId] || 0) >= (war.points[war.defenderId] || 0)
-    ? war.attackerId
-    : war.defenderId;
-  const result = { ...war, winnerId, resolvedAt: Date.now() };
-  // Резолвим ОБЕ стороны: раньше сюда передавали карту только с одной
-  // гильдией — противник навсегда оставался с activeWar и не мог воевать.
-  for (const g of [attacker, defender]) {
-    if (!g) continue;
-    grantWarRewards(g, war, winnerId);
-    g.activeWar = null;
-    // Повторный резолв со stale-копии не дублирует запись в истории.
-    if (!(g.warHistory || []).some((w) => w.id === war.id)) {
-      g.warHistory = [...(g.warHistory || []), result].slice(-10);
-    }
-  }
-  return result;
-}
+// ── Войны v2 (1.8.0): state-machine вынесена в alliance-war.js ──
+// Здесь — тонкая делегация для обратной совместимости импортов.
+// Циклической зависимости нет: alliance-war подключает alliance лениво.
+const allianceWar = require('./alliance-war');
+const declareWar = (guild, targetGuildId, guilds) => allianceWar.declareWar(guild, targetGuildId, guilds);
+const resolveWarIfEnded = (guild, guilds) => allianceWar.resolveWarIfEnded(guild, guilds);
 
 function publicAllianceMember(u, guild, heroPowerFn) {
   const { displayLordName } = require('./lord-name');
@@ -1007,9 +948,18 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
   const activityMembers = (guild.members || [])
     .map((uid) => {
       const act = users[uid]?.allianceActivity;
-      return { userId: uid, stars: act?.weekStars || 0, lastSeenAt: act?.lastSeenAt || 0 };
+      const weekStars = act?.weekStars || 0;
+      return {
+        userId: uid,
+        // stars — недельные (back-compat); 1.8.0: отдельные поля starsToday /
+        // weekStars, чтобы фронт не путал «сегодня» с «за неделю».
+        stars: weekStars,
+        weekStars,
+        starsToday: act && act.dayKey === dayKey ? (act.stars || 0) : 0,
+        lastSeenAt: act?.lastSeenAt || 0,
+      };
     })
-    .sort((a, b) => b.stars - a.stars);
+    .sort((a, b) => b.weekStars - a.weekStars);
   const myAct = forUserId ? users[forUserId]?.allianceActivity : null;
 
   return {
@@ -1029,6 +979,9 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
     memberCount: guild.members.length,
     maxMembers: maxMembersForAlliance(guild),
     totalPower: members.reduce((s, m) => s + m.power, 0),
+    // Военные очки текущей войны (как в /api/guild/list) — строка «Рейтинг»
+    // на главной раньше показывала «неизвестно», т.к. поля не было.
+    ratingPoints: guild.activeWar?.points?.[guild.id] || 0,
     members,
     leaderboard: [...members].sort((a, b) => b.damageDealt - a.damageDealt),
     buildings: guild.buildings,
@@ -1075,14 +1028,17 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
       endsAt: guild.boss.endsAt || null,
       nextStartsAt: guild.boss.nextStartsAt || null,
       dailyLimit: GUILD_BOSS_DAILY_MAX,
+      // 1.8.0: описания приведены к реальным эффектам боевых скилов
+      // (damagePct/healPct/cooldown из boss/attack в routes/guild.js).
       skills: [
-        { id: 'cleave', name: 'Кровокованный раскол', nameKey: 'alliance.bossSkills.cleave', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар по переднему ряду.' },
-        { id: 'chains', name: 'Цепи погибели', nameKey: 'alliance.bossSkills.chains', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Поражает весь отряд и снижает скорость.' },
-        { id: 'rage', name: 'Багровая ярость', nameKey: 'alliance.bossSkills.rage', icon: '/images/alliance/boss/skill-rage.webp', desc: 'На 50% здоровья усиливает урон.' },
-        { id: 'heart', name: 'Сердце колосса', nameKey: 'alliance.bossSkills.heart', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждый пятый ход получает щит.' },
+        { id: 'cleave', name: 'Кровокованный раскол', nameKey: 'alliance.bossSkills.cleave', icon: '/images/alliance/boss/skill-cleave.webp', desc: 'Мощный удар: 175% урона. Перезарядка 2 хода.' },
+        { id: 'chains', name: 'Цепи погибели', nameKey: 'alliance.bossSkills.chains', icon: '/images/alliance/boss/skill-chains.webp', desc: 'Удар цепями: 120% урона. Перезарядка 3 хода.' },
+        { id: 'rage', name: 'Багровая ярость', nameKey: 'alliance.bossSkills.rage', icon: '/images/alliance/boss/skill-rage.webp', desc: 'Яростный удар: 150% урона. Перезарядка 4 хода.' },
+        { id: 'heart', name: 'Сердце колосса', nameKey: 'alliance.bossSkills.heart', icon: '/images/alliance/boss/skill-heart.webp', desc: 'Каждые 5 ходов восстанавливает себе 12% здоровья.' },
       ],
-      // 1.6.0: gold × ECON_SCALE — UI показывал реальную награду в 10 раз меньше.
-      rewards: { gold: (500 + guild.boss.level * 150) * ECON_SCALE, crystals: 10 + guild.boss.level * 2, bloodRubies: 15 + guild.boss.level * 3, chest: 'Усиленный сундук босса' },
+      // Награда за убийство (1.8.0): формула совпадает с routes/guild.js —
+      // топ-1 по урону получает +50%, топ-2-3 — +25%, сундук — топ-3.
+      rewards: { gold: (2000 + guild.boss.level * 800) * ECON_SCALE, crystals: 15 + guild.boss.level * 3, bloodRubies: 20 + guild.boss.level * 5, chest: 'Усиленный сундук босса' },
       damageLog: Object.entries(guild.boss.damageLog || {}).map(([userId, damage]) => ({ userId, name: users[userId]?.firstName || 'Лорд', damage: Math.max(0, Number(damage) || 0) })).sort((a, b) => b.damage - a.damage).slice(0, 10),
     } : null,
     ownedForts: allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id).map((f) => f.id),
@@ -1157,11 +1113,13 @@ module.exports = {
   allianceCombatBonus,
   allianceTechBonuses,
   allianceIncomeBonusPct,
+  addAllianceXp,
   awardAllianceGlory,
   awardActivityStar,
   touchAllianceActivity,
   ensureGuildActivity,
   activityWeekKey,
+  activityWeekEndAt,
   claimActivityChest,
   donateGlory,
   donateTreasury,
@@ -1174,13 +1132,11 @@ module.exports = {
   tickFortIncome,
   addChatMessage,
   publicChat,
-  buildWarLeaderboard,
   startFortAttack,
   applyFortDamage,
   setFortDefense,
   controlledCapitalCount,
   declareWar,
-  addWarPoints,
   resolveWarIfEnded,
   publicAlliance,
   publicFortMap,

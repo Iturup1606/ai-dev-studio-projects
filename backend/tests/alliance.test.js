@@ -227,7 +227,7 @@ describe('alliance forts', () => {
     assert.equal(unlocked.ok, true, unlocked.error);
   });
 
-  it('lets the owner set defense slots only while the shield is up', () => {
+  it('lets the owner change defense anytime, but not more than once per hour (1.8.0)', () => {
     alliance.loadAllianceWorld(null);
     const guild = alliance.ensureAllianceGuild({
       ...mockGuild('u1'),
@@ -236,13 +236,35 @@ describe('alliance forts', () => {
     const fort = alliance.getAllianceWorld().forts.find((f) => f.capital);
     fort.ownerAllianceId = guild.id;
     fort.shieldEndsAt = null;
-    const denied = alliance.setFortDefense(guild, fort.id, ['u1', 'u2']);
-    assert.equal(denied.ok, false);
-    fort.shieldEndsAt = Date.now() + 60_000;
+    fort.defenseChangedAt = null;
+    // Щит спал — гарнизон всё равно можно сменить (раньше было нельзя).
     const ok = alliance.setFortDefense(guild, fort.id, ['u1', 'u2', 'u3', 'outsider']);
-    assert.equal(ok.ok, true);
+    assert.equal(ok.ok, true, ok.error);
     assert.equal(fort.defense.length, 3);
     assert.ok(fort.defense.every((slot) => ['u1', 'u2', 'u3'].includes(slot.userId)));
+    // Повторная смена раньше чем через час — отказ с retryAt.
+    const denied = alliance.setFortDefense(guild, fort.id, ['u1']);
+    assert.equal(denied.ok, false);
+    assert.match(denied.error, /не чаще раза в час/i);
+    assert.equal(denied.retryAt, fort.defenseChangedAt + 60 * 60 * 1000);
+    assert.equal(fort.defense.length, 3, 'гарнизон не изменился');
+    // Через час — снова можно.
+    fort.defenseChangedAt = Date.now() - 60 * 60 * 1000 - 1;
+    const again = alliance.setFortDefense(guild, fort.id, ['u2']);
+    assert.equal(again.ok, true, again.error);
+    assert.deepEqual(fort.defense.map((s) => s.userId), ['u2']);
+  });
+
+  it('resets the defense cooldown on capture so the new owner sets a garrison', () => {
+    const fort = resetOpenFort({ baseHp: 1000, garrisonHp: 1000, garrisonMaxHp: 1000, damageCapPct: 1 });
+    fort.defenseChangedAt = Date.now(); // КД прежнего владельца
+    const guild = alliance.ensureAllianceGuild({ ...mockGuild('u1'), members: ['u1', 'u2'] });
+    alliance.startFortAttack(guild, fort.id, 'u1');
+    alliance.applyFortDamage(fort.id, guild.id, 'u1', 999_999, { allianceTotalPower: () => 0 });
+    assert.equal(fort.ownerAllianceId, guild.id);
+    assert.equal(fort.defenseChangedAt, null, 'КД сброшен при захвате');
+    const ok = alliance.setFortDefense(guild, fort.id, ['u1']);
+    assert.equal(ok.ok, true, ok.error);
   });
 
   it('sets castle HP from the owner roster power on capture', () => {
@@ -255,24 +277,28 @@ describe('alliance forts', () => {
     assert.equal(fort.rosterMaxHp, 41000);
   });
 
-  it('releases the previous castle when a second is captured (1 castle + throne cap)', () => {
+  it('keeps two castles and releases the oldest on the third capture (2 castles + throne cap, 1.8.0)', () => {
     alliance.loadAllianceWorld(null);
     const world = alliance.getAllianceWorld();
     const guild = alliance.ensureAllianceGuild(mockGuild());
     const capitals = world.forts.filter((f) => f.capital && !f.throne);
-    const a = capitals[0];
-    const b = capitals[1];
+    const [a, b, c] = capitals;
     a.ownerAllianceId = guild.id;
-    a.lastCapture = { at: Date.now() - 10_000 };
-    Object.assign(b, {
+    a.lastCapture = { at: Date.now() - 20_000 };
+    b.ownerAllianceId = guild.id;
+    b.lastCapture = { at: Date.now() - 10_000 };
+    Object.assign(c, {
       ownerAllianceId: null, shieldEndsAt: null, baseHp: 100, garrisonHp: 100, garrisonMaxHp: 100,
       damageCapPct: 1, contributions: {}, defense: [], attackerAttempts: {},
     });
-    alliance.startFortAttack(guild, b.id, 'u1');
-    const res = alliance.applyFortDamage(b.id, guild.id, 'u1', 999_999, { allianceTotalPower: () => 0 });
+    alliance.startFortAttack(guild, c.id, 'u1');
+    const res = alliance.applyFortDamage(c.id, guild.id, 'u1', 999_999, { allianceTotalPower: () => 0 });
     assert.equal(res.captured, true);
-    assert.equal(b.ownerAllianceId, guild.id);
-    assert.equal(a.ownerAllianceId, null); // прежний замок освобождён
+    assert.equal(c.ownerAllianceId, guild.id);
+    assert.equal(a.ownerAllianceId, null, 'самый старый замок освобождён');
+    assert.equal(b.ownerAllianceId, guild.id, 'второй замок остаётся — кап 2');
+    // Две столицы под контролем — Трон разблокирован (раньше кап 1 делал это невозможным).
+    assert.equal(alliance.controlledCapitalCount(guild.id), 2);
   });
 
   it('subtracts assault damage from the defender HP and knocks them out at zero', () => {
@@ -340,20 +366,33 @@ describe('alliance forts', () => {
 });
 
 describe('alliance war', () => {
-  it('declares war between guilds', () => {
-    const g1 = alliance.ensureAllianceGuild({ ...mockGuild(), id: 'g1' });
-    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
+  // 1.8.0: войны v2 — полная спека в tests/alliance-war.test.js.
+  // Здесь — совместимость делегации alliance.js → alliance-war.js.
+  function warGuild(id, ownerId, treasuryGold = 10000) {
+    return alliance.ensureAllianceGuild({
+      ...mockGuild(ownerId),
+      id,
+      ownerId,
+      members: [ownerId, `${ownerId}_b`, `${ownerId}_c`, `${ownerId}_d`, `${ownerId}_e`],
+      treasury: { gold: treasuryGold, wood: 0, stone: 0, iron: 0 },
+    });
+  }
+
+  it('declares war between guilds (казна списана, фаза preparing)', () => {
+    const g1 = warGuild('g1', 'u1');
+    const g2 = warGuild('g2', 'u2');
     const guilds = { g1, g2 };
     const result = alliance.declareWar(g1, 'g2', guilds);
     assert.equal(result.ok, true);
     assert.ok(g1.activeWar);
     assert.equal(g2.activeWar.id, g1.activeWar.id);
+    assert.equal(g1.treasury.gold, 0, 'стоимость объявления списана');
   });
 
   it('rejects declaring war on an already warring target', () => {
-    const g1 = alliance.ensureAllianceGuild({ ...mockGuild(), id: 'g1' });
-    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
-    const g3 = alliance.ensureAllianceGuild({ ...mockGuild('u3'), id: 'g3', ownerId: 'u3', members: ['u3'] });
+    const g1 = warGuild('g1', 'u1');
+    const g2 = warGuild('g2', 'u2');
+    const g3 = warGuild('g3', 'u3');
     const guilds = { g1, g2, g3 };
     assert.equal(alliance.declareWar(g2, 'g3', guilds).ok, true);
     const result = alliance.declareWar(g1, 'g2', guilds);
@@ -364,8 +403,8 @@ describe('alliance war', () => {
   });
 
   it('allows declaring war on a target whose war has expired', () => {
-    const g1 = alliance.ensureAllianceGuild({ ...mockGuild(), id: 'g1' });
-    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('u2'), id: 'g2', ownerId: 'u2', members: ['u2'] });
+    const g1 = warGuild('g1', 'u1');
+    const g2 = warGuild('g2', 'u2');
     g2.activeWar = { id: 'w_old', attackerId: 'g9', defenderId: 'g2', endsAt: Date.now() - 1000, points: {} };
     const result = alliance.declareWar(g1, 'g2', { g1, g2 });
     assert.equal(result.ok, true);
@@ -685,90 +724,8 @@ describe('guild kick', () => {
 
 
 // ── Релиз 1.5.2: правки аудита гильдий/альянсов ──
-
-describe('war/raid — конец войны и дневной лимит (1.5.2)', () => {
-  const express = require('express');
-  const { registerAllianceRoutes } = require('../routes/alliance');
-  const { createRequestReplay } = require('../request-replay');
-
-  async function makeWarServer({ warEndsAt = Date.now() + 3600e3 } = {}) {
-    const attacker = mockUser('att');
-    attacker.guildId = 'g1';
-    const defender = mockUser('def');
-    defender.guildId = 'g2';
-    const g1 = alliance.ensureAllianceGuild({ ...mockGuild('att'), id: 'g1' });
-    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('def'), id: 'g2', ownerId: 'def', members: ['def'] });
-    const war = { id: 'w1', attackerId: 'g1', defenderId: 'g2', startedAt: Date.now() - 1000, endsAt: warEndsAt, points: { g1: 0, g2: 0 }, battles: [] };
-    g1.activeWar = war;
-    g2.activeWar = war;
-    const users = { att: attacker, def: defender };
-    const publicState = (u) => ({ id: u.id });
-    const withConflictRetry = async (id, fn) => fn(users[id]);
-    const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
-    const app = express();
-    app.use(express.json());
-    app.use((req, _res, next) => {
-      req.securityContext = { requestId: req.headers['x-request-id'] || null };
-      next();
-    });
-    registerAllianceRoutes(app, {
-      users,
-      guilds: { g1, g2 },
-      heroPower: () => 0,
-      publicState,
-      saveDataToDisk: () => {},
-      withIdempotentResult,
-      respondPersistError: (res, e) => res.status(500).json({ error: String(e && e.message || e) }),
-      BUILDINGS: alliance.BUILDINGS,
-      TECH_TREE: alliance.TECH_TREE,
-      requireServerBattleTeam: () => ({ ok: true, heroUids: ['h1'] }),
-      buildPlayerBattleTeam: (u) => ({ ok: true, team: [{ name: u.id, stats: {}, maxHp: 100 }], heroUids: ['h1'] }),
-      simulateBattle: () => ({ winner: 'A', powerA: 6000, powerB: 100, log: [] }),
-      applyBattleDmg: () => {},
-    });
-    const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
-    return { server, attacker, g1, g2 };
-  }
-
-  async function raid(server, requestId) {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/war/raid`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(requestId ? { 'x-request-id': requestId } : {}) },
-      body: JSON.stringify({ userId: 'att', targetUserId: 'def' }),
-    });
-    return { status: res.status, body: await res.json() };
-  }
-
-  it('рейд после endsAt → 400 WAR_ENDED, слава не начисляется', async () => {
-    const { server, attacker, g1 } = await makeWarServer({ warEndsAt: Date.now() - 1000 });
-    try {
-      const gloryBefore = attacker.allianceGlory;
-      const { status, body } = await raid(server);
-      assert.equal(status, 400);
-      assert.equal(body.code, 'WAR_ENDED');
-      assert.equal(attacker.allianceGlory, gloryBefore, 'слава не фармится после конца войны');
-      assert.equal(g1.activeWar.points.g1, 0, 'очки войны не начислены');
-    } finally {
-      server.close();
-    }
-  });
-
-  it('дневной лимит: 10 рейдов ок, 11-й → 429 WAR_RAID_DAILY_LIMIT', async () => {
-    const { server, attacker } = await makeWarServer();
-    try {
-      for (let i = 0; i < 10; i++) {
-        const { status } = await raid(server, `raid-${i}`);
-        assert.equal(status, 200, `рейд ${i + 1}`);
-      }
-      assert.equal(attacker.warRaidStats.count, 10, 'счётчик по дню в профиле');
-      const { status, body } = await raid(server, 'raid-11');
-      assert.equal(status, 429);
-      assert.equal(body.code, 'WAR_RAID_DAILY_LIMIT');
-    } finally {
-      server.close();
-    }
-  });
-});
+// war/raid-тесты удалены в 1.8.0: роут /api/alliance/war/raid заменён войной v2
+// (WAR_ENDED и лимит боёв покрыты в tests/alliance-war.test.js).
 
 describe('alliance settings — whitelist joinMode и фильтр emblem (1.5.2)', () => {
   const express = require('express');

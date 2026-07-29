@@ -6,6 +6,9 @@
 // Релиз 1.4.9 (босс-полировка): HP босса масштабируется от суммарной мощи
 // лучших отрядов членов альянса (powerPending при спавне), поражение отправляет
 // отряд на восстановление (429 SQUAD_RECOVERING, попытка расходуется).
+// Релиз 1.8.0: личная награда за удар (hitGold), kill-награда с топ-множителями
+// (топ-1 +50%, топ-2-3 +25%, сундук топ-3), частичная выплата за проваленный
+// цикл, HP только от активных членов, level-1 за пережитое окно, казна dmg/16.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -63,6 +66,9 @@ function mkUser() {
     territory: {},
     guildId: 'g1',
     guildBossStats: { lastAt: 0, dailyCount: 0, dailyDate: '' },
+    // 1.8.0: HP босса — только от активных членов (lastSeenAt за 7 дней).
+    // По умолчанию тестовый игрок активен «сейчас» (Date замокан на FIXED_NOW).
+    allianceActivity: { dayKey: '', stars: 0, kinds: {}, weekKey: '', weekStars: 0, lastSeenAt: Date.now() },
   };
 }
 
@@ -154,7 +160,7 @@ function mkApp(user, guild, spy = {}, opts = {}) {
     },
     simulateBattle,
     applyBattleDmg: () => {},
-    grantBossChestDrop: () => null,
+    grantBossChestDrop: opts.grantBossChestDrop || (() => null),
   });
   app.locals.saves = saves;
   return app;
@@ -322,7 +328,8 @@ test('убийство босса: rewardAll достаётся участник
   assert.equal(status, 200);
   assert.equal(body.defeated, true, 'босс добит');
   assert.ok(body.rewardAll, ' rewardAll посчитан');
-  assert.equal(other.resources.gold - goldBefore, body.rewardAll.gold, 'rewardAll.gold начислен участнику вне памяти');
+  // 1.8.0: u2 — топ-1 по урону (5000 > урона добившего) → +50% к kill-награде.
+  assert.equal(other.resources.gold - goldBefore, Math.round(body.rewardAll.gold * 1.5), 'rewardAll.gold ×1.5 топ-1 начислен участнику вне памяти');
   assert.ok(other.resources.crystals - crystalsBefore > 0, 'rewardAll.crystals начислены');
   assert.ok((other.bloodRubies || 0) - rubiesBefore > 0, 'bloodRubies начислены');
   const lastSave = app.locals.saves.at(-1) || [];
@@ -389,10 +396,11 @@ test('сила альянса влияет на HP: слабый соло-игр
   assert.ok(strongGuild.boss.maxHp > soloGuild.boss.maxHp * 3, 'HP растёт вместе с силой альянса');
 });
 
-// 1.6.0: переход на единую боевую шкалу мощи (v2→v3). scaledPower старой шкалы
+// 1.6.0: переход на единую боевую шкалу мощи (v2→v3); 1.8.0: v4 — HP только от
+// активных членов. scaledPower старой шкалы
 // переиспользовать нельзя — босс уходит на полный пересчёт от состава,
 // % прогресса сохраняется.
-test('миграция v2→v3: старый scaledPower отбрасывается, % прогресса сохранён', async () => {
+test('миграция v2→v4: старый scaledPower отбрасывается, % прогресса сохранён', async () => {
   const user = mkUser();
   const guild = mkGuild(user);
   const other = { ...mkUser(), id: 'u2' };
@@ -408,7 +416,7 @@ test('миграция v2→v3: старый scaledPower отбрасывает�
   const app = mkApp(user, guild, {}, { kv: { u2: other }, squadPowers: { u1: 1200, u2: 1200 } });
   const { status, body } = await attack(app, {});
   assert.equal(status, 200);
-  assert.equal(guild.boss.hpFormulaVersion, 3, 'босс пересчитан текущей формулой');
+  assert.equal(guild.boss.hpFormulaVersion, 4, 'босс пересчитан текущей формулой');
   assert.equal(guild.boss.scaledPower, 2400, 'scaledPower пересчитан от состава в новой шкале');
   const expectedMax = Math.round(80000 * (1 + 2400 / 1250));
   assert.equal(guild.boss.maxHp, expectedMax);
@@ -536,7 +544,7 @@ test('CAS-retry: урон по боссу, казна и слава не дуб�
   assert.equal(guild.boss.hp, 10000000 - dmg, 'урон применён ровно один раз');
   assert.equal(guild.boss.damageLog.u1, dmg, 'damageLog без дубля');
   const treasuryCap = 50000 + guild.buildings.treasury * 15000;
-  assert.equal(guild.treasury.gold, Math.min(treasuryCap, Math.round(dmg / 8) * ECON_SCALE), 'казна пополнена один раз');
+  assert.equal(guild.treasury.gold, Math.min(treasuryCap, Math.round(dmg / 16) * ECON_SCALE), 'казна пополнена один раз (actualDmg/16, 1.8.0)');
   const glory = Math.max(1, Math.round(dmg / 200));
   assert.equal(guild.gloryXp, glory, 'слава альянса начислена один раз');
   assert.equal(guild.memberStats.u1.gloryEarned, glory + 6, 'gloryEarned без дубля (удар + boss_hit)');
@@ -548,6 +556,8 @@ test('CAS-retry: урон по боссу, казна и слава не дуб�
 
 // Релиз 1.5.2: босс убит в попытке 1, сохранение упало — retry раньше отвечал
 // 409 «босс повержен» и атакующий терял rewardAll. Теперь итог берётся из маркера.
+// 1.8.0: атакующий — единственный в damageLog → топ-1 (+50%), плюс личная
+// награда за удар hitGold (восстанавливается из маркера той же суммой).
 test('CAS-retry при убийстве босса: retry возвращает 200 и rewardAll атакующего', async () => {
   const user = mkUser();
   const guild = mkGuild(user);
@@ -560,7 +570,8 @@ test('CAS-retry при убийстве босса: retry возвращает 2
   assert.equal(body.defeated, true);
   assert.ok(body.rewardAll, 'rewardAll не потерян на retry');
   const fresh = usersMap.u1;
-  assert.equal(fresh.resources.gold, body.rewardAll.gold, 'rewardAll.gold начислен ровно один раз');
+  const expectedGold = body.reward.gold + Math.round(body.rewardAll.gold * 1.5); // hitGold + топ-1 ×1.5
+  assert.equal(fresh.resources.gold, expectedGold, 'hitGold + rewardAll ×1.5 начислены ровно один раз');
   assert.equal(guild.boss.defeatedCount, 1, 'убийство засчитано один раз');
   assert.equal(guild.boss.hp, 0, 'урон не применён повторно');
   assert.equal(guild.boss.damageLog.u1, body.damageDealt, 'damageLog без дубля');
@@ -576,8 +587,8 @@ test('убийство босса поднимает его уровень; но
   assert.equal(status, 200);
   assert.equal(body.defeated, true);
   assert.equal(guild.boss.level, 4, 'уровень вырос сразу при убийстве (был 3)');
-  // Награда посчитана по старому уровню (3), а не по новому.
-  assert.equal(body.rewardAll.gold, (500 + 3 * 150) * ECON_SCALE);
+  // Награда посчитана по старому уровню (3), а не по новому (формула 1.8.0).
+  assert.equal(body.rewardAll.gold, (2000 + 3 * 800) * ECON_SCALE);
   // Имитация нового цикла: у сохранённого босса другой номер цикла → refreshRaidBoss
   // пересоздаёт его через newRaidBoss(guild.boss.level).
   guild.boss.cycle = -1;
@@ -728,4 +739,147 @@ test('создание гильдии с обычным названием по-
   const { status, body } = await post(app, '/api/guild/create', { userId: 'u1', name: 'Кровавый Легион' });
   assert.equal(status, 200);
   assert.equal(body.guild.name, 'Кровавый Легион');
+});
+
+// ── Релиз 1.8.0: награды босса ──
+
+test('личная награда за удар: hitGold = (300 + 100*level) * ECON_SCALE игроку', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user); // босс 3 уровня
+  const app = mkApp(user, guild);
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  const expected = (300 + 100 * 3) * ECON_SCALE;
+  assert.equal(body.reward.gold, expected, 'reward.gold — личная награда за удар');
+  assert.equal(user.resources.gold, expected, 'золото начислено игроку');
+  assert.ok(body.reward.treasuryGold > 0, 'казна по-прежнему получает долю урона');
+  assert.equal(body.reward.toAlliance, true);
+});
+
+test('казна за удар: actualDmg/16 * ECON_SCALE (было /8)', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild, {}, { bigDamage: true });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(body.reward.treasuryGold, Math.round(body.damageDealt / 16) * ECON_SCALE);
+  // В казну попадает награда с капом вместимости (50000 + уровень×15000).
+  const treasuryCap = 50000 + guild.buildings.treasury * 15000;
+  assert.equal(guild.treasury.gold, Math.min(treasuryCap, body.reward.treasuryGold));
+});
+
+test('kill-награда: топ-1 +50%, топ-2-3 +25%, усиленный сундук — топ-3 (не добившему)', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user); // босс 3 уровня
+  guild.boss.hp = 10; // u1 добивает, но его урон (10) — минимальный в damageLog
+  guild.boss.damageLog = { u2: 5000, u3: 3000, u4: 1000 };
+  guild.members.push('u2', 'u3', 'u4');
+  const kv = {
+    u2: { ...mkUser(), id: 'u2' },
+    u3: { ...mkUser(), id: 'u3' },
+    u4: { ...mkUser(), id: 'u4' },
+  };
+  const chestGrants = [];
+  const app = mkApp(user, guild, {}, {
+    kv,
+    bigDamage: true,
+    grantBossChestDrop: (u, kind) => { chestGrants.push({ userId: u.id, kind }); return { kind }; },
+  });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(body.defeated, true);
+  const base = { gold: (2000 + 3 * 800) * ECON_SCALE, crystals: 15 + 3 * 3, bloodRubies: 20 + 3 * 5 };
+  assert.deepEqual(body.rewardAll, base, 'базовая kill-награда по формуле 1.8.0');
+  assert.equal(kv.u2.resources.gold, Math.round(base.gold * 1.5), 'топ-1: +50%');
+  assert.equal(kv.u3.resources.gold, Math.round(base.gold * 1.25), 'топ-2: +25%');
+  assert.equal(kv.u4.resources.gold, Math.round(base.gold * 1.25), 'топ-3: +25%');
+  // Добивший (u1) — 4-й по урону: базовая награда, без сундука.
+  assert.equal(user.resources.gold, body.reward.gold + base.gold, 'добивший вне топ-3: hitGold + база');
+  assert.deepEqual(
+    chestGrants.map((g) => g.userId).sort(),
+    ['u2', 'u3', 'u4'],
+    'усиленный сундук — топ-3 по урону, а не добившему',
+  );
+  assert.equal(body.bossChestDrop, null, 'добивший вне топ-3 — сундука в ответе нет');
+});
+
+test('частичная выплата: цикл без убийства — 50% kill-награды пропорционально доле урона, level-1', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  // Прошлый цикл: босс 3 уровня пережил окно, урон был у u1 (75%) и u2 (25%).
+  guild.boss = {
+    ...mkBoss(3),
+    cycle: -1, // истёкший цикл → refreshRaidBoss пересоздаст босса
+    hp: 500, // пережил окно
+    damageLog: { u1: 3000, u2: 1000 },
+  };
+  const other = { ...mkUser(), id: 'u2' };
+  guild.members.push('u2');
+  const app = mkApp(user, guild, {}, { kv: { u2: other }, squadPowers: { u1: 1000, u2: 1000 } });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  // Респавн: босс пережил окно → уровень -1.
+  assert.equal(guild.boss.level, 2, 'босс пережил окно — level -1');
+  const killReward = { gold: (2000 + 3 * 800) * ECON_SCALE, crystals: 15 + 3 * 3, bloodRubies: 20 + 3 * 5 };
+  const hitGold = (300 + 100 * 2) * ECON_SCALE; // удар по новому боссу 2 уровня
+  const u1Partial = Math.round(killReward.gold * 0.5 * 0.75);
+  assert.equal(user.resources.gold, hitGold + u1Partial, 'u1: hitGold + 50% × доля 75%');
+  assert.equal(other.resources.gold, Math.round(killReward.gold * 0.5 * 0.25), 'u2: 50% × доля 25%');
+  assert.ok((other.bloodRubies || 0) > 0, 'рубины частичной выплаты начислены');
+  assert.equal(guild.bossPartialPayout, undefined, 'маркер выплаты снят');
+  // Получатель вне памяти сохранён вместе с выплатой.
+  const lastSave = app.locals.saves.at(-1) || [];
+  assert.ok(lastSave.includes('u2'), 'u2 сохранён в saveDataToDisk');
+  // Повторная атака — выплата не дублируется.
+  user.guildBossStats.lastAt = 0;
+  user.guildBossStats.recoverUntil = 0;
+  const u2Gold = other.resources.gold;
+  await attack(app, {});
+  assert.equal(other.resources.gold, u2Gold, 'частичная выплата одноразовая');
+});
+
+test('частичная выплата не положена после убитого босса (hp = 0)', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  guild.boss = {
+    ...mkBoss(3),
+    cycle: -1,
+    hp: 0, // босс был убит в прошлом цикле — уровень уже поднят при убийстве
+    damageLog: { u1: 3000 },
+  };
+  const app = mkApp(user, guild, {}, { squadPowers: { u1: 1000 } });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.boss.level, 3, 'уровень сохранён (уже вырос при убийстве)');
+  assert.equal(guild.bossPartialPayout, undefined, 'маркера частичной выплаты нет');
+  assert.equal(body.defeated, false);
+});
+
+test('HP босса: неактивные члены (lastSeenAt > 7 дней) не раздувают HP', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const inactive = { ...mkUser(), id: 'u2' };
+  inactive.allianceActivity.lastSeenAt = Date.now() - 8 * 24 * 60 * 60 * 1000; // 8 дней назад
+  guild.members.push('u2');
+  guild.boss = { ...mkBoss(1), maxHp: 80000, hp: 80000, scaledPower: 0, powerPending: true };
+  const app = mkApp(user, guild, {}, { kv: { u2: inactive }, squadPowers: { u1: 1000, u2: 9000 } });
+  const { status } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.boss.scaledPower, 1000, 'учтён только активный член');
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 1000 / 1250)));
+});
+
+test('HP босса: пол 1 активный член — без активных HP от сильнейшего', async () => {
+  const user = mkUser();
+  user.allianceActivity.lastSeenAt = Date.now() - 8 * 24 * 60 * 60 * 1000; // сам неактивен
+  const guild = mkGuild(user);
+  const inactive = { ...mkUser(), id: 'u2' };
+  inactive.allianceActivity.lastSeenAt = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  guild.members.push('u2');
+  guild.boss = { ...mkBoss(1), maxHp: 80000, hp: 80000, scaledPower: 0, powerPending: true };
+  const app = mkApp(user, guild, {}, { kv: { u2: inactive }, squadPowers: { u1: 1000, u2: 9000 } });
+  const { status } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.boss.scaledPower, 9000, 'пол 1 член — HP от сильнейшего члена альянса');
+  assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 9000 / 1250)));
 });

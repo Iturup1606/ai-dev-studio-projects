@@ -119,8 +119,12 @@ function contestRefsFor(user, mid) {
 /** Лидерборд конкурса за текущий месяц: [{ rank, userId, nick, refs, prize }]. */
 function contestLeaderboard(usersMap, now = Date.now(), limit = 30) {
   const mid = monthIndex(now);
+  // Ник берём через displayLordName (поле firstName). Раньше читались
+  // НЕСУЩЕСТВУЮЩИЕ поля lordNick/nick — все строки приходили с nick:null, и в
+  // конкурсе вместо игроков показывались «Безымянные лорды».
+  const { displayLordName } = require('./lord-name');
   const rows = Object.values(usersMap || {})
-    .map((u) => ({ userId: u.id, nick: u.lordNick || u.nick || null, refs: contestRefsFor(u, mid) }))
+    .map((u) => ({ userId: u.id, nick: displayLordName(u) || null, refs: contestRefsFor(u, mid) }))
     .filter((r) => r.refs > 0)
     .sort((a, b) => b.refs - a.refs)
     .slice(0, limit)

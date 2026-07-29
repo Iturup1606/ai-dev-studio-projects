@@ -129,6 +129,14 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
           <b>{contest.myRefs}</b>
           <button type="button" className="lo-invite-btn" onClick={() => onInvite && onInvite()}>{t('offer.inviteCta')}</button>
         </div>
+        {/* В конкурс идут только КВАЛИФИЦИРОВАННЫЕ рефералы — говорим об этом явно,
+            иначе «пригласил, а счётчик 0» выглядит поломкой. */}
+        <p className="lo-contest-req">
+          ℹ️ {t('offer.contestReq', {
+            level: contest.requirement?.lordLevel ?? 6,
+            wins: contest.requirement?.wins ?? 5,
+          })}
+        </p>
 
         <div className="lo-prizes">
           {contest.prizes.map((p, i) => {

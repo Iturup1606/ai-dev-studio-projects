@@ -75,3 +75,6 @@
 
 .lo-status { margin: 0 0 10px; font-size: 12.5px; color: #6fcf97; text-align: center; }
 .lo-status--err { color: #e88; }
+
+/* Условие зачёта реферала в конкурсе — чтобы «пригласил, а счётчик 0» не читалось как баг. */
+.lo-contest-req { margin: 4px 0 0; font-size: 11px; color: var(--text-muted, #9aa6bf); line-height: 1.35; }

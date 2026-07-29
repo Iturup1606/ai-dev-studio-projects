@@ -67,7 +67,10 @@ const DEFAULT_LIMITS = {
   '/api/alliance/chest/claim': { windowMs: 60_000, max: 20 },
   '/api/alliance/help/click': { windowMs: 60_000, max: 40 },
   '/api/alliance/war/declare': { windowMs: 60_000, max: 5 },
-  '/api/alliance/war/raid': { windowMs: 60_000, max: 15 },
+  // 1.8.0: войны v2 — бой с целью, союзники, состояние войны.
+  '/api/alliance/war/attack': { windowMs: 60_000, max: 15 },
+  '/api/alliance/war/assist': { windowMs: 60_000, max: 5 },
+  '/api/alliance/war/state/:userId': { windowMs: 60_000, max: 30 },
   '/api/alliance/chat/send': { windowMs: 60_000, max: 30 },
   '/api/research/claim': { windowMs: 60_000, max: 20 },
   '/api/expedition/claim': { windowMs: 60_000, max: 5 },

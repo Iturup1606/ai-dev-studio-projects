@@ -6,6 +6,7 @@ import AllianceBrowser from '../components/AllianceBrowser';
 import AllianceOverview from '../components/AllianceOverview';
 import AllianceMembersPanel from '../components/AllianceMembersPanel';
 import AllianceWarRoom from '../components/AllianceWarRoom';
+import AllianceChatPanel from '../components/AllianceChatPanel';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
@@ -512,11 +513,13 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         {Object.values(buildings).map((b) => {
           const lvl = guild.buildings?.[b.id] || 1;
           const maxed = lvl >= b.maxLevel;
-          // Стоимость следующего уровня (та же формула, что на бэке: base × costScale^lvl).
-          const cost = maxed ? null : {
-            glory: Math.round((b.baseCost?.glory || 0) * Math.pow(b.costScale || 1.4, lvl)),
-            gold: Math.round((b.baseCost?.gold || 0) * Math.pow(b.costScale || 1.4, lvl)),
-          };
+          // Полная стоимость следующего уровня: слава + казна (gold/wood/stone/iron).
+          // Та же формула, что на бэке (alliance-config buildingUpgradeCost):
+          // каждый ресурс baseCost × costScale^lvl. Конфиг приезжает с /api/alliance/config.
+          const scale = Math.pow(b.costScale || 1.4, lvl);
+          const cost = maxed ? null : Object.fromEntries(
+            Object.entries(b.baseCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
+          );
           return (
             <div key={b.id} className="alliance-building-card">
               <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
@@ -525,9 +528,11 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
               <p className="alliance-building-lvl">{t('alliance.hq.buildingLvl', { n: lvl, max: b.maxLevel })}</p>
               {cost && (
                 <p className="alliance-building-cost">
-                  🏅 {fmt(cost.glory)}
-                  {' · '}
-                  <ResourceIcon type="gold" size="xs" /> {fmt(cost.gold)}
+                  {['glory', 'gold', 'wood', 'stone', 'iron'].filter((k) => cost[k] > 0).map((k) => (
+                    <span key={k} className="alliance-cost-item">
+                      {k === 'glory' ? '🏅' : <ResourceIcon type={k} size="xs" />} {fmt(cost[k])}
+                    </span>
+                  ))}
                 </p>
               )}
               {maxed && <p className="alliance-building-cost alliance-building-cost--max">{t('alliance.hq.maxLevel')}</p>}
@@ -550,6 +555,14 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
           const curBonus = lvl * (tech.perLevel || 0);
           const nextBonus = curBonus + (tech.perLevel || 0);
           const cost = maxed ? null : Math.round((tech.baseCost || 0) * Math.pow(tech.costScale || 1.5, lvl));
+          // Цена в ресурсах казны (та же шкала, что слава — alliance-config techResourceCost).
+          const resScale = Math.pow(tech.costScale || 1.5, lvl);
+          const resCost = maxed ? {} : Object.fromEntries(
+            Object.entries(tech.resCost || {}).map(([k, v]) => [k, Math.round(v * resScale)]),
+          );
+          // Гейт Академии показываем заранее: кнопка disabled + причина.
+          const academyLvl = guild.buildings?.academy || 0;
+          const academyLocked = (tech.requiresAcademy || 0) > academyLvl;
           return (
             <div key={tech.id} className="alliance-tech-row">
               <AllianceIcon src={ALLIANCE_TECH_ICONS[tech.id] || tech.icon} className="alliance-tech-icon" />
@@ -560,10 +573,28 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
                   {t('alliance.hq.techEffect', { cur: `+${curBonus}${unit}` })}
                   {!maxed && <span className="alliance-tech-effect__next"> → +{nextBonus}{unit}</span>}
                 </p>
-                {cost != null && <p className="alliance-tech-cost">🏅 {fmt(cost)}</p>}
+                {cost != null && (
+                  <p className="alliance-tech-cost">
+                    <span className="alliance-cost-item">🏅 {fmt(cost)}</span>
+                    {['gold', 'wood', 'stone', 'iron'].filter((k) => resCost[k] > 0).map((k) => (
+                      <span key={k} className="alliance-cost-item">
+                        <ResourceIcon type={k} size="xs" /> {fmt(resCost[k])}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {academyLocked && (
+                  <p className="alliance-tech-locked">{t('alliance.hq.techRequiresAcademy', { n: tech.requiresAcademy })}</p>
+                )}
               </div>
               {canManage && !maxed && (
-                <button type="button" className="btn-tiny alliance-tech-btn" disabled={busy} onClick={() => upgradeTech(tech.id)}>+</button>
+                <button
+                  type="button"
+                  className="btn-tiny alliance-tech-btn"
+                  disabled={busy || academyLocked}
+                  title={academyLocked ? t('alliance.hq.techRequiresAcademy', { n: tech.requiresAcademy }) : undefined}
+                  onClick={() => upgradeTech(tech.id)}
+                >+</button>
               )}
             </div>
           );
@@ -1102,7 +1133,7 @@ function AllianceScreen({
       </div>
 
       <div className="castle-inner-tabs alliance-tabs">
-        {['info', 'members', 'hq', 'siege', 'boss', 'war'].map((id) => (
+        {['info', 'members', 'hq', 'siege', 'boss', 'war', 'chat'].map((id) => (
           <button key={id} type="button" className={`cit-btn ${tab === id ? 'cit-active' : ''}`} onClick={() => setTab(id)}>
             <AllianceIcon src={ALLIANCE_TAB_ICONS[id]} className="alliance-tab-icon" />
             {t(`alliance.tabs.${id}`)}
@@ -1167,6 +1198,9 @@ function AllianceScreen({
           freeSquads={freeSquads}
           onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
         />
+      )}
+      {tab === 'chat' && (
+        <AllianceChatPanel userId={userId} />
       )}
       {tab === 'members' && (
         <AllianceMembersPanel

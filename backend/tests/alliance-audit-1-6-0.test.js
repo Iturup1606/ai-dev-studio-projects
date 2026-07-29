@@ -288,24 +288,34 @@ describe('технологии альянса — реальные эффект�
     }
   });
 
-  it('war_horn усиливает очки войны в рейде', async () => {
-    const attacker = mockUser('att');
+  it('war_horn усиливает урон войны в атаке (1.8.0: очки → урон)', async () => {
+    const { registerAllianceWarRoutes } = require('../routes/alliance-war');
+    const five = (p) => Array.from({ length: 5 }, (_, i) => `${p}${i + 1}`);
+    const attacker = mockUser('a1');
     attacker.guildId = 'g1';
-    const defender = mockUser('def');
+    const defender = mockUser('b1');
     defender.guildId = 'g2';
-    const g1 = alliance.ensureAllianceGuild({ ...mockGuild('att'), id: 'g1' });
-    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('def'), id: 'g2', ownerId: 'def', members: ['def'] });
-    g1.tech.war_horn = 1; // +8% к очкам войны
-    const war = { id: 'w1', attackerId: 'g1', defenderId: 'g2', startedAt: Date.now() - 1000, endsAt: Date.now() + 3600e3, points: { g1: 0, g2: 0 }, battles: [] };
+    const g1 = alliance.ensureAllianceGuild({ ...mockGuild('a1'), id: 'g1', members: five('a') });
+    const g2 = alliance.ensureAllianceGuild({ ...mockGuild('b1'), id: 'g2', ownerId: 'b1', members: five('b') });
+    g1.tech.war_horn = 1; // +8% к урону войны
+    const now = Date.now();
+    const war = {
+      id: 'w1', attackerId: 'g1', defenderId: 'g2',
+      declaredAt: now - 7 * 3600e3, startedAt: now - 7 * 3600e3,
+      prepEndsAt: now - 3600e3, endsAt: now + 3600e3,
+      declaredCost: config.WAR_DECLARE_COST_GOLD,
+      damage: { g1: 0, g2: 0 }, warProgress: {}, battleLimits: {},
+      recentAttackers: { g1: {}, g2: {} }, allies: [], battles: [],
+    };
     g1.activeWar = war;
     g2.activeWar = war;
-    const users = { att: attacker, def: defender };
+    const users = { a1: attacker, b1: defender };
     const publicState = (u) => ({ id: u.id });
     const withConflictRetry = async (id, fn) => fn(users[id]);
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => { req.securityContext = { requestId: req.headers['x-request-id'] || null }; next(); });
-    registerAllianceRoutes(app, {
+    registerAllianceWarRoutes(app, {
       users,
       guilds: { g1, g2 },
       heroPower: () => 0,
@@ -313,24 +323,24 @@ describe('технологии альянса — реальные эффект�
       saveDataToDisk: () => {},
       withIdempotentResult: createRequestReplay({ withConflictRetry, publicState }),
       respondPersistError: (res, e) => res.status(500).json({ error: String(e?.message || e) }),
-      BUILDINGS: alliance.BUILDINGS,
-      TECH_TREE: alliance.TECH_TREE,
+      findUser: async (id) => users[id] || null,
       requireServerBattleTeam: () => ({ ok: true, heroUids: ['h1'] }),
       buildPlayerBattleTeam: (u) => ({ ok: true, team: [{ name: u.id, stats: {}, maxHp: 100 }], heroUids: ['h1'] }),
-      simulateBattle: () => ({ winner: 'A', powerA: 6000, powerB: 100, log: [] }),
+      simulateBattle: () => ({ winner: 'A', powerA: 6000, powerB: 100, log: [{ targetSide: 'B', damage: 1000 }] }),
       applyBattleDmg: () => {},
     });
     const server = await listen(app);
     try {
-      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/war/raid`, {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/war/attack`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'raid-wh-1' },
-        body: JSON.stringify({ userId: 'att', targetUserId: 'def' }),
+        body: JSON.stringify({ userId: 'a1', targetUserId: 'b1' }),
       });
       assert.equal(res.status, 200);
       const body = await res.json();
-      // База 25 + floor(6000/5000)=1 → 26; ×1.08 → 28.08 → 28.
-      assert.equal(body.warPoints, 28, 'war_horn +8% применён');
+      // 1000 базы × 1.05 (соло групповой бонус окна) × 1.08 (war_horn) = 1134.
+      assert.equal(body.damage, Math.round(1000 * 1.05 * 1.08), 'war_horn +8% применён к урону войны');
+      assert.equal(war.damage.g1, body.damage);
     } finally {
       server.close();
     }
@@ -367,6 +377,11 @@ describe('казна тратит 4 ресурса на апгрейды (1.6.0)
       heroPower: () => 0,
       publicState: (u) => ({ id: u.id }),
       saveDataToDisk: () => {},
+      withIdempotentResult: createRequestReplay({
+        withConflictRetry: async (id, fn) => fn({ owner }[id]),
+        publicState: (u) => ({ id: u.id }),
+      }),
+      respondPersistError: (res, e) => res.status(500).json({ error: String(e?.message || e) }),
       BUILDINGS: alliance.BUILDINGS,
       TECH_TREE: alliance.TECH_TREE,
     });
@@ -402,11 +417,13 @@ describe('казна тратит 4 ресурса на апгрейды (1.6.0)
 
 // ── Фиксы 5/10: награды босса и dailyLimit ──
 
-describe('publicAlliance boss — rewards × ECON_SCALE и dailyLimit из конфига (1.6.0)', () => {
-  it('rewards.gold масштабирован, dailyLimit = GUILD_BOSS_DAILY_MAX', () => {
+describe('publicAlliance boss — rewards × ECON_SCALE и dailyLimit из конфига (1.6.0/1.8.0)', () => {
+  it('rewards совпадают с kill-формулой 1.8.0, dailyLimit = GUILD_BOSS_DAILY_MAX', () => {
     const guild = alliance.ensureAllianceGuild(mockGuild());
     const pub = alliance.publicAlliance(guild, { u1: mockUser() }, () => 0);
-    assert.equal(pub.boss.rewards.gold, (500 + guild.boss.level * 150) * ECON_SCALE);
+    assert.equal(pub.boss.rewards.gold, (2000 + guild.boss.level * 800) * ECON_SCALE);
+    assert.equal(pub.boss.rewards.crystals, 15 + guild.boss.level * 3);
+    assert.equal(pub.boss.rewards.bloodRubies, 20 + guild.boss.level * 5);
     assert.equal(pub.boss.dailyLimit, config.GUILD_BOSS_DAILY_MAX);
     assert.equal(config.GUILD_BOSS_DAILY_MAX, 5);
   });
@@ -438,7 +455,7 @@ describe('guild boss attack — детерминированный seed и battl
     registerGuildRoutes(app, {
       users: { u1: user },
       guilds: { g1: guild },
-      ac: { runAntiAbuseChecks: () => {}, chargeResources: () => ({ ok: true }) },
+      ac: { runAntiAbuseChecks: () => {}, chargeResources: () => ({ ok: true }), applyResourceChange: (u, deltas) => { u.resources.gold += deltas.gold || 0; } },
       heroPower: () => 0,
       publicState,
       saveDataToDisk: () => {},
@@ -604,17 +621,26 @@ describe('звёзды активности (1.6.0)', () => {
     assert.equal(pub.activity.totalStars, 1);
     assert.equal(pub.activity.target, config.ACTIVITY_WEEK_TARGET);
     assert.equal(pub.activity.chestClaimed, false);
-    assert.deepEqual(pub.activity.members, [{ userId: 'u1', stars: 1, lastSeenAt: user.allianceActivity.lastSeenAt }]);
+    assert.deepEqual(pub.activity.members, [{
+      userId: 'u1',
+      stars: 1,
+      weekStars: 1,
+      starsToday: 1,
+      lastSeenAt: user.allianceActivity.lastSeenAt,
+    }]);
   });
 
-  it('клейм недельного сундука: гейты, идемпотентность, сундук всем', async () => {
+  it('клейм недельного сундука: гейты, идемпотентность, сундук всем, TTL до конца недели', async () => {
     const owner = mockUser('owner');
     owner.guildId = 'g1';
     const officer = mockUser('officer');
     officer.guildId = 'g1';
-    const guild = alliance.ensureAllianceGuild({ ...mockGuild('owner'), members: ['owner', 'officer'] });
+    const recruit = mockUser('recruit');
+    recruit.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild({ ...mockGuild('owner'), members: ['owner', 'officer', 'recruit'] });
     guild.memberRoles.officer = 'officer';
-    const users = { owner, officer };
+    guild.memberRoles.recruit = 'recruit';
+    const users = { owner, officer, recruit };
     const publicState = (u) => ({ id: u.id });
     const withConflictRetry = async (id, fn) => fn(users[id]);
     const app = express();
@@ -642,23 +668,27 @@ describe('звёзды активности (1.6.0)', () => {
       assert.equal(res.status, 400);
       assert.equal((await res.json()).code, 'ACTIVITY_NOT_READY');
       guild.activity.stars = guild.activity.target;
-      // Не Магистр — 403.
-      res = await claim('officer', 'act-1');
+      // Рекрут — 403 (1.8.0: код ACTIVITY_NOT_MANAGER).
+      res = await claim('recruit', 'act-1');
       assert.equal(res.status, 403);
-      // Магистр — 200, сундук в общих сундуках альянса.
-      res = await claim('owner', 'act-2');
+      assert.equal((await res.json()).code, 'ACTIVITY_NOT_MANAGER');
+      // 1.8.0: офицер тоже может клеймить — 200, сундук в общих сундуках альянса.
+      res = await claim('officer', 'act-2');
       assert.equal(res.status, 200);
       const body = await res.json();
       const chest = guild.chests.find((c) => c.reason === 'activity_week');
       assert.ok(chest, 'сундук активности создан');
       assert.equal(chest.rewards.gold, 1500 * ECON_SCALE);
+      // 1.8.0: TTL сундука — до конца недели, а не стандартные сутки.
+      assert.equal(chest.expiresAt, alliance.activityWeekEndAt(), 'сундук живёт до конца недели');
+      assert.ok(chest.expiresAt > Date.now() + config.ALLIANCE_CHEST_TTL_MS || alliance.activityWeekEndAt() - Date.now() <= config.ALLIANCE_CHEST_TTL_MS, 'TTL не короче остатка недели');
       assert.equal(body.alliance.activity.chestClaimed, true);
-      // Повторный клейм новой транзакцией — 400 ACTIVITY_CLAIMED.
+      // Магистр после офицера — 400 ACTIVITY_CLAIMED (один сундук на неделю).
       res = await claim('owner', 'act-3');
       assert.equal(res.status, 400);
       assert.equal((await res.json()).code, 'ACTIVITY_CLAIMED');
       // Replay тем же requestId — кэшированный 200 без второго сундука.
-      res = await claim('owner', 'act-2');
+      res = await claim('officer', 'act-2');
       assert.equal(res.status, 200);
       assert.equal(guild.chests.filter((c) => c.reason === 'activity_week').length, 1, 'сундук один');
     } finally {

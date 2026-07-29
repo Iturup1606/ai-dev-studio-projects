@@ -1,9 +1,14 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 // api мокаем на уровне модуля — компоненты не ходят в сеть при маунте.
 vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
+// BattleScene тяжёлый (canvas/спрайты) — в тестах WarRoom подменяем заглушкой,
+// которая рендерит extraResultInfo (итог боя войны).
+vi.mock('./BattleScene', () => ({
+  default: (props) => <div data-testid="battle-scene-stub">{props.extraResultInfo}</div>,
+}));
 
 import { api } from '../utils/api.js';
 import { I18nProvider } from '../i18n';
@@ -203,6 +208,28 @@ describe('AllianceMembersPanel · участники', () => {
     expect(screen.getByText(/5m ago/i)).toBeTruthy(); // u2 — 5 минут назад
   });
 
+  it('1.8.0: starsToday/3 в тултипе глифа, weekStars в строке участника', () => {
+    const guild = {
+      ...GUILD,
+      activity: {
+        ...GUILD.activity,
+        members: [
+          { userId: 'u1', starsToday: 2, weekStars: 11, lastSeenAt: Date.now() - 30 * 1000 },
+          { userId: 'u2', starsToday: 0, weekStars: 4, lastSeenAt: Date.now() - 5 * 60 * 1000 },
+        ],
+      },
+    };
+    wrap(
+      <AllianceMembersPanel userId="u1" guild={guild} isMagister onUpdate={() => {}} onLeave={() => {}} />,
+    );
+    // Глиф рисуется по дневным звёздам, тултип — «2/3 stars today».
+    const glyph = screen.getByText('★★☆');
+    expect(glyph.title).toContain('2/3 stars today');
+    // В списке — недельная сумма.
+    expect(screen.getByText(/11 this week/)).toBeTruthy();
+    expect(screen.getByText(/4 this week/)).toBeTruthy();
+  });
+
   it('кик для Магистра: кнопка → Confirm-модалка → POST /api/guild/kick', async () => {
     api.mockResolvedValue({ ok: true, guild: { id: 'g1' } });
     const onUpdate = vi.fn();
@@ -235,75 +262,246 @@ describe('lastSeenLabel / starsLabel · хелперы', () => {
   });
 });
 
-describe('AllianceWarRoom · война', () => {
-  const WAR_GUILD = {
-    ...GUILD,
-    activeWar: {
-      id: 'w1',
-      attackerId: 'g1',
-      defenderId: 'g2',
-      startedAt: Date.now() - 3600000,
-      endsAt: Date.now() + 3600000,
-      points: { g1: 40, g2: 25 },
-      battles: [],
+describe('AllianceWarRoom · война 1.8.0 (фазы по спеке)', () => {
+  const OPPONENT = { id: 'g2', name: 'Iron Pact', tag: 'IP', emblem: { shield: 'round', symbol: '⚔️', color: '#1a3a6b' } };
+  const LIST = [
+    { id: 'g1', name: 'Blood Wolves', tag: 'BW', level: 5, memberCount: 12 },
+    { id: 'g2', name: 'Iron Pact', tag: 'IP', level: 3, memberCount: 30 },
+    { id: 'g3', name: 'Tiny Crew', tag: 'TC', level: 1, memberCount: 3 },
+  ];
+  const ACTIVE_STATE = {
+    phase: 'active',
+    war: {
+      opponent: OPPONENT,
+      prepEndsAt: Date.now() - 3600000,
+      endsAt: Date.now() + 7200000,
+      damage: { ours: 950, theirs: 800 },
+      targets: [
+        { userId: 'e1', nick: 'Weakling', power: 10000, beaten: false },
+        { userId: 'e2', nick: 'Bossman', power: 90000, beaten: true },
+        { userId: 'e3', nick: 'Midgard', power: 50000, beaten: false },
+      ],
+      myProgress: { beatenCount: 1, totalTargets: 3, cycle: 2, battlesLeft: 2, hourResetsAt: Date.now() + 600000 },
+      groupBonus: { attackers: 3, mult: 1.5, expiresAt: Date.now() + 300000 },
+      allies: [{ userId: 'a1', nick: 'Ally Nick', side: 'ours', warId: 'w9' }],
+      canDeclare: false,
     },
   };
-  const LIST = [
-    { id: 'g1', name: 'Blood Wolves', tag: 'BW', level: 5 },
-    { id: 'g2', name: 'Iron Pact', tag: 'IP', level: 3 },
-  ];
 
-  it('рендерит текущую войну: противник, очки, таймер', async () => {
-    api.mockResolvedValue({ targets: [] });
-    wrap(
-      <AllianceWarRoom userId="u1" guild={WAR_GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
-    );
-    const card = await screen.findByTestId('war-card');
-    expect(card.textContent).toContain('Iron Pact');
-    expect(card.textContent).toContain('40');
-    expect(card.textContent).toContain('25');
-    expect(card.textContent).toMatch(/Ends in/);
-  });
-
-  it('рейд по цели: POST raid → карточка результата', async () => {
-    api.mockImplementation((url, body) => {
-      if (url.startsWith('/api/alliance/war/targets/')) {
-        return Promise.resolve({ targets: [{ id: 'e1', firstName: 'Enemy', power: 50000 }] });
-      }
-      if (url === '/api/alliance/war/raid') {
-        return Promise.resolve({ won: true, warPoints: 30, result: { winner: 'A', powerA: 90000, powerB: 50000 }, alliance: { id: 'g1' } });
-      }
+  it('фаза active: полоса урона, бои часа, групповой бонус, цели по убыванию мощи', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) return Promise.resolve(ACTIVE_STATE);
       return Promise.resolve({});
     });
-    const onUpdate = vi.fn();
-    wrap(
-      <AllianceWarRoom userId="u1" guild={WAR_GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={onUpdate} />,
-    );
-    await screen.findByTestId('war-card');
-    await waitFor(() => {
-      const select = document.querySelector('.alliance-war-raid-row select');
-      expect(select.options.length).toBe(2);
-    });
-    fireEvent.change(document.querySelector('.alliance-war-raid-row select'), { target: { value: 'e1' } });
-    fireEvent.click(screen.getByRole('button', { name: '⚔ Raid' }));
-    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/alliance/war/raid', { userId: 'u1', targetUserId: 'e1' }));
-    const result = await screen.findByTestId('raid-result');
-    expect(result.textContent).toContain('Victory');
-    expect(result.textContent).toContain('30');
-  });
-
-  it('без войны — офицер видит форму объявления войны', () => {
     wrap(
       <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
     );
-    expect(screen.getByText(/No active war/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Declare war/i })).toBeTruthy();
+    const card = await screen.findByTestId('war-phase-active');
+    expect(card.textContent).toContain('Iron Pact');
+    // Полоса урона наша/ихняя с числами.
+    const bar = screen.getByTestId('war-damage-bar');
+    expect(bar.textContent).toContain('950');
+    expect(bar.textContent).toContain('800');
+    // Счётчик боёв часа и прогресс целей/цикла.
+    const progress = screen.getByTestId('war-progress');
+    expect(progress.textContent).toContain('Battles this hour: 2');
+    expect(progress.textContent).toContain('1/3');
+    expect(progress.textContent).toContain('cycle 2');
+    // Индикатор группового бонуса: множитель и число атакующих.
+    const bonus = screen.getByTestId('war-group-bonus');
+    expect(bonus.textContent).toContain('×1.5');
+    expect(bonus.textContent).toContain('attackers: 3');
+    // Цели отсортированы по убыванию мощи (backend отдал неотсортированно — сортируем на фронте).
+    const targets = screen.getAllByTestId(/^war-target-/);
+    expect(targets[0].textContent).toContain('Bossman');
+    expect(targets[1].textContent).toContain('Midgard');
+    expect(targets[2].textContent).toContain('Weakling');
+    // Побитая цель помечена и без кнопки атаки.
+    expect(targets[0].textContent).toContain('beaten');
+    expect(within(targets[0]).queryByRole('button')).toBeNull();
+    expect(within(targets[1]).getByRole('button', { name: /Attack/ })).toBeTruthy();
   });
 
-  it('без войны — обычный член не видит кнопку объявления', () => {
+  it('неактивный групповой бонус показывает подсказку', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({
+          phase: 'active',
+          war: { ...ACTIVE_STATE.war, groupBonus: { attackers: 0, mult: 1, expiresAt: Date.now() - 1000 } },
+        });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-active');
+    expect(screen.getByTestId('war-group-bonus').textContent).toContain('Group bonus inactive');
+  });
+
+  it('атака по цели: POST war/attack → BattleScene с уроном и бонусом', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) return Promise.resolve(ACTIVE_STATE);
+      if (url === '/api/alliance/war/attack') {
+        return Promise.resolve({
+          result: { winner: 'A', rounds: [] },
+          battleMeta: { theme: 'war' },
+          damageDealt: 5000,
+          groupBonusMult: 1.5,
+          targetBeaten: true,
+          war: ACTIVE_STATE.war,
+        });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-active');
+    fireEvent.click(within(screen.getByTestId('war-target-e3')).getByRole('button', { name: /Attack/ }));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/alliance/war/attack', { userId: 'u1', targetUserId: 'e3' }));
+    const scene = await screen.findByTestId('battle-scene-stub');
+    expect(scene.textContent).toContain('War damage: 5.0K');
+    expect(scene.textContent).toContain('Group bonus ×1.5');
+    expect(scene.textContent).toContain('Target beaten!');
+  });
+
+  it('assist: кнопка «помочь» шлёт warId и сторону союзника', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) return Promise.resolve(ACTIVE_STATE);
+      if (url === '/api/alliance/war/assist') return Promise.resolve({ ok: true });
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-active');
+    fireEvent.click(screen.getByRole('button', { name: 'Assist' }));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/alliance/war/assist', { userId: 'u1', warId: 'w9', side: 'ours' }));
+  });
+
+  it('фаза preparing: карточка «Война через X ч» с обратным отсчётом', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({ phase: 'preparing', war: { opponent: OPPONENT, prepEndsAt: Date.now() + 2 * 3600000 } });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    const card = await screen.findByTestId('war-phase-preparing');
+    expect(card.textContent).toContain('Iron Pact');
+    expect(card.textContent).toMatch(/War starts in: 2:/);
+  });
+
+  it('фаза none: список кланов с ценой, гейт ≥5 участников, объявление войны', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({ phase: 'none', canDeclare: true, declareCost: { gold: 500 }, assistable: [] });
+      }
+      if (url === '/api/alliance/war/declare') return Promise.resolve({ ok: true });
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    const card = await screen.findByTestId('war-phase-none');
+    // Цена объявления (declareCost.gold) из state.
+    expect(card.textContent).toContain('500');
+    // Альянс с <5 участников — вместо кнопки причина.
+    expect(card.textContent).toContain('needs ≥5 members');
+    expect(screen.queryByTestId('war-declare-g3')).toBeNull();
+    // Валидная цель — POST declare с targetGuildId.
+    fireEvent.click(screen.getByTestId('war-declare-g2'));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/alliance/war/declare', { userId: 'u1', targetGuildId: 'g2' }));
+  });
+
+  it('фаза none: обычный член не видит список объявления', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) return Promise.resolve({ phase: 'none', canDeclare: true });
+      return Promise.resolve({});
+    });
     wrap(
       <AllianceWarRoom userId="u2" guild={GUILD} canManage={false} guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
     );
-    expect(screen.queryByRole('button', { name: /Declare war/i })).toBeNull();
+    await screen.findByTestId('war-phase-none');
+    expect(screen.queryByTestId('war-declare')).toBeNull();
+  });
+
+  it('assistable: строка «тег vs тег», клик «За атакующих» шлёт side=allianceId атакующего', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({
+          phase: 'none',
+          war: null,
+          canDeclare: true,
+          declareCost: { gold: 500 },
+          assistable: [{
+            warId: 'w7',
+            attacker: { allianceId: 'g9', tag: 'AAA', name: 'Axe Alliance', full: false },
+            defender: { allianceId: 'g10', tag: 'DDD', name: 'Shield Order', full: false },
+            endsAt: Date.now() + 3600000,
+          }],
+        });
+      }
+      if (url === '/api/alliance/war/assist') return Promise.resolve({ ok: true });
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-none');
+    const row = await screen.findByTestId('war-assistable-w7');
+    expect(row.textContent).toContain('[AAA]');
+    expect(row.textContent).toContain('[DDD]');
+    expect(row.textContent).toMatch(/Ends in: 1:/);
+    fireEvent.click(within(row).getByRole('button', { name: 'For attackers' }));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/alliance/war/assist', { userId: 'u1', warId: 'w7', side: 'g9' }));
+  });
+
+  it('assistable: full=true блокирует кнопку стороны, пустой список — блок не показывается', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({
+          phase: 'none',
+          war: null,
+          canDeclare: true,
+          declareCost: { gold: 500 },
+          assistable: [{
+            warId: 'w8',
+            attacker: { allianceId: 'g9', tag: 'AAA', name: 'Axe Alliance', full: true },
+            defender: { allianceId: 'g10', tag: 'DDD', name: 'Shield Order', full: false },
+            endsAt: Date.now() + 3600000,
+          }],
+        });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    const row = await screen.findByTestId('war-assistable-w8');
+    // Сторона с full — disabled + подсказка про лимит 3 союзников.
+    const attackersBtn = within(row).getByRole('button', { name: 'For attackers' });
+    expect(attackersBtn.disabled).toBe(true);
+    expect(attackersBtn.title).toContain('max 3');
+    expect(within(row).getByRole('button', { name: 'For defenders' }).disabled).toBe(false);
+    fireEvent.click(attackersBtn);
+    expect(api).not.toHaveBeenCalledWith('/api/alliance/war/assist', expect.anything());
+  });
+
+  it('assistable пуст — блок «Помочь союзником» не рендерится', async () => {
+    api.mockImplementation((url) => {
+      if (url.startsWith('/api/alliance/war/state/')) {
+        return Promise.resolve({ phase: 'none', canDeclare: true, declareCost: { gold: 500 }, assistable: [] });
+      }
+      return Promise.resolve({});
+    });
+    wrap(
+      <AllianceWarRoom userId="u1" guild={GUILD} canManage guildList={LIST} warBoard={[]} onUpdate={() => {}} />,
+    );
+    await screen.findByTestId('war-phase-none');
+    expect(screen.queryByTestId('war-assistable')).toBeNull();
   });
 });

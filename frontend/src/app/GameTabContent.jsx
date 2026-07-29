@@ -316,6 +316,7 @@ export default function GameTabContent(props) {
         wins={winsDisplay}
         losses={lossesDisplay}
         referralCount={user.referralCount || 0}
+        referralJoined={user.referralJoinedCount || 0}
         onLocalReward={(data) => data?.user && setUser(data.user)}
         onUserUpdate={setUser}
         onNickChanged={(name) => { setLordNick(name); try { localStorage.setItem('eradon_nick', name); } catch { /* ignore */ } }}

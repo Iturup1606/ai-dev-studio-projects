@@ -132,6 +132,8 @@ const {
   goldSummonLeft,
   publicGoldSummonStatus,
   referralMeetsQualification,
+  REFERRAL_QUALIFY_LEVEL,
+  REFERRAL_QUALIFY_WINS,
   capOfflineSeconds,
 } = require('./economy-limits');
 const {
@@ -208,6 +210,7 @@ const { registerBuildingRoutes } = require('./routes/buildings');
 const { registerBattleRoutes } = require('./routes/battle');
 const { ensureMapDailyAttempts } = require('./battle-context');
 const { registerAllianceRoutes } = require('./routes/alliance');
+const { registerAllianceWarRoutes } = require('./routes/alliance-war');
 const { registerSocialRoutes } = require('./routes/social');
 const { registerCraftRoutes } = require('./routes/craft');
 const { registerGuildRoutes } = require('./routes/guild');
@@ -1776,6 +1779,16 @@ function ensureUser(userId, profile = {}, refBy = null) {
   if (refBy && users[refBy] && refBy !== userId) {
     users[userId].referredBy = refBy;
     users[userId].referralPending = true;
+    // Счётчик ПРИСОЕДИНИВШИХСЯ по ссылке (в отличие от referralCount, который
+    // растёт только после квалификации друга). Без него реферер видел «0
+    // приглашённых» даже когда друзья зашли, и система выглядела нерабочей.
+    const inviter = users[refBy];
+    if (!Array.isArray(inviter.referralJoinedIds)) inviter.referralJoinedIds = [];
+    if (!inviter.referralJoinedIds.includes(userId)) {
+      inviter.referralJoinedIds.push(userId);
+      if (inviter.referralJoinedIds.length > 500) inviter.referralJoinedIds.shift();
+      inviter.referralJoinedCount = inviter.referralJoinedIds.length;
+    }
   }
   return users[userId];
 }
@@ -2201,6 +2214,9 @@ function publicState(user, { lite = false } = {}) {
     battleTeamPower: battleTeamPower(user),
     powerBreakdown: userPowerBreakdown(user),
     referralCount: user.referralCount || 0,
+    // Присоединились по ссылке (включая ещё не квалифицированных) — чтобы игрок
+    // видел, что приглашения работают, а не «0» до Лорда 6 у друга.
+    referralJoinedCount: user.referralJoinedCount || (user.referralJoinedIds || []).length || 0,
     loginStreak: user.loginStreak || 0,
     dailyClaimedToday: !!user.dailyClaimedToday,
     // Остаток дневного лимита золотого алтаря и флаг обрезки оффлайн-дохода капом 12ч.
@@ -2618,13 +2634,50 @@ app.post('/api/init', guardAsync(async (req, res) => {
 }));
 
 // Лимит-оффер (3 легендарки недели) + конкурс «Кровавый Призыв» (месячный).
+// Список приглашённых друзей игрока: имена + прогресс до квалификации.
+// Источник — полный снапшот игроков (KV, кэш 25с), а не in-memory: иначе на
+// serverless список был бы пуст. Фильтр по referredBy — авторитетная связь,
+// имена и прогресс всегда актуальные (без дублирования данных у реферера).
+app.get('/api/referral/friends/:userId', guardAsync(async (req, res) => {
+  const userId = req.params.userId;
+  // Свой список рефералов может смотреть только сам игрок: иначе по чужому id
+  // можно было бы вытащить имена приглашённых другого игрока.
+  if (req.authenticatedUserId && req.authenticatedUserId !== userId) {
+    return res.status(403).json({ error: 'forbidden', code: 'FORBIDDEN' });
+  }
+  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  const friends = Object.values(allUsers)
+    .filter((u) => u && u.referredBy === userId && u.id !== userId)
+    .map((u) => ({
+      id: u.id,
+      name: displayLordName(u),
+      lordLevel: u.lordLevel || 1,
+      wins: u.wins || 0,
+      qualified: referralMeetsQualification(u),
+      joinedAt: u.createdAt || 0,
+    }))
+    .sort((a, b) => (b.qualified - a.qualified) || (b.joinedAt - a.joinedAt));
+  res.json({
+    friends,
+    joined: friends.length,
+    qualified: friends.filter((f) => f.qualified).length,
+    // Условия награды — фронт показывает их игроку, чтобы «награда не пришла»
+    // не выглядело поломкой.
+    requirement: { lordLevel: REFERRAL_QUALIFY_LEVEL, wins: REFERRAL_QUALIFY_WINS },
+    reward: { crystals: REFERRAL_REWARD_CRYSTALS, gold: REFERRAL_REWARD_GOLD * ECON_SCALE },
+  });
+}));
+
 app.get('/api/limited-offer', guardAsync(async (req, res) => {
   const now = Date.now();
   const offer = limitedOffer.currentWeeklyOffer(now);
   // Лидерборд — по ВСЕМ игрокам (как обычные лидерборды), не только in-memory.
   const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
   const leaderboard = limitedOffer.contestLeaderboard(allUsers, now, 30);
-  const user = req.query.userId ? users[req.query.userId] : null;
+  // Профиль игрока берём из полного снапшота (KV), а не только из памяти
+  // инстанса: на serverless users[userId] часто пуст, и «мои рефералы» в
+  // конкурсе всегда показывались как 0.
+  const user = req.query.userId ? (users[req.query.userId] || allUsers[req.query.userId] || null) : null;
   const myRefs = user ? limitedOffer.contestRefsFor(user, limitedOffer.monthIndex(now)) : 0;
   const myPurchases = (user && user.offerPurchases) || {};
   res.json({
@@ -2648,6 +2701,9 @@ app.get('/api/limited-offer', guardAsync(async (req, res) => {
       myRefs,
       prizes: limitedOffer.CONTEST_PRIZES,
       leaderboard: leaderboard.rows,
+      // В конкурс идут только КВАЛИФИЦИРОВАННЫЕ рефералы — отдаём условие, чтобы
+      // фронт показал его игроку (единый источник истины, без хардкода в UI).
+      requirement: { lordLevel: REFERRAL_QUALIFY_LEVEL, wins: REFERRAL_QUALIFY_WINS },
     },
     commissionPct: Math.round(limitedOffer.REFERRAL_COMMISSION_PCT * 100),
     dryRun: !!require('./shop-config').publicRealShopConfig().dryRun,
@@ -4395,6 +4451,22 @@ registerAllianceRoutes(app, {
   findUser,
   BUILDINGS: ALLIANCE_BUILDINGS,
   TECH_TREE: ALLIANCE_TECH_TREE,
+});
+
+// 1.8.0: войны альянсов v2 — declare/attack/assist/state/leaderboard.
+registerAllianceWarRoutes(app, {
+  users,
+  guilds,
+  heroPower,
+  publicState,
+  saveDataToDisk,
+  requireServerBattleTeam,
+  buildPlayerBattleTeam,
+  simulateBattle,
+  applyBattleDmg,
+  withIdempotentResult,
+  respondPersistError,
+  findUser,
 });
 
 // ============================================================

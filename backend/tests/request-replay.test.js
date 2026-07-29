@@ -244,7 +244,6 @@ const ALLIANCE_IDEMPOTENT_ROUTES = [
   '/api/alliance/donate-glory',
   '/api/alliance/treasury/donate',
   '/api/alliance/forts/attack',
-  '/api/alliance/war/raid',
 ];
 const allianceSrc = require('node:fs').readFileSync(require.resolve('../routes/alliance.js'), 'utf8');
 
@@ -254,6 +253,23 @@ test('контракт: alliance-роуты с тратами обёрнуты �
       `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
     );
     assert.ok(re.test(allianceSrc), `${route} должен быть обёрнут в withIdempotentResult`);
+  }
+});
+
+// 1.8.0: войны v2 — routes/alliance-war.js (declare/attack/assist с тратами).
+const ALLIANCE_WAR_IDEMPOTENT_ROUTES = [
+  '/api/alliance/war/declare',
+  '/api/alliance/war/attack',
+  '/api/alliance/war/assist',
+];
+const allianceWarSrc = require('node:fs').readFileSync(require.resolve('../routes/alliance-war.js'), 'utf8');
+
+test('контракт: war-роуты v2 с тратами обёрнуты в withIdempotentResult', () => {
+  for (const route of ALLIANCE_WAR_IDEMPOTENT_ROUTES) {
+    const re = new RegExp(
+      `app\\.post\\('${route.replace(/\//g, '\\/')}', (?:guardAsync\\()?async \\(req, res\\) => \\{\\s*try \\{\\s*const \\{ status, body \\} = await withIdempotentResult\\(`,
+    );
+    assert.ok(re.test(allianceWarSrc), `${route} должен быть обёрнут в withIdempotentResult`);
   }
 });
 

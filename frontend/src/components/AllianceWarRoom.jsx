@@ -1,40 +1,177 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback } from 'react';
+import ResourceIcon from './ResourceIcon';
+import { AllianceEmblem } from './AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
+import { HEROES_CATALOG, HERO_LOCAL } from '../data/heroesCatalog';
 
-// Вкладка «Война»: текущая война (противник, очки, таймер), объявление войны,
-// рейды по игрокам врага и история. Рейд возвращает с сервера только итог
-// ({ won, warPoints, result: { winner, powerA, powerB } }) без лога раундов,
-// поэтому BattleScene здесь не запускается — показываем карточку результата.
+const WarBattleScene = lazy(() => import('./BattleScene'));
+
+// Спека 1.8.0: объявлять войну можно альянсу от 5 участников.
+// Backend это тоже валидирует (canDeclare в state), здесь — только UI-гейт.
+const WAR_MIN_MEMBERS = 5;
+// Пуллинг состояния войны — счётчики/урон меняют и другие игроки.
+const WAR_STATE_POLL_MS = 15000;
+
+// h:mm:ss для таймеров войны (конец войны / подготовка).
+function warClock(sec) {
+  const s = Math.max(0, sec);
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// mm:ss для коротких окон (сброс боёв часа, окно группового бонуса).
+function shortClock(sec) {
+  const s = Math.max(0, sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// Строка цены: слава — медалью, ресурсы казны — иконками, алмазы — 💎.
+function WarCostLine({ cost }) {
+  const entries = Object.entries(cost || {}).filter(([, v]) => v > 0);
+  if (!entries.length) return null;
+  return (
+    <span className="war-cost-line">
+      {entries.map(([k, v]) => (
+        <span key={k} className="war-cost-line__item">
+          {k === 'glory' ? '🏅' : k === 'crystals' ? '💎' : <ResourceIcon type={k} size="xs" />} {fmt(v)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// Полноэкранный бой войны — тот же BattleScene, что у гильд-босса/осады.
+function WarBattleOverlay({ battle, onClose }) {
+  const { t } = useI18n();
+  if (!battle?.result) return null;
+  const resultInfo = (
+    <div className={`siege-battle-outcome ${battle.targetBeaten ? 'is-win' : ''}`}>
+      <span className="siege-battle-outcome__kicker">{battle.targetNick}</span>
+      <strong>{t('alliance.warRoom.damageDealt', { n: fmt(battle.damageDealt) })}</strong>
+      {battle.groupBonusMult > 1 && (
+        <span className="guild-attack-reward">{t('alliance.warRoom.groupBonusApplied', { mult: battle.groupBonusMult })}</span>
+      )}
+      {battle.targetBeaten && (
+        <span className="guild-attack-defeat-msg">{t('alliance.warRoom.targetBeatenMsg')}</span>
+      )}
+    </div>
+  );
+  return (
+    <Suspense fallback={<div className="battle-scene battle-scene--loading"><p>{t('alliance.warRoom.loadingBattle')}</p></div>}>
+      <WarBattleScene
+        battleResult={battle.result}
+        battleMeta={battle.battleMeta}
+        opponentName={battle.targetNick}
+        heroesCatalog={HEROES_CATALOG}
+        heroAssets={HERO_LOCAL}
+        fmt={fmt}
+        onDone={onClose}
+        onBackToArena={onClose}
+        backLabel={t('alliance.warRoom.backToWar')}
+        extraResultInfo={resultInfo}
+      />
+    </Suspense>
+  );
+}
+
+// Вкладка «Война» (1.8.0): состояние приезжает с GET /api/alliance/war/state.
+// Фазы: none (список кланов для объявления), preparing (обратный отсчёт),
+// active (полоса урона, цели, групповой бонус, союзники). Атака возвращает
+// полный бой ({ result, battleMeta, ... }) — показываем BattleScene.
 export default function AllianceWarRoom({ userId, guild, canManage, guildList = [], warBoard = [], onUpdate, onUserUpdate }) {
   const { t } = useI18n();
+  const [state, setState] = useState(null);
   const [now, setNow] = useState(Date.now());
-  const [targetWar, setTargetWar] = useState('');
-  const [raidTarget, setRaidTarget] = useState('');
-  const [warTargets, setWarTargets] = useState([]);
-  const [lastRaid, setLastRaid] = useState(null);
+  const [battle, setBattle] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const war = guild.activeWar;
-  const warActive = war && war.endsAt > now;
+  const loadState = useCallback(async () => {
+    try {
+      const data = await api(`/api/alliance/war/state/${userId}`);
+      setState(data);
+    } catch { /* ignore — сохраняем прошлое состояние до следующего полла */ }
+  }, [userId]);
 
   useEffect(() => {
+    loadState();
+    const poll = window.setInterval(loadState, WAR_STATE_POLL_MS);
     const clock = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(clock);
-  }, []);
+    return () => { window.clearInterval(poll); window.clearInterval(clock); };
+  }, [loadState]);
 
-  // Цели рейда подгружаем только при активной войне.
-  useEffect(() => {
-    if (!war) {
-      setWarTargets([]);
-      return;
+  async function declareWar(targetGuildId) {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/alliance/war/declare', { userId, targetGuildId });
+      // Состояние войны перечитываем — declare по контракту не возвращает alliance.
+      await loadState();
+    } catch (e) {
+      setError(normalizeAppError(e));
     }
-    api(`/api/alliance/war/targets/${userId}`)
-      .then((d) => setWarTargets(d.targets || []))
-      .catch(() => setWarTargets([]));
-  }, [userId, war]);
+    setBusy(false);
+  }
+
+  async function attack(target) {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api('/api/alliance/war/attack', { userId, targetUserId: target.userId });
+      if (data.result) {
+        // Бой показываем оверлеем; состояние войны обновим после закрытия.
+        setBattle({ ...data, targetNick: target.nick });
+      } else {
+        await loadState();
+      }
+      if (data.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      setError(normalizeAppError(e));
+    }
+    setBusy(false);
+  }
+
+  // Помощь союзником: side — allianceId стороны (проверено в backend-контракте).
+  async function assist(warId, side) {
+    if (!warId || !side) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/alliance/war/assist', { userId, warId, side });
+      await loadState();
+    } catch (e) {
+      setError(normalizeAppError(e));
+    }
+    setBusy(false);
+  }
+
+  function closeBattle() {
+    setBattle(null);
+    loadState();
+  }
+
+  const phase = state?.phase || 'none';
+  const war = state?.war || null;
+  // canDeclare приезжает в state (спека держит его внутри war — читаем оба места).
+  const canDeclare = Boolean(state?.canDeclare ?? war?.canDeclare);
+  const declareCost = state?.declareCost || war?.declareCost || null;
+
+  const opponent = war?.opponent || null;
+  const damage = war?.damage || { ours: 0, theirs: 0 };
+  const damageTotal = (damage.ours || 0) + (damage.theirs || 0);
+  const damagePct = damageTotal > 0 ? Math.round(((damage.ours || 0) / damageTotal) * 100) : 50;
+  const progress = war?.myProgress || null;
+  const groupBonus = war?.groupBonus || null;
+  const groupBonusActive = groupBonus && (groupBonus.expiresAt || 0) > now && (groupBonus.mult || 1) > 1;
+  const targets = [...(war?.targets || [])].sort((a, b) => (b.power || 0) - (a.power || 0));
+  const allies = war?.allies || [];
+  const battlesLeft = progress?.battlesLeft ?? 0;
+  // Войны чужих кланов, к которым можно присоединиться союзником (фаза none).
+  const assistable = Array.isArray(state?.assistable) ? state.assistable : [];
+
+  const enemies = guildList.filter((g) => g.id !== guild.id);
+  const history = Array.isArray(guild.warHistory) ? guild.warHistory : [];
 
   const allianceName = useCallback((id) => {
     if (!id) return t('alliance.warMap.unknownAlliance');
@@ -43,106 +180,199 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
     return g ? `[${g.tag}] ${g.name}` : id;
   }, [guild.id, guild.name, guild.tag, guildList, t]);
 
-  async function declareWar() {
-    if (!targetWar) return;
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/war/declare', { userId, targetAllianceId: targetWar });
-      onUpdate(data.alliance);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
-
-  async function raid() {
-    if (!raidTarget) return;
-    setBusy(true);
-    setError('');
-    setLastRaid(null);
-    try {
-      const data = await api('/api/alliance/war/raid', { userId, targetUserId: raidTarget });
-      setLastRaid(data);
-      onUpdate(data.alliance);
-      if (data.user) onUserUpdate?.(data.user);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
-
-  const opponentId = war ? (war.attackerId === guild.id ? war.defenderId : war.attackerId) : null;
-  const myPoints = war?.points?.[guild.id] || 0;
-  const foePoints = opponentId ? (war?.points?.[opponentId] || 0) : 0;
-  const endsInSec = war ? Math.max(0, Math.ceil((war.endsAt - now) / 1000)) : 0;
-  const endsClock = `${Math.floor(endsInSec / 3600)}:${String(Math.floor((endsInSec % 3600) / 60)).padStart(2, '0')}:${String(endsInSec % 60).padStart(2, '0')}`;
-  const enemies = guildList.filter((g) => g.id !== guild.id);
-  const history = Array.isArray(guild.warHistory) ? guild.warHistory : [];
-
   return (
     <div className="alliance-war-room">
-      {war && warActive ? (
-        <div className="alliance-war-card" data-testid="war-card">
+      {battle?.result && <WarBattleOverlay battle={battle} onClose={closeBattle} />}
+
+      {phase === 'preparing' && war && (
+        <div className="alliance-war-card" data-testid="war-phase-preparing">
+          <div className="alliance-war-card__head">
+            <span className="war-map-kicker">{t('alliance.warRoom.preparingTitle')}</span>
+            <strong className="alliance-war-card__timer">
+              ⏳ {t('alliance.warRoom.startsIn', { time: warClock(Math.ceil(((war.prepEndsAt || 0) - now) / 1000)) })}
+            </strong>
+          </div>
+          {opponent && (
+            <div className="war-opponent">
+              <AllianceEmblem emblem={opponent.emblem} size={40} />
+              <strong>[{opponent.tag}] {opponent.name}</strong>
+            </div>
+          )}
+          <p className="cds-hint">{t('alliance.warRoom.preparingHint')}</p>
+        </div>
+      )}
+
+      {phase === 'active' && war && (
+        <div className="alliance-war-card" data-testid="war-phase-active">
           <div className="alliance-war-card__head">
             <span className="war-map-kicker">{t('alliance.warRoom.currentWar')}</span>
-            <strong className="alliance-war-card__timer">⏳ {t('alliance.warRoom.endsIn', { time: endsClock })}</strong>
+            <strong className="alliance-war-card__timer">
+              ⏳ {t('alliance.warRoom.endsIn', { time: warClock(Math.ceil(((war.endsAt || 0) - now) / 1000)) })}
+            </strong>
           </div>
-          <div className="alliance-war-card__score">
-            <span className="alliance-war-side alliance-war-side--me">
-              <b>{allianceName(guild.id)}</b>
-              <strong>{fmt(myPoints)}</strong>
-            </span>
-            <span className="alliance-war-vs">{t('alliance.warRoom.vs')}</span>
-            <span className="alliance-war-side alliance-war-side--foe">
-              <b>{allianceName(opponentId)}</b>
-              <strong>{fmt(foePoints)}</strong>
-            </span>
-          </div>
-          <p className="cds-hint">{t('alliance.warRoom.points')}</p>
 
-          <h4 className="section-title">{t('alliance.warRoom.raidTitle')}</h4>
-          <div className="alliance-war-raid-row">
-            <select className="intro-input" value={raidTarget} onChange={(ev) => setRaidTarget(ev.target.value)}>
-              <option value="">{t('alliance.warRoom.pickRaidTarget')}</option>
-              {warTargets.map((target) => (
-                <option key={target.id} value={target.id}>{target.firstName} · ⚡{fmt(target.power)}</option>
-              ))}
-            </select>
-            <button type="button" className="btn btn-red" disabled={busy || !raidTarget} onClick={raid}>
-              {busy ? t('alliance.warRoom.raiding') : t('alliance.warRoom.raidBtn')}
-            </button>
+          {opponent && (
+            <div className="war-opponent">
+              <AllianceEmblem emblem={opponent.emblem} size={40} />
+              <strong>[{opponent.tag}] {opponent.name}</strong>
+            </div>
+          )}
+
+          <div className="war-damage" data-testid="war-damage-bar">
+            <div className="war-damage__labels">
+              <span className="war-damage__ours-label">{t('alliance.warRoom.damageOurs')} · <b>{fmt(damage.ours || 0)}</b></span>
+              <span className="war-damage__theirs-label"><b>{fmt(damage.theirs || 0)}</b> · {t('alliance.warRoom.damageTheirs')}</span>
+            </div>
+            <div className="war-damage__track">
+              <i style={{ width: `${damagePct}%` }} />
+            </div>
           </div>
-          {lastRaid && (
-            <div className={`war-assault-result ${lastRaid.won ? 'is-win' : 'is-loss'}`} data-testid="raid-result">
-              <strong>
-                {lastRaid.won
-                  ? t('alliance.warRoom.raidWon', { n: lastRaid.warPoints })
-                  : t('alliance.warRoom.raidLost', { n: lastRaid.warPoints })}
-              </strong>
-              <span>
-                ⚔️ {fmt(lastRaid.result?.powerA || 0)} vs {fmt(lastRaid.result?.powerB || 0)}
+
+          {progress && (
+            <div className="war-progress" data-testid="war-progress">
+              <span>{t('alliance.warRoom.battlesLeft', { n: battlesLeft })}
+                {progress.hourResetsAt > now && (
+                  <small> · {t('alliance.warRoom.battlesReset', { time: shortClock(Math.ceil((progress.hourResetsAt - now) / 1000)) })}</small>
+                )}
               </span>
+              <span>{t('alliance.warRoom.targetsProgress', { beaten: progress.beatenCount || 0, total: progress.totalTargets || targets.length, cycle: progress.cycle || 1 })}</span>
+            </div>
+          )}
+
+          <div className={`war-group-bonus ${groupBonusActive ? 'is-active' : ''}`} data-testid="war-group-bonus">
+            {groupBonusActive ? (
+              <span>{t('alliance.warRoom.groupBonusActive', {
+                mult: groupBonus.mult,
+                n: groupBonus.attackers || 0,
+                time: shortClock(Math.ceil((groupBonus.expiresAt - now) / 1000)),
+              })}</span>
+            ) : (
+              <span>{t('alliance.warRoom.groupBonusInactive')}</span>
+            )}
+          </div>
+
+          <h4 className="section-title">{t('alliance.warRoom.targetsTitle')}</h4>
+          <div className="war-targets" data-testid="war-targets">
+            {targets.length === 0 && <p className="cds-hint">{t('alliance.warRoom.targetsEmpty')}</p>}
+            {targets.map((target) => (
+              <div key={target.userId} className={`war-target ${target.beaten ? 'is-beaten' : ''}`} data-testid={`war-target-${target.userId}`}>
+                <div className="war-target__info">
+                  <span className="war-target__nick">{target.nick}</span>
+                  <span className="war-target__power">⚡{fmt(target.power || 0)}</span>
+                </div>
+                {target.beaten ? (
+                  <span className="war-target__beaten">{t('alliance.warRoom.targetBeaten')}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-red btn-tiny"
+                    disabled={busy || battlesLeft <= 0}
+                    onClick={() => attack(target)}
+                  >
+                    {busy ? t('alliance.warRoom.attacking') : t('alliance.warRoom.attackBtn')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {allies.length > 0 && (
+            <div className="war-allies" data-testid="war-allies">
+              <h4 className="section-title">{t('alliance.warRoom.alliesTitle')}</h4>
+              {allies.map((ally) => (
+                <div key={ally.warId || ally.userId} className="war-ally-row">
+                  <span>{ally.nick}</span>
+                  <span className="cds-hint">{t('alliance.warRoom.allySide', { side: ally.side })}</span>
+                  {ally.warId && (
+                    <button type="button" className="btn-tiny" disabled={busy} onClick={() => assist(ally.warId, ally.side)}>
+                      {t('alliance.warRoom.assistBtn')}
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </div>
-      ) : (
-        <div className="alliance-war-card alliance-war-card--idle">
+      )}
+
+      {phase === 'none' && (
+        <div className="alliance-war-card alliance-war-card--idle" data-testid="war-phase-none">
           <h4 className="section-title">{t('alliance.warRoom.noWar')}</h4>
           <p className="cds-hint">{t('alliance.warRoom.noWarHint')}</p>
-          {canManage && (
-            <div className="alliance-war-declare">
-              <select className="intro-input" value={targetWar} onChange={(ev) => setTargetWar(ev.target.value)}>
-                <option value="">{t('alliance.warRoom.pickTarget')}</option>
-                {enemies.map((g) => (
-                  <option key={g.id} value={g.id}>[{g.tag}] {g.name} · {t('alliance.lvlShort', { n: g.level || 1 })}</option>
-                ))}
-              </select>
-              <button type="button" className="btn btn-red" disabled={busy || !targetWar} onClick={declareWar}>
-                {t('alliance.warRoom.declareBtn')}
-              </button>
+          {canManage && canDeclare && (
+            <div className="war-declare" data-testid="war-declare">
+              <h4 className="section-title">{t('alliance.warRoom.declareListTitle')}</h4>
+              {declareCost && (
+                <p className="cds-hint">{t('alliance.warRoom.declareCost')}: <WarCostLine cost={declareCost} /></p>
+              )}
+              {enemies.map((g) => {
+                const tooSmall = (g.memberCount || 0) < WAR_MIN_MEMBERS;
+                return (
+                  <div key={g.id} className="war-declare-row">
+                    <span className="war-declare-row__name">
+                      [{g.tag}] {g.name} · {t('alliance.lvlShort', { n: g.level || 1 })} · {t('alliance.warRoom.membersShort', { n: g.memberCount || 0 })}
+                    </span>
+                    {tooSmall ? (
+                      <span className="cds-hint">{t('alliance.warRoom.declareMinMembers', { n: WAR_MIN_MEMBERS })}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-red btn-tiny"
+                        data-testid={`war-declare-${g.id}`}
+                        disabled={busy}
+                        onClick={() => declareWar(g.id)}
+                      >
+                        {t('alliance.warRoom.declareBtn')}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
+          {canManage && !canDeclare && state && (
+            <p className="cds-hint">{t('alliance.warRoom.declareUnavailable')}</p>
+          )}
+        </div>
+      )}
+
+      {/* Чужие активные войны, к которым можно присоединиться союзником
+          (приезжает в state.assistable — сейчас backend отдаёт его в фазе none). */}
+      {assistable.length > 0 && (
+        <div className="war-assistable" data-testid="war-assistable">
+          <h4 className="section-title">{t('alliance.warRoom.assistableTitle')}</h4>
+          {assistable.map((w) => (
+            <div key={w.warId} className="war-assistable-row" data-testid={`war-assistable-${w.warId}`}>
+              <div className="war-assistable-row__info">
+                <span className="war-assistable-row__vs">
+                  [{w.attacker?.tag || '?'}] {t('alliance.warRoom.assistVs')} [{w.defender?.tag || '?'}]
+                </span>
+                <span className="cds-hint">
+                  ⏳ {t('alliance.warRoom.endsIn', { time: warClock(Math.ceil(((w.endsAt || 0) - now) / 1000)) })}
+                </span>
+              </div>
+              <div className="war-assistable-row__actions">
+                <button
+                  type="button"
+                  className="btn-tiny"
+                  disabled={busy || w.attacker?.full}
+                  title={w.attacker?.full ? t('alliance.warRoom.assistFull') : undefined}
+                  onClick={() => assist(w.warId, w.attacker?.allianceId)}
+                >
+                  {t('alliance.warRoom.assistAttackers')}
+                </button>
+                <button
+                  type="button"
+                  className="btn-tiny"
+                  disabled={busy || w.defender?.full}
+                  title={w.defender?.full ? t('alliance.warRoom.assistFull') : undefined}
+                  onClick={() => assist(w.warId, w.defender?.allianceId)}
+                >
+                  {t('alliance.warRoom.assistDefenders')}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

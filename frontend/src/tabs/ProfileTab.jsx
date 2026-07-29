@@ -120,9 +120,27 @@ export function RankChestsSection({ userId, power, onClaimed }) {
   );
 }
 
-export function InviteFriendSection({ referralCount, userId }) {
+export function InviteFriendSection({ referralCount, referralJoined = 0, userId }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  // Список приглашённых с именами и прогрессом до награды. Тянем с сервера:
+  // имена/уровни всегда актуальные, и игрок видит, кого именно он привёл.
+  const [friends, setFriends] = useState(null);
+  const [req, setReq] = useState({ lordLevel: 6, wins: 5 });
+  useEffect(() => {
+    if (!userId) return undefined;
+    let alive = true;
+    api(`/api/referral/friends/${encodeURIComponent(userId)}`)
+      .then((d) => {
+        if (!alive) return;
+        setFriends(Array.isArray(d?.friends) ? d.friends : []);
+        if (d?.requirement) setReq(d.requirement);
+      })
+      .catch(() => { if (alive) setFriends([]); });
+    return () => { alive = false; };
+  }, [userId]);
+  const joinedTotal = friends ? friends.length : referralJoined;
+  const qualifiedTotal = friends ? friends.filter((f) => f.qualified).length : referralCount;
   // Персональная реф-ссылка: <origin><path>?ref=<userId>. Работает в браузере —
   // getReferralFromStartParam() на входе прочитает ?ref= и передаст на /api/init.
   const inviteLink = (() => {
@@ -160,6 +178,34 @@ export function InviteFriendSection({ referralCount, userId }) {
           <p className="invite-sub">
             +{fmt(3000)} <ResourceIcon type="gold" size="sm" className="invite-sub__icon" /> {t('profileExtra.inviteAnd')} +50 <ResourceIcon type="crystals" size="sm" className="invite-sub__icon" /> {t('profileExtra.invitePer', { count: referralCount })}
           </p>
+          {/* Присоединившиеся видны сразу; «засчитано» — после квалификации друга. */}
+          <p className="invite-stats" style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 700, color: 'var(--gold-bright, #f6cd5f)' }}>
+            {t('profileExtra.inviteStats', { joined: joinedTotal, qualified: qualifiedTotal })}
+          </p>
+          {/* Условие награды — иначе «друг зашёл, а награды нет» выглядит багом. */}
+          <p className="invite-req" style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--text-muted, #9aa6bf)' }}>
+            ℹ️ {t('profileExtra.inviteReq', { level: req.lordLevel, wins: req.wins })}
+          </p>
+          {/* Имена приглашённых + их прогресс до награды. */}
+          {friends && friends.length > 0 && (
+            <ul className="invite-friends" style={{ margin: '6px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {friends.slice(0, 10).map((f) => (
+                <li key={f.id} style={{ fontSize: 11, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--text-main, #e8e2d4)' }}>{f.name}</span>
+                  {f.qualified ? (
+                    <span style={{ color: '#58c25c', fontWeight: 700 }}>✓ {t('profileExtra.inviteCredited')}</span>
+                  ) : (
+                    <span style={{ color: 'var(--text-muted, #9aa6bf)' }}>
+                      {t('profileExtra.inviteProgress', { level: f.lordLevel, needLevel: req.lordLevel, wins: f.wins, needWins: req.wins })}
+                    </span>
+                  )}
+                </li>
+              ))}
+              {friends.length > 10 && (
+                <li style={{ fontSize: 11, color: 'var(--text-muted, #9aa6bf)' }}>+{friends.length - 10}…</li>
+              )}
+            </ul>
+          )}
           <p className="invite-link-preview" style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--text-muted, #9aa6bf)', wordBreak: 'break-all' }}>{inviteLink}</p>
         </div>
       </div>
@@ -1083,7 +1129,7 @@ function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, child
   );
 }
 
-export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
+export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, referralJoined = 0, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -1432,7 +1478,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         </div>
         <div className="profile-rok-stat">
           <span className="profile-rok-stat-icon">👥</span>
-          <b>{referralCount}</b>
+          <b>{referralJoined || referralCount}</b>
           <small>{t('profile.friends')}</small>
         </div>
       </div>
@@ -1595,7 +1641,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               <span className="profile-rok-menu-label">{t(`profile.menu.${item.id}`)}</span>
               <span className="profile-rok-menu-sub">
                 {t(`profile.menu.${item.id}Sub`, item.id === 'friends'
-                  ? { count: referralCount }
+                  ? { count: referralJoined || referralCount }
                   : item.id === 'expertise'
                     ? { count: bloodRubies || 0 }
                     : undefined)}
@@ -1770,7 +1816,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       </ProfileSubtreeBoundary>
 
       <CollapsibleSection id="profile-friends" icon={sectionIcon('friends')} title={t('profile.friends')}>
-        <InviteFriendSection referralCount={referralCount} userId={userId} />
+        <InviteFriendSection referralCount={referralCount} referralJoined={referralJoined} userId={userId} />
       </CollapsibleSection>
 
       {renameOpen && (

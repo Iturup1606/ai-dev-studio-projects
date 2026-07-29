@@ -26,8 +26,9 @@ const GUILD_BOSS_DAILY_MAX = alliance.GUILD_BOSS_DAILY_MAX;
 // При HP, масштабированном от силы альянса, кап 20% даёт ≥5 капнутых ударов
 // на рейд — кап обратно не уменьшать.
 const GUILD_BOSS_MAX_DMG_PCT = 0.2;
-// HP босса растёт от суммарной силы ВСЕХ членов альянса (мощь лучшего отряда
-// каждого): maxHp = base(level) * (1 + totalPower / GUILD_BOSS_POWER_REF).
+// HP босса растёт от суммарной силы АКТИВНЫХ членов альянса (1.8.0:
+// allianceActivity.lastSeenAt за 7 дней, пол 1 член; раньше — всех членов):
+// maxHp = base(level) * (1 + totalPower / GUILD_BOSS_POWER_REF).
 // 1.6.0: squadPowerFor переехал на единую боевую шкалу (= heroPower = powerA
 // боя), REF перекалиброван под неё. Замеры на dev-данных: свежий гость ~290,
 // активный mid-игрок ~1000, прокачанный прод-аккаунт ~15000. За «типичного
@@ -84,14 +85,18 @@ function newRaidBoss(level) {
 // scaledPower версий <3 посчитан в СТАРОЙ шкале — переиспользовать его в новой
 // формуле нельзя: форсим полный пересчёт от состава (powerPending), % прогресса
 // переносим через _hpPctKept.
-const BOSS_HP_FORMULA_VERSION = 3;
+// v4 (1.8.0): HP считается только от АКТИВНЫХ членов (allianceActivity.lastSeenAt
+// за 7 дней, пол 1 активный член) — «мёртвые души» больше не раздувают HP босса.
+const BOSS_HP_FORMULA_VERSION = 4;
+// Окно активности члена альянса для HP босса (1.8.0).
+const BOSS_ACTIVE_MEMBER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 function recomputeBossHpIfStale(boss) {
   if (!boss || boss.hpFormulaVersion === BOSS_HP_FORMULA_VERSION) return;
   // Ещё не масштабирован от силы альянса — версию проставим после scaleRaidBossHp.
   if (boss.powerPending || !boss.scaledPower) return;
-  if (boss.hpFormulaVersion < 3) {
-    // Старая шкала scaledPower — полный пересчёт от состава (лениво, в async-
-    // контексте mine/attack), % прогресса сохраняем.
+  if (boss.hpFormulaVersion < 4) {
+    // Старая шкала/состав scaledPower — полный пересчёт от активного состава
+    // (лениво, в async-контексте mine/attack), % прогресса сохраняем.
     boss._hpPctKept = Math.max(0, Math.min(1, (boss.hp || 0) / (boss.maxHp || 1)));
     boss.powerPending = true;
     return;
@@ -106,7 +111,26 @@ function recomputeBossHpIfStale(boss) {
 
 function refreshRaidBoss(guild, now = Date.now()) {
   const cycle = Math.max(0, Math.floor((now - RAID_BOSS_EPOCH) / RAID_BOSS_CYCLE_MS));
-  if (!guild.boss || guild.boss.cycle !== cycle) guild.boss = newRaidBoss(Math.max(1, guild.boss?.level || 1));
+  if (!guild.boss || guild.boss.cycle !== cycle) {
+    const prev = guild.boss;
+    let nextLevel = Math.max(1, prev?.level || 1);
+    // 1.8.0: босс пережил окно (рейд провален) — следующий цикл на уровень
+    // ниже (мин 1), а участникам прошлого damageLog положена частичная выплата
+    // (50% kill-награды пропорционально доле урона) — платится лениво при
+    // следующей атаке (payPartialBossPayout), маркер живёт в guild blob.
+    if (prev && prev.hp > 0) {
+      nextLevel = Math.max(1, (prev.level || 1) - 1);
+      const totalDmg = Object.values(prev.damageLog || {}).reduce((s, d) => s + Math.max(0, Number(d) || 0), 0);
+      if (totalDmg > 0) {
+        guild.bossPartialPayout = {
+          level: prev.level || 1,
+          cycle: prev.cycle,
+          damageLog: { ...prev.damageLog },
+        };
+      }
+    }
+    guild.boss = newRaidBoss(nextLevel);
+  }
   recomputeBossHpIfStale(guild.boss); // применить новую формулу HP к уже заспавненному боссу
   guild.boss.active = now >= guild.boss.startsAt && now < guild.boss.endsAt && guild.boss.hp > 0;
   guild.boss.nextStartsAt = guild.boss.startsAt + RAID_BOSS_CYCLE_MS;
@@ -157,16 +181,28 @@ function registerGuildRoutes(app, deps) {
     if (typeof boss._scaling?.then === 'function') return boss._scaling;
     const run = async () => {
       let totalPower = 0;
+      let activeCount = 0;
+      let bestAny = 0;
+      const now = Date.now();
       // Полный список members: maxMembersForAlliance даёт до 50, срез по 20
       // занижал HP босса для больших альянсов.
+      // 1.8.0: HP считается только от АКТИВНЫХ членов (allianceActivity.lastSeenAt
+      // за 7 дней) — «мёртвые души» не раздувают босса. Пол 1 активный член:
+      // если активных нет вовсе, HP считается от сильнейшего члена альянса.
       for (const mid of (guild.members || [])) {
         let m = null;
         try { m = await findUser(mid); } catch { m = null; } // недоступный профиль — пропускаем
         if (!m) continue;
         let best = 0;
         for (const sq of ensureSquads(m)) best = Math.max(best, squadPowerFor(m, sq) || 0);
-        totalPower += best;
+        bestAny = Math.max(bestAny, best);
+        const lastSeenAt = m.allianceActivity?.lastSeenAt || 0;
+        if (lastSeenAt && now - lastSeenAt <= BOSS_ACTIVE_MEMBER_WINDOW_MS) {
+          totalPower += best;
+          activeCount += 1;
+        }
       }
+      if (!activeCount) totalPower = bestAny;
       boss.scaledPower = totalPower;
       boss.maxHp = Math.round(raidBossBaseHp(boss.level) * (1 + totalPower / GUILD_BOSS_POWER_REF));
       // Пересчёт после смены шкалы (v3): переносим % прогресса, а не хилим до full.
@@ -180,6 +216,43 @@ function registerGuildRoutes(app, deps) {
     const scaling = run().finally(() => { delete boss._scaling; });
     boss._scaling = scaling;
     return scaling;
+  }
+
+  // Награда за убийство босса (1.8.0): золото масштабируется ECON_SCALE,
+  // алмазы капаются capRewardCrystals у получателя, рубины — кровавые.
+  // Топ-1 по урону получает +50%, топ-2-3 — +25% (множитель в guildBossAttackOp).
+  function bossKillReward(level) {
+    return {
+      gold: (2000 + level * 800) * ECON_SCALE,
+      crystals: 15 + level * 3,
+      bloodRubies: 20 + level * 5,
+    };
+  }
+
+  // Частичная выплата за проваленный цикл (босс пережил окно): 50% kill-награды
+  // пропорционально доле урона каждого участника прошлого damageLog.
+  // Возвращает id игроков с начислением — их надо передать в saveDataToDisk.
+  async function payPartialBossPayout(guild) {
+    const pending = guild.bossPartialPayout;
+    if (!pending?.damageLog) return [];
+    // Выплата одноразовая: маркер снимаем до начисления (как markGuildProcessed —
+    // повтор op/shared-retry не платит дважды).
+    delete guild.bossPartialPayout;
+    const killReward = bossKillReward(pending.level || 1);
+    const total = Object.values(pending.damageLog).reduce((s, d) => s + Math.max(0, Number(d) || 0), 0);
+    if (total <= 0) return [];
+    const paid = [];
+    for (const [uid, rawDmg] of Object.entries(pending.damageLog)) {
+      const share = Math.max(0, Number(rawDmg) || 0) / total;
+      if (share <= 0) continue;
+      const m = users[uid] || (findUser ? await findUser(uid) : null);
+      if (!m?.resources) continue;
+      m.resources.gold += Math.round(killReward.gold * 0.5 * share);
+      m.resources.crystals += capRewardCrystals(m, Math.round(killReward.crystals * 0.5 * share));
+      addBloodRubies(m, Math.round(killReward.bloodRubies * 0.5 * share), 'guild_boss_partial');
+      paid.push(uid);
+    }
+    return paid;
   }
 
   function createGuild(name, icon, ownerId, opts = {}) {
@@ -521,6 +594,9 @@ function registerGuildRoutes(app, deps) {
     const boss = refreshRaidBoss(guild, now);
     // Свежий босс (новый цикл) — пересчитываем HP от силы альянса до проверок.
     if (boss.powerPending) await scaleRaidBossHp(guild, boss);
+    // Уровень босса на момент удара — личная награда и kill-награда считаются
+    // по нему, до возможного инкремента уровня при убийстве.
+    const bossLevelAtHit = boss.level;
     // CAS-retry: shared-мутации guild blob (урон по боссу, казна, слава,
     // rewardAll участникам рейда) не откатываются вместе с профилем атакующего.
     // Помечаем их requestId в blob (как war/raid): при повторе op применяются
@@ -558,6 +634,11 @@ function registerGuildRoutes(app, deps) {
     const built = buildPlayerBattleTeam(user, { isPvp: false, heroUids: squadUids });
     if (!built.ok) return { status: built.status || 400, body: { error: built.error, code: built.code } };
     const { team: buffedTeamSyn, heroUids } = built;
+
+    // 1.8.0: частичная выплата за проваленный прошлый цикл (босс пережил окно).
+    // Платится один раз при первой атаке нового цикла; получатели добавляются
+    // в saveDataToDisk ниже. Маркер одноразовый — CAS-retry не платит дважды.
+    const partialPaidUserIds = await payPartialBossPayout(guild);
 
     const bossStat = (v) => Math.round(v * GUILD_BOSS_STAT_MULT);
     const bossTeam = [{
@@ -608,6 +689,11 @@ function registerGuildRoutes(app, deps) {
     let defeated = false;
     let rewardAll = null;
     let bossChestDrop = null;
+    // Личная награда за удар (1.8.0) и kill-награда атакующего — в маркере
+    // shared-мутации, чтобы CAS-retry начислил ровно те же суммы.
+    let hitGold;
+    let attackerReward = null;
+    let attackerChest = false;
 
     if (sharedApplied) {
       // CAS-retry: урон по боссу, damageLog, казна, слава и rewardAll участникам
@@ -618,47 +704,70 @@ function registerGuildRoutes(app, deps) {
       actualDmg = prevShared.damage || 0;
       defeated = Boolean(prevShared.defeated);
       rewardAll = prevShared.rewardAll || null;
-      if (defeated && rewardAll) {
-        user.resources.gold     += rewardAll.gold;
-        user.resources.crystals += capRewardCrystals(user, rewardAll.crystals);
-        addBloodRubies(user, rewardAll.bloodRubies, 'guild_boss_kill');
+      hitGold = prevShared.hitGold ?? (300 + 100 * bossLevelAtHit) * ECON_SCALE;
+      const retryReward = prevShared.attackerReward || rewardAll;
+      if (defeated && retryReward) {
+        user.resources.gold     += retryReward.gold;
+        user.resources.crystals += capRewardCrystals(user, retryReward.crystals);
+        addBloodRubies(user, retryReward.bloodRubies, 'guild_boss_kill');
         ensureUserMaterials(user);
-        bossChestDrop = grantBossChestDrop(user, 'enhanced');
+        // Усиленный сундук — топ-3 по урону (старые маркеры без флага — как раньше).
+        if (prevShared.attackerChest !== false) bossChestDrop = grantBossChestDrop(user, 'enhanced');
       }
     } else {
       actualDmg = Math.max(0, Math.min(cappedDmg, boss.hp)); // урон боссу не бывает отрицательным
       boss.hp = Math.max(0, Math.min(boss.maxHp, boss.hp - actualDmg)); // HP не превышает maxHp и не уходит в минус
       boss.damageLog[userId] = Math.max(0, (boss.damageLog[userId] || 0) + actualDmg);
+      // 1.8.0: личная награда за удар по уровню босса на момент удара.
+      hitGold = (300 + 100 * bossLevelAtHit) * ECON_SCALE;
 
       if (boss.hp <= 0) {
         defeated = true;
         boss.defeatedCount += 1;
-        rewardAll = { gold: (500 + boss.level * 150) * ECON_SCALE, crystals: 10 + boss.level * 2, bloodRubies: 15 + boss.level * 3 };
+        rewardAll = bossKillReward(bossLevelAtHit);
         // Уровень растёт после подсчёта награды: следующий цикл рейда
         // (refreshRaidBoss → newRaidBoss) спавнит босса сильнее.
         boss.level += 1;
-        // Награда за убийство — всем из damageLog. На serverless профиль участника
-        // мог ни разу не попасть на этот инстанс, поэтому грузим через findUser
-        // (KV/файл), а не только in-memory users[uid] — иначе награда терялась
-        // навсегда. Каждый получатель сохраняется в saveDataToDisk ниже.
-        for (const uid of Object.keys(boss.damageLog)) {
-          const m = uid === userId ? user : await findUser(uid);
+        // Награда за убийство — всем из damageLog с бонусом за место по урону:
+        // топ-1 +50%, топ-2-3 +25%; усиленный сундук — топ-3 (не добившему).
+        // На serverless профиль участника мог ни разу не попасть на этот инстанс,
+        // поэтому грузим через findUser (KV/файл), а не только in-memory users[uid]
+        // — иначе награда терялась навсегда. Каждый получатель сохраняется в
+        // saveDataToDisk ниже.
+        const ranking = Object.entries(boss.damageLog)
+          .map(([uid, dmg]) => ({ uid, dmg: Math.max(0, Number(dmg) || 0) }))
+          .sort((a, b) => b.dmg - a.dmg);
+        for (const [rank, row] of ranking.entries()) {
+          const m = row.uid === userId ? user : await findUser(row.uid);
           if (!m) continue;
-          m.resources.gold     += rewardAll.gold;
-          m.resources.crystals += capRewardCrystals(m, rewardAll.crystals);
-          addBloodRubies(m, rewardAll.bloodRubies, 'guild_boss_kill');
+          const mult = rank === 0 ? 1.5 : (rank <= 2 ? 1.25 : 1);
+          const personal = {
+            gold: Math.round(rewardAll.gold * mult),
+            crystals: Math.round(rewardAll.crystals * mult),
+            bloodRubies: Math.round(rewardAll.bloodRubies * mult),
+          };
+          m.resources.gold     += personal.gold;
+          m.resources.crystals += capRewardCrystals(m, personal.crystals);
+          addBloodRubies(m, personal.bloodRubies, 'guild_boss_kill');
+          if (rank <= 2) {
+            const drop = grantBossChestDrop(m, 'enhanced');
+            if (row.uid === userId) bossChestDrop = drop;
+          }
+          if (row.uid === userId) {
+            attackerReward = personal;
+            attackerChest = rank <= 2;
+          }
         }
         ensureUserMaterials(user);
-        bossChestDrop = grantBossChestDrop(user, 'enhanced');
         boss.active = false;
       }
     }
 
     const bossAttackId = `guild_boss_${userId}_${now}`;
-    // 1.5: награда за удар капает АЛЬЯНСУ, не лично: золото — в казну,
-    // слава — в копилку прокачки. Личной остаётся только общая выплата
-    // rewardAll при убийстве босса.
-    const treasuryGold = Math.round(actualDmg / 8) * ECON_SCALE;
+    // 1.8.0: награда за удар разделена. ЛИЧНО игроку — золото по уровню босса
+    // (hitGold, начисляется ниже через anti-cheat ledger). АЛЬЯНСУ — доля урона
+    // в казну (actualDmg/16, было /8) и слава в копилку прокачки.
+    const treasuryGold = Math.round(actualDmg / 16) * ECON_SCALE;
     const gloryGain = Math.max(1, Math.round(actualDmg / 200));
     if (!sharedApplied) {
       ag.treasury = ag.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
@@ -671,10 +780,18 @@ function registerGuildRoutes(app, deps) {
         ag.memberStats[userId].gloryEarned = (ag.memberStats[userId].gloryEarned || 0) + gloryGain;
       }
       // Маркер ДО saveDataToDisk: при CAS-retry shared-часть не применится
-      // второй раз, а итог боя восстановится из маркера.
-      alliance.markGuildProcessed(ag, requestId, { damage: actualDmg, defeated, rewardAll });
+      // второй раз, а итог боя (и точная награда атакующего) восстановится
+      // из маркера.
+      alliance.markGuildProcessed(ag, requestId, { damage: actualDmg, defeated, rewardAll, hitGold, attackerReward, attackerChest });
     }
-    const reward = { treasuryGold, glory: gloryGain, toAlliance: true };
+    // Личная награда за удар — user-side мутация: при CAS-retry профиль
+    // перечитан свежим, поэтому начисляем заново (как dailyCount и слава).
+    ac.applyResourceChange(user, { gold: hitGold }, {
+      actionType: 'guild_boss_hit',
+      requestId,
+      meta: { guildId: guild.id, bossLevel: bossLevelAtHit, damage: actualDmg },
+    });
+    const reward = { gold: hitGold, treasuryGold, glory: gloryGain, toAlliance: true };
 
     user.guildBossStats.lastAt = now;
     user.guildBossStats.dailyCount += 1;
@@ -707,9 +824,10 @@ function registerGuildRoutes(app, deps) {
     markResult(response);
     // Сохраняем не только атакующего, но и всех из damageLog — при убийстве
     // босса им уже начислены rewardAll, а босс в guild blob умирает персистентно.
+    // Плюс получатели частичной выплаты за проваленный прошлый цикл (1.8.0).
     // При CAS-конфликте чужого профиля persistMiddleware ответит честным 503
     // (без молчаливого «успеха»), конфликтный профиль перечитывается свежим.
-    await saveDataToDisk(userId, ...Object.keys(boss.damageLog));
+    await saveDataToDisk(...new Set([userId, ...Object.keys(boss.damageLog), ...partialPaidUserIds]));
     return response;
   }
 

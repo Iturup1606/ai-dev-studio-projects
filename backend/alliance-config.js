@@ -83,7 +83,7 @@ const TECH_TREE = [
   { id: 'harvest_rite', name: 'Ритуал Урожая', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', unit: '%', resCost: { wood: 250, stone: 150 } },
   { id: 'forge_pact', name: 'Клятва Кузни', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', unit: '%', resCost: { stone: 200, iron: 250 } },
   { id: 'glory_banner', name: 'Знамя Славы', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4, desc: 'Прирост Очков Славы альянса', unit: '%', resCost: { wood: 200, stone: 200, iron: 100 } },
-  { id: 'war_horn', name: 'Рог Войны', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5, desc: 'Очки в Войне Альянсов', unit: '%', resCost: { wood: 400, stone: 300, iron: 300 } },
+  { id: 'war_horn', name: 'Рог Войны', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', unit: '%', resCost: { wood: 400, stone: 300, iron: 300 } },
 ];
 
 const FORTRESS_TEMPLATES = [
@@ -136,9 +136,38 @@ const DEFENDER_HP_FLOOR = 6000;
 // Бонус защиты: за каждого активного защитника, кап.
 const DEFENSE_BONUS_PER_DEFENDER = 0.05;
 const DEFENSE_BONUS_CAP = 0.40;
-// Лимит владения: 1 обычный замок + трон (трон считается отдельно).
-const MAX_CASTLES_PER_ALLIANCE = 1;
-const ALLIANCE_WAR_DURATION_MS = 48 * 60 * 60 * 1000;
+// Лимит владения: 2 обычных замка + трон (трон считается отдельно).
+// Кап 1 делал Трон недостижимым: для его штурма нужно удерживать
+// THRONE_CAPITALS_REQUIRED=2 столицы одновременно.
+const MAX_CASTLES_PER_ALLIANCE = 2;
+// КД смены гарнизона форта: владелец может менять защиту всегда (не только
+// под щитом), но не чаще раза в час — иначе гарнизон «перетасовывался»
+// под каждый вражеский штурм.
+const DEFENSE_CHANGE_CD_MS = 60 * 60 * 1000;
+// ── Войны Альянсов v2 (1.8.0): фазовая модель, победа по урону ──
+// Фазы: preparing (6ч, рейды запрещены) → active (24ч боёв) → resolved
+// (ленивый резолв при чтении, resolveWarIfEnded в alliance-war.js).
+const WAR_PREP_MS = 6 * 60 * 60 * 1000;
+const WAR_ACTIVE_MS = 24 * 60 * 60 * 1000;
+// Объявление: оба клана ≥5 членов, стоимость из казны инициатора
+// (возвращается в казну победителя, если победил инициатор).
+const WAR_MIN_MEMBERS = 5;
+const WAR_DECLARE_COST_GOLD = 10000;
+// Лимит боёв: 10/час на игрока, скользящее окно { windowStart, count }.
+const WAR_BATTLES_PER_HOUR = 10;
+const WAR_BATTLE_WINDOW_MS = 60 * 60 * 1000;
+// Групповой бонус: каждый уникальный атакующий стороны за последние 10 минут
+// (включая текущего) даёт +5% к урону войны, кап +25%.
+// Хранится в war.recentAttackers[allianceId] = { userId: lastAt }.
+const WAR_GROUP_WINDOW_MS = 10 * 60 * 1000;
+const WAR_GROUP_BONUS_PER_ATTACKER = 0.05;
+const WAR_GROUP_BONUS_CAP = 0.25;
+// Союзники: до 3 игроков из ДРУГИХ кланов на каждую сторону войны.
+const WAR_ALLIES_PER_SIDE = 3;
+// Масштаб наград войны от суммарного урона стороны: +10% к ресурсам сундука
+// за каждые полные WAR_REWARD_DAMAGE_STEP урона, максимум +100% (×2 при 500К+).
+// Алмазы/карты не масштабируются (проходят дневной кап при клейме).
+const WAR_REWARD_DAMAGE_STEP = 50000;
 const HELP_CLICK_SEC = 60 * 5;
 const HELP_DAILY_MAX = 20;
 const ALLIANCE_CHEST_TTL_MS = 24 * 60 * 60 * 1000;
@@ -268,7 +297,18 @@ module.exports = {
   DEFENSE_BONUS_PER_DEFENDER,
   DEFENSE_BONUS_CAP,
   MAX_CASTLES_PER_ALLIANCE,
-  ALLIANCE_WAR_DURATION_MS,
+  DEFENSE_CHANGE_CD_MS,
+  WAR_PREP_MS,
+  WAR_ACTIVE_MS,
+  WAR_MIN_MEMBERS,
+  WAR_DECLARE_COST_GOLD,
+  WAR_BATTLES_PER_HOUR,
+  WAR_BATTLE_WINDOW_MS,
+  WAR_GROUP_WINDOW_MS,
+  WAR_GROUP_BONUS_PER_ATTACKER,
+  WAR_GROUP_BONUS_CAP,
+  WAR_ALLIES_PER_SIDE,
+  WAR_REWARD_DAMAGE_STEP,
   HELP_CLICK_SEC,
   HELP_DAILY_MAX,
   ALLIANCE_CHEST_TTL_MS,
