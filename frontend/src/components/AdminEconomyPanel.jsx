@@ -62,6 +62,8 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [configResult, setConfigResult] = useState(null);
   const [alliances, setAlliances] = useState(null);
   const [segments, setSegments] = useState(null);
+  const [revenue, setRevenue] = useState(null);
+  const [tickets, setTickets] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
   // Season reset (dangerous, phrase-guarded)
@@ -183,6 +185,47 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Кто сколько вложил реальных денег (сводка по никам).
   async function loadRole() {
     try { const d = await adminGet('/api/admin/session'); setRole(d?.role || null); } catch { /* не критично */ }
+  }
+
+  async function loadRevenue() {
+    setBusy(true); setError('');
+    try { setRevenue(await adminGet('/api/admin/revenue?days=30')); } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function loadTickets() {
+    setBusy(true); setError('');
+    try { setTickets(await adminGet('/api/admin/tickets')); } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function answerTicket(t) {
+    const reply = window.prompt(`Ответ игроку ${t.userName}:\n\n«${t.body}»`);
+    if (reply === null) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest(`/api/admin/tickets/${encodeURIComponent(t.userId)}/answer`, { ticketId: t.id, reply: reply.trim() });
+      await loadTickets();
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  /** Выгрузка любой таблицы в CSV — открывается в Excel/Numbers. */
+  function exportCsv(filename, rows) {
+    if (!rows || !rows.length) return;
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    const esc = (v) => {
+      const s = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+      return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [cols.join(';'), ...rows.map((r) => cols.map((c) => esc(r[c])).join(';'))].join('\n');
+    // BOM — иначе Excel ломает кириллицу.
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function loadAlliances() {
@@ -497,6 +540,85 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         ) : <p className="admin-mod__empty">Нажми «Обновить», чтобы увидеть текущее состояние.</p>}
       </section>
 
+      <section className="admin-economy__panel admin-revenue" data-group="dashboard">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Деньги: динамика и метрики</h2>
+            <p>За 30 дней. ARPU — на всех игроков, ARPPU — только на платящих. Считается по реально выданным покупкам.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" disabled={busy} onClick={loadRevenue}>Загрузить</button>
+            {revenue && <button type="button" onClick={() => exportCsv('revenue-daily.csv', revenue.daily)}>CSV</button>}
+          </div>
+        </div>
+        {revenue && (
+          <>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>Выручка всего</span><strong>${revenue.totalUsd}</strong></article>
+              <article><span>Платящих</span><strong>{fmt(revenue.payers)} / {fmt(revenue.players)}</strong></article>
+              <article><span>Конверсия</span><strong>{revenue.conversionPct}%</strong></article>
+              <article><span>Повторные</span><strong>{revenue.repeatSharePct}%</strong></article>
+            </div>
+            <div className="admin-economy__cards admin-retention__cards">
+              <article><span>ARPU</span><strong>${revenue.arpu}</strong></article>
+              <article><span>ARPPU</span><strong>${revenue.arppu}</strong></article>
+            </div>
+            <div className="admin-revenue__chart" aria-label="Выручка по дням">
+              {(revenue.daily || []).map((d) => {
+                const max = Math.max(...revenue.daily.map((x) => x.usd), 1);
+                return <span key={d.date} title={`${d.date}: $${d.usd}`} style={{ height: `${Math.round((d.usd / max) * 100)}%` }} />;
+              })}
+            </div>
+            {!!(revenue.topProducts || []).length && (
+              <div className="admin-economy__table-wrap">
+                <table>
+                  <thead><tr><th>Товар</th><th>Выручка</th><th>Покупок</th></tr></thead>
+                  <tbody>
+                    {revenue.topProducts.map((p) => (
+                      <tr key={p.productId}><td><code>{p.productId}</code></td><td>${p.usd}</td><td>{p.count}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="admin-economy__panel admin-tickets" data-group="players">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>Обращения игроков</h2>
+            <p>Ответ уходит игроку обычным письмом в игру, обращение помечается отвеченным.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" disabled={busy} onClick={loadTickets}>Загрузить</button>
+            {tickets && <button type="button" onClick={() => exportCsv('tickets.csv', tickets.tickets)}>CSV</button>}
+          </div>
+        </div>
+        {tickets && (
+          <div className="admin-economy__table-wrap">
+            <p className="admin-player__hint">Всего {tickets.total}, открытых {tickets.open}</p>
+            <table>
+              <thead><tr><th>Когда</th><th>Игрок</th><th>Тема</th><th>Текст</th><th>Статус</th><th></th></tr></thead>
+              <tbody>
+                {(tickets.tickets || []).map((t) => (
+                  <tr key={t.id}>
+                    <td>{new Date(t.at).toLocaleString('ru-RU')}</td>
+                    <td><button type="button" className="btn-tiny" onClick={() => loadPlayer(t.userId)}>{t.userName}</button></td>
+                    <td>{t.subject}</td>
+                    <td style={{ maxWidth: 280, fontSize: 12 }}>{t.body}</td>
+                    <td>{t.status === 'answered' ? '✓ отвечено' : 'открыто'}</td>
+                    <td>{t.status !== 'answered' && <button type="button" className="btn-tiny" disabled={busy || role === 'analyst'} onClick={() => answerTicket(t)}>Ответить</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!(tickets.tickets || []).length && <p className="admin-mod__empty">Обращений нет.</p>}
+          </div>
+        )}
+      </section>
+
       <section className="admin-economy__panel admin-alliances" data-group="players">
         <div className="admin-mail__heading">
           <div>
@@ -631,6 +753,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             <p>Кто, когда и что сделал: выдачи, баны, рассылки, сброс сезона, вайп. Секреты не пишутся.</p>
           </div>
           <button type="button" disabled={busy} onClick={loadAudit}>Загрузить</button>
+          {audit && <button type="button" onClick={() => exportCsv('admin-audit.csv', audit.entries)}>CSV</button>}
         </div>
         <div className="admin-mod__lookup">
           <label>Фильтр по действию<input value={auditFilter} placeholder="ban, grant, mail…" onChange={(e) => setAuditFilter(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadAudit()} /></label>
@@ -991,6 +1114,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         {/* Кто сколько вложил реальных денег — сводка по никам. */}
         <div className="admin-mod__lookup">
           <button type="button" disabled={busy} onClick={loadDeposits}>💰 Кто сколько вложил</button>
+          {deposits && <button type="button" onClick={() => exportCsv('deposits.csv', deposits.payers)}>CSV</button>}
         </div>
         {deposits && (
           <div className="admin-economy__table-wrap" style={{ marginBottom: 12 }}>

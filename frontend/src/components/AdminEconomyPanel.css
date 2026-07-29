@@ -232,3 +232,15 @@
   .admin-config__row { flex-direction: column; align-items: stretch; }
   .admin-config__row input, .admin-config__row select { max-width: none; }
 }
+
+/* ── График выручки по дням ───────────────────────────────────────────────── */
+.admin-revenue__chart {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 90px; margin: 12px 0; padding: 6px;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.04);
+}
+.admin-revenue__chart span {
+  flex: 1; min-height: 2px;
+  background: linear-gradient(180deg, #f6cd5f, rgba(246, 205, 95, 0.35));
+  border-radius: 2px 2px 0 0;
+}

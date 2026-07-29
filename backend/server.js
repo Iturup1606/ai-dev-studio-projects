@@ -192,6 +192,7 @@ const { createAdminAudit } = require('./admin-audit');
 const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const remoteConfig = require('./remote-config');
 const { registerAdminAllianceRoutes } = require('./admin-alliances');
+const { buildRevenue, addTicket, listTickets, closeTicket } = require('./admin-revenue');
 const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
@@ -1878,6 +1879,42 @@ registerAdminAllianceRoutes(app, {
   gate: (role) => requireRole(role === 'owner' ? ROLES.OWNER : ROLES.SUPPORT),
   audit: (req, action, target, meta) => adminAudit.record(req, { action, target, meta }),
 });
+// Аналитика денег: выручка по дням, ARPU/ARPPU, конверсия, повторные покупки.
+app.get('/api/admin/revenue', adminAuth, guardAsync(async (req, res) => {
+  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  const days = Math.min(180, Math.max(7, Number(req.query.days) || 30));
+  res.json(buildRevenue(allUsers, { days }));
+}));
+
+// Обращения игроков: список для панели и пометка «отвечено».
+app.get('/api/admin/tickets', adminAuth, guardAsync(async (req, res) => {
+  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  res.json(listTickets(allUsers, { status: req.query.status || '' }));
+}));
+app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPORT), guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+  const result = closeTicket(user, String(req.body?.ticketId || ''));
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  const reply = String(req.body?.reply || '').trim();
+  if (reply) {
+    deliverRewardMail(user, { title: 'Ответ поддержки', body: reply, rewards: {}, source: 'system' });
+  }
+  await saveDataToDisk(user.id);
+  adminAudit.record(req, { action: 'ticket.answer', target: user.id, meta: { ticketId: result.ticket.id, replied: !!reply } });
+  return res.json({ ok: true, ticket: result.ticket });
+}));
+
+// Игрок отправляет обращение (из игры).
+app.post('/api/support/ticket', guardAsync(async (req, res) => {
+  const user = req.gameUser || users[req.body?.userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = addTicket(user, { subject: req.body?.subject, body: req.body?.body });
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  await saveDataToDisk(user.id);
+  return res.json({ ok: true, ticketId: result.ticket.id });
+}));
+
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
