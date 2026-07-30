@@ -21,38 +21,63 @@ const MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const ATA = 'AtA111111111111111111111111111111111111111';
 const RPC = 'https://example.test/api/real-shop/rpc';
 
-/** Фейковый батч-ответ прокси: элементы по id 1..3. */
-function rpcResponder({ lamports, ataExists, usdcAmount }) {
+/**
+ * Фейковый прокси. Запросы ОДИНОЧНЫЕ: тариф Helius на проде отвечает на батч
+ * «-32403 Batch requests are only available for paid plans», поэтому массив в
+ * теле — регрессия, и тест её ловит.
+ */
+function rpcResponder({ lamports, ataExists, usdcAmount, seen }) {
   return async (_url, opts) => {
     const body = JSON.parse(opts.body);
-    expect(Array.isArray(body)).toBe(true);
+    expect(Array.isArray(body), 'батч-запросы не поддерживаются тарифом RPC').toBe(false);
     // Только методы из whitelist прокси (backend/rpc-proxy.js).
-    expect(body.map((c) => c.method)).toEqual(['getBalance', 'getAccountInfo', 'getTokenAccountBalance']);
-    const out = [
-      { jsonrpc: '2.0', id: 1, result: { value: lamports } },
-      {
-        jsonrpc: '2.0',
-        id: 2,
-        result: { value: ataExists ? { lamports: 2039280, data: ['', 'base64'] } : null },
-      },
-      ataExists
-        ? { jsonrpc: '2.0', id: 3, result: { value: { amount: String(usdcAmount), decimals: 6 } } }
-        : { jsonrpc: '2.0', id: 3, error: { code: -32602, message: 'could not find account' } },
-    ];
-    return { ok: true, json: async () => out };
+    expect(['getBalance', 'getAccountInfo', 'getTokenAccountBalance']).toContain(body.method);
+    if (seen) seen.push(body.method);
+    if (body.method === 'getBalance') {
+      return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result: { value: lamports } }) };
+    }
+    if (body.method === 'getAccountInfo') {
+      return {
+        ok: true,
+        json: async () => ({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { value: ataExists ? { lamports: 2039280, data: ['', 'base64'] } : null },
+        }),
+      };
+    }
+    return {
+      ok: true,
+      json: async () => (ataExists
+        ? { jsonrpc: '2.0', id: 1, result: { value: { amount: String(usdcAmount), decimals: 6 } } }
+        : { jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'could not find account' } }),
+    };
   };
 }
 
 const deriveAta = async () => ATA;
 
 describe('fetchWalletFunds — балансы одним батчем', () => {
-  it('кошелёк с USDC: аккаунт есть, баланс прочитан', async () => {
+  it('кошелёк с USDC: аккаунт есть, баланс прочитан (3 одиночных вызова)', async () => {
+    const seen = [];
     const funds = await fetchWalletFunds({
       owner: OWNER, usdcMint: MINT, rpcUrl: RPC, deriveAta,
-      fetchImpl: rpcResponder({ lamports: 30_000_000, ataExists: true, usdcAmount: 41_500_000 }),
+      fetchImpl: rpcResponder({ lamports: 30_000_000, ataExists: true, usdcAmount: 41_500_000, seen }),
     });
     expect(funds).toMatchObject({ ok: true, usdcAtaExists: true, usdcRaw: 41_500_000, solLamports: 30_000_000 });
     expect(funds.usdcAta).toBe(ATA);
+    expect(seen.sort()).toEqual(['getAccountInfo', 'getBalance', 'getTokenAccountBalance']);
+  });
+
+  it('прокси вернул ошибку батча/тарифа на getBalance → ok:false, без исключения', async () => {
+    const funds = await fetchWalletFunds({
+      owner: OWNER, usdcMint: MINT, rpcUrl: RPC, deriveAta,
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ jsonrpc: '2.0', error: { code: -32403, message: 'Batch requests are only available for paid plans' } }),
+      }),
+    });
+    expect(funds).toEqual({ ok: false, reason: 'rpc_unavailable' });
   });
 
   it('кошелёк без USDC-аккаунта: usdcAtaExists=false, баланс 0, ошибка элемента не рушит ответ', async () => {

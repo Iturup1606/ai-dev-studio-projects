@@ -67,13 +67,28 @@ async function defaultDeriveAta(owner, mint) {
   return ata.toBase58();
 }
 
-function pickById(items, id) {
-  if (!Array.isArray(items)) return null;
-  return items.find((r) => r && r.id === id) || null;
+/**
+ * Один JSON-RPC вызов через прокси. Батчи НЕ используем: тариф Helius на проде
+ * отвечает на массив «-32403 Batch requests are only available for paid plans»,
+ * то есть предпроверка всегда падала бы в fail-open. Три одиночных запроса идут
+ * параллельно — по времени это тот же один раунд.
+ */
+async function rpcCall(doFetch, rpcUrl, method, params) {
+  try {
+    const res = await doFetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    if (!res || res.ok === false) return { error: { message: 'http_error' } };
+    return await res.json();
+  } catch {
+    return { error: { message: 'network_error' } };
+  }
 }
 
 /**
- * Балансы кошелька одним батчем. Ошибка отдельного элемента (например
+ * Балансы кошелька. Ошибка отдельного вызова (например
  * getTokenAccountBalance по несуществующему ATA) не рушит ответ.
  *
  * @returns {Promise<{ok: boolean, reason?: string, solLamports?: number,
@@ -98,29 +113,12 @@ export async function fetchWalletFunds({
     return { ok: false, reason: 'bad_address' };
   }
 
-  const body = [
-    { jsonrpc: '2.0', id: 1, method: 'getBalance', params: [owner, { commitment: 'confirmed' }] },
-    { jsonrpc: '2.0', id: 2, method: 'getAccountInfo', params: [usdcAta, { encoding: 'base64', commitment: 'confirmed' }] },
-    { jsonrpc: '2.0', id: 3, method: 'getTokenAccountBalance', params: [usdcAta, { commitment: 'confirmed' }] },
-  ];
+  const [balanceRes, accountRes, tokenRes] = await Promise.all([
+    rpcCall(doFetch, rpcUrl, 'getBalance', [owner, { commitment: 'confirmed' }]),
+    rpcCall(doFetch, rpcUrl, 'getAccountInfo', [usdcAta, { encoding: 'base64', commitment: 'confirmed' }]),
+    rpcCall(doFetch, rpcUrl, 'getTokenAccountBalance', [usdcAta, { commitment: 'confirmed' }]),
+  ]);
 
-  let payload;
-  try {
-    const res = await doFetch(rpcUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!res || res.ok === false) return { ok: false, reason: 'rpc_unavailable' };
-    payload = await res.json();
-  } catch {
-    return { ok: false, reason: 'rpc_unavailable' };
-  }
-
-  const items = Array.isArray(payload) ? payload : [payload];
-  const balanceRes = pickById(items, 1);
-  const accountRes = pickById(items, 2);
-  const tokenRes = pickById(items, 3);
   // Баланс SOL обязателен: без него судить о платёжеспособности нельзя.
   if (!balanceRes || balanceRes.error || balanceRes.result?.value == null) {
     return { ok: false, reason: 'rpc_unavailable' };
