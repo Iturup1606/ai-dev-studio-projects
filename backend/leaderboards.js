@@ -26,13 +26,55 @@ function mapStagesCleared(mapProgress) {
   return Object.values(mp).reduce((sum, v) => sum + Math.max(0, (v ?? -1) + 1), 0);
 }
 
+// ── Аксессоры формы записи ───────────────────────────────────────────────────
+// Гидрация топа может дать ПРОФИЛЬ (тяжёлый, ~85-300 КБ) или КАРТОЧКУ (~700 Б,
+// player-cards.js). Синтезировать фальшивые heroes/buildings, чтобы мапперы
+// «поверили» карточке, нельзя — это хрупко (особенно calcProsperity из уровней
+// зданий). Вместо этого все производные чтения идут через аксессоры: у карточки
+// значение уже посчитано при записи, у профиля считается как раньше.
+// Паритет обоих путей закреплён тестом leaderboard-card-parity.
+const isCardShape = (u) => !!u && u.__card === true;
+
+function heroCountOf(u) {
+  return isCardShape(u) ? Number(u.heroesCount || 0) : (u.heroes || []).length;
+}
+
+function powerOf(u, heroPowerFn) {
+  if (isCardShape(u)) return Number(u.power || 0);
+  return heroPowerFn ? heroPowerFn(u) : 0;
+}
+
+function prosperityOf(u) {
+  if (isCardShape(u)) return Number(u.prosperity || 0);
+  return require('./buildings-progression').calcProsperity(u);
+}
+
+function mapStagesOf(u) {
+  return isCardShape(u) ? Number(u.mapStages || 0) : mapStagesCleared(u.mapProgress);
+}
+
+// Аватар: в профиле это lordAvatarTemplateId с фолбэком на первого героя, в
+// карточке — готовое поле avatar (посчитано той же формулой при записи).
+function avatarOf(u) {
+  return isCardShape(u) ? (u.avatar || DEFAULT_LORD_AVATAR) : effectiveLordAvatarId(u);
+}
+
+function topBuildingsOf(u) {
+  if (isCardShape(u)) return Array.isArray(u.topBuildings) ? u.topBuildings : [];
+  const BP = require('./buildings-progression');
+  return BP.BUILDING_IDS
+    .map((id) => ({ id, level: BP.levelOf(u, id) }))
+    .sort((x, y) => y.level - x.level)
+    .slice(0, 3);
+}
+
 // Рейтинг «Данж» (1.5.8): сортировка по ГЛУБИНЕ подземелья (pveTier), а не по
 // победам/башне. Башня и карта — только тай-брейки при равной глубине. Множители
 // подобраны так, что глубина всегда доминирует (pveTier·1e6 ≫ towerFloor·1e3).
 function floorSortScore(user) {
   const tower = user.towerFloor || 0;
   const pve = user.pveTier || 0;
-  const map = mapStagesCleared(user.mapProgress);
+  const map = mapStagesOf(user);
   return pve * 1_000_000 + tower * 1_000 + map;
 }
 
@@ -41,6 +83,7 @@ function floorSortScore(user) {
 // одно число для ZSET.
 const WINS_TIER_FACTOR = 1000;
 function pvpWinsOf(user) {
+  if (isCardShape(user)) return Number(user.winsPvp || 0);
   return (user.winsByMode && Number(user.winsByMode.pvp)) || 0;
 }
 function winsSortScore(user) {
@@ -63,9 +106,9 @@ function powerEntry(u, heroPowerFn) {
   return {
     id: u.id,
     firstName: displayLordName(u),
-    lordAvatarTemplateId: effectiveLordAvatarId(u),
-    power: heroPowerFn(u),
-    heroCount: (u.heroes || []).length,
+    lordAvatarTemplateId: avatarOf(u),
+    power: powerOf(u, heroPowerFn),
+    heroCount: heroCountOf(u),
     wins: u.wins || 0,
     losses: u.losses || 0,
   };
@@ -73,17 +116,13 @@ function powerEntry(u, heroPowerFn) {
 
 function prosperityEntry(u) {
   const { displayLordName } = require('./lord-name');
-  const BP = require('./buildings-progression');
   return {
     id: u.id,
     firstName: displayLordName(u),
-    lordAvatarTemplateId: effectiveLordAvatarId(u),
-    prosperity: BP.calcProsperity(u),
+    lordAvatarTemplateId: avatarOf(u),
+    prosperity: prosperityOf(u),
     castleLevel: u.castleLevel || 1,
-    topBuildings: BP.BUILDING_IDS
-      .map((id) => ({ id, level: BP.levelOf(u, id) }))
-      .sort((x, y) => y.level - x.level)
-      .slice(0, 3),
+    topBuildings: topBuildingsOf(u),
   };
 }
 
@@ -92,10 +131,10 @@ function floorEntry(u) {
   return {
     id: u.id,
     firstName: displayLordName(u),
-    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    lordAvatarTemplateId: avatarOf(u),
     towerFloor: u.towerFloor || 0,
     pveTier: u.pveTier || 0,
-    mapStages: mapStagesCleared(u.mapProgress),
+    mapStages: mapStagesOf(u),
     score: floorSortScore(u),
   };
 }
@@ -105,14 +144,14 @@ function winsEntry(u) {
   return {
     id: u.id,
     firstName: displayLordName(u),
-    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    lordAvatarTemplateId: avatarOf(u),
     wins: pvpWinsOf(u),           // «Чемпионы» ранжируются по PvP-победам
     gender: u.gender || 'male',
   };
 }
 
 function hasHeroes(u) {
-  return (u.heroes || []).length > 0;
+  return heroCountOf(u) > 0;
 }
 
 function buildPowerLeaderboard(users, heroPowerFn, limit = 50) {
@@ -230,10 +269,10 @@ function pvpEntry(u, heroPowerFn) {
   return {
     id: u.id,
     firstName: displayLordName(u),
-    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    lordAvatarTemplateId: avatarOf(u),
     arenaRating: u.arenaRating ?? 1000,
     seasonPoints: u.seasonPoints || 0,
-    power: heroPowerFn ? heroPowerFn(u) : 0,
+    power: powerOf(u, heroPowerFn),
     wins: u.seasonPvpWins || 0,
     losses: u.seasonPvpLosses || 0,
   };
@@ -246,11 +285,10 @@ function pvpEntry(u, heroPowerFn) {
  * legacy-строителями.
  */
 function leaderboardScores(user, heroPowerFn) {
-  const BP = require('./buildings-progression');
   const eligible = hasHeroes(user) && !isTestAccount(user.id);
-  const prosperity = isTestAccount(user.id) ? 0 : BP.calcProsperity(user);
+  const prosperity = isTestAccount(user.id) ? 0 : prosperityOf(user);
   return {
-    power: eligible ? heroPowerFn(user) : null,
+    power: eligible ? powerOf(user, heroPowerFn) : null,
     floors: eligible ? floorSortScore(user) : null,
     wins: eligible ? winsSortScore(user) : null,
     prosperity: prosperity > 0 ? prosperity : null,
@@ -339,10 +377,7 @@ const ZSET_READERS = {
     entry: (u) => winsEntry(u),
   },
   prosperity: {
-    eligible: (u) => {
-      const BP = require('./buildings-progression');
-      return !isTestAccount(u.id) && BP.calcProsperity(u) > 0;
-    },
+    eligible: (u) => !isTestAccount(u.id) && prosperityOf(u) > 0,
     entry: (u) => prosperityEntry(u),
   },
   aphrodites: {
@@ -396,21 +431,28 @@ async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, sto
     }
     const top = await storage.ztopLeaderboard(board, limit);
     if (!top.length) return null;
-    // Гидрация ОДНИМ батчем: раньше топ-50 читался 50 отдельными loadUser, это
-    // ~1,5 с только на round-trip'ах KV. Карточки здесь не годятся — мапперы
-    // записей читают heroes/buildings/mapProgress/winsByMode, которых в карточке
-    // нет, и подмена молча опустошила бы борта.
-    const needIds = top
+    // Гидрация: сначала КАРТОЧКИ одним HMGET (~700 Б на игрока против 85-300 КБ
+    // профиля — топ-50 это ~35 КБ вместо ~15 МБ). Мапперы работают с карточкой
+    // через аксессоры (см. верх файла), паритет закреплён тестом
+    // leaderboard-card-parity. Профиль всё равно приоритетнее, если он уже в
+    // памяти инстанса: он свежее карточки.
+    let needIds = top
       .map(({ member }) => member)
       .filter((id) => !(users?.[id] || backfilled?.[id]));
+    let cards = {};
+    if (needIds.length && typeof storage.loadPlayerCardsByIds === 'function') {
+      try { cards = await storage.loadPlayerCardsByIds(needIds); } catch { cards = {}; }
+      needIds = needIds.filter((id) => !cards[id]);
+    }
+    // Фолбэк: у кого карточки нет — читаем профили батчем (или поштучно на
+    // storage без батча).
     let fetched = {};
     if (needIds.length && typeof storage.loadUsersByIds === 'function') {
       try { fetched = await storage.loadUsersByIds(needIds); } catch { fetched = {}; }
     }
     const rows = [];
     for (const { member } of top) {
-      let u = users?.[member] || backfilled?.[member] || fetched[member];
-      // Фолбэк на поштучное чтение — если батч недоступен (старый storage/тесты).
+      let u = users?.[member] || backfilled?.[member] || cards[member] || fetched[member];
       if (!u && typeof storage.loadUser === 'function' && typeof storage.loadUsersByIds !== 'function') {
         try { u = await storage.loadUser(member); } catch { u = null; }
       }

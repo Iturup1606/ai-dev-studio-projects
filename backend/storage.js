@@ -1418,6 +1418,37 @@ async function countIndexedUsers() {
   }
 }
 
+/**
+ * Карточки по списку id — ОДИН HMGET. Ради этого карточки и живут в одном хеше:
+ * гидрация топ-50 лидерборда стоит ~35 КБ вместо ~15 МБ профилей.
+ * Возвращает { id → card } только для найденных.
+ */
+async function loadPlayerCardsByIds(ids) {
+  const list = [...new Set((ids || []).filter(Boolean).map(String))];
+  if (!list.length) return {};
+  if (!useKv) {
+    const out = {};
+    for (const id of list) { if (localPlayerCards.has(id)) out[id] = localPlayerCards.get(id); }
+    return out;
+  }
+  try {
+    const raw = await getRedis().hmget(PLAYER_CARDS_KEY, ...list);
+    const out = {};
+    // hmget отдаёт массив в порядке ключей; у Upstash значения уже распарсены,
+    // если писались объектом — поддерживаем оба варианта.
+    const values = Array.isArray(raw) ? raw : list.map((id) => raw?.[id]);
+    list.forEach((id, i) => {
+      const v = values[i];
+      if (v == null) return;
+      try { out[id] = typeof v === 'string' ? JSON.parse(v) : v; } catch { /* битая карточка */ }
+    });
+    return out;
+  } catch (e) {
+    console.error('⚠️  loadPlayerCardsByIds:', e.message);
+    return {};
+  }
+}
+
 /** Все карточки: { id → card }. null — индекса нет (нужен фолбэк на профили). */
 async function loadAllPlayerCards() {
   const now = Date.now();
@@ -1629,6 +1660,7 @@ module.exports = {
   savePlayerCards,
   deletePlayerCard,
   loadAllPlayerCards,
+  loadPlayerCardsByIds,
   invalidatePlayerCardsCache,
   countIndexedUsers,
   loadUsersByIds,

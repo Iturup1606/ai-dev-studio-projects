@@ -44,8 +44,27 @@ function buildPlayerCard(user, heroPowerFn) {
     prosperity = Number(require('./buildings-progression').calcProsperity(user)) || 0;
   } catch { prosperity = 0; }
 
+  // Производные от тяжёлых полей считаем ЗДЕСЬ и кладём числами: сами
+  // mapProgress/buildings в карточку не попадают, иначе она станет копией профиля.
+  let mapStages = 0;
+  let topBuildings = [];
+  try {
+    const LB = require('./leaderboards');
+    mapStages = LB.mapStagesCleared(user.mapProgress);
+  } catch { mapStages = 0; }
+  try {
+    const BP = require('./buildings-progression');
+    topBuildings = BP.BUILDING_IDS
+      .map((id) => ({ id, level: BP.levelOf(user, id) }))
+      .sort((a, b) => b.level - a.level)
+      .slice(0, 3);
+  } catch { topBuildings = []; }
+
   const name = displayLordName(user);
   return {
+    // Маркер формы: аксессоры лидербордов по нему понимают, что перед ними
+    // карточка, и берут готовые производные вместо пересчёта из сырых полей.
+    __card: true,
     id: user.id,
     name,
     // firstName-алиас: потребители, которые зовут displayLordName(u), работают с
@@ -62,11 +81,15 @@ function buildPlayerCard(user, heroPowerFn) {
     castleLevel: user.castleLevel || 1,
     arenaRating: user.arenaRating ?? 1000,
     seasonPoints: user.seasonPoints || 0,
+    seasonPvpWins: user.seasonPvpWins || 0,
+    seasonPvpLosses: user.seasonPvpLosses || 0,
     winsPvp: (user.winsByMode && Number(user.winsByMode.pvp)) || 0,
     wins: user.wins || 0,
     losses: user.losses || 0,
     pveTier: user.pveTier || 0,
     towerFloor: user.towerFloor || 0,
+    mapStages,
+    topBuildings,
     guildId: user.guildId || null,
     referredBy: user.referredBy || null,
     contestMonth: user.contestMonth ?? null,
