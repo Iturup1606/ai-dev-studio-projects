@@ -3,6 +3,9 @@ const { AsyncLocalStorage } = require('async_hooks');
 
 const requestStore = new AsyncLocalStorage();
 
+// Методы, для которых сохранение — побочный эффект, а не смысл запроса.
+const READ_ONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 function persistMiddleware(req, res, next) {
   if (!req.path?.startsWith('/api/') && !req.url?.startsWith('/api/')) return next();
 
@@ -30,6 +33,27 @@ function persistMiddleware(req, res, next) {
 
       Promise.all(req._saveQueue)
         .catch((error) => {
+          // GET/HEAD: игрок ничего не менял — он просто смотрит. Сохранение тут
+          // побочное (ролловер сезона, кеш баланса, отметка «прочитано»), и его
+          // конфликт CAS не повод выбрасывать уже посчитанные данные. Раньше
+          // просмотр списка соперников на арене каждые 10–20 сек стабильно ловил
+          // 503 «Не удалось сохранить прогресс» на чистом чтении.
+          //
+          // Прогресс при этом не теряется: ролловер сезона идемпотентен (гейт по
+          // seasonId), применяется заново на следующем запросе и сохраняется на
+          // ближайшей мутации; PvP-сессия превью живёт отдельным KV-ключом с TTL
+          // и от профильного сейва не зависит.
+          if (READ_ONLY_METHODS.has(req.method)) {
+            const store = requestStore.getStore();
+            console.warn('[persist][read-only-save-failed]', JSON.stringify({
+              method: req.method,
+              path: req.path || req.url || '',
+              userId: store?.userId || null,
+              code: error?.code || 'UNKNOWN',
+              message: error?.message || String(error),
+            }));
+            return;
+          }
           responseStatus = 503;
           if (error?.code === 'STORAGE_CONFLICT') {
             responseBody = { error: 'Save conflict. Please retry the action.', code: 'STORAGE_CONFLICT' };

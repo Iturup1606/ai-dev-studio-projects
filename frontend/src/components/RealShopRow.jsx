@@ -109,10 +109,23 @@ function formatUsd(n) {
   return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
 }
 
+/** Короткая подпись валюты на карточке: «SOL ≈0.5440» / «USDC 40». */
+function currencyChipLabel(currency, finalPriceUsd, solUsdPrice) {
+  if (currency === 'SOL') {
+    return solUsdPrice > 0 && finalPriceUsd > 0
+      ? `SOL ≈${(finalPriceUsd / solUsdPrice).toFixed(4)}`
+      : 'SOL';
+  }
+  return `USDC ${finalPriceUsd}`;
+}
+
 export default function RealShopRow({
   product,
   paymentType,
   currency,
+  currencies = [],
+  onCurrencyChange,
+  paymentOptions = null,
   finalPriceUsd,
   priceUsd,
   discountPercent,
@@ -214,13 +227,48 @@ export default function RealShopRow({
                   </>
                 )}
               </button>
-              {!locked && currency === 'SOL' && solUsdPrice > 0 && finalPriceUsd > 0 && (
-                <span className="shop-row__price-alt">
-                  ≈ {(finalPriceUsd / solUsdPrice).toFixed(4)} SOL
-                </span>
-              )}
-              {!locked && currency === 'USDC' && (
-                <span className="shop-row__price-alt">{finalPriceUsd} USDC</span>
+              {/* Выбор валюты стоит здесь, у цены, а не в плашке сверху: там */}
+              {/* переключатель был незаметен, USDC оставался по умолчанию, и */}
+              {/* игрок с одним SOL в кошельке уходил ни с чем. */}
+              {!locked && currencies.length > 1 && typeof onCurrencyChange === 'function' ? (
+                <div className="shop-row__pay">
+                  <span className="shop-row__pay-label">{t('shop.pay.label')}</span>
+                  <span className="shop-row__pay-opts">
+                    {currencies.map((c) => {
+                      const opt = c === 'SOL' ? paymentOptions?.sol : paymentOptions?.usdc;
+                      const known = !!paymentOptions?.known && opt && opt.reason !== 'unknown';
+                      const short = known && !opt.available;
+                      const title = !known
+                        ? undefined
+                        : (opt.reason === 'ok'
+                          ? t('shop.pay.tipOk')
+                          : (opt.reason === 'no_ata' ? t('shop.pay.tipNoAta') : t('shop.pay.tipLow')));
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          className={`shop-row__pay-btn${currency === c ? ' shop-row__pay-btn--active' : ''}${short ? ' shop-row__pay-btn--short' : ''}`}
+                          onClick={() => onCurrencyChange(c)}
+                          title={title}
+                          aria-pressed={currency === c}
+                        >
+                          {currencyChipLabel(c, finalPriceUsd, solUsdPrice)}
+                        </button>
+                      );
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  {!locked && currency === 'SOL' && solUsdPrice > 0 && finalPriceUsd > 0 && (
+                    <span className="shop-row__price-alt">
+                      ≈ {(finalPriceUsd / solUsdPrice).toFixed(4)} SOL
+                    </span>
+                  )}
+                  {!locked && currency === 'USDC' && (
+                    <span className="shop-row__price-alt">{finalPriceUsd} USDC</span>
+                  )}
+                </>
               )}
               {!locked && product.isUpgrade && (
                 <span className="shop-row__price-alt shop-row__price-alt--upgrade">
