@@ -165,12 +165,39 @@
   border-color: var(--gold-bright);
 }
 
+/* Балансы кошелька в верхней плашке (выбор валюты переехал на карточку). */
+.real-shop__balances {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
 .real-shop__status {
   margin: 8px 10px 0;
   padding: 8px;
   border-radius: 8px;
   font-size: 11px;
   text-align: center;
+}
+
+/* Ошибка оплаты + кнопка «Оплатить в SOL/USDC» — без тупиковых сообщений. */
+.real-shop__status--err {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.real-shop__alt-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--gold-bright);
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim));
+  color: #2a1c08;
+  font-size: 11px;
+  font-weight: 900;
 }
 
 .real-shop__status--err {
@@ -413,6 +440,52 @@
 .shop-row__price-alt--upgrade {
   color: #6ee7b7;
   font-weight: 800;
+}
+
+/* Выбор валюты у цены товара: «оплатить: SOL ≈0.5440 / USDC 40». */
+.shop-row__pay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.shop-row__pay-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-transform: lowercase;
+}
+
+.shop-row__pay-opts {
+  display: flex;
+  gap: 4px;
+}
+
+.shop-row__pay-btn {
+  min-height: 30px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border-silver);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.shop-row__pay-btn--active {
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim));
+  border-color: var(--gold-bright);
+  color: #2a1c08;
+}
+
+/* Средств этой валютой не хватает — приглушаем, но кнопку не блокируем:
+   игрок должен видеть цену в обеих валютах и сам решать. */
+.shop-row__pay-btn--short {
+  opacity: 0.55;
+  border-style: dashed;
 }
 
 .real-shop__rate {

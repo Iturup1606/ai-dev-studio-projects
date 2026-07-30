@@ -538,24 +538,74 @@ function rpcProviderName(rpcUrl) {
   return u ? 'custom' : 'none';
 }
 
-/** Map a raw simulation result to a precise, safe player-facing message. */
+/**
+ * Map a raw simulation result to a precise, safe player-facing message + a CODE.
+ *
+ * Почему код, а не только текст: самый частый срыв оплаты — у покупателя нет
+ * USDC-аккаунта (ATA), симуляция падает с InvalidAccountData, и раньше это
+ * уходило в фолбэк «проверьте баланс и сеть» — тупик для игрока. Теперь клиент
+ * по коду показывает рабочую альтернативу (кнопку «Оплатить в SOL»), а метрики
+ * считают такие срывы отдельно (см. BUYER_USDC_ATA_MISSING в /simulate).
+ * `alternative` — валюта, которой этот игрок может заплатить вместо текущей.
+ */
+const SIM_ERROR = {
+  BLOCKHASH_STALE: 'BLOCKHASH_STALE',
+  BUYER_USDC_ATA_MISSING: 'BUYER_USDC_ATA_MISSING',
+  INSUFFICIENT_USDC: 'INSUFFICIENT_USDC',
+  INSUFFICIENT_SOL: 'INSUFFICIENT_SOL',
+  SIMULATION_FAILED: 'SIMULATION_FAILED',
+};
+
 function mapSimulationError(value, currency) {
   const logs = (Array.isArray(value?.logs) ? value.logs : []).join(' ').toLowerCase();
   const errStr = JSON.stringify(value?.err || '').toLowerCase();
+  const isUsdc = currency === 'USDC';
   if (errStr.includes('blockhashnotfound') || logs.includes('blockhash not found')) {
-    return 'Не удалось получить актуальный blockhash. Попробуйте снова.';
+    return {
+      code: SIM_ERROR.BLOCKHASH_STALE,
+      error: 'Не удалось получить актуальный blockhash. Попробуйте снова.',
+      alternative: null,
+    };
+  }
+  // Нет token-аккаунта покупателя: Token Program не может прочитать источник
+  // перевода. Создавать ATA покупателю бессмысленно — он был бы пустым, поэтому
+  // единственные рабочие выходы: пополнить USDC или заплатить в SOL.
+  if (isUsdc && (errStr.includes('invalidaccountdata') || logs.includes('invalidaccountdata'))) {
+    return {
+      code: SIM_ERROR.BUYER_USDC_ATA_MISSING,
+      error: 'На кошельке нет USDC-аккаунта, поэтому оплатить в USDC не получится. Пополните кошелёк USDC или оплатите в SOL.',
+      alternative: 'SOL',
+    };
   }
   if (errStr.includes('insufficientfundsforrent')
     || errStr.includes('accountnotfound') // fee payer never funded → no SOL
     || logs.includes('insufficient lamports')
     || logs.includes('insufficient funds for fee')
     || logs.includes('attempt to debit an account but found no record of a prior credit')) {
-    return 'Недостаточно SOL для покупки и комиссии.';
+    return {
+      code: SIM_ERROR.INSUFFICIENT_SOL,
+      error: 'Недостаточно SOL для покупки и комиссии.',
+      alternative: null,
+    };
   }
   if (logs.includes('insufficient funds')) {
-    return currency === 'USDC' ? 'Недостаточно USDC.' : 'Недостаточно SOL для покупки и комиссии.';
+    return isUsdc
+      ? {
+        code: SIM_ERROR.INSUFFICIENT_USDC,
+        error: 'Недостаточно USDC на кошельке. Пополните USDC или оплатите в SOL.',
+        alternative: 'SOL',
+      }
+      : {
+        code: SIM_ERROR.INSUFFICIENT_SOL,
+        error: 'Недостаточно SOL для покупки и комиссии.',
+        alternative: null,
+      };
   }
-  return 'Транзакция не прошла проверку. Проверьте баланс и сеть (Solana Mainnet).';
+  return {
+    code: SIM_ERROR.SIMULATION_FAILED,
+    error: 'Транзакция не прошла проверку. Проверьте баланс и сеть (Solana Mainnet).',
+    alternative: null,
+  };
 }
 
 // Raw JSON-RPC simulate: sigVerify:false (unsigned) + replaceRecentBlockhash:true
@@ -915,11 +965,25 @@ function registerRealShopRoutes(app, deps) {
         return res.status(400).json({ ok: false, error: 'Платёжный сервис временно недоступен.' });
       }
       if (value?.err) {
+        const mapped = mapSimulationError(value, order.currency);
         log.simulationOk = false;
         log.simulationErrorCode = typeof value.err === 'string' ? value.err : JSON.stringify(value.err);
+        log.failureCode = mapped.code;
         log.simulationLogs = (value.logs || []).slice(-8);
-        console.error('[shop-simulate]', JSON.stringify(log));
-        return res.status(400).json({ ok: false, error: mapSimulationError(value, order.currency) });
+        // Отдельная метка для метрик: «у покупателя нет USDC-аккаунта» — это не
+        // сбой платёжки, а самая частая причина нулевой конверсии. Считаем её
+        // по отдельному тегу, а не выискивая InvalidAccountData в общем логе.
+        if (mapped.code === SIM_ERROR.BUYER_USDC_ATA_MISSING) {
+          console.error('[shop-simulate][buyer-usdc-ata-missing]', JSON.stringify(log));
+        } else {
+          console.error('[shop-simulate]', JSON.stringify(log));
+        }
+        return res.status(400).json({
+          ok: false,
+          code: mapped.code,
+          error: mapped.error,
+          alternative: mapped.alternative,
+        });
       }
       log.simulationOk = true;
       console.log('[shop-simulate] ok', JSON.stringify({
@@ -1539,4 +1603,12 @@ function registerRealShopRoutes(app, deps) {
   });
 }
 
-module.exports = { registerRealShopRoutes, reconcileUserOrders, recoverPendingOrders, grantPersistVerify };
+module.exports = {
+  registerRealShopRoutes,
+  reconcileUserOrders,
+  recoverPendingOrders,
+  grantPersistVerify,
+  // Экспортируется для тестов: коридор «сырая ошибка симуляции → код + текст».
+  mapSimulationError,
+  SIM_ERROR,
+};

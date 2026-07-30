@@ -14,7 +14,11 @@
  *      безопасности), а не выдаёт товар бесплатно.
  */
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
-const EXPECT_TREASURY = (process.env.REAL_SHOP_TREASURY_ADDRESS || '4XqqbZcxkmum9ppc6bpU3LMFoJL52cVSVpiRfza9kg2A').trim();
+// Ожидаемый адрес казны берётся ТОЛЬКО из env. Раньше здесь стоял дефолт
+// ...9kg2A — валидный base58, но OFF-CURVE адрес (без ключевой пары): проверка
+// с таким дефолтом «подтверждала» битую казну, а реальные платежи ушли бы в
+// невосстановимое никуда. Никаких вкомпилированных адресов в money-path.
+const EXPECT_TREASURY = (process.env.REAL_SHOP_TREASURY_ADDRESS || '').trim();
 const PRODUCT_ID = process.env.REAL_SHOP_TEST_PRODUCT || 'starter_summon_10';
 const CURRENCY = (process.env.REAL_SHOP_TEST_CURRENCY || 'USDC').toUpperCase();
 
@@ -107,10 +111,21 @@ async function main() {
   // любом случае — это проверяется ниже как ОЖИДАЕМОЕ поведение.
   note(`dryRun=${catalog.dryRun} (на mainnet-beta dry-run confirm всё равно отклоняется)`);
 
-  if (catalog.treasuryAddress !== EXPECT_TREASURY) {
-    fail(`treasury mismatch: got ${catalog.treasuryAddress}, expected ${EXPECT_TREASURY}`);
+  if (!catalog.treasuryAddress) {
+    fail('в каталоге нет treasuryAddress — казна не настроена на сервере');
   }
-  ok(`treasury=${catalog.treasuryAddressShort || catalog.treasuryAddress}`);
+  const treasuryLabel = catalog.treasuryAddressShort || catalog.treasuryAddress;
+  if (EXPECT_TREASURY) {
+    if (catalog.treasuryAddress !== EXPECT_TREASURY) {
+      fail(`treasury mismatch: got ${catalog.treasuryAddress}, expected ${EXPECT_TREASURY}`);
+    }
+    ok(`treasury=${treasuryLabel} (совпал с REAL_SHOP_TREASURY_ADDRESS)`);
+  } else {
+    note(`treasury=${treasuryLabel} — точную сверку пропускаем: задайте REAL_SHOP_TREASURY_ADDRESS, чтобы проверить адрес казны`);
+  }
+  // Дальше сверяем получателя заказа с казной каталога: даже без env-ожидания
+  // расхождение «заказ платит не туда, куда указывает каталог» обязано падать.
+  const expectedRecipient = EXPECT_TREASURY || catalog.treasuryAddress;
 
   if (!Array.isArray(catalog.currencies) || !catalog.currencies.includes(CURRENCY)) {
     fail(`currency ${CURRENCY} недоступна: ${JSON.stringify(catalog.currencies)}`);
@@ -145,7 +160,7 @@ async function main() {
     fail('payment.rpcUrl утёк клиенту — приватный RPC (ключ Helius) не должен покидать сервер');
   }
   ok('payment payload без rpcUrl (приватный RPC не отдаётся)');
-  if (orderData.payment.recipientAddress !== EXPECT_TREASURY) {
+  if (orderData.payment.recipientAddress !== expectedRecipient) {
     fail(`order recipient != treasury (${orderData.payment.recipientAddress})`);
   }
   ok('order payment targets treasury');

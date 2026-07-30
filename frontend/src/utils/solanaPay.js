@@ -12,10 +12,18 @@ const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 // Раньше здесь стоял публичный узел api.mainnet-beta.solana.com — он отдавал
 // «403 Access forbidden» и любая покупка падала на getLatestBlockhash (ключ
 // Helius убрали из payload в аудите 1.5.2, но прокси не сделали — регрессия).
-function rpcProxyUrl() {
+export function rpcProxyUrl() {
   const base = (API_URL && API_URL.trim())
     || (typeof window !== 'undefined' ? window.location.origin : '');
   return `${String(base).replace(/\/$/, '')}/api/real-shop/rpc`;
+}
+
+/** Ошибка оплаты с кодом — UI по коду показывает рабочую альтернативу. */
+function paymentError(code, message, alternative = null) {
+  const err = new Error(message);
+  err.code = code;
+  if (alternative) err.alternative = alternative;
+  return err;
 }
 
 // Browser-safe base64 for a byte array — no Node Buffer / no CDN polyfill.
@@ -112,6 +120,20 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
     const sourceAta = await getAssociatedTokenAddress(mint, fromPubkey, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
     const destAta = await getAssociatedTokenAddress(mint, treasuryOwner, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
 
+    // Источник перевода проверяем ЯВНО: getAssociatedTokenAddress выше — чистый
+    // детерминированный вывод адреса, он успешен и для несуществующего аккаунта.
+    // Без этой проверки транзакция собиралась «валидно» и падала в симуляции с
+    // InvalidAccountData — самая частая причина сорванных покупок. Создавать ATA
+    // покупателю бесполезно: он был бы пустым и перевод всё равно не прошёл бы.
+    const sourceInfo = await connection.getAccountInfo(sourceAta);
+    if (!sourceInfo) {
+      throw paymentError(
+        'BUYER_USDC_ATA_MISSING',
+        'На кошельке нет USDC-аккаунта. Пополните кошелёк USDC или оплатите в SOL.',
+        'SOL',
+      );
+    }
+
     const destInfo = await connection.getAccountInfo(destAta);
     if (!destInfo) {
       transaction.add(
@@ -162,11 +184,21 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
       transaction: unsignedB64,
     });
     if (!sim || sim.ok !== true) {
-      throw new Error((sim && sim.error) || 'Платёж временно недоступен. Попробуйте позже.');
+      throw paymentError(
+        sim?.code || 'SIMULATION_FAILED',
+        sim?.error || 'Платёж временно недоступен. Попробуйте позже.',
+        sim?.alternative || null,
+      );
     }
   } catch (e) {
     // Backend already logged the technical reason; show the player a clean message.
-    throw new Error(e?.message || 'Не удалось подготовить платёж. Попробуйте позже.');
+    // Код и альтернативную валюту ПРОНОСИМ наружу: по ним магазин предлагает
+    // «Оплатить в SOL» вместо тупикового текста об ошибке.
+    throw paymentError(
+      e?.code || 'SIMULATION_FAILED',
+      e?.message || 'Не удалось подготовить платёж. Попробуйте позже.',
+      e?.alternative || e?.meta?.alternative || null,
+    );
   }
 
   let signature;
