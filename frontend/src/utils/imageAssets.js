@@ -126,12 +126,19 @@ export function monsterBossWebp(id) {
 }
 
 /** Equipment icon — WebP in /images/equipment/{id}.webp */
+/**
+ * Версия картинок снаряжения. Раздача стоит с `cache-control: immutable,
+ * max-age=1y`, поэтому у игроков, заходивших раньше, старый арт живёт в кэше
+ * ровно до смены этого номера. 7 — арт-комплект 1.9.0 (красный/золотой/фиолетовый).
+ */
+export const EQUIP_IMG_VER = '7';
+
 export function equipAsset(recipeOrId) {
-  if (!recipeOrId) return assetUrl('/images/equipment/iron_sword.webp');
+  if (!recipeOrId) return assetUrl('/images/equipment/iron_sword.webp', EQUIP_IMG_VER);
   if (typeof recipeOrId === 'string') {
     const raw = recipeOrId.includes('/') ? recipeOrId.split('?')[0] : `/images/equipment/${recipeOrId}.webp`;
-    return assetUrl(/\.webp$/i.test(raw) ? raw : toWebp(raw));
+    return assetUrl(/\.webp$/i.test(raw) ? raw : toWebp(raw), EQUIP_IMG_VER);
   }
   const base = recipeOrId.image || `/images/equipment/${recipeOrId.id}.webp`;
-  return assetUrl(/\.webp$/i.test(base) ? base : toWebp(base));
+  return assetUrl(/\.webp$/i.test(base) ? base : toWebp(base), EQUIP_IMG_VER);
 }

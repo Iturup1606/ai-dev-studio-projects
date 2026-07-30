@@ -69,3 +69,22 @@ describe('качество выпавших характеристик', () => {
     expect(r.props[0].quality).toBeNull();
   });
 });
+
+// Кэш арта снаряжения: раздача отдаёт картинки с `immutable, max-age=1y`,
+// поэтому при замене арта ОБЯЗАН меняться ?v — иначе игроки, заходившие
+// раньше, продолжают видеть старые иконки (именно так и случилось на 1.9.0).
+describe('версия арта снаряжения', () => {
+  it('все ссылки на снаряжение несут версию арта, а не общую', async () => {
+    const { equipAsset, EQUIP_IMG_VER, ASSET_VER } = await import('./imageAssets');
+    const { equipImageSrc } = await import('./backpackItems');
+    expect(EQUIP_IMG_VER).not.toBe(ASSET_VER);
+    for (const src of [
+      equipAsset('doom_blade'),
+      equipAsset({ id: 'doom_blade', image: '/images/equipment/doom_blade.webp' }),
+      equipAsset(null),
+      equipImageSrc({ id: 'titan_plate', image: '/images/equipment/titan_plate.webp' }),
+    ]) {
+      expect(src).toContain(`?v=${EQUIP_IMG_VER}`);
+    }
+  });
+});

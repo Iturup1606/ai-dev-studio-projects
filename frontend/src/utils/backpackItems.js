@@ -2,11 +2,11 @@
 import { uiAsset, equipAsset, materialAsset, craftedAsset } from './imageAssets';
 import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 
-const EQUIP_IMG_VER = '6';
+// Версия арта снаряжения живёт в imageAssets (equipAsset уже её проставляет).
 
 export function equipImageSrc(recipe) {
   if (!recipe) return '';
-  return equipAsset(recipe).replace(/\?v=[^&]+/, `?v=${EQUIP_IMG_VER}`);
+  return equipAsset(recipe);
 }
 
 export const BACKPACK_ITEM_META = {
