@@ -203,11 +203,39 @@ async function loadUser(userId) {
 const ALL_USERS_CACHE_TTL_MS = 25000;
 let allUsersCache = null;
 let allUsersCacheAt = 0;
-// Периодическая сверка индекса игроков со SCAN-ом: индекс мог остаться НЕПОЛНЫМ
-// (sadd best-effort). Раз в 5 минут догоняем пропущенные профили — иначе админка
-// и рассылка показывают лишь часть игроков.
-const INDEX_VERIFY_INTERVAL_MS = 5 * 60 * 1000;
+// Полнота последней выборки — для честного признака «данные неполные» в админке.
+let allUsersMeta = null;
+// Сверка индекса игроков со SCAN-ом. С 1.6.x SADD в индекс идёт ВНУТРИ Lua-скрипта
+// CAS-записи (см. saveUserCas), поэтому индекс больше не разъезжается для новых
+// сохранений и частая сверка стала мусорной: при 10k игроков это 40 round-trip
+// SCAN-а каждые 5 минут В КАЖДОМ serverless-инстансе. Раз в час, и под KV-замком —
+// чтобы проход делал один инстанс, а не все разом.
+const INDEX_VERIFY_INTERVAL_MS = 60 * 60 * 1000;
+// ВНЕ пространства aob:user:* — иначе SCAN по профилям (rebuildUserIndex) принял
+// бы сам ключ замка за игрока и записал в индекс фантомный id.
+const INDEX_VERIFY_LOCK_KEY = 'aob:lock:user-index-verify';
 let lastIndexVerifyAt = 0;
+
+// Профиль активного игрока — десятки килобайт (сейчас в среднем ~85 КБ), а у
+// Upstash жёсткий лимит 10 МБ на запрос/ответ. Один mget по всем профилям пробил
+// его на ~117 игроках: с 2026-07-27 loadAllUsers падал с «ERR max request size
+// exceeded» на КАЖДОМ холодном вызове, и все потребители (арена, друзья,
+// рейтинги, админка, рассылка) молча откатывались на in-memory карту инстанса.
+// Читаем чанками: размер батча настраивается, дефолт держит батч в пределах
+// нескольких МБ даже когда профили распухнут.
+const ALL_USERS_CHUNK_SIZE = Math.max(
+  1,
+  Math.min(200, Number(process.env.AOB_USERS_MGET_CHUNK) || 40),
+);
+// Параллелизм чанков: 3 запроса в полёте — компромисс между задержкой и тем,
+// чтобы не выгребать rate-limit Upstash одним всплеском.
+const ALL_USERS_CHUNK_CONCURRENCY = 3;
+// Слияние с legacy-монолитом (`age-of-blood:game-data`) в loadAllUsers — это
+// ещё одно чтение блоба ЦЕЛИКОМ, которое при текущей базе тоже не влезает в
+// лимит и всегда падало в глушилку. Per-player ключи авторитетны с 1.6.x, так
+// что в горячем пути монолит больше не читаем. Включить для разовой миграции:
+// AOB_MERGE_MONOLITH_USERS=1.
+const MERGE_MONOLITH_IN_LOAD_ALL = process.env.AOB_MERGE_MONOLITH_USERS === '1';
 
 function invalidateAllUsersCache() {
   allUsersCache = null;
@@ -228,6 +256,7 @@ async function rebuildUserIndex(redis) {
   try {
     let cursor = 0;
     let pages = 0;
+    let truncated = false;
     do {
       const [next, keys] = await redis.scan(cursor, { match: `${USER_KEY_PREFIX}*`, count: 500 });
       cursor = Number(next) || 0;
@@ -237,17 +266,76 @@ async function rebuildUserIndex(redis) {
         if (key === USER_INDEX_KEY || !key.startsWith(USER_KEY_PREFIX)) continue;
         const id = key.slice(USER_KEY_PREFIX.length);
         if (!id || id.endsWith(':ver')) continue;
+        // Служебные ключи в этом пространстве (`aob:user:index`, любые `...:sub`)
+        // не должны попадать в индекс как «игроки»: id игрока двоеточий не содержит.
+        if (id.includes(':')) continue;
         ids.push(id);
       }
+      if (cursor !== 0 && pages >= USER_INDEX_REBUILD_MAX_PAGES) truncated = true;
     } while (cursor !== 0 && pages < USER_INDEX_REBUILD_MAX_PAGES);
     if (ids.length > 0) {
       await redis.sadd(USER_INDEX_KEY, ...ids);
       console.log(`💾  user index rebuild: восстановлено ${ids.length} id SCAN-ом по ${USER_KEY_PREFIX}*`);
     }
+    // Потолок страниц достигнут — индекс восстановлен НЕПОЛНЫМ. Раньше это
+    // обрезалось молча, и админка/рассылка снова показывали «часть игроков»
+    // без единого сигнала. Кричим в лог отдельным тегом.
+    if (truncated) {
+      console.error('[user-index][scan-truncated]', JSON.stringify({
+        pages,
+        maxPages: USER_INDEX_REBUILD_MAX_PAGES,
+        foundIds: ids.length,
+        hint: 'индекс игроков восстановлен НЕПОЛНЫМ — поднимите USER_INDEX_REBUILD_MAX_PAGES или чините индекс адресно',
+      }));
+    }
   } catch (e) {
     console.error('⚠️  rebuildUserIndex:', e.message);
   }
   return ids;
+}
+
+/**
+ * Замок на сверку индекса: SCAN по всем профилям должен делать ОДИН инстанс за
+ * интервал, иначе каждый холодный старт запускает свой полный проход.
+ * Без KV (локально) замок не нужен — процесс один.
+ */
+async function acquireIndexVerifyLock(redis) {
+  if (!redis) return true;
+  try {
+    const ttlSec = Math.ceil(INDEX_VERIFY_INTERVAL_MS / 1000);
+    const res = await redis.set(INDEX_VERIFY_LOCK_KEY, String(Date.now()), { nx: true, ex: ttlSec });
+    return res === 'OK' || res === true;
+  } catch {
+    return false; // KV недоступен — сверку просто пропускаем
+  }
+}
+
+/**
+ * mget чанками: один запрос по всем профилям не влезает в лимит Upstash (10 МБ).
+ * Возвращает массив сырых значений в порядке переданных id. Ошибка ОДНОГО чанка
+ * не должна терять остальных игроков — она логируется, значения чанка = null,
+ * и вызывающий видит, что выборка неполная.
+ */
+async function mgetUsersChunked(redis, ids) {
+  const out = new Array(ids.length).fill(null);
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += ALL_USERS_CHUNK_SIZE) {
+    chunks.push({ start: i, ids: ids.slice(i, i + ALL_USERS_CHUNK_SIZE) });
+  }
+  let failedChunks = 0;
+  for (let i = 0; i < chunks.length; i += ALL_USERS_CHUNK_CONCURRENCY) {
+    const batch = chunks.slice(i, i + ALL_USERS_CHUNK_CONCURRENCY);
+    await Promise.all(batch.map(async ({ start, ids: chunkIds }) => {
+      try {
+        const raw = await redis.mget(...chunkIds.map((id) => userKey(id)));
+        (raw || []).forEach((value, j) => { out[start + j] = value ?? null; });
+      } catch (e) {
+        failedChunks += 1;
+        console.error('⚠️  loadAllUsers chunk:', e.message);
+      }
+    }));
+  }
+  return { values: out, failedChunks, chunkCount: chunks.length };
 }
 
 /**
@@ -274,44 +362,61 @@ async function loadAllUsers() {
     ids = await rebuildUserIndex(redis);
   } else if (now - lastIndexVerifyAt > INDEX_VERIFY_INTERVAL_MS) {
     // Индекс может быть НЕПОЛНЫМ, а не пустым: часть профилей писалась мимо него
-    // (sadd — best-effort и его ошибки глотались). Тогда админка/рассылка видели
-    // «6 игроков из 100+». Периодически сверяем индекс со SCAN-ом по профилям и
-    // объединяем — rebuildUserIndex сам дозаписывает найденное обратно в индекс.
+    // (до 1.6.x sadd был best-effort и его ошибки глотались). Тогда админка и
+    // рассылка видели «6 игроков из 100+». Сверяем редко и под замком: проход
+    // делает один инстанс, rebuildUserIndex сам дозаписывает найденное в индекс.
     lastIndexVerifyAt = now;
     try {
-      const scanned = await rebuildUserIndex(redis);
-      if (scanned && scanned.length > ids.length) {
-        ids = [...new Set([...ids, ...scanned])];
+      if (await acquireIndexVerifyLock(redis)) {
+        const scanned = await rebuildUserIndex(redis);
+        if (scanned && scanned.length > ids.length) {
+          ids = [...new Set([...ids, ...scanned])];
+        }
       }
     } catch { /* SCAN недоступен — работаем по индексу */ }
   }
-  const keys = (ids || []).map((id) => userKey(id));
-  const raw = keys.length ? await redis.mget(...keys) : [];
+  ids = ids || [];
+  const { values, failedChunks, chunkCount } = ids.length
+    ? await mgetUsersChunked(redis, ids)
+    : { values: [], failedChunks: 0, chunkCount: 0 };
   const map = {};
-  (ids || []).forEach((id, i) => {
-    const data = raw[i];
+  ids.forEach((id, i) => {
+    const data = values[i];
     if (data == null) return;
     map[id] = typeof data === 'string' ? JSON.parse(data) : data;
   });
-  // Монолит (legacy-реестр времён до per-player): игроки, у которых нет
-  // per-player ключа (не сохранялись с эпохи миграции) или кого потерял
-  // неполный индекс, — невидимы для рассылки/конкурса/статистики. Сливаем:
-  // свежие per-player записи важнее, монолит только дополняет недостающих.
-  // Побочно дозаполняем индекс, чтобы следующие чтения не дёргали монолит.
-  try {
-    const mono = await loadGameData();
-    const monoUsers = mono?.users || {};
-    const missing = [];
-    for (const [id, u] of Object.entries(monoUsers)) {
-      if (!id || !u?.id) continue;
-      if (!map[id]) { map[id] = u; missing.push(id); }
-    }
-    if (missing.length) {
-      try { await redis.sadd(USER_INDEX_KEY, ...missing); } catch { /* best-effort */ }
-      console.log(`💾  loadAllUsers: +${missing.length} id из монолита (индекс дозаполнен)`);
-    }
-  } catch { /* монолит недоступен/отсутствует — работаем по индексу */ }
-  if (!Object.keys(map).length) {
+  // Монолит (legacy-реестр времён до per-player) читаем ТОЛЬКО по флагу: это
+  // чтение блоба целиком, оно не влезает в лимит Upstash при живой базе. Нужен
+  // для разовой миграции игроков, которые не сохранялись с эпохи per-player.
+  if (MERGE_MONOLITH_IN_LOAD_ALL) {
+    try {
+      const mono = await loadGameData();
+      const monoUsers = mono?.users || {};
+      const missing = [];
+      for (const [id, u] of Object.entries(monoUsers)) {
+        if (!id || !u?.id) continue;
+        if (!map[id]) { map[id] = u; missing.push(id); }
+      }
+      if (missing.length) {
+        try { await redis.sadd(USER_INDEX_KEY, ...missing); } catch { /* best-effort */ }
+        console.log(`💾  loadAllUsers: +${missing.length} id из монолита (индекс дозаполнен)`);
+      }
+    } catch { /* монолит недоступен/отсутствует — работаем по индексу */ }
+  }
+  const loaded = Object.keys(map).length;
+  allUsersMeta = {
+    at: now,
+    indexed: ids.length,
+    loaded,
+    chunkCount,
+    failedChunks,
+    // Выборка полная, только если ни один чанк не отвалился и все id прочитались.
+    complete: failedChunks === 0 && loaded === ids.length,
+  };
+  if (failedChunks > 0) {
+    console.error('[load-all-users][partial]', JSON.stringify(allUsersMeta));
+  }
+  if (!loaded) {
     allUsersCache = null;
     allUsersCacheAt = now;
     return null;
@@ -319,6 +424,15 @@ async function loadAllUsers() {
   allUsersCache = map;
   allUsersCacheAt = now;
   return map;
+}
+
+/**
+ * Метаданные последней выборки loadAllUsers: сколько id в индексе, сколько
+ * профилей реально прочиталось, был ли сбой чанка. Нужны админке, чтобы честно
+ * показать «данные неполные» вместо молча укороченного списка.
+ */
+function getAllUsersMeta() {
+  return allUsersMeta ? { ...allUsersMeta } : null;
 }
 
 async function saveUserCas(userId, userData) {
@@ -903,9 +1017,25 @@ async function saveGameData(payload, { liveGuilds = null } = {}) {
 }
 
 /**
- * Load all users for cold start — KV: try monolith first (migrate), else empty.
+ * Load all users for cold start.
+ *
+ * На KV монолит (`age-of-blood:game-data`) больше НЕ читаем по умолчанию: это
+ * блоб со всеми игроками, он давно перерос лимит Upstash 10 МБ, чтение падало и
+ * холодный старт всё равно получал «Прогресс загружен (kv): 0 игрок(ов)». Профили
+ * авторитетно живут в per-player ключах и подгружаются по запросу (findUser), так
+ * что греть память всей базой на старте не нужно и вредно.
+ *
+ * Разовая миграция со монолита: AOB_MIGRATE_MONOLITH_ON_STARTUP=1.
+ * Локальный файловый режим не менялся — там монолит и есть хранилище.
  */
+const MIGRATE_MONOLITH_ON_STARTUP = process.env.AOB_MIGRATE_MONOLITH_ON_STARTUP === '1';
+
 async function loadAllUsersForStartup() {
+  if (useKv && !MIGRATE_MONOLITH_ON_STARTUP) {
+    const [guilds, gameSecurity] = await Promise.all([loadGuildsBlob(), loadSecurityBlob()]);
+    return { users: {}, guilds: guilds || {}, gameSecurity: gameSecurity || null };
+  }
+
   const monolith = await loadGameData();
   if (monolith?.users) {
     if (useKv) await migrateMonolithToPerPlayer(monolith.users);
@@ -1119,6 +1249,49 @@ async function zrankLeaderboard(board, member) {
   }
 }
 
+/**
+ * Соседи игрока по борту: `before` позиций выше и `after` ниже (по убыванию
+ * score). Нужен подбору соперников арены — 10 выше / 10 ниже по рейтингу без
+ * полного скана игроков. Возвращает [{ member, score }] БЕЗ самого игрока.
+ * Если игрока в борте нет — берём верхнюю часть борта (новичку показываем топ
+ * ближайших, а не пустой список).
+ */
+async function zaroundLeaderboard(board, member, before = 10, after = 10) {
+  const b = Math.max(0, Math.min(100, Number(before) || 0));
+  const a = Math.max(0, Math.min(100, Number(after) || 0));
+  const me = String(member);
+  const slice = (entries, rank) => {
+    const from = rank == null ? 0 : Math.max(0, rank - b);
+    const to = rank == null ? b + a : rank + a;
+    return entries.slice(from, to + 1).filter((e) => e.member !== me);
+  };
+  if (!useKv) {
+    const z = localLeaderboardZsets.get(board);
+    if (!z) return [];
+    const entries = sortedLocalEntries(z).map(([m, s]) => ({ member: m, score: Number(s) }));
+    const rank = entries.findIndex((e) => e.member === me);
+    return slice(entries, rank < 0 ? null : rank);
+  }
+  try {
+    const redis = getRedis();
+    const rank = await redis.zrevrank(lbZsetKey(board), me);
+    const hasRank = rank != null && Number.isFinite(Number(rank));
+    const from = hasRank ? Math.max(0, Number(rank) - b) : 0;
+    const to = hasRank ? Number(rank) + a : b + a;
+    const raw = await redis.zrange(lbZsetKey(board), from, to, { rev: true, withScores: true });
+    const out = [];
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const m = String(raw[i]);
+      if (m === me) continue;
+      out.push({ member: m, score: Number(raw[i + 1]) });
+    }
+    return out;
+  } catch (e) {
+    console.error('⚠️  zaroundLeaderboard:', e.message);
+    return [];
+  }
+}
+
 async function zcardLeaderboard(board) {
   if (!board) return 0;
   if (!useKv) {
@@ -1257,6 +1430,7 @@ module.exports = {
   deleteEmailIndex,
   loadUser,
   loadAllUsers,
+  getAllUsersMeta,
   mintPlayerId,
   saveUser,
   saveUserCas,
@@ -1283,6 +1457,7 @@ module.exports = {
   zaddLeaderboard,
   zremLeaderboard,
   ztopLeaderboard,
+  zaroundLeaderboard,
   zscoreLeaderboard,
   zrankLeaderboard,
   zcardLeaderboard,

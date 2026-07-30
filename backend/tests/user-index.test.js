@@ -149,13 +149,8 @@ test('совсем пустое KV: loadAllUsers возвращает null (а �
   assert.equal(map, null);
 });
 
-test('частичный индекс: loadAllUsers дотягивает игроков из монолита и дозаполняет индекс', async () => {
-  const redis = makeFakeRedis();
-  // Индекс НЕпуст (rebuild не запускается), но в нём только 1 id — частичная
-  // деградация. Ещё 2 игрока существуют только в монолите (legacy-реестр).
-  seedProfile(redis, 'guest_10000030');
-  await redis.sadd('aob:user:index', 'guest_10000030');
-  await redis.set('age-of-blood:game-data', JSON.stringify({
+function seedMonolith(redis) {
+  return redis.set('age-of-blood:game-data', JSON.stringify({
     users: {
       guest_10000030: { id: 'guest_10000030', heroes: [], stale: true }, // старая копия — не должна победить
       guest_10000031: { id: 'guest_10000031', heroes: [] },
@@ -164,17 +159,48 @@ test('частичный индекс: loadAllUsers дотягивает игр�
     guilds: {},
     gameSecurity: null,
   }));
+}
 
+// 1.8.3: чтение монолита в горячем пути выключено — это блоб со ВСЕМИ игроками,
+// он перерос лимит Upstash 10 МБ и его чтение всегда падало в глушилку.
+// Слияние осталось для разовой миграции по флагу AOB_MERGE_MONOLITH_USERS=1.
+test('по умолчанию монолит в loadAllUsers НЕ читается (не влезает в лимит)', async () => {
+  const redis = makeFakeRedis();
+  seedProfile(redis, 'guest_10000030');
+  await redis.sadd('aob:user:index', 'guest_10000030');
+  await seedMonolith(redis);
+
+  delete process.env.AOB_MERGE_MONOLITH_USERS;
   const storage = freshStorage(redis);
   const map = await storage.loadAllUsers();
 
-  assert.equal(Object.keys(map).length, 3, 'монолит дополнил индекс');
-  assert.ok(map.guest_10000031 && map.guest_10000032, 'legacy-игроки видны');
-  assert.equal(map.guest_10000030.stale, undefined, 'per-player запись свежее монолита');
+  assert.deepEqual(Object.keys(map), ['guest_10000030'], 'только per-player ключи');
+  assert.equal(map.guest_10000030.stale, undefined, 'per-player запись, не монолитная');
+});
 
-  // Индекс дозаполнен монолитными id.
-  const ids = await redis.smembers('aob:user:index');
-  assert.deepEqual([...ids].sort(), ['guest_10000030', 'guest_10000031', 'guest_10000032']);
+test('с флагом AOB_MERGE_MONOLITH_USERS=1: монолит дополняет индекс (разовая миграция)', async () => {
+  const redis = makeFakeRedis();
+  // Индекс НЕпуст (rebuild не запускается), но в нём только 1 id — частичная
+  // деградация. Ещё 2 игрока существуют только в монолите (legacy-реестр).
+  seedProfile(redis, 'guest_10000030');
+  await redis.sadd('aob:user:index', 'guest_10000030');
+  await seedMonolith(redis);
+
+  process.env.AOB_MERGE_MONOLITH_USERS = '1';
+  try {
+    const storage = freshStorage(redis);
+    const map = await storage.loadAllUsers();
+
+    assert.equal(Object.keys(map).length, 3, 'монолит дополнил индекс');
+    assert.ok(map.guest_10000031 && map.guest_10000032, 'legacy-игроки видны');
+    assert.equal(map.guest_10000030.stale, undefined, 'per-player запись свежее монолита');
+
+    // Индекс дозаполнен монолитными id.
+    const ids = await redis.smembers('aob:user:index');
+    assert.deepEqual([...ids].sort(), ['guest_10000030', 'guest_10000031', 'guest_10000032']);
+  } finally {
+    delete process.env.AOB_MERGE_MONOLITH_USERS;
+  }
 });
 
 test('сохранение профиля атомарно пишет id в индекс (saveUser → smembers)', async () => {

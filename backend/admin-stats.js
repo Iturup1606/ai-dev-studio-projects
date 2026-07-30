@@ -1,5 +1,7 @@
 /** Admin overview stats: registrations + real-shop revenue (read-only, cached). */
 
+const { loadAdminUsers, dataQuality } = require('./admin-users-source');
+
 const DAY_MS = 86400000;
 // Один тяжёлый скан (все игроки + все заказы) кэшируем на минуту: панель
 // дёргает обзор при каждом открытии/обновлении, а KV-скан стоит дорого.
@@ -71,10 +73,8 @@ function registerAdminStatsRoutes(app, { users, adminAuth, storage = null }) {
 
       // Игроки — из KV (на serverless in-memory карта неполная), фолбэк на
       // in-memory локально/при недоступном KV. У loadAllUsers свой кэш 25с.
-      let all = users;
-      if (storage?.useKv && typeof storage.loadAllUsers === 'function') {
-        try { all = (await storage.loadAllUsers()) || users; } catch { all = users; }
-      }
+      const src = await loadAdminUsers(storage, users, 'stats.overview');
+      const all = src.map;
 
       // Заказы — bounded SCAN по aob:shop:order:* + батч-загрузка.
       let orders = [];
@@ -90,7 +90,7 @@ function registerAdminStatsRoutes(app, { users, adminAuth, storage = null }) {
 
       cache = buildOverviewStats(all, orders, now);
       cacheAt = now;
-      return res.json({ stats: cache, cached: false });
+      return res.json({ stats: cache, cached: false, dataQuality: dataQuality(src) });
     } catch (error) {
       return res.status(500).json({ error: error.message });
     }

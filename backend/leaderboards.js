@@ -208,7 +208,36 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
 // другого домена (guildId), топ мал (≤30) и всё равно требует join с guild
 // blob — выгоды от ZSET нет, оставлен на legacy-пути.
 
-const LEADERBOARD_BOARDS = ['power', 'floors', 'wins', 'prosperity', 'aphrodites'];
+// pvp (1.8.3): борт по arenaRating. Раньше и рейтинг арены, и подбор соперников
+// строились полным снапшотом всех игроков — при 250 профилях mget перестал
+// влезать в лимит Upstash, и оба места молча схлопывались до in-memory карты
+// инстанса (2-3 человека). Теперь топ и «10 выше / 10 ниже» читаются из ZSET.
+const LEADERBOARD_BOARDS = ['power', 'floors', 'wins', 'prosperity', 'aphrodites', 'pvp'];
+
+// Композит для ZSET: рейтинг доминирует, сезонные очки — тай-брейк (как в
+// сортировке legacy-строителя buildPvpLeaderboard). seasonPoints кап 1e5, чтобы
+// не переехать в следующий шаг рейтинга.
+const PVP_POINTS_CAP = 100_000;
+function pvpSortScore(user) {
+  const rating = Number(user.arenaRating);
+  const base = Number.isFinite(rating) ? rating : 1000;
+  const points = Math.min(Math.max(Number(user.seasonPoints) || 0, 0), PVP_POINTS_CAP - 1);
+  return base * PVP_POINTS_CAP + points;
+}
+
+function pvpEntry(u, heroPowerFn) {
+  const { displayLordName } = require('./lord-name');
+  return {
+    id: u.id,
+    firstName: displayLordName(u),
+    lordAvatarTemplateId: effectiveLordAvatarId(u),
+    arenaRating: u.arenaRating ?? 1000,
+    seasonPoints: u.seasonPoints || 0,
+    power: heroPowerFn ? heroPowerFn(u) : 0,
+    wins: u.seasonPvpWins || 0,
+    losses: u.seasonPvpLosses || 0,
+  };
+}
 
 /**
  * Скоры игрока по всем бордам. null — игрок НЕ входит в борт (нужен zrem):
@@ -226,6 +255,7 @@ function leaderboardScores(user, heroPowerFn) {
     wins: eligible ? winsSortScore(user) : null,
     prosperity: prosperity > 0 ? prosperity : null,
     aphrodites: eligible && user.gender === 'female' ? winsSortScore(user) : null,
+    pvp: eligible ? pvpSortScore(user) : null,
   };
 }
 
@@ -278,7 +308,7 @@ async function removeUserFromLeaderboards(userId, storage) {
  * админки/скрипта. Возвращает счётчики записанных member'ов по бордам.
  */
 async function backfillLeaderboards(usersMap, heroPowerFn, storage) {
-  const counts = { power: 0, floors: 0, wins: 0, prosperity: 0, aphrodites: 0 };
+  const counts = { power: 0, floors: 0, wins: 0, prosperity: 0, aphrodites: 0, pvp: 0 };
   if (!storage || typeof storage.zaddLeaderboard !== 'function') return counts;
   for (const u of Object.values(usersMap || {})) {
     if (!u?.id) continue;
@@ -318,6 +348,10 @@ const ZSET_READERS = {
   aphrodites: {
     eligible: (u) => hasHeroes(u) && !isTestAccount(u.id) && u.gender === 'female',
     entry: (u) => winsEntry(u),
+  },
+  pvp: {
+    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id),
+    entry: (u, heroPowerFn) => pvpEntry(u, heroPowerFn),
   },
 };
 
@@ -378,6 +412,37 @@ const getFloorLeaderboard = (opts) => getZsetLeaderboard('floors', opts);
 const getWinsLeaderboard = (opts) => getZsetLeaderboard('wins', opts);
 const getProsperityLeaderboard = (opts) => getZsetLeaderboard('prosperity', opts);
 const getAphroditesLeaderboard = (opts) => getZsetLeaderboard('aphrodites', opts);
+const getPvpLeaderboardZset = (opts) => getZsetLeaderboard('pvp', opts);
+
+/**
+ * Соседи по рейтингу арены: `before` выше и `after` ниже без полного скана.
+ * Возвращает массив профилей (не записей борта) — вызывающий сам решает, какую
+ * карточку соперника из него собрать. null → ZSET недоступен/пуст, вызывающий
+ * падает на legacy-подбор по снапшоту.
+ */
+async function getPvpNeighbours({ userId, users, storage, before = 10, after = 10 } = {}) {
+  if (!userId || !storage || typeof storage.zaroundLeaderboard !== 'function') return null;
+  try {
+    const count = await storage.zcardLeaderboard('pvp');
+    if (!count) return null;
+    const around = await storage.zaroundLeaderboard('pvp', userId, before, after);
+    if (!around.length) return null;
+    const out = [];
+    for (const { member } of around) {
+      let u = users?.[member];
+      if (!u && typeof storage.loadUser === 'function') {
+        try { u = await storage.loadUser(member); } catch { u = null; }
+      }
+      if (!u || !u.id || u.id === userId) continue;
+      if (!hasHeroes(u) || isTestAccount(u.id)) continue;
+      out.push(u);
+    }
+    return out.length ? out : null;
+  } catch (e) {
+    console.warn('⚠️  pvp neighbours ZSET:', e.message);
+    return null;
+  }
+}
 
 module.exports = {
   DEFAULT_LORD_AVATAR,
@@ -391,6 +456,7 @@ module.exports = {
   mapStagesCleared,
   floorSortScore,
   winsSortScore,
+  pvpSortScore,
   LEADERBOARD_BOARDS,
   leaderboardScores,
   updateUserLeaderboards,
@@ -402,4 +468,6 @@ module.exports = {
   getWinsLeaderboard,
   getProsperityLeaderboard,
   getAphroditesLeaderboard,
+  getPvpLeaderboardZset,
+  getPvpNeighbours,
 };

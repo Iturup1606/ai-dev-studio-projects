@@ -5,6 +5,7 @@ const { simulateSeasonEconomy } = require('./season-economy-simulator');
 const { RECIPE_BY_ID } = require('./equipment-data');
 const { buildRetentionReport } = require('./retention-analytics');
 const { simulateFirstSession } = require('./first-session-simulator');
+const { loadAdminUsers, dataQuality } = require('./admin-users-source');
 
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust'];
 
@@ -178,11 +179,8 @@ function registerAdminEconomyRoutes(app, { users, adminAuth, storage = null }) {
   app.get('/api/admin/economy/report', adminAuth, async (_req, res) => {
     // 1.5.8: на serverless in-memory users неполный — грузим всех из KV, чтобы
     // статистика (в т.ч. регистрации) была по всей базе.
-    let all = users;
-    if (storage && storage.useKv && storage.loadAllUsers) {
-      try { all = await storage.loadAllUsers(); } catch { all = users; }
-    }
-    res.json({ report: buildEconomyAdminReport(all) });
+    const src = await loadAdminUsers(storage, users, 'economy.report');
+    res.json({ report: buildEconomyAdminReport(src.map), dataQuality: dataQuality(src) });
   });
   app.post('/api/admin/economy/season-drill', adminAuth, (req, res) => {
     const sampleSize = Math.max(1, Math.min(50, Number(req.body?.sampleSize) || 20));

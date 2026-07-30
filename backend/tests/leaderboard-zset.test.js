@@ -102,7 +102,8 @@ test('leaderboardScores: членство в бордах совпадает с 
   assert.ok(noHeroes.prosperity > 0); // prosperity не требует героев
 
   const testAcc = LB.leaderboardScores(makeUser(8, { id: 'guest_test_00000008' }), heroPower);
-  assert.deepEqual(testAcc, { power: null, floors: null, wins: null, prosperity: null, aphrodites: null });
+  // pvp (1.8.3) — борт арены по arenaRating, те же фильтры членства.
+  assert.deepEqual(testAcc, { power: null, floors: null, wins: null, prosperity: null, aphrodites: null, pvp: null });
 });
 
 test('updateUserLeaderboards: zadd для членов, zrem для нечленов', async () => {

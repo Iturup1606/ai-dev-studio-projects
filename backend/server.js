@@ -185,10 +185,13 @@ const {
   buildFloorLeaderboard,
   buildWinsLeaderboard,
   buildProsperityLeaderboard,
+  getPvpLeaderboardZset,
+  getPvpNeighbours,
   updateUserLeaderboards,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
 const { createAdminAudit } = require('./admin-audit');
+const { loadAdminUsers, dataQuality } = require('./admin-users-source');
 const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const remoteConfig = require('./remote-config');
 const { registerAdminAllianceRoutes } = require('./admin-alliances');
@@ -1887,8 +1890,8 @@ app.post('/api/admin/config', adminAuth, requireRole(ROLES.OWNER), guardAsync(as
 
 // Live-ops: онлайн сейчас, здоровье инстанса, задержка KV и алерты.
 app.get('/api/admin/liveops', adminAuth, guardAsync(async (req, res) => {
-  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
-  res.json(await buildLiveops(allUsers, { storage }));
+  const src = await loadAdminUsers(storage, users, 'liveops');
+  res.json({ ...(await buildLiveops(src.map, { storage })), dataQuality: dataQuality(src) });
 }));
 registerAdminAllianceRoutes(app, {
   // guilds объявлен ниже по файлу — передаём геттер (роуты читают его уже в
@@ -1899,15 +1902,15 @@ registerAdminAllianceRoutes(app, {
 });
 // Аналитика денег: выручка по дням, ARPU/ARPPU, конверсия, повторные покупки.
 app.get('/api/admin/revenue', adminAuth, guardAsync(async (req, res) => {
-  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  const src = await loadAdminUsers(storage, users, 'revenue');
   const days = Math.min(180, Math.max(7, Number(req.query.days) || 30));
-  res.json(buildRevenue(allUsers, { days }));
+  res.json({ ...buildRevenue(src.map, { days }), dataQuality: dataQuality(src) });
 }));
 
 // Обращения игроков: список для панели и пометка «отвечено».
 app.get('/api/admin/tickets', adminAuth, guardAsync(async (req, res) => {
-  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
-  res.json(listTickets(allUsers, { status: req.query.status || '' }));
+  const src = await loadAdminUsers(storage, users, 'tickets');
+  res.json({ ...listTickets(src.map, { status: req.query.status || '' }), dataQuality: dataQuality(src) });
 }));
 app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPORT), guardAsync(async (req, res) => {
   const user = await findUser(req.params.userId);
@@ -2464,8 +2467,27 @@ function heroPowerCached(user) {
 
 async function listPvpOpponents(userId, opts) {
   // Serverless: in-memory `users` содержит лишь пару активных игроков, поэтому
-  // список соперников выходил из 2–3 человек. Догружаем ВСЕХ из KV (как лидерборд/
-  // админка), чтобы показать полные 10 выше + 10 ниже по рейтингу.
+  // список соперников выходил из 2–3 человек.
+  //
+  // 1.8.3: сначала берём соседей по ZSET-борту pvp (10 выше / 10 ниже по
+  // arenaRating) и грузим только их профили. Полный снапшот всех игроков был
+  // самым дорогим чтением роута и с ~117 игроков перестал влезать в лимит
+  // Upstash (mget > 10 МБ) — тогда список молча схлопывался до in-memory карты.
+  const perSide = opts?.limit ? Math.max(1, Math.floor(opts.limit / 2)) : 10;
+  // Запас: часть соседей отфильтруется (нет героев, тестовый аккаунт).
+  const margin = perSide * 2 + 5;
+  const me = users[userId] || (await findUser(userId).catch(() => null));
+  if (me) {
+    const neighbours = await getPvpNeighbours({
+      userId, users, storage, before: margin, after: margin,
+    });
+    if (neighbours) {
+      const pool = { [userId]: me };
+      for (const u of neighbours) pool[u.id] = users[u.id] || u;
+      return listPvpOpponentsSeason(userId, pool, heroPowerCached, opts);
+    }
+  }
+  // Фолбэк (ZSET пуст/недоступен): прежний путь по снапшоту KV.
   let allUsers = users;
   if (storage.loadAllUsers) {
     try {
@@ -4609,7 +4631,20 @@ app.get('/api/pvp/season/:userId', (req, res) => {
 
 app.get('/api/pvp/leaderboard', guardAsync(async (req, res) => {
   const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
-  // На KV собираем всех игроков из индекса, накрывая свежими in-memory копиями.
+  // Быстрый путь: топ из ZSET-борта pvp — без чтения профилей всех игроков.
+  const fromZset = await getPvpLeaderboardZset({
+    users,
+    loadAllUsers: async () => {
+      try { return (await storage.loadAllUsers()) || null; } catch { return null; }
+    },
+    heroPowerFn: heroPower,
+    storage,
+    limit,
+  });
+  if (fromZset) {
+    return res.json({ leaderboard: fromZset, season: currentSeasonInfo() });
+  }
+  // Фолбэк: снапшот KV + свежие in-memory копии поверх.
   let pool = users;
   try {
     const all = await storage.loadAllUsers();
@@ -4618,7 +4653,7 @@ app.get('/api/pvp/leaderboard', guardAsync(async (req, res) => {
     console.error('⚠️  loadAllUsers pvp leaderboard:', e.message);
   }
   const leaderboard = buildPvpLeaderboard(pool, heroPower, limit);
-  res.json({ leaderboard, season: currentSeasonInfo() });
+  return res.json({ leaderboard, season: currentSeasonInfo() });
 }));
 
 app.post('/api/pvp/season/claim', (req, res) => {

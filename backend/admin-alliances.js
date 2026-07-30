@@ -13,6 +13,7 @@
  * поля напрямую — своей логики боёв/войн здесь нет.
  */
 const { displayLordName } = require('./lord-name');
+const { loadAdminUsers } = require('./admin-users-source');
 
 /** Сколько реальных денег занёс игрок (та же формула, что в admin-players). */
 function realMoneyUsdOf(user) {
@@ -130,11 +131,10 @@ function registerAdminAllianceRoutes(app, deps) {
   // регистрации роутов, а к моменту запроса уже инициализирована.
   const guilds = () => (typeof getGuilds === 'function' ? (getGuilds() || {}) : {});
 
+  // Единый источник: деградация KV-снапшота логируется, а не глотается.
   async function allUsers() {
-    if (storage && storage.useKv && storage.loadAllUsers) {
-      try { return (await storage.loadAllUsers()) || users; } catch { return users; }
-    }
-    return users;
+    const src = await loadAdminUsers(storage, users, 'alliances');
+    return src.map;
   }
 
   app.get('/api/admin/alliances', adminAuth, async (_req, res) => {

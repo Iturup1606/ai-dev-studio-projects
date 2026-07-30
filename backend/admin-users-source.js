@@ -1,0 +1,89 @@
+/**
+ * Единый источник карты игроков для админки.
+ *
+ * Раньше каждый админ-роут делал `try { map = await storage.loadAllUsers() }
+ * catch { map = null }` — БЕЗ лога. Когда loadAllUsers перестал влезать в лимит
+ * Upstash (mget всех профилей > 10 МБ на ~117 игроках), админка молча
+ * переключалась на in-memory карту serverless-инстанса и показывала «6 из 100+»,
+ * а в логах не было ни строчки — симптом три дня выглядел отдельным баг-репортом.
+ *
+ * Теперь: деградация логируется тегом [admin][users-source-degraded], а ответы
+ * несут признак неполноты, чтобы панель могла показать предупреждение вместо
+ * тихо укороченного списка.
+ */
+
+/**
+ * @returns {Promise<{ map: object, source: 'kv'|'memory', complete: boolean,
+ *   indexed: number|null, loaded: number, failedChunks: number|null, error: string|null }>}
+ */
+async function loadAdminUsers(storage, users, tag = 'admin') {
+  const fallback = () => ({
+    map: users || {},
+    source: 'memory',
+    complete: false,
+    indexed: null,
+    loaded: Object.keys(users || {}).length,
+    failedChunks: null,
+    error: null,
+  });
+
+  if (!storage || !storage.useKv || typeof storage.loadAllUsers !== 'function') {
+    // Локальный режим: in-memory карта и есть полная база — это не деградация.
+    const local = fallback();
+    return { ...local, complete: true };
+  }
+
+  try {
+    const map = await storage.loadAllUsers();
+    if (!map) {
+      const degraded = fallback();
+      console.error('[admin][users-source-degraded]', JSON.stringify({
+        tag, reason: 'empty_snapshot', fellBackTo: 'memory', loaded: degraded.loaded,
+      }));
+      return degraded;
+    }
+    const meta = typeof storage.getAllUsersMeta === 'function' ? storage.getAllUsersMeta() : null;
+    const loaded = Object.keys(map).length;
+    const complete = meta ? meta.complete !== false : true;
+    if (!complete) {
+      console.error('[admin][users-source-degraded]', JSON.stringify({
+        tag, reason: 'partial_snapshot', indexed: meta?.indexed ?? null, loaded,
+        failedChunks: meta?.failedChunks ?? null,
+      }));
+    }
+    return {
+      map,
+      source: 'kv',
+      complete,
+      indexed: meta?.indexed ?? loaded,
+      loaded,
+      failedChunks: meta?.failedChunks ?? 0,
+      error: null,
+    };
+  } catch (e) {
+    const degraded = fallback();
+    console.error('[admin][users-source-degraded]', JSON.stringify({
+      tag, reason: 'load_failed', error: e?.message || String(e),
+      fellBackTo: 'memory', loaded: degraded.loaded,
+    }));
+    return { ...degraded, error: e?.message || String(e) };
+  }
+}
+
+/** Блок «полнота данных» для ответа админ-роута. */
+function dataQuality(src) {
+  return {
+    source: src.source,
+    complete: src.complete,
+    incomplete: !src.complete,
+    indexedPlayers: src.indexed,
+    loadedPlayers: src.loaded,
+    failedChunks: src.failedChunks,
+    warning: src.complete
+      ? null
+      : 'Список неполный: снапшот игроков из KV не собрался целиком — данные ниже могут быть частичными.',
+    error: src.error,
+  };
+}
+
+module.exports = { loadAdminUsers, dataQuality };

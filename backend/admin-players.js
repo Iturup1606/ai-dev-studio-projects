@@ -7,6 +7,7 @@ const { resetUserForGameSeason, setGameSeasonEpoch, resetUserForBeta } = require
 const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
+const { loadAdminUsers, dataQuality } = require('./admin-users-source');
 
 // Keys that map onto user.resources.* (the anti-cheat ledger tracks these).
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
@@ -153,11 +154,9 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   app.get('/api/admin/players', adminAuth, async (req, res) => {
     const q = String(req.query.q || '').toLowerCase().trim();
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
-    let map = null;
-    if (storage && storage.useKv && storage.loadAllUsers) {
-      try { map = await storage.loadAllUsers(); } catch { map = null; }
-    }
-    const all = map ? Object.values(map) : Object.values(users);
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const src = await loadAdminUsers(storage, users, 'players.list');
+    const all = Object.values(src.map);
     const matches = all.filter((u) => {
       if (!q) return true;
       const id = String(u.id || '').toLowerCase();
@@ -170,7 +169,10 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       return id.includes(q) || name.includes(q) || first.includes(q) || email.includes(q) || username.includes(q);
     });
     matches.sort((a, b) => (b.lastUpdate || b.updatedAt || 0) - (a.lastUpdate || a.updatedAt || 0));
-    const players = matches.slice(0, limit).map((u) => ({
+    // Пагинация: страница берётся окном offset..offset+limit по отсортированному
+    // совпадению, чтобы панель могла листать базу, а не упираться в первые 200.
+    const page = matches.slice(offset, offset + limit);
+    const players = page.map((u) => ({
       id: u.id,
       lordName: displayLordName(u),
       username: u.username || null,
@@ -184,10 +186,14 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     return res.json({
       total: matches.length,
       shown: players.length,
+      offset,
+      limit,
+      nextOffset: offset + players.length < matches.length ? offset + players.length : null,
       // Сколько всего игроков видит сервер — чтобы сразу было заметно, если
       // индекс KV неполный (раньше админка молча показывала 6 из 100+).
       totalPlayers: all.length,
-      source: map ? 'kv' : 'memory',
+      source: src.source,
+      dataQuality: dataQuality(src),
       players,
     });
   });
@@ -195,11 +201,9 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   // Кто сколько вложил реальных денег — сводка по никам (топ плательщиков).
   app.get('/api/admin/deposits', adminAuth, async (req, res) => {
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
-    let map = null;
-    if (storage && storage.useKv && storage.loadAllUsers) {
-      try { map = await storage.loadAllUsers(); } catch { map = null; }
-    }
-    const all = map ? Object.values(map) : Object.values(users);
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const src = await loadAdminUsers(storage, users, 'players.deposits');
+    const all = Object.values(src.map);
     const payers = all
       .map((u) => {
         const history = Array.isArray(u.purchaseHistory) ? u.purchaseHistory : [];
@@ -217,12 +221,17 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       .filter((p) => p.usd > 0 || p.purchases > 0)
       .sort((a, b) => b.usd - a.usd);
     const totalUsd = Math.round(payers.reduce((s, p) => s + p.usd, 0) * 100) / 100;
+    const page = payers.slice(offset, offset + limit);
     return res.json({
       totalUsd,
       payersCount: payers.length,
       totalPlayers: all.length,
-      source: map ? 'kv' : 'memory',
-      payers: payers.slice(0, limit),
+      offset,
+      limit,
+      nextOffset: offset + page.length < payers.length ? offset + page.length : null,
+      source: src.source,
+      dataQuality: dataQuality(src),
+      payers: page,
     });
   });
 
@@ -276,11 +285,8 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     if ((req.body && req.body.confirm) !== 'RESET SEASON FULL WIPE') {
       return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON FULL WIPE" }' });
     }
-    let map = null;
-    if (storage && storage.useKv && storage.loadAllUsers) {
-      try { map = await storage.loadAllUsers(); } catch { map = null; }
-    }
-    const allUsers = map ? Object.values(map) : Object.values(users);
+    const src = await loadAdminUsers(storage, users, 'players.massOp');
+    const allUsers = Object.values(src.map);
     const now = Date.now();
     const ids = [];
     for (const u of allUsers) {
@@ -315,11 +321,8 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       console.error('⚠️  beta/start persist:', e.message);
     }
     // Сброс всех профилей (рейтинг + мягкие ресурсы).
-    let map = null;
-    if (storage && storage.useKv && storage.loadAllUsers) {
-      try { map = await storage.loadAllUsers(); } catch { map = null; }
-    }
-    const allUsers = map ? Object.values(map) : Object.values(users);
+    const src = await loadAdminUsers(storage, users, 'players.massOp');
+    const allUsers = Object.values(src.map);
     const ids = [];
     for (const u of allUsers) {
       if (!u || !u.id) continue;
