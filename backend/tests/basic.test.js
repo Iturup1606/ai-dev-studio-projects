@@ -437,14 +437,24 @@ describe('crafting materials', () => {
     isBossChestId,
   } = require('../materials');
   const { backpackAddItem } = require('../backpack');
-  const { defaultMaterialsMap } = require('../craft-config');
+  const { defaultMaterialsMap, MATERIAL_KEYS, MATERIALS_BY_RARITY } = require('../craft-config');
 
   it('ensureUserMaterials initializes all keys', () => {
     const user = {};
     ensureUserMaterials(user);
-    assert.equal(Object.keys(user.materials).length, 12);
+    // 1.9.2: 12 крафтовых + событийный осколок мирового босса.
+    assert.equal(Object.keys(user.materials).length, MATERIAL_KEYS.length);
     assert.equal(user.materials.iron_ore, 0);
     assert.equal(user.materials.dark_relic, 0);
+    assert.equal(user.materials.world_boss_shard, 0);
+  });
+
+  it('осколок мирового босса не попадает в случайные пулы материалов', () => {
+    // Событийная валюта не должна падать из сундуков и переплавки — иначе её
+    // можно фармить в обход самого события.
+    for (const [rarity, ids] of Object.entries(MATERIALS_BY_RARITY)) {
+      assert.ok(!ids.includes('world_boss_shard'), `осколок попал в пул ${rarity}`);
+    }
   });
 
   it('rollBossChestLoot returns material drops', () => {

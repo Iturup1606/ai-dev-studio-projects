@@ -1,0 +1,310 @@
+/**
+ * Мировой босс (1.9.2) — API. Логика события в backend/world-boss.js.
+ *
+ *   GET  /api/world-boss/state/:userId — босс, окно, общий HP, личный прогресс
+ *   POST /api/world-boss/attack        — бой (battleResult + battleMeta)
+ *   POST /api/world-boss/claim         — забрать порог личного урона
+ *   POST /api/world-boss/claim-rank    — забрать награду суточного рейтинга
+ *
+ * Что здесь важно и почему:
+ *  • Состояние ОБЩЕЕ для всех игроков (запас HP, чужой урон, рейтинг), поэтому
+ *    мутации идут через тот же блоб, что и мир альянсов, и сохраняются вместе
+ *    с ним — отдельного хранилища событию не нужно.
+ *  • Награды события НЕ проходят через capRewardCrystals: по спеке они вне
+ *    дневных лимитов. Чтобы это не стало дырой, каждая выдача одноразовая и
+ *    защищена журналом (claimed / rankClaimed) внутри состояния события.
+ *  • Повтор запроса (обновление страницы, ретрай сети, CAS-конфликт) не должен
+ *    выдавать награду дважды: атака идёт через withIdempotentResult, выдачи —
+ *    через журнал, который проверяется и помечается в одной операции.
+ */
+const { hashBattleLog } = require('../battle-log');
+const wb = require('../world-boss');
+const { MATERIALS_BY_RARITY } = require('../craft-config');
+
+function registerWorldBossRoutes(app, deps) {
+  const {
+    users,
+    ac,
+    publicState,
+    saveDataToDisk,
+    respondPersistError,
+    withIdempotentResult,
+    requireServerBattleTeam,
+    buildPlayerBattleTeam,
+    simulateBattle,
+    applyBattleDmg,
+    applyPassiveIncome,
+    addMaterial,
+    getWorldBoss,
+    teamPowerSum,
+    findUser,
+  } = deps;
+
+  const world = () => getWorldBoss();
+
+  async function loadUser(userId) {
+    return users[userId] || (findUser ? await findUser(userId) : null);
+  }
+
+  function stateFor(now) {
+    const w = wb.ensureWorldBossState(world(), now, { activePlayers: Object.keys(users).length });
+    return w.current;
+  }
+
+  /** Мощь боевого отряда — база личной нормы урона. */
+  function teamPowerOf(user) {
+    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    return built.ok ? teamPowerSum(built.team) : 0;
+  }
+
+  /** Детерминированный выбор материалов порога (сид — игрок + порог + дата). */
+  function pickMaterials(spec, seed) {
+    const out = [];
+    let h = 0;
+    for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    for (const [rarity, count] of Object.entries(spec || {})) {
+      const pool = MATERIALS_BY_RARITY[rarity] || [];
+      for (let i = 0; i < count; i += 1) {
+        h = (h * 1103515245 + 12345) >>> 0;
+        out.push(pool[h % pool.length]);
+      }
+    }
+    return out;
+  }
+
+  // ── GET /api/world-boss/state/:userId ──
+  app.get('/api/world-boss/state/:userId', async (req, res) => {
+    try {
+      const user = await loadUser(req.params.userId);
+      if (!user) return res.status(404).json({ error: 'not found' });
+      const now = Date.now();
+      stateFor(now);
+      res.json(wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user) }));
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  // ── POST /api/world-boss/attack ──
+  async function attackOp(req, user, markResult) {
+    if (!user) return { status: 404, body: { error: 'not found' } };
+    const now = Date.now();
+    const requestId = req.securityContext?.requestId;
+    const state = stateFor(now);
+    const win = wb.windowState(now);
+
+    if (!win.active) {
+      return {
+        status: 409,
+        body: { error: 'Мировой босс появится позже', code: 'WORLD_BOSS_CLOSED', msUntilNext: win.msUntilNext },
+      };
+    }
+    if (state.hp <= 0) {
+      return { status: 409, body: { error: 'Мировой босс уже повержен', code: 'WORLD_BOSS_DEAD' } };
+    }
+    if (wb.attacksLeft(state, user.id, now) <= 0) {
+      return {
+        status: 429,
+        body: { error: 'Атаки в этом окне закончились', code: 'WORLD_BOSS_NO_ATTACKS', msUntilNext: win.msLeft },
+      };
+    }
+
+    const teamCheck = requireServerBattleTeam(user);
+    if (!teamCheck.ok) return { status: teamCheck.status, body: { error: teamCheck.error, code: teamCheck.code } };
+
+    applyPassiveIncome(user);
+    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    if (!built.ok) return { status: built.status || 400, body: { error: built.error, code: built.code } };
+
+    // Босс — «мешок HP» на общий запас: цель боя не убить его за раз, а снять
+    // как можно больше. Поэтому у боевой копии огромный HP, а урон по игроку
+    // умеренный (иначе отряд гибнет на первой же атаке и урон не копится).
+    const bossTeam = buildWorldBossTeam(state, built.team);
+    wb.spendAttack(state, user.id, now);
+    ac.runAntiAbuseChecks(user, 'battle', req, { route: 'world_boss', bossId: state.bossId });
+
+    const seed = `world_boss_${state.date}_${user.id}_${requestId || now}`;
+    const result = simulateBattle(built.team, bossTeam, null, { seed });
+    const battleLogHash = hashBattleLog(result);
+    applyBattleDmg(user, built.heroUids, 0.5, { won: result.winner === 'A' });
+
+    // Урон по боссу = сколько сняли с его боевой копии.
+    const bossUnit = (result.teamBResult || [])[0] || {};
+    const rawDamage = Math.max(0, (bossUnit.maxHp || 0) - (bossUnit.hpLeft || 0));
+    const dealt = wb.applyDamage(state, user.id, rawDamage, now);
+
+    const response = {
+      status: 200,
+      body: {
+        result,
+        battleLogHash,
+        damage: dealt,
+        battleMeta: {
+          mode: 'world_boss',
+          backgroundTheme: 'siege-throne',
+          enemies: [{
+            name: bossTeam[0].name,
+            nameKey: bossTeam[0].nameKey || null,
+            image: bossTeam[0].image,
+            templateId: bossTeam[0].templateId,
+            monsterId: bossTeam[0].monsterId,
+            role: bossTeam[0].role,
+            weakTo: bossTeam[0].weakTo,
+            level: bossTeam[0].level,
+            isBoss: true,
+          }],
+        },
+        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerSum(built.team) }),
+        user: publicState(user),
+      },
+    };
+    markResult(response);
+    await saveDataToDisk(user.id);
+    return response;
+  }
+
+  app.post('/api/world-boss/attack', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(
+        req.body?.userId,
+        req.securityContext?.requestId,
+        (user, markResult) => attackOp(req, user, markResult),
+      );
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  // ── POST /api/world-boss/claim (порог личного урона) ──
+  app.post('/api/world-boss/claim', async (req, res) => {
+    try {
+      const user = await loadUser(req.body?.userId);
+      if (!user) return res.status(404).json({ error: 'not found' });
+      const now = Date.now();
+      const state = stateFor(now);
+      const norm = wb.worldBossDailyNorm(teamPowerOf(user));
+      const pending = wb.pendingMilestones(state, user.id, norm);
+      if (!pending.length) {
+        return res.status(400).json({ error: 'Нечего забирать', code: 'WORLD_BOSS_NOTHING_TO_CLAIM' });
+      }
+
+      const granted = { gold: 0, crystals: 0, summonCards: 0, shards: 0, materials: [] };
+      for (const m of pending) {
+        // Пометка ДО выдачи: если запрос повторится (сеть, двойной тап), второй
+        // раз порог уже не пройдёт проверку журнала.
+        if (!wb.markMilestoneClaimed(state, user.id, m.pct)) continue;
+        granted.gold += m.gold || 0;
+        granted.crystals += m.crystals || 0;
+        granted.summonCards += m.summonCards || 0;
+        granted.shards += m.shards || 0;
+        for (const id of pickMaterials(m.materials, `${state.date}_${user.id}_${m.pct}`)) {
+          addMaterial(user, id, 1);
+          granted.materials.push(id);
+        }
+      }
+
+      // Награды события идут МИМО дневного капа алмазов — так в спеке.
+      user.resources = user.resources || {};
+      if (granted.gold) {
+        ac.applyResourceChange(user, { gold: granted.gold }, {
+          actionType: 'world_boss_milestone',
+          requestId: req.securityContext?.requestId,
+          meta: { date: state.date },
+        });
+      }
+      if (granted.crystals) user.resources.crystals = (user.resources.crystals || 0) + granted.crystals;
+      if (granted.summonCards) user.resources.summonCards = (user.resources.summonCards || 0) + granted.summonCards;
+      if (granted.shards) addMaterial(user, 'world_boss_shard', granted.shards);
+
+      await saveDataToDisk(user.id);
+      res.json({
+        granted,
+        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user) }),
+        user: publicState(user),
+      });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  // ── POST /api/world-boss/claim-rank (награда суточного рейтинга) ──
+  app.post('/api/world-boss/claim-rank', async (req, res) => {
+    try {
+      const user = await loadUser(req.body?.userId);
+      if (!user) return res.status(404).json({ error: 'not found' });
+      const now = Date.now();
+      const w = wb.ensureWorldBossState(world(), now, { activePlayers: Object.keys(users).length });
+      // Награда за ЗАКРЫТЫЕ сутки: текущие ещё идут, брать нечего.
+      const state = [w.previous, w.current].find((s) => s?.closed && !s.rankClaimed?.[user.id] && wb.rankOf(s, user.id));
+      if (!state) {
+        return res.status(400).json({ error: 'Рейтинг ещё не закрыт или награда уже получена', code: 'WORLD_BOSS_RANK_UNAVAILABLE' });
+      }
+      const rank = wb.rankOf(state, user.id);
+      const reward = wb.rankRewardFor(rank);
+      state.rankClaimed = state.rankClaimed || {};
+      state.rankClaimed[user.id] = true;
+
+      user.resources = user.resources || {};
+      if (reward.crystals) user.resources.crystals = (user.resources.crystals || 0) + reward.crystals;
+      if (reward.shards) addMaterial(user, 'world_boss_shard', reward.shards);
+      if (reward.frame) {
+        user.ownedCosmetics = Array.isArray(user.ownedCosmetics) ? user.ownedCosmetics : [];
+        if (!user.ownedCosmetics.includes(wb.CHAMPION_FRAME)) user.ownedCosmetics.push(wb.CHAMPION_FRAME);
+        // Рамка временная: держится до закрытия следующего рейтинга.
+        user.temporaryCosmetics = { ...(user.temporaryCosmetics || {}), [wb.CHAMPION_FRAME]: state.date };
+      }
+
+      await saveDataToDisk(user.id);
+      res.json({
+        rank,
+        reward: { crystals: reward.crystals || 0, shards: reward.shards || 0, frame: reward.frame || null },
+        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user) }),
+        user: publicState(user),
+      });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  /**
+   * Боевая копия босса: архетип из таблицы + HP, рассчитанный так, чтобы
+   * отряд успевал бить весь бой, а не убивал цель за пару раундов. Урон босса
+   * умеренный: событие про накопление урона, а не про вайп отряда.
+   */
+  function buildWorldBossTeam(state, playerTeam) {
+    const boss = wb.WORLD_BOSSES.find((b) => b.id === state.bossId) || wb.WORLD_BOSSES[0];
+    const power = teamPowerSum(playerTeam);
+    const teamHp = playerTeam.reduce((s, f) => s + (f.maxHp || 0), 0);
+    const level = Math.round(playerTeam.reduce((s, f) => s + (f.level || 1), 0) / Math.max(1, playerTeam.length));
+    const statBase = Math.max(60, Math.round(power / 26));
+    return [{
+      templateId: boss.id,
+      monsterId: boss.id,
+      unitType: 'monster',
+      name: boss.name,
+      nameKey: `worldBoss.name.${boss.id}`,
+      element: boss.element,
+      rarity: 'mythic',
+      level,
+      // Атакующие статы занижены: цель — дать отряду отработать все раунды.
+      stats: {
+        str: boss.role === 'mage' ? Math.round(statBase * 0.4) : Math.round(statBase * 0.8),
+        int: boss.role === 'mage' ? Math.round(statBase * 0.8) : Math.round(statBase * 0.4),
+        sta: statBase * 6,
+        agi: Math.round(statBase * 0.5),
+        acc: Math.round(statBase * 0.5),
+      },
+      // HP заведомо больше, чем отряд снимет за бой — босс общий, его добивают
+      // всем сервером, а не одной атакой.
+      maxHp: Math.max(200_000, teamHp * 12),
+      role: boss.role,
+      weakTo: boss.weakTo,
+      isBoss: true,
+      image: `/images/monsters/battle-stance/${boss.id}.webp`,
+      skills: [],
+    }];
+  }
+}
+
+module.exports = { registerWorldBossRoutes };

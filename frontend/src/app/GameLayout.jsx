@@ -110,7 +110,9 @@ export default function GameLayout(props) {
         />
       )}
 
-      {SHOW_SUBPAGE_TOP_PANEL && activeTab !== 'home' && displayResources && !inBattle && !(activeTab === 'castle' && castleSubView === 'altar') && (
+      {/* На мировом боссе ресурсы рисует сама сцена (четыре плиты в её верхней
+          части), поэтому общая панель здесь только мешала бы арту. */}
+      {SHOW_SUBPAGE_TOP_PANEL && activeTab !== 'home' && activeTab !== 'worldBoss' && displayResources && !inBattle && !(activeTab === 'castle' && castleSubView === 'altar') && (
         <TopPanel
           resources={displayResources}
           income={user.income}
@@ -143,7 +145,9 @@ export default function GameLayout(props) {
           </div>
         )}
         <TabTransition tabKey={activeTab}>
-          {activeTab !== 'home' && !inBattle && !(activeTab === 'castle' && castleSubView) && (() => {
+          {/* Мировой босс рисует свою кнопку «домой» прямо в сцене (она часть арта),
+              поэтому общий бар возврата на этой вкладке не нужен. */}
+          {activeTab !== 'home' && activeTab !== 'worldBoss' && !inBattle && !(activeTab === 'castle' && castleSubView) && (() => {
             // Магазин/Рынок открываются из Замка → «назад» ведёт в источник (обычно Замок).
             const shopLike = activeTab === 'shop' || activeTab === 'market';
             const backTo = shopLike ? (navReturnRef.current || 'home') : 'home';

@@ -9,7 +9,7 @@ import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
-import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyDailyBossTab } from './lazyTabs';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
@@ -474,13 +474,18 @@ export default function GameTabContent(props) {
         />
       </Suspense>
     );
-  } else if (activeTab === 'dailyBoss') {
+  } else if (activeTab === 'worldBoss' || activeTab === 'dailyBoss') {
+    // dailyBoss оставлен алиасом: у игроков в localStorage может лежать
+    // старая активная вкладка, и без него они попали бы в пустой экран.
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyDailyBossTab
+        <LazyWorldBossTab
           userId={userId}
           lordLevel={lord.level}
           onUserUpdate={setUser}
+          onHome={() => navigate('home')}
+          resources={displayResources}
+          shards={user.materials?.world_boss_shard || 0}
         />
       </Suspense>
     );

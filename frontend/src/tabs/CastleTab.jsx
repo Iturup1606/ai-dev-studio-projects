@@ -310,15 +310,15 @@ export function CastleHubScreen({
               type="button"
               className={`castle-hub__side-btn${bossLocked ? ' castle-hub__side-btn--locked' : ''}`}
               onClick={() => (bossLocked
-                ? onLockedNav?.(t('hub.navLocked', { tab: t('hub.dailyBoss'), level: DAILY_BOSS_UNLOCK_LEVEL }))
-                : onNavigate('dailyBoss'))}
+                ? onLockedNav?.(t('hub.navLocked', { tab: t('hub.worldBoss'), level: DAILY_BOSS_UNLOCK_LEVEL }))
+                : onNavigate('worldBoss'))}
               data-testid="hub-daily-boss-btn"
             >
               <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--daily-boss">
                 <img className="castle-hub__side-img" src={DAILY_BOSS_BTN_ART} alt="" />
                 {bossLocked && <span className="castle-hub__side-lock" aria-hidden>🔒</span>}
               </span>
-              <span className="castle-hub__side-label">{t('hub.dailyBoss')}</span>
+              <span className="castle-hub__side-label">{t('hub.worldBoss')}</span>
             </button>
           );
         })()}

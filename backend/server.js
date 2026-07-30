@@ -234,6 +234,11 @@ const { ensureMapDailyAttempts } = require('./battle-context');
 const { registerAllianceRoutes } = require('./routes/alliance');
 const { registerAllianceWarRoutes } = require('./routes/alliance-war');
 const { registerDailyBossRoutes } = require('./routes/daily-boss');
+const { registerWorldBossRoutes } = require('./routes/world-boss');
+const worldBossModule = require('./world-boss');
+// Состояние мирового босса общее для всех игроков и едет в блобе гильдий
+// (как мир альянсов) — отдельного хранилища событию не нужно.
+let worldBossRef = {};
 const { registerSocialRoutes } = require('./routes/social');
 const { registerCraftRoutes } = require('./routes/craft');
 const { registerGuildRoutes } = require('./routes/guild');
@@ -965,6 +970,10 @@ function applyPersistedState(parsed) {
       alliance.loadAllianceWorld(parsed.guilds._allianceWorld);
       delete parsed.guilds._allianceWorld;
     }
+    if (parsed.guilds._worldBoss) {
+      worldBossRef = parsed.guilds._worldBoss;
+      delete parsed.guilds._worldBoss;
+    }
     Object.assign(guildsRef, parsed.guilds);
     Object.values(guildsRef).forEach((g) => {
       if (g && g.id) alliance.ensureAllianceGuild(g);
@@ -1081,7 +1090,7 @@ function runSaveDataToDisk(explicitUserIds, { enqueue = true } = {}) {
   }
 
   const guildsPayload = guildsRef
-    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld() }
+    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld(), _worldBoss: worldBossRef }
     : undefined;
 
   // ZSET-лидерборды: best-effort пуш свежих скоров после каждого сохранения.
@@ -4960,6 +4969,24 @@ registerAllianceWarRoutes(app, {
 });
 
 // 1.8.1: ежедневный босс — state/attack (логика в daily-boss.js).
+registerWorldBossRoutes(app, {
+  users,
+  ac,
+  publicState,
+  saveDataToDisk,
+  respondPersistError,
+  withIdempotentResult,
+  requireServerBattleTeam,
+  buildPlayerBattleTeam,
+  simulateBattle,
+  applyBattleDmg,
+  applyPassiveIncome,
+  addMaterial,
+  teamPowerSum,
+  getWorldBoss: () => worldBossRef,
+  findUser,
+});
+
 registerDailyBossRoutes(app, {
   users,
   ac,

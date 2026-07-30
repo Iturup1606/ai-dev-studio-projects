@@ -66,6 +66,9 @@ export const MATERIAL_RARITY_META = {
   common: { label: 'Обычный', labelKey: 'matRarity.common', color: '#8a939c', glow: 'rgba(138,147,156,0.35)' },
   rare: { label: 'Редкий', labelKey: 'matRarity.rare', color: '#b27cff', glow: 'rgba(178,124,255,0.45)' },
   epic: { label: 'Эпический', labelKey: 'matRarity.epic', color: '#f6cd5f', glow: 'rgba(246,205,95,0.45)' },
+  // 1.9.2: событийная редкость — материалы, которые не падают из сундуков и не
+  // участвуют в переплавке (осколок мирового босса).
+  event: { label: 'Событие', labelKey: 'matRarity.event', color: '#e0533f', glow: 'rgba(224,83,63,0.45)' },
 };
 
 /** Crafting materials catalog (display). Server is source of truth for counts. */
@@ -82,6 +85,7 @@ export const CRAFT_MATERIALS = {
   ancient_seal: { name: 'Древняя печать', nameKey: 'material.name.ancient_seal', icon: '🔏', rarity: 'epic', description: 'Печать забытой эпохи.', descriptionKey: 'material.desc.ancient_seal' },
   dragon_shard: { name: 'Осколок дракона', nameKey: 'material.name.dragon_shard', icon: '🐉', rarity: 'epic', description: 'Осколок чешуи дракона.', descriptionKey: 'material.desc.dragon_shard' },
   dark_relic: { name: 'Тёмная реликвия', nameKey: 'material.name.dark_relic', icon: '🗝️', rarity: 'epic', description: 'Артефакт из теней.', descriptionKey: 'material.desc.dark_relic' },
+  world_boss_shard: { name: 'Осколок мирового босса', nameKey: 'material.name.world_boss_shard', icon: '🩸', rarity: 'event', description: 'Кристалл поверженного мирового босса. Хранится между сезонами.', descriptionKey: 'material.desc.world_boss_shard' },
 };
 
 export const CRAFTED_ITEM_META = {

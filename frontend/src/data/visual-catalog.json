@@ -262,6 +262,17 @@
       "uses": [
         "crafting"
       ]
+    },
+    "world_boss_shard": {
+      "name": "World Boss Shard",
+      "rarity": "event",
+      "iconPath": "/images/materials/world_boss_shard.webp",
+      "sources": [
+        "world_boss"
+      ],
+      "uses": [
+        "world_boss_shop"
+      ]
     }
   },
   "monsters": {
@@ -416,7 +427,8 @@
   "cosmetics": {
     "arena_crown": "/images/ui/cosmetics/arena-crown.webp",
     "founder_frame": "/images/ui/cosmetics/exclusive-frame.webp",
-    "season_elite_frame": "/images/ui/cosmetics/season-elite-frame.webp"
+    "season_elite_frame": "/images/ui/cosmetics/season-elite-frame.webp",
+    "world_boss_champion_frame": "/images/ui/cosmetics/world-boss-champion-frame.webp"
   },
   "hub": {
     "claimRewards": "/images/ui/hub/hub-claim-rewards.webp"

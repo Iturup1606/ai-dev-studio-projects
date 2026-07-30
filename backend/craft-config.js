@@ -100,13 +100,32 @@ const MATERIALS = {
     description: 'Артефакт из теней, пропитанный тёмной силой.',
     stackable: true,
   },
+  // 1.9.2: событийный материал мирового босса. rarity 'event' — намеренно вне
+  // common/rare/epic: осколок НЕ должен попадать в случайные дропы сундуков и
+  // переплавку (MATERIALS_BY_RARITY), он выдаётся только за мирового босса.
+  // Между сезонами не сбрасывается (seasonPersistent).
+  world_boss_shard: {
+    id: 'world_boss_shard',
+    name: 'Осколок мирового босса',
+    rarity: 'event',
+    icon: '🩸',
+    description: 'Кристалл, оставшийся от поверженного мирового босса. Хранится между сезонами.',
+    stackable: true,
+    seasonPersistent: true,
+  },
 };
 
 const MATERIAL_KEYS = [
   'iron_ore', 'wood_mat', 'stone_dust', 'beast_leather',
   'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
+  'world_boss_shard',
 ];
+
+/** Материалы, которые НЕ сбрасываются при смене сезона. */
+const SEASON_PERSISTENT_MATERIALS = Object.values(MATERIALS)
+  .filter((m) => m.seasonPersistent)
+  .map((m) => m.id);
 
 // i18n (1.8.2): каждая контентная запись отдаёт ключ перевода — фронт рендерит
 // t(nameKey) с русским name/description как фолбэком. Ключи уже заведены в
@@ -278,6 +297,7 @@ const RARITY_COLORS = {
   common: '#9aa3ad',
   rare: '#5aa7e0',
   epic: '#f6cd5f',
+  event: '#e0533f', // событийные материалы (мировой босс)
 };
 
 for (const recipe of MATERIAL_CRAFT_RECIPES) {
@@ -318,6 +338,7 @@ module.exports = {
   MATERIALS,
   MATERIAL_KEYS,
   MATERIALS_BY_RARITY,
+  SEASON_PERSISTENT_MATERIALS,
   BOSS_CHEST_TYPES,
   BOSS_DROP_RATES,
   MATERIAL_CRAFT_RECIPES,

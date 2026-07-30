@@ -1,0 +1,207 @@
+// Мировой босс (1.9.2) — событие вместо «босса дня».
+//
+// Проверяем то, на чём такое событие ломается: окна, общий запас HP, накопление
+// личного урона за трое суток окон, одноразовость порогов и рейтинга, переход
+// рамки чемпиона. Награды события идут мимо дневных лимитов, поэтому «ровно один
+// раз» здесь не косметика, а защита экономики.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const wb = require('../world-boss');
+
+const DAY = '2026-07-30';
+const at = (h, m = 0) => Date.parse(`${DAY}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+
+describe('окна события', () => {
+  it('три окна в сутки по часу', () => {
+    const windows = wb.windowsForDay(at(0));
+    assert.equal(windows.length, 3);
+    for (const w of windows) assert.equal(w.end - w.start, wb.WINDOW_MS);
+    assert.deepEqual(windows.map((w) => new Date(w.start).getUTCHours()), wb.WINDOW_HOURS_UTC);
+  });
+
+  it('внутри окна атака открыта, между окнами — закрыта', () => {
+    const inside = wb.windowState(at(6, 30));
+    assert.ok(inside.active, 'в 06:30 UTC окно должно идти');
+    assert.equal(inside.activeIndex, 0);
+    assert.ok(inside.msLeft > 0);
+
+    const outside = wb.windowState(at(9));
+    assert.equal(outside.active, null);
+    assert.ok(outside.msUntilNext > 0, 'должно быть время до следующего окна');
+  });
+
+  it('после третьего окна следующее — завтрашнее первое', () => {
+    const late = wb.windowState(at(23));
+    assert.equal(late.active, null);
+    assert.ok(late.msUntilNext > 6 * 3600 * 1000, `до утра должно быть больше 6 часов: ${late.msUntilNext}`);
+  });
+});
+
+describe('общий запас HP и личный урон', () => {
+  it('урон всех игроков снимается с общего запаса, личный копится отдельно', () => {
+    const state = wb.emptyState(at(6), 0);
+    wb.applyDamage(state, 'u1', 1000, at(6, 5));
+    wb.applyDamage(state, 'u2', 2500, at(6, 6));
+    wb.applyDamage(state, 'u1', 500, at(12, 5)); // второе окно тех же суток
+    assert.equal(state.maxHp - state.hp, 4000, 'общий запас уменьшился на суммарный урон');
+    assert.equal(state.damage.u1, 1500, 'личный урон копится за все окна суток');
+    assert.equal(state.best.u1, 1000, 'лучший удар — максимум, а не последний');
+  });
+
+  it('урон не уходит ниже нуля и не «перебивает» мёртвого босса', () => {
+    const state = wb.emptyState(at(6), 0);
+    state.hp = 300;
+    const dealt = wb.applyDamage(state, 'u1', 999999, at(6, 5));
+    assert.equal(dealt, 300, 'засчитывается только то, что реально сняли');
+    assert.equal(state.hp, 0);
+  });
+
+  it('атаки ограничены по окну и восстанавливаются в следующем', () => {
+    const state = wb.emptyState(at(6), 0);
+    for (let i = 0; i < wb.ATTACKS_PER_WINDOW; i += 1) {
+      assert.ok(wb.spendAttack(state, 'u1', at(6, 10)), `атака ${i + 1} должна пройти`);
+    }
+    assert.equal(wb.spendAttack(state, 'u1', at(6, 20)), false, 'сверх лимита окна атаковать нельзя');
+    assert.equal(wb.attacksLeft(state, 'u1', at(6, 20)), 0);
+    assert.equal(wb.attacksLeft(state, 'u1', at(12, 5)), wb.ATTACKS_PER_WINDOW, 'новое окно — новые атаки');
+    assert.equal(wb.attacksLeft(state, 'u1', at(9)), 0, 'вне окна атак нет');
+  });
+});
+
+describe('пороги личного урона', () => {
+  const norm = wb.worldBossDailyNorm(1000);
+
+  it('норма считается от мощи отряда, а не от абсолютного урона', () => {
+    assert.equal(norm, 1000 * wb.DAILY_NORM_PER_POWER);
+    assert.ok(wb.worldBossDailyNorm(0) >= 1, 'без отряда норма не должна быть нулём (деление на ноль)');
+  });
+
+  it('порог открывается по проценту нормы и берётся один раз', () => {
+    const state = wb.emptyState(at(6), 0);
+    wb.applyDamage(state, 'u1', norm * 0.3, at(6, 5));
+    const pending = wb.pendingMilestones(state, 'u1', norm);
+    assert.deepEqual(pending.map((m) => m.pct), [10, 25], 'открыты пороги 10 и 25');
+
+    for (const m of pending) assert.ok(wb.markMilestoneClaimed(state, 'u1', m.pct));
+    assert.deepEqual(wb.pendingMilestones(state, 'u1', norm), [], 'повторно те же пороги не выдаются');
+    assert.equal(wb.markMilestoneClaimed(state, 'u1', 10), false, 'журнал не даёт пометить дважды');
+  });
+
+  it('сотый порог даёт осколки — событийную валюту', () => {
+    const last = wb.MILESTONES[wb.MILESTONES.length - 1];
+    assert.equal(last.pct, 100);
+    assert.ok(last.shards > 0, 'на 100% должны падать осколки мирового босса');
+  });
+});
+
+describe('суточный рейтинг', () => {
+  it('закрывается один раз и фиксирует места по урону', () => {
+    const state = wb.emptyState(at(6), 0);
+    wb.applyDamage(state, 'u1', 100, at(6, 5));
+    wb.applyDamage(state, 'u2', 500, at(6, 6));
+    wb.applyDamage(state, 'u3', 300, at(6, 7));
+
+    wb.closeRanking(state, at(19));
+    assert.deepEqual(state.ranking.map((r) => r.userId), ['u2', 'u3', 'u1']);
+    assert.equal(state.championId, 'u2');
+
+    // Второй вызов ничего не меняет — иначе после рестарта сервера рейтинг
+    // пересчитался бы и награды выдались повторно.
+    wb.applyDamage(state, 'u1', 10_000, at(19, 5));
+    wb.closeRanking(state, at(19, 6));
+    assert.deepEqual(state.ranking.map((r) => r.userId), ['u2', 'u3', 'u1'], 'закрытый рейтинг не пересчитывается');
+  });
+
+  it('награда по месту: 1/2/3 и хвост', () => {
+    assert.equal(wb.rankRewardFor(1).crystals, 300);
+    assert.equal(wb.rankRewardFor(1).frame, wb.CHAMPION_FRAME);
+    assert.equal(wb.rankRewardFor(2).crystals, 200);
+    assert.equal(wb.rankRewardFor(3).crystals, 100);
+    assert.equal(wb.rankRewardFor(7).crystals, undefined, 'с 4 места алмазов нет');
+    assert.ok(wb.rankRewardFor(7).shards > wb.rankRewardFor(30).shards);
+    assert.ok(wb.rankRewardFor(500).shards > 0, 'участники без места тоже получают осколки');
+  });
+
+  it('три окна не создают три рейтинговые выплаты', () => {
+    // Ровно та ошибка, от которой предостерегает спека: 900 алмазов за день.
+    const state = wb.emptyState(at(6), 0);
+    wb.applyDamage(state, 'u1', 100, at(6, 5));
+    for (const t of [at(7, 1), at(13, 1), at(19, 1)]) wb.closeRanking(state, t);
+    assert.equal(state.closed, true);
+    assert.equal(state.ranking.length, 1);
+  });
+});
+
+describe('смена суток', () => {
+  it('новый день — новый босс, старые сутки закрываются и остаются доступными', () => {
+    const world = {};
+    wb.ensureWorldBossState(world, at(6, 30));
+    wb.applyDamage(world.current, 'u1', 1234, at(6, 31));
+    const firstBoss = world.current.bossId;
+
+    const tomorrow = at(6, 30) + 86400000;
+    wb.ensureWorldBossState(world, tomorrow);
+    assert.equal(world.previous.closed, true, 'вчерашние сутки закрыты');
+    assert.equal(world.previous.damage.u1, 1234, 'вчерашний урон сохранён для выдачи наград');
+    assert.equal(world.current.damage.u1, undefined, 'новый день начинается с нуля');
+    assert.notEqual(world.current.date, world.previous.date);
+    assert.equal(world.championId, 'u1', 'чемпион вчерашних суток запомнен');
+    assert.ok(firstBoss);
+  });
+
+  it('внутри суток состояние не пересоздаётся', () => {
+    const world = {};
+    wb.ensureWorldBossState(world, at(6, 30));
+    wb.applyDamage(world.current, 'u1', 50, at(6, 31));
+    wb.ensureWorldBossState(world, at(13, 0));
+    assert.equal(world.current.damage.u1, 50, 'урон не должен обнуляться между окнами');
+  });
+});
+
+describe('публичное состояние для клиента', () => {
+  it('отдаёт всё, что нужно экрану, и не течёт чужими данными', () => {
+    const world = {};
+    wb.ensureWorldBossState(world, at(6, 30));
+    wb.applyDamage(world.current, 'u1', 5000, at(6, 31));
+    wb.applyDamage(world.current, 'u2', 9000, at(6, 32));
+    const view = wb.publicWorldBoss(world, 'u1', at(6, 33), { teamPower: 100 });
+
+    assert.ok(view.boss.id && view.boss.art && view.boss.stance);
+    assert.equal(view.window.active, true);
+    assert.equal(view.window.attacksLeft, wb.ATTACKS_PER_WINDOW);
+    assert.equal(view.personal.damage, 5000);
+    assert.equal(view.personal.best, 5000);
+    assert.equal(view.personal.rank, 2, 'место считается по общему урону');
+    assert.equal(view.personal.participants, 2);
+    assert.equal(view.milestones.length, wb.MILESTONES.length);
+    assert.ok(view.hpPct > 0 && view.hpPct <= 100);
+  });
+});
+
+describe('проводка роутов', () => {
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
+
+  it('атака идёт через идемпотентную обёртку', () => {
+    assert.match(SRC, /withIdempotentResult\(/);
+  });
+
+  it('награды события не проходят через дневной кап алмазов', () => {
+    // Ищем ВЫЗОВ, а не упоминание: в комментарии он назван намеренно.
+    assert.ok(!/capRewardCrystals\s*\(/.test(SRC), 'награды мирового босса выдаются вне дневных лимитов');
+  });
+
+  it('порог помечается журналом до выдачи', () => {
+    const idx = SRC.indexOf('for (const m of pending)');
+    const block = SRC.slice(idx, idx + 400);
+    assert.ok(block.indexOf('markMilestoneClaimed') < block.indexOf('granted.gold'),
+      'сначала отметка в журнале, потом выдача — иначе двойной клик задвоит награду');
+  });
+
+  it('рамка чемпиона выдаётся как временная', () => {
+    assert.match(SRC, /temporaryCosmetics/);
+    assert.match(SRC, /CHAMPION_FRAME/);
+  });
+});

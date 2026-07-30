@@ -20,6 +20,10 @@ const FRAMES = [
   { id: 'founder_frame', unlock: { type: 'owned', value: 'founder_frame' } },
   { id: 'season_elite_frame', unlock: { type: 'owned', value: 'season_elite_frame' } },
   { id: 'beta_winner_frame', unlock: { type: 'owned', value: 'beta_winner_frame' } },
+  // 1.9.2: временная рамка чемпиона мирового босса. Выдаётся первому месту
+  // суточного рейтинга и снимается при закрытии следующего — поэтому unlock
+  // 'owned', а срок жизни хранится отдельно (user.temporaryCosmetics).
+  { id: 'world_boss_champion_frame', unlock: { type: 'owned', value: 'world_boss_champion_frame' } },
 ];
 
 const CROWNS = [

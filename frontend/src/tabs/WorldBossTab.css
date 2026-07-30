@@ -1,0 +1,500 @@
+/* Мировой босс (1.9.2) — экран по арт-макету.
+
+   Сцена занимает ВЕСЬ экран: пропорции арта (903×1741) сохраняются, а размер
+   берётся по принципу cover — максимум из «по ширине» и «по высоте». Поэтому
+   рамки фона всегда на своих местах, а обрезается только фоновая порода по краям.
+   Все элементы позиционируются долями арта, шрифты — в cqw, так что композиция
+   одинакова на любом телефоне.
+
+   Числа, шкала, таймер, рейтинг и ресурсы рисуются поверх фона (HTML/CSS) —
+   в картинку ничего не запечено, как требует спека пакета. */
+
+.tab-content.wb-tab {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #080605;
+  z-index: 4;
+}
+
+.wb-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  /* cover при сохранении пропорций арта */
+  width: max(100vw, calc(100vh * 903 / 1741));
+  height: max(100vh, calc(100vw * 1741 / 903));
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  container-type: size;
+  user-select: none;
+}
+
+@supports (height: 100dvh) {
+  .wb-stage {
+    width: max(100vw, calc(100dvh * 903 / 1741));
+    height: max(100dvh, calc(100vw * 1741 / 903));
+  }
+}
+
+/* ДЕСКТОП. На широких экранах игра живёт в колонке 480px по центру (index.css,
+   блок «ДЕСКТОП: приложение — центрированная телефонная колонка»), но vw-единицы
+   всё равно меряют весь вьюпорт: cover раздувал сцену до размеров окна
+   (1856×1050 → 1856×3577) и в колонку попадали одни лапы босса. Здесь считаем от
+   ширины колонки и вписываем сцену целиком — по краям остаётся тонкая рамка. */
+@media (min-width: 768px) {
+  .wb-stage {
+    width: min(min(480px, 100vw), calc(100vh * 903 / 1741));
+    height: min(100vh, calc(min(480px, 100vw) * 1741 / 903));
+  }
+
+  @supports (height: 100dvh) {
+    .wb-stage {
+      width: min(min(480px, 100vw), calc(100dvh * 903 / 1741));
+      height: min(100dvh, calc(min(480px, 100vw) * 1741 / 903));
+    }
+  }
+}
+
+/* Телефон в альбомной ориентации — тот же перекос, что и на десктопе: вписываем
+   сцену по высоте, вместо того чтобы растягивать её на ширину экрана. */
+@media (max-width: 767px) and (min-aspect-ratio: 903 / 1741) {
+  .wb-stage {
+    width: min(100vw, calc(100vh * 903 / 1741));
+    height: min(100vh, calc(100vw * 1741 / 903));
+  }
+
+  @supports (height: 100dvh) {
+    .wb-stage {
+      width: min(100vw, calc(100dvh * 903 / 1741));
+      height: min(100dvh, calc(100vw * 1741 / 903));
+    }
+  }
+}
+
+/* ── ресурсы: четыре плиты в самом верху арта ── */
+.wb-res {
+  position: absolute;
+  left: 13%;
+  top: 0.75%;
+  width: 74%;
+  height: 2.5%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1cqw;
+}
+.wb-res__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8cqw;
+  font-size: 2.6cqw;
+  font-weight: 700;
+  color: #f0dcb8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  min-width: 0;
+}
+.wb-res__cell img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; flex: 0 0 auto; }
+.wb-res__cell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── кнопка «домой» в углу сцены ── */
+.wb-home {
+  position: absolute;
+  left: 5.9%;
+  top: 4.5%;
+  width: 8cqw;
+  height: 8cqw;
+  border-radius: 50%;
+  border: 1px solid rgba(228, 62, 42, 0.6);
+  background: rgba(12, 8, 7, 0.85);
+  color: #f0dcb8;
+  font-size: 4.6cqw;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* ── заголовок события (верхняя плита) ── */
+.wb-title {
+  position: absolute;
+  left: 20%;
+  top: 4.3%;
+  width: 60%;
+  height: 5%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cinzel', serif;
+  font-size: 5cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f2e0c2;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* ── имя босса: свободная полоса между плитой заголовка (кончается на 9.1%)
+   и полосой со стрелками (начинается на 11.8%) ── */
+.wb-head__name {
+  position: absolute;
+  left: 10%;
+  top: 9.1%;
+  width: 80%;
+  height: 2.7%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cinzel', serif;
+  font-size: 4cqw;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ff8a5c;
+  text-shadow: 0 0 14px rgba(224, 83, 63, 0.6), 0 2px 5px rgba(0, 0, 0, 0.95);
+  line-height: 1;
+}
+/* Таймер стоит ровно между красными стрелками фона: замер по арту — стрелки
+   занимают 28.7…31.8% и 67.7…70.9% ширины, между ними свободная полоса. */
+.wb-head__timer {
+  position: absolute;
+  left: 32.3%;
+  top: 12.2%;
+  width: 35%;
+  height: 2%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.4cqw;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: #cbb99c;
+}
+
+/* ── рунный круг: монстр в полный рост ── */
+.wb-ring {
+  position: absolute;
+  left: 15.2%;
+  top: 16.7%;
+  width: 77%;
+  height: 36.4%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.wb-ring__art {
+  /* Арты обрезаны по содержимому и вписаны в квадрат, поэтому «в полный рост»
+     = занять круг по высоте; ширина следом, лишнее не растягиваем. */
+  height: 96%;
+  width: 96%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+}
+
+/* ── общий урон сервера ── */
+/* Подпись — ровно по центру плиты под кругом (арт: y 928…982), поэтому у неё
+   фиксированная высота полосы, а число уходит ниже, в свободную зону. */
+.wb-total {
+  position: absolute;
+  left: 20%;
+  top: 53.4%;
+  width: 60%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wb-total__label {
+  height: 2.9cqh;
+  display: flex;
+  align-items: center;
+  font-size: 2.9cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c6b498;
+}
+.wb-total__value {
+  margin-top: 0.6cqh;
+  font-family: 'Cinzel', serif;
+  font-size: 6.2cqw;
+  font-weight: 800;
+  color: #ff6a4a;
+  text-shadow: 0 0 16px rgba(224, 60, 40, 0.55);
+}
+
+/* ── шкала прогресса (плита с ромбами) ── */
+.wb-bar {
+  position: absolute;
+  left: 5.5%;
+  top: 60.8%;
+  width: 89%;
+  height: 1.6%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(8, 6, 6, 0.7);
+}
+.wb-bar__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6e120e, #ff4a2a);
+  box-shadow: 0 0 12px rgba(255, 74, 42, 0.6);
+  transition: width 0.5s ease;
+}
+.wb-bar__marks {
+  position: absolute;
+  left: 5.5%;
+  top: 63.4%;
+  width: 89%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 2.6cqw;
+  color: #b9a88e;
+  padding: 0 2cqw;
+}
+
+/* ── плита личной статистики (три колонки) ── */
+.wb-stats {
+  position: absolute;
+  left: 7%;
+  top: 65.9%;
+  width: 86%;
+  height: 6.5%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+}
+.wb-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2cqh;
+}
+.wb-stat small {
+  font-size: 2.5cqw;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b0a189;
+}
+.wb-stat b {
+  font-family: 'Cinzel', serif;
+  font-size: 4.3cqw;
+  color: #f0dcb8;
+}
+
+/* ── медальоны попыток (три круга на арте) ── */
+.wb-attempts {
+  position: absolute;
+  left: 14.2%;
+  top: 74.9%;
+  width: 70.9%;
+  height: 9.1%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wb-attempt {
+  width: 19cqw;
+  height: 19cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wb-attempt img { width: 100%; height: 100%; object-fit: contain; }
+.wb-attempt.is-ready { filter: drop-shadow(0 0 8px rgba(228, 62, 42, 0.7)); }
+.wb-attempt.is-spent { filter: grayscale(0.85) brightness(0.45); }
+
+.wb-attempts__caption {
+  position: absolute;
+  left: 30%;
+  top: 84.3%;
+  width: 40%;
+  height: 2.6%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.9cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c6b498;
+}
+
+/* ── кнопка атаки (красная плита) ── */
+.wb-attack {
+  position: absolute;
+  left: 11%;
+  top: 87.4%;
+  width: 78%;
+  height: 6.4%;
+  background: transparent;
+  border: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 6cqw;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f7e6cb;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+}
+.wb-attack.is-locked { color: #a3958a; filter: grayscale(0.55); font-size: 4.2cqw; cursor: not-allowed; }
+.wb-attack:active:not(.is-locked) { transform: translateY(1px); }
+
+/* ── панели наград и рейтинга ── */
+/* «Призы» и «Рейтинг» — отдельные экраны: панель занимает всё поле от плиты
+   заголовка до нижних вкладок, круг с боссом на них не показывается. */
+.wb-panel {
+  position: absolute;
+  left: 5.8%;
+  top: 13.6%;
+  width: 88%;
+  /* низ панели оставлен на прежней линии (91.5%), чтобы кнопка «забрать» не
+     уезжала под нижние вкладки после сдвига верха */
+  height: 77.9%;
+  display: flex;
+  flex-direction: column;
+  gap: 1cqh;
+  padding: 2cqw;
+  overflow-y: auto;
+  /* Почти непрозрачно: сквозь панель просвечивали рамки медальонов с фона и
+     пустой рейтинг выглядел недорисованным. */
+  background: rgba(9, 7, 6, 0.975);
+  border: 1px solid rgba(200, 90, 60, 0.45);
+  border-radius: 10px;
+}
+.wb-panel__hint { margin: 0; text-align: center; font-size: 2.6cqw; color: #b3a690; }
+.wb-panel__cta {
+  margin-top: auto;
+  padding: 2cqw;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.55);
+  background: rgba(30, 20, 14, 0.9);
+  color: #e8b94d;
+  font-family: 'Cinzel', serif;
+  font-size: 3.2cqw;
+  cursor: pointer;
+}
+.wb-panel__cta:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.wb-milestone {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 1.2cqw 2cqw;
+  border-radius: 8px;
+  background: rgba(20, 15, 12, 0.85);
+  border: 1px solid rgba(120, 100, 80, 0.35);
+  opacity: 0.7;
+}
+.wb-milestone.is-reached { opacity: 1; border-color: rgba(246, 205, 95, 0.6); }
+.wb-milestone.is-claimed { opacity: 0.55; }
+/* Только сундук порога — иконки награды меньше и стилизуются ниже. */
+.wb-milestone > img { width: 7.5cqw; height: 7.5cqw; object-fit: contain; }
+.wb-milestone__body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.wb-milestone__body b { font-size: 3.2cqw; color: #f0dcb8; }
+.wb-milestone__body small { font-size: 2.4cqw; color: #b3a690; }
+.wb-milestone__loot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6cqw 2cqw; }
+.wb-loot { display: inline-flex; align-items: center; gap: 0.8cqw; color: #d8c9ab; }
+.wb-loot img { width: 3.4cqw; height: 3.4cqw; object-fit: contain; }
+.wb-loot--text { color: #b3a690; }
+.wb-milestone__state { font-size: 3.4cqw; color: #e8b94d; }
+
+/* Список занимает всё поле экрана: пустой рейтинг центрируется, а не висит
+   строкой под заголовком. */
+.wb-ranking { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6cqh; }
+.wb-ranking:has(.wb-ranking__empty) { justify-content: center; }
+.wb-ranking li {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 1cqw 2cqw;
+  border-radius: 6px;
+  background: rgba(20, 15, 12, 0.8);
+  border: 1px solid rgba(120, 100, 80, 0.3);
+  font-size: 2.8cqw;
+  color: #d3c6b0;
+}
+.wb-ranking li.is-me { border-color: rgba(232, 185, 77, 0.7); color: #ffe9c9; }
+.wb-ranking__place { width: 8cqw; color: #e8b94d; font-weight: 700; }
+.wb-ranking__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-ranking__dmg { font-weight: 700; }
+.wb-ranking__empty { justify-content: center; color: #8e8375; }
+
+/* Таблица наград за место — компактной лентой под списком */
+.wb-rank-rewards {
+  list-style: none;
+  margin: 0;
+  padding: 1.4cqw 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5cqh;
+  border-top: 1px solid rgba(120, 100, 80, 0.3);
+}
+.wb-rank-rewards li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  font-size: 2.6cqw;
+  color: #b3a690;
+}
+.wb-rank-rewards__place { color: #e8b94d; font-weight: 700; }
+.wb-rank-rewards__loot { display: flex; align-items: center; gap: 2.4cqw; }
+/* Рамка чемпиона — ажурная, на 3.4cqw читалась как пустой квадрат */
+.wb-loot--frame img { width: 5cqw; height: 5cqw; }
+
+/* ── нижние вкладки (три ячейки арта) ── */
+.wb-tabs {
+  position: absolute;
+  left: 3%;
+  top: 94.4%;
+  width: 94%;
+  height: 5.2%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.wb-tabs__btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5cqw;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: #a99e8c;
+  font-family: 'Cinzel', serif;
+  font-size: 2.8cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wb-tabs__btn img { width: 5.5cqw; height: 5.5cqw; object-fit: contain; }
+.wb-tabs__btn.is-active { color: #ffd9b0; }
+.wb-tabs__btn.is-active img { filter: drop-shadow(0 0 6px rgba(228, 62, 42, 0.85)); }
+
+/* ── прочее ── */
+.wb-plain { text-align: center; color: var(--gold-bright, #e8b94d); font-size: 13px; margin: 10px 0; }
+.wb-msg {
+  position: absolute;
+  left: 5%;
+  bottom: 7%;
+  width: 90%;
+  margin: 0;
+  text-align: center;
+  color: var(--gold-bright, #e8b94d);
+  font-size: 12px;
+  z-index: 3;
+}
+
+.wb-outcome { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.wb-outcome__kicker { font-size: 11px; color: #b3a690; }
+.wb-outcome strong { font-size: 16px; color: #ffd9b0; }

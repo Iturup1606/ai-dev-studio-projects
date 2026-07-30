@@ -21,7 +21,9 @@ export const SCENE_BACKGROUND_STYLES = {
   altar: bg('/images/backgrounds/altar-summoning-bg.webp'),
   heroes: bg('/images/backgrounds/home-hub-bg.webp'),
   battle: bg('/images/battle-bg/blood-arena.webp', OVERLAY_BATTLE, 'center'),
-  dailyBoss: bg('/images/battle-bg/blood-arena.webp', OVERLAY_BATTLE, 'center'),
+  // Фон события рисует сам экран (wb-stage), поэтому вкладке хватает тёмной
+  // подложки — иначе арт дублировался бы под сценой.
+  worldBoss: { backgroundImage: 'linear-gradient(180deg, #0a0807 0%, #12100e 100%)' },
   profile: bg('/images/backgrounds/profile-lord-chamber-bg.webp'),
   wallet: bg('/images/backgrounds/profile-lord-chamber-bg.webp'),
   expertise: bg('/images/backgrounds/institute-library-bg.webp'),
