@@ -13,7 +13,14 @@
  * поля напрямую — своей логики боёв/войн здесь нет.
  */
 const { displayLordName } = require('./lord-name');
-const { loadAdminUsers } = require('./admin-users-source');
+const { loadAdminUsers, loadAdminCards } = require('./admin-users-source');
+
+// Сегменты работают и на карточках (~800 Б), и на профилях: сумма покупок в
+// карточке уже посчитана, а realMoneyUsdOf лезет в purchaseHistory, которой в
+// карточке нет — без аксессора «киты» схлопнулись бы в ноль.
+const isCardShape = (u) => !!u && u.__card === true;
+const moneyOf = (u) => (isCardShape(u) ? Number(u.realMoneyUsd || 0) : realMoneyUsdOf(u));
+const nameOf = (u) => (isCardShape(u) ? (u.name || u.firstName || '') : displayLordName(u));
 
 /** Сколько реальных денег занёс игрок (та же формула, что в admin-players). */
 function realMoneyUsdOf(user) {
@@ -31,12 +38,12 @@ const SEGMENTS = {
   whales: {
     label: 'Киты (платящие)',
     hint: 'Хотя бы одна оплаченная покупка.',
-    match: (u) => realMoneyUsdOf(u) > 0,
+    match: (u) => moneyOf(u) > 0,
   },
   big_whales: {
     label: 'Крупные плательщики ($50+)',
     hint: 'Сумма покупок от $50.',
-    match: (u) => realMoneyUsdOf(u) >= 50,
+    match: (u) => moneyOf(u) >= 50,
   },
   active_7d: {
     label: 'Активные (7 дней)',
@@ -87,7 +94,7 @@ function computeSegments(usersMap, now = Date.now()) {
       label: def.label,
       hint: def.hint,
       count: members.length,
-      sample: members.slice(0, 10).map((u) => ({ id: u.id, name: displayLordName(u) })),
+      sample: members.slice(0, 10).map((u) => ({ id: u.id, name: nameOf(u) })),
       userIds: members.map((u) => u.id),
     };
   });
@@ -180,7 +187,9 @@ function registerAdminAllianceRoutes(app, deps) {
   });
 
   app.get('/api/admin/segments', adminAuth, async (_req, res) => {
-    const map = await allUsers();
+    // Сегментам нужны только сумма покупок и время активности — карточек хватает.
+    // Список альянсов остаётся на профилях: он джойнится с гильдиями.
+    const map = (await loadAdminCards(storage, users, 'segments')).map;
     const segments = computeSegments(map).map(({ userIds, ...rest }) => ({ ...rest, userIds: userIds.slice(0, 500) }));
     res.json({ totalPlayers: Object.keys(map).length, segments });
   });

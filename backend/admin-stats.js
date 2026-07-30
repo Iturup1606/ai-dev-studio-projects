@@ -1,6 +1,6 @@
 /** Admin overview stats: registrations + real-shop revenue (read-only, cached). */
 
-const { loadAdminUsers, dataQuality } = require('./admin-users-source');
+const { loadAdminCards, dataQuality } = require('./admin-users-source');
 
 const DAY_MS = 86400000;
 // Один тяжёлый скан (все игроки + все заказы) кэшируем на минуту: панель
@@ -73,7 +73,9 @@ function registerAdminStatsRoutes(app, { users, adminAuth, storage = null }) {
 
       // Игроки — из KV (на serverless in-memory карта неполная), фолбэк на
       // in-memory локально/при недоступном KV. У loadAllUsers свой кэш 25с.
-      const src = await loadAdminUsers(storage, users, 'stats.overview');
+      // Обзору нужен только createdAt по игрокам (выручка считается из заказов
+      // отдельным сканом) — карточек достаточно.
+      const src = await loadAdminCards(storage, users, 'stats.overview');
       const all = src.map;
 
       // Заказы — bounded SCAN по aob:shop:order:* + батч-загрузка.

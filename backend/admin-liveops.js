@@ -14,6 +14,48 @@
 const BUCKET_MS = 60 * 1000;
 const BUCKETS = 60;
 
+// Live-ops работает с КАРТОЧКАМИ игроков (~800 Б) либо с профилями (85-300 КБ) —
+// дашборд обновляется часто, читать всю базу профилями для него слишком дорого.
+// Всё, что нужно панели, посчитано в карточке при записи; у профиля считается
+// как раньше. Паритет обоих путей закреплён тестом liveops-card-parity.
+const isCardShape = (u) => !!u && u.__card === true;
+
+/** Незавершённые оплаты игрока: [{orderId, productId, status, usd, at}]. */
+function pendingPurchasesOf(u) {
+  if (isCardShape(u)) return Array.isArray(u.pendingPurchases) ? u.pendingPurchases : [];
+  return (u?.purchaseHistory || [])
+    .filter((p) => {
+      const status = String(p?.status || '');
+      return status && status !== 'fulfilled';
+    })
+    .map((p) => ({
+      orderId: p.orderId || null,
+      productId: p.productId || null,
+      status: String(p.status || ''),
+      usd: Number(p.finalPriceUsd ?? p.priceUsd) || 0,
+      at: p.at || p.confirmedAt || null,
+    }));
+}
+
+/** ТОЧНОЕ число незавершённых оплат (в карточке детали урезаны, счётчик — нет). */
+function pendingPurchasesCountOf(u) {
+  if (isCardShape(u)) return Number(u.pendingPurchasesCount || 0);
+  return pendingPurchasesOf(u).length;
+}
+
+/** Момент выдачи админ-бана (поля модели плоские: security.adminBanAt). */
+function bannedAtOf(u) {
+  return isCardShape(u) ? Number(u.bannedAt || 0) : Number(u?.security?.adminBanAt || 0);
+}
+
+// Причина бана режется одинаково для карточки и профиля — иначе паритет
+// разъедется (в карточке она уже урезана, см. BAN_REASON_MAX в player-cards).
+function banReasonOf(u) {
+  const { BAN_REASON_MAX } = require('./player-cards');
+  const raw = (isCardShape(u) ? u.banReason : u?.security?.adminBanReason) || '';
+  return String(raw).slice(0, BAN_REASON_MAX);
+}
+
 function makeCounters() {
   return { requests: new Map(), errors: new Map(), startedAt: Date.now() };
 }
@@ -73,27 +115,21 @@ function buildAlerts(usersMap, now = Date.now()) {
   const alerts = [];
 
   const unfulfilled = [];
+  let unfulfilledCount = 0;
   for (const u of Object.values(usersMap || {})) {
-    for (const p of u?.purchaseHistory || []) {
-      const status = String(p?.status || '');
-      if (status && status !== 'fulfilled') {
-        unfulfilled.push({
-          userId: u.id,
-          orderId: p.orderId || null,
-          productId: p.productId || null,
-          status,
-          usd: Number(p.finalPriceUsd ?? p.priceUsd) || 0,
-          at: p.at || p.confirmedAt || null,
-        });
-      }
+    unfulfilledCount += pendingPurchasesCountOf(u);
+    for (const p of pendingPurchasesOf(u)) {
+      unfulfilled.push({ userId: u.id, ...p });
     }
   }
-  if (unfulfilled.length) {
+  if (unfulfilledCount) {
     alerts.push({
       level: 'danger',
       code: 'PAYMENT_NOT_FULFILLED',
       title: 'Оплата прошла, награда не выдана',
-      count: unfulfilled.length,
+      // Счётчик точный даже на карточках (в них урезаны только ДЕТАЛИ, до 3 на
+      // игрока), а список алерт и так показывает не длиннее 20.
+      count: unfulfilledCount,
       hint: 'Раздел «Платежи» → сверка заказа или принудительная выдача.',
       items: unfulfilled.slice(0, 20),
     });
@@ -114,8 +150,8 @@ function buildAlerts(usersMap, now = Date.now()) {
   const dayAgo = now - 24 * 3600 * 1000;
   // Поле плоское: user.security.adminBanAt (см. anti-cheat/security-profile.js).
   const bannedToday = Object.values(usersMap || {})
-    .filter((u) => Number(u?.security?.adminBanAt || 0) >= dayAgo)
-    .map((u) => ({ userId: u.id, reason: u?.security?.adminBanReason || '' }));
+    .filter((u) => bannedAtOf(u) >= dayAgo)
+    .map((u) => ({ userId: u.id, reason: banReasonOf(u) }));
   if (bannedToday.length) {
     alerts.push({
       level: 'info',

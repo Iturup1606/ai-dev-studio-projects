@@ -192,7 +192,7 @@ const {
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
 const { createAdminAudit } = require('./admin-audit');
-const { loadAdminUsers, dataQuality } = require('./admin-users-source');
+const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-source');
 const {
   updatePlayerCard, loadPlayerCards, registerCardBackfillDeps,
 } = require('./player-cards');
@@ -1912,7 +1912,9 @@ app.post('/api/admin/config', adminAuth, requireRole(ROLES.OWNER), guardAsync(as
 
 // Live-ops: онлайн сейчас, здоровье инстанса, задержка KV и алерты.
 app.get('/api/admin/liveops', adminAuth, guardAsync(async (req, res) => {
-  const src = await loadAdminUsers(storage, users, 'liveops');
+  // Дашборд обновляется часто: всё нужное (активность, незавершённые оплаты,
+  // баны) посчитано в карточках, полные профили читать незачем.
+  const src = await loadAdminCards(storage, users, 'liveops');
   res.json({ ...(await buildLiveops(src.map, { storage })), dataQuality: dataQuality(src) });
 }));
 registerAdminAllianceRoutes(app, {

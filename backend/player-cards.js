@@ -32,7 +32,15 @@ const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
  * отдавал 1 запись вместо 50. Теперь карточка чужой версии считается
  * ОТСУТСТВУЮЩЕЙ: читатель берёт профиль, а индекс перезаписывается.
  */
-const CARD_VERSION = 2;
+const CARD_VERSION = 3;
+
+/**
+ * Причина бана в карточке урезается: setAdminBan разрешает 300 символов, а в
+ * кириллице это 600 байт — весь бюджет карточки. Алерту достаточно короткой
+ * выжимки, полный текст остаётся в профиле и журнале действий. Профильный путь
+ * (admin-liveops.banReasonOf) режет ТАК ЖЕ, иначе разъедется паритет.
+ */
+const BAN_REASON_MAX = 120;
 
 /** Карточку можно использовать, только если она нашей схемы. */
 function isUsableCard(card) {
@@ -76,6 +84,29 @@ function buildPlayerCard(user, heroPowerFn) {
       .sort((a, b) => b.level - a.level)
       .slice(0, 3);
   } catch { topBuildings = []; }
+
+  // Незавершённые оплаты — для алерта liveops «оплата прошла, награда не выдана».
+  // Детали режем до 3 на игрока (сам алерт всё равно показывает не больше 20
+  // глобально), а СЧЁТЧИК держим точный — он выводится в алерте как есть.
+  const history = Array.isArray(user.purchaseHistory) ? user.purchaseHistory : [];
+  const pending = history.filter((p) => {
+    const status = String(p?.status || '');
+    return status && status !== 'fulfilled';
+  });
+  const pendingPurchases = pending.slice(0, 3).map((p) => ({
+    orderId: p.orderId || null,
+    productId: p.productId || null,
+    status: String(p.status || ''),
+    usd: Number(p.finalPriceUsd ?? p.priceUsd) || 0,
+    at: p.at || p.confirmedAt || null,
+  }));
+
+  // Админ-бан: поля в модели ПЛОСКИЕ (security.adminBanned/adminBanUntil/
+  // adminBanAt, см. anti-cheat/security-profile.js). Прежняя карточка читала
+  // несуществующий путь security.adminBan.banned и всегда отдавала false.
+  const sec = user.security || {};
+  const banUntil = sec.adminBanUntil || null;
+  const banActive = !!sec.adminBanned && !(banUntil && Date.now() >= banUntil);
 
   const name = displayLordName(user);
   return {
@@ -126,7 +157,15 @@ function buildPlayerCard(user, heroPowerFn) {
     lastUpdate: user.lastUpdate || user.updatedAt || 0,
     createdAt: user.createdAt || 0,
     lordNick: user.lordNick || null,
-    banned: !!(user.security?.adminBan?.banned),
+    banned: !!sec.adminBanned,
+    banActive,
+    bannedAt: sec.adminBanAt || null,
+    // Причина нужна алерту «блокировки за сутки», режем до BAN_REASON_MAX.
+    banReason: String(sec.adminBanReason || '').slice(0, BAN_REASON_MAX),
+    openTickets: (Array.isArray(user.supportTickets) ? user.supportTickets : [])
+      .filter((t) => (t?.status || 'open') === 'open').length,
+    pendingPurchasesCount: pending.length,
+    pendingPurchases,
   };
 }
 
@@ -253,6 +292,7 @@ async function loadPlayerCards(storage) {
 
 module.exports = {
   CARD_VERSION,
+  BAN_REASON_MAX,
   isUsableCard,
   buildPlayerCard,
   cardHash,
