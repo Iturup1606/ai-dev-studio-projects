@@ -13,7 +13,32 @@
  */
 
 /**
- * @returns {Promise<{ map: object, source: 'kv'|'memory', complete: boolean,
+ * Списки и поиск (id, ник, почта, уровень, мощь, деньги) не нуждаются в полных
+ * профилях: для них есть индекс карточек (~350 Б против ~85 КБ). Читаем его, а
+ * при пустом/недоступном индексе честно падаем на полный снапшот профилей.
+ * Отчёты, которым нужны purchaseHistory/buildings/supportTickets, вызывают
+ * loadAdminUsers без projection и получают профили, как раньше.
+ */
+async function loadAdminCards(storage, users, tag = 'admin.cards') {
+  const { loadPlayerCards } = require('./player-cards');
+  const cards = await loadPlayerCards(storage);
+  if (cards) {
+    return {
+      map: cards,
+      source: 'cards',
+      complete: true,
+      indexed: Object.keys(cards).length,
+      loaded: Object.keys(cards).length,
+      failedChunks: 0,
+      error: null,
+    };
+  }
+  // Индекса ещё нет (первый деплой / очищен) — работаем по профилям.
+  return loadAdminUsers(storage, users, tag);
+}
+
+/**
+ * @returns {Promise<{ map: object, source: 'kv'|'memory'|'cards', complete: boolean,
  *   indexed: number|null, loaded: number, failedChunks: number|null, error: string|null }>}
  */
 async function loadAdminUsers(storage, users, tag = 'admin') {
@@ -86,4 +111,4 @@ function dataQuality(src) {
   };
 }
 
-module.exports = { loadAdminUsers, dataQuality };
+module.exports = { loadAdminUsers, loadAdminCards, dataQuality };

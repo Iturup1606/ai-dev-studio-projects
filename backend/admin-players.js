@@ -7,7 +7,65 @@ const { resetUserForGameSeason, setGameSeasonEpoch, resetUserForBeta } = require
 const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
-const { loadAdminUsers, dataQuality } = require('./admin-users-source');
+const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-source');
+
+// Списки админки читают либо карточки (компактный индекс), либо полные профили —
+// эти три хелпера принимают обе формы, чтобы фолбэк на профили не менял ответ.
+const isCard = (u) => !!u && u.heroesCount !== undefined && u.name !== undefined;
+const playerRowName = (u) => (isCard(u) ? u.name : displayLordName(u));
+const playerRowLastActive = (u) => (isCard(u) ? (u.lastActive || 0) : (u.lastUpdate || u.updatedAt || 0));
+
+function playerListRow(u) {
+  if (isCard(u)) {
+    return {
+      id: u.id,
+      lordName: u.name,
+      username: u.username || null,
+      email: u.emailLower || null,
+      lordLevel: u.lordLevel ?? null,
+      lastActive: u.lastActive || null,
+      crystals: Number(u.crystals || 0),
+      heroesCount: Number(u.heroesCount || 0),
+      realMoneyUsd: Number(u.realMoneyUsd || 0),
+    };
+  }
+  return {
+    id: u.id,
+    lordName: displayLordName(u),
+    username: u.username || null,
+    email: u.email || null,
+    lordLevel: u.lordLevel ?? u.level ?? null,
+    lastActive: u.lastUpdate || u.updatedAt || null,
+    crystals: Number(u.resources?.crystals || 0),
+    heroesCount: Array.isArray(u.heroes) ? u.heroes.length : 0,
+    realMoneyUsd: realMoneyUsdOf(u),
+  };
+}
+
+function payerRow(u) {
+  if (isCard(u)) {
+    return {
+      id: u.id,
+      lordName: u.name,
+      username: u.username || null,
+      usd: Number(u.realMoneyUsd || 0),
+      purchases: Number(u.purchasesCount || 0),
+      lifetimeDiamonds: Number(u.lifetimeDiamonds || 0),
+      lastPurchaseAt: u.lastPurchaseAt || null,
+    };
+  }
+  const history = Array.isArray(u.purchaseHistory) ? u.purchaseHistory : [];
+  const paid = history.filter((p) => (p.status || '') === 'fulfilled');
+  return {
+    id: u.id,
+    lordName: displayLordName(u),
+    username: u.username || null,
+    usd: realMoneyUsdOf(u),
+    purchases: paid.length,
+    lifetimeDiamonds: Number(u.lifetimeCrystalsPurchased || 0),
+    lastPurchaseAt: paid.reduce((mx, p) => Math.max(mx, Number(p.at || p.fulfilledAt || 0)), 0) || null,
+  };
+}
 
 // Keys that map onto user.resources.* (the anti-cheat ledger tracks these).
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
@@ -155,12 +213,14 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     const q = String(req.query.q || '').toLowerCase().trim();
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.offset) || 0);
-    const src = await loadAdminUsers(storage, users, 'players.list');
+    // Списку и поиску нужны только id/ник/почта/уровень/мощь/деньги — читаем
+    // индекс карточек (~350 Б на игрока) вместо полных профилей (~85 КБ).
+    const src = await loadAdminCards(storage, users, 'players.list');
     const all = Object.values(src.map);
     const matches = all.filter((u) => {
       if (!q) return true;
       const id = String(u.id || '').toLowerCase();
-      const name = String(displayLordName(u) || '').toLowerCase();
+      const name = String(playerRowName(u) || '').toLowerCase();
       const first = String(u.firstName || '').toLowerCase();
       const email = String(u.email || u.emailLower || '').toLowerCase();
       // Также ищем по Telegram-нику (username) — админ часто знает игрока по нему,
@@ -168,21 +228,11 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       const username = String(u.username || u.usernameLower || '').toLowerCase();
       return id.includes(q) || name.includes(q) || first.includes(q) || email.includes(q) || username.includes(q);
     });
-    matches.sort((a, b) => (b.lastUpdate || b.updatedAt || 0) - (a.lastUpdate || a.updatedAt || 0));
+    matches.sort((a, b) => playerRowLastActive(b) - playerRowLastActive(a));
     // Пагинация: страница берётся окном offset..offset+limit по отсортированному
     // совпадению, чтобы панель могла листать базу, а не упираться в первые 200.
     const page = matches.slice(offset, offset + limit);
-    const players = page.map((u) => ({
-      id: u.id,
-      lordName: displayLordName(u),
-      username: u.username || null,
-      email: u.email || null,
-      lordLevel: u.lordLevel ?? u.level ?? null,
-      lastActive: u.lastUpdate || u.updatedAt || null,
-      crystals: Number(u.resources?.crystals || 0),
-      heroesCount: Array.isArray(u.heroes) ? u.heroes.length : 0,
-      realMoneyUsd: realMoneyUsdOf(u),
-    }));
+    const players = page.map((u) => playerListRow(u));
     return res.json({
       total: matches.length,
       shown: players.length,
@@ -202,22 +252,11 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   app.get('/api/admin/deposits', adminAuth, async (req, res) => {
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
     const offset = Math.max(0, Number(req.query.offset) || 0);
-    const src = await loadAdminUsers(storage, users, 'players.deposits');
+    // Сводке нужны только суммы и счётчики покупок — они есть в карточке.
+    const src = await loadAdminCards(storage, users, 'players.deposits');
     const all = Object.values(src.map);
     const payers = all
-      .map((u) => {
-        const history = Array.isArray(u.purchaseHistory) ? u.purchaseHistory : [];
-        const paid = history.filter((p) => (p.status || '') === 'fulfilled');
-        return {
-          id: u.id,
-          lordName: displayLordName(u),
-          username: u.username || null,
-          usd: realMoneyUsdOf(u),
-          purchases: paid.length,
-          lifetimeDiamonds: Number(u.lifetimeCrystalsPurchased || 0),
-          lastPurchaseAt: paid.reduce((mx, p) => Math.max(mx, Number(p.at || p.fulfilledAt || 0)), 0) || null,
-        };
-      })
+      .map((u) => payerRow(u))
       .filter((p) => p.usd > 0 || p.purchases > 0)
       .sort((a, b) => b.usd - a.usd);
     const totalUsd = Math.round(payers.reduce((s, p) => s + p.usd, 0) * 100) / 100;

@@ -192,6 +192,15 @@ const {
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
 const { createAdminAudit } = require('./admin-audit');
 const { loadAdminUsers, dataQuality } = require('./admin-users-source');
+const {
+  updatePlayerCard, loadPlayerCards, registerCardBackfillDeps,
+} = require('./player-cards');
+// Самозалечивание индекса карточек: если он отстал от базы, читатели переходят на
+// профили, а индекс догоняется в фоне из того же чанкованного снапшота.
+registerCardBackfillDeps({
+  loadAllUsers: () => (storage.loadAllUsers ? storage.loadAllUsers().catch(() => null) : null),
+  heroPowerFn: (u) => heroPower(u),
+});
 const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const remoteConfig = require('./remote-config');
 const { registerAdminAllianceRoutes } = require('./admin-alliances');
@@ -1051,6 +1060,12 @@ function saveDataToDisk(...explicitUserIds) {
   for (const u of Object.values(usersPayload)) {
     updateUserLeaderboards(u, heroPower, storage)
       .catch((e) => console.warn('⚠️  leaderboard hook:', e.message));
+    // Карточка игрока (компактный индекс для списков/поиска) — та же единая
+    // точка и тот же best-effort. Запись идёт ТОЛЬКО когда карточка изменилась
+    // (сверка по _cardHash в профиле), иначе частые сейвы вроде сбора ресурсов
+    // тратили бы по лишней KV-записи каждый.
+    updatePlayerCard(u, heroPower, storage)
+      .catch((e) => console.warn('⚠️  player card hook:', e.message));
   }
 
   const current = storage.saveGameData({
@@ -2766,7 +2781,11 @@ app.get('/api/referral/friends/:userId', guardAsync(async (req, res) => {
   // может не совпасть с каноническим (переименование гостя при первом входе) —
   // прежний строгий 403 в этом случае показывал игроку пустой список.
   const userId = req.authenticatedUserId || req.params.userId;
-  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  // Списку нужны referredBy/уровень/победы/дата — всё это есть в карточке
+  // (~350 Б против ~85 КБ профиля). Нет индекса — читаем профили, как раньше.
+  const allUsers = (await loadPlayerCards(storage))
+    || (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null)
+    || users;
   const friends = Object.values(allUsers)
     .filter((u) => u && u.referredBy === userId && u.id !== userId)
     .map((u) => ({
@@ -2793,7 +2812,10 @@ app.get('/api/limited-offer', guardAsync(async (req, res) => {
   const now = Date.now();
   const offer = limitedOffer.currentWeeklyOffer(now);
   // Лидерборд — по ВСЕМ игрокам (как обычные лидерборды), не только in-memory.
-  const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+  // Конкурсу нужны ник и contestMonth/contestRefs — они есть в карточке.
+  const allUsers = (await loadPlayerCards(storage))
+    || (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null)
+    || users;
   const leaderboard = limitedOffer.contestLeaderboard(allUsers, now, 30);
   // Профиль игрока берём из полного снапшота (KV), а не только из памяти
   // инстанса: на serverless users[userId] часто пуст, и «мои рефералы» в

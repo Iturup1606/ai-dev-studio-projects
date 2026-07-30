@@ -1292,6 +1292,113 @@ async function zaroundLeaderboard(board, member, before = 10, after = 10) {
   }
 }
 
+// ── Индекс карточек игроков (компактная проекция для списков и поиска) ──
+// Один хеш: поле = userId, значение = JSON карточки (~300-400 Б). Чтение всех
+// карточек — один HGETALL на ~100 КБ при 250 игроках вместо 22 МБ профилей.
+const PLAYER_CARDS_KEY = 'aob:player:cards';
+const localPlayerCards = new Map(); // file-mode / тесты
+const PLAYER_CARDS_CACHE_TTL_MS = 15000;
+let playerCardsCache = null;
+let playerCardsCacheAt = 0;
+
+function invalidatePlayerCardsCache() {
+  playerCardsCache = null;
+  playerCardsCacheAt = 0;
+}
+
+async function savePlayerCard(userId, card) {
+  if (!userId || !card) return { ok: false };
+  invalidatePlayerCardsCache();
+  if (!useKv) { localPlayerCards.set(String(userId), card); return { ok: true, mode: 'local' }; }
+  try {
+    await getRedis().hset(PLAYER_CARDS_KEY, { [String(userId)]: JSON.stringify(card) });
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  savePlayerCard:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+/** Пакетная запись (backfill): один HSET на все поля. */
+async function savePlayerCards(cardsById) {
+  const entries = Object.entries(cardsById || {});
+  if (!entries.length) return { ok: true, count: 0 };
+  invalidatePlayerCardsCache();
+  if (!useKv) {
+    for (const [id, card] of entries) localPlayerCards.set(String(id), card);
+    return { ok: true, mode: 'local', count: entries.length };
+  }
+  try {
+    const redis = getRedis();
+    // Чанкуем и здесь: HSET на 10k полей — тот же риск по размеру запроса.
+    for (let i = 0; i < entries.length; i += 200) {
+      const payload = {};
+      for (const [id, card] of entries.slice(i, i + 200)) payload[String(id)] = JSON.stringify(card);
+      await redis.hset(PLAYER_CARDS_KEY, payload);
+    }
+    return { ok: true, mode: 'kv', count: entries.length };
+  } catch (e) {
+    console.error('⚠️  savePlayerCards:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+async function deletePlayerCard(userId) {
+  if (!userId) return { ok: false };
+  invalidatePlayerCardsCache();
+  if (!useKv) { localPlayerCards.delete(String(userId)); return { ok: true, mode: 'local' }; }
+  try {
+    await getRedis().hdel(PLAYER_CARDS_KEY, String(userId));
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+/** Сколько игроков в индексе (SCARD) — дёшево, без чтения профилей. */
+async function countIndexedUsers() {
+  if (!useKv) return 0;
+  try {
+    return Number(await getRedis().scard(USER_INDEX_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Все карточки: { id → card }. null — индекса нет (нужен фолбэк на профили). */
+async function loadAllPlayerCards() {
+  const now = Date.now();
+  if (playerCardsCacheAt !== 0 && now - playerCardsCacheAt < PLAYER_CARDS_CACHE_TTL_MS) {
+    return playerCardsCache;
+  }
+  if (!useKv) {
+    const out = localPlayerCards.size ? Object.fromEntries(localPlayerCards) : null;
+    playerCardsCache = out;
+    playerCardsCacheAt = now;
+    return out;
+  }
+  try {
+    const raw = await getRedis().hgetall(PLAYER_CARDS_KEY);
+    if (!raw || !Object.keys(raw).length) {
+      playerCardsCache = null;
+      playerCardsCacheAt = now;
+      return null;
+    }
+    const out = {};
+    for (const [id, value] of Object.entries(raw)) {
+      try {
+        out[id] = typeof value === 'string' ? JSON.parse(value) : value;
+      } catch { /* битая карточка — пропускаем, профиль всё равно авторитетен */ }
+    }
+    playerCardsCache = Object.keys(out).length ? out : null;
+    playerCardsCacheAt = now;
+    return playerCardsCache;
+  } catch (e) {
+    console.error('⚠️  loadAllPlayerCards:', e.message);
+    return null;
+  }
+}
+
 // Отметка «борт уже наполнен разовым backfill». Нужна для НОВЫХ бортов: ленивая
 // миграция запускалась только при zcard===0, а свежий борт успевает набрать пару
 // member'ов от обычных сохранений — и тогда backfill не срабатывает никогда, борт
@@ -1380,6 +1487,7 @@ async function zremFromAllLeaderboards(member) {
 // users map and saves; ZSET-fallback чистится здесь же.
 async function deleteUser(userId, { usernameLower, emailLower } = {}) {
   invalidateAllUsersCache(); // invalidate leaderboard cache
+  if (userId) await deletePlayerCard(userId); // карточка не должна пережить аккаунт
   if (!useKv || !userId) {
     if (userId) await zremFromAllLeaderboards(userId);
     return { ok: true, mode: 'local' };
@@ -1414,6 +1522,9 @@ async function deleteAllUsers() {
     try { await redis.del(userVersionKey(id)); } catch { /* ignore */ }
   }
   try { await redis.del(USER_INDEX_KEY); } catch { /* ignore */ }
+  // Индекс карточек и отметки backfill бортов — производные, чистим вместе с базой.
+  try { await redis.del(PLAYER_CARDS_KEY); } catch { /* ignore */ }
+  invalidatePlayerCardsCache();
   // Delete username index keys via SCAN.
   try {
     let cursor = 0;
@@ -1461,6 +1572,12 @@ module.exports = {
   loadUser,
   loadAllUsers,
   getAllUsersMeta,
+  savePlayerCard,
+  savePlayerCards,
+  deletePlayerCard,
+  loadAllPlayerCards,
+  invalidatePlayerCardsCache,
+  countIndexedUsers,
   mintPlayerId,
   saveUser,
   saveUserCas,

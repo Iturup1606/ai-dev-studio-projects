@@ -8,8 +8,9 @@ const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 
-const { loadAdminUsers, dataQuality } = require('../admin-users-source');
+const { loadAdminUsers, loadAdminCards, dataQuality } = require('../admin-users-source');
 const { registerAdminPlayerRoutes } = require('../admin-players');
+const { buildPlayerCard } = require('../player-cards');
 
 let errorLines = [];
 const realError = console.error;
@@ -103,6 +104,39 @@ describe('loadAdminUsers — источник карты игроков для �
   });
 });
 
+describe('loadAdminCards — списки читают карточки, а не профили', () => {
+  const cardsStorage = (users) => ({
+    useKv: true,
+    loadAllPlayerCards: async () => Object.fromEntries(
+      Object.values(users).map((u) => [u.id, buildPlayerCard(u, () => 1234)]),
+    ),
+    loadAllUsers: async () => { throw new Error('профили читать не должны'); },
+    getAllUsersMeta: () => null,
+  });
+
+  it('индекс карточек есть → source=cards, профили не читаются', async () => {
+    const users = makePlayers(250);
+    const src = await loadAdminCards(cardsStorage(users), {}, 'test.cards');
+    assert.equal(src.source, 'cards');
+    assert.equal(src.complete, true);
+    assert.equal(src.loaded, 250);
+    assert.equal(Object.values(src.map)[0].power, 1234);
+    assert.equal(degradedTag().length, 0);
+  });
+
+  it('индекса карточек нет → падаем на профили (как раньше)', async () => {
+    const users = makePlayers(5);
+    const src = await loadAdminCards({
+      useKv: true,
+      loadAllPlayerCards: async () => null,
+      loadAllUsers: async () => users,
+      getAllUsersMeta: () => ({ indexed: 5, loaded: 5, failedChunks: 0, complete: true }),
+    }, {}, 'test.cards.fallback');
+    assert.equal(src.source, 'kv');
+    assert.equal(src.loaded, 5);
+  });
+});
+
 describe('GET /api/admin/players — пагинация и признак неполноты', () => {
   async function listen(app) {
     return new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
@@ -128,6 +162,37 @@ describe('GET /api/admin/players — пагинация и признак неп
     const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`);
     return { status: res.status, body: await res.json() };
   };
+
+  it('список идёт через карточки и отдаёт те же поля (source=cards)', async (t) => {
+    const map = makePlayers(120);
+    const server = await listen(makeApp({
+      useKv: true,
+      loadAllPlayerCards: async () => Object.fromEntries(
+        Object.values(map).map((u) => [u.id, buildPlayerCard(u, () => 777)]),
+      ),
+      loadAllUsers: async () => { throw new Error('профили в списке читать не должны'); },
+      getAllUsersMeta: () => null,
+      loadUser: async (id) => map[id] || null,
+    }, {}));
+    t.after(() => server.close());
+
+    const r = await call(server, '/api/admin/players?limit=10');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.source, 'cards');
+    assert.equal(r.body.total, 120);
+    assert.equal(r.body.shown, 10);
+    assert.equal(r.body.dataQuality.incomplete, false);
+    const row = r.body.players[0];
+    // Форма строки не разъехалась с профильным путём.
+    assert.deepEqual(Object.keys(row).sort(), [
+      'crystals', 'email', 'heroesCount', 'id', 'lastActive', 'lordLevel', 'lordName', 'realMoneyUsd', 'username',
+    ]);
+    assert.ok(row.lordName, 'ник на месте');
+
+    // Поиск по нику работает и по карточкам.
+    const found = await call(server, '/api/admin/players?q=лорд%2042');
+    assert.ok(found.body.total >= 1, 'поиск по имени находит игрока');
+  });
 
   it('страницы листаются offset/limit и не теряют игроков', async (t) => {
     const map = makePlayers(250);

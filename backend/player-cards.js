@@ -1,0 +1,206 @@
+/**
+ * Компактные «карточки» игроков — производный индекс для списков и поиска.
+ *
+ * Зачем: профиль активного игрока ~85 КБ, и любой список (админка, друзья,
+ * рефералы, конкурс, статистика) читал ПОЛНЫЕ профили всех игроков. На 250
+ * игроках это 22 МБ на один запрос — вдвое выше лимита Upstash. Чанкование
+ * (1.8.3) убрало падения, но 22 МБ трафика на вызов остались.
+ *
+ * Карточка — 300-400 Б: ровно те поля, которыми пользуются списки и поиск.
+ * Полный профиль грузится только для того игрока, которого реально открыли или
+ * мутируют.
+ *
+ * Свойства:
+ *  - карточка ПРОИЗВОДНАЯ, не источник истины. Пусто/отстало — читатель падает
+ *    на loadAllUsers (уже чанкованный), поэтому индекс не может «потерять» игрока;
+ *  - пишется в той же единой точке, что ZSET-борта (saveDataToDisk), best-effort;
+ *  - пишется ТОЛЬКО при изменении: в профиле лежит _cardHash последней записанной
+ *    карточки. Частые сохранения (сбор ресурсов, таймеры) KV не трогают —
+ *    иначе каждый сейв стоил бы лишнюю запись.
+ */
+
+const { displayLordName } = require('./lord-name');
+const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
+
+/** Сколько реальных денег занёс игрок (та же формула, что в admin-players). */
+function realMoneyUsdOf(user) {
+  const history = Array.isArray(user?.purchaseHistory) ? user.purchaseHistory : [];
+  const sum = history
+    .filter((p) => (p?.status || '') === 'fulfilled')
+    .reduce((acc, p) => acc + (Number(p?.priceUsd ?? p?.amountUsd ?? 0) || 0), 0);
+  return Math.round(sum * 100) / 100;
+}
+
+/**
+ * Проекция профиля в карточку. heroPowerFn может бросить на битом профиле —
+ * ловим, мощь тогда 0 (карточка всё равно полезна для поиска и списков).
+ */
+function buildPlayerCard(user, heroPowerFn) {
+  if (!user?.id) return null;
+  let power = 0;
+  try { power = heroPowerFn ? Number(heroPowerFn(user)) || 0 : 0; } catch { power = 0; }
+  let prosperity = 0;
+  try {
+    prosperity = Number(require('./buildings-progression').calcProsperity(user)) || 0;
+  } catch { prosperity = 0; }
+
+  const name = displayLordName(user);
+  return {
+    id: user.id,
+    name,
+    // firstName-алиас: потребители, которые зовут displayLordName(u), работают с
+    // карточкой без правок (в ней уже готовое отображаемое имя).
+    firstName: name,
+    username: user.username || null,
+    emailLower: user.emailLower || (user.email ? String(user.email).toLowerCase() : null),
+    avatar: user.lordAvatarTemplateId || user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR,
+    gender: user.gender || 'male',
+    lordLevel: user.lordLevel ?? user.level ?? 1,
+    heroesCount: Array.isArray(user.heroes) ? user.heroes.length : 0,
+    power,
+    prosperity,
+    castleLevel: user.castleLevel || 1,
+    arenaRating: user.arenaRating ?? 1000,
+    seasonPoints: user.seasonPoints || 0,
+    winsPvp: (user.winsByMode && Number(user.winsByMode.pvp)) || 0,
+    wins: user.wins || 0,
+    losses: user.losses || 0,
+    pveTier: user.pveTier || 0,
+    towerFloor: user.towerFloor || 0,
+    guildId: user.guildId || null,
+    referredBy: user.referredBy || null,
+    contestMonth: user.contestMonth ?? null,
+    contestRefs: user.contestRefs || 0,
+    crystals: Math.floor(user.resources?.crystals || 0),
+    realMoneyUsd: realMoneyUsdOf(user),
+    purchasesCount: (Array.isArray(user.purchaseHistory) ? user.purchaseHistory : [])
+      .filter((p) => (p?.status || '') === 'fulfilled').length,
+    lifetimeDiamonds: Number(user.lifetimeCrystalsPurchased || 0),
+    lastPurchaseAt: (Array.isArray(user.purchaseHistory) ? user.purchaseHistory : [])
+      .filter((p) => (p?.status || '') === 'fulfilled')
+      .reduce((mx, p) => Math.max(mx, Number(p.at || p.fulfilledAt || 0)), 0) || null,
+    lastActive: user.lastUpdate || user.updatedAt || null,
+    createdAt: user.createdAt || 0,
+    lordNick: user.lordNick || null,
+    banned: !!(user.security?.adminBan?.banned),
+  };
+}
+
+/** Дешёвый отпечаток карточки — по нему решаем, нужна ли запись в KV. */
+function cardHash(card) {
+  if (!card) return '';
+  // JSON стабилен: ключи задаются литералом выше в фиксированном порядке.
+  const json = JSON.stringify(card);
+  let h = 5381;
+  for (let i = 0; i < json.length; i += 1) {
+    h = ((h << 5) + h + json.charCodeAt(i)) | 0;
+  }
+  return `${json.length}:${(h >>> 0).toString(36)}`;
+}
+
+/**
+ * Хук записи карточки. Вызывается из saveDataToDisk рядом с
+ * updateUserLeaderboards. Возвращает { ok, written } — written=false, когда
+ * карточка не менялась (это нормальный и самый частый путь).
+ */
+async function updatePlayerCard(user, heroPowerFn, storage) {
+  if (!user?.id || !storage || typeof storage.savePlayerCard !== 'function') {
+    return { ok: false, written: false };
+  }
+  const card = buildPlayerCard(user, heroPowerFn);
+  if (!card) return { ok: false, written: false };
+  const hash = cardHash(card);
+  if (user._cardHash === hash) return { ok: true, written: false };
+  const res = await storage.savePlayerCard(user.id, card);
+  // Не записалось (transient KV) — хеш НЕ обновляем, повторим на следующем сейве.
+  if (res?.ok === false) return { ok: false, written: false };
+  user._cardHash = hash;
+  return { ok: true, written: true };
+}
+
+/** Разовое наполнение индекса карточек из полного снапшота игроков. */
+async function backfillPlayerCards(usersMap, heroPowerFn, storage) {
+  if (!storage || typeof storage.savePlayerCards !== 'function') return { ok: false, count: 0 };
+  const cards = {};
+  let count = 0;
+  for (const u of Object.values(usersMap || {})) {
+    const card = buildPlayerCard(u, heroPowerFn);
+    if (!card) continue;
+    cards[card.id] = card;
+    count += 1;
+  }
+  if (!count) return { ok: true, count: 0 };
+  const res = await storage.savePlayerCards(cards);
+  return { ok: res?.ok !== false, count };
+}
+
+// Источник полного снапшота для самозалечивания индекса. Регистрируется один раз
+// из server.js — так модуль не тянет server.js обратно (циклический require).
+let healDeps = null;
+/** @param {{ loadAllUsers: () => Promise<object|null>, heroPowerFn: Function }} deps */
+function registerCardBackfillDeps(deps) {
+  healDeps = deps && typeof deps.loadAllUsers === 'function' ? deps : null;
+}
+
+// Индекс не должен быть «почти полным»: карточка появляется при сохранении, а
+// неактивный игрок мог не сохраняться месяц. Если читатели предпочтут неполный
+// индекс профилям, такой игрок молча выпадет из списков — ровно тот класс багов,
+// который мы и лечим. Поэтому: неполный индекс → null (читаем профили) + разовое
+// самозалечивание в фоне.
+const CARDS_COMPLETE_RATIO = 0.98;
+let healInFlight = null;
+
+async function healPlayerCards(storage) {
+  if (!healDeps || healInFlight) return;
+  healInFlight = (async () => {
+    try {
+      const all = await healDeps.loadAllUsers();
+      if (!all) return;
+      const r = await backfillPlayerCards(all, healDeps.heroPowerFn, storage);
+      console.log(`💾  player cards backfill: ${r.count} карточек`);
+    } catch (e) {
+      console.error('⚠️  healPlayerCards:', e.message);
+    } finally {
+      healInFlight = null;
+    }
+  })();
+}
+
+/**
+ * Карточки всех игроков: { id → card } либо null, если индекс пуст, недоступен
+ * или НЕПОЛОН (вызывающий падает на полный снапшот профилей).
+ */
+async function loadPlayerCards(storage) {
+  if (!storage || typeof storage.loadAllPlayerCards !== 'function') return null;
+  try {
+    const cards = await storage.loadAllPlayerCards();
+    const count = cards ? Object.keys(cards).length : 0;
+    if (!count) {
+      healPlayerCards(storage);
+      return null;
+    }
+    if (typeof storage.countIndexedUsers === 'function') {
+      const indexed = await storage.countIndexedUsers();
+      if (indexed > 0 && count < Math.floor(indexed * CARDS_COMPLETE_RATIO)) {
+        console.warn('[player-cards][incomplete]', JSON.stringify({ cards: count, indexed }));
+        healPlayerCards(storage);
+        return null; // читаем профили, пока индекс не догонит базу
+      }
+    }
+    return cards;
+  } catch (e) {
+    console.error('⚠️  loadPlayerCards:', e.message);
+    return null;
+  }
+}
+
+module.exports = {
+  buildPlayerCard,
+  cardHash,
+  updatePlayerCard,
+  backfillPlayerCards,
+  loadPlayerCards,
+  registerCardBackfillDeps,
+  realMoneyUsdOf,
+  CARDS_COMPLETE_RATIO,
+};
