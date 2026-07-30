@@ -763,13 +763,36 @@ async function saveMaintenanceBlob(state) {
   return { ok: true, mode: 'kv' };
 }
 
+// ── Блоб безопасности ──
+// Он уходит в KV на КАЖДОМ мутирующем запросе, поэтому здесь два предохранителя:
+//  1) не пишем, если содержимое не изменилось (тот же приём, что у гильд-блоба
+//     и карточек игрока) — экономия и трафика, и лимита запросов;
+//  2) логируем размер при каждой фактической записи и громко предупреждаем при
+//     превышении порога: до 1.9.1 блоб дорос до 7,5 МБ (75% лимита Upstash) и
+//     мы узнали об этом из письма Upstash, а не из своих логов.
+const SECURITY_BLOB_WARN_BYTES = 2 * 1024 * 1024; // 2 МБ — заранее, а не «когда поздно»
+let lastSecurityJson = null; // снимок последней записи (на инстанс, как у гильд-блоба)
+
 async function loadSecurityBlob() {
   if (!useKv) return null;
   try {
     const redis = getRedis();
     const data = await redis.get(SECURITY_KEY);
     if (!data) return null;
-    return typeof data === 'string' ? JSON.parse(data) : data;
+    const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+    // Схема v1 держала globalResourceLog на 10 000 записей (~5 МБ). Читать его
+    // обратно в память нельзя: он тут же уехал бы назад при первом сохранении.
+    // См. AGENTS.md §17 — чужая версия схемы = поля нет.
+    const { sanitizeSecurityState } = require('./anti-cheat/suspicious-log');
+    const { state, legacyCount } = sanitizeSecurityState(parsed);
+    if (legacyCount) {
+      console.log('[security-blob][migrate-v1]', JSON.stringify({
+        droppedResourceLogEntries: legacyCount,
+        wasBytes: Buffer.byteLength(JSON.stringify(parsed)),
+        nowBytes: Buffer.byteLength(JSON.stringify(state)),
+      }));
+    }
+    return state;
   } catch (e) {
     console.error('⚠️  loadSecurityBlob:', e.message);
     return null;
@@ -779,8 +802,90 @@ async function loadSecurityBlob() {
 async function saveSecurityBlob(gameSecurity) {
   if (!useKv) return { ok: false };
   const redis = getRedis();
-  await redis.set(SECURITY_KEY, { ...gameSecurity, _savedAt: Date.now() });
-  return { ok: true };
+  // Буфер журнала — состояние процесса, в блоб не попадает (он уже слит в LIST).
+  const { pendingResourceLog, globalResourceLog, _savedAt, ...persisted } = gameSecurity || {};
+  const json = JSON.stringify(persisted);
+  if (json === lastSecurityJson) return { ok: true, unchanged: true };
+
+  const bytes = Buffer.byteLength(json);
+  await redis.set(SECURITY_KEY, { ...persisted, _savedAt: Date.now() });
+  lastSecurityJson = json;
+
+  const meta = {
+    bytes,
+    kb: Math.round(bytes / 1024),
+    events: Array.isArray(persisted.suspiciousEvents) ? persisted.suspiciousEvents.length : 0,
+    version: persisted.securityBlobVersion || 1,
+  };
+  if (bytes >= SECURITY_BLOB_WARN_BYTES) {
+    console.warn('⚠️  [security-blob][oversized]', JSON.stringify({
+      ...meta, warnBytes: SECURITY_BLOB_WARN_BYTES, limitBytes: 10 * 1024 * 1024,
+    }));
+  } else {
+    console.log('[security-blob][write]', JSON.stringify(meta));
+  }
+  return { ok: true, bytes };
+}
+
+// ── Глобальный журнал ресурсов: Redis LIST вместо поля в блобе ──
+// RPUSH + LTRIM (как мировой чат): запись стоит ~600 Б независимо от глубины
+// журнала, вместо перезаливки всего массива на каждое действие игрока.
+const RESOURCE_LOG_KEY = 'aob:security:resource-log';
+let localResourceLog = []; // файловый режим (без KV) — как было, в памяти
+
+async function pushResourceLog(entries) {
+  const list = (Array.isArray(entries) ? entries : [entries]).filter(Boolean);
+  if (!list.length) return { ok: true, pushed: 0 };
+  const { RESOURCE_LOG_MAX } = require('./anti-cheat/suspicious-log');
+  if (!useKv) {
+    localResourceLog.push(...list);
+    if (localResourceLog.length > RESOURCE_LOG_MAX) {
+      localResourceLog = localResourceLog.slice(-RESOURCE_LOG_MAX);
+    }
+    return { ok: true, pushed: list.length, mode: 'local' };
+  }
+  try {
+    const redis = getRedis();
+    // Одна команда на весь запрос, сколько бы записей в нём ни было.
+    await redis.rpush(RESOURCE_LOG_KEY, ...list.map((e) => JSON.stringify(e)));
+    await redis.ltrim(RESOURCE_LOG_KEY, -RESOURCE_LOG_MAX, -1);
+    return { ok: true, pushed: list.length, mode: 'kv' };
+  } catch (e) {
+    // Журнал — аудит, а не игровая механика: его сбой не должен ронять запрос.
+    console.warn('⚠️  [resource-log][push-failed]', JSON.stringify({ error: e.message, count: list.length }));
+    return { ok: false, error: e.message };
+  }
+}
+
+/** Последние записи журнала (для админ-роута). Фильтр по игроку — по месту. */
+async function loadResourceLog({ limit = 100, userId = null } = {}) {
+  const n = Math.max(1, Math.min(200, Number(limit) || 100));
+  // При фильтре по игроку читаем журнал целиком: его записи почти всегда лежат
+  // глубже последних n (журнал общий на всех игроков). Это админ-роут, дёргают
+  // его при разборе инцидента, а весь журнал — ~1,2 МБ на капе 2000.
+  const { RESOURCE_LOG_MAX } = require('./anti-cheat/suspicious-log');
+  const depth = userId ? RESOURCE_LOG_MAX : n;
+  let raw;
+  if (!useKv) {
+    raw = localResourceLog.slice(-depth);
+  } else {
+    try {
+      raw = await getRedis().lrange(RESOURCE_LOG_KEY, -depth, -1);
+    } catch (e) {
+      console.error('⚠️  loadResourceLog:', e.message);
+      return [];
+    }
+  }
+  const parsed = (raw || [])
+    .map((r) => {
+      if (r == null) return null;
+      if (typeof r !== 'string') return r;
+      try { return JSON.parse(r); } catch { return null; }
+    })
+    .filter(Boolean)
+    .reverse(); // свежие сверху, как в остальных админ-журналах
+  const filtered = userId ? parsed.filter((e) => e.userId === userId) : parsed;
+  return filtered.slice(0, n);
 }
 
 // ── World chat — a shared, cross-instance message stream. Uses a Redis LIST
@@ -993,7 +1098,14 @@ async function saveGameData(payload, { liveGuilds = null } = {}) {
           return r;
         }));
       }
-      if (gameSecurity) saves.push(saveSecurityBlob(gameSecurity));
+      if (gameSecurity) {
+        // Журнал ресурсов — отдельным RPUSH'ем, до записи блоба: буфер
+        // забирается один раз, повторной записи тех же строк не будет.
+        const { takePendingResourceLog } = require('./anti-cheat/suspicious-log');
+        const pending = takePendingResourceLog(gameSecurity);
+        if (pending.length) saves.push(pushResourceLog(pending));
+        saves.push(saveSecurityBlob(gameSecurity));
+      }
       await Promise.all(saves);
       return { ok: true, mode: 'kv-per-player', userCount: Object.keys(users || {}).length };
     } catch (e) {
@@ -1023,10 +1135,20 @@ async function saveGameData(payload, { liveGuilds = null } = {}) {
       }
     }
 
+    // Файловый режим: журнал ресурсов тоже уходит из монолита (в localResourceLog),
+    // чтобы локальная и прод-схема не разъезжались.
+    let fileSecurity = body.gameSecurity ?? existing?.gameSecurity ?? null;
+    if (fileSecurity) {
+      const { takePendingResourceLog, sanitizeSecurityState } = require('./anti-cheat/suspicious-log');
+      const pending = takePendingResourceLog(body.gameSecurity);
+      if (pending.length) await pushResourceLog(pending);
+      fileSecurity = sanitizeSecurityState(fileSecurity).state;
+    }
+
     const fileBody = {
       users: mergedUsers,
       guilds: body.guilds ?? existing?.guilds ?? {},
-      gameSecurity: body.gameSecurity ?? existing?.gameSecurity ?? null,
+      gameSecurity: fileSecurity,
       savedAt: Date.now(),
       storageVersion: 2,
     };
@@ -1679,6 +1801,11 @@ module.exports = {
   getStorageMode,
   pushWorldChatMessage,
   loadWorldChatMessages,
+  pushResourceLog,
+  loadResourceLog,
+  saveSecurityBlob,
+  loadSecurityBlob,
+  SECURITY_BLOB_WARN_BYTES,
   loadMaintenanceBlob,
   saveMaintenanceBlob,
   loadShopOrder,

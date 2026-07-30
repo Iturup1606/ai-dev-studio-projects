@@ -964,7 +964,16 @@ function applyPersistedState(parsed) {
     });
   }
   if (parsed.gameSecurity) {
-    Object.assign(gameSecurity, createGameSecurityState(), parsed.gameSecurity);
+    // sanitizeSecurityState выбрасывает легаси globalResourceLog (схема v1,
+    // 10 000 записей ≈ 5 МБ): иначе он затянулся бы в память и уехал обратно в
+    // KV при первом же сохранении. Блоб из KV уже очищен в loadSecurityBlob —
+    // здесь закрываем вторую дверь, монолит в файловом режиме.
+    const { sanitizeSecurityState } = require('./anti-cheat/suspicious-log');
+    const { state, legacyCount } = sanitizeSecurityState(parsed.gameSecurity);
+    Object.assign(gameSecurity, createGameSecurityState(), state);
+    if (legacyCount) {
+      console.log('[security-blob][migrate-v1][startup]', JSON.stringify({ droppedResourceLogEntries: legacyCount }));
+    }
   }
   Object.values(users).forEach((u) => migratePlayerProfile(u));
   // Сразу сохраняем миграции (catalogSyncVersion, snapshots) — иначе при краше до autosave всё сбросится
@@ -1954,7 +1963,7 @@ function touchDailyLogin(user) {
 // ============================================================
 //  Anti-cheat middleware + Solana routes (до всех защищённых handlers)
 // ============================================================
-ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState });
+ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState, storage });
 registerMaintenanceRoutes(app, { adminAuth });
 // Журнал действий админов: пишется из мутирующих админ-роутов, читается панелью.
 const adminAudit = createAdminAudit({ storage });

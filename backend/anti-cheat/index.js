@@ -4,7 +4,9 @@
 
 const crypto = require('crypto');
 const { rejectUntrustedClientFields } = require('./client-guard');
-const { ensureGameSecurity, logSuspiciousEvent, extractRequestMeta } = require('./suspicious-log');
+const {
+  ensureGameSecurity, logSuspiciousEvent, extractRequestMeta, SECURITY_BLOB_VERSION,
+} = require('./suspicious-log');
 const { ensureSecurityProfile, setSoftLock, isSoftLocked } = require('./security-profile');
 const { applyResourceChange, chargeResources, snapshotResources } = require('./resource-ledger');
 const { makeRequestId, assertNotClaimed, recordClaim, wasClaimed } = require('./idempotency');
@@ -136,7 +138,7 @@ function registerAdminAuthRoutes(app) {
 }
 
 function registerAntiCheat(app, deps) {
-  const { gameSecurity, users } = deps;
+  const { gameSecurity, users, storage = null } = deps;
   ensureGameSecurity(gameSecurity);
 
   registerAdminAuthRoutes(app);
@@ -158,6 +160,24 @@ function registerAntiCheat(app, deps) {
     let events = gameSecurity.suspiciousEvents || [];
     if (userId) events = events.filter((e) => e.userId === userId);
     res.json({ events: events.slice(0, limit), total: events.length });
+  });
+
+  // Глобальный журнал ресурсов. Живёт в KV-списке (RPUSH + LTRIM), а не в
+  // блобе безопасности — раньше он раздувал блоб до 5 МБ на КАЖДУЮ запись.
+  // Читается только отсюда и только последними N записями.
+  app.get('/api/admin/security/resource-log', adminAuth, async (req, res) => {
+    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit || '100', 10)));
+    const userId = req.query.userId ? String(req.query.userId) : null;
+    if (!storage || typeof storage.loadResourceLog !== 'function') {
+      return res.json({ entries: [], total: 0, available: false });
+    }
+    try {
+      const entries = await storage.loadResourceLog({ limit, userId });
+      return res.json({ entries, total: entries.length, available: true });
+    } catch (e) {
+      console.error('⚠️  resource-log read:', e.message);
+      return res.status(503).json({ error: 'resource log unavailable', code: 'RESOURCE_LOG_UNAVAILABLE' });
+    }
   });
 
   app.get('/api/admin/security/user/:userId', adminAuth, (req, res) => {
@@ -241,8 +261,11 @@ function registerAntiCheat(app, deps) {
 function createGameSecurityState() {
   return {
     suspiciousEvents: [],
-    globalResourceLog: [],
+    // Журнал ресурсов больше не живёт в блобе — только буфер текущего запроса,
+    // который сливается в KV-список (см. suspicious-log.js).
+    pendingResourceLog: [],
     version: 1,
+    securityBlobVersion: SECURITY_BLOB_VERSION,
   };
 }
 
