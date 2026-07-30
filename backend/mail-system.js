@@ -82,8 +82,23 @@ function resolveRecipients(users, audience, now = Date.now()) {
   return rows.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function draftHash(draft, recipientIds) {
-  return crypto.createHash('sha256').update(JSON.stringify({ draft, recipientIds })).digest('hex');
+/**
+ * Подпись предпросмотра считается по САМОМУ ПИСЬМУ, а не по списку получателей.
+ *
+ * Раньше в хэш входил состав, и отправка пересчитывала его заново. На живой
+ * игре состав между «рассчитать» и «отправить» меняется всегда: кто-то
+ * зарегистрировался, у кого-то lastUpdate перешёл границу 30 дней. Хуже того,
+ * предпросмотр считался по карточкам игроков, а доставка — по карте `users`,
+ * куда к тому моменту подгружены только получатели: наборы не совпадали
+ * никогда, и админ получал «Предпросмотр устарел» на каждой отправке.
+ *
+ * Что подпись защищает по-прежнему: текст, тип, награды, срок и ОПИСАНИЕ
+ * аудитории (audience входит в draft) — подменить их после расчёта нельзя.
+ * Массовость по-прежнему ограничена MAX_CAMPAIGN_RECIPIENTS с явным
+ * подтверждением, уже по свежему числу получателей.
+ */
+function draftHash(draft) {
+  return crypto.createHash('sha256').update(JSON.stringify({ v: 2, draft })).digest('hex');
 }
 
 function signPreview(hash, secret, expiresAt) {
@@ -117,7 +132,7 @@ function buildMailPreview(users, input, secret, now = Date.now()) {
   const recipients = resolveRecipients(users, draft.audience, now);
   if (!recipients.length) throw new Error('Получатели не найдены');
   const recipientIds = recipients.map((user) => user.id);
-  const hash = draftHash(draft, recipientIds);
+  const hash = draftHash(draft);
   const tokenExpiresAt = now + 10 * 60 * 1000;
   return {
     draft,
@@ -168,10 +183,16 @@ function publicMailSummary(user, now = Date.now()) {
 }
 
 function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(), seasonId = null } = {}) {
-  const recipients = resolveRecipients(users, prepared.draft.audience, now);
+  if (!verifyPreview(token, draftHash(prepared.draft), secret, now)) {
+    throw new Error('Предпросмотр устарел — выполните расчёт ещё раз');
+  }
+  // Состав берём тот, что посчитан вместе с этим письмом (prepared), а не
+  // пересчитываем из другого источника: иначе доставка и предпросмотр
+  // расходятся. Пропавших игроков молча пропускаем.
+  const recipients = (prepared.recipientIds || [])
+    .map((id) => users[id])
+    .filter((user) => user?.id);
   const recipientIds = recipients.map((user) => user.id);
-  const hash = draftHash(prepared.draft, recipientIds);
-  if (!verifyPreview(token, hash, secret, now)) throw new Error('Предпросмотр устарел — выполните расчёт ещё раз');
 
   const campaignId = `mail_${crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 24)}`;
   const expiresAt = now + prepared.draft.expiresDays * 86400000;
@@ -195,7 +216,16 @@ function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(),
     user.mailbox = mailbox.slice(0, MAX_MAILBOX_SIZE);
     delivered += 1;
   }
-  return { campaignId, delivered, alreadyDelivered: recipients.length - delivered, recipientIds, expiresAt };
+  return {
+    campaignId,
+    delivered,
+    alreadyDelivered: recipients.length - delivered,
+    // Сколько получателей из расчёта не нашлось (профиль не загрузился/удалён) —
+    // чтобы «доставлено 120 из 125» не выглядело молчаливой потерей.
+    missing: Math.max(0, (prepared.recipientIds || []).length - recipients.length),
+    recipientIds,
+    expiresAt,
+  };
 }
 
 // 1.5.8: доставить ОДНОМУ игроку награду как письмо-подарок (новость с кнопкой
@@ -351,7 +381,7 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
           },
         });
       }
-      res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, expiresAt: result.expiresAt } });
+      res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, missing: result.missing, expiresAt: result.expiresAt } });
     } catch (error) {
       res.status(400).json({ error: error.message });
     }

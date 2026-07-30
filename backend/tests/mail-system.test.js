@@ -66,6 +66,51 @@ describe('in-game mail campaigns', () => {
     assert.equal(users.a.mailbox.length, 1);
   });
 
+  // Регрессия 1.9.0: на живой игре состав получателей между «рассчитать» и
+  // «отправить» меняется всегда (кто-то зарегистрировался, у кого-то lastUpdate
+  // перешёл границу активности), а предпросмотр считался по карточкам, доставка
+  // — по другой карте. Админ получал «Предпросмотр устарел» на каждой отправке.
+  it('новый игрок между расчётом и отправкой не ломает рассылку', () => {
+    const now = Date.now();
+    const users = { a: user('a', now) };
+    const prepared = buildMailPreview(users, {
+      type: 'news', title: 'Новость', body: 'Кузница обновлена', audience: { type: 'all' },
+    }, 'test-secret', now);
+
+    users.zzz_new = user('zzz_new', now); // зарегистрировался после расчёта
+
+    const sent = deliverMailCampaign(users, prepared, prepared.previewToken, 'test-secret', { now });
+    assert.equal(sent.delivered, 1, 'письмо должно уйти, а не упасть на устаревшем предпросмотре');
+    assert.equal(users.a.mailbox.length, 1);
+    assert.equal(users.zzz_new.mailbox.length, 0, 'доставка идёт по составу из предпросмотра');
+  });
+
+  it('пропавший получатель пропускается, остальные получают письмо', () => {
+    const now = Date.now();
+    const users = { a: user('a', now), b: user('b', now) };
+    const prepared = buildMailPreview(users, {
+      type: 'news', title: 'Новость', body: 'Текст', audience: { type: 'all' },
+    }, 'test-secret', now);
+    delete users.b;
+    const sent = deliverMailCampaign(users, prepared, prepared.previewToken, 'test-secret', { now });
+    assert.equal(sent.delivered, 1);
+    assert.deepEqual(sent.recipientIds, ['a']);
+    assert.equal(sent.missing, 1, 'пропавший получатель виден в ответе, а не теряется молча');
+  });
+
+  it('подмена аудитории после расчёта отклоняется', () => {
+    const now = Date.now();
+    const users = { a: user('a', now), b: user('b', now - 40 * 86400000) };
+    const prepared = buildMailPreview(users, {
+      type: 'news', title: 'Новость', body: 'Текст', audience: { type: 'active_30d' },
+    }, 'test-secret', now);
+    prepared.draft.audience = { type: 'all', userIds: [] };
+    assert.throws(
+      () => deliverMailCampaign(users, prepared, prepared.previewToken, 'test-secret', { now }),
+      /устарел/,
+    );
+  });
+
   it('rejects a modified draft after preview', () => {
     const now = Date.now();
     const users = { a: user('a', now) };
