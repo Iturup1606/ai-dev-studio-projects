@@ -1106,6 +1106,58 @@ async function flushPendingSave() {
   if (pendingSave) await pendingSave;
 }
 
+/**
+ * Сохранить ВТОРИЧНЫЙ профиль (не того, кто сделал запрос) так, чтобы его
+ * конфликт не ронял ответ.
+ *
+ * Зачем: saveGameData пишет пачку профилей одним Promise.all, и конфликт CAS
+ * ЛЮБОГО из них отклонял всё сохранение → 503 доставался человеку, который
+ * просто открыл игру. Классический случай — реферер: в init он не меняется, но
+ * писался при каждом входе каждого приглашённого, а его копия в памяти почти
+ * всегда устаревшая.
+ *
+ * @param {string} id — кого сохраняем.
+ * @param {(fresh: object) => void} [reapply] — ИДЕМПОТЕНТНО применить нужную
+ *   мутацию к свежей копии профиля. Вызывается при конфликте: копия
+ *   перечитывается из KV, мутация накладывается заново, запись повторяется.
+ */
+function saveSecondaryUser(id, reapply = null) {
+  if (!id || !users[id]) return null;
+  const promise = (async () => {
+    try {
+      await storage.saveUser(id, users[id]);
+      return { ok: true };
+    } catch (e) {
+      if (e?.code !== 'STORAGE_CONFLICT' || !storage.useKv) {
+        console.warn('[save][secondary-failed]', JSON.stringify({ userId: id, error: e?.message || String(e) }));
+        return { ok: false };
+      }
+      // Конфликт: перечитать свежее, наложить мутацию заново, записать ещё раз.
+      try {
+        const fresh = await storage.loadUser(id);
+        if (!fresh) return { ok: false };
+        users[id] = fresh;
+        migratePlayerProfile(users[id]);
+        if (typeof reapply === 'function') reapply(users[id]);
+        await storage.saveUser(id, users[id]);
+        console.log('[save][secondary-retry-ok]', JSON.stringify({ userId: id }));
+        return { ok: true, retried: true };
+      } catch (e2) {
+        // Повтор тоже не удался — логируем и НЕ роняем ответ игроку.
+        console.warn('[save][secondary-conflict]', JSON.stringify({
+          userId: id, error: e2?.message || String(e2),
+        }));
+        return { ok: false };
+      }
+    }
+  })();
+  // Промис не реджектится никогда, поэтому в очереди запроса он безопасен:
+  // persistMiddleware его дождётся (иначе на serverless запись не доживёт до
+  // конца), но 503 из него не получится.
+  enqueueSave(promise);
+  return promise;
+}
+
 /** Повторная загрузка из KV/файла, если игрок не в памяти. */
 async function findUser(userId, { fresh = false } = {}) {
   if (!userId) return null;
@@ -1830,20 +1882,32 @@ function ensureUser(userId, profile = {}, refBy = null) {
   // см. referralMeetsQualification в economy-limits.js) — защита от фарма
   // пустыми мультиаккаунтами через гостевой вход.
   if (refBy && users[refBy] && refBy !== userId) {
+    // Авторитетная связь живёт на профиле НОВИЧКА и сохраняется вместе с ним —
+    // счётчик у реферера ниже лишь зеркало (список приглашённых строится
+    // фильтром по referredBy).
     users[userId].referredBy = refBy;
     users[userId].referralPending = true;
-    // Счётчик ПРИСОЕДИНИВШИХСЯ по ссылке (в отличие от referralCount, который
-    // растёт только после квалификации друга). Без него реферер видел «0
-    // приглашённых» даже когда друзья зашли, и система выглядела нерабочей.
-    const inviter = users[refBy];
-    if (!Array.isArray(inviter.referralJoinedIds)) inviter.referralJoinedIds = [];
-    if (!inviter.referralJoinedIds.includes(userId)) {
-      inviter.referralJoinedIds.push(userId);
-      if (inviter.referralJoinedIds.length > 500) inviter.referralJoinedIds.shift();
-      inviter.referralJoinedCount = inviter.referralJoinedIds.length;
-    }
+    linkReferralJoin(users[refBy], userId);
   }
   return users[userId];
+}
+
+/**
+ * Зеркальный счётчик «присоединились по ссылке» у реферера. Идемпотентна:
+ * повторный вызов с тем же id ничего не меняет — поэтому её можно безопасно
+ * применить заново к СВЕЖЕЙ копии профиля при конфликте CAS.
+ *
+ * Без этого счётчика реферер видел «0 приглашённых», даже когда друзья зашли
+ * (referralCount растёт только после квалификации друга).
+ */
+function linkReferralJoin(inviter, newUserId) {
+  if (!inviter || !newUserId) return false;
+  if (!Array.isArray(inviter.referralJoinedIds)) inviter.referralJoinedIds = [];
+  if (inviter.referralJoinedIds.includes(newUserId)) return false;
+  inviter.referralJoinedIds.push(newUserId);
+  if (inviter.referralJoinedIds.length > 500) inviter.referralJoinedIds.shift();
+  inviter.referralJoinedCount = inviter.referralJoinedIds.length;
+  return true;
 }
 
 /**
@@ -2629,7 +2693,12 @@ app.post('/api/init', guardAsync(async (req, res) => {
 
   let user;
   try {
-    user = await findUser(userId);
+    // fresh: true — обязательно. preloadUserMiddleware для /api/init выходит
+    // раньше своего `findUser(uid, { fresh: mutating })`, поэтому без этого флага
+    // init работал с копией из памяти инстанса, отставшей на десятки версий
+    // (в логах `expected v949, got v1004`), и CAS-запись падала 503 «Не удалось
+    // сохранить прогресс» при обычном открытии игры.
+    user = await findUser(userId, { fresh: true });
   } catch (e) {
     if (e.message === 'STORAGE_LOAD_FAILED') {
       return res.status(503).json({
@@ -2697,9 +2766,13 @@ app.post('/api/init', guardAsync(async (req, res) => {
     // Реферер мог быть не загружен в память этого инстанса (KV/serverless держит
     // в users только игроков текущих запросов). Без догрузки ensureUser молча
     // не создавал связь (users[refBy] === undefined) — реф-ссылка «не работала».
-    if (ref && ref !== userId && !users[ref]) {
+    // fresh: true — реферера мы СОБИРАЕМСЯ записать (зеркальный счётчик), а его
+    // копия в памяти инстанса почти всегда отстала: без свежего чтения запись
+    // ушла бы в CAS-конфликт и лечилась повтором. Один лишний KV-read, и только
+    // при создании гостя по ссылке.
+    if (ref && ref !== userId) {
       try {
-        await findUser(ref);
+        await findUser(ref, { fresh: true });
       } catch (e) {
         console.warn('⚠️  init: не удалось загрузить реферера', ref, e.message);
       }
@@ -2779,7 +2852,14 @@ app.post('/api/init', guardAsync(async (req, res) => {
     console.error('[init-reconcile]', e.message);
   }
 
-  saveDataToDisk(user.id, user.referredBy || null);
+  // Сохраняем ТОЛЬКО того, кто зашёл. Реферера раньше писали при каждом входе
+  // приглашённого, хотя в init он не меняется, — и его устаревшая копия роняла
+  // весь сейв в 503. Зеркальный счётчик реферера пишем один раз, когда связь
+  // реально создана (новый гость по ссылке), отдельно и без права ронять ответ.
+  saveDataToDisk(user.id);
+  if (isNewUser && user.referredBy && users[user.referredBy]) {
+    saveSecondaryUser(user.referredBy, (inviter) => linkReferralJoin(inviter, user.id));
+  }
   res.json({
     user: publicState(user, { lite: true }),
     sessionToken,

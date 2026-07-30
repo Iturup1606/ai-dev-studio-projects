@@ -62,9 +62,17 @@ describe('счётчик присоединившихся по ссылке', ()
   });
 
   it('дедуп: один и тот же приглашённый не засчитывается дважды', () => {
-    const idx = SERVER_SRC.indexOf('function ensureUser(');
-    const fn = SERVER_SRC.slice(idx, idx + 5200);
-    assert.match(fn, /referralJoinedIds\.includes\(userId\)/, 'проверка на повтор перед push');
+    // Дедуп живёт в linkReferralJoin: ensureUser вызывает её, а при CAS-конфликте
+    // реферера она же накладывается заново на свежую копию (см. init-cas.test.js).
+    const idx = SERVER_SRC.indexOf('function linkReferralJoin(');
+    assert.ok(idx > 0, 'linkReferralJoin найдена');
+    const fn = SERVER_SRC.slice(idx, idx + 700);
+    assert.match(fn, /referralJoinedIds\.includes\(newUserId\)\)\s*return false/, 'проверка на повтор перед push');
+    assert.match(
+      SERVER_SRC.slice(SERVER_SRC.indexOf('function ensureUser('), idx),
+      /linkReferralJoin\(users\[refBy\], userId\)/,
+      'ensureUser фиксирует связь через идемпотентную функцию',
+    );
   });
 
   it('publicState отдаёт referralJoinedCount — фронт показывает «Присоединились»', () => {

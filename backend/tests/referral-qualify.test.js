@@ -162,8 +162,10 @@ describe('контракт: /api/init догружает реферера до e
     assert.ok(initIdx >= 0, 'роут /api/init не найден');
     const ensureIdx = src.indexOf('ensureUser(userId, profile, ref)', initIdx);
     assert.ok(ensureIdx >= 0, 'вызов ensureUser с ref не найден');
-    const preloadIdx = src.indexOf('await findUser(ref)', initIdx);
-    assert.ok(preloadIdx >= 0, 'догрузка реферера await findUser(ref) не найдена');
+    // Читаем свежим: реферера мы затем записываем (зеркальный счётчик), и
+    // устаревшая копия ушла бы в CAS-конфликт — см. init-cas.test.js.
+    const preloadIdx = src.indexOf('await findUser(ref, { fresh: true })', initIdx);
+    assert.ok(preloadIdx >= 0, 'догрузка реферера await findUser(ref, { fresh: true }) не найдена');
     assert.ok(
       preloadIdx < ensureIdx,
       'реферер должен догружаться ДО ensureUser — иначе users[refBy] undefined на KV и связь молча не создаётся',
