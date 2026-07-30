@@ -223,9 +223,12 @@ let lastIndexVerifyAt = 0;
 // рейтинги, админка, рассылка) молча откатывались на in-memory карту инстанса.
 // Читаем чанками: размер батча настраивается, дефолт держит батч в пределах
 // нескольких МБ даже когда профили распухнут.
+// 20, а не 40: на проде батч из 40 профилей ТОПОВЫХ игроков (~300 КБ каждый)
+// сам пробивал лимит 10 МБ. Плюс дробление чанка при отказе (см. mgetUsersChunked)
+// — размер подстраивается под фактические профили, а не под средний.
 const ALL_USERS_CHUNK_SIZE = Math.max(
   1,
-  Math.min(200, Number(process.env.AOB_USERS_MGET_CHUNK) || 40),
+  Math.min(200, Number(process.env.AOB_USERS_MGET_CHUNK) || 20),
 );
 // Параллелизм чанков: 3 запроса в полёте — компромисс между задержкой и тем,
 // чтобы не выгребать rate-limit Upstash одним всплеском.
@@ -323,19 +326,38 @@ async function mgetUsersChunked(redis, ids) {
     chunks.push({ start: i, ids: ids.slice(i, i + ALL_USERS_CHUNK_SIZE) });
   }
   let failedChunks = 0;
+  let requests = 0;
+
+  // Профили сильно неравномерны: у топовых игроков ~300 КБ против ~85 КБ в
+  // среднем, поэтому фиксированный размер чанка нельзя подобрать заранее — батч
+  // из 40 «жирных» профилей (а гидрация топа собирает именно их) снова пробивает
+  // лимит 10 МБ. Дробим чанк пополам на КАЖДОМ отказе, до одного ключа: размер
+  // подстраивается сам и не зависит от того, кто попал в выборку.
+  const readChunk = async (start, chunkIds) => {
+    requests += 1;
+    try {
+      const raw = await redis.mget(...chunkIds.map((id) => userKey(id)));
+      (raw || []).forEach((value, j) => { out[start + j] = value ?? null; });
+    } catch (e) {
+      if (chunkIds.length > 1) {
+        const mid = Math.ceil(chunkIds.length / 2);
+        await readChunk(start, chunkIds.slice(0, mid));
+        await readChunk(start + mid, chunkIds.slice(mid));
+        return;
+      }
+      // Один профиль не влезает в лимит — это уже про размер профиля, не про батч.
+      failedChunks += 1;
+      console.error('[load-all-users][oversized-profile]', JSON.stringify({
+        userId: chunkIds[0], error: e.message,
+      }));
+    }
+  };
+
   for (let i = 0; i < chunks.length; i += ALL_USERS_CHUNK_CONCURRENCY) {
     const batch = chunks.slice(i, i + ALL_USERS_CHUNK_CONCURRENCY);
-    await Promise.all(batch.map(async ({ start, ids: chunkIds }) => {
-      try {
-        const raw = await redis.mget(...chunkIds.map((id) => userKey(id)));
-        (raw || []).forEach((value, j) => { out[start + j] = value ?? null; });
-      } catch (e) {
-        failedChunks += 1;
-        console.error('⚠️  loadAllUsers chunk:', e.message);
-      }
-    }));
+    await Promise.all(batch.map(({ start, ids: chunkIds }) => readChunk(start, chunkIds)));
   }
-  return { values: out, failedChunks, chunkCount: chunks.length };
+  return { values: out, failedChunks, chunkCount: chunks.length, requests };
 }
 
 /**

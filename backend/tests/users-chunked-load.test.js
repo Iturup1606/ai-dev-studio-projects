@@ -131,21 +131,79 @@ test('размер чанка настраивается через AOB_USERS_MG
   }
 });
 
-test('сбой ОДНОГО чанка не теряет остальных игроков и помечается в метаданных', async () => {
-  // Падает батч, в который попал конкретный игрок.
+test('сбой из-за ОДНОГО игрока теряет только его, а не весь батч', async () => {
+  // Падает любой батч, в который попал этот игрок. Благодаря дроблению чанка
+  // потеря сузилась с целого батча (было 10 игроков) до одного профиля.
   const redis = makeFakeRedis({ failKeysMatching: /guest_10000007$/ });
   seed(redis, 30);
   const storage = freshStorage(redis, { AOB_USERS_MGET_CHUNK: '10' });
   try {
     const map = await storage.loadAllUsers();
     assert.ok(map, 'остальные игроки прочитаны, а не null на всю выборку');
-    const loaded = Object.keys(map).length;
-    assert.equal(loaded, 20, 'потерян ровно упавший батч из 10, остальные 20 на месте');
+    assert.equal(Object.keys(map).length, 29, 'потерян ровно один проблемный профиль');
+    assert.ok(!map.guest_10000007, 'потерян именно он');
 
     const meta = storage.getAllUsersMeta();
     assert.equal(meta.failedChunks, 1);
     assert.equal(meta.indexed, 30);
-    assert.equal(meta.loaded, 20);
+    assert.equal(meta.loaded, 29);
+    assert.equal(meta.complete, false, 'выборка честно помечена неполной');
+  } finally {
+    storage.__restoreEnv();
+  }
+});
+
+// Регрессия прода: профили неравномерны — у топовых игроков ~300 КБ против ~85 КБ
+// в среднем, и батч из 40 «жирных» (гидрация топа собирает именно их) снова
+// пробивал лимит 10 МБ. Гидрация теряла профили, рейтинг схлопывался до 10 записей.
+test('«жирные» профили: чанк дробится при отказе, ни один игрок не потерян', async () => {
+  // Лимит по РАЗМЕРУ: батч больше 5 ключей падает, как настоящий Upstash на
+  // крупных профилях. Настроенный чанк (20) заведомо больше — спасает только дробление.
+  const redis = makeFakeRedis();
+  const origMget = redis.mget;
+  let requests = 0;
+  redis.mget = async (...keys) => {
+    requests += 1;
+    if (keys.length > 5) {
+      throw new Error('ERR max request size exceeded. Limit: 10485760 bytes, Actual: 12556742 bytes');
+    }
+    return origMget(...keys);
+  };
+  const ids = seed(redis, 60);
+  const storage = freshStorage(redis, { AOB_USERS_MGET_CHUNK: '20' });
+  try {
+    const map = await storage.loadAllUsers();
+    assert.ok(map, 'выборка собрана');
+    assert.equal(Object.keys(map).length, 60, 'все 60 игроков на месте после дробления');
+    for (const id of ids) assert.ok(map[id], `игрок ${id} прочитан`);
+
+    const meta = storage.getAllUsersMeta();
+    assert.equal(meta.failedChunks, 0, 'потерь нет — только повторы меньшими батчами');
+    assert.equal(meta.complete, true);
+    assert.ok(requests > 3, `дробление сделало несколько запросов, было ${requests}`);
+  } finally {
+    storage.__restoreEnv();
+  }
+});
+
+test('одиночный профиль сверх лимита: теряется только он, помечается отдельным логом', async () => {
+  const redis = makeFakeRedis();
+  seed(redis, 6);
+  // Падает ЛЮБОЙ батч, где есть этот игрок — даже одиночный.
+  const origMget = redis.mget;
+  redis.mget = async (...keys) => {
+    if (keys.some((k) => k.endsWith('guest_10000003'))) {
+      throw new Error('ERR max request size exceeded (single profile)');
+    }
+    return origMget(...keys);
+  };
+  const storage = freshStorage(redis, { AOB_USERS_MGET_CHUNK: '20' });
+  try {
+    const map = await storage.loadAllUsers();
+    assert.equal(Object.keys(map).length, 5, 'остальные пятеро прочитаны');
+    assert.ok(!map.guest_10000003, 'проблемный профиль отсутствует');
+    const meta = storage.getAllUsersMeta();
+    assert.equal(meta.failedChunks, 1);
     assert.equal(meta.complete, false, 'выборка честно помечена неполной');
   } finally {
     storage.__restoreEnv();
