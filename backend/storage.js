@@ -1292,6 +1292,36 @@ async function zaroundLeaderboard(board, member, before = 10, after = 10) {
   }
 }
 
+// Отметка «борт уже наполнен разовым backfill». Нужна для НОВЫХ бортов: ленивая
+// миграция запускалась только при zcard===0, а свежий борт успевает набрать пару
+// member'ов от обычных сохранений — и тогда backfill не срабатывает никогда, борт
+// навсегда остаётся с горстью игроков вместо всей базы (так и вышло с бортом pvp
+// сразу после деплоя). Ratio-эвристику применять нельзя: у aphrodites/prosperity
+// участников мало законно.
+const LB_BACKFILL_FLAG_PREFIX = 'aob:lb:backfilled:';
+const localBackfilledBoards = new Set();
+
+async function isLeaderboardBackfilled(board) {
+  if (!board) return true;
+  if (!useKv) return localBackfilledBoards.has(board);
+  try {
+    return !!(await getRedis().get(`${LB_BACKFILL_FLAG_PREFIX}${board}`));
+  } catch {
+    return true; // KV недоступен — не устраиваем backfill наугад
+  }
+}
+
+async function markLeaderboardBackfilled(board) {
+  if (!board) return { ok: false };
+  if (!useKv) { localBackfilledBoards.add(board); return { ok: true, mode: 'local' }; }
+  try {
+    await getRedis().set(`${LB_BACKFILL_FLAG_PREFIX}${board}`, String(Date.now()));
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
 async function zcardLeaderboard(board) {
   if (!board) return 0;
   if (!useKv) {
@@ -1458,6 +1488,8 @@ module.exports = {
   zremLeaderboard,
   ztopLeaderboard,
   zaroundLeaderboard,
+  isLeaderboardBackfilled,
+  markLeaderboardBackfilled,
   zscoreLeaderboard,
   zrankLeaderboard,
   zcardLeaderboard,

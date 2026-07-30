@@ -371,7 +371,15 @@ async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, sto
   try {
     let count = await storage.zcardLeaderboard(board);
     let backfilled = null;
-    if (!count) {
+    // Разовый backfill нужен не только когда борт ПУСТ. Новый борт (напр. pvp)
+    // успевает набрать пару member'ов от обычных сохранений раньше первого
+    // чтения — при условии `!count` миграция не запускалась бы никогда, и борт
+    // навсегда остался бы с горстью игроков. Поэтому: пусто ИЛИ ни разу не
+    // мигрировали (отметка в KV ставится после успешного прохода).
+    const everBackfilled = typeof storage.isLeaderboardBackfilled === 'function'
+      ? await storage.isLeaderboardBackfilled(board)
+      : true;
+    if (!count || !everBackfilled) {
       // Ленивая миграция: первый читатель наполняет ZSET из полного снапшота.
       const all = typeof loadAllUsers === 'function' ? await loadAllUsers() : users;
       // Снапшот недоступен (null) — НЕ наполняем из разреженной in-memory карты:
@@ -379,6 +387,9 @@ async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, sto
       // в ZSET лишь горсть игроков (повторный backfill при count>0 не запускался).
       if (!all) return null;
       await backfillLeaderboards(all, heroPowerFn, storage);
+      if (typeof storage.markLeaderboardBackfilled === 'function') {
+        await storage.markLeaderboardBackfilled(board);
+      }
       backfilled = all; // без KV loadUser не работает — гидрируем из этого же снапшота
       count = await storage.zcardLeaderboard(board);
       if (!count) return null;

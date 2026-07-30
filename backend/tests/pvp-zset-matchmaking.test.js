@@ -135,6 +135,39 @@ test('пул из соседей ZSET даёт listPvpOpponents те же 10↑/
   );
 });
 
+// Регрессия прода: борт pvp появился уже с 3 member'ами (успели сохраниться
+// игроки до первого чтения), backfill при условии `zcard===0` не запустился, и
+// рейтинг арены отдавал 3 записи вместо 50. Отметка «борт мигрирован» лечит это
+// для ЛЮБОГО нового борта.
+test('новый борт с горстью member: backfill всё равно запускается (по отметке)', async () => {
+  const users = seedLadder();
+  await storage.zclearLeaderboard('pvp');
+  // Борт «частично живой»: 3 игрока попали в него обычными сохранениями.
+  const ids = Object.keys(users).slice(0, 3);
+  for (const id of ids) await storage.zaddLeaderboard('pvp', id, LB.pvpSortScore(users[id]));
+  assert.equal(await storage.zcardLeaderboard('pvp'), 3);
+
+  let backfillCalls = 0;
+  const board = await LB.getPvpLeaderboardZset({
+    users,
+    loadAllUsers: async () => { backfillCalls += 1; return users; },
+    heroPowerFn: heroPower,
+    storage,
+    limit: 50,
+  });
+  assert.equal(backfillCalls, 1, 'миграция запустилась, хотя борт не был пустым');
+  assert.equal(board.length, 41, 'в рейтинге вся лестница, а не 3 игрока');
+  assert.equal(await storage.zcardLeaderboard('pvp'), 41);
+
+  // Повторное чтение уже НЕ мигрирует (отметка стоит).
+  const again = await LB.getPvpLeaderboardZset({
+    users, loadAllUsers: async () => { backfillCalls += 1; return users; },
+    heroPowerFn: heroPower, storage, limit: 50,
+  });
+  assert.equal(backfillCalls, 1, 'второй раз снапшот не читается');
+  assert.equal(again.length, 41);
+});
+
 test('ZSET-топ арены совпадает по составу с legacy-строителем', async () => {
   const users = seedLadder();
   await fillBoard(users);
