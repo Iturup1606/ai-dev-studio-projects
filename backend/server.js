@@ -1049,6 +1049,17 @@ function ensureDataLoaded() {
 }
 
 function saveDataToDisk(...explicitUserIds) {
+  return runSaveDataToDisk(explicitUserIds, { enqueue: true });
+}
+
+/**
+ * @param {string[]} explicitUserIds
+ * @param {{enqueue?: boolean}} [opts] — enqueue:false нужен вызывающему, который
+ *   сам обрабатывает конфликт и кладёт в очередь запроса ИТОГ повтора, а не
+ *   промежуточный отказ (иначе persistMiddleware ответит 503 несмотря на
+ *   удачный повтор). См. saveRequestUserWithRetry.
+ */
+function runSaveDataToDisk(explicitUserIds, { enqueue = true } = {}) {
   const ids = explicitUserIds.filter(Boolean);
   const requestUserId = getRequestUserId();
   let usersPayload;
@@ -1107,8 +1118,110 @@ function saveDataToDisk(...explicitUserIds) {
       if (pendingSave === current) pendingSave = null;
     });
   pendingSave = current;
-  enqueueSave(current);
+  if (enqueue) enqueueSave(current);
   return current;
+}
+
+/**
+ * Сохранить профиль ТОГО, КТО СДЕЛАЛ ЗАПРОС, с ОДНИМ повтором при CAS-конфликте.
+ *
+ * Зачем: даже после свежего чтения профиля остаётся окно — пока хендлер считает,
+ * тот же игрок успевает записаться другим запросом (второй таб, недоигранный
+ * запрос предыдущей сессии). Тогда CAS отклонял запись, и человек получал 503
+ * «Не удалось сохранить прогресс» на открытии игры. Замер на проде: свежее
+ * чтение убрало 5 конфликтов в час до 1, этот повтор добирает остаток.
+ *
+ * saveDataToDisk при конфликте уже перечитывает свежую копию в users[id] —
+ * остаётся наложить на неё мутации запроса заново (reapply ОБЯЗАН быть
+ * идемпотентным) и записать ещё раз. В очередь запроса кладём только итог:
+ * промежуточный отказ не должен превращаться в 503 после удачного повтора.
+ *
+ * @param {string} userId
+ * @param {(fresh: object) => void|Promise<void>} reapply
+ * @returns {Promise<{ok: boolean, retried?: boolean}>}
+ */
+/**
+ * Состояние игрока на вход в игру: ник/пол из интро, привязка гостя, офлайн-доход,
+ * дневной вход, сезон, стартовые герои, миграции. ИДЕМПОТЕНТНА — каждый шаг либо
+ * гейтится (ник ставится только поверх заглушки, устройство привязывается только
+ * если ещё не привязано, стартовые герои выдаются только при пустой коллекции),
+ * либо считается от отметок времени самого профиля (доход и активность берут
+ * lastUpdate свежей копии, поэтому повторное применение не начисляет второй раз).
+ *
+ * Именно это и позволяет наложить её заново на свежую копию профиля при
+ * CAS-конфликте, вместо того чтобы отвечать игроку 503 на открытии игры.
+ */
+function applyInitRefresh(target, req, { isNewUser = false } = {}) {
+  // Ник из интро / localStorage — иначе рейтинг показывает «Герой».
+  const clientNick = req.body.nick || req.body.firstName;
+  if (clientNick) {
+    applyLordName(target, clientNick, { force: isPlaceholderLordName(target.firstName) });
+  }
+
+  // Пол выбирается в интро и раньше жил только в localStorage — сохраняем на сервере.
+  if (req.body.gender === 'male' || req.body.gender === 'female') {
+    target.gender = req.body.gender;
+  }
+
+  if (isGuestUserId(target.id)) {
+    ensureGuestSecret(target);
+    // Bind the device on first use only — never silently rebind an already-bound
+    // guest. Combined with verifyGuestInitAccess (which requires the guest secret,
+    // or device proof for unmigrated legacy ids), this prevents an arbitrary client
+    // from squatting/hijacking an existing guest id.
+    if (req.body.deviceId && !target.guestDeviceId) {
+      target.guestDeviceId = String(req.body.deviceId).trim();
+    }
+  }
+
+  // ── Офлайн-доход: сколько ресурсов накопилось, пока игрока не было ──
+  const beforeGold = target.resources.gold, beforeWood = target.resources.wood;
+  const beforeStone = target.resources.stone, beforeCrystals = target.resources.crystals;
+  const beforeIron = target.resources.iron || 0;
+  const initNow = Date.now();
+  const elapsedMs = initNow - target.lastUpdate;
+  startReturningCampaign(target, { now: initNow, awayMs: elapsedMs });
+  touchPlayerActivity(target, initNow);
+  applyPassiveIncome(target);
+  const offlineGain = {
+    gold:     Math.floor(target.resources.gold     - beforeGold),
+    wood:     Math.floor(target.resources.wood     - beforeWood),
+    stone:    Math.floor(target.resources.stone    - beforeStone),
+    crystals: Math.floor(target.resources.crystals - beforeCrystals),
+    iron:     Math.floor((target.resources.iron || 0) - beforeIron),
+  };
+  const showOfflinePopup = !isNewUser && elapsedMs > 2 * 60 * 1000 &&
+    (offlineGain.gold > 0 || offlineGain.wood > 0 || offlineGain.stone > 0
+      || offlineGain.crystals > 0 || offlineGain.iron > 0);
+
+  // ── Дневной вход ──
+  touchDailyLogin(target);
+  ensurePvpSeasonUser(target);
+
+  const starterPulls = ensureStarterHeroes(target, starterHeroDeps());
+  migratePlayerProfile(target);
+  ensureCatalogSync(target);
+
+  return { offlineGain, showOfflinePopup, starterPulls, elapsedMs };
+}
+
+function saveRequestUserWithRetry(userId, reapply) {
+  const promise = (async () => {
+    try {
+      await runSaveDataToDisk([userId], { enqueue: false });
+      return { ok: true };
+    } catch (e) {
+      if (e?.code !== 'STORAGE_CONFLICT' || !storage.useKv) throw e;
+      const fresh = users[userId]; // saveDataToDisk уже подставил свежую копию
+      if (!fresh) throw e;
+      if (typeof reapply === 'function') await reapply(fresh);
+      await runSaveDataToDisk([userId], { enqueue: false });
+      console.log('[save][init-retry-ok]', JSON.stringify({ userId, conflict: e.message }));
+      return { ok: true, retried: true };
+    }
+  })();
+  enqueueSave(promise);
+  return promise;
 }
 
 async function flushPendingSave() {
@@ -2795,58 +2908,17 @@ app.post('/api/init', guardAsync(async (req, res) => {
     migratePlayerProfile(user);
   }
 
-  // Ник из интро / localStorage — иначе рейтинг показывает «Герой».
-  const clientNick = req.body.nick || req.body.firstName;
-  if (clientNick) {
-    applyLordName(user, clientNick, { force: isPlaceholderLordName(user.firstName) });
-  }
-
-  // Пол выбирается в интро и раньше жил только в localStorage — сохраняем на сервере.
-  if (req.body.gender === 'male' || req.body.gender === 'female') {
-    user.gender = req.body.gender;
-  }
+  // Всё состояние входа — одной идемпотентной функцией: её же накладывает повтор
+  // при CAS-конфликте на СВЕЖУЮ копию профиля (см. applyInitRefresh ниже).
+  // Держать две копии этой логики нельзя — разъедутся при первой же правке.
+  let initState = applyInitRefresh(user, req, { isNewUser });
+  let { offlineGain, showOfflinePopup, starterPulls, elapsedMs } = initState;
 
   if (isGuestUserId(userId)) {
-    ensureGuestSecret(user);
-    // Bind the device on first use only — never silently rebind an already-bound
-    // guest. Combined with verifyGuestInitAccess (which requires the guest secret,
-    // or device proof for unmigrated legacy ids), this prevents an arbitrary client
-    // from squatting/hijacking an existing guest id.
-    if (req.body.deviceId && !user.guestDeviceId) {
-      user.guestDeviceId = String(req.body.deviceId).trim();
-    }
     sessionToken = signSession(userId, sessionVersionOf(user));
   } else if (!sessionToken) {
     sessionToken = signSession(userId, sessionVersionOf(user));
   }
-
-  // ── Офлайн-доход: сколько ресурсов накопилось, пока игрока не было ──
-  const beforeGold = user.resources.gold, beforeWood = user.resources.wood;
-  const beforeStone = user.resources.stone, beforeCrystals = user.resources.crystals;
-  const beforeIron = user.resources.iron || 0;
-  const initNow = Date.now();
-  const elapsedMs = initNow - user.lastUpdate;
-  startReturningCampaign(user, { now: initNow, awayMs: elapsedMs });
-  touchPlayerActivity(user, initNow);
-  applyPassiveIncome(user);
-  const offlineGain = {
-    gold:     Math.floor(user.resources.gold     - beforeGold),
-    wood:     Math.floor(user.resources.wood     - beforeWood),
-    stone:    Math.floor(user.resources.stone    - beforeStone),
-    crystals: Math.floor(user.resources.crystals - beforeCrystals),
-    iron:     Math.floor((user.resources.iron || 0) - beforeIron),
-  };
-  const showOfflinePopup = !isNewUser && elapsedMs > 2 * 60 * 1000 &&
-    (offlineGain.gold > 0 || offlineGain.wood > 0 || offlineGain.stone > 0
-      || offlineGain.crystals > 0 || offlineGain.iron > 0);
-
-  // ── Дневной вход ──
-  touchDailyLogin(user);
-  ensurePvpSeasonUser(user);
-
-  let starterPulls = ensureStarterHeroes(user, starterHeroDeps());
-  migratePlayerProfile(user);
-  ensureCatalogSync(user);
 
   // Server-side self-heal — LIGHT ONLY. KV reads, bounded to a few orders, no RPC
   // and no treasury scan: /api/init must return fast even with 100 pending orders.
@@ -2865,7 +2937,19 @@ app.post('/api/init', guardAsync(async (req, res) => {
   // приглашённого, хотя в init он не меняется, — и его устаревшая копия роняла
   // весь сейв в 503. Зеркальный счётчик реферера пишем один раз, когда связь
   // реально создана (новый гость по ссылке), отдельно и без права ронять ответ.
-  saveDataToDisk(user.id);
+  // Шаг 4: один повтор при конфликте. Свежее чтение в начале хендлера убрало
+  // большую часть (замер на проде: 5 конфликтов в час → 1), но окно «пока считаем
+  // — тот же игрок записался другим запросом» осталось. Повтор накладывает
+  // состояние входа заново на свежую копию и отвечает игроку успехом.
+  const initSave = await saveRequestUserWithRetry(user.id, (fresh) => {
+    initState = applyInitRefresh(fresh, req, { isNewUser: false });
+  });
+  if (initSave?.retried) {
+    // После повтора авторитетна СВЕЖАЯ копия — ответ строим по ней.
+    user = users[user.id] || user;
+    ({ offlineGain, showOfflinePopup, starterPulls, elapsedMs } = initState);
+    sessionToken = signSession(user.id, sessionVersionOf(user));
+  }
   if (isNewUser && user.referredBy && users[user.referredBy]) {
     saveSecondaryUser(user.referredBy, (inviter) => linkReferralJoin(inviter, user.id));
   }

@@ -116,8 +116,11 @@ test('контракт: saveDataToDisk в server.js пушит метрики в
   // \r?\n — на Windows checkout идёт с CRLF (core.autocrlf=true), regex не должен падать.
   assert.match(src, /updateUserLeaderboards,\r?\n\} = require\('\.\/leaderboards'\)/,
     'updateUserLeaderboards должен импортироваться из ./leaderboards');
-  // Хук — единая точка в saveDataToDisk (не обвязка каждого роута).
-  const save = src.slice(src.indexOf('function saveDataToDisk'));
+  // Хук — единая точка в теле сохранения (не обвязка каждого роута). Тело живёт
+  // в runSaveDataToDisk: saveDataToDisk — тонкая обёртка над ним (enqueue: true),
+  // второй вызывающий — saveRequestUserWithRetry, который кладёт в очередь запроса
+  // итог повтора при CAS-конфликте. Хук общий для обоих путей.
+  const save = src.slice(src.indexOf('function runSaveDataToDisk'));
   assert.match(save.slice(0, 1500), /updateUserLeaderboards\(u, heroPower, storage\)/,
     'saveDataToDisk должен вызывать updateUserLeaderboards по сохраняемым игрокам (общая сила игрока)');
   assert.match(save.slice(0, 1500), /\.catch\(/,

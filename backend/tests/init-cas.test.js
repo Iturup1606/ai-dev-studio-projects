@@ -46,7 +46,9 @@ describe('контракт /api/init: свежее чтение и без зап
       /saveDataToDisk\(user\.id,\s*user\.referredBy/,
       'реферер не должен писаться общим сейвом на каждом входе',
     );
-    assert.match(body, /saveDataToDisk\(user\.id\)/, 'сохраняется тот, кто зашёл');
+    // Сохраняется только тот, кто зашёл — через обёртку с одним повтором при
+    // CAS-конфликте (см. init-retry.test.js).
+    assert.match(body, /saveRequestUserWithRetry\(user\.id/, 'сохраняется тот, кто зашёл');
   });
 
   it('связь по ссылке пишется отдельно и только при создании гостя', () => {
