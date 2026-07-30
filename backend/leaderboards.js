@@ -441,7 +441,14 @@ async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, sto
       .filter((id) => !(users?.[id] || backfilled?.[id]));
     let cards = {};
     if (needIds.length && typeof storage.loadPlayerCardsByIds === 'function') {
-      try { cards = await storage.loadPlayerCardsByIds(needIds); } catch { cards = {}; }
+      try {
+        const { isUsableCard } = require('./player-cards');
+        const raw = await storage.loadPlayerCardsByIds(needIds);
+        // Карточка чужой схемы = карточки НЕТ: иначе аксессоры приняли бы её за
+        // профиль (heroCount 0) и eligible выбросил бы игрока из борта. Именно
+        // так рейтинг отдал 1 запись вместо 50 после перехода на карточки.
+        cards = Object.fromEntries(Object.entries(raw || {}).filter(([, c]) => isUsableCard(c)));
+      } catch { cards = {}; }
       needIds = needIds.filter((id) => !cards[id]);
     }
     // Фолбэк: у кого карточки нет — читаем профили батчем (или поштучно на

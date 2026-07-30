@@ -22,6 +22,23 @@
 const { displayLordName } = require('./lord-name');
 const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
 
+/**
+ * Версия схемы карточки. Поднимать при ЛЮБОМ изменении набора полей.
+ *
+ * Зачем: карточки живут в KV и переживают деплой. Когда гидрация лидербордов
+ * перешла на карточки, в индексе лежали записи прежней схемы — без маркера
+ * __card и без mapStages/topBuildings/seasonPvp*. Аксессоры приняли их за
+ * профиль, heroCount вышел 0, и eligible выбросил из бортов почти всех: рейтинг
+ * отдавал 1 запись вместо 50. Теперь карточка чужой версии считается
+ * ОТСУТСТВУЮЩЕЙ: читатель берёт профиль, а индекс перезаписывается.
+ */
+const CARD_VERSION = 2;
+
+/** Карточку можно использовать, только если она нашей схемы. */
+function isUsableCard(card) {
+  return !!card && card.__card === true && card.cardVersion === CARD_VERSION;
+}
+
 /** Сколько реальных денег занёс игрок (та же формула, что в admin-players). */
 function realMoneyUsdOf(user) {
   const history = Array.isArray(user?.purchaseHistory) ? user.purchaseHistory : [];
@@ -65,6 +82,7 @@ function buildPlayerCard(user, heroPowerFn) {
     // Маркер формы: аксессоры лидербордов по нему понимают, что перед ними
     // карточка, и берут готовые производные вместо пересчёта из сырых полей.
     __card: true,
+    cardVersion: CARD_VERSION,
     id: user.id,
     name,
     // firstName-алиас: потребители, которые зовут displayLordName(u), работают с
@@ -207,7 +225,12 @@ function healPlayerCards(storage) {
 async function loadPlayerCards(storage) {
   if (!storage || typeof storage.loadAllPlayerCards !== 'function') return null;
   try {
-    const cards = await storage.loadAllPlayerCards();
+    const raw = await storage.loadAllPlayerCards();
+    // Карточки чужой схемы отбрасываем — иначе потребитель принял бы их за
+    // профиль и молча получил бы нули (см. CARD_VERSION).
+    const cards = raw
+      ? Object.fromEntries(Object.entries(raw).filter(([, c]) => isUsableCard(c)))
+      : null;
     const count = cards ? Object.keys(cards).length : 0;
     if (!count) {
       healPlayerCards(storage);
@@ -229,6 +252,8 @@ async function loadPlayerCards(storage) {
 }
 
 module.exports = {
+  CARD_VERSION,
+  isUsableCard,
   buildPlayerCard,
   cardHash,
   updatePlayerCard,

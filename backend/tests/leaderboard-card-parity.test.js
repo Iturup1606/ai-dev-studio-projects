@@ -238,6 +238,67 @@ describe('паритет гидрации: карточка === профиль',
     assert.equal(counters.profileIds, 1, 'дочитан ровно один профиль — тот, у кого нет карточки');
   });
 
+  // Регрессия прода: в KV лежали карточки ПРЕЖНЕЙ схемы (без маркера и новых
+  // полей). Аксессоры приняли их за профиль, heroCount вышел 0, eligible выбросил
+  // почти всех — рейтинг отдал 1 запись вместо 50.
+  it('карточки чужой схемы игнорируются: борт собирается по профилям', async () => {
+    const profiles = makePopulation();
+    await fillBoards(profiles);
+
+    const cProf = { profileBatches: 0, profileIds: 0, cardBatches: 0, cardIds: 0 };
+    const expected = await LB.getZsetLeaderboard('power', {
+      users: {}, loadAllUsers: async () => profiles, heroPowerFn: heroPower,
+      storage: profileStorage(profiles, cProf), limit: 50,
+    });
+
+    // Индекс отдаёт карточки старого формата: есть id/name, но нет маркера
+    // схемы и производных полей.
+    const staleCards = {};
+    for (const p of Object.values(profiles)) {
+      staleCards[p.id] = {
+        id: p.id, name: p.firstName, firstName: p.firstName, avatar: 'velvet_blood_oracle',
+        power: 999, wins: p.wins, losses: p.losses, arenaRating: p.arenaRating,
+      };
+    }
+    const counters = { profileBatches: 0, profileIds: 0, cardBatches: 0, cardIds: 0 };
+    const staleStorage = {
+      zcardLeaderboard: (b) => storage.zcardLeaderboard(b),
+      ztopLeaderboard: (b, n) => storage.ztopLeaderboard(b, n),
+      isLeaderboardBackfilled: async () => true,
+      markLeaderboardBackfilled: async () => ({ ok: true }),
+      loadPlayerCardsByIds: async (ids) => {
+        counters.cardBatches += 1;
+        return Object.fromEntries(ids.map((id) => [id, staleCards[id]]).filter(([, c]) => c));
+      },
+      loadUsersByIds: async (ids) => {
+        counters.profileBatches += 1;
+        counters.profileIds += ids.length;
+        return Object.fromEntries(ids.map((id) => [id, profiles[id]]).filter(([, u]) => u));
+      },
+    };
+
+    const rows = await LB.getZsetLeaderboard('power', {
+      users: {}, loadAllUsers: async () => profiles, heroPowerFn: heroPower,
+      storage: staleStorage, limit: 50,
+    });
+    assert.deepStrictEqual(rows, expected, 'борт полный и совпадает с профильным путём');
+    assert.equal(counters.profileBatches, 1, 'профили дочитаны вместо непригодных карточек');
+    assert.equal(counters.profileIds, expected.length > 0 ? counters.profileIds : 0);
+    assert.ok(counters.profileIds >= 50, `дочитаны все участники топа, было ${counters.profileIds}`);
+  });
+
+  it('loadPlayerCards отбрасывает карточки чужой схемы (индекс считается неполным)', async () => {
+    const { loadPlayerCards, registerCardBackfillDeps } = require('../player-cards');
+    const stale = { guest_1: { id: 'guest_1', name: 'X' }, guest_2: { id: 'guest_2', name: 'Y' } };
+    registerCardBackfillDeps(null); // лечение в этом тесте не запускаем
+    const res = await loadPlayerCards({
+      useKv: true,
+      loadAllPlayerCards: async () => stale,
+      countIndexedUsers: async () => 2,
+    });
+    assert.equal(res, null, 'старые карточки не выдаются за рабочий индекс');
+  });
+
   it('карточка не раздулась: под 1 КБ даже у прокачанного игрока', () => {
     const fat = makeProfile(60, {
       heroes: Array.from({ length: 40 }, (_, i) => ({ templateId: `hero_${i}`, power: 900 })),
