@@ -182,6 +182,37 @@ function publicMailSummary(user, now = Date.now()) {
   };
 }
 
+/**
+ * Положить письмо кампании в ящик одного игрока. ИДЕМПОТЕНТНА: гейт по
+ * campaignId — повторный вызов ничего не меняет и возвращает false.
+ *
+ * Отдельной функцией она нужна не только доставке: при CAS-конфликте профиль
+ * получателя перечитывается свежим, и письмо надо вложить в НЕГО заново, иначе
+ * запись уедет без письма (см. saveRecipients в маршруте отправки).
+ *
+ * @returns {boolean} письмо реально добавлено
+ */
+function putCampaignMail(user, draft, { campaignId, now = Date.now(), expiresAt, seasonId = null }) {
+  if (!user) return false;
+  const mailbox = ensureMailbox(user);
+  if (mailbox.some((mail) => mail.id === campaignId)) return false;
+  mailbox.unshift({
+    id: campaignId,
+    campaignId,
+    type: draft.type,
+    title: draft.title,
+    body: draft.body,
+    rewards: { ...draft.rewards },
+    seasonId: hasRewards(draft.rewards) ? seasonId : null,
+    createdAt: now,
+    expiresAt,
+    readAt: null,
+    claimedAt: null,
+  });
+  user.mailbox = mailbox.slice(0, MAX_MAILBOX_SIZE);
+  return true;
+}
+
 function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(), seasonId = null } = {}) {
   if (!verifyPreview(token, draftHash(prepared.draft), secret, now)) {
     throw new Error('Предпросмотр устарел — выполните расчёт ещё раз');
@@ -198,23 +229,7 @@ function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(),
   const expiresAt = now + prepared.draft.expiresDays * 86400000;
   let delivered = 0;
   for (const user of recipients) {
-    const mailbox = ensureMailbox(user);
-    if (mailbox.some((mail) => mail.id === campaignId)) continue;
-    mailbox.unshift({
-      id: campaignId,
-      campaignId,
-      type: prepared.draft.type,
-      title: prepared.draft.title,
-      body: prepared.draft.body,
-      rewards: { ...prepared.draft.rewards },
-      seasonId: hasRewards(prepared.draft.rewards) ? seasonId : null,
-      createdAt: now,
-      expiresAt,
-      readAt: null,
-      claimedAt: null,
-    });
-    user.mailbox = mailbox.slice(0, MAX_MAILBOX_SIZE);
-    delivered += 1;
+    if (putCampaignMail(user, prepared.draft, { campaignId, now, expiresAt, seasonId })) delivered += 1;
   }
   return {
     campaignId,
@@ -279,7 +294,17 @@ function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
   return { mail, rewards: { ...mail.rewards } };
 }
 
-function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adminSecret, saveDataToDisk, currentSeason, storage = null }) {
+function registerAdminMailRoutes(app, {
+  users, adminAuth, adminAudit = null, adminSecret, saveDataToDisk,
+  // Сейв без автоочереди запроса: рассылка сама обрабатывает CAS-конфликт и
+  // повторяет запись, а очередь persistMiddleware ответила бы 503 по уже
+  // обработанному отказу. Не передан (тесты логики) — работаем обычным сейвом.
+  saveUsersDirect = null,
+  currentSeason, storage = null,
+}) {
+  const saveUsers = (...ids) => (
+    saveUsersDirect ? saveUsersDirect(ids) : saveDataToDisk(...ids)
+  );
   // Получатели рассылки — ВСЕ игроки из KV, а не только те, кто оказался в памяти
   // этого serverless-инстанса (раньше рассылка/превью видели 1–2 игроков вместо
   // всех). Догружаем недостающих в общий users, чтобы deliver + saveDataToDisk
@@ -295,6 +320,53 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
       if (cards) return { ...cards, ...users };
     }
     return withAllPlayers();
+  }
+
+  /**
+   * Сохранить получателей, не роняя рассылку из-за одного конфликтного профиля.
+   *
+   * Быстрый путь — батч как раньше. Если батч отклонён по CAS (кто-то из
+   * получателей играет прямо сейчас), разбираем его поштучно: конфликтному
+   * профилю перечитываем свежую копию, накладываем reapply (идемпотентную
+   * вкладку письма) и пишем ещё раз.
+   *
+   * @returns {Promise<string[]>} id, которых сохранить не удалось
+   */
+  async function saveRecipients(ids, reapply) {
+    const failed = [];
+    const conflict = (e) => e?.code === 'STORAGE_CONFLICT';
+
+    for (let i = 0; i < ids.length; i += MAIL_SAVE_BATCH) {
+      const batch = ids.slice(i, i + MAIL_SAVE_BATCH);
+      try {
+        await saveUsers(...batch);
+        continue;
+      } catch (e) {
+        if (!conflict(e)) throw e; // не про конфликт — это настоящая авария
+      }
+      for (const id of batch) {
+        try {
+          await saveUsers(id);
+        } catch (e) {
+          if (!conflict(e) || !storage?.useKv || typeof storage.loadUser !== 'function') {
+            failed.push(id);
+            continue;
+          }
+          try {
+            const fresh = await storage.loadUser(id);
+            if (!fresh) { failed.push(id); continue; }
+            users[id] = fresh;
+            if (typeof reapply === 'function') reapply(users[id]);
+            await storage.saveUser(id, users[id]);
+            console.log('[mail][recipient-retry-ok]', JSON.stringify({ userId: id }));
+          } catch (e2) {
+            console.warn('[mail][recipient-save-failed]', JSON.stringify({ userId: id, error: e2?.message || String(e2) }));
+            failed.push(id);
+          }
+        }
+      }
+    }
+    return failed;
   }
 
   /**
@@ -364,11 +436,23 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
       const result = deliverMailCampaign(users, prepared, req.body?.previewToken, adminSecret, {
         seasonId: currentSeason().seasonId,
       });
-      // Сохраняем каждого получателя в KV батчами: сотни профилей — сотни
-      // CAS-записей, без батчирования они уходят в KV все одновременно.
-      for (let i = 0; i < result.recipientIds.length; i += MAIL_SAVE_BATCH) {
-        await saveDataToDisk(...result.recipientIds.slice(i, i + MAIL_SAVE_BATCH));
-      }
+      // Сохраняем получателей батчами: сотни профилей — сотни CAS-записей, без
+      // батчирования они уходят в KV все одновременно.
+      //
+      // Конфликт ОДНОГО получателя не должен рушить всю рассылку: saveGameData
+      // пишет батч одним Promise.all, и профиль игрока, который прямо сейчас
+      // играет, отклонял запись целиком — админ получал 503, хотя часть писем
+      // уже легла в KV. Теперь конфликтный профиль перечитывается свежим, письмо
+      // вкладывается в него заново (putCampaignMail идемпотентна по campaignId)
+      // и пишется повторно; кого не удалось сохранить даже так — попадает в
+      // ответ отдельным числом, а не молча теряется.
+      const failedIds = await saveRecipients(result.recipientIds, (fresh) => {
+        putCampaignMail(fresh, prepared.draft, {
+          campaignId: result.campaignId,
+          expiresAt: result.expiresAt,
+          seasonId: currentSeason().seasonId,
+        });
+      });
       if (adminAudit) {
         adminAudit.record(req, {
           action: 'mail.send',
@@ -381,7 +465,20 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
           },
         });
       }
-      res.json({ result: { campaignId: result.campaignId, delivered: result.delivered, alreadyDelivered: result.alreadyDelivered, missing: result.missing, expiresAt: result.expiresAt } });
+      res.json({
+        result: {
+          campaignId: result.campaignId,
+          delivered: result.delivered,
+          alreadyDelivered: result.alreadyDelivered,
+          missing: result.missing,
+          // Доставлено в память, но не записано в KV даже после повтора. Ноль в
+          // норме; если не ноль — повторная отправка того же письма безопасна
+          // (гейт по campaignId) и добьёт остаток.
+          unsaved: failedIds.length,
+          unsavedUserIds: failedIds.slice(0, 20),
+          expiresAt: result.expiresAt,
+        },
+      });
     } catch (error) {
       res.status(400).json({ error: error.message });
     }

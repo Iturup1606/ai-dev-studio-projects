@@ -2158,6 +2158,10 @@ registerAdminMailRoutes(app, {
   adminAudit,
   adminSecret: ADMIN_KEY,
   saveDataToDisk,
+  // Рассылка сама разбирает CAS-конфликт получателя и повторяет запись, поэтому
+  // ей нужен сейв БЕЗ автоочереди: иначе persistMiddleware ответит 503 по уже
+  // обработанному отказу, несмотря на удачный повтор.
+  saveUsersDirect: (ids) => runSaveDataToDisk(ids, { enqueue: false }),
   currentSeason: currentGameSeason,
   storage,
 });
