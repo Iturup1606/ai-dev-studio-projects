@@ -254,6 +254,37 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
   // этого serverless-инстанса (раньше рассылка/превью видели 1–2 игроков вместо
   // всех). Догружаем недостающих в общий users, чтобы deliver + saveDataToDisk
   // видели и мутировали их. Фолбэк на in-memory, если KV недоступен.
+  // Таргетинг (кому писать) считается по КАРТОЧКАМ: resolveRecipients смотрит
+  // только id и время последней активности — тащить для этого профили всей базы
+  // (85 КБ × N) незачем. Профили нужны лишь для самой доставки, их грузим
+  // адресно ниже, батчами.
+  async function audienceDirectory() {
+    if (storage?.useKv) {
+      const { loadPlayerCards } = require('./player-cards');
+      const cards = await loadPlayerCards(storage);
+      if (cards) return { ...cards, ...users };
+    }
+    return withAllPlayers();
+  }
+
+  /**
+   * Догрузить ПРОФИЛИ выбранных получателей в общий users, чтобы deliver и
+   * saveDataToDisk видели и мутировали их. Батчами: сотни профилей одним
+   * запросом не читаем (лимит Upstash), а по одному — это сотни round-trip'ов.
+   */
+  async function loadRecipientProfiles(ids) {
+    const missing = ids.filter((id) => !users[id]);
+    if (!missing.length || !storage?.useKv) return;
+    if (typeof storage.loadUsersByIds === 'function') {
+      const loaded = await storage.loadUsersByIds(missing);
+      for (const [id, u] of Object.entries(loaded)) { if (u?.id) users[id] = u; }
+      return;
+    }
+    for (const id of missing) {
+      try { const u = await storage.loadUser(id); if (u?.id) users[id] = u; } catch { /* пропускаем */ }
+    }
+  }
+
   async function withAllPlayers() {
     if (storage?.useKv && typeof storage.loadAllUsers === 'function') {
       try {
@@ -266,7 +297,8 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
 
   app.post('/api/admin/mail/preview', adminAuth, async (req, res) => {
     try {
-      const all = await withAllPlayers();
+      // Превью считает только СОСТАВ получателей — карточек достаточно.
+      const all = await audienceDirectory();
       const prepared = buildMailPreview(all, req.body, adminSecret);
       res.json({
         draft: prepared.draft,
@@ -284,8 +316,9 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
 
   app.post('/api/admin/mail/send', adminAuth, async (req, res) => {
     try {
-      const all = await withAllPlayers();
-      const prepared = buildMailPreview(all, req.body?.draft, adminSecret);
+      // Состав — по карточкам; профили получателей догрузим адресно перед доставкой.
+      const directory = await audienceDirectory();
+      const prepared = buildMailPreview(directory, req.body?.draft, adminSecret);
       // Сверх лимита — только с явным подтверждением массовой рассылки
       // (фронт показывает отдельное предупреждение и шлёт confirmLargeCampaign).
       if (prepared.preview.recipientCount > MAX_CAMPAIGN_RECIPIENTS && req.body?.confirmLargeCampaign !== true) {
@@ -296,7 +329,9 @@ function registerAdminMailRoutes(app, { users, adminAuth, adminAudit = null, adm
           maxRecipients: MAX_CAMPAIGN_RECIPIENTS,
         });
       }
-      const result = deliverMailCampaign(all, prepared, req.body?.previewToken, adminSecret, {
+      // Доставка мутирует ПРОФИЛИ — читаем ровно получателей, а не всю базу.
+      await loadRecipientProfiles(prepared.recipientIds);
+      const result = deliverMailCampaign(users, prepared, req.body?.previewToken, adminSecret, {
         seasonId: currentSeason().seasonId,
       });
       // Сохраняем каждого получателя в KV батчами: сотни профилей — сотни

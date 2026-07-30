@@ -187,6 +187,7 @@ const {
   buildProsperityLeaderboard,
   getPvpLeaderboardZset,
   getPvpNeighbours,
+  getZsetLeaderboard,
   updateUserLeaderboards,
 } = require('./leaderboards');
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
@@ -1061,11 +1062,17 @@ function saveDataToDisk(...explicitUserIds) {
     updateUserLeaderboards(u, heroPower, storage)
       .catch((e) => console.warn('⚠️  leaderboard hook:', e.message));
     // Карточка игрока (компактный индекс для списков/поиска) — та же единая
-    // точка и тот же best-effort. Запись идёт ТОЛЬКО когда карточка изменилась
-    // (сверка по _cardHash в профиле), иначе частые сейвы вроде сбора ресурсов
-    // тратили бы по лишней KV-записи каждый.
-    updatePlayerCard(u, heroPower, storage)
-      .catch((e) => console.warn('⚠️  player card hook:', e.message));
+    // точка. Запись идёт ТОЛЬКО когда карточка изменилась (сверка по _cardHash
+    // в профиле), иначе частые сейвы вроде сбора ресурсов тратили бы по лишней
+    // KV-записи каждый.
+    //
+    // Промис кладём в очередь запроса (enqueueSave), а не оставляем
+    // fire-and-forget: на serverless лямбда замерзает сразу после ответа, и
+    // незавершённая запись просто теряется — карточка отстала бы от профиля.
+    enqueueSave(
+      updatePlayerCard(u, heroPower, storage)
+        .catch((e) => console.warn('⚠️  player card hook:', e.message)),
+    );
   }
 
   const current = storage.saveGameData({
@@ -1980,23 +1987,34 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
     });
   }
 
-  // Full player pool: KV index накрываем свежими in-memory копиями (как в /api/leaderboard).
+  // Топ-100 берём из ZSET (гидрация — батчем только по этим 100 профилям).
+  // Полный снапшот всей базы нужен лишь как фолбэк при пустом/недоступном борте.
+  const zsetOpts = {
+    users,
+    loadAllUsers: async () => {
+      try { return (await storage.loadAllUsers()) || null; } catch { return null; }
+    },
+    heroPowerFn: heroPower,
+    storage,
+    limit: 100,
+  };
+  let board = await getZsetLeaderboard(leaderboard, zsetOpts);
   let pool = users;
-  try {
-    const all = await storage.loadAllUsers();
-    if (all) pool = { ...all, ...users };
-  } catch (e) {
-    console.error('⚠️  loadAllUsers reward distribute:', e.message);
-  }
-
-  let board;
-  switch (leaderboard) {
-    case 'power': board = buildPowerLeaderboard(pool, heroPower, 100); break;
-    case 'floors': board = buildFloorLeaderboard(pool, 100); break;
-    case 'wins': board = buildWinsLeaderboard(pool, 100); break;
-    case 'pvp': board = buildPvpLeaderboard(pool, heroPower, 100); break;
-    case 'prosperity': board = buildProsperityLeaderboard(pool, 100); break;
-    default: board = [];
+  if (!board) {
+    try {
+      const all = await storage.loadAllUsers();
+      if (all) pool = { ...all, ...users };
+    } catch (e) {
+      console.error('⚠️  loadAllUsers reward distribute:', e.message);
+    }
+    switch (leaderboard) {
+      case 'power': board = buildPowerLeaderboard(pool, heroPower, 100); break;
+      case 'floors': board = buildFloorLeaderboard(pool, 100); break;
+      case 'wins': board = buildWinsLeaderboard(pool, 100); break;
+      case 'pvp': board = buildPvpLeaderboard(pool, heroPower, 100); break;
+      case 'prosperity': board = buildProsperityLeaderboard(pool, 100); break;
+      default: board = [];
+    }
   }
 
   const seasonId = currentSeasonInfo().seasonId;
@@ -2015,7 +2033,8 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
     // Resolve the live user; register KV-only players into `users` so the grant persists.
     let user = users[entry.id];
     if (!user) {
-      user = pool[entry.id];
+      // ZSET-путь профили в users не кладёт — догружаем адресно.
+      user = pool[entry.id] || await findUser(entry.id).catch(() => null);
       if (!user) continue;
       users[entry.id] = user;
     }

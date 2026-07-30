@@ -396,10 +396,22 @@ async function getZsetLeaderboard(board, { users, loadAllUsers, heroPowerFn, sto
     }
     const top = await storage.ztopLeaderboard(board, limit);
     if (!top.length) return null;
+    // Гидрация ОДНИМ батчем: раньше топ-50 читался 50 отдельными loadUser, это
+    // ~1,5 с только на round-trip'ах KV. Карточки здесь не годятся — мапперы
+    // записей читают heroes/buildings/mapProgress/winsByMode, которых в карточке
+    // нет, и подмена молча опустошила бы борта.
+    const needIds = top
+      .map(({ member }) => member)
+      .filter((id) => !(users?.[id] || backfilled?.[id]));
+    let fetched = {};
+    if (needIds.length && typeof storage.loadUsersByIds === 'function') {
+      try { fetched = await storage.loadUsersByIds(needIds); } catch { fetched = {}; }
+    }
     const rows = [];
     for (const { member } of top) {
-      let u = users?.[member] || backfilled?.[member];
-      if (!u && typeof storage.loadUser === 'function') {
+      let u = users?.[member] || backfilled?.[member] || fetched[member];
+      // Фолбэк на поштучное чтение — если батч недоступен (старый storage/тесты).
+      if (!u && typeof storage.loadUser === 'function' && typeof storage.loadUsersByIds !== 'function') {
         try { u = await storage.loadUser(member); } catch { u = null; }
       }
       if (!u || !reader.eligible(u)) continue; // удалённый/отфильтрованный — пропускаем
@@ -438,10 +450,16 @@ async function getPvpNeighbours({ userId, users, storage, before = 10, after = 1
     if (!count) return null;
     const around = await storage.zaroundLeaderboard('pvp', userId, before, after);
     if (!around.length) return null;
+    // Профили соседей — одним батчем (20+ отдельных GET'ов заметны на арене).
+    const needIds = around.map(({ member }) => member).filter((id) => !users?.[id]);
+    let fetched = {};
+    if (needIds.length && typeof storage.loadUsersByIds === 'function') {
+      try { fetched = await storage.loadUsersByIds(needIds); } catch { fetched = {}; }
+    }
     const out = [];
     for (const { member } of around) {
-      let u = users?.[member];
-      if (!u && typeof storage.loadUser === 'function') {
+      let u = users?.[member] || fetched[member];
+      if (!u && typeof storage.loadUser === 'function' && typeof storage.loadUsersByIds !== 'function') {
         try { u = await storage.loadUser(member); } catch { u = null; }
       }
       if (!u || !u.id || u.id === userId) continue;

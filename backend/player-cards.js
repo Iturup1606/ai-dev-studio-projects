@@ -80,6 +80,9 @@ function buildPlayerCard(user, heroPowerFn) {
       .filter((p) => (p?.status || '') === 'fulfilled')
       .reduce((mx, p) => Math.max(mx, Number(p.at || p.fulfilledAt || 0)), 0) || null,
     lastActive: user.lastUpdate || user.updatedAt || null,
+    // lastUpdate-алиас: фильтры «активные за N дней» (рассылка, сегменты,
+    // сортировка списка админки) читают именно это поле профиля.
+    lastUpdate: user.lastUpdate || user.updatedAt || 0,
     createdAt: user.createdAt || 0,
     lordNick: user.lordNick || null,
     banned: !!(user.security?.adminBan?.banned),
@@ -150,7 +153,7 @@ function registerCardBackfillDeps(deps) {
 const CARDS_COMPLETE_RATIO = 0.98;
 let healInFlight = null;
 
-async function healPlayerCards(storage) {
+function healPlayerCards(storage) {
   if (!healDeps || healInFlight) return;
   healInFlight = (async () => {
     try {
@@ -164,6 +167,14 @@ async function healPlayerCards(storage) {
       healInFlight = null;
     }
   })();
+  // Serverless: лямбда замерзает сразу после ответа, и fire-and-forget работа
+  // до конца не доживает — индекс так и не наполнился бы (та же ловушка, что с
+  // un-awaited сохранением прогресса). Кладём наполнение в очередь запроса:
+  // persistMiddleware дождётся его перед ответом. Плата — один запрос дольше на
+  // время наполнения, зато ровно один раз.
+  try {
+    require('./request-persist').enqueueSave(healInFlight);
+  } catch { /* вне контекста запроса (скрипты/тесты) — просто фоновая работа */ }
 }
 
 /**

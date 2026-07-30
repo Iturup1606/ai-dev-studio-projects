@@ -1355,6 +1355,37 @@ async function deletePlayerCard(userId) {
   }
 }
 
+/**
+ * Профили по списку id — ОДНИМ батчем (внутри чанкуется). Нужен гидрации топа
+ * лидербордов: раньше топ-50 читался 50 отдельными loadUser, это ~1,5 с только
+ * на round-trip'ах. Возвращает { id → user } (отсутствующие просто пропущены).
+ */
+async function loadUsersByIds(ids) {
+  const list = [...new Set((ids || []).filter(Boolean).map(String))];
+  if (!list.length) return {};
+  if (!useKv) {
+    const out = {};
+    for (const id of list) {
+      try {
+        const u = await loadUser(id);
+        if (u) out[id] = u;
+      } catch { /* пропускаем */ }
+    }
+    return out;
+  }
+  const redis = getRedis();
+  const { values } = await mgetUsersChunked(redis, list);
+  const out = {};
+  list.forEach((id, i) => {
+    const data = values[i];
+    if (data == null) return;
+    try {
+      out[id] = typeof data === 'string' ? JSON.parse(data) : data;
+    } catch { /* битая запись — пропускаем */ }
+  });
+  return out;
+}
+
 /** Сколько игроков в индексе (SCARD) — дёшево, без чтения профилей. */
 async function countIndexedUsers() {
   if (!useKv) return 0;
@@ -1578,6 +1609,7 @@ module.exports = {
   loadAllPlayerCards,
   invalidatePlayerCardsCache,
   countIndexedUsers,
+  loadUsersByIds,
   mintPlayerId,
   saveUser,
   saveUserCas,
