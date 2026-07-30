@@ -1,6 +1,7 @@
 /** Каталог кузницы — один источник правды для сервера и клиента (через /api/equipment/catalog) */
 
 const { attachGearCosts } = require('./economy');
+const { gearColor, activeGearSets, gearSetMultipliers } = require('./gear-sets');
 const {
   enrichRecipeCombat,
   calcCombatEquipBonus,
@@ -744,8 +745,11 @@ const CRAFT_RECIPES_RAW = [
 
 // Проценты убраны: снимаем статичное спец-свойство (%) со всех рецептов — только фикс. числа.
 // nameKey — ключ i18n (equip.name.*, frontend equipText.equipName); name — русский фолбэк.
+// color — цвет комплекта (красный/золотой/фиолетовый), см. gear-sets.js:
+// он же задаёт направленность статов при ролле и бонусы за комплект.
 const CRAFT_RECIPES = attachGearCosts(CRAFT_RECIPES_RAW).map(({ special, ...r }) => ({
   ...r,
+  color: gearColor(r.id),
   nameKey: `equip.name.${r.id}`,
 }));
 const RECIPE_BY_ID = Object.fromEntries(CRAFT_RECIPES.map(r => [r.id, r]));
@@ -758,9 +762,47 @@ function enrichRecipe(recipe) {
   return enrichRecipeCombat({ ...recipe, image: recipeImage(recipe.id) });
 }
 
-/** Сумма боевых бонусов (HP/ATK/DEF/SPD/CRIT/INT) с экипированных предметов. */
+/**
+ * Надетое, сгруппированное по владельцу. Ключ карты — либо «heroUid:slot»
+ * (агрегат по всем героям), либо просто slot (гардероб одного героя).
+ * Комплекты считаются ПО ГЕРОЮ, иначе красные шмотки разных бойцов слиплись бы
+ * в один «комплект».
+ */
+function groupEquippedByOwner(equippedMap = {}) {
+  const groups = {};
+  for (const [key, item] of Object.entries(equippedMap || {})) {
+    if (!item) continue;
+    const owner = key.includes(':') ? key.slice(0, key.indexOf(':')) : '_';
+    (groups[owner] = groups[owner] || []).push(item);
+  }
+  return groups;
+}
+
+/**
+ * Сумма боевых бонусов (HP/ATK/DEF/SPD/CRIT/INT) с экипированных предметов
+ * с учётом бонусов за цветной комплект (1.9.0): 2+ предмета одного цвета и
+ * редкости на одном герое усиливают «свои» статы цвета на проценты.
+ */
 function calcEquipStatBonus(equippedMap = {}) {
-  return compactCombatBonus(calcCombatEquipBonus(equippedMap));
+  const total = {};
+  for (const items of Object.values(groupEquippedByOwner(equippedMap))) {
+    const bonus = calcCombatEquipBonus(items);
+    const mult = gearSetMultipliers(items);
+    for (const [key, value] of Object.entries(bonus)) {
+      total[key] = (total[key] || 0) + Math.round(value * (mult[key] || 1));
+    }
+  }
+  return compactCombatBonus(total);
+}
+
+/** Активные комплекты по владельцу — для карточки героя и отладки. */
+function equippedGearSets(equippedMap = {}) {
+  const out = {};
+  for (const [owner, items] of Object.entries(groupEquippedByOwner(equippedMap))) {
+    const sets = activeGearSets(items);
+    if (sets.length) out[owner] = sets;
+  }
+  return out;
 }
 
 // TODO(мертвый код): special снят со всех рецептов (см. CRAFT_RECIPES ниже —
@@ -791,6 +833,7 @@ module.exports = {
   SPECIAL_LABELS,
   enrichRecipe,
   calcEquipStatBonus,
+  equippedGearSets,
   aggregateEquipSpecials,
   formatSpecial,
   recipeImage,

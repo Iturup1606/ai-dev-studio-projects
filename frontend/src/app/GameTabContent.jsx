@@ -16,7 +16,7 @@ import ChestTab from '../tabs/ChestTab';
 
 // Контент-цепочка вкладок GameApp — перенесена как есть.
 export default function GameTabContent(props) {
-  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleAllocateExpertise, handleStatUpgrade, handleBuyBattles, handleCraft, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleResetExpertise, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, handleWaves, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
+  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleAllocateExpertise, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleResetExpertise, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, handleWaves, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
 
   let content;
   if (activeTab === 'home') {
@@ -96,6 +96,9 @@ export default function GameTabContent(props) {
             materials={user.materials}
             craftConfig={craftConfig}
             onCraft={handleCraft}
+            onCraftRandom={handleCraftRandom}
+            onReveal={revealCraftedItem}
+            ownedIds={user.equipmentInventory || []}
             onMaterialCraft={handleMaterialCraft}
             kuznitsaLevel={user.buildings.kuznitsa.level}
             userId={userId}
@@ -344,6 +347,9 @@ export default function GameTabContent(props) {
         craftConfig={craftConfig}
         recipes={activeEquipmentCatalog}
         onCraft={handleCraft}
+        onCraftRandom={handleCraftRandom}
+        onReveal={revealCraftedItem}
+        ownedIds={user.equipmentInventory || []}
         onMaterialCraft={handleMaterialCraft}
         kuznitsaLevel={user.buildings.kuznitsa.level}
         userId={userId}

@@ -1,53 +1,77 @@
-// 1.7.0 (решение владельца): шмотки были недоступны — крафт удешевлён.
-//   - материалы рецептов на ~30–40% дешевле (GEAR_MATERIAL_REQ);
-//   - до эпика включительно алмазы за крафт не берём (common/rare/epic — 0💎);
-//   - легендарки — максимум 3000💎 за шмот (GEAR_CRYSTAL_CAP).
-// Цены считает только сервер (economy.js → equipment-data.js), клиент цену
-// не дублирует — тесты бьют по единому источнику.
+// Цены крафта снаряжения (1.9.0, решение владельца).
+//
+// Было: база × множитель редкости × «тир внутри слота» + материалы боссовых
+// сундуков. Из-за тира три легендарки одной линии стоили по-разному, и вторая
+// выходила дороже первой — игроки жаловались именно на это. Плюс клиентский
+// фолбэк-каталог хранил ещё дореформенные 37–49 тыс.💎 и показывал их в UI.
+//
+// Стало: ПЛОСКАЯ цена по редкости, одинаковая для всех предметов редкости и
+// не зависящая от того, сколько уже сковано. Материалы из крафта убраны.
+// Цену считает только сервер (economy.js → equipment-data.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { CRAFT_RECIPES, RECIPE_BY_ID } = require('../equipment-data');
-const { GEAR_MATERIAL_REQ, GEAR_CRYSTAL_CAP } = require('../economy');
+const { GEAR_FLAT_COST, GEAR_CRYSTAL_CAP, gearCraftCost } = require('../economy');
 
 test('рецепты common/rare/epic не требуют алмазов', () => {
   for (const r of CRAFT_RECIPES) {
     if (r.rarity === 'legendary') continue;
     assert.ok(!r.cost.crystals, `${r.id} (${r.rarity}): алмазов в цене быть не должно, есть ${r.cost.crystals}`);
   }
-  // Точечно: epic-меч без алмазов.
-  assert.equal(RECIPE_BY_ID.chaos_axe.cost.crystals, undefined);
-  assert.equal(RECIPE_BY_ID.steel_blade.cost.crystals, undefined);
 });
 
-test('легендарки стоят не дороже 3000💎 за шмот', () => {
+test('легендарка стоит ровно 3000💎 — и первая, и вторая, и пятая', () => {
   assert.equal(GEAR_CRYSTAL_CAP, 3000);
   const legendaries = CRAFT_RECIPES.filter((r) => r.rarity === 'legendary');
-  assert.ok(legendaries.length > 0, 'легендарные рецепты есть');
+  assert.ok(legendaries.length >= 15, 'легендарные рецепты есть');
   for (const r of legendaries) {
-    assert.ok(r.cost.crystals > 0, `${r.id}: у легендарки цена в алмазах должна остаться`);
-    assert.ok(r.cost.crystals <= GEAR_CRYSTAL_CAP, `${r.id}: ${r.cost.crystals}💎 > капа ${GEAR_CRYSTAL_CAP}💎`);
+    assert.equal(r.cost.crystals, 3000, `${r.id}: алмазы должны быть фиксированы`);
   }
 });
 
-test('материалы рецептов удешевлены на ~30–40%', () => {
-  // rare: эссенция 4→3, серебро 2→1.
-  assert.deepEqual(GEAR_MATERIAL_REQ.rare, { magic_essence: 3, silver_shard: 1 });
-  // epic: эссенция 6→4, осколок дракона 2→1, реликвия 1→1.
-  assert.deepEqual(GEAR_MATERIAL_REQ.epic, { magic_essence: 4, dragon_shard: 1, dark_relic: 1 });
-  // legendary: осколок 4→3, сердце босса 2→1, печать 1→1.
-  assert.deepEqual(GEAR_MATERIAL_REQ.legendary, { dragon_shard: 3, boss_heart: 1, ancient_seal: 1 });
-  // Рецепты несут те же материалы (единая таблица по редкости).
-  assert.deepEqual(RECIPE_BY_ID.chaos_axe.materials, GEAR_MATERIAL_REQ.epic);
-  assert.deepEqual(RECIPE_BY_ID.doom_blade.materials, GEAR_MATERIAL_REQ.legendary);
-  // common — по-прежнему без материалов.
-  assert.deepEqual(RECIPE_BY_ID.iron_sword.materials, {});
+test('внутри редкости цена одна на всех — «тиров» больше нет', () => {
+  for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
+    const costs = new Set(
+      CRAFT_RECIPES.filter((r) => r.rarity === rarity).map((r) => JSON.stringify(r.cost)),
+    );
+    assert.equal(costs.size, 1, `${rarity}: должна быть ровно одна цена, найдено ${costs.size}`);
+  }
 });
 
-test('мягкая стоимость (дерево/камень/золото/железо) на месте — крафт не стал бесплатным', () => {
-  const rare = RECIPE_BY_ID.steel_blade.cost;
-  assert.ok(rare.wood > 0 && rare.stone > 0 && rare.gold > 0, 'у rare остаются мягкие ресурсы');
-  const epic = RECIPE_BY_ID.chaos_axe.cost;
-  assert.ok(epic.iron > 0, 'у epic остаётся железо');
-  const legendary = RECIPE_BY_ID.doom_blade.cost;
-  assert.ok(legendary.iron > 0 && legendary.gold > 0, 'у legendary остаются мягкие ресурсы');
+test('позиция предмета в линии слота на цену не влияет', () => {
+  const leg = CRAFT_RECIPES.find((r) => r.rarity === 'legendary');
+  assert.deepEqual(gearCraftCost(leg, 0), gearCraftCost(leg, 2), 'tierIndex не должен менять цену');
+});
+
+test('легендарка = 3.2M каждого ресурса, эпик дешевле, common самый дешёвый', () => {
+  assert.deepEqual(RECIPE_BY_ID.doom_blade.cost, {
+    wood: 3200000, stone: 3200000, gold: 3200000, iron: 3200000, crystals: 3000,
+  });
+  assert.equal(GEAR_FLAT_COST.epic.gold, 1400000);
+  assert.equal(GEAR_FLAT_COST.common.gold, 200000);
+  assert.ok(GEAR_FLAT_COST.common.gold < GEAR_FLAT_COST.rare.gold);
+  assert.ok(GEAR_FLAT_COST.rare.gold < GEAR_FLAT_COST.epic.gold);
+  assert.ok(GEAR_FLAT_COST.epic.gold < GEAR_FLAT_COST.legendary.gold);
+});
+
+test('материалы из крафта снаряжения убраны совсем', () => {
+  for (const r of CRAFT_RECIPES) {
+    assert.deepEqual(r.materials, {}, `${r.id}: материалов быть не должно`);
+  }
+});
+
+test('клиентский фолбэк-каталог совпадает с серверными ценами и цветами', () => {
+  // Именно рассинхрон этого файла показывал игрокам 37–49 тыс.💎 за легендарку.
+  const local = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', '..', 'frontend', 'src', 'data', 'equipment.json'), 'utf8',
+  ));
+  assert.equal(local.length, CRAFT_RECIPES.length);
+  for (const item of local) {
+    const server = RECIPE_BY_ID[item.id];
+    assert.ok(server, `${item.id}: есть на сервере`);
+    assert.deepEqual(item.cost, server.cost, `${item.id}: цена клиента разошлась с сервером`);
+    assert.equal(item.color, server.color, `${item.id}: цвет клиента разошёлся с сервером`);
+  }
 });

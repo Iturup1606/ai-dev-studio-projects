@@ -8,11 +8,32 @@ export function formatEquipPower(power, suffix = 'Мощь') {
   return `+${fmt(n)} ${suffix}`;
 }
 
+/**
+ * Качество ролла внутри его диапазона — зеркало backend rollQuality.
+ * Нижняя треть — low (жёлтый), середина — mid (зелёный), верх — high (красный):
+ * игрок сразу видит, максимальные ли характеристики выпали.
+ */
+export function rollQuality(value, min, max) {
+  const lo = Number(min);
+  const hi = Number(max);
+  const v = Number(value);
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(v)) return null;
+  if (hi <= lo) return 'high';
+  const pos = (v - lo) / (hi - lo);
+  if (pos < 1 / 3) return 'low';
+  if (pos < 2 / 3) return 'mid';
+  return 'high';
+}
+
 export function resolveEquipRoll(roll, recipe) {
   if (!roll) return null;
   // Заточку и проценты убрали. Свойства — только фиксированные числа.
   let props = (roll.props || []).filter((p) => !p.isPercent).map((p) => ({
-    ...p, isPercent: false, display: `+${Math.round(p.value)}`,
+    ...p,
+    isPercent: false,
+    display: `+${Math.round(p.value)}`,
+    // Старые роллы без границ показываем нейтрально (quality: null).
+    quality: p.quality || rollQuality(p.value, p.min, p.max),
   }));
   // Старые предметы с заточкой: складываем её значение в обычное свойство.
   if (roll.sharpen && roll.sharpen.value) {

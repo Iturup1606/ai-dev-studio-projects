@@ -1,28 +1,21 @@
-import React, { useEffect, useState } from 'react';
-import { processSpriteRemoveBlack } from '../utils/removeBlackBg';
+import React from 'react';
 
-/** Снаряжение — чёрный/дымчатый фон вырезается, предмет «лежит» на подложке */
-export default function EquipSprite({ src, alt = '', className = '', threshold = 72, variant = 'default', onError }) {
-  const [cleanSrc, setCleanSrc] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!src) {
-      setCleanSrc(null);
-      return undefined;
-    }
-    processSpriteRemoveBlack(src, threshold).then((url) => {
-      if (!cancelled) setCleanSrc(url);
-    });
-    return () => { cancelled = true; };
-  }, [src, threshold]);
-
+/**
+ * Снаряжение.
+ *
+ * 1.9.0: арт предметов заменён на комплектный (красный/золотой/фиолетовый) —
+ * у каждой картинки СВОЙ фон-свечение, он часть внешнего вида. Раньше здесь
+ * работал processSpriteRemoveBlack: он вырезал тёмные пиксели, а заодно съедал
+ * тёмные части самого предмета (латы, чёрная броня) — вещи выглядели блёклыми,
+ * будто залиты чёрным. Поэтому картинку показываем как есть.
+ */
+export default function EquipSprite({ src, alt = '', className = '', variant = 'default', onError }) {
   if (!src) return null;
 
   return (
     <img
       className={`equip-sprite equip-sprite--${variant} ${className}`.trim()}
-      src={cleanSrc || src}
+      src={src}
       alt={alt}
       draggable={false}
       onError={onError}

@@ -5,6 +5,7 @@ import EquipSprite from './EquipSprite';
 import { equipImageSrc } from '../utils/backpackItems';
 import { formatEquipPower, itemTitleWithGrade, resolveEquipRoll } from '../utils/equipRollDisplay';
 import { RARITY_CRAFT } from '../constants/appChrome';
+import { COLOR_META } from '../utils/gearSets';
 
 export default function EquipItemDetail({
   recipe,
@@ -24,6 +25,7 @@ export default function EquipItemDetail({
   const r = resolveEquipRoll(roll, recipe);
   const rarity = RARITY_CRAFT[recipe.rarity] || RARITY_CRAFT.common;
   const imgSrc = equipImageSrc(recipe);
+  const ranges = recipe.rollRanges || null;
 
   const panel = (
     <div className="equip-reveal" onClick={onClose}>
@@ -36,6 +38,12 @@ export default function EquipItemDetail({
 
         <header className="equip-reveal__head">
           <h2 className="equip-reveal__title">{itemTitleWithGrade(recipe.name, r, recipe)}</h2>
+          {/* Цвет предмета = комплект: красный бьёт, золотой держит, фиолетовый колдует. */}
+          {recipe.color && COLOR_META[recipe.color] && (
+            <span className={`equip-reveal__color equip-reveal__color--${recipe.color}`}>
+              {t(COLOR_META[recipe.color].labelKey)} · {t(`gearSet.role.${COLOR_META[recipe.color].role}`)}
+            </span>
+          )}
           {r?.power > 0 && (
             <span className="equip-reveal__power">{formatEquipPower(r.power, t('equipReveal.powerSuffix'))}</span>
           )}
@@ -68,7 +76,14 @@ export default function EquipItemDetail({
             {r.props.map((p) => (
               <div key={`${p.key}-${p.label}`} className="equip-reveal__row">
                 <span className="equip-reveal__row-label">{p.label}</span>
-                <span className="equip-reveal__row-val equip-reveal__row-val--green">{p.display}</span>
+                {/* Цвет значения = насколько удачно выпало внутри диапазона:
+                    жёлтый — низ, зелёный — середина, красный — верх. */}
+                <span className={`equip-reveal__row-val equip-roll-q equip-roll-q--${p.quality || 'none'}`}>
+                  {p.display}
+                  {p.min != null && p.max != null && (
+                    <small className="equip-roll-q__range">{p.min}–{p.max}</small>
+                  )}
+                </span>
               </div>
             ))}
             {r.specialProp && (
@@ -77,6 +92,28 @@ export default function EquipItemDetail({
                 <span className="equip-reveal__row-val equip-reveal__row-val--red">{r.specialProp.display}</span>
               </div>
             )}
+          </section>
+        )}
+
+        {/* Что может выпасть: показываем до крафта (и как справку после него).
+            Диапазоны приходят с сервера — та же формула, что и у самого ролла. */}
+        {ranges?.list?.length > 0 && (
+          <section className="equip-reveal__section">
+            <h3 className="equip-reveal__section-title">{t('equipReveal.rangesSection')}</h3>
+            <p className="equip-reveal__hint">{t('equipReveal.rangesHint', { n: ranges.count })}</p>
+            {ranges.list.map((p) => (
+              <div key={`rng-${p.key}`} className="equip-reveal__row">
+                <span className="equip-reveal__row-label">
+                  {t(`gearSet.stat.${p.key}`)}
+                  {p.primary && <b className="equip-reveal__primary"> · {t('equipReveal.guaranteed')}</b>}
+                </span>
+                <span className="equip-reveal__row-val equip-reveal__range-val">
+                  <i className="equip-roll-q--low">{p.min}</i>
+                  <em>–</em>
+                  <i className="equip-roll-q--high">{p.max}</i>
+                </span>
+              </div>
+            ))}
           </section>
         )}
 

@@ -1,0 +1,141 @@
+// Кузница-алтарь «случайный предмет 1 из 3» + листание разделов (1.9.0).
+//
+// Проверяем то, что ломает экран для игрока: показ ровно трёх кандидатов
+// выбранной пары слот+редкость, цену пула (среднее, а не цену одного предмета),
+// блокировку по уровню кузницы, ковку случайного предмета и листание
+// разделов кузницы стрелками/свайпом.
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+
+vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
+
+import ForgeAltar from './ForgeAltar';
+import ForgeTab from '../tabs/ForgeTab';
+import { I18nProvider } from '../i18n';
+import { InfoProvider } from '../components/InfoTooltip';
+import { ConfirmProvider } from '../components/ConfirmDialog';
+import { poolCost } from '../utils/craftPool';
+
+const RECIPES = [
+  { id: 'w_c1', slot: 'weapon', rarity: 'common', name: 'Меч 1', cost: { gold: 100 }, image: '/images/equipment/w1.webp' },
+  { id: 'w_c2', slot: 'weapon', rarity: 'common', name: 'Меч 2', cost: { gold: 200 }, image: '/images/equipment/w2.webp' },
+  { id: 'w_c3', slot: 'weapon', rarity: 'common', name: 'Меч 3', cost: { gold: 301 }, image: '/images/equipment/w3.webp' },
+  { id: 'w_l1', slot: 'weapon', rarity: 'legendary', name: 'Лег 1', cost: { gold: 9000 }, image: '/images/equipment/w4.webp' },
+  { id: 'a_c1', slot: 'armor', rarity: 'common', name: 'Броня 1', cost: { gold: 500 }, image: '/images/equipment/a1.webp' },
+];
+
+const wrap = (node) => render(
+  <I18nProvider initialLocale="ru">
+    <InfoProvider><ConfirmProvider>{node}</ConfirmProvider></InfoProvider>
+  </I18nProvider>,
+);
+
+describe('ForgeAltar — алтарь случайного крафта', () => {
+  it('показывает три кандидата выбранной группы и среднюю цену пула', () => {
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} />);
+
+    expect(screen.getByTitle('Меч 1')).toBeTruthy();
+    expect(screen.getByTitle('Меч 2')).toBeTruthy();
+    expect(screen.getByTitle('Меч 3')).toBeTruthy();
+    // Броня — другая вкладка слота, её кандидатов быть не должно.
+    expect(screen.queryByTitle('Броня 1')).toBeNull();
+
+    expect(poolCost(RECIPES.slice(0, 3))).toEqual({ gold: 201 });
+    expect(screen.getByText('201')).toBeTruthy();
+    expect(screen.getByText(/1 из 3/i)).toBeTruthy();
+  });
+
+  it('смена слота меняет пул кандидатов', () => {
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} />);
+    fireEvent.click(screen.getByRole('tab', { name: /броня/i }));
+    expect(screen.getByTitle('Броня 1')).toBeTruthy();
+    expect(screen.queryByTitle('Меч 1')).toBeNull();
+  });
+
+  it('легендарка закрыта, пока кузница ниже 10 уровня', () => {
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={5} />);
+    fireEvent.click(screen.getByText('Легендарное'));
+    const cta = screen.getByRole('button', { name: /Кузница 10 ур/ });
+    expect(cta.disabled).toBe(true);
+  });
+
+  it('без ресурсов кнопка ковки не нажимается', () => {
+    const onCraftRandom = vi.fn();
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 5 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} />);
+    const cta = screen.getByRole('button', { name: /Не хватает ресурсов/i });
+    expect(cta.disabled).toBe(true);
+    fireEvent.click(cta);
+    expect(onCraftRandom).not.toHaveBeenCalled();
+  });
+
+  it('ковка зовёт сервер со слотом и редкостью и показывает выпавший предмет', async () => {
+    const item = { id: 'w_c2', name: 'Меч 2', rarity: 'common' };
+    const onCraftRandom = vi.fn(() => Promise.resolve({ item, pickedId: 'w_c2' }));
+    const onReveal = vi.fn();
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} onReveal={onReveal} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
+    await waitFor(() => expect(onCraftRandom).toHaveBeenCalledWith('weapon', 'common'));
+    await waitFor(() => expect(onReveal).toHaveBeenCalledWith(item), { timeout: 4000 });
+  });
+
+  it('уже скованные предметы выпадают из пула и цена пересчитывается', () => {
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} ownedIds={['w_c1']} />);
+    expect(screen.getByText(/1 из 2/i)).toBeTruthy();
+    // среднее по оставшимся 200 и 301 → 251 (вверх)
+    expect(screen.getByText('251')).toBeTruthy();
+  });
+
+  it('когда скованы все три — ковать нечего', () => {
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} ownedIds={['w_c1', 'w_c2', 'w_c3']} />);
+    expect(screen.getByRole('button', { name: /Всё уже сковано/i }).disabled).toBe(true);
+  });
+});
+
+describe('ForgeTab — листание разделов кузницы', () => {
+  const tab = () => wrap(
+    <ForgeTab
+      resources={{ gold: 100 }}
+      recipes={RECIPES}
+      materials={{}}
+      kuznitsaLevel={1}
+      userId="u1"
+      lordLevel={1}
+      onCraft={vi.fn()}
+      onMaterialCraft={vi.fn()}
+      onUserUpdate={vi.fn()}
+    />,
+  );
+
+  it('шапка показывает кузницу и текущий раздел', () => {
+    tab();
+    expect(screen.getAllByText('Кузница').length).toBeGreaterThan(0);
+    expect(screen.getByText('Снаряжение')).toBeTruthy();
+  });
+
+  it('стрелка вправо ведёт к материалам, дальше к амулетам и по кругу', () => {
+    tab();
+    const next = screen.getByRole('button', { name: 'Следующий раздел' });
+    fireEvent.click(next);
+    expect(screen.getByText('Материалы')).toBeTruthy();
+    fireEvent.click(next);
+    expect(screen.getByText('Амулеты')).toBeTruthy();
+    fireEvent.click(next);
+    expect(screen.getByText('Снаряжение')).toBeTruthy();
+  });
+
+  it('свайп влево листает вперёд, вертикальная прокрутка раздел не меняет', () => {
+    const { container } = tab();
+    const swipe = container.querySelector('.forge-swipe');
+
+    fireEvent.touchStart(swipe, { touches: [{ clientX: 240, clientY: 300 }] });
+    fireEvent.touchEnd(swipe, { changedTouches: [{ clientX: 120, clientY: 310 }] });
+    expect(screen.getByText('Материалы')).toBeTruthy();
+
+    // вертикальный жест — раздел остаётся прежним
+    fireEvent.touchStart(swipe, { touches: [{ clientX: 240, clientY: 300 }] });
+    fireEvent.touchEnd(swipe, { changedTouches: [{ clientX: 210, clientY: 60 }] });
+    expect(screen.getByText('Материалы')).toBeTruthy();
+  });
+});

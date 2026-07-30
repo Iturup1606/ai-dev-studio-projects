@@ -1,0 +1,345 @@
+/* Кузница по концепт-макету: слот снизу, редкость слева, три кандидата вокруг
+   руны, ковка случайного предмета.
+
+   Геометрия задана долями фонового арта (941×1480), а размеры шрифтов — в cqw,
+   поэтому экран собирается одинаково на любой ширине: меняется только масштаб.
+   Ширина берётся как минимум из «ширины колонки» и «сколько влезает по высоте»,
+   чтобы алтарь не выходил за экран и не резался снизу. */
+
+.forge-altar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.forge-altar {
+  --fa-avail-h: calc(100vh - 250px);
+  position: relative;
+  width: min(100%, calc(var(--fa-avail-h) * 941 / 1480));
+  aspect-ratio: 941 / 1480;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border-radius: 10px;
+  overflow: hidden;
+  container-type: size;
+  user-select: none;
+}
+
+@supports (height: 100dvh) {
+  .forge-altar { --fa-avail-h: calc(100dvh - 250px); }
+}
+
+/* ── колонка редкости ───────────────────────────────────────── */
+.fa-rarity {
+  position: absolute;
+  left: 2%;
+  top: 1.5%;
+  width: 19.5%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1cqh;
+}
+
+.fa-rarity__btn {
+  position: relative;
+  height: 6.2cqh;
+  padding: 0 1cqw;
+  font-family: inherit;
+  font-size: 3.2cqw;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #b9b2a6;
+  background: linear-gradient(180deg, rgba(28, 26, 24, 0.94), rgba(12, 11, 10, 0.96));
+  border: 1px solid rgba(120, 108, 92, 0.55);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 200, 0.08);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fa-rarity__btn.is-active {
+  color: #ffdcc4;
+  border-color: rgba(228, 62, 42, 0.9);
+  background: linear-gradient(180deg, rgba(120, 22, 16, 0.95), rgba(60, 10, 8, 0.96));
+  box-shadow: 0 0 10px rgba(228, 62, 42, 0.45), inset 0 0 12px rgba(255, 90, 50, 0.25);
+}
+
+.fa-rarity__btn.is-locked { opacity: 0.62; padding-right: 5.4cqw; }
+
+.fa-rarity__lock {
+  position: absolute;
+  right: 0.6cqw;
+  top: 0.4cqh;
+  font-size: 2.4cqw;
+  color: #e8b16a;
+}
+
+/* ── красный треугольник между рамками ──────────────────────── */
+/* На макете три рамки связаны светящимся треугольником; в самом арте линии
+   едва заметны, поэтому дорисовываем их поверх фона (под рамками). */
+.fa-triangle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.fa-triangle__line {
+  fill: none;
+  stroke: url(#faTriFade);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px rgba(255, 70, 35, 0.55));
+}
+
+/* ── три рамки кандидатов ───────────────────────────────────── */
+.fa-frame {
+  z-index: 1;
+  position: absolute;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Координаты сняты с самого арта (внутренние поля кованых рамок), поэтому
+   картинка садится ровно в рамку, а не «уезжает» вправо. */
+.fa-frame--top   { left: 40.7%; top: 4.73%;  width: 18.9%; height: 12.03%; }
+.fa-frame--left  { left: 13.5%; top: 37.64%; width: 18.5%; height: 12.03%; }
+.fa-frame--right { left: 68.0%; top: 37.64%; width: 18.4%; height: 12.03%; }
+
+/* Картинка садится ВНУТРЬ кованой рамки с фона (она нарисована в арте алтаря):
+   при 100% ширины изображение перекрывало рамку и она пропадала. */
+.forge-altar .fa-frame__img {
+  width: 76%;
+  height: 76%;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(20, 16, 12, 0.9), 0 2px 6px rgba(0, 0, 0, 0.6);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.fa-frame.is-spinning .fa-frame__img {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(255, 120, 60, 0.85));
+}
+
+.fa-frame.is-owned .fa-frame__img { filter: grayscale(0.85) brightness(0.55); }
+
+/* Подпись цвета комплекта под рамкой кандидата. */
+.fa-frame__color {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 2.4cqw;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--fa-color, #cbd5e1);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fa-frame--c-red { --fa-color: #ff7a63; }
+.fa-frame--c-gold { --fa-color: #e8b94d; }
+.fa-frame--c-violet { --fa-color: #b58cff; }
+
+.fa-frame.is-spinning .fa-frame__color { color: #fff2d8; }
+
+.fa-frame__owned {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 2.4cqw;
+  color: #cdb98f;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 0 0.8cqw;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* ── центральная руна ───────────────────────────────────────── */
+/* Ромб визуально выше геометрического центра рунного круга — «?» поднят,
+   чтобы стоять в самом ромбе, а не под ним. */
+.fa-rune {
+  z-index: 1;
+  position: absolute;
+  left: 42%;
+  top: 27.2%;
+  width: 17.9%;
+  height: 14.6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.fa-rune__mark {
+  font-size: 9cqw;
+  font-weight: 800;
+  color: #d8cbb4;
+  text-shadow: 0 0 14px rgba(255, 110, 60, 0.6);
+}
+
+.forge-altar .fa-rune__img {
+  width: 62%;
+  height: 62%;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 0 12px rgba(255, 140, 60, 0.9);
+}
+
+.fa-rune.is-busy { animation: fa-rune-pulse 0.9s ease-in-out infinite; }
+
+@keyframes fa-rune-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.35); }
+}
+
+/* ── подпись «случайный предмет» ────────────────────────────── */
+.fa-label {
+  position: absolute;
+  left: 19.7%;
+  top: 54.59%;
+  width: 61.1%;
+  height: 3.85%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3.4cqw;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #d7c8ad;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ── строка цены ────────────────────────────────────────────── */
+.fa-cost {
+  position: absolute;
+  left: 18.6%;
+  top: 59.12%;
+  width: 64.3%;
+  height: 9.46%;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 1cqw;
+  padding: 0 1.5cqw;
+}
+
+.fa-cost__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4cqh;
+  font-size: 3.2cqw;
+  color: #e4d8c0;
+  min-width: 0;
+}
+
+.fa-cost__item b { font-weight: 700; }
+.fa-cost__item.is-low { color: #ff7a6a; }
+
+.fa-cost__mat { width: 6cqw; height: 6cqw; object-fit: contain; }
+
+/* ── кнопка ковки ───────────────────────────────────────────── */
+.fa-craft {
+  position: absolute;
+  left: 18.1%;
+  top: 71.89%;
+  width: 65.9%;
+  height: 9.66%;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  font-size: 5.4cqw;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f3e2c4;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+  padding: 0 2cqw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fa-craft:active:not(.is-locked) { transform: translateY(1px); }
+
+.fa-craft.is-locked {
+  color: #9a8d7c;
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+  font-size: 4.2cqw;
+}
+
+/* ── нижние вкладки слотов ──────────────────────────────────── */
+.fa-tabs {
+  position: absolute;
+  left: 2%;
+  top: 86%;
+  width: 96%;
+  height: 12.4%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1cqw;
+}
+
+.fa-tabs__btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4cqh;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: #a99e8c;
+  font-family: inherit;
+  font-size: 2.7cqw;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.fa-tabs__icon {
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 8.6cqh;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid rgba(110, 96, 78, 0.5);
+}
+
+.fa-tabs__btn.is-active { color: #ffd9b0; }
+
+.fa-tabs__btn.is-active .fa-tabs__icon {
+  border-color: rgba(228, 62, 42, 0.95);
+  box-shadow: 0 0 10px rgba(228, 62, 42, 0.6), inset 0 0 10px rgba(255, 90, 40, 0.35);
+}
+
+/* ── подсказка под алтарём ──────────────────────────────────── */
+.fa-hint {
+  margin: 0;
+  padding: 0 8px 4px;
+  text-align: center;
+  font-size: 12px;
+  color: #9e9384;
+}

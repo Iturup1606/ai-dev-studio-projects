@@ -24,6 +24,9 @@ const {
   calcEquipStatBonus, aggregateEquipSpecials,
 } = require('./equipment-data');
 const {
+  RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES, craftPool, poolCost, poolMaterials,
+} = require('./craft-pool');
+const {
   rollEquipmentItem,
   midpointBonus,
   compactCombatBonus,
@@ -3549,6 +3552,88 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
           user: publicState(user),
           item,
           costPaid: cost,
+        },
+      };
+      markResult(result);
+      await saveDataToDisk();
+      return result;
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+// 1.9.0: экран кузницы по концепт-макету — «СЛУЧАЙНЫЙ ПРЕДМЕТ — 1 ИЗ 3».
+// Игрок выбирает слот + редкость, платит среднюю цену по пулу и получает
+// случайный предмет из оставшихся кандидатов (см. backend/craft-pool.js).
+app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+      const slot = String(req.body?.slot || '');
+      const rarity = String(req.body?.rarity || '');
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      if (!RANDOM_CRAFT_SLOTS.includes(slot)) return { status: 400, body: { error: 'unknown slot', code: 'BAD_SLOT' } };
+      if (!RANDOM_CRAFT_RARITIES.includes(rarity)) return { status: 400, body: { error: 'unknown rarity', code: 'BAD_RARITY' } };
+
+      applyPassiveIncome(user);
+      normalizeEquipment(user);
+
+      const forgeLvl = user.buildings?.kuznitsa?.level || 1;
+      const needForge = CRAFT_RARITY_FORGE_LVL[rarity] || 1;
+      if (forgeLvl < needForge) {
+        return { status: 400, body: { error: `Нужна Кузница ${needForge} уровня, чтобы ковать предметы этой редкости`, code: 'FORGE_RARITY_LOCKED', needForgeLevel: needForge } };
+      }
+
+      const pool = craftPool(CRAFT_RECIPES, slot, rarity, user.equipmentInventory);
+      if (!pool.length) {
+        return { status: 409, body: { error: 'Все предметы этой группы уже скованы — продайте лишнее или смените редкость', code: 'CRAFT_POOL_EMPTY' } };
+      }
+
+      const discount = kuznitsaDiscount(user);
+      const cost = applyCraftCost(poolCost(pool), discount);
+      if (!canPayCost(user, cost)) return { status: 400, body: { error: insufficientCostError(user, cost) } };
+
+      const craftMaterials = poolMaterials(pool);
+      if (Object.keys(craftMaterials).length) {
+        ensureUserMaterials(user);
+        if (!canPayMaterials(user, craftMaterials)) {
+          return { status: 400, body: { error: insufficientMaterialsError(user, craftMaterials), code: 'CRAFT_NEED_MATERIALS' } };
+        }
+      }
+
+      const recipe = pool[Math.floor(Math.random() * pool.length)];
+      const add = backpackAddItem(user, 'equip', recipe.id, 1);
+      if (!add.ok) return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
+
+      const charge = ac.chargeResources(user, cost, {
+        actionType: 'equipment_craft_random',
+        requestId: req.securityContext?.requestId,
+        meta: { slot, rarity, recipeId: recipe.id },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
+
+      const roll = rollEquipmentItem(enrichRecipe(recipe));
+      user.equipmentRolls[recipe.id] = roll;
+      user.equipmentInventory.push(recipe.id);
+      questProgress(user, 'crafts');
+      const item = {
+        ...enrichRecipe(recipe),
+        roll,
+        bonus: roll.bonus,
+        bonusText: formatCombatBonus(roll.bonus),
+        power: roll.power,
+        rolled: true,
+      };
+      const result = {
+        status: 200,
+        body: {
+          user: publicState(user),
+          item,
+          costPaid: cost,
+          candidates: pool.map((r) => r.id),
+          pickedId: recipe.id,
         },
       };
       markResult(result);

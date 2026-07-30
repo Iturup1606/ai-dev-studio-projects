@@ -466,6 +466,25 @@ export function useGameActions(ctx) {
     }
   }
 
+  // 1.9.0: ковка случайного предмета «1 из 3» на экране-алтаре. Показ награды
+  // (setCraftReveal) остаётся за вызывающим — сначала докручивается барабан,
+  // потом открывается карточка выпавшего предмета.
+  async function handleCraftRandom(slot, rarity) {
+    try {
+      const data = await api('/api/equipment/craft-random', { userId, slot, rarity });
+      setUser(data.user);
+      setError('');
+      return data;
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+      throw e;
+    }
+  }
+
+  function revealCraftedItem(item) {
+    if (item) setCraftReveal(item);
+  }
+
   async function handleSellEquip(item) {
     if (!(await confirm({ title: t('confirm.sellTitle'), message: t('confirm.sellMsg', { name: item?.name || '' }), confirmLabel: t('confirm.sellOk') }))) return;
     try {
@@ -477,5 +496,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleStatUpgrade, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleStatUpgrade, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

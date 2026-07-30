@@ -363,6 +363,8 @@ function GameApp() {
     handleMaterialCraft,
     handleUseCrafted,
     handleCraft,
+    handleCraftRandom,
+    revealCraftedItem,
     handleSellEquip,
   } = useGameActions({
     advanceTutorialServer,
@@ -516,6 +518,8 @@ function GameApp() {
         handleAllocateExpertise,
         handleStatUpgrade,
         handleCraft,
+        handleCraftRandom,
+        revealCraftedItem,
         handleDestroy,
         handleExpandBackpack,
         handleFuse,

@@ -29,6 +29,11 @@ export function miscUiAsset(id) {
   return assetUrl(`/images/ui/misc/icon-${id}.webp`);
 }
 
+/** Кузница: фон алтаря крафта и иконки слотов/вкладок (/images/forge/) */
+export function forgeAsset(name) {
+  return assetUrl(`/images/forge/${name}.webp`);
+}
+
 /** Castle map building */
 export function buildingAsset(id) {
   return assetUrl(`/images/buildings/${id}.webp`);

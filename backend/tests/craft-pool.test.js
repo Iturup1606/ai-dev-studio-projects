@@ -1,0 +1,115 @@
+// Кузница «случайный предмет 1 из 3» (1.9.0).
+//
+// Экран крафта переехал на концепт-макет: слот снизу, редкость слева, три
+// кандидата вокруг руны, кнопка кует СЛУЧАЙНОГО из них. Здесь проверяется то,
+// на чём такая механика ломается: цена пула, исключение уже скованных вещей и
+// то, что роут действительно закрыт уровнем кузницы и берёт цену пула, а не
+// цену конкретного предмета.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const {
+  RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES, craftGroup, craftPool, poolCost, poolMaterials,
+} = require('../craft-pool');
+const { CRAFT_RECIPES } = require('../equipment-data');
+
+describe('пул случайного крафта', () => {
+  it('каталог даёт ровно 3 кандидата на каждую пару слот+редкость', () => {
+    for (const slot of RANDOM_CRAFT_SLOTS) {
+      for (const rarity of RANDOM_CRAFT_RARITIES) {
+        const group = craftGroup(CRAFT_RECIPES, slot, rarity);
+        assert.equal(group.length, 3, `${slot}/${rarity}: макет рассчитан на 3 предмета`);
+      }
+    }
+  });
+
+  it('уже скованные предметы выпадают из пула', () => {
+    const group = craftGroup(CRAFT_RECIPES, 'weapon', 'common');
+    const owned = [group[0].id];
+    const pool = craftPool(CRAFT_RECIPES, 'weapon', 'common', owned);
+    assert.equal(pool.length, 2);
+    assert.ok(!pool.some((r) => r.id === group[0].id), 'скованный предмет не должен предлагаться');
+  });
+
+  it('пустой пул, когда скованы все три', () => {
+    const owned = craftGroup(CRAFT_RECIPES, 'ring', 'rare').map((r) => r.id);
+    assert.deepEqual(craftPool(CRAFT_RECIPES, 'ring', 'rare', owned), []);
+  });
+
+  it('цена пула — среднее по кандидатам вверх, а не минимум и не максимум', () => {
+    const pool = [
+      { cost: { gold: 100, stone: 10 } },
+      { cost: { gold: 200, stone: 20 } },
+      { cost: { gold: 301, stone: 30 } },
+    ];
+    assert.deepEqual(poolCost(pool), { gold: 201, stone: 20 });
+  });
+
+  // 1.9.0: цена внутри редкости плоская, поэтому ковка второй и третьей
+  // легендарки стоит ровно столько же — на это и жаловались игроки.
+  it('цена не растёт после того, как один предмет уже скован', () => {
+    const group = craftGroup(CRAFT_RECIPES, 'weapon', 'legendary');
+    const full = poolCost(craftPool(CRAFT_RECIPES, 'weapon', 'legendary', []));
+    const afterOne = poolCost(craftPool(CRAFT_RECIPES, 'weapon', 'legendary', [group[0].id]));
+    const afterTwo = poolCost(craftPool(CRAFT_RECIPES, 'weapon', 'legendary', [group[0].id, group[1].id]));
+    assert.deepEqual(afterOne, full, 'вторая легендарка стоит столько же');
+    assert.deepEqual(afterTwo, full, 'третья — тоже');
+    assert.equal(full.crystals, 3000, 'алмазы фиксированы');
+  });
+
+  it('цена пула = цене предмета, когда все предметы редкости стоят одинаково', () => {
+    const group = craftGroup(CRAFT_RECIPES, 'ring', 'epic');
+    assert.deepEqual(poolCost(group), group[0].cost);
+  });
+
+  it('пустой пул стоит пусто (нет деления на ноль)', () => {
+    assert.deepEqual(poolCost([]), {});
+  });
+
+  it('материалы берём максимумом по пулу — недоплатить нельзя', () => {
+    const pool = [
+      { materials: { boss_heart: 2 } },
+      { materials: { boss_heart: 5, dragon_shard: 1 } },
+      {},
+    ];
+    assert.deepEqual(poolMaterials(pool), { boss_heart: 5, dragon_shard: 1 });
+  });
+});
+
+describe('роут /api/equipment/craft-random', () => {
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const idx = SRC.indexOf("app.post('/api/equipment/craft-random'");
+  const route = SRC.slice(idx, idx + 3600);
+
+  it('роут зарегистрирован', () => {
+    assert.ok(idx > 0, 'роут должен существовать');
+  });
+
+  it('закрыт уровнем кузницы по редкости', () => {
+    assert.match(route, /CRAFT_RARITY_FORGE_LVL\[rarity\]/);
+    assert.match(route, /FORGE_RARITY_LOCKED/);
+  });
+
+  it('берёт цену пула со скидкой кузницы, а не цену предмета', () => {
+    assert.match(route, /applyCraftCost\(poolCost\(pool\), discount\)/);
+  });
+
+  it('пул строится с учётом инвентаря игрока', () => {
+    assert.match(route, /craftPool\(CRAFT_RECIPES, slot, rarity, user\.equipmentInventory\)/);
+  });
+
+  it('пустой пул отдаёт понятный код, а не 500', () => {
+    assert.match(route, /CRAFT_POOL_EMPTY/);
+  });
+
+  it('списание идёт через chargeResources (дедуп + аудит)', () => {
+    assert.match(route, /ac\.chargeResources\(user, cost/);
+  });
+
+  it('слот и редкость валидируются по белому списку', () => {
+    assert.match(route, /RANDOM_CRAFT_SLOTS\.includes\(slot\)/);
+    assert.match(route, /RANDOM_CRAFT_RARITIES\.includes\(rarity\)/);
+  });
+});

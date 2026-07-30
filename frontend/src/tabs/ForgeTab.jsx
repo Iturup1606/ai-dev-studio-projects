@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { fmt, normalizeAppError, findMissingSpendableResource, insufficientResourcesMessage, EQUIP_META, EQUIP_SLOTS } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
 import { useConfirm } from '../components/ConfirmDialog';
 import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipImageSrc } from '../utils/backpackItems';
 import { equipName, equipAffinityLabel, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
-import { materialAsset } from '../utils/imageAssets';
+import { materialAsset, forgeAsset } from '../utils/imageAssets';
+import ForgeAltar from '../components/ForgeAltar';
 import ResourceIcon from '../components/ResourceIcon';
 import NavIcon from '../components/NavIcon';
 import { api } from '../utils/api.js';
@@ -263,14 +264,46 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
   );
 }
 
-export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, embedded = false }) {
+// 1.9.0: три раздела кузницы листаются свайпом и стрелками — «Снаряжение»
+// (алтарь случайного крафта), «Материалы», «Амулеты».
+const SUB_TABS = ['gear', 'materials', 'amulets'];
+const SUB_TAB_LABEL = { gear: 'forge.tabGearShort', materials: 'forge.tabMaterialsShort', amulets: 'forge.tabAmuletsShort' };
+const SWIPE_MIN_PX = 48;
+
+export default function ForgeTab({ resources, recipes, onCraft, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, embedded = false }) {
   const { t } = useI18n();
   const confirm = useConfirm();
   const [filterSlot, setFilterSlot] = useState('all');
   const [craftMsg,   setCraftMsg]   = useState('');
   const [craftBusy, setCraftBusy] = useState(false);
   const [subTab, setSubTab]         = useState('gear');
+  const [showList, setShowList]     = useState(false);
+  const swipeRef = useRef(null);
   const slots = ['all', ...EQUIP_SLOTS];
+
+  function shiftSubTab(dir) {
+    const i = SUB_TABS.indexOf(subTab);
+    const next = SUB_TABS[(i + dir + SUB_TABS.length) % SUB_TABS.length];
+    setSubTab(next);
+  }
+
+  function onTouchStart(e) {
+    const touch = e.touches?.[0];
+    swipeRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }
+
+  function onTouchEnd(e) {
+    const start = swipeRef.current;
+    const touch = e.changedTouches?.[0];
+    swipeRef.current = null;
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // Горизонтальный свайп — только если он явно длиннее вертикального,
+    // иначе это обычная прокрутка страницы.
+    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    shiftSubTab(dx < 0 ? 1 : -1);
+  }
 
   // Зеркало backend kuznitsaDiscount: скидка начинается со 2 уровня кузницы.
   const discount = Math.min(0.6, ((kuznitsaLevel || 1) - 1) * 0.04);
@@ -317,15 +350,26 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
   }
 
   const body = (
-    <>
+    <div className="forge-swipe" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {!embedded && (
         <TabTitleRow titleImg={TAB_ICONS.forge} title={t('forge.title')} helpId="tabs.forge" />
       )}
 
-      <div className="castle-inner-tabs" style={{ marginBottom: 12 }}>
-        <button type="button" className={`cit-btn ${subTab === 'gear' ? 'cit-active' : ''}`} onClick={() => setSubTab('gear')}>{t('forge.tabGear')}</button>
-        <button type="button" className={`cit-btn ${subTab === 'materials' ? 'cit-active' : ''}`} onClick={() => setSubTab('materials')}>{t('forge.tabMaterials')}</button>
-        <button type="button" className={`cit-btn ${subTab === 'amulets' ? 'cit-active' : ''}`} onClick={() => setSubTab('amulets')}>{t('forge.tabAmulets')}</button>
+      {/* Шапка-«плита»: КУЗНИЦА · СНАРЯЖЕНИЕ ‹ › — листается стрелками и свайпом. */}
+      <div className="forge-subnav" style={{ backgroundImage: `url(${forgeAsset('header-plate')})` }}>
+        <button type="button" className="forge-subnav__arrow" onClick={() => shiftSubTab(-1)} aria-label={t('forge.prevSection')}>
+          <img src={forgeAsset('arrow-left')} alt="" />
+        </button>
+        <span className="forge-subnav__title">
+          <span className="forge-subnav__forge">{t('forge.title')}</span>
+          <span className="forge-subnav__section">{t(SUB_TAB_LABEL[subTab])}</span>
+        </span>
+        <button type="button" className="forge-subnav__arrow" onClick={() => shiftSubTab(1)} aria-label={t('forge.nextSection')}>
+          <img src={forgeAsset('arrow-right')} alt="" />
+        </button>
+      </div>
+      <div className="forge-subnav__dots" aria-hidden="true">
+        {SUB_TABS.map((s) => <i key={s} className={s === subTab ? 'is-on' : ''} />)}
       </div>
 
       {subTab === 'amulets' ? (
@@ -350,6 +394,23 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
         </div>
       )}
 
+      {/* Главный экран крафта — алтарь «случайный предмет 1 из 3». */}
+      <ForgeAltar
+        recipes={recipesList}
+        resources={resources}
+        materials={materials}
+        ownedIds={ownedIds}
+        kuznitsaLevel={kuznitsaLevel}
+        onCraftRandom={onCraftRandom}
+        onReveal={onReveal}
+      />
+
+      <button type="button" className="forge-catalog-toggle" onClick={() => setShowList((v) => !v)}>
+        {showList ? t('forge.catalogHide') : t('forge.catalogShow')}
+      </button>
+
+      {showList && (
+      <>
       <div className="forge-filter">
         {slots.map(s => (
           <button key={s} type="button" className={`cdx-filter-btn forge-filter-btn ${filterSlot === s ? 'cdx-filter-active' : ''}`}
@@ -434,7 +495,9 @@ export default function ForgeTab({ resources, recipes, onCraft, onMaterialCraft,
       </div>
       </>
       )}
-    </>
+      </>
+      )}
+    </div>
   );
 
   if (embedded) return body;

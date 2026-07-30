@@ -137,7 +137,22 @@ export function useGameSync(ctx) {
     setInventory(resolved.inventory);
   }, [user, equipmentCatalog]);
 
-  const activeEquipmentCatalog = equipmentCatalog.length ? equipmentCatalog : EQUIPMENT_CATALOG_LOCAL;
+  // Каталог сервера — источник истины, но локальный дополняет поля, которых
+  // старая версия сервера ещё не отдаёт (цвет комплекта, диапазоны ролла).
+  // Иначе после деплоя фронта карточка предмета молча теряет «что может выпасть».
+  const activeEquipmentCatalog = useMemo(() => {
+    if (!equipmentCatalog.length) return EQUIPMENT_CATALOG_LOCAL;
+    const localById = new Map(EQUIPMENT_CATALOG_LOCAL.map((r) => [r.id, r]));
+    return equipmentCatalog.map((r) => {
+      const local = localById.get(r.id);
+      if (!local) return r;
+      return {
+        ...r,
+        color: r.color || local.color,
+        rollRanges: r.rollRanges || local.rollRanges,
+      };
+    });
+  }, [equipmentCatalog]);
 
   useEffect(() => {
     if (!user?.id) return;

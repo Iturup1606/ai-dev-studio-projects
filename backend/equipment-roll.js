@@ -264,30 +264,72 @@ const FLAT_STAT_POOL = [
 /** Сколько свойств по редкости (чем выше — тем больше). */
 const RARITY_PROP_COUNT = { common: 2, rare: 3, epic: 3, legendary: 4 };
 
-function rollFlatValue(recipe, cfg, scale, rng = Math.random) {
+// 1.9.0: статы задаёт ЦВЕТ предмета — красный бьёт, золотой держит, фиолетовый
+// колдует. primary — гарантированный «главный» стат (он крупнее остальных),
+// weights — вероятность добора остальных свойств.
+const COLOR_STAT_PROFILE = {
+  red:    { primary: 'atk', weights: { atk: 0, spd: 20, hp: 14, def: 10, int: 3 } },
+  gold:   { primary: 'def', weights: { def: 0, hp: 30, spd: 8,  atk: 8,  int: 4 } },
+  violet: { primary: 'int', weights: { int: 0, spd: 18, hp: 14, def: 8,  atk: 3 } },
+};
+
+/** Границы ролла для стата — их же показываем игроку (мин/макс в карточке). */
+function flatValueRange(recipe, cfg, scale) {
   const base = basePowerForRecipe(recipe);
   const s = scale * cfg.mult;
-  const lo = Math.max(1, Math.round(base * s * 0.35));
-  const hi = Math.max(lo, Math.round(base * s * 0.85));
-  return randInt(lo, hi, rng);
+  const min = Math.max(1, Math.round(base * s * 0.35));
+  const max = Math.max(min, Math.round(base * s * 0.85));
+  return { min, max };
+}
+
+function rollFlatValue(recipe, cfg, scale, rng = Math.random) {
+  const { min, max } = flatValueRange(recipe, cfg, scale);
+  return randInt(min, max, rng);
+}
+
+/**
+ * Качество ролла внутри диапазона: нижняя треть — low (жёлтый), середина — mid
+ * (зелёный), верхняя треть — high (красный). Игрок сразу видит, максимальные
+ * ли характеристики выпали.
+ */
+function rollQuality(value, min, max) {
+  const lo = Number(min);
+  const hi = Number(max);
+  const v = Number(value);
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(v)) return null;
+  if (hi <= lo) return 'high';
+  const pos = (v - lo) / (hi - lo);
+  if (pos < 1 / 3) return 'low';
+  if (pos < 2 / 3) return 'mid';
+  return 'high';
 }
 
 /** Свойства = только фиксированные случайные числа (без заточки и процентов). */
 function rollFlatProps(recipe, cfg, affinity, rng = Math.random) {
-  const primaryKey = affinity === 'mage' ? 'int' : 'atk';
+  const profile = COLOR_STAT_PROFILE[recipe.color]
+    || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
+  const primaryKey = profile.primary;
   const count = RARITY_PROP_COUNT[recipe.rarity] || 2;
-  const pool = FLAT_STAT_POOL.filter((p) => {
-    if (affinity === 'warrior' && p.key === 'int') return false;
-    if (affinity === 'mage' && p.key === 'atk') return false;
-    return true;
-  });
-  const primaryDef = pool.find((p) => p.key === primaryKey) || pool[0];
-  const rest = pool.filter((p) => p !== primaryDef);
-  const chosen = [primaryDef, ...pickUniqueProps(rest, Math.max(0, count - 1), rng)];
+  const pool = FLAT_STAT_POOL
+    .filter((p) => p.key !== primaryKey && (profile.weights[p.key] || 0) > 0)
+    .map((p) => ({ ...p, weight: profile.weights[p.key] }));
+  const primaryDef = FLAT_STAT_POOL.find((p) => p.key === primaryKey) || FLAT_STAT_POOL[0];
+  const chosen = [primaryDef, ...pickUniqueProps(pool, Math.max(0, count - 1), rng)];
   return chosen.map((def, i) => {
     const scale = (def.key === 'hp' ? 1.2 : 1) * (i === 0 ? 1.6 : 1); // основной стат крупнее
-    const value = rollFlatValue(recipe, cfg, scale, rng);
-    return { key: def.key, label: def.label, value, isPercent: false, tier: 'normal', display: `+${value}` };
+    const { min, max } = flatValueRange(recipe, cfg, scale);
+    const value = randInt(min, max, rng);
+    return {
+      key: def.key,
+      label: def.label,
+      value,
+      min,
+      max,
+      quality: rollQuality(value, min, max),
+      isPercent: false,
+      tier: 'normal',
+      display: `+${value}`,
+    };
   });
 }
 
@@ -311,6 +353,7 @@ function rollEquipmentItem(recipe, rng = Math.random) {
     power,
     affinity,
     affinityLabel: AFFINITY_LABELS[affinity] || affinity,
+    color: recipe.color || null,
     grade: cfg.grade,
     craftedAt: Date.now(),
   };
@@ -455,6 +498,32 @@ function formatBonusRange() {
   return '';
 }
 
+/**
+ * Что МОЖЕТ выпасть у предмета — для показа до крафта.
+ * Возвращает { count, list: [{ key, label, min, max, primary }] }: главный стат
+ * гарантирован (он же крупнее), остальные выбираются случайно из списка.
+ * Диапазоны считаются той же формулой, что и сам ролл (flatValueRange).
+ */
+function rollPreviewRanges(recipe) {
+  const cfg = RARITY_CONFIG[recipe?.rarity || 'common'] || RARITY_CONFIG.common;
+  const affinity = resolveAffinity(recipe || {});
+  const profile = COLOR_STAT_PROFILE[recipe?.color]
+    || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
+  const count = RARITY_PROP_COUNT[recipe?.rarity] || 2;
+  const scaleOf = (key, primary) => (key === 'hp' ? 1.2 : 1) * (primary ? 1.6 : 1);
+  const entry = (def, primary) => ({
+    key: def.key,
+    label: def.label,
+    primary,
+    ...flatValueRange(recipe, cfg, scaleOf(def.key, primary)),
+  });
+  const primaryDef = FLAT_STAT_POOL.find((p) => p.key === profile.primary) || FLAT_STAT_POOL[0];
+  const others = FLAT_STAT_POOL
+    .filter((p) => p.key !== primaryDef.key && (profile.weights[p.key] || 0) > 0)
+    .map((p) => entry(p, false));
+  return { count, list: [entry(primaryDef, true), ...others] };
+}
+
 function enrichRecipeCombat(recipe) {
   const affinity = resolveAffinity(recipe);
   const cfg = RARITY_CONFIG[recipe.rarity || 'common'] || RARITY_CONFIG.common;
@@ -463,6 +532,10 @@ function enrichRecipeCombat(recipe) {
     affinity,
     affinityLabel: AFFINITY_LABELS[affinity] || affinity,
     grade: cfg.grade,
+    // Что может выпасть — показываем игроку до крафта (карточка предмета).
+    // bonus: {} — ролл считается от ЭТОГО же объекта (см. ниже), иначе превью
+    // покажет одни числа, а крафт выдаст другие.
+    rollRanges: rollPreviewRanges({ ...recipe, bonus: {} }),
     // Каталог без статов — только превью для крафта.
     bonus: {},
     bonusRange: null,
@@ -509,4 +582,8 @@ module.exports = {
   resolveAffinity,
   sellGoldForRecipe,
   calcItemPower,
+  rollQuality,
+  flatValueRange,
+  rollPreviewRanges,
+  COLOR_STAT_PROFILE,
 };

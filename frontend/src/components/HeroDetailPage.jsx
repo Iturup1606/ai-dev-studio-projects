@@ -16,6 +16,7 @@ import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfi
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
 import { assetUrl, uiAsset } from '../utils/imageAssets';
+import { gearSetProgress } from '../utils/gearSets';
 import './HeroDetailPage.css';
 
 const HERO_DETAIL_BACKGROUND = assetUrl('/images/backgrounds/hero-detail-chamber-bg-v1.webp');
@@ -122,6 +123,8 @@ export default function HeroDetailPage({
   // фолбэк для полей, которых сервер не прислал. Экипировка докидывается дельтой.
   const stats = hero.stats || hero.base || {};
   const gearAdd = gearStats || { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
+  // Комплекты по цвету надетого: показываем и активные, и «до бонуса не хватает».
+  const gearSetRows = gearSetProgress(Object.values(gear || {}).filter(Boolean));
   // Мощь = герой + вклад надетой экипировки (иначе цифра не реагировала на вещи).
   const power = estimateHeroPower(hero, gearAdd);
   // Порядок важен: СЕРВЕРНЫЙ профиль перекрывает каталожный, а не наоборот.
@@ -307,6 +310,25 @@ export default function HeroDetailPage({
                 <small>{COMBAT_STAT_META.hp.label}</small>
               </span>
             </div>
+
+            {/* 2б. Комплекты по цвету: 2+ предмета одного цвета и редкости
+                   усиливают «свои» статы цвета (см. utils/gearSets). */}
+            {gearSetRows.length > 0 && (
+              <div className="hdp-sets" data-testid="hero-gear-sets">
+                {gearSetRows.map((s) => (
+                  <span
+                    key={`${s.color}-${s.rarity}`}
+                    className={`hdp-set hdp-set--${s.color} ${s.pct > 0 ? 'is-active' : ''}`}
+                  >
+                    <i className="hdp-set__dot" aria-hidden />
+                    <b>{t(`gearSet.${s.color}`)} {s.pieces}/5</b>
+                    {s.pct > 0
+                      ? <small>+{s.pct}% {s.stats.map((k) => t(`gearSet.stat.${k}`)).join(' / ')}</small>
+                      : <small>{t('gearSet.needMore', { pct: s.nextPct })}</small>}
+                  </span>
+                ))}
+              </div>
+            )}
 
             {/* 3. Ряд навыков: 4 иконки с уровнями, «A» — ульта на первом */}
             {skills.length > 0 && (

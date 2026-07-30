@@ -2097,16 +2097,20 @@ describe('equipment combat rolls', () => {
     assert.ok(roll.props.every((p) => !p.isPercent));
   });
 
-  it('warrior primary prop is ATK, mage primary is INT', () => {
-    const warrior = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword'));
-    const mage = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'frost_halberd'));
-    assert.equal(warrior.affinity, 'warrior');
-    assert.equal(mage.affinity, 'mage');
-    const wRoll = rollEquipmentItem(warrior, () => 0.5);
-    const mRoll = rollEquipmentItem(mage, () => 0.5);
-    assert.equal(wRoll.sharpen, null);
-    assert.equal(wRoll.props[0].key, 'atk'); // основной стат — первый
-    assert.equal(mRoll.props[0].key, 'int');
+  // 1.9.0: главный стат задаёт ЦВЕТ предмета, а не affinity — красный бьёт,
+  // золотой держит, фиолетовый колдует (см. gear-sets.js, COLOR_STAT_PROFILE).
+  it('primary prop follows item color: red→ATK, gold→DEF, violet→INT', () => {
+    const red = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'rusty_axe'));
+    const gold = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'hunter_bow'));
+    const violet = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword'));
+    assert.equal(red.color, 'red');
+    assert.equal(gold.color, 'gold');
+    assert.equal(violet.color, 'violet');
+    const roll = (recipe) => rollEquipmentItem(recipe, () => 0.5);
+    assert.equal(roll(red).sharpen, null);
+    assert.equal(roll(red).props[0].key, 'atk'); // основной стат — первый
+    assert.equal(roll(gold).props[0].key, 'def');
+    assert.equal(roll(violet).props[0].key, 'int');
   });
 
   it('normalizes legacy str bonus to ATK', () => {

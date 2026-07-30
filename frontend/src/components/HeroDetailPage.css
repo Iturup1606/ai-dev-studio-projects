@@ -451,6 +451,44 @@
   width: 100%;
 }
 
+/* Комплекты по цвету снаряжения: 2+ предмета одного цвета и редкости. */
+.hdp-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 4px 0;
+}
+
+.hdp-set {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--hdp-set-color, rgba(200, 212, 232, 0.25));
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 10px;
+  color: rgba(226, 232, 240, 0.62);
+}
+
+.hdp-set b { font-size: 10px; color: var(--hdp-set-color, #cbd5e1); font-weight: 700; }
+.hdp-set small { font-size: 9px; }
+.hdp-set.is-active { background: color-mix(in srgb, var(--hdp-set-color) 16%, rgba(0, 0, 0, 0.45)); }
+.hdp-set.is-active small { color: #9ae6b4; }
+
+.hdp-set__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hdp-set-color, #94a3b8);
+  box-shadow: 0 0 6px var(--hdp-set-color, transparent);
+}
+
+.hdp-set--red { --hdp-set-color: #e0533f; }
+.hdp-set--gold { --hdp-set-color: #e8b94d; }
+.hdp-set--violet { --hdp-set-color: #9b6cf0; }
+
 .hdp-stat {
   flex: 1;
   display: flex;

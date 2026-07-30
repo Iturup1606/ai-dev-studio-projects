@@ -107,81 +107,33 @@ function upgradeCost(building, level) {
 // (BP.upgradeCostFor('castle', …)) — здесь отдельной формулы нет.
 
 // ── Forge / equipment craft ──────────────────────────────────
-// Common tier-1 gear ≈ 25k total; scales by rarity × tier within slot line
-// 1.5.8: крафт был слишком дешёвым/частым — игроки быстро ковали эпик. Поднимаем
-// базу и множители редкости (эпик ×5→×9, легенда ×10→×20). Плюс к цене добавлены
-// материалы из боссовых сундуков (GEAR_MATERIAL_REQ ниже) — крафт стал редким.
-const GEAR_BASE_TOTAL = 40000;
-const GEAR_RARITY_MULT = { common: 1, rare: 3, epic: 9, legendary: 20 };
-// Материалы, требуемые для крафта по редкости (фармятся из боссовых сундуков —
-// заставляют копить). common — без материалов, дальше по нарастающей.
-// 1.7.0 (решение владельца): шмотки были недоступны — материалы удешевлены
-// на ~30–40% (эпик: эссенция 6→4, осколок дракона 2→1; легенда: сердце 2→1).
-const GEAR_MATERIAL_REQ = {
-  common: {},
-  uncommon: { magic_essence: 1 },
-  rare: { magic_essence: 3, silver_shard: 1 },
-  epic: { magic_essence: 4, dragon_shard: 1, dark_relic: 1 },
-  legendary: { dragon_shard: 3, boss_heart: 1, ancient_seal: 1 },
-};
-const GEAR_TIER_STEP = 0.15; // +15% per step within same rarity line
-// 1.7.0 (решение владельца): до эпика включительно алмазы за крафт не берём
-// (rare/epic → 0), у легендарок цена в алмазах ограничена капом 3000💎.
-// Источник истины — сервер: клиент цену крафта не считает.
-const GEAR_CRYSTAL_SHARE = { common: 0, rare: 0, epic: 0, legendary: 0.006 };
-const GEAR_CRYSTAL_CAP = 3000; // максимум алмазов за один крафт (легендарки)
-/** Доля железа в стоимости эпика/легенды (остальное — дерево/камень/золото). */
-const GEAR_IRON_SHARE = { common: 0, rare: 0, epic: 0.10, legendary: 0.14 };
-
-const GEAR_SLOT_SPLITS = {
-  weapon: { wood: 0.40, stone: 0.40, gold: 0.20 },
-  armor:  { stone: 0.50, gold: 0.50 },
-  helm:   { wood: 0.25, stone: 0.35, gold: 0.40 },
-  boots:  { wood: 0.55, gold: 0.45 },
-  ring:   { gold: 0.70, stone: 0.30 },
+// 1.9.0 (решение владельца): ПЛОСКАЯ цена по редкости.
+//   - одна и та же цена для всех предметов редкости (без «тиров» внутри слота);
+//   - цена НЕ растёт от того, сколько легендарок уже сковано;
+//   - материалы из крафта снаряжения убраны совсем.
+// Прежняя схема (база × множитель редкости × тир) давала три разные цены внутри
+// одной редкости: вторая легендарка выходила дороже первой — игроки жаловались
+// именно на это (плюс клиентский фолбэк-каталог показывал старые 37–49к💎).
+//
+// Алмазы берём только за легендарки и ровно GEAR_CRYSTAL_CAP (3000💎).
+const GEAR_CRYSTAL_CAP = 3000; // алмазы за легендарный крафт — фикс, не растёт
+const GEAR_FLAT_COST = {
+  common:    { wood: 200000,  stone: 200000,  gold: 200000 },
+  uncommon:  { wood: 400000,  stone: 400000,  gold: 400000 },
+  rare:      { wood: 600000,  stone: 600000,  gold: 600000 },
+  epic:      { wood: 1400000, stone: 1400000, gold: 1400000, iron: 1400000 },
+  legendary: { wood: 3200000, stone: 3200000, gold: 3200000, iron: 3200000, crystals: GEAR_CRYSTAL_CAP },
 };
 
-function gearTierIndex(recipe, recipesInSlot) {
-  const line = recipesInSlot
-    .filter(r => r.rarity === recipe.rarity)
-    .sort((a, b) => a.reqLevel - b.reqLevel);
-  const idx = line.findIndex(r => r.id === recipe.id);
-  return idx >= 0 ? idx : 0;
-}
-
-function gearCraftCost(recipe, tierIndex = 0) {
-  const rarityMult = GEAR_RARITY_MULT[recipe.rarity] || 1;
-  const total = roundNice(GEAR_BASE_TOTAL * rarityMult * (1 + tierIndex * GEAR_TIER_STEP), 1000);
-  const crystalShare = GEAR_CRYSTAL_SHARE[recipe.rarity] || 0;
-  const ironShare = GEAR_IRON_SHARE[recipe.rarity] || 0;
-  // Кристаллы НЕ масштабируем (привязка к $), считаем от нескалированной базы.
-  // 1.7.0: цена в алмазах ограничена капом (легендарки ≤ 3000💎).
-  const crystals = crystalShare > 0 ? Math.min(roundNice(total * crystalShare, 10), GEAR_CRYSTAL_CAP) : 0;
-  const iron = ironShare > 0 ? roundNice(total * ironShare, 50) : 0;
-  const materialPool = total - crystals - iron;
-  const splits = GEAR_SLOT_SPLITS[recipe.slot] || GEAR_SLOT_SPLITS.weapon;
-  const splitSum = Object.values(splits).reduce((a, b) => a + b, 0);
-  const cost = {};
-  Object.entries(splits).forEach(([res, share]) => {
-    // Мягкие материалы (дерево/камень/золото) масштабируем ×ECON_SCALE.
-    cost[res] = roundNice(materialPool * (share / splitSum) * ECON_SCALE, res === 'crystals' ? 10 : 500);
-  });
-  if (crystals > 0) cost.crystals = crystals;
-  if (iron > 0) cost.iron = iron * ECON_SCALE;
-  return cost;
+/** Цена крафта по редкости. tierIndex оставлен в сигнатуре — он больше не влияет. */
+function gearCraftCost(recipe, _tierIndex = 0) {
+  const flat = GEAR_FLAT_COST[recipe?.rarity] || GEAR_FLAT_COST.common;
+  return { ...flat };
 }
 
 function attachGearCosts(recipes) {
-  const bySlot = {};
-  recipes.forEach(r => {
-    if (!bySlot[r.slot]) bySlot[r.slot] = [];
-    bySlot[r.slot].push(r);
-  });
-  return recipes.map(r => ({
-    ...r,
-    cost: gearCraftCost(r, gearTierIndex(r, bySlot[r.slot] || [])),
-    materials: GEAR_MATERIAL_REQ[r.rarity] || {},
-  }));
+  // materials: {} — снаряжение больше не требует материалов боссовых сундуков.
+  return recipes.map(r => ({ ...r, cost: gearCraftCost(r), materials: {} }));
 }
 
 // ── Hero level (gold) ───────────────────────────────────────
@@ -437,8 +389,6 @@ module.exports = {
   BUILDING_UPGRADE_BASE,
   BUILDING_UPGRADE_GROWTH,
   BUILDINGS_META,
-  GEAR_BASE_TOTAL,
-  GEAR_RARITY_MULT,
   researchCost,
   upgradeCost,
   gearCraftCost,
@@ -467,7 +417,6 @@ module.exports = {
   publicCastleTreasury,
   treasuryWeekKey,
   BALANCE_TARGETS,
-  GEAR_IRON_SHARE,
-  GEAR_MATERIAL_REQ,
+  GEAR_FLAT_COST,
   GEAR_CRYSTAL_CAP,
 };
