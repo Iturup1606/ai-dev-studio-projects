@@ -18,41 +18,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 11,
-     "max": 27
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 8,
-     "max": 20
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -79,41 +80,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 22,
-     "max": 54
+     "min": 12,
+     "max": 22
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 17,
-     "max": 41
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -140,41 +142,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 36,
-     "max": 87
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 27,
-     "max": 65
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -201,41 +204,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 91,
-     "max": 220
+     "min": 22,
+     "max": 36
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -262,41 +266,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 109,
-     "max": 264
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 82,
-     "max": 198
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -323,41 +328,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 133,
-     "max": 323
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 100,
-     "max": 242
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -385,41 +391,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 190,
-     "max": 462
+     "min": 30,
+     "max": 48
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 143,
-     "max": 347
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -447,41 +454,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 213,
-     "max": 518
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 160,
-     "max": 388
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -509,41 +517,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 244,
-     "max": 592
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 183,
-     "max": 444
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -572,41 +581,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 375,
-     "max": 910
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 281,
-     "max": 682
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -635,41 +645,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 414,
-     "max": 1005
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 310,
-     "max": 754
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -698,41 +709,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 444,
-     "max": 1077
+     "min": 40,
+     "max": 62
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 333,
-     "max": 808
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -759,41 +771,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 11,
-     "max": 27
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 8,
-     "max": 20
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -820,41 +833,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 22,
-     "max": 54
+     "min": 12,
+     "max": 22
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 17,
-     "max": 41
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -881,41 +895,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 36,
-     "max": 87
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 27,
-     "max": 65
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -942,41 +957,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 91,
-     "max": 220
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -1003,41 +1019,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 109,
-     "max": 264
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 82,
-     "max": 198
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -1064,41 +1081,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 133,
-     "max": 323
+     "min": 22,
+     "max": 36
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 100,
-     "max": 242
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -1126,41 +1144,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 190,
-     "max": 462
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 143,
-     "max": 347
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -1188,41 +1207,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 213,
-     "max": 518
+     "min": 30,
+     "max": 48
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 160,
-     "max": 388
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -1250,41 +1270,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 244,
-     "max": 592
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 183,
-     "max": 444
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -1313,41 +1334,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 375,
-     "max": 910
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 281,
-     "max": 682
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -1376,41 +1398,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 414,
-     "max": 1005
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 310,
-     "max": 754
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -1439,41 +1462,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 444,
-     "max": 1077
+     "min": 40,
+     "max": 62
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 333,
-     "max": 808
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -1500,41 +1524,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 11,
-     "max": 27
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 8,
-     "max": 20
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -1561,41 +1586,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 22,
-     "max": 54
+     "min": 12,
+     "max": 22
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 17,
-     "max": 41
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -1622,41 +1648,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 36,
-     "max": 87
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 27,
-     "max": 65
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -1683,41 +1710,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 91,
-     "max": 220
+     "min": 22,
+     "max": 36
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -1744,41 +1772,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 109,
-     "max": 264
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 82,
-     "max": 198
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -1805,41 +1834,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 133,
-     "max": 323
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 100,
-     "max": 242
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -1867,41 +1897,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 190,
-     "max": 462
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 143,
-     "max": 347
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -1929,41 +1960,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 213,
-     "max": 518
+     "min": 30,
+     "max": 48
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 160,
-     "max": 388
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -1991,41 +2023,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 244,
-     "max": 592
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 183,
-     "max": 444
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -2054,41 +2087,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 375,
-     "max": 910
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 281,
-     "max": 682
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -2117,41 +2151,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 414,
-     "max": 1005
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 310,
-     "max": 754
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -2180,41 +2215,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 444,
-     "max": 1077
+     "min": 40,
+     "max": 62
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 333,
-     "max": 808
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -2241,41 +2277,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 11,
-     "max": 27
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 8,
-     "max": 20
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -2302,41 +2339,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 22,
-     "max": 54
+     "min": 12,
+     "max": 22
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 17,
-     "max": 41
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -2363,41 +2401,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 36,
-     "max": 87
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 27,
-     "max": 65
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -2424,41 +2463,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 91,
-     "max": 220
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -2485,41 +2525,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 109,
-     "max": 264
+     "min": 22,
+     "max": 36
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 82,
-     "max": 198
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -2546,41 +2587,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 133,
-     "max": 323
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 100,
-     "max": 242
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -2608,41 +2650,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 190,
-     "max": 462
+     "min": 30,
+     "max": 48
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 143,
-     "max": 347
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -2670,41 +2713,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 213,
-     "max": 518
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 160,
-     "max": 388
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -2732,41 +2776,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 244,
-     "max": 592
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 183,
-     "max": 444
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -2795,41 +2840,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 375,
-     "max": 910
+     "min": 40,
+     "max": 62
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 281,
-     "max": 682
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -2858,41 +2904,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 414,
-     "max": 1005
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 310,
-     "max": 754
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -2921,41 +2968,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 444,
-     "max": 1077
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 333,
-     "max": 808
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -2982,41 +3030,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 11,
-     "max": 27
+     "min": 12,
+     "max": 22
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 8,
-     "max": 20
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 7,
-     "max": 17
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -3043,41 +3092,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 22,
-     "max": 54
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 17,
-     "max": 41
+     "min": 6,
+     "max": 11
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 14,
-     "max": 34
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -3104,41 +3154,42 @@
   "grade": "C",
   "rollRanges": {
    "count": 2,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 36,
-     "max": 87
+     "min": 12,
+     "max": 22
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 27,
-     "max": 65
+     "min": 6,
+     "max": 11
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 22,
-     "max": 54
+     "min": 6,
+     "max": 11
     }
    ]
   },
@@ -3165,41 +3216,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 91,
-     "max": 220
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 57,
-     "max": 138
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -3226,41 +3278,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 109,
-     "max": 264
+     "min": 22,
+     "max": 36
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 82,
-     "max": 198
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 68,
-     "max": 165
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -3287,41 +3340,42 @@
   "grade": "B",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 133,
-     "max": 323
+     "min": 22,
+     "max": 36
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 100,
-     "max": 242
+     "min": 11,
+     "max": 18
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 83,
-     "max": 202
+     "min": 11,
+     "max": 18
     }
    ]
   },
@@ -3349,41 +3403,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 190,
-     "max": 462
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 143,
-     "max": 347
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 119,
-     "max": 289
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -3411,41 +3466,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 213,
-     "max": 518
+     "min": 30,
+     "max": 48
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 160,
-     "max": 388
+     "min": 15,
+     "max": 24
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 133,
-     "max": 324
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -3473,41 +3529,42 @@
   "grade": "A",
   "rollRanges": {
    "count": 3,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 244,
-     "max": 592
+     "min": 30,
+     "max": 48
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 183,
-     "max": 444
+     "min": 15,
+     "max": 24
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 152,
-     "max": 370
+     "min": 15,
+     "max": 24
     }
    ]
   },
@@ -3536,41 +3593,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "atk",
      "label": "Атака",
      "primary": true,
-     "min": 375,
-     "max": 910
+     "min": 40,
+     "max": 62
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 281,
-     "max": 682
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 234,
-     "max": 568
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -3599,41 +3657,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "int",
      "label": "Интеллект",
      "primary": true,
-     "min": 414,
-     "max": 1005
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 310,
-     "max": 754
+     "min": 20,
+     "max": 31
     },
     {
      "key": "def",
      "label": "Защита",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 259,
-     "max": 628
+     "min": 20,
+     "max": 31
     }
    ]
   },
@@ -3662,41 +3721,42 @@
   "grade": "S",
   "rollRanges": {
    "count": 4,
+   "percent": true,
    "list": [
     {
      "key": "def",
      "label": "Защита",
      "primary": true,
-     "min": 444,
-     "max": 1077
+     "min": 40,
+     "max": 62
     },
     {
      "key": "atk",
      "label": "Атака",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "hp",
      "label": "Здоровье",
      "primary": false,
-     "min": 333,
-     "max": 808
+     "min": 20,
+     "max": 31
     },
     {
      "key": "spd",
      "label": "Скорость",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     },
     {
      "key": "int",
      "label": "Интеллект",
      "primary": false,
-     "min": 277,
-     "max": 673
+     "min": 20,
+     "max": 31
     }
    ]
   },

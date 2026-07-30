@@ -12,12 +12,16 @@ import {
 import {
   COMBAT_STAT_META, formatCombatStat, formatHeroHp, resolveCombatProfile,
 } from '../utils/heroDisplay';
-import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfig';
+import { EXPERTISE_STAT_ORDER } from '../utils/expertiseConfig';
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
 import { assetUrl, uiAsset } from '../utils/imageAssets';
 import { gearSetProgress } from '../utils/gearSets';
 import './HeroDetailPage.css';
+
+// Клетки статов в карточке показывают БОЕВЫЕ значения, а порядок берут от
+// экспертизы (str/int/sta/agi/acc) — здесь перевод одного в другое.
+const EXPERTISE_TO_COMBAT = { str: 'atk', int: 'int', sta: 'def', agi: 'spd', acc: 'crit' };
 
 const HERO_DETAIL_BACKGROUND = assetUrl('/images/backgrounds/hero-detail-chamber-bg-v1.webp');
 
@@ -294,12 +298,16 @@ export default function HeroDetailPage({
             {/* 2. Боевые характеристики как в кодексе: ATK/INT/DEF/SPD/CRIT + HP */}
             <div className="hdp-stats" data-testid="hero-stats">
               {EXPERTISE_STAT_ORDER.map((k) => {
-                const meta = expertiseStatMeta(k);
+                // Значения тут БОЕВЫЕ (atk/int/def/spd/crit), поэтому и подписи
+                // боевые. Раньше брались подписи экспертизы, и клетка «Защита»
+                // выходила под ярлыком «Здоровье» — в карточке было два HP.
+                const combatKey = EXPERTISE_TO_COMBAT[k];
+                const meta = COMBAT_STAT_META[combatKey];
                 return (
                   <span key={k} className="hdp-stat">
                     <StatIcon icon={meta?.icon} />
                     <b>{k === 'acc' ? formatCombatStat('crit', combatStats.acc) : combatStats[k]}</b>
-                    <small>{meta?.labelKey ? t(meta.labelKey) : meta?.label}</small>
+                    <small>{meta?.label}</small>
                   </span>
                 );
               })}

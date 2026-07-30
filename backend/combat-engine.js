@@ -29,6 +29,16 @@ const THREAT_WEIGHT = { tank: 4, cavalry: 1.4, support: 1, mage: 0.8, archer: 0.
 const COMBAT_TARGETING = { tankFocus: 6, rangedCoverPenalty: 0.12 };
 const ROLE_COUNTER = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
 const ROLE_COUNTER_BONUS = 1.18;
+// 1.9.1 (решение владельца): «у монстров должны быть разные слабости, чтобы игрок
+// менял составы». Кольцо контр в игре было и раньше, но давало всего +18% и
+// нигде не показывалось — менять отряд ради него смысла не было. Теперь у каждого
+// монстра есть ЯВНАЯ слабость (weakTo), она видна игроку до боя и бьёт заметно.
+const MONSTER_WEAKNESS_BONUS = 1.35;
+
+/** Роль, которая контрит цель по кольцу контр (кто «бьёт» эту роль). */
+function counterRoleFor(role) {
+  return Object.keys(ROLE_COUNTER).find((attacker) => ROLE_COUNTER[attacker] === role) || null;
+}
 const ELEMENT_COUNTER = {
   fire: 'ice',
   ice: 'lightning',
@@ -45,6 +55,8 @@ function elementCounterMultiplier(attackerElement, defenderElement) {
   }
   return ELEMENT_COUNTER[attackerElement] === defenderElement ? ELEMENT_COUNTER_BONUS : 1;
 }
+
+const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при старом масштабе точности (HERO_STAT_SCALE)
 
 const RAGE_PER_ACTION = 16;
 const RAGE_PER_HIT_TAKEN = 12;
@@ -103,7 +115,12 @@ function createSeededRng(seedStr) {
   };
 }
 
-function roleCounterMultiplier(attackerRole, defenderRole) {
+function roleCounterMultiplier(attackerRole, defenderRole, defender = null) {
+  // Явная слабость монстра сильнее общего кольца контр — ради неё и стоит
+  // перекраивать отряд. У героев (PvP/арена) кольцо остаётся прежним.
+  if (defender?.weakTo && attackerRole && defender.weakTo === attackerRole) {
+    return MONSTER_WEAKNESS_BONUS;
+  }
   return ROLE_COUNTER[attackerRole] === defenderRole ? ROLE_COUNTER_BONUS : 1;
 }
 
@@ -155,7 +172,9 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   const specs = attacker.equipSpecials || {};
   const critBonus = (attacker.critChanceBonus || 0)
     + statusPower(attacker, 'buff_crit', currentRound) * 0.1;
-  const critChance = Math.max(0.05, Math.min(0.55, acc * 0.004 + critBonus));
+  // 1.9.1: точность поднята ×3 вместе с остальными статами — коэффициент делим
+  // на тот же множитель, чтобы кривая крита осталась прежней и все не упёрлись в кап.
+  const critChance = Math.max(0.05, Math.min(0.55, acc * ACC_CRIT_COEF + critBonus));
   const isCrit = rng() < critChance;
   // Кап крит-множителя: критурон стакается из статов+талантов+легендарок без предела
   // и раньше сдерживался только HIT_CAP (что делало крит-билды сильнее против жирных
@@ -653,7 +672,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       return false;
     }
-    const roleMult = roleCounterMultiplier(attacker.role, target.role);
+    const roleMult = roleCounterMultiplier(attacker.role, target.role, target);
     const elemMult = elementCounterMultiplier(attacker.element, target.element);
     const counterMult = roleMult * elemMult;
     const buffPow = statusPower(attacker, 'buff', round);
@@ -1570,6 +1589,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 }
 
 module.exports = {
+  counterRoleFor,
+  MONSTER_WEAKNESS_BONUS,
   inferRole,
   simulateBattle,
   createSeededRng,

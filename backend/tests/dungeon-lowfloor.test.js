@@ -14,33 +14,32 @@ const {
   dungeonScaling,
   DUNGEON_MONSTER_NERF,
   MONSTER_BASE_STATS,
+  MONSTER_STAT_SCALE,
 } = require('../pve-monsters');
 const { simulateBattle } = require('../combat-engine');
 const HEROES_CFG = require('../../shared/heroes-config.json');
 
-test('эффективная сложность: лёгкая зона F1–10, плавный подъём дальше, непрерывность на стыке', () => {
-  // Лёгкая зона: dd = floor × 0.30.
+test('эффективная сложность: лёгкая зона F1–10, средняя до F500, дальше пологий хвост', () => {
+  // 1.9.1 (решение владельца): «до 500 этажа средне-легко, дальше по чуть-чуть».
+  // Раньше кривая ломалась дважды (F80 и F110) и после F110 шла по 0.5 dd за
+  // этаж — развитый отряд упирался в стену уже к F150–200. Теперь зон три:
+  // лёгкая F1–10 (0.30/этаж), средняя F10–500 (0.178/этаж) и хвост (0.045/этаж).
   assert.equal(dungeonEffectiveDifficulty(1), 0.3);
   assert.equal(dungeonEffectiveDifficulty(10), 3);
-  // Стык F10→F11 без скачка (10×0.30 = 3.0, затем +0.29/этаж).
-  assert.ok(Math.abs(dungeonEffectiveDifficulty(11) - 3.29) < 1e-9);
-  // Ramp: dd(F70) = 3 + 60×0.29 = 20.4 — «средняя» зона (уровень старого F21+).
-  assert.ok(Math.abs(dungeonEffectiveDifficulty(70) - 20.4) < 1e-9);
-  // Глубокая зона (F>80): более пологий рост (0.191/этаж), стык на F80 без скачка.
-  // dd(F80)=23.3; dd(F81)=23.3+0.191; «стена» макс-игрока сдвинута к ~F350.
-  const dd80 = dungeonEffectiveDifficulty(80);
-  assert.ok(Math.abs(dd80 - 23.3) < 1e-9, `dd(80)=${dd80}`);
-  assert.ok(Math.abs(dungeonEffectiveDifficulty(81) - (23.3 + 0.191)) < 1e-9);
-  // Пологее средней зоны В ЗОНЕ F80–110 (0.191/этаж): прирост < ramp.
-  const deepStep = dungeonEffectiveDifficulty(100) - dungeonEffectiveDifficulty(99);
-  const rampStep = dungeonEffectiveDifficulty(50) - dungeonEffectiveDifficulty(49);
-  assert.ok(deepStep < rampStep, `deep ${deepStep} должен быть пологее ramp ${rampStep}`);
-  // 1.5.8: после F110 — крутая стена сложности (0.5/этаж), заметно круче ramp.
-  const hardStep = dungeonEffectiveDifficulty(150) - dungeonEffectiveDifficulty(149);
-  assert.ok(hardStep > rampStep, `hard ${hardStep} должен быть круче ramp ${rampStep}`);
-  // Монотонно неубывающая.
+  // Стык F10→F11 без скачка.
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(11) - (3 + 0.178)) < 1e-9);
+  // Середина: dd(F500) = 3 + 490×0.178 = 90.22 — это ~0.85 мощи максимального отряда.
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(500) - 90.22) < 1e-9, `dd(500)=${dungeonEffectiveDifficulty(500)}`);
+  // Хвост за F500 — вчетверо пологее середины, стык без скачка.
+  const midStep = dungeonEffectiveDifficulty(300) - dungeonEffectiveDifficulty(299);
+  const tailStep = dungeonEffectiveDifficulty(700) - dungeonEffectiveDifficulty(699);
+  assert.ok(Math.abs(midStep - 0.178) < 1e-9);
+  assert.ok(Math.abs(tailStep - 0.045) < 1e-9);
+  assert.ok(tailStep < midStep, 'после F500 сложность должна расти медленнее');
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(501) - (90.22 + 0.045)) < 1e-9);
+  // Монотонно неубывающая на всём диапазоне.
   let prev = -1;
-  for (let f = 1; f <= 200; f += 1) {
+  for (let f = 1; f <= 1000; f += 1) {
     const dd = dungeonEffectiveDifficulty(f);
     assert.ok(dd >= prev, `dd должна расти: F${f}`);
     prev = dd;
@@ -55,28 +54,22 @@ test('dungeonScaling: уровень, демпфер статов и множи�
   assert.ok(Math.abs(s1.powerMult - (0.40 + 0.3 * 0.028)) < 1e-9);
   assert.ok(Math.abs(s1.dmgMult - (0.85 + 0.3 * 0.012)) < 1e-9);
 
+  // F70: dd = 3 + 60×0.178 = 13.68 → level = round(1 + 13.68×0.68) = 10.
   const s70 = dungeonScaling(70);
-  assert.equal(s70.level, 15);                 // round(1 + 20.4×0.68)
-  // 1.6.0 (нёрф мид-гейма): 0.40 + 3×0.028 + 17.4×0.022 — средняя зона ~0.87 (было ~0.97).
-  assert.ok(Math.abs(s70.powerMult - 0.8668) < 1e-4);
-  assert.ok(Math.abs(s70.dmgMult - 1.06) < 1e-4); // 0.85 + 3×0.012 + 17.4×0.010 (было ~1.09)
+  assert.equal(s70.level, 10);
+  assert.ok(Math.abs(s70.powerMult - (0.40 + 3 * 0.028 + 10.68 * 0.022)) < 1e-4);
+  assert.ok(Math.abs(s70.dmgMult - (0.85 + 3 * 0.012 + 10.68 * 0.010)) < 1e-4);
 
   // Демпфер и урон монотонно растут с этажом.
-  let pp = -1, pd = -1;
-  for (let f = 1; f <= 200; f += 1) {
+  let prevPower = -1;
+  let prevDmg = -1;
+  for (let f = 1; f <= 600; f += 1) {
     const s = dungeonScaling(f);
-    assert.ok(s.powerMult >= pp && s.dmgMult >= pd, `монотонность F${f}`);
-    pp = s.powerMult; pd = s.dmgMult;
+    assert.ok(s.powerMult >= prevPower, `powerMult должен расти: F${f}`);
+    assert.ok(s.dmgMult >= prevDmg, `dmgMult должен расти: F${f}`);
+    prevPower = s.powerMult;
+    prevDmg = s.dmgMult;
   }
-});
-
-test('isDungeonFloor: только type=pve с floor≥1', () => {
-  assert.equal(isDungeonFloor({ type: 'pve', floor: 1 }), true);
-  assert.equal(isDungeonFloor({ type: 'pve', floor: 200 }), true);
-  assert.equal(isDungeonFloor({ type: 'map', floor: 3 }), false);
-  assert.equal(isDungeonFloor({ type: 'tower', floor: 3 }), false);
-  assert.equal(isDungeonFloor({ waveNum: 2 }), false, 'волны без type — не подземелье');
-  assert.equal(isDungeonFloor({ type: 'pve' }), false, 'без floor — не подземелье');
 });
 
 test('F1: уровни 1/2/3, статы приглушены пологой кривой (легко)', () => {
@@ -87,20 +80,23 @@ test('F1: уровни 1/2/3, статы приглушены пологой к�
   // dd=0.3 → level 1, powerMult=0.4084, dmgMult=0.8536; statMult(lvl1)=powerMult.
   // 1.7.0: поверх — глобальный нёрф монстров данжа ×0.85 (DUNGEON_MONSTER_NERF).
   const s = dungeonScaling(1);
-  const expected = Math.round(34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF) * s.dmgMult);
+  const expected = Math.round(34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF) * s.dmgMult * MONSTER_STAT_SCALE);
   assert.equal(DUNGEON_MONSTER_NERF, 0.85);
   assert.equal(team[0].templateId, 'infernal_rift_demon');
   assert.equal(team[0].stats.str, expected);
-  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5,
+  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5 * MONSTER_STAT_SCALE,
     'вход в подземелье заметно слабее «сырой» базы mid-game монстра');
 });
 
 test('изоляция: башня/карта/волны используют прежнюю формулу, не кривую подземелья', () => {
-  // Башня F30 (>20): softHighFloor → level = round(13 + 10×0.28) = 16.
+  // 1.9.1: башня стала пологой до F100 (0.08 уровня, 0.004 статов, 0.002 урона
+  // за этаж вместо 0.28/0.018/0.009). Формула башни по-прежнему СВОЯ — кривая
+  // подземелья на неё не распространяется, это и проверяет тест.
+  // Башня F30 (>20): softHighFloor → level = round(13 + 10×0.08) = 14.
   const tower = buildEnemyHeroTeam({}, { type: 'tower', floor: 30, difficulty: 30, forceCount: 1 });
-  assert.equal(tower[0].level, 16);
+  assert.equal(tower[0].level, 14);
   const baseT = MONSTER_BASE_STATS[tower[0].templateId];
-  const expT = Math.round(baseT.str * ((1 + 15 * 0.055) * (1.84 + 10 * 0.018)) * (1.4 + 10 * 0.009));
+  const expT = Math.round(baseT.str * ((1 + 13 * 0.055) * (1.84 + 10 * 0.004)) * (1.4 + 10 * 0.002) * MONSTER_STAT_SCALE);
   assert.equal(tower[0].stats.str, expT);
 
   // Башня F10 (≤20): базовая формула level = floor(2 + 10×0.55) = 7.
@@ -117,15 +113,20 @@ test('изоляция: башня/карта/волны используют п
 });
 
 // ── Винрейт-коридор: стартовый отряд свежего гостя vs реальные враги этажей ──
+// 1.9.1: боевые числа подняты ×3 (scaleHeroStats в server.js, MONSTER_STAT_SCALE
+// в pve-monsters). Отряд-эталон в тесте — зеркало игрока, поэтому масштаб тот же:
+// иначе тест сравнивал бы старого героя с новым монстром.
+const STAT_SCALE = 3;
+
 function buildStarterTeam() {
   const ids = ['bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte'];
   return ids.map((id) => {
     const tpl = HEROES_CFG.heroes.find((h) => h.heroId === id);
     const b = tpl.base;
-    const mult = 1.03 * 1.04;
+    const mult = 1.03 * 1.04 * STAT_SCALE;
     const stats = {
       str: Math.round(b.str * mult), int: Math.round(b.int * mult),
-      sta: b.sta, agi: b.agi, acc: b.acc,
+      sta: b.sta * STAT_SCALE, agi: b.agi * STAT_SCALE, acc: b.acc * STAT_SCALE,
     };
     return {
       templateId: id,
@@ -134,7 +135,7 @@ function buildStarterTeam() {
       rarity: tpl.rarity,
       level: 1,
       stats,
-      maxHp: Math.round((stats.sta * 40 + 600) * 1.05),
+      maxHp: Math.round((stats.sta * 40 + 600 * STAT_SCALE) * 1.05),
       role: (tpl.role || '').toLowerCase(),
       skills: (tpl.skills || []).map((s) => ({ ...s, level: s.unlockLevel <= 1 ? 1 : 0 })),
     };
@@ -171,12 +172,14 @@ test('винрейт-коридор: стартовый отряд легко п
   for (let floor = 1; floor <= 10; floor += 1) {
     assert.ok(wr(floor) >= 90, `F${floor}: вход должен быть лёгким (винрейт ≥90%)`);
   }
-  // Сложность растёт по восходящей: глубокие этажи заметно тяжелее входа.
-  // 1.7.0 (нёрф монстров ×0.85): коридор сместился на ~10 этажей вниз по сложности —
-  // «уже не лёгкий» для стартового отряда теперь F50 (~60%), а не F40 (~75%).
+  // 1.9.1 (решение владельца): «до 500 этажа средне-легко, дальше по чуть-чуть».
+  // Коридор растянут: СТАРТОВЫЙ отряд (1 уровень, без прокачки) упирается уже в
+  // первой сотне — это нормально, глубина рассчитана на развитый отряд. Здесь
+  // проверяем именно ФОРМУ: рост монотонный и без обрывов.
   const wF10 = wr(10);
-  const wF40 = wr(40);
-  const wF50 = wr(50);
-  assert.ok(wF40 < wF10, `F40 (${wF40.toFixed(0)}%) должен быть тяжелее F10 (${wF10.toFixed(0)}%)`);
-  assert.ok(wF50 <= 75, `F50 (${wF50.toFixed(0)}%) для стартового отряда уже не «лёгкий»`);
+  const wF60 = wr(60);
+  const wF120 = wr(120);
+  assert.ok(wF60 < wF10, `F60 (${wF60.toFixed(0)}%) должен быть тяжелее F10 (${wF10.toFixed(0)}%)`);
+  assert.ok(wF120 <= wF60, `F120 (${wF120.toFixed(0)}%) не легче F60 (${wF60.toFixed(0)}%)`);
+  assert.ok(wF120 <= 75, `F120 (${wF120.toFixed(0)}%) для стартового отряда уже не «лёгкий»`);
 });

@@ -587,6 +587,8 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
 export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLevel }) {
   const { t } = useI18n();
   const [pickingSlot, setPickingSlot] = useState(null);
+  // Делитель бонуса витрины — синхронно с backend DISPLAY_BONUS_DIVISOR.
+  const DISPLAY_BONUS_DIVISOR = 10;
   // Расписание: 2 слота с замка 1, 3-й с 4, 4-й с 7, 5-й с 10, 6-й с 13 (синхронно с backend).
   const unlockedCount = castleLevel >= 13 ? 6 : castleLevel >= 10 ? 5 : castleLevel >= 7 ? 4 : castleLevel >= 4 ? 3 : 2;
 
@@ -595,7 +597,9 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
     const hero = heroes.find(h => h.uid === heroUid);
     if (!hero) return 0;
     const stat = (hero.stats || {})[slotDef.boost] || 0;
-    return Math.floor(stat / 3); // усилено — раньше было /8, слоты теперь ощутимо мощнее
+    // Зеркало backend DISPLAY_BONUS_DIVISOR. 1.9.1: было /3 — выставленный герой
+    // отдавал отряду треть своего стата и решал бой сильнее собственной прокачки.
+    return Math.floor(stat / DISPLAY_BONUS_DIVISOR);
   }
 
   const DISPLAY_MAX = 2; // 1.5.8: одновременно можно выставить только 2 героев

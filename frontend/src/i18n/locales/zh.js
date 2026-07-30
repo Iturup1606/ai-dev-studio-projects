@@ -1889,6 +1889,9 @@ export default {
     needMore: '再一件 → +{pct}%',
     title: '颜色套装',
   },
+  weakness: {
+    short: '⚔ 弱点：{role}',
+  },
   equipReveal: {
     close: '关闭', sharpenSection: '强化', sharpen: '强化', propsSection: '属性',
     equip: '装备', unequip: '卸下', sell: '出售', powerSuffix: '战力',
@@ -1896,6 +1899,8 @@ export default {
     rangesSection: '可能的属性',
     rangesHint: '将从列表中随机出 {n} 条属性',
     guaranteed: '必出',
+  
+    rangesPercent: '按佩戴英雄的属性百分比计算',
   },
   info: { close: '关闭帮助', title: '帮助', help: '帮助：{title}', tip: '提示' },
   battleScene: {

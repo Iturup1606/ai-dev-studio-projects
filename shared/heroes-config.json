@@ -10,19 +10,19 @@
       "class": "танк",
       "rarity": "common",
       "stats": {
-        "str": 84,
-        "int": 33,
-        "sta": 126,
-        "agi": 50,
-        "acc": 51
+        "str": 252,
+        "int": 99,
+        "sta": 378,
+        "agi": 150,
+        "acc": 153
       },
       "combatProfile": {
-        "hp": 5640,
-        "atk": 84,
-        "def": 55,
-        "spd": 70,
+        "hp": 16920,
+        "atk": 252,
+        "def": 165,
+        "spd": 210,
         "crit": 4,
-        "int": 33
+        "int": 99
       },
       "element": "⛰️",
       "elementLabel": "Earth",
@@ -109,19 +109,19 @@
       "class": "лучник",
       "rarity": "common",
       "stats": {
-        "str": 85,
-        "int": 42,
-        "sta": 59,
-        "agi": 96,
-        "acc": 67
+        "str": 255,
+        "int": 126,
+        "sta": 177,
+        "agi": 288,
+        "acc": 201
       },
       "combatProfile": {
-        "hp": 2960,
-        "atk": 85,
-        "def": 30,
-        "spd": 95,
+        "hp": 8880,
+        "atk": 255,
+        "def": 90,
+        "spd": 285,
         "crit": 12,
-        "int": 42
+        "int": 126
       },
       "element": "🍃",
       "elementLabel": "Wind",
@@ -198,19 +198,19 @@
       "class": "универсал",
       "rarity": "common",
       "stats": {
-        "str": 90,
-        "int": 67,
-        "sta": 101,
-        "agi": 60,
-        "acc": 38
+        "str": 270,
+        "int": 201,
+        "sta": 303,
+        "agi": 180,
+        "acc": 114
       },
       "combatProfile": {
-        "hp": 4640,
-        "atk": 90,
-        "def": 40,
-        "spd": 82,
+        "hp": 13920,
+        "atk": 270,
+        "def": 120,
+        "spd": 246,
         "crit": 6,
-        "int": 67
+        "int": 201
       },
       "element": "💧",
       "elementLabel": "Water",
@@ -294,19 +294,19 @@
       "class": "атакер",
       "rarity": "common",
       "stats": {
-        "str": 125,
-        "int": 37,
-        "sta": 102,
-        "agi": 50,
-        "acc": 40
+        "str": 375,
+        "int": 111,
+        "sta": 306,
+        "agi": 150,
+        "acc": 120
       },
       "combatProfile": {
-        "hp": 4680,
-        "atk": 125,
-        "def": 45,
-        "spd": 60,
+        "hp": 14040,
+        "atk": 375,
+        "def": 135,
+        "spd": 180,
         "crit": 10,
-        "int": 37
+        "int": 111
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -382,19 +382,19 @@
       "class": "танк",
       "rarity": "common",
       "stats": {
-        "str": 87,
-        "int": 32,
-        "sta": 125,
-        "agi": 53,
-        "acc": 57
+        "str": 261,
+        "int": 96,
+        "sta": 375,
+        "agi": 159,
+        "acc": 171
       },
       "combatProfile": {
-        "hp": 5600,
-        "atk": 87,
-        "def": 65,
-        "spd": 75,
+        "hp": 16800,
+        "atk": 261,
+        "def": 195,
+        "spd": 225,
         "crit": 4,
-        "int": 32
+        "int": 96
       },
       "element": "⛰️",
       "elementLabel": "Earth",
@@ -470,19 +470,19 @@
       "class": "танк",
       "rarity": "uncommon",
       "stats": {
-        "str": 104,
-        "int": 37,
-        "sta": 160,
-        "agi": 52,
-        "acc": 58
+        "str": 312,
+        "int": 111,
+        "sta": 480,
+        "agi": 156,
+        "acc": 174
       },
       "combatProfile": {
-        "hp": 7000,
-        "atk": 104,
-        "def": 85,
-        "spd": 65,
+        "hp": 21000,
+        "atk": 312,
+        "def": 255,
+        "spd": 195,
         "crit": 4,
-        "int": 37
+        "int": 111
       },
       "element": "⛰️",
       "elementLabel": "Earth",
@@ -567,19 +567,19 @@
       "class": "лучник",
       "rarity": "uncommon",
       "stats": {
-        "str": 105,
-        "int": 50,
-        "sta": 73,
-        "agi": 108,
-        "acc": 96
+        "str": 315,
+        "int": 150,
+        "sta": 219,
+        "agi": 324,
+        "acc": 288
       },
       "combatProfile": {
-        "hp": 3520,
-        "atk": 105,
-        "def": 38,
-        "spd": 88,
+        "hp": 10560,
+        "atk": 315,
+        "def": 114,
+        "spd": 264,
         "crit": 14,
-        "int": 50
+        "int": 150
       },
       "element": "🍃",
       "elementLabel": "Wind",
@@ -658,19 +658,19 @@
       "class": "универсал",
       "rarity": "uncommon",
       "stats": {
-        "str": 114,
-        "int": 90,
-        "sta": 129,
-        "agi": 73,
-        "acc": 53
+        "str": 342,
+        "int": 270,
+        "sta": 387,
+        "agi": 219,
+        "acc": 159
       },
       "combatProfile": {
-        "hp": 5760,
-        "atk": 114,
-        "def": 50,
-        "spd": 90,
+        "hp": 17280,
+        "atk": 342,
+        "def": 150,
+        "spd": 270,
         "crit": 8,
-        "int": 90
+        "int": 270
       },
       "element": "💧",
       "elementLabel": "Water",
@@ -696,7 +696,10 @@
           "name": "Blood Prayer",
           "behavior": {
             "teamHeal": true,
-            "rageBelow": { "threshold": 0.5, "mult": 1.3 }
+            "rageBelow": {
+              "threshold": 0.5,
+              "mult": 1.3
+            }
           },
           "desc": "Heals an ally; stronger if the ally is below 50% HP.",
           "unlockLevel": 1,
@@ -757,19 +760,19 @@
       "class": "маг",
       "rarity": "uncommon",
       "stats": {
-        "str": 66,
-        "int": 190,
-        "sta": 97,
-        "agi": 71,
-        "acc": 67
+        "str": 198,
+        "int": 570,
+        "sta": 291,
+        "agi": 213,
+        "acc": 201
       },
       "combatProfile": {
-        "hp": 4480,
-        "atk": 66,
-        "def": 42,
-        "spd": 92,
+        "hp": 13440,
+        "atk": 198,
+        "def": 126,
+        "spd": 276,
         "crit": 10,
-        "int": 190
+        "int": 570
       },
       "element": "🌑",
       "elementLabel": "Shadow",
@@ -850,19 +853,19 @@
       "class": "ассасин",
       "rarity": "uncommon",
       "stats": {
-        "str": 154,
-        "int": 39,
-        "sta": 79,
-        "agi": 130,
-        "acc": 62
+        "str": 462,
+        "int": 117,
+        "sta": 237,
+        "agi": 390,
+        "acc": 186
       },
       "combatProfile": {
-        "hp": 3760,
-        "atk": 154,
-        "def": 35,
-        "spd": 112,
+        "hp": 11280,
+        "atk": 462,
+        "def": 105,
+        "spd": 336,
         "crit": 16,
-        "int": 39
+        "int": 117
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -937,19 +940,19 @@
       "class": "атакер",
       "rarity": "uncommon",
       "stats": {
-        "str": 155,
-        "int": 45,
-        "sta": 127,
-        "agi": 58,
-        "acc": 51
+        "str": 465,
+        "int": 135,
+        "sta": 381,
+        "agi": 174,
+        "acc": 153
       },
       "combatProfile": {
-        "hp": 5680,
-        "atk": 155,
-        "def": 70,
-        "spd": 62,
+        "hp": 17040,
+        "atk": 465,
+        "def": 210,
+        "spd": 186,
         "crit": 12,
-        "int": 45
+        "int": 135
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1029,19 +1032,19 @@
       "class": "танк",
       "rarity": "rare",
       "stats": {
-        "str": 115,
-        "int": 46,
-        "sta": 187,
-        "agi": 55,
-        "acc": 64
+        "str": 345,
+        "int": 138,
+        "sta": 561,
+        "agi": 165,
+        "acc": 192
       },
       "combatProfile": {
-        "hp": 8080,
-        "atk": 115,
-        "def": 95,
-        "spd": 65,
+        "hp": 24240,
+        "atk": 345,
+        "def": 285,
+        "spd": 195,
         "crit": 6,
-        "int": 46
+        "int": 138
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -1075,7 +1078,10 @@
           "behavior": {
             "shield": true,
             "buffDef": true,
-            "reflect": { "duration": 2, "power": 1.5 }
+            "reflect": {
+              "duration": 2,
+              "power": 1.5
+            }
           }
         },
         {
@@ -1124,19 +1130,19 @@
       "class": "универсал",
       "rarity": "rare",
       "stats": {
-        "str": 137,
-        "int": 64,
-        "sta": 138,
-        "agi": 65,
-        "acc": 42
+        "str": 411,
+        "int": 192,
+        "sta": 414,
+        "agi": 195,
+        "acc": 126
       },
       "combatProfile": {
-        "hp": 6120,
-        "atk": 137,
-        "def": 60,
-        "spd": 80,
+        "hp": 18360,
+        "atk": 411,
+        "def": 180,
+        "spd": 240,
         "crit": 14,
-        "int": 64
+        "int": 192
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1219,19 +1225,19 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 69,
-        "int": 209,
-        "sta": 110,
-        "agi": 72,
-        "acc": 55
+        "str": 207,
+        "int": 627,
+        "sta": 330,
+        "agi": 216,
+        "acc": 165
       },
       "combatProfile": {
-        "hp": 5000,
-        "atk": 69,
-        "def": 52,
-        "spd": 96,
+        "hp": 15000,
+        "atk": 207,
+        "def": 156,
+        "spd": 288,
         "crit": 12,
-        "int": 209
+        "int": 627
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -1310,19 +1316,19 @@
       "class": "лучник",
       "rarity": "rare",
       "stats": {
-        "str": 136,
-        "int": 72,
-        "sta": 90,
-        "agi": 129,
-        "acc": 94
+        "str": 408,
+        "int": 216,
+        "sta": 270,
+        "agi": 387,
+        "acc": 282
       },
       "combatProfile": {
-        "hp": 4200,
-        "atk": 136,
-        "def": 48,
-        "spd": 108,
+        "hp": 12600,
+        "atk": 408,
+        "def": 144,
+        "spd": 324,
         "crit": 16,
-        "int": 72
+        "int": 216
       },
       "element": "🌙",
       "elementLabel": "Moon",
@@ -1403,19 +1409,19 @@
       "class": "ассасин",
       "rarity": "rare",
       "stats": {
-        "str": 181,
-        "int": 65,
-        "sta": 95,
-        "agi": 140,
-        "acc": 48
+        "str": 543,
+        "int": 195,
+        "sta": 285,
+        "agi": 420,
+        "acc": 144
       },
       "combatProfile": {
-        "hp": 4400,
-        "atk": 181,
-        "def": 45,
-        "spd": 118,
+        "hp": 13200,
+        "atk": 543,
+        "def": 135,
+        "spd": 354,
         "crit": 18,
-        "int": 65
+        "int": 195
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -1503,19 +1509,19 @@
       "class": "конница",
       "rarity": "rare",
       "stats": {
-        "str": 183,
-        "int": 61,
-        "sta": 153,
-        "agi": 115,
-        "acc": 47
+        "str": 549,
+        "int": 183,
+        "sta": 459,
+        "agi": 345,
+        "acc": 141
       },
       "combatProfile": {
-        "hp": 6720,
-        "atk": 183,
-        "def": 75,
-        "spd": 105,
+        "hp": 20160,
+        "atk": 549,
+        "def": 225,
+        "spd": 315,
         "crit": 14,
-        "int": 61
+        "int": 183
       },
       "element": "🌑",
       "elementLabel": "Dusk",
@@ -1593,19 +1599,19 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 65,
-        "int": 198,
-        "sta": 109,
-        "agi": 62,
-        "acc": 54
+        "str": 195,
+        "int": 594,
+        "sta": 327,
+        "agi": 186,
+        "acc": 162
       },
       "combatProfile": {
-        "hp": 4960,
-        "atk": 65,
-        "def": 55,
-        "spd": 78,
+        "hp": 14880,
+        "atk": 195,
+        "def": 165,
+        "spd": 234,
         "crit": 12,
-        "int": 198
+        "int": 594
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -1689,19 +1695,19 @@
       "class": "атакер",
       "rarity": "rare",
       "stats": {
-        "str": 202,
-        "int": 69,
-        "sta": 149,
-        "agi": 73,
-        "acc": 51
+        "str": 606,
+        "int": 207,
+        "sta": 447,
+        "agi": 219,
+        "acc": 153
       },
       "combatProfile": {
-        "hp": 6560,
-        "atk": 202,
-        "def": 70,
-        "spd": 82,
+        "hp": 19680,
+        "atk": 606,
+        "def": 210,
+        "spd": 246,
         "crit": 14,
-        "int": 69
+        "int": 207
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1749,7 +1755,10 @@
           "name": "Raid Fury",
           "behavior": {
             "buffAtk": true,
-            "rageBelow": { "threshold": 0.6, "mult": 1.25 }
+            "rageBelow": {
+              "threshold": 0.6,
+              "mult": 1.25
+            }
           },
           "desc": "ATK up when below 60% HP.",
           "unlockLevel": 10,
@@ -1780,19 +1789,19 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 59,
-        "int": 188,
-        "sta": 111,
-        "agi": 68,
-        "acc": 55
+        "str": 177,
+        "int": 564,
+        "sta": 333,
+        "agi": 204,
+        "acc": 165
       },
       "combatProfile": {
-        "hp": 5040,
-        "atk": 59,
-        "def": 62,
-        "spd": 92,
+        "hp": 15120,
+        "atk": 177,
+        "def": 186,
+        "spd": 276,
         "crit": 12,
-        "int": 188
+        "int": 564
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -1877,19 +1886,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 94,
-        "int": 281,
-        "sta": 148,
-        "agi": 78,
-        "acc": 73
+        "str": 282,
+        "int": 843,
+        "sta": 444,
+        "agi": 234,
+        "acc": 219
       },
       "combatProfile": {
-        "hp": 6520,
-        "atk": 94,
-        "def": 70,
-        "spd": 90,
+        "hp": 19560,
+        "atk": 282,
+        "def": 210,
+        "spd": 270,
         "crit": 14,
-        "int": 281
+        "int": 843
       },
       "element": "☠️",
       "elementLabel": "Plague",
@@ -1971,19 +1980,19 @@
       "class": "конница",
       "rarity": "epic",
       "stats": {
-        "str": 258,
-        "int": 89,
-        "sta": 198,
-        "agi": 144,
-        "acc": 58
+        "str": 774,
+        "int": 267,
+        "sta": 594,
+        "agi": 432,
+        "acc": 174
       },
       "combatProfile": {
-        "hp": 8520,
-        "atk": 258,
-        "def": 85,
-        "spd": 120,
+        "hp": 25560,
+        "atk": 774,
+        "def": 255,
+        "spd": 360,
         "crit": 16,
-        "int": 89
+        "int": 267
       },
       "element": "⚡",
       "elementLabel": "Storm",
@@ -2001,7 +2010,9 @@
           "cooldown": 1,
           "behavior": {
             "aoe": true,
-            "extraAttack": { "chance": 0.35 }
+            "extraAttack": {
+              "chance": 0.35
+            }
           }
         },
         {
@@ -2069,19 +2080,19 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 270,
-        "int": 64,
-        "sta": 330,
-        "agi": 70,
-        "acc": 110
+        "str": 810,
+        "int": 192,
+        "sta": 990,
+        "agi": 210,
+        "acc": 330
       },
       "combatProfile": {
-        "hp": 13800,
-        "atk": 270,
-        "def": 185,
-        "spd": 66,
+        "hp": 41400,
+        "atk": 810,
+        "def": 555,
+        "spd": 198,
         "crit": 10,
-        "int": 64
+        "int": 192
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2140,7 +2151,10 @@
           "name": "Iron Vein",
           "behavior": {
             "buffDef": true,
-            "reflect": { "duration": 2, "power": 1.5 }
+            "reflect": {
+              "duration": 2,
+              "power": 1.5
+            }
           },
           "desc": "Converts excess DEF into a damage reflection.",
           "unlockLevel": 10,
@@ -2156,7 +2170,7 @@
       "base": {
         "str": 19,
         "int": 8,
-        "sta": 24,
+        "sta": 73,
         "agi": 7,
         "acc": 14
       },
@@ -2171,19 +2185,19 @@
       "class": "ассасин",
       "rarity": "epic",
       "stats": {
-        "str": 257,
-        "int": 93,
-        "sta": 128,
-        "agi": 179,
-        "acc": 66
+        "str": 771,
+        "int": 279,
+        "sta": 384,
+        "agi": 537,
+        "acc": 198
       },
       "combatProfile": {
-        "hp": 5720,
-        "atk": 257,
-        "def": 62,
-        "spd": 132,
+        "hp": 17160,
+        "atk": 771,
+        "def": 186,
+        "spd": 396,
         "crit": 20,
-        "int": 93
+        "int": 279
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2263,19 +2277,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 87,
-        "int": 265,
-        "sta": 152,
-        "agi": 73,
-        "acc": 73
+        "str": 261,
+        "int": 795,
+        "sta": 456,
+        "agi": 219,
+        "acc": 219
       },
       "combatProfile": {
-        "hp": 6680,
-        "atk": 87,
-        "def": 78,
-        "spd": 82,
+        "hp": 20040,
+        "atk": 261,
+        "def": 234,
+        "spd": 246,
         "crit": 14,
-        "int": 265
+        "int": 795
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -2362,19 +2376,19 @@
       "class": "универсал",
       "rarity": "epic",
       "stats": {
-        "str": 162,
-        "int": 76,
-        "sta": 186,
-        "agi": 84,
-        "acc": 55
+        "str": 486,
+        "int": 228,
+        "sta": 558,
+        "agi": 252,
+        "acc": 165
       },
       "combatProfile": {
-        "hp": 8040,
-        "atk": 162,
-        "def": 82,
-        "spd": 105,
+        "hp": 24120,
+        "atk": 486,
+        "def": 246,
+        "spd": 315,
         "crit": 12,
-        "int": 76
+        "int": 228
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2454,19 +2468,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 115,
-        "int": 334,
-        "sta": 153,
-        "agi": 82,
-        "acc": 78
+        "str": 345,
+        "int": 1002,
+        "sta": 459,
+        "agi": 246,
+        "acc": 234
       },
       "combatProfile": {
-        "hp": 6720,
-        "atk": 115,
-        "def": 64,
-        "spd": 88,
+        "hp": 20160,
+        "atk": 345,
+        "def": 192,
+        "spd": 264,
         "crit": 14,
-        "int": 334
+        "int": 1002
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -2553,19 +2567,19 @@
       "class": "атакер",
       "rarity": "epic",
       "stats": {
-        "str": 267,
-        "int": 92,
-        "sta": 184,
-        "agi": 97,
-        "acc": 62
+        "str": 801,
+        "int": 276,
+        "sta": 552,
+        "agi": 291,
+        "acc": 186
       },
       "combatProfile": {
-        "hp": 7960,
-        "atk": 267,
-        "def": 80,
-        "spd": 112,
+        "hp": 23880,
+        "atk": 801,
+        "def": 240,
+        "spd": 336,
         "crit": 20,
-        "int": 92
+        "int": 276
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2643,19 +2657,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 81,
-        "int": 255,
-        "sta": 165,
-        "agi": 75,
-        "acc": 77
+        "str": 243,
+        "int": 765,
+        "sta": 495,
+        "agi": 225,
+        "acc": 231
       },
       "combatProfile": {
-        "hp": 7200,
-        "atk": 81,
-        "def": 92,
-        "spd": 86,
+        "hp": 21600,
+        "atk": 243,
+        "def": 276,
+        "spd": 258,
         "crit": 14,
-        "int": 255
+        "int": 765
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2736,19 +2750,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 107,
-        "int": 317,
-        "sta": 153,
-        "agi": 93,
-        "acc": 77
+        "str": 321,
+        "int": 951,
+        "sta": 459,
+        "agi": 279,
+        "acc": 231
       },
       "combatProfile": {
-        "hp": 6720,
-        "atk": 107,
-        "def": 66,
-        "spd": 116,
+        "hp": 20160,
+        "atk": 321,
+        "def": 198,
+        "spd": 348,
         "crit": 14,
-        "int": 317
+        "int": 951
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2834,19 +2848,19 @@
       "class": "атакер",
       "rarity": "epic",
       "stats": {
-        "str": 270,
-        "int": 92,
-        "sta": 221,
-        "agi": 73,
-        "acc": 75
+        "str": 810,
+        "int": 276,
+        "sta": 663,
+        "agi": 219,
+        "acc": 225
       },
       "combatProfile": {
-        "hp": 9440,
-        "atk": 270,
-        "def": 120,
-        "spd": 55,
+        "hp": 28320,
+        "atk": 810,
+        "def": 360,
+        "spd": 165,
         "crit": 16,
-        "int": 92
+        "int": 276
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2883,7 +2897,10 @@
           "icon": "💀",
           "name": "Executioner's Glee",
           "behavior": {
-            "execute": { "threshold": 0.35, "mult": 1.35 }
+            "execute": {
+              "threshold": 0.35,
+              "mult": 1.35
+            }
           },
           "desc": "Huge bonus damage below 35% HP targets.",
           "unlockLevel": 5,
@@ -2925,19 +2942,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 99,
-        "int": 297,
-        "sta": 155,
-        "agi": 88,
-        "acc": 77
+        "str": 297,
+        "int": 891,
+        "sta": 465,
+        "agi": 264,
+        "acc": 231
       },
       "combatProfile": {
-        "hp": 6800,
-        "atk": 99,
-        "def": 74,
-        "spd": 108,
+        "hp": 20400,
+        "atk": 297,
+        "def": 222,
+        "spd": 324,
         "crit": 14,
-        "int": 297
+        "int": 891
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3019,19 +3036,19 @@
       "class": "лучник",
       "rarity": "epic",
       "stats": {
-        "str": 220,
-        "int": 80,
-        "sta": 95,
-        "agi": 175,
-        "acc": 105
+        "str": 660,
+        "int": 240,
+        "sta": 285,
+        "agi": 525,
+        "acc": 315
       },
       "combatProfile": {
-        "hp": 5800,
-        "atk": 220,
-        "def": 46,
-        "spd": 116,
+        "hp": 17400,
+        "atk": 660,
+        "def": 138,
+        "spd": 348,
         "crit": 18,
-        "int": 80
+        "int": 240
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3112,19 +3129,19 @@
       "class": "конница",
       "rarity": "epic",
       "stats": {
-        "str": 235,
-        "int": 70,
-        "sta": 185,
-        "agi": 120,
-        "acc": 45
+        "str": 705,
+        "int": 210,
+        "sta": 555,
+        "agi": 360,
+        "acc": 135
       },
       "combatProfile": {
-        "hp": 8800,
-        "atk": 235,
-        "def": 90,
-        "spd": 110,
+        "hp": 26400,
+        "atk": 705,
+        "def": 270,
+        "spd": 330,
         "crit": 14,
-        "int": 70
+        "int": 210
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3211,19 +3228,19 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 471,
-        "int": 165,
-        "sta": 244,
-        "agi": 114,
-        "acc": 84
+        "str": 1413,
+        "int": 495,
+        "sta": 732,
+        "agi": 342,
+        "acc": 252
       },
       "combatProfile": {
-        "hp": 10360,
-        "atk": 471,
-        "def": 150,
-        "spd": 95,
+        "hp": 31080,
+        "atk": 1413,
+        "def": 450,
+        "spd": 285,
         "crit": 14,
-        "int": 165
+        "int": 495
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -3301,19 +3318,19 @@
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
-        "str": 322,
-        "int": 148,
-        "sta": 238,
-        "agi": 110,
-        "acc": 70
+        "str": 966,
+        "int": 444,
+        "sta": 714,
+        "agi": 330,
+        "acc": 210
       },
       "combatProfile": {
-        "hp": 10120,
-        "atk": 322,
-        "def": 135,
-        "spd": 115,
+        "hp": 30360,
+        "atk": 966,
+        "def": 405,
+        "spd": 345,
         "crit": 12,
-        "int": 148
+        "int": 444
       },
       "element": "🌙",
       "elementLabel": "Light",
@@ -3393,19 +3410,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 157,
-        "int": 463,
-        "sta": 193,
-        "agi": 107,
-        "acc": 102
+        "str": 471,
+        "int": 1389,
+        "sta": 579,
+        "agi": 321,
+        "acc": 306
       },
       "combatProfile": {
-        "hp": 8320,
-        "atk": 157,
-        "def": 120,
-        "spd": 112,
+        "hp": 24960,
+        "atk": 471,
+        "def": 360,
+        "spd": 336,
         "crit": 13,
-        "int": 463
+        "int": 1389
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3493,19 +3510,19 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 260,
-        "int": 96,
-        "sta": 299,
-        "agi": 76,
-        "acc": 81
+        "str": 780,
+        "int": 288,
+        "sta": 897,
+        "agi": 228,
+        "acc": 243
       },
       "combatProfile": {
-        "hp": 12560,
-        "atk": 260,
-        "def": 230,
-        "spd": 70,
+        "hp": 37680,
+        "atk": 780,
+        "def": 690,
+        "spd": 210,
         "crit": 6,
-        "int": 96
+        "int": 288
       },
       "element": "🐉",
       "elementLabel": "Dragon",
@@ -3524,7 +3541,10 @@
           "behavior": {
             "shield": true,
             "buffDef": true,
-            "reflect": { "duration": 2, "power": 1.5 }
+            "reflect": {
+              "duration": 2,
+              "power": 1.5
+            }
           }
         },
         {
@@ -3547,7 +3567,10 @@
           "icon": "🔥",
           "name": "Wingfire Reflect",
           "behavior": {
-            "reflect": { "duration": 2, "power": 1.5 }
+            "reflect": {
+              "duration": 2,
+              "power": 1.5
+            }
           },
           "desc": "Reflects a portion of fire/physical damage.",
           "unlockLevel": 5,
@@ -3594,19 +3617,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 145,
-        "int": 428,
-        "sta": 191,
-        "agi": 89,
-        "acc": 91
+        "str": 435,
+        "int": 1284,
+        "sta": 573,
+        "agi": 267,
+        "acc": 273
       },
       "combatProfile": {
-        "hp": 8240,
-        "atk": 145,
-        "def": 145,
-        "spd": 82,
+        "hp": 24720,
+        "atk": 435,
+        "def": 435,
+        "spd": 246,
         "crit": 10,
-        "int": 428
+        "int": 1284
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -3691,19 +3714,19 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 488,
-        "int": 171,
-        "sta": 242,
-        "agi": 122,
-        "acc": 90
+        "str": 1464,
+        "int": 513,
+        "sta": 726,
+        "agi": 366,
+        "acc": 270
       },
       "combatProfile": {
-        "hp": 10280,
-        "atk": 488,
-        "def": 130,
-        "spd": 108,
+        "hp": 30840,
+        "atk": 1464,
+        "def": 390,
+        "spd": 324,
         "crit": 16,
-        "int": 171
+        "int": 513
       },
       "element": "✨",
       "elementLabel": "Holy",
@@ -3714,7 +3737,10 @@
           "icon": "⚔️",
           "name": "Final Verdict",
           "behavior": {
-            "execute": { "threshold": 0.4, "mult": 1.3 }
+            "execute": {
+              "threshold": 0.4,
+              "mult": 1.3
+            }
           },
           "desc": "Deals huge damage to one enemy; bonus damage if target is below 40% HP. Deletes weakened enemies; weaker vs high-HP tanks.",
           "unlockLevel": 1,
@@ -3785,19 +3811,19 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 459,
-        "int": 165,
-        "sta": 179,
-        "agi": 255,
-        "acc": 117
+        "str": 1377,
+        "int": 495,
+        "sta": 537,
+        "agi": 765,
+        "acc": 351
       },
       "combatProfile": {
-        "hp": 7760,
-        "atk": 459,
-        "def": 105,
-        "spd": 135,
+        "hp": 23280,
+        "atk": 1377,
+        "def": 315,
+        "spd": 405,
         "crit": 22,
-        "int": 165
+        "int": 495
       },
       "element": "🔥",
       "elementLabel": "Hellfire",
@@ -3809,7 +3835,9 @@
           "name": "Infernal Kiss",
           "behavior": {
             "buffAtk": true,
-            "stealAtk": { "duration": 2 }
+            "stealAtk": {
+              "duration": 2
+            }
           },
           "desc": "Attacks the weakest enemy and steals part of their ATK for 2 turns. Extremely fast and lethal; fragile if first attack fails.",
           "unlockLevel": 1,
@@ -3873,19 +3901,19 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 322,
-        "int": 130,
-        "sta": 349,
-        "agi": 78,
-        "acc": 93
+        "str": 966,
+        "int": 390,
+        "sta": 1047,
+        "agi": 234,
+        "acc": 279
       },
       "combatProfile": {
-        "hp": 14560,
-        "atk": 322,
-        "def": 210,
-        "spd": 55,
+        "hp": 43680,
+        "atk": 966,
+        "def": 630,
+        "spd": 165,
         "crit": 8,
-        "int": 130
+        "int": 390
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3939,7 +3967,10 @@
           "cooldown": 4,
           "behavior": {
             "buffDef": true,
-            "guardBelow": { "threshold": 0.5, "powerMult": 1.5 }
+            "guardBelow": {
+              "threshold": 0.5,
+              "powerMult": 1.5
+            }
           }
         }
       ],
@@ -3964,19 +3995,19 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 396,
-        "int": 141,
-        "sta": 179,
-        "agi": 229,
-        "acc": 101
+        "str": 1188,
+        "int": 423,
+        "sta": 537,
+        "agi": 687,
+        "acc": 303
       },
       "combatProfile": {
-        "hp": 7760,
-        "atk": 396,
-        "def": 135,
-        "spd": 125,
+        "hp": 23280,
+        "atk": 1188,
+        "def": 405,
+        "spd": 375,
         "crit": 18,
-        "int": 141
+        "int": 423
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3995,7 +4026,9 @@
           "behavior": {
             "mark": true,
             "antiHeal": true,
-            "hasteVsMark": { "duration": 2 }
+            "hasteVsMark": {
+              "duration": 2
+            }
           }
         },
         {
@@ -4063,19 +4096,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 153,
-        "int": 450,
-        "sta": 188,
-        "agi": 108,
-        "acc": 98
+        "str": 459,
+        "int": 1350,
+        "sta": 564,
+        "agi": 324,
+        "acc": 294
       },
       "combatProfile": {
-        "hp": 8120,
-        "atk": 153,
-        "def": 125,
-        "spd": 118,
+        "hp": 24360,
+        "atk": 459,
+        "def": 375,
+        "spd": 354,
         "crit": 12,
-        "int": 450
+        "int": 1350
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -4157,19 +4190,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 144,
-        "int": 426,
-        "sta": 182,
-        "agi": 110,
-        "acc": 93
+        "str": 432,
+        "int": 1278,
+        "sta": 546,
+        "agi": 330,
+        "acc": 279
       },
       "combatProfile": {
-        "hp": 7880,
-        "atk": 144,
-        "def": 120,
-        "spd": 128,
+        "hp": 23640,
+        "atk": 432,
+        "def": 360,
+        "spd": 384,
         "crit": 11,
-        "int": 426
+        "int": 1278
       },
       "element": "⏳",
       "elementLabel": "Time",
@@ -4247,19 +4280,19 @@
       "class": "лучник",
       "rarity": "legendary",
       "stats": {
-        "str": 369,
-        "int": 198,
-        "sta": 168,
-        "agi": 228,
-        "acc": 218
+        "str": 1107,
+        "int": 594,
+        "sta": 504,
+        "agi": 684,
+        "acc": 654
       },
       "combatProfile": {
-        "hp": 7320,
-        "atk": 369,
-        "def": 110,
-        "spd": 102,
+        "hp": 21960,
+        "atk": 1107,
+        "def": 330,
+        "spd": 306,
         "crit": 20,
-        "int": 198
+        "int": 594
       },
       "element": "🐉",
       "elementLabel": "Ash",
@@ -4342,19 +4375,19 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 399,
-        "int": 143,
-        "sta": 169,
-        "agi": 233,
-        "acc": 107
+        "str": 1197,
+        "int": 429,
+        "sta": 507,
+        "agi": 699,
+        "acc": 321
       },
       "combatProfile": {
-        "hp": 7360,
-        "atk": 399,
-        "def": 115,
-        "spd": 132,
+        "hp": 22080,
+        "atk": 1197,
+        "def": 345,
+        "spd": 396,
         "crit": 21,
-        "int": 143
+        "int": 429
       },
       "element": "🌑",
       "elementLabel": "Shadow",
@@ -4438,19 +4471,19 @@
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
-        "str": 322,
-        "int": 147,
-        "sta": 251,
-        "agi": 99,
-        "acc": 67
+        "str": 966,
+        "int": 441,
+        "sta": 753,
+        "agi": 297,
+        "acc": 201
       },
       "combatProfile": {
-        "hp": 10640,
-        "atk": 322,
-        "def": 170,
-        "spd": 90,
+        "hp": 31920,
+        "atk": 966,
+        "def": 510,
+        "spd": 270,
         "crit": 10,
-        "int": 147
+        "int": 441
       },
       "element": "🩸",
       "elementLabel": "Ironblood",
@@ -4526,19 +4559,19 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 461,
-        "int": 160,
-        "sta": 259,
-        "agi": 110,
-        "acc": 84
+        "str": 1383,
+        "int": 480,
+        "sta": 777,
+        "agi": 330,
+        "acc": 252
       },
       "combatProfile": {
-        "hp": 10960,
-        "atk": 461,
-        "def": 160,
-        "spd": 86,
+        "hp": 32880,
+        "atk": 1383,
+        "def": 480,
+        "spd": 258,
         "crit": 14,
-        "int": 160
+        "int": 480
       },
       "element": "🐺",
       "elementLabel": "Beast",
@@ -4550,7 +4583,10 @@
           "name": "Beast King's Fury",
           "behavior": {
             "buffAtk": true,
-            "rageBelow": { "threshold": 0.5, "mult": 1.3 }
+            "rageBelow": {
+              "threshold": 0.5,
+              "mult": 1.3
+            }
           },
           "desc": "Deals heavy melee damage and gains ATK when below 50% HP. Gets stronger as he takes damage; needs to survive to ramp up.",
           "unlockLevel": 1,
@@ -4601,7 +4637,10 @@
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true,
-            "guardBelow": { "threshold": 0.5, "powerMult": 2 }
+            "guardBelow": {
+              "threshold": 0.5,
+              "powerMult": 2
+            }
           }
         }
       ],
@@ -4626,19 +4665,19 @@
       "class": "конница",
       "rarity": "legendary",
       "stats": {
-        "str": 375,
-        "int": 100,
-        "sta": 270,
-        "agi": 180,
-        "acc": 70
+        "str": 1125,
+        "int": 300,
+        "sta": 810,
+        "agi": 540,
+        "acc": 210
       },
       "combatProfile": {
-        "hp": 12000,
-        "atk": 375,
-        "def": 130,
-        "spd": 112,
+        "hp": 36000,
+        "atk": 1125,
+        "def": 390,
+        "spd": 336,
         "crit": 16,
-        "int": 100
+        "int": 300
       },
       "element": "⚡",
       "elementLabel": "Storm",
@@ -4706,7 +4745,7 @@
       "base": {
         "str": 24,
         "int": 10,
-        "sta": 27,
+        "sta": 59,
         "agi": 18,
         "acc": 12
       },
@@ -4721,19 +4760,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 235,
-        "int": 701,
-        "sta": 300,
-        "agi": 147,
-        "acc": 143
+        "str": 705,
+        "int": 2103,
+        "sta": 900,
+        "agi": 441,
+        "acc": 429
       },
       "combatProfile": {
-        "hp": 12600,
-        "atk": 235,
-        "def": 220,
-        "spd": 140,
+        "hp": 37800,
+        "atk": 705,
+        "def": 660,
+        "spd": 420,
         "crit": 14,
-        "int": 701
+        "int": 2103
       },
       "element": "⏳",
       "elementLabel": "Void Time",
@@ -4827,19 +4866,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 247,
-        "int": 719,
-        "sta": 298,
-        "agi": 145,
-        "acc": 153
+        "str": 741,
+        "int": 2157,
+        "sta": 894,
+        "agi": 435,
+        "acc": 459
       },
       "combatProfile": {
-        "hp": 12520,
-        "atk": 247,
-        "def": 200,
-        "spd": 132,
+        "hp": 37560,
+        "atk": 741,
+        "def": 600,
+        "spd": 396,
         "crit": 18,
-        "int": 719
+        "int": 2157
       },
       "element": "🩸",
       "elementLabel": "Primordial Blood",
@@ -4933,19 +4972,19 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 456,
-        "int": 172,
-        "sta": 473,
-        "agi": 115,
-        "acc": 126
+        "str": 1368,
+        "int": 516,
+        "sta": 1419,
+        "agi": 345,
+        "acc": 378
       },
       "combatProfile": {
-        "hp": 19520,
-        "atk": 456,
-        "def": 290,
-        "spd": 92,
+        "hp": 58560,
+        "atk": 1368,
+        "def": 870,
+        "spd": 276,
         "crit": 8,
-        "int": 172
+        "int": 516
       },
       "element": "🌊",
       "elementLabel": "Abyss",

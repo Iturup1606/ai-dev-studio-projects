@@ -1001,10 +1001,13 @@ describe('tower win-rate simulator', () => {
     assert.ok(team.every((h) => h.maxHp > 500));
   });
 
-  it('F10 boss HP is in target band (~8k–16k)', () => {
+  // 1.9.1: боевые числа подняты ×3 (герои, монстры и боссы синхронно) — коридор
+  // сдвинут на тот же множитель. Соотношение «HP босса к урону отряда» не
+  // изменилось, изменился только масштаб чисел.
+  it('F10 boss HP is in target band (~24k–48k)', () => {
     const boss = buildSuperMonsterTeam(10, 10, NEUTRAL_BOSS_WEEK_NOW)[0];
-    assert.ok(boss.maxHp >= 8000, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 16000, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 24000, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 48000, `boss HP too high: ${boss.maxHp}`);
     assert.ok(boss.weeklyModifier?.id);
   });
 
@@ -1047,29 +1050,38 @@ describe('tower win-rate simulator', () => {
 
   // Target ~82%: the first milestone should be a real check, not a free win.
   // The old 45–95% band let F10 drift to ~98% (every reference team walked it).
-  it('monte-carlo F10 win rate is in playable band (75–90%)', () => {
-    // Seed: без него 400 независимых прогонов давали разброс 73–80% и нижняя
-    // граница коридора флакала (баланс при этом не менялся).
+  // 1.9.1 (решение владельца): «в башне до 100 легко, потом сложность растёт, но
+  // не слишком быстро». Раньше коридор целился в 82% уже на F10 и 20–60% на F30 —
+  // стена стояла на F50–60, до сотни никто не доходил. Теперь первая сотня —
+  // проходная зона, а настоящая проверка уехала за F150.
+  it('первая сотня башни — лёгкая зона (F10 ≥95%)', () => {
+    // Seed: без него 400 независимых прогонов давали разброс и границы флакали.
     const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 10, seed: 'tower-f10-mc', now: NEUTRAL_BOSS_WEEK_NOW });
     const row = report.byFloor[10];
-    assert.ok(row.winRate >= 75, `win rate too low: ${row.winRate}%`);
-    assert.ok(row.winRate <= 90, `win rate too high: ${row.winRate}%`);
+    assert.ok(row.winRate >= 95, `вход в башню должен быть лёгким: ${row.winRate}%`);
   });
 
-  it('F20 milestone no longer has a single-digit win-rate cliff', () => {
+  it('за первой сотней башня становится настоящей проверкой', () => {
+    // Тот же отряд 10 уровня: если F200 остаётся лёгким — кривая слишком пологая.
+    const report = runTowerWinRateSim({ floors: [200], runs: 200, playerLevel: 10, seed: 'tower-f200-mc', now: NEUTRAL_BOSS_WEEK_NOW });
+    const row = report.byFloor[200];
+    assert.ok(row.winRate <= 60, `F200 не должен быть лёгким для отряда 10 уровня: ${row.winRate}%`);
+  });
+
+  it('F20 milestone stays in the easy zone', () => {
     const report = runTowerWinRateSim({ floors: [20], runs: 200, playerLevel: 10, seed: 'tower-f20-mc', now: NEUTRAL_BOSS_WEEK_NOW });
-    assert.ok(report.byFloor[20].winRate >= 35 && report.byFloor[20].winRate <= 75,
-      `F20 win rate ${report.byFloor[20].winRate}% is outside 35–75%`);
+    assert.ok(report.byFloor[20].winRate >= 85,
+      `F20 в лёгкой зоне должен проходиться: ${report.byFloor[20].winRate}%`);
   });
 });
 
 describe('tower balance curve', () => {
   const { runTowerWinRateSim } = require('../tower-winrate-sim');
 
-  it('keeps the F30 milestone difficult but playable', () => {
+  it('keeps the F30 milestone inside the easy zone', () => {
     const report = runTowerWinRateSim({ floors: [30], runs: 200, playerLevel: 10, seed: 'tower-f30-mc', now: NEUTRAL_BOSS_WEEK_NOW });
-    assert.ok(report.byFloor[30].winRate >= 20 && report.byFloor[30].winRate <= 60,
-      `F30 win rate ${report.byFloor[30].winRate}% is outside 20-60%`);
+    assert.ok(report.byFloor[30].winRate >= 80,
+      `F30 в первой сотне должен проходиться: ${report.byFloor[30].winRate}%`);
   });
 });
 
@@ -2076,25 +2088,35 @@ describe('equipment combat rolls', () => {
   } = require('../equipment-roll');
   const { enrichRecipe, CRAFT_RECIPES } = require('../equipment-data');
 
-  it('rolls only flat properties, no sharpen/special/percent', () => {
+  // 1.9.1: свойства снаряжения — ПРОЦЕНТЫ от статов носителя. Плоские значения
+  // роллились от reqLevel предмета и не зависели от героя: полный легендарный
+  // комплект давал ~22 500 мощи против 700 у самого героя, вклад героя — 3%.
+  it('rolls only percent properties, no sharpen/special', () => {
     const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.id === 'iron_sword')); // common
     for (let i = 0; i < 15; i++) {
       const roll = rollEquipmentItem(recipe);
       assert.equal(roll.props.length, 2); // common = 2 свойства
       assert.equal(roll.sharpen, null);
       assert.equal(roll.specialProp, null);
-      assert.ok(roll.props.every((p) => !p.isPercent)); // только фикс. числа
+      assert.ok(roll.props.every((p) => p.isPercent), 'свойства должны быть процентными');
+      assert.ok(roll.props.every((p) => p.value >= p.min && p.value <= p.max), 'процент внутри диапазона');
       assert.ok(roll.power > 0);
     }
   });
 
-  it('legendary gets more flat props, still no special/percent', () => {
-    const recipe = enrichRecipe(CRAFT_RECIPES.find((r) => r.rarity === 'legendary'));
-    assert.ok(recipe);
-    const roll = rollEquipmentItem(recipe);
-    assert.equal(roll.props.length, 4); // legendary = 4 свойства
-    assert.equal(roll.specialProp, null);
-    assert.ok(roll.props.every((p) => !p.isPercent));
+  it('legendary gets more props and bigger percents than common', () => {
+    const legendary = enrichRecipe(CRAFT_RECIPES.find((r) => r.rarity === 'legendary'));
+    const common = enrichRecipe(CRAFT_RECIPES.find((r) => r.rarity === 'common'));
+    const legRoll = rollEquipmentItem(legendary);
+    const comRoll = rollEquipmentItem(common);
+    assert.equal(legRoll.props.length, 4); // legendary = 4 свойства
+    assert.equal(legRoll.specialProp, null);
+    assert.ok(legRoll.props.every((p) => p.isPercent));
+    const primary = (roll) => roll.props.find((p) => p.primary);
+    assert.ok(
+      primary(legRoll).min > primary(comRoll).max,
+      'даже худшая легендарка должна быть сильнее лучшего обычного предмета',
+    );
   });
 
   // 1.9.0: главный стат задаёт ЦВЕТ предмета, а не affinity — красный бьёт,

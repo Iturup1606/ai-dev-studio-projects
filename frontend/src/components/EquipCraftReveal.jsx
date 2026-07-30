@@ -81,7 +81,7 @@ export default function EquipItemDetail({
                 <span className={`equip-reveal__row-val equip-roll-q equip-roll-q--${p.quality || 'none'}`}>
                   {p.display}
                   {p.min != null && p.max != null && (
-                    <small className="equip-roll-q__range">{p.min}–{p.max}</small>
+                    <small className="equip-roll-q__range">{p.min}–{p.max}{p.isPercent ? '%' : ''}</small>
                   )}
                 </span>
               </div>
@@ -100,7 +100,10 @@ export default function EquipItemDetail({
         {ranges?.list?.length > 0 && (
           <section className="equip-reveal__section">
             <h3 className="equip-reveal__section-title">{t('equipReveal.rangesSection')}</h3>
-            <p className="equip-reveal__hint">{t('equipReveal.rangesHint', { n: ranges.count })}</p>
+            <p className="equip-reveal__hint">
+              {t('equipReveal.rangesHint', { n: ranges.count })}
+              {ranges.percent ? ` · ${t('equipReveal.rangesPercent')}` : ''}
+            </p>
             {ranges.list.map((p) => (
               <div key={`rng-${p.key}`} className="equip-reveal__row">
                 <span className="equip-reveal__row-label">
@@ -108,9 +111,9 @@ export default function EquipItemDetail({
                   {p.primary && <b className="equip-reveal__primary"> · {t('equipReveal.guaranteed')}</b>}
                 </span>
                 <span className="equip-reveal__row-val equip-reveal__range-val">
-                  <i className="equip-roll-q--low">{p.min}</i>
+                  <i className="equip-roll-q--low">{p.min}{ranges.percent ? '%' : ''}</i>
                   <em>–</em>
-                  <i className="equip-roll-q--high">{p.max}</i>
+                  <i className="equip-roll-q--high">{p.max}{ranges.percent ? '%' : ''}</i>
                 </span>
               </div>
             ))}

@@ -41,8 +41,12 @@ const REFERENCE_HEROES = [
   },
 ];
 
+// 1.9.1: зеркало scaleHeroStats из server.js — все статы ×3. Без этого симулятор
+// считал бы игрока по старому масштабу против уже поднятых монстров.
+const SIM_STAT_SCALE = 3;
+
 function statsAtLevel(hero, level, stars = 1) {
-  const mult = (1 + (level - 1) * 0.06) * (1 + (stars - 1) * 0.12);
+  const mult = (1 + (level - 1) * 0.06) * (1 + (stars - 1) * 0.12) * SIM_STAT_SCALE;
   const b = hero.base;
   return {
     str: Math.round(b.str * mult),
@@ -53,14 +57,56 @@ function statsAtLevel(hero, level, stars = 1) {
   };
 }
 
+/**
+ * @param {number} level
+ * @param {object} options
+ * @param {number} [options.gearMult] — 1.9.1: снаряжение теперь процентное, и
+ *   полный комплект множит статы героя (обычный ×1.15, редкий ×1.38, эпик ×1.51,
+ *   легендарный ×1.94). Без него сим считает ГОЛОГО героя и занижает игрока.
+ */
+// 1.9.1: эталон конца игры — три легендарных героя из каталога. Стартовая тройка
+// (REFERENCE_HEROES) годится для калибровки входа, но на глубоких этажах она
+// занижает игрока в разы: там у людей легендарки, а не ополченец с копьём.
+const HEROES_CFG = require('../shared/heroes-config.json');
+const LEGENDARY_REFERENCE = ['velvet_hellblade', 'blood_titan_arvok', 'grave_king_malachar']
+  .map((id) => HEROES_CFG.heroes.find((h) => h.heroId === id))
+  .filter(Boolean)
+  .map((h) => ({
+    id: h.heroId,
+    name: h.name,
+    base: h.base,
+    element: h.backendElement || 'neutral',
+    rarity: h.rarity,
+    tier: h.tier,
+    skills: (h.skills || []).map((sk) => ({
+      slot: sk.slot, name: sk.name, unlockLevel: sk.unlockLevel,
+      damagePct: sk.damagePct ?? 0, healPct: sk.healPct ?? 0, cooldown: sk.cooldown ?? 0,
+    })),
+  }));
+
 function buildReferencePlayerTeam(level = 10, options = {}) {
   const kazarma = options.kazarmaLevel ?? 3;
-  const combatMult = 1 + (options.combatResearch || 0.08) + (options.kazarmaLevel || 3) * 0.03;
+  const gearMult = options.gearMult || 1;
+  const combatMult = (1 + (options.combatResearch || 0.08) + (options.kazarmaLevel || 3) * 0.03) * gearMult;
   const defMult = 1 + (options.defenseResearch || 0.05);
   const synergy = options.synergy !== false ? 1.08 : 1;
 
-  return REFERENCE_HEROES.map((tpl, i) => {
-    const stats = statsAtLevel(tpl, level);
+  const roster = options.heroSet === 'legendary' && LEGENDARY_REFERENCE.length
+    ? LEGENDARY_REFERENCE
+    : REFERENCE_HEROES;
+  const stars = options.stars || 1;
+  return roster.map((tpl, i) => {
+    // Редкость и звёзды тоже считаем — у легендарки они дают кратный вклад.
+    const tierMult = 1 + Math.max(0, (tpl.tier || 2) - 2) * 0.10;
+    const rarityBoost = { legendary: 1.6, mythic: 1.7 }[tpl.rarity] || 1;
+    const raw = statsAtLevel(tpl, level, stars);
+    const stats = {
+      str: Math.round(raw.str * tierMult * rarityBoost),
+      int: Math.round(raw.int * tierMult * rarityBoost),
+      sta: Math.round(raw.sta * tierMult),
+      agi: Math.round(raw.agi * tierMult * rarityBoost),
+      acc: Math.round(raw.acc * tierMult * rarityBoost),
+    };
     const buffed = {
       str: Math.round(stats.str * combatMult * synergy),
       int: Math.round(stats.int * combatMult * synergy),
@@ -68,7 +114,7 @@ function buildReferencePlayerTeam(level = 10, options = {}) {
       agi: Math.round(stats.agi * combatMult),
       acc: Math.round(stats.acc * combatMult),
     };
-    const maxHp = Math.round((buffed.sta * 40 + 600) * (1 + kazarma * 0.05) * defMult);
+    const maxHp = Math.round((buffed.sta * 40 + 600 * SIM_STAT_SCALE) * (1 + kazarma * 0.05) * defMult);
     return {
       templateId: tpl.id,
       name: tpl.name,

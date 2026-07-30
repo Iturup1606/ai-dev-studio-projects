@@ -37,17 +37,28 @@ describe('equipment roll versioning — свежий крафт не мигри�
     assert.equal(normalized.bonus.def || 0, roll.bonus.def || 0);
   });
 
-  it('legacy-ролл без версии мигрируется как раньше', () => {
-    // Старый формат: фиксированный bonus без v/sharpen/props.
-    const legacy = { bonus: { str: 30, acc: 10 } };
+  // 1.9.1: любой ролл старше v3 переезжает на проценты. Пересчитать старые
+  // плоские значения «как есть» нельзя — они роллились от reqLevel предмета и
+  // процентного смысла не имеют, поэтому предмет перекатывается заново, но
+  // ДЕТЕРМИНИРОВАННО (сид — itemUid): один и тот же предмет всегда даёт один и
+  // тот же результат, повторная загрузка профиля его не меняет.
+  it('legacy-ролл без версии переезжает на проценты', () => {
+    const legacy = { itemUid: 'eq_legacy_1', bonus: { str: 30, acc: 10 } };
     const migrated = normalizeRoll(legacy, recipe);
-    assert.equal(migrated.migrated, true);
     assert.equal(migrated.v, ROLL_VERSION);
-    assert.ok(migrated.sharpen && migrated.sharpen.value > 0);
     assert.ok(Array.isArray(migrated.props) && migrated.props.length > 0);
+    assert.ok(migrated.props.every((p) => p.isPercent), 'после миграции свойства процентные');
+    assert.equal(migrated.sharpen, null);
     // Повторная нормализация уже мигрированного ролла — no-op.
-    const again = normalizeRoll(migrated, recipe);
-    assert.deepEqual(again, migrated);
+    assert.deepEqual(normalizeRoll(migrated, recipe), migrated);
+  });
+
+  it('миграция детерминирована: тот же предмет — тот же результат', () => {
+    const legacy = () => ({ itemUid: 'eq_legacy_same', bonus: { str: 30 } });
+    assert.deepEqual(
+      normalizeRoll(legacy(), recipe).props,
+      normalizeRoll(legacy(), recipe).props,
+    );
   });
 
   it('migrateLegacyRoll помечает результат актуальной версией', () => {
@@ -55,16 +66,16 @@ describe('equipment roll versioning — свежий крафт не мигри�
     assert.equal(migrated.v, ROLL_VERSION);
   });
 
-  it('ролл окна 1.4.2–1.4.9 (itemUid + props, без v, sharpen: null) — актуальный, без миграции', () => {
+  it('ролл без версии переезжает на проценты и получает актуальную версию', () => {
     // Так выглядел крафт между 1.4.2 и 1.4.9: версия ещё не проставлялась.
     const roll = rollEquipmentItem(recipe);
     delete roll.v;
-    const before = JSON.parse(JSON.stringify(roll));
     const normalized = normalizeRoll(roll, recipe);
-    assert.equal(normalized.v, ROLL_VERSION, 'версия проставляется без миграции');
-    assert.equal(normalized.migrated, undefined);
-    const { v, ...rest } = normalized;
-    assert.deepEqual(rest, before, 'статы, пропсы и power не меняются');
+    assert.equal(normalized.v, ROLL_VERSION);
+    assert.ok(normalized.props.every((p) => p.isPercent));
+    assert.equal(normalized.migratedFrom, 1, 'помечаем, откуда переехали');
+    // Второй прогон уже ничего не меняет.
+    assert.deepEqual(normalizeRoll(normalized, recipe), normalized);
   });
 
   it('окно 1.4.2–1.4.9: нет фантомной Защиты и дублей def ({int:58,def:36} не превращается в {int:58,def:54})', () => {
@@ -82,9 +93,11 @@ describe('equipment roll versioning — свежий крафт не мигри�
     };
     const normalized = normalizeRoll(windowRoll, recipe);
     assert.equal(normalized.v, ROLL_VERSION);
-    assert.deepEqual(normalized.bonus, { int: 58, def: 36 });
-    assert.equal(normalized.props.filter((p) => p.key === 'def').length, 1, 'дублей def быть не должно');
-    assert.equal(normalized.power, 460, 'power не пересчитывается');
+    // 1.9.1: плоские значения окна 1.4.x тоже переезжают на проценты — иначе
+    // старые вещи остались бы кратно сильнее новых.
+    assert.ok(normalized.props.every((p) => p.isPercent));
+    assert.equal(normalized.props.filter((p) => p.key === 'def').length <= 1, true, 'дублей def быть не должно');
+    assert.deepEqual(normalized.bonus, {}, 'плоский бонус больше не хранится — считается от носителя');
   });
 });
 

@@ -136,9 +136,14 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(meta.textContent).toMatch(/10/); // уровень
     const stats = screen.getByTestId('hero-stats');
     expect(stats.querySelectorAll('.hdp-stat').length).toBe(6);
-    ['Атака', 'Интеллект', 'Здоровье', 'Скорость', 'Крит', 'HP'].forEach((label) => {
+    // 1.9.0: подписи БОЕВЫЕ (значения в клетках — тоже боевые). Раньше брались
+    // подписи экспертизы, и клетка с ЗАЩИТОЙ выходила под ярлыком «Здоровье» —
+    // игрок видел в карточке два HP и ни одной защиты.
+    ['ATK', 'INT', 'DEF', 'SPD', 'CRIT', 'HP'].forEach((label) => {
       expect(stats.textContent).toContain(label);
     });
+    expect(stats.textContent).not.toContain('Здоровье');
+    expect(stats.querySelectorAll('.hdp-stat--hp').length).toBe(1);
     // HP — каталожный combatProfile (как в кодексе), k-формат.
     const catalogCp = HEROES_CATALOG.find((c) => c.templateId === catalogHero.templateId)?.combatProfile;
     expect(stats.querySelector('.hdp-stat--hp').textContent).toContain(formatHeroHp(catalogCp.hp));

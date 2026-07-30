@@ -213,6 +213,7 @@ function battleRoleScaleClass(unit, heroesCatalog) {
 function BattleUnit({
   unitKey,
   name,
+  weakTo,
   hp,
   maxHp,
   image,
@@ -313,6 +314,13 @@ function BattleUnit({
                 })}
               </div>
             )}
+            {/* 1.9.1: слабость монстра к классу героев — игрок должен видеть,
+                каким составом сюда идти (урон «своего» класса выше на 35%). */}
+            {weakTo && (
+              <div className={`battle-unit__weak battle-unit__weak--${weakTo}`}>
+                {t('weakness.short', { role: t(`synergy.class.${weakTo}`) })}
+              </div>
+            )}
             <div className="battle-unit__hp-bar">
               <div
                 className={`battle-unit__hp-fill battle-unit__hp-fill--${side === 'A' ? 'ally' : 'enemy'}`}
@@ -399,6 +407,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const curHp = hpMap[unitKey] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
+    // Слабость приходит в battleMeta.enemies — сопоставляем по имени/шаблону.
+    const enemyRow = meta?.find((e) => e.templateId === (h.templateId || h.monsterId) || e.name === h.name);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
     const heroClass = heroClassForUnit(h.name, ctx.teamA, ctx.teamB, heroesCatalog);
     const hitMaterial = resolveImpactMaterial(heroClass, ctx.statusesFor(side, unitKey));
@@ -409,6 +419,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         key={unitKey}
         unitKey={`${side}-${unitKey}`}
         name={ctx.displayNameFor ? ctx.displayNameFor(h) : h.name}
+        weakTo={side === 'B' ? (h.weakTo || enemyRow?.weakTo || null) : null}
         hp={curHp}
         maxHp={h.maxHp}
         image={img}

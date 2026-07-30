@@ -62,7 +62,7 @@ const AFFINITY_LABELS = { warrior: 'Воин', mage: 'Маг', hybrid: 'Унив
 // Версия формата ролла: v2 — плоские свойства без заточки (sharpen: null).
 // Роллы с актуальной версией НЕ проходят legacy-миграцию (иначе свежий крафт
 // получал фантомную Защиту и пересчёт power — см. migrateLegacyRoll).
-const ROLL_VERSION = 2;
+const ROLL_VERSION = 3; // v3 — свойства в процентах от статов носителя (1.9.1)
 
 function emptyCombatBonus() {
   return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
@@ -253,7 +253,7 @@ function calcItemPower(sharpen, props, specialProp) {
   return Math.round(p);
 }
 
-/** Пул плоских статов для свойств (без процентов, без крита). */
+/** Пул статов для свойств снаряжения (крит не роллится — он процентный сам). */
 const FLAT_STAT_POOL = [
   { key: 'atk', label: 'Атака', weight: 22 },
   { key: 'hp', label: 'Здоровье', weight: 20 },
@@ -273,18 +273,35 @@ const COLOR_STAT_PROFILE = {
   violet: { primary: 'int', weights: { int: 0, spd: 18, hp: 14, def: 8,  atk: 3 } },
 };
 
-/** Границы ролла для стата — их же показываем игроку (мин/макс в карточке). */
-function flatValueRange(recipe, cfg, scale) {
-  const base = basePowerForRecipe(recipe);
-  const s = scale * cfg.mult;
-  const min = Math.max(1, Math.round(base * s * 0.35));
-  const max = Math.max(min, Math.round(base * s * 0.85));
-  return { min, max };
-}
+/**
+ * 1.9.1 (решение владельца): снаряжение даёт ПРОЦЕНТЫ от статов носителя, а не
+ * плоские числа.
+ *
+ * Почему: плоские значения роллились от reqLevel предмета и не зависели от героя.
+ * В итоге полный легендарный комплект давал ~22 500 мощи против 700 у самого
+ * героя 30 уровня — вклад героя был 3%, вся игра сводилась к шмоту, а монстры
+ * (их таблицы писались под «чистого» героя) превращались в мишени.
+ *
+ * Проценты решают это навсегда: вклад шмота считается ОТ героя, поэтому доля
+ * остаётся одинаковой на любом уровне — герой ~65%, комплект ~35%.
+ * Диапазон [min, max] и качество ролла (жёлтый/зелёный/красный) работают
+ * по-прежнему, только в процентах.
+ */
+const RARITY_PCT_RANGE = {
+  //            главный стат         второстепенные
+  common:    { primary: [12, 22], secondary: [6, 11] },
+  uncommon:  { primary: [16, 28], secondary: [8, 14] },
+  rare:      { primary: [22, 36], secondary: [11, 18] },
+  epic:      { primary: [30, 48], secondary: [15, 24] },
+  legendary: { primary: [40, 62], secondary: [20, 31] },
+  mythic:    { primary: [50, 75], secondary: [25, 37] },
+};
 
-function rollFlatValue(recipe, cfg, scale, rng = Math.random) {
-  const { min, max } = flatValueRange(recipe, cfg, scale);
-  return randInt(min, max, rng);
+/** Границы процента для стата предмета: [min, max]. */
+function pctRange(rarity, isPrimary) {
+  const def = RARITY_PCT_RANGE[rarity] || RARITY_PCT_RANGE.common;
+  const [min, max] = isPrimary ? def.primary : def.secondary;
+  return { min, max };
 }
 
 /**
@@ -304,20 +321,19 @@ function rollQuality(value, min, max) {
   return 'high';
 }
 
-/** Свойства = только фиксированные случайные числа (без заточки и процентов). */
-function rollFlatProps(recipe, cfg, affinity, rng = Math.random) {
+/** Свойства предмета: проценты к статам носителя. */
+function rollPercentProps(recipe, affinity, rng = Math.random) {
+  const rarity = recipe.rarity || 'common';
   const profile = COLOR_STAT_PROFILE[recipe.color]
     || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
-  const primaryKey = profile.primary;
-  const count = RARITY_PROP_COUNT[recipe.rarity] || 2;
+  const count = RARITY_PROP_COUNT[rarity] || 2;
   const pool = FLAT_STAT_POOL
-    .filter((p) => p.key !== primaryKey && (profile.weights[p.key] || 0) > 0)
+    .filter((p) => p.key !== profile.primary && (profile.weights[p.key] || 0) > 0)
     .map((p) => ({ ...p, weight: profile.weights[p.key] }));
-  const primaryDef = FLAT_STAT_POOL.find((p) => p.key === primaryKey) || FLAT_STAT_POOL[0];
+  const primaryDef = FLAT_STAT_POOL.find((p) => p.key === profile.primary) || FLAT_STAT_POOL[0];
   const chosen = [primaryDef, ...pickUniqueProps(pool, Math.max(0, count - 1), rng)];
   return chosen.map((def, i) => {
-    const scale = (def.key === 'hp' ? 1.2 : 1) * (i === 0 ? 1.6 : 1); // основной стат крупнее
-    const { min, max } = flatValueRange(recipe, cfg, scale);
+    const { min, max } = pctRange(rarity, i === 0);
     const value = randInt(min, max, rng);
     return {
       key: def.key,
@@ -326,11 +342,35 @@ function rollFlatProps(recipe, cfg, affinity, rng = Math.random) {
       min,
       max,
       quality: rollQuality(value, min, max),
-      isPercent: false,
+      isPercent: true,
+      primary: i === 0,
       tier: 'normal',
-      display: `+${value}`,
+      display: `+${value}%`,
     };
   });
+}
+
+/**
+ * Плоская прибавка предмета КОНКРЕТНОМУ носителю: процент × его собственный стат.
+ * wearer — боевые значения героя БЕЗ снаряжения ({ atk, hp, def, spd, int }),
+ * иначе получилась бы обратная связь «шмот усиливает шмот».
+ */
+function gearBonusForWearer(roll, wearer = {}) {
+  const out = emptyCombatBonus();
+  for (const prop of roll?.props || []) {
+    const own = Number(wearer[prop.key]) || 0;
+    if (!own) continue;
+    // Минимум +1: на низких уровнях статы малы и процент округлялся в ноль —
+    // предмет надевался, а в карточке не менялось ничего.
+    if (prop.isPercent) out[prop.key] += Math.max(1, Math.round(own * (Number(prop.value) || 0) / 100));
+    else out[prop.key] += Math.round(Number(prop.value) || 0);
+  }
+  return compactCombatBonus(out);
+}
+
+/** Мощь предмета в отрыве от носителя — по сумме процентов (для сортировки/показа). */
+function percentItemPower(props) {
+  return Math.round((props || []).reduce((s, p) => s + (Number(p.value) || 0) * (p.primary ? 12 : 8), 0));
 }
 
 /** Полный ролл предмета при крафте — только фикс. случайные числа. */
@@ -338,9 +378,12 @@ function rollEquipmentItem(recipe, rng = Math.random) {
   const rarity = recipe.rarity || 'common';
   const cfg = RARITY_CONFIG[rarity] || RARITY_CONFIG.common;
   const affinity = resolveAffinity(recipe);
-  const props = rollFlatProps(recipe, cfg, affinity, rng);
-  const { bonus, meta } = propsToBonus(null, props, null);
-  const power = calcItemPower(null, props, null);
+  const props = rollPercentProps(recipe, affinity, rng);
+  // bonus остаётся пустым: плоская прибавка считается от носителя в момент
+  // надевания (gearBonusForWearer) — у разных героев она разная.
+  const bonus = {};
+  const meta = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 };
+  const power = percentItemPower(props);
 
   return {
     itemUid: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
@@ -411,10 +454,55 @@ function migrateLegacyRoll(roll, recipe) {
   };
 }
 
+/** Детерминированный ГПСЧ из строки — чтобы миграция давала один и тот же результат. */
+function seededRng(seed) {
+  let h = 1779033703 ^ String(seed).length;
+  for (let i = 0; i < String(seed).length; i += 1) {
+    h = Math.imul(h ^ String(seed).charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a += 0x6D2B79F5;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Миграция 1.9.1: плоские роллы (v≤2) → проценты.
+ *
+ * Старые значения пересчитать «как есть» нельзя: они роллились от reqLevel
+ * предмета и не имели процентного смысла. Поэтому предмет перекатывается в новую
+ * систему ДЕТЕРМИНИРОВАННО (сид — itemUid): один и тот же предмет всегда даёт
+ * один и тот же результат, повторная загрузка профиля ничего не меняет.
+ */
+function migrateFlatRollToPercent(roll, recipe) {
+  const rng = seededRng(roll?.itemUid || recipe?.id || 'aob');
+  const affinity = resolveAffinity(recipe || {});
+  const props = rollPercentProps(recipe || {}, affinity, rng);
+  return {
+    ...roll,
+    v: ROLL_VERSION,
+    props,
+    sharpen: null,
+    specialProp: null,
+    bonus: {},
+    meta: { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 },
+    power: percentItemPower(props),
+    migratedFrom: roll?.v || 1,
+  };
+}
+
 function normalizeRoll(roll, recipe) {
   if (!roll) return null;
   // Актуальная версия — возвращаем как есть: свежий крафт не должен мигрироваться.
   if (roll.v === ROLL_VERSION) return roll;
+  // Всё, что старше v3, переезжает на проценты (плоские значения больше не
+  // применяются нигде — combat/мощь ждут процентных props).
+  if (!roll.v || roll.v < ROLL_VERSION) return migrateFlatRollToPercent(roll, recipe);
   // Роллы окна 1.4.2–1.4.9: itemUid и flat-пропсы уже есть, v ещё не проставлен,
   // заточки нет (sharpen: null). Это актуальный формат — проставляем версию без
   // миграции, иначе migrateLegacyRoll добавляет фантомную Защиту. Легаси-роллы
@@ -500,28 +588,27 @@ function formatBonusRange() {
 
 /**
  * Что МОЖЕТ выпасть у предмета — для показа до крафта.
- * Возвращает { count, list: [{ key, label, min, max, primary }] }: главный стат
- * гарантирован (он же крупнее), остальные выбираются случайно из списка.
- * Диапазоны считаются той же формулой, что и сам ролл (flatValueRange).
+ * Возвращает { count, percent: true, list: [{ key, label, min, max, primary }] }:
+ * главный стат гарантирован (у него и проценты выше), остальные выбираются
+ * случайно. Диапазоны — те же, что и у самого ролла (pctRange).
  */
 function rollPreviewRanges(recipe) {
-  const cfg = RARITY_CONFIG[recipe?.rarity || 'common'] || RARITY_CONFIG.common;
+  const rarity = recipe?.rarity || 'common';
   const affinity = resolveAffinity(recipe || {});
   const profile = COLOR_STAT_PROFILE[recipe?.color]
     || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
-  const count = RARITY_PROP_COUNT[recipe?.rarity] || 2;
-  const scaleOf = (key, primary) => (key === 'hp' ? 1.2 : 1) * (primary ? 1.6 : 1);
+  const count = RARITY_PROP_COUNT[rarity] || 2;
   const entry = (def, primary) => ({
     key: def.key,
     label: def.label,
     primary,
-    ...flatValueRange(recipe, cfg, scaleOf(def.key, primary)),
+    ...pctRange(rarity, primary),
   });
   const primaryDef = FLAT_STAT_POOL.find((p) => p.key === profile.primary) || FLAT_STAT_POOL[0];
   const others = FLAT_STAT_POOL
     .filter((p) => p.key !== primaryDef.key && (profile.weights[p.key] || 0) > 0)
     .map((p) => entry(p, false));
-  return { count, list: [entry(primaryDef, true), ...others] };
+  return { count, percent: true, list: [entry(primaryDef, true), ...others] };
 }
 
 function enrichRecipeCombat(recipe) {
@@ -583,7 +670,12 @@ module.exports = {
   sellGoldForRecipe,
   calcItemPower,
   rollQuality,
-  flatValueRange,
+  gearBonusForWearer,
+  migrateFlatRollToPercent,
+  percentItemPower,
+  pctRange,
+  RARITY_PCT_RANGE,
+  RARITY_PROP_COUNT,
   rollPreviewRanges,
   COLOR_STAT_PROFILE,
 };

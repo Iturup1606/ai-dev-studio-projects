@@ -3164,3 +3164,27 @@
 .battle-sprite-img[src*="rimehoof_vanguard"] {
   margin-bottom: -12px;
 }
+
+/* 1.9.1: слабость монстра к классу героев — плашка над полосой HP.
+   Раньше кольцо контр давало +18% и нигде не показывалось: менять состав было
+   не за чем. Теперь слабость видна прямо в бою, а урон «своего» класса +35%. */
+.battle-unit__weak {
+  margin: 0 auto 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffe9c9;
+  background: rgba(20, 14, 10, 0.82);
+  border: 1px solid var(--weak-color, rgba(255, 180, 90, 0.65));
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.battle-unit__weak--mage { --weak-color: #9b6cf0; }
+.battle-unit__weak--tank { --weak-color: #e8b94d; }
+.battle-unit__weak--archer { --weak-color: #6fcf97; }
+.battle-unit__weak--assassin { --weak-color: #e0533f; }
+.battle-unit__weak--cavalry { --weak-color: #5aa7e0; }

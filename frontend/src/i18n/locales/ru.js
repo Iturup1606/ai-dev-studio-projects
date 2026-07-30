@@ -1893,6 +1893,9 @@ export default {
     needMore: 'ещё предмет → +{pct}%',
     title: 'Комплекты по цвету',
   },
+  weakness: {
+    short: '⚔ Слабость: {role}',
+  },
   equipReveal: {
     close: 'Закрыть', sharpenSection: 'ЗАТОЧКА', sharpen: 'Заточка', propsSection: 'СВОЙСТВА',
     equip: 'Надеть', unequip: 'Снять', sell: 'Продать', powerSuffix: 'Мощь',
@@ -1900,6 +1903,8 @@ export default {
     rangesSection: 'ВОЗМОЖНЫЕ ХАРАКТЕРИСТИКИ',
     rangesHint: 'Выпадет свойств: {n} из списка',
     guaranteed: 'всегда',
+  
+    rangesPercent: 'проценты считаются от характеристик героя',
   },
   info: { close: 'Закрыть справку', title: 'Справка', help: 'Справка: {title}', tip: 'Подсказка' },
   battleScene: {

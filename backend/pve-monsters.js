@@ -3,6 +3,8 @@
  * Stats are still scaled from enemy templates, but monsters get their own skill names.
  */
 
+const { counterRoleFor } = require('./combat-engine');
+
 /** Bump when monster PNGs are regenerated (cache bust). */
 const MONSTER_ART_VER = '9';
 
@@ -470,6 +472,50 @@ const MONSTER_TYPE_MODS = {
   'tomb-guardian': { hpMult: 1.15, defPct: 0.06 },
 };
 
+/**
+ * Слабость монстра: какой класс героев бьёт его особенно больно (1.9.1).
+ *
+ * По умолчанию берётся кольцо контр (counterRoleFor), но у части монстров
+ * слабость задана вручную — иначе она однозначно выводилась бы из роли и все
+ * танки были бы слабы к одному и тому же. Игроку слабость показывается до боя,
+ * и урон «своего» класса выше на 35% (MONSTER_WEAKNESS_BONUS в combat-engine).
+ */
+const MONSTER_WEAKNESS = {
+  // Подземелье / башня
+  infernal_rift_demon: 'mage',      // демон брони — рвётся магией
+  shadow_wolf: 'archer',            // быстрый, но хрупкий — снимается стрелами
+  bloodwing_spider: 'cavalry',      // рой давится натиском конницы
+  blood_beast: 'assassin',          // туша с медленной защитой — уязвима к точечным ударам
+  mire_hydra: 'mage',
+  bone_scorpion: 'tank',            // ломает строй, но вязнет об танка
+  void_jelly: 'archer',
+  cavern_maw: 'cavalry',
+  // Нежить Карты
+  'undead-foot-soldier': 'cavalry',
+  'skeleton-archer': 'assassin',
+  'skeleton-shield-warrior': 'mage',
+  'skeleton-vanguard': 'archer',
+  'bone-berserker': 'tank',
+  'bone-hexer': 'assassin',
+  'crypt-reaper': 'mage',
+  'crypt-duelist': 'archer',
+  'graveyard-archer': 'cavalry',
+  'tomb-guardian': 'mage',
+  wraith: 'tank',
+  'undead-pirate-captain': 'assassin',
+  // Боссы башни и подземелья — по одному классу на каждого, чтобы состав
+  // приходилось перекраивать от босса к боссу, а не собирать один «универсальный».
+  boss_gravemaw_colossus: 'mage',
+  boss_bloodroot_matriarch: 'archer',
+  boss_abyssal_chain_tyrant: 'assassin',
+  boss_frosthorn_behemoth: 'cavalry',
+  boss_stormscale_devourer: 'tank',
+};
+
+function monsterWeakness(monsterId, role) {
+  return MONSTER_WEAKNESS[monsterId] || counterRoleFor(role) || 'assassin';
+}
+
 function getMonsterTypeMods(monsterId) {
   return MONSTER_TYPE_MODS[monsterId] || { damageMult: 1, hpMult: 1 };
 }
@@ -576,33 +622,28 @@ function enemyCountForDifficulty(d, ctx = {}) {
  */
 const DUNGEON_EASY_FLOORS = 10;   // сколько стартовых этажей держим тривиальными
 const DUNGEON_EASY_SLOPE = 0.30;  // прирост dd на этаж в лёгкой зоне (F1–10)
-const DUNGEON_RAMP_SLOPE = 0.29;  // прирост dd на этаж в средней зоне (F10–80)
-// Глубокая зона (F>80): более пологий рост, чтобы «стена» для полностью прокачанного
-// игрока (50 ур., 5★, легендарки, шмот) приходилась примерно на F350, а не на ~F260.
-// Старт (F1–10) и «средняя» зона (60–80) не меняются. Калибровка — симуляция макс-отряда.
-const DUNGEON_DEEP_FLOOR = 80;
-const DUNGEON_DEEP_SLOPE = 0.191;
-// 1.5.8: после F110 данж был слишком лёгким (игроки доходили до 335+, монстры
-// сильно слабее отряда). Добавлена «крутая» зона: с F110 коэффициент растёт
-// заметно быстрее (×~2.6), создавая реальную стену сложности.
-const DUNGEON_HARD_FLOOR = 110;
-const DUNGEON_HARD_SLOPE = 0.5;
+// 1.9.1 (решение владельца): «до 500 этажа средне-легко, дальше сложность растёт
+// по чуть-чуть». Раньше кривая упиралась в стену уже к F150–200 (враги вдвое
+// сильнее развитого отряда), а после F110 шла по 0.5 dd за этаж и делала глубину
+// бессмысленной. Теперь средняя зона растянута до F500 (dd 3 → 90 ≈ 0.85 мощи
+// максимального отряда), а дальше наклон вчетверо мягче.
+const DUNGEON_MID_FLOOR = 500;
+const DUNGEON_MID_SLOPE = 0.178;  // F10 → F500
+const DUNGEON_TAIL_SLOPE = 0.045; // после F500
+// Старые зоны (RAMP F10–80, DEEP F80–110, HARD F110+) убраны в 1.9.1 вместе с
+// «стеной» на F110: кривая теперь состоит из лёгкой зоны, средней до F500 и
+// пологого хвоста (см. DUNGEON_MID_SLOPE / DUNGEON_TAIL_SLOPE выше).
 
 function dungeonEffectiveDifficulty(floor) {
   const f = Math.max(1, Number(floor) || 1);
+  const ddAtEasy = DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE;
   if (f <= DUNGEON_EASY_FLOORS) return f * DUNGEON_EASY_SLOPE;
-  const ddAtDeep = DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE
-    + (DUNGEON_DEEP_FLOOR - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
-  if (f <= DUNGEON_DEEP_FLOOR) {
-    return DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE + (f - DUNGEON_EASY_FLOORS) * DUNGEON_RAMP_SLOPE;
-  }
-  const hardFloor = cfg('dungeon.hardFloor', DUNGEON_HARD_FLOOR);
-  const hardSlope = cfg('dungeon.hardSlope', DUNGEON_HARD_SLOPE);
-  const ddAtHard = ddAtDeep + (hardFloor - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
-  if (f <= hardFloor) {
-    return ddAtDeep + (f - DUNGEON_DEEP_FLOOR) * DUNGEON_DEEP_SLOPE;
-  }
-  return ddAtHard + (f - hardFloor) * hardSlope;
+  const midFloor = cfg('dungeon.midFloor', DUNGEON_MID_FLOOR);
+  const midSlope = cfg('dungeon.midSlope', DUNGEON_MID_SLOPE);
+  const tailSlope = cfg('dungeon.tailSlope', DUNGEON_TAIL_SLOPE);
+  if (f <= midFloor) return ddAtEasy + (f - DUNGEON_EASY_FLOORS) * midSlope;
+  const ddAtMid = ddAtEasy + (midFloor - DUNGEON_EASY_FLOORS) * midSlope;
+  return ddAtMid + (f - midFloor) * tailSlope;
 }
 
 /** Уровень/демпфер статов/множитель урона врага для этажа подземелья. */
@@ -620,6 +661,10 @@ const DUNGEON_MID_DMG_SLOPE = 0.010;  // было 0.012
 // получили бы двойной нёрф ×0.72. Боссы данжа — тот же ×0.85 через
 // DUNGEON_BOSS_POWER в server.js (1.6→1.36); HP-бюджет босса сохранён.
 const DUNGEON_MONSTER_NERF = 0.85;
+
+// 1.9.1: герои подняты ×3 (scaleHeroStats в server.js). Монстры идут тем же
+// множителем — сложность PvE от подъёма не меняется, растут только числа.
+const MONSTER_STAT_SCALE = 3;
 function dungeonScaling(floor) {
   const dd = dungeonEffectiveDifficulty(floor);
   const easyDd = Math.min(dd, DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE);
@@ -678,9 +723,14 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     dungeonPower = s.powerMult * DUNGEON_MONSTER_NERF; // 1.7.0: монстры данжа −15%
     dmgMult = s.dmgMult;
   } else if (softHighFloor) {
-    level = Math.round(13 + (difficulty - 20) * 0.28);
-    baseGrowth = 1.84 + (difficulty - 20) * 0.018;
-    dmgMult = 1.4 + (difficulty - 20) * 0.009;
+    // 1.9.1 (решение владельца): «в башне до 100 легко, потом сложность растёт,
+    // но не слишком быстро». Прежние наклоны (0.28 уровня, 0.018 статов, 0.009
+    // урона за этаж) ставили стену уже к F50–60: развитый отряд середины игры
+    // видел на F100 врагов вдвое сильнее себя. Новые наклоны держат F100 на
+    // ~0.7 от мощи такого отряда, паритет уходит к F170–180, дальше рост пологий.
+    level = Math.round(13 + (difficulty - 20) * 0.08);
+    baseGrowth = 1.84 + (difficulty - 20) * 0.004;
+    dmgMult = 1.4 + (difficulty - 20) * 0.002;
   } else {
     level = Math.max(1, Math.floor(2 + difficulty * 0.55));
     baseGrowth = 1 + difficulty * 0.042;
@@ -698,16 +748,16 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
     const base = MONSTER_BASE_STATS[monsterId];
     const stats = {
-      str: Math.round(base.str * statMult * dmgMult),
-      int: Math.round(base.int * statMult * dmgMult),
-      sta: Math.round(base.sta * statMult),
-      agi: Math.round(base.agi * statMult),
-      acc: Math.round(base.acc * statMult),
+      str: Math.round(base.str * statMult * dmgMult * MONSTER_STAT_SCALE),
+      int: Math.round(base.int * statMult * dmgMult * MONSTER_STAT_SCALE),
+      sta: Math.round(base.sta * statMult * MONSTER_STAT_SCALE),
+      agi: Math.round(base.agi * statMult * MONSTER_STAT_SCALE),
+      acc: Math.round(base.acc * statMult * MONSTER_STAT_SCALE),
     };
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
     const monsterSkills = pveMonsterSkills(monsterId);
     const typeMods = getMonsterTypeMods(monsterId);
-    const maxHp = Math.round((stats.sta * 40 + 600) * waveMult * (typeMods?.hpMult || 1));
+    const maxHp = Math.round((stats.sta * 40 + 600 * MONSTER_STAT_SCALE) * waveMult * (typeMods?.hpMult || 1));
     return {
       templateId: monsterId,
       monsterId,
@@ -726,6 +776,8 @@ function buildEnemyHeroTeam(user, ctx = {}) {
       critChanceBonus: typeMods?.critBonus || 0,
       statBonuses: typeMods?.defPct ? { defensePct: typeMods.defPct } : {},
       role: base.role || inferRole(stats),
+      // Слабость видна игроку до боя (карточка этажа) и усиливает урон «своего» класса.
+      weakTo: monsterWeakness(monsterId, base.role || inferRole(stats)),
       isBoss: !!ctx.isBoss,
       image: pveMonsterBattleImageById(monsterId),
       skills: monsterSkills.map(s => ({
@@ -737,6 +789,9 @@ function buildEnemyHeroTeam(user, ctx = {}) {
 }
 
 module.exports = {
+  MONSTER_STAT_SCALE,
+  MONSTER_WEAKNESS,
+  monsterWeakness,
   PVE_MONSTER_STANCES,
   MAP_UNDEAD_STANCES,
   MAP_UNDEAD_BOSS,

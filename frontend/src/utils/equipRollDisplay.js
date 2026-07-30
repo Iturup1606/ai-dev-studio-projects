@@ -27,11 +27,11 @@ export function rollQuality(value, min, max) {
 
 export function resolveEquipRoll(roll, recipe) {
   if (!roll) return null;
-  // Заточку и проценты убрали. Свойства — только фиксированные числа.
-  let props = (roll.props || []).filter((p) => !p.isPercent).map((p) => ({
+  // 1.9.1: свойства — проценты от статов носителя. Старые плоские роллы (до
+  // миграции на сервере) показываем как есть, числом.
+  let props = (roll.props || []).map((p) => ({
     ...p,
-    isPercent: false,
-    display: `+${Math.round(p.value)}`,
+    display: p.isPercent ? `+${p.value}%` : `+${Math.round(p.value)}`,
     // Старые роллы без границ показываем нейтрально (quality: null).
     quality: p.quality || rollQuality(p.value, p.min, p.max),
   }));

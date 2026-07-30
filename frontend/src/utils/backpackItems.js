@@ -192,6 +192,9 @@ export function filterBackpackGearGrid(slots) {
   return slots.map((item) => (isBackpackGearItem(item) ? item : null));
 }
 
+/** Короткие подписи боевых статов для строки свойств предмета. */
+export const EQUIP_STAT_LABELS = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', int: 'INT' };
+
 export function formatEquipBonus(bonus) {
   if (!bonus) return '';
   const labels = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', int: 'INT', str: 'ATK', sta: 'HP', agi: 'SPD', acc: 'CRIT' };
@@ -280,7 +283,12 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     const rarity = recipe?.rarity || 'common';
     const rarityMeta = EQUIP_RARITY_META[rarity] || EQUIP_RARITY_META.common;
     const slotMeta = EQUIP_SLOT_META[recipe?.slot] || { icon: '⚔️', name: 'Снаряжение' };
+    // 1.9.1: свойства предмета — проценты от статов носителя, плоского bonus у
+    // ролла больше нет. Показываем сами проценты, а не пустой объект.
     const bonusFromRoll = roll?.bonus;
+    const percentText = Array.isArray(roll?.props) && roll.props.some((pr) => pr.isPercent)
+      ? roll.props.map((pr) => `${pr.display || `+${pr.value}%`} ${EQUIP_STAT_LABELS[pr.key] || pr.key.toUpperCase()}`).join(' · ')
+      : '';
     // Спец-свойства отключены: recipe.special вырезан из каталога на бэкенде,
     // roll.specialProp всегда null — блока спец-свойства в деталях предмета нет.
     return {
@@ -300,7 +308,7 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
       rarityColor: rarityMeta.color,
       rarityGlow: rarityMeta.glow,
       reqLevel: recipe?.reqLevel,
-      bonusText: bonusFromRoll ? formatEquipBonus(bonusFromRoll) : '',
+      bonusText: percentText || (bonusFromRoll ? formatEquipBonus(bonusFromRoll) : ''),
       specialText: roll?.specialProp ? `${roll.specialProp.display} ${roll.specialProp.label}` : '',
       specialType: null,
       specialPct: null,

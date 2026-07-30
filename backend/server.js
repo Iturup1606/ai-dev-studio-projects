@@ -28,6 +28,7 @@ const {
 } = require('./craft-pool');
 const {
   rollEquipmentItem,
+  gearBonusForWearer,
   midpointBonus,
   compactCombatBonus,
   normalizeRoll,
@@ -589,13 +590,14 @@ function buildTowerHeroTeam(user, ctx = {}) {
     const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult;
     const dmgMult = 1 + difficulty * 0.02;
     const b = tpl.base || { str: 10, int: 6, sta: 12, agi: 9, acc: 10 };
-    const stats = {
+    // 1.9.1: вражеские отряды из шаблонов героев идут тем же ×3, что и сами герои.
+    const stats = scaleHeroStats({
       str: Math.round(b.str * statMult * dmgMult),
       int: Math.round(b.int * statMult * dmgMult),
       sta: Math.round(b.sta * statMult),
       agi: Math.round(b.agi * statMult),
       acc: Math.round(b.acc * statMult),
-    };
+    });
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
     return {
       templateId: tpl.id,
@@ -605,7 +607,7 @@ function buildTowerHeroTeam(user, ctx = {}) {
       rarity: tpl.rarity,
       level: lvl,
       stats,
-      maxHp: Math.round(stats.sta * 40 + 600),
+      maxHp: Math.round(stats.sta * 40 + 600 * HERO_STAT_SCALE),
       role: inferRole(stats),
       isBoss: !!ctx.isBoss && i === 0,
       image: tpl.battleSide || tpl.portrait || `/images/heroes/battle-stance/${tpl.id}.webp`,
@@ -647,6 +649,7 @@ function battleBackgroundTheme(ctx = {}) {
 function enemyPreviewFromTeam(team) {
   return team.map(e => ({
     name: e.name,
+    nameKey: e.nameKey || null,
     templateId: e.templateId,
     monsterId: e.monsterId || null,
     unitType: e.unitType || (e.monsterId ? 'monster' : null),
@@ -655,6 +658,10 @@ function enemyPreviewFromTeam(team) {
     image: e.image || null,
     isBoss: !!e.isBoss,
     featured: !!e.featured,
+    role: e.role || null,
+    // 1.9.1: слабость к классу героев — игрок должен видеть её, иначе менять
+    // состав ради неё некому и незачем.
+    weakTo: e.weakTo || null,
   }));
 }
 
@@ -1681,6 +1688,24 @@ function tierCombatMult(hero) {
 // 1.8.1 (решение владельца): общий подъём боевых характеристик — обычным
 // +50%, легендарным +60%, мифическим +70%. ЗДОРОВЬЕ НЕ ТРОГАЕМ: за HP отвечает
 // sta (heroMaxHp = sta*40 + 600), поэтому множитель идёт только на str/int/agi/acc.
+// 1.9.1 (решение владельца): общий подъём боевых чисел героев — характеристики и
+// здоровье ×3. Множитель применяется в САМОМ РАСЧЁТЕ (а не в каталоге), потому
+// что hero.base заморожен в профиле при призыве: иначе подъём получили бы только
+// новые герои. Монстры и боссы подняты тем же множителем (pve-monsters,
+// pve-bosses), поэтому сложность PvE не меняется — растут только цифры.
+const HERO_STAT_SCALE = 3;
+
+/** Общий подъём боевых чисел героя. Применяется последним, поверх всего. */
+function scaleHeroStats(stats) {
+  return {
+    str: Math.round((stats.str || 0) * HERO_STAT_SCALE),
+    int: Math.round((stats.int || 0) * HERO_STAT_SCALE),
+    sta: Math.round((stats.sta || 0) * HERO_STAT_SCALE),
+    agi: Math.round((stats.agi || 0) * HERO_STAT_SCALE),
+    acc: Math.round((stats.acc || 0) * HERO_STAT_SCALE),
+  };
+}
+
 const RARITY_STAT_BOOST = { legendary: 1.6, mythic: 1.7 };
 const RARITY_STAT_BOOST_DEFAULT = 1.5;
 function rarityStatBoost(hero) {
@@ -1701,7 +1726,7 @@ function baseStatsAtLevel(hero) {
     acc:Math.round(b.acc*mult*boost) + (exp.acc||0)*F,
   };
   ensureHeroStatLevels(hero);
-  return applyStatLevelsToStats(base, hero.statLevels);
+  return scaleHeroStats(applyStatLevelsToStats(base, hero.statLevels));
 }
 
 function statsAtLevel(hero, user = null) {
@@ -1729,7 +1754,7 @@ function heroPowerParts(hero, user = null) {
   // Тот же подъём редкости, что в baseStatsAtLevel (sta не трогаем — это HP),
   // иначе разбор мощи разойдётся с реальными статами и начнёт врать игроку.
   const rb = rarityStatBoost(hero);
-  const mk = (m) => ({
+  const mk = (m) => scaleHeroStats({
     str: Math.round(b.str * m * rb), int: Math.round(b.int * m * rb), sta: Math.round(b.sta * m),
     agi: Math.round(b.agi * m * rb), acc: Math.round(b.acc * m * rb),
   });
@@ -1737,13 +1762,13 @@ function heroPowerParts(hero, user = null) {
   const pLvl = weightedStatsPower(mk(lvlM));
   const pStar = weightedStatsPower(mk(lvlM * starM));
   const pTier = weightedStatsPower(mk(lvlM * starM * tierM));
-  const withExp = applyStatLevelsToStats({
+  const withExp = scaleHeroStats(applyStatLevelsToStats({
     str: Math.round(b.str * lvlM * starM * tierM * rb) + (exp.str || 0) * F,
     int: Math.round(b.int * lvlM * starM * tierM * rb) + (exp.int || 0) * F,
     sta: Math.round(b.sta * lvlM * starM * tierM) + (exp.sta || 0) * F,
     agi: Math.round(b.agi * lvlM * starM * tierM * rb) + (exp.agi || 0) * F,
     acc: Math.round(b.acc * lvlM * starM * tierM * rb) + (exp.acc || 0) * F,
-  }, hero.statLevels);
+  }, hero.statLevels));
   const pExp = weightedStatsPower(withExp);
   let finalStats = withExp;
   if (user) {
@@ -1867,7 +1892,9 @@ function expertisePointsSpent(expertise) {
 
 function heroMaxHp(hero, kazarmaLvl, user = null) {
   const s = statsAtLevel(hero, user);
-  const base = Math.round((s.sta * 40 + 600) * (1 + kazarmaLvl * 0.05));
+  // 1.9.1: плоское слагаемое поднято вместе со статами (×3), иначе подъём даёт
+  // перекос на низких уровнях, где 600 весит больше самой выносливости.
+  const base = Math.round((s.sta * 40 + 600 * HERO_STAT_SCALE) * (1 + kazarmaLvl * 0.05));
   return base + healthBonusFromLevels(hero.statLevels);
 }
 
@@ -2457,7 +2484,7 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     // с тем же капом 0.80, что и в combat-engine — чтобы число не вводило в заблуждение.
     mitigationPct: Math.round(Math.min(0.80, battleExtrasFromStatLevels(h.statLevels || {})?.statBonuses?.defensePct || 0) * 100),
     spd: computedStats.agi || 0,
-    crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * 0.4))),
+    crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * (0.4 / HERO_STAT_SCALE)))),
     int: Math.round(computedStats.int || 0),
   };
   const row = {
@@ -4072,16 +4099,40 @@ function getRollData(user, recipeId) {
   return roll;
 }
 
+/**
+ * Боевые значения героя БЕЗ снаряжения — база для процентов экипировки (1.9.1).
+ * Считаются ровно так же, как combatProfile в mapHeroForPublic, иначе игрок
+ * увидит в карточке «+20% атаки» от одного числа, а в бою получит от другого.
+ */
+function heroCombatBase(user, hero) {
+  const s = statsAtLevel(hero, user);
+  const role = String(hero?.role || inferRole(s) || '').toLowerCase();
+  const magePrimary = role === 'mage' || role === 'support'
+    || (s.int || 0) > (s.str || 0) * 1.05;
+  return {
+    hp: heroMaxHp(hero, user?.buildings?.kazarma?.level || 1, user),
+    atk: Math.round(magePrimary
+      ? (s.int || 0) * 1.8 + (s.str || 0) * 1.1
+      : (s.str || 0) * 1.8 + (s.int || 0) * 1.1),
+    def: Math.round((s.acc || 0) * 0.6 + (s.sta || 0) * 0.4),
+    spd: s.agi || 0,
+    int: Math.round(s.int || 0),
+    crit: 0,
+  };
+}
+
 /** Обогащённые предметы, надетые на конкретного героя: { slot: item }. */
 function getHeroGearItems(user, hero) {
   const out = {};
+  // Проценты снаряжения считаются от статов носителя — база одна на весь набор.
+  const wearer = hero ? heroCombatBase(user, hero) : null;
   Object.entries(hero?.gear || {}).forEach(([slot, id]) => {
     if (!id) return;
     const recipe = RECIPE_BY_ID[id];
     if (!recipe) return;
     const base = enrichRecipe(recipe);
     const roll = getRollData(user, id);
-    const bonus = roll?.bonus || base.bonus;
+    const bonus = roll ? gearBonusForWearer(roll, wearer || {}) : base.bonus;
     out[slot] = {
       ...base,
       bonus,
@@ -4272,6 +4323,12 @@ function displaySlotsUnlocked(user) {
   if (lvl >= 4) return 3;
   return 2;
 }
+// 1.9.1 (решение владельца): «в замке при выставлении героя даётся слишком
+// большой бонус». Было /3 — выставленная легендарка добавляла ВСЕМУ отряду треть
+// своего стата, то есть один герой на витрине стоил больше, чем прокачка бойца.
+// Стало /10: витрина остаётся заметной (2 слота × ~10%), но перестаёт решать бой.
+const DISPLAY_BONUS_DIVISOR = 10;
+
 function computeDisplayBonus(user) {
   const slots = user.displaySlots || {};
   const unlocked = displaySlotsUnlocked(user);
@@ -4283,7 +4340,7 @@ function computeDisplayBonus(user) {
     const hero = (user.heroes || []).find((h) => h.uid === uid);
     if (!hero) return;
     const stats = statsAtLevel(hero, user);
-    bonus[slot.boost] += Math.floor((stats[slot.boost] || 0) / 3);
+    bonus[slot.boost] += Math.floor((stats[slot.boost] || 0) / DISPLAY_BONUS_DIVISOR);
   });
   return bonus;
 }

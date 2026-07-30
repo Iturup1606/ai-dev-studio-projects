@@ -2,7 +2,7 @@
  * Super-boss builders for tower / monster floors — shared with balance sim.
  */
 
-const { bossStanceImage } = require('./pve-monsters');
+const { bossStanceImage, MONSTER_STAT_SCALE, monsterWeakness } = require('./pve-monsters');
 
 const WEEKLY_BOSS_MODIFIERS = [
   { id: 'poison_miasma', name: 'Ядовитая аура', icon: '☠️', onHitStatus: 'poison', duration: 2 },
@@ -160,26 +160,33 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     hpBudget = opts.scale.hpMult * (weekly.bossHpMult || 1);
   } else {
     // A gentle growth curve leaves room for hero upgrades between milestones.
-    const scale = Math.pow(1.02, Math.max(0, floor - 10));
+    // 1.9.1 (решение владельца): «в башне до 100 легко, дальше не слишком быстро».
+    // Босс-этажи и были стеной: на F100 босс имел 357К HP и мощь на уровне всего
+    // отряда, а HP-бюджет рос экспонентой 1.02^этаж (на F200 — ×42). Сглаживаем
+    // и экспоненту (1.02 → 1.008), и уровень (0.52 → 0.20), и кривую этажа
+    // (0.014 → 0.005 за этаж). Подземелье не затронуто — оно идёт своей ветвью
+    // через opts.scale (dungeonScaling).
+    const scale = Math.pow(1.003, Math.max(0, floor - 10));
     // bossHpMult — только в hpBudget: через diffMult он попадал и в statMult
     // (HP от sta), и в hpBudget — regen_shell давал ×1.24 вместо ×1.12.
     const diffMult = bossDifficultyMult(floor);
-    lvl = Math.max(1, Math.floor(4 + floor * 0.52));
+    lvl = Math.max(1, Math.floor(4 + floor * 0.12));
     const floorCurve = floor <= 10
       ? 1 + floor * 0.022
-      : 1 + 10 * 0.022 + (floor - 10) * 0.014;
+      : 1 + 10 * 0.022 + (floor - 10) * 0.003;
     statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
-    dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
+    dmgMult = (1 + floor * 0.004) * (weekly.bossDamageMult || 1);
     hpBudget = scale * diffMult * (weekly.bossHpMult || 1);
   }
+  // 1.9.1: тот же ×3, что у героев и обычных монстров.
   const stats = {
-    str: Math.round(def.base.str * statMult * dmgMult * offenseMult),
-    int: Math.round(def.base.int * statMult * dmgMult * offenseMult),
-    sta: Math.round(def.base.sta * statMult * 1.1),
-    agi: Math.round(def.base.agi * statMult),
-    acc: Math.round(def.base.acc * statMult),
+    str: Math.round(def.base.str * statMult * dmgMult * offenseMult * MONSTER_STAT_SCALE),
+    int: Math.round(def.base.int * statMult * dmgMult * offenseMult * MONSTER_STAT_SCALE),
+    sta: Math.round(def.base.sta * statMult * 1.1 * MONSTER_STAT_SCALE),
+    agi: Math.round(def.base.agi * statMult * MONSTER_STAT_SCALE),
+    acc: Math.round(def.base.acc * statMult * MONSTER_STAT_SCALE),
   };
-  const maxHp = Math.round((stats.sta * 48 + 620 + 260 * bossTier) * hpBudget);
+  const maxHp = Math.round((stats.sta * 48 + (620 + 260 * bossTier) * MONSTER_STAT_SCALE) * hpBudget);
   const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
   const skillDamagePctBySlot = { 1: 150, 2: 85, 3: 180, 4: 255 };
   const skillCdBySlot = { 1: 3, 2: 4, 3: 5, 4: 0 };
@@ -194,6 +201,8 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     stats,
     maxHp,
     role: def.role,
+    // 1.9.1: у босса тоже своя слабость — иначе на босс-этажах состав не решает.
+    weakTo: monsterWeakness(def.templateId, def.role),
     isBoss: true,
     weeklyModifier: weekly,
     image: bossStanceImage(def.templateId),

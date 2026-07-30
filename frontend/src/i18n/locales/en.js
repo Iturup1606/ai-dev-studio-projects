@@ -1889,6 +1889,9 @@ export default {
     needMore: 'one more → +{pct}%',
     title: 'Color sets',
   },
+  weakness: {
+    short: '⚔ Weak to {role}',
+  },
   equipReveal: {
     close: 'Close', sharpenSection: 'SHARPENING', sharpen: 'Sharpening', propsSection: 'PROPERTIES',
     equip: 'Equip', unequip: 'Unequip', sell: 'Sell', powerSuffix: 'Power',
@@ -1896,6 +1899,8 @@ export default {
     rangesSection: 'POSSIBLE STATS',
     rangesHint: '{n} stats will roll from this list',
     guaranteed: 'always',
+  
+    rangesPercent: 'percent of the wearing hero\u2019s stats',
   },
   info: { close: 'Close help', title: 'Help', help: 'Help: {title}', tip: 'Hint' },
   battleScene: {
