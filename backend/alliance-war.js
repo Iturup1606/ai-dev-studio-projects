@@ -32,6 +32,9 @@
  *     WAR_REWARD_DAMAGE_STEP урона, максимум ×2 (см. warRewardScale).
  *
  * Война живёт в ОБОИХ guild blob как один shared-объект (как и раньше).
+ * На serverless после cold start / JSON-загрузки shared-объект рвётся на
+ * две независимые копии — каждая точка чтения/записи войны сначала мержит
+ * копии обеих сторон через syncWarCopies (1.8.2, поверх mergeWarState 1.8.1).
  * Идемпотентность CAS-retry — через маркеры guild.processedRequests
  * (роуты помечают blob воюющей стороны, см. routes/alliance-war.js).
  */
@@ -51,6 +54,7 @@ const {
   WAR_WIN_CHEST,
   WAR_LOSE_CHEST,
 } = require('./alliance-config');
+const { ECON_SCALE } = require('./economy');
 
 // Ленивый require: alliance.js подключает этот модуль на верхнем уровне,
 // прямой require наверху дал бы неполные exports (циклическая зависимость).
@@ -343,6 +347,31 @@ function mergeWarState(a, b) {
   return out;
 }
 
+// ── Синхронизация копий войны в blob ОБЕИХ сторон (1.8.2) ──
+// После cold start / JSON-загрузки shared-объект войны рвётся на две
+// независимые копии (по одной в blob каждой воюющей гильдии): мутация с одной
+// стороны невидима другой, а ленивый резолв со stale-копии стирал чужой урон
+// (сторона с 8× уроном проигрывала). Мержим activeWar обеих гильдий через
+// mergeWarState и присваиваем ОБЕИМ общий результат.
+// ВАЖНО: вызывать ДО мутаций и до резолва — merge после записи откатил бы
+// свежую мутацию текущего запроса.
+function syncWarCopies(guilds, war) {
+  if (!war || !guilds) return war || null;
+  const attacker = guilds[war.attackerId];
+  const defender = guilds[war.defenderId];
+  // Мержим только копии ЭТОЙ войны: если на стороне уже другая война
+  // (прежняя резолвлена, объявлена новая) — её не трогаем.
+  const aWar = attacker?.activeWar?.id === war.id ? attacker.activeWar : null;
+  const dWar = defender?.activeWar?.id === war.id ? defender.activeWar : null;
+  if (!aWar && !dWar) return war;
+  // Shared-объект жив (тот же процесс) — merge не нужен, ссылку не ломаем.
+  if (aWar === dWar) return aWar;
+  const merged = mergeWarState(aWar, dWar);
+  if (aWar) attacker.activeWar = merged;
+  if (dWar) defender.activeWar = merged;
+  return merged;
+}
+
 // ── Союзники ──
 function joinWarAssist(war, user, side, { now = Date.now() } = {}) {
   if (warPhase(war, now) === 'ended') {
@@ -399,7 +428,8 @@ function grantWarRewards(g, war, winnerId) {
     spawnAllianceChest(g, 'war_victory', scaleChestRewards(WAR_WIN_CHEST, warRewardScale(score)));
     // Возврат стоимости объявления — только инициатору и только при победе.
     if (war.attackerId === g.id && war.declaredCost) {
-      const cap = 50000 + (g.buildings?.treasury || 1) * 15000;
+      // ×ECON_SCALE: без масштаба кап 65 000 схлопывал казну при возврате.
+      const cap = (50000 + (g.buildings?.treasury || 1) * 15000) * ECON_SCALE;
       g.treasury = g.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
       g.treasury.gold = Math.min(cap, (g.treasury.gold || 0) + war.declaredCost);
     }
@@ -411,8 +441,11 @@ function grantWarRewards(g, war, winnerId) {
 // Ленивый резолв при чтении. Ничья (включая 0:0) — поражение обеих:
 // winnerId = null, обе стороны получают war_defeat, стоимость сгорает.
 function resolveWarIfEnded(guild, guilds, now = Date.now()) {
-  const war = guild?.activeWar;
+  let war = guild?.activeWar;
   if (!war || now < war.endsAt) return null;
+  // 1.8.2: до резолва мержим копии обеих сторон — иначе резолв со stale-копии
+  // одной стороны стирал урон, нанесённый другой (побеждал проигравший).
+  war = syncWarCopies(guilds, war);
   const attacker = guilds[war.attackerId];
   const defender = guilds[war.defenderId];
   const dmgA = warScore(war, war.attackerId);
@@ -449,10 +482,12 @@ function buildWarLeaderboard(guildsMap, now = Date.now()) {
   const seen = new Set();
   const rows = [];
   for (const g of Object.values(guildsMap || {})) {
-    const war = g?.activeWar;
+    let war = g?.activeWar;
     if (!war || seen.has(war.id)) continue;
     if (warPhase(war, now) === 'ended') continue;
     seen.add(war.id);
+    // 1.8.2: merge копий обеих сторон — лидерборд видит суммарный урон.
+    war = syncWarCopies(guildsMap, war);
     const attacker = guildsMap[war.attackerId];
     const defender = guildsMap[war.defenderId];
     const sideRow = (side, sideGuild) => ({
@@ -490,6 +525,7 @@ module.exports = {
   groupBonusInfo,
   recordWarBattle,
   mergeWarState,
+  syncWarCopies,
   joinWarAssist,
   warRewardScale,
   scaleChestRewards,

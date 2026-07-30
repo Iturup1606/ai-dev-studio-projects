@@ -149,6 +149,13 @@ export function useGameActions(ctx) {
     setUser(data.user);
   }
 
+  // Прокачка характеристик героя (statLevels) — ошибка пробрасывается,
+  // ExpertiseSection покажет нехватку ресурсов из e.meta.missing.
+  async function handleStatUpgrade(heroUid, stat) {
+    const data = await api('/api/hero/stats/upgrade', { userId, heroUid, stat });
+    setUser(data.user);
+  }
+
   // Сброс экспертизы стоит алмазы — подтверждение с ценой, как у прочих трат.
   async function handleResetExpertise(heroUid, cost) {
     if (!(await confirm({ title: t('confirm.resetExpertiseTitle'), message: t('confirm.resetExpertiseMsg', { cost }), confirmLabel: t('confirm.resetExpertiseOk') }))) return;
@@ -470,5 +477,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleStatUpgrade, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleSellEquip };
 }

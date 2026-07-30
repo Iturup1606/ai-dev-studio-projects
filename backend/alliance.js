@@ -649,7 +649,7 @@ function tickFortIncome(guild) {
   if (hours < 1) return;
   guild._fortIncomeLastTick = last + hours * msPerHour;
   const owned = allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id);
-  const cap = 50000 + (guild.buildings?.treasury || 1) * 15000;
+  const cap = (50000 + (guild.buildings?.treasury || 1) * 15000) * ECON_SCALE;
   for (const fort of owned) {
     for (const [key, val] of Object.entries(fort.bonus || {})) {
       if (key === 'combatPct' || key === 'incomePct') continue;

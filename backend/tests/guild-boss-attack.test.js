@@ -18,7 +18,23 @@ const { simulateBattle } = require('../combat-engine');
 const { createRequestReplay } = require('../request-replay');
 const { applyResourceChange } = require('../anti-cheat/resource-ledger');
 const { ECON_SCALE } = require('../economy');
+const { allianceXpForLevel, MAX_ALLIANCE_LEVEL } = require('../alliance-config');
 const alliance = require('../alliance');
+
+// Ожидаемые level/остаток gloryXp после начисления gain через addAllianceXp
+// (логика backend/alliance.js — дублируем формулой конфига, а не вызовом,
+// чтобы тест ловил расхождение реализации со спекой).
+function xpAfterGain(startLevel, startXp, gain) {
+  let level = startLevel;
+  let xpLeft = startXp + gain;
+  while (level < MAX_ALLIANCE_LEVEL) {
+    const need = allianceXpForLevel(level + 1);
+    if (xpLeft < need) break;
+    xpLeft -= need;
+    level += 1;
+  }
+  return { level, xpLeft };
+}
 
 const RAID_BOSS_CYCLE_MS = 7 * 24 * 60 * 60 * 1000;
 const RAID_BOSS_ACTIVE_MS = 4 * 24 * 60 * 60 * 1000;
@@ -543,10 +559,13 @@ test('CAS-retry: урон по боссу, казна и слава не дуб�
   assert.ok(dmg > 0);
   assert.equal(guild.boss.hp, 10000000 - dmg, 'урон применён ровно один раз');
   assert.equal(guild.boss.damageLog.u1, dmg, 'damageLog без дубля');
-  const treasuryCap = 50000 + guild.buildings.treasury * 15000;
+  const treasuryCap = (50000 + guild.buildings.treasury * 15000) * ECON_SCALE;
   assert.equal(guild.treasury.gold, Math.min(treasuryCap, Math.round(dmg / 16) * ECON_SCALE), 'казна пополнена один раз (actualDmg/16, 1.8.0)');
   const glory = Math.max(1, Math.round(dmg / 200));
-  assert.equal(guild.gloryXp, glory, 'слава альянса начислена один раз');
+  // 1.8.2: слава идёт через addAllianceXp — часть уходит в повышение уровня.
+  const { level: expectedLevel, xpLeft: expectedXp } = xpAfterGain(1, 0, glory);
+  assert.equal(guild.level, expectedLevel, 'уровень пересчитан сразу после удара');
+  assert.equal(guild.gloryXp, expectedXp, 'слава альянса начислена один раз (остаток после ап.levelов)');
   assert.equal(guild.memberStats.u1.gloryEarned, glory + 6, 'gloryEarned без дубля (удар + boss_hit)');
   const fresh = usersMap.u1;
   assert.equal(fresh.guildBossStats.dailyCount, 1, 'попытка списана один раз (user-side)');
@@ -660,10 +679,11 @@ test('параллельные /api/guild/mine пересчитывают HP б�
 });
 
 // Релиз 1.5.2: золото за удар в казну капается вместимостью (как donateTreasury).
+// 1.8.2: кап вместимости масштабирован ×ECON_SCALE (как donateTreasury 1.8.1).
 test('золото за удар не переполняет казну сверх капа вместимости', async () => {
   const user = mkUser();
   const guild = mkGuild(user);
-  const cap = 50000 + (guild.buildings.treasury || 1) * 15000;
+  const cap = (50000 + (guild.buildings.treasury || 1) * 15000) * ECON_SCALE;
   guild.treasury.gold = cap - 10;
   const app = mkApp(user, guild, {}, { bigDamage: true });
   const { status, body } = await attack(app, {});
@@ -763,8 +783,8 @@ test('казна за удар: actualDmg/16 * ECON_SCALE (было /8)', async 
   const { status, body } = await attack(app, {});
   assert.equal(status, 200);
   assert.equal(body.reward.treasuryGold, Math.round(body.damageDealt / 16) * ECON_SCALE);
-  // В казну попадает награда с капом вместимости (50000 + уровень×15000).
-  const treasuryCap = 50000 + guild.buildings.treasury * 15000;
+  // В казну попадает награда с капом вместимости ((50000 + уровень×15000) × ECON_SCALE, 1.8.2).
+  const treasuryCap = (50000 + guild.buildings.treasury * 15000) * ECON_SCALE;
   assert.equal(guild.treasury.gold, Math.min(treasuryCap, body.reward.treasuryGold));
 });
 
@@ -882,4 +902,48 @@ test('HP босса: пол 1 активный член — без активн�
   assert.equal(status, 200);
   assert.equal(guild.boss.scaledPower, 9000, 'пол 1 член — HP от сильнейшего члена альянса');
   assert.equal(guild.boss.maxHp, Math.round(80000 * (1 + 9000 / 1250)));
+});
+
+// ── Релиз 1.8.2: кап казны ×ECON_SCALE и мгновенный пересчёт уровня ──
+
+// Баг аудита: кап казны при ударе был без ECON_SCALE — min(65000, current+gain)
+// СХЛОПЫВАЛ казну выше 65 000 (642750 → 65000). Теперь кап как в donateTreasury.
+test('казна выше немасштабированного капа не схлопывается при ударе по боссу', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const scaledCap = (50000 + guild.buildings.treasury * 15000) * ECON_SCALE; // 650 000
+  guild.treasury.gold = 600000; // выше старого капа 65 000, ниже масштабированного
+  const app = mkApp(user, guild, {}, { bigDamage: true });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.ok(body.reward.treasuryGold > 0);
+  assert.equal(guild.treasury.gold, scaledCap, 'казна докапана до масштабированного потолка, а не схлопнута до 65 000');
+  assert.ok(guild.treasury.gold > 65000, 'регресс: казна схлопнулась немасштабированным капом');
+});
+
+// Докап не в потолок: накопление выше 65 000 работает и без достижения капа.
+test('удар по боссу доначисляет золото поверх казны выше 65 000', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  guild.treasury.gold = 100000;
+  const app = mkApp(user, guild); // слабый отряд — награда в казну маленькая, потолок не достигается
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  assert.equal(guild.treasury.gold, 100000 + body.reward.treasuryGold, 'казна выросла на долю урона, без схлопывания');
+});
+
+// Баг аудита: слава с ударов копилась в gloryXp, а уровень пересчитывался
+// только при следующем донате. Теперь удар сразу гоняет addAllianceXp.
+test('уровень альянса пересчитывается сразу после удара по боссу', async () => {
+  const user = mkUser();
+  const guild = mkGuild(user);
+  const app = mkApp(user, guild, {}, { bigDamage: true });
+  const { status, body } = await attack(app, {});
+  assert.equal(status, 200);
+  const glory = Math.max(1, Math.round(body.damageDealt / 200));
+  const expected = xpAfterGain(1, 0, glory);
+  assert.ok(expected.level > 1, 'тестовый урон даёт славы на несколько уровней');
+  assert.equal(guild.level, expected.level, 'уровень поднят сразу, без доната');
+  assert.equal(guild.gloryXp, expected.xpLeft, 'остаток XP после ап.levelов');
+  assert.equal(body.guild.level, expected.level, 'новый уровень отдан в ответе');
 });

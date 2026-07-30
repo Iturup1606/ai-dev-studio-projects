@@ -280,7 +280,8 @@ function registerBattleRoutes(app, deps) {
       role: 'dummy',
       element: h.element,
     }));
-    const result = simulateBattle(built.team, enemyTeam, null, battleSimOpts(seed || `combat-report-${userId}`));
+    // battleSimOpts ждёт объект сессии ({ seed }), а не строку — иначе seed молча терялся.
+    const result = simulateBattle(built.team, enemyTeam, null, battleSimOpts({ seed: seed || `combat-report-${userId}` }));
     res.json({
       snapshot: buildBattleTeamSnapshot(user, { isPvp: !!isPvp }),
       combatReport: buildCombatReport(result),

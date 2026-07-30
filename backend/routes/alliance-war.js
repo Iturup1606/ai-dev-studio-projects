@@ -90,6 +90,9 @@ function registerAllianceWarRoutes(app, deps) {
     // Ленивый резолв протухшей войны при чтении (как publicAlliance).
     if (guild?.activeWar) war2.resolveWarIfEnded(guild, guilds, now);
     const found = war2.findWarForUser(guilds, user);
+    // 1.8.2: до чтения мержим копии войны обеих сторон — единая картина
+    // урона (после cold start у сторон РАЗНЫЕ копии activeWar).
+    if (found) found.war = war2.syncWarCopies(guilds, found.war);
     if (!found || war2.warPhase(found.war, now) === 'ended') {
       return {
         phase: 'none',
@@ -245,7 +248,10 @@ function registerAllianceWarRoutes(app, deps) {
 
     const found = war2.findWarForUser(guilds, user);
     if (!found) return { status: 400, body: { error: 'Нет активной войны', code: 'WAR_NONE' } };
-    const { war, side } = found;
+    const { side } = found;
+    // 1.8.2: merge копий войны обеих сторон ДО любых мутаций — иначе урон,
+    // нанесённый противником с другого инстанса, невидим и затирается записью.
+    const war = war2.syncWarCopies(guilds, found.war);
     const phase = war2.warPhase(war, now);
     if (phase === 'ended') {
       war2.resolveWarIfEnded(guilds[war.attackerId] || guild, guilds, now);
@@ -390,8 +396,10 @@ function registerAllianceWarRoutes(app, deps) {
         const { userId, warId, side } = req.body;
         if (!user) return { status: 404, body: { error: 'not found' } };
         const sideGuild = guilds[side] ? alliance.ensureAllianceGuild(guilds[side]) : null;
-        const war = sideGuild?.activeWar;
+        let war = sideGuild?.activeWar;
         if (!war || war.id !== warId) return { status: 404, body: { error: 'Война не найдена', code: 'WAR_NOT_FOUND' } };
+        // 1.8.2: merge копий обеих сторон до записи союзника.
+        war = war2.syncWarCopies(guilds, war);
         const requestId = req.securityContext?.requestId;
         // CAS-retry: союзник уже записан первой попыткой — повтор не дублирует.
         if (alliance.readGuildProcessed(sideGuild, requestId)?.assist === userId) {

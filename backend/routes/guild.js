@@ -773,9 +773,12 @@ function registerGuildRoutes(app, deps) {
       ag.treasury = ag.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
       // Кап вместимости казны — тот же, что в donateTreasury/tickFortIncome
       // (alliance.js): удар по боссу не должен переполнять склад.
-      const treasuryCap = 50000 + (ag.buildings?.treasury || 1) * 15000;
+      // ×ECON_SCALE: без масштаба кап 65 000 схлопывал казну в сотни тысяч.
+      const treasuryCap = (50000 + (ag.buildings?.treasury || 1) * 15000) * ECON_SCALE;
       ag.treasury.gold = Math.min(treasuryCap, (ag.treasury.gold || 0) + treasuryGold);
-      ag.gloryXp = (ag.gloryXp || 0) + gloryGain;
+      // Слава с ударов идёт через addAllianceXp (как донат славы): уровень
+      // альянса пересчитывается сразу, а не при следующем донате.
+      alliance.addAllianceXp(ag, gloryGain);
       if (ag.memberStats?.[userId]) {
         ag.memberStats[userId].gloryEarned = (ag.memberStats[userId].gloryEarned || 0) + gloryGain;
       }

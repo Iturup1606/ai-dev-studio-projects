@@ -2862,7 +2862,13 @@ html, body, #root {
   padding: 0 10px 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
-.hero-fold .hero-stat-upgrades { margin-top: 8px; }
+/* Блок прокачки характеристик (statLevels) во вкладке «Мастерство» —
+   строки переиспользуют expertise-* стили, здесь только отступы и разделитель. */
+.hero-stat-upgrades { margin-top: 14px; }
+.hero-stat-upgrades .expertise-intro {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
 
 /* шкалы характеристик */
 .stats-bars { display: flex; flex-direction: column; gap: 7px; margin-bottom: 4px; }

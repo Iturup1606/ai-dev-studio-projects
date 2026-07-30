@@ -104,12 +104,15 @@ function summarizeResult(result) {
  * @param {number} [opts.runs]
  * @param {number} [opts.playerLevel]
  * @param {boolean} [opts.bossOnly]
+ * @param {number} [opts.now] — фиксация недели weekly-модификатора босса; без неё
+ *   сим зависит от календарной недели (frost_slow просаживал win rate F30 до 9%).
  */
 function runTowerWinRateSim(opts = {}) {
   const floors = opts.floors || [10, 12, 15, 20];
   const runs = opts.runs || 300;
   const playerLevel = opts.playerLevel || 10;
   const bossOnly = opts.bossOnly !== false;
+  const now = opts.now !== undefined ? opts.now : Date.now();
 
   const team = buildReferencePlayerTeam(playerLevel, opts.playerOptions || {});
   const byFloor = {};
@@ -124,8 +127,8 @@ function runTowerWinRateSim(opts = {}) {
 
     for (let i = 0; i < runs; i++) {
       const enemies = floor % 10 === 0
-        ? buildSuperMonsterTeam(floor, playerLevel)
-        : buildSuperMonsterTeam(Math.ceil(floor / 10) * 10, playerLevel);
+        ? buildSuperMonsterTeam(floor, playerLevel, now)
+        : buildSuperMonsterTeam(Math.ceil(floor / 10) * 10, playerLevel, now);
       // opts.seed делает монте-карло детерминированным (один seed на прогон) —
       // иначе коридорные тесты флакают от дисперсии Math.random.
       const battleOpts = opts.seed ? { seed: `${opts.seed}-f${floor}-r${i}` } : {};
@@ -138,7 +141,7 @@ function runTowerWinRateSim(opts = {}) {
       else loss += 1;
     }
 
-    const boss = buildSuperMonsterTeam(floor % 10 === 0 ? floor : Math.ceil(floor / 10) * 10, playerLevel)[0];
+    const boss = buildSuperMonsterTeam(floor % 10 === 0 ? floor : Math.ceil(floor / 10) * 10, playerLevel, now)[0];
     byFloor[floor] = {
       runs,
       wins,

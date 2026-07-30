@@ -252,6 +252,7 @@ export default {
     upgradeFailed: '升级失败',
     expertiseIntro: '每点提供 +{flat} 属性（固定）。每项属性最多 {max} 点。',
     expertiseReset: '重置精通（{cost} 💎）',
+    statUpgradesIntro: '英雄属性——消耗资源升级，每项最高 {max} 级。',
     expertiseTitle: '🎓 精通',
     trainTitle: '英雄培养',
     heroesSquad: '{count} / {total} 英雄 · 小队 {squad}/3',
@@ -1840,6 +1841,11 @@ export default {
     dur1: '1 回合', durN: '{n} 回合', noCd: '无冷却', cd: '冷却 {n}',
   },
   expertiseStat: { str: '攻击', int: '智力', sta: '生命', agi: '速度', acc: '暴击' },
+  statUpgrade: {
+    attack: '攻击', health: '生命', defense: '防御',
+    attackSpeed: '攻击速度', critChance: '暴击率', critDamage: '暴击伤害',
+    resourceBoost: '资源采集',
+  },
   pvpHistory: {
     attacks: '我的进攻',
     defenses: '被进攻',

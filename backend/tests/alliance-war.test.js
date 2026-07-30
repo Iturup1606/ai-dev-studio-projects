@@ -261,6 +261,19 @@ describe('war v2 — победа по суммарному урону', () => {
     assert.equal(g2.treasury.gold, 0, 'проигравшему возврата нет');
   });
 
+  // 1.8.2: кап казны при возврате declaredCost масштабирован ×ECON_SCALE —
+  // раньше min(65000, 190000+cost) схлопывал казну победителя до 65 000.
+  it('возврат стоимости не схлопывает казну выше немасштабированного капа', () => {
+    const { g1, g2, guilds } = mkWarPair({ treasuryGold: 200000 });
+    war2.declareWar(g1, 'g2', guilds);
+    assert.equal(g1.treasury.gold, 200000 - config.WAR_DECLARE_COST_GOLD, 'стоимость объявления списана');
+    g1.activeWar.endsAt = Date.now() - 1;
+    g1.activeWar.damage = { g1: 120000, g2: 40000 };
+    const result = war2.resolveWarIfEnded(g1, guilds);
+    assert.equal(result.winnerId, 'g1');
+    assert.equal(g1.treasury.gold, 200000, 'казна восстановлена до 200 000, без схлопывания до 65 000');
+  });
+
   it('победитель-защитник получает награды, но без возврата стоимости', () => {
     const { g1, g2, guilds } = mkWarPair({ treasuryGold: 50000 });
     war2.declareWar(g1, 'g2', guilds);

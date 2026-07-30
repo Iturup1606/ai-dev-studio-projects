@@ -607,10 +607,26 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
   );
 }
 
-export function ExpertiseSection({ hero, resources, onAllocate, onReset, research }) {
+// Прокачка характеристик (statLevels) — метаданные синхронно с backend/hero-stats.js:
+// сервер отдаёт уровни/бонусы/цены в hero.statUpgrades, здесь только иконки и тип бонуса.
+const STAT_UPGRADE_ORDER = ['attack', 'health', 'defense', 'attackSpeed', 'critChance', 'critDamage', 'resourceBoost'];
+const STAT_UPGRADE_MAX = 50;
+const STAT_UPGRADE_META = {
+  attack: { icon: '⚔️', pct: false },
+  health: { icon: '❤️', pct: false },
+  defense: { icon: '🛡️', pct: true },
+  attackSpeed: { icon: '⚡', pct: true },
+  critChance: { icon: '🎯', pct: true },
+  critDamage: { icon: '💥', pct: true },
+  resourceBoost: { icon: '⛏️', pct: true },
+};
+
+export function ExpertiseSection({ hero, resources, onAllocate, onReset, research, onStatUpgrade }) {
   const { t } = useI18n();
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(null);
+  const [statMsg, setStatMsg] = useState('');
+  const [statBusy, setStatBusy] = useState(null);
   const expertise = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
   const spent = Object.values(expertise).reduce((s, v) => s + v, 0);
   const resetCost = expertiseResetCrystalCost(spent);
@@ -633,6 +649,26 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset, researc
       setTimeout(() => setMsg(''), 2800);
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function handleStatUpgrade(stat) {
+    if (!onStatUpgrade) return;
+    setStatBusy(stat);
+    setStatMsg('');
+    try {
+      await onStatUpgrade(hero.uid, stat);
+    } catch (e) {
+      const missing = e.meta?.missing;
+      if (missing) {
+        const parts = Object.entries(missing).map(([k, v]) => `${Math.ceil(v)} ${RES_COST_LABELS[k] ? t(`resCost.${k}`) : k}`);
+        setStatMsg(t('heroes.notEnough', { parts: parts.join(', ') }));
+      } else {
+        setStatMsg(e.message || t('heroes.upgradeFailed'));
+      }
+      setTimeout(() => setStatMsg(''), 2800);
+    } finally {
+      setStatBusy(null);
     }
   }
 
@@ -685,6 +721,54 @@ export function ExpertiseSection({ hero, resources, onAllocate, onReset, researc
         <button type="button" className="btn-tiny expertise-reset" onClick={() => onReset(hero.uid, resetCost)}>
           {t('heroes.expertiseReset', { cost: resetCost })}
         </button>
+      )}
+      {hero.statUpgrades && (
+        <div className="hero-stat-upgrades" data-testid="hero-stat-upgrades">
+          <p className="expertise-intro">{t('heroes.statUpgradesIntro', { max: STAT_UPGRADE_MAX })}</p>
+          {statMsg && <p className="expertise-wrap__warn">{statMsg}</p>}
+          <div className="expertise-grid">
+            {STAT_UPGRADE_ORDER.map((key) => {
+              const meta = STAT_UPGRADE_META[key];
+              const up = hero.statUpgrades[key];
+              if (!up) return null;
+              const maxed = !!up.maxed;
+              const cost = maxed ? null : up.upgradeCost;
+              const missing = cost ? findMissingSpendableResource(resources, cost) : null;
+              const canAfford = cost && !missing;
+              const bonusText = (v) => `+${v}${meta.pct ? '%' : ''}`;
+              return (
+                <div key={key} className={`expertise-row ${maxed ? 'expertise-row--maxed' : ''}`} data-testid={`stat-upgrade-${key}`}>
+                  <StatGlyph icon={meta.icon} className="expertise-icon" />
+                  <div className="expertise-row__body">
+                    <span className="expertise-label">{t(`statUpgrade.${key}`)}</span>
+                    <span className="expertise-points">
+                      {up.level}/{STAT_UPGRADE_MAX} · {bonusText(up.bonus)}{up.nextBonus != null ? ` → ${bonusText(up.nextBonus)}` : ''}
+                    </span>
+                    {!maxed && cost && (
+                      <span className={`expertise-cost ${canAfford ? '' : 'expertise-cost--low'}`}>
+                        {Object.entries(cost).map(([k, v]) => (
+                          <span key={k} className="expertise-cost__item">
+                            <ResourceIcon type={k} size="xs" className="expertise-cost__icon" />
+                            {fmt(v)}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="expertise-plus"
+                    disabled={maxed || !canAfford || statBusy === key}
+                    onClick={() => handleStatUpgrade(key)}
+                    data-testid={`stat-upgrade-btn-${key}`}
+                  >
+                    {maxed ? 'MAX' : statBusy === key ? '…' : '＋'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -751,7 +835,7 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
 }
 
 export default function HeroesTab({
-  heroes: heroesProp, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise,
+  heroes: heroesProp, onLevelUp, onSkillUp, onAllocateExpertise, onResetExpertise, onStatUpgrade,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
   userId, equipmentCatalog, equipmentRolls, onUserUpdate,
@@ -1063,6 +1147,7 @@ export default function HeroesTab({
                       onAllocate={onAllocateExpertise}
                       onReset={onResetExpertise}
                       research={research}
+                      onStatUpgrade={onStatUpgrade}
                     />
                   ),
                 }}

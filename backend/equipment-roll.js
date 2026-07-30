@@ -443,12 +443,12 @@ function combatBonusToFighterMods(combatBonus = {}) {
 
 function formatCombatBonus(bonus) {
   const b = normalizeItemBonus(bonus);
-  const stats = COMBAT_STAT_KEYS
+  // Экипировка персональная с 1.7.0 (hero.gear) — бонус получает только
+  // носящий герой, суффикс «всему отряду» из эпохи комплекта лорда убран.
+  return COMBAT_STAT_KEYS
     .filter((k) => b[k] > 0)
     .map((k) => `+${b[k]}${k === 'crit' ? '%' : ''} ${COMBAT_STAT_LABELS[k]}`)
     .join(' · ');
-  // Экипировка Лорда усиливает весь отряд (бонус получает каждый боец) — говорим об этом честно.
-  return stats ? `${stats} · всему отряду` : '';
 }
 
 function formatBonusRange() {

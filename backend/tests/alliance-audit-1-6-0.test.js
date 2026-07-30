@@ -433,6 +433,11 @@ describe('publicAlliance boss — rewards × ECON_SCALE и dailyLimit из ко�
 
 describe('guild boss attack — детерминированный seed и battleLogHash (1.6.0)', () => {
   it('seed строится из requestId, в ответе есть battleLogHash', async () => {
+    // Пин даты внутри активного окна рейд-цикла (EPOCH + 1 день): иначе тест
+    // календарно зависит от реальной недели — вне окна 4/7 дней босс неактивен (409).
+    const realNow = Date.now;
+    Date.now = () => Date.UTC(2026, 6, 13, 12, 0, 0);
+    try {
     const user = mockUser('u1');
     user.guildId = 'g1';
     user.battleTeam = ['h1'];
@@ -484,6 +489,9 @@ describe('guild boss attack — детерминированный seed и battl
       assert.ok(body.battleLogHash, 'battleLogHash в ответе');
     } finally {
       server.close();
+    }
+    } finally {
+      Date.now = realNow;
     }
   });
 });

@@ -363,6 +363,20 @@ describe('alliance forts', () => {
     alliance.tickFortIncome(guild);
     assert.ok(guild.treasury.gold >= 240);
   });
+
+  // 1.8.2: кап tickFortIncome масштабирован ×ECON_SCALE (как donateTreasury 1.8.1) —
+  // раньше min(65000, current+income) схлопывал казну выше 65 000.
+  it('tick fort income не схлопывает казну выше немасштабированного капа', () => {
+    alliance.loadAllianceWorld(null);
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    const world = alliance.getAllianceWorld();
+    world.forts[0].ownerAllianceId = guild.id;
+    world.forts[0].bonus = { gold: 120 };
+    guild.treasury.gold = 200000; // выше старого капа 65 000, ниже масштабированного 650 000
+    guild._fortIncomeLastTick = Date.now() - 2 * 3600 * 1000;
+    alliance.tickFortIncome(guild);
+    assert.equal(guild.treasury.gold, 200240, 'доход форта добавлен поверх 200 000, без схлопывания до 65 000');
+  });
 });
 
 describe('alliance war', () => {

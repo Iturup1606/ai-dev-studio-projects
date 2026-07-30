@@ -254,7 +254,9 @@ function buildCombatReport(result) {
   log.forEach((e) => {
     if (e.actionType) byActionType[e.actionType] = (byActionType[e.actionType] || 0) + 1;
 
-    if (e.actionType === 'dodge') {
+    // Додж-запись несёт actionType исходной атаки (фронт показывает «через ульту/площадь»),
+    // поэтому считаем уклонения по kind, а не по actionType.
+    if (e.kind === 'dodge') {
       sides[sideOf(e.target)].dodges += 1;
       return;
     }
@@ -871,7 +873,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     let logDuration = offensiveFxDuration;
     if (!logStatus && skill) {
       const dur = Math.max(1, Number(skill?.durationTurns) || 2);
-      if (skillBehavior.blind) { logStatus = 'blind'; logDuration = Math.max(1, Number(skill?.durationTurns) || 1); }
+      // stun реально вешается на цель ниже — показываем его на самом ударе,
+      // иначе стан был виден только в статус-панели, а не в записи лога.
+      if (skillBehavior.stun) { logStatus = 'stun'; logDuration = Math.max(1, Number(skill?.durationTurns) || 1); }
+      else if (skillBehavior.freeze) { logStatus = 'freeze'; logDuration = 1; }
+      else if (skillBehavior.blind) { logStatus = 'blind'; logDuration = Math.max(1, Number(skill?.durationTurns) || 1); }
       else if (skillBehavior.silence) { logStatus = 'silence'; logDuration = dur; }
       else if (skillBehavior.slow) { logStatus = 'slow'; logDuration = dur; }
       else if (skillBehavior.mark) { logStatus = 'mark'; logDuration = 3; }

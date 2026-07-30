@@ -252,6 +252,7 @@ export default {
     upgradeFailed: 'Upgrade failed',
     expertiseIntro: 'Each point gives +{flat} to a stat (flat). Maximum {max} points per stat.',
     expertiseReset: 'Reset mastery ({cost} 💎)',
+    statUpgradesIntro: 'Hero stats — upgrade with resources, up to level {max} each.',
     expertiseTitle: '🎓 Mastery',
     trainTitle: 'Hero training',
     heroesSquad: '{count} / {total} heroes · squad {squad}/3',
@@ -1840,6 +1841,11 @@ export default {
     dur1: '1 turn', durN: '{n} turns', noCd: 'No CD', cd: 'CD {n}',
   },
   expertiseStat: { str: 'ATK', int: 'INT', sta: 'HP', agi: 'SPD', acc: 'CRIT' },
+  statUpgrade: {
+    attack: 'Attack', health: 'Health', defense: 'Defense',
+    attackSpeed: 'Attack speed', critChance: 'Crit chance', critDamage: 'Crit damage',
+    resourceBoost: 'Resource gain',
+  },
   pvpHistory: {
     attacks: 'My attacks',
     defenses: 'Attacked me',

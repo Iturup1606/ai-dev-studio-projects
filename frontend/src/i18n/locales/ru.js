@@ -256,6 +256,7 @@ export default {
     upgradeFailed: 'Не удалось улучшить',
     expertiseIntro: 'Каждое очко даёт +{flat} к стату (фикс.). Максимум {max} очков на характеристику.',
     expertiseReset: 'Сбросить экспертизу ({cost} 💎)',
+    statUpgradesIntro: 'Характеристики героя — усиление за ресурсы, до {max} уровня каждая.',
     expertiseTitle: '🎓 Экспертиза',
     trainTitle: 'Прокачка героя',
     heroesSquad: '{count} / {total} героев · отряд {squad}/3',
@@ -1844,6 +1845,11 @@ export default {
     dur1: '1 ход', durN: '{n} хода', noCd: 'Без КД', cd: 'КД {n}',
   },
   expertiseStat: { str: 'Атака', int: 'Интеллект', sta: 'Здоровье', agi: 'Скорость', acc: 'Крит' },
+  statUpgrade: {
+    attack: 'Атака', health: 'Здоровье', defense: 'Защита',
+    attackSpeed: 'Скорость атаки', critChance: 'Крит шанс', critDamage: 'Крит урон',
+    resourceBoost: 'Добыча ресурсов',
+  },
   pvpHistory: {
     attacks: 'Мои атаки',
     defenses: 'Атаковали меня',

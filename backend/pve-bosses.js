@@ -155,18 +155,22 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     lvl = opts.scale.level;
     statMult = opts.scale.statMult;
     dmgMult = opts.scale.dmgMult * (weekly.bossDamageMult || 1);
-    hpBudget = opts.scale.hpMult;
+    // regen_shell (bossHpMult) применяем к HP-бюджету и здесь — раньше scale-ветка
+    // его вообще игнорировала.
+    hpBudget = opts.scale.hpMult * (weekly.bossHpMult || 1);
   } else {
     // A gentle growth curve leaves room for hero upgrades between milestones.
     const scale = Math.pow(1.02, Math.max(0, floor - 10));
-    const diffMult = bossDifficultyMult(floor) * (weekly.bossHpMult || 1);
+    // bossHpMult — только в hpBudget: через diffMult он попадал и в statMult
+    // (HP от sta), и в hpBudget — regen_shell давал ×1.24 вместо ×1.12.
+    const diffMult = bossDifficultyMult(floor);
     lvl = Math.max(1, Math.floor(4 + floor * 0.52));
     const floorCurve = floor <= 10
       ? 1 + floor * 0.022
       : 1 + 10 * 0.022 + (floor - 10) * 0.014;
     statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
     dmgMult = (1 + floor * 0.016) * (weekly.bossDamageMult || 1);
-    hpBudget = scale * diffMult;
+    hpBudget = scale * diffMult * (weekly.bossHpMult || 1);
   }
   const stats = {
     str: Math.round(def.base.str * statMult * dmgMult * offenseMult),

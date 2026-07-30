@@ -284,8 +284,11 @@ const {
 } = require('./territory');
 const ts = require('./territory-squads');
 const {
+  STAT_KEYS,
+  MAX_STAT_LEVEL,
   defaultStatLevels,
   ensureHeroStatLevels,
+  upgradeCostFor,
   applyStatLevelsToStats,
   healthBonusFromLevels,
   battleExtrasFromStatLevels,
@@ -2234,10 +2237,12 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     combatProfile,
     statLevels: { ...h.statLevels },
     progression: heroProgressionCosts(h, user),
+    // Цены прокачки характеристик нужны и в lite-ответах (/api/init, /api/user) —
+    // вкладка «Мастерство» рендерится сразу из них, без полного снапшота.
+    statUpgrades: publicStatLevels(h),
   };
   if (!lite) {
     row.mythicTrait = HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null;
-    row.statUpgrades = publicStatLevels(h);
   }
   return row;
 }
@@ -5436,6 +5441,80 @@ app.post('/api/hero/expertise/reset', guardAsync(async (req, res) => {
       hero.expertise = { str:0, int:0, sta:0, agi:0, acc:0 };
       await saveDataToDisk();
       return { status: 200, body: { cost, user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+// ============================================================
+//  ХАРАКТЕРИСТИКИ ГЕРОЯ (statLevels) — прокачка за ресурсы.
+//  Роут был удалён в 1.4.7 вместе со старым UI и возвращён в 1.8.3:
+//  цены/бонусы считает hero-stats.js, применение в бою — через
+//  applyStatLevelsToStats/battleExtrasFromStatLevels (combat-engine).
+// ============================================================
+app.post('/api/hero/stats/upgrade', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+      const { heroUid, stat } = req.body;
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      if (!STAT_KEYS.includes(stat)) return { status: 400, body: { error: 'unknown stat' } };
+
+      const hero = user.heroes.find(h => h.uid === heroUid);
+      if (!hero) return { status: 404, body: { error: 'hero not found' } };
+
+      const levels = ensureHeroStatLevels(hero);
+      const current = levels[stat];
+      if (current >= MAX_STAT_LEVEL) {
+        return { status: 400, body: { error: `Максимальный уровень характеристики — ${MAX_STAT_LEVEL}`, code: 'STAT_MAXED' } };
+      }
+
+      applyPassiveIncome(user);
+      const cost = upgradeCostFor(stat, current);
+      const miss = findMissingResource(user, cost);
+      if (miss) {
+        if (miss.invalid) {
+          return { status: 400, body: { error: `unknown resource: ${miss.key}` } };
+        }
+        const missing = {};
+        for (const [k, need] of Object.entries(cost)) {
+          const have = getResourceAmount(user, k);
+          if (have < need) missing[k] = need - have;
+        }
+        return {
+          status: 400,
+          body: {
+            error: 'NOT_ENOUGH_RESOURCES',
+            missing,
+            message: insufficientCostError(user, cost),
+          },
+        };
+      }
+
+      // chargeResources (а не payCost): requestId-дедуп списания + audit-лог,
+      // как в соседних тратах героя (экспертиза, навыки).
+      const charge = ac.chargeResources(user, cost, {
+        actionType: 'hero_stat_upgrade',
+        requestId: req.securityContext?.requestId,
+        meta: { heroUid, stat },
+      });
+      if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      hero.statLevels[stat] = current + 1;
+      questProgress(user, 'heroLevelUps');
+      const result = {
+        status: 200,
+        body: {
+          user: publicState(user),
+          stat,
+          newLevel: current + 1,
+          costPaid: cost,
+          next: publicStatLevels(hero)[stat],
+        },
+      };
+      markResult(result);
+      await saveDataToDisk();
+      return result;
     });
     res.status(status).json(body);
   } catch (e) {
