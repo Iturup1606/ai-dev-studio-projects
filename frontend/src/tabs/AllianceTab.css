@@ -483,3 +483,101 @@
 .alliance-cost-item { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; }
 .alliance-cost-item .resource-icon-wrap { vertical-align: -2px; }
 .alliance-tech-locked { margin: 2px 0 0; font-size: 10.5px; color: var(--hp-red); }
+
+/* ── Альянс v2 по макету alliance-ui-pack-v1 (1.9.22) ── */
+
+.alliance-v2 { position: relative; }
+/* Фон вкладки — ДЕКОРАТИВНЫЙ нижний слой (требование README пакета): данные
+   рисуют React-панели поверх, сам фон в разметке участия не принимает. */
+.alliance-v2__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--al-bg);
+  background-size: cover;
+  background-position: center top;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.alliance-v2 > *:not(.alliance-v2__bg) { position: relative; z-index: 1; }
+
+.alliance-v2__res { margin-bottom: 8px; }
+
+.alliance-v2__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 120, 70, 0.45);
+  background: linear-gradient(180deg, rgba(30, 14, 12, 0.9), rgba(14, 9, 8, 0.92));
+}
+.alliance-v2__header-lvl {
+  margin: 2px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbb894;
+}
+.alliance-v2__header-members { margin: 2px 0 0; font-size: 13px; color: #e6d3ae; }
+
+.alliance-v2__tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0;
+}
+.alliance-v2__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 5px 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(140, 110, 65, 0.4);
+  background: rgba(16, 12, 9, 0.92);
+  color: #b7a382;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  min-width: 0;
+}
+.alliance-v2__tab.is-active {
+  color: #f4e2bb;
+  border-color: rgba(232, 185, 77, 0.7);
+  background: linear-gradient(180deg, rgba(120, 30, 26, 0.95), rgba(64, 14, 12, 0.95));
+}
+.alliance-v2__tab-icon { width: 22px; height: 22px; object-fit: contain; }
+.alliance-v2__tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+.alliance-v2__back {
+  align-self: flex-start;
+  min-height: 36px;
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 120, 70, 0.5);
+  background: rgba(20, 15, 11, 0.92);
+  color: #e8c9a0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Закреплённое объявление над лентой чата. */
+.alliance-chat__pinned {
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(150, 60, 45, 0.55);
+  background: linear-gradient(180deg, rgba(60, 20, 16, 0.9), rgba(22, 11, 9, 0.9));
+}
+.alliance-chat__pinned-title {
+  margin: 0 0 3px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e8a87c;
+}
+.alliance-chat__pinned-text { margin: 0; font-size: 12px; color: #e6d3ae; line-height: 1.4; }

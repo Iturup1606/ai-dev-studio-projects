@@ -37,6 +37,7 @@ const {
   ACTIVITY_STARS_DAILY_MAX,
   ACTIVITY_WEEK_TARGET,
   ACTIVITY_CHEST_REWARDS,
+  ACTIVITY_CHEST_TIERS,
   ALLIANCE_LEVEL_BENEFITS,
   levelBenefitsFor,
   GLORY_SOURCES,
@@ -199,15 +200,36 @@ function activityWeekEndAt(now = Date.now()) {
 function ensureGuildActivity(guild, now = Date.now()) {
   const weekKey = activityWeekKey(now);
   if (!guild.activity || typeof guild.activity !== 'object') {
-    guild.activity = { weekKey, stars: 0, target: ACTIVITY_WEEK_TARGET, chestClaimedWeek: '' };
+    guild.activity = { weekKey, stars: 0, target: ACTIVITY_WEEK_TARGET, chestClaimedWeek: '', chestsClaimed: [] };
   }
   if (guild.activity.weekKey !== weekKey) {
-    // Новая неделя — счётчик обнуляется, факт клейма прошлой недели сохраняется.
+    // Новая неделя — счётчик и журнал сундуков обнуляются, факт клейма прошлой
+    // недели сохраняется (chestClaimedWeek — обратная совместимость).
     guild.activity.weekKey = weekKey;
     guild.activity.stars = 0;
+    guild.activity.chestsClaimed = [];
   }
   if (!guild.activity.target) guild.activity.target = ACTIVITY_WEEK_TARGET;
+  // 1.9.22: три сундука вместо одного. У альянсов, живших со старой схемой,
+  // журнала ещё нет — если финальный сундук этой недели уже был забран,
+  // считаем закрытыми все пороги, иначе игрок забрал бы награду дважды.
+  if (!Array.isArray(guild.activity.chestsClaimed)) {
+    guild.activity.chestsClaimed = guild.activity.chestClaimedWeek === weekKey
+      ? ACTIVITY_CHEST_TIERS.map((t) => t.id)
+      : [];
+  }
   return guild.activity;
+}
+
+/** Пороги недельной шкалы с абсолютными значениями звёзд. */
+function activityChestTiers(activity) {
+  const target = activity?.target || ACTIVITY_WEEK_TARGET;
+  return ACTIVITY_CHEST_TIERS.map((tier) => ({
+    id: tier.id,
+    icon: tier.icon,
+    need: Math.max(1, Math.round(target * tier.share)),
+    rewards: { ...tier.rewards },
+  }));
 }
 
 // «Был онлайн» — lastSeenAt для списка активности. Вызывается из applyPassiveIncome.
@@ -250,21 +272,61 @@ function awardActivityStar(user, guild, kind, { sharedApplied = false, now = Dat
   return true;
 }
 
+/**
+ * Блок «Сегодня» на обзоре альянса (1.9.22): три дневных счётчика.
+ *
+ * Ничего нового не считаем — берём то, что уже ограничивает игрока: дневной
+ * пул арены, попытки по боссу альянса и клики помощи. Так цифра на экране не
+ * может разойтись с реальным лимитом.
+ *
+ * @param {object} user профиль игрока
+ * @param {object} opts.arenaLeft осталось боёв арены (дневной пул)
+ * @param {object} opts.arenaMax размер дневного пула арены
+ * @param {object} opts.bossAttacksLeft осталось атак по боссу альянса
+ */
+function todayActivityFor(user, { arenaLeft = 0, arenaMax = 0, bossAttacksLeft = 0, now = Date.now() } = {}) {
+  ensureUserAllianceFields(user);
+  const dayKey = activityDayKey(now);
+  const help = user.allianceHelpStats || {};
+  const helpUsed = help.dailyDate === dayKey ? (help.clicks || 0) : 0;
+  const act = user.allianceActivity;
+  return {
+    arena: { used: Math.max(0, arenaMax - arenaLeft), max: arenaMax },
+    boss: { used: Math.max(0, GUILD_BOSS_DAILY_MAX - bossAttacksLeft), max: GUILD_BOSS_DAILY_MAX },
+    help: { used: helpUsed, max: HELP_DAILY_MAX },
+    // Звёзды за сегодня — та же шкала, что кормит недельную активность.
+    stars: { used: act && act.dayKey === dayKey ? (act.stars || 0) : 0, max: ACTIVITY_STARS_DAILY_MAX },
+  };
+}
+
 // Клейм недельного сундука активности — офицеры и Магистр, один раз за неделю.
 // Сундук падает в общие сундуки альянса (забирает каждый член сам) и живёт
 // до конца недели (см. spawnAllianceChest), а не стандартные сутки.
-function claimActivityChest(guild, userId, { sharedApplied = false } = {}) {
+function claimActivityChest(guild, userId, { sharedApplied = false, tierId = null } = {}) {
   ensureAllianceGuild(guild);
   const ga = ensureGuildActivity(guild);
   if (!canManageAlliance(guild, userId)) return { ok: false, error: 'Только офицеры и Магистр', code: 'ACTIVITY_NOT_MANAGER' };
-  if ((ga.stars || 0) < ga.target) return { ok: false, error: 'Не хватает звёзд активности', code: 'ACTIVITY_NOT_READY' };
-  if (ga.chestClaimedWeek === ga.weekKey) return { ok: false, error: 'Сундук этой недели уже получен', code: 'ACTIVITY_CLAIMED' };
+
+  const tiers = activityChestTiers(ga);
+  // Без явного порога забираем самый старший ДОСТУПНЫЙ и ещё не забранный —
+  // так старый клиент (кнопка без параметра) продолжает работать.
+  const tier = tierId
+    ? tiers.find((x) => x.id === tierId)
+    : [...tiers].reverse().find((x) => (ga.stars || 0) >= x.need && !ga.chestsClaimed.includes(x.id));
+  if (!tier) return { ok: false, error: 'Нечего забирать', code: 'ACTIVITY_NOT_READY' };
+  if ((ga.stars || 0) < tier.need) return { ok: false, error: 'Не хватает звёзд активности', code: 'ACTIVITY_NOT_READY' };
+  if (ga.chestsClaimed.includes(tier.id)) return { ok: false, error: 'Этот сундук уже получен', code: 'ACTIVITY_CLAIMED' };
+
   if (!sharedApplied) {
-    ga.chestClaimedWeek = ga.weekKey;
-    const chest = spawnAllianceChest(guild, 'activity_week', { ...ACTIVITY_CHEST_REWARDS });
-    return { ok: true, chestId: chest.id, weekKey: ga.weekKey };
+    // Журнал помечаем ДО выдачи — повтор запроса второй сундук не выдаст.
+    ga.chestsClaimed.push(tier.id);
+    if (tier.id === ACTIVITY_CHEST_TIERS[ACTIVITY_CHEST_TIERS.length - 1].id) {
+      ga.chestClaimedWeek = ga.weekKey; // старое поле: «финальный сундук недели взят»
+    }
+    const chest = spawnAllianceChest(guild, `activity_week_${tier.id}`, { ...tier.rewards });
+    return { ok: true, chestId: chest.id, tierId: tier.id, weekKey: ga.weekKey };
   }
-  return { ok: true, weekKey: ga.weekKey };
+  return { ok: true, tierId: tier.id, weekKey: ga.weekKey };
 }
 
 function ensureAllianceWorldSeason() {
@@ -352,6 +414,32 @@ function getMemberRole(guild, userId) {
 function canManageAlliance(guild, userId) {
   const r = getMemberRole(guild, userId);
   return r === ALLIANCE_ROLES.MAGISTER || r === ALLIANCE_ROLES.OFFICER;
+}
+
+/**
+ * Объявление альянса (1.9.22, пакет alliance-ui-pack-v1).
+ *
+ * Показывается двумя экранами сразу — блоком на «Обзоре» и закреплённой
+ * плашкой над чатом, поэтому текст один и живёт в гильдии, а не в сообщениях
+ * чата: закреплённое сообщение не должно теряться при обрезке истории (чат
+ * режется до последних 100 записей).
+ *
+ * Ставит офицер или Магистр. Пустая строка снимает объявление.
+ */
+const ANNOUNCEMENT_MAX_LEN = 240;
+
+function setAllianceAnnouncement(guild, userId, text) {
+  ensureAllianceGuild(guild);
+  if (!canManageAlliance(guild, userId)) {
+    return { ok: false, error: 'Только офицеры и Магистр', code: 'ANNOUNCE_NOT_MANAGER' };
+  }
+  const raw = typeof text === 'string' ? text.trim().slice(0, ANNOUNCEMENT_MAX_LEN) : '';
+  if (!raw) {
+    guild.announcement = null;
+    return { ok: true, announcement: null };
+  }
+  guild.announcement = { text: raw, authorId: userId, updatedAt: Date.now() };
+  return { ok: true, announcement: { ...guild.announcement } };
 }
 
 function isMagister(guild, userId) {
@@ -541,8 +629,12 @@ function spawnAllianceChest(guild, reason, rewards) {
     rewards: rewards || { gold: 500 * ECON_SCALE, wood: 200 * ECON_SCALE, stone: 200 * ECON_SCALE },
     createdAt: Date.now(),
     // Недельный сундук активности живёт до конца недели — иначе клейм
-    // в конце недели сгорал за сутки, не дав членам его забрать.
-    expiresAt: reason === 'activity_week' ? activityWeekEndAt() : Date.now() + ALLIANCE_CHEST_TTL_MS,
+    // в конце недели сгорал за сутки, не дав членам его забрать. С 1.9.22
+    // сундуков на неделе три (activity_week_bronze/silver/gold), поэтому
+    // проверяем ПРЕФИКС: иначе особый TTL достался бы только старому reason.
+    expiresAt: String(reason || '').startsWith('activity_week')
+      ? activityWeekEndAt()
+      : Date.now() + ALLIANCE_CHEST_TTL_MS,
     claimedBy: [],
   };
   guild.chests = (guild.chests || []).filter((c) => c.expiresAt > Date.now()).slice(-20);
@@ -1005,6 +1097,7 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
     // 1.6.0: таблица бонусов уровней для экрана альянса (RAID-style perks).
     benefits: ALLIANCE_LEVEL_BENEFITS.map((b) => ({ ...b, current: b.level === guild.level })),
     // 1.6.0: звёзды активности — недельная цель и вклад членов.
+    // 1.9.22: три сундука вместо одного — chests описывает пороги шкалы.
     activity: {
       myStars: myAct?.weekStars || 0,
       myToday: myAct && myAct.dayKey === dayKey ? (myAct.stars || 0) : 0,
@@ -1012,8 +1105,22 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
       target: activity.target,
       weekKey: activity.weekKey,
       chestClaimed: activity.chestClaimedWeek === activity.weekKey,
+      chests: activityChestTiers(activity).map((tier) => ({
+        ...tier,
+        reached: (activity.stars || 0) >= tier.need,
+        claimed: (activity.chestsClaimed || []).includes(tier.id),
+      })),
       members: activityMembers,
     },
+    // Объявление альянса: блок на «Обзоре» и закреплённая плашка над чатом.
+    announcement: guild.announcement
+      ? {
+        text: guild.announcement.text,
+        authorId: guild.announcement.authorId || null,
+        authorName: users[guild.announcement.authorId]?.firstName || null,
+        updatedAt: guild.announcement.updatedAt || 0,
+      }
+      : null,
     treasury: guild.treasury,
     applications: (guild.applications || []).map((a) => ({
       ...a,
@@ -1199,6 +1306,10 @@ module.exports = {
   activityWeekKey,
   activityWeekEndAt,
   claimActivityChest,
+  activityChestTiers,
+  todayActivityFor,
+  setAllianceAnnouncement,
+  ANNOUNCEMENT_MAX_LEN,
   donateGlory,
   donateTreasury,
   spawnAllianceChest,

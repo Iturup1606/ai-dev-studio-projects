@@ -3,7 +3,12 @@ import { api } from '../utils/api.js';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useI18n } from '../i18n';
 
-export default function AllianceChatPanel({ userId }) {
+/**
+ * @param {object} props.announcement объявление альянса (1.9.22) — закреплённая
+ *   плашка над лентой по макету alliance-ui-pack-v1. Текст живёт в гильдии, а
+ *   не в сообщениях: история чата режется до 100 записей, и закреп терялся бы.
+ */
+export default function AllianceChatPanel({ userId, announcement = null }) {
   const { t } = useI18n();
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -43,6 +48,14 @@ export default function AllianceChatPanel({ userId }) {
 
   return (
     <div className="alliance-chat">
+      {announcement?.text && (
+        <div className="alliance-chat__pinned">
+          <p className="alliance-chat__pinned-title">
+            <span aria-hidden>📌</span> {t('allianceChat.pinned')}
+          </p>
+          <p className="alliance-chat__pinned-text">{announcement.text}</p>
+        </div>
+      )}
       <div className="alliance-chat__log">
         {messages.length === 0 ? (
           <p className="empty-text">{t('allianceChat.empty')}</p>

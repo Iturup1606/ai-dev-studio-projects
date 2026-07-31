@@ -10,6 +10,8 @@ const { ensureUserMaterials } = require('../materials');
 const { recordTokenEvent } = require('../token-events');
 const { ensureSquads } = require('../starter-heroes');
 const { requireSquadNotMining } = require('../territory-squads');
+// Дневной пул арены — источник счётчика «Арена» в блоке «Сегодня» (1.9.22).
+const { pvpEnergy } = require('../battle-energy');
 
 const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
 
@@ -402,10 +404,18 @@ function registerGuildRoutes(app, deps) {
       }
     }
     const guild = publicGuild(g, null, user.id);
+    const bossLeft = bossAttemptsRemaining(user);
     if (guild.boss) {
-      guild.boss.attacksRemaining = bossAttemptsRemaining(user);
+      guild.boss.attacksRemaining = bossLeft;
       guild.boss.recoverUntil = user.guildBossStats?.recoverUntil || 0;
     }
+    // Блок «Сегодня» на обзоре (1.9.22): арена, атаки босса и помощь — те же
+    // дневные лимиты, что уже ограничивают игрока, а не отдельные счётчики.
+    guild.today = alliance.todayActivityFor(user, {
+      arenaLeft: pvpEnergy.get(user),
+      arenaMax: pvpEnergy.max,
+      bossAttacksLeft: bossLeft,
+    });
     res.json({ guild });
   });
 

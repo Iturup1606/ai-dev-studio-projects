@@ -3,10 +3,13 @@ import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import AllianceOnboarding from '../components/AllianceOnboarding';
 import AllianceBrowser from '../components/AllianceBrowser';
-import AllianceOverview from '../components/AllianceOverview';
 import AllianceMembersPanel from '../components/AllianceMembersPanel';
 import AllianceWarRoom from '../components/AllianceWarRoom';
 import AllianceChatPanel from '../components/AllianceChatPanel';
+import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
+import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
+import ResourceBar from '../components/ResourceBar';
+import { allianceAsset, allianceBg } from '../utils/allianceAssets';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
@@ -1087,6 +1090,8 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
 function AllianceScreen({
   userId,
   guild: initialGuild,
+  resources,
+  income,
   heroes,
   battleTeam,
   squads,
@@ -1099,7 +1104,9 @@ function AllianceScreen({
   onUserUpdate,
 }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState('info');
+  const [tab, setTab] = useState('overview');
+  // Подэкран «Битв»: null — три карточки, иначе открытый режим.
+  const [battleView, setBattleView] = useState(null);
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -1120,42 +1127,61 @@ function AllianceScreen({
     onGuildUpdate(g);
   }
 
+  // Пять разделов по макету alliance-ui-pack-v1 (1.9.22). Прежние семь вкладок
+  // никуда не делись: осада, босс и война переехали карточками в «Битвы» —
+  // пакет прямо требует, чтобы этот экран только ВЁЛ в уже работающие режимы.
+  const SECTIONS = ['overview', 'development', 'battles', 'members', 'chat'];
+
   return (
-    <div className="tab-content alliance-tab">
+    <div className="tab-content alliance-tab alliance-v2" style={{ '--al-bg': `url(${allianceBg(tab)})` }}>
+      <div className="alliance-v2__bg" aria-hidden />
       <AllianceOnboarding userId={userId} />
-      <div className="alliance-header">
-        <AllianceEmblem emblem={guild.emblem} size={52} />
+
+      {/* Верхняя полоса ресурсов лорда — требование макета: игрок видит, чем
+          он может пополнить казну, не выходя из альянса. */}
+      <div className="alliance-v2__res">
+        <ResourceBar resources={resources} income={income} variant="hub" />
+      </div>
+
+      <div className="alliance-header alliance-v2__header">
+        <AllianceEmblem emblem={guild.emblem} size={62} />
         <div className="alliance-header-info">
           <h2 className="guild-header-name">
             [{guild.tag}] {guild.name}
-            <span className="alliance-lvl-badge"> {t('alliance.lvlShort', { n: guild.level })}</span>
           </h2>
-          <p className="guild-header-sub">
-            {t('alliance.screen.headerSub', { count: guild.memberCount, max: guild.maxMembers, power: fmt(guild.totalPower), pct: guild.combatBonusPct || 0 })}
+          <p className="alliance-v2__header-lvl">{t('alliance.lvlShort', { n: guild.level })}</p>
+          <p className="alliance-v2__header-members">
+            <span aria-hidden>👥</span> {guild.memberCount} / {guild.maxMembers}
           </p>
         </div>
       </div>
 
-      <div className="castle-inner-tabs alliance-tabs">
-        {['info', 'members', 'hq', 'siege', 'boss', 'war', 'chat'].map((id) => (
-          <button key={id} type="button" className={`cit-btn ${tab === id ? 'cit-active' : ''}`} onClick={() => setTab(id)}>
-            <AllianceIcon src={ALLIANCE_TAB_ICONS[id]} className="alliance-tab-icon" />
-            {t(`alliance.tabs.${id}`)}
+      <div className="alliance-v2__tabs">
+        {SECTIONS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`alliance-v2__tab${tab === id ? ' is-active' : ''}`}
+            onClick={() => { setTab(id); setBattleView(null); }}
+          >
+            <img src={allianceAsset(`nav/nav-${id}`)} alt="" className="alliance-v2__tab-icon" />
+            <span>{t(`alliance.sections.${id}`)}</span>
           </button>
         ))}
       </div>
 
-      {tab === 'info' && (
-        <AllianceOverview
+      {tab === 'overview' && (
+        <AllianceOverviewPanel
           userId={userId}
           guild={guild}
-          isMagister={isMagister}
-          onOpenSettings={() => setTab('hq')}
+          canManage={canManage}
           onUpdate={updateGuild}
-          onUserUpdate={onUserUpdate}
+          onOpenDonate={() => setTab('development')}
+          onOpenQuests={() => setTab('battles')}
         />
       )}
-      {tab === 'hq' && (
+
+      {tab === 'development' && (
         <AllianceHQPanel
           userId={userId}
           guild={guild}
@@ -1166,46 +1192,55 @@ function AllianceScreen({
           onUserUpdate={onUserUpdate}
         />
       )}
-      {tab === 'siege' && (
-        <AllianceWarPanel
-          userId={userId}
-          guild={guild}
-          heroes={heroes}
-          battleTeam={battleTeam}
-          canManage={canManage}
-          onUpdate={updateGuild}
-          onUserUpdate={onUserUpdate}
-          guildList={guildList}
-          warBoard={warBoard}
-          t={t}
-        />
+
+      {tab === 'battles' && !battleView && (
+        <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
       )}
-      {tab === 'war' && (
-        <AllianceWarRoom
-          userId={userId}
-          guild={guild}
-          canManage={canManage}
-          guildList={guildList}
-          warBoard={warBoard}
-          onUpdate={updateGuild}
-          onUserUpdate={onUserUpdate}
-        />
+      {tab === 'battles' && battleView && (
+        <>
+          <button type="button" className="alliance-v2__back" onClick={() => setBattleView(null)}>
+            ‹ {t('alliance.battles.back')}
+          </button>
+          {battleView === 'boss' && (
+            <AllianceBossPanel
+              userId={userId}
+              guild={guild}
+              heroes={heroes}
+              battleTeam={battleTeam}
+              squads={squads}
+              squadPowers={squadPowers}
+              freeSquads={freeSquads}
+              onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
+            />
+          )}
+          {battleView === 'siege' && (
+            <AllianceWarPanel
+              userId={userId}
+              guild={guild}
+              heroes={heroes}
+              battleTeam={battleTeam}
+              canManage={canManage}
+              onUpdate={updateGuild}
+              onUserUpdate={onUserUpdate}
+              guildList={guildList}
+              warBoard={warBoard}
+              t={t}
+            />
+          )}
+          {battleView === 'war' && (
+            <AllianceWarRoom
+              userId={userId}
+              guild={guild}
+              canManage={canManage}
+              guildList={guildList}
+              warBoard={warBoard}
+              onUpdate={updateGuild}
+              onUserUpdate={onUserUpdate}
+            />
+          )}
+        </>
       )}
-      {tab === 'boss' && (
-        <AllianceBossPanel
-          userId={userId}
-          guild={guild}
-          heroes={heroes}
-          battleTeam={battleTeam}
-          squads={squads}
-          squadPowers={squadPowers}
-          freeSquads={freeSquads}
-          onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
-        />
-      )}
-      {tab === 'chat' && (
-        <AllianceChatPanel userId={userId} />
-      )}
+
       {tab === 'members' && (
         <AllianceMembersPanel
           userId={userId}
@@ -1215,12 +1250,18 @@ function AllianceScreen({
           onLeave={onLeave}
         />
       )}
+
+      {tab === 'chat' && (
+        <AllianceChatPanel userId={userId} announcement={guild.announcement} />
+      )}
     </div>
   );
 }
 
 export default function AllianceTab({
   userId,
+  resources,
+  income,
   heroes,
   battleTeam,
   squads,
@@ -1267,6 +1308,8 @@ export default function AllianceTab({
       <AllianceScreen
         userId={userId}
         guild={guild}
+        resources={resources}
+        income={income}
         heroes={heroes}
         battleTeam={battleTeam}
         squads={squads}

@@ -463,6 +463,8 @@ export default function GameTabContent(props) {
       <Suspense fallback={<div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>}>
         <LazyAllianceTab
           userId={userId}
+          resources={displayResources}
+          income={user.income}
           heroes={user.heroes}
           battleTeam={battleTeam}
           squads={user.squads}

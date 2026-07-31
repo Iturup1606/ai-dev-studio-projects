@@ -389,7 +389,7 @@ function registerAllianceRoutes(app, deps) {
         if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
         const requestId = req.securityContext?.requestId;
         const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
-        const result = alliance.claimActivityChest(guild, user.id, { sharedApplied });
+        const result = alliance.claimActivityChest(guild, user.id, { sharedApplied, tierId: req.body?.tierId || null });
         if (!result.ok) {
           const errStatus = (result.code === 'ACTIVITY_NOT_MAGISTER' || result.code === 'ACTIVITY_NOT_MANAGER') ? 403 : 400;
           return { status: errStatus, body: { error: result.error, code: result.code } };
@@ -404,6 +404,27 @@ function registerAllianceRoutes(app, deps) {
         return response;
       });
       res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  // ── Объявление альянса (1.9.22) ──
+  // Один текст на два экрана: блок на «Обзоре» и закреплённая плашка над чатом.
+  // Держим в гильдии, а не в чате: история чата режется до 100 сообщений, и
+  // закреплённое объявление в ней просто терялось бы.
+  app.post('/api/alliance/announcement', async (req, res) => {
+    try {
+      const user = users[req.body?.userId];
+      const guild = guildOf(user);
+      if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+      const result = alliance.setAllianceAnnouncement(guild, user.id, req.body?.text);
+      if (!result.ok) {
+        return res.status(result.code === 'ANNOUNCE_NOT_MANAGER' ? 403 : 400)
+          .json({ error: result.error, code: result.code });
+      }
+      await saveDataToDisk();
+      res.json({ announcement: result.announcement, alliance: await publicAllianceFull(guild, user.id) });
     } catch (e) {
       respondPersistError(res, e);
     }

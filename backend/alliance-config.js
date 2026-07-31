@@ -197,6 +197,40 @@ const ACTIVITY_CHEST_REWARDS = {
   summonCards: 1,
 };
 
+/**
+ * Три сундука недельной шкалы (1.9.22, пакет alliance-ui-pack-v1).
+ *
+ * Раньше сундук был ОДИН и только на полной цели: альянс, добравшийся до двух
+ * третей шкалы, не получал ничего — плохая мотивация для середняков. Пороги
+ * привязаны к той же цели (треть / две трети / полная), поэтому экономика не
+ * ломается: сумма трёх сундуков ≈ прежний одиночный ×1.6, а старый набор
+ * остался наградой финального порога.
+ *
+ * Забирает офицер или Магистр — сундук падает в общий список сундуков альянса,
+ * откуда его берёт каждый участник сам (та же схема, что была).
+ */
+const ACTIVITY_CHEST_TIERS = [
+  {
+    id: 'bronze',
+    share: 1 / 3,
+    icon: 'weekly-chest-1',
+    rewards: { gold: 600 * ECON_SCALE, wood: 300 * ECON_SCALE, stone: 300 * ECON_SCALE },
+  },
+  {
+    id: 'silver',
+    share: 2 / 3,
+    icon: 'weekly-chest-2',
+    rewards: { gold: 1000 * ECON_SCALE, wood: 500 * ECON_SCALE, stone: 500 * ECON_SCALE, iron: 200 * ECON_SCALE, crystals: 3 },
+  },
+  {
+    id: 'gold',
+    share: 1,
+    icon: 'weekly-chest-3',
+    // Финальный порог — ровно прежняя награда недельного сундука.
+    rewards: { ...ACTIVITY_CHEST_REWARDS },
+  },
+];
+
 // ── Награды Войны Альянсов (1.6.0) ──
 const WAR_WIN_GLORY = 300;
 const WAR_WIN_CHEST = {
@@ -324,6 +358,7 @@ module.exports = {
   ACTIVITY_STARS_DAILY_MAX,
   ACTIVITY_WEEK_TARGET,
   ACTIVITY_CHEST_REWARDS,
+  ACTIVITY_CHEST_TIERS,
   WAR_WIN_GLORY,
   WAR_WIN_CHEST,
   WAR_LOSE_CHEST,

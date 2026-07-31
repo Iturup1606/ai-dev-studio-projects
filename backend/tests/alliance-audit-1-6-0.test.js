@@ -680,10 +680,10 @@ describe('звёзды активности (1.6.0)', () => {
     });
     const server = await listen(app);
     const port = server.address().port;
-    const claim = (userId, requestId) => fetch(`http://127.0.0.1:${port}/api/alliance/activity/claim`, {
+    const claim = (userId, requestId, tierId = null) => fetch(`http://127.0.0.1:${port}/api/alliance/activity/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(requestId ? { 'x-request-id': requestId } : {}) },
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, ...(tierId ? { tierId } : {}) }),
     });
     try {
       // Цель не достигнута — 400 ACTIVITY_NOT_READY.
@@ -699,21 +699,27 @@ describe('звёзды активности (1.6.0)', () => {
       res = await claim('officer', 'act-2');
       assert.equal(res.status, 200);
       const body = await res.json();
-      const chest = guild.chests.find((c) => c.reason === 'activity_week');
+      // 1.9.22: сундуков на неделе три (бронза/серебро/золото). Без указания
+      // порога отдаётся самый старший доступный — на полной цели это золото,
+      // и его награда совпадает с прежним единственным сундуком.
+      const chest = guild.chests.find((c) => c.reason === 'activity_week_gold');
       assert.ok(chest, 'сундук активности создан');
       assert.equal(chest.rewards.gold, 1500 * ECON_SCALE);
       // 1.8.0: TTL сундука — до конца недели, а не стандартные сутки.
       assert.equal(chest.expiresAt, alliance.activityWeekEndAt(), 'сундук живёт до конца недели');
       assert.ok(chest.expiresAt > Date.now() + config.ALLIANCE_CHEST_TTL_MS || alliance.activityWeekEndAt() - Date.now() <= config.ALLIANCE_CHEST_TTL_MS, 'TTL не короче остатка недели');
       assert.equal(body.alliance.activity.chestClaimed, true);
-      // Магистр после офицера — 400 ACTIVITY_CLAIMED (один сундук на неделю).
-      res = await claim('owner', 'act-3');
+      // Тот же порог второй раз — 400 ACTIVITY_CLAIMED (журнал порогов).
+      res = await claim('owner', 'act-3', 'gold');
       assert.equal(res.status, 400);
       assert.equal((await res.json()).code, 'ACTIVITY_CLAIMED');
+      // Соседние пороги при этом ещё открыты — это и есть смысл трёх сундуков.
+      res = await claim('owner', 'act-4', 'silver');
+      assert.equal(res.status, 200);
       // Replay тем же requestId — кэшированный 200 без второго сундука.
       res = await claim('officer', 'act-2');
       assert.equal(res.status, 200);
-      assert.equal(guild.chests.filter((c) => c.reason === 'activity_week').length, 1, 'сундук один');
+      assert.equal(guild.chests.filter((c) => c.reason === 'activity_week_gold').length, 1, 'золотой сундук один');
     } finally {
       server.close();
     }

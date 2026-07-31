@@ -1,7 +1,7 @@
 import visualCatalog from '../data/visual-catalog.json';
 
 /** Cache-bust + WebP-first paths for mobile-optimized images. */
-export const ASSET_VER = '26';
+export const ASSET_VER = '27'; // 1.9.22: ассеты альянса v2 (SW кэширует /images/*)
 
 /** Battle FX / status sprites — WebP in /images/battle-fx/ */
 export function fxAsset(name) {
