@@ -1065,6 +1065,21 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
 // окно — на случай новых участников между запросами.
 const GUILD_MEMBERS_LOAD_THROTTLE_MS = 45 * 1000;
 
+// Троттлинг догрузки — СТРОГО per-instance (module-level Map по id гильдии).
+// Раньше timestamp жил на объекте гильдии (_membersLoadedAt): он сериализовался
+// в guild blob и раздавался ВСЕМ инстансам — холодный инстанс с пустой памятью
+// видел свежий timestamp, пропускал догрузку и publicAlliance показывал
+// неполный состав («4 члена, видно 1»). Per-instance состояние в KV-объектах
+// не живёт — см. AGENTS.md §19.
+const membersLoadedAtByGuild = new Map();
+
+// Сброс троттлинга — для тестов (module state общий на процесс; тесты в одном
+// процессе иначе задымляют друг друга чужими timestamp'ами).
+function _resetMembersLoadedThrottle(guildId = null) {
+  if (guildId == null) membersLoadedAtByGuild.clear();
+  else membersLoadedAtByGuild.delete(guildId);
+}
+
 // Догрузка профилей членов альянса в in-memory users ДО publicAlliance.
 // Serverless-инстанс видит в памяти только профили, проходившие через него,
 // поэтому без догрузки publicAlliance «терял» часть состава через
@@ -1073,11 +1088,15 @@ const GUILD_MEMBERS_LOAD_THROTTLE_MS = 45 * 1000;
 // пропускаем — показываем состав без него, запрос не роняем.
 async function ensureGuildMembersLoaded(guild, users, findUser, { throttleMs = GUILD_MEMBERS_LOAD_THROTTLE_MS, extraIds = [] } = {}) {
   if (!guild || !findUser) return;
+  // Легаси-поле из старых blob'ов: чужой timestamp больше не влияет на
+  // троттлинг (см. выше), удаляем при первом касании — из blob вымоется при
+  // ближайшем сохранении гильдии.
+  if (guild._membersLoadedAt != null) delete guild._membersLoadedAt;
   const missing = [...new Set([...(guild.members || []), ...extraIds])].filter((uid) => !users[uid]);
   if (!missing.length) return;
   const nowTs = Date.now();
-  if (nowTs - (guild._membersLoadedAt || 0) < throttleMs) return;
-  guild._membersLoadedAt = nowTs;
+  if (nowTs - (membersLoadedAtByGuild.get(guild.id) || 0) < throttleMs) return;
+  membersLoadedAtByGuild.set(guild.id, nowTs);
   await Promise.all(missing.map(async (uid) => {
     try {
       const m = await findUser(uid);
@@ -1171,6 +1190,7 @@ module.exports = {
   pruneHelpRequests,
   clickHelp,
   applyHelpToOwner,
+  _resetMembersLoadedThrottle,
   tickFortIncome,
   addChatMessage,
   publicChat,

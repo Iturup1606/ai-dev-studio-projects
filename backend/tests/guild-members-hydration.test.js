@@ -89,6 +89,9 @@ function mkGuild(id, memberIds, overrides = {}) {
 // users — «память инстанса», kv — «хранилище». findUser читает ТОЛЬКО kv и
 // считает вызовы; в users профиль попадает лишь через догрузку (как в проде).
 function mkApp(users, guilds, kv) {
+  // 1.9.7: троттлинг догрузки — per-instance module state; каждый харнесс —
+  // новый «инстанс», поэтому timestamp'ы прежних тестов сбрасываем.
+  alliance._resetMembersLoadedThrottle();
   const findUserCalls = [];
   const publicState = (u) => ({ id: u.id });
   const app = express();
@@ -198,8 +201,8 @@ test('mine: новый член в окне троттлинга не догру
   assert.equal(findUserCalls.length, 2, 'окно троттлинга: повторной догрузки нет');
   assert.equal(throttled.body.guild.members.length, 4);
 
-  // Окно истекло (эмулируем сбросом отметки) — u5 появляется в составе.
-  guild._membersLoadedAt = 0;
+  // Окно истекло (эмулируем сбросом per-instance отметки) — u5 появляется.
+  alliance._resetMembersLoadedThrottle('g1');
   const afterWindow = await request(app, 'GET', '/api/guild/mine/u1');
   assert.equal(afterWindow.body.guild.members.length, 5, 'после окна новый член догружен');
   assert.ok(findUserCalls.includes('u5'));
@@ -218,6 +221,7 @@ test('mutation-роут (alliance/settings) тоже отдаёт полный �
 });
 
 test('ensureGuildMembersLoaded: ошибка KV по одному профилю не роняет догрузку остальных', async () => {
+  alliance._resetMembersLoadedThrottle(); // per-instance троттлинг общий на процесс
   const users = { u1: mkUser('u1', 'g1') };
   const guild = mkGuild('g1', ['u1', 'u2', 'u3']);
   const findUser = async (uid) => {
