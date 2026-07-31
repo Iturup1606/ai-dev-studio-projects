@@ -618,6 +618,10 @@ function clickHelp(user, guild, users = {}) {
     return { ok: false, error: 'Дневной лимит помощи исчерпан' };
   }
   let helped = 0;
+  // 1.9.6: список помогнутых владельцев (с копией заявки) — роут сохраняет их
+  // профили вторичным сейвом, повторно применяя сокращение таймера к свежей
+  // копии при CAS-конфликте.
+  const helpedOwners = [];
   for (const req of guild.helpRequests || []) {
     if (req.userId === user.id) continue;
     if (req.clicks >= req.maxClicks) continue;
@@ -626,6 +630,10 @@ function clickHelp(user, guild, users = {}) {
       req.clicks += 1;
       helped += 1;
       user.allianceHelpStats.clicks += 1;
+      helpedOwners.push({
+        ownerId: req.userId,
+        req: { kind: req.kind, targetId: req.targetId, secPerClick: req.secPerClick },
+      });
     } else if (owner) {
       // Здание/исследование владельца уже завершено — заявку снимаем, чтобы
       // клики не уходили в мёртвую запись (часть TTL-фикса 1.6.0).
@@ -636,7 +644,7 @@ function clickHelp(user, guild, users = {}) {
   pruneHelpRequests(guild);
   // 1.6.0: звезда активности за помощь соратникам.
   if (helped > 0) awardActivityStar(user, guild, 'social');
-  return { ok: true, helped, secReduced: helped * HELP_CLICK_SEC };
+  return { ok: true, helped, secReduced: helped * HELP_CLICK_SEC, helpedOwners };
 }
 
 function tickFortIncome(guild) {
@@ -1162,6 +1170,7 @@ module.exports = {
   pushHelpRequest,
   pruneHelpRequests,
   clickHelp,
+  applyHelpToOwner,
   tickFortIncome,
   addChatMessage,
   publicChat,

@@ -319,9 +319,22 @@ function registerAllianceRoutes(app, deps) {
     const user = users[userId];
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
+    // 1.9.6: владельцы заявок догружаются из KV — раньше клик по заявке
+    // офлайн-соклановца молча не засчитывался (профиля не было в памяти),
+    // а сокращение его таймера не персистилось.
+    const ownerIds = [...new Set((guild.helpRequests || []).map((r) => r.userId))]
+      .filter((id) => id && id !== userId && !users[id]);
+    await Promise.all(ownerIds.map((id) => findUser(id).catch(() => null)));
     const result = alliance.clickHelp(user, guild, users);
     if (!result.ok) return res.status(400).json({ error: result.error });
     saveDataToDisk();
+    // Помогнутые владельцы — вторичные профили: сокращение таймера персистим
+    // CAS-безопасно, при конфликте мутация накладывается на свежую копию.
+    if (typeof saveSecondaryUser === 'function') {
+      for (const h of result.helpedOwners || []) {
+        await saveSecondaryUser(h.ownerId, (fresh) => alliance.applyHelpToOwner(fresh, h.req));
+      }
+    }
     res.json({ ...result, user: publicState(user), alliance: await publicAllianceFull(guild, userId) });
   });
 
@@ -566,6 +579,10 @@ function registerAllianceRoutes(app, deps) {
     const guild = guildOf(user);
     if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
     if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Только офицеры и Магистр' });
+    // 1.9.6: защитники догружаются из KV — иначе офлайн-член вставал в
+    // гарнизон с мощью 0 (профиля не было в памяти инстанса).
+    const missing = (defenderUserIds || []).filter((id) => id && !users[id]);
+    await Promise.all(missing.map((id) => findUser(id).catch(() => null)));
     const entries = (defenderUserIds || []).map((id) => ({ userId: id, power: users[id] ? heroPower(users[id]) : 0 }));
     const result = alliance.setFortDefense(guild, fortId, entries);
     if (!result.ok) return res.status(400).json({ error: result.error, retryAt: result.retryAt });

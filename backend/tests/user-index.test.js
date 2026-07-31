@@ -12,6 +12,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 
+// Как в auth-accounts.test.js: файл много логирует (💾 rebuild индекса и т.п.),
+// а на Windows stdout мультиплексирован с IPC раннера — тяжёлый интерливинг
+// ломал pipe («Unable to deserialize cloned data») и файл «падал» целиком.
+const realLog = console.log;
+console.log = () => {};
+test.after(() => { console.log = realLog; });
+
 process.env.KV_REST_API_URL = process.env.KV_REST_API_URL || 'http://fake-kv.local';
 process.env.KV_REST_API_TOKEN = process.env.KV_REST_API_TOKEN || 'fake-token';
 
