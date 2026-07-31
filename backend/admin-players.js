@@ -442,6 +442,58 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     audit(req, 'player.grant', user.id, { applied: deltas, reason, mailed });
     return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas, mailed });
   });
+
+  // Правка email игрока (опечатка при регистрации / потерянный доступ).
+  // { email, reason } — индекс обновляется сразу: старый ключ удаляем, новый
+  // ставим только если он свободен (чужой аккаунт не отбираем). Новый адрес
+  // помечается неверифицированным — игрок подтверждает его кодом.
+  app.post('/api/admin/players/:userId/email', adminAuth, gate('support'), async (req, res) => {
+    const user = await resolvePlayer(users, storage, req.params.userId);
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+    const body = req.body || {};
+    const email = String(body.email || '').trim().toLowerCase();
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+    if (!reason) return res.status(400).json({ error: 'reason обязателен' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: 'Некорректный email' });
+    }
+    // Уникальность: KV-индекс + скан памяти — email чужого аккаунта не отдаём.
+    if (storage?.useKv && typeof storage.getUserIdByEmail === 'function') {
+      try {
+        const ownerId = await storage.getUserIdByEmail(email);
+        if (ownerId && ownerId !== user.id) {
+          return res.status(409).json({ error: 'Email занят другим аккаунтом', code: 'EMAIL_TAKEN', ownerId });
+        }
+      } catch { /* индекс недоступен — добираем сканом памяти */ }
+    }
+    for (const [id, u] of Object.entries(users)) {
+      if (u && u.emailLower === email && id !== user.id) {
+        return res.status(409).json({ error: 'Email занят другим аккаунтом', code: 'EMAIL_TAKEN', ownerId: id });
+      }
+    }
+    const oldEmail = user.emailLower || user.email || null;
+    if (oldEmail === email) {
+      return res.json({ ok: true, unchanged: true, userId: user.id, email });
+    }
+    user.email = email;
+    user.emailLower = email;
+    // Новый адрес ещё не подтверждён — игрок верифицирует его кодом
+    // (request-reset/verify). Иначе админская правка обходила бы подтверждение
+    // владения ящиком.
+    user.emailVerified = false;
+    if (storage?.useKv) {
+      if (oldEmail && typeof storage.deleteEmailIndex === 'function') {
+        try { await storage.deleteEmailIndex(oldEmail); } catch (e) { console.error('⚠️  deleteEmailIndex:', e.message); }
+      }
+      if (typeof storage.setEmailIndex === 'function') {
+        try { await storage.setEmailIndex(email, user.id); } catch (e) { console.error('⚠️  setEmailIndex:', e.message); }
+      }
+    }
+    saveDataToDisk(user.id);
+    audit(req, 'player.email', user.id, { oldEmail, newEmail: email, reason });
+    return res.json({ ok: true, userId: user.id, oldEmail, email, emailVerified: false });
+  });
+
   // Заблокировать / разблокировать аккаунт. { banned, hours?, reason }
   // hours отсутствует / 0 → перманентная блокировка; hours>0 → временная.
   // Полный бан рубит ВСЕ действия игрока (через isSoftLocked).
