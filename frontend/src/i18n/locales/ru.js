@@ -464,6 +464,17 @@ export default {
     },
   },
   alliance: {
+    dev: {
+      buildings: 'Здания',
+      tech: 'Технологии',
+      xp: 'Опыт альянса',
+      lvl: 'Ур. {n}',
+      nextLevel: 'Следующий уровень: {n}',
+      summaryMembers: 'Участники',
+      summaryTech: 'Технологии',
+      summaryCapacity: 'Вместимость',
+      summaryBonus: 'Бонусы альянса',
+    },
     // Пять разделов альянса по макету alliance-ui-pack-v1 (1.9.22).
     sections: { overview: 'Обзор', development: 'Развитие', battles: 'Битвы', members: 'Участники', chat: 'Чат' },
     overview: {
@@ -814,6 +825,16 @@ export default {
       timeHm: '{h}ч {m}м',
     },
     members: {
+      searchPlaceholder: 'Поиск участника',
+      filter_all: 'Все',
+      filter_online: 'В сети',
+      filter_officers: 'Офицеры',
+      nothingFound: 'Никого не нашлось',
+      weekContribution: 'Вклад недели',
+      invite: 'Пригласить',
+      manage: 'Управление',
+      inviteText: 'Вступай в альянс [{tag}] {name} в Age of Blood!',
+      inviteCopied: 'Приглашение скопировано',
       leaveConfirm: 'Покинуть альянс?',
       applications: '📋 Заявки',
       applicant: '{name} (ур. {n})',

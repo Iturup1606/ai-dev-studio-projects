@@ -91,11 +91,18 @@ function KickConfirmModal({ member, onConfirm, onClose, t }) {
   );
 }
 
-export default function AllianceMembersPanel({ userId, guild, isMagister, onUpdate, onLeave }) {
+export default function AllianceMembersPanel({ userId, guild, isMagister, onUpdate, onLeave, onOpenSettings }) {
   const { t } = useI18n();
   const [roleTarget, setRoleTarget] = useState(null);
   const [kickTarget, setKickTarget] = useState(null);
   const [now] = useState(Date.now());
+
+  // Поиск и три фильтра по макету alliance-ui-pack-v1 (1.9.23): состав в
+  // тридцать человек листать вслепую невозможно — офицеру нужно быстро найти
+  // конкретного игрока или посмотреть, кто сейчас в сети.
+  const [query, setQuery] = useState('');
+  const [inviteMsg, setInviteMsg] = useState('');
+  const [filter, setFilter] = useState('all');
 
   // Активность членов: { userId, stars, lastSeenAt } — индексируем по userId.
   const activityByUser = useMemo(() => {
@@ -103,6 +110,36 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
     for (const row of guild.activity?.members || []) map[row.userId] = row;
     return map;
   }, [guild.activity]);
+
+  // «В сети» — пять минут с последней активности: lastSeenAt обновляется на
+  // каждом действии игрока (touchAllianceActivity в applyPassiveIncome).
+  const ONLINE_MS = 5 * 60 * 1000;
+  const isOnline = (m) => now - (activityByUser[m.id]?.lastSeenAt || 0) < ONLINE_MS;
+
+  const members = guild.members || [];
+  const counts = {
+    all: members.length,
+    online: members.filter(isOnline).length,
+    officers: members.filter((m) => m.role === 'magister' || m.role === 'officer').length,
+  };
+  const visibleMembers = members.filter((m) => {
+    if (filter === 'online' && !isOnline(m)) return false;
+    if (filter === 'officers' && m.role !== 'magister' && m.role !== 'officer') return false;
+    const q = query.trim().toLowerCase();
+    return !q || String(m.firstName || '').toLowerCase().includes(q);
+  });
+
+  async function invite() {
+    // Приглашение — текст с тегом альянса: игрок кидает его в чат или мессенджер.
+    const text = t('alliance.members.inviteText', { tag: guild.tag, name: guild.name });
+    try {
+      await navigator.clipboard?.writeText(text);
+      setInviteMsg(t('alliance.members.inviteCopied'));
+    } catch {
+      setInviteMsg(text);
+    }
+    setTimeout(() => setInviteMsg(''), 2500);
+  }
 
   async function setRole(targetUserId, role) {
     setRoleTarget(null);
@@ -168,8 +205,34 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
         </>
       )}
 
-      <h4 className="section-title">{t('alliance.members.title')}</h4>
-      {(guild.members || []).map((m, i) => {
+      <div className="al-mem__tools">
+        <input
+          className="al-mem__search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('alliance.members.searchPlaceholder')}
+          aria-label={t('alliance.members.searchPlaceholder')}
+        />
+        <div className="al-mem__filters">
+          {['all', 'online', 'officers'].map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`al-mem__filter${filter === id ? ' is-active' : ''}`}
+              onClick={() => setFilter(id)}
+            >
+              {t(`alliance.members.filter_${id}`)} {counts[id]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {visibleMembers.length === 0 && (
+        <p className="empty-text">{t('alliance.members.nothingFound')}</p>
+      )}
+
+      {visibleMembers.map((m, i) => {
         const act = activityByUser[m.id];
         // 1.8.0: activity.members несут starsToday (0..3 за день) и weekStars
         // (сумма за неделю). Фолбэк на act.stars — старый контракт (недельные).
@@ -197,7 +260,11 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
                 {!act && t('alliance.members.glory', { n: fmt(m.gloryDonated) })}
               </span>
             </div>
-            <span className="guild-member-power"><ResourceIcon type="power" size="xs" /> {fmt(m.power)}</span>
+            <span className="al-mem__contrib">
+              <em>{t('alliance.members.weekContribution')}</em>
+              <b>{fmt(weekStars)}</b>
+              <i><ResourceIcon type="power" size="xs" /> {fmt(m.power)}</i>
+            </span>
             {manageable && (
               <span className="alliance-member-actions">
                 <button type="button" className="btn-tiny" onClick={() => setRoleTarget(m)}>
@@ -217,7 +284,16 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
         );
       })}
 
-      <button type="button" className="btn btn-ghost" style={{ marginTop: 16 }} onClick={handleLeave}>
+      {inviteMsg && <p className="al-mem__invite-msg">{inviteMsg}</p>}
+      <div className="al-mem__actions">
+        <button type="button" className="al-mem__action" onClick={invite}>
+          {t('alliance.members.invite')}
+        </button>
+        <button type="button" className="al-mem__action" onClick={() => onOpenSettings?.()}>
+          {t('alliance.members.manage')}
+        </button>
+      </div>
+      <button type="button" className="btn btn-ghost" style={{ marginTop: 12 }} onClick={handleLeave}>
         {t('alliance.leave')}
       </button>
     </div>

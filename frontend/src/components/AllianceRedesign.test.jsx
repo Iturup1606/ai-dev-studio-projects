@@ -204,7 +204,10 @@ describe('AllianceMembersPanel · участники', () => {
     );
     expect(screen.getByText('★★★')).toBeTruthy(); // u1 — 3 звезды
     expect(screen.getByText('★☆☆')).toBeTruthy(); // u2 — 1 звезда
-    expect(screen.getByText(/online/i)).toBeTruthy(); // u1 был 30 секунд назад
+    // 1.9.23: слово «Online» теперь есть и у фильтра состава — ищем подпись
+    // именно в строке участника, а не кнопку фильтра.
+    const onlineLabels = screen.getAllByText(/online/i).filter((n) => n.tagName !== 'BUTTON');
+    expect(onlineLabels.length).toBeGreaterThan(0); // u1 был 30 секунд назад
     expect(screen.getByText(/5m ago/i)).toBeTruthy(); // u2 — 5 минут назад
   });
 

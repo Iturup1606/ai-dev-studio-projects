@@ -460,6 +460,17 @@ export default {
     },
   },
   alliance: {
+    dev: {
+      buildings: 'Buildings',
+      tech: 'Technologies',
+      xp: 'Alliance XP',
+      lvl: 'Lv. {n}',
+      nextLevel: 'Next level: {n}',
+      summaryMembers: 'Members',
+      summaryTech: 'Technologies',
+      summaryCapacity: 'Capacity',
+      summaryBonus: 'Alliance bonuses',
+    },
     // Five alliance sections per alliance-ui-pack-v1 (1.9.22).
     sections: { overview: 'Overview', development: 'Development', battles: 'Battles', members: 'Members', chat: 'Chat' },
     overview: {
@@ -810,6 +821,16 @@ export default {
       timeHm: '{h}h {m}m',
     },
     members: {
+      searchPlaceholder: 'Search member',
+      filter_all: 'All',
+      filter_online: 'Online',
+      filter_officers: 'Officers',
+      nothingFound: 'Nobody found',
+      weekContribution: 'Weekly contribution',
+      invite: 'Invite',
+      manage: 'Manage',
+      inviteText: 'Join the [{tag}] {name} alliance in Age of Blood!',
+      inviteCopied: 'Invite copied',
       leaveConfirm: 'Leave the alliance?',
       applications: '📋 Applications',
       applicant: '{name} (Lv. {n})',

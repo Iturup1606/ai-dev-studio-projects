@@ -8,6 +8,7 @@ import AllianceWarRoom from '../components/AllianceWarRoom';
 import AllianceChatPanel from '../components/AllianceChatPanel';
 import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
+import AllianceDevelopment from '../components/AllianceDevelopment';
 import ResourceBar from '../components/ResourceBar';
 import { allianceAsset, allianceBg } from '../utils/allianceAssets';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
@@ -515,98 +516,17 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         </div>
       )}
 
-      <h4 className="section-title">{t('alliance.hq.buildings')}</h4>
-      <div className="alliance-buildings-grid">
-        {Object.values(buildings).map((b) => {
-          const lvl = guild.buildings?.[b.id] || 1;
-          const maxed = lvl >= b.maxLevel;
-          // Полная стоимость следующего уровня: слава + казна (gold/wood/stone/iron).
-          // Та же формула, что на бэке (alliance-config buildingUpgradeCost):
-          // каждый ресурс baseCost × costScale^lvl. Конфиг приезжает с /api/alliance/config.
-          const scale = Math.pow(b.costScale || 1.4, lvl);
-          const cost = maxed ? null : Object.fromEntries(
-            Object.entries(b.baseCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
-          );
-          return (
-            <div key={b.id} className="alliance-building-card">
-              <AllianceIcon src={ALLIANCE_BUILDING_ICONS[b.id] || b.icon} className="alliance-building-icon" />
-              <p className="alliance-building-name">{b.nameKey ? t(b.nameKey) : b.name}</p>
-              {(b.descKey || b.desc) && <p className="alliance-building-desc">{b.descKey ? t(b.descKey) : b.desc}</p>}
-              <p className="alliance-building-lvl">{t('alliance.hq.buildingLvl', { n: lvl, max: b.maxLevel })}</p>
-              {cost && (
-                <p className="alliance-building-cost">
-                  {['glory', 'gold', 'wood', 'stone', 'iron'].filter((k) => cost[k] > 0).map((k) => (
-                    <span key={k} className="alliance-cost-item">
-                      {k === 'glory' ? '🏅' : <ResourceIcon type={k} size="xs" />} {fmt(cost[k])}
-                    </span>
-                  ))}
-                </p>
-              )}
-              {maxed && <p className="alliance-building-cost alliance-building-cost--max">{t('alliance.hq.maxLevel')}</p>}
-              {canManage && !maxed && (
-                <button type="button" className="btn-tiny" disabled={busy} onClick={() => upgradeBuilding(b.id)}>
-                  {t('alliance.hq.upgrade')}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <h4 className="section-title">{t('alliance.hq.tech')}</h4>
-      <div className="alliance-tech-list">
-        {techTree.map((tech) => {
-          const lvl = guild.tech?.[tech.id] || 0;
-          const maxed = lvl >= tech.maxLevel;
-          const unit = tech.unit || '%';
-          const curBonus = lvl * (tech.perLevel || 0);
-          const nextBonus = curBonus + (tech.perLevel || 0);
-          const cost = maxed ? null : Math.round((tech.baseCost || 0) * Math.pow(tech.costScale || 1.5, lvl));
-          // Цена в ресурсах казны (та же шкала, что слава — alliance-config techResourceCost).
-          const resScale = Math.pow(tech.costScale || 1.5, lvl);
-          const resCost = maxed ? {} : Object.fromEntries(
-            Object.entries(tech.resCost || {}).map(([k, v]) => [k, Math.round(v * resScale)]),
-          );
-          // Гейт Академии показываем заранее: кнопка disabled + причина.
-          const academyLvl = guild.buildings?.academy || 0;
-          const academyLocked = (tech.requiresAcademy || 0) > academyLvl;
-          return (
-            <div key={tech.id} className="alliance-tech-row">
-              <AllianceIcon src={ALLIANCE_TECH_ICONS[tech.id] || tech.icon} className="alliance-tech-icon" />
-              <div className="alliance-tech-body">
-                <p className="alliance-tech-name">{tech.nameKey ? t(tech.nameKey) : tech.name} <span className="alliance-tech-lvl">{lvl}/{tech.maxLevel}</span></p>
-                {(tech.descKey || tech.desc) && <p className="alliance-tech-desc">{tech.descKey ? t(tech.descKey) : tech.desc}</p>}
-                <p className="alliance-tech-effect">
-                  {t('alliance.hq.techEffect', { cur: `+${curBonus}${unit}` })}
-                  {!maxed && <span className="alliance-tech-effect__next"> → +{nextBonus}{unit}</span>}
-                </p>
-                {cost != null && (
-                  <p className="alliance-tech-cost">
-                    <span className="alliance-cost-item">🏅 {fmt(cost)}</span>
-                    {['gold', 'wood', 'stone', 'iron'].filter((k) => resCost[k] > 0).map((k) => (
-                      <span key={k} className="alliance-cost-item">
-                        <ResourceIcon type={k} size="xs" /> {fmt(resCost[k])}
-                      </span>
-                    ))}
-                  </p>
-                )}
-                {academyLocked && (
-                  <p className="alliance-tech-locked">{t('alliance.hq.techRequiresAcademy', { n: tech.requiresAcademy })}</p>
-                )}
-              </div>
-              {canManage && !maxed && (
-                <button
-                  type="button"
-                  className="btn-tiny alliance-tech-btn"
-                  disabled={busy || academyLocked}
-                  title={academyLocked ? t('alliance.hq.techRequiresAcademy', { n: tech.requiresAcademy }) : undefined}
-                  onClick={() => upgradeTech(tech.id)}
-                >+</button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {/* Здания и технологии — по макету alliance-ui-pack-v1 (1.9.23):
+          внутренние вкладки, уровень с опытом и вертикальный путь улучшений
+          с раскрывающимися карточками. */}
+      <AllianceDevelopment
+        guild={guild}
+        config={config}
+        canManage={canManage}
+        busy={busy}
+        onUpgradeBuilding={upgradeBuilding}
+        onUpgradeTech={upgradeTech}
+      />
 
       <h4 className="section-title">
         <AllianceIcon src={ALLIANCE_HQ_ICONS.treasuryVault} className="alliance-treasury-icon" />
@@ -1248,6 +1168,7 @@ function AllianceScreen({
           isMagister={isMagister}
           onUpdate={updateGuild}
           onLeave={onLeave}
+          onOpenSettings={() => setTab('development')}
         />
       )}
 

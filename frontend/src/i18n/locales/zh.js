@@ -460,6 +460,17 @@ export default {
     },
   },
   alliance: {
+    dev: {
+      buildings: '建筑',
+      tech: '科技',
+      xp: '联盟经验',
+      lvl: '{n} 级',
+      nextLevel: '下一级：{n}',
+      summaryMembers: '成员',
+      summaryTech: '科技',
+      summaryCapacity: '容量',
+      summaryBonus: '联盟加成',
+    },
     // 联盟五个板块，依据 alliance-ui-pack-v1（1.9.22）。
     sections: { overview: '概览', development: '发展', battles: '战斗', members: '成员', chat: '聊天' },
     overview: {
@@ -810,6 +821,16 @@ export default {
       timeHm: '{h}小时{m}分',
     },
     members: {
+      searchPlaceholder: '搜索成员',
+      filter_all: '全部',
+      filter_online: '在线',
+      filter_officers: '官员',
+      nothingFound: '未找到成员',
+      weekContribution: '本周贡献',
+      invite: '邀请',
+      manage: '管理',
+      inviteText: '加入《Age of Blood》的 [{tag}] {name} 联盟！',
+      inviteCopied: '邀请已复制',
       leaveConfirm: '要离开联盟吗？',
       applications: '📋 申请',
       applicant: '{name}（{n}级）',

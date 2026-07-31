@@ -1,0 +1,195 @@
+/* «Развитие» альянса по макету alliance-ui-pack-v1 (1.9.23). */
+
+.al-dev { display: flex; flex-direction: column; gap: 10px; }
+
+.al-dev__inner-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.al-dev__inner-tab {
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(140, 110, 65, 0.45);
+  background: rgba(16, 12, 9, 0.92);
+  color: #b7a382;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.al-dev__inner-tab.is-active {
+  color: #f4e2bb;
+  border-color: rgba(232, 185, 77, 0.7);
+  background: linear-gradient(180deg, rgba(120, 30, 26, 0.95), rgba(64, 14, 12, 0.95));
+}
+
+/* Уровень и опыт — круг с уровнем + красная шкала, как в макете. */
+.al-dev__level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(150, 120, 70, 0.45);
+  background: rgba(16, 12, 9, 0.92);
+}
+.al-dev__level-badge {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 185, 77, 0.7);
+  background: rgba(8, 6, 5, 0.95);
+  color: #f0d79b;
+  font-family: 'Cinzel', serif;
+  font-size: 18px;
+}
+.al-dev__level-body { flex: 1 1 auto; min-width: 0; }
+.al-dev__level-title {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a1927b;
+}
+.al-dev__xp-bar {
+  height: 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(150, 120, 70, 0.5);
+  background: rgba(8, 6, 5, 0.9);
+  overflow: hidden;
+}
+.al-dev__xp-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7d1a16, #d63b2a);
+  transition: width 0.35s ease;
+}
+.al-dev__level-num { flex: 0 0 auto; font-size: 11px; color: #bfa87c; font-variant-numeric: tabular-nums; }
+
+/* Вертикальный путь: карточки соединены линией с ромбами-узлами. */
+.al-dev__path { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 18px; }
+.al-dev__path::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(232, 185, 77, 0.15), rgba(232, 185, 77, 0.5), rgba(232, 185, 77, 0.15));
+}
+.al-dev__card {
+  position: relative;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 110, 65, 0.45);
+  background: rgba(16, 12, 9, 0.92);
+  overflow: hidden;
+}
+.al-dev__card.is-open { border-color: rgba(232, 185, 77, 0.65); }
+.al-dev__node {
+  position: absolute;
+  left: -15px;
+  top: 22px;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #d8ae5a;
+  border: 1px solid rgba(60, 40, 12, 0.8);
+}
+
+.al-dev__card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.al-dev__card-art {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid rgba(120, 95, 55, 0.4);
+  background: rgba(8, 6, 5, 0.85);
+}
+.al-dev__card-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.al-dev__card-title b {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  color: #f0d79b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-dev__card-title em { font-style: normal; font-size: 10px; color: #a1927b; text-transform: uppercase; }
+.al-dev__card-summary { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex: 0 0 auto; }
+.al-dev__card-summary em { font-style: normal; font-size: 9px; color: #8e8375; }
+.al-dev__card-summary b { font-size: 12px; color: #e6d3ae; font-variant-numeric: tabular-nums; }
+.al-dev__chevron { flex: 0 0 auto; color: #b08a4a; font-size: 14px; }
+
+.al-dev__card-body { padding: 0 10px 10px; }
+.al-dev__card-desc { margin: 0 0 6px; font-size: 11px; color: #a1927b; }
+.al-dev__maxed { margin: 0; font-size: 12px; color: #7ee0a0; text-align: center; }
+.al-dev__next {
+  margin: 0 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bfa87c;
+}
+
+/* Четыре ячейки стоимости — сетка, как в макете. */
+.al-dev__costs { display: flex; flex-wrap: wrap; gap: 6px; }
+.al-dev__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(140, 110, 65, 0.45);
+  background: rgba(10, 8, 6, 0.9);
+  font-size: 12px;
+  color: #e6d3ae;
+  font-variant-numeric: tabular-nums;
+}
+.al-dev__cost-glory { font-size: 13px; }
+
+.al-dev__upgrade {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.55);
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(80, 16, 14, 0.95));
+  color: #f4e2bb;
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.al-dev__upgrade--sm { width: auto; min-height: 36px; margin: 0; padding: 4px 14px; font-size: 11px; }
+.al-dev__upgrade:disabled { opacity: 0.6; cursor: default; }
+
+.al-dev__tech { display: flex; flex-direction: column; gap: 8px; }
+.al-dev__tech-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 110, 65, 0.45);
+  background: rgba(16, 12, 9, 0.92);
+}
+.al-dev__tech-row.is-locked { opacity: 0.65; }
+.al-dev__tech-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.al-dev__tech-head b { font-family: 'Cinzel', serif; font-size: 13px; color: #f0d79b; }
+.al-dev__tech-head em { font-style: normal; font-size: 11px; color: #bfa87c; font-variant-numeric: tabular-nums; }
+.al-dev__tech-desc { margin: 3px 0 6px; font-size: 11px; color: #a1927b; }
+.al-dev__tech-next { color: #7ee0a0; }
+.al-dev__tech-lock { margin: 0 0 6px; font-size: 11px; color: #e08a72; }
+.al-dev__tech-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
