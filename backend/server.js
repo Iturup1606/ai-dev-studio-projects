@@ -250,6 +250,25 @@ const refreshWorldBoss = (opts) => worldBossHolder.refresh(opts);
  * принимаем в живую копию: инстанс обязан продолжать считать от того, что
  * реально лежит в KV, а не от своей версии.
  */
+/**
+ * Перенести состояние из блоба гильдий в выделенный ключ, если тот пуст.
+ * Идемпотентно: непустой ключ — источник истины, копия из блоба игнорируется
+ * (иначе урон сложился бы сам с собой).
+ */
+async function seedWorldBossKey() {
+  if (!storage.useKv) return;
+  try {
+    const local = worldBossHolder.get();
+    if (!local?.current?.date) return;
+    const fresh = await storage.refreshWorldBossState(null);
+    if (fresh?.current?.date) return; // в ключе уже есть состояние — не трогаем
+    await storage.saveWorldBossState(local);
+    console.log('💾  Мировой босс: состояние перенесено в выделенный ключ');
+  } catch (e) {
+    console.warn('⚠️  seedWorldBossKey:', e.message);
+  }
+}
+
 async function persistWorldBoss() {
   const res = await storage.saveWorldBossState(worldBossHolder.get());
   if (res?.state) worldBossHolder.set(res.state);
@@ -942,6 +961,10 @@ function applyPersistedState(parsed) {
     if (parsed.guilds._worldBoss) {
       worldBossHolder.set(parsed.guilds._worldBoss);
       delete parsed.guilds._worldBoss;
+      // Разовый сид выделенного ключа: если события там ещё нет, переносим
+      // копию из блоба. Без этого первый же инстанс, поднявшийся после
+      // переезда, показал бы игрокам чистого босса вместо накопленного урона.
+      seedWorldBossKey();
     }
     Object.assign(guildsRef, parsed.guilds);
     Object.values(guildsRef).forEach((g) => {
@@ -1059,16 +1082,10 @@ function runSaveDataToDisk(explicitUserIds, { enqueue = true } = {}) {
   }
 
   const guildsPayload = guildsRef
-    // В KV-режиме событие живёт в СВОЁМ ключе (см. storage.saveWorldBossState):
-    // блоб гильдий переписывается на каждое действие любого игрока, и горячий
-    // общий счётчик там терял записи. В файловом режиме инстанс один и
-    // конкуренции нет — там состояние по-прежнему едет вместе с блобом,
-    // иначе после перезапуска сервера событие обнулялось бы.
-    ? {
-      ...(guildsRef || {}),
-      _allianceWorld: alliance.exportAllianceWorld(),
-      ...(storage.useKv ? {} : { _worldBoss: worldBossHolder.get() }),
-    }
+    // _worldBoss здесь — РЕЗЕРВНАЯ копия (истина в своём ключе, см.
+    // seedWorldBossKey): снятие её в том же релизе, где ключ только вводился,
+    // обнулило дневной прогресс события — новым инстансам стало неоткуда сеяться.
+    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld(), _worldBoss: worldBossHolder.get() }
     : undefined;
 
   // ZSET-лидерборды: best-effort пуш свежих скоров после каждого сохранения.

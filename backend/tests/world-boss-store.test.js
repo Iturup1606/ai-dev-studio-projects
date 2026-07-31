@@ -219,3 +219,25 @@ test('самопроверка закрыта админ-доступом и н�
   assert.match(body, /redis\.del\(dataKey, verKey\)/, 'времянки удаляются после проверки');
   assert.ok(!/WORLD_BOSS_KEY\s*,/.test(body), 'боевой ключ события в проверке не используется');
 });
+
+test('переезд ключа не должен обнулять событие: копия в блобе и разовый сид', () => {
+  // Урок 1.9.19 (боевой инцидент): выделенный ключ ввели и в том же релизе
+  // перестали писать копию в блоб гильдий. Первый же инстанс, поднявшийся
+  // после деплоя, не нашёл состояния ни там, ни там — и создал чистого босса,
+  // стерев дневной прогресс события. Копию убираем только релизом позже, а
+  // сид обязан быть идемпотентным.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+  assert.match(server, /_worldBoss: worldBossHolder\.get\(\)/,
+    'копия состояния обязана уезжать в блоб гильдий как резервный сид');
+
+  const seed = server.slice(server.indexOf('async function seedWorldBossKey'));
+  const body = seed.slice(0, seed.indexOf('\n}\n'));
+  assert.ok(body.indexOf('refreshWorldBossState') < body.indexOf('saveWorldBossState'),
+    'сид обязан сперва проверить ключ: непустой ключ — источник истины');
+  assert.match(body, /if \(fresh\?\.current\?\.date\) return;/,
+    'непустое состояние в ключе не перезаписываем копией из блоба');
+  assert.match(server, /seedWorldBossKey\(\);/, 'сид вызывается при загрузке состояния');
+});
