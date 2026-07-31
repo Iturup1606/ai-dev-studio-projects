@@ -13,6 +13,7 @@ import {
   heroCodexPortraitSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
 } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
+import AccountUpgrade from '../components/AccountUpgrade';
 import PurchaseHistorySection from '../components/PurchaseHistorySection';
 import { fmt } from '../app/gameUiShared';
 
@@ -1459,6 +1460,13 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           </div>
         </div>
       </div>
+
+      {/* Гость: привязка email+пароля. Живёт в профиле, а не на экране
+          кошелька: сканеры кошельков флагают связку «пароль + connect wallet»
+          на одном экране как фишинг (1.9.12, кейс Phantom blocklist). */}
+      {user && !user.registered && (
+        <AccountUpgrade onUpgraded={(u) => { if (u && onUserUpdate) onUserUpdate(u); }} />
+      )}
 
       <div className="profile-rok-stats">
         <div className="profile-rok-stat">

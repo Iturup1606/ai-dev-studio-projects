@@ -6,7 +6,6 @@ import { useWallet } from '../context/WalletContext';
 import { api } from '../utils/api';
 import { resetLocalSession } from '../utils/resetSession';
 import { logoutAccount } from '../utils/logout';
-import AccountUpgrade from '../components/AccountUpgrade';
 import { hasInjectedWallet, isMobileDevice, isInPhantomBrowser, openInPhantom, explorerAddressUrl } from '../utils/solanaWallet';
 import { useI18n } from '../i18n';
 import './WalletTab.css';
@@ -169,9 +168,6 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
           </div>
         </div>
       )}
-
-      {/* Guests: offer to secure the account with an email + password (keeps progress). */}
-      {user && !user.registered && <AccountUpgrade onUpgraded={(u) => { if (u && onUserUpdate) onUserUpdate(u); }} />}
 
       {/* Log out / switch account — ends the server session, keeps progress + purchases. */}
       <div className="wallet-reset">
