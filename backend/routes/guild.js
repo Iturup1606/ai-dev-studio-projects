@@ -293,6 +293,37 @@ function registerGuildRoutes(app, deps) {
     return alliance.publicAlliance(alliance.ensureAllianceGuild(guild), usersOverride || users, heroPower, { guilds, forUserId });
   }
 
+  // 1.9.9: «висячий» guildId бывает двух сортов, и чинить их надо по-разному:
+  //  — гильдии НЕТ в хранилище → ссылка мусорная, стираем (старое поведение);
+  //  — гильдия ЖИВА, но записи в members нет → это desync ростера (следствие
+  //    старых clobber blob), а не мусорная ссылка. Стирание guildId здесь
+  //    добивало невиновного игрока (кейс Demskii02): clobber выкинул его из
+  //    members, а «очистка» потом снесла и профильную привязку.
+  //    Восстанавливаем членство с сохранением статистики.
+  // Возвращает { state: 'member' | 'restored' | 'cleared', guild? }.
+  function resolveMembershipDesync(user) {
+    if (!user.guildId) return { state: 'cleared' };
+    const g = guilds[user.guildId];
+    if (!g) {
+      user.guildId = null; // гильдия реально пропала — мусорная ссылка
+      return { state: 'cleared' };
+    }
+    if ((g.members || []).includes(user.id)) return { state: 'member', guild: g };
+    const ag = alliance.ensureAllianceGuild(g);
+    if (ag.kicked?.[user.id]) {
+      // Осознанное исключение: привязку стираем, как делает сам кик.
+      user.guildId = null;
+      return { state: 'cleared' };
+    }
+    g.members = g.members || [];
+    g.members.push(user.id);
+    if (!ag.memberRoles[user.id]) ag.memberRoles[user.id] = alliance.ALLIANCE_ROLES.RECRUIT;
+    if (!ag.memberStats[user.id]) {
+      ag.memberStats[user.id] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+    }
+    return { state: 'restored', guild: g };
+  }
+
   // Вышедший/исключённый игрок не должен оставаться в гарнизоне фортов:
   // «мёртвая душа» держала слот защиты и бонус защиты чужого альянса.
   function removeFromFortDefense(userId) {
@@ -384,14 +415,18 @@ function registerGuildRoutes(app, deps) {
       const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
         const { name, icon, tag, emblem, joinMode } = req.body;
         if (!user) return { status: 404, body: { error: 'not found' } };
-        // Только реально существующая гильдия блокирует создание. «Висячий» guildId
-        // (гильдия пропала из хранилища — напр. после clobber blob'а на serverless)
-        // самоисцеляем: чистим ссылку, чтобы игрок не застревал между «создай заново»
-        // (mine/guildOf видят null) и «already in guild» (старый guard видел truthy).
-        if (user.guildId && guilds[user.guildId] && (guilds[user.guildId].members || []).includes(user.id)) {
+        // Членство проверяем через resolveMembershipDesync: гильдия жива, а
+        // записи в members нет — это desync (старое «висячий guildId → стереть»
+        // добивало невиновных, кейс Demskii02), восстанавливаем, а не стираем.
+        const ms = resolveMembershipDesync(user);
+        if (ms.state === 'member') {
           return { status: 400, body: { error: 'already in guild' } };
         }
-        if (user.guildId) user.guildId = null;
+        if (ms.state === 'restored') {
+          await saveDataToDisk(user.id); // персистим восстановленный ростер
+          return { status: 400, body: { error: 'already in guild', code: 'GUILD_MEMBERSHIP_RESTORED' } };
+        }
+        // 'cleared' — гильдии нет (или игрок кикнут): ссылка уже снята, создавать можно.
         if (!name || !name.trim()) return { status: 400, body: { error: 'name required' } };
         // Фильтр <> как в lord-name: название рендерится в чужих интерфейсах.
         if (/[<>]/.test(name)) {
@@ -437,14 +472,17 @@ function registerGuildRoutes(app, deps) {
       const guild = guilds[guildId];
       if (!user) return res.status(404).json({ error: 'user not found' });
       if (!guild) return res.status(404).json({ error: 'guild not found' });
-      // Самоисцеление «висячего» guildId (как в /create): блокируем вступление ТОЛЬКО
-      // если игрок реально состоит в существующей гильдии. Если гильдия пропала или
-      // игрока в ней нет (десинк после clobber blob'а) — чистим ссылку, иначе игрок
-      // застревал на «already in guild» и не мог вступить никуда.
-      if (user.guildId && guilds[user.guildId] && (guilds[user.guildId].members || []).includes(user.id)) {
+      // Членство проверяем через resolveMembershipDesync (как в /create):
+      // гильдия жива, а записи в members нет — desync, восстанавливаем членство,
+      // а не стираем привязку. Стёртую ссылку чистим только если гильдия пропала.
+      const ms = resolveMembershipDesync(user);
+      if (ms.state === 'member') {
         return res.status(400).json({ error: 'already in guild' });
       }
-      if (user.guildId) user.guildId = null;
+      if (ms.state === 'restored') {
+        await saveDataToDisk(user.id); // персистим восстановленный ростер
+        return res.status(400).json({ error: 'already in guild', code: 'GUILD_MEMBERSHIP_RESTORED' });
+      }
 
       const ag = alliance.ensureAllianceGuild(guild);
       // 1.6.0: tombstone — исключённый Магистром не возвращается самовступлением.

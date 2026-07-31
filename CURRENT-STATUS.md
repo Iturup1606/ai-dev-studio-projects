@@ -1,6 +1,6 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-31 — версия **1.9.8**._
+_Last updated: 2026-07-31 — версия **1.9.9**._
 
 ## ✅ Итог дня 2026-07-31 — серия 1.9.3–1.9.6 (баланс + надёжность serverless)
 
@@ -77,6 +77,23 @@ _Last updated: 2026-07-31 — версия **1.9.8**._
   профилях (см. правило в AGENTS.md §17).
   _Статус на 2026-07-31: всё ещё открыто — `buildRevenue` по-прежнему читает
   `purchaseHistory` из профилей (admin-revenue.js:26)._
+
+## 🛠 Версия 1.9.9 (2026-07-31) — desync ростера: dangling-heal больше не добивает членство
+
+- **Кейс Demskii02** (guest_10000226, платящий): выпал из members в эпоху
+  clobber blob (до 1.9.3), а dangling-heal в join/create потом стёр и
+  профильный guildId — привязка пропала с обеих сторон «без чьих-либо
+  действий».
+- **Фикс**: `resolveMembershipDesync` в routes/guild.js — гильдия жива, а
+  записи в members нет → членство ВОССТАНАВЛИВАЕТСЯ (код
+  GUILD_MEMBERSHIP_RESTORED); guildId стирается только если гильдия реально
+  пропала или игрок осознанно кикнут (tombstone).
+- **GET /api/admin/alliances/:id/raw** — read-only выгрузка members/kicked/
+  memberStats/applications/damageLog (диагностика desync).
+- **POST /api/admin/alliances/:id/restore-member** — возврат невиновно
+  выпавшего: tombstone снимается, memberStats (joinedAt) сохраняется,
+  идемпотентно, аудит-лог.
+- Тесты: guild-desync-restore (5). Backend 1488/1488 (+5).
 
 ## 🛠 Версия 1.9.8 (2026-07-31) — admin-правка email + кейс Natalia разобран
 

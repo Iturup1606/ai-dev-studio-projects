@@ -14,6 +14,7 @@
  */
 const { displayLordName } = require('./lord-name');
 const { loadAdminUsers, loadAdminCards } = require('./admin-users-source');
+const alliance = require('./alliance');
 
 // Сегменты работают и на карточках (~800 Б), и на профилях: сумма покупок в
 // карточке уже посчитана, а realMoneyUsdOf лезет в purchaseHistory, которой в
@@ -151,6 +152,70 @@ function registerAdminAllianceRoutes(app, deps) {
       .map((g) => allianceRow(g, map))
       .sort((a, b) => b.memberCount - a.memberCount || (b.level - a.level));
     res.json({ total: rows.length, alliances: rows });
+  });
+
+  // Read-only выгрузка внутренностей гильдии (диагностика desync ростера):
+  // tombstone kicked, memberStats (joinedAt), заявки, лог урона босса.
+  app.get('/api/admin/alliances/:id/raw', adminAuth, async (req, res) => {
+    const guild = guilds()[req.params.id];
+    if (!guild) return res.status(404).json({ error: 'Альянс не найден' });
+    res.json({
+      id: guild.id,
+      name: guild.name,
+      ownerId: guild.ownerId,
+      members: guild.members || [],
+      kicked: guild.kicked || {},
+      memberStats: guild.memberStats || {},
+      memberRoles: guild.memberRoles || {},
+      applications: guild.applications || [],
+      bossDamageLog: guild.boss?.damageLog || {},
+    });
+  });
+
+  // Возврат невиновно выпавшего участника (desync ростера после clobber blob).
+  // { userId, reason } — идемпотентно: уже в составе → ok без изменений.
+  // Статистика memberStats сохраняется, tombstone снимается.
+  app.post('/api/admin/alliances/:id/restore-member', adminAuth, gate('owner'), async (req, res) => {
+    const guild = guilds()[req.params.id];
+    if (!guild) return res.status(404).json({ error: 'Альянс не найден' });
+    const userId = String(req.body?.userId || '').trim();
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    if (!userId) return res.status(400).json({ error: 'Укажите userId' });
+    if (!reason) return res.status(400).json({ error: 'reason обязателен' });
+    // §18: профиль игрока догружаем из KV, если его нет в памяти инстанса.
+    let user = users[userId];
+    if (!user && storage?.useKv && typeof storage.loadUser === 'function') {
+      try { user = await storage.loadUser(userId); if (user) users[userId] = user; } catch { /* ниже 404 */ }
+    }
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+    const ag = alliance.ensureAllianceGuild(guild);
+    if ((guild.members || []).includes(userId)) {
+      return res.json({ ok: true, alreadyMember: true, guildId: guild.id, userId });
+    }
+    if (user.guildId && user.guildId !== guild.id) {
+      return res.status(409).json({ error: 'Игрок состоит в другом альянсе', code: 'IN_OTHER_GUILD', guildId: user.guildId });
+    }
+    const hadTombstone = Boolean(ag.kicked?.[userId]);
+    if (hadTombstone) delete ag.kicked[userId];
+    const prevStats = ag.memberStats?.[userId] || null;
+    guild.members = guild.members || [];
+    guild.members.push(userId);
+    if (!ag.memberRoles[userId]) ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
+    if (!ag.memberStats[userId]) {
+      ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+    }
+    user.guildId = guild.id;
+    saveDataToDisk(userId);
+    audit(req, 'alliance.restore_member', guild.id, { userId, hadTombstone, statsKept: Boolean(prevStats), reason });
+    return res.json({
+      ok: true,
+      guildId: guild.id,
+      userId,
+      restored: true,
+      hadTombstone,
+      statsKept: Boolean(prevStats),
+      joinedAt: ag.memberStats[userId].joinedAt,
+    });
   });
 
   // Распустить альянс: снимаем guildId у участников, удаляем запись.
