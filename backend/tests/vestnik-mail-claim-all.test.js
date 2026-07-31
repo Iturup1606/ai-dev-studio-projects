@@ -174,7 +174,11 @@ describe('проводка маршрутов «Вестника»', () => {
     assert.match(SERVER, /registerChatModerationRoutes\(app/);
   });
 
-  it('жалоба сохраняет профиль нарушителя', () => {
-    assert.match(ROUTES, /saveDataToDisk\(target\.id\)/);
+  it('жалоба сохраняет профиль нарушителя вторичным сейвом (§18.2)', () => {
+    // Раньше здесь ждали saveDataToDisk(target.id). После правил 1.9.3–1.9.9
+    // чужой профиль пишется ТОЛЬКО через saveSecondaryUser с reapply, иначе
+    // CAS-конфликт откатит чужой прогресс stale-копией.
+    assert.match(ROUTES, /saveSecondaryUser\(target\.id, \(fresh\) => moderation\.applyReport\(fresh, built\.entry\)\)/);
+    assert.match(ROUTES, /findUser/);
   });
 });

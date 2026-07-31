@@ -5268,7 +5268,15 @@ registerSocialRoutes(app, {
 });
 
 // Жалобы и личный чёрный список чата (раздел «Вестник»).
-registerChatModerationRoutes(app, { users, saveDataToDisk, storage });
+// Жалоба мутирует профиль нарушителя → §18: findUser для чтения,
+// saveSecondaryUser с идемпотентным reapply для записи.
+registerChatModerationRoutes(app, {
+  users,
+  saveDataToDisk,
+  saveSecondaryUser: (...args) => saveSecondaryUser(...args),
+  findUser,
+  storage,
+});
 
 // ============================================================
 //  КОЛЕСО ФОРТУНЫ

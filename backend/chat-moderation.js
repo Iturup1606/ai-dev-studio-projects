@@ -40,33 +40,53 @@ function normalizeChannel(value) {
 }
 
 /**
- * Записать жалобу на профиль нарушителя.
- * @returns {{ ok: boolean, duplicate?: boolean, error?: string, count?: number }}
+ * Собрать запись жалобы: проверки автора, цели и антиспам-кулдаун.
+ * Отделено от записи, потому что при CAS-конфликте профиль нарушителя
+ * перечитывается свежим и ту же запись надо наложить ещё раз — но уже БЕЗ
+ * кулдауна, иначе повтор молча ничего не сделает и жалоба потеряется (§18.3).
+ * @returns {{ ok: boolean, error?: string, entry?: object }}
  */
-function reportMessage(reporter, target, { messageId, channel, reason, text } = {}, now = Date.now()) {
+function buildReport(reporter, target, { messageId, channel, reason, text } = {}, now = Date.now()) {
   if (!reporter?.id || !target?.id) return { ok: false, error: 'not found' };
   if (reporter.id === target.id) return { ok: false, error: 'Нельзя пожаловаться на себя' };
   const prev = lastReportAt.get(reporter.id) || 0;
   if (now - prev < REPORT_COOLDOWN_MS) return { ok: false, error: 'Слишком часто — подождите' };
+  lastReportAt.set(reporter.id, now);
+  return {
+    ok: true,
+    entry: {
+      by: reporter.id,
+      messageId: String(messageId || '').slice(0, 64) || null,
+      channel: normalizeChannel(channel),
+      reason: normalizeReason(reason),
+      // Текст сохраняем обрезанным — админу нужен контекст, а не вся простыня.
+      text: String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200),
+      at: now,
+    },
+  };
+}
 
+/**
+ * Положить готовую запись в профиль нарушителя. ИДЕМПОТЕНТНА: дедуп по паре
+ * (жалующийся, сообщение), поэтому повторный вызов — в том числе как reapply
+ * после CAS-конфликта — счётчик не накручивает.
+ */
+function applyReport(target, entry) {
+  if (!target?.id || !entry?.by) return { ok: false, error: 'not found' };
   const m = ensureModeration(target);
-  const key = String(messageId || '').slice(0, 64);
-  // Дедуп по паре (жалующийся, сообщение): повторная жалоба не накручивает счётчик.
-  if (key && m.reports.some((r) => r.by === reporter.id && r.messageId === key)) {
+  if (entry.messageId && m.reports.some((r) => r.by === entry.by && r.messageId === entry.messageId)) {
     return { ok: true, duplicate: true, count: m.reports.length };
   }
-  m.reports.push({
-    by: reporter.id,
-    messageId: key || null,
-    channel: normalizeChannel(channel),
-    reason: normalizeReason(reason),
-    // Текст сохраняем обрезанным — админу нужен контекст, а не вся простыня.
-    text: String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200),
-    at: now,
-  });
+  m.reports.push({ ...entry });
   if (m.reports.length > MAX_REPORTS_PER_USER) m.reports = m.reports.slice(-MAX_REPORTS_PER_USER);
-  lastReportAt.set(reporter.id, now);
   return { ok: true, count: m.reports.length };
+}
+
+/** Проверить и записать жалобу одним вызовом. */
+function reportMessage(reporter, target, payload = {}, now = Date.now()) {
+  const built = buildReport(reporter, target, payload, now);
+  if (!built.ok) return built;
+  return { ...applyReport(target, built.entry), entry: built.entry };
 }
 
 /** Скрыть/показать игрока в лентах — только для самого жалующегося. */
@@ -98,6 +118,8 @@ module.exports = {
   MAX_MUTED,
   REPORT_COOLDOWN_MS,
   ensureModeration,
+  buildReport,
+  applyReport,
   reportMessage,
   setMuted,
   mutedIds,
