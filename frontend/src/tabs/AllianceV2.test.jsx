@@ -72,12 +72,13 @@ const GUILD = {
 };
 
 const RESOURCES = { gold: 5240000, wood: 3180000, stone: 2470000, iron: 1920000 };
+const onHome = vi.fn();
 
 const renderTab = () => wrap(
   <AllianceTab
     userId="u1"
     resources={RESOURCES}
-    income={{ gold: 3000 }}
+    onHome={onHome}
     heroes={[]}
     battleTeam={[]}
     onUserUpdate={() => {}}
@@ -106,11 +107,22 @@ describe('альянс: каркас по макету', () => {
     expect(screen.getAllByText(/24 \/ 32/).length).toBeGreaterThan(0);
   });
 
-  it('сверху — полоса ресурсов лорда (требование владельца)', async () => {
+  it('сверху — планка «‹ HOME» и четыре ресурса в ячейках (макет)', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
-    const bar = container.querySelector('.alliance-v2__res .game-res-bar');
+    const bar = container.querySelector('.alliance-v2__res .al-top');
     expect(bar).toBeTruthy();
+    // Ровно четыре ячейки — те же ресурсы, что принимает казна альянса.
+    expect(container.querySelectorAll('.al-top__cell').length).toBe(4);
+    const values = [...container.querySelectorAll('.al-top__value')].map((n) => n.textContent);
+    expect(values[0]).toMatch(/5\.2/); // 5 240 000 золота
+  });
+
+  it('кнопка «HOME» уводит на главный экран', async () => {
+    onHome.mockClear();
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: /Домой/i }));
+    expect(onHome).toHaveBeenCalled();
   });
 });
 

@@ -9,8 +9,8 @@ import AllianceChatPanel from '../components/AllianceChatPanel';
 import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
-import ResourceBar from '../components/ResourceBar';
-import { allianceAsset, allianceBg } from '../utils/allianceAssets';
+import AllianceTopBar from '../components/AllianceTopBar';
+import { allianceBg } from '../utils/allianceAssets';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
@@ -318,10 +318,6 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
     api('/api/alliance/config').then(setConfig).catch(() => {});
   }, []);
 
-  const xpPct = guild.gloryXpNext
-    ? Math.min(100, Math.round((guild.gloryXp / guild.gloryXpNext) * 100))
-    : 100;
-
   async function donateGlory() {
     const amount = parseInt(donateAmt, 10);
     if (!amount || amount <= 0) return;
@@ -437,18 +433,20 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
 
   return (
     <div className="alliance-hq">
-      <div className="alliance-hq-art">
-        <div className="alliance-hq-flags" style={{ '--alliance-color': guild.emblem?.color || '#8b1a1a' }}>
-          <AllianceEmblem emblem={guild.emblem} size={72} />
-          <p className="alliance-hq-caption">{t('alliance.hq.fortCaption', { tag: guild.tag })}</p>
-        </div>
-      </div>
+      {/* Здания и технологии — по макету alliance-ui-pack-v1 (1.9.23):
+          внутренние вкладки, уровень с опытом и вертикальный путь улучшений
+          с раскрывающимися карточками. */}
+      <AllianceDevelopment
+        guild={guild}
+        config={config}
+        canManage={canManage}
+        busy={busy}
+        onUpgradeBuilding={upgradeBuilding}
+        onUpgradeTech={upgradeTech}
+      />
 
-      <div className="alliance-xp-bar">
-        <div className="alliance-xp-fill" style={{ width: `${xpPct}%` }} />
-        <span>{t('alliance.hq.levelXp', { level: guild.level, xp: fmt(guild.gloryXp), next: fmt(guild.gloryXpNext) })}</span>
-      </div>
-
+      {/* Ниже — управление альянсом: слава, помощь, сундуки, настройки и
+          казна. Макет их не описывает, но функции терять нельзя. */}
       <div className="alliance-contrib-row">
         <span>{t('alliance.hq.yourGlory', { n: '' })}<b>{fmt(allianceGlory)}</b></span>
         <input
@@ -516,17 +514,6 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         </div>
       )}
 
-      {/* Здания и технологии — по макету alliance-ui-pack-v1 (1.9.23):
-          внутренние вкладки, уровень с опытом и вертикальный путь улучшений
-          с раскрывающимися карточками. */}
-      <AllianceDevelopment
-        guild={guild}
-        config={config}
-        canManage={canManage}
-        busy={busy}
-        onUpgradeBuilding={upgradeBuilding}
-        onUpgradeTech={upgradeTech}
-      />
 
       <h4 className="section-title">
         <AllianceIcon src={ALLIANCE_HQ_ICONS.treasuryVault} className="alliance-treasury-icon" />
@@ -1011,7 +998,7 @@ function AllianceScreen({
   userId,
   guild: initialGuild,
   resources,
-  income,
+  onHome,
   heroes,
   battleTeam,
   squads,
@@ -1057,25 +1044,36 @@ function AllianceScreen({
       <div className="alliance-v2__bg" aria-hidden />
       <AllianceOnboarding userId={userId} />
 
-      {/* Верхняя полоса ресурсов лорда — требование макета: игрок видит, чем
-          он может пополнить казну, не выходя из альянса. */}
+      {/* Верхняя планка по макету: «‹ HOME» и четыре ресурса в ячейках.
+          Игрок видит, чем может пополнить казну, не выходя из альянса. */}
       <div className="alliance-v2__res">
-        <ResourceBar resources={resources} income={income} variant="hub" />
+        <AllianceTopBar resources={resources} onHome={onHome} />
       </div>
 
+      {/* Заголовок раздела с ромбами по бокам — как в макете. */}
+      <p className="alliance-v2__caption">
+        <span className="alliance-v2__caption-mark" aria-hidden>◆</span>
+        {t('alliance.sectionTitle')}
+        <span className="alliance-v2__caption-mark" aria-hidden>◆</span>
+      </p>
+
       <div className="alliance-header alliance-v2__header">
-        <AllianceEmblem emblem={guild.emblem} size={62} />
-        <div className="alliance-header-info">
-          <h2 className="guild-header-name">
-            [{guild.tag}] {guild.name}
-          </h2>
-          <p className="alliance-v2__header-lvl">{t('alliance.lvlShort', { n: guild.level })}</p>
+        <AllianceEmblem emblem={guild.emblem} size={96} />
+        <div className="alliance-v2__header-info">
+          <h2 className="alliance-v2__header-name">[{guild.tag}] {guild.name}</h2>
+          <p className="alliance-v2__header-lvl">
+            <span className="alliance-v2__rule" aria-hidden />
+            {t('alliance.lvlShort', { n: guild.level })}
+            <span className="alliance-v2__rule" aria-hidden />
+          </p>
           <p className="alliance-v2__header-members">
             <span aria-hidden>👥</span> {guild.memberCount} / {guild.maxMembers}
           </p>
         </div>
       </div>
 
+      {/* Вкладки — текстовые, как в макете: иконок навигации в превью нет, а на
+          пяти колонках подпись с иконкой не помещается без обрезки. */}
       <div className="alliance-v2__tabs">
         {SECTIONS.map((id) => (
           <button
@@ -1084,8 +1082,7 @@ function AllianceScreen({
             className={`alliance-v2__tab${tab === id ? ' is-active' : ''}`}
             onClick={() => { setTab(id); setBattleView(null); }}
           >
-            <img src={allianceAsset(`nav/nav-${id}`)} alt="" className="alliance-v2__tab-icon" />
-            <span>{t(`alliance.sections.${id}`)}</span>
+            {t(`alliance.sections.${id}`)}
           </button>
         ))}
       </div>
@@ -1182,7 +1179,7 @@ function AllianceScreen({
 export default function AllianceTab({
   userId,
   resources,
-  income,
+  onHome,
   heroes,
   battleTeam,
   squads,
@@ -1230,7 +1227,7 @@ export default function AllianceTab({
         userId={userId}
         guild={guild}
         resources={resources}
-        income={income}
+        onHome={onHome}
         heroes={heroes}
         battleTeam={battleTeam}
         squads={squads}

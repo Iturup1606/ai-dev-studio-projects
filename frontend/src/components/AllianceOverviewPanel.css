@@ -20,7 +20,14 @@
   background: linear-gradient(180deg, rgba(28, 20, 14, 0.95), rgba(14, 10, 8, 0.95));
   min-width: 0;
 }
-.al-ov__stat-icon { width: 26px; height: 26px; object-fit: contain; }
+.al-ov__stat-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  padding: 3px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 35%, rgba(70, 22, 18, 0.7), rgba(16, 10, 8, 0.9));
+}
 .al-ov__stat-label {
   font-size: 9px;
   letter-spacing: 0.06em;
@@ -67,7 +74,18 @@
   gap: 3px;
   min-width: 0;
 }
-.al-ov__today-icon { width: 34px; height: 34px; object-fit: contain; }
+/* Круглый медальон под иконкой — как в макете: без оправы тонкая золотая
+   графика на тёмном фоне почти не читается. */
+.al-ov__today-icon {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  padding: 5px;
+  border-radius: 50%;
+  border: 1px solid rgba(196, 155, 74, 0.65);
+  background: radial-gradient(circle at 50% 40%, rgba(120, 26, 22, 0.95), rgba(30, 10, 9, 0.98));
+  box-shadow: inset 0 0 10px rgba(255, 90, 60, 0.25);
+}
 .al-ov__today-label {
   font-size: 9px;
   text-transform: uppercase;
@@ -113,7 +131,14 @@
   border-color: rgba(232, 185, 77, 0.6);
   background: rgba(60, 40, 16, 0.5);
 }
-.al-ov__chest-img { width: 40px; height: 40px; object-fit: contain; }
+.al-ov__chest-img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  padding: 3px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 40%, rgba(58, 34, 14, 0.8), rgba(14, 10, 7, 0.92));
+}
 .al-ov__chest-need { font-size: 11px; color: #bfa87c; font-variant-numeric: tabular-nums; }
 .al-ov__chest-mark {
   position: absolute;

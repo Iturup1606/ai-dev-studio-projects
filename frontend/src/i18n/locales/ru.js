@@ -464,6 +464,8 @@ export default {
     },
   },
   alliance: {
+    sectionTitle: 'Альянс',
+    topBar: { home: 'Домой' },
     dev: {
       buildings: 'Здания',
       tech: 'Технологии',
@@ -825,6 +827,7 @@ export default {
       timeHm: '{h}ч {m}м',
     },
     members: {
+      menu: 'Действия',
       searchPlaceholder: 'Поиск участника',
       filter_all: 'Все',
       filter_online: 'В сети',

@@ -202,8 +202,11 @@ describe('AllianceMembersPanel · участники', () => {
     wrap(
       <AllianceMembersPanel userId="u1" guild={GUILD} isMagister onUpdate={() => {}} onLeave={() => {}} />,
     );
-    expect(screen.getByText('★★★')).toBeTruthy(); // u1 — 3 звезды
-    expect(screen.getByText('★☆☆')).toBeTruthy(); // u2 — 1 звезда
+    // 1.9.24: звёзды и «был в сети» — одна подпись строки участника
+    // (.al-mem__seen), поэтому ищем по началу текста, а не по точному совпадению.
+    const seen = [...document.querySelectorAll('.al-mem__seen')].map((n) => n.textContent);
+    expect(seen.some((x) => x.startsWith('★★★'))).toBe(true); // u1 — 3 звезды
+    expect(seen.some((x) => x.startsWith('★☆☆'))).toBe(true); // u2 — 1 звезда
     // 1.9.23: слово «Online» теперь есть и у фильтра состава — ищем подпись
     // именно в строке участника, а не кнопку фильтра.
     const onlineLabels = screen.getAllByText(/online/i).filter((n) => n.tagName !== 'BUTTON');
@@ -226,11 +229,14 @@ describe('AllianceMembersPanel · участники', () => {
       <AllianceMembersPanel userId="u1" guild={guild} isMagister onUpdate={() => {}} onLeave={() => {}} />,
     );
     // Глиф рисуется по дневным звёздам, тултип — «2/3 stars today».
-    const glyph = screen.getByText('★★☆');
+    const glyph = [...document.querySelectorAll('.al-mem__seen')].find((n) => n.textContent.startsWith('★★☆'));
+    expect(glyph).toBeTruthy();
     expect(glyph.title).toContain('2/3 stars today');
-    // В списке — недельная сумма.
-    expect(screen.getByText(/11 this week/)).toBeTruthy();
-    expect(screen.getByText(/4 this week/)).toBeTruthy();
+    // В списке — недельная сумма. 1.9.24: она вынесена в колонку «Вклад недели»
+    // (крупное число), а не в подпись строки.
+    const contrib = [...document.querySelectorAll('.al-mem__contrib b')].map((n) => n.textContent);
+    expect(contrib).toContain('11');
+    expect(contrib).toContain('4');
   });
 
   it('кик для Магистра: кнопка → Confirm-модалка → POST /api/guild/kick', async () => {
@@ -239,9 +245,11 @@ describe('AllianceMembersPanel · участники', () => {
     wrap(
       <AllianceMembersPanel userId="u1" guild={GUILD} isMagister onUpdate={onUpdate} onLeave={() => {}} />,
     );
-    const kickBtns = screen.getAllByTitle('Kick');
-    expect(kickBtns.length).toBe(1); // только для не-владельца
-    fireEvent.click(kickBtns[0]);
+    // 1.9.24: действия участника спрятаны за кнопкой «⋯» — как в макете.
+    const menus = screen.getAllByRole('button', { name: /Actions/i });
+    expect(menus.length).toBe(1); // только для не-владельца
+    fireEvent.click(menus[0]);
+    fireEvent.click(screen.getByText('Kick', { selector: '.al-mem__menu-kick' }));
     fireEvent.click(screen.getByText('Kick', { selector: '.confirm-sheet__ok' }));
     await waitFor(() => expect(api).toHaveBeenCalledWith('/api/guild/kick', { userId: 'u1', targetUserId: 'u2' }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ id: 'g1' }));

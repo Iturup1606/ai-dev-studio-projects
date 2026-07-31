@@ -102,6 +102,8 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
   // конкретного игрока или посмотреть, кто сейчас в сети.
   const [query, setQuery] = useState('');
   const [inviteMsg, setInviteMsg] = useState('');
+  // Меню участника («⋯» в макете): открыто максимум одно.
+  const [menuFor, setMenuFor] = useState(null);
   const [filter, setFilter] = useState('all');
 
   // Активность членов: { userId, stars, lastSeenAt } — индексируем по userId.
@@ -232,7 +234,7 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
         <p className="empty-text">{t('alliance.members.nothingFound')}</p>
       )}
 
-      {visibleMembers.map((m, i) => {
+      {visibleMembers.map((m) => {
         const act = activityByUser[m.id];
         // 1.8.0: activity.members несут starsToday (0..3 за день) и weekStars
         // (сумма за неделю). Фолбэк на act.stars — старый контракт (недельные).
@@ -240,46 +242,39 @@ export default function AllianceMembersPanel({ userId, guild, isMagister, onUpda
         const weekStars = act?.weekStars ?? act?.stars ?? 0;
         const seen = act?.lastSeenAt ? lastSeenLabel(act.lastSeenAt, now, t) : '';
         const manageable = isMagister && m.id !== guild.ownerId;
+        const online = isOnline(m);
         return (
-          <div key={m.id} className={`guild-member-row ${ROLE_CLASS[m.role] || ''}`}>
-            <span className="guild-member-rank">#{i + 1}</span>
-            <span className={`alliance-member-avatar ${ROLE_CLASS[m.role] || ''}`}>
-              <i className="alliance-member-role-icon">{ROLE_ICONS[m.role] || '🛡️'}</i>
+          <div key={m.id} className={`al-mem__row ${ROLE_CLASS[m.role] || ''}`}>
+            <span className="al-mem__avatar">
               {m.firstName?.[0] || '?'}
+              <i className={`al-mem__dot${online ? ' is-online' : ''}`} aria-hidden />
             </span>
-            <div className="guild-member-info">
-              <span className="guild-member-name">{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)} {m.firstName}</span>
-              <span className="cds-hint">
-                {act && (
-                  <em className="alliance-member-stars" title={t('alliance.members.starsToday', { n: starsToday })}>
-                    {starsLabel(starsToday)}
-                  </em>
-                )}
-                {act && <em className="alliance-member-week"> · {t('alliance.members.weekStars', { n: weekStars })}</em>}
-                {seen && <em className="alliance-member-seen"> · {seen}</em>}
-                {!act && t('alliance.members.glory', { n: fmt(m.gloryDonated) })}
-              </span>
-            </div>
+            <span className="al-mem__role-badge" title={m.roleKey ? t(m.roleKey) : m.role} aria-hidden>
+              {ROLE_ICONS[m.role] || '🛡️'}
+            </span>
+            <span className="al-mem__ident">
+              <b className="guild-member-name">{m.firstName}</b>
+              <em className="al-mem__role-name">{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</em>
+              <em className="al-mem__seen" title={t('alliance.members.starsToday', { n: starsToday })}>
+                {starsLabel(starsToday)}{seen ? ` · ${seen}` : ''}
+              </em>
+            </span>
             <span className="al-mem__contrib">
               <em>{t('alliance.members.weekContribution')}</em>
               <b>{fmt(weekStars)}</b>
               <i><ResourceIcon type="power" size="xs" /> {fmt(m.power)}</i>
             </span>
-            {manageable && (
-              <span className="alliance-member-actions">
-                <button type="button" className="btn-tiny" onClick={() => setRoleTarget(m)}>
-                  {ROLE_ICONS[m.role] || '🛡️'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-tiny alliance-member-kick"
-                  title={t('alliance.members.kick')}
-                  onClick={() => setKickTarget(m)}
-                >
-                  ✕
-                </button>
+            {manageable ? (
+              <span className="al-mem__menu">
+                <button type="button" className="al-mem__menu-btn" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} aria-label={t('alliance.members.menu')}>⋯</button>
+                {menuFor === m.id && (
+                  <span className="al-mem__menu-pop">
+                    <button type="button" onClick={() => { setMenuFor(null); setRoleTarget(m); }}>{t('alliance.members.roleTitle')}</button>
+                    <button type="button" className="al-mem__menu-kick" onClick={() => { setMenuFor(null); setKickTarget(m); }}>{t('alliance.members.kick')}</button>
+                  </span>
+                )}
               </span>
-            )}
+            ) : <span className="al-mem__menu" aria-hidden />}
           </div>
         );
       })}

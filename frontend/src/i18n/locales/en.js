@@ -460,6 +460,8 @@ export default {
     },
   },
   alliance: {
+    sectionTitle: 'Alliance',
+    topBar: { home: 'Home' },
     dev: {
       buildings: 'Buildings',
       tech: 'Technologies',
@@ -821,6 +823,7 @@ export default {
       timeHm: '{h}h {m}m',
     },
     members: {
+      menu: 'Actions',
       searchPlaceholder: 'Search member',
       filter_all: 'All',
       filter_online: 'Online',

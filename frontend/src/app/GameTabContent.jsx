@@ -464,7 +464,7 @@ export default function GameTabContent(props) {
         <LazyAllianceTab
           userId={userId}
           resources={displayResources}
-          income={user.income}
+          onHome={() => setActiveTab('castle')}
           heroes={user.heroes}
           battleTeam={battleTeam}
           squads={user.squads}

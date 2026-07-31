@@ -490,67 +490,121 @@
 /* Фон вкладки — ДЕКОРАТИВНЫЙ нижний слой (требование README пакета): данные
    рисуют React-панели поверх, сам фон в разметке участия не принимает. */
 .alliance-v2__bg {
-  position: absolute;
+  /* fixed, а не absolute: вкладка длиннее экрана, и абсолютный слой обрывался
+     на первой «странице» прокрутки — ниже шёл общий фон игры. */
+  position: fixed;
   inset: 0;
   z-index: 0;
   background-image: var(--al-bg);
   background-size: cover;
   background-position: center top;
-  opacity: 0.5;
+  opacity: 0.45;
   pointer-events: none;
 }
 .alliance-v2 > *:not(.alliance-v2__bg) { position: relative; z-index: 1; }
 
 .alliance-v2__res { margin-bottom: 8px; }
 
-.alliance-v2__header {
+.alliance-v2__caption {
+  margin: 6px 0 8px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e9cf94;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+.alliance-v2__caption-mark { font-size: 10px; color: #b4894a; }
+
+/* Шапка: крупный герб слева, текст по ЦЕНТРУ правой части — как в макете. */
+.alliance-v2__header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(150, 120, 70, 0.45);
-  background: linear-gradient(180deg, rgba(30, 14, 12, 0.9), rgba(14, 9, 8, 0.92));
+  border: 1px solid rgba(196, 155, 74, 0.5);
+  background: linear-gradient(180deg, rgba(34, 15, 13, 0.92), rgba(14, 9, 8, 0.94));
+  box-shadow: inset 0 0 0 1px rgba(232, 185, 77, 0.12);
 }
-.alliance-v2__header-lvl {
-  margin: 2px 0 0;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #cbb894;
-}
-.alliance-v2__header-members { margin: 2px 0 0; font-size: 13px; color: #e6d3ae; }
-
-.alliance-v2__tabs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  margin: 8px 0;
-}
-.alliance-v2__tab {
+.alliance-v2__header-info {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  min-height: 52px;
-  padding: 5px 2px;
-  border-radius: 8px;
-  border: 1px solid rgba(140, 110, 65, 0.4);
-  background: rgba(16, 12, 9, 0.92);
-  color: #b7a382;
-  font-size: 9px;
+  gap: 4px;
+  min-width: 0;
+}
+.alliance-v2__header-name {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 17px;
   letter-spacing: 0.04em;
+  color: #f0d79b;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.alliance-v2__header-lvl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #cbb894;
+}
+/* Тонкие линии-«усы» по бокам уровня. */
+.alliance-v2__rule {
+  display: block;
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(196, 155, 74, 0.8), transparent);
+}
+.alliance-v2__header-members {
+  margin: 0;
+  font-size: 15px;
+  color: #e6d3ae;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Вкладки — текстовые плашки в ряд, как в макете. */
+.alliance-v2__tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 8px 0;
+}
+.alliance-v2__tab {
+  min-height: 44px;
+  padding: 6px 1px;
+  border-radius: 6px;
+  border: 1px solid rgba(196, 155, 74, 0.4);
+  background: linear-gradient(180deg, rgba(24, 17, 13, 0.95), rgba(12, 9, 7, 0.95));
+  color: #cbb894;
+  font-family: 'Cinzel', serif;
+  /* Пять колонок на 375px: «Участники» и «Развитие» должны влезать целиком,
+     поэтому шрифт мельче, а межбуквенный интервал сжат. */
+  font-size: 9.5px;
+  letter-spacing: 0;
   text-transform: uppercase;
   cursor: pointer;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .alliance-v2__tab.is-active {
-  color: #f4e2bb;
-  border-color: rgba(232, 185, 77, 0.7);
-  background: linear-gradient(180deg, rgba(120, 30, 26, 0.95), rgba(64, 14, 12, 0.95));
+  color: #f7e7c0;
+  border-color: rgba(232, 185, 77, 0.85);
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(78, 16, 14, 0.95));
+  box-shadow: inset 0 0 12px rgba(255, 90, 60, 0.25);
 }
-.alliance-v2__tab-icon { width: 22px; height: 22px; object-fit: contain; }
-.alliance-v2__tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 .alliance-v2__back {
   align-self: flex-start;
@@ -581,3 +635,168 @@
   color: #e8a87c;
 }
 .alliance-chat__pinned-text { margin: 0; font-size: 12px; color: #e6d3ae; line-height: 1.4; }
+
+/* ── Участники по макету alliance-ui-pack-v1 (1.9.24) ── */
+
+.al-mem__tools { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+.al-mem__search {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 155, 74, 0.45);
+  background: rgba(10, 8, 6, 0.92);
+  color: #f0e2c4;
+  font-size: 12px;
+  font-family: inherit;
+}
+.al-mem__search::placeholder { color: #7d7263; }
+.al-mem__filters { display: flex; gap: 4px; }
+.al-mem__filter {
+  min-height: 40px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 155, 74, 0.4);
+  background: rgba(16, 12, 9, 0.92);
+  color: #bfa87c;
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.al-mem__filter.is-active {
+  color: #f7e7c0;
+  border-color: rgba(232, 185, 77, 0.85);
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(78, 16, 14, 0.95));
+}
+
+/* Строка участника: аватар · щит роли · имя · вклад недели · меню. */
+.al-mem__row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(150, 120, 70, 0.4);
+  background: rgba(16, 12, 9, 0.92);
+}
+.al-mem__avatar {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid rgba(196, 155, 74, 0.6);
+  background: radial-gradient(circle at 50% 35%, rgba(96, 26, 22, 0.95), rgba(18, 10, 9, 0.98));
+  color: #f0d79b;
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+}
+/* Точка присутствия — зелёная у тех, кто в сети (как в макете). */
+.al-mem__dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(10, 8, 6, 0.9);
+  background: #6b6b6b;
+}
+.al-mem__dot.is-online { background: #4ad46a; box-shadow: 0 0 6px rgba(74, 212, 106, 0.8); }
+.al-mem__role-badge { font-size: 17px; }
+.al-mem__ident { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.al-mem__ident .guild-member-name {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  color: #f0d79b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-mem__role-name {
+  font-style: normal;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #c98a4a;
+}
+.al-mem__seen { font-style: normal; font-size: 10px; color: #8e8375; }
+
+.al-mem__contrib {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex: 0 0 auto;
+}
+.al-mem__contrib em { font-style: normal; font-size: 9px; color: #8e8375; text-transform: uppercase; }
+.al-mem__contrib b { font-size: 15px; color: #f0d79b; font-variant-numeric: tabular-nums; }
+.al-mem__contrib i {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  color: #a1927b;
+}
+
+.al-mem__menu { position: relative; width: 34px; }
+.al-mem__menu-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(196, 155, 74, 0.5);
+  background: rgba(10, 8, 6, 0.9);
+  color: #d8b877;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.al-mem__menu-pop {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 155, 74, 0.6);
+  background: rgba(14, 10, 8, 0.98);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+.al-mem__menu-pop button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #e6d3ae;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.al-mem__menu-kick { color: #ff8a72 !important; }
+
+.al-mem__invite-msg { margin: 6px 0; font-size: 12px; color: #7ee0a0; text-align: center; }
+.al-mem__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.al-mem__action {
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 185, 77, 0.55);
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(80, 16, 14, 0.95));
+  color: #f4e2bb;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}

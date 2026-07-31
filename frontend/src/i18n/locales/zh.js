@@ -460,6 +460,8 @@ export default {
     },
   },
   alliance: {
+    sectionTitle: '联盟',
+    topBar: { home: '主页' },
     dev: {
       buildings: '建筑',
       tech: '科技',
@@ -821,6 +823,7 @@ export default {
       timeHm: '{h}小时{m}分',
     },
     members: {
+      menu: '操作',
       searchPlaceholder: '搜索成员',
       filter_all: '全部',
       filter_online: '在线',

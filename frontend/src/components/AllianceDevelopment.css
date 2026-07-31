@@ -117,7 +117,10 @@
   object-fit: contain;
   border-radius: 6px;
   border: 1px solid rgba(120, 95, 55, 0.4);
-  background: rgba(8, 6, 5, 0.85);
+  /* Подсветка под артом: тонкая золотая графика зданий на плоском чёрном
+     теряется — в макете под ней тёплое свечение ниши. */
+  background: radial-gradient(circle at 50% 45%, rgba(86, 32, 20, 0.85), rgba(10, 7, 6, 0.95));
+  padding: 3px;
 }
 .al-dev__card-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .al-dev__card-title b {
