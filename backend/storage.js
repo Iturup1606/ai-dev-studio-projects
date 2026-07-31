@@ -980,41 +980,7 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     return { ok: false, conflict: true };
   }
 
-  /**
-   * Перечитать ОДИН ключ blob'а из KV и слить его с живой копией инстанса.
-   *
-   * Зачем (1.9.17): состояние мирового босса читается из памяти инстанса, а на
-   * serverless инстансов одновременно живёт с десяток. Каждый загружал blob при
-   * холодном старте и дальше видел только СВОЙ урон — игрок с телефона и с ПК
-   * попадал на разные инстансы и видел разный общий урон и разный рейтинг
-   * (замер на проде: 7 инстансов, разброс 8.5 → 11.6 млн). Запись мержится
-   * правильно, а чтение — нет; здесь чтение и становится сквозным.
-   *
-   * Версию blob'а НЕ трогаем: подтянуть version, не приняв остальные ключи,
-   * значит разрешить чистой CAS-записью затереть чужие гильдии. Обновляем
-   * только базу слияния для этого ключа — иначе следующее сохранение посчитало
-   * бы чужой урон нашей дельтой и удвоило его.
-   *
-   * @param {string} key ключ blob'а (например `_worldBoss`)
-   * @param {*} localValue живая копия инстанса
-   * @param {(l:*, r:*, s:*) => *} mergeFn слияние «локальное × удалённое × база»
-   */
-  async function refreshKey(key, localValue, mergeFn) {
-    const data = await redis.get(dataKey);
-    const parsed = data ? (typeof data === 'string' ? JSON.parse(data) : data) : null;
-    const remote = parsed ? parsed[key] : undefined;
-    if (remote === undefined || remote === null) return localValue;
-
-    let synced = null;
-    try { synced = syncedJson[key] ? JSON.parse(syncedJson[key]) : null; } catch { synced = null; }
-    const merged = (localValue === undefined || localValue === null)
-      ? remote
-      : mergeFn(localValue, remote, synced);
-    syncedJson[key] = JSON.stringify(remote);
-    return merged;
-  }
-
-  return { load, save, refreshKey };
+  return { load, save };
 }
 
 let guildBlobStore = null;
@@ -1039,18 +1005,328 @@ async function saveGuildsBlob(guilds, opts = {}) {
 }
 
 /**
- * Свежее состояние мирового босса из KV, слитое с копией инстанса (1.9.17).
+ * Хранилище мирового босса — СВОЙ ключ, а не блоб гильдий (1.9.19).
+ *
+ * Почему переехали. Событие — горячий общий счётчик: в окне атаки по нему
+ * одновременно пишут все, кто бьёт. Блоб гильдий при этом переписывается на
+ * КАЖДОЕ действие любого игрока, поэтому CAS-конфликты там постоянные, а
+ * бюджета в три попытки под нагрузкой не хватало. Замер (пять одновременных
+ * атак, воспроизведён офлайн на фейковом Redis): две записи из пяти —
+ * «конфликт версий после retry», урон двух игроков не доехал до KV вовсе.
+ *
+ * Отдельный ключ убирает чужой трафик (пишут только атаки события), а
+ * повторов теперь шесть с рассинхронизирующей паузой — при столкновении
+ * инстансы расходятся по времени, а не долбятся в один и тот же момент.
+ *
+ * Слияние при конфликте — то же mergeWorldBoss: урон по игрокам складывается
+ * дельтами, потраченные попытки берутся максимумом, выданные награды — union.
+ *
+ * САМОЕ ГОРЯЧЕЕ — урон — идёт вообще мимо CAS: WORLD_BOSS_ATTACK_LUA применяет
+ * дельту атомарно внутри Redis. Одновременные атаки перестают конкурировать за
+ * версию: при двенадцати параллельных ударах CAS-путь (даже с шестью
+ * повторами) терял шесть, атомарный — ни одного. CAS остаётся для редких
+ * записей: смена суток, закрытие рейтинга, журналы выдач.
+ */
+const WORLD_BOSS_KEY = 'aob:world_boss';
+const WORLD_BOSS_VER_KEY = 'aob:world_boss:ver';
+
+/**
+ * Атомарная атака по мировому боссу.
+ * KEYS: [состояние, версия]
+ * ARGV: [userId, урон, дата суток, индекс окна, лимит атак на окно]
+ * Возвращает JSON нового состояния либо ошибку (её обрабатывает вызывающий).
+ */
+const WORLD_BOSS_ATTACK_LUA = `local dataKey = KEYS[1]
+local verKey = KEYS[2]
+local userId = ARGV[1]
+local dealt = tonumber(ARGV[2])
+local date = ARGV[3]
+local win = ARGV[4]
+local limit = tonumber(ARGV[5])
+local raw = redis.call('GET', dataKey)
+if not raw then return redis.error_reply('WB_NO_STATE') end
+local ok, st = pcall(cjson.decode, raw)
+if not ok or type(st) ~= 'table' then return redis.error_reply('WB_BAD_STATE') end
+local cur = st.current
+if type(cur) ~= 'table' then return redis.error_reply('WB_NO_CURRENT') end
+if tostring(cur.date) ~= date then return redis.error_reply('WB_DATE_MISMATCH') end
+if type(cur.attacks) ~= 'table' then cur.attacks = {} end
+if type(cur.damage) ~= 'table' then cur.damage = {} end
+if type(cur.best) ~= 'table' then cur.best = {} end
+local mine = cur.attacks[userId]
+if type(mine) ~= 'table' then mine = {} end
+local spent = tonumber(mine[win] or 0)
+if spent >= limit then return redis.error_reply('WB_NO_ATTACKS') end
+mine[win] = spent + 1
+cur.attacks[userId] = mine
+local hp = tonumber(cur.hp) or 0
+if dealt > hp then dealt = hp end
+if dealt < 0 then dealt = 0 end
+cur.hp = hp - dealt
+cur.damage[userId] = (tonumber(cur.damage[userId]) or 0) + dealt
+if (tonumber(cur.best[userId]) or 0) < dealt then cur.best[userId] = dealt end
+cur.dealt = nil
+st.current = cur
+local out = cjson.encode(st)
+redis.call('SET', dataKey, out)
+local ver = tonumber(redis.call('GET', verKey) or '0')
+redis.call('SET', verKey, tostring(ver + 1))
+return cjson.encode({ state = out, dealt = dealt, version = ver + 1 })`;
+
+/**
+ * Привести форму состояния к ожидаемой после round-trip через Lua.
+ *
+ * Зачем: cjson не различает пустой объект и пустой массив — `claimed: {}` может
+ * вернуться как `[]`. Тогда журнал выданных наград перестал бы сохраняться
+ * (JSON.stringify выбрасывает именованные свойства массива), а это уже двойная
+ * выдача. Пустой `ranking` наоборот обязан остаться массивом или null — иначе
+ * publicWorldBoss позовёт .slice у объекта и уронит экран события.
+ */
+const WORLD_BOSS_MAPS = ['damage', 'best', 'attacks', 'claimed', 'rankClaimed'];
+function normalizeWorldBossShape(state) {
+  if (!state || typeof state !== 'object') return state;
+  for (const day of [state.current, state.previous]) {
+    if (!day || typeof day !== 'object') continue;
+    for (const key of WORLD_BOSS_MAPS) {
+      const v = day[key];
+      if (Array.isArray(v)) day[key] = v.length ? { ...v } : {};
+      else if (!v || typeof v !== 'object') day[key] = {};
+    }
+    // attacks[userId] — тоже карта «окно → потрачено».
+    for (const [uid, spent] of Object.entries(day.attacks)) {
+      if (Array.isArray(spent)) {
+        const out = {};
+        spent.forEach((n, i) => { if (n !== null && n !== undefined) out[i] = n; });
+        day.attacks[uid] = out;
+      } else if (!spent || typeof spent !== 'object') {
+        day.attacks[uid] = {};
+      }
+    }
+    if (day.ranking !== null && day.ranking !== undefined && !Array.isArray(day.ranking)) {
+      const vals = Object.values(day.ranking);
+      day.ranking = vals.length ? vals : null;
+    }
+  }
+  return state;
+}
+
+function createWorldBossStore(redis, {
+  dataKey = WORLD_BOSS_KEY,
+  verKey = WORLD_BOSS_VER_KEY,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  jitter = () => Math.random(),
+} = {}) {
+  let version = 0;
+  let syncedJson = null;
+
+  const parse = (raw) => {
+    if (!raw) return null;
+    try {
+      return normalizeWorldBossShape(typeof raw === 'string' ? JSON.parse(raw) : raw);
+    } catch { return null; }
+  };
+
+  async function readRemote() {
+    const [raw, ver] = await Promise.all([redis.get(dataKey), redis.get(verKey)]);
+    return { remote: parse(raw), version: parseStorageVersion(ver) };
+  }
+
+  /** Свежее состояние из KV, слитое с живой копией инстанса. */
+  async function refresh(local) {
+    const { remote, version: ver } = await readRemote();
+    version = ver;
+    if (!remote) return local; // ключа ещё нет — наша копия и есть источник
+    // Первое чтение инстанса: своей несохранённой дельты у него быть не может,
+    // а вот копия из старого блоба гильдий (миграция) — может. Слить её с KV
+    // значило бы посчитать один и тот же урон дважды: база слияния пуста, и
+    // дельта-счётчик принял бы ВЕСЬ урон копии за новый. Берём KV как есть.
+    if (syncedJson === null) {
+      syncedJson = JSON.stringify(remote);
+      return remote;
+    }
+    let synced = null;
+    try { synced = JSON.parse(syncedJson); } catch { synced = null; }
+    syncedJson = JSON.stringify(remote);
+    return (local && typeof local === 'object' && Object.keys(local).length)
+      ? mergeWorldBoss(local, remote, synced)
+      : remote;
+  }
+
+  /**
+   * Записать состояние. Возвращает { ok, state } — state это то, что реально
+   * лежит в KV (после слияния): вызывающий обязан принять его в живую копию,
+   * иначе инстанс продолжит считать от своей версии.
+   */
+  async function save(state, { retries = 5 } = {}) {
+    let payload = state;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      const expected = version;
+      const saved = await redis.eval(
+        GUILD_CAS_LUA, [dataKey, verKey], [String(expected), JSON.stringify(payload)],
+      );
+      if (Number(saved) === 1) {
+        version = expected + 1;
+        syncedJson = JSON.stringify(payload);
+        return { ok: true, state: payload, version };
+      }
+      const { remote, version: ver } = await readRemote();
+      version = ver;
+      let synced = null;
+      try { synced = syncedJson ? JSON.parse(syncedJson) : null; } catch { synced = null; }
+      payload = remote ? mergeWorldBoss(payload, remote, synced) : payload;
+      syncedJson = remote ? JSON.stringify(remote) : syncedJson;
+      // Пауза с разбросом: без неё столкнувшиеся инстансы повторяют попытку
+      // синхронно и конфликтуют снова. 10-60 мс, растёт с номером попытки.
+      await sleep(Math.round((attempt + 1) * 10 * (1 + jitter())));
+    }
+    return { ok: false, conflict: true, state: payload };
+  }
+
+  /**
+   * Атомарно применить атаку. Возвращает { ok, state, dealt } либо
+   * { ok: false, reason } — вызывающий решает, откатываться на CAS-путь
+   * (`reason === 'unsupported'`) или отвечать игроку отказом.
+   */
+  let luaUnsupported = false;
+  async function applyAttack({ userId, damage, date, windowIndex, attacksPerWindow }) {
+    // Скрипт не поддержан этим Redis — второй раз не пробуем: каждая атака
+    // платила бы лишним неудачным round-trip'ом.
+    if (luaUnsupported) return { ok: false, reason: 'unsupported' };
+    let out;
+    try {
+      out = await redis.eval(
+        WORLD_BOSS_ATTACK_LUA,
+        [dataKey, verKey],
+        [String(userId), String(Math.max(0, Math.round(Number(damage) || 0))),
+          String(date), String(windowIndex), String(attacksPerWindow)],
+      );
+    } catch (e) {
+      const msg = String(e?.message || e);
+      // Состояния ещё нет / сутки сменились / попытки кончились — это НЕ сбой
+      // скрипта: пусть вызывающий пройдёт обычным путём и получит корректный
+      // ответ по своей логике.
+      if (/WB_NO_STATE|WB_BAD_STATE|WB_NO_CURRENT|WB_DATE_MISMATCH/.test(msg)) {
+        return { ok: false, reason: 'state', message: msg };
+      }
+      if (/WB_NO_ATTACKS/.test(msg)) return { ok: false, reason: 'no_attacks' };
+      luaUnsupported = true;
+      console.warn('⚠️  worldBoss applyAttack (дальше только CAS-путь):', msg);
+      return { ok: false, reason: 'unsupported', message: msg };
+    }
+    let parsed = null;
+    try { parsed = typeof out === 'string' ? JSON.parse(out) : out; } catch { parsed = null; }
+    const state = normalizeWorldBossShape(
+      parsed && typeof parsed.state === 'string' ? parse(parsed.state) : parsed?.state,
+    );
+    if (!state || !state.current) return { ok: false, reason: 'unsupported', message: 'пустой ответ скрипта' };
+    version = Number(parsed.version) || version + 1;
+    syncedJson = JSON.stringify(state);
+    return { ok: true, state, dealt: Number(parsed.dealt) || 0 };
+  }
+
+  return { refresh, save, readRemote, applyAttack };
+}
+
+let worldBossStore = null;
+function getWorldBossStore() {
+  if (!worldBossStore) worldBossStore = createWorldBossStore(getRedis());
+  return worldBossStore;
+}
+
+/**
+ * Свежее состояние мирового босса из KV, слитое с копией инстанса.
  * В файловом режиме памяти достаточно — инстанс один. Ошибка чтения не должна
  * ронять экран события: возвращаем локальную копию, она просто чуть отстанет.
  */
 async function refreshWorldBossState(localWorldBoss) {
   if (!useKv) return localWorldBoss;
   try {
-    return await getGuildBlobStore().refreshKey('_worldBoss', localWorldBoss, mergeWorldBoss);
+    return await getWorldBossStore().refresh(localWorldBoss);
   } catch (e) {
     console.warn('⚠️  refreshWorldBossState:', e.message);
     return localWorldBoss;
   }
+}
+
+/**
+ * Сохранить состояние события. Отказ НЕ проглатываем: атака, не доехавшая до
+ * KV, — это потерянный урон игрока, честный 503 лучше молчаливой потери.
+ */
+/**
+ * Атомарная атака (быстрый путь). В файловом режиме и при недоступном скрипте
+ * возвращает { ok: false, reason }, и вызывающий применяет урон по-старому.
+ */
+async function applyWorldBossAttack(params) {
+  if (!useKv) return { ok: false, reason: 'unsupported' };
+  try {
+    return await getWorldBossStore().applyAttack(params);
+  } catch (e) {
+    console.warn('⚠️  applyWorldBossAttack:', e.message);
+    return { ok: false, reason: 'unsupported', message: e.message };
+  }
+}
+
+/**
+ * Самопроверка атомарного пути на ЖИВОМ Redis (ключи-времянки, боевое
+ * состояние не трогается).
+ *
+ * Зачем отдельная ручка: окна атаки открыты три часа в сутки, и убедиться, что
+ * EVAL со скриптом реально работает на этом Redis (cjson, error_reply), иначе
+ * можно было бы только во время окна. Проверяем то, ради чего скрипт и писался:
+ * урон применяется, попытки списываются, лимит окна не пробивается.
+ */
+async function selfCheckWorldBossAtomic() {
+  if (!useKv) return { ok: false, reason: 'file-mode' };
+  const suffix = `selfcheck:${Date.now()}`;
+  const dataKey = `${WORLD_BOSS_KEY}:${suffix}`;
+  const verKey = `${WORLD_BOSS_VER_KEY}:${suffix}`;
+  const redis = getRedis();
+  const store = createWorldBossStore(redis, { dataKey, verKey });
+  const date = '1970-01-01';
+  const probe = {
+    current: {
+      date, bossId: 'selfcheck', maxHp: 1000, hp: 1000,
+      damage: {}, best: {}, attacks: {}, claimed: {}, rankClaimed: {},
+      closed: false, ranking: null,
+    },
+    previous: null,
+    championId: null,
+  };
+  try {
+    await redis.set(dataKey, JSON.stringify(probe));
+    await redis.set(verKey, '0');
+    const args = { userId: 'probe', damage: 100, date, windowIndex: 0, attacksPerWindow: 2 };
+    const first = await store.applyAttack(args);
+    const second = await store.applyAttack(args);
+    const third = await store.applyAttack(args);
+    const after = (await store.readRemote()).remote;
+    const cur = after?.current || {};
+    return {
+      ok: !!(first.ok && second.ok && !third.ok && third.reason === 'no_attacks'
+        && cur.damage?.probe === 200 && cur.hp === 800),
+      atomic: !!first.ok,
+      damage: cur.damage?.probe ?? null,
+      hp: cur.hp ?? null,
+      attemptsGuard: third.reason || null,
+      claimedShape: Array.isArray(cur.claimed) ? 'array' : typeof cur.claimed,
+      message: first.ok ? null : (first.message || first.reason),
+    };
+  } catch (e) {
+    return { ok: false, reason: 'error', message: e.message };
+  } finally {
+    try { await redis.del(dataKey, verKey); } catch { /* времянки протухнут сами */ }
+  }
+}
+
+async function saveWorldBossState(state) {
+  if (!useKv) return { ok: true, state };
+  const res = await getWorldBossStore().save(state);
+  if (!res.ok) {
+    const err = new Error('WORLD_BOSS_SAVE_FAILED: состояние события не записано после retry');
+    err.code = 'WORLD_BOSS_SAVE_FAILED';
+    throw err;
+  }
+  return res;
 }
 
 /**
@@ -2152,6 +2428,10 @@ module.exports = {
   StorageConflictError,
   createGuildBlobStore,
   refreshWorldBossState,
+  saveWorldBossState,
+  applyWorldBossAttack,
+  selfCheckWorldBossAtomic,
+  createWorldBossStore,
   mergeWorldBoss,
   createChestSpawnClaim,
   claimGuildChestSpawn,

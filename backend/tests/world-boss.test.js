@@ -222,10 +222,17 @@ describe('проводка роутов', () => {
   });
 
   it('порог помечается журналом до выдачи', () => {
-    const idx = SRC.indexOf('for (const m of pending)');
-    const block = SRC.slice(idx, idx + 400);
-    assert.ok(block.indexOf('markMilestoneClaimed') < block.indexOf('granted.gold'),
-      'сначала отметка в журнале, потом выдача — иначе двойной клик задвоит награду');
+    // 1.9.19: порядок тот же, но отметка теперь ещё и УЕЗЖАЕТ В KV до выдачи —
+    // markMilestoneClaimed → saveWorld() → начисление. Раньше журнал жил только
+    // в памяти инстанса до конца запроса.
+    const idx = SRC.indexOf('const taken = pending.filter');
+    assert.ok(idx > 0, 'не найдена отметка порогов в журнале');
+    const block = SRC.slice(idx, idx + 600);
+    const mark = block.indexOf('markMilestoneClaimed');
+    const persist = block.indexOf('await saveWorld()');
+    const grant = block.indexOf('granted.gold');
+    assert.ok(mark < persist && persist < grant,
+      'сначала отметка, потом её запись в KV, и только потом выдача — иначе двойной клик задвоит награду');
   });
 
   it('рамка чемпиона выдаётся как временная', () => {

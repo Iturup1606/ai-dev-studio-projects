@@ -43,6 +43,14 @@ function registerWorldBossRoutes(app, deps) {
     // общий урон и разный рейтинг с телефона и с ПК. Вызывать ОБЯЗАТЕЛЬНО в
     // начале каждого обработчика — до чтения состояния и до его мутаций.
     refreshWorldBoss = null,
+    // Запись состояния события в его собственный ключ KV. Раньше событие ехало
+    // в блобе гильдий, который переписывается на каждое действие любого игрока:
+    // под нагрузкой CAS-повторы кончались и урон терялся молча.
+    persistWorldBoss = null,
+    // Атомарное применение урона (Lua в Redis) и принятие результата в живую
+    // копию инстанса.
+    applyWorldBossAttack = null,
+    adoptWorldBoss = null,
     teamPowerSum,
     findUser,
     storage = null,
@@ -50,6 +58,17 @@ function registerWorldBossRoutes(app, deps) {
 
   const world = () => getWorldBoss();
   const syncWorld = async () => (refreshWorldBoss ? refreshWorldBoss() : world());
+  const saveWorld = async () => (persistWorldBoss ? persistWorldBoss() : null);
+  /**
+   * Атомарная атака в KV. Успех сразу принимаем в живую копию инстанса —
+   * иначе он продолжит считать от своей, уже устаревшей версии.
+   */
+  const applyAttack = async (params) => {
+    if (!applyWorldBossAttack) return { ok: false, reason: 'unsupported' };
+    const res = await applyWorldBossAttack(params);
+    if (res?.ok && res.state && adoptWorldBoss) adoptWorldBoss(res.state);
+    return res || { ok: false, reason: 'unsupported' };
+  };
 
   /**
    * Имена лордов для рейтинга. Берём карточки игроков (тот же лёгкий индекс,
@@ -153,7 +172,6 @@ function registerWorldBossRoutes(app, deps) {
     // как можно больше. Поэтому у боевой копии огромный HP, а урон по игроку
     // умеренный (иначе отряд гибнет на первой же атаке и урон не копится).
     const bossTeam = buildWorldBossTeam(state, built.team);
-    wb.spendAttack(state, user.id, now);
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'world_boss', bossId: state.bossId });
 
     const seed = `world_boss_${state.date}_${user.id}_${requestId || now}`;
@@ -164,7 +182,35 @@ function registerWorldBossRoutes(app, deps) {
     // Урон по боссу = сколько сняли с его боевой копии.
     const bossUnit = (result.teamBResult || [])[0] || {};
     const rawDamage = Math.max(0, (bossUnit.maxHp || 0) - (bossUnit.hpLeft || 0));
-    const dealt = wb.applyDamage(state, user.id, rawDamage, now);
+
+    // Списание попытки и запись урона — ОДНОЙ атомарной операцией в KV.
+    // Read-modify-write здесь не годится: в окне атаки по состоянию пишут все
+    // одновременно, и при двенадцати параллельных ударах CAS-путь терял
+    // половину — игрок видел урон в ответе, а в общем запасе его не было.
+    const applied = await applyAttack({
+      userId: user.id,
+      damage: rawDamage,
+      date: state.date,
+      windowIndex: win.activeIndex,
+      attacksPerWindow: wb.ATTACKS_PER_WINDOW,
+    });
+    let dealt;
+    if (applied.ok) {
+      dealt = applied.dealt;
+    } else if (applied.reason === 'no_attacks') {
+      return {
+        status: 429,
+        body: { error: 'Атаки в этом окне закончились', code: 'WORLD_BOSS_NO_ATTACKS', msUntilNext: win.msLeft },
+      };
+    } else {
+      // Откат на прежний путь: файловый режим, отсутствующее состояние в KV
+      // (первая атака после переезда ключа) или недоступный скрипт.
+      wb.spendAttack(state, user.id, now);
+      dealt = wb.applyDamage(state, user.id, rawDamage, now);
+      // Запись ДО ответа: не прошла — честный 503 и повтор, а не урон,
+      // которого нет в общем запасе.
+      await saveWorld();
+    }
 
     // Имена для рейтинга резолвим один раз на ответ: карточки игроков читаются
     // из KV, дёргать их на каждую строку было бы дорого.
@@ -227,10 +273,14 @@ function registerWorldBossRoutes(app, deps) {
       }
 
       const granted = { gold: 0, crystals: 0, summonCards: 0, shards: 0, materials: [] };
-      for (const m of pending) {
-        // Пометка ДО выдачи: если запрос повторится (сеть, двойной тап), второй
-        // раз порог уже не пройдёт проверку журнала.
-        if (!wb.markMilestoneClaimed(state, user.id, m.pct)) continue;
+      const taken = pending.filter((m) => wb.markMilestoneClaimed(state, user.id, m.pct));
+      if (!taken.length) {
+        return res.status(400).json({ error: 'Нечего забирать', code: 'WORLD_BOSS_NOTHING_TO_CLAIM' });
+      }
+      // Журнал уезжает в KV ДО выдачи: если запись не прошла — 503 и ничего не
+      // выдано; если прошла — повтор запроса уже не пройдёт проверку журнала.
+      await saveWorld();
+      for (const m of taken) {
         granted.gold += m.gold || 0;
         granted.crystals += m.crystals || 0;
         granted.summonCards += m.summonCards || 0;
@@ -282,6 +332,8 @@ function registerWorldBossRoutes(app, deps) {
       const reward = wb.rankRewardFor(rank);
       state.rankClaimed = state.rankClaimed || {};
       state.rankClaimed[user.id] = true;
+      // Журнал в KV ДО выдачи — та же схема, что у порогов личного урона.
+      await saveWorld();
 
       user.resources = user.resources || {};
       if (reward.crystals) user.resources.crystals = (user.resources.crystals || 0) + reward.crystals;

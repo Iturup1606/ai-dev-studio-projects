@@ -245,6 +245,16 @@ const worldBossHolder = createWorldBossRef({
   refreshState: (local) => storage.refreshWorldBossState(local),
 });
 const refreshWorldBoss = (opts) => worldBossHolder.refresh(opts);
+/**
+ * Записать состояние события в его собственный ключ KV. Результат слияния
+ * принимаем в живую копию: инстанс обязан продолжать считать от того, что
+ * реально лежит в KV, а не от своей версии.
+ */
+async function persistWorldBoss() {
+  const res = await storage.saveWorldBossState(worldBossHolder.get());
+  if (res?.state) worldBossHolder.set(res.state);
+  return res;
+}
 
 const { buildTowerHeroTeam: buildTowerUnits } = require('./pve-tower');
 const { registerSocialRoutes } = require('./routes/social');
@@ -1049,7 +1059,16 @@ function runSaveDataToDisk(explicitUserIds, { enqueue = true } = {}) {
   }
 
   const guildsPayload = guildsRef
-    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld(), _worldBoss: worldBossHolder.get() }
+    // В KV-режиме событие живёт в СВОЁМ ключе (см. storage.saveWorldBossState):
+    // блоб гильдий переписывается на каждое действие любого игрока, и горячий
+    // общий счётчик там терял записи. В файловом режиме инстанс один и
+    // конкуренции нет — там состояние по-прежнему едет вместе с блобом,
+    // иначе после перезапуска сервера событие обнулялось бы.
+    ? {
+      ...(guildsRef || {}),
+      _allianceWorld: alliance.exportAllianceWorld(),
+      ...(storage.useKv ? {} : { _worldBoss: worldBossHolder.get() }),
+    }
     : undefined;
 
   // ZSET-лидерборды: best-effort пуш свежих скоров после каждого сохранения.
@@ -2081,6 +2100,12 @@ require('./admin-referral-commission').registerAdminReferralCommissionRoutes(app
 });
 // Журнал действий админов: пишется из мутирующих админ-роутов, читается панелью.
 const adminAudit = createAdminAudit({ storage });
+// Самопроверка атомарной записи урона мирового босса на живом Redis
+// (ключи-времянки). Нужна потому, что окна атаки открыты три часа в сутки, а
+// убедиться в работоспособности скрипта надо сразу после деплоя.
+app.get('/api/admin/world-boss/selfcheck', adminAuth, guardAsync(async (_req, res) => {
+  res.json(await storage.selfCheckWorldBossAtomic());
+}));
 app.get('/api/admin/audit', adminAuth, guardAsync(async (req, res) => {
   const data = await adminAudit.list({
     limit: req.query.limit,
@@ -4986,6 +5011,9 @@ registerWorldBossRoutes(app, {
   teamPowerSum,
   getWorldBoss: () => worldBossHolder.get(),
   refreshWorldBoss,
+  persistWorldBoss,
+  applyWorldBossAttack: (params) => storage.applyWorldBossAttack(params),
+  adoptWorldBoss: (state) => worldBossHolder.set(state),
   findUser,
   storage,
 });
