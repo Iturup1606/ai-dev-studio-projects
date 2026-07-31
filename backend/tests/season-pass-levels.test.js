@@ -135,3 +135,118 @@ describe('вехи и мягкие ресурсы', () => {
     }
   });
 });
+
+describe('переезд с дневной модели и купленные пропуска', () => {
+  const sp = require('../season-pass');
+
+  it('прогресс старой модели превращается в XP по забранным дням', () => {
+    // Игрок текущего сезона со старой структурой: шесть забранных дней должны
+    // стать шестью уровнями, иначе после обновления он начал бы с нуля.
+    const info = sp.seasonPassInfo();
+    const user = {
+      id: 'u_mig',
+      seasonPass: {
+        seasonId: info.seasonPassId,
+        tier: 'gold',
+        claimed: { free: [1, 2, 3, 4, 5, 6], gold: [1, 2, 3], diamond: [] },
+      },
+    };
+    sp.ensureSeasonPassUser(user);
+    assert.equal(user.seasonPass.xp, 6 * L.XP_PER_LEVEL);
+    assert.equal(sp.seasonPassLevel(user), 6);
+  });
+
+  it('купленная дорожка переживает смену сезона (решение владельца)', () => {
+    // «Кто купил пассы — у тех новый пасс будет доступен»: деньги, уплаченные
+    // за Gold/Diamond, не должны сгорать вместе с сезоном.
+    const user = {
+      id: 'u_paid',
+      seasonPass: { seasonId: 'sp_old_season', tier: 'diamond', xp: 9000, claimed: { free: [], gold: [], diamond: [] } },
+    };
+    sp.ensureSeasonPassUser(user);
+    assert.equal(user.seasonPass.tier, 'diamond', 'дорожка осталась купленной');
+    assert.equal(user.seasonPass.purchasedTier, 'diamond');
+    assert.equal(user.seasonPass.xp, 0, 'а вот прогресс нового сезона — с нуля');
+    assert.deepEqual(user.seasonPass.claimed, { free: [], gold: [], diamond: [] });
+  });
+
+  it('бесплатный игрок в новом сезоне остаётся на free', () => {
+    const user = {
+      id: 'u_free',
+      seasonPass: { seasonId: 'sp_old_season', tier: 'free', xp: 5000, claimed: { free: [1], gold: [], diamond: [] } },
+    };
+    sp.ensureSeasonPassUser(user);
+    assert.equal(user.seasonPass.tier, 'free');
+    assert.equal(user.seasonPass.purchasedTier, undefined, 'бесплатному покупку не приписываем');
+  });
+
+  it('магазин помечает покупку, чтобы она пережила сезон', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'shop-fulfillment.js'), 'utf8');
+    const idx = src.indexOf('if (reward.seasonPassTier) {');
+    const block = src.slice(idx, idx + 900);
+    assert.match(block, /purchasedTier/, 'фулфилл обязан запоминать купленную дорожку');
+  });
+});
+
+describe('начисление XP', () => {
+  const sp = require('../season-pass');
+
+  it('ежедневное задание даёт 50 XP, «5 из 7» — разовые 150 за день', () => {
+    const user = { id: 'u_xp' };
+    assert.equal(sp.addSeasonPassXp(user, 'dailyQuest'), 50);
+    assert.equal(sp.addSeasonPassXp(user, 'dailyQuest'), 50, 'каждое задание считается отдельно');
+    assert.equal(sp.addSeasonPassXp(user, 'dailyFive'), 150);
+    assert.equal(sp.addSeasonPassXp(user, 'dailyFive'), 0, 'бонус за пятое задание — раз в день');
+    assert.equal(user.seasonPass.xp, 250);
+  });
+
+  it('недельные цели босса и альянса дают по 250 XP раз в неделю', () => {
+    const user = { id: 'u_week' };
+    assert.equal(sp.addSeasonPassXp(user, 'worldBossWeekly'), 250);
+    assert.equal(sp.addSeasonPassXp(user, 'worldBossWeekly'), 0);
+    assert.equal(sp.addSeasonPassXp(user, 'allianceWeekly'), 250);
+    assert.equal(sp.addSeasonPassXp(user, 'allianceWeekly'), 0);
+    assert.equal(user.seasonPass.xp, 500);
+  });
+
+  it('журнал разовых источников не растёт бесконечно', () => {
+    const user = { id: 'u_log' };
+    for (let i = 0; i < 200; i += 1) sp.addSeasonPassXp(user, 'dailyFive', { now: Date.now() + i * 86400000 });
+    assert.ok(user.seasonPass.xpLog.length <= 80, 'хвост журнала обрезается');
+  });
+
+  it('XP начисляется из игровых событий, а не только из тестов', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const quests = fs.readFileSync(path.join(__dirname, '..', 'routes', 'quests.js'), 'utf8');
+    assert.match(quests, /addSeasonPassXp\(user, 'dailyQuest'\)/, 'ежедневки должны давать XP');
+    assert.match(quests, /addSeasonPassXp\(user, 'dailyFive'\)/);
+    const boss = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
+    assert.match(boss, /addSeasonPassXp\(user, 'worldBossWeekly'\)/, 'мировой босс должен давать XP');
+    const alliance = fs.readFileSync(path.join(__dirname, '..', 'alliance.js'), 'utf8');
+    assert.match(alliance, /addSeasonPassXp\(user, 'allianceWeekly'/, 'альянс должен давать XP');
+  });
+});
+
+describe('бонусный сундук после финала', () => {
+  const sp = require('../season-pass');
+
+  it('выдаётся не чаще одного раза в сутки', () => {
+    const user = { id: 'u_bonus' };
+    sp.ensureSeasonPassUser(user);
+    user.seasonPass.xp = L.XP_TOTAL + L.BONUS_XP_STEP * 3; // заработано три
+    const now = Date.now();
+    assert.equal(sp.claimBonusChest(user, now).ok, true);
+    assert.equal(sp.claimBonusChest(user, now).ok, false, 'второй сундук в тот же день — нет');
+    assert.equal(sp.claimBonusChest(user, now + 86400000).ok, true, 'на следующий день — можно');
+  });
+
+  it('нельзя забрать незаработанный сундук', () => {
+    const user = { id: 'u_bonus2' };
+    sp.ensureSeasonPassUser(user);
+    user.seasonPass.xp = L.XP_TOTAL; // ровно финал, бонусов ещё нет
+    assert.equal(sp.claimBonusChest(user).ok, false);
+  });
+});

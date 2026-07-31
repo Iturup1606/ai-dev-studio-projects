@@ -182,6 +182,7 @@ const {
   pendingSeasonPassClaims,
   seasonPassInfo,
 } = require('./season-pass');
+const seasonPassModule = require('./season-pass');
 const {
   DEFAULT_LORD_AVATAR,
   effectiveLordAvatarId,
@@ -5216,14 +5217,16 @@ app.post('/api/season-pass/buy', guardAsync(async (req, res) => {
 app.post('/api/season-pass/claim', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
-      const { day, track = 'free' } = req.body;
+      // 1.9.28: строки пропуска — уровни. `day` принимаем как синоним, чтобы
+      // клиент, не успевший обновиться, продолжал работать.
+      const { level, day, track = 'free' } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
 
       const lock = ac.assertActionAllowed(user, 'rewards');
       if (!lock.ok) return { status: 403, body: lock };
       ensureSeasonPassUser(user);
 
-      const check = canClaimSeasonPass(user, day, track);
+      const check = canClaimSeasonPass(user, level ?? day, track);
       if (!check.ok) return { status: check.status || 400, body: { error: check.error } };
 
       const info = seasonPassInfo();
@@ -5237,7 +5240,40 @@ app.post('/api/season-pass/claim', guardAsync(async (req, res) => {
       ac.recordClaim(user, 'season_pass', claimId, { requestId, day: check.day, track });
       await saveDataToDisk(user.id);
 
-      return { status: 200, body: { day: check.day, track, reward: check.reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) } };
+      return { status: 200, body: { level: check.level, day: check.day, track, reward: check.reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) } };
+    });
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+// Бонусный сундук после 40 уровня (1.9.28): 800 XP за штуку, не больше одного
+// в сутки и десяти за сезон — лимиты держит claimBonusChest, здесь только
+// выдача и идемпотентность.
+app.post('/api/season-pass/bonus-chest', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      if (!user) return { status: 404, body: { error: 'not found' } };
+      const lock = ac.assertActionAllowed(user, 'rewards');
+      if (!lock.ok) return { status: 403, body: lock };
+      ensureSeasonPassUser(user);
+
+      const res1 = seasonPassModule.claimBonusChest(user);
+      if (!res1.ok) return { status: res1.status || 400, body: { error: res1.error } };
+
+      const info = seasonPassInfo();
+      const claimId = `seasonpass_bonus_${info.seasonPassId}_${res1.index}`;
+      const dup = ac.assertNotClaimed(user, 'season_pass', claimId);
+      if (!dup.ok) return { status: 400, body: dup };
+
+      const requestId = req.securityContext?.requestId;
+      // Награда бонуса — сундук уровня «эпический»: он переживает сезон.
+      const reward = { chest: 'epic' };
+      const granted = grantSeasonPassReward(user, reward, requestId, { claimId, day: 0, track: 'bonus' });
+      ac.recordClaim(user, 'season_pass', claimId, { requestId, bonus: res1.index });
+      await saveDataToDisk(user.id);
+      return { status: 200, body: { bonusIndex: res1.index, reward, granted, seasonPass: publicSeasonPass(user), user: publicState(user) } };
     });
     res.status(status).json(body);
   } catch (e) {

@@ -56,7 +56,15 @@ function makeUser() {
   const user = {
     id: 'u_pass',
     resources: { gold: 0 },
-    seasonPass: { seasonId: seasonPassInfo(NOW).seasonPassId, tier: 'free', claimed: { free: [], gold: [], diamond: [] } },
+    // 1.9.28: строки пропуска открываются УРОВНЕМ (XP), а не календарём.
+    // 4000 XP = 10 уровней — есть что забирать, как раньше давал «текущий день».
+    seasonPass: {
+      seasonId: seasonPassInfo(NOW).seasonPassId,
+      tier: 'free',
+      xp: 4000,
+      xpLog: [],
+      claimed: { free: [], gold: [], diamond: [] },
+    },
   };
   return user;
 }

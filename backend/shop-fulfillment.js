@@ -425,6 +425,11 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     if ((rank[reward.seasonPassTier] || 0) > (rank[user.seasonPass.tier] || 0)) {
       user.seasonPass.tier = reward.seasonPassTier;
     }
+    // 1.9.28: покупка помечается — благодаря этому пропуск переживает переезд
+    // механики (дни → уровни) и смену сезона: игрок, заплативший деньги,
+    // не должен обнаружить дорожку закрытой.
+    user.seasonPass.purchasedTier = user.seasonPass.tier;
+    user.seasonPass.purchasedAt = Date.now();
     granted.seasonPassTier = reward.seasonPassTier;
   }
 
