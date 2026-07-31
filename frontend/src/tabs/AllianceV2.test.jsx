@@ -107,14 +107,14 @@ describe('альянс: каркас по макету', () => {
     expect(screen.getAllByText(/24 \/ 32/).length).toBeGreaterThan(0);
   });
 
-  it('сверху — планка «‹ HOME» и четыре ресурса в ячейках (макет)', async () => {
+  it('сверху — планка «‹ ДОМОЙ» и четыре ресурса в рамке фона (1.9.25)', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
-    const bar = container.querySelector('.alliance-v2__res .al-top');
+    // Планка — зона сцены, а не отдельная вёрстка поверх фона.
+    const bar = container.querySelector('.al-stage .al-stage__topbar');
     expect(bar).toBeTruthy();
-    // Ровно четыре ячейки — те же ресурсы, что принимает казна альянса.
-    expect(container.querySelectorAll('.al-top__cell').length).toBe(4);
-    const values = [...container.querySelectorAll('.al-top__value')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('.al-stage__res')].map((n) => n.textContent);
+    expect(values.length).toBe(4); // те же ресурсы, что принимает казна
     expect(values[0]).toMatch(/5\.2/); // 5 240 000 золота
   });
 

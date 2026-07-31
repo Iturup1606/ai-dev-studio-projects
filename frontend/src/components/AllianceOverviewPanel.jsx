@@ -5,21 +5,20 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
 import { allianceAsset } from '../utils/allianceAssets';
+import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import './AllianceStage.css';
 import './AllianceOverviewPanel.css';
 
 /**
- * «Обзор» альянса по макету alliance-ui-pack-v1 (1.9.22).
+ * «Обзор» альянса — точная раскладка по фону alliance-overview-bg (1.9.25).
  *
- * Порядок блоков задан макетом: четыре показателя → «Сегодня» → недельная
- * шкала с тремя сундуками → казна → объявление → две кнопки действий.
+ * Порядок и места блоков заданы самим фоном: четыре карточки показателей →
+ * «Сегодня» на три колонки → недельная шкала с тремя сундуками → казна на
+ * четыре ресурса → объявление → две кнопки. Координаты сняты с фона и лежат
+ * в allianceLayout.js, поэтому содержимое попадает в нарисованные рамки.
  *
  * Чего здесь СОЗНАТЕЛЬНО нет (прямое требование пакета): рейтинга славы и
- * любых таблиц лидеров. Слава показана только как показатель альянса и нигде
- * не тратится — рейтинг живёт в общей вкладке рейтингов игры.
- *
- * Все числа приходят с сервера (/api/guild/mine): показатели — из публичной
- * модели альянса, «Сегодня» — из тех же дневных лимитов, что ограничивают
- * игрока (guild.today), сундуки — из недельной шкалы (guild.activity.chests).
+ * таблиц лидеров — рейтинг живёт в общей вкладке рейтингов игры.
  */
 
 const STAT_CARDS = [
@@ -40,12 +39,14 @@ const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
 export default function AllianceOverviewPanel({
   userId,
   guild,
+  resources,
   canManage = false,
   onUpdate,
-  onOpenDonate,
+  onUserUpdate,
   onOpenQuests,
 }) {
   const { t } = useI18n();
+  const L = ALLIANCE_LAYOUT.OVERVIEW;
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [editAnnounce, setEditAnnounce] = useState(false);
@@ -79,6 +80,31 @@ export default function AllianceOverviewPanel({
     }
   }
 
+  /**
+   * «Внести ресурсы» — отправляет в казну ВСЁ, что есть у игрока (решение
+   * владельца: одна кнопка вместо формы с четырьмя полями).
+   *
+   * Сколько реально зачислится, решает сервер: у казны есть вместимость от
+   * уровня Сокровищницы, лишнее он отсекает и возвращает принятые суммы —
+   * клиент ничего не считает сам, иначе цифры разъехались бы.
+   */
+  async function donateAll() {
+    if (busy) return;
+    setBusy('donate');
+    setError('');
+    try {
+      const payload = { userId };
+      for (const res of TREASURY_RES) payload[res] = Math.floor(resources?.[res] || 0);
+      const data = await api('/api/alliance/treasury/donate', payload);
+      if (data.alliance) onUpdate?.(data.alliance);
+      if (data.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    } finally {
+      setBusy('');
+    }
+  }
+
   async function saveAnnouncement() {
     setBusy('announce');
     setError('');
@@ -94,120 +120,129 @@ export default function AllianceOverviewPanel({
   }
 
   return (
-    <div className="al-ov">
+    <>
       {error && <p className="al-ov__error">{error}</p>}
 
-      <div className="al-ov__stats">
-        {STAT_CARDS.map((card) => (
-          <div key={card.key} className={`al-ov__stat al-ov__stat--${card.key}`}>
-            <NavIcon src={allianceAsset(card.icon)} alt="" className="al-ov__stat-icon" />
-            <span className="al-ov__stat-label">{t(`alliance.overview.${card.key}`)}</span>
-            <b className="al-ov__stat-value">{statValue[card.key]}</b>
+      {STAT_CARDS.map((card, i) => (
+        <div
+          key={card.key}
+          className={`al-stage__box al-ov__stat al-ov__stat--${card.key}`}
+          style={box({ left: L.stats.cols[i][0], top: L.stats.top, width: L.stats.cols[i][1], height: L.stats.height })}
+        >
+          <NavIcon src={allianceAsset(card.icon)} alt="" className="al-ov__stat-icon" />
+          <span className="al-ov__stat-label">{t(`alliance.overview.${card.key}`)}</span>
+          <b className="al-ov__stat-value">{statValue[card.key]}</b>
+        </div>
+      ))}
+
+      <div className="al-stage__box al-ov__title" style={box(L.todayTitle)}>{t('alliance.overview.today')}</div>
+      {TODAY_ROWS.map((row, i) => {
+        const cell = today[row.key] || { used: 0, max: 0 };
+        return (
+          <div
+            key={row.key}
+            className="al-stage__box al-ov__today-item"
+            style={box({ left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height })}
+          >
+            <NavIcon src={allianceAsset(row.icon)} alt="" className="al-ov__today-icon" />
+            <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
+            <b className="al-ov__today-value">{cell.used} / {cell.max}</b>
           </div>
-        ))}
+        );
+      })}
+
+      <div className="al-stage__box al-ov__title" style={box(L.weekTitle)}>
+        {t('alliance.overview.weekActivity')} <span className="al-ov__count">{stars} / {target}</span>
       </div>
+      <div
+        className="al-stage__box al-ov__bar"
+        style={box(L.weekBar)}
+        role="progressbar"
+        aria-valuenow={stars}
+        aria-valuemin={0}
+        aria-valuemax={target}
+      >
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      {chests.map((chest, i) => {
+        // Забрать может только офицер или Магистр — сундук падает в общие
+        // сундуки альянса, откуда его берёт каждый участник сам.
+        const ready = chest.reached && !chest.claimed && canManage;
+        const col = L.chests.cols[i] || L.chests.cols[L.chests.cols.length - 1];
+        return (
+          <button
+            key={chest.id}
+            type="button"
+            className={`al-stage__box al-stage__hit al-ov__chest${chest.claimed ? ' is-claimed' : ''}${chest.reached ? ' is-ready' : ''}`}
+            style={box({ left: col[0], top: L.chests.top, width: col[1], height: L.chests.height })}
+            disabled={!ready || Boolean(busy)}
+            onClick={() => claimChest(chest.id)}
+          >
+            <NavIcon src={allianceAsset(`chests/${chest.icon}`)} alt="" className="al-ov__chest-img" />
+            <span className="al-ov__chest-need">{chest.need}</span>
+            {chest.claimed && <span className="al-ov__chest-mark" aria-hidden>✓</span>}
+          </button>
+        );
+      })}
 
-      <section className="al-ov__block">
-        <p className="al-ov__block-title">{t('alliance.overview.today')}</p>
-        <div className="al-ov__today">
-          {TODAY_ROWS.map((row) => {
-            const cell = today[row.key] || { used: 0, max: 0 };
-            return (
-              <div key={row.key} className="al-ov__today-item">
-                <NavIcon src={allianceAsset(row.icon)} alt="" className="al-ov__today-icon" />
-                <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
-                <b className="al-ov__today-value">{cell.used} / {cell.max}</b>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <div className="al-stage__box al-ov__title" style={box(L.treasuryTitle)}>{t('alliance.overview.treasury')}</div>
+      {TREASURY_RES.map((res, i) => (
+        <span
+          key={res}
+          className="al-stage__box al-ov__treasury-item"
+          style={box({ left: L.treasury.cols[i][0], top: L.treasury.top, width: L.treasury.cols[i][1], height: L.treasury.height })}
+        >
+          <ResourceIcon type={res} size="sm" />
+          {fmt(guild?.treasury?.[res] || 0)}
+        </span>
+      ))}
 
-      <section className="al-ov__block">
-        <p className="al-ov__block-title">
-          {t('alliance.overview.weekActivity')}
-          <span className="al-ov__block-count">{stars} / {target}</span>
-        </p>
-        <div className="al-ov__bar" role="progressbar" aria-valuenow={stars} aria-valuemin={0} aria-valuemax={target}>
-          <i style={{ width: `${pct}%` }} />
-        </div>
-        <div className="al-ov__chests">
-          {chests.map((chest) => {
-            // Забрать может только офицер или Магистр — сундук падает в общие
-            // сундуки альянса, откуда его берёт каждый участник сам.
-            const ready = chest.reached && !chest.claimed && canManage;
-            return (
-              <button
-                key={chest.id}
-                type="button"
-                className={`al-ov__chest${chest.claimed ? ' is-claimed' : ''}${chest.reached ? ' is-ready' : ''}`}
-                disabled={!ready || Boolean(busy)}
-                onClick={() => claimChest(chest.id)}
-              >
-                <NavIcon src={allianceAsset(`chests/${chest.icon}`)} alt="" className="al-ov__chest-img" />
-                <span className="al-ov__chest-need">{chest.need}</span>
-                {chest.claimed && <span className="al-ov__chest-mark" aria-hidden>✓</span>}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="al-ov__block">
-        <p className="al-ov__block-title">{t('alliance.overview.treasury')}</p>
-        <div className="al-ov__treasury">
-          {TREASURY_RES.map((res) => (
-            <span key={res} className="al-ov__treasury-item">
-              <ResourceIcon type={res} size="sm" />
-              {fmt(guild?.treasury?.[res] || 0)}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      <section className="al-ov__announce">
-        <p className="al-ov__block-title">{t('alliance.overview.announcement')}</p>
+      <div className="al-stage__box al-ov__title" style={box(L.announceTitle)}>{t('alliance.overview.announcement')}</div>
+      <div className="al-stage__box al-ov__announce" style={box(L.announce)}>
         {editAnnounce ? (
           <div className="al-ov__announce-edit">
             <textarea
               className="al-ov__announce-input"
               value={draft}
               maxLength={240}
-              rows={3}
+              rows={2}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={t('alliance.overview.announcementPlaceholder')}
             />
-            <div className="al-ov__announce-actions">
-              <button type="button" className="al-ov__btn al-ov__btn--ghost" onClick={() => { setEditAnnounce(false); setDraft(guild?.announcement?.text || ''); }}>
-                {t('common.cancel')}
-              </button>
-              <button type="button" className="al-ov__btn" disabled={busy === 'announce'} onClick={saveAnnouncement}>
-                {t('common.save')}
-              </button>
-            </div>
+            <span className="al-ov__announce-actions">
+              <button type="button" onClick={() => { setEditAnnounce(false); setDraft(guild?.announcement?.text || ''); }}>{t('common.cancel')}</button>
+              <button type="button" disabled={busy === 'announce'} onClick={saveAnnouncement}>{t('common.save')}</button>
+            </span>
           </div>
         ) : (
-          <>
-            <p className="al-ov__announce-text">
-              {guild?.announcement?.text || t('alliance.overview.announcementEmpty')}
-            </p>
-            {canManage && (
-              <button type="button" className="al-ov__announce-edit-btn" onClick={() => setEditAnnounce(true)}>
-                {t('alliance.overview.announcementEdit')}
-              </button>
-            )}
-          </>
+          <button
+            type="button"
+            className="al-ov__announce-text"
+            disabled={!canManage}
+            onClick={() => canManage && setEditAnnounce(true)}
+          >
+            {guild?.announcement?.text || t('alliance.overview.announcementEmpty')}
+          </button>
         )}
-      </section>
-
-      <div className="al-ov__actions">
-        <button type="button" className="al-ov__btn al-ov__btn--wide" onClick={onOpenDonate}>
-          {t('alliance.overview.donate')}
-        </button>
-        <button type="button" className="al-ov__btn al-ov__btn--wide" onClick={onOpenQuests}>
-          {t('alliance.overview.quests')}
-        </button>
       </div>
-    </div>
+
+      <button
+        type="button"
+        className="al-stage__box al-stage__hit al-stage__cta al-ov__action"
+        style={box({ left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
+        disabled={busy === 'donate'}
+        onClick={donateAll}
+      >
+        {t('alliance.overview.donate')}
+      </button>
+      <button
+        type="button"
+        className="al-stage__box al-stage__hit al-stage__cta al-ov__action"
+        style={box({ left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
+        onClick={onOpenQuests}
+      >
+        {t('alliance.overview.quests')}
+      </button>
+    </>
   );
 }

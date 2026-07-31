@@ -827,6 +827,7 @@ export default {
       timeHm: '{h}ч {m}м',
     },
     members: {
+      powerShort: 'Мощь {n}',
       menu: 'Действия',
       searchPlaceholder: 'Поиск участника',
       filter_all: 'Все',

@@ -2,17 +2,24 @@ import React from 'react';
 import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import { allianceAsset } from '../utils/allianceAssets';
+import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import './AllianceStage.css';
 import './AllianceBattlesPanel.css';
 
 /**
- * «Битвы» альянса по макету alliance-ui-pack-v1 (1.9.22).
+ * «Битвы» альянса — точная раскладка по фону alliance-battles-bg (1.9.25).
+ *
+ * Координаты сняты с самого фона (шаг сетки 5%): три карточки лежат в
+ * нарисованных рамках, арт — в левом окне, круглый медальон режима, две
+ * строки состояния и красная кнопка — в правой колонке. Своих рамок панель
+ * не рисует: они уже есть на фоне, вторая окантовка выглядела бы грязно.
  *
  * Экран — только ВХОД в уже работающие режимы: босс альянса, осада фортов и
- * война альянсов. Пакет требует этого прямым текстом: «существующая механика
- * войны не меняется, экран Битвы только ведёт в уже работающую войну».
- * Поэтому здесь нет ни правил, ни результатов — три карточки с состоянием и
- * кнопкой.
+ * война. Пакет требует этого прямым текстом: «существующая механика войны не
+ * меняется, экран Битвы только ведёт в уже работающую войну».
  */
+
+// Координаты карточек — в общей карте раскладки (allianceLayout.js).
 
 function fmtCountdown(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return null;
@@ -24,6 +31,7 @@ function fmtCountdown(ms) {
 }
 
 export default function AllianceBattlesPanel({ guild, onOpen }) {
+  const L = ALLIANCE_LAYOUT.BATTLES;
   const { t } = useI18n();
   const boss = guild?.boss || null;
   const war = guild?.activeWar || null;
@@ -47,9 +55,7 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
       id: 'siege',
       art: allianceAsset('battles/battle-siege'),
       title: t('alliance.battles.siege'),
-      lines: [
-        { icon: '🏰', text: t('alliance.battles.fortsOwned', { n: forts.length }) },
-      ],
+      lines: [{ icon: '🏰', text: t('alliance.battles.fortsOwned', { n: forts.length }) }],
       cta: t('alliance.battles.open'),
     },
     {
@@ -70,26 +76,40 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
   ];
 
   return (
-    <div className="al-bt">
-      {cards.map((card) => (
-        <article key={card.id} className="al-bt__card">
-          <div className="al-bt__art">
-            <img src={card.art} alt="" className="al-bt__art-img" loading="lazy" />
-          </div>
-          <div className="al-bt__body">
-            <h3 className="al-bt__title">{card.title}</h3>
-            {card.lines.map((line, i) => (
-              <p key={i} className="al-bt__line">
-                <span className="al-bt__line-icon" aria-hidden>{line.icon}</span>
+    <>
+      {cards.map((card, i) => {
+        const base = L.cardTops[i];
+        const at = (rect) => box({ ...rect, top: base + rect.top });
+        return (
+          <React.Fragment key={card.id}>
+            <div className="al-stage__box al-battles__art" style={at(L.art)}>
+              <img src={card.art} alt="" className="al-stage__art" loading="lazy" />
+            </div>
+
+            <div className="al-stage__box al-battles__title" style={at(L.title)}>{card.title}</div>
+
+            {card.lines.map((line, k) => (
+              <div
+                key={k}
+                className="al-stage__box al-stage__line al-battles__line"
+                style={at(k === 0 ? L.line1 : L.line2)}
+              >
+                <span aria-hidden>{line.icon}</span>
                 {line.text}
-              </p>
+              </div>
             ))}
-            <button type="button" className="al-bt__cta" onClick={() => onOpen?.(card.id)}>
+
+            <button
+              type="button"
+              className="al-stage__box al-stage__hit al-stage__cta al-battles__cta"
+              style={at(L.cta)}
+              onClick={() => onOpen?.(card.id)}
+            >
               {card.cta}
             </button>
-          </div>
-        </article>
-      ))}
-    </div>
+          </React.Fragment>
+        );
+      })}
+    </>
   );
 }

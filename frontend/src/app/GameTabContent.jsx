@@ -471,7 +471,6 @@ export default function GameTabContent(props) {
           squadPowers={user.squadPowers}
           freeSquads={user.freeSquads}
           lordLevel={lord.level}
-          allianceGlory={user.allianceGlory || 0}
           onUserUpdate={setUser}
         />
       </Suspense>

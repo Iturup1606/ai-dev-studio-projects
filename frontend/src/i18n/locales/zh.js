@@ -823,6 +823,7 @@ export default {
       timeHm: '{h}小时{m}分',
     },
     members: {
+      powerShort: '战力 {n}',
       menu: '操作',
       searchPlaceholder: '搜索成员',
       filter_all: '全部',

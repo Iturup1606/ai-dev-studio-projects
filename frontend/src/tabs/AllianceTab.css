@@ -800,3 +800,14 @@
   text-transform: uppercase;
   cursor: pointer;
 }
+
+
+/* Вкладка альянса — одна сцена во всю доступную высоту (1.9.25): без этого
+   под макетом оставалась чёрная полоса, а тянуть его вниз было нечем. */
+.tab-content.alliance-v2 {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0;
+}
+.tab-content.alliance-v2 > .al-stage { flex: 1 1 auto; }

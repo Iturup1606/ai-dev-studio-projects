@@ -823,6 +823,7 @@ export default {
       timeHm: '{h}h {m}m',
     },
     members: {
+      powerShort: 'Power {n}',
       menu: 'Actions',
       searchPlaceholder: 'Search member',
       filter_all: 'All',

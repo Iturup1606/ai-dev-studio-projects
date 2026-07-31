@@ -1,213 +1,124 @@
-/* «Обзор» альянса по макету alliance-ui-pack-v1 (1.9.22). */
+/* «Обзор» — содержимое в рамках фона alliance-overview-bg (1.9.25).
+   Рамки и уголки нарисованы на фоне: здесь только наполнение. */
 
-.al-ov { display: flex; flex-direction: column; gap: 10px; }
-.al-ov__error { margin: 0; font-size: 12px; color: #ff8a72; text-align: center; }
+.al-ov__error {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 24%;
+  margin: 0;
+  text-align: center;
+  font-size: 2.8cqw;
+  color: #ff8a72;
+}
 
-/* Четыре одинаковые карточки показателей — как в макете, 4 в ряд. */
-.al-ov__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+.al-ov__title {
+  font-family: 'Cinzel', serif;
+  font-size: 3cqw;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e8c98a;
+  gap: 2cqw;
 }
-.al-ov__stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 4px;
-  border-radius: 8px;
-  border: 1px solid rgba(150, 120, 70, 0.45);
-  background: linear-gradient(180deg, rgba(28, 20, 14, 0.95), rgba(14, 10, 8, 0.95));
-  min-width: 0;
-}
-.al-ov__stat-icon {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  padding: 3px;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 35%, rgba(70, 22, 18, 0.7), rgba(16, 10, 8, 0.9));
-}
+.al-ov__count { color: #bfa87c; font-variant-numeric: tabular-nums; }
+
+/* Четыре карточки показателей. */
+.al-ov__stat { flex-direction: column; gap: 0.5cqh; }
+.al-ov__stat-icon { width: 7cqw; height: 7cqw; object-fit: contain; }
 .al-ov__stat-label {
-  font-size: 9px;
-  letter-spacing: 0.06em;
+  font-size: 2.2cqw;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #a1927b;
   text-align: center;
 }
 .al-ov__stat-value {
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 3.6cqw;
   color: #f0d79b;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  white-space: nowrap;
 }
 .al-ov__stat--glory .al-ov__stat-value { color: #ffcf6b; }
 .al-ov__stat--power .al-ov__stat-value { color: #ff9c72; }
 
-.al-ov__block {
-  padding: 8px 10px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(140, 110, 65, 0.4);
-  background: rgba(16, 12, 9, 0.9);
-}
-.al-ov__block-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font-family: 'Cinzel', serif;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #e8c98a;
-}
-.al-ov__block-count { color: #bfa87c; font-variant-numeric: tabular-nums; }
-
-/* «Сегодня» — три колонки: арена, атаки босса, помощь. */
-.al-ov__today { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.al-ov__today-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-}
-/* Круглый медальон под иконкой — как в макете: без оправы тонкая золотая
-   графика на тёмном фоне почти не читается. */
+/* «Сегодня»: три колонки с медальонами. */
+.al-ov__today-item { flex-direction: column; gap: 0.4cqh; }
 .al-ov__today-icon {
-  width: 44px;
-  height: 44px;
+  width: 9cqw;
+  height: 9cqw;
   object-fit: contain;
-  padding: 5px;
+  padding: 1cqw;
   border-radius: 50%;
-  border: 1px solid rgba(196, 155, 74, 0.65);
-  background: radial-gradient(circle at 50% 40%, rgba(120, 26, 22, 0.95), rgba(30, 10, 9, 0.98));
-  box-shadow: inset 0 0 10px rgba(255, 90, 60, 0.25);
+  background: radial-gradient(circle at 50% 40%, rgba(120, 26, 22, 0.9), rgba(30, 10, 9, 0.95));
 }
 .al-ov__today-label {
-  font-size: 9px;
+  font-size: 2.2cqw;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: #a1927b;
   text-align: center;
 }
-.al-ov__today-value { font-size: 14px; color: #f0d79b; font-variant-numeric: tabular-nums; }
+.al-ov__today-value { font-size: 3.4cqw; color: #f0d79b; font-variant-numeric: tabular-nums; }
 
-/* Недельная шкала: полоса + три сундука на порогах. */
-.al-ov__bar {
-  position: relative;
-  height: 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(150, 120, 70, 0.5);
-  background: rgba(8, 6, 5, 0.9);
-  overflow: hidden;
-}
+/* Недельная шкала и три сундука. */
+.al-ov__bar { padding: 0; overflow: hidden; border-radius: 1cqw; }
 .al-ov__bar i {
   display: block;
   height: 100%;
   background: linear-gradient(90deg, #b8892f, #f0c866);
   transition: width 0.35s ease;
 }
-.al-ov__chests { display: flex; justify-content: space-around; gap: 6px; margin-top: 8px; }
-.al-ov__chest {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-height: 44px;
-  padding: 4px 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  cursor: default;
-  opacity: 0.55;
-}
-.al-ov__chest.is-ready { opacity: 1; }
-.al-ov__chest:not(:disabled) {
-  cursor: pointer;
-  border-color: rgba(232, 185, 77, 0.6);
-  background: rgba(60, 40, 16, 0.5);
-}
-.al-ov__chest-img {
-  width: 54px;
-  height: 54px;
-  object-fit: contain;
-  padding: 3px;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 40%, rgba(58, 34, 14, 0.8), rgba(14, 10, 7, 0.92));
-}
-.al-ov__chest-need { font-size: 11px; color: #bfa87c; font-variant-numeric: tabular-nums; }
-.al-ov__chest-mark {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  font-size: 12px;
-  color: #7ee0a0;
-}
+.al-ov__chest { flex-direction: column; gap: 0.2cqh; }
+.al-ov__chest-img { width: 10cqw; height: 10cqw; object-fit: contain; }
+.al-ov__chest-need { font-size: 2.4cqw; color: #bfa87c; font-variant-numeric: tabular-nums; }
+.al-ov__chest-mark { position: absolute; right: 12%; top: 4%; font-size: 3cqw; color: #7ee0a0; }
 .al-ov__chest.is-claimed .al-ov__chest-img { filter: grayscale(0.6); }
+.al-ov__chest:not(.is-ready) { opacity: 0.55; }
 
-.al-ov__treasury { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
 .al-ov__treasury-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  gap: 1cqw;
+  font-size: 3cqw;
   color: #e6d3ae;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.al-ov__treasury-item img,
+.al-ov__treasury-item svg { width: 4cqw; height: 4cqw; }
 
-.al-ov__announce {
-  padding: 8px 10px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(150, 60, 45, 0.5);
-  background: linear-gradient(180deg, rgba(46, 16, 14, 0.9), rgba(18, 10, 9, 0.9));
-}
-.al-ov__announce-text { margin: 0; font-size: 12px; color: #e6d3ae; text-align: center; line-height: 1.45; }
-.al-ov__announce-edit-btn {
-  display: block;
-  margin: 6px auto 0;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(232, 185, 77, 0.45);
-  background: rgba(30, 22, 14, 0.9);
-  color: #e8c9a0;
-  font-size: 11px;
+/* Объявление: сам текст — кнопка редактирования для офицеров. */
+.al-ov__announce { padding: 0 3cqw; }
+.al-ov__announce-text {
+  border: 0;
+  background: transparent;
+  color: #e6d3ae;
+  font-size: 2.9cqw;
+  line-height: 1.35;
+  text-align: center;
   cursor: pointer;
+  padding: 0;
+  font-family: inherit;
 }
+.al-ov__announce-text:disabled { cursor: default; }
+.al-ov__announce-edit { display: flex; flex-direction: column; gap: 0.6cqh; width: 100%; }
 .al-ov__announce-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 8px;
-  border-radius: 8px;
+  padding: 0.6cqh 1.5cqw;
+  border-radius: 1cqw;
   border: 1px solid rgba(150, 120, 70, 0.5);
-  background: rgba(10, 8, 6, 0.95);
+  background: rgba(10, 8, 6, 0.9);
   color: #f0e2c4;
-  font-size: 12px;
+  font-size: 2.7cqw;
   font-family: inherit;
-  resize: vertical;
+  resize: none;
 }
-.al-ov__announce-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
-
-.al-ov__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.al-ov__btn {
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(232, 185, 77, 0.55);
-  background: linear-gradient(180deg, rgba(120, 30, 26, 0.95), rgba(64, 14, 12, 0.95));
-  color: #f4e2bb;
-  font-family: 'Cinzel', serif;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.al-ov__announce-actions { display: flex; gap: 2cqw; justify-content: center; }
+.al-ov__announce-actions button {
+  border: 0;
+  background: transparent;
+  color: #e8c9a0;
+  font-size: 2.7cqw;
   cursor: pointer;
 }
-.al-ov__btn--ghost {
-  background: rgba(28, 20, 14, 0.95);
-  border-color: rgba(150, 120, 70, 0.5);
-}
-.al-ov__btn--wide { width: 100%; }
+
+.al-ov__action { font-size: 3.2cqw; }

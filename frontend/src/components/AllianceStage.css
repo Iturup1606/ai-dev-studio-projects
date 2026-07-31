@@ -1,0 +1,158 @@
+/* Сцена альянса (1.9.25): фон пакета — не подложка, а СЕТКА раскладки.
+ *
+ * Владелец: «сделай точь-в-точь как макеты». Значит блоки должны попадать
+ * ровно в нарисованные на фоне рамки, а не жить своей вёрсткой поверх.
+ * Поэтому сцена держит пропорции исходника (941×1672), а всё внутри
+ * позиционируется в долях от неё — как на экране мирового босса.
+ *
+ * container-type: size даёт единицы cqw/cqh: шрифты и отступы масштабируются
+ * вместе со сценой, и на узком телефоне ничего не выпадает из рамок.
+ */
+
+.al-stage {
+  position: relative;
+  width: 100%;
+  /* Пропорция макета — МИНИМУМ, а не жёсткий размер: если у вкладки есть
+     свободная высота, сцена тянется вниз вместе со всем содержимым (блоки
+     позиционированы в процентах). Иначе под сценой оставался чёрный провал. */
+  aspect-ratio: 941 / 1672;
+  height: 100%;
+  min-height: min(calc(100vw * 1672 / 941), 100%);
+  container-type: size;
+  background-image: var(--al-stage-bg);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+
+.al-stage__box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Кликабельные области сцены: рамка уже нарисована на фоне, кнопке остаётся
+   только подсветка нажатия — иначе получалась бы двойная окантовка. */
+.al-stage__hit {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+.al-stage__hit:active { filter: brightness(1.25); }
+.al-stage__hit:disabled { cursor: default; opacity: 0.55; }
+
+.al-stage__title {
+  font-family: 'Cinzel', serif;
+  color: #f0d79b;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-stage__line {
+  display: flex;
+  align-items: center;
+  gap: 1.5cqw;
+  color: #cbb894;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.al-stage__cta {
+  font-family: 'Cinzel', serif;
+  color: #f7e7c0;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.al-stage__art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Прокручиваемая область внутри рамки: список длиннее макетных четырёх строк
+   не ломает сцену, а листается в своих границах. */
+.al-stage__scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+/* ── Общие зоны каркаса (1.9.25) ── */
+
+.al-stage__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1cqw;
+  padding: 0 1.5cqw;
+}
+.al-stage__home {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  font-family: 'Cinzel', serif;
+  font-size: 2.3cqw;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e6d3ae;
+  white-space: nowrap;
+}
+.al-stage__res {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7cqw;
+  font-size: 2.6cqw;
+  color: #f0e2c4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.al-stage__res img,
+.al-stage__res svg { width: 3.4cqw; height: 3.4cqw; }
+
+.al-stage__emblem { pointer-events: none; }
+.al-stage__emblem > * { width: 100% !important; height: auto !important; max-height: 100%; }
+
+.al-stage__ident {
+  flex-direction: column;
+  gap: 0.6cqh;
+  text-align: center;
+}
+.al-stage__name {
+  font-family: 'Cinzel', serif;
+  font-size: 3.9cqw;
+  line-height: 1.05;
+  color: #f0d79b;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.al-stage__lvl {
+  font-size: 2.8cqw;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #cbb894;
+}
+.al-stage__members { font-size: 3.4cqw; color: #e6d3ae; font-variant-numeric: tabular-nums; }
+
+.al-stage__tab {
+  font-family: 'Cinzel', serif;
+  font-size: 2.2cqw;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #b7a382;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Активная вкладка на фоне уже подсвечена красным — усиливаем только текст,
+   чтобы не рисовать вторую плашку поверх нарисованной. */
+.al-stage__tab.is-active { color: #f7e7c0; text-shadow: 0 0 8px rgba(255, 120, 80, 0.6); }

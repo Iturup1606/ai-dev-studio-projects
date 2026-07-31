@@ -3,14 +3,14 @@ import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import AllianceOnboarding from '../components/AllianceOnboarding';
 import AllianceBrowser from '../components/AllianceBrowser';
-import AllianceMembersPanel from '../components/AllianceMembersPanel';
+import AllianceMembersStage from '../components/AllianceMembersStage';
 import AllianceWarRoom from '../components/AllianceWarRoom';
 import AllianceChatPanel from '../components/AllianceChatPanel';
 import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
-import AllianceTopBar from '../components/AllianceTopBar';
-import { allianceBg } from '../utils/allianceAssets';
+import AllianceStage from '../components/AllianceStage';
+import { ALLIANCE_LAYOUT, box } from '../components/allianceLayout';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
@@ -300,9 +300,11 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
   );
 }
 
-function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, onUpdate, onUserUpdate }) {
+function AllianceHQPanel({ userId, guild, canManage, isMagister, onUpdate, onUserUpdate }) {
   const { t } = useI18n();
-  const [donateAmt, setDonateAmt] = useState('');
+  // Настройки альянса свёрнуты по умолчанию (1.9.25): экран открывается
+  // развитием, а не формой управления.
+  const [showSettings, setShowSettings] = useState(false);
   const [treasury, setTreasury] = useState({ gold: 0, wood: 0, stone: 0, iron: 0 });
   const [config, setConfig] = useState(null);
   const [error, setError] = useState('');
@@ -317,22 +319,6 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
   useEffect(() => {
     api('/api/alliance/config').then(setConfig).catch(() => {});
   }, []);
-
-  async function donateGlory() {
-    const amount = parseInt(donateAmt, 10);
-    if (!amount || amount <= 0) return;
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/donate-glory', { userId, amount });
-      onUpdate(data.alliance);
-      onUserUpdate?.(data.user);
-      setDonateAmt('');
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
 
   async function donateResources() {
     setBusy(true);
@@ -445,20 +431,13 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
         onUpgradeTech={upgradeTech}
       />
 
-      {/* Ниже — управление альянсом: слава, помощь, сундуки, настройки и
-          казна. Макет их не описывает, но функции терять нельзя. */}
+      {/* Ниже — управление: помощь соратникам, сундуки альянса и настройки.
+          Пожертвование славой убрано (1.9.25, решение владельца): слава —
+          показатель альянса, а не валюта, и тратить её больше негде. */}
       <div className="alliance-contrib-row">
-        <span>{t('alliance.hq.yourGlory', { n: '' })}<b>{fmt(allianceGlory)}</b></span>
-        <input
-          className="intro-input alliance-donate-input"
-          type="number"
-          min={1}
-          placeholder={t('alliance.hq.amountPh')}
-          value={donateAmt}
-          onChange={(ev) => setDonateAmt(ev.target.value)}
-        />
-        <button type="button" className="btn btn-gold btn-tiny" disabled={busy} onClick={donateGlory}>{t('alliance.donate')}</button>
-        <button type="button" className="btn btn-ghost btn-tiny" disabled={busy} onClick={helpAll}>{t('alliance.helpAll')}</button>
+        <button type="button" className="al-dev__upgrade al-dev__upgrade--sm" disabled={busy} onClick={helpAll}>
+          {t('alliance.helpAll')}
+        </button>
       </div>
 
       {unclaimedChests.length > 0 && (
@@ -478,8 +457,12 @@ function AllianceHQPanel({ userId, guild, allianceGlory, canManage, isMagister, 
       )}
 
       {isMagister && (
+        <button type="button" className="alliance-settings-toggle" onClick={() => setShowSettings((v) => !v)}>
+          {showSettings ? '▴' : '▾'} {t('alliance.hq.settings')}
+        </button>
+      )}
+      {isMagister && showSettings && (
         <div className="alliance-settings">
-          <h4 className="section-title">{t('alliance.hq.settings')}</h4>
           <EmblemBuilder emblem={settings.emblem} onChange={(e) => setSettings({ ...settings, emblem: e })} />
           <input
             className="intro-input"
@@ -1005,7 +988,6 @@ function AllianceScreen({
   squadPowers,
   freeSquads,
   lordLevel,
-  allianceGlory,
   onGuildUpdate,
   onLeave,
   onUserUpdate,
@@ -1038,140 +1020,114 @@ function AllianceScreen({
   // никуда не делись: осада, босс и война переехали карточками в «Битвы» —
   // пакет прямо требует, чтобы этот экран только ВЁЛ в уже работающие режимы.
   const SECTIONS = ['overview', 'development', 'battles', 'members', 'chat'];
+  const contentBox = box(ALLIANCE_LAYOUT.SHELL[tab]?.content);
 
   return (
-    <div className="tab-content alliance-tab alliance-v2" style={{ '--al-bg': `url(${allianceBg(tab)})` }}>
-      <div className="alliance-v2__bg" aria-hidden />
+    <div className="tab-content alliance-tab alliance-v2">
       <AllianceOnboarding userId={userId} />
 
-      {/* Верхняя планка по макету: «‹ HOME» и четыре ресурса в ячейках.
-          Игрок видит, чем может пополнить казну, не выходя из альянса. */}
-      <div className="alliance-v2__res">
-        <AllianceTopBar resources={resources} onHome={onHome} />
-      </div>
+      {/* Весь экран — одна сцена по фону пакета: планка ресурсов, герб,
+          название, вкладки и содержимое ложатся в нарисованные рамки
+          (координаты — allianceLayout.js). Раньше поверх фона шла обычная
+          вёрстка, и получались двойные рамки и «шапка на шапке». */}
+      <AllianceStage
+        tab={tab}
+        sections={SECTIONS}
+        guild={guild}
+        resources={resources}
+        onHome={onHome}
+        onTab={(id) => { setTab(id); setBattleView(null); }}
+      >
+        {tab === 'overview' && (
+          <AllianceOverviewPanel
+            userId={userId}
+            guild={guild}
+            resources={resources}
+            canManage={canManage}
+            onUpdate={updateGuild}
+            onUserUpdate={onUserUpdate}
+          />
+        )}
 
-      {/* Заголовок раздела с ромбами по бокам — как в макете. */}
-      <p className="alliance-v2__caption">
-        <span className="alliance-v2__caption-mark" aria-hidden>◆</span>
-        {t('alliance.sectionTitle')}
-        <span className="alliance-v2__caption-mark" aria-hidden>◆</span>
-      </p>
+        {tab === 'battles' && !battleView && (
+          <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
+        )}
 
-      <div className="alliance-header alliance-v2__header">
-        <AllianceEmblem emblem={guild.emblem} size={96} />
-        <div className="alliance-v2__header-info">
-          <h2 className="alliance-v2__header-name">[{guild.tag}] {guild.name}</h2>
-          <p className="alliance-v2__header-lvl">
-            <span className="alliance-v2__rule" aria-hidden />
-            {t('alliance.lvlShort', { n: guild.level })}
-            <span className="alliance-v2__rule" aria-hidden />
-          </p>
-          <p className="alliance-v2__header-members">
-            <span aria-hidden>👥</span> {guild.memberCount} / {guild.maxMembers}
-          </p>
-        </div>
-      </div>
+        {tab === 'members' && (
+          <AllianceMembersStage
+            userId={userId}
+            guild={guild}
+            isMagister={isMagister}
+            onUpdate={updateGuild}
+            onLeave={onLeave}
+            onOpenSettings={() => setTab('development')}
+          />
+        )}
 
-      {/* Вкладки — текстовые, как в макете: иконок навигации в превью нет, а на
-          пяти колонках подпись с иконкой не помещается без обрезки. */}
-      <div className="alliance-v2__tabs">
-        {SECTIONS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            className={`alliance-v2__tab${tab === id ? ' is-active' : ''}`}
-            onClick={() => { setTab(id); setBattleView(null); }}
-          >
-            {t(`alliance.sections.${id}`)}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'overview' && (
-        <AllianceOverviewPanel
-          userId={userId}
-          guild={guild}
-          canManage={canManage}
-          onUpdate={updateGuild}
-          onOpenDonate={() => setTab('development')}
-          onOpenQuests={() => setTab('battles')}
-        />
-      )}
-
-      {tab === 'development' && (
-        <AllianceHQPanel
-          userId={userId}
-          guild={guild}
-          allianceGlory={allianceGlory}
-          canManage={canManage}
-          isMagister={isMagister}
-          onUpdate={updateGuild}
-          onUserUpdate={onUserUpdate}
-        />
-      )}
-
-      {tab === 'battles' && !battleView && (
-        <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
-      )}
-      {tab === 'battles' && battleView && (
-        <>
-          <button type="button" className="alliance-v2__back" onClick={() => setBattleView(null)}>
-            ‹ {t('alliance.battles.back')}
-          </button>
-          {battleView === 'boss' && (
-            <AllianceBossPanel
-              userId={userId}
-              guild={guild}
-              heroes={heroes}
-              battleTeam={battleTeam}
-              squads={squads}
-              squadPowers={squadPowers}
-              freeSquads={freeSquads}
-              onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
-            />
-          )}
-          {battleView === 'siege' && (
-            <AllianceWarPanel
-              userId={userId}
-              guild={guild}
-              heroes={heroes}
-              battleTeam={battleTeam}
-              canManage={canManage}
-              onUpdate={updateGuild}
-              onUserUpdate={onUserUpdate}
-              guildList={guildList}
-              warBoard={warBoard}
-              t={t}
-            />
-          )}
-          {battleView === 'war' && (
-            <AllianceWarRoom
-              userId={userId}
-              guild={guild}
-              canManage={canManage}
-              guildList={guildList}
-              warBoard={warBoard}
-              onUpdate={updateGuild}
-              onUserUpdate={onUserUpdate}
-            />
-          )}
-        </>
-      )}
-
-      {tab === 'members' && (
-        <AllianceMembersPanel
-          userId={userId}
-          guild={guild}
-          isMagister={isMagister}
-          onUpdate={updateGuild}
-          onLeave={onLeave}
-          onOpenSettings={() => setTab('development')}
-        />
-      )}
-
-      {tab === 'chat' && (
-        <AllianceChatPanel userId={userId} announcement={guild.announcement} />
-      )}
+        {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
+            живут в прокручиваемой области внутри рамки контента. */}
+        {(tab === 'development' || tab === 'chat' || (tab === 'battles' && battleView)) && (
+          <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
+            {tab === 'development' && (
+              <AllianceHQPanel
+                userId={userId}
+                guild={guild}
+                canManage={canManage}
+                isMagister={isMagister}
+                onUpdate={updateGuild}
+                onUserUpdate={onUserUpdate}
+              />
+            )}
+            {tab === 'chat' && (
+              <AllianceChatPanel userId={userId} announcement={guild.announcement} />
+            )}
+            {tab === 'battles' && battleView && (
+              <>
+                <button type="button" className="alliance-v2__back" onClick={() => setBattleView(null)}>
+                  ‹ {t('alliance.battles.back')}
+                </button>
+                {battleView === 'boss' && (
+                  <AllianceBossPanel
+                    userId={userId}
+                    guild={guild}
+                    heroes={heroes}
+                    battleTeam={battleTeam}
+                    squads={squads}
+                    squadPowers={squadPowers}
+                    freeSquads={freeSquads}
+                    onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
+                  />
+                )}
+                {battleView === 'siege' && (
+                  <AllianceWarPanel
+                    userId={userId}
+                    guild={guild}
+                    heroes={heroes}
+                    battleTeam={battleTeam}
+                    canManage={canManage}
+                    onUpdate={updateGuild}
+                    onUserUpdate={onUserUpdate}
+                    guildList={guildList}
+                    warBoard={warBoard}
+                    t={t}
+                  />
+                )}
+                {battleView === 'war' && (
+                  <AllianceWarRoom
+                    userId={userId}
+                    guild={guild}
+                    canManage={canManage}
+                    guildList={guildList}
+                    warBoard={warBoard}
+                    onUpdate={updateGuild}
+                    onUserUpdate={onUserUpdate}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </AllianceStage>
     </div>
   );
 }
@@ -1186,7 +1142,6 @@ export default function AllianceTab({
   squadPowers,
   freeSquads,
   lordLevel,
-  allianceGlory = 0,
   onUserUpdate,
 }) {
   const { t } = useI18n();
@@ -1234,7 +1189,6 @@ export default function AllianceTab({
         squadPowers={squadPowers}
         freeSquads={freeSquads}
         lordLevel={lordLevel}
-        allianceGlory={allianceGlory}
         onGuildUpdate={setGuild}
         onLeave={() => setGuild(null)}
         onUserUpdate={onUserUpdate}

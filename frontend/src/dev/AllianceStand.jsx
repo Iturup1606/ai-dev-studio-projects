@@ -74,7 +74,9 @@ export default function AllianceStand() {
   return (
     <I18nProvider initialLocale="ru">
       <InfoProvider>
-        <div style={{ maxWidth: 430, margin: '0 auto' }}>
+        {/* Обёртка повторяет боевую: область контента с фиксированной высотой,
+            иначе сцена не знает, куда тянуться, и снизу остаётся чёрное. */}
+        <div style={{ maxWidth: 430, margin: '0 auto', height: '100vh', display: 'flex', flexDirection: 'column' }}>
           <AllianceTab
             userId="u1"
             resources={{ gold: 5240000, wood: 3180000, stone: 2470000, iron: 1920000 }}
@@ -85,7 +87,6 @@ export default function AllianceStand() {
             squadPowers={{}}
             freeSquads={[]}
             lordLevel={25}
-            allianceGlory={4200}
             onUserUpdate={() => {}}
           />
         </div>
