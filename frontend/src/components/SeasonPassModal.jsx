@@ -17,16 +17,6 @@ const TRACKS = [
   { key: 'diamond', label: 'DIAMOND PASS', art: '/images/season-pass/tier-diamond.webp' },
 ];
 
-/** Источники XP для вкладки «Задания» — те же, что начисляет сервер. */
-const XP_TASKS = [
-  { key: 'dailyQuest', icon: '/images/season-pass/task-daily.webp' },
-  { key: 'dailyFive', icon: '/images/season-pass/task-daily.webp' },
-  { key: 'weeklyQuest', icon: '/images/season-pass/task-weekly.webp' },
-  { key: 'seasonQuest', icon: '/images/season-pass/task-seasonal.webp' },
-  { key: 'worldBossWeekly', icon: '/images/season-pass/task-world-boss.webp' },
-  { key: 'allianceWeekly', icon: '/images/season-pass/task-alliance.webp' },
-];
-
 /** Ресурсы верхней планки — те же четыре, что в макете. */
 const RES_KEYS = ['gold', 'iron', 'bloodRubies', 'crystals'];
 
@@ -110,8 +100,6 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   const [flash, setFlash] = useState(null); // {day, track}
   const [showAllDays, setShowAllDays] = useState(false);
   // Две вкладки макета: награды и задания (источники XP).
-  const [tab, setTab] = useState('rewards');
-  const [showReset, setShowReset] = useState(false);
   const gridRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -157,20 +145,20 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   const visibleLevels = React.useMemo(() => {
     const rows = sp?.levels || [];
     if (showAllDays || !rows.length) return rows;
-    const idx = rows.findIndex((r) => r.level === sp.level);
+    const idx = rows.findIndex((r) => r.level === sp.currentDay);
     const anchor = idx < 0 ? 0 : idx;
     let start = anchor - HIGHLIGHT_ROW_INDEX;
     // У краёв таблицы окно упирается: подсветка фона тогда указывает на
     // ближайший к прогрессу уровень, а не на пустоту.
     start = Math.max(0, Math.min(start, rows.length - ROWS_IN_WINDOW));
     return rows.slice(start, start + ROWS_IN_WINDOW);
-  }, [sp?.levels, sp?.level, showAllDays, ROWS_IN_WINDOW]);
+  }, [sp?.levels, sp?.currentDay, showAllDays, ROWS_IN_WINDOW]);
 
   useEffect(() => {
     if (!sp || !gridRef.current || !showAllDays) return;
     const el = gridRef.current.querySelector('.sp-lrow.is-current');
     if (el) gridRef.current.scrollTop = Math.max(0, el.offsetTop - el.clientHeight * HIGHLIGHT_ROW_INDEX);
-  }, [sp?.level, tab, showAllDays]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sp?.currentDay, showAllDays]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toast(t) { setMsg(t); setTimeout(() => setMsg(''), 2200); }
 
@@ -211,7 +199,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
 
   // ── Сцена: фон пакета как сетка, элементы в его рамках (1.9.28) ──
   const L = PASS_LAYOUT;
-  const bg = `/images/season-pass/season-pass-${tab === 'tasks' ? 'tasks' : 'rewards'}-bg.webp`;
+  const bg = '/images/season-pass/season-pass-rewards-bg.webp';
 
   const body = (
     <div className="sp-overlay" onClick={onClose}>
@@ -237,26 +225,15 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
               <span aria-hidden>🕐</span> {countdown(sp.msRemaining, t)}
             </div>
 
-            <div className="sp-stage__box sp-stage__level" style={pbox(L.levelBadge)}>{sp.level}</div>
+            {/* Пропуск снова дневной (1.9.29): в значке — день сезона, шкала
+                показывает, сколько сезона пройдено. */}
+            <div className="sp-stage__box sp-stage__level" style={pbox(L.levelBadge)}>{sp.currentDay}</div>
             <div className="sp-stage__box sp-stage__xp" style={pbox(L.xpBar)}>
-              <i style={{ width: `${Math.min(100, Math.round(((sp.xpInLevel || 0) / (sp.xpPerLevel || 1)) * 100))}%` }} />
-              <b>{sp.xpInLevel} / {sp.xpPerLevel} XP</b>
+              <i style={{ width: `${Math.min(100, Math.round((sp.currentDay / (sp.totalDays || 1)) * 100))}%` }} />
+              <b>{t('seasonPass.dayOf', { current: sp.currentDay, total: sp.totalDays })}</b>
             </div>
 
-            {['rewards', 'tasks'].map((id, i) => (
-              <button
-                key={id}
-                type="button"
-                className={`sp-stage__box sp-stage__hit sp-stage__tab${tab === id ? ' is-active' : ''}`}
-                style={pbox(L.tabs[i])}
-                onClick={() => setTab(id)}
-              >
-                {t(`seasonPass.tab_${id}`)}
-              </button>
-            ))}
-
-            {tab === 'rewards' && (
-              <>
+            <>
                 {/* Карточки тарифов: рамки нарисованы на фоне — своих подложек
                     не рисуем, внутрь кладём эмблему, подпись и цену. */}
                 {TRACKS.map((tr, i) => {
@@ -278,7 +255,6 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       )}
                       {tr.key === 'diamond' && !owned && (
                         <span className="sp-stage__tier-perks">
-                          <em>👑 {t('seasonPass.perkLevels', { n: sp.diamondHeadStart })}</em>
                           <em>💎 {t('seasonPass.perkRubies')}</em>
                           <em>⚔ {t('seasonPass.perkHero')}</em>
                         </span>
@@ -294,7 +270,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                   ref={gridRef}
                 >
                   {visibleLevels.map((row) => (
-                    <div key={row.level} className={`sp-lrow${row.level === sp.level ? ' is-current' : ''}${row.unlocked ? '' : ' is-locked'}`}>
+                    <div key={row.level} className={`sp-lrow${row.level === sp.currentDay ? ' is-current' : ''}${row.unlocked ? '' : ' is-locked'}`}>
                       <span className="sp-lrow__badge">{row.level}</span>
                       {TRACKS.map((tr) => {
                         const cell = row[tr.key];
@@ -314,26 +290,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                     </div>
                   ))}
                 </div>
-              </>
-            )}
-
-            {tab === 'tasks' && (
-              <div className="sp-stage__box sp-stage__list sp-stage__tasks" style={pbox(L.list)}>
-                <p className="sp-tasks__hint">{t('seasonPass.tasksHint')}</p>
-                {XP_TASKS.map((task) => (
-                  <div key={task.key} className="sp-task">
-                    <img className="sp-task__icon" src={task.icon} alt="" aria-hidden />
-                    <span className="sp-task__name">{t(`seasonPass.task_${task.key}`)}</span>
-                    <b className="sp-task__xp">+{sp.xpSources?.[task.key] ?? 0} XP</b>
-                  </div>
-                ))}
-                {sp.bonus?.earned > 0 && (
-                  <p className="sp-tasks__bonus">
-                    {t('seasonPass.bonusChests', { earned: sp.bonus.earned, claimed: sp.bonus.claimed, max: sp.bonus.maxPerSeason })}
-                  </p>
-                )}
-              </div>
-            )}
+            </>
 
             <button
               type="button"

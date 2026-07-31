@@ -1,7 +1,6 @@
 const { DAILY_REWARDS, DAILY_QUEST_DEFS, ensureDailyQuests } = require('../daily-quests');
 const { claimReturningQuest } = require('../returning-quests');
 const activity = require('../daily-activity');
-const seasonPass = require('../season-pass');
 
 function registerQuestRoutes(app, deps) {
   const {
@@ -96,10 +95,6 @@ function registerQuestRoutes(app, deps) {
     // Шкала дневной активности (1.9.16): очки идут за ЗАБРАННОЕ задание —
     // прогресс без получения награды шкалу не двигает.
     activity.addActivityPoints(dq);
-    // Опыт сезонного пропуска (1.9.28): 50 XP за задание и разовые 150 за
-    // пятое из семи за день. Оба источника заданы спекой пакета.
-    seasonPass.addSeasonPassXp(user, 'dailyQuest');
-    if (dq.claimed.length >= 5) seasonPass.addSeasonPassXp(user, 'dailyFive');
     const requestId = req.securityContext?.requestId;
     ensureAccountExpertise(user);
     const scaledReward = scaleRewardsByAccountTalents(def.reward, user.expertise);

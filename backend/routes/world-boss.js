@@ -22,7 +22,6 @@ const wb = require('../world-boss');
 const { MATERIALS_BY_RARITY } = require('../craft-config');
 const { loadPlayerCards } = require('../player-cards');
 const { displayLordName } = require('../lord-name');
-const seasonPass = require('../season-pass');
 
 function registerWorldBossRoutes(app, deps) {
   const {
@@ -211,15 +210,6 @@ function registerWorldBossRoutes(app, deps) {
       // Запись ДО ответа: не прошла — честный 503 и повтор, а не урон,
       // которого нет в общем запасе.
       await saveWorld();
-    }
-
-    // Опыт пропуска (1.9.28): недельная цель мирового босса — 250 XP один раз
-    // за неделю. Целью считаем закрытие личной дневной нормы: она и так
-    // рассчитана от мощи отряда, отдельный порог заводить незачем.
-    const normForXp = wb.worldBossDailyNorm(teamPowerSum(built.team));
-    const myDamage = (state.damage?.[user.id] || 0);
-    if (normForXp > 0 && myDamage >= normForXp) {
-      seasonPass.addSeasonPassXp(user, 'worldBossWeekly');
     }
 
     // Имена для рейтинга резолвим один раз на ответ: карточки игроков читаются

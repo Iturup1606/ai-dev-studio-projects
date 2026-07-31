@@ -7,7 +7,7 @@ import SeasonPassModal from '../components/SeasonPassModal';
  * Стенд экрана пропуска для сверки с макетом (только dev, /?stand=pass).
  * Данные — как в превью пакета: 17 уровень, 280/400 XP, три доступные награды.
  */
-const LEVELS = Array.from({ length: 40 }, (_, i) => {
+const LEVELS = Array.from({ length: 30 }, (_, i) => {
   const level = i + 1;
   const cell = (reward, claimed, claimable) => ({ reward, claimed, claimable });
   const unlocked = level <= 17;
@@ -29,15 +29,12 @@ const LEVELS = Array.from({ length: 40 }, (_, i) => {
 });
 
 const SEASON_PASS = {
-  seasonPassId: 'sp_demo', seasonIndex: 3, currentDay: 12, totalDays: 30,
+  seasonPassId: 'sp_demo', seasonIndex: 3, currentDay: 17, totalDays: 30,
   startAt: Date.now() - 12 * 86400000, endAt: Date.now() + 18 * 86400000,
   msRemaining: 18 * 86400000 + 14 * 3600000,
   tier: 'free', goldOwned: false, diamondOwned: false, claimAllCost: 0,
   unclaimedCount: 3,
-  xp: 6680, level: 17, maxLevel: 40, xpInLevel: 280, xpPerLevel: 400,
-  xpSources: { dailyQuest: 50, dailyFive: 150, weeklyQuest: 250, seasonQuest: 500, worldBossWeekly: 250, allianceWeekly: 250 },
-  diamondHeadStart: 8,
-  bonus: { earned: 0, claimed: 0, availableToday: 0, maxPerSeason: 10, xpStep: 800 },
+  maxLevel: 30,
   resetPreview: { preserved: { heroes: [], purchasedCrystals: 0 } },
   levels: LEVELS, days: LEVELS,
 };

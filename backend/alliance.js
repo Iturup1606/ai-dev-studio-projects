@@ -268,14 +268,6 @@ function awardActivityStar(user, guild, kind, { sharedApplied = false, now = Dat
   if (guild && !sharedApplied) {
     const ga = ensureGuildActivity(guild, now);
     ga.stars += 1;
-    // Опыт пропуска (1.9.28): недельная цель альянса — 250 XP один раз за
-    // неделю. Ленивый require: alliance.js грузится раньше season-pass.js,
-    // прямой импорт наверху дал бы цикл.
-    if (ga.stars >= ga.target) {
-      try {
-        require('./season-pass').addSeasonPassXp(user, 'allianceWeekly', { now });
-      } catch { /* пропуск не должен ломать начисление звёзд */ }
-    }
   }
   return true;
 }
