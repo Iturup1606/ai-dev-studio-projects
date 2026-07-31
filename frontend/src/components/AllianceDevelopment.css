@@ -196,3 +196,7 @@
 .al-dev__tech-next { color: #7ee0a0; }
 .al-dev__tech-lock { margin: 0 0 6px; font-size: 11px; color: #e08a72; }
 .al-dev__tech-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* V3: иконка категории в строке технологии. */
+.al-dev__tech-icon { width: 4.2cqw; height: 4.2cqw; object-fit: contain; margin-right: 1cqw; }
+.al-dev__tech-head { display: flex; align-items: center; gap: 0.8cqw; }

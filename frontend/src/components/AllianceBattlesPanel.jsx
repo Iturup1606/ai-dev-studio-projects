@@ -1,14 +1,14 @@
 import React from 'react';
 import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
-import { allianceAsset } from '../utils/allianceAssets';
-import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { allianceIcon } from '../utils/allianceAssetsV3';
+import { ALLIANCE_LAYOUT, box } from './allianceLayoutV3';
 import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
 import './AllianceBattlesPanel.css';
 
 /**
- * «Битвы» альянса — точная раскладка по фону alliance-battles-bg (1.9.25).
+ * «Битвы» альянса — раскладка по фону battles-fullscreen (V3, 1.9.31).
  *
  * Координаты сняты с самого фона (шаг сетки 5%): три карточки лежат в
  * нарисованных рамках, арт — в левом окне, круглый медальон режима, две
@@ -43,31 +43,31 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
   const cards = [
     {
       id: 'boss',
-      art: allianceAsset('battles/battle-world-boss'),
+      art: allianceIcon('world-boss'),
       title: t('alliance.battles.boss'),
       lines: [
         boss?.active
-          ? { icon: '⌛', text: t('alliance.battles.bossEnds', { time: fmtCountdown((boss.endsAt || 0) - now) || '—' }) }
-          : { icon: '⌛', text: t('alliance.battles.bossStarts', { time: fmtCountdown((boss?.nextStartsAt || 0) - now) || '—' }) },
+          ? { img: 'timer-hourglass', text: t('alliance.battles.bossEnds', { time: fmtCountdown((boss.endsAt || 0) - now) || '—' }) }
+          : { img: 'timer-hourglass', text: t('alliance.battles.bossStarts', { time: fmtCountdown((boss?.nextStartsAt || 0) - now) || '—' }) },
         { icon: '⚔', text: `${boss?.attacksRemaining ?? 0} / ${boss?.dailyLimit ?? 0}` },
       ],
       cta: t('alliance.battles.open'),
     },
     {
       id: 'siege',
-      art: allianceAsset('battles/battle-siege'),
+      art: allianceIcon('fortress-siege'),
       title: t('alliance.battles.siege'),
       lines: [{ icon: '🏰', text: t('alliance.battles.fortsOwned', { n: forts.length }) }],
       cta: t('alliance.battles.open'),
     },
     {
       id: 'war',
-      art: allianceAsset('battles/battle-alliance-war'),
+      art: allianceIcon('alliance-war-banners'),
       title: t('alliance.battles.war'),
       lines: war
         ? [
           { icon: '🛡', text: t('alliance.battles.warActive') },
-          { icon: '⌛', text: t('alliance.battles.warLeft', { time: fmtCountdown((war.endsAt || 0) - now) || '—' }) },
+          { img: 'timer-hourglass', text: t('alliance.battles.warLeft', { time: fmtCountdown((war.endsAt || 0) - now) || '—' }) },
         ]
         : [
           { icon: '🛡', text: t('alliance.battles.warIdle') },
@@ -97,7 +97,9 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
                 data-edit-key={`${tab}.line${k}${i}`}
                 style={at(`line${k}`, k === 0 ? L.line1 : L.line2)}
               >
-                <span aria-hidden>{line.icon}</span>
+                {line.img
+                  ? <img src={allianceIcon(line.img)} alt="" aria-hidden className="al-battles__line-icon" />
+                  : <span aria-hidden>{line.icon}</span>}
                 {line.text}
               </div>
             ))}

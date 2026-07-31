@@ -1,72 +1,138 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import TabTitleRow from './TabTitleRow';
 import ResourceIcon from './ResourceIcon';
-import { AllianceEmblem, EmblemBuilder, EMBLEM_COLORS } from './AllianceEmblem';
+import { AllianceEmblem } from './AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
-import { TAB_ICONS } from '../constants/tabIcons';
+import { allianceBgV3, allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
+import { BROWSER, box } from './allianceLayoutV3';
+import './AllianceStage.css';
+import './AllianceBrowser.css';
 
-// Ранг-строка таблицы (RAID-стиль): место, эмблема+имя, участники, мощь,
-// рейтинг, активность, кнопка. Полей power/rating/activity/language в
-// /api/guild/list пока может не быть — показываем прочерк (graceful fallback).
-function AllianceRow({ rank, guild: g, lordLevel, onJoin, t }) {
+/**
+ * Экраны альянса ДО вступления (пакет alliance-complete-pack, 1.9.31).
+ *
+ * Ровно три вкладки: «Найти альянс», «Мои заявки», «Создать». Отдельного поиска
+ * нет — он внутри «Найти», рейтинга здесь тоже нет: рейтинги живут в общей
+ * вкладке рейтингов игры (прямое требование пакета).
+ *
+ * У каждого экрана свой полноэкранный фон, и он работает как СЕТКА: на картинке
+ * нарисованы пустые рамки, а поля, карточки и кнопки садятся в них по
+ * координатам из allianceLayoutV3.
+ */
+
+const TABS = ['find', 'applications', 'create'];
+const LANGS = ['any', 'ru', 'en', 'zh'];
+const SLOTS = ['any', 'free'];
+const JOIN_FILTER = ['any', 'open', 'application'];
+
+/** Карточка альянса в списке поиска. Слава — главная, мощь — второстепенная. */
+function AllianceCard({ guild: g, lordLevel, onOpen, t }) {
+  const full = g.memberCount >= g.maxMembers;
+  const locked = (g.minLordLevel || 1) > lordLevel;
+  return (
+    <button type="button" className="al-br__card" onClick={() => onOpen(g)}>
+      <span className="al-br__card-emblem"><AllianceEmblem emblem={g.emblem} size={54} /></span>
+      <span className="al-br__card-body">
+        <b className="al-br__card-name">[{g.tag || '—'}] {g.name}</b>
+        <span className="al-br__card-line">
+          {t('alliance.lvlShort', { n: g.level || 1 })}
+          {' · '}{String(g.language || 'en').toUpperCase()}
+          {' · '}<img src={allianceIcon('members-count')} alt="" aria-hidden />{g.memberCount}/{g.maxMembers}
+        </span>
+        <span className="al-br__card-line al-br__card-line--stats">
+          <b className="al-br__glory">
+            <img src={allianceIcon('glory')} alt="" aria-hidden />{fmt(g.glory || 0)}
+          </b>
+          <em className="al-br__power">
+            <img src={allianceIcon('power')} alt="" aria-hidden />{fmt(g.totalPower || 0)}
+          </em>
+          <em className="al-br__activity">
+            <img src={allianceIcon('activity')} alt="" aria-hidden />{g.activityStars || 0}
+          </em>
+        </span>
+      </span>
+      <span className={`al-br__card-mode${g.joinMode === 'application' ? ' is-app' : ''}`}>
+        <img src={allianceIcon(g.joinMode === 'application' ? 'join-application' : 'open-join')} alt="" aria-hidden />
+        {full ? t('alliance.full') : locked ? t('alliance.lvlShort', { n: g.minLordLevel }) : t(g.joinMode === 'application' ? 'alliance.apply' : 'alliance.join')}
+      </span>
+    </button>
+  );
+}
+
+/** Подробная карточка перед вступлением: пакет требует её отдельным шагом. */
+function AllianceDetails({ guild: g, lordLevel, busy, onJoin, onClose, t }) {
   const full = g.memberCount >= g.maxMembers;
   const locked = (g.minLordLevel || 1) > lordLevel;
   const byApp = g.joinMode === 'application';
-  const power = g.totalPower != null ? fmt(g.totalPower) : '—';
-  const rating = g.ratingPoints != null ? fmt(g.ratingPoints) : '—';
-  const activity = g.activityStars != null ? g.activityStars : '—';
   return (
-    <div className="alliance-table-row" data-testid="alliance-row">
-      <span className="alliance-table-rank">{rank}</span>
-      <span className="alliance-table-emblem"><AllianceEmblem emblem={g.emblem || { symbol: g.icon }} size={34} /></span>
-      <span className="alliance-table-name">
-        <b>[{g.tag || '???'}] {g.name}</b>
-        <small>
-          {t('alliance.lvlShort', { n: g.level || 1 })}
-          {' · '}{g.language || t('alliance.info.unknown')}
-        </small>
-      </span>
-      <span className="alliance-table-members">{g.memberCount}/{g.maxMembers}</span>
-      <span className="alliance-table-power">{power}</span>
-      <span className="alliance-table-rating">{rating}</span>
-      <span className="alliance-table-activity">{activity}{activity !== '—' ? '★' : ''}</span>
-      <button
-        type="button"
-        className="btn-tiny alliance-table-join"
-        disabled={full || locked}
-        onClick={() => onJoin(g.id)}
-      >
-        {full ? t('alliance.full') : locked ? t('alliance.lvlShort', { n: g.minLordLevel }) : byApp ? t('alliance.apply') : t('alliance.join')}
-      </button>
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet al-br__details" onClick={(e) => e.stopPropagation()}>
+        <div className="al-br__details-head">
+          <AllianceEmblem emblem={g.emblem} size={72} />
+          <div>
+            <b>[{g.tag || '—'}] {g.name}</b>
+            <p>{t('alliance.lvlShort', { n: g.level || 1 })} · {String(g.language || 'en').toUpperCase()}</p>
+          </div>
+        </div>
+        <dl className="al-br__details-grid">
+          <div><dt>{t('alliance.overview.glory')}</dt><dd>{fmt(g.glory || 0)}</dd></div>
+          <div><dt>{t('alliance.overview.power')}</dt><dd>{fmt(g.totalPower || 0)}</dd></div>
+          <div><dt>{t('alliance.overview.members')}</dt><dd>{g.memberCount} / {g.maxMembers}</dd></div>
+          <div><dt>{t('alliance.browser.minLevel')}</dt><dd>{g.minLordLevel || 1}</dd></div>
+          <div><dt>{t('alliance.browser.activity')}</dt><dd>{g.activityStars || 0}</dd></div>
+          <div><dt>{t('alliance.browser.joinMode')}</dt><dd>{t(byApp ? 'alliance.browser.joinApp' : 'alliance.browser.joinOpen')}</dd></div>
+        </dl>
+        <div className="al-br__details-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
+          <button
+            type="button"
+            className="btn btn-gold"
+            disabled={full || locked || busy}
+            onClick={() => onJoin(g.id)}
+          >
+            {full ? t('alliance.full') : locked ? t('alliance.lvlShort', { n: g.minLordLevel }) : t(byApp ? 'alliance.apply' : 'alliance.join')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-// Поиск/вступление в альянс: вкладки «Вступить / Рейтинг / Заявки / Создать / Поиск».
-export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate }) {
+export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate, onHome }) {
   const { t } = useI18n();
+  const [screen, setScreen] = useState('find');
   const [list, setList] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('join');
-  const [query, setQuery] = useState('');
-  const [name, setName] = useState('');
-  const [tag, setTag] = useState('');
-  const [joinMode, setJoinMode] = useState('open');
-  const [emblem, setEmblem] = useState({ shield: 'kite', symbol: '🛡️', color: EMBLEM_COLORS[0] });
+  const [apps, setApps] = useState(null);
   const [config, setConfig] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [details, setDetails] = useState(null);
+
+  // Поиск и фильтры «Найти альянс».
+  const [query, setQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [lang, setLang] = useState('any');
+  const [slots, setSlots] = useState('any');
+  const [joinType, setJoinType] = useState('any');
+
+  // Форма «Создать».
+  const [name, setName] = useState('');
+  const [tag, setTag] = useState('');
+  const [art, setArt] = useState(ALLIANCE_EMBLEMS[0]);
+  const [tint, setTint] = useState('crimson');
+  const [createLang, setCreateLang] = useState('en');
+  const [joinMode, setJoinMode] = useState('open');
+
+  const L = BROWSER[screen];
 
   const loadList = useCallback(async () => {
     setLoading(true);
     try {
-      const [listData, cfg] = await Promise.all([
-        api('/api/guild/list'),
-        api('/api/alliance/config'),
-      ]);
-      setList(listData.guilds);
+      const [listData, cfg] = await Promise.all([api('/api/guild/list'), api('/api/alliance/config')]);
+      setList(listData.guilds || []);
       setConfig(cfg);
     } catch (e) {
       setError(normalizeAppError(e));
@@ -74,173 +140,368 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
     setLoading(false);
   }, []);
 
+  const loadApps = useCallback(async () => {
+    try {
+      const data = await api(`/api/guild/applications/${userId}`);
+      setApps(data.applications || []);
+    } catch (e) {
+      setError(normalizeAppError(e));
+      setApps([]);
+    }
+  }, [userId]);
+
   useEffect(() => { loadList(); }, [loadList]);
+  useEffect(() => { if (screen === 'applications') loadApps(); }, [screen, loadApps]);
 
   async function handleJoin(guildId) {
     setError('');
     setInfo('');
+    setBusy(true);
     try {
       const data = await api('/api/guild/join', { userId, guildId });
       if (data.pending) {
+        setDetails(null);
         setInfo(data.message || t('alliance.browser.applied'));
+        setScreen('applications');
+        loadApps();
         return;
       }
       onJoined(data.guild);
     } catch (e) {
       setError(normalizeAppError(e));
+    } finally {
+      setBusy(false);
     }
   }
 
-  // Быстрый вход: первый открытый альянс со свободным местом и подходящим уровнем.
-  function handleQuickJoin() {
-    const open = (list || []).find((g) => (
-      g.joinMode !== 'application'
-      && g.memberCount < g.maxMembers
-      && (g.minLordLevel || 1) <= lordLevel
-    ));
-    if (open) handleJoin(open.id);
-    else setError(t('alliance.browser.quickJoinNone'));
+  async function cancelApplication(guildId) {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/guild/application/cancel', { userId, guildId });
+      loadApps();
+    } catch (e) {
+      setError(normalizeAppError(e));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const nameError = useMemo(() => {
+    const v = name.trim();
+    if (!v) return t('alliance.browser.needName');
+    if (v.length < 3) return t('alliance.browser.nameShort');
+    if ((list || []).some((g) => g.name?.toLowerCase() === v.toLowerCase())) return t('alliance.browser.nameTaken');
+    return '';
+  }, [name, list, t]);
+
+  const tagError = useMemo(() => {
+    const v = tag.trim();
+    if (!v) return '';
+    if (!/^[A-Z]{2,4}$/.test(v)) return t('alliance.browser.tagFormat');
+    if ((list || []).some((g) => g.tag === v)) return t('alliance.browser.tagTaken');
+    return '';
+  }, [tag, list, t]);
 
   async function handleCreate() {
-    if (!name.trim()) {
-      setError(t('alliance.browser.needName'));
-      return;
-    }
+    if (nameError || tagError) { setError(nameError || tagError); return; }
+    setBusy(true);
     setError('');
     try {
       const data = await api('/api/guild/create', {
         userId,
         name: name.trim(),
-        icon: emblem.symbol,
         tag: tag.trim() || undefined,
-        emblem,
+        emblem: { art, tint },
         joinMode,
       });
+      // Язык — отдельной настройкой: создание его не принимает, а альянс без
+      // языка не попадает в фильтры поиска.
+      if (createLang) {
+        try { await api('/api/alliance/settings', { userId, language: createLang }); } catch { /* не критично */ }
+      }
       if (data.user) onUserUpdate?.(data.user);
       onJoined(data.guild);
     } catch (e) {
       setError(normalizeAppError(e));
+    } finally {
+      setBusy(false);
     }
+  }
+
+  /** Список поиска: строка запроса + три фильтра пакета. */
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (list || []).filter((g) => {
+      if (q && !(`${g.name} ${g.tag}`.toLowerCase().includes(q))) return false;
+      if (lang !== 'any' && (g.language || 'en') !== lang) return false;
+      if (slots === 'free' && g.memberCount >= g.maxMembers) return false;
+      if (joinType !== 'any' && (g.joinMode || 'open') !== joinType) return false;
+      return true;
+    });
+  }, [list, query, lang, slots, joinType]);
+
+  /**
+   * «Подобрать альянс» — выбирает лучший вариант по серверным данным, а не
+   * первый попавшийся: свободные места, доступный уровень, живая активность.
+   */
+  function quickPick() {
+    const fit = (list || [])
+      .filter((g) => g.memberCount < g.maxMembers && (g.minLordLevel || 1) <= lordLevel && g.joinMode !== 'application')
+      .sort((a, b) => (b.activityStars || 0) - (a.activityStars || 0) || (b.glory || 0) - (a.glory || 0));
+    if (!fit.length) { setError(t('alliance.browser.quickJoinNone')); return; }
+    setDetails(fit[0]);
   }
 
   const createCost = config?.createCostCrystals ?? 500;
   const freeLevel = config?.createFreeLordLevel ?? 15;
   const canFreeCreate = lordLevel >= freeLevel;
 
-  // Видимый список по вкладке: open / рейтинг / по заявке / поиск.
-  const visible = useMemo(() => {
-    const all = list || [];
-    const powerOf = (g) => g.ratingPoints ?? g.totalPower ?? 0;
-    if (tab === 'join') return all.filter((g) => g.joinMode !== 'application');
-    if (tab === 'apply') return all.filter((g) => g.joinMode === 'application');
-    if (tab === 'rating') return [...all].sort((a, b) => powerOf(b) - powerOf(a) || (b.level || 1) - (a.level || 1));
-    if (tab === 'search') {
-      const q = query.trim().toLowerCase();
-      if (!q) return [];
-      return all.filter((g) => g.name?.toLowerCase().includes(q) || g.tag?.toLowerCase().includes(q));
-    }
-    return all;
-  }, [list, tab, query]);
-
-  const TABS = ['join', 'rating', 'apply', 'create', 'search'];
+  const rowStyle = (i, pitch, top) => ({ position: 'absolute', left: 0, right: 0, top: `${(i * pitch) / 1}%`, height: `${pitch}%` });
 
   return (
-    <div className="tab-content alliance-tab">
-      <TabTitleRow titleImg={TAB_ICONS.guild} title={t('alliance.title')} helpId="tabs.guild" />
-      <p className="altar-desc">{t('alliance.subtitle')}</p>
+    <div className="tab-content alliance-tab alliance-v3">
+      <div className="al-stage al-stage--browser" style={{ '--al-stage-bg': `url(${allianceBgV3(screen)})` }}>
+        {/* Общего бара возврата на этой вкладке нет — кнопка живёт в сцене. */}
+        <button
+          type="button"
+          className="al-stage__box al-stage__hit al-stage__home al-br__home"
+          style={box({ left: 3, top: 3, width: 20, height: 4 })}
+          onClick={onHome}
+        >
+          <span aria-hidden>‹</span> {t('alliance.topBar.home')}
+        </button>
+        <div className="al-stage__box al-br__title" style={box({ left: 20, top: 8.5, width: 60, height: 5 })}>
+          {t('alliance.title')}
+        </div>
+        <div className="al-stage__box al-br__subtitle" style={box({ left: 14, top: 13.6, width: 72, height: 3.4 })}>
+          {t('alliance.subtitle')}
+        </div>
 
-      {error && <p className="sheet-error">{error}</p>}
-      {info && <p className="alliance-info-msg">{info}</p>}
-
-      <div className="alliance-browser-nav" role="tablist">
-        {TABS.map((id) => (
+        {TABS.map((id, i) => (
           <button
             key={id}
             type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`cit-btn ${tab === id ? 'cit-active' : ''}`}
-            onClick={() => setTab(id)}
+            className={`al-stage__box al-stage__hit al-stage__tab${screen === id ? ' is-active' : ''}`}
+            style={box({ left: L.tabs.cols[i][0], top: L.tabs.top, width: L.tabs.cols[i][1], height: L.tabs.height })}
+            onClick={() => { setScreen(id); setError(''); setInfo(''); }}
+            aria-current={screen === id ? 'page' : undefined}
           >
             {t(`alliance.browser.tab.${id}`)}
           </button>
         ))}
+
+        {error && <p className="al-br__msg al-br__msg--error">{error}</p>}
+        {info && <p className="al-br__msg">{info}</p>}
+
+        {/* ── Найти альянс ── */}
+        {screen === 'find' && (
+          <>
+            <img className="al-stage__box al-br__search-icon" src={allianceIcon('search')} alt="" aria-hidden
+              style={box({ left: L.search.left + 1.4, top: L.search.top + 1.4, width: 4, height: 2.4 })} />
+            <input
+              className="al-stage__box al-br__search"
+              style={box(L.search)}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('alliance.browser.searchPh')}
+              aria-label={t('alliance.browser.searchPh')}
+            />
+            <button
+              type="button"
+              className={`al-stage__box al-stage__hit al-br__filter-btn${showFilters ? ' is-on' : ''}`}
+              style={box(L.filterBtn)}
+              onClick={() => setShowFilters((v) => !v)}
+              aria-label={t('alliance.browser.filters')}
+            >
+              <img src={allianceIcon('filter')} alt="" aria-hidden />
+            </button>
+
+            {[
+              { key: 'lang', value: lang, set: setLang, options: LANGS, icon: 'language' },
+              { key: 'slots', value: slots, set: setSlots, options: SLOTS, icon: 'members' },
+              { key: 'join', value: joinType, set: setJoinType, options: JOIN_FILTER, icon: 'open-join' },
+            ].map((f, i) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`al-stage__box al-stage__hit al-br__chip${f.value !== 'any' ? ' is-on' : ''}`}
+                style={box({ left: L.chips.cols[i][0], top: L.chips.top, width: L.chips.cols[i][1], height: L.chips.height })}
+                onClick={() => {
+                  const next = f.options[(f.options.indexOf(f.value) + 1) % f.options.length];
+                  f.set(next);
+                }}
+              >
+                <img src={allianceIcon(f.icon)} alt="" aria-hidden />
+                {t(`alliance.browser.filter_${f.key}_${f.value}`)}
+              </button>
+            ))}
+
+            <div className="al-stage__box al-stage__scroll al-br__list" style={box(L.list)}>
+              {loading && <p className="al-br__empty">{t('common.loading')}</p>}
+              {!loading && visible.length === 0 && <p className="al-br__empty">{t('alliance.browser.emptySearch')}</p>}
+              {visible.map((g, i) => (
+                <div key={g.id} style={rowStyle(i, 33.3)} className="al-br__row">
+                  <AllianceCard guild={g} lordLevel={lordLevel} onOpen={setDetails} t={t} />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="al-stage__box al-stage__hit al-stage__cta al-br__quick"
+              style={box(L.quick)}
+              onClick={quickPick}
+            >
+              {t('alliance.browser.quickJoin')}
+            </button>
+          </>
+        )}
+
+        {/* ── Мои заявки ── */}
+        {screen === 'applications' && (
+          <>
+            <div className="al-stage__box al-br__strip" style={box(L.strip)}>
+              <img src={allianceIcon('applications')} alt="" aria-hidden />
+              {t('alliance.browser.appsHint')}
+            </div>
+
+            <div className="al-stage__box al-stage__scroll al-br__list" style={box(L.list)}>
+              {apps === null && <p className="al-br__empty">{t('common.loading')}</p>}
+              {apps?.length === 0 && <p className="al-br__empty">{t('alliance.browser.appsEmpty')}</p>}
+              {(apps || []).map((a, i) => (
+                <div key={a.guildId} style={rowStyle(i, 31.4)} className="al-br__row">
+                  <div className={`al-br__app is-${a.status}`}>
+                    <span className="al-br__card-emblem"><AllianceEmblem emblem={a.emblem} size={48} /></span>
+                    <span className="al-br__card-body">
+                      <b className="al-br__card-name">[{a.tag || '—'}] {a.name}</b>
+                      <span className="al-br__card-line">
+                        {new Date(a.resolvedAt || a.at).toLocaleDateString()}
+                        {a.status === 'pending' && a.expiresAt
+                          ? ` · ${t('alliance.browser.appExpires', { n: Math.max(0, Math.ceil((a.expiresAt - Date.now()) / 86400000)) })}`
+                          : ''}
+                      </span>
+                    </span>
+                    <span className="al-br__app-side">
+                      <em className={`al-br__status al-br__status--${a.status}`}>{t(`alliance.browser.appStatus_${a.status}`)}</em>
+                      {a.status === 'pending' && (
+                        <button type="button" className="al-br__app-cancel" disabled={busy} onClick={() => cancelApplication(a.guildId)}>
+                          {t('alliance.browser.appCancel')}
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="al-stage__box al-stage__hit al-stage__cta al-br__footer"
+              style={box(L.footer)}
+              onClick={() => setScreen('find')}
+            >
+              {t('alliance.browser.goSearch')}
+            </button>
+          </>
+        )}
+
+        {/* ── Создать ── */}
+        {screen === 'create' && (
+          <>
+            <div className="al-stage__box al-br__preview" style={box(L.preview)}>
+              <img src={allianceEmblemArt(art)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
+              <b>[{tag || '—'}] {name || t('alliance.browser.namePh')}</b>
+            </div>
+
+            {ALLIANCE_EMBLEMS.map((id, i) => (
+              <button
+                key={id}
+                type="button"
+                className={`al-stage__box al-stage__hit al-br__art${art === id ? ' is-on' : ''}`}
+                style={box({ left: L.arts.cols[i][0], top: L.arts.top, width: L.arts.cols[i][1], height: L.arts.height })}
+                onClick={() => setArt(id)}
+                aria-label={id}
+              >
+                <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
+              </button>
+            ))}
+
+            {Object.keys(EMBLEM_TINTS).map((id, i) => (
+              <button
+                key={id}
+                type="button"
+                className={`al-stage__box al-stage__hit al-br__tint${tint === id ? ' is-on' : ''}`}
+                style={box({ left: L.tints.cols[i][0], top: L.tints.top, width: L.tints.cols[i][1], height: L.tints.height })}
+                onClick={() => setTint(id)}
+              >
+                {t(`alliance.browser.tint_${id}`)}
+              </button>
+            ))}
+
+            <div className="al-stage__box al-br__fields" style={box(L.fields)}>
+              <label>
+                <span>{t('alliance.browser.namePh')}</span>
+                <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+                {name && nameError && <em className="al-br__field-error">{nameError}</em>}
+              </label>
+              <label>
+                <span>{t('alliance.browser.tagPh')}</span>
+                <input value={tag} maxLength={4} onChange={(e) => setTag(e.target.value.toUpperCase())} />
+                {tagError && <em className="al-br__field-error">{tagError}</em>}
+              </label>
+              <label>
+                <span>{t('alliance.browser.language')}</span>
+                <select value={createLang} onChange={(e) => setCreateLang(e.target.value)}>
+                  {['en', 'ru', 'zh'].map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="al-stage__box al-br__joinmode" style={box(L.joinMode)}>
+              {['open', 'application'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`al-br__mode${joinMode === m ? ' is-on' : ''}`}
+                  onClick={() => setJoinMode(m)}
+                >
+                  <img src={allianceIcon(m === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
+                  {t(m === 'open' ? 'alliance.browser.joinOpen' : 'alliance.browser.joinApp')}
+                </button>
+              ))}
+            </div>
+
+            <div className="al-stage__box al-br__summary" style={box(L.summary)}>
+              {canFreeCreate
+                ? t('alliance.browser.freeCreate', { n: freeLevel })
+                : <>{t('alliance.browser.cost')} <b>{createCost}</b><ResourceIcon type="crystals" size="xs" /></>}
+            </div>
+
+            <button
+              type="button"
+              className="al-stage__box al-stage__hit al-stage__cta al-br__submit"
+              style={box(L.submit)}
+              disabled={busy || Boolean(nameError) || Boolean(tagError)}
+              onClick={handleCreate}
+            >
+              <img src={allianceIcon('create-alliance')} alt="" aria-hidden />
+              {t('alliance.browser.createBtn')}
+            </button>
+          </>
+        )}
       </div>
 
-      {tab === 'search' && (
-        <input
-          className="intro-input alliance-search-input"
-          placeholder={t('alliance.browser.searchPh')}
-          value={query}
-          onChange={(ev) => setQuery(ev.target.value)}
+      {details && (
+        <AllianceDetails
+          guild={details}
+          lordLevel={lordLevel}
+          busy={busy}
+          onJoin={handleJoin}
+          onClose={() => setDetails(null)}
+          t={t}
         />
-      )}
-
-      {tab === 'join' && (
-        <button type="button" className="btn btn-gold alliance-quick-join" onClick={handleQuickJoin}>
-          {t('alliance.browser.quickJoin')}
-        </button>
-      )}
-
-      {tab === 'create' ? (
-        <div className="guild-create-box alliance-create-box">
-          <EmblemBuilder emblem={emblem} onChange={setEmblem} />
-          <input
-            className="intro-input"
-            style={{ marginTop: 10 }}
-            placeholder={t('alliance.browser.namePh')}
-            maxLength={24}
-            value={name}
-            onChange={(ev) => setName(ev.target.value)}
-          />
-          <input
-            className="intro-input"
-            style={{ marginTop: 8 }}
-            placeholder={t('alliance.browser.tagPh')}
-            maxLength={4}
-            value={tag}
-            onChange={(ev) => setTag(ev.target.value.toUpperCase())}
-          />
-          <div className="alliance-join-mode" style={{ marginTop: 10 }}>
-            <label className="cds-hint">{t('alliance.browser.joinMode')}</label>
-            <select className="intro-input" value={joinMode} onChange={(ev) => setJoinMode(ev.target.value)}>
-              <option value="open">{t('alliance.browser.joinOpen')}</option>
-              <option value="application">{t('alliance.browser.joinApp')}</option>
-            </select>
-          </div>
-          <div className="summon-buttons" style={{ marginTop: 10 }}>
-            <button type="button" className="btn btn-gold" onClick={handleCreate}>
-              {t('alliance.browser.createBtn')}
-              {!canFreeCreate && (
-                <span className="alliance-create-cost">
-                  {' · '}{createCost}<ResourceIcon type="crystals" size="xs" />
-                </span>
-              )}
-              {canFreeCreate && <span className="alliance-create-cost">{t('alliance.browser.freeCreate', { n: freeLevel })}</span>}
-            </button>
-          </div>
-        </div>
-      ) : loading ? (
-        <p className="empty-text">{t('common.loading')}</p>
-      ) : visible.length === 0 ? (
-        <p className="empty-text">{tab === 'search' ? t('alliance.browser.emptySearch') : t('alliance.browser.empty')}</p>
-      ) : (
-        <div className="alliance-table" data-testid="alliance-table">
-          <div className="alliance-table-row alliance-table-row--head">
-            <span className="alliance-table-rank">{t('alliance.browser.colRank')}</span>
-            <span className="alliance-table-emblem" />
-            <span className="alliance-table-name">{t('alliance.browser.colAlliance')}</span>
-            <span className="alliance-table-members">{t('alliance.browser.colMembers')}</span>
-            <span className="alliance-table-power">{t('alliance.browser.colPower')}</span>
-            <span className="alliance-table-rating">{t('alliance.browser.colRating')}</span>
-            <span className="alliance-table-activity">{t('alliance.browser.colActivity')}</span>
-            <span />
-          </div>
-          {visible.map((g, i) => (
-            <AllianceRow key={g.id} rank={i + 1} guild={g} lordLevel={lordLevel} onJoin={handleJoin} t={t} />
-          ))}
-        </div>
       )}
     </div>
   );

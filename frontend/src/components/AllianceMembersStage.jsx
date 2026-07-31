@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt } from '../utils/gameFormat';
-import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { ALLIANCE_LAYOUT, box } from './allianceLayoutV3';
 import { useStageBox } from './useStageEditor';
 import { AllianceRoleModal, lastSeenLabel } from './AllianceMembersPanel';
+import { allianceIcon } from '../utils/allianceAssetsV3';
 import './AllianceStage.css';
 import './AllianceMembersStage.css';
 
@@ -19,7 +20,15 @@ import './AllianceMembersStage.css';
  * ВНУТРИ своей области: сцена от этого не растягивается и остаётся макетом.
  */
 
-const ROLE_ICONS = { magister: '👑', officer: '⭐', veteran: '⚔️', recruit: '🛡️' };
+// Значки ролей — картинки пакета (карта ассетов): корона у магистра,
+// командирский шлем у офицера, простой меч у остальных. Эмодзи пакет
+// запрещает как функциональные иконки.
+const ROLE_ICONS = {
+  magister: 'role-leader',
+  officer: 'role-officer',
+  veteran: 'role-member',
+  recruit: 'role-member',
+};
 const ONLINE_MS = 5 * 60 * 1000;
 
 /** Подтверждение исключения — отдельным листом поверх сцены. */
@@ -113,6 +122,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         <KickSheet member={kickTarget} t={t} onClose={() => setKickTarget(null)} onConfirm={() => kick(kickTarget.id)} />
       )}
 
+      <img className="al-stage__box al-mems__search-icon" src={allianceIcon('search')} alt="" aria-hidden style={at('searchIcon', { left: L.search.left + 1.4, top: L.search.top + 0.9, width: 3.4, height: 2.2 })} />
       <input
         className="al-stage__box al-mems__search"
         data-edit-key={`${tab}.search`}
@@ -150,19 +160,29 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
                 {m.firstName?.[0] || '?'}
                 <i className={`al-mems__dot${isOnline(m) ? ' is-online' : ''}`} aria-hidden />
               </span>
-              <span className="al-mems__shield" aria-hidden>{ROLE_ICONS[m.role] || '🛡️'}</span>
+              <img
+                className="al-mems__shield"
+                src={allianceIcon(ROLE_ICONS[m.role] || 'role-member')}
+                alt=""
+                aria-hidden
+              />
               <span className="al-mems__ident">
                 <b className="guild-member-name">{m.firstName}</b>
                 <em className="al-mems__role">{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</em>
               </span>
               <span className="al-mems__contrib">
-                <em>{t('alliance.members.weekContribution')}</em>
+                <em>
+                  <img src={allianceIcon('weekly-contribution')} alt="" aria-hidden className="al-mems__contrib-icon" />
+                  {t('alliance.members.weekContribution')}
+                </em>
                 <b>{fmt(weekStars)}</b>
                 <i>{t('alliance.members.powerShort', { n: fmt(m.power) })}{seen ? ` · ${seen}` : ''}</i>
               </span>
               {manageable ? (
                 <span className="al-mems__menu">
-                  <button type="button" className="al-mems__menu-btn" aria-label={t('alliance.members.menu')} onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}>⋯</button>
+                  <button type="button" className="al-mems__menu-btn" aria-label={t('alliance.members.menu')} onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}>
+                    <img src={allianceIcon('more-options')} alt="" aria-hidden />
+                  </button>
                   {menuFor === m.id && (
                     <span className="al-mems__menu-pop">
                       <button type="button" onClick={() => { setMenuFor(null); setRoleTarget(m); }}>{t('alliance.members.roleTitle')}</button>
@@ -185,6 +205,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         style={at('btnInvite', { left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
         onClick={invite}
       >
+        <img src={allianceIcon('invite-member')} alt="" aria-hidden className="al-mems__action-icon" />
         {t('alliance.members.invite')}
       </button>
       <button
@@ -194,6 +215,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         style={at('btnManage', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
         onClick={() => (isMagister ? onOpenSettings?.() : handleLeave())}
       >
+        <img src={allianceIcon(isMagister ? 'management' : 'leave-alliance')} alt="" aria-hidden className="al-mems__action-icon" />
         {isMagister ? t('alliance.members.manage') : t('alliance.leave')}
       </button>
     </>

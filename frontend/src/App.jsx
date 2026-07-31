@@ -457,6 +457,9 @@ function GameApp() {
     activeTab === 'backpack' && 'content-area--backpack',
     activeTab === 'mines' && 'content-area--mines',
     activeTab === 'chest' && 'content-area--chest',
+    // Альянс — полноэкранная сцена по фонам пакета: отступы области контента
+    // оставляли бы поля по краям, чего пакет прямо запрещает.
+    activeTab === 'guild' && 'content-area--alliance',
     inBattle && 'content-area--battle',
     activeTab === 'battle' && !inBattle && 'content-area--arena-lobby',
     activeTab === 'castle' && castleSubView && 'content-area--castle-room',

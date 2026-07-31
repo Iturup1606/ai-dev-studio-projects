@@ -4,8 +4,8 @@ import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
-import { allianceAsset } from '../utils/allianceAssets';
-import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { allianceIcon } from '../utils/allianceAssetsV3';
+import { ALLIANCE_LAYOUT, box } from './allianceLayoutV3';
 import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
 import './AllianceOverviewPanel.css';
@@ -22,17 +22,20 @@ import './AllianceOverviewPanel.css';
  * таблиц лидеров — рейтинг живёт в общей вкладке рейтингов игры.
  */
 
+// Иконки строго по карте пакета (CLAUDE-ASSET-PLACEMENT-PROMPT-RU.md):
+// слава → glory, мощь → power, участники → members-count, уровень →
+// alliance-level. Подбирать «по смыслу» пакет прямо запрещает.
 const STAT_CARDS = [
-  { key: 'glory', icon: 'overview/overview-glory' },
-  { key: 'power', icon: 'overview/overview-power' },
-  { key: 'members', icon: 'overview/overview-members' },
-  { key: 'level', icon: 'overview/overview-level' },
+  { key: 'glory', icon: 'glory' },
+  { key: 'power', icon: 'power' },
+  { key: 'members', icon: 'members-count' },
+  { key: 'level', icon: 'alliance-level' },
 ];
 
 const TODAY_ROWS = [
-  { key: 'arena', icon: 'activity/activity-arena' },
-  { key: 'boss', icon: 'activity/activity-world-boss' },
-  { key: 'help', icon: 'activity/activity-help' },
+  { key: 'arena', icon: 'arena' },
+  { key: 'boss', icon: 'world-boss' },
+  { key: 'help', icon: 'alliance-help' },
 ];
 
 const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
@@ -133,7 +136,7 @@ export default function AllianceOverviewPanel({
           data-edit-key={`${tab}.stat${i}`}
           style={at(`stat${i}`, { left: L.stats.cols[i][0], top: L.stats.top, width: L.stats.cols[i][1], height: L.stats.height })}
         >
-          <NavIcon src={allianceAsset(card.icon)} alt="" className="al-ov__stat-icon" />
+          <NavIcon src={allianceIcon(card.icon)} alt="" className="al-ov__stat-icon" />
           <span className="al-ov__stat-label">{t(`alliance.overview.${card.key}`)}</span>
           <b className="al-ov__stat-value">{statValue[card.key]}</b>
         </div>
@@ -149,7 +152,7 @@ export default function AllianceOverviewPanel({
             data-edit-key={`${tab}.today${i}`}
             style={at(`today${i}`, { left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height })}
           >
-            <NavIcon src={allianceAsset(row.icon)} alt="" className="al-ov__today-icon" />
+            <NavIcon src={allianceIcon(row.icon)} alt="" className="al-ov__today-icon" />
             <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
             <b className="al-ov__today-value">{cell.used} / {cell.max}</b>
           </div>
@@ -185,7 +188,8 @@ export default function AllianceOverviewPanel({
             disabled={!ready || Boolean(busy)}
             onClick={() => claimChest(chest.id)}
           >
-            <NavIcon src={allianceAsset(`chests/${chest.icon}`)} alt="" className="al-ov__chest-img" />
+            {/* Три порога 60/120/180 — один и тот же сундук, состояние задаёт CSS. */}
+            <NavIcon src={allianceIcon('weekly-chest')} alt="" className="al-ov__chest-img" />
             <span className="al-ov__chest-need">{chest.need}</span>
             {chest.claimed && <span className="al-ov__chest-mark" aria-hidden>✓</span>}
           </button>
@@ -205,7 +209,10 @@ export default function AllianceOverviewPanel({
         </span>
       ))}
 
-      <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.announceTitle`} style={at('announceTitle', L.announceTitle)}>{t('alliance.overview.announcement')}</div>
+      <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.announceTitle`} style={at('announceTitle', L.announceTitle)}>
+        <NavIcon src={allianceIcon('announcement')} alt="" className="al-ov__title-icon" />
+        {t('alliance.overview.announcement')}
+      </div>
       <div className="al-stage__box al-ov__announce" data-edit-key={`${tab}.announce`} style={at('announce', L.announce)}>
         {editAnnounce ? (
           <div className="al-ov__announce-edit">
@@ -242,6 +249,7 @@ export default function AllianceOverviewPanel({
         disabled={busy === 'donate'}
         onClick={donateAll}
       >
+        <NavIcon src={allianceIcon('weekly-chest')} alt="" className="al-ov__action-icon" />
         {t('alliance.overview.donate')}
       </button>
       <button
@@ -251,6 +259,7 @@ export default function AllianceOverviewPanel({
         style={at('btnQuests', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
         onClick={onOpenQuests}
       >
+        <NavIcon src={allianceIcon('alliance-tasks')} alt="" className="al-ov__action-icon" />
         {t('alliance.overview.quests')}
       </button>
     </>

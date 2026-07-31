@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../i18n';
+import { allianceEmblemArt, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
 
 // Общие строительные блоки эмблемы альянса: щит + символ + цвет.
 // Вынесено из AllianceTab.jsx, чтобы переиспользовать в панелях
@@ -15,6 +16,20 @@ export function AllianceIcon({ src, alt = '', className = '' }) {
 
 export function AllianceEmblem({ emblem, size = 48 }) {
   const e = emblem || { shield: 'kite', symbol: '🛡️', color: '#8b1a1a' };
+  // Новый герб (пакет alliance-complete-pack) — готовый рисунок с цветовым
+  // акцентом; старая модель «щит + символ + цвет» остаётся у прежних альянсов.
+  if (e.art) {
+    return (
+      <img
+        className="alliance-emblem alliance-emblem--art"
+        src={allianceEmblemArt(e.art)}
+        alt=""
+        aria-hidden
+        draggable={false}
+        style={{ width: size, height: size, filter: EMBLEM_TINTS[e.tint] || EMBLEM_TINTS.crimson }}
+      />
+    );
+  }
   return (
     <span
       className={`alliance-emblem alliance-emblem--${e.shield || 'kite'}`}

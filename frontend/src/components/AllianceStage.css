@@ -1,4 +1,5 @@
-/* Сцена альянса (1.9.25): фон пакета — не подложка, а СЕТКА раскладки.
+/* Сцена альянса (V3, 1.9.31): у каждой вкладки СВОЙ полноэкранный фон пакета
+ * alliance-internal-v2, и он работает как СЕТКА раскладки.
  *
  * Владелец: «сделай точь-в-точь как макеты». Значит блоки должны попадать
  * ровно в нарисованные на фоне рамки, а не жить своей вёрсткой поверх.
@@ -141,7 +142,16 @@
   text-transform: uppercase;
   color: #cbb894;
 }
-.al-stage__members { font-size: 3.4cqw; color: #e6d3ae; font-variant-numeric: tabular-nums; }
+.al-stage__members {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqw;
+  font-size: 3.4cqw;
+  color: #e6d3ae;
+  font-variant-numeric: tabular-nums;
+}
+/* Иконка пакета рядом с числом участников (карта ассетов: members-count). */
+.al-stage__ico { width: 4cqw; height: 4cqw; object-fit: contain; }
 
 .al-stage__tab {
   font-family: 'Cinzel', serif;

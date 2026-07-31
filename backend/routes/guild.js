@@ -260,7 +260,8 @@ function registerGuildRoutes(app, deps) {
 
   function createGuild(name, icon, ownerId, opts = {}) {
     const id = 'g_' + Math.random().toString(36).slice(2, 9);
-    const emblem = opts.emblem || alliance.defaultEmblem(icon);
+    // Герб чистим: раньше объект клиента ложился в профиль альянса как есть.
+    const emblem = alliance.sanitizeEmblem(opts.emblem, icon);
     guilds[id] = {
       id,
       name: (name || 'Безымянный Альянс').slice(0, 24),
@@ -360,6 +361,10 @@ function registerGuildRoutes(app, deps) {
           maxMembers: alliance.maxMembersForAlliance(ag),
           bossLevel: g.boss.level,
           level: ag.level,
+          // Слава — главный показатель карточки в пакете alliance-complete-pack;
+          // мощь остаётся второстепенной. Берём тот же счётчик, что и внутри
+          // альянса, чтобы не завести второй источник правды.
+          glory: ag.gloryXp || 0,
           joinMode: ag.joinMode,
           minLordLevel: ag.minLordLevel,
           totalPower: powerByGuild[g.id] || 0,
@@ -533,6 +538,72 @@ function registerGuildRoutes(app, deps) {
     } catch (e) {
       respondPersistError(res, e);
     }
+  });
+
+  /**
+   * Мои заявки (1.9.31, вкладка «МОИ ЗАЯВКИ» пакета alliance-complete-pack).
+   *
+   * Единственный источник правды по ОЖИДАЮЩИМ заявкам — сами альянсы
+   * (guild.applications): дублировать их в профиль игрока нельзя, иначе списки
+   * разойдутся. Решённые заявки живут в профиле заявителя (его же записывает
+   * приём/отказ), потому что в альянсе их уже нет.
+   */
+  app.get('/api/guild/applications/:userId', async (req, res) => {
+    const userId = req.params.userId;
+    const user = users[userId] || (findUser ? await findUser(userId) : null);
+    if (!user) return res.status(404).json({ error: 'not found' });
+
+    const now = Date.now();
+    const rows = [];
+    for (const g of Object.values(guilds)) {
+      const app_ = (g.applications || []).find((a) => a.userId === userId);
+      if (!app_) continue;
+      const ag = alliance.ensureAllianceGuild(g);
+      const expired = now - (app_.at || 0) > alliance.APPLICATION_TTL_MS;
+      rows.push({
+        guildId: g.id,
+        name: g.name,
+        tag: ag.tag,
+        emblem: ag.emblem,
+        level: ag.level,
+        at: app_.at || 0,
+        expiresAt: (app_.at || 0) + alliance.APPLICATION_TTL_MS,
+        status: expired ? 'expired' : 'pending',
+      });
+    }
+    for (const row of user.allianceApplications || []) {
+      // Решённые: если игрок подал в тот же альянс заново, свежая запись уже
+      // пришла из guild.applications — старую не показываем дважды.
+      if (rows.some((r) => r.guildId === row.guildId)) continue;
+      const g = guilds[row.guildId];
+      const ag = g ? alliance.ensureAllianceGuild(g) : null;
+      rows.push({
+        guildId: row.guildId,
+        name: g?.name || row.name || row.guildId,
+        tag: ag?.tag || row.tag || '',
+        emblem: ag?.emblem || row.emblem || null,
+        level: ag?.level || row.level || 1,
+        at: row.at || 0,
+        resolvedAt: row.resolvedAt || 0,
+        status: row.status,
+      });
+    }
+    rows.sort((a, b) => (b.resolvedAt || b.at) - (a.resolvedAt || a.at));
+    res.json({ applications: rows });
+  });
+
+  /** Отозвать СВОЮ ожидающую заявку. Решённую отменять нечего. */
+  app.post('/api/guild/application/cancel', async (req, res) => {
+    const { userId, guildId } = req.body || {};
+    const user = users[userId] || (findUser ? await findUser(userId) : null);
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const guild = guilds[guildId];
+    if (!guild) return res.status(404).json({ error: 'guild not found' });
+    const idx = (guild.applications || []).findIndex((a) => a.userId === userId);
+    if (idx < 0) return res.status(404).json({ error: 'Заявка не найдена' });
+    guild.applications.splice(idx, 1);
+    saveDataToDisk();
+    res.json({ ok: true, guildId });
   });
 
   // Покинуть гильдию

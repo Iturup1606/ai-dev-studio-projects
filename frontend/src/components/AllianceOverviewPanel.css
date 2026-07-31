@@ -122,3 +122,7 @@
 }
 
 .al-ov__action { font-size: 3.2cqw; }
+
+/* V3 (1.9.31): иконки пакета в заголовке объявления и на кнопках. */
+.al-ov__title-icon, .al-ov__action-icon { width: 3.4cqw; height: 3.4cqw; object-fit: contain; margin-right: 1.2cqw; }
+.al-ov__action { gap: 1cqw; }

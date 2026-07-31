@@ -65,55 +65,98 @@ const GUILD = {
 
 beforeEach(() => { api.mockReset(); });
 
-describe('AllianceBrowser · поиск альянса', () => {
-  it('рендерит вкладки и таблицу с рангами и кнопками Join/Заявка', async () => {
-    api.mockImplementation((url) => {
-      if (url === '/api/guild/list') return Promise.resolve({ guilds: GUILDS });
-      if (url === '/api/alliance/config') return Promise.resolve({ createCostCrystals: 500, createFreeLordLevel: 15 });
-      return Promise.resolve({});
-    });
-    wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={() => {}} />);
-
-    await waitFor(() => expect(screen.getAllByTestId('alliance-row').length).toBeGreaterThan(0));
-    // Открытый альянс — Join, по заявке и полный — Full/Apply без возможности нажать.
-    const rows = screen.getAllByTestId('alliance-row');
-    expect(rows[0].textContent).toContain('Blood Wolves');
-    expect(rows[0].textContent).toContain('12/30');
-    // Поля мощи/рейтинга приехали — показаны, а не прочерк.
-    expect(rows[0].textContent).toContain('420');
-    // Вкладки навигации.
-    expect(screen.getByRole('tab', { name: 'Search' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Rating' })).toBeTruthy();
+describe('AllianceBrowser · экраны до вступления (V3)', () => {
+  // Пакет alliance-complete-pack: ровно три вкладки, рейтинга и таблицы мест
+  // здесь нет, а слава — главный показатель карточки.
+  const listOnly = (extra = {}) => api.mockImplementation((url, body) => {
+    if (url === '/api/guild/list') return Promise.resolve({ guilds: GUILDS });
+    if (url === '/api/alliance/config') return Promise.resolve({ createCostCrystals: 500, createFreeLordLevel: 15 });
+    if (String(url).startsWith('/api/guild/applications/')) return Promise.resolve({ applications: extra.applications || [] });
+    if (url === '/api/guild/join') return Promise.resolve(extra.join ? extra.join(body) : { guild: { id: body.guildId } });
+    if (url === '/api/guild/application/cancel') return Promise.resolve({ ok: true });
+    return Promise.resolve({});
   });
 
-  it('быстрый вход зовёт join первого открытого альянса', async () => {
-    api.mockImplementation((url, body) => {
-      if (url === '/api/guild/list') return Promise.resolve({ guilds: GUILDS });
-      if (url === '/api/alliance/config') return Promise.resolve({});
-      if (url === '/api/guild/join') return Promise.resolve({ guild: { id: body.guildId } });
-      return Promise.resolve({});
-    });
-    const onJoined = vi.fn();
-    wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={onJoined} />);
+  it('показывает три вкладки и карточки альянсов без рейтинга', async () => {
+    listOnly();
+    const { container } = wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll('.al-br__card').length).toBe(2));
 
-    await waitFor(() => expect(screen.getAllByTestId('alliance-row').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByText(/Quick join/i));
+    for (const name of ['Find alliance', 'My applications', 'Create']) {
+      expect(screen.getByText(name)).toBeTruthy();
+    }
+    // Вкладки поиска и рейтинга пакетом запрещены.
+    expect(screen.queryByText('Rating')).toBeNull();
+    const first = container.querySelector('.al-br__card');
+    expect(first.textContent).toContain('Blood Wolves');
+    expect(first.textContent).toContain('12/30');
+    // Слава — крупным, мощь — второстепенным: оба показателя на месте.
+    expect(first.querySelector('.al-br__glory')).toBeTruthy();
+    expect(first.querySelector('.al-br__power')).toBeTruthy();
+  });
+
+  it('поиск фильтрует по имени и тегу прямо во вкладке «Найти»', async () => {
+    listOnly();
+    const { container } = wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll('.al-br__card').length).toBe(2));
+
+    fireEvent.change(screen.getByPlaceholderText(/Alliance name or tag/i), { target: { value: 'iron' } });
+    const cards = container.querySelectorAll('.al-br__card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Iron Pact');
+  });
+
+  it('«Подобрать альянс» открывает карточку, и вступление идёт из неё', async () => {
+    const onJoined = vi.fn();
+    listOnly();
+    wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={onJoined} />);
+    await waitFor(() => expect(document.querySelectorAll('.al-br__card').length).toBe(2));
+
+    fireEvent.click(screen.getByText(/Match me/i));
+    // Пакет требует подробную карточку ДО вступления, а не мгновенный join.
+    await waitFor(() => expect(document.querySelector('.al-br__details')).toBeTruthy());
+    expect(onJoined).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await waitFor(() => expect(onJoined).toHaveBeenCalledWith({ id: 'g1' }));
   });
 
-  it('вкладка поиска фильтрует по имени/тегу', async () => {
-    api.mockImplementation((url) => {
-      if (url === '/api/guild/list') return Promise.resolve({ guilds: GUILDS });
-      return Promise.resolve({});
+  it('вкладка «Мои заявки» показывает статусы и отзывает только ожидающую', async () => {
+    listOnly({
+      applications: [
+        { guildId: 'g2', name: 'Iron Pact', tag: 'IP', status: 'pending', at: Date.now(), expiresAt: Date.now() + 86400000 },
+        { guildId: 'g3', name: 'Ash Order', tag: 'ASH', status: 'rejected', at: Date.now(), resolvedAt: Date.now() },
+      ],
     });
-    wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={() => {}} />);
-    await waitFor(() => expect(screen.getAllByTestId('alliance-row').length).toBeGreaterThan(0));
+    const { container } = wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll('.al-br__card').length).toBe(2));
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Search' }));
-    fireEvent.change(screen.getByPlaceholderText(/Search by name or tag/i), { target: { value: 'iron' } });
-    const rows = screen.getAllByTestId('alliance-row');
-    expect(rows.length).toBe(1);
-    expect(rows[0].textContent).toContain('Iron Pact');
+    fireEvent.click(screen.getByText('My applications'));
+    await waitFor(() => expect(container.querySelectorAll('.al-br__app').length).toBe(2));
+    expect(screen.getByText('Pending')).toBeTruthy();
+    expect(screen.getByText('Rejected')).toBeTruthy();
+    // Отозвать можно только ожидающую — кнопка ровно одна.
+    const cancels = screen.getAllByText('Withdraw');
+    expect(cancels.length).toBe(1);
+    fireEvent.click(cancels[0]);
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/guild/application/cancel', { userId: 'u9', guildId: 'g2' }));
+  });
+
+  it('создание проверяет название и тег до отправки', async () => {
+    listOnly();
+    const { container } = wrap(<AllianceBrowser userId="u9" lordLevel={20} onJoined={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll('.al-br__card').length).toBe(2));
+
+    fireEvent.click(screen.getByText('Create'));
+    const submit = container.querySelector('.al-br__submit');
+    expect(submit.disabled).toBe(true);
+
+    const nameInput = container.querySelectorAll('.al-br__fields input')[0];
+    fireEvent.change(nameInput, { target: { value: 'Blood Wolves' } });
+    expect(screen.getByText('Name is taken')).toBeTruthy();
+    expect(submit.disabled).toBe(true);
+
+    fireEvent.change(nameInput, { target: { value: 'Night Vigil' } });
+    await waitFor(() => expect(container.querySelector('.al-br__submit').disabled).toBe(false));
   });
 });
 

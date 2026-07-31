@@ -46,6 +46,9 @@ const {
   buildingUpgradeCost,
   techUpgradeCost,
   techResourceCost,
+  SHIELD_SHAPES,
+  EMBLEM_SYMBOLS,
+  EMBLEM_COLORS,
 } = require('./alliance-config');
 const { currentGameSeason } = require('./game-season');
 
@@ -57,6 +60,30 @@ function defaultBuildings() {
 
 function defaultEmblem(icon = '🛡️') {
   return { shield: 'kite', symbol: icon, color: '#8b1a1a' };
+}
+
+/**
+ * Гербы пакета alliance-complete-pack (1.9.31): пять готовых рисунков и три
+ * цветовых акцента. Прежняя модель (щит + символ + цвет) остаётся для старых
+ * альянсов — новые поля art/tint просто добавляются сверху.
+ */
+const EMBLEM_ARTS = ['vanguard-blade', 'blood-raven', 'iron-crown', 'dragon-fang', 'blood-eye'];
+const EMBLEM_TINTS = ['crimson', 'violet', 'gold'];
+
+/**
+ * Чистит присланный клиентом герб. Раньше createGuild клал объект как есть — в
+ * профиль альянса попадало что угодно, включая чужую разметку.
+ */
+function sanitizeEmblem(raw, icon = '🛡️') {
+  const base = defaultEmblem(icon);
+  if (!raw || typeof raw !== 'object') return base;
+  const out = { ...base };
+  if (typeof raw.shield === 'string' && SHIELD_SHAPES.includes(raw.shield)) out.shield = raw.shield;
+  if (typeof raw.symbol === 'string' && EMBLEM_SYMBOLS.includes(raw.symbol)) out.symbol = raw.symbol;
+  if (typeof raw.color === 'string' && EMBLEM_COLORS.includes(raw.color)) out.color = raw.color;
+  if (typeof raw.art === 'string' && EMBLEM_ARTS.includes(raw.art)) out.art = raw.art;
+  if (typeof raw.tint === 'string' && EMBLEM_TINTS.includes(raw.tint)) out.tint = raw.tint;
+  return out;
 }
 
 function createFortState(template, previous = null) {
@@ -1282,7 +1309,18 @@ function validateTag(tag) {
   return t;
 }
 
+/**
+ * Срок жизни заявки в альянс (1.9.31): экран «Мои заявки» показывает статус
+ * «Истекла», а офицеру такая заявка больше не мешает — семь дней хватает,
+ * чтобы её рассмотреть.
+ */
+const APPLICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 module.exports = {
+  APPLICATION_TTL_MS,
+  EMBLEM_ARTS,
+  EMBLEM_TINTS,
+  sanitizeEmblem,
   ensureUserAllianceFields,
   ensureAllianceGuild,
   readGuildProcessed,

@@ -137,3 +137,12 @@
   font-size: 2.8cqw;
   color: #7ee0a0;
 }
+
+/* V3 (1.9.31): значки ролей, вклада и меню — картинки пакета. */
+.al-mems__shield { width: 5cqw; height: 5cqw; object-fit: contain; }
+.al-mems__contrib-icon { width: 2.6cqw; height: 2.6cqw; object-fit: contain; margin-right: 0.6cqw; vertical-align: -0.4cqw; }
+.al-mems__menu-btn img { width: 4cqw; height: 4cqw; object-fit: contain; }
+.al-mems__action { gap: 1.2cqw; }
+.al-mems__action-icon { width: 4cqw; height: 4cqw; object-fit: contain; }
+.al-mems__search-icon { pointer-events: none; object-fit: contain; }
+.al-mems__search { padding-left: 6cqw; }

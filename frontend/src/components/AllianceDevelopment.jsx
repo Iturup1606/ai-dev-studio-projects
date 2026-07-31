@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
-import { allianceAsset } from '../utils/allianceAssets';
+import { allianceIcon } from '../utils/allianceAssetsV3';
 import './AllianceDevelopment.css';
 
 /**
@@ -19,16 +19,25 @@ import './AllianceDevelopment.css';
  * приезжает с /api/alliance/config, чтобы формула не разъезжалась с бэкендом.
  */
 
+// Иконки зданий — по карте пакета: совет, академия, казначейство, казармы.
 const BUILDING_ART = {
-  council_hall: 'buildings/building-council',
-  barracks: 'buildings/building-barracks',
-  treasury: 'buildings/building-treasury',
-  academy: 'buildings/building-academy',
+  council_hall: 'building-council',
+  barracks: 'building-barracks',
+  treasury: 'building-treasury',
+  academy: 'building-academy',
 };
 
 const COST_ORDER = ['glory', 'gold', 'wood', 'stone', 'iron'];
 
 /** Краткая строка под названием свёрнутой карточки — как в макете. */
+/** Категории дерева технологий — иконки пакета по карте размещения. */
+const TECH_ART = {
+  combat: 'technology-combat',
+  economy: 'technology-economy',
+  support: 'technology-support',
+  boss: 'technology-boss-siege',
+};
+
 function buildingSummary(id, guild, t) {
   switch (id) {
     case 'council_hall':
@@ -53,9 +62,15 @@ export default function AllianceDevelopment({
   busy,
   onUpgradeBuilding,
   onUpgradeTech,
+  inner: innerProp,
+  onInner,
 }) {
   const { t } = useI18n();
-  const [inner, setInner] = useState('buildings');
+  // Подвкладка управляется снаружи: у «Зданий» и «Технологий» РАЗНЫЕ фоны, и
+  // выбор должен доехать до сцены (пакет запрещает один фон на два экрана).
+  const [innerLocal, setInnerLocal] = useState('buildings');
+  const inner = innerProp || innerLocal;
+  const setInner = onInner || setInnerLocal;
   const [openId, setOpenId] = useState('council_hall');
 
   const buildings = Object.values(config?.buildings || {});
@@ -110,7 +125,7 @@ export default function AllianceDevelopment({
                   aria-expanded={open}
                   onClick={() => setOpenId(open ? null : b.id)}
                 >
-                  <NavIcon src={allianceAsset(BUILDING_ART[b.id] || 'buildings/building-council')} alt="" className="al-dev__card-art" />
+                  <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" />
                   <span className="al-dev__card-title">
                     <b>{b.nameKey ? t(b.nameKey) : b.name}</b>
                     <em>{t('alliance.dev.lvl', { n: lvl })}</em>
@@ -179,6 +194,7 @@ export default function AllianceDevelopment({
             return (
               <div key={tech.id} className={`al-dev__tech-row${locked ? ' is-locked' : ''}`}>
                 <div className="al-dev__tech-head">
+                  <NavIcon src={allianceIcon(TECH_ART[tech.category] || 'technology-combat')} alt="" className="al-dev__tech-icon" />
                   <b>{tech.nameKey ? t(tech.nameKey) : tech.name}</b>
                   <em>{lvl} / {tech.maxLevel}</em>
                 </div>

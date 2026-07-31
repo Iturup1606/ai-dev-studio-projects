@@ -556,6 +556,29 @@ html, body, #root {
   display: none;
 }
 
+.content-area--alliance {
+  padding: 0;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  background: #070504;
+}
+/* Сцена альянса тянется на всю игровую область: пропорция макета 941×1672
+   оставляла бы чёрную полосу снизу, а пакет требует экран без полей.
+   Тянем флексом — height: 100% в прокручиваемом контейнере схлопывался в ноль. */
+.content-area--alliance { display: flex; flex-direction: column; }
+.content-area--alliance .tab-content.alliance-tab { flex: 1; display: flex; min-height: 0; }
+.content-area--alliance .tab-content.alliance-tab > .al-stage {
+  flex: 1;
+  aspect-ratio: auto;
+  min-height: 0;
+}
+.content-area--alliance .tab-content.alliance-tab {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .content-area--scene {
   padding: 0;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
@@ -7164,6 +7187,8 @@ html, body, #root {
   border: 2px solid rgba(255,220,140,0.5); flex-shrink: 0;
   box-shadow: 0 2px 8px rgba(0,0,0,0.4);
 }
+/* Герб-картинка пакета: без заливки и клипа — рисунок уже в форме щита. */
+.alliance-emblem--art { background: none !important; object-fit: contain; clip-path: none; }
 .alliance-emblem--kite { clip-path: polygon(50% 0%, 100% 15%, 100% 85%, 50% 100%, 0% 85%, 0% 15%); border-radius: 4px; }
 .alliance-emblem--heater { border-radius: 4px 4px 50% 50%; }
 .alliance-emblem--round { border-radius: 50%; }

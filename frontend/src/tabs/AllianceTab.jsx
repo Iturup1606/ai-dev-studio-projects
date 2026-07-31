@@ -10,7 +10,7 @@ import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
 import AllianceStage from '../components/AllianceStage';
 import AllianceSettingsSheet from '../components/AllianceSettingsSheet';
-import { ALLIANCE_LAYOUT, box } from '../components/allianceLayout';
+import { ALLIANCE_LAYOUT, box } from '../components/allianceLayoutV3';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
@@ -300,7 +300,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
   );
 }
 
-function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate }) {
+function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, devTab, onDevTab }) {
   const { t } = useI18n();
   const [config, setConfig] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -387,6 +387,8 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate }) {
         busy={busy}
         onUpgradeBuilding={upgradeBuilding}
         onUpgradeTech={upgradeTech}
+        inner={devTab}
+        onInner={onDevTab}
       />
 
       {/* Ниже — управление: помощь соратникам, сундуки альянса и настройки.
@@ -885,6 +887,9 @@ function AllianceScreen({
   const [tab, setTab] = useState('overview');
   // Подэкран «Битв»: null — три карточки, иначе открытый режим.
   const [battleView, setBattleView] = useState(null);
+  // Подвкладка «Развития»: у «Зданий» и «Технологий» разные полноэкранные фоны,
+  // поэтому выбор живёт здесь, а не внутри панели.
+  const [devTab, setDevTab] = useState('buildings');
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -910,7 +915,9 @@ function AllianceScreen({
   // пакет прямо требует, чтобы этот экран только ВЁЛ в уже работающие режимы.
   // 1.9.26: чата в альянсе нет — переписка живёт в почте (Вестник). Пятая
   // плашка фона отдана кнопке перехода туда, чтобы место не пустовало.
-  const SECTIONS = ['overview', 'development', 'battles', 'members'];
+  // Пять вкладок пакета V3: чата нет, пятая — «Настройки» (переписка альянса
+  // живёт в почте). Порядок фиксирован картой ассетов.
+  const SECTIONS = ['overview', 'development', 'battles', 'members', 'settings'];
   const contentBox = box(ALLIANCE_LAYOUT.SHELL[tab]?.content);
 
   return (
@@ -923,12 +930,12 @@ function AllianceScreen({
           вёрстка, и получались двойные рамки и «шапка на шапке». */}
       <AllianceStage
         tab={tab}
+        screen={tab === 'development' ? (devTab === 'tech' ? 'technologies' : 'buildings') : tab}
         sections={SECTIONS}
         guild={guild}
         resources={resources}
         onHome={onHome}
         onTab={(id) => { setTab(id); setBattleView(null); }}
-        canEditSettings={isMagister}
       >
         {tab === 'overview' && (
           <AllianceOverviewPanel
@@ -976,6 +983,8 @@ function AllianceScreen({
                 canManage={canManage}
                 onUpdate={updateGuild}
                 onUserUpdate={onUserUpdate}
+                devTab={devTab}
+                onDevTab={setDevTab}
               />
             )}
             {tab === 'battles' && battleView && (
@@ -1068,6 +1077,7 @@ export default function AllianceTab({
         lordLevel={lordLevel}
         onJoined={setGuild}
         onUserUpdate={onUserUpdate}
+        onHome={onHome}
       />
     );
   }

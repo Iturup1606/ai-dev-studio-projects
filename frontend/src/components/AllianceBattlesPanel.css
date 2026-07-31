@@ -29,3 +29,6 @@
 .al-battles__cta {
   font-size: 3.4cqw;
 }
+
+/* V3: иконка таймера пакета в строке состояния. */
+.al-battles__line-icon { width: 3cqw; height: 3cqw; object-fit: contain; }

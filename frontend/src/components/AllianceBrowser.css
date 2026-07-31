@@ -1,0 +1,241 @@
+/* Экраны альянса до вступления (V3, 1.9.31).
+ *
+ * Сцена и рамки приходят с фона пакета — здесь только содержимое: карточки,
+ * поля, чипы фильтров и статусы заявок. Своих рамок не рисуем: на картинке они
+ * уже есть, вторая окантовка читалась бы как ошибка вёрстки.
+ */
+
+.al-stage--browser { background-position: center; }
+
+.al-br__title {
+  font-family: 'Cinzel', serif;
+  font-size: 5.2cqw;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f0d79b;
+  text-shadow: 0 0.4cqw 1.2cqw rgba(0, 0, 0, 0.9);
+}
+.al-br__subtitle {
+  font-size: 2.4cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a8977c;
+}
+
+.al-br__msg {
+  position: absolute;
+  left: 10%;
+  top: 24.2%;
+  width: 80%;
+  margin: 0;
+  text-align: center;
+  font-size: 2.4cqw;
+  color: #e8c9a0;
+}
+.al-br__msg--error { color: #ff9a8a; }
+
+/* ── Поиск и фильтры ── */
+.al-br__search {
+  padding: 0 2cqw 0 7cqw;
+  border: 0;
+  border-radius: 1cqw;
+  background: transparent;
+  color: #f0e2c4;
+  font-size: 2.6cqw;
+  outline: none;
+}
+.al-br__search::placeholder { color: #8d7d67; }
+.al-br__search-icon { object-fit: contain; pointer-events: none; }
+
+.al-br__filter-btn img { width: 60%; height: 60%; object-fit: contain; }
+.al-br__filter-btn.is-on { filter: drop-shadow(0 0 1cqw rgba(220, 90, 60, 0.8)); }
+
+.al-br__chip {
+  gap: 0.8cqw;
+  font-size: 2cqw;
+  color: #c3b191;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.al-br__chip img { width: 3cqw; height: 3cqw; object-fit: contain; }
+.al-br__chip.is-on { color: #f7e7c0; text-shadow: 0 0 0.8cqw rgba(220, 90, 60, 0.7); }
+
+/* ── Списки: строки садятся в нарисованные рамки ── */
+.al-br__list { position: absolute; }
+.al-br__row { position: absolute; left: 0; right: 0; }
+.al-br__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #8d7d67;
+  font-size: 2.6cqw;
+  text-align: center;
+}
+
+.al-br__card,
+.al-br__app {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  width: 100%;
+  height: 86%;
+  padding: 0 2cqw;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.al-br__app { cursor: default; }
+
+.al-br__card-emblem { flex: none; display: grid; place-items: center; width: 16%; }
+.al-br__card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4cqh; }
+.al-br__card-name {
+  font-family: 'Cinzel', serif;
+  font-size: 2.8cqw;
+  color: #f0d79b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-br__card-line {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 2.1cqw;
+  color: #b7a382;
+  white-space: nowrap;
+}
+.al-br__card-line img { width: 2.6cqw; height: 2.6cqw; object-fit: contain; }
+
+/* Слава — главный показатель карточки, мощь и активность меньше и тусклее. */
+.al-br__glory { display: inline-flex; align-items: center; gap: 0.6cqw; font-size: 2.6cqw; color: #f7d98a; }
+.al-br__power,
+.al-br__activity { display: inline-flex; align-items: center; gap: 0.5cqw; font-size: 2cqw; color: #9d8c72; font-style: normal; }
+
+.al-br__card-mode {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4cqh;
+  width: 22%;
+  font-size: 1.9cqw;
+  color: #d8c39c;
+  text-transform: uppercase;
+  text-align: center;
+}
+.al-br__card-mode img { width: 4cqw; height: 4cqw; object-fit: contain; }
+.al-br__card-mode.is-app { color: #e8a87c; }
+
+/* ── Мои заявки ── */
+.al-br__strip {
+  gap: 1.2cqw;
+  font-size: 2.2cqw;
+  color: #c3b191;
+  text-align: center;
+}
+.al-br__strip img { width: 3.4cqw; height: 3.4cqw; object-fit: contain; }
+
+.al-br__app-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5cqh; width: 26%; }
+.al-br__status {
+  font-style: normal;
+  font-size: 2.1cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.al-br__status--pending { color: #e8c9a0; }
+.al-br__status--accepted { color: #7ee0a0; }
+.al-br__status--rejected { color: #ff8f80; }
+.al-br__status--expired { color: #8d7d67; }
+.al-br__app.is-expired,
+.al-br__app.is-rejected { opacity: 0.65; }
+
+.al-br__app-cancel {
+  padding: 0.4cqh 1.4cqw;
+  border: 1px solid rgba(196, 155, 74, 0.6);
+  border-radius: 0.8cqw;
+  background: rgba(20, 12, 10, 0.8);
+  color: #e8c9a0;
+  font-size: 1.9cqw;
+  cursor: pointer;
+}
+.al-br__app-cancel:disabled { opacity: 0.5; cursor: default; }
+
+/* ── Создание ── */
+.al-br__preview { flex-direction: column; gap: 1cqh; }
+.al-br__preview img { width: 68%; height: auto; max-height: 74%; object-fit: contain; }
+.al-br__preview b {
+  font-family: 'Cinzel', serif;
+  font-size: 3cqw;
+  color: #f0d79b;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.al-br__art img { width: 78%; height: 78%; object-fit: contain; opacity: 0.55; }
+.al-br__art.is-on img { opacity: 1; filter: drop-shadow(0 0 1cqw rgba(220, 90, 60, 0.75)); }
+
+.al-br__tint {
+  font-size: 2.1cqw;
+  text-transform: uppercase;
+  color: #9d8c72;
+}
+.al-br__tint.is-on { color: #f7e7c0; text-shadow: 0 0 0.8cqw rgba(220, 90, 60, 0.7); }
+
+.al-br__fields { flex-direction: column; gap: 0.8cqh; padding: 0 2cqw; }
+.al-br__fields label { display: flex; align-items: center; gap: 1.4cqw; width: 100%; font-size: 2.2cqw; color: #b7a382; }
+.al-br__fields label > span { flex: none; width: 28%; text-transform: uppercase; }
+.al-br__fields input,
+.al-br__fields select {
+  flex: 1;
+  min-width: 0;
+  height: 3.4cqh;
+  padding: 0 1.4cqw;
+  border: 1px solid rgba(196, 155, 74, 0.45);
+  border-radius: 0.8cqw;
+  background: rgba(14, 10, 8, 0.75);
+  color: #f0e2c4;
+  font-size: 2.2cqw;
+}
+.al-br__field-error { flex: none; font-style: normal; font-size: 1.8cqw; color: #ff8f80; }
+
+.al-br__joinmode { gap: 2cqw; }
+.al-br__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 0.6cqh 2cqw;
+  border: 1px solid rgba(196, 155, 74, 0.4);
+  border-radius: 1cqw;
+  background: transparent;
+  color: #9d8c72;
+  font-size: 2.1cqw;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.al-br__mode img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; }
+.al-br__mode.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.9); box-shadow: 0 0 1.6cqw rgba(214, 72, 48, 0.35) inset; }
+
+.al-br__summary { gap: 1cqw; font-size: 2.4cqw; color: #d8c39c; }
+.al-br__submit { gap: 1.4cqw; font-size: 3cqw; }
+.al-br__submit img { width: 4.4cqw; height: 4.4cqw; object-fit: contain; }
+
+/* ── Подробная карточка перед вступлением ── */
+.al-br__details { max-width: 420px; }
+.al-br__details-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.al-br__details-head b { font-family: 'Cinzel', serif; font-size: 18px; color: #f0d79b; }
+.al-br__details-head p { margin: 4px 0 0; font-size: 13px; color: #9d8c72; }
+.al-br__details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0 0 14px; }
+.al-br__details-grid dt { font-size: 12px; color: #8d7d67; text-transform: uppercase; }
+.al-br__details-grid dd { margin: 2px 0 0; font-size: 15px; color: #f0e2c4; }
+.al-br__details-actions { display: flex; gap: 10px; }
+.al-br__details-actions .btn { flex: 1; }

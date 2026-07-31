@@ -237,11 +237,9 @@ function registerAllianceRoutes(app, deps) {
     }
     if (emblem) {
       // Фильтр по допустимым значениям конфига — в emblem попадал любой мусор.
-      const next = { ...guild.emblem };
-      if (SHIELD_SHAPES.includes(emblem.shield)) next.shield = emblem.shield;
-      if (EMBLEM_SYMBOLS.includes(emblem.symbol)) next.symbol = emblem.symbol;
-      if (EMBLEM_COLORS.includes(emblem.color)) next.color = emblem.color;
-      guild.emblem = next;
+      // sanitizeEmblem знает и про новые поля пакета: art (пять гербов) и tint
+      // (три цветовых акцента).
+      guild.emblem = alliance.sanitizeEmblem({ ...guild.emblem, ...emblem }, guild.icon);
     }
     saveDataToDisk();
     res.json({ alliance: await publicAllianceFull(guild, userId) });
@@ -288,6 +286,30 @@ function registerAllianceRoutes(app, deps) {
         if (guild.members.length >= alliance.maxMembersForAlliance(guild)) return res.status(400).json({ error: 'Альянс полон' });
       }
       guild.applications.splice(idx, 1);
+      // Решение записываем в профиль заявителя: в альянсе заявки уже нет, а
+      // экран «Мои заявки» должен показать «Принята» или «Отклонена».
+      // Идемпотентно: повторный резолв той же заявки не плодит записи.
+      if (applicant || !accept) {
+        const target = applicant || users[applicantId] || (findUser ? await findUser(applicantId) : null);
+        if (target) {
+          if (!Array.isArray(target.allianceApplications)) target.allianceApplications = [];
+          const log = target.allianceApplications;
+          const prev = log.findIndex((r) => r.guildId === guild.id);
+          const row = {
+            guildId: guild.id,
+            name: guild.name,
+            tag: guild.tag,
+            emblem: guild.emblem,
+            level: guild.level,
+            at: prev >= 0 ? log[prev].at : Date.now(),
+            resolvedAt: Date.now(),
+            status: accept ? 'accepted' : 'rejected',
+          };
+          if (prev >= 0) log[prev] = row; else log.push(row);
+          // Держим журнал коротким: экран показывает недавние заявки.
+          if (log.length > 20) log.splice(0, log.length - 20);
+        }
+      }
       if (accept) {
         guild.members.push(applicantId);
         applicant.guildId = guild.id;

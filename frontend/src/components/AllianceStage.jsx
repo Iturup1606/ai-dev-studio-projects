@@ -3,54 +3,55 @@ import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import { AllianceEmblem } from './AllianceEmblem';
-import { allianceBg } from '../utils/allianceAssets';
-import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { allianceBgV3, allianceIcon } from '../utils/allianceAssetsV3';
+import { SHELL, box } from './allianceLayoutV3';
 import useStageEditor, { StageEditContext } from './useStageEditor';
 import './AllianceStage.css';
 
 /**
- * Каркас экрана альянса (1.9.25): фон пакета работает как СЕТКА, а не подложка.
+ * Каркас внутренних экранов альянса (V3, пакет alliance-internal-v2).
  *
- * Раньше поверх фона лежала обычная вёрстка — получались двойные рамки и
- * «шапка на шапке»: фон рисовал свою планку ресурсов и свои вкладки, а сверху
- * шли ещё наши. Теперь планка, герб, название и вкладки встают ровно в те
- * рамки, что нарисованы на картинке (координаты — в allianceLayout.js).
+ * Фон каждой вкладки — СВОЙ и на весь экран: на нём нарисованы пустые рамки, а
+ * числа, подписи и кнопки живут в React поверх. У каждого фона своя высота
+ * шапки и своя полоса вкладок, поэтому геометрия берётся из SHELL по экрану, а
+ * не одна на всех (координаты сняты с самих картинок).
  *
- * Содержимое раздела приходит через children и позиционируется теми же долями.
+ * Вкладок ровно пять: ОБЗОР, РАЗВИТИЕ, БИТВЫ, УЧАСТНИКИ, НАСТРОЙКИ. Чат убран —
+ * переписка альянса живёт в почте.
  */
 
 const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
 
 export default function AllianceStage({
   tab,
+  screen,
   sections,
   guild,
   resources,
   onHome,
   onTab,
-  canEditSettings = false,
   children,
 }) {
   const { t } = useI18n();
-  const shell = ALLIANCE_LAYOUT.SHELL[tab] || ALLIANCE_LAYOUT.SHELL.overview;
+  const bgKey = screen || tab;
+  const shell = SHELL[bgKey] || SHELL.overview;
   // Режим правки: владелец включает «✎», двигает блоки и забирает координаты.
   const editor = useStageEditor();
   const [copied, setCopied] = useState('');
-  const at = (key, rect) => editor.styleFor(`${tab}.${key}`, box(rect));
+  const at = (key, rect) => editor.styleFor(`${bgKey}.${key}`, box(rect));
 
   return (
     <div
       className={`al-stage${editor.editing ? ' is-editing' : ''}`}
-      style={{ '--al-stage-bg': `url(${allianceBg(tab)})` }}
+      style={{ '--al-stage-bg': `url(${allianceBgV3(bgKey)})` }}
       ref={editor.stageRef}
       {...editor.handlers}
     >
-      {/* Планка: «Домой» и каждый ресурс — отдельный блок (1.9.27), чтобы их
-          можно было двигать поштучно в режиме правки. */}
+      {/* Верхняя планка: «домой» и четыре ресурса казны — каждый в свою рамку. */}
       <button
         type="button"
         className="al-stage__box al-stage__hit al-stage__home"
-        data-edit-key={`${tab}.home`}
+        data-edit-key={`${bgKey}.home`}
         style={at('home', shell.home)}
         onClick={onHome}
       >
@@ -60,31 +61,38 @@ export default function AllianceStage({
         <span
           key={res}
           className="al-stage__box al-stage__res"
-          data-edit-key={`${tab}.res${i}`}
-          style={at(`res${i}`, shell.res?.[i])}
+          data-edit-key={`${bgKey}.res${i}`}
+          style={at(`res${i}`, shell.res[i])}
         >
           <ResourceIcon type={res} size="sm" />
           {fmt(Math.floor(resources?.[res] || 0))}
         </span>
       ))}
 
-      {/* Герб — в свою рамку шапки. */}
-      <div className="al-stage__box al-stage__emblem" data-edit-key={`${tab}.emblem`} style={at('emblem', shell.emblem)}>
+      {/* Герб — в нарисованный щит слева от названия. */}
+      <div
+        className="al-stage__box al-stage__emblem"
+        data-edit-key={`${bgKey}.emblem`}
+        style={at('emblem', shell.emblem)}
+      >
         <AllianceEmblem emblem={guild?.emblem} size={64} />
       </div>
 
-      {/* Название, уровень и состав — тоже по отдельности. */}
-      <b className="al-stage__box al-stage__name" data-edit-key={`${tab}.name`} style={at('name', shell.name)}>
-        [{guild?.tag}] {guild?.name}
-      </b>
-      <span className="al-stage__box al-stage__lvl" data-edit-key={`${tab}.lvl`} style={at('lvl', shell.lvl)}>
-        {t('alliance.lvlShort', { n: guild?.level })}
-      </span>
-      <span className="al-stage__box al-stage__members" data-edit-key={`${tab}.members`} style={at('members', shell.members)}>
-        <span aria-hidden>👥</span> {guild?.memberCount} / {guild?.maxMembers}
-      </span>
+      {/* Название, уровень и состав — столбиком в правой части шапки. */}
+      <div
+        className="al-stage__box al-stage__ident"
+        data-edit-key={`${bgKey}.ident`}
+        style={at('ident', shell.ident)}
+      >
+        <b className="al-stage__name">[{guild?.tag}] {guild?.name}</b>
+        <span className="al-stage__lvl">{t('alliance.lvlShort', { n: guild?.level })}</span>
+        <span className="al-stage__members">
+          <img src={allianceIcon('members-count')} alt="" aria-hidden className="al-stage__ico" />
+          {guild?.memberCount} / {guild?.maxMembers}
+        </span>
+      </div>
 
-      {/* Пять вкладок — в свои плашки. Подпись, без иконок: так на макете. */}
+      {/* Пять вкладок в свои плашки. Активная подсвечена самим фоном. */}
       {sections.map((id, i) => {
         const col = shell.tabs.cols[i];
         if (!col) return null;
@@ -93,37 +101,21 @@ export default function AllianceStage({
             key={id}
             type="button"
             className={`al-stage__box al-stage__hit al-stage__tab${tab === id ? ' is-active' : ''}`}
-            data-edit-key={`${tab}.tab${i}`}
-            style={at(`tab${i}`, { left: col[0], top: shell.tabs.top, width: col[1], height: shell.tabs.height })}
+            data-edit-key={`${bgKey}.tab${i}`}
+            style={at(`tab${i}`, { left: col[0], width: col[1], top: shell.tabs.top, height: shell.tabs.height })}
             onClick={() => onTab(id)}
+            aria-current={tab === id ? 'page' : undefined}
           >
             {t(`alliance.sections.${id}`)}
           </button>
         );
       })}
 
-      {/* Пятая плашка — раздел «Настройки» (1.9.27): открывается на весь
-          экран, как остальные разделы. Менять их может только Магистр. */}
-      {shell.tabs.cols[4] && (
-        <button
-          type="button"
-          className={`al-stage__box al-stage__hit al-stage__tab${tab === 'settings' ? ' is-active' : ''}`}
-          data-edit-key={`${tab}.tab4`}
-          style={at('tab4', { left: shell.tabs.cols[4][0], top: shell.tabs.top, width: shell.tabs.cols[4][1], height: shell.tabs.height })}
-          disabled={!canEditSettings}
-          onClick={() => onTab('settings')}
-        >
-          {t('alliance.sections.settings')}
-        </button>
-      )}
-
-      <StageEditContext.Provider value={{ at, tab }}>
+      <StageEditContext.Provider value={{ at, tab: bgKey }}>
         {children}
       </StageEditContext.Provider>
 
-      {/* Меню правки: включается «✎», блоки таскаются пальцем, угол тянется
-          за правый нижний край. Значения — в процентах сцены, как в
-          allianceLayout.js, чтобы их можно было перенести в код как есть. */}
+      {/* Меню правки: «✎» включает перетаскивание, «⧉» кладёт координаты в буфер. */}
       <div className="al-stage__editor">
         <button
           type="button"
