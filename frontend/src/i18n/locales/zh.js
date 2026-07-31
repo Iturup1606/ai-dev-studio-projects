@@ -249,6 +249,7 @@ export default {
     collapse: '收起',
     expandHint: '点击 — 完整描述',
     skillLevelArrow: '{n}级 →',
+    skillGain: '强度 +{n}%',
     notEnough: '不足：{parts}',
     upgradeFailed: '升级失败',
     expertiseIntro: '每点提供 +{flat} 属性（固定）。每项属性最多 {max} 点。',
@@ -1861,6 +1862,7 @@ export default {
   skillChip: {
     dmgAbs: '伤害 {n}', dmgPct: '伤害 {n}%', healPct: '治疗 {n}%',
     teamHeal: '团队治疗', mark: '标记', lifesteal: '吸血', taunt: '嘲讽', antiHeal: '反治疗', aoe: '范围',
+    effectPct: '效果 +{n}%', effectBase: '基础强度',
     dur1: '1 回合', durN: '{n} 回合', noCd: '无冷却', cd: '冷却 {n}',
   },
   expertiseStat: { str: '攻击', int: '智力', sta: '生命', agi: '速度', acc: '暴击' },

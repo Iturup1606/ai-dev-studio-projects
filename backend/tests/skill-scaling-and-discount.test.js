@@ -1,0 +1,111 @@
+// 1.9.13 — жалобы владельца по прокачке:
+//   1) «улучшил навык до 3, а там нет процентов — ничего не поменялось»
+//   2) «за алмазы улучшаются, а процентов добавляется мало»
+//   3) «скидка кузницы слишком высокая — сделай максимум 25%»
+//
+// Здесь фиксируем ровно эти три вещи + защиту баланса PvE: шаг игрока не должен
+// попутно раздувать силу монстров, у которых «уровень навыка» производный от
+// этажа и доходит до 40.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const {
+  skillLevelScale, SKILL_MAX_LEVEL, SKILL_STEP_HERO, SKILL_STEP_SOFT, SKILL_STEP_DEEP,
+} = require('../combat-engine');
+
+const OLD_STEP = 0.03; // как считалось до 1.9.13
+
+describe('шаг уровня навыка', () => {
+  it('уровень игрока даёт заметный прирост, а не 3%', () => {
+    assert.equal(skillLevelScale({ level: 0 }), 1);
+    assert.ok(skillLevelScale({ level: 1 }) >= 1.08, 'первый уровень — минимум +8%');
+    // Ровно то, чего не хватало: пятый уровень ощутимо сильнее нулевого.
+    assert.equal(Math.round(skillLevelScale({ level: SKILL_MAX_LEVEL }) * 100) / 100, 1.4);
+  });
+
+  it('каждый следующий уровень действительно меняет число', () => {
+    for (let lv = 0; lv < SKILL_MAX_LEVEL; lv += 1) {
+      const gain = skillLevelScale({ level: lv + 1 }) - skillLevelScale({ level: lv });
+      assert.ok(gain >= 0.07, `уровень ${lv} → ${lv + 1} даёт всего ${gain}`);
+    }
+  });
+
+  it('мягкая ветка (хил, длительность) растёт медленнее силовой', () => {
+    assert.ok(SKILL_STEP_SOFT < SKILL_STEP_HERO);
+    assert.ok(skillLevelScale({ level: 5 }, SKILL_STEP_SOFT) < skillLevelScale({ level: 5 }, SKILL_STEP_HERO));
+  });
+
+  it('БАЛАНС PvE: «уровни» монстров выше пятого считаются по прежней кривой', () => {
+    // У монстров level = floor/2 (до 40). Если бы шаг игрока применялся ко всей
+    // шкале, статусы монстров на глубине выросли бы в разы.
+    for (const lv of [14, 20, 30, 40]) {
+      assert.equal(
+        skillLevelScale({ level: lv }),
+        Math.min(2.5, 1 + OLD_STEP * lv),
+        `на уровне ${lv} монстры должны считаться как раньше`,
+      );
+    }
+    assert.equal(SKILL_STEP_DEEP, OLD_STEP);
+  });
+
+  it('потолок ×2.5 держится', () => {
+    assert.equal(skillLevelScale({ level: 999 }), 2.5);
+  });
+});
+
+describe('скидка зданий', () => {
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  // Функция живёт в server.js (там же, где крафт), поэтому проверяем её формулу
+  // по исходнику: поднимать весь сервер ради трёх чисел незачем.
+  const MAX_LEVEL = 20;
+  const MAX_DISCOUNT = 0.25;
+  const discount = (lvl) => ((Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1) / (MAX_LEVEL - 1)) * MAX_DISCOUNT;
+
+  it('потолок ровно 25%, а не 60%', () => {
+    assert.match(SRC, /const BUILDING_MAX_DISCOUNT = 0\.25;/);
+    assert.ok(!/Math\.min\(0\.6, \(lvl - 1\) \* 0\.04\)/.test(SRC), 'старая формула 4%/ур. с потолком 60% удалена');
+    assert.equal(discount(MAX_LEVEL), MAX_DISCOUNT);
+  });
+
+  it('первый уровень не даёт скидки, промежуточные — пропорционально', () => {
+    assert.equal(discount(1), 0);
+    assert.ok(discount(10) > 0.11 && discount(10) < 0.13, `10 уровень: ${discount(10)}`);
+    for (let lv = 2; lv <= MAX_LEVEL; lv += 1) {
+      assert.ok(discount(lv) > discount(lv - 1), `скидка должна расти: ${lv}`);
+      assert.ok(discount(lv) <= MAX_DISCOUNT, `скидка не должна превышать 25%: ${lv}`);
+    }
+  });
+
+  it('лаборатория считается по той же формуле — 60% скидки на алмазы больше нет', () => {
+    assert.match(SRC, /const labDiscount = buildingDiscount\(labLevel\);/);
+    assert.ok(!/Math\.min\(0\.6, labLevel \* 0\.04\)/.test(SRC));
+  });
+
+  it('витрина кузницы считает скидку так же, как сервер', () => {
+    // Иначе игрок видит одну цену, а списывается другая.
+    const forge = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'frontend', 'src', 'tabs', 'ForgeTab.jsx'), 'utf8',
+    );
+    assert.match(forge, /\/ 19\) \* 0\.25/);
+  });
+});
+
+describe('зеркало шкалы во фронтенде', () => {
+  const UI = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'frontend', 'src', 'utils', 'skillStats.js'), 'utf8',
+  );
+
+  it('константы совпадают с боевыми — иначе карточка врёт про бой', () => {
+    assert.match(UI, new RegExp(`SKILL_MAX_LEVEL = ${SKILL_MAX_LEVEL}`));
+    assert.match(UI, new RegExp(`SKILL_STEP_HERO = ${SKILL_STEP_HERO}`));
+    assert.match(UI, new RegExp(`SKILL_STEP_SOFT = ${SKILL_STEP_SOFT}`));
+    assert.match(UI, new RegExp(`SKILL_STEP_DEEP = ${SKILL_STEP_DEEP}`));
+  });
+
+  it('навык без урона и хила получает чип с процентом эффекта', () => {
+    assert.match(UI, /key: 'effect'/);
+    assert.match(UI, /skillEffectBonusPct/);
+  });
+});

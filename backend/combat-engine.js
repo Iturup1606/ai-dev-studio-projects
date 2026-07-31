@@ -406,7 +406,7 @@ const TEAM_ALLY_RE = /ally|allies|союз|отряд|team|party|всех/i;
 
 function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const behavior = resolveSkillBehavior(skill);
-  let power = skillLevelScale(skill, 0.03);
+  let power = skillLevelScale(skill, SKILL_STEP_HERO);
   const duration = Math.max(1, Number(skill?.durationTurns) || 2);
   // Усиленная защита на низком HP (Unbreakable Core): «последний рубеж» —
   // щиты/баффы кастера сильнее, когда он уже при смерти.
@@ -533,9 +533,26 @@ function supportHealFactor(fighter, allies) {
   return teamScale * (fighter.healMult || 1);
 }
 
-function skillLevelScale(skill, perLevel = 0.03, cap = 2.5) {
+// 1.9.13 (жалоба владельца: «улучшаются за алмазы, а процентов добавляется мало»).
+// Навык игрока качается до 5 уровня, и при шаге 2–3.5% максимум давал +10–17% —
+// апгрейд за алмазы не ощущался вообще, а у навыков без урона (замедление,
+// молчание) не менялось ни одно видимое число.
+//
+// Шаг игрока поднят до +8% за уровень (уровень 5 = +40%), но у МОНСТРОВ «уровень
+// навыка» производный от этажа (до 40, см. pve-monsters), и тот же шаг раздул бы
+// им силу статусов в разы. Поэтому берём МАКСИМУМ из двух дорожек: крупный шаг
+// работает на первых пяти уровнях (потолок игрока), а дальше действует прежняя
+// линейная кривая монстров — их баланс не двигается.
+const SKILL_MAX_LEVEL = 5;
+const SKILL_STEP_HERO = 0.08;  // сила эффекта и урон, за уровень игрока
+const SKILL_STEP_SOFT = 0.05;  // хил и длительность — растут мягче
+const SKILL_STEP_DEEP = 0.03;  // прежний шаг: «уровни» монстров выше пятого
+
+function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   const lv = Math.max(0, skill?.level || 0);
-  return Math.min(cap, 1 + lv * perLevel);
+  const heroPart = perLevel * Math.min(lv, SKILL_MAX_LEVEL);
+  const deepPart = SKILL_STEP_DEEP * lv;
+  return Math.min(cap, 1 + Math.max(heroPart, deepPart));
 }
 
 function tickCooldowns(fighter) {
@@ -920,7 +937,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // Фактически применяемая длительность FX-статуса (после skillLevelScale) — чтобы
     // UI показывал «Nх» и гасил иконку по реальному сроку, а не по сырому значению.
     const offensiveFxDurationApplied = (offensiveFxStatus && offensiveFxDuration > 0)
-      ? Math.max(1, Math.round(offensiveFxDuration * skillLevelScale(skill, 0.02, 1.8)))
+      ? Math.max(1, Math.round(offensiveFxDuration * skillLevelScale(skill, SKILL_STEP_SOFT, 1.8)))
       : 0;
 
     log.push({
@@ -987,17 +1004,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       });
     }
     if (offensiveFxStatus && offensiveFxDuration > 0) {
-      const statusPow = skill ? skillLevelScale(skill, 0.03) : 1;
+      const statusPow = skill ? skillLevelScale(skill, SKILL_STEP_HERO) : 1;
       applyStatusToTarget(target, offensiveFxStatus, offensiveFxDurationApplied, round, statusPow);
     }
     if (skillBehavior.mark) {
-      applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, 0.03));
+      applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.antiHeal) {
       applyStatusToTarget(target, 'anti_heal', 2, round, 1);
     }
     if (skillBehavior.slow) {
-      applyStatusToTarget(target, 'slow', Math.max(1, Number(skill?.durationTurns) || 2), round, skillLevelScale(skill, 0.03));
+      applyStatusToTarget(target, 'slow', Math.max(1, Number(skill?.durationTurns) || 2), round, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.silence) {
       applyStatusToTarget(target, 'silence', Math.max(1, Number(skill?.durationTurns) || 2), round, 1);
@@ -1199,8 +1216,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         fxType: fx.groundFx, statusApply: fx.statusApply, statusDuration: fx.statusDuration,
       });
       if (fx.statusApply && fx.statusDuration > 0) {
-        const statusPow = skillLevelScale(skill, 0.03);
-        const duration = Math.max(1, Math.round(fx.statusDuration * skillLevelScale(skill, 0.02, 1.8)));
+        const statusPow = skillLevelScale(skill, SKILL_STEP_HERO);
+        const duration = Math.max(1, Math.round(fx.statusDuration * skillLevelScale(skill, SKILL_STEP_SOFT, 1.8)));
         applyStatusToTarget(target, fx.statusApply, duration, round, statusPow);
       }
     }
@@ -1268,7 +1285,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       const healMult = (rawHealPct > 0
         ? skillHealMultiplier(skill, healFallback)
-        : healFallback * 0.45) * skillLevelScale(skill, 0.02) * supportHealFactor(fighter, allies) * seasonHealMult(seasonModifier);
+        : healFallback * 0.45) * skillLevelScale(skill, SKILL_STEP_SOFT) * supportHealFactor(fighter, allies) * seasonHealMult(seasonModifier);
       const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1));
 
       if (behavior.teamHeal && liveAllies.length > 1) {
@@ -1278,7 +1295,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           (f.curHp / f.maxHp) < (min.curHp / min.maxHp) ? f : min, fighter);
         applyHealToTarget(target, skill, healEach);
         if (healEach <= 0 && rawHealPct <= 0) {
-          applyStatusToTarget(fighter, 'buff', 2, round, skillLevelScale(skill, 0.03));
+          applyStatusToTarget(fighter, 'buff', 2, round, skillLevelScale(skill, SKILL_STEP_HERO));
         }
       }
 
@@ -1355,7 +1372,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     if (action.type === 'aoe') {
       const behavior = resolveSkillBehavior(action.skill);
-      const actionMult = skillDamageMultiplier(action.skill, 0.65) * skillLevelScale(action.skill, 0.025);
+      const actionMult = skillDamageMultiplier(action.skill, 0.65) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const hitKind = (action.skill?.slot === 4) ? 'ultimate' : 'aoe';
       const strikeAll = (targets) => {
         let landed = false;
@@ -1399,7 +1416,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         && !isPureUtilitySkill(action.skill)
         && !skillHasExplicitCombatFields(action.skill);
       if (canPoke) {
-        const buffDamage = Math.round(base * 0.35 * skillLevelScale(action.skill, 0.02));
+        const buffDamage = Math.round(base * 0.35 * skillLevelScale(action.skill, SKILL_STEP_SOFT));
         if (buffDamage > 0) {
           const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
           const hit = resolveHit(fighter, buffDamage, rng, round);
@@ -1418,7 +1435,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (guard?.applied?.length) {
         logBuffAction(action.skill, guard.applied);
       }
-      const actionMult = skillDamageMultiplier(action.skill, 1.25) * skillLevelScale(action.skill, 0.03);
+      const actionMult = skillDamageMultiplier(action.skill, 1.25) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const strike = () => {
         const tgt = pickSkillTarget(behavior);
         if (!tgt) return null;
@@ -1449,7 +1466,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       // Slot-4 AoE ultimates keep area targeting with ultimate FX/kind.
       if (isAoeSkill(action.skill)) {
-        const actionMult = skillDamageMultiplier(action.skill, 0.85) * skillLevelScale(action.skill, 0.035);
+        const actionMult = skillDamageMultiplier(action.skill, 0.85) * skillLevelScale(action.skill, SKILL_STEP_HERO);
         for (const tgt of liveEnemies) {
           if (fighter.curHp <= 0) break; // dead caster stops the ultimate AoE
           const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
@@ -1459,7 +1476,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         return;
       }
       const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
-      const actionMult = skillDamageMultiplier(action.skill, 2.2) * skillLevelScale(action.skill, 0.04);
+      const actionMult = skillDamageMultiplier(action.skill, 2.2) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
       pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate', action.skill);
       if (ultHeal > 0) applySupportHeal(action.skill, ultHeal / 100);
@@ -1477,7 +1494,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const behavior = resolveSkillBehavior(action.skill);
       const guard = applyGuardBuffsIfNeeded(action.skill);
       if (guard?.applied?.length) logBuffAction(action.skill, guard.applied);
-      const actionMult = skillDamageMultiplier(action.skill, 1.4) * skillLevelScale(action.skill, 0.03);
+      const actionMult = skillDamageMultiplier(action.skill, 1.4) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const strike = () => {
         const tgt = pickSkillTarget(behavior);
         if (!tgt) return null;
@@ -1597,6 +1614,10 @@ module.exports = {
   estimateBattlerPower,
   buildCombatReport,
   skillLevelScale,
+  SKILL_MAX_LEVEL,
+  SKILL_STEP_HERO,
+  SKILL_STEP_SOFT,
+  SKILL_STEP_DEEP,
   classifySkillAction,
   supportHealFactor,
   COMBAT_TARGETING,

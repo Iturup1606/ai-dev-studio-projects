@@ -239,6 +239,7 @@ const worldBossModule = require('./world-boss');
 // Состояние мирового босса общее для всех игроков и едет в блобе гильдий
 // (как мир альянсов) — отдельного хранилища событию не нужно.
 let worldBossRef = {};
+const { buildTowerHeroTeam: buildTowerUnits } = require('./pve-tower');
 const { registerSocialRoutes } = require('./routes/social');
 const { registerChatModerationRoutes } = require('./routes/chat-moderation');
 const { registerCraftRoutes } = require('./routes/craft');
@@ -549,77 +550,23 @@ const starterHeroDeps = () => ({
 // монстров не взвешивалась — этот код никогда не вызывался и вводил в
 // заблуждение.
 
-/** Допустимые редкости вражеских героев Башни по этажу (до легендарных, без мификов). */
-function towerHeroRarities(floor) {
-  const f = Number(floor) || 1;
-  if (f < 5) return ['common'];
-  if (f < 10) return ['common', 'uncommon'];
-  if (f < 15) return ['uncommon', 'rare'];
-  if (f < 22) return ['rare', 'epic'];
-  if (f < 30) return ['epic'];
-  return ['epic', 'legendary'];
-}
+/**
+ * Враги Башни переехали в pve-tower.js (1.9.13) — там же лечение «стены» на
+ * боссовых этажах (жалоба: «на 49 у врагов 6К мощи, на 50 — 13К»).
+ * Здесь остаётся только связка с данными сервера.
+ */
+const towerDeps = () => ({
+  templates: HERO_TEMPLATES,
+  scaleHeroStats,
+  heroStatScale: HERO_STAT_SCALE,
+  inferRole,
+  enemyCount: 3,
+});
 
-/** Команда вражеских ГЕРОЕВ для Башни (вместо монстров) — редкость растёт с этажом. */
 function buildTowerHeroTeam(user, ctx = {}) {
   const difficulty = ctx.difficulty ?? pveDifficulty(user, ctx);
   const count = ctx.forceCount ?? enemyCountForDifficulty(difficulty, ctx);
-  const floor = Number(ctx.floor) || 1;
-  const rarities = towerHeroRarities(floor);
-  const bossRarity = rarities[rarities.length - 1];
-  let pool = HERO_TEMPLATES.filter((t) => t.rarity !== 'mythic' && rarities.includes(t.rarity));
-  if (!pool.length) pool = HERO_TEMPLATES.filter((t) => t.rarity !== 'mythic');
-
-  const level = Math.max(1, Math.floor(2 + difficulty * 0.55));
-  const powerMult = 1 + difficulty * 0.042;
-  const bossMult = ctx.isBoss ? 1.4 : 1;
-
-  const used = new Set();
-  const chosen = [];
-  for (let i = 0; i < count; i += 1) {
-    let candidatePool = pool;
-    if (i === 0 && ctx.isBoss) {
-      const bossPool = HERO_TEMPLATES.filter((t) => t.rarity === bossRarity && !used.has(t.id));
-      if (bossPool.length) candidatePool = bossPool;
-    }
-    const src = candidatePool.filter((t) => !used.has(t.id));
-    const finalSrc = src.length ? src : pool.filter((t) => !used.has(t.id));
-    if (!finalSrc.length) break;
-    const seed = Math.abs(difficulty * 17 + i * 31 + floor * 7);
-    const tpl = finalSrc[seed % finalSrc.length];
-    chosen.push(tpl);
-    used.add(tpl.id);
-  }
-
-  return chosen.map((tpl, i) => {
-    const lvl = level + i;
-    const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult;
-    const dmgMult = 1 + difficulty * 0.02;
-    const b = tpl.base || { str: 10, int: 6, sta: 12, agi: 9, acc: 10 };
-    // 1.9.1: вражеские отряды из шаблонов героев идут тем же ×3, что и сами герои.
-    const stats = scaleHeroStats({
-      str: Math.round(b.str * statMult * dmgMult),
-      int: Math.round(b.int * statMult * dmgMult),
-      sta: Math.round(b.sta * statMult),
-      agi: Math.round(b.agi * statMult),
-      acc: Math.round(b.acc * statMult),
-    });
-    const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
-    return {
-      templateId: tpl.id,
-      unitType: 'hero',
-      name: tpl.name,
-      element: tpl.element || 'neutral',
-      rarity: tpl.rarity,
-      level: lvl,
-      stats,
-      maxHp: Math.round(stats.sta * 40 + 600 * HERO_STAT_SCALE),
-      role: inferRole(stats),
-      isBoss: !!ctx.isBoss && i === 0,
-      image: tpl.battleSide || tpl.portrait || `/images/heroes/battle-stance/${tpl.id}.webp`,
-      skills: (tpl.skills || []).map((s) => ({ ...s, level: s.unlockLevel <= skillLvl ? skillLvl : 0 })),
-    };
-  });
+  return buildTowerUnits({ ...ctx, difficulty, forceCount: count }, towerDeps());
 }
 
 // Фон арены подземелья меняется каждые 10 этажей — цикл по локациям, включая
@@ -4024,7 +3971,9 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
       }
 
       const labLevel = user.buildings.laboratoriya?.level || 1;
-      const labDiscount = Math.min(0.6, labLevel * 0.04);
+      // Тот же потолок 25%, что у кузницы: 60% скидки обесценивали алмазную
+      // цену прокачки навыка ровно так же, как скидка кузницы — цену крафта.
+      const labDiscount = buildingDiscount(labLevel);
       const payCurrency = currency === 'gold' ? 'gold' : 'crystals';
       if (payCurrency === 'gold' && skill.level >= SKILL_GOLD_ALT_MAX_LEVEL) {
         return { status: 400, body: { error: 'Золотом можно улучшать только навыки до 3 уровня' } };
@@ -4220,9 +4169,20 @@ function applyEquipmentToTeam(team, user) {
   });
 }
 
+// 1.9.13 (решение владельца: «скидка кузницы слишком высокая — максимум 25%»).
+// Было 4% за уровень с потолком 60%: на 16 уровне легендарка стоила меньше
+// половины, и цена крафта переставала что-либо значить. Теперь ровная линейка
+// от 0% на 1 уровне до BUILDING_MAX_DISCOUNT на максимальном — промежуточные
+// уровни подстроены пропорционально (10 уровень ≈ 11.8%).
+const BUILDING_MAX_DISCOUNT = 0.25;
+
+function buildingDiscount(level) {
+  const lvl = Math.max(1, Math.min(MAX_BUILDING_LEVEL, Number(level) || 1));
+  return ((lvl - 1) / (MAX_BUILDING_LEVEL - 1)) * BUILDING_MAX_DISCOUNT;
+}
+
 function kuznitsaDiscount(user) {
-  const lvl = user.buildings?.kuznitsa?.level || 1;
-  return Math.min(0.6, (lvl - 1) * 0.04);
+  return buildingDiscount(user.buildings?.kuznitsa?.level || 1);
 }
 
 function applyCraftCost(cost, discount) {

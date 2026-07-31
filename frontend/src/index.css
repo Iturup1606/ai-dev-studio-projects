@@ -2949,6 +2949,10 @@ html, body, #root {
   min-width: 56px;
 }
 .skill-card__upgrade-lvl { font-size: 11px; font-weight: 700; }
+/* Прирост от следующего уровня. Кнопка золотая, поэтому зелёный тёмный —
+   светло-зелёный на золоте не читался. */
+.skill-card__upgrade-gain { font-size: 10px; font-weight: 800; color: #14502a; }
+.skill-card__upgrade--poor .skill-card__upgrade-gain { color: #6fcf97; }
 .skill-card__upgrade-cost {
   display: inline-flex;
   align-items: center;

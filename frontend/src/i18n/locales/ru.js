@@ -253,6 +253,7 @@ export default {
     collapse: 'Свернуть',
     expandHint: 'Нажми — полное описание',
     skillLevelArrow: 'Ур.{n} →',
+    skillGain: '+{n}% к силе',
     notEnough: 'Не хватает: {parts}',
     upgradeFailed: 'Не удалось улучшить',
     expertiseIntro: 'Каждое очко даёт +{flat} к стату (фикс.). Максимум {max} очков на характеристику.',
@@ -1865,6 +1866,7 @@ export default {
   skillChip: {
     dmgAbs: 'Урон {n}', dmgPct: 'Урон {n}%', healPct: 'Исцел. {n}%',
     teamHeal: 'Командный хил', mark: 'Метка', lifesteal: 'Вампиризм', taunt: 'Провокация', antiHeal: 'Анти-хил', aoe: 'По площади',
+    effectPct: 'Эффект +{n}%', effectBase: 'Базовая сила',
     dur1: '1 ход', durN: '{n} хода', noCd: 'Без КД', cd: 'КД {n}',
   },
   expertiseStat: { str: 'Атака', int: 'Интеллект', sta: 'Здоровье', agi: 'Скорость', acc: 'Крит' },

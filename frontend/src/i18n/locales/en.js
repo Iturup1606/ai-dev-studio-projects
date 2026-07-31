@@ -249,6 +249,7 @@ export default {
     collapse: 'Collapse',
     expandHint: 'Tap — full description',
     skillLevelArrow: 'Lv.{n} →',
+    skillGain: '+{n}% power',
     notEnough: 'Not enough: {parts}',
     upgradeFailed: 'Upgrade failed',
     expertiseIntro: 'Each point gives +{flat} to a stat (flat). Maximum {max} points per stat.',
@@ -1861,6 +1862,7 @@ export default {
   skillChip: {
     dmgAbs: 'DMG {n}', dmgPct: 'DMG {n}%', healPct: 'Heal {n}%',
     teamHeal: 'Team heal', mark: 'Mark', lifesteal: 'Lifesteal', taunt: 'Taunt', antiHeal: 'Anti-heal', aoe: 'Area',
+    effectPct: 'Effect +{n}%', effectBase: 'Base power',
     dur1: '1 turn', durN: '{n} turns', noCd: 'No CD', cd: 'CD {n}',
   },
   expertiseStat: { str: 'ATK', int: 'INT', sta: 'HP', agi: 'SPD', acc: 'CRIT' },

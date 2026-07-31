@@ -306,7 +306,9 @@ export default function ForgeTab({ resources, recipes, onCraft, onCraftRandom, o
   }
 
   // Зеркало backend kuznitsaDiscount: скидка начинается со 2 уровня кузницы.
-  const discount = Math.min(0.6, ((kuznitsaLevel || 1) - 1) * 0.04);
+  // Зеркало backend/server.js buildingDiscount: 0% на 1 уровне → 25% на 20-м.
+  // Расхождение означало бы, что на витрине одна цена, а списывается другая.
+  const discount = ((Math.max(1, Math.min(20, kuznitsaLevel || 1)) - 1) / 19) * 0.25;
   const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
   const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
 

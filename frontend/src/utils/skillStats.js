@@ -22,19 +22,39 @@ export function inferSkillBehavior(skill) {
   };
 }
 
-// Каждый уровень навыка усиливает эффект (в бою — skillLevelScale: 1 + lvl×perLevel,
-// потолок ×2.5). Показываем этот же прирост в UI, чтобы после апгрейда процент рос.
-export function skillLevelScale(skill, perLevel = 0.03, cap = 2.5) {
+// Зеркало backend/combat-engine.js (skillLevelScale + шаги). Правки — в оба файла:
+// расхождение означало бы, что на карточке одно число, а в бою другое.
+export const SKILL_MAX_LEVEL = 5;
+export const SKILL_STEP_HERO = 0.08; // сила эффекта и урон, за уровень игрока
+export const SKILL_STEP_SOFT = 0.05; // хил и длительность
+export const SKILL_STEP_DEEP = 0.03; // «уровни» монстров выше пятого
+
+export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   const lv = Math.max(0, Number(skill?.level) || 0);
-  return Math.min(cap, 1 + lv * perLevel);
+  const heroPart = perLevel * Math.min(lv, SKILL_MAX_LEVEL);
+  const deepPart = SKILL_STEP_DEEP * lv;
+  return Math.min(cap, 1 + Math.max(heroPart, deepPart));
+}
+
+/** Прирост силы навыка от уровня, % — то, что реально даёт апгрейд. */
+export function skillEffectBonusPct(skill) {
+  return Math.round((skillLevelScale(skill) - 1) * 100);
+}
+
+/** Сколько добавит СЛЕДУЮЩИЙ уровень, % — подпись на кнопке улучшения. */
+export function skillNextLevelGainPct(skill) {
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  if (lv >= SKILL_MAX_LEVEL) return 0;
+  const next = skillLevelScale({ level: lv + 1 });
+  return Math.max(0, Math.round((next - skillLevelScale(skill)) * 100));
 }
 
 export function skillCombatStats(skill) {
   if (!skill) {
     return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0 };
   }
-  const dmgScale = skillLevelScale(skill, 0.03);
-  const healScale = skillLevelScale(skill, 0.02);
+  const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO);
+  const healScale = skillLevelScale(skill, SKILL_STEP_SOFT);
   return {
     damagePct: Math.max(0, Math.round((Number(skill.damagePct) || 0) * dmgScale)),
     healPct: Math.max(0, Math.round((Number(skill.healPct) || 0) * healScale)),
@@ -74,7 +94,7 @@ function resolveAtk(context) {
  * Клэмп 0.1..4.5 повторяет backend skillDamageMultiplier.
  */
 export function effectiveSkillDamage(skill, context) {
-  const pct = Math.max(0, (Number(skill?.damagePct) || 0) * skillLevelScale(skill, 0.03));
+  const pct = Math.max(0, (Number(skill?.damagePct) || 0) * skillLevelScale(skill, SKILL_STEP_HERO));
   const atk = resolveAtk(context);
   if (pct <= 0 || atk <= 0) return 0;
   const mult = Math.min(4.5, Math.max(0.1, pct / 100));
@@ -99,6 +119,22 @@ export function skillStatChips(skill, context) {
   }
   if (s.healPct > 0) {
     chips.push({ key: 'heal', icon: '💚', label: `Исцел. ${s.healPct}%`, labelKey: 'skillChip.healPct', labelParams: { n: s.healPct }, value: s.healPct });
+  }
+  // У навыков контроля (замедление, молчание, метка) нет ни урона, ни хила —
+  // до 1.9.11 на карточке вообще не было числа, которое меняется от уровня, и
+  // прокачка выглядела бесполезной. Показываем прирост силы эффекта: он растёт
+  // ровно на столько, на сколько усиливается статус в бою.
+  if (s.damagePct <= 0 && s.healPct <= 0) {
+    const bonus = skillEffectBonusPct(skill);
+    chips.push({
+      key: 'effect',
+      icon: '✨',
+      label: bonus > 0 ? `Эффект +${bonus}%` : 'Базовая сила',
+      labelKey: bonus > 0 ? 'skillChip.effectPct' : 'skillChip.effectBase',
+      labelParams: { n: bonus },
+      value: bonus,
+      dim: bonus <= 0,
+    });
   }
   skillBehaviorChips(skill).forEach((chip) => chips.push(chip));
   if (s.durationTurns > 0) {

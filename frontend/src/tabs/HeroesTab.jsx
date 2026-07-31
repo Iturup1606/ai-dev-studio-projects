@@ -33,7 +33,7 @@ import {
 import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
-import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
+import { skillStatChips, formatSkillStatsLine, skillNextLevelGainPct } from '../utils/skillStats';
 import {
   EXPERTISE_MAX_PER_STAT, EXPERTISE_FLAT_PER_POINT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost, expertiseTrainingDiscount,
@@ -592,6 +592,13 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
                   <span className="skill-card__upgrade-lvl">
                     {maxed ? `${t('common.max')} · ${s.level ?? 5}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
                   </span>
+                  {/* Что именно даст следующий уровень — иначе игрок платит
+                      алмазы вслепую и не видит, за что. */}
+                  {!maxed && skillNextLevelGainPct(s) > 0 && (
+                    <span className="skill-card__upgrade-gain">
+                      {t('heroes.skillGain', { n: skillNextLevelGainPct(s) })}
+                    </span>
+                  )}
                   {!maxed && cost != null && (
                     <span className="skill-card__upgrade-cost">
                       <img src={RES_ICON_PATHS.crystals} alt="" className="hero-cost-icon" /> {fmt(cost)}
