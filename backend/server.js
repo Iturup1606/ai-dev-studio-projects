@@ -237,42 +237,15 @@ const { registerDailyBossRoutes } = require('./routes/daily-boss');
 const { registerWorldBossRoutes } = require('./routes/world-boss');
 const worldBossModule = require('./world-boss');
 // Состояние мирового босса общее для всех игроков и едет в блобе гильдий
-// (как мир альянсов) — отдельного хранилища событию не нужно.
-let worldBossRef = {};
-/**
- * Сквозное чтение состояния события (1.9.17).
- *
- * Блоб гильдий загружается один раз при холодном старте, а инстансов на
- * serverless одновременно живёт с десяток: без этого каждый показывал только
- * свой урон, и один и тот же игрок видел разный общий урон и разный рейтинг с
- * телефона и с ПК (замер на проде: 7 инстансов, 8.5 → 11.6 млн).
- *
- * Не «перечитать», а СЛИТЬ: параллельный запрос этого же инстанса мог уже
- * нанести урон, который ещё не уехал в KV, — подмена ссылки его бы потеряла.
- *
- * Троттлинг: экран события опрашивается часто, лишний GET блоба на каждый
- * запрос стоил бы KV-лимита. Полсекунды достаточно — разъезд был в минутах.
- */
-const WORLD_BOSS_REFRESH_MS = 500;
-let worldBossRefreshedAt = 0;
-let worldBossRefreshInFlight = null;
-async function refreshWorldBoss({ force = false } = {}) {
-  const now = Date.now();
-  if (!force && now - worldBossRefreshedAt < WORLD_BOSS_REFRESH_MS) return worldBossRef;
-  if (worldBossRefreshInFlight) return worldBossRefreshInFlight;
-  worldBossRefreshInFlight = storage.refreshWorldBossState(worldBossRef)
-    .then((fresh) => {
-      if (fresh && typeof fresh === 'object') worldBossRef = fresh;
-      worldBossRefreshedAt = Date.now();
-      return worldBossRef;
-    })
-    .catch((e) => {
-      console.warn('⚠️  refreshWorldBoss:', e.message);
-      return worldBossRef;
-    })
-    .finally(() => { worldBossRefreshInFlight = null; });
-  return worldBossRefreshInFlight;
-}
+// (как мир альянсов) — отдельного хранилища событию не нужно. Держатель следит
+// за свежестью (сквозное чтение из KV) и за тем, чтобы ссылка на состояние не
+// подменялась под запросом в полёте — см. backend/world-boss-ref.js.
+const { createWorldBossRef } = require('./world-boss-ref');
+const worldBossHolder = createWorldBossRef({
+  refreshState: (local) => storage.refreshWorldBossState(local),
+});
+const refreshWorldBoss = (opts) => worldBossHolder.refresh(opts);
+
 const { buildTowerHeroTeam: buildTowerUnits } = require('./pve-tower');
 const { registerSocialRoutes } = require('./routes/social');
 const { registerChatModerationRoutes } = require('./routes/chat-moderation');
@@ -936,7 +909,7 @@ function migratePlayerProfile(u) {
     console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
     u.heroes = cleaned;
   }
-  // 1.9.17: очки экспертизы переезжают в общий список характеристик (1 очко =
+  // 1.9.18: очки экспертизы переезжают в общий список характеристик (1 очко =
   // 2 уровня строки), после чего экспертизы как отдельной прокачки больше нет.
   (u.heroes || []).forEach((h) => { ensureHeroStatLevels(h); mergeHeroExpertise(h); normalizeHeroSkills(h); });
   if ((u.heroes?.length || 0) > (u._heroesPeakCount || 0)) {
@@ -957,7 +930,7 @@ function applyPersistedState(parsed) {
       delete parsed.guilds._allianceWorld;
     }
     if (parsed.guilds._worldBoss) {
-      worldBossRef = parsed.guilds._worldBoss;
+      worldBossHolder.set(parsed.guilds._worldBoss);
       delete parsed.guilds._worldBoss;
     }
     Object.assign(guildsRef, parsed.guilds);
@@ -1076,7 +1049,7 @@ function runSaveDataToDisk(explicitUserIds, { enqueue = true } = {}) {
   }
 
   const guildsPayload = guildsRef
-    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld(), _worldBoss: worldBossRef }
+    ? { ...(guildsRef || {}), _allianceWorld: alliance.exportAllianceWorld(), _worldBoss: worldBossHolder.get() }
     : undefined;
 
   // ZSET-лидерборды: best-effort пуш свежих скоров после каждого сохранения.
@@ -2638,7 +2611,7 @@ function publicState(user, { lite = false } = {}) {
     backpackSlots: user.backpackSlots || 40,
     materials: { ...(user.materials || defaultMaterialsMap()) },
     dailyQuests: publicDailyQuests(user),
-    // Шкала дневной активности (1.9.17) — три сундука за суммарную активность.
+    // Шкала дневной активности (1.9.18) — три сундука за суммарную активность.
     dailyActivity: publicActivity(ensureDailyQuests(user)),
     returningCampaign: publicReturningCampaign(user),
     tutorialStep: user.tutorialStep ?? -1,
@@ -5011,7 +4984,7 @@ registerWorldBossRoutes(app, {
   applyPassiveIncome,
   addMaterial,
   teamPowerSum,
-  getWorldBoss: () => worldBossRef,
+  getWorldBoss: () => worldBossHolder.get(),
   refreshWorldBoss,
   findUser,
   storage,
@@ -5819,7 +5792,7 @@ app.get('/api/hero/expertise/config', (_req, res) => {
   res.json(publicExpertiseConfig());
 });
 
-// 1.9.17: экспертиза героя слита с общим списком характеристик (hero-stats.js).
+// 1.9.18: экспертиза героя слита с общим списком характеристик (hero-stats.js).
 // Роуты allocate/reset удалены — очки перенесены миграцией mergeHeroExpertise,
 // новых очков не выдаётся, и второй лестницы прокачки больше нет.
 // Клиент качает всё через /api/hero/stats/upgrade.
