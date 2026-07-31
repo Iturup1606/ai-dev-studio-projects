@@ -6,6 +6,7 @@ import ResourceIcon from './ResourceIcon';
 import { fmt } from '../app/gameUiShared';
 import { trackGameEvent } from '../utils/gameAnalytics';
 import { useI18n } from '../i18n';
+import { PASS_LAYOUT, pbox } from './passLayout';
 import './SeasonPassModal.css';
 
 // 1.9.28: эмблемы тарифов из пакета season-pass-ui-pack-v1. Множителей «×2/×3»
@@ -25,6 +26,9 @@ const XP_TASKS = [
   { key: 'worldBossWeekly', icon: '/images/season-pass/task-world-boss.webp' },
   { key: 'allianceWeekly', icon: '/images/season-pass/task-alliance.webp' },
 ];
+
+/** Ресурсы верхней планки — те же четыре, что в макете. */
+const RES_KEYS = ['gold', 'iron', 'bloodRubies', 'crystals'];
 
 const RARITY_COLOR = {
   rare: '#5aa7e0',
@@ -96,7 +100,7 @@ function RewardBits({ reward, track }) {
 // Gold→Diamond за $20 для владельца Gold).
 const PASS_USD_PRICE = { gold: 10, diamond: 30 };
 
-export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigate }) {
+export default function SeasonPassModal({ userId, resources, onClose, onUserUpdate, navigate }) {
   const { t } = useI18n();
   useBodyScrollLock(true);
   const [sp, setSp] = useState(null);
@@ -107,6 +111,7 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigat
   const [showAllDays, setShowAllDays] = useState(false);
   // Две вкладки макета: награды и задания (источники XP).
   const [tab, setTab] = useState('rewards');
+  const [showReset, setShowReset] = useState(false);
   const gridRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -139,12 +144,15 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigat
   }, []);
 
   // Проскроллить к текущему дню при открытии.
+  // Открываемся так, чтобы текущий уровень встал В ПОДСВЕЧЕННОЕ окно фона:
+  // красная рамка нарисована на картинке четвёртой сверху и не двигается,
+  // поэтому список подводим к ней, а не центрируем как попало.
+  const HIGHLIGHT_ROW_INDEX = 3;
   useEffect(() => {
-    if (sp && gridRef.current) {
-      const el = gridRef.current.querySelector('.sp-row--current');
-      if (el) el.scrollIntoView({ block: 'center' });
-    }
-  }, [sp?.currentDay]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!sp || !gridRef.current) return;
+    const el = gridRef.current.querySelector('.sp-lrow.is-current');
+    if (el) gridRef.current.scrollTop = Math.max(0, el.offsetTop - el.clientHeight * HIGHLIGHT_ROW_INDEX);
+  }, [sp?.level, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toast(t) { setMsg(t); setTimeout(() => setMsg(''), 2200); }
 
@@ -183,126 +191,105 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigat
     setBusy(false);
   }
 
+  // ── Сцена: фон пакета как сетка, элементы в его рамках (1.9.28) ──
+  const L = PASS_LAYOUT;
+  const bg = `/images/season-pass/season-pass-${tab === 'tasks' ? 'tasks' : 'rewards'}-bg.webp`;
+
   const body = (
     <div className="sp-overlay" onClick={onClose}>
-      <div className="sp-modal" onClick={(e) => e.stopPropagation()}>
-        <header className="sp-head">
-          <div className="sp-head__title"><img src="/images/season-pass/season-pass-banner.webp" alt="" /> <span>Season Pass</span></div>
-          <button type="button" className="sp-head__close" onClick={onClose} aria-label={t('common.close')}>✕</button>
-        </header>
+      <div className="sp-stage" style={{ '--sp-bg': `url(${bg})` }} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="sp-stage__box sp-stage__hit sp-stage__home" style={pbox(L.home)} onClick={onClose}>
+          <span aria-hidden>‹</span> HOME
+        </button>
 
         {!sp ? (
           <p className="sp-loading">{msg || t('seasonPass.loadingPass')}</p>
         ) : (
           <>
-            <div className="sp-season">
-              <img className="sp-season__emblem" src="/images/season-pass/season-eclipse.webp" alt="" aria-hidden />
-              <div className="sp-season__text">
-                <b className="sp-season__name">{t('seasonPass.seasonName')}</b>
-                <span className="sp-subhead__timer">⏳ {countdown(sp.msRemaining, t)}</span>
-              </div>
-            </div>
-
-            {/* Уровень и опыт — сердце новой механики: строки открываются им. */}
-            <div className="sp-level">
-              <span className="sp-level__badge" style={{ backgroundImage: 'url(/images/season-pass/level-badge.webp)' }}>
-                {sp.level}
+            {RES_KEYS.map((res, i) => (
+              <span key={res} className="sp-stage__box sp-stage__res" style={pbox(L.res[i])}>
+                <ResourceIcon type={res} size="sm" />
+                {fmt(Math.floor(resources?.[res] || 0))}
               </span>
-              <div className="sp-level__bar">
-                <i style={{ width: `${Math.min(100, Math.round(((sp.xpInLevel || 0) / (sp.xpPerLevel || 1)) * 100))}%` }} />
-                <span className="sp-level__xp">{sp.xpInLevel} / {sp.xpPerLevel} XP</span>
-              </div>
+            ))}
+
+            <div className="sp-stage__box sp-stage__title" style={pbox(L.title)}>{t('seasonPass.title')}</div>
+            <div className="sp-stage__box sp-stage__season" style={pbox(L.season)}>{t('seasonPass.seasonName')}</div>
+            <div className="sp-stage__box sp-stage__timer" style={pbox(L.timer)}>
+              <span aria-hidden>🕐</span> {countdown(sp.msRemaining, t)}
             </div>
 
-            <div className="sp-tabs">
-              {['rewards', 'tasks'].map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`sp-tab${tab === id ? ' is-active' : ''}`}
-                  onClick={() => setTab(id)}
-                >
-                  {t(`seasonPass.tab_${id}`)}
-                </button>
-              ))}
+            <div className="sp-stage__box sp-stage__level" style={pbox(L.levelBadge)}>{sp.level}</div>
+            <div className="sp-stage__box sp-stage__xp" style={pbox(L.xpBar)}>
+              <i style={{ width: `${Math.min(100, Math.round(((sp.xpInLevel || 0) / (sp.xpPerLevel || 1)) * 100))}%` }} />
+              <b>{sp.xpInLevel} / {sp.xpPerLevel} XP</b>
             </div>
 
-            <section className="sp-reset-note" aria-label={t('seasonPass.resetAria')}>
-              <strong>{t('seasonPass.resetTitle')}</strong>
-              <span>{t('seasonPass.resetKeep')}</span>
-              <span>{t('seasonPass.resetLose')}</span>
-              {sp.resetPreview && (
-                <small>
-                  {t('seasonPass.resetPreview', { heroes: sp.resetPreview.preserved.heroes.length, crystals: fmt(sp.resetPreview.preserved.purchasedCrystals) })}
-                </small>
-              )}
-            </section>
+            {['rewards', 'tasks'].map((id, i) => (
+              <button
+                key={id}
+                type="button"
+                className={`sp-stage__box sp-stage__hit sp-stage__tab${tab === id ? ' is-active' : ''}`}
+                style={pbox(L.tabs[i])}
+                onClick={() => setTab(id)}
+              >
+                {t(`seasonPass.tab_${id}`)}
+              </button>
+            ))}
 
             {tab === 'rewards' && (
-            <>
-            {/* Заголовки дорожек + покупка */}
-            <div className="sp-tracks">
-              <div className="sp-track-col sp-track-col--daylabel" />
-              {TRACKS.map((tr) => {
-                const owned = tr.key === 'free' ? true : (tr.key === 'gold' ? sp.goldOwned : sp.diamondOwned);
-                return (
-                  <div key={tr.key} className={`sp-track-col sp-track-col--${tr.key} ${owned ? 'sp-track-col--owned' : ''}`}>
-                    <img className="sp-track-art" src={tr.art} alt="" aria-hidden />
-                    <div className="sp-track-name">{tr.label}<span className="sp-track-mult">{tr.mult}</span></div>
-                    {tr.key !== 'free' && (
-                      owned ? (
-                        <div className="sp-track-owned">✓ {t('seasonPass.active')}</div>
-                      ) : (
-                        <button type="button" className={`sp-buy-btn sp-buy-btn--${tr.key}`} disabled={busy} onClick={() => buyPass(tr.key)}>
-                          ${passPrices?.[tr.key] ?? PASS_USD_PRICE[tr.key]}
-                        </button>
-                      )
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+              <>
+                {/* Карточки тарифов: рамки нарисованы на фоне — своих подложек
+                    не рисуем, внутрь кладём эмблему, подпись и цену. */}
+                {TRACKS.map((tr, i) => {
+                  const owned = tr.key === 'free' ? true : (tr.key === 'gold' ? sp.goldOwned : sp.diamondOwned);
+                  const price = passPrices?.[tr.key] ?? PASS_USD_PRICE[tr.key];
+                  return (
+                    <button
+                      key={tr.key}
+                      type="button"
+                      className={`sp-stage__box sp-stage__hit sp-stage__tier sp-stage__tier--${tr.key}`}
+                      style={pbox(L.tiers[i])}
+                      disabled={tr.key === 'free' || owned || busy}
+                      onClick={() => buyPass(tr.key)}
+                    >
+                      <img className="sp-stage__tier-art" src={tr.art} alt="" aria-hidden />
+                      <span className="sp-stage__tier-name">{tr.label}</span>
+                      {tr.key !== 'free' && (
+                        <b className="sp-stage__tier-price">{owned ? `✓ ${t('seasonPass.active')}` : `$${price}`}</b>
+                      )}
+                    </button>
+                  );
+                })}
 
-            {/* Уровни: рядом с номером — три ячейки наград по дорожкам. */}
-            <div className="sp-grid" ref={gridRef}>
-              {(sp.levels || sp.days)
-                .filter((row) => showAllDays || (row.level >= Math.max(1, sp.level - 2) && row.level <= Math.min(sp.maxLevel, sp.level + 5)))
-                .map((row) => (
-                <div key={row.level} className={`sp-row ${row.unlocked ? '' : 'sp-row--locked'} ${row.level === sp.level ? 'sp-row--current' : ''}`}>
-                  <div className="sp-daylabel" style={{ backgroundImage: 'url(/images/season-pass/level-badge.webp)' }}>
-                    <span className="sp-daylabel__n">{row.level}</span>
-                  </div>
-                  {TRACKS.map((tr) => {
-                    const cell = row[tr.key];
-                    const cls = [
-                      'sp-cell',
-                      `sp-cell--${tr.key}`,
-                      cell.claimed ? 'sp-cell--claimed' : '',
-                      cell.claimable ? 'sp-cell--claimable' : '',
-                      (flash && flash.day === row.level && flash.track === tr.key) ? 'sp-cell--flash' : '',
-                    ].filter(Boolean).join(' ');
-                    return (
-                      <button
-                        key={tr.key}
-                        type="button"
-                        className={cls}
-                        disabled={!cell.claimable || busy}
-                        onClick={() => cell.claimable && claim(row.level, tr.key)}
-                      >
-                        <span className="sp-cell__reward"><RewardBits reward={cell.reward} track={tr.key} /></span>
-                        {cell.claimed && <span className="sp-cell__check" aria-hidden>✓</span>}
-                      </button>
-                    );
-                  })}
+                {/* Список уровней прокручивается внутри своей области. */}
+                <div className="sp-stage__box sp-stage__list" style={pbox(L.list)} ref={gridRef}>
+                  {(sp.levels || []).map((row) => (
+                    <div key={row.level} className={`sp-lrow${row.level === sp.level ? ' is-current' : ''}${row.unlocked ? '' : ' is-locked'}`}>
+                      <span className="sp-lrow__badge">{row.level}</span>
+                      {TRACKS.map((tr) => {
+                        const cell = row[tr.key];
+                        return (
+                          <button
+                            key={tr.key}
+                            type="button"
+                            className={`sp-lrow__cell${cell.claimed ? ' is-claimed' : ''}${cell.claimable ? ' is-claimable' : ''}`}
+                            disabled={!cell.claimable || busy}
+                            onClick={() => cell.claimable && claim(row.level, tr.key)}
+                          >
+                            <RewardBits reward={cell.reward} track={tr.key} />
+                            {cell.claimed && <span className="sp-lrow__check" aria-hidden>✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-
-            </>
+              </>
             )}
 
             {tab === 'tasks' && (
-              <div className="sp-tasks">
+              <div className="sp-stage__box sp-stage__list sp-stage__tasks" style={pbox(L.list)}>
                 <p className="sp-tasks__hint">{t('seasonPass.tasksHint')}</p>
                 {XP_TASKS.map((task) => (
                   <div key={task.key} className="sp-task">
@@ -319,21 +306,26 @@ export default function SeasonPassModal({ userId, onClose, onUserUpdate, navigat
               </div>
             )}
 
-            <div className="sp-foot">
-              <button type="button" className="sp-claimall" onClick={() => setShowAllDays((value) => !value)}>
-                {showAllDays ? t('seasonPass.hideFar') : t('seasonPass.showAll', { total: sp.maxLevel })}
-              </button>
-              {msg && <p className="sp-toast">{msg}</p>}
-              <button
-                type="button"
-                className="sp-claimall"
-                disabled={busy || sp.unclaimedCount === 0}
-                onClick={claimAll}
-              >
-                🎁 {t('seasonPass.claimAll')}{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
-                <span className="sp-claimall__cost">{t('seasonPass.free')}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              className="sp-stage__box sp-stage__hit sp-stage__claim"
+              style={pbox(L.claimAll)}
+              disabled={busy || sp.unclaimedCount === 0}
+              onClick={claimAll}
+            >
+              {t('seasonPass.claimAll')}{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
+            </button>
+            <button
+              type="button"
+              className="sp-stage__box sp-stage__hit sp-stage__upgrade"
+              style={pbox(L.upgrade)}
+              disabled={busy || sp.diamondOwned}
+              onClick={() => buyPass(sp.goldOwned ? 'diamond' : 'gold')}
+            >
+              {t('seasonPass.upgrade')}
+            </button>
+
+            {msg && <p className="sp-toast">{msg}</p>}
           </>
         )}
       </div>

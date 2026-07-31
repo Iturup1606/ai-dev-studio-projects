@@ -39,8 +39,13 @@ const tgProfile = getTelegramProfile();
 
 // Стенд экрана для визуальной сверки с макетом: /?stand=alliance.
 // Только в dev — в прод-сборке ветка вырезается сборщиком (import.meta.env.DEV).
-if (import.meta.env.DEV && new URLSearchParams(location.search).get('stand') === 'alliance') {
+const devStand = import.meta.env.DEV ? new URLSearchParams(location.search).get('stand') : null;
+if (devStand === 'alliance') {
   import('./dev/AllianceStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
+} else if (devStand === 'pass') {
+  import('./dev/SeasonPassStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
   });
 } else {

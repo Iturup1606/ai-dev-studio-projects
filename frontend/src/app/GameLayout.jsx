@@ -104,7 +104,7 @@ export default function GameLayout(props) {
       )}
       {showSeasonPass && (
         <Suspense fallback={null}>
-          <LazySeasonPassModal userId={userId} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} navigate={navigate} />
+          <LazySeasonPassModal userId={userId} resources={resources} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} navigate={navigate} />
         </Suspense>
       )}
 
