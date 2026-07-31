@@ -2323,6 +2323,8 @@ registerRealShopRoutes(app, {
   withIdempotentResult: (...args) => withIdempotentResult(...args),
   // function declaration — хойстится, доступна до места определения.
   respondPersistError,
+  // CAS-безопасное сохранение вторичного профиля (реферер комиссии).
+  saveSecondaryUser: (...args) => saveSecondaryUser(...args),
   rewardDeps: {
     addHeroToUser,
     normalizeEquipment,

@@ -44,6 +44,24 @@ function shortUser(id) {
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
 
 /**
+ * Идемпотентное начисление реф-комиссии: маркер по orderId в журнале на
+ * профиле реферера. CAS-retry (saveSecondaryUser) накладывает мутацию на
+ * свежую копию профиля — без маркера бонус задваивался бы. Журнал ограничен
+ * последними 200 заказами (окно reconcile ≤3 заказов, запас огромный).
+ */
+function applyReferralCommission(referrer, orderId, bonus) {
+  if (!referrer || !orderId || !(bonus > 0)) return false;
+  const ledger = referrer.referralCommissionLedger = referrer.referralCommissionLedger || {};
+  if (ledger[orderId]) return false;
+  referrer.resources = referrer.resources || {};
+  referrer.resources.crystals = (referrer.resources.crystals || 0) + bonus;
+  ledger[orderId] = bonus;
+  const keys = Object.keys(ledger);
+  if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete ledger[k];
+  return true;
+}
+
+/**
  * Grant → AWAIT persist → READ BACK from KV → prove the reward landed, and only
  * then report success so the caller can mark the order fulfilled.
  *
@@ -78,15 +96,23 @@ async function grantPersistVerify(order, product, user, deps, log) {
   // рефереру. Один раз на заказ (order.commissionPaid), реферера сохраняем ниже.
   let commissionReferrerId = null;
   if (!fulfill.alreadyGranted && !order.commissionPaid && user.referredBy && deps.users) {
-    const referrer = deps.users[user.referredBy];
+    // 1.9.4: реферер догружается из KV, если его нет в памяти инстанса. На
+    // serverless это ОСНОВНОЙ путь (профиль реферера почти никогда не в памяти
+    // того инстанса, что обрабатывает покупку) — без догрузки комиссия молча
+    // не начислялась (баг тестера «5% не приходят»).
+    let referrer = deps.users[user.referredBy] || null;
+    if (!referrer) {
+      try {
+        referrer = await storage.loadUser(user.referredBy);
+        if (referrer) deps.users[referrer.id] = referrer;
+      } catch { /* комиссия best-effort: не должна ронять выдачу заказа */ }
+    }
     // 1.6.0: комиссия — от ФАКТИЧЕСКИ оплаченной цены (апгрейд пасса платит
     // только разницу), а не от базового priceUsd каталога.
     const priceUsd = Number(order.finalPriceUsd ?? product.priceUsd ?? 0);
     if (referrer && referrer.id !== user.id && priceUsd > 0) {
       const bonus = require('./limited-offer').referralCommissionCrystals(priceUsd);
-      if (bonus > 0) {
-        referrer.resources = referrer.resources || {};
-        referrer.resources.crystals = (referrer.resources.crystals || 0) + bonus;
+      if (bonus > 0 && applyReferralCommission(referrer, order.orderId, bonus)) {
         order.commissionPaid = bonus;
         commissionReferrerId = referrer.id;
         if (log) log.referralCommission = bonus;
@@ -108,7 +134,19 @@ async function grantPersistVerify(order, product, user, deps, log) {
     return { ok: false, stage: 'reconciliation_required', reason: `kv_save_failed:${e.message}`, granted: fulfill.granted };
   }
   // Персистим реферера отдельно (его профиль не входит в save покупателя).
-  if (commissionReferrerId) { try { await saveDataToDisk(commissionReferrerId); } catch { /* best-effort */ } }
+  // CAS-безопасно: saveSecondaryUser при конфликте перечитает свежую копию и
+  // наложит комиссию заново через идемпотентный applyReferralCommission —
+  // прогресс реферера не откатывается stale-копией и бонус не задваивается.
+  if (commissionReferrerId) {
+    try {
+      if (typeof deps.saveSecondaryUser === 'function') {
+        await deps.saveSecondaryUser(commissionReferrerId,
+          (fresh) => applyReferralCommission(fresh, order.orderId, order.commissionPaid));
+      } else {
+        await saveDataToDisk(commissionReferrerId);
+      }
+    } catch { /* best-effort */ }
+  }
 
   // READ BACK from KV and prove this order's grant is durable. fulfilledOrderIds
   // is a universal proof (set inside fulfill, persisted with the whole profile).
@@ -1608,6 +1646,7 @@ module.exports = {
   reconcileUserOrders,
   recoverPendingOrders,
   grantPersistVerify,
+  applyReferralCommission,
   // Экспортируется для тестов: коридор «сырая ошибка симуляции → код + текст».
   mapSimulationError,
   SIM_ERROR,
