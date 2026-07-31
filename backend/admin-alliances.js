@@ -205,6 +205,8 @@ function registerAdminAllianceRoutes(app, deps) {
       ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
     }
     user.guildId = guild.id;
+    // 1.9.10: возвращён в этот клан — из остальных вычищаем (призраки).
+    alliance.removeFromOtherGuilds(guilds(), userId, guild.id);
     saveDataToDisk(userId);
     audit(req, 'alliance.restore_member', guild.id, { userId, hadTombstone, statsKept: Boolean(prevStats), reason });
     return res.json({
@@ -216,6 +218,43 @@ function registerAdminAllianceRoutes(app, deps) {
       statsKept: Boolean(prevStats),
       joinedAt: ag.memberStats[userId].joinedAt,
     });
+  });
+
+  // Выпустить участника из клана (призрак множественного членства, мусорный
+  // id без профиля, модерация). { userId, reason, purgeDamageLog? } —
+  // вычищает members/roles/memberStats/kicked/applications; damageLog босса —
+  // исторический урон цикла, чистим только по явному флагу (мусорные id).
+  // Профиль игрока (guildId) НЕ трогаем: если он реально сидит в этом клане,
+  // его текущий guildId — истина, а этот роут для призраков и мусора.
+  app.post('/api/admin/alliances/:id/remove-member', adminAuth, gate('owner'), async (req, res) => {
+    const guild = guilds()[req.params.id];
+    if (!guild) return res.status(404).json({ error: 'Альянс не найден' });
+    const userId = String(req.body?.userId || '').trim();
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    const purgeDamageLog = req.body?.purgeDamageLog === true;
+    if (!userId) return res.status(400).json({ error: 'Укажите userId' });
+    if (!reason) return res.status(400).json({ error: 'reason обязателен' });
+    const ag = alliance.ensureAllianceGuild(guild);
+    const removed = {
+      member: (guild.members || []).includes(userId),
+      role: Boolean(ag.memberRoles?.[userId]),
+      stats: Boolean(ag.memberStats?.[userId]),
+      kicked: Boolean(ag.kicked?.[userId]),
+      application: (ag.applications || []).some((a) => a?.userId === userId),
+      damageLog: purgeDamageLog && guild.boss?.damageLog?.[userId] != null,
+    };
+    if (!Object.values(removed).some(Boolean)) {
+      return res.json({ ok: true, nothingToRemove: true, guildId: guild.id, userId });
+    }
+    guild.members = (guild.members || []).filter((id) => id !== userId);
+    delete ag.memberRoles[userId];
+    delete ag.memberStats[userId];
+    delete ag.kicked[userId];
+    ag.applications = (ag.applications || []).filter((a) => a?.userId !== userId);
+    if (purgeDamageLog && guild.boss?.damageLog) delete guild.boss.damageLog[userId];
+    saveDataToDisk();
+    audit(req, 'alliance.remove_member', guild.id, { userId, removed, reason });
+    return res.json({ ok: true, guildId: guild.id, userId, removed });
   });
 
   // Распустить альянс: снимаем guildId у участников, удаляем запись.

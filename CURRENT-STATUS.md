@@ -1,6 +1,6 @@
 # Age of Blood — Current Status
 
-_Last updated: 2026-07-31 — версия **1.9.9**._
+_Last updated: 2026-07-31 — версия **1.9.11**._
 
 ## ✅ Итог дня 2026-07-31 — серия 1.9.3–1.9.6 (баланс + надёжность serverless)
 
@@ -77,6 +77,21 @@ _Last updated: 2026-07-31 — версия **1.9.9**._
   профилях (см. правило в AGENTS.md §17).
   _Статус на 2026-07-31: всё ещё открыто — `buildRevenue` по-прежнему читает
   `purchaseHistory` из профилей (admin-revenue.js:26)._
+
+## 🛠 Версия 1.9.11 (2026-07-31) — «призраки» множественного членства: чистка и предотвращение
+
+- **Хук «один клан»**: `alliance.removeFromOtherGuilds` во всех точках
+  получения членства (join, create, accept заявки, desync-восстановление,
+  admin restore-member) — игрок вычищается из members других кланов;
+  tombstone kicked не трогается. Призраки впредь не появятся.
+- **POST /api/admin/alliances/:id/remove-member**: выпуск призрака/мусора из
+  клана (members/roles/stats/kicked/applications; damageLog — по флагу
+  purgeDamageLog), аудит, идемпотентно.
+- **guildId в админке**: players list/detail — для расследований ростера.
+- Фон: аудит блобов показал Zver в members трёх кланов (Test 26.07 →
+  Dominion 28.07 → Союз Ночи 29.07) и мусорный owner клана Test
+  (guest_10000027, профиля нет).
+- Тесты: ghost-membership (4). Backend 1492/1492 (+4).
 
 ## 🛠 Версия 1.9.9 (2026-07-31) — desync ростера: dangling-heal больше не добивает членство
 

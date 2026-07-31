@@ -27,6 +27,8 @@ function playerListRow(u) {
       crystals: Number(u.crystals || 0),
       heroesCount: Number(u.heroesCount || 0),
       realMoneyUsd: Number(u.realMoneyUsd || 0),
+      // 1.9.10: членство в альянсе — для расследований «призраков» ростера.
+      guildId: u.guildId || null,
     };
   }
   return {
@@ -39,6 +41,7 @@ function playerListRow(u) {
     crystals: Number(u.resources?.crystals || 0),
     heroesCount: Array.isArray(u.heroes) ? u.heroes.length : 0,
     realMoneyUsd: realMoneyUsdOf(u),
+    guildId: u.guildId || null,
   };
 }
 
@@ -115,6 +118,7 @@ function playerReport(user, helpers = {}) {
     id: user.id,
     lordName: displayLordName(user),
     isTestAccount: isTestAccount(user.id),
+    guildId: user.guildId || null,
     resources: resourceSnapshot(user),
     heroesCount: heroes.length,
     heroes: heroes.slice(0, HERO_CAP).map((hero) => ({

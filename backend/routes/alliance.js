@@ -293,6 +293,8 @@ function registerAllianceRoutes(app, deps) {
         applicant.guildId = guild.id;
         guild.memberRoles[applicantId] = alliance.ALLIANCE_ROLES.RECRUIT;
         guild.memberStats[applicantId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+        // 1.9.10: принятый в клан — больше ни в каком: чистим призраков.
+        alliance.removeFromOtherGuilds(guilds, applicantId, guild.id);
       }
       // 1.6.0: accept мутирует ДВА профиля (офицер + заявитель) — сохраняем оба
       // с await, иначе guildId заявителя терялся после cold start.

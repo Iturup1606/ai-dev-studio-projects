@@ -423,6 +423,7 @@ function registerGuildRoutes(app, deps) {
           return { status: 400, body: { error: 'already in guild' } };
         }
         if (ms.state === 'restored') {
+          alliance.removeFromOtherGuilds(guilds, user.id, user.guildId); // 1.9.10: чистим призраков
           await saveDataToDisk(user.id); // персистим восстановленный ростер
           return { status: 400, body: { error: 'already in guild', code: 'GUILD_MEMBERSHIP_RESTORED' } };
         }
@@ -454,6 +455,8 @@ function registerGuildRoutes(app, deps) {
 
         const guild = createGuild(name.trim(), icon, user.id, { tag, emblem, joinMode });
         user.guildId = guild.id;
+        // 1.9.10: новый клан — единственный: чистим призраков в других members.
+        alliance.removeFromOtherGuilds(guilds, user.id, guild.id);
         await saveDataToDisk(user.id);
         await alliance.ensureGuildMembersLoaded(guild, users, findUser);
         return { status: 200, body: { guild: publicGuild(guild), user: publicState(user) } };
@@ -480,6 +483,7 @@ function registerGuildRoutes(app, deps) {
         return res.status(400).json({ error: 'already in guild' });
       }
       if (ms.state === 'restored') {
+        alliance.removeFromOtherGuilds(guilds, userId, user.guildId); // 1.9.10: чистим призраков
         await saveDataToDisk(user.id); // персистим восстановленный ростер
         return res.status(400).json({ error: 'already in guild', code: 'GUILD_MEMBERSHIP_RESTORED' });
       }
@@ -509,6 +513,8 @@ function registerGuildRoutes(app, deps) {
       user.guildId = guild.id;
       ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
       ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+      // 1.9.10: призраков больше не будет — вычищаем из members других кланов.
+      alliance.removeFromOtherGuilds(guilds, userId, guild.id);
       saveDataToDisk();
       // Вступивший сразу видит ПОЛНЫЙ состав: догружаем профили членов из KV
       // (serverless-память видит не всех) — см. alliance.ensureGuildMembersLoaded.

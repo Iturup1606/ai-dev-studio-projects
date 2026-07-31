@@ -1080,6 +1080,24 @@ function _resetMembersLoadedThrottle(guildId = null) {
   else membersLoadedAtByGuild.delete(guildId);
 }
 
+// 1.9.10: игрок не может состоять в двух кланах. При вступлении/восстановлении
+// вычищаем его из members ОСТАЛЬНЫХ гильдий — иначе остаются «призраки»
+// (профиль потерял guildId в эпоху clobber, а чужие members его помнят, и его
+// мощь считается в чужих рейтингах/HP боссов). Tombstone kicked НЕ трогаем:
+// осознанные исключения не отменяем. Возвращает id затронутых гильдий.
+function removeFromOtherGuilds(guildsMap, userId, exceptGuildId) {
+  const touched = [];
+  for (const g of Object.values(guildsMap || {})) {
+    if (!g || !g.id || g.id === exceptGuildId) continue;
+    if (!(g.members || []).includes(userId)) continue;
+    g.members = g.members.filter((id) => id !== userId);
+    if (g.memberRoles) delete g.memberRoles[userId];
+    if (g.memberStats) delete g.memberStats[userId];
+    touched.push(g.id);
+  }
+  return touched;
+}
+
 // Догрузка профилей членов альянса в in-memory users ДО publicAlliance.
 // Serverless-инстанс видит в памяти только профили, проходившие через него,
 // поэтому без догрузки publicAlliance «терял» часть состава через
@@ -1191,6 +1209,7 @@ module.exports = {
   clickHelp,
   applyHelpToOwner,
   _resetMembersLoadedThrottle,
+  removeFromOtherGuilds,
   tickFortIncome,
   addChatMessage,
   publicChat,

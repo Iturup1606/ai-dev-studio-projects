@@ -183,9 +183,9 @@ describe('GET /api/admin/players — пагинация и признак неп
     assert.equal(r.body.shown, 10);
     assert.equal(r.body.dataQuality.incomplete, false);
     const row = r.body.players[0];
-    // Форма строки не разъехалась с профильным путём.
+    // Форма строки не разъехалась с профильным путём (1.9.10: +guildId в обеих).
     assert.deepEqual(Object.keys(row).sort(), [
-      'crystals', 'email', 'heroesCount', 'id', 'lastActive', 'lordLevel', 'lordName', 'realMoneyUsd', 'username',
+      'crystals', 'email', 'guildId', 'heroesCount', 'id', 'lastActive', 'lordLevel', 'lordName', 'realMoneyUsd', 'username',
     ]);
     assert.ok(row.lordName, 'ник на месте');
 
