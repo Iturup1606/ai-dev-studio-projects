@@ -104,7 +104,15 @@ export default function GameLayout(props) {
       )}
       {showSeasonPass && (
         <Suspense fallback={null}>
-          <LazySeasonPassModal userId={userId} resources={resources} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} navigate={navigate} />
+          {/* Ресурсы берём из displayResources: пропса `resources` у layout нет,
+              и обращение к нему роняло весь экран при открытии пропуска. */}
+          <LazySeasonPassModal
+            userId={userId}
+            resources={displayResources || user?.resources || {}}
+            onClose={() => setShowSeasonPass(false)}
+            onUserUpdate={setUser}
+            navigate={navigate}
+          />
         </Suspense>
       )}
 

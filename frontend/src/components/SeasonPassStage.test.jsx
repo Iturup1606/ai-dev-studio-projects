@@ -164,6 +164,70 @@ describe('экран сезонного пропуска', () => {
     await waitFor(() => expect(api).toHaveBeenCalledWith('/api/season-pass/claim-all', { userId: 'u1' }));
   });
 
+  it('без покупки доступна только бесплатная дорожка', async () => {
+    // Сервер отдаёт claimable только по купленным дорожкам; экран обязан это
+    // показывать — иначе игрок жмёт по платной награде и получает отказ.
+    const day = { ...LEVELS[1], level: 2, unlocked: true };
+    api.mockImplementation((url) => {
+      if (String(url).includes('/api/season-pass/')) {
+        return Promise.resolve({
+          seasonPass: {
+            ...SEASON_PASS,
+            goldOwned: false,
+            diamondOwned: false,
+            levels: [{
+              ...day,
+              free: { ...day.free, claimable: true },
+              gold: { ...day.gold, claimable: false },
+              diamond: { ...day.diamond, claimable: false },
+            }],
+          },
+        });
+      }
+      return Promise.resolve({ products: [] });
+    });
+    wrap();
+    await waitFor(() => expect(document.body.querySelector('.sp-lrow')).toBeTruthy());
+    const cells = [...document.body.querySelectorAll('.sp-lrow__cell')];
+    expect(cells).toHaveLength(3);
+    expect(cells[0].disabled).toBe(false);
+    expect(cells[0].className).not.toContain('is-track-locked');
+    for (const paid of cells.slice(1)) {
+      expect(paid.disabled).toBe(true);
+      expect(paid.className).toContain('is-track-locked');
+      expect(within(paid).getByText('🔒')).toBeTruthy();
+    }
+  });
+
+  it('после покупки Gold его дорожка открывается, Diamond остаётся под замком', async () => {
+    const day = { ...LEVELS[1], level: 2, unlocked: true };
+    api.mockImplementation((url) => {
+      if (String(url).includes('/api/season-pass/')) {
+        return Promise.resolve({
+          seasonPass: {
+            ...SEASON_PASS,
+            tier: 'gold',
+            goldOwned: true,
+            diamondOwned: false,
+            levels: [{
+              ...day,
+              free: { ...day.free, claimable: true },
+              gold: { ...day.gold, claimable: true },
+              diamond: { ...day.diamond, claimable: false },
+            }],
+          },
+        });
+      }
+      return Promise.resolve({ products: [] });
+    });
+    wrap();
+    await waitFor(() => expect(document.body.querySelector('.sp-lrow')).toBeTruthy());
+    const cells = [...document.body.querySelectorAll('.sp-lrow__cell')];
+    expect(cells[1].disabled).toBe(false);
+    expect(cells[1].className).not.toContain('is-track-locked');
+    expect(cells[2].className).toContain('is-track-locked');
+  });
+
   it('вкладок на экране больше нет — только награды', async () => {
     wrap();
     await waitFor(() => expect(screen.queryByText(/задани/i)).toBeNull());

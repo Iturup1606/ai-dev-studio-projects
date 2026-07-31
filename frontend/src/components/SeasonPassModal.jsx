@@ -231,6 +231,8 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   // за край экрана.
   const at = (key, rect) => pbox(rect);
   const L = PASS_LAYOUT;
+  /** Куплена ли дорожка. Бесплатная — всегда, остальные по флагам сервера. */
+  const ownedTrack = (key) => (key === 'free' ? true : (key === 'gold' ? !!sp?.goldOwned : !!sp?.diamondOwned));
   const bg = '/images/season-pass/season-pass-rewards-bg.webp';
 
   const body = (
@@ -275,7 +277,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                 {/* Карточки тарифов: рамки нарисованы на фоне — своих подложек
                     не рисуем, внутрь кладём эмблему, подпись и цену. */}
                 {TRACKS.map((tr, i) => {
-                  const owned = tr.key === 'free' ? true : (tr.key === 'gold' ? sp.goldOwned : sp.diamondOwned);
+                  const owned = ownedTrack(tr.key);
                   const price = passPrices?.[tr.key] ?? PASS_USD_PRICE[tr.key];
                   return (
                     <button
@@ -318,16 +320,22 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       <span className="sp-lrow__badge">{row.level}</span>
                       {TRACKS.map((tr) => {
                         const cell = row[tr.key];
+                        // Без покупки доступна только бесплатная дорожка.
+                        // Платные показываем с замком: игрок должен видеть, что
+                        // он теряет, но не принимать награду за доступную.
+                        const trackOwned = ownedTrack(tr.key);
                         return (
                           <button
                             key={tr.key}
                             type="button"
-                            className={`sp-lrow__cell${cell.claimed ? ' is-claimed' : ''}${cell.claimable ? ' is-claimable' : ''}`}
+                            className={`sp-lrow__cell${cell.claimed ? ' is-claimed' : ''}${cell.claimable ? ' is-claimable' : ''}${trackOwned ? '' : ' is-track-locked'}`}
                             disabled={!cell.claimable || busy}
                             onClick={() => cell.claimable && claim(row.level, tr.key)}
+                            aria-disabled={!trackOwned}
                           >
                             <RewardBits reward={cell.reward} track={tr.key} />
                             {cell.claimed && <span className="sp-lrow__check" aria-hidden>✓</span>}
+                            {!trackOwned && <span className="sp-lrow__lock" aria-hidden>🔒</span>}
                           </button>
                         );
                       })}

@@ -80,3 +80,58 @@ describe('пропуск продолжается после замены таб
     assert.ok((user.mailbox || []).some((m) => m.source === 'season_pass_leftovers'));
   });
 });
+
+describe('без покупки доступна только бесплатная дорожка', () => {
+  const freeUser = () => ({
+    id: 'u_free_track',
+    resources: { gold: 0, wood: 0, stone: 0, iron: 0, crystals: 0 },
+    mailbox: [],
+    seasonPass: { seasonId: sp.seasonPassInfo().seasonPassId, tier: 'free', claimed: { free: [], gold: [], diamond: [] } },
+  });
+  const day9 = sp.seasonPassInfo().startAt + 8 * 86400000 + 3600000;
+
+  it('клейм платной дорожки отбивается 403-м', () => {
+    const user = freeUser();
+    for (const track of ['gold', 'diamond']) {
+      const res = sp.canClaimSeasonPass(user, 2, track, day9);
+      assert.equal(res.ok, false);
+      assert.equal(res.status, 403, `${track}: должен быть отказ по доступу`);
+    }
+    assert.equal(sp.canClaimSeasonPass(user, 2, 'free', day9).ok, true);
+  });
+
+  it('«забрать всё» отдаёт только бесплатные награды', () => {
+    const user = freeUser();
+    const pending = sp.pendingSeasonPassClaims(user, day9);
+    assert.ok(pending.length > 0);
+    assert.deepEqual([...new Set(pending.map((p) => p.track))], ['free']);
+  });
+
+  it('в состоянии для клиента платные ячейки не claimable', () => {
+    const user = freeUser();
+    const state = sp.publicSeasonPass(user, day9);
+    assert.equal(state.goldOwned, false);
+    assert.equal(state.diamondOwned, false);
+    const opened = state.levels.filter((r) => r.unlocked);
+    assert.ok(opened.every((r) => r.free.claimable));
+    assert.ok(opened.every((r) => !r.gold.claimable && !r.diamond.claimable));
+    assert.equal(state.unclaimedCount, opened.length, 'счётчик считает только бесплатную дорожку');
+  });
+
+  it('покупка Gold открывает свою дорожку, Diamond остаётся закрытой', () => {
+    const user = freeUser();
+    user.seasonPass.tier = 'gold';
+    assert.equal(sp.canClaimSeasonPass(user, 2, 'gold', day9).ok, true);
+    assert.equal(sp.canClaimSeasonPass(user, 2, 'diamond', day9).status, 403);
+    // Покупка ретроактивна: открыты все уже прошедшие дни, а не только новые.
+    assert.equal(sp.canClaimSeasonPass(user, 1, 'gold', day9).ok, true);
+  });
+
+  it('день, который ещё не наступил, не забрать даже на Diamond', () => {
+    const user = freeUser();
+    user.seasonPass.tier = 'diamond';
+    const res = sp.canClaimSeasonPass(user, 10, 'diamond', day9);
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 400);
+  });
+});
