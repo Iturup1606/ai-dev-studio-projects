@@ -38,12 +38,18 @@ function registerWorldBossRoutes(app, deps) {
     applyPassiveIncome,
     addMaterial,
     getWorldBoss,
+    // Сквозное чтение состояния из KV (1.9.17). Без него инстанс отвечает по
+    // своей копии, загруженной при холодном старте, и один игрок видит разный
+    // общий урон и разный рейтинг с телефона и с ПК. Вызывать ОБЯЗАТЕЛЬНО в
+    // начале каждого обработчика — до чтения состояния и до его мутаций.
+    refreshWorldBoss = null,
     teamPowerSum,
     findUser,
     storage = null,
   } = deps;
 
   const world = () => getWorldBoss();
+  const syncWorld = async () => (refreshWorldBoss ? refreshWorldBoss() : world());
 
   /**
    * Имена лордов для рейтинга. Берём карточки игроков (тот же лёгкий индекс,
@@ -97,6 +103,7 @@ function registerWorldBossRoutes(app, deps) {
   // ── GET /api/world-boss/state/:userId ──
   app.get('/api/world-boss/state/:userId', async (req, res) => {
     try {
+      await syncWorld();
       const user = await loadUser(req.params.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
@@ -113,6 +120,7 @@ function registerWorldBossRoutes(app, deps) {
   // ── POST /api/world-boss/attack ──
   async function attackOp(req, user, markResult) {
     if (!user) return { status: 404, body: { error: 'not found' } };
+    await syncWorld();
     const now = Date.now();
     const requestId = req.securityContext?.requestId;
     const state = stateFor(now);
@@ -207,6 +215,7 @@ function registerWorldBossRoutes(app, deps) {
   // ── POST /api/world-boss/claim (порог личного урона) ──
   app.post('/api/world-boss/claim', async (req, res) => {
     try {
+      await syncWorld();
       const user = await loadUser(req.body?.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
@@ -259,6 +268,7 @@ function registerWorldBossRoutes(app, deps) {
   // ── POST /api/world-boss/claim-rank (награда суточного рейтинга) ──
   app.post('/api/world-boss/claim-rank', async (req, res) => {
     try {
+      await syncWorld();
       const user = await loadUser(req.body?.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();

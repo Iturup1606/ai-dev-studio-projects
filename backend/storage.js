@@ -703,7 +703,7 @@ function mergeHelpRequest(l, r) {
 }
 
 /**
- * Мировой босс в blob'е гильдий (1.9.16).
+ * Мировой босс в blob'е гильдий (1.9.17).
  *
  * БАГ, из-за которого это появилось: игрок видел РАЗНЫЙ общий урон и разные
  * места в рейтинге с телефона и с ПК. Состояние события лежит под ключом
@@ -720,7 +720,11 @@ function mergeHelpRequest(l, r) {
  *    производное значение, и любое его слияние разошлось бы с damage.
  */
 function mergeWorldBossDay(l, r, s) {
-  if (!l || !r || typeof l !== 'object' || typeof r !== 'object') return mergeScalarThreeWay(l, r, s);
+  // Одной из сторон нет (холодный старт инстанса, первое чтение) — берём ту,
+  // что есть: mergeScalarThreeWay здесь мог бы вернуть undefined и обнулить
+  // событие целиком.
+  if (!l || typeof l !== 'object') return (r && typeof r === 'object') ? r : mergeScalarThreeWay(l, r, s);
+  if (!r || typeof r !== 'object') return l;
   // Разные сутки — берём свежие (там уже новый босс), сливать нечего.
   if (l.date && r.date && l.date !== r.date) return mergeScalarThreeWay(l, r, s);
   const sb = s || {};
@@ -753,7 +757,8 @@ function mergeWorldBossDay(l, r, s) {
 }
 
 function mergeWorldBoss(l, r, s) {
-  if (!l || !r || typeof l !== 'object' || typeof r !== 'object') return mergeScalarThreeWay(l, r, s);
+  if (!l || typeof l !== 'object') return (r && typeof r === 'object') ? r : mergeScalarThreeWay(l, r, s);
+  if (!r || typeof r !== 'object') return l;
   const sb = s || {};
   return {
     ...r,
@@ -975,7 +980,41 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     return { ok: false, conflict: true };
   }
 
-  return { load, save };
+  /**
+   * Перечитать ОДИН ключ blob'а из KV и слить его с живой копией инстанса.
+   *
+   * Зачем (1.9.17): состояние мирового босса читается из памяти инстанса, а на
+   * serverless инстансов одновременно живёт с десяток. Каждый загружал blob при
+   * холодном старте и дальше видел только СВОЙ урон — игрок с телефона и с ПК
+   * попадал на разные инстансы и видел разный общий урон и разный рейтинг
+   * (замер на проде: 7 инстансов, разброс 8.5 → 11.6 млн). Запись мержится
+   * правильно, а чтение — нет; здесь чтение и становится сквозным.
+   *
+   * Версию blob'а НЕ трогаем: подтянуть version, не приняв остальные ключи,
+   * значит разрешить чистой CAS-записью затереть чужие гильдии. Обновляем
+   * только базу слияния для этого ключа — иначе следующее сохранение посчитало
+   * бы чужой урон нашей дельтой и удвоило его.
+   *
+   * @param {string} key ключ blob'а (например `_worldBoss`)
+   * @param {*} localValue живая копия инстанса
+   * @param {(l:*, r:*, s:*) => *} mergeFn слияние «локальное × удалённое × база»
+   */
+  async function refreshKey(key, localValue, mergeFn) {
+    const data = await redis.get(dataKey);
+    const parsed = data ? (typeof data === 'string' ? JSON.parse(data) : data) : null;
+    const remote = parsed ? parsed[key] : undefined;
+    if (remote === undefined || remote === null) return localValue;
+
+    let synced = null;
+    try { synced = syncedJson[key] ? JSON.parse(syncedJson[key]) : null; } catch { synced = null; }
+    const merged = (localValue === undefined || localValue === null)
+      ? remote
+      : mergeFn(localValue, remote, synced);
+    syncedJson[key] = JSON.stringify(remote);
+    return merged;
+  }
+
+  return { load, save, refreshKey };
 }
 
 let guildBlobStore = null;
@@ -997,6 +1036,21 @@ async function loadGuildsBlob() {
 async function saveGuildsBlob(guilds, opts = {}) {
   if (!useKv) return { ok: false };
   return getGuildBlobStore().save(guilds, opts);
+}
+
+/**
+ * Свежее состояние мирового босса из KV, слитое с копией инстанса (1.9.17).
+ * В файловом режиме памяти достаточно — инстанс один. Ошибка чтения не должна
+ * ронять экран события: возвращаем локальную копию, она просто чуть отстанет.
+ */
+async function refreshWorldBossState(localWorldBoss) {
+  if (!useKv) return localWorldBoss;
+  try {
+    return await getGuildBlobStore().refreshKey('_worldBoss', localWorldBoss, mergeWorldBoss);
+  } catch (e) {
+    console.warn('⚠️  refreshWorldBossState:', e.message);
+    return localWorldBoss;
+  }
 }
 
 /**
@@ -2097,6 +2151,8 @@ module.exports = {
   readUserVersion,
   StorageConflictError,
   createGuildBlobStore,
+  refreshWorldBossState,
+  mergeWorldBoss,
   createChestSpawnClaim,
   claimGuildChestSpawn,
   loadAllUsersForStartup,

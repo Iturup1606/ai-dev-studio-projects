@@ -1,4 +1,4 @@
-// 1.9.16 — жалоба игрока: «общий урон и рейтинг мирового босса разные на
+// 1.9.17 — жалоба игрока: «общий урон и рейтинг мирового босса разные на
 // телефоне и на ПК».
 //
 // Состояние события лежит в blob'е гильдий под ключом `_worldBoss`, и при
@@ -194,4 +194,99 @@ test('разные сутки не сливаются: новый босс не 
   if (wb.date === '2026-08-01') {
     assert.equal(Object.keys(wb.damage).length, 0, 'вчерашний урон не переносится на нового босса');
   }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ЧТЕНИЕ (1.9.17, вторая часть той же жалобы).
+//
+// Слияния при записи мало: состояние читается из памяти инстанса, а blob
+// грузится один раз при холодном старте. Замер на проде после первой правки:
+// 14 параллельных GET /api/world-boss/state вернули СЕМЬ разных значений общего
+// урона (8 557 694 … 11 582 118) и от 12 до 17 участников — это и есть «на
+// телефоне одно, на ПК другое». Лечится сквозным чтением: refreshKey.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const { mergeWorldBoss } = require('../storage');
+
+test('репро чтения: инстанс видит урон, нанесённый через другой инстанс', async () => {
+  const redis = makeFakeRedis();
+  const { A, B } = await twoInstances(redis, baseWorldBoss());
+
+  // Игрок бьёт с телефона — запрос попал на инстанс A.
+  const afterPhone = withDamage(baseWorldBoss(), 'phone', 500_000);
+  await A.save({ _worldBoss: afterPhone });
+
+  // Тот же игрок открывает игру на ПК — запрос попал на инстанс B, у которого
+  // в памяти копия с холодного старта.
+  const staleOnB = baseWorldBoss();
+  assert.equal(staleOnB.current.damage.phone, 600_000, 'копия B ещё не знает про удар');
+
+  const freshOnB = await B.refreshKey('_worldBoss', staleOnB, mergeWorldBoss);
+  assert.equal(freshOnB.current.damage.phone, 1_100_000, 'ПК видит урон, нанесённый с телефона');
+  assert.equal(freshOnB.current.hp, MAX_HP - 1_500_000, 'общий запас HP тоже сходится');
+});
+
+test('сквозное чтение не теряет свой ещё не сохранённый урон', async () => {
+  const redis = makeFakeRedis();
+  const { A, B } = await twoInstances(redis, baseWorldBoss());
+
+  // A сохранил свой удар в KV…
+  await A.save({ _worldBoss: withDamage(baseWorldBoss(), 'other', 200_000) });
+  // …а B в этот момент держит СВОЙ удар, ещё не уехавший в KV.
+  const localOnB = withDamage(baseWorldBoss(), 'phone', 300_000);
+
+  const merged = await B.refreshKey('_worldBoss', localOnB, mergeWorldBoss);
+  assert.equal(merged.current.damage.phone, 900_000, 'свой урон остался');
+  assert.equal(merged.current.damage.other, 600_000, 'чужой урон подтянулся');
+});
+
+test('после сквозного чтения сохранение не удваивает чужой урон', async () => {
+  const redis = makeFakeRedis();
+  const { A, B } = await twoInstances(redis, baseWorldBoss());
+
+  await A.save({ _worldBoss: withDamage(baseWorldBoss(), 'other', 200_000) });
+  const merged = await B.refreshKey('_worldBoss', baseWorldBoss(), mergeWorldBoss);
+  // B ничего своего не добавлял — запись после чтения обязана оставить KV как есть.
+  await B.save({ _worldBoss: merged });
+
+  const stored = readBlob(redis)._worldBoss.current;
+  assert.equal(stored.damage.other, 600_000, 'чужие 200К не посчитались дважды');
+  assert.equal(stored.damage.phone, 600_000);
+});
+
+test('чтение переживает пустую копию инстанса (холодный старт)', async () => {
+  const redis = makeFakeRedis();
+  const { B } = await twoInstances(redis, baseWorldBoss());
+  const fresh = await B.refreshKey('_worldBoss', {}, mergeWorldBoss);
+  assert.equal(fresh.current.damage.phone, 600_000, 'пустая копия не обнуляет событие');
+});
+
+test('проводка: каждый обработчик события начинается со сквозного чтения', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
+
+  // Обработчик, который читает состояние из памяти инстанса без syncWorld(),
+  // вернёт игроку чужую (устаревшую) картину события — тот самый баг.
+  const handlers = [
+    "app.get('/api/world-boss/state/:userId'",
+    'async function attackOp(',
+    "app.post('/api/world-boss/claim'",
+    "app.post('/api/world-boss/claim-rank'",
+  ];
+  for (const start of handlers) {
+    const idx = src.indexOf(start);
+    assert.ok(idx > 0, `не найден обработчик ${start}`);
+    const head = src.slice(idx, idx + 900);
+    const sync = head.indexOf('await syncWorld()');
+    const read = Math.min(...['stateFor(', 'ensureWorldBossState('].map((n) => {
+      const i = head.indexOf(n);
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+    }));
+    assert.ok(sync >= 0, `${start}: нет сквозного чтения состояния`);
+    assert.ok(sync < read, `${start}: состояние читается раньше синхронизации`);
+  }
+
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /refreshWorldBoss,/, 'сервер обязан передавать refreshWorldBoss в роуты');
 });
