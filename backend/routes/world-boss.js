@@ -20,6 +20,8 @@
 const { hashBattleLog } = require('../battle-log');
 const wb = require('../world-boss');
 const { MATERIALS_BY_RARITY } = require('../craft-config');
+const { loadPlayerCards } = require('../player-cards');
+const { displayLordName } = require('../lord-name');
 
 function registerWorldBossRoutes(app, deps) {
   const {
@@ -38,9 +40,29 @@ function registerWorldBossRoutes(app, deps) {
     getWorldBoss,
     teamPowerSum,
     findUser,
+    storage = null,
   } = deps;
 
   const world = () => getWorldBoss();
+
+  /**
+   * Имена лордов для рейтинга. Берём карточки игроков (тот же лёгкий индекс,
+   * что у лидербордов: ~350 Б против ~85 КБ профиля), свежие профили из памяти
+   * накрываем сверху. Нужен именно резолвер, а не id на клиенте: чужой
+   * идентификатор аккаунта наружу не отдаём.
+   */
+  async function nameResolver() {
+    let cards = null;
+    try {
+      cards = await loadPlayerCards(storage);
+    } catch { /* индекса нет — обойдёмся профилями из памяти */ }
+    return (id) => {
+      const live = users[id];
+      if (live) return displayLordName(live);
+      const card = cards?.[id];
+      return card?.name || null;
+    };
+  }
 
   async function loadUser(userId) {
     return users[userId] || (findUser ? await findUser(userId) : null);
@@ -79,7 +101,10 @@ function registerWorldBossRoutes(app, deps) {
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
       stateFor(now);
-      res.json(wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user) }));
+      res.json(wb.publicWorldBoss(world(), user.id, now, {
+        teamPower: teamPowerOf(user),
+        nameOf: await nameResolver(),
+      }));
     } catch (e) {
       respondPersistError(res, e);
     }
@@ -133,6 +158,9 @@ function registerWorldBossRoutes(app, deps) {
     const rawDamage = Math.max(0, (bossUnit.maxHp || 0) - (bossUnit.hpLeft || 0));
     const dealt = wb.applyDamage(state, user.id, rawDamage, now);
 
+    // Имена для рейтинга резолвим один раз на ответ: карточки игроков читаются
+    // из KV, дёргать их на каждую строку было бы дорого.
+    const names = await nameResolver();
     const response = {
       status: 200,
       body: {
@@ -154,7 +182,7 @@ function registerWorldBossRoutes(app, deps) {
             isBoss: true,
           }],
         },
-        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerSum(built.team) }),
+        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerSum(built.team), nameOf: names }),
         user: publicState(user),
       },
     };
@@ -220,7 +248,7 @@ function registerWorldBossRoutes(app, deps) {
       await saveDataToDisk(user.id);
       res.json({
         granted,
-        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user) }),
+        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user), nameOf: await nameResolver() }),
         user: publicState(user),
       });
     } catch (e) {
@@ -259,7 +287,7 @@ function registerWorldBossRoutes(app, deps) {
       res.json({
         rank,
         reward: { crystals: reward.crystals || 0, shards: reward.shards || 0, frame: reward.frame || null },
-        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user) }),
+        worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user), nameOf: await nameResolver() }),
         user: publicState(user),
       });
     } catch (e) {

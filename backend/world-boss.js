@@ -228,7 +228,12 @@ function rankOf(state, userId) {
 }
 
 /** Публичное состояние для клиента. */
-function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0 } = {}) {
+/**
+ * @param {(userId: string) => string|null} [nameOf] резолвер имени лорда для
+ *   таблицы рейтинга. Без него строки останутся без имён — маршрут передаёт
+ *   резолвер по карточкам игроков (см. routes/world-boss.js).
+ */
+function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameOf = () => null } = {}) {
   const state = world?.current || emptyState(now);
   const boss = WORLD_BOSSES.find((b) => b.id === state.bossId) || WORLD_BOSSES[0];
   const win = windowState(now);
@@ -282,7 +287,15 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0 } = {}
     })),
     ranking: {
       closed: !!state.closed,
-      top: (state.ranking || rankingPreview(state)).slice(0, 20),
+      // Наружу отдаём ИМЯ, а не id: внутренний идентификатор аккаунта — не то,
+      // что должны видеть другие игроки. Своя строка помечается флагом, чтобы
+      // клиенту не требовался чужой id для подсветки «Вы».
+      top: (state.ranking || rankingPreview(state)).slice(0, 20).map((row) => ({
+        rank: row.rank,
+        damage: row.damage,
+        name: nameOf(row.userId) || null,
+        isMe: row.userId === userId,
+      })),
       rewardClaimed: !!state.rankClaimed?.[userId],
       champion: world?.championId || state.championId || null,
       // Таблица наград за место — иначе экран рейтинга не отвечает на главный

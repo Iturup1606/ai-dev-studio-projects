@@ -1,0 +1,732 @@
+/* «Вестник» (1.9.3) — почта, новости, чат и друзья одним разделом.
+
+   Стили лежат отдельным файлом, а не в index.css: раздел большой, а index.css
+   и без него правится обеими сторонами чаще всего (см. AGENTS.md §16.4).
+
+   Каркас один на все четыре вкладки: шапка, прокручиваемое тело и нижняя
+   навигация. Прокручивается ТОЛЬКО тело (.vs-scroll / .vs-stream) — шапка,
+   фильтры, поле ввода и вкладки закреплены, иначе на телефоне композер уезжал
+   за экран вместе с лентой. */
+
+.vs-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 620px;
+  height: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(18, 12, 10, 0.98) 0%, rgba(10, 7, 6, 0.99) 100%);
+  border: 1px solid rgba(150, 60, 45, 0.45);
+  color: #e6d8bd;
+  font-family: 'Manrope', sans-serif;
+}
+
+/* ── шапка ── */
+.vs-head {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 44px 12px;
+  border-bottom: 1px solid rgba(150, 60, 45, 0.4);
+  background: linear-gradient(180deg, rgba(38, 16, 14, 0.95), rgba(16, 10, 9, 0.95));
+}
+.vs-head__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f0d79b;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+.vs-head__close {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(190, 70, 55, 0.6);
+  background: rgba(24, 12, 10, 0.9);
+  color: #e8c9a0;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.vs-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vs-body > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── фильтры и каналы ── */
+.vs-filters {
+  flex: 0 0 auto;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.vs-filter {
+  /* 44px — минимальная область нажатия из спеки пакета */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 90, 70, 0.45);
+  background: rgba(26, 18, 15, 0.9);
+  color: #b9a88e;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.vs-filter img { width: 18px; height: 18px; object-fit: contain; }
+.vs-filter.is-active {
+  border-color: rgba(232, 150, 60, 0.8);
+  background: linear-gradient(180deg, rgba(120, 30, 22, 0.95), rgba(60, 16, 12, 0.95));
+  color: #ffdfae;
+}
+.vs-filter--text { font-family: 'Cinzel', serif; font-size: 13px; }
+
+.vs-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vs-empty { margin: 18px 0; text-align: center; color: #8a7d6c; font-size: 13px; }
+.vs-error { margin: 4px 10px; color: #ff8a72; font-size: 12px; text-align: center; }
+.vs-flash { color: #8ce39a; font-size: 12px; }
+.vs-flash--inline { margin: 2px 10px; text-align: center; }
+.vs-muted-text { color: #8a7d6c; font-size: 12px; }
+
+/* ── почта ── */
+.vs-mail__bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 10px 6px;
+}
+.vs-claim-all {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.7);
+  background: linear-gradient(180deg, rgba(92, 66, 20, 0.95), rgba(48, 32, 10, 0.95));
+  color: #ffe6b0;
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.vs-claim-all:disabled { opacity: 0.45; cursor: not-allowed; }
+.vs-claim-all img { width: 22px; height: 22px; object-fit: contain; }
+.vs-claim-all__count {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #b3241c;
+  color: #fff;
+  font-size: 11px;
+}
+
+.vs-letter {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 85, 65, 0.4);
+  background: rgba(24, 17, 14, 0.92);
+}
+/* Левый акцент по типу письма — непрочитанное горит ярко */
+.vs-letter::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  border-radius: 4px;
+  background: rgba(120, 100, 80, 0.5);
+}
+.vs-letter--gift::before { background: #c8331f; }
+.vs-letter--compensation::before { background: #8a4fd0; }
+.vs-letter--news::before { background: #4f7fd0; }
+.vs-letter.is-unread { border-color: rgba(200, 80, 60, 0.6); }
+.vs-letter.is-claimed { opacity: 0.55; }
+.vs-letter__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vs-letter__seal { width: 44px; height: 44px; object-fit: contain; flex: 0 0 auto; }
+.vs-letter__left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vs-letter__title { font-family: 'Cinzel', serif; font-size: 15px; color: #f2dfb8; }
+.vs-letter__body {
+  font-size: 12px;
+  color: #a79a86;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vs-letter__loot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.vs-letter__time { font-size: 11px; color: #8a7d6c; }
+.vs-letter__claim {
+  align-self: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.7);
+  background: linear-gradient(180deg, rgba(92, 66, 20, 0.95), rgba(48, 32, 10, 0.95));
+  color: #ffe6b0;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.vs-letter__claim:disabled { opacity: 0.5; cursor: not-allowed; }
+.vs-letter__dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff3b2f;
+  box-shadow: 0 0 8px rgba(255, 59, 47, 0.8);
+}
+.vs-letter__stamp {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(180, 160, 130, 0.5);
+  border: 1px solid rgba(180, 160, 130, 0.35);
+  border-radius: 4px;
+  padding: 1px 6px;
+  transform: rotate(-8deg);
+}
+
+.vs-loot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(120, 100, 80, 0.4);
+  background: rgba(14, 10, 8, 0.8);
+  font-size: 12px;
+  color: #e8d7b4;
+}
+.vs-loot img { width: 16px; height: 16px; object-fit: contain; }
+
+/* письмо целиком */
+.vs-detail-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.vs-detail {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: 80%;
+  overflow-y: auto;
+  padding: 18px 16px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(200, 90, 60, 0.5);
+  background: linear-gradient(180deg, rgba(30, 18, 15, 0.99), rgba(14, 9, 8, 0.99));
+}
+.vs-detail__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(190, 70, 55, 0.6);
+  background: rgba(24, 12, 10, 0.9);
+  color: #e8c9a0;
+  cursor: pointer;
+}
+.vs-detail__title { margin: 0 30px 4px 0; font-family: 'Cinzel', serif; font-size: 17px; color: #f2dfb8; }
+.vs-detail__meta { margin: 0 0 10px; font-size: 11px; color: #8a7d6c; }
+.vs-detail__body { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: #cdbfa6; white-space: pre-wrap; }
+.vs-detail__loot { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.vs-detail__claim {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.7);
+  background: linear-gradient(180deg, rgba(92, 66, 20, 0.95), rgba(48, 32, 10, 0.95));
+  color: #ffe6b0;
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.vs-detail__claim:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── новости ── */
+.vs-news-hero {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(200, 90, 60, 0.5);
+  background: rgba(16, 10, 9, 0.95);
+}
+.vs-news-hero__banner { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.vs-news-hero__crown {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(120, 20, 16, 0.9);
+  color: #f6cd5f;
+  font-size: 14px;
+}
+.vs-news-hero__body { padding: 10px 12px 14px; text-align: center; }
+.vs-news-hero__title {
+  margin: 0 0 6px;
+  font-family: 'Cinzel', serif;
+  font-size: 19px;
+  text-transform: uppercase;
+  color: #f0d79b;
+}
+.vs-news-hero__timer {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #b9a88e;
+}
+.vs-news-hero__timer b { color: #ff6a4a; font-variant-numeric: tabular-nums; }
+.vs-news-hero__text { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: #a79a86; }
+.vs-news-hero__cta {
+  min-height: 44px;
+  padding: 10px 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 90, 60, 0.8);
+  background: linear-gradient(180deg, rgba(140, 30, 22, 0.95), rgba(70, 16, 12, 0.95));
+  color: #ffd9b0;
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.vs-news-row {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 85, 65, 0.4);
+  background: rgba(22, 15, 13, 0.92);
+}
+.vs-news-row__banner { width: 38%; max-width: 160px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; }
+.vs-news-row__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vs-news-row__tag {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(60, 40, 30, 0.9);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cdbfa6;
+}
+.vs-news-row__title { margin: 0; font-family: 'Cinzel', serif; font-size: 15px; color: #f2dfb8; }
+.vs-news-row__date { font-size: 11px; color: #8a7d6c; }
+.vs-news-row__text {
+  margin: 0;
+  font-size: 12px;
+  color: #a79a86;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── чат ── */
+.vs-pinned {
+  flex: 0 0 auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 90, 60, 0.55);
+  background: linear-gradient(90deg, rgba(96, 22, 18, 0.9), rgba(40, 14, 12, 0.9));
+  color: #f0d0a8;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.vs-pinned img { width: 20px; height: 20px; object-fit: contain; }
+.vs-pinned span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-pinned__arrow { color: #d9a26a; }
+
+.vs-stream {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vs-msg { display: flex; gap: 8px; align-items: flex-start; }
+.vs-msg.is-mine { flex-direction: row-reverse; }
+.vs-msg__avatar { width: 38px; height: 38px; flex: 0 0 auto; }
+.vs-msg__body { position: relative; max-width: 78%; display: flex; flex-direction: column; gap: 2px; }
+.vs-msg__head { display: flex; align-items: baseline; gap: 8px; font-size: 11px; color: #8a7d6c; }
+.vs-msg.is-mine .vs-msg__head { justify-content: flex-end; }
+.vs-msg__name { color: #e0c08a; font-size: 12px; }
+.vs-msg__bubble {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 85, 65, 0.45);
+  background: rgba(28, 20, 17, 0.95);
+  color: #ddcfb6;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+}
+.vs-msg.is-mine .vs-msg__bubble {
+  border-color: rgba(200, 80, 60, 0.6);
+  background: linear-gradient(180deg, rgba(110, 26, 20, 0.95), rgba(64, 16, 12, 0.95));
+  color: #ffe0c4;
+  cursor: default;
+}
+.vs-msg__menu {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 170px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 90, 60, 0.5);
+  background: rgba(20, 13, 11, 0.98);
+  overflow: hidden;
+}
+.vs-msg__menu button {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(110, 85, 65, 0.3);
+  background: none;
+  color: #ddcfb6;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.vs-msg__menu button:last-child { border-bottom: 0; }
+.vs-msg__menu img { width: 16px; height: 16px; object-fit: contain; }
+.vs-msg__menu-danger { color: #ff8a72; }
+
+.vs-new-pill {
+  align-self: center;
+  margin: -4px auto 4px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 150, 60, 0.7);
+  background: rgba(60, 24, 14, 0.95);
+  color: #ffd9a8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vs-reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px;
+  padding: 6px 10px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid rgba(110, 85, 65, 0.4);
+  border-bottom: 0;
+  background: rgba(30, 20, 17, 0.95);
+  font-size: 12px;
+  color: #b9a88e;
+}
+.vs-reply-bar span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-reply-bar button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+  color: #b9a88e;
+  cursor: pointer;
+}
+
+.vs-composer {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgba(110, 85, 65, 0.35);
+}
+.vs-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 90, 70, 0.5);
+  background: rgba(14, 10, 8, 0.9);
+  color: #e6d8bd;
+  font-size: 14px;
+}
+.vs-input::placeholder { color: #7d7160; }
+.vs-send {
+  width: 52px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 90, 60, 0.75);
+  background: linear-gradient(180deg, rgba(140, 30, 22, 0.95), rgba(70, 16, 12, 0.95));
+  color: #ffd9b0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.vs-send:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.vs-thread-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 6px;
+}
+.vs-back {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 90, 70, 0.5);
+  background: rgba(24, 17, 14, 0.9);
+  color: #ddcfb6;
+  font-size: 13px;
+  cursor: pointer;
+}
+.vs-thread-name { font-family: 'Cinzel', serif; font-size: 15px; color: #f2dfb8; }
+.vs-thread-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 85, 65, 0.4);
+  background: rgba(24, 17, 14, 0.92);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vs-thread-row__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vs-thread-row__name { font-size: 14px; color: #f2dfb8; }
+.vs-thread-row__last { font-size: 12px; color: #8a7d6c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-badge {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #b3241c;
+  color: #fff;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* ── друзья ── */
+.vs-friends__count {
+  flex: 0 0 auto;
+  margin: 8px 10px 4px;
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  text-transform: uppercase;
+  color: #f0d79b;
+  text-align: center;
+}
+.vs-search { flex: 0 0 auto; position: relative; display: flex; padding: 0 10px 8px; }
+.vs-search__icon {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-60%);
+  pointer-events: none;
+}
+.vs-search__icon img { width: 22px; height: 22px; object-fit: contain; opacity: 0.8; }
+.vs-section { display: flex; flex-direction: column; gap: 6px; }
+.vs-section__title {
+  margin: 6px 0 2px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(40, 24, 18, 0.9);
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #d9c39b;
+  text-align: center;
+}
+.vs-section__title--hot { background: rgba(96, 22, 18, 0.9); color: #ffd0b0; }
+.vs-friend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 85, 65, 0.4);
+  background: rgba(24, 17, 14, 0.92);
+}
+.vs-friend__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vs-friend__name { font-size: 14px; color: #f2dfb8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-friend__power { font-size: 12px; color: #8a7d6c; }
+.vs-friend__actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.vs-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 90, 70, 0.5);
+  background: rgba(30, 21, 17, 0.95);
+  color: #ddcfb6;
+  font-size: 13px;
+  cursor: pointer;
+}
+.vs-btn--gold { border-color: rgba(232, 185, 77, 0.7); color: #ffe6b0; }
+.vs-btn--ok { border-color: rgba(110, 190, 110, 0.7); color: #9fe0a0; }
+.vs-btn--no { border-color: rgba(200, 80, 60, 0.6); color: #ff9c86; }
+.vs-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── нижние вкладки ── */
+.vs-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(150, 60, 45, 0.4);
+  background: linear-gradient(180deg, rgba(26, 14, 12, 0.96), rgba(12, 8, 7, 0.98));
+}
+.vs-tab {
+  position: relative;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: #a2937c;
+  font-size: 11px;
+  font-family: 'Cinzel', serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.vs-tab.is-active {
+  border-color: rgba(220, 90, 60, 0.7);
+  background: linear-gradient(180deg, rgba(110, 26, 20, 0.9), rgba(50, 14, 11, 0.9));
+  color: #ffd9b0;
+}
+.vs-tab__icon { position: relative; display: block; }
+.vs-tab__icon img { width: 30px; height: 30px; object-fit: contain; }
+.vs-tab__badge {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #b3241c;
+  color: #fff;
+  font-family: 'Manrope', sans-serif;
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Десктоп: панель по центру, не шире 620px (спека пакета) */
+@media (min-width: 768px) {
+  .vs-modal {
+    height: min(100%, 900px);
+    border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Узкий экран: подписи вкладок мельче, чтобы не переносились */
+@media (max-width: 360px) {
+  .vs-head__title { font-size: 18px; }
+  .vs-tab { font-size: 10px; }
+  .vs-tab__icon img { width: 26px; height: 26px; }
+  .vs-filter { font-size: 11px; gap: 4px; }
+}

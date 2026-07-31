@@ -1,0 +1,106 @@
+/**
+ * Модерация чата «Вестника» (1.9.3): жалоба на сообщение и личный чёрный список.
+ *
+ * Два разных механизма, их легко перепутать:
+ *   • ЖАЛОБА — сигнал администрации. Хранится на профиле НАРУШИТЕЛЯ, чтобы
+ *     админ-панель видела счётчик по игроку, а не искала по всем ящикам.
+ *   • СКРЫТЬ (mute) — личное дело жалующегося: список id на ЕГО профиле,
+ *     сообщения этих игроков не отдаются ему в лентах. На чужой профиль это
+ *     не влияет, поэтому «скрыть» не требует загрузки цели.
+ *
+ * Почему не «просто счётчик»: без дедупликации один игрок мог бы накрутить сотню
+ * жалоб на одно сообщение и утопить чужой аккаунт, поэтому пара
+ * (жалующийся, сообщение) записывается один раз, а список жалоб ограничен.
+ */
+
+const MAX_REPORTS_PER_USER = 200;
+const MAX_MUTED = 200;
+const REPORT_COOLDOWN_MS = 20_000;
+const REASONS = new Set(['spam', 'abuse', 'scam', 'other']);
+const CHANNELS = new Set(['world', 'alliance', 'dm']);
+
+const lastReportAt = new Map(); // userId -> ts (защита от спама жалобами)
+
+function ensureModeration(user) {
+  if (!user.moderation || typeof user.moderation !== 'object') user.moderation = {};
+  const m = user.moderation;
+  if (!Array.isArray(m.reports)) m.reports = [];
+  if (!Array.isArray(m.muted)) m.muted = [];
+  return m;
+}
+
+function normalizeReason(value) {
+  const reason = String(value || '').trim().toLowerCase();
+  return REASONS.has(reason) ? reason : 'other';
+}
+
+function normalizeChannel(value) {
+  const channel = String(value || '').trim().toLowerCase();
+  return CHANNELS.has(channel) ? channel : 'world';
+}
+
+/**
+ * Записать жалобу на профиль нарушителя.
+ * @returns {{ ok: boolean, duplicate?: boolean, error?: string, count?: number }}
+ */
+function reportMessage(reporter, target, { messageId, channel, reason, text } = {}, now = Date.now()) {
+  if (!reporter?.id || !target?.id) return { ok: false, error: 'not found' };
+  if (reporter.id === target.id) return { ok: false, error: 'Нельзя пожаловаться на себя' };
+  const prev = lastReportAt.get(reporter.id) || 0;
+  if (now - prev < REPORT_COOLDOWN_MS) return { ok: false, error: 'Слишком часто — подождите' };
+
+  const m = ensureModeration(target);
+  const key = String(messageId || '').slice(0, 64);
+  // Дедуп по паре (жалующийся, сообщение): повторная жалоба не накручивает счётчик.
+  if (key && m.reports.some((r) => r.by === reporter.id && r.messageId === key)) {
+    return { ok: true, duplicate: true, count: m.reports.length };
+  }
+  m.reports.push({
+    by: reporter.id,
+    messageId: key || null,
+    channel: normalizeChannel(channel),
+    reason: normalizeReason(reason),
+    // Текст сохраняем обрезанным — админу нужен контекст, а не вся простыня.
+    text: String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200),
+    at: now,
+  });
+  if (m.reports.length > MAX_REPORTS_PER_USER) m.reports = m.reports.slice(-MAX_REPORTS_PER_USER);
+  lastReportAt.set(reporter.id, now);
+  return { ok: true, count: m.reports.length };
+}
+
+/** Скрыть/показать игрока в лентах — только для самого жалующегося. */
+function setMuted(user, targetId, muted) {
+  if (!user?.id || !targetId || user.id === targetId) return { ok: false, error: 'not found' };
+  const m = ensureModeration(user);
+  const has = m.muted.includes(targetId);
+  if (muted && !has) m.muted = [...m.muted, targetId].slice(-MAX_MUTED);
+  if (!muted && has) m.muted = m.muted.filter((id) => id !== targetId);
+  return { ok: true, muted: [...m.muted] };
+}
+
+function mutedIds(user) {
+  return ensureModeration(user).muted;
+}
+
+/** Убрать из ленты сообщения скрытых игроков. Своё сообщение не прячем никогда. */
+function filterMuted(user, messages) {
+  const hidden = new Set(mutedIds(user));
+  if (!hidden.size) return messages;
+  return (messages || []).filter((m) => {
+    const author = m.userId || m.from;
+    return author === user.id || !hidden.has(author);
+  });
+}
+
+module.exports = {
+  MAX_REPORTS_PER_USER,
+  MAX_MUTED,
+  REPORT_COOLDOWN_MS,
+  ensureModeration,
+  reportMessage,
+  setMuted,
+  mutedIds,
+  filterMuted,
+  __resetReportCooldowns: () => lastReportAt.clear(),
+};

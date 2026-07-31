@@ -240,6 +240,7 @@ const worldBossModule = require('./world-boss');
 // (как мир альянсов) — отдельного хранилища событию не нужно.
 let worldBossRef = {};
 const { registerSocialRoutes } = require('./routes/social');
+const { registerChatModerationRoutes } = require('./routes/chat-moderation');
 const { registerCraftRoutes } = require('./routes/craft');
 const { registerGuildRoutes } = require('./routes/guild');
 const { registerTerritoryRoutes } = require('./routes/territory');
@@ -4995,6 +4996,7 @@ registerWorldBossRoutes(app, {
   teamPowerSum,
   getWorldBoss: () => worldBossRef,
   findUser,
+  storage,
 });
 
 registerDailyBossRoutes(app, {
@@ -5264,6 +5266,9 @@ registerSocialRoutes(app, {
   storage,
   heroPower,
 });
+
+// Жалобы и личный чёрный список чата (раздел «Вестник»).
+registerChatModerationRoutes(app, { users, saveDataToDisk, storage });
 
 // ============================================================
 //  КОЛЕСО ФОРТУНЫ

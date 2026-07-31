@@ -262,10 +262,12 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
           <div className="wb-panel wb-panel--ranking">
             <p className="wb-panel__hint">{ranking.closed ? t('worldBoss.rankClosed') : t('worldBoss.rankLive')}</p>
             <ol className="wb-ranking">
+              {/* Сервер отдаёт имя лорда и флаг «это я»: внутренний id аккаунта
+                  наружу не уходит. */}
               {ranking.top.map((row) => (
-                <li key={row.userId} className={row.userId === userId ? 'is-me' : ''}>
+                <li key={row.rank} className={row.isMe ? 'is-me' : ''}>
                   <span className="wb-ranking__place">#{row.rank}</span>
-                  <span className="wb-ranking__name">{row.userId === userId ? t('worldBoss.you') : row.userId}</span>
+                  <span className="wb-ranking__name">{row.isMe ? t('worldBoss.you') : (row.name || t('hub.lordDefault'))}</span>
                   <span className="wb-ranking__dmg">{fmt(row.damage)}</span>
                 </li>
               ))}

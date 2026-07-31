@@ -179,6 +179,34 @@ describe('публичное состояние для клиента', () => {
     assert.equal(view.milestones.length, wb.MILESTONES.length);
     assert.ok(view.hpPct > 0 && view.hpPct <= 100);
   });
+
+  it('в рейтинге видно имя лорда, а не внутренний id аккаунта', () => {
+    // Именно то, что утекало наружу до 1.9.3: строки рейтинга несли userId, и
+    // игрок видел чужой guest_1000xxxx.
+    const world = {};
+    wb.ensureWorldBossState(world, at(6, 30));
+    wb.applyDamage(world.current, 'guest_10000001', 5000, at(6, 31));
+    wb.applyDamage(world.current, 'guest_10000002', 9000, at(6, 32));
+    const names = { guest_10000001: 'Вархан', guest_10000002: 'Морвелла' };
+    const view = wb.publicWorldBoss(world, 'guest_10000001', at(6, 33), {
+      teamPower: 100,
+      nameOf: (id) => names[id] || null,
+    });
+
+    assert.deepEqual(view.ranking.top.map((r) => r.name), ['Морвелла', 'Вархан']);
+    assert.deepEqual(view.ranking.top.map((r) => r.isMe), [false, true], 'своя строка помечена флагом');
+    const raw = JSON.stringify(view.ranking.top);
+    assert.ok(!raw.includes('guest_'), `id аккаунта не должен попадать в ответ: ${raw}`);
+  });
+
+  it('без резолвера имён строка не ломается — клиент подставит «Лорд»', () => {
+    const world = {};
+    wb.ensureWorldBossState(world, at(6, 30));
+    wb.applyDamage(world.current, 'u1', 10, at(6, 31));
+    const view = wb.publicWorldBoss(world, 'u2', at(6, 33), { teamPower: 100 });
+    assert.equal(view.ranking.top[0].name, null);
+    assert.equal(view.ranking.top[0].isMe, false);
+  });
 });
 
 describe('проводка роутов', () => {

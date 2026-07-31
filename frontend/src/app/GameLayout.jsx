@@ -16,7 +16,7 @@ import { canShowDailyLogin } from './appConstants';
 import DailyLoginModal from '../components/DailyLoginModal';
 import ModalSheet from '../components/ModalSheet';
 import SoonModal from '../components/SoonModal';
-import MailModal from '../components/MailModal';
+import VestnikModal from '../components/VestnikModal';
 import { EquipCraftReveal } from '../components/EquipCraftReveal';
 import { EQUIP_SELL_GOLD } from '../utils/backpackItems';
 import ResourceFloatLayer from '../components/ResourceFloatLayer';
@@ -91,7 +91,17 @@ export default function GameLayout(props) {
       )}
 
       {soonModal && <SoonModal title={soonModal} onClose={() => setSoonModal(null)} />}
-      {showMail && <MailModal userId={userId} onClose={() => setShowMail(false)} onUserUpdate={setUser} mailSummary={user?.mail} socialSummary={user?.social} />}
+      {showMail && (
+        <VestnikModal
+          userId={userId}
+          onClose={() => setShowMail(false)}
+          onUserUpdate={setUser}
+          mailSummary={user?.mail}
+          socialSummary={user?.social}
+          allianceId={user?.guildId || null}
+          onNavigate={navigate}
+        />
+      )}
       {showSeasonPass && (
         <Suspense fallback={null}>
           <LazySeasonPassModal userId={userId} onClose={() => setShowSeasonPass(false)} onUserUpdate={setUser} navigate={navigate} />

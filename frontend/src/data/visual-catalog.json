@@ -438,5 +438,31 @@
   },
   "altar": {
     "threeHeroes": "/images/ui/altar-crystal-three-heroes.webp"
+  },
+  "vestnik": {
+    "background": "/images/vestnik/vestnik-bg.webp",
+    "icons": {
+      "tabMail": "/images/vestnik/icons/tab-mail.webp",
+      "tabNews": "/images/vestnik/icons/tab-news.webp",
+      "tabChat": "/images/vestnik/icons/tab-chat.webp",
+      "tabFriends": "/images/vestnik/icons/tab-friends.webp",
+      "filterAll": "/images/vestnik/icons/filter-all.webp",
+      "filterRewards": "/images/vestnik/icons/filter-rewards.webp",
+      "filterSystem": "/images/vestnik/icons/filter-system.webp",
+      "filterRead": "/images/vestnik/icons/filter-read.webp",
+      "channelWorld": "/images/vestnik/icons/channel-world.webp",
+      "channelAlliance": "/images/vestnik/icons/channel-alliance.webp",
+      "channelDirect": "/images/vestnik/icons/channel-direct.webp",
+      "searchPlayer": "/images/vestnik/icons/search-player.webp",
+      "pinnedMessage": "/images/vestnik/icons/pinned-message.webp",
+      "reply": "/images/vestnik/icons/reply.webp",
+      "report": "/images/vestnik/icons/report.webp",
+      "claimAll": "/images/vestnik/icons/claim-all.webp"
+    },
+    "newsBanners": {
+      "worldBoss": "/images/vestnik/news-banners/world-boss.webp",
+      "event": "/images/vestnik/news-banners/bloody-lands.webp",
+      "update": "/images/vestnik/news-banners/forge-update.webp"
+    }
   }
 }

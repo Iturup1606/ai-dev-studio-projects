@@ -294,6 +294,38 @@ function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
   return { mail, rewards: { ...mail.rewards } };
 }
 
+/**
+ * «Забрать всё» (1.9.3, раздел «Вестник»).
+ *
+ * Идёт по письмам последовательно тем же claimMailReward — то есть каждая
+ * награда проходит через тот же ledger с transactionId `mail:{id}:{user}`, что
+ * и одиночное получение. Поэтому повторный клик по кнопке ничего не задваивает,
+ * а частичный успех (одно письмо протухло, второе уже получено) не отменяет
+ * остальные: неудачное письмо просто попадает в failed и цикл идёт дальше.
+ */
+function claimAllMailRewards(user, grantRewards, now = Date.now()) {
+  const claimable = ensureMailbox(user).filter((mail) => (
+    hasRewards(mail.rewards)
+    && !mail.claimedAt
+    && (!mail.expiresAt || mail.expiresAt > now)
+  ));
+  const total = {};
+  const claimedIds = [];
+  const failed = [];
+  for (const mail of claimable) {
+    try {
+      const { rewards } = claimMailReward(user, mail.id, grantRewards, now);
+      claimedIds.push(mail.id);
+      for (const [key, amount] of Object.entries(rewards)) {
+        total[key] = (total[key] || 0) + amount;
+      }
+    } catch (error) {
+      failed.push({ id: mail.id, error: error.message });
+    }
+  }
+  return { claimedIds, rewards: total, failed };
+}
+
 function registerAdminMailRoutes(app, {
   users, adminAuth, adminAudit = null, adminSecret, saveDataToDisk,
   // Сейв без автоочереди запроса: рассылка сама обрабатывает CAS-конфликт и
@@ -504,6 +536,37 @@ function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk 
     }
   });
 
+  // «Забрать всё» — один запрос вместо серии кликов. Отдельный маршрут, а не
+  // цикл на клиенте: серия POST'ов с фронта половину теряла на CAS-конфликтах
+  // сохранения профиля, и игрок видел «часть наград пропала».
+  app.post('/api/mail/claim-all', (req, res) => {
+    const user = req.gameUser || users[req.body?.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    try {
+      const result = claimAllMailRewards(user, (rewards, mail) => {
+        ac.applyResourceChange(user, rewards, {
+          actionType: `mail_${mail.type || 'system'}`,
+          requestId: req.securityContext?.requestId,
+          // Тот же ключ, что у одиночного получения: повторный «Забрать всё»
+          // не выдаст награду второй раз даже при ретрае сети.
+          transactionId: `mail:${mail.id}:${user.id}`,
+          meta: { campaignId: mail.campaignId || mail.id, bulk: true },
+        });
+      });
+      saveDataToDisk(user.id);
+      return res.json({
+        claimed: result.claimedIds.length,
+        rewards: result.rewards,
+        failed: result.failed,
+        messages: publicMailbox(user),
+        summary: publicMailSummary(user),
+        user: publicState(user),
+      });
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  });
+
   app.post('/api/mail/claim', (req, res) => {
     const user = req.gameUser || users[req.body?.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -544,6 +607,7 @@ module.exports = {
   publicMailSummary,
   markMailRead,
   claimMailReward,
+  claimAllMailRewards,
   registerAdminMailRoutes,
   registerPlayerMailRoutes,
 };
