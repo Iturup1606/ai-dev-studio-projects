@@ -177,7 +177,9 @@ function buildSeasonPassLevels() {
     } else if (lvl === LEVELS) {
       row.free = { heroChoice: 'rare', crystals: FINALE_CRYSTALS.free };
       row.gold = { heroChoice: 'epic', crystals: FINALE_CRYSTALS.gold };
-      row.diamond = { heroChoice: 'legendary', crystals: FINALE_CRYSTALS.diamond, cosmetic: 'season_frame' };
+      // Рамка — существующий id из cosmetics.js: под 'season_frame' не было
+      // ни одной рамки, и награда была бы пустышкой.
+      row.diamond = { heroChoice: 'legendary', crystals: FINALE_CRYSTALS.diamond, cosmetic: 'season_elite_frame' };
     }
     rows.push(row);
   }

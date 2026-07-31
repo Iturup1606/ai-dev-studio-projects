@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 
 // Экран пропуска (1.9.30). Проверяем ровно то, о чём просил владелец и что
 // ломалось на прошлых итерациях: подсветка стоит на СВОЁМ дне, а не на
@@ -50,10 +50,17 @@ const SEASON_PASS = {
 
 // Модал рендерится через createPortal в document.body, поэтому ищем там, а не
 // в container: внутри контейнера рендера пусто.
-const wrap = () => render(
+const wrap = (props = {}) => render(
   <I18nProvider initialLocale="ru">
     <InfoProvider>
-      <SeasonPassModal userId="u1" resources={{ gold: 100, wood: 0, stone: 0, iron: 0 }} onClose={() => {}} onUserUpdate={() => {}} navigate={() => {}} />
+      <SeasonPassModal
+        userId="u1"
+        resources={{ gold: 100, wood: 0, stone: 0, iron: 0 }}
+        onClose={() => {}}
+        onUserUpdate={() => {}}
+        navigate={() => {}}
+        {...props}
+      />
     </InfoProvider>
   </I18nProvider>,
 );
@@ -81,23 +88,23 @@ describe('экран сезонного пропуска', () => {
     await waitFor(() => expect(document.body.querySelectorAll('.sp-lrow').length).toBe(30));
   });
 
-  it('каждая иконка награды помечена своим ключом правки', async () => {
+  it('режима правки на экране нет, а раскладка не зависит от localStorage', () => {
+    // Правки владельца сняты в passLayout.js. Инструмент убран: его сохранённая
+    // координата уводила кнопку «домой» за край сцены (overflow: hidden), и
+    // кнопка переставала нажиматься.
+    localStorage.setItem('aob_alliance_layout_edit', JSON.stringify({ 'pass.home': { left: '0%', top: '-4.5%' } }));
     wrap();
-    await waitFor(() => expect(document.body.querySelector('.sp-lrow')).toBeTruthy());
-    const keys = new Set(
-      [...document.body.querySelectorAll('[data-edit-inline]')].map((el) => el.dataset.editKey),
-    );
-    // Ключ один на ТИП награды: одно движение переставляет все такие иконки.
-    for (const key of ['pass.icon.crystals', 'pass.icon.cards', 'pass.icon.hero', 'pass.icon.dayBadge', 'pass.icon.tierArt', 'pass.icon.topRes']) {
-      expect(keys.has(key)).toBe(true);
-    }
+    expect(document.body.querySelector('.sp-stage__editor')).toBeNull();
+    expect(document.body.querySelector('[data-edit-key]')).toBeNull();
+    const home = document.body.querySelector('.sp-stage__home');
+    expect(home.style.top).toBe('0.5%');
   });
 
   it('карты призыва на бесплатной дорожке — золотые, на платных — красные', async () => {
     wrap();
     await waitFor(() => expect(document.body.querySelector('.sp-lrow')).toBeTruthy());
     const row = [...document.body.querySelectorAll('.sp-lrow')].find((r) => within(r).queryByText('7'));
-    const cards = [...row.querySelectorAll('img[data-edit-key="pass.icon.cards"]')];
+    const cards = [...row.querySelectorAll('img.sp-reward-emoji')];
     expect(cards).toHaveLength(3);
     expect(cards[0].getAttribute('src')).toContain('reward-summon-cards-gold');
     expect(cards[1].getAttribute('src')).toContain('reward-summon-cards.webp');
@@ -110,6 +117,51 @@ describe('экран сезонного пропуска', () => {
     await waitFor(() => expect(document.body.querySelector('.sp-lrow')).toBeTruthy());
     const row = [...document.body.querySelectorAll('.sp-lrow')].find((r) => within(r).queryByText('1'));
     expect(within(row).getByText('Легендарный')).toBeTruthy();
+  });
+
+  it('кнопка «домой» закрывает экран', async () => {
+    const onClose = vi.fn();
+    wrap({ onClose });
+    await waitFor(() => expect(document.body.querySelector('.sp-stage__home')).toBeTruthy());
+    fireEvent.click(document.body.querySelector('.sp-stage__home'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('«Улучшить пропуск» закрывает экран и ведёт в магазин', async () => {
+    const onClose = vi.fn();
+    const navigate = vi.fn();
+    wrap({ onClose, navigate });
+    await waitFor(() => expect(document.body.querySelector('.sp-stage__upgrade')).toBeTruthy());
+    const upgrade = document.body.querySelector('.sp-stage__upgrade');
+    expect(upgrade.disabled).toBe(false);
+    fireEvent.click(upgrade);
+    expect(onClose).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('shop');
+  });
+
+  it('карточки платных дорожек ведут в магазин, бесплатная не нажимается', async () => {
+    const navigate = vi.fn();
+    wrap({ navigate });
+    await waitFor(() => expect(document.body.querySelector('.sp-stage__tier--gold')).toBeTruthy());
+    expect(document.body.querySelector('.sp-stage__tier--free').disabled).toBe(true);
+    fireEvent.click(document.body.querySelector('.sp-stage__tier--gold'));
+    expect(navigate).toHaveBeenCalledWith('shop');
+    fireEvent.click(document.body.querySelector('.sp-stage__tier--diamond'));
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
+
+  it('«Забрать всё» зовёт сервер, когда есть что забирать', async () => {
+    api.mockImplementation((url) => {
+      if (String(url).includes('/api/season-pass/claim-all')) return Promise.resolve({ seasonPass: SEASON_PASS, claimedCount: 3 });
+      if (String(url).includes('/api/season-pass/')) return Promise.resolve({ seasonPass: { ...SEASON_PASS, unclaimedCount: 3 } });
+      return Promise.resolve({ products: [] });
+    });
+    wrap();
+    await waitFor(() => expect(document.body.querySelector('.sp-stage__claim')).toBeTruthy());
+    const claimAll = document.body.querySelector('.sp-stage__claim');
+    expect(claimAll.disabled).toBe(false);
+    fireEvent.click(claimAll);
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/season-pass/claim-all', { userId: 'u1' }));
   });
 
   it('вкладок на экране больше нет — только награды', async () => {

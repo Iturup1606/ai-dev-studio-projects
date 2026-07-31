@@ -1700,7 +1700,7 @@ export default {
     label_bloodRubies: 'Рубины крови',
     bestChoice: 'Лучший выбор',
     perkLevels: '{n} уровней сразу',
-    perkHero: 'Финальный герой на выбор',
+    perkHero: 'Легендарный герой в финале',
     title: 'Сезонный пропуск',
     showAllLevels: 'Показать все {total} уровней',
     upgrade: 'Улучшить пропуск',

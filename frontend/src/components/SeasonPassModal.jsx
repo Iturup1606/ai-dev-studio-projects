@@ -7,7 +7,6 @@ import { fmt } from '../app/gameUiShared';
 import { trackGameEvent } from '../utils/gameAnalytics';
 import { useI18n } from '../i18n';
 import { PASS_LAYOUT, pbox } from './passLayout';
-import useStageEditor from './useStageEditor';
 import './SeasonPassModal.css';
 
 // 1.9.28: эмблемы тарифов из пакета season-pass-ui-pack-v1. Множителей «×2/×3»
@@ -50,17 +49,10 @@ const CHEST_ART = {
  * Визуал одной награды: иконка, число и ПОДПИСЬ под ним — как в макете
  * («ПЫЛЬ ГЕРОЯ», «РУБИНЫ КРОВИ»). Подпись даётся только там, где иконка сама
  * себя не объясняет: у золота и дерева она лишний шум.
- *
- * Каждая иконка помечена ключом правки (data-edit-key), поэтому в режиме «✎»
- * её можно двигать и масштабировать отдельно от остальных — по типу награды,
- * а не по конкретной ячейке.
  */
-function RewardBits({ reward, track, at }) {
+function RewardBits({ reward, track }) {
   const { t } = useI18n();
   if (!reward) return <span className="sp-reward-bit sp-reward-bit--empty">—</span>;
-  // Стиль отдельной иконки из режима правки: ключ один на ТИП награды, поэтому
-  // одно движение переставляет все иконки этого типа во всех тридцати строках.
-  const ico = at || (() => undefined);
   const bits = [];
 
   // Вехи: сундук / снаряжение / герой — крупной картинкой с подписью, а не
@@ -81,9 +73,6 @@ function RewardBits({ reward, track, at }) {
       <span key={big.id} className="sp-reward-bit sp-reward-bit--big" style={{ '--r': RARITY_COLOR[big.rarity] || RARITY_COLOR.rare }}>
         <img
           className="sp-reward-chest"
-          data-edit-key={`pass.icon.${big.id}`}
-          data-edit-inline=""
-          style={ico(`icon.${big.id}`)}
           src={big.src}
           alt=""
           aria-hidden
@@ -107,7 +96,7 @@ function RewardBits({ reward, track, at }) {
     if (!reward[row.key]) continue;
     bits.push(
       <span key={row.key} className="sp-reward-bit">
-        <span className="sp-reward-ico" data-edit-key={`pass.icon.${row.key}`} data-edit-inline="" style={ico(`icon.${row.key}`)}>
+        <span className="sp-reward-ico">
           <ResourceIcon type={row.icon} size="xs" className="sp-reward-icon" />
         </span>
         <b>{fmt(reward[row.key])}</b>
@@ -122,7 +111,7 @@ function RewardBits({ reward, track, at }) {
       : '/images/season-pass/reward-summon-cards.webp';
     bits.push(
       <span key="sc" className="sp-reward-bit">
-        <img className="sp-reward-emoji" data-edit-key="pass.icon.cards" data-edit-inline="" style={ico('icon.cards')} src={cardSrc} alt="" aria-hidden />
+        <img className="sp-reward-emoji" src={cardSrc} alt="" aria-hidden />
         <b>{reward.summonCards}</b>
         <em className="sp-reward-bit__label">{t('seasonPass.label_summonCards')}</em>
       </span>,
@@ -131,7 +120,7 @@ function RewardBits({ reward, track, at }) {
   if (reward.heroDust) {
     bits.push(
       <span key="hd" className="sp-reward-bit">
-        <img className="sp-reward-emoji" data-edit-key="pass.icon.dust" data-edit-inline="" style={ico('icon.dust')} src="/images/season-pass/reward-hero-dust.webp" alt="" aria-hidden />
+        <img className="sp-reward-emoji" src="/images/season-pass/reward-hero-dust.webp" alt="" aria-hidden />
         <b>{reward.heroDust}</b>
         <em className="sp-reward-bit__label">{t('seasonPass.label_heroDust')}</em>
       </span>,
@@ -236,38 +225,22 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
     setBusy(false);
   }
 
-  // ── Сцена: фон пакета как сетка, элементы в его рамках (1.9.28) ──
-  // Режим правки (1.9.29, просьба владельца): «✎» включает перетаскивание всех
-  // иконок и ресурсов, «⧉» кладёт готовые координаты в буфер.
-  const editor = useStageEditor();
-  const at = (key, rect) => editor.styleFor(`pass.${key}`, pbox(rect));
+  // ── Сцена: фон пакета как сетка, элементы в его рамках ──
+  // Режим правки убран по просьбе владельца: раскладка снята и зафиксирована в
+  // passLayout.js, а живые правки из localStorage успели утащить кнопку «домой»
+  // за край экрана.
+  const at = (key, rect) => pbox(rect);
   const L = PASS_LAYOUT;
   const bg = '/images/season-pass/season-pass-rewards-bg.webp';
 
   const body = (
     <div className="sp-overlay" onClick={onClose}>
       <div
-        className={`sp-stage${editor.editing ? ' is-editing' : ''}`}
+        className="sp-stage"
         style={{ '--sp-bg': `url(${bg})` }}
-        ref={editor.stageRef}
         onClick={(e) => e.stopPropagation()}
-        {...editor.handlers}
       >
-        <div className="sp-stage__editor">
-          <button
-            type="button"
-            className={`sp-stage__editor-btn${editor.editing ? ' is-on' : ''}`}
-            onClick={() => editor.setEditing(!editor.editing)}
-            title={t('alliance.editor.toggle')}
-          >✎</button>
-          {editor.editing && (
-            <>
-              <button type="button" className="sp-stage__editor-btn" onClick={editor.copy} title={t('alliance.editor.copy')}>⧉ {editor.count}</button>
-              <button type="button" className="sp-stage__editor-btn" onClick={editor.reset} title={t('alliance.editor.reset')}>⟲</button>
-            </>
-          )}
-        </div>
-        <button type="button" className="sp-stage__box sp-stage__hit sp-stage__home" data-edit-key="pass.home" style={at('home', L.home)} onClick={onClose}>
+        <button type="button" className="sp-stage__box sp-stage__hit sp-stage__home" style={at('home', L.home)} onClick={onClose}>
           <span aria-hidden>‹</span> HOME
         </button>
 
@@ -276,24 +249,24 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
         ) : (
           <>
             {RES_KEYS.map((res, i) => (
-              <span key={res} className="sp-stage__box sp-stage__res" data-edit-key={`pass.res${i}`} style={at(`res${i}`, L.res[i])}>
-                <span className="sp-reward-ico" data-edit-key="pass.icon.topRes" data-edit-inline="" style={editor.styleFor('pass.icon.topRes', undefined)}>
+              <span key={res} className="sp-stage__box sp-stage__res" style={at(`res${i}`, L.res[i])}>
+                <span className="sp-reward-ico">
                   <ResourceIcon type={res} size="sm" />
                 </span>
                 {fmt(Math.floor(resources?.[res] || 0))}
               </span>
             ))}
 
-            <div className="sp-stage__box sp-stage__title" data-edit-key="pass.title" style={at('title', L.title)}>{t('seasonPass.title')}</div>
-            <div className="sp-stage__box sp-stage__season" data-edit-key="pass.season" style={at('season', L.season)}>{t('seasonPass.seasonName')}</div>
-            <div className="sp-stage__box sp-stage__timer" data-edit-key="pass.timer" style={at('timer', L.timer)}>
+            <div className="sp-stage__box sp-stage__title" style={at('title', L.title)}>{t('seasonPass.title')}</div>
+            <div className="sp-stage__box sp-stage__season" style={at('season', L.season)}>{t('seasonPass.seasonName')}</div>
+            <div className="sp-stage__box sp-stage__timer" style={at('timer', L.timer)}>
               <span aria-hidden>🕐</span> {countdown(sp.msRemaining, t)}
             </div>
 
             {/* Пропуск снова дневной (1.9.29): в значке — день сезона, шкала
                 показывает, сколько сезона пройдено. */}
-            <div className="sp-stage__box sp-stage__level" data-edit-key="pass.levelBadge" style={at('levelBadge', L.levelBadge)}>{sp.currentDay}</div>
-            <div className="sp-stage__box sp-stage__xp" data-edit-key="pass.xpBar" style={at('xpBar', L.xpBar)}>
+            <div className="sp-stage__box sp-stage__level" style={at('levelBadge', L.levelBadge)}>{sp.currentDay}</div>
+            <div className="sp-stage__box sp-stage__xp" style={at('xpBar', L.xpBar)}>
               <i style={{ width: `${Math.min(100, Math.round((sp.currentDay / (sp.totalDays || 1)) * 100))}%` }} />
               <b>{t('seasonPass.dayOf', { current: sp.currentDay, total: sp.totalDays })}</b>
             </div>
@@ -309,18 +282,17 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       key={tr.key}
                       type="button"
                       className={`sp-stage__box sp-stage__hit sp-stage__tier sp-stage__tier--${tr.key}`}
-                      data-edit-key={`pass.tier${i}`}
                       style={at(`tier${i}`, L.tiers[i])}
                       disabled={tr.key === 'free' || owned || busy}
                       onClick={() => buyPass(tr.key)}
                     >
-                      <img className="sp-stage__tier-art" data-edit-key="pass.icon.tierArt" data-edit-inline="" style={editor.styleFor('pass.icon.tierArt', undefined)} src={tr.art} alt="" aria-hidden />
+                      <img className="sp-stage__tier-art" src={tr.art} alt="" aria-hidden />
                       <span className="sp-stage__tier-name">{tr.label}</span>
                       {tr.key !== 'free' && (
                         <b className="sp-stage__tier-price">{owned ? `✓ ${t('seasonPass.active')}` : `$${price}`}</b>
                       )}
                       {tr.key === 'diamond' && (
-                        <span className="sp-stage__tier-flag" data-edit-key="pass.bestFlag" style={editor.styleFor('pass.bestFlag', undefined)}>
+                        <span className="sp-stage__tier-flag">
                           {t('seasonPass.bestChoice')}
                         </span>
                       )}
@@ -338,13 +310,12 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                 {/* Список уровней прокручивается внутри своей области. */}
                 <div
                   className="sp-stage__box sp-stage__list is-scroll"
-                  data-edit-key="pass.list"
                   style={at('list', L.list)}
                   ref={gridRef}
                 >
                   {visibleLevels.map((row) => (
                     <div key={row.level} className={`sp-lrow${row.level === sp.currentDay ? ' is-current' : ''}${row.unlocked ? '' : ' is-locked'}`}>
-                      <span className="sp-lrow__badge" data-edit-key="pass.icon.dayBadge" data-edit-inline="" style={editor.styleFor('pass.icon.dayBadge', undefined)}>{row.level}</span>
+                      <span className="sp-lrow__badge">{row.level}</span>
                       {TRACKS.map((tr) => {
                         const cell = row[tr.key];
                         return (
@@ -355,7 +326,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                             disabled={!cell.claimable || busy}
                             onClick={() => cell.claimable && claim(row.level, tr.key)}
                           >
-                            <RewardBits reward={cell.reward} track={tr.key} at={(k) => editor.styleFor(`pass.${k}`, undefined)} />
+                            <RewardBits reward={cell.reward} track={tr.key} />
                             {cell.claimed && <span className="sp-lrow__check" aria-hidden>✓</span>}
                           </button>
                         );
@@ -368,7 +339,6 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
             <button
               type="button"
               className="sp-stage__box sp-stage__hit sp-stage__claim"
-              data-edit-key="pass.claimAll"
               style={at('claimAll', L.claimAll)}
               disabled={busy || sp.unclaimedCount === 0}
               onClick={claimAll}
@@ -378,7 +348,6 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
             <button
               type="button"
               className="sp-stage__box sp-stage__hit sp-stage__upgrade"
-              data-edit-key="pass.upgrade"
               style={at('upgrade', L.upgrade)}
               disabled={busy || sp.diamondOwned}
               onClick={() => buyPass(sp.goldOwned ? 'diamond' : 'gold')}

@@ -5157,11 +5157,19 @@ function grantSeasonGear(user, rarity) {
   return { id: recipe.id, name: recipe.name, rarity };
 }
 
-/** Выдаёт одну награду пропуска (ресурсы + герой + шмот). */
+/**
+ * Выдаёт одну награду пропуска (ресурсы + герой + шмот + косметика).
+ *
+ * 1.9.30: сюда доехали типы наград из новой таблицы, которые раньше молча
+ * терялись, — железо (день 20), героя и снаряжение «на выбор» (дни 1, 15, 30) и
+ * сезонная рамка. Механики выбора в игре нет, поэтому heroChoice/gearChoice
+ * выдаются как обычные герой и снаряжение нужной редкости; экран так их и
+ * подписывает — одной редкостью, без слова «на выбор».
+ */
 function grantSeasonPassReward(user, reward, requestId, meta) {
-  const out = { resources: {}, hero: null, gear: null };
+  const out = { resources: {}, hero: null, gear: null, cosmetic: null };
   const resDelta = {};
-  for (const k of ['gold', 'wood', 'stone', 'crystals', 'heroDust', 'summonCards']) {
+  for (const k of ['gold', 'wood', 'stone', 'iron', 'crystals', 'heroDust', 'summonCards']) {
     if (reward[k]) resDelta[k] = reward[k];
   }
   if (Object.keys(resDelta).length) {
@@ -5172,14 +5180,21 @@ function grantSeasonPassReward(user, reward, requestId, meta) {
     const grantedRubies = addBloodRubies(user, reward.bloodRubies, 'season_pass');
     out.resources.bloodRubies = grantedRubies;
   }
-  if (reward.hero) {
-    const tpl = pickFromRarityPool(reward.hero);
+  const heroRarity = reward.hero || reward.heroChoice;
+  if (heroRarity) {
+    const tpl = pickFromRarityPool(heroRarity);
     if (tpl) {
       const added = addHeroToUser(user, tpl);
-      out.hero = { templateId: tpl.id, name: tpl.name, rarity: reward.hero, isDuplicate: !!added.isDuplicate };
+      out.hero = { templateId: tpl.id, name: tpl.name, rarity: heroRarity, isDuplicate: !!added.isDuplicate };
     }
   }
-  if (reward.gear) out.gear = grantSeasonGear(user, reward.gear);
+  const gearRarity = reward.gear || reward.gearChoice;
+  if (gearRarity) out.gear = grantSeasonGear(user, gearRarity);
+  if (reward.cosmetic) {
+    if (!Array.isArray(user.ownedCosmetics)) user.ownedCosmetics = [];
+    if (!user.ownedCosmetics.includes(reward.cosmetic)) user.ownedCosmetics.push(reward.cosmetic);
+    out.cosmetic = reward.cosmetic;
+  }
   return out;
 }
 

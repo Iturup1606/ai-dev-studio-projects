@@ -92,7 +92,7 @@ describe('вехи и мягкие ресурсы', () => {
     const finale = L.rewardForLevel(30, 'diamond');
     assert.equal(finale.heroChoice, 'legendary');
     assert.equal(finale.crystals, 300);
-    assert.equal(finale.cosmetic, 'season_frame');
+    assert.equal(finale.cosmetic, 'season_elite_frame');
     const legendaryHeroes = L.SEASON_PASS_LEVELS
       .filter((r) => r.diamond?.heroChoice === 'legendary' || r.diamond?.hero === 'legendary')
       .map((r) => r.level);
@@ -112,6 +112,28 @@ describe('вехи и мягкие ресурсы', () => {
       assert.deepEqual(Object.keys(row.diamond), keys);
       prev = keys[0];
     }
+  });
+
+  it('каждая награда таблицы умеет выдаваться сервером', () => {
+    // Сервер знает конечный список типов. Раньше сюда не входили железо,
+    // heroChoice, gearChoice и косметика — эти награды молча терялись.
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    const grant = src.slice(src.indexOf('function grantSeasonPassReward'), src.indexOf('app.get(\'/api/season-pass/:userId\''));
+    const types = new Set();
+    for (const row of L.SEASON_PASS_LEVELS) {
+      for (const track of L.TRACKS) for (const key of Object.keys(row[track] || {})) types.add(key);
+    }
+    for (const key of types) {
+      assert.ok(grant.includes(key), `grantSeasonPassReward не умеет выдавать ${key}`);
+    }
+  });
+
+  it('косметика финала — существующая рамка из cosmetics.js', () => {
+    const { FRAMES } = require('../cosmetics');
+    const id = L.rewardForLevel(30, 'diamond').cosmetic;
+    assert.ok(FRAMES.some((f) => f.id === id), `рамки ${id} нет в списке косметики`);
   });
 
   it('карточный день: 1 карта бесплатно, 1 на Gold, 2 на Diamond', () => {

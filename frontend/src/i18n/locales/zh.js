@@ -1696,7 +1696,7 @@ export default {
     label_bloodRubies: '血宝石',
     bestChoice: '超值之选',
     perkLevels: '立即获得 {n} 级',
-    perkHero: '最终英雄任选',
+    perkHero: '终局传说英雄',
     title: '赛季通行证',
     showAllLevels: '显示全部 {total} 级',
     upgrade: '升级通行证',
