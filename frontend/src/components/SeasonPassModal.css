@@ -380,13 +380,22 @@
 }
 .sp-stage__res img, .sp-stage__res svg { width: 3.2cqw; height: 3.2cqw; }
 
+/* Заголовок макета — крупная «кованая сталь»: светлый градиент по буквам и
+   плотная тень, обычный золотой Cinzel рядом с ним смотрелся мелко. */
 .sp-stage__title {
   font-family: 'Cinzel', serif;
-  font-size: 6cqw;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  /* 6.2cqw — предел, при котором «СЕЗОННЫЙ ПРОПУСК» целиком влезает
+     в ширину сцены на телефоне; крупнее обрезались крайние буквы. */
+  font-size: 6.2cqw;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
-  color: #efe6d4;
-  text-shadow: 0 0.4cqw 1cqw rgba(0, 0, 0, 0.9);
+  background: linear-gradient(180deg, #ffffff 0%, #d9d2c6 42%, #8e857a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.95));
+  white-space: nowrap;
 }
 .sp-stage__season {
   font-family: 'Cinzel', serif;
@@ -433,11 +442,11 @@
 .sp-stage__tab.is-active { color: #f7e7c0; text-shadow: 0 0 1.2cqw rgba(255, 120, 80, 0.7); }
 
 /* Тарифы: своих подложек нет — только эмблема, подпись и цена. */
-.sp-stage__tier { flex-direction: column; gap: 0.4cqh; padding: 0.6cqh 0.5cqw; }
-.sp-stage__tier-art { width: 40%; max-height: 45%; object-fit: contain; }
+.sp-stage__tier { flex-direction: column; gap: 0.1cqh; padding: 0.3cqh 0.4cqw; }
+.sp-stage__tier-art { width: 62%; max-height: 58%; object-fit: contain; }
 .sp-stage__tier-name {
   font-family: 'Cinzel', serif;
-  font-size: 2.6cqw;
+  font-size: 2.2cqw;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #e9d7ac;
@@ -445,7 +454,7 @@
 }
 .sp-stage__tier-price { font-family: 'Cinzel', serif; font-size: 4cqw; color: #f7e7c0; }
 .sp-stage__tier--diamond .sp-stage__tier-price { color: #ffd9d2; font-size: 3.4cqw; }
-.sp-stage__tier--diamond .sp-stage__tier-art { max-height: 30%; }
+.sp-stage__tier--diamond .sp-stage__tier-art { width: 46%; max-height: 34%; }
 
 /* Список уровней: прокрутка внутри области, строки в шаг рамок фона. */
 /* По умолчанию список НЕ прокручивается: показываем окно из шести уровней с
@@ -473,13 +482,8 @@
   color: #e9d7ac;
 }
 .sp-lrow.is-current .sp-lrow__badge { color: #ffd9a0; text-shadow: 0 0 1.2cqw rgba(255, 120, 60, 0.8); }
-/* Подсветка текущего уровня нарисована и на фоне, но фон неподвижен, а строки
-   прокручиваются. Поэтому своя подсветка едет вместе со строкой — иначе после
-   прокрутки красная рамка фона указывала бы на чужой уровень. */
-.sp-lrow.is-current .sp-lrow__cell {
-  box-shadow: inset 0 0 0 1px rgba(232, 90, 60, 0.85), inset 0 0 2.5cqw rgba(255, 90, 50, 0.35);
-  border-radius: 1cqw;
-}
+/* Своей подсветки текущего дня НЕТ (1.9.29): красная рамка уже нарисована на
+   фоне, а две подсветки разом читались как ошибка. */
 .sp-lrow.is-locked { opacity: 0.55; }
 .sp-lrow__cell {
   position: relative;
@@ -534,4 +538,45 @@
   text-transform: uppercase;
   color: #93867a;
   white-space: nowrap;
+}
+
+/* Меню правки раскладки пропуска (1.9.29) — тот же инструмент, что в альянсе. */
+.sp-stage__editor {
+  position: absolute;
+  right: 1.5cqw;
+  bottom: 1.5cqw;
+  z-index: 30;
+  display: flex;
+  gap: 1cqw;
+}
+.sp-stage__editor-btn {
+  min-width: 8cqw;
+  height: 8cqw;
+  padding: 0 1.5cqw;
+  border-radius: 50cqw;
+  border: 1px solid rgba(196, 155, 74, 0.6);
+  background: rgba(14, 10, 8, 0.9);
+  color: #e8c9a0;
+  font-size: 3.2cqw;
+  line-height: 1;
+  cursor: pointer;
+}
+.sp-stage__editor-btn.is-on {
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(78, 16, 14, 0.95));
+  color: #f7e7c0;
+}
+.sp-stage.is-editing [data-edit-key] {
+  outline: 1px dashed rgba(120, 200, 255, 0.85);
+  cursor: move;
+  touch-action: none;
+}
+.sp-stage.is-editing [data-edit-key]::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  background: rgba(120, 200, 255, 0.85);
+  cursor: nwse-resize;
 }

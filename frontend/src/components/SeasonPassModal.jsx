@@ -7,6 +7,7 @@ import { fmt } from '../app/gameUiShared';
 import { trackGameEvent } from '../utils/gameAnalytics';
 import { useI18n } from '../i18n';
 import { PASS_LAYOUT, pbox } from './passLayout';
+import useStageEditor from './useStageEditor';
 import './SeasonPassModal.css';
 
 // 1.9.28: эмблемы тарифов из пакета season-pass-ui-pack-v1. Множителей «×2/×3»
@@ -17,8 +18,10 @@ const TRACKS = [
   { key: 'diamond', label: 'DIAMOND PASS', art: '/images/season-pass/tier-diamond.webp' },
 ];
 
-/** Ресурсы верхней планки — те же четыре, что в макете. */
-const RES_KEYS = ['gold', 'iron', 'bloodRubies', 'crystals'];
+/** Ресурсы верхней планки — привычный игроку набор с главного экрана
+ *  (1.9.29, замечание владельца «верни старые иконки»), а не набор с картинки
+ *  макета: на планке должны быть те же ресурсы, что и во всей игре. */
+const RES_KEYS = ['gold', 'wood', 'stone', 'iron'];
 
 const RARITY_COLOR = {
   rare: '#5aa7e0',
@@ -141,24 +144,16 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   // Полную таблицу можно открыть кнопкой — там уже включается прокрутка, а
   // подсветку ведёт сама строка (см. .sp-lrow.is-current в стилях).
   const HIGHLIGHT_ROW_INDEX = 3;
-  const ROWS_IN_WINDOW = PASS_LAYOUT.rowsVisible;
-  const visibleLevels = React.useMemo(() => {
-    const rows = sp?.levels || [];
-    if (showAllDays || !rows.length) return rows;
-    const idx = rows.findIndex((r) => r.level === sp.currentDay);
-    const anchor = idx < 0 ? 0 : idx;
-    let start = anchor - HIGHLIGHT_ROW_INDEX;
-    // У краёв таблицы окно упирается: подсветка фона тогда указывает на
-    // ближайший к прогрессу уровень, а не на пустоту.
-    start = Math.max(0, Math.min(start, rows.length - ROWS_IN_WINDOW));
-    return rows.slice(start, start + ROWS_IN_WINDOW);
-  }, [sp?.levels, sp?.currentDay, showAllDays, ROWS_IN_WINDOW]);
+  // Список листается целиком: игрок должен видеть, какие награды впереди
+  // (замечание владельца). Подсветку текущего дня ведёт сам фон — своей мы
+  // не рисуем, иначе подсвеченных строк становится две.
+  const visibleLevels = sp?.levels || [];
 
   useEffect(() => {
-    if (!sp || !gridRef.current || !showAllDays) return;
+    if (!sp || !gridRef.current) return;
     const el = gridRef.current.querySelector('.sp-lrow.is-current');
     if (el) gridRef.current.scrollTop = Math.max(0, el.offsetTop - el.clientHeight * HIGHLIGHT_ROW_INDEX);
-  }, [sp?.currentDay, showAllDays]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sp?.currentDay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toast(t) { setMsg(t); setTimeout(() => setMsg(''), 2200); }
 
@@ -198,13 +193,37 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   }
 
   // ── Сцена: фон пакета как сетка, элементы в его рамках (1.9.28) ──
+  // Режим правки (1.9.29, просьба владельца): «✎» включает перетаскивание всех
+  // иконок и ресурсов, «⧉» кладёт готовые координаты в буфер.
+  const editor = useStageEditor();
+  const at = (key, rect) => editor.styleFor(`pass.${key}`, pbox(rect));
   const L = PASS_LAYOUT;
   const bg = '/images/season-pass/season-pass-rewards-bg.webp';
 
   const body = (
     <div className="sp-overlay" onClick={onClose}>
-      <div className="sp-stage" style={{ '--sp-bg': `url(${bg})` }} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="sp-stage__box sp-stage__hit sp-stage__home" style={pbox(L.home)} onClick={onClose}>
+      <div
+        className={`sp-stage${editor.editing ? ' is-editing' : ''}`}
+        style={{ '--sp-bg': `url(${bg})` }}
+        ref={editor.stageRef}
+        onClick={(e) => e.stopPropagation()}
+        {...editor.handlers}
+      >
+        <div className="sp-stage__editor">
+          <button
+            type="button"
+            className={`sp-stage__editor-btn${editor.editing ? ' is-on' : ''}`}
+            onClick={() => editor.setEditing(!editor.editing)}
+            title={t('alliance.editor.toggle')}
+          >✎</button>
+          {editor.editing && (
+            <>
+              <button type="button" className="sp-stage__editor-btn" onClick={editor.copy} title={t('alliance.editor.copy')}>⧉ {editor.count}</button>
+              <button type="button" className="sp-stage__editor-btn" onClick={editor.reset} title={t('alliance.editor.reset')}>⟲</button>
+            </>
+          )}
+        </div>
+        <button type="button" className="sp-stage__box sp-stage__hit sp-stage__home" data-edit-key="pass.home" style={at('home', L.home)} onClick={onClose}>
           <span aria-hidden>‹</span> HOME
         </button>
 
@@ -213,22 +232,22 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
         ) : (
           <>
             {RES_KEYS.map((res, i) => (
-              <span key={res} className="sp-stage__box sp-stage__res" style={pbox(L.res[i])}>
+              <span key={res} className="sp-stage__box sp-stage__res" data-edit-key={`pass.res${i}`} style={at(`res${i}`, L.res[i])}>
                 <ResourceIcon type={res} size="sm" />
                 {fmt(Math.floor(resources?.[res] || 0))}
               </span>
             ))}
 
-            <div className="sp-stage__box sp-stage__title" style={pbox(L.title)}>{t('seasonPass.title')}</div>
-            <div className="sp-stage__box sp-stage__season" style={pbox(L.season)}>{t('seasonPass.seasonName')}</div>
-            <div className="sp-stage__box sp-stage__timer" style={pbox(L.timer)}>
+            <div className="sp-stage__box sp-stage__title" data-edit-key="pass.title" style={at('title', L.title)}>{t('seasonPass.title')}</div>
+            <div className="sp-stage__box sp-stage__season" data-edit-key="pass.season" style={at('season', L.season)}>{t('seasonPass.seasonName')}</div>
+            <div className="sp-stage__box sp-stage__timer" data-edit-key="pass.timer" style={at('timer', L.timer)}>
               <span aria-hidden>🕐</span> {countdown(sp.msRemaining, t)}
             </div>
 
             {/* Пропуск снова дневной (1.9.29): в значке — день сезона, шкала
                 показывает, сколько сезона пройдено. */}
-            <div className="sp-stage__box sp-stage__level" style={pbox(L.levelBadge)}>{sp.currentDay}</div>
-            <div className="sp-stage__box sp-stage__xp" style={pbox(L.xpBar)}>
+            <div className="sp-stage__box sp-stage__level" data-edit-key="pass.levelBadge" style={at('levelBadge', L.levelBadge)}>{sp.currentDay}</div>
+            <div className="sp-stage__box sp-stage__xp" data-edit-key="pass.xpBar" style={at('xpBar', L.xpBar)}>
               <i style={{ width: `${Math.min(100, Math.round((sp.currentDay / (sp.totalDays || 1)) * 100))}%` }} />
               <b>{t('seasonPass.dayOf', { current: sp.currentDay, total: sp.totalDays })}</b>
             </div>
@@ -244,7 +263,8 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       key={tr.key}
                       type="button"
                       className={`sp-stage__box sp-stage__hit sp-stage__tier sp-stage__tier--${tr.key}`}
-                      style={pbox(L.tiers[i])}
+                      data-edit-key={`pass.tier${i}`}
+                      style={at(`tier${i}`, L.tiers[i])}
                       disabled={tr.key === 'free' || owned || busy}
                       onClick={() => buyPass(tr.key)}
                     >
@@ -265,8 +285,9 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
 
                 {/* Список уровней прокручивается внутри своей области. */}
                 <div
-                  className={`sp-stage__box sp-stage__list${showAllDays ? ' is-scroll' : ''}`}
-                  style={pbox(L.list)}
+                  className="sp-stage__box sp-stage__list is-scroll"
+                  data-edit-key="pass.list"
+                  style={at('list', L.list)}
                   ref={gridRef}
                 >
                   {visibleLevels.map((row) => (
@@ -295,7 +316,8 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
             <button
               type="button"
               className="sp-stage__box sp-stage__hit sp-stage__claim"
-              style={pbox(L.claimAll)}
+              data-edit-key="pass.claimAll"
+              style={at('claimAll', L.claimAll)}
               disabled={busy || sp.unclaimedCount === 0}
               onClick={claimAll}
             >
@@ -304,7 +326,8 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
             <button
               type="button"
               className="sp-stage__box sp-stage__hit sp-stage__upgrade"
-              style={pbox(L.upgrade)}
+              data-edit-key="pass.upgrade"
+              style={at('upgrade', L.upgrade)}
               disabled={busy || sp.diamondOwned}
               onClick={() => buyPass(sp.goldOwned ? 'diamond' : 'gold')}
             >

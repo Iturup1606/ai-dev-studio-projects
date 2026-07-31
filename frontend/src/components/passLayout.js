@@ -23,7 +23,7 @@ export const PASS_LAYOUT = {
 
   // Шапка (порядок макета): крупный заголовок, под ним название сезона и
   // таймер, ещё ниже — круг уровня со шкалой опыта справа.
-  title: { left: 13, top: 4.6, width: 78, height: 4.6 },
+  title: { left: 6, top: 4.6, width: 88, height: 4.6 },
   season: { left: 20, top: 9.4, width: 60, height: 2.8 },
   timer: { left: 25, top: 12.4, width: 50, height: 2.4 },
 
