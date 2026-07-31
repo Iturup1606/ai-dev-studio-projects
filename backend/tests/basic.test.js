@@ -1093,6 +1093,19 @@ describe('tower balance curve', () => {
     assert.ok(report.byFloor[30].winRate >= 80,
       `F30 в первой сотне должен проходиться: ${report.byFloor[30].winRate}%`);
   });
+
+  // 1.9.3: frost_slow больше не «неделя стены». Раньше freeze (пропуск хода с
+  // каждого удара босса, 100%) ронял F100 до ~19% при 52-65% у остальных
+  // недель; заменён на slow. Контракт стережёт дно frost-недели на первом
+  // босс-этаже рабочей зоны (F100): не хуже 45%.
+  it('frost week does not wall the tower (F100 ≥45%)', () => {
+    const { WEEKLY_BOSS_MODIFIERS } = require('../pve-bosses');
+    const frostIdx = WEEKLY_BOSS_MODIFIERS.findIndex((m) => m.id === 'frost_slow');
+    const frostNow = frostIdx * BOSS_WEEK_MS;
+    const report = runTowerWinRateSim({ floors: [100], runs: 300, playerLevel: 10, seed: 'tower-f100-frost-mc', now: frostNow });
+    assert.ok(report.byFloor[100].winRate >= 45,
+      `frost-неделя не должна быть стеной на F100: ${report.byFloor[100].winRate}%`);
+  });
 });
 
 describe('hero catalog migration', () => {

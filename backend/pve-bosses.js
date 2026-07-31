@@ -7,7 +7,10 @@ const { bossStanceImage, MONSTER_STAT_SCALE, monsterWeakness } = require('./pve-
 const WEEKLY_BOSS_MODIFIERS = [
   { id: 'poison_miasma', name: 'Ядовитая аура', icon: '☠️', onHitStatus: 'poison', duration: 2 },
   { id: 'armor_break', name: 'Пробитие брони', icon: '🪓', damageTakenMult: 1.08 },
-  { id: 'frost_slow', name: 'Ледяной оцепенение', icon: '❄️', onHitStatus: 'freeze', duration: 1 },
+  // 1.9.3: freeze (пропуск хода с каждого удара, 100%) ронял винрейт босс-этажей
+  // на 32-46 п.п. ниже остальных недель — «неделя стены». slow сохраняет ледяной
+  // flavour, но это мягкая числовая качеля, а не бинарное «ход/нет хода».
+  { id: 'frost_slow', name: 'Ледяной оцепенение', icon: '❄️', onHitStatus: 'slow', duration: 1 },
   { id: 'rage_surge', name: 'Прилив ярости', icon: '🔥', bossDamageMult: 1.1 },
   { id: 'regen_shell', name: 'Регенеративная чешуя', icon: '💚', bossHpMult: 1.12 },
 ];
