@@ -460,6 +460,7 @@ export default {
     },
   },
   alliance: {
+    editor: { toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重置' },
     sectionTitle: '联盟',
     topBar: { home: '主页' },
     dev: {
@@ -474,7 +475,7 @@ export default {
       summaryBonus: '联盟加成',
     },
     // 联盟五个板块，依据 alliance-ui-pack-v1（1.9.22）。
-    sections: { overview: '概览', development: '发展', battles: '战斗', members: '成员', chat: '聊天' },
+    sections: { overview: '概览', development: '发展', battles: '战斗', members: '成员', chat: '聊天' , settings: '设置' },
     overview: {
       glory: '荣耀',
       power: '战力',
@@ -1269,7 +1270,6 @@ export default {
     },
   },
   allianceChat: {
-    pinned: '联盟置顶',
     empty: '暂无消息',
     placeholder: '消息…',
   },
@@ -2100,7 +2100,7 @@ export default {
     upgradeBonus: { kazarma: '+{hp}% HP，+{atk}% ATK', kuznitsa: '-{pct}% 锻造成本', akademiya: '+{xp}% 领主经验', sokrovischnitsa: '+{pct}% 金币采集', gold_mine: '{rate} 金币/小时', sawmill: '{rate} 木材/小时', quarry: '{rate} 石材/小时', iron_mine: '{rate} 铁矿/小时', laboratoriya: '-{pct}% 技能成本', arena: '+{pct}% PvP 伤害' },
     rarity: { mythic: '神话', legendary: '传说', epic: '史诗', rare: '稀有', uncommon: '优良', common: '普通', gold: '金色', purple: '紫色', blue: '蓝色', diamond: '神话' },
     special: { critDamage: '暴击伤害', attackSpeed: '攻击速度', finalDamage: '最终伤害', damageAbsorb: '伤害吸收' },
-    homeNav: { castle: '城堡', mines: '领地', events: '活动', mail: '邮件' },
+    homeNav: { castle: '城堡', mines: '领地', events: '活动'},
   },
   isoTown: {
     speedup: '加速',

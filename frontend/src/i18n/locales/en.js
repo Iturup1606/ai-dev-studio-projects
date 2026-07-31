@@ -460,6 +460,7 @@ export default {
     },
   },
   alliance: {
+    editor: { toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: 'Reset edits' },
     sectionTitle: 'Alliance',
     topBar: { home: 'Home' },
     dev: {
@@ -474,7 +475,7 @@ export default {
       summaryBonus: 'Alliance bonuses',
     },
     // Five alliance sections per alliance-ui-pack-v1 (1.9.22).
-    sections: { overview: 'Overview', development: 'Development', battles: 'Battles', members: 'Members', chat: 'Chat' },
+    sections: { overview: 'Overview', development: 'Development', battles: 'Battles', members: 'Members', chat: 'Chat' , settings: 'Settings' },
     overview: {
       glory: 'Glory',
       power: 'Power',
@@ -1269,7 +1270,6 @@ export default {
     },
   },
   allianceChat: {
-    pinned: 'Pinned by the alliance',
     empty: 'No messages yet',
     placeholder: 'Message…',
   },
@@ -2100,7 +2100,7 @@ export default {
     upgradeBonus: { kazarma: '+{hp}% HP, +{atk}% ATK', kuznitsa: '-{pct}% crafting cost', akademiya: '+{xp}% Lord XP', sokrovischnitsa: '+{pct}% gold gathering', gold_mine: '{rate} gold/hour', sawmill: '{rate} wood/hour', quarry: '{rate} stone/hour', iron_mine: '{rate} iron/hour', laboratoriya: '-{pct}% skill cost', arena: '+{pct}% PvP damage' },
     rarity: { mythic: 'Mythic', legendary: 'Legend.', epic: 'Epic', rare: 'Rare', uncommon: 'Uncomm.', common: 'Common', gold: 'Gold', purple: 'Purple', blue: 'Blue', diamond: 'Mythic' },
     special: { critDamage: 'Crit damage', attackSpeed: 'Attack speed', finalDamage: 'Final damage', damageAbsorb: 'Damage absorb' },
-    homeNav: { castle: 'Castle', mines: 'Territories', events: 'Events', mail: 'Mail' },
+    homeNav: { castle: 'Castle', mines: 'Territories', events: 'Events'},
   },
   isoTown: {
     speedup: 'Speed up',

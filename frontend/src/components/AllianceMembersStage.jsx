@@ -4,6 +4,7 @@ import { api } from '../utils/api.js';
 import { fmt } from '../utils/gameFormat';
 import { ALLIANCE_LAYOUT, box } from './allianceLayout';
 import { AllianceRoleModal, lastSeenLabel } from './AllianceMembersPanel';
+import AllianceSettingsSheet from './AllianceSettingsSheet';
 import './AllianceStage.css';
 import './AllianceMembersStage.css';
 
@@ -46,6 +47,8 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
   const [roleTarget, setRoleTarget] = useState(null);
   const [kickTarget, setKickTarget] = useState(null);
   const [inviteMsg, setInviteMsg] = useState('');
+  // Настройки альянса открываются отсюда (1.9.26): на «Развитии» их больше нет.
+  const [showSettings, setShowSettings] = useState(false);
   const now = Date.now();
 
   const activityByUser = useMemo(() => {
@@ -109,6 +112,9 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       )}
       {kickTarget && (
         <KickSheet member={kickTarget} t={t} onClose={() => setKickTarget(null)} onConfirm={() => kick(kickTarget.id)} />
+      )}
+      {showSettings && (
+        <AllianceSettingsSheet userId={userId} guild={guild} onUpdate={onUpdate} onClose={() => setShowSettings(false)} />
       )}
 
       <input
@@ -186,7 +192,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         type="button"
         className="al-stage__box al-stage__hit al-stage__cta al-mems__action"
         style={box({ left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
-        onClick={() => (isMagister ? onOpenSettings?.() : handleLeave())}
+        onClick={() => (isMagister ? setShowSettings(true) : handleLeave())}
       >
         {isMagister ? t('alliance.members.manage') : t('alliance.leave')}
       </button>

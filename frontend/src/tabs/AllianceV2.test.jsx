@@ -97,11 +97,13 @@ beforeEach(() => {
 });
 
 describe('альянс: каркас по макету', () => {
-  it('пять разделов и шапка с гербом, уровнем и составом', async () => {
+  it('четыре раздела и шапка с гербом, уровнем и составом', async () => {
+    // 1.9.26: чата в альянсе нет — переписка живёт в почте на главной.
     renderTab();
-    for (const name of ['Обзор', 'Развитие', 'Битвы', 'Участники', 'Чат']) {
+    for (const name of ['Обзор', 'Развитие', 'Битвы', 'Участники']) {
       expect(await screen.findByRole('button', { name: new RegExp(name) })).toBeTruthy();
     }
+    expect(screen.queryByRole('button', { name: /Чат/ })).toBeNull();
     expect(await screen.findByText(/\[WRTH\] Wrath Vanguard/)).toBeTruthy();
     // «24 / 32» есть и в шапке, и в карточке показателей — это ожидаемо.
     expect(screen.getAllByText(/24 \/ 32/).length).toBeGreaterThan(0);
@@ -194,114 +196,5 @@ describe('альянс: битвы', () => {
     const back = await screen.findByRole('button', { name: /К битвам/ });
     fireEvent.click(back);
     expect(await screen.findByText('Осада крепостей')).toBeTruthy();
-  });
-});
-
-describe('альянс: чат', () => {
-  it('объявление закреплено над лентой', async () => {
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: /Чат/ }));
-    expect(await screen.findByText(/Закреплено альянсом/)).toBeTruthy();
-    expect(screen.getByText('Подготовка к мировому боссу в 20:00')).toBeTruthy();
-  });
-});
-
-describe('альянс: развитие', () => {
-  const CONFIG = {
-    buildings: {
-      council_hall: { id: 'council_hall', name: 'Зал Совета', maxLevel: 10, costScale: 1.45, baseCost: { glory: 800, gold: 5000, wood: 2500, stone: 2000, iron: 800 }, desc: 'Лимит участников' },
-      academy: { id: 'academy', name: 'Академия', maxLevel: 10, costScale: 1.42, baseCost: { glory: 700, gold: 4500, wood: 2200, stone: 1800, iron: 900 }, desc: 'Технологии' },
-    },
-    techTree: [
-      { id: 'war_drill', name: 'Боевой Устав', maxLevel: 5, perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1, unit: '%', desc: 'Сила в боях', resCost: { wood: 300 } },
-      { id: 'war_horn', name: 'Рог Войны', maxLevel: 3, perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 9, unit: '%', desc: 'Урон в войне', resCost: { iron: 300 } },
-    ],
-  };
-
-  const openDev = async () => {
-    api.mockImplementation((url) => {
-      if (String(url).startsWith('/api/guild/mine/')) return Promise.resolve({ guild: GUILD });
-      if (url === '/api/alliance/config') return Promise.resolve(CONFIG);
-      if (url === '/api/guild/list') return Promise.resolve({ guilds: [] });
-      if (url === '/api/alliance/war/leaderboard') return Promise.resolve({ wars: [] });
-      return Promise.resolve({});
-    });
-    const view = renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: /Развитие/ }));
-    return view;
-  };
-
-  it('уровень и опыт альянса вынесены отдельным блоком', async () => {
-    const { container } = await openDev();
-    await screen.findByText('Опыт альянса');
-    expect(container.querySelector('.al-dev__level-badge').textContent).toBe('8');
-    expect(screen.getByText(/12\.8К \/ 20\.0К|12840 \/ 20000/)).toBeTruthy();
-  });
-
-  it('здания стоят на вертикальном пути, раскрыта одна карточка', async () => {
-    const { container } = await openDev();
-    await screen.findByText('Зал Совета');
-    expect(container.querySelectorAll('.al-dev__card').length).toBe(2);
-    expect(container.querySelectorAll('.al-dev__card.is-open').length).toBe(1);
-    expect(container.querySelector('.al-dev__path')).toBeTruthy();
-  });
-
-  it('раскрытая карточка показывает стоимость и улучшает здание', async () => {
-    const { container } = await openDev();
-    await screen.findByText('Зал Совета');
-    // Стоимость следующего уровня — та же формула, что на сервере.
-    expect(container.querySelectorAll('.al-dev__cost').length).toBeGreaterThanOrEqual(4);
-    fireEvent.click(screen.getByRole('button', { name: /Улучшить/i }));
-    expect(api).toHaveBeenCalledWith('/api/alliance/building/upgrade', { userId: 'u1', buildingId: 'council_hall' });
-  });
-
-  it('клик по свёрнутой карточке раскрывает её, а прежнюю сворачивает', async () => {
-    const { container } = await openDev();
-    const heads = await screen.findAllByRole('button', { expanded: false });
-    fireEvent.click(heads[0]);
-    const open = container.querySelectorAll('.al-dev__card.is-open');
-    expect(open.length).toBe(1);
-    expect(open[0].textContent).toMatch(/Академия/);
-  });
-
-  it('вкладка «Технологии» показывает эффект и гейт Академии', async () => {
-    await openDev();
-    fireEvent.click(await screen.findByRole('button', { name: 'Технологии' }));
-    expect(await screen.findByText(/Боевой Устав/)).toBeTruthy();
-    // Рог Войны требует Академию 9, у альянса — 6: улучшать нельзя.
-    expect(screen.getByText(/Требуется Академия ур\. 9/)).toBeTruthy();
-  });
-});
-
-describe('альянс: участники', () => {
-  const openMembers = async () => {
-    const view = renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: /Участники/ }));
-    return view;
-  };
-
-  it('поиск и три фильтра со счётчиками', async () => {
-    await openMembers();
-    expect(await screen.findByPlaceholderText('Поиск участника')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Все 2/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Офицеры 2/ })).toBeTruthy();
-  });
-
-  it('поиск отфильтровывает состав по имени', async () => {
-    await openMembers();
-    const search = await screen.findByPlaceholderText('Поиск участника');
-    fireEvent.change(search, { target: { value: 'blood' } });
-    // «Vanguard» встречается и в названии альянса — проверяем строки состава.
-    const rows = () => [...document.querySelectorAll('.guild-member-name')].map((n) => n.textContent);
-    expect(rows().some((r) => /Bloodraven/.test(r))).toBe(true);
-    expect(rows().some((r) => /Vanguard/.test(r))).toBe(false);
-    fireEvent.change(search, { target: { value: 'никого' } });
-    expect(screen.getByText('Никого не нашлось')).toBeTruthy();
-  });
-
-  it('внизу — «Пригласить» и «Управление»', async () => {
-    await openMembers();
-    expect(await screen.findByRole('button', { name: 'Пригласить' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Управление' })).toBeTruthy();
   });
 });

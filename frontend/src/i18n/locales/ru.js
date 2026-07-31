@@ -464,6 +464,7 @@ export default {
     },
   },
   alliance: {
+    editor: { toggle: 'Режим правки', copy: 'Скопировать координаты', copied: 'Скопировано', reset: 'Сбросить правки' },
     sectionTitle: 'Альянс',
     topBar: { home: 'Домой' },
     dev: {
@@ -478,7 +479,7 @@ export default {
       summaryBonus: 'Бонусы альянса',
     },
     // Пять разделов альянса по макету alliance-ui-pack-v1 (1.9.22).
-    sections: { overview: 'Обзор', development: 'Развитие', battles: 'Битвы', members: 'Участники', chat: 'Чат' },
+    sections: { overview: 'Обзор', development: 'Развитие', battles: 'Битвы', members: 'Участники', chat: 'Чат' , settings: 'Настройки' },
     overview: {
       glory: 'Слава',
       power: 'Мощь',
@@ -1273,7 +1274,6 @@ export default {
     },
   },
   allianceChat: {
-    pinned: 'Закреплено альянсом',
     empty: 'Пока нет сообщений',
     placeholder: 'Сообщение…',
   },
@@ -2104,7 +2104,7 @@ export default {
     upgradeBonus: { kazarma: '+{hp}% HP, +{atk}% ATK', kuznitsa: '-{pct}% стоимость крафта', akademiya: '+{xp}% опыт Лорда', sokrovischnitsa: '+{pct}% к добыче золота', gold_mine: '{rate} золота/час', sawmill: '{rate} дерева/час', quarry: '{rate} камня/час', iron_mine: '{rate} железа/час', laboratoriya: '-{pct}% стоимость навыков', arena: '+{pct}% урон в PvP' },
     rarity: { mythic: 'Мифик', legendary: 'Легенд.', epic: 'Эпик', rare: 'Редкий', uncommon: 'Необычн.', common: 'Обычный', gold: 'Золотой', purple: 'Фиолет.', blue: 'Синий', diamond: 'Мифик' },
     special: { critDamage: 'Крит. урон', attackSpeed: 'Скорость атаки', finalDamage: 'Финальный урон', damageAbsorb: 'Поглощение урона' },
-    homeNav: { castle: 'Замок', mines: 'Территории', events: 'События', mail: 'Почта' },
+    homeNav: { castle: 'Замок', mines: 'Территории', events: 'События'},
   },
   isoTown: {
     speedup: 'Ускорить',

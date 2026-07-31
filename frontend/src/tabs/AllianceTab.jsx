@@ -5,11 +5,11 @@ import AllianceOnboarding from '../components/AllianceOnboarding';
 import AllianceBrowser from '../components/AllianceBrowser';
 import AllianceMembersStage from '../components/AllianceMembersStage';
 import AllianceWarRoom from '../components/AllianceWarRoom';
-import AllianceChatPanel from '../components/AllianceChatPanel';
 import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
 import AllianceStage from '../components/AllianceStage';
+import AllianceSettingsSheet from '../components/AllianceSettingsSheet';
 import { ALLIANCE_LAYOUT, box } from '../components/allianceLayout';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
@@ -300,39 +300,15 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
   );
 }
 
-function AllianceHQPanel({ userId, guild, canManage, isMagister, onUpdate, onUserUpdate }) {
+function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate }) {
   const { t } = useI18n();
-  // Настройки альянса свёрнуты по умолчанию (1.9.25): экран открывается
-  // развитием, а не формой управления.
-  const [showSettings, setShowSettings] = useState(false);
-  const [treasury, setTreasury] = useState({ gold: 0, wood: 0, stone: 0, iron: 0 });
   const [config, setConfig] = useState(null);
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [settings, setSettings] = useState({
-    tag: guild.tag || '',
-    joinMode: guild.joinMode || 'open',
-    minLordLevel: guild.minLordLevel || 1,
-    emblem: guild.emblem,
-  });
+  const [error, setError] = useState('');
 
   useEffect(() => {
     api('/api/alliance/config').then(setConfig).catch(() => {});
   }, []);
-
-  async function donateResources() {
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/treasury/donate', { userId, ...treasury });
-      onUpdate(data.alliance);
-      onUserUpdate?.(data.user);
-      setTreasury({ gold: 0, wood: 0, stone: 0, iron: 0 });
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
 
   async function upgradeBuilding(buildingId) {
     setBusy(true);
@@ -351,24 +327,6 @@ function AllianceHQPanel({ userId, guild, canManage, isMagister, onUpdate, onUse
     setError('');
     try {
       const data = await api('/api/alliance/tech/upgrade', { userId, techId });
-      onUpdate(data.alliance);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
-
-  async function saveSettings() {
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/settings', {
-        userId,
-        tag: settings.tag,
-        joinMode: settings.joinMode,
-        minLordLevel: settings.minLordLevel,
-        emblem: settings.emblem,
-      });
       onUpdate(data.alliance);
     } catch (e) {
       setError(normalizeAppError(e));
@@ -456,78 +414,9 @@ function AllianceHQPanel({ userId, guild, canManage, isMagister, onUpdate, onUse
         </div>
       )}
 
-      {isMagister && (
-        <button type="button" className="alliance-settings-toggle" onClick={() => setShowSettings((v) => !v)}>
-          {showSettings ? '▴' : '▾'} {t('alliance.hq.settings')}
-        </button>
-      )}
-      {isMagister && showSettings && (
-        <div className="alliance-settings">
-          <EmblemBuilder emblem={settings.emblem} onChange={(e) => setSettings({ ...settings, emblem: e })} />
-          <input
-            className="intro-input"
-            style={{ marginTop: 8 }}
-            placeholder={t('alliance.hq.tagPh')}
-            maxLength={4}
-            value={settings.tag}
-            onChange={(ev) => setSettings({ ...settings, tag: ev.target.value.toUpperCase() })}
-          />
-          <select
-            className="intro-input"
-            style={{ marginTop: 8 }}
-            value={settings.joinMode}
-            onChange={(ev) => setSettings({ ...settings, joinMode: ev.target.value })}
-          >
-            <option value="open">{t('alliance.browser.joinOpen')}</option>
-            <option value="application">{t('alliance.browser.joinApp')}</option>
-          </select>
-          <input
-            className="intro-input"
-            style={{ marginTop: 8 }}
-            type="number"
-            min={1}
-            max={50}
-            placeholder={t('alliance.hq.minLordPh')}
-            value={settings.minLordLevel}
-            onChange={(ev) => setSettings({ ...settings, minLordLevel: parseInt(ev.target.value, 10) || 1 })}
-          />
-          <button type="button" className="btn btn-gold btn-tiny" style={{ marginTop: 8 }} disabled={busy} onClick={saveSettings}>
-            {t('common.save')}
-          </button>
-        </div>
-      )}
-
-
-      <h4 className="section-title">
-        <AllianceIcon src={ALLIANCE_HQ_ICONS.treasuryVault} className="alliance-treasury-icon" />
-        {t('alliance.hq.treasuryTitle', { pct: guild.combatBonusPct || 0 })}
-      </h4>
-      <p className="cds-hint alliance-treasury-balance">
-        <ResourceRewardLine
-          reward={{
-            gold: guild.treasury?.gold || 0,
-            wood: guild.treasury?.wood || 0,
-            stone: guild.treasury?.stone || 0,
-            iron: guild.treasury?.iron || 0,
-          }}
-          fmt={fmt}
-          iconSize="xs"
-        />
-      </p>
-      <div className="alliance-treasury-donate">
-        {['gold', 'wood', 'stone', 'iron'].map((k) => (
-          <input
-            key={k}
-            className="intro-input"
-            type="number"
-            min={0}
-            placeholder={t(`resources.${k}`)}
-            value={treasury[k] || ''}
-            onChange={(ev) => setTreasury({ ...treasury, [k]: parseInt(ev.target.value, 10) || 0 })}
-          />
-        ))}
-        <button type="button" className="btn btn-gold btn-tiny" disabled={busy} onClick={donateResources}>{t('alliance.hq.toTreasury')}</button>
-      </div>
+      {/* Настройки альянса и форма пополнения казны убраны отсюда (1.9.26,
+          решение владельца): казна пополняется одной кнопкой «Внести ресурсы»
+          на «Обзоре», а настройки открываются из «Участников» → «Управление». */}
 
       {error && <p className="sheet-error">{error}</p>}
     </div>
@@ -996,6 +885,8 @@ function AllianceScreen({
   const [tab, setTab] = useState('overview');
   // Подэкран «Битв»: null — три карточки, иначе открытый режим.
   const [battleView, setBattleView] = useState(null);
+  // Настройки альянса — пятая плашка шапки (1.9.26), только для Магистра.
+  const [showSettings, setShowSettings] = useState(false);
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -1019,7 +910,9 @@ function AllianceScreen({
   // Пять разделов по макету alliance-ui-pack-v1 (1.9.22). Прежние семь вкладок
   // никуда не делись: осада, босс и война переехали карточками в «Битвы» —
   // пакет прямо требует, чтобы этот экран только ВЁЛ в уже работающие режимы.
-  const SECTIONS = ['overview', 'development', 'battles', 'members', 'chat'];
+  // 1.9.26: чата в альянсе нет — переписка живёт в почте (Вестник). Пятая
+  // плашка фона отдана кнопке перехода туда, чтобы место не пустовало.
+  const SECTIONS = ['overview', 'development', 'battles', 'members'];
   const contentBox = box(ALLIANCE_LAYOUT.SHELL[tab]?.content);
 
   return (
@@ -1030,6 +923,15 @@ function AllianceScreen({
           название, вкладки и содержимое ложатся в нарисованные рамки
           (координаты — allianceLayout.js). Раньше поверх фона шла обычная
           вёрстка, и получались двойные рамки и «шапка на шапке». */}
+      {showSettings && (
+        <AllianceSettingsSheet
+          userId={userId}
+          guild={guild}
+          onUpdate={updateGuild}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+
       <AllianceStage
         tab={tab}
         sections={SECTIONS}
@@ -1037,6 +939,8 @@ function AllianceScreen({
         resources={resources}
         onHome={onHome}
         onTab={(id) => { setTab(id); setBattleView(null); }}
+        onOpenSettings={() => setShowSettings(true)}
+        canEditSettings={isMagister}
       >
         {tab === 'overview' && (
           <AllianceOverviewPanel
@@ -1066,20 +970,16 @@ function AllianceScreen({
 
         {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
             живут в прокручиваемой области внутри рамки контента. */}
-        {(tab === 'development' || tab === 'chat' || (tab === 'battles' && battleView)) && (
+        {(tab === 'development' || (tab === 'battles' && battleView)) && (
           <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
             {tab === 'development' && (
               <AllianceHQPanel
                 userId={userId}
                 guild={guild}
                 canManage={canManage}
-                isMagister={isMagister}
                 onUpdate={updateGuild}
                 onUserUpdate={onUserUpdate}
               />
-            )}
-            {tab === 'chat' && (
-              <AllianceChatPanel userId={userId} announcement={guild.announcement} />
             )}
             {tab === 'battles' && battleView && (
               <>

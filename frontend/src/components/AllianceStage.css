@@ -156,3 +156,49 @@
 /* Активная вкладка на фоне уже подсвечена красным — усиливаем только текст,
    чтобы не рисовать вторую плашку поверх нарисованной. */
 .al-stage__tab.is-active { color: #f7e7c0; text-shadow: 0 0 8px rgba(255, 120, 80, 0.6); }
+
+/* ── Меню правки раскладки (1.9.26, инструмент владельца) ── */
+
+.al-stage__editor {
+  position: absolute;
+  right: 1.5cqw;
+  bottom: 1.5cqw;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+}
+.al-stage__editor-btn {
+  min-width: 8cqw;
+  height: 8cqw;
+  padding: 0 1.5cqw;
+  border-radius: 50cqw;
+  border: 1px solid rgba(196, 155, 74, 0.6);
+  background: rgba(14, 10, 8, 0.9);
+  color: #e8c9a0;
+  font-size: 3.4cqw;
+  line-height: 1;
+  cursor: pointer;
+}
+.al-stage__editor-btn.is-on {
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(78, 16, 14, 0.95));
+  color: #f7e7c0;
+}
+.al-stage__editor-msg { font-size: 2.6cqw; color: #7ee0a0; }
+
+/* В режиме правки блоки подсвечены и тянутся; угол — ручка размера. */
+.al-stage.is-editing [data-edit-key] {
+  outline: 1px dashed rgba(120, 200, 255, 0.85);
+  cursor: move;
+  touch-action: none;
+}
+.al-stage.is-editing [data-edit-key]::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  background: rgba(120, 200, 255, 0.85);
+  cursor: nwse-resize;
+}
