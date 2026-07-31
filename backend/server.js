@@ -2114,6 +2114,12 @@ function touchDailyLogin(user) {
 // ============================================================
 ac = registerAntiCheat(app, { gameSecurity, users, saveDataToDisk, publicState, storage });
 registerMaintenanceRoutes(app, { adminAuth });
+// Одноразовый аудит реф-комиссий (dry-run + бэкфилл по подтверждению) — 1.9.4.
+require('./admin-referral-commission').registerAdminReferralCommissionRoutes(app, {
+  adminAuth,
+  users,
+  saveSecondaryUser: (...args) => saveSecondaryUser(...args),
+});
 // Журнал действий админов: пишется из мутирующих админ-роутов, читается панелью.
 const adminAudit = createAdminAudit({ storage });
 app.get('/api/admin/audit', adminAuth, guardAsync(async (req, res) => {
@@ -4928,6 +4934,7 @@ registerGuildRoutes(app, {
   withConflictRetry,
   withIdempotentResult,
   findUser,
+  saveSecondaryUser: (...args) => saveSecondaryUser(...args),
   squadPowerFor,
   applyPassiveIncome,
   requireServerBattleTeam,
@@ -4950,6 +4957,7 @@ registerAllianceRoutes(app, {
   withIdempotentResult,
   respondPersistError,
   findUser,
+  saveSecondaryUser: (...args) => saveSecondaryUser(...args),
   BUILDINGS: ALLIANCE_BUILDINGS,
   TECH_TREE: ALLIANCE_TECH_TREE,
 });

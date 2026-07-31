@@ -263,10 +263,19 @@ function registerAccountRoutes(app, deps) {
 
       // Реферал: email-аккаунт создаётся здесь (не в /api/init), поэтому ref ловим тут.
       // Награда рефереру начисляется позже (qualifyReferral при достижении уровня).
+      // 1.9.4: существование реферера проверяем и в KV, не только в памяти
+      // инстанса — иначе регистрация по реф-ссылке на холодном инстансе молча
+      // теряла связь (награда рефереру не начислялась бы никогда).
       const refBy = String(req.body?.ref || '').trim().slice(0, 80);
-      if (refBy && users[refBy] && refBy !== id) {
-        user.referredBy = refBy;
-        user.referralPending = true;
+      if (refBy && refBy !== id) {
+        let refExists = !!users[refBy];
+        if (!refExists && storage && typeof storage.loadUser === 'function') {
+          try { refExists = !!(await storage.loadUser(refBy)); } catch { /* при сбое KV связь не привязываем */ }
+        }
+        if (refExists) {
+          user.referredBy = refBy;
+          user.referralPending = true;
+        }
       }
 
       // Send the verification code BEFORE persisting so the code fields are saved.

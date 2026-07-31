@@ -159,6 +159,7 @@ function registerGuildRoutes(app, deps) {
     withConflictRetry,
     withIdempotentResult,
     findUser,
+    saveSecondaryUser,
     squadPowerFor,
     applyPassiveIncome,
     requireServerBattleTeam,
@@ -514,7 +515,9 @@ function registerGuildRoutes(app, deps) {
     try {
       const { userId, targetUserId } = req.body;
       const user = users[userId];
-      const target = users[targetUserId];
+      // 1.9.4: цель догружаем из KV/файла, если её нет в памяти инстанса —
+      // раньше кик офлайн-игрока на холодном инстансе отвечал 404.
+      const target = users[targetUserId] || (findUser ? await findUser(targetUserId) : null);
       if (!user) return res.status(404).json({ error: 'not found' });
       if (!target) return res.status(404).json({ error: 'target not found' });
       const guild = guilds[user.guildId];
@@ -539,7 +542,16 @@ function registerGuildRoutes(app, deps) {
       // 1.6.0: кик персистится ОБОИМ профилям с await — раньше saveDataToDisk()
       // без аргументов сохранял только профиль запросившего, цель теряла
       // guildId=null после cold start, а self-heal возвращал её в members.
-      await saveDataToDisk(userId, targetUserId);
+      // 1.9.4: цель — вторичный профиль: CAS-безопасное сохранение с повторным
+      // наложением мутации на свежую копию (прогресс цели не откатывается).
+      await saveDataToDisk(userId);
+      if (typeof saveSecondaryUser === 'function') {
+        await saveSecondaryUser(targetUserId, (fresh) => {
+          if (fresh.guildId === guild.id) fresh.guildId = null;
+        });
+      } else {
+        await saveDataToDisk(targetUserId);
+      }
       await alliance.ensureGuildMembersLoaded(guild, users, findUser);
       res.json({ ok: true, guild: publicGuild(guild) });
     } catch (e) {

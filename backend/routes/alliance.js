@@ -19,6 +19,7 @@ function registerAllianceRoutes(app, deps) {
     withIdempotentResult,
     respondPersistError,
     findUser,
+    saveSecondaryUser,
     BUILDINGS,
     TECH_TREE,
   } = deps;
@@ -274,14 +275,20 @@ function registerAllianceRoutes(app, deps) {
       if (!alliance.canManageAlliance(guild, userId)) return res.status(403).json({ error: 'Недостаточно прав' });
       const idx = (guild.applications || []).findIndex((a) => a.userId === applicantId);
       if (idx < 0) return res.status(404).json({ error: 'Заявка не найдена' });
-      guild.applications.splice(idx, 1);
+      // 1.9.4: заявителя резолвим ДО вырезания заявки и с догрузкой из KV —
+      // раньше заявка вырезалась первой, а проверка `users[applicantId]` на
+      // холодном инстансе отвечала 404: заявка терялась, приём не происходил.
+      let applicant = null;
       if (accept) {
-        const applicant = users[applicantId];
+        applicant = users[applicantId] || (findUser ? await findUser(applicantId) : null);
         if (!applicant) return res.status(404).json({ error: 'Игрок не найден' });
         if (applicant.guildId) return res.status(400).json({ error: 'Уже в альянсе' });
         // 1.6.0: tombstone — исключённого не принимаем обратно заявкой.
         if (guild.kicked?.[applicantId]) return res.status(403).json({ error: 'Игрок исключён из этого альянса', code: 'GUILD_KICKED' });
         if (guild.members.length >= alliance.maxMembersForAlliance(guild)) return res.status(400).json({ error: 'Альянс полон' });
+      }
+      guild.applications.splice(idx, 1);
+      if (accept) {
         guild.members.push(applicantId);
         applicant.guildId = guild.id;
         guild.memberRoles[applicantId] = alliance.ALLIANCE_ROLES.RECRUIT;
@@ -289,7 +296,17 @@ function registerAllianceRoutes(app, deps) {
       }
       // 1.6.0: accept мутирует ДВА профиля (офицер + заявитель) — сохраняем оба
       // с await, иначе guildId заявителя терялся после cold start.
-      await saveDataToDisk(userId, ...(accept ? [applicantId] : []));
+      // 1.9.4: заявитель — вторичный профиль, CAS-безопасное сохранение.
+      await saveDataToDisk(userId);
+      if (accept && applicant) {
+        if (typeof saveSecondaryUser === 'function') {
+          await saveSecondaryUser(applicantId, (fresh) => {
+            if (!fresh.guildId) fresh.guildId = guild.id;
+          });
+        } else {
+          await saveDataToDisk(applicantId);
+        }
+      }
       res.json({ alliance: await publicAllianceFull(guild, userId) });
     } catch (e) {
       respondPersistError(res, e);

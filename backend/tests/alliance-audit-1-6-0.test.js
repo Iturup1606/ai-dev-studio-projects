@@ -69,6 +69,7 @@ describe('guild kick — persist обоих профилей и tombstone (1.6.0
     const guild = alliance.ensureAllianceGuild({ ...mockGuild('owner'), members: ['owner', 'member'] });
     const users = { owner, member };
     const saves = [];
+    const secondarySaves = [];
     const app = express();
     app.use(express.json());
     registerGuildRoutes(app, {
@@ -79,14 +80,20 @@ describe('guild kick — persist обоих профилей и tombstone (1.6.0
       saveDataToDisk: async (...ids) => { saves.push(ids); return { ok: true }; },
       respondPersistError: (res, e) => res.status(503).json({ error: String(e?.message || e) }),
       findUser: async () => null,
+      // 1.9.4: цель кика — вторичный профиль, сохраняется CAS-безопасно.
+      saveSecondaryUser: async (id, reapply) => {
+        secondarySaves.push(id);
+        if (typeof reapply === 'function') reapply(users[id]);
+        return { ok: true };
+      },
       squadPowerFor: () => 0,
     });
     const server = await listen(app);
-    return { server, users, guild, saves };
+    return { server, users, guild, saves, secondarySaves };
   }
 
-  it('кик сохраняет ОБА профиля (userId + targetUserId) с await', async () => {
-    const { server, guild, saves } = await makeKickServer();
+  it('кик сохраняет ОБА профиля (запросивший + цель через saveSecondaryUser)', async () => {
+    const { server, guild, saves, secondarySaves } = await makeKickServer();
     try {
       const res = await fetch(`http://127.0.0.1:${server.address().port}/api/guild/kick`, {
         method: 'POST',
@@ -94,8 +101,8 @@ describe('guild kick — persist обоих профилей и tombstone (1.6.0
         body: JSON.stringify({ userId: 'owner', targetUserId: 'member' }),
       });
       assert.equal(res.status, 200);
-      assert.equal(saves.length, 1, 'одно сохранение');
-      assert.deepEqual(saves[0], ['owner', 'member'], 'сохранены оба профиля');
+      assert.deepEqual(saves[0], ['owner'], 'профиль запросившего сохранён');
+      assert.deepEqual(secondarySaves, ['member'], 'цель сохранена CAS-безопасно');
       assert.ok(guild.kicked.member, 'tombstone выставлен');
     } finally {
       server.close();
@@ -157,6 +164,7 @@ describe('alliance application/resolve — persist обоих профилей (
     if (kickedApplicant) guild.kicked.appl = Date.now();
     const users = { owner, appl: applicant };
     const saves = [];
+    const secondarySaves = [];
     const app = express();
     app.use(express.json());
     registerAllianceRoutes(app, {
@@ -166,13 +174,19 @@ describe('alliance application/resolve — persist обоих профилей (
       publicState: (u) => ({ id: u.id }),
       saveDataToDisk: async (...ids) => { saves.push(ids); return { ok: true }; },
       respondPersistError: (res, e) => res.status(503).json({ error: String(e?.message || e) }),
+      // 1.9.4: заявитель — вторичный профиль, сохраняется CAS-безопасно.
+      saveSecondaryUser: async (id, reapply) => {
+        secondarySaves.push(id);
+        if (typeof reapply === 'function') reapply(users[id]);
+        return { ok: true };
+      },
     });
     const server = await listen(app);
-    return { server, users, guild, saves };
+    return { server, users, guild, saves, secondarySaves };
   }
 
-  it('accept сохраняет профиль офицера И заявителя', async () => {
-    const { server, users, guild, saves } = await makeResolveServer();
+  it('accept сохраняет профиль офицера И заявителя (через saveSecondaryUser)', async () => {
+    const { server, users, guild, saves, secondarySaves } = await makeResolveServer();
     try {
       const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/application/resolve`, {
         method: 'POST',
@@ -180,7 +194,8 @@ describe('alliance application/resolve — persist обоих профилей (
         body: JSON.stringify({ userId: 'owner', applicantId: 'appl', accept: true }),
       });
       assert.equal(res.status, 200);
-      assert.deepEqual(saves[0], ['owner', 'appl'], 'сохранены оба профиля');
+      assert.deepEqual(saves[0], ['owner'], 'профиль офицера сохранён');
+      assert.deepEqual(secondarySaves, ['appl'], 'заявитель сохранён CAS-безопасно');
       assert.equal(users.appl.guildId, 'g1');
       assert.ok(guild.members.includes('appl'));
     } finally {
