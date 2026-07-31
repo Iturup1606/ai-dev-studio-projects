@@ -102,11 +102,21 @@ describe('ForgeTab — листание разделов кузницы', () => 
       kuznitsaLevel={1}
       userId="u1"
       lordLevel={1}
-      onCraft={vi.fn()}
       onMaterialCraft={vi.fn()}
       onUserUpdate={vi.fn()}
     />,
   );
+
+  it('каталога снаряжения в кузнице больше нет (решение владельца)', () => {
+    // Раздел «Снаряжение» — это алтарь случайного крафта. Список рецептов с
+    // фильтрами дублировал его и был лишним: игрок кузнечит «1 из 3», а не
+    // выбирает предмет из витрины.
+    const { container } = tab();
+    expect(screen.queryByText(/Показать каталог|Скрыть каталог/i)).toBeNull();
+    expect(container.querySelector('.forge-catalog-toggle')).toBeNull();
+    expect(container.querySelector('.forge-list')).toBeNull();
+    expect(container.querySelector('.forge-filter')).toBeNull();
+  });
 
   it('шапка показывает кузницу и текущий раздел', () => {
     tab();

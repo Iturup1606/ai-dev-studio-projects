@@ -177,9 +177,6 @@ export default {
     buildUpgradeMsg: 'Цена: {cost} {res}\nВремя стройки: {time}\nМгновенно достроить: {speedup} 💎',
     buildUpgradeOk: 'Улучшить',
     buildUpgradeMapMsg: '{name}\nВремя стройки: {time}\nМгновенно достроить: {speedup} 💎',
-    buyGearTitle: 'Скрафтить предмет?',
-    buyGearMsg: 'Потратить ресурсы на «{name}»?',
-    buyGearOk: 'Скрафтить',
   },
   onboarding: {
     step: 'Шаг {current} из {total}',
@@ -1320,9 +1317,7 @@ export default {
     tabMaterials: '🧪 Материалы',
     tabAmulets: '🔺 Амулеты',
     discount: '🏗️ Кузница ур.{level}: скидка на крафт −{pct}%',
-    loadingCatalog: 'Загрузка каталога снаряжения…',
     costAria: 'Нужно для крафта',
-    materialsAria: 'Материалы для крафта',
     craft: 'Скрафтовать',
     notEnoughRes: 'Не хватает ресурсов',
     needForgeLevel: 'Кузница {level} ур.',
@@ -1333,8 +1328,6 @@ export default {
     tabAmuletsShort: 'Амулеты',
     prevSection: 'Предыдущий раздел',
     nextSection: 'Следующий раздел',
-    catalogShow: '📜 Показать полный каталог',
-    catalogHide: '📜 Скрыть каталог',
     rarity: {
       common: 'Обычное',
       rare: 'Редкое',

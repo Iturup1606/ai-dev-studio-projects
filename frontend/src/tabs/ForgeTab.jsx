@@ -1,12 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { fmt, normalizeAppError, findMissingSpendableResource, insufficientResourcesMessage, EQUIP_META, EQUIP_SLOTS } from '../app/gameUiShared';
+import { fmt, normalizeAppError, EQUIP_META } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
-import { useConfirm } from '../components/ConfirmDialog';
-import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipImageSrc } from '../utils/backpackItems';
-import { equipName, equipAffinityLabel, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
+import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
+import { equipName, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
 import { materialAsset, forgeAsset } from '../utils/imageAssets';
 import ForgeAltar from '../components/ForgeAltar';
-import { forgeDiscount, applyForgeDiscount } from '../utils/forgeDiscount';
+import { forgeDiscount } from '../utils/forgeDiscount';
 import ResourceIcon from '../components/ResourceIcon';
 import NavIcon from '../components/NavIcon';
 import { api } from '../utils/api.js';
@@ -14,11 +13,9 @@ import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 import TabTitleRow from '../components/TabTitleRow';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { AmuletsSection } from './CastleTab';
-import EquipSprite from '../components/EquipSprite';
 
 // Требуемый уровень ЗДАНИЯ КУЗНИЦЫ для крафта по редкости (синхронно с backend
 // CRAFT_RARITY_FORGE_LVL в server.js).
-const FORGE_RARITY_LEVEL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
 
 // ── Кузница / крафт ──────────────────────────────────────────
 const MATERIAL_RARITY_ORDER = ['common', 'rare', 'epic'];
@@ -271,16 +268,11 @@ const SUB_TABS = ['gear', 'materials', 'amulets'];
 const SUB_TAB_LABEL = { gear: 'forge.tabGearShort', materials: 'forge.tabMaterialsShort', amulets: 'forge.tabAmuletsShort' };
 const SWIPE_MIN_PX = 48;
 
-export default function ForgeTab({ resources, recipes, onCraft, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, embedded = false }) {
+export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, embedded = false }) {
   const { t } = useI18n();
-  const confirm = useConfirm();
-  const [filterSlot, setFilterSlot] = useState('all');
   const [craftMsg,   setCraftMsg]   = useState('');
-  const [craftBusy, setCraftBusy] = useState(false);
   const [subTab, setSubTab]         = useState('gear');
-  const [showList, setShowList]     = useState(false);
   const swipeRef = useRef(null);
-  const slots = ['all', ...EQUIP_SLOTS];
 
   function shiftSubTab(dir) {
     const i = SUB_TABS.indexOf(subTab);
@@ -309,32 +301,6 @@ export default function ForgeTab({ resources, recipes, onCraft, onCraftRandom, o
   // Скидка кузницы — общий помощник с ForgeAltar и сервером (forgeDiscount.js).
   const discount = forgeDiscount(kuznitsaLevel);
   const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
-  const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
-
-  const discountedCost = (cost) => applyForgeDiscount(cost, kuznitsaLevel);
-
-  function canAfford(cost) {
-    return !findMissingSpendableResource(resources, discountedCost(cost));
-  }
-
-  async function handleCraft(recipe) {
-    if (craftBusy) return;
-    if (!canAfford(recipe.cost)) {
-      setCraftMsg(insufficientResourcesMessage(resources, discountedCost(recipe.cost), t));
-      setTimeout(() => setCraftMsg(''), 2500);
-      return;
-    }
-    if (!(await confirm({ title: t('confirm.buyGearTitle'), message: t('confirm.buyGearMsg', { name: recipeName(t, recipe.id, recipe.name) || equipName(t, recipe) }), confirmLabel: t('confirm.buyGearOk') }))) return;
-    setCraftBusy(true);
-    try {
-      await onCraft(recipe);
-    } catch (e) {
-      setCraftMsg(e.message || t('forge.craftError'));
-      setTimeout(() => setCraftMsg(''), 2500);
-    } finally {
-      setCraftBusy(false);
-    }
-  }
 
   async function handleMaterialCraft(recipe) {
     try {
@@ -402,96 +368,6 @@ export default function ForgeTab({ resources, recipes, onCraft, onCraftRandom, o
         onReveal={onReveal}
       />
 
-      <button type="button" className="forge-catalog-toggle" onClick={() => setShowList((v) => !v)}>
-        {showList ? t('forge.catalogHide') : t('forge.catalogShow')}
-      </button>
-
-      {showList && (
-      <>
-      <div className="forge-filter">
-        {slots.map(s => (
-          <button key={s} type="button" className={`cdx-filter-btn forge-filter-btn ${filterSlot === s ? 'cdx-filter-active' : ''}`}
-            onClick={() => setFilterSlot(s)}>
-            {s === 'all' ? t('common.all') : (
-              <>
-                <span className="forge-filter-btn__icon">{EQUIP_META[s].img ? <NavIcon src={EQUIP_META[s].img} alt="" className="forge-filter-btn__iconimg" /> : EQUIP_META[s].icon}</span>
-                <span>{t(`equip.${s}`)}</span>
-              </>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {craftMsg && <p className="forge-msg">{craftMsg}</p>}
-
-      <div className={`forge-list ${embedded ? 'forge-list--room' : ''}`}>
-        {!recipesFiltered.length && (
-          <p className="forge-msg">{t('forge.loadingCatalog')}</p>
-        )}
-        {recipesFiltered.map(recipe => {
-          // Крафт требует и ресурсы, и материалы (боссовые сундуки) — учитываем оба.
-          const recipeMats = recipe.materials || {};
-          const matsAffordable = !Object.entries(recipeMats).some(([k, v]) => (materials?.[k] || 0) < v);
-          const affordable = canAfford(recipe.cost) && matsAffordable;
-          const imgSrc = equipImageSrc(recipe);
-          // Гейт по уровню КУЗНИЦЫ: пока кузница ниже нужного — крафт заблокирован
-          // (кнопку нельзя нажать), пишем требуемый уровень. Синхронно с backend
-          // CRAFT_RARITY_FORGE_LVL.
-          const forgeNeed = FORGE_RARITY_LEVEL[recipe.rarity] || 1;
-          const forgeLocked = (kuznitsaLevel || 1) < forgeNeed;
-
-          const cost = discountedCost(recipe.cost || {});
-          const statText = recipe.bonusText || equipAffinityLabel(t, recipe) || '';
-          return (
-            <div key={recipe.id} className={`forge-card forge-card-minimal forge-card-${recipe.rarity}`}>
-              <div className="forge-card-thumb">
-                <EquipSprite
-                  src={imgSrc}
-                  className="forge-card-img"
-                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
-                />
-                <span className="forge-card-icon-fallback">{EQUIP_META[recipe.slot]?.img ? <NavIcon src={EQUIP_META[recipe.slot].img} alt="" className="forge-card-icon-fallbackimg" /> : EQUIP_META[recipe.slot]?.icon}</span>
-                {recipe.grade && <span className="forge-card-grade">{recipe.grade}</span>}
-              </div>
-              <p className="forge-card-name">{equipName(t, recipe)}</p>
-              {statText && <p className="forge-card-stat">{statText}</p>}
-              <div className="forge-card-cost" aria-label={t('forge.costAria')}>
-                {Object.entries(cost).map(([res, amount]) => {
-                  const have = resources?.[res] || 0;
-                  return (
-                    <span key={res} className={`forge-card-cost__item${have < amount ? ' forge-card-cost__item--low' : ''}`}>
-                      <ResourceIcon type={res} size="xs" /> {fmt(amount)}
-                    </span>
-                  );
-                })}
-              </div>
-              {Object.keys(recipeMats).length > 0 && (
-                <div className="forge-card-cost forge-card-mats" aria-label={t('forge.materialsAria')}>
-                  {Object.entries(recipeMats).map(([mid, amount]) => {
-                    const have = materials?.[mid] || 0;
-                    const meta = (craftConfig?.materials || CRAFT_MATERIALS)[mid] || {};
-                    return (
-                      <span key={mid} className={`forge-card-cost__item${have < amount ? ' forge-card-cost__item--low' : ''}`} title={meta.name || mid}>
-                        <img src={`/images/materials/${mid}.webp`} alt="" className="forge-card-mat-icon" onError={(e) => { e.target.style.display = 'none'; }} /> {have}/{amount}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                type="button"
-                className={`forge-card-craft-btn ${(affordable && !forgeLocked && !craftBusy) ? '' : 'forge-btn-locked'}`}
-                disabled={craftBusy || !affordable || forgeLocked}
-                onClick={() => { if (!forgeLocked) handleCraft(recipe); }}
-              >
-                {forgeLocked ? `🔒 ${t('forge.needForgeLevel', { level: forgeNeed })}` : affordable ? t('forge.craft') : t('forge.notEnoughRes')}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      </>
-      )}
       </>
       )}
     </div>

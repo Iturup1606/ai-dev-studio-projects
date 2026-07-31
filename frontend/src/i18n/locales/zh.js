@@ -173,9 +173,6 @@ export default {
     buildUpgradeMsg: '花费：{cost} {res}\n建造时间：{time}\n立即完成：{speedup} 💎',
     buildUpgradeOk: '升级',
     buildUpgradeMapMsg: '{name}\n建造时间：{time}\n立即完成：{speedup} 💎',
-    buyGearTitle: '打造装备？',
-    buyGearMsg: '花费资源打造「{name}」？',
-    buyGearOk: '打造',
   },
   onboarding: {
     step: '第{current}/{total}步',
@@ -1316,9 +1313,7 @@ export default {
     tabMaterials: '🧪 材料',
     tabAmulets: '🔺 护符',
     discount: '🏗️ 铁匠铺 {level} 级：锻造折扣 −{pct}%',
-    loadingCatalog: '正在加载装备目录…',
     costAria: '锻造所需',
-    materialsAria: '锻造材料',
     craft: '锻造',
     notEnoughRes: '资源不足',
     needForgeLevel: '锻炉{level}级',
@@ -1329,8 +1324,6 @@ export default {
     tabAmuletsShort: '护符',
     prevSection: '上一部分',
     nextSection: '下一部分',
-    catalogShow: '📜 显示完整目录',
-    catalogHide: '📜 隐藏目录',
     rarity: {
       common: '普通',
       rare: '稀有',

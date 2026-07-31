@@ -2213,23 +2213,22 @@ describe('combat front-line targeting', () => {
   const { pickTarget, COMBAT_TARGETING } = require('../combat-engine');
   const mk = (name, role, curHp, sta) => ({ name, role, curHp, side: 'B', stats: { sta } });
 
-  it('mages/archers/assassins bypass the tank to the soft back row', () => {
+  // 1.9.21 (решение владельца): «в бою в центре стоит танк и все его первым
+  // бьют». Обхода строя стрелками больше нет — раньше маг, лучник и ассасин
+  // доставали тыл, из-за чего игрок видел танка по центру и удары мимо него.
+  // Подробные проверки правила — в tests/combat-frontline.test.js.
+  it('никто не обходит живого танка — ни ближний бой, ни стрелки', () => {
     const enemies = [mk('Tank', 'tank', 1000, 60), mk('Squishy', 'mage', 300, 12)];
-    for (const role of ['mage', 'archer', 'assassin']) {
-      assert.equal(pickTarget({ role, side: 'A' }, enemies, null, () => 0.5).name, 'Squishy',
-        `${role} should reach the back row`);
+    for (const role of ['mage', 'archer', 'assassin', 'cavalry', 'melee', 'support']) {
+      assert.equal(pickTarget({ role, side: 'A' }, enemies, null, () => 0.5).name, 'Tank',
+        `${role} обязан бить танка, пока тот жив`);
     }
   });
 
-  it('melee focus the tank front line the large majority of the time', () => {
-    const enemies = [mk('Tank', 'tank', 1000, 60), mk('Squishy', 'mage', 300, 12)];
-    const N = 1000;
-    let tankHits = 0;
-    for (let i = 0; i < N; i++) {
-      const rng = () => (i + 0.5) / N;
-      if (pickTarget({ role: 'cavalry', side: 'A' }, enemies, null, rng).name === 'Tank') tankHits += 1;
-    }
-    assert.ok(tankHits / N > 0.7, `melee focused tank only ${(tankHits / N * 100).toFixed(0)}% of the time`);
+  it('танк пал — удар переходит на того, кто занял центр', () => {
+    const tank = mk('Tank', 'tank', 0, 60);
+    const enemies = [tank, mk('Squishy', 'mage', 300, 12)];
+    assert.equal(pickTarget({ role: 'cavalry', side: 'A' }, enemies, null, () => 0.5).name, 'Squishy');
   });
 
   it('a taunt overrides the bypass', () => {
@@ -2241,7 +2240,9 @@ describe('combat front-line targeting', () => {
   });
 
   it('exposes tunable front-line knobs', () => {
-    assert.ok(COMBAT_TARGETING.tankFocus >= 1);
+    // 1.9.21: веса агро (tankFocus) больше нет — цель задаёт строй, а не
+    // рулетка. Осталась одна ручка: штраф за удар мимо живого танка.
+    assert.equal(COMBAT_TARGETING.tankFocus, undefined);
     assert.ok(COMBAT_TARGETING.rangedCoverPenalty >= 0 && COMBAT_TARGETING.rangedCoverPenalty < 1);
   });
 });

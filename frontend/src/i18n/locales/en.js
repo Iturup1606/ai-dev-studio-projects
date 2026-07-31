@@ -173,9 +173,6 @@ export default {
     buildUpgradeMsg: 'Cost: {cost} {res}\nBuild time: {time}\nInstant finish: {speedup} 💎',
     buildUpgradeOk: 'Upgrade',
     buildUpgradeMapMsg: '{name}\nBuild time: {time}\nInstant finish: {speedup} 💎',
-    buyGearTitle: 'Craft item?',
-    buyGearMsg: 'Spend resources to craft "{name}"?',
-    buyGearOk: 'Craft',
   },
   onboarding: {
     step: 'Step {current} of {total}',
@@ -1316,9 +1313,7 @@ export default {
     tabMaterials: '🧪 Materials',
     tabAmulets: '🔺 Amulets',
     discount: '🏗️ Forge Lv.{level}: craft discount −{pct}%',
-    loadingCatalog: 'Loading gear catalog…',
     costAria: 'Craft cost',
-    materialsAria: 'Craft materials',
     craft: 'Craft',
     notEnoughRes: 'Not enough resources',
     needForgeLevel: 'Forge Lv.{level}',
@@ -1329,8 +1324,6 @@ export default {
     tabAmuletsShort: 'Amulets',
     prevSection: 'Previous section',
     nextSection: 'Next section',
-    catalogShow: '📜 Show full catalog',
-    catalogHide: '📜 Hide catalog',
     rarity: {
       common: 'Common',
       rare: 'Rare',

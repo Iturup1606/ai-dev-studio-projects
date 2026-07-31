@@ -100,14 +100,15 @@ describe('combat roles — engine behavior after reassignment', () => {
       'real tanks must still be countered by mages');
   });
 
-  it('ex-tank attacker no longer soaks tankFocus aggro', () => {
-    // Melee-атакер: вес tankFocus=6 тянул бы удары на «танка»; cavalry весит 1.4
+  it('бывший танк не тянет удары на себя — он больше не центр строя', () => {
+    // 1.9.21: правило владельца «бьют того, кто в центре». Танка в отряде нет,
+    // поэтому центр занимает средний живой боец, а cavalry-боец (бывший танк)
+    // ударов на себя не собирает.
     const brawler = battlerFromConfig('graveyard_brawler'); // cavalry
     const squishy = battlerFromConfig('grave_mist_adept', { role: 'mage' });
     const melee = battlerFromConfig('dusk_lancer', { role: 'cavalry', side: 'A' });
     brawler.side = 'B';
     squishy.side = 'B';
-    // pickTarget фильтрует живых по curHp — выставляем явно
     brawler.curHp = brawler.maxHp;
     squishy.curHp = squishy.maxHp;
     const enemies = [brawler, squishy];
@@ -117,9 +118,17 @@ describe('combat roles — engine behavior after reassignment', () => {
     for (let i = 0; i < N; i += 1) {
       if (pickTarget(melee, enemies, null, rng, 1) === brawler) brawlerHits += 1;
     }
-    const freq = brawlerHits / N;
-    // Как tank бrawler тянул бы ~6/6.8 ≈ 0.88; как cavalry — 1.4/2.2 ≈ 0.64
-    assert.ok(freq < 0.75, `cavalry brawler should not soak tank aggro (freq ${freq})`);
-    assert.ok(freq > 0.45, `sanity: brawler still takes melee hits (freq ${freq})`);
+    assert.equal(brawlerHits, 0, 'cavalry-боец не должен собирать удары как танк');
+
+    // Контраст: поставь в тот же отряд танка — и весь урон уходит в него.
+    const titan = battlerFromConfig('blood_titan_arvok'); // combatRole: tank
+    titan.side = 'B';
+    titan.curHp = titan.maxHp;
+    const withTank = [brawler, squishy, titan];
+    for (let i = 0; i < 50; i += 1) {
+      assert.equal(pickTarget(melee, withTank, null, rng, 1), titan,
+        'танк в составе автоматически становится центром строя');
+    }
   });
+
 });

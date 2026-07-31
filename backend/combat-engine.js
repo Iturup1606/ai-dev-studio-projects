@@ -21,12 +21,12 @@ function inferRole(base) {
 }
 
 const THREAT_WEIGHT = { tank: 4, cavalry: 1.4, support: 1, mage: 0.8, archer: 0.8, assassin: 0.8, boss: 1, dummy: 1, melee: 1 };
-// Tunable front-line knobs (kept in one object so balance tests / sims can sweep):
-//  tankFocus            aggro weight of a living tank for melee attackers — tanks
-//                       soak most hits (front line) without being the ONLY target.
-//  rangedCoverPenalty   damage a mage/archer loses when firing past a living tank
-//                       at a non-tank — reach is traded for power.
-const COMBAT_TARGETING = { tankFocus: 6, rangedCoverPenalty: 0.12 };
+// Ручка строя (одна, чтобы балансовые тесты и симуляторы её крутили):
+//  rangedCoverPenalty — сколько урона теряет стрелок, бьющий МИМО живого танка.
+//    С 1.9.21 обычная атака мимо центра не проходит вовсе, так что штраф ловит
+//    оставшиеся обходы: провокацию (taunt) и ручной фокус игрока.
+// Веса агро (tankFocus) больше нет: цель определяется строем, а не рулеткой.
+const COMBAT_TARGETING = { rangedCoverPenalty: 0.12 };
 const ROLE_COUNTER = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
 const ROLE_COUNTER_BONUS = 1.18;
 // 1.9.1 (решение владельца): «у монстров должны быть разные слабости, чтобы игрок
@@ -138,6 +138,30 @@ function roleCounterMultiplier(attackerRole, defenderRole, defender = null) {
   return ROLE_COUNTER[attackerRole] === defenderRole ? ROLE_COUNTER_BONUS : 1;
 }
 
+/**
+ * Кто стоит в ЦЕНТРЕ строя — тот и принимает удар (правило владельца, 1.9.21).
+ *
+ * Раньше центр был только на картинке: BattleScene двигал танка в средний слот,
+ * а сервер о строе ничего не знал — ближники били танка лишь с весом агро, а
+ * маг/лучник/ассасин целились в самого мягкого бойца тыла. Игрок видел танка
+ * по центру и удары мимо него.
+ *
+ * Теперь правило одно и общее: есть в отряде танк — он и есть центр; нет танка
+ * — центр занимает средний живой боец. Раскладка та же, что рисует клиент
+ * (живые смыкают ряды и центрируются), поэтому «бьют того, кто в центре»
+ * читается с экрана буквально.
+ */
+function frontlineOf(live) {
+  const tanks = live.filter((e) => e.role === 'tank');
+  // Танков в отряде может быть двое — в центре стоит тот, кто крепче держится.
+  if (tanks.length) {
+    return tanks.reduce((best, e) => (e.curHp > best.curHp ? e : best), tanks[0]);
+  }
+  return live[Math.floor(live.length / 2)];
+}
+
+// rng в сигнатуре остаётся ради совместимости вызовов: выбор цели с 1.9.21
+// детерминирован строем, случайность из него ушла.
 function pickTarget(attacker, enemies, focusTargetName, rng = Math.random, currentRound = 1) {
   const live = enemies.filter((e) => e.curHp > 0);
   if (!live.length) return null;
@@ -155,30 +179,11 @@ function pickTarget(attacker, enemies, focusTargetName, rng = Math.random, curre
     if (focused) return focused;
   }
 
-  // 3) Ranged/infiltrators (mage/archer/assassin) reach past the front line at the
-  //    soft back row. Their damage against a guarded back row is softened while a
-  //    tank still lives (see pushHit) — reach is traded for power, never free.
-  if (attacker.role === 'mage') {
-    return live.reduce((min, e) => (e.stats.sta < min.stats.sta ? e : min), live[0]);
-  }
-  if (attacker.role === 'archer' || attacker.role === 'assassin') {
-    return live.reduce((min, e) => (e.curHp < min.curHp ? e : min), live[0]);
-  }
-
-  // 4) Everyone else (melee/cavalry/support) breaks the front line first.
-  //    A living tank pulls most of the aggro (tankFocus weight) so it soaks for
-  //    the back row, but squishies still take the occasional hit — the fight
-  //    isn't a hard tank wall.
-  const weights = live.map((e) => (e.role === 'tank'
-    ? COMBAT_TARGETING.tankFocus
-    : (THREAT_WEIGHT[e.role] || 1)));
-  const total = weights.reduce((s, w) => s + w, 0);
-  let roll = rng() * total;
-  for (let i = 0; i < live.length; i++) {
-    roll -= weights[i];
-    if (roll <= 0) return live[i];
-  }
-  return live[live.length - 1];
+  // 3) Центр строя. Бьют ЕГО — все, включая стрелков и ассасинов: обойти живого
+  //    танка больше нельзя. Как только центр падает, его место занимает
+  //    следующий боец (frontlineOf считается заново каждый удар), поэтому
+  //    отдельной ветки «добить тыл» здесь не нужно — тыл и становится центром.
+  return frontlineOf(live);
 }
 
 function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {

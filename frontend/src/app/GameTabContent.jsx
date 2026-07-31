@@ -95,7 +95,6 @@ export default function GameTabContent(props) {
             resources={displayResources}
             materials={user.materials}
             craftConfig={craftConfig}
-            onCraft={handleCraft}
             onCraftRandom={handleCraftRandom}
             onReveal={revealCraftedItem}
             ownedIds={user.equipmentInventory || []}
@@ -345,7 +344,6 @@ export default function GameTabContent(props) {
         materials={user.materials}
         craftConfig={craftConfig}
         recipes={activeEquipmentCatalog}
-        onCraft={handleCraft}
         onCraftRandom={handleCraftRandom}
         onReveal={revealCraftedItem}
         ownedIds={user.equipmentInventory || []}

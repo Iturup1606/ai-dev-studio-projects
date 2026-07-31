@@ -442,19 +442,6 @@ export function useGameActions(ctx) {
     }
   }
 
-  async function handleCraft(recipe) {
-    try {
-      const data = await api('/api/equipment/craft', { userId, recipeId: recipe.id });
-      setUser(data.user);
-      setError('');
-      if (data.item) setCraftReveal(data.item);
-      return data;
-    } catch (e) {
-      setError(normalizeAppError(e, t));
-      throw e;
-    }
-  }
-
   // 1.9.0: ковка случайного предмета «1 из 3» на экране-алтаре. Показ награды
   // (setCraftReveal) остаётся за вызывающим — сначала докручивается барабан,
   // потом открывается карточка выпавшего предмета.
@@ -485,5 +472,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleCraftRandom, revealCraftedItem, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

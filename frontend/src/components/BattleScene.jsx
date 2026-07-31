@@ -377,22 +377,30 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // «Смыкание рядов»: живые юниты занимают компактные, центрированные слоты,
   // чтобы после гибели соседей строй не рвался и атаки шли по оставшимся, а не в пустоту.
   const units = (team || []).slice(0, TEAM_SLOTS);
-  // Танк всегда в среднем слоте: он «лицо» строя и принимает удар по центру.
-  const tankIdx = units.findIndex((h) => battleRoleScaleClass(h, heroesCatalog) === 'tank');
-  if (tankIdx >= 0 && units.length >= 2 && tankIdx !== 1) {
-    const [tank] = units.splice(tankIdx, 1);
-    units.splice(1, 0, tank);
-  }
   // Per-unit state (HP, damage floats, FX) is keyed by the unique combatantId so
   // two same-named units on a side never collide. Fall back to name for older logs.
   const keyOf = (h) => h.combatantId || h.name;
-  const living = units.filter((h) => (hpMap[keyOf(h)] ?? h.maxHp) > 0);
+  const hpOf = (h) => (hpMap[keyOf(h)] ?? h.maxHp);
+  const living = units.filter((h) => hpOf(h) > 0);
+
+  // Центр строя определяем ТЕМ ЖЕ правилом, что и сервер (frontlineOf в
+  // combat-engine): есть живой танк — он в центре и принимает удар; двое
+  // танков — тот, кто крепче держится; танка нет — средний из живых. Раньше
+  // клиент просто двигал первого танка в средний слот, и при разной раскладке
+  // игрок видел удары мимо центральной фигуры.
+  const tanks = living.filter((h) => battleRoleScaleClass(h, heroesCatalog) === 'tank');
+  const front = tanks.length
+    ? tanks.reduce((best, h) => (hpOf(h) > hpOf(best) ? h : best), tanks[0])
+    : null;
+  const ordered = front ? living.filter((h) => h !== front) : [...living];
+  if (front) ordered.splice(Math.floor(living.length / 2), 0, front);
+
   const startSlot = Math.floor((TEAM_SLOTS - living.length) / 2);
   const slotByKey = {};
-  living.forEach((h, i) => { slotByKey[keyOf(h)] = startSlot + i; });
+  ordered.forEach((h, i) => { slotByKey[keyOf(h)] = startSlot + i; });
 
   return Array.from({ length: TEAM_SLOTS }, (_, renderIndex) => {
-    const h = living.find((u) => slotByKey[keyOf(u)] === renderIndex);
+    const h = ordered.find((u) => slotByKey[keyOf(u)] === renderIndex);
     if (!h) {
       return (
         <div
