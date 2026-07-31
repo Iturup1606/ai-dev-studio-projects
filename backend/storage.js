@@ -551,6 +551,242 @@ function mergeGuildWarStates(localGuild, remoteGuild) {
   }
 }
 
+// ── Трёхсторонний merge полей гильдии (1.9.3) ──
+// До этого при CAS-конфликте ОДНОЙ гильдии на двух инстансах побеждала
+// локальная копия ЦЕЛИКОМ (глубоко мержилась только война): чужой донат
+// славы/казны, join/kick, апгрейд здания затирались stale-памятью соседнего
+// инстанса (баг тестера: «закинул 600 славы — пропали»). Теперь поля мержатся
+// по трём версиям (local / remote / synced-снимок на старт записи).
+//
+// Правила по полям:
+//   members         — set-merge: добавления (join) обеих сторон сохраняем,
+//                     удаления (кик/выход) обеих сторон уважаем. Union без
+//                     удалений воскрешал бы кикнутых — недопустимо.
+//   kicked          — map-merge: tombstone живёт, пока одна из сторон его
+//                     не сняла осознанно (rejoin чистит запись).
+//   gloryXp         — дельта-счётчик: remote + (local − synced), clamp ≥0.
+//                     Не чисто монотонен (level-up тратит XP), но дельта
+//                     корректна и для траты: обе стороны видят оба эффекта.
+//   level           — max (уровни внутри сезона только растут).
+//   treasury.*      — дельта-счётчик по ресурсу: донат и трата (война,
+//                     апгрейды) не монотонны, дельта покрывает оба знака.
+//   memberStats.*   — per-uid map-merge; gloryDonated/gloryEarned — дельта,
+//                     joinedAt — min.
+//   memberRoles     — per-uid map-merge, скаляр (последний изменивший).
+//   buildings/tech  — per-key max (уровни только растут внутри сезона).
+//   applications    — set-merge по userId (accept/decline — удаления).
+//   chests          — merge по id, claimedBy — union (клейм не откатывается).
+//   helpRequests    — merge по id, clicks — max.
+//   chat/warHistory — merge по id (append-only), капы как у продюсеров.
+//   activity        — внутри одной weekKey stars — дельта; сменилась неделя —
+//                     свежая сторона целиком.
+//   boss            — hp/defeatedCount — дельта, level — max, остальное скаляр.
+//   activeWar       — mergeWarState (существующий глубокий merge войны).
+//   прочие скаляры  — изменившаяся сторона важнее; обе изменили — локальная.
+//   сезон           — allianceSeasonId разошлись → прогресс берём у remote
+//                     (свежая KV-версия), чтобы старый сезон не воскрес.
+
+function twSame(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function mergeScalarThreeWay(l, r, s) {
+  if (twSame(l, s)) return r;
+  if (twSame(r, s)) return l;
+  return l; // обе стороны меняли — локальная (прежнее поведение)
+}
+
+function deltaCounter(l, r, s) {
+  const d = (Number(l) || 0) - (Number(s) || 0);
+  return Math.max(0, (Number(r) || 0) + d);
+}
+
+// Set-merge массива примитивов: удаления обеих сторон уважаем, добавления
+// обеих сторон сохраняем. Порядок — remote, локальные добавления в конец.
+function mergeSetThreeWay(lArr, rArr, sArr) {
+  const l = new Set(lArr || []);
+  const s = new Set(sArr || []);
+  const out = [];
+  const seen = new Set();
+  for (const v of rArr || []) {
+    if (s.has(v) && !l.has(v)) continue; // удалён локально (кик/выход)
+    if (!seen.has(v)) { out.push(v); seen.add(v); }
+  }
+  for (const v of lArr || []) {
+    if (!seen.has(v) && !s.has(v)) { out.push(v); seen.add(v); } // добавлен локально
+  }
+  return out;
+}
+
+// Map-merge по ключам: ключ, удалённый любой стороной, выпадает; живые ключи
+// мержатся valueMerge(local, remote, synced, key).
+function mergeMapThreeWay(lObj, rObj, sObj, valueMerge) {
+  const l = lObj || {};
+  const r = rObj || {};
+  const s = sObj || {};
+  const out = {};
+  const keys = new Set([...Object.keys(s), ...Object.keys(l), ...Object.keys(r)]);
+  for (const k of keys) {
+    const inL = Object.prototype.hasOwnProperty.call(l, k);
+    const inR = Object.prototype.hasOwnProperty.call(r, k);
+    const inS = Object.prototype.hasOwnProperty.call(s, k);
+    if (inL && inR) out[k] = valueMerge(l[k], r[k], s[k], k);
+    else if (inL && !inS) out[k] = l[k]; // добавлен локально
+    else if (inR && !inS) out[k] = r[k]; // добавлен remote
+    // inS && (!inL || !inR) — удалён одной из сторон: уважаем удаление
+  }
+  return out;
+}
+
+// Merge списков с id: удалённые любой стороной выпадают, совпадающие id
+// мержатся itemMerge(localItem, remoteItem).
+function mergeListById(lArr, rArr, sArr, keyOf, itemMerge = null) {
+  const sIds = new Set((sArr || []).map(keyOf));
+  const lMap = new Map((lArr || []).map((x) => [keyOf(x), x]));
+  const out = [];
+  const seen = new Set();
+  for (const item of rArr || []) {
+    const id = keyOf(item);
+    if (sIds.has(id) && !lMap.has(id)) continue; // удалён локально
+    const lItem = lMap.get(id);
+    out.push(lItem && itemMerge ? itemMerge(lItem, item) : item);
+    seen.add(id);
+  }
+  for (const item of lArr || []) {
+    const id = keyOf(item);
+    if (!seen.has(id) && !sIds.has(id)) out.push(item); // добавлен локально
+  }
+  return out;
+}
+
+function mergeMemberStats(l, r, s) {
+  const sb = s || {};
+  return {
+    ...(mergeScalarThreeWay(l, r, s) === l ? l : r),
+    gloryDonated: deltaCounter(l.gloryDonated, r.gloryDonated, sb.gloryDonated),
+    gloryEarned: deltaCounter(l.gloryEarned, r.gloryEarned, sb.gloryEarned),
+    joinedAt: Math.min(Number(l.joinedAt) || Infinity, Number(r.joinedAt) || Infinity) === Infinity
+      ? (l.joinedAt ?? r.joinedAt)
+      : Math.min(Number(l.joinedAt) || Infinity, Number(r.joinedAt) || Infinity),
+  };
+}
+
+function mergeGuildBoss(l, r, s) {
+  if (!l || !r) return mergeScalarThreeWay(l, r, s);
+  const sb = s || {};
+  const out = { ...r };
+  for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+    if (k === 'level') out[k] = Math.max(Number(l[k]) || 0, Number(r[k]) || 0);
+    else if (k === 'hp' || k === 'defeatedCount') out[k] = deltaCounter(l[k], r[k], sb[k]);
+    else out[k] = mergeScalarThreeWay(l[k], r[k], sb[k]);
+  }
+  return out;
+}
+
+function mergeGuildActivity(l, r, s) {
+  if (!l || !r) return mergeScalarThreeWay(l, r, s);
+  const sameWeek = l.weekKey && l.weekKey === r.weekKey && l.weekKey === s?.weekKey;
+  if (!sameWeek) return mergeScalarThreeWay(l, r, s);
+  return {
+    ...r,
+    stars: deltaCounter(l.stars, r.stars, s.stars),
+    chestClaimedWeek: mergeScalarThreeWay(l.chestClaimedWeek, r.chestClaimedWeek, s.chestClaimedWeek),
+  };
+}
+
+function mergeChest(l, r) {
+  return { ...r, claimedBy: [...new Set([...(r.claimedBy || []), ...(l.claimedBy || [])])] };
+}
+
+function mergeHelpRequest(l, r) {
+  return { ...r, clicks: Math.max(Number(l.clicks) || 0, Number(r.clicks) || 0) };
+}
+
+function mergeGuildStates(localGuild, remoteGuild, syncedGuild) {
+  // Не-объекты (служебные ключи blob'а) — прежняя деградация: локальная важнее.
+  if (!localGuild || !remoteGuild || typeof localGuild !== 'object' || typeof remoteGuild !== 'object'
+    || Array.isArray(localGuild) || Array.isArray(remoteGuild)) {
+    return mergeGuildWarStates(localGuild, remoteGuild);
+  }
+  const l = localGuild;
+  const r = remoteGuild;
+  const s = syncedGuild || {};
+  // Разошлись сезоны — прогресс берём у свежей (remote) версии, метаданные
+  // всё равно мержим ниже поскалярно.
+  const progressSrc = (s.allianceSeasonId && l.allianceSeasonId !== r.allianceSeasonId) ? r : null;
+  const out = { ...r };
+  const keys = new Set([...Object.keys(l), ...Object.keys(r)]);
+  for (const k of keys) {
+    switch (k) {
+      case 'members':
+        out[k] = mergeSetThreeWay(l[k], r[k], s[k]);
+        break;
+      case 'kicked':
+      case 'memberRoles':
+        out[k] = mergeMapThreeWay(l[k], r[k], s[k], mergeScalarThreeWay);
+        break;
+      case 'treasury':
+        out[k] = mergeMapThreeWay(l[k], r[k], s[k], deltaCounter);
+        break;
+      case 'gloryXp':
+        out[k] = deltaCounter(l[k], r[k], s[k]);
+        break;
+      case 'level':
+        out[k] = Math.max(Number(l[k]) || 0, Number(r[k]) || 0);
+        break;
+      case 'buildings':
+      case 'tech':
+        out[k] = mergeMapThreeWay(l[k], r[k], s[k],
+          (lv, rv) => Math.max(Number(lv) || 0, Number(rv) || 0));
+        break;
+      case 'memberStats':
+        out[k] = mergeMapThreeWay(l[k], r[k], s[k], mergeMemberStats);
+        break;
+      case 'applications':
+        out[k] = mergeListById(l[k], r[k], s[k], (x) => x?.userId ?? x);
+        break;
+      case 'chests':
+        out[k] = mergeListById(l[k], r[k], s[k], (x) => x?.id, mergeChest);
+        break;
+      case 'helpRequests':
+        out[k] = mergeListById(l[k], r[k], s[k], (x) => x?.id, mergeHelpRequest);
+        break;
+      case 'chat':
+        out[k] = mergeListById(l[k], r[k], s[k], (x) => x?.id).slice(-100);
+        break;
+      case 'warHistory':
+        out[k] = mergeListById(l[k], r[k], s[k], (x) => x?.id).slice(-10);
+        break;
+      case 'activity':
+        out[k] = mergeGuildActivity(l[k], r[k], s[k]);
+        break;
+      case 'boss':
+        out[k] = mergeGuildBoss(l[k], r[k], s[k]);
+        break;
+      case 'activeWar':
+        try {
+          out[k] = (l[k] && r[k])
+            ? require('./alliance-war').mergeWarState(l[k], r[k])
+            : mergeScalarThreeWay(l[k], r[k], s[k]);
+        } catch {
+          out[k] = l[k];
+        }
+        break;
+      default:
+        out[k] = progressSrc ? progressSrc[k] : mergeScalarThreeWay(l[k], r[k], s[k]);
+    }
+  }
+  if (progressSrc) {
+    // Прогресс-сезонные поля — у remote (см. выше), но локальные донаты
+    // текущего сезона всё равно не должны сгореть: сезонная граница и так
+    // их обнуляет через resetAllianceProgress.
+    for (const k of ['level', 'gloryXp', 'buildings', 'tech', 'treasury', 'boss', 'activity']) {
+      out[k] = progressSrc[k];
+    }
+  }
+  return out;
+}
+
 function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER_KEY } = {}) {
   let version = 0;
   let syncedJson = {}; // key → JSON-снимок при последней синхронизации с KV
@@ -642,12 +878,17 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
         const remoteHas = Object.prototype.hasOwnProperty.call(remoteJson, k);
         const synced = syncedJson[k];
         if (localHas && (synced === undefined || localJson[k] !== synced)) {
-          // Гильдия изменена локально — локальная важнее. Но если remote её
-          // ТОЖЕ менял (другой инстанс), activeWar мержим глубоко: урон войны
-          // не должен откатываться stale-копией (mergeGuildWarStates).
-          merged[k] = (remoteHas && remoteJson[k] !== synced)
-            ? mergeGuildWarStates(payloadObj[k], remote[k])
-            : payloadObj[k];
+          // Гильдия изменена локально. Если remote её ТОЖЕ менял (другой
+          // инстанс) — трёхсторонний merge по полям (1.9.3): дельта-счётчики
+          // славы/казны, set-merge состава, война — mergeWarState. Раньше
+          // побеждала локальная копия целиком и чужие донаты сгорали.
+          if (remoteHas && remoteJson[k] !== synced) {
+            let syncedGuild = null;
+            try { syncedGuild = synced ? JSON.parse(synced) : null; } catch { syncedGuild = null; }
+            merged[k] = mergeGuildStates(payloadObj[k], remote[k], syncedGuild);
+          } else {
+            merged[k] = payloadObj[k];
+          }
         } else if (!localHas && synced !== undefined && remoteHas && remoteJson[k] === synced) {
           continue; // удалена локально, remote её не менял — удаляем
         } else if (remoteHas) {
