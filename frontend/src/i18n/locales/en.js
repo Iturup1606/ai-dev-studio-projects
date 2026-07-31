@@ -1696,7 +1696,6 @@ export default {
     label_bloodRubies: 'Blood rubies',
     bestChoice: 'Best value',
     perkLevels: '{n} levels instantly',
-    perkRubies: '650 blood rubies',
     perkHero: 'Final hero of your choice',
     title: 'Season Pass',
     showAllLevels: 'Show all {total} levels',

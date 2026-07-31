@@ -2,8 +2,8 @@
 //
 // Механика дневная: 30 дней сезона, строка открывается календарём. Раскладку
 // задал владелец: один тип награды в день с чередованием, алмазы по 50 в день
-// (600 / 1200 / 2000 за сезон), кровавые рубины 300 / 450 / 600, карты призыва
-// 1 / 1 / 2 в карточный день, вехи 1 / 15 / 30. Остальные бюджеты — из SEASON_PASS_BALANCE.md пакета. Если правка
+// и рубины в ячейке 50 / 100 / 150 по дорожкам, карты призыва 1 / 1 / 2,
+// вехи 1 / 15 / 30. Остальные бюджеты — из SEASON_PASS_BALANCE.md пакета. Если правка
 // таблицы уведёт экономику, тест это поймает.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,9 +46,9 @@ describe('бюджеты сезона совпадают со спекой', () 
     stone: { free: 60000, gold: 180000, diamond: 420000 },
     iron: { free: 45000, gold: 130000, diamond: 320000 },
     heroDust: { free: 150, gold: 600, diamond: 1200 },
-    bloodRubies: { free: 300, gold: 450, diamond: 600 },
-    summonCards: { free: 5, gold: 10, diamond: 20 },
-    crystals: { free: 600, gold: 1200, diamond: 2000 },
+    bloodRubies: { free: 250, gold: 750, diamond: 1500 },
+    summonCards: { free: 4, gold: 8, diamond: 16 },
+    crystals: { free: 450, gold: 1350, diamond: 2700 },
   };
 
   const totals = cumulative();
@@ -87,11 +87,11 @@ describe('вехи и мягкие ресурсы', () => {
     // Владелец: «на 30 день алмазы опять, герои рарный эпик и лега по пассам».
     // Легендарных героев у Diamond теперь ДВА за сезон (дни 1 и 30) — это
     // осознанное решение владельца, а не недосмотр таблицы.
-    assert.deepEqual(L.rewardForLevel(30, 'free'), { heroChoice: 'rare', crystals: 200 });
+    assert.deepEqual(L.rewardForLevel(30, 'free'), { heroChoice: 'rare', crystals: 100 });
     assert.deepEqual(L.rewardForLevel(30, 'gold'), { heroChoice: 'epic', crystals: 200 });
     const finale = L.rewardForLevel(30, 'diamond');
     assert.equal(finale.heroChoice, 'legendary');
-    assert.equal(finale.crystals, 400);
+    assert.equal(finale.crystals, 300);
     assert.equal(finale.cosmetic, 'season_frame');
     const legendaryHeroes = L.SEASON_PASS_LEVELS
       .filter((r) => r.diamond?.heroChoice === 'legendary' || r.diamond?.hero === 'legendary')
@@ -118,7 +118,7 @@ describe('вехи и мягкие ресурсы', () => {
     // Задание владельца: «бесплатный — карта золотого призыва, за 10 долларов
     // 1 карта красная, за 30 — 2».
     const cardDays = L.SEASON_PASS_LEVELS.filter((r) => r.free.summonCards);
-    assert.equal(cardDays.length, 5, 'карты должны быть в нескольких днях, а не в одном');
+    assert.equal(cardDays.length, 4, 'карты должны быть в нескольких днях, а не в одном');
     for (const row of cardDays) {
       assert.equal(row.free.summonCards, 1);
       assert.equal(row.gold.summonCards, 1);
@@ -126,10 +126,20 @@ describe('вехи и мягкие ресурсы', () => {
     }
   });
 
-  it('алмазы выдаются ровно по 50 в день', () => {
-    for (const row of L.SEASON_PASS_LEVELS) {
-      if (row.level === 30 || !row.free.crystals) continue;
-      for (const track of L.TRACKS) assert.equal(row[track].crystals, 50, `день ${row.level}, ${track}`);
+  it('алмазы и рубины в ячейке — 50 / 100 / 150 по дорожкам', () => {
+    // Правка владельца: платная дорожка обязана выигрывать у бесплатной в
+    // самой ячейке. Раньше в таблице лежали ДОБАВКИ, и у free рубинов было
+    // больше, чем у Gold, — колонка читалась как ошибка.
+    for (const key of ['crystals', 'bloodRubies']) {
+      const days = L.SEASON_PASS_LEVELS.filter((r) => r.level !== 30 && r.free[key]);
+      assert.ok(days.length >= 4, `${key}: слишком мало дней`);
+      for (const row of days) {
+        assert.deepEqual(
+          L.TRACKS.map((tr) => row[tr][key]),
+          [L.PER_DAY[key].free, L.PER_DAY[key].gold, L.PER_DAY[key].diamond],
+          `день ${row.level}, ${key}`,
+        );
+      }
     }
   });
 

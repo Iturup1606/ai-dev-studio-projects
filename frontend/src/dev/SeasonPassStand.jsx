@@ -12,14 +12,14 @@ import SeasonPassModal from '../components/SeasonPassModal';
 // важно, чтобы строки выглядели как в бою.
 const ROTATION = [
   'crystals', 'gold', 'bloodRubies', 'wood', 'crystals', 'summonCards', 'gold', 'crystals', 'stone',
-  'heroDust', 'crystals', 'gold', 'summonCards', 'crystals', 'bloodRubies', 'wood', 'crystals',
-  'iron', 'summonCards', 'gold', 'crystals', 'stone', 'summonCards', 'crystals', 'bloodRubies',
-  'heroDust', 'summonCards',
+  'heroDust', 'bloodRubies', 'gold', 'summonCards', 'crystals', 'bloodRubies', 'wood', 'crystals',
+  'iron', 'summonCards', 'gold', 'crystals', 'stone', 'bloodRubies', 'crystals', 'summonCards',
+  'heroDust', 'bloodRubies',
 ];
 const AMOUNT = {
-  crystals: { free: 50, gold: 50, diamond: 50 },
+  crystals: { free: 50, gold: 100, diamond: 150 },
   gold: { free: 87500, gold: 137500, diamond: 225000 },
-  bloodRubies: { free: 100, gold: 50, diamond: 50 },
+  bloodRubies: { free: 50, gold: 100, diamond: 150 },
   wood: { free: 37500, gold: 72500, diamond: 140000 },
   stone: { free: 30000, gold: 60000, diamond: 120000 },
   iron: { free: 45000, gold: 85000, diamond: 190000 },
@@ -30,9 +30,9 @@ const MILESTONES = {
   1: { free: { heroChoice: 'rare' }, gold: { heroChoice: 'epic' }, diamond: { heroChoice: 'legendary' } },
   15: { free: { gear: 'rare' }, gold: { gearChoice: 'epic' }, diamond: { gearChoice: 'epic' } },
   30: {
-    free: { heroChoice: 'rare', crystals: 200 },
+    free: { heroChoice: 'rare', crystals: 100 },
     gold: { heroChoice: 'epic', crystals: 200 },
-    diamond: { heroChoice: 'legendary', crystals: 400, cosmetic: 'season_frame' },
+    diamond: { heroChoice: 'legendary', crystals: 300, cosmetic: 'season_frame' },
   },
 };
 

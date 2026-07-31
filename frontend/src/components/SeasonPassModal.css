@@ -582,10 +582,10 @@
   white-space: nowrap;
   box-shadow: 0 0.2cqh 0.6cqw rgba(0, 0, 0, 0.6);
 }
-.sp-stage__tier-perks { display: flex; flex-direction: column; gap: 0.1cqh; max-width: 100%; }
+.sp-stage__tier-perks { display: flex; flex-direction: column; gap: 0.1cqh; max-width: 94%; padding: 0 0.6cqw; }
 .sp-stage__tier-perks em {
   font-style: normal;
-  font-size: 1.55cqw;
+  font-size: 1.4cqw;
   overflow: hidden;
   text-overflow: ellipsis;
   letter-spacing: 0.02em;

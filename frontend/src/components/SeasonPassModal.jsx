@@ -326,7 +326,8 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       )}
                       {tr.key === 'diamond' && !owned && (
                         <span className="sp-stage__tier-perks">
-                          <em>💎 {t('seasonPass.perkRubies')}</em>
+                          {/* Числа рубинов тут не пишем: они менялись каждой
+                              правкой таблицы и врали (просьба владельца). */}
                           <em>⚔ {t('seasonPass.perkHero')}</em>
                         </span>
                       )}

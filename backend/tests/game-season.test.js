@@ -102,6 +102,8 @@ describe('unified 30-day game season', () => {
   });
 
   it('сезонные итоги алмазов и рубинов — те, что задал владелец', () => {
+    // Итог = сумма всех дорожек, которые игрок забирает: в ячейке лежит
+    // 50 / 100 / 150, владелец Diamond берёт все три.
     const cumulative = (key, track) => {
       const upTo = PASS_TRACKS.slice(0, PASS_TRACKS.indexOf(track) + 1);
       return SEASON_PASS_LEVELS.reduce(
@@ -109,8 +111,8 @@ describe('unified 30-day game season', () => {
         0,
       );
     };
-    assert.deepEqual(PASS_TRACKS.map((tr) => cumulative('crystals', tr)), [600, 1200, 2000]);
-    assert.deepEqual(PASS_TRACKS.map((tr) => cumulative('bloodRubies', tr)), [300, 450, 600]);
+    assert.deepEqual(PASS_TRACKS.map((tr) => cumulative('crystals', tr)), [450, 1350, 2700]);
+    assert.deepEqual(PASS_TRACKS.map((tr) => cumulative('bloodRubies', tr)), [250, 750, 1500]);
   });
 
   it('платные дорожки не проигрывают более дешёвым ни по одной валюте', () => {

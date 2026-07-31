@@ -6,9 +6,9 @@
  *
  * Раскладка наград — по заданию владельца: в каждый обычный день ОДИН тип
  * награды, и типы чередуются (алмазы → золото → рубины → дерево → …). Алмазы
- * идут ровно по 50 в день, сезонные итоги — 600 / 1200 / 2000, кровавые рубины
- * — 300 / 450 / 600, карты призыва — 1 / 1 / 2 в карточный день (5 / 10 / 20 за
- * сезон). Вехи: день 1 — герой (рарный / эпик / лега по дорожкам),
+ * и рубины лежат в ячейке как 50 / 100 / 150 по дорожкам, карты призыва — как
+ * 1 / 1 / 2. Каждая ячейка выдаёт ровно то, что показывает, а дорожки
+ * складываются: владелец Diamond забирает все три. Вехи: день 1 — герой (рарный / эпик / лега по дорожкам),
  * день 15 — снаряжение (рарное / эпик / эпик), день 30 — финальные герои и
  * остаток алмазов.
  *
@@ -34,9 +34,22 @@ const TRACKS = ['free', 'gold', 'diamond'];
  * сверяет тест: сумма линий должна дать ровно цифры спеки.
  */
 const TRACK_BUDGET = {
-  free: { gold: 350000, wood: 75000, stone: 60000, iron: 45000, heroDust: 150, bloodRubies: 300, summonCards: 5, crystals: 400 },
-  gold: { gold: 550000, wood: 145000, stone: 120000, iron: 85000, heroDust: 450, bloodRubies: 150, summonCards: 5, crystals: 400 },
-  diamond: { gold: 900000, wood: 280000, stone: 240000, iron: 190000, heroDust: 600, bloodRubies: 150, summonCards: 10, crystals: 400 },
+  free: { gold: 350000, wood: 75000, stone: 60000, iron: 45000, heroDust: 150, bloodRubies: 250, summonCards: 4, crystals: 350 },
+  gold: { gold: 550000, wood: 145000, stone: 120000, iron: 85000, heroDust: 450, bloodRubies: 500, summonCards: 4, crystals: 700 },
+  diamond: { gold: 900000, wood: 280000, stone: 240000, iron: 190000, heroDust: 600, bloodRubies: 750, summonCards: 8, crystals: 1050 },
+};
+
+/**
+ * Алмазы и рубины в «свой» день: 50 / 100 / 150 по дорожкам (правка владельца).
+ *
+ * Каждая ячейка выдаёт РОВНО то, что в ней написано, поэтому платная дорожка
+ * обязана выигрывать у бесплатной в самой ячейке. До правки в таблице лежали
+ * добавки (у free рубинов было 100, у Gold — 50), и колонка бесплатной дорожки
+ * читалась богаче платной. Это и был баг.
+ */
+const PER_DAY = {
+  crystals: { free: 50, gold: 100, diamond: 150 },
+  bloodRubies: { free: 50, gold: 100, diamond: 150 },
 };
 
 /**
@@ -58,7 +71,7 @@ const SUMMON_CARDS_PER_DAY = { free: 1, gold: 1, diamond: 2 };
  * где выдаются финальные герои: «на 30 день алмазы опять, герои рарный, эпик и
  * лега по пассам».
  */
-const FINALE_CRYSTALS = { free: 200, gold: 200, diamond: 400 };
+const FINALE_CRYSTALS = { free: 100, gold: 200, diamond: 300 };
 
 /** Дни-вехи: там особые награды (герои и экипировка), ресурсов нет. */
 const MILESTONES = [1, 15, 30];
@@ -73,9 +86,9 @@ const MILESTONES = [1, 15, 30];
  */
 const ROTATION = [
   'crystals', 'gold', 'bloodRubies', 'wood', 'crystals', 'summonCards', 'gold', 'crystals', 'stone',
-  'heroDust', 'crystals', 'gold', 'summonCards', 'crystals', 'bloodRubies', 'wood', 'crystals',
-  'iron', 'summonCards', 'gold', 'crystals', 'stone', 'summonCards', 'crystals', 'bloodRubies',
-  'heroDust', 'summonCards',
+  'heroDust', 'bloodRubies', 'gold', 'summonCards', 'crystals', 'bloodRubies', 'wood', 'crystals',
+  'iron', 'summonCards', 'gold', 'crystals', 'stone', 'bloodRubies', 'crystals', 'summonCards',
+  'heroDust', 'bloodRubies',
 ];
 
 /**
@@ -126,11 +139,15 @@ function buildSeasonPassLevels() {
       // плавающие доли, и ровно этого просил владелец.
       plan[track][key] = distribute(total, daysOf(key), () => 1);
     }
-    // Карты задаются штуками в день, поэтому бюджет обязан делиться нацело:
-    // «полторы карты» игроку не выдать.
-    const cardDays = daysOf('summonCards').length;
-    if (b.summonCards !== cardDays * SUMMON_CARDS_PER_DAY[track]) {
-      throw new Error(`карты дорожки ${track}: бюджет ${b.summonCards} не бьётся с ${cardDays}×${SUMMON_CARDS_PER_DAY[track]}`);
+    // Карты, алмазы и рубины задаются штуками в день, поэтому бюджет обязан
+    // делиться нацело: «полторы карты» игроку не выдать, а «53 алмаза» ломают
+    // обещанные 50 / 100 / 150 в ячейке.
+    const fixed = { summonCards: SUMMON_CARDS_PER_DAY[track], crystals: PER_DAY.crystals[track], bloodRubies: PER_DAY.bloodRubies[track] };
+    for (const [key, perDay] of Object.entries(fixed)) {
+      const days = daysOf(key).length;
+      if (b[key] !== days * perDay) {
+        throw new Error(`${key} дорожки ${track}: бюджет ${b[key]} не бьётся с ${days}×${perDay}`);
+      }
     }
   }
 
@@ -192,6 +209,7 @@ module.exports = {
   TRACK_BUDGET,
   FINALE_CRYSTALS,
   SUMMON_CARDS_PER_DAY,
+  PER_DAY,
   MILESTONES,
   ROTATION,
   TRACKS,
