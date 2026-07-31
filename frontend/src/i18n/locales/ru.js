@@ -1692,6 +1692,9 @@ export default {
     },
   },
   seasonPass: {
+    perkLevels: '{n} уровней сразу',
+    perkRubies: '650 рубинов',
+    perkHero: 'Финальный герой на выбор',
     title: 'Сезонный пропуск',
     showAllLevels: 'Показать все {total} уровней',
     upgrade: 'Улучшить пропуск',

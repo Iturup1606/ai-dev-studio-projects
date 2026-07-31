@@ -444,16 +444,19 @@
   white-space: nowrap;
 }
 .sp-stage__tier-price { font-family: 'Cinzel', serif; font-size: 4cqw; color: #f7e7c0; }
-.sp-stage__tier--diamond .sp-stage__tier-price { color: #ffd9d2; }
+.sp-stage__tier--diamond .sp-stage__tier-price { color: #ffd9d2; font-size: 3.4cqw; }
+.sp-stage__tier--diamond .sp-stage__tier-art { max-height: 30%; }
 
 /* Список уровней: прокрутка внутри области, строки в шаг рамок фона. */
+/* По умолчанию список НЕ прокручивается: показываем окно из шести уровней с
+   прогрессом в подсвеченной рамке фона. Прокрутка включается только в режиме
+   «показать все уровни». */
 .sp-stage__list {
   display: block;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
+  overflow: hidden;
   align-items: stretch;
 }
+.sp-stage__list.is-scroll { overflow-y: auto; scrollbar-width: thin; }
 .sp-lrow {
   display: grid;
   grid-template-columns: 11% 27% 28% 28%;
@@ -507,3 +510,28 @@
 .sp-stage__upgrade { font-size: 2.8cqw; color: #e9d7ac; }
 
 .sp-stage__tasks { padding: 2cqw; }
+
+/* Буллиты Diamond из макета: чем именно дорожка ценна. */
+/* Буллиты держим ВНУТРИ рамки: на фоне карточка Diamond невысокая, и без
+   ограничения текст вылезал на строки уровней. */
+.sp-stage__tier { overflow: hidden; }
+.sp-stage__tier-perks { display: flex; flex-direction: column; gap: 0.1cqh; max-width: 100%; }
+.sp-stage__tier-perks em {
+  font-style: normal;
+  font-size: 1.55cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+  color: #e9c9b8;
+  white-space: nowrap;
+}
+
+/* Подписи под наградами («ПЫЛЬ ГЕРОЯ», «РУБИНЫ КРОВИ») — как в макете. */
+.sp-lrow__cell .sp-reward-bit { flex-direction: column; gap: 0.2cqh; }
+.sp-lrow__cell .sp-reward-bit__label {
+  font-size: 1.7cqw;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #93867a;
+  white-space: nowrap;
+}

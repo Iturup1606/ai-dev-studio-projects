@@ -147,12 +147,30 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   // Открываемся так, чтобы текущий уровень встал В ПОДСВЕЧЕННОЕ окно фона:
   // красная рамка нарисована на картинке четвёртой сверху и не двигается,
   // поэтому список подводим к ней, а не центрируем как попало.
+  // Красная рамка нарисована НА ФОНЕ четвёртой сверху и не двигается. Поэтому
+  // по умолчанию список не прокручивается вовсе: показываем окно из шести
+  // уровней так, чтобы уровень игрока стоял ровно в подсвеченной рамке.
+  // Полную таблицу можно открыть кнопкой — там уже включается прокрутка, а
+  // подсветку ведёт сама строка (см. .sp-lrow.is-current в стилях).
   const HIGHLIGHT_ROW_INDEX = 3;
+  const ROWS_IN_WINDOW = PASS_LAYOUT.rowsVisible;
+  const visibleLevels = React.useMemo(() => {
+    const rows = sp?.levels || [];
+    if (showAllDays || !rows.length) return rows;
+    const idx = rows.findIndex((r) => r.level === sp.level);
+    const anchor = idx < 0 ? 0 : idx;
+    let start = anchor - HIGHLIGHT_ROW_INDEX;
+    // У краёв таблицы окно упирается: подсветка фона тогда указывает на
+    // ближайший к прогрессу уровень, а не на пустоту.
+    start = Math.max(0, Math.min(start, rows.length - ROWS_IN_WINDOW));
+    return rows.slice(start, start + ROWS_IN_WINDOW);
+  }, [sp?.levels, sp?.level, showAllDays, ROWS_IN_WINDOW]);
+
   useEffect(() => {
-    if (!sp || !gridRef.current) return;
+    if (!sp || !gridRef.current || !showAllDays) return;
     const el = gridRef.current.querySelector('.sp-lrow.is-current');
     if (el) gridRef.current.scrollTop = Math.max(0, el.offsetTop - el.clientHeight * HIGHLIGHT_ROW_INDEX);
-  }, [sp?.level, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sp?.level, tab, showAllDays]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toast(t) { setMsg(t); setTimeout(() => setMsg(''), 2200); }
 
@@ -258,13 +276,24 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       {tr.key !== 'free' && (
                         <b className="sp-stage__tier-price">{owned ? `✓ ${t('seasonPass.active')}` : `$${price}`}</b>
                       )}
+                      {tr.key === 'diamond' && !owned && (
+                        <span className="sp-stage__tier-perks">
+                          <em>👑 {t('seasonPass.perkLevels', { n: sp.diamondHeadStart })}</em>
+                          <em>💎 {t('seasonPass.perkRubies')}</em>
+                          <em>⚔ {t('seasonPass.perkHero')}</em>
+                        </span>
+                      )}
                     </button>
                   );
                 })}
 
                 {/* Список уровней прокручивается внутри своей области. */}
-                <div className="sp-stage__box sp-stage__list" style={pbox(L.list)} ref={gridRef}>
-                  {(sp.levels || []).map((row) => (
+                <div
+                  className={`sp-stage__box sp-stage__list${showAllDays ? ' is-scroll' : ''}`}
+                  style={pbox(L.list)}
+                  ref={gridRef}
+                >
+                  {visibleLevels.map((row) => (
                     <div key={row.level} className={`sp-lrow${row.level === sp.level ? ' is-current' : ''}${row.unlocked ? '' : ' is-locked'}`}>
                       <span className="sp-lrow__badge">{row.level}</span>
                       {TRACKS.map((tr) => {

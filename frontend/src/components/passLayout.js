@@ -40,7 +40,8 @@ export const PASS_LAYOUT = {
   tiers: [
     { left: 14, top: 30.4, width: 25, height: 8.4 },
     { left: 41, top: 30.4, width: 26, height: 8.4 },
-    { left: 69, top: 30, width: 26, height: 8.8 },
+    // Карточка Diamond чуть выше остальных: в неё влезают три буллита.
+    { left: 69, top: 29.4, width: 26, height: 9.6 },
   ],
 
   // Область строк уровней: внутри неё список прокручивается — уровней сорок,

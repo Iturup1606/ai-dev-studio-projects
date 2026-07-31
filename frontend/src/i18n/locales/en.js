@@ -1688,6 +1688,9 @@ export default {
     },
   },
   seasonPass: {
+    perkLevels: '{n} levels instantly',
+    perkRubies: '650 blood rubies',
+    perkHero: 'Final hero of your choice',
     title: 'Season Pass',
     showAllLevels: 'Show all {total} levels',
     upgrade: 'Upgrade pass',
