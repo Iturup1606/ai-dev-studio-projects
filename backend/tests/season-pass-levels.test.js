@@ -1,8 +1,9 @@
-// Таблица наград сезонного пропуска (1.9.29).
+// Таблица наград сезонного пропуска (1.9.30).
 //
-// Механика дневная: 30 дней сезона, строка открывается календарём (решение
-// владельца «верни систему старого пасса на 30 дней с новыми наградами»).
-// Здесь закреплены числа из SEASON_PASS_BALANCE.md пакета — если правка
+// Механика дневная: 30 дней сезона, строка открывается календарём. Раскладку
+// задал владелец: один тип награды в день с чередованием, алмазы по 50 в день
+// (600 / 1200 / 2000 за сезон), кровавые рубины 300 / 450 / 600, карты призыва
+// 1 / 1 / 2 в карточный день, вехи 1 / 15 / 30. Остальные бюджеты — из SEASON_PASS_BALANCE.md пакета. Если правка
 // таблицы уведёт экономику, тест это поймает.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,9 +46,9 @@ describe('бюджеты сезона совпадают со спекой', () 
     stone: { free: 60000, gold: 180000, diamond: 420000 },
     iron: { free: 45000, gold: 130000, diamond: 320000 },
     heroDust: { free: 150, gold: 600, diamond: 1200 },
-    bloodRubies: { free: 75, gold: 250, diamond: 650 },
-    summonCards: { free: 10, gold: 32, diamond: 55 },
-    crystals: { free: 75, gold: 250, diamond: 750 },
+    bloodRubies: { free: 300, gold: 450, diamond: 600 },
+    summonCards: { free: 5, gold: 10, diamond: 20 },
+    crystals: { free: 600, gold: 1200, diamond: 2000 },
   };
 
   const totals = cumulative();
@@ -68,22 +69,68 @@ describe('бюджеты сезона совпадают со спекой', () 
 });
 
 describe('вехи и мягкие ресурсы', () => {
-  it('вехи 1/10/20/30 отдают экипировку, сундуки и героев', () => {
-    assert.deepEqual(L.rewardForLevel(1, 'free'), { gear: 'rare' });
-    assert.deepEqual(L.rewardForLevel(10, 'free'), { chest: 'rare' });
-    assert.deepEqual(L.rewardForLevel(20, 'gold'), { heroChoice: 'epic' });
-    assert.deepEqual(L.rewardForLevel(20, 'diamond'), { gearChoice: 'legendary' });
-    assert.deepEqual(L.rewardForLevel(30, 'free'), { heroChoice: 'rare' });
+  it('день 1 — герой по дорожкам: рарный, эпик, лега', () => {
+    // Задание владельца: «на первый день бесплатный рар герой, за 10 долларов
+    // эпика, за 30 лег героя».
+    assert.deepEqual(L.rewardForLevel(1, 'free'), { heroChoice: 'rare' });
+    assert.deepEqual(L.rewardForLevel(1, 'gold'), { heroChoice: 'epic' });
+    assert.deepEqual(L.rewardForLevel(1, 'diamond'), { heroChoice: 'legendary' });
   });
 
-  it('финал Diamond — ОДИН легендарный герой и рамка', () => {
-    // Спека: «Diamond не должен выдавать второго гарантированного легендарного».
+  it('день 15 — снаряжение: рарное бесплатно, эпик на обоих пассах', () => {
+    assert.deepEqual(L.rewardForLevel(15, 'free'), { gear: 'rare' });
+    assert.deepEqual(L.rewardForLevel(15, 'gold'), { gearChoice: 'epic' });
+    assert.deepEqual(L.rewardForLevel(15, 'diamond'), { gearChoice: 'epic' });
+  });
+
+  it('финал: снова герои и остаток алмазов', () => {
+    // Владелец: «на 30 день алмазы опять, герои рарный эпик и лега по пассам».
+    // Легендарных героев у Diamond теперь ДВА за сезон (дни 1 и 30) — это
+    // осознанное решение владельца, а не недосмотр таблицы.
+    assert.deepEqual(L.rewardForLevel(30, 'free'), { heroChoice: 'rare', crystals: 200 });
+    assert.deepEqual(L.rewardForLevel(30, 'gold'), { heroChoice: 'epic', crystals: 200 });
     const finale = L.rewardForLevel(30, 'diamond');
     assert.equal(finale.heroChoice, 'legendary');
+    assert.equal(finale.crystals, 400);
     assert.equal(finale.cosmetic, 'season_frame');
     const legendaryHeroes = L.SEASON_PASS_LEVELS
-      .filter((r) => r.diamond?.heroChoice === 'legendary' || r.diamond?.hero === 'legendary').length;
-    assert.equal(legendaryHeroes, 1, 'легендарный герой на дорожке diamond ровно один');
+      .filter((r) => r.diamond?.heroChoice === 'legendary' || r.diamond?.hero === 'legendary')
+      .map((r) => r.level);
+    assert.deepEqual(legendaryHeroes, [1, 30]);
+  });
+
+  it('в обычный день ровно ОДИН тип награды, и типы чередуются', () => {
+    // «В один день 50 алмазов, на след. день золото, потом кровавые рубины…»
+    let prev = null;
+    for (const row of L.SEASON_PASS_LEVELS) {
+      if (L.MILESTONES.includes(row.level)) { prev = null; continue; }
+      const keys = Object.keys(row.free);
+      assert.equal(keys.length, 1, `день ${row.level}: наград ${keys.length}, а должна быть одна`);
+      assert.notEqual(keys[0], prev, `день ${row.level}: тот же тип награды, что и накануне`);
+      // Дорожки различаются суммой, но не типом: иначе строка станет кашей.
+      assert.deepEqual(Object.keys(row.gold), keys);
+      assert.deepEqual(Object.keys(row.diamond), keys);
+      prev = keys[0];
+    }
+  });
+
+  it('карточный день: 1 карта бесплатно, 1 на Gold, 2 на Diamond', () => {
+    // Задание владельца: «бесплатный — карта золотого призыва, за 10 долларов
+    // 1 карта красная, за 30 — 2».
+    const cardDays = L.SEASON_PASS_LEVELS.filter((r) => r.free.summonCards);
+    assert.equal(cardDays.length, 5, 'карты должны быть в нескольких днях, а не в одном');
+    for (const row of cardDays) {
+      assert.equal(row.free.summonCards, 1);
+      assert.equal(row.gold.summonCards, 1);
+      assert.equal(row.diamond.summonCards, 2);
+    }
+  });
+
+  it('алмазы выдаются ровно по 50 в день', () => {
+    for (const row of L.SEASON_PASS_LEVELS) {
+      if (row.level === 30 || !row.free.crystals) continue;
+      for (const track of L.TRACKS) assert.equal(row[track].crystals, 50, `день ${row.level}, ${track}`);
+    }
   });
 
   it('мягкие ресурсы идут в основном в первые три четверти сезона', () => {

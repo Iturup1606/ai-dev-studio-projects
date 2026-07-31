@@ -1692,6 +1692,13 @@ export default {
     },
   },
   seasonPass: {
+    rarity_rare: 'Редкий',
+    rarity_epic: 'Эпический',
+    rarity_legendary: 'Легендарный',
+    label_summonCards: 'Карты призыва',
+    label_heroDust: 'Пыль героя',
+    label_bloodRubies: 'Рубины крови',
+    bestChoice: 'Лучший выбор',
     perkLevels: '{n} уровней сразу',
     perkRubies: '650 рубинов',
     perkHero: 'Финальный герой на выбор',

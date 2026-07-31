@@ -21,83 +21,6 @@ const GOLD_PASS_PRICE = 900;      // 💎-бюджет дорожки gold
 const DIAMOND_PASS_PRICE = 2400;  // 💎-бюджет дорожки diamond
 const CLAIM_ALL_COST = 0;         // Получение уже заработанных наград всегда бесплатно.
 
-/** Собирает таблицу 30 дней. Вехи по ТЗ: день 1 — герои, 10 — шмот, 20 — призывы, 30 — финал. */
-function buildSeasonPassDays() {
-  const days = [];
-  // Возврат алмазов держим ниже 25% от 💎-бюджета дорожки — это защитный гейт в
-  // season-economy-simulator: пропуск не должен печатать премиум-валюту.
-  // Diamond: 550 из 2400 вместе с днём 20 (22,9%). Gold не возвращал НИЧЕГО — теперь
-  // 200 из 900 (22,2%), иначе покупка не окупается ничем премиальным.
-  const diamondCrystalByDay = { 5: 75, 8: 75, 12: 75, 18: 75, 25: 75, 28: 75 };
-  const goldCrystalByDay = { 6: 40, 13: 40, 19: 40, 24: 40, 27: 40 };
-
-  for (let d = 1; d <= SEASON_PASS_LENGTH; d += 1) {
-    let free;
-    let gold;
-    let diamond;
-
-    if (d === 1) {
-      free = { hero: 'rare' };
-      gold = { hero: 'epic' };
-      diamond = { hero: 'legendary' };
-    } else if (d === 10) {
-      free = { gear: 'rare' };
-      gold = { gear: 'epic' };
-      diamond = { gear: 'epic', heroDust: 80 };
-    } else if (d === 14) {
-      // Первая гарантированная легендарная экипировка появляется в середине сезона,
-      // чтобы игрок успел использовать её до сброса.
-      free = { gear: 'epic' };
-      gold = { gear: 'epic', summonCards: 3 };
-      diamond = { gear: 'legendary' };
-    } else if (d === 20) {
-      free = { summonCards: 10 };
-      gold = { summonCards: 5, heroDust: 40 };
-      diamond = { summonCards: 10, crystals: 100 };
-    } else if (d === 30) {
-      // Финал сезона даёт только сохраняемые награды: герои переживают сезонный сброс.
-      free = { hero: 'rare' };
-      gold = { hero: 'epic' };
-      diamond = { hero: 'legendary' };
-    } else {
-      const g = 3000 + d * 400;
-      free = { gold: g };
-      if (d % 3 === 0) free.wood = 2000 + d * 150;
-      else if (d % 3 === 1) free.stone = 1500 + d * 120;
-      else free.heroDust = 8 + Math.floor(d / 3);
-
-      // Аналогично gold: без камня платная дорожка проигрывала бесплатной,
-      // которая раздаёт камень каждый третий день.
-      gold = { gold: g * 2, wood: 3000 + d * 200, stone: 2000 + d * 150 };
-      if (goldCrystalByDay[d]) gold.crystals = goldCrystalByDay[d];
-      if (d % 4 === 0) gold.summonCards = 2;
-      else gold.heroDust = 12 + Math.floor(d / 2);
-
-      // Дорожка diamond раньше давала только камень, из-за чего покупатель
-      // самой дорогой дорожки оставался вообще без дерева, которое было у более
-      // дешёвой gold. Верхняя дорожка должна перекрывать нижнюю целиком.
-      diamond = { gold: g * 3, stone: 3000 + d * 200, wood: 3000 + d * 200 };
-      if (diamondCrystalByDay[d]) diamond.crystals = diamondCrystalByDay[d];
-      if (d % 6 === 0) diamond.summonCards = 3;
-      // Раньше пыль на дорожке diamond не начислялась вовсе: за 2400💎 игрок
-      // получал 80 пыли против 410 на дорожке за 900💎. Дорожка дороже —
-      // значит не должна проигрывать более дешёвой ни по одной валюте.
-      else diamond.heroDust = 18 + Math.floor(d / 2);
-    }
-
-    // Каждая пятая ступень подпитывает Древо мастерства.
-    if (d % 5 === 0 && d !== 30) {
-      free.bloodRubies = (free.bloodRubies || 0) + 10;
-      gold.bloodRubies = (gold.bloodRubies || 0) + 25;
-      diamond.bloodRubies = (diamond.bloodRubies || 0) + 50;
-    }
-
-    days.push({ day: d, free, gold, diamond });
-  }
-  return days;
-}
-
-const SEASON_PASS_DAYS = buildSeasonPassDays();
 const TRACKS = ['free', 'gold', 'diamond'];
 
 function seasonPassInfo(now = Date.now()) {
@@ -124,14 +47,9 @@ function ensureSeasonPassUser(user, now = Date.now()) {
     user.seasonPass = { seasonId: info.seasonPassId, tier: 'free', xp: 0, xpLog: [], claimed: emptyClaimed() };
   }
   const sp = user.seasonPass;
-  // Переезд с дневной модели (1.9.28) — ДО проверки сезона: иначе сброс
-  // случится раньше, чем мы успеем запомнить купленную дорожку.
-  if (typeof sp.xp !== 'number' || !Number.isFinite(sp.xp)) {
-    // Опыт восстанавливаем по уже забранным наградам: по 400 XP (уровень) за
-    // каждый забранный день, чтобы игрок не начал сезон с нуля.
-    const claimedDays = new Set([...(sp.claimed?.free || []), ...(sp.claimed?.gold || []), ...(sp.claimed?.diamond || [])]);
-    sp.xp = claimedDays.size * levels.XP_PER_LEVEL;
-  }
+  // Опыта в пропуске больше нет: дни открывает календарь (1.9.29). Поле
+  // оставлено нулём ради старых сохранений — иначе они падали бы на NaN.
+  if (typeof sp.xp !== 'number' || !Number.isFinite(sp.xp)) sp.xp = 0;
   // Купленная дорожка запоминается один раз и переживает и сезон, и переезд.
   if (!sp.purchasedTier && ['gold', 'diamond'].includes(sp.tier)) sp.purchasedTier = sp.tier;
 
@@ -172,10 +90,9 @@ function trackOwned(user, track) {
   return false;
 }
 
+/** Награда дня на дорожке — тонкая обёртка над таблицей. */
 function rewardForDay(day, track) {
-  const cfg = SEASON_PASS_DAYS.find((d) => d.day === day);
-  if (!cfg) return null;
-  return cfg[track] || null;
+  return levels.rewardForLevel(day, track);
 }
 
 /** Полное состояние пропуска для UI (1.9.28: строки — уровни, не дни). */
@@ -275,7 +192,6 @@ function pendingSeasonPassClaims(user, now = Date.now()) {
 }
 
 module.exports = {
-  SEASON_PASS_DAYS,
   SEASON_PASS_LENGTH,
   GOLD_PASS_PRICE,
   DIAMOND_PASS_PRICE,

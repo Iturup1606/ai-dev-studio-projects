@@ -1,17 +1,23 @@
 /**
- * Таблица наград сезонного пропуска (1.9.29).
+ * Таблица наград сезонного пропуска (1.9.30).
  *
- * Механика — прежняя, ДНЕВНАЯ: 30 дней сезона, каждый день открывает строку в
- * каждой купленной дорожке (решение владельца: «верни систему старого пасса на
- * 30 дней с новыми наградами»). От уровневой версии осталось главное — новые
- * награды и бюджеты сезона из SEASON_PASS_BALANCE.md пакета.
+ * Механика ДНЕВНАЯ: 30 дней сезона, каждый день открывает строку в каждой
+ * купленной дорожке.
+ *
+ * Раскладка наград — по заданию владельца: в каждый обычный день ОДИН тип
+ * награды, и типы чередуются (алмазы → золото → рубины → дерево → …). Алмазы
+ * идут ровно по 50 в день, сезонные итоги — 600 / 1200 / 2000, кровавые рубины
+ * — 300 / 450 / 600, карты призыва — 1 / 1 / 2 в карточный день (5 / 10 / 20 за
+ * сезон). Вехи: день 1 — герой (рарный / эпик / лега по дорожкам),
+ * день 15 — снаряжение (рарное / эпик / эпик), день 30 — финальные герои и
+ * остаток алмазов.
  *
  * Суммарные бюджеты проверяются тестом, чтобы правка таблицы не увела
  * экономику: Free 350K золота, Gold 900K (вместе с Free), Diamond 1.8M и так
  * далее по каждому из восьми ресурсов.
  *
- * Diamond по-прежнему включает Free и Gold, покупка ретроактивна (открывает
- * все уже прошедшие дни), незабранное после сезона уходит письмом.
+ * Diamond включает Free и Gold, покупка ретроактивна (открывает все уже
+ * прошедшие дни), незабранное после сезона уходит письмом.
  */
 
 // Дней в сезоне. Имена LEVELS/level сохранены как внутренние: строка таблицы —
@@ -28,16 +34,49 @@ const TRACKS = ['free', 'gold', 'diamond'];
  * сверяет тест: сумма линий должна дать ровно цифры спеки.
  */
 const TRACK_BUDGET = {
-  free: { gold: 350000, wood: 75000, stone: 60000, iron: 45000, heroDust: 150, bloodRubies: 75, summonCards: 10, crystals: 75 },
-  gold: { gold: 550000, wood: 145000, stone: 120000, iron: 85000, heroDust: 450, bloodRubies: 175, summonCards: 22, crystals: 175 },
-  // У Diamond рубины дают ДВЕ вехи (день 1 и день 10, по 60) — вычитаем обе,
-  // иначе сезонный итог уходит за 650 из спеки (первый прогон дал 710).
-  diamond: { gold: 900000, wood: 280000, stone: 240000, iron: 190000, heroDust: 600, bloodRubies: 280, summonCards: 23, crystals: 500 },
+  free: { gold: 350000, wood: 75000, stone: 60000, iron: 45000, heroDust: 150, bloodRubies: 300, summonCards: 5, crystals: 400 },
+  gold: { gold: 550000, wood: 145000, stone: 120000, iron: 85000, heroDust: 450, bloodRubies: 150, summonCards: 5, crystals: 400 },
+  diamond: { gold: 900000, wood: 280000, stone: 240000, iron: 190000, heroDust: 600, bloodRubies: 150, summonCards: 10, crystals: 400 },
 };
 
-/** Дни-вехи: там особые награды (экипировка, сундуки, герои), не ресурсы.
- *  На 30 днях финал — последний день, поэтому веха 40 ушла вместе с ним. */
-const MILESTONES = [1, 10, 20, 30];
+/**
+ * Карты призыва: пять «карточных» дней, и в каждый — ровно одна карта на
+ * бесплатной дорожке, ещё одна на Gold и две на Diamond (задание владельца:
+ * «бесплатный — карта золотого призыва, за 10 долларов 1 карта красная, за 30
+ * — 2»). Итог за сезон: 5 / 10 / 20 карт.
+ *
+ * Валюта карт в игре ОДНА (user.resources.summonCards): «золотая» карта — та
+ * же карта, просто добываемая через золотой алтарь. Отдельного билета золотого
+ * алтаря в игре нет, поэтому дорожки различаются количеством, а на экране —
+ * рисунком карты (жёлтая у free, красная у платных).
+ */
+const SUMMON_CARDS_PER_DAY = { free: 1, gold: 1, diamond: 2 };
+
+/**
+ * Алмазы финального дня. Ротация раздаёт ровно по 50 в день (требование
+ * владельца), поэтому остаток сезонного бюджета доезжает 30-м днём — там же,
+ * где выдаются финальные герои: «на 30 день алмазы опять, герои рарный, эпик и
+ * лега по пассам».
+ */
+const FINALE_CRYSTALS = { free: 200, gold: 200, diamond: 400 };
+
+/** Дни-вехи: там особые награды (герои и экипировка), ресурсов нет. */
+const MILESTONES = [1, 15, 30];
+
+/**
+ * Ротация типов наград по обычным дням.
+ *
+ * Владелец просил «в один день 50 алмазов, на следующий золото, потом кровавые
+ * рубины, потом дерево, золото, алмазы и так далее»: у каждого дня ОДИН тип
+ * награды, и типы чередуются. Длина массива равна числу обычных дней (27 из
+ * 30 минус три вехи) — тест ловит расхождение.
+ */
+const ROTATION = [
+  'crystals', 'gold', 'bloodRubies', 'wood', 'crystals', 'summonCards', 'gold', 'crystals', 'stone',
+  'heroDust', 'crystals', 'gold', 'summonCards', 'crystals', 'bloodRubies', 'wood', 'crystals',
+  'iron', 'summonCards', 'gold', 'crystals', 'stone', 'summonCards', 'crystals', 'bloodRubies',
+  'heroDust', 'summonCards',
+];
 
 /**
  * Разложить бюджет по уровням с заданными весами.
@@ -60,37 +99,39 @@ function distribute(total, levels, weightOf) {
 }
 
 /**
- * Таблица наград по уровням.
+ * Таблица наград по дням.
  *
- * Мягкие ресурсы идут в основном до 30-го уровня: по спеке они сбрасываются в
- * конце сезона, и выдавать их под занавес — обман игрока (вес после 30-го
- * втрое меньше). Долгоживущее — рубины, алмазы, карты, пыль — распределено
- * ровнее и ближе к финалу.
+ * Каждый обычный день берёт свой тип из ROTATION и делит бюджет дорожки поровну
+ * между «своими» днями: алмазный день всегда даёт 50 алмазов, золотой — одну и
+ * ту же кучу золота. Ровные числа читаются лучше плавающих долей, и именно так
+ * просил владелец.
  */
 function buildSeasonPassLevels() {
   const all = Array.from({ length: LEVELS }, (_, i) => i + 1);
   const plain = all.filter((l) => !MILESTONES.includes(l));
-  // Вехи исключаем из всех выборок: их строки перезаписываются особыми
-  // наградами целиком, и попавшие туда доли валют просто исчезали бы из
-  // сезона (первый прогон: рубинов 431 вместо 650 по спеке).
-  const every5 = all.filter((l) => l % 5 === 0 && !MILESTONES.includes(l));
-  const every4 = all.filter((l) => l % 4 === 0 && !MILESTONES.includes(l));
-  // Мягкие ресурсы после 30-го уровня почти не дают: сезон их обнулит.
-  const softWeight = (l) => (l <= 30 ? 1 : 0.34);
+  if (plain.length !== ROTATION.length) {
+    throw new Error(`ротация наград на ${ROTATION.length} дней, а обычных дней ${plain.length}`);
+  }
+  // День → его единственный тип награды.
+  const typeOfDay = new Map(plain.map((lvl, i) => [lvl, ROTATION[i]]));
+  const daysOf = (type) => plain.filter((l) => typeOfDay.get(l) === type);
 
   const plan = {};
   for (const track of TRACKS) {
     const b = TRACK_BUDGET[track];
-    plan[track] = {
-      gold: distribute(b.gold, plain, softWeight),
-      wood: distribute(b.wood, plain.filter((l) => l % 3 !== 2), softWeight),
-      stone: distribute(b.stone, plain.filter((l) => l % 3 === 2), softWeight),
-      iron: distribute(b.iron, plain.filter((l) => l % 2 === 0), softWeight),
-      heroDust: distribute(b.heroDust, plain, () => 1),
-      bloodRubies: distribute(b.bloodRubies, every5, () => 1),
-      crystals: distribute(b.crystals, every5, () => 1),
-      summonCards: distribute(b.summonCards, every4, () => 1),
-    };
+    plan[track] = {};
+    for (const [key, total] of Object.entries(b)) {
+      // Веса равные: игрок получает один и тот же приз в каждый «свой» день —
+      // алмазы всегда по 50, рубины всегда одинаково. Так понятнее, чем
+      // плавающие доли, и ровно этого просил владелец.
+      plan[track][key] = distribute(total, daysOf(key), () => 1);
+    }
+    // Карты задаются штуками в день, поэтому бюджет обязан делиться нацело:
+    // «полторы карты» игроку не выдать.
+    const cardDays = daysOf('summonCards').length;
+    if (b.summonCards !== cardDays * SUMMON_CARDS_PER_DAY[track]) {
+      throw new Error(`карты дорожки ${track}: бюджет ${b.summonCards} не бьётся с ${cardDays}×${SUMMON_CARDS_PER_DAY[track]}`);
+    }
   }
 
   const rows = [];
@@ -105,27 +146,21 @@ function buildSeasonPassLevels() {
       row[track] = reward;
     }
 
-    // Вехи спеки: 10 — экипировка, 20 — сундук/экипировка, 30 — герой/образ,
-    // 40 — финальный герой. Ресурсы на этих уровнях не выдаются (см. plain).
+    // Вехи (решение владельца): день 1 — герой, день 15 — снаряжение,
+    // день 30 — финальные герои и остаток алмазов.
     if (lvl === 1) {
-      // Первый день сразу даёт снаряжение: пропуск должен окупаться с порога.
-      row.free = { gear: 'rare' };
-      row.gold = { gearChoice: 'epic' };
-      row.diamond = { gearChoice: 'epic', bloodRubies: 60 };
-    } else if (lvl === 10) {
-      row.free = { chest: 'rare' };
-      row.gold = { gearChoice: 'epic' };
-      row.diamond = { materials: { rare: 4 }, bloodRubies: 60 };
-    } else if (lvl === 20) {
-      row.free = { chest: 'epic' };
-      row.gold = { heroChoice: 'epic' };
-      row.diamond = { gearChoice: 'legendary' };
-    } else if (lvl === LEVELS) {
-      // Финал сезона. У Diamond один легендарный герой на выбор и рамка:
-      // второго гарантированного легендарного спека запрещает.
+      // Первый день сразу даёт героя: пропуск должен окупаться с порога.
       row.free = { heroChoice: 'rare' };
       row.gold = { heroChoice: 'epic' };
-      row.diamond = { heroChoice: 'legendary', cosmetic: 'season_frame' };
+      row.diamond = { heroChoice: 'legendary' };
+    } else if (lvl === 15) {
+      row.free = { gear: 'rare' };
+      row.gold = { gearChoice: 'epic' };
+      row.diamond = { gearChoice: 'epic' };
+    } else if (lvl === LEVELS) {
+      row.free = { heroChoice: 'rare', crystals: FINALE_CRYSTALS.free };
+      row.gold = { heroChoice: 'epic', crystals: FINALE_CRYSTALS.gold };
+      row.diamond = { heroChoice: 'legendary', crystals: FINALE_CRYSTALS.diamond, cosmetic: 'season_frame' };
     }
     rows.push(row);
   }
@@ -155,7 +190,10 @@ function trackTotals(track) {
 module.exports = {
   LEVELS,
   TRACK_BUDGET,
+  FINALE_CRYSTALS,
+  SUMMON_CARDS_PER_DAY,
   MILESTONES,
+  ROTATION,
   TRACKS,
   SEASON_PASS_LEVELS,
   buildSeasonPassLevels,

@@ -39,58 +39,107 @@ function countdown(ms, t) {
   return t('seasonPass.timeM', { m: totalMin });
 }
 
-/** Компактный визуал одной награды (ресурс / герой / шмот). */
-function RewardBits({ reward, track }) {
+/** Иконки сундуков вех — из пакета season-pass-ui-pack-v1. */
+const CHEST_ART = {
+  rare: '/images/season-pass/chest-rare.webp',
+  epic: '/images/season-pass/chest-epic.webp',
+  legendary: '/images/season-pass/chest-legendary.webp',
+};
+
+/**
+ * Визуал одной награды: иконка, число и ПОДПИСЬ под ним — как в макете
+ * («ПЫЛЬ ГЕРОЯ», «РУБИНЫ КРОВИ»). Подпись даётся только там, где иконка сама
+ * себя не объясняет: у золота и дерева она лишний шум.
+ *
+ * Каждая иконка помечена ключом правки (data-edit-key), поэтому в режиме «✎»
+ * её можно двигать и масштабировать отдельно от остальных — по типу награды,
+ * а не по конкретной ячейке.
+ */
+function RewardBits({ reward, track, at }) {
   const { t } = useI18n();
   if (!reward) return <span className="sp-reward-bit sp-reward-bit--empty">—</span>;
+  // Стиль отдельной иконки из режима правки: ключ один на ТИП награды, поэтому
+  // одно движение переставляет все иконки этого типа во всех тридцати строках.
+  const ico = at || (() => undefined);
   const bits = [];
-  if (reward.hero) {
-    const color = RARITY_COLOR[reward.hero] || RARITY_COLOR.rare;
+
+  // Вехи: сундук / снаряжение / герой — крупной картинкой с подписью, а не
+  // голым числом (в макете дни 1, 10, 20 и 30 выделены именно так).
+  const chest = reward.chest || null;
+  const gear = reward.gearChoice || reward.gear || null;
+  const hero = reward.heroChoice || reward.hero || null;
+  // Подпись — только редкость: что это герой, а что снаряжение, видно по
+  // картинке, а «легендарный герой на выбор» в ячейку шириной в четверть
+  // экрана не помещается и лезет на соседние.
+  const BIG = [
+    chest && { id: 'chest', src: CHEST_ART[chest] || CHEST_ART.rare, rarity: chest },
+    gear && { id: 'gear', src: '/images/season-pass/reward-gear.webp', rarity: gear },
+    hero && { id: 'hero', src: '/images/season-pass/reward-hero.webp', rarity: hero },
+  ].filter(Boolean);
+  for (const big of BIG) {
     bits.push(
-      <span key="hero" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': color }}>
-        <img className="sp-reward-card" src="/images/season-pass/reward-hero.webp" alt="" aria-hidden />
-        <b>{t(`seasonPass.rarityHero.${RARITY_COLOR[reward.hero] ? reward.hero : 'rare'}`)}</b>
+      <span key={big.id} className="sp-reward-bit sp-reward-bit--big" style={{ '--r': RARITY_COLOR[big.rarity] || RARITY_COLOR.rare }}>
+        <img
+          className="sp-reward-chest"
+          data-edit-key={`pass.icon.${big.id}`}
+          data-edit-inline=""
+          style={ico(`icon.${big.id}`)}
+          src={big.src}
+          alt=""
+          aria-hidden
+        />
+        <em className="sp-reward-bit__label">{t(`seasonPass.rarity_${big.rarity}`)}</em>
       </span>,
     );
   }
-  if (reward.gear) {
-    const color = RARITY_COLOR[reward.gear] || RARITY_COLOR.rare;
-    bits.push(
-      <span key="gear" className="sp-reward-bit sp-reward-bit--unit" style={{ '--r': color }}>
-        <img className="sp-reward-card" src="/images/season-pass/reward-gear.webp" alt="" aria-hidden />
-        <b>{t(`seasonPass.rarityGear.${RARITY_COLOR[reward.gear] ? reward.gear : 'rare'}`)}</b>
-      </span>,
-    );
-  }
-  const resRows = [
-    ['gold', 'gold'], ['crystals', 'crystals'], ['wood', 'wood'], ['stone', 'stone'], ['bloodRubies', 'bloodRubies'],
+
+  // Подпись ставим там, где число без неё не читается: рубины, карты, пыль.
+  // У золота, дерева, камня, железа и алмазов иконка говорит сама за себя.
+  const RES_ROWS = [
+    { key: 'gold', icon: 'gold', label: false },
+    { key: 'wood', icon: 'wood', label: false },
+    { key: 'stone', icon: 'stone', label: false },
+    { key: 'iron', icon: 'iron', label: false },
+    { key: 'crystals', icon: 'crystals', label: false },
+    { key: 'bloodRubies', icon: 'bloodRubies', label: true },
   ];
-  for (const [key, iconType] of resRows) {
-    if (reward[key]) {
-      bits.push(
-        <span key={key} className="sp-reward-bit">
-          <ResourceIcon type={iconType} size="xs" className="sp-reward-icon" />
-          <b>{fmt(reward[key])}</b>
-        </span>,
-      );
-    }
+  for (const row of RES_ROWS) {
+    if (!reward[row.key]) continue;
+    bits.push(
+      <span key={row.key} className="sp-reward-bit">
+        <span className="sp-reward-ico" data-edit-key={`pass.icon.${row.key}`} data-edit-inline="" style={ico(`icon.${row.key}`)}>
+          <ResourceIcon type={row.icon} size="xs" className="sp-reward-icon" />
+        </span>
+        <b>{fmt(reward[row.key])}</b>
+        {row.label && <em className="sp-reward-bit__label">{t(`seasonPass.label_${row.key}`)}</em>}
+      </span>,
+    );
   }
   if (reward.summonCards) {
     // Бесплатная дорожка выдаёт карты золотого алтаря — жёлтые, платные — красные.
     const cardSrc = track === 'free'
       ? '/images/season-pass/reward-summon-cards-gold.webp'
       : '/images/season-pass/reward-summon-cards.webp';
-    bits.push(<span key="sc" className="sp-reward-bit"><img className="sp-reward-emoji" src={cardSrc} alt="" /><b>{reward.summonCards}</b></span>);
+    bits.push(
+      <span key="sc" className="sp-reward-bit">
+        <img className="sp-reward-emoji" data-edit-key="pass.icon.cards" data-edit-inline="" style={ico('icon.cards')} src={cardSrc} alt="" aria-hidden />
+        <b>{reward.summonCards}</b>
+        <em className="sp-reward-bit__label">{t('seasonPass.label_summonCards')}</em>
+      </span>,
+    );
   }
   if (reward.heroDust) {
-    bits.push(<span key="hd" className="sp-reward-bit"><img className="sp-reward-emoji" src="/images/season-pass/reward-hero-dust.webp" alt="" /><b>{reward.heroDust}</b></span>);
+    bits.push(
+      <span key="hd" className="sp-reward-bit">
+        <img className="sp-reward-emoji" data-edit-key="pass.icon.dust" data-edit-inline="" style={ico('icon.dust')} src="/images/season-pass/reward-hero-dust.webp" alt="" aria-hidden />
+        <b>{reward.heroDust}</b>
+        <em className="sp-reward-bit__label">{t('seasonPass.label_heroDust')}</em>
+      </span>,
+    );
   }
   return <>{bits}</>;
 }
 
-// Фолбэк-цены пропуска на случай, если каталог магазина недоступен. Основной
-// источник — /api/real-shop/catalog (finalPriceUsd учитывает апгрейд
-// Gold→Diamond за $20 для владельца Gold).
 const PASS_USD_PRICE = { gold: 10, diamond: 30 };
 
 export default function SeasonPassModal({ userId, resources, onClose, onUserUpdate, navigate }) {
@@ -101,8 +150,6 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [flash, setFlash] = useState(null); // {day, track}
-  const [showAllDays, setShowAllDays] = useState(false);
-  // Две вкладки макета: награды и задания (источники XP).
   const gridRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -138,21 +185,18 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
   // Открываемся так, чтобы текущий уровень встал В ПОДСВЕЧЕННОЕ окно фона:
   // красная рамка нарисована на картинке четвёртой сверху и не двигается,
   // поэтому список подводим к ней, а не центрируем как попало.
-  // Красная рамка нарисована НА ФОНЕ четвёртой сверху и не двигается. Поэтому
-  // по умолчанию список не прокручивается вовсе: показываем окно из шести
-  // уровней так, чтобы уровень игрока стоял ровно в подсвеченной рамке.
-  // Полную таблицу можно открыть кнопкой — там уже включается прокрутка, а
-  // подсветку ведёт сама строка (см. .sp-lrow.is-current в стилях).
-  const HIGHLIGHT_ROW_INDEX = 3;
-  // Список листается целиком: игрок должен видеть, какие награды впереди
-  // (замечание владельца). Подсветку текущего дня ведёт сам фон — своей мы
-  // не рисуем, иначе подсвеченных строк становится две.
+  // При открытии показываем текущий день по центру окна: рамки строк рисует
+  // CSS, поэтому привязываться к четвёртой строке фона больше не нужно.
+  // Список листается целиком: игрок должен видеть, какие награды впереди.
+  // Подсветка привязана к СТРОКЕ текущего дня и едет вместе с ней при
+  // прокрутке (просьба владельца: «если день 15 — свечение на 15»).
   const visibleLevels = sp?.levels || [];
 
   useEffect(() => {
     if (!sp || !gridRef.current) return;
-    const el = gridRef.current.querySelector('.sp-lrow.is-current');
-    if (el) gridRef.current.scrollTop = Math.max(0, el.offsetTop - el.clientHeight * HIGHLIGHT_ROW_INDEX);
+    const list = gridRef.current;
+    const el = list.querySelector('.sp-lrow.is-current');
+    if (el) list.scrollTop = Math.max(0, el.offsetTop - (list.clientHeight - el.clientHeight) / 2);
   }, [sp?.currentDay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toast(t) { setMsg(t); setTimeout(() => setMsg(''), 2200); }
@@ -233,7 +277,9 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
           <>
             {RES_KEYS.map((res, i) => (
               <span key={res} className="sp-stage__box sp-stage__res" data-edit-key={`pass.res${i}`} style={at(`res${i}`, L.res[i])}>
-                <ResourceIcon type={res} size="sm" />
+                <span className="sp-reward-ico" data-edit-key="pass.icon.topRes" data-edit-inline="" style={editor.styleFor('pass.icon.topRes', undefined)}>
+                  <ResourceIcon type={res} size="sm" />
+                </span>
                 {fmt(Math.floor(resources?.[res] || 0))}
               </span>
             ))}
@@ -268,10 +314,15 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                       disabled={tr.key === 'free' || owned || busy}
                       onClick={() => buyPass(tr.key)}
                     >
-                      <img className="sp-stage__tier-art" src={tr.art} alt="" aria-hidden />
+                      <img className="sp-stage__tier-art" data-edit-key="pass.icon.tierArt" data-edit-inline="" style={editor.styleFor('pass.icon.tierArt', undefined)} src={tr.art} alt="" aria-hidden />
                       <span className="sp-stage__tier-name">{tr.label}</span>
                       {tr.key !== 'free' && (
                         <b className="sp-stage__tier-price">{owned ? `✓ ${t('seasonPass.active')}` : `$${price}`}</b>
+                      )}
+                      {tr.key === 'diamond' && (
+                        <span className="sp-stage__tier-flag" data-edit-key="pass.bestFlag" style={editor.styleFor('pass.bestFlag', undefined)}>
+                          {t('seasonPass.bestChoice')}
+                        </span>
                       )}
                       {tr.key === 'diamond' && !owned && (
                         <span className="sp-stage__tier-perks">
@@ -292,7 +343,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                 >
                   {visibleLevels.map((row) => (
                     <div key={row.level} className={`sp-lrow${row.level === sp.currentDay ? ' is-current' : ''}${row.unlocked ? '' : ' is-locked'}`}>
-                      <span className="sp-lrow__badge">{row.level}</span>
+                      <span className="sp-lrow__badge" data-edit-key="pass.icon.dayBadge" data-edit-inline="" style={editor.styleFor('pass.icon.dayBadge', undefined)}>{row.level}</span>
                       {TRACKS.map((tr) => {
                         const cell = row[tr.key];
                         return (
@@ -303,7 +354,7 @@ export default function SeasonPassModal({ userId, resources, onClose, onUserUpda
                             disabled={!cell.claimable || busy}
                             onClick={() => cell.claimable && claim(row.level, tr.key)}
                           >
-                            <RewardBits reward={cell.reward} track={tr.key} />
+                            <RewardBits reward={cell.reward} track={tr.key} at={(k) => editor.styleFor(`pass.${k}`, undefined)} />
                             {cell.claimed && <span className="sp-lrow__check" aria-hidden>✓</span>}
                           </button>
                         );

@@ -1688,6 +1688,13 @@ export default {
     },
   },
   seasonPass: {
+    rarity_rare: 'Rare',
+    rarity_epic: 'Epic',
+    rarity_legendary: 'Legendary',
+    label_summonCards: 'Summon cards',
+    label_heroDust: 'Hero dust',
+    label_bloodRubies: 'Blood rubies',
+    bestChoice: 'Best value',
     perkLevels: '{n} levels instantly',
     perkRubies: '650 blood rubies',
     perkHero: 'Final hero of your choice',

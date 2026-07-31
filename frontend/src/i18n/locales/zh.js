@@ -1688,6 +1688,13 @@ export default {
     },
   },
   seasonPass: {
+    rarity_rare: '稀有',
+    rarity_epic: '史诗',
+    rarity_legendary: '传说',
+    label_summonCards: '召唤卡',
+    label_heroDust: '英雄之尘',
+    label_bloodRubies: '血宝石',
+    bestChoice: '超值之选',
     perkLevels: '立即获得 {n} 级',
     perkRubies: '650 血宝石',
     perkHero: '最终英雄任选',

@@ -173,6 +173,30 @@
 }
 .sp-reward-icon, .sp-reward-bit .resource-icon-wrap { width: 13px; height: 13px; }
 .sp-reward-emoji { width: 20px; height: 20px; object-fit: contain; }
+/* Обёртка иконки ресурса: нужна режиму правки — у самой ResourceIcon нет места
+   под data-атрибут, а масштабировать надо именно картинку. Размер задаёт
+   ОБЁРТКА, содержимое её просто заполняет: иначе спрайт лезет в натуральную
+   величину и раздувает строку. */
+.sp-reward-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  /* Размер обязан быть задан здесь: содержимое тянется на 100% обёртки, и без
+     базовой величины спрайт разворачивался в натуральную величину на весь экран. */
+  width: 4.6cqw;
+  height: 4.6cqw;
+}
+.sp-stage__res .sp-reward-ico { width: 4.4cqw; height: 4.4cqw; }
+.sp-reward-ico .resource-icon-wrap,
+.sp-reward-ico .resource-icon,
+.sp-reward-ico img { width: 100%; height: 100%; object-fit: contain; }
+/* Вехи (дни 1 / 15 / 30): герой или снаряжение крупной картинкой. */
+.sp-reward-chest {
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.8cqw color-mix(in srgb, var(--r, #f6cd5f) 60%, transparent));
+}
+.sp-reward-bit--big { max-width: 100%; }
 .sp-head__title { display: flex; align-items: center; gap: 8px; }
 .sp-head__title img { width: 64px; height: 34px; object-fit: cover; object-position: left center; border-radius: 7px; }
 
@@ -443,7 +467,7 @@
 
 /* Тарифы: своих подложек нет — только эмблема, подпись и цена. */
 .sp-stage__tier { flex-direction: column; gap: 0.1cqh; padding: 0.3cqh 0.4cqw; }
-.sp-stage__tier-art { width: 62%; max-height: 58%; object-fit: contain; }
+.sp-stage__tier-art { width: 54%; max-height: 46%; object-fit: contain; }
 .sp-stage__tier-name {
   font-family: 'Cinzel', serif;
   font-size: 2.2cqw;
@@ -452,18 +476,24 @@
   color: #e9d7ac;
   white-space: nowrap;
 }
-.sp-stage__tier-price { font-family: 'Cinzel', serif; font-size: 4cqw; color: #f7e7c0; }
-.sp-stage__tier--diamond .sp-stage__tier-price { color: #ffd9d2; font-size: 3.4cqw; }
-.sp-stage__tier--diamond .sp-stage__tier-art { width: 46%; max-height: 34%; }
+.sp-stage__tier-price { font-family: 'Cinzel', serif; font-size: 3.2cqw; line-height: 1; color: #f7e7c0; }
+.sp-stage__tier--diamond .sp-stage__tier-price { color: #ffd9d2; font-size: 2.8cqw; }
+.sp-stage__tier--diamond .sp-stage__tier-art { width: 38%; max-height: 28%; }
 
-/* Список уровней: прокрутка внутри области, строки в шаг рамок фона. */
-/* По умолчанию список НЕ прокручивается: показываем окно из шести уровней с
-   прогрессом в подсвеченной рамке фона. Прокрутка включается только в режиме
-   «показать все уровни». */
+/* Список дней.
+   Фон пакета рисует шесть окон и КРАСНУЮ рамку в четвёртом сверху. Пока список
+   листался поверх картинки, эта рамка подсвечивала не день игрока, а просто
+   четвёртую строку экрана («красное свечение ездит по рядам»). Поэтому область
+   списка закрывается собственной подложкой, а рамки строк рисуются здесь же —
+   они едут вместе с днями, и подсветка всегда стоит на своём дне. */
 .sp-stage__list {
   display: block;
   overflow: hidden;
   align-items: stretch;
+  border-radius: 1cqw;
+  background:
+    linear-gradient(180deg, rgba(12, 8, 7, 0.97), rgba(17, 11, 9, 0.97));
+  box-shadow: inset 0 0 3cqw rgba(0, 0, 0, 0.85);
 }
 .sp-stage__list.is-scroll { overflow-y: auto; scrollbar-width: thin; }
 .sp-lrow {
@@ -477,13 +507,29 @@
 .sp-lrow__badge {
   display: grid;
   place-items: center;
+  justify-self: center;
+  width: 7cqw;
+  height: 7cqw;
+  border: 1px solid rgba(150, 116, 62, 0.7);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(46, 33, 25, 0.9), rgba(12, 8, 7, 0.95));
   font-family: 'Cinzel', serif;
-  font-size: 3.4cqw;
+  font-size: 3.2cqw;
   color: #e9d7ac;
 }
-.sp-lrow.is-current .sp-lrow__badge { color: #ffd9a0; text-shadow: 0 0 1.2cqw rgba(255, 120, 60, 0.8); }
-/* Своей подсветки текущего дня НЕТ (1.9.29): красная рамка уже нарисована на
-   фоне, а две подсветки разом читались как ошибка. */
+/* Подсветка текущего дня привязана к СТРОКЕ: при прокрутке она уезжает вместе
+   со своим днём — на 15-м дне светится 15-й, куда бы игрок ни пролистал. */
+.sp-lrow.is-current .sp-lrow__badge {
+  border-color: rgba(226, 86, 58, 0.95);
+  color: #ffd9a0;
+  text-shadow: 0 0 1.2cqw rgba(255, 120, 60, 0.85);
+  box-shadow: 0 0 2cqw rgba(214, 72, 48, 0.55);
+}
+.sp-lrow.is-current .sp-lrow__cell {
+  border-color: rgba(226, 86, 58, 0.9);
+  background: linear-gradient(180deg, rgba(76, 24, 18, 0.85), rgba(34, 13, 10, 0.9));
+  box-shadow: 0 0 1.8cqw rgba(214, 72, 48, 0.35);
+}
 .sp-lrow.is-locked { opacity: 0.55; }
 .sp-lrow__cell {
   position: relative;
@@ -491,10 +537,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.8cqw;
-  height: 78%;
-  border: 0;
-  border-radius: 1cqw;
-  background: transparent;
+  height: 82%;
+  border: 1px solid rgba(150, 116, 62, 0.5);
+  border-radius: 0.8cqw;
+  background: linear-gradient(180deg, rgba(30, 21, 17, 0.85), rgba(16, 11, 9, 0.9));
   color: #e6d3ae;
   font-size: 2.6cqw;
   cursor: default;
@@ -518,7 +564,24 @@
 /* Буллиты Diamond из макета: чем именно дорожка ценна. */
 /* Буллиты держим ВНУТРИ рамки: на фоне карточка Diamond невысокая, и без
    ограничения текст вылезал на строки уровней. */
-.sp-stage__tier { overflow: hidden; }
+.sp-stage__tier { overflow: visible; }
+/* Ленточка «Лучший выбор» над Diamond — как в макете пакета. */
+.sp-stage__tier-flag {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -55%);
+  padding: 0.2cqh 1.4cqw;
+  border-radius: 50cqw;
+  background: linear-gradient(180deg, #d8a13f, #8c5a16);
+  color: #2a1608;
+  font-family: 'Cinzel', serif;
+  font-size: 1.7cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 0.2cqh 0.6cqw rgba(0, 0, 0, 0.6);
+}
 .sp-stage__tier-perks { display: flex; flex-direction: column; gap: 0.1cqh; max-width: 100%; }
 .sp-stage__tier-perks em {
   font-style: normal;
@@ -530,15 +593,32 @@
   white-space: nowrap;
 }
 
-/* Подписи под наградами («ПЫЛЬ ГЕРОЯ», «РУБИНЫ КРОВИ») — как в макете. */
-.sp-lrow__cell .sp-reward-bit { flex-direction: column; gap: 0.2cqh; }
+/* Ячейка награды: иконка, число, подпись — строго внутри нарисованной рамки.
+   В дне один тип награды, поэтому колонка помещается без ужимания. */
+.sp-lrow__cell .sp-reward-bit {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1cqh;
+  max-width: 100%;
+  line-height: 1.05;
+  overflow: hidden;
+}
+.sp-lrow__cell .sp-reward-ico { width: 5.4cqw; height: 5.4cqw; }
+.sp-lrow__cell .sp-reward-emoji { width: 5.4cqw; height: 5.4cqw; }
+.sp-lrow__cell .sp-reward-chest { width: 7cqw; height: 7cqw; }
+.sp-lrow__cell b { font-size: 2.5cqw; color: #f2e2bd; }
 .sp-lrow__cell .sp-reward-bit__label {
-  font-size: 1.7cqw;
+  max-width: 100%;
+  font-size: 1.5cqw;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #93867a;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.sp-lrow__cell .sp-reward-bit--big .sp-reward-bit__label { color: var(--r, #f6cd5f); }
 
 /* Меню правки раскладки пропуска (1.9.29) — тот же инструмент, что в альянсе. */
 .sp-stage__editor {

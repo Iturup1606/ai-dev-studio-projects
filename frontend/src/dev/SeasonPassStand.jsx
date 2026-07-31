@@ -5,26 +5,55 @@ import SeasonPassModal from '../components/SeasonPassModal';
 
 /**
  * Стенд экрана пропуска для сверки с макетом (только dev, /?stand=pass).
- * Данные — как в превью пакета: 17 уровень, 280/400 XP, три доступные награды.
+ * Данные — как в превью пакета: идёт 17-й день сезона из 30.
  */
+// Раскладка повторяет живую таблицу backend/season-pass-levels.js: один тип
+// награды в день, вехи 1 / 15 / 30. Стенд нужен для сверки с макетом, поэтому
+// важно, чтобы строки выглядели как в бою.
+const ROTATION = [
+  'crystals', 'gold', 'bloodRubies', 'wood', 'crystals', 'summonCards', 'gold', 'crystals', 'stone',
+  'heroDust', 'crystals', 'gold', 'summonCards', 'crystals', 'bloodRubies', 'wood', 'crystals',
+  'iron', 'summonCards', 'gold', 'crystals', 'stone', 'summonCards', 'crystals', 'bloodRubies',
+  'heroDust', 'summonCards',
+];
+const AMOUNT = {
+  crystals: { free: 50, gold: 50, diamond: 50 },
+  gold: { free: 87500, gold: 137500, diamond: 225000 },
+  bloodRubies: { free: 100, gold: 50, diamond: 50 },
+  wood: { free: 37500, gold: 72500, diamond: 140000 },
+  stone: { free: 30000, gold: 60000, diamond: 120000 },
+  iron: { free: 45000, gold: 85000, diamond: 190000 },
+  heroDust: { free: 75, gold: 225, diamond: 300 },
+  summonCards: { free: 1, gold: 1, diamond: 2 },
+};
+const MILESTONES = {
+  1: { free: { heroChoice: 'rare' }, gold: { heroChoice: 'epic' }, diamond: { heroChoice: 'legendary' } },
+  15: { free: { gear: 'rare' }, gold: { gearChoice: 'epic' }, diamond: { gearChoice: 'epic' } },
+  30: {
+    free: { heroChoice: 'rare', crystals: 200 },
+    gold: { heroChoice: 'epic', crystals: 200 },
+    diamond: { heroChoice: 'legendary', crystals: 400, cosmetic: 'season_frame' },
+  },
+};
+
+let rotationCursor = 0;
 const LEVELS = Array.from({ length: 30 }, (_, i) => {
   const level = i + 1;
-  const cell = (reward, claimed, claimable) => ({ reward, claimed, claimable });
   const unlocked = level <= 17;
   const done = level < 17;
-  if (level === 20) {
-    return {
-      level, unlocked,
-      free: cell({ chest: 'rare' }, false, false),
-      gold: cell({ gearChoice: 'epic' }, false, false),
-      diamond: cell({ gearChoice: 'legendary' }, false, false),
-    };
+  const cell = (reward) => ({ reward, claimed: done, claimable: unlocked && !done });
+  const milestone = MILESTONES[level];
+  if (milestone) {
+    return { level, unlocked, free: cell(milestone.free), gold: cell(milestone.gold), diamond: cell(milestone.diamond) };
   }
+  const type = ROTATION[rotationCursor];
+  rotationCursor += 1;
   return {
-    level, unlocked,
-    free: cell({ gold: 10000 + level * 500 }, done, unlocked && !done),
-    gold: cell({ gold: 25000 + level * 900, iron: level % 2 ? 10000 : 0 }, done, unlocked && !done),
-    diamond: cell({ bloodRubies: 50, gold: 70000 }, done, unlocked && !done),
+    level,
+    unlocked,
+    free: cell({ [type]: AMOUNT[type].free }),
+    gold: cell({ [type]: AMOUNT[type].gold }),
+    diamond: cell({ [type]: AMOUNT[type].diamond }),
   };
 });
 

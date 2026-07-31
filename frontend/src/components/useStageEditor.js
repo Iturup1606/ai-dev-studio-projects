@@ -65,27 +65,55 @@ export default function useStageEditor(enabledByDefault = false) {
     const elRect = el.getBoundingClientRect();
     // Тянем за правый нижний угол (12×12 px) — меняем размер, иначе двигаем.
     const resizing = (elRect.right - e.clientX) < 14 && (elRect.bottom - e.clientY) < 14;
+    const key = el.dataset.editKey;
+    // Иконки наград (1.9.30) — не блоки сцены: они стоят в потоке строки и
+    // повторяются в каждой из тридцати строк. Абсолютные проценты им не
+    // подходят, поэтому у них своя правка: сдвиг через transform и размер в
+    // пикселях. Один ключ на тип награды — двигается сразу весь тип.
+    const inline = el.dataset.editInline != null;
+    const prev = overrides[key] || {};
+    const tx = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(prev.transform || '');
     dragRef.current = {
-      key: el.dataset.editKey,
+      key,
+      inline,
       resizing,
       startX: e.clientX,
       startY: e.clientY,
       stageW: rect.width,
       stageH: rect.height,
+      pxW: elRect.width,
+      pxH: elRect.height,
+      baseTx: tx ? Number(tx[1]) : 0,
+      baseTy: tx ? Number(tx[2]) : 0,
       left: ((elRect.left - rect.left) / rect.width) * 100,
       top: ((elRect.top - rect.top) / rect.height) * 100,
       width: (elRect.width / rect.width) * 100,
       height: (elRect.height / rect.height) * 100,
     };
     el.setPointerCapture?.(e.pointerId);
-  }, [editing]);
+  }, [editing, overrides]);
 
   const onPointerMove = useCallback((e) => {
     const d = dragRef.current;
     if (!d) return;
+    const round = (n) => Math.round(n * 10) / 10;
+    if (d.inline) {
+      const px = e.clientX - d.startX;
+      const py = e.clientY - d.startY;
+      setOverrides((prev) => ({
+        ...prev,
+        [d.key]: {
+          ...prev[d.key],
+          ...(d.resizing
+            // Тянем по диагонали — иконка масштабируется пропорционально.
+            ? { width: `${round(Math.max(6, d.pxW + px))}px`, height: `${round(Math.max(6, d.pxH + px))}px` }
+            : { transform: `translate(${round(d.baseTx + px)}px, ${round(d.baseTy + py)}px)` }),
+        },
+      }));
+      return;
+    }
     const dx = ((e.clientX - d.startX) / d.stageW) * 100;
     const dy = ((e.clientY - d.startY) / d.stageH) * 100;
-    const round = (n) => Math.round(n * 10) / 10;
     setOverrides((prev) => ({
       ...prev,
       [d.key]: d.resizing

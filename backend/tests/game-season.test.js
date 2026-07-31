@@ -11,7 +11,9 @@ const {
 const { spendResource } = require('../resources');
 const { recordEconomyDelta, publicEconomyTelemetry } = require('../economy-telemetry');
 const { applyPvpSeasonOutcome } = require('../pvp-season');
-const { SEASON_PASS_DAYS, CLAIM_ALL_COST, DIAMOND_PASS_PRICE } = require('../season-pass');
+const { CLAIM_ALL_COST } = require('../season-pass');
+const { SEASON_PASS_LEVELS, TRACKS: PASS_TRACKS } = require('../season-pass-levels');
+const { simulateSeasonEconomy } = require('../season-economy-simulator');
 const { attackSeasonFinale, publicSeasonFinale } = require('../season-finale');
 const { startReturningCampaign, returningQuestProgress, publicReturningCampaign, claimReturningQuest } = require('../returning-quests');
 const { simulateFirstSession } = require('../first-session-simulator');
@@ -90,20 +92,42 @@ describe('unified 30-day game season', () => {
     assert.equal(result.seasonPointsDelta, 2);
   });
 
-  it('keeps Diamond Pass crystal refund below the 600 cap', () => {
-    const total = SEASON_PASS_DAYS.reduce((sum, day) => sum + (day.diamond.crystals || 0), 0);
-    assert.equal(total, 550);
-    assert.ok(total <= 600);
-    assert.ok(total / DIAMOND_PASS_PRICE <= 0.25, 'пропуск не должен печатать алмазы');
+  it('пропуск не выдаёт алмазы дешевле магазина', () => {
+    // Гейт считается по ЖИВОЙ таблице (1.9.30). Прежняя версия проверяла
+    // мёртвую копию таблицы, которую сервер уже не отдавал, — и потому не
+    // заметила бы никакой правки наград.
+    const gate = simulateSeasonEconomy().gates.find((g) => g.id === 'pass_crystal_rate');
+    assert.ok(gate, 'гейт курса алмазов должен существовать');
+    assert.ok(gate.pass, `пропуск печатает алмазы: ${gate.value} 💎/$`);
+  });
+
+  it('сезонные итоги алмазов и рубинов — те, что задал владелец', () => {
+    const cumulative = (key, track) => {
+      const upTo = PASS_TRACKS.slice(0, PASS_TRACKS.indexOf(track) + 1);
+      return SEASON_PASS_LEVELS.reduce(
+        (sum, row) => sum + upTo.reduce((s, tr) => s + (Number(row[tr]?.[key]) || 0), 0),
+        0,
+      );
+    };
+    assert.deepEqual(PASS_TRACKS.map((tr) => cumulative('crystals', tr)), [600, 1200, 2000]);
+    assert.deepEqual(PASS_TRACKS.map((tr) => cumulative('bloodRubies', tr)), [300, 450, 600]);
   });
 
   it('платные дорожки не проигрывают более дешёвым ни по одной валюте', () => {
-    const totals = (track) => SEASON_PASS_DAYS.reduce((acc, day) => {
-      for (const [key, value] of Object.entries(day[track] || {})) {
-        if (typeof value === 'number') acc[key] = (acc[key] || 0) + value;
-      }
-      return acc;
-    }, {});
+    // Считаем НАКОПИТЕЛЬНО: владелец Gold забирает и free-, и gold-строку, а
+    // владелец Diamond — все три. Сравнение «линия против линии» здесь ничего
+    // не значит: в таблице лежат добавки, а не итоги дорожки.
+    const totals = (track) => {
+      const upTo = PASS_TRACKS.slice(0, PASS_TRACKS.indexOf(track) + 1);
+      return SEASON_PASS_LEVELS.reduce((acc, day) => {
+        for (const tr of upTo) {
+          for (const [key, value] of Object.entries(day[tr] || {})) {
+            if (typeof value === 'number') acc[key] = (acc[key] || 0) + value;
+          }
+        }
+        return acc;
+      }, {});
+    };
     const free = totals('free');
     const gold = totals('gold');
     const diamond = totals('diamond');
@@ -115,16 +139,23 @@ describe('unified 30-day game season', () => {
 
   it('makes bulk claiming free and keeps the final reward after reset', () => {
     assert.equal(CLAIM_ALL_COST, 0);
-    const day30 = SEASON_PASS_DAYS.find((day) => day.day === 30);
-    assert.deepEqual(day30.free, { hero: 'rare' });
-    assert.deepEqual(day30.gold, { hero: 'epic' });
-    assert.deepEqual(day30.diamond, { hero: 'legendary' });
+    // Финал сезона — герои и алмазы: и то и другое переживает сезонный сброс.
+    const day30 = SEASON_PASS_LEVELS.find((day) => day.level === 30);
+    assert.equal(day30.free.heroChoice, 'rare');
+    assert.equal(day30.gold.heroChoice, 'epic');
+    assert.equal(day30.diamond.heroChoice, 'legendary');
   });
 
-  it('introduces the first guaranteed legendary gear on day 14', () => {
-    const before = SEASON_PASS_DAYS.slice(0, 13);
-    assert.equal(before.some((day) => day.free.gear === 'legendary' || day.gold.gear === 'legendary' || day.diamond.gear === 'legendary'), false);
-    assert.equal(SEASON_PASS_DAYS[13].diamond.gear, 'legendary');
+  it('снаряжение выдаётся ровно один раз — на 15-й день', () => {
+    // Решение владельца: «на 15 день рар шмотка бесплатный, 10 и 30 пасс эпик».
+    const gearDays = SEASON_PASS_LEVELS
+      .filter((day) => PASS_TRACKS.some((tr) => day[tr]?.gear || day[tr]?.gearChoice))
+      .map((day) => day.level);
+    assert.deepEqual(gearDays, [15]);
+    const day15 = SEASON_PASS_LEVELS.find((day) => day.level === 15);
+    assert.equal(day15.free.gear, 'rare');
+    assert.equal(day15.gold.gearChoice, 'epic');
+    assert.equal(day15.diamond.gearChoice, 'epic');
   });
 
   it('aggregates seasonal resource sources and sinks', () => {

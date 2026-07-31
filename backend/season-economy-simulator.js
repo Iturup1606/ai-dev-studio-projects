@@ -2,7 +2,8 @@
 
 const { DAILY_QUEST_DEFS } = require('./daily-quests');
 const { heroLevelUpCost, resourceProductionPerHour } = require('./economy');
-const { SEASON_PASS_DAYS, DIAMOND_PASS_PRICE } = require('./season-pass');
+const { SEASON_PASS_LEVELS, TRACKS: PASS_TRACKS } = require('./season-pass-levels');
+const { listRealShopProducts, getRealShopProduct } = require('./shop-catalog');
 const { TERRITORY_TIER_YIELD, TERRITORY_CAP_HOURS } = require('./territory');
 const { BUILDING_IDS, MAX_BUILDING_LEVEL, upgradeCostFor } = require('./buildings-progression');
 
@@ -27,8 +28,37 @@ function seededRandom(seed = 113) {
   };
 }
 
+/**
+ * Сколько ресурса даёт дорожка за сезон — НАКОПИТЕЛЬНО.
+ *
+ * Владелец Diamond забирает и free-, и gold-, и diamond-строку каждого дня
+ * (см. pendingSeasonPassClaims), поэтому считать только «свою» линию, как
+ * делала прежняя версия, значило недооценивать доход платящей когорты.
+ */
 function sumReward(track, key) {
-  return SEASON_PASS_DAYS.reduce((sum, day) => sum + (Number(day[track]?.[key]) || 0), 0);
+  const upTo = PASS_TRACKS.slice(0, PASS_TRACKS.indexOf(track) + 1);
+  return SEASON_PASS_LEVELS.reduce(
+    (sum, row) => sum + upTo.reduce((s, tr) => s + (Number(row[tr]?.[key]) || 0), 0),
+    0,
+  );
+}
+
+/** Лучший курс алмазов в магазине, 💎 за доллар. */
+function bestCrystalRate() {
+  let best = 0;
+  for (const product of listRealShopProducts()) {
+    const crystals = Number(product?.reward?.crystals) || 0;
+    const usd = Number(product?.priceUsd) || 0;
+    // Только чистые алмазные наборы: у комплектов в цене сидит ещё и товар.
+    if (!crystals || !usd || Object.keys(product.reward || {}).length !== 1) continue;
+    best = Math.max(best, crystals / usd);
+  }
+  return best;
+}
+
+/** Цена дорожки пропуска в долларах — из того же каталога, что и продажа. */
+function passPriceUsd(productId) {
+  return Number(getRealShopProduct(productId)?.priceUsd) || 0;
 }
 
 function tierForPoints(points) {
@@ -187,8 +217,17 @@ function simulateSeasonEconomy({ seed = 113 } = {}) {
   }
   const cohorts = Object.fromEntries(Object.keys(COHORTS).map((id) => [id, summarizeCohort(players, id)]));
   const legendSharePct = players.filter((row) => row.pvpTier === 'legend').length / players.length * 100;
+  // Гейт «пропуск не печатает алмазы» (1.9.30). Раньше он сравнивал выдачу с
+  // условным 💎-бюджетом дорожки, причём по МЁРТВОЙ таблице, которую сервер уже
+  // не отдавал. Теперь сравниваем с тем, что игрок купил бы на те же деньги
+  // прямым набором: пропуск не должен быть выгоднее алмазного пака.
+  const crystalRate = bestCrystalRate();
+  const passRates = {
+    gold: sumReward('gold', 'crystals') / (passPriceUsd('season_pass_gold') || 1),
+    diamond: sumReward('diamond', 'crystals') / (passPriceUsd('season_pass_diamond') || 1),
+  };
+  const worstPassRate = Math.max(passRates.gold, passRates.diamond);
   const diamondRefund = sumReward('diamond', 'crystals');
-  const diamondRefundRatio = diamondRefund / DIAMOND_PASS_PRICE;
   // Эталон 1.4.2 (расчёт на реальных функциях): newcomer ~15%, regular ~64%,
   // active ~94% улучшений за сезон; 100% (190/190) не достигает никто.
   const maxBuildingPct = Math.max(...Object.values(cohorts).map((cohort) => cohort.medianBuildingUpgradesPct));
@@ -198,7 +237,7 @@ function simulateSeasonEconomy({ seed = 113 } = {}) {
     { id: 'legend_share', label: 'Легенда: 3–7% популяции', value: Number(legendSharePct.toFixed(1)), pass: legendSharePct >= 3 && legendSharePct <= 7 },
     { id: 'active_epic', label: 'Первый эпик активного F2P: день 7–12', value: cohorts.active.medianEpicCraftDay, pass: cohorts.active.medianEpicCraftDay >= 7 && cohorts.active.medianEpicCraftDay <= 12 },
     { id: 'first_legendary', label: 'Первый легендарный предмет активного F2P: день 13–14', value: cohorts.active.medianLegendaryCraftDay, pass: cohorts.active.medianLegendaryCraftDay >= 13 && cohorts.active.medianLegendaryCraftDay <= 14 },
-    { id: 'diamond_refund', label: 'Возврат Diamond Pass ≤25%', value: Number((diamondRefundRatio * 100).toFixed(1)), pass: diamondRefundRatio <= 0.25 },
+    { id: 'pass_crystal_rate', label: `Алмазы пропуска не дешевле магазина (≤${crystalRate.toFixed(0)} 💎/$)`, value: Number(worstPassRate.toFixed(1)), pass: worstPassRate <= crystalRate },
     { id: 'buildings_no_full', label: 'Здания: 100% улучшений недостижимо ни для одной когорты', value: Number(maxBuildingPct.toFixed(1)), pass: maxBuildingPct < 100 },
     { id: 'buildings_newcomer_min', label: 'Здания: новичок ≥10% улучшений за сезон', value: Number(cohorts.newcomer.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.newcomer.medianBuildingUpgradesPct >= 10 },
     { id: 'buildings_regular_max', label: 'Здания: обычный F2P ≤85% улучшений за сезон', value: Number(cohorts.regular.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.regular.medianBuildingUpgradesPct <= 85 },
@@ -211,7 +250,12 @@ function simulateSeasonEconomy({ seed = 113 } = {}) {
     assumptions: { avgPveGold: AVG_PVE_GOLD, cohorts: COHORTS },
     cohorts,
     legendSharePct: Number(legendSharePct.toFixed(1)),
-    diamondPass: { price: DIAMOND_PASS_PRICE, crystalRefund: diamondRefund, refundPct: Number((diamondRefundRatio * 100).toFixed(1)) },
+    diamondPass: {
+      priceUsd: passPriceUsd('season_pass_diamond'),
+      crystalRefund: diamondRefund,
+      crystalRatePerUsd: Number(passRates.diamond.toFixed(1)),
+      shopRatePerUsd: Number(crystalRate.toFixed(1)),
+    },
     gates,
     passed: gates.every((gate) => gate.pass),
     players,
