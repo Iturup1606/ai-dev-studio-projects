@@ -3,8 +3,8 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt } from '../utils/gameFormat';
 import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { useStageBox } from './useStageEditor';
 import { AllianceRoleModal, lastSeenLabel } from './AllianceMembersPanel';
-import AllianceSettingsSheet from './AllianceSettingsSheet';
 import './AllianceStage.css';
 import './AllianceMembersStage.css';
 
@@ -41,14 +41,13 @@ function KickSheet({ member, onConfirm, onClose, t }) {
 export default function AllianceMembersStage({ userId, guild, isMagister, onUpdate, onLeave, onOpenSettings }) {
   const { t } = useI18n();
   const L = ALLIANCE_LAYOUT.MEMBERS;
+  const { at, tab } = useStageBox();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [menuFor, setMenuFor] = useState(null);
   const [roleTarget, setRoleTarget] = useState(null);
   const [kickTarget, setKickTarget] = useState(null);
   const [inviteMsg, setInviteMsg] = useState('');
-  // Настройки альянса открываются отсюда (1.9.26): на «Развитии» их больше нет.
-  const [showSettings, setShowSettings] = useState(false);
   const now = Date.now();
 
   const activityByUser = useMemo(() => {
@@ -113,13 +112,11 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       {kickTarget && (
         <KickSheet member={kickTarget} t={t} onClose={() => setKickTarget(null)} onConfirm={() => kick(kickTarget.id)} />
       )}
-      {showSettings && (
-        <AllianceSettingsSheet userId={userId} guild={guild} onUpdate={onUpdate} onClose={() => setShowSettings(false)} />
-      )}
 
       <input
         className="al-stage__box al-mems__search"
-        style={box(L.search)}
+        data-edit-key={`${tab}.search`}
+        style={at('search', L.search)}
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -132,14 +129,15 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
           key={id}
           type="button"
           className={`al-stage__box al-stage__hit al-mems__filter${filter === id ? ' is-active' : ''}`}
-          style={box({ left: L.filters.cols[i][0], top: L.filters.top, width: L.filters.cols[i][1], height: L.filters.height })}
+          data-edit-key={`${tab}.filter${i}`}
+          style={at(`filter${i}`, { left: L.filters.cols[i][0], top: L.filters.top, width: L.filters.cols[i][1], height: L.filters.height })}
           onClick={() => setFilter(id)}
         >
           {t(`alliance.members.filter_${id}`)} {counts[id]}
         </button>
       ))}
 
-      <div className="al-stage__box al-stage__scroll al-mems__list" style={box(L.list)}>
+      <div className="al-stage__box al-stage__scroll al-mems__list" data-edit-key={`${tab}.list`} style={at('list', L.list)}>
         {visible.length === 0 && <p className="al-mems__empty">{t('alliance.members.nothingFound')}</p>}
         {visible.map((m) => {
           const act = activityByUser[m.id];
@@ -183,7 +181,8 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       <button
         type="button"
         className="al-stage__box al-stage__hit al-stage__cta al-mems__action"
-        style={box({ left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
+        data-edit-key={`${tab}.btnInvite`}
+        style={at('btnInvite', { left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
         onClick={invite}
       >
         {t('alliance.members.invite')}
@@ -191,8 +190,9 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       <button
         type="button"
         className="al-stage__box al-stage__hit al-stage__cta al-mems__action"
-        style={box({ left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
-        onClick={() => (isMagister ? setShowSettings(true) : handleLeave())}
+        data-edit-key={`${tab}.btnManage`}
+        style={at('btnManage', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
+        onClick={() => (isMagister ? onOpenSettings?.() : handleLeave())}
       >
         {isMagister ? t('alliance.members.manage') : t('alliance.leave')}
       </button>

@@ -3,6 +3,7 @@ import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import { allianceAsset } from '../utils/allianceAssets';
 import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
 import './AllianceBattlesPanel.css';
 
@@ -32,6 +33,7 @@ function fmtCountdown(ms) {
 
 export default function AllianceBattlesPanel({ guild, onOpen }) {
   const L = ALLIANCE_LAYOUT.BATTLES;
+  const { at: editAt, tab } = useStageBox();
   const { t } = useI18n();
   const boss = guild?.boss || null;
   const war = guild?.activeWar || null;
@@ -79,20 +81,21 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
     <>
       {cards.map((card, i) => {
         const base = L.cardTops[i];
-        const at = (rect) => box({ ...rect, top: base + rect.top });
+        const at = (key, rect) => editAt(`${key}${i}`, { ...rect, top: base + rect.top });
         return (
           <React.Fragment key={card.id}>
-            <div className="al-stage__box al-battles__art" style={at(L.art)}>
+            <div className="al-stage__box al-battles__art" data-edit-key={`${tab}.art${i}`} style={at('art', L.art)}>
               <img src={card.art} alt="" className="al-stage__art" loading="lazy" />
             </div>
 
-            <div className="al-stage__box al-battles__title" style={at(L.title)}>{card.title}</div>
+            <div className="al-stage__box al-battles__title" data-edit-key={`${tab}.title${i}`} style={at('title', L.title)}>{card.title}</div>
 
             {card.lines.map((line, k) => (
               <div
                 key={k}
                 className="al-stage__box al-stage__line al-battles__line"
-                style={at(k === 0 ? L.line1 : L.line2)}
+                data-edit-key={`${tab}.line${k}${i}`}
+                style={at(`line${k}`, k === 0 ? L.line1 : L.line2)}
               >
                 <span aria-hidden>{line.icon}</span>
                 {line.text}
@@ -102,7 +105,8 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
             <button
               type="button"
               className="al-stage__box al-stage__hit al-stage__cta al-battles__cta"
-              style={at(L.cta)}
+              data-edit-key={`${tab}.cta${i}`}
+              style={at('cta', L.cta)}
               onClick={() => onOpen?.(card.id)}
             >
               {card.cta}

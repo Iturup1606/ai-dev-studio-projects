@@ -11,7 +11,12 @@ import { EmblemBuilder } from './AllianceEmblem';
  * технологии; управление альянсом открывается из «Участников» кнопкой
  * «Управление» и доступно только Магистру.
  */
-export default function AllianceSettingsSheet({ userId, guild, onUpdate, onClose }) {
+/**
+ * @param {boolean} props.fullscreen — раздел на весь экран (пятая вкладка,
+ *   1.9.27) вместо всплывающего листа: владелец просил открывать настройки
+ *   полноэкранно, как остальные разделы.
+ */
+export default function AllianceSettingsSheet({ userId, guild, onUpdate, onClose, fullscreen = false }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -41,9 +46,8 @@ export default function AllianceSettingsSheet({ userId, guild, onUpdate, onClose
     setBusy(false);
   }
 
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet alliance-settings-sheet" onClick={(e) => e.stopPropagation()}>
+  const body = (
+    <>
         <h3 className="confirm-sheet__title">{t('alliance.hq.settings')}</h3>
         <EmblemBuilder emblem={form.emblem} onChange={(e) => setForm({ ...form, emblem: e })} />
         <input
@@ -74,11 +78,17 @@ export default function AllianceSettingsSheet({ userId, guild, onUpdate, onClose
           onChange={(ev) => setForm({ ...form, minLordLevel: parseInt(ev.target.value, 10) || 1 })}
         />
         {error && <p className="sheet-error">{error}</p>}
-        <div className="confirm-sheet__actions">
-          <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="btn confirm-sheet__ok" disabled={busy} onClick={save}>{t('common.save')}</button>
-        </div>
+      <div className="confirm-sheet__actions">
+        <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn confirm-sheet__ok" disabled={busy} onClick={save}>{t('common.save')}</button>
       </div>
+    </>
+  );
+
+  if (fullscreen) return <div className="alliance-settings-full">{body}</div>;
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet alliance-settings-sheet" onClick={(e) => e.stopPropagation()}>{body}</div>
     </div>
   );
 }

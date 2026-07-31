@@ -5,7 +5,7 @@ import ResourceIcon from './ResourceIcon';
 import { AllianceEmblem } from './AllianceEmblem';
 import { allianceBg } from '../utils/allianceAssets';
 import { ALLIANCE_LAYOUT, box } from './allianceLayout';
-import useStageEditor from './useStageEditor';
+import useStageEditor, { StageEditContext } from './useStageEditor';
 import './AllianceStage.css';
 
 /**
@@ -28,7 +28,6 @@ export default function AllianceStage({
   resources,
   onHome,
   onTab,
-  onOpenSettings,
   canEditSettings = false,
   children,
 }) {
@@ -46,38 +45,44 @@ export default function AllianceStage({
       ref={editor.stageRef}
       {...editor.handlers}
     >
-      {/* Планка ресурсов — в верхней рамке фона. */}
-      <div className="al-stage__box al-stage__topbar" data-edit-key={`${tab}.topbar`} style={at('topbar', shell.topbar)}>
-        <button type="button" className="al-stage__hit al-stage__home" onClick={onHome}>
-          <span aria-hidden>‹</span> {t('alliance.topBar.home')}
-        </button>
-        {TREASURY_RES.map((res) => (
-          <span key={res} className="al-stage__res">
-            <ResourceIcon type={res} size="sm" />
-            {fmt(Math.floor(resources?.[res] || 0))}
-          </span>
-        ))}
-      </div>
+      {/* Планка: «Домой» и каждый ресурс — отдельный блок (1.9.27), чтобы их
+          можно было двигать поштучно в режиме правки. */}
+      <button
+        type="button"
+        className="al-stage__box al-stage__hit al-stage__home"
+        data-edit-key={`${tab}.home`}
+        style={at('home', shell.home)}
+        onClick={onHome}
+      >
+        <span aria-hidden>‹</span> {t('alliance.topBar.home')}
+      </button>
+      {TREASURY_RES.map((res, i) => (
+        <span
+          key={res}
+          className="al-stage__box al-stage__res"
+          data-edit-key={`${tab}.res${i}`}
+          style={at(`res${i}`, shell.res?.[i])}
+        >
+          <ResourceIcon type={res} size="sm" />
+          {fmt(Math.floor(resources?.[res] || 0))}
+        </span>
+      ))}
 
-      {/* Герб — в квадратную/щитовую рамку шапки. */}
+      {/* Герб — в свою рамку шапки. */}
       <div className="al-stage__box al-stage__emblem" data-edit-key={`${tab}.emblem`} style={at('emblem', shell.emblem)}>
         <AllianceEmblem emblem={guild?.emblem} size={64} />
       </div>
 
-      {/* Название, уровень и состав — в полосы шапки. У «Участников» полосы
-          две (слева и справа от щита), у остальных фонов одна широкая. */}
-      <div className="al-stage__box al-stage__ident" data-edit-key={`${tab}.ident`} style={at('ident', shell.ident)}>
-        <b className="al-stage__name">[{guild?.tag}] {guild?.name}</b>
-        <span className="al-stage__lvl">{t('alliance.lvlShort', { n: guild?.level })}</span>
-        {!shell.identRight && (
-          <span className="al-stage__members"><span aria-hidden>👥</span> {guild?.memberCount} / {guild?.maxMembers}</span>
-        )}
-      </div>
-      {shell.identRight && (
-        <div className="al-stage__box al-stage__ident" data-edit-key={`${tab}.identRight`} style={at('identRight', shell.identRight)}>
-          <span className="al-stage__members"><span aria-hidden>👥</span> {guild?.memberCount} / {guild?.maxMembers}</span>
-        </div>
-      )}
+      {/* Название, уровень и состав — тоже по отдельности. */}
+      <b className="al-stage__box al-stage__name" data-edit-key={`${tab}.name`} style={at('name', shell.name)}>
+        [{guild?.tag}] {guild?.name}
+      </b>
+      <span className="al-stage__box al-stage__lvl" data-edit-key={`${tab}.lvl`} style={at('lvl', shell.lvl)}>
+        {t('alliance.lvlShort', { n: guild?.level })}
+      </span>
+      <span className="al-stage__box al-stage__members" data-edit-key={`${tab}.members`} style={at('members', shell.members)}>
+        <span aria-hidden>👥</span> {guild?.memberCount} / {guild?.maxMembers}
+      </span>
 
       {/* Пять вкладок — в свои плашки. Подпись, без иконок: так на макете. */}
       {sections.map((id, i) => {
@@ -97,23 +102,24 @@ export default function AllianceStage({
         );
       })}
 
-      {/* Пятая плашка фона освободилась после чата (он живёт в почте) —
-          отдана настройкам альянса. Менять их может только Магистр, поэтому
-          остальным кнопка неактивна. */}
+      {/* Пятая плашка — раздел «Настройки» (1.9.27): открывается на весь
+          экран, как остальные разделы. Менять их может только Магистр. */}
       {shell.tabs.cols[4] && (
         <button
           type="button"
-          className="al-stage__box al-stage__hit al-stage__tab"
+          className={`al-stage__box al-stage__hit al-stage__tab${tab === 'settings' ? ' is-active' : ''}`}
           data-edit-key={`${tab}.tab4`}
           style={at('tab4', { left: shell.tabs.cols[4][0], top: shell.tabs.top, width: shell.tabs.cols[4][1], height: shell.tabs.height })}
           disabled={!canEditSettings}
-          onClick={onOpenSettings}
+          onClick={() => onTab('settings')}
         >
           {t('alliance.sections.settings')}
         </button>
       )}
 
-      {children}
+      <StageEditContext.Provider value={{ at, tab }}>
+        {children}
+      </StageEditContext.Provider>
 
       {/* Меню правки: включается «✎», блоки таскаются пальцем, угол тянется
           за правый нижний край. Значения — в процентах сцены, как в

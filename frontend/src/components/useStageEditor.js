@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 /**
  * Режим правки раскладки альянса (1.9.26, просьба владельца: «включи меню
@@ -15,6 +15,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  */
 
 const STORAGE_KEY = 'aob_alliance_layout_edit';
+
+/**
+ * Контекст правки для панелей разделов: они не знают про редактор, но берут
+ * отсюда обёртку `at(key, rect)` — стиль блока с учётом ручного смещения.
+ */
+export const StageEditContext = createContext({ at: (_key, rect) => rect, tab: '' });
+
+/** Хелпер панели: стиль блока с учётом правок + имя текущей вкладки. */
+export function useStageBox() {
+  return useContext(StageEditContext);
+}
 
 function readSaved() {
   try {

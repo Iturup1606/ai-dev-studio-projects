@@ -811,3 +811,6 @@
   padding: 0;
 }
 .tab-content.alliance-v2 > .al-stage { flex: 1 1 auto; }
+
+/* Настройки альянса как полноэкранный раздел (1.9.27). */
+.alliance-settings-full { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 12px; }

@@ -112,9 +112,9 @@ describe('альянс: каркас по макету', () => {
   it('сверху — планка «‹ ДОМОЙ» и четыре ресурса в рамке фона (1.9.25)', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
-    // Планка — зона сцены, а не отдельная вёрстка поверх фона.
-    const bar = container.querySelector('.al-stage .al-stage__topbar');
-    expect(bar).toBeTruthy();
+    // 1.9.27: планка разобрана поэлементно — «Домой» и каждый ресурс это
+    // самостоятельный блок сцены, который можно двигать отдельно.
+    expect(container.querySelector('.al-stage__home')).toBeTruthy();
     const values = [...container.querySelectorAll('.al-stage__res')].map((n) => n.textContent);
     expect(values.length).toBe(4); // те же ресурсы, что принимает казна
     expect(values[0]).toMatch(/5\.2/); // 5 240 000 золота

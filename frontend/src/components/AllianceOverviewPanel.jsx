@@ -6,6 +6,7 @@ import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
 import { allianceAsset } from '../utils/allianceAssets';
 import { ALLIANCE_LAYOUT, box } from './allianceLayout';
+import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
 import './AllianceOverviewPanel.css';
 
@@ -47,6 +48,8 @@ export default function AllianceOverviewPanel({
 }) {
   const { t } = useI18n();
   const L = ALLIANCE_LAYOUT.OVERVIEW;
+  // Каждый блок раздела двигается отдельно в режиме правки (1.9.27).
+  const { at, tab } = useStageBox();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [editAnnounce, setEditAnnounce] = useState(false);
@@ -127,7 +130,8 @@ export default function AllianceOverviewPanel({
         <div
           key={card.key}
           className={`al-stage__box al-ov__stat al-ov__stat--${card.key}`}
-          style={box({ left: L.stats.cols[i][0], top: L.stats.top, width: L.stats.cols[i][1], height: L.stats.height })}
+          data-edit-key={`${tab}.stat${i}`}
+          style={at(`stat${i}`, { left: L.stats.cols[i][0], top: L.stats.top, width: L.stats.cols[i][1], height: L.stats.height })}
         >
           <NavIcon src={allianceAsset(card.icon)} alt="" className="al-ov__stat-icon" />
           <span className="al-ov__stat-label">{t(`alliance.overview.${card.key}`)}</span>
@@ -135,14 +139,15 @@ export default function AllianceOverviewPanel({
         </div>
       ))}
 
-      <div className="al-stage__box al-ov__title" style={box(L.todayTitle)}>{t('alliance.overview.today')}</div>
+      <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.todayTitle`} style={at('todayTitle', L.todayTitle)}>{t('alliance.overview.today')}</div>
       {TODAY_ROWS.map((row, i) => {
         const cell = today[row.key] || { used: 0, max: 0 };
         return (
           <div
             key={row.key}
             className="al-stage__box al-ov__today-item"
-            style={box({ left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height })}
+            data-edit-key={`${tab}.today${i}`}
+            style={at(`today${i}`, { left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height })}
           >
             <NavIcon src={allianceAsset(row.icon)} alt="" className="al-ov__today-icon" />
             <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
@@ -151,12 +156,13 @@ export default function AllianceOverviewPanel({
         );
       })}
 
-      <div className="al-stage__box al-ov__title" style={box(L.weekTitle)}>
+      <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.weekTitle`} style={at('weekTitle', L.weekTitle)}>
         {t('alliance.overview.weekActivity')} <span className="al-ov__count">{stars} / {target}</span>
       </div>
       <div
         className="al-stage__box al-ov__bar"
-        style={box(L.weekBar)}
+        data-edit-key={`${tab}.weekBar`}
+        style={at('weekBar', L.weekBar)}
         role="progressbar"
         aria-valuenow={stars}
         aria-valuemin={0}
@@ -174,7 +180,8 @@ export default function AllianceOverviewPanel({
             key={chest.id}
             type="button"
             className={`al-stage__box al-stage__hit al-ov__chest${chest.claimed ? ' is-claimed' : ''}${chest.reached ? ' is-ready' : ''}`}
-            style={box({ left: col[0], top: L.chests.top, width: col[1], height: L.chests.height })}
+            data-edit-key={`${tab}.chest${i}`}
+            style={at(`chest${i}`, { left: col[0], top: L.chests.top, width: col[1], height: L.chests.height })}
             disabled={!ready || Boolean(busy)}
             onClick={() => claimChest(chest.id)}
           >
@@ -185,20 +192,21 @@ export default function AllianceOverviewPanel({
         );
       })}
 
-      <div className="al-stage__box al-ov__title" style={box(L.treasuryTitle)}>{t('alliance.overview.treasury')}</div>
+      <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.treasuryTitle`} style={at('treasuryTitle', L.treasuryTitle)}>{t('alliance.overview.treasury')}</div>
       {TREASURY_RES.map((res, i) => (
         <span
           key={res}
           className="al-stage__box al-ov__treasury-item"
-          style={box({ left: L.treasury.cols[i][0], top: L.treasury.top, width: L.treasury.cols[i][1], height: L.treasury.height })}
+          data-edit-key={`${tab}.treas${i}`}
+          style={at(`treas${i}`, { left: L.treasury.cols[i][0], top: L.treasury.top, width: L.treasury.cols[i][1], height: L.treasury.height })}
         >
           <ResourceIcon type={res} size="sm" />
           {fmt(guild?.treasury?.[res] || 0)}
         </span>
       ))}
 
-      <div className="al-stage__box al-ov__title" style={box(L.announceTitle)}>{t('alliance.overview.announcement')}</div>
-      <div className="al-stage__box al-ov__announce" style={box(L.announce)}>
+      <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.announceTitle`} style={at('announceTitle', L.announceTitle)}>{t('alliance.overview.announcement')}</div>
+      <div className="al-stage__box al-ov__announce" data-edit-key={`${tab}.announce`} style={at('announce', L.announce)}>
         {editAnnounce ? (
           <div className="al-ov__announce-edit">
             <textarea
@@ -229,7 +237,8 @@ export default function AllianceOverviewPanel({
       <button
         type="button"
         className="al-stage__box al-stage__hit al-stage__cta al-ov__action"
-        style={box({ left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
+        data-edit-key={`${tab}.btnDonate`}
+        style={at('btnDonate', { left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
         disabled={busy === 'donate'}
         onClick={donateAll}
       >
@@ -238,7 +247,8 @@ export default function AllianceOverviewPanel({
       <button
         type="button"
         className="al-stage__box al-stage__hit al-stage__cta al-ov__action"
-        style={box({ left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
+        data-edit-key={`${tab}.btnQuests`}
+        style={at('btnQuests', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
         onClick={onOpenQuests}
       >
         {t('alliance.overview.quests')}

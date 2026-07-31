@@ -885,8 +885,6 @@ function AllianceScreen({
   const [tab, setTab] = useState('overview');
   // Подэкран «Битв»: null — три карточки, иначе открытый режим.
   const [battleView, setBattleView] = useState(null);
-  // Настройки альянса — пятая плашка шапки (1.9.26), только для Магистра.
-  const [showSettings, setShowSettings] = useState(false);
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -923,15 +921,6 @@ function AllianceScreen({
           название, вкладки и содержимое ложатся в нарисованные рамки
           (координаты — allianceLayout.js). Раньше поверх фона шла обычная
           вёрстка, и получались двойные рамки и «шапка на шапке». */}
-      {showSettings && (
-        <AllianceSettingsSheet
-          userId={userId}
-          guild={guild}
-          onUpdate={updateGuild}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
-
       <AllianceStage
         tab={tab}
         sections={SECTIONS}
@@ -939,7 +928,6 @@ function AllianceScreen({
         resources={resources}
         onHome={onHome}
         onTab={(id) => { setTab(id); setBattleView(null); }}
-        onOpenSettings={() => setShowSettings(true)}
         canEditSettings={isMagister}
       >
         {tab === 'overview' && (
@@ -964,14 +952,23 @@ function AllianceScreen({
             isMagister={isMagister}
             onUpdate={updateGuild}
             onLeave={onLeave}
-            onOpenSettings={() => setTab('development')}
+            onOpenSettings={() => setTab('settings')}
           />
         )}
 
         {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
             живут в прокручиваемой области внутри рамки контента. */}
-        {(tab === 'development' || (tab === 'battles' && battleView)) && (
+        {(tab === 'development' || tab === 'settings' || (tab === 'battles' && battleView)) && (
           <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
+            {tab === 'settings' && (
+              <AllianceSettingsSheet
+                userId={userId}
+                guild={guild}
+                onUpdate={updateGuild}
+                onClose={() => setTab('overview')}
+                fullscreen
+              />
+            )}
             {tab === 'development' && (
               <AllianceHQPanel
                 userId={userId}
