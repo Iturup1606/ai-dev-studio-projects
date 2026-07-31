@@ -12,6 +12,9 @@ const REWARD_LIMITS = Object.freeze({
   crystals: 10_000,
   summonCards: 100,
   heroDust: 100_000,
+  // 1.9.28: рубины нужны письму с остатками сезонного пропуска — на дорожке
+  // Diamond их 650 за сезон, и терять их при сбросе нельзя.
+  bloodRubies: 10_000,
 });
 const MAX_MAILBOX_SIZE = 100;
 // Рассылка по сотням профилей = сотня KV-записей: сохраняем получателей
@@ -572,7 +575,13 @@ function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk 
     if (!user) return res.status(404).json({ error: 'not found' });
     try {
       const claimed = claimMailReward(user, req.body?.mailId, (rewards, mail) => {
-        ac.applyResourceChange(user, rewards, {
+        // Рубины идут мимо ресурсного леджера — у них свой счётчик в профиле
+        // (account-talents). Остальное — обычным applyResourceChange.
+        const { bloodRubies, ...resources } = rewards || {};
+        if (bloodRubies > 0) {
+          require('./account-talents').addBloodRubies(user, bloodRubies, 'mail_reward');
+        }
+        ac.applyResourceChange(user, resources, {
           actionType: `mail_${mail.type || 'system'}`,
           requestId: req.securityContext?.requestId,
           transactionId: `mail:${mail.id}:${user.id}`,

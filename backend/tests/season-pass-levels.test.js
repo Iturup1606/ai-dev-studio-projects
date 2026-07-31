@@ -250,3 +250,64 @@ describe('бонусный сундук после финала', () => {
     assert.equal(sp.claimBonusChest(user).ok, false);
   });
 });
+
+describe('незабранное после сезона уходит письмом', () => {
+  const sp = require('../season-pass');
+  const gameSeason = require('../game-season');
+
+  const paidUser = () => ({
+    id: 'u_mail',
+    resources: { gold: 1000, wood: 0, stone: 0, iron: 0 },
+    mailbox: [],
+    seasonPass: {
+      seasonId: sp.seasonPassInfo().seasonPassId,
+      tier: 'diamond',
+      xp: 8000,
+      xpLog: [],
+      claimed: { free: [], gold: [], diamond: [] },
+    },
+  });
+
+  it('письмо содержит только то, что переживает сезонный сброс', () => {
+    // Требование пакета: «незабранные награды после сезона автоматически
+    // отправлять в почту». Но мягкие ресурсы сезон обнуляет, и письмо с ними
+    // было бы обходом сброса — поэтому в конверте только долгоживущее.
+    const user = paidUser();
+    gameSeason.rolloverUserSeason(user, Date.now());
+    const mail = (user.mailbox || []).find((m) => m.source === 'season_pass_leftovers');
+    assert.ok(mail, 'письмо с остатками пропуска должно прийти');
+    for (const soft of ['gold', 'wood', 'stone', 'iron']) {
+      assert.ok(!(soft in mail.rewards), `${soft} не должен уезжать письмом — он всё равно обнуляется`);
+    }
+    assert.ok(mail.rewards.crystals > 0 && mail.rewards.bloodRubies > 0, 'алмазы и рубины сохраняются');
+  });
+
+  it('письмо переживает чистку ящика при смене сезона', () => {
+    // Наградные письма прошлого сезона удаляются — наше должно добавляться
+    // ПОСЛЕ фильтра, иначе оно исчезало бы вместе с ними.
+    const user = paidUser();
+    user.mailbox = [{ id: 'old', rewards: { gold: 5000 }, createdAt: 1 }];
+    gameSeason.rolloverUserSeason(user, Date.now());
+    assert.ok(!user.mailbox.some((m) => m.id === 'old'), 'старое наградное письмо удалено');
+    assert.ok(user.mailbox.some((m) => m.source === 'season_pass_leftovers'), 'а новое — на месте');
+  });
+
+  it('игроку без незабранного письмо не приходит', () => {
+    // Именно free с нулём XP: у Diamond даже при нулевом опыте есть восемь
+    // уровней форы, и награды на них — законный остаток.
+    const user = paidUser();
+    user.seasonPass.tier = 'free';
+    user.seasonPass.xp = 0;
+    gameSeason.rolloverUserSeason(user, Date.now());
+    assert.ok(!(user.mailbox || []).some((m) => m.source === 'season_pass_leftovers'));
+  });
+
+  it('почта умеет выдавать рубины (иначе 650 за сезон терялись бы)', () => {
+    const { REWARD_LIMITS } = require('../mail-system');
+    assert.ok(REWARD_LIMITS.bloodRubies > 0, 'рубины должны быть в списке наград письма');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'mail-system.js'), 'utf8');
+    assert.match(src, /addBloodRubies\(user, bloodRubies, 'mail_reward'\)/, 'рубины идут мимо ресурсного леджера');
+  });
+});

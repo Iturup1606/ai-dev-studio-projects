@@ -263,6 +263,32 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
  * Переход в новый сезон без потери прогресса: обнуляем пропуска и
  * соревновательный зачёт арены, всё остальное игрок забирает с собой.
  */
+/**
+ * Что осталось незабранным в пропуске и переживёт сезонный сброс.
+ *
+ * Мягкие ресурсы сознательно пропускаем: они обнуляются вместе с сезоном, и
+ * письмо с ними было бы обходом сброса. Возвращаем null, если слать нечего.
+ */
+const SEASON_PASS_MAIL_KEEP = ['crystals', 'bloodRubies', 'summonCards', 'heroDust'];
+function collectSeasonPassLeftovers(user) {
+  if (!user?.seasonPass) return null;
+  let pending;
+  try {
+    pending = require('./season-pass').pendingSeasonPassClaims(user);
+  } catch {
+    return null;
+  }
+  const out = {};
+  for (const row of pending || []) {
+    for (const [key, value] of Object.entries(row.reward || {})) {
+      if (!SEASON_PASS_MAIL_KEEP.includes(key)) continue;
+      const n = Number(value) || 0;
+      if (n > 0) out[key] = (out[key] || 0) + n;
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function rolloverUserSeason(user, now = Date.now()) {
   const season = currentGameSeason(now);
   const previousSeasonId = user.gameSeasonId || null;
@@ -301,6 +327,16 @@ function rolloverUserSeason(user, now = Date.now()) {
     iron: 0,
   };
 
+  // Незабранные награды пропуска уходят письмом (1.9.28, требование пакета:
+  // «незабранные награды после сезона автоматически отправлять в почту»).
+  //
+  // ВАЖНО: шлём только то, что сезонный сброс переживает — рубины, алмазы,
+  // карты, пыль, героев и экипировку. Мягкие ресурсы (золото/дерево/камень/
+  // железо) в письмо не кладём: они всё равно обнуляются ниже, и письмо с ними
+  // стало бы обходом сброса — ровно поэтому наградные письма при смене сезона
+  // и удаляются.
+  const passMail = collectSeasonPassLeftovers(user);
+
   // Пропуска: покупка и выданные награды действуют один сезон.
   user.seasonPass = null;
   user.seasonRewardsClaimed = [];
@@ -311,6 +347,23 @@ function rolloverUserSeason(user, now = Date.now()) {
   // иначе неклеймленные награды старого сезона обходят сброс ресурсов.
   // Тот же фильтр, что и в hardResetUserForGameSeason; новости без наград остаются.
   user.mailbox = (user.mailbox || []).filter((mail) => !Object.values(mail?.rewards || {}).some((amount) => Number(amount) > 0));
+
+  // Письмо с незабранным кладём ПОСЛЕ чистки ящика: иначе фильтр выше, который
+  // выбрасывает наградные письма прошлого сезона, снёс бы и его.
+  if (passMail) {
+    try {
+      require('./mail-system').deliverRewardMail(user, {
+        title: 'Награды сезонного пропуска',
+        body: 'Незабранные награды прошлого сезона. Мягкие ресурсы в них не входят — они обнуляются вместе с сезоном.',
+        rewards: passMail,
+        source: 'season_pass_leftovers',
+        now,
+        expiresDays: 14,
+      });
+    } catch (e) {
+      console.warn('⚠️  season pass leftovers mail:', e.message);
+    }
+  }
 
   // Арена: очки в ноль, рейтинг подтягивается к базе наполовину.
   // Мягкий сброс неидемпотентен: если pvp-season уже перевёл игрока на этот

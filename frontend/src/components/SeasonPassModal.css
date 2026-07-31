@@ -190,3 +190,98 @@
   background: rgba(0, 0, 0, 0.25);
 }
 .sp-claimall__cost .resource-icon-wrap { width: 13px; height: 13px; }
+
+/* ── Пропуск на уровнях по пакету season-pass-ui-pack-v1 (1.9.28) ── */
+
+.sp-season { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+.sp-season__emblem { width: 46px; height: 46px; object-fit: contain; }
+.sp-season__text { display: flex; flex-direction: column; gap: 2px; }
+.sp-season__name {
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d84c3c;
+}
+
+/* Уровень и шкала опыта — как в макете: значок слева, полоса справа. */
+.sp-level { display: flex; align-items: center; gap: 10px; padding: 0 10px 8px; }
+.sp-level__badge {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  color: #f4e2bb;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+.sp-level__bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 22px;
+  border-radius: 11px;
+  border: 1px solid rgba(196, 155, 74, 0.6);
+  background: rgba(10, 8, 6, 0.9);
+  overflow: hidden;
+}
+.sp-level__bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7d1a16, #d63b2a);
+  transition: width 0.35s ease;
+}
+.sp-level__xp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: #f0e2c4;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.sp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 10px 8px; }
+.sp-tab {
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 155, 74, 0.45);
+  background: rgba(16, 12, 9, 0.92);
+  color: #bfa87c;
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sp-tab.is-active {
+  color: #f7e7c0;
+  border-color: rgba(232, 185, 77, 0.8);
+  background: linear-gradient(180deg, rgba(150, 36, 30, 0.95), rgba(78, 16, 14, 0.95));
+}
+
+/* Номер уровня в значке из пакета вместо надписи DAY. */
+.sp-daylabel { background-size: contain; background-repeat: no-repeat; background-position: center; }
+.sp-daylabel__n { font-size: 17px; }
+
+/* Вкладка «Задания»: за что даётся опыт. */
+.sp-tasks { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; }
+.sp-tasks__hint { margin: 0 0 2px; font-size: 12px; color: #a1927b; }
+.sp-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 110, 65, 0.45);
+  background: rgba(16, 12, 9, 0.92);
+}
+.sp-task__icon { width: 34px; height: 34px; object-fit: contain; }
+.sp-task__name { flex: 1 1 auto; font-size: 13px; color: #e6d3ae; }
+.sp-task__xp { font-size: 14px; color: #f0d79b; font-variant-numeric: tabular-nums; }
+.sp-tasks__bonus { margin: 4px 0 0; font-size: 12px; color: #7ee0a0; text-align: center; }
