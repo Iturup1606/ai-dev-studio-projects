@@ -25,8 +25,13 @@ async function loadHome(page, request, seed) {
 async function enterBuilding(page, cssSelector) {
   const bld = page.locator(cssSelector).first();
   await expect(bld).toBeVisible({ timeout: 10000 });
-  await bld.click({ force: true });
-  const enterBtn = page.getByRole('button', { name: /^войти$|^enter$/i }).first();
+  // Клик по координатам (даже force) получает верхний элемент под точкой:
+  // здания у левого края карты перекрывает хаб-панель с кошельком, и тест
+  // «уезжал» на страницу Solana Wallet. dispatchEvent доставляет клик самому
+  // зданию (та же техника, что у кнопки «пропустить анимацию» ниже).
+  await bld.dispatchEvent('click');
+  // Кнопка входа — по классу, а не по имени: подпись зависит от локали.
+  const enterBtn = page.locator('.iso-town__actions .iso-town__act--enter');
   await expect(enterBtn).toBeVisible({ timeout: 5000 });
   await enterBtn.click();
 }

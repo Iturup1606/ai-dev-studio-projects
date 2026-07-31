@@ -12,9 +12,16 @@ export async function bootstrapGuest(page, request, { nick = 'E2E Player', seed,
 
   // createGuest:true is required by the auth gate to mint a fresh guest — the
   // login-only rework stopped silently creating one from a bare userId.
-  const res = await request.post(`${API}/api/init`, {
-    data: { userId: clientId, deviceId, createGuest: true, profile: { first_name: nick } },
-  });
+  // Параллельные воркеры (4 проекта) упираются в rate-limit /api/init → 429.
+  // Это не ошибка приложения: повторяем с backoff, как настоящий клиент.
+  let res = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    res = await request.post(`${API}/api/init`, {
+      data: { userId: clientId, deviceId, createGuest: true, profile: { first_name: nick } },
+    });
+    if (res.status() !== 429) break;
+    await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+  }
   if (!res.ok()) throw new Error(`guest /api/init failed: ${res.status()}`);
   const data = await res.json();
   const mintedId = data.user?.id || data.userId || clientId;

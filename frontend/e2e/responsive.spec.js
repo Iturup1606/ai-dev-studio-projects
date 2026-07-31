@@ -41,7 +41,9 @@ test.describe('@responsive', () => {
 
     // The bottom nav is intentionally hidden off the home tab (profile shows a
     // back bar instead), so return home before using it to reach the heroes tab.
-    await page.getByRole('button', { name: /на главную|back home|back to home/i }).click();
+    // Локатор по классу, а не по имени: подпись кнопки зависит от локали
+    // ('На главную' / 'Home'), тест не должен от неё зависеть.
+    await page.locator('.tab-back-bar .tab-back-btn').click();
     await expect(page.getByTestId('iso-town-map')).toBeVisible({ timeout: 10000 });
 
     const heroesNav = page.getByTestId('nav-heroes').or(page.getByRole('button', { name: /геро|hero/i }).first());

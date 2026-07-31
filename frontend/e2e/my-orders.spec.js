@@ -21,8 +21,11 @@ test.describe('@my-orders', () => {
 
     const shopBld = page.locator('.iso-town__bld[aria-label*="агазин" i], .iso-town__bld[aria-label*="shop" i]').first();
     await expect(shopBld).toBeVisible({ timeout: 10000 });
-    await shopBld.click({ force: true });
-    const enterBtn = page.getByRole('button', { name: /^войти$|^enter$/i }).first();
+    // dispatchEvent, а не force-click: клик по координатам достаёт верхний
+    // элемент под точкой (хаб-оверлеи перекрывают здания у краёв карты).
+    await shopBld.dispatchEvent('click');
+    // Кнопка входа — по классу, а не по имени: подпись зависит от локали.
+    const enterBtn = page.locator('.iso-town__actions .iso-town__act--enter');
     await expect(enterBtn).toBeVisible({ timeout: 5000 });
     await enterBtn.click();
 
