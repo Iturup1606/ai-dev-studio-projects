@@ -702,7 +702,71 @@ function mergeHelpRequest(l, r) {
   return { ...r, clicks: Math.max(Number(l.clicks) || 0, Number(r.clicks) || 0) };
 }
 
-function mergeGuildStates(localGuild, remoteGuild, syncedGuild) {
+/**
+ * Мировой босс в blob'е гильдий (1.9.16).
+ *
+ * БАГ, из-за которого это появилось: игрок видел РАЗНЫЙ общий урон и разные
+ * места в рейтинге с телефона и с ПК. Состояние события лежит под ключом
+ * `_worldBoss` и до сих пор шло через общий merge гильдий, где неизвестные поля
+ * разрешаются mergeScalarThreeWay — то есть `current` целиком забирала одна
+ * сторона, а урон, нанесённый через другой serverless-инстанс, просто исчезал.
+ *
+ * Здесь состояние сливается по смыслу каждого поля:
+ *  • damage/best — по игрокам: урон копится (дельта), лучший удар — максимум;
+ *  • attacks — максимум: потраченную попытку нельзя «вернуть» слиянием;
+ *  • claimed/rankClaimed — объединение: выданную награду нельзя развыдать;
+ *  • closed — «или»: закрытые сутки не открываются обратно;
+ *  • hp — пересчитывается из maxHp и суммарного урона, а не мержится: это
+ *    производное значение, и любое его слияние разошлось бы с damage.
+ */
+function mergeWorldBossDay(l, r, s) {
+  if (!l || !r || typeof l !== 'object' || typeof r !== 'object') return mergeScalarThreeWay(l, r, s);
+  // Разные сутки — берём свежие (там уже новый босс), сливать нечего.
+  if (l.date && r.date && l.date !== r.date) return mergeScalarThreeWay(l, r, s);
+  const sb = s || {};
+  const out = { ...r };
+
+  out.damage = mergeMapThreeWay(l.damage, r.damage, sb.damage, deltaCounter);
+  out.best = mergeMapThreeWay(l.best, r.best, sb.best,
+    (lv, rv) => Math.max(Number(lv) || 0, Number(rv) || 0));
+  out.attacks = mergeMapThreeWay(l.attacks, r.attacks, sb.attacks, (lv, rv, sv) => {
+    if (lv && typeof lv === 'object' && rv && typeof rv === 'object') {
+      // Счётчики по окнам: { windowKey: использовано }
+      return mergeMapThreeWay(lv, rv, sv, (a, b) => Math.max(Number(a) || 0, Number(b) || 0));
+    }
+    return Math.max(Number(lv) || 0, Number(rv) || 0);
+  });
+  out.claimed = mergeMapThreeWay(l.claimed, r.claimed, sb.claimed,
+    (lv, rv) => [...new Set([...(rv || []), ...(lv || [])])]);
+  out.rankClaimed = mergeMapThreeWay(l.rankClaimed, r.rankClaimed, sb.rankClaimed,
+    (lv, rv) => !!(lv || rv));
+  out.closed = !!(l.closed || r.closed);
+  // Рейтинг фиксируется при закрытии суток — берём непустой, чужой не затираем.
+  out.ranking = (r.ranking && r.ranking.length) ? r.ranking : (l.ranking || null);
+  out.championId = out.closed ? (r.championId || l.championId || null) : null;
+
+  const maxHp = Math.max(Number(l.maxHp) || 0, Number(r.maxHp) || 0);
+  const totalDamage = Object.values(out.damage || {}).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  out.maxHp = maxHp;
+  out.hp = Math.max(0, maxHp - totalDamage);
+  return out;
+}
+
+function mergeWorldBoss(l, r, s) {
+  if (!l || !r || typeof l !== 'object' || typeof r !== 'object') return mergeScalarThreeWay(l, r, s);
+  const sb = s || {};
+  return {
+    ...r,
+    current: mergeWorldBossDay(l.current, r.current, sb.current),
+    previous: mergeWorldBossDay(l.previous, r.previous, sb.previous),
+    championId: mergeScalarThreeWay(l.championId, r.championId, sb.championId),
+  };
+}
+
+function mergeGuildStates(localGuild, remoteGuild, syncedGuild, key = null) {
+  // Мировой босс — служебный ключ blob'а, а не гильдия: у него свой merge,
+  // иначе урон с другого инстанса терялся целиком (см. mergeWorldBoss).
+  if (key === '_worldBoss') return mergeWorldBoss(localGuild, remoteGuild, syncedGuild);
   // Не-объекты (служебные ключи blob'а) — прежняя деградация: локальная важнее.
   if (!localGuild || !remoteGuild || typeof localGuild !== 'object' || typeof remoteGuild !== 'object'
     || Array.isArray(localGuild) || Array.isArray(remoteGuild)) {
@@ -885,7 +949,7 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
           if (remoteHas && remoteJson[k] !== synced) {
             let syncedGuild = null;
             try { syncedGuild = synced ? JSON.parse(synced) : null; } catch { syncedGuild = null; }
-            merged[k] = mergeGuildStates(payloadObj[k], remote[k], syncedGuild);
+            merged[k] = mergeGuildStates(payloadObj[k], remote[k], syncedGuild, k);
           } else {
             merged[k] = payloadObj[k];
           }

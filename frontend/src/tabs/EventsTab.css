@@ -1,0 +1,322 @@
+/* «События» (1.9.16) — зал событий по пакету events-ui-pack-v1.
+
+   Фон — только картинка зала (941×1672) с пустым кругом; заголовок, фильтры,
+   карточки, таймеры и шкалы рисуются поверх HTML/CSS, как требует пакет.
+   Постоянной нижней навигации на странице нет: возврат — существующая кнопка
+   «‹ Home» сверху. */
+
+.ev-tab { padding: 0; }
+
+.ev-stage {
+  position: relative;
+  /* Фон-зал короче списка заданий, поэтому под картинкой продолжаем тем же
+     тёмным камнем — иначе низ экрана обрывался чёрной полосой. */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  /* Фон растягивается по ширине колонки и «доезжает» вниз повторением тёмного
+     низа — иначе на длинном списке заданий под фоном была бы пустота. */
+  background-size: 100% auto;
+  background-repeat: no-repeat;
+  background-color: #0a0706;
+  background-position: top center;
+}
+.ev-stage::after {
+  /* Мягкий переход от арта к фону: стык картинки и заливки был виден линией. */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55vh;
+  height: 220px;
+  background: linear-gradient(180deg, rgba(10, 7, 6, 0) 0%, rgba(10, 7, 6, 0.9) 60%, #0a0706 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+.ev-stage > * { position: relative; z-index: 1; }
+
+.ev-title {
+  margin: 10px 0 6px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f0d79b;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+}
+
+/* ── внутренние фильтры вкладки (не глобальная навигация) ── */
+.ev-filters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 10px 8px;
+}
+.ev-filter {
+  min-height: 44px;
+  min-width: 0;           /* иначе длинный «КАЛЕНДАРЬ» распирал сетку за экран */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 60, 45, 0.5);
+  background: rgba(22, 14, 12, 0.92);
+  color: #b9a88e;
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.ev-filter img { width: 18px; height: 18px; object-fit: contain; flex: 0 0 auto; }
+.ev-filter span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-filter.is-active {
+  border-color: rgba(220, 90, 60, 0.85);
+  background: linear-gradient(180deg, rgba(120, 30, 22, 0.95), rgba(60, 16, 12, 0.95));
+  color: #ffdfae;
+}
+
+.ev-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 10px 16px;
+}
+.ev-error { margin: 0 10px; color: #ff8a72; font-size: 12px; text-align: center; }
+.ev-empty { margin: 20px 0; color: #8a7d6c; font-size: 13px; text-align: center; }
+
+/* ── карточка события ── */
+.ev-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 60, 45, 0.45);
+  background: rgba(12, 8, 7, 0.88);
+}
+.ev-card__head { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ev-card__emblem { width: 26px; height: 26px; object-fit: contain; }
+.ev-card__title {
+  margin: 0 0 6px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e0c08a;
+}
+
+/* ── мировой босс ── */
+.ev-boss__ring {
+  position: relative;
+  width: 62%;
+  max-width: 260px;
+  margin: 4px auto 6px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 2px solid rgba(200, 60, 45, 0.55);
+  box-shadow: 0 0 22px rgba(200, 50, 35, 0.35) inset, 0 0 18px rgba(180, 40, 30, 0.25);
+  background: radial-gradient(circle at 50% 45%, rgba(40, 10, 8, 0.9), rgba(6, 4, 4, 0.98));
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ev-boss__art { width: 96%; height: 96%; object-fit: contain; }
+.ev-boss__name {
+  margin: 0 0 8px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 17px;
+  text-transform: uppercase;
+  color: #ff8a5c;
+  text-shadow: 0 0 12px rgba(224, 83, 63, 0.5);
+}
+.ev-boss__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(120, 60, 45, 0.35);
+  border-bottom: 1px solid rgba(120, 60, 45, 0.35);
+}
+.ev-boss__stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ev-boss__stat small {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a2937c;
+}
+.ev-boss__stat b { font-family: 'Cinzel', serif; font-size: 18px; color: #f0dcb8; }
+.ev-boss__timer { color: #ff6a4a !important; font-variant-numeric: tabular-nums; }
+
+.ev-boss__bar {
+  height: 10px;
+  margin: 10px 0 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(8, 6, 6, 0.8);
+  border: 1px solid rgba(120, 60, 45, 0.4);
+}
+.ev-boss__bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6e120e, #ff4a2a);
+  box-shadow: 0 0 10px rgba(255, 74, 42, 0.5);
+  transition: width 0.5s ease;
+}
+.ev-boss__marks { display: flex; justify-content: space-between; font-size: 10px; color: #8a7d6c; }
+
+.ev-boss__next-title {
+  margin: 10px 0 4px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a2937c;
+}
+.ev-boss__next { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.ev-loot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 100, 80, 0.45);
+  background: rgba(20, 14, 11, 0.9);
+  color: #e8d7b4;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ev-cta {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 90, 60, 0.8);
+  background: linear-gradient(180deg, rgba(140, 30, 22, 0.95), rgba(70, 16, 12, 0.95));
+  color: #ffd9b0;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* ── шкала дневной активности ── */
+.ev-activity__points {
+  margin: 0 0 6px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  color: #f0dcb8;
+}
+.ev-activity__bar {
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(8, 6, 6, 0.8);
+  border: 1px solid rgba(120, 60, 45, 0.4);
+}
+.ev-activity__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7a4a12, #f6cd5f);
+  transition: width 0.4s ease;
+}
+.ev-activity__chests {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+.ev-chest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(110, 85, 65, 0.35);
+  background: rgba(18, 13, 10, 0.85);
+  color: #8a7d6c;
+  font-size: 10px;
+  cursor: pointer;
+  opacity: 0.65;
+}
+.ev-chest img { width: 34px; height: 34px; object-fit: contain; }
+.ev-chest.is-ready { opacity: 1; border-color: rgba(232, 185, 77, 0.7); color: #ffe6b0; }
+.ev-chest.is-claimed { opacity: 0.5; border-color: rgba(110, 85, 65, 0.35); color: #7ec8a3; }
+.ev-chest:disabled { cursor: default; }
+.ev-chest__pts { font-weight: 800; }
+.ev-activity__hint { margin: 8px 0 0; font-size: 11px; color: #8a7d6c; text-align: center; }
+
+/* ── календарь ── */
+.ev-cal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(110, 85, 65, 0.25);
+  font-size: 12px;
+}
+.ev-cal-row__label { color: #a2937c; }
+.ev-cal-row__val { color: #f0dcb8; font-weight: 700; text-align: right; }
+.ev-cal-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+.ev-cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(110, 85, 65, 0.3);
+  background: rgba(18, 13, 10, 0.8);
+  font-size: 11px;
+  color: #b3a690;
+}
+.ev-cal-day.is-today { border-color: rgba(220, 90, 60, 0.7); color: #ffd9b0; }
+.ev-cal-day__num { font-weight: 800; }
+.ev-cal-day__mark { font-size: 10px; opacity: 0.7; }
+
+/* Десктоп: колонка уже центрирована приложением, карточкам достаточно ширины */
+@media (min-width: 768px) {
+  .ev-boss__ring { max-width: 220px; }
+}
+
+/* Узкий экран: «ЕЖЕДНЕВНЫЕ» не влезало в треть 375px и обрезалось многоточием */
+@media (max-width: 420px) {
+  .ev-filter { font-size: 9.5px; letter-spacing: 0; gap: 4px; padding: 6px 2px; }
+  .ev-filter img { width: 16px; height: 16px; }
+}
+
+/* ── мини-плитки внизу «Активных» (как в макете пакета) ── */
+.ev-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ev-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 60, 45, 0.45);
+  background: rgba(12, 8, 7, 0.88);
+  color: #b3a690;
+  cursor: pointer;
+}
+.ev-tile img { width: 34px; height: 34px; object-fit: contain; }
+.ev-tile__title {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e0c08a;
+  text-align: center;
+}
+.ev-tile__val { font-family: 'Cinzel', serif; font-size: 17px; color: #f0dcb8; }
+.ev-tile__sub { font-size: 10px; color: #8a7d6c; text-align: center; }

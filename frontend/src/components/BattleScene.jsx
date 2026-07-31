@@ -127,14 +127,14 @@ function classifyHit(entry) {
   }
 }
 
-function isMountedHero(unit, heroesCatalog) {
+function isMountedHero(unit, heroesCatalog = []) {
   if (!unit?.templateId) return false;
-  const cat = heroesCatalog.find((h) => h.templateId === unit.templateId);
+  const cat = (heroesCatalog || []).find((h) => h.templateId === unit.templateId);
   return cat?.class === 'конница';
 }
 
-function portraitForName(name, heroesCatalog, heroAssets) {
-  const cat = heroesCatalog.find((h) => h.name === name);
+function portraitForName(name, heroesCatalog = [], heroAssets) {
+  const cat = (heroesCatalog || []).find((h) => h.name === name);
   if (!cat?.templateId) return null;
   return heroBattleSpriteUrl(cat.templateId, heroAssets);
 }
@@ -200,9 +200,9 @@ function portraitForUnit(unit, heroesCatalog, heroAssets, enemyMeta) {
   return portraitForName(unit.name, heroesCatalog, heroAssets) || '/images/heroes/placeholder.png';
 }
 
-function battleRoleScaleClass(unit, heroesCatalog) {
+function battleRoleScaleClass(unit, heroesCatalog = []) {
   const cat = unit?.templateId
-    ? heroesCatalog.find((h) => h.templateId === unit.templateId)
+    ? (heroesCatalog || []).find((h) => h.templateId === unit.templateId)
     : null;
   const cls = String(cat?.class || unit?.role || '').toLowerCase();
   if (cls.includes('танк') || cls === 'tank') return 'tank';
@@ -464,9 +464,13 @@ export default function BattleScene({
   backLabel,
   extraResultInfo,
   outcomeContext,
-  heroesCatalog,
-  heroAssets,
-  fmt,
+  // Дефолты не косметика: без каталога heroesCatalog.find роняло весь бой, а
+  // без fmt падала строка «сила отряда» — вкладка уходила в error boundary
+  // (баг мирового босса, 1.9.16). Отсутствующий проп должен означать фолбэк,
+  // а не падение всего раздела.
+  heroesCatalog = [],
+  heroAssets = {},
+  fmt = (n) => String(Math.round(Number(n) || 0)),
   battleMeta,
 }) {
   const { t } = useI18n();

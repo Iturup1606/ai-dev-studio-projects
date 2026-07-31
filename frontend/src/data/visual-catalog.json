@@ -464,5 +464,17 @@
       "event": "/images/vestnik/news-banners/bloody-lands.webp",
       "update": "/images/vestnik/news-banners/forge-update.webp"
     }
+  },
+  "events": {
+    "background": "/images/events/events-hall.webp",
+    "icons": {
+      "active": "/images/events/icons/icon-active.webp",
+      "dailyOrders": "/images/events/icons/icon-daily-orders.webp",
+      "calendar": "/images/events/icons/icon-calendar.webp",
+      "worldBoss": "/images/events/icons/icon-world-boss.webp",
+      "chestBronze": "/images/events/icons/chest-bronze.webp",
+      "chestSilver": "/images/events/icons/chest-silver.webp",
+      "chestGold": "/images/events/icons/chest-gold.webp"
+    }
   }
 }

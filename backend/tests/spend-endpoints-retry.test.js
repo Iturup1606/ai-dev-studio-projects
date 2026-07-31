@@ -51,7 +51,9 @@ test('контракт: оставшиеся траты обёрнуты в with
 
 test('контракт: payCost больше не используется в server.js (только chargeResources)', () => {
   assert.ok(!/\bpayCost\(user/.test(src), 'payCost(user, ...) не должно остаться в server.js');
-  for (const actionType of ['equipment_craft', 'hero_expertise_allocate', 'hero_star_up', 'backpack_expand', 'profile_rename', 'guild_create']) {
+  // 1.9.14: 'hero_expertise_allocate' убран из списка — роут экспертизы удалён
+  // вместе со слиянием прокачки; трата характеристик идёт как 'hero_stat_upgrade'.
+  for (const actionType of ['equipment_craft', 'hero_stat_upgrade', 'hero_star_up', 'backpack_expand', 'profile_rename', 'guild_create']) {
     assert.ok(
       src.includes(`actionType: '${actionType}'`),
       `ожидается chargeResources с actionType '${actionType}'`,

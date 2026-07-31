@@ -84,11 +84,24 @@ describe('скидка зданий', () => {
   });
 
   it('витрина кузницы считает скидку так же, как сервер', () => {
-    // Иначе игрок видит одну цену, а списывается другая.
-    const forge = fs.readFileSync(
-      path.join(__dirname, '..', '..', 'frontend', 'src', 'tabs', 'ForgeTab.jsx'), 'utf8',
-    );
-    assert.match(forge, /\/ 19\) \* 0\.25/);
+    // 1.9.15: формула была скопирована в ДВУХ экранах кузницы, и после снижения
+    // потолка 60% → 25% витрина случайного крафта осталась со старой — игрок
+    // видел «недостаточно камня» при полном кошельке. Теперь копия одна,
+    // и тест следит, чтобы старая формула не вернулась ни в один экран.
+    const base = path.join(__dirname, '..', '..', 'frontend', 'src');
+    const helper = fs.readFileSync(path.join(base, 'utils', 'forgeDiscount.js'), 'utf8');
+    assert.match(helper, /BUILDING_MAX_DISCOUNT = 0\.25/);
+    assert.match(helper, /BUILDING_MAX_LEVEL = 20/);
+
+    for (const file of [
+      path.join(base, 'tabs', 'ForgeTab.jsx'),
+      path.join(base, 'components', 'ForgeAltar.jsx'),
+    ]) {
+      const src = fs.readFileSync(file, 'utf8');
+      assert.match(src, /forgeDiscount/, `${file}: скидка должна идти из общего помощника`);
+      assert.ok(!/Math\.min\(0\.6,/.test(src), `${file}: старая формула с потолком 60% вернулась`);
+      assert.ok(!/\* 0\.04/.test(src), `${file}: старый шаг 4% за уровень вернулся`);
+    }
   });
 });
 

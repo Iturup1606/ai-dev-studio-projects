@@ -73,14 +73,15 @@ describe('HeroesTab · HeroCodex (filtering, empty, list)', () => {
 });
 
 describe('HeroesTab · ExpertiseSection — блок характеристик (statUpgrades)', () => {
-  const STAT_KEYS = ['attack', 'health', 'defense', 'attackSpeed', 'critChance', 'critDamage', 'resourceBoost'];
+  // 1.9.14: в списке появился «Интеллект» — бывшая экспертиза int.
+  const STAT_KEYS = ['attack', 'health', 'defense', 'intellect', 'attackSpeed', 'critChance', 'critDamage'];
 
   function makeStatUpgrades({ level = 1, maxed = false } = {}) {
     const out = {};
     for (const k of STAT_KEYS) {
       out[k] = maxed
         ? { level: 50, bonus: 250, nextBonus: null, nextBonusLabel: null, upgradeCost: null, maxed: true }
-        : { level, bonus: level * 5, nextBonus: (level + 1) * 5, nextBonusLabel: '', upgradeCost: { gold: 1500, iron: 300 }, maxed: false };
+        : { level, bonus: level * 5, nextBonus: (level + 1) * 5, nextBonusLabel: '', upgradeCost: { crystals: 50 }, maxed: false };
     }
     return out;
   }
@@ -102,8 +103,6 @@ describe('HeroesTab · ExpertiseSection — блок характеристик 
         <ExpertiseSection
           hero={makeHero()}
           resources={{ gold: 100000, iron: 100000, wood: 100000, stone: 100000, crystals: 1000 }}
-          onAllocate={() => {}}
-          onReset={() => {}}
           {...props}
         />
       </InfoProvider>

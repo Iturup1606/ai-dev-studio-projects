@@ -6,6 +6,7 @@ import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES, equipIma
 import { equipName, equipAffinityLabel, materialName, materialDesc, recipeName, recipeDesc, craftedEffect } from '../utils/equipText';
 import { materialAsset, forgeAsset } from '../utils/imageAssets';
 import ForgeAltar from '../components/ForgeAltar';
+import { forgeDiscount, applyForgeDiscount } from '../utils/forgeDiscount';
 import ResourceIcon from '../components/ResourceIcon';
 import NavIcon from '../components/NavIcon';
 import { api } from '../utils/api.js';
@@ -305,18 +306,12 @@ export default function ForgeTab({ resources, recipes, onCraft, onCraftRandom, o
     shiftSubTab(dx < 0 ? 1 : -1);
   }
 
-  // Зеркало backend kuznitsaDiscount: скидка начинается со 2 уровня кузницы.
-  // Зеркало backend/server.js buildingDiscount: 0% на 1 уровне → 25% на 20-м.
-  // Расхождение означало бы, что на витрине одна цена, а списывается другая.
-  const discount = ((Math.max(1, Math.min(20, kuznitsaLevel || 1)) - 1) / 19) * 0.25;
+  // Скидка кузницы — общий помощник с ForgeAltar и сервером (forgeDiscount.js).
+  const discount = forgeDiscount(kuznitsaLevel);
   const recipesList = recipes?.length ? recipes : EQUIPMENT_CATALOG_LOCAL;
   const recipesFiltered = filterSlot === 'all' ? recipesList : recipesList.filter(r => r.slot === filterSlot);
 
-  function discountedCost(cost) {
-    const out = {};
-    Object.entries(cost).forEach(([k, v]) => { out[k] = Math.round(v * (1 - discount)); });
-    return out;
-  }
+  const discountedCost = (cost) => applyForgeDiscount(cost, kuznitsaLevel);
 
   function canAfford(cost) {
     return !findMissingSpendableResource(resources, discountedCost(cost));

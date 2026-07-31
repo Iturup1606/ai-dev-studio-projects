@@ -144,25 +144,14 @@ export function useGameActions(ctx) {
     } catch (e) { setError(normalizeAppError(e, t)); }
   }
 
-  async function handleAllocateExpertise(heroUid, stat) {
-    const data = await api('/api/hero/expertise/allocate', { userId, heroUid, stat });
-    setUser(data.user);
-  }
+  // 1.9.14: экспертиза слита с прокачкой характеристик — отдельного роута
+  // allocate/reset больше нет, всё качается через handleStatUpgrade.
 
   // Прокачка характеристик героя (statLevels) — ошибка пробрасывается,
   // ExpertiseSection покажет нехватку ресурсов из e.meta.missing.
   async function handleStatUpgrade(heroUid, stat) {
     const data = await api('/api/hero/stats/upgrade', { userId, heroUid, stat });
     setUser(data.user);
-  }
-
-  // Сброс экспертизы стоит алмазы — подтверждение с ценой, как у прочих трат.
-  async function handleResetExpertise(heroUid, cost) {
-    if (!(await confirm({ title: t('confirm.resetExpertiseTitle'), message: t('confirm.resetExpertiseMsg', { cost }), confirmLabel: t('confirm.resetExpertiseOk') }))) return;
-    try {
-      const data = await api('/api/hero/expertise/reset', { userId, heroUid });
-      setUser(data.user);
-    } catch (e) { setError(normalizeAppError(e, t)); }
   }
 
   async function handleStarUp(heroUid) {
@@ -496,5 +485,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleAllocateExpertise, handleStatUpgrade, handleResetExpertise, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleCraftRandom, revealCraftedItem, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraft, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

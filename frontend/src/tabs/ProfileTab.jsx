@@ -5,6 +5,7 @@ import { api } from '../utils/api.js';
 import { assetUrl } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import ResourceIcon from '../components/ResourceIcon';
+import CombatStatsPanel from '../components/CombatStatsPanel';
 import { InfoTip, useInfo } from '../components/InfoTooltip';
 import DisabledCtaHint from '../components/DisabledCtaHint';
 import { MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
@@ -1659,6 +1660,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           </button>
         ))}
       </div>
+
+      {/* 1.9.16: «Характеристики» — боевой паспорт отряда (без золота и VIP,
+          как просил владелец). Стоит над разбором мощи: сначала «сколько я бью
+          и держу», потом «из чего сложилась мощь». */}
+      <CombatStatsPanel userId={userId} />
 
       <div className="power-breakdown-card profile-rok-panel">
         <div className="power-breakdown-total">

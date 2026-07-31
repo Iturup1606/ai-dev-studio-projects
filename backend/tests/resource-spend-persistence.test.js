@@ -20,8 +20,8 @@ const RETRY_ROUTES = [
   '/api/equipment/craft',
   '/api/hero/levelup',
   '/api/hero/skill/upgrade',
-  '/api/hero/expertise/allocate',
-  '/api/hero/expertise/reset',
+  // 1.9.14: роуты экспертизы удалены (слита с /api/hero/stats/upgrade),
+  // поэтому и проверять на них нечего.
   '/api/amulets/upgrade',
 ];
 

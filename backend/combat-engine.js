@@ -57,6 +57,20 @@ function elementCounterMultiplier(attackerElement, defenderElement) {
 }
 
 const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при старом масштабе точности (HERO_STAT_SCALE)
+// Потолок вклада ТОЧНОСТИ в шанс крита. Равен прежнему общему потолку (0.55)
+// СПЕЦИАЛЬНО: точность работает ровно как раньше, никто не теряет ни процента —
+// и монстры глубины, у которых крит только от точности, остаются на своих 55%,
+// то есть сложность PvE не двигается. Меняется одно: общий потолок поднят до
+// 0.65, и эти 10 пунктов сверху может занять ТОЛЬКО купленный крит-шанс и
+// снаряжение. Раньше у героя с высокой точностью покупка не давала ничего.
+//
+// Замер, который к этому привёл: acc 300 → 40% крита, acc 600 → 80% сырых
+// (обрезалось до 55%), враги башни с F100 (acc 900+) — 124%+ сырых. Вариант с
+// более низким потолком точности (0.40) проверен симулятором и отброшен: он
+// резал крит тем, кто ничего не покупал, и F100/F150 башни просели на 2 п.п.
+const ACC_CRIT_SOFT_CAP = 0.55;
+const CRIT_CHANCE_CAP = 0.65;
+const CRIT_MULT_CAP = 4.0;
 
 const RAGE_PER_ACTION = 16;
 const RAGE_PER_HIT_TAKEN = 12;
@@ -173,13 +187,21 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   const critBonus = (attacker.critChanceBonus || 0)
     + statusPower(attacker, 'buff_crit', currentRound) * 0.1;
   // 1.9.1: точность поднята ×3 вместе с остальными статами — коэффициент делим
-  // на тот же множитель, чтобы кривая крита осталась прежней и все не упёрлись в кап.
-  const critChance = Math.max(0.05, Math.min(0.55, acc * ACC_CRIT_COEF + critBonus));
+  // на тот же множитель, чтобы кривая крита осталась прежней.
+  //
+  // 1.9.16 (замер после жалобы «купленные проценты ничего не дают»): точность
+  // сама по себе выедала весь потолок крита. У развитого героя acc 300 давала
+  // ровно 40%, у врагов башни с F100 (acc 900+) — все 55%, и купленный крит-шанс
+  // просто обрезался. Теперь у ВКЛАДА ТОЧНОСТИ свой потолок, а купленные проценты
+  // ложатся сверху и всегда работают; общий потолок поднят 0.55 → 0.65.
+  const critFromAcc = Math.min(ACC_CRIT_SOFT_CAP, acc * ACC_CRIT_COEF);
+  const critChance = Math.max(0.05, Math.min(CRIT_CHANCE_CAP, critFromAcc + critBonus));
   const isCrit = rng() < critChance;
   // Кап крит-множителя: критурон стакается из статов+талантов+легендарок без предела
   // и раньше сдерживался только HIT_CAP (что делало крит-билды сильнее против жирных
-  // боссов). Явный потолок 3.5× = базовые 1.8 + до +1.7 бонусного крит-урона.
-  const critMult = Math.min(3.5, 1.8 + (specs.critDamage || 0));
+  // боссов). 1.9.16: потолок 3.5 → 4.0 — базовые 1.8 + до +2.2 бонусного крит-урона,
+  // чтобы крит-билд из статов и снаряжения не упирался в стену на полпути.
+  const critMult = Math.min(CRIT_MULT_CAP, 1.8 + (specs.critDamage || 0));
   let dmg = Math.round(baseDamage * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
@@ -1607,6 +1629,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
 module.exports = {
   counterRoleFor,
+  ACC_CRIT_COEF,
+  ACC_CRIT_SOFT_CAP,
+  CRIT_CHANCE_CAP,
+  CRIT_MULT_CAP,
   MONSTER_WEAKNESS_BONUS,
   inferRole,
   simulateBattle,

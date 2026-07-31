@@ -5,6 +5,7 @@ import { equipImageSrc } from '../utils/backpackItems';
 import { equipName } from '../utils/equipText';
 import { forgeAsset } from '../utils/imageAssets';
 import { craftGroup, craftPool, poolCost, poolMaterials, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
+import { applyForgeDiscount } from '../utils/forgeDiscount';
 import EquipSprite from './EquipSprite';
 import ResourceIcon from './ResourceIcon';
 import EquipItemDetail from './EquipCraftReveal';
@@ -54,8 +55,7 @@ export default function ForgeAltar({
 
   useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
 
-  // Скидка кузницы — зеркало backend kuznitsaDiscount.
-  const discount = Math.min(0.6, ((kuznitsaLevel || 1) - 1) * 0.04);
+
 
   const group = useMemo(() => craftGroup(recipes, slot, rarity), [recipes, slot, rarity]);
   const pool = useMemo(() => craftPool(recipes, slot, rarity, ownedIds), [recipes, slot, rarity, ownedIds]);
@@ -64,12 +64,10 @@ export default function ForgeAltar({
     .sort((a, b) => (COLOR_ORDER[a.color] ?? 9) - (COLOR_ORDER[b.color] ?? 9))
     .map((recipe, idx) => ({ recipe, pos: FRAME_POS[idx] || 'top' })), [group]);
 
-  const cost = useMemo(() => {
-    const raw = poolCost(pool);
-    const out = {};
-    Object.entries(raw).forEach(([k, v]) => { out[k] = Math.round(v * (1 - discount)); });
-    return out;
-  }, [pool, discount]);
+  // Скидка кузницы — общий помощник с ForgeTab и сервером (см. forgeDiscount.js).
+  // Здесь была своя копия формулы, и после снижения потолка 60% → 25% витрина
+  // показывала цену меньше той, что списывал сервер.
+  const cost = useMemo(() => applyForgeDiscount(poolCost(pool), kuznitsaLevel), [pool, kuznitsaLevel]);
   const needMaterials = useMemo(() => poolMaterials(pool), [pool]);
 
   const forgeNeed = FORGE_RARITY_LEVEL[rarity] || 1;

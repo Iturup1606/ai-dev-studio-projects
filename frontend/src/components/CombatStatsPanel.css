@@ -1,0 +1,82 @@
+/* «Характеристики» в профиле (1.9.16) — паспорт боевой силы отряда. */
+
+.cstats { display: flex; flex-direction: column; gap: 8px; }
+.cstats__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f0d79b;
+}
+.cstats__hint { margin: 0; font-size: 11px; color: #8e8375; }
+.cstats__error { margin: 6px 0; font-size: 12px; color: #ff8a72; text-align: center; }
+.cstats__empty { margin: 6px 0; font-size: 12px; color: #8a7d6c; text-align: center; }
+
+.cstats__grid {
+  display: grid;
+  /* Две колонки, как в референсе; на узком экране — одна. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 360px) {
+  .cstats__grid { grid-template-columns: 1fr; }
+}
+
+.cstats__cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(120, 100, 80, 0.4);
+  background: rgba(20, 16, 12, 0.75);
+  min-width: 0;
+}
+.cstats__icon { font-size: 15px; flex: 0 0 auto; }
+.cstats__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: #b3a690;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cstats__val { font-size: 14px; font-weight: 800; color: #f2dfb8; font-variant-numeric: tabular-nums; }
+.cstats__cell--atk .cstats__val { color: #ff9c72; }
+.cstats__cell--hp .cstats__val { color: #7ee0a0; }
+.cstats__cell--crit .cstats__val { color: #ffb54a; }
+.cstats__cell--power .cstats__val { color: #9fd8ff; }
+
+.cstats__toggle {
+  align-self: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.5);
+  background: rgba(30, 22, 14, 0.9);
+  color: #e8c9a0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cstats__heroes { display: flex; flex-direction: column; gap: 6px; }
+.cstats__hero {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 85, 65, 0.35);
+  background: rgba(16, 13, 10, 0.7);
+}
+.cstats__hero-name { margin: 0 0 4px; font-size: 12px; color: #f2dfb8; }
+.cstats__hero-name span { color: #8a7d6c; }
+.cstats__hero-grid { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.cstats__hero-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #cdbfa6;
+  font-variant-numeric: tabular-nums;
+}

@@ -574,11 +574,13 @@ describe('hero stat upgrades', () => {
   it('upgradeCostFor grows with level', () => {
     const c1 = upgradeCostFor('attack', 1);
     const c2 = upgradeCostFor('attack', 2);
-    // 1.5.8: цены улучшения характеристик ×1.5 (было gold 1000 / iron 200).
-    assert.equal(c1.gold, 1500);
-    assert.equal(c1.iron, 300);
-    assert.ok(c2.gold > c1.gold);
-    assert.ok(c2.iron > c1.iron);
+    // 1.9.14 (решение владельца): характеристики стоят ТОЛЬКО алмазы, первая
+    // покупка 50 (крит-шанс 100). Золото и мягкие ресурсы из цены убраны — до
+    // этого строка стоила gold 1500 + iron 300 и цены нельзя было сравнить.
+    assert.deepEqual(Object.keys(c1), ['crystals']);
+    assert.equal(c1.crystals, 50);
+    assert.equal(upgradeCostFor('critChance', 1).crystals, 100);
+    assert.ok(c2.crystals > c1.crystals);
   });
 
   it('attack upgrade increases str in combat stats', () => {

@@ -248,7 +248,8 @@ const { registerTerritoryRoutes } = require('./routes/territory');
 const { publicSocialSummary } = require('./social');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
-const { questProgress, publicDailyQuests } = require('./daily-quests');
+const { questProgress, publicDailyQuests, ensureDailyQuests } = require('./daily-quests');
+const { publicActivity } = require('./daily-activity');
 const { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId } = require('./request-persist');
 const { authMiddleware, createAuthFromInit, resolveAuthUserId, signSession, ALLOW_GUEST, BOT_TOKEN, isGuestUserId, extractGuestIdFromPath } = require('./auth/middleware');
 const { sessionVersionOf, sessionRejection } = require('./auth/session');
@@ -264,7 +265,7 @@ const {
   recordTokenEvent,
   defaultMapProgress,
 } = require('./token-events');
-const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES } = require('./craft-config');
+const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_RARITY } = require('./craft-config');
 const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
   ensureUserMaterials,
@@ -312,6 +313,7 @@ const {
   MAX_STAT_LEVEL,
   defaultStatLevels,
   ensureHeroStatLevels,
+  mergeHeroExpertise,
   upgradeCostFor,
   applyStatLevelsToStats,
   healthBonusFromLevels,
@@ -900,7 +902,9 @@ function migratePlayerProfile(u) {
     console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
     u.heroes = cleaned;
   }
-  (u.heroes || []).forEach((h) => { ensureHeroStatLevels(h); normalizeHeroSkills(h); });
+  // 1.9.16: очки экспертизы переезжают в общий список характеристик (1 очко =
+  // 2 уровня строки), после чего экспертизы как отдельной прокачки больше нет.
+  (u.heroes || []).forEach((h) => { ensureHeroStatLevels(h); mergeHeroExpertise(h); normalizeHeroSkills(h); });
   if ((u.heroes?.length || 0) > (u._heroesPeakCount || 0)) {
     u._heroesPeakCount = u.heroes.length;
   }
@@ -2328,6 +2332,23 @@ registerQuestRoutes(app, {
   getResearchEffect,
   capRewardCrystals,
   awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guildsRef, user?.guildId),
+  addMaterial,
+  // Порог активности с материалами выбирает их детерминированно (сид — день +
+  // порог + игрок), как пороги мирового босса: повтор запроса даст те же id.
+  pickMaterialsByRarity: (spec, seed) => {
+    const out = [];
+    let h = 0;
+    for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    for (const [rarity, count] of Object.entries(spec || {})) {
+      const pool = MATERIALS_BY_RARITY[rarity] || [];
+      if (!pool.length) continue;
+      for (let i = 0; i < count; i += 1) {
+        h = (h * 1103515245 + 12345) >>> 0;
+        out.push(pool[h % pool.length]);
+      }
+    }
+    return out;
+  },
 });
 
 // registerBuildingRoutes — после объявления guilds (см. ниже)
@@ -2583,6 +2604,8 @@ function publicState(user, { lite = false } = {}) {
     backpackSlots: user.backpackSlots || 40,
     materials: { ...(user.materials || defaultMaterialsMap()) },
     dailyQuests: publicDailyQuests(user),
+    // Шкала дневной активности (1.9.16) — три сундука за суммарную активность.
+    dailyActivity: publicActivity(ensureDailyQuests(user)),
     returningCampaign: publicReturningCampaign(user),
     tutorialStep: user.tutorialStep ?? -1,
     arenaEnergy: getArenaEnergy(user),
@@ -5761,106 +5784,11 @@ app.get('/api/hero/expertise/config', (_req, res) => {
   res.json(publicExpertiseConfig());
 });
 
-app.post('/api/hero/expertise/allocate', guardAsync(async (req, res) => {
-  try {
-    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
-      const { heroUid, stat } = req.body;
-      if (!user) return { status: 404, body: { error: 'not found' } };
-      if (!EXPERTISE_STATS.includes(stat)) return { status: 400, body: { error: 'unknown stat' } };
+// 1.9.16: экспертиза героя слита с общим списком характеристик (hero-stats.js).
+// Роуты allocate/reset удалены — очки перенесены миграцией mergeHeroExpertise,
+// новых очков не выдаётся, и второй лестницы прокачки больше нет.
+// Клиент качает всё через /api/hero/stats/upgrade.
 
-      const hero = user.heroes.find(h => h.uid === heroUid);
-      if (!hero) return { status: 404, body: { error: 'hero not found' } };
-
-      hero.expertise = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
-      const current = hero.expertise[stat] || 0;
-      if (current >= EXPERTISE_MAX_PER_STAT) {
-        return { status: 400, body: { error: 'max expertise for this stat' } };
-      }
-
-      applyPassiveIncome(user);
-      const trainingDiscount = getResearchEffect(user, 'training');
-      const cost = scaleExpertiseCost(expertiseCostFor(stat, current), trainingDiscount);
-      const miss = findMissingResource(user, cost);
-      if (miss) {
-        const missing = {};
-        if (miss.invalid) {
-          return { status: 400, body: { error: `unknown resource: ${miss.key}` } };
-        }
-        missing[miss.key] = miss.need - miss.have;
-        for (const [k, need] of Object.entries(cost)) {
-          const have = getResourceAmount(user, k);
-          if (have < need) missing[k] = need - have;
-        }
-        return {
-          status: 400,
-          body: {
-            error: 'NOT_ENOUGH_RESOURCES',
-            missing,
-            message: insufficientCostError(user, cost),
-          },
-        };
-      }
-
-      // chargeResources (а не payCost): requestId-дедуп списания + audit-лог.
-      const charge = ac.chargeResources(user, cost, {
-        actionType: 'hero_expertise_allocate',
-        requestId: req.securityContext?.requestId,
-        meta: { heroUid, stat },
-      });
-      if (!charge.ok) return { status: 400, body: { error: charge.error } };
-      hero.expertise[stat] = current + 1;
-      questProgress(user, 'heroLevelUps');
-      const result = { status: 200, body: { cost, user: publicState(user) } };
-      markResult(result);
-      await saveDataToDisk();
-      return result;
-    });
-    res.status(status).json(body);
-  } catch (e) {
-    respondPersistError(res, e);
-  }
-}));
-
-// Сброс экспертизы: платный (кристаллы за каждое вложенное очко), потраченные
-// на очки ресурсы НЕ возвращаются — это осознанный дизайн (ресурс-сток).
-app.post('/api/hero/expertise/reset', guardAsync(async (req, res) => {
-  try {
-    const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
-      const { heroUid } = req.body;
-      if (!user) return { status: 404, body: { error: 'not found' } };
-
-      const hero = user.heroes.find(h => h.uid === heroUid);
-      if (!hero) return { status: 404, body: { error: 'hero not found' } };
-
-      const spent = expertisePointsSpent(hero.expertise);
-      if (spent === 0) return { status: 400, body: { error: 'nothing to reset' } };
-
-      const cost = expertiseResetCrystalCost(spent);
-      const charge = ac.chargeResources(user, { crystals: cost }, {
-        actionType: 'expertise_reset',
-        requestId: req.securityContext?.requestId,
-        meta: { heroUid },
-      });
-      if (!charge.ok) {
-        return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
-      }
-
-      hero.expertise = { str:0, int:0, sta:0, agi:0, acc:0 };
-      await saveDataToDisk();
-      return { status: 200, body: { cost, user: publicState(user) } };
-    });
-    res.status(status).json(body);
-  } catch (e) {
-    respondPersistError(res, e);
-  }
-}));
-
-// ============================================================
-//  ХАРАКТЕРИСТИКИ ГЕРОЯ (statLevels) — прокачка за ресурсы.
-//  Роут был удалён в 1.4.7 вместе со старым UI и возвращён в 1.8.3:
-//  цены/бонусы считает hero-stats.js, применение в бою — через
-//  applyStatLevelsToStats/battleExtrasFromStatLevels (combat-engine).
-// ============================================================
 app.post('/api/hero/stats/upgrade', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {

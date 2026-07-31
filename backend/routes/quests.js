@@ -1,5 +1,6 @@
 const { DAILY_REWARDS, DAILY_QUEST_DEFS, ensureDailyQuests } = require('../daily-quests');
 const { claimReturningQuest } = require('../returning-quests');
+const activity = require('../daily-activity');
 
 function registerQuestRoutes(app, deps) {
   const {
@@ -15,6 +16,58 @@ function registerQuestRoutes(app, deps) {
     getResearchEffect,
     capRewardCrystals,
   } = deps;
+
+  /**
+   * Награда порога шкалы дневной активности. Идемпотентна: порог помечается
+   * журналом (markActivityClaimed) ДО начисления, поэтому двойной клик и повтор
+   * запроса не выдают её второй раз.
+   */
+  app.post('/api/quests/activity/claim', (req, res) => {
+    const { userId, milestone } = req.body || {};
+    const user = users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+
+    const lock = ac.assertActionAllowed(user, 'rewards');
+    if (!lock.ok) return res.status(403).json(lock);
+    applyPassiveIncome(user);
+
+    const dq = ensureDailyQuests(user);
+    const def = activity.milestoneFor(milestone);
+    if (!def) return res.status(400).json({ error: 'Неизвестный порог активности', code: 'ACTIVITY_UNKNOWN' });
+    if (!activity.markActivityClaimed(dq, def.points)) {
+      return res.status(400).json({
+        error: 'Порог ещё не открыт или награда уже получена',
+        code: 'ACTIVITY_UNAVAILABLE',
+      });
+    }
+
+    const requestId = req.securityContext?.requestId;
+    ensureAccountExpertise(user);
+    const reward = scaleRewardsByAccountTalents({ ...def.reward }, user.expertise);
+    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals);
+    ac.applyResourceChange(user, reward, {
+      actionType: 'daily_activity_claim',
+      requestId,
+      meta: { milestone: def.points },
+    });
+    // Материалы порога выдаём отдельно: они не ресурсы и не идут через ledger.
+    const materials = [];
+    if (def.materials && deps.addMaterial && deps.pickMaterialsByRarity) {
+      for (const id of deps.pickMaterialsByRarity(def.materials, `activity_${dq.date}_${def.points}_${user.id}`)) {
+        deps.addMaterial(user, id, 1);
+        materials.push(id);
+      }
+    }
+    ac.runAntiAbuseChecks(user, 'reward', req, { activityMilestone: def.points });
+    saveDataToDisk();
+    res.json({
+      milestone: def.points,
+      reward,
+      materials,
+      activity: activity.publicActivity(dq),
+      user: publicState(user),
+    });
+  });
 
   app.post('/api/quests/claim', (req, res) => {
     const { userId, questId } = req.body;
@@ -39,6 +92,9 @@ function registerQuestRoutes(app, deps) {
     if (!dup.ok) return res.status(400).json(dup);
 
     dq.claimed.push(questId);
+    // Шкала дневной активности (1.9.16): очки идут за ЗАБРАННОЕ задание —
+    // прогресс без получения награды шкалу не двигает.
+    activity.addActivityPoints(dq);
     const requestId = req.securityContext?.requestId;
     ensureAccountExpertise(user);
     const scaledReward = scaleRewardsByAccountTalents(def.reward, user.expertise);

@@ -110,7 +110,8 @@ test('hero stats upgrade: цены, рост статов, идемпотент�
   for (const key of STAT_KEYS) {
     assert.ok(initUp[key], `lite /api/init: нет statUpgrades.${key}`);
     assert.equal(initUp[key].level, 1);
-    assert.ok(initUp[key].upgradeCost?.gold > 0, `${key}: есть цена следующего уровня`);
+    // 1.9.14: цена только в алмазах (первая покупка 50, крит-шанс 100).
+    assert.ok(initUp[key].upgradeCost?.crystals > 0, `${key}: есть цена следующего уровня`);
     assert.equal(initUp[key].maxed, false);
   }
 
@@ -134,17 +135,34 @@ test('hero stats upgrade: цены, рост статов, идемпотент�
   // ── lite /api/user тоже несёт statUpgrades ──
   const before = await getUser(userId, token);
   const beforeHero = before.heroes.find((h) => h.uid === heroUid);
-  assert.ok(beforeHero.statUpgrades?.attack?.upgradeCost?.gold > 0, 'lite /api/user: statUpgrades с ценами');
+  assert.ok(beforeHero.statUpgrades?.attack?.upgradeCost?.crystals > 0, 'lite /api/user: statUpgrades с ценами');
   const staBefore = beforeHero.stats.sta;
 
-  // ── Нехватка ресурса: attack требует железо, которого нет ──
+  // ── Нехватка валюты: характеристики стоят алмазы (1.9.14) ──
+  // Обнуляем алмазы отдельным рестартом — золото и мягкие ресурсы теперь
+  // на цену не влияют вообще.
+  child.kill('SIGTERM');
+  await new Promise((r) => setTimeout(r, 500));
+  const poorData = JSON.parse(fs.readFileSync(tmpFile, 'utf8'));
+  poorData.users[userId].resources.crystals = 0;
+  fs.writeFileSync(tmpFile, JSON.stringify(poorData));
+  child = spawnServer(tmpFile);
+  await waitForServer(child);
+
   const poor = await statUpgrade(userId, token, { heroUid, stat: 'attack' });
   assert.equal(poor.status, 400);
   assert.equal(poor.body.error, 'NOT_ENOUGH_RESOURCES');
-  // Пассивный доход шахты накапает доли железа между рестартом и запросом —
-  // проверяем, что нехватка посчитана по цене из hero-stats.js.
-  assert.ok(poor.body.missing.iron > 0, 'железо в списке нехватки');
-  assert.ok(poor.body.missing.iron <= upgradeCostFor('attack', 1).iron);
+  assert.ok(poor.body.missing.crystals > 0, 'алмазы в списке нехватки');
+  assert.ok(poor.body.missing.crystals <= upgradeCostFor('attack', 1).crystals);
+
+  // Возвращаем алмазы для остальных фаз теста.
+  child.kill('SIGTERM');
+  await new Promise((r) => setTimeout(r, 500));
+  const richData = JSON.parse(fs.readFileSync(tmpFile, 'utf8'));
+  richData.users[userId].resources.crystals = 1000;
+  fs.writeFileSync(tmpFile, JSON.stringify(richData));
+  child = spawnServer(tmpFile);
+  await waitForServer(child);
 
   // ── Неизвестная характеристика ──
   const unknown = await statUpgrade(userId, token, { heroUid, stat: 'luck' });

@@ -1,5 +1,14 @@
 const crypto = require('crypto');
 const { hashBattleLog } = require('../battle-log');
+const {
+  estimateBattlerPower, ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP,
+} = require('../combat-engine');
+
+/** Шанс крита ровно по боевой формуле (resolveHit) — профиль не должен врать. */
+const critChanceOf = (h) => Math.max(0.05, Math.min(
+  CRIT_CHANCE_CAP,
+  Math.min(ACC_CRIT_SOFT_CAP, (h.stats?.acc || 0) * ACC_CRIT_COEF) + (h.critChanceBonus || 0),
+));
 const storage = require('../storage');
 const { battleSimOpts } = require('../battle-utils');
 const { applyCraftedBuffsToTeam } = require('../crafted-items');
@@ -259,6 +268,59 @@ function registerBattleRoutes(app, deps) {
     // accountPower — ПОЛНАЯ мощь игрока (весь ростер + все бонусы), показывается в
     // шапке панели; разбивка ниже остаётся по боевому отряду.
     res.json({ ...snapshot, accountPower: heroPower(user) });
+  });
+
+  /**
+   * Паспорт боевых характеристик отряда — вкладка «Характеристики» в профиле
+   * (1.9.16, запрос владельца). Числа берутся из ТОГО ЖЕ боевого отряда, что
+   * идёт в бой (buildPlayerBattleTeam), поэтому в профиле не может оказаться
+   * цифра, которой нет в сражении. Ресурсы, VIP и прочую экономику здесь
+   * намеренно не отдаём — вкладка только про боевые характеристики.
+   */
+  app.get('/api/hero/combat-summary/:userId', (req, res) => {
+    const user = req.gameUser || users[req.params.userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const built = buildPlayerBattleTeam(user, { isPvp: false });
+    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
+
+    const team = built.team;
+    const sum = (fn) => team.reduce((s, h) => s + (Number(fn(h)) || 0), 0);
+    const avg = (fn) => (team.length ? sum(fn) / team.length : 0);
+    const pct = (v) => Math.round(v * 1000) / 10;
+
+    res.json({
+      teamSize: team.length,
+      // Суммарные — то, чем отряд бьёт и держит.
+      attack: Math.round(sum((h) => h.stats?.str)),
+      intellect: Math.round(sum((h) => h.stats?.int)),
+      maxHp: Math.round(sum((h) => h.maxHp)),
+      // Средние по отряду — проценты складывать бессмысленно.
+      defensePct: pct(avg((h) => Math.min(0.8, h.statBonuses?.defensePct || 0))),
+      critChancePct: pct(avg((h) => critChanceOf(h))),
+      critDamagePct: pct(avg((h) => Math.min(CRIT_MULT_CAP, 1.8 + (h.equipSpecials?.critDamage || 0)) - 1)),
+      attackSpeedPct: pct(avg((h) => h.equipSpecials?.attackSpeed || 0)),
+      speed: Math.round(avg((h) => h.stats?.agi)),
+      accuracy: Math.round(avg((h) => h.stats?.acc)),
+      power: Math.round(team.reduce((s, h) => s + estimateBattlerPower(h), 0)),
+      heroes: team.map((h) => ({
+        uid: h.uid,
+        name: h.name,
+        nameKey: h.nameKey || null,
+        level: h.level,
+        role: h.role || null,
+        rarity: h.rarity || null,
+        attack: Math.round(h.stats?.str || 0),
+        intellect: Math.round(h.stats?.int || 0),
+        maxHp: Math.round(h.maxHp || 0),
+        defensePct: pct(Math.min(0.8, h.statBonuses?.defensePct || 0)),
+        critChancePct: pct(critChanceOf(h)),
+        critDamagePct: pct(Math.min(CRIT_MULT_CAP, 1.8 + (h.equipSpecials?.critDamage || 0)) - 1),
+        attackSpeedPct: pct(h.equipSpecials?.attackSpeed || 0),
+        speed: Math.round(h.stats?.agi || 0),
+        accuracy: Math.round(h.stats?.acc || 0),
+        power: Math.round(estimateBattlerPower(h)),
+      })),
+    });
   });
 
   app.post('/api/battle/combat-report/simulate', (req, res) => {

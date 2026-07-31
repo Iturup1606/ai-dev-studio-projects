@@ -4,6 +4,7 @@ import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { assetUrl } from '../utils/imageAssets';
 import { RES_ICON_PATHS } from '../app/gameUiShared';
+import { HEROES_CATALOG, HERO_LOCAL } from '../data/heroesCatalog';
 import './WorldBossTab.css';
 
 // Полноэкранный бой — тот же BattleScene, что у гильд-босса и войны.
@@ -47,6 +48,12 @@ function BattleOverlay({ battle, bossName, onClose, t }) {
         onBackToArena={onClose}
         backLabel={t('worldBoss.back')}
         extraResultInfo={info}
+        /* Каталог героев и арты обязательны: без них BattleScene падал на
+           heroesCatalog.find, и вкладка после атаки показывала «Раздел временно
+           недоступен» — при этом урон на сервере уже был засчитан. */
+        heroesCatalog={HEROES_CATALOG}
+        heroAssets={HERO_LOCAL}
+        fmt={fmt}
       />
     </Suspense>
   );

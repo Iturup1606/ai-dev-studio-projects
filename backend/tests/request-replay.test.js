@@ -220,7 +220,8 @@ const IDEMPOTENT_ROUTES = [
   // Системная идемпотентность (шаг B): перманентная сила и премиум-валюта.
   '/api/hero/star-up',
   // /api/hero/stats/upgrade удалён в 1.4.7 как мёртвый код (фронт его не вызывал).
-  '/api/hero/expertise/allocate',
+  // 1.9.14: /api/hero/expertise/allocate удалён — экспертиза слита с общим
+  // списком характеристик, прокачка идёт через /api/hero/stats/upgrade.
   '/api/backpack/expand',
   '/api/territory/expand',
   // Шаг C: таланты аккаунта за рубины (списание не в леджере — exactly-once
