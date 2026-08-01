@@ -1,5 +1,5 @@
-import React, { Suspense } from 'react';
-import { CastleHubScreen, AltarPanel, CastleRoomShell, QueueTimer, CastleUpgradesSection, CastleDisplaySection, InstituteSection, CastleHubTab } from '../tabs/CastleTab';
+import React, { Suspense, useEffect } from 'react';
+import { CastleHubScreen, AltarPanel, CastleRoomShell, QueueTimer, CastleUpgradesSection, CastleDisplaySection, InstituteSection } from '../tabs/CastleTab';
 import { canShowDailyLogin } from './appConstants';
 import { CASTLE_ROOMS } from './gameUiShared';
 import { uiAsset } from '../utils/imageAssets';
@@ -15,6 +15,21 @@ import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
 
 // Контент-цепочка вкладок GameApp — перенесена как есть.
+/**
+ * Заглушка вместо снятого экрана-хаба Замка: молча уводит на карту города.
+ * Рендерить редирект эффектом, а не во время render — иначе React ругается на
+ * обновление состояния чужого компонента.
+ */
+function RedirectToTown({ onRedirect }) {
+  const done = React.useRef(false);
+  useEffect(() => {
+    if (done.current) return; // колбэк приходит новым на каждый рендер — уводим один раз
+    done.current = true;
+    onRedirect();
+  }, [onRedirect]);
+  return null;
+}
+
 export default function GameTabContent(props) {
   const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, handleWaves, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
 
@@ -148,22 +163,11 @@ export default function GameTabContent(props) {
         </CastleRoomShell>
       );
     } else {
-      content = (
-        <CastleHubTab
-          onOpenRoom={setCastleSubView}
-          onNavigate={navigate}
-          onStartExpedition={startExpedition}
-          onClaimExpedition={claimExpedition}
-          expedition={expedition}
-          expeditionTimeLeft={expeditionTimeLeft}
-          castleLevel={user.castleLevel}
-          resources={displayResources}
-          onCastleUpgrade={async () => {
-            try { const data = await api('/api/castle/upgrade', { userId }); setUser(data.user); } catch (e) { reportError(e); }
-          }}
-          constructionQueue={user.constructionQueue}
-        />
-      );
+      // Старого экрана-хаба Замка в игре больше нет: здания открываются с карты
+      // города (решение владельца — «это старая версия, убери»). Один игрок всё
+      // же в него попадал через «Домой» из альянса. Теперь любая попытка
+      // открыть вкладку замка без комнаты просто возвращает на карту.
+      content = <RedirectToTown onRedirect={() => { setCastleSubView(null); setActiveTab('home'); }} />;
     }
   } else if (activeTab === 'backpack') {
     content = (
@@ -464,7 +468,7 @@ export default function GameTabContent(props) {
         <LazyAllianceTab
           userId={userId}
           resources={displayResources}
-          onHome={() => setActiveTab('castle')}
+          onHome={() => { setCastleSubView(null); setActiveTab('home'); }}
           heroes={user.heroes}
           battleTeam={battleTeam}
           squads={user.squads}

@@ -602,7 +602,29 @@ html, body, #root {
 .content-area--alliance .tab-content.alliance-battle-full > *:not(.alliance-v2__back) {
   width: 100%;
   min-width: 0;
+  /* 1.9.36 (владелец: «сделай его полномасштабным, чтоб на весь экран»):
+     панель режима тянется на всю высоту, а не жмётся к верхнему краю. */
+  flex: 1;
+  min-height: 0;
 }
+/* Внутри режима: карта/крепость занимают всю высоту, кнопки прижаты книзу. */
+.alliance-war {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.alliance-war > .war-map-shell,
+.alliance-war > .war-fort-sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.alliance-war > .war-map-shell { margin-bottom: 0; }
+/* Карта — фиксированной пропорции, растягивать её нельзя: остальное место
+   отдаём списку под ней. */
+.alliance-war > .war-map-shell > .war-map-stage { flex: none; }
 
 .content-area--scene {
   padding: 0;
