@@ -214,3 +214,20 @@
   background: rgba(120, 200, 255, 0.85);
   cursor: nwse-resize;
 }
+
+/* ── «Пустой фон» (1.9.31, просьба владельца) ──
+   Рисунок пакета убран: экран — голая сцена под свои картинки. Чтобы блоки не
+   висели в пустоте, каждому даём тонкую служебную рамку — это подсказка
+   раскладки, а не оформление. */
+.al-stage.is-blank {
+  background-color: #0a0706;
+  background-size: 100% 100%;
+}
+.al-stage.is-blank .al-stage__box {
+  outline: 1px solid rgba(196, 155, 74, 0.22);
+  border-radius: 0.6cqw;
+}
+.al-stage.is-blank .al-stage__tab.is-active {
+  outline-color: rgba(226, 86, 58, 0.75);
+  background: rgba(120, 28, 22, 0.28);
+}

@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import { AllianceEmblem } from './AllianceEmblem';
-import { allianceBgV3, allianceIcon } from '../utils/allianceAssetsV3';
+import { allianceBgV3, allianceCustomBg, allianceIcon } from '../utils/allianceAssetsV3';
 import { SHELL, box } from './allianceLayoutV3';
 import useStageEditor, { StageEditContext } from './useStageEditor';
 import './AllianceStage.css';
@@ -22,6 +22,9 @@ import './AllianceStage.css';
 
 const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
 
+/** Ключ переключателя «пустой фон» — общий для всех экранов альянса. */
+export const BLANK_KEY = 'aob_alliance_blank_bg';
+
 export default function AllianceStage({
   tab,
   screen,
@@ -38,12 +41,20 @@ export default function AllianceStage({
   // Режим правки: владелец включает «✎», двигает блоки и забирает координаты.
   const editor = useStageEditor();
   const [copied, setCopied] = useState('');
+  // «Пустой фон» (просьба владельца): рисунок пакета убирается, и экран остаётся
+  // голой сценой под свои картинки. Флаг локальный — это инструмент разработки.
+  const [blank, setBlank] = useState(() => localStorage.getItem(BLANK_KEY) === '1');
+  const toggleBlank = () => {
+    const next = !blank;
+    setBlank(next);
+    try { localStorage.setItem(BLANK_KEY, next ? '1' : '0'); } catch { /* приватный режим */ }
+  };
   const at = (key, rect) => editor.styleFor(`${bgKey}.${key}`, box(rect));
 
   return (
     <div
-      className={`al-stage${editor.editing ? ' is-editing' : ''}`}
-      style={{ '--al-stage-bg': `url(${allianceBgV3(bgKey)})` }}
+      className={`al-stage${editor.editing ? ' is-editing' : ''}${blank ? ' is-blank' : ''}`}
+      style={{ '--al-stage-bg': `url(${blank ? allianceCustomBg(bgKey) : allianceBgV3(bgKey)})` }}
       ref={editor.stageRef}
       {...editor.handlers}
     >
@@ -128,6 +139,12 @@ export default function AllianceStage({
           onClick={() => editor.setEditing(!editor.editing)}
           title={t('alliance.editor.toggle')}
         >✎</button>
+        <button
+          type="button"
+          className={`al-stage__editor-btn${blank ? ' is-on' : ''}`}
+          onClick={toggleBlank}
+          title={t('alliance.editor.blank')}
+        >□</button>
         {editor.editing && (
           <>
             <button

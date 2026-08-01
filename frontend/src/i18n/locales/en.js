@@ -473,7 +473,8 @@ export default {
       disbandWarn: 'Alliance "{name}" will be disbanded for good. Type its name to confirm.',
       disbandConfirmLabel: 'Alliance name',
     },
-    editor: { toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: 'Reset edits' },
+    editor: {       blank: 'Blank background for your own art',
+toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: 'Reset edits' },
     sectionTitle: 'Alliance',
     topBar: { home: 'Home' },
     dev: {

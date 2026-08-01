@@ -195,14 +195,23 @@ const BROWSER = {
     footer: { left: 12, top: 83, width: 76, height: 8 },
   },
   create: {
-    tabs: { top: 15, height: 3.3, cols: [[19, 20.5], [40, 20.4], [61, 22]] },
-    preview: { left: 30, top: 19.5, width: 40, height: 29 },
-    arts: { top: 50.2, height: 4.4, cols: [[10, 15], [27, 15], [44, 15], [61, 15], [78, 12]] },
-    tints: { top: 55.2, height: 4.3, cols: [[18, 20], [40, 20], [62, 20]] },
-    fields: { left: 10, top: 60.3, width: 80, height: 15.6 },
-    joinMode: { left: 10, top: 76.6, width: 80, height: 5.4 },
-    summary: { left: 10, top: 82.6, width: 80, height: 6.7 },
-    submit: { left: 14, top: 89.9, width: 72, height: 5.2 },
+    // Рамки сняты с create-alliance-bg заново: пять квадратов внизу — это ВЫБОР
+    // ГЕРБА, а не поля формы (в первой версии их перепутали), три круга под
+    // ними — цветовые акценты, две широкие полосы над кнопкой — язык и тип
+    // вступления, а сама стоимость уходит в кнопку.
+    tabs: { top: 14.4, height: 3.6, cols: [[13.8, 23.9], [38.3, 22.8], [61.6, 23.4]] },
+    preview: { left: 31.9, top: 19.7, width: 36.6, height: 25.8 },
+    name: { left: 19.1, top: 49.9, width: 62.2, height: 3.9 },
+    tag: { left: 19.1, top: 54.4, width: 62.2, height: 3.9 },
+    arts: {
+      top: 59.5,
+      height: 5.7,
+      cols: [[17.5, 11.7], [31.3, 11.7], [45.2, 11.7], [57.9, 11.7], [70.7, 11.7]],
+    },
+    tints: { top: 67.6, height: 6, cols: [[28.7, 12.8], [44.1, 12.2], [59.5, 12.2]] },
+    language: { left: 18.6, top: 76.3, width: 63.2, height: 4.1 },
+    joinMode: { left: 18.6, top: 81.3, width: 63.2, height: 4.2 },
+    submit: { left: 21.8, top: 89.1, width: 56.8, height: 6.6 },
   },
 };
 

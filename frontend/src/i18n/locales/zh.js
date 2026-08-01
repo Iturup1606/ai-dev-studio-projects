@@ -473,7 +473,8 @@ export default {
       disbandWarn: '联盟「{name}」将被永久解散。请输入名称以确认。',
       disbandConfirmLabel: '联盟名称',
     },
-    editor: { toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重置' },
+    editor: {       blank: '空白背景，自行放置素材',
+toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重置' },
     sectionTitle: '联盟',
     topBar: { home: '主页' },
     dev: {

@@ -31,6 +31,19 @@ export function allianceBgV3(screen) {
   return assetUrl(`/images/alliance/v3/bg/${BG[screen] || BG.overview}.webp`);
 }
 
+/**
+ * Свой фон владельца (1.9.31). Кладём файл с именем экрана в
+ * `frontend/public/images/alliance/custom/` — и «пустой режим» подхватит его
+ * вместо фона пакета. Файла нет — остаётся ровная тёмная подложка, ничего не
+ * ломается: браузер просто не находит картинку.
+ *
+ * Имена: overview, buildings, technologies, battles, members, settings,
+ * find, applications, create.
+ */
+export function allianceCustomBg(screen) {
+  return assetUrl(`/images/alliance/custom/${screen}.webp`);
+}
+
 /** Иконка пакета по имени файла без расширения. */
 export function allianceIcon(name) {
   return assetUrl(`/images/alliance/v3/icons/${name}.webp`);

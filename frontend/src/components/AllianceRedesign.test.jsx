@@ -150,7 +150,8 @@ describe('AllianceBrowser · экраны до вступления (V3)', () =>
     const submit = container.querySelector('.al-br__submit');
     expect(submit.disabled).toBe(true);
 
-    const nameInput = container.querySelectorAll('.al-br__fields input')[0];
+    // Поля формы теперь лежат в своих рамках фона, а не в общем блоке.
+    const nameInput = container.querySelectorAll('.al-br__input input')[0];
     fireEvent.change(nameInput, { target: { value: 'Blood Wolves' } });
     expect(screen.getByText('Name is taken')).toBeTruthy();
     expect(submit.disabled).toBe(true);

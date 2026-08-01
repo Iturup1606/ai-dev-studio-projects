@@ -174,66 +174,81 @@
 .al-br__app-cancel:disabled { opacity: 0.5; cursor: default; }
 
 /* ── Создание ── */
-.al-br__preview { flex-direction: column; gap: 1cqh; }
-.al-br__preview img { width: 68%; height: auto; max-height: 74%; object-fit: contain; }
-.al-br__preview b {
-  font-family: 'Cinzel', serif;
-  font-size: 3cqw;
-  color: #f0d79b;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
+.al-br__preview { padding: 0; }
+/* Герб ложится в нарисованный щит: он крупный, поэтому вписываем по высоте. */
+.al-br__preview img { width: 76%; height: 76%; object-fit: contain; margin-top: -8%; }
 
-.al-br__art img { width: 78%; height: 78%; object-fit: contain; opacity: 0.55; }
-.al-br__art.is-on img { opacity: 1; filter: drop-shadow(0 0 1cqw rgba(220, 90, 60, 0.75)); }
-
-.al-br__tint {
-  font-size: 2.1cqw;
+.al-br__input { gap: 1.4cqw; padding: 0 3cqw; justify-content: flex-start; }
+.al-br__input > span {
+  flex: none;
+  font-size: 1.9cqw;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #9d8c72;
+  color: #8d7d67;
+  white-space: nowrap;
 }
-.al-br__tint.is-on { color: #f7e7c0; text-shadow: 0 0 0.8cqw rgba(220, 90, 60, 0.7); }
-
-.al-br__fields { flex-direction: column; gap: 0.8cqh; padding: 0 4cqw; }
-.al-br__fields label { display: flex; align-items: center; gap: 1.4cqw; width: 100%; font-size: 2.2cqw; color: #b7a382; }
-.al-br__fields label > span { flex: none; width: 30%; font-size: 1.8cqw; line-height: 1.1; text-transform: uppercase; }
-.al-br__fields input,
-.al-br__fields select {
+.al-br__input input,
+.al-br__input select {
   flex: 1;
   min-width: 0;
-  height: 3.4cqh;
-  padding: 0 1.4cqw;
-  border: 1px solid rgba(196, 155, 74, 0.45);
-  border-radius: 0.8cqw;
-  background: rgba(14, 10, 8, 0.75);
+  height: 74%;
+  border: 0;
+  background: transparent;
   color: #f0e2c4;
-  font-size: 2.2cqw;
+  font-size: 2.6cqw;
+  outline: none;
 }
-.al-br__field-error { flex: none; font-style: normal; font-size: 1.8cqw; color: #ff8f80; }
+.al-br__input select { color: #f0e2c4; }
+.al-br__input input::placeholder { color: #6f6252; }
+
+/* Пять гербов в своих квадратах и три круга акцентов. */
+.al-br__art { padding: 0; }
+.al-br__art img { width: 74%; height: 74%; object-fit: contain; opacity: 0.5; transition: opacity 0.15s; }
+.al-br__art.is-on img { opacity: 1; filter: drop-shadow(0 0 1cqw rgba(220, 90, 60, 0.75)); }
+
+.al-br__tint { border-radius: 50%; }
+.al-br__tint::after {
+  content: '';
+  width: 58%;
+  height: 58%;
+  border-radius: 50%;
+  background: var(--tint);
+  opacity: 0.55;
+}
+.al-br__tint--crimson { --tint: radial-gradient(circle at 35% 30%, #e0553c, #7a1712); }
+.al-br__tint--violet { --tint: radial-gradient(circle at 35% 30%, #b07ce0, #3d1b6b); }
+.al-br__tint--gold { --tint: radial-gradient(circle at 35% 30%, #f0cf7a, #8a6415); }
+.al-br__tint.is-on::after { opacity: 1; box-shadow: 0 0 1.6cqw rgba(255, 200, 140, 0.6); }
 
 .al-br__joinmode { gap: 2cqw; }
 .al-br__mode {
   display: inline-flex;
   align-items: center;
   gap: 1cqw;
-  padding: 0.6cqh 2cqw;
+  padding: 0.5cqh 1.8cqw;
   border: 1px solid rgba(196, 155, 74, 0.4);
   border-radius: 1cqw;
   background: transparent;
   color: #9d8c72;
-  font-size: 2.1cqw;
+  font-size: 2cqw;
   text-transform: uppercase;
   cursor: pointer;
 }
 .al-br__mode img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; }
 .al-br__mode.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.9); box-shadow: 0 0 1.6cqw rgba(214, 72, 48, 0.35) inset; }
 
-.al-br__summary { gap: 1cqw; font-size: 2.4cqw; color: #d8c39c; }
-.al-br__submit { gap: 1.4cqw; font-size: 3cqw; }
+.al-br__submit { flex-direction: column; gap: 0.2cqh; font-size: 3.2cqw; }
 .al-br__submit img { width: 4.4cqw; height: 4.4cqw; object-fit: contain; }
+.al-br__submit-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6cqw;
+  font-style: normal;
+  font-size: 2cqw;
+  color: #e8c9a0;
+  text-transform: none;
+  letter-spacing: 0;
+}
 
 /* ── Подробная карточка перед вступлением ── */
 .al-br__details { max-width: 420px; }
