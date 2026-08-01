@@ -1060,9 +1060,15 @@ if spent >= limit then return redis.error_reply('WB_NO_ATTACKS') end
 mine[win] = spent + 1
 cur.attacks[userId] = mine
 local hp = tonumber(cur.hp) or 0
-if dealt > hp then dealt = hp end
 if dealt < 0 then dealt = 0 end
-cur.hp = hp - dealt
+-- Запас босса и ЛИЧНЫЙ прогресс — разные числа. Раньше здесь стояло
+-- 'if dealt > hp then dealt = hp end', и урон обрезался ЦЕЛИКОМ: игрок наносил
+-- 2 млн, ему записывали 300 тысяч, потому что у босса столько оставалось.
+-- Теперь клампится только общий запас; в личный счёт, лучший удар и рейтинг
+-- идёт полный урон.
+local applied = dealt
+if applied > hp then applied = hp end
+cur.hp = hp - applied
 cur.damage[userId] = (tonumber(cur.damage[userId]) or 0) + dealt
 if (tonumber(cur.best[userId]) or 0) < dealt then cur.best[userId] = dealt end
 cur.dealt = nil

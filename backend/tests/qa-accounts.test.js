@@ -59,65 +59,37 @@ describe('qa-accounts: разбор списка', () => {
   });
 });
 
-describe('qa-accounts: подсчёт живых игроков', () => {
-  it('QA-аккаунты из счёта исключены', () => {
-    const m = withIds('guest_qa_1,guest_qa_2');
-    const users = {
-      guest_10000001: { id: 'guest_10000001' },
-      guest_10000002: { id: 'guest_10000002' },
-      guest_qa_1: { id: 'guest_qa_1' },
-      guest_qa_2: { id: 'guest_qa_2' },
-    };
-    assert.equal(Object.keys(users).length, 4);
-    assert.equal(m.countRealPlayers(users), 2, 'два живых игрока из четырёх профилей');
-    m.__restore();
-  });
-
-  it('без QA-списка считаются все (поведение как раньше)', () => {
-    const m = withIds('');
-    const users = { a: {}, b: {}, c: {} };
-    assert.equal(m.countRealPlayers(users), 3);
-    m.__restore();
-  });
-
-  it('пустая карта и мусор на входе не роняют счёт', () => {
-    const m = withIds('guest_qa_1');
-    assert.equal(m.countRealPlayers({}), 0);
-    assert.equal(m.countRealPlayers(null), 0);
-    assert.equal(m.countRealPlayers(undefined), 0);
-    m.__restore();
-  });
-});
-
-describe('HP мирового босса не растёт от технических аккаунтов', () => {
+describe('QA-аккаунты не влияют на запас HP босса', () => {
   const wb = require('../world-boss');
 
-  it('десять QA-гостей не добавляют боссу 9 миллионов HP', () => {
-    const m = withIds(Array.from({ length: 10 }, (_, i) => `guest_qa_${i}`).join(','));
-    const users = {};
-    for (let i = 0; i < 10; i += 1) users[`guest_qa_${i}`] = { id: `guest_qa_${i}` };
-    for (let i = 0; i < 5; i += 1) users[`guest_1000000${i}`] = { id: `guest_1000000${i}` };
-
-    const real = m.countRealPlayers(users);
-    assert.equal(real, 5, 'живых игроков пять');
-
-    const withQa = wb.ensureWorldBossState({ current: null }, Date.now(), { activePlayers: Object.keys(users).length });
-    const withoutQa = wb.ensureWorldBossState({ current: null }, Date.now(), { activePlayers: real });
-    const diff = withQa.current.maxHp - withoutQa.current.maxHp;
-
-    assert.equal(diff, 10 * 900_000, `разница ${diff} — ровно десять QA-аккаунтов по 900K`);
+  it('технические аккаунты не считаются участниками вчерашних суток', () => {
+    const m = withIds('guest_qa_probe');
+    // Участников берём выше нижнего предохранителя (10M), иначе он бы сгладил
+    // разницу и тест перестал бы проверять именно фильтр QA.
+    const real = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+    const yesterday = {
+      date: '2026-08-01',
+      damage: Object.fromEntries([...real.map((id) => [id, 1000]), ['guest_qa_probe', 5]]),
+      ranking: [...real, 'guest_qa_probe'].map((userId, i) => ({ userId, damage: 1000, rank: i + 1 })),
+    };
+    assert.equal(wb.participantsOf(yesterday, m.isQaUser), 6, 'QA-профиль из участников исключён');
+    assert.equal(wb.plannedMaxHp(yesterday, m.isQaUser), 6 * wb.HP_PER_PARTICIPANT);
+    // Без фильтра потолок был бы выше ровно на одного «игрока».
+    assert.equal(wb.plannedMaxHp(yesterday), 7 * wb.HP_PER_PARTICIPANT);
     m.__restore();
   });
 
-  it('контракт: роуты босса считают активных через countRealPlayers', () => {
+  it('без списка QA считаются все, кто бил (поведение как раньше)', () => {
+    const m = withIds('');
+    const yesterday = { damage: { p1: 1, p2: 1, p3: 1 }, ranking: null };
+    assert.equal(wb.participantsOf(yesterday, m.isQaUser), 3);
+    m.__restore();
+  });
+
+  it('контракт: роуты босса прокидывают фильтр QA в расчёт потолка', () => {
     const fs = require('node:fs');
     const src = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
-    assert.match(src, /countRealPlayers\(users\)/, 'подсчёт идёт через фильтр QA');
-    assert.doesNotMatch(
-      src,
-      /activePlayers:\s*Object\.keys\(users\)\.length/,
-      'прямой подсчёт всех профилей из памяти инстанса не должен вернуться',
-    );
+    assert.match(src, /ensureWorldBossState\(w, now, \{ isQa: isQaUser \}\)/);
   });
 });
 

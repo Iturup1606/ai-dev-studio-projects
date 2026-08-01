@@ -31,18 +31,6 @@ function isQaUser(userId) {
   return !!userId && QA_IDS.has(String(userId));
 }
 
-/**
- * Сколько ЖИВЫХ игроков в карте профилей (QA-аккаунты не в счёт).
- * @param {Record<string, object>} usersMap
- */
-function countRealPlayers(usersMap) {
-  let n = 0;
-  for (const id of Object.keys(usersMap || {})) {
-    if (!isQaUser(id)) n += 1;
-  }
-  return n;
-}
-
 /** Для тестов и диагностики: какие id считаются техническими. */
 function qaUserIds() {
   return [...QA_IDS];
@@ -50,7 +38,6 @@ function qaUserIds() {
 
 module.exports = {
   isQaUser,
-  countRealPlayers,
   qaUserIds,
   // для тестов: пересобрать список из произвольной строки
   _parseIds: parseIds,
