@@ -40,10 +40,11 @@ const BUILDINGS = {
   // линейно, а не по costScale: экспонента на премиум-валюте к 20-му уровню
   // требовала бы десятки тысяч алмазов и убивала бы саму возможность качать.
   //
-  // 1.9.35, цены выставлены владельцем: первое улучшение — 1,5 млн золота и по
-  // 1 млн остальных ресурсов, дальше коэффициент 1.3 у всех зданий и технологий
-  // (base × 1.3^уровень). К десятому уровню выходит около 16 млн золота — цель
-  // на дни для всего альянса, а не на десять минут.
+  // 1.9.38 (аудит экономики): ЗОЛОТА в альянсе больше нет. Правило игры —
+  // золото качает героев, а дерево/камень/железо идут на здания города и
+  // альянса. Прежняя цена в 1,5 млн золота за первое улучшение это правило
+  // ломала: золота в прокачке альянса было больше, чем всех прочих ресурсов
+  // вместе. Осталось по 1 млн каждого из трёх ресурсов, рост ×1.3.
   council_hall: {
     id: 'council_hall',
     name: 'Зал Совета',
@@ -53,7 +54,7 @@ const BUILDINGS = {
     desc: 'Лимит участников альянса',
     descKey: 'alliance.buildingDesc.councilHall',
     maxLevel: 10,
-    baseCost: { gold: 1153800, wood: 769200, stone: 769200, iron: 769200 },
+    baseCost: { wood: 769200, stone: 769200, iron: 769200 },
     crystalCost: { from: 5, perLevel: 40 },
     costScale: 1.3,
   },
@@ -65,7 +66,7 @@ const BUILDINGS = {
     desc: 'Бонус к силе всех членов в боях',
     descKey: 'alliance.buildingDesc.barracks',
     maxLevel: 10,
-    baseCost: { gold: 1153800, wood: 769200, stone: 769200, iron: 769200 },
+    baseCost: { wood: 769200, stone: 769200, iron: 769200 },
     crystalCost: { from: 5, perLevel: 30 },
     costScale: 1.3,
   },
@@ -91,7 +92,7 @@ const BUILDINGS = {
     desc: 'Открывает технологии альянса',
     descKey: 'alliance.buildingDesc.academy',
     maxLevel: 10,
-    baseCost: { gold: 1153800, wood: 769200, stone: 769200, iron: 769200 },
+    baseCost: { wood: 769200, stone: 769200, iron: 769200 },
     crystalCost: { from: 6, perLevel: 45 },
     costScale: 1.3,
   },
@@ -106,11 +107,11 @@ const TECH_TREE = [
   // category — раздел дерева на экране «Технологии» (пакет alliance-internal-v2
   // требует четыре категории: бой, экономика, поддержка, босс и осада). На
   // числа не влияет: это только группировка и иконка.
-  { id: 'war_drill', category: 'combat', name: 'Боевой Устав', nameKey: 'alliance.techNames.war_drill', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, crystalCost: 0, costScale: 1.3, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', descKey: 'alliance.techDesc.war_drill', unit: '%', resCost: { gold: 769200, wood: 384600, stone: 384600, iron: 384600 } },
-  { id: 'harvest_rite', category: 'economy', name: 'Ритуал Урожая', nameKey: 'alliance.techNames.harvest_rite', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, crystalCost: 0, costScale: 1.3, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', descKey: 'alliance.techDesc.harvest_rite', unit: '%', resCost: { gold: 769200, wood: 384600, stone: 384600, iron: 384600 } },
-  { id: 'forge_pact', category: 'economy', name: 'Клятва Кузни', nameKey: 'alliance.techNames.forge_pact', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, crystalCost: 30, costScale: 1.3, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', descKey: 'alliance.techDesc.forge_pact', unit: '%', resCost: { gold: 769200, wood: 384600, stone: 384600, iron: 384600 } },
-  { id: 'glory_banner', category: 'support', name: 'Знамя Похода', nameKey: 'alliance.techNames.glory_banner', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'allianceXpPct', perLevel: 5, crystalCost: 40, costScale: 1.3, requiresAcademy: 4, desc: 'Прирост опыта альянса', descKey: 'alliance.techDesc.glory_banner', unit: '%', resCost: { gold: 769200, wood: 384600, stone: 384600, iron: 384600 } },
-  { id: 'war_horn', category: 'boss', name: 'Рог Войны', nameKey: 'alliance.techNames.war_horn', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, crystalCost: 60, costScale: 1.3, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', descKey: 'alliance.techDesc.war_horn', unit: '%', resCost: { gold: 769200, wood: 384600, stone: 384600, iron: 384600 } },
+  { id: 'war_drill', category: 'combat', name: 'Боевой Устав', nameKey: 'alliance.techNames.war_drill', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, crystalCost: 0, costScale: 1.3, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', descKey: 'alliance.techDesc.war_drill', unit: '%', resCost: { wood: 384600, stone: 384600, iron: 384600 } },
+  { id: 'harvest_rite', category: 'economy', name: 'Ритуал Урожая', nameKey: 'alliance.techNames.harvest_rite', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, crystalCost: 0, costScale: 1.3, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', descKey: 'alliance.techDesc.harvest_rite', unit: '%', resCost: { wood: 384600, stone: 384600, iron: 384600 } },
+  { id: 'forge_pact', category: 'economy', name: 'Клятва Кузни', nameKey: 'alliance.techNames.forge_pact', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, crystalCost: 30, costScale: 1.3, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', descKey: 'alliance.techDesc.forge_pact', unit: '%', resCost: { wood: 384600, stone: 384600, iron: 384600 } },
+  { id: 'glory_banner', category: 'support', name: 'Знамя Похода', nameKey: 'alliance.techNames.glory_banner', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'allianceXpPct', perLevel: 5, crystalCost: 40, costScale: 1.3, requiresAcademy: 4, desc: 'Прирост опыта альянса', descKey: 'alliance.techDesc.glory_banner', unit: '%', resCost: { wood: 384600, stone: 384600, iron: 384600 } },
+  { id: 'war_horn', category: 'boss', name: 'Рог Войны', nameKey: 'alliance.techNames.war_horn', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, crystalCost: 60, costScale: 1.3, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', descKey: 'alliance.techDesc.war_horn', unit: '%', resCost: { wood: 384600, stone: 384600, iron: 384600 } },
 ];
 
 const FORTRESS_TEMPLATES = [

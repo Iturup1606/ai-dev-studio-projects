@@ -363,12 +363,13 @@ describe('технологии альянса — реальные эффект�
 // ── Фикс 4: казна-стоимости зданий и техов ──
 
 describe('казна тратит 4 ресурса на апгрейды (1.6.0)', () => {
-  it('buildingUpgradeCost включает все ресурсы казны, славы прокачки в нём нет', () => {
-    // 1.9.32: улучшения оплачиваются только казной — четыре ресурса, а с
-    // определённого уровня ещё и алмазы.
+  it('buildingUpgradeCost берёт три ресурса казны, без славы и без золота', () => {
+    // 1.9.38 (аудит экономики): золото — валюта героев, здания альянса
+    // оплачиваются деревом, камнем и железом, как и здания города.
     const cost = config.buildingUpgradeCost('council_hall', 2);
     assert.equal(cost.glory, undefined, 'старой славы в стоимости быть не должно');
-    assert.ok(cost.gold > 0 && cost.wood > 0 && cost.stone > 0 && cost.iron > 0);
+    assert.equal(cost.gold, undefined, 'золота в прокачке альянса быть не должно');
+    assert.ok(cost.wood > 0 && cost.stone > 0 && cost.iron > 0);
     assert.equal(cost.crystals, undefined, 'на низких уровнях алмазы не берём');
   });
 
@@ -396,7 +397,7 @@ describe('казна тратит 4 ресурса на апгрейды (1.6.0)
     const guild = alliance.ensureAllianceGuild(mockGuild('owner'));
     guild.gloryXp = 100000;
     // 1.9.35: улучшения стоят миллионы — казна в фикстуре подросла вместе с ними.
-    guild.treasury = { gold: 9e8, wood: 10, stone: 9e8, iron: 9e8 }; // дерева мало
+    guild.treasury = { wood: 10, stone: 9e8, iron: 9e8 }; // дерева мало
     const app = express();
     app.use(express.json());
     registerAllianceRoutes(app, {
@@ -433,7 +434,6 @@ describe('казна тратит 4 ресурса на апгрейды (1.6.0)
       });
       assert.equal(ok.status, 200);
       const cost = config.buildingUpgradeCost('council_hall', 2);
-      assert.equal(guild.treasury.gold, before.gold - cost.gold);
       assert.equal(guild.treasury.wood, before.wood - cost.wood);
       assert.equal(guild.treasury.stone, before.stone - cost.stone);
       assert.equal(guild.treasury.iron, before.iron - cost.iron);

@@ -22,16 +22,44 @@ const RESOURCE_PRODUCTION = {
   stone: { building: 'quarry', basePerHour: 3000 },
   iron:  { building: 'iron_mine', basePerHour: 3000 },
 };
-// +45% добычи за уровень здания — прокачка заметно поднимает пассивный доход,
-// но мягче, чем 1.5. С базой 12 000/ч (1.5.8) на L20 суммарный доход ~13.9М/ч.
-// Кривая роста не менялась — вырос только стартовый множитель. Не менять без данных.
-const RESOURCE_BUILDING_GROWTH = 1.45;
+/**
+ * Прирост добычи за уровень здания — ЗАТУХАЮЩИЙ (1.9.38, по итогам аудита
+ * экономики, docs/economy-audit-2026-08.md).
+ *
+ * Было: постоянные +45% на каждом уровне. С 1-го по 15-й это давало рост в 182
+ * раза, и к третьей неделе сезона игрок получал больше, чем успевал тратить.
+ * В Clash of Clans та же шахта растёт всего в 32 раза, причём множитель падает
+ * с уровнем: ×1.50 на ранних, ×1.23 в середине, ×1.18 на поздних
+ * (coc.guide/resource/gold-mine). Повторяем эту форму: ранние уровни
+ * по-прежнему ощутимо ускоряют, поздние перестают взрывать экономику.
+ *
+ * Итог на 15-м уровне: рост ×36 вместо ×182.
+ */
+const RESOURCE_GROWTH_BANDS = [
+  { upTo: 5, rate: 1.45 },   // 1→5: старт бодрый, как и был
+  { upTo: 12, rate: 1.30 },  // 6→12: середина сезона
+  { upTo: Infinity, rate: 1.18 }, // 13+: хвост, где раньше был взрыв
+];
+
+/** Множитель добычи для здания уровня level (произведение по полосам). */
+function resourceGrowthMultiplier(level) {
+  let mult = 1;
+  let prev = 1;
+  for (const band of RESOURCE_GROWTH_BANDS) {
+    const top = Math.min(level, band.upTo);
+    if (top <= prev) continue;
+    mult *= Math.pow(band.rate, top - prev);
+    prev = top;
+    if (prev >= level) break;
+  }
+  return mult;
+}
 
 function resourceProductionPerHour(buildings, resource) {
   const cfg = RESOURCE_PRODUCTION[resource];
   if (!cfg) return 0;
   const level = Math.max(1, Math.floor(buildings?.[cfg.building]?.level || 1));
-  return cfg.basePerHour * Math.pow(RESOURCE_BUILDING_GROWTH, level - 1);
+  return cfg.basePerHour * resourceGrowthMultiplier(level);
 }
 
 function resourceProductionIncome(buildings) {
@@ -360,7 +388,7 @@ function publicCastleTreasury(user) {
  * как документированные ожидания и не влияют на прогресс игрока. Менять их можно
  * свободно: см. tests/balance-targets.test.js (доказывает инертность).
  *
- * Пересчитаны под коэффициент RESOURCE_BUILDING_GROWTH=1.45 (рост дохода).
+ * Пересчитаны под затухающую кривую RESOURCE_GROWTH_BANDS (1.9.38).
  * Цены апгрейдов добывающих зданий с 1.4.2 живут в buildings-progression.js
  * (карта города) и на эти ориентиры не влияют. Доход = 12000×1.45^(level−1)
  * (база 1.5.8 — по 3000/ч на ресурс), доли равные по 25%. Диапазоны, а не числа.
@@ -368,9 +396,9 @@ function publicCastleTreasury(user) {
 const BALANCE_TARGETS = {
   // day1 — точная база на L1 (обоими коэффициентами не масштабируется).
   day1:  { buildingLevel: '1',     passiveTotalPerHour: [12000, 12000],     passiveGoldPerHour: [3000, 3000],      passiveIronPerHour: [3000, 3000],      freeCrystalsPerDay: 75,  summonsPerDay: 0.75 },
-  day7:  { buildingLevel: '5–7',   passiveTotalPerHour: [53000, 111500],    passiveGoldPerHour: [13250, 27875],    passiveIronPerHour: [13250, 27875],    freeCrystalsPerDay: 90,  summonsPerDay: 0.9 },
-  day14: { buildingLevel: '8–10',  passiveTotalPerHour: [161500, 340000],   passiveGoldPerHour: [40375, 85000],    passiveIronPerHour: [40375, 85000],    freeCrystalsPerDay: 95,  summonsPerDay: 0.95 },
-  day30: { buildingLevel: '12–14', passiveTotalPerHour: [714500, 1503000],  passiveGoldPerHour: [178625, 375750],  passiveIronPerHour: [178625, 375750],  freeCrystalsPerDay: 100, summonsPerDay: 1.0 },
+  day7:  { buildingLevel: '5–7',   passiveTotalPerHour: [53000, 89650],     passiveGoldPerHour: [13250, 22412],    passiveIronPerHour: [13250, 22412],    freeCrystalsPerDay: 90,  summonsPerDay: 0.9 },
+  day14: { buildingLevel: '8–10',  passiveTotalPerHour: [116500, 197000],   passiveGoldPerHour: [29125, 49250],    passiveIronPerHour: [29125, 49250],    freeCrystalsPerDay: 95,  summonsPerDay: 0.95 },
+  day30: { buildingLevel: '12–14', passiveTotalPerHour: [332800, 463500],   passiveGoldPerHour: [83200, 115875],   passiveIronPerHour: [83200, 115875],   freeCrystalsPerDay: 100, summonsPerDay: 1.0 },
 };
 
 // ── Процветание (очки замка) ────────────────────────────────
@@ -380,7 +408,8 @@ const BALANCE_TARGETS = {
 module.exports = {
   ECON_SCALE,
   RESOURCE_PRODUCTION,
-  RESOURCE_BUILDING_GROWTH,
+  RESOURCE_GROWTH_BANDS,
+  resourceGrowthMultiplier,
   resourceProductionPerHour,
   resourceProductionIncome,
   roundNice,

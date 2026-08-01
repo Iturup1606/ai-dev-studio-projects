@@ -73,9 +73,8 @@ describe('BALANCE_TARGETS — inert reference, not a gate', () => {
 
   it('the live coefficients (which DO drive economy) are untouched', () => {
     // Guards against confusing BALANCE_TARGETS with the real knobs.
-    // 1.4.2: кривая цен производственных зданий удалена из economy.js —
-    // их цены считает buildings-progression.js (карта города).
-    assert.equal(economy.RESOURCE_BUILDING_GROWTH, 1.45);
+    // 1.9.38: реальный «рычаг» дохода — затухающие полосы роста.
+    assert.deepEqual(economy.RESOURCE_GROWTH_BANDS.map((b) => b.rate), [1.45, 1.30, 1.18]);
   });
 });
 
@@ -101,8 +100,8 @@ describe('BALANCE_TARGETS — shape of the refreshed reference', () => {
     assert.ok(bt.day14.passiveTotalPerHour[1] < bt.day30.passiveTotalPerHour[1]);
   });
 
-  it('the ranges track the 1.45 curve (a mid building level lands inside)', () => {
-    const inc = (L) => 12000 * Math.pow(economy.RESOURCE_BUILDING_GROWTH, L - 1);
+  it('диапазоны идут по живой кривой (середина уровня попадает внутрь)', () => {
+    const inc = (L) => 12000 * economy.resourceGrowthMultiplier(L);
     // day30 anchored around L12–14 → its midpoint income must sit in-range.
     const mid = inc(13);
     const [lo, hi] = bt.day30.passiveTotalPerHour;

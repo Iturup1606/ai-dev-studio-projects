@@ -17,8 +17,30 @@ const ECON_SRC = fs.readFileSync(path.join(__dirname, '..', 'economy.js'), 'utf8
  * считались через buildings-progression.js, старая ветка была мёртвым кодом.
  */
 describe('economy coefficients — pinned by balance sign-off', () => {
-  it('resource production growth is 1.45', () => {
-    assert.equal(economy.RESOURCE_BUILDING_GROWTH, 1.45);
+  // 1.9.38 (аудит экономики): постоянный ×1.45 заменён затухающей кривой —
+  // ×1.45 на уровнях 1–5, ×1.30 на 6–12, ×1.18 дальше. Причина: при постоянном
+  // множителе добыча с 1-го по 15-й уровень росла в 182 раза, и к третьей
+  // неделе сезона игрок получал больше, чем успевал тратить. В референсах
+  // (Clash of Clans) та же шахта растёт в 32 раза, и множитель падает.
+  it('кривая добычи затухающая, а не постоянная', () => {
+    assert.deepEqual(
+      economy.RESOURCE_GROWTH_BANDS.map((b) => b.rate),
+      [1.45, 1.30, 1.18],
+      'полосы роста зафиксированы балансом',
+    );
+    assert.equal(economy.RESOURCE_BUILDING_GROWTH, undefined, 'постоянного множителя больше нет');
+  });
+
+  it('множители полос идут по убыванию — поздние уровни не должны разгонять', () => {
+    const rates = economy.RESOURCE_GROWTH_BANDS.map((b) => b.rate);
+    for (let i = 1; i < rates.length; i += 1) {
+      assert.ok(rates[i] < rates[i - 1], `полоса ${i} должна быть мягче предыдущей`);
+    }
+  });
+
+  it('рост с 1 по 15 уровень укладывается в порядок референсов (×30…×60)', () => {
+    const mult = economy.resourceGrowthMultiplier(15);
+    assert.ok(mult > 30 && mult < 60, `рост ×${mult.toFixed(0)} вне разумного коридора`);
   });
 
   it('untouched neighbours stay as the audit left them', () => {
@@ -37,7 +59,7 @@ describe('economy coefficients — pinned by balance sign-off', () => {
 });
 
 describe('economy curve — shape stays sane', () => {
-  const income = (level) => 1000 * Math.pow(economy.RESOURCE_BUILDING_GROWTH, level - 1);
+  const income = (level) => 1000 * economy.resourceGrowthMultiplier(level);
 
   it('L1 total passive income is exactly 1000/h', () => {
     assert.equal(income(1), 1000);
@@ -50,11 +72,6 @@ describe('economy curve — shape stays sane', () => {
       assert.ok(v > prev, `income must rise at L${L}`);
       prev = v;
     }
-  });
-
-  it('1.45 sits strictly between the old 1.35 floor and the 1.5 it replaced', () => {
-    // Sanity: the chosen growth is the middle-ground the sign-off intended.
-    assert.ok(economy.RESOURCE_BUILDING_GROWTH > 1.35 && economy.RESOURCE_BUILDING_GROWTH < 1.5);
   });
 
   it('legacy off-map buildings keep the 25000 × 2^L curve (kazarma, sokrovischnitsa)', () => {
