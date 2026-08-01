@@ -240,8 +240,18 @@ export function CastleHubScreen({
           </button>
           <div className="hub-row2__right">
             {/* Премиум-валюты: «+» ведёт в магазин, как в референсных градостроях.
-                1.9.35: алмазы с главной убраны по просьбе владельца — они
-                остаются в магазине и там, где ими платят. */}
+                1.9.37: алмазы вернулись на главную — без них игрок не видел свой
+                баланс там, где его чаще всего и проверяют. */}
+            <span className="hub-chip hub-chip--prem">
+              <span className="hub-chip__icon"><ResourceIcon type="crystals" size="sm" /></span>
+              <b className="hub-chip__val">{fmt(resources?.crystals || 0)}</b>
+              <button
+                type="button"
+                className="hub-chip__plus"
+                onClick={() => onNavigate('shop')}
+                aria-label={t('hub.buyCrystals')}
+              >+</button>
+            </span>
             <span className="hub-chip hub-chip--prem">
               <span className="hub-chip__icon"><ResourceIcon type="bloodRubies" size="sm" /></span>
               <b className="hub-chip__val">{fmt(user?.bloodRubies || 0)}</b>
@@ -358,12 +368,13 @@ export function CastleHubScreen({
           onClick={() => { markOfferSeen(user); onNavigate('offer'); }}
           data-testid="hub-offer-btn"
         >
+          {/* «NEW» ведёт себя как +1 у почты и событий: появляется, когда в
+              разделе что-то новое (сменилась неделя или включили акцию), и
+              гаснет, как только игрок туда зашёл. Значок висит НАД иконкой и
+              вне круглой оправы: у неё overflow: hidden, внутри его срезало. */}
+          {offerIsNew && <span className="castle-hub__new-badge">NEW</span>}
           <span className="castle-hub__side-icon-wrap">
             <NavIcon src="/images/ui/offer/limited-offer.svg" alt="" />
-            {/* «NEW» ведёт себя как +1 у почты и событий: появляется, когда в
-                разделе что-то новое (сменилась неделя или включили акцию), и
-                гаснет, как только игрок туда зашёл. */}
-            {offerIsNew && <span className="castle-hub__mail-badge castle-hub__new-badge">NEW</span>}
           </span>
           <span className="castle-hub__side-label">{t('hub.offer')}</span>
         </button>

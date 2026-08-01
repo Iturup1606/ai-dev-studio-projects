@@ -12434,11 +12434,30 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   }
 }
 
-/* Значок «NEW» на кнопке раздела (1.9.37): та же плашка, что «+1» у почты и
-   событий, поэтому и заметен так же. Английский на всех языках — узнаётся всеми.
-   Гаснет при заходе в раздел и возвращается, когда акции обновились. */
+/* Значок «NEW» на кнопке раздела (1.9.37). Английский на всех языках — узнаётся
+   всеми. Гаснет при заходе в раздел и возвращается, когда акции обновились.
+   Висит НАД иконкой и вне круглой оправы: у неё overflow: hidden, внутри значок
+   срезало и он «висел внутри иконки». */
+.castle-hub__side-btn { position: relative; }
 .castle-hub__new-badge {
-  letter-spacing: 0.06em;
+  position: absolute;
+  /* Полностью НАД оправой иконки: высота плашки ~16px, ещё пара пикселей
+     зазора — иначе она наезжала на круг. */
+  top: -14px;
+  /* Смещаем вправо: по центру плашка накрывала подпись кнопки выше. */
+  left: auto;
+  right: -12px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 226, 160, 0.9);
+  background: linear-gradient(180deg, #e0512f, #93200f);
+  color: #fff6de;
+  font: 800 10px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 12px rgba(232, 110, 60, 0.65);
+  pointer-events: none;
   animation: aob-new-pulse 2.2s ease-in-out infinite;
 }
 @keyframes aob-new-pulse {
