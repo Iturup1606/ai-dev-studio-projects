@@ -332,8 +332,29 @@ function listRealShopProducts() {
 // это герой ТЕКУЩЕЙ недели по фикс-ротации (цена/лимит с сервера) — нельзя
 // купить произвольного/просроченного героя за $30.
 function resolveOfferProduct(productId) {
-  if (typeof productId !== 'string' || !productId.startsWith('offer_w')) return null;
+  if (typeof productId !== 'string' || !productId.startsWith('offer_')) return null;
   const limitedOffer = require('./limited-offer');
+  // Мифики дня (1.9.37): отдельная ротация с ценой из админ-конфига. Акция
+  // выключена — товар не существует, купить его нельзя даже по прямой ссылке.
+  if (productId.startsWith('offer_d')) {
+    const { cfg } = require('./remote-config');
+    if (!limitedOffer.mythicOfferEnabled(cfg)) return null;
+    const daily = limitedOffer.currentDailyMythicOffer(Date.now(), cfg);
+    for (const heroId of daily.heroes) {
+      if (limitedOffer.mythicOfferProductId(daily.dayId, heroId) === productId) {
+        return {
+          productId,
+          name: 'Мифик дня',
+          nameEn: 'Mythic of the Day',
+          category: 'hero_packs',
+          priceUsd: daily.priceUsd,
+          reward: { heroId, offerDay: daily.dayId, offerLimit: daily.purchaseLimit },
+        };
+      }
+    }
+    return null;
+  }
+  if (!productId.startsWith('offer_w')) return null;
   const offer = limitedOffer.currentWeeklyOffer();
   for (const heroId of offer.heroes) {
     if (limitedOffer.offerProductId(offer.weekId, heroId) === productId) {

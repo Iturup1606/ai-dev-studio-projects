@@ -22,6 +22,16 @@ const WEEK_MS = 7 * 86400000;
 const LEGENDARY_IDS = heroesCfg.heroes.filter((h) => h.rarity === 'legendary').map((h) => h.heroId);
 const MYTHIC_IDS = heroesCfg.heroes.filter((h) => h.rarity === 'mythic').map((h) => h.heroId);
 
+// ── Мифики дня (1.9.37, заказ владельца) ──────────────────────────────────
+// Три мифических героя, $60 вместо $120 (−50%), окно РОВНО СУТКИ, лимит — три
+// покупки одного и того же героя. Включается тумблером в админке
+// (promo.mythicDaily), цену и лимит там же можно поменять без выкладки.
+const DAY_MS = 86400000;
+const MYTHIC_OFFER_PRICE_USD = 60;
+const MYTHIC_OFFER_DISCOUNT_PCT = 50;
+const MYTHIC_OFFER_HERO_COUNT = 3;
+const MYTHIC_OFFER_PURCHASE_LIMIT = 3;
+
 const OFFER_PRICE_USD = 30;
 const OFFER_ANCHOR_USD = 60;
 const OFFER_DISCOUNT_PCT = 50;
@@ -67,6 +77,45 @@ function currentWeeklyOffer(now = Date.now()) {
 /** productId лимит-оффера для героя недели (для интеграции с real-shop). */
 function offerProductId(weekId, heroId) {
   return `offer_w${weekId}_${heroId}`;
+}
+
+/** Номер суток от той же эпохи, что и недельная ротация. */
+function dayIndex(now = Date.now()) {
+  return Math.max(0, Math.floor((now - OFFER_EPOCH) / DAY_MS));
+}
+
+/**
+ * Акция «Мифики дня»: три мифика на сутки.
+ *
+ * Цена и лимит читаются из админ-конфига, поэтому владелец меняет их на ходу.
+ * Зачёркнутая цена — ровно вдвое больше текущей, чтобы скидка всегда была 50%
+ * и не приходилось держать два числа в разных местах.
+ */
+function currentDailyMythicOffer(now = Date.now(), cfg = () => undefined) {
+  const di = dayIndex(now);
+  const startAt = OFFER_EPOCH + di * DAY_MS;
+  const priceUsd = Number(cfg('promo.mythicDailyPriceUsd', MYTHIC_OFFER_PRICE_USD)) || MYTHIC_OFFER_PRICE_USD;
+  const purchaseLimit = Number(cfg('promo.mythicDailyLimit', MYTHIC_OFFER_PURCHASE_LIMIT)) || MYTHIC_OFFER_PURCHASE_LIMIT;
+  return {
+    dayId: di,
+    startAt,
+    endAt: startAt + DAY_MS,
+    priceUsd,
+    anchorUsd: priceUsd * 2,
+    discountPercent: MYTHIC_OFFER_DISCOUNT_PCT,
+    purchaseLimit,
+    heroes: seededPick(MYTHIC_IDS, di + 1, MYTHIC_OFFER_HERO_COUNT),
+  };
+}
+
+/** productId акции мификов: offer_d<сутки>_<heroId>. */
+function mythicOfferProductId(dayId, heroId) {
+  return `offer_d${dayId}_${heroId}`;
+}
+
+/** Включена ли акция мификов (тумблер в админке; по умолчанию выключена). */
+function mythicOfferEnabled(cfg = () => undefined) {
+  return cfg('promo.mythicDaily', false) === true;
 }
 
 // ── Конкурс «Кровавый Призыв»: фиксированный 30-дневный цикл ────────────────
@@ -187,6 +236,15 @@ module.exports = {
   weekIndex,
   currentWeeklyOffer,
   offerProductId,
+  MYTHIC_OFFER_PRICE_USD,
+  MYTHIC_OFFER_DISCOUNT_PCT,
+  MYTHIC_OFFER_HERO_COUNT,
+  MYTHIC_OFFER_PURCHASE_LIMIT,
+  DAY_MS,
+  dayIndex,
+  currentDailyMythicOffer,
+  mythicOfferProductId,
+  mythicOfferEnabled,
   monthIndex,
   monthBounds,
   CONTEST_PRIZES,

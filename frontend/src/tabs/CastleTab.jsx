@@ -333,6 +333,9 @@ export function CastleHubScreen({
         >
           <span className="castle-hub__side-icon-wrap">
             <NavIcon src="/images/ui/offer/limited-offer.svg" alt="" />
+            {/* Значок «NEW» — по-английски на всех языках (просьба владельца:
+                игроки должны видеть, что в разделе появилось новое). */}
+            <span className="castle-hub__new-badge" aria-hidden>NEW</span>
           </span>
           <span className="castle-hub__side-label">{t('hub.offer')}</span>
         </button>

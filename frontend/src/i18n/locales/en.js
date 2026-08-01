@@ -1584,6 +1584,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     consumableHint: 'Consumable: effect lasts several battles',
   },
   offer: {
+      mythicTitle: 'Mythics of the Day',
+      mythicSub: 'Three mythic heroes at 50% off. The deal lasts one day.',
+      limitLeft: 'Purchases left: {left} of {limit}',
     title: 'Limited Offer',
     weeklyTitle: 'Legendary of the Week',
     weeklySub: '3 legendary heroes at −50%. Rotates every week — limit 1 each.',

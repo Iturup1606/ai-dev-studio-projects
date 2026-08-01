@@ -1584,6 +1584,9 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     consumableHint: '消耗品：效果持续数场战斗',
   },
   offer: {
+      mythicTitle: '每日神话',
+      mythicSub: '三位神话英雄五折。活动仅持续一天。',
+      limitLeft: '剩余购买次数：{left}/{limit}',
     title: '限时优惠',
     weeklyTitle: '本周传说',
     weeklySub: '3 名传说英雄 −50%。每周轮换 — 每个限购 1 个。',

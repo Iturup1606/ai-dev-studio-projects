@@ -107,7 +107,9 @@ describe('имена приглашённых и условия награды',
 
   it('конкурс отдаёт те же условия — UI не хардкодит 6/5', () => {
     const idx = SERVER_SRC.indexOf("app.get('/api/limited-offer'");
-    const route = SERVER_SRC.slice(idx, idx + 2500);
+    // 1.9.37: в ответе появился блок акции мификов — окно поиска расширено,
+    // проверяем по-прежнему сам факт использования констант, а не смещение.
+    const route = SERVER_SRC.slice(idx, idx + 4200);
     assert.match(
       route,
       /requirement:\s*\{\s*lordLevel:\s*REFERRAL_QUALIFY_LEVEL,\s*wins:\s*REFERRAL_QUALIFY_WINS\s*\}/,

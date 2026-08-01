@@ -3098,7 +3098,24 @@ app.get('/api/limited-offer', guardAsync(async (req, res) => {
   const user = req.query.userId ? (users[req.query.userId] || allUsers[req.query.userId] || null) : null;
   const myRefs = user ? limitedOffer.contestRefsFor(user, limitedOffer.monthIndex(now)) : 0;
   const myPurchases = (user && user.offerPurchases) || {};
+  // Мифики дня (1.9.37): отдельный блок акции. Пока тумблер в админке выключен,
+  // фронт получает null и ничего не рисует.
+  const mythicCfg = remoteConfig.cfg;
+  const mythicOn = limitedOffer.mythicOfferEnabled(mythicCfg);
+  const daily = mythicOn ? limitedOffer.currentDailyMythicOffer(now, mythicCfg) : null;
   res.json({
+    mythicOffer: daily && {
+      dayId: daily.dayId,
+      endAt: daily.endAt,
+      priceUsd: daily.priceUsd,
+      anchorUsd: daily.anchorUsd,
+      discountPercent: daily.discountPercent,
+      purchaseLimit: daily.purchaseLimit,
+      heroes: daily.heroes.map((heroId) => {
+        const productId = limitedOffer.mythicOfferProductId(daily.dayId, heroId);
+        return { heroId, productId, bought: Number(myPurchases[productId]) || 0 };
+      }),
+    },
     offer: {
       weekId: offer.weekId,
       endAt: offer.endAt,

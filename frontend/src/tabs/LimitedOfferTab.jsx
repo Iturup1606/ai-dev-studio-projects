@@ -69,7 +69,7 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
   if (err) return <div className="tab-content"><p className="empty-text">{err}</p></div>;
   if (!data) return <div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>;
 
-  const { offer, contest } = data;
+  const { offer, contest, mythicOffer } = data;
 
   return (
     <div className="tab-content limited-offer-tab">
@@ -114,6 +114,49 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
           })}
         </div>
       </div>
+
+      {/* ── Мифики дня (1.9.37): включается тумблером в админке ── */}
+      {mythicOffer && (
+        <div className="lo-section lo-section--mythic">
+          <div className="lo-section__head">
+            <span className="lo-section__badge lo-section__badge--mythic">✦ −{mythicOffer.discountPercent}%</span>
+            <span className="lo-section__timer">⏳ {fmtLeft(mythicOffer.endAt - now, t)}</span>
+          </div>
+          <h3 className="lo-section__title">{t('offer.mythicTitle')}</h3>
+          <p className="lo-section__sub">{t('offer.mythicSub')}</p>
+
+          <div className="lo-cards">
+            {mythicOffer.heroes.map((h) => {
+              const name = HERO_NAME[h.heroId] || h.heroId;
+              const left = Math.max(0, mythicOffer.purchaseLimit - (h.bought || 0));
+              return (
+                <div key={h.productId} className={`lo-card lo-card--mythic${left === 0 ? ' lo-card--bought' : ''}`}>
+                  <div className="lo-card__portrait">
+                    <img src={heroCodexPortraitSrc(h.heroId)} alt={name} loading="lazy" />
+                    <span className="lo-card__rarity lo-card__rarity--mythic">{t('market.rarity.mythic')}</span>
+                  </div>
+                  <div className="lo-card__name">{name}</div>
+                  <div className="lo-card__price">
+                    <span className="lo-card__price-old">${mythicOffer.anchorUsd}</span>
+                    <span className="lo-card__price-new">${mythicOffer.priceUsd}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="lo-card__buy"
+                    disabled={left === 0 || busyId === h.productId}
+                    onClick={() => buy(h.productId, name)}
+                  >
+                    {left === 0 ? t('offer.bought') : busyId === h.productId ? '…' : t('offer.buy')}
+                  </button>
+                  <div className="lo-card__limit">
+                    {t('offer.limitLeft', { left, limit: mythicOffer.purchaseLimit })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── Конкурс «Кровавый Призыв» ── */}
       <div className="lo-section lo-section--contest">

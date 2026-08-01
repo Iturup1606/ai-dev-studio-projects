@@ -179,6 +179,16 @@ function canPurchaseProduct(user, product) {
     }
     return { ok: true };
   }
+  // Мифики дня (1.9.37): одного и того же героя можно взять несколько раз —
+  // сколько именно, задаёт акция. Счётчик лежит в том же offerPurchases.
+  if (product.reward && product.reward.heroId && product.reward.offerDay != null) {
+    const limit = Math.max(1, Number(product.reward.offerLimit) || 1);
+    const bought = Number(user.offerPurchases?.[product.productId]) || 0;
+    if (bought >= limit) {
+      return { ok: false, error: `Лимит покупок этого героя исчерпан (${limit})`, code: 'OFFER_LIMIT_REACHED' };
+    }
+    return { ok: true };
+  }
   if (!product.oneTime) return { ok: true };
   const season = currentSeasonInfo();
 
@@ -481,7 +491,12 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     if (!template) return { ok: false, error: 'Герой не найден' };
     const hero = addHeroToUser(user, template);
     if (!user.offerPurchases) user.offerPurchases = {};
-    if (order && order.productId) user.offerPurchases[order.productId] = true;
+    // Считаем ПОКУПКИ, а не флаг: у мификов дня лимит больше одной. Старое
+    // значение true из прежних релизов Number() читает как 1 — счёт не собьётся.
+    if (order && order.productId) {
+      const prev = Number(user.offerPurchases[order.productId]) || 0;
+      user.offerPurchases[order.productId] = prev + 1;
+    }
     granted.hero = {
       templateId: template.id,
       name: template.name,
