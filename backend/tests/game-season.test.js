@@ -157,7 +157,8 @@ describe('unified 30-day game season', () => {
     const day15 = SEASON_PASS_LEVELS.find((day) => day.level === 15);
     assert.equal(day15.free.gear, 'rare');
     assert.equal(day15.gold.gearChoice, 'epic');
-    assert.equal(day15.diamond.gearChoice, 'epic');
+    // 1.9.36: алмазный трек даёт легендарную вещь, золотой — эпическую.
+    assert.equal(day15.diamond.gearChoice, 'legendary');
   });
 
   it('aggregates seasonal resource sources and sinks', () => {

@@ -77,10 +77,12 @@ describe('вехи и мягкие ресурсы', () => {
     assert.deepEqual(L.rewardForLevel(1, 'diamond'), { heroChoice: 'legendary' });
   });
 
-  it('день 15 — снаряжение: рарное бесплатно, эпик на обоих пассах', () => {
+  it('день 15 — снаряжение: рарное бесплатно, эпик на золотом, лега на алмазном', () => {
     assert.deepEqual(L.rewardForLevel(15, 'free'), { gear: 'rare' });
     assert.deepEqual(L.rewardForLevel(15, 'gold'), { gearChoice: 'epic' });
-    assert.deepEqual(L.rewardForLevel(15, 'diamond'), { gearChoice: 'epic' });
+    // 1.9.36: алмазный трек даёт легендарную вещь — иначе главный подарок
+    // середины сезона у него такой же, как у золотого.
+    assert.deepEqual(L.rewardForLevel(15, 'diamond'), { gearChoice: 'legendary' });
   });
 
   it('финал: снова герои и остаток алмазов', () => {

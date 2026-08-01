@@ -173,7 +173,10 @@ function buildSeasonPassLevels() {
     } else if (lvl === 15) {
       row.free = { gear: 'rare' };
       row.gold = { gearChoice: 'epic' };
-      row.diamond = { gearChoice: 'epic' };
+      // 1.9.36 (решение владельца): в алмазном пропуске на 15-й день —
+      // легендарная вещь, а не эпическая: иначе алмазный трек ничем не
+      // отличался от золотого на главном подарке середины сезона.
+      row.diamond = { gearChoice: 'legendary' };
     } else if (lvl === LEVELS) {
       row.free = { heroChoice: 'rare', crystals: FINALE_CRYSTALS.free };
       row.gold = { heroChoice: 'epic', crystals: FINALE_CRYSTALS.gold };
