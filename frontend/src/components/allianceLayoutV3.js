@@ -139,6 +139,14 @@ const TECHNOLOGIES = {
     { left: 6, top: 81.6, width: 88, height: 4.9 },
     { left: 6, top: 88.7, width: 88, height: 5 },
   ],
+  // Когда раскрытой категории нет, все четыре строки встают подряд, начиная с
+  // верхнего блока: пустая рамка на пол-экрана выглядела бы ошибкой.
+  rowsAll: [
+    { left: 6, top: 42.5, width: 88, height: 5 },
+    { left: 6, top: 74.5, width: 88, height: 5 },
+    { left: 6, top: 81.6, width: 88, height: 4.9 },
+    { left: 6, top: 88.7, width: 88, height: 5 },
+  ],
   rowIcon: { left: 8, width: 12 },
 };
 

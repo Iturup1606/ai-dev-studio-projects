@@ -88,3 +88,7 @@
 }
 .al-tech__row em { font-style: normal; font-size: 2.2cqw; color: #9d8c72; font-variant-numeric: tabular-nums; }
 
+
+/* Крестик закрытия у раскрытой категории. */
+.al-tech__open-title { gap: 1.4cqw; }
+.al-tech__close { margin-left: auto; font-size: 2.6cqw; color: #9d8c72; }

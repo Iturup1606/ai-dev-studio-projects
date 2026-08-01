@@ -52,6 +52,8 @@ function buildingSummary(id, guild, t) {
   }
 }
 
+import { useStageBox } from './useStageEditor';
+
 export default function AllianceDevelopment({
   guild,
   config,
@@ -60,6 +62,8 @@ export default function AllianceDevelopment({
   onUpgradeBuilding,
 }) {
   const { t } = useI18n();
+  // Правка поэлементно (1.9.34): у каждой подписи и иконки свой ключ.
+  const { at, tab } = useStageBox();
   const [openId, setOpenId] = useState('council_hall');
 
   const buildings = Object.values(config?.buildings || {});
@@ -115,7 +119,7 @@ export default function AllianceDevelopment({
               onClick={() => setOpenId(b.id)}
             >
               <span className="al-dev__card-artcell">
-                <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" />
+                <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" data-edit-key={`${tab}.buildIcon`} data-edit-inline="" style={at('buildIcon', undefined)} />
               </span>
               <span className="al-dev__card-main">
                 <span className="al-dev__card-title">
@@ -137,7 +141,7 @@ export default function AllianceDevelopment({
         return (
           <article key={b.id} className="al-dev__card is-open">
             <span className="al-dev__card-artcell">
-              <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" />
+              <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" data-edit-key={`${tab}.buildIcon`} data-edit-inline="" style={at('buildIcon', undefined)} />
             </span>
             <div className="al-dev__card-main">
               <button
@@ -146,15 +150,15 @@ export default function AllianceDevelopment({
                 aria-expanded="true"
                 onClick={() => setOpenId(null)}
               >
-                <b>{name}</b>
-                <em>{t('alliance.dev.lvl', { n: lvl })}</em>
+                <b data-edit-key={`${tab}.buildName`} data-edit-text="" style={at('buildName', undefined)}>{name}</b>
+                <em data-edit-key={`${tab}.buildLvl`} data-edit-text="" style={at('buildLvl', undefined)}>{t('alliance.dev.lvl', { n: lvl })}</em>
                 <span className="al-dev__chevron" aria-hidden>⌃</span>
               </button>
               {maxed ? (
                 <p className="al-dev__card-sub al-dev__maxed">{t('alliance.hq.maxLevel')}</p>
               ) : (
                 <>
-                  <p className="al-dev__card-sub">
+                  <p className="al-dev__card-sub" data-edit-key={`${tab}.buildSub`} data-edit-text="" style={at('buildSub', undefined)}>
                     {t('alliance.dev.nextLevel', { n: lvl + 1 })}
                     {summary && <> · {summary.label} <b>{summary.value}</b></>}
                   </p>
@@ -162,7 +166,7 @@ export default function AllianceDevelopment({
                     {COST_ORDER.filter((k) => cost?.[k] > 0).map((k) => (
                       <span key={k} className={`al-dev__cost${k === 'crystals' ? ' al-dev__cost--premium' : ''}`}>
                         <ResourceIcon type={k} size="sm" />
-                        <b>{fmt(cost[k])}</b>
+                        <b data-edit-key={`${tab}.buildCost`} data-edit-text="" style={at('buildCost', undefined)}>{fmt(cost[k])}</b>
                       </span>
                     ))}
                   </div>

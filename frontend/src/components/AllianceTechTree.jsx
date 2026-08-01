@@ -44,6 +44,7 @@ function nodeCost(tech, lvl) {
 export default function AllianceTechTree({ guild, config, canManage, busy, onUpgradeTech }) {
   const { t } = useI18n();
   const { at, tab } = useStageBox();
+  // null — все категории свёрнуты (владелец просил уметь закрывать).
   const [openCat, setOpenCat] = useState('combat');
   const [pickedId, setPickedId] = useState(null);
 
@@ -54,7 +55,7 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
     .reduce((s, x) => s + (guild.tech?.[x.id] || 0), 0), 0);
 
   const byCat = (id) => techTree.filter((x) => (x.category || 'combat') === id);
-  const openNodes = byCat(openCat);
+  const openNodes = openCat ? byCat(openCat) : [];
   const closed = CATEGORIES.filter((c) => c.id !== openCat);
 
   // Выбранный узел: по умолчанию первый доступный, иначе первый в цепочке.
@@ -71,8 +72,8 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
       {/* Панель очков: уровень Академии и сколько узлов уже поднято. */}
       <div className="al-stage__box al-tech__points" data-edit-key={`${tab}.techPoints`} style={at('techPoints', L.points)}>
         <span className="al-tech__points-body">
-          <b>{t('alliance.dev.techLearned', { n: learned })}</b>
-          <em>{t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}</em>
+          <b data-edit-key={`${tab}.techPointsTitle`} data-edit-text="" style={at('techPointsTitle', undefined)}>{t('alliance.dev.techLearned', { n: learned })}</b>
+          <em data-edit-key={`${tab}.techPointsHint`} data-edit-text="" style={at('techPointsHint', undefined)}>{t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}</em>
         </span>
       </div>
       <div className="al-stage__box al-tech__points-icon" data-edit-key={`${tab}.techPointsIcon`} style={at('techPointsIcon', L.pointsIcon)}>
@@ -85,9 +86,20 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
       <div className="al-stage__box al-tech__open-icon" data-edit-key={`${tab}.techOpenIcon`} style={at('techOpenIcon', L.openIcon)}>
         <NavIcon src={allianceIcon(CATEGORIES.find((c) => c.id === openCat).icon)} alt="" />
       </div>
-      <div className="al-stage__box al-tech__open-title" data-edit-key={`${tab}.techOpenTitle`} style={at('techOpenTitle', L.openTitle)}>
+      {/* Заголовок раскрытой категории — кнопка: по нажатию она сворачивается,
+          и на экране остаются все четыре строки (замечание владельца: «не
+          получается закрыть»). */}
+      <button
+        type="button"
+        className="al-stage__box al-stage__hit al-tech__open-title"
+        data-edit-key={`${tab}.techOpenTitle`}
+        data-edit-text=""
+        style={at('techOpenTitle', L.openTitle)}
+        onClick={() => { setOpenCat(null); setPickedId(null); }}
+      >
         {t(`alliance.dev.tech_${openCat}`)}
-      </div>
+        <span className="al-tech__close" aria-hidden>✕</span>
+      </button>
 
       {openNodes.slice(0, 3).map((tech, i) => {
         const lvl = guild.tech?.[tech.id] || 0;
@@ -105,7 +117,7 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
               <b>{lvl} / {tech.maxLevel}</b>
               {locked && <span className="al-tech__node-lock" aria-hidden>🔒</span>}
             </button>
-            <span className="al-stage__box al-tech__node-label" style={at(`techLabel${i}`, L.nodeLabels[i])}>
+            <span className="al-stage__box al-tech__node-label" data-edit-key={`${tab}.techLabel${i}`} data-edit-text="" style={at(`techLabel${i}`, L.nodeLabels[i])}>
               {tech.nameKey ? t(tech.nameKey) : tech.name}
             </span>
           </React.Fragment>
@@ -151,12 +163,12 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
             type="button"
             className="al-stage__box al-stage__hit al-tech__row"
             data-edit-key={`${tab}.techRow${i}`}
-            style={at(`techRow${i}`, L.rows[i])}
+            style={at(`techRow${i}`, openCat ? L.rows[i] : (L.rowsAll?.[i] || L.rows[i]))}
             onClick={() => { setOpenCat(cat.id); setPickedId(null); }}
           >
-            <NavIcon src={allianceIcon(cat.icon)} alt="" className="al-tech__row-icon" />
-            <b>{t(`alliance.dev.tech_${cat.id}`)}</b>
-            <em>{total} / {max}</em>
+            <NavIcon src={allianceIcon(cat.icon)} alt="" className="al-tech__row-icon" data-edit-key={`${tab}.techRowIcon`} data-edit-inline="" style={at('techRowIcon', undefined)} />
+            <b data-edit-key={`${tab}.techRowName`} data-edit-text="" style={at('techRowName', undefined)}>{t(`alliance.dev.tech_${cat.id}`)}</b>
+            <em data-edit-key={`${tab}.techRowCount`} data-edit-text="" style={at('techRowCount', undefined)}>{total} / {max}</em>
           </button>
         );
       })}
