@@ -5,6 +5,7 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { assetUrl } from '../utils/imageAssets';
 import { RES_ICON_PATHS } from '../app/gameUiShared';
 import { HEROES_CATALOG, HERO_LOCAL } from '../data/heroesCatalog';
+import { liveWindow, windowCrossed } from '../utils/windowClock';
 import './WorldBossTab.css';
 
 // Полноэкранный бой — тот же BattleScene, что у гильд-босса и войны.
@@ -74,26 +75,40 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
   const [msg, setMsg] = useState('');
   const [battle, setBattle] = useState(null);
   const [, setTick] = useState(0);
+  // Момент получения состояния: остатки окна сервер отдаёт НА ЭТУ МЕТКУ, от неё
+  // и отсчитываем (см. utils/windowClock).
+  const [receivedAt, setReceivedAt] = useState(0);
 
   const locked = lordLevel < UNLOCK_LORD_LEVEL;
+
+  /** Любой свежий ответ обновляет и состояние, и метку — иначе часы «замрут». */
+  const applyState = useCallback((data) => {
+    setState(data);
+    setReceivedAt(Date.now());
+  }, []);
 
   const load = useCallback(async () => {
     if (!userId || locked) return;
     try {
-      setState(await api(`/api/world-boss/state/${userId}`, null, { method: 'GET' }));
+      applyState(await api(`/api/world-boss/state/${userId}`, null, { method: 'GET' }));
     } catch (e) {
       setMsg(normalizeAppError(e, t));
     }
-  }, [userId, locked, t]);
+  }, [userId, locked, t, applyState]);
 
   useEffect(() => { load(); }, [load]);
-  // Таймер тикает локально; состояние переспрашиваем раз в минуту — запас HP
-  // общий и меняется от чужих атак.
+  // Тик раз в секунду перерисовывает ЖИВОЙ остаток (liveWindow), а не константу
+  // из ответа. Состояние переспрашиваем раз в минуту — запас HP общий и меняется
+  // от чужих атак — и НЕМЕДЛЕННО, когда отсчёт добежал до нуля: окно открылось
+  // или закрылось, и все числа на экране уже другие.
   useEffect(() => {
-    const tick = setInterval(() => setTick((n) => n + 1), 1000);
+    const tick = setInterval(() => {
+      setTick((n) => n + 1);
+      if (windowCrossed(state?.window, receivedAt)) load();
+    }, 1000);
     const poll = setInterval(load, 60000);
     return () => { clearInterval(tick); clearInterval(poll); };
-  }, [load]);
+  }, [load, state, receivedAt]);
 
   async function attack() {
     if (busy) return;
@@ -102,7 +117,7 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     try {
       const data = await api('/api/world-boss/attack', { userId });
       setBattle({ result: data.result, battleMeta: data.battleMeta, damage: data.damage });
-      setState(data.worldBoss);
+      applyState(data.worldBoss);
       if (data.user) onUserUpdate?.(data.user);
     } catch (e) {
       setMsg(normalizeAppError(e, t));
@@ -116,7 +131,7 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     setMsg('');
     try {
       const data = await api(path, { userId });
-      setState(data.worldBoss);
+      applyState(data.worldBoss);
       if (data.user) onUserUpdate?.(data.user);
       setMsg(t('worldBoss.claimed'));
     } catch (e) {
@@ -133,7 +148,9 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     );
   }
 
-  const { boss, window: win, personal, milestones, ranking } = state;
+  const { boss, personal, milestones, ranking } = state;
+  // Окно — ЖИВОЕ: остаток с поправкой на время, прошедшее с ответа сервера.
+  const win = liveWindow(state.window, receivedAt);
   // Фолбэк: старый сервер мог не прислать агрегаты — считаем из запаса HP,
   // иначе на экране появлялся NaN.
   const totalDamage = Number.isFinite(state.totalDamage) ? state.totalDamage : Math.max(0, (state.maxHp || 0) - (state.hp || 0));

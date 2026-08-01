@@ -6,6 +6,7 @@ import ResourceRewardLine from '../components/ResourceRewardLine';
 import ReturningQuestsPanel from '../components/ReturningQuestsPanel';
 import { fmt } from '../utils/gameFormat';
 import { assetUrl } from '../utils/imageAssets';
+import { liveWindow, windowCrossed } from '../utils/windowClock';
 import './EventsTab.css';
 
 // ── Ассеты пакета events-ui-pack-v1 ──
@@ -45,9 +46,12 @@ function clock(ms) {
 }
 
 /** Карточка мирового босса — ПЕРЕХОД, а не копия механики (требование пакета). */
-function WorldBossCard({ state, onGo, t }) {
+function WorldBossCard({ state, receivedAt = 0, onGo, t }) {
   if (!state?.window) return null;
-  const { boss, window: win, personal, milestones } = state;
+  const { boss, personal, milestones } = state;
+  // Живой остаток: вычитаем время, прошедшее с ответа сервера, иначе секундный
+  // тик перерисовывает одно и то же число и таймер «стоит».
+  const win = liveWindow(state.window, receivedAt);
   const bossName = boss?.nameKey ? t(boss.nameKey) : boss?.name;
   // Следующая награда = ближайший НЕвзятый порог: сначала недостигнутый, а если
   // все достигнуты — тот, что уже открыт, но ещё не забран. Иначе у активного
@@ -152,24 +156,39 @@ export default function EventsTab({
   const [activityBusy, setActivityBusy] = useState(null);
   const [error, setError] = useState('');
   const [, setTick] = useState(0);
+  // Метка получения состояния босса: сервер отдаёт остаток окна НА НЕЁ.
+  const [bossAt, setBossAt] = useState(0);
 
   useEffect(() => { setActivity(dailyActivity || null); }, [dailyActivity]);
+
+  const loadBoss = useCallback(() => {
+    if (!userId) return Promise.resolve();
+    return api(`/api/world-boss/state/${userId}`, null, { method: 'GET' })
+      .then((d) => { setBoss(d); setBossAt(Date.now()); })
+      .catch(() => { /* событие может быть закрыто — карточки просто не будет */ });
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return undefined;
     let active = true;
     api(`/api/world-boss/state/${userId}`, null, { method: 'GET' })
-      .then((d) => { if (active) setBoss(d); })
+      .then((d) => { if (active) { setBoss(d); setBossAt(Date.now()); } })
       .catch(() => { /* событие может быть закрыто — карточки просто не будет */ });
     return () => { active = false; };
   }, [userId]);
 
-  // Таймер тикает локально — дёргать сервер каждую секунду незачем.
+  // Тик перерисовывает ЖИВОЙ остаток (liveWindow), а не константу из ответа:
+  // раньше секундный интервал рисовал одно и то же число, и таймер стоял до
+  // перезахода на вкладку. Когда отсчёт добежал до нуля — окно открылось или
+  // закрылось, состояние перезапрашиваем.
   useEffect(() => {
     if (!boss) return undefined;
-    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    const id = setInterval(() => {
+      setTick((n) => n + 1);
+      if (windowCrossed(boss.window, bossAt)) loadBoss();
+    }, 1000);
     return () => clearInterval(id);
-  }, [boss]);
+  }, [boss, bossAt, loadBoss]);
 
   const claimActivity = useCallback(async (milestone) => {
     if (activityBusy) return;
@@ -221,7 +240,7 @@ export default function EventsTab({
         <div className="ev-scroll">
           {filter === 'active' && (
             <>
-              <WorldBossCard state={boss} onGo={() => onNavigate?.('worldBoss', null)} t={t} />
+              <WorldBossCard state={boss} receivedAt={bossAt} onGo={() => onNavigate?.('worldBoss', null)} t={t} />
               {!boss && <p className="ev-empty">{t('events.noActive')}</p>}
               <ReturningQuestsPanel campaign={returningCampaign} claimingId={returningClaimingId} onClaim={onReturningClaim} />
 
