@@ -13,22 +13,16 @@ import { assetUrl } from './imageAssets';
  */
 
 /** Полноэкранный фон экрана. Ключи совпадают с идентификаторами вкладок. */
-const BG = {
-  // Внутри альянса.
-  overview: 'overview-fullscreen',
-  buildings: 'development-buildings-fullscreen',
-  technologies: 'development-technologies-fullscreen',
-  battles: 'battles-fullscreen',
-  members: 'members-fullscreen',
-  settings: 'settings-fullscreen',
-  // До вступления.
-  find: 'find-alliance-bg',
-  applications: 'applications-bg',
-  create: 'create-alliance-bg',
-};
+// Пакет v4 (1.9.33): имена файлов совпадают с ключами экранов — переименование
+// сделано при копировании, чтобы в коде не было второй таблицы соответствий.
+const SCREENS = [
+  'overview', 'buildings', 'technologies', 'battles', 'members', 'settings',
+  'find', 'applications', 'create', 'hall',
+];
 
 export function allianceBgV3(screen) {
-  return assetUrl(`/images/alliance/v3/bg/${BG[screen] || BG.overview}.webp`);
+  const key = SCREENS.includes(screen) ? screen : 'overview';
+  return assetUrl(`/images/alliance/v4/bg/${key}.webp`);
 }
 
 /**
@@ -46,21 +40,25 @@ export function allianceCustomBg(screen) {
 
 /** Иконка пакета по имени файла без расширения. */
 export function allianceIcon(name) {
-  return assetUrl(`/images/alliance/v3/icons/${name}.webp`);
+  return assetUrl(`/images/alliance/v4/icons/${name}.webp`);
 }
 
 /** Пять гербов пакета. */
+// В пакете v4 гербов восемь: к пяти прежним добавились волк, наковальня и чаша.
 export const ALLIANCE_EMBLEMS = [
   'vanguard-blade',
   'blood-raven',
   'iron-crown',
   'dragon-fang',
   'blood-eye',
+  'ash-wolf',
+  'molten-anvil',
+  'crimson-chalice',
 ];
 
 export function allianceEmblemArt(id) {
   const safe = ALLIANCE_EMBLEMS.includes(id) ? id : ALLIANCE_EMBLEMS[0];
-  return assetUrl(`/images/alliance/v3/emblems/emblem-${safe}.webp`);
+  return assetUrl(`/images/alliance/v4/emblems/emblem-${safe}.webp`);
 }
 
 /**

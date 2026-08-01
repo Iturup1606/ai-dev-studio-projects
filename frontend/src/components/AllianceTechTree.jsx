@@ -76,7 +76,9 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
         </span>
       </div>
       <div className="al-stage__box al-tech__points-icon" data-edit-key={`${tab}.techPointsIcon`} style={at('techPointsIcon', L.pointsIcon)}>
-        <NavIcon src={allianceIcon('activity')} alt="" />
+        {/* В пакете v4 нет отдельной иконки «активность» — берём свиток
+            заданий: панель показывает, сколько узлов уже изучено. */}
+        <NavIcon src={allianceIcon('alliance-tasks')} alt="" />
       </div>
 
       {/* Раскрытая категория. */}

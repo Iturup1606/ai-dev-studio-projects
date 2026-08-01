@@ -150,3 +150,6 @@
 .al-mems__action-icon { width: 4cqw; height: 4cqw; object-fit: contain; }
 .al-mems__search-icon { pointer-events: none; object-fit: contain; }
 .al-mems__search { padding-left: 6cqw; }
+
+/* Фильтры v4: рамки узкие — подпись со счётчиком должна помещаться. */
+.al-mems__filter { font-size: 1.9cqw; letter-spacing: 0; }

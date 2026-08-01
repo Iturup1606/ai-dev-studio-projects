@@ -1,7 +1,7 @@
 import visualCatalog from '../data/visual-catalog.json';
 
 /** Cache-bust + WebP-first paths for mobile-optimized images. */
-export const ASSET_VER = '29'; // 1.9.31: фоны и иконки альянса v3 (SW кэширует /images/*) // 1.9.28: ассеты сезонного пропуска // 1.9.22: ассеты альянса v2 (SW кэширует /images/*)
+export const ASSET_VER = '30'; // 1.9.33: пакет альянса v4 (новые фоны, иконки, гербы) // 1.9.31: альянс v3 (SW кэширует /images/*) // 1.9.28: ассеты сезонного пропуска // 1.9.22: ассеты альянса v2 (SW кэширует /images/*)
 
 /** Battle FX / status sprites — WebP in /images/battle-fx/ */
 export function fxAsset(name) {

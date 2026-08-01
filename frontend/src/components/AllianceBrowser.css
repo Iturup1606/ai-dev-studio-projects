@@ -202,7 +202,24 @@
 .al-br__input input::placeholder { color: #6f6252; }
 
 /* Пять гербов в своих квадратах и три круга акцентов. */
-.al-br__art { padding: 0; }
+/* Полоса выбора герба: восемь картинок в пяти нарисованных гнёздах. */
+.al-br__arts {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.al-br__arts::-webkit-scrollbar { display: none; }
+.al-br__art {
+  position: static;
+  padding: 0;
+  height: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
 .al-br__art img { width: 74%; height: 74%; object-fit: contain; opacity: 0.5; transition: opacity 0.15s; }
 .al-br__art.is-on img { opacity: 1; filter: drop-shadow(0 0 1cqw rgba(220, 90, 60, 0.75)); }
 

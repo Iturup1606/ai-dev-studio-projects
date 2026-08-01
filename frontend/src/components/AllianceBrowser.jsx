@@ -291,11 +291,13 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         </button>
         {/* У «Создать» полоса вкладок выше (15%), поэтому заголовок поднимаем:
             иначе он ложился прямо на вкладки. */}
-        <div className="al-stage__box al-br__title" style={box({ left: 20, top: screen === 'create' ? 4.5 : 8.5, width: 60, height: 5 })}>
+        <div className="al-stage__box al-br__title" style={box(L.title)}>
           {t('alliance.title')}
         </div>
-        {screen !== 'create' && (
-          <div className="al-stage__box al-br__subtitle" style={box({ left: 14, top: 13.6, width: 72, height: 3.4 })}>
+        {/* Подзаголовок только на «Найти»: на фоне v4 под него есть место
+            лишь там, на остальных экранах он ложился на рамки. */}
+        {screen === 'find' && (
+          <div className="al-stage__box al-br__subtitle" style={box({ left: 12, top: 19.9, width: 76, height: 3 })}>
             {t('alliance.subtitle')}
           </div>
         )}
@@ -447,20 +449,23 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
               <input value={tag} maxLength={4} onChange={(e) => setTag(e.target.value.toUpperCase())} />
             </label>
 
-            {/* Пять квадратов — гербы пакета. */}
-            {ALLIANCE_EMBLEMS.map((id, i) => (
-              <button
-                key={id}
-                type="button"
-                className={`al-stage__box al-stage__hit al-br__art${art === id ? ' is-on' : ''}`}
-                style={box({ left: L.arts.cols[i][0], top: L.arts.top, width: L.arts.cols[i][1], height: L.arts.height })}
-                onClick={() => setArt(id)}
-                aria-label={id}
-                aria-pressed={art === id}
-              >
-                <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
-              </button>
-            ))}
+            {/* Гербы пакета: гнёзд на фоне пять, гербов восемь — полоса с
+                прокруткой, шаг равен нарисованному гнезду. */}
+            <div className="al-stage__box al-br__arts" style={box(L.arts)}>
+              {ALLIANCE_EMBLEMS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`al-br__art${art === id ? ' is-on' : ''}`}
+                  style={{ flex: `0 0 ${L.arts.cell}%` }}
+                  onClick={() => setArt(id)}
+                  aria-label={id}
+                  aria-pressed={art === id}
+                >
+                  <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
+                </button>
+              ))}
+            </div>
 
             {/* Три круга — цветовые акценты. */}
             {Object.keys(EMBLEM_TINTS).map((id, i) => (
@@ -504,7 +509,9 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
               disabled={busy || Boolean(nameError) || Boolean(tagError)}
               onClick={handleCreate}
             >
-              <img src={allianceIcon('create-alliance')} alt="" aria-hidden />
+              {/* Отдельной иконки «создать альянс» в пакете v4 нет — берём
+                  правку герба: кнопка как раз создаёт альянс с выбранным гербом. */}
+              <img src={allianceIcon('edit-alliance')} alt="" aria-hidden />
               {t('alliance.browser.createBtn')}
               <em className="al-br__submit-cost">
                 {canFreeCreate
