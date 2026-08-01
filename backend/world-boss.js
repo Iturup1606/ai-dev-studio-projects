@@ -42,7 +42,44 @@ const WORLD_BOSSES = [
 const ATTACKS_PER_WINDOW = 3;
 /** Норма личного урона за сутки = мощь отряда × это число. */
 const DAILY_NORM_PER_POWER = 26;
-/** Общий запас HP босса на сутки — от числа активных игроков, но не ниже базы. */
+/**
+ * Общий запас HP босса на сутки — от числа тех, кто РЕАЛЬНО его бил вчера.
+ *
+ * Как было и почему сломалось. Считали `40M + 900K × активных`, где «активные» —
+ * карта профилей В ПАМЯТИ ИНСТАНСА: холодная лямбда открывала сутки боссом на
+ * 40M, тёплая с тридцатью профилями — на 67M. Сложность была лотереей (замер
+ * 01.08: 49M = ровно 10 профилей в памяти).
+ *
+ * Почему не «активные за сутки». Их 137 (01.08), а по боссу ударил 21 человек:
+ * событие масштабировалось бы на людей, которые в нём не участвуют, и HP вышел
+ * бы 163M против суточной способности 51,7M — босса не убили бы никогда.
+ *
+ * Почему пропорционально, а не «база + надбавка». Способность игроков растёт
+ * ЛИНЕЙНО от числа бьющих: замер 01.08 — 2,46M урона на участника в сутки.
+ * Модель «40M + 300K × N» совпадает с этой прямой ровно в одной точке: на 21
+ * участнике запас 12%, на 40 — уже +89% (босс тривиален), на 5 — −70% (не убить
+ * никогда). Поэтому HP пропорционален числу участников с тем же наклоном.
+ *
+ * ВАЖНО про смысл числа. Убийство босса НЕ является целью события: награды —
+ * это личные пороги (от своей нормы) и место в суточном рейтинге, за добивание
+ * не даётся ничего. Поэтому maxHp — не «сложность, которую надо преодолеть», а
+ * ВНУТРЕННИЙ ПОТОЛОК, до которого сервер в норме не доезжает. Раньше упор в
+ * ноль просто обрывал событие: атаки отбивались 409, опоздавшие теряли попытки.
+ *
+ * Отсюда запас 175% от суточной способности (2,46M урона на участника, замер
+ * 01.08): потолок терпит почти двукратный всплеск явки. Нижней границы «чтобы
+ * добивали» и потолка по вчерашнему урону больше нет — они решали задачу
+ * «сделать проходимым», которой не существует. Остались только абсолютные
+ * предохранители от абсурда.
+ */
+const HP_PER_PARTICIPANT = 4_307_168;   // 2 461 239 × 1,75
+const HP_MIN = 10_000_000;
+const HP_MAX = 500_000_000;
+/** Первый день события / нет данных за вчера — считаем день типичным. */
+const DEFAULT_PARTICIPANTS = 20;
+
+// Легаси-константы прежней модели: на них ещё ссылаются старые тесты и данные
+// (maxHp уже созданных суток). Расчёт их больше не использует.
 const BASE_BOSS_HP = 40_000_000;
 const HP_PER_ACTIVE_PLAYER = 900_000;
 
@@ -107,9 +144,40 @@ function windowState(now = Date.now()) {
   };
 }
 
-function emptyState(now = Date.now(), activePlayers = 0) {
+/** Сколько человек реально били босса в этих сутках (QA-аккаунты не в счёт). */
+function participantsOf(state, isQa = () => false) {
+  if (!state) return null;
+  const ids = Array.isArray(state.ranking) && state.ranking.length
+    ? state.ranking.map((r) => r.userId)
+    : Object.keys(state.damage || {});
+  const real = ids.filter((id) => id && !isQa(id));
+  return real.length || null;
+}
+
+/** Сколько урона реально сняли за те сутки. */
+function damageDealtOf(state) {
+  if (!state) return 0;
+  return Math.max(0, (Number(state.maxHp) || 0) - (Number(state.hp) || 0));
+}
+
+/**
+ * Запас HP на новые сутки — по ВЧЕРАШНИМ участникам, с границами и потолком.
+ * @param {object|null} previous — закрытое состояние прошлых суток
+ * @param {(id: string) => boolean} [isQa]
+ */
+function plannedMaxHp(previous, isQa = () => false) {
+  const participants = participantsOf(previous, isQa) ?? DEFAULT_PARTICIPANTS;
+  const raw = HP_PER_PARTICIPANT * participants;
+  return Math.max(HP_MIN, Math.min(HP_MAX, Math.round(raw)));
+}
+
+function emptyState(now = Date.now(), maxHpOrLegacy = null) {
   const boss = bossForDate(now);
-  const maxHp = BASE_BOSS_HP + Math.max(0, activePlayers) * HP_PER_ACTIVE_PLAYER;
+  // Число вторым аргументом — легаси-вызов прежней модели (activePlayers).
+  // Новый путь передаёт готовый запас HP, посчитанный plannedMaxHp.
+  const maxHp = Number.isFinite(maxHpOrLegacy) && maxHpOrLegacy > 0
+    ? Math.round(maxHpOrLegacy)
+    : HP_PER_PARTICIPANT * DEFAULT_PARTICIPANTS;
   return {
     date: utcDateKey(now),
     bossId: boss.id,
@@ -132,7 +200,7 @@ function emptyState(now = Date.now(), activePlayers = 0) {
  * прошлые сутки перед сбросом закрываются (фиксируем рейтинг), чтобы игроки
  * успели забрать награды за вчера — они хранятся в previous.
  */
-function ensureWorldBossState(world, now = Date.now(), { activePlayers = 0 } = {}) {
+function ensureWorldBossState(world, now = Date.now(), { isQa = () => false } = {}) {
   const w = world && typeof world === 'object' ? world : {};
   const today = utcDateKey(now);
   if (!w.current || w.current.date !== today) {
@@ -140,8 +208,20 @@ function ensureWorldBossState(world, now = Date.now(), { activePlayers = 0 } = {
       closeRanking(w.current, now);
       w.previous = w.current;
     }
-    w.current = emptyState(now, activePlayers);
+    w.current = emptyState(now, plannedMaxHp(w.previous, isQa));
     w.championId = w.previous?.ranking?.[0]?.userId || w.championId || null;
+  } else {
+    // Сутки уже открыты, но потолок мог быть посчитан старой формулой (или
+    // прежним деплоем). Поднимаем его до расчётного, добавляя разницу и к
+    // остатку: нанесённый урон не трогаем, событие не обрывается на середине.
+    // Опускать НЕ умеем — это отняло бы у игроков уже открытый запас.
+    const planned = plannedMaxHp(w.previous, isQa);
+    if (planned > (Number(w.current.maxHp) || 0)) {
+      const delta = planned - w.current.maxHp;
+      w.current.maxHp = planned;
+      w.current.hp = Math.max(0, (Number(w.current.hp) || 0) + delta);
+      w.current.hpRaisedAt = now;
+    }
   }
   // Внутри суток рейтинг закрывается сразу после конца третьего окна.
   const { lastWindowEnd } = windowState(now);
@@ -191,13 +271,34 @@ function spendAttack(state, userId, now = Date.now()) {
 }
 
 /** Записать урон игрока в общий запас. Возвращает фактически снятый урон. */
+/**
+ * Урон по боссу. Запас босса и ЛИЧНЫЙ прогресс — разные числа.
+ *
+ * Было: `Math.min(rawDamage, state.hp)` — урон обрезался целиком, и игрок,
+ * нанёсший 2 млн по боссу с остатком 300 тысяч, получал в свой счёт 300 тысяч.
+ * Молча, без объяснения, вместе с местом в рейтинге. Та же обрезка стояла и в
+ * Lua-скрипте атаки (storage.js) — то есть на боевом пути прода.
+ *
+ * Теперь клампится ТОЛЬКО общий запас; личный счёт, лучший удар и рейтинг
+ * получают полный урон. Общий урон сервера считается как сумма личных (см.
+ * publicWorldBoss), поэтому после упора в ноль он продолжает расти честно.
+ */
 function applyDamage(state, userId, rawDamage, now = Date.now()) {
-  const dealt = Math.max(0, Math.min(Math.round(Number(rawDamage) || 0), state.hp));
-  state.hp = Math.max(0, state.hp - dealt);
+  const dealt = Math.max(0, Math.round(Number(rawDamage) || 0));
+  const applied = Math.min(dealt, Math.max(0, Number(state.hp) || 0));
+  state.hp = Math.max(0, state.hp - applied);
   state.damage[userId] = (state.damage[userId] || 0) + dealt;
   state.best[userId] = Math.max(state.best[userId] || 0, dealt);
   state.updatedAt = now;
   return dealt;
+}
+
+/** Сколько урона сервер нанёс за сутки суммарно (сумма личных счётчиков). */
+function totalDealtOf(state) {
+  const values = Object.values(state?.damage || {});
+  if (values.length) return values.reduce((sum, v) => sum + (Number(v) || 0), 0);
+  // Старые сутки без карты урона — прежняя формула.
+  return Math.max(0, (Number(state?.maxHp) || 0) - (Number(state?.hp) || 0));
 }
 
 /** Пороги, доступные к получению: пройдены по урону и ещё не забраны. */
@@ -256,8 +357,16 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
     hpPct: state.maxHp > 0 ? Math.round((state.hp / state.maxHp) * 1000) / 10 : 0,
     // Экран показывает НАНЕСЁННЫЙ урон всего сервера и прогресс по нему —
     // так игрок видит вклад толпы, а не «сколько ещё осталось».
-    totalDamage: Math.max(0, state.maxHp - state.hp),
-    progressPct: state.maxHp > 0 ? Math.round(((state.maxHp - state.hp) / state.maxHp) * 1000) / 10 : 0,
+    // Сумма личных счётчиков, а не (maxHp − hp): после упора в ноль урон
+    // продолжает засчитываться, и общий итог обязан расти вместе с ним.
+    totalDamage: totalDealtOf(state),
+    progressPct: state.maxHp > 0
+      ? Math.round((totalDealtOf(state) / state.maxHp) * 1000) / 10
+      : 0,
+    // Коллективная победа: запас снят до нуля. Бои при этом ПРОДОЛЖАЮТСЯ —
+    // это баннер-достижение, а не конец события (раньше атаки отбивались 409,
+    // и опоздавшие теряли попытки, рейтинг и прогресс к порогам).
+    defeated: Number(state.hp) <= 0,
     window: {
       active: !!win.active,
       index: win.activeIndex,
@@ -321,6 +430,10 @@ function rankingPreview(state) {
 
 module.exports = {
   WORLD_BOSSES,
+  // Из чего складывается запас HP события: база + вклад каждого активного
+  // игрока. Экспортируем, чтобы роуты и тесты не дублировали эти числа.
+  BASE_BOSS_HP,
+  HP_PER_ACTIVE_PLAYER,
   WINDOW_HOURS_UTC,
   WINDOW_MS,
   ATTACKS_PER_WINDOW,
@@ -345,4 +458,13 @@ module.exports = {
   publicWorldBoss,
   rankingPreview,
   emptyState,
+  // Расчёт суточного потолка: участники вчерашних суток → запас HP.
+  participantsOf,
+  damageDealtOf,
+  totalDealtOf,
+  plannedMaxHp,
+  HP_PER_PARTICIPANT,
+  HP_MIN,
+  HP_MAX,
+  DEFAULT_PARTICIPANTS,
 };

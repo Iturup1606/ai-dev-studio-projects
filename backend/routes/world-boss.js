@@ -22,6 +22,7 @@ const wb = require('../world-boss');
 const { MATERIALS_BY_RARITY } = require('../craft-config');
 const { loadPlayerCards } = require('../player-cards');
 const { displayLordName } = require('../lord-name');
+const { isQaUser } = require('../qa-accounts');
 
 function registerWorldBossRoutes(app, deps) {
   const {
@@ -93,9 +94,27 @@ function registerWorldBossRoutes(app, deps) {
     return users[userId] || (findUser ? await findUser(userId) : null);
   }
 
+  /**
+   * Состояние суток. Потолок HP считает сам world-boss.js по ВЧЕРАШНИМ
+   * участникам (см. plannedMaxHp); здесь только прокидываем фильтр
+   * QA-аккаунтов и логируем факт создания/поднятия потолка.
+   */
   function stateFor(now) {
-    const w = wb.ensureWorldBossState(world(), now, { activePlayers: Object.keys(users).length });
-    return w.current;
+    const w = world();
+    const before = { maxHp: w?.current?.maxHp || 0, date: w?.current?.date || null };
+    const state = wb.ensureWorldBossState(w, now, { isQa: isQaUser }).current;
+    if (state.date !== before.date) {
+      console.log('[world-boss][day-opened]', JSON.stringify({
+        date: state.date,
+        participantsYesterday: wb.participantsOf(w.previous, isQaUser) ?? null,
+        maxHp: state.maxHp,
+      }));
+    } else if (state.maxHp > before.maxHp) {
+      console.log('[world-boss][cap-raised]', JSON.stringify({
+        date: state.date, from: before.maxHp, to: state.maxHp, hp: state.hp,
+      }));
+    }
+    return state;
   }
 
   /** Мощь боевого отряда — база личной нормы урона. */
@@ -151,9 +170,11 @@ function registerWorldBossRoutes(app, deps) {
         body: { error: 'Мировой босс появится позже', code: 'WORLD_BOSS_CLOSED', msUntilNext: win.msUntilNext },
       };
     }
-    if (state.hp <= 0) {
-      return { status: 409, body: { error: 'Мировой босс уже повержен', code: 'WORLD_BOSS_DEAD' } };
-    }
+    // Босс с нулевым запасом НЕ закрывает событие: убийство — коллективное
+    // достижение (баннер по полю `defeated`), а не конец суток. Раньше здесь
+    // стоял 409 WORLD_BOSS_DEAD, и все, кто не успел до упора в ноль, теряли
+    // оставшиеся атаки, место в рейтинге и прогресс к личным порогам — притом
+    // что награды за добивание в игре нет вообще.
     if (wb.attacksLeft(state, user.id, now) <= 0) {
       return {
         status: 429,
@@ -322,7 +343,7 @@ function registerWorldBossRoutes(app, deps) {
       const user = await loadUser(req.body?.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
-      const w = wb.ensureWorldBossState(world(), now, { activePlayers: Object.keys(users).length });
+      const w = wb.ensureWorldBossState(world(), now, { isQa: isQaUser });
       // Награда за ЗАКРЫТЫЕ сутки: текущие ещё идут, брать нечего.
       const state = [w.previous, w.current].find((s) => s?.closed && !s.rankClaimed?.[user.id] && wb.rankOf(s, user.id));
       if (!state) {

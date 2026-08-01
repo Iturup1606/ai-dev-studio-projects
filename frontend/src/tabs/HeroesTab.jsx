@@ -7,6 +7,7 @@ import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
+import ScrollRow from '../components/ScrollRow';
 import SkillIcon from '../components/SkillIcon';
 import ResourceIcon from '../components/ResourceIcon';
 import EquipSprite from '../components/EquipSprite';
@@ -347,12 +348,12 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
         <p className="codex-count" style={{margin:0}}>{t('heroes.codexCount', { owned: ownedCount, total: HEROES_CATALOG.length })}</p>
         <HelpButton helpId="tabs.codex" title={t('heroes.codexTitle')} />
       </div>
-      <div className="codex-filter-row">
+      <ScrollRow className="codex-filter-row">
         {CODEX_FILTERS.map(f => (
           <button key={f.key} className={`cdx-filter-btn ${filter===f.key?'cdx-filter-active':''}`}
             onClick={() => setFilter(f.key)}>{f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}{f.labelKey ? t(f.labelKey) : f.label}</button>
         ))}
-      </div>
+      </ScrollRow>
       <div className="codex-grid">
         {list.map(h => (
           <CodexCard
@@ -1239,7 +1240,7 @@ export default function HeroesTab({
         </select>
       </div>
 
-      <div className="codex-filter-row">
+      <ScrollRow className="codex-filter-row">
         <button
           type="button"
           className={`cdx-filter-btn ${!showFullCollection ? 'cdx-filter-active' : ''}`}
@@ -1254,11 +1255,11 @@ export default function HeroesTab({
         >
           {t('heroes.allCollection')}
         </button>
-      </div>
+      </ScrollRow>
       {showFullCollection && (
         <p className="heroes-codex-screen__empty">{t('heroes.lockedGoal')}</p>
       )}
-      <div className="codex-filter-row">
+      <ScrollRow className="codex-filter-row">
         {CODEX_FILTERS.map((f) => (
           <button
             key={f.key}
@@ -1270,7 +1271,7 @@ export default function HeroesTab({
             {f.labelKey ? t(f.labelKey) : f.label}
           </button>
         ))}
-      </div>
+      </ScrollRow>
       <div className="codex-grid heroes-codex-screen__grid">
         {heroes.length === 0 && (
           <p className="heroes-codex-screen__empty">{t('heroes.summonHint')}</p>

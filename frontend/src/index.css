@@ -823,6 +823,14 @@ html, body, #root {
   opacity: 0;
   pointer-events: none;
 }
+/* Панель доехала вниз — убираем её из потока. Без этого на ДЕСКТОПЕ (body —
+   колонка 480px с transform, то есть containing block для position:fixed)
+   уехавшая под нижний край панель растягивала прокручиваемую область документа
+   на 91px и рисовала ВТОРУЮ, браузерную полосу поверх внутренней.
+   Класс ставится из BottomNav.jsx после окончания анимации (NAV_HIDE_MS). */
+.bottom-nav--gone {
+  display: none;
+}
 
 .nav-btn {
   flex: 1;
@@ -3810,9 +3818,14 @@ html, body, #root {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   /* Вертикальный padding внутри скроллера: ::after-тач-зона чипов
-     (inset: -10px 0) не должна обрезаться краем прокрутки. */
-  padding: 10px 2px;
-  margin: -10px -2px -4px;
+     (inset: -10px 0) не должна обрезаться краем прокрутки.
+     ГОРИЗОНТАЛЬНЫХ отступов здесь быть не должно: padding 2px + margin −2px
+     делали ряд на 4px шире родителя, и правые 2px вылезали за .tab-transition.
+     У того overflow-x вычисляется как auto (объявлен только overflow-y: auto —
+     по спецификации вторая ось перестаёт быть visible), поэтому из-за двух
+     пикселей браузер рисовал полноценную горизонтальную полосу под вкладкой. */
+  padding: 10px 0;
+  margin: -10px 0 -4px;
 }
 .codex-filter-row::-webkit-scrollbar { display: none; }
 .codex-filter-row .cdx-filter-btn {
@@ -12329,6 +12342,30 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
      весь экран, без колонки. Бой — иммерсивный полноэкранный оверлей, в узкую
      колонку не помещался (сцена уходила за край, оставляя чёрное поле).
      :has() смотрит, какой экран сейчас смонтирован внутри body. */
+  /* Ряды чипов (фильтры Сборника и т.п.) задуманы под СВАЙП, поэтому полоса у
+     них спрятана. На десктопе свайпа нет: игрок не видит, что вправо спрятано
+     ещё ~690px чипов, и добраться до них нечем — отсюда жалоба «не двигается
+     влево-вправо». Возвращаем тонкую полосу в тон интерфейса (мобилка ниже
+     768px не меняется), а колесо мыши переводит ScrollRow.jsx. */
+  .codex-filter-row {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(241, 196, 15, 0.35) transparent;
+  }
+  .codex-filter-row::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+  }
+  .codex-filter-row::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .codex-filter-row::-webkit-scrollbar-thumb {
+    background: rgba(241, 196, 15, 0.35);
+    border-radius: 3px;
+  }
+  .codex-filter-row::-webkit-scrollbar-thumb:hover {
+    background: rgba(241, 196, 15, 0.55);
+  }
+
   body:has(.app--tab-home),
   body:has(.loading-screen),
   body:has(.app--in-battle),

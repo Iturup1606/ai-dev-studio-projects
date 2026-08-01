@@ -14,13 +14,24 @@
  *   REQUIRE_KV=1 npm run test:persistence
  */
 const BASE = (process.env.API_URL || 'http://localhost:3001').replace(/\/$/, '');
+// ПОСТОЯННЫЙ QA-аккаунт вместо нового гостя на каждый прогон.
+//
+// Раньше скрипт заводил свежего гостя всегда — за два дня набралось больше
+// десятка пустых профилей. Они не просто мусор: число активных игроков входит в
+// расчёт запаса HP мирового босса (+900K за игрока), то есть проверки делали
+// событие тяжелее для живых людей. Задаём QA_USER_ID + QA_SESSION_TOKEN и
+// работаем одним и тем же профилем; без них скрипт по-прежнему заводит гостя,
+// но громко об этом предупреждает.
+const QA_USER_ID = (process.env.QA_USER_ID || '').trim();
+const QA_SESSION_TOKEN = (process.env.QA_SESSION_TOKEN || '').trim();
+const USING_QA = !!(QA_USER_ID && QA_SESSION_TOKEN);
 // Сервер может пересадить случайный client-id на чистый последовательный
 // (guest_10000001+) — после первого init работаем с id, который вернул сервер.
-let userId = `guest_persist_${Date.now()}`;
-const deviceId = `persist-device-${Date.now()}`;
+let userId = USING_QA ? QA_USER_ID : `guest_persist_${Date.now()}`;
+const deviceId = USING_QA ? (process.env.QA_DEVICE_ID || 'qa-probe-device') : `persist-device-${Date.now()}`;
 const REQUIRE_KV = process.env.REQUIRE_KV === '1';
 
-let sessionToken = null;
+let sessionToken = USING_QA ? QA_SESSION_TOKEN : null;
 let guestSecret = null;
 
 function maskErr(err) {
@@ -74,7 +85,12 @@ function heroKey(h) {
 
 async function main() {
   console.log(`\n🔎 Account persistence audit: ${BASE}`);
-  console.log(`   userId: ${userId}\n`);
+  console.log(`   userId: ${userId}${USING_QA ? ' (постоянный QA-аккаунт)' : ''}\n`);
+  if (!USING_QA) {
+    console.warn('⚠️  QA_USER_ID / QA_SESSION_TOKEN не заданы — будет создан НОВЫЙ гость.');
+    console.warn('    Каждый такой профиль остаётся в базе и добавляет +900K к HP мирового');
+    console.warn('    босса живым игрокам. Заведите постоянный аккаунт и пропишите переменные.\n');
+  }
 
   const health = await api('/api/health');
   console.log(`Health: ${health.ok ? '✅' : '⚠️'} storage=${health.storage?.mode} ready=${health.storage?.ready}`);
@@ -85,7 +101,11 @@ async function main() {
 
   // 1) Initial init (profile creation). createGuest: true обязателен: без него
   // прод намеренно не создаёт гостя молча и отвечает 401 AUTH_REQUIRED.
-  const init1 = await api('/api/init', { userId, profile: { first_name: 'Persist' }, deviceId, createGuest: true });
+  // createGuest только когда аккаунта ещё нет: для постоянного QA-профиля флаг
+  // не нужен (и не должен приводить к созданию дубля).
+  const init1 = await api('/api/init', {
+    userId, profile: { first_name: 'Persist' }, deviceId, createGuest: !USING_QA,
+  });
   sessionToken = init1.sessionToken || sessionToken;
   guestSecret = init1.guestSecret || guestSecret;
   const u1 = init1.user;
