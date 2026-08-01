@@ -105,15 +105,9 @@ function metricFor(mode, entry) {
   if (mode === 'pvp') value = entry.arenaRating ?? 0;
   // Альянсы сортируются по СЛАВЕ (1.9.32); мощь показываем второй строкой —
   // владелец просил, чтобы её было видно, но она не заменяла рейтинг.
+  // Альянсы сортируются по СЛАВЕ; мощь переехала под название альянса.
   if (mode === 'guilds') {
-    return (
-      <>
-        <span className="rt-row__metric-main">
-          <RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(entry.glory ?? 0)}
-        </span>
-        <em className="rt-row__metric-sub">{fmt(entry.totalPower ?? 0)}</em>
-      </>
-    );
+    return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(entry.glory ?? 0)}</>;
   }
   return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(value)}</>;
 }
@@ -325,6 +319,8 @@ export default function RatingTab({
               <span className="rt-row__name">
                 {(isGuild ? entry.name : entry.firstName) || t('common.lord')}
                 {isMine(entry) && <span className="rt-row__me-tag">{t('rating.youTag')}</span>}
+                {/* Мощь альянса — строкой под названием (просьба владельца). */}
+                {isGuild && <em className="rt-row__name-sub">{t('alliance.overview.power')}: {fmt(entry.totalPower ?? 0)}</em>}
               </span>
               <span className={`rt-row__metric ${mode === 'aphrodites' ? 'rt-row__metric--pink' : ''}`}>
                 {metricFor(mode, entry)}

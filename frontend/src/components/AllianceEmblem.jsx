@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../i18n';
-import { allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
+import { allianceEmblemArt, ALLIANCE_EMBLEMS, emblemTint } from '../utils/allianceAssetsV3';
 
 // Общие строительные блоки эмблемы альянса: щит + символ + цвет.
 // Вынесено из AllianceTab.jsx, чтобы переиспользовать в панелях
@@ -38,7 +38,7 @@ export function AllianceEmblem({ emblem, size = 48, legacy = false }) {
         alt=""
         aria-hidden
         draggable={false}
-        style={{ width: size, height: size, filter: EMBLEM_TINTS[e.tint] || EMBLEM_TINTS.crimson }}
+        style={{ width: size, height: size, filter: emblemTint(e.tint) }}
       />
     );
   }

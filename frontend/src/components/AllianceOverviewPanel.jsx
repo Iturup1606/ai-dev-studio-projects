@@ -366,9 +366,13 @@ export default function AllianceOverviewPanel({
         data-edit-key={`${tab}.btnQuests`}
         style={at('btnQuests', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
         onClick={onOpenQuests}
+        disabled
+        aria-disabled="true"
       >
+        {/* Задания альянса закрыты до готовности раздела (решение владельца). */}
         <NavIcon src={allianceIcon('alliance-tasks')} alt="" className="al-ov__action-icon" />
         {t('alliance.overview.quests')}
+        <em className="al-ov__soon">{t('common.soon')}</em>
       </button>
     </>
   );

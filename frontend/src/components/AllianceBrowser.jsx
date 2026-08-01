@@ -4,7 +4,7 @@ import { AllianceEmblem } from './AllianceEmblem';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
-import { allianceBgV3, allianceCustomBg, allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
+import { allianceBgV3, allianceCustomBg, allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS, emblemTint } from '../utils/allianceAssetsV3';
 import { BLANK_KEY } from './AllianceStage';
 import { BROWSER, box } from './allianceLayoutV3';
 import useStageEditor from './useStageEditor';
@@ -126,7 +126,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
   const [name, setName] = useState('');
   const [tag, setTag] = useState('');
   const [art, setArt] = useState(ALLIANCE_EMBLEMS[0]);
-  const [tint, setTint] = useState('crimson');
+  const [tint, setTint] = useState('steel');
   const [createLang, setCreateLang] = useState('en');
   const [joinMode, setJoinMode] = useState('open');
 
@@ -454,7 +454,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
           <>
             {/* Предпросмотр — в нарисованный щит на постаменте. */}
             <div className="al-stage__box al-br__preview" data-edit-key={`${screen}.preview`} style={at('preview', L.preview)}>
-              <img src={allianceEmblemArt(art)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
+              <img src={allianceEmblemArt(art)} alt="" aria-hidden style={{ filter: emblemTint(tint) }} />
             </div>
 
             <div className="al-stage__box al-stage__scroll al-br__content" data-edit-key={`${screen}.content`} style={at('content', L.content)}>
@@ -479,7 +479,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
                     aria-label={id}
                     aria-pressed={art === id}
                   >
-                    <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
+                    <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: emblemTint(tint) }} />
                   </button>
                 ))}
               </div>

@@ -79,14 +79,30 @@ export function allianceEmblemArt(id) {
  * оставлены прежними, чтобы у альянсов не слетел уже выбранный цвет.
  */
 export const EMBLEM_TINTS = {
-  crimson: 'grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1)',
-  violet: 'grayscale(1) sepia(1) saturate(1.6) hue-rotate(175deg) brightness(1.05)',
-  gold: 'grayscale(1) sepia(1) saturate(3) hue-rotate(-2deg) brightness(1.25)',
+  // 1.9.35 (владелец: «сделай серый, синий, зелёный и красный»). Гербы пакета
+  // нарисованы холодным железом, поэтому сначала обесцвечиваем, потом красим —
+  // так каждый акцент даёт ровно свой оттенок на любом гербе.
+  steel: 'grayscale(1) brightness(1.55) contrast(1.15)',
+  azure: 'grayscale(1) sepia(1) saturate(4) hue-rotate(175deg) brightness(1.05)',
+  jade: 'grayscale(1) sepia(1) saturate(3.5) hue-rotate(75deg) brightness(1.05)',
+  crimson: 'grayscale(1) sepia(1) saturate(6) hue-rotate(-25deg) brightness(0.95)',
 };
+
+/**
+ * Старые ключи акцентов (до 1.9.35) — чтобы у альянсов, выбравших цвет раньше,
+ * герб не остался без фильтра.
+ */
+const TINT_ALIASES = { violet: 'azure', gold: 'steel' };
+
+/** Фильтр по ключу акцента с учётом старых значений. */
+export function emblemTint(id) {
+  return EMBLEM_TINTS[id] || EMBLEM_TINTS[TINT_ALIASES[id]] || EMBLEM_TINTS.steel;
+}
 
 /** Цвет кружка-акцента в выборе — тот же оттенок, что даст фильтр. */
 export const TINT_SWATCH = {
-  crimson: '#9c6b3a',
-  violet: '#6f8a9c',
-  gold: '#d4a544',
+  steel: '#9aa3ab',
+  azure: '#4f7fd0',
+  jade: '#4ba36a',
+  crimson: '#c0392b',
 };

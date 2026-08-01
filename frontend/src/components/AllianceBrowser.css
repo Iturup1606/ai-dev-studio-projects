@@ -249,9 +249,10 @@
   opacity: 0.55;
 }
 /* Оттенки кружков соответствуют фильтрам EMBLEM_TINTS — что выбрал, то и видишь. */
+.al-br__tint--steel { --tint: radial-gradient(circle at 35% 30%, #cfd6dc, #5a636b); }
+.al-br__tint--azure { --tint: radial-gradient(circle at 35% 30%, #6fa8ee, #1b3d6b); }
+.al-br__tint--jade { --tint: radial-gradient(circle at 35% 30%, #74d69a, #14512f); }
 .al-br__tint--crimson { --tint: radial-gradient(circle at 35% 30%, #e0553c, #7a1712); }
-.al-br__tint--violet { --tint: radial-gradient(circle at 35% 30%, #a87ee0, #3d1b6b); }
-.al-br__tint--gold { --tint: radial-gradient(circle at 35% 30%, #f0cf7a, #8a6415); }
 .al-br__tint.is-on::after { opacity: 1; box-shadow: 0 0 1.6cqw rgba(255, 200, 140, 0.6); }
 
 .al-br__joinmode { gap: 2cqw; }

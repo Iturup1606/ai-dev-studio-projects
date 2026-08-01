@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { normalizeAppError } from '../utils/gameFormat';
 import { AllianceEmblem } from './AllianceEmblem';
-import { allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
+import { allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS, emblemTint } from '../utils/allianceAssetsV3';
 import { SETTINGS } from './allianceLayoutV3';
 import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
@@ -44,7 +44,7 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
     joinMode: guild.joinMode || 'open',
     minLordLevel: guild.minLordLevel || 1,
     art: guild.emblem?.art || ALLIANCE_EMBLEMS[0],
-    tint: guild.emblem?.tint || 'crimson',
+    tint: guild.emblem?.tint || 'steel',
   });
 
   const pending = guild.applications?.length || 0;
@@ -138,7 +138,7 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
                 onClick={() => save({ art: id })}
                 aria-label={id}
               >
-                <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[form.tint] }} />
+                <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: emblemTint(form.tint) }} />
               </button>
             ))}
             {Object.keys(EMBLEM_TINTS).map((id) => (

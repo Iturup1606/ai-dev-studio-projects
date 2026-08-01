@@ -76,12 +76,16 @@
   width: 94%;
   height: 5cqh;
   object-fit: contain;
-  filter: drop-shadow(0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.9)) brightness(1.35) saturate(1.15);
+  /* 1.9.35: арт сундука тёмно-бронзовый и на тёмном фоне пропадал (замечание
+     владельца «сундуки чёрные, их не видно») — поднимаем яркость и даём тёплое
+     свечение, а готовый порог светится сильнее. */
+  filter: drop-shadow(0 0 1.2cqw rgba(240, 170, 70, 0.45)) brightness(2.1) contrast(1.15) saturate(1.3);
 }
 .al-ov__chest-need { font-size: 2.2cqw; color: #bfa87c; font-variant-numeric: tabular-nums; }
 .al-ov__chest-mark { position: absolute; right: 12%; top: 4%; font-size: 3cqw; color: #7ee0a0; }
 .al-ov__chest.is-claimed .al-ov__chest-img { filter: grayscale(0.6); }
-.al-ov__chest:not(.is-ready) { opacity: 0.8; }
+.al-ov__chest:not(.is-ready) .al-ov__chest-img { filter: brightness(1.5) contrast(1.1) saturate(0.9); opacity: 0.85; }
+.al-ov__chest.is-ready .al-ov__chest-img { filter: drop-shadow(0 0 1.8cqw rgba(255, 190, 90, 0.75)) brightness(2.3) contrast(1.2) saturate(1.4); }
 
 .al-ov__treasury-item {
   gap: 1cqw;
@@ -139,3 +143,18 @@
 .al-ov__crystals { gap: 0.8cqw; font-size: 2.2cqw; color: #d9c6f5; }
 .al-ov__crystals em { font-style: normal; font-size: 1.8cqw; color: #8f7fb5; }
 .al-ov__crystals:disabled { opacity: 0.5; }
+
+/* Кнопка закрытого раздела: подпись «Скоро» внутри рамки, а не за её краем. */
+.al-ov__action:disabled { opacity: 0.75; cursor: default; }
+.al-ov__soon {
+  font-style: normal;
+  font-size: 2cqw;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d08a5a;
+  border: 0.13cqw solid rgba(208, 138, 90, 0.5);
+  border-radius: 0.5cqw;
+  padding: 0.1cqh 0.8cqw;
+  margin-left: 0.8cqw;
+  flex: none;
+}
