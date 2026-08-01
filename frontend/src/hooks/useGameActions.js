@@ -366,7 +366,11 @@ export function useGameActions(ctx) {
     try {
       const data = await api('/api/territory/collect', { userId, slotKey });
       setUser(data.user);
-    } catch (e) { setError(normalizeAppError(e, t)); }
+    } catch (e) {
+      const msg = normalizeAppError(e, t);
+      setError(msg);
+      return msg;
+    }
   }
 
   async function territoryCollectAll() {
@@ -391,7 +395,9 @@ export function useGameActions(ctx) {
         }
         return;
       }
-      setError(normalizeAppError(e, t));
+      const msg = normalizeAppError(e, t);
+      setError(msg);
+      return msg;
     }
   }
 
@@ -409,7 +415,11 @@ export function useGameActions(ctx) {
     try {
       const data = await api('/api/territory/release', { userId, slotKey });
       setUser(data.user);
-    } catch(e) { setError(normalizeAppError(e, t)); }
+    } catch(e) {
+      const msg = normalizeAppError(e, t);
+      setError(msg);
+      return msg;
+    }
   }
 
   async function territoryExpand(resType) {

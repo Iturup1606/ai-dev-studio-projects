@@ -224,7 +224,7 @@ const {
   registerAdminMailRoutes,
   registerPlayerMailRoutes,
 } = require('./mail-system');
-const { ensureSecurityProfile, appendBattleLog } = require('./anti-cheat/security-profile');
+const { ensureSecurityProfile, appendBattleLog, getDailyCounter } = require('./anti-cheat/security-profile');
 const { registerHealthRoutes } = require('./routes/health');
 const { registerPreregisterRoutes } = require('./routes/preregister');
 const { registerLeaderboardRoutes } = require('./routes/leaderboard');
@@ -281,7 +281,7 @@ const { registerSocialRoutes } = require('./routes/social');
 const { registerChatModerationRoutes } = require('./routes/chat-moderation');
 const { registerCraftRoutes } = require('./routes/craft');
 const { registerGuildRoutes } = require('./routes/guild');
-const { registerTerritoryRoutes } = require('./routes/territory');
+const { registerTerritoryRoutes, TERRITORY_COLLECT_DAILY_MAX } = require('./routes/territory');
 const { publicSocialSummary } = require('./social');
 const alliance = require('./alliance');
 const { BUILDINGS: ALLIANCE_BUILDINGS, TECH_TREE: ALLIANCE_TECH_TREE } = require('./alliance-config');
@@ -2630,7 +2630,14 @@ function publicState(user, { lite = false } = {}) {
     research: user.research || {},
     territory: user.territory || {},
     territorySlots: user.territorySlots || { gold: 2, wood: 2, stone: 2, iron: 2 },
-    territoryStats: publicTerritoryState(user, territoryHelpers()),
+    // 1.9.36: отдаём и дневной счётчик сборов. Без него игрок упирался в лимит
+    // 24 сбора в сутки и видел ТОЛЬКО то, что кнопка «Собрать» ничего не делает
+    // (жалоба игрока Nobrakes: «can't recall my squad or collect either»).
+    territoryStats: {
+      ...publicTerritoryState(user, territoryHelpers()),
+      collectsToday: getDailyCounter(user, 'territoryCollects'),
+      collectDailyMax: TERRITORY_COLLECT_DAILY_MAX,
+    },
     // Какой отряд на какой шахте — интерфейсу нужно, чтобы предлагать только
     // свободные отряды и подписывать занятые.
     territorySquads: ts.squadAssignments(user),

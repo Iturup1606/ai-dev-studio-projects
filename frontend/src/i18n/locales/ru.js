@@ -1654,6 +1654,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     },
   },
   territory: {
+      collectCapped: 'Дневной лимит сборов исчерпан: {n} из {n}. Сбор снова откроется завтра.',
     // Стражи шахт из backend/territory.js (nameKey territory.guard.<idx>).
     guard: {
       0: 'Полевой Страж',

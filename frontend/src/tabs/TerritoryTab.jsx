@@ -35,6 +35,9 @@ export default function TerritoryTab({
 }) {
   const { t } = useI18n();
   const [selectedKey, setSelectedKey] = useState(null);
+  // 1.9.36: экран территорий не показывал ОТКАЗЫ сервера вообще — игрок жал
+  // «Собрать», упирался в дневной лимит и видел, что кнопка просто не работает.
+  const [notice, setNotice] = useState('');
   const [pickSquad, setPickSquad] = useState(null);
   const [collectAllBusy, setCollectAllBusy] = useState(false);
   const [, setTick] = useState(0);
@@ -46,6 +49,20 @@ export default function TerritoryTab({
   }, []);
 
   const stats = territoryStats || {};
+  const collectsToday = stats.collectsToday ?? 0;
+  const collectMax = stats.collectDailyMax ?? 0;
+  const collectCapped = collectMax > 0 && collectsToday >= collectMax;
+
+  async function runAction(fn, ...args) {
+    setNotice('');
+    try {
+      const res = await fn?.(...args);
+      // Хук возвращает текст ошибки, если сервер отказал.
+      if (typeof res === 'string' && res) setNotice(res);
+    } catch (e) {
+      setNotice(e?.message || String(e));
+    }
+  }
   const ownedCount = TERRITORY_PLOTS.filter((p) => territory?.[`${p.type}_${p.index}`]?.claimed).length;
   const pendingTotal = stats.pendingManual ?? TERRITORY_PLOTS.reduce((sum, p) => {
     const state = territory?.[`${p.type}_${p.index}`];
@@ -79,7 +96,7 @@ export default function TerritoryTab({
     if (!hasCollectable || collectAllBusy) return;
     setCollectAllBusy(true);
     try {
-      await onCollectAll?.();
+      await runAction(onCollectAll);
     } finally {
       setCollectAllBusy(false);
     }
@@ -106,7 +123,18 @@ export default function TerritoryTab({
         </button>
       </div>
 
-      {eyeNotice && !plot && (
+      {/* Отказ сервера виден прямо здесь: раньше экран молчал, и «Собрать»
+          выглядела сломанной. */}
+      {notice && (
+        <div className="ter-error" role="alert" onClick={() => setNotice('')}>{notice}</div>
+      )}
+      {!notice && collectCapped && (
+        <div className="ter-error ter-error--soft" role="status">
+          {t('territory.collectCapped', { n: collectMax })}
+        </div>
+      )}
+
+      {eyeNotice && !plot && !notice && (
         <div className="ter-eye-notice" role="status">{eyeNotice}</div>
       )}
 
@@ -159,8 +187,9 @@ export default function TerritoryTab({
                 <button
                   type="button"
                   className="ter-btn ter-btn--primary"
-                  disabled={territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult) <= 0}
-                  onClick={() => onCollect(selectedKey)}
+                  disabled={collectCapped || territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult) <= 0}
+                  title={collectCapped ? t('territory.collectCapped', { n: collectMax }) : undefined}
+                  onClick={() => runAction(onCollect, selectedKey)}
                 >
                   <ResourceIcon type="pickaxe" size="xs" /> {t('territory.collectShort')}
                 </button>
@@ -175,7 +204,7 @@ export default function TerritoryTab({
                         keep: fmt(Math.floor(pendingHere * (1 - recallPenalty))),
                       }
                       : null;
-                    onRelease(selectedKey, warn);
+                    runAction(onRelease, selectedKey, warn);
                     setSelectedKey(null);
                   }}
                 >

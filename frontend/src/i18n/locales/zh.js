@@ -1650,6 +1650,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   territory: {
+      collectCapped: '已达每日采集上限：{n}/{n}。明天恢复采集。',
     // 矿点守卫（backend/territory.js，nameKey territory.guard.<idx>）。
     guard: {
       0: '原野守卫',

@@ -1650,6 +1650,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   territory: {
+      collectCapped: 'Daily collection limit reached: {n} of {n}. Collecting reopens tomorrow.',
     // Стражи шахт из backend/territory.js (nameKey territory.guard.<idx>).
     guard: {
       0: 'Field Warden',

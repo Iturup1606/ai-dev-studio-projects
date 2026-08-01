@@ -387,4 +387,4 @@ function registerTerritoryRoutes(app, deps) {
   });
 }
 
-module.exports = { registerTerritoryRoutes };
+module.exports = { registerTerritoryRoutes, TERRITORY_COLLECT_DAILY_MAX };
