@@ -430,7 +430,7 @@ function grantWarRewards(g, war, winnerId) {
     // Возврат стоимости объявления — только инициатору и только при победе.
     if (war.attackerId === g.id && war.declaredCost) {
       // ×ECON_SCALE: без масштаба кап 65 000 схлопывал казну при возврате.
-      const cap = (50000 + (g.buildings?.treasury || 1) * 15000) * ECON_SCALE;
+      const cap = require('./alliance').treasuryCapacity(g);
       g.treasury = g.treasury || { gold: 0, wood: 0, stone: 0, iron: 0 };
       g.treasury.gold = Math.min(cap, (g.treasury.gold || 0) + war.declaredCost);
     }

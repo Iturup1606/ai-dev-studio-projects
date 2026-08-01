@@ -212,17 +212,9 @@ export function CastleHubScreen({
             <span className="hub-avatar__lvl">{lordLevel}</span>
           </button>
           <div className="hub-row2__right">
-            {/* Премиум-валюты: «+» ведёт в магазин, как в референсных градостроях */}
-            <span className="hub-chip hub-chip--prem">
-              <span className="hub-chip__icon"><ResourceIcon type="crystals" size="sm" /></span>
-              <b className="hub-chip__val">{fmt(resources?.crystals || 0)}</b>
-              <button
-                type="button"
-                className="hub-chip__plus"
-                onClick={() => onNavigate('shop')}
-                aria-label={t('hub.buyCrystals')}
-              >+</button>
-            </span>
+            {/* Премиум-валюты: «+» ведёт в магазин, как в референсных градостроях.
+                1.9.35: алмазы с главной убраны по просьбе владельца — они
+                остаются в магазине и там, где ими платят. */}
             <span className="hub-chip hub-chip--prem">
               <span className="hub-chip__icon"><ResourceIcon type="bloodRubies" size="sm" /></span>
               <b className="hub-chip__val">{fmt(user?.bloodRubies || 0)}</b>

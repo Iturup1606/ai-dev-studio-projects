@@ -89,8 +89,9 @@ const SHELL = {
   },
   battles: {
     ...topbar(2, 3.2),
-    ...header(10.4, 13.2, [34, 13, 0.5], [50, 44]),
-    tabs: { top: 26.4, height: 3.2, cols: cols(6, 93, 5) },
+    emblem: { left: 39.4, top: 8, width: 21.1, height: 12.2 },
+    ident: { left: 50, top: 10.4, width: 44, height: 13.2 },
+    tabs: { top: 29, height: 5.4, cols: [[6.1, 17], [23.7, 16.9], [41.3, 17.1], [59.1, 17.3], [76.2, 17.3]] },
     content: { left: 0, top: 36.4, width: 100, height: 60 },
   },
   members: {
@@ -128,13 +129,13 @@ const OVERVIEW = {
   todayTitle: { left: 20, top: 41.3, width: 60, height: 2 },
   today: { top: 43.5, height: 8.6, cols: [[9.3, 25.7], [35, 27.9], [62.9, 27.7]] },
   weekTitle: { left: 12, top: 52.2, width: 76, height: 1.9 },
-  weekBar: { left: 10.6, top: 54.2, width: 78.7, height: 1.9 },
+  weekBar: { left: 6.3, top: 54.4, width: 78.2, height: 1.5 },
   chests: { top: 57.3, height: 8, cols: [[17.8, 12.1], [43.7, 12.7], [69.5, 12.6]] },
   treasuryTitle: { left: 25, top: 66.1, width: 50, height: 1.9 },
   treasury: { top: 68.2, height: 5.5, cols: [[8.8, 20.4], [29.2, 20.7], [49.9, 20.7], [70.6, 20.4]] },
   announceTitle: { left: 25, top: 76.2, width: 50, height: 2.2 },
   announce: { left: 8, top: 79, width: 84, height: 11 },
-  buttons: { top: 93.3, height: 4.4, cols: [[6, 42], [52, 42]] },
+  buttons: { top: 92.7, height: 4.4, cols: [[3.2, 44], [49.8, 44]] },
 };
 
 /**
@@ -149,11 +150,11 @@ const TECHNOLOGIES = { content: SHELL.technologies.content };
 const BATTLES = {
   cardTops: [37.6, 58.1, 79.1],
   cardHeight: 11.8,
-  art: { left: 7.2, top: 1, width: 30, height: 9.8 },
+  art: { left: 7.2, top: 1, width: 31.7, height: 14 },
   title: { left: 40, top: 1.2, width: 50, height: 3 },
-  line1: { left: 40, top: 4.2, width: 50, height: 2.4 },
-  line2: { left: 40, top: 6.4, width: 50, height: 2.4 },
-  cta: { left: 40, top: 8.8, width: 50, height: 2.8 },
+  line1: { left: 46.4, top: 4.6, width: 50, height: 2.4 },
+  line2: { left: 47, top: 6.6, width: 50, height: 2.4 },
+  cta: { left: 40.1, top: 13.5, width: 50, height: 2.8 },
 };
 
 /** «Участники»: поиск и фильтры нарисованы на фоне, список — наш. */
@@ -178,39 +179,30 @@ const SETTINGS = {
  * разбита по экранам — как и было, только числа сняты заново.
  */
 const BROWSER = {
+  // 1.9.35: фоны экранов до вступления тоже несут только шапку (арка, рамка
+  // заголовка и три вкладки), а ниже — чёрный холст. Всё остальное рисует CSS.
   find: {
-    title: { left: 20, top: 15.2, width: 60, height: 4.6 },
-    tabs: { top: 23.4, height: 3.4, cols: [[19.5, 21], [41, 20.5], [61.5, 20.5]] },
-    search: { left: 19.5, top: 29.4, width: 48, height: 4.6 },
-    filterBtn: { left: 70.5, top: 29.4, width: 9.5, height: 4.6 },
-    chips: { top: 35.8, height: 3, cols: [[20.5, 19], [40.5, 20], [61, 19.5]] },
-    list: { left: 18, top: 40.3, width: 64, height: 36.5 },
-    rowPitch: 12.5,
-    quick: { left: 21, top: 81.2, width: 58, height: 5.4 },
+    home: { left: 13.3, top: 12.2, width: 9, height: 5.2 },
+    title: { left: 22.8, top: 12, width: 65, height: 5.4 },
+    tabs: { top: 18.5, height: 6.6, cols: [[11.7, 25], [37.7, 25], [63.8, 24.4]] },
+    content: { left: 5, top: 27.5, width: 90, height: 61 },
+    quick: { left: 12, top: 90, width: 76, height: 6.2 },
   },
   applications: {
-    title: { left: 20, top: 8, width: 60, height: 4.4 },
-    tabs: { top: 14.2, height: 5.5, cols: [[8.4, 24.5], [34.5, 24.5], [61, 24.5]] },
-    strip: { left: 7, top: 24.1, width: 86, height: 2.4 },
-    list: { left: 6.4, top: 28.5, width: 87, height: 41 },
-    rowPitch: 13.5,
-    footer: { left: 13.9, top: 70.1, width: 71, height: 22.9 },
+    home: { left: 8.3, top: 2.7, width: 9.8, height: 5.1 },
+    title: { left: 24.2, top: 15.7, width: 51.5, height: 6.5 },
+    tabs: { top: 23.7, height: 5.6, cols: [[10.1, 23.9], [35.1, 27.6], [63.8, 27.1]] },
+    content: { left: 5, top: 31.5, width: 90, height: 57 },
+    footer: { left: 12, top: 90, width: 76, height: 6.2 },
   },
   create: {
-    // Рамки сняты с create.webp пакета v4: сверху широкая полоса заголовка,
-    // под ней три вкладки (третья подсвечена), затем щит на постаменте, две
-    // широкие полосы под название и тег, ряд из пяти гнёзд под герб, три круга
-    // акцентов, две полосы (язык и тип вступления) и красная кнопка внизу.
-    title: { left: 17, top: 1.8, width: 66, height: 6.5 },
-    tabs: { top: 9.6, height: 4.8, cols: [[11.6, 25], [37.5, 25], [63.4, 25.4]] },
-    preview: { left: 30, top: 15.4, width: 40, height: 26 },
-    name: { left: 16, top: 53.6, width: 68, height: 3.4 },
-    tag: { left: 16, top: 57.4, width: 68, height: 3.4 },
-    arts: { left: 9, top: 62.2, width: 82, height: 12.4 },
-    tints: { top: 75.4, height: 5, cols: [[23.5, 14], [42, 14], [61, 14]] },
-    language: { left: 16, top: 81.3, width: 68, height: 3.2 },
-    joinMode: { left: 16, top: 85.4, width: 68, height: 3.2 },
-    submit: { left: 15, top: 90.7, width: 70, height: 5.4 },
+    home: { left: 5.8, top: 3.3, width: 7, height: 4 },
+    title: { left: 28.7, top: 7.8, width: 42.5, height: 4 },
+    tabs: { top: 13.5, height: 4.3, cols: [[20.5, 18.8], [40.2, 18.8], [60, 19.5]] },
+    // Большой щит на постаменте — предпросмотр выбранного герба.
+    preview: { left: 31.5, top: 20.5, width: 37.4, height: 26 },
+    content: { left: 5, top: 53.5, width: 90, height: 35.5 },
+    submit: { left: 12, top: 90, width: 76, height: 6.2 },
   },
 };
 

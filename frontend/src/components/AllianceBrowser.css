@@ -295,3 +295,173 @@
 .al-br__details-grid dd { margin: 2px 0 0; font-size: 15px; color: #f0e2c4; }
 .al-br__details-actions { display: flex; gap: 10px; }
 .al-br__details-actions .btn { flex: 1; }
+
+/* ── Низ экранов вступления на чёрном холсте (1.9.35) ──
+   Фоны несут только арку, рамку заголовка и три вкладки. Поиск, фильтры,
+   карточки и форма создания рисуют свои рамки и раскладываются потоком. */
+.al-br__content {
+  display: block;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0 0 1cqh;
+}
+.al-br__content > * { width: 100%; }
+
+.al-br__searchrow { display: flex; gap: 1.6cqw; margin-bottom: 1.4cqh; }
+.al-br__search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  padding: 0.9cqh 2cqw;
+}
+.al-br__search img { width: 4cqw; height: 4cqw; object-fit: contain; opacity: 0.75; }
+.al-br__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #f0e2c4;
+  font-size: 2.9cqw;
+  font-family: inherit;
+}
+.al-br__search input::placeholder { color: #7d7263; }
+.al-br__filter-btn {
+  flex: none;
+  width: 11cqw;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.al-br__filter-btn img { width: 5cqw; height: 5cqw; object-fit: contain; }
+
+.al-br__chips { display: flex; gap: 1.4cqw; margin-bottom: 1.4cqh; }
+.al-br__chip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8cqw;
+  padding: 0.7cqh 0.6cqw;
+  font-size: 2.2cqw;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #bfa87c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.al-br__chip img { width: 3.4cqw; height: 3.4cqw; object-fit: contain; flex: none; }
+
+.al-br__list { display: flex; flex-direction: column; gap: 1.2cqh; }
+.al-br__card,
+.al-br__app {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2.2cqw;
+  width: 100%;
+  padding: 1.2cqh 2.4cqw;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 0.16cqw solid rgba(150, 116, 62, 0.55);
+  border-radius: 0.9cqw;
+  background: linear-gradient(180deg, rgba(30, 22, 18, 0.94), rgba(11, 8, 7, 0.96));
+}
+.al-br__card-emblem { flex: none; width: 13cqw; display: grid; place-items: center; }
+.al-br__card-emblem img,
+.al-br__card-emblem .alliance-emblem { width: 100% !important; height: auto !important; }
+.al-br__card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3cqh; }
+.al-br__card-name {
+  font-family: 'Cinzel', serif;
+  font-size: 3.2cqw;
+  color: #f0d79b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-br__card-line {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 2.4cqw;
+  color: #a9967a;
+  white-space: nowrap;
+}
+.al-br__card-line img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; }
+.al-br__card-mode {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3cqh;
+  padding: 0.6cqh 1cqw;
+  border-radius: 0.7cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.45);
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 2.2cqw;
+  text-transform: uppercase;
+  color: #e2c99b;
+}
+.al-br__card-mode img { width: 4cqw; height: 4cqw; object-fit: contain; }
+.al-br__empty { margin: 4cqh 0; text-align: center; font-size: 2.9cqw; color: #8a7d6c; }
+
+.al-br__app-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.4cqh; }
+
+/* ── Форма создания ── */
+.al-br__input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  padding: 0.8cqh 2cqw;
+  margin-bottom: 1.2cqh;
+}
+.al-br__input > span {
+  flex: none;
+  font-size: 2.3cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9b8a70;
+}
+.al-br__input input,
+.al-br__input select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #f0e2c4;
+  font-size: 2.9cqw;
+  font-family: inherit;
+}
+.al-br__tints { display: flex; justify-content: center; gap: 4cqw; margin: 1.2cqh 0; }
+.al-br__tints .al-br__tint {
+  position: static;
+  width: 9cqw;
+  height: 9cqw;
+  padding: 0;
+}
+.al-br__joinmode { display: flex; gap: 1.6cqw; }
+.al-br__mode {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  padding: 0.9cqh 0.6cqw;
+  font-size: 2.4cqw;
+  text-transform: uppercase;
+  color: #bfa87c;
+  cursor: pointer;
+}
+.al-br__mode img { width: 3.6cqw; height: 3.6cqw; object-fit: contain; }
+.al-br__quick,
+.al-br__footer,
+.al-br__submit { gap: 1.6cqw; }
+.al-br__submit-cost { font-style: normal; font-size: 2.4cqw; color: #e2c99b; display: inline-flex; align-items: center; gap: 0.6cqw; }
+.al-br__preview { padding: 2cqw; }
+.al-br__preview img { width: 100%; height: 100%; object-fit: contain; }

@@ -131,6 +131,14 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
                   })}
                 </div>
 
+                {/* Что даёт узел — прямым текстом и цифрой за уровень. */}
+                {picked && (
+                  <p className="al-tech__effect" data-edit-key={`${tab}.techEffect`} data-edit-text="" style={at('techEffect', undefined)}>
+                    {picked.descKey ? t(picked.descKey) : picked.desc}
+                    {picked.perLevel ? <b> +{picked.perLevel}{picked.unit || ''} {t('alliance.dev.perLevel')}</b> : null}
+                  </p>
+                )}
+
                 {/* Стоимость выбранного узла — всеми четырьмя ресурсами. */}
                 <div className="al-tech__cost">
                   {picked && !pickedMaxed && cost ? (

@@ -156,3 +156,11 @@
   cursor: pointer;
 }
 .al-dev__upgrade:disabled { opacity: 0.55; cursor: default; }
+
+/* Что даёт улучшение — отдельной строкой над стоимостью. */
+.al-dev__card-effect {
+  margin: 0.6cqh 0 0;
+  font-size: 2.5cqw;
+  line-height: 1.25;
+  color: #c9a86a;
+}

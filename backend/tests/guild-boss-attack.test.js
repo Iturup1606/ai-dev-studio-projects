@@ -558,7 +558,7 @@ test('CAS-retry: урон по боссу, казна и слава не дуб�
   assert.ok(dmg > 0);
   assert.equal(guild.boss.hp, 10000000 - dmg, 'урон применён ровно один раз');
   assert.equal(guild.boss.damageLog.u1, dmg, 'damageLog без дубля');
-  const treasuryCap = (50000 + guild.buildings.treasury * 15000) * ECON_SCALE;
+  const treasuryCap = alliance.treasuryCapacity(guild);
   assert.equal(guild.treasury.gold, Math.min(treasuryCap, Math.round(dmg / 16) * ECON_SCALE), 'казна пополнена один раз (actualDmg/16, 1.8.0)');
   const glory = Math.max(1, Math.round(dmg / 200));
   // 1.8.2: слава идёт через addAllianceXp — часть уходит в повышение уровня.
@@ -684,7 +684,7 @@ test('параллельные /api/guild/mine пересчитывают HP б�
 test('золото за удар не переполняет казну сверх капа вместимости', async () => {
   const user = mkUser();
   const guild = mkGuild(user);
-  const cap = (50000 + (guild.buildings.treasury || 1) * 15000) * ECON_SCALE;
+  const cap = alliance.treasuryCapacity(guild);
   guild.treasury.gold = cap - 10;
   const app = mkApp(user, guild, {}, { bigDamage: true });
   const { status, body } = await attack(app, {});
@@ -784,8 +784,8 @@ test('казна за удар: actualDmg/16 * ECON_SCALE (было /8)', async 
   const { status, body } = await attack(app, {});
   assert.equal(status, 200);
   assert.equal(body.reward.treasuryGold, Math.round(body.damageDealt / 16) * ECON_SCALE);
-  // В казну попадает награда с капом вместимости ((50000 + уровень×15000) × ECON_SCALE, 1.8.2).
-  const treasuryCap = (50000 + guild.buildings.treasury * 15000) * ECON_SCALE;
+  // В казну попадает награда с капом вместимости (alliance.treasuryCapacity, 1.9.35).
+  const treasuryCap = alliance.treasuryCapacity(guild);
   assert.equal(guild.treasury.gold, Math.min(treasuryCap, body.reward.treasuryGold));
 });
 
@@ -912,8 +912,9 @@ test('HP босса: пол 1 активный член — без активн�
 test('казна выше немасштабированного капа не схлопывается при ударе по боссу', async () => {
   const user = mkUser();
   const guild = mkGuild(user);
-  const scaledCap = (50000 + guild.buildings.treasury * 15000) * ECON_SCALE; // 650 000
-  guild.treasury.gold = 600000; // выше старого капа 65 000, ниже масштабированного
+  const scaledCap = alliance.treasuryCapacity(guild); // 1.9.35: 2 500 000 на 1 уровне
+  // Ставим казну почти под потолок: удар должен докапать ровно в него.
+  guild.treasury.gold = scaledCap - 1000;
   const app = mkApp(user, guild, {}, { bigDamage: true });
   const { status, body } = await attack(app, {});
   assert.equal(status, 200);

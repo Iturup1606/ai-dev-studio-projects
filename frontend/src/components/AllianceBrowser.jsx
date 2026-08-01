@@ -308,28 +308,20 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             </>
           )}
         </div>
-        {/* Общего бара возврата на этой вкладке нет — кнопка живёт в сцене. */}
+        {/* Возврат — в нарисованном уголке со стрелкой. */}
         <button
           type="button"
-          className="al-stage__box al-stage__hit al-stage__home al-br__home"
+          className="al-stage__box al-stage__hit al-stage__home al-stage__home--icon al-br__home"
           data-edit-key={`${screen}.home`}
-          style={at('home', { left: 3, top: 3, width: 20, height: 4 })}
+          style={at('home', L.home)}
           onClick={onHome}
+          aria-label={t('alliance.topBar.home')}
         >
-          <span aria-hidden>‹</span> {t('alliance.topBar.home')}
+          <span aria-hidden>‹</span>
         </button>
-        {/* У «Создать» полоса вкладок выше (15%), поэтому заголовок поднимаем:
-            иначе он ложился прямо на вкладки. */}
         <div className="al-stage__box al-br__title" data-edit-key={`${screen}.title`} style={at('title', L.title)}>
           {t('alliance.title')}
         </div>
-        {/* Подзаголовок только на «Найти»: на фоне v4 под него есть место
-            лишь там, на остальных экранах он ложился на рамки. */}
-        {screen === 'find' && (
-          <div className="al-stage__box al-br__subtitle" data-edit-key={`${screen}.subtitle`} style={at('subtitle', { left: 12, top: 19.9, width: 76, height: 3 })}>
-            {t('alliance.subtitle')}
-          </div>
-        )}
 
         {TABS.map((id, i) => (
           <button
@@ -351,64 +343,58 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         {/* ── Найти альянс ── */}
         {screen === 'find' && (
           <>
-            <img className="al-stage__box al-br__search-icon" src={allianceIcon('search')} alt="" aria-hidden
-              data-edit-key={`${screen}.searchIcon`}
-              style={at('searchIcon', { left: L.search.left + 1.4, top: L.search.top + 1.4, width: 4, height: 2.4 })} />
-            <input
-              className="al-stage__box al-br__search"
-              data-edit-key={`${screen}.search`}
-              style={at('search', L.search)}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('alliance.browser.searchPh')}
-              aria-label={t('alliance.browser.searchPh')}
-            />
-            <button
-              type="button"
-              className={`al-stage__box al-stage__hit al-br__filter-btn${showFilters ? ' is-on' : ''}`}
-              data-edit-key={`${screen}.filterBtn`}
-              style={at('filterBtn', L.filterBtn)}
-              onClick={() => setShowFilters((v) => !v)}
-              aria-label={t('alliance.browser.filters')}
-            >
-              <img src={allianceIcon('filter')} alt="" aria-hidden />
-            </button>
+            <div className="al-stage__box al-stage__scroll al-br__content" data-edit-key={`${screen}.content`} style={at('content', L.content)}>
+              <div className="al-br__searchrow">
+                <label className="al-br__search al-frame">
+                  <img src={allianceIcon('search')} alt="" aria-hidden />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t('alliance.browser.searchPh')}
+                    aria-label={t('alliance.browser.searchPh')}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={`al-br__filter-btn al-frame${showFilters ? ' al-frame--active' : ''}`}
+                  onClick={() => setShowFilters((v) => !v)}
+                  aria-label={t('alliance.browser.filters')}
+                >
+                  <img src={allianceIcon('filter')} alt="" aria-hidden />
+                </button>
+              </div>
 
-            {[
-              { key: 'lang', value: lang, set: setLang, options: LANGS, icon: 'language' },
-              { key: 'slots', value: slots, set: setSlots, options: SLOTS, icon: 'members' },
-              { key: 'join', value: joinType, set: setJoinType, options: JOIN_FILTER, icon: 'open-join' },
-            ].map((f, i) => (
-              <button
-                key={f.key}
-                type="button"
-                className={`al-stage__box al-stage__hit al-br__chip${f.value !== 'any' ? ' is-on' : ''}`}
-                data-edit-key={`${screen}.chip${i}`}
-                style={at(`chip${i}`, { left: L.chips.cols[i][0], top: L.chips.top, width: L.chips.cols[i][1], height: L.chips.height })}
-                onClick={() => {
-                  const next = f.options[(f.options.indexOf(f.value) + 1) % f.options.length];
-                  f.set(next);
-                }}
-              >
-                <img src={allianceIcon(f.icon)} alt="" aria-hidden />
-                {t(`alliance.browser.filter_${f.key}_${f.value}`)}
-              </button>
-            ))}
+              <div className="al-br__chips">
+                {[
+                  { key: 'lang', value: lang, set: setLang, options: LANGS, icon: 'language' },
+                  { key: 'slots', value: slots, set: setSlots, options: SLOTS, icon: 'members-count' },
+                  { key: 'join', value: joinType, set: setJoinType, options: JOIN_FILTER, icon: 'open-join' },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    className={`al-br__chip al-frame${f.value !== 'any' ? ' al-frame--active' : ''}`}
+                    onClick={() => f.set(f.options[(f.options.indexOf(f.value) + 1) % f.options.length])}
+                  >
+                    <img src={allianceIcon(f.icon)} alt="" aria-hidden />
+                    {t(`alliance.browser.filter_${f.key}_${f.value}`)}
+                  </button>
+                ))}
+              </div>
 
-            <div className="al-stage__box al-stage__scroll al-br__list" data-edit-key={`${screen}.list`} style={at('list', L.list)}>
-              {loading && <p className="al-br__empty">{t('common.loading')}</p>}
-              {!loading && visible.length === 0 && <p className="al-br__empty">{t('alliance.browser.emptySearch')}</p>}
-              {visible.map((g, i) => (
-                <div key={g.id} style={rowStyle(i, 33.3)} className="al-br__row">
-                  <AllianceCard guild={g} lordLevel={lordLevel} onOpen={setDetails} t={t} />
-                </div>
-              ))}
+              <div className="al-br__list">
+                {loading && <p className="al-br__empty">{t('common.loading')}</p>}
+                {!loading && visible.length === 0 && <p className="al-br__empty">{t('alliance.browser.emptySearch')}</p>}
+                {visible.map((g) => (
+                  <AllianceCard key={g.id} guild={g} lordLevel={lordLevel} onOpen={setDetails} t={t} />
+                ))}
+              </div>
             </div>
 
             <button
               type="button"
-              className="al-stage__box al-stage__hit al-stage__cta al-br__quick"
+              className="al-stage__box al-stage__hit al-frame al-btn al-btn--primary al-br__quick"
               data-edit-key={`${screen}.quick`}
               style={at('quick', L.quick)}
               onClick={quickPick}
@@ -421,17 +407,13 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         {/* ── Мои заявки ── */}
         {screen === 'applications' && (
           <>
-            <div className="al-stage__box al-br__strip" data-edit-key={`${screen}.strip`} style={at('strip', L.strip)}>
-              <img src={allianceIcon('join-application')} alt="" aria-hidden />
-              {t('alliance.browser.appsHint')}
-            </div>
-
-            <div className="al-stage__box al-stage__scroll al-br__list" data-edit-key={`${screen}.list`} style={at('list', L.list)}>
-              {apps === null && <p className="al-br__empty">{t('common.loading')}</p>}
-              {apps?.length === 0 && <p className="al-br__empty">{t('alliance.browser.appsEmpty')}</p>}
-              {(apps || []).map((a, i) => (
-                <div key={a.guildId} style={rowStyle(i, 31.4)} className="al-br__row">
-                  <div className={`al-br__app is-${a.status}`}>
+            <div className="al-stage__box al-stage__scroll al-br__content" data-edit-key={`${screen}.content`} style={at('content', L.content)}>
+              <p className="al-heading">{t('alliance.browser.appsHint')}</p>
+              <div className="al-br__list">
+                {apps === null && <p className="al-br__empty">{t('common.loading')}</p>}
+                {apps?.length === 0 && <p className="al-br__empty">{t('alliance.browser.appsEmpty')}</p>}
+                {(apps || []).map((a) => (
+                  <div key={a.guildId} className={`al-br__app al-frame is-${a.status}`}>
                     <span className="al-br__card-emblem"><AllianceEmblem emblem={a.emblem} size={48} /></span>
                     <span className="al-br__card-body">
                       <b className="al-br__card-name">[{a.tag || '—'}] {a.name}</b>
@@ -451,13 +433,13 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
                       )}
                     </span>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             <button
               type="button"
-              className="al-stage__box al-stage__hit al-stage__cta al-br__footer"
+              className="al-stage__box al-stage__hit al-frame al-btn al-br__footer"
               data-edit-key={`${screen}.footer`}
               style={at('footer', L.footer)}
               onClick={() => setScreen('find')}
@@ -470,85 +452,81 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         {/* ── Создать ── */}
         {screen === 'create' && (
           <>
+            {/* Предпросмотр — в нарисованный щит на постаменте. */}
             <div className="al-stage__box al-br__preview" data-edit-key={`${screen}.preview`} style={at('preview', L.preview)}>
               <img src={allianceEmblemArt(art)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
             </div>
 
-            {/* Две широкие полосы под гербом — название и тег. */}
-            <label className="al-stage__box al-br__input" data-edit-key={`${screen}.name`} style={at('name', L.name)}>
-              <span>{t('alliance.browser.namePh')}</span>
-              <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
-            </label>
-            {name && nameError && <p className="al-br__msg al-br__msg--error">{nameError}</p>}
-            <label className="al-stage__box al-br__input" data-edit-key={`${screen}.tag`} style={at('tag', L.tag)}>
-              <span>{t('alliance.browser.tagPh')}</span>
-              <input value={tag} maxLength={4} onChange={(e) => setTag(e.target.value.toUpperCase())} />
-            </label>
+            <div className="al-stage__box al-stage__scroll al-br__content" data-edit-key={`${screen}.content`} style={at('content', L.content)}>
+              <label className="al-br__input al-frame">
+                <span>{t('alliance.browser.namePh')}</span>
+                <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+              </label>
+              {name && nameError && <p className="al-br__msg al-br__msg--error">{nameError}</p>}
+              <label className="al-br__input al-frame">
+                <span>{t('alliance.browser.tagPh')}</span>
+                <input value={tag} maxLength={4} onChange={(e) => setTag(e.target.value.toUpperCase())} />
+              </label>
 
-            {/* Гербы пакета: гнёзд на фоне пять, гербов восемь — полоса с
-                прокруткой, шаг равен нарисованному гнезду. */}
-            <div className="al-stage__box al-br__arts" data-edit-key={`${screen}.arts`} style={at('arts', L.arts)}>
-              {ALLIANCE_EMBLEMS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`al-br__art${art === id ? ' is-on' : ''}`}
-                  onClick={() => setArt(id)}
-                  aria-label={id}
-                  aria-pressed={art === id}
-                >
-                  <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
-                </button>
-              ))}
+              {/* Гербов восемь — своя сетка 4×2, нарисованных гнёзд под них нет. */}
+              <div className="al-br__arts">
+                {ALLIANCE_EMBLEMS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`al-br__art${art === id ? ' is-on' : ''}`}
+                    onClick={() => setArt(id)}
+                    aria-label={id}
+                    aria-pressed={art === id}
+                  >
+                    <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
+                  </button>
+                ))}
+              </div>
+
+              <div className="al-br__tints">
+                {Object.keys(EMBLEM_TINTS).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`al-br__tint al-br__tint--${id}${tint === id ? ' is-on' : ''}`}
+                    onClick={() => setTint(id)}
+                    aria-label={t(`alliance.browser.tint_${id}`)}
+                    aria-pressed={tint === id}
+                  />
+                ))}
+              </div>
+
+              <label className="al-br__input al-frame">
+                <span>{t('alliance.browser.language')}</span>
+                <select value={createLang} onChange={(e) => setCreateLang(e.target.value)}>
+                  {['en', 'ru', 'zh'].map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+                </select>
+              </label>
+
+              <div className="al-br__joinmode">
+                {['open', 'application'].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`al-br__mode al-frame${joinMode === m ? ' al-frame--active' : ''}`}
+                    onClick={() => setJoinMode(m)}
+                  >
+                    <img src={allianceIcon(m === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
+                    {t(m === 'open' ? 'alliance.browser.joinOpen' : 'alliance.browser.joinApp')}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Три круга — цветовые акценты. */}
-            {Object.keys(EMBLEM_TINTS).map((id, i) => (
-              <button
-                key={id}
-                type="button"
-                className={`al-stage__box al-stage__hit al-br__tint al-br__tint--${id}${tint === id ? ' is-on' : ''}`}
-                data-edit-key={`${screen}.tint${i}`}
-                style={at(`tint${i}`, { left: L.tints.cols[i][0], top: L.tints.top, width: L.tints.cols[i][1], height: L.tints.height })}
-                onClick={() => setTint(id)}
-                aria-label={t(`alliance.browser.tint_${id}`)}
-                aria-pressed={tint === id}
-              />
-            ))}
-
-            <label className="al-stage__box al-br__input" data-edit-key={`${screen}.language`} style={at('language', L.language)}>
-              <span>{t('alliance.browser.language')}</span>
-              <select value={createLang} onChange={(e) => setCreateLang(e.target.value)}>
-                {['en', 'ru', 'zh'].map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
-              </select>
-            </label>
-
-            <div className="al-stage__box al-br__joinmode" data-edit-key={`${screen}.joinMode`} style={at('joinMode', L.joinMode)}>
-              {['open', 'application'].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`al-br__mode${joinMode === m ? ' is-on' : ''}`}
-                  onClick={() => setJoinMode(m)}
-                >
-                  <img src={allianceIcon(m === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
-                  {t(m === 'open' ? 'alliance.browser.joinOpen' : 'alliance.browser.joinApp')}
-                </button>
-              ))}
-            </div>
-
-            {/* Стоимость — в самой кнопке: отдельной рамки под неё на фоне нет. */}
             <button
               type="button"
-              className="al-stage__box al-stage__hit al-stage__cta al-br__submit"
+              className="al-stage__box al-stage__hit al-frame al-btn al-btn--primary al-br__submit"
               data-edit-key={`${screen}.submit`}
               style={at('submit', L.submit)}
               disabled={busy || Boolean(nameError) || Boolean(tagError)}
               onClick={handleCreate}
             >
-              {/* Отдельной иконки «создать альянс» в пакете v4 нет — берём
-                  правку герба: кнопка как раз создаёт альянс с выбранным гербом. */}
-              <img src={allianceIcon('edit-alliance')} alt="" aria-hidden />
               {t('alliance.browser.createBtn')}
               <em className="al-br__submit-cost">
                 {canFreeCreate

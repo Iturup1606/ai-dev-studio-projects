@@ -161,6 +161,11 @@ export default function AllianceDevelopment({
                 <p className="al-dev__card-sub al-dev__maxed">{t('alliance.hq.maxLevel')}</p>
               ) : (
                 <>
+                  {/* Что именно даёт улучшение — прямым текстом (просьба
+                      владельца: «надо видеть, что даёт улучшение»). */}
+                  <p className="al-dev__card-effect" data-edit-key={`${tab}.buildEffect`} data-edit-text="" style={at('buildEffect', undefined)}>
+                    {b.descKey ? t(b.descKey) : b.desc}
+                  </p>
                   <p className="al-dev__card-sub" data-edit-key={`${tab}.buildSub`} data-edit-text="" style={at('buildSub', undefined)}>
                     {t('alliance.dev.nextLevel', { n: lvl + 1 })}
                     {summary && <> · {summary.label} <b>{summary.value}</b></>}

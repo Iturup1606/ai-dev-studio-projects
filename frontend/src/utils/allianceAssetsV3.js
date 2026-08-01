@@ -73,15 +73,20 @@ export function allianceEmblemArt(id) {
  * «при создании цвет неправильно»). Теперь сначала переводим в серый, потом
  * красим — так каждый акцент даёт ровно свой оттенок на любом гербе.
  */
+/*
+ * 1.9.35: красного больше нет (решение владельца: «гербы не должны быть
+ * красными, убери красность»). Три акцента — бронза, сталь и золото; ключи
+ * оставлены прежними, чтобы у альянсов не слетел уже выбранный цвет.
+ */
 export const EMBLEM_TINTS = {
-  crimson: 'grayscale(1) sepia(1) saturate(6) hue-rotate(-25deg) brightness(0.95)',
-  violet: 'grayscale(1) sepia(1) saturate(5) hue-rotate(215deg) brightness(1.05)',
-  gold: 'grayscale(1) sepia(1) saturate(4) hue-rotate(-5deg) brightness(1.15)',
+  crimson: 'grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1)',
+  violet: 'grayscale(1) sepia(1) saturate(1.6) hue-rotate(175deg) brightness(1.05)',
+  gold: 'grayscale(1) sepia(1) saturate(3) hue-rotate(-2deg) brightness(1.25)',
 };
 
 /** Цвет кружка-акцента в выборе — тот же оттенок, что даст фильтр. */
 export const TINT_SWATCH = {
-  crimson: '#c0392b',
-  violet: '#7d5bd6',
+  crimson: '#9c6b3a',
+  violet: '#6f8a9c',
   gold: '#d4a544',
 };

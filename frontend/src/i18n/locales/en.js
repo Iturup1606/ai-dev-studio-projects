@@ -491,6 +491,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     dev: {
       techLearned: 'Nodes researched: {n}',
       techMaxed: 'Node fully researched',
+      perLevel: 'per level',
       techPick: 'Pick a research node',
       research: 'Research',
       tech_combat: 'Combat',
@@ -732,8 +733,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       activity: 'Activity',
       language: 'Language',
       cost: 'Cost',
-      tint_crimson: 'Crimson',
-      tint_violet: 'Violet',
+      tint_crimson: 'Bronze',
+      tint_violet: 'Steel',
       tint_gold: 'Gold',
       nameShort: 'Name needs 3+ characters',
       nameTaken: 'Name is taken',

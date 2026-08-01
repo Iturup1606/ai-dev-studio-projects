@@ -604,6 +604,17 @@ const TREASURY_LABELS = {
 /** Потолок алмазов в казне: премиум-валюту не копим бесконечно. */
 const TREASURY_CRYSTAL_CAP = 20000;
 
+/**
+ * Вместимость казны по уровню Сокровищницы.
+ *
+ * 1.9.35: потолок поднят вместе с ценами прокачки (решение владельца: первое
+ * улучшение около миллиона). При старом лимите 650 000 альянс физически не мог
+ * накопить на собственное улучшение.
+ */
+function treasuryCapacity(guild) {
+  return (150000 + (guild?.buildings?.treasury || 1) * 100000) * ECON_SCALE;
+}
+
 /** Чего не хватает в казне под стоимость. null — хватает всего. */
 function treasuryShortage(guild, cost = {}) {
   for (const key of TREASURY_KEYS) {
@@ -635,7 +646,7 @@ function donateTreasury(user, guild, resources, { applied = null } = {}) {
   // экономика файла в нём (награды босса, сундуки). Потолок 65 000 при ресурсах
   // игроков в сотни тысяч забивался мгновенно, и вклад молча отклонялся —
   // игроки жаловались «не получается вложить ресурсы».
-  const cap = (50000 + (guild.buildings?.treasury || 1) * 15000) * ECON_SCALE;
+  const cap = treasuryCapacity(guild);
   const donated = {};
   for (const [key, val] of Object.entries(resources || {})) {
     if (!TREASURY_KEYS.includes(key)) continue;
@@ -798,7 +809,7 @@ function tickFortIncome(guild) {
   if (hours < 1) return;
   guild._fortIncomeLastTick = last + hours * msPerHour;
   const owned = allianceWorld.forts.filter((f) => f.ownerAllianceId === guild.id);
-  const cap = (50000 + (guild.buildings?.treasury || 1) * 15000) * ECON_SCALE;
+  const cap = treasuryCapacity(guild);
   for (const fort of owned) {
     for (const [key, val] of Object.entries(fort.bonus || {})) {
       if (key === 'combatPct' || key === 'incomePct') continue;
@@ -1347,6 +1358,7 @@ function validateTag(tag) {
 const APPLICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 module.exports = {
+  treasuryCapacity,
   APPLICATION_TTL_MS,
   EMBLEM_ARTS,
   EMBLEM_TINTS,

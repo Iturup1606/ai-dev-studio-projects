@@ -23,7 +23,10 @@ const STEPS = [0.25, 0.5, 1];
 
 export default function AllianceDonateSheet({ userId, guild, resources, onUpdate, onUserUpdate, onClose }) {
   const { t } = useI18n();
-  const [share, setShare] = useState(() => Object.fromEntries(SOFT.map((k) => [k, 0.5])));
+  // 1.9.35 (просьба владельца: «самому записывать, сколько закидывать»):
+  // доли остались быстрым способом, но сумму можно набрать руками. amount —
+  // источник истины, кнопки долей просто подставляют в него число.
+  const [amount, setAmount] = useState(() => Object.fromEntries(SOFT.map((k) => [k, 0])));
   const [crystals, setCrystals] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -32,17 +35,17 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
   // что он уже прислал в состоянии альянса, и показываем свободное место.
   const cap = guild?.treasuryCap || null;
 
+  const roomFor = (key) => (cap ? Math.max(0, cap - (guild?.treasury?.[key] || 0)) : Infinity);
+
   const plan = useMemo(() => {
     const out = {};
     for (const key of SOFT) {
       const have = Math.floor(resources?.[key] || 0);
-      const want = Math.floor(have * (share[key] || 0));
-      const room = cap ? Math.max(0, cap - (guild?.treasury?.[key] || 0)) : want;
-      out[key] = Math.max(0, Math.min(want, room));
+      out[key] = Math.max(0, Math.min(Math.floor(amount[key] || 0), have, roomFor(key)));
     }
     if (crystals > 0) out.crystals = Math.min(crystals, Math.floor(resources?.crystals || 0));
     return out;
-  }, [share, crystals, resources, guild, cap]);
+  }, [amount, crystals, resources, guild, cap]);
 
   const total = Object.entries(plan).reduce((s, [k, v]) => s + (k === 'crystals' ? 0 : v), 0);
 
@@ -67,7 +70,7 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet al-don" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet al-don al-don--stage" onClick={(e) => e.stopPropagation()}>
         <h3 className="al-don__title">
           <img src={allianceIcon('treasury')} alt="" aria-hidden />
           {t('alliance.donate.title')}
@@ -75,19 +78,30 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
 
         {SOFT.map((key) => {
           const have = Math.floor(resources?.[key] || 0);
+          const room = roomFor(key);
           return (
-            <div key={key} className="al-don__row">
+            <div key={key} className="al-don__row al-frame">
               <span className="al-don__res">
                 <ResourceIcon type={key} size="sm" />
                 <em>{fmt(have)}</em>
               </span>
+              {/* Сумму можно набрать руками, а доли — быстрый способ. */}
+              <input
+                className="al-don__input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={amount[key] || 0}
+                onChange={(e) => setAmount({ ...amount, [key]: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+                aria-label={t(`resources.${key}`)}
+              />
               <span className="al-don__steps">
                 {STEPS.map((v) => (
                   <button
                     key={v}
                     type="button"
-                    className={`al-don__step${share[key] === v ? ' is-on' : ''}`}
-                    onClick={() => setShare({ ...share, [key]: share[key] === v ? 0 : v })}
+                    className="al-don__step"
+                    onClick={() => setAmount({ ...amount, [key]: Math.min(Math.floor(have * v), room) })}
                   >
                     {v === 1 ? t('alliance.donate.all') : `${v * 100}%`}
                   </button>
@@ -100,21 +114,23 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
 
         {/* Алмазы — отдельной строкой и всегда явным числом: премиум не уходит
             «долей от всего», это осознанный вклад. */}
-        <div className="al-don__row al-don__row--premium">
+        <div className="al-don__row al-don__row--premium al-frame">
           <span className="al-don__res">
             <ResourceIcon type="crystals" size="sm" />
             <em>{fmt(Math.floor(resources?.crystals || 0))}</em>
           </span>
+          <input
+            className="al-don__input"
+            type="number"
+            min={0}
+            inputMode="numeric"
+            value={crystals}
+            onChange={(e) => setCrystals(Math.max(0, parseInt(e.target.value, 10) || 0))}
+            aria-label={t('resources.crystals')}
+          />
           <span className="al-don__steps">
-            {[0, 100, 500].map((v) => (
-              <button
-                key={v}
-                type="button"
-                className={`al-don__step${crystals === v ? ' is-on' : ''}`}
-                onClick={() => setCrystals(v)}
-              >
-                {v === 0 ? t('alliance.donate.none') : v}
-              </button>
+            {[100, 500].map((v) => (
+              <button key={v} type="button" className="al-don__step" onClick={() => setCrystals(v)}>{v}</button>
             ))}
           </span>
           <b className="al-don__amount">{fmt(plan.crystals || 0)}</b>

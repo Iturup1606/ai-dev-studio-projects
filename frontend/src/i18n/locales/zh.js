@@ -491,6 +491,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     dev: {
       techLearned: '已研究节点：{n}',
       techMaxed: '该节点已满级',
+      perLevel: '每级',
       techPick: '请选择研究节点',
       research: '研究',
       tech_combat: '战斗',
@@ -732,8 +733,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       activity: '活跃度',
       language: '语言',
       cost: '费用',
-      tint_crimson: '绯红',
-      tint_violet: '紫罗兰',
+      tint_crimson: '青铜',
+      tint_violet: '钢铁',
       tint_gold: '黄金',
       nameShort: '名称至少 3 个字符',
       nameTaken: '名称已被占用',

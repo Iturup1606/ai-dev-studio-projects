@@ -832,7 +832,8 @@ describe('alliance tech/upgrade — withConflictRetry обёртка (1.5.2)', (
     const guild = alliance.ensureAllianceGuild(mockGuild('owner'));
     guild.gloryXp = 10000;
     // 1.6.0: техи тратят и ресурсы казны (resCost) — фикстура пополняет казну.
-    guild.treasury = { gold: 10000, wood: 10000, stone: 10000, iron: 10000 };
+    // 1.9.35: технологии стоят сотни тысяч — казна фикстуры подросла.
+    guild.treasury = { gold: 9e6, wood: 9e6, stone: 9e6, iron: 9e6 };
     const users = { owner };
     const publicState = (u) => ({ id: u.id });
     const withConflictRetry = async (id, fn) => fn(users[id]);

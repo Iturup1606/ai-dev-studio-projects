@@ -395,7 +395,8 @@ describe('казна тратит 4 ресурса на апгрейды (1.6.0)
     owner.guildId = 'g1';
     const guild = alliance.ensureAllianceGuild(mockGuild('owner'));
     guild.gloryXp = 100000;
-    guild.treasury = { gold: 100000, wood: 10, stone: 100000, iron: 100000 }; // дерева мало
+    // 1.9.35: улучшения стоят миллионы — казна в фикстуре подросла вместе с ними.
+    guild.treasury = { gold: 9e6, wood: 10, stone: 9e6, iron: 9e6 }; // дерева мало
     const app = express();
     app.use(express.json());
     registerAllianceRoutes(app, {
@@ -423,7 +424,7 @@ describe('казна тратит 4 ресурса на апгрейды (1.6.0)
       assert.equal(denied.status, 400);
       assert.equal((await denied.json()).missingResource, 'wood');
       // Пополняем дерево — апгрейд проходит и списывает все 4 ресурса.
-      guild.treasury.wood = 100000;
+      guild.treasury.wood = 9e6;
       const before = { ...guild.treasury };
       const ok = await fetch(`http://127.0.0.1:${port}/api/alliance/building/upgrade`, {
         method: 'POST',

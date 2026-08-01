@@ -146,3 +146,12 @@
 }
 
 .al-tech__cta { width: 100%; }
+
+/* Что даёт узел — описание и прибавка за уровень. */
+.al-tech__effect {
+  margin: 0;
+  font-size: 2.5cqw;
+  line-height: 1.25;
+  color: #a9967a;
+}
+.al-tech__effect b { color: #f0d79b; }
