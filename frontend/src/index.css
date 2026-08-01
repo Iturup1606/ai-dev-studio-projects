@@ -613,6 +613,14 @@ html, body, #root {
   flex-direction: column;
   min-height: 0;
 }
+/* Экран крепости — свой контейнер с кнопкой «назад»: тянем и его, и саму
+   карточку, иначе она занимала половину экрана, а ниже был голый фон. */
+.alliance-war > .war-castle-screen {
+  flex: 1;
+  min-height: 0;
+}
+.war-castle-screen > .war-castle-back { flex: none; }
+.war-castle-screen > .war-fort-sheet,
 .alliance-war > .war-map-shell,
 .alliance-war > .war-fort-sheet {
   flex: 1;
