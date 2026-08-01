@@ -5,7 +5,6 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { allianceBgV3, allianceCustomBg, allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS, emblemTint } from '../utils/allianceAssetsV3';
-import { BLANK_KEY } from './AllianceStage';
 import { BROWSER, box } from './allianceLayoutV3';
 import useStageEditor from './useStageEditor';
 import './AllianceStage.css';
@@ -112,8 +111,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [details, setDetails] = useState(null);
-  // «Пустой фон»: тот же переключатель, что и внутри альянса.
-  const [blank, setBlank] = useState(() => localStorage.getItem(BLANK_KEY) === '1');
+  // «Пустой фон» больше не переключается с экрана — фон всегда настоящий.
+  const blank = false;
 
   // Поиск и фильтры «Найти альянс».
   const [query, setQuery] = useState('');
@@ -279,16 +278,6 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
       >
         {editor.css && <style>{editor.css}</style>}
         <div className="al-stage__editor">
-          <button
-            type="button"
-            className={`al-stage__editor-btn${blank ? ' is-on' : ''}`}
-            onClick={() => {
-              const next = !blank;
-              setBlank(next);
-              try { localStorage.setItem(BLANK_KEY, next ? '1' : '0'); } catch { /* приватный режим */ }
-            }}
-            title={t('alliance.editor.blank')}
-          >□</button>
           {editor.editing && (
             <>
               <button

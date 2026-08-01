@@ -41,14 +41,10 @@ export default function AllianceStage({
   // сам редактор оставлен в коде — вернуть его можно одной кнопкой.
   const editor = useStageEditor(bgKey);
   const [copied, setCopied] = useState('');
-  // «Пустой фон» (просьба владельца): рисунок пакета убирается, и экран остаётся
-  // голой сценой под свои картинки. Флаг локальный — это инструмент разработки.
-  const [blank, setBlank] = useState(() => localStorage.getItem(BLANK_KEY) === '1');
-  const toggleBlank = () => {
-    const next = !blank;
-    setBlank(next);
-    try { localStorage.setItem(BLANK_KEY, next ? '1' : '0'); } catch { /* приватный режим */ }
-  };
+  // «Пустой фон» был инструментом разработки: кнопку убрали (решение владельца),
+  // поэтому фон всегда настоящий — иначе тот, у кого флаг остался включённым,
+  // видел бы чёрный экран без способа вернуть картинку.
+  const blank = false;
   const at = (key, rect) => editor.styleFor(`${bgKey}.${key}`, box(rect));
 
   return (
@@ -151,14 +147,9 @@ export default function AllianceStage({
         {children}
       </StageEditContext.Provider>
 
-      {/* «□» — пустой фон под свои картинки. Кнопка правки убрана. */}
+      {/* Служебные кнопки правки и пустого фона с экрана убраны (решение
+          владельца) — инструменты остались в коде. */}
       <div className="al-stage__editor">
-        <button
-          type="button"
-          className={`al-stage__editor-btn${blank ? ' is-on' : ''}`}
-          onClick={toggleBlank}
-          title={t('alliance.editor.blank')}
-        >□</button>
         {editor.editing && (
           <>
             <button
