@@ -37,6 +37,30 @@ function reloadOnceForStaleChunk() {
   window.location.reload();
 }
 
+/**
+ * Смена service worker'а под уже открытой страницей (1.9.36).
+ *
+ * Сборка настроена на skipWaiting + clientsClaim: новый worker активируется
+ * сразу и забирает управление у страницы, которая УЖЕ загрузила старый
+ * index.html. Дальше он отдаёт ей свежий precache с другими именами чанков, а
+ * старые уже вычищены cleanupOutdatedCaches — часть игроков после деплоя видела
+ * чёрный экран, который лечился ручной перезагрузкой.
+ *
+ * Первый захват управления (первый визит, worker'а ещё не было) НЕ
+ * перезагружаем — там ничего не сломано.
+ */
+export function installServiceWorkerReloadGuard() {
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    reloadOnceForStaleChunk();
+  });
+}
+
 export function installChunkReloadGuard() {
   if (typeof window === 'undefined') return;
   // Vite штатно эмитит это событие, когда падает preload динамического импорта.
