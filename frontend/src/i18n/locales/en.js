@@ -469,6 +469,8 @@ export default {
     },
     settings: {
       freeSlots: 'Free slots',
+      recruitTitle: 'Recruiting',
+      rolesTitle: 'Role permissions',
       joinOpenShort: 'Open',
       joinAppShort: 'By request',
       roles: 'Role permissions',

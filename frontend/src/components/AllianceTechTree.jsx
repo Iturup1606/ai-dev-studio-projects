@@ -4,23 +4,22 @@ import { fmt } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
 import { allianceIcon } from '../utils/allianceAssetsV3';
-import { TECHNOLOGIES as L } from './allianceLayoutV3';
 import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
 import './AllianceTechTree.css';
 
 /**
- * «Развитие → Технологии» по фону development-technologies-fullscreen (1.9.31).
+ * «Развитие → Технологии» (1.9.35).
  *
- * Структура задана самим фоном: панель очков сверху, ОДНА раскрытая категория с
- * узлами и связями между ними, под ней три свёрнутые строки. Раскрытая всегда
- * занимает верхний блок — рамки на картинке местами не меняются, поэтому
- * выбранная категория переезжает наверх, а остальные встают в оставшиеся строки
- * в своём порядке.
+ * Новый фон несёт только шапку: ниже подвкладок — чёрный холст. Поэтому дерево
+ * рисует свои рамки и раскладывается потоком. Категорий четыре, КАЖДАЯ
+ * сворачивается и разворачивается по нажатию (просьба владельца: «сделай так,
+ * чтоб вкладки бой и так далее сворачивались»), а раскрытая показывает узлы,
+ * стоимость всеми четырьмя ресурсами и кнопку исследования.
  *
  * Узлы категории идут цепочкой: следующий нельзя изучать, пока не поднят
- * предыдущий (требование пакета). Само правило проверяет сервер по уровню
- * Академии — здесь мы только показываем замок и не даём нажать.
+ * предыдущий. Само правило проверяет сервер по уровню Академии — здесь мы
+ * только показываем замок и не даём нажать.
  */
 
 const CATEGORIES = [
@@ -30,15 +29,14 @@ const CATEGORIES = [
   { id: 'boss', icon: 'technology-boss-siege' },
 ];
 
+const COST_ORDER = ['gold', 'wood', 'stone', 'iron', 'crystals'];
+
 /** Стоимость узла с учётом уже поднятых уровней. */
 function nodeCost(tech, lvl) {
   const scale = Math.pow(tech.costScale || 1.5, lvl);
-  return {
-    glory: Math.round((tech.baseCost || 0) * scale),
-    res: Object.fromEntries(
-      Object.entries(tech.resCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
-    ),
-  };
+  return Object.fromEntries(
+    Object.entries(tech.resCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
+  );
 }
 
 export default function AllianceTechTree({ guild, config, canManage, busy, onUpgradeTech }) {
@@ -50,14 +48,13 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
 
   const techTree = config?.techTree || [];
   const academyLvl = guild.buildings?.academy || 0;
-  const learned = CATEGORIES.reduce((sum, c) => sum + techTree
-    .filter((x) => (x.category || 'combat') === c.id)
-    .reduce((s, x) => s + (guild.tech?.[x.id] || 0), 0), 0);
-
   const byCat = (id) => techTree.filter((x) => (x.category || 'combat') === id);
-  const openNodes = openCat ? byCat(openCat) : [];
-  const closed = CATEGORIES.filter((c) => c.id !== openCat);
+  const learned = CATEGORIES.reduce(
+    (sum, c) => sum + byCat(c.id).reduce((s, x) => s + (guild.tech?.[x.id] || 0), 0),
+    0,
+  );
 
+  const openNodes = openCat ? byCat(openCat) : [];
   // Выбранный узел: по умолчанию первый доступный, иначе первый в цепочке.
   const picked = openNodes.find((x) => x.id === pickedId)
     || openNodes.find((x) => (x.requiresAcademy || 0) <= academyLvl && (guild.tech?.[x.id] || 0) < x.maxLevel)
@@ -68,110 +65,101 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
   const cost = picked && !pickedMaxed ? nodeCost(picked, pickedLvl) : null;
 
   return (
-    <>
-      {/* Панель очков: уровень Академии и сколько узлов уже поднято. */}
-      <div className="al-stage__box al-tech__points" data-edit-key={`${tab}.techPoints`} style={at('techPoints', L.points)}>
+    <div className="al-tech">
+      {/* Панель очков: сколько узлов поднято и что нужно для следующего. */}
+      <div className="al-tech__points al-frame">
+        <span className="al-orb al-tech__points-orb">
+          <NavIcon src={allianceIcon('building-academy')} alt="" />
+        </span>
         <span className="al-tech__points-body">
-          <b data-edit-key={`${tab}.techPointsTitle`} data-edit-text="" style={at('techPointsTitle', undefined)}>{t('alliance.dev.techLearned', { n: learned })}</b>
-          <em data-edit-key={`${tab}.techPointsHint`} data-edit-text="" style={at('techPointsHint', undefined)}>{t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}</em>
+          <b data-edit-key={`${tab}.techPointsTitle`} data-edit-text="" style={at('techPointsTitle', undefined)}>
+            {t('alliance.dev.techLearned', { n: learned })}
+          </b>
+          <em data-edit-key={`${tab}.techPointsHint`} data-edit-text="" style={at('techPointsHint', undefined)}>
+            {t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}
+          </em>
         </span>
       </div>
-      <div className="al-stage__box al-tech__points-icon" data-edit-key={`${tab}.techPointsIcon`} style={at('techPointsIcon', L.pointsIcon)}>
-        {/* В пакете v4 нет отдельной иконки «активность» — берём свиток
-            заданий: панель показывает, сколько узлов уже изучено. */}
-        <NavIcon src={allianceIcon('alliance-tasks')} alt="" />
-      </div>
 
-      {/* Раскрытая категория. */}
-      <div className="al-stage__box al-tech__open-icon" data-edit-key={`${tab}.techOpenIcon`} style={at('techOpenIcon', L.openIcon)}>
-        <NavIcon src={allianceIcon(CATEGORIES.find((c) => c.id === openCat).icon)} alt="" />
-      </div>
-      {/* Заголовок раскрытой категории — кнопка: по нажатию она сворачивается,
-          и на экране остаются все четыре строки (замечание владельца: «не
-          получается закрыть»). */}
-      <button
-        type="button"
-        className="al-stage__box al-stage__hit al-tech__open-title"
-        data-edit-key={`${tab}.techOpenTitle`}
-        data-edit-text=""
-        style={at('techOpenTitle', L.openTitle)}
-        onClick={() => { setOpenCat(null); setPickedId(null); }}
-      >
-        {t(`alliance.dev.tech_${openCat}`)}
-        <span className="al-tech__close" aria-hidden>✕</span>
-      </button>
-
-      {openNodes.slice(0, 3).map((tech, i) => {
-        const lvl = guild.tech?.[tech.id] || 0;
-        const locked = (tech.requiresAcademy || 0) > academyLvl;
-        const maxed = lvl >= tech.maxLevel;
-        return (
-          <React.Fragment key={tech.id}>
-            <button
-              type="button"
-              className={`al-stage__box al-stage__hit al-tech__node${picked?.id === tech.id ? ' is-picked' : ''}${locked ? ' is-locked' : ''}${maxed ? ' is-maxed' : ''}`}
-              style={at(`techNode${i}`, L.nodes[i])}
-              onClick={() => setPickedId(tech.id)}
-            >
-              <NavIcon src={allianceIcon(CATEGORIES.find((c) => c.id === openCat).icon)} alt="" className="al-tech__node-art" />
-              <b>{lvl} / {tech.maxLevel}</b>
-              {locked && <span className="al-tech__node-lock" aria-hidden>🔒</span>}
-            </button>
-            <span className="al-stage__box al-tech__node-label" data-edit-key={`${tab}.techLabel${i}`} data-edit-text="" style={at(`techLabel${i}`, L.nodeLabels[i])}>
-              {tech.nameKey ? t(tech.nameKey) : tech.name}
-            </span>
-          </React.Fragment>
-        );
-      })}
-
-      {/* Стоимость выбранного узла — существующими ресурсами игры. */}
-      <div className="al-stage__box al-tech__cost" data-edit-key={`${tab}.techCost`} style={at('techCost', L.cost)}>
-        {picked && !pickedMaxed && cost ? (
-          <>
-            {['gold', 'wood', 'stone', 'iron', 'crystals'].filter((k) => cost.res[k] > 0).map((k) => (
-              <span key={k} className={`al-tech__cost-cell${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}`}>
-                <ResourceIcon type={k} size="xs" />{fmt(cost.res[k])}
-              </span>
-            ))}
-          </>
-        ) : (
-          <span className="al-tech__cost-empty">{pickedMaxed ? t('alliance.dev.techMaxed') : t('alliance.dev.techPick')}</span>
-        )}
-      </div>
-
-      <button
-        type="button"
-        className="al-stage__box al-stage__hit al-stage__cta al-tech__cta"
-        data-edit-key={`${tab}.techCta`}
-        style={at('techCta', L.cta)}
-        disabled={!picked || pickedMaxed || pickedLocked || !canManage || busy}
-        onClick={() => picked && onUpgradeTech(picked.id)}
-      >
-        {pickedLocked && picked
-          ? t('alliance.hq.techRequiresAcademy', { n: picked.requiresAcademy })
-          : t('alliance.dev.research')}
-      </button>
-
-      {/* Свёрнутые категории — три оставшиеся строки. */}
-      {closed.map((cat, i) => {
+      {CATEGORIES.map((cat) => {
         const nodes = byCat(cat.id);
         const total = nodes.reduce((s, x) => s + (guild.tech?.[x.id] || 0), 0);
         const max = nodes.reduce((s, x) => s + x.maxLevel, 0);
+        const open = openCat === cat.id;
         return (
-          <button
-            key={cat.id}
-            type="button"
-            className="al-stage__box al-stage__hit al-tech__row"
-            data-edit-key={`${tab}.techRow${i}`}
-            style={at(`techRow${i}`, openCat ? L.rows[i] : (L.rowsAll?.[i] || L.rows[i]))}
-            onClick={() => { setOpenCat(cat.id); setPickedId(null); }}
-          >
-            <NavIcon src={allianceIcon(cat.icon)} alt="" className="al-tech__row-icon" data-edit-key={`${tab}.techRowIcon`} data-edit-inline="" style={at('techRowIcon', undefined)} />
-            <b data-edit-key={`${tab}.techRowName`} data-edit-text="" style={at('techRowName', undefined)}>{t(`alliance.dev.tech_${cat.id}`)}</b>
-            <em data-edit-key={`${tab}.techRowCount`} data-edit-text="" style={at('techRowCount', undefined)}>{total} / {max}</em>
-          </button>
+          <section key={cat.id} className={`al-tech__cat al-frame${open ? ' al-frame--active' : ''}`}>
+            <button
+              type="button"
+              className="al-tech__cat-head"
+              aria-expanded={open}
+              onClick={() => { setOpenCat(open ? null : cat.id); setPickedId(null); }}
+            >
+              <span className="al-orb al-tech__cat-orb">
+                <NavIcon src={allianceIcon(cat.icon)} alt="" data-edit-key={`${tab}.techRowIcon`} data-edit-inline="" style={at('techRowIcon', undefined)} />
+              </span>
+              <b data-edit-key={`${tab}.techRowName`} data-edit-text="" style={at('techRowName', undefined)}>
+                {t(`alliance.dev.tech_${cat.id}`)}
+              </b>
+              <em data-edit-key={`${tab}.techRowCount`} data-edit-text="" style={at('techRowCount', undefined)}>{total} / {max}</em>
+              <span className="al-tech__chevron" aria-hidden>{open ? '⌃' : '⌄'}</span>
+            </button>
+
+            {open && (
+              <div className="al-tech__body">
+                <div className="al-tech__nodes">
+                  {nodes.map((tech) => {
+                    const lvl = guild.tech?.[tech.id] || 0;
+                    const locked = (tech.requiresAcademy || 0) > academyLvl;
+                    const maxed = lvl >= tech.maxLevel;
+                    return (
+                      <button
+                        key={tech.id}
+                        type="button"
+                        className={`al-tech__node${picked?.id === tech.id ? ' is-picked' : ''}${locked ? ' is-locked' : ''}${maxed ? ' is-maxed' : ''}`}
+                        onClick={() => setPickedId(tech.id)}
+                      >
+                        <span className="al-orb al-tech__node-orb">
+                          <NavIcon src={allianceIcon(cat.icon)} alt="" />
+                          {locked && <span className="al-tech__node-lock" aria-hidden>🔒</span>}
+                        </span>
+                        <span className="al-tech__node-label" data-edit-key={`${tab}.techLabel`} data-edit-text="" style={at('techLabel', undefined)}>
+                          {tech.nameKey ? t(tech.nameKey) : tech.name}
+                        </span>
+                        <b>{lvl} / {tech.maxLevel}</b>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Стоимость выбранного узла — всеми четырьмя ресурсами. */}
+                <div className="al-tech__cost">
+                  {picked && !pickedMaxed && cost ? (
+                    COST_ORDER.filter((k) => cost[k] > 0).map((k) => (
+                      <span key={k} className={`al-tech__cost-cell${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}`}>
+                        <ResourceIcon type={k} size="sm" />
+                        <b data-edit-key={`${tab}.techCostNum`} data-edit-text="" style={at('techCostNum', undefined)}>{fmt(cost[k])}</b>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="al-tech__cost-empty">{pickedMaxed ? t('alliance.dev.techMaxed') : t('alliance.dev.techPick')}</span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="al-tech__cta al-btn al-frame al-btn--primary"
+                  disabled={!picked || pickedMaxed || pickedLocked || !canManage || busy}
+                  onClick={() => picked && onUpgradeTech(picked.id)}
+                >
+                  {pickedLocked && picked
+                    ? t('alliance.hq.techRequiresAcademy', { n: picked.requiresAcademy })
+                    : t('alliance.dev.research')}
+                </button>
+              </div>
+            )}
+          </section>
         );
       })}
-    </>
+    </div>
   );
 }

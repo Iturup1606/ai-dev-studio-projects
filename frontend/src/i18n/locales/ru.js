@@ -473,6 +473,8 @@ export default {
     },
     settings: {
       freeSlots: 'Свободные места',
+      recruitTitle: 'Набор',
+      rolesTitle: 'Права ролей',
       joinOpenShort: 'Свободный',
       joinAppShort: 'По заявке',
       roles: 'Права ролей',

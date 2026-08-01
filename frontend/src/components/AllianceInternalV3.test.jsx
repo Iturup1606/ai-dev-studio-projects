@@ -102,16 +102,19 @@ describe('Дерево технологий (V3)', () => {
     <AllianceTechTree guild={GUILD} config={CONFIG} canManage busy={false} onUpgradeTech={props.onUpgradeTech || (() => {})} />,
   );
 
-  it('раскрыта одна категория, остальные три — свёрнутые строки', () => {
+  it('раскрыта одна категория, остальные — свёрнутые строки, и каждая закрывается', () => {
     const { container } = tree();
     expect(container.querySelectorAll('.al-tech__node').length).toBe(1); // в «Бою» один узел
-    expect(container.querySelectorAll('.al-tech__row').length).toBe(3);
+    expect(container.querySelectorAll('.al-tech__cat').length).toBe(4);
     expect(screen.getByText('Combat')).toBeTruthy();
+    // Повторное нажатие по заголовку сворачивает категорию (просьба владельца).
+    fireEvent.click(container.querySelectorAll('.al-tech__cat-head')[0]);
+    expect(container.querySelectorAll('.al-tech__node').length).toBe(0);
   });
 
-  it('клик по свёрнутой категории поднимает её наверх', () => {
+  it('клик по свёрнутой категории раскрывает её', () => {
     const { container } = tree();
-    fireEvent.click(container.querySelectorAll('.al-tech__row')[0]);
+    fireEvent.click(container.querySelectorAll('.al-tech__cat-head')[1]);
     // В «Экономике» два узла — оба видны в раскрытом блоке.
     expect(container.querySelectorAll('.al-tech__node').length).toBe(2);
     expect(screen.getByText('Harvest Rite')).toBeTruthy();
@@ -121,7 +124,7 @@ describe('Дерево технологий (V3)', () => {
     const onUpgradeTech = vi.fn();
     const { container } = tree({ onUpgradeTech });
     // «Поддержка» требует Академию 4, у альянса 2.
-    fireEvent.click(container.querySelectorAll('.al-tech__row')[1]);
+    fireEvent.click(container.querySelectorAll('.al-tech__cat-head')[2]);
     expect(container.querySelector('.al-tech__node.is-locked')).toBeTruthy();
     const cta = container.querySelector('.al-tech__cta');
     expect(cta.disabled).toBe(true);

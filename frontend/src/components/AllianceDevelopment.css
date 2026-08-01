@@ -1,200 +1,158 @@
-/* «Развитие» альянса — содержимое в рамках фона development-buildings-fullscreen.
+/* «Развитие → Здания» (1.9.35).
  *
- * Рамки, медальон уровня, квадраты стоимости и кнопка нарисованы на фоне —
- * здесь только наполнение. Высоты в cqh повторяют сетку фона: блок уровня
- * 11.4cqh, раскрытая карточка 16.3cqh, свёрнутая строка 12.5cqh; слева
- * карточки стоят на 9.6% сцены (рамки фона), блок уровня — на всю ширину.
- * Своих окантовок не рисуем: вторая рамка поверх нарисованной читается как
- * ошибка вёрстки.
+ * Новый фон несёт только шапку: ниже подвкладок — чёрный холст. Поэтому панель
+ * больше НЕ садится в нарисованные рамки, а рисует свои (.al-frame) и кладёт их
+ * потоком. Уровень, опыт и стоимости всегда стоят ровно по рамке, а не «мимо» —
+ * именно на это жаловался владелец.
  */
 
-.al-dev { display: flex; flex-direction: column; }
+.al-dev {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqh;
+  padding-bottom: 2cqh;
+}
 
-/* ── Уровень и опыт: медальон слева (нарисован), заголовок на линии 35.2%,
-   шкала в рамке 37.9–39.6% сцены. ── */
-.al-dev__level { position: relative; height: 11.4cqh; }
+/* ── Уровень альянса: медальон и полоса опыта ── */
+.al-dev__level {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  padding: 1.5cqh 3cqw;
+}
 .al-dev__level-badge {
-  position: absolute;
-  left: 1.6%;
-  top: 0.3cqh;
-  width: 19.2%;
-  height: 10.2cqh;
+  width: 15cqw;
+  height: 15cqw;
   display: grid;
   place-items: center;
-  color: #f0d79b;
+  flex: none;
+  border-radius: 50%;
+  border: 0.16cqw solid rgba(150, 116, 62, 0.5);
+  background: radial-gradient(circle at 50% 35%, rgba(52, 36, 26, 0.9), rgba(9, 7, 6, 0.96));
+  box-shadow: inset 0 0 1.2cqw rgba(0, 0, 0, 0.8);
   font-family: 'Cinzel', serif;
   font-size: 6.4cqw;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  line-height: 1;
+  color: #f4dca8;
+  text-shadow: 0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.9);
 }
-.al-dev__level-body { margin-left: 24.8%; width: 70.4%; }
+.al-dev__level-body { flex: 1; min-width: 0; }
 .al-dev__level-title {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 2cqw;
-  margin: 1.7cqh 0 0;
-  font-size: 2.2cqw;
+  margin: 0 0 1cqh;
+  font-family: 'Cinzel', serif;
+  font-size: 2.9cqw;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #a1927b;
-  white-space: nowrap;
+  color: #c9a86a;
 }
-.al-dev__level-num { color: #bfa87c; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-.al-dev__xp-bar {
-  margin-top: 1.2cqh;
-  height: 1.7cqh;
-  border-radius: 1cqw;
-  overflow: hidden;
-}
-.al-dev__xp-bar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #7d1a16, #d63b2a);
-  transition: width 0.35s ease;
+.al-dev__level-num {
+  letter-spacing: 0;
+  color: #f0e2c4;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ── Карточки зданий: левый край 9.6% сцены, ширина 87.1% — по рамкам фона.
-   Внутри: квадрат арта (30.4% карточки) и содержимое справа. ── */
+/* ── Карточка здания ── */
 .al-dev__card {
   display: flex;
-  align-items: stretch;
-  width: 90.2%;
-  height: 12.5cqh;
-  margin-left: 8.2%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
+  align-items: flex-start;
+  gap: 2.6cqw;
+  width: 100%;
+  padding: 1.4cqh 3cqw;
   text-align: left;
-  cursor: pointer;
-  box-sizing: border-box;
-  overflow: hidden;
+  color: inherit;
   font: inherit;
+  cursor: pointer;
 }
-.al-dev__card.is-open { height: 16.3cqh; margin-top: 0.9cqh; cursor: default; }
-
 .al-dev__card-artcell {
-  flex: 0 0 30.4%;
+  width: 13cqw;
+  height: 13cqw;
   display: grid;
   place-items: center;
-  min-width: 0;
+  flex: none;
+  border-radius: 50%;
+  border: 0.16cqw solid rgba(150, 116, 62, 0.5);
+  background: radial-gradient(circle at 50% 35%, rgba(52, 36, 26, 0.9), rgba(9, 7, 6, 0.96));
+  overflow: hidden;
 }
-.al-dev__card-art {
-  width: 82%;
-  height: 82%;
-  object-fit: contain;
-  filter: drop-shadow(0 0.4cqw 1cqw rgba(0, 0, 0, 0.8));
-}
-
-.al-dev__card-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding-right: 4%;
-}
+.al-dev__card-art { width: 84%; height: 84%; object-fit: contain; }
+.al-dev__card-main { flex: 1; min-width: 0; }
 .al-dev__card-title {
   display: flex;
   align-items: baseline;
-  gap: 1.6cqw;
-  margin-top: 3.1cqh;
-  min-height: 3cqh;
-  color: #f0d79b;
+  gap: 2cqw;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .al-dev__card-title b {
   font-family: 'Cinzel', serif;
-  font-size: 3cqw;
-  letter-spacing: 0.02em;
+  font-size: 3.4cqw;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: #f0d79b;
 }
 .al-dev__card-title em {
   font-style: normal;
-  font-size: 2.2cqw;
-  color: #a1927b;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font-size: 2.6cqw;
+  letter-spacing: 0.08em;
+  color: #b7a382;
 }
-.is-open .al-dev__card-title { margin-top: 1.5cqh; }
-.al-dev__card-title--btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-}
-.al-dev__chevron { margin-left: auto; color: #b08a4a; font-size: 3cqw; line-height: 1; }
-
+.al-dev__chevron { margin-left: auto; color: #8d7a5c; font-size: 3cqw; }
 .al-dev__card-sub {
-  margin: 0.2cqh 0 0;
-  min-height: 1.6cqh;
-  font-size: 2.1cqw;
-  color: #a1927b;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin: 0.6cqh 0 0;
+  font-size: 2.6cqw;
+  color: #a9967a;
 }
-.al-dev__card-sub b { color: #e6d3ae; font-variant-numeric: tabular-nums; }
-.al-dev__maxed { color: #7ee0a0; }
+.al-dev__card-sub b { color: #e6d3ae; }
+.al-dev__maxed { color: #8fbf7a; }
 
-/* Ячейки стоимости — без своих рамок: квадраты нарисованы на фоне, чипы
-   садятся в них поровну (49.7–54.9% сцены). */
-.al-dev__costs { display: flex; margin-top: 0.4cqh; height: 5.1cqh; }
-.al-dev__cost {
-  flex: 1 1 0;
+/* Стоимость: по ячейке на ресурс — все четыре плюс алмазы. */
+.al-dev__costs {
   display: flex;
-  flex-direction: column;
+  gap: 1.1cqw;
+  margin-top: 1.2cqh;
+}
+.al-dev__cost {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3cqh;
+  gap: 0.8cqw;
+  flex: 1 1 0;
   min-width: 0;
+  padding: 0.6cqh 0.4cqw;
+  border-radius: 0.7cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.4);
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 2.7cqw;
   color: #e6d3ae;
-  font-size: 2.2cqw;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .al-dev__cost img,
-.al-dev__cost svg { width: 3.4cqw; height: 3.4cqw; object-fit: contain; }
+.al-dev__cost svg { width: 3.6cqw; height: 3.6cqw; }
+.al-dev__cost--premium { border-color: rgba(120, 150, 220, 0.5); color: #cfe0ff; }
 
-/* Кнопка улучшения — в нарисованной красной рамке (55.5–59.3% сцены), поэтому
-   своей заливки почти нет: только лёгкое свечение при нажатии. */
 .al-dev__upgrade {
-  margin-top: 0.5cqh;
-  height: 3.8cqh;
-  border: 0;
-  background: transparent;
-  color: #f4e2bb;
+  display: block;
+  width: 100%;
+  margin-top: 1.3cqh;
+  padding: 1cqh 0;
+  border-radius: 0.8cqw;
+  border: 0.16cqw solid rgba(214, 84, 56, 0.8);
+  background: linear-gradient(180deg, rgba(122, 32, 24, 0.95), rgba(48, 13, 11, 0.96));
   font-family: 'Cinzel', serif;
-  font-size: 2.8cqw;
+  font-size: 3cqw;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  color: #f7e7c0;
   cursor: pointer;
 }
-.al-dev__upgrade:active { filter: brightness(1.25); }
 .al-dev__upgrade:disabled { opacity: 0.55; cursor: default; }
-
-/* Сундуки альянса (событийные, не недельные): нарисованной рамки под них на
-   фоне нет, поэтому это плавающий лист поверх сцены — появляется редко и
-   только пока есть что забрать. */
-.al-dev__chests {
-  position: absolute;
-  left: 8.2%;
-  bottom: 1.2%;
-  width: 90.2%;
-  max-height: 26%;
-  overflow-y: auto;
-  z-index: 6;
-  padding: 1cqh 2.5cqw;
-  box-sizing: border-box;
-  border: 1px solid rgba(196, 155, 74, 0.55);
-  border-radius: 1.2cqw;
-  background: rgba(12, 9, 7, 0.96);
-  box-shadow: 0 0 3cqw rgba(0, 0, 0, 0.85);
-}
-
-/* Алмазная часть стоимости выделена: это премиум-валюта, её видно сразу. */
-.al-dev__cost--premium b { color: #c9a0ff; }

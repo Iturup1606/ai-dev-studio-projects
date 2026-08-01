@@ -1025,14 +1025,18 @@ function AllianceScreen({
           </button>
         ))}
 
+        {/* Технологии тоже живут в рамке контента: ниже подвкладок фон пустой,
+            и дерево раскладывается потоком со своими рамками. */}
         {tab === 'development' && devTab === 'tech' && (
-          <AllianceTechTree
-            guild={guild}
-            config={devConfig}
-            canManage={canManage}
-            busy={techBusy}
-            onUpgradeTech={upgradeTech}
-          />
+          <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
+            <AllianceTechTree
+              guild={guild}
+              config={devConfig}
+              canManage={canManage}
+              busy={techBusy}
+              onUpgradeTech={upgradeTech}
+            />
+          </div>
         )}
 
         {tab === 'settings' && (

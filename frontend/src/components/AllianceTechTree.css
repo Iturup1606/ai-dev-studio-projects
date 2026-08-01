@@ -1,94 +1,148 @@
-/* «Технологии» альянса (V3, 1.9.31).
- *
- * Круги узлов, связи между ними и рамки категорий нарисованы на фоне
- * development-technologies-fullscreen — здесь только содержимое: иконки, уровни,
- * подписи, стоимость и кнопка. Своих рамок не рисуем.
- */
+/* «Развитие → Технологии» (1.9.35): рамки свои, раскладка потоком.
+   Каждая категория сворачивается; раскрытая показывает узлы, стоимость и
+   кнопку исследования — всё внутри одной рамки, поэтому надписи не могут
+   оказаться «мимо рамки». */
 
-.al-tech__points { justify-content: flex-start; padding-left: 21%; }
-.al-tech__points-body { display: flex; flex-direction: column; gap: 0.6cqh; }
+.al-tech {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1cqh;
+  padding-bottom: 1.5cqh;
+}
+
+/* ── Панель очков ── */
+.al-tech__points {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  padding: 1.1cqh 3cqw;
+}
+.al-tech__points-orb { width: 12cqw; height: 12cqw; }
+.al-tech__points-body { display: flex; flex-direction: column; gap: 0.6cqh; min-width: 0; }
 .al-tech__points-body b {
   font-family: 'Cinzel', serif;
-  font-size: 2.8cqw;
+  font-size: 3.2cqw;
   color: #f0d79b;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
 }
-.al-tech__points-body em { font-style: normal; font-size: 2.1cqw; color: #9d8c72; }
-.al-tech__points-icon img,
-.al-tech__points-icon { pointer-events: none; }
-.al-tech__points-icon img { width: 78%; height: 78%; object-fit: contain; }
+.al-tech__points-body em {
+  font-style: normal;
+  font-size: 2.6cqw;
+  color: #a9967a;
+}
 
-.al-tech__open-icon img { width: 82%; height: 82%; object-fit: contain; }
-.al-tech__open-title {
-  justify-content: flex-start;
+/* ── Категория ── */
+.al-tech__cat { padding: 0; }
+.al-tech__cat-head {
+  display: flex;
+  align-items: center;
+  gap: 2.6cqw;
+  width: 100%;
+  padding: 1cqh 3cqw;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.al-tech__cat-orb { width: 10cqw; height: 10cqw; }
+.al-tech__cat-head b {
   font-family: 'Cinzel', serif;
-  font-size: 3cqw;
+  font-size: 3.2cqw;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #f0d79b;
-}
-/* Стрелки раскрытия нарисованы на фоне — своих не рисуем. */
-
-/* Узел: иконка категории в нарисованном круге + текущий уровень. */
-.al-tech__node {
-  flex-direction: column;
-  gap: 0.2cqh;
-  border-radius: 50%;
-}
-.al-tech__node-art { width: 46%; height: 46%; object-fit: contain; opacity: 0.85; }
-.al-tech__node b { font-size: 2.4cqw; color: #e6d3ae; font-variant-numeric: tabular-nums; }
-.al-tech__node.is-picked { filter: drop-shadow(0 0 1.4cqw rgba(226, 86, 58, 0.7)); }
-.al-tech__node.is-picked b { color: #ffd9a0; }
-.al-tech__node.is-maxed b { color: #7ee0a0; }
-.al-tech__node.is-locked { opacity: 0.55; }
-.al-tech__node-lock { position: absolute; right: 6%; bottom: 4%; font-size: 2.2cqw; }
-
-.al-tech__node-label {
-  font-size: 1.9cqw;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #b7a382;
-  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.al-tech__cost { gap: 2.4cqw; }
-.al-tech__cost-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7cqw;
-  font-size: 2.2cqw;
-  color: #f0e2c4;
+.al-tech__cat-head em {
+  font-style: normal;
+  font-size: 2.7cqw;
+  color: #b7a382;
   font-variant-numeric: tabular-nums;
 }
-.al-tech__cost-cell--premium { color: #c9a0ff; }
-.al-tech__cost-empty { font-size: 2.1cqw; color: #8d7d67; }
+.al-tech__chevron { margin-left: auto; color: #8d7a5c; font-size: 3.2cqw; }
 
-.al-tech__cta { font-size: 2.8cqw; }
-
-/* Свёрнутые категории. */
-.al-tech__row { justify-content: flex-start; gap: 1.6cqw; padding: 0 3cqw 0 16%; }
-.al-tech__row-icon {
+/* ── Раскрытая часть ── */
+.al-tech__body {
+  padding: 0 3cqw 1.2cqh;
+  display: flex;
+  flex-direction: column;
+  gap: 1cqh;
+}
+.al-tech__nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24cqw, 1fr));
+  gap: 1.6cqw;
+}
+.al-tech__node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6cqh;
+  padding: 1cqh 0.6cqw;
+  border-radius: 0.8cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.35);
+  background: rgba(0, 0, 0, 0.5);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.al-tech__node.is-picked {
+  border-color: rgba(226, 140, 70, 0.85);
+  background: rgba(60, 26, 14, 0.6);
+}
+.al-tech__node.is-locked { opacity: 0.6; }
+.al-tech__node.is-maxed { border-color: rgba(120, 190, 110, 0.6); }
+.al-tech__node-orb { position: relative; width: 11.5cqw; height: 11.5cqw; }
+.al-tech__node-lock {
   position: absolute;
-  left: 3.4%;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 8%;
-  height: 78%;
-  object-fit: contain;
+  right: -0.4cqw;
+  bottom: -0.4cqw;
+  font-size: 3cqw;
+  line-height: 1;
 }
-.al-tech__row b {
-  font-family: 'Cinzel', serif;
+.al-tech__node-label {
+  font-size: 2.5cqw;
+  line-height: 1.15;
+  text-align: center;
+  color: #d8c7a6;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.al-tech__node b { font-size: 2.6cqw; color: #f0e2c4; font-variant-numeric: tabular-nums; }
+
+.al-tech__cost {
+  display: flex;
+  gap: 1.1cqw;
+}
+.al-tech__cost-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8cqw;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.6cqh 0.4cqw;
+  border-radius: 0.7cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.4);
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 2.7cqw;
+  color: #e6d3ae;
+  font-variant-numeric: tabular-nums;
+}
+.al-tech__cost-cell img,
+.al-tech__cost-cell svg { width: 3.6cqw; height: 3.6cqw; }
+.al-tech__cost-cell--premium { border-color: rgba(120, 150, 220, 0.5); color: #cfe0ff; }
+.al-tech__cost-empty {
+  grid-column: 1 / -1;
+  text-align: center;
   font-size: 2.6cqw;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #e9d7ac;
+  color: #8d7a5c;
 }
-.al-tech__row em { font-style: normal; font-size: 2.2cqw; color: #9d8c72; font-variant-numeric: tabular-nums; }
 
-
-/* Крестик закрытия у раскрытой категории. */
-.al-tech__open-title { gap: 1.4cqw; }
-.al-tech__close { margin-left: auto; font-size: 2.6cqw; color: #9d8c72; }
+.al-tech__cta { width: 100%; }

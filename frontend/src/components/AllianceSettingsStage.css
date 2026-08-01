@@ -1,183 +1,193 @@
-/* «Настройки» альянса (V3, 1.9.31).
+/* «Настройки» альянса (1.9.35).
  *
- * Рамки блоков нарисованы на фоне settings-fullscreen — здесь только
- * содержимое. Каждая строка — абсолютный бокс сцены (координаты из
- * allianceLayoutV3), внутри элементы стоят по нарисованным местам: подпись
- * после ромба-маркера, контрол в маленькой рамке справа, значок роли в
- * пустом щите. Своих панелей и окантовок не рисуем: вторая рамка поверх
- * нарисованной читается как ошибка вёрстки.
+ * На фоне нарисована только шапка и блок информации (квадрат герба и две
+ * строки). Всё ниже — чёрный холст, поэтому набор, права ролей и уведомления
+ * рисуют свои рамки: подписи «Магистр/Офицер/Рекрут» и описания прав больше не
+ * вылезают за нарисованную рамку, потому что рамка теперь ровно по тексту.
  */
 
 .al-set__msg {
   position: absolute;
   left: 6%;
-  top: 31.1%;
-  width: 88%;
+  right: 6%;
+  top: 25.5%;
   margin: 0;
   text-align: center;
-  font-size: 2.2cqw;
+  font-size: 2.6cqw;
   color: #7ee0a0;
-  z-index: 5;
+  z-index: 4;
 }
-.al-set__msg--error { color: #ff9a8a; }
+.al-set__msg--error { color: #ffb3a7; }
 
-/* Герб в нарисованном квадрате панели информации. */
-.al-set__emblem { pointer-events: none; }
-.al-set__emblem > * { width: 100% !important; height: auto !important; max-height: 100%; }
+/* ── Информация (нарисованные рамки) ── */
+.al-set__emblem { padding: 0.6cqw; }
+.al-set__emblem > * { max-width: 100%; max-height: 100%; }
 
-/* Строки панели информации: тег + язык, ниже — выбор герба и акцента. */
-.al-set__inforow { justify-content: flex-start; gap: 2.4cqw; padding: 0 1cqw; }
-.al-set__inforow--arts { gap: 1.2cqw; }
-.al-set__row-ico { width: 3.4cqw; height: 3.4cqw; object-fit: contain; flex: none; }
-
+.al-set__inforow {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  padding: 0 2cqw;
+  overflow: hidden;
+}
+.al-set__row-ico { width: 4.4cqw; height: 4.4cqw; object-fit: contain; flex: none; }
+.al-set__field {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  min-width: 0;
+  font-size: 2.4cqw;
+  color: #a9967a;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.al-set__field input,
+.al-set__field select {
+  min-width: 0;
+  width: 100%;
+  max-width: 22cqw;
+  padding: 0.4cqh 1cqw;
+  border-radius: 0.6cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.45);
+  background: rgba(0, 0, 0, 0.55);
+  color: #f0e2c4;
+  font-size: 2.6cqw;
+  font-family: inherit;
+}
 .al-set__name {
   font-family: 'Cinzel', serif;
-  font-size: 3cqw;
+  font-size: 3.2cqw;
   color: #f0d79b;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.al-set__field { display: inline-flex; align-items: center; gap: 1cqw; font-size: 1.9cqw; color: #8d7d67; min-width: 0; }
-.al-set__field > span { text-transform: uppercase; white-space: nowrap; }
-.al-set__field input,
-.al-set__field select {
-  width: 12cqw;
-  height: 3cqh;
-  padding: 0 1cqw;
-  border: 1px solid rgba(196, 155, 74, 0.45);
-  border-radius: 0.8cqw;
-  background: rgba(14, 10, 8, 0.8);
-  color: #f0e2c4;
-  font-size: 2.2cqw;
-}
-.al-set__field select { width: 13cqw; }
-.al-set__field input:disabled { opacity: 0.6; }
-
-/* Пять гербов и три акцента — компактной полосой во второй строке. */
-.al-set__art {
-  width: 6.4cqw;
-  height: 6.4cqw;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 0.8cqw;
-  background: transparent;
-  cursor: pointer;
-  flex: none;
-}
-.al-set__art img { width: 100%; height: 100%; object-fit: contain; opacity: 0.5; }
-.al-set__art.is-on img { opacity: 1; }
-.al-set__art.is-on { border-color: rgba(226, 86, 58, 0.85); }
-
+/* Выбор герба и акцента — прокруткой внутри второй нарисованной строки. */
+.al-set__inforow--arts { gap: 1cqw; overflow-x: auto; scrollbar-width: none; }
+.al-set__art,
 .al-set__tint {
-  padding: 0.2cqh 1cqw;
-  border: 1px solid rgba(196, 155, 74, 0.35);
-  border-radius: 0.8cqw;
-  background: transparent;
-  color: #9d8c72;
-  font-size: 1.7cqw;
-  text-transform: uppercase;
-  cursor: pointer;
   flex: none;
+  border-radius: 0.6cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.45);
+  background: rgba(0, 0, 0, 0.5);
+  cursor: pointer;
 }
-.al-set__tint.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.85); }
-
-/* ── Строки набора: подпись после ромба-маркера, контрол в рамке справа. ── */
-.al-set__row { justify-content: flex-start; }
-.al-set__label {
-  margin-left: 10.5%;
-  width: 35%;
-  min-width: 0;
-  font-size: 2.1cqw;
-  letter-spacing: 0.02em;
+.al-set__art { width: 7cqw; height: 7cqw; display: grid; place-items: center; padding: 0.3cqw; }
+.al-set__art img { width: 100%; height: 100%; object-fit: contain; }
+.al-set__art.is-on,
+.al-set__tint.is-on { border-color: rgba(226, 140, 70, 0.95); box-shadow: 0 0 1.2cqw rgba(226, 140, 70, 0.5); }
+.al-set__tint {
+  padding: 0.4cqh 1.2cqw;
+  font-size: 2.2cqw;
+  color: #d8c7a6;
   text-transform: uppercase;
-  color: #b7a382;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
-.al-set__control { display: flex; align-items: center; gap: 1.2cqw; width: 32%; }
-/* Маленькая нарисованная рамка справа (78.6–90.9% сцены). */
-.al-set__frame {
-  margin-left: auto;
-  margin-right: 6.2%;
-  width: 13.2%;
+
+/* ── Область контента на холсте ── */
+.al-set__content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 1.1cqh;
+  padding-bottom: 1cqh;
+}
+
+.al-set__row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 0;
+  gap: 2cqw;
+  padding: 1.1cqh 2.6cqw;
+  min-height: 0;
 }
-.al-set__frame img { width: 3.6cqw; height: 3.6cqw; object-fit: contain; }
+.al-set__label {
+  flex: 1;
+  min-width: 0;
+  font-size: 2.7cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c9a86a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.al-set__control { display: flex; gap: 1cqw; flex: none; }
+.al-set__pill {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  padding: 0.5cqh 1.2cqw;
+  border-radius: 0.6cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.45);
+  background: rgba(0, 0, 0, 0.5);
+  color: #b7a382;
+  font-size: 2.3cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.al-set__pill img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; }
+.al-set__pill.is-on {
+  border-color: rgba(214, 84, 56, 0.85);
+  background: rgba(90, 26, 20, 0.7);
+  color: #f7e7c0;
+}
+.al-set__frame {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 14cqw;
+  padding: 0.4cqh 1cqw;
+  border-radius: 0.6cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.45);
+  background: rgba(0, 0, 0, 0.55);
+}
 .al-set__frame input {
-  width: 100%;
-  height: 2.8cqh;
-  padding: 0 0.6cqw;
+  width: 10cqw;
   border: 0;
   background: transparent;
   color: #f0e2c4;
-  font-size: 2.2cqw;
+  font-size: 2.8cqw;
+  font-family: inherit;
   text-align: center;
-  outline: none;
 }
-.al-set__frame input:disabled { opacity: 0.6; }
-.al-set__value { font-size: 2.2cqw; color: #f0e2c4; font-variant-numeric: tabular-nums; }
+.al-set__value { font-size: 2.8cqw; color: #f0e2c4; font-variant-numeric: tabular-nums; }
 
-.al-set__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6cqw;
-  padding: 0.3cqh 1cqw;
-  border: 1px solid rgba(196, 155, 74, 0.4);
-  border-radius: 1cqw;
-  background: transparent;
-  color: #9d8c72;
-  font-size: 1.8cqw;
+/* Права ролей: значок, название и описание — в столбик, поэтому длинный текст
+   переносится ВНУТРИ рамки, а не вылезает вбок. */
+.al-set__row--role { align-items: flex-start; }
+.al-set__role-ico { width: 7cqw; height: 7cqw; flex: none; object-fit: contain; }
+.al-set__role-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3cqh; }
+.al-set__role-body b {
+  font-family: 'Cinzel', serif;
+  font-size: 3cqw;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
+  color: #f0d79b;
 }
-.al-set__pill img { width: 2.6cqw; height: 2.6cqw; object-fit: contain; }
-.al-set__pill.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.9); }
-.al-set__pill:disabled { cursor: default; opacity: 0.6; }
-
-/* ── Строки ролей: значок в нарисованном щите, название, права справа. ── */
-.al-set__role-ico {
-  margin-left: 4.3%;
-  width: 7.9%;
-  height: 76%;
-  object-fit: contain;
-  flex: none;
+.al-set__role-body em {
+  font-style: normal;
+  font-size: 2.4cqw;
+  line-height: 1.25;
+  color: #a9967a;
 }
-.al-set__label--role { margin-left: 2.6%; width: 50%; font-size: 2.4cqw; color: #e6d3ae; }
-.al-set__perm {
-  width: 29%;
-  margin-right: 3.4%;
-  font-size: 1.8cqw;
-  color: #9d8c72;
-  text-align: right;
-  white-space: normal;
-  line-height: 1.2;
+.al-set__notify-text { flex: 1; min-width: 0; font-size: 2.5cqw; color: #c9b795; }
+
+/* ── Кнопки внизу ── */
+.al-set__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  font-family: 'Cinzel', serif;
+  font-size: 2.9cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f2dcae;
 }
+.al-set__action img { width: 5cqw; height: 5cqw; object-fit: contain; }
+.al-set__action--danger { border-color: rgba(214, 84, 56, 0.75); color: #f0b9a8; }
 
-/* ── Уведомления: текст в длинной ячейке, значок заявок в рамке справа. ── */
-.al-set__notify { justify-content: flex-start; }
-.al-set__notify-text {
-  margin-left: 15.3%;
-  width: 62%;
-  font-size: 2cqw;
-  color: #b7a382;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-}
-.al-set__notify .al-set__frame { margin-left: auto; margin-right: 6.2%; width: 13.2%; }
-
-.al-set__action { gap: 1.2cqw; font-size: 2.6cqw; }
-.al-set__action img { width: 4cqw; height: 4cqw; object-fit: contain; }
-.al-set__action--danger { color: #ffb3a6; }
-.al-set__action:disabled { opacity: 0.45; }
-
-.al-set__disband { max-width: 380px; }
-.al-set__disband .intro-input { margin: 10px 0 4px; }
+.al-set__disband .intro-input { margin: 1.5cqh 0; width: 100%; }

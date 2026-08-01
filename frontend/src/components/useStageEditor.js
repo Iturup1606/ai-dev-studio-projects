@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 /**
  * Режим правки раскладки альянса (1.9.26, просьба владельца: «включи меню
@@ -17,10 +17,19 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
  *   • блок сцены (position: absolute) — двигается и меняет ширину/высоту в % ;
  *   • картинка в потоке (data-edit-inline) — сдвиг transform, размер в пикселях;
  *   • надпись (data-edit-text) — сдвиг transform, а угол меняет КЕГЛЬ шрифта.
- * Ключ уникален у каждого элемента, поэтому соседние подписи не едут вместе.
+ *
+ * 1.9.35: правится ЛЮБОЙ элемент, даже если ему не проставили ключ в коде
+ * (замечание владельца: «когда нажимаю правку перется всё — и аватар, и имя, и
+ * вклад, а надо по отдельности»). Для таких элементов ключ выводится из их
+ * собственных классов, а правка применяется отдельным правилом CSS: аватары
+ * всех строк списка — это один и тот же класс, поэтому и двигаются вместе, но
+ * независимо от имени и вклада рядом.
  */
 
 const STORAGE_KEY = 'aob_alliance_layout_edit';
+
+/** Служебные классы сцены: по ним нельзя опознать конкретный элемент. */
+const GENERIC = new Set(['al-stage__box', 'al-stage__hit', 'al-stage__cta', 'al-stage__scroll']);
 
 /**
  * Контекст правки для панелей разделов: они не знают про редактор, но берут
@@ -41,8 +50,59 @@ function readSaved() {
   }
 }
 
-export default function useStageEditor(enabledByDefault = false) {
-  const [editing, setEditing] = useState(enabledByDefault);
+/** Свои классы элемента (без служебных и без состояний is-*). */
+function ownClasses(el) {
+  return Array.from(el.classList || []).filter((c) => !GENERIC.has(c) && !c.startsWith('is-'));
+}
+
+/**
+ * Устойчивый селектор элемента без ключа: поднимаемся до ближайшего предка со
+ * своим классом и дописываем путь по номеру ребёнка. Классы у нас статические,
+ * поэтому селектор переживает перерисовку.
+ */
+function autoSelector(el, stage) {
+  const parts = [];
+  let node = el;
+  while (node && node !== stage && parts.length < 5) {
+    const cls = ownClasses(node);
+    if (cls.length) {
+      parts.unshift(`.${cls.join('.')}`);
+      return parts.join(' > ');
+    }
+    const parent = node.parentElement;
+    if (!parent) break;
+    parts.unshift(`${node.tagName.toLowerCase()}:nth-child(${Array.prototype.indexOf.call(parent.children, node) + 1})`);
+    node = parent;
+  }
+  return parts.length ? parts.join(' > ') : null;
+}
+
+/** Правила CSS для элементов без ключа. */
+function autoCss(overrides) {
+  const out = [];
+  for (const [key, ov] of Object.entries(overrides)) {
+    if (!key.startsWith('auto|') || !ov) continue;
+    const [, screen, selector] = key.split('|');
+    if (!selector) continue;
+    const decl = [];
+    const tx = ov.tx || 0;
+    const ty = ov.ty || 0;
+    const scale = ov.scale || 1;
+    if (tx || ty || scale !== 1) {
+      decl.push(`transform:translate(${tx}px,${ty}px) scale(${scale}) !important`);
+    }
+    if (ov.fontSize) decl.push(`font-size:${ov.fontSize}px !important`);
+    // Строчному элементу (span, b, em) transform не применяется вовсе —
+    // поэтому такие делаем inline-block, иначе перетаскивание «не работает».
+    if (ov.inline) decl.push('display:inline-block !important');
+    if (!decl.length) continue;
+    out.push(`.al-stage[data-screen="${screen}"] ${selector}{${decl.join(';')}}`);
+  }
+  return out.join('\n');
+}
+
+export default function useStageEditor(screen = '') {
+  const [editing, setEditing] = useState(false);
   const [overrides, setOverrides] = useState(readSaved);
   const stageRef = useRef(null);
   const dragRef = useRef(null);
@@ -62,30 +122,50 @@ export default function useStageEditor(enabledByDefault = false) {
 
   const onPointerDown = useCallback((e) => {
     if (!editing) return;
-    const el = e.target.closest('[data-edit-key]');
     const stage = stageRef.current;
-    if (!el || !stage) return;
+    if (!stage || e.target.closest('.al-stage__editor')) return;
+    // Ищем САМЫЙ ВНУТРЕННИЙ элемент, который можно опознать: сначала свой
+    // ключ, иначе собственный класс. Так подпись, иконка и число в одной
+    // строке правятся по отдельности, а не тянутся всей строкой.
+    let el = e.target;
+    while (el && el !== stage && !el.dataset?.editKey && !ownClasses(el).length) el = el.parentElement;
+    if (!el || el === stage) return;
     e.preventDefault();
     e.stopPropagation();
     const rect = stage.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
-    // Тянем за правый нижний угол (12×12 px) — меняем размер, иначе двигаем.
+    // Тянем за правый нижний угол (14×14 px) — меняем размер, иначе двигаем.
     const resizing = (elRect.right - e.clientX) < 14 && (elRect.bottom - e.clientY) < 14;
-    const key = el.dataset.editKey;
-    // Иконки наград (1.9.30) — не блоки сцены: они стоят в потоке строки и
-    // повторяются в каждой из тридцати строк. Абсолютные проценты им не
-    // подходят, поэтому у них своя правка: сдвиг через transform и размер в
-    // пикселях. Один ключ на тип награды — двигается сразу весь тип.
-    // Инлайновый элемент (иконка в потоке) двигается transform-ом, а не
-    // процентами: left/top на нём просто ничего не делают. Раньше это
-    // определялось только атрибутом, и иконки альянса попадали в «блочную»
-    // ветку — перетаскивание стирало заданный размер.
     const style = getComputedStyle(el);
+    const auto = !el.dataset?.editKey;
+    const key = auto ? `auto|${screen}|${autoSelector(el, stage)}` : el.dataset.editKey;
+    if (auto && key.endsWith('|null')) return;
+    const prev = overrides[key] || {};
+
+    if (auto) {
+      dragRef.current = {
+        key,
+        auto,
+        resizing,
+        startX: e.clientX,
+        startY: e.clientY,
+        // Кегль правим только у элементов с одним лишь текстом внутри: у
+        // остальных угол масштабирует саму картинку.
+        text: el.children.length === 0 && Boolean(el.textContent?.trim()),
+        inlineTag: style.display === 'inline',
+        fontPx: prev.fontSize || parseFloat(style.fontSize) || 12,
+        baseTx: prev.tx || 0,
+        baseTy: prev.ty || 0,
+        baseScale: prev.scale || 1,
+      };
+      el.setPointerCapture?.(e.pointerId);
+      return;
+    }
+
     // Текстовый элемент правим кеглем: у него нет своей коробки, и менять
     // ширину/высоту бессмысленно.
     const text = el.dataset.editText != null;
     const inline = !text && (el.dataset.editInline != null || style.position !== 'absolute');
-    const prev = overrides[key] || {};
     const tx = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(prev.transform || '');
     dragRef.current = {
       key,
@@ -107,17 +187,36 @@ export default function useStageEditor(enabledByDefault = false) {
       height: (elRect.height / rect.height) * 100,
     };
     el.setPointerCapture?.(e.pointerId);
-  }, [editing, overrides]);
+  }, [editing, overrides, screen]);
 
   const onPointerMove = useCallback((e) => {
     const d = dragRef.current;
     if (!d) return;
     const round = (n) => Math.round(n * 10) / 10;
+    const px = e.clientX - d.startX;
+    const py = e.clientY - d.startY;
+
+    // Элемент без ключа: правка уезжает в отдельное правило CSS, поэтому
+    // храним не строку стиля, а числа — их же удобнее переносить в код.
+    if (d.auto) {
+      setOverrides((prev) => ({
+        ...prev,
+        [d.key]: {
+          ...prev[d.key],
+          inline: d.inlineTag || undefined,
+          ...(d.resizing
+            ? (d.text
+              ? { fontSize: Math.max(6, round(d.fontPx + px / 4)) }
+              : { scale: Math.max(0.2, round((d.baseScale + px / 120) * 100) / 100) })
+            : { tx: round(d.baseTx + px), ty: round(d.baseTy + py) }),
+        },
+      }));
+      return;
+    }
+
     // Текст (1.9.34): тянем за угол — меняем КЕГЛЬ, а не коробку. Просьба
     // владельца: «двигать и увеличивать тексты и рисунки каждый отдельно».
     if (d.text) {
-      const px = e.clientX - d.startX;
-      const py = e.clientY - d.startY;
       setOverrides((prev) => ({
         ...prev,
         [d.key]: {
@@ -130,8 +229,6 @@ export default function useStageEditor(enabledByDefault = false) {
       return;
     }
     if (d.inline) {
-      const px = e.clientX - d.startX;
-      const py = e.clientY - d.startY;
       setOverrides((prev) => ({
         ...prev,
         [d.key]: {
@@ -144,8 +241,8 @@ export default function useStageEditor(enabledByDefault = false) {
       }));
       return;
     }
-    const dx = ((e.clientX - d.startX) / d.stageW) * 100;
-    const dy = ((e.clientY - d.startY) / d.stageH) * 100;
+    const dx = (px / d.stageW) * 100;
+    const dy = (py / d.stageH) * 100;
     setOverrides((prev) => ({
       ...prev,
       // Мержим с прежним: перетаскивание не должно стирать выставленный размер.
@@ -159,6 +256,14 @@ export default function useStageEditor(enabledByDefault = false) {
   }, []);
 
   const onPointerUp = useCallback(() => { dragRef.current = null; }, []);
+
+  // В режиме правки клики по кнопкам сцены не должны срабатывать: иначе
+  // попытка подвинуть вкладку переключала бы раздел.
+  const onClickCapture = useCallback((e) => {
+    if (!editing || e.target.closest('.al-stage__editor')) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, [editing]);
 
   const copy = useCallback(async () => {
     const text = JSON.stringify(overrides, null, 2);
@@ -178,7 +283,11 @@ export default function useStageEditor(enabledByDefault = false) {
     overrides,
     styleFor,
     stageRef,
-    handlers: editing ? { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } : {},
+    // Правила для элементов без ключа — сцена вешает их своим <style>.
+    css: useMemo(() => autoCss(overrides), [overrides]),
+    handlers: editing
+      ? { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onClickCapture }
+      : {},
     copy,
     reset,
     count: Object.keys(overrides).length,

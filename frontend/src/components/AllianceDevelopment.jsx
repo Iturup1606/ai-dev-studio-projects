@@ -76,14 +76,17 @@ export default function AllianceDevelopment({
   return (
     <div className="al-dev">
 
-      <div className="al-dev__level">
-        <span className="al-dev__level-badge">{guild.level}</span>
+      {/* Уровень альянса: медальон с цифрой и полоса опыта — своя рамка, а не
+          нарисованная (замечание владельца: «цифра 1 не по середине, шкала
+          опыта не там»). */}
+      <div className="al-dev__level al-frame">
+        <span className="al-dev__level-badge" data-edit-key={`${tab}.lvlBadge`} data-edit-inline="" style={at('lvlBadge', undefined)}>{guild.level}</span>
         <div className="al-dev__level-body">
           <p className="al-dev__level-title">
-            {t('alliance.dev.xp')}
-            <span className="al-dev__level-num">{fmt(guild.gloryXp || 0)} / {fmt(guild.gloryXpNext || 0)}</span>
+            <span data-edit-key={`${tab}.xpLabel`} data-edit-text="" style={at('xpLabel', undefined)}>{t('alliance.dev.xp')}</span>
+            <span className="al-dev__level-num" data-edit-key={`${tab}.xpNum`} data-edit-text="" style={at('xpNum', undefined)}>{fmt(guild.gloryXp || 0)} / {fmt(guild.gloryXpNext || 0)}</span>
           </p>
-          <div className="al-dev__xp-bar">
+          <div className="al-bar" data-edit-key={`${tab}.xpBar`} data-edit-inline="" style={at('xpBar', undefined)}>
             <i style={{ width: `${xpPct}%` }} />
           </div>
         </div>
@@ -114,7 +117,7 @@ export default function AllianceDevelopment({
             <button
               key={b.id}
               type="button"
-              className="al-dev__card"
+              className="al-dev__card al-frame"
               aria-expanded="false"
               onClick={() => setOpenId(b.id)}
             >
@@ -123,12 +126,12 @@ export default function AllianceDevelopment({
               </span>
               <span className="al-dev__card-main">
                 <span className="al-dev__card-title">
-                  <b>{name}</b>
-                  <em>{t('alliance.dev.lvl', { n: lvl })}</em>
+                  <b data-edit-key={`${tab}.buildName`} data-edit-text="" style={at('buildName', undefined)}>{name}</b>
+                  <em data-edit-key={`${tab}.buildLvl`} data-edit-text="" style={at('buildLvl', undefined)}>{t('alliance.dev.lvl', { n: lvl })}</em>
                   <span className="al-dev__chevron" aria-hidden>⌄</span>
                 </span>
                 {summary && (
-                  <span className="al-dev__card-sub">
+                  <span className="al-dev__card-sub" data-edit-key={`${tab}.buildSub`} data-edit-text="" style={at('buildSub', undefined)}>
                     {summary.label} <b>{summary.value}</b>
                   </span>
                 )}
@@ -139,14 +142,14 @@ export default function AllianceDevelopment({
 
         // Раскрытая карточка: заголовок сворачивает, кнопка улучшения — своя.
         return (
-          <article key={b.id} className="al-dev__card is-open">
+          <article key={b.id} className="al-dev__card al-frame al-frame--active is-open">
             <span className="al-dev__card-artcell">
               <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" data-edit-key={`${tab}.buildIcon`} data-edit-inline="" style={at('buildIcon', undefined)} />
             </span>
             <div className="al-dev__card-main">
               <button
                 type="button"
-                className="al-dev__card-title al-dev__card-title--btn"
+                className="al-dev__card-title"
                 aria-expanded="true"
                 onClick={() => setOpenId(null)}
               >

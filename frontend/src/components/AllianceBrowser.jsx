@@ -7,6 +7,7 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { allianceBgV3, allianceCustomBg, allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
 import { BLANK_KEY } from './AllianceStage';
 import { BROWSER, box } from './allianceLayoutV3';
+import useStageEditor from './useStageEditor';
 import './AllianceStage.css';
 import './AllianceBrowser.css';
 
@@ -49,7 +50,7 @@ function AllianceCard({ guild: g, lordLevel, onOpen, t }) {
             <img src={allianceIcon('power')} alt="" aria-hidden />{fmt(g.totalPower || 0)}
           </em>
           <em className="al-br__activity">
-            <img src={allianceIcon('activity')} alt="" aria-hidden />{g.activityStars || 0}
+            <img src={allianceIcon('alliance-tasks')} alt="" aria-hidden />{g.activityStars || 0}
           </em>
         </span>
       </span>
@@ -130,6 +131,11 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
   const [joinMode, setJoinMode] = useState('open');
 
   const L = BROWSER[screen];
+  // Правка раскладки работает и ДО вступления (просьба владельца: «добавь
+  // кнопку правки в окно вступления клана»).
+  const editor = useStageEditor(screen);
+  const [copied, setCopied] = useState('');
+  const at = (key, rect) => editor.styleFor(`${screen}.${key}`, box(rect));
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -265,10 +271,20 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
   return (
     <div className="tab-content alliance-tab alliance-v3">
       <div
-        className={`al-stage al-stage--browser${blank ? ' is-blank' : ''}`}
+        className={`al-stage al-stage--browser${editor.editing ? ' is-editing' : ''}${blank ? ' is-blank' : ''}`}
+        data-screen={screen}
+        ref={editor.stageRef}
         style={{ '--al-stage-bg': `url(${blank ? allianceCustomBg(screen) : allianceBgV3(screen)})` }}
+        {...editor.handlers}
       >
+        {editor.css && <style>{editor.css}</style>}
         <div className="al-stage__editor">
+          <button
+            type="button"
+            className={`al-stage__editor-btn${editor.editing ? ' is-on' : ''}`}
+            onClick={() => editor.setEditing(!editor.editing)}
+            title={t('alliance.editor.toggle')}
+          >✎</button>
           <button
             type="button"
             className={`al-stage__editor-btn${blank ? ' is-on' : ''}`}
@@ -279,25 +295,38 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             }}
             title={t('alliance.editor.blank')}
           >□</button>
+          {editor.editing && (
+            <>
+              <button
+                type="button"
+                className="al-stage__editor-btn"
+                onClick={async () => { setCopied(await editor.copy() ? t('alliance.editor.copied') : ''); setTimeout(() => setCopied(''), 2000); }}
+                title={t('alliance.editor.copy')}
+              >⧉ {editor.count}</button>
+              <button type="button" className="al-stage__editor-btn" onClick={editor.reset} title={t('alliance.editor.reset')}>⟲</button>
+              {copied && <span className="al-stage__editor-msg">{copied}</span>}
+            </>
+          )}
         </div>
         {/* Общего бара возврата на этой вкладке нет — кнопка живёт в сцене. */}
         <button
           type="button"
           className="al-stage__box al-stage__hit al-stage__home al-br__home"
-          style={box({ left: 3, top: 3, width: 20, height: 4 })}
+          data-edit-key={`${screen}.home`}
+          style={at('home', { left: 3, top: 3, width: 20, height: 4 })}
           onClick={onHome}
         >
           <span aria-hidden>‹</span> {t('alliance.topBar.home')}
         </button>
         {/* У «Создать» полоса вкладок выше (15%), поэтому заголовок поднимаем:
             иначе он ложился прямо на вкладки. */}
-        <div className="al-stage__box al-br__title" style={box(L.title)}>
+        <div className="al-stage__box al-br__title" data-edit-key={`${screen}.title`} style={at('title', L.title)}>
           {t('alliance.title')}
         </div>
         {/* Подзаголовок только на «Найти»: на фоне v4 под него есть место
             лишь там, на остальных экранах он ложился на рамки. */}
         {screen === 'find' && (
-          <div className="al-stage__box al-br__subtitle" style={box({ left: 12, top: 19.9, width: 76, height: 3 })}>
+          <div className="al-stage__box al-br__subtitle" data-edit-key={`${screen}.subtitle`} style={at('subtitle', { left: 12, top: 19.9, width: 76, height: 3 })}>
             {t('alliance.subtitle')}
           </div>
         )}
@@ -307,7 +336,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             key={id}
             type="button"
             className={`al-stage__box al-stage__hit al-stage__tab${screen === id ? ' is-active' : ''}`}
-            style={box({ left: L.tabs.cols[i][0], top: L.tabs.top, width: L.tabs.cols[i][1], height: L.tabs.height })}
+            data-edit-key={`${screen}.tab${i}`}
+            style={at(`tab${i}`, { left: L.tabs.cols[i][0], top: L.tabs.top, width: L.tabs.cols[i][1], height: L.tabs.height })}
             onClick={() => { setScreen(id); setError(''); setInfo(''); }}
             aria-current={screen === id ? 'page' : undefined}
           >
@@ -322,10 +352,12 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         {screen === 'find' && (
           <>
             <img className="al-stage__box al-br__search-icon" src={allianceIcon('search')} alt="" aria-hidden
-              style={box({ left: L.search.left + 1.4, top: L.search.top + 1.4, width: 4, height: 2.4 })} />
+              data-edit-key={`${screen}.searchIcon`}
+              style={at('searchIcon', { left: L.search.left + 1.4, top: L.search.top + 1.4, width: 4, height: 2.4 })} />
             <input
               className="al-stage__box al-br__search"
-              style={box(L.search)}
+              data-edit-key={`${screen}.search`}
+              style={at('search', L.search)}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -335,7 +367,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             <button
               type="button"
               className={`al-stage__box al-stage__hit al-br__filter-btn${showFilters ? ' is-on' : ''}`}
-              style={box(L.filterBtn)}
+              data-edit-key={`${screen}.filterBtn`}
+              style={at('filterBtn', L.filterBtn)}
               onClick={() => setShowFilters((v) => !v)}
               aria-label={t('alliance.browser.filters')}
             >
@@ -351,7 +384,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
                 key={f.key}
                 type="button"
                 className={`al-stage__box al-stage__hit al-br__chip${f.value !== 'any' ? ' is-on' : ''}`}
-                style={box({ left: L.chips.cols[i][0], top: L.chips.top, width: L.chips.cols[i][1], height: L.chips.height })}
+                data-edit-key={`${screen}.chip${i}`}
+                style={at(`chip${i}`, { left: L.chips.cols[i][0], top: L.chips.top, width: L.chips.cols[i][1], height: L.chips.height })}
                 onClick={() => {
                   const next = f.options[(f.options.indexOf(f.value) + 1) % f.options.length];
                   f.set(next);
@@ -362,7 +396,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
               </button>
             ))}
 
-            <div className="al-stage__box al-stage__scroll al-br__list" style={box(L.list)}>
+            <div className="al-stage__box al-stage__scroll al-br__list" data-edit-key={`${screen}.list`} style={at('list', L.list)}>
               {loading && <p className="al-br__empty">{t('common.loading')}</p>}
               {!loading && visible.length === 0 && <p className="al-br__empty">{t('alliance.browser.emptySearch')}</p>}
               {visible.map((g, i) => (
@@ -375,7 +409,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             <button
               type="button"
               className="al-stage__box al-stage__hit al-stage__cta al-br__quick"
-              style={box(L.quick)}
+              data-edit-key={`${screen}.quick`}
+              style={at('quick', L.quick)}
               onClick={quickPick}
             >
               {t('alliance.browser.quickJoin')}
@@ -386,12 +421,12 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         {/* ── Мои заявки ── */}
         {screen === 'applications' && (
           <>
-            <div className="al-stage__box al-br__strip" style={box(L.strip)}>
-              <img src={allianceIcon('applications')} alt="" aria-hidden />
+            <div className="al-stage__box al-br__strip" data-edit-key={`${screen}.strip`} style={at('strip', L.strip)}>
+              <img src={allianceIcon('join-application')} alt="" aria-hidden />
               {t('alliance.browser.appsHint')}
             </div>
 
-            <div className="al-stage__box al-stage__scroll al-br__list" style={box(L.list)}>
+            <div className="al-stage__box al-stage__scroll al-br__list" data-edit-key={`${screen}.list`} style={at('list', L.list)}>
               {apps === null && <p className="al-br__empty">{t('common.loading')}</p>}
               {apps?.length === 0 && <p className="al-br__empty">{t('alliance.browser.appsEmpty')}</p>}
               {(apps || []).map((a, i) => (
@@ -423,7 +458,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             <button
               type="button"
               className="al-stage__box al-stage__hit al-stage__cta al-br__footer"
-              style={box(L.footer)}
+              data-edit-key={`${screen}.footer`}
+              style={at('footer', L.footer)}
               onClick={() => setScreen('find')}
             >
               {t('alliance.browser.goSearch')}
@@ -434,30 +470,29 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         {/* ── Создать ── */}
         {screen === 'create' && (
           <>
-            <div className="al-stage__box al-br__preview" style={box(L.preview)}>
+            <div className="al-stage__box al-br__preview" data-edit-key={`${screen}.preview`} style={at('preview', L.preview)}>
               <img src={allianceEmblemArt(art)} alt="" aria-hidden style={{ filter: EMBLEM_TINTS[tint] }} />
             </div>
 
             {/* Две широкие полосы под гербом — название и тег. */}
-            <label className="al-stage__box al-br__input" style={box(L.name)}>
+            <label className="al-stage__box al-br__input" data-edit-key={`${screen}.name`} style={at('name', L.name)}>
               <span>{t('alliance.browser.namePh')}</span>
               <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
             </label>
             {name && nameError && <p className="al-br__msg al-br__msg--error">{nameError}</p>}
-            <label className="al-stage__box al-br__input" style={box(L.tag)}>
+            <label className="al-stage__box al-br__input" data-edit-key={`${screen}.tag`} style={at('tag', L.tag)}>
               <span>{t('alliance.browser.tagPh')}</span>
               <input value={tag} maxLength={4} onChange={(e) => setTag(e.target.value.toUpperCase())} />
             </label>
 
             {/* Гербы пакета: гнёзд на фоне пять, гербов восемь — полоса с
                 прокруткой, шаг равен нарисованному гнезду. */}
-            <div className="al-stage__box al-br__arts" style={box(L.arts)}>
+            <div className="al-stage__box al-br__arts" data-edit-key={`${screen}.arts`} style={at('arts', L.arts)}>
               {ALLIANCE_EMBLEMS.map((id) => (
                 <button
                   key={id}
                   type="button"
                   className={`al-br__art${art === id ? ' is-on' : ''}`}
-                  style={{ flex: `0 0 ${L.arts.cell}%` }}
                   onClick={() => setArt(id)}
                   aria-label={id}
                   aria-pressed={art === id}
@@ -473,21 +508,22 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
                 key={id}
                 type="button"
                 className={`al-stage__box al-stage__hit al-br__tint al-br__tint--${id}${tint === id ? ' is-on' : ''}`}
-                style={box({ left: L.tints.cols[i][0], top: L.tints.top, width: L.tints.cols[i][1], height: L.tints.height })}
+                data-edit-key={`${screen}.tint${i}`}
+                style={at(`tint${i}`, { left: L.tints.cols[i][0], top: L.tints.top, width: L.tints.cols[i][1], height: L.tints.height })}
                 onClick={() => setTint(id)}
                 aria-label={t(`alliance.browser.tint_${id}`)}
                 aria-pressed={tint === id}
               />
             ))}
 
-            <label className="al-stage__box al-br__input" style={box(L.language)}>
+            <label className="al-stage__box al-br__input" data-edit-key={`${screen}.language`} style={at('language', L.language)}>
               <span>{t('alliance.browser.language')}</span>
               <select value={createLang} onChange={(e) => setCreateLang(e.target.value)}>
                 {['en', 'ru', 'zh'].map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
               </select>
             </label>
 
-            <div className="al-stage__box al-br__joinmode" style={box(L.joinMode)}>
+            <div className="al-stage__box al-br__joinmode" data-edit-key={`${screen}.joinMode`} style={at('joinMode', L.joinMode)}>
               {['open', 'application'].map((m) => (
                 <button
                   key={m}
@@ -505,7 +541,8 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
             <button
               type="button"
               className="al-stage__box al-stage__hit al-stage__cta al-br__submit"
-              style={box(L.submit)}
+              data-edit-key={`${screen}.submit`}
+              style={at('submit', L.submit)}
               disabled={busy || Boolean(nameError) || Boolean(tagError)}
               onClick={handleCreate}
             >

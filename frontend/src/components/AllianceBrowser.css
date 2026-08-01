@@ -15,11 +15,19 @@
   color: #f0d79b;
   text-shadow: 0 0.4cqw 1.2cqw rgba(0, 0, 0, 0.9);
 }
+/* Подзаголовок держим В СВОЕЙ рамке: длинная строка переносится и обрезается
+   двумя строками, а не вылезает за нарисованную рамку. */
 .al-br__subtitle {
-  font-size: 2.1cqw;
-  letter-spacing: 0.05em;
+  font-size: 1.9cqw;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-align: center;
   color: #a8977c;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 /* Сообщение — внизу сцены: сверху все полосы заняты нарисованными рамками. */
@@ -204,26 +212,31 @@
 .al-br__input select { color: #f0e2c4; }
 .al-br__input input::placeholder { color: #6f6252; }
 
-/* Пять гербов в своих квадратах и три круга акцентов. */
-/* Полоса выбора герба: восемь картинок в пяти нарисованных гнёздах. */
+/* Выбор герба (1.9.35): нарисованных гнёзд пять, а гербов восемь, поэтому
+   гнёзда рисуем свои — сеткой 4×2. Так виден каждый герб и ничего не съезжает
+   (замечание владельца: «иконки гербов не стоят нормально и не хватает рамок»). */
 .al-br__arts {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 1.2cqw;
+  padding: 0;
 }
-.al-br__arts::-webkit-scrollbar { display: none; }
 .al-br__art {
   position: static;
-  padding: 0;
-  height: 100%;
-  border: 1px solid transparent;
-  background: transparent;
+  display: grid;
+  place-items: center;
+  padding: 0.4cqw;
+  border-radius: 0.7cqw;
+  border: 0.16cqw solid rgba(150, 116, 62, 0.45);
+  background: linear-gradient(180deg, rgba(30, 22, 18, 0.9), rgba(11, 8, 7, 0.94));
   cursor: pointer;
 }
-.al-br__art img { width: 74%; height: 74%; object-fit: contain; opacity: 0.5; transition: opacity 0.15s; }
+.al-br__art.is-on {
+  border-color: rgba(226, 140, 70, 0.95);
+  box-shadow: 0 0 1.2cqw rgba(226, 140, 70, 0.45);
+}
+.al-br__art img { width: 86%; height: 86%; object-fit: contain; opacity: 0.5; transition: opacity 0.15s; }
 .al-br__art.is-on img { opacity: 1; filter: drop-shadow(0 0 1cqw rgba(220, 90, 60, 0.75)); }
 
 .al-br__tint { border-radius: 50%; }

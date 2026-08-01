@@ -49,8 +49,18 @@ function header(top, height, emblem, ident = [34, 62]) {
 const TABS = cols(1.4, 98.6, 5);
 
 /**
- * Каркас каждого экрана. Полосы сняты заново с фонов v4 анализом яркости граней
+ * Каркас каждого экрана. Полосы сняты заново с фонов анализом яркости граней
  * (у каждой картинки своя высота шапки и своя полоса вкладок).
+ *
+ * 1.9.35: у «Развития», «Технологий», «Участников» и «Настроек» фон новый —
+ * на нём нарисована ТОЛЬКО шапка, а низ оставлен чёрным холстом (решение
+ * владельца: «шапка есть, а нижнюю часть заполни сам имеющимися иконками и
+ * стилем»). Поэтому у этих экранов вместо десятка нарисованных рамок один
+ * блок `content`, а рамки внутри рисует CSS — они всегда совпадают с
+ * содержимым, и текст физически не может вылезти «мимо рамки».
+ *
+ * «Домой» на новых фонах живёт в угловом орнаменте: сама планка занята
+ * ячейками казны.
  */
 const SHELL = {
   overview: {
@@ -60,17 +70,22 @@ const SHELL = {
     content: { left: 0, top: 32.4, width: 100, height: 66 },
   },
   buildings: {
-    ...topbar(1.6, 3.2),
-    ...header(7.4, 9.4, [42, 16, 0.2], [60, 36]),
-    tabs: { top: 18.4, height: 5.2, cols: cols(6.4, 92, 5) },
-    // Контент начинается ПОД полосой подвкладок: они живут на сцене отдельно.
-    content: { left: 6, top: 31.5, width: 88, height: 64 },
+    home: { left: 0.6, top: 0.7, width: 8.6, height: 4.2 },
+    res: cols(11, 89, 4).map(([left, width]) => ({ left, top: 1, width, height: 3.6 })),
+    emblem: { left: 41.4, top: 7.2, width: 17.6, height: 10.4 },
+    ident: { left: 61.5, top: 8.6, width: 34, height: 8 },
+    tabs: { top: 21, height: 6.4, cols: cols(6.4, 94, 5, 1.3) },
+    subTabs: { top: 29.1, height: 6.3, cols: [[6.4, 42.5], [49.9, 44.1]] },
+    content: { left: 3.6, top: 36.8, width: 92.8, height: 61.4 },
   },
   technologies: {
-    ...topbar(1.6, 3.2),
-    ...header(7.4, 9.4, [42, 16, 0.2], [60, 36]),
-    tabs: { top: 19.4, height: 3.2, cols: cols(5.5, 93, 5) },
-    content: { left: 5, top: 30.5, width: 90, height: 66 },
+    home: { left: 0.6, top: 0.7, width: 8.6, height: 4.2 },
+    res: cols(11, 89, 4).map(([left, width]) => ({ left, top: 1, width, height: 3.6 })),
+    emblem: { left: 41.4, top: 7.2, width: 17.6, height: 10.4 },
+    ident: { left: 61.5, top: 8.6, width: 34, height: 8 },
+    tabs: { top: 21, height: 6.4, cols: cols(6.4, 94, 5, 1.3) },
+    subTabs: { top: 29.1, height: 6.3, cols: [[6.4, 42.5], [49.9, 44.1]] },
+    content: { left: 3.6, top: 36.8, width: 92.8, height: 61.4 },
   },
   battles: {
     ...topbar(2, 3.2),
@@ -79,16 +94,31 @@ const SHELL = {
     content: { left: 0, top: 36.4, width: 100, height: 60 },
   },
   members: {
-    ...topbar(3.4, 3.4),
-    ...header(9, 16.2, [37.7, 25, 0.5], [6, 30]),
-    tabs: { top: 26.4, height: 3.5, cols: cols(5.8, 93, 5) },
-    content: { left: 0, top: 32.3, width: 100, height: 62 },
+    home: { left: 0.6, top: 1.7, width: 8.2, height: 4.2 },
+    res: cols(10.5, 89.5, 4).map(([left, width]) => ({ left, top: 2.6, width, height: 3.6 })),
+    emblem: { left: 35, top: 10.4, width: 27.7, height: 16.4 },
+    ident: { left: 63.5, top: 13.4, width: 30, height: 8.6 },
+    tabs: { top: 30.2, height: 3.9, cols: cols(5.8, 93.5, 5, 0.7) },
+    search: { left: 5.8, top: 35.9, width: 59, height: 5.7 },
+    filters: { top: 35.9, height: 5.7, cols: [[66.4, 7.5], [75.5, 7.4], [84.5, 8]] },
+    content: { left: 4.6, top: 43.4, width: 90.8, height: 46 },
+    buttons: { top: 90.6, height: 6.4, cols: [[6, 42], [52, 42]] },
   },
   settings: {
-    ...topbar(2, 3.4),
-    ...header(9.6, 11.1, [40, 20, 0.4], [62, 32]),
-    tabs: { top: 20.9, height: 3.4, cols: cols(6, 93, 5) },
-    content: { left: 6, top: 28.9, width: 88, height: 66 },
+    home: { left: 0.6, top: 0.5, width: 8.2, height: 4 },
+    // На этом фоне у планки ПЯТЬ ячеек и в них уже нарисованы значки ресурсов —
+    // свои иконки не дублируем, ставим только числа (пятая ячейка — активность).
+    resIconsPainted: true,
+    res: [[9.6, 17.5], [27.8, 17.9], [46.8, 17], [64.8, 16.5], [82.4, 12.2]]
+      .map(([left, width]) => ({ left, top: 0.8, width, height: 3.4 })),
+    emblem: { left: 18.6, top: 6.4, width: 21.8, height: 12.6 },
+    ident: { left: 45, top: 8, width: 50, height: 10 },
+    tabs: { top: 22.1, height: 4.2, cols: cols(2.1, 94, 5, 1.4) },
+    infoEmblem: { left: 10.1, top: 29.6, width: 17.5, height: 9.6 },
+    infoRow1: { left: 33.5, top: 30.4, width: 54.7, height: 3.7 },
+    infoRow2: { left: 33.5, top: 35.3, width: 54.7, height: 3.6 },
+    content: { left: 4.6, top: 42, width: 90.8, height: 48 },
+    buttons: { top: 91, height: 6, cols: [[6, 42], [52, 42]] },
   },
 };
 
@@ -107,48 +137,13 @@ const OVERVIEW = {
   buttons: { top: 93.3, height: 4.4, cols: [[6, 42], [52, 42]] },
 };
 
-/** «Развитие»: подвкладки, медальон уровня и четыре здания. */
-const DEVELOPMENT = {
-  subTabs: { top: 25.6, height: 4.8, cols: [[10.6, 38.3], [50, 39.3]] },
-  level: { left: 8, top: 31.7, width: 84, height: 11 },
-  buildings: { left: 8, top: 43.6, width: 84, height: 52 },
-};
-
-/** «Технологии»: очки, раскрытая категория с узлами и три свёрнутые строки. */
-const TECHNOLOGIES = {
-  points: { left: 6, top: 31.5, width: 88, height: 9 },
-  pointsIcon: { left: 8.6, top: 33, width: 11, height: 6 },
-  open: { left: 6, top: 41.2, width: 88, height: 32.7 },
-  openIcon: { left: 6.4, top: 42.3, width: 8, height: 4.4 },
-  openTitle: { left: 16.5, top: 42.3, width: 60, height: 4.4 },
-  openToggle: { left: 86, top: 42.3, width: 7, height: 4.4 },
-  nodes: [
-    { left: 14.5, top: 44.6, width: 16, height: 10.4 },
-    { left: 41.5, top: 44.6, width: 16.5, height: 10.4 },
-    { left: 69.2, top: 44.6, width: 16.7, height: 10.4 },
-  ],
-  nodeLabels: [
-    { left: 12, top: 55.4, width: 21, height: 2.4 },
-    { left: 39, top: 55.4, width: 21, height: 2.4 },
-    { left: 66.7, top: 55.4, width: 21, height: 2.4 },
-  ],
-  cost: { left: 8, top: 59.6, width: 84, height: 5.2 },
-  cta: { left: 20, top: 67.2, width: 60, height: 4.5 },
-  rows: [
-    { left: 6, top: 74.5, width: 88, height: 5 },
-    { left: 6, top: 81.6, width: 88, height: 4.9 },
-    { left: 6, top: 88.7, width: 88, height: 5 },
-  ],
-  // Когда раскрытой категории нет, все четыре строки встают подряд, начиная с
-  // верхнего блока: пустая рамка на пол-экрана выглядела бы ошибкой.
-  rowsAll: [
-    { left: 6, top: 42.5, width: 88, height: 5 },
-    { left: 6, top: 74.5, width: 88, height: 5 },
-    { left: 6, top: 81.6, width: 88, height: 4.9 },
-    { left: 6, top: 88.7, width: 88, height: 5 },
-  ],
-  rowIcon: { left: 8, width: 12 },
-};
+/**
+ * «Развитие» и «Технологии» (фон 1.9.35): ниже подвкладок фон пустой, поэтому
+ * панели раскладываются потоком внутри `SHELL.*.content`, а рамки рисует CSS.
+ * Здесь остались только координаты, общие для сцены.
+ */
+const DEVELOPMENT = { subTabs: SHELL.buildings.subTabs, content: SHELL.buildings.content };
+const TECHNOLOGIES = { content: SHELL.technologies.content };
 
 /** «Битвы»: три карточки-входа в уже работающие режимы. */
 const BATTLES = {
@@ -161,38 +156,21 @@ const BATTLES = {
   cta: { left: 40, top: 8.8, width: 50, height: 2.8 },
 };
 
-/** «Участники»: поиск, три фильтра, четыре строки состава, две кнопки. */
+/** «Участники»: поиск и фильтры нарисованы на фоне, список — наш. */
 const MEMBERS = {
-  search: { left: 5.8, top: 32.3, width: 55.8, height: 5.4 },
-  filters: { top: 32.3, height: 5.4, cols: [[63.2, 9.6], [74.4, 9], [85, 9.6]] },
-  list: { left: 5.5, top: 39.2, width: 87, height: 45.1 },
-  buttons: { top: 86.4, height: 6.9, cols: [[5.8, 42], [51, 43.6]] },
+  search: SHELL.members.search,
+  filters: SHELL.members.filters,
+  list: SHELL.members.content,
+  buttons: SHELL.members.buttons,
 };
 
-/**
- * «Настройки» (фон v4): квадрат герба и две широкие строки — «Информация»;
- * три строки с ромбами и рамкой справа — «Набор»; три строки со щитом, широким
- * полем и выпадашкой — «Права ролей»; строка с колоколом — уведомления; внизу
- * две кнопки. Координаты сняты с картинки построчно.
- */
+/** «Настройки»: герб и две строки информации нарисованы, остальное — наше. */
 const SETTINGS = {
-  infoEmblem: { left: 13.2, top: 26.9, width: 22.4, height: 11.5 },
-  infoRow1: { left: 39.5, top: 28.2, width: 50, height: 4.2 },
-  infoRow2: { left: 39.5, top: 33.4, width: 50, height: 4.2 },
-  recruit: { left: 9.5, top: 41.5, width: 81, height: 13.5 },
-  recruitRows: [
-    { top: 41.8, height: 3.6 },
-    { top: 46.3, height: 3.6 },
-    { top: 50.8, height: 3.6 },
-  ],
-  roles: { left: 9.5, top: 56.5, width: 81, height: 17.5 },
-  rolesRows: [
-    { top: 57.6, height: 4.4 },
-    { top: 63.6, height: 4.4 },
-    { top: 69.6, height: 4.4 },
-  ],
-  notify: { left: 9.5, top: 76.3, width: 81, height: 4.8 },
-  buttons: { top: 83.8, height: 5.4, cols: [[7, 39], [51, 41]] },
+  infoEmblem: SHELL.settings.infoEmblem,
+  infoRow1: SHELL.settings.infoRow1,
+  infoRow2: SHELL.settings.infoRow2,
+  content: SHELL.settings.content,
+  buttons: SHELL.settings.buttons,
 };
 
 /**
@@ -228,8 +206,8 @@ const BROWSER = {
     preview: { left: 30, top: 15.4, width: 40, height: 26 },
     name: { left: 16, top: 53.6, width: 68, height: 3.4 },
     tag: { left: 16, top: 57.4, width: 68, height: 3.4 },
-    arts: { left: 9, top: 62.6, width: 82, height: 8, cell: 16 },
-    tints: { top: 72.2, height: 6.4, cols: [[23.5, 14], [42, 14], [61, 14]] },
+    arts: { left: 9, top: 62.2, width: 82, height: 12.4 },
+    tints: { top: 75.4, height: 5, cols: [[23.5, 14], [42, 14], [61, 14]] },
     language: { left: 16, top: 81.3, width: 68, height: 3.2 },
     joinMode: { left: 16, top: 85.4, width: 68, height: 3.2 },
     submit: { left: 15, top: 90.7, width: 70, height: 5.4 },

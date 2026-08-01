@@ -469,6 +469,8 @@ export default {
     },
     settings: {
       freeSlots: '空位',
+      recruitTitle: '招募',
+      rolesTitle: '角色权限',
       joinOpenShort: '自由加入',
       joinAppShort: '需要申请',
       roles: '角色权限',

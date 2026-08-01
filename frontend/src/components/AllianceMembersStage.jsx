@@ -31,6 +31,9 @@ const ROLE_ICONS = {
 };
 const ONLINE_MS = 5 * 60 * 1000;
 
+// Значки трёх фильтров: весь состав, кто в сети, офицеры.
+const FILTER_ICONS = { all: 'members-count', online: 'notification', officers: 'role-officer' };
+
 /** Подтверждение исключения — отдельным листом поверх сцены. */
 function KickSheet({ member, onConfirm, onClose, t }) {
   return (
@@ -148,6 +151,8 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         aria-label={t('alliance.members.searchPlaceholder')}
       />
 
+      {/* Фильтры стоят в трёх маленьких нарисованных квадратах — слова туда не
+          влезают, поэтому значок пакета сверху и число под ним. */}
       {['all', 'online', 'officers'].map((id, i) => (
         <button
           key={id}
@@ -156,8 +161,11 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
           data-edit-key={`${tab}.filter${i}`}
           style={at(`filter${i}`, { left: L.filters.cols[i][0], top: L.filters.top, width: L.filters.cols[i][1], height: L.filters.height })}
           onClick={() => setFilter(id)}
+          title={t(`alliance.members.filter_${id}`)}
+          aria-label={`${t(`alliance.members.filter_${id}`)} ${counts[id]}`}
         >
-          {t(`alliance.members.filter_${id}`)} {counts[id]}
+          <img src={allianceIcon(FILTER_ICONS[id])} alt="" aria-hidden />
+          <b>{counts[id]}</b>
         </button>
       ))}
 
@@ -169,8 +177,8 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
           const seen = act?.lastSeenAt ? lastSeenLabel(act.lastSeenAt, now, t) : '';
           const manageable = isMagister && m.id !== guild.ownerId;
           return (
-            <div key={m.id} className="al-mems__row">
-              <span className="al-mems__avatar">
+            <div key={m.id} className="al-mems__row al-frame">
+              <span className="al-mems__avatar" data-edit-key={`${tab}.memberAvatar`} data-edit-inline="" style={at('memberAvatar', undefined)}>
                 {m.firstName?.[0] || '?'}
                 <i className={`al-mems__dot${isOnline(m) ? ' is-online' : ''}`} aria-hidden />
               </span>
@@ -179,24 +187,27 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
                 src={allianceIcon(ROLE_ICONS[m.role] || 'role-member')}
                 alt=""
                 aria-hidden
+                data-edit-key={`${tab}.memberShield`}
+                data-edit-inline=""
+                style={at('memberShield', undefined)}
               />
               <span className="al-mems__ident">
                 <b className="guild-member-name" data-edit-key={`${tab}.memberName`} data-edit-text="" style={at('memberName', undefined)}>{m.firstName}</b>
                 <em className="al-mems__role" data-edit-key={`${tab}.memberRole`} data-edit-text="" style={at('memberRole', undefined)}>{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</em>
+                {/* Слава участника (1.9.32) — из неё складывается рейтинг
+                    альянса, поэтому она стоит рядом с мощью. */}
+                <em className="al-mems__stats" data-edit-key={`${tab}.memberStats`} data-edit-text="" style={at('memberStats', undefined)}>
+                  {t('alliance.members.gloryShort', { n: fmt(m.glory || 0) })}
+                  {' · '}{t('alliance.members.powerShort', { n: fmt(m.power) })}
+                  {seen ? ` · ${seen}` : ''}
+                </em>
               </span>
-              <span className="al-mems__contrib">
+              <span className="al-mems__contrib" data-edit-key={`${tab}.memberContrib`} data-edit-inline="" style={at('memberContrib', undefined)}>
                 <em>
                   <img src={allianceIcon('weekly-contribution')} alt="" aria-hidden className="al-mems__contrib-icon" />
                   {t('alliance.members.weekContribution')}
                 </em>
                 <b>{fmt(weekStars)}</b>
-                {/* Слава участника (1.9.32) — из неё складывается рейтинг
-                    альянса, поэтому она стоит рядом с мощью. */}
-                <i>
-                  {t('alliance.members.gloryShort', { n: fmt(m.glory || 0) })}
-                  {' · '}{t('alliance.members.powerShort', { n: fmt(m.power) })}
-                  {seen ? ` · ${seen}` : ''}
-                </i>
               </span>
               {manageable ? (
                 <span className="al-mems__menu">
@@ -220,7 +231,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
 
       <button
         type="button"
-        className="al-stage__box al-stage__hit al-stage__cta al-mems__action"
+        className="al-stage__box al-stage__hit al-frame al-mems__action"
         data-edit-key={`${tab}.btnInvite`}
         style={at('btnInvite', { left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
         onClick={invite}
@@ -230,7 +241,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       </button>
       <button
         type="button"
-        className="al-stage__box al-stage__hit al-stage__cta al-mems__action"
+        className="al-stage__box al-stage__hit al-frame al-mems__action"
         data-edit-key={`${tab}.btnManage`}
         style={at('btnManage', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
         onClick={() => (isMagister ? onOpenSettings?.() : setLeaveOpen(true))}

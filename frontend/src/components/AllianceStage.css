@@ -121,7 +121,12 @@
    иначе его нельзя было выбрать и подвинуть (замечание владельца). */
 .al-stage__emblem { pointer-events: none; }
 .al-stage.is-editing .al-stage__emblem { pointer-events: auto; }
-.al-stage.is-editing [data-edit-key] > * { pointer-events: none; }
+/* 1.9.35: внутренние элементы клики НЕ гасят — иначе имя, аватар и вклад в
+   строке нельзя выбрать по отдельности. Нажатия кнопок в режиме правки
+   перехватывает сам редактор (onClickCapture). */
+.al-stage.is-editing * { pointer-events: auto; touch-action: none; }
+/* Подсветка того, что сейчас под пальцем: правится именно этот элемент. */
+.al-stage.is-editing *:hover { outline: 1px dotted rgba(120, 200, 255, 0.45); }
 .al-stage__emblem-symbol { font-size: 9cqw; line-height: 1; filter: drop-shadow(0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.9)); }
 .al-stage__emblem > img,
 .al-stage__emblem > span.alliance-emblem { width: 100% !important; height: auto !important; max-height: 100%; }
@@ -238,3 +243,145 @@
   outline-color: rgba(226, 86, 58, 0.75);
   background: rgba(120, 28, 22, 0.28);
 }
+
+/* ── Рамки нижней части (1.9.35) ───────────────────────────────────────────
+   Новые фоны «Развития», «Технологий», «Участников» и «Настроек» несут только
+   шапку, а низ — чёрный холст (решение владельца: «нижнюю часть заполни сам
+   имеющимися иконками и стилем»). Поэтому рамки рисуем здесь: они всегда
+   ровно по содержимому, и текст физически не может встать «мимо рамки».
+
+   Стиль повторяет пакет: тёмная плита, тонкая бронзовая линия, вторая линия
+   внутри и алые угловые ромбы. */
+.al-frame {
+  box-sizing: border-box;
+  border: 0.16cqw solid rgba(150, 116, 62, 0.55);
+  border-radius: 0.9cqw;
+  background:
+    linear-gradient(180deg, rgba(30, 22, 18, 0.94), rgba(11, 8, 7, 0.96));
+  box-shadow:
+    inset 0 0 0 0.16cqw rgba(0, 0, 0, 0.85),
+    inset 0 0.5cqw 1.6cqw rgba(0, 0, 0, 0.55),
+    0 0.3cqw 0.9cqw rgba(0, 0, 0, 0.6);
+}
+/* Вторая линия внутри — как на нарисованных рамках пакета. */
+/* Рамке нужен свой контекст позиционирования, но блокам сцены его уже даёт
+   position: absolute — иначе рамка сбивала бы им раскладку. */
+.al-frame:not(.al-stage__box) { position: relative; }
+.al-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0.55cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.3);
+  border-radius: 0.5cqw;
+  pointer-events: none;
+}
+/* Угловые ромбы. */
+.al-frame::after {
+  content: '';
+  position: absolute;
+  inset: -0.35cqw 0 auto;
+  height: 0;
+  border-top: 0.13cqw solid rgba(196, 155, 74, 0.16);
+  pointer-events: none;
+}
+.al-frame--active {
+  border-color: rgba(214, 84, 56, 0.85);
+  background: linear-gradient(180deg, rgba(58, 20, 16, 0.95), rgba(20, 9, 8, 0.96));
+  box-shadow:
+    inset 0 0 0 0.16cqw rgba(0, 0, 0, 0.85),
+    inset 0 0 2.4cqw rgba(214, 84, 56, 0.25),
+    0 0 1.4cqw rgba(190, 60, 40, 0.3);
+}
+.al-frame--sunken {
+  background: linear-gradient(180deg, rgba(8, 6, 5, 0.96), rgba(16, 12, 10, 0.9));
+  border-color: rgba(150, 116, 62, 0.34);
+}
+
+/* Заголовок раздела на чёрном холсте: линии по бокам вместо рамки. */
+.al-heading {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  font-family: 'Cinzel', serif;
+  font-size: 3cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9a86a;
+  white-space: nowrap;
+}
+.al-heading::before,
+.al-heading::after {
+  content: '';
+  flex: 1;
+  height: 0.13cqw;
+  background: linear-gradient(90deg, transparent, rgba(150, 116, 62, 0.55), transparent);
+}
+
+/* Круглая оправа под иконку — вместо нарисованных овалов. */
+.al-orb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  border: 0.16cqw solid rgba(150, 116, 62, 0.5);
+  background: radial-gradient(circle at 50% 35%, rgba(52, 36, 26, 0.9), rgba(9, 7, 6, 0.96));
+  box-shadow: inset 0 0 1.2cqw rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+.al-orb img { width: 76%; height: 76%; object-fit: contain; }
+
+/* Полоса прогресса (опыт альянса, недельная активность). */
+.al-bar {
+  position: relative;
+  height: 1.9cqw;
+  border-radius: 1cqw;
+  border: 0.13cqw solid rgba(150, 116, 62, 0.5);
+  background: rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.al-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7d2a1c, #d4622f 60%, #f0a84e);
+  box-shadow: 0 0 1.2cqw rgba(224, 120, 50, 0.55);
+}
+
+/* Кнопка-плита на холсте (исследовать, улучшить, действия). */
+.al-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqw;
+  font-family: 'Cinzel', serif;
+  font-size: 3.1cqw;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f2dcae;
+  cursor: pointer;
+  padding: 1cqh 1cqw;
+}
+.al-btn img { width: 4cqw; height: 4cqw; object-fit: contain; }
+.al-btn:disabled { color: #8a7a63; cursor: default; }
+.al-btn--primary {
+  border-color: rgba(214, 84, 56, 0.8);
+  background: linear-gradient(180deg, rgba(122, 32, 24, 0.95), rgba(48, 13, 11, 0.96));
+}
+
+/* «Домой» в угловом орнаменте новых фонов — только стрелка. */
+.al-stage__home--icon {
+  justify-content: center;
+  font-size: 5cqw;
+  line-height: 1;
+  color: #e8c9a0;
+  text-shadow: 0 0 1cqw rgba(0, 0, 0, 0.9);
+}
+
+/* Область контента на чёрном холсте занимает ВСЮ ширину рамки: содержимое
+   раскладывается сверху вниз, а не жмётся к центру (замечание владельца:
+   «улучшения зданий и технологий надо на весь экран, как участники»). */
+.al-stage__content {
+  display: block;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.al-stage__content > * { width: 100%; }

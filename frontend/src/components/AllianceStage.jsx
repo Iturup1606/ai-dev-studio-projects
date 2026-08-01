@@ -38,7 +38,7 @@ export default function AllianceStage({
   const bgKey = screen || tab;
   const shell = SHELL[bgKey] || SHELL.overview;
   // Режим правки: владелец включает «✎», двигает блоки и забирает координаты.
-  const editor = useStageEditor();
+  const editor = useStageEditor(bgKey);
   const [copied, setCopied] = useState('');
   // «Пустой фон» (просьба владельца): рисунок пакета убирается, и экран остаётся
   // голой сценой под свои картинки. Флаг локальный — это инструмент разработки.
@@ -53,20 +53,27 @@ export default function AllianceStage({
   return (
     <div
       className={`al-stage${editor.editing ? ' is-editing' : ''}${blank ? ' is-blank' : ''}`}
+      data-screen={bgKey}
       style={{ '--al-stage-bg': `url(${blank ? allianceCustomBg(bgKey) : allianceBgV3(bgKey)})` }}
       ref={editor.stageRef}
       {...editor.handlers}
     >
+      {/* Правки элементов без ключа живут отдельным правилом CSS. */}
+      {editor.css && <style>{editor.css}</style>}
       {/* Верхняя планка: «домой» и КАЗНА альянса (решение владельца: свои
           ресурсы внутри альянса не показываем — там важен общий котёл). */}
       <button
         type="button"
-        className="al-stage__box al-stage__hit al-stage__home"
+        className={`al-stage__box al-stage__hit al-stage__home${shell.home.width < 10 ? ' al-stage__home--icon' : ''}`}
         data-edit-key={`${bgKey}.home`}
         style={at('home', shell.home)}
         onClick={onHome}
+        aria-label={t('alliance.topBar.home')}
       >
-        <span aria-hidden>‹</span> {t('alliance.topBar.home')}
+        {/* На новых фонах планка занята ячейками казны, и «домой» живёт в
+            угловом орнаменте — там помещается только стрелка. */}
+        <span aria-hidden>‹</span>
+        {shell.home.width >= 10 && <> {t('alliance.topBar.home')}</>}
       </button>
       {TREASURY_RES.map((res, i) => (
         <span
@@ -75,10 +82,22 @@ export default function AllianceStage({
           data-edit-key={`${bgKey}.res${i}`}
           style={at(`res${i}`, shell.res[i])}
         >
-          <ResourceIcon type={res} size="sm" />
+          {/* На новых фонах значки ресурсов уже нарисованы в ячейках —
+              свои не дублируем, иначе в клетке две иконки. */}
+          {!shell.resIconsPainted && <ResourceIcon type={res} size="sm" />}
           {fmt(Math.floor(guild?.treasury?.[res] || 0))}
         </span>
       ))}
+      {/* Пятая нарисованная ячейка (фон «Настроек») — активность альянса. */}
+      {shell.res[4] && (
+        <span
+          className="al-stage__box al-stage__res"
+          data-edit-key={`${bgKey}.res4`}
+          style={at('res4', shell.res[4])}
+        >
+          {fmt(Math.floor(guild?.activityStars || 0))}
+        </span>
+      )}
 
       {/* Герб — в нарисованный щит слева от названия. */}
       <div
@@ -91,19 +110,22 @@ export default function AllianceStage({
         <AllianceEmblem emblem={guild?.emblem} size={64} />
       </div>
 
-      {/* Название, уровень и состав — столбиком в правой части шапки. */}
-      <div
-        className="al-stage__box al-stage__ident"
-        data-edit-key={`${bgKey}.ident`}
-        style={at('ident', shell.ident)}
-      >
-        <b className="al-stage__name">[{guild?.tag}] {guild?.name}</b>
-        <span className="al-stage__lvl">{t('alliance.lvlShort', { n: guild?.level })}</span>
-        <span className="al-stage__members">
-          <img src={allianceIcon('members-count')} alt="" aria-hidden className="al-stage__ico" />
-          {guild?.memberCount} / {guild?.maxMembers}
-        </span>
-      </div>
+      {/* Название, уровень и состав — только на «Обзоре» (решение владельца:
+          на остальных вкладках это лишний повтор, место нужно содержимому). */}
+      {bgKey === 'overview' && (
+        <div
+          className="al-stage__box al-stage__ident"
+          data-edit-key={`${bgKey}.ident`}
+          style={at('ident', shell.ident)}
+        >
+          <b className="al-stage__name">[{guild?.tag}] {guild?.name}</b>
+          <span className="al-stage__lvl">{t('alliance.lvlShort', { n: guild?.level })}</span>
+          <span className="al-stage__members">
+            <img src={allianceIcon('members-count')} alt="" aria-hidden className="al-stage__ico" />
+            {guild?.memberCount} / {guild?.maxMembers}
+          </span>
+        </div>
+      )}
 
       {/* Пять вкладок в свои плашки. Активная подсвечена самим фоном. */}
       {sections.map((id, i) => {

@@ -157,79 +157,76 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
         )}
       </div>
 
-      {/* ── Набор: у каждой строки подпись слева и контрол в маленькой
-          рамке справа — как нарисовано на фоне. ── */}
-      <div className="al-stage__box al-set__panel al-set__row" data-edit-key={`${tab}.recruit0`} style={at('recruit0', { left: SETTINGS.recruit.left, top: SETTINGS.recruitRows[0].top, width: SETTINGS.recruit.width, height: SETTINGS.recruitRows[0].height })}>
-        <span className="al-set__label">{t('alliance.browser.joinMode')}</span>
-        <span className="al-set__control">
-          {['open', 'application'].map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`al-set__pill${form.joinMode === m ? ' is-on' : ''}`}
-              disabled={!isMagister || busy}
-              onClick={() => save({ joinMode: m })}
-            >
-              <img src={allianceIcon(m === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
-              {t(m === 'open' ? 'alliance.settings.joinOpenShort' : 'alliance.settings.joinAppShort')}
-            </button>
-          ))}
-        </span>
-        <span className="al-set__frame">
-          <img src={allianceIcon(form.joinMode === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
-        </span>
-      </div>
-      <div className="al-stage__box al-set__panel al-set__row" data-edit-key={`${tab}.recruit1`} style={at('recruit1', { left: SETTINGS.recruit.left, top: SETTINGS.recruitRows[1].top, width: SETTINGS.recruit.width, height: SETTINGS.recruitRows[1].height })}>
-        <span className="al-set__label">{t('alliance.browser.minLevel')}</span>
-        <span className="al-set__frame">
-          <input
-            type="number"
-            min={1}
-            max={50}
-            value={form.minLordLevel}
-            disabled={!isMagister || busy}
-            onChange={(e) => setForm({ ...form, minLordLevel: parseInt(e.target.value, 10) || 1 })}
-            onBlur={() => form.minLordLevel !== guild.minLordLevel && save({})}
-          />
-        </span>
-      </div>
-      <div className="al-stage__box al-set__panel al-set__row" data-edit-key={`${tab}.recruit2`} style={at('recruit2', { left: SETTINGS.recruit.left, top: SETTINGS.recruitRows[2].top, width: SETTINGS.recruit.width, height: SETTINGS.recruitRows[2].height })}>
-        <span className="al-set__label">{t('alliance.settings.freeSlots')}</span>
-        <span className="al-set__frame al-set__value">{freeSlots} / {guild.maxMembers}</span>
-      </div>
+      {/* ── Ниже шапки фон пустой: набор, права ролей и уведомления живут в
+          своих рамках внутри области контента. Так подписи ролей и описания
+          прав физически не могут вылезти за рамку. ── */}
+      <div className="al-stage__box al-stage__scroll al-set__content" style={at('content', SETTINGS.content)}>
+        <p className="al-heading">{t('alliance.settings.recruitTitle')}</p>
 
-      {/* ── Права ролей: значок роли в нарисованном щите слева, название
-          посередине, описание прав — в правой ячейке. ── */}
-      {ROLE_ROWS.map((row, i) => (
-        <div
-          key={row.role}
-          className="al-stage__box al-set__panel al-set__row al-set__row--role"
-          data-edit-key={`${tab}.role${i}`}
-          style={at(`role${i}`, { left: SETTINGS.roles.left, top: SETTINGS.rolesRows[i].top, width: SETTINGS.roles.width, height: SETTINGS.rolesRows[i].height })}
-        >
-          <img src={allianceIcon(row.icon)} alt="" aria-hidden className="al-set__role-ico" />
-          <span className="al-set__label al-set__label--role">{t(`alliance.roles.${row.role}`)}</span>
-          <span className="al-set__perm">{t(`alliance.settings.perm_${row.role}`)}</span>
+        <div className="al-set__row al-frame">
+          <span className="al-set__label" data-edit-key={`${tab}.labelJoin`} data-edit-text="" style={at('labelJoin', undefined)}>{t('alliance.browser.joinMode')}</span>
+          <span className="al-set__control">
+            {['open', 'application'].map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`al-set__pill${form.joinMode === m ? ' is-on' : ''}`}
+                disabled={!isMagister || busy}
+                onClick={() => save({ joinMode: m })}
+              >
+                <img src={allianceIcon(m === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
+                {t(m === 'open' ? 'alliance.settings.joinOpenShort' : 'alliance.settings.joinAppShort')}
+              </button>
+            ))}
+          </span>
         </div>
-      ))}
 
-      {/* ── Заявки и уведомления: текст в длинной ячейке, значок заявок —
-          в маленькой рамке справа. ── */}
-      <div className="al-stage__box al-set__notify" data-edit-key={`${tab}.notify`} style={at('notify', SETTINGS.notify)}>
-        <span className="al-set__notify-text">
-          {t('alliance.settings.pending', { n: pending })}
-          {' · '}
-          {t(form.joinMode === 'application' ? 'alliance.settings.notifyOn' : 'alliance.settings.notifyOff')}
-        </span>
-        <span className="al-set__frame">
-          <img src={allianceIcon('applications')} alt="" aria-hidden />
-        </span>
+        <div className="al-set__row al-frame">
+          <span className="al-set__label" data-edit-key={`${tab}.labelMinLvl`} data-edit-text="" style={at('labelMinLvl', undefined)}>{t('alliance.browser.minLevel')}</span>
+          <span className="al-set__frame">
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={form.minLordLevel}
+              disabled={!isMagister || busy}
+              onChange={(e) => setForm({ ...form, minLordLevel: parseInt(e.target.value, 10) || 1 })}
+              onBlur={() => form.minLordLevel !== guild.minLordLevel && save({})}
+            />
+          </span>
+        </div>
+
+        <div className="al-set__row al-frame">
+          <span className="al-set__label" data-edit-key={`${tab}.labelSlots`} data-edit-text="" style={at('labelSlots', undefined)}>{t('alliance.settings.freeSlots')}</span>
+          <span className="al-set__frame al-set__value">{freeSlots} / {guild.maxMembers}</span>
+        </div>
+
+        <p className="al-heading">{t('alliance.settings.rolesTitle')}</p>
+
+        {ROLE_ROWS.map((row) => (
+          <div key={row.role} className="al-set__row al-set__row--role al-frame">
+            <img src={allianceIcon(row.icon)} alt="" aria-hidden className="al-set__role-ico" data-edit-key={`${tab}.roleIco`} data-edit-inline="" style={at('roleIco', undefined)} />
+            <span className="al-set__role-body">
+              <b data-edit-key={`${tab}.roleName`} data-edit-text="" style={at('roleName', undefined)}>{t(`alliance.roles.${row.role}`)}</b>
+              <em data-edit-key={`${tab}.rolePerm`} data-edit-text="" style={at('rolePerm', undefined)}>{t(`alliance.settings.perm_${row.role}`)}</em>
+            </span>
+          </div>
+        ))}
+
+        <div className="al-set__row al-set__notify al-frame">
+          <img src={allianceIcon('join-application')} alt="" aria-hidden className="al-set__role-ico" />
+          <span className="al-set__notify-text">
+            {t('alliance.settings.pending', { n: pending })}
+            {' · '}
+            {t(form.joinMode === 'application' ? 'alliance.settings.notifyOn' : 'alliance.settings.notifyOff')}
+          </span>
+        </div>
       </div>
 
       {/* ── Выход и роспуск ── */}
       <button
         type="button"
-        className="al-stage__box al-stage__hit al-stage__cta al-set__action"
+        className="al-stage__box al-stage__hit al-frame al-set__action"
         data-edit-key={`${tab}.btnLeave`}
         style={at('btnLeave', { left: SETTINGS.buttons.cols[0][0], top: SETTINGS.buttons.top, width: SETTINGS.buttons.cols[0][1], height: SETTINGS.buttons.height })}
         disabled={busy}
@@ -240,7 +237,7 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
       </button>
       <button
         type="button"
-        className="al-stage__box al-stage__hit al-stage__cta al-set__action al-set__action--danger"
+        className="al-stage__box al-stage__hit al-frame al-set__action al-set__action--danger"
         data-edit-key={`${tab}.btnDisband`}
         style={at('btnDisband', { left: SETTINGS.buttons.cols[1][0], top: SETTINGS.buttons.top, width: SETTINGS.buttons.cols[1][1], height: SETTINGS.buttons.height })}
         disabled={!isMagister || busy}
