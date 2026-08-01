@@ -22,6 +22,7 @@ const wb = require('../world-boss');
 const { MATERIALS_BY_RARITY } = require('../craft-config');
 const { loadPlayerCards } = require('../player-cards');
 const { displayLordName } = require('../lord-name');
+const { countRealPlayers } = require('../qa-accounts');
 
 function registerWorldBossRoutes(app, deps) {
   const {
@@ -94,7 +95,7 @@ function registerWorldBossRoutes(app, deps) {
   }
 
   function stateFor(now) {
-    const w = wb.ensureWorldBossState(world(), now, { activePlayers: Object.keys(users).length });
+    const w = wb.ensureWorldBossState(world(), now, { activePlayers: countRealPlayers(users) });
     return w.current;
   }
 
@@ -322,7 +323,7 @@ function registerWorldBossRoutes(app, deps) {
       const user = await loadUser(req.body?.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
-      const w = wb.ensureWorldBossState(world(), now, { activePlayers: Object.keys(users).length });
+      const w = wb.ensureWorldBossState(world(), now, { activePlayers: countRealPlayers(users) });
       // Награда за ЗАКРЫТЫЕ сутки: текущие ещё идут, брать нечего.
       const state = [w.previous, w.current].find((s) => s?.closed && !s.rankClaimed?.[user.id] && wb.rankOf(s, user.id));
       if (!state) {
