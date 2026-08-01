@@ -102,6 +102,21 @@ export const DAILY_BOSS_UNLOCK_LEVEL = 3;
 // Арт кнопки на хабе — готовая стойка босса (новый арт не генерируем).
 export const DAILY_BOSS_BTN_ART = '/images/monsters/battle-stance/boss_gravemaw_colossus.webp';
 
+/** Подпись текущих акций: неделя легендарок + сутки мификов (или без них). */
+function offerSignature(user) {
+  const st = user?.offerState;
+  if (!st) return '';
+  return `w${st.weekId}:d${st.mythicDayId ?? '-'}`;
+}
+
+function offerSeenKey(user) {
+  return `aob_offer_seen_${user?.id || 'guest'}`;
+}
+
+function readOfferSeen(user) {
+  try { return localStorage.getItem(offerSeenKey(user)) || ''; } catch { return ''; }
+}
+
 export function CastleHubScreen({
   onNavigate,
   onNavigateTo,
@@ -135,6 +150,18 @@ export function CastleHubScreen({
   const { t } = useI18n();
   const squadHeroes = activeSquad.map((uid) => heroes.find((h) => h.uid === uid) || null);
   const [hubSquadsCollapsed, setHubSquadsCollapsed] = useState(true);
+  // Значок «новое» у раздела «Оффер» (1.9.37): сервер присылает подпись текущих
+  // акций, а мы помним последнюю просмотренную. Сменилась неделя или включили
+  // акцию — подпись другая, значок вернулся.
+  const [offerSeen, setOfferSeen] = useState(() => readOfferSeen(user));
+  const offerSig = offerSignature(user);
+  const offerIsNew = Boolean(offerSig) && offerSig !== offerSeen;
+  const markOfferSeen = useCallback((u) => {
+    const sig = offerSignature(u);
+    if (!sig) return;
+    setOfferSeen(sig);
+    try { localStorage.setItem(offerSeenKey(u), sig); } catch { /* приватный режим */ }
+  }, []);
 
   // ── Раскладка оверлеев хаба ──
   // Fixed-процентные позиции сломались на телефонах (другое соотношение
@@ -328,14 +355,15 @@ export function CastleHubScreen({
         <button
           type="button"
           className="castle-hub__side-btn"
-          onClick={() => onNavigate('offer')}
+          onClick={() => { markOfferSeen(user); onNavigate('offer'); }}
           data-testid="hub-offer-btn"
         >
           <span className="castle-hub__side-icon-wrap">
             <NavIcon src="/images/ui/offer/limited-offer.svg" alt="" />
-            {/* Значок «NEW» — по-английски на всех языках (просьба владельца:
-                игроки должны видеть, что в разделе появилось новое). */}
-            <span className="castle-hub__new-badge" aria-hidden>NEW</span>
+            {/* «NEW» ведёт себя как +1 у почты и событий: появляется, когда в
+                разделе что-то новое (сменилась неделя или включили акцию), и
+                гаснет, как только игрок туда зашёл. */}
+            {offerIsNew && <span className="castle-hub__mail-badge castle-hub__new-badge">NEW</span>}
           </span>
           <span className="castle-hub__side-label">{t('hub.offer')}</span>
         </button>

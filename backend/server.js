@@ -2628,6 +2628,12 @@ function publicState(user, { lite = false } = {}) {
     // ── замок / институт / территория / осколки ──
     castleLevel: user.castleLevel || 1,
     research: user.research || {},
+    // Подпись текущих акций (1.9.37): по ней хаб понимает, появилось ли что-то
+    // новое в разделе «Оффер». Дешёвая — без лидерборда конкурса.
+    offerState: {
+      weekId: limitedOffer.weekIndex(),
+      mythicDayId: limitedOffer.mythicOfferEnabled(remoteConfig.cfg) ? limitedOffer.dayIndex() : null,
+    },
     territory: user.territory || {},
     territorySlots: user.territorySlots || { gold: 2, wood: 2, stone: 2, iron: 2 },
     // 1.9.36: отдаём и дневной счётчик сборов. Без него игрок упирался в лимит

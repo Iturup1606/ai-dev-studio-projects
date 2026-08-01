@@ -241,7 +241,10 @@ export function useGameActions(ctx) {
       setBattleResult(data.result);
       setBattleMeta(data.battleMeta || null);
       setBattleReward(data.reward || null);
-      setPvpOutcome(data.pvpOutcome || null);
+      // 1.9.37: слава за победу приезжает отдельным полем — кладём её рядом с
+      // рейтингом, иначе экран итогов о ней вообще не знал (жалоба владельца:
+      // «при победе не показывает, что игрок получил славу»).
+      setPvpOutcome(data.pvpOutcome ? { ...data.pvpOutcome, gloryGained: data.gloryGained || 0 } : null);
       setBattleIsNewFloor(false);
       setBattleChestDrop(null);
       setBattleBossChestDrop(null);

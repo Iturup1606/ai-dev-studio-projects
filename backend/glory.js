@@ -17,10 +17,15 @@
 
 const { parseBoundedInt } = require('./validation');
 
-/** База за победу в PvP и потолок надбавки за победу над сильнейшим. */
-const GLORY_PVP_WIN = 20;
-const GLORY_UPSET_STEP = 50; // за каждые 50 очков рейтинга разницы
-const GLORY_UPSET_MAX = 15;
+/**
+ * Слава за победу в PvP (1.9.37, решение владельца): противник сильнее — 3,
+ * ровня — 2, слабее — 1. «Ровня» — разница рейтинга в пределах полосы: без неё
+ * любая единица рейтинга делала бы соперника «сильнее» или «слабее».
+ */
+const GLORY_PVP_WIN_STRONGER = 3;
+const GLORY_PVP_WIN_EVEN = 2;
+const GLORY_PVP_WIN_WEAKER = 1;
+const GLORY_EVEN_BAND = 50;
 
 /** Доля славы проигравшей стороны, которая переходит победителю войны. */
 const WAR_GLORY_TRANSFER_PCT = 0.10;
@@ -35,10 +40,12 @@ const BOTTOM_SHARE_MULT = 0.85;
 const TOP_COUNT = 3;
 const BOTTOM_COUNT = 3;
 
-/** Сколько славы даёт победа в PvP. Победа над более сильным стоит дороже. */
+/** Сколько славы даёт победа в PvP: 3 за сильного, 2 за ровню, 1 за слабого. */
 function gloryForPvpWin(userRating = 0, opponentRating = 0) {
-  const upset = Math.floor((opponentRating - userRating) / GLORY_UPSET_STEP);
-  return GLORY_PVP_WIN + Math.max(0, Math.min(GLORY_UPSET_MAX, upset));
+  const diff = (Number(opponentRating) || 0) - (Number(userRating) || 0);
+  if (diff > GLORY_EVEN_BAND) return GLORY_PVP_WIN_STRONGER;
+  if (diff < -GLORY_EVEN_BAND) return GLORY_PVP_WIN_WEAKER;
+  return GLORY_PVP_WIN_EVEN;
 }
 
 /** Текущая слава игрока (поле может отсутствовать у старых профилей). */
@@ -179,8 +186,10 @@ function applyPendingGlory(user, guild) {
 }
 
 module.exports = {
-  GLORY_PVP_WIN,
-  GLORY_UPSET_MAX,
+  GLORY_PVP_WIN_STRONGER,
+  GLORY_PVP_WIN_EVEN,
+  GLORY_PVP_WIN_WEAKER,
+  GLORY_EVEN_BAND,
   WAR_GLORY_TRANSFER_PCT,
   TOP_SHARE_MULT,
   BOTTOM_SHARE_MULT,

@@ -172,15 +172,35 @@
 .rt-row__avatar--guild .rt-art-icon { width: 36px; height: 36px; }
 
 /* Name */
+/* 1.9.37: у альянсов под названием идёт вторая строка с мощью, поэтому имя —
+   колонка, а не одна строка в обрез (просьба владельца: «название поднять чуть,
+   мощь снизу»). Само название по-прежнему обрезается многоточием. */
 .rt-row__name {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text-bright);
+}
+.rt-row__name > :first-child,
+.rt-row__name-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+}
+/* Мощь альянса — вторая строка под названием. */
+.rt-row__name-sub {
+  font-style: normal;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text-bright);
+  color: var(--text-dim, #9b8d7a);
+  white-space: nowrap;
 }
 .rt-row__me-tag {
   color: var(--red);

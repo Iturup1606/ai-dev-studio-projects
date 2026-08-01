@@ -317,8 +317,10 @@ export default function RatingTab({
                 ? <div className="rt-row__avatar rt-row__avatar--guild"><RatingIcon src="/images/rating/icons/mode-guilds.webp" /></div>
                 : <LordAvatar templateId={entry.lordAvatarTemplateId} />}
               <span className="rt-row__name">
-                {(isGuild ? entry.name : entry.firstName) || t('common.lord')}
-                {isMine(entry) && <span className="rt-row__me-tag">{t('rating.youTag')}</span>}
+                <span className="rt-row__name-title">
+                  {(isGuild ? entry.name : entry.firstName) || t('common.lord')}
+                  {isMine(entry) && <span className="rt-row__me-tag">{t('rating.youTag')}</span>}
+                </span>
                 {/* Мощь альянса — строкой под названием (просьба владельца). */}
                 {isGuild && <em className="rt-row__name-sub">{t('alliance.overview.power')}: {fmt(entry.totalPower ?? 0)}</em>}
               </span>

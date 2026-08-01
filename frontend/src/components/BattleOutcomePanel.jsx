@@ -18,6 +18,7 @@ import {
   buildBattleNameResolver,
 } from '../utils/battleLog';
 import { useI18n } from '../i18n';
+import { assetUrl } from '../utils/imageAssets';
 import './BattleOutcomePanel.css';
 
 function classifyHitColor(entry) {
@@ -296,6 +297,12 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
               {ctx.pvpOutcome.ratingDelta > 0 ? `+${ctx.pvpOutcome.ratingDelta}` : ctx.pvpOutcome.ratingDelta}
             </span>
           </p>
+          {ctx.pvpOutcome.gloryGained > 0 && (
+            <p className="battle-outcome-panel__pvp-glory">
+              <img src={assetUrl('/images/alliance/v4/icons/glory.webp')} alt="" aria-hidden />
+              +{ctx.pvpOutcome.gloryGained} {t('battleReport.gloryLabel')}
+            </p>
+          )}
           <p className="battle-outcome-panel__pvp-points">
             {t('battleReport.seasonPointsDelta', { n: ctx.pvpOutcome.seasonPointsDelta })}
             {ctx.pvpOutcome.tierPromoted && (

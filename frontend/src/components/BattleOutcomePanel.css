@@ -421,3 +421,16 @@
   border-top: 1px dashed rgba(255, 255, 255, 0.08);
   color: #e8b94d;
 }
+
+/* Слава за победу в PvP (1.9.37): раньше сервер её начислял, но экран итогов
+   молчал — игрок не понимал, откуда берётся рейтинг альянса. */
+.battle-outcome-panel__pvp-glory {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: #f0d79b;
+  font-weight: 700;
+}
+.battle-outcome-panel__pvp-glory img { width: 18px; height: 18px; object-fit: contain; }

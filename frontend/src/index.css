@@ -12434,21 +12434,11 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   }
 }
 
-/* Значок «NEW» на кнопке раздела (1.9.37). Английский на всех языках — так его
-   узнают все игроки, независимо от выбранного языка интерфейса. */
+/* Значок «NEW» на кнопке раздела (1.9.37): та же плашка, что «+1» у почты и
+   событий, поэтому и заметен так же. Английский на всех языках — узнаётся всеми.
+   Гаснет при заходе в раздел и возвращается, когда акции обновились. */
 .castle-hub__new-badge {
-  position: absolute;
-  top: -6px;
-  right: -10px;
-  padding: 1px 5px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 210, 120, 0.85);
-  background: linear-gradient(180deg, #d64a2f, #8d1f14);
-  color: #fff3d6;
-  font: 800 9px/1.4 system-ui, sans-serif;
-  letter-spacing: 0.08em;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 10px rgba(230, 110, 60, 0.5);
-  pointer-events: none;
+  letter-spacing: 0.06em;
   animation: aob-new-pulse 2.2s ease-in-out infinite;
 }
 @keyframes aob-new-pulse {

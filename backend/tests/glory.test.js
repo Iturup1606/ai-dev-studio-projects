@@ -8,21 +8,21 @@ const assert = require('node:assert/strict');
 const glory = require('../glory');
 
 describe('слава за победу в PvP', () => {
-  it('равный соперник — база', () => {
-    assert.equal(glory.gloryForPvpWin(1000, 1000), glory.GLORY_PVP_WIN);
+  // 1.9.37 (решение владельца): сильнее — 3, ровня — 2, слабее — 1.
+  it('победа над более сильным даёт 3 славы', () => {
+    assert.equal(glory.gloryForPvpWin(1000, 1200), glory.GLORY_PVP_WIN_STRONGER);
+    assert.equal(glory.gloryForPvpWin(1000, 100000), glory.GLORY_PVP_WIN_STRONGER, 'надбавки за «супер-апсет» нет');
   });
 
-  it('победа над более сильным стоит дороже, но надбавка ограничена', () => {
-    assert.ok(glory.gloryForPvpWin(1000, 1200) > glory.GLORY_PVP_WIN);
-    assert.equal(
-      glory.gloryForPvpWin(1000, 100000),
-      glory.GLORY_PVP_WIN + glory.GLORY_UPSET_MAX,
-      'иначе один бой с топом давал бы рейтинг за месяц',
-    );
+  it('ровня даёт 2 славы — мелкая разница рейтинга не считается перевесом', () => {
+    assert.equal(glory.gloryForPvpWin(1000, 1000), glory.GLORY_PVP_WIN_EVEN);
+    assert.equal(glory.gloryForPvpWin(1000, 1000 + glory.GLORY_EVEN_BAND), glory.GLORY_PVP_WIN_EVEN);
+    assert.equal(glory.gloryForPvpWin(1000, 1000 - glory.GLORY_EVEN_BAND), glory.GLORY_PVP_WIN_EVEN);
   });
 
-  it('победа над слабым не отнимает славу', () => {
-    assert.equal(glory.gloryForPvpWin(2000, 800), glory.GLORY_PVP_WIN);
+  it('победа над слабым даёт 1 славу, но не отнимает', () => {
+    assert.equal(glory.gloryForPvpWin(2000, 800), glory.GLORY_PVP_WIN_WEAKER);
+    assert.ok(glory.gloryForPvpWin(2000, 800) > 0);
   });
 
   it('начисление не принимает мусор', () => {
