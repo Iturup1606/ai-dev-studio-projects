@@ -8,6 +8,7 @@ import AllianceWarRoom from '../components/AllianceWarRoom';
 import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
+import AllianceTechTree from '../components/AllianceTechTree';
 import AllianceStage from '../components/AllianceStage';
 import AllianceSettingsStage from '../components/AllianceSettingsStage';
 import { ALLIANCE_LAYOUT, box } from '../components/allianceLayoutV3';
@@ -890,11 +891,28 @@ function AllianceScreen({
   // Подвкладка «Развития»: у «Зданий» и «Технологий» разные полноэкранные фоны,
   // поэтому выбор живёт здесь, а не внутри панели.
   const [devTab, setDevTab] = useState('buildings');
+  // Конфиг развития нужен и дереву технологий на сцене, поэтому живёт здесь.
+  const [devConfig, setDevConfig] = useState(null);
+  const [techBusy, setTechBusy] = useState(false);
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
 
   useEffect(() => { setGuild(initialGuild); }, [initialGuild]);
+
+  useEffect(() => {
+    if (tab !== 'development' || devConfig) return;
+    api('/api/alliance/config').then(setDevConfig).catch(() => {});
+  }, [tab, devConfig]);
+
+  async function upgradeTech(techId) {
+    setTechBusy(true);
+    try {
+      const data = await api('/api/alliance/tech/upgrade', { userId, techId });
+      updateGuild(data.alliance);
+    } catch { /* сообщение об ошибке даёт сама панель развития */ }
+    setTechBusy(false);
+  }
 
   useEffect(() => {
     api('/api/guild/list').then((d) => setGuildList(d.guilds || [])).catch(() => {});
@@ -956,6 +974,34 @@ function AllianceScreen({
           <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
         )}
 
+        {/* Подвкладки развития стоят в своей нарисованной рамке на фоне. */}
+        {tab === 'development' && ['buildings', 'tech'].map((id, i) => (
+          <button
+            key={id}
+            type="button"
+            className={`al-stage__box al-stage__hit al-stage__tab${devTab === id ? ' is-active' : ''}`}
+            style={box({
+              left: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.cols[i][0],
+              top: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.top,
+              width: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.cols[i][1],
+              height: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.height,
+            })}
+            onClick={() => setDevTab(id)}
+          >
+            {t(`alliance.dev.${id}`)}
+          </button>
+        ))}
+
+        {tab === 'development' && devTab === 'tech' && (
+          <AllianceTechTree
+            guild={guild}
+            config={devConfig}
+            canManage={canManage}
+            busy={techBusy}
+            onUpgradeTech={upgradeTech}
+          />
+        )}
+
         {tab === 'settings' && (
           <AllianceSettingsStage
             userId={userId}
@@ -979,7 +1025,7 @@ function AllianceScreen({
 
         {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
             живут в прокручиваемой области внутри рамки контента. */}
-        {(tab === 'development' || (tab === 'battles' && battleView)) && (
+        {((tab === 'development' && devTab === 'buildings') || (tab === 'battles' && battleView)) && (
           <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
             {tab === 'development' && (
               <AllianceHQPanel

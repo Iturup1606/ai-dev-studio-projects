@@ -22,10 +22,11 @@
   color: #a8977c;
 }
 
+/* Сообщение — внизу сцены: сверху все полосы заняты нарисованными рамками. */
 .al-br__msg {
   position: absolute;
   left: 10%;
-  top: 24.2%;
+  bottom: 2.5%;
   width: 80%;
   margin: 0;
   text-align: center;
@@ -67,7 +68,9 @@
 .al-br__row { position: absolute; left: 0; right: 0; }
 .al-br__empty {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 6%;
   display: grid;
   place-items: center;
   margin: 0;
@@ -94,6 +97,8 @@
 .al-br__app { cursor: default; }
 
 .al-br__card-emblem { flex: none; display: grid; place-items: center; width: 16%; }
+/* Герб держим в своей ячейке: старый (щит с клипом) растекался на пол-карточки. */
+.al-br__card-emblem > * { width: 8cqw !important; height: 8cqw !important; font-size: 4cqw; }
 .al-br__card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4cqh; }
 .al-br__card-name {
   font-family: 'Cinzel', serif;
@@ -142,10 +147,11 @@
 }
 .al-br__strip img { width: 3.4cqw; height: 3.4cqw; object-fit: contain; }
 
-.al-br__app-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5cqh; width: 26%; }
+.al-br__app-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5cqh; width: 32%; }
 .al-br__status {
   font-style: normal;
-  font-size: 2.1cqw;
+  font-size: 1.9cqw;
+  white-space: nowrap;
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -191,9 +197,9 @@
 }
 .al-br__tint.is-on { color: #f7e7c0; text-shadow: 0 0 0.8cqw rgba(220, 90, 60, 0.7); }
 
-.al-br__fields { flex-direction: column; gap: 0.8cqh; padding: 0 2cqw; }
+.al-br__fields { flex-direction: column; gap: 0.8cqh; padding: 0 4cqw; }
 .al-br__fields label { display: flex; align-items: center; gap: 1.4cqw; width: 100%; font-size: 2.2cqw; color: #b7a382; }
-.al-br__fields label > span { flex: none; width: 28%; text-transform: uppercase; }
+.al-br__fields label > span { flex: none; width: 30%; font-size: 1.8cqw; line-height: 1.1; text-transform: uppercase; }
 .al-br__fields input,
 .al-br__fields select {
   flex: 1;

@@ -271,12 +271,16 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         >
           <span aria-hidden>‹</span> {t('alliance.topBar.home')}
         </button>
-        <div className="al-stage__box al-br__title" style={box({ left: 20, top: 8.5, width: 60, height: 5 })}>
+        {/* У «Создать» полоса вкладок выше (15%), поэтому заголовок поднимаем:
+            иначе он ложился прямо на вкладки. */}
+        <div className="al-stage__box al-br__title" style={box({ left: 20, top: screen === 'create' ? 4.5 : 8.5, width: 60, height: 5 })}>
           {t('alliance.title')}
         </div>
-        <div className="al-stage__box al-br__subtitle" style={box({ left: 14, top: 13.6, width: 72, height: 3.4 })}>
-          {t('alliance.subtitle')}
-        </div>
+        {screen !== 'create' && (
+          <div className="al-stage__box al-br__subtitle" style={box({ left: 14, top: 13.6, width: 72, height: 3.4 })}>
+            {t('alliance.subtitle')}
+          </div>
+        )}
 
         {TABS.map((id, i) => (
           <button

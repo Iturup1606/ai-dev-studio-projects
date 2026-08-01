@@ -1,0 +1,90 @@
+/* «Технологии» альянса (V3, 1.9.31).
+ *
+ * Круги узлов, связи между ними и рамки категорий нарисованы на фоне
+ * development-technologies-fullscreen — здесь только содержимое: иконки, уровни,
+ * подписи, стоимость и кнопка. Своих рамок не рисуем.
+ */
+
+.al-tech__points { justify-content: flex-start; padding-left: 21%; }
+.al-tech__points-body { display: flex; flex-direction: column; gap: 0.6cqh; }
+.al-tech__points-body b {
+  font-family: 'Cinzel', serif;
+  font-size: 2.8cqw;
+  color: #f0d79b;
+  letter-spacing: 0.02em;
+}
+.al-tech__points-body em { font-style: normal; font-size: 2.1cqw; color: #9d8c72; }
+.al-tech__points-icon img,
+.al-tech__points-icon { pointer-events: none; }
+.al-tech__points-icon img { width: 78%; height: 78%; object-fit: contain; }
+
+.al-tech__open-icon img { width: 82%; height: 82%; object-fit: contain; }
+.al-tech__open-title {
+  justify-content: flex-start;
+  font-family: 'Cinzel', serif;
+  font-size: 3cqw;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f0d79b;
+}
+.al-tech__toggle { font-size: 3.4cqw; color: #b7a382; }
+
+/* Узел: иконка категории в нарисованном круге + текущий уровень. */
+.al-tech__node {
+  flex-direction: column;
+  gap: 0.2cqh;
+  border-radius: 50%;
+}
+.al-tech__node-art { width: 46%; height: 46%; object-fit: contain; opacity: 0.85; }
+.al-tech__node b { font-size: 2.4cqw; color: #e6d3ae; font-variant-numeric: tabular-nums; }
+.al-tech__node.is-picked { filter: drop-shadow(0 0 1.4cqw rgba(226, 86, 58, 0.7)); }
+.al-tech__node.is-picked b { color: #ffd9a0; }
+.al-tech__node.is-maxed b { color: #7ee0a0; }
+.al-tech__node.is-locked { opacity: 0.55; }
+.al-tech__node-lock { position: absolute; right: 6%; bottom: 4%; font-size: 2.2cqw; }
+
+.al-tech__node-label {
+  font-size: 1.9cqw;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #b7a382;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-tech__cost { gap: 2.4cqw; }
+.al-tech__cost-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7cqw;
+  font-size: 2.2cqw;
+  color: #f0e2c4;
+  font-variant-numeric: tabular-nums;
+}
+.al-tech__glory { font-size: 2.4cqw; }
+.al-tech__cost-empty { font-size: 2.1cqw; color: #8d7d67; }
+
+.al-tech__cta { font-size: 2.8cqw; }
+
+/* Свёрнутые категории. */
+.al-tech__row { justify-content: flex-start; gap: 1.6cqw; padding: 0 3cqw 0 16%; }
+.al-tech__row-icon {
+  position: absolute;
+  left: 3.4%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8%;
+  height: 78%;
+  object-fit: contain;
+}
+.al-tech__row b {
+  font-family: 'Cinzel', serif;
+  font-size: 2.6cqw;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e9d7ac;
+}
+.al-tech__row em { font-style: normal; font-size: 2.2cqw; color: #9d8c72; font-variant-numeric: tabular-nums; }
+.al-tech__row-toggle { margin-left: auto; font-size: 3cqw; color: #b7a382; }

@@ -477,6 +477,10 @@ export default {
     sectionTitle: 'Alliance',
     topBar: { home: 'Home' },
     dev: {
+      techLearned: 'Nodes researched: {n}',
+      techMaxed: 'Node fully researched',
+      techPick: 'Pick a research node',
+      research: 'Research',
       tech_combat: 'Combat',
       tech_economy: 'Economy',
       tech_support: 'Alliance support',

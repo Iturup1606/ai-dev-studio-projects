@@ -477,6 +477,10 @@ export default {
     sectionTitle: '联盟',
     topBar: { home: '主页' },
     dev: {
+      techLearned: '已研究节点：{n}',
+      techMaxed: '该节点已满级',
+      techPick: '请选择研究节点',
+      research: '研究',
       tech_combat: '战斗',
       tech_economy: '经济',
       tech_support: '联盟支援',

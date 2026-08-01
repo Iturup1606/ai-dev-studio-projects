@@ -31,16 +31,6 @@ const COST_ORDER = ['glory', 'gold', 'wood', 'stone', 'iron'];
 
 /** Краткая строка под названием свёрнутой карточки — как в макете. */
 /** Категории дерева технологий — иконки пакета по карте размещения. */
-/** Порядок категорий на экране «Технологии» — как в макете пакета. */
-const TECH_CATEGORIES = ['combat', 'economy', 'support', 'boss'];
-
-const TECH_ART = {
-  combat: 'technology-combat',
-  economy: 'technology-economy',
-  support: 'technology-support',
-  boss: 'technology-boss-siege',
-};
-
 function buildingSummary(id, guild, t) {
   switch (id) {
     case 'council_hall':
@@ -64,42 +54,18 @@ export default function AllianceDevelopment({
   canManage,
   busy,
   onUpgradeBuilding,
-  onUpgradeTech,
-  inner: innerProp,
-  onInner,
 }) {
   const { t } = useI18n();
-  // Подвкладка управляется снаружи: у «Зданий» и «Технологий» РАЗНЫЕ фоны, и
-  // выбор должен доехать до сцены (пакет запрещает один фон на два экрана).
-  const [innerLocal, setInnerLocal] = useState('buildings');
-  const inner = innerProp || innerLocal;
-  const setInner = onInner || setInnerLocal;
   const [openId, setOpenId] = useState('council_hall');
 
   const buildings = Object.values(config?.buildings || {});
-  const techTree = config?.techTree || [];
   const xpPct = guild.gloryXpNext
     ? Math.min(100, Math.round(((guild.gloryXp || 0) / guild.gloryXpNext) * 100))
     : 100;
 
   return (
     <div className="al-dev">
-      <div className="al-dev__inner-tabs">
-        {['buildings', 'tech'].map((id) => (
-          <button
-            key={id}
-            type="button"
-            className={`al-dev__inner-tab${inner === id ? ' is-active' : ''}`}
-            onClick={() => setInner(id)}
-          >
-            {t(`alliance.dev.${id}`)}
-          </button>
-        ))}
-      </div>
 
-      {/* Медальон уровня — только на «Зданиях»: на фоне технологий такой рамки
-          нет, там слева нарисованы круги категорий. */}
-      {inner === 'buildings' && (
       <div className="al-dev__level">
         <span className="al-dev__level-badge">{guild.level}</span>
         <div className="al-dev__level-body">
@@ -110,9 +76,8 @@ export default function AllianceDevelopment({
         </div>
         <span className="al-dev__level-num">{fmt(guild.gloryXp || 0)} / {fmt(guild.gloryXpNext || 0)}</span>
       </div>
-      )}
 
-      {inner === 'buildings' && (
+      {(
         <div className="al-dev__path">
           {buildings.map((b) => {
             const lvl = guild.buildings?.[b.id] || 1;
@@ -184,65 +149,6 @@ export default function AllianceDevelopment({
         </div>
       )}
 
-      {inner === 'tech' && (
-        <div className="al-dev__tech">
-          {TECH_CATEGORIES.map((cat) => {
-          const catTechs = techTree.filter((x) => (x.category || 'combat') === cat);
-          if (!catTechs.length) return null;
-          return (
-          <React.Fragment key={cat}>
-          {/* Категория пакета: бой, экономика, поддержка, босс и осада —
-              у каждой свой значок из карты ассетов. */}
-          <div className="al-dev__tech-cat">
-            <NavIcon src={allianceIcon(TECH_ART[cat])} alt="" className="al-dev__tech-cat-icon" />
-            <b>{t(`alliance.dev.tech_${cat}`)}</b>
-          </div>
-          {catTechs.map((tech) => {
-            const lvl = guild.tech?.[tech.id] || 0;
-            const maxed = lvl >= tech.maxLevel;
-            const unit = tech.unit || '%';
-            const cur = lvl * (tech.perLevel || 0);
-            const cost = maxed ? null : Math.round((tech.baseCost || 0) * Math.pow(tech.costScale || 1.5, lvl));
-            const resScale = Math.pow(tech.costScale || 1.5, lvl);
-            const resCost = maxed ? {} : Object.fromEntries(
-              Object.entries(tech.resCost || {}).map(([k, v]) => [k, Math.round(v * resScale)]),
-            );
-            const academyLvl = guild.buildings?.academy || 0;
-            const locked = (tech.requiresAcademy || 0) > academyLvl;
-            return (
-              <div key={tech.id} className={`al-dev__tech-row${locked ? ' is-locked' : ''}`}>
-                <div className="al-dev__tech-head">
-                  <b>{tech.nameKey ? t(tech.nameKey) : tech.name}</b>
-                  <em>{lvl} / {tech.maxLevel}</em>
-                </div>
-                <p className="al-dev__tech-desc">
-                  {tech.descKey ? t(tech.descKey) : tech.desc} · +{cur}{unit}
-                  {!maxed && <span className="al-dev__tech-next"> → +{cur + (tech.perLevel || 0)}{unit}</span>}
-                </p>
-                {locked && <p className="al-dev__tech-lock">{t('alliance.hq.techRequiresAcademy', { n: tech.requiresAcademy })}</p>}
-                {!maxed && !locked && (
-                  <div className="al-dev__tech-foot">
-                    <span className="al-dev__costs">
-                      <span className="al-dev__cost"><span className="al-dev__cost-glory" aria-hidden>🏅</span><b>{fmt(cost)}</b></span>
-                      {['gold', 'wood', 'stone', 'iron'].filter((k) => resCost[k] > 0).map((k) => (
-                        <span key={k} className="al-dev__cost"><ResourceIcon type={k} size="sm" /><b>{fmt(resCost[k])}</b></span>
-                      ))}
-                    </span>
-                    {canManage && (
-                      <button type="button" className="al-dev__upgrade al-dev__upgrade--sm" disabled={busy} onClick={() => onUpgradeTech(tech.id)}>
-                        {t('alliance.hq.upgrade')}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          </React.Fragment>
-          );
-          })}
-        </div>
-      )}
     </div>
   );
 }

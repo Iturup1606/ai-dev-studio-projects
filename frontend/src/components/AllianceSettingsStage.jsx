@@ -34,6 +34,7 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [disbandOpen, setDisbandOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [confirmName, setConfirmName] = useState('');
   const [form, setForm] = useState({
     tag: guild.tag || '',
@@ -226,7 +227,7 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
         data-edit-key={`${tab}.btnLeave`}
         style={at('btnLeave', { left: SETTINGS.buttons.cols[0][0], top: SETTINGS.buttons.top, width: SETTINGS.buttons.cols[0][1], height: SETTINGS.buttons.height })}
         disabled={busy}
-        onClick={leave}
+        onClick={() => setLeaveOpen(true)}
       >
         <img src={allianceIcon('leave-alliance')} alt="" aria-hidden />
         {t('alliance.leave')}
@@ -242,6 +243,20 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
         <img src={allianceIcon('disband-alliance')} alt="" aria-hidden />
         {t('alliance.settings.disband')}
       </button>
+
+      {/* Выход тоже необратим: роль и вклад в альянсе теряются. */}
+      {leaveOpen && (
+        <div className="sheet-overlay" onClick={() => setLeaveOpen(false)}>
+          <div className="sheet confirm-sheet" onClick={(e) => e.stopPropagation()}>
+            <h3 className="confirm-sheet__title">{t('alliance.leave')}</h3>
+            <p className="confirm-sheet__msg">{t('alliance.members.leaveConfirm')}</p>
+            <div className="confirm-sheet__actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setLeaveOpen(false)}>{t('common.cancel')}</button>
+              <button type="button" className="btn confirm-sheet__ok" disabled={busy} onClick={leave}>{t('alliance.leave')}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Роспуск необратим, поэтому подтверждение — точным названием альянса. */}
       {disbandOpen && (

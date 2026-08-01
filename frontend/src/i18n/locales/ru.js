@@ -481,6 +481,10 @@ export default {
     sectionTitle: 'Альянс',
     topBar: { home: 'Домой' },
     dev: {
+      techLearned: 'Изучено узлов: {n}',
+      techMaxed: 'Узел изучен полностью',
+      techPick: 'Выберите узел исследования',
+      research: 'Исследовать',
       tech_combat: 'Бой',
       tech_economy: 'Экономика',
       tech_support: 'Поддержка альянса',

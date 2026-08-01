@@ -56,6 +56,8 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
   const [menuFor, setMenuFor] = useState(null);
   const [roleTarget, setRoleTarget] = useState(null);
   const [kickTarget, setKickTarget] = useState(null);
+  // Выход из альянса необратим (роль и вклад теряются), поэтому спрашиваем.
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [inviteMsg, setInviteMsg] = useState('');
   const now = Date.now();
 
@@ -120,6 +122,18 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       )}
       {kickTarget && (
         <KickSheet member={kickTarget} t={t} onClose={() => setKickTarget(null)} onConfirm={() => kick(kickTarget.id)} />
+      )}
+      {leaveOpen && (
+        <div className="sheet-overlay" onClick={() => setLeaveOpen(false)}>
+          <div className="sheet confirm-sheet" onClick={(e) => e.stopPropagation()}>
+            <h3 className="confirm-sheet__title">{t('alliance.leave')}</h3>
+            <p className="confirm-sheet__msg">{t('alliance.members.leaveConfirm')}</p>
+            <div className="confirm-sheet__actions">
+              <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={() => setLeaveOpen(false)}>{t('common.cancel')}</button>
+              <button type="button" className="btn confirm-sheet__ok" onClick={handleLeave}>{t('alliance.leave')}</button>
+            </div>
+          </div>
+        </div>
       )}
 
       <img className="al-stage__box al-mems__search-icon" src={allianceIcon('search')} alt="" aria-hidden style={at('searchIcon', { left: L.search.left + 1.4, top: L.search.top + 0.9, width: 3.4, height: 2.2 })} />
@@ -213,7 +227,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         className="al-stage__box al-stage__hit al-stage__cta al-mems__action"
         data-edit-key={`${tab}.btnManage`}
         style={at('btnManage', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
-        onClick={() => (isMagister ? onOpenSettings?.() : handleLeave())}
+        onClick={() => (isMagister ? onOpenSettings?.() : setLeaveOpen(true))}
       >
         <img src={allianceIcon(isMagister ? 'management' : 'leave-alliance')} alt="" aria-hidden className="al-mems__action-icon" />
         {isMagister ? t('alliance.members.manage') : t('alliance.leave')}

@@ -105,12 +105,44 @@ const OVERVIEW = {
   buttons: { top: 91.6, height: 4.6, cols: [[4.7, 43], [51.2, 42.8]] },
 };
 
-/** «Развитие»: две подвкладки, медальон уровня и список зданий/технологий. */
+/** «Развитие»: две подвкладки, медальон уровня и список зданий. */
 const DEVELOPMENT = {
-  subTabs: { top: 28.2, height: 2.9, cols: [[6.8, 43.2], [50.8, 42.7]] },
+  subTabs: { top: 28.2, height: 2.9, cols: [[3.5, 46.5], [50.5, 46]] },
   level: { left: 1.7, top: 32.4, width: 96.6, height: 11 },
   buildings: { left: 1.7, top: 44.4, width: 96.6, height: 55 },
-  technologies: { left: 2.6, top: 32.3, width: 94.5, height: 67 },
+};
+
+/**
+ * «Технологии» — свой фон и своя структура: панель очков, одна раскрытая
+ * категория с тремя узлами и связями, под ней три свёрнутые строки. Раскрытая
+ * категория ВСЕГДА занимает верхний блок: так нарисован фон, и переставлять
+ * рамки местами нельзя.
+ */
+const TECHNOLOGIES = {
+  points: { left: 2.6, top: 32.6, width: 94.8, height: 8.7 },
+  pointsIcon: { left: 7.4, top: 33.6, width: 11.7, height: 6.7 },
+  open: { left: 2.6, top: 42.2, width: 94.8, height: 31.7 },
+  openIcon: { left: 5.8, top: 43.5, width: 9.1, height: 4.3 },
+  openTitle: { left: 17, top: 43.5, width: 68, height: 4.3 },
+  openToggle: { left: 87, top: 43.5, width: 7, height: 4.3 },
+  nodes: [
+    { left: 15.4, top: 49.6, width: 14.4, height: 7.8 },
+    { left: 43, top: 49.6, width: 14.4, height: 7.8 },
+    { left: 70.7, top: 49.6, width: 14.3, height: 7.8 },
+  ],
+  nodeLabels: [
+    { left: 12.7, top: 58.2, width: 19.8, height: 2.4 },
+    { left: 40.3, top: 58.2, width: 19.8, height: 2.4 },
+    { left: 68, top: 58.2, width: 19.8, height: 2.4 },
+  ],
+  cost: { left: 6.9, top: 61.8, width: 85.6, height: 4.5 },
+  cta: { left: 21.8, top: 67.2, width: 56.8, height: 4.5 },
+  rows: [
+    { left: 2.6, top: 75.1, width: 94.8, height: 6 },
+    { left: 2.6, top: 82.2, width: 94.8, height: 5.9 },
+    { left: 2.6, top: 89.1, width: 94.8, height: 6.1 },
+  ],
+  rowIcon: { left: 5.8, width: 9.1 },
 };
 
 /** «Битвы»: три карточки-входа в уже работающие режимы. */
@@ -174,5 +206,5 @@ const BROWSER = {
   },
 };
 
-export const ALLIANCE_LAYOUT = { SHELL, OVERVIEW, DEVELOPMENT, BATTLES, MEMBERS, SETTINGS, BROWSER };
-export { SHELL, OVERVIEW, DEVELOPMENT, BATTLES, MEMBERS, SETTINGS, BROWSER };
+export const ALLIANCE_LAYOUT = { SHELL, OVERVIEW, DEVELOPMENT, TECHNOLOGIES, BATTLES, MEMBERS, SETTINGS, BROWSER };
+export { SHELL, OVERVIEW, DEVELOPMENT, TECHNOLOGIES, BATTLES, MEMBERS, SETTINGS, BROWSER };
