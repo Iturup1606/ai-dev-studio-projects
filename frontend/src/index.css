@@ -588,6 +588,21 @@ html, body, #root {
   background: none;
   box-shadow: none;
 }
+/* 1.9.36: у полноэкранного режима битвы отступ сверху обязателен — кнопка
+   «К битвам» лежит поверх сцены и без него накрывала заголовок раздела.
+   Правило идёт ПОСЛЕ обнуления отступов у .alliance-tab, иначе не применится. */
+.content-area--alliance .tab-content.alliance-battle-full {
+  padding-top: 46px;
+  /* Родитель — flex-контейнер, поэтому панель режима сжималась по содержимому
+     и занимала две трети экрана. Тянем её на всю ширину и вниз. */
+  flex-direction: column;
+  align-items: stretch;
+}
+/* Кнопка возврата лежит поверх сцены — её ширину не трогаем. */
+.content-area--alliance .tab-content.alliance-battle-full > *:not(.alliance-v2__back) {
+  width: 100%;
+  min-width: 0;
+}
 
 .content-area--scene {
   padding: 0;
@@ -7342,23 +7357,32 @@ html, body, #root {
 
 /* ── Alliance war continent ── */
 .war-map-shell {
-  margin: 0 -2px 18px;
+  margin: 0 0 18px;
+  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid rgba(216, 171, 77, .28);
   border-radius: 16px;
   background: linear-gradient(180deg, #160e11 0%, #0c090d 100%);
   box-shadow: 0 16px 42px rgba(0, 0, 0, .42), inset 0 1px rgba(255, 224, 150, .07);
 }
+/* 1.9.36: строка заголовка не должна растягивать экран. Бейдж «Доступ к трону»
+   и название вместе шире телефона — раньше это давало горизонтальную прокрутку
+   и обрезанный правый край (жалоба владельца: «осада не полномасштабная»). */
 .war-map-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 12px;
   padding: 13px 14px 11px;
   background: linear-gradient(90deg, rgba(72, 19, 25, .55), rgba(29, 20, 31, .82));
 }
 .war-map-head h3 {
   margin: 1px 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #f2dfb2;
   font: 700 17px/1.1 'Cinzel', serif;
   letter-spacing: .02em;
@@ -7416,7 +7440,10 @@ html, body, #root {
 .war-map-regions path:hover { fill: rgba(255, 255, 255, .05); stroke: rgba(255, 240, 200, .35); }
 
 /* ── Siege v2: карта на весь экран, экран замка, защитники, попытки ── */
-.war-map-stage--full { min-height: 240px; }
+/* 1.9.36: min-height вместе с aspect-ratio РАСТЯГИВАЛ ширину (240 × 16/9 = 427)
+   и карта вылезала за экран телефона. Ширину задаём явно — соотношение теперь
+   считает высоту от неё, а min-height только подстраховывает снизу. */
+.war-map-stage--full { min-height: 240px; width: 100%; }
 .war-map-hint {
   margin: 10px 0 2px; text-align: center; color: #b79890; font-size: 11px; letter-spacing: .02em;
 }

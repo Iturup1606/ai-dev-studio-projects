@@ -609,7 +609,14 @@
 /* 1.9.35: полноэкранные режимы битв — кнопка возврата стоит ПОВЕРХ сцены, а не
    в потоке. В потоке она занимала колонку и сдвигала все три экрана вправо
    (замечание владельца: «все 3 ушли вправо из-за кнопки „к битвам“»). */
-.alliance-battle-full { position: relative; }
+/* Полноэкранные режимы битв: ничего не должно вылезать по горизонтали, а
+   содержимое начинается ПОД кнопкой возврата — иначе она ложится на заголовок. */
+.tab-content.alliance-battle-full {
+  position: relative;
+  overflow-x: hidden;
+  padding-top: 46px;
+}
+.alliance-battle-full > * { max-width: 100%; min-width: 0; }
 .alliance-battle-full .alliance-v2__back {
   position: absolute;
   left: 8px;
