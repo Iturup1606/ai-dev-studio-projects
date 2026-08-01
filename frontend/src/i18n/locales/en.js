@@ -460,6 +460,13 @@ export default {
     },
   },
   alliance: {
+    donate: {
+      title: 'Contribute to treasury',
+      all: 'all',
+      none: 'none',
+      nothing: 'Nothing to contribute',
+      submit: 'Contribute',
+    },
     settings: {
       freeSlots: 'Free slots',
       joinOpenShort: 'Open',

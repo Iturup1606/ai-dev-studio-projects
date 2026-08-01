@@ -5,6 +5,7 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import NavIcon from './NavIcon';
 import { allianceIcon } from '../utils/allianceAssetsV3';
+import AllianceDonateSheet from './AllianceDonateSheet';
 import { ALLIANCE_LAYOUT, box } from './allianceLayoutV3';
 import { useStageBox } from './useStageEditor';
 import './AllianceStage.css';
@@ -59,6 +60,9 @@ export default function AllianceOverviewPanel({
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [editAnnounce, setEditAnnounce] = useState(false);
+  // Вклад в казну открывается отдельным листом (1.9.34): кнопка «внести всё»
+  // забирала у игрока весь запас без спроса.
+  const [donateOpen, setDonateOpen] = useState(false);
   const [draft, setDraft] = useState(guild?.announcement?.text || '');
 
   const activity = guild?.activity || {};
@@ -182,6 +186,16 @@ export default function AllianceOverviewPanel({
   return (
     <>
       {error && <p className="al-ov__error">{error}</p>}
+      {donateOpen && (
+        <AllianceDonateSheet
+          userId={userId}
+          guild={guild}
+          resources={resources}
+          onUpdate={onUpdate}
+          onUserUpdate={onUserUpdate}
+          onClose={() => setDonateOpen(false)}
+        />
+      )}
 
       {STAT_CARDS.map((card, i) => (
         <div
@@ -190,9 +204,11 @@ export default function AllianceOverviewPanel({
           data-edit-key={`${tab}.stat${i}`}
           style={at(`stat${i}`, { left: L.stats.cols[i][0], top: L.stats.top, width: L.stats.cols[i][1], height: L.stats.height })}
         >
-          <NavIcon src={allianceIcon(card.icon)} alt="" className="al-ov__stat-icon" />
-          <span className="al-ov__stat-label">{t(`alliance.overview.${card.key}`)}</span>
-          <b className="al-ov__stat-value">{statValue[card.key]}</b>
+          {/* Каждый элемент правится отдельно (1.9.34): иконка — размером,
+              подпись и число — кеглем. */}
+          <NavIcon src={allianceIcon(card.icon)} alt="" className="al-ov__stat-icon" data-edit-key={`${tab}.stat${i}.icon`} data-edit-inline="" style={at(`stat${i}.icon`, undefined)} />
+          <span className="al-ov__stat-label" data-edit-key={`${tab}.stat${i}.label`} data-edit-text="" style={at(`stat${i}.label`, undefined)}>{t(`alliance.overview.${card.key}`)}</span>
+          <b className="al-ov__stat-value" data-edit-key={`${tab}.stat${i}.value`} data-edit-text="" style={at(`stat${i}.value`, undefined)}>{statValue[card.key]}</b>
         </div>
       ))}
 
@@ -202,9 +218,9 @@ export default function AllianceOverviewPanel({
         const cellStyle = at(`today${i}`, { left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height });
         const inner = (
           <>
-            <NavIcon src={allianceIcon(row.icon)} alt="" className="al-ov__today-icon" />
-            <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
-            <b className="al-ov__today-value">{cell.used} / {cell.max}</b>
+            <NavIcon src={allianceIcon(row.icon)} alt="" className="al-ov__today-icon" data-edit-key={`${tab}.today${i}.icon`} data-edit-inline="" style={at(`today${i}.icon`, undefined)} />
+            <span className="al-ov__today-label" data-edit-key={`${tab}.today${i}.label`} data-edit-text="" style={at(`today${i}.label`, undefined)}>{t(`alliance.overview.today_${row.key}`)}</span>
+            <b className="al-ov__today-value" data-edit-key={`${tab}.today${i}.value`} data-edit-text="" style={at(`today${i}.value`, undefined)}>{cell.used} / {cell.max}</b>
           </>
         );
         // «Помощь» — не просто счётчик, а кнопка: нажатие помогает всем,
@@ -295,7 +311,9 @@ export default function AllianceOverviewPanel({
           style={at(`treas${i}`, { left: L.treasury.cols[i][0], top: L.treasury.top, width: L.treasury.cols[i][1], height: L.treasury.height })}
         >
           <ResourceIcon type={res} size="sm" />
-          {fmt(guild?.treasury?.[res] || 0)}
+          <span data-edit-key={`${tab}.treas${i}.value`} data-edit-text="" style={at(`treas${i}.value`, undefined)}>
+            {fmt(guild?.treasury?.[res] || 0)}
+          </span>
         </span>
       ))}
 
@@ -337,7 +355,7 @@ export default function AllianceOverviewPanel({
         data-edit-key={`${tab}.btnDonate`}
         style={at('btnDonate', { left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
         disabled={busy === 'donate'}
-        onClick={donateAll}
+        onClick={() => setDonateOpen(true)}
       >
         <NavIcon src={allianceIcon('weekly-chest')} alt="" className="al-ov__action-icon" />
         {t('alliance.overview.donate')}

@@ -30,7 +30,6 @@ export default function AllianceStage({
   screen,
   sections,
   guild,
-  resources,
   onHome,
   onTab,
   children,
@@ -58,7 +57,8 @@ export default function AllianceStage({
       ref={editor.stageRef}
       {...editor.handlers}
     >
-      {/* Верхняя планка: «домой» и четыре ресурса казны — каждый в свою рамку. */}
+      {/* Верхняя планка: «домой» и КАЗНА альянса (решение владельца: свои
+          ресурсы внутри альянса не показываем — там важен общий котёл). */}
       <button
         type="button"
         className="al-stage__box al-stage__hit al-stage__home"
@@ -76,7 +76,7 @@ export default function AllianceStage({
           style={at(`res${i}`, shell.res[i])}
         >
           <ResourceIcon type={res} size="sm" />
-          {fmt(Math.floor(resources?.[res] || 0))}
+          {fmt(Math.floor(guild?.treasury?.[res] || 0))}
         </span>
       ))}
 

@@ -181,8 +181,8 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
                 aria-hidden
               />
               <span className="al-mems__ident">
-                <b className="guild-member-name">{m.firstName}</b>
-                <em className="al-mems__role">{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</em>
+                <b className="guild-member-name" data-edit-key={`${tab}.memberName`} data-edit-text="" style={at('memberName', undefined)}>{m.firstName}</b>
+                <em className="al-mems__role" data-edit-key={`${tab}.memberRole`} data-edit-text="" style={at('memberRole', undefined)}>{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</em>
               </span>
               <span className="al-mems__contrib">
                 <em>

@@ -98,7 +98,10 @@
 
 .al-br__card-emblem { flex: none; display: grid; place-items: center; width: 16%; }
 /* Герб держим в своей ячейке: старый (щит с клипом) растекался на пол-карточки. */
-.al-br__card-emblem > * { width: 8cqw !important; height: 8cqw !important; font-size: 4cqw; }
+/* Герб в карточке стоит в нарисованном квадрате слева — во всю его высоту. */
+.al-br__card-emblem { width: 20%; height: 78%; }
+.al-br__card-emblem > * { width: 100% !important; height: 100% !important; font-size: 5cqw; }
+.al-br__card-emblem img { width: 100%; height: 100%; object-fit: contain; }
 .al-br__card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4cqh; }
 .al-br__card-name {
   font-family: 'Cinzel', serif;
@@ -232,8 +235,9 @@
   background: var(--tint);
   opacity: 0.55;
 }
+/* Оттенки кружков соответствуют фильтрам EMBLEM_TINTS — что выбрал, то и видишь. */
 .al-br__tint--crimson { --tint: radial-gradient(circle at 35% 30%, #e0553c, #7a1712); }
-.al-br__tint--violet { --tint: radial-gradient(circle at 35% 30%, #b07ce0, #3d1b6b); }
+.al-br__tint--violet { --tint: radial-gradient(circle at 35% 30%, #a87ee0, #3d1b6b); }
 .al-br__tint--gold { --tint: radial-gradient(circle at 35% 30%, #f0cf7a, #8a6415); }
 .al-br__tint.is-on::after { opacity: 1; box-shadow: 0 0 1.6cqw rgba(255, 200, 140, 0.6); }
 

@@ -464,6 +464,13 @@ export default {
     },
   },
   alliance: {
+    donate: {
+      title: 'Внести в казну',
+      all: 'всё',
+      none: 'нет',
+      nothing: 'Нечего вносить',
+      submit: 'Внести',
+    },
     settings: {
       freeSlots: 'Свободные места',
       joinOpenShort: 'Свободный',

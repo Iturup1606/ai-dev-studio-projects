@@ -65,8 +65,23 @@ export function allianceEmblemArt(id) {
  * Цветовые акценты герба из пакета: делаем CSS-фильтром поверх одного и того же
  * файла, а не тремя копиями каждой картинки.
  */
+/**
+ * Цветовые акценты герба (1.9.34).
+ *
+ * Гербы пакета v4 нарисованы ХОЛОДНЫМ железом, а не багровыми: прежние
+ * фильтры считались от красного и давали не тот цвет (замечание владельца
+ * «при создании цвет неправильно»). Теперь сначала переводим в серый, потом
+ * красим — так каждый акцент даёт ровно свой оттенок на любом гербе.
+ */
 export const EMBLEM_TINTS = {
-  crimson: 'none',
-  violet: 'hue-rotate(255deg) saturate(1.15)',
-  gold: 'hue-rotate(35deg) saturate(1.35) brightness(1.08)',
+  crimson: 'grayscale(1) sepia(1) saturate(6) hue-rotate(-25deg) brightness(0.95)',
+  violet: 'grayscale(1) sepia(1) saturate(5) hue-rotate(215deg) brightness(1.05)',
+  gold: 'grayscale(1) sepia(1) saturate(4) hue-rotate(-5deg) brightness(1.15)',
+};
+
+/** Цвет кружка-акцента в выборе — тот же оттенок, что даст фильтр. */
+export const TINT_SWATCH = {
+  crimson: '#c0392b',
+  violet: '#7d5bd6',
+  gold: '#d4a544',
 };

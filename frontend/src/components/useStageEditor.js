@@ -12,6 +12,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
  * Правки живут в localStorage до перезагрузки-сброса: владелец двигает блоки,
  * жмёт «Скопировать» и присылает результат — никакой серверной части здесь нет
  * и быть не должно, это инструмент разработки, а не игровая механика.
+ *
+ * 1.9.34: правится КАЖДЫЙ элемент отдельно, а не блок целиком:
+ *   • блок сцены (position: absolute) — двигается и меняет ширину/высоту в % ;
+ *   • картинка в потоке (data-edit-inline) — сдвиг transform, размер в пикселях;
+ *   • надпись (data-edit-text) — сдвиг transform, а угол меняет КЕГЛЬ шрифта.
+ * Ключ уникален у каждого элемента, поэтому соседние подписи не едут вместе.
  */
 
 const STORAGE_KEY = 'aob_alliance_layout_edit';
@@ -74,12 +80,17 @@ export default function useStageEditor(enabledByDefault = false) {
     // процентами: left/top на нём просто ничего не делают. Раньше это
     // определялось только атрибутом, и иконки альянса попадали в «блочную»
     // ветку — перетаскивание стирало заданный размер.
-    const inline = el.dataset.editInline != null
-      || getComputedStyle(el).position !== 'absolute';
+    const style = getComputedStyle(el);
+    // Текстовый элемент правим кеглем: у него нет своей коробки, и менять
+    // ширину/высоту бессмысленно.
+    const text = el.dataset.editText != null;
+    const inline = !text && (el.dataset.editInline != null || style.position !== 'absolute');
     const prev = overrides[key] || {};
     const tx = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(prev.transform || '');
     dragRef.current = {
       key,
+      text,
+      fontPx: parseFloat(style.fontSize) || 12,
       inline,
       resizing,
       startX: e.clientX,
@@ -102,6 +113,22 @@ export default function useStageEditor(enabledByDefault = false) {
     const d = dragRef.current;
     if (!d) return;
     const round = (n) => Math.round(n * 10) / 10;
+    // Текст (1.9.34): тянем за угол — меняем КЕГЛЬ, а не коробку. Просьба
+    // владельца: «двигать и увеличивать тексты и рисунки каждый отдельно».
+    if (d.text) {
+      const px = e.clientX - d.startX;
+      const py = e.clientY - d.startY;
+      setOverrides((prev) => ({
+        ...prev,
+        [d.key]: {
+          ...prev[d.key],
+          ...(d.resizing
+            ? { fontSize: `${Math.max(6, Math.round((d.fontPx + px / 4) * 10) / 10)}px` }
+            : { transform: `translate(${round(d.baseTx + px)}px, ${round(d.baseTy + py)}px)` }),
+        },
+      }));
+      return;
+    }
     if (d.inline) {
       const px = e.clientX - d.startX;
       const py = e.clientY - d.startY;

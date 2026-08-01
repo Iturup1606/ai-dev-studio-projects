@@ -204,6 +204,9 @@
   cursor: move;
   touch-action: none;
 }
+/* Надписи и картинки правятся по отдельности — у них своя подсветка (1.9.34). */
+.al-stage.is-editing [data-edit-text] { outline-color: rgba(255, 215, 120, 0.9); }
+.al-stage.is-editing [data-edit-inline] { outline-color: rgba(160, 255, 180, 0.9); }
 .al-stage.is-editing [data-edit-key]::after {
   content: '';
   position: absolute;

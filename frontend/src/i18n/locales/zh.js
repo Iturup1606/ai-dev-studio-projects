@@ -460,6 +460,13 @@ export default {
     },
   },
   alliance: {
+    donate: {
+      title: '向金库捐献',
+      all: '全部',
+      none: '不捐',
+      nothing: '没有可捐献的资源',
+      submit: '捐献',
+    },
     settings: {
       freeSlots: '空位',
       joinOpenShort: '自由加入',

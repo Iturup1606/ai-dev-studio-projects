@@ -989,7 +989,6 @@ function AllianceScreen({
         screen={screenKey}
         sections={SECTIONS}
         guild={guild}
-        resources={resources}
         onHome={onHome}
         onTab={(id) => { setTab(id); setBattleView(null); }}
       >
