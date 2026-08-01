@@ -200,3 +200,8 @@
 /* V3: иконка категории в строке технологии. */
 .al-dev__tech-icon { width: 4.2cqw; height: 4.2cqw; object-fit: contain; margin-right: 1cqw; }
 .al-dev__tech-head { display: flex; align-items: center; gap: 0.8cqw; }
+
+/* Заголовок категории технологий (V3): значок пакета + название. */
+.al-dev__tech-cat { display: flex; align-items: center; gap: 1cqw; margin: 1.2cqh 0 0.4cqh; }
+.al-dev__tech-cat b { font-family: 'Cinzel', serif; font-size: 2.6cqw; color: #f0d79b; text-transform: uppercase; letter-spacing: 0.04em; }
+.al-dev__tech-cat-icon { width: 5cqw; height: 5cqw; object-fit: contain; }

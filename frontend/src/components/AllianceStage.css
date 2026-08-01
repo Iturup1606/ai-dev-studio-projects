@@ -118,7 +118,9 @@
 .al-stage__res svg { width: 3.4cqw; height: 3.4cqw; }
 
 .al-stage__emblem { pointer-events: none; }
-.al-stage__emblem > * { width: 100% !important; height: auto !important; max-height: 100%; }
+.al-stage__emblem-symbol { font-size: 9cqw; line-height: 1; filter: drop-shadow(0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.9)); }
+.al-stage__emblem > img,
+.al-stage__emblem > span.alliance-emblem { width: 100% !important; height: auto !important; max-height: 100%; }
 
 .al-stage__ident {
   flex-direction: column;

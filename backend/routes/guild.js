@@ -541,6 +541,51 @@ function registerGuildRoutes(app, deps) {
   });
 
   /**
+   * Распустить альянс (1.9.31, вкладка «Настройки» пакета alliance-internal-v2).
+   *
+   * Действие необратимое, поэтому: только Магистр, обязательное подтверждение
+   * точным названием альянса и запрет во время активной войны — иначе война
+   * осталась бы с несуществующей стороной. Чужие профили сохраняются через
+   * saveSecondaryUser с повторным наложением, как в kick.
+   */
+  app.post('/api/guild/disband', async (req, res) => {
+    try {
+      const { userId, confirmName } = req.body || {};
+      const user = users[userId];
+      if (!user) return res.status(404).json({ error: 'not found' });
+      const guild = guilds[user.guildId];
+      if (!guild) return res.status(400).json({ error: 'not in a guild' });
+      const ag = alliance.ensureAllianceGuild(guild);
+      if (!alliance.isMagister(ag, userId)) return res.status(403).json({ error: 'Только Магистр' });
+      if (String(confirmName || '').trim() !== String(guild.name || '').trim()) {
+        return res.status(400).json({ error: 'Название не совпадает', code: 'ALLIANCE_DISBAND_NAME' });
+      }
+      if (guild.activeWar) {
+        return res.status(400).json({ error: 'Нельзя распустить альянс во время войны', code: 'ALLIANCE_DISBAND_WAR' });
+      }
+
+      const members = [...(guild.members || [])];
+      const guildId = guild.id;
+      delete guilds[guildId];
+      user.guildId = null;
+      await saveDataToDisk(userId);
+      for (const memberId of members) {
+        if (memberId === userId) continue;
+        const target = users[memberId];
+        if (target && target.guildId === guildId) target.guildId = null;
+        if (typeof saveSecondaryUser === 'function') {
+          await saveSecondaryUser(memberId, (fresh) => {
+            if (fresh.guildId === guildId) fresh.guildId = null;
+          });
+        }
+      }
+      res.json({ ok: true, disbanded: guildId, members: members.length });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  /**
    * Мои заявки (1.9.31, вкладка «МОИ ЗАЯВКИ» пакета alliance-complete-pack).
    *
    * Единственный источник правды по ОЖИДАЮЩИМ заявкам — сами альянсы

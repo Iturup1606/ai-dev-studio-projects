@@ -75,7 +75,12 @@ export default function AllianceStage({
         data-edit-key={`${bgKey}.emblem`}
         style={at('emblem', shell.emblem)}
       >
-        <AllianceEmblem emblem={guild?.emblem} size={64} />
+        {/* На фоне щит уже нарисован: у старых гербов (щит + символ + цвет)
+            показываем только символ, иначе получается щит поверх щита.
+            Новый герб пакета — картинка, она ложится в рамку как задумано. */}
+        {guild?.emblem?.art
+          ? <AllianceEmblem emblem={guild.emblem} size={64} />
+          : <span className="al-stage__emblem-symbol" aria-hidden>{guild?.emblem?.symbol || '🛡️'}</span>}
       </div>
 
       {/* Название, уровень и состав — столбиком в правой части шапки. */}

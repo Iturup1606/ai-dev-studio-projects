@@ -60,13 +60,15 @@ const SHELL = {
     ...topbar(0.8, 4.2),
     ...header(5.4, 16.6, [6, 24, 0.6]),
     tabs: { top: 22.9, height: 4.6, cols: TABS },
-    content: { left: 1.7, top: 32, width: 96.6, height: 67 },
+    // Контент начинается с полосы подвкладок: «Здания/Технологии» должны
+    // попасть в нарисованную красную рамку, а не висеть под ней.
+    content: { left: 1.7, top: 28.1, width: 96.6, height: 71 },
   },
   technologies: {
     ...topbar(0.8, 4.2),
     ...header(5.4, 16.6, [6, 24, 0.6]),
     tabs: { top: 22.6, height: 4.1, cols: TABS },
-    content: { left: 2.6, top: 32.3, width: 94.5, height: 67 },
+    content: { left: 2.6, top: 28.1, width: 94.5, height: 71 },
   },
   battles: {
     ...topbar(1, 4.4),
@@ -95,7 +97,7 @@ const OVERVIEW = {
   today: { top: 46.8, height: 9.4, cols: cols(5.5, 94.5, 3) },
   weekTitle: { left: 12, top: 57.4, width: 76, height: 2.6 },
   weekBar: { left: 6.5, top: 61.3, width: 87, height: 2.4 },
-  chests: { top: 64.3, height: 6.4, cols: cols(8, 92, 3, 6) },
+  chests: { top: 63.8, height: 6.2, cols: cols(8, 92, 3, 6) },
   treasuryTitle: { left: 25, top: 72.2, width: 50, height: 2.6 },
   treasury: { top: 75.6, height: 4.2, cols: cols(5, 95, 4) },
   announceTitle: { left: 25, top: 81.3, width: 50, height: 2.8 },
@@ -134,8 +136,8 @@ const MEMBERS = {
 const SETTINGS = {
   info: { left: 2.4, top: 31.4, width: 95.2, height: 14.5 },
   recruit: { left: 2.4, top: 46.5, width: 95.2, height: 14.6 },
-  roles: { left: 2.4, top: 61.6, width: 95.2, height: 26 },
-  notify: { left: 2.4, top: 88, width: 95.2, height: 2 },
+  roles: { left: 2.4, top: 61.4, width: 95.2, height: 19 },
+  notify: { left: 2.4, top: 82.4, width: 95.2, height: 5.4 },
   buttons: { top: 90.6, height: 5, cols: [[4.3, 43.2], [50.6, 44.9]] },
 };
 

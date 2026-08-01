@@ -9,7 +9,7 @@ import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
 import AllianceStage from '../components/AllianceStage';
-import AllianceSettingsSheet from '../components/AllianceSettingsSheet';
+import AllianceSettingsStage from '../components/AllianceSettingsStage';
 import { ALLIANCE_LAYOUT, box } from '../components/allianceLayoutV3';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { useI18n } from '../i18n';
@@ -918,7 +918,11 @@ function AllianceScreen({
   // Пять вкладок пакета V3: чата нет, пятая — «Настройки» (переписка альянса
   // живёт в почте). Порядок фиксирован картой ассетов.
   const SECTIONS = ['overview', 'development', 'battles', 'members', 'settings'];
-  const contentBox = box(ALLIANCE_LAYOUT.SHELL[tab]?.content);
+  // Экран = фон: у «Развития» их два (здания и технологии), и рамка контента
+  // берётся по экрану, а не по вкладке — иначе бокс был undefined и панель
+  // разворачивалась поверх всей сцены.
+  const screenKey = tab === 'development' ? (devTab === 'tech' ? 'technologies' : 'buildings') : tab;
+  const contentBox = box(ALLIANCE_LAYOUT.SHELL[screenKey]?.content);
 
   return (
     <div className="tab-content alliance-tab alliance-v2">
@@ -930,7 +934,7 @@ function AllianceScreen({
           вёрстка, и получались двойные рамки и «шапка на шапке». */}
       <AllianceStage
         tab={tab}
-        screen={tab === 'development' ? (devTab === 'tech' ? 'technologies' : 'buildings') : tab}
+        screen={screenKey}
         sections={SECTIONS}
         guild={guild}
         resources={resources}
@@ -952,6 +956,16 @@ function AllianceScreen({
           <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
         )}
 
+        {tab === 'settings' && (
+          <AllianceSettingsStage
+            userId={userId}
+            guild={guild}
+            myRole={myMember?.role}
+            onUpdate={updateGuild}
+            onLeave={onLeave}
+          />
+        )}
+
         {tab === 'members' && (
           <AllianceMembersStage
             userId={userId}
@@ -965,17 +979,8 @@ function AllianceScreen({
 
         {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
             живут в прокручиваемой области внутри рамки контента. */}
-        {(tab === 'development' || tab === 'settings' || (tab === 'battles' && battleView)) && (
+        {(tab === 'development' || (tab === 'battles' && battleView)) && (
           <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
-            {tab === 'settings' && (
-              <AllianceSettingsSheet
-                userId={userId}
-                guild={guild}
-                onUpdate={updateGuild}
-                onClose={() => setTab('overview')}
-                fullscreen
-              />
-            )}
             {tab === 'development' && (
               <AllianceHQPanel
                 userId={userId}

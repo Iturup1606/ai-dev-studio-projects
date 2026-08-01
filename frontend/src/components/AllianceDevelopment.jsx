@@ -31,6 +31,9 @@ const COST_ORDER = ['glory', 'gold', 'wood', 'stone', 'iron'];
 
 /** Краткая строка под названием свёрнутой карточки — как в макете. */
 /** Категории дерева технологий — иконки пакета по карте размещения. */
+/** Порядок категорий на экране «Технологии» — как в макете пакета. */
+const TECH_CATEGORIES = ['combat', 'economy', 'support', 'boss'];
+
 const TECH_ART = {
   combat: 'technology-combat',
   economy: 'technology-economy',
@@ -94,6 +97,9 @@ export default function AllianceDevelopment({
         ))}
       </div>
 
+      {/* Медальон уровня — только на «Зданиях»: на фоне технологий такой рамки
+          нет, там слева нарисованы круги категорий. */}
+      {inner === 'buildings' && (
       <div className="al-dev__level">
         <span className="al-dev__level-badge">{guild.level}</span>
         <div className="al-dev__level-body">
@@ -104,6 +110,7 @@ export default function AllianceDevelopment({
         </div>
         <span className="al-dev__level-num">{fmt(guild.gloryXp || 0)} / {fmt(guild.gloryXpNext || 0)}</span>
       </div>
+      )}
 
       {inner === 'buildings' && (
         <div className="al-dev__path">
@@ -179,7 +186,18 @@ export default function AllianceDevelopment({
 
       {inner === 'tech' && (
         <div className="al-dev__tech">
-          {techTree.map((tech) => {
+          {TECH_CATEGORIES.map((cat) => {
+          const catTechs = techTree.filter((x) => (x.category || 'combat') === cat);
+          if (!catTechs.length) return null;
+          return (
+          <React.Fragment key={cat}>
+          {/* Категория пакета: бой, экономика, поддержка, босс и осада —
+              у каждой свой значок из карты ассетов. */}
+          <div className="al-dev__tech-cat">
+            <NavIcon src={allianceIcon(TECH_ART[cat])} alt="" className="al-dev__tech-cat-icon" />
+            <b>{t(`alliance.dev.tech_${cat}`)}</b>
+          </div>
+          {catTechs.map((tech) => {
             const lvl = guild.tech?.[tech.id] || 0;
             const maxed = lvl >= tech.maxLevel;
             const unit = tech.unit || '%';
@@ -194,7 +212,6 @@ export default function AllianceDevelopment({
             return (
               <div key={tech.id} className={`al-dev__tech-row${locked ? ' is-locked' : ''}`}>
                 <div className="al-dev__tech-head">
-                  <NavIcon src={allianceIcon(TECH_ART[tech.category] || 'technology-combat')} alt="" className="al-dev__tech-icon" />
                   <b>{tech.nameKey ? t(tech.nameKey) : tech.name}</b>
                   <em>{lvl} / {tech.maxLevel}</em>
                 </div>
@@ -220,6 +237,9 @@ export default function AllianceDevelopment({
                 )}
               </div>
             );
+          })}
+          </React.Fragment>
+          );
           })}
         </div>
       )}

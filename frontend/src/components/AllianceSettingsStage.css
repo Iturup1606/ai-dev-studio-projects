@@ -1,0 +1,161 @@
+/* «Настройки» альянса (V3, 1.9.31).
+ *
+ * Рамки блоков нарисованы на фоне settings-fullscreen — здесь только
+ * содержимое. Своих панелей и окантовок не рисуем: вторая рамка поверх
+ * нарисованной читается как ошибка вёрстки.
+ */
+
+.al-set__msg {
+  position: absolute;
+  left: 6%;
+  top: 28.4%;
+  width: 88%;
+  margin: 0;
+  text-align: center;
+  font-size: 2.2cqw;
+  color: #7ee0a0;
+}
+.al-set__msg--error { color: #ff9a8a; }
+
+.al-set__panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6cqh;
+  padding: 0 2.4cqw;
+  box-sizing: border-box;
+}
+/* Три строки ролей ложатся в три нарисованные полосы панели. */
+.al-set__panel--roles { justify-content: space-around; padding: 1cqh 2.4cqw; }
+.al-set__panel--roles .al-set__row { flex: 1; }
+
+.al-set__emblem {
+  position: absolute;
+  left: 2.5%;
+  top: 12%;
+  width: 20%;
+  height: 76%;
+  display: grid;
+  place-items: center;
+}
+.al-set__emblem > * { width: 100% !important; height: auto !important; max-height: 100%; }
+.al-set__rows { margin-left: 22%; display: flex; flex-direction: column; gap: 0.6cqh; }
+
+.al-set__row {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  min-height: 3.4cqh;
+}
+.al-set__row > img { width: 3.6cqw; height: 3.6cqw; object-fit: contain; flex: none; }
+.al-set__row--title .al-set__label { font-family: 'Cinzel', serif; font-size: 2.6cqw; color: #f0d79b; }
+
+.al-set__name {
+  font-family: 'Cinzel', serif;
+  font-size: 3.2cqw;
+  color: #f0d79b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-set__label {
+  flex: 1;
+  min-width: 0;
+  font-size: 2.2cqw;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #b7a382;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-set__control { flex: none; display: flex; align-items: center; gap: 1cqw; }
+.al-set__value { font-size: 2.4cqw; color: #f0e2c4; font-variant-numeric: tabular-nums; }
+.al-set__perm {
+  max-width: 46%;
+  font-size: 1.9cqw;
+  color: #9d8c72;
+  text-align: right;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.al-set__field { display: inline-flex; align-items: center; gap: 1cqw; font-size: 2cqw; color: #8d7d67; }
+.al-set__field > span { text-transform: uppercase; }
+.al-set__field input,
+.al-set__field select,
+.al-set__control input {
+  width: 14cqw;
+  height: 3.2cqh;
+  padding: 0 1cqw;
+  border: 1px solid rgba(196, 155, 74, 0.45);
+  border-radius: 0.8cqw;
+  background: rgba(14, 10, 8, 0.8);
+  color: #f0e2c4;
+  font-size: 2.2cqw;
+}
+.al-set__field select { width: 16cqw; }
+.al-set__field input:disabled,
+.al-set__control input:disabled { opacity: 0.6; }
+
+.al-set__arts { display: flex; align-items: center; gap: 1cqw; flex-wrap: wrap; }
+.al-set__art {
+  width: 7cqw;
+  height: 7cqw;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.8cqw;
+  background: transparent;
+  cursor: pointer;
+}
+.al-set__art img { width: 100%; height: 100%; object-fit: contain; opacity: 0.5; }
+.al-set__art.is-on img { opacity: 1; }
+.al-set__art.is-on { border-color: rgba(226, 86, 58, 0.85); }
+
+.al-set__tint {
+  padding: 0.3cqh 1.2cqw;
+  border: 1px solid rgba(196, 155, 74, 0.35);
+  border-radius: 0.8cqw;
+  background: transparent;
+  color: #9d8c72;
+  font-size: 1.8cqw;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.al-set__tint.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.85); }
+
+.al-set__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8cqw;
+  padding: 0.4cqh 1.4cqw;
+  border: 1px solid rgba(196, 155, 74, 0.4);
+  border-radius: 1cqw;
+  background: transparent;
+  color: #9d8c72;
+  font-size: 1.9cqw;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.al-set__pill img { width: 2.8cqw; height: 2.8cqw; object-fit: contain; }
+.al-set__pill.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.9); }
+.al-set__pill:disabled { cursor: default; opacity: 0.6; }
+
+.al-set__notify {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  font-size: 2.1cqw;
+  color: #b7a382;
+  white-space: nowrap;
+}
+.al-set__notify img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; }
+
+.al-set__action { gap: 1.2cqw; font-size: 2.6cqw; }
+.al-set__action img { width: 4cqw; height: 4cqw; object-fit: contain; }
+.al-set__action--danger { color: #ffb3a6; }
+.al-set__action:disabled { opacity: 0.45; }
+
+.al-set__disband { max-width: 380px; }
+.al-set__disband .intro-input { margin: 10px 0 4px; }
