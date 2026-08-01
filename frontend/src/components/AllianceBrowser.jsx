@@ -281,12 +281,6 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
         <div className="al-stage__editor">
           <button
             type="button"
-            className={`al-stage__editor-btn${editor.editing ? ' is-on' : ''}`}
-            onClick={() => editor.setEditing(!editor.editing)}
-            title={t('alliance.editor.toggle')}
-          >✎</button>
-          <button
-            type="button"
             className={`al-stage__editor-btn${blank ? ' is-on' : ''}`}
             onClick={() => {
               const next = !blank;

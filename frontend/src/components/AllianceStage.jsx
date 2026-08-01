@@ -37,7 +37,8 @@ export default function AllianceStage({
   const { t } = useI18n();
   const bgKey = screen || tab;
   const shell = SHELL[bgKey] || SHELL.overview;
-  // Режим правки: владелец включает «✎», двигает блоки и забирает координаты.
+  // Режим правки раскладки: кнопка «✎» убрана с экрана (решение владельца),
+  // сам редактор оставлен в коде — вернуть его можно одной кнопкой.
   const editor = useStageEditor(bgKey);
   const [copied, setCopied] = useState('');
   // «Пустой фон» (просьба владельца): рисунок пакета убирается, и экран остаётся
@@ -150,14 +151,8 @@ export default function AllianceStage({
         {children}
       </StageEditContext.Provider>
 
-      {/* Меню правки: «✎» включает перетаскивание, «⧉» кладёт координаты в буфер. */}
+      {/* «□» — пустой фон под свои картинки. Кнопка правки убрана. */}
       <div className="al-stage__editor">
-        <button
-          type="button"
-          className={`al-stage__editor-btn${editor.editing ? ' is-on' : ''}`}
-          onClick={() => editor.setEditing(!editor.editing)}
-          title={t('alliance.editor.toggle')}
-        >✎</button>
         <button
           type="button"
           className={`al-stage__editor-btn${blank ? ' is-on' : ''}`}
