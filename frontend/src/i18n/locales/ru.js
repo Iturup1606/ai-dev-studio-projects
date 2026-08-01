@@ -505,6 +505,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     // Пять разделов альянса по макету alliance-ui-pack-v1 (1.9.22).
     sections: { overview: 'Обзор', development: 'Развитие', battles: 'Битвы', members: 'Участники', chat: 'Чат' , settings: 'Настройки' },
     overview: {
+      noCrystals: 'Нет алмазов для вклада',
+      donateCrystalsConfirm: 'Внести {n} алмазов в казну альянса?',
       glory: 'Слава',
       power: 'Мощь',
       members: 'Участники',

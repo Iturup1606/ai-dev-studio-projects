@@ -114,9 +114,10 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
       <div className="al-stage__box al-tech__cost" data-edit-key={`${tab}.techCost`} style={at('techCost', L.cost)}>
         {picked && !pickedMaxed && cost ? (
           <>
-            <span className="al-tech__cost-cell"><span className="al-tech__glory" aria-hidden>🏅</span>{fmt(cost.glory)}</span>
-            {['gold', 'wood', 'stone', 'iron'].filter((k) => cost.res[k] > 0).map((k) => (
-              <span key={k} className="al-tech__cost-cell"><ResourceIcon type={k} size="xs" />{fmt(cost.res[k])}</span>
+            {['gold', 'wood', 'stone', 'iron', 'crystals'].filter((k) => cost.res[k] > 0).map((k) => (
+              <span key={k} className={`al-tech__cost-cell${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}`}>
+                <ResourceIcon type={k} size="xs" />{fmt(cost.res[k])}
+              </span>
             ))}
           </>
         ) : (

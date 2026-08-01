@@ -31,7 +31,8 @@ const BUILDING_ART = {
   academy: 'building-academy',
 };
 
-const COST_ORDER = ['glory', 'gold', 'wood', 'stone', 'iron'];
+// 1.9.32: славы прокачки в стоимости больше нет — только казна и алмазы.
+const COST_ORDER = ['gold', 'wood', 'stone', 'iron', 'crystals'];
 
 /** Краткая строка под названием карточки — как в макете. */
 function buildingSummary(id, guild, t) {
@@ -88,9 +89,17 @@ export default function AllianceDevelopment({
         const lvl = guild.buildings?.[b.id] || 1;
         const maxed = lvl >= b.maxLevel;
         const scale = Math.pow(b.costScale || 1.4, lvl);
-        const cost = maxed ? null : Object.fromEntries(
-          Object.entries(b.baseCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
-        );
+        // Алмазы включаются с уровня crystalCost.from и растут линейно —
+        // повторяем формулу сервера (alliance-config.buildingCrystalCost).
+        const nextLvl = lvl + 1;
+        const cc = b.crystalCost;
+        const crystals = cc?.perLevel && nextLvl >= cc.from ? cc.perLevel * (nextLvl - cc.from + 1) : 0;
+        const cost = maxed ? null : {
+          ...Object.fromEntries(
+            Object.entries(b.baseCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
+          ),
+          ...(crystals ? { crystals } : {}),
+        };
         const open = openId === b.id;
         const summary = buildingSummary(b.id, guild, t);
         const name = b.nameKey ? t(b.nameKey) : b.name;
@@ -151,10 +160,8 @@ export default function AllianceDevelopment({
                   </p>
                   <div className="al-dev__costs">
                     {COST_ORDER.filter((k) => cost?.[k] > 0).map((k) => (
-                      <span key={k} className="al-dev__cost">
-                        {k === 'glory'
-                          ? <img src={allianceIcon('glory')} alt="" aria-hidden className="al-dev__cost-icon" />
-                          : <ResourceIcon type={k} size="sm" />}
+                      <span key={k} className={`al-dev__cost${k === 'crystals' ? ' al-dev__cost--premium' : ''}`}>
+                        <ResourceIcon type={k} size="sm" />
                         <b>{fmt(cost[k])}</b>
                       </span>
                     ))}

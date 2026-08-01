@@ -40,6 +40,9 @@ const TODAY_ROWS = [
 
 const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
 
+/** Шаг вклада алмазами: премиум вносится порциями, а не «всё сразу». */
+const CRYSTAL_DONATE_STEP = 100;
+
 export default function AllianceOverviewPanel({
   userId,
   guild,
@@ -111,6 +114,9 @@ export default function AllianceOverviewPanel({
    * «Внести ресурсы» — отправляет в казну ВСЁ, что есть у игрока (решение
    * владельца: одна кнопка вместо формы с четырьмя полями).
    *
+   * Алмазы кнопка НЕ трогает: премиум-валюту нельзя списывать одним нажатием
+   * «внести всё». Для них отдельная кнопка с подтверждением — см. donateCrystals.
+   *
    * Сколько реально зачислится, решает сервер: у казны есть вместимость от
    * уровня Сокровищницы, лишнее он отсекает и возвращает принятые суммы —
    * клиент ничего не считает сам, иначе цифры разъехались бы.
@@ -123,6 +129,33 @@ export default function AllianceOverviewPanel({
       const payload = { userId };
       for (const res of TREASURY_RES) payload[res] = Math.floor(resources?.[res] || 0);
       const data = await api('/api/alliance/treasury/donate', payload);
+      if (data.alliance) onUpdate?.(data.alliance);
+      if (data.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  /**
+   * Вклад алмазами (1.9.32): улучшения зданий и сильные технологии стоят
+   * алмазов, и кто-то должен их внести. Фиксированный шаг и подтверждение —
+   * премиум-валюта не должна утекать случайным нажатием.
+   */
+  async function donateCrystals() {
+    if (busy) return;
+    const have = Math.floor(resources?.crystals || 0);
+    const amount = Math.min(CRYSTAL_DONATE_STEP, have);
+    if (!amount) {
+      setError(t('alliance.overview.noCrystals'));
+      return;
+    }
+    if (!window.confirm(t('alliance.overview.donateCrystalsConfirm', { n: amount }))) return;
+    setBusy('crystals');
+    setError('');
+    try {
+      const data = await api('/api/alliance/treasury/donate', { userId, crystals: amount });
       if (data.alliance) onUpdate?.(data.alliance);
       if (data.user) onUserUpdate?.(data.user);
     } catch (e) {
@@ -241,6 +274,19 @@ export default function AllianceOverviewPanel({
       })}
 
       <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.treasuryTitle`} style={at('treasuryTitle', L.treasuryTitle)}>{t('alliance.overview.treasury')}</div>
+      {/* Алмазы казны — маленькой кнопкой в заголовке блока: вкладывает
+          фиксированную порцию, чтобы было чем платить за улучшения. */}
+      <button
+        type="button"
+        className="al-stage__box al-stage__hit al-ov__crystals"
+        style={at('treasuryCrystals', { left: 74, top: L.treasuryTitle.top, width: 22, height: L.treasuryTitle.height })}
+        disabled={busy === 'crystals'}
+        onClick={donateCrystals}
+      >
+        <ResourceIcon type="crystals" size="xs" />
+        {fmt(guild?.treasury?.crystals || 0)}
+        <em>+{CRYSTAL_DONATE_STEP}</em>
+      </button>
       {TREASURY_RES.map((res, i) => (
         <span
           key={res}

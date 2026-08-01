@@ -28,8 +28,6 @@ function mockUser(id = 'u1') {
   return {
     id,
     firstName: 'Test',
-    allianceGlory: 500,
-    allianceGloryDonated: 0,
     resources: { gold: 1000, wood: 500, stone: 500, iron: 100 },
   };
 }
@@ -365,10 +363,24 @@ describe('технологии альянса — реальные эффект�
 // ── Фикс 4: казна-стоимости зданий и техов ──
 
 describe('казна тратит 4 ресурса на апгрейды (1.6.0)', () => {
-  it('buildingUpgradeCost включает wood/stone/iron', () => {
+  it('buildingUpgradeCost включает все ресурсы казны, славы прокачки в нём нет', () => {
+    // 1.9.32: улучшения оплачиваются только казной — четыре ресурса, а с
+    // определённого уровня ещё и алмазы.
     const cost = config.buildingUpgradeCost('council_hall', 2);
-    assert.ok(cost.glory > 0 && cost.gold > 0);
-    assert.ok(cost.wood > 0 && cost.stone > 0 && cost.iron > 0, 'стоимость во всех ресурсах казны');
+    assert.equal(cost.glory, undefined, 'старой славы в стоимости быть не должно');
+    assert.ok(cost.gold > 0 && cost.wood > 0 && cost.stone > 0 && cost.iron > 0);
+    assert.equal(cost.crystals, undefined, 'на низких уровнях алмазы не берём');
+  });
+
+  it('с высокого уровня здание требует ещё и алмазы', () => {
+    const cheap = config.buildingUpgradeCost('council_hall', 4);
+    const pricey = config.buildingUpgradeCost('council_hall', 6);
+    assert.equal(cheap.crystals, undefined);
+    assert.ok(pricey.crystals > 0, 'алмазы включаются с пятого уровня');
+    // Алмазы растут линейно: экспонента на премиум-валюте сделала бы верхние
+    // уровни недостижимыми.
+    assert.ok(config.buildingUpgradeCost('council_hall', 7).crystals
+      - pricey.crystals === pricey.crystals - config.buildingUpgradeCost('council_hall', 5).crystals);
   });
 
   it('techResourceCost масштабируется costScale', () => {
@@ -592,14 +604,16 @@ describe('звёзды активности (1.6.0)', () => {
     const guild = alliance.ensureAllianceGuild(mockGuild());
     const guilds = { g1: guild };
     user.guildId = 'g1';
-    alliance.awardAllianceGlory(user, 'pve_win', guilds, 'g1');
+    alliance.awardAllianceActivity(user, 'pve_win', guilds, 'g1');
     assert.equal(user.allianceActivity.stars, 1, 'звезда за бой');
-    alliance.awardAllianceGlory(user, 'pvp_win', guilds, 'g1');
+    alliance.awardAllianceActivity(user, 'pvp_win', guilds, 'g1');
     assert.equal(user.allianceActivity.stars, 1, 'вторая боевая победа в тот же день не даёт звезду');
-    alliance.awardAllianceGlory(user, 'boss_hit', guilds, 'g1');
+    alliance.awardAllianceActivity(user, 'boss_hit', guilds, 'g1');
     assert.equal(user.allianceActivity.stars, 2, 'звезда за босса/осаду');
-    alliance.donateGlory(user, guild, 10);
-    assert.equal(user.allianceActivity.stars, 3, 'звезда за донат');
+    // 1.9.32: звезда за вклад — теперь за ресурсы в казну, славы прокачки нет.
+    user.resources = { gold: 1000, wood: 0, stone: 0, iron: 0, crystals: 0 };
+    alliance.donateTreasury(user, guild, { gold: 1000 });
+    assert.equal(user.allianceActivity.stars, 3, 'звезда за вклад в казну');
     alliance.clickHelp(user, guild, {});
     assert.ok(user.allianceActivity.stars <= 3, 'кап 3 звезды в день');
     assert.equal(user.allianceActivity.weekStars, 3);
@@ -611,10 +625,10 @@ describe('звёзды активности (1.6.0)', () => {
     const user = mockUser();
     const guild = alliance.ensureAllianceGuild(mockGuild());
     user.guildId = 'g1';
-    alliance.awardAllianceGlory(user, 'pve_win', { g1: guild }, 'g1');
+    alliance.awardAllianceActivity(user, 'pve_win', { g1: guild }, 'g1');
     // «Вчера»: сдвигаем dayKey назад — следующее начисление открывает новый день.
     user.allianceActivity.dayKey = '2000-01-01';
-    alliance.awardAllianceGlory(user, 'pve_win', { g1: guild }, 'g1');
+    alliance.awardAllianceActivity(user, 'pve_win', { g1: guild }, 'g1');
     assert.equal(user.allianceActivity.stars, 1, 'дневной счётчик сброшен');
     assert.equal(user.allianceActivity.weekStars, 2, 'недельный накоплен');
   });
@@ -623,12 +637,12 @@ describe('звёзды активности (1.6.0)', () => {
     const user = mockUser();
     const guild = alliance.ensureAllianceGuild(mockGuild());
     user.guildId = 'g1';
-    alliance.awardAllianceGlory(user, 'pve_win', { g1: guild }, 'g1');
+    alliance.awardAllianceActivity(user, 'pve_win', { g1: guild }, 'g1');
     const guildStars = guild.activity.stars;
     // Профиль откачен (свежая копия), повтор op с sharedApplied:
     const freshUser = mockUser();
     freshUser.guildId = 'g1';
-    alliance.awardAllianceGlory(freshUser, 'pve_win', { g1: guild }, 'g1', { sharedApplied: true });
+    alliance.awardAllianceActivity(freshUser, 'pve_win', { g1: guild }, 'g1', { sharedApplied: true });
     assert.equal(freshUser.allianceActivity.stars, 1, 'user-side звезда восстановлена');
     assert.equal(guild.activity.stars, guildStars, 'общий счётчик без дубля');
   });
@@ -637,7 +651,7 @@ describe('звёзды активности (1.6.0)', () => {
     const user = mockUser('u1');
     const guild = alliance.ensureAllianceGuild(mockGuild('u1'));
     user.guildId = 'g1';
-    alliance.awardAllianceGlory(user, 'pve_win', { g1: guild }, 'g1');
+    alliance.awardAllianceActivity(user, 'pve_win', { g1: guild }, 'g1');
     const pub = alliance.publicAlliance(guild, { u1: user }, () => 0, { forUserId: 'u1' });
     assert.equal(pub.activity.myStars, 1);
     assert.equal(pub.activity.myToday, 1);

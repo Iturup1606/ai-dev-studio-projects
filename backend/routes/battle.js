@@ -123,7 +123,7 @@ function registerBattleRoutes(app, deps) {
     buildBattleTeamSnapshot,
     heroPower,
     buildCombatReport,
-    awardAllianceGlory,
+    awardAllianceActivity,
     spawnAllianceChest,
     allianceCombatBonusForUser,
     currentSeasonCombatModifier,
@@ -552,7 +552,7 @@ function registerBattleRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
-      awardAllianceGlory?.(user, 'pve_win');
+      awardAllianceActivity?.(user, 'pve_win');
       bumpModeWin(user, isMap ? 'map' : 'dungeon');
       if (isMap && worldIdx != null && stageIdx != null) {
         updateMapProgressOnWin(user, worldIdx, stageIdx);
@@ -782,7 +782,7 @@ function registerBattleRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
-      awardAllianceGlory?.(user, 'pvp_win');
+      awardAllianceActivity?.(user, 'pvp_win');
       if (!isBot) bumpModeWin(user, 'pvp'); // Champions/Aphrodites — только реальные PvP-победы
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
     } else user.losses = (user.losses || 0) + 1;
@@ -956,7 +956,7 @@ function registerBattleRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       user.heroDust = (user.heroDust || 0) + 3; // 1.4.5: пыль за победу ×1.5 (было +2)
       addLordXpServer(user, LORD_XP_PER_BATTLE);
-      awardAllianceGlory?.(user, 'tower_floor');
+      awardAllianceActivity?.(user, 'tower_floor');
       bumpModeWin(user, 'tower');
     } else user.losses = (user.losses || 0) + 1;
 

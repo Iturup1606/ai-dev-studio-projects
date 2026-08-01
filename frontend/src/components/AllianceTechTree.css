@@ -63,7 +63,7 @@
   color: #f0e2c4;
   font-variant-numeric: tabular-nums;
 }
-.al-tech__glory { font-size: 2.4cqw; }
+.al-tech__cost-cell--premium { color: #c9a0ff; }
 .al-tech__cost-empty { font-size: 2.1cqw; color: #8d7d67; }
 
 .al-tech__cta { font-size: 2.8cqw; }

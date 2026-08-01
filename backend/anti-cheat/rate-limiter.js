@@ -59,7 +59,6 @@ const DEFAULT_LIMITS = {
   '/api/guild/create': { windowMs: 60_000, max: 3 },
   '/api/guild/join': { windowMs: 60_000, max: 10 },
   '/api/guild/boss/attack': { windowMs: 60_000, max: 15 },
-  '/api/alliance/donate-glory': { windowMs: 60_000, max: 20 },
   '/api/alliance/treasury/donate': { windowMs: 60_000, max: 20 },
   '/api/alliance/building/upgrade': { windowMs: 60_000, max: 15 },
   '/api/alliance/tech/upgrade': { windowMs: 60_000, max: 15 },

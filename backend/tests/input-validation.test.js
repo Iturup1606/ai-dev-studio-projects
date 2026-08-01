@@ -94,27 +94,28 @@ test('convertResourceToMaterial: мусорные batches → ok:false', () => {
   assert.equal(convertResourceToMaterial(materialsUser(), resType).ok, true, 'дефолт 1');
 });
 
-test('donateGlory: мусорный amount → ok:false, слава и статистика гильдии целы', () => {
+test('donateTreasury: мусорные суммы игнорируются, казна и XP целы', () => {
+  // 1.9.32: пожертвование славой убрано — вклад идёт ресурсами в казну, и
+  // проверка мусора переехала сюда.
   for (const bad of GARBAGE) {
-    const user = { id: 'u1', allianceGlory: 100 };
+    const user = { id: 'u1', resources: { gold: 100, wood: 0, stone: 0, iron: 0, crystals: 0 } };
     const guild = alliance.ensureAllianceGuild({ id: 'g1', name: 'T', icon: '🛡️', members: ['u1'] });
     const xpBefore = guild.gloryXp;
-    const r = alliance.donateGlory(user, guild, bad);
-    assert.equal(r.ok, false, `amount=${String(bad)} отклонён`);
-    assert.equal(user.allianceGlory, 100, 'слава игрока не испорчена');
+    const donated = alliance.donateTreasury(user, guild, { gold: bad });
+    assert.deepEqual(donated, {}, `gold=${String(bad)} отклонён`);
+    assert.equal(user.resources.gold, 100, 'ресурсы игрока не испорчены');
     assert.equal(guild.gloryXp, xpBefore, 'XP гильдии не испорчен');
   }
-  const user = { id: 'u1', allianceGlory: 100 };
+  const user = { id: 'u1', resources: { gold: 100, wood: 0, stone: 0, iron: 0, crystals: 0 } };
   const guild = alliance.ensureAllianceGuild({ id: 'g1', name: 'T', icon: '🛡️', members: ['u1'] });
-  const ok = alliance.donateGlory(user, guild, 40);
-  assert.equal(ok.ok, true);
-  assert.equal(ok.donated, 40);
-  // Сумма больше баланса — донатится весь баланс (поведение сохранено).
-  const user2 = { id: 'u2', allianceGlory: 50 };
+  const ok = alliance.donateTreasury(user, guild, { gold: 40 });
+  assert.equal(ok.gold, 40);
+  assert.equal(guild.treasury.gold, 40);
+  // Больше, чем есть у игрока — вносится весь остаток (поведение сохранено).
+  const user2 = { id: 'u2', resources: { gold: 50, wood: 0, stone: 0, iron: 0, crystals: 0 } };
   const guild2 = alliance.ensureAllianceGuild({ id: 'g2', name: 'T2', icon: '🛡️', members: ['u2'] });
-  const all = alliance.donateGlory(user2, guild2, 999999);
-  assert.equal(all.ok, true);
-  assert.equal(all.donated, 50);
+  const all = alliance.donateTreasury(user2, guild2, { gold: 999999 });
+  assert.equal(all.gold, 50);
 });
 
 // ── Контракт по исходнику: роуты используют parseBoundedInt и 400 ──

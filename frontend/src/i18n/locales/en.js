@@ -501,6 +501,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     // Five alliance sections per alliance-ui-pack-v1 (1.9.22).
     sections: { overview: 'Overview', development: 'Development', battles: 'Battles', members: 'Members', chat: 'Chat' , settings: 'Settings' },
     overview: {
+      noCrystals: 'No diamonds to contribute',
+      donateCrystalsConfirm: 'Contribute {n} diamonds to the alliance treasury?',
       glory: 'Glory',
       power: 'Power',
       members: 'Members',

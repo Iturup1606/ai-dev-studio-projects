@@ -242,7 +242,6 @@ const IDEMPOTENT_ROUTES = [
 
 // Шаг D: alliance-роуты живут в routes/alliance.js — контракт по его исходнику.
 const ALLIANCE_IDEMPOTENT_ROUTES = [
-  '/api/alliance/donate-glory',
   '/api/alliance/treasury/donate',
   '/api/alliance/forts/attack',
 ];

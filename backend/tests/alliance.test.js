@@ -10,8 +10,6 @@ function mockUser(id = 'u1') {
   return {
     id,
     firstName: 'Test',
-    allianceGlory: 500,
-    allianceGloryDonated: 0,
     resources: { gold: 1000, wood: 500, stone: 500, iron: 100 },
   };
 }
@@ -34,25 +32,36 @@ function mockGuild(ownerId = 'u1') {
   };
 }
 
-describe('alliance glory', () => {
-  it('donates glory and levels alliance', () => {
+describe('уровень альянса двигают вклады, а не отдельная валюта (1.9.32)', () => {
+  it('вклад ресурсов в казну даёт опыт альянса', () => {
     const user = mockUser();
     const guild = alliance.ensureAllianceGuild(mockGuild());
-    const result = alliance.donateGlory(user, guild, 200);
-    assert.equal(result.ok, true);
-    assert.equal(result.donated, 200);
-    assert.equal(user.allianceGlory, 300);
-    assert.equal(guild.gloryXp, 200);
+    user.resources = { gold: 100000, wood: 0, stone: 0, iron: 0, crystals: 0 };
+    const donated = alliance.donateTreasury(user, guild, { gold: 100000 });
+    assert.equal(donated.gold, 100000);
+    assert.equal(guild.gloryXp, alliance.allianceXpForContribution({ gold: 100000 }));
+    assert.ok(guild.gloryXp > 0, 'иначе уровень альянса некому двигать');
   });
 
-  it('awards glory from sources', () => {
+  it('алмазы в казне ценятся дороже мягких ресурсов', () => {
+    const perCrystal = alliance.allianceXpForContribution({ crystals: 1 });
+    const perThousandGold = alliance.allianceXpForContribution({ gold: 1000 });
+    assert.ok(perCrystal > perThousandGold, 'премиум-вклад должен отличаться от мешка дерева');
+  });
+
+  it('старой «славы прокачки» больше нет ни как валюты, ни как механики', () => {
+    // Владелец убрал её: улучшения оплачиваются казной. Проверяем, что API
+    // действительно исчез, а не остался «на всякий случай».
+    assert.equal(typeof alliance.donateGlory, 'undefined');
+    assert.equal(typeof alliance.awardAllianceGlory, 'undefined');
+  });
+
+  it('бой по-прежнему отмечает недельную активность', () => {
     const user = mockUser();
     const guild = alliance.ensureAllianceGuild(mockGuild());
-    const guilds = { g1: guild };
     user.guildId = 'g1';
-    const amount = alliance.awardAllianceGlory(user, 'pve_win', guilds, 'g1');
-    assert.ok(amount >= 12);
-    assert.ok(user.allianceGlory >= amount);
+    alliance.awardAllianceActivity(user, 'pve_win', { g1: guild }, 'g1');
+    assert.ok((user.allianceActivity?.weekStars || 0) > 0, 'звезда активности должна начисляться');
   });
 });
 
@@ -582,7 +591,7 @@ describe('alliance donate — идемпотентность shared-мутаци
     let saves = 0;
     const storage = { async loadUser() { return JSON.parse(JSON.stringify(pristine)); } };
     const withConflictRetry = createConflictRetry({ users, storage, migratePlayerProfile: () => {} });
-    const publicState = (u) => ({ id: u.id, resources: u.resources, allianceGlory: u.allianceGlory });
+    const publicState = (u) => ({ id: u.id, resources: u.resources });
     const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
     async function saveDataToDisk() {
       saves += 1;
@@ -634,22 +643,24 @@ describe('alliance donate — идемпотентность shared-мутаци
     }
   });
 
-  it('донат славы при conflict-retry не даёт двойной XP альянса', async () => {
+  it('вклад в казну при conflict-retry не даёт двойной XP альянса', async () => {
+    // Опыт альянса теперь начисляется за вклад ресурсами (1.9.32), поэтому
+    // защита от двойного начисления переехала сюда с доната славы.
     const pristine = mockUser('retry_u2');
     pristine.guildId = 'g1';
     const guild = alliance.ensureAllianceGuild(mockGuild('retry_u2'));
     const { server, users } = await makeRetryServer(pristine, guild);
     try {
-      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/donate-glory`, {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/treasury/donate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-request-id': 'req-glory-retry-1' },
-        body: JSON.stringify({ userId: 'retry_u2', amount: 200 }),
+        body: JSON.stringify({ userId: 'retry_u2', gold: 500 }),
       });
       assert.equal(res.status, 200);
-      assert.equal(guild.gloryXp, 200, 'XP альянса начислен один раз');
-      assert.equal(guild.memberStats.retry_u2.gloryDonated, 200, 'статистика доната без дубля');
-      assert.equal(users.retry_u2.allianceGlory, 300, 'с перечитанного профиля списано один раз');
-      assert.equal(users.retry_u2.allianceGloryDonated, 200);
+      const expectedXp = alliance.allianceXpForContribution({ gold: 500 });
+      assert.equal(guild.gloryXp, expectedXp, 'XP альянса начислен один раз');
+      assert.equal(guild.treasury.gold, 500, 'казна пополнена один раз');
+      assert.equal(users.retry_u2.resources.gold, 500, 'с перечитанного профиля списано один раз');
     } finally {
       server.close();
     }

@@ -29,50 +29,49 @@ function makeHarness({ freshUser, op, publicState }) {
   return { users, withIdempotentResult, op: wrappedOp, saves: () => saves, opCalls: () => opCalls };
 }
 
-// ── alliance/donate-glory: реальная donateGlory из alliance.js ──
+// ── alliance/treasury/donate: реальная donateTreasury из alliance.js ──
+// (1.9.32: пожертвование славой убрано, вклад идёт ресурсами в казну)
 
 function makeDonateHarness() {
   const guild = alliance.ensureAllianceGuild({ id: 'g1', name: 'Test', icon: '🛡️', members: [USER_ID] });
   return makeHarness({
-    freshUser: () => ({ id: USER_ID, allianceGlory: 100, resources: {} }),
-    publicState: (u) => ({ id: u.id, allianceGlory: u.allianceGlory }),
+    freshUser: () => ({ id: USER_ID, resources: { gold: 100, wood: 0, stone: 0, iron: 0, crystals: 0 } }),
+    publicState: (u) => ({ id: u.id, resources: u.resources }),
     op: async (user, markResult, saveDataToDisk, publicState) => {
       if (!user) return { status: 404, body: { error: 'not found' } };
-      const donated = alliance.donateGlory(user, guild, 40);
-      if (!donated.ok) return { status: 400, body: { error: donated.error } };
-      const result = { status: 200, body: { ...donated, user: publicState(user) } };
+      const donated = alliance.donateTreasury(user, guild, { gold: 40 });
+      if (!Object.keys(donated).length) return { status: 400, body: { error: 'Ничего не зачислено' } };
+      const result = { status: 200, body: { donated: donated.gold, user: publicState(user) } };
       markResult(result);
       await saveDataToDisk();
       return result;
     },
+    guild,
   });
 }
 
-test('donate-glory replay: пожертвование списано один раз', async () => {
+test('вклад в казну replay: списан один раз', async () => {
   const h = makeDonateHarness();
 
   const first = await h.withIdempotentResult(USER_ID, 'req-donate-1', h.op);
   assert.equal(first.status, 200);
   assert.equal(first.body.donated, 40);
-  assert.equal(h.users[USER_ID].allianceGlory, 60);
-  assert.equal(h.users[USER_ID].allianceGloryDonated, 40);
+  assert.equal(h.users[USER_ID].resources.gold, 60);
 
   const replay = await h.withIdempotentResult(USER_ID, 'req-donate-1', h.op);
   assert.equal(replay.status, 200);
   assert.equal(replay.body.donated, 40, 'тот же сохранённый результат');
-  assert.equal(h.users[USER_ID].allianceGlory, 60, 'второго списания славы нет');
-  assert.equal(h.users[USER_ID].allianceGloryDonated, 40, 'двойного пожертвования нет');
+  assert.equal(h.users[USER_ID].resources.gold, 60, 'второго списания ресурсов нет');
   assert.equal(h.opCalls(), 1, 'op не исполнялся повторно');
   assert.equal(h.saves(), 1);
 });
 
-test('donate-glory: новый requestId — новое пожертвование', async () => {
+test('вклад в казну: новый requestId — новое пожертвование', async () => {
   const h = makeDonateHarness();
   await h.withIdempotentResult(USER_ID, 'req-donate-1', h.op);
   const second = await h.withIdempotentResult(USER_ID, 'req-donate-2', h.op);
   assert.equal(second.status, 200);
-  assert.equal(h.users[USER_ID].allianceGlory, 20);
-  assert.equal(h.users[USER_ID].allianceGloryDonated, 80);
+  assert.equal(h.users[USER_ID].resources.gold, 20);
   assert.equal(h.opCalls(), 2);
 });
 

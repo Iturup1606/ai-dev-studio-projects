@@ -2381,7 +2381,7 @@ registerQuestRoutes(app, {
   ensureAccountExpertise,
   getResearchEffect,
   capRewardCrystals,
-  awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guildsRef, user?.guildId),
+  awardAllianceActivity: (user, source) => alliance.awardAllianceActivity(user, source, guildsRef, user?.guildId),
   addMaterial,
   // Порог активности с материалами выбирает их детерминированно (сид — день +
   // порог + игрок), как пороги мирового босса: повтор запроса даст те же id.
@@ -2711,10 +2711,9 @@ function publicState(user, { lite = false } = {}) {
     seasonFinale: publicSeasonFinale(user, battleTeamPower(user)),
     bloodRubies: user.bloodRubies || 0,
     // Слава (1.9.32) — рейтинг игрока: копится за победы в PvP, тратить её
-    // нельзя. allianceGlory ниже — это ДРУГОЕ: валюта пожертвований альянсу.
+    // нельзя. Старой «славы прокачки» (allianceGlory) больше нет: улучшения
+    // альянса оплачиваются казной — ресурсами и алмазами (1.9.32).
     glory: user.glory || 0,
-    allianceGlory: user.allianceGlory || 0,
-    allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),
     realShopPurchases: user.realShopPurchases || [],
     ownedCosmetics: user.ownedCosmetics || [],
@@ -4807,7 +4806,7 @@ registerBattleRoutes(app, {
   buildBattleTeamSnapshot,
   heroPower,
   buildCombatReport,
-  awardAllianceGlory: (user, source) => alliance.awardAllianceGlory(user, source, guilds, user?.guildId),
+  awardAllianceActivity: (user, source) => alliance.awardAllianceActivity(user, source, guilds, user?.guildId),
   spawnAllianceChest: (guild, reason, rewards) => alliance.spawnAllianceChest(guild, reason, rewards),
   allianceCombatBonusForUser: (u) => allianceCombatBonusForUser(u),
   consumeCraftBuffBattle,

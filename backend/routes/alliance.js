@@ -54,42 +54,17 @@ function registerAllianceRoutes(app, deps) {
   }
 
   // ── Glory & donate ──
-  app.post('/api/alliance/donate-glory', async (req, res) => {
-    try {
-      const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
-        const { userId, amount } = req.body;
-        const guild = guildOf(user);
-        if (!user) return { status: 404, body: { error: 'not found' } };
-        if (!guild) return { status: 400, body: { error: 'not in alliance' } };
-        // CAS-retry: blob уже получил славу — повторяем только user-side
-        // (иначе conflict-retry давал двойной XP альянса).
-        const requestId = req.securityContext?.requestId;
-        const sharedApplied = Boolean(alliance.readGuildProcessed(guild, requestId));
-        const result = alliance.donateGlory(user, guild, amount, { sharedApplied });
-        if (!result.ok) return { status: 400, body: { error: result.error } };
-        alliance.markGuildProcessed(guild, requestId);
-        const response = { status: 200, body: { ...result, alliance: await publicAllianceFull(guild, userId), user: publicState(user) } };
-        markResult(response);
-        await saveDataToDisk();
-        return response;
-      });
-      res.status(status).json(body);
-    } catch (e) {
-      respondPersistError(res, e);
-    }
-  });
-
   app.post('/api/alliance/treasury/donate', async (req, res) => {
     try {
       const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
-        const { userId, gold, wood, stone, iron } = req.body;
+        const { userId, gold, wood, stone, iron, crystals } = req.body;
         const guild = guildOf(user);
         if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
         // CAS-retry: казна уже пополнена первой попыткой — списываем с
         // перечитанного профиля ровно те же суммы, казну не трогаем.
         const requestId = req.securityContext?.requestId;
         const prev = alliance.readGuildProcessed(guild, requestId);
-        const applied = alliance.donateTreasury(user, guild, { gold, wood, stone, iron }, prev ? { applied: prev.donated || {} } : {});
+        const applied = alliance.donateTreasury(user, guild, { gold, wood, stone, iron, crystals }, prev ? { applied: prev.donated || {} } : {});
         // Раньше при нулевом зачислении роут отвечал 200 и «ничего не происходило»:
         // игрок не понимал, что казна уже полна или ресурсов не хватает.
         if (!prev && !Object.keys(applied).length) {
@@ -125,27 +100,23 @@ function registerAllianceRoutes(app, deps) {
         if (!alliance.canManageAlliance(guild, userId)) return { status: 403, body: { error: 'Недостаточно прав' } };
         const meta = BUILDINGS[buildingId];
         if (!meta) return { status: 400, body: { error: 'unknown building' } };
-        // CAS-retry: списание славы/ресурсов и уровень здания уже применены
-        // первой попыткой — проверки и мутацию пропускаем (как tech/upgrade).
+        // CAS-retry: списание ресурсов и уровень здания уже применены первой
+        // попыткой — проверки и мутацию пропускаем (как tech/upgrade).
         const requestId = req.securityContext?.requestId;
         if (!alliance.readGuildProcessed(guild, requestId)) {
           const cur = guild.buildings[buildingId] || 1;
           if (cur >= meta.maxLevel) return { status: 400, body: { error: 'max level' } };
           const cost = alliance.buildingUpgradeCost(buildingId, cur + 1);
-          if ((guild.gloryXp || 0) < cost.glory) return { status: 400, body: { error: 'Недостаточно славы альянса' } };
-          // 1.6.0: апгрейд тратит не только золото — казна принимает 4 ресурса.
-          const RES_LABELS = { gold: 'золота', wood: 'дерева', stone: 'камня', iron: 'железа' };
-          for (const key of ['gold', 'wood', 'stone', 'iron']) {
-            if (!cost[key]) continue;
-            if ((guild.treasury?.[key] || 0) < cost[key]) {
-              return { status: 400, body: { error: `Недостаточно ${RES_LABELS[key]} в казне`, missingResource: key } };
-            }
-          }
-          guild.gloryXp -= cost.glory;
-          for (const key of ['gold', 'wood', 'stone', 'iron']) {
-            if (cost[key]) guild.treasury[key] -= cost[key];
-          }
+          // 1.9.32: улучшение оплачивается ТОЛЬКО казной — четыре ресурса и
+          // алмазы на высоких уровнях. Прежняя «слава прокачки» убрана; заодно
+          // ушла странность, когда апгрейд здания опускал уровень альянса.
+          const shortage = alliance.treasuryShortage(guild, cost);
+          if (shortage) return { status: 400, body: { error: shortage.error, missingResource: shortage.key } };
+          alliance.spendTreasury(guild, cost);
           guild.buildings[buildingId] = cur + 1;
+          // Часть вложенного возвращается опытом альянса — уровень двигают
+          // вклады и стройка, а не отдельная валюта.
+          alliance.addAllianceXp(guild, alliance.allianceXpForUpgrade(cost));
           alliance.markGuildProcessed(guild, requestId);
         }
         const response = { status: 200, body: { alliance: await publicAllianceFull(guild, userId) } };
@@ -172,27 +143,21 @@ function registerAllianceRoutes(app, deps) {
         if (!tech) return { status: 400, body: { error: 'unknown tech' } };
         const academy = guild.buildings?.academy || 1;
         if (academy < tech.requiresAcademy) return { status: 400, body: { error: 'Нужна более высокая Академия' } };
-        // CAS-retry: списание славы и уровень tech уже применены первой
-        // попыткой — проверки max level/славы и мутацию пропускаем, иначе
-        // retry спотыкался бы о собственный результат первой попытки.
+        // CAS-retry: списание ресурсов и уровень tech уже применены первой
+        // попыткой — проверки и мутацию пропускаем, иначе retry спотыкался бы о
+        // собственный результат первой попытки.
         const requestId = req.securityContext?.requestId;
         if (!alliance.readGuildProcessed(guild, requestId)) {
           const cur = guild.tech[techId] || 0;
           if (cur >= tech.maxLevel) return { status: 400, body: { error: 'max level' } };
+          // 1.9.32: технология оплачивается казной — ресурсы и алмазы у сильных
+          // узлов. Славы прокачки больше нет.
           const cost = alliance.techUpgradeCost(techId, cur + 1);
-          if ((guild.gloryXp || 0) < cost) return { status: 400, body: { error: 'Недостаточно славы альянса' } };
-          // 1.6.0: тех тратит и ресурсы казны (resCost в TECH_TREE).
-          const resCost = alliance.techResourceCost ? alliance.techResourceCost(techId, cur + 1) : {};
-          for (const [key, amount] of Object.entries(resCost)) {
-            if ((guild.treasury?.[key] || 0) < amount) {
-              return { status: 400, body: { error: 'Недостаточно ресурсов в казне', missingResource: key } };
-            }
-          }
-          guild.gloryXp -= cost;
-          for (const [key, amount] of Object.entries(resCost)) {
-            guild.treasury[key] -= amount;
-          }
+          const shortage = alliance.treasuryShortage(guild, cost);
+          if (shortage) return { status: 400, body: { error: shortage.error, missingResource: shortage.key } };
+          alliance.spendTreasury(guild, cost);
           guild.tech[techId] = cur + 1;
+          alliance.addAllianceXp(guild, alliance.allianceXpForUpgrade(cost));
           alliance.markGuildProcessed(guild, requestId);
         }
         const response = { status: 200, body: { alliance: await publicAllianceFull(guild, userId) } };
@@ -552,7 +517,7 @@ function registerAllianceRoutes(app, deps) {
       .reduce((s, e) => s + Math.max(0, e.damage), 0);
 
     applyBattleDmg(user, built.heroUids, 0.4, { won: successful });
-    if (successful) alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id, { sharedApplied: Boolean(start.replayed) });
+    if (successful) alliance.awardAllianceActivity(user, 'boss_hit', guilds, guild.id, { sharedApplied: Boolean(start.replayed) });
 
     const cap = Math.round(start.fort.garrisonMaxHp * start.fort.damageCapPct);
     const siegeDamage = successful ? Math.max(Math.round(cap * 0.55), dmg) : 0;

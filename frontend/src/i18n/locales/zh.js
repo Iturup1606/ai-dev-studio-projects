@@ -501,6 +501,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     // 联盟五个板块，依据 alliance-ui-pack-v1（1.9.22）。
     sections: { overview: '概览', development: '发展', battles: '战斗', members: '成员', chat: '聊天' , settings: '设置' },
     overview: {
+      noCrystals: '没有可捐献的钻石',
+      donateCrystalsConfirm: '向联盟金库捐献 {n} 钻石？',
       glory: '荣耀',
       power: '战力',
       members: '成员',

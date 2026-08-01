@@ -990,7 +990,7 @@ function registerGuildRoutes(app, deps) {
 
     user.guildBossStats.lastAt = now;
     user.guildBossStats.dailyCount += 1;
-    alliance.awardAllianceGlory(user, 'boss_hit', guilds, guild.id, { sharedApplied });
+    alliance.awardAllianceActivity(user, 'boss_hit', guilds, guild.id, { sharedApplied });
     recordTokenEvent(user, 'guild_boss', bossAttackId, { damage: actualDmg });
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'guild_boss', damage: actualDmg, defeated });
 

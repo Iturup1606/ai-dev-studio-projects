@@ -73,7 +73,6 @@ function mkUser() {
   return {
     id: 'u1',
     firstName: 'Tester',
-    allianceGlory: 0,
     resources: { gold: 0, crystals: 0 },
     buildings: { kazarma: { level: 1 } },
     heroes: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((uid) => ({ uid, name: uid })),
@@ -566,10 +565,12 @@ test('CAS-retry: урон по боссу, казна и слава не дуб�
   const { level: expectedLevel, xpLeft: expectedXp } = xpAfterGain(1, 0, glory);
   assert.equal(guild.level, expectedLevel, 'уровень пересчитан сразу после удара');
   assert.equal(guild.gloryXp, expectedXp, 'слава альянса начислена один раз (остаток после ап.levelов)');
-  assert.equal(guild.memberStats.u1.gloryEarned, glory + 6, 'gloryEarned без дубля (удар + boss_hit)');
   const fresh = usersMap.u1;
   assert.equal(fresh.guildBossStats.dailyCount, 1, 'попытка списана один раз (user-side)');
-  assert.equal(fresh.allianceGlory, 6, 'личная слава за удар — один раз (GLORY_SOURCES.boss_hit)');
+  // 1.9.32: личной «славы прокачки» больше нет — удар отмечает недельную
+  // активность, и она тоже не должна задваиваться при CAS-retry.
+  assert.equal(fresh.allianceGlory, undefined, 'старая валюта славы не воскресает');
+  assert.equal(fresh.allianceActivity.stars, 1, 'звезда за удар начислена один раз');
   assert.ok(alliance.readGuildProcessed(guild, 'req-cas-1'), 'маркер shared-мутации стоит в blob');
 });
 

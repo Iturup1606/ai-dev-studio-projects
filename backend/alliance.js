@@ -41,7 +41,10 @@ const {
   ACTIVITY_CHEST_TIERS,
   ALLIANCE_LEVEL_BENEFITS,
   levelBenefitsFor,
-  GLORY_SOURCES,
+  XP_PER_SOFT_RESOURCE,
+  XP_PER_CRYSTAL,
+  XP_FROM_UPGRADE_PCT,
+  allianceXpForContribution,
   allianceXpForLevel,
   maxMembersForAlliance,
   buildingUpgradeCost,
@@ -191,8 +194,6 @@ function exportAllianceWorld() {
 }
 
 function ensureUserAllianceFields(user) {
-  if (user.allianceGlory == null) user.allianceGlory = 0;
-  if (user.allianceGloryDonated == null) user.allianceGloryDonated = 0;
   if (!user.allianceHelpStats) user.allianceHelpStats = { dailyDate: '', clicks: 0 };
   // 1.6.0: звёзды активности — dayKey/stars (0..3) по дню, weekStars по неделе.
   if (!user.allianceActivity) {
@@ -578,54 +579,57 @@ function markGuildProcessed(guild, requestId, data = {}) {
   pruneGuildProcessed(guild.processedRequests);
 }
 
-function awardAllianceGlory(user, source, guilds, userGuildId, { sharedApplied = false } = {}) {
+/**
+ * Отметить активность игрока в альянсе (1.9.32).
+ *
+ * Раньше эта же функция начисляла «славу прокачки» — отдельную валюту, которую
+ * игрок жертвовал альянсу на уровень. Владелец её убрал: улучшения теперь
+ * оплачиваются казной, а уровень двигают вклады. Осталось то, ради чего функция
+ * и звалась из боёв, — звезда недельной активности.
+ */
+function awardAllianceActivity(user, source, guilds, userGuildId, { sharedApplied = false } = {}) {
   if (!user) return 0;
   ensureUserAllianceFields(user);
-  const base = GLORY_SOURCES[source] || 0;
-  if (!base) return 0;
-  let amount = base;
-  let guild = null;
-  if (userGuildId && guilds?.[userGuildId]) {
-    const g = ensureAllianceGuild(guilds[userGuildId]);
-    guild = g;
-    const tech = allianceTechBonuses(g);
-    amount = Math.round(amount * (1 + (tech.gloryGainPct || 0) / 100));
-    if (!sharedApplied) {
-      const stats = g.memberStats[user.id] || {};
-      stats.gloryEarned = (stats.gloryEarned || 0) + amount;
-      g.memberStats[user.id] = stats;
-    }
-  }
-  // 1.6.0: звезда активности — бой (PvE/PvP/башня) или удар по боссу/осада.
+  const guild = userGuildId && guilds?.[userGuildId] ? ensureAllianceGuild(guilds[userGuildId]) : null;
   const starKind = source === 'boss_hit' ? 'boss' : (source === 'daily_quest' ? null : 'battle');
   if (starKind) awardActivityStar(user, guild, starKind, { sharedApplied });
-  user.allianceGlory = (user.allianceGlory || 0) + amount;
-  return amount;
+  return 0;
 }
 
-function donateGlory(user, guild, amount, { sharedApplied = false } = {}) {
-  ensureUserAllianceFields(user);
-  const n = parseBoundedInt(amount, { min: 1, max: 1e9 });
-  if (n == null) return { ok: false, error: 'Некорректная сумма пожертвования' };
-  const donate = Math.min(n, user.allianceGlory || 0);
-  if (donate <= 0) return { ok: false, error: 'Недостаточно Очков Славы' };
-  user.allianceGlory -= donate;
-  user.allianceGloryDonated = (user.allianceGloryDonated || 0) + donate;
-  // 1.6.0: звезда активности за донат.
-  awardActivityStar(user, guild, 'social', { sharedApplied });
-  // CAS-retry: слава уже зачислена в blob первой попыткой — повторяем
-  // только списание с перечитанного профиля (иначе двойной XP альянса).
-  if (sharedApplied) return { ok: true, donated: donate, leveled: false };
-  const stats = guild.memberStats[user.id] || { joinedAt: Date.now() };
-  stats.gloryDonated = (stats.gloryDonated || 0) + donate;
-  guild.memberStats[user.id] = stats;
-  const levelResult = addAllianceXp(guild, donate);
-  return { ok: true, donated: donate, ...levelResult };
+/** Ресурсы казны (1.9.32): к четырём мягким добавились алмазы. */
+const TREASURY_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals'];
+const TREASURY_LABELS = {
+  gold: 'золота', wood: 'дерева', stone: 'камня', iron: 'железа', crystals: 'алмазов',
+};
+/** Потолок алмазов в казне: премиум-валюту не копим бесконечно. */
+const TREASURY_CRYSTAL_CAP = 20000;
+
+/** Чего не хватает в казне под стоимость. null — хватает всего. */
+function treasuryShortage(guild, cost = {}) {
+  for (const key of TREASURY_KEYS) {
+    const need = Math.max(0, Math.floor(cost[key] || 0));
+    if (!need) continue;
+    if ((guild.treasury?.[key] || 0) < need) {
+      return { key, error: `Недостаточно ${TREASURY_LABELS[key]} в казне` };
+    }
+  }
+  return null;
 }
 
-// applied (из маркера CAS-retry) — казна уже пополнена первой попыткой:
-// списываем с игрока ровно те же суммы, в казну не добавляем.
-// Возвращает фактически списанные суммы { [resource]: amount }.
+/** Списать стоимость из казны (после treasuryShortage). */
+function spendTreasury(guild, cost = {}) {
+  guild.treasury = guild.treasury || {};
+  for (const key of TREASURY_KEYS) {
+    const need = Math.max(0, Math.floor(cost[key] || 0));
+    if (need) guild.treasury[key] = Math.max(0, (guild.treasury[key] || 0) - need);
+  }
+}
+
+/** Опыт альянса за улучшение — доля вложенного (см. XP_FROM_UPGRADE_PCT). */
+function allianceXpForUpgrade(cost = {}) {
+  return Math.max(1, Math.round(allianceXpForContribution(cost) * XP_FROM_UPGRADE_PCT * 10));
+}
+
 function donateTreasury(user, guild, resources, { applied = null } = {}) {
   // 1.8.1: лимит казны не был умножен на ECON_SCALE, хотя вся остальная
   // экономика файла в нём (награды босса, сундуки). Потолок 65 000 при ресурсах
@@ -634,19 +638,36 @@ function donateTreasury(user, guild, resources, { applied = null } = {}) {
   const cap = (50000 + (guild.buildings?.treasury || 1) * 15000) * ECON_SCALE;
   const donated = {};
   for (const [key, val] of Object.entries(resources || {})) {
-    const n = Math.max(0, Math.floor(val));
-    if (!n) continue;
+    if (!TREASURY_KEYS.includes(key)) continue;
+    // Суммы валидируем строго: Infinity и «2.7» раньше проходили и молча
+    // списывали весь баланс игрока (клампом), что выглядело как потеря ресурсов.
+    const n = parseBoundedInt(val, { min: 1, max: 1e12 });
+    if (n == null) continue;
     const have = user.resources?.[key] || 0;
+    // У алмазов свой потолок: он не зависит от Сокровищницы, иначе премиум
+    // копился бы теми же десятками миллионов, что и дерево.
+    const keyCap = key === 'crystals' ? TREASURY_CRYSTAL_CAP : cap;
     const put = applied
       ? Math.min(applied[key] || 0, have)
-      : Math.min(n, have, Math.max(0, cap - (guild.treasury[key] || 0)));
+      : Math.min(n, have, Math.max(0, keyCap - (guild.treasury[key] || 0)));
     if (!put) continue;
     user.resources[key] = have - put;
-    if (!applied) guild.treasury[key] = Math.min(cap, (guild.treasury[key] || 0) + put);
+    if (!applied) {
+      const keyCapPut = key === 'crystals' ? TREASURY_CRYSTAL_CAP : cap;
+      guild.treasury[key] = Math.min(keyCapPut, (guild.treasury[key] || 0) + put);
+    }
     donated[key] = put;
   }
   // 1.6.0: звезда активности за донат в казну (если что-то реально зачислено).
   if (Object.keys(donated).length) awardActivityStar(user, guild, 'social', { sharedApplied: Boolean(applied) });
+  // 1.9.32: уровень альянса двигают вклады, а не отдельная валюта славы.
+  // При CAS-retry опыт уже начислен первой попыткой — второй раз не даём.
+  if (!applied && Object.keys(donated).length) {
+    addAllianceXp(guild, allianceXpForContribution(donated));
+    const stats = guild.memberStats[user.id] || { joinedAt: Date.now() };
+    stats.contributed = (stats.contributed || 0) + allianceXpForContribution(donated);
+    guild.memberStats[user.id] = stats;
+  }
   return donated;
 }
 
@@ -1057,8 +1078,9 @@ function publicAllianceMember(u, guild, heroPowerFn) {
     // roleKey — ключ i18n (alliance.roles.*); roleLabel — русский фолбэк с эмодзи.
     roleKey: `alliance.roles.${role}`,
     isOwner: u.id === guild.ownerId,
-    gloryDonated: stats.gloryDonated || 0,
-    gloryEarned: stats.gloryEarned || 0,
+    // 1.9.32: вместо «славы прокачки» — вклад участника в казну (в опыте
+    // альянса, который этот вклад принёс).
+    contributed: stats.contributed || 0,
     // Личная слава участника (1.9.32) — из неё складывается рейтинг альянса.
     glory: glory.playerGlory(u),
     damageDealt: guild.boss?.damageLog?.[u.id] || 0,
@@ -1345,7 +1367,7 @@ module.exports = {
   allianceTechBonuses,
   allianceIncomeBonusPct,
   addAllianceXp,
-  awardAllianceGlory,
+  awardAllianceActivity,
   awardActivityStar,
   touchAllianceActivity,
   ensureGuildActivity,
@@ -1356,8 +1378,11 @@ module.exports = {
   todayActivityFor,
   setAllianceAnnouncement,
   ANNOUNCEMENT_MAX_LEN,
-  donateGlory,
   donateTreasury,
+  treasuryShortage,
+  spendTreasury,
+  allianceXpForUpgrade,
+  allianceXpForContribution,
   spawnAllianceChest,
   claimAllianceChest,
   createHelpRequest,

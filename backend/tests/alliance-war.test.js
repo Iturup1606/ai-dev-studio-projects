@@ -21,8 +21,6 @@ function mockUser(id = 'u1') {
   return {
     id,
     firstName: `Lord ${id}`,
-    allianceGlory: 500,
-    allianceGloryDonated: 0,
     resources: { gold: 1000, wood: 500, stone: 500, iron: 100 },
   };
 }
@@ -511,14 +509,14 @@ describe('war v2 — союзники (до 3 на сторону из друг�
       assert.equal(attack.status, 200, JSON.stringify(attack.body));
       assert.equal(war.damage.g1, Math.round(800 * 1.05), 'урон союзника — в damage стороны g1');
       assert.ok(war.battleLimits.ally1, 'свой лимит 10/час у союзника');
-      // Слава союзнику — в ЕГО клан (g3), не в воюющий.
-      assert.ok(g3.memberStats.ally1.gloryEarned > 0, 'слава в клан союзника');
+      // Союзник остаётся членом СВОЕГО клана (g3) — в воюющий его не пишем.
       assert.equal(g1.memberStats.ally1, undefined);
       // Союзник не может бить «своих» по войне (цель из g1 для стороны g1).
       const badTarget = await post('/api/alliance/war/attack', { userId: 'ally1', targetUserId: 'a2' }, 'as-3');
       assert.equal(badTarget.status, 400);
       assert.equal(badTarget.body.code, 'WAR_BAD_TARGET');
-      assert.ok(users.ally1.allianceGlory > 500, 'слава начислена союзнику');
+      // 1.9.32: вместо «славы прокачки» бой отмечает недельную активность.
+      assert.ok((users.ally1.allianceActivity?.weekStars || 0) > 0, 'активность засчитана союзнику');
     } finally {
       server.close();
     }

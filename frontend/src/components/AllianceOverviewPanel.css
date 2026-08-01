@@ -134,3 +134,8 @@
 /* V3 (1.9.31): иконки пакета в заголовке объявления и на кнопках. */
 .al-ov__title-icon, .al-ov__action-icon { width: 3.4cqw; height: 3.4cqw; object-fit: contain; margin-right: 1.2cqw; }
 .al-ov__action { gap: 1cqw; }
+
+/* Алмазы казны: показ + вклад фиксированной порцией (1.9.32). */
+.al-ov__crystals { gap: 0.8cqw; font-size: 2.2cqw; color: #d9c6f5; }
+.al-ov__crystals em { font-style: normal; font-size: 1.8cqw; color: #8f7fb5; }
+.al-ov__crystals:disabled { opacity: 0.5; }

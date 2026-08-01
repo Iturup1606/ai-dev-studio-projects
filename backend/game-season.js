@@ -51,7 +51,7 @@ const SEASONAL_BACKUP_FIELDS = [
   'dungeonEnergy', 'dungeonEnergyUpdatedAt', 'towerEnergy', 'towerEnergyUpdatedAt',
   'arenaRating', 'seasonId', 'seasonPoints', 'seasonRewardsClaimed',
   'seasonPremiumRewardsClaimed', 'seasonEliteRewardsClaimed', 'seasonPvpWins', 'seasonPvpLosses',
-  'allianceGlory', 'allianceGloryDonated', 'dailyQuests', 'econCrystalDay', 'economyTelemetry',
+  'dailyQuests', 'econCrystalDay', 'economyTelemetry',
   'expedition', 'lastUpdate', 'updatedAt', 'heroes', 'seasonPass', 'mailbox',
   // 1.4.9: финал сезона обнуляется ролловером, кампания возвращения — только
   // полным вайпом (hardReset). Без них в бэкапе откат архива восстанавливал
@@ -240,8 +240,6 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   user.seasonEliteRewardsClaimed = [];
   user.seasonPvpWins = 0;
   user.seasonPvpLosses = 0;
-  user.allianceGlory = 0;
-  user.allianceGloryDonated = 0;
   user.dailyQuests = null;
   user.returningCampaign = null;
   user.seasonFinale = null;

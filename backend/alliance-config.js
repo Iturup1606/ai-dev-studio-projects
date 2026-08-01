@@ -32,8 +32,13 @@ const JOIN_MODES = { OPEN: 'open', APPLICATION: 'application' };
 const GUILD_LANGUAGES = ['en', 'ru', 'zh'];
 
 const BUILDINGS = {
-  // baseCost: glory — из копилки прокачки, остальное — из казны альянса.
-  // 1.6.0: казна принимает 4 ресурса — апгрейды тратят не только золото.
+  // 1.9.32: старой «славы прокачки» больше нет — улучшения оплачиваются ТОЛЬКО
+  // казной: четыре ресурса, а с пятого уровня ещё и алмазы (решение владельца
+  // «все улучшения за ресурсы и некоторые алмазы»).
+  //
+  // crystalCost: { from, perLevel } — алмазы включаются с уровня `from` и растут
+  // линейно, а не по costScale: экспонента на премиум-валюте к 20-му уровню
+  // требовала бы десятки тысяч алмазов и убивала бы саму возможность качать.
   council_hall: {
     id: 'council_hall',
     name: 'Зал Совета',
@@ -43,7 +48,8 @@ const BUILDINGS = {
     desc: 'Лимит участников и скорость Очков Славы',
     descKey: 'alliance.buildingDesc.councilHall',
     maxLevel: 10,
-    baseCost: { glory: 800, gold: 5000, wood: 2500, stone: 2000, iron: 800 },
+    baseCost: { gold: 5000, wood: 2500, stone: 2000, iron: 800 },
+    crystalCost: { from: 5, perLevel: 40 },
     costScale: 1.45,
   },
   barracks: {
@@ -54,7 +60,8 @@ const BUILDINGS = {
     desc: 'Бонус к силе всех членов в боях',
     descKey: 'alliance.buildingDesc.barracks',
     maxLevel: 10,
-    baseCost: { glory: 600, gold: 4000, wood: 2000, stone: 1500, iron: 1200 },
+    baseCost: { gold: 4000, wood: 2000, stone: 1500, iron: 1200 },
+    crystalCost: { from: 5, perLevel: 30 },
     costScale: 1.4,
   },
   treasury: {
@@ -65,7 +72,8 @@ const BUILDINGS = {
     desc: 'Вместимость общего склада ресурсов',
     descKey: 'alliance.buildingDesc.treasury',
     maxLevel: 10,
-    baseCost: { glory: 500, gold: 6000, wood: 1800, stone: 2200, iron: 600 },
+    baseCost: { gold: 6000, wood: 1800, stone: 2200, iron: 600 },
+    crystalCost: { from: 4, perLevel: 35 },
     costScale: 1.38,
   },
   academy: {
@@ -76,22 +84,24 @@ const BUILDINGS = {
     desc: 'Открывает технологии альянса',
     descKey: 'alliance.buildingDesc.academy',
     maxLevel: 10,
-    baseCost: { glory: 700, gold: 4500, wood: 2200, stone: 1800, iron: 900 },
+    baseCost: { gold: 4500, wood: 2200, stone: 1800, iron: 900 },
+    crystalCost: { from: 6, perLevel: 45 },
     costScale: 1.42,
   },
 };
 
 const TECH_TREE = [
-  // resCost — стоимость в ресурсах казны (масштабируется costScale, как glory baseCost).
+  // resCost — стоимость в ресурсах казны (масштабируется costScale).
+  // crystalCost — алмазы за уровень у сильных узлов (плоско, без экспоненты).
   // nameKey/descKey — ключи i18n (alliance.techNames.*/alliance.techDesc.*); name/desc — русский фолбэк.
   // category — раздел дерева на экране «Технологии» (пакет alliance-internal-v2
   // требует четыре категории: бой, экономика, поддержка, босс и осада). На
   // числа не влияет: это только группировка и иконка.
-  { id: 'war_drill', category: 'combat', name: 'Боевой Устав', nameKey: 'alliance.techNames.war_drill', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, baseCost: 400, costScale: 1.5, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', descKey: 'alliance.techDesc.war_drill', unit: '%', resCost: { wood: 300, iron: 200 } },
-  { id: 'harvest_rite', category: 'economy', name: 'Ритуал Урожая', nameKey: 'alliance.techNames.harvest_rite', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, baseCost: 350, costScale: 1.45, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', descKey: 'alliance.techDesc.harvest_rite', unit: '%', resCost: { wood: 250, stone: 150 } },
-  { id: 'forge_pact', category: 'economy', name: 'Клятва Кузни', nameKey: 'alliance.techNames.forge_pact', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, baseCost: 380, costScale: 1.48, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', descKey: 'alliance.techDesc.forge_pact', unit: '%', resCost: { stone: 200, iron: 250 } },
-  { id: 'glory_banner', category: 'support', name: 'Знамя Славы', nameKey: 'alliance.techNames.glory_banner', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'gloryGainPct', perLevel: 5, baseCost: 420, costScale: 1.5, requiresAcademy: 4, desc: 'Прирост Очков Славы альянса', descKey: 'alliance.techDesc.glory_banner', unit: '%', resCost: { wood: 200, stone: 200, iron: 100 } },
-  { id: 'war_horn', category: 'boss', name: 'Рог Войны', nameKey: 'alliance.techNames.war_horn', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, baseCost: 600, costScale: 1.6, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', descKey: 'alliance.techDesc.war_horn', unit: '%', resCost: { wood: 400, stone: 300, iron: 300 } },
+  { id: 'war_drill', category: 'combat', name: 'Боевой Устав', nameKey: 'alliance.techNames.war_drill', icon: '/images/alliance/ui/tech-war-drill.webp', maxLevel: 5, effect: 'combatPct', perLevel: 2, crystalCost: 0, costScale: 1.5, requiresAcademy: 1, desc: 'Сила всех членов альянса в боях', descKey: 'alliance.techDesc.war_drill', unit: '%', resCost: { wood: 300, iron: 200 } },
+  { id: 'harvest_rite', category: 'economy', name: 'Ритуал Урожая', nameKey: 'alliance.techNames.harvest_rite', icon: '/images/alliance/ui/tech-harvest-rite.webp', maxLevel: 5, effect: 'incomePct', perLevel: 3, crystalCost: 0, costScale: 1.45, requiresAcademy: 2, desc: 'Добыча ресурсов всех членов', descKey: 'alliance.techDesc.harvest_rite', unit: '%', resCost: { wood: 250, stone: 150 } },
+  { id: 'forge_pact', category: 'economy', name: 'Клятва Кузни', nameKey: 'alliance.techNames.forge_pact', icon: '/images/alliance/ui/tech-forge-pact.webp', maxLevel: 5, effect: 'buildDiscountPct', perLevel: 2, crystalCost: 30, costScale: 1.48, requiresAcademy: 3, desc: 'Скидка на улучшение зданий', descKey: 'alliance.techDesc.forge_pact', unit: '%', resCost: { stone: 200, iron: 250 } },
+  { id: 'glory_banner', category: 'support', name: 'Знамя Славы', nameKey: 'alliance.techNames.glory_banner', icon: '/images/alliance/ui/tech-glory-banner.webp', maxLevel: 5, effect: 'allianceXpPct', perLevel: 5, crystalCost: 40, costScale: 1.5, requiresAcademy: 4, desc: 'Прирост опыта альянса', descKey: 'alliance.techDesc.glory_banner', unit: '%', resCost: { wood: 200, stone: 200, iron: 100 } },
+  { id: 'war_horn', category: 'boss', name: 'Рог Войны', nameKey: 'alliance.techNames.war_horn', icon: '/images/alliance/ui/tech-war-horn.webp', maxLevel: 3, effect: 'warPointsPct', perLevel: 8, crystalCost: 60, costScale: 1.6, requiresAcademy: 5, desc: 'Урон в Войне Альянсов', descKey: 'alliance.techDesc.war_horn', unit: '%', resCost: { wood: 400, stone: 300, iron: 300 } },
 ];
 
 const FORTRESS_TEMPLATES = [
@@ -269,13 +279,15 @@ function levelBenefitsFor(level) {
   return ALLIANCE_LEVEL_BENEFITS[idx];
 }
 
-const GLORY_SOURCES = {
-  pve_win: 12,
-  pvp_win: 18,
-  tower_floor: 15,
-  daily_quest: 8,
-  boss_hit: 6,
-};
+/**
+ * Опыт альянса за вклад ресурсами (1.9.32). Старая «слава прокачки» убрана:
+ * уровень альянса теперь двигают пожертвования в казну и сами улучшения.
+ * Алмаз ценнее мягкого ресурса, поэтому у него отдельный курс.
+ */
+const XP_PER_SOFT_RESOURCE = 1 / 2000; // 2000 золота/дерева/камня/железа = 1 XP
+const XP_PER_CRYSTAL = 2;
+/** Доля стоимости улучшения, которая возвращается опытом альянса. */
+const XP_FROM_UPGRADE_PCT = 0.1;
 
 function allianceXpForLevel(level) {
   return Math.floor(400 * Math.pow(1.32, Math.max(0, level - 1)));
@@ -288,30 +300,54 @@ function maxMembersForAlliance(alliance) {
   return Math.min(50, base + (council - 1) * 2);
 }
 
+/** Алмазы за уровень здания: включаются с `from`, растут линейно. */
+function buildingCrystalCost(building, nextLevel) {
+  const c = building?.crystalCost;
+  if (!c?.perLevel || nextLevel < c.from) return 0;
+  return c.perLevel * (nextLevel - c.from + 1);
+}
+
+/** Полная стоимость улучшения здания: казна + алмазы (1.9.32). */
 function buildingUpgradeCost(buildingId, nextLevel) {
   const b = BUILDINGS[buildingId];
   if (!b) return null;
   const scale = Math.pow(b.costScale, nextLevel - 1);
-  // Все ресурсы из baseCost (glory + казна gold/wood/stone/iron).
-  return Object.fromEntries(
+  const cost = Object.fromEntries(
     Object.entries(b.baseCost).map(([key, val]) => [key, Math.round(val * scale)]),
   );
+  const crystals = buildingCrystalCost(b, nextLevel);
+  if (crystals) cost.crystals = crystals;
+  return cost;
 }
 
+/** Полная стоимость узла технологий: ресурсы казны + алмазы у сильных узлов. */
 function techUpgradeCost(techId, nextLevel) {
   const t = TECH_TREE.find((x) => x.id === techId);
   if (!t) return null;
-  return Math.round(t.baseCost * Math.pow(t.costScale, nextLevel - 1));
+  const scale = Math.pow(t.costScale, nextLevel - 1);
+  const cost = Object.fromEntries(
+    Object.entries(t.resCost || {}).map(([key, val]) => [key, Math.round(val * scale)]),
+  );
+  const crystals = (t.crystalCost || 0) * nextLevel;
+  if (crystals) cost.crystals = crystals;
+  return cost;
 }
 
-// Стоимость теха в ресурсах казны (1.6.0) — шкала та же, что у glory.
+/** Ресурсная часть стоимости теха (без алмазов) — для показа и проверок. */
 function techResourceCost(techId, nextLevel) {
-  const t = TECH_TREE.find((x) => x.id === techId);
-  if (!t?.resCost) return {};
-  const scale = Math.pow(t.costScale, nextLevel - 1);
-  return Object.fromEntries(
-    Object.entries(t.resCost).map(([key, val]) => [key, Math.round(val * scale)]),
-  );
+  const { crystals, ...res } = techUpgradeCost(techId, nextLevel) || {};
+  return res;
+}
+
+/**
+ * Опыт альянса за вложенное. Мягкие ресурсы дают мало, алмазы — заметно:
+ * иначе премиум-вклад ничем не отличался бы от мешка дерева.
+ */
+function allianceXpForContribution(resources = {}) {
+  const soft = ['gold', 'wood', 'stone', 'iron']
+    .reduce((sum, key) => sum + Math.max(0, Math.floor(resources[key] || 0)), 0);
+  const crystals = Math.max(0, Math.floor(resources.crystals || 0));
+  return Math.floor(soft * XP_PER_SOFT_RESOURCE) + crystals * XP_PER_CRYSTAL;
 }
 
 module.exports = {
@@ -367,10 +403,14 @@ module.exports = {
   WAR_LOSE_CHEST,
   ALLIANCE_LEVEL_BENEFITS,
   levelBenefitsFor,
-  GLORY_SOURCES,
+  XP_PER_SOFT_RESOURCE,
+  XP_PER_CRYSTAL,
+  XP_FROM_UPGRADE_PCT,
   allianceXpForLevel,
   maxMembersForAlliance,
   buildingUpgradeCost,
+  buildingCrystalCost,
+  allianceXpForContribution,
   techUpgradeCost,
   techResourceCost,
 };

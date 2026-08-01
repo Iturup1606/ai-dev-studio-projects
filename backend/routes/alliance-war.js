@@ -326,7 +326,7 @@ function registerAllianceWarRoutes(app, deps) {
     }
 
     // Слава — в клан самого игрока (для союзника — его собственный).
-    alliance.awardAllianceGlory(user, won ? 'pvp_win' : 'pve_win', guilds, user.guildId, { sharedApplied: Boolean(prevShared) });
+    alliance.awardAllianceActivity(user, won ? 'pvp_win' : 'pve_win', guilds, user.guildId, { sharedApplied: Boolean(prevShared) });
     // HP героев не тратится: applyBattleDmg восстанавливает полное HP.
     applyBattleDmg(user, built.heroUids, 0.5, { won });
 
