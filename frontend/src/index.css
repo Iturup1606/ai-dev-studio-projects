@@ -565,11 +565,21 @@ html, body, #root {
    оставляла бы чёрную полосу снизу, а пакет требует экран без полей.
    Тянем флексом — height: 100% в прокручиваемом контейнере схлопывался в ноль. */
 .content-area--alliance { display: flex; flex-direction: column; }
+.content-area--alliance .tab-content.alliance-battle-full {
+  /* Открытый режим битвы занимает всю область: своей сцены у него нет. */
+  padding: 10px 12px calc(96px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
 .content-area--alliance .tab-content.alliance-tab { flex: 1; display: flex; min-height: 0; }
 .content-area--alliance .tab-content.alliance-tab > .al-stage {
   flex: 1;
   aspect-ratio: auto;
   min-height: 0;
+}
+.content-area--alliance .tab-content.alliance-battle-full {
+  /* Открытый режим битвы занимает всю область: своей сцены у него нет. */
+  padding: 10px 12px calc(96px + env(safe-area-inset-bottom));
+  overflow-y: auto;
 }
 .content-area--alliance .tab-content.alliance-tab {
   padding: 0;

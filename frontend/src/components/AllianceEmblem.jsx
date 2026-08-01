@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../i18n';
-import { allianceEmblemArt, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
+import { allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS } from '../utils/allianceAssetsV3';
 
 // Общие строительные блоки эмблемы альянса: щит + символ + цвет.
 // Вынесено из AllianceTab.jsx, чтобы переиспользовать в панелях
@@ -14,15 +14,27 @@ export function AllianceIcon({ src, alt = '', className = '' }) {
   return <img src={src} alt={alt} className={`alliance-ui-icon ${className}`.trim()} draggable={false} />;
 }
 
-export function AllianceEmblem({ emblem, size = 48 }) {
+/** Устойчивый выбор герба для альянсов, созданных до пакета. */
+function fallbackArt(e) {
+  const seed = `${e.symbol || ''}${e.color || ''}${e.shield || ''}`;
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return ALLIANCE_EMBLEMS[h % ALLIANCE_EMBLEMS.length];
+}
+
+export function AllianceEmblem({ emblem, size = 48, legacy = false }) {
   const e = emblem || { shield: 'kite', symbol: '🛡️', color: '#8b1a1a' };
   // Новый герб (пакет alliance-complete-pack) — готовый рисунок с цветовым
-  // акцентом; старая модель «щит + символ + цвет» остаётся у прежних альянсов.
-  if (e.art) {
+  // акцентом. У альянсов, созданных раньше, поля art нет: вместо старого
+  // «щит + символ + цвет» подставляем один из пяти пакетных, иначе рядом с
+  // новым интерфейсом висит эмодзи из прошлой версии (замечание владельца).
+  // legacy оставлен для конструктора герба, где нужен именно старый вид.
+  const art = e.art || (legacy ? null : fallbackArt(e));
+  if (art) {
     return (
       <img
         className="alliance-emblem alliance-emblem--art"
-        src={allianceEmblemArt(e.art)}
+        src={allianceEmblemArt(art)}
         alt=""
         aria-hidden
         draggable={false}
@@ -47,7 +59,7 @@ export function EmblemBuilder({ emblem, onChange }) {
   return (
     <div className="alliance-emblem-builder">
       <div className="alliance-emblem-preview">
-        <AllianceEmblem emblem={e} size={64} />
+        <AllianceEmblem emblem={e} size={64} legacy />
       </div>
       <p className="cds-hint">{t('alliance.emblem.shape')}</p>
       <div className="alliance-picker-row">

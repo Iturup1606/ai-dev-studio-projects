@@ -942,6 +942,55 @@ function AllianceScreen({
   const screenKey = tab === 'development' ? (devTab === 'tech' ? 'technologies' : 'buildings') : tab;
   const contentBox = box(ALLIANCE_LAYOUT.SHELL[screenKey]?.content);
 
+  // Режимы битв (босс, осада, война) открываются НА ВЕСЬ ЭКРАН, как было до
+  // редизайна: внутри рамки сцены им тесно, а механику мы не трогали.
+  if (tab === 'battles' && battleView) {
+    return (
+      <div className="tab-content alliance-tab alliance-battle-full">
+        <button type="button" className="alliance-v2__back" onClick={() => setBattleView(null)}>
+          ‹ {t('alliance.battles.back')}
+        </button>
+        {battleView === 'boss' && (
+          <AllianceBossPanel
+            userId={userId}
+            guild={guild}
+            heroes={heroes}
+            battleTeam={battleTeam}
+            squads={squads}
+            squadPowers={squadPowers}
+            freeSquads={freeSquads}
+            onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
+          />
+        )}
+        {battleView === 'siege' && (
+          <AllianceWarPanel
+            userId={userId}
+            guild={guild}
+            heroes={heroes}
+            battleTeam={battleTeam}
+            canManage={canManage}
+            onUpdate={updateGuild}
+            onUserUpdate={onUserUpdate}
+            guildList={guildList}
+            warBoard={warBoard}
+            t={t}
+          />
+        )}
+        {battleView === 'war' && (
+          <AllianceWarRoom
+            userId={userId}
+            guild={guild}
+            canManage={canManage}
+            guildList={guildList}
+            warBoard={warBoard}
+            onUpdate={updateGuild}
+            onUserUpdate={onUserUpdate}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="tab-content alliance-tab alliance-v2">
       <AllianceOnboarding userId={userId} />
@@ -1025,7 +1074,7 @@ function AllianceScreen({
 
         {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
             живут в прокручиваемой области внутри рамки контента. */}
-        {((tab === 'development' && devTab === 'buildings') || (tab === 'battles' && battleView)) && (
+        {tab === 'development' && devTab === 'buildings' && (
           <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
             {tab === 'development' && (
               <AllianceHQPanel
@@ -1037,50 +1086,6 @@ function AllianceScreen({
                 devTab={devTab}
                 onDevTab={setDevTab}
               />
-            )}
-            {tab === 'battles' && battleView && (
-              <>
-                <button type="button" className="alliance-v2__back" onClick={() => setBattleView(null)}>
-                  ‹ {t('alliance.battles.back')}
-                </button>
-                {battleView === 'boss' && (
-                  <AllianceBossPanel
-                    userId={userId}
-                    guild={guild}
-                    heroes={heroes}
-                    battleTeam={battleTeam}
-                    squads={squads}
-                    squadPowers={squadPowers}
-                    freeSquads={freeSquads}
-                    onAfterAttack={(g, u) => { updateGuild(g); if (u) onUserUpdate?.(u); }}
-                  />
-                )}
-                {battleView === 'siege' && (
-                  <AllianceWarPanel
-                    userId={userId}
-                    guild={guild}
-                    heroes={heroes}
-                    battleTeam={battleTeam}
-                    canManage={canManage}
-                    onUpdate={updateGuild}
-                    onUserUpdate={onUserUpdate}
-                    guildList={guildList}
-                    warBoard={warBoard}
-                    t={t}
-                  />
-                )}
-                {battleView === 'war' && (
-                  <AllianceWarRoom
-                    userId={userId}
-                    guild={guild}
-                    canManage={canManage}
-                    guildList={guildList}
-                    warBoard={warBoard}
-                    onUpdate={updateGuild}
-                    onUserUpdate={onUserUpdate}
-                  />
-                )}
-              </>
             )}
           </div>
         )}

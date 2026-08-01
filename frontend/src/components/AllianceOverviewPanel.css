@@ -68,12 +68,19 @@
   background: linear-gradient(90deg, #b8892f, #f0c866);
   transition: width 0.35s ease;
 }
+/* Сундуки: на фоне они нарисованы тускло, поэтому свой рисунок делаем ярче и
+   крупнее — иначе на тёмной подложке его просто не видно. */
 .al-ov__chest { flex-direction: column; gap: 0.2cqh; }
-.al-ov__chest-img { width: 10cqw; height: 10cqw; object-fit: contain; }
+.al-ov__chest-img {
+  width: 13cqw;
+  height: 13cqw;
+  object-fit: contain;
+  filter: drop-shadow(0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.9)) brightness(1.35) saturate(1.15);
+}
 .al-ov__chest-need { font-size: 2.4cqw; color: #bfa87c; font-variant-numeric: tabular-nums; }
 .al-ov__chest-mark { position: absolute; right: 12%; top: 4%; font-size: 3cqw; color: #7ee0a0; }
 .al-ov__chest.is-claimed .al-ov__chest-img { filter: grayscale(0.6); }
-.al-ov__chest:not(.is-ready) { opacity: 0.55; }
+.al-ov__chest:not(.is-ready) { opacity: 0.8; }
 
 .al-ov__treasury-item {
   gap: 1cqw;

@@ -27,7 +27,7 @@
   text-transform: uppercase;
   color: #f0d79b;
 }
-.al-tech__toggle { font-size: 3.4cqw; color: #b7a382; }
+/* Стрелки раскрытия нарисованы на фоне — своих не рисуем. */
 
 /* Узел: иконка категории в нарисованном круге + текущий уровень. */
 .al-tech__node {
@@ -87,4 +87,4 @@
   color: #e9d7ac;
 }
 .al-tech__row em { font-style: normal; font-size: 2.2cqw; color: #9d8c72; font-variant-numeric: tabular-nums; }
-.al-tech__row-toggle { margin-left: auto; font-size: 3cqw; color: #b7a382; }
+

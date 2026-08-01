@@ -22,14 +22,15 @@
 }
 
 /* Уровень и опыт — круг с уровнем + красная шкала, как в макете. */
+/* V3 (1.9.31): рамки и подложки нарисованы на фоне пакета. Своих больше не
+   рисуем — иначе получался «фон поверх фона», о чём и сказал владелец. */
 .al-dev__level {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(150, 120, 70, 0.45);
-  background: rgba(16, 12, 9, 0.92);
+  border: 0;
+  background: none;
 }
 .al-dev__level-badge {
   flex: 0 0 auto;
@@ -68,24 +69,18 @@
 .al-dev__level-num { flex: 0 0 auto; font-size: 11px; color: #bfa87c; font-variant-numeric: tabular-nums; }
 
 /* Вертикальный путь: карточки соединены линией с ромбами-узлами. */
-.al-dev__path { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 18px; }
-.al-dev__path::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 12px;
-  bottom: 12px;
-  width: 2px;
-  background: linear-gradient(180deg, rgba(232, 185, 77, 0.15), rgba(232, 185, 77, 0.5), rgba(232, 185, 77, 0.15));
-}
+/* Шаг строк равен шагу нарисованных рамок фона: квадрат иконки слева (≈27%
+   ширины) и содержимое справа. Иначе заголовки стояли между рамками. */
+.al-dev__path { position: relative; display: flex; flex-direction: column; gap: 1.1cqh; padding-left: 0; }
+/* Вертикальная линия «пути» тоже есть на фоне — свою не дублируем. */
 .al-dev__card {
   position: relative;
-  border-radius: 10px;
-  border: 1px solid rgba(140, 110, 65, 0.45);
-  background: rgba(16, 12, 9, 0.92);
+  border: 0;
+  background: none;
   overflow: hidden;
 }
-.al-dev__card.is-open { border-color: rgba(232, 185, 77, 0.65); }
+/* Раскрытую карточку подсвечиваем светом, а не второй рамкой. */
+.al-dev__card.is-open { filter: drop-shadow(0 0 1.2cqw rgba(226, 86, 58, 0.28)); }
 .al-dev__node {
   position: absolute;
   left: -15px;
@@ -98,11 +93,12 @@
 }
 
 .al-dev__card-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 27% 1fr;
   align-items: center;
-  gap: 8px;
+  gap: 2cqw;
   width: 100%;
-  min-height: 56px;
+  min-height: 10.4cqh;
   padding: 6px 8px;
   border: 0;
   background: transparent;
@@ -111,12 +107,13 @@
   cursor: pointer;
 }
 .al-dev__card-art {
-  width: 48px;
-  height: 48px;
+  width: 86%;
+  height: 8.6cqh;
+  justify-self: center;
   flex: 0 0 auto;
   object-fit: contain;
   border-radius: 6px;
-  border: 1px solid rgba(120, 95, 55, 0.4);
+  border: 0;
   /* Подсветка под артом: тонкая золотая графика зданий на плоском чёрном
      теряется — в макете под ней тёплое свечение ниши. */
   background: radial-gradient(circle at 50% 45%, rgba(86, 32, 20, 0.85), rgba(10, 7, 6, 0.95));

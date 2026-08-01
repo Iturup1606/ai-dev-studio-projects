@@ -86,7 +86,6 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
       <div className="al-stage__box al-tech__open-title" data-edit-key={`${tab}.techOpenTitle`} style={at('techOpenTitle', L.openTitle)}>
         {t(`alliance.dev.tech_${openCat}`)}
       </div>
-      <span className="al-stage__box al-tech__toggle" style={at('techOpenToggle', L.openToggle)} aria-hidden>⌃</span>
 
       {openNodes.slice(0, 3).map((tech, i) => {
         const lvl = guild.tech?.[tech.id] || 0;
@@ -155,7 +154,6 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
             <NavIcon src={allianceIcon(cat.icon)} alt="" className="al-tech__row-icon" />
             <b>{t(`alliance.dev.tech_${cat.id}`)}</b>
             <em>{total} / {max}</em>
-            <span className="al-tech__row-toggle" aria-hidden>⌄</span>
           </button>
         );
       })}

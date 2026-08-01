@@ -70,7 +70,12 @@ export default function useStageEditor(enabledByDefault = false) {
     // повторяются в каждой из тридцати строк. Абсолютные проценты им не
     // подходят, поэтому у них своя правка: сдвиг через transform и размер в
     // пикселях. Один ключ на тип награды — двигается сразу весь тип.
-    const inline = el.dataset.editInline != null;
+    // Инлайновый элемент (иконка в потоке) двигается transform-ом, а не
+    // процентами: left/top на нём просто ничего не делают. Раньше это
+    // определялось только атрибутом, и иконки альянса попадали в «блочную»
+    // ветку — перетаскивание стирало заданный размер.
+    const inline = el.dataset.editInline != null
+      || getComputedStyle(el).position !== 'absolute';
     const prev = overrides[key] || {};
     const tx = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(prev.transform || '');
     dragRef.current = {
@@ -116,9 +121,13 @@ export default function useStageEditor(enabledByDefault = false) {
     const dy = ((e.clientY - d.startY) / d.stageH) * 100;
     setOverrides((prev) => ({
       ...prev,
-      [d.key]: d.resizing
-        ? { width: `${round(Math.max(2, d.width + dx))}%`, height: `${round(Math.max(1, d.height + dy))}%` }
-        : { left: `${round(d.left + dx)}%`, top: `${round(d.top + dy)}%` },
+      // Мержим с прежним: перетаскивание не должно стирать выставленный размер.
+      [d.key]: {
+        ...prev[d.key],
+        ...(d.resizing
+          ? { width: `${round(Math.max(2, d.width + dx))}%`, height: `${round(Math.max(1, d.height + dy))}%` }
+          : { left: `${round(d.left + dx)}%`, top: `${round(d.top + dy)}%` }),
+      },
     }));
   }, []);
 
