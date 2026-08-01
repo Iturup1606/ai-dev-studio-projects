@@ -17,6 +17,8 @@
  * записей игроков, а «призраки» удалённых аккаунтов отбрасываются.
  */
 
+const glory = require('./glory');
+
 function defaultMapProgress() {
   return { forest: 0, desert: -1, winter: -1 };
 }
@@ -219,6 +221,9 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
         ? byGuild[g.id]
         : (g.members || []).map((id) => users[id]).filter(Boolean);
       const totalPower = memberUsers.reduce((sum, u) => sum + heroPowerFn(u), 0);
+      // Слава альянса (1.9.32) — сумма славы участников: именно она сортирует
+      // таблицу, мощь показывается рядом как второй показатель.
+      const totalGlory = glory.allianceGlory(memberUsers);
       const totalDamage = Object.values(g.boss?.damageLog || {}).reduce((s, v) => s + (v || 0), 0);
       return {
         id: g.id,
@@ -227,6 +232,7 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
         memberCount: Math.max(memberUsers.length, g.members?.length || 0),
         maxMembers: g.maxMembers || 20,
         totalPower,
+        glory: totalGlory,
         avgPower: memberUsers.length ? Math.round(totalPower / memberUsers.length) : 0,
         bossLevel: g.boss?.level || 1,
         bossDefeated: g.boss?.defeatedCount || 0,
@@ -234,7 +240,9 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
       };
     })
     .filter((g) => g.memberCount > 0)
-    .sort((a, b) => b.totalPower - a.totalPower || b.bossDefeated - a.bossDefeated || b.memberCount - a.memberCount)
+    // Рейтинг альянсов — по СЛАВЕ (решение владельца), мощь остаётся вторым
+    // критерием при равенстве.
+    .sort((a, b) => b.glory - a.glory || b.totalPower - a.totalPower || b.bossDefeated - a.bossDefeated)
     .slice(0, limit)
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }

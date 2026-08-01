@@ -13,6 +13,7 @@ import AllianceStage from '../components/AllianceStage';
 import AllianceSettingsStage from '../components/AllianceSettingsStage';
 import { ALLIANCE_LAYOUT, box } from '../components/allianceLayoutV3';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
+import { allianceIcon } from '../utils/allianceAssetsV3';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
@@ -204,7 +205,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
         <p className="guild-boss-name">{bossName}</p>
         <p className="guild-boss-lvl">{t('alliance.boss.raidLevel', { n: boss.level })}</p>
         <div className="guild-boss-event-meta">
-          <span>⏳ {eventLabel}: <b>{eventDate}</b></span>
+          <span><img className="al-inline-ico" src={allianceIcon('timer-hourglass')} alt="" aria-hidden /> {eventLabel}: <b>{eventDate}</b></span>
           <span>{t('alliance.boss.attemptsToday', { n: attacksRemaining, max: boss.dailyLimit || 5 })}</span>
         </div>
         <div className="guild-boss-hp-track">
@@ -229,8 +230,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
       <div className="guild-boss-rewards">
         <b>{t('alliance.boss.killReward')}</b>
         <ResourceRewardLine reward={boss.rewards} fmt={fmt} iconSize="xs" />
-        <span>🎁 {boss.rewards?.chestKey ? t(boss.rewards.chestKey) : boss.rewards?.chest}</span>
-      </div>
+        <span><img className="al-inline-ico" src={allianceIcon('weekly-chest')} alt="" aria-hidden /> {boss.rewards?.chestKey ? t(boss.rewards.chestKey) : boss.rewards?.chest}</span>      </div>
 
       {boss.damageLog?.length > 0 && (
         <div className="guild-boss-leaderboard">
@@ -255,7 +255,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
                 {t('heroes.squadTab', { n: i + 1 })}
                 {squadMining(i) && <em className="boss-squad-tab__mining" title={t('alliance.boss.squadMining')}>⛏</em>}
               </span>
-              <span className="boss-squad-tab__power">⚔️{fmt(squadPowers?.[i] || 0)}</span>
+              <span className="boss-squad-tab__power"><img className="al-inline-ico" src={allianceIcon('technology-combat')} alt="" aria-hidden />{fmt(squadPowers?.[i] || 0)}</span>
             </button>
           ))}
         </div>
@@ -335,19 +335,6 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
     setBusy(false);
   }
 
-  async function helpAll() {
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/help/click', { userId });
-      onUpdate(data.alliance);
-      onUserUpdate?.(data.user);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
-
   // 1.5.8: сундук исчезает из списка после того, как ИМЕННО этот игрок его
   // забрал (сундук общий для альянса — claimedBy хранит id всех получивших).
   const unclaimedChests = (guild.chests || []).filter((c) => !(c.claimedBy || []).includes(userId));
@@ -392,17 +379,15 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
         onInner={onDevTab}
       />
 
-      {/* Ниже — управление: помощь соратникам, сундуки альянса и настройки.
-          Пожертвование славой убрано (1.9.25, решение владельца): слава —
-          показатель альянса, а не валюта, и тратить её больше негде. */}
-      <div className="alliance-contrib-row">
-        <button type="button" className="al-dev__upgrade al-dev__upgrade--sm" disabled={busy} onClick={helpAll}>
-          {t('alliance.helpAll')}
-        </button>
-      </div>
+      {/* Помощь соратникам переехала на «Обзор» — ячейка «Помощь» в блоке
+          «Сегодня» теперь сама кнопка: на фоне «Развития» нарисованной рамки
+          под неё нет, а плашка поверх сцены расходилась с фоном. */}
 
+      {/* Событийные сундуки: нарисованной рамки под них нет, поэтому это
+          плавающий лист поверх сцены — показывается, только когда есть что
+          забрать. */}
       {unclaimedChests.length > 0 && (
-        <div className="alliance-chests">
+        <div className="al-dev__chests">
           <div className="alliance-chests-head">
             <h4 className="section-title">{t('alliance.hq.chests')}</h4>
             {unclaimedChests.length > 1 && (

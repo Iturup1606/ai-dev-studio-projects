@@ -16,8 +16,8 @@
   text-shadow: 0 0.4cqw 1.2cqw rgba(0, 0, 0, 0.9);
 }
 .al-br__subtitle {
-  font-size: 2.4cqw;
-  letter-spacing: 0.06em;
+  font-size: 2.1cqw;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #a8977c;
 }
@@ -150,7 +150,7 @@
 .al-br__app-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5cqh; width: 32%; }
 .al-br__status {
   font-style: normal;
-  font-size: 1.9cqw;
+  font-size: 1.7cqw;
   white-space: nowrap;
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -224,20 +224,21 @@
 .al-br__mode {
   display: inline-flex;
   align-items: center;
-  gap: 1cqw;
-  padding: 0.5cqh 1.8cqw;
+  gap: 0.8cqw;
+  padding: 0.4cqh 1.2cqw;
   border: 1px solid rgba(196, 155, 74, 0.4);
   border-radius: 1cqw;
   background: transparent;
   color: #9d8c72;
-  font-size: 2cqw;
+  font-size: 1.8cqw;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
 }
-.al-br__mode img { width: 3.2cqw; height: 3.2cqw; object-fit: contain; }
+.al-br__mode img { width: 2.8cqw; height: 2.8cqw; object-fit: contain; }
 .al-br__mode.is-on { color: #f7e7c0; border-color: rgba(226, 86, 58, 0.9); box-shadow: 0 0 1.6cqw rgba(214, 72, 48, 0.35) inset; }
 
-.al-br__submit { flex-direction: column; gap: 0.2cqh; font-size: 3.2cqw; }
+.al-br__submit { flex-direction: column; gap: 0.1cqh; font-size: 2.8cqw; }
 .al-br__submit img { width: 4.4cqw; height: 4.4cqw; object-fit: contain; }
 .al-br__submit-cost {
   display: inline-flex;

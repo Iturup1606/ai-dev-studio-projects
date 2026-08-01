@@ -7,12 +7,16 @@ import { allianceIcon } from '../utils/allianceAssetsV3';
 import './AllianceDevelopment.css';
 
 /**
- * «Развитие» альянса по макету alliance-ui-pack-v1 (1.9.23).
+ * «Развитие» альянса — раскладка по фону development-buildings-fullscreen (V3).
  *
- * Макет: две внутренние вкладки (Здания / Технологии), блок уровня и опыта,
- * четыре карточки зданий на вертикальном пути улучшений. Раскрыта ОДНА
- * карточка — та, что выбрал игрок: на телефоне четыре развёрнутых карточки со
- * стоимостями не помещаются, и путь превращался в простыню.
+ * Фон — СЕТКА: блок уровня с медальоном (32.3–43.7%), одна раскрытая карточка
+ * (44.6–60.9%) и три свёрнутые строки ниже. Панель повторяет эти рамки
+ * потоком с высотами в cqh (процентах высоты сцены), поэтому содержимое
+ * попадает ровно в нарисованные места, а прокрутка не нужна — зданий ровно
+ * четыре, и суммарная высота совпадает с фоном.
+ *
+ * Раскрыта ОДНА карточка — та, что выбрал игрок: она всегда занимает верхнюю
+ * большую рамку, остальные идут под ней в исходном порядке конфига.
  *
  * Стоимости считаются той же формулой, что на сервере (alliance-config
  * buildingUpgradeCost / techResourceCost): baseCost × costScale^level. Конфиг
@@ -29,8 +33,7 @@ const BUILDING_ART = {
 
 const COST_ORDER = ['glory', 'gold', 'wood', 'stone', 'iron'];
 
-/** Краткая строка под названием свёрнутой карточки — как в макете. */
-/** Категории дерева технологий — иконки пакета по карте размещения. */
+/** Краткая строка под названием карточки — как в макете. */
 function buildingSummary(id, guild, t) {
   switch (id) {
     case 'council_hall':
@@ -59,6 +62,8 @@ export default function AllianceDevelopment({
   const [openId, setOpenId] = useState('council_hall');
 
   const buildings = Object.values(config?.buildings || {});
+  // Раскрытая карточка — всегда первой, в большой рамке фона.
+  const ordered = [...buildings].sort((a, b) => (a.id === openId ? -1 : b.id === openId ? 1 : 0));
   const xpPct = guild.gloryXpNext
     ? Math.min(100, Math.round(((guild.gloryXp || 0) / guild.gloryXpNext) * 100))
     : 100;
@@ -69,85 +74,107 @@ export default function AllianceDevelopment({
       <div className="al-dev__level">
         <span className="al-dev__level-badge">{guild.level}</span>
         <div className="al-dev__level-body">
-          <p className="al-dev__level-title">{t('alliance.dev.xp')}</p>
+          <p className="al-dev__level-title">
+            {t('alliance.dev.xp')}
+            <span className="al-dev__level-num">{fmt(guild.gloryXp || 0)} / {fmt(guild.gloryXpNext || 0)}</span>
+          </p>
           <div className="al-dev__xp-bar">
             <i style={{ width: `${xpPct}%` }} />
           </div>
         </div>
-        <span className="al-dev__level-num">{fmt(guild.gloryXp || 0)} / {fmt(guild.gloryXpNext || 0)}</span>
       </div>
 
-      {(
-        <div className="al-dev__path">
-          {buildings.map((b) => {
-            const lvl = guild.buildings?.[b.id] || 1;
-            const maxed = lvl >= b.maxLevel;
-            const scale = Math.pow(b.costScale || 1.4, lvl);
-            const cost = maxed ? null : Object.fromEntries(
-              Object.entries(b.baseCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
-            );
-            const open = openId === b.id;
-            const summary = buildingSummary(b.id, guild, t);
-            return (
-              <article key={b.id} className={`al-dev__card${open ? ' is-open' : ''}`}>
-                <span className="al-dev__node" aria-hidden />
-                <button
-                  type="button"
-                  className="al-dev__card-head"
-                  aria-expanded={open}
-                  onClick={() => setOpenId(open ? null : b.id)}
-                >
-                  <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" />
-                  <span className="al-dev__card-title">
-                    <b>{b.nameKey ? t(b.nameKey) : b.name}</b>
-                    <em>{t('alliance.dev.lvl', { n: lvl })}</em>
-                  </span>
-                  {summary && (
-                    <span className="al-dev__card-summary">
-                      <em>{summary.label}</em>
-                      <b>{summary.value}</b>
-                    </span>
-                  )}
-                  <span className="al-dev__chevron" aria-hidden>{open ? '⌃' : '⌄'}</span>
-                </button>
+      {ordered.map((b) => {
+        const lvl = guild.buildings?.[b.id] || 1;
+        const maxed = lvl >= b.maxLevel;
+        const scale = Math.pow(b.costScale || 1.4, lvl);
+        const cost = maxed ? null : Object.fromEntries(
+          Object.entries(b.baseCost || {}).map(([k, v]) => [k, Math.round(v * scale)]),
+        );
+        const open = openId === b.id;
+        const summary = buildingSummary(b.id, guild, t);
+        const name = b.nameKey ? t(b.nameKey) : b.name;
 
-                {open && (
-                  <div className="al-dev__card-body">
-                    {(b.descKey || b.desc) && (
-                      <p className="al-dev__card-desc">{b.descKey ? t(b.descKey) : b.desc}</p>
-                    )}
-                    {maxed ? (
-                      <p className="al-dev__maxed">{t('alliance.hq.maxLevel')}</p>
-                    ) : (
-                      <>
-                        <p className="al-dev__next">{t('alliance.dev.nextLevel', { n: lvl + 1 })}</p>
-                        <div className="al-dev__costs">
-                          {COST_ORDER.filter((k) => cost?.[k] > 0).map((k) => (
-                            <span key={k} className="al-dev__cost">
-                              {k === 'glory' ? <span className="al-dev__cost-glory" aria-hidden>🏅</span> : <ResourceIcon type={k} size="sm" />}
-                              <b>{fmt(cost[k])}</b>
-                            </span>
-                          ))}
-                        </div>
-                        {canManage && (
-                          <button
-                            type="button"
-                            className="al-dev__upgrade"
-                            disabled={busy}
-                            onClick={() => onUpgradeBuilding(b.id)}
-                          >
-                            {t('alliance.hq.upgrade')}
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
+        if (!open) {
+          // Свёрнутая строка: вся карточка — кнопка раскрытия.
+          return (
+            <button
+              key={b.id}
+              type="button"
+              className="al-dev__card"
+              aria-expanded="false"
+              onClick={() => setOpenId(b.id)}
+            >
+              <span className="al-dev__card-artcell">
+                <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" />
+              </span>
+              <span className="al-dev__card-main">
+                <span className="al-dev__card-title">
+                  <b>{name}</b>
+                  <em>{t('alliance.dev.lvl', { n: lvl })}</em>
+                  <span className="al-dev__chevron" aria-hidden>⌄</span>
+                </span>
+                {summary && (
+                  <span className="al-dev__card-sub">
+                    {summary.label} <b>{summary.value}</b>
+                  </span>
                 )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+              </span>
+            </button>
+          );
+        }
+
+        // Раскрытая карточка: заголовок сворачивает, кнопка улучшения — своя.
+        return (
+          <article key={b.id} className="al-dev__card is-open">
+            <span className="al-dev__card-artcell">
+              <NavIcon src={allianceIcon(BUILDING_ART[b.id] || 'building-council')} alt="" className="al-dev__card-art" />
+            </span>
+            <div className="al-dev__card-main">
+              <button
+                type="button"
+                className="al-dev__card-title al-dev__card-title--btn"
+                aria-expanded="true"
+                onClick={() => setOpenId(null)}
+              >
+                <b>{name}</b>
+                <em>{t('alliance.dev.lvl', { n: lvl })}</em>
+                <span className="al-dev__chevron" aria-hidden>⌃</span>
+              </button>
+              {maxed ? (
+                <p className="al-dev__card-sub al-dev__maxed">{t('alliance.hq.maxLevel')}</p>
+              ) : (
+                <>
+                  <p className="al-dev__card-sub">
+                    {t('alliance.dev.nextLevel', { n: lvl + 1 })}
+                    {summary && <> · {summary.label} <b>{summary.value}</b></>}
+                  </p>
+                  <div className="al-dev__costs">
+                    {COST_ORDER.filter((k) => cost?.[k] > 0).map((k) => (
+                      <span key={k} className="al-dev__cost">
+                        {k === 'glory'
+                          ? <img src={allianceIcon('glory')} alt="" aria-hidden className="al-dev__cost-icon" />
+                          : <ResourceIcon type={k} size="sm" />}
+                        <b>{fmt(cost[k])}</b>
+                      </span>
+                    ))}
+                  </div>
+                  {canManage && (
+                    <button
+                      type="button"
+                      className="al-dev__upgrade"
+                      disabled={busy}
+                      onClick={() => onUpgradeBuilding(b.id)}
+                    >
+                      {t('alliance.hq.upgrade')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </article>
+        );
+      })}
 
     </div>
   );

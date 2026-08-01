@@ -42,12 +42,13 @@
 .al-ov__stat--power .al-ov__stat-value { color: #ff9c72; }
 
 /* «Сегодня»: три колонки с медальонами. */
-.al-ov__today-item { flex-direction: column; gap: 0.4cqh; }
+.al-ov__today-item { flex-direction: column; gap: 0.2cqh; }
+.al-ov__today-item--btn { cursor: pointer; }
 .al-ov__today-icon {
-  width: 9cqw;
-  height: 9cqw;
+  width: 7.6cqw;
+  height: 7.6cqw;
   object-fit: contain;
-  padding: 1cqw;
+  padding: 0.8cqw;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 40%, rgba(120, 26, 22, 0.9), rgba(30, 10, 9, 0.95));
 }
@@ -58,7 +59,7 @@
   color: #a1927b;
   text-align: center;
 }
-.al-ov__today-value { font-size: 3.4cqw; color: #f0d79b; font-variant-numeric: tabular-nums; }
+.al-ov__today-value { font-size: 3.2cqw; color: #f0d79b; font-variant-numeric: tabular-nums; }
 
 /* Недельная шкала и три сундука. */
 .al-ov__bar { padding: 0; overflow: hidden; border-radius: 1cqw; }
@@ -68,16 +69,16 @@
   background: linear-gradient(90deg, #b8892f, #f0c866);
   transition: width 0.35s ease;
 }
-/* Сундуки: на фоне они нарисованы тускло, поэтому свой рисунок делаем ярче и
-   крупнее — иначе на тёмной подложке его просто не видно. */
-.al-ov__chest { flex-direction: column; gap: 0.2cqh; }
+/* Сундуки ложатся ровно поверх нарисованных на фоне (62.8–69.8% сцены):
+   свой рисунок закрывает тусклый нарисованный, число порога — под сундуком. */
+.al-ov__chest { flex-direction: column; gap: 0; }
 .al-ov__chest-img {
-  width: 13cqw;
-  height: 13cqw;
+  width: 94%;
+  height: 5cqh;
   object-fit: contain;
   filter: drop-shadow(0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.9)) brightness(1.35) saturate(1.15);
 }
-.al-ov__chest-need { font-size: 2.4cqw; color: #bfa87c; font-variant-numeric: tabular-nums; }
+.al-ov__chest-need { font-size: 2.2cqw; color: #bfa87c; font-variant-numeric: tabular-nums; }
 .al-ov__chest-mark { position: absolute; right: 12%; top: 4%; font-size: 3cqw; color: #7ee0a0; }
 .al-ov__chest.is-claimed .al-ov__chest-img { filter: grayscale(0.6); }
 .al-ov__chest:not(.is-ready) { opacity: 0.8; }

@@ -49,7 +49,7 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
         boss?.active
           ? { img: 'timer-hourglass', text: t('alliance.battles.bossEnds', { time: fmtCountdown((boss.endsAt || 0) - now) || '—' }) }
           : { img: 'timer-hourglass', text: t('alliance.battles.bossStarts', { time: fmtCountdown((boss?.nextStartsAt || 0) - now) || '—' }) },
-        { icon: '⚔', text: `${boss?.attacksRemaining ?? 0} / ${boss?.dailyLimit ?? 0}` },
+        { img: 'technology-combat', text: `${boss?.attacksRemaining ?? 0} / ${boss?.dailyLimit ?? 0}` },
       ],
       cta: t('alliance.battles.open'),
     },
@@ -57,7 +57,7 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
       id: 'siege',
       art: allianceIcon('fortress-siege'),
       title: t('alliance.battles.siege'),
-      lines: [{ icon: '🏰', text: t('alliance.battles.fortsOwned', { n: forts.length }) }],
+      lines: [{ img: 'fortress-siege', text: t('alliance.battles.fortsOwned', { n: forts.length }) }],
       cta: t('alliance.battles.open'),
     },
     {
@@ -66,12 +66,12 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
       title: t('alliance.battles.war'),
       lines: war
         ? [
-          { icon: '🛡', text: t('alliance.battles.warActive') },
+          { img: 'alliance-war', text: t('alliance.battles.warActive') },
           { img: 'timer-hourglass', text: t('alliance.battles.warLeft', { time: fmtCountdown((war.endsAt || 0) - now) || '—' }) },
         ]
         : [
-          { icon: '🛡', text: t('alliance.battles.warIdle') },
-          { icon: '★', text: t('alliance.battles.warPoints', { n: fmt(guild?.ratingPoints || 0) }) },
+          { img: 'alliance-war', text: t('alliance.battles.warIdle') },
+          { img: 'glory', text: t('alliance.battles.warPoints', { n: fmt(guild?.ratingPoints || 0) }) },
         ],
       cta: war ? t('alliance.battles.continue') : t('alliance.battles.open'),
     },

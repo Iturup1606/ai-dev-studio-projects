@@ -462,6 +462,8 @@ export default {
   alliance: {
     settings: {
       freeSlots: '空位',
+      joinOpenShort: '自由加入',
+      joinAppShort: '需要申请',
       roles: '角色权限',
       pending: '申请：{n}',
       notifyOn: '申请通知已开启',
@@ -876,6 +878,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       timeHm: '{h}小时{m}分',
     },
     members: {
+      gloryShort: '荣耀 {n}',
       powerShort: '战力 {n}',
       menu: '操作',
       searchPlaceholder: '搜索成员',

@@ -462,6 +462,8 @@ export default {
   alliance: {
     settings: {
       freeSlots: 'Free slots',
+      joinOpenShort: 'Open',
+      joinAppShort: 'By request',
       roles: 'Role permissions',
       pending: 'Applications: {n}',
       notifyOn: 'Notify about applications',
@@ -876,6 +878,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       timeHm: '{h}h {m}m',
     },
     members: {
+      gloryShort: 'Glory {n}',
       powerShort: 'Power {n}',
       menu: 'Actions',
       searchPlaceholder: 'Search member',

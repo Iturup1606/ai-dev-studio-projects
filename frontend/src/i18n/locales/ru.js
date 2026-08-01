@@ -466,6 +466,8 @@ export default {
   alliance: {
     settings: {
       freeSlots: 'Свободные места',
+      joinOpenShort: 'Свободный',
+      joinAppShort: 'По заявке',
       roles: 'Права ролей',
       pending: 'Заявок: {n}',
       notifyOn: 'Уведомлять о заявках',
@@ -880,6 +882,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       timeHm: '{h}ч {m}м',
     },
     members: {
+      gloryShort: 'Слава {n}',
       powerShort: 'Мощь {n}',
       menu: 'Действия',
       searchPlaceholder: 'Поиск участника',

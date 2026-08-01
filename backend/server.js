@@ -2710,6 +2710,9 @@ function publicState(user, { lite = false } = {}) {
     seasonPass: seasonPassSummary(user),
     seasonFinale: publicSeasonFinale(user, battleTeamPower(user)),
     bloodRubies: user.bloodRubies || 0,
+    // Слава (1.9.32) — рейтинг игрока: копится за победы в PvP, тратить её
+    // нельзя. allianceGlory ниже — это ДРУГОЕ: валюта пожертвований альянсу.
+    glory: user.glory || 0,
     allianceGlory: user.allianceGlory || 0,
     allianceGloryDonated: user.allianceGloryDonated || 0,
     accountTalents: publicAccountTalentsState(user),

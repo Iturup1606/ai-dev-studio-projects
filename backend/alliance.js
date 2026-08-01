@@ -1,3 +1,4 @@
+const glory = require('./glory');
 const { ECON_SCALE } = require('./economy');
 const { parseBoundedInt } = require('./validation');
 const { cleanChatText } = require('./social');
@@ -1040,7 +1041,7 @@ function setFortDefense(guild, fortId, entries) {
 // Циклической зависимости нет: alliance-war подключает alliance лениво.
 const allianceWar = require('./alliance-war');
 const declareWar = (guild, targetGuildId, guilds) => allianceWar.declareWar(guild, targetGuildId, guilds);
-const resolveWarIfEnded = (guild, guilds) => allianceWar.resolveWarIfEnded(guild, guilds);
+const resolveWarIfEnded = (guild, guilds, now, users) => allianceWar.resolveWarIfEnded(guild, guilds, now, users);
 
 function publicAllianceMember(u, guild, heroPowerFn) {
   const { displayLordName } = require('./lord-name');
@@ -1058,6 +1059,8 @@ function publicAllianceMember(u, guild, heroPowerFn) {
     isOwner: u.id === guild.ownerId,
     gloryDonated: stats.gloryDonated || 0,
     gloryEarned: stats.gloryEarned || 0,
+    // Личная слава участника (1.9.32) — из неё складывается рейтинг альянса.
+    glory: glory.playerGlory(u),
     damageDealt: guild.boss?.damageLog?.[u.id] || 0,
   };
 }
@@ -1066,7 +1069,8 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
   ensureAllianceGuild(guild);
   refreshVeterans(guild);
   // 1.6.0: резолв войны обеих сторон — карта всех гильдий, если роут её дал.
-  resolveWarIfEnded(guild, guilds || { [guild.id]: guild });
+  // users нужен резолву для передачи славы победителю (1.9.32).
+  resolveWarIfEnded(guild, guilds || { [guild.id]: guild }, Date.now(), users);
 
   const members = (guild.members || [])
     .map((uid) => users[uid])
@@ -1107,6 +1111,10 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
     // Язык альянса (settings), дефолт 'en' для старых гильдий без поля.
     language: guild.language || 'en',
     level: guild.level,
+    // Слава альянса (1.9.32) — СУММА славы участников: это рейтинговая
+    // величина, по ней строится таблица альянсов. gloryXp рядом — опыт уровня,
+    // другая сущность, и путать их нельзя.
+    glory: glory.allianceGlory((guild.members || []).map((uid) => users[uid]).filter(Boolean)),
     gloryXp: guild.gloryXp,
     gloryXpNext: xpNext,
     memberCount: guild.members.length,

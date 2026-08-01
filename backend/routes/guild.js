@@ -2,6 +2,7 @@
 // Расширенная альянс-система (/api/alliance/*) живёт в routes/alliance.js.
 const alliance = require('../alliance');
 const { buildGuildLeaderboard } = require('../leaderboards');
+const glory = require('../glory');
 const { ECON_SCALE } = require('../economy');
 const { hashBattleLog } = require('../battle-log');
 const { capRewardCrystals } = require('../economy-limits');
@@ -344,8 +345,10 @@ function registerGuildRoutes(app, deps) {
     // g.members, сумма heroPower членов). Один проход по юзерам на весь список —
     // индексируем по id, чтобы не было O(гильдии × юзеры).
     const powerByGuild = {};
+    const gloryByGuild = {};
     for (const row of buildGuildLeaderboard(guilds, users, heroPower, Number.MAX_SAFE_INTEGER)) {
       powerByGuild[row.id] = row.totalPower;
+      gloryByGuild[row.id] = row.glory;
     }
     const list = Object.values(guilds)
       .filter((g) => g.id)
@@ -361,10 +364,11 @@ function registerGuildRoutes(app, deps) {
           maxMembers: alliance.maxMembersForAlliance(ag),
           bossLevel: g.boss.level,
           level: ag.level,
-          // Слава — главный показатель карточки в пакете alliance-complete-pack;
-          // мощь остаётся второстепенной. Берём тот же счётчик, что и внутри
-          // альянса, чтобы не завести второй источник правды.
-          glory: ag.gloryXp || 0,
+          // Слава альянса — СУММА славы участников (1.9.32, решение владельца).
+          // Это рейтинговая величина; gloryXp остаётся опытом уровня и в
+          // рейтинге не участвует, иначе получилось бы два разных «показателя
+          // славы» в одном экране.
+          glory: gloryByGuild[g.id] || 0,
           joinMode: ag.joinMode,
           minLordLevel: ag.minLordLevel,
           totalPower: powerByGuild[g.id] || 0,
@@ -408,6 +412,12 @@ function registerGuildRoutes(app, deps) {
         if (!ag.memberStats[uid]) ag.memberStats[uid] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
       }
     }
+    // Слава по итогам войны (1.9.32): каждый применяет СВОЮ строку журнала сам,
+    // при заходе в альянс. Так мы не пишем в чужие профили из одного запроса —
+    // на serverless это верный способ потерять чужой прогресс.
+    const gloryDelta = glory.applyPendingGlory(user, g);
+    if (gloryDelta) await saveDataToDisk(user.id);
+
     const guild = publicGuild(g, null, user.id);
     const bossLeft = bossAttemptsRemaining(user);
     if (guild.boss) {

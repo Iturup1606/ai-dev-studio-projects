@@ -66,7 +66,9 @@ export default function AllianceOverviewPanel({
   const today = guild?.today || {};
 
   const statValue = {
-    glory: fmt(guild?.gloryXp || 0),
+    // Слава альянса — сумма славы участников (1.9.32), а не опыт уровня:
+    // именно она сортирует таблицу альянсов в рейтинге.
+    glory: fmt(guild?.glory || 0),
     power: fmt(guild?.totalPower || 0),
     members: `${guild?.memberCount || 0} / ${guild?.maxMembers || 0}`,
     level: String(guild?.level || 1),
@@ -79,6 +81,25 @@ export default function AllianceOverviewPanel({
     try {
       const data = await api('/api/alliance/activity/claim', { userId, tierId });
       if (data.alliance) onUpdate?.(data.alliance);
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  /**
+   * «Помощь» соратникам — ячейка блока «Сегодня» сама кнопка (переехала из
+   * «Развития»: там под неё нет нарисованной рамки, а здесь она по пакету).
+   */
+  async function helpAll() {
+    if (busy) return;
+    setBusy('help');
+    setError('');
+    try {
+      const data = await api('/api/alliance/help/click', { userId });
+      if (data.alliance) onUpdate?.(data.alliance);
+      if (data.user) onUserUpdate?.(data.user);
     } catch (e) {
       setError(normalizeAppError(e, t));
     } finally {
@@ -145,16 +166,39 @@ export default function AllianceOverviewPanel({
       <div className="al-stage__box al-ov__title" data-edit-key={`${tab}.todayTitle`} style={at('todayTitle', L.todayTitle)}>{t('alliance.overview.today')}</div>
       {TODAY_ROWS.map((row, i) => {
         const cell = today[row.key] || { used: 0, max: 0 };
+        const cellStyle = at(`today${i}`, { left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height });
+        const inner = (
+          <>
+            <NavIcon src={allianceIcon(row.icon)} alt="" className="al-ov__today-icon" />
+            <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
+            <b className="al-ov__today-value">{cell.used} / {cell.max}</b>
+          </>
+        );
+        // «Помощь» — не просто счётчик, а кнопка: нажатие помогает всем,
+        // кто ждёт (механика переехала сюда из «Развития»).
+        if (row.key === 'help') {
+          return (
+            <button
+              key={row.key}
+              type="button"
+              className="al-stage__box al-stage__hit al-ov__today-item al-ov__today-item--btn"
+              data-edit-key={`${tab}.today${i}`}
+              style={cellStyle}
+              disabled={Boolean(busy)}
+              onClick={helpAll}
+            >
+              {inner}
+            </button>
+          );
+        }
         return (
           <div
             key={row.key}
             className="al-stage__box al-ov__today-item"
             data-edit-key={`${tab}.today${i}`}
-            style={at(`today${i}`, { left: L.today.cols[i][0], top: L.today.top, width: L.today.cols[i][1], height: L.today.height })}
+            style={cellStyle}
           >
-            <NavIcon src={allianceIcon(row.icon)} alt="" className="al-ov__today-icon" />
-            <span className="al-ov__today-label">{t(`alliance.overview.today_${row.key}`)}</span>
-            <b className="al-ov__today-value">{cell.used} / {cell.max}</b>
+            {inner}
           </div>
         );
       })}

@@ -10,6 +10,7 @@ const critChanceOf = (h) => Math.max(0.05, Math.min(
   Math.min(ACC_CRIT_SOFT_CAP, (h.stats?.acc || 0) * ACC_CRIT_COEF) + (h.critChanceBonus || 0),
 ));
 const storage = require('../storage');
+const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
 const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
@@ -806,6 +807,15 @@ function registerBattleRoutes(app, deps) {
       requestId,
     });
 
+    // Слава за победу в PvP (1.9.32) — рейтинговая величина игрока и вклад в
+    // рейтинг альянса. Манекен славы не даёт: иначе рейтинг фармился бы ботами.
+    let gloryGained = 0;
+    if (won && !isBot) {
+      const myRating = user.arenaRating ?? 1000;
+      const oppRating = oppUser?.arenaRating ?? myRating;
+      gloryGained = glory.addPlayerGlory(user, glory.gloryForPvpWin(myRating, oppRating));
+    }
+
     // 1.6.0: базу ELO берём из СВЕЖИХ профилей на момент боя, а не из сессии
     // превью (TTL 45 мин — за это время рейтинги могли уйти, и дельта
     // считалась от устаревших чисел). Сессия — только фолбэк.
@@ -880,6 +890,9 @@ function registerBattleRoutes(app, deps) {
       battleMeta,
       pvpSessionId,
       pvpOutcome,
+      // Сколько славы принесла победа — экран боя показывает это отдельной
+      // строкой рядом с рейтингом.
+      gloryGained,
       battleLogHash: hashBattleLog(result),
       combatReport: buildCombatReport(result),
       teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: true }),

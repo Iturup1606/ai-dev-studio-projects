@@ -59,22 +59,23 @@ const SHELL = {
   buildings: {
     ...topbar(0.8, 4.2),
     ...header(5.4, 16.6, [6, 24, 0.6]),
-    tabs: { top: 22.9, height: 4.6, cols: TABS },
+    // Полоса вкладок на фоне — 22.5–26.3%: нижняя кромка раньше уезжала на 27.5.
+    tabs: { top: 22.5, height: 3.7, cols: TABS },
     // Контент начинается НИЖЕ полосы подвкладок: они живут на сцене, и
     // прокручиваемая область накрывала их собой — вкладка «Технологии»
-    // переставала нажиматься.
-    content: { left: 1.7, top: 31.8, width: 96.6, height: 67.4 },
+    // переставала нажиматься. Верх — ровно по рамке блока уровня (32.3%).
+    content: { left: 1.7, top: 32.3, width: 96.6, height: 66.9 },
   },
   technologies: {
     ...topbar(0.8, 4.2),
     ...header(5.4, 16.6, [6, 24, 0.6]),
-    tabs: { top: 22.6, height: 4.1, cols: TABS },
+    tabs: { top: 22.5, height: 4.4, cols: TABS },
     content: { left: 2.6, top: 28.1, width: 94.5, height: 71 },
   },
   battles: {
     ...topbar(1, 4.4),
     ...header(6, 23.5, [4, 28, 1.5]),
-    tabs: { top: 30.4, height: 4.6, cols: TABS },
+    tabs: { top: 30.1, height: 5.3, cols: TABS },
     content: { left: 0, top: 35.8, width: 100, height: 63.5 },
   },
   members: {
@@ -94,22 +95,30 @@ const SHELL = {
 /** «Обзор»: показатели → «Сегодня» → неделя → казна → объявление → кнопки. */
 const OVERVIEW = {
   stats: { top: 32.6, height: 10.8, cols: [[4.3, 21.9], [27.9, 21.1], [50.7, 21.2], [73.4, 21.9]] },
-  todayTitle: { left: 20, top: 43.7, width: 60, height: 2.6 },
-  today: { top: 46.8, height: 9.4, cols: cols(5.5, 94.5, 3) },
-  weekTitle: { left: 12, top: 55, width: 76, height: 2.4 },
-  weekBar: { left: 9.5, top: 57.8, width: 81, height: 1.9 },
-  chests: { top: 61.6, height: 7.4, cols: cols(8, 92, 3, 6) },
-  treasuryTitle: { left: 25, top: 72.2, width: 50, height: 2.6 },
-  treasury: { top: 75.6, height: 4.2, cols: cols(5, 95, 4) },
-  announceTitle: { left: 25, top: 81.3, width: 50, height: 2.8 },
-  announce: { left: 6, top: 84.6, width: 88, height: 5.6 },
-  buttons: { top: 91.6, height: 4.6, cols: [[4.7, 43], [51.2, 42.8]] },
+  // Секция «Сегодня»: рамка 44.7–56.7, заголовок на линии 45.6, ячейки 48.2–56.5.
+  todayTitle: { left: 20, top: 44.5, width: 60, height: 2.2 },
+  today: { top: 48.3, height: 8.2, cols: cols(6.4, 93.5, 3) },
+  // Неделя: заголовок на линии 58.9, шкала 59.9–61.7, сундуки — поверх
+  // нарисованных на фоне (62.8–69.8), числа порогов под ними.
+  weekTitle: { left: 12, top: 57.7, width: 76, height: 2.4 },
+  weekBar: { left: 9.5, top: 59.9, width: 81, height: 1.8 },
+  chests: { top: 62.8, height: 7.0, cols: [[12.2, 15.6], [40.6, 16.4], [69.5, 16.4]] },
+  // Казна: рамка 71.5–79.1, заголовок на линии 73.0, ячейки 74.3–78.3.
+  treasuryTitle: { left: 25, top: 71.9, width: 50, height: 2.2 },
+  treasury: { top: 74.3, height: 4.0, cols: cols(4.2, 96.2, 4) },
+  announceTitle: { left: 25, top: 80.9, width: 50, height: 2.6 },
+  announce: { left: 6, top: 83.9, width: 88, height: 6.4 },
+  buttons: { top: 91.3, height: 5.0, cols: [[4.7, 43], [51.2, 42.8]] },
 };
 
-/** «Развитие»: две подвкладки, медальон уровня и список зданий. */
+/**
+ * «Развитие»: две подвкладки, медальон уровня и список зданий.
+ * Подвкладки на фоне — 27.9–30.9%; блок уровня 32.3–43.7% (медальон слева,
+ * заголовок на линии 35.2, шкала опыта 37.9–39.6).
+ */
 const DEVELOPMENT = {
-  subTabs: { top: 28.2, height: 2.9, cols: [[3.5, 46.5], [50.5, 46]] },
-  level: { left: 1.7, top: 32.4, width: 96.6, height: 11 },
+  subTabs: { top: 28.0, height: 2.8, cols: [[3.5, 46.5], [50.5, 46]] },
+  level: { left: 1.7, top: 32.3, width: 96.6, height: 11.4 },
   buildings: { left: 1.7, top: 44.4, width: 96.6, height: 55 },
 };
 
@@ -146,15 +155,21 @@ const TECHNOLOGIES = {
   rowIcon: { left: 5.8, width: 9.1 },
 };
 
-/** «Битвы»: три карточки-входа в уже работающие режимы. */
+/**
+ * «Битвы»: три карточки-входа в уже работающие режимы.
+ * Рамки карточек на фоне: 37.65–55.95, 57.42–75.72 и 77.21–95.51. Внутри
+ * каждой: круглый медальон слева, разделитель на 9.35 и кнопка 13.3–17.3
+ * (относительно верха карточки). Раньше шаг сетки был 20.4 — нижняя карточка
+ * вылезала за свою рамку, и «Продолжить» садилось на бортик.
+ */
 const BATTLES = {
-  cardTops: [36.4, 57.4, 78.4],
-  cardHeight: 20.4,
-  art: { left: 5, top: 1.5, width: 30, height: 17.4 },
-  title: { left: 38, top: 2, width: 58, height: 5 },
-  line1: { left: 38, top: 7.6, width: 58, height: 3 },
-  line2: { left: 38, top: 10.6, width: 58, height: 3 },
-  cta: { left: 41, top: 14, width: 52, height: 5 },
+  cardTops: [37.65, 57.42, 77.21],
+  cardHeight: 18.3,
+  art: { left: 6.4, top: 1.9, width: 28.6, height: 14.6 },
+  title: { left: 38, top: 1.8, width: 58, height: 3.4 },
+  line1: { left: 38, top: 5.4, width: 58, height: 2.6 },
+  line2: { left: 38, top: 8.0, width: 58, height: 2.6 },
+  cta: { left: 44.6, top: 13.3, width: 43.6, height: 4.0 },
 };
 
 /** «Участники»: поиск, три фильтра, строки состава, две кнопки внизу. */
@@ -165,13 +180,41 @@ const MEMBERS = {
   buttons: { top: 90.4, height: 6, cols: [[4.9, 42.9], [51.6, 42.4]] },
 };
 
-/** «Настройки»: информация, набор, права ролей, уведомления, две кнопки. */
+/**
+ * «Настройки»: информация, набор, права ролей, уведомления, две кнопки.
+ * Рамки сняты с фона settings-fullscreen: у панели информации слева квадрат
+ * герба и ДВЕ длинные строки справа (больше на фоне ничего нет — выбор герба
+ * и акцента живёт во второй строке компактно); у строк набора и уведомлений —
+ * маленькая рамка контрола справа; у строк ролей — пустой щит слева под
+ * значок роли и ячейка описания справа.
+ */
 const SETTINGS = {
-  info: { left: 2.4, top: 31.4, width: 95.2, height: 14.5 },
-  recruit: { left: 2.4, top: 46.5, width: 95.2, height: 14.6 },
-  roles: { left: 2.4, top: 61.4, width: 95.2, height: 19 },
-  notify: { left: 2.4, top: 82.4, width: 95.2, height: 5.4 },
-  buttons: { top: 90.6, height: 5, cols: [[4.3, 43.2], [50.6, 44.9]] },
+  info: { left: 3.2, top: 32.6, width: 93.5, height: 13.8 },
+  infoEmblem: { left: 5.8, top: 33.8, width: 20.8, height: 11.1 },
+  infoRow1: { left: 30.3, top: 35.3, width: 62.2, height: 4.2 },
+  infoRow2: { left: 30.3, top: 40.13, width: 62.2, height: 4.5 },
+  recruit: { left: 3.2, top: 47.5, width: 93.5, height: 12.9 },
+  recruitRows: [
+    { top: 48.6, height: 3.4 },
+    { top: 52.5, height: 3.4 },
+    { top: 56.4, height: 3.4 },
+  ],
+  recruitLabel: { left: 13, width: 33 },
+  recruitControl: { left: 47, width: 30 },
+  recruitFrame: { left: 78.6, width: 12.3 },
+  roles: { left: 3.2, top: 61.0, width: 93.5, height: 20.1 },
+  rolesRows: [
+    { top: 62.2, height: 6.0 },
+    { top: 68.8, height: 6.0 },
+    { top: 75.4, height: 6.0 },
+  ],
+  roleIcon: { left: 7.2, width: 7.4 },
+  roleName: { left: 17, width: 48 },
+  rolePerm: { left: 66.4, width: 27.1 },
+  notify: { left: 3.2, top: 82.0, width: 93.5, height: 5.9 },
+  notifyText: { left: 17.5, width: 60.6 },
+  notifyIcon: { left: 79.2, width: 13.2 },
+  buttons: { top: 90.0, height: 6.0, cols: [[3.7, 44.1], [50.5, 45.1]] },
 };
 
 /**

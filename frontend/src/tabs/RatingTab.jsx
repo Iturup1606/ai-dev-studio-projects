@@ -103,7 +103,18 @@ function metricFor(mode, entry) {
   if (mode === 'power') value = entry.power;
   if (mode === 'floors') value = entry.pveTier ?? 0; // рейтинг «Данж» — глубина подземелья
   if (mode === 'pvp') value = entry.arenaRating ?? 0;
-  if (mode === 'guilds') value = entry.totalPower;
+  // Альянсы сортируются по СЛАВЕ (1.9.32); мощь показываем второй строкой —
+  // владелец просил, чтобы её было видно, но она не заменяла рейтинг.
+  if (mode === 'guilds') {
+    return (
+      <>
+        <span className="rt-row__metric-main">
+          <RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(entry.glory ?? 0)}
+        </span>
+        <em className="rt-row__metric-sub">{fmt(entry.totalPower ?? 0)}</em>
+      </>
+    );
+  }
   return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(value)}</>;
 }
 

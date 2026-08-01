@@ -55,6 +55,7 @@ const {
   WAR_LOSE_CHEST,
 } = require('./alliance-config');
 const { ECON_SCALE } = require('./economy');
+const glory = require('./glory');
 
 // Ленивый require: alliance.js подключает этот модуль на верхнем уровне,
 // прямой require наверху дал бы неполные exports (циклическая зависимость).
@@ -438,9 +439,56 @@ function grantWarRewards(g, war, winnerId) {
   }
 }
 
+/**
+ * Сторона игрока в войне: по гильдии, а союзники — по записи в war.allies.
+ */
+function sideOfUser(war, user) {
+  if (!user) return null;
+  if (user.guildId === war.attackerId || user.guildId === war.defenderId) return user.guildId;
+  const ally = (war.allies || []).find((a) => a.userId === user.id);
+  return ally ? ally.side : null;
+}
+
+/**
+ * Передача славы по итогам войны (1.9.32, решение владельца): победитель
+ * забирает 10% славы проигравшей стороны, и она делится между теми, кто бил, по
+ * урону — первой тройке чуть больше, последней чуть меньше.
+ *
+ * Списываем со ВСЕГО состава проигравшего альянса, а не только с воевавших:
+ * войну проигрывает альянс целиком, иначе отсидеться в стороне было бы выгодно.
+ * Начисляем только тем, кто нанёс урон.
+ *
+ * План кладём в журнал ОБЕИХ гильдий; каждый игрок применит своё сам при
+ * следующем заходе (см. glory.applyPendingGlory) — так мы не пишем в чужие
+ * профили из одного запроса.
+ */
+function transferWarGlory(war, winnerId, loserId, guilds, users) {
+  if (!winnerId || !loserId || !users) return null;
+  const winner = guilds?.[winnerId];
+  const loser = guilds?.[loserId];
+  if (!winner || !loser) return null;
+
+  const losers = (loser.members || [])
+    .map((uid) => users[uid])
+    .filter(Boolean)
+    .map((u) => ({ userId: u.id, glory: glory.playerGlory(u) }));
+
+  const winners = Object.entries(war.damageByUser || {})
+    .map(([uid, damage]) => ({ userId: uid, damage, user: users[uid] }))
+    .filter((row) => row.user && sideOfUser(war, row.user) === winnerId)
+    .map(({ userId, damage }) => ({ userId, damage }));
+
+  const plan = glory.planWarGloryTransfer({ losers, winners });
+  if (!plan.pool) return null;
+  const entry = { warId: war.id, at: Date.now(), winnerId, loserId, pool: plan.pool, from: plan.from, to: plan.to };
+  glory.pushGloryLedger(winner, entry);
+  glory.pushGloryLedger(loser, entry);
+  return entry;
+}
+
 // Ленивый резолв при чтении. Ничья (включая 0:0) — поражение обеих:
 // winnerId = null, обе стороны получают war_defeat, стоимость сгорает.
-function resolveWarIfEnded(guild, guilds, now = Date.now()) {
+function resolveWarIfEnded(guild, guilds, now = Date.now(), users = null) {
   let war = guild?.activeWar;
   if (!war || now < war.endsAt) return null;
   // 1.8.2: до резолва мержим копии обеих сторон — иначе резолв со stale-копии
@@ -451,6 +499,8 @@ function resolveWarIfEnded(guild, guilds, now = Date.now()) {
   const dmgA = warScore(war, war.attackerId);
   const dmgD = warScore(war, war.defenderId);
   const winnerId = dmgA > dmgD ? war.attackerId : (dmgD > dmgA ? war.defenderId : null);
+  const loserId = winnerId ? (winnerId === war.attackerId ? war.defenderId : war.attackerId) : null;
+  const gloryTransfer = transferWarGlory(war, winnerId, loserId, guilds, users);
   const result = {
     id: war.id,
     attackerId: war.attackerId,
@@ -461,6 +511,8 @@ function resolveWarIfEnded(guild, guilds, now = Date.now()) {
     endsAt: war.endsAt,
     damage: { [war.attackerId]: dmgA, [war.defenderId]: dmgD },
     winnerId,
+    // Сколько славы перешло победителю — фронт показывает это в истории войн.
+    gloryPool: gloryTransfer?.pool || 0,
     resolvedAt: now,
     phase: 'resolved',
   };
@@ -531,5 +583,6 @@ module.exports = {
   scaleChestRewards,
   grantWarRewards,
   resolveWarIfEnded,
+  transferWarGlory,
   buildWarLeaderboard,
 };

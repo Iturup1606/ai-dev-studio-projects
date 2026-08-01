@@ -467,3 +467,14 @@
   line-height: 1.35;
   color: var(--text-dim, #9aa8c4);
 }
+
+/* Строка альянса в рейтинге (1.9.32): слава крупно, мощь второй строкой. */
+.rt-row__metric-main { display: inline-flex; align-items: center; gap: 4px; }
+.rt-row__metric-sub {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-dim, #9d8c72);
+  text-align: right;
+  line-height: 1.1;
+}

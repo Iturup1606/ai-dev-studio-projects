@@ -190,7 +190,13 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
                   {t('alliance.members.weekContribution')}
                 </em>
                 <b>{fmt(weekStars)}</b>
-                <i>{t('alliance.members.powerShort', { n: fmt(m.power) })}{seen ? ` · ${seen}` : ''}</i>
+                {/* Слава участника (1.9.32) — из неё складывается рейтинг
+                    альянса, поэтому она стоит рядом с мощью. */}
+                <i>
+                  {t('alliance.members.gloryShort', { n: fmt(m.glory || 0) })}
+                  {' · '}{t('alliance.members.powerShort', { n: fmt(m.power) })}
+                  {seen ? ` · ${seen}` : ''}
+                </i>
               </span>
               {manageable ? (
                 <span className="al-mems__menu">

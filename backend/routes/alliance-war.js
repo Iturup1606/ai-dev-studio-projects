@@ -88,7 +88,7 @@ function registerAllianceWarRoutes(app, deps) {
     const now = Date.now();
     const guild = guildOf(user);
     // Ленивый резолв протухшей войны при чтении (как publicAlliance).
-    if (guild?.activeWar) war2.resolveWarIfEnded(guild, guilds, now);
+    if (guild?.activeWar) war2.resolveWarIfEnded(guild, guilds, now, users);
     const found = war2.findWarForUser(guilds, user);
     // 1.8.2: до чтения мержим копии войны обеих сторон — единая картина
     // урона (после cold start у сторон РАЗНЫЕ копии activeWar).
