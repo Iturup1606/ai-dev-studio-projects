@@ -1,4 +1,6 @@
 const { DAILY_REWARDS, DAILY_QUEST_DEFS, ensureDailyQuests } = require('../daily-quests');
+const { streakMultiplier, pendingMilestone, markMilestone } = require('../daily-streak');
+const { claimWeeklyGoal, publicWeeklyGoals } = require('../weekly-goals');
 const { claimReturningQuest } = require('../returning-quests');
 const activity = require('../daily-activity');
 
@@ -136,7 +138,16 @@ function registerQuestRoutes(app, deps) {
     if (!dup.ok) return res.status(400).json(dup);
 
     const dayIdx = ((user.loginStreak || 1) - 1) % 7;
-    const reward = DAILY_REWARDS[dayIdx];
+    const base = DAILY_REWARDS[dayIdx];
+    // 1.9.40: множитель за длину серии. Таблица по-прежнему семидневная, но
+    // непрерывная серия делает тот же день недели весомее — до потолка ×2.
+    const streakMult = streakMultiplier(user.loginStreak || 1);
+    const reward = {
+      gold: Math.round(base.gold * streakMult),
+      wood: Math.round(base.wood * streakMult),
+      stone: Math.round(base.stone * streakMult),
+      crystals: Math.round(base.crystals * streakMult),
+    };
     const fortuneBonus = getResearchEffect(user, 'fortune');
     const bonusCrystals = Math.round(reward.crystals * (1 + fortuneBonus));
     const requestId = req.securityContext?.requestId;
@@ -160,6 +171,20 @@ function registerQuestRoutes(app, deps) {
     const bloodRubiesDrop = rollBloodRubyDrop('daily_login', user.expertise);
     if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'daily_login');
 
+    // Веха серии (14/30/60/100 дней) — разовая, поверх дневной награды.
+    let milestone = null;
+    const pending = pendingMilestone(user);
+    if (pending) {
+      markMilestone(user, pending.day);
+      const mile = { crystals: capRewardCrystals(user, pending.crystals), summonCards: pending.summonCards };
+      ac.applyResourceChange(user, mile, {
+        actionType: 'daily_streak_milestone',
+        requestId,
+        meta: { day: pending.day },
+      });
+      milestone = { day: pending.day, ...mile };
+    }
+
     user.dailyClaimedToday = true;
     ac.recordClaim(user, 'daily', claimId, { requestId });
     ac.runAntiAbuseChecks(user, 'reward', req, { claimId });
@@ -168,9 +193,34 @@ function registerQuestRoutes(app, deps) {
     res.json({
       reward: { ...reward, crystals: scaledDailyReward.crystals || 0 },
       bloodRubiesDrop,
+      streak: user.loginStreak || 1,
+      streakMult,
+      milestone,
       claimId,
       user: publicState(user),
     });
+  });
+
+  // 1.9.40: недельные цели — повод зайти в среду, а не только в понедельник.
+  app.post('/api/quests/weekly/claim', (req, res) => {
+    const { userId, goalId } = req.body || {};
+    const user = req.gameUser || users[userId];
+    if (!user) return res.status(404).json({ error: 'not found' });
+    const lock = ac.assertActionAllowed(user, 'rewards');
+    if (!lock.ok) return res.status(403).json(lock);
+
+    const result = claimWeeklyGoal(user, goalId);
+    if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+
+    const reward = { ...result.reward };
+    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals);
+    ac.applyResourceChange(user, reward, {
+      actionType: 'weekly_goal_claim',
+      requestId: req.securityContext?.requestId,
+      meta: { goalId },
+    });
+    saveDataToDisk();
+    res.json({ ok: true, goalId, reward, weeklyGoals: publicWeeklyGoals(user), user: publicState(user) });
   });
 
   app.post('/api/tutorial/advance', (req, res) => {

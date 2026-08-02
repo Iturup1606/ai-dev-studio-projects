@@ -145,9 +145,94 @@ function ActivityLadder({ activity, onClaim, busy, t }) {
   );
 }
 
+
+/**
+ * Серия входов (1.9.40). Раньше счётчик ходил по кругу 1…7 и длинная серия
+ * ничего не значила — показывать было нечего. Теперь игрок видит, сколько дней
+ * держит серию, какой множитель заработал и сколько осталось до вехи; это и
+ * есть то, ради чего он возвращается завтра.
+ */
+function StreakBar({ streak, t }) {
+  if (!streak || !streak.streak) return null;
+  const next = streak.nextMilestone;
+  return (
+    <div className="streak-bar">
+      <span className="streak-bar__flame" aria-hidden>🔥</span>
+      <span className="streak-bar__days">{t('quests.streakDays', { n: streak.streak })}</span>
+      {streak.multiplier > 1 && (
+        <span className="streak-bar__mult">×{streak.multiplier.toFixed(2)}</span>
+      )}
+      {next && (
+        <span className="streak-bar__next">{t('quests.streakNext', { n: next.daysLeft })}</span>
+      )}
+      {streak.best > streak.streak && (
+        <span className="streak-bar__best">{t('quests.streakBest', { n: streak.best })}</span>
+      )}
+    </div>
+  );
+}
+
+/** Недельные цели — повод зайти в среду, а не только в понедельник. */
+function WeeklyGoals({ state, userId, onUserUpdate, t }) {
+  const [busyId, setBusyId] = useState(null);
+  const [err, setErr] = useState('');
+  if (!state || !Array.isArray(state.goals) || !state.goals.length) return null;
+
+  async function claim(goalId) {
+    if (busyId) return;
+    setBusyId(goalId);
+    setErr('');
+    try {
+      const data = await api('/api/quests/weekly/claim', { userId, goalId });
+      if (data?.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      setErr(e?.message || t('quests.weeklyError'));
+    }
+    setBusyId(null);
+  }
+
+  return (
+    <div className="weekly-goals">
+      <p className="weekly-goals__head">
+        {t('quests.weeklyTitle')}
+        {state.readyCount > 0 && <em className="weekly-goals__ready">+{state.readyCount}</em>}
+      </p>
+      {err && <p className="weekly-goals__err">{err}</p>}
+      <div className="quest-list">
+        {state.goals.map((g) => (
+          <div key={g.id} className={`quest-card ${g.claimed ? 'quest-done' : ''} ${g.complete && !g.claimed ? 'quest-claimable' : ''}`}>
+            <span className="quest-icon" aria-hidden>{g.icon}</span>
+            <div className="quest-info">
+              <p className="quest-title">{t(`quests.weekly.${g.metric}`, { n: g.target })}</p>
+              <div className="quest-progress">
+                <div className="quest-progress__track">
+                  <div className="quest-progress__fill" style={{ width: `${Math.min(100, Math.round((g.progress / g.target) * 100))}%` }} />
+                </div>
+                <span className="quest-progress__text">{g.progress}/{g.target}</span>
+              </div>
+              <p className="quest-reward">
+                {t('common.reward')}: <ResourceRewardLine reward={g.reward} fmt={fmt} iconSize="sm" />
+              </p>
+            </div>
+            <button
+              type="button"
+              className={`btn-tiny ${g.complete && !g.claimed ? 'btn-gold' : ''}`}
+              disabled={!g.complete || g.claimed || busyId === g.id}
+              onClick={() => claim(g.id)}
+            >
+              {g.claimed ? t('common.claimed') : t('common.claim')}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+
 export default function EventsTab({
   quests = [], onClaim, claimingId, onNavigate, returningCampaign, returningClaimingId, onReturningClaim,
-  userId, dailyActivity, onUserUpdate,
+  userId, dailyActivity, onUserUpdate, user,
 }) {
   const { t } = useI18n();
   const [filter, setFilter] = useState('active');
@@ -267,6 +352,13 @@ export default function EventsTab({
 
           {filter === 'daily' && (
             <>
+              <StreakBar streak={user?.dailyStreak} t={t} />
+              <WeeklyGoals
+                state={user?.weeklyGoals}
+                userId={userId}
+                onUserUpdate={onUserUpdate}
+                t={t}
+              />
               <ActivityLadder activity={activity} onClaim={claimActivity} busy={activityBusy} t={t} />
               <div className="quest-list">
                 {sortedQuests.map((q) => (

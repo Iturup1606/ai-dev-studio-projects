@@ -330,6 +330,8 @@ const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_R
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
+const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
+const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
 const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
   ensureUserMaterials,
@@ -2146,17 +2148,13 @@ function todayStr() {
 }
 
 // Обновляет стрик входа при каждом /api/init. Не даёт награду сама — только считает дни.
+// 1.9.40: серия больше НЕ ходит по кругу 1…7. Раньше на восьмой день игрок
+// получал ровно то же, что на первый, и длинная серия не значила ничего —
+// см. daily-streak.js.
 function touchDailyLogin(user) {
   const today = todayStr();
-  if (user.lastLoginDay === today) return; // уже заходил сегодня
   const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  if (user.lastLoginDay === y) {
-    user.loginStreak = (user.loginStreak % 7) + 1; // продолжаем стрик, цикл 7 дней
-  } else {
-    user.loginStreak = 1; // пропустил день — начинаем заново
-  }
-  user.lastLoginDay = today;
-  user.dailyClaimedToday = false;
+  return touchStreak(user, today, y);
 }
 
 // ============================================================
@@ -2744,6 +2742,8 @@ function publicState(user, { lite = false } = {}) {
     // видел, что приглашения работают, а не «0» до Лорда 6 у друга.
     referralJoinedCount: user.referralJoinedCount || (user.referralJoinedIds || []).length || 0,
     loginStreak: user.loginStreak || 0,
+    dailyStreak: publicStreak(user),
+    weeklyGoals: publicWeeklyGoals(user),
     dailyClaimedToday: !!user.dailyClaimedToday,
     // Остаток дневного лимита золотого алтаря и флаг обрезки оффлайн-дохода капом 12ч.
     goldSummonLeft: goldSummonLeft(user),

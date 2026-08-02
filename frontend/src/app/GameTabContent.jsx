@@ -376,6 +376,7 @@ export default function GameTabContent(props) {
           onReturningClaim={claimReturningQuest}
           userId={userId}
           dailyActivity={user.dailyActivity}
+          user={user}
           onUserUpdate={setUser}
         />
       </Suspense>

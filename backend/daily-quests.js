@@ -36,6 +36,9 @@ function ensureDailyQuests(user) {
 function questProgress(user, metric, amount = 1) {
   const dq = ensureDailyQuests(user);
   dq.progress[metric] = (dq.progress[metric] || 0) + amount;
+  // 1.9.40: тот же бой двигает и недельную цель. Отдельных счётчиков не
+  // заводим — они бы разошлись с дневными.
+  try { require('./weekly-goals').weeklyProgress(user, metric, amount); } catch { /* необязательная система */ }
   // The returning-player chain listens to the same authoritative gameplay metrics.
   // Lazy require avoids coupling profile migration to this optional system.
   require('./returning-quests').returningQuestProgress(user, metric, amount);

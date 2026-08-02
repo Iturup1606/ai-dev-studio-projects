@@ -12671,3 +12671,34 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 }
 .squads-panel__activate:disabled { opacity: 0.6; cursor: default; }
 .squads-panel__error { font-size: 10px; color: #ff8a6a; max-width: 160px; }
+
+/* Серия входов и недельные цели (1.9.40). Серия ходила по кругу 1…7 и
+   показывать было нечего; теперь игрок видит, что именно он теряет, пропустив
+   день. */
+.streak-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 140, 60, 0.4);
+  background: linear-gradient(180deg, rgba(70, 30, 10, 0.6), rgba(30, 14, 6, 0.6));
+  font-size: 12px;
+}
+.streak-bar__flame { font-size: 15px; }
+.streak-bar__days { font-weight: 800; color: #ffb35c; }
+.streak-bar__mult { font-weight: 800; color: #8fbf7a; }
+.streak-bar__next, .streak-bar__best { color: rgba(230, 214, 190, 0.7); font-size: 11px; }
+
+.weekly-goals { margin-bottom: 12px; }
+.weekly-goals__head {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 6px; font-family: 'Cinzel', serif; font-size: 13px; color: #e0c08a;
+}
+.weekly-goals__ready {
+  padding: 0 6px; border-radius: 999px; background: #c0392b;
+  color: #fff; font-size: 10px; font-weight: 800; font-style: normal;
+}
+.weekly-goals__err { margin: 0 0 6px; font-size: 11px; color: #ff8a6a; }

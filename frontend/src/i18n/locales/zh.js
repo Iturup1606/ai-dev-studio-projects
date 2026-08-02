@@ -207,6 +207,17 @@ export default {
     calendarHint: '未来一周。BOSS时段与任务重置均按 UTC 计算。',
   },
   quests: {
+    streakDays: '连续 {n} 天',
+    streakNext: '距里程碑 {n} 天',
+    streakBest: '最佳 {n}',
+    weeklyTitle: '每周目标',
+    weeklyError: '无法领取奖励',
+    weekly: {
+      battles: '本周进行 {n} 场战斗',
+      pveWins: '在楼层中获胜 {n} 次',
+      heroLevelUps: '升级英雄 {n} 次',
+      territoryCollects: '从矿场收取 {n} 次',
+    },
     title: '每日任务', summary: '任意完成{total}项中的{target}项', optional: '{done} / {target} · 其余任务可选',
     dailyGoalAria: '每日目标',
     battles: '进行3场战斗', pveWins: '击败怪物楼层', summons: '在祭坛召唤英雄', crafts: '锻造装备', chestsOpened: '开启宝箱', territoryCollects: '收取领地资源', heroLevelUps: '升级英雄2次',

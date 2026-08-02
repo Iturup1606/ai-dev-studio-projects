@@ -207,6 +207,17 @@ export default {
     calendarHint: 'The week ahead. Boss windows and the daily reset follow UTC.',
   },
   quests: {
+    streakDays: 'Streak: {n} d.',
+    streakNext: '{n} d. to milestone',
+    streakBest: 'best {n}',
+    weeklyTitle: 'Weekly goals',
+    weeklyError: 'Could not claim the reward',
+    weekly: {
+      battles: 'Fight {n} battles this week',
+      pveWins: 'Win {n} floor battles',
+      heroLevelUps: 'Level up heroes {n} times',
+      territoryCollects: 'Collect from mines {n} times',
+    },
     title: 'Daily quests', summary: 'Complete any {target} of {total}', optional: '{done} / {target} · the rest are optional',
     dailyGoalAria: 'Daily goal',
     battles: 'Fight 3 battles', pveWins: 'Win a monster floor', summons: 'Summon a hero at the Altar', crafts: 'Craft equipment', chestsOpened: 'Open a chest', territoryCollects: 'Collect territory income', heroLevelUps: 'Level up heroes twice',

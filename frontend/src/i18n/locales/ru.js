@@ -211,6 +211,17 @@ export default {
     calendarHint: 'Ближайшая неделя. Окна босса и сброс заданий идут по UTC.',
   },
   quests: {
+    streakDays: 'Серия: {n} дн.',
+    streakNext: 'до вехи {n} дн.',
+    streakBest: 'рекорд {n}',
+    weeklyTitle: 'Цели недели',
+    weeklyError: 'Не удалось забрать награду',
+    weekly: {
+      battles: 'Проведи {n} боёв за неделю',
+      pveWins: 'Победи {n} раз на этажах',
+      heroLevelUps: 'Прокачай героев {n} раз',
+      territoryCollects: 'Собери с шахт {n} раз',
+    },
     title: 'Ежедневные задания', summary: 'Выполните любые {target} из {total}', optional: '{done} / {target} · остальные задания — по желанию',
     dailyGoalAria: 'Дневная цель',
     battles: 'Проведи 3 боя', pveWins: 'Победи на этаже монстров', summons: 'Призови героя на Алтаре', crafts: 'Скрафтуй снаряжение', chestsOpened: 'Открой сундук', territoryCollects: 'Собери ресурсы с шахты', heroLevelUps: 'Прокачай героев 2 раза',
