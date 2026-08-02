@@ -4,6 +4,8 @@ import { api } from '../utils/api';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import { materialAsset } from '../utils/imageAssets';
+import EquipSprite from './EquipSprite';
+import { equipImageSrc } from '../utils/backpackItems';
 
 /**
  * Раздел «Ковка» (1.9.38).
@@ -92,6 +94,13 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
                 className={`forging-pick rarity-${item.rarity}${id === pickedId ? ' is-on' : ''}${lvl >= MAX_FORGE_LEVEL ? ' is-maxed' : ''}`}
                 onClick={() => { setPickedId(id === pickedId ? null : id); setMsg(null); }}
               >
+                {/* 1.9.39 (жалоба владельца: «видны только надписи имеющихся
+                    шмоток, а надо и сами шмотки показывать»). Витрина выбора
+                    была текстовой — игрок опознаёт снаряжение по картинке, а
+                    не по названию. */}
+                <span className="forging-pick__art">
+                  <EquipSprite src={equipImageSrc(item)} alt="" variant="cell" />
+                </span>
                 <span className="forging-pick__name">{item.name}</span>
                 <span className="forging-pick__lvl">{lvl > 0 ? `+${lvl}` : '—'}</span>
               </button>
@@ -118,6 +127,9 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
         return (
           <div className={`forging-row rarity-${item.rarity}`}>
             <div className="forging-row__head">
+              <span className="forging-row__art">
+                <EquipSprite src={equipImageSrc(item)} alt="" variant="cell" />
+              </span>
               <b className="forging-row__name">{item.name}</b>
               {lvl > 0 && <span className="forging-row__lvl">+{lvl}</span>}
               <em className="forging-row__bonus">+{lvl * 4}%</em>

@@ -14,6 +14,7 @@ import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
+import ResourceRewardLine from '../components/ResourceRewardLine';
 import BattleEnergyBadge, { formatLeft, useCountdown } from '../components/BattleEnergyBadge';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import PvpOpponentList from '../components/PvpOpponentList';
@@ -757,6 +758,48 @@ export default function BattleTab({
 //  КАРТА МИРА
 // ============================================================
 
+/**
+ * Итог боя на карте: нанесённый урон и добыча (1.9.39).
+ *
+ * Раньше экран победы показывал только слово «Победа!»: карта брала из ответа
+ * сервера лишь result, а reward/дропы выбрасывала. Игрок не понимал, что
+ * вообще получил.
+ */
+function MapBattleRewardInfo({ battleResult, meta, t }) {
+  if (!meta) return null;
+  const win = battleResult?.winner === 'A';
+  const dmg = Math.round(Number(battleResult?.stats?.damageDealt) || 0);
+  const rubies = Number(meta.bloodRubiesDrop) || 0;
+  const hasReward = meta.reward && Object.values(meta.reward).some((v) => Number(v) > 0);
+  if (!win && !dmg) return null;
+  return (
+    <div className="map-battle-outcome">
+      {dmg > 0 && (
+        <strong className="map-battle-outcome__dmg">
+          {t('battleReport.damageDealt', { n: fmt(dmg) })}
+        </strong>
+      )}
+      {win && hasReward && (
+        <span className="map-battle-outcome__reward">
+          <ResourceRewardLine reward={meta.reward} fmt={fmt} iconSize="xs" showPlus />
+        </span>
+      )}
+      {win && rubies > 0 && (
+        <span className="map-battle-outcome__extra">🩸 +{fmt(rubies)}</span>
+      )}
+      {win && meta.temperCoreDrop > 0 && (
+        <span className="map-battle-outcome__extra">
+          <img src={materialAsset('temper_core')} alt="" className="map-battle-outcome__core" />
+          +{meta.temperCoreDrop}
+        </span>
+      )}
+      {win && meta.chestDrop && (
+        <span className="map-battle-outcome__extra">🎁 {meta.chestDrop.name || ''}</span>
+      )}
+    </div>
+  );
+}
+
 export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempts, onBattle, onBack, battleResult, battleMeta, onResetBattle }) {
   const { t } = useI18n();
   const [selected, setSelected] = useState(null);
@@ -857,7 +900,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
           <div className="stage-card-header">
             <h3 className="stage-card-name">{t(`worldsMap.stage.${world.id}`)[selected]}</h3>
             <p className="stage-card-sub">
-              {selected === 9 ? t('battle.world.bossBattle') : t('hub.floor', { n: worldIdx*10+selected+1 })}
+              {selected === 9 ? t('battle.world.bossBattle') : t('hub.floor', { n: selected + 1 })}
             </p>
           </div>
           <div className="stage-card-rewards">
@@ -884,12 +927,15 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
         </div>
       )}
 
-      {/* Результат боя */}
+      {/* Результат боя. extraResultInfo — то, ради чего карта тянет награду в
+          meta: без него экран победы был пустой плашкой «Победа!» без урона и
+          добычи (жалоба владельца, 1.9.39). */}
       {battleResult && (
         <div className="stage-result stage-result--battle">
           <BattleAnimationView
             battleResult={battleResult}
             battleMeta={battleMeta}
+            extraResultInfo={<MapBattleRewardInfo battleResult={battleResult} meta={battleMeta} t={t} />}
             onDone={() => { setSelected(null); onResetBattle(); }}
           />
         </div>

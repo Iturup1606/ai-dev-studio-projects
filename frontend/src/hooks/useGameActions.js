@@ -293,7 +293,20 @@ export function useGameActions(ctx) {
       const data = await api('/api/battle/pve', { userId, worldIdx, stageIdx, battleId: preview.battleId });
       setUser(data.user);
       setMapBattleResult(data.result);
-      setMapBattleMeta(data.battleMeta || null);
+      // 1.9.39 (жалоба владельца: «в карте не показывает нанесённый урон и
+      // награды»). Сервер всё это присылает, но карта раньше брала из ответа
+      // только result и battleMeta, а остальное выбрасывала — экран победы
+      // оставался пустым. Награду и дропы кладём в meta: она и так доезжает
+      // до экрана боя, отдельную проводку заводить незачем.
+      setMapBattleMeta({
+        ...(data.battleMeta || {}),
+        reward: data.reward || null,
+        chestDrop: data.chestDrop || null,
+        bossChestDrop: data.bossChestDrop || null,
+        materialDrop: data.materialDrop || null,
+        temperCoreDrop: data.temperCoreDrop || null,
+        bloodRubiesDrop: data.bloodRubiesDrop || 0,
+      });
 
       if (data.result.winner === 'A' && stageIdx === 9) {
         try {
@@ -332,6 +345,17 @@ export function useGameActions(ctx) {
       if (e?.code === 'BATTLE_SESSION_INVALID' || e?.code === 'BATTLE_SESSION_EXPIRED') {
         setTowerFightError({ code: e.code, message: e.message, meta: e.meta || null });
         return;
+      }
+      // 1.9.39: «invalid or locked tower floor» означает, что клиент и сервер
+      // разошлись в номере этажа. Корень — гонка ответов (см.
+      // utils/applyUserUpdate.js), но игроков, уже застрявших с прошлым
+      // снимком, надо вылечить без переустановки: подтягиваем свежий профиль,
+      // и правильный этаж подставляется сам.
+      if (e?.code === 'TOWER_FLOOR_INVALID') {
+        try {
+          const fresh = await api(`/api/user/${userId}`);
+          if (fresh?.user) setUser(fresh.user);
+        } catch { /* показываем исходную ошибку ниже */ }
       }
       setError(normalizeAppError(e, t));
     }

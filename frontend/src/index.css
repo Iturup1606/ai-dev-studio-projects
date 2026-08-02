@@ -12558,7 +12558,7 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   border: 1px solid rgba(150, 116, 62, .45);
   background: linear-gradient(180deg, rgba(30, 22, 18, .92), rgba(12, 9, 8, .95));
 }
-.forging-row__head { display: flex; align-items: baseline; gap: 8px; }
+.forging-row__head { display: flex; align-items: center; gap: 8px; }
 .forging-row__name { font-family: 'Cinzel', serif; font-size: 14px; color: #f0d79b; }
 .forging-row__lvl { color: #ffb35c; font-weight: 800; }
 .forging-row__bonus { margin-left: auto; font-style: normal; font-size: 12px; color: #8fbf7a; }
@@ -12572,11 +12572,16 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 
 /* Витрина выбора предмета в ковке (1.9.38): сначала «что качать», потом ковка. */
 .forging-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+/* 1.9.39: витрина ковки была текстовой — «видны только надписи имеющихся
+   шмоток». Снаряжение опознаётся по картинке, поэтому карточка стала
+   вертикальной плиткой: арт сверху, под ним имя и уровень ковки. */
 .forging-pick {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 9px;
+  align-items: center;
+  gap: 3px;
+  width: 84px;
+  padding: 7px 6px;
   border-radius: 8px;
   border: 1px solid rgba(150, 116, 62, .4);
   background: rgba(18, 13, 11, .85);
@@ -12587,4 +12592,38 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .forging-pick.is-on { border-color: rgba(240, 180, 90, .95); box-shadow: 0 0 10px rgba(240, 180, 90, .35); color: #f4e2bd; }
 .forging-pick.is-maxed { opacity: .6; }
 .forging-pick__lvl { font-weight: 800; color: #ffb35c; }
+.forging-pick__name { text-align: center; line-height: 1.15; font-size: 11px; }
+.forging-pick__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+}
+.forging-pick__art .equip-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
+.forging-row__art {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-right: 8px;
+}
+.forging-row__art .equip-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
 .forging-section__choose { margin: 6px 0; font-size: 12px; color: #9b8d7a; text-align: center; }
+
+/* Итог боя на карте (1.9.39): урон и добыча под баннером «Победа!». Раньше
+   карта выбрасывала награду из ответа сервера, и экран был пустым. */
+.map-battle-outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.map-battle-outcome__dmg { color: #ff8a5c; font-size: 14px; }
+.map-battle-outcome__reward { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.map-battle-outcome__extra { display: inline-flex; align-items: center; gap: 4px; color: #f0c070; }
+.map-battle-outcome__core { width: 16px; height: 16px; object-fit: contain; }

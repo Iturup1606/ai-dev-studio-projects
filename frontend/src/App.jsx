@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { guardedUserSetter } from './utils/applyUserUpdate';
 import { getUserId } from './platform';
 import { useI18n } from './i18n';
 import { api, setSessionToken, getSessionToken, setApiAuthFailHandler, setApiMaintenanceHandler, API_URL } from './utils/api.js';
@@ -33,7 +34,13 @@ import { normalizeAppError, calcEquipBonus, squadFromBattleTeam, battleTeamFromS
 // ============================================================
 
 function GameApp() {
-  const [user, setUser]             = useState(null);
+  // setUser обёрнут защитой от отката: ответ сервера, снятый РАНЬШЕ уже
+  // применённого, в состояние не попадает. Иначе поллинг /api/user/:id,
+  // ушедший до действия игрока, возвращался после него и затирал свежие
+  // данные старыми — отсюда «этаж башни недоступен» и прыгающий таймер боёв.
+  // См. utils/applyUserUpdate.js.
+  const [user, setUserRaw]          = useState(null);
+  const setUser = useMemo(() => guardedUserSetter(setUserRaw), []);
   useEffect(() => { userRef.current = user; }, [user]);
   const [avatarRevision, setAvatarRevision] = useState(0);
   const bumpAvatarRevision = useCallback(() => setAvatarRevision((n) => n + 1), []);

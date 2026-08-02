@@ -778,7 +778,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       killReward: 'Kill reward for members',
       contribution: 'Raid contribution',
       damageDealt: 'Damage to boss: {n}',
-      hitReward: '+{gold} 🪙 to treasury · +{glory} glory',
+      hitReward: '+{gold} 🪙 to treasury · +{glory} alliance XP',
       defeatedAll: 'Boss defeated! Whole alliance: +{gold}',
       attackName: '⚔️ Fight {name}',
       fighting: 'Fighting…',

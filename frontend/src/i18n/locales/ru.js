@@ -782,7 +782,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       killReward: 'Награда участникам за убийство',
       contribution: 'Вклад в рейд',
       damageDealt: 'Урон по боссу: {n}',
-      hitReward: '+{gold} 🪙 в казну · +{glory} славы',
+      hitReward: '+{gold} 🪙 в казну · +{glory} опыта альянса',
       defeatedAll: 'Босс повержен! Весь альянс: +{gold}',
       attackName: '⚔️ В бой с {name}',
       fighting: 'Бой…',

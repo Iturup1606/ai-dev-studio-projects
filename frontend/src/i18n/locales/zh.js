@@ -778,7 +778,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       killReward: '击杀奖励（全体成员）',
       contribution: '突袭贡献',
       damageDealt: '对首领伤害：{n}',
-      hitReward: '+{gold} 🪙 存入国库 · +{glory} 荣耀',
+      hitReward: '+{gold} 🪙 存入国库 · +{glory} 联盟经验',
       defeatedAll: '首领已击败！全联盟：+{gold}',
       attackName: '⚔️ 挑战 {name}',
       fighting: '战斗中…',
