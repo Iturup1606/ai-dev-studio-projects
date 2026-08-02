@@ -1436,6 +1436,17 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   forge: {
+    tabForgingShort: '锻造',
+    forging: {
+      hint: '锻造提升装备：每级 +4% 属性。淬火核心从首领和深层掉落。',
+      success: '锻造成功！装备已达 +{n}',
+      fail: '锻造失败——材料消耗，等级保留。成功率为 {pct}%',
+      guaranteed: '必定成功',
+      chance: '成功率 {pct}%',
+      action: '锻造至 +{n}',
+      maxed: '已锻造至上限',
+      empty: '先打造装备，暂时没有可锻造的物品。',
+    },
     insufficient: '{label}不足（需要 {need}，拥有 {have}）',
     insufficientGeneric: '资源不足',
     title: '铁匠铺',
@@ -1541,8 +1552,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     amulet: '护符',
   },
   material: {
-    name: { iron_ore: '铁矿石', wood_mat: '木料（材料）', stone_dust: '石粉', beast_leather: '野兽皮革', silver_shard: '银碎片', blood_crystal: '血晶', rune_shard: '符文碎片', magic_essence: '魔法精华', boss_heart: '首领之心', ancient_seal: '远古印记', dragon_shard: '龙鳞碎片', dark_relic: '黑暗遗物' , world_boss_shard: '世界boss碎片' },
-    desc: { iron_ore: '矿井中的原矿。', wood_mat: '锻造材料，非城堡资源。', stone_dust: '磨碎的石头。', beast_leather: '被击败野兽的兽皮。', silver_shard: '一块银碎片。', blood_crystal: '源自敌人心脏的水晶。', rune_shard: '远古符文的碎片。', magic_essence: '凝聚的魔法。', boss_heart: '陨落霸主的心脏。', ancient_seal: '被遗忘时代的印记。', dragon_shard: '龙鳞的碎片。', dark_relic: '源自暗影的神器。' , world_boss_shard: '击败世界boss后留下的水晶，跨赛季保留。' },
+    name: { iron_ore: '铁矿石', wood_mat: '木料（材料）', stone_dust: '石粉', beast_leather: '野兽皮革', silver_shard: '银碎片', blood_crystal: '血晶', rune_shard: '符文碎片', magic_essence: '魔法精华', boss_heart: '首领之心', ancient_seal: '远古印记', dragon_shard: '龙鳞碎片', dark_relic: '黑暗遗物' , world_boss_shard: '世界boss碎片', temper_core: '淬火核心' },
+    desc: { iron_ore: '矿井中的原矿。', wood_mat: '锻造材料，非城堡资源。', stone_dust: '磨碎的石头。', beast_leather: '被击败野兽的兽皮。', silver_shard: '一块银碎片。', blood_crystal: '源自敌人心脏的水晶。', rune_shard: '远古符文的碎片。', magic_essence: '凝聚的魔法。', boss_heart: '陨落霸主的心脏。', ancient_seal: '被遗忘时代的印记。', dragon_shard: '龙鳞的碎片。', dark_relic: '源自暗影的神器。' , world_boss_shard: '击败世界boss后留下的水晶，跨赛季保留。', temper_core: '用于锻造的炽热核心。从首领和深层稀有掉落。' },
     warehouse: '📦 材料仓库',
     total: '共计：{n}',
     received: '获得：{reward}',

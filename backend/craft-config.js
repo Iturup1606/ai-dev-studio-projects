@@ -104,6 +104,18 @@ const MATERIALS = {
   // common/rare/epic: осколок НЕ должен попадать в случайные дропы сундуков и
   // переплавку (MATERIALS_BY_RARITY), он выдаётся только за мирового босса.
   // Между сезонами не сбрасывается (seasonPersistent).
+  // 1.9.38: валюта ковки. Падает нечасто (боссы, глубокие этажи, сундуки) и
+  // НЕ покупается за ресурсы — именно она держит лестницу ковки длинной даже у
+  // платящих. Между сезонами не сбрасывается: снаряжение тоже переносится.
+  temper_core: {
+    id: 'temper_core',
+    name: 'Закалочное ядро',
+    rarity: 'epic',
+    icon: '🔥',
+    description: 'Раскалённое ядро для ковки снаряжения. Редкая добыча из боссов и глубоких этажей.',
+    stackable: true,
+    seasonPersistent: true,
+  },
   world_boss_shard: {
     id: 'world_boss_shard',
     name: 'Осколок мирового босса',
@@ -119,7 +131,7 @@ const MATERIAL_KEYS = [
   'iron_ore', 'wood_mat', 'stone_dust', 'beast_leather',
   'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
-  'world_boss_shard',
+  'world_boss_shard', 'temper_core',
 ];
 
 /** Материалы, которые НЕ сбрасываются при смене сезона. */

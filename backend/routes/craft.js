@@ -1,5 +1,6 @@
 // Крафт (кузница: переплавка материалов, рецепты, расходники) — роуты вынесены из server.js.
 const { RECIPE_BY_ID, enrichRecipe } = require('../equipment-data');
+const gearForging = require('../gear-forging');
 const { rollEquipmentItem, formatCombatBonus } = require('../equipment-roll');
 const { backpackAddItem } = require('../backpack');
 const {
@@ -60,6 +61,67 @@ function registerCraftRoutes(app, deps) {
       error: 'Обмен ресурсов на материалы отключён. Материалы выпадают из сундуков боссов.',
       code: 'RESOURCE_CONVERT_DISABLED',
     });
+  });
+
+  /**
+   * Ковка предмета (1.9.38): +1 к уровню закалки при удаче.
+   *
+   * Провал сжигает материалы и попытку, но НЕ откатывает уровень — полный
+   * откат, как в Summoners War, для нашей аудитории слишком жесток. Первые три
+   * уровня гарантированы, дальше шанс падает с 85% до 30%.
+   */
+  app.post('/api/craft/forge', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const itemId = String(req.body.itemId || '');
+        const recipe = RECIPE_BY_ID[itemId];
+        if (!recipe) return { status: 400, body: { error: 'Предмет не найден', code: 'ITEM_UNKNOWN' } };
+        if (!(user.equipmentInventory || []).includes(itemId)) {
+          return { status: 400, body: { error: 'Этого предмета у тебя нет', code: 'ITEM_NOT_OWNED' } };
+        }
+        ensureUserMaterials(user);
+        user.forgeLevels = user.forgeLevels || {};
+        const level = Math.max(0, Math.floor(user.forgeLevels[itemId] || 0));
+        if (level >= gearForging.MAX_FORGE_LEVEL) {
+          return { status: 400, body: { error: 'Предмет уже выкован до максимума', code: 'FORGE_MAXED' } };
+        }
+
+        const cost = gearForging.forgeCost(level, recipe.rarity);
+        if (!canPayMaterials(user, cost.materials)) {
+          return { status: 400, body: { error: insufficientMaterialsError(user, cost.materials), code: 'NO_TEMPER_CORES' } };
+        }
+        const resourceCost = { iron: cost.iron, stone: cost.stone };
+        if (cost.crystals) resourceCost.crystals = cost.crystals;
+        const charge = ac.chargeResources(user, resourceCost, {
+          actionType: 'gear_forge',
+          requestId: req.securityContext?.requestId,
+          meta: { itemId, level },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        payMaterials(user, cost.materials);
+
+        const roll = gearForging.attemptForge(level);
+        if (roll.success) user.forgeLevels[itemId] = roll.newLevel;
+
+        const result = {
+          status: 200,
+          body: {
+            success: roll.success,
+            chance: roll.chance,
+            level: user.forgeLevels[itemId] || level,
+            guaranteed: roll.guaranteed,
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   app.post('/api/craft/reforge', async (req, res) => {

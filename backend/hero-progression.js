@@ -11,6 +11,27 @@ const {
 } = require('./economy');
 const { getResearchEffect } = require('./research');
 
+/**
+ * Потолок уровня героя (1.9.38, аудит прокачки).
+ *
+ * Было: жёсткие 50 — и они никогда никем не брались. Отряд до 50 стоил 2.73
+ * млрд золота, то есть почти три года игры, поэтому потолок был декорацией.
+ *
+ * Стало: потолок равен уровню ЛОРДА, как в Hero Wars (с 28-го уровня команды
+ * герой не может подняться выше игрока). Уровень лорда живёт вечно и растёт от
+ * боёв, значит потолок сам едет из сезона в сезон, а разгон ограничивает не
+ * кошелёк, а прогресс аккаунта. Это и позволило снизить цену уровня.
+ *
+ * Нижняя граница — 20: на старте игрок не должен упираться в потолок.
+ */
+const HERO_LEVEL_FLOOR = 20;
+const HERO_LEVEL_HARD_CAP = 200;
+
+function heroLevelCap(user) {
+  const lord = Number(user?.lord?.level || user?.lordLevel || 1) || 1;
+  return Math.min(HERO_LEVEL_HARD_CAP, Math.max(HERO_LEVEL_FLOOR, lord));
+}
+
 // Прокачка героя теперь стоит золото + дерево (задействуем дерево, которое иначе копится).
 const HERO_LEVELUP_WOOD_SHARE = 0.5;
 function heroLevelUpWood(goldCost) {
@@ -19,7 +40,8 @@ function heroLevelUpWood(goldCost) {
 
 function heroProgressionCosts(h, user) {
   const trainingDiscount = getResearchEffect(user, 'training');
-  const levelUpCost = h.level >= 50
+  const cap = heroLevelCap(user);
+  const levelUpCost = h.level >= cap
     ? null
     : Math.round(heroLevelUpCost(h.level) * (1 - trainingDiscount));
   const levelUpWoodCost = levelUpCost != null ? heroLevelUpWood(levelUpCost) : null;
@@ -52,4 +74,7 @@ function heroProgressionCosts(h, user) {
   };
 }
 
-module.exports = { heroProgressionCosts, heroLevelUpWood };
+module.exports = {
+  heroLevelCap,
+  HERO_LEVEL_FLOOR,
+  HERO_LEVEL_HARD_CAP, heroProgressionCosts, heroLevelUpWood };

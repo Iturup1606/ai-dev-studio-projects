@@ -2556,7 +2556,7 @@ function heroLevelUpWood(goldCost) {
   return goldCost ? Math.round(goldCost * HERO_LEVELUP_WOOD_SHARE) : 0;
 }
 
-const { heroProgressionCosts } = require('./hero-progression');
+const { heroProgressionCosts, heroLevelCap } = require('./hero-progression');
 
 function publicState(user, { lite = false } = {}) {
   applyPassiveIncome(user);
@@ -2698,6 +2698,8 @@ function publicState(user, { lite = false } = {}) {
     equipped: user.equipped || {},
     equipmentInventory: user.equipmentInventory || [],
     equipmentRolls: user.equipmentRolls || {},
+    // 1.9.38: уровни ковки предметов (+1…+10). Между сезонами не сбрасываются.
+    forgeLevels: user.forgeLevels || {},
     equipmentBonus: calcEquipStatBonus(getEquippedItems(user)),
     equipmentSpecials: aggregateEquipSpecials(getEquippedItems(user)),
     // 1.7.0: персональная экипировка героев — список слотов и предметов,
@@ -4043,7 +4045,11 @@ app.post('/api/hero/levelup', guardAsync(async (req, res) => {
 
       const hero = user.heroes.find(h => h.uid === heroUid);
       if (!hero) return { status: 404, body: { error: 'hero not found' } };
-      if (hero.level >= 50) return { status: 400, body: { error: 'max level' } };
+      // 1.9.38: потолок героя = уровень лорда (не жёсткие 50).
+      const heroCap = heroLevelCap(user);
+      if (hero.level >= heroCap) {
+        return { status: 400, body: { error: `Потолок уровня — ${heroCap} (растёт с уровнем лорда)`, code: 'HERO_LEVEL_CAP' } };
+      }
 
       const trainingDiscount = getResearchEffect(user, 'training');
       const cost = Math.round(heroLevelUpCost(hero.level) * (1 - trainingDiscount));

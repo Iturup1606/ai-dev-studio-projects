@@ -124,9 +124,12 @@ describe('ForgeTab — листание разделов кузницы', () => 
     expect(screen.getByText('Снаряжение')).toBeTruthy();
   });
 
-  it('стрелка вправо ведёт к материалам, дальше к амулетам и по кругу', () => {
+  // 1.9.38: между «Снаряжением» и «Материалами» встала «Ковка».
+  it('стрелка вправо листает разделы по кругу', () => {
     tab();
     const next = screen.getByRole('button', { name: 'Следующий раздел' });
+    fireEvent.click(next);
+    expect(screen.getByText('Ковка')).toBeTruthy();
     fireEvent.click(next);
     expect(screen.getByText('Материалы')).toBeTruthy();
     fireEvent.click(next);
@@ -141,11 +144,11 @@ describe('ForgeTab — листание разделов кузницы', () => 
 
     fireEvent.touchStart(swipe, { touches: [{ clientX: 240, clientY: 300 }] });
     fireEvent.touchEnd(swipe, { changedTouches: [{ clientX: 120, clientY: 310 }] });
-    expect(screen.getByText('Материалы')).toBeTruthy();
+    expect(screen.getByText('Ковка')).toBeTruthy();
 
     // вертикальный жест — раздел остаётся прежним
     fireEvent.touchStart(swipe, { touches: [{ clientX: 240, clientY: 300 }] });
     fireEvent.touchEnd(swipe, { changedTouches: [{ clientX: 210, clientY: 60 }] });
-    expect(screen.getByText('Материалы')).toBeTruthy();
+    expect(screen.getByText('Ковка')).toBeTruthy();
   });
 });

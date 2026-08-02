@@ -1436,6 +1436,17 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   forge: {
+    tabForgingShort: 'Forging',
+    forging: {
+      hint: 'Forging boosts an item: +4% stats per level. Temper cores drop from bosses and deep floors.',
+      success: 'Forging succeeded! Item is now +{n}',
+      fail: 'Forging failed — materials burned, level kept. The chance was {pct}%',
+      guaranteed: 'Guaranteed',
+      chance: '{pct}% chance',
+      action: 'Forge to +{n}',
+      maxed: 'Fully forged',
+      empty: 'Craft some gear first — nothing to forge yet.',
+    },
     insufficient: 'Not enough {label} (need {need}, have {have})',
     insufficientGeneric: 'Not enough resources',
     title: 'Forge',
@@ -1541,8 +1552,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     amulet: 'Amulet',
   },
   material: {
-    name: { iron_ore: 'Iron Ore', wood_mat: 'Timber (mat.)', stone_dust: 'Stone Dust', beast_leather: 'Beast Leather', silver_shard: 'Silver Shard', blood_crystal: 'Blood Crystal', rune_shard: 'Rune Shard', magic_essence: 'Magic Essence', boss_heart: 'Boss Heart', ancient_seal: 'Ancient Seal', dragon_shard: 'Dragon Shard', dark_relic: 'Dark Relic' , world_boss_shard: 'World Boss Shard' },
-    desc: { iron_ore: 'Raw ore from the mines.', wood_mat: 'A forge material, not a castle resource.', stone_dust: 'Crushed stone.', beast_leather: 'Hide of a slain beast.', silver_shard: 'A shard of silver.', blood_crystal: 'A crystal from an enemy\'s heart.', rune_shard: 'A fragment of an ancient rune.', magic_essence: 'Concentrated magic.', boss_heart: 'Heart of a fallen overlord.', ancient_seal: 'Seal of a forgotten era.', dragon_shard: 'A shard of dragon scale.', dark_relic: 'An artifact from the shadows.' , world_boss_shard: 'A crystal left by a fallen world boss. Kept between seasons.' },
+    name: { iron_ore: 'Iron Ore', wood_mat: 'Timber (mat.)', stone_dust: 'Stone Dust', beast_leather: 'Beast Leather', silver_shard: 'Silver Shard', blood_crystal: 'Blood Crystal', rune_shard: 'Rune Shard', magic_essence: 'Magic Essence', boss_heart: 'Boss Heart', ancient_seal: 'Ancient Seal', dragon_shard: 'Dragon Shard', dark_relic: 'Dark Relic' , world_boss_shard: 'World Boss Shard', temper_core: 'Temper Core' },
+    desc: { iron_ore: 'Raw ore from the mines.', wood_mat: 'A forge material, not a castle resource.', stone_dust: 'Crushed stone.', beast_leather: 'Hide of a slain beast.', silver_shard: 'A shard of silver.', blood_crystal: 'A crystal from an enemy\'s heart.', rune_shard: 'A fragment of an ancient rune.', magic_essence: 'Concentrated magic.', boss_heart: 'Heart of a fallen overlord.', ancient_seal: 'Seal of a forgotten era.', dragon_shard: 'A shard of dragon scale.', dark_relic: 'An artifact from the shadows.' , world_boss_shard: 'A crystal left by a fallen world boss. Kept between seasons.', temper_core: 'Red-hot core for forging. A rare drop from bosses and deep floors.' },
     warehouse: '📦 Material warehouse',
     total: 'Total: {n}',
     received: 'Received: {reward}',

@@ -44,7 +44,7 @@ const SEASONAL_BACKUP_FIELDS = [
   'gameSeasonId', 'gameSeasonStartedAt', 'gameSeasonResetAt', 'resources', 'buildings', 'castleLevel',
   'research', 'territory', 'territorySlots', 'heroShards', 'towerFloor', 'pveTier', 'mapProgress',
   'constructionQueue', 'constructionQueue2', 'researchQueue', 'heroDust', 'bloodRubies', 'expertise',
-  'amulets', 'materials', 'backpackItems', 'backpackSlots', 'equipmentInventory', 'equipmentRolls',
+  'amulets', 'materials', 'backpackItems', 'backpackSlots', 'equipmentInventory', 'equipmentRolls', 'forgeLevels',
   'equipmentInstances', 'equipped', 'craftBuffs', 'castleTreasury', 'castleInvestment', 'dustExchangeWeek',
   'materialShopLastAt', 'summonPity', 'lordLevel', 'lordXp', 'wins', 'losses',
   'claimedRankTiers', 'loginStreak', 'lastLoginDay', 'dailyClaimedToday', 'lastSpinAt', 'arenaEnergy',

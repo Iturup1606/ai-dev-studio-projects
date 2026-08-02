@@ -78,10 +78,22 @@ function tierForPoints(points) {
   return 'bronze';
 }
 
-function levelFromBudget(budget) {
+/**
+ * 1.9.38: потолок героя равен уровню ЛОРДА, а не жёстким 50. Уровень лорда
+ * растёт от боёв, поэтому за сезон когорта поднимает его примерно до
+ * lordLevelFor(cfg) — этот потолок и держит разгон, а не цена уровня.
+ */
+function lordLevelForCohort(cfg) {
+  // Опыт лорда идёт с боёв: бои подземелья, арена и квесты. Подобрано так,
+  // чтобы активный F2P к концу сезона был примерно на 28–30 уровне лорда.
+  const perDay = cfg.pveWins * 0.55 + cfg.pvpMatches * 0.35 + cfg.questCompletion * 0.6;
+  return Math.max(1, Math.round(1 + perDay * SEASON_DAYS * 0.12));
+}
+
+function levelFromBudget(budget, cap = 50) {
   let level = 1;
   let spent = 0;
-  while (level < 50) {
+  while (level < cap) {
     const cost = heroLevelUpCost(level);
     if (spent + cost > budget) break;
     spent += cost;
@@ -216,7 +228,9 @@ function simulatePlayer(cohortId, index, rng) {
   ) * activityJitter;
   const totalGold = 12000 + dailyGold * days;
   const heroBudget = totalGold * cfg.heroGoldShare;
-  const hero = levelFromBudget(heroBudget);
+  // Потолок героя = уровень лорда, но не ниже 20 (стартовый пол).
+  const heroCap = Math.max(20, lordLevelForCohort(cfg));
+  const hero = levelFromBudget(heroBudget, heroCap);
 
   const dailySeasonPoints = cfg.pvpMatches * (cfg.winRate * 28 + (1 - cfg.winRate) * 2) * skillJitter;
   const pvpPoints = Math.round(dailySeasonPoints * days);

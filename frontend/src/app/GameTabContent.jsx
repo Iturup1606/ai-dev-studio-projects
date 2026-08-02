@@ -105,6 +105,8 @@ export default function GameTabContent(props) {
         >
           <p className="castle-room__hint">{t('castle.forgeHint')}</p>
           <ForgeTab
+        forgeLevels={user.forgeLevels}
+            forgeLevels={user.forgeLevels}
             embedded
             recipes={activeEquipmentCatalog}
             resources={displayResources}
