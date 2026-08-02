@@ -12720,3 +12720,25 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   font-style: italic;
   text-shadow: 0 0 10px rgba(214, 38, 24, 0.35);
 }
+
+/* Тактика ультимейта (1.9.40). Живой кнопки в бою быть не может — бой
+   считается целиком за один вызов; игрок выбирает правило до боя. */
+.ult-tactic { margin: 8px 0 10px; }
+.ult-tactic__head { margin: 0 0 5px; font-size: 11px; color: rgba(230, 214, 190, 0.7); }
+.ult-tactic__row { display: flex; gap: 6px; }
+.ult-tactic__btn {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 6px 7px;
+  border-radius: 9px;
+  border: 1px solid rgba(150, 116, 62, 0.45);
+  background: rgba(18, 13, 11, 0.85);
+  color: #d8c7a6; cursor: pointer; text-align: center;
+}
+.ult-tactic__btn b { font-size: 12px; }
+.ult-tactic__btn em { font-style: normal; font-size: 9.5px; opacity: 0.72; line-height: 1.2; }
+.ult-tactic__btn.is-on {
+  border-color: rgba(240, 180, 90, 0.95);
+  box-shadow: 0 0 10px rgba(240, 180, 90, 0.3);
+  color: #f4e2bd;
+}

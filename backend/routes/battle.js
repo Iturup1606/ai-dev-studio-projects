@@ -548,7 +548,7 @@ function registerBattleRoutes(app, deps) {
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
-    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
+    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session, {}, user));
     applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
     questProgress(user, 'battles');
     let isNewFloor = false;
@@ -793,7 +793,7 @@ function registerBattleRoutes(app, deps) {
 
     const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
       seasonModifier: currentSeasonCombatModifier(),
-    }));
+    }, user));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';
     // Бой против «тренировочного манекена» (нет реального соперника в бракете):
@@ -976,7 +976,7 @@ function registerBattleRoutes(app, deps) {
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
-    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
+    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session, {}, user));
     applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
     const requestId = req.securityContext?.requestId;
     if (result.winner === 'A') {
@@ -1148,7 +1148,7 @@ function registerBattleRoutes(app, deps) {
       const waveScale = 1 + (waveNum - 1) * WAVES_SCALE_PER_WAVE;
       const enemies = buildEnemyHeroTeam(user, { waveNum, waveScale, difficulty: pveDifficulty(user, { waveNum }) });
 
-      const result = simulateBattle(team, enemies, null, battleSimOpts(sessionResult.session, { seed: `${wavesSeed}:w${waveNum}` }));
+      const result = simulateBattle(team, enemies, null, battleSimOpts(sessionResult.session, { seed: `${wavesSeed}:w${waveNum}` }, user));
       waves.push({ waveNum, winner: result.winner, log: waveNum === 1 ? result.log : undefined });
       if (result.winner !== 'A') break;
       wavesWon = waveNum;

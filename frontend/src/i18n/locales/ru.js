@@ -960,6 +960,12 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     },
   },
   battle: {
+    ultimate: {
+      title: 'Тактика ультимейта',
+      asap: 'Сразу', asapDesc: 'Бьёт, как только накопилось',
+      finisher: 'Добить', finisherDesc: 'Ждёт врага ниже {pct}% HP',
+      crowd: 'По толпе', crowdDesc: 'Ждёт {n}+ живых врагов',
+    },
     arena: { title: 'Арена' },
     preparing: '⚔️ Подготовка арены…',
     fight2: '⚔️ Сразиться',

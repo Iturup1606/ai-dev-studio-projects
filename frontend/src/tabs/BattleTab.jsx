@@ -428,7 +428,7 @@ export default function BattleTab({
   onResetResult, onResetWaves,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
   dungeonEnergy, towerEnergy, wavesEnergy, onBuyBattles,
-  battleTeam, season, seasonFinale, onUserUpdate,
+  battleTeam, season, seasonFinale, onUserUpdate, ultimateTactics,
   mapProgress, mapWorldUnlock, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
@@ -578,6 +578,16 @@ export default function BattleTab({
             battleMode={battleMode}
             battleTeam={selected}
             fmt={fmt}
+          />
+
+          {/* 1.9.40: тактика ультимейта. Живой кнопки в бою быть не может —
+              он считается целиком за один серверный вызов; игрок выбирает
+              ПРАВИЛО траты ярости до боя. */}
+          <UltimateTacticPicker
+            state={ultimateTactics}
+            userId={userId}
+            onUserUpdate={onUserUpdate}
+            t={t}
           />
 
           {battleMode === 'monsters' && (
@@ -774,6 +784,44 @@ export default function BattleTab({
  * сервера лишь result, а reward/дропы выбрасывала. Игрок не понимал, что
  * вообще получил.
  */
+
+/** Выбор правила, по которому отряд тратит накопленную ярость. */
+function UltimateTacticPicker({ state, userId, onUserUpdate, t }) {
+  const [busy, setBusy] = useState(false);
+  if (!state || !Array.isArray(state.options)) return null;
+
+  async function pick(id) {
+    if (busy || id === state.current) return;
+    setBusy(true);
+    try {
+      const data = await api('/api/battle/ultimate-tactic', { userId, tactic: id });
+      if (data?.user) onUserUpdate?.(data.user);
+    } catch { /* выбор не критичен: останется прежний */ }
+    setBusy(false);
+  }
+
+  return (
+    <div className="ult-tactic">
+      <p className="ult-tactic__head">{t('battle.ultimate.title')}</p>
+      <div className="ult-tactic__row">
+        {state.options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            disabled={busy}
+            className={`ult-tactic__btn${state.current === o.id ? ' is-on' : ''}`}
+            onClick={() => pick(o.id)}
+          >
+            <b>{t(`battle.ultimate.${o.id}`)}</b>
+            <em>{t(`battle.ultimate.${o.id}Desc`, { pct: state.finisherHpPct, n: state.crowdMinEnemies })}</em>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+
 function MapBattleRewardInfo({ battleResult, meta, t }) {
   if (!meta) return null;
   const win = battleResult?.winner === 'A';

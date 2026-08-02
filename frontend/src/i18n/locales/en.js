@@ -956,6 +956,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   battle: {
+    ultimate: {
+      title: 'Ultimate tactic',
+      asap: 'At once', asapDesc: 'Fires as soon as it is ready',
+      finisher: 'Finish', finisherDesc: 'Waits for a foe below {pct}% HP',
+      crowd: 'On crowds', crowdDesc: 'Waits for {n}+ living foes',
+    },
     arena: { title: 'Arena' },
     preparing: '⚔️ Preparing the arena…',
     fight2: '⚔️ Fight',

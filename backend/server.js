@@ -330,6 +330,7 @@ const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_R
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
+const { publicTactics, normalizeTactic, TACTICS } = require('./ultimate-tactics');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
 const GAME_CONFIG_VERSION = 'cfg-v3';
@@ -2743,6 +2744,7 @@ function publicState(user, { lite = false } = {}) {
     referralJoinedCount: user.referralJoinedCount || (user.referralJoinedIds || []).length || 0,
     loginStreak: user.loginStreak || 0,
     dailyStreak: publicStreak(user),
+    ultimateTactics: publicTactics(user.ultimateTactic),
     weeklyGoals: publicWeeklyGoals(user),
     dailyClaimedToday: !!user.dailyClaimedToday,
     // Остаток дневного лимита золотого алтаря и флаг обрезки оффлайн-дохода капом 12ч.
@@ -3426,6 +3428,20 @@ app.post('/api/hero/squads/update', (req, res) => {
 // 1.9.40: переключение боевого отряда на пресет. Три отряда были хранилищем —
 // боевым всегда оставался первый, и под каждый режим состав перекладывался
 // вручную. Теперь отряды меняются местами: активным становится выбранный.
+// 1.9.40: тактика ультимейта. Живой кнопки быть не может — бой считается
+// целиком за один вызов; игрок выбирает ПРАВИЛО траты ярости до боя.
+app.post('/api/battle/ultimate-tactic', (req, res) => {
+  const { userId, tactic } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  if (!TACTICS.includes(String(tactic || ''))) {
+    return res.status(400).json({ error: 'Неизвестная тактика', code: 'TACTIC_INVALID' });
+  }
+  user.ultimateTactic = normalizeTactic(tactic);
+  saveDataToDisk();
+  res.json({ ok: true, ultimateTactics: publicTactics(user.ultimateTactic), user: publicState(user) });
+});
+
 app.post('/api/hero/squads/activate', (req, res) => {
   const { userId, index } = req.body;
   const user = req.gameUser || users[userId];

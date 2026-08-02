@@ -264,6 +264,7 @@ export default function GameTabContent(props) {
         onUserUpdate={setUser}
         mapProgress={mapProgress}
         mapWorldUnlock={mapWorldUnlock}
+        ultimateTactics={user.ultimateTactics}
         mapDailyAttempts={user.mapDailyAttempts}
         onMapBattle={handleMapBattle}
         mapBattleResult={mapBattleResult}

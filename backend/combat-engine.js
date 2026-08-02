@@ -3,6 +3,7 @@
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
 const { pickByFormation } = require('./formation');
+const { shouldUseUltimate } = require('./ultimate-tactics');
 const {
   classifySkillAction,
   resolveSkillBehavior,
@@ -370,7 +371,7 @@ function expireStatuses(fighters, currentRound) {
 }
 
 function chooseAction(attacker, options = {}, rng = Math.random) {
-  const { skillsBlocked = false } = options;
+  const { skillsBlocked = false, enemies = null, ultimateTactic = null } = options;
   if (skillsBlocked) return { type: 'attack', skill: null };
 
   const skills = attacker.skills || [];
@@ -379,6 +380,18 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
   const s3 = skills.find(s => s.slot === 3);
   const s2 = skills.find(s => s.slot === 2);
   const s1 = skills.find(s => s.slot === 1);
+
+  // 1.9.40: тактика ультимейта. Ярость накоплена — но тратить ли её сейчас,
+  // решает правило, выбранное игроком ДО боя (см. ultimate-tactics.js: живая
+  // кнопка невозможна, бой считается целиком за один вызов).
+  const rageReady = (attacker.rage || 0) >= RAGE_MAX;
+  if (rageReady && ultimateTactic && enemies) {
+    if (!shouldUseUltimate(ultimateTactic, enemies, attacker.ultHeld || 0)) {
+      attacker.ultHeld = (attacker.ultHeld || 0) + 1;
+      return { type: 'attack', skill: null, holdingUltimate: true };
+    }
+    attacker.ultHeld = 0;
+  }
 
   if (s4 && lvl >= (s4.unlockLevel || 40) && (attacker.rage || 0) >= RAGE_MAX) {
     attacker.rage = 0;
@@ -1230,7 +1243,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     const focus = fighter.side === 'A' ? focusTargetName : null;
     const skillsBlocked = hasActiveStatus(fighter, CC_BLOCK_SKILLS, round);
-    const action = chooseAction(fighter, { skillsBlocked }, rng);
+    const foes = fighter.side === 'A' ? teamB : teamA;
+    const action = chooseAction(fighter, {
+      skillsBlocked,
+      enemies: foes,
+      // Тактику выбирает только игрок: врагам она не задаётся, они бьют сразу.
+      ultimateTactic: fighter.side === 'A' ? (options.ultimateTactic || null) : null,
+    }, rng);
     fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
     const base = baseDamage(fighter);
 

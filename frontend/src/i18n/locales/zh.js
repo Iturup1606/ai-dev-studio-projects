@@ -956,6 +956,12 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   battle: {
+    ultimate: {
+      title: '终结技策略',
+      asap: '立即', asapDesc: '蓄满即释放',
+      finisher: '收割', finisherDesc: '等敌人低于 {pct}% 生命',
+      crowd: '群体', crowdDesc: '等场上有 {n} 名以上敌人',
+    },
     arena: { title: '竞技场' },
     preparing: '⚔️ 竞技场准备中…',
     fight2: '⚔️ 战斗',
