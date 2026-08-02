@@ -601,11 +601,17 @@ function registerBattleRoutes(app, deps) {
         : (() => {
           // 1.7.0: лестница по этажу вместо линейной формулы (70+F·15+avg·4)×30 —
           // игроки жаловались на маленькие награды глубоких этажей.
-          const gold = dungeonGoldForFloor(resolvedFloor);
+          //
+          // 1.9.38 (решение владельца): подземелье даёт ТРИ РЕСУРСА СТРОЙКИ и не
+          // даёт золота. Золото зарабатывается в башне — так у каждого режима
+          // свой смысл: подземелье кормит город, башня кормит героев.
+          const base = dungeonGoldForFloor(resolvedFloor);
+          const share = Math.round(base * 0.7);
+          const bossBonus = ctx.isBoss ? 1.25 : 1;
           return {
-            gold,
-            wood: gold, // дерево наравне с золотом (как было с 1.5.8)
-            iron: ctx.isBoss ? Math.floor(gold / 4) : 0,
+            wood: Math.round(share * bossBonus),
+            stone: Math.round(share * bossBonus),
+            iron: Math.round(share * bossBonus),
             crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
           };
         })();
@@ -977,10 +983,11 @@ function registerBattleRoutes(app, deps) {
     if (result.winner === 'A') {
       // Множитель ивента («x2 дропа») включается из админ-панели без деплоя.
       const em = eventMult();
+      // 1.9.38 (решение владельца): башня даёт ТОЛЬКО ЗОЛОТО — валюту героев.
+      // Дерево и железо отсюда убраны и переехали в подземелье; чтобы ценность
+      // этажа не упала, золото поднято в 1.4 раза.
       reward = {
-        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em),
-        wood: Math.round((25 + Math.floor(floor * 2.5)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em),
-        iron: ctx.isBoss ? Math.round(Math.floor(5 + floor * 0.8) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em) : 0,
+        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * 1.4 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em),
         crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
       };
       ensureAccountExpertise(user);

@@ -114,9 +114,11 @@ test('победа на этаже 1: награды начислены, эта�
   assert.equal(user.heroDust, 3, 'пыль за победу');
 
   // Точные числа по формуле роута: avg=10 (один боец 10 уровня), этаж 1, не босс.
-  assert.equal(user.resources.gold, (70 + 1 * 15 + 40) * ECON_SCALE * ACTIVE);
-  assert.equal(user.resources.wood, (25 + Math.floor(1 * 2.5)) * ECON_SCALE * ACTIVE);
-  assert.equal(user.resources.iron, 0, 'железо только за босс-этажи');
+  // 1.9.38: башня даёт ТОЛЬКО золото (валюта героев), дерево и железо уехали
+  // в подземелье. Золото поднято ×1.4, чтобы ценность этажа не упала.
+  assert.equal(user.resources.gold, Math.round((70 + 1 * 15 + 40) * 1.4 * ECON_SCALE * ACTIVE));
+  assert.equal(user.resources.wood, 0, 'дерева в башне больше нет');
+  assert.equal(user.resources.iron, 0, 'железа в башне больше нет');
   assert.equal(user.resources.crystals, 5, 'новый небоссовый этаж — 5 кристаллов');
 });
 
@@ -167,7 +169,7 @@ test('босс-этаж 10: железо и 15 кристаллов, milestone-�
   assert.equal(res.body.isBoss, true);
   const user = h.users[USER_ID];
   assert.equal(user.towerFloor, 10);
-  assert.equal(user.resources.iron, Math.floor(5 + 10 * 0.8) * ECON_SCALE * ACTIVE);
+  assert.equal(user.resources.iron, 0, '1.9.38: железа в башне нет даже на босс-этаже');
   assert.equal(user.resources.crystals, 15, 'босс-этаж — 15 кристаллов');
   assert.deepEqual(tokenEvents.map(([, event, key]) => [event, key]), [
     ['tower_milestone', 'tower_10'],

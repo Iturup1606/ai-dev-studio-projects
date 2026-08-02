@@ -287,20 +287,35 @@ function checkReferralMilestones(user, applyReward) {
   return unlocked;
 }
 
+/**
+ * Сколько строек идёт параллельно.
+ *
+ * 1.9.38: появился ТРЕТИЙ слот — покупается за алмазы и живёт до конца сезона.
+ * После того как время стало главным лимитом застройки (build-time.js), у
+ * платящего не было способа обогнать активного F2P: ресурсы он докупал, а
+ * очередь оставалась той же. Третий строитель — ровно тот рычаг, который в
+ * референсах и продаётся за премиум-валюту.
+ */
+const THIRD_SLOT_CRYSTALS = 2500;
+
 function maxConstructionSlots(user) {
-  return (user.castleLevel || 1) >= 5 ? 2 : 1;
+  const base = (user.castleLevel || 1) >= 5 ? 2 : 1;
+  return base + (user.thirdBuildSlot ? 1 : 0);
 }
 
 function activeConstructionQueues(user) {
   const q = [];
   if (user.constructionQueue) q.push({ slot: 1, ...user.constructionQueue });
   if (user.constructionQueue2) q.push({ slot: 2, ...user.constructionQueue2 });
+  if (user.constructionQueue3) q.push({ slot: 3, ...user.constructionQueue3 });
   return q;
 }
 
 function freeConstructionSlot(user) {
+  const max = maxConstructionSlots(user);
   if (!user.constructionQueue) return 'constructionQueue';
-  if (!user.constructionQueue2 && maxConstructionSlots(user) >= 2) return 'constructionQueue2';
+  if (!user.constructionQueue2 && max >= 2) return 'constructionQueue2';
+  if (!user.constructionQueue3 && max >= 3) return 'constructionQueue3';
   return null;
 }
 
@@ -381,6 +396,7 @@ module.exports = {
   maxConstructionSlots,
   activeConstructionQueues,
   freeConstructionSlot,
+  THIRD_SLOT_CRYSTALS,
   territoryCollectBonus,
   territoryIncomeComparison,
   simulateEconomyDays,

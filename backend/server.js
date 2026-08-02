@@ -473,7 +473,7 @@ const msUntilNextArenaEnergy = (user) => pvpEnergy.msUntilNext(user);
 // Если таймер истёк — применяем результат и освобождаем очередь. Вызывается перед любой проверкой "занято ли".
 function autoClaimConstruction(user) {
   let claimed = null;
-  for (const key of ['constructionQueue', 'constructionQueue2']) {
+  for (const key of ['constructionQueue', 'constructionQueue2', 'constructionQueue3']) {
     const q = user[key];
     if (!q || Date.now() < q.finishAt) continue;
     if (q.type === 'building') user.buildings[q.key].level = q.targetLevel;
@@ -2687,6 +2687,8 @@ function publicState(user, { lite = false } = {}) {
     wavesEnergy: wavesEnergy.publicState(user),
     constructionQueue: user.constructionQueue || null,
     constructionQueue2: user.constructionQueue2 || null,
+    constructionQueue3: user.constructionQueue3 || null,
+    thirdBuildSlot: !!user.thirdBuildSlot,
     constructionSlotsMax: maxConstructionSlots(user),
     researchQueue: user.researchQueue || null,
     summonPity: user.summonPity || 0,

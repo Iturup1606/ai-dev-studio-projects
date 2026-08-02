@@ -420,9 +420,12 @@ test('/api/battle/pve: рефарм пройденного этажа разре
   assert.equal(res.body.result.winner, 'A');
   assert.equal(res.body.isNewFloor, false, 'пройденный этаж — не новый');
   assert.equal(user.pveTier, 5, 'тир не вырос на рефарме');
-  assert.equal(res.body.reward.gold, 10000, 'золото по лестнице этажа F3');
-  assert.equal(res.body.reward.wood, 10000, 'дерево наравне с золотом');
-  assert.equal(res.body.reward.iron, 0, 'железо только на боссах');
+  // 1.9.38: подземелье платит тремя ресурсами стройки, золота нет.
+  const each = Math.round(10000 * 0.7);
+  assert.equal(res.body.reward.gold, undefined, 'золота в подземелье нет');
+  assert.equal(res.body.reward.wood, each, 'дерево по лестнице этажа F3');
+  assert.equal(res.body.reward.stone, each, 'камень наравне с деревом');
+  assert.equal(res.body.reward.iron, each, 'железо наравне с деревом');
   assert.equal(res.body.reward.crystals, 2, 'повторный этаж — урезанные кристаллы');
   assert.equal(dungeonEnergy.get(user), dungeonEnergy.max - 1, 'списана одна попытка');
 });
@@ -441,8 +444,11 @@ test('/api/battle/pve: этаж выше тира+1 по-прежнему зак
   assert.equal(dungeonEnergy.get(user), dungeonEnergy.max, 'энергия не списана при 400');
 });
 
-test('/api/battle/pve: новые этажи платят по лестнице — F251=15К, F300 босс=20К+железо, F450 босс=25К', async () => {
-  const run = async (pveTier, floor, expected) => {
+// 1.9.38 (решение владельца): подземелье платит ТРЕМЯ РЕСУРСАМИ СТРОЙКИ и не
+// даёт золота — золото зарабатывается в башне. Каждый ресурс = 70% лестницы,
+// босс-этаж ×1.25.
+test('/api/battle/pve: этажи платят деревом, камнем и железом, золота нет', async () => {
+  const run = async (pveTier, floor, ladder, isBossFloor, crystals) => {
     const h = makeHarness();
     const user = h.users[USER_ID];
     user.pveTier = pveTier;
@@ -451,15 +457,18 @@ test('/api/battle/pve: новые этажи платят по лестнице 
     const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor });
     assert.equal(res.statusCode, 200, `F${floor}: бой прошёл`);
     assert.equal(res.body.isNewFloor, true, `F${floor}: новый этаж`);
-    assert.equal(res.body.reward.gold, expected.gold, `F${floor}: золото`);
-    assert.equal(res.body.reward.iron, expected.iron, `F${floor}: железо`);
-    assert.equal(res.body.reward.crystals, expected.crystals, `F${floor}: кристаллы`);
+    const each = Math.round(Math.round(ladder * 0.7) * (isBossFloor ? 1.25 : 1));
+    assert.equal(res.body.reward.gold, undefined, `F${floor}: золота в подземелье нет`);
+    assert.equal(res.body.reward.wood, each, `F${floor}: дерево`);
+    assert.equal(res.body.reward.stone, each, `F${floor}: камень`);
+    assert.equal(res.body.reward.iron, each, `F${floor}: железо`);
+    assert.equal(res.body.reward.crystals, crystals, `F${floor}: кристаллы`);
   };
 
-  await run(149, 150, { gold: 10000, iron: 2500, crystals: 15 }); // босс F150, тир до 200
-  await run(250, 251, { gold: 15000, iron: 0, crystals: 5 });
-  await run(299, 300, { gold: 20000, iron: 5000, crystals: 15 }); // босс F300
-  await run(449, 450, { gold: 25000, iron: 6250, crystals: 15 }); // босс F450
+  await run(149, 150, 10000, true, 15); // босс F150
+  await run(250, 251, 15000, false, 5);
+  await run(299, 300, 20000, true, 15); // босс F300
+  await run(449, 450, 25000, true, 15); // босс F450
 });
 
 test('/api/battle/pve: рефарм с затуханием за гринд — мягкие ресурсы урезаны, кристаллы нет', async () => {
@@ -473,7 +482,8 @@ test('/api/battle/pve: рефарм с затуханием за гринд — 
   const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor: 3 });
 
   assert.equal(res.statusCode, 200);
-  assert.equal(res.body.reward.gold, Math.floor(10000 * 0.35), 'золото с затуханием 0.35');
-  assert.equal(res.body.reward.wood, Math.floor(10000 * 0.35), 'дерево с затуханием 0.35');
+  assert.equal(res.body.reward.gold, undefined, '1.9.38: золота в подземелье нет');
+  assert.equal(res.body.reward.wood, Math.floor(Math.round(10000 * 0.7) * 0.35), 'дерево с затуханием 0.35');
+  assert.equal(res.body.reward.stone, Math.floor(Math.round(10000 * 0.7) * 0.35), 'камень с затуханием 0.35');
   assert.equal(res.body.reward.crystals, 2, 'кристаллы затухание не трогает');
 });

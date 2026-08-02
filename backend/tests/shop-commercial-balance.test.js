@@ -170,31 +170,33 @@ describe('commercial balance — value ladders', () => {
     assert.equal(getRealShopProduct('diamonds_5000').nameEn, '7,500 Diamonds');
   });
 
-  it('resources: пакеты ресурсов — 4 валюты, лестница ценности выровнена', () => {
+  it('resources: наборы ресурсов соразмерны сезону и идут лестницей', () => {
     const total = (id) => ['gold', 'wood', 'stone', 'iron'].reduce((s, k) => s + (rewardOf(id)[k] || 0), 0);
-    // 1.4.1: сезон стал гонкой застройки, ресурсы — главный дефицит,
-    // поэтому оба набора подняты. Ровно четыре ресурса в каждом.
-    assert.equal(total('resources_starter'), 200000);
+    // 1.9.38 (аудит экономики): наборы отставали от игры в 20 раз — программа
+    // сезона стоит ~400 млн ресурсов, а сундук давал 600 тысяч, то есть 0.15%.
+    // Покупать его не было смысла ни при каких деньгах.
+    assert.equal(total('resources_starter'), 4000000);
     assert.equal(priceOf('resources_starter'), 4);
     assert.equal(getRealShopProduct('resources_starter').oneTime, undefined);
 
-    // 1.4.2 (catalog 2026-07-21-war-chest-v6): 4 × 150 000 = 600 000 + 75💎.
-    assert.equal(total('resources_war_chest'), 600000);
+    assert.equal(total('resources_war_chest'), 12000000);
     assert.equal(rewardOf('resources_war_chest').crystals, 75);
     assert.equal(priceOf('resources_war_chest'), 12);
 
-    for (const id of ['resources_starter', 'resources_war_chest']) {
+    assert.equal(total('resources_vault'), 40000000);
+    assert.equal(rewardOf('resources_vault').crystals, 200);
+    assert.equal(priceOf('resources_vault'), 30);
+
+    for (const id of ['resources_starter', 'resources_war_chest', 'resources_vault']) {
       const keys = Object.keys(rewardOf(id)).filter((k) => k !== 'crystals');
       assert.deepEqual(keys.sort(), ['gold', 'iron', 'stone', 'wood'], `${id}: ровно 4 ресурса`);
     }
 
-    // Лестница выровнена осознанно: оба набора дают 50 000 ресурсов на доллар.
-    // Стартовый пакет — лид-магнит за счёт низкой цены входа ($4), военный
-    // сундук компенсирует паритет 75💎 сверху. Анти-upsell устранён в 1.4.2.
-    const small = total('resources_starter') / priceOf('resources_starter');
-    const big = total('resources_war_chest') / priceOf('resources_war_chest');
-    assert.equal(Math.round(small), 50000);
-    assert.equal(Math.round(big), 50000);
+    // Лестница по объёму: младшие наборы дают 1 млн на доллар, верхний — чуть
+    // выгоднее (1.33 млн). Анти-upsell отсутствует: дороже не значит хуже.
+    const perUsd = (id) => total(id) / priceOf(id);
+    assert.equal(perUsd('resources_starter'), perUsd('resources_war_chest'));
+    assert.ok(perUsd('resources_vault') > perUsd('resources_war_chest'), 'верхняя ступень выгоднее');
   });
 
   it('starter offer: 200💎 + 2 cards, one-time, no longer the cheapest diamonds', () => {
@@ -252,7 +254,7 @@ describe('commercial balance — order snapshots and currency parity', () => {
     const user = {};
     fulfillRealShopOrder(user, order('resources_war_chest'), getRealShopProduct('resources_war_chest'), makeAc(), 'r', {});
     const reloaded = JSON.parse(JSON.stringify(user));
-    assert.equal(reloaded.gold, 150000);
+    assert.equal(reloaded.gold, 3000000); // 1.9.38: наборы соразмерны сезону
     assert.equal(reloaded.crystals, 75);
     assert.ok(reloaded.fulfilledOrderIds.includes('ord_resources_war_chest_1'));
   });

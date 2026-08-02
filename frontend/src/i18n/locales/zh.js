@@ -2386,6 +2386,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       craft_master_pack: { name: '大师工匠礼包', desc: '800 英雄之尘，外加每种史诗锻造材料各一个' },
       resources_starter: { name: '新手资源包', desc: '' },
       resources_war_chest: { name: '资源战争宝箱', desc: '600,000 资源 + 75 钻石' },
+      resources_vault: { name: '帝国宝库', desc: '4000万资源 + 200钻石' },
       cosmetic_arena_crown: { name: '竞技场王冠', desc: '' },
       cosmetic_exclusive_frame: { name: '专属头像框', desc: '' },
       vip_bundle: { name: 'VIP 礼包', desc: '+500 钻石和 VIP 进度' },

@@ -1,7 +1,7 @@
 /** Deterministic 30-day cohort model used as a balance gate before releases. */
 
 const { DAILY_QUEST_DEFS } = require('./daily-quests');
-const { heroLevelUpCost, resourceProductionPerHour } = require('./economy');
+const { heroLevelUpCost, resourceProductionPerHour, speedupCost } = require('./economy');
 const { buildingUpgradeDuration } = require('./build-time');
 
 const DAY_SECONDS = 86400;
@@ -12,13 +12,19 @@ const { BUILDING_IDS, MAX_BUILDING_LEVEL, upgradeCostFor } = require('./building
 
 const SEASON_DAYS = 30;
 const AVG_PVE_GOLD = 42000;
+// 1.9.38: сколько ресурсов стройки приносит один бой/сундук/матч арены.
+// Подземелье — 70% лестницы этажа на КАЖДЫЙ из трёх ресурсов; берём средний
+// этаж когорты как долю от AVG_PVE_GOLD.
+const DUNGEON_RESOURCE_PER_WIN = Math.round(AVG_PVE_GOLD * 0.7);
+const CHEST_RESOURCE_PER_DAY = 18000;
+const ARENA_RESOURCE_PER_MATCH = 2500;
 // Территории (1.4.2): tiers — уровни шахт игрока (0 → ур.1, 1 → ур.2),
 // collects — сборов в день, startDay — с какого дня сезона когорта сидит на шахтах.
 const COHORTS = {
   newcomer: { label: 'Новичок', count: 20, activeDays: 20, questCompletion: 0.35, pveWins: 1, pvpMatches: 0.5, winRate: 0.45, activeHours: 0.6, heroGoldShare: 0.35, pass: 'free', territory: { startDay: 6, tiers: [0], collects: 2 } },
   regular: { label: 'Обычный F2P', count: 20, activeDays: 30, questCompletion: 0.75, pveWins: 3, pvpMatches: 2, winRate: 0.52, activeHours: 1.2, heroGoldShare: 0.48, pass: 'free', territory: { startDay: 4, tiers: [0, 1], collects: 4 } },
   active: { label: 'Активный F2P', count: 8, activeDays: 30, questCompletion: 1, pveWins: 10, pvpMatches: 4, winRate: 0.58, activeHours: 2.5, heroGoldShare: 0.62, pass: 'free', territory: { startDay: 3, tiers: [0, 1, 1], collects: 6 } },
-  payer: { label: 'Платящий', count: 2, activeDays: 30, questCompletion: 1, pveWins: 15, pvpMatches: 6.5, winRate: 0.62, activeHours: 3, heroGoldShare: 0.60, pass: 'diamond', territory: { startDay: 3, tiers: [0, 1, 1], collects: 6 } },
+  payer: { label: 'Платящий', count: 2, activeDays: 30, questCompletion: 1, pveWins: 15, pvpMatches: 6.5, winRate: 0.62, activeHours: 3, heroGoldShare: 0.60, pass: 'diamond', speedupCrystalsPerDay: 900, resourcePackPerDay: 3000000, buildSlots: 3, territory: { startDay: 3, tiers: [0, 1, 1], collects: 6 } },
 };
 // Всего улучшений зданий сезона: 10 зданий × (20 − 1) уровней.
 const TOTAL_BUILDING_UPGRADES = BUILDING_IDS.length * (MAX_BUILDING_LEVEL - 1);
@@ -111,14 +117,31 @@ function simulateBuildingProgress(cfg, days, activityJitter) {
 
   let upgrades = 0;
   let fullUpgradeDay = null;
-  // Когда каждый из двух слотов стройки освободится (в днях сезона).
-  const slotFreeAtDay = [0, 0];
+  // Когда каждый слот стройки освободится (в днях сезона). Третий слот
+  // покупается за алмазы — у платящего он есть с первого дня.
+  const slotFreeAtDay = cfg.buildSlots === 3 ? [0, 0, 0] : [0, 0];
   for (let day = 1; day <= days; day += 1) {
     balance.wood += resourceProductionPerHour({ sawmill: { level: levels.sawmill } }, 'wood') * 24 * onlineFactor * activityJitter;
     balance.stone += resourceProductionPerHour({ quarry: { level: levels.quarry } }, 'stone') * 24 * onlineFactor * activityJitter;
     balance.iron += resourceProductionPerHour({ iron_mine: { level: levels.iron_mine } }, 'iron') * 24 * onlineFactor * activityJitter;
     balance.wood += (questWood * cfg.questCompletion + passWood) * activityJitter;
     balance.stone += passStone * activityJitter;
+    // 1.9.38: подземелье платит ТРЕМЯ ресурсами стройки (золото ушло в башню),
+    // поэтому бои теперь реально кормят город — раньше модель их игнорировала.
+    const dungeonEach = DUNGEON_RESOURCE_PER_WIN * cfg.pveWins * activityJitter;
+    balance.wood += dungeonEach;
+    balance.stone += dungeonEach;
+    balance.iron += dungeonEach;
+    // Платящий раз в несколько дней берёт набор ресурсов из магазина.
+    if (cfg.resourcePackPerDay) {
+      balance.wood += cfg.resourcePackPerDay;
+      balance.stone += cfg.resourcePackPerDay;
+      balance.iron += cfg.resourcePackPerDay;
+    }
+    // Сундуки (дневные + недельные альянса) и арена — тоже в стройку.
+    balance.wood += CHEST_RESOURCE_PER_DAY * cfg.questCompletion * activityJitter;
+    balance.stone += CHEST_RESOURCE_PER_DAY * cfg.questCompletion * activityJitter;
+    balance.iron += ARENA_RESOURCE_PER_MATCH * cfg.pvpMatches * activityJitter;
     if (day >= cfg.territory.startDay) {
       const gain = territoryPerCollect * territoryEfficiency * cfg.territory.collects * activityJitter;
       const deficit = Object.keys(balance).sort((a, b) => balance[a] - balance[b])[0];
@@ -127,6 +150,9 @@ function simulateBuildingProgress(cfg, days, activityJitter) {
     // Сколько раз за сутки игрок вообще заходит поставить стройку.
     let queueActionsToday = 0;
     const maxQueueActions = Math.max(2, Math.round(2 + cfg.activeHours * 2));
+    // Платящий покупает время: дневной бюджет алмазов уходит в мгновенную
+    // достройку. Это и есть его способ обогнать F2P — не ресурсами, а очередью.
+    let speedupBudget = (cfg.speedupCrystalsPerDay || 0) * activityJitter;
     // Стройка идёт в ДВЕ очереди и занимает время (1.9.38): слот занят до
     // slotFreeAtDay, и пока таймер не вышел, следующее улучшение в него не
     // положить. Стройка идёт и офлайн — онлайн нужен только чтобы поставить её
@@ -145,8 +171,18 @@ function simulateBuildingProgress(cfg, days, activityJitter) {
       if (!affordable) break;
       // Берём слот, который освободится раньше. Если он занят ЗА пределы
       // сегодняшних суток — на сегодня стройка кончилась.
-      const slot = slotFreeAtDay[0] <= slotFreeAtDay[1] ? 0 : 1;
-      if (slotFreeAtDay[slot] >= day + 1) break;
+      let slot = 0;
+      for (let i = 1; i < slotFreeAtDay.length; i += 1) {
+        if (slotFreeAtDay[i] < slotFreeAtDay[slot]) slot = i;
+      }
+      if (slotFreeAtDay[slot] >= day + 1) {
+        // Слот занят за пределы суток — платящий может выкупить оставшееся время.
+        const leftSeconds = (slotFreeAtDay[slot] - day) * DAY_SECONDS;
+        const price = speedupCost(leftSeconds);
+        if (speedupBudget < price) break;
+        speedupBudget -= price;
+        slotFreeAtDay[slot] = day;
+      }
       // Ставить новую стройку игрок может только когда заходит в игру: число
       // постановок за сутки ограничено активностью, а не бесконечно.
       if (queueActionsToday >= maxQueueActions) break;
@@ -263,6 +299,8 @@ function simulateSeasonEconomy({ seed = 113 } = {}) {
     { id: 'buildings_no_full', label: 'Здания: 100% улучшений недостижимо ни для одной когорты', value: Number(maxBuildingPct.toFixed(1)), pass: maxBuildingPct < 100 },
     { id: 'buildings_newcomer_min', label: 'Здания: новичок ≥10% улучшений за сезон', value: Number(cohorts.newcomer.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.newcomer.medianBuildingUpgradesPct >= 10 },
     { id: 'buildings_regular_max', label: 'Здания: обычный F2P ≤85% улучшений за сезон', value: Number(cohorts.regular.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.regular.medianBuildingUpgradesPct <= 85 },
+    // 1.9.38 (задача владельца): активный F2P ≈80%, платящий 90–100%.
+    { id: 'buildings_payer_target', label: 'Здания: платящий 90–100% улучшений за сезон', value: Number(cohorts.payer.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.payer.medianBuildingUpgradesPct >= 90 && cohorts.payer.medianBuildingUpgradesPct <= 100 },
     { id: 'buildings_active_target', label: 'Здания: активный F2P ≈80% (75–85%) улучшений за сезон', value: Number(cohorts.active.medianBuildingUpgradesPct.toFixed(1)), pass: cohorts.active.medianBuildingUpgradesPct >= 75 && cohorts.active.medianBuildingUpgradesPct <= 85 },
   ];
   return {

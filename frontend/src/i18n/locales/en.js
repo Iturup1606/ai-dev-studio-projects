@@ -2386,6 +2386,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       craft_master_pack: { name: 'Master Crafter Pack', desc: '800 hero dust plus one of each epic forge material' },
       resources_starter: { name: 'Starter Resource Pack', desc: '' },
       resources_war_chest: { name: 'War Chest of Resources', desc: '600,000 resources + 75 diamonds' },
+      resources_vault: { name: 'Imperial Vault', desc: '40M resources + 200 diamonds' },
       cosmetic_arena_crown: { name: 'Arena Crown', desc: '' },
       cosmetic_exclusive_frame: { name: 'Exclusive Frame', desc: '' },
       vip_bundle: { name: 'VIP Bundle', desc: '+500 diamonds and VIP progress' },

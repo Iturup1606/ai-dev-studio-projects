@@ -9,6 +9,8 @@ function respondPersistError(res, e) {
   return res.status(503).json({ error: 'Прогресс не удалось сохранить. Повторите действие.', code: 'PERSISTENCE_FAILED' });
 }
 
+const { THIRD_SLOT_CRYSTALS } = require('../economy-features');
+
 function registerBuildingRoutes(app, deps) {
   const {
     users,
@@ -133,12 +135,48 @@ function registerBuildingRoutes(app, deps) {
     }
   });
 
+  /**
+   * Третий слот стройки за алмазы (1.9.38).
+   *
+   * После того как время стало главным лимитом застройки, платящему нечем было
+   * обогнать активного F2P: ресурсы докупались, а очередь оставалась той же.
+   * Слот живёт до конца сезона — вместе с застройкой он и сбрасывается.
+   */
+  app.post('/api/building/buy-slot', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        if (user.thirdBuildSlot) {
+          return { status: 400, body: { error: 'Третий слот уже открыт', code: 'SLOT_ALREADY_OWNED' } };
+        }
+        const cost = THIRD_SLOT_CRYSTALS;
+        const charge = ac.chargeResources(user, { crystals: cost }, {
+          actionType: 'build_slot_buy',
+          requestId: req.securityContext?.requestId,
+        });
+        if (!charge.ok) {
+          return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
+        }
+        user.thirdBuildSlot = true;
+        const result = { status: 200, body: { cost, user: publicState(user) } };
+        markResult(result);
+        await saveDataToDisk();
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
   app.post('/api/building/speedup', async (req, res) => {
     try {
       const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         if (!user) return { status: 404, body: { error: 'not found' } };
         autoClaimConstruction(user);
-        const queueKey = req.body.slot === 2 ? 'constructionQueue2' : 'constructionQueue';
+        // 1.9.38: слотов может быть три (третий покупается за алмазы).
+        const queueKey = req.body.slot === 3 ? 'constructionQueue3'
+          : req.body.slot === 2 ? 'constructionQueue2' : 'constructionQueue';
         const q = user[queueKey];
         if (!q) return { status: 400, body: { error: 'nothing to speed up' } };
 
