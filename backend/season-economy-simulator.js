@@ -2,6 +2,9 @@
 
 const { DAILY_QUEST_DEFS } = require('./daily-quests');
 const { heroLevelUpCost, resourceProductionPerHour } = require('./economy');
+const { buildingUpgradeDuration } = require('./build-time');
+
+const DAY_SECONDS = 86400;
 const { SEASON_PASS_LEVELS, TRACKS: PASS_TRACKS } = require('./season-pass-levels');
 const { listRealShopProducts, getRealShopProduct } = require('./shop-catalog');
 const { TERRITORY_TIER_YIELD, TERRITORY_CAP_HOURS } = require('./territory');
@@ -108,6 +111,8 @@ function simulateBuildingProgress(cfg, days, activityJitter) {
 
   let upgrades = 0;
   let fullUpgradeDay = null;
+  // Когда каждый из двух слотов стройки освободится (в днях сезона).
+  const slotFreeAtDay = [0, 0];
   for (let day = 1; day <= days; day += 1) {
     balance.wood += resourceProductionPerHour({ sawmill: { level: levels.sawmill } }, 'wood') * 24 * onlineFactor * activityJitter;
     balance.stone += resourceProductionPerHour({ quarry: { level: levels.quarry } }, 'stone') * 24 * onlineFactor * activityJitter;
@@ -119,7 +124,14 @@ function simulateBuildingProgress(cfg, days, activityJitter) {
       const deficit = Object.keys(balance).sort((a, b) => balance[a] - balance[b])[0];
       balance[deficit] += gain;
     }
-    // Жадный выбор: самое дешёвое доступное улучшение, пока хватает ресурсов.
+    // Сколько раз за сутки игрок вообще заходит поставить стройку.
+    let queueActionsToday = 0;
+    const maxQueueActions = Math.max(2, Math.round(2 + cfg.activeHours * 2));
+    // Стройка идёт в ДВЕ очереди и занимает время (1.9.38): слот занят до
+    // slotFreeAtDay, и пока таймер не вышел, следующее улучшение в него не
+    // положить. Стройка идёт и офлайн — онлайн нужен только чтобы поставить её
+    // в очередь. Раньше симулятор считал одни ресурсы, и после ввода таймеров
+    // его цифры были бы враньём.
     for (;;) {
       let best = null;
       for (const id of BUILDING_IDS) {
@@ -131,6 +143,16 @@ function simulateBuildingProgress(cfg, days, activityJitter) {
       if (!best) break;
       const affordable = Object.entries(best.cost).every(([res, value]) => balance[res] >= value);
       if (!affordable) break;
+      // Берём слот, который освободится раньше. Если он занят ЗА пределы
+      // сегодняшних суток — на сегодня стройка кончилась.
+      const slot = slotFreeAtDay[0] <= slotFreeAtDay[1] ? 0 : 1;
+      if (slotFreeAtDay[slot] >= day + 1) break;
+      // Ставить новую стройку игрок может только когда заходит в игру: число
+      // постановок за сутки ограничено активностью, а не бесконечно.
+      if (queueActionsToday >= maxQueueActions) break;
+      queueActionsToday += 1;
+      const seconds = buildingUpgradeDuration(levels[best.id]);
+      slotFreeAtDay[slot] = Math.max(day, slotFreeAtDay[slot]) + seconds / DAY_SECONDS;
       for (const [res, value] of Object.entries(best.cost)) balance[res] -= value;
       levels[best.id] += 1;
       upgrades += 1;

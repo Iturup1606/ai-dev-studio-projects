@@ -15,10 +15,27 @@ const MAX_BUILDING_LEVEL = 20;
 const PROSPERITY_TOTAL = 184000;
 
 // Единый рост цены на каждый уровень — предсказуемая кривая без ступеней.
-// 1.5 (был 1.45): активный F2P должен брать ~80% зданий за сезон, а не ~94%.
-// С 1.5.8 итоговую доступность застройки держит связка COST_GROWTH_RATE ×
-// COST_SCALE (см. ниже) — базовый доход вырос ×15 по ресурсам зданий.
-const COST_GROWTH_RATE = 1.50;
+// 1.9.38 (аудит экономики): 1.50 → 1.42, базы подняты на 35%. Суммарная цена
+// сезона почти та же, но кривая ровнее: раньше половина всей программы
+// приходилась на последние 3–4 уровня, и с 10-го по 15-й игрок долго копил, не
+// видя прогресса. Теперь стоимость размазана по середине.
+const COST_GROWTH_RATE = 1.42;
+
+/**
+ * Полосы роста цены — зеркало полос дохода (RESOURCE_GROWTH_BANDS в economy.js).
+ *
+ * Раньше цена росла постоянным множителем, и три четверти всей программы сезона
+ * приходились на последние четыре уровня: с 10-го по 15-й игрок копил долго и не
+ * видел прогресса, а хвост был недостижим. После того как доход стал затухающим
+ * (×1.18 на поздних уровнях), постоянная цена ×1.42 делала бы хвост вовсе
+ * невозможным. Поэтому цена тоже затухает — но всегда чуть быстрее дохода,
+ * иначе поздние уровни стали бы дешевле по времени, чем ранние.
+ */
+const COST_GROWTH_BANDS = [
+  { upTo: 5, rate: 1.55 },
+  { upTo: 12, rate: 1.42 },
+  { upTo: Infinity, rate: 1.30 },
+];
 
 // COST_SCALE ходит В ПАРЕ с кривой дохода (RESOURCE_GROWTH_BANDS в economy.js).
 // 1.9.38: кривая добычи стала затухающей (рост 1→15 упал со ×182 до ×46), и при
@@ -36,16 +53,16 @@ const COST_SCALE = 3.3;
  */
 const BUILDINGS = {
   // labelKey — ключ i18n (townBuilding.name.*); label — русский фолбэк.
-  castle:    { weight: 2.40, costBase: 15000, res: ['stone', 'iron'], label: 'Замок', labelKey: 'townBuilding.name.castle' },
-  institute: { weight: 1.30, costBase: 8000, res: ['stone', 'wood'], label: 'Институт', labelKey: 'townBuilding.name.institute' },
-  arena:     { weight: 1.20, costBase: 7500, res: ['stone', 'iron'], label: 'Арена', labelKey: 'townBuilding.name.arena' },
-  market:    { weight: 1.10, costBase: 7000, res: ['wood', 'stone'], label: 'Рынок', labelKey: 'townBuilding.name.market' },
-  forge:     { weight: 1.00, costBase: 6500, res: ['iron', 'wood'], label: 'Кузница', labelKey: 'townBuilding.name.forge' },
-  shop:      { weight: 0.90, costBase: 6000, res: ['wood', 'iron'], label: 'Магазин', labelKey: 'townBuilding.name.shop' },
-  gold_mine: { weight: 0.85, costBase: 5800, res: ['wood', 'stone'], label: 'Золотой прииск', labelKey: 'townBuilding.name.gold_mine' },
-  sawmill:   { weight: 0.80, costBase: 5500, res: ['stone', 'iron'], label: 'Лесопилка', labelKey: 'townBuilding.name.sawmill' },
-  quarry:    { weight: 0.80, costBase: 5500, res: ['wood', 'iron'], label: 'Каменоломня', labelKey: 'townBuilding.name.quarry' },
-  iron_mine: { weight: 0.65, costBase: 5000, res: ['wood', 'stone'], label: 'Железный рудник', labelKey: 'townBuilding.name.iron_mine' },
+  castle:    { weight: 2.40, costBase: 20200, res: ['stone', 'iron'], label: 'Замок', labelKey: 'townBuilding.name.castle' },
+  institute: { weight: 1.30, costBase: 10800, res: ['stone', 'wood'], label: 'Институт', labelKey: 'townBuilding.name.institute' },
+  arena:     { weight: 1.20, costBase: 10100, res: ['stone', 'iron'], label: 'Арена', labelKey: 'townBuilding.name.arena' },
+  market:    { weight: 1.10, costBase: 9400, res: ['wood', 'stone'], label: 'Рынок', labelKey: 'townBuilding.name.market' },
+  forge:     { weight: 1.00, costBase: 8800, res: ['iron', 'wood'], label: 'Кузница', labelKey: 'townBuilding.name.forge' },
+  shop:      { weight: 0.90, costBase: 8100, res: ['wood', 'iron'], label: 'Магазин', labelKey: 'townBuilding.name.shop' },
+  gold_mine: { weight: 0.85, costBase: 7800, res: ['wood', 'stone'], label: 'Золотой прииск', labelKey: 'townBuilding.name.gold_mine' },
+  sawmill:   { weight: 0.80, costBase: 7400, res: ['stone', 'iron'], label: 'Лесопилка', labelKey: 'townBuilding.name.sawmill' },
+  quarry:    { weight: 0.80, costBase: 7400, res: ['wood', 'iron'], label: 'Каменоломня', labelKey: 'townBuilding.name.quarry' },
+  iron_mine: { weight: 0.65, costBase: 6800, res: ['wood', 'stone'], label: 'Железный рудник', labelKey: 'townBuilding.name.iron_mine' },
 };
 
 // Ключ в user.buildings. Часть зданий исторически называется иначе, а замок
@@ -125,7 +142,17 @@ function prosperityOfBuilding(buildingId, level) {
 
 /** Множитель цены для перехода на уровень level. */
 function costMultiplier(level) {
-  return Math.pow(COST_GROWTH_RATE, Math.max(0, level - 2));
+  // level=2 — первое улучшение, множитель 1. Дальше идём по полосам.
+  let mult = 1;
+  let prev = 2;
+  for (const band of COST_GROWTH_BANDS) {
+    const top = Math.min(level, band.upTo + 1);
+    if (top <= prev) continue;
+    mult *= Math.pow(band.rate, top - prev);
+    prev = top;
+    if (prev >= level) break;
+  }
+  return mult;
 }
 
 function roundNice(value) {

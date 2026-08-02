@@ -459,8 +459,9 @@ function castleGateError(needLvl) {
 // ── Таймеры прокачки: длительность растёт с уровнем, ускоряется алмазами ──
 // 1.5: первое улучшение — 1 минута, замок — 5 минут; время растёт ×1.35 за
 // уровень (20-й уровень здания ≈ 6.4 ч, замка ≈ 32 ч — ускорение за алмазы).
-function buildingUpgradeDuration(level) { return Math.round(60 * Math.pow(1.35, Math.max(0, level - 1))); }
-function castleUpgradeDuration(castleLevel) { return Math.round(300 * Math.pow(1.35, Math.max(0, castleLevel - 1))); }
+// 1.9.38: кривые времени вынесены в build-time.js — теперь именно время, а не
+// ресурсы, ограничивает застройку (см. docs/economy-audit-2026-08.md).
+const { buildingUpgradeDuration, castleUpgradeDuration } = require('./build-time');
 function researchUpgradeDuration(tier) { return 300 * (tier + 1); }          // секунды
 
 // ── Лимиты боёв: PvP (10), Подземелье (12, реген +1/10 мин = 6/час), Башня (12, +1/5 мин = 12/час) ──
