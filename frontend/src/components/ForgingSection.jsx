@@ -3,6 +3,7 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
+import { materialAsset } from '../utils/imageAssets';
 
 /**
  * Раздел «Ковка» (1.9.38).
@@ -12,6 +13,11 @@ import ResourceIcon from './ResourceIcon';
  * нечасто и не покупаются за ресурсы. Первые три уровня гарантированы, дальше
  * шанс падает с 85% до 30%; провал сжигает материалы, но НЕ откатывает уровень.
  */
+
+/** Иконка закалочного ядра — валюты ковки. Раньше здесь стоял эмодзи 🔥. */
+function CoreIcon({ className = 'forging-core-icon' }) {
+  return <img src={materialAsset('temper_core')} alt="" className={className} />;
+}
 
 const MAX_FORGE_LEVEL = 10;
 const GUARANTEED_UNTIL = 3;
@@ -66,7 +72,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
     <div className="forging-section">
       <p className="forging-section__hint">
         {t('forge.forging.hint')}
-        <b className="forging-section__cores">🔥 {fmt(cores)}</b>
+        <b className="forging-section__cores"><CoreIcon /> {fmt(cores)}</b>
       </p>
 
       {msg && <p className={`forging-section__msg${msg.ok ? ' is-ok' : ' is-fail'}`}>{msg.text}</p>}
@@ -121,7 +127,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
             ) : (
               <>
                 <div className="forging-row__cost">
-                  <span className="forging-row__cell"><span aria-hidden>🔥</span>{cost.cores}</span>
+                  <span className="forging-row__cell"><CoreIcon className="forging-core-icon forging-core-icon--xs" />{cost.cores}</span>
                   <span className="forging-row__cell"><ResourceIcon type="iron" size="xs" />{fmt(cost.iron)}</span>
                   <span className="forging-row__cell"><ResourceIcon type="stone" size="xs" />{fmt(cost.stone)}</span>
                   {cost.crystals > 0 && (

@@ -273,6 +273,19 @@
       "uses": [
         "world_boss_shop"
       ]
+    },
+    "temper_core": {
+      "name": "Temper Core",
+      "rarity": "epic",
+      "iconPath": "/images/materials/temper_core.webp",
+      "sources": [
+        "map",
+        "bosses",
+        "chests"
+      ],
+      "uses": [
+        "gear_forging"
+      ]
     }
   },
   "monsters": {
