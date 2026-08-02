@@ -50,7 +50,16 @@ function registerAllianceRoutes(app, deps) {
   // async-контекста — см. alliance.ensureGuildMembersLoaded.
   async function publicAllianceFull(guild, forUserId) {
     await alliance.ensureGuildMembersLoaded(guild, users, findUser);
-    return alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId });
+    // 1.9.40: витрине соперничества нужен рейтинг альянсов — место и разрыв до
+    // следующей строчки считаются по нему. Ошибку глотаем: рейтинг не должен
+    // ронять экран альянса.
+    let guildLeaderboard = null;
+    try {
+      guildLeaderboard = require('../leaderboards').buildGuildLeaderboard(guilds, users, heroPower, 100);
+    } catch (e) {
+      console.warn('⚠️  guild leaderboard for rivalry:', e.message);
+    }
+    return alliance.publicAlliance(guild, users, heroPower, { guilds, forUserId, guildLeaderboard });
   }
 
   // ── Glory & donate ──

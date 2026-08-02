@@ -44,6 +44,56 @@ const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
 /** Шаг вклада алмазами: премиум вносится порциями, а не «всё сразу». */
 const CRYSTAL_DONATE_STEP = 100;
 
+
+/** Место альянса, разрыв до следующего, общая цель и вклад участников. */
+function RivalryStrip({ rivalry, t }) {
+  if (!rivalry || !rivalry.standing) return null;
+  const { standing, goal, contributions } = rivalry;
+  if (!standing.rank) return null;
+  const pct = goal && goal.target ? Math.min(100, Math.round((goal.raw / goal.target) * 100)) : 0;
+  return (
+    <div className="al-rivalry">
+      <div className="al-rivalry__row">
+        <span className="al-rivalry__rank">#{standing.rank}</span>
+        <span className="al-rivalry__glory">{t('alliance.rivalry.glory', { n: fmt(standing.glory) })}</span>
+        {standing.ahead ? (
+          <span className="al-rivalry__gap">
+            {t('alliance.rivalry.toNext', { n: fmt(standing.ahead.gap), name: standing.ahead.name })}
+          </span>
+        ) : (
+          <span className="al-rivalry__gap al-rivalry__gap--top">{t('alliance.rivalry.first')}</span>
+        )}
+      </div>
+      {standing.behind && (
+        <p className="al-rivalry__behind">
+          {t('alliance.rivalry.chasedBy', { n: fmt(standing.behind.gap), name: standing.behind.name })}
+        </p>
+      )}
+      {goal && (
+        <div className="al-rivalry__goal">
+          <span className="al-rivalry__goal-label">
+            {t('alliance.rivalry.weekGoal')} {fmt(goal.raw)}/{fmt(goal.target)}
+          </span>
+          <div className="al-rivalry__goal-track">
+            <div className="al-rivalry__goal-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
+      {!!(contributions || []).length && (
+        <ol className="al-rivalry__top">
+          {contributions.slice(0, 3).map((c, i) => (
+            <li key={c.userId}>
+              <b>{i + 1}.</b> <span className="al-rivalry__uid">{c.userId.replace(/^guest_/, '')}</span>
+              <em>{fmt(c.points)}</em>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+
 export default function AllianceOverviewPanel({
   userId,
   guild,
@@ -186,6 +236,12 @@ export default function AllianceOverviewPanel({
   return (
     <>
       {error && <p className="al-ov__error">{error}</p>}
+      {/* 1.9.40: витрина соперничества. Раньше, чтобы узнать своё место, надо
+          было целенаправленно идти в рейтинг, а узнав — не понять, сколько до
+          следующей строчки. Разрыв в славе и вклад участников — самый дешёвый
+          способ включить соревнование, которое держит игроков дольше любых
+          одиночных систем. */}
+      <RivalryStrip rivalry={guild?.rivalry} t={t} />
       {donateOpen && (
         <AllianceDonateSheet
           userId={userId}

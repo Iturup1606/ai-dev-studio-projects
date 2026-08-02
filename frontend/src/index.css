@@ -12702,3 +12702,21 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   color: #fff; font-size: 10px; font-weight: 800; font-style: normal;
 }
 .weekly-goals__err { margin: 0 0 6px; font-size: 11px; color: #ff8a6a; }
+
+/* Лор этапа и реплика босса (1.9.40). Названия карт были отличные, но за ними
+   стояла пустота: игрок не знал, куда идёт и зачем. */
+.stage-card-lore {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(230, 214, 190, 0.62);
+  font-style: italic;
+}
+.stage-card-boss-line {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #ff8a5c;
+  font-style: italic;
+  text-shadow: 0 0 10px rgba(214, 38, 24, 0.35);
+}

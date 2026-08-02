@@ -911,6 +911,17 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
             <p className="stage-card-sub">
               {selected === 9 ? t('battle.world.bossBattle') : t('hub.floor', { n: selected + 1 })}
             </p>
+            {/* 1.9.40: одна строчка лора на этап. Названия у карт были
+                отличные, но за ними стояла пустота — игрок не знал, куда идёт
+                и зачем. Реплика босса подаётся отдельно, крупнее. */}
+            {(() => {
+              const lore = t(`worldsMap.lore.${world.id}`);
+              const line = Array.isArray(lore) ? lore[selected] : null;
+              if (!line) return null;
+              return selected === 9
+                ? <p className="stage-card-boss-line">«{t(`worldsMap.bossLine.${world.id}`)}»</p>
+                : <p className="stage-card-lore">{line}</p>;
+            })()}
           </div>
           <div className="stage-card-rewards">
             <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((80 + worldIdx*80 + selected*40) * ECON_SCALE_UI * 3)}</span>

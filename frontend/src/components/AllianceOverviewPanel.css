@@ -158,3 +158,30 @@
   margin-left: 0.8cqw;
   flex: none;
 }
+
+/* Витрина соперничества (1.9.40). Место, разрыв до следующей строчки, общая
+   цель недели и топ вкладчиков — соревнование должно быть видно без похода в
+   рейтинг. */
+.al-rivalry {
+  position: relative;
+  z-index: 3;
+  margin: 0 10px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  background: rgba(12, 10, 22, 0.72);
+}
+.al-rivalry__row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.al-rivalry__rank { font-family: 'Cinzel', serif; font-size: 18px; font-weight: 800; color: #f6cd5f; }
+.al-rivalry__glory { font-size: 12px; color: #d8c7a6; }
+.al-rivalry__gap { margin-left: auto; font-size: 11px; font-weight: 700; color: #ff9a5c; }
+.al-rivalry__gap--top { color: #8fbf7a; }
+.al-rivalry__behind { margin: 2px 0 0; font-size: 10px; color: rgba(216, 199, 166, 0.6); }
+.al-rivalry__goal { margin-top: 6px; }
+.al-rivalry__goal-label { font-size: 10px; color: rgba(216, 199, 166, 0.75); }
+.al-rivalry__goal-track { height: 5px; margin-top: 3px; border-radius: 999px; background: rgba(0,0,0,0.5); overflow: hidden; }
+.al-rivalry__goal-fill { height: 100%; background: linear-gradient(90deg, #c0392b, #f6cd5f); }
+.al-rivalry__top { list-style: none; display: flex; gap: 10px; margin: 6px 0 0; padding: 0; font-size: 10px; color: #d8c7a6; }
+.al-rivalry__top li { display: inline-flex; align-items: baseline; gap: 3px; }
+.al-rivalry__uid { opacity: 0.7; }
+.al-rivalry__top em { font-style: normal; font-weight: 800; color: #f6cd5f; }

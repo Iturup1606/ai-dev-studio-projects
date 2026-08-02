@@ -475,6 +475,13 @@ export default {
     },
   },
   alliance: {
+    rivalry: {
+      glory: '{n} glory',
+      toNext: '{n} glory to “{name}”',
+      chasedBy: '“{name}” is {n} behind',
+      first: 'first place',
+      weekGoal: 'Weekly goal:',
+    },
     donate: {
       title: 'Contribute to treasury',
       all: 'all',
@@ -2063,6 +2070,16 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     forest: { name: 'Bone Fields', subtitle: 'Stages 1–10' },
     desert: { name: 'Ashes of the Rift', subtitle: 'Stages 1–10' },
     winter: { name: 'Frozen Siege', subtitle: 'Stages 1–10' },
+    lore: {
+      forest: ['A refugee camp stood here. No one had time to bury them.', 'The palisade was built from what remained of the defenders.', 'The grove grows on a mass grave — the roots hold the dead.', 'The living dug this ditch. Then they filled it themselves.', 'The chapel fell first: they knocked on its doors loudest.', 'The mist here has not lifted since that night.', 'On the barrow lie archers who shot until the last arrow.', 'Heroes were buried in this crypt. Now they rise on their own.', 'Past the necropolis gate begins his domain.', 'He was buried beneath this ground. The ground did not hold.'],
+      desert: ['The road was burned so none could leave. None did.', 'Ash lies where the houses stood. It is still warm.', 'The beasts came from the rift and stayed — they like it here.', 'The spring runs red. They stopped drinking from it.', 'The besiegers became prey to what they had summoned.', 'The storm carries ash in circles. It will not end.', 'The rift breathes. Something looks back at you.', 'This arena was not built — it was trampled out in battle.', 'The tower was cursed by the one locked inside it.', 'He devours worlds one by one. This was the first.'],
+      winter: ['The rampart went up overnight. By morning it was ice and men.', 'The trenches were cut into permafrost. No one came back out.', 'The coldblooded neither sleep nor freeze. They simply wait.', 'Faces show under the lake ice. They are looking up.', 'The citadel was never taken — it froze along with the besiegers.', 'Only a thaw opens the ice prison. There will be none.', 'The palace of storms was built by wind out of other men\'s bones.', 'On Mount Evernight the sun has never risen.', 'The throne is made of ice. It waits for you to sit.', 'He rose from the abyss, and the abyss followed him.'],
+    },
+    bossLine: {
+      forest: 'The ground gave me back. Lie down beside it.',
+      desert: 'I ate your world before you were born in it.',
+      winter: 'The deep is colder. Let me show you.',
+    },
     stage: {
       forest: ['Ravaged Camp', 'Bone Palisade', 'Grave Grove', 'Ditch of the Dead', 'Chapel Ruins', 'Misty Rampart', 'Archer Barrow', 'Crypt of the Fallen', 'Necropolis Gate', '🪨 Gravemaw Colossus'],
       desert: ['Scorched Road', 'Ashen Dunes', 'Beast Lair', 'Blood Spring', 'Besiegers Camp', 'Ash Storm', 'Rift Nest', 'Wasteland Arena', 'Tower of the Damned', '🌑 Varkhan the World Devourer'],

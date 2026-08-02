@@ -1,4 +1,5 @@
 const glory = require('./glory');
+const { publicRivalry } = require('./alliance-rivalry');
 const { ECON_SCALE } = require('./economy');
 const { parseBoundedInt } = require('./validation');
 const { cleanChatText } = require('./social');
@@ -589,12 +590,25 @@ function markGuildProcessed(guild, requestId, data = {}) {
  * оплачиваются казной, а уровень двигают вклады. Осталось то, ради чего функция
  * и звалась из боёв, — звезда недельной активности.
  */
+/**
+ * Очки вклада за действие. 1.9.40: вклад участника за неделю виден всему
+ * альянсу — пока он не виден, тянут одни и те же люди, а остальные не знают,
+ * что отстают.
+ */
+const CONTRIBUTION_POINTS = { boss_hit: 25, war_battle: 20, fort: 15, donate: 10, battle: 5 };
+
 function awardAllianceActivity(user, source, guilds, userGuildId, { sharedApplied = false } = {}) {
   if (!user) return 0;
   ensureUserAllianceFields(user);
   const guild = userGuildId && guilds?.[userGuildId] ? ensureAllianceGuild(guilds[userGuildId]) : null;
   const starKind = source === 'boss_hit' ? 'boss' : (source === 'daily_quest' ? null : 'battle');
   if (starKind) awardActivityStar(user, guild, starKind, { sharedApplied });
+  // Вклад пишем ОДИН раз на общее действие: при CAS-повторе sharedApplied
+  // подсказывает, что общая часть уже учтена, и вклад не задвоится.
+  if (guild && !sharedApplied) {
+    const pts = CONTRIBUTION_POINTS[source] ?? CONTRIBUTION_POINTS.battle;
+    try { require('./alliance-rivalry').addContribution(guild, user.id, pts); } catch { /* витрина не критична */ }
+  }
   return 0;
 }
 
@@ -1101,7 +1115,7 @@ function publicAllianceMember(u, guild, heroPowerFn) {
   };
 }
 
-function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = null } = {}) {
+function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = null, guildLeaderboard = null } = {}) {
   ensureAllianceGuild(guild);
   refreshVeterans(guild);
   // 1.6.0: резолв войны обеих сторон — карта всех гильдий, если роут её дал.
@@ -1136,6 +1150,11 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
   const myAct = forUserId ? users[forUserId]?.allianceActivity : null;
 
   return {
+    // 1.9.40: витрина соперничества — место, разрыв до следующей строчки,
+    // вклад участников за неделю и общая цель. Раньше, чтобы узнать своё
+    // место, надо было идти в рейтинг, а узнав — не понять, сколько до
+    // следующего. Лидерборд приходит снаружи (его строит роут).
+    rivalry: publicRivalry(guild, guildLeaderboard, Date.now()),
     id: guild.id,
     name: guild.name,
     tag: guild.tag,
@@ -1382,6 +1401,7 @@ module.exports = {
   allianceTechBonuses,
   allianceIncomeBonusPct,
   addAllianceXp,
+  CONTRIBUTION_POINTS,
   awardAllianceActivity,
   awardActivityStar,
   touchAllianceActivity,
