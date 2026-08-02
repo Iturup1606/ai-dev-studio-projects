@@ -81,7 +81,7 @@ const {
 } = require('./account-talents');
 const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
+const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, mapWorldBossId, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -301,7 +301,29 @@ const {
   updateMapProgressOnWin,
   recordTokenEvent,
   defaultMapProgress,
+  isWorldUnlocked,
+  bestHeroLevel,
+  MAP_WORLD_UNLOCK_HERO_LEVEL,
+  WORLD_IDS,
 } = require('./token-events');
+
+/**
+ * Состояние замков карт для UI: какой уровень героя нужен и открыта ли карта.
+ * Считается ровно тем же isWorldUnlocked, что и проверка входа в бой, — иначе
+ * экран и сервер разошлись бы в том, что игроку доступно.
+ */
+function publicMapWorldUnlock(user) {
+  const best = bestHeroLevel(user);
+  const out = {};
+  WORLD_IDS.forEach((worldId, idx) => {
+    out[worldId] = {
+      need: MAP_WORLD_UNLOCK_HERO_LEVEL[worldId] || 1,
+      unlocked: isWorldUnlocked(user, idx),
+      bestHeroLevel: best,
+    };
+  });
+  return out;
+}
 const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_RARITY } = require('./craft-config');
 const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
@@ -628,9 +650,11 @@ const DUNGEON_BG_ROTATION = [
 
 function battleBackgroundTheme(ctx = {}) {
   if (ctx.isPvp) return 'pvp-castle';
-  if (ctx.worldIdx === 0) return 'forest';
-  if (ctx.worldIdx === 1) return 'desert';
-  if (ctx.worldIdx === 2) return 'winter';
+  // Карта (1.9.39, решение владельца): фоны как у осады альянса — три карты
+  // перестали быть «лес/пустыня/зима» и стали полем боя со своим бестиарием.
+  if (ctx.worldIdx === 0) return 'siege-grove';
+  if (ctx.worldIdx === 1) return 'siege-ash';
+  if (ctx.worldIdx === 2) return 'siege-frost';
   const floor = Number(ctx.floor ?? ctx.difficulty);
   if (Number.isFinite(floor) && floor > 0) {
     const band = Math.floor((floor - 1) / 10) % DUNGEON_BG_ROTATION.length;
@@ -727,7 +751,9 @@ function buildPveEnemies(user, ctx, teamAvgLevel) {
         ? buildSuperMonsterTeam(ctx.floor, teamAvgLevel, Date.now(), { scale: dungeonBossScale(ctx.floor) })
         : buildEnemyHeroTeam(user, {
           ...ctx, difficulty, enemyArt, forceCount: 1,
-          forceMonsterId: enemyArt === 'undead' ? MAP_UNDEAD_BOSS : undefined,
+          // Босс каждой карты — мировой босс (1.9.39). Раньше на всех трёх
+          // картах стоял один и тот же капитан проклятых.
+          forceMonsterId: ctx.type === 'map' ? mapWorldBossId(ctx.worldIdx) : undefined,
         });
       minions = buildEnemyHeroTeam(user, { ...ctx, difficulty, enemyArt, isBoss: false, forceCount: 2 });
     }
@@ -2739,6 +2765,10 @@ function publicState(user, { lite = false } = {}) {
     castleInvestment: publicCastleInvestment(user),
     lord: publicLordState(user),
     mapProgress: user.mapProgress || defaultMapProgress(),
+    // 1.9.39: карты открываются уровнем героя, а не прохождением предыдущей.
+    // Без этого блока фронт показывал все три открытыми и подсказку «пройди
+    // предыдущий мир», а сервер отбивал вход ошибкой MAP_WORLD_LOCKED.
+    mapWorldUnlock: publicMapWorldUnlock(user),
     mapDailyAttempts: ensureMapDailyAttempts(user),
     solana: publicSolanaState(user),
     arenaRating: user.arenaRating ?? 1000,

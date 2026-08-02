@@ -434,7 +434,7 @@ export default function BattleTab({
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
   dungeonEnergy, towerEnergy, wavesEnergy, onBuyBattles,
   battleTeam, season, seasonFinale, onUserUpdate,
-  mapProgress, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
+  mapProgress, mapWorldUnlock, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
   battleMode, onBattleModeChange,
@@ -510,6 +510,7 @@ export default function BattleTab({
       <WorldMapTab
         userId={userId}
         mapProgress={mapProgress}
+        mapWorldUnlock={mapWorldUnlock}
         mapDailyAttempts={mapDailyAttempts}
         onBattle={onMapBattle}
         mapBattleResult={mapBattleResult}
@@ -1182,7 +1183,7 @@ export function TowerTab({
   );
 }
 
-export function WorldMapTab({ userId, mapProgress, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0 }) {
+export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0 }) {
   const { t } = useI18n();
   const [openWorld, setOpenWorld] = useState(null);
 
@@ -1213,7 +1214,12 @@ export function WorldMapTab({ userId, mapProgress, mapDailyAttempts, onBattle, m
       <div className="world-cards">
         {WORLDS.map((w, i) => {
           const unlocked = mapProgress[w.id] ?? (i === 0 ? 0 : -1);
-          const isLocked = unlocked < 0;
+          // 1.9.39: карты независимы и открываются УРОВНЕМ ГЕРОЯ. Замок берём
+          // с сервера (mapWorldUnlock) — тем же расчётом, что пускает в бой;
+          // прогресс -1 остаётся фолбэком для старых снапшотов пользователя.
+          const gate = mapWorldUnlock?.[w.id] || null;
+          const isLocked = gate ? !gate.unlocked : unlocked < 0;
+          const needLevel = gate?.need ?? w.unlockHeroLevel ?? 1;
           const done     = unlocked >= 9;
           const pct      = isLocked ? 0 : Math.round(((unlocked+1)/10)*100);
           return (
@@ -1228,7 +1234,9 @@ export function WorldMapTab({ userId, mapProgress, mapDailyAttempts, onBattle, m
                 {isLocked ? (
                   <>
                     <span className="world-lock-icon">🔒</span>
-                    <p className="world-card-locked-hint">{t('battle.world.passPrevWorld')}</p>
+                    <p className="world-card-locked-hint">
+                      {gate ? t('battle.world.needHeroLevel', { n: needLevel }) : t('battle.world.passPrevWorld')}
+                    </p>
                   </>
                 ) : (
                   <>

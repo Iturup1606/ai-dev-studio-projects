@@ -370,6 +370,45 @@ const MONSTER_DEFS = {
       { slot: 4, icon: '💥', name: 'Гнев Стража', unlockLevel: 40 },
     ],
   },
+  // Мировые боссы на 10-м этаже каждой карты (1.9.39, решение владельца).
+  // Те же личности и та же графика, что у события «Мировой босс» — карта
+  // получает узнаваемого противника вместо безымянного капитана.
+  varkhan_world_devourer: {
+    name: 'Varkhan the World Devourer',
+    skills: [
+      { slot: 1, icon: '🌑', name: 'Пожирающая Длань', unlockLevel: 1 },
+      { slot: 2, icon: '💀', name: 'Печать Небытия', unlockLevel: 1 },
+      { slot: 3, icon: '🕳️', name: 'Провал в Пустоту', unlockLevel: 30 },
+      { slot: 4, icon: '🌌', name: 'Конец Всего Сущего', unlockLevel: 40 },
+    ],
+  },
+  morvella_blood_eclipse: {
+    name: 'Morvella of the Blood Eclipse',
+    skills: [
+      { slot: 1, icon: '🩸', name: 'Кровавая Вуаль', unlockLevel: 1 },
+      { slot: 2, icon: '🌘', name: 'Затмение', unlockLevel: 1 },
+      { slot: 3, icon: '🔮', name: 'Алый Ритуал', unlockLevel: 30 },
+      { slot: 4, icon: '☄️', name: 'Гибель Луны', unlockLevel: 40 },
+    ],
+  },
+  tharos_abyssal_leviathan: {
+    name: 'Tharos the Abyssal Leviathan',
+    skills: [
+      { slot: 1, icon: '🌊', name: 'Удар Глубин', unlockLevel: 1 },
+      { slot: 2, icon: '🧊', name: 'Хватка Льда', unlockLevel: 1 },
+      { slot: 3, icon: '🐋', name: 'Зов Бездны', unlockLevel: 30 },
+      { slot: 4, icon: '🌀', name: 'Водоворот Забвения', unlockLevel: 40 },
+    ],
+  },
+  gravemaw_colossus_prime: {
+    name: 'Gravemaw Colossus Prime',
+    skills: [
+      { slot: 1, icon: '🪨', name: 'Могильный Разлом', unlockLevel: 1 },
+      { slot: 2, icon: '⛓️', name: 'Оковы Праха', unlockLevel: 1 },
+      { slot: 3, icon: '🦴', name: 'Костяной Вал', unlockLevel: 30 },
+      { slot: 4, icon: '🌋', name: 'Пробуждение Колосса', unlockLevel: 40 },
+    ],
+  },
 };
 
 // i18n (1.8.2): ключи переводов проставляются программно — monster.name.<id> и
@@ -429,6 +468,13 @@ const MONSTER_BASE_STATS = {
   'bone-hexer': { str: 6, int: 16, sta: 11, agi: 9, acc: 13, element: 'dark', role: 'mage', rarity: 'epic' },
   'crypt-duelist': { str: 13, int: 7, sta: 10, agi: 14, acc: 14, element: 'dark', role: 'assassin', rarity: 'rare' },
   'tomb-guardian': { str: 10, int: 5, sta: 18, agi: 6, acc: 8, element: 'dark', role: 'tank', rarity: 'rare' },
+  // Мировые боссы Карты. Числа заданы В МАСШТАБЕ КАРТЫ (сравнимо с прежним
+  // капитаном 16/9/17/11/12), а не в масштабе подземелья: сложность 10-го этажа
+  // задаётся ступенью карты и bossMult, а не тем, чей арт стоит в центре.
+  gravemaw_colossus_prime: { str: 17, int: 7, sta: 24, agi: 8, acc: 11, element: 'earth', role: 'tank', rarity: 'legendary' },
+  varkhan_world_devourer: { str: 20, int: 11, sta: 21, agi: 10, acc: 13, element: 'dark', role: 'tank', rarity: 'legendary' },
+  tharos_abyssal_leviathan: { str: 19, int: 12, sta: 19, agi: 16, acc: 14, element: 'ice', role: 'cavalry', rarity: 'legendary' },
+  morvella_blood_eclipse: { str: 10, int: 22, sta: 17, agi: 13, acc: 16, element: 'blood', role: 'mage', rarity: 'legendary' },
 };
 
 /** Обычные мобы Карты (босс-капитан подставляется отдельно на 10-м этаже). */
@@ -436,8 +482,32 @@ const MAP_UNDEAD_STANCES = [
   'skeleton-vanguard', 'graveyard-archer', 'crypt-reaper', 'bone-berserker',
   'ossuary-spearman', 'fallen-templar', 'bone-hexer', 'crypt-duelist', 'tomb-guardian',
 ];
-/** Босс Карты — капитан проклятых, встаёт в центр на каждом 10-м этаже. */
+/** @deprecated Босс Карты до 1.9.39 — капитан проклятых. Остался для старых тестов. */
 const MAP_UNDEAD_BOSS = 'undead-pirate-captain';
+
+/**
+ * Тема каждой из трёх карт (1.9.39, решение владельца: «первая карта это
+ * скелеты, вторая и третья — монстры с подземелья, а боссы из мировых боссов»).
+ *
+ * Карты стали независимыми маршрутами 1–10, и раньше все три выглядели
+ * одинаково — нежить от первого этажа до тридцатого. Теперь у каждой свой
+ * бестиарий и свой мировой босс в центре 10-го этажа.
+ */
+const MAP_WORLD_THEMES = [
+  { art: 'undead', boss: 'gravemaw_colossus_prime' },
+  { art: 'monsters', boss: 'varkhan_world_devourer' },
+  { art: 'monsters', boss: 'tharos_abyssal_leviathan' },
+];
+
+/** Арт врагов карты по индексу мира. */
+function mapWorldArt(worldIdx) {
+  return (MAP_WORLD_THEMES[Number(worldIdx)] || MAP_WORLD_THEMES[0]).art;
+}
+
+/** Мировой босс, стоящий в центре 10-го этажа карты. */
+function mapWorldBossId(worldIdx) {
+  return (MAP_WORLD_THEMES[Number(worldIdx)] || MAP_WORLD_THEMES[0]).boss;
+}
 
 /** Per-monster combat modifiers applied when scaling PvE enemies. */
 const MONSTER_TYPE_MODS = {
@@ -470,6 +540,12 @@ const MONSTER_TYPE_MODS = {
   'bone-hexer': { damageMult: 1.1, defPct: 0.02 },
   'crypt-duelist': { damageMult: 1.07, critBonus: 0.03, agiMult: 1.08 },
   'tomb-guardian': { hpMult: 1.15, defPct: 0.06 },
+  // Мировые боссы Карты — характер, а не лишняя сила: множители скромные,
+  // основную ступень 10-го этажа даёт bossMult.
+  gravemaw_colossus_prime: { hpMult: 1.18, defPct: 0.06, damageMult: 1.05 },
+  varkhan_world_devourer: { hpMult: 1.12, damageMult: 1.12 },
+  tharos_abyssal_leviathan: { damageMult: 1.1, agiMult: 1.12 },
+  morvella_blood_eclipse: { damageMult: 1.14, defPct: 0.02 },
 };
 
 /**
@@ -510,6 +586,13 @@ const MONSTER_WEAKNESS = {
   boss_abyssal_chain_tyrant: 'assassin',
   boss_frosthorn_behemoth: 'cavalry',
   boss_stormscale_devourer: 'tank',
+  // Мировые боссы Карты — слабости те же, что в событии «Мировой босс»
+  // (world-boss.js): игрок, разобравшийся с боссом на карте, знает, чем бить
+  // его же в событии.
+  varkhan_world_devourer: 'mage',
+  morvella_blood_eclipse: 'assassin',
+  tharos_abyssal_leviathan: 'archer',
+  gravemaw_colossus_prime: 'cavalry',
 };
 
 function monsterWeakness(monsterId, role) {
@@ -541,10 +624,47 @@ function pveUndeadMonsterId(index, difficulty = 0) {
 /** Режим врагов: monsters (подземелье), undead (карта), heroes (башня / волны). */
 function resolvePveEnemyArt(ctx = {}) {
   if (ctx.enemyArt) return ctx.enemyArt;
-  if (ctx.type === 'map') return 'undead';
+  // Карта: у каждого мира свой бестиарий (см. MAP_WORLD_THEMES).
+  if (ctx.type === 'map') return mapWorldArt(ctx.worldIdx);
   if (ctx.type === 'tower') return 'heroes';
   if (ctx.type === 'pve') return 'monsters';
   return 'heroes';
+}
+
+/**
+ * Нормализация Карты под смену бестиария (1.9.39).
+ *
+ * Пул подземелья задан в СВОЁМ масштабе: средний стат монстра подземелья
+ * примерно вдвое выше, чем у нежити Карты (пулы тюнились порознь). Если просто
+ * поставить монстров подземелья на вторую и третью карты, этажи мгновенно
+ * станут вдвое тяжелее — при том, что сложность Карты задаётся ступенью
+ * (worldIdx × 10 + stageIdx) и mapMult, а не тем, чей арт стоит на поле.
+ *
+ * Поэтому на Карте базы приводятся к масштабу её опорного пула — нежити.
+ * Форма монстра (танк остаётся танком) сохраняется, меняется только величина.
+ */
+const MAP_STAT_KEYS = ['str', 'int', 'sta', 'agi', 'acc'];
+
+function poolStatMean(ids) {
+  const rows = ids.map((id) => MONSTER_BASE_STATS[id]).filter(Boolean);
+  if (!rows.length) return 1;
+  const total = rows.reduce(
+    (sum, b) => sum + MAP_STAT_KEYS.reduce((s, k) => s + (Number(b[k]) || 0), 0), 0,
+  );
+  return total / (rows.length * MAP_STAT_KEYS.length);
+}
+
+const MAP_STAT_ANCHOR = poolStatMean(UNDEAD_MONSTER_IDS);
+
+/** Множитель приведения монстра к масштабу Карты (1 — если он уже в нём). */
+function mapArtScale(monsterId) {
+  if (UNDEAD_MONSTER_IDS.includes(monsterId)) return 1;
+  if (PVE_MONSTER_STANCES.includes(monsterId)) {
+    const mean = poolStatMean(PVE_MONSTER_STANCES);
+    return mean > 0 ? MAP_STAT_ANCHOR / mean : 1;
+  }
+  // Мировые боссы Карты записаны сразу в масштабе Карты.
+  return 1;
 }
 
 function pickMonsterIdForArt(enemyArt, index, difficulty) {
@@ -747,12 +867,15 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     const lvl = level + i;
     const statMult = (1 + (lvl - 1) * 0.055) * powerMult * bossMult * waveMult;
     const base = MONSTER_BASE_STATS[monsterId];
+    // Карта: приводим базу к масштабу её опорного пула, иначе монстры
+    // подземелья на 2-й и 3-й картах оказались бы вдвое сильнее нежити 1-й.
+    const artScale = ctx.type === 'map' ? mapArtScale(monsterId) : 1;
     const stats = {
-      str: Math.round(base.str * statMult * dmgMult * MONSTER_STAT_SCALE),
-      int: Math.round(base.int * statMult * dmgMult * MONSTER_STAT_SCALE),
-      sta: Math.round(base.sta * statMult * MONSTER_STAT_SCALE),
-      agi: Math.round(base.agi * statMult * MONSTER_STAT_SCALE),
-      acc: Math.round(base.acc * statMult * MONSTER_STAT_SCALE),
+      str: Math.round(base.str * artScale * statMult * dmgMult * MONSTER_STAT_SCALE),
+      int: Math.round(base.int * artScale * statMult * dmgMult * MONSTER_STAT_SCALE),
+      sta: Math.round(base.sta * artScale * statMult * MONSTER_STAT_SCALE),
+      agi: Math.round(base.agi * artScale * statMult * MONSTER_STAT_SCALE),
+      acc: Math.round(base.acc * artScale * statMult * MONSTER_STAT_SCALE),
     };
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
     const monsterSkills = pveMonsterSkills(monsterId);
@@ -795,6 +918,12 @@ module.exports = {
   PVE_MONSTER_STANCES,
   MAP_UNDEAD_STANCES,
   MAP_UNDEAD_BOSS,
+  MAP_WORLD_THEMES,
+  MAP_STAT_ANCHOR,
+  mapWorldArt,
+  mapWorldBossId,
+  mapArtScale,
+  poolStatMean,
   UNDEAD_MONSTER_IDS,
   MONSTER_DEFS,
   DEFAULT_MONSTER_SKILLS,

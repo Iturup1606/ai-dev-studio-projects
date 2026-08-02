@@ -210,6 +210,8 @@ function GameApp() {
     if (user?.locale) setLocale(user.locale);
   }, [user?.locale, setLocale]);
   const mapProgress = user?.mapProgress ?? { forest: 0, desert: -1, winter: -1 };
+  // Замки карт считает сервер (уровень героя, а не прохождение предыдущей).
+  const mapWorldUnlock = user?.mapWorldUnlock ?? null;
   const lord = user?.lord ?? { level: 1, xp: 0, xpToNext: 100 };
   const winsDisplay = user?.wins ?? 0;
   const lossesDisplay = user?.losses ?? 0;
@@ -546,6 +548,7 @@ function GameApp() {
         mapBattleMeta,
         mapBattleResult,
         mapProgress,
+        mapWorldUnlock,
         navigate,
         navigateTo,
         onboardingStep,
