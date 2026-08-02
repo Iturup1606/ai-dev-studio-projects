@@ -52,8 +52,14 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
   const rows = [];
   for (const o of orders || []) {
     if (!o) continue;
+    if (o.status === 'fulfilled') continue;
     const paid = !!(o.txSignature || o.transactionSignature);
-    if (!paid || o.status === 'fulfilled') continue;
+    // Второй случай, ради которого этот блок и нужен поддержке: игрок
+    // утверждает, что заплатил, сервер искал платёж on-chain несколько раз и не
+    // нашёл (recoveryStatus = needs_review). Подписи у такого заказа нет, но это
+    // НЕ брошенная корзина — это обращение, которое кто-то должен разобрать.
+    const disputed = String(o.recoveryStatus || '') === 'needs_review';
+    if (!paid && !disputed) continue;
     const at = Number(o.confirmedAt || o.createdAt || 0);
     if (at && at < since) continue;
     rows.push({
@@ -61,6 +67,10 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
       userId: o.userId || null,
       productId: o.productId || null,
       status: o.status || 'unknown',
+      // paid — деньги в казне, товар не доехал (чинится восстановлением).
+      // disputed — платежа в казне нет, игрок настаивает (нужен хеш от игрока).
+      kind: paid ? 'paid' : 'disputed',
+      attempts: Number(o.reconcileAttempts) || 0,
       usd: Number(o.finalPriceUsd ?? o.priceUsd) || 0,
       currency: o.currency || null,
       at,
@@ -117,7 +127,9 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
 
   const round2 = (n) => Math.round(n * 100) / 100;
   const undelivered = undeliveredOrders(orders, { now, days });
-  const undeliveredUsd = undelivered.reduce((s, r) => s + r.usd, 0);
+  // В деньги идут ТОЛЬКО заказы с подтверждённым платежом: спорные — это
+  // обращения, а не поступления, и раздувать ими выручку нельзя.
+  const undeliveredUsd = undelivered.filter((r) => r.kind === 'paid').reduce((s, r) => s + r.usd, 0);
   return {
     totalUsd: round2(totalUsd),
     // Деньги, которые РЕАЛЬНО пришли: выданное плюс оплаченное без выдачи.
@@ -126,6 +138,8 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
     paidTotalUsd: round2(totalUsd + undeliveredUsd),
     undelivered: {
       count: undelivered.length,
+      paidCount: undelivered.filter((r) => r.kind === 'paid').length,
+      disputedCount: undelivered.filter((r) => r.kind === 'disputed').length,
       usd: round2(undeliveredUsd),
       // Полный userId нужен: по нему поддержка ищет игрока и добивает выдачу.
       orders: undelivered.slice(0, 100).map((r) => ({ ...r, usd: round2(r.usd) })),

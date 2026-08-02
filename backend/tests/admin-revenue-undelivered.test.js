@@ -34,6 +34,7 @@ describe('отбор недоставленных', () => {
     assert.equal(rows.length, 1);
     assert.equal(rows[0].userId, 'guest_10000464');
     assert.equal(rows[0].usd, 10);
+    assert.equal(rows[0].kind, 'paid');
   });
 
   it('выданный заказ в список не попадает', () => {
@@ -43,6 +44,28 @@ describe('отбор недоставленных', () => {
   it('заказ БЕЗ подписи — это неоплаченная корзина, а не потерянные деньги', () => {
     const rows = undeliveredOrders([paidOrder({ txSignature: null, status: 'pending' })], { now: NOW });
     assert.deepEqual(rows, [], 'игрок просто не заплатил — тревожить владельца нечем');
+  });
+
+  it('спорный заказ (игрок платил, платёж не найден) виден отдельным видом', () => {
+    // Реальный случай: сервер искал платёж on-chain пять раз и не нашёл, а
+    // игрок написал в поддержку. Подписи нет, но это обращение, а не корзина.
+    const rows = undeliveredOrders([paidOrder({
+      txSignature: null, status: 'pending', recoveryStatus: 'needs_review', reconcileAttempts: 5,
+    })], { now: NOW });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].kind, 'disputed');
+    assert.equal(rows[0].attempts, 5);
+  });
+
+  it('спорный заказ НЕ считается пришедшими деньгами', () => {
+    const r = buildRevenue({}, {
+      days: 30, now: NOW,
+      orders: [paidOrder({ txSignature: null, status: 'pending', recoveryStatus: 'needs_review' })],
+    });
+    assert.equal(r.undelivered.disputedCount, 1);
+    assert.equal(r.undelivered.paidCount, 0);
+    assert.equal(r.undelivered.usd, 0, 'денег не приходило — в сумму не идёт');
+    assert.equal(r.paidTotalUsd, 0);
   });
 
   it('старый ключ transactionSignature тоже считается оплатой', () => {

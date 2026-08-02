@@ -571,28 +571,37 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             {revenue.undelivered && revenue.undelivered.count > 0 && (
               <div className="admin-revenue__undelivered">
                 <p className="admin-revenue__undelivered-head">
-                  ⚠️ Оплачено, но не выдано: <b>{revenue.undelivered.count}</b> заказ(ов)
-                  на <b>${revenue.undelivered.usd}</b>
+                  ⚠️ Требуют разбора: <b>{revenue.undelivered.count}</b> заказ(ов) ·
+                  оплачено, но не выдано: <b>{revenue.undelivered.paidCount}</b> на <b>${revenue.undelivered.usd}</b> ·
+                  спорных: <b>{revenue.undelivered.disputedCount}</b>
                   {revenue.paidTotalUsd != null && (
                     <span> · всего денег пришло ${revenue.paidTotalUsd}</span>
                   )}
                 </p>
                 <table className="admin-table admin-revenue__undelivered-table">
                   <thead>
-                    <tr><th>Игрок</th><th>Товар</th><th>$</th><th>Статус</th><th>Когда</th></tr>
+                    <tr><th>Тип</th><th>Игрок</th><th>Товар</th><th>$</th><th>Статус</th><th>Когда</th></tr>
                   </thead>
                   <tbody>
                     {revenue.undelivered.orders.map((o) => (
-                      <tr key={o.orderId}>
+                      <tr key={o.orderId} className={o.kind === 'paid' ? 'is-paid' : 'is-disputed'}>
+                        <td>{o.kind === 'paid'
+                          ? '💸 деньги в казне'
+                          : `❓ платёж не найден (попыток: ${o.attempts})`}</td>
                         <td><code>{o.userId}</code></td>
                         <td>{o.productId}</td>
-                        <td>{o.usd}</td>
+                        <td>{o.usd || '—'}</td>
                         <td>{o.status}</td>
                         <td>{o.at ? new Date(o.at).toLocaleString() : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                <p className="admin-revenue__undelivered-hint">
+                  «Деньги в казне» — платёж подтверждён, товар не доехал: добивается
+                  восстановлением заказа. «Платёж не найден» — сервер искал транзакцию
+                  on-chain и не нашёл: нужен хеш перевода от самого игрока.
+                </p>
               </div>
             )}
             <div className="admin-revenue__chart" aria-label="Выручка по дням">

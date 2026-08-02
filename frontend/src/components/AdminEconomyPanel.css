@@ -258,3 +258,6 @@
 .admin-revenue__undelivered-head { margin: 0 0 8px; color: #ff8a6a; font-size: 13px; }
 .admin-revenue__undelivered-table { width: 100%; font-size: 12px; }
 .admin-revenue__undelivered-table code { font-size: 11px; color: #e8d7b8; }
+.admin-revenue__undelivered-table tr.is-paid td:first-child { color: #ffb27a; }
+.admin-revenue__undelivered-table tr.is-disputed td:first-child { color: #c9b89a; }
+.admin-revenue__undelivered-hint { margin: 8px 0 0; font-size: 11px; color: #b3a68c; }
