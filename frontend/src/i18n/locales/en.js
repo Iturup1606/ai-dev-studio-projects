@@ -221,6 +221,9 @@ export default {
   },
   heroesUi: { back: 'Back to codex', level: 'Level {level} / 50', levelUp: 'Level up · Lv. {from} → {to}', maxLevel: 'Maximum level', stars: 'Stars', stats: 'Stats' },
   heroes: {
+    makeBattleSquad: 'Set as battle squad',
+    activateError: 'Could not switch squad',
+    line: { front: 'FRONT', back: 'BACK', hint: 'Slot one is the front line: it takes the hits (+durability, −damage). The back deals more, but assassins can reach it.' },
     pickerTitle: 'Pick a hero — Squad {n}',
     emptySlot: 'empty',
     squadTab: 'Squad {n}',
@@ -2197,6 +2200,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   },
   info: { close: 'Close help', title: 'Help', help: 'Help: {title}', tip: 'Hint' },
   battleScene: {
+    repeat: 'Again',
+    nextStage: 'Next stage',
     statusesAria: 'Buffs and debuffs', miss: 'Miss!', effective: '⚡ Effective!', counter: '🔰 Counter!', turnsShort: 't', opponent: 'Opponent: {name}',
     powerTip: 'A rough estimate from stats. It does not predict the outcome — victory depends on skills, synergy and the flow of battle.',
     yourPower: 'Your power (estimate)', enemyPower: 'Enemy power (estimate)', skipAnim: 'Skip battle animation', round: 'Round {n}',

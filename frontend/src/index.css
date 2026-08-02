@@ -12627,3 +12627,47 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .map-battle-outcome__reward { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .map-battle-outcome__extra { display: inline-flex; align-items: center; gap: 4px; color: #f0c070; }
 .map-battle-outcome__core { width: 16px; height: 16px; object-fit: contain; }
+
+/* Метки строя на карточках отряда (1.9.40). Слот 0 — передний, он принимает
+   удары; слоты 1–2 — тыл. Без подписи игрок не догадается, что расстановка
+   вообще на что-то влияет, и строй снова станет декорацией. */
+.squad-card__line {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.squad-card__line--front {
+  background: rgba(120, 24, 16, 0.92);
+  border: 1px solid rgba(255, 120, 80, 0.6);
+  color: #ffd0bc;
+}
+.squad-card__line--back {
+  background: rgba(20, 34, 58, 0.92);
+  border: 1px solid rgba(110, 160, 220, 0.45);
+  color: #bcd4f0;
+}
+.squad-card--front { box-shadow: inset 0 0 0 1px rgba(255, 120, 80, 0.35); }
+.squad-card__img { margin-top: 8px; }
+
+/* Переключение боевого отряда (1.9.40). */
+.squads-panel__activate {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(246, 205, 95, 0.6);
+  background: rgba(60, 44, 12, 0.85);
+  color: #f6cd5f;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.squads-panel__activate:disabled { opacity: 0.6; cursor: default; }
+.squads-panel__error { font-size: 10px; color: #ff8a6a; max-width: 160px; }

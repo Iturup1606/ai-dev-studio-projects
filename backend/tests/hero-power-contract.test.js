@@ -30,8 +30,12 @@ describe('контракт server.js: buildBattleTeamSnapshot — мощь ≠ �
 
   it('отряд — ПЕРВЫЙ боевой (resolveBattleTeamUids), резерв не входит', () => {
     assert.ok(chunk.includes('resolveBattleTeamUids(user)'), 'отряд берётся из resolveBattleTeamUids');
-    // Резерв: герои фильтруются строго по uid боевого отряда.
-    assert.ok(chunk.includes('heroUids.includes(h.uid)'), 'в снапшот попали герои вне боевого отряда');
+    // 1.9.40: фильтр по коллекции заменён на orderByFormation — герои идут В
+    // ПОРЯДКЕ СЛОТОВ игрока, а не в порядке коллекции. Прежний filter терял
+    // расстановку по дороге в бой, из-за чего строй был декорацией. Отбор по
+    // uid боевого отряда при этом сохраняется: orderByFormation берёт ровно
+    // heroUids и ничего сверх них.
+    assert.ok(chunk.includes('orderByFormation(user.heroes, heroUids)'), 'снапшот не уважает строй игрока');
   });
 
   it('бонусы применяются: здания/исследования, экипировка, витрина, крафт, синергия', () => {

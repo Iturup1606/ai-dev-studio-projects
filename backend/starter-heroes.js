@@ -152,6 +152,46 @@ function ensureSquads(user) {
   return user.squads;
 }
 
+/**
+ * Сделать боевым отряд под номером index (1.9.40).
+ *
+ * Три отряда в игре были ХРАНИЛИЩЕМ, а не пресетами: ensureSquads жёстко
+ * держит squads[0] === battleTeam, и переключиться на второй или третий состав
+ * было нельзя — приходилось вручную перекладывать героев под каждый режим.
+ * Смена порядка отрядов и есть переключение: боевым всегда остаётся первый.
+ *
+ * Отряд на шахте трогать нельзя по той же причине, что и в updateSquads:
+ * добыча привязана к составу, а не к времени.
+ */
+function activateSquad(user, index) {
+  if (!user) return { ok: false, error: 'not found', code: 'USER_NOT_FOUND' };
+  // Number(null) === 0, поэтому проверяем ИСХОДНОЕ значение: null не должен
+  // молча превращаться в «первый отряд».
+  const idx = typeof index === 'number' ? index : Number.parseInt(index, 10);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= MAX_SQUADS) {
+    return { ok: false, error: 'Неизвестный отряд', code: 'SQUAD_INDEX_INVALID' };
+  }
+  ensureSquads(user);
+  if (idx === 0) return { ok: true, squads: user.squads, battleTeam: user.battleTeam, unchanged: true };
+  if (!(user.squads[idx] || []).length) {
+    return { ok: false, error: 'Этот отряд пуст — собери его сначала', code: 'SQUAD_EMPTY' };
+  }
+  const mining = squadAssignments(user);
+  if (mining[idx] !== undefined || mining[0] !== undefined) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Отряд добывает ресурсы на шахте — забери его с карты территорий',
+      code: 'SQUAD_MINING',
+    };
+  }
+  const next = [...user.squads];
+  [next[0], next[idx]] = [next[idx], next[0]];
+  user.squads = next.map((a) => [...a]);
+  user.battleTeam = [...next[0]];
+  return { ok: true, squads: user.squads, battleTeam: user.battleTeam };
+}
+
 function updateSquads(user, squads) {
   if (!user) return { ok: false, error: 'not found', code: 'USER_NOT_FOUND' };
   ensureSquads(user);
@@ -222,6 +262,7 @@ module.exports = {
   updateBattleTeam,
   ensureSquads,
   updateSquads,
+  activateSquad,
   resolveBattleTeamUids,
   battleTeamToSquad,
   squadToBattleTeam,

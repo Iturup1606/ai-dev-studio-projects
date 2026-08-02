@@ -801,6 +801,25 @@ export default function HeroesTab({
     return [[...(battleTeam || [])], [], []];
   }, [squadsProp, battleTeam]);
   const [selSquad, setSelSquad] = useState(0);          // в какой отряд ставим героев
+  const [activateBusy, setActivateBusy] = useState(false);
+  const [activateError, setActivateError] = useState('');
+
+  // Сделать выбранный отряд боевым. Сервер меняет отряды местами и сам
+  // проверяет шахту: состав, который копает, переключать нельзя.
+  const activateSelectedSquad = useCallback(async () => {
+    if (activateBusy || selSquad === 0) return;
+    setActivateBusy(true);
+    setActivateError('');
+    try {
+      const data = await api('/api/hero/squads/activate', { userId, index: selSquad });
+      if (data?.user) onUserUpdate?.(data.user);
+      setSelSquad(0);
+    } catch (e) {
+      // Частый и ожидаемый отказ — отряд на шахте; сервер объясняет причину.
+      setActivateError(e?.message || t('heroes.activateError'));
+    }
+    setActivateBusy(false);
+  }, [activateBusy, selSquad, userId, onUserUpdate, t]);
   const [squadsCollapsed, setSquadsCollapsed] = useState(true); // по умолчанию свёрнуто
   const squadOf = (uid) => squads.findIndex((sq) => (sq || []).includes(uid));
   const [pickerFor, setPickerFor] = useState(null); // индекс отряда для выбора героя
@@ -1170,6 +1189,20 @@ export default function HeroesTab({
               )
             ))}
           </div>
+          {/* 1.9.40: три отряда были ХРАНИЛИЩЕМ — боевым всегда оставался
+              первый, и под каждый режим состав перекладывался вручную. Кнопка
+              делает выбранный отряд боевым (сервер меняет их местами). */}
+          {selSquad !== 0 && (squads[selSquad] || []).length > 0 && (
+            <button
+              type="button"
+              className="squads-panel__activate"
+              disabled={activateBusy}
+              onClick={activateSelectedSquad}
+            >
+              {activateBusy ? '…' : t('heroes.makeBattleSquad')}
+            </button>
+          )}
+          {activateError && <span className="squads-panel__error">{activateError}</span>}
           <button
             type="button"
             className="squads-panel__collapse"
@@ -1187,10 +1220,19 @@ export default function HeroesTab({
             {[0, 1, 2].map((slot) => {
               const uid = (squads[i] || [])[slot];
               const h = uid ? heroes.find((x) => x.uid === uid) : null;
+              // 1.9.40: слот 0 — передний, он принимает удары. Подпись
+              // обязательна: без неё игрок не догадается, что расстановка вообще
+              // на что-то влияет, и строй снова станет декорацией.
+              const slotBadge = (
+                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : 'back'}`}>
+                  {t(slot === 0 ? 'heroes.line.front' : 'heroes.line.back')}
+                </span>
+              );
               if (!h) {
                 return (
                   <button key={slot} type="button" className="squad-card squad-card--empty"
                     onClick={(e) => { e.stopPropagation(); setSelSquad(i); setPickerFor(i); }}>
+                    {slotBadge}
                     <span className="squad-card__q">?</span>
                     <span className="squad-card__unknown">{t('heroes.emptySlot')}</span>
                   </button>
@@ -1199,8 +1241,9 @@ export default function HeroesTab({
               const local = HERO_LOCAL[h.templateId] || {};
               const skills = (local.skills || h.skills || []).slice(0, 4);
               return (
-                <span key={slot} className="squad-card" role="button" tabIndex={0}
+                <span key={slot} className={`squad-card squad-card--${slot === 0 ? 'front' : 'back'}`} role="button" tabIndex={0}
                   onClick={(e) => { e.stopPropagation(); setActive(h.uid); }}>
+                  {slotBadge}
                   <button
                     type="button"
                     className="squad-card__remove"

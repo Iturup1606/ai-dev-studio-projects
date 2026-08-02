@@ -89,6 +89,7 @@ const {
   updateBattleTeam,
   ensureSquads,
   updateSquads,
+  activateSquad,
   resolveBattleTeamUids,
   assertOwnedHero,
 } = require('./starter-heroes');
@@ -328,6 +329,7 @@ function publicMapWorldUnlock(user) {
 const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_RARITY } = require('./craft-config');
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
+const { orderByFormation, applyFormation } = require('./formation');
 const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
   ensureUserMaterials,
@@ -3421,6 +3423,19 @@ app.post('/api/hero/squads/update', (req, res) => {
   res.json({ ok: true, squads: result.squads, user: publicState(user) });
 });
 
+// 1.9.40: переключение боевого отряда на пресет. Три отряда были хранилищем —
+// боевым всегда оставался первый, и под каждый режим состав перекладывался
+// вручную. Теперь отряды меняются местами: активным становится выбранный.
+app.post('/api/hero/squads/activate', (req, res) => {
+  const { userId, index } = req.body;
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  const result = activateSquad(user, index);
+  if (!result.ok) return res.status(result.status || 400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ ok: true, squads: result.squads, battleTeam: result.battleTeam, user: publicState(user) });
+});
+
 app.post('/api/hero/team/update', (req, res) => {
   const { userId, heroIds } = req.body;
   const user = req.gameUser || users[userId];
@@ -4599,8 +4614,10 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
     }
     heroUids = teamCheck.heroUids;
   }
-  let team = user.heroes
-    .filter((h) => heroUids.includes(h.uid))
+  // 1.9.40: порядок берём У СЛОТОВ игрока (heroUids), а не у коллекции. Раньше
+  // здесь стоял filter по user.heroes — расстановка терялась по дороге в бой, и
+  // строй был декорацией.
+  let team = orderByFormation(user.heroes, heroUids)
     .map((h) => heroToBattler(h, user.buildings.kazarma.level, user));
   if (!team.length) return { ok: false, error: 'no heroes selected', status: 400 };
   team = applyBuildingCombatBonus(team, user.buildings, isPvp, getResearchEffect(user, 'combat_power'), getVipTier(user).bonusCombat, {
@@ -4614,6 +4631,9 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
   team = applyDisplayBonus(team, user);
   team = applyCraftedBuffsToTeam(team, user);
   team = applySquadSynergy(team);
+  // Строй применяем ПОСЛЕДНИМ: он перераспределяет уже посчитанные статы —
+  // переднему прибавка к живучести и штраф к урону, тылу наоборот.
+  team = applyFormation(team);
   return { ok: true, team, heroUids };
 }
 
@@ -4631,8 +4651,7 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       code: 'BATTLE_TEAM_EMPTY',
     };
   }
-  const base = user.heroes
-    .filter((h) => heroUids.includes(h.uid))
+  const base = orderByFormation(user.heroes, heroUids)
     .map((h) => heroToBattler(h, user.buildings.kazarma.level, user));
   if (!base.length) return { ok: false, error: 'no heroes selected', status: 400 };
 
@@ -4649,7 +4668,10 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
   const afterEquipment = applyEquipmentToTeam(afterBuildings, user);
   const afterDisplay = applyDisplayBonus(afterEquipment, user);
   const afterCrafted = applyCraftedBuffsToTeam(afterDisplay, user);
-  const final = applySquadSynergy(afterCrafted);
+  // Строй входит и в мощь: иначе панель силы показывала бы одно, а в бой шло
+  // другое (расхождение ловит tests/power-consistency). Заодно игрок видит,
+  // что перестановка отряда меняет число — это и учит его, что строй важен.
+  const final = applyFormation(applySquadSynergy(afterCrafted));
   // Бонус экипировки в разборе — только предметы бойцов ЭТОГО отряда (1.7.0,
   // персональная экипировка), чтобы панель совпадала с дельтой мощи.
   const equipped = getTeamGearItems(user, heroUids);

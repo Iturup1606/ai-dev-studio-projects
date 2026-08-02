@@ -221,6 +221,9 @@ export default {
   },
   heroesUi: { back: '返回图鉴', level: '等级 {level} / 50', levelUp: '升级 · {from}级 → {to}级', maxLevel: '最高等级', stars: '星级', stats: '属性' },
   heroes: {
+    makeBattleSquad: '设为出战小队',
+    activateError: '无法切换小队',
+    line: { front: '前排', back: '后排', hint: '第一个格子是前排：承受攻击（+耐久，−伤害）。后排伤害更高，但会被刺客突破。' },
     pickerTitle: '选择英雄 — 队伍 {n}',
     emptySlot: '空位',
     squadTab: '队伍 {n}',
@@ -2197,6 +2200,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   },
   info: { close: '关闭帮助', title: '帮助', help: '帮助：{title}', tip: '提示' },
   battleScene: {
+    repeat: '再来一次',
+    nextStage: '下一关',
     statusesAria: '增益与减益', miss: '未命中！', effective: '⚡ 克制！', counter: '🔰 反制！', turnsShort: '回', opponent: '对手：{name}',
     powerTip: '基于属性的粗略估算。并不预测战斗结果——胜负取决于技能、协同和战斗过程。',
     yourPower: '你的战力（估算）', enemyPower: '敌方战力（估算）', skipAnim: '跳过战斗动画', round: '第 {n} 回合',

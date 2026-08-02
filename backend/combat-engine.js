@@ -2,6 +2,7 @@
  * Core PvE/PvP battle simulation — shared by server and balance tools.
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
+const { pickByFormation } = require('./formation');
 const {
   classifySkillAction,
   resolveSkillBehavior,
@@ -179,10 +180,15 @@ function pickTarget(attacker, enemies, focusTargetName, rng = Math.random, curre
     if (focused) return focused;
   }
 
-  // 3) Центр строя. Бьют ЕГО — все, включая стрелков и ассасинов: обойти живого
-  //    танка больше нельзя. Как только центр падает, его место занимает
-  //    следующий боец (frontlineOf считается заново каждый удар), поэтому
-  //    отдельной ветки «добить тыл» здесь не нужно — тыл и становится центром.
+  // 3) СТРОЙ (1.9.40). Раньше центр выбирался автоматически: есть танк — бьют
+  //    его, нет — среднего живого. Порядок слотов, который выставил игрок, ни
+  //    на что не влиял, и расстановка была декорацией. Теперь бьют того, кого
+  //    игрок поставил ВПЕРЁД, а ассасин с шансом прорывается в тыл — иначе тыл
+  //    был бы бесплатным укрытием и выбор снова исчез бы.
+  const byFormation = pickByFormation(attacker, live, rng);
+  if (byFormation) return byFormation;
+
+  // Фолбэк для отрядов без разметки строя (старые бои, враги без слотов).
   return frontlineOf(live);
 }
 
@@ -207,7 +213,10 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   // боссов). 1.9.16: потолок 3.5 → 4.0 — базовые 1.8 + до +2.2 бонусного крит-урона,
   // чтобы крит-билд из статов и снаряжения не упирался в стену на полпути.
   const critMult = Math.min(CRIT_MULT_CAP, 1.8 + (specs.critDamage || 0));
-  let dmg = Math.round(baseDamage * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
+  // Множитель строя (1.9.40): передний бьёт слабее — он занят обороной, тыл
+  // сильнее. Отряд в сумме не становится мощнее, сила перераспределяется.
+  const formationMult = Number(attacker.formationDamageMult) || 1;
+  let dmg = Math.round(baseDamage * formationMult * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
 }

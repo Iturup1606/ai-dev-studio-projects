@@ -469,6 +469,8 @@ export default function BattleScene({
   onDone,
   onBackToArena,
   onNext,
+  onRepeat,
+  nextLabel,
   backLabel,
   extraResultInfo,
   outcomeContext,
@@ -1842,9 +1844,17 @@ export default function BattleScene({
             <button type="button" className="btn btn-ghost battle-result-actions__back" onClick={onBackToArena || onDone}>
               {backLabel ? '🗺️' : '🏟'} {backLabel || t('battleScene.backArena')}
             </button>
-            {battleResult.winner === 'A' && onNext && outcomeContext && (outcomeContext.mode === 'pve' || outcomeContext.mode === 'tower') && (
+            {/* 1.9.40: «ещё раз» — игрок с 12 боями энергии проходил один и тот
+                же путь по меню двенадцать раз. Кнопка повтора убирает всю
+                навигацию между боями. */}
+            {battleResult.winner === 'A' && onRepeat && (
+              <button type="button" className="btn btn-ghost battle-result-actions__repeat" onClick={onRepeat}>
+                ↻ {t('battleScene.repeat')}
+              </button>
+            )}
+            {battleResult.winner === 'A' && onNext && (
               <button type="button" className="btn btn-gold battle-result-actions__next" onClick={onNext}>
-                {outcomeContext.floor ? t('battleScene.nextFloor', { n: outcomeContext.floor + 1 }) : t('battleScene.next')}
+                {nextLabel || (outcomeContext?.floor ? t('battleScene.nextFloor', { n: outcomeContext.floor + 1 }) : t('battleScene.next'))}
               </button>
             )}
           </div>

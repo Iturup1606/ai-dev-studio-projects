@@ -484,6 +484,14 @@ export default function BattleTab({
     if (floor) setSelectedFloor(floor + 1);
   }, [battleMeta, onResetResult]);
 
+  // 1.9.40: повтор ТОГО ЖЕ этажа. Рефарм пройденных этажей разрешён с 1.7.0,
+  // но игрок каждый раз возвращался в список и выбирал этаж заново.
+  const handleRepeatFloor = useCallback(() => {
+    const floor = battleMeta?.floor;
+    onResetResult();
+    if (floor) setSelectedFloor(floor);
+  }, [battleMeta, onResetResult]);
+
   const enemyPreview = pvePreview?.enemies || [];
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
   const dungeonEmpty = !!dungeonEnergy && dungeonEnergy.current <= 0;
@@ -735,6 +743,7 @@ export default function BattleTab({
           onDone={handleBackToArena}
           onBackToArena={handleBackToArena}
           onNext={battleResult?.winner === 'A' && !opponentName ? handleNextFloor : undefined}
+          onRepeat={battleResult?.winner === 'A' && !opponentName ? handleRepeatFloor : undefined}
           outcomeContext={{
             mode: opponentName ? 'pvp' : 'pve',
             myPower,
@@ -937,6 +946,14 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
             battleMeta={battleMeta}
             extraResultInfo={<MapBattleRewardInfo battleResult={battleResult} meta={battleMeta} t={t} />}
             onDone={() => { setSelected(null); onResetBattle(); }}
+            nextLabel={t('battleScene.nextStage')}
+            onNext={
+              // Повтора у карты быть не может — этап проходится раз в сутки.
+              // Полезное действие после победы — сразу шагнуть на следующий.
+              battleResult?.winner === 'A' && selected != null && selected < 9
+                ? () => { onResetBattle(); setSelected(selected + 1); }
+                : undefined
+            }
           />
         </div>
       )}
