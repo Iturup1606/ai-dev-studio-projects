@@ -428,7 +428,7 @@ export default function BattleTab({
   onResetResult, onResetWaves,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
   dungeonEnergy, towerEnergy, wavesEnergy, onBuyBattles,
-  battleTeam, season, seasonFinale, onUserUpdate, ultimateTactics,
+  battleTeam, season, seasonFinale, onUserUpdate, ultimateTactics, squads, squadPowers,
   mapProgress, mapWorldUnlock, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
@@ -570,6 +570,17 @@ export default function BattleTab({
       {!battleResult && !wavesResult ? (
         <>
           <BattleModeSwitcher battleMode={battleMode} onChange={setBattleMode} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} />
+
+          {/* 1.9.40: переключение отряда там, где оно нужно — перед боем.
+              Раньше три отряда были хранилищем, а сменить состав можно было
+              только уходом во вкладку «Герои» и перекладыванием героев. */}
+          <SquadSwitcher
+            squads={squads}
+            squadPowers={squadPowers}
+            userId={userId}
+            onUserUpdate={onUserUpdate}
+            t={t}
+          />
 
           <BattleTeamPanel heroes={heroes} battleTeam={selected} />
 
@@ -786,6 +797,57 @@ export default function BattleTab({
  */
 
 /** Выбор правила, по которому отряд тратит накопленную ярость. */
+
+/** Быстрая смена боевого отряда перед боем. */
+function SquadSwitcher({ squads, squadPowers, userId, onUserUpdate, t }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const list = Array.isArray(squads) ? squads : [];
+  // Показываем, только если игроку есть между чем выбирать.
+  const filled = list.filter((sq) => (sq || []).length > 0).length;
+  if (filled < 2) return null;
+
+  async function pick(index) {
+    if (busy || index === 0) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const data = await api('/api/hero/squads/activate', { userId, index });
+      if (data?.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      // Самая частая причина — отряд на шахте; сервер объясняет её текстом.
+      setErr(e?.message || t('heroes.activateError'));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="squad-switch">
+      <span className="squad-switch__label">{t('battle.squadSwitch')}</span>
+      <div className="squad-switch__row">
+        {list.map((sq, i) => {
+          const size = (sq || []).length;
+          if (!size) return null;
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={busy}
+              className={`squad-switch__btn${i === 0 ? ' is-on' : ''}`}
+              onClick={() => pick(i)}
+            >
+              <b>{t('heroes.squadTab', { n: i + 1 })}</b>
+              <em>⚔{fmt(squadPowers?.[i] || 0)}</em>
+            </button>
+          );
+        })}
+      </div>
+      {err && <p className="squad-switch__err">{err}</p>}
+    </div>
+  );
+}
+
+
 function UltimateTacticPicker({ state, userId, onUserUpdate, t }) {
   const [busy, setBusy] = useState(false);
   if (!state || !Array.isArray(state.options)) return null;

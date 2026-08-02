@@ -265,6 +265,8 @@ export default function GameTabContent(props) {
         mapProgress={mapProgress}
         mapWorldUnlock={mapWorldUnlock}
         ultimateTactics={user.ultimateTactics}
+        squads={user.squads}
+        squadPowers={user.squadPowers}
         mapDailyAttempts={user.mapDailyAttempts}
         onMapBattle={handleMapBattle}
         mapBattleResult={mapBattleResult}

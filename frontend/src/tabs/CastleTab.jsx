@@ -633,6 +633,11 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
   // Расписание: 2 слота с замка 1, 3-й с 4, 4-й с 7, 5-й с 10, 6-й с 13 (синхронно с backend).
   const unlockedCount = castleLevel >= 13 ? 6 : castleLevel >= 10 ? 5 : castleLevel >= 7 ? 4 : castleLevel >= 4 ? 3 : 2;
 
+  // 1.9.40 (жалоба владельца: «проценты большие»): значение НЕ процент.
+  // Витрина даёт ПЛОСКУЮ прибавку floor(стат / 10) к соответствующему стату
+  // всего отряда, а интерфейс печатал её со знаком «%» — герой с выносливостью
+  // 580 показывался как «+58%», хотя на деле это +58 единиц, то есть около
+  // +10% к отряду. Знак процента убран, осталось честное число.
   function getBoostValue(slotDef, heroUid) {
     if (!heroUid) return 0;
     const hero = heroes.find(h => h.uid === heroUid);
@@ -702,7 +707,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
               </p>
               <p className="cds-slot-desc">
                 {assignedHero
-                  ? <span style={{color: slot.color}}>+{boostVal}% {slot.descKey ? t(slot.descKey) : slot.desc}</span>
+                  ? <span style={{color: slot.color}}>+{boostVal} {slot.descKey ? t(slot.descKey) : slot.desc}</span>
                   : <span style={{opacity:0.5}}>{slot.descKey ? t(slot.descKey) : slot.desc}</span>
                 }
               </p>
@@ -721,7 +726,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
             return (
               <div key={slot.id} className="cds-total-row">
                 <span className="cds-total-label">{slot.img ? <NavIcon src={slot.img} alt="" className="cds-inline-icon" /> : slot.icon} {slot.nameKey ? t(slot.nameKey) : slot.name}</span>
-                <span style={{color:slot.color}}>+{val}% {slot.descKey ? t(slot.descKey) : slot.desc}</span>
+                <span style={{color:slot.color}}>+{val} {slot.descKey ? t(slot.descKey) : slot.desc}</span>
               </div>
             );
           })}

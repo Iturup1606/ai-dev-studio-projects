@@ -12742,3 +12742,27 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   box-shadow: 0 0 10px rgba(240, 180, 90, 0.3);
   color: #f4e2bd;
 }
+
+/* Быстрая смена боевого отряда перед боем (1.9.40). Раньше три отряда были
+   хранилищем: сменить состав можно было только уходом во вкладку «Герои». */
+.squad-switch { margin: 6px 0 8px; }
+.squad-switch__label { display: block; margin-bottom: 4px; font-size: 11px; color: rgba(230, 214, 190, 0.7); }
+.squad-switch__row { display: flex; gap: 6px; }
+.squad-switch__btn {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(150, 116, 62, 0.45);
+  background: rgba(18, 13, 11, 0.85);
+  color: #d8c7a6; cursor: pointer;
+}
+.squad-switch__btn b { font-size: 11.5px; }
+.squad-switch__btn em { font-style: normal; font-size: 10px; color: #f6cd5f; }
+.squad-switch__btn.is-on {
+  border-color: rgba(240, 180, 90, 0.95);
+  box-shadow: 0 0 8px rgba(240, 180, 90, 0.3);
+  color: #f4e2bd;
+}
+.squad-switch__btn:disabled { opacity: 0.6; cursor: default; }
+.squad-switch__err { margin: 4px 0 0; font-size: 10px; color: #ff8a6a; }

@@ -956,6 +956,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   battle: {
+    squadSwitch: 'Squad for battle:',
     ultimate: {
       title: 'Ultimate tactic',
       asap: 'At once', asapDesc: 'Fires as soon as it is ready',
@@ -2245,12 +2246,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   ui: {
     room: { upgrades: 'Upgrades', display: 'Display', institute: 'Institute', altar: 'Altar', forge: 'Forge', shop: 'Shop', market: 'Market' },
     slot: {
-      slot_str: { name: 'Warrior Strength', desc: '+Strength to the whole battle squad' },
-      slot_int: { name: 'Mage Wisdom', desc: '+Intellect to the whole battle squad' },
-      slot_sta: { name: 'Iron Will', desc: '+Stamina to the whole battle squad' },
-      slot_agi: { name: 'Speed', desc: '+Agility to the whole battle squad' },
-      slot_prod: { name: 'Accuracy', desc: '+Accuracy to the whole battle squad' },
-      slot_def: { name: 'Guardian', desc: '+Stamina to the whole battle squad' },
+      slot_str: { name: 'Warrior Strength', desc: 'Strength to the whole battle squad' },
+      slot_int: { name: 'Mage Wisdom', desc: 'Intellect to the whole battle squad' },
+      slot_sta: { name: 'Iron Will', desc: 'Stamina to the whole battle squad' },
+      slot_agi: { name: 'Speed', desc: 'Agility to the whole battle squad' },
+      slot_prod: { name: 'Accuracy', desc: 'Accuracy to the whole battle squad' },
+      slot_def: { name: 'Guardian', desc: 'Stamina to the whole battle squad' },
     },
     upgradeName: { kazarma: 'Barracks', kuznitsa: 'Forge', akademiya: 'Academy', sokrovischnitsa: 'Treasury', gold_mine: 'Gold Mine', sawmill: 'Sawmill', quarry: 'Quarry', iron_mine: 'Iron Mine', laboratoriya: 'Laboratory', arena: 'Arena' },
     upgradeDesc: { kazarma: 'Hero HP and attack in battle', kuznitsa: 'Reduces gear crafting cost', akademiya: 'Speeds up XP gain', sokrovischnitsa: 'Boosts gold mine output', gold_mine: 'Passively mines gold', sawmill: 'Passively produces timber', quarry: 'Passively mines stone', iron_mine: 'Passively mines iron ore', laboratoriya: 'Speeds up hero skill upgrades', arena: 'Bonus in PvP battles' },

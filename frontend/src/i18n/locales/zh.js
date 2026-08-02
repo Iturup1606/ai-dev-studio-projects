@@ -956,6 +956,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   battle: {
+    squadSwitch: '出战小队：',
     ultimate: {
       title: '终结技策略',
       asap: '立即', asapDesc: '蓄满即释放',
@@ -2245,12 +2246,12 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   ui: {
     room: { upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },
     slot: {
-      slot_str: { name: '战士之力', desc: '全队 +力量' },
-      slot_int: { name: '法师智慧', desc: '全队 +智力' },
-      slot_sta: { name: '钢铁意志', desc: '全队 +体力' },
-      slot_agi: { name: '速度', desc: '全队 +敏捷' },
-      slot_prod: { name: '精准', desc: '全队 +精准' },
-      slot_def: { name: '守护者', desc: '全队 +体力' },
+      slot_str: { name: '战士之力', desc: '全队力量' },
+      slot_int: { name: '法师智慧', desc: '全队智力' },
+      slot_sta: { name: '钢铁意志', desc: '全队体力' },
+      slot_agi: { name: '速度', desc: '全队敏捷' },
+      slot_prod: { name: '精准', desc: '全队精准' },
+      slot_def: { name: '守护者', desc: '全队体力' },
     },
     upgradeName: { kazarma: '兵营', kuznitsa: '铁匠铺', akademiya: '学院', sokrovischnitsa: '宝库', gold_mine: '金矿', sawmill: '锯木厂', quarry: '采石场', iron_mine: '铁矿', laboratoriya: '实验室', arena: '竞技场' },
     upgradeDesc: { kazarma: '战斗中英雄的 HP 和攻击', kuznitsa: '降低装备锻造成本', akademiya: '加快经验获取', sokrovischnitsa: '增强金矿产出', gold_mine: '被动开采金币', sawmill: '被动生产木料', quarry: '被动开采石材', iron_mine: '被动开采铁矿', laboratoriya: '加快英雄技能升级', arena: 'PvP 战斗加成' },
