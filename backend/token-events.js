@@ -5,8 +5,31 @@ const { getRewardDef } = require('./token-economy');
 
 const WORLD_IDS = ['forest', 'desert', 'winter'];
 
+/**
+ * 1.9.38 (решение владельца): три карты — ТРИ ОТДЕЛЬНЫХ маршрута по 10 этажей,
+ * а не одна цепочка. Открываются УРОВНЕМ ГЕРОЯ, а не прохождением предыдущей:
+ * игрок сам решает, куда идти, и не упирается в стену на десятом этаже леса.
+ *
+ * Уровни подобраны по сезонной кривой: лес доступен сразу, пустыня примерно к
+ * концу первой недели активной игры, зима — к середине сезона.
+ */
+const MAP_WORLD_UNLOCK_HERO_LEVEL = { forest: 1, desert: 15, winter: 30 };
+
+/** Лучший уровень героя в отряде — по нему и открываются карты. */
+function bestHeroLevel(user) {
+  return (user?.heroes || []).reduce((max, h) => Math.max(max, Number(h?.level) || 1), 1);
+}
+
+/** Открыта ли карта по уровню героя. */
+function isWorldUnlocked(user, worldIdx) {
+  const worldId = WORLD_IDS[worldIdx];
+  if (!worldId) return false;
+  return bestHeroLevel(user) >= (MAP_WORLD_UNLOCK_HERO_LEVEL[worldId] || 1);
+}
+
 function defaultMapProgress() {
-  return { forest: 0, desert: -1, winter: -1 };
+  // Все три карты начинаются с нулевого этажа: доступ решает уровень героя.
+  return { forest: 0, desert: 0, winter: 0 };
 }
 
 function ensureMapProgress(user) {
@@ -19,16 +42,10 @@ function updateMapProgressOnWin(user, worldIdx, stageIdx) {
   const worldId = WORLD_IDS[worldIdx];
   if (!worldId) return mp;
 
-  const cur = mp[worldId] ?? (worldIdx === 0 ? 0 : -1);
-  if (cur < 0 && worldIdx > 0) return mp; // world locked
-
+  // Карты независимы: прогресс одной больше не открывает следующую — это
+  // делает уровень героя (isWorldUnlocked).
+  const cur = Math.max(0, mp[worldId] ?? 0);
   mp[worldId] = Math.max(cur, stageIdx + 1);
-
-  if (stageIdx === 9 && worldIdx < WORLD_IDS.length - 1) {
-    const nextWorld = WORLD_IDS[worldIdx + 1];
-    if ((mp[nextWorld] ?? -1) < 0) mp[nextWorld] = 0;
-  }
-
   return mp;
 }
 
@@ -169,6 +186,9 @@ function commitRewardEvent(user, rewardId, context = {}) {
 }
 
 module.exports = {
+  MAP_WORLD_UNLOCK_HERO_LEVEL,
+  bestHeroLevel,
+  isWorldUnlocked,
   defaultMapProgress,
   ensureMapProgress,
   updateMapProgressOnWin,

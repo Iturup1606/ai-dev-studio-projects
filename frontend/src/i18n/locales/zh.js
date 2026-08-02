@@ -1438,6 +1438,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   forge: {
     tabForgingShort: '锻造',
     forging: {
+      choose: '选择要锻造的装备。',
       hint: '锻造提升装备：每级 +4% 属性。淬火核心从首领和深层掉落。',
       success: '锻造成功！装备已达 +{n}',
       fail: '锻造失败——材料消耗，等级保留。成功率为 {pct}%',

@@ -12520,3 +12520,22 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .forging-row__chance.is-safe { color: #8fbf7a; }
 .forging-row__btn { margin-left: auto; }
 .forging-row__maxed { margin: 6px 0 0; font-size: 12px; color: #8fbf7a; }
+
+/* Витрина выбора предмета в ковке (1.9.38): сначала «что качать», потом ковка. */
+.forging-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.forging-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 116, 62, .4);
+  background: rgba(18, 13, 11, .85);
+  color: #d8c7a6;
+  font-size: 12px;
+  cursor: pointer;
+}
+.forging-pick.is-on { border-color: rgba(240, 180, 90, .95); box-shadow: 0 0 10px rgba(240, 180, 90, .35); color: #f4e2bd; }
+.forging-pick.is-maxed { opacity: .6; }
+.forging-pick__lvl { font-weight: 800; color: #ffb35c; }
+.forging-section__choose { margin: 6px 0; font-size: 12px; color: #9b8d7a; text-align: center; }

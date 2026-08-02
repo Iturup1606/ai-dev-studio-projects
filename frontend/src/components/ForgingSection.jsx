@@ -58,6 +58,10 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
     setBusyId(null);
   }
 
+  // Выбор предмета: сначала витрина «что качать», потом карточка ковки.
+  const [pickedId, setPickedId] = useState(null);
+  const picked = owned.find((i) => (i.id || i.outputId) === pickedId) || null;
+
   return (
     <div className="forging-section">
       <p className="forging-section__hint">
@@ -69,7 +73,33 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
 
       {owned.length === 0 && <p className="empty-text">{t('forge.forging.empty')}</p>}
 
-      {owned.map((item) => {
+      {/* Витрина выбора: что качать. */}
+      {owned.length > 0 && (
+        <div className="forging-picker">
+          {owned.map((item) => {
+            const id = item.id || item.outputId;
+            const lvl = Math.max(0, Math.floor(forgeLevels?.[id] || 0));
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`forging-pick rarity-${item.rarity}${id === pickedId ? ' is-on' : ''}${lvl >= MAX_FORGE_LEVEL ? ' is-maxed' : ''}`}
+                onClick={() => { setPickedId(id === pickedId ? null : id); setMsg(null); }}
+              >
+                <span className="forging-pick__name">{item.name}</span>
+                <span className="forging-pick__lvl">{lvl > 0 ? `+${lvl}` : '—'}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {owned.length > 0 && !picked && (
+        <p className="forging-section__choose">{t('forge.forging.choose')}</p>
+      )}
+
+      {picked && (() => {
+        const item = picked;
         const id = item.id || item.outputId;
         const lvl = Math.max(0, Math.floor(forgeLevels?.[id] || 0));
         const maxed = lvl >= MAX_FORGE_LEVEL;
@@ -80,7 +110,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
           && (resources?.stone || 0) >= cost.stone
           && (!cost.crystals || (resources?.crystals || 0) >= cost.crystals);
         return (
-          <div key={id} className={`forging-row rarity-${item.rarity}`}>
+          <div className={`forging-row rarity-${item.rarity}`}>
             <div className="forging-row__head">
               <b className="forging-row__name">{item.name}</b>
               {lvl > 0 && <span className="forging-row__lvl">+{lvl}</span>}
@@ -117,7 +147,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
             )}
           </div>
         );
-      })}
+      })()}
     </div>
   );
 }

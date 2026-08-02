@@ -1438,6 +1438,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   forge: {
     tabForgingShort: 'Forging',
     forging: {
+      choose: 'Pick an item to forge.',
       hint: 'Forging boosts an item: +4% stats per level. Temper cores drop from bosses and deep floors.',
       success: 'Forging succeeded! Item is now +{n}',
       fail: 'Forging failed — materials burned, level kept. The chance was {pct}%',

@@ -405,10 +405,13 @@ describe('token economy', () => {
 });
 
 describe('map progress', () => {
-  it('defaultMapProgress unlocks forest only', () => {
+  // 1.9.38: три карты независимы — прогресс каждой начинается с нуля, а
+  // доступ решает уровень героя (isWorldUnlocked), а не прохождение соседней.
+  it('defaultMapProgress открывает все три карты с нулевого этажа', () => {
     const mp = defaultMapProgress();
     assert.equal(mp.forest, 0);
-    assert.equal(mp.desert, -1);
+    assert.equal(mp.desert, 0);
+    assert.equal(mp.winter, 0);
   });
 });
 

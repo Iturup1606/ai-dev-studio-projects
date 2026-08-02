@@ -14,6 +14,11 @@ const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
 const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
+const { TEMPER_MATERIAL } = require('../gear-forging');
+// Шанс закалочного ядра на обычном этаже карты: 8% на первом, +3% за этаж
+// (до 32% на девятом). На боссе — всегда, и тем больше, чем дальше карта.
+const MAP_TEMPER_CORE_BASE_CHANCE = 0.08;
+const MAP_TEMPER_CORE_STEP = 0.03;
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
 const { pvpEnergy, dungeonEnergy, towerEnergy, wavesEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
@@ -658,6 +663,21 @@ function registerBattleRoutes(app, deps) {
       bossTier: bossTier || 'normal',
     });
 
+    // 1.9.38 (решение владельца): закалочные ядра для ковки падают с КАРТЫ.
+    // С босса карты — всегда, с обычных этажей 1–9 — с шансом, растущим по
+    // номеру этажа. Это единственный источник материала, поэтому лестница ковки
+    // остаётся длинной и завязана на живую игру, а не на кошелёк.
+    let temperCoreDrop = 0;
+    if (isMap && result.winner === 'A') {
+      const bossStage = stageIdx === 9;
+      const chance = bossStage ? 1 : MAP_TEMPER_CORE_BASE_CHANCE + stageIdx * MAP_TEMPER_CORE_STEP;
+      if (bossStage || Math.random() < chance) {
+        temperCoreDrop = bossStage ? 1 + worldIdx : 1;
+        ensureUserMaterials(user);
+        user.materials[TEMPER_MATERIAL] = (user.materials[TEMPER_MATERIAL] || 0) + temperCoreDrop;
+      }
+    }
+
     appendBattleLog(user, {
       battleId,
       type: isMap ? 'map' : 'pve',
@@ -686,6 +706,7 @@ function registerBattleRoutes(app, deps) {
       chestDrop,
       bossChestDrop,
       materialDrop,
+      temperCoreDrop,
       battleId,
       battleLogHash: hashBattleLog(result),
       combatReport: buildCombatReport(result),

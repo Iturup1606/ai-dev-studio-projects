@@ -1,4 +1,4 @@
-const { WORLD_IDS, defaultMapProgress } = require('./token-events');
+const { WORLD_IDS, defaultMapProgress, isWorldUnlocked, MAP_WORLD_UNLOCK_HERO_LEVEL } = require('./token-events');
 
 const MAP_STAGE_MIN = 0;
 const MAP_STAGE_MAX = 9;
@@ -42,9 +42,14 @@ function validateMapSelection(user, worldIdxValue, stageIdxValue) {
   }
 
   const worldId = WORLD_IDS[worldIdx];
+  // 1.9.38: карта открывается УРОВНЕМ ГЕРОЯ, а не прохождением предыдущей.
+  if (!isWorldUnlocked(user, worldIdx)) {
+    const need = MAP_WORLD_UNLOCK_HERO_LEVEL[worldId] || 1;
+    return { ok: false, error: `Карта откроется с героем ${need} уровня`, code: 'MAP_WORLD_LOCKED' };
+  }
   const progress = user?.mapProgress || defaultMapProgress();
-  const maxUnlockedStage = Number(progress[worldId] ?? (worldIdx === 0 ? 0 : -1));
-  if (maxUnlockedStage < 0 || stageIdx > Math.min(MAP_STAGE_MAX, maxUnlockedStage)) {
+  const maxUnlockedStage = Number(progress[worldId] ?? 0);
+  if (stageIdx > Math.min(MAP_STAGE_MAX, maxUnlockedStage)) {
     return { ok: false, error: 'map stage locked', code: 'MAP_STAGE_LOCKED' };
   }
   const daily = ensureMapDailyAttempts(user);
