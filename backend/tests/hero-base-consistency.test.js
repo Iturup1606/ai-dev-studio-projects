@@ -96,3 +96,71 @@ describe('ролевой порядок по здоровью', () => {
     assert.ok(avg('archer') < avg('assassin'), 'лучники — самые хрупкие');
   });
 });
+
+// Карточка героя в каталоге (1.9.39).
+//
+// Второй слой жалобы «легендарки слабее эпиков»: в каталоге combatProfile.atk
+// был просто скопирован из stats.str. Для мага и танка это давало заниженную
+// атаку — легендарный хрономант показывал 575 против 936 у эпического ассасина.
+// У СВОИХ героев сервер (mapHeroForPublic) считает атаку по роли, поэтому
+// карточка «до покупки» и карточка «после» противоречили друг другу.
+describe('карточка каталога считает бой так же, как сервер', () => {
+  const roleOf = (h) => String(h.combatRole || h.role || '').toLowerCase();
+
+  /** Ровно формула mapHeroForPublic. */
+  function expectedAtk(hero) {
+    const s = hero.stats || {};
+    const r = roleOf(hero);
+    const mage = r === 'mage' || r === 'support' || (s.int || 0) > (s.str || 0) * 1.05;
+    return Math.round(mage
+      ? (s.int || 0) * 1.8 + (s.str || 0) * 1.1
+      : (s.str || 0) * 1.8 + (s.int || 0) * 1.1);
+  }
+
+  it('атака в каталоге зависит от роли, а не равна одной лишь силе', () => {
+    for (const hero of HEROES) {
+      if (!hero.combatProfile) continue;
+      assert.equal(
+        hero.combatProfile.atk, expectedAtk(hero),
+        `${hero.name}: каталог показывает ATK ${hero.combatProfile.atk}, а сервер посчитает ${expectedAtk(hero)}`,
+      );
+    }
+  });
+
+  it('защита и скорость в каталоге тоже по серверной формуле', () => {
+    for (const hero of HEROES) {
+      const cp = hero.combatProfile;
+      if (!cp) continue;
+      const s = hero.stats || {};
+      assert.equal(cp.def, Math.round((s.acc || 0) * 0.6 + (s.sta || 0) * 0.4), `${hero.name}: DEF`);
+      assert.equal(cp.spd, s.agi || 0, `${hero.name}: SPD`);
+      assert.equal(cp.int, Math.round(s.int || 0), `${hero.name}: INT`);
+    }
+  });
+
+  it('внутри каждой редкости самая слабая атака выше, чем у той же роли рангом ниже', () => {
+    // Ролевой разброс никуда не денется (танк бьёт слабее ассасина — это норма
+    // жанра), но ОДНА И ТА ЖЕ роль обязана расти с редкостью.
+    const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+    const roles = new Set(HEROES.map(roleOf).filter(Boolean));
+    for (const role of roles) {
+      let prevMax = 0;
+      let prevRarity = '';
+      for (const rarity of RARITIES) {
+        const atks = HEROES
+          .filter((h) => h.rarity === rarity && roleOf(h) === role && h.combatProfile)
+          .map((h) => h.combatProfile.atk);
+        if (!atks.length) continue;
+        if (prevMax) {
+          assert.ok(
+            Math.min(...atks) > prevMax,
+            `роль «${role}»: слабейший ${rarity} бьёт на ${Math.min(...atks)}, `
+            + `а сильнейший ${prevRarity} — на ${prevMax}`,
+          );
+        }
+        prevMax = Math.max(...atks);
+        prevRarity = rarity;
+      }
+    }
+  });
+});

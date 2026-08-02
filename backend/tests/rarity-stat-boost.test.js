@@ -10,8 +10,11 @@ const path = require('node:path');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
 describe('множители редкости', () => {
-  it('заданы: леги 1.6, мифики 1.7, остальные 1.5', () => {
-    assert.match(SRC, /RARITY_STAT_BOOST\s*=\s*\{\s*legendary:\s*1\.6,\s*mythic:\s*1\.7\s*\}/);
+  // 1.9.39: разрыв за редкость поднят (леги 1.6 → 1.95, мифики 1.7 → 2.26).
+  // Прежние значения давали легендарке всего +6.7% над эпиком, и игроки
+  // справедливо жаловались, что «легендарки слабее эпиков».
+  it('заданы: леги 1.95, мифики 2.26, остальные 1.5', () => {
+    assert.match(SRC, /RARITY_STAT_BOOST\s*=\s*\{\s*legendary:\s*1\.95,\s*mythic:\s*2\.26\s*\}/);
     assert.match(SRC, /RARITY_STAT_BOOST_DEFAULT\s*=\s*1\.5/);
   });
 

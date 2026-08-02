@@ -17,10 +17,10 @@
         "acc": 153
       },
       "combatProfile": {
-        "hp": 16920,
-        "atk": 252,
-        "def": 165,
-        "spd": 210,
+        "hp": 15720,
+        "atk": 563,
+        "def": 243,
+        "spd": 150,
         "crit": 4,
         "int": 99
       },
@@ -116,10 +116,10 @@
         "acc": 201
       },
       "combatProfile": {
-        "hp": 8880,
-        "atk": 255,
-        "def": 90,
-        "spd": 285,
+        "hp": 7680,
+        "atk": 598,
+        "def": 191,
+        "spd": 288,
         "crit": 12,
         "int": 126
       },
@@ -205,10 +205,10 @@
         "acc": 114
       },
       "combatProfile": {
-        "hp": 13920,
-        "atk": 270,
-        "def": 120,
-        "spd": 246,
+        "hp": 12720,
+        "atk": 659,
+        "def": 190,
+        "spd": 180,
         "crit": 6,
         "int": 201
       },
@@ -301,10 +301,10 @@
         "acc": 120
       },
       "combatProfile": {
-        "hp": 14040,
-        "atk": 375,
-        "def": 135,
-        "spd": 180,
+        "hp": 12840,
+        "atk": 797,
+        "def": 194,
+        "spd": 150,
         "crit": 10,
         "int": 111
       },
@@ -389,10 +389,10 @@
         "acc": 171
       },
       "combatProfile": {
-        "hp": 16800,
-        "atk": 261,
-        "def": 195,
-        "spd": 225,
+        "hp": 15600,
+        "atk": 575,
+        "def": 253,
+        "spd": 159,
         "crit": 4,
         "int": 96
       },
@@ -477,10 +477,10 @@
         "acc": 174
       },
       "combatProfile": {
-        "hp": 21000,
-        "atk": 312,
-        "def": 255,
-        "spd": 195,
+        "hp": 19800,
+        "atk": 684,
+        "def": 296,
+        "spd": 156,
         "crit": 4,
         "int": 111
       },
@@ -574,10 +574,10 @@
         "acc": 288
       },
       "combatProfile": {
-        "hp": 10560,
-        "atk": 315,
-        "def": 114,
-        "spd": 264,
+        "hp": 9360,
+        "atk": 732,
+        "def": 260,
+        "spd": 324,
         "crit": 14,
         "int": 150
       },
@@ -665,10 +665,10 @@
         "acc": 159
       },
       "combatProfile": {
-        "hp": 17280,
-        "atk": 342,
-        "def": 150,
-        "spd": 270,
+        "hp": 16080,
+        "atk": 862,
+        "def": 250,
+        "spd": 219,
         "crit": 8,
         "int": 270
       },
@@ -767,10 +767,10 @@
         "acc": 201
       },
       "combatProfile": {
-        "hp": 13440,
-        "atk": 198,
-        "def": 126,
-        "spd": 276,
+        "hp": 12240,
+        "atk": 1244,
+        "def": 237,
+        "spd": 213,
         "crit": 10,
         "int": 570
       },
@@ -860,10 +860,10 @@
         "acc": 186
       },
       "combatProfile": {
-        "hp": 11280,
-        "atk": 462,
-        "def": 105,
-        "spd": 336,
+        "hp": 10080,
+        "atk": 960,
+        "def": 206,
+        "spd": 390,
         "crit": 16,
         "int": 117
       },
@@ -947,10 +947,10 @@
         "acc": 153
       },
       "combatProfile": {
-        "hp": 17040,
-        "atk": 465,
-        "def": 210,
-        "spd": 186,
+        "hp": 15840,
+        "atk": 986,
+        "def": 244,
+        "spd": 174,
         "crit": 12,
         "int": 135
       },
@@ -1032,19 +1032,19 @@
       "class": "танк",
       "rarity": "rare",
       "stats": {
-        "str": 345,
-        "int": 138,
-        "sta": 561,
-        "agi": 165,
-        "acc": 192
+        "str": 398,
+        "int": 159,
+        "sta": 648,
+        "agi": 190,
+        "acc": 222
       },
       "combatProfile": {
-        "hp": 24240,
-        "atk": 345,
-        "def": 285,
-        "spd": 195,
+        "hp": 26520,
+        "atk": 891,
+        "def": 392,
+        "spd": 190,
         "crit": 6,
-        "int": 138
+        "int": 159
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -1114,11 +1114,11 @@
       "tier": 4,
       "backendElement": "ice",
       "base": {
-        "str": 14,
-        "int": 8,
-        "sta": 18,
-        "agi": 8,
-        "acc": 12
+        "str": 16,
+        "int": 9,
+        "sta": 21,
+        "agi": 9,
+        "acc": 14
       },
       "catalogId": 12
     },
@@ -1130,19 +1130,19 @@
       "class": "универсал",
       "rarity": "rare",
       "stats": {
-        "str": 411,
-        "int": 192,
-        "sta": 414,
-        "agi": 195,
-        "acc": 126
+        "str": 475,
+        "int": 222,
+        "sta": 479,
+        "agi": 226,
+        "acc": 146
       },
       "combatProfile": {
-        "hp": 18360,
-        "atk": 411,
-        "def": 180,
-        "spd": 240,
+        "hp": 19760,
+        "atk": 922,
+        "def": 279,
+        "spd": 226,
         "crit": 14,
-        "int": 192
+        "int": 222
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1208,11 +1208,11 @@
       "tier": 4,
       "backendElement": "fire",
       "base": {
-        "str": 12,
-        "int": 14,
-        "sta": 13,
-        "agi": 10,
-        "acc": 9
+        "str": 14,
+        "int": 16,
+        "sta": 15,
+        "agi": 12,
+        "acc": 10
       },
       "catalogId": 13
     },
@@ -1225,19 +1225,19 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 207,
-        "int": 627,
-        "sta": 330,
-        "agi": 216,
-        "acc": 165
+        "str": 241,
+        "int": 729,
+        "sta": 384,
+        "agi": 251,
+        "acc": 192
       },
       "combatProfile": {
-        "hp": 15000,
-        "atk": 207,
-        "def": 156,
-        "spd": 288,
+        "hp": 15960,
+        "atk": 1577,
+        "def": 269,
+        "spd": 251,
         "crit": 12,
-        "int": 627
+        "int": 729
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -1299,11 +1299,11 @@
       "tier": 4,
       "backendElement": "fire",
       "base": {
-        "str": 8,
-        "int": 18,
-        "sta": 11,
-        "agi": 12,
-        "acc": 10
+        "str": 9,
+        "int": 21,
+        "sta": 13,
+        "agi": 14,
+        "acc": 12
       },
       "catalogId": 14
     },
@@ -1316,19 +1316,19 @@
       "class": "лучник",
       "rarity": "rare",
       "stats": {
-        "str": 408,
-        "int": 216,
-        "sta": 270,
-        "agi": 387,
-        "acc": 282
+        "str": 461,
+        "int": 244,
+        "sta": 305,
+        "agi": 437,
+        "acc": 318
       },
       "combatProfile": {
-        "hp": 12600,
-        "atk": 408,
-        "def": 144,
-        "spd": 324,
+        "hp": 12800,
+        "atk": 1098,
+        "def": 313,
+        "spd": 437,
         "crit": 16,
-        "int": 216
+        "int": 244
       },
       "element": "🌙",
       "elementLabel": "Moon",
@@ -1392,11 +1392,11 @@
       "tier": 4,
       "backendElement": "lightning",
       "base": {
-        "str": 17,
-        "int": 8,
-        "sta": 10,
-        "agi": 16,
-        "acc": 11
+        "str": 19,
+        "int": 9,
+        "sta": 11,
+        "agi": 18,
+        "acc": 12
       },
       "catalogId": 15
     },
@@ -1409,19 +1409,19 @@
       "class": "ассасин",
       "rarity": "rare",
       "stats": {
-        "str": 543,
-        "int": 195,
-        "sta": 285,
-        "agi": 420,
-        "acc": 144
+        "str": 605,
+        "int": 217,
+        "sta": 317,
+        "agi": 468,
+        "acc": 160
       },
       "combatProfile": {
-        "hp": 13200,
-        "atk": 543,
-        "def": 135,
-        "spd": 354,
+        "hp": 13280,
+        "atk": 1328,
+        "def": 223,
+        "spd": 468,
         "crit": 18,
-        "int": 195
+        "int": 217
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -1492,11 +1492,11 @@
       "tier": 4,
       "backendElement": "fire",
       "base": {
-        "str": 19,
-        "int": 7,
-        "sta": 9,
-        "agi": 18,
-        "acc": 12
+        "str": 21,
+        "int": 8,
+        "sta": 10,
+        "agi": 20,
+        "acc": 13
       },
       "catalogId": 16
     },
@@ -1509,19 +1509,19 @@
       "class": "конница",
       "rarity": "rare",
       "stats": {
-        "str": 549,
-        "int": 183,
-        "sta": 459,
-        "agi": 345,
-        "acc": 141
+        "str": 618,
+        "int": 206,
+        "sta": 516,
+        "agi": 388,
+        "acc": 159
       },
       "combatProfile": {
-        "hp": 20160,
-        "atk": 549,
-        "def": 225,
-        "spd": 315,
+        "hp": 21240,
+        "atk": 1339,
+        "def": 302,
+        "spd": 388,
         "crit": 14,
-        "int": 183
+        "int": 206
       },
       "element": "🌑",
       "elementLabel": "Dusk",
@@ -1582,11 +1582,11 @@
       "tier": 4,
       "backendElement": "neutral",
       "base": {
-        "str": 17,
-        "int": 8,
-        "sta": 16,
-        "agi": 14,
-        "acc": 10
+        "str": 19,
+        "int": 9,
+        "sta": 18,
+        "agi": 16,
+        "acc": 11
       },
       "catalogId": 17
     },
@@ -1599,19 +1599,19 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 195,
-        "int": 594,
-        "sta": 327,
-        "agi": 186,
-        "acc": 162
+        "str": 229,
+        "int": 697,
+        "sta": 383,
+        "agi": 218,
+        "acc": 190
       },
       "combatProfile": {
-        "hp": 14880,
-        "atk": 195,
-        "def": 165,
-        "spd": 234,
+        "hp": 15920,
+        "atk": 1507,
+        "def": 267,
+        "spd": 218,
         "crit": 12,
-        "int": 594
+        "int": 697
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -1678,11 +1678,11 @@
       "tier": 4,
       "backendElement": "neutral",
       "base": {
-        "str": 9,
-        "int": 17,
-        "sta": 12,
-        "agi": 9,
-        "acc": 9
+        "str": 11,
+        "int": 20,
+        "sta": 14,
+        "agi": 11,
+        "acc": 11
       },
       "catalogId": 18
     },
@@ -1695,19 +1695,19 @@
       "class": "атакер",
       "rarity": "rare",
       "stats": {
-        "str": 606,
-        "int": 207,
-        "sta": 447,
-        "agi": 219,
-        "acc": 153
+        "str": 686,
+        "int": 234,
+        "sta": 506,
+        "agi": 248,
+        "acc": 173
       },
       "combatProfile": {
-        "hp": 19680,
-        "atk": 606,
-        "def": 210,
-        "spd": 246,
+        "hp": 20840,
+        "atk": 1492,
+        "def": 306,
+        "spd": 248,
         "crit": 14,
-        "int": 207
+        "int": 234
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1772,11 +1772,11 @@
       "tier": 4,
       "backendElement": "fire",
       "base": {
-        "str": 18,
-        "int": 8,
-        "sta": 15,
-        "agi": 10,
-        "acc": 10
+        "str": 20,
+        "int": 9,
+        "sta": 17,
+        "agi": 11,
+        "acc": 11
       },
       "catalogId": 19
     },
@@ -1789,19 +1789,19 @@
       "class": "маг",
       "rarity": "rare",
       "stats": {
-        "str": 177,
-        "int": 564,
-        "sta": 333,
-        "agi": 204,
-        "acc": 165
+        "str": 208,
+        "int": 661,
+        "sta": 390,
+        "agi": 239,
+        "acc": 193
       },
       "combatProfile": {
-        "hp": 15120,
-        "atk": 177,
-        "def": 186,
-        "spd": 276,
+        "hp": 16200,
+        "atk": 1419,
+        "def": 272,
+        "spd": 239,
         "crit": 12,
-        "int": 564
+        "int": 661
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -1869,11 +1869,11 @@
       "tier": 4,
       "backendElement": "ice",
       "base": {
-        "str": 9,
-        "int": 15,
-        "sta": 12,
-        "agi": 11,
-        "acc": 10
+        "str": 11,
+        "int": 18,
+        "sta": 14,
+        "agi": 13,
+        "acc": 12
       },
       "catalogId": 20
     },
@@ -1886,19 +1886,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 282,
-        "int": 843,
-        "sta": 444,
-        "agi": 234,
-        "acc": 219
+        "str": 337,
+        "int": 1006,
+        "sta": 530,
+        "agi": 279,
+        "acc": 261
       },
       "combatProfile": {
-        "hp": 19560,
-        "atk": 282,
-        "def": 210,
-        "spd": 270,
+        "hp": 21800,
+        "atk": 2182,
+        "def": 369,
+        "spd": 279,
         "crit": 14,
-        "int": 843
+        "int": 1006
       },
       "element": "☠️",
       "elementLabel": "Plague",
@@ -1963,11 +1963,11 @@
       "tier": 5,
       "backendElement": "neutral",
       "base": {
-        "str": 10,
-        "int": 22,
-        "sta": 15,
-        "agi": 11,
-        "acc": 11
+        "str": 12,
+        "int": 26,
+        "sta": 18,
+        "agi": 13,
+        "acc": 13
       },
       "catalogId": 21
     },
@@ -1980,19 +1980,19 @@
       "class": "конница",
       "rarity": "epic",
       "stats": {
-        "str": 774,
-        "int": 267,
-        "sta": 594,
-        "agi": 432,
-        "acc": 174
+        "str": 871,
+        "int": 301,
+        "sta": 669,
+        "agi": 486,
+        "acc": 196
       },
       "combatProfile": {
-        "hp": 25560,
-        "atk": 774,
-        "def": 255,
-        "spd": 360,
+        "hp": 27360,
+        "atk": 1899,
+        "def": 385,
+        "spd": 486,
         "crit": 16,
-        "int": 267
+        "int": 301
       },
       "element": "⚡",
       "elementLabel": "Storm",
@@ -2063,11 +2063,11 @@
       "tier": 5,
       "backendElement": "lightning",
       "base": {
-        "str": 22,
-        "int": 9,
-        "sta": 18,
-        "agi": 18,
-        "acc": 12
+        "str": 25,
+        "int": 10,
+        "sta": 20,
+        "agi": 20,
+        "acc": 14
       },
       "catalogId": 22
     },
@@ -2080,19 +2080,19 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 810,
-        "int": 192,
-        "sta": 990,
-        "agi": 210,
-        "acc": 330
+        "str": 979,
+        "int": 232,
+        "sta": 1196,
+        "agi": 254,
+        "acc": 399
       },
       "combatProfile": {
-        "hp": 41400,
-        "atk": 810,
-        "def": 555,
-        "spd": 198,
+        "hp": 48440,
+        "atk": 2017,
+        "def": 718,
+        "spd": 254,
         "crit": 10,
-        "int": 192
+        "int": 232
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2168,11 +2168,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 19,
-        "int": 8,
-        "sta": 73,
-        "agi": 7,
-        "acc": 14
+        "str": 23,
+        "int": 10,
+        "sta": 88,
+        "agi": 8,
+        "acc": 17
       },
       "catalogId": 23
     },
@@ -2185,19 +2185,19 @@
       "class": "ассасин",
       "rarity": "epic",
       "stats": {
-        "str": 771,
-        "int": 279,
-        "sta": 384,
-        "agi": 537,
-        "acc": 198
+        "str": 864,
+        "int": 313,
+        "sta": 430,
+        "agi": 602,
+        "acc": 222
       },
       "combatProfile": {
-        "hp": 17160,
-        "atk": 771,
-        "def": 186,
-        "spd": 396,
+        "hp": 17800,
+        "atk": 1900,
+        "def": 305,
+        "spd": 602,
         "crit": 20,
-        "int": 279
+        "int": 313
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2260,11 +2260,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 24,
-        "int": 8,
-        "sta": 12,
-        "agi": 20,
-        "acc": 13
+        "str": 27,
+        "int": 9,
+        "sta": 13,
+        "agi": 22,
+        "acc": 15
       },
       "catalogId": 24
     },
@@ -2277,19 +2277,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 261,
-        "int": 795,
-        "sta": 456,
-        "agi": 219,
-        "acc": 219
+        "str": 314,
+        "int": 956,
+        "sta": 548,
+        "agi": 263,
+        "acc": 263
       },
       "combatProfile": {
-        "hp": 20040,
-        "atk": 261,
-        "def": 234,
-        "spd": 246,
+        "hp": 22520,
+        "atk": 2066,
+        "def": 377,
+        "spd": 263,
         "crit": 14,
-        "int": 795
+        "int": 956
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -2359,11 +2359,11 @@
       "tier": 5,
       "backendElement": "neutral",
       "base": {
-        "str": 11,
-        "int": 20,
-        "sta": 16,
-        "agi": 10,
-        "acc": 10
+        "str": 13,
+        "int": 24,
+        "sta": 19,
+        "agi": 12,
+        "acc": 12
       },
       "catalogId": 25
     },
@@ -2376,19 +2376,19 @@
       "class": "универсал",
       "rarity": "epic",
       "stats": {
-        "str": 486,
-        "int": 228,
-        "sta": 558,
-        "agi": 252,
-        "acc": 165
+        "str": 587,
+        "int": 276,
+        "sta": 674,
+        "agi": 305,
+        "acc": 199
       },
       "combatProfile": {
-        "hp": 24120,
-        "atk": 486,
-        "def": 246,
-        "spd": 315,
+        "hp": 27560,
+        "atk": 1143,
+        "def": 389,
+        "spd": 305,
         "crit": 12,
-        "int": 228
+        "int": 276
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2451,11 +2451,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 11,
-        "int": 16,
-        "sta": 17,
-        "agi": 13,
-        "acc": 11
+        "str": 13,
+        "int": 19,
+        "sta": 21,
+        "agi": 16,
+        "acc": 13
       },
       "catalogId": 26
     },
@@ -2468,19 +2468,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 345,
-        "int": 1002,
-        "sta": 459,
-        "agi": 246,
-        "acc": 234
+        "str": 411,
+        "int": 1194,
+        "sta": 547,
+        "agi": 293,
+        "acc": 279
       },
       "combatProfile": {
-        "hp": 20160,
-        "atk": 345,
-        "def": 192,
-        "spd": 264,
+        "hp": 22480,
+        "atk": 2601,
+        "def": 386,
+        "spd": 293,
         "crit": 14,
-        "int": 1002
+        "int": 1194
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -2550,11 +2550,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 10,
-        "int": 24,
-        "sta": 13,
-        "agi": 11,
-        "acc": 10
+        "str": 12,
+        "int": 29,
+        "sta": 15,
+        "agi": 13,
+        "acc": 12
       },
       "catalogId": 27
     },
@@ -2567,19 +2567,19 @@
       "class": "атакер",
       "rarity": "epic",
       "stats": {
-        "str": 801,
-        "int": 276,
-        "sta": 552,
-        "agi": 291,
-        "acc": 186
+        "str": 922,
+        "int": 318,
+        "sta": 635,
+        "agi": 335,
+        "acc": 214
       },
       "combatProfile": {
-        "hp": 23880,
-        "atk": 801,
-        "def": 240,
-        "spd": 336,
+        "hp": 26000,
+        "atk": 2009,
+        "def": 382,
+        "spd": 335,
         "crit": 20,
-        "int": 276
+        "int": 318
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2640,11 +2640,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 21,
-        "int": 9,
-        "sta": 16,
-        "agi": 15,
-        "acc": 11
+        "str": 24,
+        "int": 10,
+        "sta": 18,
+        "agi": 17,
+        "acc": 13
       },
       "catalogId": 28
     },
@@ -2657,19 +2657,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 243,
-        "int": 765,
-        "sta": 495,
-        "agi": 225,
-        "acc": 231
+        "str": 292,
+        "int": 918,
+        "sta": 594,
+        "agi": 270,
+        "acc": 277
       },
       "combatProfile": {
-        "hp": 21600,
-        "atk": 243,
-        "def": 276,
-        "spd": 258,
+        "hp": 24360,
+        "atk": 1974,
+        "def": 404,
+        "spd": 270,
         "crit": 14,
-        "int": 765
+        "int": 918
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2733,11 +2733,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 12,
-        "int": 17,
-        "sta": 18,
-        "agi": 10,
-        "acc": 11
+        "str": 14,
+        "int": 20,
+        "sta": 22,
+        "agi": 12,
+        "acc": 13
       },
       "catalogId": 29
     },
@@ -2750,19 +2750,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 321,
-        "int": 951,
-        "sta": 459,
-        "agi": 279,
-        "acc": 231
+        "str": 377,
+        "int": 1118,
+        "sta": 540,
+        "agi": 328,
+        "acc": 272
       },
       "combatProfile": {
-        "hp": 20160,
-        "atk": 321,
-        "def": 198,
-        "spd": 348,
+        "hp": 22200,
+        "atk": 2427,
+        "def": 379,
+        "spd": 328,
         "crit": 14,
-        "int": 951
+        "int": 1118
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2831,11 +2831,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 10,
-        "int": 22,
-        "sta": 14,
-        "agi": 15,
-        "acc": 12
+        "str": 12,
+        "int": 26,
+        "sta": 16,
+        "agi": 18,
+        "acc": 14
       },
       "catalogId": 30
     },
@@ -2848,19 +2848,19 @@
       "class": "атакер",
       "rarity": "epic",
       "stats": {
-        "str": 810,
-        "int": 276,
-        "sta": 663,
-        "agi": 219,
-        "acc": 225
+        "str": 936,
+        "int": 319,
+        "sta": 766,
+        "agi": 253,
+        "acc": 260
       },
       "combatProfile": {
-        "hp": 28320,
-        "atk": 810,
-        "def": 360,
-        "spd": 165,
+        "hp": 31240,
+        "atk": 2036,
+        "def": 462,
+        "spd": 253,
         "crit": 16,
-        "int": 276
+        "int": 319
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2925,11 +2925,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 22,
-        "int": 8,
-        "sta": 22,
-        "agi": 7,
-        "acc": 12
+        "str": 25,
+        "int": 9,
+        "sta": 25,
+        "agi": 8,
+        "acc": 14
       },
       "catalogId": 31
     },
@@ -2942,19 +2942,19 @@
       "class": "маг",
       "rarity": "epic",
       "stats": {
-        "str": 297,
-        "int": 891,
-        "sta": 465,
-        "agi": 264,
-        "acc": 231
+        "str": 353,
+        "int": 1058,
+        "sta": 552,
+        "agi": 314,
+        "acc": 274
       },
       "combatProfile": {
-        "hp": 20400,
-        "atk": 297,
-        "def": 222,
-        "spd": 324,
+        "hp": 22680,
+        "atk": 2293,
+        "def": 385,
+        "spd": 314,
         "crit": 14,
-        "int": 891
+        "int": 1058
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3019,11 +3019,11 @@
       "tier": 5,
       "backendElement": "ice",
       "base": {
-        "str": 10,
-        "int": 21,
-        "sta": 15,
-        "agi": 14,
-        "acc": 11
+        "str": 12,
+        "int": 25,
+        "sta": 18,
+        "agi": 17,
+        "acc": 13
       },
       "catalogId": 32
     },
@@ -3036,19 +3036,19 @@
       "class": "лучник",
       "rarity": "epic",
       "stats": {
-        "str": 660,
-        "int": 240,
-        "sta": 285,
-        "agi": 525,
-        "acc": 315
+        "str": 780,
+        "int": 284,
+        "sta": 337,
+        "agi": 620,
+        "acc": 372
       },
       "combatProfile": {
-        "hp": 17400,
-        "atk": 660,
-        "def": 138,
-        "spd": 348,
+        "hp": 14080,
+        "atk": 1716,
+        "def": 358,
+        "spd": 620,
         "crit": 18,
-        "int": 240
+        "int": 284
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3112,11 +3112,11 @@
       "tier": 5,
       "backendElement": "ice",
       "base": {
-        "str": 16,
-        "int": 8,
-        "sta": 12,
-        "agi": 20,
-        "acc": 14
+        "str": 19,
+        "int": 9,
+        "sta": 14,
+        "agi": 24,
+        "acc": 17
       },
       "catalogId": 51
     },
@@ -3129,19 +3129,19 @@
       "class": "конница",
       "rarity": "epic",
       "stats": {
-        "str": 705,
-        "int": 210,
-        "sta": 555,
-        "agi": 360,
-        "acc": 135
+        "str": 832,
+        "int": 248,
+        "sta": 655,
+        "agi": 425,
+        "acc": 159
       },
       "combatProfile": {
-        "hp": 26400,
-        "atk": 705,
-        "def": 270,
-        "spd": 330,
+        "hp": 26800,
+        "atk": 1770,
+        "def": 357,
+        "spd": 425,
         "crit": 14,
-        "int": 210
+        "int": 248
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3211,11 +3211,11 @@
       "tier": 5,
       "backendElement": "ice",
       "base": {
-        "str": 18,
-        "int": 8,
-        "sta": 20,
-        "agi": 14,
-        "acc": 10
+        "str": 21,
+        "int": 9,
+        "sta": 24,
+        "agi": 17,
+        "acc": 12
       },
       "catalogId": 52
     },
@@ -3228,19 +3228,19 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 1413,
-        "int": 495,
-        "sta": 732,
-        "agi": 342,
-        "acc": 252
+        "str": 1721,
+        "int": 603,
+        "sta": 892,
+        "agi": 417,
+        "acc": 307
       },
       "combatProfile": {
-        "hp": 31080,
-        "atk": 1413,
-        "def": 450,
-        "spd": 285,
+        "hp": 36280,
+        "atk": 3761,
+        "def": 541,
+        "spd": 417,
         "crit": 14,
-        "int": 495
+        "int": 603
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -3301,11 +3301,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 21,
-        "int": 9,
-        "sta": 50,
-        "agi": 12,
-        "acc": 13
+        "str": 26,
+        "int": 11,
+        "sta": 61,
+        "agi": 15,
+        "acc": 16
       },
       "catalogId": 33
     },
@@ -3318,19 +3318,19 @@
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
-        "str": 966,
-        "int": 444,
-        "sta": 714,
-        "agi": 330,
-        "acc": 210
+        "str": 1251,
+        "int": 575,
+        "sta": 924,
+        "agi": 427,
+        "acc": 272
       },
       "combatProfile": {
-        "hp": 30360,
-        "atk": 966,
-        "def": 405,
-        "spd": 345,
+        "hp": 37560,
+        "atk": 2411,
+        "def": 533,
+        "spd": 427,
         "crit": 12,
-        "int": 444
+        "int": 575
       },
       "element": "🌙",
       "elementLabel": "Light",
@@ -3393,11 +3393,11 @@
       "tier": 5,
       "backendElement": "lightning",
       "base": {
-        "str": 16,
-        "int": 7,
-        "sta": 45,
-        "agi": 14,
-        "acc": 11
+        "str": 21,
+        "int": 9,
+        "sta": 58,
+        "agi": 18,
+        "acc": 14
       },
       "catalogId": 34
     },
@@ -3410,19 +3410,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 471,
-        "int": 1389,
-        "sta": 579,
-        "agi": 321,
-        "acc": 306
+        "str": 617,
+        "int": 1820,
+        "sta": 758,
+        "agi": 421,
+        "acc": 401
       },
       "combatProfile": {
-        "hp": 24960,
-        "atk": 471,
-        "def": 360,
-        "spd": 336,
+        "hp": 30920,
+        "atk": 3955,
+        "def": 544,
+        "spd": 421,
         "crit": 13,
-        "int": 1389
+        "int": 1820
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3493,11 +3493,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 8,
-        "int": 18,
-        "sta": 42,
-        "agi": 14,
-        "acc": 12
+        "str": 10,
+        "int": 24,
+        "sta": 55,
+        "agi": 18,
+        "acc": 16
       },
       "catalogId": 35
     },
@@ -3510,19 +3510,19 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 780,
-        "int": 288,
-        "sta": 897,
-        "agi": 228,
-        "acc": 243
+        "str": 1046,
+        "int": 386,
+        "sta": 1203,
+        "agi": 306,
+        "acc": 326
       },
       "combatProfile": {
-        "hp": 37680,
-        "atk": 780,
-        "def": 690,
-        "spd": 210,
+        "hp": 48720,
+        "atk": 2307,
+        "def": 677,
+        "spd": 306,
         "crit": 6,
-        "int": 288
+        "int": 386
       },
       "element": "🐉",
       "elementLabel": "Dragon",
@@ -3600,11 +3600,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 12,
-        "int": 6,
-        "sta": 70,
-        "agi": 9,
-        "acc": 5
+        "str": 16,
+        "int": 8,
+        "sta": 94,
+        "agi": 12,
+        "acc": 7
       },
       "catalogId": 36
     },
@@ -3617,19 +3617,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 435,
-        "int": 1284,
-        "sta": 573,
-        "agi": 267,
-        "acc": 273
+        "str": 582,
+        "int": 1717,
+        "sta": 766,
+        "agi": 357,
+        "acc": 365
       },
       "combatProfile": {
-        "hp": 24720,
-        "atk": 435,
-        "def": 435,
-        "spd": 246,
+        "hp": 31240,
+        "atk": 3731,
+        "def": 525,
+        "spd": 357,
         "crit": 10,
-        "int": 1284
+        "int": 1717
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -3697,11 +3697,11 @@
       "tier": 5,
       "backendElement": "neutral",
       "base": {
-        "str": 8,
-        "int": 17,
-        "sta": 49,
-        "agi": 10,
-        "acc": 9
+        "str": 11,
+        "int": 23,
+        "sta": 66,
+        "agi": 13,
+        "acc": 12
       },
       "catalogId": 37
     },
@@ -3714,19 +3714,19 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 1464,
-        "int": 513,
-        "sta": 726,
-        "agi": 366,
-        "acc": 270
+        "str": 1759,
+        "int": 617,
+        "sta": 873,
+        "agi": 440,
+        "acc": 324
       },
       "combatProfile": {
-        "hp": 30840,
-        "atk": 1464,
-        "def": 390,
-        "spd": 324,
+        "hp": 35520,
+        "atk": 3845,
+        "def": 544,
+        "spd": 440,
         "crit": 16,
-        "int": 513
+        "int": 617
       },
       "element": "✨",
       "elementLabel": "Holy",
@@ -3794,11 +3794,11 @@
       "tier": 5,
       "backendElement": "lightning",
       "base": {
-        "str": 22,
-        "int": 10,
-        "sta": 44,
-        "agi": 14,
-        "acc": 15
+        "str": 26,
+        "int": 12,
+        "sta": 53,
+        "agi": 17,
+        "acc": 18
       },
       "catalogId": 38
     },
@@ -3811,19 +3811,19 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 1377,
-        "int": 495,
-        "sta": 537,
-        "agi": 765,
-        "acc": 351
+        "str": 1633,
+        "int": 587,
+        "sta": 637,
+        "agi": 907,
+        "acc": 416
       },
       "combatProfile": {
-        "hp": 23280,
-        "atk": 1377,
-        "def": 315,
-        "spd": 405,
+        "hp": 26080,
+        "atk": 3585,
+        "def": 504,
+        "spd": 907,
         "crit": 22,
-        "int": 495
+        "int": 587
       },
       "element": "🔥",
       "elementLabel": "Hellfire",
@@ -3884,11 +3884,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 22,
-        "int": 10,
-        "sta": 38,
-        "agi": 17,
-        "acc": 20
+        "str": 26,
+        "int": 12,
+        "sta": 45,
+        "agi": 20,
+        "acc": 24
       },
       "catalogId": 39
     },
@@ -3901,19 +3901,19 @@
       "class": "танк",
       "rarity": "legendary",
       "stats": {
-        "str": 966,
-        "int": 390,
-        "sta": 1047,
-        "agi": 234,
-        "acc": 279
+        "str": 1198,
+        "int": 484,
+        "sta": 1298,
+        "agi": 290,
+        "acc": 346
       },
       "combatProfile": {
-        "hp": 43680,
-        "atk": 966,
-        "def": 630,
-        "spd": 165,
+        "hp": 52520,
+        "atk": 2689,
+        "def": 727,
+        "spd": 290,
         "crit": 8,
-        "int": 390
+        "int": 484
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3978,11 +3978,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 17,
-        "int": 8,
-        "sta": 80,
-        "agi": 7,
-        "acc": 7
+        "str": 21,
+        "int": 10,
+        "sta": 99,
+        "agi": 9,
+        "acc": 9
       },
       "catalogId": 40
     },
@@ -3995,19 +3995,19 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 1188,
-        "int": 423,
-        "sta": 537,
-        "agi": 687,
-        "acc": 303
+        "str": 1442,
+        "int": 513,
+        "sta": 652,
+        "agi": 834,
+        "acc": 368
       },
       "combatProfile": {
-        "hp": 23280,
-        "atk": 1188,
-        "def": 405,
-        "spd": 375,
+        "hp": 26680,
+        "atk": 3160,
+        "def": 482,
+        "spd": 834,
         "crit": 18,
-        "int": 423
+        "int": 513
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -4079,11 +4079,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 19,
-        "int": 9,
-        "sta": 48,
-        "agi": 16,
-        "acc": 16
+        "str": 23,
+        "int": 11,
+        "sta": 58,
+        "agi": 19,
+        "acc": 19
       },
       "catalogId": 41
     },
@@ -4096,19 +4096,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 459,
-        "int": 1350,
-        "sta": 564,
-        "agi": 324,
-        "acc": 294
+        "str": 603,
+        "int": 1773,
+        "sta": 741,
+        "agi": 426,
+        "acc": 386
       },
       "combatProfile": {
-        "hp": 24360,
-        "atk": 459,
-        "def": 375,
-        "spd": 354,
+        "hp": 30240,
+        "atk": 3855,
+        "def": 528,
+        "spd": 426,
         "crit": 12,
-        "int": 1350
+        "int": 1773
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -4173,11 +4173,11 @@
       "tier": 5,
       "backendElement": "ice",
       "base": {
-        "str": 8,
-        "int": 18,
-        "sta": 41,
-        "agi": 15,
-        "acc": 11
+        "str": 11,
+        "int": 24,
+        "sta": 54,
+        "agi": 20,
+        "acc": 14
       },
       "catalogId": 42
     },
@@ -4190,19 +4190,19 @@
       "class": "маг",
       "rarity": "legendary",
       "stats": {
-        "str": 432,
-        "int": 1278,
-        "sta": 546,
-        "agi": 330,
-        "acc": 279
+        "str": 575,
+        "int": 1701,
+        "sta": 727,
+        "agi": 439,
+        "acc": 371
       },
       "combatProfile": {
-        "hp": 23640,
-        "atk": 432,
-        "def": 360,
-        "spd": 384,
+        "hp": 29680,
+        "atk": 3694,
+        "def": 513,
+        "spd": 439,
         "crit": 11,
-        "int": 1278
+        "int": 1701
       },
       "element": "⏳",
       "elementLabel": "Time",
@@ -4263,11 +4263,11 @@
       "tier": 5,
       "backendElement": "neutral",
       "base": {
-        "str": 7,
-        "int": 18,
-        "sta": 40,
-        "agi": 16,
-        "acc": 10
+        "str": 9,
+        "int": 24,
+        "sta": 53,
+        "agi": 21,
+        "acc": 13
       },
       "catalogId": 43
     },
@@ -4280,19 +4280,19 @@
       "class": "лучник",
       "rarity": "legendary",
       "stats": {
-        "str": 1107,
-        "int": 594,
-        "sta": 504,
-        "agi": 684,
-        "acc": 654
+        "str": 1282,
+        "int": 688,
+        "sta": 584,
+        "agi": 792,
+        "acc": 758
       },
       "combatProfile": {
-        "hp": 21960,
-        "atk": 1107,
-        "def": 330,
-        "spd": 306,
+        "hp": 23960,
+        "atk": 3064,
+        "def": 688,
+        "spd": 792,
         "crit": 20,
-        "int": 594
+        "int": 688
       },
       "element": "🐉",
       "elementLabel": "Ash",
@@ -4358,11 +4358,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 24,
-        "int": 11,
-        "sta": 39,
-        "agi": 22,
-        "acc": 18
+        "str": 28,
+        "int": 13,
+        "sta": 45,
+        "agi": 25,
+        "acc": 21
       },
       "catalogId": 44
     },
@@ -4375,19 +4375,19 @@
       "class": "ассасин",
       "rarity": "legendary",
       "stats": {
-        "str": 1197,
-        "int": 429,
-        "sta": 507,
-        "agi": 699,
-        "acc": 321
+        "str": 1458,
+        "int": 522,
+        "sta": 617,
+        "agi": 851,
+        "acc": 391
       },
       "combatProfile": {
-        "hp": 22080,
-        "atk": 1197,
-        "def": 345,
-        "spd": 396,
+        "hp": 25280,
+        "atk": 3199,
+        "def": 481,
+        "spd": 851,
         "crit": 21,
-        "int": 429
+        "int": 522
       },
       "element": "🌑",
       "elementLabel": "Shadow",
@@ -4454,11 +4454,11 @@
       "tier": 5,
       "backendElement": "neutral",
       "base": {
-        "str": 19,
-        "int": 9,
-        "sta": 40,
-        "agi": 16,
-        "acc": 19
+        "str": 23,
+        "int": 11,
+        "sta": 49,
+        "agi": 19,
+        "acc": 23
       },
       "catalogId": 45
     },
@@ -4471,19 +4471,19 @@
       "class": "универсал",
       "rarity": "legendary",
       "stats": {
-        "str": 966,
-        "int": 441,
-        "sta": 753,
-        "agi": 297,
-        "acc": 201
+        "str": 1246,
+        "int": 569,
+        "sta": 971,
+        "agi": 383,
+        "acc": 259
       },
       "combatProfile": {
-        "hp": 31920,
-        "atk": 966,
-        "def": 510,
-        "spd": 270,
+        "hp": 39440,
+        "atk": 2869,
+        "def": 544,
+        "spd": 383,
         "crit": 10,
-        "int": 441
+        "int": 569
       },
       "element": "🩸",
       "elementLabel": "Ironblood",
@@ -4542,11 +4542,11 @@
       "tier": 5,
       "backendElement": "neutral",
       "base": {
-        "str": 16,
-        "int": 7,
-        "sta": 56,
-        "agi": 11,
-        "acc": 9
+        "str": 21,
+        "int": 9,
+        "sta": 72,
+        "agi": 14,
+        "acc": 12
       },
       "catalogId": 46
     },
@@ -4559,19 +4559,19 @@
       "class": "атакер",
       "rarity": "legendary",
       "stats": {
-        "str": 1383,
-        "int": 480,
-        "sta": 777,
-        "agi": 330,
-        "acc": 252
+        "str": 1669,
+        "int": 579,
+        "sta": 937,
+        "agi": 398,
+        "acc": 304
       },
       "combatProfile": {
-        "hp": 32880,
-        "atk": 1383,
-        "def": 480,
-        "spd": 258,
+        "hp": 38080,
+        "atk": 3641,
+        "def": 557,
+        "spd": 398,
         "crit": 14,
-        "int": 480
+        "int": 579
       },
       "element": "🐺",
       "elementLabel": "Beast",
@@ -4648,11 +4648,11 @@
       "tier": 5,
       "backendElement": "fire",
       "base": {
-        "str": 20,
-        "int": 9,
-        "sta": 62,
-        "agi": 11,
-        "acc": 13
+        "str": 24,
+        "int": 11,
+        "sta": 75,
+        "agi": 13,
+        "acc": 16
       },
       "catalogId": 47
     },
@@ -4665,19 +4665,19 @@
       "class": "конница",
       "rarity": "legendary",
       "stats": {
-        "str": 1125,
-        "int": 300,
-        "sta": 810,
-        "agi": 540,
-        "acc": 210
+        "str": 1306,
+        "int": 348,
+        "sta": 940,
+        "agi": 627,
+        "acc": 244
       },
       "combatProfile": {
-        "hp": 36000,
-        "atk": 1125,
-        "def": 390,
-        "spd": 336,
+        "hp": 38200,
+        "atk": 2734,
+        "def": 522,
+        "spd": 627,
         "crit": 16,
-        "int": 300
+        "int": 348
       },
       "element": "⚡",
       "elementLabel": "Storm",
@@ -4743,11 +4743,11 @@
       "tier": 5,
       "backendElement": "lightning",
       "base": {
-        "str": 24,
-        "int": 10,
-        "sta": 59,
-        "agi": 18,
-        "acc": 12
+        "str": 28,
+        "int": 12,
+        "sta": 68,
+        "agi": 21,
+        "acc": 14
       },
       "catalogId": 53
     },
@@ -4760,19 +4760,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 705,
-        "int": 2103,
-        "sta": 900,
-        "agi": 441,
-        "acc": 429
+        "str": 803,
+        "int": 2396,
+        "sta": 1025,
+        "agi": 502,
+        "acc": 489
       },
       "combatProfile": {
-        "hp": 37800,
-        "atk": 705,
-        "def": 660,
-        "spd": 420,
+        "hp": 41600,
+        "atk": 5196,
+        "def": 703,
+        "spd": 502,
         "crit": 14,
-        "int": 2103
+        "int": 2396
       },
       "element": "⏳",
       "elementLabel": "Void Time",
@@ -4849,11 +4849,11 @@
       "tier": 6,
       "backendElement": "neutral",
       "base": {
-        "str": 13,
-        "int": 28,
-        "sta": 75,
-        "agi": 20,
-        "acc": 14
+        "str": 15,
+        "int": 32,
+        "sta": 85,
+        "agi": 23,
+        "acc": 16
       },
       "catalogId": 48
     },
@@ -4866,19 +4866,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 741,
-        "int": 2157,
-        "sta": 894,
-        "agi": 435,
-        "acc": 459
+        "str": 852,
+        "int": 2479,
+        "sta": 1027,
+        "agi": 500,
+        "acc": 528
       },
       "combatProfile": {
-        "hp": 37560,
-        "atk": 741,
-        "def": 600,
-        "spd": 396,
+        "hp": 41680,
+        "atk": 5399,
+        "def": 728,
+        "spd": 500,
         "crit": 18,
-        "int": 2157
+        "int": 2479
       },
       "element": "🩸",
       "elementLabel": "Primordial Blood",
@@ -4955,11 +4955,11 @@
       "tier": 6,
       "backendElement": "fire",
       "base": {
-        "str": 14,
-        "int": 30,
-        "sta": 70,
-        "agi": 19,
-        "acc": 18
+        "str": 16,
+        "int": 34,
+        "sta": 80,
+        "agi": 22,
+        "acc": 21
       },
       "catalogId": 49
     },
@@ -4972,19 +4972,19 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 1368,
-        "int": 516,
-        "sta": 1419,
-        "agi": 345,
-        "acc": 378
+        "str": 1547,
+        "int": 584,
+        "sta": 1605,
+        "agi": 390,
+        "acc": 428
       },
       "combatProfile": {
-        "hp": 58560,
-        "atk": 1368,
-        "def": 870,
-        "spd": 276,
+        "hp": 64800,
+        "atk": 3427,
+        "def": 899,
+        "spd": 390,
         "crit": 8,
-        "int": 516
+        "int": 584
       },
       "element": "🌊",
       "elementLabel": "Abyss",
@@ -5058,11 +5058,11 @@
       "tier": 6,
       "backendElement": "ice",
       "base": {
-        "str": 23,
-        "int": 10,
-        "sta": 100,
-        "agi": 13,
-        "acc": 8
+        "str": 26,
+        "int": 11,
+        "sta": 113,
+        "agi": 15,
+        "acc": 9
       },
       "catalogId": 50
     }

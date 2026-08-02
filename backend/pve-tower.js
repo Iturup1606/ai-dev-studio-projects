@@ -41,14 +41,46 @@ function towerHeroRarities(floor) {
 const STAT_KEYS = ['str', 'int', 'sta', 'agi', 'acc'];
 const DEFAULT_BASE = { str: 10, int: 6, sta: 12, agi: 9, acc: 10 };
 
-/** Средняя база по редкости — опорная точка, вокруг которой ходят шаблоны. */
-function averageBaseFor(templates, rarities) {
+/**
+ * Опорная величина базы врага по этажу (1.9.39).
+ *
+ * Раньше опорой была средняя база редкостей пула — и на каждой смене пула
+ * (этажи 5, 10, 15, 22, 30) кривая делала ступень: 12–14%, а на 30-м все 27%.
+ * Тест этого не ловил только потому, что боссовые этажи он пропускает. Когда
+ * полосы редкостей развели по мощи (легендарки перестали быть «эпиками с
+ * плюсом»), ступень на 15-м этаже выросла до 21% и вылезла наружу.
+ *
+ * Теперь сила врага зависит ТОЛЬКО от этажа, а редкость задаёт внешность,
+ * навыки и характер статов. Кривая ниже повторяет прежние опорные значения
+ * (9.3 на первом этаже → 18.1 к тридцатому), но идёт гладко, без ступеней.
+ * Выше 30-го этажа опора не растёт — дальше силу добирают уровень и powerMult,
+ * как и было.
+ */
+const TOWER_ANCHOR_BASE = 9.28;
+const TOWER_ANCHOR_GROWTH = 0.0326;
+const TOWER_ANCHOR_CAP_FLOOR = 30;
+
+function towerAnchorBase(floor) {
+  const f = Math.max(1, Math.min(TOWER_ANCHOR_CAP_FLOOR, Number(floor) || 1));
+  return TOWER_ANCHOR_BASE * (1 + (f - 1) * TOWER_ANCHOR_GROWTH);
+}
+
+/**
+ * Опорная база этажа: форма статов берётся у редкостей пула (танковые пулы
+ * остаются танковыми), а МАСШТАБ приводится к опоре этажа.
+ */
+function averageBaseFor(templates, rarities, floor = null) {
   const pool = templates.filter((t) => rarities.includes(t.rarity));
   const src = pool.length ? pool : templates;
   const avg = {};
   for (const key of STAT_KEYS) {
     avg[key] = src.reduce((s, t) => s + Number(t.base?.[key] ?? DEFAULT_BASE[key]), 0) / src.length;
   }
+  if (floor == null) return avg;
+  const mean = STAT_KEYS.reduce((s, k) => s + avg[k], 0) / STAT_KEYS.length;
+  if (!(mean > 0)) return avg;
+  const k = towerAnchorBase(floor) / mean;
+  for (const key of STAT_KEYS) avg[key] *= k;
   return avg;
 }
 
@@ -93,7 +125,7 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
   const bossMult = ctx.isBoss ? TOWER_BOSS_MULT : 1;
   // Опорная база — по редкостям ЭТАЖА, а не по редкости конкретного шаблона:
   // иначе легендарный босс снова оказался бы в другой весовой категории.
-  const avgBase = averageBaseFor(templates, rarities);
+  const avgBase = averageBaseFor(templates, rarities, floor);
 
   const used = new Set();
   const chosen = [];
@@ -154,6 +186,10 @@ function buildTowerFloorTeam(ctx = {}, deps = {}) {
 module.exports = {
   TOWER_BOSS_MULT,
   TOWER_TEMPLATE_SPREAD,
+  TOWER_ANCHOR_BASE,
+  TOWER_ANCHOR_GROWTH,
+  TOWER_ANCHOR_CAP_FLOOR,
+  towerAnchorBase,
   towerHeroRarities,
   averageBaseFor,
   normalizedBase,
