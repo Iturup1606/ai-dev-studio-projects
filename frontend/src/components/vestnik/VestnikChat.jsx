@@ -233,6 +233,25 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
             {visible.map((m) => {
               const author = m.userId || m.from;
               const mine = author === userId;
+              // 1.9.39: объявление о редком дропе — системная строка, а не
+              // реплика игрока: без аватара, без меню жалоб, красным текстом.
+              // Фразу собираем на клиенте из структуры, чтобы она читалась на
+              // языке игрока; m.text остаётся запасным вариантом.
+              if (m.event === 'hero_drop') {
+                // Имена героев в игре везде английские (отдельного словаря нет),
+                // локализуется только сама фраза.
+                const key = `vestnik.chat.drop.${m.rarity}`;
+                const phrase = t(key, { name: m.userName || t('hub.lordDefault'), hero: m.heroName || '' });
+                return (
+                  <div key={m.id} className={`vs-msg vs-msg--drop vs-msg--drop-${m.rarity}`}>
+                    <p className="vs-drop">
+                      <span className="vs-drop__icon" aria-hidden>{m.rarity === 'mythic' ? '🔱' : '⭐'}</span>
+                      <span className="vs-drop__text">{phrase === key ? m.text : phrase}</span>
+                      <span className="vs-msg__time">{hhmm(m.at)}</span>
+                    </p>
+                  </div>
+                );
+              }
               return (
                 <div key={m.id} className={`vs-msg ${mine ? 'is-mine' : ''}`}>
                   {!mine && <PlayerAvatar templateId={m.avatar} className="vs-msg__avatar" />}

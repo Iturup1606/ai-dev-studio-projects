@@ -958,6 +958,9 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     bossSuffix: ' 👹 首领',
     buyBattles: '购买战斗',
     energyEmpty: '战斗次数已用完——将随时间恢复',
+    energyNextIn: '{time} 后恢复一场战斗',
+    energyNextTitle: '距离下一场战斗恢复',
+    energyResetTitle: '距离每日战斗重置',
     err: {
       enemyLoad: '加载敌人失败。',
       floorLoad: '加载楼层失败。',
@@ -1006,6 +1009,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       energyTitle: '竞技场能量',
       // 每日能量池：不是 +1 回复，而是在 UTC 午夜完全重置。
       energyReset: '00:00 UTC 重置（约 {n} 小时后）',
+      energyResetIn: '{time} 后重置',
       cta: '🏆 PvP：竞技场',
       noEnergySuffix: '（无能量）',
       lordLockedShort: '领主 {level} 级',
@@ -2127,6 +2131,10 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     chat: {
       channels: '聊天频道',
       channel: { world: '世界', alliance: '联盟', dm: '私聊' },
+      drop: {
+        legendary: '{name} 抽到了传说英雄 —— {hero}！',
+        mythic: '{name} 抽到了神话英雄 —— {hero}！',
+      },
       pinnedLive: '世界BOSS：窗口开启，剩余 {n} 分钟',
       pinnedSoon: '世界BOSS将在 {n} 分钟后出现',
       noAlliance: '你尚未加入联盟',

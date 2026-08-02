@@ -244,3 +244,17 @@
   background: linear-gradient(180deg, #f6cd5f, rgba(246, 205, 95, 0.35));
   border-radius: 2px 2px 0 0;
 }
+
+/* Оплачено, но не выдано (1.9.39). Блок намеренно кричащий: это деньги,
+   которые пришли, а товар до игрока не доехал — он требует действия, а не
+   просто наблюдения. */
+.admin-revenue__undelivered {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 38, 24, 0.6);
+  border-radius: 10px;
+  background: rgba(70, 14, 10, 0.35);
+}
+.admin-revenue__undelivered-head { margin: 0 0 8px; color: #ff8a6a; font-size: 13px; }
+.admin-revenue__undelivered-table { width: 100%; font-size: 12px; }
+.admin-revenue__undelivered-table code { font-size: 11px; color: #e8d7b8; }

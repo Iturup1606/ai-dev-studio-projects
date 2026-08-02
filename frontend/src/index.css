@@ -5657,12 +5657,18 @@ html, body, #root {
 .world-progress-label { font-size:10px; color:rgba(255,255,255,0.7); margin:2px 0 0; }
 
 /* ── Экран мира (путь уровней) ── */
+/* 1.9.39 (жалоба владельца: «в карте захожу, а там так» на ПК). Экран карты
+   задавался 100vw/100dvh. На десктопе body — колонка 480px с transform, и она
+   служит containing block для всех position:fixed (см. блок «ДЕСКТОП» ниже).
+   Экран получался 1440px шириной внутри колонки с overflow:hidden: видна была
+   левая полоска, а узлы этапов, расставленные в процентах, уезжали за обрез.
+   Размер берём у containing block — на мобилке это вьюпорт, на ПК колонка. */
 .world-screen {
   position: fixed;
   inset: 0;
   z-index: 60;
-  width: 100vw;
-  height: 100dvh;
+  width: 100%;
+  height: 100%;
   background-size: cover;
   background-position: center;
   overflow: hidden;
@@ -12325,6 +12331,19 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
 }
 
 /* Бейдж оставшихся боёв на баннере подземелья/башни (12 макс; реген: данж 6/час, башня 12/час). */
+/* Таймер восполнения рядом со счётчиком боёв (1.9.39). Приглушён, чтобы не
+   спорить с самим числом боёв: это подсказка «сколько ждать», а не значение. */
+.battle-energy-badge__timer {
+  margin-left: 4px;
+  padding-left: 5px;
+  border-left: 1px solid rgba(246, 205, 95, 0.28);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(244, 234, 214, 0.72);
+}
+.battle-energy-badge--empty .battle-energy-badge__timer { color: rgba(255, 190, 160, 0.85); }
+.waves-daily-note__timer { margin-left: 6px; color: rgba(244, 234, 214, 0.6); font-variant-numeric: tabular-nums; }
+
 .battle-energy-badge {
   margin-left: auto;
   align-self: flex-start;

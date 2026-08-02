@@ -563,6 +563,38 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <article><span>ARPU</span><strong>${revenue.arpu}</strong></article>
               <article><span>ARPPU</span><strong>${revenue.arppu}</strong></article>
             </div>
+
+            {/* 1.9.39: оплачено, но не выдано. Запись в историю покупок
+                создаётся только вместе с выдачей, поэтому сорвавшийся заказ
+                раньше не отражался в деньгах вообще — владелец узнавал о
+                потерянном платеже только от игрока. */}
+            {revenue.undelivered && revenue.undelivered.count > 0 && (
+              <div className="admin-revenue__undelivered">
+                <p className="admin-revenue__undelivered-head">
+                  ⚠️ Оплачено, но не выдано: <b>{revenue.undelivered.count}</b> заказ(ов)
+                  на <b>${revenue.undelivered.usd}</b>
+                  {revenue.paidTotalUsd != null && (
+                    <span> · всего денег пришло ${revenue.paidTotalUsd}</span>
+                  )}
+                </p>
+                <table className="admin-table admin-revenue__undelivered-table">
+                  <thead>
+                    <tr><th>Игрок</th><th>Товар</th><th>$</th><th>Статус</th><th>Когда</th></tr>
+                  </thead>
+                  <tbody>
+                    {revenue.undelivered.orders.map((o) => (
+                      <tr key={o.orderId}>
+                        <td><code>{o.userId}</code></td>
+                        <td>{o.productId}</td>
+                        <td>{o.usd}</td>
+                        <td>{o.status}</td>
+                        <td>{o.at ? new Date(o.at).toLocaleString() : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <div className="admin-revenue__chart" aria-label="Выручка по дням">
               {(revenue.daily || []).map((d) => {
                 const max = Math.max(...revenue.daily.map((x) => x.usd), 1);

@@ -14,6 +14,7 @@ import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
+import BattleEnergyBadge, { formatLeft, useCountdown } from '../components/BattleEnergyBadge';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
@@ -292,14 +293,7 @@ export function MonstersFloorList({ pveTier, energy, onBuyEnergy, selectedFloor,
             {t('battle.dungeon.next', { n: maxUnlocked })}{maxUnlocked % 10 === 0 ? t('battle.bossSuffix') : ''}
           </p>
         </div>
-        {energy && (
-          <span className={`battle-energy-badge${energy.current <= 0 ? ' battle-energy-badge--empty' : ''}`}>
-            <span aria-hidden>⚔</span> {energy.current}/{energy.max}
-            {onBuyEnergy && (
-              <button type="button" className="battle-energy-badge__plus" onClick={onBuyEnergy} aria-label={t('battle.buyBattles')}>+</button>
-            )}
-          </span>
-        )}
+        <BattleEnergyBadge energy={energy} onBuy={onBuyEnergy} />
       </div>
 
       <div
@@ -504,6 +498,16 @@ export default function BattleTab({
     }))
     : null;
   const wavesHint = selected.length === 0 ? wavesDisabledReason({ selectedCount: 0, t }) : null;
+  // 1.9.39: таймер восполнения нужен во ВСЕХ вкладках арены, а не только в PvP.
+  // Хуки живут здесь, потому что вызывать их внутри условной разметки нельзя.
+  const arenaEnergyLeft = useCountdown(
+    Number(msUntilNextArenaEnergy) || 0, arenaEnergy, arenaEnergy >= arenaEnergyMax,
+  );
+  const wavesRefillMs = useCountdown(
+    Number(wavesEnergy?.msUntilNext) || 0,
+    wavesEnergy?.current,
+    !wavesEnergy || wavesEnergy.current >= wavesEnergy.max,
+  );
 
   if (battleMode === 'world') {
     return (
@@ -669,6 +673,11 @@ export default function BattleTab({
                           </GameButton>
                           <p className="waves-daily-note">
                             {wavesDone ? t('battle.waves.dailyDone') : t('battle.waves.dailyLimit', { n: wavesLeft })}
+                            {wavesRefillMs > 0 && (
+                              <span className="waves-daily-note__timer">
+                                {t('battle.energyNextIn', { time: formatLeft(wavesRefillMs) })}
+                              </span>
+                            )}
                           </p>
                           <DisabledCtaHint reason={wavesHint} />
                         </>
@@ -704,7 +713,9 @@ export default function BattleTab({
                   </span>
                   <InfoTip helpId="resources.energy" title={t('battle.pvp.energyTitle')} />
                   {arenaEnergy < arenaEnergyMax && msUntilNextArenaEnergy > 0 && (
-                    <span className="arena-energy-timer">{t('battle.pvp.energyReset', { n: Math.ceil(msUntilNextArenaEnergy/3600000) })}</span>
+                    <span className="arena-energy-timer">
+                      {t('battle.pvp.energyResetIn', { time: formatLeft(arenaEnergyLeft) })}
+                    </span>
                   )}
                 </div>
               )}
@@ -774,13 +785,18 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
 
   const enemyPreview = stagePreview?.enemies || [];
 
-  const unlocked = progress[world.id] ?? (worldIdx === 0 ? 0 : -1);
+  // 1.9.39: карты независимы, у каждой свои 1–10. Старые снапшоты приходят с
+  // -1 у второй и третьей карты (наследие цепочки «пройди предыдущую») —
+  // приводим к 0, иначе открытая по уровню героя карта выглядит запертой.
+  const unlocked = Math.max(0, Number(progress[world.id] ?? 0));
   const completedToday = new Set(mapDailyAttempts?.completed || []);
-  // unlocked = индекс последнего ОТКРЫТОГО уровня (-1 = мир закрыт, 0 = только 1й открыт, 9 = все)
+  // unlocked = индекс последнего ОТКРЫТОГО уровня (0 = только 1й открыт, 9 = все)
 
   const stageLabel = (i) => {
     if (i === 9) return t('battle.world.bossShort');
-    return `${worldIdx*10 + i + 1}`;
+    // Нумерация СВОЯ у каждой карты. Была сквозной (worldIdx*10 + i + 1), и на
+    // второй карте этапы показывались как 11–20, хотя это её же 1–10.
+    return `${i + 1}`;
   };
 
   return createPortal(
@@ -1008,14 +1024,7 @@ export function TowerTab({
           <p className="battle-floor-banner__title">{t('battle.tower.record', { n: towerFloor })}</p>
           <p className="battle-floor-banner__sub">{t('battle.tower.next', { n: maxUnlocked })} {maxUnlocked % 10 === 0 ? t('battle.tower.bossParen') : ''}</p>
         </div>
-        {energy && (
-          <span className={`battle-energy-badge${energy.current <= 0 ? ' battle-energy-badge--empty' : ''}`}>
-            <span aria-hidden>⚔</span> {energy.current}/{energy.max}
-            {onBuyEnergy && (
-              <button type="button" className="battle-energy-badge__plus" onClick={onBuyEnergy} aria-label={t('battle.buyBattles')}>+</button>
-            )}
-          </span>
-        )}
+        <BattleEnergyBadge energy={energy} onBuy={onBuyEnergy} />
       </div>
 
       {!towerResult ? (

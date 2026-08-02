@@ -962,6 +962,9 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     bossSuffix: ' 👹 Босс',
     buyBattles: 'Купить бои',
     energyEmpty: 'Бои закончились — восполняются со временем',
+    energyNextIn: 'ещё бой через {time}',
+    energyNextTitle: 'До восстановления следующего боя',
+    energyResetTitle: 'До сброса дневных боёв',
     err: {
       enemyLoad: 'Не удалось загрузить противника.',
       floorLoad: 'Не удалось загрузить этаж.',
@@ -1010,6 +1013,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       energyTitle: 'Энергия арены',
       // Дневной пул: восстановление не «+1», а полный сброс в полночь UTC.
       energyReset: 'Сброс в 00:00 UTC (через {n} ч)',
+      energyResetIn: 'Сброс через {time}',
       cta: '🏆 PvP: Арена',
       noEnergySuffix: '(нет энергии)',
       lordLockedShort: 'С {level} ур. Лорда',
@@ -2131,6 +2135,10 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     chat: {
       channels: 'Каналы чата',
       channel: { world: 'Мир', alliance: 'Альянс', dm: 'Личные' },
+      drop: {
+        legendary: '{name} выбил ЛЕГЕНДАРНОГО героя — {hero}!',
+        mythic: '{name} выбил МИФИЧЕСКОГО героя — {hero}!',
+      },
       pinnedLive: 'Мировой босс: окно открыто, осталось {n} мин.',
       pinnedSoon: 'Мировой босс через {n} мин.',
       noAlliance: 'Вы не состоите в альянсе',

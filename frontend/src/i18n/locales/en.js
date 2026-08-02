@@ -958,6 +958,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     bossSuffix: ' 👹 Boss',
     buyBattles: 'Buy battles',
     energyEmpty: 'Battles used up — they refill over time',
+    energyNextIn: 'next battle in {time}',
+    energyNextTitle: 'Until the next battle is restored',
+    energyResetTitle: 'Until daily battles reset',
     err: {
       enemyLoad: 'Failed to load the enemy.',
       floorLoad: 'Failed to load the floor.',
@@ -1006,6 +1009,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       energyTitle: 'Arena energy',
       // Daily pool: it does not tick +1, it fully resets at midnight UTC.
       energyReset: 'Resets at 00:00 UTC (in {n} h)',
+      energyResetIn: 'Resets in {time}',
       cta: '🏆 PvP: Arena',
       noEnergySuffix: '(no energy)',
       lordLockedShort: 'Lord Lv {level}',
@@ -2127,6 +2131,10 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     chat: {
       channels: 'Chat channels',
       channel: { world: 'World', alliance: 'Alliance', dm: 'Direct' },
+      drop: {
+        legendary: '{name} pulled a LEGENDARY hero — {hero}!',
+        mythic: '{name} pulled a MYTHIC hero — {hero}!',
+      },
       pinnedLive: 'World boss: window open, {n} min left',
       pinnedSoon: 'World boss in {n} min',
       noAlliance: 'You are not in an alliance',

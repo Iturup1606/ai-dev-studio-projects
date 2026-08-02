@@ -34,10 +34,51 @@ function paidPurchases(usersMap) {
 }
 
 /**
+ * Оплаченные, но НЕ ВЫДАННЫЕ заказы (1.9.39).
+ *
+ * Жалоба: «кошелёк снимает деньги, но не отправляет, и в админ-панели не
+ * указывается, сколько купил». Второе — прямое следствие первого: запись в
+ * user.purchaseHistory создаётся ТОЛЬКО в момент успешной выдачи и сразу со
+ * статусом fulfilled, а paidPurchases его же и фильтрует. Значит заказ,
+ * деньги по которому пришли on-chain, но выдача сорвалась, не оставлял в
+ * панели денег вообще никакого следа: владелец не видел ни платежа, ни
+ * проблемы, и узнавал о ней только от игрока.
+ *
+ * Считаем такими заказы, по которым ЕСТЬ подпись транзакции (то есть деньги
+ * ушли), но статус не fulfilled. Это ровно те случаи, где нужно вмешательство.
+ */
+function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
+  const since = now - days * DAY;
+  const rows = [];
+  for (const o of orders || []) {
+    if (!o) continue;
+    const paid = !!(o.txSignature || o.transactionSignature);
+    if (!paid || o.status === 'fulfilled') continue;
+    const at = Number(o.confirmedAt || o.createdAt || 0);
+    if (at && at < since) continue;
+    rows.push({
+      orderId: o.orderId,
+      userId: o.userId || null,
+      productId: o.productId || null,
+      status: o.status || 'unknown',
+      usd: Number(o.finalPriceUsd ?? o.priceUsd) || 0,
+      currency: o.currency || null,
+      at,
+    });
+  }
+  rows.sort((a, b) => (b.at || 0) - (a.at || 0));
+  return rows;
+}
+
+/**
  * Сводка по деньгам: выручка по дням, ARPU/ARPPU, конверсия, повторные покупки,
  * топ товаров. `days` — глубина окна.
+ *
+ * `orders` (необязательно) — снимок заказов из KV. С ним панель дополнительно
+ * показывает ОПЛАЧЕННЫЕ, НО НЕ ВЫДАННЫЕ покупки: без этого блока деньги,
+ * которые пришли, но не превратились в товар, нигде не видны.
  */
-function buildRevenue(usersMap, { days = 30, now = Date.now() } = {}) {
+function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } = {}) {
   const players = Object.values(usersMap || {}).filter((u) => u && u.id);
   const purchases = paidPurchases(usersMap);
   const since = now - days * DAY;
@@ -75,8 +116,20 @@ function buildRevenue(usersMap, { days = 30, now = Date.now() } = {}) {
   }
 
   const round2 = (n) => Math.round(n * 100) / 100;
+  const undelivered = undeliveredOrders(orders, { now, days });
+  const undeliveredUsd = undelivered.reduce((s, r) => s + r.usd, 0);
   return {
     totalUsd: round2(totalUsd),
+    // Деньги, которые РЕАЛЬНО пришли: выданное плюс оплаченное без выдачи.
+    // totalUsd остаётся «выручкой по выданному», чтобы прежние графики не
+    // поехали, а расхождение двух чисел прямо показывает проблему.
+    paidTotalUsd: round2(totalUsd + undeliveredUsd),
+    undelivered: {
+      count: undelivered.length,
+      usd: round2(undeliveredUsd),
+      // Полный userId нужен: по нему поддержка ищет игрока и добивает выдачу.
+      orders: undelivered.slice(0, 100).map((r) => ({ ...r, usd: round2(r.usd) })),
+    },
     players: players.length,
     payers,
     // Конверсия в платящих и средний чек — ключевые метрики монетизации.
@@ -142,6 +195,6 @@ function closeTicket(user, ticketId, now = Date.now()) {
 }
 
 module.exports = {
-  buildRevenue, addTicket, listTickets, closeTicket, paidPurchases,
+  buildRevenue, addTicket, listTickets, closeTicket, paidPurchases, undeliveredOrders,
   TICKET_COOLDOWN_MS, MAX_TICKETS_PER_USER,
 };

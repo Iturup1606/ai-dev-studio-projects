@@ -432,6 +432,35 @@
   flex-direction: column;
   gap: 10px;
 }
+/* Объявление о редком дропе (1.9.39): «игрок выбил мифического — красным».
+   Системная строка во всю ширину — не реплика игрока: без аватара и меню,
+   на своей подложке, чтобы событие читалось поверх обычного разговора. */
+.vs-msg--drop { display: block; }
+.vs-drop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 38, 24, 0.55);
+  background: linear-gradient(180deg, rgba(78, 14, 10, 0.55), rgba(34, 8, 6, 0.55));
+  color: #ff6a52;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.vs-drop__icon { flex: 0 0 auto; font-size: 14px; }
+.vs-drop__text { flex: 1 1 auto; min-width: 0; }
+.vs-msg--drop .vs-msg__time { flex: 0 0 auto; color: rgba(255, 150, 130, 0.7); }
+/* Мифик — ярче легендарки: это редчайшее событие на сервере. */
+.vs-msg--drop-mythic .vs-drop {
+  border-color: rgba(255, 96, 40, 0.8);
+  background: linear-gradient(180deg, rgba(120, 20, 12, 0.7), rgba(48, 10, 6, 0.7));
+  color: #ff8a5c;
+  box-shadow: 0 0 14px rgba(214, 38, 24, 0.28);
+}
+
 .vs-msg { display: flex; gap: 8px; align-items: flex-start; }
 .vs-msg.is-mine { flex-direction: row-reverse; }
 .vs-msg__avatar { width: 38px; height: 38px; flex: 0 0 auto; }

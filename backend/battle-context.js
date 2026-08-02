@@ -48,7 +48,11 @@ function validateMapSelection(user, worldIdxValue, stageIdxValue) {
     return { ok: false, error: `Карта откроется с героем ${need} уровня`, code: 'MAP_WORLD_LOCKED' };
   }
   const progress = user?.mapProgress || defaultMapProgress();
-  const maxUnlockedStage = Number(progress[worldId] ?? 0);
+  // Отрицательный прогресс — наследие цепочки карт до 1.9.38 (вторая и третья
+  // лежали как -1). Тогда даже первый этап открытого мира сравнивался с -1 и
+  // запирался. Профили мигрирует ensureMapProgress, но проверка входа не должна
+  // зависеть от того, успела ли миграция пройти по этому конкретному игроку.
+  const maxUnlockedStage = Math.max(0, Number(progress[worldId] ?? 0) || 0);
   if (stageIdx > Math.min(MAP_STAGE_MAX, maxUnlockedStage)) {
     return { ok: false, error: 'map stage locked', code: 'MAP_STAGE_LOCKED' };
   }

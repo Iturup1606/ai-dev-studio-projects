@@ -301,6 +301,7 @@ const {
   updateMapProgressOnWin,
   recordTokenEvent,
   defaultMapProgress,
+  ensureMapProgress,
   isWorldUnlocked,
   bestHeroLevel,
   MAP_WORLD_UNLOCK_HERO_LEVEL,
@@ -325,6 +326,7 @@ function publicMapWorldUnlock(user) {
   return out;
 }
 const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_RARITY } = require('./craft-config');
+const { announceHeroDrops } = require('./world-chat-announce');
 const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
   ensureUserMaterials,
@@ -893,7 +895,10 @@ function migratePlayerProfile(u) {
   if (u.researchQueue === undefined) u.researchQueue = null;
   if (u.heroDust === undefined) u.heroDust = 0;
   if (!u.amulets) u.amulets = {};
-  if (!u.mapProgress) u.mapProgress = defaultMapProgress();
+  // 1.9.39: не просто «создать, если нет», а привести к текущей модели —
+  // у старых профилей вторая и третья карты лежат как -1 (наследие цепочки) и
+  // без миграции остаются запертыми даже при открытом по уровню героя мире.
+  ensureMapProgress(u);
   if (u.lastUpdate == null) u.lastUpdate = Date.now();
   if (u.updatedAt == null) u.updatedAt = u.lastUpdate;
   if (!u.createdAt) u.createdAt = u.lastUpdate;
@@ -2207,7 +2212,26 @@ registerAdminAllianceRoutes(app, {
 app.get('/api/admin/revenue', adminAuth, guardAsync(async (req, res) => {
   const src = await loadAdminUsers(storage, users, 'revenue');
   const days = Math.min(180, Math.max(7, Number(req.query.days) || 30));
-  res.json({ ...buildRevenue(src.map, { days }), dataQuality: dataQuality(src) });
+  // 1.9.39: помимо выданных покупок панель обязана видеть ОПЛАЧЕННЫЕ, но не
+  // выданные заказы. Запись в purchaseHistory появляется только вместе с
+  // выдачей, поэтому сорвавшаяся выдача не оставляла в деньгах никакого следа —
+  // владелец узнавал о потерянном платеже только от самого игрока.
+  let orders = [];
+  try {
+    if (storage?.useKv && typeof storage.scanShopOrderIds === 'function') {
+      const ids = await storage.scanShopOrderIds({ max: 2000 });
+      for (let i = 0; i < ids.length; i += 50) {
+        const chunk = await Promise.all(ids.slice(i, i + 50).map((id) => storage.loadShopOrder(id)));
+        orders.push(...chunk.filter(Boolean));
+      }
+    }
+  } catch (e) {
+    // Скан заказов — дополнение к панели, а не её основа: он не должен ронять
+    // отчёт по деньгам. Пустой список честно даст undelivered.count = 0.
+    console.error('[admin][revenue-orders-scan]', e.message);
+    orders = [];
+  }
+  res.json({ ...buildRevenue(src.map, { days, orders }), dataQuality: dataQuality(src) });
 }));
 
 // Обращения игроков: список для панели и пометка «отвечено».
@@ -2764,7 +2788,7 @@ function publicState(user, { lite = false } = {}) {
     castleTreasury: publicCastleTreasury(user),
     castleInvestment: publicCastleInvestment(user),
     lord: publicLordState(user),
-    mapProgress: user.mapProgress || defaultMapProgress(),
+    mapProgress: ensureMapProgress(user),
     // 1.9.39: карты открываются уровнем героя, а не прохождением предыдущей.
     // Без этого блока фронт показывал все три открытыми и подсказку «пройди
     // предыдущий мир», а сервер отбивал вход ошибкой MAP_WORLD_LOCKED.
@@ -3697,6 +3721,9 @@ app.post('/api/summon', guardAsync(async (req, res) => {
       }
 
       questProgress(user, 'summons', n);
+      // 1.9.39: легендарки и мифики объявляем в общем чате — редкий дроп должен
+      // быть событием для сервера, а не только для того, кто его выбил.
+      await announceHeroDrops(storage, { userId: user.id, userName: displayLordName(user), pulls });
       const result = { status: 200, body: { user: publicState(user), pulls, paidWith, summonPity: user.summonPity || 0 } };
       markResult(result);
       await saveDataToDisk(user.id);
@@ -3747,6 +3774,7 @@ app.post('/api/summon/gold', guardAsync(async (req, res) => {
       summonDay.pulls += n;
 
       questProgress(user, 'summons', n);
+      await announceHeroDrops(storage, { userId: user.id, userName: displayLordName(user), pulls });
       const result = { status: 200, body: { user: publicState(user), pulls, paidWith: 'gold', goldSummon: publicGoldSummonStatus(user) } };
       markResult(result);
       await saveDataToDisk(user.id);

@@ -32,8 +32,26 @@ function defaultMapProgress() {
   return { forest: 0, desert: 0, winter: 0 };
 }
 
+/**
+ * Прогресс карт с миграцией старых профилей (1.9.39).
+ *
+ * До 1.9.38 карты были цепочкой, и вторая с третьей лежали в снапшоте как -1
+ * («мир ещё не открыт»). Карты стали независимыми и открываются уровнем героя,
+ * но само значение -1 у существующих игроков осталось — а validateMapSelection
+ * сравнивает stageIdx с ним, и даже первый этап оказывался заперт. Игрок видел
+ * открытую карту и не мог зайти ни на один этап.
+ *
+ * Поэтому отрицательные значения приводим к 0: доступ решает isWorldUnlocked.
+ */
 function ensureMapProgress(user) {
-  if (!user.mapProgress) user.mapProgress = defaultMapProgress();
+  if (!user.mapProgress) {
+    user.mapProgress = defaultMapProgress();
+    return user.mapProgress;
+  }
+  for (const worldId of WORLD_IDS) {
+    const cur = Number(user.mapProgress[worldId]);
+    if (!Number.isFinite(cur) || cur < 0) user.mapProgress[worldId] = 0;
+  }
   return user.mapProgress;
 }
 
