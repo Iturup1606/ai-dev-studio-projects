@@ -514,8 +514,11 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
 // Здания, которые улучшаются прямо на карте города.
 const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine', 'arena', 'kuznitsa']);
 
-// Зеркало backend: время стройки = 60×1.35^(lvl-1) сек; ускорение = economy.speedupCost.
-function buildingUpgradeSeconds(level) { return Math.round(60 * Math.pow(1.35, Math.max(0, level - 1))); }
+// 1.9.39: своей копии формулы времени здесь БОЛЬШЕ НЕТ. Была
+// 60×1.35^(lvl-1) — зеркало старого бэкенда; после переработки 1.9.38 сервер
+// пошёл по полосам 1.55/1.70/1.55, и надпись начала врать втрое («20 минут»
+// против фактических двух часов). Цена и время приходят готовыми в
+// user.buildingUpgrades — считает их тот же код, что и роут улучшения.
 function fmtDurShort(sec, t) {
   const h = Math.floor(sec / 3600); const m = Math.floor((sec % 3600) / 60); const s = sec % 60;
   if (h > 0) return `${h}${t('common.hShort')} ${m}${t('common.mShort')}`;
@@ -523,7 +526,7 @@ function fmtDurShort(sec, t) {
   return `${s}${t('common.sShort')}`;
 }
 
-export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade }) {
+export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade, buildingUpgrades }) {
   const { t } = useI18n();
   const confirm = useConfirm();
 
@@ -544,8 +547,12 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
           остаются только те, которых на карте нет. */}
       {CASTLE_UPGRADES.filter((u) => !MOVED_TO_TOWN_MAP.has(u.id)).map(upg => {
         const lvl  = buildings[upg.id]?.level || 1;
-        const rawCost = buildingUpgradeCostDisplay(lvl, upg.id);
-        const cost = Math.round(rawCost * (1 - (constructionDiscount || 0)));
+        // Сервер прислал готовые цену и время (скидки уже учтены). Фолбэк на
+        // старую копию оставлен только для ответов старого сервера.
+        const srv = buildingUpgrades?.[upg.id] || null;
+        const cost = srv
+          ? Math.round(Number(srv.cost?.[upg.resource]) || 0)
+          : Math.round(buildingUpgradeCostDisplay(lvl, upg.id) * (1 - (constructionDiscount || 0)));
         const maxed = lvl >= 20;
         const gated = (castleLevel || 1) < requiredCastleLevelForBuilding(lvl);
         const busy  = !!constructionQueue;
@@ -588,7 +595,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                   className={`cu-btn ${canAfford ? 'cu-btn-active' : 'cu-btn-locked'}`}
                   onClick={async () => {
                     if (!canAfford) return;
-                    const dur = buildingUpgradeSeconds(lvl);
+                    const dur = Number(srv?.durationSec) || 0;
                     const ok = await confirm({
                       title: t('confirm.buildUpgradeTitle'),
                       message: t('confirm.buildUpgradeMsg', {

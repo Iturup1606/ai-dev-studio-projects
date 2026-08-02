@@ -371,12 +371,12 @@ export const CASTLE_UPGRADES = [
 // Порядок = приоритет открытия по уровню замка (синхронно с backend
 // DISPLAY_SLOT_DEFS): ранние слоты утилитарные, поздние (замок 10/13) — ценнее.
 export const DISPLAY_SLOTS = [
-  { id: 'slot_prod', icon: '⚙️', img: uiAsset('/images/ui/misc/icon-gears.webp'),  name: 'Производство',   nameKey: 'ui.slot.slot_prod.name', boost: 'acc', desc: 'Бонус к добыче ресурсов',     descKey: 'ui.slot.slot_prod.desc', color: '#40c0e0' },
-  { id: 'slot_int',  icon: '🧠', img: uiAsset('/images/ui/misc/icon-brain.webp'),  name: 'Мудрость магов', nameKey: 'ui.slot.slot_int.name',  boost: 'int', desc: 'Увеличивает магический урон', descKey: 'ui.slot.slot_int.desc',  color: '#7b7bff' },
-  { id: 'slot_agi',  icon: '🦵', img: uiAsset('/images/ui/misc/icon-boots.webp'),  name: 'Скорость',       nameKey: 'ui.slot.slot_agi.name',  boost: 'agi', desc: 'Ускоряет экспедиции',         descKey: 'ui.slot.slot_agi.desc',  color: '#e0b040' },
-  { id: 'slot_sta',  icon: '❤️', img: uiAsset('/images/ui/misc/icon-heart.webp'),  name: 'Железная воля', nameKey: 'ui.slot.slot_sta.name',  boost: 'sta', desc: 'Увеличивает HP отряда',        descKey: 'ui.slot.slot_sta.desc',  color: '#55b855' },
-  { id: 'slot_def',  icon: '🛡️', img: uiAsset('/images/ui/misc/icon-shield.webp'), name: 'Страж',          nameKey: 'ui.slot.slot_def.name',  boost: 'sta', desc: 'Снижает урон в бою на %',     descKey: 'ui.slot.slot_def.desc',  color: '#9aa3ad' },
-  { id: 'slot_str',  icon: '💪', img: uiAsset('/images/ui/misc/icon-muscle.webp'), name: 'Сила воинов',   nameKey: 'ui.slot.slot_str.name',  boost: 'str', desc: 'Увеличивает ATK отряда',      descKey: 'ui.slot.slot_str.desc',  color: '#e05555' },
+  { id: 'slot_prod', icon: '⚙️', img: uiAsset('/images/ui/misc/icon-gears.webp'),  name: 'Меткость',       nameKey: 'ui.slot.slot_prod.name', boost: 'acc', desc: '+Меткость всему боевому отряду', descKey: 'ui.slot.slot_prod.desc', color: '#40c0e0' },
+  { id: 'slot_int',  icon: '🧠', img: uiAsset('/images/ui/misc/icon-brain.webp'),  name: 'Мудрость магов', nameKey: 'ui.slot.slot_int.name',  boost: 'int', desc: '+Интеллект всему боевому отряду', descKey: 'ui.slot.slot_int.desc',  color: '#7b7bff' },
+  { id: 'slot_agi',  icon: '🦵', img: uiAsset('/images/ui/misc/icon-boots.webp'),  name: 'Скорость',       nameKey: 'ui.slot.slot_agi.name',  boost: 'agi', desc: '+Ловкость всему боевому отряду', descKey: 'ui.slot.slot_agi.desc',  color: '#e0b040' },
+  { id: 'slot_sta',  icon: '❤️', img: uiAsset('/images/ui/misc/icon-heart.webp'),  name: 'Железная воля', nameKey: 'ui.slot.slot_sta.name',  boost: 'sta', desc: '+Выносливость всему боевому отряду', descKey: 'ui.slot.slot_sta.desc',  color: '#55b855' },
+  { id: 'slot_def',  icon: '🛡️', img: uiAsset('/images/ui/misc/icon-shield.webp'), name: 'Страж',          nameKey: 'ui.slot.slot_def.name',  boost: 'sta', desc: '+Выносливость всему боевому отряду', descKey: 'ui.slot.slot_def.desc',  color: '#9aa3ad' },
+  { id: 'slot_str',  icon: '💪', img: uiAsset('/images/ui/misc/icon-muscle.webp'), name: 'Сила воинов',   nameKey: 'ui.slot.slot_str.name',  boost: 'str', desc: '+Сила всему боевому отряду', descKey: 'ui.slot.slot_str.desc',  color: '#e05555' },
 ];
 export const CODEX_FILTERS = [
   { key:'all', label:'Все', labelKey:'codex.filter.all' },

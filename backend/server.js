@@ -2630,6 +2630,56 @@ function heroLevelUpWood(goldCost) {
 
 const { heroProgressionCosts, heroLevelCap } = require('./hero-progression');
 
+
+/**
+ * Цена и время СЛЕДУЮЩЕГО улучшения каждого здания — единый источник правды
+ * для интерфейса (1.9.39).
+ *
+ * Жалобы игроков: «при постройке здания время не совпадает с фактическим:
+ * написано 20 минут, на деле 2 часа» и «в академии указанное число ресурсов не
+ * соответствует нужному». Причина у обеих одна: клиент держал СВОИ КОПИИ
+ * серверных формул (buildingUpgradeSeconds = 60×1.35^(lvl-1) и
+ * buildingUpgradeCostDisplay со своими константами). Переработка экономики
+ * 1.9.38 сдвинула серверные кривые — время пошло по полосам 1.55/1.70/1.55,
+ * цены по 1.55/1.42/1.30 — а копии остались прежними и начали врать.
+ *
+ * Дублировать формулу на клиенте больше нельзя: любое изменение баланса снова
+ * разведёт числа. Считаем ровно тем же кодом, что и /api/building/upgrade —
+ * включая скидки исследований и техов альянса, — и отдаём готовые числа.
+ */
+function publicBuildingUpgrades(user) {
+  const out = {};
+  const discount = getResearchEffect(user, 'construction');
+  let allianceDiscount = 0;
+  if (user.guildId && guildsRef?.[user.guildId]) {
+    allianceDiscount = alliance.allianceTechBonuses(
+      alliance.ensureAllianceGuild(guildsRef[user.guildId]),
+    ).buildDiscountPct || 0;
+  }
+  const totalDiscount = 1 - (1 - discount) * (1 - allianceDiscount / 100);
+
+  for (const building of Object.keys(BUILDINGS_META)) {
+    const lvl = user.buildings?.[building]?.level || 1;
+    const mapId = buildingsProgression.BUILDING_IDS.find((id) => buildingsProgression.STORAGE_KEY[id] === building);
+    let cost;
+    if (mapId) {
+      const raw = buildingsProgression.upgradeCostFor(mapId, lvl + 1) || {};
+      cost = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * (1 - totalDiscount))]));
+    } else {
+      const resKey = BUILDINGS_META[building].resource;
+      cost = { [resKey]: Math.round(upgradeCost(building, lvl) * (1 - totalDiscount)) };
+    }
+    out[building] = {
+      level: lvl,
+      cost,
+      // Ровно та же строка, что в роуте улучшения.
+      durationSec: Math.round(buildingUpgradeDuration(lvl) * (1 - discount)),
+      requiredCastleLevel: requiredCastleLevelForBuilding(lvl),
+    };
+  }
+  return out;
+}
+
 function publicState(user, { lite = false } = {}) {
   applyPassiveIncome(user);
   ensureAccountExpertise(user);
@@ -2664,6 +2714,9 @@ function publicState(user, { lite = false } = {}) {
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
     battleTeam: user.battleTeam || [],
     displaySlots: user.displaySlots || {},
+    // Готовые цена и время следующего улучшения — чтобы интерфейс НЕ считал их
+    // своей копией формулы (она разъехалась с сервером после 1.9.38).
+    buildingUpgrades: publicBuildingUpgrades(user),
     squads: ensureSquads(user).map((sq) => [...sq]),
     squadPowers: ensureSquads(user).map((sq) => squadPowerFor(user, sq)),
     activeSquad: user.activeSquad || [null, null, null],
