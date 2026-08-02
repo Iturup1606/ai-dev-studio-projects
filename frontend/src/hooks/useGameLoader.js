@@ -66,19 +66,34 @@ export function useGameLoader(ctx) {
         }, 1500);
       }
       const serverNick = String(data.user?.firstName || '').trim();
+      // 1.9.39: локальный ник действителен ТОЛЬКО для того аккаунта, которому
+      // принадлежит. Раньше привязки не было: зайдя на телефоне под другим
+      // логином, игрок видел имя прошлого аккаунта — и оно записывалось новому
+      // профилю через /api/profile/nick. Ключ владельца пишется рядом с ником;
+      // при несовпадении локальный ник просто игнорируется.
       const localNick = (() => {
-        try { return String(localStorage.getItem('eradon_nick') || '').trim(); } catch { return ''; }
+        try {
+          const owner = String(localStorage.getItem('eradon_nick_uid') || '').trim();
+          if (owner && data.user?.id && owner !== String(data.user.id)) return '';
+          return String(localStorage.getItem('eradon_nick') || '').trim();
+        } catch { return ''; }
       })();
       const placeholder = !serverNick || /^(герой|лорд|hero|lord|player|игрок)$/i.test(serverNick)
         || /^Лорд\s+[A-Z0-9]{2,4}$/i.test(serverNick);
       if (serverNick && !placeholder) {
         setLordNick(serverNick);
-        try { localStorage.setItem('eradon_nick', serverNick); } catch { /* ignore */ }
+        try {
+          localStorage.setItem('eradon_nick', serverNick);
+          if (data.user?.id) localStorage.setItem('eradon_nick_uid', String(data.user.id));
+        } catch { /* ignore */ }
       } else if (localNick && data.user?.id) {
         try {
           const nickRes = await api('/api/profile/nick', { userId: data.user.id, nick: localNick });
           if (nickRes?.user) setUser(nickRes.user);
-          if (nickRes?.firstName) setLordNick(nickRes.firstName);
+          if (nickRes?.firstName) {
+            setLordNick(nickRes.firstName);
+            try { localStorage.setItem('eradon_nick_uid', String(data.user.id)); } catch { /* ignore */ }
+          }
         } catch { /* init already tried; ignore */ }
       }
       if (data.user?.expedition) {

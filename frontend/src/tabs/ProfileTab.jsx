@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import { LOCALE_OPTIONS } from '../i18n/localeOptions';
 import { api } from '../utils/api.js';
@@ -1833,7 +1834,17 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <InviteFriendSection referralCount={referralCount} referralJoined={referralJoined} userId={userId} />
       </CollapsibleSection>
 
-      {renameOpen && (
+      {/* 1.9.39 (жалоба владельца: «не работает кнопка изменить имя»).
+          Кнопка ✎ исправно открывала шторку — её просто не было видно.
+          position: fixed отсчитывается не от вьюпорта, а от ближайшего предка,
+          создающего containing block, и таким предком оказывался сам
+          .tab-content: у него backdrop-filter. Профиль — длинная страница
+          (~2300px), поэтому оверлей растягивался на всю её высоту, а шторка с
+          align-items: flex-end уезжала в самый низ, за пределы экрана. Ломалось
+          и на телефоне, и в браузере. Портал в document.body выносит оверлей
+          из-под любых фильтров: на мобилке он привязан к вьюпорту, на десктопе
+          — к колонке приложения. */}
+      {renameOpen && typeof document !== 'undefined' && createPortal(
         <div className="sheet-overlay" onClick={() => !renameBusy && setRenameOpen(false)}>
           <div className="sheet profile-rename-sheet" onClick={(e) => e.stopPropagation()}>
             <h3 className="profile-rename-sheet__title">{t('profile.rename.title')}</h3>
@@ -1862,7 +1873,8 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
     </div>

@@ -20,6 +20,7 @@ const AUTH_KEYS = [
 // Profile / UI state that belonged to the old account.
 const ACCOUNT_KEYS = [
   'eradon_nick',
+  'eradon_nick_uid',
   'eradon_gender',
   'eradon_squad',
   'eradon_local_bonus',
@@ -28,6 +29,24 @@ const ACCOUNT_KEYS = [
 ];
 
 export const RESET_KEYS = [...AUTH_KEYS, ...ACCOUNT_KEYS];
+export { ACCOUNT_KEYS };
+
+/**
+ * Забыть состояние ПРЕДЫДУЩЕГО аккаунта на этом устройстве (1.9.39).
+ *
+ * Жалоба владельца: «в браузере нормальное имя, а на телефоне выдаёт имя
+ * старого аккаунта, хотя я ввёл другой логин и пароль». Вход подменял сессию и
+ * id, но локальные ключи аккаунта не трогал — а useGameLoader, увидев у нового
+ * профиля автогенерат «Лорд AB12», подставлял ник из localStorage И ЗАПИСЫВАЛ
+ * его на сервер. То есть чужое имя не просто показывалось, а прилипало к
+ * новому аккаунту.
+ *
+ * Здесь снимаем только состояние профиля. Авторизацию не трогаем: её только
+ * что выдал сервер, и вычищать её на входе нельзя.
+ */
+export function forgetPreviousAccountState() {
+  try { for (const k of ACCOUNT_KEYS) localStorage.removeItem(k); } catch { /* ignore */ }
+}
 // Device preferences that are intentionally KEPT (not account-specific).
 export const KEPT_KEYS = ['eradon_locale', 'aob_fx_quality', 'aob_fx_quality_v2', 'aob_sound', 'aob_config_version', 'aob_craft_config'];
 

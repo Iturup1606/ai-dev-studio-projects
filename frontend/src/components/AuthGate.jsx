@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { api, setSessionToken } from '../utils/api.js';
 import { setCanonicalUserId, getReferralFromStartParam, startFreshGuest } from '../platform';
+import { forgetPreviousAccountState } from '../utils/resetSession';
 import { buildInitPayload } from '../app/buildInitPayload';
 import { useI18n } from '../i18n';
 import './AuthGate.css';
@@ -22,6 +23,25 @@ const RESEND_COOLDOWN_SEC = 60;
  *
  * @param {(data: { user: object, sessionToken: string, userId: string }) => void} onAuthed
  */
+
+/**
+ * Переключение устройства на другой аккаунт (1.9.39).
+ *
+ * Жалоба владельца: «на телефоне выдаёт имя старого аккаунта, хотя я ввёл
+ * другой логин и пароль». Вход менял сессию и id, но локальное состояние
+ * ПРОФИЛЯ на устройстве оставалось от прошлого аккаунта — и загрузчик игры,
+ * увидев у нового профиля автогенерат «Лорд AB12», подставлял старый ник и
+ * записывал его на сервер. Поэтому при смене владельца устройства состояние
+ * прошлого аккаунта снимаем ДО того, как игра начнёт грузиться.
+ */
+function switchToAccount(userId, sessionToken, remember) {
+  let previous = null;
+  try { previous = localStorage.getItem('eradon_canonical_user_id'); } catch { /* ignore */ }
+  if (previous && String(previous) !== String(userId)) forgetPreviousAccountState();
+  setSessionToken(sessionToken, remember);
+  setCanonicalUserId(userId);
+}
+
 export default function AuthGate({ onAuthed, reason }) {
   const { t } = useI18n();
   const [mode, setMode] = useState('login'); // login | register | verify | reset-request | reset-verify
@@ -116,8 +136,7 @@ export default function AuthGate({ onAuthed, reason }) {
         }
         // Fallback: server returned a session directly (shouldn't happen with verification on).
         if (data?.sessionToken && data?.userId) {
-          setSessionToken(data.sessionToken, remember);
-          setCanonicalUserId(data.userId);
+          switchToAccount(data.userId, data.sessionToken, remember);
           onAuthed?.(data);
           return;
         }
@@ -129,8 +148,7 @@ export default function AuthGate({ onAuthed, reason }) {
       if (!data?.sessionToken || !data?.userId) {
         throw new Error(t('authGate.errUnexpected'));
       }
-      setSessionToken(data.sessionToken, remember);
-      setCanonicalUserId(data.userId);
+      switchToAccount(data.userId, data.sessionToken, remember);
       if (navigator.vibrate) navigator.vibrate(40);
       onAuthed?.(data);
     } catch (e) {
@@ -161,8 +179,7 @@ export default function AuthGate({ onAuthed, reason }) {
       if (!data?.sessionToken || !data?.userId) {
         throw new Error(t('authGate.errUnexpected'));
       }
-      setSessionToken(data.sessionToken, remember);
-      setCanonicalUserId(data.userId);
+      switchToAccount(data.userId, data.sessionToken, remember);
       if (navigator.vibrate) navigator.vibrate(40);
       onAuthed?.(data);
     } catch (e) {
@@ -212,8 +229,8 @@ export default function AuthGate({ onAuthed, reason }) {
       // Explicit guest: mint a BRAND-NEW guest account (never resurrect an old one).
       const id = startFreshGuest();
       const data = await api('/api/init', { ...buildInitPayload(id), createGuest: true });
-      if (data?.sessionToken) setSessionToken(data.sessionToken, remember);
-      if (data?.user?.id) setCanonicalUserId(data.user.id);
+      if (data?.sessionToken && data?.user?.id) switchToAccount(data.user.id, data.sessionToken, remember);
+      else if (data?.sessionToken) setSessionToken(data.sessionToken, remember);
       onAuthed?.(data);
     } catch (e) {
       setError(mapServerError(e));
@@ -261,8 +278,7 @@ export default function AuthGate({ onAuthed, reason }) {
     try {
       const data = await api('/api/auth/reset-password', { email: pendingEmail, code: c, newPassword: resetPassword });
       if (!data?.sessionToken || !data?.userId) throw new Error(t('authGate.errUnexpected'));
-      setSessionToken(data.sessionToken, remember);
-      setCanonicalUserId(data.userId);
+      switchToAccount(data.userId, data.sessionToken, remember);
       onAuthed?.(data);
     } catch (e) {
       const low = (e?.message || '').toLowerCase();

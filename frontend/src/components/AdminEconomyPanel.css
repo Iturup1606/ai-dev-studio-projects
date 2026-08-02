@@ -261,3 +261,10 @@
 .admin-revenue__undelivered-table tr.is-paid td:first-child { color: #ffb27a; }
 .admin-revenue__undelivered-table tr.is-disputed td:first-child { color: #c9b89a; }
 .admin-revenue__undelivered-hint { margin: 8px 0 0; font-size: 11px; color: #b3a68c; }
+
+/* Статистика призывов (1.9.39). */
+.admin-summon__since { margin: 0 0 10px; font-size: 11px; color: #9a8c76; font-style: italic; }
+.admin-summon__altar { margin-bottom: 14px; }
+.admin-summon__altar h3 { margin: 0 0 6px; font-size: 13px; color: #e0c08a; }
+.admin-summon__declared { margin: 6px 0 0; font-size: 11px; color: #9a8c76; }
+.admin-summon__meta { margin: 4px 0 0; font-size: 11px; color: #b3a68c; }

@@ -327,6 +327,7 @@ function publicMapWorldUnlock(user) {
 }
 const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_RARITY } = require('./craft-config');
 const { announceHeroDrops } = require('./world-chat-announce');
+const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const GAME_CONFIG_VERSION = 'cfg-v3';
 const {
   ensureUserMaterials,
@@ -2234,6 +2235,14 @@ app.get('/api/admin/revenue', adminAuth, guardAsync(async (req, res) => {
   res.json({ ...buildRevenue(src.map, { days, orders }), dataQuality: dataQuality(src) });
 }));
 
+// Статистика призывов: сколько призвано за алмазы и золото, сколько выпало
+// легендарок и мификов. Реальный процент рядом с заявленным — по нему видно,
+// расходится ли таблица шансов с тем, что игроки получают на самом деле.
+app.get('/api/admin/summon-stats', adminAuth, guardAsync(async (_req, res) => {
+  const src = await loadAdminUsers(storage, users, 'summon-stats');
+  res.json({ ...buildSummonStats(src.map), declared: summonOddsConfig().odds, dataQuality: dataQuality(src) });
+}));
+
 // Обращения игроков: список для панели и пометка «отвечено».
 app.get('/api/admin/tickets', adminAuth, guardAsync(async (req, res) => {
   const src = await loadAdminUsers(storage, users, 'tickets');
@@ -3692,6 +3701,9 @@ app.post('/api/summon', guardAsync(async (req, res) => {
         // favour; changing it would change the economy.
         if (template.rarity === 'legendary') user.summonPity = 0;
         recordSummon(user, template);
+        // 1.9.39: монотонный счётчик для админ-панели. summonLog обрезан
+        // последними 50 призывами и для статистики не годится.
+        recordSummonStat(user, 'crystal', template.rarity);
         pulls.push(addHeroToUser(user, template));
         if (template.tier === 5 && user.guildId && guilds[user.guildId]) {
           const ag = alliance.ensureAllianceGuild(guilds[user.guildId]);
@@ -3769,7 +3781,9 @@ app.post('/api/summon/gold', guardAsync(async (req, res) => {
       for (let i = 0; i < n; i += 1) {
         // Пити 1/40 внутри rollGoldHeroWithPity: 40-й призыв — гарант-эпик,
         // эпик/легенда сбрасывают счётчик (user.goldSummonPity).
-        pulls.push(addHeroToUser(user, rollGoldHeroWithPity(user, GOLD_ALTAR_PICKERS)));
+        const goldHero = rollGoldHeroWithPity(user, GOLD_ALTAR_PICKERS);
+        recordSummonStat(user, 'gold', goldHero.rarity);
+        pulls.push(addHeroToUser(user, goldHero));
       }
       summonDay.pulls += n;
 

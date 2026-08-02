@@ -63,6 +63,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [alliances, setAlliances] = useState(null);
   const [segments, setSegments] = useState(null);
   const [revenue, setRevenue] = useState(null);
+  const [summonStats, setSummonStats] = useState(null);
   const [tickets, setTickets] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
@@ -190,6 +191,12 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   async function loadRevenue() {
     setBusy(true); setError('');
     try { setRevenue(await adminGet('/api/admin/revenue?days=30')); } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  async function loadSummonStats() {
+    setBusy(true); setError('');
+    try { setSummonStats(await adminGet('/api/admin/summon-stats')); } catch (e) { fail(e); }
     setBusy(false);
   }
 
@@ -622,6 +629,55 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                 </table>
               </div>
             )}
+          </>
+        )}
+      </section>
+
+      {/* Призывы (1.9.39): сколько призвано и что выпало. Рядом с фактическим
+          процентом — заявленный, чтобы расхождение было видно сразу. */}
+      <section className="admin-economy__section">
+        <div className="admin-economy__section-head">
+          <div>
+            <h2>Призывы: что выпадает</h2>
+            <p>Отдельно алмазный/картовый алтарь и золотой. Процент — фактический по реальным призывам.</p>
+          </div>
+          <button type="button" disabled={busy} onClick={loadSummonStats}>Загрузить</button>
+        </div>
+        {summonStats && (
+          <>
+            <p className="admin-summon__since">{summonStats.since}</p>
+            {['crystal', 'gold'].map((altar) => {
+              const a = summonStats[altar];
+              if (!a) return null;
+              const declared = altar === 'crystal'
+                ? Object.fromEntries((summonStats.declared || []).map((o) => [o.rarity, o.chance]))
+                : null;
+              return (
+                <div key={altar} className="admin-summon__altar">
+                  <h3>{altar === 'crystal' ? 'Алтарь за алмазы / карты' : 'Золотой алтарь'}</h3>
+                  <div className="admin-economy__cards admin-retention__cards">
+                    <article><span>Призвано героев</span><strong>{fmt(a.pulls)}</strong></article>
+                    <article>
+                      <span>Легендарных</span>
+                      <strong>{fmt(a.legendary)} <small>({a.legendaryPct}%)</small></strong>
+                    </article>
+                    <article>
+                      <span>Мифических</span>
+                      <strong>{fmt(a.mythic)} <small>({a.mythicPct}%)</small></strong>
+                    </article>
+                    <article><span>Эпических</span><strong>{fmt(a.epic)} <small>({a.epicPct}%)</small></strong></article>
+                  </div>
+                  {declared && (
+                    <p className="admin-summon__declared">
+                      Заявлено в таблице шансов: мифик {declared.mythic}% · легендарка {declared.legendary}% · эпик {declared.epic}%
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p className="admin-summon__meta">
+              Игроков всего: {fmt(summonStats.players)} · призывали хотя бы раз: {fmt(summonStats.summoners)}
+            </p>
           </>
         )}
       </section>
