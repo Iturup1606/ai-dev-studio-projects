@@ -759,3 +759,30 @@
   .vs-tab__icon img { width: 26px; height: 26px; }
   .vs-filter { font-size: 11px; gap: 4px; }
 }
+
+/* Публичный профиль игрока из чата (1.9.40). Раньше из меню сообщения можно
+   было только написать или пожаловаться — посмотреть, кто перед тобой, нельзя. */
+.vs-profile { max-height: 80vh; overflow-y: auto; }
+.vs-profile__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.vs-profile__avatar { width: 52px; height: 52px; flex: 0 0 auto; }
+.vs-profile__name { margin: 0; font-family: 'Cinzel', serif; font-size: 16px; color: #e0c08a; }
+.vs-profile__sub { margin: 2px 0 0; font-size: 12px; color: #b3a68c; }
+.vs-profile__record { margin: 0 0 10px; font-size: 12px; color: #9a8c76; }
+.vs-profile__squad-title { margin: 0 0 6px; font-size: 12px; color: #e0c08a; }
+.vs-profile__squad { display: flex; flex-direction: column; gap: 6px; }
+.vs-profile__hero {
+  position: relative;
+  padding: 7px 10px 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(110, 85, 65, 0.45);
+  background: rgba(28, 20, 17, 0.92);
+}
+.vs-profile__hero b { display: block; font-size: 13px; color: #ddcfb6; }
+.vs-profile__hero em { font-style: normal; font-size: 11px; color: #8a7d6c; }
+.vs-profile__slot {
+  position: absolute; top: 6px; right: 8px;
+  padding: 0 6px; border-radius: 999px;
+  font-size: 8px; font-weight: 800; letter-spacing: 0.06em;
+  background: rgba(60, 30, 20, 0.9); border: 1px solid rgba(200, 120, 80, 0.5); color: #ffcdb8;
+}
+.vs-profile__close { width: 100%; margin-top: 12px; }

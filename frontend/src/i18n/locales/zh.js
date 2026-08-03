@@ -955,6 +955,11 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       done: '知道了',
     },
   },
+  gearStat: {
+    atk: '攻击', hp: '生命', def: '防御', spd: '速度', int: '智力',
+    crit: '暴击率', critDamage: '暴击伤害', finalDamage: '最终伤害',
+    lifesteal: '吸血', goldFind: '金币掉落', xpBoost: '经验加成',
+  },
   battle: {
     defense: {
       title: '城池防守',
@@ -2149,6 +2154,12 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   },
   // 信使 (1.9.3)：邮件、新闻、聊天与好友合为一个板块。
   vestnik: {
+    profile: {
+      lordLevel: '领主 {n} 级',
+      record: '胜 {w} · 负 {l} · 英雄 {h}',
+      squad: '出战小队',
+      noSquad: '尚未编队',
+    },
     title: '信使',
     tab: { mail: '邮件', news: '新闻', chat: '聊天', friends: '好友' },
     mail: {
@@ -2174,6 +2185,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
     chat: {
       channels: '聊天频道',
+      viewProfile: '查看资料',
       channel: { world: '世界', alliance: '联盟', dm: '私聊' },
       drop: {
         legendary: '{name} 抽到了传说英雄 —— {hero}！',

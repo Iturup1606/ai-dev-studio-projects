@@ -7,6 +7,24 @@ import { formatEquipPower, itemTitleWithGrade, resolveEquipRoll } from '../utils
 import { RARITY_CRAFT } from '../constants/appChrome';
 import { COLOR_META } from '../utils/gearSets';
 
+/**
+ * Имя характеристики предмета на языке игрока (1.9.40).
+ *
+ * Жалоба игрока: в английском интерфейсе статы на карточке были по-русски —
+ * «Атака», «Интеллект», «Защита», «Здоровье». Причина: label приходит с
+ * сервера готовой РУССКОЙ строкой (equipment-roll.js), и клиент печатал её как
+ * есть. Локализуем по ключу стата, а серверная строка остаётся фолбэком для
+ * ключей, которых ещё нет в словаре.
+ */
+function statLabel(t, prop) {
+  const key = prop?.key ? `gearStat.${prop.key}` : null;
+  if (key) {
+    const translated = t(key);
+    if (translated && translated !== key) return translated;
+  }
+  return prop?.label || '';
+}
+
 export default function EquipItemDetail({
   recipe,
   roll,
@@ -64,7 +82,7 @@ export default function EquipItemDetail({
               <span className="equip-reveal__row-val">+{r.sharpen.level}</span>
             </div>
             <div className="equip-reveal__row">
-              <span className="equip-reveal__row-label">{r.sharpen.label}</span>
+              <span className="equip-reveal__row-label">{statLabel(t, r.sharpen)}</span>
               <span className="equip-reveal__row-val equip-reveal__row-val--green">+{Math.round(r.sharpen.value)}</span>
             </div>
           </section>
@@ -75,7 +93,7 @@ export default function EquipItemDetail({
             <h3 className="equip-reveal__section-title">{t('equipReveal.propsSection')}</h3>
             {r.props.map((p) => (
               <div key={`${p.key}-${p.label}`} className="equip-reveal__row">
-                <span className="equip-reveal__row-label">{p.label}</span>
+                <span className="equip-reveal__row-label">{statLabel(t, p)}</span>
                 {/* Цвет значения = насколько удачно выпало внутри диапазона:
                     жёлтый — низ, зелёный — середина, красный — верх. */}
                 <span className={`equip-reveal__row-val equip-roll-q equip-roll-q--${p.quality || 'none'}`}>
@@ -88,7 +106,7 @@ export default function EquipItemDetail({
             ))}
             {r.specialProp && (
               <div className="equip-reveal__row equip-reveal__row--special">
-                <span className="equip-reveal__row-label">{r.specialProp.label}</span>
+                <span className="equip-reveal__row-label">{statLabel(t, r.specialProp)}</span>
                 <span className="equip-reveal__row-val equip-reveal__row-val--red">{r.specialProp.display}</span>
               </div>
             )}

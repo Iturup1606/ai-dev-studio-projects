@@ -26,6 +26,50 @@ function hhmm(at) {
  *  2. Меню сообщения: ответить, написать лично, в друзья, скрыть, пожаловаться.
  *  3. Скрытые игроки (личный чёрный список) не показываются в ленте.
  */
+
+/** Публичный профиль игрока: кто это, насколько силён и кем воюет. */
+function PlayerProfileSheet({ profile, onClose, t }) {
+  if (!profile) return null;
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet vs-profile" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <div className="vs-profile__head">
+          <PlayerAvatar templateId={profile.avatar} className="vs-profile__avatar" />
+          <div>
+            <p className="vs-profile__name">{profile.name}</p>
+            <p className="vs-profile__sub">
+              {t('vestnik.profile.lordLevel', { n: profile.lordLevel })} · ⚔{profile.power}
+            </p>
+          </div>
+        </div>
+        <p className="vs-profile__record">
+          {t('vestnik.profile.record', { w: profile.wins, l: profile.losses, h: profile.heroesCount })}
+        </p>
+        <p className="vs-profile__squad-title">{t('vestnik.profile.squad')}</p>
+        {profile.squad?.length ? (
+          <div className="vs-profile__squad">
+            {profile.squad.map((h, i) => (
+              <div key={h.uid} className={`vs-profile__hero rarity-${h.rarity || 'common'}`}>
+                <span className="vs-profile__slot">
+                  {i === 0 ? t('heroes.line.front') : t('heroes.line.back')}
+                </span>
+                <b>{h.name}</b>
+                <em>{t('common.lvlShort', { n: h.level })} · {'★'.repeat(h.stars)}</em>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="vs-empty">{t('vestnik.profile.noSquad')}</p>
+        )}
+        <button type="button" className="btn btn-ghost vs-profile__close" onClick={onClose}>
+          {t('common.close')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, initialThread = null }) {
   const { t } = useI18n();
   // Переход «написать» из друзей и из меню сообщения сразу открывает диалог.
@@ -41,6 +85,8 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasNew, setHasNew] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [profileBusy, setProfileBusy] = useState(false);
   const streamRef = useRef(null);
   const stickRef = useRef(true); // игрок «прилип» к концу ленты
 
@@ -145,6 +191,17 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
     setError('');
     try {
       if (kind === 'reply') { setReplyTo(msg); return; }
+      // 1.9.40: из чата можно было только написать или пожаловаться —
+      // посмотреть, кто перед тобой, было нельзя.
+      if (kind === 'profile') {
+        setProfileBusy(true);
+        try {
+          const data = await api(`/api/players/profile/${encodeURIComponent(targetId)}`, null, { method: 'GET' });
+          setProfile(data);
+        } catch (e) { setError(e.message); }
+        setProfileBusy(false);
+        return;
+      }
       if (kind === 'dm') {
         setChannel('dm');
         setOpenThread({ otherId: targetId, name: msg.userName, avatar: msg.avatar });
@@ -205,6 +262,8 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
       )}
 
       {error && <p className="vs-error">{error}</p>}
+      {profileBusy && <p className="vs-flash vs-flash--inline">…</p>}
+      {profile && <PlayerProfileSheet profile={profile} onClose={() => setProfile(null)} t={t} />}
       {note && <p className="vs-flash vs-flash--inline">{note}</p>}
 
       {channel === 'dm' && !openThread ? (
@@ -272,6 +331,7 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
                         <button type="button" role="menuitem" onClick={() => act('reply', m)}>
                           <img src={UI_ICON.reply} alt="" aria-hidden />{t('vestnik.chat.reply')}
                         </button>
+                        <button type="button" role="menuitem" onClick={() => act('profile', m)}>{t('vestnik.chat.viewProfile')}</button>
                         <button type="button" role="menuitem" onClick={() => act('dm', m)}>{t('vestnik.chat.writeDm')}</button>
                         <button type="button" role="menuitem" onClick={() => act('friend', m)}>{t('social.search.add')}</button>
                         <button type="button" role="menuitem" onClick={() => act('mute', m)}>{t('vestnik.chat.hide')}</button>

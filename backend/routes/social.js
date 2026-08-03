@@ -137,6 +137,50 @@ function registerSocialRoutes(app, deps) {
     }
   });
 
+  /**
+   * Публичный профиль игрока: кто это, насколько силён и КЕМ воюет (1.9.40).
+   *
+   * Запрос игрока: из чата можно было только написать или пожаловаться —
+   * посмотреть, кто перед тобой, было нельзя. Отдаём ровно то, что и так видно
+   * в бою и рейтинге: имя, уровень, мощь, альянс и состав отряда. Ничего
+   * приватного: ни почты, ни ресурсов, ни покупок.
+   */
+  app.get('/api/players/profile/:targetId', async (req, res) => {
+    const targetId = String(req.params.targetId || '');
+    if (!targetId) return res.status(400).json({ error: 'targetId required' });
+    const target = users[targetId] || await loadTarget(targetId);
+    if (!target) return res.status(404).json({ error: 'not found', code: 'PLAYER_NOT_FOUND' });
+
+    const { displayLordName } = require('../lord-name');
+    const uids = Array.isArray(target.battleTeam) ? target.battleTeam : [];
+    const byUid = new Map((target.heroes || []).map((h) => [h.uid, h]));
+    // Порядок — как в строю: первый слот стоит передним (см. formation.js).
+    const squad = uids.map((uid) => byUid.get(uid)).filter(Boolean).map((h) => ({
+      uid: h.uid,
+      templateId: h.templateId,
+      name: h.name,
+      level: h.level || 1,
+      stars: h.stars || 1,
+      rarity: h.rarity || null,
+    }));
+
+    let power = 0;
+    try { power = Math.round(Number(heroPower(target)) || 0); } catch { power = 0; }
+
+    res.json({
+      userId: target.id,
+      name: displayLordName(target),
+      lordLevel: target.lordLevel || 1,
+      power,
+      wins: target.wins || 0,
+      losses: target.losses || 0,
+      guildId: target.guildId || null,
+      avatar: effectiveLordAvatarId(target),
+      heroesCount: (target.heroes || []).length,
+      squad,
+    });
+  });
+
   // в”Ђв”Ђ Player search в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
   app.get('/api/players/search', async (req, res) => {
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 40);

@@ -955,6 +955,11 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       done: 'Got it',
     },
   },
+  gearStat: {
+    atk: 'Attack', hp: 'Health', def: 'Defence', spd: 'Speed', int: 'Intellect',
+    crit: 'Crit chance', critDamage: 'Crit damage', finalDamage: 'Final damage',
+    lifesteal: 'Lifesteal', goldFind: 'Gold find', xpBoost: 'XP bonus',
+  },
   battle: {
     defense: {
       title: 'City defence',
@@ -2149,6 +2154,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   },
   // Herald (1.9.3): mail, news, chat and friends in one section.
   vestnik: {
+    profile: {
+      lordLevel: 'Lord lvl {n}',
+      record: 'Wins: {w} · Losses: {l} · Heroes: {h}',
+      squad: 'Battle squad',
+      noSquad: 'No squad set',
+    },
     title: 'Herald',
     tab: { mail: 'Mail', news: 'News', chat: 'Chat', friends: 'Friends' },
     mail: {
@@ -2174,6 +2185,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
     chat: {
       channels: 'Chat channels',
+      viewProfile: 'View profile',
       channel: { world: 'World', alliance: 'Alliance', dm: 'Direct' },
       drop: {
         legendary: '{name} pulled a LEGENDARY hero — {hero}!',
