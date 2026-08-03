@@ -49,8 +49,13 @@ describe('отбор недоставленных', () => {
   it('спорный заказ (игрок платил, платёж не найден) виден отдельным видом', () => {
     // Реальный случай: сервер искал платёж on-chain пять раз и не нашёл, а
     // игрок написал в поддержку. Подписи нет, но это обращение, а не корзина.
+    //
+    // 1.9.41: обращение теперь обязано быть подтверждено playerClaimedAt.
+    // Одного needs_review мало — его получает и тот, кто просто закрыл экран
+    // кошелька, см. блок «брошенная корзина против настоящего спора» ниже.
     const rows = undeliveredOrders([paidOrder({
       txSignature: null, status: 'pending', recoveryStatus: 'needs_review', reconcileAttempts: 5,
+      playerClaimedAt: NOW,
     })], { now: NOW });
     assert.equal(rows.length, 1);
     assert.equal(rows[0].kind, 'disputed');
@@ -60,7 +65,9 @@ describe('отбор недоставленных', () => {
   it('спорный заказ НЕ считается пришедшими деньгами', () => {
     const r = buildRevenue({}, {
       days: 30, now: NOW,
-      orders: [paidOrder({ txSignature: null, status: 'pending', recoveryStatus: 'needs_review' })],
+      orders: [paidOrder({
+        txSignature: null, status: 'pending', recoveryStatus: 'needs_review', playerClaimedAt: NOW,
+      })],
     });
     assert.equal(r.undelivered.disputedCount, 1);
     assert.equal(r.undelivered.paidCount, 0);
@@ -120,4 +127,30 @@ describe('отчёт по деньгам', () => {
     assert.equal(r.totalUsd, 0);
     assert.equal(r.paidTotalUsd, 10, 'иначе панель показала бы ноль при реально пришедших деньгах');
   });
+});
+
+// --- 1.9.41: брошенная корзина — не спор ---
+//
+// Заказ заводится в момент нажатия «купить», ДО оплаты, а фоновое
+// восстановление перебирает pending-заказы при каждом открытии магазина. Из-за
+// этого игрок, передумавший на экране кошелька, через три пустых поиска получал
+// needs_review и попадал в красную плашку «требуют разбора» наравне с реальной
+// потерей денег: владелец видел «19 заказов» при нулевых потерях и не мог
+// отличить шум от настоящих случаев.
+describe('брошенная корзина против настоящего спора', () => {
+  it('needs_review без обращения игрока не считается спорным', () => {
+    const now = Date.now();
+    const rows = undeliveredOrders([
+      // Брошенная корзина: до оплаты не дошло, игрок не возвращался.
+      { orderId: 'a1', userId: 'u1', status: 'pending', recoveryStatus: 'needs_review', createdAt: now, priceUsd: 20 },
+      // Игрок сам нажал «проверить платёж» — это обращение, его разбирают.
+      { orderId: 'a2', userId: 'u2', status: 'pending', recoveryStatus: 'needs_review', playerClaimedAt: now, createdAt: now, priceUsd: 20 },
+      // Деньги в казне, товар не доехал — всегда в списке.
+      { orderId: 'a3', userId: 'u3', status: 'pending', txSignature: 'sig', createdAt: now, priceUsd: 50 },
+    ], { now });
+
+    assert.deepStrictEqual(rows.map((r) => r.orderId).sort(), ['a2', 'a3']);
+    assert.strictEqual(rows.find((r) => r.orderId === 'a2').kind, 'disputed');
+    assert.strictEqual(rows.find((r) => r.orderId === 'a3').kind, 'paid');
+    });
 });

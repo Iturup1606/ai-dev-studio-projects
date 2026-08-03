@@ -129,6 +129,23 @@ async function noteRecoveryAttempt(order, errorCode, now = Date.now()) {
   await saveShopOrder(order);
 }
 
+/**
+ * Игрок сам нажал «проверить платёж» по этому заказу (1.9.41).
+ *
+ * Без этой отметки заказ, брошенный на экране оплаты, и заказ, по которому
+ * игрок настаивает, что заплатил, неотличимы: заказ заводится в момент
+ * нажатия «купить», ДО оплаты, а фоновое восстановление гоняется по всем
+ * pending-заказам при каждом открытии магазина. Три пустых поиска — и
+ * брошенная корзина получала needs_review наравне с реальным спором.
+ */
+async function markPlayerClaimed(order, now = Date.now()) {
+  if (!order || order.playerClaimedAt) return;
+  order.playerClaimedAt = now;
+  ordersById.set(order.orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
 /** True when an order is due for another automatic heavy recovery attempt. */
 function isRecoveryDue(order, now = Date.now()) {
   if (!order) return false;
@@ -407,6 +424,7 @@ module.exports = {
   findOrderIdByTxSignature,
   bindTxSignature,
   noteRecoveryAttempt,
+  markPlayerClaimed,
   isRecoveryDue,
   RECOVERY_BACKOFF_MS,
   RECOVERY_MAX_AUTO_ATTEMPTS,

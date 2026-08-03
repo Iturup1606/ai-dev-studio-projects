@@ -56,9 +56,17 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
     const paid = !!(o.txSignature || o.transactionSignature);
     // Второй случай, ради которого этот блок и нужен поддержке: игрок
     // утверждает, что заплатил, сервер искал платёж on-chain несколько раз и не
-    // нашёл (recoveryStatus = needs_review). Подписи у такого заказа нет, но это
-    // НЕ брошенная корзина — это обращение, которое кто-то должен разобрать.
-    const disputed = String(o.recoveryStatus || '') === 'needs_review';
+    // нашёл (recoveryStatus = needs_review).
+    //
+    // 1.9.41: одного needs_review НЕДОСТАТОЧНО. Заказ заводится в момент
+    // нажатия «купить», ещё ДО оплаты, а фоновое восстановление перебирает все
+    // pending-заказы при каждом открытии магазина. Поэтому игрок, который
+    // просто передумал на экране кошелька, через три пустых поиска попадал в
+    // ту же красную плашку, что и реальная потеря денег: панель показывала
+    // «19 требуют разбора» при нулевых потерях. Спор — только когда игрок сам
+    // нажал «проверить платёж» (playerClaimedAt), иначе это брошенная корзина.
+    const needsReview = String(o.recoveryStatus || '') === 'needs_review';
+    const disputed = needsReview && !!o.playerClaimedAt;
     if (!paid && !disputed) continue;
     const at = Number(o.confirmedAt || o.createdAt || 0);
     if (at && at < since) continue;

@@ -18,6 +18,7 @@ const {
   listUserOrders,
   publicOrderPayload,
   parseMemoOrderId,
+  markPlayerClaimed,
 } = require('./shop-orders');
 const { verifyMainnetPayment, verifyDryRunPayment, extractMemos } = require('./shop-payment-service');
 const { publicMyOrder, checkRecheckCooldown } = require('./shop-my-orders');
@@ -839,6 +840,9 @@ function registerRealShopRoutes(app, deps) {
       let recovered = [];
       const fresh = await getOrder(order.orderId);
       if (fresh && fresh.status === 'pending' && !(fresh.txSignature || fresh.transactionSignature)) {
+        // Игрок сам пришёл за этим заказом — только теперь он «спорный», а не
+        // брошенная корзина. Отметка нужна админ-панели, см. markPlayerClaimed.
+        await markPlayerClaimed(fresh);
         recovered = await recoverPendingOrders(user, userId, deps, { force: true, onlyOrderId: order.orderId });
       }
       await saveDataToDisk(userId);
@@ -1264,10 +1268,14 @@ function registerRealShopRoutes(app, deps) {
       // Player-facing state — never raw RPC errors.
       const needsReview = recovered.some((r) => r.recoveryStatus === 'needs_review');
       const stillSearching = recovered.some((r) => r.result === 'no_onchain_payment' || r.result === 'search_error');
+      // needs_review значит, что платёж искали и НЕ нашли. Прежний текст
+      // утверждал обратное («Платёж найден…») — и игрок, который просто не
+      // довёл оплату до конца, получал подтверждение, что деньги ушли. Отсюда
+      // обращения «кошелёк снял, а товар не пришёл» при пустой казне.
       const statusMessage = total
         ? 'Платёж подтверждён. Начисляем покупку.'
         : needsReview
-          ? 'Платёж найден и проходит дополнительную проверку. Повторно оплачивать не нужно.'
+          ? 'Платёж по этому заказу мы не нашли. Если деньги списались — пришлите хеш транзакции в поддержку.'
           : stillSearching
             ? 'Проверяем статус одной из ваших покупок. Игрой можно пользоваться.'
             : 'Незавершённых покупок нет';

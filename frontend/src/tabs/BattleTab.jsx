@@ -717,6 +717,74 @@ export default function BattleTab({
 //  КАРТА МИРА
 // ============================================================
 
+/** Кто обороняет город при нападении. Пусто — обороняет боевой отряд. */
+function DefenseSquadPicker({ state, heroes, userId, onUserUpdate, t }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const squad = state?.squad || [];
+  const max = state?.max || 3;
+  const byUid = useMemo(() => new Map((heroes || []).map((h) => [h.uid, h])), [heroes]);
+
+  async function save(next) {
+    setBusy(true);
+    setErr('');
+    try {
+      const data = await api('/api/battle/defense-squad', { userId, heroIds: next });
+      if (data?.user) onUserUpdate?.(data.user);
+    } catch (e) {
+      setErr(e?.message || t('battle.defense.error'));
+    }
+    setBusy(false);
+  }
+
+  function toggle(uid) {
+    if (busy) return;
+    const next = squad.includes(uid) ? squad.filter((x) => x !== uid) : [...squad, uid];
+    if (next.length > max) return;
+    save(next);
+  }
+
+  return (
+    <div className="defense-squad">
+      <button type="button" className="defense-squad__head" onClick={() => setOpen((v) => !v)}>
+        <span className="defense-squad__title">🛡 {t('battle.defense.title')}</span>
+        <span className="defense-squad__state">
+          {state?.custom
+            ? squad.map((uid) => byUid.get(uid)?.name?.split(' ')[0] || '—').join(', ')
+            : t('battle.defense.usingBattleSquad')}
+        </span>
+        <span className="defense-squad__chev" aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <>
+          <p className="defense-squad__hint">{t('battle.defense.hint', { n: max })}</p>
+          {err && <p className="defense-squad__err">{err}</p>}
+          <div className="defense-squad__grid">
+            {(heroes || []).map((h) => {
+              const on = squad.includes(h.uid);
+              const idx = squad.indexOf(h.uid);
+              return (
+                <button
+                  key={h.uid}
+                  type="button"
+                  disabled={busy || (!on && squad.length >= max)}
+                  className={`defense-squad__hero${on ? ' is-on' : ''}`}
+                  onClick={() => toggle(h.uid)}
+                >
+                  <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt="" />
+                  {on && <span className="defense-squad__slot">{idx === 0 ? t('heroes.line.front') : idx + 1}</span>}
+                  <span className="defense-squad__name">{h.name.split(' ')[0]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Итог боя на карте: нанесённый урон и добыча (1.9.39).
  *
