@@ -171,10 +171,11 @@ export const RES_COST_LABELS = {
   iron: 'руды',
   crystals: 'кристаллов',
 };
-// Зеркало backend summon-odds.SUMMON_PITY_MAX. 1.9.40: 30 → 100 (решение
-// владельца: «30 слишком дёшево»). Совпадение проверяет
+// Зеркало backend summon-odds.SUMMON_PITY_MAX. 1.9.40: 30 → 100 («30 слишком
+// дёшево»), 1.9.46: 100 → 50 — до сотни невезучий игрок шёл неделями и
+// переставал считать её страховкой. Совпадение с сервером проверяет
 // backend/tests/summon-pity-mirror.test.js.
-export const SUMMON_PITY_MAX = 100;
+export const SUMMON_PITY_MAX = 50;
 export const ALTAR_CRYSTAL_PORTRAIT = uiAsset('/images/ui/altar-crystal-three-heroes.webp');
 export const ALTAR_GOLD_PORTRAIT = uiAsset('/images/ui/altar-summon-heroes.webp');
 export const EQUIP_SLOTS = ['weapon','armor','helm','boots','ring'];
