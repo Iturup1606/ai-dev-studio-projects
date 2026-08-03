@@ -31,7 +31,7 @@ function RedirectToTown({ onRedirect }) {
 }
 
 export default function GameTabContent(props) {
-  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, handleWaves, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, mapWorldUnlock, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, setWavesResult, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, wavesResult, winsDisplay } = props;
+  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, mapWorldUnlock, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, winsDisplay } = props;
 
   let content;
   if (activeTab === 'home') {
@@ -225,7 +225,6 @@ export default function GameTabContent(props) {
         pveTier={user.pveTier || 0}
         onPve={handlePve}
         onPvp={handlePvp}
-        onWaves={handleWaves}
         battleResult={battleResult}
         battleMeta={battleMeta}
         battleChestDrop={battleChestDrop}
@@ -235,7 +234,6 @@ export default function GameTabContent(props) {
         pvpOutcome={pvpOutcome}
         battleCombatReport={battleCombatReport}
         battleTeamSnapshot={battleTeamSnapshot}
-        wavesResult={wavesResult}
         opponentName={opponentName}
         onResetResult={() => {
           setBattleResult(null);
@@ -249,14 +247,12 @@ export default function GameTabContent(props) {
           setBattleTeamSnapshot(null);
           if (onboardingStep === 2) navigate('heroes');
         }}
-        onResetWaves={() => setWavesResult(null)}
         arenaEnergy={user.arenaEnergy}
         arenaEnergyMax={user.arenaEnergyMax}
         msUntilNextArenaEnergy={user.msUntilNextArenaEnergy}
         pvpLog={user.pvpLog}
         dungeonEnergy={user.dungeonEnergy}
         towerEnergy={user.towerEnergy}
-        wavesEnergy={user.wavesEnergy}
         onBuyBattles={handleBuyBattles}
         battleTeam={battleTeam}
         season={user.season}
@@ -264,7 +260,6 @@ export default function GameTabContent(props) {
         onUserUpdate={setUser}
         mapProgress={mapProgress}
         mapWorldUnlock={mapWorldUnlock}
-        ultimateTactics={user.ultimateTactics}
         squads={user.squads}
         squadPowers={user.squadPowers}
         defenseSquad={user.defenseSquad}

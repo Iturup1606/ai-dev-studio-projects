@@ -24,10 +24,16 @@ describe('summon odds', () => {
     assert.deepEqual(idx, [...idx].sort((a, b) => b - a), 'table should read best→worst');
   });
 
-  it('pity is pinned at 30 pulls (guaranteed legendary)', () => {
+  it('pity is pinned at 100 pulls (guaranteed legendary)', () => {
     // Пин 1.6.0: изменение pity ломает экономику призыва — правится только
     // осознанно, вместе с этим тестом.
-    assert.equal(SUMMON_PITY_MAX, 30);
+    //
+    // 1.9.40 (решение владельца: «30 — слишком дёшево»): 30 → 100. Дело не
+    // только в щедрости. Пити поднимает ФАКТИЧЕСКУЮ долю легендарок над
+    // заявленной: на гарантии в 30 реальная доля была 4.76% против
+    // объявленных 2.6% — почти вдвое, и статистика призывов в админ-панели
+    // расходилась с таблицей шансов. На сотне фактическая доля ≈2.8%.
+    assert.equal(SUMMON_PITY_MAX, 100);
   });
 
   it('exposes a coherent public config', () => {

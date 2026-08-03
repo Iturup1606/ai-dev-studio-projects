@@ -19,7 +19,6 @@ import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
   pveFightDisabledReason,
-  wavesDisabledReason,
   pvpFightDisabledReason,
   towerFightDisabledReason,
   altarSummonDisabledReason,
@@ -485,8 +484,7 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
   const m = Math.floor((secLeft % 3600) / 60);
   const s = secLeft % 60;
   const timeLabel = h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}` : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;
-  // Зеркало backend economy.speedupCost (1.5.8): ~6💎/мин, минимум 10💎.
-  const speedupCost = Math.max(10, Math.ceil(secLeft / 10));
+  const speedupCost = speedupCostFor(secLeft);
 
   return (
     <div className="queue-timer">
@@ -513,6 +511,23 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
 
 // Здания, которые улучшаются прямо на карте города.
 const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine', 'arena', 'kuznitsa']);
+
+/**
+ * Цена ускорения — ЗЕРКАЛО backend economy.speedupCost (1.9.40).
+ *
+ * Жалоба игрока: «время и алмазы в улучшениях показывают старое». Здесь стояла
+ * линейная формула ~6💎/мин из 1.5.8, а сервер с 1.9.38 считает затухающую
+ * 120 × часы^0.75. Расхождение било в обе стороны: за шестиминутное ускорение
+ * клиент просил 36💎 вместо 21, а за девятичасовое — 3420💎 вместо 649.
+ *
+ * Копия остаётся, потому что цена пересчитывается каждую секунду по остатку
+ * таймера и запросом её не покрыть. Чтобы формулы больше не разъехались, их
+ * совпадение проверяет backend/tests/speedup-cost-mirror.test.js.
+ */
+function speedupCostFor(secondsRemaining) {
+  const hours = Math.max(0, Number(secondsRemaining) || 0) / 3600;
+  return Math.max(10, Math.round(120 * Math.pow(hours, 0.75)));
+}
 
 // 1.9.39: своей копии формулы времени здесь БОЛЬШЕ НЕТ. Была
 // 60×1.35^(lvl-1) — зеркало старого бэкенда; после переработки 1.9.38 сервер
@@ -602,7 +617,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                         cost: fmt(cost),
                         res: t(`resources.${upg.resource}`),
                         time: fmtDurShort(dur, t),
-                        speedup: Math.max(10, Math.ceil(dur / 10)),
+                        speedup: speedupCostFor(dur),
                       }),
                       confirmLabel: t('confirm.buildUpgradeOk'),
                     });

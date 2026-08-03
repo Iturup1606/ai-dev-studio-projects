@@ -23,10 +23,6 @@ export function pveFightDisabledReason({ selectedCount, selectedFloor, maxUnlock
   return null;
 }
 
-export function wavesDisabledReason({ selectedCount, t = fallbackT }) {
-  if (selectedCount === 0) return t('cta.wavesPickHeroes');
-  return null;
-}
 
 export function pvpFightDisabledReason({ selectedCount, arenaEnergy, pvpSessionId, previewLoading, t = fallbackT }) {
   if (selectedCount === 0) return t('cta.pvpPickSquad');

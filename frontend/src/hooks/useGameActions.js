@@ -5,7 +5,7 @@ import { normalizeAppError } from '../app/gameUiShared';
 // Обработчики действий GameApp — перенесены как есть (plain functions,
 // пересоздаются на каждый рендер, как и в App.jsx).
 export function useGameActions(ctx) {
-  const { advanceTutorialServer, battleTeam, claimingQuestId, confirm, dailyClaimBusy, fightBusy, finishOnboarding, navigate, onboardingStep, reportError, returningClaimingId, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setClaimingQuestId, setCraftReveal, setDailyClaimBusy, setError, setExpedition, setFightBusy, setLastPulls, setMapBattleMeta, setMapBattleResult, setMapContext, setOnboardingStep, setOpponentName, setPvpOutcome, setReturningClaimingId, setShardResult, setShowDaily, setTerritoryAttackBusy, setTerritoryBattleMeta, setTerritoryBattleResult, setTowerFightError, setTowerResult, setUser, setWavesResult, t, territoryAttackBusy, user, userId, withUserRetry } = ctx;
+  const { advanceTutorialServer, battleTeam, claimingQuestId, confirm, dailyClaimBusy, fightBusy, finishOnboarding, navigate, onboardingStep, reportError, returningClaimingId, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setClaimingQuestId, setCraftReveal, setDailyClaimBusy, setError, setExpedition, setFightBusy, setLastPulls, setMapBattleMeta, setMapBattleResult, setMapContext, setOnboardingStep, setOpponentName, setPvpOutcome, setReturningClaimingId, setShardResult, setShowDaily, setTerritoryAttackBusy, setTerritoryBattleMeta, setTerritoryBattleResult, setTowerFightError, setTowerResult, setUser, t, territoryAttackBusy, user, userId, withUserRetry } = ctx;
 
   function startExpedition() {
     api('/api/expedition/start', { userId })
@@ -255,19 +255,6 @@ export function useGameActions(ctx) {
     finally { setFightBusy(false); }
   }
 
-  async function handleWaves() {
-    if (!user || fightBusy) return;
-    if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
-    setFightBusy(true);
-    try {
-      const preview = await withUserRetry(() => api('/api/battle/waves-preview', { userId }));
-      const data = await withUserRetry(() => api('/api/battle/waves', { userId, battleId: preview.battleId }));
-      setUser(data.user);
-      setWavesResult(data);
-    } catch (e) { setError(normalizeAppError(e, t)); }
-    finally { setFightBusy(false); }
-  }
-
   async function handleDailyClaim() {
     if (!user || dailyClaimBusy) return;
     setDailyClaimBusy(true);
@@ -509,5 +496,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleWaves, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

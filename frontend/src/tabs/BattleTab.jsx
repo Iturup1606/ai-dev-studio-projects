@@ -20,7 +20,6 @@ import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
   pveFightDisabledReason,
-  wavesDisabledReason,
   towerFightDisabledReason,
 } from '../components/DisabledCtaHint';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
@@ -121,41 +120,6 @@ export function BattleAnimationView(props) {
         fmt={fmt}
       />
     </Suspense>
-  );
-}
-
-export function WavesResultView({ result, onDone }) {
-  const { t } = useI18n();
-  return (
-    <div className="battle-result battle-result--immersive">
-      <div className="waves-result-sheet">
-        <h2 className="waves-result-title">{t('battle.waves.title')}</h2>
-        <p className="waves-result-count">{t('battle.waves.passed')} <b>{result.wavesWon}</b> / {result.maxWaves}</p>
-
-        <div className="waves-result-list">
-          {result.waves.map(w => (
-            <div key={w.waveNum} className={`waves-result-row ${w.winner==='A' ? 'waves-row-win' : 'waves-row-lose'}`}>
-              <span>{t('battle.waves.wave', { n: w.waveNum })}</span>
-              <span>{w.winner==='A' ? t('battle.waves.won') : t('battle.waves.lost')}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="waves-result-reward">
-          <p className="waves-result-reward-title">{t('battle.waves.rewardLabel')}</p>
-          <p>🪙 {fmt(result.reward.gold)} 🪵 {fmt(result.reward.wood)} 🪨 {fmt(result.reward.stone)}
-            {result.reward.crystals > 0 && <> 💎 {fmt(result.reward.crystals)}</>}
-          </p>
-          {result.chestDrop && (
-            <p className="battle-chest-drop">
-              🎁 {chestLabel(t, result.chestDrop)}{result.chestDrop.count > 1 ? ` ×${result.chestDrop.count}` : ''} {t('battle.waves.openInChest')}
-            </p>
-          )}
-        </div>
-
-        <button className="btn btn-ghost waves-result-back" style={{width:'100%',marginTop:10}} onClick={onDone}>{t('battle.waves.backToArena')}</button>
-      </div>
-    </div>
   );
 }
 
@@ -421,14 +385,14 @@ function PvpHistoryPanel({ pvpLog, t }) {
 }
 
 export default function BattleTab({
-  heroes, userId, pveTier, onPve, onPvp, onWaves, myPower,
+  heroes, userId, pveTier, onPve, onPvp, myPower,
   battleResult, battleMeta, battleChestDrop, battleBossChestDrop, battleReward, battleIsNewFloor, pvpOutcome,
   battleCombatReport, battleTeamSnapshot,
-  wavesResult, opponentName,
-  onResetResult, onResetWaves,
+  opponentName,
+  onResetResult,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
-  dungeonEnergy, towerEnergy, wavesEnergy, onBuyBattles,
-  battleTeam, season, seasonFinale, onUserUpdate, ultimateTactics, squads, squadPowers, defenseSquad,
+  dungeonEnergy, towerEnergy, onBuyBattles,
+  battleTeam, season, seasonFinale, onUserUpdate, squads, squadPowers, defenseSquad,
   mapProgress, mapWorldUnlock, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
@@ -458,7 +422,7 @@ export default function BattleTab({
   }, []);
 
   useEffect(() => {
-    if (!userId || battleResult || wavesResult || battleMode !== 'monsters' || !selectedFloor) return;
+    if (!userId || battleResult || battleMode !== 'monsters' || !selectedFloor) return;
     let ignore = false;
     setPvePreview(null);
     setPvePreviewError('');
@@ -470,7 +434,7 @@ export default function BattleTab({
         setPvePreviewError(error?.message || t('battle.err.enemyLoad'));
       });
     return () => { ignore = true; };
-  }, [userId, battleResult, wavesResult, battleMode, selectedFloor, pvePreviewRetry, t]);
+  }, [userId, battleResult, battleMode, selectedFloor, pvePreviewRetry, t]);
 
 
   const handleBackToArena = useCallback(() => {
@@ -506,16 +470,10 @@ export default function BattleTab({
       t,
     }))
     : null;
-  const wavesHint = selected.length === 0 ? wavesDisabledReason({ selectedCount: 0, t }) : null;
   // 1.9.39: таймер восполнения нужен во ВСЕХ вкладках арены, а не только в PvP.
   // Хуки живут здесь, потому что вызывать их внутри условной разметки нельзя.
   const arenaEnergyLeft = useCountdown(
     Number(msUntilNextArenaEnergy) || 0, arenaEnergy, arenaEnergy >= arenaEnergyMax,
-  );
-  const wavesRefillMs = useCountdown(
-    Number(wavesEnergy?.msUntilNext) || 0,
-    wavesEnergy?.current,
-    !wavesEnergy || wavesEnergy.current >= wavesEnergy.max,
   );
 
   if (battleMode === 'world') {
@@ -567,7 +525,7 @@ export default function BattleTab({
 
       <SeasonFinalePanel userId={userId} finale={seasonFinale} onUserUpdate={onUserUpdate} />
 
-      {!battleResult && !wavesResult ? (
+      {!battleResult ? (
         <>
           <BattleModeSwitcher battleMode={battleMode} onChange={setBattleMode} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} />
 
@@ -589,16 +547,6 @@ export default function BattleTab({
             battleMode={battleMode}
             battleTeam={selected}
             fmt={fmt}
-          />
-
-          {/* 1.9.40: тактика ультимейта. Живой кнопки в бою быть не может —
-              он считается целиком за один серверный вызов; игрок выбирает
-              ПРАВИЛО траты ярости до боя. */}
-          <UltimateTacticPicker
-            state={ultimateTactics}
-            userId={userId}
-            onUserUpdate={onUserUpdate}
-            t={t}
           />
 
           {battleMode === 'monsters' && (
@@ -685,34 +633,6 @@ export default function BattleTab({
                         </GameButton>
                       )}
                     </div>
-                    {(() => {
-                      const wavesLeft = wavesEnergy ? wavesEnergy.current : 1;
-                      const wavesDone = wavesLeft <= 0;
-                      return (
-                        <>
-                          <GameButton
-                            type="button"
-                            className="btn btn-ghost"
-                            style={{marginTop:8}}
-                            disabled={selected.length===0 || fightBusy || wavesDone}
-                            loading={fightBusy}
-                            debounceMs={800}
-                            onClick={() => onWaves()}
-                          >
-                            {t('battle.wavesCta')}
-                          </GameButton>
-                          <p className="waves-daily-note">
-                            {wavesDone ? t('battle.waves.dailyDone') : t('battle.waves.dailyLimit', { n: wavesLeft })}
-                            {wavesRefillMs > 0 && (
-                              <span className="waves-daily-note__timer">
-                                {t('battle.energyNextIn', { time: formatLeft(wavesRefillMs) })}
-                              </span>
-                            )}
-                          </p>
-                          <DisabledCtaHint reason={wavesHint} />
-                        </>
-                      );
-                    })()}
                   </div>
                 )}
               />
@@ -765,8 +685,6 @@ export default function BattleTab({
             </>
           )}
         </>
-      ) : wavesResult ? (
-        <WavesResultView result={wavesResult} onDone={onResetWaves} />
       ) : (
         <BattleAnimationView
           battleResult={battleResult}
@@ -806,79 +724,6 @@ export default function BattleTab({
  * сервера лишь result, а reward/дропы выбрасывала. Игрок не понимал, что
  * вообще получил.
  */
-
-/** Выбор правила, по которому отряд тратит накопленную ярость. */
-
-/** Быстрая смена боевого отряда перед боем. */
-
-/** Кто обороняет город при нападении. Пусто — обороняет боевой отряд. */
-function DefenseSquadPicker({ state, heroes, userId, onUserUpdate, t }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const squad = state?.squad || [];
-  const max = state?.max || 3;
-  const byUid = useMemo(() => new Map((heroes || []).map((h) => [h.uid, h])), [heroes]);
-
-  async function save(next) {
-    setBusy(true);
-    setErr('');
-    try {
-      const data = await api('/api/battle/defense-squad', { userId, heroIds: next });
-      if (data?.user) onUserUpdate?.(data.user);
-    } catch (e) {
-      setErr(e?.message || t('battle.defense.error'));
-    }
-    setBusy(false);
-  }
-
-  function toggle(uid) {
-    if (busy) return;
-    const next = squad.includes(uid) ? squad.filter((x) => x !== uid) : [...squad, uid];
-    if (next.length > max) return;
-    save(next);
-  }
-
-  return (
-    <div className="defense-squad">
-      <button type="button" className="defense-squad__head" onClick={() => setOpen((v) => !v)}>
-        <span className="defense-squad__title">🛡 {t('battle.defense.title')}</span>
-        <span className="defense-squad__state">
-          {state?.custom
-            ? squad.map((uid) => byUid.get(uid)?.name?.split(' ')[0] || '—').join(', ')
-            : t('battle.defense.usingBattleSquad')}
-        </span>
-        <span className="defense-squad__chev" aria-hidden>{open ? '▾' : '▸'}</span>
-      </button>
-      {open && (
-        <>
-          <p className="defense-squad__hint">{t('battle.defense.hint', { n: max })}</p>
-          {err && <p className="defense-squad__err">{err}</p>}
-          <div className="defense-squad__grid">
-            {(heroes || []).map((h) => {
-              const on = squad.includes(h.uid);
-              const idx = squad.indexOf(h.uid);
-              return (
-                <button
-                  key={h.uid}
-                  type="button"
-                  disabled={busy || (!on && squad.length >= max)}
-                  className={`defense-squad__hero${on ? ' is-on' : ''}`}
-                  onClick={() => toggle(h.uid)}
-                >
-                  <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt="" />
-                  {on && <span className="defense-squad__slot">{idx === 0 ? t('heroes.line.front') : idx + 1}</span>}
-                  <span className="defense-squad__name">{h.name.split(' ')[0]}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 
 function SquadSwitcher({ squads, squadPowers, userId, onUserUpdate, t }) {
   const [busy, setBusy] = useState(false);
@@ -929,40 +774,6 @@ function SquadSwitcher({ squads, squadPowers, userId, onUserUpdate, t }) {
 }
 
 
-function UltimateTacticPicker({ state, userId, onUserUpdate, t }) {
-  const [busy, setBusy] = useState(false);
-  if (!state || !Array.isArray(state.options)) return null;
-
-  async function pick(id) {
-    if (busy || id === state.current) return;
-    setBusy(true);
-    try {
-      const data = await api('/api/battle/ultimate-tactic', { userId, tactic: id });
-      if (data?.user) onUserUpdate?.(data.user);
-    } catch { /* выбор не критичен: останется прежний */ }
-    setBusy(false);
-  }
-
-  return (
-    <div className="ult-tactic">
-      <p className="ult-tactic__head">{t('battle.ultimate.title')}</p>
-      <div className="ult-tactic__row">
-        {state.options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            disabled={busy}
-            className={`ult-tactic__btn${state.current === o.id ? ' is-on' : ''}`}
-            onClick={() => pick(o.id)}
-          >
-            <b>{t(`battle.ultimate.${o.id}`)}</b>
-            <em>{t(`battle.ultimate.${o.id}Desc`, { pct: state.finisherHpPct, n: state.crowdMinEnemies })}</em>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 
 function MapBattleRewardInfo({ battleResult, meta, t }) {

@@ -22,7 +22,7 @@ const MAP_TEMPER_CORE_BASE_CHANCE = 0.08;
 const MAP_TEMPER_CORE_STEP = 0.03;
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
-const { pvpEnergy, dungeonEnergy, towerEnergy, wavesEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
+const { pvpEnergy, dungeonEnergy, towerEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
 const { recordPvpAttack } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const { cfg } = require('../remote-config');
@@ -549,7 +549,7 @@ function registerBattleRoutes(app, deps) {
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
-    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session, {}, user));
+    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
     applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
     questProgress(user, 'battles');
     let isNewFloor = false;
@@ -802,7 +802,7 @@ function registerBattleRoutes(app, deps) {
 
     const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
       seasonModifier: currentSeasonCombatModifier(),
-    }, user));
+    }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';
     // Бой против «тренировочного манекена» (нет реального соперника в бракете):
@@ -985,7 +985,7 @@ function registerBattleRoutes(app, deps) {
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
-    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session, {}, user));
+    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
     applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
     const requestId = req.securityContext?.requestId;
     if (result.winner === 'A') {
@@ -1089,119 +1089,6 @@ function registerBattleRoutes(app, deps) {
     });
   }));
 
-  app.post('/api/battle/waves-preview', async (req, res) => {
-    const { userId } = req.body;
-    const user = req.gameUser || users[userId];
-    if (!user) return res.status(404).json({ error: 'not found' });
-
-    const lock = ac.assertActionAllowed(user, 'battles');
-    if (!lock.ok) return res.status(403).json(lock);
-
-    const teamCheck = requireServerBattleTeam(user);
-    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-
-    // Волны — 1 попытка в сутки (1.5.8, анти-накрутка). Не даём даже начать бой.
-    if (wavesEnergy.get(user) <= 0) {
-      return res.status(400).json({ error: 'Волны на сегодня пройдены — 1 раз в день', code: 'WAVES_DAILY_DONE', msUntilNext: wavesEnergy.msUntilNext(user) });
-    }
-
-    const session = await ac.createPveBattleSession(user, { type: 'waves' });
-    res.json({
-      battleId: session.battleId,
-      battleExpiresAt: session.expiresAt,
-      maxWaves: WAVES_MAX,
-      wavesEnergy: wavesEnergy.publicState(user),
-    });
-  });
-
-  app.post('/api/battle/waves', guardAsync(async (req, res) => {
-    const { userId, battleId } = req.body;
-    const user = req.gameUser || users[userId];
-    if (!user) return res.status(404).json({ error: 'not found' });
-    if (!battleId) {
-      return res.status(400).json({ error: 'battleId required — обновите превью волн', code: 'BATTLE_ID_REQUIRED' });
-    }
-
-    const lock = ac.assertActionAllowed(user, 'battles');
-    if (!lock.ok) return res.status(403).json(lock);
-
-    const teamCheck = requireServerBattleTeam(user);
-    if (!teamCheck.ok) return res.status(teamCheck.status).json({ error: teamCheck.error, code: teamCheck.code });
-
-    const sessionResult = await ac.consumePveBattleSession(user, battleId);
-    if (!sessionResult.ok) return res.status(400).json(sessionResult);
-    if (sessionResult.session.type !== 'waves') {
-      return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
-    }
-
-    // Волны — 1 попытка в сутки (расходуется на попытку, победа или нет).
-    if (wavesEnergy.get(user) <= 0) {
-      return res.status(400).json({ error: 'Волны на сегодня пройдены — 1 раз в день', code: 'WAVES_DAILY_DONE', msUntilNext: wavesEnergy.msUntilNext(user) });
-    }
-    wavesEnergy.spend(user);
-
-    applyPassiveIncome(user);
-    ac.runAntiAbuseChecks(user, 'battle', req, { route: 'waves', battleId });
-
-    const built = buildPlayerBattleTeam(user, { isPvp: false });
-    if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
-    const { team, heroUids } = built;
-
-    const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
-    const waves = [];
-    let wavesWon = 0;
-    const wavesSeed = sessionResult.session.seed;
-    const requestId = req.securityContext?.requestId;
-
-    for (let waveNum = 1; waveNum <= WAVES_MAX; waveNum += 1) {
-      const waveScale = 1 + (waveNum - 1) * WAVES_SCALE_PER_WAVE;
-      const enemies = buildEnemyHeroTeam(user, { waveNum, waveScale, difficulty: pveDifficulty(user, { waveNum }) });
-
-      const result = simulateBattle(team, enemies, null, battleSimOpts(sessionResult.session, { seed: `${wavesSeed}:w${waveNum}` }, user));
-      waves.push({ waveNum, winner: result.winner, log: waveNum === 1 ? result.log : undefined });
-      if (result.winner !== 'A') break;
-      wavesWon = waveNum;
-    }
-
-    applyBattleDmg(user, heroUids, 0.5, { won: wavesWon > 0 });
-    questProgress(user, 'battles');
-    if (wavesWon > 0) { user.wins = (user.wins || 0) + 1; bumpModeWin(user, 'waves'); }
-    else user.losses = (user.losses || 0) + 1;
-
-    // Поражение (0 выигранных волн) — без наград; иначе награда за выигранные волны.
-    const reward = wavesWon > 0 ? {
-      gold: (60 * wavesWon + Math.round(avg * 4 * wavesWon)) * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-      wood: 20 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-      stone: 15 * wavesWon * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER,
-      crystals: wavesWon >= 5 ? Math.floor(wavesWon / 5) * 3 : 0,
-    } : {};
-    if (wavesWon > 0) {
-      // Масштабируем награды талантами аккаунта (как /pve и /tower); крист — после, с капом.
-      ensureAccountExpertise(user);
-      // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются
-      // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
-      const farmFactorApplied = consumeFarmBattle(user);
-      const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
-      if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals);
-      ac.applyResourceChange(user, scaledReward, {
-        actionType: 'battle_waves_win',
-        requestId,
-        meta: { wavesWon, wavesSeed, battleId },
-      });
-    }
-
-    let chestDrop = null;
-    const wavesChests = Math.floor(wavesWon / 3);
-    if (wavesChests > 0) {
-      const add = backpackAddItem(user, 'chest', 'wood', wavesChests);
-      if (add.ok) chestDrop = { id: 'wood', name: CHEST_TYPES.wood.name, count: wavesChests };
-    }
-
-    ac.recordClaim(user, 'battle', battleId, { requestId, waves: true, wavesWon });
-    finalizeBattleConsumables(user, { won: wavesWon > 0 });
-    saveDataToDisk(userId);
-    res.json({ wavesWon, maxWaves: WAVES_MAX, waves, reward, chestDrop, wavesEnergy: wavesEnergy.publicState(user), user: publicState(user) });
-  }));
 }
 
 module.exports = { registerBattleRoutes, dungeonGoldForFloor, DUNGEON_GOLD_TIERS };

@@ -21,7 +21,6 @@ import HeroDetailPage from '../components/HeroDetailPage';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
   pveFightDisabledReason,
-  wavesDisabledReason,
   pvpFightDisabledReason,
   towerFightDisabledReason,
 } from '../components/DisabledCtaHint';

@@ -62,7 +62,6 @@ function GameApp() {
   const [soonModal, setSoonModal] = useState(null);
   const [showMail, setShowMail] = useState(false);
   const [showSeasonPass, setShowSeasonPass] = useState(false);
-  const [wavesResult,  setWavesResult]  = useState(null);
   const [opponentName, setOpponentName] = useState('');
   const [starterPulls, setStarterPulls] = useState(null);
   const [offlineIncome, setOfflineIncome] = useState(null);
@@ -325,7 +324,6 @@ function GameApp() {
     territoryBattleResult,
     towerResult,
     user,
-    wavesResult,
     onboardingEligible,
   });
 
@@ -355,7 +353,6 @@ function GameApp() {
     handleExpandBackpack,
     handlePve,
     handlePvp,
-    handleWaves,
     handleDailyClaim,
     handleMapBattle,
     resetMapBattle,
@@ -415,7 +412,6 @@ function GameApp() {
     setTowerFightError,
     setTowerResult,
     setUser,
-    setWavesResult,
     t,
     territoryAttackBusy,
     user,
@@ -442,7 +438,7 @@ function GameApp() {
     );
   }
 
-  const inBattle = !!(battleResult || wavesResult || towerResult || mapBattleResult || territoryBattleResult);
+  const inBattle = !!(battleResult || towerResult || mapBattleResult || territoryBattleResult);
   const sceneKey = (() => {
     if (activeTab === 'castle' && castleSubView) {
       const castleScenes = { altar: 'altar', forge: 'forge', upgrades: 'upgrades', display: 'display', institute: 'institute' };
@@ -544,7 +540,6 @@ function GameApp() {
         handleSummon,
         handleTowerFight,
         handleUseCrafted,
-        handleWaves,
         inventory,
         lastPulls,
         localBonus,
@@ -590,7 +585,6 @@ function GameApp() {
         setSoonModal,
         setTowerFightError,
         setUser,
-        setWavesResult,
         startExpedition,
         t,
         territoryAttack,
@@ -607,7 +601,6 @@ function GameApp() {
         towerResult,
         user,
         userId,
-        wavesResult,
         winsDisplay,
       }}
     />

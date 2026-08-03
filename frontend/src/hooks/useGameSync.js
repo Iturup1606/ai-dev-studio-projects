@@ -12,7 +12,7 @@ import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 // Фоновая синхронизация GameApp (preload, отряд, каталоги, polling, таймеры,
 // плавающие ресурсы) — перенесено как есть.
 export function useGameSync(ctx) {
-  const { activeTab, battleResult, battleTeam, equipmentCatalog, expedition, localBonus, mapBattleResult, offlineIncome, onboardingEligible, onboardingStartedRef, prevResourcesRef, setActiveSquadRaw, setActiveTab, setBattleMode, setCastleSubView, setCraftConfig, setEquipmentCatalog, setEquipped, setExpedition, setExpeditionTimeLeft, setInventory, setOnboardingStep, setResourceFloats, setShowOnboarding, setUser, showDaily, starterPulls, t, teamSaveBusyRef, territoryBattleResult, towerResult, user, wavesResult } = ctx;
+  const { activeTab, battleResult, battleTeam, equipmentCatalog, expedition, localBonus, mapBattleResult, offlineIncome, onboardingEligible, onboardingStartedRef, prevResourcesRef, setActiveSquadRaw, setActiveTab, setBattleMode, setCastleSubView, setCraftConfig, setEquipmentCatalog, setEquipped, setExpedition, setExpeditionTimeLeft, setInventory, setOnboardingStep, setResourceFloats, setShowOnboarding, setUser, showDaily, starterPulls, t, teamSaveBusyRef, territoryBattleResult, towerResult, user } = ctx;
 
   useEffect(() => {
     const critical = [];
@@ -44,7 +44,7 @@ export function useGameSync(ctx) {
       return;
     }
     if (starterPulls || offlineIncome || showDaily) return;
-    if (battleResult || wavesResult || towerResult || mapBattleResult || territoryBattleResult) return;
+    if (battleResult || towerResult || mapBattleResult || territoryBattleResult) return;
 
     if (!onboardingStartedRef.current) {
       onboardingStartedRef.current = true;
@@ -61,7 +61,6 @@ export function useGameSync(ctx) {
     offlineIncome,
     showDaily,
     battleResult,
-    wavesResult,
     towerResult,
     mapBattleResult,
     territoryBattleResult,

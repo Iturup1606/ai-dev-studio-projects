@@ -330,7 +330,6 @@ const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_R
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
-const { publicTactics, normalizeTactic, TACTICS } = require('./ultimate-tactics');
 const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
@@ -496,7 +495,7 @@ const { buildingUpgradeDuration, castleUpgradeDuration } = require('./build-time
 function researchUpgradeDuration(tier) { return 300 * (tier + 1); }          // секунды
 
 // ── Лимиты боёв: PvP (10), Подземелье (12, реген +1/10 мин = 6/час), Башня (12, +1/5 мин = 12/час) ──
-const { pvpEnergy, dungeonEnergy, towerEnergy, wavesEnergy } = require('./battle-energy');
+const { pvpEnergy, dungeonEnergy, towerEnergy } = require('./battle-energy');
 const ARENA_ENERGY_MAX = pvpEnergy.max;
 const getArenaEnergy = (user) => pvpEnergy.get(user);
 const msUntilNextArenaEnergy = (user) => pvpEnergy.msUntilNext(user);
@@ -2745,7 +2744,6 @@ function publicState(user, { lite = false } = {}) {
     referralJoinedCount: user.referralJoinedCount || (user.referralJoinedIds || []).length || 0,
     loginStreak: user.loginStreak || 0,
     dailyStreak: publicStreak(user),
-    ultimateTactics: publicTactics(user.ultimateTactic),
     defenseSquad: publicDefenseSquad(user),
     weeklyGoals: publicWeeklyGoals(user),
     dailyClaimedToday: !!user.dailyClaimedToday,
@@ -2815,7 +2813,6 @@ function publicState(user, { lite = false } = {}) {
     // Отдельные пулы попыток: подземелье (реген 6/час) и башня (12/час) по 12; волны 1/сутки.
     dungeonEnergy: dungeonEnergy.publicState(user),
     towerEnergy: towerEnergy.publicState(user),
-    wavesEnergy: wavesEnergy.publicState(user),
     constructionQueue: user.constructionQueue || null,
     constructionQueue2: user.constructionQueue2 || null,
     constructionQueue3: user.constructionQueue3 || null,
@@ -3430,10 +3427,6 @@ app.post('/api/hero/squads/update', (req, res) => {
 // 1.9.40: переключение боевого отряда на пресет. Три отряда были хранилищем —
 // боевым всегда оставался первый, и под каждый режим состав перекладывался
 // вручную. Теперь отряды меняются местами: активным становится выбранный.
-// 1.9.40: тактика ультимейта. Живой кнопки быть не может — бой считается
-// целиком за один вызов; игрок выбирает ПРАВИЛО траты ярости до боя.
-// 1.9.40: защитный отряд PvP. До этого город оборонял боевой состав — тот, что
-// игрок собирал для атаки, и перестановка под подземелье молча меняла защиту.
 app.post('/api/battle/defense-squad', (req, res) => {
   const { userId, heroIds } = req.body || {};
   const user = req.gameUser || users[userId];
@@ -3442,18 +3435,6 @@ app.post('/api/battle/defense-squad', (req, res) => {
   if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
   saveDataToDisk();
   res.json({ ok: true, defenseSquad: publicDefenseSquad(user), user: publicState(user) });
-});
-
-app.post('/api/battle/ultimate-tactic', (req, res) => {
-  const { userId, tactic } = req.body || {};
-  const user = req.gameUser || users[userId];
-  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
-  if (!TACTICS.includes(String(tactic || ''))) {
-    return res.status(400).json({ error: 'Неизвестная тактика', code: 'TACTIC_INVALID' });
-  }
-  user.ultimateTactic = normalizeTactic(tactic);
-  saveDataToDisk();
-  res.json({ ok: true, ultimateTactics: publicTactics(user.ultimateTactic), user: publicState(user) });
 });
 
 app.post('/api/hero/squads/activate', (req, res) => {

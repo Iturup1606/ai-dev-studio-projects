@@ -32,7 +32,6 @@ const CRITICAL_API_ROUTES = [
   { method: 'POST', path: '/api/analytics/event', body: { event: 'smoke_test' }, expectStatus: [200, 403] },
   { method: 'POST', path: '/api/lord/add-xp', body: { userId: '__SMOKE_USER__', amount: 10 }, expectStatus: [200, 403, 404] },
   { method: 'POST', path: '/api/battle/pve-preview', body: { userId: '__SMOKE_USER__', floor: 1 }, expectStatus: [200, 404, 403] },
-  { method: 'POST', path: '/api/battle/waves-preview', body: { userId: '__SMOKE_USER__' }, expectStatus: [200, 404, 403, 400] },
   { method: 'POST', path: '/api/territory/attack-preview', body: { userId: '__SMOKE_USER__', slotKey: 'gold_0', resType: 'gold', slotIndex: 0 }, expectStatus: [200, 404, 403, 400] },
   { method: 'POST', path: '/api/territory/collect-all', body: { userId: '__SMOKE_USER__' }, expectStatus: [200, 404] },
 ];
