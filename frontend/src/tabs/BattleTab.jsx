@@ -648,6 +648,7 @@ export default function BattleTab({
                   защиту на всю ночь. */}
               <DefenseSquadPicker
                 state={defenseSquad}
+                battleTeam={battleTeam}
                 heroes={heroes}
                 userId={userId}
                 onUserUpdate={onUserUpdate}
@@ -717,14 +718,38 @@ export default function BattleTab({
 //  КАРТА МИРА
 // ============================================================
 
-/** Кто обороняет город при нападении. Пусто — обороняет боевой отряд. */
-function DefenseSquadPicker({ state, heroes, userId, onUserUpdate, t }) {
+/**
+ * Кто обороняет город при нападении. Пусто — обороняет боевой отряд.
+ *
+ * 1.9.41: было плоское поле аватарок с галочкой, порядок задавался неявно —
+ * очерёдностью нажатий, а позиция в строю показывалась крошечной пометкой на
+ * уже выбранном герое. Расстановка при этом решает исход боя (передний
+ * получает +25% защиты и держит удар), и игрок про это просто не догадывался.
+ *
+ * Разбор PvP-обороны у соседей по жанру (Summoners War, Epic Seven, Hero Wars,
+ * AFK Arena) даёт один и тот же порядок: сначала СТРОЙ — пустые слоты с
+ * подписью «передний/тыл», и только по тапу на слот открывается ростер. Плюс
+ * рядом всегда видна сила обороны, иначе выбор вслепую.
+ *
+ * Здесь повторена схема вкладки героев (squads-panel__row + squad-card), чтобы
+ * расстановка обороны выглядела и работала ровно как расстановка боевого
+ * отряда — второму способу собрать строй взяться неоткуда.
+ */
+function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [pickerSlot, setPickerSlot] = useState(null);
   const squad = state?.squad || [];
   const max = state?.max || 3;
   const byUid = useMemo(() => new Map((heroes || []).map((h) => [h.uid, h])), [heroes]);
+
+  // Сколько героев реально выйдет в оборону: свой состав либо боевой отряд.
+  // Силу здесь намеренно НЕ показываем — на клиенте нет её честного источника
+  // (power приходит снимком с сервера на аккаунт, а не на героя), а рисовать
+  // рядом со строем правдоподобный, но выдуманный вес — ровно тот случай,
+  // когда интерфейс начинает врать.
+  const defenderCount = (state?.custom ? squad : (battleTeam || [])).filter(Boolean).length;
 
   async function save(next) {
     setBusy(true);
@@ -738,11 +763,18 @@ function DefenseSquadPicker({ state, heroes, userId, onUserUpdate, t }) {
     setBusy(false);
   }
 
-  function toggle(uid) {
+  /** Ставит героя в конкретный слот, освобождая его прежнее место в строю. */
+  function assignTo(uid, slot) {
     if (busy) return;
-    const next = squad.includes(uid) ? squad.filter((x) => x !== uid) : [...squad, uid];
-    if (next.length > max) return;
-    save(next);
+    const next = squad.filter((x) => x !== uid);
+    while (next.length < slot) next.push(null);
+    next[slot] = uid;
+    save(next.filter(Boolean).slice(0, max));
+  }
+
+  function removeFrom(slot) {
+    if (busy) return;
+    save(squad.filter((_, i) => i !== slot));
   }
 
   return (
@@ -760,26 +792,91 @@ function DefenseSquadPicker({ state, heroes, userId, onUserUpdate, t }) {
         <>
           <p className="defense-squad__hint">{t('battle.defense.hint', { n: max })}</p>
           {err && <p className="defense-squad__err">{err}</p>}
-          <div className="defense-squad__grid">
-            {(heroes || []).map((h) => {
-              const on = squad.includes(h.uid);
-              const idx = squad.indexOf(h.uid);
+
+          <div className="squads-panel__row squads-panel__row--active defense-squad__row">
+            <span className="squads-panel__row-side">
+              <b>🛡</b>
+              <em>{defenderCount}/{max}</em>
+            </span>
+            {Array.from({ length: max }, (_, slot) => {
+              const h = byUid.get(squad[slot]);
+              const slotBadge = (
+                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : 'back'}`}>
+                  {t(slot === 0 ? 'heroes.line.front' : 'heroes.line.back')}
+                </span>
+              );
+              if (!h) {
+                return (
+                  <button key={slot} type="button" className="squad-card squad-card--empty"
+                    disabled={busy} onClick={() => setPickerSlot(slot)}>
+                    {slotBadge}
+                    <span className="squad-card__q">?</span>
+                    <span className="squad-card__unknown">{t('heroes.emptySlot')}</span>
+                  </button>
+                );
+              }
               return (
-                <button
-                  key={h.uid}
-                  type="button"
-                  disabled={busy || (!on && squad.length >= max)}
-                  className={`defense-squad__hero${on ? ' is-on' : ''}`}
-                  onClick={() => toggle(h.uid)}
-                >
-                  <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt="" />
-                  {on && <span className="defense-squad__slot">{idx === 0 ? t('heroes.line.front') : idx + 1}</span>}
-                  <span className="defense-squad__name">{h.name.split(' ')[0]}</span>
-                </button>
+                <span key={slot} className={`squad-card squad-card--${slot === 0 ? 'front' : 'back'}`}
+                  role="button" tabIndex={0} onClick={() => setPickerSlot(slot)}>
+                  {slotBadge}
+                  <button type="button" className="squad-card__remove" title={t('heroes.removeFromSquad')}
+                    onClick={(e) => { e.stopPropagation(); removeFrom(slot); }}>✕</button>
+                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
+                    onError={(e) => {
+                      // полный рост может отсутствовать — падаем на портрет, затем на заглушку
+                      if (!e.target.dataset.fb) { e.target.dataset.fb = '1'; e.target.src = heroCodexPortraitSrc(h); }
+                      else e.target.src = '/images/heroes/placeholder.png';
+                    }} />
+                  <span className="squad-card__lvl">{h.level}</span>
+                  <span className="squad-card__stars">{'★'.repeat(h.stars || 1)}</span>
+                </span>
               );
             })}
           </div>
+
+          {/* Без обороны город защищает боевой отряд — кнопка возвращает это
+              состояние, иначе «очистить» пришлось бы делать по одному слоту. */}
+          {state?.custom && (
+            <button type="button" className="defense-squad__reset" disabled={busy} onClick={() => save([])}>
+              {t('battle.defense.useBattleSquad')}
+            </button>
+          )}
         </>
+      )}
+
+      {pickerSlot != null && createPortal(
+        <div className="squad-picker-backdrop" onClick={() => setPickerSlot(null)}>
+          <div className="squad-picker" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <p className="squad-picker__title">
+              {t(pickerSlot === 0 ? 'battle.defense.pickFront' : 'battle.defense.pickBack')}
+            </p>
+            <div className="squad-picker__grid">
+              {(heroes || []).map((h) => {
+                const at = squad.indexOf(h.uid);
+                const busySlot = at >= 0 && at !== pickerSlot;
+                return (
+                  <button key={h.uid} type="button"
+                    className={`squad-picker__hero${busySlot ? ' squad-picker__hero--busy' : ''}`}
+                    disabled={busySlot}
+                    onClick={() => { assignTo(h.uid, pickerSlot); setPickerSlot(null); }}>
+                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
+                      onError={(e) => {
+                        if (!e.target.dataset.fb) { e.target.dataset.fb = '1'; e.target.src = heroCodexPortraitSrc(h); }
+                        else e.target.src = '/images/heroes/placeholder.png';
+                      }} />
+                    <span className="squad-picker__name">{h.name}</span>
+                    <span className="squad-picker__lvl">{t('common.lvlShort', { n: h.level })}</span>
+                    {busySlot && <span className="squad-picker__busy">{t('battle.defense.inDefense')}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="squad-picker__close" onClick={() => setPickerSlot(null)}>
+              {t('common.close')}
+            </button>
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
