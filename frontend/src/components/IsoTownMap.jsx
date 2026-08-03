@@ -403,7 +403,11 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
             type="button"
             className={`iso-town__bld${selBld?.id === b.id ? ' iso-town__bld--active' : ''}${isBuilding ? ' iso-town__bld--building' : ''}`}
             data-bid={b.id}
-            style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%` }}
+            // Порядок наложения по ГЛУБИНЕ: чем ниже здание на карте, тем оно
+            // ближе к зрителю и тем выше слой. Без этого порядок задавался
+            // положением в массиве, и подпись арены уходила ПОД замок —
+            // замок стоит выше по карте, но в разметке идёт первым.
+            style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, zIndex: Math.round(b.y * 10) }}
             onClick={(e) => openBuilding(b, e)}
             aria-label={t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name}
           >
