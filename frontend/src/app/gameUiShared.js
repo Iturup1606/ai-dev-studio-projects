@@ -381,27 +381,49 @@ export const DISPLAY_SLOTS = [
   { id: 'slot_def',  icon: '🛡️', img: uiAsset('/images/ui/misc/icon-shield.webp'), name: 'Страж',          nameKey: 'ui.slot.slot_def.name',  boost: 'sta', desc: 'Выносливости всему боевому отряду', descKey: 'ui.slot.slot_def.desc',  color: '#9aa3ad' },
   { id: 'slot_str',  icon: '💪', img: uiAsset('/images/ui/misc/icon-muscle.webp'), name: 'Сила воинов',   nameKey: 'ui.slot.slot_str.name',  boost: 'str', desc: 'Силы всему боевому отряду', descKey: 'ui.slot.slot_str.desc',  color: '#e05555' },
 ];
+/**
+ * Фильтры героев. group (1.9.44) — ряд, в котором фильтр показывается.
+ *
+ * Раньше все 17 кнопок стояли одной лентой: редкости, классы и стихии вперемешку,
+ * и чтобы дойти до нужной, приходилось листать половину ряда. Теперь три ряда —
+ * редкость, класс, стихия — каждый ищется на своём месте.
+ */
 export const CODEX_FILTERS = [
-  { key:'all', label:'Все', labelKey:'codex.filter.all' },
-  { key:'mythic', label:'💎 Мифик', labelKey:'codex.filter.mythic' },
-  { key:'legendary', label:'🔴 Легенд.', labelKey:'codex.filter.legendary' },
-  { key:'epic', label:'🟡 Эпик', labelKey:'codex.filter.epic' },
-  { key:'rare', label:'🟣 Редкие', labelKey:'codex.filter.rare' },
-  { key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
-  { key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
+  { key:'all', label:'Все', labelKey:'codex.filter.all', group:'rarity' },
+  { group:'rarity', key:'mythic', label:'💎 Мифик', labelKey:'codex.filter.mythic' },
+  { group:'rarity', key:'legendary', label:'🔴 Легенд.', labelKey:'codex.filter.legendary' },
+  { group:'rarity', key:'epic', label:'🟡 Эпик', labelKey:'codex.filter.epic' },
+  { group:'rarity', key:'rare', label:'🟣 Редкие', labelKey:'codex.filter.rare' },
+  { group:'rarity', key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
+  { group:'rarity', key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
   // 1.5: вместо рас — фильтры по боевым классам героев. img (1.5.8) — иконки классов.
-  { key:'class:танк', label:'🛡 Танк', labelKey:'codex.filter.tank', img: uiAsset('/images/ui/misc/icon-shield.webp') },
-  { key:'class:атакер', label:'⚔️ Атакер', labelKey:'codex.filter.attacker', img: uiAsset('/images/ui/misc/icon-sword.webp') },
-  { key:'class:маг', label:'🔮 Маг', labelKey:'codex.filter.mageClass', img: uiAsset('/images/ui/misc/icon-mage.webp') },
-  { key:'class:лучник', label:'🏹 Лучник', labelKey:'codex.filter.archer', img: uiAsset('/images/ui/misc/icon-archer.webp') },
-  { key:'class:ассасин', label:'🗡 Ассасин', labelKey:'codex.filter.assassin', img: uiAsset('/images/ui/misc/icon-assassin.webp') },
-  { key:'class:конница', label:'🐎 Конница', labelKey:'codex.filter.cavalry', img: uiAsset('/images/ui/misc/icon-cavalry.webp') },
-  { key:'class:универсал', label:'✨ Универсал', labelKey:'codex.filter.universal', img: uiAsset('/images/ui/misc/icon-star.webp') },
+  { group:'class', key:'class:танк', label:'🛡 Танк', labelKey:'codex.filter.tank', img: uiAsset('/images/ui/misc/icon-shield.webp') },
+  { group:'class', key:'class:атакер', label:'⚔️ Атакер', labelKey:'codex.filter.attacker', img: uiAsset('/images/ui/misc/icon-sword.webp') },
+  { group:'class', key:'class:маг', label:'🔮 Маг', labelKey:'codex.filter.mageClass', img: uiAsset('/images/ui/misc/icon-mage.webp') },
+  { group:'class', key:'class:лучник', label:'🏹 Лучник', labelKey:'codex.filter.archer', img: uiAsset('/images/ui/misc/icon-archer.webp') },
+  { group:'class', key:'class:ассасин', label:'🗡 Ассасин', labelKey:'codex.filter.assassin', img: uiAsset('/images/ui/misc/icon-assassin.webp') },
+  { group:'class', key:'class:конница', label:'🐎 Конница', labelKey:'codex.filter.cavalry', img: uiAsset('/images/ui/misc/icon-cavalry.webp') },
+  { group:'class', key:'class:универсал', label:'✨ Универсал', labelKey:'codex.filter.universal', img: uiAsset('/images/ui/misc/icon-star.webp') },
+  // 1.9.44: стихии решают исход боя (кольцо +10% в PvP и башне, прибавка за
+  // отряд из трёх одной стихии) — значит по ним нужно уметь отбирать героев.
+  { group:'element', key:'element:fire', label:'Огонь', labelKey:'codex.filter.fire', element:'fire' },
+  { group:'element', key:'element:ice', label:'Лёд', labelKey:'codex.filter.ice', element:'ice' },
+  { group:'element', key:'element:lightning', label:'Молния', labelKey:'codex.filter.lightning', element:'lightning' },
+];
+
+/** Порядок рядов фильтров и их подписи. */
+export const CODEX_FILTER_GROUPS = [
+  { group: 'rarity', labelKey: 'codex.filterGroup.rarity' },
+  { group: 'class', labelKey: 'codex.filterGroup.class' },
+  { group: 'element', labelKey: 'codex.filterGroup.element' },
 ];
 
 export function heroMatchesCodexFilter(hero, filter) {
   if (!hero || !filter || filter === 'all') return true;
   if (filter.startsWith('class:')) return String(hero.class || '').toLowerCase() === filter.slice(6);
+  // Стихия берётся из elementKey (backendElement) — механической, а не лорной:
+  // лорные подписи вроде «Кровь» и «Смерть» на бой не влияют.
+  if (filter.startsWith('element:')) return String(hero.elementKey || '').toLowerCase() === filter.slice(8);
   return normalizeHeroRarity(hero.rarity) === filter;
 }
 export const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };

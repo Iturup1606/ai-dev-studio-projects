@@ -40,21 +40,50 @@ const MONSTER_WEAKNESS_BONUS = 1.35;
 function counterRoleFor(role) {
   return Object.keys(ROLE_COUNTER).find((attacker) => ROLE_COUNTER[attacker] === role) || null;
 }
-const ELEMENT_COUNTER = {
-  fire: 'ice',
-  ice: 'lightning',
-  lightning: 'fire',
-};
-const ELEMENT_COUNTER_BONUS = 1.15;
-/** Elemental attackers get a small edge vs neutral (15 heroes outside the triangle). */
-const ELEMENT_VS_NEUTRAL_BONUS = 1.08;
+/**
+ * Стихии и бой (1.9.44, решение владельца).
+ *
+ * Кольца камень-ножницы-бумага НЕТ: стихия не даёт прибавки к урону по чужой
+ * стихии. Единственное, на что она влияет, — СИНЕРГИЯ ОТРЯДА: три героя одной
+ * стихии бьются заметно лучше. Так выбор остаётся один и понятный — собрать
+ * одностихийный отряд или взять сильнейших вразнобой, — вместо скрытого
+ * налога на «неудачный» состав против конкретного соперника.
+ *
+ * Нейтральная стихия из каталога убрана: она была не стихией, а штрафом.
+ */
 
-function elementCounterMultiplier(attackerElement, defenderElement) {
-  if (!attackerElement || !defenderElement) return 1;
-  if (defenderElement === 'neutral' && attackerElement !== 'neutral') {
-    return ELEMENT_VS_NEUTRAL_BONUS;
-  }
-  return ELEMENT_COUNTER[attackerElement] === defenderElement ? ELEMENT_COUNTER_BONUS : 1;
+/**
+ * Отряд из трёх героев ОДНОЙ стихии получает прибавку к урону и здоровью.
+ *
+ * Держим на 12%: этого хватает, чтобы одностихийный состав был осмысленным
+ * выбором, но меньше, чем разрыв между эпиком и легендаркой — иначе игрок с
+ * мификом и двумя легендарками разных стихий оказался бы наказан за удачу.
+ */
+const SAME_ELEMENT_BONUS = 0.12;
+
+/** Общая для всех троих стихия, либо null. */
+function squadElement(team) {
+  const els = (team || []).map((h) => h && h.element).filter(Boolean);
+  if (els.length < 3 || els.length !== (team || []).length) return null;
+  return els.every((e) => e === els[0]) ? els[0] : null;
+}
+
+/** Применить бонус одностихийного отряда. Вызывается при сборке команды. */
+function applySquadElementBonus(team) {
+  if (!squadElement(team)) return team || [];
+  return team.map((h) => {
+    const out = {
+      ...h,
+      sameElementSquad: true,
+      squadElementDamageMult: (Number(h.squadElementDamageMult) || 1) * (1 + SAME_ELEMENT_BONUS),
+    };
+    if (out.maxHp) {
+      out.maxHp = Math.round(out.maxHp * (1 + SAME_ELEMENT_BONUS));
+      if (out.curHp != null) out.curHp = Math.min(out.curHp === h.maxHp ? out.maxHp : out.curHp, out.maxHp);
+      if (out.hp != null) out.hp = out.maxHp;
+    }
+    return out;
+  });
 }
 
 const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при старом масштабе точности (HERO_STAT_SCALE)
@@ -216,7 +245,9 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   // Множитель строя (1.9.40): передний бьёт слабее — он занят обороной, тыл
   // сильнее. Отряд в сумме не становится мощнее, сила перераспределяется.
   const formationMult = Number(attacker.formationDamageMult) || 1;
-  let dmg = Math.round(baseDamage * formationMult * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
+  // Прибавка за отряд из трёх героев одной стихии (1.9.44).
+  const squadElemMult = Number(attacker.squadElementDamageMult) || 1;
+  let dmg = Math.round(baseDamage * formationMult * squadElemMult * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
 }
@@ -726,8 +757,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       return false;
     }
     const roleMult = roleCounterMultiplier(attacker.role, target.role, target);
-    const elemMult = elementCounterMultiplier(attacker.element, target.element);
-    const counterMult = roleMult * elemMult;
+    const counterMult = roleMult;
     const buffPow = statusPower(attacker, 'buff', round);
     const buffMult = buffPow > 0 ? 1 + buffPow * 0.08 : 1;
     const slowAtk = statusPower(attacker, 'slow', round);
@@ -986,7 +1016,6 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       actionType: actionType || kind,
       isUltimate: kind === 'ultimate' || undefined, // крит ульты не должен терять кинематику
       isCounter: counterMult > 1,
-      elementCounter: elemMult > 1, // стихийное преимущество (×1.15) — для плашки «⚡ Эффективно»
       roleCounter: roleMult > 1,    // ролевое преимущество (×) — для плашки «🔰 Контра»
       attackerRage: attacker.rage, targetRage: target.rage,
       fxType: fx.groundFx,
@@ -1643,6 +1672,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
 module.exports = {
   counterRoleFor,
+  SAME_ELEMENT_BONUS,
+  squadElement,
+  applySquadElementBonus,
   ACC_CRIT_COEF,
   ACC_CRIT_SOFT_CAP,
   CRIT_CHANCE_CAP,

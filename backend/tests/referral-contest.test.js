@@ -39,7 +39,7 @@ function makeQualifier() {
 const inviter = () => ({ id: 'ref', guestDeviceId: 'dev-ref', mail: { items: [] } });
 const friend = (n) => ({ id: `f${n}`, referredBy: 'ref', referralPending: true, guestDeviceId: `dev-${n}` });
 
-describe('конкурс считается независимо от дневного капа наград', () => {
+describe('потолка засчитанных друзей нет (1.9.44)', () => {
   it('одиннадцатый друг за день ПОПАДАЕТ в конкурс', () => {
     const { settleReferral, contest } = makeQualifier();
     const ref = inviter();
@@ -48,12 +48,15 @@ describe('конкурс считается независимо от дневн
     assert.equal(ref.contestRefs, CAP + 5);
   });
 
-  it('наград всё равно не больше капа — защита от фарма цела', () => {
+  it('награда приходит за КАЖДОГО друга — потолок снят', () => {
+    // Решение владельца: сколько друзей прошли барьер, за столько и платим.
+    // Защитой от накрутки теперь работает сам порог квалификации (15 уровень
+    // Лорда) и проверка устройства — они ниже в этом же файле.
     const { settleReferral, mails } = makeQualifier();
     const ref = inviter();
     for (let i = 1; i <= CAP + 5; i += 1) settleReferral(friend(i), ref);
-    assert.equal(mails.length, CAP, 'наград ровно кап');
-    assert.equal(ref.referralRewardCount, CAP);
+    assert.equal(mails.length, CAP + 5, 'писем с наградой столько же, сколько друзей');
+    assert.equal(ref.referralRewardCount, CAP + 5);
   });
 
   it('личный счётчик приглашённых тоже растёт сверх капа', () => {

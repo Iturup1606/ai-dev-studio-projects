@@ -330,6 +330,7 @@ const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_R
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
+const { applySquadElementBonus } = require('./combat-engine');
 const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
@@ -392,7 +393,7 @@ const {
 const LORD_XP_PER_BATTLE = 25;
 // Дневной кап наградных алмазов (200) и реферальный потолок (150) живут в
 // economy-limits.js — 1.4.2: корзины по источникам удалены, остался единый кап.
-const REFERRAL_REWARD_CRYSTALS = 50;
+const REFERRAL_REWARD_CRYSTALS = 150;  // 1.9.44: 50 → 150 (решение владельца)
 const REFERRAL_REWARD_GOLD = 300;      // ×ECON_SCALE при выдаче
 // Барьер квалификации (уровень Лорда 6 + 5 побед) — economy-limits.js:
 // REFERRAL_QUALIFY_LEVEL / REFERRAL_QUALIFY_WINS / referralMeetsQualification.
@@ -4643,6 +4644,8 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
   team = applyDisplayBonus(team, user);
   team = applyCraftedBuffsToTeam(team, user);
   team = applySquadSynergy(team);
+  // Отряд из трёх одной стихии — прибавка к урону и здоровью (1.9.44).
+  team = applySquadElementBonus(team);
   // Строй применяем ПОСЛЕДНИМ: он перераспределяет уже посчитанные статы —
   // переднему прибавка к живучести и штраф к урону, тылу наоборот.
   team = applyFormation(team);
@@ -4683,7 +4686,9 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
   // Строй входит и в мощь: иначе панель силы показывала бы одно, а в бой шло
   // другое (расхождение ловит tests/power-consistency). Заодно игрок видит,
   // что перестановка отряда меняет число — это и учит его, что строй важен.
-  const final = applyFormation(applySquadSynergy(afterCrafted));
+  // Бонус одностихийного отряда входит и в мощь — иначе панель силы снова
+  // разошлась бы с боем (это ловит tests/power-consistency).
+  const final = applyFormation(applySquadElementBonus(applySquadSynergy(afterCrafted)));
   // Бонус экипировки в разборе — только предметы бойцов ЭТОГО отряда (1.7.0,
   // персональная экипировка), чтобы панель совпадала с дельтой мощи.
   const equipped = getTeamGearItems(user, heroUids);

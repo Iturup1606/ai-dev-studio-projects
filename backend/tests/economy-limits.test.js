@@ -61,29 +61,41 @@ describe('единый дневной кап наградных алмазов (
   });
 });
 
-describe('реферальный потолок 150💎/день — самостоятельный анти-абьюз лимит', () => {
-  it('cap is exactly 150 per day', () => {
-    assert.equal(REFERRAL_DAILY_CRYSTAL_CAP, 150);
+describe('потолка реферальных алмазов нет (1.9.44)', () => {
+  // Решение владельца: сколько друзей прошли барьер — за столько и платим.
+  // Раньше стояли два ограничения сразу (свой реферальный кап и общий кап
+  // наградных алмазов), и приведший четверых за день получал меньше, чем
+  // обещал профиль, — а понять почему было неоткуда.
+  it('константа читается как «без ограничения»', () => {
+    assert.equal(REFERRAL_DAILY_CRYSTAL_CAP, 0);
   });
 
-  it('three referral rewards pass, the fourth is denied', () => {
+  it('сколько бы друзей ни пришло за день — платим за всех', () => {
     const user = {};
-    assert.equal(capReferralCrystals(user, 50, DAY1), 50);
-    assert.equal(capReferralCrystals(user, 50, DAY1), 50);
-    assert.equal(capReferralCrystals(user, 50, DAY1), 50);
-    assert.equal(capReferralCrystals(user, 50, DAY1), 0, 'потолок 150💎/день');
+    for (let i = 0; i < 10; i += 1) {
+      assert.equal(capReferralCrystals(user, 150, DAY1), 150, `друг №${i + 1}`);
+    }
   });
 
-  it('is additionally bounded by the shared 500/day cap', () => {
+  it('общий кап 500💎/день реферальные алмазы НЕ режет', () => {
+    // Иначе потолок вернулся бы с другой стороны и «без ограничения» стало бы
+    // неправдой: четвёртый друг молча приносил бы меньше остальных.
     const user = {};
-    capRewardCrystals(user, 480, DAY1); // заработано из других источников
-    assert.equal(capReferralCrystals(user, 50, DAY1), 20, 'общий кап 500 строже реферального');
+    capRewardCrystals(user, 500, DAY1); // общий дневной кап уже выбран
+    assert.equal(capReferralCrystals(user, 150, DAY1), 150);
   });
 
-  it('resets on the next UTC day', () => {
+  it('счётчик за день ведётся — он нужен админке и разбору жалоб', () => {
     const user = {};
     capReferralCrystals(user, 150, DAY1);
-    assert.equal(capReferralCrystals(user, 50, DAY2), 50);
+    capReferralCrystals(user, 150, DAY1);
+    assert.equal(user.referralCrystalDay.amount, 300);
+  });
+
+  it('мусор на входе награды не даёт', () => {
+    const user = {};
+    assert.equal(capReferralCrystals(user, 0, DAY1), 0);
+    assert.equal(capReferralCrystals(user, -5, DAY1), 0);
   });
 });
 
@@ -137,18 +149,22 @@ describe('золотой алтарь — дневной лимит 30 приз�
   });
 });
 
-describe('реферальная квалификация — уровень Лорда 6 + 5 побед', () => {
-  it('barrier constants are 6 and 5', () => {
-    assert.equal(REFERRAL_QUALIFY_LEVEL, 6);
+describe('реферальная квалификация — уровень Лорда 15 + 5 побед', () => {
+  // 1.9.44 (решение владельца): друг засчитывается на 15 уровне Лорда, было 6.
+  // Второе условие, 5 побед, оставлено: живому игроку к 15 уровню оно не мешает,
+  // но не даёт пройти барьер одними донатами в казну — они тоже дают опыт Лорда.
+  it('barrier constants are 15 and 5', () => {
+    assert.equal(REFERRAL_QUALIFY_LEVEL, 15);
     assert.equal(REFERRAL_QUALIFY_WINS, 5);
   });
 
   it('qualifies only when BOTH conditions are met', () => {
-    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 5 }), true);
-    assert.equal(referralMeetsQualification({ lordLevel: 7, wins: 12 }), true);
-    assert.equal(referralMeetsQualification({ lordLevel: 5, wins: 100 }), false, 'уровень ниже 6');
-    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 4 }), false, 'побед меньше 5');
-    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 0 }), false, 'уровень без боёв (донаты в казну) не проходит');
+    assert.equal(referralMeetsQualification({ lordLevel: 15, wins: 5 }), true);
+    assert.equal(referralMeetsQualification({ lordLevel: 20, wins: 12 }), true);
+    assert.equal(referralMeetsQualification({ lordLevel: 14, wins: 100 }), false, 'уровень ниже 15');
+    assert.equal(referralMeetsQualification({ lordLevel: 6, wins: 50 }), false, 'прежний барьер 6 больше не проходит');
+    assert.equal(referralMeetsQualification({ lordLevel: 15, wins: 4 }), false, 'побед меньше 5');
+    assert.equal(referralMeetsQualification({ lordLevel: 15, wins: 0 }), false, 'уровень без боёв (донаты в казну) не проходит');
     assert.equal(referralMeetsQualification({}), false);
   });
 

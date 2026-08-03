@@ -291,6 +291,7 @@ export default {
     statUpgradesIntro: '英雄属性——消耗钻石升级，每项最高 {max} 级。',
     expertiseTitle: '🎓 属性',
     trainTitle: '英雄培养',
+    squadSynergyHint: '三名同属性英雄：伤害与生命 +12%',
     heroesSquad: '{count} / {total} 英雄 · 小队 {squad}/3',
     myHeroes: '我的英雄',
     allCollection: '全部收藏',
@@ -1804,8 +1805,10 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     goCastleUpgrade: '🏰 前往城堡升级',
   },
   codex: {
+    filterGroup: { rarity: '稀有度', class: '职业', element: '属性' },
     filter: {
       tank: '坦克', attacker: '输出', mageClass: '法师', archer: '弓手', assassin: '刺客', cavalry: '骑兵', universal: '全能',
+      fire: '火', ice: '冰', lightning: '雷',
       all: '全部',
       mythic: '💎 神话',
       legendary: '🔴 传说',

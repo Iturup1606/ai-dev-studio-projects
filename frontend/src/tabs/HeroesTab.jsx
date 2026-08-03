@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
+import ElementIcon, { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
 import { useConfirm } from '../components/ConfirmDialog';
 import { api } from '../utils/api.js';
@@ -74,6 +75,7 @@ import {
   RES_ICON_PATHS,
   RES_COST_LABELS,
   CODEX_FILTERS,
+  CODEX_FILTER_GROUPS,
   findMissingSpendableResource,
   ownedHeroForCodex,
   RARITY_STARS,
@@ -308,6 +310,9 @@ export function CodexCard({ hero, onClick, locked = false, selected = false, dis
           <span className="cdx-card-ph">{hero.element || '⚔️'}</span>
         )}
         {locked && <span className="cdx-card-locked-overlay" aria-hidden>🔒</span>}
+        {/* Стихия — квадратиком справа сверху (1.9.44), чтобы её было видно в
+            списке и не приходилось открывать карточку ради одного значка. */}
+        <ElementBadge element={hero.elementKey} size={15} className="cdx-card-elem" />
       </div>
       <div className="cdx-card-foot">
         <p className="cdx-card-name">{hero.name}</p>
@@ -347,12 +352,26 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
         <p className="codex-count" style={{margin:0}}>{t('heroes.codexCount', { owned: ownedCount, total: HEROES_CATALOG.length })}</p>
         <HelpButton helpId="tabs.codex" title={t('heroes.codexTitle')} />
       </div>
-      <ScrollRow className="codex-filter-row">
-        {CODEX_FILTERS.map(f => (
-          <button key={f.key} className={`cdx-filter-btn ${filter===f.key?'cdx-filter-active':''}`}
-            onClick={() => setFilter(f.key)}>{f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}{f.labelKey ? t(f.labelKey) : f.label}</button>
-        ))}
-      </ScrollRow>
+      {/* Три ряда вместо одной длинной ленты (1.9.44): редкость, класс,
+          стихия. Раньше 17 кнопок стояли подряд и до нужной надо было листать
+          половину ряда. */}
+      {CODEX_FILTER_GROUPS.map(({ group, labelKey }) => (
+        <ScrollRow key={group} className="codex-filter-row codex-filter-row--grouped">
+          <span className="codex-filter-row__label">{t(labelKey)}</span>
+          {CODEX_FILTERS.filter((f) => f.group === group).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`cdx-filter-btn ${filter === f.key ? 'cdx-filter-active' : ''}`}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}
+              {f.element && <ElementIcon element={f.element} size={14} className="cdx-filter-icon" />}
+              {f.labelKey ? t(f.labelKey) : f.label}
+            </button>
+          ))}
+        </ScrollRow>
+      ))}
       <div className="codex-grid">
         {list.map(h => (
           <CodexCard
@@ -766,6 +785,10 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
         <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
         <div className="codex-hero-slot__portrait">
           {local.element && <span className="codex-hero-slot__element">{local.element}</span>}
+          {/* Механическая стихия (1.9.44) — справа сверху, чтобы не спорить с
+              лорным значком слева. Именно она решает бой: кольцо +10% в PvP и
+              башне и прибавка за отряд из трёх одной стихии. */}
+          <ElementBadge element={hero.elementKey} size={13} className="codex-hero-slot__elem-badge" />
           <img
             src={portrait}
             alt={hero.name}
@@ -821,6 +844,13 @@ export default function HeroesTab({
   }, [activateBusy, selSquad, userId, onUserUpdate, t]);
   const [squadsCollapsed, setSquadsCollapsed] = useState(true); // по умолчанию свёрнуто
   const squadOf = (uid) => squads.findIndex((sq) => (sq || []).includes(uid));
+  /** Общая стихия отряда i — есть, только если все трое одной стихии. */
+  const squadElementOf = (i) => {
+    const uids = squads[i] || [];
+    if (uids.length < 3) return null;
+    const els = uids.map((uid) => heroes.find((h) => h.uid === uid)?.elementKey).filter(Boolean);
+    return els.length === 3 && els.every((e) => e === els[0]) ? els[0] : null;
+  };
   const [pickerFor, setPickerFor] = useState(null); // индекс отряда для выбора героя
   const assignHeroTo = (uid, target) => {
     if (!onSquadsUpdate) return;
@@ -1215,6 +1245,15 @@ export default function HeroesTab({
             <span className="squads-panel__row-side">
               <b>{i + 1}</b>
               <em>⚔️{fmt(squadPowers?.[i] || 0)}</em>
+              {/* Синергия стихии (1.9.44) — единственное, на что стихия влияет
+                  в бою. Без пометки прямо на отряде игрок о ней не узнает,
+                  ровно как было со строем. */}
+              {squadElementOf(i) && (
+                <span className="squads-panel__synergy" title={t('heroes.squadSynergyHint')}>
+                  <ElementIcon element={squadElementOf(i)} size={12} />
+                  +12%
+                </span>
+              )}
             </span>
             {[0, 1, 2].map((slot) => {
               const uid = (squads[i] || [])[slot];
@@ -1301,19 +1340,26 @@ export default function HeroesTab({
       {showFullCollection && (
         <p className="heroes-codex-screen__empty">{t('heroes.lockedGoal')}</p>
       )}
-      <ScrollRow className="codex-filter-row">
-        {CODEX_FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`cdx-filter-btn ${filter === f.key ? 'cdx-filter-active' : ''}`}
-            onClick={() => setFilter(f.key)}
-          >
-            {f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}
-            {f.labelKey ? t(f.labelKey) : f.label}
-          </button>
-        ))}
-      </ScrollRow>
+      {/* Три ряда вместо одной длинной ленты (1.9.44): редкость, класс,
+          стихия. Раньше 17 кнопок стояли подряд и до нужной надо было листать
+          половину ряда. */}
+      {CODEX_FILTER_GROUPS.map(({ group, labelKey }) => (
+        <ScrollRow key={group} className="codex-filter-row codex-filter-row--grouped">
+          <span className="codex-filter-row__label">{t(labelKey)}</span>
+          {CODEX_FILTERS.filter((f) => f.group === group).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`cdx-filter-btn ${filter === f.key ? 'cdx-filter-active' : ''}`}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.img && <NavIcon src={f.img} alt="" className="cdx-filter-icon" />}
+              {f.element && <ElementIcon element={f.element} size={14} className="cdx-filter-icon" />}
+              {f.labelKey ? t(f.labelKey) : f.label}
+            </button>
+          ))}
+        </ScrollRow>
+      ))}
       <div className="codex-grid heroes-codex-screen__grid">
         {heroes.length === 0 && (
           <p className="heroes-codex-screen__empty">{t('heroes.summonHint')}</p>

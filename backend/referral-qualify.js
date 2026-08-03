@@ -19,7 +19,6 @@ function createReferralQualifier(deps) {
     saveDataToDisk,     // async (...userIds) — персист после асинхронной выдачи
     deliverRewardMail,  // (user, mail) => void
     bumpContestReferral, // (referrer) => void — конкурс «Кровавый Призыв»
-    REFERRAL_DAILY_QUALIFIED_CAP,
     REFERRAL_REWARD_CRYSTALS,
     REFERRAL_REWARD_GOLD,
     ECON_SCALE,
@@ -56,8 +55,9 @@ function createReferralQualifier(deps) {
       referrer.referralRewardDay = today;
       referrer.referralRewardCount = 0;
     }
-    // Кап исчерпан — награды сегодня больше нет, но друг уже засчитан выше.
-    if ((referrer.referralRewardCount || 0) >= REFERRAL_DAILY_QUALIFIED_CAP) return;
+    // 1.9.44 (решение владельца): потолка засчитанных друзей в сутки больше
+    // нет — сколько друзей прошли барьер, за столько и платим. Счётчик остался
+    // для админ-панели и разбора жалоб, но награду он не режет.
     referrer.referralRewardCount = (referrer.referralRewardCount || 0) + 1;
     // 1.5.8: реф-награда приходит письмом с кнопкой «Забрать» (реферер обычно
     // офлайн в момент квалификации друга). Кап 💎 применяется при доставке.

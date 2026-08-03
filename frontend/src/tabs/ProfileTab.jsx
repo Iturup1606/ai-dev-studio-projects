@@ -129,7 +129,12 @@ export function InviteFriendSection({ referralCount, referralJoined = 0, userId 
   // Список приглашённых с именами и прогрессом до награды. Тянем с сервера:
   // имена/уровни всегда актуальные, и игрок видит, кого именно он привёл.
   const [friends, setFriends] = useState(null);
-  const [req, setReq] = useState({ lordLevel: 6, wins: 5 });
+  const [req, setReq] = useState({ lordLevel: 15, wins: 5 });
+  // 1.9.44: награда за друга бралась не с сервера, а была ВПИСАНА в разметку
+  // (+3000 золота и +50 алмазов). После подъёма награды 50 → 150 профиль
+  // продолжал обещать 50 — та же болезнь с копиями значений, что была у
+  // бонусов замка и времени стройки. Теперь число одно и приходит с сервера.
+  const [refReward, setRefReward] = useState(null);
   useEffect(() => {
     if (!userId) return undefined;
     let alive = true;
@@ -138,6 +143,7 @@ export function InviteFriendSection({ referralCount, referralJoined = 0, userId 
         if (!alive) return;
         setFriends(Array.isArray(d?.friends) ? d.friends : []);
         if (d?.requirement) setReq(d.requirement);
+        if (d?.reward) setRefReward(d.reward);
       })
       .catch(() => { if (alive) setFriends([]); });
     return () => { alive = false; };
@@ -179,7 +185,7 @@ export function InviteFriendSection({ referralCount, referralJoined = 0, userId 
         <div>
           <p className="invite-title">{t('profileExtra.inviteTitle')}</p>
           <p className="invite-sub">
-            +{fmt(3000)} <ResourceIcon type="gold" size="sm" className="invite-sub__icon" /> {t('profileExtra.inviteAnd')} +50 <ResourceIcon type="crystals" size="sm" className="invite-sub__icon" /> {t('profileExtra.invitePer', { count: referralCount })}
+            +{fmt(refReward?.gold ?? 0)} <ResourceIcon type="gold" size="sm" className="invite-sub__icon" /> {t('profileExtra.inviteAnd')} +{refReward?.crystals ?? 0} <ResourceIcon type="crystals" size="sm" className="invite-sub__icon" /> {t('profileExtra.invitePer', { count: referralCount })}
           </p>
           {/* Присоединившиеся видны сразу; «засчитано» — после квалификации друга. */}
           <p className="invite-stats" style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 700, color: 'var(--gold-bright, #f6cd5f)' }}>

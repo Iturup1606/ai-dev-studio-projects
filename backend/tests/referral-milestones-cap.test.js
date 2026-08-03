@@ -57,34 +57,32 @@ describe('реферальные milestone — дневной потолок', (
     };
   }
 
-  it('milestone обрезается реферальным потолком 150💎/день', () => {
-    const referrer = makeReferrer(REFERRAL_DAILY_CRYSTAL_CAP - 10); // 140 выдано сегодня
+  // 1.9.44 (решение владельца): потолка реферальных алмазов больше нет —
+  // ни обычная награда за друга, ни milestone больше не режутся. Раньше игрок,
+  // приведший нескольких друзей за день, получал за milestone меньше
+  // обещанного и не мог понять, почему.
+  it('milestone выдаётся целиком, сколько бы ни начислили сегодня', () => {
+    const referrer = makeReferrer(10000); // за сегодня уже начислено очень много
     const unlocked = applyMilestoneRewards(referrer);
 
     assert.equal(unlocked.length, 1, 'разблокирован ровно один milestone');
     assert.equal(
       referrer.resources.crystals,
-      10,
-      `из ${crystalMilestone.reward.crystals}💎 milestone выдано только 10 — потолок ${REFERRAL_DAILY_CRYSTAL_CAP}/день`,
+      crystalMilestone.reward.crystals,
+      'алмазы milestone больше ничем не обрезаются',
     );
-    assert.equal(referrer.referralCrystalDay.amount, REFERRAL_DAILY_CRYSTAL_CAP);
   });
 
-  it('при исчерпанном потолке milestone даёт 0💎 (золото и карты не затронуты)', () => {
-    const referrer = makeReferrer(REFERRAL_DAILY_CRYSTAL_CAP);
-    const unlocked = applyMilestoneRewards(referrer);
-
-    assert.equal(unlocked.length, 1);
-    assert.equal(referrer.resources.crystals, 0, 'кристаллы сверх потолка не выдаются');
+  it('золото и карты milestone как и раньше не режутся', () => {
+    const referrer = makeReferrer(10000);
+    applyMilestoneRewards(referrer);
     assert.ok(referrer.resources.gold > 0, 'золото milestone не капается');
   });
 
-  it('без выдачи за сегодня milestone проходит целиком, но не выше потолка', () => {
+  it('дневной счётчик реферальных алмазов продолжает вестись', () => {
+    // Он нужен админ-панели и разбору жалоб, но награду не ограничивает.
     const referrer = makeReferrer(0);
     applyMilestoneRewards(referrer);
-
-    const expected = Math.min(crystalMilestone.reward.crystals, REFERRAL_DAILY_CRYSTAL_CAP);
-    assert.equal(referrer.resources.crystals, expected);
-    assert.equal(referrer.referralCrystalDay.amount, expected);
+    assert.equal(referrer.referralCrystalDay.amount, crystalMilestone.reward.crystals);
   });
 });

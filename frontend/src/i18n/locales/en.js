@@ -291,6 +291,7 @@ export default {
     statUpgradesIntro: 'Hero stats — upgrade with crystals, up to level {max} each.',
     expertiseTitle: '🎓 Stats',
     trainTitle: 'Hero training',
+    squadSynergyHint: 'Three heroes of one element: +12% damage and health',
     heroesSquad: '{count} / {total} heroes · squad {squad}/3',
     myHeroes: 'My heroes',
     allCollection: 'Full collection',
@@ -1804,8 +1805,10 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     goCastleUpgrade: '🏰 Go to Castle upgrade',
   },
   codex: {
+    filterGroup: { rarity: 'Rarity', class: 'Class', element: 'Element' },
     filter: {
       tank: 'Tank', attacker: 'Attacker', mageClass: 'Mage', archer: 'Archer', assassin: 'Assassin', cavalry: 'Cavalry', universal: 'Versatile',
+      fire: 'Fire', ice: 'Ice', lightning: 'Lightning',
       all: 'All',
       mythic: '💎 Mythic',
       legendary: '🔴 Legendary',

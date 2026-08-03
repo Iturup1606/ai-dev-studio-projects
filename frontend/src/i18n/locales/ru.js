@@ -295,6 +295,7 @@ export default {
     statUpgradesIntro: 'Характеристики героя — усиление за алмазы, до {max} уровня каждая.',
     expertiseTitle: '🎓 Характеристики',
     trainTitle: 'Прокачка героя',
+    squadSynergyHint: 'Три героя одной стихии: +12% к урону и здоровью',
     heroesSquad: '{count} / {total} героев · отряд {squad}/3',
     myHeroes: 'Мои герои',
     allCollection: 'Вся коллекция',
@@ -1808,8 +1809,10 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     goCastleUpgrade: '🏰 Перейти к улучшению Замка',
   },
   codex: {
+    filterGroup: { rarity: 'Редкость', class: 'Класс', element: 'Стихия' },
     filter: {
       tank: 'Танк', attacker: 'Атакер', mageClass: 'Маг', archer: 'Лучник', assassin: 'Ассасин', cavalry: 'Конница', universal: 'Универсал',
+      fire: 'Огонь', ice: 'Лёд', lightning: 'Молния',
       all: 'Все',
       mythic: '💎 Мифик',
       legendary: '🔴 Легенд.',

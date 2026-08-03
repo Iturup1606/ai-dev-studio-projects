@@ -12818,3 +12818,83 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   background: rgba(16, 40, 70, 0.95); border: 1px solid rgba(110, 200, 255, 0.6);
   font-size: 8px; font-weight: 800; color: #bcd4f0; white-space: nowrap;
 }
+
+/* ─── Стихии (1.9.44) ───────────────────────────────────────────────────────
+   Стихий три и они решают исход боя: огонь → лёд → молния → огонь, +10% в PvP
+   и башне, плюс прибавка отряду из трёх героев одной стихии. Значок обязан
+   читаться на карточке, иначе механика снова окажется невидимой — как было со
+   строем. Лорный значок стоит слева сверху, механический ставим справа. */
+.element-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 2;
+  display: inline-flex;
+  line-height: 0;
+}
+/* Подложки под значком нет: иконки нарисованы с прозрачным фоном и своей
+   обводкой. Оставляем только свечение — оно отделяет значок от портрета. */
+.element-badge--fire .element-icon { filter: drop-shadow(0 0 3px rgba(255, 122, 60, 0.9)); }
+.element-badge--ice .element-icon { filter: drop-shadow(0 0 3px rgba(94, 200, 255, 0.9)); }
+.element-badge--lightning .element-icon { filter: drop-shadow(0 0 3px rgba(255, 210, 74, 0.9)); }
+/* Значок стихии — картинка внутри .cdx-card-img, где действует правило
+   «img на всю карточку». Поэтому размер задаём явно и с приоритетом, иначе
+   иконка растягивается на весь портрет героя. */
+.element-icon,
+.cdx-card-img .element-icon,
+.codex-hero-slot__portrait .element-icon {
+  width: var(--element-icon-size, 18px);
+  height: var(--element-icon-size, 18px);
+  object-fit: contain;
+  object-position: center;
+  filter: none;
+  flex: 0 0 auto;
+}
+
+/* В кнопке фильтра значок идёт в строку с подписью, без кружка и позиции. */
+.cdx-filter-btn .element-icon { vertical-align: middle; margin-right: 3px; }
+
+/* Подсказка «отряд одной стихии» на экране отряда. */
+.squad-element-bonus {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(150, 116, 62, 0.5);
+  background: rgba(24, 17, 12, 0.9);
+  font-size: 9.5px;
+  color: #e8d5ae;
+  white-space: nowrap;
+}
+
+/* Три ряда фильтров героев вместо одной ленты (1.9.44). */
+.codex-filter-row--grouped { align-items: center; margin-bottom: 2px; }
+.codex-filter-row__label {
+  flex: 0 0 auto;
+  margin-right: 4px;
+  font-size: 9px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: rgba(230, 214, 190, 0.5);
+  white-space: nowrap;
+}
+/* Стихия квадратиком в углу карточки — видно прямо в списке. */
+.cdx-card-elem { top: 4px; right: 4px; }
+
+/* Синергия одностихийного отряда — пометка прямо на строю (1.9.44). */
+.squads-panel__synergy {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(150, 116, 62, 0.55);
+  background: rgba(24, 17, 12, 0.92);
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #e8d5ae;
+  white-space: nowrap;
+}

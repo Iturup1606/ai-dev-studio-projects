@@ -1250,13 +1250,14 @@ export default function BattleScene({
         });
       }
 
-      // P1.1: плашка стихийной/ролевой эффективности (механика уже была скрыта).
-      if (offensive && Number(entry.damage) > 0 && (entry.elementCounter || entry.roleCounter)) {
+      // Плашка ролевой контры. 1.9.44: стихийной ветки больше нет — владелец
+      // убрал кольцо камень-ножницы-бумага, стихия влияет только через синергию
+      // отряда, а она к отдельному удару не относится.
+      if (offensive && Number(entry.damage) > 0 && entry.roleCounter) {
         const tagId = ++dmgIdRef.current;
-        const tagText = entry.elementCounter ? t('battleScene.effective') : t('battleScene.counter');
         setDamageNumbers((prev) => [...prev, {
-          id: tagId, unitKey: targetKey, text: tagText,
-          color: entry.elementCounter ? '#ffd54a' : '#7ec8ff', size: '12px', kind: 'counter-tag',
+          id: tagId, unitKey: targetKey, text: t('battleScene.counter'),
+          color: '#7ec8ff', size: '12px', kind: 'counter-tag',
         }]);
         schedule(() => setDamageNumbers((prev) => prev.filter((d) => d.id !== tagId)), 1150 / playbackSpeed);
       }

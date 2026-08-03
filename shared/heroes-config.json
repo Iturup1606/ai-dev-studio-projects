@@ -90,7 +90,7 @@
       ],
       "maxStars": 5,
       "tier": 2,
-      "backendElement": "neutral",
+      "backendElement": "fire",
       "base": {
         "str": 9,
         "int": 6,
@@ -451,7 +451,7 @@
       ],
       "maxStars": 5,
       "tier": 2,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 9,
         "int": 5,
@@ -548,7 +548,7 @@
       ],
       "maxStars": 5,
       "tier": 3,
-      "backendElement": "neutral",
+      "backendElement": "ice",
       "base": {
         "str": 13,
         "int": 7,
@@ -1490,7 +1490,7 @@
       ],
       "maxStars": 5,
       "tier": 4,
-      "backendElement": "fire",
+      "backendElement": "ice",
       "base": {
         "str": 21,
         "int": 8,
@@ -1580,7 +1580,7 @@
       ],
       "maxStars": 5,
       "tier": 4,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 19,
         "int": 9,
@@ -1676,7 +1676,7 @@
       ],
       "maxStars": 5,
       "tier": 4,
-      "backendElement": "neutral",
+      "backendElement": "ice",
       "base": {
         "str": 11,
         "int": 20,
@@ -1782,7 +1782,6 @@
     },
     {
       "heroId": "pale_frost_shaman",
-      "combatRole": "mage",
       "name": "Pale Frost Shaman",
       "portrait": "/images/heroes/pale_frost_shaman.webp",
       "battleSide": "/images/heroes/battle-stance/pale_frost_shaman.webp",
@@ -1875,11 +1874,12 @@
         "agi": 13,
         "acc": 12
       },
-      "catalogId": 20
+      "catalogId": 20,
+      "combatRole": "mage"
     },
     {
       "heroId": "plague_hex_witch",
-      "combatRole": "mage",
+      "combatRole": "support",
       "name": "Plague Hex Witch",
       "portrait": "/images/heroes/plague_hex_witch.webp",
       "battleSide": "/images/heroes/battle-stance/plague_hex_witch.webp",
@@ -1961,7 +1961,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "ice",
       "base": {
         "str": 12,
         "int": 26,
@@ -2258,7 +2258,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "fire",
+      "backendElement": "lightning",
       "base": {
         "str": 27,
         "int": 9,
@@ -2357,7 +2357,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 13,
         "int": 24,
@@ -3695,7 +3695,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "ice",
       "base": {
         "str": 11,
         "int": 23,
@@ -3976,7 +3976,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "fire",
+      "backendElement": "ice",
       "base": {
         "str": 21,
         "int": 10,
@@ -4261,7 +4261,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 9,
         "int": 24,
@@ -4452,7 +4452,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "ice",
       "base": {
         "str": 23,
         "int": 11,
@@ -4540,7 +4540,7 @@
       ],
       "maxStars": 10,
       "tier": 5,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 21,
         "int": 9,
@@ -4847,7 +4847,7 @@
       },
       "maxStars": 10,
       "tier": 6,
-      "backendElement": "neutral",
+      "backendElement": "lightning",
       "base": {
         "str": 15,
         "int": 32,
@@ -5065,6 +5065,107 @@
         "acc": 9
       },
       "catalogId": 50
+    },
+    {
+      "heroId": "frozen_aegis_archon",
+      "combatRole": "support",
+      "name": "Frozen Aegis Archon",
+      "portrait": "/images/heroes/frozen_aegis_archon.webp",
+      "battleSide": "/images/heroes/battle-stance/frozen_aegis_archon.webp",
+      "class": "маг",
+      "rarity": "legendary",
+      "stats": {
+        "str": 240,
+        "int": 1300,
+        "sta": 952,
+        "agi": 430,
+        "acc": 300
+      },
+      "combatProfile": {
+        "hp": 38680,
+        "atk": 2604,
+        "def": 561,
+        "spd": 430,
+        "crit": 12,
+        "int": 1300
+      },
+      "element": "❄️",
+      "elementLabel": "Eternal Ice",
+      "role": "Support",
+      "skills": [
+        {
+          "slot": 1,
+          "icon": "🛡️",
+          "name": "Aegis of Eternal Ice",
+          "desc": "Raises a wall of eternal ice: shields the whole squad and draws enemy blows onto the Archon.",
+          "unlockLevel": 1,
+          "damagePct": 0,
+          "healPct": 38,
+          "durationTurns": 2,
+          "cooldown": 3,
+          "behavior": {
+            "shield": true,
+            "taunt": true,
+            "teamHeal": true
+          }
+        },
+        {
+          "slot": 2,
+          "icon": "❄️",
+          "name": "Glacial Verdict",
+          "desc": "Passes frozen judgement on all enemies: ice damage with a chance to freeze.",
+          "unlockLevel": 1,
+          "damagePct": 206,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 3,
+          "behavior": {
+            "aoe": true,
+            "freeze": true
+          }
+        },
+        {
+          "slot": 3,
+          "icon": "🔷",
+          "name": "Runic Veil",
+          "desc": "A veil of frost runes: raises squad defence and strips curses.",
+          "unlockLevel": 5,
+          "damagePct": 0,
+          "healPct": 24,
+          "durationTurns": 3,
+          "cooldown": 4,
+          "behavior": {
+            "buffDef": true,
+            "cleanse": true
+          }
+        },
+        {
+          "slot": 4,
+          "icon": "🧊",
+          "name": "Unbreakable Glacier",
+          "desc": "Becomes a living glacier: returns part of the damage taken and chills attackers.",
+          "unlockLevel": 10,
+          "damagePct": 0,
+          "healPct": 0,
+          "durationTurns": 3,
+          "cooldown": 5,
+          "behavior": {
+            "reflect": true,
+            "slow": true
+          }
+        }
+      ],
+      "maxStars": 10,
+      "tier": 5,
+      "backendElement": "ice",
+      "base": {
+        "str": 12,
+        "int": 18,
+        "sta": 70,
+        "agi": 16,
+        "acc": 13
+      },
+      "catalogId": 54
     }
   ]
 }
