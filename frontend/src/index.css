@@ -12766,3 +12766,40 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 }
 .squad-switch__btn:disabled { opacity: 0.6; cursor: default; }
 .squad-switch__err { margin: 4px 0 0; font-size: 10px; color: #ff8a6a; }
+
+/* Защитный отряд PvP (1.9.40). Раньше город оборонял боевой состав, и
+   перестановка отряда под подземелье молча меняла защиту на всю ночь. */
+.defense-squad { margin: 6px 0 10px; }
+.defense-squad__head {
+  width: 100%;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 160, 220, 0.35);
+  background: rgba(14, 20, 34, 0.8);
+  color: #d8c7a6; cursor: pointer; text-align: left;
+}
+.defense-squad__title { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.defense-squad__state { flex: 1 1 auto; min-width: 0; font-size: 11px; opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.defense-squad__chev { opacity: 0.6; }
+.defense-squad__hint { margin: 6px 0 4px; font-size: 10.5px; color: rgba(230, 214, 190, 0.6); }
+.defense-squad__err { margin: 0 0 4px; font-size: 10.5px; color: #ff8a6a; }
+.defense-squad__grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.defense-squad__hero {
+  position: relative; width: 62px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 4px; border-radius: 9px;
+  border: 1px solid rgba(150, 116, 62, 0.35);
+  background: rgba(18, 13, 11, 0.85);
+  color: #d8c7a6; cursor: pointer;
+}
+.defense-squad__hero img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; }
+.defense-squad__name { font-size: 9px; line-height: 1.1; text-align: center; }
+.defense-squad__hero.is-on { border-color: rgba(110, 200, 255, 0.9); box-shadow: 0 0 8px rgba(110, 200, 255, 0.3); }
+.defense-squad__hero:disabled { opacity: 0.45; cursor: default; }
+.defense-squad__slot {
+  position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+  padding: 0 5px; border-radius: 999px;
+  background: rgba(16, 40, 70, 0.95); border: 1px solid rgba(110, 200, 255, 0.6);
+  font-size: 8px; font-weight: 800; color: #bcd4f0; white-space: nowrap;
+}

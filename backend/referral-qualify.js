@@ -39,16 +39,26 @@ function createReferralQualifier(deps) {
       if (referrer.referralDevices.includes(dev)) return;              // это устройство уже засчитано
     }
 
+    // Устройство прошло проверки — реферал НАСТОЯЩИЙ. Дальше он обязан быть
+    // учтён везде, кроме собственно награды.
+    if (dev) referrer.referralDevices.push(dev);
+    referrer.referralCount = (referrer.referralCount || 0) + 1;
+    // 1.9.40 (жалоба игроков «друг не добавляется в конкурс»): конкурс
+    // «Кровавый Призыв» считается ДО дневного капа. Кап в 10 наград — защита
+    // от фарма наградами, а не ограничение соревнования: раньше он стоял выше
+    // по коду и одним `return` выбрасывал друга и из счётчика, и из конкурса.
+    // Починить это было нельзя повтором — referralPending гасится первой
+    // строкой settleReferral, и одиннадцатый друг терялся НАВСЕГДА.
+    bumpContestReferral(referrer);
+
     const today = todayStr();
     if (referrer.referralRewardDay !== today) {
       referrer.referralRewardDay = today;
       referrer.referralRewardCount = 0;
     }
+    // Кап исчерпан — награды сегодня больше нет, но друг уже засчитан выше.
     if ((referrer.referralRewardCount || 0) >= REFERRAL_DAILY_QUALIFIED_CAP) return;
-
-    if (dev) referrer.referralDevices.push(dev);
     referrer.referralRewardCount = (referrer.referralRewardCount || 0) + 1;
-    referrer.referralCount = (referrer.referralCount || 0) + 1;
     // 1.5.8: реф-награда приходит письмом с кнопкой «Забрать» (реферер обычно
     // офлайн в момент квалификации друга). Кап 💎 применяется при доставке.
     const refRewards = { crystals: 0, gold: 0, summonCards: 0 };
@@ -60,8 +70,6 @@ function createReferralQualifier(deps) {
       if (reward.summonCards) refRewards.summonCards += reward.summonCards;
     });
     deliverRewardMail(referrer, { title: 'Награда за приглашённого друга', body: 'Ваш друг достиг нужного уровня — заберите награду!', rewards: refRewards, source: 'referral' });
-    // Конкурс «Кровавый Призыв»: засчитываем квалифицированного реферала в текущий месяц.
-    bumpContestReferral(referrer);
   }
 
   /**

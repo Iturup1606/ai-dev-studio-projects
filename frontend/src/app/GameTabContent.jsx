@@ -267,6 +267,7 @@ export default function GameTabContent(props) {
         ultimateTactics={user.ultimateTactics}
         squads={user.squads}
         squadPowers={user.squadPowers}
+        defenseSquad={user.defenseSquad}
         mapDailyAttempts={user.mapDailyAttempts}
         onMapBattle={handleMapBattle}
         mapBattleResult={mapBattleResult}

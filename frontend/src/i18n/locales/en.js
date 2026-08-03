@@ -956,6 +956,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   battle: {
+    defense: {
+      title: 'City defence',
+      usingBattleSquad: 'defended by your battle squad',
+      hint: 'Pick up to {n} heroes — they defend when you are attacked. The first stands in front.',
+      error: 'Could not save the defence',
+    },
     squadSwitch: 'Squad for battle:',
     ultimate: {
       title: 'Ultimate tactic',

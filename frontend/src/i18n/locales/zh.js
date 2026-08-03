@@ -956,6 +956,12 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   battle: {
+    defense: {
+      title: '城池防守',
+      usingBattleSquad: '由出战小队防守',
+      hint: '最多选择 {n} 名英雄进行防守。第一位站在前排。',
+      error: '无法保存防守阵容',
+    },
     squadSwitch: '出战小队：',
     ultimate: {
       title: '终结技策略',

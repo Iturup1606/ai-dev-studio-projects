@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { resolveDefenders } = require('../defense-squad');
 const { hashBattleLog } = require('../battle-log');
 const {
   estimateBattlerPower, ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP,
@@ -763,7 +764,15 @@ function registerBattleRoutes(app, deps) {
     // STORAGE_CONFLICT («Save conflict») и вся атака срывалась.
     const oppUser = opponentId ? await findUser(opponentId, { fresh: true }) : null;
     if (oppUser) {
-      const oppBuilt = buildPlayerBattleTeam(oppUser, { isPvp: true });
+      // 1.9.40: город обороняет ЗАЩИТНЫЙ отряд. Раньше защищался боевой — тот
+      // самый, которым игрок сам ходит в атаку: развести состав под урон и под
+      // оборону было нельзя, а перестановка отряда под подземелье молча меняла
+      // защиту города. Пустой защитный отряд → боевой, как было.
+      const defenders = resolveDefenders(oppUser, resolveBattleTeamUids(oppUser));
+      const oppBuilt = buildPlayerBattleTeam(oppUser, {
+        isPvp: true,
+        heroUids: defenders.length ? defenders : null,
+      });
       if (oppBuilt.ok) {
         enemyTeam = oppBuilt.team;
       } else {

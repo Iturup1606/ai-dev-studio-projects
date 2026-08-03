@@ -331,6 +331,7 @@ const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
 const { publicTactics, normalizeTactic, TACTICS } = require('./ultimate-tactics');
+const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
 const GAME_CONFIG_VERSION = 'cfg-v3';
@@ -2745,6 +2746,7 @@ function publicState(user, { lite = false } = {}) {
     loginStreak: user.loginStreak || 0,
     dailyStreak: publicStreak(user),
     ultimateTactics: publicTactics(user.ultimateTactic),
+    defenseSquad: publicDefenseSquad(user),
     weeklyGoals: publicWeeklyGoals(user),
     dailyClaimedToday: !!user.dailyClaimedToday,
     // Остаток дневного лимита золотого алтаря и флаг обрезки оффлайн-дохода капом 12ч.
@@ -3430,6 +3432,18 @@ app.post('/api/hero/squads/update', (req, res) => {
 // вручную. Теперь отряды меняются местами: активным становится выбранный.
 // 1.9.40: тактика ультимейта. Живой кнопки быть не может — бой считается
 // целиком за один вызов; игрок выбирает ПРАВИЛО траты ярости до боя.
+// 1.9.40: защитный отряд PvP. До этого город оборонял боевой состав — тот, что
+// игрок собирал для атаки, и перестановка под подземелье молча меняла защиту.
+app.post('/api/battle/defense-squad', (req, res) => {
+  const { userId, heroIds } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  const result = updateDefenseSquad(user, heroIds);
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ ok: true, defenseSquad: publicDefenseSquad(user), user: publicState(user) });
+});
+
 app.post('/api/battle/ultimate-tactic', (req, res) => {
   const { userId, tactic } = req.body || {};
   const user = req.gameUser || users[userId];
