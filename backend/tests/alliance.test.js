@@ -476,11 +476,13 @@ describe('alliance chest claim route — дневной кап алмазов', 
   const { registerAllianceRoutes } = require('../routes/alliance');
   const { economyDayKey } = require('../economy-limits');
 
-  it('алмазы гильд-сундука проходят через capRewardCrystals', async () => {
+  it('алмазы гильд-сундука выдаются полностью — дневной кап их не режет', async () => {
     const user = mockUser('cap_u1');
     user.resources.crystals = 0;
     user.guildId = 'g1';
-    // Кап 500/день почти исчерпан: из 5 алмазов сундука доступен только 1.
+    // 1.9.44 (решение владельца): дневной потолок алмазов остался ТОЛЬКО на
+    // арене. Даже с исчерпанным дневным счётчиком сундук альянса обязан выдать
+    // всё — раньше игрок получал 1 алмаз вместо 5 и не понимал почему.
     user.econCrystalDay = { day: economyDayKey(), total: 499 };
     const guild = alliance.ensureAllianceGuild(mockGuild('cap_u1'));
     const chest = alliance.spawnAllianceChest(guild, 'test', { crystals: 5 });
@@ -508,8 +510,8 @@ describe('alliance chest claim route — дневной кап алмазов', 
       });
       assert.equal(res.status, 200);
       const body = await res.json();
-      assert.equal(body.rewards.crystals, 1, 'сверх капа обрезано до остатка');
-      assert.equal(user.resources.crystals, 1, 'начислен только остаток капа');
+      assert.equal(body.rewards.crystals, 5, 'сундук выдаёт всё, кап его не трогает');
+      assert.equal(user.resources.crystals, 5, 'начислено полностью');
     } finally {
       server.close();
     }

@@ -234,9 +234,15 @@ describe('технологии альянса — реальные эффект�
   it('applyPassiveIncome применяет альянс-бонус к доходу', () => {
     const fnStart = SERVER_SRC.indexOf('function applyPassiveIncome(user)');
     assert.ok(fnStart > 0);
-    const fn = SERVER_SRC.slice(fnStart, fnStart + 2200);
+    // Окно берём до следующей функции, а не фиксированной длиной: прежние 2200
+    // символов однажды обрезали проверку на середине — комментарий внутри
+    // applyPassiveIncome вырос, и маркер начисления «исчез».
+    const rest = SERVER_SRC.slice(fnStart + 1);
+    const nextFn = rest.indexOf('\nfunction ');
+    const fn = SERVER_SRC.slice(fnStart, nextFn > 0 ? fnStart + 1 + nextFn : fnStart + 4000);
     assert.ok(fn.includes('allianceIncomeBonusPct'), 'harvest_rite применяется к пассивному доходу');
-    assert.ok(fn.indexOf('allianceIncomeBonusPct') < fn.indexOf('creditCapped'), 'бонус применяется до начисления');
+    // 1.9.44: потолков хранилища больше нет, начисление называется credit().
+    assert.ok(fn.indexOf('allianceIncomeBonusPct') < fn.indexOf("credit('gold'"), 'бонус применяется до начисления');
   });
 
   it('forge_pact снижает стоимость апгрейда зданий игрока', async () => {

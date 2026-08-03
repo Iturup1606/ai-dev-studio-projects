@@ -252,7 +252,7 @@ function registerGuildRoutes(app, deps) {
       const m = users[uid] || (findUser ? await findUser(uid) : null);
       if (!m?.resources) continue;
       m.resources.gold += Math.round(killReward.gold * 0.5 * share);
-      m.resources.crystals += capRewardCrystals(m, Math.round(killReward.crystals * 0.5 * share));
+      m.resources.crystals += Math.round(killReward.crystals * 0.5 * share);
       addBloodRubies(m, Math.round(killReward.bloodRubies * 0.5 * share), 'guild_boss_partial');
       paid.push(uid);
     }
@@ -900,7 +900,7 @@ function registerGuildRoutes(app, deps) {
       const retryReward = prevShared.attackerReward || rewardAll;
       if (defeated && retryReward) {
         user.resources.gold     += retryReward.gold;
-        user.resources.crystals += capRewardCrystals(user, retryReward.crystals);
+        user.resources.crystals += retryReward.crystals;
         addBloodRubies(user, retryReward.bloodRubies, 'guild_boss_kill');
         ensureUserMaterials(user);
         // Усиленный сундук — топ-3 по урону (старые маркеры без флага — как раньше).
@@ -939,7 +939,7 @@ function registerGuildRoutes(app, deps) {
             bloodRubies: Math.round(rewardAll.bloodRubies * mult),
           };
           m.resources.gold     += personal.gold;
-          m.resources.crystals += capRewardCrystals(m, personal.crystals);
+          m.resources.crystals += personal.crystals;
           addBloodRubies(m, personal.bloodRubies, 'guild_boss_kill');
           if (rank <= 2) {
             const drop = grantBossChestDrop(m, 'enhanced');

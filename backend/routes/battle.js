@@ -626,7 +626,7 @@ function registerBattleRoutes(app, deps) {
       // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
       const farmFactorApplied = consumeFarmBattle(user);
       const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
-      if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals);
+      if (scaledReward.crystals) scaledReward.crystals = scaledReward.crystals;
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_pve_win',
         requestId,
@@ -826,6 +826,11 @@ function registerBattleRoutes(app, deps) {
     // Поражение не даёт наград (1.3.3) — только победа.
     const reward = won ? { gold: 150 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER, crystals: 8 } : {};
     if (won) {
+      // 1.9.44 (решение владельца): дневной потолок алмазов остался ТОЛЬКО
+      // здесь, на арене. Задания, подземелье, башня, боссы и альянс выдают
+      // алмазы полностью: игрок выполнял задание и не получал ничего, а
+      // причину узнать было неоткуда. Арена ограничена своей энергией боёв,
+      // поэтому потолок тут не мешает, а страхует от накрутки рейтингом.
       if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals);
       ac.applyResourceChange(user, reward, {
         actionType: 'battle_pvp_win',
@@ -1025,7 +1030,7 @@ function registerBattleRoutes(app, deps) {
       // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
       const farmFactorApplied = consumeFarmBattle(user);
       const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
-      if (scaledReward.crystals) scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals);
+      if (scaledReward.crystals) scaledReward.crystals = scaledReward.crystals;
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_tower_win',
         requestId,

@@ -1694,22 +1694,25 @@ function applyPassiveIncome(user) {
     // «Был онлайн» для списка активности альянса.
     alliance.touchAllianceActivity(user, now);
   }
-  // Пассивный доход начисляется только до капа. Баланс выше капа (награды,
-  // сбор с территорий) НЕ срезается — честно заработанное больше не сгорает.
-  const creditCapped = (key, delta, cap) => {
-    const cur = user.resources[key] || 0;
-    if (cur >= cap) return;
-    user.resources[key] = Math.min(cap, cur + Math.max(0, delta));
+  // 1.9.44 (решение владельца): потолков хранилища БОЛЬШЕ НЕТ.
+  //
+  // Жалоба игрока: «железо не растёт выше 2.7М с самого утра, хоть сундуки
+  // открывай». Так и работало: пассивный доход останавливался на потолке
+  // хранилища, а награды и сбор с территорий потолок превышать МОГЛИ. Игрок
+  // оказывался выше потолка — и добыча переставала приходить совсем, при том
+  // что шапка исправно рисовала «+53.3K/ч». Понять причину было неоткуда.
+  //
+  // Теперь доход начисляется целиком и всегда. Очки сокровищницы за
+  // переполнение больше не капают (переполнения не существует) — их по-прежнему
+  // дают ручные пожертвования, routes/buildings.js.
+  const credit = (key, delta) => {
+    user.resources[key] = (user.resources[key] || 0) + Math.max(0, delta);
   };
-  creditCapped('gold', income.gold * sec, goldCapFor(user));
-  creditCapped('iron', (income.iron || 0) * sec, ironCapFor(user));
+  credit('gold', income.gold * sec);
+  credit('iron', (income.iron || 0) * sec);
+  credit('wood', (income.wood || 0) * sec);
+  credit('stone', (income.stone || 0) * sec);
   applyTerritoryAutoCollect(user, sec, territoryHelpers());
-  // Дерево/камень — через сокровищницу: до капа на баланс, переполнение
-  // пассивной добычи → 55% в очки сокровищницы (economy-features).
-  tryAutoTreasuryOverflow(user, {
-    wood: woodCapFor(user),
-    stone: stoneCapFor(user),
-  }, income, sec);
   recordEconomyDelta(user, {
     gold: Math.max(0, user.resources.gold - beforePassive.gold),
     wood: Math.max(0, user.resources.wood - beforePassive.wood),
@@ -4928,7 +4931,7 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
       // его раньше обходили.
       const chestCrystalMax = remoteConfig.cfg('economy.chestCrystalMax', 15);
       scaledTotal.crystals = Math.min(chestCrystalMax * toOpen, scaledTotal.crystals || 0);
-      scaledTotal.crystals = capRewardCrystals(user, scaledTotal.crystals);
+      scaledTotal.crystals = scaledTotal.crystals;
       ac.applyResourceChange(user, scaledTotal, {
         actionType: 'chest_open',
         requestId,
@@ -5616,7 +5619,7 @@ app.post('/api/wheel/spin', (req, res) => {
   const segment = rollWheelSegment();
   const r = { ...segment.reward };
   if (r.crystals) r.crystals = Math.round(r.crystals * (1 + getResearchEffect(user, 'fortune')));
-  if (r.crystals) r.crystals = capRewardCrystals(user, r.crystals);
+  if (r.crystals) r.crystals = r.crystals;
   const rewardDeltas = {};
   if (r.gold) rewardDeltas.gold = r.gold;
   if (r.wood) rewardDeltas.wood = r.wood;

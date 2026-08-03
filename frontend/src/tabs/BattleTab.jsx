@@ -519,6 +519,8 @@ export default function BattleTab({
         battleMode={battleMode}
         onBattleModeChange={setBattleMode}
         fightBusy={fightBusy}
+        territorySquads={territorySquads}
+        freeSquads={freeSquads}
       />
     );
   }
@@ -1170,6 +1172,11 @@ export function TowerTab({
   fightBusy = false,
   fightError = null,
   onClearFightError,
+  // 1.9.44: башня показывает тот же отряд, что и остальные режимы, а значит
+  // ей нужна та же подсказка «отряд на шахте». Без этих пропсов разметка
+  // ссылалась на необъявленные переменные и вкладка падала в ошибку.
+  territorySquads,
+  freeSquads,
 }) {
   const { t } = useI18n();
   const [selectedFloor, setSelectedFloor] = useState(null);

@@ -46,7 +46,7 @@ function registerQuestRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     ensureAccountExpertise(user);
     const reward = scaleRewardsByAccountTalents({ ...def.reward }, user.expertise);
-    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals);
+    if (reward.crystals) reward.crystals = reward.crystals;
     ac.applyResourceChange(user, reward, {
       actionType: 'daily_activity_claim',
       requestId,
@@ -101,7 +101,7 @@ function registerQuestRoutes(app, deps) {
     ensureAccountExpertise(user);
     const scaledReward = scaleRewardsByAccountTalents(def.reward, user.expertise);
     if (scaledReward.crystals) {
-      scaledReward.crystals = capRewardCrystals(user, scaledReward.crystals);
+      scaledReward.crystals = scaledReward.crystals;
     }
     ac.applyResourceChange(user, scaledReward, {
       actionType: 'quest_claim',
@@ -160,7 +160,7 @@ function registerQuestRoutes(app, deps) {
       crystals: bonusCrystals,
     }, user.expertise);
     if (scaledDailyReward.crystals) {
-      scaledDailyReward.crystals = capRewardCrystals(user, scaledDailyReward.crystals);
+      scaledDailyReward.crystals = scaledDailyReward.crystals;
     }
     ac.applyResourceChange(user, scaledDailyReward, {
       actionType: 'daily_claim',
@@ -176,7 +176,7 @@ function registerQuestRoutes(app, deps) {
     const pending = pendingMilestone(user);
     if (pending) {
       markMilestone(user, pending.day);
-      const mile = { crystals: capRewardCrystals(user, pending.crystals), summonCards: pending.summonCards };
+      const mile = { crystals: pending.crystals, summonCards: pending.summonCards };
       ac.applyResourceChange(user, mile, {
         actionType: 'daily_streak_milestone',
         requestId,
@@ -213,7 +213,7 @@ function registerQuestRoutes(app, deps) {
     if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
 
     const reward = { ...result.reward };
-    if (reward.crystals) reward.crystals = capRewardCrystals(user, reward.crystals);
+    if (reward.crystals) reward.crystals = reward.crystals;
     ac.applyResourceChange(user, reward, {
       actionType: 'weekly_goal_claim',
       requestId: req.securityContext?.requestId,

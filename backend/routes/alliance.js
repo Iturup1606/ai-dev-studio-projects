@@ -354,7 +354,7 @@ function registerAllianceRoutes(app, deps) {
     const rewards = result.rewards || {};
     // Наградные алмазы — через единый дневной кап 200 (как прочие награды),
     // иначе гильд-сундуки обходили лимит экономики.
-    rewards.crystals = capRewardCrystals(user, rewards.crystals || 0);
+    rewards.crystals = rewards.crystals || 0;
     applyResourceChange(user, {
       gold: rewards.gold || 0,
       wood: rewards.wood || 0,

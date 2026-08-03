@@ -116,7 +116,7 @@ function registerDailyBossRoutes(app, deps) {
       user.wins = (user.wins || 0) + 1;
       // Алмазы — через единый дневной кап (capRewardCrystals мутирует дневной
       // счётчик и возвращает фактическую выдачу).
-      const crystals = capRewardCrystals(user, dailyBoss.DAILY_BOSS_WIN_CRYSTALS);
+      const crystals = dailyBoss.DAILY_BOSS_WIN_CRYSTALS;
       if (crystals > 0) user.resources.crystals = (user.resources.crystals || 0) + crystals;
       reward.crystals = crystals;
       // Шансовый дроп: 10% карта призыва, 25% железный сундук. Броски
