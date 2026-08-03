@@ -464,7 +464,7 @@ for (const dir of imageDirs) {
 // ============================================================
 //  СПРАВОЧНИКИ
 // ============================================================
-const MAX_BUILDING_LEVEL = 20;
+const { MAX_BUILDING_LEVEL, buildingDiscount, publicCastleBonuses } = require('./building-bonuses');
 const MAX_CASTLE_LEVEL = 20;
 // Крафт по редкости открывается уровнем ЗДАНИЯ КУЗНИЦЫ (user.buildings.kuznitsa),
 // не замка (1.5.8): common@1, uncommon@3, rare@5, epic@7, legendary@10, mythic@13.
@@ -2852,6 +2852,10 @@ function publicState(user, { lite = false } = {}) {
     locale: user.locale || 'en',
     castleTreasury: publicCastleTreasury(user),
     castleInvestment: publicCastleInvestment(user),
+    // 1.9.43: бонусы зданий считает сервер. Клиент раньше держал свою копию
+    // формул, она отстала от баланса, и панель обещала −36% крафта при
+    // настоящих −11,8% и добычу вдвое с лишним выше реальной.
+    castleBonuses: publicCastleBonuses(user),
     lord: publicLordState(user),
     mapProgress: ensureMapProgress(user),
     // 1.9.39: карты открываются уровнем героя, а не прохождением предыдущей.
@@ -4458,13 +4462,10 @@ function applyEquipmentToTeam(team, user) {
 // половины, и цена крафта переставала что-либо значить. Теперь ровная линейка
 // от 0% на 1 уровне до BUILDING_MAX_DISCOUNT на максимальном — промежуточные
 // уровни подстроены пропорционально (10 уровень ≈ 11.8%).
-const BUILDING_MAX_DISCOUNT = 0.25;
-
-function buildingDiscount(level) {
-  const lvl = Math.max(1, Math.min(MAX_BUILDING_LEVEL, Number(level) || 1));
-  return ((lvl - 1) / (MAX_BUILDING_LEVEL - 1)) * BUILDING_MAX_DISCOUNT;
-}
-
+//
+// 1.9.43: сама формула переехала в building-bonuses.js. Пока она жила здесь,
+// hero-progression.js завёл собственную скидку лаборатории и разошёлся с той,
+// по которой списывают алмазы.
 function kuznitsaDiscount(user) {
   return buildingDiscount(user.buildings?.kuznitsa?.level || 1);
 }

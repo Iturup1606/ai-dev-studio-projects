@@ -222,6 +222,10 @@ export default function GameTabContent(props) {
         heroes={user.heroes}
         userId={userId}
         myPower={power}
+        // 1.9.43: отряд на шахте воевать не может — экран боя должен знать об
+        // этом ДО нажатия, иначе игрок упирается в отказ сервера.
+        territorySquads={user.territorySquads}
+        freeSquads={user.freeSquads}
         pveTier={user.pveTier || 0}
         onPve={handlePve}
         onPvp={handlePvp}

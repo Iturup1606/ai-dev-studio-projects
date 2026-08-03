@@ -57,16 +57,18 @@ describe('шаг уровня навыка', () => {
 
 describe('скидка зданий', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  // Функция живёт в server.js (там же, где крафт), поэтому проверяем её формулу
-  // по исходнику: поднимать весь сервер ради трёх чисел незачем.
-  const MAX_LEVEL = 20;
-  const MAX_DISCOUNT = 0.25;
-  const discount = (lvl) => ((Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1) / (MAX_LEVEL - 1)) * MAX_DISCOUNT;
+  // 1.9.43: формула переехала из server.js в building-bonuses.js — единый
+  // источник правды по бонусам зданий. Проверяем саму функцию, а не текст
+  // исходника: так тест переживёт следующий переезд.
+  const { buildingDiscount, MAX_BUILDING_LEVEL, BUILDING_MAX_DISCOUNT } = require('../building-bonuses');
+  const MAX_LEVEL = MAX_BUILDING_LEVEL;
+  const MAX_DISCOUNT = BUILDING_MAX_DISCOUNT;
+  const discount = buildingDiscount;
 
   it('потолок ровно 25%, а не 60%', () => {
-    assert.match(SRC, /const BUILDING_MAX_DISCOUNT = 0\.25;/);
-    assert.ok(!/Math\.min\(0\.6, \(lvl - 1\) \* 0\.04\)/.test(SRC), 'старая формула 4%/ур. с потолком 60% удалена');
+    assert.equal(BUILDING_MAX_DISCOUNT, 0.25);
     assert.equal(discount(MAX_LEVEL), MAX_DISCOUNT);
+    assert.ok(discount(MAX_LEVEL + 5) === MAX_DISCOUNT, 'выше максимума скидка не растёт');
   });
 
   it('первый уровень не даёт скидки, промежуточные — пропорционально', () => {
@@ -81,6 +83,11 @@ describe('скидка зданий', () => {
   it('лаборатория считается по той же формуле — 60% скидки на алмазы больше нет', () => {
     assert.match(SRC, /const labDiscount = buildingDiscount\(labLevel\);/);
     assert.ok(!/Math\.min\(0\.6, labLevel \* 0\.04\)/.test(SRC));
+    // 1.9.43: та же формула должна стоять и на ПОКАЗЕ цены навыка. Своя копия
+    // в hero-progression.js обещала игроку −40% при списании −11.8%.
+    const PROG = fs.readFileSync(path.join(__dirname, '..', 'hero-progression.js'), 'utf8');
+    assert.match(PROG, /const labDiscount = buildingDiscount\(labLevel\);/);
+    assert.ok(!/Math\.min\(0\.6, labLevel \* 0\.04\)/.test(PROG), 'старая формула показа удалена');
   });
 
   it('витрина кузницы считает скидку так же, как сервер', () => {

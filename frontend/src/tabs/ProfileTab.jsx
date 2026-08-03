@@ -1341,33 +1341,40 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // Реальные бонусы построек — те же формулы, что и в бэкенде/фронте, показываем честно
-  const kazarmaLvl = buildings?.kazarma?.level || 1;
-  const kuznitsaLvl = buildings?.kuznitsa?.level || 1;
-  const akademiyaLvl = buildings?.akademiya?.level || 1;
-  const laboratoriyaLvl = buildings?.laboratoriya?.level || 1;
-  const arenaLvl = buildings?.arena?.level || 1;
-  const sokrovLvl = buildings?.sokrovischnitsa?.level || 1;
-  const goldMineLvl = buildings?.gold_mine?.level || 1;
-  const sawmillLvl = buildings?.sawmill?.level || 1;
-  const quarryLvl = buildings?.quarry?.level || 1;
-  const ironMineLvl = buildings?.iron_mine?.level || 1;
-  // Зеркало backend RESOURCE_BUILDING_GROWTH (economy.js): +45% добычи за уровень.
-  const productionRate = (base, level) => Math.round(base * Math.pow(1.45, level - 1));
-
-  // Сгенерированные иконки вместо emoji (1.5.7) — все прозрачные, без чёрных боксов.
-  const castleBonuses = [
-    { img:'/images/ui/misc/icon-sword.webp', key:'kazarma', lvl:kazarmaLvl, params:{ dmg:kazarmaLvl*3, hp:kazarmaLvl*5 } },
-    { img:'/images/ui/misc/icon-gears.webp', key:'kuznitsa', lvl:kuznitsaLvl, params:{ pct:Math.min(Math.max(0, kuznitsaLvl-1)*4,60) } },
-    { img:'/images/ui/misc/icon-xp-scroll.webp', key:'akademiya', lvl:akademiyaLvl, params:{ xp:akademiyaLvl*6 } },
-    { img:'/images/materials/magic_essence.webp', key:'laboratoriya', lvl:laboratoriyaLvl, params:{ pct:Math.min(laboratoriyaLvl*4,60) } },
-    { img:'/images/rating/icons/mode-pvp.webp', key:'arena', lvl:arenaLvl, params:{ pct:arenaLvl*4 } },
-    { img:'/images/ui/misc/icon-resource-box.webp', key:'sokrovischnitsa', lvl:sokrovLvl, params:{ pct:Math.max(0, sokrovLvl-1)*3 } },
-    { img:'/images/ui/res/res-gold.webp', key:'gold_mine', lvl:goldMineLvl, params:{ rate:productionRate(3000, goldMineLvl) } },
-    { img:'/images/ui/res/res-wood.webp', key:'sawmill', lvl:sawmillLvl, params:{ rate:productionRate(3000, sawmillLvl) } },
-    { img:'/images/ui/res/res-stone.webp', key:'quarry', lvl:quarryLvl, params:{ rate:productionRate(3000, quarryLvl) } },
-    { img:'/images/ui/res/res-iron.webp', key:'iron_mine', lvl:ironMineLvl, params:{ rate:productionRate(3000, ironMineLvl) } },
+  // Бонусы построек приходят с сервера готовыми числами (1.9.43).
+  //
+  // Жалоба игрока: «отображаются старые бонусы, вы изменили кузницу и шахты».
+  // Здесь считалась СВОЯ копия формул, и она отстала от баланса: добыча шла по
+  // постоянным +45% за уровень, хотя рост давно затухающий (13-й уровень —
+  // 259 142/час вместо ~98 200), а скидка кузницы — по 4% за уровень вместо
+  // buildingDiscount (−36% вместо −11,8%). Тот же случай, что со временем
+  // стройки и ценой ускорения: второй реализации формулы быть не должно.
+  //
+  // Иконки остаются на клиенте — это оформление, а не расчёт.
+  const castleBonusesFromServer = user?.castleBonuses;
+  const BONUS_ICONS = {
+    kazarma: '/images/ui/misc/icon-sword.webp',
+    kuznitsa: '/images/ui/misc/icon-gears.webp',
+    akademiya: '/images/ui/misc/icon-xp-scroll.webp',
+    laboratoriya: '/images/materials/magic_essence.webp',
+    arena: '/images/rating/icons/mode-pvp.webp',
+    sokrovischnitsa: '/images/ui/misc/icon-resource-box.webp',
+    gold_mine: '/images/ui/res/res-gold.webp',
+    sawmill: '/images/ui/res/res-wood.webp',
+    quarry: '/images/ui/res/res-stone.webp',
+    iron_mine: '/images/ui/res/res-iron.webp',
+  };
+  // Порядок показа задаём здесь, чтобы не зависеть от порядка ключей в ответе.
+  const BONUS_ORDER = [
+    'kazarma', 'kuznitsa', 'akademiya', 'laboratoriya', 'arena',
+    'sokrovischnitsa', 'gold_mine', 'sawmill', 'quarry', 'iron_mine',
   ];
+  const castleBonuses = BONUS_ORDER
+    .filter((key) => castleBonusesFromServer?.[key])
+    .map((key) => {
+      const { level, ...params } = castleBonusesFromServer[key];
+      return { key, img: BONUS_ICONS[key], lvl: level, params };
+    });
 
   return (
     <div className="tab-content profile-tab">
@@ -1759,6 +1766,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
 
       </CollapsibleSection>
 
+      {castleBonuses.length > 0 && (
       <CollapsibleSection icon={sectionIcon('castle')} title={t('profile.castleBonuses')}>
       <div className="castle-bonus-list">
         {castleBonuses.map(b => (
@@ -1774,6 +1782,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         ))}
       </div>
       </CollapsibleSection>
+      )}
 
       <ProfileSubtreeBoundary>
         <Suspense fallback={<p className="web3-panel__hint">{t('web3.loading')}</p>}>

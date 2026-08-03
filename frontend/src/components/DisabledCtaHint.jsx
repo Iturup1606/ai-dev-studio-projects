@@ -15,7 +15,37 @@ export default function DisabledCtaHint({ reason, className = '' }) {
 
 const fallbackT = (key) => key;
 
-export function pveFightDisabledReason({ selectedCount, selectedFloor, maxUnlocked, battleId, previewLoading, t = fallbackT }) {
+/**
+ * Боевой отряд отправлен добывать ресурсы — воевать им нельзя (1.9.43).
+ *
+ * Жалоба игрока: «при нажатии на атаковать всплывает надпись, не могу
+ * атаковать». Правило серверное и намеренное: отряд, стоящий на шахте, в бой
+ * не идёт. Но экран боя об этом молчал — писал «Отряд готов к бою», кнопка
+ * была активной, и отказ прилетал только ПОСЛЕ нажатия, вместе с потраченным
+ * ожиданием. Причём сервер давно шлёт клиенту territorySquads: занятость была
+ * известна заранее, её просто нигде не смотрели.
+ *
+ * Боевой — всегда отряд с индексом 0 (остальные два хранятся про запас и
+ * становятся боевыми только через «сделать боевым»).
+ *
+ * @param territorySquads {Record<number,string>} — индекс отряда → ключ шахты
+ * @param freeSquads {number[]} — индексы свободных непустых отрядов
+ */
+export function squadMiningReason({ territorySquads, freeSquads, t = fallbackT }) {
+  if (!territorySquads) return null;
+  const slot = territorySquads[0] ?? territorySquads['0'];
+  if (!slot) return null;
+  // Если запасной отряд уже собран — называем его номер. Общий совет «собери
+  // другой отряд» бесполезен тому, у кого он давно собран и стоит без дела.
+  const spare = (freeSquads || []).filter((i) => i !== 0);
+  return spare.length
+    ? t('cta.squadMiningSwitch', { n: spare.map((i) => i + 1).join(', ') })
+    : t('cta.squadMining');
+}
+
+export function pveFightDisabledReason({ selectedCount, selectedFloor, maxUnlocked, battleId, previewLoading, territorySquads, freeSquads, t = fallbackT }) {
+  const mining = squadMiningReason({ territorySquads, freeSquads, t });
+  if (mining) return mining;
   if (selectedCount === 0) return t('cta.pvePickHero');
   if (selectedFloor > maxUnlocked) return t('cta.passFloorFirst', { n: maxUnlocked });
   if (previewLoading) return t('cta.loadingEnemy');
@@ -24,7 +54,9 @@ export function pveFightDisabledReason({ selectedCount, selectedFloor, maxUnlock
 }
 
 
-export function pvpFightDisabledReason({ selectedCount, arenaEnergy, pvpSessionId, previewLoading, t = fallbackT }) {
+export function pvpFightDisabledReason({ selectedCount, arenaEnergy, pvpSessionId, previewLoading, territorySquads, freeSquads, t = fallbackT }) {
+  const mining = squadMiningReason({ territorySquads, freeSquads, t });
+  if (mining) return mining;
   if (selectedCount === 0) return t('cta.pvpPickSquad');
   if (arenaEnergy === 0) return t('cta.pvpNoEnergy');
   if (previewLoading) return t('cta.searchingOpponent');
@@ -32,7 +64,9 @@ export function pvpFightDisabledReason({ selectedCount, arenaEnergy, pvpSessionI
   return null;
 }
 
-export function towerFightDisabledReason({ selectedCount, battleId, previewLoading, t = fallbackT }) {
+export function towerFightDisabledReason({ selectedCount, battleId, previewLoading, territorySquads, freeSquads, t = fallbackT }) {
+  const mining = squadMiningReason({ territorySquads, freeSquads, t });
+  if (mining) return mining;
   if (selectedCount === 0) return t('cta.towerPickHeroes');
   if (previewLoading) return t('cta.loadingFloor');
   if (!battleId) return t('cta.waitFloor');

@@ -21,6 +21,7 @@ import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
   pveFightDisabledReason,
   towerFightDisabledReason,
+  squadMiningReason,
 } from '../components/DisabledCtaHint';
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
 import {
@@ -123,7 +124,7 @@ export function BattleAnimationView(props) {
   );
 }
 
-export function BattleTeamPanel({ heroes, battleTeam }) {
+export function BattleTeamPanel({ heroes, battleTeam, territorySquads, freeSquads }) {
   const { t } = useI18n();
   const teamHeroes = (battleTeam || []).map((uid) => heroes.find((h) => h.uid === uid) || null).filter(Boolean);
   const slots = squadFromBattleTeam(battleTeam);
@@ -171,7 +172,10 @@ export function BattleTeamPanel({ heroes, battleTeam }) {
           })}
         </div>
       </div>
-      {teamHeroes.length === 0 ? (
+      {/* Отряд на шахте в бой не идёт — писать «готов к бою» нельзя (1.9.43). */}
+      {(territorySquads?.[0] ?? territorySquads?.['0']) ? (
+        <p className="arena-hero-picker__hint arena-hero-picker__hint--warn">{squadMiningReason({ territorySquads, freeSquads, t })}</p>
+      ) : teamHeroes.length === 0 ? (
         <p className="arena-hero-picker__hint">{t('battle.team.needSquad')}</p>
       ) : teamHeroes.length < 3 ? (
         <p className="arena-hero-picker__hint">{t('battle.team.partialSquad', { n: teamHeroes.length })}</p>
@@ -392,7 +396,7 @@ export default function BattleTab({
   onResetResult,
   arenaEnergy, arenaEnergyMax, msUntilNextArenaEnergy, pvpLog,
   dungeonEnergy, towerEnergy, onBuyBattles,
-  battleTeam, season, seasonFinale, onUserUpdate, squads, squadPowers, defenseSquad,
+  battleTeam, season, seasonFinale, onUserUpdate, squads, squadPowers, defenseSquad, territorySquads, freeSquads,
   mapProgress, mapWorldUnlock, mapDailyAttempts, onMapBattle, mapBattleResult, mapBattleMeta, onResetMapBattle,
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
@@ -540,7 +544,7 @@ export default function BattleTab({
             t={t}
           />
 
-          <BattleTeamPanel heroes={heroes} battleTeam={selected} />
+          <BattleTeamPanel heroes={heroes} battleTeam={selected} territorySquads={territorySquads} freeSquads={freeSquads} />
 
           <BattleTeamPowerPanel
             userId={userId}
@@ -663,6 +667,8 @@ export default function BattleTab({
                 arenaEnergy={arenaEnergy}
                 arenaEnergyMax={arenaEnergyMax}
                 squadReady={selected.length > 0}
+                territorySquads={territorySquads}
+                freeSquads={freeSquads}
               />
 
               {arenaEnergy !== undefined && (
@@ -1328,7 +1334,7 @@ export function TowerTab({
                   {isBossFloor && <span className="stage-card-reward"><ResourceIcon type="iron" size="sm" /> {fmt(Math.floor(5 + selectedFloor * 0.8) * ECON_SCALE_UI)}</span>}
                   {isBossFloor && <span className="stage-boss-reward">{t('battle.tower.bossChest')}</span>}
                 </div>
-                <BattleTeamPanel heroes={heroes} battleTeam={selectedHeroes} />
+                <BattleTeamPanel heroes={heroes} battleTeam={selectedHeroes} territorySquads={territorySquads} freeSquads={freeSquads} />
                 {selectedHeroes.length === 0 && (
                   <p className="arena-hero-picker__hint">{t('battle.tower.needSquad')}</p>
                 )}

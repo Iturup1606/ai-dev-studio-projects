@@ -3,6 +3,7 @@ import { api } from '../utils/api';
 import { heroThumbSrc } from '../data/heroesCatalog';
 import { useI18n } from '../i18n';
 import GameButton from './GameButton';
+import { squadMiningReason } from './DisabledCtaHint';
 import './PvpOpponentList.css';
 
 /**
@@ -10,7 +11,7 @@ import './PvpOpponentList.css';
  * «Атаковать». Бить вверх по силе можно свободно, вниз — только до нижней
  * границы бракета (сервер решает это сам и присылает `canAttack`).
  */
-export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEnergy, arenaEnergyMax, squadReady }) {
+export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEnergy, arenaEnergyMax, squadReady, territorySquads, freeSquads }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -45,7 +46,11 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
     }
   }, [userId, onPvp, t]);
 
-  const blocked = !squadReady ? t('pvp.opponents.needSquad') : arenaEnergy === 0 ? t('pvp.opponents.noEnergy') : null;
+  // Отряд на шахте воевать не может (серверное правило). Раньше кнопка была
+  // активной, и игрок узнавал об этом только из отказа после нажатия.
+  const mining = squadMiningReason({ territorySquads, freeSquads, t });
+  const blocked = mining
+    || (!squadReady ? t('pvp.opponents.needSquad') : arenaEnergy === 0 ? t('pvp.opponents.noEnergy') : null);
 
   return (
     <section className={`pvp-oppo ${open ? 'is-open' : ''}`}>

@@ -10,6 +10,7 @@ const {
   fusionDustTopUpCrystals,
 } = require('./economy');
 const { getResearchEffect } = require('./research');
+const { buildingDiscount } = require('./building-bonuses');
 
 /**
  * Потолок уровня героя (1.9.38, аудит прокачки).
@@ -47,7 +48,11 @@ function heroProgressionCosts(h, user) {
   const levelUpWoodCost = levelUpCost != null ? heroLevelUpWood(levelUpCost) : null;
 
   const labLevel = user.buildings?.laboratoriya?.level || 1;
-  const labDiscount = Math.min(0.6, labLevel * 0.04);
+  // 1.9.43: здесь жила СВОЯ формула скидки (4% за уровень, потолок 60%), а
+  // списывал сервер по buildingDiscount (потолок 25%). Экран героя показывал
+  // цену навыка заметно дешевле, чем снимали на деле: на 10-м уровне
+  // лаборатории обещали −40%, а брали −11,8%. Считаем тем же, чем платим.
+  const labDiscount = buildingDiscount(labLevel);
   const skillCosts = {};
   (h.skills || []).forEach((s) => {
     const opts = skillUpgradeCostOptions(s.level || 0);

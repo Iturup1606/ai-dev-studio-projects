@@ -10651,6 +10651,8 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   font-size: 10px;
   color: var(--text-dim);
 }
+/* Отряд занят на шахте — это не обычная подсказка, а причина отказа в бою. */
+.arena-hero-picker__hint--warn { color: #ffb26a; }
 
 /* Компактный боевой отряд на арене */
 .battle-team-panel.arena-hero-picker {
