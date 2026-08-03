@@ -4760,19 +4760,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 803,
-        "int": 2396,
-        "sta": 1025,
-        "agi": 502,
-        "acc": 489
+        "str": 683,
+        "int": 2037,
+        "sta": 738,
+        "agi": 427,
+        "acc": 416
       },
       "combatProfile": {
-        "hp": 41600,
-        "atk": 5196,
-        "def": 703,
-        "spd": 502,
+        "hp": 30120,
+        "atk": 4418,
+        "def": 545,
+        "spd": 427,
         "crit": 14,
-        "int": 2396
+        "int": 2037
       },
       "element": "⏳",
       "elementLabel": "Void Time",
@@ -4815,7 +4815,7 @@
           "name": "Void Distortion",
           "desc": "AoE void damage; enemies hit act last next round.",
           "unlockLevel": 5,
-          "damagePct": 1163,
+          "damagePct": 116,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
@@ -4849,11 +4849,11 @@
       "tier": 6,
       "backendElement": "lightning",
       "base": {
-        "str": 15,
-        "int": 32,
-        "sta": 85,
-        "agi": 23,
-        "acc": 16
+        "str": 13,
+        "int": 27,
+        "sta": 61,
+        "agi": 20,
+        "acc": 14
       },
       "catalogId": 48
     },
@@ -4866,19 +4866,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 852,
-        "int": 2479,
-        "sta": 1027,
-        "agi": 500,
-        "acc": 528
+        "str": 724,
+        "int": 2107,
+        "sta": 739,
+        "agi": 425,
+        "acc": 449
       },
       "combatProfile": {
-        "hp": 41680,
-        "atk": 5399,
-        "def": 728,
-        "spd": 500,
+        "hp": 30160,
+        "atk": 4589,
+        "def": 565,
+        "spd": 425,
         "crit": 18,
-        "int": 2479
+        "int": 2107
       },
       "element": "🩸",
       "elementLabel": "Primordial Blood",
@@ -4890,7 +4890,7 @@
           "name": "Primordial Bloodstorm",
           "desc": "Damages all enemies, applies Blood Mark, and heals allies for part of the damage dealt.",
           "unlockLevel": 1,
-          "damagePct": 370,
+          "damagePct": 37,
           "healPct": 45,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4911,7 +4911,7 @@
           },
           "desc": "Command floating blood blades to strike the highest-ATK foe twice.",
           "unlockLevel": 1,
-          "damagePct": 476,
+          "damagePct": 48,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2
@@ -4955,11 +4955,11 @@
       "tier": 6,
       "backendElement": "fire",
       "base": {
-        "str": 16,
-        "int": 34,
-        "sta": 80,
-        "agi": 22,
-        "acc": 21
+        "str": 14,
+        "int": 29,
+        "sta": 58,
+        "agi": 19,
+        "acc": 18
       },
       "catalogId": 49
     },
@@ -4972,19 +4972,19 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 1547,
-        "int": 584,
-        "sta": 1605,
-        "agi": 390,
-        "acc": 428
+        "str": 1315,
+        "int": 496,
+        "sta": 1412,
+        "agi": 332,
+        "acc": 364
       },
       "combatProfile": {
-        "hp": 64800,
-        "atk": 3427,
-        "def": 899,
-        "spd": 390,
+        "hp": 57080,
+        "atk": 2913,
+        "def": 783,
+        "spd": 332,
         "crit": 8,
-        "int": 584
+        "int": 496
       },
       "element": "🌊",
       "elementLabel": "Abyss",
@@ -5011,7 +5011,7 @@
           "name": "Rift Maw",
           "desc": "Opens a void rift that taunts and slows enemies near him.",
           "unlockLevel": 1,
-          "damagePct": 128,
+          "damagePct": 13,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -5025,7 +5025,7 @@
           "name": "Leviathan Tide",
           "desc": "Unleashes an abyssal tide, striking all enemies.",
           "unlockLevel": 5,
-          "damagePct": 425,
+          "damagePct": 42,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -5058,11 +5058,11 @@
       "tier": 6,
       "backendElement": "ice",
       "base": {
-        "str": 26,
-        "int": 11,
-        "sta": 113,
-        "agi": 15,
-        "acc": 9
+        "str": 22,
+        "int": 9,
+        "sta": 99,
+        "agi": 13,
+        "acc": 8
       },
       "catalogId": 50
     },

@@ -20,10 +20,42 @@ function mapStageAttemptKey(worldIdx, stageIdx) {
   return `${worldIdx}:${stageIdx}`;
 }
 
+/**
+ * Сколько раз за сутки можно пройти ОДИН этап карты (1.9.47).
+ *
+ * Обычно один. Владелец Elite-пропуска получает дополнительную попытку — и это
+ * работает на всех трёх картах, потому что ограничение общее для любого этапа.
+ *
+ * Ленивый require по той же причине, что в battle-energy: pvp-season тянет
+ * игровой сезон со своими зависимостями, и загружать его сверху — риск цикла.
+ */
+const MAP_ATTEMPTS_DEFAULT = 1;
+const MAP_ATTEMPTS_ELITE = 2;
+
+function mapStageAttemptsAllowed(user) {
+  try {
+    return require('./pvp-season').hasSeasonElite(user) ? MAP_ATTEMPTS_ELITE : MAP_ATTEMPTS_DEFAULT;
+  } catch {
+    return MAP_ATTEMPTS_DEFAULT;
+  }
+}
+
+/** Сколько раз этап уже пройден сегодня. */
+function mapStageAttemptsUsed(user, worldIdx, stageIdx, now = Date.now()) {
+  const daily = ensureMapDailyAttempts(user, now);
+  const key = mapStageAttemptKey(worldIdx, stageIdx);
+  return daily.completed.filter((k) => k === key).length;
+}
+
 function markMapStageCompletedToday(user, worldIdx, stageIdx, now = Date.now()) {
   const daily = ensureMapDailyAttempts(user, now);
   const key = mapStageAttemptKey(worldIdx, stageIdx);
-  if (!daily.completed.includes(key)) daily.completed.push(key);
+  // Пишем КАЖДОЕ прохождение, а не только первое: у Elite попыток две, и
+  // отличить «прошёл один раз» от «исчерпал обе» можно лишь по количеству.
+  // Старые профили с уникальными ключами читаются как одна попытка.
+  if (mapStageAttemptsUsed(user, worldIdx, stageIdx, now) < mapStageAttemptsAllowed(user)) {
+    daily.completed.push(key);
+  }
   return daily;
 }
 
@@ -56,8 +88,8 @@ function validateMapSelection(user, worldIdxValue, stageIdxValue) {
   if (stageIdx > Math.min(MAP_STAGE_MAX, maxUnlockedStage)) {
     return { ok: false, error: 'map stage locked', code: 'MAP_STAGE_LOCKED' };
   }
-  const daily = ensureMapDailyAttempts(user);
-  if (daily.completed.includes(mapStageAttemptKey(worldIdx, stageIdx))) {
+  const allowed = mapStageAttemptsAllowed(user);
+  if (mapStageAttemptsUsed(user, worldIdx, stageIdx) >= allowed) {
     return { ok: false, error: 'Этот этап карты уже пройден сегодня', code: 'MAP_STAGE_DAILY_COMPLETED' };
   }
 
@@ -142,5 +174,9 @@ module.exports = {
   validateMapSelection,
   ensureMapDailyAttempts,
   markMapStageCompletedToday,
+  mapStageAttemptsAllowed,
+  mapStageAttemptsUsed,
+  MAP_ATTEMPTS_DEFAULT,
+  MAP_ATTEMPTS_ELITE,
   resolveBattleContextFromSession,
 };

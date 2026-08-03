@@ -147,8 +147,11 @@ const REAL_SHOP_CATALOG = {
     },
     oneTime: true,
     tag: 'best',
-    desc: 'Премиальная и элитная линейки, 12 уровней, 500 алмазов, 500 пыли, эпический сундук и эксклюзивная рамка.',
-    descEn: 'Premium + elite tracks, 12 bonus levels, 500 diamonds, 500 hero dust, an epic chest and an exclusive frame.',
+    // 1.9.47: к разовым наградам добавлены ПОСТОЯННЫЕ привилегии на весь сезон
+    // (battle-energy / battle-context). Их обязательно называть в описании —
+    // иначе игрок платит за то, о чём не знает, и ценность пропуска не читается.
+    desc: 'Премиальная и элитная линейки, 12 уровней, 500 алмазов, 500 пыли, эпический сундук и эксклюзивная рамка. Плюс на весь сезон: восстановление боёв подземелья и башни вдвое быстрее, 15 боёв арены в день вместо 10 и вторая попытка на каждом этапе всех трёх карт.',
+    descEn: 'Premium + elite tracks, 12 bonus levels, 500 diamonds, 500 hero dust, an epic chest and an exclusive frame. Plus all season: dungeon and tower battles recharge twice as fast, 15 arena battles per day instead of 10, and a second attempt on every stage of all three maps.',
   },
   season_pass_elite: {
     // RETIRED: $30 for premium+elite+500💎 is strictly worse than the $18 elite
