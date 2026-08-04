@@ -73,7 +73,18 @@ describe('usePaymentCurrency — явный выбор игрока сильне
     expect(result.current.currency).toBe('SOL');
   });
 
-  it('но выбор игрока, которым платить НЕЛЬЗЯ, уступает — иначе тупик', () => {
+  /**
+   * ОСОЗНАННАЯ СМЕНА ПРАВИЛА (было: «выбор, которым платить нельзя, уступает»).
+   *
+   * Старое правило берегло игрока от тупика «закрепил USDC, денег нет», но на
+   * проде дало тупик хуже: игрок с нулём USDC не мог даже выбрать USDC —
+   * валюта откатывалась на SOL в том же кадре, кнопка выглядела сломанной.
+   * Воспроизведено живьём на обоих экранах (лимит-оффер и магазин).
+   *
+   * Новое правило: подсказка не спорит с явным кликом. Про нехватку сообщает
+   * предпроверка перед созданием заказа, а не молчаливый откат.
+   */
+  it('выбор игрока переживает нехватку баланса — откат запрещён', () => {
     const { result, rerender } = renderHook(
       ({ o }) => usePaymentCurrency({ options: o }),
       { initialProps: { o: opts() } },
@@ -82,6 +93,31 @@ describe('usePaymentCurrency — явный выбор игрока сильне
     expect(result.current.currency).toBe('SOL');
 
     rerender({ o: opts({ sol: false, usdc: true, recommended: 'USDC' }) });
+    expect(result.current.currency).toBe('SOL');
+  });
+
+  it('клик по валюте, которой не хватает, вступает в силу и держится', () => {
+    // Ровно жалоба с прода: кошелёк с SOL и нулём USDC, запомнен SOL.
+    const noUsdc = opts({ usdc: false, sol: true, recommended: 'SOL' });
+    const { result, rerender } = renderHook(
+      ({ o }) => usePaymentCurrency({ options: o }),
+      { initialProps: { o: noUsdc } },
+    );
+    expect(result.current.currency).toBe('SOL');
+
+    act(() => { result.current.choose('USDC'); });
+    expect(result.current.currency).toBe('USDC');
+
+    // Балансы обновились, USDC по-прежнему не хватает — выбор обязан устоять.
+    rerender({ o: opts({ usdc: false, sol: true, recommended: 'SOL' }) });
+    expect(result.current.currency).toBe('USDC');
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe('USDC');
+  });
+
+  it('но выключенную флагами валюту не спасает даже явный выбор', () => {
+    const { result } = renderHook(() => usePaymentCurrency({ options: opts() }));
+    act(() => { result.current.choose('SOL'); });
+    act(() => { result.current.syncAvailable(['USDC']); });
     expect(result.current.currency).toBe('USDC');
   });
 
