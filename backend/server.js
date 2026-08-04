@@ -217,6 +217,7 @@ const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintena
 const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminStatsRoutes } = require('./admin-stats');
 const { registerAdminPlayerRoutes } = require('./admin-players');
+const { registerAdminEquipmentRoutes } = require('./admin-equipment');
 const { registerWalletBindRoutes } = require('./wallet-bind');
 const {
   ensureMailbox,
@@ -2282,6 +2283,9 @@ app.post('/api/support/ticket', guardAsync(async (req, res) => {
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
+// Аудит экипировки после конвертации v2→v3 (1.9.1, 219dd27): масштаб и сравнение
+// когорт. Только чтение, мутаций в модуле нет.
+registerAdminEquipmentRoutes(app, { adminAuth, storage, users, loadAdminUsers, heroPowerParts, guardAsync });
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
