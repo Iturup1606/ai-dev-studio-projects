@@ -509,7 +509,7 @@ export default function GameTabContent(props) {
   // Per-tab boundary: падение одной вкладки не роняет приложение;
   // key={activeTab} сбрасывает ошибку при смене раздела.
   return (
-    <TabErrorBoundary key={activeTab} t={t} onHome={() => navigate('home')}>
+    <TabErrorBoundary key={activeTab} tab={activeTab} t={t} onHome={() => navigate('home')}>
       {content}
     </TabErrorBoundary>
   );

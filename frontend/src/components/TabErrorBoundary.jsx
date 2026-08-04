@@ -1,5 +1,6 @@
 import React from 'react';
 import GameButton from './GameButton';
+import { reportTabCrash } from '../utils/crashReport';
 
 // Per-tab error boundary: крах одной вкладки не уносит всё приложение.
 // Использование: <TabErrorBoundary key={activeTab} t={t} onHome={...}> —
@@ -16,6 +17,10 @@ export default class TabErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error('[TabErrorBoundary]', error, info?.componentStack);
+    // Отчёт на сервер: без него краш у игрока виден только на его скриншоте.
+    // Падение самой отправки игнорируем — экран ошибки должен показаться в
+    // любом случае.
+    reportTabCrash({ tab: this.props.tab, error, info }).catch(() => {});
   }
 
   handleReset = () => {

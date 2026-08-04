@@ -1,20 +1,20 @@
-import { lazy } from 'react';
+import { lazyTab } from './lazyWithRetry';
 
-const LazyWalletTab = lazy(() => import('../tabs/WalletTab'));
-const LazyAllianceTab = lazy(() => import('../tabs/AllianceTab'));
-const LazyExpertiseTab = lazy(() => import('../tabs/ExpertiseTab'));
-const LazyShopTab = lazy(() => import('../tabs/ShopTab'));
-const LazyMarketTab = lazy(() => import('../tabs/MarketTab'));
-const LazyLimitedOfferTab = lazy(() => import('../tabs/LimitedOfferTab'));
-const LazyRatingTab = lazy(() => import('../tabs/RatingTab'));
-const LazyEventsTab = lazy(() => import('../tabs/EventsTab'));
-const LazyBattleTab = lazy(() => import('../tabs/BattleTab'));
+const LazyWalletTab = lazyTab(() => import('../tabs/WalletTab'), 'WalletTab');
+const LazyAllianceTab = lazyTab(() => import('../tabs/AllianceTab'), 'AllianceTab');
+const LazyExpertiseTab = lazyTab(() => import('../tabs/ExpertiseTab'), 'ExpertiseTab');
+const LazyShopTab = lazyTab(() => import('../tabs/ShopTab'), 'ShopTab');
+const LazyMarketTab = lazyTab(() => import('../tabs/MarketTab'), 'MarketTab');
+const LazyLimitedOfferTab = lazyTab(() => import('../tabs/LimitedOfferTab'), 'LimitedOfferTab');
+const LazyRatingTab = lazyTab(() => import('../tabs/RatingTab'), 'RatingTab');
+const LazyEventsTab = lazyTab(() => import('../tabs/EventsTab'), 'EventsTab');
+const LazyBattleTab = lazyTab(() => import('../tabs/BattleTab'), 'BattleTab');
 // Именованный экспорт BattleAnimationView — для боя за территорию (иначе
 // ReferenceError, ErrorBoundary сбрасывал экран → «Атаковать» ничего не делал).
-const LazyBattleAnimationView = lazy(() =>
-  import('../tabs/BattleTab').then((m) => ({ default: m.BattleAnimationView })));
-const LazyHeroesTab = lazy(() => import('../tabs/HeroesTab'));
-const LazyProfileTab = lazy(() => import('../tabs/ProfileTab'));
-const LazyWorldBossTab = lazy(() => import('../tabs/WorldBossTab'));
+const LazyBattleAnimationView = lazyTab(() =>
+  import('../tabs/BattleTab').then((m) => ({ default: m.BattleAnimationView })), 'BattleAnimationView');
+const LazyHeroesTab = lazyTab(() => import('../tabs/HeroesTab'), 'HeroesTab');
+const LazyProfileTab = lazyTab(() => import('../tabs/ProfileTab'), 'ProfileTab');
+const LazyWorldBossTab = lazyTab(() => import('../tabs/WorldBossTab'), 'WorldBossTab');
 
 export { LazyWalletTab, LazyAllianceTab, LazyExpertiseTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyEventsTab, LazyBattleTab, LazyBattleAnimationView, LazyHeroesTab, LazyProfileTab, LazyWorldBossTab };

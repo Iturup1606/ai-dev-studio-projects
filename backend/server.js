@@ -212,11 +212,13 @@ const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const remoteConfig = require('./remote-config');
 const { registerAdminAllianceRoutes } = require('./admin-alliances');
 const { buildRevenue, addTicket, listTickets, closeTicket } = require('./admin-revenue');
-const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
+const { rateLimitMiddleware, authRateLimitMiddleware, checkRateLimit } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminStatsRoutes } = require('./admin-stats');
 const { registerAdminPlayerRoutes } = require('./admin-players');
+const { registerAdminEquipmentRoutes } = require('./admin-equipment');
+const { createClientErrorLog, normalizeReport } = require('./client-errors');
 const { registerWalletBindRoutes } = require('./wallet-bind');
 const {
   ensureMailbox,
@@ -2255,6 +2257,25 @@ app.get('/api/admin/tickets', adminAuth, guardAsync(async (req, res) => {
   const src = await loadAdminUsers(storage, users, 'tickets');
   res.json({ ...listTickets(src.map, { status: req.query.status || '' }), dataQuality: dataQuality(src) });
 }));
+// Точечное удаление обращения. Массового удаления по игроку НЕТ намеренно:
+// снести всю переписку одним запросом слишком легко, а восстановить нечем.
+// Удаление чужого обращения обязано оставлять след — пишем в журнал админа.
+app.delete('/api/admin/tickets/:userId/:ticketId', adminAuth, requireRole(ROLES.SUPPORT), guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+  const ticketId = String(req.params.ticketId || '');
+  const list = Array.isArray(user.supportTickets) ? user.supportTickets : [];
+  const idx = list.findIndex((t) => t && t.id === ticketId);
+  if (idx < 0) return res.status(404).json({ error: 'Обращение не найдено', code: 'TICKET_NOT_FOUND' });
+  const [removed] = list.splice(idx, 1);
+  await saveDataToDisk(user.id);
+  adminAudit.record(req, {
+    action: 'ticket.delete',
+    target: user.id,
+    meta: { ticketId, subject: removed?.subject || null, status: removed?.status || null },
+  });
+  return res.json({ ok: true, deleted: ticketId, left: list.length });
+}));
 app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPORT), guardAsync(async (req, res) => {
   const user = await findUser(req.params.userId);
   if (!user) return res.status(404).json({ error: 'Игрок не найден' });
@@ -2270,18 +2291,43 @@ app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPO
 }));
 
 // Игрок отправляет обращение (из игры).
-app.post('/api/support/ticket', guardAsync(async (req, res) => {
-  const user = req.gameUser || users[req.body?.userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const result = addTicket(user, { subject: req.body?.subject, body: req.body?.body });
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  await saveDataToDisk(user.id);
-  return res.json({ ok: true, ticketId: result.ticket.id });
-}));
+
 
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
+// Аудит экипировки после конвертации v2→v3 (1.9.1, 219dd27): масштаб и сравнение
+// когорт. Только чтение, мутаций в модуле нет.
+registerAdminEquipmentRoutes(app, { adminAuth, storage, users, loadAdminUsers, heroPowerParts, guardAsync });
+
+// ── Отчёты о крахах вкладок на клиенте ──
+// Пишем ПОСЛЕ ответа игроку? Нет: ответ и так пустой и быстрый, а отчёт нужен
+// целиком. Ошибка записи не должна ронять запрос — push сам глушит сбой.
+const clientErrorLog = createClientErrorLog({ storage });
+// Путь публичный намеренно (крахи до авторизации), поэтому свой лимит по IP:
+// общий rateLimitMiddleware стоит НИЖЕ рубежа и сюда не достаёт, а буфер всего
+// на 50 записей — полсотни запросов снаружи вытеснили бы настоящие отчёты.
+const CLIENT_ERROR_LIMIT = { '/api/client-error': { windowMs: 60_000, max: 10 } };
+function reportIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket?.remoteAddress || 'unknown';
+}
+app.post('/api/client-error', guardAsync(async (req, res) => {
+  const ip = reportIp(req);
+  const limit = await checkRateLimit(`ip:${ip}`, '/api/client-error', ip, CLIENT_ERROR_LIMIT);
+  if (!limit.ok) return res.status(429).json({ ok: false, code: 'RATE_LIMITED' });
+  const entry = normalizeReport(req.body, { userId: req.authenticatedUserId || null });
+  if (!entry.message && !entry.tab) return res.status(400).json({ ok: false, code: 'EMPTY_REPORT' });
+  await clientErrorLog.push(entry);
+  console.warn('[client-error]', JSON.stringify({
+    tab: entry.tab, message: entry.message, appVersion: entry.appVersion, swState: entry.swState,
+  }));
+  return res.json({ ok: true });
+}));
+app.get('/api/admin/client-errors', adminAuth, guardAsync(async (req, res) => {
+  const { entries, source, error } = await clientErrorLog.list(req.query.limit);
+  return res.json({ ok: true, count: entries.length, source, error: error || null, entries });
+}));
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
@@ -2400,11 +2446,34 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
 // IP-keyed throttle for public auth endpoints — runs BEFORE authMiddleware since
 // these routes have no authenticated user (anti credential-stuffing / mass-register).
 app.use(authRateLimitMiddleware());
+// ── РУБЕЖ АВТОРИЗАЦИИ ──────────────────────────────────────────────────────
+// Всё, что зарегистрировано ВЫШЕ этой строки, публично — независимо от
+// PUBLIC_API_PATHS: Express идёт по порядку регистрации, и до middleware такие
+// роуты просто не доходят. Список разрешённых исключений закреплён тестом
+// tests/public-routes-boundary.test.js — новый роут выше рубежа его уронит.
 app.use(authMiddleware);
 // Rate limiting runs AFTER auth so it keys strictly on req.authenticatedUserId.
 app.use(rateLimitMiddleware());
 app.use(preloadUserMiddleware);
 registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk });
+// Тикет в поддержку — ЗАПИСЬ в профиль, поэтому регистрация строго ниже
+// authMiddleware, а игрок берётся ТОЛЬКО из сессии. Раньше роут стоял выше
+// (строка 2275), где middleware ещё не отработал, и `users[req.body.userId]`
+// позволял создать тикет от имени любого игрока: гостевые id предсказуемы.
+// Два слоя нарочно: позиция даёт работающую авторизацию, а явный
+// authenticatedUserId делает так, что перенос роута обратно наверх сломает его
+// громко (401), а не откроет тихо.
+app.post('/api/support/ticket', guardAsync(async (req, res) => {
+  const userId = req.authenticatedUserId;
+  if (!userId) return res.status(401).json({ error: 'Требуется авторизация', code: 'AUTH_REQUIRED' });
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = addTicket(user, { subject: req.body?.subject, body: req.body?.body });
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  await saveDataToDisk(user.id);
+  return res.json({ ok: true, ticketId: result.ticket.id });
+}));
+
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 registerRealShopRoutes(app, {
   users,
