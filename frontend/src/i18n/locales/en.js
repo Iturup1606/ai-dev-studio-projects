@@ -2282,6 +2282,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     powerTip: 'A rough estimate from stats. It does not predict the outcome — victory depends on skills, synergy and the flow of battle.',
     powerTipPvp: 'Battle power on the arena: includes the arena building bonus (+4% attack per level) on both sides, so it is higher than the passport power from the preview. It does not predict the outcome.',
     powerArenaNote: 'incl. arena bonus',
+    powerArenaBreakdown: 'In castle ~{passport} · +{pct}% from the Arena · VIP does not apply in PvP',
     yourPower: 'Your power (estimate)', enemyPower: 'Enemy power (estimate)', skipAnim: 'Skip battle animation', round: 'Round {n}',
     win: '🏆 Victory!', draw: '⚖️ Draw', lose: '💀 Defeat', backArena: 'Back to arena', next: '➡️ Next', nextFloor: '➡️ Next — floor {n}',
     skip: 'Skip',

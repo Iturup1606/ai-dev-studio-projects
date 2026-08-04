@@ -1684,7 +1684,14 @@ export default function BattleScene({
           {/* PvP: боевая мощь включает бонус здания арены у обеих сторон, поэтому
               выше паспортной из превью — помечаем, чтобы числа не «прыгали». */}
           {isPvp && (
-            <span className="power-vs-arena-note">{t('battleScene.powerArenaNote')}</span>
+            <span className="power-vs-arena-note">
+              {battleResult.powerBreakdown?.passport
+                ? t('battleScene.powerArenaBreakdown', {
+                  passport: fmt(battleResult.powerBreakdown.passport),
+                  pct: battleResult.powerBreakdown.arenaPct,
+                })
+                : t('battleScene.powerArenaNote')}
+            </span>
           )}
         </div>
         );

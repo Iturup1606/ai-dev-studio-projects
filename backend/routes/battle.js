@@ -927,6 +927,21 @@ function registerBattleRoutes(app, deps) {
       battleLogHash: hashBattleLog(result),
       combatReport: buildCombatReport(result),
       teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: true }),
+      // Сверка двух чисел мощи (жалоба владельца: «до боя 25К, после боя 28К»).
+      //
+      // На арене здание арены даёт прибавку, а VIP-бонус наоборот глушится —
+      // поэтому боевая мощь и «паспортная» из замка законно расходятся. Раньше
+      // экран просто помечал «с бонусом арены», и игрок всё равно видел два
+      // разных числа без объяснения. Отдаём составляющие, чтобы разница
+      // сходилась на экране.
+      // typeof-проверка обязательна: роут собирают и с урезанным набором
+      // зависимостей (так делают тесты), и без неё падал весь ответ боя.
+      powerBreakdown: typeof heroPower === 'function'
+        ? {
+          passport: heroPower(user),
+          arenaPct: Math.round((user.buildings?.arena?.level || 1) * 4),
+        }
+        : null,
       user: publicState(user),
     });
   }));

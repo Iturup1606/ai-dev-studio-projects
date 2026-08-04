@@ -2282,6 +2282,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     powerTip: '基于属性的粗略估算。并不预测战斗结果——胜负取决于技能、协同和战斗过程。',
     powerTipPvp: '竞技场战斗战力：双方均包含竞技场建筑加成（每级+4%攻击），因此高于预览中的常规战力。并不预测战斗结果。',
     powerArenaNote: '含竞技场加成',
+    powerArenaBreakdown: '城堡中约 {passport} · 竞技场加成 +{pct}% · VIP 在竞技场不生效',
     yourPower: '你的战力（估算）', enemyPower: '敌方战力（估算）', skipAnim: '跳过战斗动画', round: '第 {n} 回合',
     win: '🏆 胜利！', draw: '⚖️ 平局', lose: '💀 失败', backArena: '返回竞技场', next: '➡️ 下一个', nextFloor: '➡️ 下一个 — 楼层 {n}',
     skip: '跳过',
