@@ -2272,14 +2272,7 @@ app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPO
 }));
 
 // Игрок отправляет обращение (из игры).
-app.post('/api/support/ticket', guardAsync(async (req, res) => {
-  const user = req.gameUser || users[req.body?.userId];
-  if (!user) return res.status(404).json({ error: 'not found' });
-  const result = addTicket(user, { subject: req.body?.subject, body: req.body?.body });
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  await saveDataToDisk(user.id);
-  return res.json({ ok: true, ticketId: result.ticket.id });
-}));
+
 
 registerAdminEconomyRoutes(app, { users, adminAuth, storage });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
@@ -2423,11 +2416,34 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
 // IP-keyed throttle for public auth endpoints — runs BEFORE authMiddleware since
 // these routes have no authenticated user (anti credential-stuffing / mass-register).
 app.use(authRateLimitMiddleware());
+// ── РУБЕЖ АВТОРИЗАЦИИ ──────────────────────────────────────────────────────
+// Всё, что зарегистрировано ВЫШЕ этой строки, публично — независимо от
+// PUBLIC_API_PATHS: Express идёт по порядку регистрации, и до middleware такие
+// роуты просто не доходят. Список разрешённых исключений закреплён тестом
+// tests/public-routes-boundary.test.js — новый роут выше рубежа его уронит.
 app.use(authMiddleware);
 // Rate limiting runs AFTER auth so it keys strictly on req.authenticatedUserId.
 app.use(rateLimitMiddleware());
 app.use(preloadUserMiddleware);
 registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk });
+// Тикет в поддержку — ЗАПИСЬ в профиль, поэтому регистрация строго ниже
+// authMiddleware, а игрок берётся ТОЛЬКО из сессии. Раньше роут стоял выше
+// (строка 2275), где middleware ещё не отработал, и `users[req.body.userId]`
+// позволял создать тикет от имени любого игрока: гостевые id предсказуемы.
+// Два слоя нарочно: позиция даёт работающую авторизацию, а явный
+// authenticatedUserId делает так, что перенос роута обратно наверх сломает его
+// громко (401), а не откроет тихо.
+app.post('/api/support/ticket', guardAsync(async (req, res) => {
+  const userId = req.authenticatedUserId;
+  if (!userId) return res.status(401).json({ error: 'Требуется авторизация', code: 'AUTH_REQUIRED' });
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = addTicket(user, { subject: req.body?.subject, body: req.body?.body });
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  await saveDataToDisk(user.id);
+  return res.json({ ok: true, ticketId: result.ticket.id });
+}));
+
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
 registerRealShopRoutes(app, {
   users,

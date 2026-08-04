@@ -520,6 +520,13 @@ function registerAdminMailRoutes(app, {
   });
 }
 
+/**
+ * ВНИМАНИЕ: у роутов ниже НЕТ собственной проверки сессии. Их защищает только
+ * то, что registerPlayerMailRoutes вызывается в server.js ПОСЛЕ
+ * app.use(authMiddleware) — разница в несколько строк. Перенос вызова выше
+ * рубежа откроет чужую почту и начисление наград по id из пути.
+ * Рубеж закреплён тестом tests/public-routes-boundary.test.js.
+ */
 function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk }) {
   app.get('/api/mail/:userId', (req, res) => {
     const user = req.gameUser || users[req.params.userId];
