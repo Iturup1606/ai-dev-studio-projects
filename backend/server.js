@@ -218,6 +218,7 @@ const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminStatsRoutes } = require('./admin-stats');
 const { registerAdminPlayerRoutes } = require('./admin-players');
 const { registerAdminEquipmentRoutes } = require('./admin-equipment');
+const { createClientErrorLog, normalizeReport } = require('./client-errors');
 const { registerWalletBindRoutes } = require('./wallet-bind');
 const {
   ensureMailbox,
@@ -2286,6 +2287,24 @@ registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudi
 // Аудит экипировки после конвертации v2→v3 (1.9.1, 219dd27): масштаб и сравнение
 // когорт. Только чтение, мутаций в модуле нет.
 registerAdminEquipmentRoutes(app, { adminAuth, storage, users, loadAdminUsers, heroPowerParts, guardAsync });
+
+// ── Отчёты о крахах вкладок на клиенте ──
+// Пишем ПОСЛЕ ответа игроку? Нет: ответ и так пустой и быстрый, а отчёт нужен
+// целиком. Ошибка записи не должна ронять запрос — push сам глушит сбой.
+const clientErrorLog = createClientErrorLog({ storage });
+app.post('/api/client-error', guardAsync(async (req, res) => {
+  const entry = normalizeReport(req.body, { userId: req.authenticatedUserId || null });
+  if (!entry.message && !entry.tab) return res.status(400).json({ ok: false, code: 'EMPTY_REPORT' });
+  await clientErrorLog.push(entry);
+  console.warn('[client-error]', JSON.stringify({
+    tab: entry.tab, message: entry.message, appVersion: entry.appVersion, swState: entry.swState,
+  }));
+  return res.json({ ok: true });
+}));
+app.get('/api/admin/client-errors', adminAuth, guardAsync(async (req, res) => {
+  const { entries, source, error } = await clientErrorLog.list(req.query.limit);
+  return res.json({ ok: true, count: entries.length, source, error: error || null, entries });
+}));
 registerAdminMailRoutes(app, {
   users,
   adminAuth,
