@@ -14,6 +14,9 @@
 const { hashBattleLog } = require('../battle-log');
 const dailyBoss = require('../daily-boss');
 const { dungeonGoldForFloor } = require('./battle');
+// У босса раунды — бюджет урона: бой обязан держать прежний предел (см.
+// combat-engine: явный maxRounds = бюджетный режим, поведение не менялось).
+const { BOSS_BATTLE_ROUNDS } = require('../combat-engine');
 
 function registerDailyBossRoutes(app, deps) {
   const {
@@ -94,7 +97,7 @@ function registerDailyBossRoutes(app, deps) {
     // Детерминированный seed (requestId) — бой воспроизводим при retry и
     // аудируем по хэшу лога (как fort/boss/war).
     const seed = `daily_boss_${st.date}_${userId}_${requestId || now}`;
-    const result = simulateBattle(built.team, bossTeam, null, { seed });
+    const result = simulateBattle(built.team, bossTeam, null, { seed, maxRounds: BOSS_BATTLE_ROUNDS });
     const won = result.winner === 'A';
     const battleLogHash = hashBattleLog(result);
     applyBattleDmg(user, built.heroUids, 0.5, { won });

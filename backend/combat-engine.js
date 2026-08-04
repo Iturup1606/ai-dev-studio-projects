@@ -152,9 +152,21 @@ const RAGE_PER_ACTION = 16;
 const RAGE_PER_HIT_TAKEN = 12;
 const RAGE_PER_CRIT_TAKEN = 20;
 const RAGE_MAX = 100;
-/** Default fight length; options.maxRounds overrides (clamped). */
-const DEFAULT_MAX_ROUNDS = 24;
+// Длина боя с БЮДЖЕТОМ УРОНА (мировой/ежедневный/гильд-босс): раунды — это
+// бюджет, за который отряд должен снять с босса максимум. Такой бой обязан
+// кончаться по пределу, иначе «бюджет» перестаёт быть бюджетом. Поведение
+// такого боя (эскалация sudden death, исход по очкам) — прежнее.
+const BOSS_BATTLE_ROUNDS = 24;
 const MAX_ROUNDS_HARD_CAP = 36;
+// Обычный бой (арена, данж, башня, форты, война) идёт ДО УНИЧИТОЖЕНИЯ одной
+// стороны — победы «по очкам» (выжившие → %HP → урон) как обычного исхода
+// больше нет. Раунды остаются счётчиком и основой длительностей/кульдаунов;
+// предел — только страховка, до которой бой доходить не должен: sudden death
+// ниже усиливается, пока живые не начнут умирать.
+const ELIMINATION_MAX_ROUNDS = 120;
+// Раунд, с которого начинается sudden death. Та же точка, что была при
+// пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
+const SUDDEN_DEATH_FROM_ROUND = 20;
 /** Per-hit damage caps as fraction of target maxHp (kind → pct). */
 const HIT_CAP_PCT = {
   ultimate: 0.80,
@@ -678,16 +690,28 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const rng = createSeededRng(options.seed);
   const useCurrentHp = options.useCurrentHp === true;
   const seasonModifier = options.seasonModifier || null;
-  const maxRounds = Math.max(
-    1,
-    Math.min(
-      MAX_ROUNDS_HARD_CAP,
-      Number.isFinite(Number(options.maxRounds)) && Number(options.maxRounds) > 0
-        ? Math.round(Number(options.maxRounds))
-        : DEFAULT_MAX_ROUNDS,
-    ),
-  );
-  const suddenDeathFrom = Math.max(1, maxRounds - 4);
+  // Явный options.maxRounds = бой с бюджетом урона (боссы, тесты, симуляторы):
+  // предел и эскалация прежние. Без него — бой на уничтожение: длинный
+  // страховочный предел + усиливающийся sudden death (см. константы выше).
+  const explicitMaxRounds = Number.isFinite(Number(options.maxRounds)) && Number(options.maxRounds) > 0
+    ? Math.round(Number(options.maxRounds))
+    : null;
+  const budgetMode = explicitMaxRounds != null;
+  const maxRounds = budgetMode
+    ? Math.max(1, Math.min(MAX_ROUNDS_HARD_CAP, explicitMaxRounds))
+    : ELIMINATION_MAX_ROUNDS;
+  const suddenDeathFrom = budgetMode
+    ? Math.max(1, maxRounds - 4)
+    : SUDDEN_DEATH_FROM_ROUND;
+  // Эскалация sudden death в бою на уничтожение: лечение затухает до нуля, а
+  // потолок урона за удар поднимается — «вечной» раскладки (хил перекрывает
+  // урон) быть не может, и бой обязан кончиться добиванием, а не пределом.
+  // В бюджетном режиме обе ручки выключены: урон по боссу не должен съехать.
+  const sdStep = () => Math.max(0, round - suddenDeathFrom + 1);
+  const sdHealScale = () => (budgetMode || round < suddenDeathFrom ? 1 : Math.max(0, 1 - 0.15 * sdStep()));
+  const sdHitCapPct = (basePct) => (budgetMode || round < suddenDeathFrom
+    ? basePct
+    : Math.min(1, basePct + Math.min(0.5, 0.04 * sdStep())));
   const prep = (list, side) => list.map((h, index) => ({
     ...h,
     combatantId: `${side}-${h.uid || h.templateId || h.name || 'unit'}-${index}`,
@@ -873,7 +897,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (target.weeklyModifier?.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * target.weeklyModifier.damageTakenMult));
     }
-    const maxHitPct = HIT_CAP_PCT[kind] ?? HIT_CAP_PCT.default;
+    // Потолок за удар. В бою на уничтожение sudden death поднимает и его
+    // (sdHitCapPct), иначе кап 42% + кап митигации 80% могли бы удержать
+    // «вечную» раскладку против сильного лечения. В бюджетном режиме — как было.
+    const maxHitPct = sdHitCapPct(HIT_CAP_PCT[kind] ?? HIT_CAP_PCT.default);
     const maxHit = Math.max(1, Math.round(target.maxHp * maxHitPct));
     dmg = Math.min(dmg, maxHit);
 
@@ -942,7 +969,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
       const antiHeal = hasActiveStatus(attacker, new Set(['anti_heal']), round);
       const antiHealMult = antiHeal ? 0.45 : 1;
-      const heal = Math.round(dmg * Math.min(0.45, lifestealPct) * antiHealMult);
+      // sdHealScale: в бою на уничтожение вампиризм затухает в sudden death,
+      // иначе самолечение могло бесконечно перекрывать урон.
+      const heal = Math.round(dmg * Math.min(0.45, lifestealPct) * antiHealMult * sdHealScale());
       if (heal > 0) {
         attacker.curHp = Math.min(attacker.maxHp, attacker.curHp + heal);
         lifestealHeal = heal;
@@ -1183,8 +1212,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         if (d > dotTop) { dotTop = d; dotType = 'dot'; }
       }
       if (regenPow > 0) {
+        // Бюджетный режим (боссы): прежняя формула с полом 0.25. Бой на
+        // уничтожение: реген затухает до нуля вместе с остальным лечением.
         const regenScale = round >= suddenDeathFrom
-          ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1))
+          ? (budgetMode ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1)) : sdHealScale())
           : 1;
         const antiHeal = hasActiveStatus(f, new Set(['anti_heal']), round);
         const antiHealMult = antiHeal ? 0.45 : 1;
@@ -1312,7 +1343,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     function applyHealToTarget(target, skill, healAmount) {
       if (healAmount <= 0) return;
       const antiHeal = hasActiveStatus(target, new Set(['anti_heal']), round);
-      const effectiveHeal = antiHeal ? Math.round(healAmount * 0.45) : healAmount;
+      // sdHealScale: в бою на уничтожение лечение навыками затухает в sudden
+      // death (до нуля) — гарантия, что бой кончится добиванием, а не пределом.
+      const effectiveHeal = Math.round(healAmount * (antiHeal ? 0.45 : 1) * sdHealScale());
       if (effectiveHeal <= 0) return;
       target.curHp = Math.min(target.maxHp, target.curHp + effectiveHeal);
       const fx = resolveSkillFx(skill.name, 'heal', 'support', skill);
@@ -1729,6 +1762,10 @@ module.exports = {
   CRIT_CHANCE_CAP,
   CRIT_MULT_CAP,
   MONSTER_WEAKNESS_BONUS,
+  BOSS_BATTLE_ROUNDS,
+  ELIMINATION_MAX_ROUNDS,
+  SUDDEN_DEATH_FROM_ROUND,
+  MAX_ROUNDS_HARD_CAP,
   inferRole,
   simulateBattle,
   createSeededRng,

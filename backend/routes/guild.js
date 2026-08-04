@@ -13,6 +13,9 @@ const { ensureSquads } = require('../starter-heroes');
 const { requireSquadNotMining } = require('../territory-squads');
 // Дневной пул арены — источник счётчика «Арена» в блоке «Сегодня» (1.9.22).
 const { pvpEnergy } = require('../battle-energy');
+// У рейд-босса раунды — бюджет урона: бой обязан держать прежний предел (см.
+// combat-engine: явный maxRounds = бюджетный режим, поведение не менялось).
+const { BOSS_BATTLE_ROUNDS } = require('../combat-engine');
 
 const GUILD_EMBLEMS = ['🛡️','⚔️','🐉','🦅','🔥','⚡','💀','👑','🌙','🗡️'];
 
@@ -854,6 +857,7 @@ function registerGuildRoutes(app, deps) {
     // воспроизводимым при conflict-retry, battleLogHash — аудируемым.
     const result = simulateBattle(buffedTeamSyn, bossTeam, null, {
       seed: `guild_boss_${userId}_${requestId || now}`,
+      maxRounds: BOSS_BATTLE_ROUNDS,
     });
     const battleLogHash = hashBattleLog(result);
     applyBattleDmg(user, heroUids, 0.7, { won: true });

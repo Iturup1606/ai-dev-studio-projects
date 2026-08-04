@@ -23,6 +23,9 @@ const { MATERIALS_BY_RARITY } = require('../craft-config');
 const { loadPlayerCards } = require('../player-cards');
 const { displayLordName } = require('../lord-name');
 const { isQaUser } = require('../qa-accounts');
+// У босса раунды — бюджет урона: бой обязан держать прежний предел (см.
+// combat-engine: явный maxRounds = бюджетный режим, поведение не менялось).
+const { BOSS_BATTLE_ROUNDS } = require('../combat-engine');
 
 function registerWorldBossRoutes(app, deps) {
   const {
@@ -196,7 +199,7 @@ function registerWorldBossRoutes(app, deps) {
     ac.runAntiAbuseChecks(user, 'battle', req, { route: 'world_boss', bossId: state.bossId });
 
     const seed = `world_boss_${state.date}_${user.id}_${requestId || now}`;
-    const result = simulateBattle(built.team, bossTeam, null, { seed });
+    const result = simulateBattle(built.team, bossTeam, null, { seed, maxRounds: BOSS_BATTLE_ROUNDS });
     const battleLogHash = hashBattleLog(result);
     applyBattleDmg(user, built.heroUids, 0.5, { won: result.winner === 'A' });
 
