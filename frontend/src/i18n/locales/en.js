@@ -2011,6 +2011,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     title: 'Squad power estimate',
     hint: 'Approximate estimate based on stats — does not predict the winner.',
     loadError: 'Failed to load the report',
+    elementSynergy: 'All three share one element: +{pct}% damage and health',
     synergy: 'Synergy: +{pct}% to STR/INT',
     partBase: 'base',
     partLevel: 'from level',

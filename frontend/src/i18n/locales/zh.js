@@ -2011,6 +2011,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     title: '队伍战力估算',
     hint: '基于属性的粗略估算——不预测胜者。',
     loadError: '加载报告失败',
+    elementSynergy: '三名同属性：伤害与生命 +{pct}%',
     synergy: '协同：+{pct}% 力量/智力',
     partBase: '基础',
     partLevel: '等级加成',

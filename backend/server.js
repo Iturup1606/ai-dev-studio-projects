@@ -330,7 +330,7 @@ const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_R
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
-const { applySquadElementBonus } = require('./combat-engine');
+const { applySquadElementBonus, SAME_ELEMENT_BONUS } = require('./combat-engine');
 const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
@@ -4536,22 +4536,29 @@ const SYNERGY_ROLE_PAIRS = [
   ['tank', 'mage'], ['tank', 'archer'], ['tank', 'assassin'],
   ['mage', 'archer'], ['mage', 'cavalry'], ['archer', 'cavalry'],
 ];
+/**
+ * Ролевая синергия отряда.
+ *
+ * 1.9.51: отсюда убрана СТИХИЙНАЯ ветка. С 1.9.44 стихия даёт собственный
+ * бонус (applySquadElementBonus: три героя одной стихии → +12% к урону и
+ * здоровью), и старое правило «двое одной стихии → +8% к силе и интеллекту»
+ * стало вторым, невидимым слоем поверх него: отряд из трёх огненных получал
+ * ОБА бонуса, а подпись показывала только +8%. Игрок это и заметил.
+ *
+ * Стихия теперь ровно одна механика. Ролевые синергии остались как были.
+ */
 function applySquadSynergy(team) {
   if (!team || team.length < 2) return team;
-  const elemCounts = {};
   const roleCounts = {};
   team.forEach(h => {
-    const el = h.element || 'neutral';
-    if (el !== 'neutral') elemCounts[el] = (elemCounts[el] || 0) + 1;
     const role = h.role || inferRole(h.stats);
     roleCounts[role] = (roleCounts[role] || 0) + 1;
   });
-  const hasElemSynergy = Object.values(elemCounts).some(c => c >= 2);
   const hasRoleSynergy = Object.values(roleCounts).some(c => c >= 2);
   const hasPairSynergy = SYNERGY_ROLE_PAIRS.some(([r1, r2]) => roleCounts[r1] && roleCounts[r2]);
-  if (!hasElemSynergy && !hasRoleSynergy && !hasPairSynergy) return team;
+  if (!hasRoleSynergy && !hasPairSynergy) return team;
 
-  const mult = 1 + (hasElemSynergy ? 0.08 : 0) + (hasRoleSynergy ? 0.08 : 0) + (hasPairSynergy ? 0.04 : 0);
+  const mult = 1 + (hasRoleSynergy ? 0.08 : 0) + (hasPairSynergy ? 0.04 : 0);
   return team.map(f => ({
     ...f,
     stats: { ...f.stats, str: Math.round(f.stats.str * mult), int: Math.round(f.stats.int * mult) },
@@ -4733,6 +4740,10 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
         specials: aggregateEquipSpecials(equipped),
       },
       synergyPct: final[0]?.synergyBonus || 0,
+      // 1.9.51: стихийная синергия — отдельная механика с 1.9.44, и её надо
+      // называть отдельно. Раньше подпись показывала только ролевые +8%, хотя
+      // отряд из трёх одностихийных получал ещё +12% к урону и здоровью.
+      sameElement: final[0]?.sameElementSquad ? Math.round(SAME_ELEMENT_BONUS * 100) : 0,
     },
     heroes: final.map((h) => ({
       name: h.name,

@@ -130,3 +130,25 @@ describe('бонус за отряд одной стихии', () => {
     assert.ok(src.every((h) => h.maxHp === 1000 && !h.sameElementSquad));
   });
 });
+
+describe('стихийная синергия — ровно одна механика', () => {
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+  it('в ролевой синергии стихии больше нет', () => {
+    // До 1.9.51 их было ДВЕ: старая applySquadSynergy давала +8% к силе и
+    // интеллекту за ДВОИХ одностихийных, а с 1.9.44 добавилась
+    // applySquadElementBonus (+12% за ТРОИХ). Отряд из трёх огненных получал
+    // обе, а подпись показывала только +8% — это и заметил игрок.
+    const i = SRC.indexOf('function applySquadSynergy');
+    const body = SRC.slice(i, SRC.indexOf('\n}', i));
+    assert.ok(!/elemCounts/.test(body), 'стихийная ветка удалена из ролевой синергии');
+    assert.ok(!/hasElemSynergy/.test(body), 'признак стихийной синергии удалён');
+    assert.ok(/hasRoleSynergy/.test(body), 'ролевые синергии остались нетронутыми');
+  });
+
+  it('снимок мощи называет стихийную прибавку отдельной строкой', () => {
+    // Иначе повторится то же самое: бонус есть, а игрок о нём не знает.
+    assert.ok(/sameElement: .*SAME_ELEMENT_BONUS/.test(SRC),
+      'процент стихийной синергии отдаётся клиенту');
+  });
+});

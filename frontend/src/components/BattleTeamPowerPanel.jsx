@@ -74,6 +74,12 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
               ))}
             </div>
           )}
+          {/* Стихийная синергия — отдельная строка. Раньше её не было вовсе:
+              подпись показывала только ролевые проценты, и игрок с тремя
+              огненными видел «+8%», не зная про свои +12%. */}
+          {snapshot?.bonuses?.sameElement > 0 && (
+            <p className="battle-team-power__hint">🔥 {t('teamPower.elementSynergy', { pct: snapshot.bonuses.sameElement })}</p>
+          )}
           {snapshot?.bonuses?.synergyPct > 0 && (
             <p className="battle-team-power__hint">🔗 {t('teamPower.synergy', { pct: snapshot.bonuses.synergyPct })}</p>
           )}
