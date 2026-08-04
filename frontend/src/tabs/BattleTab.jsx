@@ -157,7 +157,7 @@ export function BattleTeamPanel({ heroes, battleTeam, territorySquads, freeSquad
                           🌑) — она осталась от четырёх стихий и к бою больше
                           не относится. Нужна механическая: именно она даёт
                           синергию отряда из трёх героев одной стихии. */}
-                      <ElementBadge element={local.elementKey || h.elementKey} size={13} className="arena-hero-picker__elem-badge" />
+                      <ElementBadge element={local.elementKey || h.elementKey} size={11} className="arena-hero-picker__elem-badge" />
                       <img
                         src={portrait}
                         alt={h.name}
