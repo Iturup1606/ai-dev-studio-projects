@@ -40,6 +40,8 @@ const WORLD_BOSSES = [
 
 /** Атак на окно; всего за сутки — ×3 окна. Три медальона на экране = три попытки. */
 const ATTACKS_PER_WINDOW = 3;
+/** Сколько строк рейтинга отдаём наружу (своя строка добавляется сверх лимита). */
+const WORLD_BOSS_RANK_VISIBLE = 50;
 /** Норма личного урона за сутки = мощь отряда × это число. */
 const DAILY_NORM_PER_POWER = 26;
 /**
@@ -399,12 +401,24 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
       // Наружу отдаём ИМЯ, а не id: внутренний идентификатор аккаунта — не то,
       // что должны видеть другие игроки. Своя строка помечается флагом, чтобы
       // клиенту не требовался чужой id для подсветки «Вы».
-      top: (state.ranking || rankingPreview(state)).slice(0, 20).map((row) => ({
-        rank: row.rank,
-        damage: row.damage,
-        name: nameOf(row.userId) || null,
-        isMe: row.userId === userId,
-      })),
+      // Свою строку показываем ВСЕГДА, даже если игрок ниже двадцатого места.
+      // Раньше список просто обрезался, и человек за пределами топа не видел
+      // ни себя, ни своего места — со стороны это выглядит как «рейтинг
+      // показывает не всех».
+      top: (() => {
+        const full = state.ranking || rankingPreview(state);
+        const rows = full.slice(0, WORLD_BOSS_RANK_VISIBLE);
+        const mineIdx = full.findIndex((r) => r.userId === userId);
+        if (mineIdx >= WORLD_BOSS_RANK_VISIBLE) rows.push(full[mineIdx]);
+        return rows.map((row) => ({
+          rank: row.rank,
+          damage: row.damage,
+          name: nameOf(row.userId) || null,
+          isMe: row.userId === userId,
+        }));
+      })(),
+      // Сколько всего участников — чтобы игрок понимал, из скольких он N-й.
+      total: (state.ranking || rankingPreview(state)).length,
       rewardClaimed: !!state.rankClaimed?.[userId],
       champion: world?.championId || state.championId || null,
       // Таблица наград за место — иначе экран рейтинга не отвечает на главный
@@ -422,10 +436,16 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
 }
 
 /** Предпросмотр рейтинга до закрытия суток (не сохраняется в состоянии). */
+/**
+ * Живой рейтинг во время суток. Строится ТАК ЖЕ, как итоговый в closeRanking —
+ * с тем же отбором: иначе игрок с нулевым уроном виднелся в списке днём и
+ * пропадал после закрытия, а места у всех сдвигались.
+ */
 function rankingPreview(state) {
   return Object.entries(state?.damage || {})
-    .sort((a, b) => b[1] - a[1])
-    .map(([userId, damage], i) => ({ userId, damage, rank: i + 1 }));
+    .filter(([, dmg]) => Number(dmg) > 0)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .map(([userId, damage], i) => ({ userId, damage: Number(damage) || 0, rank: i + 1 }));
 }
 
 module.exports = {
@@ -437,6 +457,7 @@ module.exports = {
   WINDOW_HOURS_UTC,
   WINDOW_MS,
   ATTACKS_PER_WINDOW,
+  WORLD_BOSS_RANK_VISIBLE,
   DAILY_NORM_PER_POWER,
   MILESTONES,
   RANK_REWARDS,

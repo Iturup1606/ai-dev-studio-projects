@@ -284,7 +284,12 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
 
         {section === 'ranking' && (
           <div className="wb-panel wb-panel--ranking">
-            <p className="wb-panel__hint">{ranking.closed ? t('worldBoss.rankClosed') : t('worldBoss.rankLive')}</p>
+            <p className="wb-panel__hint">
+              {ranking.closed ? t('worldBoss.rankClosed') : t('worldBoss.rankLive')}
+              {/* Сколько всего било босса: без этого «17-е место» ни о чём не
+                  говорит — из десяти это плохо, из сотни хорошо. */}
+              {ranking.total > 0 && <> · {t('worldBoss.rankTotal', { n: ranking.total })}</>}
+            </p>
             <ol className="wb-ranking">
               {/* Сервер отдаёт имя лорда и флаг «это я»: внутренний id аккаунта
                   наружу не уходит. */}

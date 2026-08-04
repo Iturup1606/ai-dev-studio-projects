@@ -745,8 +745,20 @@ function mergeWorldBossDay(l, r, s) {
   out.rankClaimed = mergeMapThreeWay(l.rankClaimed, r.rankClaimed, sb.rankClaimed,
     (lv, rv) => !!(lv || rv));
   out.closed = !!(l.closed || r.closed);
-  // Рейтинг фиксируется при закрытии суток — берём непустой, чужой не затираем.
-  out.ranking = (r.ranking && r.ranking.length) ? r.ranking : (l.ranking || null);
+  // Рейтинг фиксируется при закрытии суток. Раньше здесь просто брали непустой
+  // снимок — и урон, доехавший ПОЗЖЕ (другой инстанс дописал свою порцию уже
+  // после закрытия), в итоговый список не попадал: игрок бил босса, его урон
+  // был в damage, а в рейтинге его не было. Это и есть жалоба «показывает не
+  // всех». Поэтому после слияния список ПЕРЕСОБИРАЕТСЯ из общей карты урона.
+  if (out.closed) {
+    const merged = Object.entries(out.damage || {})
+      .filter(([, dmg]) => Number(dmg) > 0)
+      .sort((a, b) => Number(b[1]) - Number(a[1]))
+      .map(([userId, damage], i) => ({ userId, damage: Number(damage) || 0, rank: i + 1 }));
+    out.ranking = merged.length ? merged : ((r.ranking && r.ranking.length) ? r.ranking : (l.ranking || null));
+  } else {
+    out.ranking = (r.ranking && r.ranking.length) ? r.ranking : (l.ranking || null);
+  }
   out.championId = out.closed ? (r.championId || l.championId || null) : null;
 
   const maxHp = Math.max(Number(l.maxHp) || 0, Number(r.maxHp) || 0);
