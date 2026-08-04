@@ -13,7 +13,6 @@ const critChanceOf = (h) => Math.max(0.05, Math.min(
 const storage = require('../storage');
 const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
-const { applyCraftedBuffsToTeam } = require('../crafted-items');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { TEMPER_MATERIAL } = require('../gear-forging');
 // Шанс закалочного ядра на обычном этаже карты: 8% на первом, +3% за этаж
@@ -94,13 +93,6 @@ function registerBattleRoutes(app, deps) {
     chestDropChance,
     CHEST_TYPES,
     requireServerBattleTeam,
-    heroToBattler,
-    applyBuildingCombatBonus,
-    applyEquipmentToTeam,
-    applySquadSynergy,
-    getResearchEffect,
-    getVipTier,
-    getAmuletEffect,
     simulateBattle,
     applyBattleDmg,
     questProgress,
@@ -131,7 +123,6 @@ function registerBattleRoutes(app, deps) {
     buildCombatReport,
     awardAllianceActivity,
     spawnAllianceChest,
-    allianceCombatBonusForUser,
     currentSeasonCombatModifier,
     consumeCraftBuffBattle,
     addMaterial,
@@ -776,17 +767,16 @@ function registerBattleRoutes(app, deps) {
       if (oppBuilt.ok) {
         enemyTeam = oppBuilt.team;
       } else {
-        const oppUids = resolveBattleTeamUids(oppUser);
-        const oppHeroes = oppUids.length
-          ? oppUser.heroes.filter((h) => oppUids.includes(h.uid))
-          : oppUser.heroes.slice(0, 3);
-        enemyTeam = oppHeroes.map((h) => heroToBattler(h, oppUser.buildings.kazarma.level, oppUser));
-        enemyTeam = applyBuildingCombatBonus(enemyTeam, oppUser.buildings, true, getResearchEffect(oppUser, 'combat_power'), getVipTier(oppUser).bonusCombat, { defense: getResearchEffect(oppUser, 'defense'), precision: getResearchEffect(oppUser, 'precision'), evasion: getResearchEffect(oppUser, 'evasion'), allianceBonus: allianceCombatBonusForUser?.(oppUser) || 0 });
-        enemyTeam = applyEquipmentToTeam(enemyTeam, oppUser);
-        // Крафт-баффы защитника — как в основном пайплайне buildPlayerBattleTeam,
-        // иначе один и тот же соперник то с бафами, то без (зависело от ветки).
-        enemyTeam = applyCraftedBuffsToTeam(enemyTeam, oppUser);
-        enemyTeam = applySquadSynergy(enemyTeam);
+        // Фолбэк: сохранённые uids отрядов протухли (герои удалены/пересозданы)
+        // или не собран ни один отряд. Строим из первых героев, но через ТОТ ЖЕ
+        // боевой пайплайн buildPlayerBattleTeam — раньше здесь был ручной
+        // обход (heroToBattler + здания + шмот + крафт + синергия), который
+        // отставал от основного пути: защитник терял витрину, бонус стихии,
+        // ослабление мификов и строй, и один и тот же соперник дрался то
+        // со всеми бонусами, то без — в зависимости от ветки.
+        const fallbackUids = (oppUser.heroes || []).slice(0, 3).map((h) => h.uid);
+        const retry = buildPlayerBattleTeam(oppUser, { isPvp: true, heroUids: fallbackUids });
+        enemyTeam = retry.ok ? retry.team : [];
       }
     } else {
       enemyTeam = team.map((h, i) => ({

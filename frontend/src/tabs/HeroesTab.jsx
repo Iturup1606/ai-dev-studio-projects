@@ -34,7 +34,8 @@ import {
 import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
-import { skillStatChips, formatSkillStatsLine, skillNextLevelGainPct } from '../utils/skillStats';
+import { skillStatChips, formatSkillStatsLine, skillNextLevelHint } from '../utils/skillStats';
+import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
 import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
@@ -613,12 +614,20 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
                     {maxed ? `${t('common.max')} · ${s.level ?? 5}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
                   </span>
                   {/* Что именно даст следующий уровень — иначе игрок платит
-                      алмазы вслепую и не видит, за что. */}
-                  {!maxed && skillNextLevelGainPct(s) > 0 && (
-                    <span className="skill-card__upgrade-gain">
-                      {t('heroes.skillGain', { n: skillNextLevelGainPct(s) })}
-                    </span>
-                  )}
+                      алмазы вслепую и не видит, за что. Для чистого контроля
+                      длительности (стан/молчание) — прирост в ходах, а не
+                      процент силы, которого у такого навыка нет (1.9.60). */}
+                  {!maxed && (() => {
+                    const hint = skillNextLevelHint(s);
+                    if (!hint) return null;
+                    return (
+                      <span className="skill-card__upgrade-gain">
+                        {hint.kind === 'turns'
+                          ? t('heroes.skillGainTurns', { n: hint.n })
+                          : t('heroes.skillGain', { n: hint.n })}
+                      </span>
+                    );
+                  })()}
                   {!maxed && cost != null && (
                     <span className="skill-card__upgrade-cost">
                       <img src={RES_ICON_PATHS.crystals} alt="" className="hero-cost-icon" /> {fmt(cost)}
@@ -1008,30 +1017,28 @@ export default function HeroesTab({
   }, [hero, backpackItems, equipDisplayCtx, gearTakenElsewhere, gearDisplays]);
   // Добавка экипировки к боевым статам страницы героя: сервер отдаёт
   // hero.stats без шмота, а бой докидывает бонусы предметов тем же пересчётом
-  // (combatBonusToFighterMods, backend/equipment-roll.js) — зеркалим на клиенте.
+  // (gearBonusForWearer + combatBonusToFighterMods, backend/equipment-roll.js)
+  // — зеркалим на клиенте (utils/gearBonus.js).
+  // 1.9.1: роллы v3 хранят ПРОЦЕНТНЫЕ props и пустой bonus — чтение
+  // roll.bonus давало нули, и экипировка не меняла ни мощь, ни статы на
+  // странице героя (жалоба владельца: Chaos Axe надет, а POWER тот же).
   const gearBattleStats = useMemo(() => {
-    const out = { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
-    if (!hero?.gear) return out;
-    let atk = 0; let intB = 0; let hp = 0; let def = 0; let spd = 0; let crit = 0;
-    for (const slot of HERO_GEAR_SLOTS) {
-      const recipeId = resolveGearRecipeId(hero.gear[slot]);
-      if (!recipeId) continue;
-      const b = equipmentRolls?.[recipeId]?.bonus || {};
-      atk += Math.round(Number(b.atk) || 0);
-      intB += Math.round(Number(b.int) || 0);
-      hp += Math.round(Number(b.hp) || 0);
-      def += Math.round(Number(b.def) || 0);
-      spd += Math.round(Number(b.spd) || 0);
-      crit += Math.round(Number(b.crit) || 0);
-    }
-    out.str = atk;
-    out.int = intB;
-    out.sta = Math.round(hp / 35) + Math.round(def * 0.4);
-    out.agi = spd;
-    out.acc = Math.round(crit * 2.5) + Math.round(def * 0.5);
-    out.hp = hp;
-    return out;
-  }, [hero?.gear, resolveGearRecipeId, equipmentRolls]);
+    if (!hero?.gear) return { str: 0, int: 0, sta: 0, agi: 0, acc: 0, hp: 0 };
+    // База носителя БЕЗ шмота — серверный combatProfile (считается из
+    // statsAtLevel до экипировки, как heroCombatBase на бэке). Каталог — фолбэк.
+    const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
+    const cp = { ...catalogCp, ...hero.combatProfile };
+    const wearer = {
+      hp: Number(hero.maxHp ?? cp.hp) || 0,
+      atk: Number(cp.atk) || 0,
+      def: Number(cp.def) || 0,
+      spd: Number(cp.spd) || 0,
+      int: Number(cp.int) || 0,
+      crit: 0,
+    };
+    const bonus = gearCombatBonusForHero(hero, equipmentRolls, resolveGearRecipeId, wearer);
+    return combatBonusToStatDelta(bonus);
+  }, [hero, resolveGearRecipeId, equipmentRolls]);
   // Кодекс героя, открываемый по кнопке 📖 на детальной странице.
   const [detailCodexOpen, setDetailCodexOpen] = useState(false);
 

@@ -1696,7 +1696,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <div className="power-breakdown-bars">
           {[
             { key:'heroes', val: heroesPower, max: totalPower, color:'#e8b94d' },
-            { key:'equipment', val: equipPower, max: totalPower, color:'#5aa7e0', labelKey:'profile.lordEquipmentSquad', labelParams:{ n: powerBreakdown?.equipmentTeamSize || 3 } },
+            { key:'equipment', val: equipPower, max: totalPower, color:'#5aa7e0', labelKey:'profile.lordEquipmentSquad' },
             ...(powerBreakdown?.equipmentStats > 0 ? [{ key:'equipStats', val: powerBreakdown.equipmentStats, max: totalPower, color:'#7ec8a3' }] : []),
             ...(powerBreakdown?.equipmentSpecials > 0 ? [{ key:'equipSpecials', val: powerBreakdown.equipmentSpecials, max: totalPower, color:'#c97bd4' }] : []),
           ].map(row => (

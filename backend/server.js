@@ -734,8 +734,18 @@ function centerFeaturedEnemy(team) {
 // 1.7.0: общий нёрф «монстры −15%» коснулся и боссов (владелец: «боссов считай
 // монстрами»): POWER 1.6→1.36 (= ×0.85). HP-бюджет сознательно сохранён (2.3) —
 // босс-файты не должны схлопнуться по длительности; снижается только сила ударов.
-const DUNGEON_BOSS_POWER = 1.36;  // во сколько раз босс сильнее обычного моба этажа
-const DUNGEON_BOSS_HP = 2.3;      // множитель HP-бюджета босса
+// 1.9.59+ (elimination, бой до уничтожения): босса надо ДОБИТЬ, «пережить по
+// очкам» больше нельзя. Старые константы под добиванием давали стену уже на
+// входе: стартовый отряд (L1–L7) проигрывал босс-этаж F10 в 100% боёв
+// (замер dungeon-winrate-sim, в бюджетном режиме было 79%). Перекалибровано:
+// POWER 1.36→0.9, HP 2.3→1.1. Замеры после (стартеры, elimination): F10 L1 ≈ 88%,
+// F20 L3 ≈ 100%, F30 L7 ≈ 53%, F50 L10 ≈ 9% — вход снова лёгкий, глубина
+// остаётся проверкой. POWER < 1 не «слабее моба»: у босса базовые статы шаблона
+// и +4 уровня (DUNGEON_BOSS_LEVEL_BONUS), файт держится ~25 раундов против ~21
+// у обычного этажа. Ежедневный/мировой/гильд-боссы не затронуты — у них свои
+// модули (daily-boss.js, routes/world-boss.js, routes/guild.js).
+const DUNGEON_BOSS_POWER = 0.9;   // во сколько раз босс сильнее обычного моба этажа
+const DUNGEON_BOSS_HP = 1.1;      // множитель HP-бюджета босса
 const DUNGEON_BOSS_LEVEL_BONUS = 4;
 function dungeonBossScale(floor) {
   const s = dungeonScaling(floor);
@@ -2087,6 +2097,8 @@ function ensureUser(userId, profile = {}, refBy = null) {
     seasonPvpLosses: 0,
     mapProgress: defaultMapProgress(),
     bloodRubies: 0,
+    // Трофеи охоты — валюта мирового босса, тратится в обменнике события (1.9.57).
+    bossTrophies: 0,
     expertise: defaultAccountExpertise(),
     mailbox: [],
     activityDays: [new Date().toISOString().slice(0, 10)],
@@ -2945,6 +2957,7 @@ function publicState(user, { lite = false } = {}) {
     seasonPass: seasonPassSummary(user),
     seasonFinale: publicSeasonFinale(user, battleTeamPower(user)),
     bloodRubies: user.bloodRubies || 0,
+    bossTrophies: user.bossTrophies || 0,
     // Слава (1.9.32) — рейтинг игрока: копится за победы в PvP, тратить её
     // нельзя. Старой «славы прокачки» (allianceGlory) больше нет: улучшения
     // альянса оплачиваются казной — ресурсами и алмазами (1.9.32).

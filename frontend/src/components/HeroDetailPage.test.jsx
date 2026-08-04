@@ -372,6 +372,36 @@ describe('HeroesTab · детальная страница (интеграция
     expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent).toBe(expected);
   });
 
+  it('ролл v3 (процентные props) меняет статы и мощь страницы', async () => {
+    // Регрессия 1.9.1: у роллов v3 bonus пуст (проценты от статов носителя),
+    // страница читала roll.bonus → дельта 0 — Chaos Axe надет, а POWER и
+    // статы не менялись (скрины владельца).
+    const hero = makeOwnedHero({ gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: null } });
+    renderTab([hero], {
+      equipmentRolls: {
+        eq_1: {
+          itemUid: 'eq_1', v: 3, bonus: {}, power: 876,
+          props: [{ key: 'atk', label: 'Атака', value: 20, isPercent: true, display: '+20%' }],
+        },
+      },
+      backpackItems: { 'equip:eq_1': 1 },
+    });
+    await openDetail(catalogHero.name);
+    const baseAtk = Math.round(catalogHero.combatProfile.atk);
+    // +20% ATK от базы носителя → str-дельта → ATK-клетка через ×1.8.
+    const delta = Math.max(1, Math.round(baseAtk * 0.2));
+    const stats = screen.getByTestId('hero-stats');
+    expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent)
+      .toBe(String(baseAtk + Math.round(delta * 1.8)));
+    // Мощь выросла на вклад экипировки (str×2.2 в estimateHeroPower).
+    const banner = screen.getByTestId('hero-power-banner');
+    const bare = makeOwnedHero();
+    const barePower =
+      (bare.stats.str || 0) * 2.2 + (bare.stats.int || 0) * 1.4 + (bare.stats.sta || 0)
+      + (bare.stats.agi || 0) * 0.9 + (bare.stats.acc || 0);
+    expect(banner.textContent).toContain(String(Math.round(barePower + delta * 2.2)));
+  });
+
   it('«Обновление» вызывает onLevelUp(uid), testid сохранён для онбординга', async () => {
     const { onLevelUp } = renderTab([makeOwnedHero()]);
     await openDetail(catalogHero.name);

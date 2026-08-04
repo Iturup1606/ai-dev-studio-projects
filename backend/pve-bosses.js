@@ -116,11 +116,19 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
  * Per-milestone stat budget for BOSS teams only — regular floors and hero stats
  * are untouched, so this tunes the milestones without weakening anyone globally.
  *
- * Calibrated against tower-winrate-sim with the reference level-10 team
- * (seeded runs/floor): F10 ≈ 87%, F20 ≈ 63%, F30 ≈ 41%. Previously F10 sat at ~98%
- * (a free win that made the first milestone meaningless) and F30 at ~62%, above
- * its intended 20–60% band. Re-check with tests/basic.test.js after any change to
- * hero stats, equipment rolls or the combat engine — those shift these numbers.
+ * Калибровка под ELIMINATION (бой до уничтожения, 2d3ca1f): победа по очкам на
+ * 24-м раунде ушла, теперь босса надо ДОБИТЬ. Старые бюджеты (1.78/1.5/0.8) были
+ * выверены под «пережил босса = победа»: референс-отряд 10 уровня выигрывал F10
+ * в 100% боёв, не убивая монстра. Под добиванием тот же отряд имел F10 = 0% —
+ * HP-бюджет босса (×2.7+ к сумме отряда) просто не пробивался.
+ *
+ * Текущие бюджеты мерялись tower-winrate-sim на референс-отряде 10 уровня
+ * (seeded, нейтральная неделя armor_break): F10 ≈ 82%, F20 ≈ 62%, F30 ≈ 52%.
+ * Целевые коридоры — в tests/basic.test.js. Форма кривой (scale 1.003^этаж,
+ * floorCurve, bossTier в HP) не менялась — только базовые множители. F30 поднят
+ * выше F10/F20 относительно старой сетки: тиран с полным оффенсом при 0.8 под
+ * добиванием схлопывался (100% побед игрока). Re-check с tests/basic.test.js
+ * после любого изменения статов героев, роллов экипировки или движка боя.
  */
 // Milestone boss stat budgets (tunable; balance sim / tests sweep these).
 // Bumped at F20/F30 to offset the new front-line "cover" mechanic, which lets a
@@ -129,7 +137,7 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
 // Recalibrated for the 5-boss roster (v1.4.9+): F20 got the control-mage
 // matriarch (offenseMult 0.5 → needed a higher budget), F30 got the full-offense
 // chain tyrant (stun + taunt → needed a lower budget to stay playable).
-const BOSS_DIFF = { f10: 1.78, f20: 1.5, f30: 0.8 };
+const BOSS_DIFF = { f10: 1.37, f20: 1.43, f30: 1.18 };
 function bossDifficultyMult(floor) {
   if (floor <= 10) return BOSS_DIFF.f10;
   if (floor <= 20) return BOSS_DIFF.f20;

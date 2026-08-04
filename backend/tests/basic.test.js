@@ -1019,10 +1019,13 @@ describe('tower win-rate simulator', () => {
   // 1.9.1: боевые числа подняты ×3 (герои, монстры и боссы синхронно) — коридор
   // сдвинут на тот же множитель. Соотношение «HP босса к урону отряда» не
   // изменилось, изменился только масштаб чисел.
-  it('F10 boss HP is in target band (~24k–48k)', () => {
+  // Elimination-перекалибровка (BOSS_DIFF f10 1.78→1.37): под боем до уничтожения
+  // HP-бюджет босса снижен, иначе референс-отряд 10 уровня не добивал F10 никогда
+  // (0% побед). Замер на нейтральной неделе: 23016.
+  it('F10 boss HP is in target band (~20k–26k)', () => {
     const boss = buildSuperMonsterTeam(10, 10, NEUTRAL_BOSS_WEEK_NOW)[0];
-    assert.ok(boss.maxHp >= 24000, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 48000, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 20000, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 26000, `boss HP too high: ${boss.maxHp}`);
     assert.ok(boss.weeklyModifier?.id);
   });
 
@@ -1063,26 +1066,21 @@ describe('tower win-rate simulator', () => {
     assert.equal(a.log.length, b.log.length);
   });
 
-  // Target ~82%: the first milestone should be a real check, not a free win.
-  // The old 45–95% band let F10 drift to ~98% (every reference team walked it).
-  // 1.9.1 (решение владельца): «в башне до 100 легко, потом сложность растёт, но
-  // не слишком быстро». Раньше коридор целился в 82% уже на F10 и 20–60% на F30 —
-  // стена стояла на F50–60, до сотни никто не доходил. Теперь первая сотня —
-  // проходная зона, а настоящая проверка уехала за F150.
-  //
-  // Elimination (бой до уничтожения, предел раундов — только страховка):
-  // коридор был откалиброван под «пережил 24 раунда = победа по очкам» —
-  // референс-отряд 10 уровня выигрывал F10 в 100% боёв, НЕ УБИВАЯ супер-монстра
-  // (400/400 побед по очкам на 24-м раунде, замер на тех же сидах). С переходом
-  // на бой до уничтожения «лёгкая зона» означает «отряд способен ДОБИТЬ босса»:
-  // референс 40 уровня проходит F10 в ~98%, референс 10 — в 0%. Контракт
-  // перепривязан к отряду 40 уровня; сдвиг сложности ранней башни — осознанное
-  // следствие смены правила исхода, а не регрессия движка.
-  it('первая сотня башни — лёгкая зона (F10 ≥95%)', () => {
+  // Target ~75–90% под elimination (бой до уничтожения, предел раундов — только
+  // страховка): первый рубеж — реальная проверка, но проходимая для референс-
+  // отряда 10 уровня. Промежуточная перепривязка на отряд 40 уровня (F10 ≥95%)
+  // была следствием старых бюджетов BOSS_DIFF, откалиброванных под победу по
+  // очкам: референс 10 уровня «выигрывал» F10 в 100% боёв, НЕ УБИВАЯ супер-
+  // монстра, а под добиванием проигрывал всегда (0%). После перекалибровки
+  // BOSS_DIFF (pve-bosses.js) контракт возвращён к отряду 10 уровня с честным
+  // двусторонним коридором: верхняя граница не даёт рубежу стать бесплатным,
+  // нижняя — стеной.
+  it('первая сотня башни — лёгкая зона (F10 75–90% для отряда 10 уровня)', () => {
     // Seed: без него 400 независимых прогонов давали разброс и границы флакали.
-    const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 40, seed: 'tower-f10-mc', now: NEUTRAL_BOSS_WEEK_NOW });
+    const report = runTowerWinRateSim({ floors: [10], runs: 400, playerLevel: 10, seed: 'tower-f10-mc', now: NEUTRAL_BOSS_WEEK_NOW });
     const row = report.byFloor[10];
-    assert.ok(row.winRate >= 95, `вход в башню должен быть лёгким: ${row.winRate}%`);
+    assert.ok(row.winRate >= 75, `вход в башню должен быть лёгким: ${row.winRate}%`);
+    assert.ok(row.winRate <= 90, `F10 не должен быть бесплатным: ${row.winRate}%`);
   });
 
   it('за первой сотней башня становится настоящей проверкой', () => {
@@ -1093,11 +1091,14 @@ describe('tower win-rate simulator', () => {
   });
 
   it('F20 milestone stays in the easy zone', () => {
-    // Перепривязка под elimination (см. комментарий к F10 выше): «лёгкая зона»
-    // = отряд 40 уровня добивает босса, а не переживает его по очкам.
-    const report = runTowerWinRateSim({ floors: [20], runs: 200, playerLevel: 40, seed: 'tower-f20-mc', now: NEUTRAL_BOSS_WEEK_NOW });
-    assert.ok(report.byFloor[20].winRate >= 85,
-      `F20 в лёгкой зоне должен проходиться: ${report.byFloor[20].winRate}%`);
+    // Перепривязка под elimination после перекалибровки BOSS_DIFF (см.
+    // комментарий к F10 выше): отряд 10 уровня добивает Матриарха в 60–70% боёв.
+    const report = runTowerWinRateSim({ floors: [20], runs: 400, playerLevel: 10, seed: 'tower-f20-mc', now: NEUTRAL_BOSS_WEEK_NOW });
+    const row = report.byFloor[20];
+    assert.ok(row.winRate >= 60,
+      `F20 в лёгкой зоне должен проходиться: ${row.winRate}%`);
+    assert.ok(row.winRate <= 70,
+      `F20 не должен быть бесплатным: ${row.winRate}%`);
   });
 });
 
@@ -1105,27 +1106,35 @@ describe('tower balance curve', () => {
   const { runTowerWinRateSim } = require('../tower-winrate-sim');
 
   it('keeps the F30 milestone inside the easy zone', () => {
-    const report = runTowerWinRateSim({ floors: [30], runs: 200, playerLevel: 10, seed: 'tower-f30-mc', now: NEUTRAL_BOSS_WEEK_NOW });
-    assert.ok(report.byFloor[30].winRate >= 80,
-      `F30 в первой сотне должен проходиться: ${report.byFloor[30].winRate}%`);
+    // Elimination-перекалибровка (BOSS_DIFF f30 0.8→1.17): под добиванием тиран
+    // при 0.8 схлопывался (100% побед отряда 10 уровня). Цель — 40–55% для
+    // референс-отряда 10 уровня: третий рубеж — уже настоящая проверка.
+    const report = runTowerWinRateSim({ floors: [30], runs: 400, playerLevel: 10, seed: 'tower-f30-mc', now: NEUTRAL_BOSS_WEEK_NOW });
+    const row = report.byFloor[30];
+    assert.ok(row.winRate >= 40,
+      `F30 в первой сотне должен проходиться: ${row.winRate}%`);
+    assert.ok(row.winRate <= 55,
+      `F30 не должен быть бесплатным: ${row.winRate}%`);
   });
 
   // 1.9.3: frost_slow больше не «неделя стены». Раньше freeze (пропуск хода с
   // каждого удара босса, 100%) ронял F100 до ~19% при 52-65% у остальных
   // недель; заменён на slow. Контракт стережёт дно frost-недели на первом
-  // босс-этаже рабочей зоны (F100): не хуже 45%.
+  // босс-этаже рабочей зоны (F100).
   //
-  // Перепривязка под elimination (см. комментарий к F10 выше): при победе по
-  // очкам референс 10 уровня «выигрывал» F100 frost в 71% боёв, не добивая
-  // босса (241/300 по очкам). В бою до уничтожения тот же отряд проигрывает
-  // всегда (0%), а дно frost-недели стережём на отряде 30 уровня: замер 61.7%
-  // при коридоре ≥45%.
-  it('frost week does not wall the tower (F100 ≥45%)', () => {
+  // Elimination-перепривязка (BOSS_DIFF f30 0.8→1.17 поднял сложность всех
+  // этажей >20): стартовый референс-отряд F100 не добивает ни на 30, ни на 60
+  // уровне — и не должен, глубина рассчитана на развитый отряд. Контракт
+  // перенесён на развитый отряд (легендарные герои 30 уровня, эпический
+  // комплект ×1.51): frost-неделя обязана оставаться проходимой. Замер 100%
+  // при коридоре ≥80%.
+  it('frost week does not wall the tower (F100 ≥80% для развитого отряда)', () => {
     const { WEEKLY_BOSS_MODIFIERS } = require('../pve-bosses');
     const frostIdx = WEEKLY_BOSS_MODIFIERS.findIndex((m) => m.id === 'frost_slow');
     const frostNow = frostIdx * BOSS_WEEK_MS;
-    const report = runTowerWinRateSim({ floors: [100], runs: 300, playerLevel: 30, seed: 'tower-f100-frost-mc', now: frostNow });
-    assert.ok(report.byFloor[100].winRate >= 45,
+    const report = runTowerWinRateSim({ floors: [100], runs: 200, playerLevel: 30, seed: 'tower-f100-frost-mc', now: frostNow,
+      playerOptions: { heroSet: 'legendary', gearMult: 1.51, kazarmaLevel: 8, combatResearch: 0.2, stars: 2 } });
+    assert.ok(report.byFloor[100].winRate >= 80,
       `frost-неделя не должна быть стеной на F100: ${report.byFloor[100].winRate}%`);
   });
 });

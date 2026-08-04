@@ -3,8 +3,9 @@
 // медленно (dungeonEffectiveDifficulty / dungeonScaling). Игрок: «первые 10
 // этажей совсем лёгкие, дальше плавный подъём, средняя сложность к F60–80».
 // Тесты: формулы кривой, изоляция других режимов (башня/карта/волны без
-// изменений) и винрейт-коридор стартового отряда против РЕАЛЬНОГО
-// buildEnemyHeroTeam + simulateBattle.
+// изменений) и винрейт-коридор стартового отряда против РЕАЛЬНОГО состава
+// этажей (buildDungeonEnemies: мобы + босс-этажи с боссом и миньонами) и
+// simulateBattle.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -142,24 +143,25 @@ function buildStarterTeam() {
   });
 }
 
-// featured-центровка (centerFeaturedEnemy в server.js) — влияет на порядок слотов.
-const RANK = { common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5, mythic: 6 };
-function centerFeatured(team) {
-  const score = (e) => (RANK[e.rarity] || 0) * 1e9 + (e.level || 0) * 1e5 + (e.maxHp || 0);
-  let best = team[0];
-  for (const e of team) if (score(e) > score(best)) best = e;
-  const others = team.filter((e) => e !== best);
-  const mid = Math.floor(team.length / 2);
-  const out = []; let oi = 0;
-  for (let i = 0; i < team.length; i++) out.push(i === mid ? best : others[oi++]);
-  return out;
-}
+// Босс-этажи пиним к нейтральной неделе (armor_break — без hp/dmg множителей):
+// иначе винрейт зависит от календарной недели weekly-модификатора (как в
+// basic.test.js, там же обоснование).
+const BOSS_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const NEUTRAL_BOSS_WEEK_NOW = (() => {
+  const { WEEKLY_BOSS_MODIFIERS } = require('../pve-bosses');
+  const idx = WEEKLY_BOSS_MODIFIERS.findIndex((m) => m.id === 'armor_break');
+  return idx * BOSS_WEEK_MS;
+})();
+const { buildDungeonEnemies } = require('../dungeon-winrate-sim');
 
 test('винрейт-коридор: стартовый отряд легко проходит вход, сложность растёт по восходящей', () => {
   const starters = buildStarterTeam();
   const RUNS = 200;
+  // Реальный состав этажа (как buildPveEnemies в server.js): на каждом 10-м —
+  // босс + 2 миньона. buildDungeonEnemies — зеркало боевого пути из
+  // dungeon-winrate-sim, центровка featured уже внутри.
   const wr = (floor) => {
-    const enemies = centerFeatured(buildEnemyHeroTeam({}, { type: 'pve', floor, difficulty: floor }));
+    const enemies = buildDungeonEnemies(floor, 1, NEUTRAL_BOSS_WEEK_NOW);
     let wins = 0;
     for (let r = 0; r < RUNS; r++) {
       const res = simulateBattle(starters, enemies, null, { seed: `dungeon-f${floor}-r${r}` });
@@ -168,10 +170,17 @@ test('винрейт-коридор: стартовый отряд легко п
     return (wins / RUNS) * 100;
   };
 
-  // Первые 10 этажей — тривиальны (совсем лёгкие): винрейт очень высокий.
-  for (let floor = 1; floor <= 10; floor += 1) {
+  // Первые 9 этажей — тривиальны (совсем лёгкие): винрейт очень высокий.
+  for (let floor = 1; floor <= 9; floor += 1) {
     assert.ok(wr(floor) >= 90, `F${floor}: вход должен быть лёгким (винрейт ≥90%)`);
   }
+  // F10 — первый БОСС-этаж (раньше тест мерял его против обычных мобов и не
+  // видел настоящего состава). Под elimination босс обязан ДОБИВАТЬСЯ: в
+  // бюджетном режиме стартеры «выигрывали» здесь ~79% по очкам, после смены
+  // правила — 0% (стена на входе). Перекалибровка DUNGEON_BOSS_POWER/HP в
+  // server.js (1.36/2.3 → 0.9/1.1) вернула ~88%; коридор ≥75% держит и лёгкость
+  // входа, и запас на weekly-модификаторы соседних недель.
+  assert.ok(wr(10) >= 75, 'F10 (босс): вход должен быть лёгким (винрейт ≥75%)');
   // 1.9.1 (решение владельца): «до 500 этажа средне-легко, дальше по чуть-чуть».
   // Коридор растянут: СТАРТОВЫЙ отряд (1 уровень, без прокачки) упирается уже в
   // первой сотне — это нормально, глубина рассчитана на развитый отряд. Здесь

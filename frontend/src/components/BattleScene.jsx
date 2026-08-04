@@ -1668,7 +1668,7 @@ export default function BattleScene({
         return (
         <div
           className="power-vs-row"
-          title={t('battleScene.powerTip')}
+          title={t(isPvp ? 'battleScene.powerTipPvp' : 'battleScene.powerTip')}
         >
           <div className="power-vs-side">
             <span className="power-vs-label">{t('battleScene.yourPower')}</span>
@@ -1681,6 +1681,11 @@ export default function BattleScene({
             <span className="power-vs-label">{t('battleScene.enemyPower')}</span>
             <span className="power-vs-val power-vs-val-b">⚡ ~{fmt(battleResult.powerB)}</span>
           </div>
+          {/* PvP: боевая мощь включает бонус здания арены у обеих сторон, поэтому
+              выше паспортной из превью — помечаем, чтобы числа не «прыгали». */}
+          {isPvp && (
+            <span className="power-vs-arena-note">{t('battleScene.powerArenaNote')}</span>
+          )}
         </div>
         );
       })()}

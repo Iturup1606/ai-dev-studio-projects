@@ -173,7 +173,9 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
             className="battle-combat-report__section-title"
             title={t('battleReport.powerEstimateHint')}
           >
-            {t('battleReport.powerEstimate')}
+            {/* PvP: числа боевой шкалы (с бонусом арены у обеих сторон) — помечаем,
+                чтобы не путали с паспортной мощью из превью арены и с главной. */}
+            {t(teamSnapshot?.isPvp ? 'battleReport.powerEstimatePvp' : 'battleReport.powerEstimate')}
           </p>
           <div className="battle-combat-report__power-row">
             <span>⚔️ ~{fmt(combatReport.powerA || 0)}</span>
@@ -190,6 +192,12 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
                   <b>{fmt(row.value)}</b>
                 </div>
               ))}
+              {teamSnapshot?.isPvp && (teamSnapshot?.bonuses?.buildings?.arenaAtkPct || 0) > 0 && (
+                <div className="battle-combat-report__metric">
+                  <span>{t('battleReport.layerArena')}</span>
+                  <b>+{teamSnapshot.bonuses.buildings.arenaAtkPct}%</b>
+                </div>
+              )}
             </div>
           )}
 

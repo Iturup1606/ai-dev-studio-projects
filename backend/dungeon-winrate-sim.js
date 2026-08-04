@@ -11,8 +11,10 @@ const { buildReferencePlayerTeam } = require('./tower-winrate-sim');
 
 // Зеркало server.js: константы босс-этажей подземелья (держать синхронно!).
 // Env-оверрайд — для сравнения «до/после» нерфа без правок файла.
-const DUNGEON_BOSS_POWER = Number(process.env.AOB_DUNGEON_BOSS_POWER) || 1.36;
-const DUNGEON_BOSS_HP = Number(process.env.AOB_DUNGEON_BOSS_HP) || 2.3;
+// 1.9.59+ (elimination): перекалиброваны вместе с server.js (1.36/2.3 → 0.9/1.1) —
+// под боем до уничтожения старые значения давали стартеру 0% уже на F10.
+const DUNGEON_BOSS_POWER = Number(process.env.AOB_DUNGEON_BOSS_POWER) || 0.9;
+const DUNGEON_BOSS_HP = Number(process.env.AOB_DUNGEON_BOSS_HP) || 1.1;
 const DUNGEON_BOSS_LEVEL_BONUS = 4;
 
 function dungeonBossScale(floor) {
@@ -39,9 +41,9 @@ function centerFeatured(team) {
   return out;
 }
 
-function buildDungeonEnemies(floor, teamAvgLevel) {
+function buildDungeonEnemies(floor, teamAvgLevel, now = Date.now()) {
   if (floor % 10 === 0) {
-    const boss = buildSuperMonsterTeam(floor, teamAvgLevel, Date.now(), { scale: dungeonBossScale(floor) });
+    const boss = buildSuperMonsterTeam(floor, teamAvgLevel, now, { scale: dungeonBossScale(floor) });
     const minions = buildEnemyHeroTeam({}, {
       type: 'pve', floor, difficulty: floor, enemyArt: 'monsters', isBoss: false, forceCount: 2,
     });
@@ -54,11 +56,14 @@ function runDungeonWinRateSim(opts = {}) {
   const floors = opts.floors || [5, 10, 15, 20, 25, 30, 40, 50, 70];
   const runs = opts.runs || 200;
   const playerLevel = opts.playerLevel || 25;
+  // opts.now фиксирует неделю weekly-модификатора босса (как в tower-winrate-sim) —
+  // без него винрейт босс-этажей зависит от календаря.
+  const now = opts.now !== undefined ? opts.now : Date.now();
   const team = buildReferencePlayerTeam(playerLevel, opts.playerOptions || {});
   const byFloor = {};
 
   for (const floor of floors) {
-    const enemies = buildDungeonEnemies(floor, playerLevel);
+    const enemies = buildDungeonEnemies(floor, playerLevel, now);
     let wins = 0;
     let draws = 0;
     let roundSum = 0;

@@ -612,19 +612,22 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
         track({ type: 'slow', target: foe.name, duration }, foe);
       }
       if (behavior.stun) {
-        const stunDur = Math.max(1, Number(skill?.durationTurns) || 1);
+        const stunDur = ccDurationTurns(Number(skill?.durationTurns) || 1, skill);
         applyStatusToTarget(foe, 'stun', stunDur, round, 1);
         track({ type: 'stun', target: foe.name, duration: stunDur }, foe);
       }
       if (behavior.freeze) {
         // Action-gauge freeze is brief; paired slow may use the full durationTurns.
-        const freezeDur = behavior.slow ? 1 : Math.max(1, Math.min(2, duration));
+        const freezeDur = behavior.slow
+          ? ccDurationTurns(1, skill)
+          : ccDurationTurns(Math.min(2, duration), skill);
         applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
         track({ type: 'freeze', target: foe.name, duration: freezeDur }, foe);
       }
       if (behavior.silence) {
-        applyStatusToTarget(foe, 'silence', duration, round, power);
-        track({ type: 'silence', target: foe.name, duration }, foe);
+        const silenceDur = ccDurationTurns(duration, skill);
+        applyStatusToTarget(foe, 'silence', silenceDur, round, power);
+        track({ type: 'silence', target: foe.name, duration: silenceDur }, foe);
       }
       if (behavior.blind) {
         applyStatusToTarget(foe, 'blind', Math.max(1, duration), round, power);
@@ -635,7 +638,7 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
         track({ type: 'mark', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.antiHeal) {
-        applyStatusToTarget(foe, 'anti_heal', Math.max(2, duration), round, 1);
+        applyStatusToTarget(foe, 'anti_heal', Math.max(2, duration), round, power);
         track({ type: 'anti_heal', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.curse) {
@@ -678,6 +681,44 @@ function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   const heroPart = perLevel * Math.min(lv, SKILL_MAX_LEVEL);
   const deepPart = SKILL_STEP_DEEP * lv;
   return Math.min(cap, 1 + Math.max(heroPart, deepPart));
+}
+
+// 1.9.60 (заказ владельца: «все навыки должны иметь числовые значения для
+// прокачки, а тем, кто замедляет/глушит, — придумать, что меняется при
+// улучшении»). До этого у контроля росла только сила slow/mark/curse, а стан,
+// молчание и анти-хил за 5 уровней не меняли ни одного числа.
+//
+// Рост CC по уровню навыка — две дорожки:
+//  1) СИЛА эффекта (slow, blind, mark, curse, anti_heal): power ×=
+//     skillLevelScale(skill, SKILL_STEP_HERO) — кривая урона (+8%/ур, ×1.4 на
+//     5 ур). Сила читается в бою: slow −18%×pow к скорости и −10%×pow к урону,
+//     blind +14%×pow к промаху, mark +12%×pow к урону по цели (кап 35%), curse
+//     +10%×pow (кап 25%), anti_heal режет лечение на 55%×pow (пол 15%).
+//  2) ДЛИТЕЛЬНОСТЬ (stun, freeze, silence): round(base × шкала), шкала =
+//     skillLevelScale(skill, CC_STEP_DURATION, CC_DURATION_CAP). Шаг 10%, а не
+//     мягкие 5%: раунды целые, и при +5% одноходовый стан (round(1×1.25)=1)
+//     не вырос бы никогда — а рост «глушащих» навыков и был заказан. Итог:
+//     база 1 → 2 хода на 5 ур, база 2 → 3 хода с 3 ур, база 3 → 4 хода со
+//     2 ур. Потолок ×1.5 держит глубокие «уровни» монстров (skillLevelScale
+//     берёт их прежнюю кривую, геройская часть обрезана пятым уровнем).
+const CC_STEP_DURATION = 0.10; // длительность контроля, за уровень игрока
+const CC_DURATION_CAP = 1.5;   // потолок роста длительности контроля
+
+/** Длительность duration-CC с учётом уровня навыка (в ходах, минимум 1). */
+function ccDurationTurns(baseTurns, skill) {
+  const base = Math.max(1, Math.round(Number(baseTurns) || 1));
+  return Math.max(1, Math.round(base * skillLevelScale(skill, CC_STEP_DURATION, CC_DURATION_CAP)));
+}
+
+/**
+ * Множитель лечения под анти-хилом. Базово лечение режется на 55% (×0.45);
+ * с ростом силы статуса (уровень навыка) режется сильнее. Пол 0.15: лечение
+ * не обнуляется полностью даже на максимальной силе.
+ */
+function antiHealFactor(fighter, currentRound) {
+  const pow = statusPower(fighter, 'anti_heal', currentRound);
+  if (pow <= 0) return 1;
+  return Math.max(0.15, 1 - 0.55 * pow);
 }
 
 function tickCooldowns(fighter) {
@@ -967,8 +1008,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       + (skillBehavior.lifesteal ? 0.08 : 0);
     let lifestealHeal = 0;
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
-      const antiHeal = hasActiveStatus(attacker, new Set(['anti_heal']), round);
-      const antiHealMult = antiHeal ? 0.45 : 1;
+      const antiHealMult = antiHealFactor(attacker, round);
       // sdHealScale: в бою на уничтожение вампиризм затухает в sudden death,
       // иначе самолечение могло бесконечно перекрывать урон.
       const heal = Math.round(dmg * Math.min(0.45, lifestealPct) * antiHealMult * sdHealScale());
@@ -1052,10 +1092,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const dur = Math.max(1, Number(skill?.durationTurns) || 2);
       // stun реально вешается на цель ниже — показываем его на самом ударе,
       // иначе стан был виден только в статус-панели, а не в записи лога.
-      if (skillBehavior.stun) { logStatus = 'stun'; logDuration = Math.max(1, Number(skill?.durationTurns) || 1); }
-      else if (skillBehavior.freeze) { logStatus = 'freeze'; logDuration = 1; }
+      // Длительности duration-CC — уже с учётом уровня навыка (ccDurationTurns).
+      if (skillBehavior.stun) { logStatus = 'stun'; logDuration = ccDurationTurns(Number(skill?.durationTurns) || 1, skill); }
+      else if (skillBehavior.freeze) { logStatus = 'freeze'; logDuration = ccDurationTurns(1, skill); }
       else if (skillBehavior.blind) { logStatus = 'blind'; logDuration = Math.max(1, Number(skill?.durationTurns) || 1); }
-      else if (skillBehavior.silence) { logStatus = 'silence'; logDuration = dur; }
+      else if (skillBehavior.silence) { logStatus = 'silence'; logDuration = ccDurationTurns(dur, skill); }
       else if (skillBehavior.slow) { logStatus = 'slow'; logDuration = dur; }
       else if (skillBehavior.mark) { logStatus = 'mark'; logDuration = 3; }
       else if (skillBehavior.antiHeal) { logStatus = 'anti_heal'; logDuration = 2; }
@@ -1151,19 +1192,26 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.antiHeal) {
-      applyStatusToTarget(target, 'anti_heal', 2, round, 1);
+      // Сила анти-хила растёт с уровнем: лечение цели режется на 55%×pow.
+      applyStatusToTarget(target, 'anti_heal', 2, round, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.slow) {
       applyStatusToTarget(target, 'slow', Math.max(1, Number(skill?.durationTurns) || 2), round, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.silence) {
-      applyStatusToTarget(target, 'silence', Math.max(1, Number(skill?.durationTurns) || 2), round, 1);
+      applyStatusToTarget(target, 'silence', ccDurationTurns(Number(skill?.durationTurns) || 2, skill), round, 1);
     }
     if (skillBehavior.blind) {
-      applyStatusToTarget(target, 'blind', Math.max(1, Number(skill?.durationTurns) || 1), round, 1);
+      // Шанс промаха — сила статуса (×14% за power), она и растёт с уровнем.
+      applyStatusToTarget(target, 'blind', Math.max(1, Number(skill?.durationTurns) || 1), round, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.stun) {
-      applyStatusToTarget(target, 'stun', Math.max(1, Number(skill?.durationTurns) || 1), round, 1);
+      applyStatusToTarget(target, 'stun', ccDurationTurns(Number(skill?.durationTurns) || 1, skill), round, 1);
+    }
+    if (skillBehavior.freeze) {
+      // Раньше freeze с удара жил только в логе (реально вешал его FX-маппинг);
+      // behavior-заморозка теперь применяется по-настоящему, с ростом длительности.
+      applyStatusToTarget(target, 'freeze', ccDurationTurns(1, skill), round, 1);
     }
     // Weekly boss modifier: статус с каждого удара босса (poison/freeze и т.п.)
     if (weeklyOnHit && dmg > 0 && target.curHp > 0) {
@@ -1172,8 +1220,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // Кража ATK: проклятие цели + равный бафф атакующему
     if (skillBehavior.stealAtk) {
       const stealDur = Math.max(1, Math.round(Number(skillBehavior.stealAtk.duration) || 2));
-      applyStatusToTarget(target, 'curse', stealDur, round, 1);
-      applyStatusToTarget(attacker, 'buff', stealDur, round, 1);
+      const stealPow = skillLevelScale(skill, SKILL_STEP_HERO);
+      applyStatusToTarget(target, 'curse', stealDur, round, stealPow);
+      applyStatusToTarget(attacker, 'buff', stealDur, round, stealPow);
     }
     // Ускорение по помеченной цели: markPow посчитан до удара — «на момент удара»
     if (skillBehavior.hasteVsMark && markPow > 0) {
@@ -1217,8 +1266,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         const regenScale = round >= suddenDeathFrom
           ? (budgetMode ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1)) : sdHealScale())
           : 1;
-        const antiHeal = hasActiveStatus(f, new Set(['anti_heal']), round);
-        const antiHealMult = antiHeal ? 0.45 : 1;
+        const antiHealMult = antiHealFactor(f, round);
         delta += Math.max(8, Math.round(f.maxHp * 0.02 * regenPow * regenScale * antiHealMult));
       }
       if (delta === 0) return;
@@ -1342,10 +1390,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     function applyHealToTarget(target, skill, healAmount) {
       if (healAmount <= 0) return;
-      const antiHeal = hasActiveStatus(target, new Set(['anti_heal']), round);
+      const antiHealMult = antiHealFactor(target, round);
       // sdHealScale: в бою на уничтожение лечение навыками затухает в sudden
       // death (до нуля) — гарантия, что бой кончится добиванием, а не пределом.
-      const effectiveHeal = Math.round(healAmount * (antiHeal ? 0.45 : 1) * sdHealScale());
+      const effectiveHeal = Math.round(healAmount * antiHealMult * sdHealScale());
       if (effectiveHeal <= 0) return;
       target.curHp = Math.min(target.maxHp, target.curHp + effectiveHeal);
       const fx = resolveSkillFx(skill.name, 'heal', 'support', skill);
@@ -1776,6 +1824,10 @@ module.exports = {
   SKILL_STEP_HERO,
   SKILL_STEP_SOFT,
   SKILL_STEP_DEEP,
+  ccDurationTurns,
+  CC_STEP_DURATION,
+  CC_DURATION_CAP,
+  antiHealFactor,
   classifySkillAction,
   supportHealFactor,
   COMBAT_TARGETING,

@@ -1,7 +1,7 @@
 {
   "name": "age-of-blood",
   "private": true,
-  "version": "1.9.59",
+  "version": "1.9.60",
   "scripts": {
     "dev": "npm run dev --prefix frontend",
     "dev:frontend": "npm run dev --prefix frontend",

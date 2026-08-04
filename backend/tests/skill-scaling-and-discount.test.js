@@ -124,6 +124,15 @@ describe('зеркало шкалы во фронтенде', () => {
     assert.match(UI, new RegExp(`SKILL_STEP_DEEP = ${SKILL_STEP_DEEP}`));
   });
 
+  it('константы роста контроля (1.9.60) тоже зеркалятся', () => {
+    const { CC_STEP_DURATION, CC_DURATION_CAP } = require('../combat-engine');
+    assert.match(UI, new RegExp(`CC_STEP_DURATION = ${CC_STEP_DURATION}`));
+    assert.match(UI, new RegExp(`CC_DURATION_CAP = ${CC_DURATION_CAP}`));
+    // Кламп урона ×4.5 — карточка показывает зажатое значение, как в бою.
+    assert.match(UI, /SKILL_DAMAGE_CAP_PCT = 450/);
+    assert.match(UI, /ccDurationTurns/);
+  });
+
   it('навык без урона и хила получает чип с процентом эффекта', () => {
     assert.match(UI, /key: 'effect'/);
     assert.match(UI, /skillEffectBonusPct/);

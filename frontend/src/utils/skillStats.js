@@ -4,22 +4,43 @@ const TEAM_HEAL_RE = /аур|команд|всех|союзник|team|party|о�
 const MARK_RE = /метк|печат|mark|охот|слабост/i;
 const LIFESTEAL_RE = /вампир|похищ|lifesteal|кровопий|высасыв/i;
 const TAUNT_RE = /провок|taunt|агро|защит.*команд|прикрыт/i;
-const ANTI_HEAL_RE = /anti.?heal|запрет.*леч|проклят.*исцел/i;
+const ANTI_HEAL_RE = /anti.?heal|запрет.*леч|проклят.*исцел|reduces?\s+(?:their\s+)?healing|reduce(?:s)?\s+.*\bhealing\b/i;
+// CC-регулярки — зеркало backend/skill-behavior.js. Правки — в оба файла.
+const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|пут|сковыв/i;
+const FREEZE_RE = /freeze|freezes|мерзлот|ледян.*пут|action\s+gauge/i;
+const SILENCE_RE = /silence|lull|mute|молчан|немот/i;
+const BLIND_RE = /blind|lower(?:s)?\s+enemy\s+acc|reduces?\s+(?:enemy\s+)?acc|ослеп|метк.*точн/i;
+const CURSE_RE = /curse|hex|lower(?:s)?\s+enemy\s+def|reduces?\s+(?:enemy\s+)?def|проклят/i;
+const STUN_RE = /stun|оглуш|обездвиж|delays?\s+(?:one\s+)?enem(?:y|ies)?(?:'s)?\s+(?:next\s+)?action|delays?\s+all\s+enem|time\s+collapse|time\s+fracture/i;
+// Зеркало LEGACY_BEHAVIOR из backend/skill-behavior.js — только CC-флаги
+// (каталожные навыки без явного behavior, текстовый вывод для них ненадёжен).
+const LEGACY_CC = {
+  'Heavy Swing': { curse: true }, 'Piercing Pin': { curse: true },
+  'Hammer Break': { curse: true }, 'Legion of the Crypt': { slow: true },
+  'Titan Rupture': { slow: true, curse: true }, 'Throne of Ice': { freeze: true },
+};
 
 export function inferSkillBehavior(skill) {
   if (!skill) return {};
-  const explicit = skill.behavior || skill.skillBehavior;
-  if (typeof explicit === 'string') return { actionType: explicit };
-  if (explicit && typeof explicit === 'object') return { ...explicit };
-
+  const legacy = LEGACY_CC[skill.name] || {};
   const text = `${skill.name || ''} ${skill.desc || ''}`;
-  return {
+  const inferred = {
     teamHeal: TEAM_HEAL_RE.test(text),
     mark: MARK_RE.test(text),
     lifesteal: LIFESTEAL_RE.test(text),
     taunt: TAUNT_RE.test(text),
     antiHeal: ANTI_HEAL_RE.test(text),
+    slow: legacy.slow || (SLOW_RE.test(text) && !FREEZE_RE.test(text)),
+    freeze: legacy.freeze || FREEZE_RE.test(text),
+    silence: SILENCE_RE.test(text),
+    blind: BLIND_RE.test(text),
+    stun: STUN_RE.test(text),
+    curse: legacy.curse || (CURSE_RE.test(text) && !MARK_RE.test(text)),
   };
+  const explicit = skill.behavior || skill.skillBehavior;
+  if (typeof explicit === 'string') return { ...inferred, actionType: explicit };
+  if (explicit && typeof explicit === 'object') return { ...inferred, ...explicit };
+  return inferred;
 }
 
 // Зеркало backend/combat-engine.js (skillLevelScale + шаги). Правки — в оба файла:
@@ -36,6 +57,24 @@ export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   return Math.min(cap, 1 + Math.max(heroPart, deepPart));
 }
 
+// Зеркало backend/combat-engine.js (1.9.60): рост контроля по уровню навыка.
+// Длительность-CC (stun/freeze/silence): round(base × шкала), шаг 10%/ур,
+// потолок ×1.5. Сила-CC (slow/blind/mark/curse/antiHeal) растёт через power
+// по кривой SKILL_STEP_HERO — проценты ниже повторяют боевые формулы.
+export const CC_STEP_DURATION = 0.10;
+export const CC_DURATION_CAP = 1.5;
+
+export function ccDurationTurns(baseTurns, skill) {
+  const base = Math.max(1, Math.round(Number(baseTurns) || 1));
+  return Math.max(1, Math.round(base * skillLevelScale(skill, CC_STEP_DURATION, CC_DURATION_CAP)));
+}
+
+// Кламп backend skillDamageMultiplier: урон навыка ×0.1..×4.5 от атаки.
+// Четыре навыка каталога упираются в потолок (Brood Bite 1030%, Beast King's
+// Fury 614%, Noble Drain 495%, Martyr's Blade 456%) — карточка обязана
+// показывать зажатое значение, а не сырой процент.
+export const SKILL_DAMAGE_CAP_PCT = 450;
+
 /** Прирост силы навыка от уровня, % — то, что реально даёт апгрейд. */
 export function skillEffectBonusPct(skill) {
   return Math.round((skillLevelScale(skill) - 1) * 100);
@@ -51,12 +90,16 @@ export function skillNextLevelGainPct(skill) {
 
 export function skillCombatStats(skill) {
   if (!skill) {
-    return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0 };
+    return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0, damageCapped: false };
   }
   const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO);
   const healScale = skillLevelScale(skill, SKILL_STEP_SOFT);
+  const rawDamage = Math.max(0, Number(skill.damagePct) || 0);
   return {
-    damagePct: Math.max(0, Math.round((Number(skill.damagePct) || 0) * dmgScale)),
+    // Кламп применяется ДО шкалы уровня — как в бою (skillDamageMultiplier ×
+    // skillLevelScale): 1030% на 5 ур — это 630%, а не 1442%.
+    damagePct: Math.max(0, Math.round(Math.min(SKILL_DAMAGE_CAP_PCT, rawDamage) * dmgScale)),
+    damageCapped: rawDamage > SKILL_DAMAGE_CAP_PCT,
     healPct: Math.max(0, Math.round((Number(skill.healPct) || 0) * healScale)),
     durationTurns: Math.max(0, Math.round(Number(skill.durationTurns) || 0)),
     cooldown: Math.max(0, Math.round(Number(skill.cooldown) || 0)),
@@ -91,14 +134,100 @@ function resolveAtk(context) {
  * damagePct масштабируется ролью, а не редкостью, поэтому сырой процент вводит в
  * заблуждение (у мифического героя он может быть ниже, чем у эпического). Здесь мы
  * приводим его к абсолютному значению урона, где более редкие герои читаются сильнее.
- * Клэмп 0.1..4.5 повторяет backend skillDamageMultiplier.
+ * Клэмп 0.1..4.5 повторяет backend skillDamageMultiplier и применяется ДО шкалы
+ * уровня — именно в этом порядке их перемножает бой (1.9.60: раньше клэмпили
+ * после шкалы и занижали урон зажатых навыков на высоких уровнях).
  */
 export function effectiveSkillDamage(skill, context) {
-  const pct = Math.max(0, (Number(skill?.damagePct) || 0) * skillLevelScale(skill, SKILL_STEP_HERO));
+  const raw = Math.max(0, Number(skill?.damagePct) || 0);
   const atk = resolveAtk(context);
-  if (pct <= 0 || atk <= 0) return 0;
-  const mult = Math.min(4.5, Math.max(0.1, pct / 100));
+  if (raw <= 0 || atk <= 0) return 0;
+  const mult = Math.min(SKILL_DAMAGE_CAP_PCT / 100, Math.max(0.1, raw / 100))
+    * skillLevelScale(skill, SKILL_STEP_HERO);
   return Math.round(atk * mult);
+}
+
+/**
+ * Числовые чипы контроля (1.9.60): значение на текущем уровне → на 5-м.
+ * Проценты/ходы повторяют боевые формулы combat-engine.js:
+ *  slow −18%×pow к скорости, blind +14%×pow к промаху, mark +12%×pow к урону
+ *  по цели (кап 35%), curse +10%×pow (кап 25%), antiHeal −55%×pow к лечению
+ *  (кап 85%), stun/freeze/silence — длительность через ccDurationTurns.
+ */
+export function skillCcChips(skill) {
+  const b = inferSkillBehavior(skill);
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  const powCur = skillLevelScale({ level: lv }, SKILL_STEP_HERO);
+  const powMax = skillLevelScale({ level: SKILL_MAX_LEVEL }, SKILL_STEP_HERO);
+  const pct = (base, cap) => {
+    const cur = Math.round(base * powCur);
+    const max = Math.min(cap, Math.round(base * powMax));
+    return [cur, Math.max(cur, max)];
+  };
+  // Длительность: текущий уровень → 5-й. База повторяет боевые пути:
+  // стан — durationTurns||1; молчание — durationTurns||2; заморозка — 1 ход,
+  // если навык с уроном или со slow (боевой freeze краткий), иначе min(2, dur).
+  const dur = (base) => [
+    ccDurationTurns(base, { level: lv }),
+    ccDurationTurns(base, { level: SKILL_MAX_LEVEL }),
+  ];
+  const hasDamage = Number(skill?.damagePct || 0) > 0;
+  const freezeBase = (b.slow || hasDamage)
+    ? 1
+    : Math.min(2, Math.max(1, Number(skill?.durationTurns) || 2));
+
+  const chips = [];
+  // label — русский фолбэк для formatSkillStatsLine (BattleTab/CastleTab
+  // склеивают чипы без t()); карточки рендерят labelKey через i18n.
+  const push = (key, icon, labelKey, labelKeyMax, [cur, max], ru) => {
+    const grown = max > cur;
+    chips.push({
+      key, icon,
+      label: ru(cur, max),
+      labelKey: grown ? labelKey : labelKeyMax,
+      labelParams: { a: cur, b: max },
+      value: cur,
+      valueMax: max,
+    });
+  };
+  const ruTurns = (name) => (a, b) => (b > a ? `${name} ${a} → ${b} х.` : `${name} ${a} х.`);
+  const ruPct = (name, sign = '') => (a, b) => (b > a ? `${name} ${sign}${a}% → ${sign}${b}%` : `${name} ${sign}${a}%`);
+  if (b.stun) push('stun', '💫', 'skillChip.stunTurns', 'skillChip.stunTurnsMax', dur(Number(skill?.durationTurns) || 1), ruTurns('Стан'));
+  if (b.freeze) push('freeze', '🧊', 'skillChip.freezeTurns', 'skillChip.freezeTurnsMax', dur(freezeBase), ruTurns('Заморозка'));
+  if (b.silence) push('silence', '🚫', 'skillChip.silenceTurns', 'skillChip.silenceTurnsMax', dur(Number(skill?.durationTurns) || 2), ruTurns('Молчание'));
+  if (b.slow) push('slow', '❄️', 'skillChip.slowPct', 'skillChip.slowPctMax', pct(18, 99), ruPct('Замедление'));
+  if (b.blind) push('blind', '🌑', 'skillChip.blindPct', 'skillChip.blindPctMax', pct(14, 99), ruPct('Ослепление'));
+  if (b.mark) push('mark', '🎯', 'skillChip.markPct', 'skillChip.markPctMax', pct(12, 35), ruPct('Метка', '+'));
+  if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(10, 25), ruPct('Проклятие', '+'));
+  if (b.antiHeal) push('antiHeal', '🚫', 'skillChip.antiHealPct', 'skillChip.antiHealPctMax', pct(55, 85), ruPct('Анти-хил', '−'));
+  return chips;
+}
+
+/**
+ * Что даст следующий уровень — подпись на кнопке улучшения. Для навыков,
+ * где растёт только длительность контроля (нет ни урона/хила, ни силового
+ * CC), процент силы был бы враньём: показываем прирост в ходах, а если на
+ * этом уровне ход не добавляется — ничего (честно, чем «+8%» в никуда).
+ */
+export function skillNextLevelHint(skill) {
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  if (lv >= SKILL_MAX_LEVEL) return null;
+  const b = inferSkillBehavior(skill);
+  const hasScaledNumber = Number(skill?.damagePct || 0) > 0 || Number(skill?.healPct || 0) > 0
+    || b.slow || b.blind || b.mark || b.curse || b.antiHeal;
+  if (hasScaledNumber) {
+    const pctGain = skillNextLevelGainPct(skill);
+    return pctGain > 0 ? { kind: 'pct', n: pctGain } : null;
+  }
+  if (!(b.stun || b.freeze || b.silence)) return null;
+  const curChips = skillCcChips({ ...skill, level: lv });
+  const nextChips = skillCcChips({ ...skill, level: lv + 1 });
+  let gain = 0;
+  curChips.forEach((c) => {
+    const next = nextChips.find((n) => n.key === c.key);
+    if (next) gain = Math.max(gain, next.value - c.value);
+  });
+  return gain > 0 ? { kind: 'turns', n: gain } : null;
 }
 
 /**
@@ -112,19 +241,35 @@ export function skillStatChips(skill, context) {
   if (s.damagePct > 0) {
     const eff = effectiveSkillDamage(skill, context);
     if (eff > 0) {
-      chips.push({ key: 'dmg', icon: '⚔️', label: `Урон ${eff}`, labelKey: 'skillChip.dmgAbs', labelParams: { n: eff }, value: eff, pct: s.damagePct });
+      chips.push({
+        key: 'dmg', icon: '⚔️',
+        label: `Урон ${eff}${s.damageCapped ? ' (макс)' : ''}`,
+        labelKey: s.damageCapped ? 'skillChip.dmgAbsCapped' : 'skillChip.dmgAbs',
+        labelParams: { n: eff }, value: eff, pct: s.damagePct,
+      });
     } else {
-      chips.push({ key: 'dmg', icon: '⚔️', label: `Урон ${s.damagePct}%`, labelKey: 'skillChip.dmgPct', labelParams: { n: s.damagePct }, value: s.damagePct });
+      chips.push({
+        key: 'dmg', icon: '⚔️',
+        label: `Урон ${s.damagePct}%${s.damageCapped ? ' (макс)' : ''}`,
+        labelKey: s.damageCapped ? 'skillChip.dmgPctCapped' : 'skillChip.dmgPct',
+        labelParams: { n: s.damagePct }, value: s.damagePct,
+      });
     }
   }
   if (s.healPct > 0) {
     chips.push({ key: 'heal', icon: '💚', label: `Исцел. ${s.healPct}%`, labelKey: 'skillChip.healPct', labelParams: { n: s.healPct }, value: s.healPct });
   }
+  // Контроль с числами (1.9.60): у замедляющих/глушащих навыков теперь видно,
+  // что именно растёт с уровнем — сила эффекта или длительность в ходах.
+  const ccChips = skillCcChips(skill);
+  const ccKeys = new Set(ccChips.map((c) => c.key));
+  chips.push(...ccChips);
   // У навыков контроля (замедление, молчание, метка) нет ни урона, ни хила —
   // до 1.9.11 на карточке вообще не было числа, которое меняется от уровня, и
   // прокачка выглядела бесполезной. Показываем прирост силы эффекта: он растёт
-  // ровно на столько, на сколько усиливается статус в бою.
-  if (s.damagePct <= 0 && s.healPct <= 0) {
+  // ровно на столько, на сколько усиливается статус в бою. С 1.9.60 — только
+  // если нет конкретных CC-чипов: они честнее общего процента.
+  if (s.damagePct <= 0 && s.healPct <= 0 && ccChips.length === 0) {
     const bonus = skillEffectBonusPct(skill);
     chips.push({
       key: 'effect',
@@ -136,7 +281,8 @@ export function skillStatChips(skill, context) {
       dim: bonus <= 0,
     });
   }
-  skillBehaviorChips(skill).forEach((chip) => chips.push(chip));
+  // mark/antiHeal уже показаны числовыми CC-чипами — не дублируем их плашками.
+  skillBehaviorChips(skill).filter((chip) => !ccKeys.has(chip.key)).forEach((chip) => chips.push(chip));
   if (s.durationTurns > 0) {
     chips.push({
       key: 'dur',

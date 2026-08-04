@@ -27,6 +27,8 @@ const { isQaUser } = require('../qa-accounts');
 // combat-engine: явный maxRounds = бюджетный режим, поведение не менялось).
 const { BOSS_BATTLE_ROUNDS } = require('../combat-engine');
 
+const wbShop = require('../world-boss-shop');
+
 function registerWorldBossRoutes(app, deps) {
   const {
     users,
@@ -149,10 +151,39 @@ function registerWorldBossRoutes(app, deps) {
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
       stateFor(now);
-      res.json(wb.publicWorldBoss(world(), user.id, now, {
-        teamPower: teamPowerOf(user),
-        nameOf: await nameResolver(),
-      }));
+      res.json({
+        ...wb.publicWorldBoss(world(), user.id, now, {
+          teamPower: teamPowerOf(user),
+          nameOf: await nameResolver(),
+        }),
+        // Обменник охоты едет вместе с состоянием события: отдельный запрос
+        // ради витрины из тринадцати строк не нужен, а экран не должен считать
+        // ни цены, ни остатки лимитов сам.
+        shop: wbShop.publicWorldBossShop(user, now),
+      });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  // ── POST /api/world-boss/shop/buy (обменник охоты, 1.9.57) ──
+  app.post('/api/world-boss/shop/buy', async (req, res) => {
+    try {
+      const user = await loadUser(req.body?.userId);
+      if (!user) return res.status(404).json({ error: 'not found' });
+      const now = Date.now();
+      const out = wbShop.buyWorldBossLot(user, req.body?.lotId, req.body?.qty ?? 1, now);
+      if (!out.ok) {
+        // Коды отказа отдаём как есть: экран сам решает, что показать —
+        // «не хватает трофеев» или «лимит недели исчерпан».
+        return res.status(400).json({ error: out.error, code: out.error, need: out.need, have: out.have });
+      }
+      await saveDataToDisk(user.id);
+      res.json({
+        ...out,
+        shop: wbShop.publicWorldBossShop(user, now),
+        user: publicState(user),
+      });
     } catch (e) {
       respondPersistError(res, e);
     }
@@ -296,7 +327,7 @@ function registerWorldBossRoutes(app, deps) {
         return res.status(400).json({ error: 'Нечего забирать', code: 'WORLD_BOSS_NOTHING_TO_CLAIM' });
       }
 
-      const granted = { gold: 0, crystals: 0, summonCards: 0, shards: 0, materials: [] };
+      const granted = { gold: 0, crystals: 0, summonCards: 0, shards: 0, trophies: 0, materials: [] };
       const taken = pending.filter((m) => wb.markMilestoneClaimed(state, user.id, m.pct));
       if (!taken.length) {
         return res.status(400).json({ error: 'Нечего забирать', code: 'WORLD_BOSS_NOTHING_TO_CLAIM' });
@@ -309,6 +340,7 @@ function registerWorldBossRoutes(app, deps) {
         granted.crystals += m.crystals || 0;
         granted.summonCards += m.summonCards || 0;
         granted.shards += m.shards || 0;
+        granted.trophies += m.trophies || 0;
         for (const id of pickMaterials(m.materials, `${state.date}_${user.id}_${m.pct}`)) {
           addMaterial(user, id, 1);
           granted.materials.push(id);
@@ -327,6 +359,8 @@ function registerWorldBossRoutes(app, deps) {
       if (granted.crystals) user.resources.crystals = (user.resources.crystals || 0) + granted.crystals;
       if (granted.summonCards) user.resources.summonCards = (user.resources.summonCards || 0) + granted.summonCards;
       if (granted.shards) addMaterial(user, 'world_boss_shard', granted.shards);
+      // Трофеи охоты — валюта обменника события (1.9.57).
+      if (granted.trophies) wbShop.addTrophies(user, granted.trophies);
 
       await saveDataToDisk(user.id);
       res.json({
@@ -362,6 +396,7 @@ function registerWorldBossRoutes(app, deps) {
       user.resources = user.resources || {};
       if (reward.crystals) user.resources.crystals = (user.resources.crystals || 0) + reward.crystals;
       if (reward.shards) addMaterial(user, 'world_boss_shard', reward.shards);
+      if (reward.trophies) wbShop.addTrophies(user, reward.trophies);
       if (reward.frame) {
         user.ownedCosmetics = Array.isArray(user.ownedCosmetics) ? user.ownedCosmetics : [];
         if (!user.ownedCosmetics.includes(wb.CHAMPION_FRAME)) user.ownedCosmetics.push(wb.CHAMPION_FRAME);
@@ -372,7 +407,12 @@ function registerWorldBossRoutes(app, deps) {
       await saveDataToDisk(user.id);
       res.json({
         rank,
-        reward: { crystals: reward.crystals || 0, shards: reward.shards || 0, frame: reward.frame || null },
+        reward: {
+          crystals: reward.crystals || 0,
+          shards: reward.shards || 0,
+          trophies: reward.trophies || 0,
+          frame: reward.frame || null,
+        },
         worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user), nameOf: await nameResolver() }),
         user: publicState(user),
       });
