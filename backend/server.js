@@ -3260,6 +3260,13 @@ app.get('/api/limited-offer', guardAsync(async (req, res) => {
   const mythicCfg = remoteConfig.cfg;
   const mythicOn = limitedOffer.mythicOfferEnabled(mythicCfg);
   const daily = mythicOn ? limitedOffer.currentDailyMythicOffer(now, mythicCfg) : null;
+  const shopCfg = require('./shop-config').publicRealShopConfig();
+  let offerSolUsdPrice = null;
+  if ((shopCfg.currencies || []).includes('SOL')) {
+    try {
+      offerSolUsdPrice = (await require('./sol-price-service').getSolUsdPrice()).price;
+    } catch { /* только для показа — молчим, как и каталог */ }
+  }
   res.json({
     mythicOffer: daily && {
       dayId: daily.dayId,
@@ -3298,7 +3305,17 @@ app.get('/api/limited-offer', guardAsync(async (req, res) => {
       requirement: { lordLevel: REFERRAL_QUALIFY_LEVEL, wins: REFERRAL_QUALIFY_WINS },
     },
     commissionPct: Math.round(limitedOffer.REFERRAL_COMMISSION_PCT * 100),
-    dryRun: !!require('./shop-config').publicRealShopConfig().dryRun,
+    dryRun: !!shopCfg.dryRun,
+    // Валюты, mint и курс SOL отдаём ЗДЕСЬ, а не заставляем вкладку дополнительно
+    // дёргать /api/real-shop/catalog: лимит-офферу нужен выбор USDC/SOL (раньше
+    // валюта была захардкожена, и игрок с балансом в SOL не мог купить недельные
+    // легендарки). Источник истины прежний — флаги окружения
+    // REAL_SHOP_USDC_ENABLED / REAL_SHOP_SOL_ENABLED в shop-config.
+    currencies: shopCfg.currencies,
+    usdcMint: shopCfg.usdcMint,
+    // Курс — ТОЛЬКО для показа «≈ X SOL», как в каталоге: авторитетный курс
+    // фиксируется на заказе при его создании. Сбой курса не должен ронять вкладку.
+    solUsdPrice: offerSolUsdPrice,
   });
 }));
 

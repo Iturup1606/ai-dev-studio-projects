@@ -1,17 +1,36 @@
 import { api } from './api';
 import { normalizeAppError } from './gameFormat';
-import { sendRealShopPayment } from './solanaPay';
+import { sendRealShopPayment, rpcProxyUrl } from './solanaPay';
 import { openInExternalBrowser, openInPhantom, mobilePaymentStrategy } from './solanaWallet';
+import {
+  fetchWalletFunds,
+  evaluatePaymentOptions,
+  usdcNeededRaw,
+  solNeededLamports,
+} from './walletFunds';
+import { payProblemText } from './payProblemText';
 
 /**
  * Единый безопасный флоу real-money покупки (та же логика, что в RealShopPanel):
- * подтверждение платящего адреса → createOrder → sendRealShopPayment (открывает
- * Phantom/Backpack/Solflare) → guard'ы смены/несовпадения аккаунта → confirm.
+ * подтверждение платящего адреса → предпроверка баланса → createOrder →
+ * sendRealShopPayment (открывает Phantom/Backpack/Solflare) → guard'ы смены/
+ * несовпадения аккаунта → confirm.
  * Используется магазином и вкладкой лимит-оффера, чтобы не плодить два пути на деньги.
+ *
+ * ВАЛЮТА ОБЯЗАТЕЛЬНА. Раньше здесь стоял дефолт 'USDC', и экран, забывший
+ * передать выбор игрока, молча платил USDC — именно так лимит-оффер и остался
+ * без выбора валюты после 22bcf2d. Пусть лучше упадёт на разработке, чем у
+ * игрока с балансом в SOL.
  *
  * cb: { onBusy(id|null), onError(msg), onStatus(msg), onSuccess({granted,currency}), onUserUpdate(user) }
  */
-export async function runRealShopPurchase({ productId, productName, currency = 'USDC', userId, wallet, isDryRun, t, cb = {} }) {
+export async function runRealShopPurchase({
+  productId, productName, currency, userId, wallet, isDryRun, t, cb = {},
+  // Для предпроверки баланса ДО создания заказа (как в магазине). Без них
+  // предпроверка пропускается — гейт /simulate на сервере остаётся.
+  priceUsd = null, solUsdPrice = null, usdcMint = null, currencies = null,
+}) {
+  if (!currency) throw new Error('runRealShopPurchase: currency обязателен (USDC | SOL)');
   const name = productName || productId;
   let confirmedAddr = wallet.walletAddress || null;
 
@@ -37,6 +56,35 @@ export async function runRealShopPurchase({ productId, productName, currency = '
   cb.onBusy?.(productId);
   cb.onError?.('');
   try {
+    // Предпроверка ДО создания заказа: не заводим заказ, который этот кошелёк
+    // не сможет оплатить (иначе в KV копятся «pending» без шанса на оплату, а
+    // игрок узнаёт о проблеме только из симуляции). Балансы читаются
+    // ОДИНОЧНЫМИ RPC-вызовами — тариф Helius отклоняет JSON-RPC батчи
+    // (см. fetchWalletFunds).
+    if (!isDryRun && priceUsd > 0 && usdcMint && confirmedAddr) {
+      const funds = await fetchWalletFunds({
+        owner: confirmedAddr, usdcMint, rpcUrl: rpcProxyUrl(),
+      }).catch(() => null);
+      const options = evaluatePaymentOptions({
+        funds,
+        usdcNeeded: usdcNeededRaw(priceUsd),
+        solNeeded: solNeededLamports(priceUsd, solUsdPrice),
+        currencies: currencies || ['USDC', 'SOL'],
+      });
+      const chosen = currency === 'SOL' ? options.sol : options.usdc;
+      if (options.known && chosen && !chosen.available) {
+        const problem = payProblemText(t, {
+          currency,
+          options,
+          usdcNeed: usdcNeededRaw(priceUsd),
+          solNeed: solNeededLamports(priceUsd, solUsdPrice),
+        });
+        cb.onError?.(problem.text);
+        cb.onPayAlternative?.(problem.alternative);
+        return;
+      }
+    }
+
     const orderData = await api('/api/real-shop/orders', { userId, productId, currency });
     const { order, payment } = orderData;
     let signature = null;

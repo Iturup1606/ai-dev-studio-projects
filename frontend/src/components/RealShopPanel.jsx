@@ -2,15 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../utils/api';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
+import { usePaymentCurrency } from '../hooks/usePaymentCurrency';
 import { sendRealShopPayment, rpcProxyUrl } from '../utils/solanaPay';
 import { openInExternalBrowser, openInPhantom, mobilePaymentStrategy } from '../utils/solanaWallet';
 import { shopBannerImage } from '../utils/imageAssets';
+import { payProblemText } from '../utils/payProblemText';
 import {
   fetchWalletFunds,
   evaluatePaymentOptions,
-  pickSmartCurrency,
-  loadRememberedCurrency,
-  saveRememberedCurrency,
   usdcNeededRaw,
   solNeededLamports,
   formatSol,
@@ -33,55 +32,6 @@ import './RealShopPanel.css';
 
 const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder', 'orders'];
 
-// Текст «чего не хватает» — по локальной причине (знаем балансы) либо по коду
-// с сервера. В КАЖДОМ случае даём рабочий выход, а не «проверьте баланс и сеть».
-// Возвращает { text, alternative: 'SOL'|'USDC'|null }.
-function payProblemText(t, { currency, options, usdcNeed, solNeed, serverError, serverCode, serverAlternative }) {
-  const usdcOpt = options?.usdc;
-  const solOpt = options?.sol;
-  const solNeedStr = formatSol(solNeed + FEE_BUFFER_LAMPORTS);
-  const usdcNeedStr = formatUsdc(usdcNeed);
-  const known = !!options?.known;
-
-  // Не хватает ни там, ни там — одно честное сообщение вместо двух подряд.
-  if (known && !usdcOpt?.available && solOpt?.reason === 'low_balance') {
-    return { text: t('shop.pay.errNothing', { usdc: usdcNeedStr, sol: solNeedStr }), alternative: null };
-  }
-
-  const reason = currency === 'SOL' ? solOpt?.reason : usdcOpt?.reason;
-  const code = serverCode || null;
-  if (reason === 'no_ata' || code === 'BUYER_USDC_ATA_MISSING') {
-    return { text: t('shop.pay.errNoAta', { sol: solNeedStr }), alternative: 'SOL' };
-  }
-  if (currency === 'USDC' && (reason === 'low_balance' || code === 'INSUFFICIENT_USDC')) {
-    return {
-      text: t('shop.pay.errLowUsdc', {
-        have: known ? formatUsdc(usdcOpt?.have) : '—',
-        need: usdcNeedStr,
-        sol: solNeedStr,
-      }),
-      alternative: 'SOL',
-    };
-  }
-  if (currency === 'USDC' && reason === 'no_sol_for_fee') {
-    return {
-      text: t('shop.pay.errNoSolForFee', { need: formatSol(FEE_BUFFER_LAMPORTS) }),
-      alternative: null,
-    };
-  }
-  if (currency === 'SOL' && (reason === 'low_balance' || code === 'INSUFFICIENT_SOL')) {
-    return {
-      text: t('shop.pay.errLowSol', {
-        have: known ? formatSol(solOpt?.have) : '—',
-        need: solNeedStr,
-      }),
-      alternative: usdcOpt?.available ? 'USDC' : null,
-    };
-  }
-  // Прочее (в том числе несвязанные ошибки симуляции) — текст сервера как есть.
-  return { text: serverError || t('shop.pay.errNothing', { usdc: usdcNeedStr, sol: solNeedStr }), alternative: serverAlternative || null };
-}
-
 /** Section headings live in the shop dictionary, keyed by category id. */
 const sectionLabel = (t, id) => {
   const key = `shop.cat.${id}`;
@@ -94,10 +44,6 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   const wallet = useMainnetWallet();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
-  // Валюта: запомненный выбор игрока как стартовое значение, дальше умный дефолт
-  // по балансам (см. эффект ниже) — но только пока игрок не выбрал сам.
-  const [currency, setCurrency] = useState(() => loadRememberedCurrency() || 'USDC');
-  const [currencyPinned, setCurrencyPinned] = useState(() => !!loadRememberedCurrency());
   const [solUsdPrice, setSolUsdPrice] = useState(null);
   const [status, setStatus] = useState('');
   // Балансы кошелька: null — ещё не проверяли, { ok:false } — RPC недоступен
@@ -112,31 +58,6 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   const [buyingId, setBuyingId] = useState(null);
   const [purchaseSuccess, setPurchaseSuccess] = useState(null);
   const [error, setError] = useState('');
-
-  const setCurrencyByPlayer = useCallback((c) => {
-    setCurrency(c);
-    setCurrencyPinned(true);
-    saveRememberedCurrency(c);
-    setError('');
-    setPayAlternative(null);
-  }, []);
-
-  const loadCatalog = useCallback(async () => {
-    try {
-      const data = await api('/api/real-shop/catalog');
-      setCatalog(data);
-      if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
-      if (data.currencies?.length && !data.currencies.includes(currency)) {
-        setCurrency(data.currencies[0]);
-      }
-    } catch (e) {
-      setCatalog({ enabled: false, products: [], loadError: normalizeAppError(e) });
-    } finally {
-      setLoading(false);
-    }
-  }, [currency]);
-
-  useEffect(() => { loadCatalog(); }, [loadCatalog]);
 
   const sections = useMemo(() => {
     const products = catalog?.products || [];
@@ -234,17 +155,37 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     () => paymentOptionsFor(cheapestCryptoUsd),
     [paymentOptionsFor, cheapestCryptoUsd],
   );
+  // Валюта: запомненный выбор игрока как стартовое значение, дальше умный
+  // дефолт по балансам — но только пока игрок не выбрал сам (см. хук).
+  const {
+    currency,
+    choose: chooseCurrency,
+    syncAvailable: syncCurrencies,
+  } = usePaymentCurrency({ options: defaultOptions, currencies: shopCurrencies });
+
+  // ЛЮБАЯ смена валюты убирает прошлую ошибку и подсказку «оплатить в SOL» — и
+  // ручная, и автоматическая от умного дефолта. До этого чистка висела на
+  // обработчике кнопки, поэтому игрок, которого система сама увела на SOL после
+  // отказа по балансу, продолжал видеть «не хватает USDC».
   useEffect(() => {
-    if (!defaultOptions.known) return;
-    // Запомненный выбор побеждает подсказку, но только если этой валютой реально
-    // можно заплатить — иначе игрок остался бы в тупике на своём же выборе.
-    const next = pickSmartCurrency({
-      options: defaultOptions,
-      remembered: currencyPinned ? currency : null,
-      currencies: shopCurrencies,
-    });
-    if (next && next !== currency) setCurrency(next);
-  }, [currencyPinned, defaultOptions, shopCurrencies, currency]);
+    setError('');
+    setPayAlternative(null);
+  }, [currency]);
+
+  const loadCatalog = useCallback(async () => {
+    try {
+      const data = await api('/api/real-shop/catalog');
+      setCatalog(data);
+      if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
+      syncCurrencies(data.currencies);
+    } catch (e) {
+      setCatalog({ enabled: false, products: [], loadError: normalizeAppError(e) });
+    } finally {
+      setLoading(false);
+    }
+  }, [syncCurrencies]);
+
+  useEffect(() => { loadCatalog(); }, [loadCatalog]);
 
   // Build the success modal from a persisted/returned notice (product resolved
   // from the catalog; falls back to the notice's own fields).
@@ -574,7 +515,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
               <button
                 type="button"
                 className="real-shop__alt-btn"
-                onClick={() => setCurrencyByPlayer(payAlternative)}
+                onClick={() => chooseCurrency(payAlternative)}
               >
                 {payAlternative === 'SOL' ? t('shop.pay.switchToSol') : t('shop.pay.switchToUsdc')}
               </button>
@@ -620,7 +561,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     paymentType={product.paymentType}
                     currency={currency}
                     currencies={isCrypto ? shopCurrencies : []}
-                    onCurrencyChange={isCrypto ? setCurrencyByPlayer : undefined}
+                    onCurrencyChange={isCrypto ? chooseCurrency : undefined}
                     paymentOptions={isCrypto ? paymentOptionsFor(finalPriceUsd) : null}
                     finalPriceUsd={finalPriceUsd}
                     priceUsd={priceUsd}

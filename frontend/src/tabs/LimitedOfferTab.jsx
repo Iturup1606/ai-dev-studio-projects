@@ -1,10 +1,19 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { assetUrl } from '../utils/imageAssets';
 import { heroCodexPortraitSrc, HEROES_CATALOG } from '../data/heroesCatalog';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
+import { usePaymentCurrency } from '../hooks/usePaymentCurrency';
 import { runRealShopPurchase } from '../utils/realShopPurchase';
+import CurrencyChoice from '../components/CurrencyChoice';
+import {
+  fetchWalletFunds,
+  evaluatePaymentOptions,
+  usdcNeededRaw,
+  solNeededLamports,
+} from '../utils/walletFunds';
+import { rpcProxyUrl } from '../utils/solanaPay';
 import TabTitleRow from '../components/TabTitleRow';
 import './LimitedOfferTab.css';
 
@@ -40,22 +49,76 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
   const [buyErr, setBuyErr] = useState('');
   const [status, setStatus] = useState('');
   const [busyId, setBusyId] = useState(null);
+  // Балансы кошелька для умного дефолта и подписи «не хватает»: null — ещё не
+  // читали, { ok:false } — RPC недоступен (тогда ничего не запрещаем).
+  const [funds, setFunds] = useState(null);
+
+  const currencies = useMemo(
+    () => (data?.currencies?.length ? data.currencies : ['USDC', 'SOL']),
+    [data],
+  );
+  // Цена самого дешёвого товара вкладки — база для умного дефолта валюты.
+  const cheapestUsd = useMemo(() => {
+    const prices = [data?.offer?.priceUsd, data?.mythicOffer?.priceUsd]
+      .map(Number).filter((n) => Number.isFinite(n) && n > 0);
+    return prices.length ? Math.min(...prices) : 0;
+  }, [data]);
+
+  const paymentOptionsFor = useCallback((priceUsd) => evaluatePaymentOptions({
+    funds,
+    usdcNeeded: usdcNeededRaw(priceUsd),
+    solNeeded: solNeededLamports(priceUsd, data?.solUsdPrice),
+    currencies,
+  }), [funds, data?.solUsdPrice, currencies]);
+
+  const defaultOptions = useMemo(
+    () => paymentOptionsFor(cheapestUsd),
+    [paymentOptionsFor, cheapestUsd],
+  );
+  const {
+    currency,
+    choose: chooseCurrency,
+    syncAvailable: syncCurrencies,
+  } = usePaymentCurrency({ options: defaultOptions, currencies });
+
+  // ЛЮБАЯ смена валюты убирает прошлую ошибку — и ручная, и автоматическая от
+  // умного дефолта. Обёртки вокруг choose() тут мало: балансы приезжают уже
+  // после отказа, система сама уводит игрока на SOL, а на экране продолжает
+  // висеть «не хватает USDC» — сообщение про валюту, которой уже не платят.
+  useEffect(() => { setBuyErr(''); }, [currency]);
 
   const load = useCallback(async () => {
     try {
       const d = await api(`/api/limited-offer?userId=${encodeURIComponent(userId || '')}`);
       setData(d);
+      // Валюта, выключенная флагами окружения, не должна остаться выбранной.
+      syncCurrencies(d.currencies);
     } catch (e) { setErr(e?.message || t('offer.loadError')); }
-  }, [userId, t]);
+  }, [userId, t, syncCurrencies]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Балансы читаем один раз на связку «кошелёк + mint»: они нужны и умному
+  // дефолту валюты, и пометке «не хватает» на кнопке.
+  useEffect(() => {
+    const owner = wallet.walletAddress;
+    if (!owner || !data?.usdcMint) return;
+    let alive = true;
+    fetchWalletFunds({ owner, usdcMint: data.usdcMint, rpcUrl: rpcProxyUrl() })
+      .then((f) => { if (alive) setFunds(f); })
+      .catch(() => { if (alive) setFunds({ ok: false, reason: 'rpc_unavailable' }); });
+    return () => { alive = false; };
+  }, [wallet.walletAddress, data?.usdcMint]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(id); }, []);
 
-  const buy = useCallback(async (productId, name) => {
+  const buy = useCallback(async (productId, name, priceUsd) => {
     setBuyErr('');
     await runRealShopPurchase({
-      productId, productName: name, currency: 'USDC', userId, wallet,
+      productId, productName: name, currency, userId, wallet,
       isDryRun: !!data?.dryRun, t,
+      // Данные для предпроверки баланса ДО создания заказа (одиночные
+      // RPC-вызовы внутри fetchWalletFunds — батчи наш тариф Helius отклоняет).
+      priceUsd, solUsdPrice: data?.solUsdPrice, usdcMint: data?.usdcMint, currencies,
       cb: {
         onBusy: setBusyId,
         onError: setBuyErr,
@@ -64,7 +127,7 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
         onSuccess: () => { setStatus(''); load(); },
       },
     });
-  }, [userId, wallet, data, t, onUserUpdate, load]);
+  }, [userId, wallet, data, t, onUserUpdate, load, currency, currencies]);
 
   if (err) return <div className="tab-content"><p className="empty-text">{err}</p></div>;
   if (!data) return <div className="tab-content"><p className="empty-text">{t('common.loading')}</p></div>;
@@ -104,10 +167,18 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
                   type="button"
                   className="lo-card__buy"
                   disabled={h.bought || busyId === h.productId}
-                  onClick={() => buy(h.productId, name)}
+                  onClick={() => buy(h.productId, name, offer.priceUsd)}
                 >
                   {h.bought ? t('offer.bought') : busyId === h.productId ? '…' : t('offer.buy')}
                 </button>
+                <CurrencyChoice
+                  currency={currency}
+                  currencies={currencies}
+                  onCurrencyChange={chooseCurrency}
+                  paymentOptions={paymentOptionsFor(offer.priceUsd)}
+                  finalPriceUsd={offer.priceUsd}
+                  solUsdPrice={data?.solUsdPrice}
+                />
                 <div className="lo-card__limit">{t('offer.limitOne')}</div>
               </div>
             );
@@ -144,10 +215,18 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
                     type="button"
                     className="lo-card__buy"
                     disabled={left === 0 || busyId === h.productId}
-                    onClick={() => buy(h.productId, name)}
+                    onClick={() => buy(h.productId, name, mythicOffer.priceUsd)}
                   >
                     {left === 0 ? t('offer.bought') : busyId === h.productId ? '…' : t('offer.buy')}
                   </button>
+                  <CurrencyChoice
+                    currency={currency}
+                    currencies={currencies}
+                    onCurrencyChange={chooseCurrency}
+                    paymentOptions={paymentOptionsFor(mythicOffer.priceUsd)}
+                    finalPriceUsd={mythicOffer.priceUsd}
+                    solUsdPrice={data?.solUsdPrice}
+                  />
                   <div className="lo-card__limit">
                     {t('offer.limitLeft', { left, limit: mythicOffer.purchaseLimit })}
                   </div>
