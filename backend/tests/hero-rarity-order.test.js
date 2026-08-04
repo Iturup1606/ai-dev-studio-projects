@@ -21,7 +21,10 @@ const assert = require('node:assert/strict');
 const cfg = require('../../shared/heroes-config.json');
 const { weightedStatsPower } = require('../hero-power');
 
-const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+// 1.9.56: мифик больше НЕ участвует в лестнице характеристик — по ним он равен
+// легендарке, а выделяется навыками. Правило и причина — в describe ниже.
+const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const STAT_LADDER = RARITY_ORDER;
 const RANK = Object.fromEntries(RARITY_ORDER.map((r, i) => [r, i]));
 
 // Те же множители, что в server.js (RARITY_STAT_BOOST / tierCombatMult).
@@ -56,8 +59,9 @@ for (const h of cfg.heroes) (byRarity[h.rarity] = byRarity[h.rarity] || []).push
 describe('редкость всегда сильнее предыдущей', () => {
   it('ни один герой низкой редкости не обгоняет героя высокой', () => {
     const inversions = [];
-    for (const a of cfg.heroes) {
-      for (const b of cfg.heroes) {
+    const ladder = cfg.heroes.filter((h) => STAT_LADDER.includes(h.rarity));
+    for (const a of ladder) {
+      for (const b of ladder) {
         if (RANK[a.rarity] >= RANK[b.rarity]) continue;
         if (effectiveStats(a) > effectiveStats(b)) {
           inversions.push(`${a.rarity} ${a.name} (${Math.round(effectiveStats(a))}) > ${b.rarity} ${b.name} (${Math.round(effectiveStats(b))})`);
@@ -92,21 +96,73 @@ describe('редкость всегда сильнее предыдущей', ()
     assert.ok(gap >= 25, `разрыв всего ${gap.toFixed(1)}% — легендарка должна читаться сильнее любого эпика`);
   });
 
-  it('мифик выше легендарки, но разрыв НЕБОЛЬШОЙ', () => {
-    // 1.9.47. Раньше здесь требовался разрыв не меньше 20%, и он был — вместе
-    // с ним мифики выигрывали у сильнейших легендарок 100 раз из 100 (замер
-    // движком, см. коммит про ослабление). Даже замена ОДНОЙ легендарки на
-    // мифика давала 100%: разрыв в характеристиках превращался в автопобеду.
+  it('мифик по характеристикам РАВЕН сильнейшей легендарке', () => {
+    // 1.9.56, смена самого правила.
     //
-    // Поэтому порог перевёрнут: мифик обязан быть выше, но НЕ намного. Его
-    // преимущество должно жить в наборе способностей (пятая черта, больше
-    // эффектов, урон по площади), а не в раздутых числах. После ослабления
-    // мифики выигрывают ~63% — сильнейшие в игре, но победимые.
+    // Раньше здесь требовалось, чтобы мифик обгонял любую легендарку по
+    // характеристикам. С таким запасом прочности арену нечем было выровнять:
+    // если за отведённые раунды никого не добили, побеждает тот, у кого выше
+    // процент здоровья, — мифики выигрывали живучестью сами по себе. Замер:
+    // штраф на урон вплоть до ×0.60 не двигал их долю побед, она держалась на
+    // 100%.
+    //
+    // Обходной путь 1.9.47 — срезать им урон навыков до ×0.10 — вышел хуже
+    // болезни. Множитель навыка в движке ограничен снизу 10%, почти все навыки
+    // мификов легли на этот пол: на мировом боссе, где бой длинный и решают
+    // навыки, урон у них пропал, а двое из трёх стали слабее той легендарки,
+    // которую заменяют (4% и 18% побед при контрольных 43%).
+    //
+    // Новое правило: по характеристикам мифик равен вершине легендарок, а
+    // отличается навыками — это проверяет следующий тест.
     const legMax = Math.max(...byRarity.legendary.map(effectiveStats));
-    const mythMin = Math.min(...byRarity.mythic.map(effectiveStats));
-    const gap = (mythMin / legMax - 1) * 100;
-    assert.ok(gap > 0, `мифик обязан оставаться выше легендарки: ${gap.toFixed(1)}%`);
-    assert.ok(gap <= 25, `разрыв ${gap.toFixed(1)}% снова делает мифика автопобедой — так уже было`);
+    for (const hero of byRarity.mythic || []) {
+      const gap = (effectiveStats(hero) / legMax - 1) * 100;
+      assert.ok(
+        Math.abs(gap) <= 5,
+        `${hero.name}: расхождение с вершиной легендарок ${gap.toFixed(1)}% — `
+        + 'мифик должен быть равен ей по характеристикам, а не выше или ниже',
+      );
+    }
+  });
+
+  it('мифик ведёт СВОЮ РОЛЬ по урону навыков — в этом и есть его редкость', () => {
+    // Сравнивать роли между собой нельзя: танк и не должен бить как лучник.
+    const skillTotal = (h) => (h.skills || []).reduce((sum, s) => sum + (s.damagePct || 0), 0);
+    const roleOf = (h) => String(h.combatRole || h.class || '').toLowerCase();
+    const legBest = {};
+    for (const h of byRarity.legendary) {
+      const r = roleOf(h);
+      legBest[r] = Math.max(legBest[r] || 0, skillTotal(h));
+    }
+    for (const hero of byRarity.mythic || []) {
+      const lead = legBest[roleOf(hero)] || 0;
+      assert.ok(
+        skillTotal(hero) >= lead * 1.10,
+        `${hero.name}: урон навыков ${skillTotal(hero)}% против ${lead}% у лучшей `
+        + 'легендарки этой роли — мифик обязан вести роль навыками',
+      );
+    }
+  });
+
+  it('два мифика в одном отряде ослабляют друг друга', () => {
+    // Мификов ровно трое, и собранные вместе они выигрывали почти всегда.
+    // Штраф идёт по живучести, а не по урону: по урону он не работал вовсе.
+    const { applyMythicRivalry, mythicCount } = require('../combat-engine');
+    const myth = (n) => ({ name: n, rarity: 'mythic', maxHp: 10000, hp: 10000, curHp: 10000, mythicTraitKey: 'void_clock' });
+    const leg = { name: 'лег', rarity: 'legendary', maxHp: 10000, hp: 10000, curHp: 10000 };
+
+    const alone = applyMythicRivalry([myth('a'), leg, leg]);
+    assert.equal(alone[0].maxHp, 10000, 'один мифик в отряде штрафа не получает');
+    assert.equal(alone[0].mythicTraitKey, 'void_clock', 'и черту не теряет');
+
+    const pair = applyMythicRivalry([myth('a'), myth('b'), leg]);
+    assert.ok(pair[0].maxHp < 10000, 'двое — уже штраф');
+    assert.equal(pair[0].mythicTraitKey, null, 'черта гаснет');
+    assert.equal(pair[2].maxHp, 10000, 'легендарку в отряде это не задевает');
+
+    const trio = applyMythicRivalry([myth('a'), myth('b'), myth('c')]);
+    assert.ok(trio[0].maxHp < pair[0].maxHp, 'трое — штраф больше, чем двое');
+    assert.equal(mythicCount(trio), 3);
   });
 });
 

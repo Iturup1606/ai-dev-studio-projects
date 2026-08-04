@@ -330,7 +330,9 @@ const { publicCraftConfig, defaultMaterialsMap, BOSS_CHEST_TYPES, MATERIALS_BY_R
 const { announceHeroDrops } = require('./world-chat-announce');
 const { recordSummonStat, buildSummonStats } = require('./summon-stats');
 const { orderByFormation, applyFormation } = require('./formation');
-const { applySquadElementBonus, SAME_ELEMENT_BONUS } = require('./combat-engine');
+const {
+  applySquadElementBonus, SAME_ELEMENT_BONUS, applyMythicRivalry, mythicCount, MYTHIC_RIVALRY_HP_PENALTY,
+} = require('./combat-engine');
 const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
@@ -4673,6 +4675,8 @@ function buildPlayerBattleTeam(user, { isPvp = false, heroUids: forcedUids = nul
   team = applySquadSynergy(team);
   // Отряд из трёх одной стихии — прибавка к урону и здоровью (1.9.44).
   team = applySquadElementBonus(team);
+  // Два и больше мифика мешают друг другу — черты гаснут, живучесть падает (1.9.56).
+  team = applyMythicRivalry(team);
   // Строй применяем ПОСЛЕДНИМ: он перераспределяет уже посчитанные статы —
   // переднему прибавка к живучести и штраф к урону, тылу наоборот.
   team = applyFormation(team);
@@ -4715,7 +4719,7 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
   // что перестановка отряда меняет число — это и учит его, что строй важен.
   // Бонус одностихийного отряда входит и в мощь — иначе панель силы снова
   // разошлась бы с боем (это ловит tests/power-consistency).
-  const final = applyFormation(applySquadElementBonus(applySquadSynergy(afterCrafted)));
+  const final = applyFormation(applyMythicRivalry(applySquadElementBonus(applySquadSynergy(afterCrafted))));
   // Бонус экипировки в разборе — только предметы бойцов ЭТОГО отряда (1.7.0,
   // персональная экипировка), чтобы панель совпадала с дельтой мощи.
   const equipped = getTeamGearItems(user, heroUids);
@@ -4761,6 +4765,14 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       // называть отдельно. Раньше подпись показывала только ролевые +8%, хотя
       // отряд из трёх одностихийных получал ещё +12% к урону и здоровью.
       sameElement: final[0]?.sameElementSquad ? Math.round(SAME_ELEMENT_BONUS * 100) : 0,
+      // Соперничество корон (1.9.56): сколько мификов в отряде и во что это им
+      // обходится. Отдаём отсюда, чтобы панель силы не считала это сама —
+      // расхождение витрины с боем ловит tests/power-consistency.
+      mythicRivalry: (() => {
+        const count = mythicCount(final);
+        if (count < 2) return null;
+        return { count, hpPenaltyPct: Math.round(MYTHIC_RIVALRY_HP_PENALTY * (count - 1) * 100) };
+      })(),
     },
     heroes: final.map((h) => ({
       name: h.name,

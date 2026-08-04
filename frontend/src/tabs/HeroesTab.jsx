@@ -260,6 +260,11 @@ export function CodexDetail({ hero, onClose, owned = true }) {
               <div>
                 <p className="cdx-sdesc-name">{t('heroes.mythicTrait', { name: mythicTrait.name })}</p>
                 <p className="cdx-sdesc-text">{mythicTrait.desc}</p>
+                {/* Правило редкости сменилось в 1.9.56: мифик равен легендарке
+                    по характеристикам, а выделяется навыками — и глушит другого
+                    мифика в том же отряде. Игрок обязан прочитать это там же,
+                    где читает про черту, иначе правило выглядит как поломка. */}
+                <p className="cdx-sdesc-text cdx-sdesc-text--rule">{t('heroes.mythicRule')}</p>
               </div>
             </div>
             );

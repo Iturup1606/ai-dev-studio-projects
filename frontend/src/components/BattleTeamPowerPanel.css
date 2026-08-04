@@ -35,6 +35,12 @@
   color: var(--text-dim, #9aa3ad);
 }
 
+/* Соперничество корон — это ШТРАФ, а не прибавка: строка должна читаться
+   иначе, чем соседние подсказки о бонусах. */
+.battle-team-power__hint--warn {
+  color: #e8b45a;
+}
+
 .battle-team-power__layers {
   display: flex;
   flex-direction: column;

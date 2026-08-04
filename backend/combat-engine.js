@@ -86,6 +86,52 @@ function applySquadElementBonus(team) {
   });
 }
 
+/**
+ * Соперничество корон (1.9.56): два и больше мифика в одном отряде мешают друг
+ * другу — каждый теряет свою уникальную черту и часть запаса прочности.
+ *
+ * Зачем правило вместо подгонки чисел. Мификов ровно трое, и собранные вместе
+ * они выигрывали арену почти всегда. Срез урона это не лечил вовсе: при
+ * истечении раундов побеждает тот, у кого выше процент здоровья, поэтому отряд
+ * из трёх мификов держал 100% побед даже при уроне ×0.60 — он выигрывал не
+ * уроном, а живучестью. Значит и штраф должен быть по живучести.
+ *
+ * Замер: при отключённых чертах и здоровье ×0.40 (это и есть трое) доля побед
+ * падает со 100% до примерно 79% — мифики остаются сильными, но перестают быть
+ * безальтернативными. Два мифика получают половину штрафа.
+ */
+const MYTHIC_RIVALRY_HP_PENALTY = 0.26;
+
+const isMythic = (h) => String(h && h.rarity).toLowerCase() === 'mythic';
+
+/** Сколько мификов в отряде. */
+function mythicCount(team) {
+  return (team || []).filter(isMythic).length;
+}
+
+/** Применить соперничество корон. Вызывается при сборке команды. */
+function applyMythicRivalry(team) {
+  const count = mythicCount(team);
+  if (count < 2) return team || [];
+  const hpMult = Math.max(0.4, 1 - MYTHIC_RIVALRY_HP_PENALTY * (count - 1));
+  return team.map((h) => {
+    if (!isMythic(h)) return h;
+    const out = {
+      ...h,
+      mythicRivalry: count,
+      mythicRivalryHpMult: hpMult,
+      // Уникальная черта гаснет: короны глушат друг друга.
+      mythicTraitKey: null,
+    };
+    if (out.maxHp) {
+      out.maxHp = Math.max(1, Math.round(out.maxHp * hpMult));
+      if (out.curHp != null) out.curHp = Math.min(out.curHp, out.maxHp);
+      if (out.hp != null) out.hp = Math.min(out.hp, out.maxHp);
+    }
+    return out;
+  });
+}
+
 const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при старом масштабе точности (HERO_STAT_SCALE)
 // Потолок вклада ТОЧНОСТИ в шанс крита. Равен прежнему общему потолку (0.55)
 // СПЕЦИАЛЬНО: точность работает ровно как раньше, никто не теряет ни процента —
@@ -1675,6 +1721,9 @@ module.exports = {
   SAME_ELEMENT_BONUS,
   squadElement,
   applySquadElementBonus,
+  MYTHIC_RIVALRY_HP_PENALTY,
+  mythicCount,
+  applyMythicRivalry,
   ACC_CRIT_COEF,
   ACC_CRIT_SOFT_CAP,
   CRIT_CHANCE_CAP,

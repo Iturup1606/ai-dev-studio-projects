@@ -4760,19 +4760,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 683,
-        "int": 2037,
-        "sta": 738,
-        "agi": 427,
-        "acc": 416
+        "str": 619,
+        "int": 1847,
+        "sta": 790,
+        "agi": 387,
+        "acc": 377
       },
       "combatProfile": {
-        "hp": 30120,
-        "atk": 4418,
-        "def": 545,
-        "spd": 427,
+        "hp": 32200,
+        "atk": 4006,
+        "def": 542,
+        "spd": 387,
         "crit": 14,
-        "int": 2037
+        "int": 1847
       },
       "element": "⏳",
       "elementLabel": "Void Time",
@@ -4784,7 +4784,7 @@
           "name": "Time Collapse",
           "desc": "Delays all enemy turns and grants allies a short SPD boost. Bosses receive a reduced effect.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 238,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4800,7 +4800,7 @@
           "name": "Hourglass Bind",
           "desc": "Freezes one enemy's action gauge and lowers their SPD for 2 turns.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 238,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4815,7 +4815,7 @@
           "name": "Void Distortion",
           "desc": "AoE void damage; enemies hit act last next round.",
           "unlockLevel": 5,
-          "damagePct": 116,
+          "damagePct": 450,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
@@ -4829,7 +4829,7 @@
           "name": "Eternal Moment",
           "desc": "Ally SPD and ACC boost; Chronarch gains charge toward Void Clock.",
           "unlockLevel": 10,
-          "damagePct": 0,
+          "damagePct": 238,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 5,
@@ -4849,11 +4849,11 @@
       "tier": 6,
       "backendElement": "lightning",
       "base": {
-        "str": 13,
-        "int": 27,
-        "sta": 61,
-        "agi": 20,
-        "acc": 14
+        "str": 12,
+        "int": 25,
+        "sta": 66,
+        "agi": 18,
+        "acc": 12
       },
       "catalogId": 48
     },
@@ -4866,19 +4866,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 724,
-        "int": 2107,
-        "sta": 739,
-        "agi": 425,
-        "acc": 449
+        "str": 628,
+        "int": 1829,
+        "sta": 758,
+        "agi": 369,
+        "acc": 389
       },
       "combatProfile": {
-        "hp": 30160,
-        "atk": 4589,
-        "def": 565,
-        "spd": 425,
+        "hp": 30920,
+        "atk": 3983,
+        "def": 537,
+        "spd": 369,
         "crit": 18,
-        "int": 2107
+        "int": 1829
       },
       "element": "🩸",
       "elementLabel": "Primordial Blood",
@@ -4890,8 +4890,8 @@
           "name": "Primordial Bloodstorm",
           "desc": "Damages all enemies, applies Blood Mark, and heals allies for part of the damage dealt.",
           "unlockLevel": 1,
-          "damagePct": 37,
-          "healPct": 45,
+          "damagePct": 280,
+          "healPct": 24,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -4911,7 +4911,7 @@
           },
           "desc": "Command floating blood blades to strike the highest-ATK foe twice.",
           "unlockLevel": 1,
-          "damagePct": 48,
+          "damagePct": 360,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2
@@ -4922,7 +4922,7 @@
           "name": "Vein Sever",
           "desc": "Marked enemies heal less and take bonus damage for 2 turns.",
           "unlockLevel": 5,
-          "damagePct": 0,
+          "damagePct": 160,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4938,8 +4938,8 @@
           "name": "Matriarch's Claim",
           "desc": "Self heal and ATK buff that scales with number of Blood Marks.",
           "unlockLevel": 10,
-          "damagePct": 0,
-          "healPct": 30,
+          "damagePct": 160,
+          "healPct": 16,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -4955,11 +4955,11 @@
       "tier": 6,
       "backendElement": "fire",
       "base": {
-        "str": 14,
-        "int": 29,
-        "sta": 58,
-        "agi": 19,
-        "acc": 18
+        "str": 12,
+        "int": 25,
+        "sta": 59,
+        "agi": 16,
+        "acc": 15
       },
       "catalogId": 49
     },
@@ -4972,19 +4972,19 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 1315,
-        "int": 496,
-        "sta": 1412,
-        "agi": 332,
-        "acc": 364
+        "str": 1250,
+        "int": 472,
+        "sta": 1297,
+        "agi": 315,
+        "acc": 346
       },
       "combatProfile": {
-        "hp": 57080,
-        "atk": 2913,
-        "def": 783,
-        "spd": 332,
+        "hp": 52480,
+        "atk": 2769,
+        "def": 726,
+        "spd": 315,
         "crit": 8,
-        "int": 496
+        "int": 472
       },
       "element": "🌊",
       "elementLabel": "Abyss",
@@ -4996,8 +4996,8 @@
           "name": "Crown of the Deep Void",
           "desc": "Raises an abyssal ward — shields the caster and dulls enemy strikes.",
           "unlockLevel": 1,
-          "damagePct": 0,
-          "healPct": 35,
+          "damagePct": 185,
+          "healPct": 18,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -5011,7 +5011,7 @@
           "name": "Rift Maw",
           "desc": "Opens a void rift that taunts and slows enemies near him.",
           "unlockLevel": 1,
-          "damagePct": 13,
+          "damagePct": 173,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -5025,7 +5025,7 @@
           "name": "Leviathan Tide",
           "desc": "Unleashes an abyssal tide, striking all enemies.",
           "unlockLevel": 5,
-          "damagePct": 42,
+          "damagePct": 450,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -5039,8 +5039,8 @@
           "name": "Depth Armor",
           "desc": "Massive DEF shield based on max HP; allies behind him take less damage.",
           "unlockLevel": 10,
-          "damagePct": 0,
-          "healPct": 45,
+          "damagePct": 185,
+          "healPct": 22,
           "durationTurns": 3,
           "cooldown": 5,
           "behavior": {
@@ -5058,11 +5058,11 @@
       "tier": 6,
       "backendElement": "ice",
       "base": {
-        "str": 22,
+        "str": 21,
         "int": 9,
-        "sta": 99,
-        "agi": 13,
-        "acc": 8
+        "sta": 91,
+        "agi": 12,
+        "acc": 7
       },
       "catalogId": 50
     },

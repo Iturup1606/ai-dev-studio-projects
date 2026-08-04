@@ -4209,6 +4209,14 @@ html, body, #root {
 .cdx-sdesc-locked { opacity: 0.5; filter: grayscale(0.5); }
 .cdx-sdesc-icon { font-size: 18px; flex-shrink: 0; width: 24px; text-align: center; margin-top: 1px; }
 .cdx-sdesc-name { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--text-main); }
+/* Правило редкости мификов — пояснение, а не часть описания черты: отделяем
+   чертой сверху, чтобы игрок не принял его за текст самой черты. */
+.cdx-sdesc-text--rule {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  opacity: 0.85;
+}
 .skill-stat-chips {
   display: flex;
   flex-wrap: wrap;
