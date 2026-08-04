@@ -12898,3 +12898,7 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   color: #e8d5ae;
   white-space: nowrap;
 }
+
+/* Значок стихии в слоте боевого отряда на арене (1.9.50). Раньше здесь стоял
+   лорный символ от четырёх стихий — к бою он отношения не имеет. */
+.arena-hero-picker__elem-badge { top: 2px; right: 2px; }

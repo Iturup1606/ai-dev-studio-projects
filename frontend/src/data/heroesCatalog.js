@@ -42,7 +42,7 @@ export const HERO_LOCAL = Object.fromEntries(
       battleStance: assetUrl(h.battleSide),
       element: h.element,
       elementLabel: h.elementLabel,
-      // Ключ стихии для иконок (fire/ice/lightning/neutral).
+      // Ключ стихии для иконок. Стихий три: fire/ice/lightning (1.9.44).
       elementKey: h.backendElement || null,
       role: h.role,
       class: h.class,

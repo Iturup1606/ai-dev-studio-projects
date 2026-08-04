@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
+import { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
@@ -152,9 +153,11 @@ export function BattleTeamPanel({ heroes, battleTeam, territorySquads, freeSquad
                 {h ? (
                   <>
                     <div className={`arena-hero-picker__portrait${frameClass ? ` arena-hero-picker__portrait--${frameClass}` : ''}`}>
-                      {local.element && (
-                        <span className="arena-hero-picker__element">{local.element}</span>
-                      )}
+                      {/* 1.9.50: на арене показывалась ЛОРНАЯ пометка (⛰️, 💧,
+                          🌑) — она осталась от четырёх стихий и к бою больше
+                          не относится. Нужна механическая: именно она даёт
+                          синергию отряда из трёх героев одной стихии. */}
+                      <ElementBadge element={local.elementKey || h.elementKey} size={13} className="arena-hero-picker__elem-badge" />
                       <img
                         src={portrait}
                         alt={h.name}

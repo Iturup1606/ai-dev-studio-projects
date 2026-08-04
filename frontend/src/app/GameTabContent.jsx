@@ -37,6 +37,7 @@ export default function GameTabContent(props) {
   if (activeTab === 'home') {
     content = (
       <CastleHubScreen
+        buildingUpgrades={user.buildingUpgrades}
         onNavigate={navigate}
         onNavigateTo={navigateTo}
         progressGoals={progressGoals}

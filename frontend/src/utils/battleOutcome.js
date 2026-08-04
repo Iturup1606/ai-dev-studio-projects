@@ -85,6 +85,11 @@ export function computeHeroDamageStats(battleResult) {
     damage: 0,
     crits: 0,
     hits: 0,
+    // 1.9.50: счётчик боя. Урон — не единственный вклад: танк ценен тем,
+    // сколько ПРИНЯЛ на себя, лекарь — сколько вернул. Показывать только урон
+    // значит подталкивать игроков выбрасывать танков и хилов.
+    taken: 0,
+    healed: 0,
     hpLeft: h.hpLeft ?? 0,
     maxHp: h.maxHp ?? 1,
   }]));
@@ -102,7 +107,25 @@ export function computeHeroDamageStats(battleResult) {
     return null;
   };
 
+  // Цель события: нужна, чтобы посчитать полученный урон и лечение.
+  const resolveTargetKey = (e) => {
+    if (e.targetId && rowsByKey[e.targetId]) return e.targetId;
+    if (nameToKey.has(e.target)) return nameToKey.get(e.target);
+    return null;
+  };
+
   for (const e of battleResult.log) {
+    // Полученный урон и лечение считаем по ЦЕЛИ — независимо от того, кто бил.
+    const tKey = (!e.targetSide || e.targetSide === 'A') ? resolveTargetKey(e) : null;
+    if (tKey) {
+      const amount = Number(e.damage) || 0;
+      if (amount > 0 && e.kind !== 'heal' && e.kind !== 'regen') rowsByKey[tKey].taken += amount;
+      if ((e.kind === 'heal' || e.kind === 'regen') && amount > 0) rowsByKey[tKey].healed += amount;
+      // Лечение в логе может лежать в отдельном поле, а не в damage.
+      const healed = Number(e.heal ?? e.healed ?? 0) || 0;
+      if (healed > 0) rowsByKey[tKey].healed += healed;
+    }
+
     // With side info present, only count team A attackers; older logs rely on
     // the name-based key resolution below.
     if (e.attackerSide && e.attackerSide !== 'A') continue;
@@ -119,7 +142,20 @@ export function computeHeroDamageStats(battleResult) {
 
   const rows = Object.values(rowsByKey).sort((a, b) => b.damage - a.damage);
   if (rows.length && rows[0].damage > 0) rows[0].isMvp = true;
+  // Доля от урона ОТРЯДА — именно она отвечает на вопрос «кто тащит».
+  const totalDamage = rows.reduce((sum, r) => sum + r.damage, 0);
+  rows.forEach((r) => { r.damagePct = totalDamage > 0 ? Math.round((r.damage / totalDamage) * 100) : 0; });
   return rows;
+}
+
+/** Итог по отряду за бой — шапка счётчика. */
+export function squadBattleTotals(rows) {
+  const list = rows || [];
+  return {
+    damage: list.reduce((s, r) => s + (r.damage || 0), 0),
+    taken: list.reduce((s, r) => s + (r.taken || 0), 0),
+    healed: list.reduce((s, r) => s + (r.healed || 0), 0),
+  };
 }
 
 /** Сколько % HP осталось у врагов */

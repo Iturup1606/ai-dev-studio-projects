@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../utils/api';
 import { heroLordCircleSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
@@ -117,7 +118,13 @@ function RewardsPanel({ t, data, mode, onClose }) {
   // 1.4.9: у каждого рейтинга свои призовые (застройка > pvp; гильдии — без).
   const tiers = data.rankTiersByMode?.[mode] || data.rankTiers || [];
   const special = data.specialRewards || [];
-  return (
+  // 1.9.50: окно уходит ПОРТАЛОМ в body. Оно позиционируется position:fixed,
+  // а любой предок с backdrop-filter или transform перестаёт быть экраном для
+  // такого элемента и становится его системой координат: окно обрезалось на
+  // середине, под ним просвечивала карта. Ровно эта ловушка уже ловила нас в
+  // трёх других экранах — лечится только выносом из-под такого предка.
+  if (typeof document === 'undefined') return null;
+  return createPortal((
     <div className="rt-prizes-overlay" role="dialog" aria-modal="true" aria-label={t('rating.prizes.title')} onClick={onClose}>
       <div className="rt-prizes" onClick={(e) => e.stopPropagation()}>
         <div className="rt-prizes__head">
@@ -172,7 +179,7 @@ function RewardsPanel({ t, data, mode, onClose }) {
         </div>
       </div>
     </div>
-  );
+  ), document.body);
 }
 
 // Форматирует оставшееся время сезона: «Xд Yч» / «Yч Zм» / «Zм».

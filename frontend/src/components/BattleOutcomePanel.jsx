@@ -5,6 +5,7 @@ import {
   computeBattleStats,
   outcomeModeLabel,
   computeHeroDamageStats,
+  squadBattleTotals,
   buildLossHint,
   damageDealtPct,
   enemyHpLeftPct,
@@ -64,26 +65,79 @@ export function BattleRewardList({ rewards, fmt, title, variant = 'win' }) {
   );
 }
 
+/**
+ * Счётчик боя: вклад каждого героя (1.9.50, просьба игрока).
+ *
+ * Считается из УЖЕ имеющегося лога — ни сервера, ни хранилища не трогает.
+ *
+ * Метрик три, и это принципиально. Чистый счётчик урона всегда показывает
+ * танка и лекаря балластом, и игроки начинают их выбрасывать — хотя танк
+ * ценен тем, сколько ПРИНЯЛ, а лекарь тем, сколько вернул. Поэтому сортировка
+ * переключается, а полоски рисуются относительно лучшего в выбранной метрике.
+ */
+const METER_MODES = [
+  { key: 'damage', labelKey: 'battleReport.meterDamage' },
+  { key: 'taken', labelKey: 'battleReport.meterTaken' },
+  { key: 'healed', labelKey: 'battleReport.meterHealed' },
+];
+
 function BattleHeroDamageTable({ rows, fmt }) {
   const { t } = useI18n();
-  if (!rows?.length || rows.every((r) => r.damage <= 0)) return null;
+  const [mode, setMode] = useState('damage');
+  if (!rows?.length || rows.every((r) => r.damage <= 0 && r.taken <= 0 && r.healed <= 0)) return null;
+
+  const totals = squadBattleTotals(rows);
+  const sorted = [...rows].sort((a, b) => (b[mode] || 0) - (a[mode] || 0));
+  // Шкала — от лучшего в ЭТОЙ метрике: полоски сравнивают героев между собой.
+  const best = Math.max(1, ...sorted.map((r) => r[mode] || 0));
 
   return (
     <div className="battle-damage-table" aria-label={t('battleReport.heroDamageAria')}>
       <p className="battle-damage-table__title">{t('battleReport.heroDamageTitle')}</p>
-      <div className="battle-damage-table__rows">
-        {rows.map((row) => (
-          <div key={row.combatantId || row.name} className={`battle-damage-row ${row.isMvp ? 'battle-damage-row--mvp' : ''}`}>
-            <span className="battle-damage-row__name">
-              {row.isMvp && <span className="battle-damage-row__mvp" aria-label="MVP">⭐</span>}
-              {row.name}
-            </span>
-            <span className="battle-damage-row__dmg">{fmt(row.damage)}</span>
-            {row.crits > 0 && (
-              <span className="battle-damage-row__crits">💥{row.crits}</span>
-            )}
-          </div>
+
+      <p className="battle-damage-table__totals">
+        {t('battleReport.meterDamage')}: <b>{fmt(totals.damage)}</b>
+        {' · '}{t('battleReport.meterHealed')}: <b>{fmt(totals.healed)}</b>
+      </p>
+
+      <div className="battle-damage-table__modes" role="tablist">
+        {METER_MODES.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            role="tab"
+            aria-selected={mode === m.key}
+            className={`battle-damage-mode${mode === m.key ? ' battle-damage-mode--on' : ''}`}
+            onClick={() => setMode(m.key)}
+          >
+            {t(m.labelKey)}
+          </button>
         ))}
+      </div>
+
+      <div className="battle-damage-table__rows">
+        {sorted.map((row) => {
+          const value = row[mode] || 0;
+          const pct = Math.round((value / best) * 100);
+          return (
+            <div key={row.combatantId || row.name} className={`battle-damage-row ${row.isMvp ? 'battle-damage-row--mvp' : ''}`}>
+              <span className="battle-damage-row__name">
+                {row.isMvp && <span className="battle-damage-row__mvp" aria-label="MVP">⭐</span>}
+                {row.name}
+              </span>
+              <span className={`battle-damage-row__bar battle-damage-row__bar--${mode}`} aria-hidden>
+                <i style={{ width: `${pct}%` }} />
+              </span>
+              <span className="battle-damage-row__dmg">{fmt(value)}</span>
+              {mode === 'damage' && (
+                <span className="battle-damage-row__share">{row.damagePct}%</span>
+              )}
+              {mode === 'damage' && row.crits > 0 && (
+                <span className="battle-damage-row__crits">💥{row.crits}</span>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

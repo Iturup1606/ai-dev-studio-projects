@@ -133,7 +133,7 @@ function popupAnchorStyle(anchor, vp) {
   return { left, top };
 }
 
-export default function IsoTownMap({ user, userId, resources, onNavigate, onNavigateTo, onUserUpdate }) {
+export default function IsoTownMap({ user, userId, resources, buildingUpgrades, onNavigate, onNavigateTo, onUserUpdate }) {
   const { t } = useI18n();
   const confirm = useConfirm();
 
@@ -337,11 +337,21 @@ export default function IsoTownMap({ user, userId, resources, onNavigate, onNavi
 
   const handleUpgrade = async (b) => {
     if (!b.upgrade || upgradeBusy) return;
-    // Подтверждение апгрейда (1.5.8): время стройки + цена мгновенной достройки.
+    // Подтверждение апгрейда: время стройки + цена мгновенной достройки.
+    //
+    // 1.9.50: длительность берём У СЕРВЕРА (user.buildingUpgrades). Здесь жила
+    // своя копия формулы — 60 × 1.35^(ур−1) — и она отстала от игры: на
+    // лесопилке 12 уровня окно обещало 27м 9с, а стройка шла 3ч 56м. Ровно та
+    // же болезнь, что была у бонусов замка и цены ускорения: второй
+    // реализации формулы быть не должно.
     const lvl = buildingLevel(b);
-    const dur = b.upgrade.kind === 'castle'
-      ? Math.round(300 * Math.pow(1.35, Math.max(0, lvl - 1)))
-      : Math.round(60 * Math.pow(1.35, Math.max(0, lvl - 1)));
+    const srvKey = b.upgrade.kind === 'castle' ? null : b.upgrade.key;
+    const srvDur = srvKey ? buildingUpgrades?.[srvKey]?.durationSec : user?.castleUpgrade?.durationSec;
+    const dur = Number.isFinite(Number(srvDur)) && Number(srvDur) > 0
+      ? Math.round(Number(srvDur))
+      // Запас на случай, если сервер поле не прислал: старый расчёт лучше, чем
+      // пустое окно, но он ЗАВЕДОМО приблизительный.
+      : Math.round((b.upgrade.kind === 'castle' ? 300 : 60) * Math.pow(1.35, Math.max(0, lvl - 1)));
     const h = Math.floor(dur / 3600); const m = Math.floor((dur % 3600) / 60); const s = dur % 60;
     const time = h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}`
       : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;

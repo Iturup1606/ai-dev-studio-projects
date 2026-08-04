@@ -434,3 +434,63 @@
   font-weight: 700;
 }
 .battle-outcome-panel__pvp-glory img { width: 18px; height: 18px; object-fit: contain; }
+
+/* ─── Счётчик боя (1.9.50) ──────────────────────────────────────────────────
+   Просьба игрока: видеть вклад каждого героя. Полоски рисуются относительно
+   лучшего в ВЫБРАННОЙ метрике, поэтому сравнение всегда наглядное. Метрик
+   три (урон / принял / вылечил) — чистый damage meter показывал бы танка и
+   лекаря балластом, и их начали бы выбрасывать. */
+.battle-damage-table__totals {
+  margin: 2px 0 6px;
+  font-size: 11px;
+  color: var(--text-muted, #9aa6bf);
+}
+.battle-damage-table__totals b { color: #e8d5ae; }
+
+.battle-damage-table__modes {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.battle-damage-mode {
+  flex: 1 1 0;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(150, 116, 62, 0.4);
+  background: rgba(18, 13, 11, 0.85);
+  color: #b9a582;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.battle-damage-mode--on {
+  border-color: rgba(246, 205, 95, 0.75);
+  background: rgba(60, 42, 18, 0.9);
+  color: #f6cd5f;
+}
+
+.battle-damage-row__bar {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 6px;
+  margin: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.battle-damage-row__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.battle-damage-row__bar--damage i { background: linear-gradient(90deg, #b53a2a, #ff8a4a); }
+.battle-damage-row__bar--taken i { background: linear-gradient(90deg, #2a4fb5, #6ea8ff); }
+.battle-damage-row__bar--healed i { background: linear-gradient(90deg, #2a8a4f, #7ee0a0); }
+
+.battle-damage-row__share {
+  min-width: 34px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--text-muted, #9aa6bf);
+}

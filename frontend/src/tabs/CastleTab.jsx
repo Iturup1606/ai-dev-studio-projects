@@ -117,6 +117,10 @@ function readOfferSeen(user) {
 }
 
 export function CastleHubScreen({
+  // Длительность стройки считает СЕРВЕР (publicBuildingUpgrades). Карта города
+  // держала собственную копию формулы, и она отстала: игроку обещали 27м 9с,
+  // а строилось 3ч 56м. Та же болезнь, что уже была у бонусов замка.
+  buildingUpgrades,
   onNavigate,
   onNavigateTo,
   progressGoals,
@@ -198,6 +202,7 @@ export function CastleHubScreen({
       <IsoTownMap
         user={user}
         userId={userId}
+        buildingUpgrades={buildingUpgrades}
         resources={resources}
         onNavigate={onNavigate}
         onNavigateTo={onNavigateTo}
