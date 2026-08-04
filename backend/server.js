@@ -338,7 +338,7 @@ const {
 const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
-const GAME_CONFIG_VERSION = 'cfg-v3';
+const GAME_CONFIG_VERSION = 'cfg-v4';
 const {
   ensureUserMaterials,
   rollBossChestType,
@@ -744,7 +744,7 @@ function centerFeaturedEnemy(team) {
 // и +4 уровня (DUNGEON_BOSS_LEVEL_BONUS), файт держится ~25 раундов против ~21
 // у обычного этажа. Ежедневный/мировой/гильд-боссы не затронуты — у них свои
 // модули (daily-boss.js, routes/world-boss.js, routes/guild.js).
-const DUNGEON_BOSS_POWER = 0.9;   // во сколько раз босс сильнее обычного моба этажа
+const DUNGEON_BOSS_POWER = 0.82;  // 1.9.61: 0.9→0.82 — боссы собираются из шаблонов героев, а наборы усилены   // во сколько раз босс сильнее обычного моба этажа
 const DUNGEON_BOSS_HP = 1.1;      // множитель HP-бюджета босса
 const DUNGEON_BOSS_LEVEL_BONUS = 4;
 function dungeonBossScale(floor) {
@@ -3403,6 +3403,26 @@ app.get('/api/limited-offer', guardAsync(async (req, res) => {
   });
 }));
 
+/**
+ * Что даёт элитный боевой пропуск — ЧИСЛАМИ С СЕРВЕРА.
+ *
+ * В магазине по нажатию на пропуск стояла одна строка «premium + elite
+ * награды», и сами плюшки игрок нигде не видел — покупал вслепую. Отдаём их
+ * отсюда, а не пишем в клиенте: копия чисел на клиенте — главная причина того,
+ * что интерфейс начинает врать, когда правится баланс.
+ */
+function publicElitePassPerks() {
+  const { ELITE_REGEN_MULT, ELITE_PVP_MAX, pvpEnergy } = require('./battle-energy');
+  const { MAP_ATTEMPTS_DEFAULT, MAP_ATTEMPTS_ELITE } = require('./battle-context');
+  return {
+    regenFasterPct: Math.round((1 - ELITE_REGEN_MULT) * 100),
+    pvpBattlesPerDay: ELITE_PVP_MAX,
+    pvpBattlesBase: pvpEnergy.max,
+    mapAttempts: MAP_ATTEMPTS_ELITE,
+    mapAttemptsBase: MAP_ATTEMPTS_DEFAULT,
+  };
+}
+
 app.get('/api/game-config', (req, res) => {
   const clientVer = req.query.v;
   if (clientVer === GAME_CONFIG_VERSION) {
@@ -3412,6 +3432,7 @@ app.get('/api/game-config', (req, res) => {
     version: GAME_CONFIG_VERSION,
     equipmentCatalog: CRAFT_RECIPES.map(enrichRecipe),
     craftConfig: enrichedCraftConfig(),
+    elitePassPerks: publicElitePassPerks(),
   });
 });
 

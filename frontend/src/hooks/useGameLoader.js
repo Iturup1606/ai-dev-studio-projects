@@ -3,6 +3,7 @@ import { api, setSessionToken, setApiInitHandler } from '../utils/api.js';
 import { buildInitPayload } from '../app/buildInitPayload';
 import { setGuestSecret, setCanonicalUserId } from '../platform';
 import { canShowDailyLogin } from '../app/appConstants';
+import { setElitePassPerks } from '../utils/elitePassPerks';
 
 // Initial /api/init is retried a few times before the player sees a failure: a
 // serverless cold start can take seconds and mobile links drop single requests.
@@ -35,6 +36,8 @@ export function useGameLoader(ctx) {
         try { sessionStorage.setItem('aob_craft_config', JSON.stringify(data.craftConfig)); } catch { /* ignore */ }
       }
       if (data.equipmentCatalog?.length) setEquipmentCatalog(data.equipmentCatalog);
+      // Плюшки элитного пропуска — числами с сервера, для описания в магазине.
+      if (data.elitePassPerks) setElitePassPerks(data.elitePassPerks);
       if (data.version) {
         try { sessionStorage.setItem('aob_config_version', data.version); } catch { /* ignore */ }
       }

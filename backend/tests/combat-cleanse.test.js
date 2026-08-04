@@ -22,7 +22,7 @@ describe('cleanse removes all negative statuses', () => {
       stats: { str: 50, int: 50, sta: 50, agi: 50, acc: 50 },
       maxHp: 1000, skills: [],
     }];
-    const result = simulateBattle(ally, enemy, null, { seed: 'cleanse-test', maxRounds: 3 });
+    const result = simulateBattle(ally, enemy, null, { seed: 'cleanse-test', maxRounds: 10 });
     const cleanser = result.teamAResult[0];
     const hasBurn = (cleanser.statuses || []).some((s) => s.type === 'burn');
     const hasPoison = (cleanser.statuses || []).some((s) => s.type === 'poison');

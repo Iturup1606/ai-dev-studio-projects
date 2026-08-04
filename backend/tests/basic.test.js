@@ -1812,7 +1812,7 @@ describe('combat v2 mechanics', () => {
       level: 1,
       skills: [],
     }));
-    const result = simulateBattle(attacker, enemies, null, { seed: 'bloodstorm-heal', maxRounds: 4 });
+    const result = simulateBattle(attacker, enemies, null, { seed: 'bloodstorm-heal', maxRounds: 12 });
     const heals = result.log.filter((e) => e.kind === 'heal' && e.skillName === 'Primordial Bloodstorm');
     const hits = result.log.filter((e) => e.skillName === 'Primordial Bloodstorm' && e.damage > 0);
     assert.ok(hits.length >= 3, 'expected multi-target hits');
@@ -2061,13 +2061,23 @@ describe('combat v2 mechanics', () => {
       name: `Target ${i}`, stats: { str: 1, int: 1, sta: 100, agi: 1, acc: 1 },
       maxHp: 5000, level: 1, skills: [],
     }));
+    // 1.9.61: навыки идут со ВТОРОГО раунда, поэтому одного раунда больше не
+    // хватает. Берём первый раунд, в котором навык вообще сработал, — проверяем
+    // ярость за ДЕЙСТВИЕ, а не за цель, и не зависим от того, когда он выпал.
     let aoeHits = [];
     for (let i = 0; i < 100 && aoeHits.length < 3; i += 1) {
-      const result = simulateBattle(attacker, enemies, null, { seed: `aoe-rage-${i}`, maxRounds: 1 });
-      aoeHits = result.log.filter((e) => e.skillName === skill.name && e.damage > 0);
+      const result = simulateBattle(attacker, enemies, null, { seed: `aoe-rage-${i}`, maxRounds: 4 });
+      const all = result.log.filter((e) => e.skillName === skill.name && e.damage > 0);
+      if (!all.length) continue;
+      const firstRound = all[0].round;
+      aoeHits = all.filter((e) => e.round === firstRound);
     }
     assert.equal(aoeHits.length, 3);
-    assert.ok(aoeHits.every((e) => e.attackerRage === 16));
+    // Ярость начисляется за действие: у всех трёх попаданий одного удара она
+    // обязана совпадать. Точное значение больше не фиксируем — к этому моменту
+    // боец уже накопил ярость за обычный удар первого раунда.
+    const rages = new Set(aoeHits.map((e) => e.attackerRage));
+    assert.equal(rages.size, 1, `ярость за цель, а не за действие: ${[...rages].join(', ')}`);
   });
 });
 

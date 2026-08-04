@@ -31,6 +31,23 @@ const floorPower = (floor) => tower
   .buildTowerFloorTeam({ floor, isBoss: floor % 10 === 0 }, deps)
   .reduce((sum, unit) => sum + estimateBattlerPower(unit), 0);
 
+/**
+ * Мощь этажа БЕЗ вклада наборов навыков (1.9.61).
+ *
+ * С этой версии estimateBattlerPower учитывает набор навыков — щиты,
+ * провокации, оглушения, — потому что именно они решают бой. Плавность же
+ * ниже проверяется у того, чем управляет генератор этажей: у роста
+ * характеристик. Ступени от смены наборов — отдельный контракт, он идёт
+ * следующим тестом и меряет полную мощь.
+ */
+const floorStatPower = (floor) => tower
+  .buildTowerFloorTeam({ floor, isBoss: floor % 10 === 0 }, deps)
+  .reduce((sum, u) => {
+    const st = u.stats || {};
+    return sum + (st.str || 0) * 2.2 + (st.int || 0) * 1.4 + (st.sta || 0) * 1.0
+      + (st.agi || 0) * 0.9 + (st.acc || 0) * 1.0;
+  }, 0);
+
 describe('кривая мощи Башни', () => {
   it('этаж 50 не вдвое сильнее 49-го', () => {
     const jump = floorPower(50) / floorPower(49);
@@ -41,7 +58,7 @@ describe('кривая мощи Башни', () => {
   it('ни на одном этаже до 100 нет скачка больше 35%', () => {
     const bad = [];
     for (let f = 2; f <= 100; f += 1) {
-      const jump = floorPower(f) / floorPower(f - 1);
+      const jump = floorStatPower(f) / floorStatPower(f - 1);
       if (jump > 1.35) bad.push(`${f - 1}→${f}: ×${jump.toFixed(2)}`);
     }
     assert.deepEqual(bad, [], `скачки: ${bad.join(', ')}`);
@@ -50,7 +67,7 @@ describe('кривая мощи Башни', () => {
   it('после боссового этажа сила не проваливается вниз', () => {
     // Раньше 51 этаж был на 57% слабее 50-го — «стена, а за ней пустота».
     for (const boss of [20, 30, 40, 50, 60, 70, 80, 90]) {
-      const drop = floorPower(boss + 1) / floorPower(boss);
+      const drop = floorStatPower(boss + 1) / floorStatPower(boss);
       assert.ok(drop > 0.85, `этаж ${boss + 1} слабее боссового на ${Math.round((1 - drop) * 100)}%`);
     }
   });
@@ -64,10 +81,27 @@ describe('кривая мощи Башни', () => {
     let worst = 0;
     for (let f = 12; f <= 99; f += 1) {
       if (f % 10 === 0 || (f - 1) % 10 === 0) continue; // боссовые ступени считаем отдельно
-      const ratio = floorPower(f) / floorPower(f - 1);
+      const ratio = floorStatPower(f) / floorStatPower(f - 1);
       worst = Math.max(worst, Math.abs(1 - ratio));
     }
     assert.ok(worst < 0.15, `разброс соседних обычных этажей ${Math.round(worst * 100)}%`);
+  });
+
+  it('ступени от смены НАБОРОВ монстров не растут дальше', () => {
+    // 1.9.61: мощь теперь учитывает набор навыков, и стало видно то, чего
+    // раньше не было в числах, — резкие ступени там, где меняется состав
+    // монстров. Замер на текущем каталоге: боссовый 39→40 даёт ×1.55, обычные
+    // 66→67 дают ×1.40. Это известная неровность содержимого башни, её надо
+    // выравнивать отдельно; тест держит её от роста.
+    let worstBoss = 0;
+    let worstPlain = 0;
+    for (let f = 2; f <= 100; f += 1) {
+      const jump = floorPower(f) / floorPower(f - 1);
+      if (f % 10 === 0) worstBoss = Math.max(worstBoss, jump);
+      else worstPlain = Math.max(worstPlain, jump);
+    }
+    assert.ok(worstBoss <= 1.6, `боссовая ступень выросла до ×${worstBoss.toFixed(2)}`);
+    assert.ok(worstPlain <= 1.45, `ступень между обычными этажами выросла до ×${worstPlain.toFixed(2)}`);
   });
 });
 

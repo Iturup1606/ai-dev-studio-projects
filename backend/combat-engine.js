@@ -163,7 +163,16 @@ const MAX_ROUNDS_HARD_CAP = 36;
 // больше нет. Раунды остаются счётчиком и основой длительностей/кульдаунов;
 // предел — только страховка, до которой бой доходить не должен: sudden death
 // ниже усиливается, пока живые не начнут умирать.
-const ELIMINATION_MAX_ROUNDS = 120;
+// 1.9.61: страховка опущена 120 → 30. Замер 420 боёв разными составами:
+// медиана 16 раундов, 90% укладываются в 28, 99% в 34, самый долгий 37 — то
+// есть до тридцатого доживает 4% боёв, а прежний предел был втрое длиннее
+// самого долгого реального боя и просто жёг время расчёта (бои считаются на
+// бессерверных функциях с жёстким лимитом). Усиление sudden death при этом
+// ОСТАЁТСЯ включённым — именно оно и доводит бой до добивания. Передавать
+// предел через options.maxRounds для этого нельзя: явный предел включает
+// бюджетный режим, а он усиление выключает, и доля боёв, решённых по
+// здоровью, подскакивает с 4% до 16.4% (замер на тех же парах).
+const ELIMINATION_MAX_ROUNDS = 30;
 // Раунд, с которого начинается sudden death. Та же точка, что была при
 // пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
 const SUDDEN_DEATH_FROM_ROUND = 20;
@@ -356,13 +365,62 @@ function statusPower(fighter, type, currentRound) {
   return Math.max(...active.map((s) => s.power || 1));
 }
 
+/**
+ * Вклад НАБОРА НАВЫКОВ в мощь (1.9.61).
+ *
+ * До этого мощь считалась только по характеристикам и снаряжению — а исход боя
+ * решают навыки. Замер по легендаркам и мификам: связь показанной мощи с долей
+ * побед была −0.24, то есть ОТРИЦАТЕЛЬНОЙ — герой с бо́льшим числом в витрине
+ * чаще проигрывал. Живые примеры: Crimson Throne Queen 14-я по мощи и 1-я по
+ * бою, Dragonblood Warden последний по мощи и четвёртый по бою.
+ *
+ * Прибавка ДОЛЕВАЯ, а не постоянная. Постоянная ломала кривую башни: на слабых
+ * монстрах низких этажей она весила больше самих характеристик и давала скачки
+ * сложности в полтора раза между соседними этажами.
+ *
+ * Веса подобраны по той же связи: с ними она поднимается с 0.11 до 0.51.
+ * Поведения весят много осознанно — замер показал, что щит, провокация и
+ * оглушение решают бой сильнее процентов урона: четыре легендарных танка с
+ * почти равными характеристиками давали от 5% до 51% побед именно из-за набора.
+ *
+ * Побочный и желанный итог: мощь у всех вырастает примерно на 83%, потому что
+ * раньше половина силы героя в витрине просто не считалась.
+ */
+const SKILL_POWER_DAMAGE = 0.02;    // доля за каждые 100% урона навыков
+const SKILL_POWER_HEAL = 0.20;      // доля за каждые 100% лечения
+const SKILL_POWER_BEHAVIOR = 0.10;  // доля за каждое поведение (щит, провокация, оглушение…)
+const SKILL_POWER_HIT_CAP = 450;    // урон выше потолка движка в мощь не идёт
+const SKILL_POWER_HEAL_CAP = 70;    // тот же потолок, что у лечения в бою
+
+/** Во сколько раз набор навыков увеличивает мощь героя (0 — навыков нет). */
+function skillsPowerFactor(f) {
+  const list = f.skills || [];
+  if (!list.length) return 0;
+  let dmg = 0;
+  let heal = 0;
+  let behaviors = 0;
+  for (const sk of list) {
+    dmg += Math.min(SKILL_POWER_HIT_CAP, Number(sk.damagePct) || 0);
+    heal += Math.min(SKILL_POWER_HEAL_CAP, Number(sk.healPct) || 0);
+    for (const v of Object.values(sk.behavior || {})) {
+      // Поведение считается, только если оно включено: в каталоге есть
+      // намеренно выключенные (false) — они силы не дают.
+      if (v === true || (v && typeof v === 'object')) behaviors += 1;
+    }
+  }
+  return (dmg / 100) * SKILL_POWER_DAMAGE
+    + (heal / 100) * SKILL_POWER_HEAL
+    + behaviors * SKILL_POWER_BEHAVIOR;
+}
+
 function estimateBattlerPower(f) {
   const s = f.stats || {};
-  const core = (s.str || 0) * 2.2
+  const statCore = (s.str || 0) * 2.2
     + (s.int || 0) * 1.4
     + (s.sta || 0) * 1.0
     + (s.agi || 0) * 0.9
     + (s.acc || 0) * 1.0;
+  const core = statCore * (1 + skillsPowerFactor(f));
   const bonus = (f.statBonuses?.defensePct || 0) * 400
     + (f.critChanceBonus || 0) * 200
     + (f.equipSpecials?.attackSpeed || 0) * 150
@@ -458,9 +516,18 @@ function expireStatuses(fighters, currentRound) {
   });
 }
 
+/**
+ * Первый раунд — только обычные удары (1.9.61, решение владельца).
+ *
+ * Раньше бой мог начаться с ультимейта или связки навыков, и исход решался
+ * до того, как игрок вообще что-то увидел. Со второго раунда навыки доступны
+ * как обычно. Правило общее для всех — и для героев, и для монстров.
+ */
+const SKILLS_FROM_ROUND = 2;
+
 function chooseAction(attacker, options = {}, rng = Math.random) {
-  const { skillsBlocked = false } = options;
-  if (skillsBlocked) return { type: 'attack', skill: null };
+  const { skillsBlocked = false, round = SKILLS_FROM_ROUND } = options;
+  if (skillsBlocked || round < SKILLS_FROM_ROUND) return { type: 'attack', skill: null };
 
   const skills = attacker.skills || [];
   const lvl = attacker.level || 1;
@@ -497,10 +564,20 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
   return { type: 'attack', skill: null };
 }
 
+/**
+ * Перезарядка навыка — НЕ МЕНЬШЕ ДВУХ раундов (1.9.61, решение владельца).
+ *
+ * Навык, срабатывающий каждый раунд, перестаёт быть навыком: замер показал, что
+ * весь разрыв между легендарными танками (51% против 5% побед) держался именно
+ * на перезарядке защитного набора, а не на характеристиках. Нижняя граница
+ * убирает этот перекос в принципе, а не у отдельных героев.
+ */
+const MIN_SKILL_COOLDOWN = 2;
+
 function skillCooldownRounds(skill, fallback = 0) {
   const raw = Number(skill?.cooldown);
-  if (!Number.isFinite(raw) || raw < 0) return fallback;
-  return Math.max(0, Math.round(raw));
+  if (!Number.isFinite(raw) || raw < 0) return Math.max(MIN_SKILL_COOLDOWN, fallback);
+  return Math.max(MIN_SKILL_COOLDOWN, Math.round(raw));
 }
 
 function skillDamageMultiplier(skill, fallback) {
@@ -1384,7 +1461,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     const focus = fighter.side === 'A' ? focusTargetName : null;
     const skillsBlocked = hasActiveStatus(fighter, CC_BLOCK_SKILLS, round);
-    const action = chooseAction(fighter, { skillsBlocked }, rng);
+    const action = chooseAction(fighter, { skillsBlocked, round }, rng);
     fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
     const base = baseDamage(fighter);
 
@@ -1798,6 +1875,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 }
 
 module.exports = {
+  skillsPowerFactor,
+  SKILL_POWER_DAMAGE,
+  SKILL_POWER_HEAL,
+  SKILL_POWER_BEHAVIOR,
+  SKILLS_FROM_ROUND,
+  MIN_SKILL_COOLDOWN,
   counterRoleFor,
   SAME_ELEMENT_BONUS,
   squadElement,

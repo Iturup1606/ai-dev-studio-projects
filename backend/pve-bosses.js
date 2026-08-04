@@ -137,11 +137,31 @@ function superMonsterTemplateForFloor(floor, now = Date.now()) {
 // Recalibrated for the 5-boss roster (v1.4.9+): F20 got the control-mage
 // matriarch (offenseMult 0.5 → needed a higher budget), F30 got the full-offense
 // chain tyrant (stun + taunt → needed a lower budget to stay playable).
-const BOSS_DIFF = { f10: 1.37, f20: 1.43, f30: 1.18 };
+// Бюджет ЗДОРОВЬЯ супер-монстра. Отдельно от силы: коридор HP закреплён своим
+// тестом (F10 ~20–26 тысяч), и трогать его при правке сложности нельзя.
+// 1.9.61: f10 1.37→1.32. Здоровье считается и от статов тоже, поэтому подъём
+// СИЛЫ по дороге поднял и HP до 26501 — за верхнюю границу коридора. Здесь
+// компенсируем ровно это: замер после правки 25534.
+const BOSS_DIFF = { f10: 1.32, f20: 1.43, f30: 1.18 };
+// 1.9.61: СИЛА супер-монстра — отдельная ручка. Наборы навыков героев
+// переписаны (танки держат щитом и контролем вместо лечения, у каждого героя
+// основной ударный навык с числом целей, навыки со второго раунда, перезарядка
+// не меньше двух), отряд стал устойчивее, и прежние бюджеты сделали вход в
+// башню бесплатным: F10 давал 99.2% вместо коридора 75–90%.
+// Замер в условиях тестов (референс 10 уровня, 400 боёв, нейтральная неделя):
+// F10 82%, F20 70%, F30 45% — все три в своих коридорах.
+const BOSS_STAT_DIFF = { f10: 1.60, f20: 1.66, f30: 1.34 };
 function bossDifficultyMult(floor) {
   if (floor <= 10) return BOSS_DIFF.f10;
   if (floor <= 20) return BOSS_DIFF.f20;
   return BOSS_DIFF.f30;
+}
+
+/** Множитель СИЛЫ супер-монстра — на здоровье не влияет. */
+function bossStatDifficultyMult(floor) {
+  if (floor <= 10) return BOSS_STAT_DIFF.f10;
+  if (floor <= 20) return BOSS_STAT_DIFF.f20;
+  return BOSS_STAT_DIFF.f30;
 }
 
 function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts = {}) {
@@ -185,7 +205,7 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     const floorCurve = floor <= 10
       ? 1 + floor * 0.022
       : 1 + 10 * 0.022 + (floor - 10) * 0.003;
-    statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * diffMult;
+    statMult = (1 + (lvl - 1) * 0.055) * floorCurve * heroCurve * 1.2 * bossStatDifficultyMult(floor);
     dmgMult = (1 + floor * 0.004) * (weekly.bossDamageMult || 1);
     hpBudget = scale * diffMult * (weekly.bossHpMult || 1);
   }
@@ -234,4 +254,5 @@ module.exports = {
   superMonsterTemplateForFloor,
   buildSuperMonsterTeam,
   BOSS_DIFF,
+  BOSS_STAT_DIFF,
 };

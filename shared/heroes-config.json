@@ -35,12 +35,13 @@
           "desc": "Gains a small shield for 1 turn.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 17,
+          "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
           "behavior": {
             "shield": true,
-            "buffDef": true
+            "buffDef": true,
+            "taunt": true
           }
         },
         {
@@ -49,10 +50,13 @@
           "name": "Spear Thrust",
           "desc": "Basic melee strike that deals moderate physical damage.",
           "unlockLevel": 1,
-          "damagePct": 191,
+          "damagePct": 153,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {
+            "splash": true
+          }
         },
         {
           "slot": 3,
@@ -65,9 +69,9 @@
           "durationTurns": 1,
           "cooldown": 3,
           "behavior": {
-            "teamHeal": true,
             "taunt": true,
-            "buffDef": true
+            "buffDef": true,
+            "shield": true
           }
         },
         {
@@ -84,7 +88,7 @@
             "buffDef": true,
             "shield": true,
             "taunt": true,
-            "teamHeal": true
+            "stun": true
           }
         }
       ],
@@ -136,7 +140,7 @@
           "damagePct": 107,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "mark": true
           }
@@ -150,7 +154,8 @@
           "damagePct": 82,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -161,7 +166,8 @@
           "damagePct": 132,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -173,9 +179,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         }
       ],
       "maxStars": 5,
@@ -223,7 +227,7 @@
           "desc": "Heals the ally with the lowest HP for a small amount.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 54,
+          "healPct": 40,
           "durationTurns": 1,
           "cooldown": 2,
           "behavior": {
@@ -237,10 +241,13 @@
           "name": "Warm Light",
           "desc": "Restores a small amount of HP to the most wounded ally.",
           "unlockLevel": 1,
-          "damagePct": 0,
-          "healPct": 58,
+          "damagePct": 120,
+          "healPct": 43,
           "durationTurns": 2,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {
+            "splash": true
+          }
         },
         {
           "slot": 3,
@@ -264,7 +271,7 @@
           "desc": "Heals all allies and clears weak debuffs.",
           "unlockLevel": 10,
           "damagePct": 0,
-          "healPct": 35,
+          "healPct": 27,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
@@ -321,7 +328,8 @@
           "damagePct": 71,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 0
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -347,7 +355,8 @@
           "damagePct": 82,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -355,10 +364,13 @@
           "name": "Graveyard Smash",
           "desc": "Devastating strike against a single foe.",
           "unlockLevel": 10,
-          "damagePct": 133,
+          "damagePct": 106,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "splash": true
+          }
         }
       ],
       "maxStars": 5,
@@ -409,7 +421,11 @@
           "damagePct": 33,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 0
+          "cooldown": 2,
+          "behavior": {
+            "taunt": true,
+            "buffDef": true
+          }
         },
         {
           "slot": 2,
@@ -435,7 +451,10 @@
           "damagePct": 29,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {
+            "shield": true
+          }
         },
         {
           "slot": 4,
@@ -443,10 +462,14 @@
           "name": "Recruit Charge",
           "desc": "Powerful charge that deals heavy damage.",
           "unlockLevel": 10,
-          "damagePct": 57,
+          "damagePct": 46,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "stun": true,
+            "splash": true
+          }
         }
       ],
       "maxStars": 5,
@@ -497,10 +520,11 @@
           "damagePct": 58,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 0,
+          "cooldown": 2,
           "behavior": {
             "shield": true,
-            "buffDef": true
+            "buffDef": true,
+            "taunt": true
           }
         },
         {
@@ -524,10 +548,14 @@
           "name": "Sanctified Blow",
           "desc": "Deals holy damage to a single target.",
           "unlockLevel": 5,
-          "damagePct": 67,
+          "damagePct": 54,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "shield": true,
+            "splash": true
+          }
         },
         {
           "slot": 4,
@@ -542,7 +570,8 @@
           "behavior": {
             "taunt": true,
             "buffDef": true,
-            "shield": true
+            "shield": true,
+            "stun": true
           }
         }
       ],
@@ -598,7 +627,7 @@
           "damagePct": 103,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 0
+          "cooldown": 2
         },
         {
           "slot": 2,
@@ -609,7 +638,8 @@
           "damagePct": 88,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -635,7 +665,8 @@
           "damagePct": 171,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {}
         }
       ],
       "maxStars": 5,
@@ -683,7 +714,7 @@
           "desc": "Heals the lowest HP ally and increases their ATK for 1 turn.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 58,
+          "healPct": 20,
           "durationTurns": 1,
           "cooldown": 2,
           "behavior": {
@@ -699,12 +730,13 @@
             "rageBelow": {
               "threshold": 0.5,
               "mult": 1.3
-            }
+            },
+            "splash": true
           },
           "desc": "Heals an ally; stronger if the ally is below 50% HP.",
           "unlockLevel": 1,
-          "damagePct": 149,
-          "healPct": 63,
+          "damagePct": 119,
+          "healPct": 22,
           "durationTurns": 2,
           "cooldown": 2
         },
@@ -715,7 +747,7 @@
           "desc": "Grants a light shield to the lowest-HP ally.",
           "unlockLevel": 5,
           "damagePct": 0,
-          "healPct": 24,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
@@ -730,7 +762,7 @@
           "desc": "Heals allies and marks enemies.",
           "unlockLevel": 10,
           "damagePct": 104,
-          "healPct": 28,
+          "healPct": 10,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -787,10 +819,8 @@
           "damagePct": 58,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 0,
-          "behavior": {
-            "aoe": true
-          }
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -815,7 +845,8 @@
           "damagePct": 108,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -823,7 +854,7 @@
           "name": "Mist Apocalypse",
           "desc": "AoE mist that damages all enemies.",
           "unlockLevel": 10,
-          "damagePct": 124,
+          "damagePct": 74,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -880,7 +911,8 @@
           "damagePct": 104,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 0
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -891,7 +923,8 @@
           "damagePct": 89,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -916,7 +949,8 @@
           "damagePct": 192,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {}
         }
       ],
       "maxStars": 5,
@@ -967,7 +1001,8 @@
           "damagePct": 102,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 0
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -978,7 +1013,8 @@
           "damagePct": 88,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -1001,13 +1037,14 @@
           "name": "Anvil Judgment",
           "desc": "Crushing blow that also raises ally DEF.",
           "unlockLevel": 10,
-          "damagePct": 156,
+          "damagePct": 125,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
             "buffDef": true,
-            "teamHeal": true
+            "teamHeal": true,
+            "splash": true
           }
         }
       ],
@@ -1057,12 +1094,13 @@
           "desc": "Grants a shield to an ally and has a chance to reduce enemy SPD.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 20,
+          "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
           "behavior": {
             "shield": true,
-            "buffDef": true
+            "buffDef": true,
+            "taunt": true
           }
         },
         {
@@ -1095,7 +1133,8 @@
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "slow": true
+            "slow": true,
+            "shield": true
           }
         },
         {
@@ -1104,10 +1143,14 @@
           "name": "Icebrand Strike",
           "desc": "Cold damage that lowers enemy SPD.",
           "unlockLevel": 10,
-          "damagePct": 215,
+          "damagePct": 172,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "stun": true,
+            "splash": true
+          }
         }
       ],
       "maxStars": 5,
@@ -1157,7 +1200,7 @@
           "damagePct": 101,
           "healPct": 64,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "buffAtk": true
           }
@@ -1198,10 +1241,13 @@
           "name": "Consecrated Smash",
           "desc": "A consecrated smite dealing heavy holy damage.",
           "unlockLevel": 10,
-          "damagePct": 147,
+          "damagePct": 118,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "splash": true
+          }
         }
       ],
       "maxStars": 5,
@@ -1252,7 +1298,7 @@
           "damagePct": 145,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "silence": true
           }
@@ -1266,7 +1312,8 @@
           "damagePct": 123,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -1274,10 +1321,13 @@
           "name": "Blood Rune",
           "desc": "Sacrifices HP to empower next spell.",
           "unlockLevel": 5,
-          "damagePct": 167,
+          "damagePct": 100,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "aoe": true
+          }
         },
         {
           "slot": 4,
@@ -1343,7 +1393,7 @@
           "damagePct": 211,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "mark": true
           }
@@ -1371,7 +1421,8 @@
           "damagePct": 130,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -1436,7 +1487,7 @@
           "damagePct": 249,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "mark": true
           }
@@ -1533,10 +1584,13 @@
           "name": "Dusk Charge",
           "desc": "Deals bonus damage on the first attack of the battle.",
           "unlockLevel": 1,
-          "damagePct": 192,
+          "damagePct": 154,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1
+          "cooldown": 2,
+          "behavior": {
+            "splash": true
+          }
         },
         {
           "slot": 2,
@@ -1547,7 +1601,8 @@
           "damagePct": 163,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -1623,12 +1678,13 @@
           "name": "Bone Servant",
           "desc": "Hurls jagged bone shards, marking the target so allies deal extra damage to it.",
           "unlockLevel": 1,
-          "damagePct": 161,
+          "damagePct": 97,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
-            "mark": true
+            "mark": true,
+            "aoe": true
           }
         },
         {
@@ -1669,9 +1725,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         }
       ],
       "maxStars": 5,
@@ -1722,7 +1776,8 @@
           "damagePct": 148,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 1
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -1734,9 +1789,7 @@
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -1747,7 +1800,8 @@
           "damagePct": 170,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -1758,11 +1812,12 @@
             "rageBelow": {
               "threshold": 0.6,
               "mult": 1.25
-            }
+            },
+            "splash": true
           },
           "desc": "ATK up when below 60% HP.",
           "unlockLevel": 10,
-          "damagePct": 215,
+          "damagePct": 172,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4
@@ -1812,10 +1867,10 @@
           "name": "Frost Chant",
           "desc": "Damages all enemies slightly and has a chance to reduce SPD.",
           "unlockLevel": 1,
-          "damagePct": 102,
+          "damagePct": 61,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "aoe": true
           }
@@ -1830,9 +1885,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -1913,9 +1966,8 @@
           "damagePct": 164,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
-            "aoe": true,
             "antiHeal": true
           }
         },
@@ -1929,9 +1981,7 @@
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -1953,10 +2003,13 @@
           "name": "Dark Cantrip",
           "desc": "Single-target magic burst.",
           "unlockLevel": 10,
-          "damagePct": 240,
+          "damagePct": 144,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "aoe": true
+          }
         }
       ],
       "maxStars": 10,
@@ -2007,9 +2060,8 @@
           "damagePct": 136,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
-            "aoe": true,
             "extraAttack": {
               "chance": 0.35
             }
@@ -2050,12 +2102,12 @@
           "name": "Storm Lancer",
           "desc": "AoE lightning around the target.",
           "unlockLevel": 10,
-          "damagePct": 199,
+          "damagePct": 159,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
           "behavior": {
-            "aoe": true
+            "splash": true
           }
         }
       ],
@@ -2107,11 +2159,10 @@
           "damagePct": 135,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "shield": true,
             "buffDef": true,
-            "teamHeal": true,
             "taunt": true
           }
         },
@@ -2137,12 +2188,12 @@
           "desc": "Taunts and raises DEF of adjacent allies.",
           "unlockLevel": 5,
           "damagePct": 0,
-          "healPct": 42,
+          "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "taunt": true,
-            "teamHeal": true
+            "shield": true
           }
         },
         {
@@ -2154,11 +2205,13 @@
             "reflect": {
               "duration": 2,
               "power": 1.5
-            }
+            },
+            "stun": true,
+            "splash": true
           },
           "desc": "Converts excess DEF into a damage reflection.",
           "unlockLevel": 10,
-          "damagePct": 245,
+          "damagePct": 196,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4
@@ -2217,7 +2270,7 @@
           "damagePct": 222,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1
+          "cooldown": 2
         },
         {
           "slot": 2,
@@ -2228,7 +2281,8 @@
           "damagePct": 165,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -2253,7 +2307,8 @@
           "damagePct": 282,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {}
         }
       ],
       "maxStars": 10,
@@ -2304,9 +2359,8 @@
           "damagePct": 224,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
-            "aoe": true,
             "buffAtk": true
           }
         },
@@ -2346,12 +2400,13 @@
           "name": "Herald's Curse",
           "desc": "Marks an enemy for increased damage.",
           "unlockLevel": 10,
-          "damagePct": 324,
+          "damagePct": 194,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "mark": true
+            "mark": true,
+            "aoe": true
           }
         }
       ],
@@ -2403,7 +2458,7 @@
           "damagePct": 0,
           "healPct": 70,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "teamHeal": true,
             "buffAtk": true
@@ -2441,10 +2496,13 @@
           "name": "Martyr's Blade",
           "desc": "Damage that heals the caster.",
           "unlockLevel": 10,
-          "damagePct": 456,
+          "damagePct": 274,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "aoe": true
+          }
         }
       ],
       "maxStars": 10,
@@ -2495,10 +2553,8 @@
           "damagePct": 141,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 1,
-          "behavior": {
-            "aoe": true
-          }
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -2506,7 +2562,7 @@
           "name": "Ash Chains",
           "desc": "Binds enemies and deals burn over time.",
           "unlockLevel": 1,
-          "damagePct": 196,
+          "damagePct": 118,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -2525,9 +2581,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -2594,7 +2648,8 @@
           "damagePct": 193,
           "healPct": 70,
           "durationTurns": 1,
-          "cooldown": 1
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -2606,9 +2661,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
-          "behavior": {
-            "splash": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -2616,10 +2669,13 @@
           "name": "Boarding Hook",
           "desc": "Pulls a backline foe into focus.",
           "unlockLevel": 5,
-          "damagePct": 239,
+          "damagePct": 191,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "splash": true
+          }
         },
         {
           "slot": 4,
@@ -2684,7 +2740,7 @@
           "damagePct": 73,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "buffAtk": true
           }
@@ -2698,7 +2754,8 @@
           "damagePct": 62,
           "healPct": 70,
           "durationTurns": 2,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -2706,12 +2763,13 @@
           "name": "Spirit Link",
           "desc": "Binds the enemy to hungering spirits — heavy damage and a curse that deepens its wounds.",
           "unlockLevel": 5,
-          "damagePct": 84,
+          "damagePct": 50,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3,
           "behavior": {
-            "curse": true
+            "curse": true,
+            "aoe": true
           }
         },
         {
@@ -2724,9 +2782,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         }
       ],
       "maxStars": 10,
@@ -2774,12 +2830,13 @@
           "name": "Blood Mirror",
           "desc": "Marks one enemy; marked enemies take more damage and have a chance to miss.",
           "unlockLevel": 1,
-          "damagePct": 226,
+          "damagePct": 136,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
-            "mark": true
+            "mark": true,
+            "aoe": true
           }
         },
         {
@@ -2875,7 +2932,8 @@
           "damagePct": 139,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 1
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -2915,10 +2973,13 @@
           "name": "Ash Brand",
           "desc": "Applies burn on crit.",
           "unlockLevel": 10,
-          "damagePct": 331,
+          "damagePct": 265,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "splash": true
+          }
         }
       ],
       "maxStars": 10,
@@ -2969,10 +3030,8 @@
           "damagePct": 181,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
-          "behavior": {
-            "aoe": true
-          }
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -3009,10 +3068,13 @@
           "name": "Shatter Note",
           "desc": "Bonus damage to frozen targets.",
           "unlockLevel": 10,
-          "damagePct": 430,
+          "damagePct": 258,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "aoe": true
+          }
         }
       ],
       "maxStars": 10,
@@ -3063,7 +3125,8 @@
           "damagePct": 198,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -3075,9 +3138,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
-          "behavior": {
-            "splash": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -3156,7 +3217,7 @@
           "damagePct": 171,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 1,
+          "cooldown": 2,
           "behavior": {
             "slow": true
           }
@@ -3171,9 +3232,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -3197,13 +3256,13 @@
           "name": "Avalanche Gallop",
           "desc": "AoE ice damage around the target and slows them.",
           "unlockLevel": 10,
-          "damagePct": 195,
+          "damagePct": 156,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "slow": true
+            "slow": true,
+            "splash": true
           }
         }
       ],
@@ -3252,12 +3311,12 @@
           "name": "Hellsplitter",
           "desc": "Deals heavy damage to all enemies and applies burn. Massive area damage and burn pressure; expensive ultimate, average speed.",
           "unlockLevel": 1,
-          "damagePct": 329,
+          "damagePct": 263,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true
+            "splash": true
           }
         },
         {
@@ -3269,7 +3328,8 @@
           "damagePct": 244,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -3281,9 +3341,7 @@
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
-          "behavior": {
-            "splash": true
-          }
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -3294,7 +3352,8 @@
           "damagePct": 231,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {}
         }
       ],
       "maxStars": 10,
@@ -3345,7 +3404,8 @@
           "damagePct": 169,
           "healPct": 55,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 2,
@@ -3368,10 +3428,13 @@
           "name": "Moonblade Arc",
           "desc": "Damages the highest-ATK enemy.",
           "unlockLevel": 5,
-          "damagePct": 254,
+          "damagePct": 152,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "aoe": true
+          }
         },
         {
           "slot": 4,
@@ -3437,10 +3500,9 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 5,
           "behavior": {
             "mark": true,
-            "lifesteal": true,
             "antiHeal": true,
             "buffAtk": true,
             "slow": true
@@ -3455,7 +3517,7 @@
           "damagePct": 202,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 4,
           "behavior": {
             "mark": true
           }
@@ -3467,9 +3529,9 @@
           "desc": "Damages marked enemies and heals herself.",
           "unlockLevel": 5,
           "damagePct": 273,
-          "healPct": 70,
+          "healPct": 35,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 5,
           "behavior": {
             "mark": true
           }
@@ -3480,12 +3542,13 @@
           "name": "Royal Decree",
           "desc": "Marked foes deal less damage for 1 turn.",
           "unlockLevel": 10,
-          "damagePct": 345,
+          "damagePct": 207,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 4,
+          "cooldown": 6,
           "behavior": {
-            "mark": true
+            "mark": true,
+            "aoe": true
           }
         }
       ],
@@ -3535,7 +3598,7 @@
           "desc": "Shields all allies and reflects part of fire damage. Extremely durable; slow and can be ignored by smart enemies.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 40,
+          "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -3544,7 +3607,8 @@
             "reflect": {
               "duration": 2,
               "power": 1.5
-            }
+            },
+            "taunt": true
           }
         },
         {
@@ -3554,7 +3618,7 @@
           "desc": "Massive self shield based on DEF.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 30,
+          "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
@@ -3570,11 +3634,13 @@
             "reflect": {
               "duration": 2,
               "power": 1.5
-            }
+            },
+            "shield": true,
+            "splash": true
           },
           "desc": "Reflects a portion of fire/physical damage.",
           "unlockLevel": 5,
-          "damagePct": 449,
+          "damagePct": 359,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3
@@ -3590,9 +3656,9 @@
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "teamHeal": true,
             "taunt": true,
-            "buffDef": true
+            "buffDef": true,
+            "stun": true
           }
         }
       ],
@@ -3641,13 +3707,13 @@
           "name": "Legion of the Crypt",
           "desc": "The crypt legion rises — strikes all enemies and steadily empowers the team ATK for 3 turns; stronger the longer the fight lasts.",
           "unlockLevel": 1,
-          "damagePct": 147,
+          "damagePct": 240,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "buffAtk": true
+            "buffAtk": true,
+            "curse": true
           }
         },
         {
@@ -3656,12 +3722,12 @@
           "name": "Bone Levy",
           "desc": "Raises a wall of bone spears, striking all enemies.",
           "unlockLevel": 1,
-          "damagePct": 222,
+          "damagePct": 300,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
           "behavior": {
-            "aoe": true
+            "silence": true
           }
         },
         {
@@ -3670,12 +3736,14 @@
           "name": "Crypt Aura",
           "desc": "A necrotic aura saps the enemy and hardens the team ATK for 2 turns.",
           "unlockLevel": 5,
-          "damagePct": 190,
+          "damagePct": 260,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "buffAtk": true
+            "buffAtk": true,
+            "antiHeal": true,
+            "regen": true
           }
         },
         {
@@ -3684,7 +3752,7 @@
           "name": "King's Miasma",
           "desc": "AoE poison that grows each turn.",
           "unlockLevel": 10,
-          "damagePct": 232,
+          "damagePct": 139,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -3740,11 +3808,13 @@
             "execute": {
               "threshold": 0.4,
               "mult": 1.3
-            }
+            },
+            "stun": true,
+            "splash": true
           },
           "desc": "Deals huge damage to one enemy; bonus damage if target is below 40% HP. Deletes weakened enemies; weaker vs high-HP tanks.",
           "unlockLevel": 1,
-          "damagePct": 416,
+          "damagePct": 333,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4
@@ -3772,7 +3842,11 @@
           "damagePct": 325,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "cleanse": true,
+            "teamHeal": true
+          }
         },
         {
           "slot": 4,
@@ -3855,7 +3929,8 @@
           "damagePct": 185,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -3866,7 +3941,8 @@
           "damagePct": 250,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -3877,7 +3953,8 @@
           "damagePct": 316,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {}
         }
       ],
       "maxStars": 10,
@@ -3925,10 +4002,15 @@
           "name": "Titan Rupture",
           "desc": "Deals heavy damage and reduces enemy DEF massively. Huge HP and tank-breaking; very slow and vulnerable to control.",
           "unlockLevel": 1,
-          "damagePct": 206,
+          "damagePct": 240,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 4
+          "cooldown": 2,
+          "behavior": {
+            "taunt": true,
+            "buffDef": true,
+            "splash": true
+          }
         },
         {
           "slot": 2,
@@ -3936,13 +4018,11 @@
           "name": "Crushing Quake",
           "desc": "AoE that slows enemies.",
           "unlockLevel": 1,
-          "damagePct": 80,
+          "damagePct": 220,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -3950,10 +4030,13 @@
           "name": "Titan Blood",
           "desc": "Converts a portion of lost HP into ATK.",
           "unlockLevel": 5,
-          "damagePct": 177,
+          "damagePct": 280,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3
+          "cooldown": 2,
+          "behavior": {
+            "shield": true
+          }
         },
         {
           "slot": 4,
@@ -3970,7 +4053,8 @@
             "guardBelow": {
               "threshold": 0.5,
               "powerMult": 1.5
-            }
+            },
+            "stun": true
           }
         }
       ],
@@ -4019,10 +4103,10 @@
           "name": "Noble Drain",
           "desc": "Damages one enemy, heals himself, and gains SPD if the target is marked. Strong sustain; struggles against anti-heal.",
           "unlockLevel": 1,
-          "damagePct": 495,
-          "healPct": 40,
+          "damagePct": 450,
+          "healPct": 20,
           "durationTurns": 0,
-          "cooldown": 3,
+          "cooldown": 6,
           "behavior": {
             "mark": true,
             "antiHeal": true,
@@ -4038,9 +4122,9 @@
           "desc": "Single-target lifesteal strike.",
           "unlockLevel": 1,
           "damagePct": 401,
-          "healPct": 62,
+          "healPct": 30,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 4,
           "behavior": {
             "lifesteal": true
           }
@@ -4067,9 +4151,9 @@
           "desc": "Raises CRIT and lifesteal for 2 turns.",
           "unlockLevel": 10,
           "damagePct": 0,
-          "healPct": 42,
+          "healPct": 20,
           "durationTurns": 2,
-          "cooldown": 4,
+          "cooldown": 6,
           "behavior": {
             "lifesteal": true
           }
@@ -4120,7 +4204,7 @@
           "name": "Imperial Frost",
           "desc": "Damages all enemies and has a chance to freeze them. Strong freeze and speed control; weaker vs control resistance.",
           "unlockLevel": 1,
-          "damagePct": 324,
+          "damagePct": 194,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 3,
@@ -4138,9 +4222,7 @@
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {
-            "aoe": true
-          }
+          "behavior": {}
         },
         {
           "slot": 3,
@@ -4151,7 +4233,8 @@
           "damagePct": 238,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -4245,7 +4328,8 @@
           "damagePct": 196,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -4253,10 +4337,13 @@
           "name": "Chrono Gift",
           "desc": "Grants SPD to all allies.",
           "unlockLevel": 10,
-          "damagePct": 261,
+          "damagePct": 157,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "aoe": true
+          }
         }
       ],
       "maxStars": 10,
@@ -4309,7 +4396,6 @@
           "durationTurns": 0,
           "cooldown": 4,
           "behavior": {
-            "aoe": false,
             "maxHpScale": 0.06
           }
         },
@@ -4351,7 +4437,8 @@
           "damagePct": 312,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {}
         }
       ],
       "maxStars": 10,
@@ -4399,15 +4486,15 @@
           "name": "Widow's Web",
           "desc": "Binds an enemy with sticky web, reducing SPD for 1 turn.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 258,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 3,
           "behavior": {
-            "teamHeal": false,
+            "slow": true,
             "buffEvasion": false,
             "cleanse": false,
-            "slow": true
+            "teamHeal": false
           }
         },
         {
@@ -4416,7 +4503,7 @@
           "name": "Silk Snare",
           "desc": "Binds one enemy; blocks buffs.",
           "unlockLevel": 1,
-          "damagePct": 0,
+          "damagePct": 300,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4430,10 +4517,13 @@
           "name": "Brood Bite",
           "desc": "Poison + SPD down on two foes.",
           "unlockLevel": 5,
-          "damagePct": 1030,
+          "damagePct": 450,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 3,
+          "behavior": {
+            "doubleHit": true
+          }
         },
         {
           "slot": 4,
@@ -4441,12 +4531,13 @@
           "name": "Widow's Lull",
           "desc": "High chance to silence a backline unit.",
           "unlockLevel": 10,
-          "damagePct": 0,
+          "damagePct": 258,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "silence": true
+            "silence": true,
+            "antiHeal": true
           }
         }
       ],
@@ -4473,14 +4564,14 @@
       "stats": {
         "str": 1246,
         "int": 569,
-        "sta": 971,
+        "sta": 1311,
         "agi": 383,
         "acc": 259
       },
       "combatProfile": {
-        "hp": 39440,
+        "hp": 53040,
         "atk": 2869,
-        "def": 544,
+        "def": 680,
         "spd": 383,
         "crit": 10,
         "int": 569
@@ -4495,10 +4586,14 @@
           "name": "War Banner of Blood",
           "desc": "Increases ally ATK and DEF for 2 turns. Makes the whole team stronger; personal damage lower than pure attackers.",
           "unlockLevel": 1,
-          "damagePct": 139,
+          "damagePct": 200,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 2,
+          "behavior": {
+            "taunt": true,
+            "buffDef": true
+          }
         },
         {
           "slot": 2,
@@ -4512,7 +4607,7 @@
           "cooldown": 2,
           "behavior": {
             "buffAtk": true,
-            "teamHeal": true
+            "taunt": true
           }
         },
         {
@@ -4521,10 +4616,14 @@
           "name": "Lockstep March",
           "desc": "DEF and ACC buff for allies.",
           "unlockLevel": 5,
-          "damagePct": 156,
+          "damagePct": 230,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3
+          "cooldown": 2,
+          "behavior": {
+            "shield": true,
+            "buffDef": true
+          }
         },
         {
           "slot": 4,
@@ -4532,10 +4631,14 @@
           "name": "Marshal's Blade",
           "desc": "Solid single-target strike that extends buffs.",
           "unlockLevel": 10,
-          "damagePct": 439,
+          "damagePct": 351,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4
+          "cooldown": 4,
+          "behavior": {
+            "stun": true,
+            "splash": true
+          }
         }
       ],
       "maxStars": 10,
@@ -4544,7 +4647,7 @@
       "base": {
         "str": 21,
         "int": 9,
-        "sta": 72,
+        "sta": 97,
         "agi": 14,
         "acc": 12
       },
@@ -4586,11 +4689,12 @@
             "rageBelow": {
               "threshold": 0.5,
               "mult": 1.3
-            }
+            },
+            "splash": true
           },
           "desc": "Deals heavy melee damage and gains ATK when below 50% HP. Gets stronger as he takes damage; needs to survive to ramp up.",
           "unlockLevel": 1,
-          "damagePct": 614,
+          "damagePct": 450,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3
@@ -4620,9 +4724,7 @@
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3,
-          "behavior": {
-            "splash": true
-          }
+          "behavior": {}
         },
         {
           "slot": 4,
@@ -4689,10 +4791,13 @@
           "name": "Thunderlance",
           "desc": "Lightning-charged lance strike at a single target.",
           "unlockLevel": 1,
-          "damagePct": 249,
+          "damagePct": 320,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2
+          "cooldown": 2,
+          "behavior": {
+            "slow": true
+          }
         },
         {
           "slot": 2,
@@ -4705,7 +4810,6 @@
           "durationTurns": 1,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
             "stun": true
           }
         },
@@ -4715,7 +4819,7 @@
           "name": "Dread Oath",
           "desc": "A war oath that raises ally ATK.",
           "unlockLevel": 5,
-          "damagePct": 0,
+          "damagePct": 200,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -4730,12 +4834,12 @@
           "name": "Wrath of the Tempest",
           "desc": "AoE lightning storm over all enemies.",
           "unlockLevel": 10,
-          "damagePct": 358,
+          "damagePct": 286,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
           "behavior": {
-            "aoe": true
+            "splash": true
           }
         }
       ],
@@ -4784,7 +4888,7 @@
           "name": "Time Collapse",
           "desc": "Delays all enemy turns and grants allies a short SPD boost. Bosses receive a reduced effect.",
           "unlockLevel": 1,
-          "damagePct": 238,
+          "damagePct": 273,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4800,7 +4904,7 @@
           "name": "Hourglass Bind",
           "desc": "Freezes one enemy's action gauge and lowers their SPD for 2 turns.",
           "unlockLevel": 1,
-          "damagePct": 238,
+          "damagePct": 273,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4815,7 +4919,7 @@
           "name": "Void Distortion",
           "desc": "AoE void damage; enemies hit act last next round.",
           "unlockLevel": 5,
-          "damagePct": 450,
+          "damagePct": 309,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
@@ -4829,7 +4933,7 @@
           "name": "Eternal Moment",
           "desc": "Ally SPD and ACC boost; Chronarch gains charge toward Void Clock.",
           "unlockLevel": 10,
-          "damagePct": 238,
+          "damagePct": 273,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 5,
@@ -4890,14 +4994,13 @@
           "name": "Primordial Bloodstorm",
           "desc": "Damages all enemies, applies Blood Mark, and heals allies for part of the damage dealt.",
           "unlockLevel": 1,
-          "damagePct": 280,
+          "damagePct": 387,
           "healPct": 24,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
             "mark": true,
-            "teamHeal": true,
-            "aoe": true
+            "teamHeal": true
           }
         },
         {
@@ -4907,11 +5010,12 @@
           "behavior": {
             "buffAtk": true,
             "doubleHit": true,
-            "preferHighAtk": true
+            "preferHighAtk": true,
+            "aoe": true
           },
           "desc": "Command floating blood blades to strike the highest-ATK foe twice.",
           "unlockLevel": 1,
-          "damagePct": 360,
+          "damagePct": 298,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2
@@ -4922,7 +5026,7 @@
           "name": "Vein Sever",
           "desc": "Marked enemies heal less and take bonus damage for 2 turns.",
           "unlockLevel": 5,
-          "damagePct": 160,
+          "damagePct": 221,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4938,7 +5042,7 @@
           "name": "Matriarch's Claim",
           "desc": "Self heal and ATK buff that scales with number of Blood Marks.",
           "unlockLevel": 10,
-          "damagePct": 160,
+          "damagePct": 221,
           "healPct": 16,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4996,13 +5100,14 @@
           "name": "Crown of the Deep Void",
           "desc": "Raises an abyssal ward — shields the caster and dulls enemy strikes.",
           "unlockLevel": 1,
-          "damagePct": 185,
-          "healPct": 18,
+          "damagePct": 224,
+          "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
             "shield": true,
-            "buffDef": true
+            "buffDef": true,
+            "taunt": true
           }
         },
         {
@@ -5011,7 +5116,7 @@
           "name": "Rift Maw",
           "desc": "Opens a void rift that taunts and slows enemies near him.",
           "unlockLevel": 1,
-          "damagePct": 173,
+          "damagePct": 209,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -5025,12 +5130,13 @@
           "name": "Leviathan Tide",
           "desc": "Unleashes an abyssal tide, striking all enemies.",
           "unlockLevel": 5,
-          "damagePct": 450,
+          "damagePct": 436,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
           "behavior": {
-            "aoe": true
+            "shield": true,
+            "splash": true
           }
         },
         {
@@ -5039,14 +5145,14 @@
           "name": "Depth Armor",
           "desc": "Massive DEF shield based on max HP; allies behind him take less damage.",
           "unlockLevel": 10,
-          "damagePct": 185,
-          "healPct": 22,
+          "damagePct": 224,
+          "healPct": 0,
           "durationTurns": 3,
           "cooldown": 5,
           "behavior": {
             "shield": true,
             "buffDef": true,
-            "teamHeal": true
+            "stun": true
           }
         }
       ],
@@ -5102,7 +5208,7 @@
           "damagePct": 0,
           "healPct": 38,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true,
@@ -5115,13 +5221,13 @@
           "name": "Glacial Verdict",
           "desc": "Passes frozen judgement on all enemies: ice damage with a chance to freeze.",
           "unlockLevel": 1,
-          "damagePct": 206,
+          "damagePct": 124,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 5,
           "behavior": {
-            "aoe": true,
-            "freeze": true
+            "freeze": true,
+            "aoe": true
           }
         },
         {
@@ -5133,7 +5239,7 @@
           "damagePct": 0,
           "healPct": 24,
           "durationTurns": 3,
-          "cooldown": 4,
+          "cooldown": 6,
           "behavior": {
             "buffDef": true,
             "cleanse": true

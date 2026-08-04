@@ -1,5 +1,6 @@
 import { fmt } from './gameFormat';
 import { LANG_STORAGE_KEY } from '../i18n';
+import { getElitePassPerks } from './elitePassPerks';
 
 function currentLocale() {
   try {
@@ -38,6 +39,9 @@ const L = {
       battlePassPremium: 'Премиум боевой пропуск сезона',
       battlePassEliteLine: 'Элитный сезонный пропуск — premium + elite награды',
       battlePassEliteShort: 'Элитный сезонный пропуск',
+      elitePerkRegen: 'Бои подземелья и башни восстанавливаются на {pct}% быстрее',
+      elitePerkPvp: 'Боёв арены в день: {n} вместо {base}',
+      elitePerkMap: 'Попыток на этап карты: {n} вместо {base} — на всех трёх картах',
       founderBadge: 'Founder Badge — значок основателя на профиле',
     },
     loot: {
@@ -90,6 +94,9 @@ const L = {
       battlePassPremium: 'Premium season battle pass',
       battlePassEliteLine: 'Elite season pass — premium + elite rewards',
       battlePassEliteShort: 'Elite season pass',
+      elitePerkRegen: 'Dungeon and tower battles regenerate {pct}% faster',
+      elitePerkPvp: 'Arena battles per day: {n} instead of {base}',
+      elitePerkMap: 'Attempts per map stage: {n} instead of {base} — on all three maps',
       founderBadge: 'Founder Badge — founder mark on the profile',
     },
     loot: {
@@ -142,6 +149,9 @@ const L = {
       battlePassPremium: '赛季高级战斗通行证',
       battlePassEliteLine: '精英赛季通行证——高级+精英奖励',
       battlePassEliteShort: '精英赛季通行证',
+      elitePerkRegen: '地下城与爬塔战斗恢复速度提升 {pct}%',
+      elitePerkPvp: '每日竞技场次数：{n}（原为 {base}）',
+      elitePerkMap: '每个地图关卡尝试次数：{n}（原为 {base}）——三张地图均适用',
       founderBadge: 'Founder Badge——个人资料上的创始人标志',
     },
     loot: {
@@ -244,7 +254,17 @@ export function buildShopRewardLines(reward) {
 
   if (reward.vipCredit) lines.push(`${fmt(reward.vipCredit)} × ${t.reward.vipCredit}`);
   if (reward.battlePassPremium) lines.push(t.reward.battlePassPremium);
-  if (reward.battlePassElite) lines.push(t.reward.battlePassEliteLine);
+  if (reward.battlePassElite) {
+    lines.push(t.reward.battlePassEliteLine);
+    // Сами плюшки — числами с сервера. Раньше игрок покупал пропуск, не видя,
+    // что именно в нём: строка была одна и без единой цифры.
+    const p = getElitePassPerks();
+    if (p) {
+      lines.push(t.reward.elitePerkRegen.replace('{pct}', p.regenFasterPct));
+      lines.push(t.reward.elitePerkPvp.replace('{n}', p.pvpBattlesPerDay).replace('{base}', p.pvpBattlesBase));
+      lines.push(t.reward.elitePerkMap.replace('{n}', p.mapAttempts).replace('{base}', p.mapAttemptsBase));
+    }
+  }
   if (reward.cosmeticId) lines.push(cosmeticLine(reward, t));
   if (reward.founderBadge) lines.push(t.reward.founderBadge);
 

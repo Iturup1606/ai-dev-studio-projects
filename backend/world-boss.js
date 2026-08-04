@@ -85,33 +85,23 @@ const DEFAULT_PARTICIPANTS = 20;
 const BASE_BOSS_HP = 40_000_000;
 const HP_PER_ACTIVE_PLAYER = 900_000;
 
-/**
- * Пороги личного урона: доля нормы → награда.
- *
- * trophies — валюта события (1.9.57). Тратится только в обменнике охоты
- * (backend/world-boss-shop.js) и больше нигде: событие даёт свою валюту, а игрок
- * сам решает, во что её обратить. Начисление идёт и с порогов, и с суточного
- * места, поэтому слабый игрок тоже копит — просто медленнее.
- *
- * Полный проход всех порогов даёт 130 трофеев в сутки, место в рейтинге —
- * ещё от 10 до 90. Это и есть шкала, по которой назначены цены в обменнике.
- */
+/** Пороги личного урона: доля нормы → награда. */
 const MILESTONES = [
-  { pct: 10, gold: 20_000, materials: { common: 8 }, trophies: 10 },
-  { pct: 25, gold: 35_000, materials: { rare: 5 }, trophies: 15 },
-  { pct: 50, gold: 50_000, crystals: 20, materials: { epic: 1 }, trophies: 25 },
-  { pct: 75, gold: 75_000, crystals: 30, summonCards: 1, trophies: 35 },
-  { pct: 100, gold: 100_000, crystals: 50, materials: { epic: 2 }, summonCards: 1, shards: 10, trophies: 45 },
+  { pct: 10, gold: 20_000, materials: { common: 8 } },
+  { pct: 25, gold: 35_000, materials: { rare: 5 } },
+  { pct: 50, gold: 50_000, crystals: 20, materials: { epic: 1 } },
+  { pct: 75, gold: 75_000, crystals: 30, summonCards: 1 },
+  { pct: 100, gold: 100_000, crystals: 50, materials: { epic: 2 }, summonCards: 1, shards: 10 },
 ];
 
 /** Награды суточного рейтинга по месту. */
 const RANK_REWARDS = [
-  { max: 1, crystals: 300, shards: 50, trophies: 90, frame: 'world_boss_champion_frame' },
-  { max: 2, crystals: 200, shards: 35, trophies: 70 },
-  { max: 3, crystals: 100, shards: 25, trophies: 55 },
-  { max: 10, shards: 15, trophies: 35 },
-  { max: 50, shards: 8, trophies: 20 },
-  { max: Infinity, shards: 3, trophies: 10 },
+  { max: 1, crystals: 300, shards: 50, frame: 'world_boss_champion_frame' },
+  { max: 2, crystals: 200, shards: 35 },
+  { max: 3, crystals: 100, shards: 25 },
+  { max: 10, shards: 15 },
+  { max: 50, shards: 8 },
+  { max: Infinity, shards: 3 },
 ];
 
 const CHAMPION_FRAME = 'world_boss_champion_frame';
