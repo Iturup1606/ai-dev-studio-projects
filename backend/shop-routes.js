@@ -776,11 +776,11 @@ function registerRealShopRoutes(app, deps) {
     });
   });
 
-  app.get('/api/real-shop/orders/:userId', (req, res) => {
-    const user = users[req.params.userId];
-    if (!user) return res.status(404).json({ error: 'not found' });
-    res.json({ orders: listUserOrders(req.params.userId) });
-  });
+  // Здесь был GET /api/real-shop/orders/:userId — ровесник my-orders (1.4.2),
+  // который никто ни разу не вызвал: UI ходит только в my-orders, в логах
+  // обращений нет. Дырой он не был (центральный гард app.param('userId') в
+  // server.js отдаёт 403 FORBIDDEN_USER_MISMATCH по чужому id), но живой роут,
+  // читающий заказы по id из пути, — лишняя поверхность на денежном контуре.
 
   // «Мои заказы» — история заказов текущего игрока. userId берётся только из
   // сессии (никаких query/body/params) — IDOR исключён по построению.
