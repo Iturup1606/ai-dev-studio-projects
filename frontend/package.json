@@ -1,7 +1,7 @@
 {
   "name": "age-of-blood-frontend",
   "private": true,
-  "version": "1.9.52",
+  "version": "1.9.53",
   "type": "module",
   "scripts": {
     "assets:generate": "python3 ../scripts/generate-misc-game-assets.py && node scripts/prune-hero-assets.js && node scripts/prune-png-duplicates.js",
