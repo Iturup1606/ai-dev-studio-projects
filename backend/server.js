@@ -212,7 +212,7 @@ const { liveopsMiddleware, buildLiveops } = require('./admin-liveops');
 const remoteConfig = require('./remote-config');
 const { registerAdminAllianceRoutes } = require('./admin-alliances');
 const { buildRevenue, addTicket, listTickets, closeTicket } = require('./admin-revenue');
-const { rateLimitMiddleware, authRateLimitMiddleware } = require('./anti-cheat/rate-limiter');
+const { rateLimitMiddleware, authRateLimitMiddleware, checkRateLimit } = require('./anti-cheat/rate-limiter');
 const { maintenanceMiddleware, registerMaintenanceRoutes } = require('./maintenance');
 const { registerAdminEconomyRoutes } = require('./admin-economy');
 const { registerAdminStatsRoutes } = require('./admin-stats');
@@ -2257,6 +2257,25 @@ app.get('/api/admin/tickets', adminAuth, guardAsync(async (req, res) => {
   const src = await loadAdminUsers(storage, users, 'tickets');
   res.json({ ...listTickets(src.map, { status: req.query.status || '' }), dataQuality: dataQuality(src) });
 }));
+// Точечное удаление обращения. Массового удаления по игроку НЕТ намеренно:
+// снести всю переписку одним запросом слишком легко, а восстановить нечем.
+// Удаление чужого обращения обязано оставлять след — пишем в журнал админа.
+app.delete('/api/admin/tickets/:userId/:ticketId', adminAuth, requireRole(ROLES.SUPPORT), guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+  const ticketId = String(req.params.ticketId || '');
+  const list = Array.isArray(user.supportTickets) ? user.supportTickets : [];
+  const idx = list.findIndex((t) => t && t.id === ticketId);
+  if (idx < 0) return res.status(404).json({ error: 'Обращение не найдено', code: 'TICKET_NOT_FOUND' });
+  const [removed] = list.splice(idx, 1);
+  await saveDataToDisk(user.id);
+  adminAudit.record(req, {
+    action: 'ticket.delete',
+    target: user.id,
+    meta: { ticketId, subject: removed?.subject || null, status: removed?.status || null },
+  });
+  return res.json({ ok: true, deleted: ticketId, left: list.length });
+}));
 app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPORT), guardAsync(async (req, res) => {
   const user = await findUser(req.params.userId);
   if (!user) return res.status(404).json({ error: 'Игрок не найден' });
@@ -2285,7 +2304,18 @@ registerAdminEquipmentRoutes(app, { adminAuth, storage, users, loadAdminUsers, h
 // Пишем ПОСЛЕ ответа игроку? Нет: ответ и так пустой и быстрый, а отчёт нужен
 // целиком. Ошибка записи не должна ронять запрос — push сам глушит сбой.
 const clientErrorLog = createClientErrorLog({ storage });
+// Путь публичный намеренно (крахи до авторизации), поэтому свой лимит по IP:
+// общий rateLimitMiddleware стоит НИЖЕ рубежа и сюда не достаёт, а буфер всего
+// на 50 записей — полсотни запросов снаружи вытеснили бы настоящие отчёты.
+const CLIENT_ERROR_LIMIT = { '/api/client-error': { windowMs: 60_000, max: 10 } };
+function reportIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket?.remoteAddress || 'unknown';
+}
 app.post('/api/client-error', guardAsync(async (req, res) => {
+  const ip = reportIp(req);
+  const limit = await checkRateLimit(`ip:${ip}`, '/api/client-error', ip, CLIENT_ERROR_LIMIT);
+  if (!limit.ok) return res.status(429).json({ ok: false, code: 'RATE_LIMITED' });
   const entry = normalizeReport(req.body, { userId: req.authenticatedUserId || null });
   if (!entry.message && !entry.tab) return res.status(400).json({ ok: false, code: 'EMPTY_REPORT' });
   await clientErrorLog.push(entry);
