@@ -69,6 +69,43 @@ function heroHasDot(hero) {
   return unlocked.length ? unlocked : null;
 }
 
+// ── Приближение teamPower для личной нормы (×15) ─────────────────────
+// Реплика statsAtLevel (server.js:1796-1819) + estimateBattlerPower-ядро
+// (combat-engine.js:416-432). Таланты аккаунта и здания НЕ учитываем —
+// величина нужна для сравнения «до/после» одной и той же линейкой,
+// абсолютная точность не обязательна.
+const { skillsPowerFactor } = require(path.join(ROOT, 'backend/combat-engine'));
+const { applyStatLevelsToStats, ensureHeroStatLevels } = require(path.join(ROOT, 'backend/hero-stats'));
+const HERO_BY_ID = new Map(heroesConfig.heroes.map((h) => [h.heroId, h]));
+const RARITY_BOOST = { legendary: 1.95, mythic: 2.26 };
+
+function approxHeroPower(hero) {
+  const t = HERO_BY_ID.get(hero.templateId);
+  if (!t || !hero.base) return 0;
+  const mult = (1 + (hero.level - 1) * 0.06) * (1 + (hero.stars - 1) * 0.12)
+    * (1 + Math.max(0, (hero.tier ?? t.tier ?? 2) - 2) * 0.10);
+  const rb = RARITY_BOOST[String(hero.rarity || t.rarity || '').toLowerCase()] || 1.5;
+  const exp = hero.expertise || {};
+  const b = hero.base;
+  const base = {
+    str: Math.round(b.str * mult * rb) + (exp.str || 0) * 2,
+    int: Math.round(b.int * mult * rb) + (exp.int || 0) * 2,
+    sta: Math.round(b.sta * mult) + (exp.sta || 0) * 2,
+    agi: Math.round(b.agi * mult * rb) + (exp.agi || 0) * 2,
+    acc: Math.round(b.acc * mult * rb) + (exp.acc || 0) * 2,
+  };
+  ensureHeroStatLevels(hero);
+  const withLv = applyStatLevelsToStats(base, hero.statLevels);
+  const s = {};
+  for (const k of ['str', 'int', 'sta', 'agi', 'acc']) s[k] = Math.round((withLv[k] || 0) * 3);
+  const core = s.str * 2.2 + s.int * 1.4 + s.sta + s.agi * 0.9 + s.acc;
+  return core * (1 + skillsPowerFactor({ skills: t.skills || [] }));
+}
+
+function approxTeamPower(user) {
+  return squadOf(user).reduce((sum, h) => sum + approxHeroPower(h), 0);
+}
+
 async function readWorldBossState() {
   if (args.state) {
     return JSON.parse(fs.readFileSync(String(args.state), 'utf8'));
@@ -116,9 +153,11 @@ const pct = (arr, p) => {
 
   let carriers = 0;
   const carrierRows = [];
+  const normRatios = [];
+  let normSkipped = 0;
   for (const row of damage) {
     const u = byId.get(row.userId);
-    if (!u) continue;
+    if (!u) { normSkipped += 1; continue; }
     const squad = squadOf(u);
     const dots = [];
     for (const h of squad) {
@@ -129,6 +168,9 @@ const pct = (arr, p) => {
       carriers += 1;
       carrierRows.push({ userId: row.userId, dmg: row.dmg, dots });
     }
+    const tp = approxTeamPower(u);
+    if (tp > 0) normRatios.push(row.dmg / (tp * 15));
+    else normSkipped += 1;
   }
 
   const vals = damage.map((r) => r.dmg);
@@ -152,6 +194,18 @@ const pct = (arr, p) => {
       shareOfParticipants: damage.length ? Number((carriers / damage.length).toFixed(3)) : 0,
       shareOfTotalDamage: total ? Number((carrierDmg / total).toFixed(3)) : 0,
       topCarriers: carrierRows.slice(0, 10),
+    },
+    // Базовая линия для триггеров отката (docs/BOSS-DOT-CAP-RELEASE.md):
+    // доля не добравших личную норму и число участников. teamPower —
+    // приближение (без талантов/зданий), одна и та же линейка до и после.
+    normReach: {
+      measured: normRatios.length,
+      skippedNoProfile: normSkipped,
+      medianRatioToNorm: Number(pct(normRatios, 0.5).toFixed(3)),
+      shareReachedNorm: normRatios.length
+        ? Number((normRatios.filter((r) => r >= 1).length / normRatios.length).toFixed(3)) : null,
+      shareMissingNorm: normRatios.length
+        ? Number((normRatios.filter((r) => r < 1).length / normRatios.length).toFixed(3)) : null,
     },
     catalog: {
       dotCarrierHeroes: DOT_SLOTS_BY_HERO.size,
