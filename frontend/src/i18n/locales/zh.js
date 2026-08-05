@@ -1512,6 +1512,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     crafted: '✅ 已锻造：{name}',
     tabGearShort: '装备',
     tabMaterialsShort: '材料',
+    amuletsSoon: '印记正在改版 — 暂停购买。已拥有的印记不会丢失。',
     tabAmuletsShort: '护符',
     prevSection: '上一部分',
     nextSection: '下一部分',
@@ -2378,6 +2379,20 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     title: '出了点问题',
     text: '游戏遇到意外错误。进度已保存在服务器上——请刷新页面。',
     reload: '重新加载游戏',
+  },
+  // 个人资料 1.9.67 — 展示页，而非设置表单。
+  profileV2: {
+    squadTitle: '战斗小队',
+    change: '更换',
+    slotEmpty: '空位',
+    wallTitle: '成就墙',
+    selectAll: '选择',
+    breakdown: '明细',
+    combatStats: '战斗属性',
+    wallFull: '最多只能选择 {n} 个徽章',
+    wallPickTitle: '成就墙',
+    wallPickHint: '最多选择 {n} 个徽章 — 它们会显示在你的资料上',
+    wallSave: '保存 {n}/{max}',
   },
   profileExtra: {
     chestsTitle: '🎁 战力宝箱', chestReq: '战力 {power}+', chestClaim: '领取', chestGot: '✅ 已获得 {name}！',

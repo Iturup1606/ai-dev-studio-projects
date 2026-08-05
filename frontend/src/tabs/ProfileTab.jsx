@@ -17,6 +17,7 @@ import {
 import TabTitleRow from '../components/TabTitleRow';
 import AccountUpgrade from '../components/AccountUpgrade';
 import PurchaseHistorySection from '../components/PurchaseHistorySection';
+import { estimateHeroPower } from '../components/HeroCard';
 import { fmt } from '../app/gameUiShared';
 
 const LazyWeb3TokenPanel = lazy(() => import('../components/Web3TokenPanel'));
@@ -819,6 +820,329 @@ const PROFILE_REDESIGN_CSS = `
 }
 `;
 
+/**
+ * Профиль 1.9.67 — «витрина, а не форма настроек».
+ *
+ * Прежний экран был одним вертикальным списком: визитка, привязка почты,
+ * четыре плитки, выбор языка, меню, девять плиток характеристик. Личность
+ * игрока, боевые цифры и настройки лежали вперемешку, взгляду не за что было
+ * зацепиться. Разбор похожих игр (Rise of Kingdoms, Hero Wars, Genshin) даёт
+ * один общий приём: профиль — витрина, настройки живут отдельно.
+ *
+ * Что поменялось: визитка стала горизонтальной композицией, мощь — главным
+ * числом со счётом боёв, добавлены витрина отряда и стена достижений,
+ * характеристики свёрнуты, настройки и язык уехали под шестерёнку.
+ */
+const PROFILE_V2_CSS = `
+/* ── Визитка: аватар слева, имя и титул справа ── */
+.profile-tab .profile-rok-hero--v2 { text-align: left; padding-bottom: 14px; }
+.profile-tab .profile-rok-hero--v2 .profile-rok-banner { height: 128px; }
+.profile-tab .profile-nc-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0 16px;
+  margin-top: -58px;
+}
+.profile-tab .profile-rok-hero--v2 .profile-rok-avatar-wrap {
+  margin-top: 0;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+.profile-tab .profile-rok-hero--v2 .profile-rok-avatar-frame { width: 104px; height: 104px; }
+.profile-tab .profile-nc-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 60px;
+  text-align: left;
+}
+.profile-tab .profile-rok-hero--v2 .profile-rok-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  font-size: 20px;
+  margin: 0;
+  text-align: left;
+}
+.profile-tab .profile-rok-hero--v2 .profile-rok-name > .profile-rok-name-edit { flex: 0 0 auto; }
+.profile-tab .profile-nc-title {
+  display: inline-flex;
+  align-items: center;
+  margin: 6px 0 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(232, 185, 77, 0.16);
+  border: 1px solid rgba(232, 185, 77, 0.5);
+  color: var(--gold-bright);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.profile-tab .profile-rok-hero--v2 .profile-rok-kingdom { margin: 8px 0 0; text-align: left; font-size: 11px; }
+.profile-tab .profile-rok-hero--v2 .profile-rok-xp { margin: 14px 16px 0; }
+
+/* ── Мощь и счёт боёв ── */
+.profile-tab .profile-pw {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-panel);
+  background: var(--bg-panel);
+  border: 1px solid rgba(232, 185, 77, 0.28);
+}
+.profile-tab .profile-pw__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.profile-tab .profile-pw__val {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.profile-tab .profile-pw__num {
+  font-family: 'Cinzel', serif;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1;
+}
+.profile-tab .profile-pw__cap {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.profile-tab .profile-pw__more {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(232, 185, 77, 0.12);
+  border: 1px solid rgba(232, 185, 77, 0.4);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 700;
+}
+.profile-tab .profile-pw__pills { display: flex; gap: 8px; margin-top: 12px; }
+.profile-tab .profile-pw__pill {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 12px;
+  text-align: center;
+  background: var(--bg-panel-2);
+  border: 1px solid rgba(232, 185, 77, 0.18);
+}
+.profile-tab .profile-pw__pill b {
+  display: block;
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  line-height: 1.15;
+}
+.profile-tab .profile-pw__pill small {
+  display: block;
+  margin-top: 2px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.profile-tab .profile-pw__pill--win b { color: var(--hp-green); }
+.profile-tab .profile-pw__pill--loss b { color: var(--hp-red); }
+.profile-tab .profile-pw__pill--rate b { color: var(--gold-bright); }
+
+/* ── Общая шапка секции-витрины ── */
+.profile-tab .profile-show {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-panel);
+  background: var(--bg-panel);
+  border: 1px solid rgba(232, 185, 77, 0.28);
+}
+.profile-tab .profile-show__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.profile-tab .profile-show__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+  text-transform: uppercase;
+}
+.profile-tab .profile-show__aside {
+  font-size: 11px;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+/* ── Витрина отряда ── */
+.profile-tab .profile-squad { display: flex; gap: 8px; }
+.profile-tab .profile-squad__card {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 4px 7px;
+  border-radius: 12px;
+  background: var(--bg-panel-2);
+  border: 1.5px solid rgba(232, 185, 77, 0.55);
+  text-align: center;
+}
+.profile-tab .profile-squad__card--mythic { border-color: rgba(217, 89, 64, 0.8); }
+.profile-tab .profile-squad__card--legendary { border-color: rgba(232, 185, 77, 0.75); }
+.profile-tab .profile-squad__card--epic { border-color: rgba(178, 122, 220, 0.7); }
+.profile-tab .profile-squad__card--rare { border-color: rgba(90, 167, 224, 0.7); }
+/* Герой показывается В ПОЛНЫЙ РОСТ (решение владельца): object-fit: cover с
+   кадрированием по груди резал портрет пополам. contain вписывает фигуру
+   целиком, поэтому окно портрета сделано выше и уже, а сама карточка — мельче,
+   чтобы три штуки по-прежнему помещались в ряд. */
+.profile-tab .profile-squad__port {
+  /* Портретная пропорция под сам арт: при ландшафтном окне фигура в полный рост
+     сжималась в узкую полоску с пустыми полями по бокам. */
+  aspect-ratio: 3 / 4;
+  height: auto;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(232,185,77,0.18), rgba(6,10,20,1));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.profile-tab .profile-squad__port img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.profile-tab .profile-squad__rar {
+  display: block;
+  margin-top: 4px;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.profile-tab .profile-squad__name {
+  margin: 2px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.profile-tab .profile-squad__pw { margin: 3px 0 0; font-size: 10px; font-weight: 800; color: var(--gold-bright); }
+.profile-tab .profile-squad__empty {
+  flex: 1 1 0;
+  padding: 22px 6px;
+  border-radius: 12px;
+  border: 1px dashed rgba(232, 185, 77, 0.25);
+  color: var(--text-dim);
+  font-size: 10px;
+  text-align: center;
+}
+
+/* ── Стена достижений ── */
+.profile-tab .profile-wall { display: flex; gap: 8px; }
+.profile-tab .profile-wall__slot {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 4px 6px;
+  border-radius: 10px;
+  background: var(--bg-panel-2);
+  border: 1px solid rgba(232, 185, 77, 0.55);
+  text-align: center;
+}
+.profile-tab .profile-wall__slot--empty {
+  background: rgba(20, 30, 54, 0.5);
+  border-style: dashed;
+  border-color: rgba(232, 185, 77, 0.2);
+}
+.profile-tab .profile-wall__icon { display: block; font-size: 20px; line-height: 1.1; }
+.profile-tab .profile-wall__icon img { width: 22px; height: 22px; object-fit: contain; }
+.profile-tab .profile-wall__label {
+  display: block;
+  margin-top: 4px;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── Шторка выбора значков для стены ── */
+.profile-wallpick { padding: 18px 16px 16px; }
+.profile-wallpick__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  color: var(--gold-bright);
+  text-align: center;
+}
+.profile-wallpick__hint { margin: 6px 0 12px; font-size: 11px; color: var(--text-dim); text-align: center; }
+.profile-wallpick__list { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.profile-wallpick__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid rgba(232, 185, 77, 0.18);
+  text-align: left;
+}
+.profile-wallpick__row--on {
+  border-color: rgba(232, 185, 77, 0.7);
+  background: rgba(232, 185, 77, 0.12);
+}
+.profile-wallpick__icon { font-size: 18px; flex: 0 0 auto; }
+.profile-wallpick__icon img { width: 22px; height: 22px; object-fit: contain; }
+.profile-wallpick__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.profile-wallpick__name { font-size: 12px; font-weight: 700; color: var(--text-main); }
+.profile-wallpick__val { font-size: 10px; color: var(--text-dim); }
+.profile-wallpick__mark { flex: 0 0 auto; color: var(--gold-bright); font-weight: 800; }
+.profile-wallpick__error { margin: 8px 0 0; font-size: 11px; color: var(--hp-red); text-align: center; }
+.profile-wallpick__actions { display: flex; gap: 8px; margin-top: 12px; }
+.profile-wallpick__actions .btn { flex: 1 1 0; }
+
+/* ── Шестерёнка настроек в шапке вкладки ── */
+.profile-tab .profile-gear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bg-panel);
+  border: 1px solid rgba(232, 185, 77, 0.35);
+  color: var(--text-dim);
+  font-size: 16px;
+  line-height: 1;
+}
+.profile-tab .profile-headwrap { position: relative; }
+`;
+
 function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged }) {
   const { t } = useI18n();
   const fileInputRef = useRef(null);
@@ -1138,7 +1462,208 @@ function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, child
   );
 }
 
-export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, referralJoined = 0, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
+/**
+ * Витрина боевого отряда (1.9.67). Жанровый стандарт: character showcase в
+ * Genshin, отряд в профиле Hero Wars. Заодно отвечает на вопрос «из чего
+ * складывается моя мощь» — раньше в профиле её вклад был не виден вовсе.
+ *
+ * Мощь героя берём у СЕРВЕРА (hero.power через estimateHeroPower): своей копии
+ * формулы здесь нет — именно копии формул на клиенте раз за разом заставляли
+ * интерфейс врать после правок баланса.
+ */
+function SquadShowcase({ heroes, battleTeam, onOpenHeroes }) {
+  const { t } = useI18n();
+  const uids = (Array.isArray(battleTeam) ? battleTeam : []).filter(Boolean);
+  const byUid = new Map((heroes || []).map((h) => [h.uid, h]));
+  const squad = uids.map((uid) => byUid.get(uid)).filter(Boolean);
+  const slots = squad.length ? squad : (heroes || []).slice(0, 3);
+  if (!slots.length) return null;
+  return (
+    <section className="profile-show">
+      <div className="profile-show__head">
+        <h3 className="profile-show__title">{t('profileV2.squadTitle')}</h3>
+        {onOpenHeroes && (
+          <button type="button" className="profile-show__aside" onClick={onOpenHeroes}>
+            {t('profileV2.change')} ›
+          </button>
+        )}
+      </div>
+      <div className="profile-squad">
+        {slots.map((h) => (
+          <article key={h.uid} className={`profile-squad__card profile-squad__card--${h.rarity || 'common'}`}>
+            <div className="profile-squad__port">
+              <img
+                src={heroCodexPortraitSrc(h.templateId)}
+                alt=""
+                loading="lazy"
+                onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+              />
+            </div>
+            <span className="profile-squad__rar">{t(`ui.rarity.${h.rarity || 'common'}`)}</span>
+            <p className="profile-squad__name">{h.name}</p>
+            <p className="profile-squad__pw">⚡ {fmt(estimateHeroPower(h))}</p>
+          </article>
+        ))}
+        {slots.length < 3 && Array.from({ length: 3 - slots.length }).map((_, i) => (
+          <div key={`empty-${i}`} className="profile-squad__empty">{t('profileV2.slotEmpty')}</div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const SHOWCASE_MAX = 5;
+
+/**
+ * Стена достижений (1.9.67) — приём Rise of Kingdoms: витрину из пяти значков
+ * собирает САМ игрок, а не автоподбор. Достижения в игре уже были, но лежали
+ * свёрнутым списком в самом низу профиля.
+ *
+ * Выбор хранится на сервере (user.showcaseAchievements) — только список id.
+ * Прогресс, тир и иконку берём из тех же achievements, что и полный список:
+ * своей копии прогресса витрина не держит, иначе отстанет от реального.
+ * Пока игрок ничего не выбрал — слоты заполняются автоподбором, чтобы стена не
+ * встречала новичка пятью пустыми рамками.
+ */
+function AchievementWall({ achievements, showcase, userId, onUserUpdate }) {
+  const { t } = useI18n();
+  const list = achievements || [];
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [draft, setDraft] = useState(showcase || []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // Зависимость — СТРОКА, а не сам массив: user приходит с сервера новым
+  // объектом на каждое обновление, и по ссылке эффект срабатывал бы на каждый
+  // рендер, затирая незасохранённый выбор игрока.
+  const showcaseKey = (showcase || []).join(',');
+  useEffect(() => { setDraft(showcaseKey ? showcaseKey.split(',') : []); }, [showcaseKey]);
+  if (!list.length) return null;
+
+  const byId = new Map(list.map((a) => [a.id, a]));
+  const progress = (a) => (a.maxed ? 1 : Math.min(1, (a.value || 0) / Math.max(1, a.target || 1)));
+  const autoPick = [...list]
+    .sort((a, b) => (b.maxed ? 1 : 0) - (a.maxed ? 1 : 0)
+      || (b.tier || 0) - (a.tier || 0)
+      || progress(b) - progress(a))
+    .slice(0, SHOWCASE_MAX);
+  const chosen = (showcase || []).map((id) => byId.get(id)).filter(Boolean);
+  const shown = chosen.length ? chosen : autoPick;
+  const empty = Math.max(0, SHOWCASE_MAX - shown.length);
+
+  const toggle = (id) => {
+    setError('');
+    setDraft((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= SHOWCASE_MAX) {
+        setError(t('profileV2.wallFull', { n: SHOWCASE_MAX }));
+        return prev;
+      }
+      return [...prev, id];
+    });
+  };
+
+  async function save() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api('/api/profile/showcase', { userId, ids: draft });
+      if (data?.user) onUserUpdate?.(data.user);
+      setPickerOpen(false);
+    } catch (e) {
+      setError(e?.message || t('common.error'));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="profile-show">
+      <div className="profile-show__head">
+        <h3 className="profile-show__title">{t('profileV2.wallTitle')}</h3>
+        <button type="button" className="profile-show__aside" onClick={() => setPickerOpen(true)}>
+          {chosen.length} / {SHOWCASE_MAX} · {t('profileV2.selectAll')} ›
+        </button>
+      </div>
+      <div className="profile-wall">
+        {shown.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            className="profile-wall__slot"
+            title={t(`profile.achievements.name.${a.id}`)}
+            onClick={() => setPickerOpen(true)}
+          >
+            <span className="profile-wall__icon">
+              {ACH_ICON_NAME[a.id] ? miscIcon(ACH_ICON_NAME[a.id]) : (a.icon || '🏅')}
+            </span>
+            <span className="profile-wall__label">{t(`profile.achievements.name.${a.id}`)}</span>
+          </button>
+        ))}
+        {Array.from({ length: empty }).map((_, i) => (
+          <button
+            key={`slot-${i}`}
+            type="button"
+            className="profile-wall__slot profile-wall__slot--empty"
+            onClick={() => setPickerOpen(true)}
+            aria-label={t('profileV2.selectAll')}
+          >
+            <span className="profile-wall__icon">+</span>
+            <span className="profile-wall__label">—</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Портал в document.body: у .tab-content стоит backdrop-filter, а он, как
+          и transform, делает элемент точкой отсчёта для position:fixed — шторка
+          уехала бы в конец длинной страницы профиля (тот же случай, что со
+          шторкой переименования в 1.9.39). */}
+      {pickerOpen && typeof document !== 'undefined' && createPortal(
+        <div className="sheet-overlay" onClick={() => !busy && setPickerOpen(false)}>
+          <div className="sheet profile-wallpick" onClick={(e) => e.stopPropagation()}>
+            <h3 className="profile-wallpick__title">{t('profileV2.wallPickTitle')}</h3>
+            <p className="profile-wallpick__hint">{t('profileV2.wallPickHint', { n: SHOWCASE_MAX })}</p>
+            <div className="profile-wallpick__list">
+              {list.map((a) => {
+                const on = draft.includes(a.id);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`profile-wallpick__row${on ? ' profile-wallpick__row--on' : ''}`}
+                    onClick={() => toggle(a.id)}
+                  >
+                    <span className="profile-wallpick__icon">
+                      {ACH_ICON_NAME[a.id] ? miscIcon(ACH_ICON_NAME[a.id]) : (a.icon || '🏅')}
+                    </span>
+                    <span className="profile-wallpick__body">
+                      <span className="profile-wallpick__name">{t(`profile.achievements.name.${a.id}`)}</span>
+                      <span className="profile-wallpick__val">
+                        {a.maxed ? t('profile.achievements.done') : `${fmt(a.value)} / ${fmt(a.target)}`}
+                      </span>
+                    </span>
+                    <span className="profile-wallpick__mark">{on ? '✓' : ''}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {error && <p className="profile-wallpick__error">{error}</p>}
+            <div className="profile-wallpick__actions">
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setPickerOpen(false)}>
+                {t('common.cancel')}
+              </button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
+                {busy ? '…' : t('profileV2.wallSave', { n: draft.length, max: SHOWCASE_MAX })}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </section>
+  );
+}
+
+export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, power, powerBreakdown, equipBonus, resources, buildings, heroes, lordAvatarTemplateId, onNavigateForge, onNavigateHeroes, onNavigateRating, onNavigateGuild, onNavigateExpertise, onNavigateShopArea, bloodRubies, wins, losses, referralCount, referralJoined = 0, onLocalReward, onUserUpdate, onNickChanged, onAvatarChanged, vip, solana, ownedCosmetics, founderBadge, season, backpackItems, craftBuffs, craftConfig, onUseCrafted }) {
   const { t, locale, setLocale } = useI18n();
   const localeOptions = LOCALE_OPTIONS;
   const { openInfo } = useInfo();
@@ -1191,6 +1716,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const cosmeticDirty = draftFrame !== equippedFrame || draftCrown !== equippedCrown;
   const nickChanges = user?.nickChanges || 0;
   const renameCost = nickChanges === 0 ? 0 : 500;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [renameBusy, setRenameBusy] = useState(false);
@@ -1385,6 +1911,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   return (
     <div className="tab-content profile-tab">
       <style>{PROFILE_REDESIGN_CSS}</style>
+      <style>{PROFILE_V2_CSS}</style>
       <div className="profile-ambient" aria-hidden>
         <span className="profile-ambient__fog" />
         <span className="profile-ambient__fire" />
@@ -1396,35 +1923,82 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <span className="profile-ambient__ash profile-ambient__ash--5" />
         <span className="profile-ambient__ash profile-ambient__ash--6" />
       </div>
-      <TabTitleRow titleImg={TAB_ICONS.profile} title={t('profile.title')} helpId="tabs.profile" />
+      <div className="profile-headwrap">
+        <TabTitleRow titleImg={TAB_ICONS.profile} title={t('profile.title')} helpId="tabs.profile" />
+        {/* Настройки уехали с полотна профиля под шестерёнку: профиль — витрина,
+            а не форма. Почта, пароль, звук и язык теперь живут здесь. */}
+        <button
+          type="button"
+          className="profile-gear"
+          onClick={() => setSettingsOpen((v) => !v)}
+          aria-label={t('profile.settingsTitle')}
+        >
+          ⚙
+        </button>
+      </div>
 
-      <div className="profile-rok-hero">
+      {settingsOpen && (
+        <div className="profile-rok-panel" style={{ marginBottom: 12 }}>
+          <ProfileSettingsSection
+            userId={userId}
+            user={user}
+            onUserUpdate={onUserUpdate}
+            onAvatarChanged={onAvatarChanged}
+          />
+          <div className="profile-language-picker">
+            <h3 className="section-title">{t('profile.language')}</h3>
+            <p className="profile-language-picker__hint">{t('profile.languageHint')}</p>
+            <div className="profile-language-picker__grid">
+              {localeOptions.map((loc) => (
+                <button
+                  key={loc.id}
+                  type="button"
+                  className={`profile-language-picker__btn ${locale === loc.id ? 'profile-language-picker__btn--active' : ''}`}
+                  disabled={localeBusy}
+                  onClick={() => changeLocale(loc.id)}
+                >
+                  <span className="profile-language-picker__flag">{loc.flag}</span>
+                  <span className="profile-language-picker__label">{loc.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="profile-rok-hero profile-rok-hero--v2">
         <div className="profile-rok-banner">
           <div className="profile-rok-banner-vignette" />
         </div>
 
-        <div className="profile-rok-avatar-wrap">
-          <div className={`profile-rok-avatar-frame profile-rok-avatar-frame--${equippedFrame}`}>
-            {crownNode(equippedCrown)}
-            <div className="profile-rok-avatar-inner">
-              <img
-                className={`profile-rok-avatar-img hero-bust-crop${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
-                src={profileAvatarSrc}
-                alt=""
-                onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
-              />
-              <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
+        <div className="profile-nc-row">
+          <div className="profile-rok-avatar-wrap">
+            <div className={`profile-rok-avatar-frame profile-rok-avatar-frame--${equippedFrame}`}>
+              {crownNode(equippedCrown)}
+              <div className="profile-rok-avatar-inner">
+                <img
+                  className={`profile-rok-avatar-img hero-bust-crop${profileUsesHeroPortrait ? ' profile-rok-avatar-img--portrait' : ''}`}
+                  src={profileAvatarSrc}
+                  alt=""
+                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'flex'); }}
+                />
+                <span className="profile-rok-avatar-icon" style={{ display: 'none' }}>👑</span>
+              </div>
+              <span className="profile-rok-level-ring">{lordLevel}</span>
+              {frameOverlayNode(equippedFrame)}
             </div>
-            <span className="profile-rok-level-ring">{lordLevel}</span>
-            {frameOverlayNode(equippedFrame)}
+          </div>
+
+          <div className="profile-nc-body">
+            <h2 className="profile-rok-name">
+              {lordNick || t('common.lord')}
+              <button type="button" className="profile-rok-name-edit" onClick={() => { setRenameValue(lordNick || ''); setRenameError(''); setRenameOpen(true); }} aria-label={t('profile.rename.button')}>✎</button>
+            </h2>
+            <p className="profile-nc-title">{t(`profile.titles.name.${equippedTitle}`)}</p>
+            <p className="profile-rok-kingdom">{t('profile.kingdom', { id: formatPlayerId(userId) })}</p>
           </div>
         </div>
 
-        <h2 className="profile-rok-name">
-          {lordNick || t('common.lord')}
-          <button type="button" className="profile-rok-name-edit" onClick={() => { setRenameValue(lordNick || ''); setRenameError(''); setRenameOpen(true); }} aria-label={t('profile.rename.button')}>✎</button>
-        </h2>
-        <p className="profile-rok-title">{t(`profile.titles.name.${equippedTitle}`)}</p>
         {(hasArenaCrown || hasFounderFrame) && (
           <div className="profile-cosmetic-bonuses">
             {hasArenaCrown && <span><img src="/images/ui/cosmetics/arena-crown.webp" alt="" /> +3% ATK</span>}
@@ -1438,15 +2012,6 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             {season?.eliteActive && <span className="profile-pass-badge profile-pass-badge--elite">💎 Elite Pass</span>}
           </div>
         )}
-        <p className="profile-rok-kingdom">{t('profile.kingdom', { id: formatPlayerId(userId) })}</p>
-
-        <div className="profile-rok-power-row">
-          <span className="profile-rok-power-icon">⚡</span>
-          <span className="profile-rok-power-val">{fmt(totalPower)}</span>
-          <span className="profile-rok-power-label">{t('common.power')}</span>
-          <InfoTip helpId="account.power" title={t('common.power')} />
-        </div>
-
         {vip ? (
           <button type="button" className="profile-rok-vip" onClick={showVipPrivileges} aria-label={t('profile.vipPrivileges')}>
             <span className="profile-rok-vip-badge">VIP {vip.level}</span>
@@ -1483,56 +2048,45 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <AccountUpgrade onUpgraded={(u) => { if (u && onUserUpdate) onUserUpdate(u); }} />
       )}
 
-      <div className="profile-rok-stats">
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">🏆</span>
-          <b>{wins}</b>
-          <small>{t('profile.wins')}</small>
+      {/* Мощь — главное число экрана, рядом вход в разбор. Ниже счёт боёв.
+          Друзья уехали в меню: в этом ряду они смешивали боевые числа с
+          социальными. */}
+      <section className="profile-pw">
+        <div className="profile-pw__top">
+          <div className="profile-pw__val">
+            <span className="profile-rok-power-icon">⚡</span>
+            <span className="profile-pw__num">{fmt(totalPower)}</span>
+            <span className="profile-pw__cap">{t('common.power')}</span>
+            <InfoTip helpId="account.power" title={t('common.power')} />
+          </div>
+          <button type="button" className="profile-pw__more" onClick={() => scrollToAnchor('profile-power-breakdown')}>
+            {t('profileV2.breakdown')} ›
+          </button>
         </div>
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">💀</span>
-          <b>{losses}</b>
-          <small>{t('profile.losses')}</small>
+        <div className="profile-pw__pills">
+          <div className="profile-pw__pill profile-pw__pill--win">
+            <b>{wins}</b>
+            <small>{t('profile.wins')}</small>
+          </div>
+          <div className="profile-pw__pill profile-pw__pill--loss">
+            <b>{losses}</b>
+            <small>{t('profile.losses')}</small>
+          </div>
+          <div className="profile-pw__pill profile-pw__pill--rate">
+            <b>{winRate}%</b>
+            <small>{t('profile.winRate')}</small>
+          </div>
         </div>
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">📊</span>
-          <b>{winRate}%</b>
-          <small>{t('profile.winRate')}</small>
-        </div>
-        <div className="profile-rok-stat">
-          <span className="profile-rok-stat-icon">👥</span>
-          <b>{referralJoined || referralCount}</b>
-          <small>{t('profile.friends')}</small>
-        </div>
-      </div>
+      </section>
 
-      <div className="profile-language-picker">
-        <h3 className="section-title">{t('profile.language')}</h3>
-        <p className="profile-language-picker__hint">{t('profile.languageHint')}</p>
-        <div className="profile-language-picker__grid">
-          {localeOptions.map((loc) => (
-            <button
-              key={loc.id}
-              type="button"
-              className={`profile-language-picker__btn ${locale === loc.id ? 'profile-language-picker__btn--active' : ''}`}
-              disabled={localeBusy}
-              onClick={() => changeLocale(loc.id)}
-            >
-              <span className="profile-language-picker__flag">{loc.flag}</span>
-              <span className="profile-language-picker__label">{loc.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <SquadShowcase heroes={heroes} battleTeam={user?.battleTeam} onOpenHeroes={onNavigateHeroes} />
 
-      <CollapsibleSection icon="⚙️" title={t('profile.settingsTitle')}>
-        <ProfileSettingsSection
-          userId={userId}
-          user={user}
-          onUserUpdate={onUserUpdate}
-          onAvatarChanged={onAvatarChanged}
-        />
-      </CollapsibleSection>
+      <AchievementWall
+        achievements={achievements}
+        showcase={user?.showcaseAchievements}
+        userId={userId}
+        onUserUpdate={onUserUpdate}
+      />
 
       {heroes?.length > 0 && (
         <div className="profile-avatar-picker">
@@ -1678,9 +2232,11 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       {/* 1.9.16: «Характеристики» — боевой паспорт отряда (без золота и VIP,
           как просил владелец). Стоит над разбором мощи: сначала «сколько я бью
           и держу», потом «из чего сложилась мощь». */}
-      <CombatStatsPanel userId={userId} />
+      <CollapsibleSection icon="⚔️" title={t('profileV2.combatStats')}>
+        <CombatStatsPanel userId={userId} />
+      </CollapsibleSection>
 
-      <div className="power-breakdown-card profile-rok-panel">
+      <div className="power-breakdown-card profile-rok-panel" id="profile-power-breakdown">
         <div className="power-breakdown-total">
           <span className="power-breakdown-icon">⚡</span>
           <div>
@@ -1797,7 +2353,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
       </ProfileSubtreeBoundary>
 
       {achievements.length > 0 && (
-        <CollapsibleSection icon={sectionIcon('medal')} title={t('profile.achievements.title')} badge={achievementsClaimable > 0 ? achievementsClaimable : null}>
+        <CollapsibleSection id="profile-achievements" icon={sectionIcon('medal')} title={t('profile.achievements.title')} badge={achievementsClaimable > 0 ? achievementsClaimable : null}>
           <div className="profile-achievements">
             {achievements.map((a) => (
               <div key={a.id} className={`profile-ach${a.maxed ? ' profile-ach--maxed' : ''}`}>

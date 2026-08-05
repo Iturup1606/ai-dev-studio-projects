@@ -13,7 +13,6 @@ import { api } from '../utils/api.js';
 import EQUIPMENT_CATALOG_LOCAL from '../data/equipment.json';
 import TabTitleRow from '../components/TabTitleRow';
 import { TAB_ICONS } from '../constants/tabIcons';
-import { AmuletsSection } from './CastleTab';
 
 // Требуемый уровень ЗДАНИЯ КУЗНИЦЫ для крафта по редкости (синхронно с backend
 // CRAFT_RARITY_FORGE_LVL в server.js).
@@ -348,7 +347,15 @@ export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, 
           onUserUpdate={onUserUpdate}
         />
       ) : subTab === 'amulets' ? (
-        <AmuletsSection userId={userId} resources={resources} onUserUpdate={onUserUpdate} lordLevel={lordLevel} />
+        /* 1.9.67 (решение владельца): раздел закрыт до доработки.
+           Жалоба игрока nobrakes: «покупал печать несколько раз, золото списало,
+           а осталось Lv.0/10». Пока причина не найдена, покупка недоступна —
+           золото терять нельзя. Раздел остаётся на месте с пометкой «Скоро»,
+           чтобы игроки видели: он в работе, а не исчез. */
+        <div className="relics-wrap amulets-soon">
+          <p className="amulets-soon__badge">{t('soon.text')}</p>
+          <p className="amulets-soon__text">{t('forge.amuletsSoon')}</p>
+        </div>
       ) : subTab === 'materials' ? (
         <MaterialCraftSection
           materials={materials}

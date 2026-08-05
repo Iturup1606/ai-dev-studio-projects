@@ -17,7 +17,10 @@ const storage = require('./storage');
 const { applyLordName, isPlaceholderLordName, canRestoreLordName, displayLordName } = require('./lord-name');
 const { parseBoundedInt } = require('./validation');
 const { equipCosmetic, unlockedCosmetics } = require('./cosmetics');
-const { publicAchievements, claimAchievement, completedAchievementsCount } = require('./achievements');
+const {
+  publicAchievements, claimAchievement, completedAchievementsCount,
+  showcaseAchievements, setShowcaseAchievements, SHOWCASE_MAX,
+} = require('./achievements');
 const { unlockedTitles, equipTitle, currentTitle } = require('./titles');
 const {
   CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe,
@@ -2974,6 +2977,9 @@ function publicState(user, { lite = false } = {}) {
     unlockedCosmetics: unlockedCosmetics(user),
     achievements: publicAchievements(user),
     achievementsCompleted: completedAchievementsCount(user),
+    // Стена достижений: только выбор игрока. Пустой список — витрина
+    // заполняется автоподбором на клиенте.
+    showcaseAchievements: showcaseAchievements(user),
     equippedTitle: currentTitle(user),
     unlockedTitles: unlockedTitles(user),
     nickChanges: user.nickChanges || 0,
@@ -3806,6 +3812,17 @@ app.post('/api/profile/cosmetic', (req, res) => {
   if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
   saveDataToDisk();
   res.json({ user: publicState(user) });
+});
+
+// Стена достижений (1.9.67): игрок сам выбирает до пяти значков для профиля.
+app.post('/api/profile/showcase', (req, res) => {
+  const { userId, ids } = req.body || {};
+  const user = req.gameUser || users[userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const result = setShowcaseAchievements(user, ids);
+  if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+  saveDataToDisk();
+  res.json({ showcase: result.showcase, max: SHOWCASE_MAX, user: publicState(user) });
 });
 
 // Забрать награду за достижение (все достигнутые, но не полученные тиры сразу).

@@ -173,6 +173,26 @@ function playerReport(user, helpers = {}) {
     // Сколько реальных денег занёс игрок (сумма оплаченных покупок, USD).
     realMoneyUsd: realMoneyUsdOf(user),
     ban: adminBanStatus(user),
+    // 1.9.67. Разбор жалоб «списало, а не выдало» упирался в то, что отчёт этого
+    // просто не показывал: печати, материалы и журнал трат приходилось смотреть
+    // в сыром KV. Всё три блока — только чтение.
+    //
+    // amulets: уровни печатей кузницы (жалоба «купил печать, золото ушло,
+    // осталось Lv.0/10»). Пустой объект при списанном золоте = покупка не
+    // сохранилась.
+    amulets: { ...(user.amulets || {}) },
+    // materials: награды порогов активности падают сюда, а НЕ в сундуки —
+    // отсюда жалобы «коробки не появляются».
+    materials: { ...(user.materials || {}) },
+    // Журнал трат: последние операции с ресурсами. По нему видно, было ли
+    // списание за конкретное действие и на какую сумму.
+    resourceLog: (user.security?.resourcesLog || []).slice(0, 25).map((e) => ({
+      at: e.createdAt,
+      action: e.actionType,
+      deltas: e.deltas,
+      meta: e.meta || null,
+      requestId: e.requestId,
+    })),
   };
   // Include identity/progression fields only when they actually exist on the profile.
   if (user.lordLevel !== undefined) report.lordLevel = user.lordLevel;

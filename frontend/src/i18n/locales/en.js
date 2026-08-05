@@ -1512,6 +1512,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     crafted: '✅ Crafted: {name}',
     tabGearShort: 'Gear',
     tabMaterialsShort: 'Materials',
+    amuletsSoon: 'Seals are being reworked — purchases are paused. Seals you already own are safe.',
     tabAmuletsShort: 'Amulets',
     prevSection: 'Previous section',
     nextSection: 'Next section',
@@ -2378,6 +2379,20 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     title: 'Something went wrong',
     text: 'The game hit an unexpected error. Your progress is saved on the server — please reload the page.',
     reload: 'Reload game',
+  },
+  // Profile 1.9.67 — a showcase, not a settings form.
+  profileV2: {
+    squadTitle: 'Battle squad',
+    change: 'change',
+    slotEmpty: 'Empty slot',
+    wallTitle: 'Achievement wall',
+    selectAll: 'select',
+    breakdown: 'breakdown',
+    combatStats: 'Combat stats',
+    wallFull: 'You can pick at most {n} badges',
+    wallPickTitle: 'Achievement wall',
+    wallPickHint: 'Pick up to {n} badges — they show on your profile',
+    wallSave: 'Save {n}/{max}',
   },
   profileExtra: {
     chestsTitle: '🎁 Power chests', chestReq: 'Power {power}+', chestClaim: 'Claim', chestGot: '✅ Received {name}!',

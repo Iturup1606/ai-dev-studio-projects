@@ -95,6 +95,42 @@ function claimAchievement(user, id) {
   return { ok: true, reward, tier: reachedTier };
 }
 
+/**
+ * Стена достижений (1.9.67) — до пяти значков, которые игрок сам вынес в
+ * профиль. Приём Rise of Kingdoms: витрину собирает игрок, а не автоподбор.
+ *
+ * Хранится ТОЛЬКО список id. Прогресс, тиры и иконки по-прежнему считаются в
+ * publicAchievements от текущих статов — копии этих чисел в профиле не живут,
+ * иначе витрина отстанет от реального прогресса.
+ */
+const SHOWCASE_MAX = 5;
+const ACHIEVEMENT_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
+
+/** Список, который игрок выбрал сам. Пустой список = автоподбор на клиенте. */
+function showcaseAchievements(user) {
+  const raw = Array.isArray(user?.showcaseAchievements) ? user.showcaseAchievements : [];
+  return raw.filter((id) => ACHIEVEMENT_IDS.has(id)).slice(0, SHOWCASE_MAX);
+}
+
+function setShowcaseAchievements(user, ids) {
+  if (!Array.isArray(ids)) return { ok: false, error: 'ids must be an array', code: 'BAD_INPUT' };
+  if (ids.length > SHOWCASE_MAX) {
+    return { ok: false, error: `Не больше ${SHOWCASE_MAX} значков на стене`, code: 'SHOWCASE_FULL' };
+  }
+  const seen = new Set();
+  const clean = [];
+  for (const id of ids) {
+    if (typeof id !== 'string' || !ACHIEVEMENT_IDS.has(id)) {
+      return { ok: false, error: 'unknown achievement', code: 'BAD_ACHIEVEMENT' };
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    clean.push(id);
+  }
+  user.showcaseAchievements = clean;
+  return { ok: true, showcase: clean };
+}
+
 /** Count of fully-completed achievements — feeds titles / prestige later. */
 function completedAchievementsCount(user) {
   const claimed = ensureAchievements(user);
@@ -106,7 +142,10 @@ function completedAchievementsCount(user) {
 
 module.exports = {
   ACHIEVEMENTS,
+  SHOWCASE_MAX,
   publicAchievements,
+  showcaseAchievements,
+  setShowcaseAchievements,
   claimAchievement,
   completedAchievementsCount,
 };

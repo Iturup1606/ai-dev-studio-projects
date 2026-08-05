@@ -175,6 +175,7 @@ function heroPower(user, statsAtLevelFn, getEquippedItemsFn) {
 module.exports = {
   STAT_LEVEL_POWER,
   sumStats,
+  powerUsesInt,
   weightedStatsPower,
   heroRoleForPower,
   statLevelsPower,

@@ -323,6 +323,7 @@ export default function GameTabContent(props) {
         heroes={user.heroes}
         lordAvatarTemplateId={user.lordAvatarTemplateId}
         onNavigateForge={() => setActiveTab('forge')}
+        onNavigateHeroes={() => setActiveTab('heroes')}
         onNavigateRating={() => setActiveTab('rating')}
         onNavigateGuild={() => setActiveTab('guild')}
         onNavigateExpertise={() => setActiveTab('expertise')}

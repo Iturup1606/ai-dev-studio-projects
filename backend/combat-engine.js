@@ -3,6 +3,9 @@
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
 const { pickByFormation } = require('./formation');
+// Одно правило выбора основного стата на оба калькулятора мощи — иначе они
+// снова разъедутся (см. комментарий в estimateBattlerPower).
+const { powerUsesInt } = require('./hero-power');
 const {
   classifySkillAction,
   resolveSkillBehavior,
@@ -415,8 +418,17 @@ function skillsPowerFactor(f) {
 
 function estimateBattlerPower(f) {
   const s = f.stats || {};
-  const statCore = (s.str || 0) * 2.2
-    + (s.int || 0) * 1.4
+  // 1.9.67 (находка аудита BALANCE_AUDIT §5.1): ролевые веса 1.9.66 применили
+  // только в hero-power.js, а ЭТОТ путь остался на str×2.2 для всех. У мага и
+  // лекаря получалось два разных числа мощи: разбивка в профиле по новой шкале,
+  // а паспорт, лидерборды, подбор соперников и норма мирового босса — по старой.
+  // Правило выбора основного стата берём из hero-power, чтобы копии не разошлись
+  // снова: у мага и лекаря он int, у остальных str — ровно как в baseDamage.
+  const usesInt = powerUsesInt(s, f.role);
+  const primary = usesInt ? (s.int || 0) : (s.str || 0);
+  const secondary = usesInt ? (s.str || 0) : (s.int || 0);
+  const statCore = primary * 2.2
+    + secondary * 1.4
     + (s.sta || 0) * 1.0
     + (s.agi || 0) * 0.9
     + (s.acc || 0) * 1.0;
