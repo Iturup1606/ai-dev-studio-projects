@@ -1,0 +1,412 @@
+{
+  "date": "2026-08-04",
+  "boss": "varkhan_world_devourer",
+  "participants": 35,
+  "observedTotal": 90931942,
+  "forecast": {
+    "totalPost": 33671260,
+    "totalLow": 28690063,
+    "totalHigh": 39676374,
+    "meanPerParticipantPost": 962036,
+    "hpPerParticipantNew": 1683563,
+    "hpPerParticipantNow": 4307168,
+    "poolExampleAt35": 58924705
+  },
+  "normReachPost": {
+    "medianRatio": 1.27,
+    "below1": 9,
+    "measured": 21
+  },
+  "perPlayer": [
+    {
+      "userId": "guest_10000159",
+      "observed": 9965081,
+      "carrier": true,
+      "simUncapped": 563520,
+      "simCapped": 146016,
+      "attacks": 9,
+      "dailyPost": 1314148,
+      "dailyLow": 394578,
+      "dailyHigh": 2542320,
+      "teamPower": 28344,
+      "normRatioPost": 3.09
+    },
+    {
+      "userId": "guest_10000155",
+      "observed": 8131066,
+      "carrier": true,
+      "simUncapped": 1404904,
+      "simCapped": 260799,
+      "attacks": 5.79,
+      "dailyPost": 1509409,
+      "dailyLow": 907032,
+      "dailyHigh": 2242667,
+      "teamPower": 51071,
+      "normRatioPost": 1.97
+    },
+    {
+      "userId": "guest_10000157",
+      "observed": 6047015,
+      "carrier": true,
+      "simUncapped": 231977,
+      "simCapped": 24762,
+      "attacks": 9,
+      "dailyPost": 222856,
+      "dailyLow": 105966,
+      "dailyHigh": 363969,
+      "teamPower": 11388,
+      "normRatioPost": 1.3
+    },
+    {
+      "userId": "guest_10000528",
+      "observed": 5734244,
+      "carrier": true,
+      "simUncapped": 489823,
+      "simCapped": 101997,
+      "attacks": 9,
+      "dailyPost": 917970,
+      "dailyLow": 360360,
+      "dailyHigh": 1600344,
+      "teamPower": 23966,
+      "normRatioPost": 2.55
+    },
+    {
+      "userId": "guest_10000153",
+      "observed": 4952663,
+      "carrier": true,
+      "simUncapped": 1589920,
+      "simCapped": 697275,
+      "attacks": 3.12,
+      "dailyPost": 2172038,
+      "dailyLow": 1323664,
+      "dailyHigh": 3269737,
+      "teamPower": 51193,
+      "normRatioPost": 2.83
+    },
+    {
+      "userId": "guest_10000253",
+      "observed": 4860996,
+      "carrier": false,
+      "dailyPost": 4860996,
+      "dailyLow": 4860996,
+      "dailyHigh": 4860996
+    },
+    {
+      "userId": "guest_10000182",
+      "observed": 4785187,
+      "carrier": true,
+      "simUncapped": 336760,
+      "simCapped": 35385,
+      "attacks": 9,
+      "dailyPost": 318467,
+      "dailyLow": 162477,
+      "dailyHigh": 476343,
+      "teamPower": 21292,
+      "normRatioPost": 1
+    },
+    {
+      "userId": "guest_10000169",
+      "observed": 4753922,
+      "carrier": false,
+      "dailyPost": 4753922,
+      "dailyLow": 4753922,
+      "dailyHigh": 4753922
+    },
+    {
+      "userId": "guest_10000183",
+      "observed": 4699731,
+      "carrier": true,
+      "simUncapped": 423760,
+      "simCapped": 81829,
+      "attacks": 9,
+      "dailyPost": 736465,
+      "dailyLow": 269451,
+      "dailyHigh": 1125072,
+      "teamPower": 19721,
+      "normRatioPost": 2.49
+    },
+    {
+      "userId": "guest_10000223",
+      "observed": 3535232,
+      "carrier": true,
+      "simUncapped": 333836,
+      "simCapped": 25493,
+      "attacks": 9,
+      "dailyPost": 229436,
+      "dailyLow": 80604,
+      "dailyHigh": 459351,
+      "teamPower": 7781,
+      "normRatioPost": 1.97
+    },
+    {
+      "userId": "guest_10000142",
+      "observed": 3450686,
+      "carrier": false,
+      "dailyPost": 3450686,
+      "dailyLow": 3450686,
+      "dailyHigh": 3450686
+    },
+    {
+      "userId": "guest_10000520",
+      "observed": 3044749,
+      "carrier": true,
+      "simUncapped": 303385,
+      "simCapped": 45230,
+      "attacks": 9,
+      "dailyPost": 407068,
+      "dailyLow": 180000,
+      "dailyHigh": 632736,
+      "teamPower": 17174,
+      "normRatioPost": 1.58
+    },
+    {
+      "userId": "guest_10000198",
+      "observed": 2937043,
+      "carrier": true,
+      "simUncapped": 358743,
+      "simCapped": 57301,
+      "attacks": 8.19,
+      "dailyPost": 469121,
+      "dailyLow": 278637,
+      "dailyHigh": 750767,
+      "teamPower": 20857,
+      "normRatioPost": 1.5
+    },
+    {
+      "userId": "guest_10000191",
+      "observed": 2651424,
+      "carrier": true,
+      "simUncapped": 157707,
+      "simCapped": 34013,
+      "attacks": 9,
+      "dailyPost": 306118,
+      "dailyLow": 99315,
+      "dailyHigh": 565173,
+      "teamPower": 16054,
+      "normRatioPost": 1.27
+    },
+    {
+      "userId": "guest_10000351",
+      "observed": 2512788,
+      "carrier": true,
+      "simUncapped": 202009,
+      "simCapped": 37231,
+      "attacks": 9,
+      "dailyPost": 335082,
+      "dailyLow": 128916,
+      "dailyHigh": 525609,
+      "teamPower": 14618,
+      "normRatioPost": 1.53
+    },
+    {
+      "userId": "guest_10000163",
+      "observed": 2053323,
+      "carrier": false,
+      "dailyPost": 2053323,
+      "dailyLow": 2053323,
+      "dailyHigh": 2053323
+    },
+    {
+      "userId": "guest_10000535",
+      "observed": 1926136,
+      "carrier": true,
+      "simUncapped": 308185,
+      "simCapped": 22902,
+      "attacks": 6.25,
+      "dailyPost": 143133,
+      "dailyLow": 76330,
+      "dailyHigh": 230422,
+      "teamPower": 12463,
+      "normRatioPost": 0.77
+    },
+    {
+      "userId": "guest_10000147",
+      "observed": 1886913,
+      "carrier": true,
+      "simUncapped": 712419,
+      "simCapped": 70101,
+      "attacks": 2.65,
+      "dailyPost": 185670,
+      "dailyLow": 91385,
+      "dailyHigh": 298699,
+      "teamPower": 26484,
+      "normRatioPost": 0.47
+    },
+    {
+      "userId": "guest_10000172",
+      "observed": 1854434,
+      "carrier": false,
+      "dailyPost": 1854434,
+      "dailyLow": 1854434,
+      "dailyHigh": 1854434
+    },
+    {
+      "userId": "guest_10000138",
+      "observed": 1688085,
+      "carrier": false,
+      "dailyPost": 1688085,
+      "dailyLow": 1688085,
+      "dailyHigh": 1688085
+    },
+    {
+      "userId": "guest_10000276",
+      "observed": 1340054,
+      "carrier": true,
+      "simUncapped": 332065,
+      "simCapped": 19798,
+      "attacks": 4.04,
+      "dailyPost": 79893,
+      "dailyLow": 34423,
+      "dailyHigh": 125714,
+      "teamPower": 7948,
+      "normRatioPost": 0.67
+    },
+    {
+      "userId": "guest_10000530",
+      "observed": 1249605,
+      "carrier": false,
+      "dailyPost": 1249605,
+      "dailyLow": 1249605,
+      "dailyHigh": 1249605
+    },
+    {
+      "userId": "guest_10000160",
+      "observed": 947372,
+      "carrier": false,
+      "dailyPost": 947372,
+      "dailyLow": 947372,
+      "dailyHigh": 947372
+    },
+    {
+      "userId": "guest_10000510",
+      "observed": 900096,
+      "carrier": false,
+      "dailyPost": 900096,
+      "dailyLow": 900096,
+      "dailyHigh": 900096
+    },
+    {
+      "userId": "guest_10000207",
+      "observed": 791250,
+      "carrier": true,
+      "simUncapped": 201793,
+      "simCapped": 30859,
+      "attacks": 3.92,
+      "dailyPost": 120999,
+      "dailyLow": 65929,
+      "dailyHigh": 176673,
+      "teamPower": 13727,
+      "normRatioPost": 0.59
+    },
+    {
+      "userId": "guest_10000202",
+      "observed": 697860,
+      "carrier": false,
+      "dailyPost": 697860,
+      "dailyLow": 697860,
+      "dailyHigh": 697860
+    },
+    {
+      "userId": "guest_10000227",
+      "observed": 697770,
+      "carrier": true,
+      "simUncapped": 410476,
+      "simCapped": 17094,
+      "attacks": 1.7,
+      "dailyPost": 29057,
+      "dailyLow": 16263,
+      "dailyHigh": 47715,
+      "teamPower": 12639,
+      "normRatioPost": 0.15
+    },
+    {
+      "userId": "guest_10000143",
+      "observed": 686888,
+      "carrier": false,
+      "dailyPost": 686888,
+      "dailyLow": 686888,
+      "dailyHigh": 686888
+    },
+    {
+      "userId": "guest_10000492",
+      "observed": 506218,
+      "carrier": true,
+      "simUncapped": 135920,
+      "simCapped": 10262,
+      "attacks": 3.72,
+      "dailyPost": 38219,
+      "dailyLow": 13884,
+      "dailyHigh": 68916,
+      "teamPower": 6496,
+      "normRatioPost": 0.39
+    },
+    {
+      "userId": "guest_10000544",
+      "observed": 417902,
+      "carrier": false,
+      "dailyPost": 417902,
+      "dailyLow": 417902,
+      "dailyHigh": 417902
+    },
+    {
+      "userId": "guest_10000547",
+      "observed": 369784,
+      "carrier": false,
+      "dailyPost": 369784,
+      "dailyLow": 369784,
+      "dailyHigh": 369784
+    },
+    {
+      "userId": "guest_10000549",
+      "observed": 309640,
+      "carrier": true,
+      "simUncapped": 750380,
+      "simCapped": 14162,
+      "attacks": 0.41,
+      "dailyPost": 5844,
+      "dailyLow": 1786,
+      "dailyHigh": 13000,
+      "teamPower": 6185,
+      "normRatioPost": 0.06
+    },
+    {
+      "userId": "guest_10000162",
+      "observed": 220807,
+      "carrier": true,
+      "simUncapped": 131651,
+      "simCapped": 31008,
+      "attacks": 1.68,
+      "dailyPost": 52006,
+      "dailyLow": 21805,
+      "dailyHigh": 81767,
+      "teamPower": 16941,
+      "normRatioPost": 0.2
+    },
+    {
+      "userId": "guest_10000558",
+      "observed": 180488,
+      "carrier": true,
+      "simUncapped": 507984,
+      "simCapped": 5117,
+      "attacks": 0.36,
+      "dailyPost": 1818,
+      "dailyLow": 815,
+      "dailyHigh": 2937,
+      "teamPower": 2425,
+      "normRatioPost": 0.05
+    },
+    {
+      "userId": "guest_10000498",
+      "observed": 145490,
+      "carrier": false,
+      "dailyPost": 145490,
+      "dailyLow": 145490,
+      "dailyHigh": 145490
+    }
+  ],
+  "caveats": [
+    "Сборка отряда без зданий/синергии ролей/витрины/крафта — погрешность гасится нормализацией attacks_i.",
+    "attacks_i зажаты в 9 (3 окна × 3 атаки): у топов возможно занижение daily_post.",
+    "Симуляция на движке ветки fix/boss-dot-cap; uncapped-прогон = поведение прода."
+  ]
+}
