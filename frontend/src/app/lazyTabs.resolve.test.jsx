@@ -13,8 +13,8 @@ import * as lazyTabs from './lazyTabs';
 const names = Object.keys(lazyTabs);
 
 describe('все ленивые вкладки реально резолвятся', () => {
-  it('экспортов ровно 13', () => {
-    expect(names).toHaveLength(13);
+  it('экспортов ровно 14', () => {
+    expect(names).toHaveLength(14);
   });
 
   it.each(names)('%s грузится и отдаёт компонент', async (name) => {

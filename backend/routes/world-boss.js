@@ -19,6 +19,7 @@
  */
 const { hashBattleLog } = require('../battle-log');
 const wb = require('../world-boss');
+const wbShop = require('../world-boss-shop');
 
 /**
  * Во сколько раз усилены атакующие статы боевой копии мирового босса (1.9.64).
@@ -176,10 +177,54 @@ function registerWorldBossRoutes(app, deps) {
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
       stateFor(now);
-      res.json(wb.publicWorldBoss(world(), user.id, now, {
-        teamPower: teamPowerOf(user),
-        nameOf: await nameResolver(),
-      }));
+      res.json({
+        ...wb.publicWorldBoss(world(), user.id, now, {
+          teamPower: teamPowerOf(user),
+          nameOf: await nameResolver(),
+        }),
+        // Обменник едет вместе с состоянием события: отдельный запрос ради
+        // витрины из одиннадцати строк не нужен, а экран не должен считать ни
+        // цены, ни остатки недельных лимитов сам.
+        shop: wbShop.publicWorldBossShop(user, now),
+      });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  // ── POST /api/world-boss/shop/buy (обменник осколков, 1.9.65) ──
+  //
+  // Покупка идёт через withIdempotentResult — тем же путём, что и атака по
+  // боссу. Ключ повтора берётся из securityContext.requestId, который клиент
+  // шлёт заголовком: двойное нажатие, ретрай по сети или дубль от холодного
+  // старта не спишут осколки второй раз, а вернут ТОТ ЖЕ ответ. Без этого
+  // игрок при плохой связи платил бы дважды за один товар.
+  app.post('/api/world-boss/shop/buy', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(
+        req.body?.userId,
+        req.securityContext?.requestId,
+        async (user, markResult) => {
+          if (!user) return { status: 404, body: { error: 'not found' } };
+          const now = Date.now();
+          const out = wbShop.buyWorldBossLot(user, req.body?.lotId, req.body?.qty ?? 1, now);
+          if (!out.ok) {
+            // Отказ НЕ помечаем как обработанный: игрок докопит осколки и
+            // повторит тем же запросом — он должен пройти.
+            return {
+              status: 400,
+              body: { error: out.error, code: out.error, need: out.need, have: out.have },
+            };
+          }
+          const result = {
+            status: 200,
+            body: { ...out, shop: wbShop.publicWorldBossShop(user, now), user: publicState(user) },
+          };
+          markResult(result);
+          return result;
+        },
+      );
+      res.status(status).json(body);
     } catch (e) {
       respondPersistError(res, e);
     }

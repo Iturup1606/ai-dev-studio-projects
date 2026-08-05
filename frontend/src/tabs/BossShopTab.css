@@ -1,0 +1,239 @@
+/* Обменник осколков (1.9.65) — по макету.
+
+   Приём тот же, что у мирового босса, гильдии и событий: арт занимает верх
+   экрана и растворяется вниз в тёмный камень. Заливать артом весь экран нельзя
+   — картинка ландшафтная, в узкой колонке от неё остаётся вертикальная полоска. */
+
+.bshop {
+  position: relative;
+  padding: 0 10px calc(20px + env(safe-area-inset-bottom));
+  background: #0a0706;
+}
+
+/* Арт сверху + растворение. Оба слоя фоновые, поверх них идёт содержимое. */
+.bshop__art {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 430px;
+  background-image: var(--bshop-bg);
+  background-size: cover;
+  background-position: center top;
+  pointer-events: none;
+}
+.bshop__art::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 260px;
+  background: linear-gradient(180deg, rgba(10, 7, 6, 0) 0%, rgba(10, 7, 6, 0.9) 60%, #0a0706 100%);
+}
+.bshop > *:not(.bshop__art) { position: relative; z-index: 1; }
+
+.bshop__title {
+  margin: 14px 0 10px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f0d79b;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+}
+
+/* ── полоса баланса ── */
+.bshop__balance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 60, 45, 0.45);
+  background: rgba(12, 8, 7, 0.88);
+}
+.bshop__balance-icon { width: 28px; height: 28px; object-fit: contain; flex: 0 0 auto; }
+.bshop__balance-value { font-size: 20px; color: #f0d79b; font-variant-numeric: tabular-nums; }
+.bshop__balance-name { flex: 1 1 auto; font-size: 12px; color: #b9a88e; }
+.bshop__reset { font-size: 11px; color: #8a7d6c; text-align: right; }
+
+.bshop__error { margin: 8px 0 0; font-size: 12px; color: #ff8a72; text-align: center; }
+.bshop__empty { margin: 20px 0; font-size: 13px; color: #8a7d6c; text-align: center; }
+
+/* ── разделы ── */
+.bshop__group { margin-top: 14px; }
+.bshop__group-title {
+  margin: 0 0 6px;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f0d79b;
+}
+.bshop__group-sub { margin: 0 0 8px; font-size: 11px; color: #8a7d6c; }
+
+.bshop__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+/* Материалы и ресурсы идут по три-четыре в ряд: карточки там мельче. */
+.bshop__group:nth-of-type(n + 4) .bshop__grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* ── карточка лота ── */
+.bshop-lot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 60, 45, 0.45);
+  background: rgba(12, 8, 7, 0.88);
+}
+/* Ковка — главный раздел, его рамка ярче остальных. */
+.bshop-lot--accent { border-color: rgba(220, 90, 60, 0.7); }
+.bshop-lot--sold { opacity: 0.45; }
+
+.bshop-lot__icon { width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+.bshop-lot__img { width: 100%; height: 100%; object-fit: contain; }
+.bshop-lot__name {
+  margin: 0;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #e0c08a;
+}
+.bshop-lot__left { margin: 0; font-size: 10px; color: #8a7d6c; text-align: center; }
+
+.bshop-lot__buy {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 90, 60, 0.85);
+  background: linear-gradient(180deg, rgba(120, 30, 22, 0.95), rgba(60, 16, 12, 0.95));
+  color: #f0d79b;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.bshop-lot__buy:disabled { cursor: default; }
+.bshop-lot__buy--off {
+  border-color: rgba(150, 60, 45, 0.45);
+  background: rgba(12, 8, 7, 0.6);
+  color: #8a7d6c;
+}
+.bshop-lot__cost-icon { width: 16px; height: 16px; object-fit: contain; }
+
+.bshop__hint { margin: 16px 0 0; font-size: 11px; color: #8a7d6c; text-align: center; }
+.bshop__to-boss {
+  margin: 12px auto 0;
+  display: block;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(150, 60, 45, 0.5);
+  background: rgba(12, 8, 7, 0.9);
+  color: #e0c08a;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* ── окно подтверждения ── */
+.bshop-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.72);
+}
+.bshop-confirm__card {
+  width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(220, 90, 60, 0.8);
+  background: rgba(12, 8, 7, 0.97);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.8);
+}
+.bshop-confirm__title {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f0d79b;
+}
+.bshop-confirm__icon { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+.bshop-confirm__icon .bshop-lot__img { width: 100%; height: 100%; object-fit: contain; }
+.bshop-confirm__goods {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #e0c08a;
+  text-align: center;
+}
+.bshop-confirm__calc {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #8a7d6c;
+}
+.bshop-confirm__calc span { flex: 1 1 auto; }
+.bshop-confirm__calc b { color: #f0d79b; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bshop-confirm__calc--rest b { color: #b9a88e; }
+.bshop-confirm__shard { width: 14px; height: 14px; object-fit: contain; }
+
+.bshop-confirm__btns { width: 100%; display: flex; gap: 10px; }
+.bshop-confirm__btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 60, 45, 0.45);
+  background: rgba(10, 7, 6, 0.8);
+  color: #b9a88e;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.bshop-confirm__btn--primary {
+  border-color: rgba(220, 90, 60, 0.85);
+  background: linear-gradient(180deg, rgba(120, 30, 22, 0.95), rgba(60, 16, 12, 0.95));
+  color: #f0d79b;
+}
+.bshop-confirm__btn:disabled { opacity: 0.55; cursor: default; }
+
+.bshop__flash {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 90, 60, 0.7);
+  background: rgba(12, 8, 7, 0.96);
+  color: #f0d79b;
+  font-size: 13px;
+}

@@ -9,7 +9,7 @@ import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
-import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab } from './lazyTabs';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
@@ -501,6 +501,12 @@ export default function GameTabContent(props) {
           resources={displayResources}
           shards={user.materials?.world_boss_shard || 0}
         />
+      </Suspense>
+    );
+  } else if (activeTab === 'bossShop') {
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyBossShopTab userId={userId} onUserUpdate={setUser} onNavigate={navigate} />
       </Suspense>
     );
   } else if (activeTab === 'chest') {

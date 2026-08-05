@@ -100,6 +100,8 @@ const LazyHomeHubAtmosphere = lazy(() => import('../components/HomeHubAtmosphere
 export const DAILY_BOSS_UNLOCK_LEVEL = 3;
 // Арт кнопки на хабе — готовая стойка босса (новый арт не генерируем).
 export const DAILY_BOSS_BTN_ART = '/images/monsters/battle-stance/boss_gravemaw_colossus.webp';
+// Вход в обменник — тот же осколок, что служит там валютой.
+export const BOSS_SHOP_BTN_ART = materialAsset('world_boss_shard');
 
 /** Подпись текущих акций: неделя легендарок + сутки мификов (или без них). */
 function offerSignature(user) {
@@ -355,6 +357,19 @@ export function CastleHubScreen({
             </button>
           );
         })()}
+        {/* Обменник осколков (1.9.65) — под мировым боссом: осколки падают там,
+            тратятся здесь, и путь между ними должен быть в один шаг. */}
+        <button
+          type="button"
+          className="castle-hub__side-btn"
+          onClick={() => onNavigate('bossShop')}
+          data-testid="hub-boss-shop-btn"
+        >
+          <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--boss-shop">
+            <img className="castle-hub__side-img" src={BOSS_SHOP_BTN_ART} alt="" />
+          </span>
+          <span className="castle-hub__side-label">{t('hub.bossShop')}</span>
+        </button>
         <button
           type="button"
           className="castle-hub__side-btn"
