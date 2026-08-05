@@ -126,8 +126,32 @@ describe('maxHpScale', () => {
     assert.ok(plainHit && scaledHit, 'expected skill hits in both runs');
     assert.ok(scaledHit.damage > plainHit.damage,
       `maxHpScale should add damage (${scaledHit.damage} vs ${plainHit.damage})`);
-    assert.ok(scaledHit.damage - plainHit.damage >= 5000,
-      'expected roughly 6% of 100000 maxHp as a flat bonus');
+    // 1.9.64: добавка ограничена тройным собственным ударом героя, поэтому
+    // жёсткого «не меньше 6% от maxHp» больше нет — см. следующий тест.
+    assert.ok(scaledHit.damage - plainHit.damage <= plainHit.damage * 3 + 1,
+      'добавка не должна превышать тройной обычный удар');
+  });
+
+  it('против цели с ОГРОМНЫМ здоровьем добавка не взрывается', () => {
+    // Жалоба владельца: игрок с 13.8К мощи обошёл в рейтинге мирового босса
+    // игрока с 54.1К. Причина была здесь: 6% от здоровья цели против героя —
+    // это полторы тысячи, а против босса с 30 миллионами HP — 1.8 МИЛЛИОНА за
+    // удар, и вклад не зависел ни от статов, ни от уровня героя. Замер: один
+    // такой герой выбивал по боссу 5.6М за бой при 140–290К у любого другого.
+    const huge = { ...mkTarget('Boss'), maxHp: 30_000_000, hp: 30_000_000, curHp: 30_000_000 };
+    const plain = simulateBattle(
+      [mkAttacker('Hero', { skills: [ultSkill('Scale Test', {})] })],
+      [huge], null, { seed: 'scale-boss', maxRounds: 12 },
+    );
+    const scaled = simulateBattle(
+      [mkAttacker('Hero', { skills: [ultSkill('Scale Test', { maxHpScale: 0.06 })] })],
+      [huge], null, { seed: 'scale-boss', maxRounds: 12 },
+    );
+    const p = firstSkillHit(plain, 'Scale Test');
+    const sc = firstSkillHit(scaled, 'Scale Test');
+    assert.ok(p && sc, 'expected skill hits in both runs');
+    assert.ok(sc.damage <= p.damage * 4,
+      `удар по боссу вырос в ${(sc.damage / p.damage).toFixed(1)} раза — добавка снова не ограничена`);
   });
 });
 

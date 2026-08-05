@@ -983,9 +983,21 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
     }
     if (skillBehavior.maxHpScale) {
-      // Плоская добавка от maxHp цели — анти-босс/анти-танк профиль
+      // Плоская добавка от maxHp цели — анти-босс/анти-танк профиль.
+      //
+      // 1.9.64: добавка ограничена ТРОЙНЫМ собственным ударом героя. Без этого
+      // она не зависела от прокачки вовсе: 6% от здоровья цели против героя —
+      // это 1.8К, а против мирового босса с 30 миллионами HP — 1.8 МИЛЛИОНА за
+      // удар. Замер: единственный герой с таким навыком (Ashen Dragon Hunter)
+      // выбивал по боссу 5.6М за бой при 140–290К у любого другого, включая
+      // мификов. Отсюда и жалоба владельца «игрок с 13.8К мощи обошёл игрока с
+      // 54.1К»: у первого был этот лучник, и его вклад не зависел ни от статов,
+      // ни от уровня.
+      //
+      // Против героев ограничение не срабатывает (там добавка и так меньше
+      // обычного удара) — анти-танковая роль навыка сохранена.
       const pct = Math.max(0, Math.min(0.15, Number(skillBehavior.maxHpScale) || 0));
-      dmg += Math.round(target.maxHp * pct);
+      dmg += Math.min(Math.round(target.maxHp * pct), Math.round(dmg * 3));
     }
     // Front-line cover: a bypass attacker (mage/archer/assassin) reaching past a
     // still-living tank at a non-tank target loses part of the hit — the tank

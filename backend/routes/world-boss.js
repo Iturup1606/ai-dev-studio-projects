@@ -19,6 +19,33 @@
  */
 const { hashBattleLog } = require('../battle-log');
 const wb = require('../world-boss');
+
+/**
+ * Во сколько раз усилены атакующие статы боевой копии мирового босса (1.9.64).
+ * Обоснование и замеры — у места применения, в buildWorldBossTeam.
+ */
+/**
+ * Мировой босс ОДИН И ТОТ ЖЕ для всех (1.9.64, решение владельца).
+ *
+ * Как было и почему меняем. Боевая копия подгонялась под игрока: статы считались
+ * от мощи его отряда, HP — от здоровья отряда. Из-за этого сильный игрок дрался
+ * с пропорционально более злым боссом и мог нанести МЕНЬШЕ слабого — ровно та
+ * жалоба, с которой всё началось: игрок с 13.8К мощи обошёл игрока с 54.1К.
+ *
+ * Новая модель. Смысл события — не победить босса, а нанести как можно больше
+ * урона. Поэтому босс общий и заведомо сильнее любого отряда: новичок наносит
+ * мало и гибнет, развитый отряд живёт дольше и наносит в разы больше. Прокачка
+ * героев напрямую и предсказуемо превращается в место в рейтинге.
+ *
+ * Замер на боевом расчёте (30 раундов, 20 боёв на состав):
+ *   новичок (эпики 15 ур.)      8,7К урона, гибнет к 10-му раунду
+ *   середняк (леги 30 ур., 2★)  920К урона, гибнет к 15-му
+ *   развитый (леги 45 ур., 5★)  2,26М урона, доживает до 27-го
+ * HP копии заведомо больше, чем снимет любой отряд: добить её нельзя, это
+ * счётчик вклада, а не цель.
+ */
+const BOSS_STAT_BASE = 8000;
+const BOSS_COPY_HP = 30_000_000;
 const { MATERIALS_BY_RARITY } = require('../craft-config');
 const { loadPlayerCards } = require('../player-cards');
 const { displayLordName } = require('../lord-name');
@@ -389,16 +416,7 @@ function registerWorldBossRoutes(app, deps) {
    */
   function buildWorldBossTeam(state, playerTeam) {
     const boss = wb.WORLD_BOSSES.find((b) => b.id === state.bossId) || wb.WORLD_BOSSES[0];
-    const power = teamPowerSum(playerTeam);
-    const teamHp = playerTeam.reduce((s, f) => s + (f.maxHp || 0), 0);
     const level = Math.round(playerTeam.reduce((s, f) => s + (f.level || 1), 0) / Math.max(1, playerTeam.length));
-    // 1.9.63: делитель 26 → 44. Сила копии босса считается ОТ МОЩИ ОТРЯДА, а
-    // мощь с 1.9.61 учитывает наборы навыков и выросла в среднем в 1.7 раза —
-    // босс стал бить настолько же сильнее, отряды начали гибнуть до конца боя и
-    // переставали наносить урон. Сильных игроков это било больнее всех: у
-    // мификов множитель мощи ×2.2, то есть их копия босса выросла больше всех —
-    // отсюда «игрок с 50К мощи нанёс меньше, чем с 13К».
-    const statBase = Math.max(60, Math.round(power / 44));
     return [{
       templateId: boss.id,
       monsterId: boss.id,
@@ -407,23 +425,21 @@ function registerWorldBossRoutes(app, deps) {
       nameKey: `worldBoss.name.${boss.id}`,
       element: boss.element,
       rarity: 'mythic',
+      // Уровень берём у отряда только ради подписи на экране: на числа он не
+      // влияет, статы ниже фиксированные.
       level,
-      // Атакующие статы занижены: цель — дать отряду отработать все раунды.
       stats: {
-        str: boss.role === 'mage' ? Math.round(statBase * 0.4) : Math.round(statBase * 0.8),
-        int: boss.role === 'mage' ? Math.round(statBase * 0.8) : Math.round(statBase * 0.4),
-        sta: statBase * 6,
-        agi: Math.round(statBase * 0.5),
-        acc: Math.round(statBase * 0.5),
+        str: boss.role === 'mage' ? Math.round(BOSS_STAT_BASE * 0.4) : Math.round(BOSS_STAT_BASE * 0.8),
+        int: boss.role === 'mage' ? Math.round(BOSS_STAT_BASE * 0.8) : Math.round(BOSS_STAT_BASE * 0.4),
+        sta: BOSS_STAT_BASE * 6,
+        agi: Math.round(BOSS_STAT_BASE * 0.5),
+        acc: Math.round(BOSS_STAT_BASE * 0.5),
       },
-      // HP заведомо больше, чем отряд снимет за бой — босс общий, его добивают
-      // всем сервером, а не одной атакой.
-      maxHp: Math.max(200_000, teamHp * 12),
-      role: boss.role,
+      maxHp: BOSS_COPY_HP,
+      hp: BOSS_COPY_HP,
+      image: boss.image || null,
       weakTo: boss.weakTo,
       isBoss: true,
-      image: `/images/monsters/battle-stance/${boss.id}.webp`,
-      skills: [],
     }];
   }
 }
