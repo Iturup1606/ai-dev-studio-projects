@@ -983,6 +983,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           type: s.type,
           expiresRound: Number.isFinite(s.expiresRound) ? s.expiresRound : 99,
           power: Math.max(0.5, Math.min(2.5, s.power || 1)),
+          // Кап DoT-тика переживает пересборку статуса (useCurrentHp-снапшоты).
+          tickCap: Number.isFinite(s.tickCap) ? s.tickCap : undefined,
         }))
       : [],
     cheatDeathUsed: false,

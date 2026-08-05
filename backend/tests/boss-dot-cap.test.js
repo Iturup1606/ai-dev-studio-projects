@@ -182,4 +182,12 @@ describe('boss DoT cap', () => {
     const fromInt = (mage.stats.int * 1.8 + mage.stats.str * 1.1) * (mage.damageMult || 1);
     assert.ok(Math.abs(e - fromInt * 1.2) / e < 0.35, `ожидание ${e} далеко от базы от int ${fromInt}`);
   });
+
+  it('временный бафф атаки НЕ поднимает кап: tickCap читает только статы, не статусы', () => {
+    // Ревью: эксплойт «бафф на 1 раунд → завышенные 3 тика» невозможен, т.к.
+    // баффы в движке — статусы (множитель в pushHit), f.stats не мутируются.
+    const plain = buildFighter(CASTER);
+    const buffed = { ...buildFighter(CASTER), statuses: [{ type: 'buff', expiresRound: 99, power: 2.5 }] };
+    assert.equal(dotTickCapForCaster(buffed), dotTickCapForCaster(plain));
+  });
 });
