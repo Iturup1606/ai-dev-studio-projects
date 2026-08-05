@@ -55,7 +55,7 @@ const {
   insufficientCostError,
   canPayCost,
 } = require('./resources');
-const { computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower } = require('./hero-power');
+const { computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower, heroRoleForPower } = require('./hero-power');
 const {
   EXPERTISE_STATS,
   EXPERTISE_MAX_PER_STAT,
@@ -1838,10 +1838,14 @@ function heroPowerParts(hero, user = null) {
     str: Math.round(b.str * m * rb), int: Math.round(b.int * m * rb), sta: Math.round(b.sta * m),
     agi: Math.round(b.agi * m * rb), acc: Math.round(b.acc * m * rb),
   });
-  const pBase = weightedStatsPower(mk(1));
-  const pLvl = weightedStatsPower(mk(lvlM));
-  const pStar = weightedStatsPower(mk(lvlM * starM));
-  const pTier = weightedStatsPower(mk(lvlM * starM * tierM));
+  // 1.9.66: веса мощи зависят от роли (основной стат роли весит больше), поэтому
+  // роль передаём во ВСЕ слагаемые разбора — иначе сумма частей разойдётся с
+  // heroCombatPower и разбор начнёт врать игроку.
+  const powerRole = heroRoleForPower(hero);
+  const pBase = weightedStatsPower(mk(1), powerRole);
+  const pLvl = weightedStatsPower(mk(lvlM), powerRole);
+  const pStar = weightedStatsPower(mk(lvlM * starM), powerRole);
+  const pTier = weightedStatsPower(mk(lvlM * starM * tierM), powerRole);
   const withExp = scaleHeroStats(applyStatLevelsToStats({
     str: Math.round(b.str * lvlM * starM * tierM * rb) + (exp.str || 0) * F,
     int: Math.round(b.int * lvlM * starM * tierM * rb) + (exp.int || 0) * F,
@@ -1849,13 +1853,13 @@ function heroPowerParts(hero, user = null) {
     agi: Math.round(b.agi * lvlM * starM * tierM * rb) + (exp.agi || 0) * F,
     acc: Math.round(b.acc * lvlM * starM * tierM * rb) + (exp.acc || 0) * F,
   }, hero.statLevels));
-  const pExp = weightedStatsPower(withExp);
+  const pExp = weightedStatsPower(withExp, powerRole);
   let finalStats = withExp;
   if (user) {
     ensureAccountExpertise(user);
     finalStats = applyAccountTalentsToStats(withExp, user.expertise);
   }
-  const pFinal = weightedStatsPower(finalStats);
+  const pFinal = weightedStatsPower(finalStats, powerRole);
   const pStatLevels = statLevelsPower(hero.statLevels);
   return {
     base: Math.round(pBase),
@@ -4339,10 +4343,10 @@ app.post('/api/hero/levelup', guardAsync(async (req, res) => {
 
       const hero = user.heroes.find(h => h.uid === heroUid);
       if (!hero) return { status: 404, body: { error: 'hero not found' } };
-      // 1.9.38: потолок героя = уровень лорда (не жёсткие 50).
-      const heroCap = heroLevelCap(user);
+      // 1.9.66: привязка потолка к уровню лорда снята, остался абсолютный предел.
+      const heroCap = heroLevelCap();
       if (hero.level >= heroCap) {
-        return { status: 400, body: { error: `Потолок уровня — ${heroCap} (растёт с уровнем лорда)`, code: 'HERO_LEVEL_CAP' } };
+        return { status: 400, body: { error: `Максимальный уровень героя — ${heroCap}`, code: 'HERO_LEVEL_CAP' } };
       }
 
       const trainingDiscount = getResearchEffect(user, 'training');

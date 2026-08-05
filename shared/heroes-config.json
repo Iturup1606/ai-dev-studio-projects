@@ -12,14 +12,14 @@
       "stats": {
         "str": 252,
         "int": 99,
-        "sta": 378,
+        "sta": 504,
         "agi": 150,
         "acc": 153
       },
       "combatProfile": {
-        "hp": 15720,
+        "hp": 20760,
         "atk": 563,
-        "def": 243,
+        "def": 293,
         "spd": 150,
         "crit": 4,
         "int": 99
@@ -98,7 +98,7 @@
       "base": {
         "str": 9,
         "int": 6,
-        "sta": 12,
+        "sta": 16,
         "agi": 9,
         "acc": 11
       },
@@ -396,14 +396,14 @@
       "stats": {
         "str": 261,
         "int": 96,
-        "sta": 375,
+        "sta": 511,
         "agi": 159,
         "acc": 171
       },
       "combatProfile": {
-        "hp": 15600,
+        "hp": 21040,
         "atk": 575,
-        "def": 253,
+        "def": 307,
         "spd": 159,
         "crit": 4,
         "int": 96
@@ -478,7 +478,7 @@
       "base": {
         "str": 9,
         "int": 5,
-        "sta": 11,
+        "sta": 15,
         "agi": 9,
         "acc": 12
       },
@@ -495,14 +495,14 @@
       "stats": {
         "str": 312,
         "int": 111,
-        "sta": 480,
+        "sta": 660,
         "agi": 156,
         "acc": 174
       },
       "combatProfile": {
-        "hp": 19800,
+        "hp": 27000,
         "atk": 684,
-        "def": 296,
+        "def": 368,
         "spd": 156,
         "crit": 4,
         "int": 111
@@ -581,7 +581,7 @@
       "base": {
         "str": 13,
         "int": 7,
-        "sta": 16,
+        "sta": 22,
         "agi": 8,
         "acc": 10
       },
@@ -1071,14 +1071,14 @@
       "stats": {
         "str": 398,
         "int": 159,
-        "sta": 648,
+        "sta": 864,
         "agi": 190,
         "acc": 222
       },
       "combatProfile": {
-        "hp": 26520,
+        "hp": 35160,
         "atk": 891,
-        "def": 392,
+        "def": 479,
         "spd": 190,
         "crit": 6,
         "int": 159
@@ -1159,7 +1159,7 @@
       "base": {
         "str": 16,
         "int": 9,
-        "sta": 21,
+        "sta": 28,
         "agi": 9,
         "acc": 14
       },
@@ -2134,14 +2134,14 @@
       "stats": {
         "str": 979,
         "int": 232,
-        "sta": 1196,
+        "sta": 1617,
         "agi": 254,
         "acc": 399
       },
       "combatProfile": {
-        "hp": 48440,
+        "hp": 65280,
         "atk": 2017,
-        "def": 718,
+        "def": 886,
         "spd": 254,
         "crit": 10,
         "int": 232
@@ -2223,7 +2223,7 @@
       "base": {
         "str": 23,
         "int": 10,
-        "sta": 88,
+        "sta": 119,
         "agi": 8,
         "acc": 17
       },
@@ -3575,14 +3575,14 @@
       "stats": {
         "str": 1046,
         "int": 386,
-        "sta": 1203,
+        "sta": 1625,
         "agi": 306,
         "acc": 326
       },
       "combatProfile": {
-        "hp": 48720,
+        "hp": 65600,
         "atk": 2307,
-        "def": 677,
+        "def": 846,
         "spd": 306,
         "crit": 6,
         "int": 386
@@ -3668,7 +3668,7 @@
       "base": {
         "str": 16,
         "int": 8,
-        "sta": 94,
+        "sta": 127,
         "agi": 12,
         "acc": 7
       },
@@ -3980,14 +3980,14 @@
       "stats": {
         "str": 1198,
         "int": 484,
-        "sta": 1298,
+        "sta": 1757,
         "agi": 290,
         "acc": 346
       },
       "combatProfile": {
-        "hp": 52520,
+        "hp": 70880,
         "atk": 2689,
-        "def": 727,
+        "def": 910,
         "spd": 290,
         "crit": 8,
         "int": 484
@@ -4064,7 +4064,7 @@
       "base": {
         "str": 21,
         "int": 10,
-        "sta": 99,
+        "sta": 134,
         "agi": 9,
         "acc": 9
       },
@@ -5078,14 +5078,14 @@
       "stats": {
         "str": 1250,
         "int": 472,
-        "sta": 1297,
+        "sta": 1568,
         "agi": 315,
         "acc": 346
       },
       "combatProfile": {
-        "hp": 52480,
+        "hp": 63320,
         "atk": 2769,
-        "def": 726,
+        "def": 835,
         "spd": 315,
         "crit": 8,
         "int": 472
@@ -5166,7 +5166,7 @@
       "base": {
         "str": 21,
         "int": 9,
-        "sta": 91,
+        "sta": 110,
         "agi": 12,
         "acc": 7
       },
@@ -5206,7 +5206,7 @@
           "desc": "Raises a wall of eternal ice: shields the whole squad and draws enemy blows onto the Archon.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 38,
+          "healPct": 70,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
@@ -5237,7 +5237,7 @@
           "desc": "A veil of frost runes: raises squad defence and strips curses.",
           "unlockLevel": 5,
           "damagePct": 0,
-          "healPct": 24,
+          "healPct": 45,
           "durationTurns": 3,
           "cooldown": 6,
           "behavior": {

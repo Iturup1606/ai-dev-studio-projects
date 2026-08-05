@@ -114,16 +114,37 @@ export function computeHeroDamageStats(battleResult) {
     return null;
   };
 
+  /**
+   * Сколько вылечила эта запись.
+   *
+   * 1.9.66. Движок пишет лечение ОТРИЦАТЕЛЬНЫМ уроном (kind:'heal',
+   * damage:-22279), а разбор брал только положительные числа — поэтому в отчёте
+   * у лекаря всегда стоял ноль. Жалоба игрока: «единственная легендарная
+   * лекарка вообще не лечит». Лечила она исправно, врал счётчик.
+   */
+  const healOf = (e) => {
+    if (e.kind !== 'heal' && e.kind !== 'regen') return 0;
+    const explicit = Number(e.heal ?? e.healed ?? 0) || 0;
+    if (explicit > 0) return explicit;
+    return Math.abs(Number(e.damage) || 0);
+  };
+
   for (const e of battleResult.log) {
-    // Полученный урон и лечение считаем по ЦЕЛИ — независимо от того, кто бил.
+    const healed = healOf(e);
+
+    // Полученный урон считаем по ЦЕЛИ — независимо от того, кто бил.
     const tKey = (!e.targetSide || e.targetSide === 'A') ? resolveTargetKey(e) : null;
     if (tKey) {
       const amount = Number(e.damage) || 0;
       if (amount > 0 && e.kind !== 'heal' && e.kind !== 'regen') rowsByKey[tKey].taken += amount;
-      if ((e.kind === 'heal' || e.kind === 'regen') && amount > 0) rowsByKey[tKey].healed += amount;
-      // Лечение в логе может лежать в отдельном поле, а не в damage.
-      const healed = Number(e.heal ?? e.healed ?? 0) || 0;
-      if (healed > 0) rowsByKey[tKey].healed += healed;
+    }
+
+    // А вот ЛЕЧЕНИЕ пишем тому, КТО ЛЕЧИЛ: смысл колонки — «сколько вернул
+    // лекарь», а не «сколько мне налили». Раньше оно уходило в строку цели, и
+    // лекарь в своей же строке видел ноль.
+    if (healed > 0) {
+      const healerKey = (!e.attackerSide || e.attackerSide === 'A') ? resolveKey(e) : null;
+      if (healerKey) rowsByKey[healerKey].healed += healed;
     }
 
     // With side info present, only count team A attackers; older logs rely on

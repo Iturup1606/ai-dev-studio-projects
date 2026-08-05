@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../utils/api.js';
 import { useI18n } from '../i18n';
 import ResourceIcon from '../components/ResourceIcon';
@@ -158,7 +159,16 @@ export default function BossShopTab({ userId, onUserUpdate, onNavigate }) {
         </button>
       )}
 
-      {confirm && (
+      {/*
+        Окно подтверждения уходит ПОРТАЛОМ в document.body, а не рисуется тут же.
+        Жалоба игрока: «подтверждение снизу, не могу его найти». Причина — у
+        .tab-content стоит backdrop-filter (index.css), а он, как и transform,
+        делает элемент точкой отсчёта для position:fixed внутри. Окно цеплялось
+        не к экрану, а к длинной карточке магазина и уезжало на ~700px ниже
+        видимой части — замерено и на телефоне, и на ПК. Портал в body убирает
+        причину; так же сделано в SeasonPassModal.
+      */}
+      {confirm && createPortal(
         <div className="bshop-confirm" role="dialog" aria-modal="true" onClick={() => !busy && setConfirm(null)}>
           <div className="bshop-confirm__card" onClick={(e) => e.stopPropagation()}>
             <h4 className="bshop-confirm__title">{t('bossShop.confirmTitle')}</h4>
@@ -183,7 +193,8 @@ export default function BossShopTab({ userId, onUserUpdate, onNavigate }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {flash && <div className="bshop__flash" role="status">{t('bossShop.got', { name: flash })}</div>}

@@ -30,11 +30,41 @@ function sumStats(stats) {
   return (stats.str || 0) + (stats.int || 0) + (stats.sta || 0) + (stats.agi || 0) + (stats.acc || 0);
 }
 
-/** Weighted combat stats — STA and STR matter more for rating display. */
-function weightedStatsPower(stats) {
+/**
+ * Основной боевой стат героя — ТОТ ЖЕ, по которому движок считает урон
+ * (combat-engine baseDamage): интеллект у магов и лекарей, сила у остальных.
+ * Роль может не прийти (старые записи героев) — тогда решаем по статам, тем же
+ * правилом, что и combatProfile.atk на сервере.
+ */
+function powerUsesInt(stats, role) {
+  const r = String(role || '').toLowerCase();
+  if (r === 'mage' || r === 'support') return true;
+  if (r) return false;
+  return (stats?.int || 0) > (stats?.str || 0) * 1.05;
+}
+
+/**
+ * Взвешенные боевые статы.
+ *
+ * 1.9.66 (жалоба владельца «игрок с 13К мощи выше игрока с 50К» в рейтинге
+ * мирового босса). Веса силы и интеллекта были ОДИНАКОВЫ для всех ролей:
+ * сила ×2.2, интеллект ×1.4. А урон в бою считается от основного стата РОЛИ.
+ * У мага выходило вдвойне обидно: его сила весила в мощи больше всего (×2.2),
+ * давая в бою меньше всего (×1.1), а интеллект, которым он на самом деле бьёт,
+ * был недооценён. Замер: урон на единицу мощи гулял в 1.7 раза по ролям —
+ * маги 0.73, танки 0.43. Мощь просто не предсказывала урон.
+ *
+ * Теперь основной стат роли весит ×2.2, второй ×1.4 — то есть тот же порядок,
+ * что в бою. Веса и их величины НЕ менялись, поменялось только то, какой стат
+ * считается основным: у не-магов число мощи остаётся ровно прежним.
+ */
+function weightedStatsPower(stats, role) {
   if (!stats) return 0;
-  return (stats.str || 0) * 2.2
-    + (stats.int || 0) * 1.4
+  const usesInt = powerUsesInt(stats, role);
+  const primary = usesInt ? (stats.int || 0) : (stats.str || 0);
+  const secondary = usesInt ? (stats.str || 0) : (stats.int || 0);
+  return primary * 2.2
+    + secondary * 1.4
     + (stats.sta || 0) * 1.0
     + (stats.agi || 0) * 0.9
     + (stats.acc || 0) * 1.0;
@@ -74,14 +104,19 @@ function equipmentSpecialPower(equipSpecials) {
   return Math.round(total);
 }
 
+/** Роль героя для весов мощи — как в бою: combatRole, иначе role. */
+function heroRoleForPower(hero) {
+  return hero?.combatRole || hero?.role || null;
+}
+
 function heroCombatPower(hero, stats) {
   ensureHeroStatLevels(hero);
-  return Math.round(weightedStatsPower(stats) + statLevelsPower(hero.statLevels));
+  return Math.round(weightedStatsPower(stats, heroRoleForPower(hero)) + statLevelsPower(hero.statLevels));
 }
 
 function heroCombatRating(hero, stats) {
   ensureHeroStatLevels(hero);
-  return weightedStatsPower(stats) + statLevelsPower(hero.statLevels);
+  return weightedStatsPower(stats, heroRoleForPower(hero)) + statLevelsPower(hero.statLevels);
 }
 
 /**
@@ -141,6 +176,7 @@ module.exports = {
   STAT_LEVEL_POWER,
   sumStats,
   weightedStatsPower,
+  heroRoleForPower,
   statLevelsPower,
   equipmentStatPower,
   equipmentSpecialPower,

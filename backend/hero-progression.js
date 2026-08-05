@@ -13,24 +13,27 @@ const { getResearchEffect } = require('./research');
 const { buildingDiscount } = require('./building-bonuses');
 
 /**
- * Потолок уровня героя (1.9.38, аудит прокачки).
+ * Потолок уровня героя.
  *
- * Было: жёсткие 50 — и они никогда никем не брались. Отряд до 50 стоил 2.73
- * млрд золота, то есть почти три года игры, поэтому потолок был декорацией.
+ * 1.9.38 потолок приравняли к уровню ЛОРДА (как в Hero Wars): герой не мог
+ * подняться выше игрока. 1.9.66 (решение владельца) привязку сняли — качать
+ * героя мешал не кошелёк, а уровень аккаунта, и игрок упирался в стену там,
+ * где ресурсы у него ещё оставались.
  *
- * Стало: потолок равен уровню ЛОРДА, как в Hero Wars (с 28-го уровня команды
- * герой не может подняться выше игрока). Уровень лорда живёт вечно и растёт от
- * боёв, значит потолок сам едет из сезона в сезон, а разгон ограничивает не
- * кошелёк, а прогресс аккаунта. Это и позволило снизить цену уровня.
+ * Остаётся один абсолютный предел — 75. Полностью без потолка нельзя:
+ * множитель уровня в статах линейный (+6% за уровень), поэтому неограниченный
+ * уровень разнёс бы и бой, и мощь, и подбор соперников. 200 (первая версия
+ * правки) на практике недостижимы — разгон одного героя до сотого уровня стоит
+ * 7.7 млрд золота, — поэтому предел опущен до 75: это верх реального горизонта
+ * прокачки (570 млн золота на героя), и он честно виден игроку.
  *
- * Нижняя граница — 20: на старте игрок не должен упираться в потолок.
+ * Прокачка ХАРАКТЕРИСТИК героя — отдельный предел, MAX_STAT_LEVEL = 50
+ * (hero-stats.js), к уровню лорда он никогда и не был привязан.
  */
-const HERO_LEVEL_FLOOR = 20;
-const HERO_LEVEL_HARD_CAP = 200;
+const HERO_LEVEL_HARD_CAP = 75;
 
-function heroLevelCap(user) {
-  const lord = Number(user?.lord?.level || user?.lordLevel || 1) || 1;
-  return Math.min(HERO_LEVEL_HARD_CAP, Math.max(HERO_LEVEL_FLOOR, lord));
+function heroLevelCap() {
+  return HERO_LEVEL_HARD_CAP;
 }
 
 // Прокачка героя теперь стоит золото + дерево (задействуем дерево, которое иначе копится).
@@ -41,7 +44,7 @@ function heroLevelUpWood(goldCost) {
 
 function heroProgressionCosts(h, user) {
   const trainingDiscount = getResearchEffect(user, 'training');
-  const cap = heroLevelCap(user);
+  const cap = heroLevelCap();
   const levelUpCost = h.level >= cap
     ? null
     : Math.round(heroLevelUpCost(h.level) * (1 - trainingDiscount));
@@ -81,5 +84,7 @@ function heroProgressionCosts(h, user) {
 
 module.exports = {
   heroLevelCap,
-  HERO_LEVEL_FLOOR,
-  HERO_LEVEL_HARD_CAP, heroProgressionCosts, heroLevelUpWood };
+  HERO_LEVEL_HARD_CAP,
+  heroProgressionCosts,
+  heroLevelUpWood,
+};

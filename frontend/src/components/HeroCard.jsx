@@ -105,12 +105,20 @@ export function estimateHeroPower(hero, gearAdd = null) {
   // веса, что у базовых статов. Без него мощь в карточке не менялась при
   // надевании вещей, хотя статы ниже росли.
   const g = gearAdd || {};
-  const gearPower = (g.str || 0) * 2.2 + (g.int || 0) * 1.4 + (g.sta || 0)
-    + (g.agi || 0) * 0.9 + (g.acc || 0);
+  const s = hero.stats || hero.base || {};
+  // 1.9.66: основной стат роли весит ×2.2, второй ×1.4 — как в backend/hero-power.js
+  // и как в самом бою. Раньше сила всегда шла ×2.2, и у магов мощь в карточке
+  // недооценивала их же урон. Правило выбора стата — то же, что на сервере.
+  const roleName = String(hero.combatRole || hero.role || '').toLowerCase();
+  const usesInt = (roleName === 'mage' || roleName === 'support')
+    || (!roleName && (s.int || 0) > (s.str || 0) * 1.05);
+  const weigh = (st) => (usesInt ? (st.int || 0) : (st.str || 0)) * 2.2
+    + (usesInt ? (st.str || 0) : (st.int || 0)) * 1.4
+    + (st.sta || 0) + (st.agi || 0) * 0.9 + (st.acc || 0);
+  const gearPower = weigh(g);
   const fromServer = Number(hero.power);
   if (Number.isFinite(fromServer) && fromServer > 0) return Math.round(fromServer + gearPower);
-  const s = hero.stats || hero.base || {};
-  let p = (s.str || 0) * 2.2 + (s.int || 0) * 1.4 + (s.sta || 0) + (s.agi || 0) * 0.9 + (s.acc || 0);
+  let p = weigh(s);
   const lv = hero.statLevels || {};
   for (const [k, mult] of Object.entries(STAT_LEVEL_POWER_UI)) {
     p += Math.max(0, (lv[k] || 1) - 1) * mult;

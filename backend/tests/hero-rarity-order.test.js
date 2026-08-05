@@ -19,7 +19,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const cfg = require('../../shared/heroes-config.json');
-const { weightedStatsPower } = require('../hero-power');
 
 // 1.9.56: мифик больше НЕ участвует в лестнице характеристик — по ним он равен
 // легендарке, а выделяется навыками. Правило и причина — в describe ниже.
@@ -33,23 +32,32 @@ const RARITY_STAT_BOOST_DEFAULT = 1.5;
 const tierMult = (tier) => 1 + Math.max(0, (tier ?? 2) - 2) * 0.10;
 
 /**
- * Мощь героя на 1 уровне и 1 звезде — той же формулой, что видит игрок:
- * статы из baseStatsAtLevel (str/int/agi/acc с множителем редкости, sta без
- * него), взвешенные weightedStatsPower. Сравнивать сырую сумму статов нельзя:
- * она недооценивала бы разницу ролей и пропустила бы ровно ту инверсию, на
- * которую жаловались игроки.
+ * Мощь героя на 1 уровне и 1 звезде: статы из baseStatsAtLevel (str/int/agi/acc
+ * с множителем редкости, sta без него), взвешенные. Сравнивать сырую сумму
+ * статов нельзя: она недооценивала бы разницу ролей и пропустила бы ровно ту
+ * инверсию, на которую жаловались игроки.
+ *
+ * 1.9.66: веса здесь РОЛЬ-НЕЙТРАЛЬНЫЕ и намеренно отличаются от боевых весов
+ * weightedStatsPower. Эти тесты держат инвариант БЮДЖЕТА характеристик —
+ * «редкость выше значит статы выше», — а бюджет от роли не зависит: маг и танк
+ * с одинаковой суммой должны читаться одинаково. Отображаемая мощь с 1.9.66
+ * взвешивает основной стат РОЛИ, и если считать лестницу ею же, то смена
+ * формулы показа двигала бы лестницу, хотя ни у кого не изменилась ни одна
+ * характеристика. Держим их раздельно осознанно.
  */
+const LADDER_WEIGHTS = { str: 2.2, int: 1.4, sta: 1.0, agi: 0.9, acc: 1.0 };
 function heroPowerAtBase(hero) {
   const b = hero.base || {};
   const boost = RARITY_STAT_BOOST[hero.rarity] || RARITY_STAT_BOOST_DEFAULT;
   const m = tierMult(hero.tier);
-  return weightedStatsPower({
+  const stats = {
     str: (Number(b.str) || 0) * m * boost,
     int: (Number(b.int) || 0) * m * boost,
     sta: (Number(b.sta) || 0) * m,
     agi: (Number(b.agi) || 0) * m * boost,
     acc: (Number(b.acc) || 0) * m * boost,
-  });
+  };
+  return Object.entries(LADDER_WEIGHTS).reduce((sum, [k, w]) => sum + stats[k] * w, 0);
 }
 const effectiveStats = heroPowerAtBase;
 

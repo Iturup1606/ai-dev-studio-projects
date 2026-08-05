@@ -24,9 +24,11 @@ const battle = () => ({
     { attackerId: 'a1', attackerSide: 'A', targetId: 'b1', targetSide: 'B', damage: 100, kind: 'attack' },
     { attackerId: 'b1', attackerSide: 'B', targetId: 'a1', targetSide: 'A', damage: 700, kind: 'attack' },
     { attackerId: 'b1', attackerSide: 'B', targetId: 'a2', targetSide: 'A', damage: 100, kind: 'attack' },
-    // Лекарь не бьёт вовсе, но лечит.
-    { attackerId: 'a3', attackerSide: 'A', targetId: 'a1', targetSide: 'A', damage: 250, kind: 'heal' },
-    { attackerId: 'a3', attackerSide: 'A', targetId: 'a2', targetSide: 'A', damage: 150, kind: 'heal' },
+    // Лекарь не бьёт вовсе, но лечит. ВАЖНО: движок пишет лечение
+    // ОТРИЦАТЕЛЬНЫМ уроном — фикстура повторяет боевой формат один в один,
+    // иначе тест проходит на выдуманных данных.
+    { attackerId: 'a3', attackerSide: 'A', targetId: 'a1', targetSide: 'A', damage: -250, kind: 'heal' },
+    { attackerId: 'a3', attackerSide: 'A', targetId: 'a2', targetSide: 'A', damage: -150, kind: 'heal' },
   ],
 });
 
@@ -47,10 +49,24 @@ describe('счётчик боя', () => {
     expect(byName(rows, 'Лекарь').taken).toBe(0);
   });
 
-  it('лечение засчитывается тому, КОГО лечили', () => {
+  it('лечение засчитывается ЛЕКАРЮ, а не тому, кого лечили', () => {
+    // 1.9.66, жалоба игрока: «единственная легендарная лекарка вообще не
+    // лечит». Лечила она исправно — врал счётчик. Причин было две:
+    //   1. движок пишет лечение отрицательным уроном, а разбор брал только
+    //      положительные числа, поэтому в колонке стоял ноль;
+    //   2. лечение писалось в строку ЦЕЛИ, и лекарь в своей строке видел ноль
+    //      даже после первой правки.
+    // Смысл колонки — «сколько вернул лекарь», поэтому пишем её тому, кто лечил.
     const rows = computeHeroDamageStats(battle());
-    expect(byName(rows, 'Танк').healed).toBe(250);
-    expect(byName(rows, 'Маг').healed).toBe(150);
+    expect(byName(rows, 'Лекарь').healed).toBe(400);
+    expect(byName(rows, 'Танк').healed).toBe(0);
+    expect(byName(rows, 'Маг').healed).toBe(0);
+  });
+
+  it('лечение не попадает в полученный урон', () => {
+    // Отрицательный урон не должен просочиться в колонку «принял».
+    const rows = computeHeroDamageStats(battle());
+    expect(byName(rows, 'Танк').taken).toBe(700);
   });
 
   it('лечение не попадает в нанесённый урон', () => {
