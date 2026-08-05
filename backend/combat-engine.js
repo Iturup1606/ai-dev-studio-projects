@@ -394,7 +394,41 @@ const DOT_MAX_STACKS = 3;
 /** Потолок суммарного тика урона по времени — доля максимума HP цели за раунд. */
 const DOT_TICK_CAP_PCT = 0.045;
 
-function applyStatusToTarget(target, statusType, duration, currentRound, power = 1) {
+// Кап DoT-тика против мирового босса (аудит §10, docs/BALANCE_AUDIT.md):
+// тик burn/poison/dot считается от maxHp ЦЕЛИ (1.2%/1.5% за раунд), а боевая
+// копия мирового босса имеет фиксированные 30M HP — тик 360K превосходил средний
+// удар героя в ~245 раз и в одиночку решал рейтинг события (98% урона топового
+// dps по боссу — burn с «огненного» имени навыка). Кап = 3 × ожидаемый удар
+// кастера (прецедент — кап maxHpScale-навыка в 1.9.64). Применяется только к
+// целям с флагом capDotTicks (ставится только копии мирового босса): PvP,
+// подземелье/башня, ежедневный и гильдейский боссы не затронуты — см. коммит.
+const DOT_TICK_CAP_MULT = 3;
+const DOT_TICK_STATUSES = new Set(['burn', 'poison', 'dot']);
+
+/**
+ * Ожидаемый удар бойца для капа DoT: база × ожидание крита.
+ * Детерминированная оценка — без статусов, разброса и sudden death.
+ */
+function expectedHitForDotCap(f) {
+  const s = f.stats || {};
+  // Правило выбора основного стата — общее с estimateBattlerPower (hero-power),
+  // чтобы копии не разошлись: у мага и лекаря он int, у остальных str.
+  const usesInt = powerUsesInt(s, f.role);
+  const primary = usesInt ? (s.int || 0) : (s.str || 0);
+  const secondary = usesInt ? (s.str || 0) : (s.int || 0);
+  const base = (primary * 1.8 + secondary * 1.1) * (f.damageMult || 1);
+  const critChance = Math.max(0.05, Math.min(CRIT_CHANCE_CAP,
+    Math.min(ACC_CRIT_SOFT_CAP, (s.acc || 0) * ACC_CRIT_COEF) + (f.critChanceBonus || 0)));
+  const critMult = Math.min(CRIT_MULT_CAP, 1.8 + (f.equipSpecials?.critDamage || 0));
+  return base * (1 + critChance * (critMult - 1));
+}
+
+/** Кап одного DoT-тика против цели с capDotTicks: 3 × ожидаемый удар кастера. */
+function dotTickCapForCaster(caster) {
+  return Math.max(1, Math.round(expectedHitForDotCap(caster) * DOT_TICK_CAP_MULT));
+}
+
+function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null) {
   if (!statusType || duration <= 0) return;
   const dr = ccDiminishFactor(target, statusType, currentRound);
   if (dr <= 0) return;                       // цель невосприимчива к этому контролю
@@ -416,6 +450,12 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
         existing.power = Math.max(existing.power || 1, clampedPower);
       }
       existing.expiresRound = Math.max(existing.expiresRound || 0, newExpires);
+      // Сила стакуется сразу от нескольких кастеров, поэтому для DoT кап —
+      // максимум капов всех внёсших стак (правило «кап более сильного
+      // наложения» из ветки ниже здесь бы не сработало: power уже суммарная).
+      if (Number.isFinite(tickCap)) {
+        existing.tickCap = Math.max(existing.tickCap || 1, Math.max(1, Math.round(tickCap)));
+      }
       return;
     }
     // Re-applying the same status keeps the STRONGER value: never downgrade an
@@ -426,6 +466,11 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
       existing.remainingSkips = Math.max(existing.remainingSkips || 0, normalizedDuration);
     }
     noteCcApplied(target, statusType, currentRound);
+    // Кап тика принадлежит более сильному наложению: перевешивание более
+    // слабым кастером не должно занижать уже стоящий кап и наоборот.
+    if (Number.isFinite(tickCap) && clampedPower >= (existing.power || 1)) {
+      existing.tickCap = Math.max(1, Math.round(tickCap));
+    }
     return;
   }
   target.statuses.push({
@@ -434,6 +479,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     remainingSkips: CC_SKIP_TURN.has(statusType) ? normalizedDuration : undefined,
     stacks: DOT_STACK_TYPES.has(statusType) ? 1 : undefined,
     power: clampedPower,
+    tickCap: Number.isFinite(tickCap) ? Math.max(1, Math.round(tickCap)) : undefined,
   });
   noteCcApplied(target, statusType, currentRound);
 }
@@ -1363,7 +1409,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
     if (offensiveFxStatus && offensiveFxDuration > 0) {
       const statusPow = skill ? skillLevelScale(skill, SKILL_STEP_HERO) : 1;
-      applyStatusToTarget(target, offensiveFxStatus, offensiveFxDurationApplied, round, statusPow);
+      // Кап тика вычисляется в момент наложения и хранится на статусе — поэтому
+      // работает и после смерти кастера (аудит §10: burn по 30M-HP боссу).
+      const tickCap = (DOT_TICK_STATUSES.has(offensiveFxStatus) && target.capDotTicks)
+        ? dotTickCapForCaster(attacker)
+        : undefined;
+      applyStatusToTarget(target, offensiveFxStatus, offensiveFxDurationApplied, round, statusPow, tickCap);
     }
     if (skillBehavior.mark) {
       applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, SKILL_STEP_HERO));
@@ -1417,23 +1468,33 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const poisonPow = statusPower(f, 'poison', round);
       const dotPow = statusPower(f, 'dot', round);
       const regenPow = statusPower(f, 'regen', round);
+      // Кап DoT против мирового босса (аудит §10): читается со статуса,
+      // повесившего DoT, — работает и после смерти кастера. Для целей без
+      // capDotTicks (PvP, данж, прочие боссы) всегда Infinity — тик прежний.
+      const dotTickCapOf = (type) => {
+        if (!f.capDotTicks) return Infinity;
+        const active = (f.statuses || []).filter((s) => s.type === type && s.expiresRound > round);
+        if (!active.length) return Infinity;
+        const strongest = active.reduce((m, s) => ((s.power || 1) > (m.power || 1) ? s : m), active[0]);
+        return Number.isFinite(strongest.tickCap) ? strongest.tickCap : Infinity;
+      };
       // dotType — доминирующий источник тика, чтобы UI показывал верную иконку
       // (яд ≠ ожог), а не всегда 🔥.
       let dotType = null;
       let dotTop = 0;
       if (burnPow > 0) {
-        const d = Math.max(6, Math.round(f.maxHp * 0.012 * burnPow));
+        const d = Math.min(dotTickCapOf('burn'), Math.max(6, Math.round(f.maxHp * 0.012 * burnPow)));
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'burn'; }
       }
       if (poisonPow > 0) {
-        const d = Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow));
+        const d = Math.min(dotTickCapOf('poison'), Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow)));
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'poison'; }
       }
       // Generic DoT (FX status "dot") ticks like a light burn
       if (dotPow > 0) {
-        const d = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow));
+        const d = Math.min(dotTickCapOf('dot'), Math.max(6, Math.round(f.maxHp * 0.012 * dotPow)));
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'dot'; }
       }
@@ -2013,6 +2074,9 @@ module.exports = {
   simulateBattle,
   createSeededRng,
   estimateBattlerPower,
+  DOT_TICK_CAP_MULT,
+  expectedHitForDotCap,
+  dotTickCapForCaster,
   buildCombatReport,
   skillLevelScale,
   SKILL_MAX_LEVEL,

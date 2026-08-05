@@ -496,6 +496,12 @@ function registerWorldBossRoutes(app, deps) {
       image: boss.image || null,
       weakTo: boss.weakTo,
       isBoss: true,
+      // Кап DoT-тиков (combat-engine DOT_TICK_CAP_MULT): у копии фиксированные
+      // 30M HP, иначе тик «% от maxHp цели» в сотни раз превосходит удар героя.
+      // Только мировой босс: ежедневный (HP = 1.2× отряда — тик соразмерен
+      // ударам), гильдейский (свой боевой кап 20% maxHp) и боссы подземелья
+      // (HP этажа соразмерно ударам) флаг не получают — там аномалии нет.
+      capDotTicks: true,
     }];
   }
 }
